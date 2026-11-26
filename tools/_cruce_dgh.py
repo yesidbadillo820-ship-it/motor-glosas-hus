@@ -1028,9 +1028,11 @@ def avisos_de_valor(
     **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
     manda la regla. Sólo le avisa al auditor para que lo reclame.
 
-    Si la glosa repetida va con códigos distintos y cada uno cabe solo en el
-    servicio, el aviso lo dice: DGH junta por servicio y glosa (P-82), y el
-    archivo las lleva todas (Yesid, 23-11-2026: «Dejar las dos glosas»).
+    Si la glosa repetida va con códigos distintos, el aviso lo dice: DGH suma
+    los códigos de un servicio y devuelve el archivo con «El TOTAL de conceptos
+    objetados al servicio … es mayor que el valor del servicio» (lote FAMISANAR
+    del 20-NOV, 25-11-2026). El 23-11 se había dicho que cada código cabía solo,
+    y no es así.
     """
     if not servicios_dgh:
         return []
@@ -1058,11 +1060,11 @@ def avisos_de_valor(
                 "glosaron dos veces el mismo renglón."
             )
             glosas = por_glosa.get((factura, cod), {})
-            if len(glosas) > 1 and all(v <= facturado for v in glosas.values()):
+            if len(glosas) > 1:
                 aviso += (
-                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}) y "
-                    "cada uno cabe solo en el servicio: DGH junta por servicio y glosa, así "
-                    "que el archivo las lleva todas."
+                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}), y DGH "
+                    "suma los códigos de un servicio: lo devuelve con «El TOTAL de conceptos "
+                    "objetados al servicio … es mayor que el valor del servicio»."
                 )
             avisos.append(aviso)
     return avisos

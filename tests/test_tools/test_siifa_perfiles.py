@@ -43,15 +43,20 @@ def _jwt(payload: dict) -> str:
     return f"encabezado.{cuerpo}.firma"
 
 
-# --------------------------------------------------------- las cuatro IPS
+# --------------------------------------------------------- las IPS
 
 
-def test_estan_las_cuatro_ips_con_su_nit():
-    assert set(perfiles.IPS) == {"HUS", "SOCORRO", "GIRON", "GUANE"}
+def test_estan_las_ips_con_su_nit():
+    assert set(perfiles.IPS) == {"HUS", "SOCORRO", "GIRON", "GUANE", "ISABU"}
     assert perfiles.IPS["HUS"].nit == "900006037"
     assert perfiles.IPS["SOCORRO"].nit == "900190045"
     assert perfiles.IPS["GIRON"].nit == "890203242"
     assert perfiles.IPS["GUANE"].nit == "804006936"
+    # ISABU (24-11-2026): el NIT del REPS, igual al de la ficha de la Suite.
+    assert perfiles.IPS["ISABU"].nit == "800084206"
+    # La razón social es la que trae SIIFA en razon_social_emisor (24-11-2026),
+    # no la del REPS: es la que va dentro de las respuestas a la EPS.
+    assert perfiles.IPS["ISABU"].nombre_legal == "INSTITUTO DE SALUD DE BUCARAMANGA E.S.E. ISABU"
 
 
 def test_cada_ips_tiene_su_carpeta_y_sus_variables():
@@ -238,7 +243,7 @@ def _glosa():
     }
 
 
-@pytest.mark.parametrize("clave", ["SOCORRO", "GIRON", "GUANE"])
+@pytest.mark.parametrize("clave", ["SOCORRO", "GIRON", "GUANE", "ISABU"])
 def test_la_respuesta_de_otra_ips_no_dice_que_es_el_hus(clave):
     """El texto de la respuesta tiene efectos jurídicos ante la EPS.
 
@@ -257,7 +262,7 @@ def test_la_respuesta_de_otra_ips_no_dice_que_es_el_hus(clave):
     assert "CARRERA 30" not in texto, "no puede llevar la dirección de otra entidad"
 
 
-@pytest.mark.parametrize("clave", ["SOCORRO", "GIRON", "GUANE"])
+@pytest.mark.parametrize("clave", ["SOCORRO", "GIRON", "GUANE", "ISABU"])
 def test_la_subsanacion_de_otra_ips_tampoco(clave):
     import siifa_armar_subsanacion as sub
 

@@ -161,7 +161,6 @@ class TestElDocumentoCompleto:
             ("el espacio de firma", "Firma y sello"),
             ("los correos institucionales", "glosasydevoluciones@hus.gov.co"),
             ("el consecutivo real", "GL-4338"),
-            ("el aviso de verificar", "verificar antes de radicar"),
         ],
     )
     def test_cada_concepto_hereda_lo_del_generador_unico(self, pdf, bloque, aguja):
@@ -195,10 +194,10 @@ class TestLoQueNoSeArma:
         with pytest.raises(ValueError, match="nada que radicar"):
             generar_pdf_consolidado(vacias, [], "YESID")
 
-    def test_el_nombre_del_archivo_lleva_la_factura(self):
-        assert nombre_archivo_consolidado("HUS0000549506") == (
-            "respuesta-consolidada-HUS0000549506.pdf"
-        )
+    def test_el_nombre_del_archivo_es_el_de_la_factura(self):
+        """25-11-2026: como lo recibe FAMISANAR (P-160) y como va en la carpeta del GI
+        (OT-10). Antes, `respuesta-consolidada-HUS0000549506.pdf`."""
+        assert nombre_archivo_consolidado("HUS0000549506") == "HUS0000549506.pdf"
 
     def test_sin_factura_el_nombre_no_queda_roto(self):
         assert nombre_archivo_consolidado("") == "respuesta-consolidada-sin-factura.pdf"

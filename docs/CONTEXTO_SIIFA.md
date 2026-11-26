@@ -50,7 +50,8 @@ El HUS entra como rol **IPS** (NIT 900006037-4).
 
 ### Desde el 13-08-2026: CUATRO IPS, no una
 
-El auditor administra la facturación de cuatro prestadores, cada uno con su
+El auditor administra la facturación de cinco prestadores (el ISABU entró el
+24-11-2026), cada uno con su
 propio usuario del portal, y los trabaja **al mismo tiempo**:
 
 | Nombre corto | Entidad | NIT |
@@ -59,6 +60,7 @@ propio usuario del portal, y los trabaja **al mismo tiempo**:
 | `SOCORRO` | Clínica Socorro | 900190045 |
 | `GIRON` | Clínica Girón | 890203242 |
 | `GUANE` | Clínica Guane | 804006936 |
+| `ISABU` | E.S.E. Instituto de Salud de Bucaramanga | 800084206 |
 
 Están en `tools/siifa_perfiles.py` (sin credenciales: sólo el NIT, la carpeta
 y el NOMBRE de las variables de entorno). Todas las herramientas reciben

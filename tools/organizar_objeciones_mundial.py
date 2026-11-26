@@ -155,6 +155,9 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     "2063": "TA0601",  # materiales: mayor valor cobrado (AXA)
     "2072": "TA0701",  # medicamentos: mayor valor cobrado (AXA)
     "2084": "TA0801",  # apoyo diagnóstico: diferencia con la tarifa SOAT
+    # Soportes: la cuenta de siempre, sin mirar el servicio (Yesid, 25-11-2026)
+    "3022": "SO0201",  # soportes que evidencian la realización de la consulta
+    "3033": "SO0301",  # soportes que evidencian honorarios profesionales en procedimientos
     # Cobertura
     "5072": "CO0701",  # medicamentos sin relación con el siniestro
     # Pertinencia
@@ -175,7 +178,11 @@ CAUSALES_DUDOSAS = frozenset({"1231"})
 # La 2062 dice «los materiales están incluidos en la estancia» (FA0105), pero
 # el número es de tarifas (TA06) y MUNDIAL paga una parte y escribe «se objeta
 # MVC… se reconoce según costo promedio del mercado»: va con TA0601.
-CAUSALES_CONFIRMADAS = frozenset({"2022", "2062", "6232"})
+# La 3022 y la 3033 las escogió Yesid el 25-11-2026, con el lote
+# LIQ-20261119014286: «SO0201 y SO0301», la cuenta de siempre (la primera cifra
+# el grupo y las dos siguientes el servicio), aunque MUNDIAL las pusiera sobre
+# la sangre de la HUS0000569913.
+CAUSALES_CONFIRMADAS = frozenset({"2022", "2062", "6232", "3022", "3033"})
 
 
 def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
@@ -231,6 +238,16 @@ _TOTALES = {
     "t_reclamado": "Valor de Reclamación",
     "t_objetado": "Valor objetado",
     "t_pagado": "Valor Pagado",
+}
+# La ratificación: la segunda vuelta, cuando MUNDIAL contesta la respuesta del
+# hospital («9991 >> El prestador … informa que la objeción … no ha sido
+# aceptada», «SE RATIFICA OBJECION»). No trae «Valor objetado» sino estos dos,
+# y su tabla dice «Objetado Inicial» y «Objetado Actual» donde la liquidación
+# dice «Aprobado» y «Objetado». La primera llegó el 25-11-2026, en la
+# LIQ-20261119014286: la HUS556325 y la HUS555686, $79.100 cada una.
+_TOTALES_RATIFICACION = {
+    "t_objetado_anterior": "Valor Objetado Anterior",
+    "t_objetado_actual": "Valor Objetado Actual",
 }
 
 # Códigos con que MUNDIAL junta lo que no tiene código propio: el ítem de
@@ -393,7 +410,7 @@ def leer_liquidacion(ruta: Path) -> list[dict]:
                 reclamos.append(actual)
             if actual is None:
                 continue
-            for clave, etiqueta in _TOTALES.items():
+            for clave, etiqueta in {**_TOTALES, **_TOTALES_RATIFICACION}.items():
                 mt = re.search(re.escape(etiqueta) + r"\s*:\s*\$\s*([\d,]+(?:\.\d{2})?)", texto)
                 if mt:
                     actual[clave] = a_entero(mt.group(1))
@@ -406,6 +423,12 @@ def leer_liquidacion(ruta: Path) -> list[dict]:
             )
             for arriba, abajo in zip(altos, altos[1:]):
                 _leer_renglon([p for p in palabras if arriba <= p[1] < abajo], bordes, actual, npag)
+    for r in reclamos:
+        # La ratificación no trae «Valor objetado»: lo que sigue objetado es el
+        # «Valor Objetado Actual», y es lo que suman sus renglones.
+        if "t_objetado" not in r and "t_objetado_actual" in r:
+            r["ratificada"] = True
+            r["t_objetado"] = r["t_objetado_actual"]
     return reclamos
 
 
@@ -487,14 +510,25 @@ def comprobar_reclamo(r: dict) -> list[str]:
     return fallas
 
 
-def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> list[dict]:
+def leer_liquidaciones(
+    rutas: list[Path], avisos: list[str] | None = None, ratificadas: list[dict] | None = None
+) -> list[dict]:
     """Todas las reclamaciones de los PDF, comprobadas al peso.
 
     Una reclamación repetida (el mismo PDF subido dos veces) se lee una vez.
     Dos liquidaciones distintas de la misma factura paran todo.
+
+    Las ratificaciones (la segunda vuelta de una glosa que ya existía) no son
+    glosas nuevas y no vuelven: van a `ratificadas`, y el aviso lo dice. Yesid,
+    25-11-2026, escogió «No, aparte (Recomendado)»: subidas como objeción nueva,
+    DGH puede devolver todo el archivo con «La FACTURA se encuentra (Objetada)».
+    La misma ratificación repetida se aparta una vez; dos distintas de la misma
+    factura salen las dos, a la vista.
     """
     reclamos: list[dict] = []
     vistas: dict[str, tuple] = {}
+    apartadas: list[dict] = []
+    huellas_apartadas: set[tuple] = set()
     for ruta in rutas:
         leidos = leer_liquidacion(ruta)
         if not leidos:
@@ -510,6 +544,12 @@ def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> li
                     + "; ".join(fallas)
                     + ". No se leyó bien: no se entrega nada."
                 )
+            if r.get("ratificada"):
+                huella = (r["factura"], r["siniestro"], r["liquidacion"], r["t_objetado"])
+                if huella not in huellas_apartadas:
+                    huellas_apartadas.add(huella)
+                    apartadas.append(r)
+                continue
             huella = (r["siniestro"], r["liquidacion"], r["t_reclamado"], r["t_objetado"])
             if r["factura"] in vistas:
                 if vistas[r["factura"]] != huella:
@@ -526,7 +566,66 @@ def leer_liquidaciones(rutas: list[Path], avisos: list[str] | None = None) -> li
                 continue
             vistas[r["factura"]] = huella
             reclamos.append(r)
+    if ratificadas is not None:
+        ratificadas.extend(apartadas)
+    if avisos is not None:
+        avisos.extend(aviso_de_ratificadas(apartadas))
     return reclamos
+
+
+AVISO_RATIFICADA = (
+    "RATIFICADA: MUNDIAL ratifica la objeción después de la respuesta del hospital. No es "
+    "glosa nueva y no va en el OBJECIONES (Yesid, 25-11-2026): se trabaja como ratificada"
+)
+
+
+def aviso_de_ratificadas(ratificadas: list[dict]) -> list[str]:
+    """El aviso del lote con las ratificaciones que no van en el OBJECIONES."""
+    if not ratificadas:
+        return []
+    cuales = ", ".join(f"{r['factura']} ({a_texto(r['t_objetado'])})" for r in ratificadas)
+    total = sum(r["t_objetado"] for r in ratificadas)
+    return [
+        f"{len(ratificadas)} reclamación(es) del PDF son RATIFICACIONES de MUNDIAL, no glosas "
+        f"nuevas: {cuales}, {a_texto(total)} en total. No van en el OBJECIONES (Yesid, "
+        "25-11-2026): la objeción de cada una ya existía, y DGH puede devolver el archivo con "
+        "«La FACTURA se encuentra (Objetada)». Están en «Para revisar», para trabajarlas como "
+        "ratificadas."
+    ]
+
+
+def trazas_de_ratificadas(ratificadas: list[dict]) -> list[dict]:
+    """Un renglón por cada servicio ratificado, para la hoja REVISAR (no van en
+    el archivo)."""
+    salida = []
+    for r in ratificadas:
+        for x in r["renglones"]:
+            # En la ratificación, la quinta columna es el «Valor Objetado
+            # Inicial» (en la liquidación es «Aprobado») y la sexta el «Actual».
+            inicial = x["aprobado"]
+            salida.append(
+                {
+                    "factura": r["factura"],
+                    "codigo_objecion": "",
+                    "valor": x["objetado"],
+                    "cod_entidad": x["codigo"],
+                    "desc_entidad": x["descripcion"],
+                    "unitario_entidad": "",
+                    "cod_dgh": "",
+                    "servicio_dgh": "",
+                    "unitario_dgh": "",
+                    "centro_costo": "",
+                    "confianza": "",
+                    "motivos": (
+                        f"siniestro {r['siniestro']}, {r['liquidacion'] or r['archivo']}: "
+                        f"objetado inicial {a_texto(inicial)}, actual {a_texto(x['objetado'])}"
+                    ),
+                    "puntaje": 0,
+                    "aviso": f"{AVISO_RATIFICADA}.",
+                    "observacion": x["texto"],
+                }
+            )
+    return salida
 
 
 # «Se objeta medicamento Iobitridol 300mg/50 ml ( 2 )»: el ítem es lo que sigue.
@@ -1125,8 +1224,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     avisos: list[str] = []
+    ratificadas: list[dict] = []
     try:
-        reclamos = leer_liquidaciones(args.pdf, avisos)
+        reclamos = leer_liquidaciones(args.pdf, avisos, ratificadas)
         servicios_dgh = leer_servicios_dgh(args.servicios_dgh, avisar=logger.warning)
     except ValueError as e:
         logger.error(str(e))
@@ -1142,7 +1242,12 @@ def main(argv: list[str] | None = None) -> int:
         )
     objeciones = objeciones_de(reclamos)
     if not objeciones:
-        logger.error("Las liquidaciones no traen nada objetado.")
+        logger.error(
+            "Las liquidaciones no traen glosas nuevas"
+            + (" (solo ratificaciones)." if ratificadas else ".")
+        )
+        for aviso in avisos:
+            logger.warning("  ⚠ %s", aviso)
         return 1
 
     trazas: list[dict] = []
@@ -1180,8 +1285,11 @@ def main(argv: list[str] | None = None) -> int:
     va = sum(int(f["CROVALOBJ"] or 0) for f in filas)
     logger.info("\nOBJECIONES: %d renglones → %s", len(filas), args.salida)
     if args.reporte_cruce is not None:
-        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad=ENTIDAD)
-        revisar = sum(1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE"))
+        fuera = trazas_de_ratificadas(ratificadas)
+        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad=ENTIDAD, fuera=fuera)
+        revisar = len(fuera) + sum(
+            1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE")
+        )
         logger.info("Detalle del cruce: %s (%d en la hoja REVISAR).", args.reporte_cruce, revisar)
     logger.info(
         "  Facturas: %d  |  Objetado por MUNDIAL: %s  |  En el archivo: %s%s",

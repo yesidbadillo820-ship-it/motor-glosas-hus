@@ -40,6 +40,15 @@ confirmadas del Dispensario (tercero 901541137) que nombran el acta, y el
 valor de cada una se compara con el de su PDF. Las demás notas de los PDF se
 cuentan en una línea y no entran.
 
+OTRA ENTIDAD DEL MISMO PROGRAMA (24-11-2026: la nota 277775 del Hospital Naval
+de Cartagena, acta 920, para el portal de la Armada, armada.tool.com.co):
+--tercero 901541021 con --desde-los-pdf deja entrar las notas de ese tercero en
+vez de las del Dispensario. Lo demás es igual, y el robot las sube con
+--portal armada:
+
+    py tools\\notas_acta_dispensario.py --desde-los-pdf --numero-acta 920 --tercero 901541021 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+    py tools\\cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" --solo <NE> --con-cabeza --reporte "<carpeta>\\rep_piloto.csv"
+
 UN PDF CON VARIAS NOTAS (el CRRPNota.pdf de un rango de fechas: el 23-11-2026
 traía 120 notas en 137 hojas) se lee hoja por hoja. Cada hoja del reporte
 repite el consecutivo de su nota, y así quedan juntas las hojas de cada nota.
@@ -119,6 +128,11 @@ TOLERANCIA = 0.005
 # DISPENSARIO MEDICO BUCARAMANGA» en las 137 hojas del CRRPNota.pdf del
 # 23-11-2026 y en los 22 PDF del acta 918.
 NIT_DISPENSARIO = "901541137"
+# «Tercero: 901541021 HOSPITAL NAVAL NIVEL III DE CARTAGENA» en el PDF de la
+# nota 277775 (acta 920, 24-11-2026). Sus notas van al portal de la Armada.
+NIT_HONAC = "901541021"
+# Cómo se nombra cada tercero en los avisos.
+_DE_QUIEN = {NIT_DISPENSARIO: "del Dispensario", NIT_HONAC: "del Hospital Naval de Cartagena"}
 # De dónde salen el valor y la nota con --desde-los-pdf (lo dicen los mensajes).
 FUENTE_PDF = "su PDF del DGH"
 # El acta dice que lo aceptado ya salió en el trámite inicial con una nota
@@ -314,13 +328,14 @@ def _sin_tildes(texto: str) -> str:
 
 
 def _facturas_de_las_notas(
-    notas: dict[str, dict], numero: str, fuente: str
+    notas: dict[str, dict], numero: str, fuente: str, tercero_esperado: str = NIT_DISPENSARIO
 ) -> tuple[list[FacturaActa], list[str], set[str]]:
     """(facturas, avisos, consecutivos que entran), la misma regla para el
     reporte en Excel y para los PDF.
 
     Entra la nota cuya observación nombra el acta, Confirmado y crédito, y —si
-    se sabe el tercero, como en el PDF— del Dispensario. Una que esté
+    se sabe el tercero, como en el PDF— del tercero esperado (el del
+    Dispensario, salvo que se pida otro con --tercero). Una que esté
     Registrado no tiene número electrónico ni CUV todavía: no entra, y queda en
     los avisos.
     """
@@ -341,10 +356,11 @@ def _facturas_de_las_notas(
             )
             continue
         tercero = n.get("tercero", "")
-        if tercero and tercero != NIT_DISPENSARIO:
+        if tercero and tercero != tercero_esperado:
+            de_quien = _DE_QUIEN.get(tercero_esperado, "del tercero pedido")
             avisos.append(
                 f"La nota {consecutivo} ({de_cuales}) nombra el acta {numero}, pero es del "
-                f"tercero {tercero}, no del Dispensario ({NIT_DISPENSARIO}): no entra."
+                f"tercero {tercero}, no {de_quien} ({tercero_esperado}): no entra."
             )
             continue
         entran.add(consecutivo)
@@ -459,7 +475,7 @@ def leer_pdfs(carpeta: Path) -> list[NotaPdf]:
 
 
 def leer_notas_de_los_pdf(
-    pdfs: list[NotaPdf], numero_acta: str
+    pdfs: list[NotaPdf], numero_acta: str, tercero: str = NIT_DISPENSARIO
 ) -> tuple[str, list[FacturaActa], list[str], list[NotaPdf]]:
     """--desde-los-pdf: (número del acta, facturas, avisos, notas que entran).
 
@@ -497,7 +513,7 @@ def leer_notas_de_los_pdf(
             "tercero": p.tercero,
         }
         de_cada_una[p.consecutivo] = p
-    facturas, avisos, entran = _facturas_de_las_notas(notas, numero, FUENTE_PDF)
+    facturas, avisos, entran = _facturas_de_las_notas(notas, numero, FUENTE_PDF, tercero)
     del_acta = [de_cada_una[c] for c in de_cada_una if c in entran]
     return numero, facturas, avisos + repetidas, del_acta
 
@@ -867,6 +883,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Con --reporte-dgh o --desde-los-pdf: el número del acta (p. ej. 918)",
     )
+    ap.add_argument(
+        "--tercero",
+        default=NIT_DISPENSARIO,
+        help="Con --desde-los-pdf: el NIT del tercero de las notas en el DGH. Por defecto, "
+        f"el del Dispensario ({NIT_DISPENSARIO}); el del Hospital Naval de Cartagena es "
+        f"{NIT_HONAC} (portal de la Armada).",
+    )
     ap.add_argument("--pdfs", type=Path, required=True, help="Carpeta con los PDF de las notas")
     ap.add_argument("--destino", type=Path, required=True, help="Carpeta NOTAS que se arma")
     ap.add_argument(
@@ -894,8 +917,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     pdfs = leer_pdfs(args.pdfs)
+    tercero = solo_digitos(args.tercero)
+    if not tercero:
+        print(f"--tercero tiene que ser un NIT, por ejemplo {NIT_HONAC}.")
+        return 2
     if args.desde_los_pdf:
-        numero_acta, facturas, avisos, del_acta = leer_notas_de_los_pdf(pdfs, args.numero_acta)
+        numero_acta, facturas, avisos, del_acta = leer_notas_de_los_pdf(
+            pdfs, args.numero_acta, tercero
+        )
         legibles = [p for p in pdfs if not p.error]
         print(
             f"Los PDF del DGH: {len(legibles)} notas en "

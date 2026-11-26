@@ -1775,34 +1775,40 @@ async def refinar_dictamen_endpoint(
             "palabras qué quiere cambiar, o edite el escrito a mano.",
         )
 
-    # Reemplazar el bloque de argumento dentro del HTML existente
-    import re as _re
+    # Reemplazar el escrito dentro del HTML existente: el mismo bloque que
+    # recibió la IA (26-11-2026, `app/services/escrito_del_dictamen.py`).
+    from app.services.escrito_del_dictamen import cambiar_el_escrito
 
-    nuevo_html = glosa.dictamen
-    patron = _re.compile(
-        r'(<div style="font-size:12px;line-height:1\.9;[^"]*">)(.*?)(</div>)',
-        _re.DOTALL,
-    )
-    argumento_html = nuevo_argumento.replace("\n", "<br/>")
-    nuevo_html, n = patron.subn(
-        lambda m: m.group(1) + argumento_html + m.group(3),
-        nuevo_html,
-        count=1,
-    )
-    if n == 0:
+    nuevo_html, encontrado = cambiar_el_escrito(glosa.dictamen, nuevo_argumento)
+    if not encontrado:
         # Si no encontramos el bloque esperado, adjuntamos al final como fallback
+        argumento_html = nuevo_argumento.replace("\n", "<br/>")
         nuevo_html = glosa.dictamen + (
             "<div style='margin-top:12px;padding:12px;background:#ecfeff;"
             "border-left:4px solid #0891b2;border-radius:8px;font-size:12px;line-height:1.8;'>"
             "<b>REFINADO:</b><br/>" + argumento_html + "</div>"
         )
 
+    gemelos = 0
     if data.guardar:
         from datetime import datetime, timezone as _tz
 
+        antes = glosa.dictamen
         glosa.dictamen = nuevo_html
         glosa.dictamen_generado_en = datetime.now(_tz.utc)
         db.commit()
+        # MG-24 (24-11-2026): la glosa analizada por todo su grupo pasa el escrito
+        # refinado a los renglones que tenían su mismo escrito.
+        if getattr(glosa, "responde_concepto_id", None):
+            try:
+                from app.services import respuesta_del_concepto as _rdc
+
+                gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
+                    db, glosa, antes=antes, quien=current_user.email
+                )
+            except Exception as _e_gem:  # noqa: BLE001 — el refinado ya quedó guardado
+                db.rollback()
+                logger.warning(f"[MG-24] el refinado no pasó a los gemelos: {_e_gem}")
         AuditRepository(db).registrar(
             usuario_email=current_user.email,
             usuario_rol=current_user.rol,
@@ -1831,6 +1837,7 @@ async def refinar_dictamen_endpoint(
         "argumento_refinado": nuevo_argumento,
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
+        "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
     }
 
 
@@ -3135,9 +3142,15 @@ def exportar_paquete_multi_zip(
     )
 
 
+# MG-27 (25-11-2026): el tope era 50 y una factura de SALUD TOTAL contributivo trae
+# 1.328 renglones. Cada hoja tarda unas 0,03 s, así que 1.500 son unos 45 s,
+# dentro de los 100 s que espera el túnel.
+TOPE_DEL_CONSOLIDADO = 1500
+
+
 @router.get("/lote/consolidado.pdf")
 def descargar_consolidado_de_la_factura(
-    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 50)"),
+    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 1.500)"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -3173,8 +3186,12 @@ def descargar_consolidado_de_la_factura(
         raise HTTPException(400, "ids debe ser CSV de enteros")
     if not ids_list:
         raise HTTPException(400, "ids no puede estar vacío")
-    if len(ids_list) > 50:
-        raise HTTPException(400, "máximo 50 conceptos por consolidado")
+    if len(ids_list) > TOPE_DEL_CONSOLIDADO:
+        son = f"{len(ids_list):,}".replace(",", ".")
+        tope = f"{TOPE_DEL_CONSOLIDADO:,}".replace(",", ".")
+        raise HTTPException(
+            400, f"Son {son} conceptos y el consolidado se arma con máximo {tope} por vez."
+        )
 
     encontradas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids_list))}
     # Se respeta el orden en que el auditor los pidió.
@@ -3255,8 +3272,6 @@ def exportar_pdfs_radicables_zip(
 
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     try:
         ids_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
     except ValueError:
@@ -3277,19 +3292,26 @@ def exportar_pdfs_radicables_zip(
     con_pdf: list[str] = []
 
     buf = io.BytesIO()
+    elaborado = current_user.nombre or current_user.email or ""
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for g in glosas:
-            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
-            if sin_dictamen_real(g.dictamen):
-                sin_dictamen.append(g.id)
-                continue
+            # 25-11-2026 (HUS0000577566): el mismo PDF de la Bandeja. Con la glosa
+            # del libro, el de sus conceptos; antes, su dictamen viejo.
             try:
-                fname = nombre_archivo_pdf(g)
-                zf.writestr(fname, generar_pdf_dictamen(g))
-                con_pdf.append(fname)
+                hecho = _pdf_radicable(db, g, elaborado=elaborado)
             except Exception as e:
                 logger.warning(f"[pdf-zip] glosa {g.id}: PDF falló: {e}")
+                hecho = None
+            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
+            if hecho is None:
                 sin_dictamen.append(g.id)
+                continue
+            pdf_bytes, fname = hecho
+            # Dos glosas de la misma factura no se pisan en el paquete.
+            if fname in con_pdf:
+                fname = fname[: -len(".pdf")] + f"_{g.id}.pdf"
+            zf.writestr(fname, pdf_bytes)
+            con_pdf.append(fname)
         indice = (
             f"PDFs RADICABLES — RESPUESTA A GLOSA / OBJECIÓN\n"
             f"Generado: {ahora_utc().isoformat()}\n"
@@ -4106,7 +4128,8 @@ def marcar_radicada(
     evidencia auditable.
 
     Extiende el botón "Marcar radicada" (que solo movía workflow_state
-    vía PATCH /workflow): además de pasar la glosa a RADICADA, persiste
+    vía PATCH /workflow): además de pasar la glosa a RADICADA_EN_EPS (desde
+    el 25-11-2026; antes la dejaba en RADICADA, el estado de recibida), persiste
     el número de radicado que asignó la EPS, la fecha, quién dejó la
     constancia y una observación opcional — y escribe la entrada
     MARCAR_RADICADA en el audit log (visible en /glosas/{id}/timeline).
@@ -4169,7 +4192,12 @@ def marcar_radicada(
     observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
     if observacion:
         glosa.radicado_observacion = observacion[:2000]
-    glosa.workflow_state = "RADICADA"
+    # 25-11-2026 (#9449, PROTEGER; tarea 50): RADICADA_EN_EPS, como el robot. Ponía
+    # «RADICADA», el estado con que nace toda glosa, y la ya radicada seguía en el
+    # reloj de plazos («crítica» en «Lo urgente de hoy»).
+    from app.services.radicacion_eps import ESTADO_GLOSA_RADICADA
+
+    glosa.workflow_state = ESTADO_GLOSA_RADICADA
     db.commit()
     db.refresh(glosa)
 
@@ -4203,6 +4231,117 @@ def marcar_radicada(
         "con_respuesta": con_respuesta,
         "motivo_sin_respuesta": motivo if not con_respuesta else None,
     }
+
+
+@router.post("/{glosa_id}/carpeta-gi")
+def carpeta_del_gi(
+    glosa_id: int,
+    consecutivo: str = Form(...),
+    archivos: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """La carpeta del GI de una respuesta ya radicada, como la del Dispensario.
+
+    Yesid, 24-11-2026: «LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+    RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+    CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+
+    Recibe el consecutivo que dio el gestor y lo que se subió a la entidad (el
+    pantallazo, el PDF…). Lo guarda en `<GI>\\SOPORTES`, vuelve a armar `<GI>.pdf`
+    con carátula y pie (G-53) y devuelve la carpeta en un ZIP. La lógica vive en
+    `app/services/carpeta_del_gi.py`.
+    """
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    # 25-11-2026 (tarea 50): miraba «RADICADA», el estado con que nace toda glosa, y
+    # dejaba armar el GI de una que nadie había radicado.
+    if not esta_radicada_ante_la_entidad(glosa):
+        raise HTTPException(
+            409,
+            "Primero márquela radicada ante la entidad, con el número de radicado: el "
+            "GI es la evidencia de una respuesta que ya se radicó.",
+        )
+    sin_resumen = ""
+    try:
+        gi = cg.consecutivo_valido(consecutivo)
+        recibidos = [(a.filename or "archivo", a.file.read()) for a in archivos or []]
+        # MG-27: la carátula del PDF del GI lleva sus facturas con lo aceptado y lo
+        # no aceptado. Si eso falla, la carpeta igual se arma, y se dice.
+        try:
+            filas = cg.filas_del_gi(db, gi, glosa)
+        except Exception as e:  # noqa: BLE001 — la evidencia vale más que el resumen
+            logger.exception(f"Glosa {glosa_id}: el resumen de la carátula de {gi} no se armó")
+            db.rollback()
+            filas = None
+            sin_resumen = (
+                f"El PDF del GI salió sin el resumen de valores en la carátula "
+                f"({type(e).__name__}). Avise con la hora."
+            )
+        hecho = cg.agregar_a_la_carpeta(gi, glosa.factura or "", recibidos, resumen=filas)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except OSError as e:
+        # 25-11-2026: el error del disco se dice en una frase y con qué hacer (PRI-06).
+        logger.warning(f"Glosa {glosa_id}: la carpeta del GI no se pudo escribir: {e!r}")
+        raise HTTPException(500, cg.explicar_error_de_disco(e))
+    except cg.NoSeArmoElPDF as e:
+        logger.exception(f"Glosa {glosa_id}: el PDF del GI no se armó")
+        n = len(e.guardados) + len(e.ya_estaban)
+        raise HTTPException(
+            500,
+            f"Los {n} archivo(s) quedaron en SOPORTES de {gi}, pero el PDF del GI no se "
+            f"armó ({e.causa}). Avise con la hora: volver a intentarlo no repite los "
+            "archivos.",
+        )
+
+    observacion = glosa.radicado_observacion or ""
+    if gi not in observacion:
+        glosa.radicado_observacion = " | ".join(t for t in (observacion, gi) if t)[:2000]
+        db.commit()
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CARPETA_GI",
+        tabla="historial",
+        registro_id=glosa_id,
+        campo="consecutivo_gi",
+        valor_anterior=None,
+        valor_nuevo=gi,
+        detalle=(
+            f"{gi}: {len(hecho.guardados)} archivo(s) de {glosa.factura} en "
+            f"{hecho.carpeta}; {gi}.pdf con {hecho.hojas} hoja(s)"
+        ),
+    )
+    logger.info(f"Glosa {glosa_id}: carpeta {gi} en {hecho.carpeta} ({hecho.hojas} hojas)")
+    return Response(
+        content=cg.zip_de_la_carpeta(hecho.carpeta),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{gi}.zip"',
+            "X-Carpeta-GI": quote(str(hecho.carpeta)),
+            "X-Hojas-GI": str(hecho.hojas),
+            "X-Fuera-Del-PDF": quote("; ".join(hecho.fuera_del_pdf)),
+            "X-Danados-GI": quote("; ".join(hecho.danados)),
+            "X-Ya-Estaban-GI": quote("; ".join(hecho.ya_estaban)),
+            "X-Sin-Resumen-GI": quote(sin_resumen),
+        },
+    )
 
 
 @router.patch("/{glosa_id}/decision-eps")
@@ -7897,47 +8036,55 @@ def descargar_dictamen_pdf_radicable(
     """
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    # 23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
-    # «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
-    # lote, con lo último que se respondió en cada uno.
-    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
-    if papel is not None and papel[0]:
-        from app.services.dictamen_pdf import generar_pdf_consolidado, nombre_archivo_consolidado
-
-        hojas, faltan = papel
-        pdf_bytes = generar_pdf_consolidado(
-            hojas, faltan, elaborado=(current_user.nombre or current_user.email or "")
-        )
-        return StreamingResponse(
-            iter([pdf_bytes]),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{nombre_archivo_consolidado(glosa.factura or "")}"'
-                )
-            },
-        )
+    hecho = _pdf_radicable(db, glosa, elaborado=(current_user.nombre or current_user.email or ""))
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
-    if sin_dictamen_real(glosa.dictamen):
+    if hecho is None:
         raise HTTPException(
             404,
             "La glosa no tiene dictamen generado (el campo está vacío o tiene el aviso "
             "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
-
-    pdf_bytes = generar_pdf_dictamen(glosa)
-    fname = nombre_archivo_pdf(glosa)
+    pdf_bytes, fname = hecho
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+    """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
+
+    El mismo para el botón «PDF radicable» de la Bandeja y para el paquete de
+    «Radicar respuestas por entidad» (`/lote/pdf-zip`).
+
+    23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
+    «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
+    lote, con lo último que se respondió en cada uno. 25-11-2026 (HUS0000577566,
+    FAMISANAR): el paquete no lo sabía y metía el dictamen viejo de la glosa del
+    libro (el del 17-11, con todos los códigos en $ 435.000).
+    """
+    from app.services.dictamen_pdf import (
+        generar_pdf_consolidado,
+        generar_pdf_dictamen,
+        nombre_archivo_consolidado,
+        nombre_archivo_pdf,
+    )
+
+    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        hojas, faltan = papel
+        return (
+            generar_pdf_consolidado(hojas, faltan, elaborado=elaborado),
+            nombre_archivo_consolidado(glosa.factura or ""),
+        )
+    if sin_dictamen_real(glosa.dictamen):
+        return None
+    return generar_pdf_dictamen(glosa), nombre_archivo_pdf(glosa)
 
 
 @router.get("/stats/por-codigo-respuesta")

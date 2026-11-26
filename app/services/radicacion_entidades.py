@@ -432,7 +432,46 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
         "candidatas": hallada["candidatas"],
         "motivo": hallada["motivo"],
         "nota": hallada["nota"],
+        # 25-11-2026 (FAMISANAR, P-160): con el correo, cómo se manda.
+        "correo_de_respuesta": (
+            correo_de_respuesta([entidad, *otros_nombres], [nit]) if modo == "CORREO" else None
+        ),
     }
+
+
+CORREOS_DE_RESPUESTA = (
+    Path(__file__).resolve().parents[1] / "data" / "correo_de_respuesta_de_glosas.json"
+)
+
+
+@lru_cache(maxsize=1)
+def _correos_de_respuesta() -> tuple[dict[str, Any], ...]:
+    try:
+        with CORREOS_DE_RESPUESTA.open(encoding="utf-8") as fh:
+            return tuple(json.load(fh).get("entidades") or ())
+    except (OSError, ValueError):
+        return ()
+
+
+def correo_de_respuesta(
+    nombres: Iterable[str], nits: Iterable[str] = ()
+) -> Optional[dict[str, Any]]:
+    """Cómo se manda por correo la respuesta de glosa a esta entidad, o None.
+
+    25-11-2026 (FAMISANAR, HUS0000577566). Yesid: «famisanar es radicar ya y por
+    correo… la IA que nos tiene que decir respecto a esto». La pantalla decía «Por
+    correo» y nada más: la ficha de entidades no trae las direcciones. Lo que se
+    manda sale de `app/data/correo_de_respuesta_de_glosas.json` (P-160): a quién, el
+    asunto, el texto y los adjuntos. Por el NIT o por el nombre propio de la entidad.
+    """
+    digitos = {re.sub(r"\D", "", str(n or ""))[:9] for n in nits}
+    propias: set[str] = set()
+    for n in nombres:
+        propias |= _propias(n)
+    for e in _correos_de_respuesta():
+        if (e.get("nit") and e["nit"] in digitos) or propias & set(e.get("nombres") or ()):
+            return dict(e)
+    return None
 
 
 def canal_de_un_grupo(
@@ -619,6 +658,8 @@ def lote(db, usuario, entidad: str, alcance: str = "todas") -> dict[str, Any]:
             "factura": g.factura,
             "codigo": g.codigo_glosa,
             "valor": float(g.valor_objetado or 0),
+            # 25-11-2026: el texto del correo dice el valor aceptado.
+            "aceptado": float(g.valor_aceptado or 0),
             "vence": _iso(g.fecha_vencimiento),
             "veredicto": g.veredicto_radicar,
             "en_el_libro": libro.get(g.id),

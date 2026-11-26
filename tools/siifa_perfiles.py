@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """siifa_perfiles.py — Quién es quién cuando se trabajan varias IPS en SIIFA.
 
-El auditor administra la facturación de CUATRO prestadores distintos, cada uno
+El auditor administra la facturación de CINCO prestadores distintos, cada uno
 con su propio usuario en el portal del Ministerio. Este archivo dice, para
 cada uno: cómo se llama, cuál es su NIT, en qué carpeta trabaja y en qué
 variables de entorno están sus credenciales.
@@ -94,6 +94,18 @@ IPS: dict[str, Ips] = {
         "ESE CLINICA GUANE Y SU RED INTEGRAL DE SALUD",
         "804006936",
     ),
+    # Cliente nuevo desde el 24-11-2026. El NIT es el del REPS (datos.gov.co,
+    # corte 12-03-2026), y coincide con la ficha de la Suite Cartera
+    # (config/entidades.json). La razón social es la de razon_social_emisor en
+    # sus primeros informes de SIIFA (24-11-2026, 54.586 renglones, todos
+    # iguales): no es la del REPS («EMPRESA SOCIAL DEL ESTADO INSTITUTO DE
+    # SALUD DE BUCARAMANGA»), que fue la que se puso primero.
+    "ISABU": Ips(
+        "ISABU",
+        "E.S.E. ISABU (Instituto de Salud de Bucaramanga)",
+        "INSTITUTO DE SALUD DE BUCARAMANGA E.S.E. ISABU",
+        "800084206",
+    ),
 }
 
 
@@ -153,7 +165,7 @@ class IdentidadEquivocada(SystemExit):
 def verificar_identidad(ips: Ips, nit_del_token: str | None) -> None:
     """Frena todo si el token no es de la IPS elegida.
 
-    ESTA ES LA GUARDA QUE IMPORTA. El auditor trabaja cuatro IPS a la vez, en
+    ESTA ES LA GUARDA QUE IMPORTA. El auditor trabaja varias IPS a la vez, en
     cuatro ventanas; equivocarse de ventana es cuestión de tiempo. Sin esto,
     el error se descubre después de haber escrito en la plataforma —y una
     respuesta cargada en la entidad equivocada no se puede deshacer—.

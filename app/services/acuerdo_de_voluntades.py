@@ -89,6 +89,50 @@ def objeta_falta_de_contrato(texto: str) -> bool:
     return any(p.search(t) for p in _PATRONES)
 
 
+# La entidad que no se sabe cuál es: las mismas marcas que usa el motor para el
+# nombre del escrito (`glosa_service._nombre_entidad_para_texto`).
+_ENTIDAD_SIN_DEFINIR = re.compile(r"OTRA|SIN\s+DEFINIR|\bN/A\b|DESCONOCID", re.I)
+
+
+def la_entidad_tiene_contrato(eps: str | None) -> bool:
+    """¿El motor le conoce un contrato a la entidad? Si no, el párrafo no va.
+
+    24-11-2026 — decisión de Yesid (UISALUD, factura HUS0000550157, con la que no
+    hay contrato). El párrafo dice que «la relación contractual se ha mantenido
+    activa… mediante adiciones presupuestales sucesivas»: con una entidad sin
+    contrato, eso es inventarlo. A la pregunta escogió «Solo si el motor conoce un
+    contrato (Recomendado)»: «Sale cuando la malla o coordinación tienen un
+    contrato con esa entidad. Si no tiene ninguno, no sale.»
+
+    La malla cuenta con cualquier contrato, vencido o vigente (el Dispensario
+    tiene el 440-DIGSA vencido, y el párrafo se escribió para él). Coordinación,
+    con el que confirmó (MG-13, `_texto_no_leido` de la ficha). Sin entidad (el
+    bot del Dispensario, la consulta de precios) el párrafo va, como antes.
+
+    Lo propuso Claude (falta que Yesid lo confirme): con la entidad sin definir
+    («OTRA / SIN DEFINIR») tampoco se sabe si no tiene contrato, y el párrafo va
+    como antes. La corrida GL-4961 del 06-10 era del Dispensario con la entidad
+    sin definir: el motor no la reconoció en el texto.
+    """
+    nombre = str(eps or "").strip()
+    if not nombre or _ENTIDAD_SIN_DEFINIR.search(nombre):
+        return True
+    try:
+        from app.services.malla_contractual import contratos_de
+
+        if contratos_de(nombre):
+            return True
+    except Exception as exc:  # noqa: BLE001 — sin la malla, se mira coordinación
+        logger.debug(f"[ACUERDO-VOLUNTADES] malla no leída: {exc}")
+    try:
+        from app.services.glosa_ia_prompts import get_contrato
+
+        return bool(get_contrato(nombre).get("_texto_no_leido"))
+    except Exception as exc:  # noqa: BLE001 — sin saberlo, no se afirma un contrato
+        logger.debug(f"[ACUERDO-VOLUNTADES] ficha no leída: {exc}")
+        return False
+
+
 def parrafo() -> str:
     """El párrafo de Cartera, listo para pegar al final de la argumentación."""
     return TEXTO

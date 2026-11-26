@@ -27,6 +27,17 @@ misma lista que el freno, sin cargar el motor entero.
 
 from __future__ import annotations
 
+from app.services.frenos_del_escrito import (
+    MARCA_CODIGO_DE_LA_ENTIDAD,
+    MARCA_CODIGO_SIN_FUENTE,
+    MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+    MARCA_FILA_QUE_NO_NOMBRA,
+    MOTIVO_CODIGO_DE_LA_ENTIDAD,
+    MOTIVO_CODIGO_SIN_FUENTE,
+    MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO,
+    MOTIVO_FILA_QUE_NO_NOMBRA,
+)
+
 # 20-10-2026 (novena revisión en contra). La partición por dosis
 # (`glosa_service._particion_por_dosis`) acepta una parte con RE9801 y la base
 # quedaba con $0 aceptados. Si la partición guarda sola esa plata no lo ha
@@ -64,6 +75,22 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
     "Una cifra de la cuenta SOAT que escribió la IA no salió de la glosa ni del motor "
     "(por ejemplo el −X % del contrato), y el escrito la dejó tal cual o la cambió por «el "
     "valor objetado consignado en el expediente»: escríbala bien o quítela antes de radicar"
+)
+
+# 24-11-2026 (HUS0000574344, PROTEGER; Yesid: «prueba, error, corrección,
+# implementación»). Sin contrato, la entidad reconoce el servicio a la tarifa SOAT
+# (UVB) plena y glosa lo que el hospital cobró por encima. El texto fijo de tarifa
+# sin contrato decía que se facturó a SOAT pleno y pedía el pago «conforme al
+# manual tarifario SOAT», que es lo que la entidad ya pagó. La diferencia solo se
+# defiende con la tarifa propia del hospital (MG-06), y eso lo decide el auditor
+# (`soat_pleno_reconocido`). Esta marca va solo cuando el catálogo del motor no
+# trae esa tarifa: el escrito no tiene con qué defender la diferencia. Es un
+# defecto, no un dato que falta. Con la tarifa en el catálogo, el recuadro es otro
+# y solo pide REVISAR.
+MARCA_SOAT_PLENO_RECONOCIDO = "LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA"
+MOTIVO_SOAT_PLENO_RECONOCIDO = (
+    "La entidad ya paga la tarifa SOAT plena, no hay contrato y el motor no tiene la "
+    "tarifa propia del hospital para ese servicio. Lo decide el auditor"
 )
 
 MARCAS_DE_BLOQUEO = (
@@ -105,6 +132,22 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO",
         "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio",
     ),
+    # 24-11-2026 (UISALUD, factura HUS0000550157). Con una entidad sin contrato,
+    # el escrito afirmó un «ANEXO TARIFARIO ADJUNTO AL CONTRATO» que no existe.
+    # Es un defecto del texto: la frase hay que quitarla. Si el contrato sí
+    # existe, se carga en el motor y se vuelve a analizar.
+    (
+        "EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD",
+        "Afirma un contrato que el motor no conoce con esta entidad",
+    ),
+    # 25-11-2026 (HUS0000577566, FAMISANAR; tarea 55). Los frenos del escrito de la
+    # IA en `frenos_del_escrito`: el código que no sale de ninguna parte, el que se le
+    # atribuye a la entidad sin estar en su glosa, el documento que la glosa no pide
+    # y la fila del plan que el escrito no nombra. Son defectos del texto.
+    (MARCA_CODIGO_SIN_FUENTE, MOTIVO_CODIGO_SIN_FUENTE),
+    (MARCA_CODIGO_DE_LA_ENTIDAD, MOTIVO_CODIGO_DE_LA_ENTIDAD),
+    (MARCA_DOCUMENTO_QUE_NADIE_PIDIO, MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO),
+    (MARCA_FILA_QUE_NO_NOMBRA, MOTIVO_FILA_QUE_NO_NOMBRA),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
@@ -194,6 +237,8 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
         "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
     ),
+    # 24-11-2026. Ver `MARCA_SOAT_PLENO_RECONOCIDO`.
+    (MARCA_SOAT_PLENO_RECONOCIDO, MOTIVO_SOAT_PLENO_RECONOCIDO),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",
@@ -279,6 +324,14 @@ MARCAS_DE_BLOQUEO = (
         "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE",
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
+    # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): con la entidad sin
+    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato: el
+    # gestor decide si acepta la diferencia antes de radicar
+    # (`soat_sin_contrato.MARCA` y `.MOTIVO`, que una prueba compara con estos).
+    (
+        "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB",
+        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+    ),
     # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
     # beneficios y el motor no tiene el año de la atención (sin el RIPS).
     (
@@ -315,6 +368,7 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",
+        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
     }
 )
 

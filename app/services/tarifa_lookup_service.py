@@ -602,6 +602,19 @@ def _recomendacion(
     }
 
 
+def _cuadra_por_unidades(facturado: float, reconocido: float, objetado: float) -> bool:
+    """Lo facturado menos lo reconocido, por un número entero de unidades, da lo objetado.
+
+    Es la prueba de que lo facturado se leyó bien aunque sea muchas veces lo
+    objetado: las tres cifras vienen de la misma glosa y cierran a un peso.
+    """
+    diferencia = facturado - reconocido
+    if reconocido <= 0 or diferencia <= 0 or objetado <= 0:
+        return False
+    unidades = round(objetado / diferencia)
+    return unidades >= 1 and abs(unidades * diferencia - objetado) <= 1.0
+
+
 def evaluar_glosa_tarifa(
     db: Session,
     eps: str,
@@ -635,7 +648,20 @@ def evaluar_glosa_tarifa(
     # otros valores, agarró el TOTAL de la factura completa, etc.).
     # Resetear a 0 antes de seguir — preferimos "facturado desconocido"
     # a un valor erróneo que cause ACEPTAR_TOTAL injustificado.
-    if valor_facturado > 0 and valor_objetado > 0 and valor_facturado > 50 * valor_objetado:
+    #
+    # 26-11-2026 (TA0801 de la HUS0000577566, FAMISANAR): salvo cuando las tres
+    # cifras cuadran entre sí. La glosa decía «VALOR UNITARIO FACTURADO POR IPS
+    # $ 204,300», reconocía $ 204.200 y objetaba $ 100: lo facturado era 2.043
+    # veces lo objetado y se botaba. El escrito sí lo tenía (la primera consulta
+    # no conoce lo objetado), y en la misma pantalla el recuadro decía «Facturado:
+    # no se pudo leer» y el panel «NO se puede afirmar que la glosa sea
+    # injustificada sin esa cifra».
+    if (
+        valor_facturado > 0
+        and valor_objetado > 0
+        and valor_facturado > 50 * valor_objetado
+        and not _cuadra_por_unidades(valor_facturado, valor_reconocido, valor_objetado)
+    ):
         valor_facturado = 0
     # Ronda 47 fix: si la glosa solo trae valor_objetado (lo que la EPS
     # reconoció de menos) y no el facturado, asumimos facturado = objetado

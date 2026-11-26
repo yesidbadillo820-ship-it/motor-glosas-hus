@@ -53,6 +53,7 @@ from glosas_adres_por_factura import (  # noqa: E402
     items_reales,
     leer_oficiales,
     marcar_conteo,
+    marcar_conteo_por_servicio,
     tope_del_item,
 )
 from preauditar_glosas_adres import (  # noqa: E402
@@ -98,8 +99,10 @@ __all__ = [
     "listar_facturas",
     "guardar_decision",
     "importar_bitacora",
+    "importar_cifras_oficiales",
     "importar_reporte",
     "items_repetidos",
+    "recalcular_conteo",
     "revisar_topes_del_renglon",
     "sugerir",
     "texto_respuesta_factura",
@@ -169,12 +172,27 @@ def importar_reporte(
 
     # El reporte abre una fila por causal del mismo ítem. Se conservan todas
     # (el gestor decide causal por causal) pero solo una cuenta para la plata.
+    # 25-11-2026: el servicio se reconoce aunque sus renglones vengan
+    # salteados (HUS314460). Una factura que ya estaba CERRADA se marca con la
+    # regla vieja, la de los renglones seguidos: así se respondió y se radicó.
     por_factura_filas: dict[str, list] = {}
     for f in resumen.filas:
         por_factura_filas.setdefault(normalizar_factura(f.factura), []).append(f)
     cuenta: dict[int, bool] = {}
-    for grupo in por_factura_filas.values():
-        for f, marca in zip(grupo, marcar_conteo(grupo), strict=True):
+    for clave_factura, grupo in por_factura_filas.items():
+        if _estaba_cerrada(estados.get(clave_factura)):
+            marcas = marcar_conteo(grupo)
+        else:
+            marcas = marcar_conteo_por_servicio(
+                [
+                    _clave_item(
+                        clave_factura, f.codigo, f.valor_glosado, f.consecutivo, f.descripcion
+                    )
+                    for f in grupo
+                ],
+                [f.codigo_numerico for f in grupo],
+            )
+        for f, marca in zip(grupo, marcas, strict=True):
             cuenta[id(f)] = marca
 
     # La cifra oficial por factura, si mandaron el archivo de facturas.
@@ -349,6 +367,11 @@ def _estados_previos(db: Session, numero_paquete: str) -> dict[str, dict]:
             "nota": f.nota,
         }
     return salida
+
+
+def _estaba_cerrada(estado_previo: dict | None) -> bool:
+    """¿La factura estaba CERRADA antes de recargar el paquete?"""
+    return (((estado_previo or {}).get("estado")) or "").strip().upper() == "CERRADA"
 
 
 def _leer_temporal(contenido: bytes, sufijo: str, leer):
@@ -729,6 +752,162 @@ def importar_reparto(
     }
 
 
+# ─── La plata que cuenta y la cifra oficial del ADRES ────────────────────────
+
+
+def recalcular_conteo(
+    db: Session, *, paquete_id: int | None = None, factura_clave: str | None = None
+) -> int:
+    """Pone al día la marca `cuenta_valor` de las facturas que siguen abiertas.
+
+    25-11-2026. La marca se guarda al cargar el paquete, así que los que ya
+    estaban cargados la tienen con la regla vieja, la de los renglones
+    seguidos: a la HUS314460 le contaba tres CLENOX de más. Esto la vuelve a
+    sacar con `marcar_conteo_por_servicio` sin recargar nada (recargar borra el
+    detallado y le cambia el número al paquete).
+
+    Las facturas CERRADAS no se tocan: conservan la cifra con la que se
+    respondieron (15-09-2026). Devuelve cuántos renglones cambiaron. No hace
+    commit: eso le toca a quien la llama.
+    """
+    # Las sesiones del motor no escriben solas antes de consultar (autoflush
+    # apagado): una factura recién reabierta se leería todavía CERRADA.
+    db.flush()
+    if not paquete_id:
+        # Al arrancar se recorre la base entera: un paquete a la vez, para no
+        # tener todos los renglones en memoria.
+        return sum(
+            recalcular_conteo(db, paquete_id=p, factura_clave=factura_clave)
+            for (p,) in db.query(PaqueteAdresRecord.id).order_by(PaqueteAdresRecord.id).all()
+        )
+    qf = db.query(FacturaAdresRecord.factura_clave, FacturaAdresRecord.estado).filter(
+        FacturaAdresRecord.paquete_id == paquete_id
+    )
+    qg = db.query(
+        GlosaAdresRecord.id,
+        GlosaAdresRecord.factura_clave,
+        GlosaAdresRecord.codigo,
+        GlosaAdresRecord.valor_glosado,
+        GlosaAdresRecord.consecutivo,
+        GlosaAdresRecord.descripcion,
+        GlosaAdresRecord.causal_codigo,
+        GlosaAdresRecord.cuenta_valor,
+    ).filter(GlosaAdresRecord.paquete_id == paquete_id)
+    if factura_clave:
+        qf = qf.filter(FacturaAdresRecord.factura_clave == factura_clave)
+        qg = qg.filter(GlosaAdresRecord.factura_clave == factura_clave)
+    cerradas = {c for c, estado in qf.all() if (estado or "").strip().upper() == "CERRADA"}
+    if cerradas:  # un paquete viejo, todo cerrado, no carga ni un renglón
+        qg = qg.filter(GlosaAdresRecord.factura_clave.notin_(sorted(cerradas)))
+    grupos: dict[str, list] = defaultdict(list)
+    for fila in qg.order_by(GlosaAdresRecord.id).all():
+        grupos[fila.factura_clave].append(fila)
+
+    cambian: dict[bool, list[int]] = {True: [], False: []}
+    for clave_factura, filas in grupos.items():
+        marcas = marcar_conteo_por_servicio(
+            [
+                _clave_item(clave_factura, f.codigo, f.valor_glosado, f.consecutivo, f.descripcion)
+                for f in filas
+            ],
+            [f.causal_codigo for f in filas],
+        )
+        for f, marca in zip(filas, marcas, strict=True):
+            # Sin marca guardada cuenta, como dice la columna (DEFAULT 1).
+            if marca != (True if f.cuenta_valor is None else bool(f.cuenta_valor)):
+                cambian[marca].append(f.id)
+
+    for marca, ids in cambian.items():
+        for i in range(0, len(ids), 500):
+            for g in db.query(GlosaAdresRecord).filter(GlosaAdresRecord.id.in_(ids[i : i + 500])):
+                g.cuenta_valor = marca
+    db.flush()
+    return len(cambian[True]) + len(cambian[False])
+
+
+def importar_cifras_oficiales(db: Session, contenido: bytes, *, paquete_id: int) -> dict:
+    """La glosa del ADRES por factura, sin volver a cargar el paquete.
+
+    25-11-2026, paquete 31142. Lo que había entrado con el paquete como cifra
+    oficial era la suma del mismo reporte, con los renglones repetidos: a la
+    HUS314460 le ponía $1.923.804,50, y el ADRES le glosó $1.126.808,50
+    (Yesid: «deberian ser 1.126.808,50»). La cifra del ADRES está en el
+    «Reporte detalle reclamaciones» del portal (Reclamaciones → Reportes Lupa
+    al giro), que se lee igual que el archivo de facturas del paquete.
+
+    Solo cambian las facturas que vienen en el archivo. Las demás se quedan con
+    la que tenían: el detalle de pagos del ADRES no trae las facturas glosadas
+    completas, porque a esas no les pagó nada. De paso se ponen al día las
+    marcas de lo que cuenta (`recalcular_conteo`), para que la comparación sea
+    contra la regla de hoy.
+    """
+    paquete = db.get(PaqueteAdresRecord, paquete_id)
+    if paquete is None:
+        raise LookupError(f"No existe el paquete {paquete_id}")
+    oficiales = _leer_temporal(contenido, ".xlsx", leer_oficiales)
+    if not oficiales:
+        raise ValueError(
+            "El archivo no trae una columna de factura y una de valor glosado. Use el "
+            "«Reporte detalle reclamaciones» del portal del ADRES (Reclamaciones → Reportes "
+            "Lupa al giro) o el archivo de facturas del paquete, sin cambiarles los títulos."
+        )
+    fichas = db.query(FacturaAdresRecord).filter(FacturaAdresRecord.paquete_id == paquete_id).all()
+    con_cifra = [f for f in fichas if f.factura_clave in oficiales]
+    if not con_cifra:
+        raise ValueError(
+            f"Ninguna factura del archivo es del paquete {paquete.numero_paquete}. "
+            "Revise que sea el archivo de ese paquete."
+        )
+    for f in con_cifra:
+        f.valor_glosado_oficial = oficiales[f.factura_clave]
+    renglones = recalcular_conteo(db, paquete_id=paquete_id)
+
+    lista = listar_facturas(db, paquete_id=paquete_id, limite=len(fichas) + 1)
+    # La plata del paquete: la del ADRES donde se sabe; donde no, la del detalle.
+    paquete.valor_glosado = round(
+        sum(
+            x["valor_glosado"] if x["valor_glosado_oficial"] is None else x["valor_glosado_oficial"]
+            for x in lista
+        ),
+        2,
+    )
+    db.commit()
+    en_el_paquete = {f.factura_clave for f in fichas}
+    no_cuadran = [x["factura"] for x in lista if x["cuadra"] is False]
+    logger.info(
+        "Cifra oficial del paquete %s: %d factura(s) con cifra, %d sin ella, %d no cuadran",
+        paquete.numero_paquete,
+        len(con_cifra),
+        len(fichas) - len(con_cifra),
+        len(no_cuadran),
+    )
+    return {
+        "paquete": paquete.numero_paquete,
+        "en_el_archivo": len(oficiales),
+        "facturas_con_cifra": len(con_cifra),
+        "facturas_sin_cifra": sorted(f.factura for f in fichas if f.factura_clave not in oficiales),
+        "no_estan_en_el_paquete": len(set(oficiales) - en_el_paquete),
+        "cuadran": sum(1 for x in lista if x["cuadra"] is True),
+        "no_cuadran": no_cuadran,
+        "renglones_recalculados": renglones,
+        "valor_glosado": paquete.valor_glosado,
+    }
+
+
+def _glosado_para_mostrar(detalle: float, oficial: float | None) -> float:
+    """La glosa de la factura que se le muestra al gestor.
+
+    Si el ADRES ya dio su cifra y el detalle cuadra con ella, va la del ADRES,
+    con sus centavos: el detalle no trae los renglones de menos de un peso
+    (`leer_reporte`), y en la HUS314460 la pantalla diría $1.126.808 donde el
+    ADRES dice $1.126.808,50. Si no cuadra, va el detalle, que es lo que el
+    gestor tiene enfrente, y el aviso de descuadre dice la otra cifra.
+    """
+    if oficial is not None and abs(detalle - oficial) < 1:
+        return oficial
+    return detalle
+
+
 # ─── Evidencia de todo el paquete, de una sola pasada ────────────────────────
 
 
@@ -923,7 +1102,12 @@ def consultar_factura(
             # glosas totales: la misma cifra de la lista de facturas
             # (`listar_facturas`). La tarjeta decía «según el ADRES» con la cifra
             # sin la glosa total ($ 578.400 contra $ 590.400 en la lista).
-            "valor_glosado_adres": sum((g.valor_glosado or 0) for g in todas if g.cuenta_valor),
+            # 25-11-2026: si el ADRES ya dio su cifra y el detalle cuadra, la del
+            # ADRES con sus centavos (HUS314460: $1.126.808,50).
+            "valor_glosado_adres": _glosado_para_mostrar(
+                sum((g.valor_glosado or 0) for g in todas if g.cuenta_valor),
+                ficha.valor_glosado_oficial if ficha else None,
+            ),
             "valor_aceptado": aceptado_consolidado(glosas, cerrada=cerrada),
             "valor_reclamado": sum((g.valor_reclamado or 0) for g in glosas if g.cuenta_valor),
             "items_detallado": len(items),
@@ -995,6 +1179,15 @@ def _pesos(valor) -> str:
     return "$" + f"{int(round(valor or 0)):,}".replace(",", ".")
 
 
+def _pesos_exactos(valor) -> str:
+    """`$1.126.808,50`: con centavos cuando los hay, como los da el ADRES."""
+    v = round(valor or 0, 2)
+    if abs(v - round(v)) < 0.005:
+        return _pesos(v)
+    entero, centavos = f"{v:,.2f}".split(".")
+    return "$" + entero.replace(",", ".") + "," + centavos
+
+
 def _aviso_descuadre(ficha, todas) -> str:
     """Si el detalle no cuadra con lo que dice el ADRES, se dice.
 
@@ -1010,8 +1203,8 @@ def _aviso_descuadre(ficha, todas) -> str:
     if abs(detalle - oficial) < 1:
         return ""
     return (
-        f"El ADRES dice que esta factura tiene glosado {_pesos(oficial)}, pero el detalle del "
-        f"reporte suma {_pesos(detalle)}. El reporte del ADRES repite renglones. Antes de "
+        f"El ADRES dice que esta factura tiene glosado {_pesos_exactos(oficial)}, pero el "
+        f"detalle del reporte suma {_pesos(detalle)}. El reporte del ADRES repite renglones. Antes de "
         f"responder esta factura, baje el detalle del portal (Reclamaciones → Reportes Lupa "
         f"al giro)."
     )
@@ -1844,7 +2037,9 @@ def listar_facturas(
                 "pendientes": glosas - decididas,
                 "por_asignar": a.get("por_asignar", 0),
                 "glosas_totales_ocultas": a.get("ocultas", 0),
-                "valor_glosado": a.get("valor_glosado", 0.0),
+                "valor_glosado": _glosado_para_mostrar(
+                    a.get("valor_glosado", 0.0), f.valor_glosado_oficial
+                ),
                 "valor_glosado_oficial": f.valor_glosado_oficial,
                 "cuadra": (
                     None
@@ -1894,6 +2089,9 @@ def cambiar_estado_factura(
         ficha.reabierta_por = usuario
         ficha.reabierta_en = ahora
     ficha.estado = limpia
+    if limpia != "CERRADA":
+        # Abierta otra vez, la plata se cuenta con la regla de hoy (25-11-2026).
+        recalcular_conteo(db, paquete_id=ficha.paquete_id, factura_clave=ficha.factura_clave)
     if nota is not None:
         ficha.nota = nota
     db.commit()

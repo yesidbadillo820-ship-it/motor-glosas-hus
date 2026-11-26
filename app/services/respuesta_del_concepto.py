@@ -45,6 +45,7 @@ No se toca la plata de la glosa del libro, ni su factura, ni sus fechas.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Any, Iterable, Optional
@@ -233,6 +234,321 @@ def las_que_ya_lo_contestaban(
         .distinct()
     }
     return [g for g in filas if g.id not in con_conceptos]
+
+
+# ── Una vez por glosa igual (MG-24, 24-11-2026) ─────────────────────────────
+# Yesid, a «¿Cómo quiere que el motor responda los renglones con la misma
+# glosa?»: «Una vez por glosa igual (Recomendado)». La HUS0000574344 tardó 10
+# minutos en 3 conceptos; SALUD TOTAL contributivo trae 1.328 renglones con 203
+# glosas distintas, y SANITAS 40 con una sola. «Analizar todos» analiza una vez
+# cada grupo, con todos sus servicios, y aquí la respuesta pasa a los demás
+# renglones del grupo, sin otra llamada a la IA.
+
+ACCION_GRUPO = "RESPUESTA_DEL_GRUPO"
+
+# Lo que es de cada renglón y no se copia: su plata, su servicio, lo que la
+# entidad ya decidió de él, su nota crédito y su radicación.
+_DE_CADA_RENGLON = frozenset(
+    {
+        "id",
+        "creado_en",
+        "responde_concepto_id",
+        "valor_objetado",
+        "valor_aceptado",
+        "cups_servicio",
+        "servicio_descripcion",
+        "observacion_eps",
+        "request_id",
+        "decision_eps",
+        "fecha_decision_eps",
+        "valor_recuperado",
+        "radicado_en",
+        "radicado_por",
+        "radicado_observacion",
+        "numero_nota_credito",
+        "fecha_nota_credito",
+        "valor_nota_credito",
+        "nota_credito_observacion",
+    }
+)
+
+
+def _observacion_del_renglon(texto: Any) -> str:
+    return re.sub(r"\s+", " ", str(texto or "").replace("_x000D_", " ")).strip().upper()
+
+
+# 24-11-2026, la medición del libro del 17-11: SALUD TOTAL repite la misma
+# objeción SO3601 en los 1.140 renglones de la HUS0000566818 y le pega al final el
+# valor de cada renglón («…FACTURA TOPE SOAT$47800»). Eran 181 grupos, 181
+# análisis, para una sola objeción. Ese valor, cuando es el del mismo renglón, no
+# cambia lo que se objeta: el grupo ya suma el valor de cada renglón.
+# En 129 de esos 181 grupos la cifra es la suma de varios renglones y no la de
+# uno: va PEGADA a la palabra («SOAT$222800»), como una columna de valor que el
+# sistema de la entidad le pega al texto. Pegada, se quita siempre; con espacio
+# («POR VALOR DE $ 35.009.352»), solo si es el valor del mismo renglón.
+# Pegada también tras un punto: el Dispensario escribe «…FACTURA DE COMPRA.$1010725».
+_VALOR_AL_FINAL = re.compile(r"\s*\$\s*([\d.,]+)\s*$")
+_VALOR_PEGADO_AL_FINAL = re.compile(r"(?<=[^\s\d$])\$[\d.,]+\s*$")
+
+
+def sin_la_cifra_pegada(observacion: str) -> str:
+    """La observación sin la cifra que el sistema de la entidad le pega al final
+    («…TOPE SOAT$47800»), con sus mayúsculas y minúsculas. Para el texto del grupo:
+    esa cifra es de un renglón, no del grupo."""
+    texto = str(observacion or "")
+    m = _VALOR_PEGADO_AL_FINAL.search(texto)
+    return texto[: m.start()].rstrip() if m else texto
+
+
+def _sin_el_valor_del_renglon(observacion: str, valor: Any) -> str:
+    pegado = _VALOR_PEGADO_AL_FINAL.search(observacion)
+    if pegado:
+        return observacion[: pegado.start()].rstrip()
+    m = _VALOR_AL_FINAL.search(observacion)
+    if not m:
+        return observacion
+    try:
+        pesos = round(float(valor or 0))
+    except (TypeError, ValueError):
+        return observacion
+    cifra = re.sub(r"[.,]", "", re.sub(r"[.,]\d{1,2}$", "", m.group(1)))  # sin centavos
+    if pesos > 0 and cifra.isdigit() and int(cifra) == pesos:
+        return observacion[: m.start()].rstrip()
+    return observacion
+
+
+def llave_del_grupo(concepto: Any) -> tuple:
+    """Los renglones que se contestan con un solo análisis: la misma glosa del
+    libro, el mismo código y la misma observación de la entidad. En las de tarifa
+    (TA), además el mismo servicio, porque la tarifa es de cada servicio. Sin
+    código o sin observación, el renglón va solo: no se adivina. El valor del
+    propio renglón al final de la observación no cuenta como diferencia."""
+    codigo = (getattr(concepto, "codigo_glosa", None) or "").strip().upper()
+    observacion = _sin_el_valor_del_renglon(
+        _observacion_del_renglon(getattr(concepto, "observacion_eps", None)),
+        getattr(concepto, "valor_objetado", None),
+    )
+    if not codigo or not observacion:
+        return ("SOLO", getattr(concepto, "id", None))
+    servicio = (
+        (getattr(concepto, "cups_codigo", None) or "").strip().upper()
+        if codigo.startswith("TA")
+        else ""
+    )
+    return (getattr(concepto, "glosa_id", None), codigo, observacion, servicio)
+
+
+def _lo_cerrado(glosa: Optional[GlosaRecord]) -> str:
+    """Por qué no se le cambia la respuesta a la glosa de un renglón (MP-08)."""
+    if glosa is None:
+        return ""
+    if (glosa.decision_eps or "").strip():
+        return f"ya tiene la decisión de la entidad ({glosa.decision_eps.strip()})"
+    if (glosa.numero_nota_credito or "").strip():
+        return f"ya tiene la nota crédito {glosa.numero_nota_credito.strip()}"
+    return ""
+
+
+def _acepta_todo(origen: GlosaRecord) -> Optional[bool]:
+    """La regla del análisis del grupo: False si se defendió todo ($0), True si se
+    aceptó todo. None con una aceptación parcial, que no se reparte: cada renglón
+    se contesta solo."""
+    aceptado = float(origen.valor_aceptado or 0)
+    objetado = float(origen.valor_objetado or 0)
+    if aceptado <= 0.5:
+        return False
+    if objetado > 0 and aceptado >= objetado - 0.5:
+        return True
+    return None
+
+
+def _la_plata_del_renglon(glosa: GlosaRecord, concepto: ConceptoGlosaRecord, acepta: bool) -> None:
+    """La glosa queda con la plata de SU renglón: lo objetado del concepto y, si se
+    aceptó todo, eso mismo como aceptado."""
+    glosa.valor_objetado = float(concepto.valor_objetado or 0)
+    glosa.valor_aceptado = glosa.valor_objetado if acepta else 0.0
+
+
+def copiar_al_grupo(
+    db: Session,
+    origen: GlosaRecord,
+    conceptos_ids: Iterable[Any],
+    *,
+    quien: str,
+) -> dict:
+    """La respuesta que `origen` le dio a su concepto pasa a los demás renglones
+    del mismo grupo (`llave_del_grupo`). Cada uno queda con su propia glosa
+    oculta, con la plata de su renglón, y la glosa del libro queda al día una
+    sola vez. Hace commit.
+
+    `origen` se analizó con el texto del grupo, cuyo «Valor objetado» es la suma
+    de los renglones: también vuelve a la plata de su renglón. Si no, su hoja del
+    PDF diría «objetado $ 100.000, aceptado $ 300.000».
+
+    No se toca el renglón de otro grupo, ni el que ya tiene la decisión de la
+    entidad o la nota crédito. Devuelve cuáles se copiaron (el concepto y su
+    glosa) y cuáles no, con el motivo."""
+    concepto_origen = (
+        db.get(ConceptoGlosaRecord, origen.responde_concepto_id)
+        if getattr(origen, "responde_concepto_id", None)
+        else None
+    )
+    if concepto_origen is None or not _es_escrito(origen.dictamen):
+        raise ValueError("La glosa de origen no contesta un renglón de la factura con un escrito.")
+    acepta = _acepta_todo(origen)
+    if acepta is None:
+        raise ValueError("Una aceptación parcial no se copia: cada renglón se contesta solo.")
+    llave = llave_del_grupo(concepto_origen)
+    pedidos = [
+        cid
+        for cid in dict.fromkeys(_a_entero(x) for x in conceptos_ids)
+        if cid is not None and cid != concepto_origen.id
+    ]
+    # Dos consultas para todo el grupo, no dos por renglón (SALUD TOTAL: 1.328).
+    por_id = {
+        c.id: c
+        for c in db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.id.in_(pedidos or [0]))
+    }
+    copias = copias_de(db, list(por_id.values()))
+    hechos: list[tuple[ConceptoGlosaRecord, GlosaRecord, bool]] = []
+    saltados: list[dict] = []
+    for cid in pedidos:
+        concepto = por_id.get(cid)
+        if concepto is None:
+            saltados.append({"concepto_id": cid, "motivo": "no existe"})
+            continue
+        if llave_del_grupo(concepto) != llave:
+            saltados.append(
+                {
+                    "concepto_id": cid,
+                    "motivo": "no es la misma glosa (otro código, otra observación u otro servicio)",
+                }
+            )
+            continue
+        copia = copias.get(cid)
+        motivo = _lo_cerrado(copia)
+        if motivo:
+            saltados.append({"concepto_id": cid, "motivo": motivo})
+            continue
+        nueva = copia is None
+        if nueva:
+            copia = GlosaRecord()
+            db.add(copia)
+        for col in GlosaRecord.__table__.columns:
+            if col.key not in _DE_CADA_RENGLON:
+                setattr(copia, col.key, getattr(origen, col.key))
+        _la_plata_del_renglon(copia, concepto, acepta)
+        copia.cups_servicio = concepto.cups_codigo
+        copia.servicio_descripcion = concepto.cups_descripcion
+        copia.observacion_eps = concepto.observacion_eps
+        copia.responde_concepto_id = concepto.id
+        copia.estado = OCULTA
+        hechos.append((concepto, copia, nueva))
+    _la_plata_del_renglon(origen, concepto_origen, acepta)
+    # Un solo flush: los oyentes de abajo pasan cada escrito a su concepto y ponen
+    # al día la glosa del libro una vez, no una por renglón.
+    db.flush()
+    for concepto, copia, nueva in hechos:
+        pasar_al_concepto(copia, concepto, quien=quien)
+        db.add(
+            AuditLogRecord(
+                usuario_email=(quien or "")[:200] or None,
+                accion=ACCION_GRUPO,
+                tabla="glosas",
+                registro_id=copia.id,
+                campo="dictamen",
+                valor_anterior="" if nueva else "(la respuesta anterior del renglón)",
+                # Exacto: con él el PDF junta el grupo en una hoja (`_origen_de_cada_copia`).
+                valor_nuevo=f"GL-{origen.id}",
+                detalle=(
+                    f"El concepto {concepto.id} ({concepto.codigo_glosa or 'sin código'}) de la "
+                    f"glosa GL-{concepto.glosa_id} del libro tiene la misma glosa que el concepto "
+                    f"{concepto_origen.id}: se contesta con la misma respuesta, sin otro análisis "
+                    "(MG-24)."
+                ),
+            )
+        )
+    db.commit()
+    libro = db.get(GlosaRecord, concepto_origen.glosa_id)
+    if libro is not None and hechos:
+        poner_al_dia(db, libro)
+        db.commit()
+    return {
+        "copiados": [{"concepto_id": c.id, "glosa_id": g.id} for c, g, _ in hechos],
+        "saltados": saltados,
+    }
+
+
+_RE_ORIGEN = re.compile(r"GL-(\d+)")
+
+
+def _origen_de_cada_copia(db: Session, copias_ids: Iterable[Any]) -> dict[int, int]:
+    """La glosa de origen de cada copia que hizo `copiar_al_grupo` (la última vez
+    que la copió), por el registro de actividad. Las que no son copia no salen."""
+    ids = sorted({i for i in (_a_entero(x) for x in copias_ids) if i})
+    if not ids:
+        return {}
+    origen: dict[int, int] = {}
+    for registro_id, valor in (
+        db.query(AuditLogRecord.registro_id, AuditLogRecord.valor_nuevo)
+        .filter(AuditLogRecord.accion == ACCION_GRUPO, AuditLogRecord.registro_id.in_(ids))
+        .order_by(AuditLogRecord.id.asc())
+    ):
+        m = _RE_ORIGEN.fullmatch(str(valor or ""))
+        if m:
+            origen[registro_id] = int(m.group(1))
+    return origen
+
+
+def copias_de_un_origen(db: Session, origenes_ids: Iterable[Any]) -> dict[int, list[GlosaRecord]]:
+    """Las copias que tiene hoy cada glosa de origen: las que `copiar_al_grupo`
+    copió de ella y que después no se copiaron de otra."""
+    origenes = sorted({i for i in (_a_entero(x) for x in origenes_ids) if i})
+    if not origenes:
+        return {}
+    candidatas = {
+        r[0]
+        for r in db.query(AuditLogRecord.registro_id).filter(
+            AuditLogRecord.accion == ACCION_GRUPO,
+            AuditLogRecord.valor_nuevo.in_([f"GL-{i}" for i in origenes]),
+        )
+    }
+    ultimo = _origen_de_cada_copia(db, candidatas)
+    vigentes = [c for c, o in ultimo.items() if o in origenes]
+    salida: dict[int, list[GlosaRecord]] = {}
+    if vigentes:
+        for g in (
+            db.query(GlosaRecord).filter(GlosaRecord.id.in_(vigentes)).order_by(GlosaRecord.id)
+        ):
+            salida.setdefault(ultimo[g.id], []).append(g)
+    return salida
+
+
+def pasar_el_cambio_a_los_gemelos(
+    db: Session, origen: GlosaRecord, *, antes: Optional[str], quien: str
+) -> int:
+    """Después de «Refinar» la glosa que se analizó por todo el grupo, sus copias
+    que todavía tenían el escrito de antes reciben el nuevo. Devuelve cuántas."""
+    if not antes:
+        return 0
+    iguales = [
+        g.responde_concepto_id
+        for g in copias_de_un_origen(db, [origen.id]).get(origen.id, [])
+        if g.dictamen == antes and g.responde_concepto_id
+    ]
+    if not iguales:
+        return 0
+    try:
+        return len(copiar_al_grupo(db, origen, iguales, quien=quien)["copiados"])
+    except ValueError:
+        return 0
+
+
+def _a_entero(valor: Any) -> Optional[int]:
+    try:
+        return int(str(valor).strip())
+    except (TypeError, ValueError):
+        return None
 
 
 # ── Lo que pasa al guardar ───────────────────────────────────────────────────
@@ -548,13 +864,41 @@ def papel_de_la_glosa_del_libro(db: Session, libro: GlosaRecord) -> Optional[tup
     if not manda_lo_de_los_conceptos(libro, conceptos):
         return None
     copias = copias_de(db, conceptos)
-    hojas, faltan = [], []
+    # MG-24 (24-11-2026): los renglones que se contestaron con la respuesta de
+    # otro renglón de su grupo van en la hoja de ese renglón, con su plata sumada.
+    # SEGUROS DEL ESTADO saldría con 136 hojas iguales.
+    origen_de = _origen_de_cada_copia(db, [g.id for g in copias.values()])
+    concepto_de_la_copia = {g.id: cid for cid, g in copias.items()}
+    madre_de: dict[int, int] = {}
     for c in conceptos:
-        if _es_escrito(c.dictamen_html):
-            hojas.append(_hoja_del_concepto(libro, c, copias.get(c.id)))
-        else:
+        copia = copias.get(c.id)
+        madre = concepto_de_la_copia.get(origen_de.get(copia.id)) if copia is not None else None
+        if madre and madre != c.id:
+            madre_de[c.id] = madre
+    hojas, faltan, hoja_de = [], [], {}
+    for c in conceptos:
+        if not _es_escrito(c.dictamen_html):
             faltan.append(_faltante(c))
+        elif c.id not in madre_de:
+            hoja_de[c.id] = _hoja_del_concepto(libro, c, copias.get(c.id))
+            hojas.append(hoja_de[c.id])
+    for c in conceptos:
+        madre = hoja_de.get(madre_de.get(c.id))
+        if not _es_escrito(c.dictamen_html) or c.id not in madre_de:
+            continue
+        if madre is not None and c.dictamen_html == madre.dictamen:
+            _sumar_el_renglon(madre, c, copias.get(c.id))
+        else:  # ya no tiene el escrito de su grupo: va en su hoja
+            hojas.append(_hoja_del_concepto(libro, c, copias.get(c.id)))
     return hojas, faltan
+
+
+def _sumar_el_renglon(hoja: Any, concepto: ConceptoGlosaRecord, copia: Any) -> None:
+    hoja.valor_objetado = float(hoja.valor_objetado or 0) + float(concepto.valor_objetado or 0)
+    hoja.valor_aceptado = float(hoja.valor_aceptado or 0) + float(
+        getattr(copia, "valor_aceptado", 0) or 0
+    )
+    hoja.renglones = int(getattr(hoja, "renglones", 1) or 1) + 1
 
 
 def hojas_del_consolidado(db: Session, glosas: list) -> list:
@@ -583,6 +927,22 @@ def hojas_del_consolidado(db: Session, glosas: list) -> list:
         hoja = _hoja_del_concepto(libro, c, g)
         hoja.dictamen = g.dictamen  # el escrito que se pidió, tal cual
         salida.append(hoja)
+    # MG-24: la glosa analizada por su grupo suma los renglones que tienen su escrito.
+    gemelas = copias_de_un_origen(db, [g.id for g in glosas])
+    if gemelas:
+        de_cada = {
+            c.id: c
+            for c in db.query(ConceptoGlosaRecord).filter(
+                ConceptoGlosaRecord.id.in_(
+                    sorted({x.responde_concepto_id for v in gemelas.values() for x in v})
+                )
+            )
+        }
+        for g, hoja in zip(glosas, salida):
+            for copia in gemelas.get(getattr(g, "id", None), []):
+                c = de_cada.get(copia.responde_concepto_id)
+                if c is not None and copia.dictamen == g.dictamen:
+                    _sumar_el_renglon(hoja, c, copia)
     return salida
 
 
@@ -621,6 +981,12 @@ def faltantes_del_consolidado(db: Session, en_el_papel: list) -> list[dict]:
     # Lo que el PDF sí responde: por concepto (exacto) y, de las viejas, por
     # código y valor (cada una cubre un solo concepto).
     cubiertos = {getattr(g, "responde_concepto_id", None) for g in en_el_papel} - {None}
+    # MG-24: las copias del grupo de una glosa del papel, con su mismo escrito.
+    dictamen_de = {getattr(g, "id", None): getattr(g, "dictamen", None) for g in en_el_papel}
+    for origen, copias_del_grupo in copias_de_un_origen(db, list(dictamen_de)).items():
+        cubiertos |= {
+            x.responde_concepto_id for x in copias_del_grupo if x.dictamen == dictamen_de[origen]
+        }
     sueltas = [
         _llave(g.codigo_glosa, g.valor_objetado)
         for g in en_el_papel

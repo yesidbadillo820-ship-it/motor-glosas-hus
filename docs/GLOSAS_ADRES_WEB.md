@@ -46,9 +46,16 @@ En la pantalla **📄 Glosas ADRES** → botón **Cargar paquete**:
 
 - **Archivo obligatorio:** el `ReporteGlosasReclamPAQUETE NNNNN.xlsx` que baja
   del ADRES.
-- **Archivo muy recomendado:** el `FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx`.
-  Trae la **cifra oficial de glosa por factura**, que es la única buena — ver
-  el punto 7. Sin él los totales salen inflados.
+- **Archivo muy recomendado:** la **cifra oficial de glosa por factura**, que
+  es la única buena — ver el punto 7. Sirve el **«Reporte detalle
+  reclamaciones»** del portal del ADRES (Reclamaciones → Reportes Lupa al giro)
+  o el `FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx`. **Una tabla dinámica del
+  mismo reporte no sirve**: suma los renglones repetidos igual que él. Si el
+  paquete ya está cargado, la cifra se sube con el botón **Cifra oficial del
+  ADRES**, sin recargarlo.
+- **El libro del reporte puede traer más hojas** (las copias de trabajo del
+  equipo: «GLOSA», «Hoja3», «ASIGNACION»…). Se lee solo la primera hoja que
+  trae el encabezado del ADRES (desde el 25-11-2026).
 - **Archivo opcional:** el Excel de la macro con la que venía trabajando el
   equipo. Si se sube, el sistema **aprende** de él: se trae el gestor, el
   médico, el centro de costos y las respuestas ya escritas, y usa esas
@@ -187,7 +194,14 @@ Qué hace el sistema:
 1. **Conserva todas las filas** — el gestor decide causal por causal, así que
    las necesita todas en pantalla.
 2. **Pero solo una cuenta para la plata.** Las demás quedan marcadas como
-   «ya contada» y no se suman.
+   «ya contada» y no se suman. Desde el 25-11-2026 el servicio se reconoce
+   **aunque sus renglones lleguen salteados**: cuentan los renglones de una
+   sola causal, tantos como servicios de verdad (`items_reales`, la misma
+   cuenta que pone el tope de lo aceptado). Antes solo se juntaban los
+   renglones seguidos, y a la HUS314460 del paquete 31142 le contaba tres
+   CLENOX de más: $1.168.742 donde el ADRES glosó $1.126.808,50. Los paquetes
+   que ya estaban cargados se ponen al día solos cuando arranca el motor. Las
+   facturas **CERRADAS** conservan la cuenta con la que se respondieron.
 3. **Compara contra la cifra oficial** del archivo de facturas del paquete. Si
    no cuadra, lo dice en rojo arriba de la factura y marca la fila en la lista:
 
@@ -200,9 +214,23 @@ donde el reporte repite sin que haya causales distintas que lo expliquen. En el
 plata**. Esas se responden con el detalle bajado del portal del ADRES
 (Reclamaciones → **Reportes Lupa al giro**).
 
-**Por eso conviene siempre cargar el archivo de facturas del paquete**: sin él
-el sistema no tiene contra qué verificar y muestra la cifra que puede deducir,
-que en esas 27 facturas es más alta que la real.
+**Por eso conviene siempre cargar la cifra oficial**: sin ella el sistema no
+tiene contra qué verificar y muestra la cifra que puede deducir, que en esas
+27 facturas es más alta que la real.
+
+Cuando el detalle cuadra con el ADRES (diferencia de menos de un peso), la
+tarjeta «Valor glosado» y la lista muestran la cifra del ADRES **con sus
+centavos**: el cargue deja por fuera los renglones de menos de un peso, y en la
+HUS314460 la pantalla diría $1.126.808 donde el ADRES dice $1.126.808,50.
+
+**El botón «Cifra oficial del ADRES»** (25-11-2026) pone la cifra en un paquete
+ya cargado. Recargar el paquete para eso borra el detallado y le cambia el
+número. Cambian solo las facturas que vienen en el archivo: el detalle de pagos
+del ADRES no trae las que glosó completas, porque no les pagó nada, y esas se
+quedan con la cifra que tenían. Al terminar dice cuántas cuadran y cuáles no.
+En el 31142 cuadraron 136 de las 141 que trae la Lupa; las 5 que no son
+renglones que el ADRES repite con la misma causal, y esos no los puede deducir
+ninguna regla.
 
 ---
 
@@ -241,6 +269,7 @@ Cada sugerencia trae su **motivo** escrito. Nunca se sugiere sin explicar.
 |---|---|---|---|
 | POST | `/glosas-adres/importar` | coordinador | carga el reporte (+ la macro) |
 | POST | `/glosas-adres/importar-bitacora` | coordinador | carga el detallado cruzado |
+| POST | `/glosas-adres/importar-cifra-oficial` | coordinador | la glosa del ADRES por factura, en un paquete ya cargado |
 | GET | `/glosas-adres/paquetes` | cualquiera | qué paquetes hay cargados |
 | GET | `/glosas-adres/facturas` | cualquiera | **la lista de facturas a auditar**, con el avance |
 | GET | `/glosas-adres/buscar?q=` | cualquiera | autocompletado de facturas |

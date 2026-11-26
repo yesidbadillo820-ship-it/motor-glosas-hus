@@ -199,8 +199,9 @@ class TestElEscritoQuedaIntacto:
 
     def test_la_tabla_de_cabecera_sobrevive(self, papel):
         """El cuadro de la tarifa trae su propia tabla. Si se cuela, el motor
-        la toma por la cabecera y el PDF pierde CÓDIGO GLOSA / VALOR / RESP."""
-        assert "CÓDIGO GLOSA" in papel
+        la toma por la cabecera y el PDF pierde CÓDIGO GLOSA / VALOR / RESP.
+        Desde el 24-11-2026 la cabecera es el detalle como el del DGH."""
+        assert "Concepto de la objeción" in papel
         assert "TA2301" in papel
         assert "RE9901" in papel
         assert "5.349.321" in papel
