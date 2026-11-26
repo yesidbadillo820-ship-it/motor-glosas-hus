@@ -1687,16 +1687,19 @@
     if (!elMotorEnvia(cr)) return '';
     var real = cr.motor.modo === 'real';
     var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
+    // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
+    var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
     return (
       '<div class="fx-envio-motor">' +
       '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF, y guardar la constancia del envío.</p>' +
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
-        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
       '</div>' +
       (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
+      (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
         ? '<p class="v2-tenue">Con el envío, la glosa queda radicada con el GI y se arma la carpeta del GI con la constancia, el correo tal cual salió y el PDF. No hace falta el paso 3.</p>'
         : '<p class="v2-tenue">Por ahora solo pruebas: el envío a ' + esc(cr.entidad) + ' se activa con la orden de Yesid, después del piloto (P-258).</p>') +
