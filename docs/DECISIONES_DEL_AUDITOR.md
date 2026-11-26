@@ -1019,6 +1019,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
     → *Sin preguntar:* cuando dé el GI de un paquete, dejar listo el comando de
     las carpetas para correrlo apenas terminen las ventanas de VCO.
     *(11-11-2026 · chat; `bitacora/2026-11-09_1431_coosalud-paquete-…`)*
+  - *26-11-2026, lo vio Claude en el PC; falta que él lo confirme:* las 390 del
+    paquete del 09-10 tienen su carpeta, el GI-33-5595-2026, en Documentos y en
+    Z: (P-12).
+    - Ahí están los cierres de VCO de 387: 295 del 09/10 y 92 del 14/10.
+    - En la copia del 11-11 del control de octubre, las 390 tenían el GI vacío
+      y «29/10/2026, PLATAFORMA».
+    - La HUS366393, la HUS366738 y la HUS366960 se cerraron el 14/10 y no están
+      en ninguna carpeta GI. El número lo da él.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 
 ### Ya no se hace (cambiado después)
 

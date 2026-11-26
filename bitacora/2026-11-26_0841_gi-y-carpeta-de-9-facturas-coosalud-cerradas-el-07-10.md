@@ -182,16 +182,46 @@ no hay ninguna repetida.
     pantalla, armó la carpeta, sus 3 pantallazos y el PDF. Dejó el 29/10 que
     traían.
 
+**Lo que dio en el PC (26-11, 12:04).** Yesid lo corrió y pegó la pantalla.
+Tardó unos dos minutos y avisó dos veces que seguía buscando.
+- **Dónde están en el control:** las 390 están en la copia del 11-11. Las 379
+  del 13-10 van seguidas, en las filas 445 a 823, y las 11 del LOTE 03 en las
+  filas 971 a 981. Todas tienen el GI vacío y «29/10/2026, PLATAFORMA».
+- **387 van con el GI-33-5595-2026.** Es la única carpeta GI que tiene sus
+  cierres: 295 se cerraron en VCO el 09/10 y 92 el 14/10. Ninguna tenía solo
+  cierres del paquete siguiente.
+  - En el control de Z: (hoja INICIAL, columna T) va en estas celdas:
+    - T445:T823, de la HUS0000347159 a la HUS0000558020;
+    - T971:T972;
+    - T974;
+    - T977:T981.
+- **3 sin GI:** HUS0000366393 (fila 973), HUS0000366738 (975) y HUS0000366960
+  (976). Se cerraron en VCO el 14/10 y su pantallazo solo está en
+  `CIERRES VCO 09-10-2026\SOPORTES`.
+  - *Deducción de Claude, sin comprobar:* el 5595 tiene 92 facturas cerradas
+    ese mismo 14/10, así que estas tres parecen haber quedado por fuera al
+    armarlo.
+  - Quedaron listos su Excel de entrada para el bot del GI y el comando, con
+    `GI-33-NNNN-2026`.
+- **La fecha:** el control dice 29/10/2026 en las 390 y los pantallazos dicen
+  09/10 (295) o 14/10 (95). No se cambió (DS-21).
+
 #### PENDIENTE
 
-- El paquete del 09-10 (390): que Yesid corra el bloque y pegue la salida.
-  Con eso:
-  - él escribe el GI-33-5595-2026 en los tramos de RANGOS del control de Z:,
-    después de mirar la primera y la última factura de cada tramo;
-  - para las que salgan «SIN GI», él da el número (o decide si entran al 5595)
-    y corre el comando que da la pantalla;
-  - el 29/10 de la fecha se queda (DS-21) mientras él no diga otra cosa. Los
-    pantallazos dicen 09/10 o 14/10.
+- El paquete del 09-10 (390):
+  - Yesid escribe GI-33-5595-2026 en el control de Z:, en T445:T823,
+    T971:T972, T974 y T977:T981. Antes mira que la fila 445 sea la
+    HUS0000347159 y la 823 la HUS0000558020.
+  - Las 3 sin GI (HUS366393, HUS366738 y HUS366960): él da el número o decide
+    si entran al 5595. Con el número, se corre el comando que dio la pantalla
+    y el GI se escribe en T973, T975 y T976. Si entran al 5595, hay que
+    agregar sus pantallazos a esa carpeta, en Documentos y en Z:, y rehacer
+    su PDF.
+  - La fecha: el 29/10 se queda mientras él no diga otra cosa. Si quiere la
+    del pantallazo, sale de la columna FECHA DEL PANTALLAZO de la hoja
+    FACTURAS del libro:
+    - las filas 2 a 380 se pegan, como valores, desde U445;
+    - las filas 381 a 391, desde U971.
 
 - Que Yesid pase al control de Z: las celdas de las 9, en esas filas:
   - el GI: va GI-33-5531-2026 donde hoy dice «#N/A»;
@@ -200,13 +230,13 @@ no hay ninguna repetida.
   respuesta (octubre). Va cuando él lo pida.
 - La HUS0000545287, la décima del grupo, no se incluyó: no estaba en su
   lista.
-- Las 4 de octubre (Yesid decide):
-  - si en el control de Z: se pone el GI-33-5595-2026 a la HUS366685 y la
-    HUS367516, y con qué fecha;
-  - qué GI llevan la HUS366738 y la HUS366960. Con el número que él dé se les
-    arma la carpeta, como la del GI-33-5531-2026.
+- Las 4 de octubre quedaron dentro del paquete del 09-10:
+  - la HUS366685 y la HUS367516 están en los tramos del 5595;
+  - la HUS366738 y la HUS366960, entre las 3 sin GI.
 
 #### LO QUE SIGUE
 
-- Según lo que salga, armar su carpeta GI o llenar la copia del control (DS-21,
-  `carpeta_gi_gr.py`), con el número que él diga.
+- Con el número que él dé para las 3 sin GI, correr el comando del bot del GI
+  y darle las tres celdas del control. Si decide que entran al 5595, darle el
+  bloque que agrega sus pantallazos a la carpeta, en Documentos y en Z:, y
+  rehace el PDF.
