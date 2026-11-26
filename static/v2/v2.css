@@ -846,6 +846,10 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
 /* 26-11-2026 (P-160): el correo dentro de «Marcar radicada» de la Bandeja. */
 .fx-correo .rd-correo-texto { max-height: 220px; overflow: auto; }
 .fx-casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: calc(.9rem * var(--letra, 1)); }
+/* 26-11-2026 (P-258): el motor envía el correo desde el buzón del hospital. */
+.fx-envio-motor { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--st-verde-fondo, #dcfce7); border: 1px solid var(--st-verde-borde, #86efac); color: var(--text); }
+.fx-envio-motor p { margin: 0 0 6px; }
+.fx-envio-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .rd-avance { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: calc(.88rem * var(--letra, 1)); }
 .rd-camino { list-style: none; margin: 0; padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .rd-paso {

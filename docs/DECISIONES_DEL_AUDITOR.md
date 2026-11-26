@@ -7054,6 +7054,41 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(26-11-2026 · chat de ese día · `static/v2/v2-bandeja.js` ·
   `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
+- **PN-85 · El motor envía la respuesta desde glosasydevoluciones@hus.gov.co.**
+  Yesid, el 26-11-2026: «si yo le dijera al motor de glosas que se conecte a una
+  cuenta de gmail en este caso la del hus glosasydevoluciones@hus.gov.co y que desde
+  hay prepare el correo lo envie y saque ella misma la evidencia de que se envio se
+  podria hacer, asi no necesitamos que un gestor lo envie el motor lo hace el
+  mismo». Y el mismo día: «pero por ahora solo nos vamos a enfocar en que envie la
+  respuesta de la glosa».
+  - → *Sin preguntar:* en la ventana de PN-84, si el motor tiene la clave del buzón,
+    el paso 2 trae «Enviar una prueba al buzón» y «Enviar a la entidad». El motor:
+    1. arma el correo con el mismo molde de la ventana y le pega el PDF radicable
+       con el nombre de la factura (P-160);
+    2. lo envía desde el buzón (Gmail);
+    3. guarda la evidencia: el correo tal cual salió (.eml) y una constancia en PDF
+       con la fecha, los destinatarios, el identificador del mensaje, lo que contestó
+       Gmail y la huella de cada adjunto;
+    4. la deja radicada con el GI (P-257) y arma la carpeta del GI con la constancia,
+       el .eml y el PDF.
+
+    Copiar y pegar sigue igual, para cuando el motor no tenga la clave.
+  - *Lo propuso Claude (sigue en P-258 hasta que Yesid lo confirme):*
+    - la clave es una contraseña de aplicación de Google y vive en el `.env` del PC
+      (`GLOSAS_CORREO_USUARIO`, `GLOSAS_CORREO_CLAVE`), nunca en el repositorio;
+    - primero solo pruebas, que van al mismo buzón con «[PRUEBA]» en el asunto y no
+      tocan la glosa. El envío a la entidad se prende con `GLOSAS_CORREO_MODO=real`,
+      después del piloto y con la orden de Yesid;
+    - un clic del gestor, con una pregunta antes de enviar a la entidad;
+    - no sale a la entidad lo que está NO LISTO PARA RADICAR ni un borrador del
+      piloto automático sin liberar. Tampoco sale dos veces sin confirmar el reenvío.
+  - Prueba: `tests/test_services/test_el_motor_envia_la_respuesta.py` y
+    `tests/test_frontend/test_el_motor_envia_el_correo.py`, contra un servidor de
+    correo falso que habla como Gmail (`tests/correo_falso.py`).
+
+  *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
+  `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10733,6 +10768,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - que Yesid decida el clic o el envío solo;
     - hoy los correos a FAMISANAR salen del buzón del gestor
       (glosashus09@sinacsc.com): con esto saldrían del buzón del hospital.
+  - *Lo que pasó después, el mismo 26-11:*
+    - el buzón es de Google: lo confirmó Yesid con el DNS público y con el buzón
+      abierto en `mail.google.com`;
+    - Yesid lo pidió: queda hecho en PN-85, con el clic y con pruebas primero;
+    - la contraseña de aplicación no se pudo crear: la verificación en dos pasos del
+      buzón está apagada. Activarla le pide el código del celular registrado a quien
+      entre desde un equipo nuevo: eso lo deciden Yesid y sistemas;
+    - lo que se guardó en el `.env` ese día no es una contraseña de aplicación (tenía
+      15 caracteres, y la de aplicación tiene 16 letras). Se cambia cuando exista.
+  - *Sigue faltando:* la contraseña de aplicación, el piloto con «Enviar una prueba»
+    y la orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic.
 
   *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
   *(26-11-2026 · chat de ese día · decide Yesid ·

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Optional
 
 from app.core.logging_utils import logger
@@ -66,6 +66,64 @@ def esta_radicada_ante_la_entidad(glosa: Any) -> bool:
     """¿La respuesta de esta glosa ya se radicó ante la entidad? Con el robot o con
     «Marcar radicada», la glosa queda en RADICADA_EN_EPS."""
     return (getattr(glosa, "workflow_state", "") or "").strip().upper() == ESTADO_GLOSA_RADICADA
+
+
+def dejar_radicada(
+    db: Any,
+    glosa: Any,
+    usuario: Any,
+    numero: str,
+    observacion: str = "",
+    fecha: Optional[date] = None,
+) -> str:
+    """Deja la glosa radicada ante la entidad, con su número, y lo anota en la
+    auditoría (MARCAR_RADICADA). Devuelve el estado que tenía antes.
+
+    Lo usan «Marcar radicada» (`/glosas/{id}/marcar-radicada`) y el envío del correo
+    desde el buzón del hospital (P-258, `envio_de_la_respuesta`). Cada uno valida
+    antes lo suyo: aquí solo se escribe. Salió del router el 26-11-2026, tal cual.
+    """
+    from app.core.tz import ahora_utc
+    from app.repositories.audit_repository import AuditRepository
+
+    numero = (numero or "").strip()
+    radicado_anterior = glosa.numero_radicado
+    workflow_anterior = glosa.workflow_state or "BORRADOR"
+    if fecha:
+        # mediodía UTC: el .date() es estable en Bogotá (UTC-5)
+        radicado_en = datetime(fecha.year, fecha.month, fecha.day, 12, tzinfo=timezone.utc)
+    else:
+        radicado_en = ahora_utc()
+    glosa.numero_radicado = numero[:50]
+    glosa.radicado_en = radicado_en
+    glosa.radicado_por = usuario.email
+    if observacion:
+        glosa.radicado_observacion = observacion[:2000]
+    # 25-11-2026 (#9449, PROTEGER; tarea 50): RADICADA_EN_EPS, como el robot. Ponía
+    # «RADICADA», el estado con que nace toda glosa, y la ya radicada seguía en el
+    # reloj de plazos («crítica» en «Lo urgente de hoy»).
+    glosa.workflow_state = ESTADO_GLOSA_RADICADA
+    db.commit()
+    db.refresh(glosa)
+
+    detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
+    if fecha:
+        detalle += f" el {fecha.isoformat()}"
+    if observacion:
+        detalle += f" | {observacion}"
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion="MARCAR_RADICADA",
+        tabla="historial",
+        registro_id=glosa.id,
+        campo="numero_radicado",
+        valor_anterior=radicado_anterior,
+        valor_nuevo=numero,
+        detalle=detalle,
+    )
+    logger.info(f"Glosa {glosa.id} marcada RADICADA (N° {numero}) por {usuario.email}")
+    return workflow_anterior
 
 
 def corregir_las_marcadas_a_mano(db: Any) -> int:

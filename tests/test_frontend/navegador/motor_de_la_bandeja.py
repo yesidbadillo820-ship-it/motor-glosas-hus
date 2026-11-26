@@ -209,6 +209,20 @@ if os.environ.get("BANDEJA_CON_BORRADORES") == "1":
             )
         )
     db.commit()
+if os.environ.get("BANDEJA_CON_CORREO") == "1":
+    # P-258 (26-11-2026): una de FAMISANAR ya respondida, con escrito, para que el
+    # motor la envíe por correo al servidor falso de la prueba
+    # (`test_el_motor_envia_el_correo.py`).
+    _glosa(
+        "HUS0000950001",
+        "FAMISANAR",
+        "TA0201",
+        hoy,
+        workflow_state="RESPONDIDA",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA: la tarifa facturada es la pactada.</p>",
+        tercero_nit="830003564-7",
+    )
+    db.commit()
 db.close()
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")
