@@ -57,7 +57,30 @@ SOAT del prompt: es el SOAT del mismo servicio que el CUPS 890602. Lo comprobé 
 motor completo. Lo falso del escrito era decir que «la EPS aplicó un código SOAT
 diferente».
 
+**26-11-2026: la prueba con el motor nuevo** (PR #1287 fusionado y desplegado). Yesid
+volvió a correr «⚡ Analizar todos (44)» en la HUS0000577566: **44 de 44 LISTO**.
+- El TA0201 lo escribió el motor, sin IA («TARIFA POR DEBAJO DE LO PACTADO», MG-28): la
+  cuenta cuadra ($ 609.600 pactado, $ 522.000 facturado, $ 87.000 reconocido, $ 435.000
+  objetado). Ya no trae la SEXTA, el «documento solicitado» ni el 39130.
+- El bicarbonato lo escribió el motor con la fila 974 y «LO FACTURADO ES UNA
+  PRESENTACIÓN INYECTABLE».
+- **Lo que no cuadra:**
+  - el TA0201 dice «CON VIGENCIA DEL 15-04-2026 AL **15-04-2027**». El contrato firmado
+    (cláusula SEGUNDA) y la malla dicen **14-04-2027**. El 15 sale del renglón del anexo
+    cargado en la base del PC («Vigencia hasta: 2027-04-15»); el Excel PROPUESTA no trae
+    esa fecha. Para hoy, Yesid lo corrige con «Refinar»;
+  - el CO0801 (ionograma, $ 51.300) lo escribió la IA: dice que el 903605 está
+    «EXPRESAMENTE REGULADO POR LA RESOLUCIÓN 2765 DE 2025» y el motor no tiene el
+    Anexo 2 para comprobarlo (tarea 54). Lo decide Yesid;
+  - en los dos TA0801, el recuadro «Lo que usted va a auditar» dice «Facturado: no se
+    pudo leer» y «NO se puede afirmar…», pero el escrito está bien: lo facturado lo dice
+    la propia glosa («VALOR UNITARIO FACTURADO POR IPS $ 204,300») y es igual a lo
+    pactado. El recuadro no lee la cifra de la glosa.
+
 #### PENDIENTE
+- **En el motor:** que el texto de MG-28 tome las fechas del contrato de la malla («Manda
+  la malla», Yesid, 26-10), y que el recuadro de los TA0801 lea lo facturado que dice la
+  glosa. Corregir en la base del PC la vigencia del anexo de FAMISANAR (14-04-2027).
 - **FAMISANAR, hoy, por Yesid** (vence el 27-11):
   - los dos «Refinar» que le dejé, el del TA0201 y el del bicarbonato;
   - el PDF de cada factura desde la Bandeja, no desde el paquete de «Radicar
