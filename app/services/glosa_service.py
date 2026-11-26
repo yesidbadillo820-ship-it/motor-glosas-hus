@@ -26960,6 +26960,15 @@ class GlosaService:
         import re as _re
         from html import unescape
 
+        from app.services.escrito_del_dictamen import escrito_del_dictamen
+
+        # 26-11-2026 (TA0201 de la HUS0000577566, FAMISANAR): la IA recibe el
+        # mismo escrito que la ruta reemplaza. Antes recibía el dictamen pasado
+        # a texto, y en las de tarifa el recuadro «Tarifa pactada encontrada» iba
+        # delante y pasaba de los 500 caracteres del corte de abajo: la IA
+        # devolvió el servicio, el contrato y el valor como encabezado del escrito.
+        # El corte por marcas queda para los dictámenes sin ese bloque.
+        _escrito = escrito_del_dictamen(dictamen_actual_html)
         txt = _re.sub(r"<[^>]+>", " ", dictamen_actual_html or "")
         txt = _re.sub(r"\s+", " ", unescape(txt)).strip()
 
@@ -27032,6 +27041,8 @@ class GlosaService:
         # Limpieza final: quitar trailing spaces, puntos repetidos, etc.
         txt = _re.sub(r"\s+\.", ".", txt)
         txt = _re.sub(r"\s+", " ", txt).strip()
+        if _escrito is not None:
+            txt = _escrito
 
         system = (
             "Eres un auditor médico senior de la ESE Hospital Universitario de Santander (HUS). "
