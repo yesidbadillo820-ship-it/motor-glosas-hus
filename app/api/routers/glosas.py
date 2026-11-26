@@ -4171,53 +4171,15 @@ def marcar_radicada(
             "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
         )
     sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
-
-    radicado_anterior = glosa.numero_radicado
-    workflow_anterior = glosa.workflow_state or "BORRADOR"
-
-    if data.fecha_radicacion:
-        radicado_en = datetime(
-            data.fecha_radicacion.year,
-            data.fecha_radicacion.month,
-            data.fecha_radicacion.day,
-            12,  # mediodía UTC: el .date() es estable en Bogotá (UTC-5)
-            tzinfo=timezone.utc,
-        )
-    else:
-        radicado_en = ahora_utc()
-
-    glosa.numero_radicado = numero[:50]
-    glosa.radicado_en = radicado_en
-    glosa.radicado_por = current_user.email
     observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
-    if observacion:
-        glosa.radicado_observacion = observacion[:2000]
-    # 25-11-2026 (#9449, PROTEGER; tarea 50): RADICADA_EN_EPS, como el robot. Ponía
-    # «RADICADA», el estado con que nace toda glosa, y la ya radicada seguía en el
-    # reloj de plazos («crítica» en «Lo urgente de hoy»).
-    from app.services.radicacion_eps import ESTADO_GLOSA_RADICADA
 
-    glosa.workflow_state = ESTADO_GLOSA_RADICADA
-    db.commit()
-    db.refresh(glosa)
+    # 26-11-2026: lo que escribe vive en `radicacion_eps.dejar_radicada`, que también
+    # usa el envío del correo desde el buzón (P-258).
+    from app.services.radicacion_eps import dejar_radicada
 
-    detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
-    if data.fecha_radicacion:
-        detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if observacion:
-        detalle += f" | {observacion}"
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="MARCAR_RADICADA",
-        tabla="historial",
-        registro_id=glosa_id,
-        campo="numero_radicado",
-        valor_anterior=radicado_anterior,
-        valor_nuevo=numero,
-        detalle=detalle,
+    workflow_anterior = dejar_radicada(
+        db, glosa, current_user, numero, observacion, fecha=data.fecha_radicacion
     )
-    logger.info(f"Glosa {glosa_id} marcada RADICADA (N° {numero}) por {current_user.email}")
 
     return {
         "message": "Radicación registrada",
@@ -4342,6 +4304,82 @@ def carpeta_del_gi(
             "X-Sin-Resumen-GI": quote(sin_resumen),
         },
     )
+
+
+class EnviarCorreoInput(BaseModel):
+    """P-258: el GI que dio el gestor, si es la prueba al mismo buzón y si se
+    confirmó el reenvío de algo que ya salió."""
+
+    consecutivo: str = Field(..., min_length=1, max_length=40)
+    prueba: bool = False
+    reenviar: bool = False
+
+
+@router.post("/{glosa_id}/enviar-correo")
+def enviar_correo_de_la_respuesta(
+    glosa_id: int,
+    data: EnviarCorreoInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El motor envía la respuesta desde el buzón del hospital (P-258, 26-11-2026).
+
+    Yesid: «que se conecte a una cuenta de gmail en este caso la del hus
+    glosasydevoluciones@hus.gov.co y que desde hay prepare el correo lo envie y saque
+    ella misma la evidencia de que se envio». La lógica vive en
+    `app/services/envio_de_la_respuesta.py`; aquí se recibe, se valida y se responde.
+
+    Devuelve la constancia en PDF (la prueba) o la carpeta del GI en un ZIP (el envío
+    de verdad; la constancia si la carpeta no se armó). Lo que pasó va en las
+    cabeceras `X-Correo-*`.
+    """
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import envio_de_la_respuesta as er
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    try:
+        r = er.enviar_la_respuesta(
+            db,
+            glosa,
+            current_user,
+            data.consecutivo,
+            prueba=data.prueba,
+            reenviar=data.reenviar,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except er.NoSeEnvia as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+
+    cabeceras = {
+        "X-Correo-Prueba": "1" if r.prueba else "0",
+        "X-Correo-Para": quote("; ".join(r.para)),
+        "X-Correo-Asunto": quote(r.asunto),
+        "X-Correo-Message-Id": quote(r.message_id),
+        "X-Correo-Respuesta": quote(r.respuesta[:300]),
+        "X-Correo-Aviso": quote(r.aviso_carpeta),
+    }
+    if r.carpeta is not None:
+        contenido = cg.zip_de_la_carpeta(r.carpeta.carpeta)
+        nombre, tipo = f"{r.consecutivo}.zip", "application/zip"
+        cabeceras["X-Carpeta-GI"] = quote(str(r.carpeta.carpeta))
+        cabeceras["X-Hojas-GI"] = str(r.carpeta.hojas)
+    else:
+        contenido, nombre, tipo = r.constancia, r.nombre_constancia, "application/pdf"
+    cabeceras["Content-Disposition"] = f'attachment; filename="{nombre}"'
+    return Response(content=contenido, media_type=tipo, headers=cabeceras)
 
 
 @router.patch("/{glosa_id}/decision-eps")
@@ -8059,32 +8097,12 @@ def descargar_dictamen_pdf_radicable(
 def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
     """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
 
-    El mismo para el botón «PDF radicable» de la Bandeja y para el paquete de
-    «Radicar respuestas por entidad» (`/lote/pdf-zip`).
+    El mismo para el botón «PDF radicable» de la Bandeja, el paquete de «Radicar
+    respuestas por entidad» (`/lote/pdf-zip`) y el correo que envía el motor (P-258).
+    Vive en `app/services/pdf_radicable.py` desde el 26-11-2026."""
+    from app.services.pdf_radicable import pdf_radicable
 
-    23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
-    «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
-    lote, con lo último que se respondió en cada uno. 25-11-2026 (HUS0000577566,
-    FAMISANAR): el paquete no lo sabía y metía el dictamen viejo de la glosa del
-    libro (el del 17-11, con todos los códigos en $ 435.000).
-    """
-    from app.services.dictamen_pdf import (
-        generar_pdf_consolidado,
-        generar_pdf_dictamen,
-        nombre_archivo_consolidado,
-        nombre_archivo_pdf,
-    )
-
-    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
-    if papel is not None and papel[0]:
-        hojas, faltan = papel
-        return (
-            generar_pdf_consolidado(hojas, faltan, elaborado=elaborado),
-            nombre_archivo_consolidado(glosa.factura or ""),
-        )
-    if sin_dictamen_real(glosa.dictamen):
-        return None
-    return generar_pdf_dictamen(glosa), nombre_archivo_pdf(glosa)
+    return pdf_radicable(db, glosa, elaborado=elaborado)
 
 
 @router.get("/stats/por-codigo-respuesta")

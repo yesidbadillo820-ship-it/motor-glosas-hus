@@ -204,6 +204,15 @@ class PilotoOut(BaseModel):
     se_puede_liberar: bool = False
 
 
+class EnvioDelMotorOut(BaseModel):
+    """Si el motor puede enviar el correo él mismo desde el buzón del hospital
+    (P-258): `modo` «prueba» (solo al mismo buzón) o «real». Nunca la clave."""
+
+    configurado: bool = False
+    desde: Optional[str] = None
+    modo: str = "prueba"
+
+
 class CorreoDeRespuestaOut(BaseModel):
     """Cómo se manda por correo la respuesta a esta entidad (P-160, 26-11-2026)."""
 
@@ -215,6 +224,7 @@ class CorreoDeRespuestaOut(BaseModel):
     texto: str
     adjuntos: Optional[str] = None
     fuente: Optional[str] = None
+    motor: Optional[EnvioDelMotorOut] = None
 
 
 class FichaOut(BaseModel):

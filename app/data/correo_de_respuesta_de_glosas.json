@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "descripcion": "Cómo se manda por correo la respuesta de glosa a cada entidad que se contesta así: a quién, el asunto, el texto y los adjuntos. La pantalla «Radicar respuestas por entidad» lo muestra con las facturas y los valores ya puestos. No lleva usuarios ni claves: el buzón desde el que se envía es el del gestor.",
+    "descripcion": "Cómo se manda por correo la respuesta de glosa a cada entidad que se contesta así: a quién, el asunto, el texto y los adjuntos. La pantalla «Radicar respuestas por entidad» lo muestra con las facturas y los valores ya puestos. No lleva usuarios ni claves. Si el motor tiene la clave del buzón del hospital en el .env del PC, lo envía él desde ese buzón (PN-85, docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md); si no, el gestor lo copia y lo envía desde el suyo.",
     "fuente": "docs/DECISIONES_DEL_AUDITOR.md, P-160. Lo de FAMISANAR quedó corregido el 25-11-2026 con el correo del 06-11-2026 (GI-33-5678-2026) que mostró Yesid.",
     "plantilla": "En el asunto y el texto, {gi} es el consecutivo GI que pone el gestor; {facturas}, las facturas separadas por coma y la última con «y»; {glosado} y {aceptado}, las sumas en pesos."
   },

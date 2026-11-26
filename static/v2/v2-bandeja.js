@@ -1569,7 +1569,11 @@
       'Marcar radicada ante la entidad',
       '<div data-motivo' + oculto + '><p class="fx-aviso-motivo"><b>Esta glosa no tiene respuesta en el motor:</b> no hay escrito y no está marcada respondida. Para marcarla radicada, escriba el motivo.</p></div>' +
         (cr
-          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.</p>' + pasosDelCorreo(cr, f)
+          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> ' +
+            (elMotorEnvia(cr)
+              ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
+              : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
+            '</p>' + pasosDelCorreo(cr, f)
           : '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
@@ -1628,6 +1632,7 @@
       }
     );
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
+    if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
   }
 
   // 26-11-2026 (P-160). Yesid, con la ventana de la HUS0000577566 (FAMISANAR): «no
@@ -1636,7 +1641,8 @@
   // evidencia del envio del correo a la entidad». El correo estaba en «Radicar
   // respuestas por entidad»; ahora la ventana va en tres pasos: el GI, el correo
   // listo para copiar y la evidencia del envío. Con eso queda radicada, con el GI
-  // como número (P-257), y se arma la carpeta del GI. El motor no envía nada.
+  // como número (P-257), y se arma la carpeta del GI. El motor no envía nada, salvo
+  // que tenga la clave del buzón del hospital (P-258, `envioDelMotor`).
   function pasosDelCorreo(cr, f) {
     var pdf = adjuntoDelCorreo(f);
     var copiar = function (clave) {
@@ -1647,20 +1653,139 @@
       '<label class="v2-campo">Consecutivo del GI<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____" required/></label>' +
       '<p class="v2-tenue">Va en el asunto y en el texto del correo, y queda como número de la radicación: por correo la entidad no da uno. El motor no lo inventa.</p></fieldset>' +
       '<fieldset class="fx-gi fx-correo"><legend>2. El correo a ' + esc(cr.entidad) + ', listo para copiar</legend>' +
-      '<p class="v2-tenue">El motor no lo envía: cópielo en su correo' + (cr.desde ? ' (' + esc(cr.desde) + ')' : '') + '.</p>' +
+      (elMotorEnvia(cr)
+        ? ''
+        : '<p class="v2-tenue">El motor no lo envía: cópielo en su correo' + (cr.desde ? ' (' + esc(cr.desde) + ')' : '') + '.</p>') +
       '<dl class="rd-correo-datos">' +
       '<dt>Para</dt><dd><span data-correo="para">' + esc((cr.para || []).join('; ')) + '</span>' + copiar('para') + '</dd>' +
       '<dt>Asunto</dt><dd><span data-correo="asunto"></span>' + copiar('asunto') + '</dd>' +
       '<dt>Texto</dt><dd><pre class="rd-correo-texto" data-correo="texto"></pre>' + copiar('texto') + '</dd>' +
       '<dt>Adjunto</dt><dd>' + esc(pdf) + ' <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
       (cr.adjuntos ? '<div class="v2-tenue">' + esc(cr.adjuntos) + '</div>' : '') + '</dd>' +
-      '</dl></fieldset>' +
+      '</dl>' + envioDelMotor(cr, f) + '</fieldset>' +
       '<fieldset class="fx-gi"><legend>3. La evidencia del envío</legend>' +
       '<label class="v2-campo">El pantallazo del correo enviado, o el correo guardado (.msg, .eml)' +
       '<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.msg,.eml" required/></label>' +
       '<label class="fx-casilla"><input type="checkbox" name="con_pdf" checked/> Guardar también en la carpeta el PDF que se mandó (' + esc(pdf) + ')</label>' +
       '<p class="v2-tenue">Con el GI y la evidencia, la glosa queda radicada y se arma la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p></fieldset>'
     );
+  }
+
+  // P-258 (26-11-2026). Yesid: «que se conecte a una cuenta de gmail en este caso la
+  // del hus glosasydevoluciones@hus.gov.co y que desde hay prepare el correo lo envie y
+  // saque ella misma la evidencia de que se envio». Y: «por ahora solo nos vamos a
+  // enfocar en que envie la respuesta de la glosa». Si el motor tiene la clave del
+  // buzón, el paso 2 trae «Enviar una prueba al buzón» y, con la orden de Yesid
+  // (GLOSAS_CORREO_MODO=real), «Enviar a la entidad». El motor envía, guarda la
+  // constancia y el correo tal cual salió, la deja radicada con el GI y arma la carpeta
+  // del GI (app/services/envio_de_la_respuesta.py). Copiar y pegar sigue igual.
+  function elMotorEnvia(cr) {
+    return !!(cr && cr.motor && cr.motor.configurado);
+  }
+
+  function envioDelMotor(cr, f) {
+    if (!elMotorEnvia(cr)) return '';
+    var real = cr.motor.modo === 'real';
+    var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
+    // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
+    var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
+    return (
+      '<div class="fx-envio-motor">' +
+      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF, y guardar la constancia del envío.</p>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
+      (real
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        : '') +
+      '</div>' +
+      (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
+      (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
+      (real
+        ? '<p class="v2-tenue">Con el envío, la glosa queda radicada con el GI y se arma la carpeta del GI con la constancia, el correo tal cual salió y el PDF. No hace falta el paso 3.</p>'
+        : '<p class="v2-tenue">Por ahora solo pruebas: el envío a ' + esc(cr.entidad) + ' se activa con la orden de Yesid, después del piloto (P-258).</p>') +
+      '<p class="v2-tenue">O cópielo y envíelo usted, como siempre, con el paso 3.</p>' +
+      '</div>'
+    );
+  }
+
+  function prenderElEnvioDelMotor(form, cr, f, v, cont) {
+    Array.prototype.forEach.call(form.querySelectorAll('[data-enviar]'), function (b) {
+      b.onclick = function () {
+        var prueba = b.getAttribute('data-enviar') === 'prueba';
+        var err = form.querySelector('.v2-error[role="alert"]');
+        err.classList.add('oculto');
+        var gi = form.gi.value.trim().toUpperCase();
+        if (!gi) {
+          err.textContent = 'Escriba el GI: va en el asunto y es el número de la radicación. El motor no lo inventa.';
+          err.classList.remove('oculto');
+          form.gi.focus();
+          return;
+        }
+        if (
+          !prueba &&
+          !window.confirm(
+            'Se le va a enviar el correo a ' + cr.entidad + ' (' + (cr.para || []).join('; ') + ') desde ' + cr.motor.desde +
+              ', con ' + adjuntoDelCorreo(f) + '.\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
+          )
+        ) {
+          return;
+        }
+        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b);
+      };
+    });
+  }
+
+  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton) {
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var botones = Array.prototype.slice.call(form.querySelectorAll('[data-enviar], [type="submit"]'));
+    var estaban = botones.map(function (x) {
+      return x.disabled;
+    });
+    var etiqueta = boton.textContent;
+    botones.forEach(function (x) {
+      x.disabled = true;
+    });
+    boton.textContent = 'Enviando…';
+    return api('/glosas/' + f.id + '/enviar-correo', {
+      method: 'POST',
+      body: { consecutivo: gi, prueba: prueba, reenviar: reenviar },
+      blob: true,
+    })
+      .then(function (r) {
+        V2.bajar(r.blob, r.nombre || (prueba ? 'constancia-prueba.pdf' : gi + '.zip'));
+        var para = decodeURIComponent(r.cabecera('X-Correo-Para') || '');
+        var aviso = decodeURIComponent(r.cabecera('X-Correo-Aviso') || '');
+        if (prueba) {
+          V2.aviso('Prueba enviada a ' + para + ', con el PDF. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
+          return;
+        }
+        var donde = r.cabecera('X-Carpeta-GI');
+        V2.aviso(
+          'Enviado a ' + cr.entidad + ' (' + para + '). Quedó radicada con el ' + gi +
+            (donde ? ', y la carpeta del GI quedó en ' + decodeURIComponent(donde) : '') +
+            ' con la constancia, el correo y el PDF. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
+          aviso ? 'aviso' : 'ok',
+          16000
+        );
+        if (window.Glosin) Glosin.celebrar('¡Enviado y radicado!');
+        v.cerrar();
+        recargar(cont, f);
+      })
+      .catch(function (ex) {
+        var d = ex && ex.datos && ex.datos.detail;
+        var motivo = d && typeof d === 'object' ? d.motivo : '';
+        if (!prueba && !reenviar && (motivo === 'YA_ENVIADO' || motivo === 'YA_RADICADA') && window.confirm(ex.message + '\n\n¿Enviarlo otra vez?')) {
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton);
+        }
+        err.textContent = (ex && ex.message) || String(ex);
+        err.classList.remove('oculto');
+      })
+      .then(function () {
+        botones.forEach(function (x, i) {
+          x.disabled = estaban[i];
+        });
+        boton.textContent = etiqueta;
+      });
   }
 
   function lasPartesDelCorreo(cr, f, gi) {

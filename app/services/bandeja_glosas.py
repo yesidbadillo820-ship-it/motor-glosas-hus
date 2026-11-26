@@ -130,9 +130,19 @@ def correo_de_la_glosa(glosa) -> Optional[dict]:
 
         nombres = [x for x in (_entidad(glosa), glosa.eps, glosa.tercero_nombre) if x]
         nits = [glosa.tercero_nit] if glosa.tercero_nit else []
-        return correo_de_respuesta(nombres, nits)
+        cr = correo_de_respuesta(nombres, nits)
     except Exception:  # noqa: BLE001 — sin la plantilla, la ventana de siempre
         return None
+    if cr is not None:
+        # P-258 (26-11-2026): si el motor puede enviarlo él mismo desde el buzón del
+        # hospital, y en qué modo. Nunca la clave. Si falla, la ventana de PN-84.
+        try:
+            from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
+
+            cr["motor"] = lo_que_ve_la_pantalla()
+        except Exception:  # noqa: BLE001
+            cr["motor"] = None
+    return cr
 
 
 # 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
