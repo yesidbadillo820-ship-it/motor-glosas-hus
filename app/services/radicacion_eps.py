@@ -189,10 +189,21 @@ MAX_INTENTOS_RESCATE = 3
 
 # ── Matriz de portales (decisión del auditor, 03-09-2026) ───────────────
 # Usuario y contraseña: el bot puede de punta a punta.
-PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER"}
+# 27-11-2026 (G-59, FOMAG): Yesid, con la HUS0000580849 abierta en Horus: «LA IDEA
+# ES QUE DESDE EL MOTOR LO HAGAMOS PARA QUE QUEDE DE UNA VEZ EN EL MOTOR» y «nunca
+# dije que ibamos a poner a mano le dije desde el motor hacer todo». FOMAG pasa a
+# tener robot, como Mutual Ser, que también pide reCAPTCHA: el robot entra con la
+# sesión guardada en su perfil y, si Horus pide el «No soy un robot», abre la
+# ventana con el usuario y la clave puestos y espera a que una persona lo marque.
+# Si nadie lo marca, la fila pasa a HUMANO_REQUERIDO con el motivo.
+PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER", "FOMAG"}
 # Captcha o token dinámico: NO son automatizables. Sus filas nacen en
 # HUMANO_REQUERIDO — no se promete autonomía donde técnicamente no la hay.
-PORTALES_HUMANO_REQUERIDO = {"FOMAG", "DGH", "NUEVA_EPS"}
+PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
+# Donde el robot ESCRIBE la respuesta, y no solo cierra una ya cargada (§11 de
+# docs/ARQUITECTURA_V3_PILAR1_RPA.md). En Horus el formulario de respuesta es la
+# radicación: cada renglón lleva su código, su texto, lo aceptado y el PDF.
+PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG"}
 
 # Cómo se reconoce el portal en el nombre que trae la glosa.
 _PISTAS_PORTAL = (
@@ -287,9 +298,22 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     if estado != ESTADO_GLOSA_EXIGIDO:
         return f"Su estado es {estado or 'desconocido'}, y solo se radica lo que está {ESTADO_GLOSA_EXIGIDO}."
 
+    # 27-11-2026 (FOMAG): donde el robot escribe la respuesta, la glosa del libro
+    # que se contestó concepto por concepto (PN-82) tiene su escrito en sus
+    # conceptos, y su `dictamen` sigue siendo el letrero de la importación. Esa
+    # glosa SÍ tiene qué radicar: lo de cada concepto, como el PDF radicable.
+    # En los demás portales el robot cierra una respuesta que se cargó antes, y
+    # ese caso no se ha probado con ellos: siguen como estaban.
+    escribe = portal_de(getattr(glosa, "eps", "")) in PORTALES_QUE_ESCRIBEN_LA_RESPUESTA
+    por_conceptos = False
+    if escribe:
+        from app.services import respuesta_del_concepto as rdc
+
+        por_conceptos = rdc.lo_contestan_sus_conceptos(db, glosa)
+
     # 14-10-2026: el letrero del importador («Pendiente de análisis…») cuenta
     # igual que el dictamen vacío — mismo criterio que los demás radicables.
-    if sin_dictamen_real(str(getattr(glosa, "dictamen", "") or "")):
+    if sin_dictamen_real(str(getattr(glosa, "dictamen", "") or "")) and not por_conceptos:
         return "No tiene dictamen: no hay nada que radicar."
 
     # Escudos 2 + 3 — si la propuso la máquina, exige la liberación humana.
@@ -300,6 +324,29 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
             "bitácora. Sin ese clic no se radica."
         )
 
+    if por_conceptos:
+        # Los escudos 13 y 9 miran el escrito de cada concepto, no el letrero.
+        motivo = _motivo_de_sus_conceptos(db, glosa)
+        if motivo:
+            return motivo
+    else:
+        motivo = _motivo_del_escrito(db, glosa)
+        if motivo:
+            return motivo
+
+    # Escudo 14 (27-11-2026, FOMAG) — donde el robot escribe la respuesta, cada
+    # renglón tiene que llevar su texto y su código. Una factura contestada a
+    # medias no se manda al portal: se dice cuál renglón falta.
+    if escribe:
+        from app.services import respuesta_del_concepto as rdc
+
+        return rdc.motivo_de_los_renglones(rdc.renglones_para_el_portal(db, glosa))
+
+    return None
+
+
+def _motivo_del_escrito(db: Any, glosa: Any, quien: str = "") -> Optional[str]:
+    """Los escudos 13 y 9 sobre un escrito: el dictamen vencido y el control de calidad."""
     # Escudo 13 (nuevo) — dictamen obsoleto frente a tarifas o contratos
     # cargados después de generarlo.
     try:
@@ -307,7 +354,7 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
 
         stale = motivo_stale(glosa, db)
         if stale:
-            return f"El dictamen quedó desactualizado: {stale}"
+            return f"{quien}El dictamen quedó desactualizado: {stale}"
     except Exception as e:  # noqa: BLE001 — no bloquear por fallo del chequeo
         logger.warning(f"[RADICACION] No se pudo evaluar si el dictamen está vencido: {e}")
 
@@ -319,10 +366,32 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
         aud = auditar_dictamen(glosa, db) or {}
         graves = [h for h in (aud.get("hallazgos") or []) if h.get("severidad") == "alta"]
         if graves:
-            return "Control de calidad con hallazgo grave: " + str(graves[0].get("titulo") or "")
+            return f"{quien}Control de calidad con hallazgo grave: " + str(
+                graves[0].get("titulo") or ""
+            )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[RADICACION] No se pudo auditar el dictamen: {e}")
+    return None
 
+
+def _motivo_de_sus_conceptos(db: Any, libro: Any) -> Optional[str]:
+    """La glosa del libro contestada por conceptos: su veredicto, que es el de
+    todos sus conceptos (`_veredicto_al_dia`), y los escudos 13 y 9 sobre el
+    escrito de cada uno."""
+    from app.services import respuesta_del_concepto as rdc
+    from app.services import veredicto_guardado
+
+    leido = veredicto_guardado.leer(libro)
+    if leido.get("estado") == veredicto_guardado.NO_LISTO:
+        primero = (leido.get("motivos") or ["algún concepto quedó NO LISTO."])[0]
+        return f"El motor la dejó NO LISTO: {primero}"
+    for n, (concepto, copia) in enumerate(rdc.conceptos_y_sus_respuestas(db, libro), start=1):
+        if copia is None:
+            continue
+        cual = f"Concepto {n} ({(concepto.codigo_glosa or 'sin código').strip()}): "
+        motivo = _motivo_del_escrito(db, copia, cual)
+        if motivo:
+            return motivo
     return None
 
 
@@ -448,6 +517,7 @@ BOT_DEL_PORTAL = {
     "COOSALUD": "coosalud-radicar",
     "SIMED": "simed-radicar",
     "MUTUAL_SER": "mutualser-radicar",
+    "FOMAG": "fomag-radicar",
 }
 
 
@@ -470,10 +540,12 @@ def listas_para_radicar(
     """
     from app.services import asignacion_de_facturas as asignacion
 
-    from sqlalchemy import func
+    from sqlalchemy import and_, exists, func, or_
     from sqlalchemy.orm import load_only
 
+    from app.models.db import ConceptoGlosaRecord
     from app.services.ia_auditora_proactiva import sin_dictamen_de_verdad
+    from app.services.respuesta_del_concepto import MINIMO_DEL_ESCRITO
 
     ya_en_libro = {
         gid
@@ -484,6 +556,29 @@ def listas_para_radicar(
     consulta = db.query(GlosaRecord)
     if usuario is not None:
         consulta = asignacion.filtrar(consulta, usuario)
+    # 14-10-2026 (revisión en contra): el letrero «Pendiente de análisis» del
+    # importador cuenta igual que el dictamen vacío, como en
+    # `motivo_no_radicable`. Antes esta lista ofrecía como «lista para radicar»
+    # una glosa RESPONDIDA que solo tenía el letrero, no la contaba en «sin
+    # dictamen» y al encolarla la rechazaba con «No tiene dictamen». Es la misma
+    # condición SQL que usa el rescate de las 6 a. m.
+    escrito_propio = and_(
+        ~sin_dictamen_de_verdad(), func.length(func.trim(GlosaRecord.dictamen)) > 0
+    )
+    # 27-11-2026 (FOMAG): o la contestaron concepto por concepto (PN-82), en un
+    # portal donde el robot escribe la respuesta. En los demás sigue como estaba.
+    # Va en la misma consulta y sin traer ningún texto.
+    concepto_contestado = exists().where(
+        ConceptoGlosaRecord.glosa_id == GlosaRecord.id,
+        func.length(func.trim(ConceptoGlosaRecord.dictamen_html)) > MINIMO_DEL_ESCRITO,
+    )
+    eps_que_escribe = or_(
+        *[
+            func.upper(GlosaRecord.eps).like(f"%{pista}%")
+            for pista, p in _PISTAS_PORTAL
+            if p in PORTALES_QUE_ESCRIBEN_LA_RESPUESTA
+        ]
+    )
     filas = (
         consulta.options(
             load_only(
@@ -498,14 +593,7 @@ def listas_para_radicar(
             )
         )
         .filter(GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO)
-        # 14-10-2026 (revisión en contra): el letrero «Pendiente de análisis»
-        # del importador cuenta igual que el dictamen vacío, como en
-        # `motivo_no_radicable`. Antes esta lista ofrecía como «lista para
-        # radicar» una glosa RESPONDIDA que solo tenía el letrero, no la
-        # contaba en «sin dictamen» y al encolarla la rechazaba con «No tiene
-        # dictamen». Es la misma condición SQL que usa el rescate de las 6 a. m.
-        .filter(~sin_dictamen_de_verdad())
-        .filter(func.length(func.trim(GlosaRecord.dictamen)) > 0)
+        .filter(or_(escrito_propio, and_(concepto_contestado, eps_que_escribe)))
         .order_by(GlosaRecord.dictamen_generado_en.desc().nulls_last(), GlosaRecord.id.desc())
         .limit(5000)
         .all()
@@ -651,11 +739,19 @@ def reclamar_una(
         marcar_humano_requerido(db, fila.id, motivo)
         return None
 
-    return {
-        "radicacion_id": fila.id,
+    return {"radicacion_id": fila.id, **lo_que_lleva_el_robot(db, glosa, fila.portal)}
+
+
+def lo_que_lleva_el_robot(db: Any, glosa: Any, portal: str) -> dict:
+    """Lo que el robot recibe de una glosa: al reclamarla y en el ensayo (FOMAG).
+
+    Donde el robot escribe la respuesta (`PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`),
+    va además un renglón por concepto, con su texto, su código y su plata
+    (`respuesta_del_concepto.renglones_para_el_portal`)."""
+    datos = {
         "glosa_id": glosa.id,
         "eps": glosa.eps,
-        "portal": fila.portal,
+        "portal": portal,
         "factura": glosa.factura,
         "codigo_glosa": glosa.codigo_glosa,
         # El código de respuesta que el portal pide al cerrar (RE9901, RE9502…).
@@ -666,6 +762,52 @@ def reclamar_una(
         "codigo_respuesta": guardado_o_del_texto_fijo(glosa),
         "valor_objetado": glosa.valor_objetado,
         "dictamen": glosa.dictamen,
+    }
+    if portal in PORTALES_QUE_ESCRIBEN_LA_RESPUESTA:
+        from app.services.respuesta_del_concepto import renglones_para_el_portal
+
+        datos["renglones"] = renglones_para_el_portal(db, glosa)
+    return datos
+
+
+def _numero_de_factura(factura: Any) -> str:
+    """«HUS0000580849» y «HUS580849» → «580849»: Horus escribe la factura sin los ceros."""
+    m = re.search(r"(\d+)\s*$", str(factura or "").strip())
+    return (m.group(1).lstrip("0") or "0") if m else str(factura or "").strip().upper()
+
+
+def para_el_ensayo(db: Any, factura: str, portal: str) -> Optional[dict]:
+    """Lo que el robot escribiría en el portal para esa factura, SIN tocar el libro.
+
+    El ensayo del robot de FOMAG llena el formulario de Horus y no guarda: es la
+    primera mirada de una persona antes del piloto (regla del piloto, G-59). Por
+    eso no reclama la fila ni cuenta un intento. Se toma la glosa del libro de
+    esa factura (no las que contestan un concepto, que van ocultas), la más
+    reciente, y se dice además si hoy se podría radicar (`motivo`)."""
+    numero = _numero_de_factura(factura)
+    if not numero:
+        return None
+    candidatas = [
+        g
+        for g in db.query(GlosaRecord)
+        .filter(GlosaRecord.factura.like(f"%{numero}"))
+        .order_by(GlosaRecord.id.desc())
+        .all()
+        if _numero_de_factura(g.factura) == numero
+        and portal_de(getattr(g, "eps", "")) == portal
+        and not getattr(g, "responde_concepto_id", None)
+    ]
+    if not candidatas:
+        return None
+    # La que espera radicarse va primero; si no hay, la más reciente.
+    glosa = next(
+        (g for g in candidatas if (g.workflow_state or "").upper() == ESTADO_GLOSA_EXIGIDO),
+        candidatas[0],
+    )
+    return {
+        **lo_que_lleva_el_robot(db, glosa, portal),
+        "motivo": motivo_no_radicable(db, glosa) or "",
+        "estado": glosa.workflow_state or "",
     }
 
 

@@ -33796,8 +33796,15 @@ var RAD = {listas: null, cola: null, bots: null, reloj: null, pagadores: null, p
 var RAD_PORTALES = [
   {id: 'COOSALUD', nombre: 'COOSALUD', color: '#0f766e'},
   {id: 'SIMED', nombre: 'SIMED (Dispensario)', color: '#1d4ed8'},
-  {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'}
+  {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'},
+  // 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el robot ESCRIBE la
+  // respuesta (código, escrito, valores y PDF) y la guarda; antes se hacía a mano.
+  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'}
 ];
+// Lo que hace el piloto en cada portal, para la pregunta de antes de lanzarlo.
+var RAD_QUE_HACE_EL_PILOTO = {
+  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.'
+};
 
 // 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
 // facturas (el motor le rechaza, con su motivo, las de otro gestor). Consulta no.
@@ -33903,11 +33910,12 @@ function radicarPintar(){
       +   '<div><b>' + c.fallidas + '</b><span>fallidas</span></div>'
       + '</div>'
       + '<div class="porque">' + escHtml(estadoBot) + '</div>'
-      + (b && b.riesgo && p.id === 'MUTUAL_SER' ? '<div class="porque" style="color:#b45309">⚠ ' + escHtml(b.riesgo) + '</div>' : '')
+      + (b && b.riesgo && (p.id === 'MUTUAL_SER' || p.id === 'FOMAG') ? '<div class="porque" style="color:#b45309">⚠ ' + escHtml(b.riesgo) + '</div>' : '')
       + (c.atoradas ? '<div class="porque" style="color:#dc2626">Hay ' + c.atoradas + ' que el robot pulsó sin leer el comprobante: mírelas en el portal y resuélvalas en «Ver el libro completo» antes de seguir.</div>' : '')
       + '<div style="display:flex;gap:.4rem;flex-wrap:wrap">'
       +   '<button class="btn btn-primary btn-sm"' + (sinCola || ocupado || !b ? ' disabled' : '') + ' onclick="radicarLanzar(\'' + p.id + '\', false)">▶ Radicar 1 de piloto</button>'
       +   '<button class="btn btn-ghost btn-sm"' + (sinCola || ocupado || !b ? ' disabled' : '') + ' onclick="radicarMas(\'' + p.id + '\')">Radicar más…</button>'
+      +   (p.id === 'FOMAG' ? '<button class="btn btn-ghost btn-sm"' + (ocupado || !b ? ' disabled' : '') + ' onclick="radicarEnsayo(\'' + p.id + '\')" title="Llena el formulario de Horus de una factura SIN guardar, toma el pantallazo y sale. No toca el libro.">🧪 Ensayo sin guardar</button>' : '')
       + '</div>'
       + (nota ? '<div class="porque" style="color:var(--text3)">' + escHtml(nota) + '</div>' : '')
       + '<div class="rad-mas" id="rad-mas-' + p.id + '" style="display:none">'
@@ -34244,9 +34252,24 @@ async function radicarLanzar(portal, masivo){
     if(!ok){ toast('Piloto primero', 'Marque la casilla solo después de revisar en el portal que la factura piloto quedó bien.', 'warning'); return; }
     if(!confirm('¿Radicar hasta ' + n + ' respuesta(s) en ' + p.nombre + '?\n\nEl robot entra al portal y cierra cada respuesta, guardando el comprobante.')) return;
     parametros = {limite: String(n), piloto_ok: '1'};
-  } else if(!confirm('Radicar UNA factura de piloto en ' + p.nombre + '.\n\nEl robot entra al portal, cierra esa respuesta y se detiene. Después usted la revisa en el portal antes de pedir más.\n\n¿Seguir?')){
+  } else if(!confirm('Radicar UNA factura de piloto en ' + p.nombre + '.\n\n' + (RAD_QUE_HACE_EL_PILOTO[portal] || 'El robot entra al portal, cierra esa respuesta y se detiene.') + ' Después usted la revisa en el portal antes de pedir más.\n\n¿Seguir?')){
     return;
   }
+  await radicarPedirAlRobot(bot, parametros);
+}
+
+// 27-11-2026 (G-59, FOMAG): el ensayo llena el formulario de Horus de UNA factura
+// y sale sin guardar, con pantallazo. Es la primera mirada antes del piloto.
+async function radicarEnsayo(portal){
+  var bot = radicarBot(portal);
+  if(!bot) return;
+  var factura = (prompt('Ensayo en Horus, SIN guardar.\n\nEl robot llena el formulario de esa factura como lo haría de verdad, toma el pantallazo y sale sin guardar nada. Después la vuelve a abrir para comprobar que Horus no guardó nada.\n\nFactura (ej. HUS0000580849):') || '').trim().toUpperCase();
+  if(!factura) return;
+  if(!/^[A-Z]{0,6}\d{3,}$/.test(factura)){ toast('Ensayo', 'Escriba el número de la factura, como HUS0000580849.', 'warning'); return; }
+  await radicarPedirAlRobot(bot, {ensayo: '1', factura: factura});
+}
+
+async function radicarPedirAlRobot(bot, parametros){
   try{
     var r = await fetch('/bots/' + bot.id + '/ejecutar', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, authH()), body: JSON.stringify({parametros: parametros})});
     var d = await r.json().catch(function(){ return {}; });

@@ -259,7 +259,8 @@ class TestLoQueMostrabaLaPantallaConLasQuinceFacturas:
         """La bandeja muestra a FOMAG con el nombre del tercero, que no dice
         «FOMAG». El portal se reconoce por el `eps` de la glosa."""
         c = re_.canal_de(FIDUPREVISORA, "830053105", ["FOMAG"])
-        assert c["portal_rpa"] == "FOMAG" and c["modo"] == "PERSONA"
+        # 27-11-2026 (G-59): FOMAG tiene robot. Antes decía «PERSONA».
+        assert c["portal_rpa"] == "FOMAG" and c["modo"] == "ROBOT"
         assert c["ficha"] == FOMAG and c["por_confirmar"] is False
 
 
@@ -541,7 +542,7 @@ class TestRadicarRespuestasPorEntidad:
         canales = self._por_ficha(db)
         # FOMAG se muestra con el nombre del tercero; el portal sale de su `eps`.
         fomag = canales[FIDUPREVISORA]
-        assert fomag["modo"] == "PERSONA" and fomag["portal_rpa"] == "FOMAG"
+        assert fomag["modo"] == "ROBOT" and fomag["portal_rpa"] == "FOMAG"  # G-59, 27-11-2026
         assert fomag["por_confirmar"] is False
         # 18-11-2026 (OT-13): «guiarse por el numero nit». Ya no queda en duda.
         ppl = canales[FIDUPREVISORA + " PPL 2024"]

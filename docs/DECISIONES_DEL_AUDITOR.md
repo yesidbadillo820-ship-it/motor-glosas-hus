@@ -897,6 +897,28 @@ decida (mandamiento 9 de `CLAUDE.md`).
     canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
+  - **27-11-2026, FOMAG (Horus).** Claude había propuesto subir a mano la respuesta
+    de la HUS0000580849. Yesid, con el formulario de Horus abierto: «LA IDEA ES QUE
+    DESDE EL MOTOR LO HAGAMOS PARA QUE QUEDE DE UNA VEZ EN EL MOTOR», y después:
+    «claro es que nunca dije que ibamos a poner a mano le dije desde el motor hacer
+    todo». Antes había pedido dónde guardar la clave del portal «para que siempre la
+    lleve».
+    - → *Sin preguntar:* FOMAG tiene su robot en «Radicar respuestas»
+      (`fomag-radicar`). Deja de ser «la radica una persona» (la matriz del
+      03-09-2026). Nunca se le propone a Yesid subir a mano una respuesta de FOMAG.
+    - *Lo propuso Claude (falta que lo confirme):*
+      - la clave va en el usuario de Windows del PC, como FOMAG_USER y
+        FOMAG_PASSWORD. Yesid la guardó así el 27-11 («Clave guardada»);
+      - el captcha lo marca una persona: el robot abre la ventana de Horus con el
+        usuario y la clave puestos y espera 4 minutos;
+      - antes del piloto va un **ensayo** que llena el formulario y no guarda, con
+        pantallazo y el texto de cada renglón. Después, el piloto de 1 factura;
+      - lo que el robot pone en cada renglón: el código y el escrito del motor, lo
+        aceptado ($ 0 con MG-25), lo no aceptado y el PDF radicable.
+    - Pendiente: la carpeta del GI (G-58) cuando el robot radica. Va en la sección 7
+      (P-261).
+    *(27-11-2026 · chat de ese día ·
+    `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -11143,6 +11165,32 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     sugiriendo.
   `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`
   *(26-11-2026 · decide Yesid)*
+- **P-261 · Lo que le falta al robot de FOMAG (G-59, 27-11-2026).** El robot ya
+  escribe y guarda en Horus la respuesta inicial (pestaña PENDIENTES). Faltan
+  cuatro cosas, y cada una se hace cuando llegue un caso de verdad:
+  - **La carpeta del GI (G-58).** «Marcar radicada» la arma, pero el robot hoy solo
+    deja la glosa radicada, con el pantallazo y el número de la cuenta en Horus.
+    ¿Lleva GI la respuesta que se sube a Horus, y cuál?
+  - **Los demás portales con respuestas por conceptos.** Desde PN-82 la glosa del
+    libro que se contesta concepto por concepto guarda el letrero de la
+    importación, y el libro de radicación no la ofrecía. Para FOMAG ya sale. En
+    COOSALUD, SIMED y Mutual Ser el robot solo cierra una respuesta que se cargó
+    antes, y no se ha probado con ellas: siguen como estaban.
+  - **Más de 50 renglones.** El formulario de Horus muestra 50 por hoja. Con más,
+    el robot no radica a medias: dice que faltan renglones y la deja para una
+    persona.
+  - **La segunda respuesta, a la ratificada** (pestaña RATIFICADAS), la sigue
+    haciendo `responder_glosas_fomag.py`, con su texto fijo. No pasa por el libro.
+  - *Mientras tanto:* así. *(27-11-2026 · lo propuso Claude · decide Yesid)*
+  `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`
+- **P-262 · Las 117 facturas de PENDIENTES en Horus.** En el pantallazo del 27-11, la
+  pestaña PENDIENTES de FOMAG tenía 117 facturas. Las cinco de la primera hoja
+  llevaban entre 107 y 128 días en rojo. Por las fechas, son días hábiles desde la
+  notificación de mayo y junio. Dos eran de $ 117.300 y una de $ 89.900, las
+  tarifas propias de las consultas 890282 y 890283. Puede ser la misma glosa de
+  tarifa en muchas facturas, pero no se ha comprobado. ¿Se listan con el robot
+  (`--listar --tab PENDIENTES`) para ver cuáles están en el motor?
+  *(27-11-2026 · lo vio Claude en los pantallazos · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

@@ -331,6 +331,18 @@ El detalle está en el capítulo 3.8.
 - **COOSALUD y SIMED (Dispensario), desde «Radicar respuestas a glosas», pestaña
   «Robots en portales»:** primero un piloto de una factura y después el resto
   (capítulo 4.14).
+- **FOMAG (Horus), en la misma pestaña, desde el 27-11-2026:** el robot escribe la
+  respuesta en Horus renglón por renglón:
+  - el código de respuesta;
+  - el escrito;
+  - $ 0 aceptado;
+  - el PDF radicable.
+
+  Después la guarda. Primero va **«🧪 Ensayo sin guardar»**, con la factura: llena el
+  formulario, deja el pantallazo y el texto de cada renglón, y no guarda nada. Después
+  va el piloto de una factura. Si Horus pide «No soy un robot», márquelo en la
+  ventana que se abre: el robot espera 4 minutos. Detalle en
+  `tools/README_radicar_glosas_fomag.md`.
 - **Cualquier otro bot, desde la pestaña «Centro de robots»** de la misma pantalla
   (la de «Automatización»): cada uno con su tarjeta (capítulo 4.12).
 
