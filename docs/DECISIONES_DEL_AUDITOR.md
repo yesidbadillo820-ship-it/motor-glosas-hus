@@ -8426,6 +8426,11 @@ inventes ni lo des por hecho».
     conceptos son CL (observación $ 210.100 y dos VDRL de $ 26.700). Falta el trámite
     de DGH con la respuesta de la médica: el que se vio el 25-11 no quedó en el
     repositorio.
+    → *27-11-2026:* Yesid la radicó en el portal de SURA a la 1:45 p. m. (radicado
+    11817458) con el trámite de DGH N.º 197616: la médica acepta la observación
+    ($ 210.100) y no las dos VDRL ($ 53.400). Ese trámite trae los datos del paciente
+    fuente (MG-26), y salió así. Lo que se haga con eso lo decide Yesid.
+    *(`bitacora/2026-11-27_1350_sura-arl-hus0000574652-radicada-en-su-portal.md`)*
   *(26-11-2026 · chat de ese día)*
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
