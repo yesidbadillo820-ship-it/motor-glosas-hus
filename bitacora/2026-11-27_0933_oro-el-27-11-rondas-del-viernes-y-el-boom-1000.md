@@ -122,6 +122,12 @@ calificación. La captura muestra además dos líneas trazadas por Yesid, en
   desde 2020, no el 95,8 %. El 95,8 es el de la ventana de 10:00.
 - La historia del Supertrend desde 2020 pierde −1,42 USD por día. A las 12:53 se
   le dijo −1,39, que era la cifra provisional.
+- **La hora del cierre.** A la 1:48 se le dijo que «todo indica» que el oro
+  había cerrado a la 1:45 de Nueva York. La vela de 1:46 casi no se movió:
+  0,12 USD, con el volumen más bajo del día. Pero las velas de 1:47 a 1:51
+  siguieron moviéndose (hasta 3.641,82), con un volumen parecido al de antes,
+  y se le corrigió a la 1:53. *Lección:* un solo minuto quieto no prueba un
+  cierre; hacen falta varias velas planas o que dejen de llegar.
 
 **9. Después de la 1:00.** El oro siguió subiendo: a la 1:05 estaba en 3.654,60
 (Dukascopy), 19,4 USD por encima de las 12:53. Eso es casi cuatro veces el
@@ -143,10 +149,15 @@ llevados a la volatilidad de hoy.
   más y 25,8 % con −5 o más.
 - **En resumen:** después de un salto así el oro se mueve más, pero no se sabe
   hacia dónde.
+- **Hoy devolvió casi todo:** desde el máximo de 3.655,78 (1:06) bajó hasta
+  3.637,62 a la 1:35. En los 30 minutos siguientes al salto, de 1:05 a 1:35,
+  bajó 16,9 USD: cayó en el grupo de «bajó 5 USD o más» (30,7 %).
 
 #### PENDIENTE
 
-- Confirmar con las velas a qué hora cierra hoy el oro.
+- Confirmar con las velas a qué hora cierra hoy el oro. A la 1:51 seguía
+  moviéndose en Dukascopy. Se mira otra vez a las 2:47, la otra hora que daban
+  las fuentes, y si sigue abierto, a las 5:02.
 - Si Yesid consigue los ticks del Boom 1000 (con el script desde otra red, o
   exportados de MetaTrader 5), medirlos con `medir_boom.py`. Si la carpeta
   temporal se perdió, el programa se rehace con lo que dice esta nota.
