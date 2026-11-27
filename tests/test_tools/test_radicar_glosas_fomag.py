@@ -241,6 +241,53 @@ class TestLaClave:
             rgf.credenciales()
 
 
+class TestLaSesion:
+    """El captcha que nadie marcó va a una persona; la red caída vuelve a la cola."""
+
+    def _pw(self, cerrados):
+        pagina = SimpleNamespace(
+            set_default_navigation_timeout=lambda *a: None,
+            set_default_timeout=lambda *a: None,
+            on=lambda *a: None,
+        )
+        ctx = SimpleNamespace(pages=[pagina], close=lambda: cerrados.append(1))
+        return SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=lambda **kw: ctx))
+
+    def _args(self, tmp_path):
+        return SimpleNamespace(perfil=str(tmp_path / "perfil"), lento=False, espera_captcha=240)
+
+    def test_el_captcha_sin_marcar_va_a_una_persona(self, monkeypatch, tmp_path):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+
+        def login(*a, **kw):
+            raise RuntimeError("No se completó el login en 240s.")
+
+        monkeypatch.setattr(responder_glosas_fomag, "login", login)
+        cerrados: list[int] = []
+        with pytest.raises(radicador_comun.SesionNoDisponible, match="No soy un robot"):
+            rgf.abrir_sesion(self._pw(cerrados), self._args(tmp_path))
+        assert cerrados == [1]
+
+    def test_la_red_caida_no_es_asunto_de_una_persona(self, monkeypatch, tmp_path):
+        import responder_glosas_fomag
+
+        monkeypatch.setattr(rgf, "credenciales", lambda: ("u", "c"))
+
+        class SinRed(Exception):
+            pass
+
+        def login(*a, **kw):
+            raise SinRed("net::ERR_INTERNET_DISCONNECTED")
+
+        monkeypatch.setattr(responder_glosas_fomag, "login", login)
+        cerrados: list[int] = []
+        with pytest.raises(SinRed):
+            rgf.abrir_sesion(self._pw(cerrados), self._args(tmp_path))
+        assert cerrados == [1]
+
+
 class TestElBotEnElCatalogo:
     def test_declara_su_portal_y_usa_el_molde_comun(self):
         assert rgf.PORTAL == "FOMAG" and rgf.PESTANA == "PENDIENTES"

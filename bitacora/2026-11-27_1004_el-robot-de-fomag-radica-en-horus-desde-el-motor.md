@@ -87,7 +87,8 @@ historial. Salió «Clave guardada». No pasó por el chat ni por el repositorio
 #### CHANGELOG
 - `tools/radicar_glosas_fomag.py` (nuevo): el radicador de FOMAG sobre
   `radicador_comun`:
-  - sesión con perfil persistente y captcha humano;
+  - sesión con perfil persistente y captcha humano: si nadie marca el captcha, la glosa
+    va a una persona; si se cae la red, vuelve a la cola;
   - la clave sale del entorno o del registro de Windows;
   - `emparejar` renglón por renglón, que levanta `RequierePersona` si no cuadra;
   - el llenado de Cod. rta1, del detalle (con `maxlength` y lectura de vuelta) y de
@@ -120,7 +121,7 @@ historial. Salió «Clave guardada». No pasó por el chat ni por el repositorio
   FOMAG.
 - Pruebas:
   - `tests/test_api/test_robot_de_fomag_en_el_motor.py` (23);
-  - `tests/test_tools/test_radicar_glosas_fomag.py` (46, con el Horus de mentira en
+  - `tests/test_tools/test_radicar_glosas_fomag.py` (48, con el Horus de mentira en
     Chromium);
   - se ajustaron las que daban a FOMAG como «a mano», que ahora usan NUEVA EPS o DGH;
   - el conteo de bots de cola pasa a 34.

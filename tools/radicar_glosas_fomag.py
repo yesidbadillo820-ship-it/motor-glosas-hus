@@ -338,18 +338,28 @@ def abrir_sesion(pw, args):
     page.set_default_timeout(30000)
     page.on("dialog", lambda d: d.accept())
     espera = int(getattr(args, "espera_captcha", ESPERA_CAPTCHA_S) or ESPERA_CAPTCHA_S)
-    try:
-        login(page, usuario, clave, timeout_login_s=espera)
-    except Exception as e:  # noqa: BLE001
+
+    def _cerrar() -> None:
         try:
             ctx.close()
         except Exception:  # noqa: BLE001
             pass
+
+    try:
+        login(page, usuario, clave, timeout_login_s=espera)
+    except RuntimeError as e:
+        # `login` levanta RuntimeError solo cuando venció la espera del captcha.
+        _cerrar()
         raise SesionNoDisponible(
             "Horus pidió «No soy un robot» y nadie lo marcó a tiempo, o la clave no entró. "
             "Cuando vuelva a mandar el robot, marque la casilla en la ventana de Horus y "
             f"oprima INGRESAR (el robot espera {espera // 60} minutos). Detalle: {e}"
         ) from e
+    except Exception:
+        # La red o Horus caído: no es asunto de una persona. La glosa vuelve a la
+        # cola (radicador_comun la rescata) y otro intento la toma.
+        _cerrar()
+        raise
     return page, ctx.close
 
 
