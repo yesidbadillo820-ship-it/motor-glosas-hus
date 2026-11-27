@@ -1,4 +1,4 @@
-### Plan del fin de semana: errores tragados (A1 y A2) y el boceto de DAN azul noche (27-11) (Claude Code)
+### Plan del fin de semana: los errores que se callaban, las puertas, los avisos, la prueba rápida y el boceto de DAN azul noche (27-11) (Claude Code)
 
 Yesid mandó el 27-11-2026 el plan del fin de semana, para hacer «de corrido, tarea por
 tarea, sin parar a preguntar». Se mide contra la rama motor-glosas del commit 3be6b9b5.
@@ -46,6 +46,75 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   Trae los seis estados, el antes y el ahora, la barra, la caja de Analizar, el
   ingreso, el gorro de Navidad y ocho temas de muestra. Queda como P-265 en el
   registro.
+- **A3 · El dictamen ya no sale LISTO si una revisión del motor se cayó.** Si la
+  revisión de las citas fallaba a mitad del análisis, el error quedaba en un renglón
+  que en el PC no se ve, y el escrito salía LISTO sin que se revisara una sola cita
+  (la prueba nueva lo mostró con el código de antes). Ahora sale **NO LISTO**, con
+  el motivo «Una revisión del motor no se pudo hacer: el escrito no está
+  comprobado. Vuelva a analizarla». El motivo queda guardado con la glosa, así que
+  la Bandeja también lo dice.
+  - Con varios códigos en una glosa, si fallaba la nota de los que quedaban sin
+    contestar, el escrito salía como si los contestara todos. Ahora va una nota que
+    no puede fallar, y deja el escrito NO LISTO.
+  - Otros 15 errores que el dictamen callaba ahora avisan en el registro: la malla,
+    el catálogo de contratos o las instrucciones del gestor que no llegaron a la IA,
+    entre otros. Los 32 restantes son de adorno, con su razón escrita.
+  - No se agregó ninguna «red» de texto: el motivo es un dato, en la lista que ya
+    existía (la regla de las redes de CLAUDE.md se cumple).
+- **A4 · El arranque dice qué no cargó.** Si al prender el motor no cargan el banco
+  HUS, las cláusulas literales o las plantillas, el registro lo dice con su
+  etiqueta, y al final del arranque un aviso las nombra todas. Tres piezas que
+  corren en cada petición (la que le dice al autodespliegue si hay alguien
+  trabajando, la de la entidad y el cronómetro) ya no callan su error: avisan una
+  vez cada una.
+- **A5 · La guardia.** Una prueba nueva falla si alguien agrega un error callado
+  sin aviso y sin escribir por qué (`# adorno: …`). Los que ya había quedan en una
+  lista que solo puede bajar. Hoy hay 565 en `app/` y `tools/`: 172 revisados, con
+  su razón escrita, y 393 sin revisar, en la lista. Se probó como pedía el plan:
+  con uno de prueba falló, y al quitarlo pasó.
+- **La batería del bloque A dio VERDE:** 33.726 pruebas pasan, 59 se saltan.
+- **B1 · Las puertas conectadas.** Cada cosa que la página le pide al motor tiene
+  quién la atienda, ahora en todos los archivos del navegador, incluidos siete que
+  no se revisaban. Además, toda ruta que cambia datos pide saber quién es (el
+  usuario o la llave de los robots). Hoy son 275, y solo dos no lo piden, cada una
+  con su razón: la entrada (`/token`) y la pre-auditoría, que revisa por su cuenta.
+- **B2 y B3 · Los botones.** **No se reprodujo** lo del diagnóstico (17 botones sin
+  manejador y 34 rotos): los 762 botones de las seis páginas funcionan. La primera
+  lectura marcó 15 sin manejador, y los 15 estaban conectados de dos formas que esa
+  lectura no veía. Lo más probable es que al diagnóstico le pasara lo mismo. No se
+  tocó ningún botón; queda una prueba que falla si aparece uno sin manejador.
+- **B4 · Ningún archivo del motor sin su prueba.** Una prueba nueva carga los 379
+  archivos de `app/` y mira que cada uno tenga su pieza principal. El que se agregue
+  mañana entra solo.
+- **C1 · «Dos motores peleando por el puerto», solo cuando de verdad son dos.**
+  Cuando el autodespliegue reinicia, el motor viejo sigue vivo unos segundos después
+  de soltar el puerto, y el aviso lo contaba como un segundo motor. Ahora solo cuenta
+  el que de verdad atiende en el puerto. El plan pedía limpiar «el archivo de proceso
+  viejo»: **no existe**, el motor no escribe ninguno. El «viejo» era el que se estaba
+  cerrando, y ese ya no cuenta.
+- **C2 · El vigía del motor ya no anuncia trabadas viejas.** Al arrancar anunciaba
+  como causa de la caída una trabada de días atrás (en el PC salía la del 23-11).
+  Ahora solo anuncia las de las últimas 24 horas. Las viejas pasan a
+  `data/bucle_trabado_viejos/`, sin borrar nada.
+- **C3 · Si falta la clave de IA, Inicio lo dice.** Sin ninguna clave, el motor
+  arrancaba normal y fallaba al oprimir «Analizar». Ahora Inicio (página nueva)
+  muestra «Hoy el motor no puede generar dictámenes: falta la clave de IA», con el
+  nombre de la variable que falta. Nunca muestra la clave ni un pedazo de ella; el
+  motor solo mira si está.
+- **D1 · La prueba rápida.** `tools\PRUEBA_RAPIDA.cmd` (doble clic, sesión normal)
+  corre en menos de 3 minutos lo que más duele si se rompe: el juego dorado, las
+  guardias, los robots, el NO LISTO, el arranque, las puertas y la bitácora. Dice la
+  hora de inicio y la de fin, y termina en VERDE o ROJO. La lista y su razón están
+  en `tests/prueba_rapida.txt`. Aquí: 1.013 pruebas en 1 min 54 s. **No reemplaza al
+  gate:** antes de fusionar se corre `VERIFICAR.cmd`.
+- **D2 · Cuánto tarda la batería entera.** 27-11-2026, en el contenedor de Claude
+  Code en la nube (Linux, 4 núcleos): 33.726 pruebas en **17 min 45 s**; el gate
+  completo (formato, errores, juego dorado y batería) en **17 min 52 s**. Mientras
+  tanto corrían otras pruebas cortas, así que el número limpio puede ser un poco
+  menor.
+  - **No cuadra:** `VERIFICAR.cmd` y CLAUDE.md todavía dicen «más de 13.800
+    pruebas» y «menos de cuatro minutos». Ese número es de septiembre, y quizás del
+    PC, que tiene más núcleos. El tiempo del PC no se ha medido.
 
 #### PENDIENTE
 - **P-265.** Lo decide Yesid:
@@ -65,11 +134,22 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   confirmaron. Lo decide Yesid.
 - **La rama todavía no tiene PR.** Según el plan, el PR en borrador se abre al final
   (E3) y solo si la batería da VERDE.
+- **Mirarlo en el PC cuando se fusione** (aquí no se puede, porque no hay disco D:
+  ni portales):
+  - **C3:** allá sí hay clave de IA, así que Inicio no debe mostrar el aviso rojo.
+    Si lo muestra, el motor no está viendo la clave.
+  - **C1:** al reiniciar el autodespliegue ya no debe salir «2 motores peleando por
+    el mismo puerto».
+  - **C2:** los registros de trabadas viejas deben quedar en
+    `data\bucle_trabado_viejos\`, sin aviso al arrancar.
+- **Los 393 errores callados sin revisar** siguen en la lista de la guardia. Se
+  revisan de a poco, cuando se toque cada archivo; la lista solo puede bajar.
+- **El tiempo de la batería en el PC** no se ha medido (ver D2).
 
 #### LO QUE SIGUE
-- A3 (el cerebro del dictamen), A4 (`app/main.py`) y A5 (la prueba de guardia). Luego
-  la batería del bloque A, y los bloques B a E del plan, salvo que Yesid diga que DAN
-  va primero.
+- E1 (un solo tablero: PROYECTO.md), E2 (juntar los pendientes de la bitácora) y E3
+  (la batería final, la bitácora y el PR en borrador si da VERDE). F1 queda fuera
+  si no alcanza el tiempo.
 
 #### CHANGELOG
 - `tools/radiografia_errores.py` y `tests/test_tools/test_radiografia_errores.py`
@@ -104,3 +184,34 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   - `tools/buscar_gi_facturas.py`.
 - `tests/test_tools/test_robots_no_confirmada.py` (nuevo, 31 pruebas).
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-265, pendiente.
+- **A3.** `app/services/marcas_de_bloqueo.py`: `motivo_revision_fallida()`.
+  - `app/services/glosa_service.py`: `_revisiones_fallidas` recoge las revisiones
+    que se cayeron (citas, redes finales, comilla sin cerrar) y suma el motivo a
+    `_motivos_bloqueo`; la nota de los códigos sin contestar tiene su respaldo.
+  - `app/api/routers/analizar.py` (`_veredicto_de_la_aceptacion`): lo mismo.
+  - Avisos nuevos en `glosa_service.py`, `glosa_ia_prompts.py` y
+    `app/api/routers/glosas.py`; los demás llevan `# adorno:`.
+  - `tests/test_services/test_el_dictamen_sin_revision_no_sale_listo.py` (4).
+- **A4.** `app/main.py`: `_semillas_que_fallaron` y el aviso `[ARRANQUE]`;
+  `_avisar_una_vez()` en los middlewares de actividad, entidad y cronómetro.
+  `tests/test_api/test_el_arranque_avisa_lo_que_no_cargo.py` (3).
+- **A5.** `tests/test_calidad/` (nueva): `test_sin_errores_tragados.py` (6) y
+  `errores_tragados_conocidos.json`. `tools/radiografia_errores.py` lee la razón
+  (`# adorno:`) y rehace la lista con `--lista-conocida`.
+- **B1.** `tests/test_frontend/test_puertas_conectadas.py` (4).
+- **B2/B3.** `tools/radiografia_botones.py` (nuevo; deja
+  `artifacts/revisar/botones.csv`) y
+  `tests/test_frontend/test_cada_boton_tiene_manejador.py`.
+- **B4.** `tests/test_calidad/test_cada_archivo_de_app_se_importa.py` (380).
+- **C1.** `app/services/motor_proceso.py`: `_escucha_en()`; `motores_vivos` solo
+  cuenta a los otros que escuchan en el puerto.
+  `tests/test_services/test_motor_duplicado_sin_falsa_alarma.py` (4).
+- **C2.** `app/services/vigia_del_bucle.py`: `AVISAR_HASTA_S` (24 h),
+  `archivar_volcados_viejos()`, carpeta `bucle_trabado_viejos`.
+  `tests/test_services/test_el_vigia_solo_avisa_lo_reciente.py` (4).
+- **C3.** `app/services/proveedores_de_ia.py`: `estado_de_la_ia()`.
+  `app/api/routers/health.py`: `puede_generar_dictamenes` y `faltan` en `ai`.
+  `static/v2/v2-inicio.js`: `avisarSiNoHayIA()`.
+  `tests/test_api/test_el_motor_dice_si_le_falta_la_clave_de_ia.py` (5).
+- **D1.** `tools/PRUEBA_RAPIDA.cmd`, `tools/prueba_rapida.py`,
+  `tests/prueba_rapida.txt` y `tests/test_tools/test_prueba_rapida.py` (6).
