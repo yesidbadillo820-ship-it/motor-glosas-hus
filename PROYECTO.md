@@ -1,5 +1,10 @@
 # PROYECTO — Tablero maestro
 
+> **Desde el 27-11-2026 este es el único tablero** (E1 del plan del fin de semana). Los
+> planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+> `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta. Ojo: lo
+> de abajo no se ha puesto al día desde el 13-08-2026.
+
 **Última actualización:** 13-08-2026
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es

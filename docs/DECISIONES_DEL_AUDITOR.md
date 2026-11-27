@@ -8668,12 +8668,12 @@ aquí y pasa a su frente.
   68001C00060340-24 están vigentes, pero en la malla del motor el subsidiado
   terminó el 30-04-2026. *Mientras tanto:* no cambiar el texto, y recordarlo en
   una línea. *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:46-49`;
-  `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
+  `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
 - **P-07 · RE9901 o RE9602 para «no se acepta», y el texto de topes.** El área
   usa RE9901, pero su nombre dice que «la glosa siendo justificada ha podido ser
   subsanada». El trámite N° 3 de DGH usó RE9602. *Mientras tanto:* RE9901, en DGH
   y en VCO (DGH-18). *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:70-73` y
-  `:99`; `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
+  `:99`; `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
 - **P-08 · Qué efecto tiene contestar tarde las glosas vencidas.** *Mientras
   tanto:* se corren igual, el mismo día (CO-15). *(09-10-2026 ·
   `bitacora/2026-10-09_1117_…:40-41` · decide Yesid)*
