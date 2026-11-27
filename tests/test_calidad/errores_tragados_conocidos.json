@@ -112,7 +112,6 @@
  "app/services/mesa_conciliacion.py::cerrar": 2,
  "app/services/ml_ratificacion.py::predecir_ratificacion": 3,
  "app/services/motor_proceso.py::_mi_cadena": 1,
- "app/services/motor_proceso.py::motores_vivos": 1,
  "app/services/motor_vencimientos.py::ResumenVencimientos.valor_en_riesgo": 1,
  "app/services/motor_vencimientos.py::ResumenVencimientos.valor_por_urgencia": 1,
  "app/services/multi_codigo.py::_generar_seccion_codigo": 1,
