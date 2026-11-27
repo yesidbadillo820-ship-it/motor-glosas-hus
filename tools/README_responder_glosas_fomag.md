@@ -139,10 +139,11 @@ py tools\responder_glosas_fomag.py --responder ^
 
 | Estado | Significado |
 |---|---|
-| `OK` | todas las filas respondidas, guardadas y evidencia capturada |
-| `PARCIAL` | algunas filas no se pudieron cargar (revisar evidencia) |
+| `OK` | todas las filas respondidas, guardadas, y Horus volvió a la lista después de GUARDAR RESPUESTA |
+| `NO_CONFIRMADA` | se oprimió GUARDAR RESPUESTA y Horus no volvió a la lista, o algo no se confirmó: un ✓ sin «guardada con éxito», un renglón sin el PDF, un renglón de la tabla que no se dejó leer o «Rows per page» sin poner en el máximo. El detalle dice qué. **No es enviada:** mírela en Horus (desde el 27-11-2026) |
+| `PARCIAL` | algunas filas no se pudieron cargar (revisar evidencia). Un renglón cuyo ✓ no se dejó oprimir ya no cuenta como hecho |
 | `PILOTO_SIN_GUARDAR` | `--sin-guardar`: cargó sin commit |
-| `SIN_FORMULARIO` | no abrió el formulario de RESPUESTA (¿factura no está en la pestaña?) |
+| `NO_EN_PESTANA` | no abrió el formulario de RESPUESTA (¿la factura ya se contestó o no es de esta pestaña? ¿el portal no cargó la grilla?) |
 | `SIN_FILAS` | el formulario no mostró filas de servicio |
 | `SIN_BOTON_GUARDAR` | no apareció "GUARDAR RESPUESTA" |
 | `ERROR` | excepción no clasificada (ver `debug_screenshots/`) |

@@ -17,7 +17,8 @@ Que muestra de cada factura:
   - REPORTES del robot de glosas (reporte*.csv / rep*.csv con columnas
     factura, objeciones, estado, detalle): que estado le dio el robot a la
     factura en cada corrida. OK = el portal confirmo; PENDIENTES = le quedaron
-    glosas por contestar; MENSAJE / OK_SIN_DIALOGO = el portal no confirmo;
+    glosas por contestar; MENSAJE / NO_CONFIRMADA (OK_SIN_DIALOGO en los
+    reportes de antes del 27-11-2026) = el portal no confirmo;
     NO_PENDIENTE = no estaba en la grilla (ya finalizada, o nunca entro).
     Otros CSV con nombre parecido (el de notas credito) no se leen como
     reporte de glosas.
