@@ -20,11 +20,20 @@ función), para revisarla a mano una vez:
   - adorno: si falla, no pasa nada (cerrar, limpiar, mostrar, registrar).
 La clase automática es una pista. La que vale es la que se revisa a mano.
 
+LA RAZÓN (A5, 27-11-2026). Un except mudo que de verdad es de adorno lleva su razón
+escrita en el mismo except o en su primera línea: `pass  # adorno: si falla, no pasa
+nada (cerrar el navegador)`. La prueba de guardia
+(`tests/test_calidad/test_sin_errores_tragados.py`) deja pasar esos y los que ya
+estaban en la lista conocida; cualquier otro except mudo nuevo la hace fallar.
+
 USO
     python tools/radiografia_errores.py
         deja artifacts/revisar/errores_tragados.csv y dice cuántos hay por archivo.
     python tools/radiografia_errores.py --raiz <carpeta> --salida <archivo.csv>
         lo mismo sobre otra copia del repositorio (por ejemplo, la base medida).
+    python tools/radiografia_errores.py --lista-conocida tests/test_calidad/errores_tragados_conocidos.json
+        rehace la lista conocida. Solo cuando se revisaron y bajaron: nunca para
+        esconder uno nuevo.
 
 No toca ningún archivo del motor. Tarda unos segundos.
 """
@@ -34,6 +43,8 @@ from __future__ import annotations
 import argparse
 import ast
 import csv
+import json
+import re
 import sys
 import time
 from collections import Counter
@@ -109,6 +120,22 @@ class Tragado:
     excepcion: str
     cuerpo: str
     clase: str
+    #: Lo que dice «# adorno: …» en el except o en su primera línea (A5, 27-11-2026).
+    #: None si no lo dice: ese except no está revisado.
+    razon: str | None = None
+
+
+_RE_ADORNO = re.compile(r"#.*?\badorno:\s*(.*)$")
+
+
+def _razon_de_adorno(lineas: list[str], nodo: ast.ExceptHandler) -> str | None:
+    """La razón escrita del except mudo de adorno, o None si no la tiene."""
+    for n in (nodo.lineno, nodo.body[0].lineno if nodo.body else nodo.lineno):
+        if 0 < n <= len(lineas):
+            m = _RE_ADORNO.search(lineas[n - 1])
+            if m:
+                return m.group(1).strip()
+    return None
 
 
 def _es_silencio(nodo: ast.stmt) -> bool:
@@ -144,8 +171,9 @@ def clase_de(funcion: str, archivo: str) -> str:
 
 
 class _Lector(ast.NodeVisitor):
-    def __init__(self, archivo: str) -> None:
+    def __init__(self, archivo: str, lineas: list[str] | None = None) -> None:
         self.archivo = archivo
+        self.lineas = lineas or []
         self.pila: list[str] = []
         self.hallados: list[Tragado] = []
 
@@ -174,6 +202,7 @@ class _Lector(ast.NodeVisitor):
                     excepcion=ast.unparse(nodo.type) if nodo.type is not None else "(todas)",
                     cuerpo=_cuerpo(nodo),
                     clase=clase_de(self.pila[-1] if self.pila else "", self.archivo),
+                    razon=_razon_de_adorno(self.lineas, nodo),
                 )
             )
         self.generic_visit(nodo)
@@ -196,23 +225,38 @@ def radiografia(raiz: Path = RAIZ) -> list[Tragado]:
     hallados: list[Tragado] = []
     for p in archivos_de(raiz):
         try:
-            arbol = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+            fuente = p.read_text(encoding="utf-8")
+            arbol = ast.parse(fuente, filename=str(p))
         except (SyntaxError, UnicodeDecodeError) as e:
             print(f"  [!] no se pudo leer {p.relative_to(raiz)}: {e}", file=sys.stderr)
             continue
-        lector = _Lector(p.relative_to(raiz).as_posix())
+        lector = _Lector(p.relative_to(raiz).as_posix(), fuente.splitlines())
         lector.visit(arbol)
         hallados.extend(lector.hallados)
     return hallados
+
+
+def sin_razon_por_funcion(hallados: list[Tragado]) -> dict[str, int]:
+    """Cuántos except mudos SIN su «# adorno: …» hay en cada función (`archivo::función`).
+
+    Es lo que vigila la prueba de guardia (A5): por función y no por línea, porque las
+    líneas se corren con cualquier cambio de arriba.
+    """
+    conteo = Counter(f"{t.archivo}::{t.funcion}" for t in hallados if t.razon is None)
+    return dict(sorted(conteo.items()))
 
 
 def guardar(hallados: list[Tragado], salida: Path) -> None:
     salida.parent.mkdir(parents=True, exist_ok=True)
     with salida.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["archivo", "linea", "funcion", "excepcion", "cuerpo", "clase", "revisado"])
+        w.writerow(
+            ["archivo", "linea", "funcion", "excepcion", "cuerpo", "clase", "razon", "revisado"]
+        )
         for t in hallados:
-            w.writerow([t.archivo, t.linea, t.funcion, t.excepcion, t.cuerpo, t.clase, ""])
+            w.writerow(
+                [t.archivo, t.linea, t.funcion, t.excepcion, t.cuerpo, t.clase, t.razon or "", ""]
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -222,6 +266,13 @@ def main(argv: list[str] | None = None) -> int:
         "--salida", type=Path, default=None, help="el CSV (por defecto, artifacts/revisar/)"
     )
     p.add_argument("--top", type=int, default=15, help="cuántos archivos mostrar")
+    p.add_argument(
+        "--lista-conocida",
+        type=Path,
+        default=None,
+        help="escribe aquí la lista de los que todavía no tienen su razón, por función "
+        "(la que lee la prueba de guardia, A5)",
+    )
     a = p.parse_args(argv)
     inicio = time.perf_counter()
     raiz = a.raiz.resolve()
@@ -230,8 +281,17 @@ def main(argv: list[str] | None = None) -> int:
     guardar(hallados, salida)
     por_archivo = Counter(t.archivo for t in hallados)
     por_clase = Counter(t.clase for t in hallados)
+    con_razon = sum(1 for t in hallados if t.razon is not None)
     print(f"Errores tragados en app/ y tools/: {len(hallados)}")
+    print(f"Con su razón de adorno escrita: {con_razon} · sin revisar: {len(hallados) - con_razon}")
     print("Por clase: " + " · ".join(f"{c} {por_clase.get(c, 0)}" for c in CLASES))
+    if a.lista_conocida is not None:
+        a.lista_conocida.parent.mkdir(parents=True, exist_ok=True)
+        a.lista_conocida.write_text(
+            json.dumps(sin_razon_por_funcion(hallados), ensure_ascii=False, indent=1) + "\n",
+            encoding="utf-8",
+        )
+        print(f"Lista conocida: {a.lista_conocida}")
     print(f"Los {a.top} archivos con más:")
     for archivo, n in por_archivo.most_common(a.top):
         print(f"  {n:4}  {archivo}")
