@@ -4052,6 +4052,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
 
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
+- **MC-25 · El acta de conciliación se entrega en el Excel de actas de SINAC,
+  no en Word.** Yesid, 27-11-2026, con el acta AHG-306-2026 de ASMET SALUD
+  (firma auditora Holding Garrido). Primero pidió: «NECESITO QUE ME AYUDES
+  HACER ESA ACTA CON EL MODELO DE SINAC ACOMODANDO TODO COMO DEBE SER». Se
+  empezó en el Word del membrete (habilidad `oficios-sinac`), y corrigió:
+  «DAMELA EN EL EXCEL DE ACTAS DE SINAC NO EL WORD». → *Sin preguntar:* el
+  acta de conciliación sale en `plantillas/ACTA_SINAC_2026.xlsx`, llenada con
+  `escribir_en_modelo` del motor (la misma del acta que descarga la mesa), un
+  renglón por glosa. El Word con el membrete queda para oficios, cartas e
+  informes.
+  - La habilidad `oficios-sinac` del repositorio ya lo dice. La de la cuenta de
+    claude.ai todavía pone «acta» entre lo que va en Word: manda esta decisión.
+  - *Lo propuso Claude* (falta que lo confirme). Para cuando llega el acta que
+    ya firmó la entidad, por factura, junto con el detalle de sus glosas:
+    - VALOR ACEPTA IPS es lo que aceptó el hospital en cada renglón;
+    - VALOR LEVANTA ENTIDAD es el resto, si el acta firmada deja $0 pendiente;
+    - la frase de cada renglón sale con la regla MC-01 y el concepto que
+      escribió el hospital.
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_0854_acta-ahg-306-2026-de-asmet-en-el-excel-de-actas-de-sinac.md`)*
 
 ### 5.8 Motor de Glosas: la pantalla de «Analizar glosa»
 
