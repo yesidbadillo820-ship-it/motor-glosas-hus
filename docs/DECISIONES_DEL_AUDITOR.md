@@ -1111,6 +1111,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
       «Radicada por el robot»: anota quién lo verificó. Si la persona ya la marcó radicada
       con su GI, no se vuelve a marcar ni se repite la carpeta.
     *(`bitacora/2026-11-27_1542_fomag-hus0000580849-yesid-la-radico-con-la-grabadora-y-el-ro.md`)*
+- **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
+  semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
+  pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin
+  borrar) y dejar en PROYECTO.md una línea al principio diciendo cuál es el tablero
+  vigente y dónde quedaron los otros». Y cuándo está hecho: «abrir PROYECTO.md alcanza
+  para saber qué falta y qué está bloqueado».
+  - → *Sin preguntar:*
+    - lo que falta y lo que está bloqueado se anota en `PROYECTO.md`, no en un plan
+      nuevo;
+    - `MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+      `PLAN_MOTOR_OCTUBRE_2026.md` quedan en `docs/historico/`, solo para consulta;
+    - la lista completa de pendientes sale de `python tools/juntar_pendientes.py`
+      (E2 del mismo plan), que la deja fuera del repositorio.
+  *(27-11-2026 · el plan del fin de semana, en el chat · `PROYECTO.md` ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
 
 ### Ya no se hace (cambiado después)
 

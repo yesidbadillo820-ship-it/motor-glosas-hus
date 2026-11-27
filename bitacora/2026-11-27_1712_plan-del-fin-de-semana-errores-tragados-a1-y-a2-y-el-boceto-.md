@@ -161,8 +161,15 @@ qué).
   era lo primero que se cortaba si se hacía tarde. No sobró: la revisión contra el
   texto original del plan obligó a rehacer D1, E1 y E2. Nada de `app/main.py` se
   partió ni se movió.
-- **E3 · El cierre:** la batería final, esta bitácora, el push sin forzar y el PR en
-  borrador (abajo, el resultado).
+- **E3 · El cierre.** La batería final (`scripts/verificar.sh`, el gate) dio **VERDE**
+  sobre `b14b332f`: 34.145 pruebas pasan, 59 se saltan y ninguna falla. El formato,
+  los errores y el juego dorado también pasan. Tardó 17 min 54 s (de 23:36 a 23:54,
+  en el contenedor de 4 núcleos). Después se agregó G-64 al registro (abajo), y
+  sus 952 pruebas, las que leen el registro, pasan. La rama se subió sin forzar, y el
+  PR en borrador va contra motor-glosas.
+- **G-64 en el registro: un solo tablero.** La frase de Yesid en el plan («PROYECTO.md
+  (se queda como el único)») quedó como decisión en `docs/DECISIONES_DEL_AUDITOR.md`,
+  para que ningún chat vuelva a abrir un plan aparte.
 
 #### PENDIENTE
 - **P-265.** Lo decide Yesid:
@@ -180,8 +187,6 @@ qué).
   (`FACTURA_LOTE_ESTADOS_EXITO` y la pantalla de Radicar) solo por los lotes viejos;
   ya nada nuevo los escribe. Quitarlos pintaría en rojo los lotes viejos que no se
   confirmaron. Lo decide Yesid.
-- **El PR en borrador** se abre solo si la batería final da VERDE (E3). Su resultado
-  está en «LO QUE SIGUE».
 - **F1 · Partir `app/main.py` (aplazada).** Qué haría falta: separar el arranque, las
   semillas, los middlewares y la lista de routers en archivos propios, sin cambiar
   una línea de comportamiento, en un commit aparte y con la batería entera como red.
@@ -290,3 +295,4 @@ qué).
 - **E2.** `tools/juntar_pendientes.py` (`leer_pendientes()`, `bloques_pendientes()`,
   `armar_reporte()`, `carpeta_de_salida()`), `tests/test_tools/test_juntar_pendientes.py`
   (8) y `bitacora/README.md` (cómo se usa).
+- **E3.** `docs/DECISIONES_DEL_AUDITOR.md`: G-64 (un solo tablero), después de G-63.
