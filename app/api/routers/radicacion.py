@@ -329,6 +329,50 @@ def reclamar(
     return fila
 
 
+@router.get("/portal/ensayo", summary="Lo que el robot escribiría, sin tocar el libro")
+def datos_del_ensayo(
+    factura: str = Query(..., min_length=3, max_length=50),
+    portal: str = Query(..., min_length=2, max_length=60),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """El ensayo del robot de FOMAG (27-11-2026, G-59): llena el formulario de Horus
+    con esto y NO guarda. No reclama la fila ni cuenta un intento. `motivo` dice si
+    hoy se podría radicar."""
+    datos = svc.para_el_ensayo(db, factura, portal.upper())
+    if datos is None:
+        raise HTTPException(
+            404, f"El motor no tiene una glosa de {portal.upper()} con la factura {factura}."
+        )
+    return datos
+
+
+@router.get("/portal/{glosa_id}/pdf", summary="El PDF radicable que el robot sube al portal")
+def pdf_para_el_portal(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """El mismo PDF del botón «PDF radicable» de la Bandeja (`pdf_radicable`). El
+    robot de FOMAG lo sube en la columna «Archivo» de cada renglón."""
+    from fastapi import Response
+
+    from app.services.pdf_radicable import pdf_radicable
+
+    glosa = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if glosa is None:
+        raise HTTPException(404, "No existe esa glosa.")
+    papel = pdf_radicable(db, glosa)
+    if papel is None:
+        raise HTTPException(409, "Esa glosa no tiene escrito: no hay PDF que subir.")
+    contenido, nombre = papel
+    return Response(
+        content=contenido,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
 @router.post("/{radicacion_id}/en-portal", summary="Se va a pulsar radicar AHORA")
 def en_portal(
     radicacion_id: int,

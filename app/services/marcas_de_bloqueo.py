@@ -30,10 +30,12 @@ from __future__ import annotations
 from app.services.frenos_del_escrito import (
     MARCA_CODIGO_DE_LA_ENTIDAD,
     MARCA_CODIGO_SIN_FUENTE,
+    MARCA_DESCUENTO_DE_FOMAG,
     MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
     MARCA_FILA_QUE_NO_NOMBRA,
     MOTIVO_CODIGO_DE_LA_ENTIDAD,
     MOTIVO_CODIGO_SIN_FUENTE,
+    MOTIVO_DESCUENTO_DE_FOMAG,
     MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO,
     MOTIVO_FILA_QUE_NO_NOMBRA,
 )
@@ -154,6 +156,8 @@ MARCAS_DE_BLOQUEO = (
     (MARCA_CODIGO_DE_LA_ENTIDAD, MOTIVO_CODIGO_DE_LA_ENTIDAD),
     (MARCA_DOCUMENTO_QUE_NADIE_PIDIO, MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO),
     (MARCA_FILA_QUE_NO_NOMBRA, MOTIVO_FILA_QUE_NO_NOMBRA),
+    # 27-11-2026 (FOMAG HUS0000580849, P-44): el descuento de FOMAG no está decidido.
+    (MARCA_DESCUENTO_DE_FOMAG, MOTIVO_DESCUENTO_DE_FOMAG),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.

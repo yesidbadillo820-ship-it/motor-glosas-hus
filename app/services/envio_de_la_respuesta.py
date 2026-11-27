@@ -1008,6 +1008,18 @@ def _lo_que_la_frena(
             "entidad. La prueba al buzón sí se puede.",
             "el escrito está NO LISTO PARA RADICAR",
         )
+    # 27-11-2026 (FOMAG HUS0000580849): el LISTO guardado puede ser de los frenos de otro
+    # día. Antes de salir, el escrito vuelve a pasar por los de hoy, sin IA
+    # (`frenos_de_hoy`), y si no pasa queda NO LISTO en la Bandeja, con el motivo.
+    from app.services.frenos_de_hoy import motivo_para_no_enviar
+
+    hoy = motivo_para_no_enviar(db, glosa)
+    if hoy:
+        return (
+            "NO_LISTO",
+            f"{hoy} La prueba al buzón sí se puede.",
+            "el escrito no pasa los frenos de hoy",
+        )
     if reenviar:
         return None
     if esta_radicada_ante_la_entidad(glosa):

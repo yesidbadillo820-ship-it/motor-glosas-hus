@@ -4870,6 +4870,7 @@ def _con_los_frenos_del_escrito(
     codigo: str,
     filas_del_plan: list[tuple[int, str]],
     correcciones: list[str],
+    eps: str = "",
 ) -> str:
     """El dictamen con el recuadro de cada freno del escrito de la IA que salió.
 
@@ -4941,6 +4942,25 @@ def _con_los_frenos_del_escrito(
             "marcado como NO listo para radicar."
         )
         logger.warning(f"[FRENOS-DEL-ESCRITO] documento que nadie pidió: {frase}")
+
+    # 27-11-2026 (FOMAG HUS0000580849, P-44): el −15 % o el −20 % de FOMAG no está
+    # decidido. El escrito que lo afirma no se radica.
+    frase = F.descuento_de_fomag_que_afirma(escrito, eps)
+    if frase:
+        recuadros.append(
+            _recuadro_del_freno(
+                F.MARCA_DESCUENTO_DE_FOMAG,
+                f"El escrito dice «{escape(frase)}». Si FOMAG paga el SOAT −15 % o −20 % "
+                "no está decidido (P-44): el escrito no puede afirmar ninguno de los dos. "
+                "<b>Quite esa frase y defienda con lo que la glosa no dice (el valor que "
+                "reconoce y su cuenta), o pida la mesa de conciliación.</b>",
+            )
+        )
+        correcciones.append(
+            "OJO: el escrito afirma el descuento del contrato de FOMAG, que no está decidido "
+            "(P-44). El dictamen quedó marcado como NO listo para radicar."
+        )
+        logger.warning(f"[FRENOS-DEL-ESCRITO] descuento de FOMAG: {frase}")
 
     faltan = F.filas_que_no_nombra(escrito, filas_del_plan)
     if faltan:
@@ -17271,6 +17291,40 @@ class GlosaService:
             except Exception as _e_qm:  # noqa: BLE001 — sin el escrito, escribe la IA
                 logger.warning(f"[QUEMADOS] el motor no armó el escrito: {_e_qm}")
                 _quemados_fijo = None
+        # 27-11-2026 (G-59, FOMAG HUS0000580849) — LA GLOSA DE TARIFA DE FOMAG QUE NO DICE
+        # QUÉ VALOR RECONOCE: el escrito lo arma el motor, sin la IA
+        # (`tarifa_sin_valor_reconocido`). Con la IA salió «corresponde exactamente» al
+        # Acta 012 con el −15 % y, en el mismo escrito, la cita del −20 %: el descuento de
+        # FOMAG no está decidido (P-44) y ninguna de esas cuentas se puede afirmar. Si la
+        # glosa dice qué reconoce, o falta un dato, escribe la IA, como antes.
+        _fomag_fijo: dict | None = None
+        if (
+            es_tarifa
+            and eps_key == "FOMAG"
+            and _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and len(set(codigos_detectados or [])) <= 1
+            and not aceptacion_parcial_pedida(
+                _modo_pre,
+                getattr(data, "valor_aceptado", None),
+                getattr(data, "valor_aceptado_parcial", None),
+                valor_raw,
+            )
+        ):
+            try:
+                from app.services.tarifa_sin_valor_reconocido import escrito as _escrito_fomag
+
+                _fomag_fijo = _escrito_fomag(
+                    texto_base,
+                    codigo=str(codigo_det or ""),
+                    entidad=_nombre_entidad_para_texto(eps_key, texto_contextual=texto_base),
+                    valor_objetado=str(valor_raw or ""),
+                    factura=str(getattr(data, "numero_factura", "") or ""),
+                )
+            except Exception as _e_fm:  # noqa: BLE001 — sin el escrito, escribe la IA
+                logger.warning(f"[FOMAG-TARIFA] el motor no armó el escrito: {_e_fm}")
+                _fomag_fijo = None
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
@@ -17415,6 +17469,16 @@ class GlosaService:
                 "Acuerdo 03 de 2018: póngala en la carpeta del GI."
             )
             logger.info(f"[QUEMADOS] {codigo_det}: escrito armado por el motor, sin la IA")
+        elif _fomag_fijo and not _forzado:
+            argumento_fijo = _fomag_fijo["argumento"]
+            # `tipo_glosa` sigue «TA_TARIFA», como el de Quemados.
+            _correcciones_previas.append(
+                "El escrito lo armó el motor, sin la IA: FOMAG objeta la tarifa sin decir "
+                "qué valor reconoce, y el descuento de su contrato no está decidido (P-44). "
+                "El escrito defiende todo lo objetado y pide el desglose y la mesa de "
+                "conciliación."
+            )
+            logger.info(f"[FOMAG-TARIFA] {codigo_det}: escrito armado por el motor, sin la IA")
         elif (
             es_tarifa
             and not tiene_contrato
@@ -17772,7 +17836,11 @@ class GlosaService:
             _usa_quemados = bool(_quemados_fijo) and argumento_fijo == (
                 (_quemados_fijo or {}).get("argumento")
             )
-            if _usa_quemados:
+            # 27-11-2026: el de la tarifa de FOMAG también defiende todo (MG-25).
+            _usa_fomag = bool(_fomag_fijo) and argumento_fijo == (
+                (_fomag_fijo or {}).get("argumento")
+            )
+            if _usa_quemados or _usa_fomag:
                 accion_ia = "DEFENDER_TOTAL"
             try:
                 from app.services.auto_pilot_decision import _parse_valor as _pval_vobj
@@ -17810,7 +17878,7 @@ class GlosaService:
                 "CO_PLAN_DE_BENEFICIOS",
             )
             # El de la Unidad de Quemados tampoco: cifras y actos citados tal cual.
-            _saltar_suavizar = _saltar_suavizar or _usa_quemados
+            _saltar_suavizar = _saltar_suavizar or _usa_quemados or _usa_fomag
             arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
             # Sanitizer: aplicar al camino de texto_fijo para garantizar que
             # ninguna plantilla hardcoded use "injustific*", EXCEPTO cuando el
@@ -17841,6 +17909,10 @@ class GlosaService:
             elif tipo_glosa == "CO_PLAN_DE_BENEFICIOS" and _fijo_cobertura:
                 servicio_ia = _fijo_cobertura["servicio"]
                 normas_clave = _fijo_cobertura["normas"]
+            elif _usa_fomag:
+                # El servicio y sus normas. Ni el contrato ni la tarifa: no se afirman (P-44).
+                servicio_ia = _fomag_fijo["servicio"]
+                normas_clave = _fomag_fijo["normas"]
         elif _abstenerse:
             # 01-09-2026 (PRUEBA 5, FA0205) — SIN EVIDENCIA NO SE LLAMA A LA IA.
             # Ver _glosa_sin_elementos. El texto es fijo: lo único que puede
@@ -22771,6 +22843,7 @@ class GlosaService:
                         codigo=str(codigo_det or ""),
                         filas_del_plan=_filas_dadas,
                         correcciones=_correcciones,
+                        eps=str(data.eps or ""),
                     )
                 except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
                     logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
