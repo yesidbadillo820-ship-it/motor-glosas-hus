@@ -408,6 +408,54 @@ class TestAlConfirmarElPortal:
         assert "CARPETA_GI" not in _acciones(db, libro.id)
         assert not carpetas.exists()
 
+    def _dudosa(self, db, gestor):
+        """El robot oprimió el ✓ y no pudo confirmar: la fila queda dudosa (VERIFICAR_MANUAL),
+        como la HUS0000580849 el 27-11-2026 (trabajo #51)."""
+        libro = _fomag_lista(db)
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        _el_pc_la_toma(db, r["trabajo_id"])
+        tomada = svc.reclamar_una(db, "FOMAG", equipo="PC-CARTERA")
+        svc.marcar_en_portal(db, tomada["radicacion_id"])
+        svc.marcar_fallida(db, tomada["radicacion_id"], "Se envió y no se pudo confirmar")
+        return libro, tomada["radicacion_id"]
+
+    def test_si_la_verifico_una_persona_no_dice_que_la_radico_el_robot(self, db, gestor, carpetas):
+        """27-11-2026: el robot no la pudo radicar y Yesid la radicó él en Horus. Con «Sí
+        quedó», la glosa dice que lo verificó él, no «Radicada por el robot»."""
+        libro, rid = self._dudosa(db, gestor)
+        svc.resolver_verificacion(db, rid, True, gestor.email, "FOMAG-17590465")
+        db.refresh(libro)
+        assert libro.workflow_state == "RADICADA_EN_EPS" and libro.numero_radicado == GI
+        assert libro.radicado_observacion.startswith("Quedó radicada en Horus (FOMAG): lo verificó")
+        assert gestor.email in libro.radicado_observacion
+        assert "radicado FOMAG-17590465" in libro.radicado_observacion
+        assert "Radicada por el robot" not in libro.radicado_observacion
+        fila = db.query(AuditLogRecord).filter_by(accion="CARPETA_GI").one()
+        assert "Lo verificó" in fila.detalle and "Del robot" not in fila.detalle
+
+    def test_si_ya_la_marco_radicada_con_su_gi_no_se_repite(
+        self, db, gestor, carpetas, monkeypatch
+    ):
+        """Si la persona ya la marcó radicada y armó la carpeta de ese GI («¿La radicó usted
+        a mano?»), «Sí quedó» deja el libro radicado sin volver a marcarla ni repetir la
+        carpeta: lo que escribió la persona se queda."""
+        libro, rid = self._dudosa(db, gestor)
+        libro.workflow_state = "RADICADA_EN_EPS"
+        libro.numero_radicado = "FOMAG-17590465"
+        libro.radicado_observacion = f"Radicada a mano en Horus | {GI}"
+        db.commit()
+
+        def _no_se_llama(*_a, **_k):
+            raise AssertionError("no se repite la carpeta del GI")
+
+        monkeypatch.setattr(cg, "agregar_a_la_carpeta", _no_se_llama)
+        svc.resolver_verificacion(db, rid, True, gestor.email, "FOMAG-17590465")
+        db.refresh(libro)
+        assert libro.radicado_observacion == f"Radicada a mano en Horus | {GI}"
+        assert libro.numero_radicado == "FOMAG-17590465"
+        assert _acciones(db, libro.id)[-1] == "CARPETA_GI_YA_ESTABA"
+        assert db.get(RadicacionEpsRecord, rid).estado == "RADICADA"
+
     def test_si_la_carpeta_falla_la_confirmacion_del_robot_no_se_cae(
         self, db, gestor, carpetas, tmp_path, monkeypatch
     ):

@@ -517,22 +517,37 @@ function abrir(f){
       + '<td><button class="clip">📎</button><input type="file" class="oculto"></td>'
       + '<td><button class="check">✓</button></td>';
     const sel = tr.querySelector('select');
-    if (g) { sel.value = g.codigo; sel.disabled = true; }
+    if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr); }
     sel.onchange = () => { borrador[i].codigo = sel.value;
       if (sel.value && !CFG.sinAutollenar) { tr.querySelector('.noacepta').value = r.valor; } };
     tr.querySelector('.edit').onclick = () => abrirCuadro(i);
-    tr.querySelector('input[type=file]').onchange = (e) => { borrador[i].archivo = e.target.files[0].name;
-      if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con exito'); };
-    tr.querySelector('.check').onclick = () => guardarFila(i, tr);
+    // 27-11-2026, el piloto (trabajo #51): en PENDIENTES la respuesta nace con el ✓. Con el
+    // PDF antes, Horus contesta «Aun no existe una respuesta!» y vuelve a pintar el renglón,
+    // y se pierde lo escrito.
+    tr.querySelector('input[type=file]').onchange = (e) => {
+      if (!servidor[abierta][i]) { avisar('Aun no existe una respuesta!'); limpiar(i, tr); return; }
+      if (CFG.rechazaElAdjunto) { avisar(CFG.rechazaElAdjunto); return; }
+      servidor[abierta][i].archivo = e.target.files[0].name; window.__log.push('📎');
+      if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con éxito!'); };
+    const chk = tr.querySelector('.check');
+    if (chk) chk.onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
 }
+// 27-11-2026, el pantallazo de Yesid: guardado el renglón, el ✓ pasa a ser «Reiniciar glosa».
+// Oprimirlo borra la respuesta: es la trampa para que el robot nunca lo haga.
+function ponerReiniciar(i, tr){ const td = tr.lastElementChild;
+  td.innerHTML = '<button class="v-btn" title="Reiniciar glosa"><i class="v-icon mdi mdi-refresh"></i></button>';
+  td.querySelector('button').onclick = () => { delete servidor[abierta][i]; window.__log.push('REINICIAR');
+    limpiar(i, tr); tr.querySelector('select').disabled = false; avisar('Glosa reiniciada'); }; }
 function abrirCuadro(i){ renglonDelCuadro = i; const ta = document.getElementById('ta');
   if (CFG.maxlength) ta.setAttribute('maxlength', CFG.maxlength); ta.value = borrador[i].detalle || '';
   // 27-11-2026, el ensayo de verdad: con un escrito largo el cuadro (fijo en la pantalla)
   // crece y su GUARDAR queda por debajo del borde, donde ningún desplazamiento lo alcanza.
   if (CFG.cuadroAlto) ta.style.height = CFG.cuadroAlto + 'px';
   document.getElementById('cuadro').classList.remove('oculto'); }
+function limpiar(i, tr){ borrador[i] = {}; tr.querySelector('select').value = '';
+  tr.querySelector('.acepta').value = ''; tr.querySelector('.noacepta').value = ''; }
 function cancelarCuadro(){ document.getElementById('cuadro').classList.add('oculto'); }
 function aceptarCuadro(){ borrador[renglonDelCuadro].detalle = document.getElementById('ta').value; cancelarCuadro(); }
 function guardarFila(i, tr){
@@ -540,15 +555,17 @@ function guardarFila(i, tr){
   if (CFG.errorAlGuardar) { avisar(CFG.errorAlGuardar); return; }  // Horus dice por qué no
   const b = borrador[i];
   b.acepta = tr.querySelector('.acepta').value; b.noAcepta = tr.querySelector('.noacepta').value;
-  if (!b.codigo || !b.detalle || !b.archivo) { avisar('Faltan datos'); return; }
-  servidor[abierta][i] = Object.assign({}, b); window.__log.push('✓'); avisar('Respuesta guardada con exito!');
-  tr.querySelector('select').disabled = true;
+  if (!b.codigo || !b.detalle || !b.noAcepta) { avisar('Debe diligenciar los datos obligatorios!'); return; }
+  servidor[abierta][i] = Object.assign({}, b); window.__log.push('✓');
+  avisar('Respuesta a glosa guardada con éxito!');
+  tr.querySelector('select').disabled = true; ponerReiniciar(i, tr);
 }
 function guardarRespuesta(){
   const n = CFG.facturas[abierta].renglones.length;
   if (Object.keys(servidor[abierta]).length !== n) { avisar('Hay renglones sin contestar'); return; }
+  if (Object.values(servidor[abierta]).some(r => !r.archivo)) { avisar('Falta el soporte'); return; }
   window.__log.push('GUARDAR RESPUESTA'); window.__respuesta = servidor[abierta];
-  mostrarGrilla();
+  mostrarGrilla(); avisar('Respuesta guardada con éxito.');
 }
 </script></body></html>"""
 
@@ -670,7 +687,8 @@ class TestEnElHorusDeMentira:
 
         assert radicado == "FOMAG-17590465"  # la cuenta de la fila exacta, no la trampa
         assert Path(prueba).is_file()
-        assert page.evaluate("window.__log") == ["avisar", "✓", "GUARDAR RESPUESTA"]
+        # El PDF (📎) va después del ✓: en PENDIENTES la respuesta nace con el ✓.
+        assert page.evaluate("window.__log") == ["avisar", "✓", "📎", "GUARDAR RESPUESTA"]
         guardado = page.evaluate("window.__respuesta")["0"]
         assert guardado == {
             "codigo": "RE9901",
@@ -806,6 +824,110 @@ class TestEnElHorusDeMentira:
             )
         assert avisos == []
         assert list(con_el_motor.glob("FOMAG_HUS580849_fallo_*.png"))
+
+    def test_el_pdf_antes_del_chulo_borra_el_renglon(self, horus, con_el_motor):
+        """27-11-2026, 14:59, el piloto de la HUS0000580849 (trabajo #51), ya con el robot que
+        dice qué contesta Horus:
+
+            no vi el aviso «Adjunto cargado». Horus decía: «Procesando Información · Aun no
+            existe una respuesta!».
+            después del ✓: Cod. rta1 «vacío» · el ✓ activo · «Archivo» activo
+            Horus decía: «Debe diligenciar los datos obligatorios!».
+
+        En PENDIENTES la respuesta nace con el ✓. Con el PDF antes, Horus no lo recibe y
+        vuelve a pintar el renglón: el código y la plata que el robot había escrito se
+        pierden, y el ✓ ya no tiene qué guardar. El robot lo traía de RATIFICADAS, donde la
+        respuesta ya existe y el PDF va antes del ✓."""
+        from responder_glosas_fomag import _celda
+
+        page = horus()
+        page.evaluate("abrir('HUS580849')")
+        form = rgf._leer_formulario(page)
+        h = form.renglones[0]
+        rgf._llenar_renglon(page, form, h, _del_motor("TA0201", "890282H", 117300, TEXTO_TA))
+        cod_rta1 = _celda(form.filas[0], form.idx["cod_rta1"])
+        assert "RE9901" in rgf._valor_del_desplegable(cod_rta1)
+        pdf = con_el_motor / "HUS0000580849.pdf"
+        pdf.parent.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(b"%PDF-1.4")
+        estado, dijo = rgf._subir_el_pdf(page, _celda(form.filas[0], form.idx["archivo"]), pdf)
+        assert estado == rgf.NO_LO_RECIBIO and "Aun no existe una respuesta!" in dijo
+        assert rgf._valor_del_desplegable(cod_rta1) == ""  # se perdió lo escrito
+        assert page.evaluate("window.__log") == []
+
+    def test_el_pdf_va_despues_del_chulo(self, horus, con_el_motor):
+        """Como la radicó Yesid con la grabadora abierta (27-11-2026, 15:2x): el ✓ guarda el
+        renglón («Respuesta a glosa guardada con éxito!»), el PDF entra después («Adjunto
+        cargado con éxito!») y GUARDAR RESPUESTA la envía con su PDF («Respuesta guardada
+        con éxito.»)."""
+        page = horus()
+        rgf.radicar(page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None)
+        assert page.evaluate("window.__log") == ["✓", "📎", "GUARDAR RESPUESTA"]
+        assert page.evaluate("window.__respuesta")["0"]["archivo"] == "HUS0000580849.pdf"
+
+    def test_si_horus_no_recibe_el_pdf_no_se_oprime_guardar_respuesta(self, horus, con_el_motor):
+        """El renglón ya quedó guardado con el ✓, pero la respuesta no sale sin su PDF: el
+        robot para antes de GUARDAR RESPUESTA, con lo que dijo Horus y el pantallazo."""
+        page = horus(rechazaElAdjunto="No se pudo cargar el archivo")
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        motivo = str(e.value)
+        assert motivo.startswith(
+            "Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR"
+        )
+        assert "Horus decía: «No se pudo cargar el archivo»" in motivo
+        assert "Pantallazo: " in motivo
+        assert page.evaluate("window.__log") == ["✓"]
+
+    def test_nunca_oprime_reiniciar_glosa(self, horus, con_el_motor):
+        """Guardado el renglón, Horus cambia el ✓ por «Reiniciar glosa» (pantallazo de Yesid,
+        27-11-2026), y oprimirlo borra la respuesta. Si el robot llegara a un renglón así,
+        para sin tocarlo."""
+        from responder_glosas_fomag import _celda
+
+        ya = {
+            "radicado": "17590465",
+            "valor": "$ 117.300",
+            "renglones": [_UNA],
+            "guardados": {"0": {"codigo": "RE9901", "detalle": "x"}},
+        }
+        page = horus(facturas={"HUS580849": ya})
+        page.evaluate("abrir('HUS580849')")
+        form = rgf._leer_formulario(page)
+        guardar = _celda(form.filas[0], form.idx["guardar"])
+        assert "Reiniciar glosa" in guardar.inner_html()
+        with pytest.raises(radicador_comun.RequierePersona, match="Reiniciar glosa"):
+            rgf._guardar_el_renglon(page, form.filas[0], form.idx["guardar"])
+        assert page.evaluate("window.__log") == []
+        assert page.evaluate("Object.keys(servidor['HUS580849'])") == ["0"]
+
+    @pytest.mark.parametrize(
+        ("patron", "aviso"),
+        [
+            ("_AVISO_GUARDADA", "Respuesta a glosa guardada con éxito!"),
+            ("_AVISO_ADJUNTO", "Adjunto cargado con éxito!"),
+            ("_AVISO_GUARDADA", "Respuesta guardada con éxito."),
+        ],
+    )
+    def test_los_avisos_de_horus_de_verdad(self, patron, aviso):
+        """Los avisos de los pantallazos de Yesid (27-11-2026) son los que espera el robot."""
+        import re
+
+        cuerpo = getattr(rgf, patron).split("/")[1]
+        assert re.search(cuerpo, aviso, re.IGNORECASE), (patron, aviso)
+
+    @pytest.mark.parametrize(
+        ("patron", "aviso"),
+        [
+            ("_NO_RECIBIO_EL_PDF", "Aun no existe una respuesta!"),
+            ("_NO_GUARDO", "Debe diligenciar los datos obligatorios!"),
+        ],
+    )
+    def test_los_no_de_horus_de_verdad(self, patron, aviso):
+        assert getattr(rgf, patron).search(aviso)
+        assert not getattr(rgf, patron).search("Procesando Información")
 
     def test_lo_que_dice_horus_no_trae_el_formulario_entero(self, navegador, tmp_path):
         page = navegador.new_page()
