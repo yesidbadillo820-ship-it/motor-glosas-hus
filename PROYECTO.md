@@ -2,13 +2,47 @@
 
 > **Desde el 27-11-2026 este es el único tablero** (E1 del plan del fin de semana). Los
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
-> `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta. Ojo: lo
-> de abajo no se ha puesto al día desde el 13-08-2026.
+> `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 13-08-2026
+**Última actualización:** 27-11-2026, solo la sección «Qué falta y qué está
+bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
+puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
 documentación: es un tablero de trabajo.
+
+---
+
+## QUÉ FALTA Y QUÉ ESTÁ BLOQUEADO (27-11-2026)
+
+**La lista completa** sale de dos sitios:
+- `python tools/juntar_pendientes.py` junta en un solo archivo los PENDIENTE de toda la
+  bitácora, del más nuevo al más viejo. El 27-11 eran 478 archivos con pendiente.
+- La sección 7 de `docs/DECISIONES_DEL_AUDITOR.md` tiene lo que espera una decisión de
+  Yesid: 250 entradas el 27-11.
+
+Lo de esta semana, con su fuente:
+
+**Bloqueado: espera una decisión de Yesid**
+- P-265 · DAN azul noche y los temas del motor (el boceto del 27-11).
+- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
+  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
+  direcciones de la ficha de Cartera para el correo de la respuesta.
+- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
+- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
+  motor (bitácora del plan del fin de semana, 27-11).
+
+**Bloqueado: espera algo fuera del motor**
+- Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
+- Mirar en el PC, cuando se fusione el plan del fin de semana, que no salgan el aviso de
+  la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas viejas.
+
+**Falta hacer, sin bloqueo**
+- Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
+- El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
+- Revisar de a poco los 393 errores callados que quedan en la lista de la guardia
+  (`tests/test_calidad/errores_tragados_conocidos.json`); la lista solo baja.
+- Partir `app/main.py` (F1 del plan del fin de semana, aplazada).
 
 ---
 
@@ -160,13 +194,13 @@ documentación: es un tablero de trabajo.
 
 ---
 
-## OBJETIVO ACTUAL DEL PROYECTO
+## OBJETIVO ACTUAL DEL PROYECTO (13-08-2026, sin revisar)
 
 ✔ **Validar en el motor del hospital las 33 correcciones (OT-001 a OT-033) con la tanda de glosas de prueba y con la notificación real de Salud Total.**
 
 ---
 
-## PRÓXIMAS TAREAS
+## PRÓXIMAS TAREAS (13-08-2026, sin revisar)
 
 1. **Reiniciar el motor y repetir las glosas de prueba** — confirmar que en el arranque aparece `[SEED-CLAUSULAS]` y que los dictámenes salen sin los hechos inventados.
 2. **Regenerar la respuesta de Salud Total desde el portal** con la fecha de recepción de la factura, y comprobar radicado completo, valor glosado real y sigla del motivo. El `RTAGLOSA_..._13082026.csv` viejo no se radica.
@@ -174,7 +208,7 @@ documentación: es un tablero de trabajo.
 4. **Probar en el motor del hospital todo lo de OT-023 a OT-037** — está probado en el repositorio, pero solo la pantalla de Salud Total se ha visto correr allá.
 5. **Cargar el PDF de los contratos que no tienen cláusulas** — hoy solo 11 pagadores tienen cláusulas base.
 
-## BLOQUEANTES
+## BLOQUEANTES (13-08-2026, sin revisar)
 
 1. **Cuenta contable del acta** — es el único campo del acta de las 147 facturas que no existe en ninguna base disponible. Depende de contabilidad/DGH.
 2. **Discrepancia del aceptado** — el lote dice $0 y cartera registra $1.758.956 en 8 facturas. Sin resolverlo no se firma el acta.
