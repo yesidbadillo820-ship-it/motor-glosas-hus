@@ -1573,6 +1573,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
       última; de las demás no dice nada (P-82). En FAMISANAR, desde el
       23-11-2026, lo que no cabe se completa en otros suministros de la
       factura (OT-11, P-241).
+    - El copago de la factura DGH lo redondea a la centena, y el residuo
+      queda en una línea, unos pesos por debajo de su parte de la EPS: la
+      RESECCION de la HUS0000587914 ($1.885.600, 88,5 %) salió en 1.668.718 y
+      no en 1.668.756 (27-11-2026). El bot acepta hasta $100 de diferencia;
+      sin eso no usaba ningún mensaje de la factura. *Lo propuso Claude.*
     - «El TOTAL de conceptos objetados al servicio X (T) es mayor que el valor
       del servicio (V)»: DGH suma todos los códigos de glosa de un servicio.
       Así devolvió el lote FAMISANAR del 20-NOV (25-11-2026), por la RIZOTOMIA
@@ -2940,6 +2945,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
     → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
     chat, pregunta con opciones)*
+    - **Si los insumos no alcanzan, en los demás servicios (27-11-2026).** En
+      la HUS0000587914 del lote del 23-NOV (documento 18), DGH dejó la
+      RESECCION TUMOR BENIGNO VULVA en $1.668.718 de $1.885.600. Los insumos de
+      la factura solo recibían $16.195, y faltaban $210.577. Se le preguntó si
+      completarlos en el COLGAJO DE PIEL REGIONAL, un procedimiento que
+      FAMISANAR no glosó, o dejarlos por fuera, y escribió: «acomodar todo para
+      que cuadre con los servicios». → *Sin preguntar:* primero los insumos y
+      medicamentos; lo que no cabe, en los demás servicios de la factura que la
+      entidad no glosó (procedimientos, laboratorios, estancias), el de más
+      cupo primero, sin pasar lo que paga la EPS por cada uno. El renglón
+      nuevo lleva la glosa del renglón topado (AU5802). *(27-11-2026 · chat,
+      pregunta con opciones · `bitacora/2026-11-27_0826_famisanar-23-nov-los-errores-del-copago.md`)*
   - **La glosa sin código va a un servicio de su clase (23-11-2026).** En el
     lote FAMISANAR_19_NOV, tres glosas de la HUS0000583140 decían «ESTANCIA …
     POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA…»: la CL0101 de

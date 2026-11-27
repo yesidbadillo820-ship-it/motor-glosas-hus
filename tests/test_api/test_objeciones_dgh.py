@@ -316,7 +316,9 @@ def test_con_el_archivo_de_errores_pone_el_tope_y_completa(client):
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["valor_total"] == 5800 and d["objeciones"] == 2
-    assert any("se completaron en 1 insumo" in a for a in d["avisos"])
+    # Desde el 27-11-2026 el aviso dice «servicio(s)»: si los insumos no
+    # alcanzan, va también a un procedimiento que la entidad no glosó.
+    assert any("se completaron en 1 servicio(s)" in a for a in d["avisos"])
     assert any(f["aviso"].startswith("COMPLETADO POR EL COPAGO") for f in d["revisar"])
 
 

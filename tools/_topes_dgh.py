@@ -92,6 +92,13 @@ TASAS_EPS: tuple[Decimal, ...] = (
 )
 # Si ningún mensaje deja saber el porcentaje, el más alto: así no se pasa.
 TASA_SIN_SABER = min(TASAS_EPS)
+# DGH redondea el copago de la factura a la centena y el residuo cae en una
+# línea, que queda unos pesos por debajo de su parte de la EPS. En la
+# HUS0000587914 (FAMISANAR 23-NOV, 27-11-2026) el copago es $291.400, las
+# partes de la EPS suman $38 más que el saldo, y el mensaje de la RESECCION
+# ($1.885.600) dice 1.668.718, no 1.668.756. Sin esta holgura el mensaje no
+# tenía a qué servicio ir y no se usaba ninguno de la factura.
+HOLGURA_COPAGO = 100
 
 RE_TOPE_DGH = re.compile(
     r"no\s+puede\s+ser\s+mayor\s+al\s+valor\s+del\s+servicio\s*\(\s*([\d.,]+)\s*\)",
@@ -890,7 +897,9 @@ def topes_del_documento(
             return any(v in (val, como_dgh(c, val, tasa)) for c, val in lineas_de(g[0]))
 
         def parcial(g: tuple[str, str], v: int = v) -> bool:
-            return any(lo_minimo(c, val, tasa) <= v <= val for c, val in lineas_de(g[0]))
+            return any(
+                lo_minimo(c, val, tasa) - HOLGURA_COPAGO <= v <= val for c, val in lineas_de(g[0])
+            )
 
         resto = [j for j in range(k, len(orden)) if suma(orden[j]) > v]
         elegido = next((j for j in resto if exacto(orden[j])), None)
@@ -908,7 +917,11 @@ def topes_del_documento(
             (i for i, (c, val) in enumerate(ls) if v == val),
             next(
                 (i for i, (c, val) in enumerate(ls) if v == como_dgh(c, val, tasa)),
-                next((i for i, (c, val) in enumerate(ls) if lo_minimo(c, val, tasa) <= v <= val)),
+                next(
+                    i
+                    for i, (c, val) in enumerate(ls)
+                    if lo_minimo(c, val, tasa) - HOLGURA_COPAGO <= v <= val
+                ),
             ),
         )
         cant_m, val_m = ls[idx]
@@ -1029,6 +1042,13 @@ def completar(
     medicamentos e insumos de la factura que la entidad no glosó: primero los
     de su misma clase, después el de más cupo libre. El cupo de cada uno es lo
     mínimo que paga la EPS por sus líneas.
+
+    Si los insumos y medicamentos no alcanzan, lo que falta va a los demás
+    servicios de la factura que la entidad no glosó (procedimientos,
+    laboratorios, estancias), el de más cupo primero. Lo pidió Yesid el
+    27-11-2026 con la HUS0000587914 (FAMISANAR 23-NOV), donde la RESECCION
+    bajó $216.882 y los insumos solo recibían $16.195: «acomodar todo para que
+    cuadre con los servicios».
     """
     glosados = {
         str(r.get("SLNSERPRO") or "").strip() for r in registros if str(r["CRNCXC"]) == factura
@@ -1046,6 +1066,15 @@ def completar(
         cupo[codigo] += lo_minimo(x.cantidad, x.valor, tasa)
         nombre.setdefault(codigo, x.descripcion)
         clase[codigo] = c
+    # Los demás servicios que la entidad no glosó, por si no alcanzan.
+    cupo_otros: dict[str, int] = defaultdict(int)
+    for x in lineas:
+        codigo = str(x.codigo or "").strip()
+        if not codigo or codigo in glosados or clase_del_servicio(x) is not None:
+            continue
+        cupo_otros[codigo] += lo_minimo(x.cantidad, x.valor, tasa)
+        nombre.setdefault(codigo, x.descripcion)
+        clase.setdefault(codigo, "servicio")
     usado: dict[str, int] = defaultdict(int)
     origen: dict[str, list[tuple[str, str, int]]] = defaultdict(list)
     destino: dict[int, list[tuple[str, int]]] = defaultdict(list)
@@ -1056,10 +1085,11 @@ def completar(
         clase_t = clase_de_codigo.get(cod_t)
         resto = a.antes - a.despues
         candidatos = sorted(cupo, key=lambda k: (clase[k] != clase_t, -(cupo[k] - usado[k]), k))
+        candidatos += sorted(cupo_otros, key=lambda k: (-(cupo_otros[k] - usado[k]), k))
         for k in candidatos:
             if resto <= 0:
                 break
-            libre = cupo[k] - usado[k]
+            libre = (cupo.get(k) or cupo_otros.get(k, 0)) - usado[k]
             if libre <= 0:
                 continue
             pone = min(libre, resto)
@@ -1069,8 +1099,10 @@ def completar(
             resto -= pone
         falta += max(resto, 0)
     nuevos = [
-        Completado(factura, k, nombre[k], clase[k], usado[k], cupo[k], origen[k])
-        for k in cupo
+        Completado(
+            factura, k, nombre[k], clase[k], usado[k], cupo.get(k) or cupo_otros[k], origen[k]
+        )
+        for k in [*cupo, *cupo_otros]
         if usado[k] > 0
     ]
     nuevos.sort(key=lambda c: -c.valor)
@@ -1085,7 +1117,8 @@ def _renglon_completado(c: Completado, plantilla: dict, entidad: str) -> tuple[d
         por_glosa[glosa] += valor
         por_servicio[servicio] += valor
     glosa_mayor = max(por_glosa, key=lambda g: (por_glosa[g], g))
-    codigo = codigo_para(glosa_mayor, c.clase)
+    # Un procedimiento lleva la misma glosa del renglón topado.
+    codigo = codigo_para(glosa_mayor, c.clase if c.clase in ("insumo", "medicamento") else None)
     de_donde = ", ".join(por_servicio)
     registro = dict(plantilla)
     registro["CRNCONOBJ"] = codigo
@@ -1213,12 +1246,12 @@ def topar_y_completar(
                 if puestos
                 else "no se completan: la factura no muestra copago"
                 if res.sin_copago
-                else "no caben en ningún insumo ni medicamento de la factura"
+                else "no caben en ningún servicio de la factura"
             )
             if puestos and sum(v for _, v in puestos) < cupo_bajado:
                 a_donde += (
                     f"; {_pesos(cupo_bajado - sum(v for _, v in puestos))} no caben en ningún "
-                    "insumo ni medicamento de la factura"
+                    "servicio de la factura"
                 )
             porque = (
                 f"DGH no deja objetar más de lo que vale el servicio en la cuenta de {entidad}"
@@ -1319,14 +1352,14 @@ def avisos_del_copago(
         if r.completados:
             texto += (
                 f", y los {_pesos(r.bajado - r.falta)} que no caben se completaron en "
-                f"{r.completados} insumo(s) o medicamento(s) de la misma factura que {entidad} no "
-                "glosó (COMPLETADO POR EL COPAGO, en «Para revisar»)"
+                f"{r.completados} servicio(s) de la misma factura que {entidad} no glosó, primero "
+                "insumos y medicamentos (COMPLETADO POR EL COPAGO, en «Para revisar»)"
             )
         texto += "."
         if r.falta:
             texto += (
-                f" Faltan {_pesos(r.falta)} que no caben en ningún insumo ni medicamento de la "
-                f"factura: esa plata queda por fuera, NO CUADRA por {_pesos(r.falta)}."
+                f" Faltan {_pesos(r.falta)} que no caben en ningún servicio de la factura: esa "
+                f"plata queda por fuera, NO CUADRA por {_pesos(r.falta)}."
             )
         elif r.bajado:
             texto += f" La factura sigue dando lo que glosó {entidad}."
