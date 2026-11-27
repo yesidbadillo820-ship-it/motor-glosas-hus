@@ -77,7 +77,9 @@ Cuando lo pide:
 - el robot espera 4 minutos y sigue solo.
 
 Si nadie lo marca, la glosa queda en «La radica una persona». Se vuelve a mandar
-cuando haya alguien.
+cuando haya alguien: en la ventana de «Marcar radicada», otra vez **«🤖 Radicar en
+Horus»**. El robot la devuelve a la cola (desde el 27-11-2026). Lo mismo vale para las
+de FOMAG que entraron al libro antes del 27-11, cuando FOMAG no tenía robot.
 
 ## 4. Primero el ensayo, después el piloto
 
@@ -128,7 +130,8 @@ administrador) y una persona para el captcha.
 | «… el motor no tiene su código de respuesta» | Ni la respuesta guardada, ni los textos fijos, ni el cuadro del escrito dicen el código RE. Desde el 27-11-2026 el robot lo lee también del cuadro del escrito. | Volver a analizar el concepto. |
 | «Su estado es BORRADOR, y solo se radica lo que está RESPONDIDA» | La glosa no se ha marcado respondida. | En la ventana de «Marcar radicada», «✔ Marcar respondida» (el ensayo no lo necesita). |
 | «El escrito tiene N letras y Horus recibe M» | El escrito no cabe en el cuadro de Horus. | Acortarlo con «✍ Corregir a mano». |
-| «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | Volver a mandarlo y marcar la casilla. |
+| «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | En la ventana de «Marcar radicada», otra vez «🤖 Radicar en Horus», y marcar la casilla. |
+| «El renglón … tiene el código y el valor de N del motor, pero ninguno es su servicio» | El motor tiene varios conceptos que cuadran por código y valor, y ninguno es ese servicio. | Revisar los conceptos en el motor. El robot no adivina. |
 | «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
 | «Se envió y no se pudo confirmar: …» (en la ventana, «⚠️ No se sabe si quedó») | El robot oprimió el ✓ y Horus no confirmó. Desde el 27-11-2026 el motivo trae lo que decía Horus y la ruta del pantallazo (`FOMAG_<factura>_fallo_….png`). La consola dice cómo quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron. | Mirar la factura en Horus y resolverla en «Radicar respuestas» → «Mire el portal»: «Sí quedó» o «No quedó». Nunca se reintenta sola. |
 | En la consola: «no vi el aviso «Adjunto cargado»» | Horus no dijo nada del PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
@@ -136,7 +139,29 @@ administrador) y una persona para el captcha.
 | «El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa»» | El robot llegó a un renglón ya guardado. No lo toca: oprimir «Reiniciar glosa» borraría la respuesta. | Mirar la factura en Horus. |
 | «Sí quedó» en una dudosa que radicó una persona | Desde el 27-11-2026 la glosa dice «lo verificó …», no «Radicada por el robot». Si ya se había marcado radicada con su GI, no se repite la carpeta. | Nada: queda como fue. |
 
-## 6. Lo que todavía no hace (P-261)
+## 6. Si Horus cambia: la grabadora
+
+El 27-11-2026 el robot no sabía en qué orden quería Horus el PDF. Yesid la radicó él con
+la grabadora de Playwright abierta («que mire como lo hago yo paso a paso para que se le
+quede grabado como seria»), y con eso se arregló el robot. Cuando un portal cambie y el
+robot no pueda, se hace igual. En PowerShell normal, sin administrador, sin ningún robot
+corriendo:
+
+```powershell
+cd C:\motor-glosas\repo
+New-Item -ItemType Directory -Force "D:\USUARIO CARTERA\Documents\SIIFA\FOMAG" | Out-Null
+py -m playwright codegen --target python --user-data-dir "$env:USERPROFILE\.fomag_horus_profile" -o "D:\USUARIO CARTERA\Documents\SIIFA\FOMAG\grabacion_horus.py" https://horus2.horus-health.com/cuentasMedicas/auditoria
+```
+
+- Se abre Horus con la sesión del robot y la ventana «Playwright Inspector», que anota
+  cada clic y cada texto.
+- Se hace la respuesta como siempre, y se le toma pantallazo a cada aviso de Horus.
+- Al cerrar Horus, la grabación queda en el archivo de `-o`.
+- **Si tocó escribir la clave, el archivo la trae** en un renglón `.fill("…")`. Se borra
+  ese renglón antes de mandarlo, y después se borra el archivo. El 27-11 la clave llegó
+  al chat así.
+
+## 7. Lo que todavía no hace (P-261)
 
 - **La carpeta del GI** (G-58) cuando radica el robot desde «Radicar respuestas».
   Desde la ventana de «Marcar radicada» ya la arma (G-63).

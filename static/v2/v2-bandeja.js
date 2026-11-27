@@ -1710,7 +1710,11 @@
     if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
-    if (l && l.estado === 'HUMANO_REQUERIDO') return '✋ La tiene que radicar una persona: ' + (l.ultimo_error || 'el portal no dejó al robot') + '.';
+    // 27-11-2026 (auditoría): desde la ventana ya se puede volver a mandar al robot.
+    if (l && l.estado === 'HUMANO_REQUERIDO') {
+      return '✋ El robot no la radicó: ' + (l.ultimo_error || 'el portal no dejó al robot') +
+        '. Arregle lo que dice (si fue el captcha, que haya alguien para marcarlo) y vuelva a oprimir «Radicar»; o radíquela a mano y deje aquí el número.';
+    }
     if (l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR')) {
       // 27-11-2026, el piloto de la HUS0000580849: la ventana no decía qué vio el robot.
       return '⚠️ No se sabe si quedó: mírela en el portal y resuélvala en «Radicar respuestas» (dudosas). No la vuelva a mandar.' +

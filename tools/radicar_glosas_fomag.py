@@ -263,7 +263,15 @@ def emparejar(horus: list[RenglonDeHorus], motor: list[dict]) -> list[tuple[Reng
             and pesos(motor[i].get("valor_objetado")) == h.valor_objetado
         ]
         if len(cand) > 1:
-            cand = [i for i in cand if _es_el_mismo(h, motor[i])] or cand
+            # 27-11-2026 (auditoría): si ninguno es su servicio, no se toma el primero.
+            # Antes, con escritos iguales, el renglón quedaba con el de otro servicio.
+            mismos = [i for i in cand if _es_el_mismo(h, motor[i])]
+            if not mismos:
+                raise RequierePersona(
+                    f"El renglón {_que(h)} de Horus tiene el código y el valor de "
+                    f"{len(cand)} del motor, pero ninguno es su servicio."
+                )
+            cand = mismos
         if not cand:
             del_motor = "; ".join(_que_del_motor(motor[i]) for i in libres[:4]) or "ninguno"
             raise RequierePersona(
