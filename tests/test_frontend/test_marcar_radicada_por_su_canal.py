@@ -114,7 +114,11 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
         {
             "hay_un_pc": True,
             "corrida": corrida(estado="TERMINADO"),
-            "libro": libro(estado="VERIFICAR_MANUAL"),
+            "libro": libro(
+                estado="VERIFICAR_MANUAL",
+                ultimo_error="Se envió y no se pudo confirmar: Horus no dijo «Respuesta guardada "
+                "con éxito» después del ✓. Horus decía: «Debe adjuntar el soporte».",
+            ),
         },
         {"hay_un_pc": True, "corrida": corrida(estado="TERMINADO", ensayo=True)},
         {"hay_un_pc": True, "corrida": corrida(estado="ERROR", error="sin Chrome")},
@@ -140,6 +144,9 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
         "No se envió nada" in fallida[0] and "Horus no abrió" in fallida[0] and fallida[1] is True
     )
     assert "No se sabe si quedó" in dudosa[0] and "No la vuelva a mandar" in dudosa[0]
+    # 27-11-2026, el piloto: la ventana dice también qué vio el robot.
+    assert "Lo que vio el robot: Se envió y no se pudo confirmar" in dudosa[0]
+    assert "Horus decía: «Debe adjuntar el soporte»" in dudosa[0]
     assert ensayo[0].startswith("✅ Ensayo terminado, sin guardar")
     assert "sin Chrome" in error[0] and error[1] is True
     assert "nadie marcó el captcha" in persona[0]

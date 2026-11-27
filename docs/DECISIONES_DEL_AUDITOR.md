@@ -1015,6 +1015,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
     que el escrito le atribuye a la entidad (MG-29) leía el año de «MANUAL TARIFARIO
     SOAT 2026» como un código. Desde ese día cuatro cifras entre 1990 y 2099 son un
     año; el 39143 y el 20201 siguen frenando.
+  - *27-11-2026, el ensayo de la HUS0000580849 (lo aplicó Claude, falta que lo
+    confirme):* el renglón «Servicio objetado» llamaba CUPS al código propio del HUS
+    («… (CUPS 890282H)»). Lo arma el motor, así que «✍ Corregir a mano» no lo alcanza.
+    Desde ese día sale «(CUPS 890282; CÓDIGO PROPIO DEL HUS 890282H)», como el escrito
+    fijo de FOMAG, y solo cuando el código sin la letra está en la tabla de CUPS
+    (`cups_soat_service.cups_del_codigo_propio`). Vale para todas las entidades: el
+    129A02H de la estancia sale «(CUPS 129A02; CÓDIGO PROPIO DEL HUS 129A02H)».
   *(27-11-2026 · chat de ese día ·
   `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
 - **G-63 · «Marcar radicada» envía la respuesta por el canal de cada entidad.** Yesid,
@@ -1061,6 +1068,24 @@ decida (mandamiento 9 de `CLAUDE.md`).
       transición de la ficha. *Lo propuso Claude (falta que lo confirme):* que esa
       marca sea un clic aparte y no se haga sola al oprimir «Radicar».
     *(`bitacora/2026-11-27_1237_el-primer-ensayo-de-verdad-desde-la-ventana-el-codigo-del-cu.md`)*
+  - **27-11-2026, 14:08, el piloto desde la ventana** (HUS0000580849, GI-33-5766-2026,
+    trabajo #50 del PC). El robot llenó el renglón y puso el PDF, pero Horus no mostró
+    «Adjunto cargado». Oprimió el ✓ y en 15 segundos no vio «Respuesta guardada con
+    éxito». La dejó dudosa sin oprimir GUARDAR RESPUESTA, y sin pantallazo de ese
+    momento ni lo que decía Horus: no se pudo saber por qué. Desde ese día:
+    - mientras espera un aviso, el robot anota los que Horus sí muestra. Si falla, el
+      motivo trae lo que decía Horus y la ruta del pantallazo, y la consola dice cómo
+      quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron;
+    - sin «Adjunto cargado», queda el pantallazo `…_sin_adjunto_…` con lo que muestra
+      la casilla. El robot sigue como antes;
+    - la ventana de «Marcar radicada» dice qué vio el robot cuando queda dudosa.
+    Yesid abrió la factura en Horus a las 2:29 p. m.: el renglón quedó vacío, con el ✓
+    activo. Horus no guardó nada: «No quedó». En el ensayo de las 14:03 el código, la
+    plata y el escrito sí quedaban en el renglón, así que lo que falló es subir el PDF o
+    el ✓. *Lo dedujo Claude, sin comprobar:* los avisos que espera el robot vienen del
+    Horus de antes (Angular, `docs/HANDOFF_MODULO_FOMAG_RATIFICADAS.md`), y el de ahora es
+    Vuetify. Lo dirá la próxima corrida.
+    *(`bitacora/2026-11-27_1444_fomag-hus0000580849-el-piloto-quedo-dudosa-y-el-codigo-propi.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -8426,6 +8451,11 @@ inventes ni lo des por hecho».
     conceptos son CL (observación $ 210.100 y dos VDRL de $ 26.700). Falta el trámite
     de DGH con la respuesta de la médica: el que se vio el 25-11 no quedó en el
     repositorio.
+    → *27-11-2026:* Yesid la radicó en el portal de SURA a la 1:45 p. m. (radicado
+    11817458) con el trámite de DGH N.º 197616: la médica acepta la observación
+    ($ 210.100) y no las dos VDRL ($ 53.400). Ese trámite trae los datos del paciente
+    fuente (MG-26), y salió así. Lo que se haga con eso lo decide Yesid.
+    *(`bitacora/2026-11-27_1350_sura-arl-hus0000574652-radicada-en-su-portal.md`)*
   *(26-11-2026 · chat de ese día)*
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la

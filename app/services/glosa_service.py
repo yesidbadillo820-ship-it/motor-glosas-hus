@@ -9487,7 +9487,20 @@ def _linea_servicio_determinista(
         return "NO ESPECIFICADO EN LA GLOSA"
     if not descripcion:
         return ""
-    return f"{descripcion} (CUPS {cups})" if en_catalogo else descripcion
+    if not en_catalogo:
+        return descripcion
+    # 27-11-2026 (FOMAG HUS0000580849, G-62): «890282H» es el código propio del HUS, no
+    # un CUPS. El renglón salía «(CUPS 890282H)», y el escrito fijo de FOMAG ya decía
+    # «CUPS 890282; CÓDIGO PROPIO DEL HUS 890282H». Es un dato de la tabla, no una red.
+    try:
+        from app.services.cups_soat_service import cups_del_codigo_propio
+
+        base = cups_del_codigo_propio(cups)
+    except Exception:  # noqa: BLE001 — sin la tabla, como antes
+        base = ""
+    if base:
+        return f"{descripcion} (CUPS {base}; CÓDIGO PROPIO DEL HUS {cups.upper()})"
+    return f"{descripcion} (CUPS {cups})"
 
 
 # ── Preposición colgando, y renglón que termina en guion ────────────────

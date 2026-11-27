@@ -474,7 +474,7 @@ td,th{border:1px solid #ddd;font-size:11px}
 </div>
 <div id="cuadro" class="cuadro oculto"><textarea id="ta"></textarea>
   <div><button onclick="cancelarCuadro()">CANCELAR</button><button onclick="aceptarCuadro()">GUARDAR</button></div></div>
-<div id="aviso" class="aviso oculto"></div>
+<div id="aviso" class="aviso oculto" role="status"></div>
 <script>
 const CFG = __CFG__;
 window.__log = [];
@@ -521,7 +521,8 @@ function abrir(f){
     sel.onchange = () => { borrador[i].codigo = sel.value;
       if (sel.value && !CFG.sinAutollenar) { tr.querySelector('.noacepta').value = r.valor; } };
     tr.querySelector('.edit').onclick = () => abrirCuadro(i);
-    tr.querySelector('input[type=file]').onchange = (e) => { borrador[i].archivo = e.target.files[0].name; avisar('Adjunto cargado con exito'); };
+    tr.querySelector('input[type=file]').onchange = (e) => { borrador[i].archivo = e.target.files[0].name;
+      if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con exito'); };
     tr.querySelector('.check').onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
@@ -536,6 +537,7 @@ function cancelarCuadro(){ document.getElementById('cuadro').classList.add('ocul
 function aceptarCuadro(){ borrador[renglonDelCuadro].detalle = document.getElementById('ta').value; cancelarCuadro(); }
 function guardarFila(i, tr){
   if (CFG.fallaEnElRenglon === i) return;  // Horus no contesta
+  if (CFG.errorAlGuardar) { avisar(CFG.errorAlGuardar); return; }  // Horus dice por qué no
   const b = borrador[i];
   b.acepta = tr.querySelector('.acepta').value; b.noAcepta = tr.querySelector('.noacepta').value;
   if (!b.codigo || !b.detalle || !b.archivo) { avisar('Faltan datos'); return; }
@@ -619,6 +621,9 @@ def horus(navegador, tmp_path, monkeypatch):
         monkeypatch.setattr(rgf, "_a_la_grilla", lambda p: p.evaluate("mostrarGrilla()"))
         # La grilla de mentira es instantánea: la espera de Horus (45 s) sobra.
         monkeypatch.setattr(rgf, "ESPERA_GRILLA_S", 3)
+        # Los avisos de mentira salen al instante: las esperas de Horus (30 y 15 s) sobran.
+        monkeypatch.setattr(rgf, "ESPERA_DEL_ADJUNTO_S", 2)
+        monkeypatch.setattr(rgf, "ESPERA_DEL_GUARDADO_S", 3)
         return page
 
     return abrir
@@ -745,6 +750,73 @@ class TestEnElHorusDeMentira:
                 lambda: avisos.append(1),
             )
         assert avisos == [1]  # ya se había avisado: el motor la manda a verificación
+
+    def test_la_dudosa_trae_el_pantallazo_y_lo_que_dijo_horus(self, horus, con_el_motor, caplog):
+        """27-11-2026, 14:08, el piloto de la HUS0000580849 (trabajo #50): el robot no vio
+        «Respuesta guardada con éxito» después del ✓ y la dejó dudosa, sin pantallazo y sin
+        decir qué tenía Horus en la pantalla. Nadie pudo saber por qué. Ahora la dudosa
+        trae lo que decía Horus, cómo quedó el renglón y la ruta del pantallazo."""
+        page = horus(errorAlGuardar="Debe adjuntar el soporte del servicio")
+        caplog.set_level("INFO", logger="radicador.fomag")
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        motivo = str(e.value)
+        assert "\n" not in motivo
+        assert motivo.startswith("Horus no dijo «Respuesta guardada con éxito» después del ✓.")
+        assert "Horus decía: «Debe adjuntar el soporte del servicio»" in motivo
+        foto = Path(motivo.split("Pantallazo: ", 1)[1])
+        assert foto.is_file() and foto.name.startswith("FOMAG_HUS580849_fallo_")
+        # Cómo quedó el renglón: el código escrito y el ✓ todavía activo (no guardó).
+        assert "después del ✓: Cod. rta1 «RE9901" in caplog.text
+        assert "el ✓ activo" in caplog.text
+        assert page.evaluate("window.__log") == []
+
+    def test_si_horus_no_dice_nada_tambien_lo_dice(self, horus, con_el_motor):
+        page = horus(fallaEnElRenglon=0)
+        with pytest.raises(RuntimeError, match="Horus no mostró ningún aviso. Pantallazo: "):
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+
+    def test_sin_el_aviso_del_adjunto_queda_el_pantallazo(self, horus, con_el_motor, caplog):
+        """El piloto: «no vi el aviso Adjunto cargado; el pantallazo lo muestra», y no había
+        pantallazo. Ahora lo hay, con lo que decía Horus y lo que muestra la casilla."""
+        page = horus(sinAvisoDeAdjunto=True)
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"  # el robot sigue como antes
+        assert "no vi el aviso «Adjunto cargado». Horus no mostró ningún aviso." in caplog.text
+        assert "La casilla «Archivo» dice: «📎»." in caplog.text
+        assert list(con_el_motor.glob("FOMAG_HUS580849_sin_adjunto_*.png"))
+
+    def test_lo_que_falla_antes_del_aviso_sigue_sin_quedar_dudoso(self, horus, con_el_motor):
+        """El pantallazo no cambia lo que queda: si falla antes del primer ✓, no se envió
+        nada (FALLIDA) o va a una persona, como antes."""
+        page = horus(maxlength=40)
+        avisos: list[int] = []
+        with pytest.raises(radicador_comun.RequierePersona, match="Horus recibe 40"):
+            rgf.radicar(
+                page,
+                _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]),
+                lambda: avisos.append(1),
+            )
+        assert avisos == []
+        assert list(con_el_motor.glob("FOMAG_HUS580849_fallo_*.png"))
+
+    def test_lo_que_dice_horus_no_trae_el_formulario_entero(self, navegador, tmp_path):
+        page = navegador.new_page()
+        page.set_content(
+            "<div role='status'>Adjunto cargado con exito</div>"
+            "<div role='alert' style='display:none'>oculto</div>"
+            f"<div role='dialog' class='v-dialog--active'>{'x ' * 400}</div>"
+        )
+        assert rgf.lo_que_dice_horus(page) == ["Adjunto cargado con exito"]
+        assert rgf.lo_que_dijo([]) == "Horus no mostró ningún aviso."
+        assert rgf.lo_que_dijo(["A", "B"]) == "Horus decía: «A · B»."
 
     def test_el_guardar_del_cuadro_fuera_de_la_pantalla(self, horus, con_el_motor, monkeypatch):
         """27-11-2026, 13:15, el ensayo de verdad de la HUS0000580849 (corrida #48): el

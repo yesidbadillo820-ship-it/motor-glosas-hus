@@ -125,7 +125,8 @@ administrador) y una persona para el captcha.
 | «El escrito tiene N letras y Horus recibe M» | El escrito no cabe en el cuadro de Horus. | Acortarlo con «✍ Corregir a mano». |
 | «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | Volver a mandarlo y marcar la casilla. |
 | «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
-| «Enviada sin confirmar: hay que mirar el portal» | Falló después de guardar algo. | Mirar Horus y resolverla en el libro. Nunca se reintenta sola. |
+| «Se envió y no se pudo confirmar: …» (en la ventana, «⚠️ No se sabe si quedó») | El robot oprimió el ✓ y Horus no confirmó. Desde el 27-11-2026 el motivo trae lo que decía Horus y la ruta del pantallazo (`FOMAG_<factura>_fallo_….png`). La consola dice cómo quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron. | Mirar la factura en Horus y resolverla en «Radicar respuestas» → «Mire el portal»: «Sí quedó» o «No quedó». Nunca se reintenta sola. |
+| En la consola: «no vi el aviso «Adjunto cargado»» | Horus no confirmó el PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que decía Horus y lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
 
 ## 6. Lo que todavía no hace (P-261)
 
