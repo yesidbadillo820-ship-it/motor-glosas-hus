@@ -492,7 +492,10 @@ def correr(
                     else:
                         ruta, sha = "", ""
                         if comprobante and Path(comprobante).is_file():
-                            ruta = str(comprobante)
+                            # 27-11-2026: la ruta completa. Con la del robot desde la
+                            # ventana, el motor guarda el pantallazo en la carpeta del
+                            # GI (`robot_desde_la_ventana`), y puede correr en otra carpeta.
+                            ruta = str(Path(comprobante).resolve())
                             sha = sha256_de(Path(comprobante))
                         cola.radicada(rid, radicado=radicado, ruta=ruta, sha=sha)
                         logger.info(f"  ✓ radicada · {radicado}")

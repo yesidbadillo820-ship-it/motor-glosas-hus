@@ -327,3 +327,33 @@ sin guardar») hace esto:
 Es la primera mirada de una persona antes del piloto de 1.
 
 Detalle para el auditor: `tools/README_radicar_glosas_fomag.md`.
+
+## 13) El robot desde la ventana de «Marcar radicada» (27-11-2026, G-63)
+
+Yesid: «la idea es que todas queden como hicimos proteger que desde hay mismo el boton
+de marcar radicada se envie la respuesta sin entrar a otros lados». Donde el robot
+escribe la respuesta (`PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`, hoy FOMAG), la ventana de la
+Bandeja lo lanza para UNA glosa (`app/services/robot_desde_la_ventana.py`):
+
+1. `POST /glosas/{id}/radicar-con-el-robot` (con el GI del gestor) manda la glosa al libro
+   con los escudos de siempre (`encolar`) y deja una corrida del robot cuyos datos traen
+   `glosa_id` y `gi`. El robot corre igual que siempre (`--limite 1`): esos datos no
+   llegan a su línea de órdenes (`armar_argumentos` solo pasa los campos del catálogo).
+2. Al reclamar, `reclamar_una` busca la corrida del robot en ese PC
+   (`corrida_en_curso`), lee `glosa_id` y no toma otra fila del libro, aunque esté antes.
+   La corrida de «Radicar respuestas» no trae `glosa_id` y toma en orden, como antes.
+3. `GET /glosas/{id}/robot` dice cómo va: la corrida, la fila del libro y si hay un PC
+   con el agente escuchando (90 s sin latido = apagado, igual que la pantalla de bots).
+4. Cuando el portal confirma (`confirmar_radicada`), `al_confirmar_el_portal` deja la
+   glosa radicada con el GI (`dejar_radicada`, a nombre de quien la pidió) y arma la
+   carpeta del GI con el pantallazo del portal y el PDF radicable (G-58). Si el
+   pantallazo no está en el PC del motor, la carpeta lleva el PDF y la auditoría dice
+   dónde quedó. Nada de eso tumba la confirmación del robot: si la carpeta falla, queda
+   `CARPETA_GI_FALLIDA` y se arma con «Carpeta del GI».
+
+El ensayo (`ensayo: true`) deja una corrida con `ensayo`, la factura y la glosa: el robot
+llena el formulario y no guarda, y no toca el libro.
+
+En COOSALUD, SIMED y Mutual Ser el robot cierra lo que cargó el bot de respuestas, en
+paquete: la ventana no lo ofrece y dice por dónde se radica. GENESIS (PROTEGER) tiene su
+robot, pero corre desde la consola: lo que falta para la ventana está en P-263.

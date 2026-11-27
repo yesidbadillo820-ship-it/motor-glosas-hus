@@ -735,3 +735,82 @@ class GlosaExpedienteOut(BaseModel):
     nota_credito_observacion: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ── «Marcar radicada» envía la respuesta por el canal de la entidad (27-11-2026) ──
+# Yesid: «no solo fomag quiere que todas las entidades quden como proteger». Lo que la
+# ventana necesita para lanzar el robot del portal desde ahí mismo
+# (`app/services/robot_desde_la_ventana.py`) y para decir el canal de cada entidad.
+
+
+class LibroDelRobotOut(BaseModel):
+    """La fila del libro de radicación de la glosa."""
+
+    id: int
+    estado: str = ""
+    radicado_numero: str = ""
+    ultimo_error: str = ""
+    radicado_en: Optional[str] = None
+
+
+class CorridaDelRobotOut(BaseModel):
+    """La última corrida del robot que pidió la ventana para la glosa."""
+
+    id: int
+    estado: str = ""
+    progreso: str = ""
+    error: str = ""
+    ensayo: bool = False
+    gi: str = ""
+    creado_en: Optional[str] = None
+    terminado_en: Optional[str] = None
+
+
+class CarpetaDelRobotOut(BaseModel):
+    gi: str = ""
+    detalle: str = ""
+
+
+class ComoVaElRobotOut(BaseModel):
+    hay_un_pc: bool = False
+    radicada: bool = False
+    numero_radicado: str = ""
+    libro: Optional[LibroDelRobotOut] = None
+    corrida: Optional[CorridaDelRobotOut] = None
+    carpeta: Optional[CarpetaDelRobotOut] = None
+
+
+class RobotDeLaVentanaOut(BaseModel):
+    """El robot que radica la glosa desde la ventana (donde escribe la respuesta)."""
+
+    portal: str
+    nombre: str
+    bot_id: str
+    ensayo: bool = True
+    persona: str = ""
+    como_va: Optional[ComoVaElRobotOut] = None
+
+
+class PedidoAlRobotOut(BaseModel):
+    trabajo_id: int
+    ensayo: bool = False
+    gi: str = ""
+    portal: str
+    nombre: str
+    como_va: ComoVaElRobotOut
+
+
+class CanalDeLaVentanaOut(BaseModel):
+    """Por dónde se le contesta a la entidad, para la ventana de «Marcar radicada».
+
+    `modo`: CORREO, ROBOT, PERSONA, PORTAL, FISICO o SIN_DEFINIR (`canal_de`).
+    `texto`: lo que la ventana le dice a la persona cuando el motor no lo envía solo."""
+
+    modo: str = "SIN_DEFINIR"
+    portal: str = ""
+    medio: str = ""
+    direccion: str = ""
+    ficha: Optional[str] = None
+    aviso: str = ""
+    texto: str = ""
+    robot: Optional[RobotDeLaVentanaOut] = None

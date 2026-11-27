@@ -903,9 +903,14 @@ def enviar_la_respuesta(
     reenviar: bool = False,
     buzon: Optional[Buzon] = None,
     contexto_ssl: Optional[ssl.SSLContext] = None,
+    para: Optional[list[str]] = None,
+    confirmo_direcciones: bool = False,
 ) -> ResultadoDelEnvio:
     """Envía la respuesta de la glosa a su entidad (o la prueba al mismo buzón), guarda
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
+
+    `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
+    `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha.
 
     Levanta `NoSeEnvia` (y sus hijas) con el mensaje para el gestor, y
     `carpeta_del_gi.DatoMalo` si el GI no tiene la forma de un GI."""
@@ -918,7 +923,37 @@ def enviar_la_respuesta(
         reenviar=reenviar,
         buzon=buzon,
         contexto_ssl=contexto_ssl,
+        para=para,
+        confirmo_direcciones=confirmo_direcciones,
     )
+
+
+def a_quienes(cr: dict, elegidas: Optional[list[str]]) -> list[str]:
+    """27-11-2026: las direcciones del correo, de las que el gestor dejó marcadas.
+
+    El correo armado con la ficha de Cartera (`origen` «FICHA») trae todas las de su
+    bloque de glosas, y alguna puede ser de una persona o vieja: la ventana deja
+    desmarcarla. Nunca se le escribe a una que no esté en la plantilla o en la ficha:
+    la pantalla escoge, no agrega. Sin `elegidas`, todas."""
+    todas = [str(p).strip() for p in (cr.get("para") or []) if p and str(p).strip()]
+    if elegidas is None:
+        return todas
+    pedidas = {str(p).strip().lower() for p in elegidas if p and str(p).strip()}
+    ajenas = sorted(pedidas - {p.lower() for p in todas})
+    if ajenas:
+        raise NoSeEnvia(
+            f"{'; '.join(ajenas)} no {'es' if len(ajenas) == 1 else 'son'} de las direcciones de "
+            f"{cr.get('entidad') or 'la entidad'}: el motor solo escribe a las de la plantilla "
+            "o de la ficha de Cartera. No salió nada.",
+            motivo="DIRECCION_AJENA",
+        )
+    quedan = [p for p in todas if p.lower() in pedidas]
+    if not quedan:
+        raise NoSeEnvia(
+            "No quedó marcada ninguna dirección: marque por lo menos una. No salió nada.",
+            motivo="SIN_DESTINATARIOS",
+        )
+    return quedan
 
 
 def enviar_el_paquete(
@@ -931,6 +966,8 @@ def enviar_el_paquete(
     reenviar: bool = False,
     buzon: Optional[Buzon] = None,
     contexto_ssl: Optional[ssl.SSLContext] = None,
+    para: Optional[list[str]] = None,
+    confirmo_direcciones: bool = False,
 ) -> ResultadoDelEnvio:
     """PN-87: UN correo con las facturas del mismo GI y un PDF por factura, como el del
     06-11 (GI-33-5678-2026). Todas tienen que ser de la misma entidad y pasar los mismos
@@ -956,6 +993,8 @@ def enviar_el_paquete(
         reenviar=reenviar,
         buzon=buzon,
         contexto_ssl=contexto_ssl,
+        para=para,
+        confirmo_direcciones=confirmo_direcciones,
     )
 
 
@@ -1076,6 +1115,8 @@ def _enviar(
     reenviar: bool,
     buzon: Optional[Buzon],
     contexto_ssl: Optional[ssl.SSLContext],
+    para: Optional[list[str]] = None,
+    confirmo_direcciones: bool = False,
 ) -> ResultadoDelEnvio:
     """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
     (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
@@ -1111,6 +1152,16 @@ def _enviar(
                 f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
                 motivo="ENTIDADES",
             )
+    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas; y las de la ficha
+    # de Cartera, que ningún correo ha confirmado, solo si dijo que las revisó.
+    cr = {**cr, "para": a_quienes(cr, para)}
+    if not prueba and cr.get("por_confirmar") and not confirmo_direcciones:
+        raise NoSeEnvia(
+            f"Las direcciones de {entidad} salen de la ficha de Cartera, y ningún correo las "
+            "ha confirmado. Revíselas en la ventana (desmarque las que no sean de respuesta de "
+            "glosas) y confirme el envío. No salió nada. La prueba al buzón sí se puede.",
+            motivo="DIRECCIONES_POR_CONFIRMAR",
+        )
     b = _el_buzon_listo(buzon, prueba)
     gi = cg.consecutivo_valido(consecutivo)
 

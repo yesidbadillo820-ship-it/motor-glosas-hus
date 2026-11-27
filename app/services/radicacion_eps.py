@@ -699,6 +699,7 @@ def reclamar_una(
     todo, como antes. Y la fila queda con el número de la corrida que la tomó.
     """
     from app.services import asignacion_de_facturas as asignacion
+    from app.services.robot_desde_la_ventana import glosa_que_pidio_la_ventana
 
     corrida = corrida_en_curso(db, portal, equipo, trabajo_bot_id)
     consulta = (
@@ -706,6 +707,11 @@ def reclamar_una(
         .filter(RadicacionEpsRecord.estado == RAD_PENDIENTE)
         .filter(RadicacionEpsRecord.portal == portal)
     )
+    # 27-11-2026: la corrida que pidió la ventana de «Marcar radicada» es para UNA glosa
+    # (`robot_desde_la_ventana`). El robot no toma otra del libro, aunque esté antes.
+    solo = glosa_que_pidio_la_ventana(corrida) if corrida is not None else None
+    if solo is not None:
+        consulta = consulta.filter(RadicacionEpsRecord.glosa_id == solo)
     quien = _quien_la_lanzo(db, corrida) if corrida is not None else None
     if quien is not None and asignacion.es_gestor(quien):
         consulta = consulta.join(GlosaRecord, GlosaRecord.id == RadicacionEpsRecord.glosa_id)
@@ -875,6 +881,16 @@ def confirmar_radicada(
         f"[RADICACION] glosa={fila.glosa_id} RADICADA en {fila.portal} "
         f"radicado={fila.radicado_numero}"
     )
+    if glosa is not None:
+        # 27-11-2026: si la pidió la ventana de «Marcar radicada» con un GI, queda
+        # radicada con el GI y se arma su carpeta (G-58). Nunca tumba la confirmación.
+        try:
+            from app.services.robot_desde_la_ventana import al_confirmar_el_portal
+
+            al_confirmar_el_portal(db, fila, glosa)
+        except Exception:  # noqa: BLE001
+            logger.exception(f"[RADICACION] glosa={fila.glosa_id}: lo de después del portal")
+            db.rollback()
     return {"estado": RAD_RADICADA, "radicado": fila.radicado_numero}
 
 

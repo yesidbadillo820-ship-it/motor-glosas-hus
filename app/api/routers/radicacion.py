@@ -64,6 +64,10 @@ class EnviarElCorreoIn(BaseModel):
     consecutivo: str = Field(..., min_length=1, max_length=40)
     prueba: bool = False
     reenviar: bool = False
+    #: 27-11-2026: las direcciones que el gestor dejó marcadas (sin ellas, todas), y
+    #: que revisó las de un correo armado con la ficha de Cartera.
+    para: Optional[list[str]] = Field(default=None, max_length=30)
+    confirmo_direcciones: bool = False
 
 
 # ── Lo que sale ─────────────────────────────────────────────────────────
@@ -263,6 +267,8 @@ def enviar_el_correo_de_la_entidad(
             body.consecutivo,
             prueba=body.prueba,
             reenviar=body.reenviar,
+            para=body.para,
+            confirmo_direcciones=body.confirmo_direcciones,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))

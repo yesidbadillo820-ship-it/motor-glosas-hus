@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.core.tz import a_utc, ahora_utc
-from app.models.schemas import GlosaExpedienteOut, GlosaHistorialItem
+from app.models.schemas import (
+    GlosaExpedienteOut,
+    GlosaHistorialItem,
+    PedidoAlRobotOut,
+    RobotDeLaVentanaOut,
+)
 from app.database import get_db, SessionLocal
 from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
 from app.repositories.contrato_repository import ContratoRepository
@@ -4442,11 +4447,16 @@ def carpeta_del_gi(
 
 class EnviarCorreoInput(BaseModel):
     """P-258: el GI que dio el gestor, si es la prueba al mismo buzón y si se
-    confirmó el reenvío de algo que ya salió."""
+    confirmó el reenvío de algo que ya salió.
+
+    27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
 
     consecutivo: str = Field(..., min_length=1, max_length=40)
     prueba: bool = False
     reenviar: bool = False
+    para: Optional[list[str]] = Field(default=None, max_length=30)
+    confirmo_direcciones: bool = False
 
 
 @router.post("/{glosa_id}/enviar-correo")
@@ -4489,6 +4499,8 @@ def enviar_correo_de_la_respuesta(
             data.consecutivo,
             prueba=data.prueba,
             reenviar=data.reenviar,
+            para=data.para,
+            confirmo_direcciones=data.confirmo_direcciones,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
@@ -4497,6 +4509,68 @@ def enviar_correo_de_la_respuesta(
 
     contenido, _, tipo, cabeceras = er.lo_que_baja(r)
     return Response(content=contenido, media_type=tipo, headers=cabeceras)
+
+
+class RadicarConElRobotInput(BaseModel):
+    """27-11-2026: el GI que dio el gestor (el ensayo no lo necesita) y si es el ensayo
+    sin guardar."""
+
+    consecutivo: Optional[str] = Field(default=None, max_length=40)
+    ensayo: bool = False
+
+
+def _glosa_de_quien_la_tiene(db: Session, glosa_id: int, usuario: UsuarioRecord):
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if usuario.rol == "AUDITOR" and glosa.auditor_email and (glosa.auditor_email != usuario.email):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    return glosa
+
+
+@router.post("/{glosa_id}/radicar-con-el-robot", response_model=PedidoAlRobotOut)
+def radicar_con_el_robot(
+    glosa_id: int,
+    data: RadicarConElRobotInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«🤖 Radicar en el portal» desde la ventana de «Marcar radicada» (27-11-2026).
+
+    Yesid: «la idea es que todas queden como hicimos proteger que desde hay mismo el
+    boton de marcar radicada se envie la respuesta sin entrar a otros lados». Le pide al
+    PC el robot del portal para ESTA glosa (o el ensayo sin guardar). La lógica vive en
+    `app/services/robot_desde_la_ventana.py`."""
+    from app.services import bots_hus
+    from app.services import carpeta_del_gi as cg
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    try:
+        return rv.pedir_al_robot(db, glosa, current_user, data.consecutivo, ensayo=data.ensayo)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except rv.NoSePuede as e:
+        raise HTTPException(409, {"mensaje": e.mensaje, "motivo": e.motivo})
+    except bots_hus.ParametrosInvalidos as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/{glosa_id}/robot", response_model=RobotDeLaVentanaOut)
+def como_va_el_robot(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Cómo va el robot que pidió la ventana para esta glosa: la corrida, el libro de
+    radicación, si hay un PC escuchando y si ya quedó radicada con su carpeta."""
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    robot = rv.robot_de_la_glosa(db, glosa)
+    if robot is None:
+        raise HTTPException(404, "Esta glosa no tiene un robot que la radique desde la ventana.")
+    return robot
 
 
 @router.patch("/{glosa_id}/decision-eps")

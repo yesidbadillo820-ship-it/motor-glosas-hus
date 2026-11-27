@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
 from app.database import get_db
 from app.models.db import UsuarioRecord
+from app.models.schemas import CanalDeLaVentanaOut
 from app.repositories.audit_repository import AuditRepository
 from app.services import bandeja_glosas as svc
 
@@ -233,6 +234,12 @@ class CorreoDeRespuestaOut(BaseModel):
     fuente: Optional[str] = None
     motor: Optional[EnvioDelMotorOut] = None
     valores: Optional[ValoresDelCorreoOut] = None
+    #: 27-11-2026: «PLANTILLA» (app/data/correo_de_respuesta_de_glosas.json, confirmado
+    #: con un correo enviado) o «FICHA» (las direcciones de la ficha de Cartera, que la
+    #: ventana pide revisar antes de enviar).
+    origen: str = "PLANTILLA"
+    por_confirmar: bool = False
+    tambien_en_fisico: bool = False
 
 
 class FichaOut(BaseModel):
@@ -244,6 +251,9 @@ class FichaOut(BaseModel):
     veredicto: VeredictoOut
     piloto: Optional[PilotoOut] = None
     correo_de_respuesta: Optional[CorreoDeRespuestaOut] = None
+    #: 27-11-2026: por dónde se contesta la entidad, y el robot del portal si la radica
+    #: desde la ventana de «Marcar radicada».
+    canal: Optional[CanalDeLaVentanaOut] = None
 
 
 class SoporteOut(BaseModel):

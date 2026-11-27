@@ -389,13 +389,22 @@ def entidad_por_nit(nit: str) -> Optional[str]:
     return nombres[0]
 
 
-def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> dict[str, Any]:
+def canal_de(
+    entidad: str,
+    nit: str = "",
+    otros_nombres: Iterable[str] = (),
+    *,
+    con_el_correo: bool = True,
+) -> dict[str, Any]:
     """Por dónde se radica la respuesta de glosa a esta entidad.
 
     Con el NIT del pagador, la ficha sale por el NIT (`buscar_ficha`). El portal
     se reconoce en cualquiera de los nombres: la glosa de FOMAG se llama «FOMAG»
     en `eps` y «FIDEICOMISOS … LA PREVISORA S.A.» en el tercero, que es el que
     muestra la bandeja.
+
+    `con_el_correo=False`: sin armar el correo (la ventana de «Marcar radicada» ya lo
+    trae de `bandeja_glosas.correo_de_la_glosa`, con las cifras del papel).
     """
     from app.services.radicacion_eps import (
         PORTALES_AUTOMATIZABLES,
@@ -407,10 +416,28 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
     hallada = buscar_ficha(entidad, nit, otros_nombres)
     fila = hallada["fila"]
     medio = fila["medio"] if fila else ""
+    en_el_portal = se_contesta_en_el_portal(fila)
+    direccion = fila["direccion"] if fila else ""
+    aviso = ""
     if portal in PORTALES_AUTOMATIZABLES:
         modo = "ROBOT"
     elif portal in PORTALES_HUMANO_REQUERIDO:
         modo = "PERSONA"
+    elif en_el_portal:
+        # P-252: PROTEGER se contesta en GENESIS, aunque la ficha diga «por correo».
+        modo = "PORTAL"
+        portal = en_el_portal["portal"]
+        direccion = en_el_portal["link"]
+        aviso = (
+            f"La ficha dice «{medio}», pero se contesta en {portal} ({direccion}): lo "
+            "muestran las fotos del 24-11-2026 (P-252)."
+        )
+    elif "CORREO" in medio and se_envia_por_ftp(fila):
+        modo = "CORREO"
+        aviso = (
+            f"La ficha dice «{medio}» y se llama «{fila['nombre']}»: lo que se radica va "
+            "por FTP. El motor no le arma el correo."
+        )
     elif "CORREO" in medio:
         modo = "CORREO"
     elif "PLATAFORMA" in medio:
@@ -422,7 +449,7 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
     return {
         "modo": modo,
         "medio": medio,
-        "direccion": fila["direccion"] if fila else "",
+        "direccion": direccion,
         "correo": fila["correo"] if fila else "",
         "observaciones": fila["observaciones"] if fila else "",
         "portal_rpa": portal,
@@ -432,10 +459,12 @@ def canal_de(entidad: str, nit: str = "", otros_nombres: Iterable[str] = ()) -> 
         "candidatas": hallada["candidatas"],
         "motivo": hallada["motivo"],
         "nota": hallada["nota"],
+        # 27-11-2026: lo que el canal tiene distinto de lo que dice la ficha.
+        "aviso": aviso,
         # 25-11-2026 (FAMISANAR, P-160): con el correo, cómo se manda.
         "correo_de_respuesta": (
             _con_el_motor(correo_de_respuesta([entidad, *otros_nombres], [nit]))
-            if modo == "CORREO"
+            if modo == "CORREO" and con_el_correo
             else None
         ),
     }
@@ -469,6 +498,110 @@ def _correos_de_respuesta() -> tuple[dict[str, Any], ...]:
         return ()
 
 
+#: P-252: la ficha de entidades dice «por correo», pero la respuesta se contesta en el
+#: portal. PROTEGER EPS (antes CAJACOPI, NIT 901543211) se contesta en GENESIS: lo
+#: muestran las fotos que mandó Yesid el 24-11-2026, y él pidió su robot (G-59). Al
+#: correo de `cajacopieps.com` no se le manda la respuesta.
+SE_CONTESTA_EN_EL_PORTAL = {
+    "901543211": {"portal": "GENESIS", "link": "https://genesis.protegereps.com"},
+}
+
+_RE_UN_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+#: 27-11-2026. El correo de las entidades que se contestan por correo y no están en
+#: la plantilla (`app/data/correo_de_respuesta_de_glosas.json`). Es el de FAMISANAR del
+#: 06-11-2026 (GI-33-5678-2026), sin «iniciales»: la etapa no se sabe. «A las glosas de
+#: {facturas}» vale para una factura y para varias. Lo propuso Claude.
+ASUNTO_DE_LA_FICHA = "RESPUESTA GLOSA {entidad} {{gi}}"
+TEXTO_DE_LA_FICHA = (
+    "Cordial saludo,\n\nSeñores {entidad},\n\nDe acuerdo al asunto me permito remitir la "
+    "respuesta de la E.S.E. Hospital Universitario de Santander a las glosas de {{facturas}} "
+    "({{gi}}), con el trámite de objeción de cada factura.\n\nValor glosado: {{glosado}}. "
+    "Valor aceptado: {{aceptado}}.\n\nQuedo atento."
+)
+
+
+def se_contesta_en_el_portal(fila: Optional[dict[str, Any]]) -> Optional[dict[str, str]]:
+    """El portal donde se contesta la entidad de esa ficha, aunque la ficha diga
+    «por correo» (P-252), o None."""
+    if not fila:
+        return None
+    return next((p for nit, p in SE_CONTESTA_EN_EL_PORTAL.items() if nit in fila["nit"]), None)
+
+
+_RE_FTP = re.compile(r"\b(?:FTP|FILEZILLA)\b", re.IGNORECASE)
+
+
+def se_envia_por_ftp(fila: Optional[dict[str, Any]]) -> bool:
+    """La ficha que se llama «… - Por filezilla» o «… - FTP FILEZILLA»: lo que se
+    radica va por FTP. SALUD TOTAL, por ejemplo, dice «CORREO Y EN FISICO», y su
+    instructivo dice que se radica por envío, con tres carpetas y un Excel (P-218): a
+    esa no se le arma el correo con las direcciones de la ficha. FAMISANAR también se
+    llama así, pero su correo está en la plantilla, confirmado con el del 06-11."""
+    return bool(fila and _RE_FTP.search(fila["nombre"]))
+
+
+def _correo_de_la_ficha(nombres: list[str], nits: list[str]) -> Optional[dict[str, Any]]:
+    """27-11-2026. Yesid: «no solo fomag quiere que todas las entidades quden como
+    proteger». El correo de una entidad que la ficha de Cartera tiene «por correo» y que
+    no está en la plantilla: a las direcciones de su ficha (bloque de glosas), con el
+    texto general. Va `por_confirmar`: ningún correo enviado las ha confirmado, y la
+    ventana pide revisarlas antes de enviar.
+
+    None si la ficha no se distingue (`por_confirmar` de `buscar_ficha`): con duda de
+    cuál entidad es, no se le escribe a nadie. Tampoco si la entidad tiene robot o la
+    radica una persona en su portal, ni si se contesta en el portal (P-252)."""
+    from app.services.radicacion_eps import (
+        PORTALES_AUTOMATIZABLES,
+        PORTALES_HUMANO_REQUERIDO,
+        portal_de,
+    )
+
+    if not nombres:
+        return None
+    if any(portal_de(n) in PORTALES_AUTOMATIZABLES | PORTALES_HUMANO_REQUERIDO for n in nombres):
+        return None
+    nit = next((d for d in (re.sub(r"\D", "", str(n or ""))[:9] for n in nits) if d), "")
+    hallada = buscar_ficha(nombres[0], nit, nombres[1:])
+    fila = hallada["fila"]
+    if not fila or hallada["por_confirmar"] or "CORREO" not in fila["medio"]:
+        return None
+    if se_contesta_en_el_portal(fila) or se_envia_por_ftp(fila):
+        return None
+    para = list(
+        dict.fromkeys(
+            m.lower().rstrip(".")
+            for m in _RE_UN_CORREO.findall(f"{fila['correo']}\n{fila['direccion']}")
+        )
+    )
+    if not para:
+        return None
+    entidad = fila["nombre"].split(" - ")[0].strip() or nombres[0]
+    fisico = "FISICO" in fila["medio"] or "FÍSICO" in fila["medio"]
+    return {
+        "entidad": entidad,
+        "nombres": sorted(fila["_propias"]),
+        "nit": fila["nit"][:9],
+        "etapa": "",
+        "desde": "",
+        "para": para,
+        "asunto": ASUNTO_DE_LA_FICHA.format(entidad=entidad.upper()),
+        "texto": TEXTO_DE_LA_FICHA.format(entidad=entidad.upper()),
+        "adjuntos": (
+            "Un PDF por factura, con el número de la factura por nombre (HUS0000568718.pdf): "
+            "el PDF radicable de la Bandeja."
+            + (" La ficha dice que además va en físico." if fisico else "")
+        ),
+        "fuente": (
+            f"la ficha de entidades de Cartera («{fila['nombre']}», medio {fila['medio']}). "
+            "Ningún correo enviado ha confirmado esas direcciones: revíselas antes de enviar"
+        ),
+        "origen": "FICHA",
+        "por_confirmar": True,
+        "tambien_en_fisico": fisico,
+    }
+
+
 def correo_de_respuesta(
     nombres: Iterable[str], nits: Iterable[str] = ()
 ) -> Optional[dict[str, Any]]:
@@ -479,15 +612,21 @@ def correo_de_respuesta(
     correo» y nada más: la ficha de entidades no trae las direcciones. Lo que se
     manda sale de `app/data/correo_de_respuesta_de_glosas.json` (P-160): a quién, el
     asunto, el texto y los adjuntos. Por el NIT o por el nombre propio de la entidad.
+
+    27-11-2026: si la entidad no está en la plantilla y su ficha dice «por correo», el
+    correo se arma con las direcciones de la ficha (`_correo_de_la_ficha`). El de la
+    plantilla va con `origen` «PLANTILLA»; el de la ficha, con «FICHA».
     """
-    digitos = {re.sub(r"\D", "", str(n or ""))[:9] for n in nits}
+    nombres = [str(n) for n in nombres if str(n or "").strip()]
+    nits = [str(n) for n in nits if str(n or "").strip()]
+    digitos = {re.sub(r"\D", "", n)[:9] for n in nits}
     propias: set[str] = set()
     for n in nombres:
         propias |= _propias(n)
     for e in _correos_de_respuesta():
         if (e.get("nit") and e["nit"] in digitos) or propias & set(e.get("nombres") or ()):
-            return dict(e)
-    return None
+            return {**e, "origen": "PLANTILLA", "por_confirmar": False}
+    return _correo_de_la_ficha(nombres, nits)
 
 
 def canal_de_un_grupo(
