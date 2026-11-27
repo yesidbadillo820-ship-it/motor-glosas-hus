@@ -271,6 +271,16 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
     _glosa("HUS0000970001", "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA")
     _glosa("HUS0000970002", "SEGUROS DEL ESTADO S.A.", "CO4601", hoy)
     _glosa("HUS0000970003", "PROTEGER EPS", "TA0101", hoy, tercero_nit="901543211")
+    # La del ensayo del 27-11 (HUS0000580849): en BORRADOR, con su escrito. La ventana
+    # tiene que decir que falta marcarla respondida, y dejar hacerlo ahí mismo.
+    _glosa(
+        "HUS0000970004",
+        "FOMAG",
+        "TA0201",
+        hoy,
+        workflow_state="BORRADOR",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA TA0201: el servicio se prestó.</p>",
+    )
     db.commit()
     _fomag = db.query(GlosaRecord).filter_by(factura="HUS0000970001").one()
     _fomag.etapa = "INICIAL"
@@ -311,6 +321,7 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
                 "fomag": _fomag.id,
                 "seguros": _id("HUS0000970002"),
                 "proteger": _id("HUS0000970003"),
+                "fomag_borrador": _id("HUS0000970004"),
                 "sanitas": _id("HUS0000920001"),
             }
         ),

@@ -357,3 +357,12 @@ llena el formulario y no guarda, y no toca el libro.
 En COOSALUD, SIMED y Mutual Ser el robot cierra lo que cargó el bot de respuestas, en
 paquete: la ventana no lo ofrece y dice por dónde se radica. GENESIS (PROTEGER) tiene su
 robot, pero corre desde la consola: lo que falta para la ventana está en P-263.
+
+**Lo que salió en el primer ensayo de verdad (27-11-2026, 12:28, HUS0000580849):**
+- **El código de respuesta de cada renglón** sale de `codigo_de_respuesta.para_el_portal`:
+  1. el guardado en la glosa que contesta el concepto;
+  2. si no hay, el de los dos textos fijos (extemporánea y ratificada);
+  3. si tampoco, el de la celda «CÓDIGO RESPUESTA» del cuadro del escrito, solo si es del manual.
+
+  Las respuestas que no decide una persona no guardan el código (`codigo_de_respuesta`, 12-11-2026). Por eso el robot paró con «el motor no tiene su código de respuesta», aunque el escrito decía RE9901.
+- **El estado RESPONDIDA**, que el libro exige (escudo de la V2), la ventana lo dice antes del clic: `robot_de_la_glosa` trae `falta` y `puede_marcar_respondida`. El botón «✔ Marcar respondida» usa la misma transición de la ficha (`POST /workflow/{id}/transicionar`). El ensayo no la necesita.

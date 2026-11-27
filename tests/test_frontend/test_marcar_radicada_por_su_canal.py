@@ -229,6 +229,9 @@ let n = 0;
         a_mano: !!f.querySelector('details.fx-a-mano'),
         casillas: f.querySelectorAll('[data-para]').length,
         para: t('[data-correo="para"]'),
+        falta: t('[data-robot="falta"] p'),
+        marcar: !!f.querySelector('[data-robot="respondida"]'),
+        radicar_apagado: (f.querySelector('[data-robot="radicar"]') || {}).disabled === true,
         error: err && !err.classList.contains('oculto') ? err.textContent.trim() : null,
       };
     });
@@ -259,6 +262,17 @@ let n = 0;
     salida.sanitas = await leer();
     await page.click('.v2-ventana [data-para]');
     salida.sanitas_una_menos = await leer();
+
+    // 5. FOMAG en BORRADOR (el ensayo del 27-11): falta marcarla respondida, y se
+    //    hace en la misma ventana.
+    await abrir(ids.fomag_borrador);
+    salida.borrador = await leer();
+    await Promise.all([
+      page.waitForResponse((q) => q.url().includes('/transicionar'), { timeout: 20000 }).then((q) => { salida.transicion = q.status(); }),
+      page.click('.v2-ventana [data-robot="respondida"]'),
+    ]);
+    await page.waitForTimeout(800);
+    salida.borrador_marcada = await leer();
   } catch (e) {
     salida.fallo = String((e && e.stack) || e);
   } finally {
@@ -313,6 +327,23 @@ def test_un_portal_sin_robot_dice_por_donde_se_radica(salida):
 def test_proteger_dice_genesis(salida):
     c = salida["proteger"]["canal"] or ""
     assert "GENESIS" in c and "genesis.protegereps.com" in c
+
+
+def test_la_respondida_no_dice_que_falte_nada(salida):
+    f = salida["fomag"]
+    assert f["falta"] is None and f["marcar"] is False and f["radicar_apagado"] is False
+
+
+def test_en_borrador_dice_que_falta_y_se_marca_ahi_mismo(salida):
+    """27-11-2026, el ensayo de la HUS0000580849: estaba en BORRADOR y el libro solo
+    radica lo respondido. La ventana lo dice antes del clic y deja marcarla ahí."""
+    b = salida["borrador"]
+    assert "tiene que estar respondida" in (b["falta"] or "")
+    assert b["marcar"] is True and b["radicar_apagado"] is True
+    assert salida["transicion"] == 200
+    m = salida["borrador_marcada"]
+    assert m["falta"] is None and m["marcar"] is False and m["radicar_apagado"] is False
+    assert m["error"] is None
 
 
 def test_el_correo_de_la_ficha_trae_casillas_y_copia_solo_las_marcadas(salida):

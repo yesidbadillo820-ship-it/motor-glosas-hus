@@ -118,10 +118,46 @@ def robot_de_la_glosa(db: Any, glosa: Any, *, con_como_va: bool = True) -> Optio
         "bot_id": BOT_DEL_PORTAL[portal],
         "ensayo": True,
         "persona": LO_QUE_HACE_LA_PERSONA.get(portal, ""),
+        **lo_que_falta_para_radicar(glosa),
     }
     if con_como_va:
         salida["como_va"] = como_va(db, glosa)
     return salida
+
+
+def lo_que_falta_para_radicar(glosa: Any) -> dict:
+    """Lo que la ventana dice antes de «Radicar»: el libro solo radica lo que una
+    persona dejó RESPONDIDA (escudo de la V2, `motivo_no_radicable`).
+
+    27-11-2026, el ensayo de la HUS0000580849: estaba en BORRADOR. El robot lo dijo
+    en el PC, y la ventana no lo decía antes del clic. Ahora lo dice, y si la glosa se
+    puede marcar respondida (no es un borrador del piloto automático, que se libera),
+    la ventana trae el botón: es la misma transición de «Marcar respondida». El ensayo
+    no la necesita. Sin consultas a la base: solo el estado de la glosa."""
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.radicacion_eps import ESTADO_GLOSA_EXIGIDO, esta_radicada_ante_la_entidad
+
+    estado = (getattr(glosa, "workflow_state", "") or "").strip().upper()
+    if esta_radicada_ante_la_entidad(glosa) or estado == ESTADO_GLOSA_EXIGIDO:
+        return {"estado": estado, "falta": "", "puede_marcar_respondida": False}
+    if estado == ESTADO_CUARENTENA:
+        return {
+            "estado": estado,
+            "falta": (
+                "Es un borrador del piloto automático: libérelo primero («Liberar»). El "
+                "ensayo sí se puede."
+            ),
+            "puede_marcar_respondida": False,
+        }
+    return {
+        "estado": estado,
+        "falta": (
+            f"La glosa está en {estado or 'un estado sin nombre'}: para que el robot la "
+            "radique tiene que estar respondida. Márquela respondida aquí mismo. El ensayo "
+            "sí se puede."
+        ),
+        "puede_marcar_respondida": True,
+    }
 
 
 def _corrida_de_la_glosa(db: Any, bot_id: str, glosa_id: int) -> Optional[TrabajoBotRecord]:

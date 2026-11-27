@@ -120,6 +120,8 @@ administrador) y una persona para el captcha.
 | «La radica una persona: … no está en PENDIENTES» | La factura ya se contestó, o está en RATIFICADAS. | Mirarla en Horus. |
 | «… no está entre los del motor» / «… que Horus no muestra» | Los renglones de Horus y los del motor no cuadran. | Revisar la factura en el motor. |
 | «… no tiene respuesta en el motor» | A un concepto le falta el escrito. | Analizarlo en el motor. |
+| «… el motor no tiene su código de respuesta» | Ni la respuesta guardada, ni los textos fijos, ni el cuadro del escrito dicen el código RE. Desde el 27-11-2026 el robot lo lee también del cuadro del escrito. | Volver a analizar el concepto. |
+| «Su estado es BORRADOR, y solo se radica lo que está RESPONDIDA» | La glosa no se ha marcado respondida. | En la ventana de «Marcar radicada», «✔ Marcar respondida» (el ensayo no lo necesita). |
 | «El escrito tiene N letras y Horus recibe M» | El escrito no cabe en el cuadro de Horus. | Acortarlo con «✍ Corregir a mano». |
 | «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | Volver a mandarlo y marcar la casilla. |
 | «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
