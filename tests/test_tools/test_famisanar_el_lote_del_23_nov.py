@@ -353,3 +353,47 @@ def test_por_la_pantalla_con_el_export_del_23_nov(tmp_path):
         suma[f[10]] += int(f[13])
     assert suma["19974253-2"] == 538288, "la metilprednisolona, a lo facturado"
     assert any("servicio(s) glosados por más de lo que tienen facturado" in a for a in r.avisos)
+
+
+# ─── 5. Los errores al grabar del 27-11: el copago con el residuo ───────────
+
+
+def test_el_mensaje_con_el_residuo_del_copago_se_usa():
+    """HUS0000587914 (documento 18). DGH redondeó el copago de la factura a la
+    centena y dejó el residuo en la RESECCION: su mensaje dice 1.668.718, $38
+    menos que su parte de la EPS al 88,5 %. Antes no se usaba ningún mensaje
+    de la factura; ahora los cuatro, y lo que bajó se completa en los insumos y,
+    lo que no cabe ahí, en el COLGAJO, que FAMISANAR no glosó («acomodar todo
+    para que cuadre con los servicios», Yesid, 27-11-2026)."""
+    from decimal import Decimal
+
+    servicios = {
+        F2: [
+            _linea("FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800, "FMQ0113"),
+            _linea("FMQ3652", "SISTEMA CERRADO CON GEL SOLIDIFICANTE", 1, 37400, "FMQ3652"),
+            _linea("FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 1, 42800, "FMQ0158"),
+            _linea("864205S1", "RESECCION TUMOR BENIGNO VULVA", 1, 1885600),
+            _linea("FMQ4056", "EQUIPO PARA IRRIGACION DE UNA SOLA VIA", 1, 14300, "FMQ4056"),
+            _linea("FMQ0952", "ELECTRODO ECG ADULTO", 5, 4000, "FMQ0952"),
+            _linea("867201S1", "COLGAJO DE PIEL REGIONAL", 1, 361500),
+        ]
+    }
+    registros = [
+        _registro(F2, "AU0602", "FMQ0113", 5800, "18"),
+        _registro(F2, "AU0602", "FMQ3652", 37400, "18"),
+        _registro(F2, "AU0602", "FMQ0158", 42800, "18"),
+        _registro(F2, "AU5802", "864205S1", 1885600, "18"),
+    ]
+    trazas = [_traza(r) for r in registros]
+    mensajes = {"18": [5133, 33099, 37878, 1668718]}
+    resultados = td.topar_y_completar(registros, trazas, servicios, mensajes, "FAMISANAR", {F2})
+    (r,) = resultados
+    assert not r.sin_usar and r.tasa == Decimal("0.885") and r.falta == 0
+    assert [x["CROVALOBJ"] for x in registros[:4]] == [5133, 33099, 37878, 1668718]
+    nuevos = {x["SLNSERPRO"]: (x["CRNCONOBJ"], x["CROVALOBJ"]) for x in registros[4:]}
+    assert nuevos == {
+        "867201S1": ("AU5802", 210577),
+        "FMQ4056": ("AU0602", 12655),
+        "FMQ0952": ("AU0602", 3540),
+    }
+    assert sum(x["CROVALOBJ"] for x in registros) == 1971600, "da lo que glosó FAMISANAR"

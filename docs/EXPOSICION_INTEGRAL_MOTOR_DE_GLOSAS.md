@@ -2598,7 +2598,7 @@ Programas que corren en el PC de cartera (algunos también desde la página, por
 | `_dinero` | 118 | Un solo lector de pesos colombianos para todos los bots de `tools/`. |
 | `_explorador_html` | 262 | Render del Explorador de Radicación (HTML autocontenido). |
 | `_tablero_html` | 472 | Render del tablero HTML de Radicación y Cartera (autocontenido). |
-| `_topes_dgh` | 1432 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
+| `_topes_dgh` | 1465 | _topes_dgh.py — Lo que DGH no deja objetar: el copago y el servicio glosado de más. |
 | `adres/factura_lectura` | 145 | factura_lectura.py — Lectura de la Factura Electrónica DIAN (FEV XML). |
 | `adres/generar_fur_servicios` | 298 | generar_fur_servicios.py — Genera el Excel FUR SERVICIOS desde el RIPS. |
 | `adres/inspeccionar_soportes` | 307 | inspeccionar_soportes.py — Inventario y lectura de soportes de una factura (ADRES). |

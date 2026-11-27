@@ -244,6 +244,11 @@ servicios del lote, el bot no los usa y lo avisa.
 - **La columna del código.** El export puede traerla como «SERVICIOS SGH». Si
   no la trae, la pantalla se para y la consola avisa «se usará el CUPS»: no se
   sube un archivo así (DGH-13).
+- **El copago, con el archivo de errores (27-11-2026).** Lo que no cabe en los
+  insumos y medicamentos que FAMISANAR no glosó va a los demás servicios de la
+  factura que no glosó, el de más cupo primero (Yesid: «acomodar todo para que
+  cuadre con los servicios»). Un mensaje puede estar hasta $100 por debajo de
+  la parte de la EPS: DGH redondea el copago de la factura a la centena.
 
 ## 4) Mapeo de campos (FAMISANAR → 16 columnas)
 
