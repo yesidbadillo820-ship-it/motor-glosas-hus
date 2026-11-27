@@ -12558,6 +12558,40 @@ Claude; nada está aprobado.
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
   → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
 
+- **P-265 · DAN azul noche y los temas del motor.** Yesid, el 27-11-2026, mandó dos
+  imágenes: una galería de temas de otro programa (claro, oscuro, fondos de paisaje y
+  degradados) y un robot de juguete blanco. Sus palabras:
+  - «se podria implementar meter estilos de temas asi? y vamos a mejorar a DAN»;
+  - entre las opciones de por dónde empezar: «cambiarlo de color hacerlo mas bonito
+    no como si fuera echo por powerpaint y de color azul oscuro blanco y negro».
+
+  Hay dos choques con lo ya decidido:
+  - esto cambia PN-68 («que sus colores sean verde y azul como el logo de sinac»);
+  - con el mensaje venía pegado un texto, sin decir de dónde, que pide que el tema de
+    Navidad no repinte la aplicación entera. Eso contradice MP-12: los temas de
+    temporada se notan en toda la pantalla, y Yesid aprobó la noche azul el 06-11
+    («Si visto bueno AL TEMA»). Mientras no diga otra cosa, sigue MP-12.
+  - *Lo propuso Claude (boceto del 27-11, sin tocar el motor:
+    https://claude.ai/artifact/3Dg1qQRcubLUUp3uvewjpg):*
+    - el casco blanco con luz y sombra y el visor negro, con ojos y boca que brillan;
+    - azul oscuro en los audífonos, el cuello, la pantaloneta, los zapatos y el
+      corazón;
+    - los mismos seis estados, de cuerpo completo, y el gorro en Navidad;
+    - DAN también en el ingreso, saludando;
+    - temas para escoger en «Mi cuenta»: Claro, Azul noche, Oscuro y Medianoche para
+      empezar. Sin fondos de foto, porque con tablas de cifras se leen peor. El verde,
+      el ámbar y el rojo dicen lo mismo con cualquier tema.
+  - Las preguntas:
+    - ¿DAN queda así?
+    - ¿Ojos azul hielo (dentro de su paleta) o ámbar (como la imagen)?
+    - ¿Qué temas entran?
+    - ¿Va ahora o al cerrar el plan del fin de semana? El plan dejaba fuera
+      «rediseñar la pantalla, la paleta o el gato de Navidad».
+
+  *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
+  decide Yesid ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146
