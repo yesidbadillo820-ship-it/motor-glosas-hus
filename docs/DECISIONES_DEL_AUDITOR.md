@@ -1097,6 +1097,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
     Horus de antes (Angular, `docs/HANDOFF_MODULO_FOMAG_RATIFICADAS.md`), y el de ahora es
     Vuetify. Lo dirá la próxima corrida.
     *(`bitacora/2026-11-27_1444_fomag-hus0000580849-el-piloto-quedo-dudosa-y-el-codigo-propi.md`)*
+  - **27-11-2026, 14:56, el segundo piloto (trabajo #51)** ya trajo lo que decía Horus. Al
+    subir el PDF antes del ✓, Horus contestó «Aun no existe una respuesta!» y borró lo
+    escrito en el renglón, y el ✓ dijo «Debe diligenciar los datos obligatorios!». Yesid
+    la radicó él con la grabadora abierta (G-59) y sus pantallazos dan el orden que sirve:
+    el ✓ («Respuesta a glosa guardada con éxito!»; el ✓ pasa a ser «Reiniciar glosa»), el
+    PDF («Adjunto cargado con éxito!») y GUARDAR RESPUESTA («Respuesta guardada con
+    éxito.»). La factura salió de PENDIENTES. En PENDIENTES la respuesta nace con el ✓; en
+    RATIFICADAS ya existe, y allá el PDF va antes.
+    - → *Sin preguntar:* el robot va en ese orden. Nunca oprime «Reiniciar glosa», y si
+      Horus no recibe el PDF después del ✓, para antes de GUARDAR RESPUESTA.
+    - *Lo aplicó Claude (falta que lo confirme):* «Sí quedó» en una dudosa ya no anota
+      «Radicada por el robot»: anota quién lo verificó. Si la persona ya la marcó radicada
+      con su GI, no se vuelve a marcar ni se repite la carpeta.
+    *(`bitacora/2026-11-27_1542_fomag-hus0000580849-yesid-la-radico-con-la-grabadora-y-el-ro.md`)*
 
 ### Ya no se hace (cambiado después)
 
