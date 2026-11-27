@@ -769,12 +769,101 @@ def _llenar_renglon(page, form: Formulario, h: RenglonDeHorus, m: dict) -> None:
     _escribir_detalle(page, _celda(fila, form.idx["detalle"]), m["texto"])
 
 
-def _subir_el_pdf(page, celda, pdf: Path) -> None:
-    """El PDF en «Archivo» del renglón. Solo en SU celda: nunca en la de otro."""
+# ─── Lo que dice Horus cuando no sale lo esperado ───────────────────────
+#
+# 27-11-2026, 14:08, el piloto de la HUS0000580849 (trabajo #50): el robot no vio
+# «Adjunto cargado», oprimió el ✓, no vio «Respuesta guardada con éxito» y la dejó
+# dudosa. No tomó pantallazo ni copió lo que Horus tenía en la pantalla, y nadie pudo
+# saber por qué. Ahora, mientras espera un aviso, el robot anota los que sí salen, y
+# si falla deja el pantallazo y cómo quedó el renglón.
+
+#: Dónde pone Horus sus avisos y sus cuadros: es Vuetify (los botones son «v-btn»). Van
+#: también los de Angular, de cuando se hizo el robot de RATIFICADAS.
+_DONDE_AVISA_HORUS = ", ".join(
+    (
+        ".v-snack__content",
+        ".v-alert",
+        ".v-dialog--active",
+        ".v-messages__message",
+        "[role=alert]",
+        "[role=alertdialog]",
+        "[role=status]",
+        ".mat-snack-bar-container",
+        ".mat-error",
+        ".toast-message",
+        ".swal2-popup",
+    )
+)
+#: Un aviso es corto. Lo que pase de esto es un formulario o un cuadro con el escrito.
+_LARGO_DE_UN_AVISO = 400
+_AVISO_ADJUNTO = "text=/adjunto cargado|cargado con [eé]xito/i"
+_AVISO_GUARDADA = "text=/guardad[ao] con [eé]xito/i"
+#: Lo que se espera cada aviso. Las pruebas las bajan para no esperar.
+ESPERA_DEL_ADJUNTO_S = 30
+ESPERA_DEL_GUARDADO_S = 15
+
+
+def lo_que_dice_horus(page) -> list[str]:
+    """Los avisos que Horus tiene a la vista ahora, cada uno en una línea."""
+    try:
+        textos = page.evaluate(
+            r"""([sel, largo]) => {
+                const vistos = [];
+                for (const el of document.querySelectorAll(sel)) {
+                    const r = el.getBoundingClientRect();
+                    const st = getComputedStyle(el);
+                    if (!r.width || !r.height || st.visibility === 'hidden') continue;
+                    const t = (el.innerText || '').replace(/\s+/g, ' ').trim();
+                    if (t && t.length <= largo && !vistos.includes(t)) vistos.push(t);
+                }
+                return vistos;
+            }""",
+            [_DONDE_AVISA_HORUS, _LARGO_DE_UN_AVISO],
+        )
+    except Exception:  # noqa: BLE001 — sin la página no hay avisos que leer
+        return []
+    return [str(t) for t in (textos or []) if str(t).strip()]
+
+
+def _esperar_aviso(
+    page, aviso: str, segundos: float, ya_estaban: tuple[str, ...] = ()
+) -> tuple[bool, list[str]]:
+    """Espera el aviso, y anota los demás que salgan mientras tanto (duran poco).
+
+    Los que `ya_estaban` antes del clic no cuentan: el «Adjunto cargado» puede seguir a
+    la vista cuando se oprime el ✓, y no es lo que contestó el ✓."""
+    from responder_glosas_fomag import _primer_visible
+
+    vistos: list[str] = []
+    fin = time.time() + segundos
+    while True:
+        if _primer_visible(page.locator(aviso)) is not None:
+            return True, vistos
+        for t in lo_que_dice_horus(page):
+            if t not in vistos and t not in ya_estaban:
+                vistos.append(t)
+        if time.time() >= fin:
+            return False, vistos
+        page.wait_for_timeout(250)
+
+
+def lo_que_dijo(avisos: list[str]) -> str:
+    """«Horus decía: «…».», o que no mostró nada, para el mensaje de una línea."""
+    if not avisos:
+        return "Horus no mostró ningún aviso."
+    return "Horus decía: «" + " · ".join(a[:160] for a in avisos[:4]) + "»."
+
+
+def _subir_el_pdf(page, celda, pdf: Path) -> bool:
+    """El PDF en «Archivo» del renglón. Solo en SU celda: nunca en la de otro.
+
+    Devuelve si Horus confirmó la carga. Si no la confirma, el robot sigue como antes,
+    pero deja escrito lo que decía Horus y lo que muestra la casilla."""
     from responder_glosas_fomag import _primer_visible
 
     if celda is None:
         raise RuntimeError("El renglón no tiene la casilla «Archivo».")
+    antes = tuple(lo_que_dice_horus(page))
     entrada = celda.locator("input[type=file]")
     if entrada.count() > 0:
         entrada.first.set_input_files(str(pdf), timeout=20000)
@@ -783,13 +872,18 @@ def _subir_el_pdf(page, celda, pdf: Path) -> None:
         with page.expect_file_chooser(timeout=9000) as elegir:
             icono.click()
         elegir.value.set_files(str(pdf), timeout=20000)
+    cargado, avisos = _esperar_aviso(page, _AVISO_ADJUNTO, ESPERA_DEL_ADJUNTO_S, antes)
+    if cargado:
+        return True
     try:
-        page.wait_for_selector("text=/adjunto cargado|cargado con [eé]xito/i", timeout=30000)
+        casilla = " ".join((celda.inner_text() or "").split())[:120]
     except Exception:  # noqa: BLE001
-        logger.warning("    no vi el aviso «Adjunto cargado»; el pantallazo lo muestra.")
-
-
-_AVISO_GUARDADA = "text=/guardad[ao] con [eé]xito/i"
+        casilla = ""
+    logger.warning(
+        f"    no vi el aviso «Adjunto cargado». {lo_que_dijo(avisos)}"
+        + (f" La casilla «Archivo» dice: «{casilla}»." if casilla else "")
+    )
+    return False
 
 
 def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
@@ -808,12 +902,42 @@ def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
     )
     if boton is None:
         raise RuntimeError("No encontré el ✓ de Guardar del renglón.")
+    antes = tuple(lo_que_dice_horus(page))
     boton.click()
-    try:
-        page.wait_for_selector(_AVISO_GUARDADA, timeout=15000)
-    except Exception as e:  # noqa: BLE001
-        raise RuntimeError("Horus no dijo «Respuesta guardada con éxito» después del ✓.") from e
+    guardada, avisos = _esperar_aviso(page, _AVISO_GUARDADA, ESPERA_DEL_GUARDADO_S, antes)
+    if not guardada:
+        raise RuntimeError(
+            "Horus no dijo «Respuesta guardada con éxito» después del ✓. " + lo_que_dijo(avisos)
+        )
     page.wait_for_timeout(500)
+
+
+def como_quedo_el_renglon(form: "Formulario", h: "RenglonDeHorus") -> str:
+    """Lo que muestra el renglón ahora: el código, y si el ✓ y «Archivo» se apagaron.
+
+    En RATIFICADAS, un renglón guardado queda bloqueado y su «Archivo» se apaga
+    (`responder_glosas_fomag`): es la pista de si el ✓ guardó."""
+    from responder_glosas_fomag import _celda
+
+    fila = form.filas[h.posicion]
+
+    def _apagado(clave: str) -> str:
+        celda = _celda(fila, form.idx.get(clave, -1))
+        if celda is None:
+            return "no se ve"
+        try:
+            b = celda.locator("button, input").first
+            if b.count() == 0:
+                return "no se ve"
+            return "apagado" if b.is_disabled() else "activo"
+        except Exception:  # noqa: BLE001
+            return "no se ve"
+
+    codigo = _valor_del_desplegable(_celda(fila, form.idx["cod_rta1"]))[:40]
+    return (
+        f"Cod. rta1 «{codigo or 'vacío'}» · el ✓ {_apagado('guardar')} · "
+        f"«Archivo» {_apagado('archivo')}"
+    )
 
 
 def _guardar_la_respuesta(page) -> None:
@@ -892,18 +1016,43 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
 
     from responder_glosas_fomag import _celda
 
-    for n, (h, m) in enumerate(pares, start=1):
-        _llenar_renglon(page, form, h, m)
-        _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf)
-        avisar()  # ← lo siguiente ya guarda en Horus
-        _guardar_el_renglon(page, form.filas[h.posicion], form.idx["guardar"])
-        logger.info(f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})")
+    try:
+        for n, (h, m) in enumerate(pares, start=1):
+            _llenar_renglon(page, form, h, m)
+            if not _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf):
+                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
+            avisar()  # ← lo siguiente ya guarda en Horus
+            try:
+                _guardar_el_renglon(page, form.filas[h.posicion], form.idx["guardar"])
+            except Exception:
+                logger.warning(f"    después del ✓: {como_quedo_el_renglon(form, h)}")
+                raise
+            logger.info(
+                f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})"
+            )
 
-    prueba = _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}")
-    _guardar_la_respuesta(page)
+        prueba = _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}")
+        _guardar_la_respuesta(page)
+    except (RequierePersona, SesionNoDisponible):
+        _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_fallo")
+        raise
+    except Exception as e:
+        # 27-11-2026, el piloto: la dudosa quedó sin pantallazo. Lo que vea la persona
+        # que la revise tiene que estar en la carpeta, y la ruta en el motivo.
+        foto = _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_fallo")
+        raise RuntimeError(en_una_linea(e) + (f" Pantallazo: {foto}" if foto else "")) from e
     page.wait_for_timeout(1500)
     _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_despues")
     return radicado_de(en_horus.get("radicado"), factura), str(prueba or "")
+
+
+def en_una_linea(error: BaseException) -> str:
+    """El error en un renglón, sin el registro de Playwright: el agente y la ventana
+    muestran el último renglón, y el motor lo guarda como el motivo."""
+    primera = next((r.strip() for r in str(error).splitlines() if r.strip()), "")
+    if isinstance(error, RuntimeError) and primera:
+        return primera[:600]
+    return (f"{type(error).__name__}: {primera}" if primera else type(error).__name__)[:600]
 
 
 radicar.evidencias = "data/evidencias_radicacion"

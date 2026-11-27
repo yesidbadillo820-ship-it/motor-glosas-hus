@@ -1015,6 +1015,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
     que el escrito le atribuye a la entidad (MG-29) leía el año de «MANUAL TARIFARIO
     SOAT 2026» como un código. Desde ese día cuatro cifras entre 1990 y 2099 son un
     año; el 39143 y el 20201 siguen frenando.
+  - *27-11-2026, el ensayo de la HUS0000580849 (lo aplicó Claude, falta que lo
+    confirme):* el renglón «Servicio objetado» llamaba CUPS al código propio del HUS
+    («… (CUPS 890282H)»). Lo arma el motor, así que «✍ Corregir a mano» no lo alcanza.
+    Desde ese día sale «(CUPS 890282; CÓDIGO PROPIO DEL HUS 890282H)», como el escrito
+    fijo de FOMAG, y solo cuando el código sin la letra está en la tabla de CUPS
+    (`cups_soat_service.cups_del_codigo_propio`). Vale para todas las entidades: el
+    129A02H de la estancia sale «(CUPS 129A02; CÓDIGO PROPIO DEL HUS 129A02H)».
   *(27-11-2026 · chat de ese día ·
   `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
 - **G-63 · «Marcar radicada» envía la respuesta por el canal de cada entidad.** Yesid,
@@ -1061,6 +1068,19 @@ decida (mandamiento 9 de `CLAUDE.md`).
       transición de la ficha. *Lo propuso Claude (falta que lo confirme):* que esa
       marca sea un clic aparte y no se haga sola al oprimir «Radicar».
     *(`bitacora/2026-11-27_1237_el-primer-ensayo-de-verdad-desde-la-ventana-el-codigo-del-cu.md`)*
+  - **27-11-2026, 14:08, el piloto desde la ventana** (HUS0000580849, GI-33-5766-2026,
+    trabajo #50 del PC). El robot llenó el renglón y puso el PDF, pero Horus no mostró
+    «Adjunto cargado». Oprimió el ✓ y en 15 segundos no vio «Respuesta guardada con
+    éxito». La dejó dudosa sin oprimir GUARDAR RESPUESTA, y sin pantallazo de ese
+    momento ni lo que decía Horus: no se pudo saber por qué. Desde ese día:
+    - mientras espera un aviso, el robot anota los que Horus sí muestra. Si falla, el
+      motivo trae lo que decía Horus y la ruta del pantallazo, y la consola dice cómo
+      quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron;
+    - sin «Adjunto cargado», queda el pantallazo `…_sin_adjunto_…` con lo que muestra
+      la casilla. El robot sigue como antes;
+    - la ventana de «Marcar radicada» dice qué vio el robot cuando queda dudosa.
+    Si quedó o no, lo dice Yesid cuando la mire en Horus («Sí quedó» o «No quedó» en
+    «Radicar respuestas»).
 
 ### Ya no se hace (cambiado después)
 

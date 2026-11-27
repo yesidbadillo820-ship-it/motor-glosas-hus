@@ -187,6 +187,33 @@ def descripcion_soat(codigo: str | None) -> str:
     return _soat_a_descripcion().get(base, "") if base else ""
 
 
+def cups_del_codigo_propio(codigo: str | None) -> str:
+    """El CUPS que hay detrás de un código propio del HUS, o «» si el código no es uno.
+
+    27-11-2026 (FOMAG HUS0000580849, G-62). El HUS factura con su propio código, que es
+    el CUPS más un sufijo: «890282H», «890602S1», «129A02H», «012403-18». El papel
+    escribía «Servicio objetado: … (CUPS 890282H)», y 890282H no es un CUPS: el CUPS es
+    890282. El escrito fijo de FOMAG ya lo decía bien («CUPS 890282; CÓDIGO PROPIO DEL
+    HUS 890282H»).
+
+    Devuelve el código sin el sufijo, tal como viene escrito, solo si lo que queda está
+    en la tabla (también con los ceros de la izquierda). En la tabla todos los CUPS
+    tienen 6 caracteres: un código que está en ella tal cual es un CUPS, y uno que no
+    está, ni sin el sufijo, no se sabe qué es. En los dos casos devuelve «».
+    """
+    c = str(codigo or "").strip().upper()
+    tabla = _cargar().get("cups_a_soat", {})
+    if not c or not tabla or c in tabla:
+        return ""
+    base = re.sub(r"[A-Z]+\d*$", "", c)  # «H», «S1», «H2»…
+    base = re.sub(r"-\d{1,3}$", "", base).strip()  # «-18»
+    if not base or base == c:
+        return ""
+    if base in tabla or (base.isdigit() and len(base) <= 6 and base.zfill(6) in tabla):
+        return base
+    return ""
+
+
 def descripcion_cups(cups: str | None) -> str:
     """Devuelve la descripción del procedimiento CUPS (la del primer mapeo).
 
