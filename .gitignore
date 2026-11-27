@@ -172,3 +172,6 @@ TARIFAS_POR_CARGAR_*.xlsx
 # aqui, que nunca se suban.
 gmail_glosas.json
 client_secret_*.json
+
+# 27-11-2026 (plan del fin de semana, A1): lo que dejan los medidores (radiografia_errores.py).
+artifacts/revisar/
