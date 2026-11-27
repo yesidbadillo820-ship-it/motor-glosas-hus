@@ -420,18 +420,46 @@ def al_confirmar_el_portal(db: Any, fila: RadicacionEpsRecord, glosa: GlosaRecor
     quien = _quien_lo_pidio(db, corrida)
     nombre = NOMBRE_DEL_PORTAL.get(fila.portal or "", fila.portal or "el portal")
     hora = _en_colombia(fila.radicado_en or ahora_utc())
-    try:
-        dejar_radicada(
-            db,
-            glosa,
-            quien,
-            gi,
-            (
-                f"Radicada por el robot en {nombre} el {hora.strftime('%d/%m/%Y')} a las "
-                f"{hora.strftime('%H:%M')}: radicado {fila.radicado_numero}. La pidió "
-                f"{quien.email} desde «Marcar radicada» (corrida {corrida.id})."
+    # 27-11-2026 (FOMAG HUS0000580849): el robot la dejó dudosa, y Yesid la radicó él
+    # en Horus. «Sí quedó» la confirma, pero no la radicó el robot: lo verificó una
+    # persona (`resolver_verificacion`), y así se dice.
+    verifico = str(getattr(fila, "verificado_por", "") or "").strip()
+    if verifico:
+        quien = _quien_lo_pidio(db, SimpleNamespace(pedido_por=verifico))
+    if gi.upper() in (glosa.radicado_observacion or "").upper():
+        # Una persona ya la marcó radicada y armó la carpeta de este GI (la ventana, «¿La
+        # radicó usted a mano?»): no se vuelve a marcar ni se repite la carpeta.
+        AuditRepository(db).registrar(
+            usuario_email=quien.email,
+            usuario_rol=quien.rol,
+            accion="CARPETA_GI_YA_ESTABA",
+            tabla="historial",
+            registro_id=glosa.id,
+            campo="consecutivo_gi",
+            valor_anterior=None,
+            valor_nuevo=gi,
+            detalle=(
+                f"La glosa ya estaba radicada con la carpeta de {gi}, que armó una persona. "
+                f"El libro de radicación queda radicado (radicado {fila.radicado_numero}) sin "
+                "volver a marcarla ni repetir la carpeta."
             ),
         )
+        return
+    if verifico:
+        nota = (
+            f"Quedó radicada en {nombre}: lo verificó {verifico} el "
+            f"{hora.strftime('%d/%m/%Y')} a las {hora.strftime('%H:%M')} (radicado "
+            f"{fila.radicado_numero}). El robot la había intentado desde «Marcar radicada» "
+            f"(corrida {corrida.id}) y no la pudo confirmar."
+        )
+    else:
+        nota = (
+            f"Radicada por el robot en {nombre} el {hora.strftime('%d/%m/%Y')} a las "
+            f"{hora.strftime('%H:%M')}: radicado {fila.radicado_numero}. La pidió "
+            f"{quien.email} desde «Marcar radicada» (corrida {corrida.id})."
+        )
+    try:
+        dejar_radicada(db, glosa, quien, gi, nota)
     except Exception:  # noqa: BLE001 — el portal ya confirmó; se dice en el registro
         logger.exception(f"Glosa {glosa.id}: el robot radicó pero no quedó con el {gi}")
         db.rollback()
@@ -468,9 +496,10 @@ def al_confirmar_el_portal(db: Any, fila: RadicacionEpsRecord, glosa: GlosaRecor
             db.rollback()
             filas = None
         carpeta = cg.agregar_a_la_carpeta(gi, glosa.factura or "", archivos, resumen=filas)
+        de_quien = f"Lo verificó {verifico} en {nombre}" if verifico else f"Del robot de {nombre}"
         detalle = (
             f"{gi}: {len(carpeta.guardados)} archivo(s) de {glosa.factura} en {carpeta.carpeta}; "
-            f"{gi}.pdf con {carpeta.hojas} hoja(s). Del robot de {nombre} (radicado "
+            f"{gi}.pdf con {carpeta.hojas} hoja(s). {de_quien} (radicado "
             f"{fila.radicado_numero}).{sin_pantallazo}"
         )
         accion = "CARPETA_GI"

@@ -13,11 +13,21 @@ cada renglón el robot pone lo que dice el motor de ese concepto:
     Detalle rta1 prestador (lápiz)   el escrito, igual al de «Copiar texto»
     Vr. inicial acepta prestador     lo aceptado (con MG-25, $ 0)
     Vr. inicial no acepta prestador  lo objetado menos lo aceptado
-    Archivo                          el PDF radicable de la factura
-    ✓                                guarda el renglón
+    ✓                                guarda el renglón: «Respuesta a glosa guardada con
+                                     éxito!». Ahí nace la respuesta, el renglón queda
+                                     bloqueado y el ✓ pasa a ser «Reiniciar glosa»
+    Archivo                          el PDF radicable de la factura, DESPUÉS del ✓:
+                                     «Adjunto cargado con éxito!»
 
-y al final oprime GUARDAR RESPUESTA. El pantallazo del formulario lleno queda de
+y al final oprime GUARDAR RESPUESTA («Respuesta guardada con éxito.»): Horus vuelve a
+la lista y la factura sale de PENDIENTES. El pantallazo del formulario lleno queda de
 prueba, y el motor deja la glosa radicada con él.
+
+EL ORDEN, COMO LO HIZO YESID (27-11-2026). El robot subía el PDF antes del ✓, como en
+RATIFICADAS, y Horus contestaba «Aun no existe una respuesta!» y borraba lo escrito
+(piloto, trabajo #51). Yesid radicó la HUS0000580849 con la grabadora de Playwright
+abierta («que mire como lo hago yo paso a paso»): el ✓, después el PDF y al final
+GUARDAR RESPUESTA. El robot nunca oprime «Reiniciar glosa».
 
 ANTES DE TOCAR NADA, el robot comprueba:
   · que la factura esté en PENDIENTES;
@@ -798,6 +808,15 @@ _DONDE_AVISA_HORUS = ", ".join(
 _LARGO_DE_UN_AVISO = 400
 _AVISO_ADJUNTO = "text=/adjunto cargado|cargado con [eé]xito/i"
 _AVISO_GUARDADA = "text=/guardad[ao] con [eé]xito/i"
+#: Lo que dice Horus cuando el ✓ no guarda (27-11-2026: «Debe diligenciar los datos
+#: obligatorios!»). Con eso no se espera más.
+_NO_GUARDO = re.compile(r"debe\s|obligatori|error|no\s+se\s+pudo|inv[aá]lid", re.IGNORECASE)
+#: Lo que pone Horus en «Guardar» cuando el renglón ya quedó guardado: el botón «Reiniciar
+#: glosa», una flecha en círculo (pantallazo de Yesid, 27-11-2026). Oprimirlo borraría la
+#: respuesta: el robot nunca lo hace.
+_REINICIAR = re.compile(
+    r"reiniciar|mdi-(?:refresh|restore|autorenew|reload|history|undo|sync)", re.IGNORECASE
+)
 #: Lo que se espera cada aviso. Las pruebas las bajan para no esperar.
 ESPERA_DEL_ADJUNTO_S = 30
 ESPERA_DEL_GUARDADO_S = 15
@@ -826,12 +845,17 @@ def lo_que_dice_horus(page) -> list[str]:
 
 
 def _esperar_aviso(
-    page, aviso: str, segundos: float, ya_estaban: tuple[str, ...] = ()
+    page,
+    aviso: str,
+    segundos: float,
+    ya_estaban: tuple[str, ...] = (),
+    para_si: Optional["re.Pattern[str]"] = None,
 ) -> tuple[bool, list[str]]:
     """Espera el aviso, y anota los demás que salgan mientras tanto (duran poco).
 
     Los que `ya_estaban` antes del clic no cuentan: el «Adjunto cargado» puede seguir a
-    la vista cuando se oprime el ✓, y no es lo que contestó el ✓."""
+    la vista cuando se oprime el ✓, y no es lo que contestó el ✓. Si sale uno que dice
+    `para_si` (Horus dijo que no), deja de esperar."""
     from responder_glosas_fomag import _primer_visible
 
     vistos: list[str] = []
@@ -842,6 +866,8 @@ def _esperar_aviso(
         for t in lo_que_dice_horus(page):
             if t not in vistos and t not in ya_estaban:
                 vistos.append(t)
+        if para_si is not None and any(para_si.search(t) for t in vistos):
+            return False, vistos
         if time.time() >= fin:
             return False, vistos
         page.wait_for_timeout(250)
@@ -854,11 +880,22 @@ def lo_que_dijo(avisos: list[str]) -> str:
     return "Horus decía: «" + " · ".join(a[:160] for a in avisos[:4]) + "»."
 
 
-def _subir_el_pdf(page, celda, pdf: Path) -> bool:
+#: Lo que dice Horus cuando NO recibe el PDF. El 27-11-2026, antes del ✓: «Aun no existe
+#: una respuesta!». «Procesando Información» no cuenta: es la espera.
+_NO_RECIBIO_EL_PDF = re.compile(
+    r"no\s+existe|error|no\s+se\s+pudo|debe\s|inv[aá]lid|no\s+permitid|rechaz", re.IGNORECASE
+)
+#: Lo que sale de subir el PDF (`_subir_el_pdf`).
+CARGADO = "cargado"
+NO_LO_RECIBIO = "Horus no lo recibió"
+SIN_AVISO = "sin aviso de Horus"
+
+
+def _subir_el_pdf(page, celda, pdf: Path) -> tuple[str, list[str]]:
     """El PDF en «Archivo» del renglón. Solo en SU celda: nunca en la de otro.
 
-    Devuelve si Horus confirmó la carga. Si no la confirma, el robot sigue como antes,
-    pero deja escrito lo que decía Horus y lo que muestra la casilla."""
+    Devuelve qué pasó (CARGADO, NO_LO_RECIBIO o SIN_AVISO) y lo que dijo Horus. El que
+    llama decide si sigue."""
     from responder_glosas_fomag import _primer_visible
 
     if celda is None:
@@ -872,9 +909,13 @@ def _subir_el_pdf(page, celda, pdf: Path) -> bool:
         with page.expect_file_chooser(timeout=9000) as elegir:
             icono.click()
         elegir.value.set_files(str(pdf), timeout=20000)
-    cargado, avisos = _esperar_aviso(page, _AVISO_ADJUNTO, ESPERA_DEL_ADJUNTO_S, antes)
+    cargado, avisos = _esperar_aviso(
+        page, _AVISO_ADJUNTO, ESPERA_DEL_ADJUNTO_S, antes, para_si=_NO_RECIBIO_EL_PDF
+    )
     if cargado:
-        return True
+        return CARGADO, avisos
+    if any(_NO_RECIBIO_EL_PDF.search(a) for a in avisos):
+        return NO_LO_RECIBIO, avisos
     try:
         casilla = " ".join((celda.inner_text() or "").split())[:120]
     except Exception:  # noqa: BLE001
@@ -883,7 +924,7 @@ def _subir_el_pdf(page, celda, pdf: Path) -> bool:
         f"    no vi el aviso «Adjunto cargado». {lo_que_dijo(avisos)}"
         + (f" La casilla «Archivo» dice: «{casilla}»." if casilla else "")
     )
-    return False
+    return SIN_AVISO, avisos
 
 
 def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
@@ -895,16 +936,27 @@ def _guardar_el_renglon(page, fila, idx_guardar: int) -> None:
     while time.time() < fin and _primer_visible(page.locator(_AVISO_GUARDADA)) is not None:
         page.wait_for_timeout(300)
     celda = _celda(fila, idx_guardar)
-    boton = (
-        _primer_visible(celda.locator("button, [class*=check i], mat-icon, i, svg, a"))
-        if celda is not None
-        else None
+    if celda is None:
+        raise RuntimeError("No encontré el ✓ de Guardar del renglón.")
+    try:
+        html = str(celda.evaluate("(c) => c.outerHTML") or "")
+    except Exception:  # noqa: BLE001
+        html = ""
+    if _REINICIAR.search(html) and "check" not in html.lower():
+        raise RequierePersona(
+            "El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa», y el "
+            "robot no lo oprime nunca. Mírela en Horus."
+        )
+    boton = _primer_visible(celda.locator("[class*=check i]")) or _primer_visible(
+        celda.locator("button, mat-icon, i, svg, a")
     )
     if boton is None:
         raise RuntimeError("No encontré el ✓ de Guardar del renglón.")
     antes = tuple(lo_que_dice_horus(page))
     boton.click()
-    guardada, avisos = _esperar_aviso(page, _AVISO_GUARDADA, ESPERA_DEL_GUARDADO_S, antes)
+    guardada, avisos = _esperar_aviso(
+        page, _AVISO_GUARDADA, ESPERA_DEL_GUARDADO_S, antes, para_si=_NO_GUARDO
+    )
     if not guardada:
         raise RuntimeError(
             "Horus no dijo «Respuesta guardada con éxito» después del ✓. " + lo_que_dijo(avisos)
@@ -1019,14 +1071,29 @@ def radicar(page, fila: dict, avisar: Callable[[], None]) -> tuple[str, str]:
     try:
         for n, (h, m) in enumerate(pares, start=1):
             _llenar_renglon(page, form, h, m)
-            if not _subir_el_pdf(page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf):
-                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
             avisar()  # ← lo siguiente ya guarda en Horus
             try:
                 _guardar_el_renglon(page, form.filas[h.posicion], form.idx["guardar"])
             except Exception:
                 logger.warning(f"    después del ✓: {como_quedo_el_renglon(form, h)}")
                 raise
+            # 27-11-2026, la HUS0000580849. En el piloto (trabajo #51, 14:59) el robot subía
+            # el PDF antes del ✓, como en RATIFICADAS: Horus contestó «Aun no existe una
+            # respuesta!», volvió a pintar el renglón y se perdió lo escrito. Después Yesid
+            # la radicó con la grabadora abierta («que mire como lo hago yo paso a paso»), y
+            # lo que funcionó fue: el ✓ («Respuesta a glosa guardada con éxito!»), el PDF
+            # («Adjunto cargado con éxito!») y GUARDAR RESPUESTA. En PENDIENTES la respuesta
+            # nace con el ✓; en RATIFICADAS ya existe, y allá el PDF va antes.
+            subido, dijo = _subir_el_pdf(
+                page, _celda(form.filas[h.posicion], form.idx["archivo"]), pdf
+            )
+            if subido == NO_LO_RECIBIO:
+                raise RuntimeError(
+                    "Horus no recibió el PDF del renglón después del ✓, y no se oprimió "
+                    f"GUARDAR RESPUESTA. {lo_que_dijo(dijo)}"
+                )
+            if subido == SIN_AVISO:
+                _pantallazo(page, evidencias, f"FOMAG_{corta(factura)}_sin_adjunto")
             logger.info(
                 f"    renglón {n}/{len(pares)} guardado ({_que(h)}, {m['codigo_respuesta']})"
             )

@@ -48,16 +48,21 @@ lee del registro de Windows.
    con el motivo.
 4. En cada renglón pone:
 
-   | Casilla de Horus | Lo que pone el robot |
+   | Casilla de Horus, en este orden | Lo que pone el robot |
    |---|---|
    | Cod. rta1 | el código de respuesta del motor (RE9901, RE9602…) |
    | Detalle rta1 prestador (lápiz) | el escrito, igual al de «Copiar texto», sin los avisos internos |
    | Vr. inicial acepta prestador | lo aceptado: $ 0 (MG-25) |
    | Vr. inicial no acepta prestador | lo objetado menos lo aceptado |
-   | Archivo | el PDF radicable de la factura (`HUS0000580849.pdf`) |
-   | ✓ | guarda el renglón: tiene que salir «Respuesta guardada con éxito» |
+   | ✓ | guarda el renglón: sale «Respuesta a glosa guardada con éxito!», el renglón queda bloqueado y el ✓ pasa a ser «Reiniciar glosa», que el robot **nunca** oprime |
+   | Archivo | el PDF radicable de la factura (`HUS0000580849.pdf`), **después del ✓**: sale «Adjunto cargado con éxito!» |
 
-5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**.
+   El orden es el que hizo Yesid el 27-11-2026 con la grabadora abierta. Antes del ✓,
+   Horus no recibe el PDF («Aun no existe una respuesta!») y borra lo escrito en el
+   renglón: así se cayó el piloto (trabajo #51).
+5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**: sale
+   «Respuesta guardada con éxito.», Horus vuelve a la lista y la factura sale de
+   PENDIENTES.
 6. El motor deja la glosa **radicada**, con el pantallazo de prueba y el número de
    la cuenta en Horus (por ejemplo, FOMAG-17590465).
 
@@ -126,7 +131,10 @@ administrador) y una persona para el captcha.
 | «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | Volver a mandarlo y marcar la casilla. |
 | «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
 | «Se envió y no se pudo confirmar: …» (en la ventana, «⚠️ No se sabe si quedó») | El robot oprimió el ✓ y Horus no confirmó. Desde el 27-11-2026 el motivo trae lo que decía Horus y la ruta del pantallazo (`FOMAG_<factura>_fallo_….png`). La consola dice cómo quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron. | Mirar la factura en Horus y resolverla en «Radicar respuestas» → «Mire el portal»: «Sí quedó» o «No quedó». Nunca se reintenta sola. |
-| En la consola: «no vi el aviso «Adjunto cargado»» | Horus no confirmó el PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que decía Horus y lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
+| En la consola: «no vi el aviso «Adjunto cargado»» | Horus no dijo nada del PDF. El robot sigue, y deja `FOMAG_<factura>_sin_adjunto_….png` con lo que muestra la casilla «Archivo». | Mirar ese pantallazo. |
+| «Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR RESPUESTA» | El renglón quedó guardado, pero Horus dijo que no al PDF. La respuesta no salió. | Mirar Horus y resolverla en «Radicar respuestas». |
+| «El renglón ya está guardado en Horus: en vez del ✓ está «Reiniciar glosa»» | El robot llegó a un renglón ya guardado. No lo toca: oprimir «Reiniciar glosa» borraría la respuesta. | Mirar la factura en Horus. |
+| «Sí quedó» en una dudosa que radicó una persona | Desde el 27-11-2026 la glosa dice «lo verificó …», no «Radicada por el robot». Si ya se había marcado radicada con su GI, no se repite la carpeta. | Nada: queda como fue. |
 
 ## 6. Lo que todavía no hace (P-261)
 
