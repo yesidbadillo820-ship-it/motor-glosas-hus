@@ -94,6 +94,7 @@ def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
         "EL ESCRITO COPIA UNA FRASE QUE LA GLOSA MANDA ESCRIBIR",
         F.MARCA_CODIGO_DE_LA_ENTIDAD,
         F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+        F.MARCA_DESCUENTO_DE_FOMAG,
         F.MARCA_CODIGO_SIN_FUENTE,
     )
 
@@ -245,6 +246,7 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         codigo=codigo,
         filas_del_plan=[],
         correcciones=[],
+        eps=str(getattr(glosa, "eps", "") or ""),
     )
 
     # El veredicto, como lo saca el análisis: las marcas del dictamen y la revisión de

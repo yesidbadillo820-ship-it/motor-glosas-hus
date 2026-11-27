@@ -988,6 +988,31 @@ decida (mandamiento 9 de `CLAUDE.md`).
     Todo queda en un PR en borrador, con su batería.
   *(24-11-2026 · chat de ese día · `bitacora/2026-11-24_1633_…` y la bitácora de la
   noche)*
+- **G-62 · El arreglo de un escrito queda en el motor, no en el chat.** Yesid,
+  27-11-2026. Claude le había dado por el chat el texto corregido de la FOMAG
+  HUS0000580849, para pegarlo con «✍ Corregir a mano». Su respuesta: «pero volvemos a
+  caer en lo mismo la idea es que todos estos arreglos por entidad queden grabados en
+  u buen pr donde se corrija todo porque los gestores que van a trabajar como van a
+  saber que efectivamente el escrito esta mal ellos como yo confiamos en la IA en el
+  motor que duramos un año haciendo».
+  - → *Sin preguntar:* cuando Claude encuentra un escrito malo, el arreglo entra al
+    motor en el mismo PR: un freno, un dato o un texto del motor. Así el motor lo
+    escribe bien la próxima vez, o lo frena y dice por qué. El texto corregido para
+    pegar a mano es lo de menos: sirve para salir del paso, no reemplaza el arreglo.
+  - *Lo aplicó Claude el 27-11 (falta que lo confirme):*
+    - **los frenos de hoy antes de salir.** El LISTO guardado puede ser de los frenos
+      de otro día. Antes de que una respuesta salga a la entidad, por el robot o por
+      el correo, el escrito vuelve a pasar por los frenos de hoy, sin IA. Si no pasa,
+      no sale y queda NO LISTO en la Bandeja, con el motivo (`frenos_de_hoy`);
+    - **la herramienta que recalifica** lo que la Bandeja tiene LISTO y no ha salido
+      (`tools/recalificar_con_los_frenos_de_hoy.py`). Sin opciones solo lee; luego
+      `--piloto` y `--aplicar`;
+    - **la tarifa de FOMAG la escribe el motor** cuando la entidad no dice qué valor
+      reconoce (`tarifa_sin_valor_reconocido`), con el texto que pasó los frenos el
+      27-11;
+    - **el freno del descuento de FOMAG** (P-44, P-103).
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10442,6 +10467,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   −20 %, P-44) el motor no da por buena ninguna cuenta del −X % hasta que se
   decida cuál rige. *Mientras tanto:* así. *(20-10-2026 · décima revisión en
   contra · decide Yesid; es plata)*
+  → *27-11-2026 (FOMAG HUS0000580849; lo aplicó Claude, G-62):* el escrito de FOMAG
+  que afirma el −15 % o el −20 % ya queda NO LISTO, con el aviso
+  (`frenos_del_escrito.descuento_de_fomag_que_afirma`). Cuando se decida P-44, se cambia
+  `DESCUENTO_DE_FOMAG_DECIDIDO` y el freno da paso a la cuenta del que rija.
 - **P-104 · La cuenta del SMDLV en el escrito.** En el Holter el escrito puede
   decir «8,56 SMDLV × $58.375 = $500.000», pero 8,56 × 58.375 = $499.690. Los
   $500.000 son el valor oficial de la Res. 124/2026. ¿Se deja que el escrito

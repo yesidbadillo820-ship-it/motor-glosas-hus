@@ -334,6 +334,15 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
         if motivo:
             return motivo
 
+    # Escudo 15 (27-11-2026, FOMAG HUS0000580849) — el LISTO guardado puede ser de los
+    # frenos de otro día. El escrito vuelve a pasar por los de hoy, sin IA, y si no
+    # pasa no sale: queda NO LISTO en la Bandeja, con el motivo (`frenos_de_hoy`).
+    from app.services.frenos_de_hoy import motivo_para_no_enviar
+
+    motivo = motivo_para_no_enviar(db, glosa)
+    if motivo:
+        return motivo
+
     # Escudo 14 (27-11-2026, FOMAG) — donde el robot escribe la respuesta, cada
     # renglón tiene que llevar su texto y su código. Una factura contestada a
     # medias no se manda al portal: se dice cuál renglón falta.

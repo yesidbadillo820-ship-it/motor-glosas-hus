@@ -304,6 +304,13 @@ en EN_PORTAL_SIN_CONFIRMAR, como siempre: nunca se reintenta solo (§7).
 código. Una factura contestada a medias no entra a la cola, y el rechazo dice qué
 renglón falta.
 
+**El escudo 15 (todos los portales y el correo, G-62).** El LISTO guardado puede ser de
+los frenos de otro día. Pasó con el escrito de la HUS0000580849: calificado el 17-11, con
+los frenos de hoy salía NO LISTO. Antes de salir, el escrito vuelve a pasar por los
+frenos de hoy, sin IA (`frenos_de_hoy`): los mismos de «✍ Corregir a mano». Si no pasa,
+no entra a la cola y queda NO LISTO en la Bandeja, con el motivo. El envío por correo
+hace lo mismo.
+
 **La glosa contestada por conceptos (PN-82).** Su escrito está en sus conceptos, y el
 `dictamen` de la glosa del libro sigue siendo el letrero de la importación. Antes el
 libro no la ofrecía, y al mandarla decía «No tiene dictamen». En los portales que

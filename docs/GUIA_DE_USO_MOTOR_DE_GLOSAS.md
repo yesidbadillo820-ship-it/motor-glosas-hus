@@ -349,6 +349,12 @@ El detalle está en el capítulo 3.8.
 > **Regla de oro de los robots:** primero un piloto de una factura. Nada se envía sin
 > autorización, y lo que el robot hace queda con su evidencia.
 
+> **Desde el 27-11-2026, nada sale con un escrito que hoy no pase los frenos (G-62).**
+> Antes de que el robot radique o de que salga el correo, el motor vuelve a revisar el
+> escrito, sin IA. Si dice **«El escrito no pasa los frenos de hoy: …»**, la glosa
+> queda NO LISTO en la Bandeja con ese motivo. Corríjala con «✍ Corregir a mano» o
+> vuelva a analizarla.
+
 ### 2.7 La conciliación
 
 1. Abra **Conciliaciones**.
