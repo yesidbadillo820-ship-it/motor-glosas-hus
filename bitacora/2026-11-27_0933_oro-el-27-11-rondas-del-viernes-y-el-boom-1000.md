@@ -6,7 +6,8 @@ sintéticos («TAMBIEN E MIRADO EL MERCADO DE INDICES SINTETICOS BOOM CRASH QUE
 OPINAS DE ESO?») y pidió «sí, mida el Boom 1000 con datos». Como no se pudieron
 bajar los datos, dijo: «SI NO SE PUEDE SEGUIMOS CON EL ORO MEJOR». Al cerrar la
 primera ronda pidió «ahora cierre con otra estrategia», y se tomó como una ronda
-nueva hasta el cierre, con otra estrategia.
+nueva hasta el cierre, con otra estrategia. Durante esa ronda pidió varias veces
+«minuto a minuto», y a las 12:52 mandó una captura de TradingView con «asi se ve».
 
 **1. La noche después del feriado.** El oro reabrió a las 6 p. m. del 26 en
 3.565,70 y desde las 8 de la noche subió fuerte. A las 4 a. m. tocó 3.685,20,
@@ -67,15 +68,62 @@ Lo que pasó:
   0,98 USD por onza por día; desde 2020, el 45,6 % y −1,39 ± 1,27. Pierde
   incluso antes del spread (−1,15 y −0,94): seguir la tendencia de 1 minuto a
   esta hora va en contra del oro.
-- **El pronóstico y la señal** se congelan solos a las 10:00:03. Se califica a
-  la 1:00.
+- **El pronóstico y la señal** se congelaron solos a las 10:00:10, desde
+  3.636,80 y con una escala de 27,76 USD. A la 1:00, entre 3.624,11 y 3.652,16
+  con 50 %, y 51,7 % a «más arriba». El Supertrend arrancó comprando (su línea
+  estaba en 3.632,84).
+
+**6. Lo que pasó de 10:00 a 1:00.**
+
+- **A la 1:00: 3.648,07.** Quedó dentro de los tres rangos y 11,27 USD más
+  arriba de la partida, así que se cumplió «más arriba» (51,7 %).
+- **Lo más bajo, 3.615,88 a las 10:54; lo más alto, 3.649,35 a las 12:59.** De
+  los 180 minutos, el precio cerró 163 por debajo de la partida. En los últimos
+  seis subió 12,9 USD, con seis velas verdes seguidas (de 12:54 a 12:59).
+- **Niveles:** tocó 3.645 (72 %), 3.630 (72 %) y 3.620 (43 %). No tocó 3.655
+  (42 %, le faltaron 5,65 USD), 3.670 ni 3.605. Con ±5 USD tocó los dos lados
+  (61,9 %).
+- **Toques:** entre los niveles y ±5/10/15, el modelo esperaba unos 6,5 y hubo
+  8. Lo único que no tocó fue +15, por 2,45 USD. Tocó además −20 (36 %), por
+  0,92 USD. Se movió un poco más de lo esperado y terminó en el rango del 50 %.
+- **El Supertrend: 7 operaciones, −6,53 USD por onza antes del spread y −7,09
+  con él.** A las 11:30 iba en +1,40. Entre las 11:35 y las 12:54 cambió de lado
+  cinco veces, y en cada vuelta llegó tarde: compró a 3.637,59 cerca del
+  máximo de las 12:30 y vendió a 3.632,70 poco antes del mínimo de las 12:47.
+  La última compra (12:54) agarró la subida final (+11,06), pero no alcanzó a
+  reponer lo perdido.
+
+  | # | Lado | Entra | Sale | Hora | USD por onza |
+  |---|---|---|---|---|---|
+  | 1 | Compra | 3.636,80 | 3.632,14 | 10:02 | −4,66 |
+  | 2 | Venta | 3.632,14 | 3.629,24 | 11:35 | +2,91 |
+  | 3 | Compra | 3.629,24 | 3.630,09 | 12:03 | +0,86 |
+  | 4 | Venta | 3.630,09 | 3.637,59 | 12:27 | −7,49 |
+  | 5 | Compra | 3.637,59 | 3.632,70 | 12:44 | −4,89 |
+  | 6 | Venta | 3.632,70 | 3.637,02 | 12:54 | −4,32 |
+  | 7 | Compra | 3.637,02 | 3.648,07 | 1:00 | +11,06 |
+
+- **La historia, con la escala exacta de hoy (27,76 USD):** −1,67 ± 1,01 USD
+  por onza por día en 2009-2019 y −1,42 ± 1,31 desde 2020, con el 44,7 % y el
+  45,6 % de días ganadores. Las cifras de la sección 5 eran provisionales.
+  Hoy fue un día perdedor, como más de la mitad, y peor que el promedio.
+
+**7. Tickmill y Dukascopy hoy.** Con la captura de Yesid (12:52), en las velas
+de 10:27 y 10:28 Tickmill iba entre 0,20 y 0,29 USD por encima de Dukascopy, unos
+0,26. El jueves iba 0,09 por debajo. La diferencia cambia de un día para otro,
+pero cabe en el margen de empate (0,1 a 0,6 USD) y no cambió ninguna
+calificación. La captura muestra además dos líneas trazadas por Yesid, en
+3.645,14 y 3.619,20.
+
+**8. Correcciones que se le hicieron en el chat.**
+
+- El rango del 95 % de la ronda de 8:40 se cumplía el 94,5 % de las veces
+  desde 2020, no el 95,8 %. El 95,8 es el de la ventana de 10:00.
+- La historia del Supertrend desde 2020 pierde −1,42 USD por día. A las 12:53 se
+  le dijo −1,39, que era la cifra provisional.
 
 #### PENDIENTE
 
-- Calificar la ronda de 10:00 a 1:00 y el Supertrend.
-- **Una corrección en el chat:** a Yesid se le dijo que el rango del 95 % de la
-  ronda de 8:40 se cumplía el 95,8 % de las veces desde 2020. Es el 94,5 %; el
-  95,8 es el de la ventana de 10:00.
 - Confirmar con las velas a qué hora cierra hoy el oro.
 - Si Yesid consigue los ticks del Boom 1000 (con el script desde otra red, o
   exportados de MetaTrader 5), medirlos con `medir_boom.py`. Si la carpeta
