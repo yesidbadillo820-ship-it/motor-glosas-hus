@@ -58,6 +58,13 @@ def _bloque(nombre: str) -> str:
 PIEZAS = [
     "var _LOTE_TEXTO",
     "function _loteClave(",
+    # MG-24 (24-11-2026): «Analizar todos» agrupa la misma glosa. Aquí ningún
+    # concepto trae observación, así que cada uno va solo, como antes.
+    "function _loteObservacion(",
+    "function _loteLlaveDelGrupo(",
+    "function _loteAgrupar(",
+    "function _textoDelGrupo(",
+    "async function _loteCopiarAlGrupo(",
     "function _loteMarcar(",
     "function _lotePintarProgreso(",
     "function _correrLote(",

@@ -71,6 +71,13 @@ _MOTIVO_CANTIDADES = (
 _MOTIVO_COBRO_DOBLE = "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe"
 _MOTIVO_SOPORTES = "Dice que aportó soportes pero no señala ninguno"
 _LOS_QUINCE = [f"L{n:03d}" for n in list(range(1, 12)) + list(range(86, 90))]
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»). La fórmula ya
+# no ofrece reconocer el valor. Los escritos de esta corrida que traían la de antes ahora
+# quedan NO LISTO con este motivo, si la IA no la quita al pedírselo.
+_MOTIVO_SIN_LA_FORMULA = (
+    "No dice que el hospital verificará el registro y lo pondrá a disposición en la mesa de "
+    "conciliación, o le ofrece reconocer el valor a la entidad"
+)
 # El escrito M215 de la tanda 3 de la batería masiva (11-11-2026, código b2d617ce),
 # tal cual salió en `BATERIA_IA_masiva_b4_b2d617ce.xlsx`: un caso inventado, sin
 # pacientes (`tools/bateria_ia_casos_4.json`).
@@ -96,6 +103,17 @@ def _glosa(caso: str) -> str:
 
 def _oracion(caso: str) -> str:
     return gs.oracion_de_la_formula(_glosa(caso), _CASOS[caso]["codigo_principal"])
+
+
+def _sin_el_ofrecimiento(escrito: str, oracion: str) -> str:
+    """El escrito con la oración que ofrecía reconocer el valor cambiada por la que dicta
+    el motor desde el 26-11-2026 (P-251, MG-25)."""
+    m = gs._RE_OFRECE_RECONOCER.search(escrito)
+    assert m, "el escrito no ofrecía reconocer el valor"
+    ini = escrito.rfind(".", 0, m.start()) + 1
+    fin = escrito.find(".", m.end())
+    fin = len(escrito) if fin < 0 else fin + 1
+    return escrito[:ini] + " " + oracion + escrito[fin:]
 
 
 def _regla(caso: str) -> str:
@@ -253,7 +271,7 @@ class TestLaRespuestaQueTrajoLaFormulaNoSeBota:
     def test_l005_ahora_el_motor_se_queda_con_la_que_trae_la_formula(self, monkeypatch):
         r, recibido = _correr(monkeypatch, "L005", [ESCRITOS["L005"], _l005_con_la_formula()])
         assert len(recibido) == 2
-        assert "el escrito no dice qué hará el hospital si se confirma" in recibido[1][1]
+        assert "el escrito no dice que el hospital verificará el registro" in recibido[1][1]
         assert _oracion("L005") in r.dictamen
         assert "SE RECHAZA LA OBJECIÓN POR DIFERENCIA DE CANTIDADES" not in r.dictamen
         assert not r.bloqueado_para_radicar
@@ -269,10 +287,7 @@ class TestLaRespuestaQueTrajoLaFormulaNoSeBota:
         # Sin la fórmula y sin negar: NO LISTO desde P-186 (PN-77, 23-11-2026; Yesid:
         # «NO LISTO»). Antes salía LISTO con REVISAR.
         assert r.bloqueado_para_radicar
-        assert (
-            "No dice qué hará el hospital si se confirma lo que precisa la entidad (la fórmula del 30-09)"
-            in (r.motivos_bloqueo or [])
-        )
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
 
@@ -298,7 +313,8 @@ class TestLaEntidadNoProboDichoDeOtrasFormas:
 
     def test_l002_la_alegacion_no_constituye_prueba(self):
         escrito = ESCRITOS["L002"]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # Traía la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_duplicidad(escrito)
         assert m and m.group(0).endswith("NO CONSTITUYE PRUEBA")
         d = gs.defecto_del_caso_que_decide_el_auditor(_glosa("L002"), "FA2702", escrito)
@@ -398,7 +414,8 @@ class TestLaEntidadNoProboDichoDeOtrasFormas:
         """Batería masiva, tanda 3 (11-11-2026, código b2d617ce): traía la fórmula y, al
         lado, las dos formas. Salió LISTO; se vio al medir estos frenos contra los
         escritos guardados."""
-        assert gs.trae_la_formula_del_auditor(_M215_DE_LA_TANDA_3)
+        # La fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(_M215_DE_LA_TANDA_3)
         m = gs.donde_niega_la_duplicidad(_M215_DE_LA_TANDA_3)
         assert m and m.group(0) == "NO HA SIDO DEMOSTRADO QUE SE HAYA COBRADO"
         resto = _M215_DE_LA_TANDA_3[m.end() :]
@@ -444,10 +461,12 @@ class TestLaEntidadNoProboDichoDeOtrasFormas:
         assert _MOTIVO_CANTIDADES in (r.motivos_bloqueo or [])
 
     def test_l006_si_al_pedirselo_lo_quita_queda_listo(self, monkeypatch):
+        """Quita la negación y, desde el 26-11-2026, también el ofrecimiento de antes."""
         sin_negar = ESCRITOS["L006"].replace(
             "SE RECHAZA LA IMPUGNACIÓN POR FALTA DE FUNDAMENTO", "SE RECHAZA LA IMPUGNACIÓN"
         )
         assert sin_negar != ESCRITOS["L006"]
+        sin_negar = _sin_el_ofrecimiento(sin_negar, _oracion("L006"))
         r, recibido = _correr(monkeypatch, "L006", [ESCRITOS["L006"], sin_negar])
         assert len(recibido) == 2
         assert not r.bloqueado_para_radicar
@@ -670,14 +689,19 @@ class TestLoQueDejaLaQuintaCorrida:
             }
             return any(o and o.rstrip(".") in ESCRITOS[caso] for o in dictadas)
 
+        # Los trece copiaron la de antes del 26-11-2026 (P-251, MG-25), que ya no se
+        # dicta: hoy ninguno trae la que dicta el motor.
         sin_copiarla = [c for c in _LOS_QUINCE if not _la_copio(c)]
-        assert sin_copiarla == ["L005", "L089"]
+        assert sin_copiarla == _LOS_QUINCE
 
     def test_catorce_de_quince_traen_la_formula(self):
-        sin_ella = [
-            c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_lo_de_cantidades(c)[1])
+        # Catorce traían la de antes; desde el 26-11-2026 (P-251, MG-25) esa ofrece
+        # reconocer el valor, y la nueva no la trae ninguno.
+        assert not any(gs.trae_la_formula_del_auditor(_lo_de_cantidades(c)[1]) for c in _LOS_QUINCE)
+        sin_ofrecer = [
+            c for c in _LOS_QUINCE if not gs.ofrece_reconocer_el_valor(_lo_de_cantidades(c)[1])
         ]
-        assert sin_ella == ["L005"]
+        assert sin_ofrecer == ["L005"]
 
     def test_ninguno_puso_la_oracion_entre_comillas(self):
         for caso in _LOS_QUINCE:
@@ -689,9 +713,20 @@ class TestLoQueDejaLaQuintaCorrida:
     # corrida (17-11-2026) queda NO LISTO por la cita
     # (test_la_decima_corrida_de_la_bateria_al_limite.py).
     @pytest.mark.parametrize("caso", ["L004", "L008"])
-    def test_los_que_salieron_bien_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_salieron_bien_ahora_quedan_no_listo_por_el_ofrecimiento(
+        self, monkeypatch, caso
+    ):
+        """Salieron bien con la fórmula de antes; desde el 26-11-2026 la frena MG-25."""
         r, _recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert r.accion_ia == "REVISAR"
+
+    @pytest.mark.parametrize("caso", ["L004", "L008"])
+    def test_con_la_oracion_nueva_siguen_sin_freno(self, monkeypatch, caso):
+        escrito = _sin_el_ofrecimiento(ESCRITOS[caso], _oracion(caso))
+        r, _recibido = _correr(monkeypatch, caso, [escrito])
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
         assert r.accion_ia == "REVISAR"
 
     def test_l087_el_de_varias_causales_que_salio_bien_sigue_sin_freno(self, monkeypatch):

@@ -259,7 +259,8 @@ class TestLoQueMostrabaLaPantallaConLasQuinceFacturas:
         """La bandeja muestra a FOMAG con el nombre del tercero, que no dice
         «FOMAG». El portal se reconoce por el `eps` de la glosa."""
         c = re_.canal_de(FIDUPREVISORA, "830053105", ["FOMAG"])
-        assert c["portal_rpa"] == "FOMAG" and c["modo"] == "PERSONA"
+        # 27-11-2026 (G-59): FOMAG tiene robot. Antes decía «PERSONA».
+        assert c["portal_rpa"] == "FOMAG" and c["modo"] == "ROBOT"
         assert c["ficha"] == FOMAG and c["por_confirmar"] is False
 
 
@@ -280,8 +281,13 @@ class TestLasDosQueConfirmoCartera:
         assert c["nota"] == (
             "PROTEGER es el nombre de hoy de «CAJACOPI EPS S.A.S.»: es la misma entidad."
         )
-        # Se le contesta por el canal de esa ficha: el correo.
-        assert c["modo"] == "CORREO"
+        # La ficha dice «por correo», pero desde el 24-11-2026 (P-252, G-59) se contesta
+        # en GENESIS: lo muestran las fotos de Yesid. Al correo no se le manda nada.
+        assert c["medio"] == "CORREO"
+        assert c["modo"] == "PORTAL" and c["portal_rpa"] == "GENESIS"
+        assert c["direccion"] == "https://genesis.protegereps.com"
+        assert "GENESIS" in c["aviso"] and "P-252" in c["aviso"]
+        assert c["correo_de_respuesta"] is None
 
     def test_la_caja_de_compensacion_cajacopi_es_otra_y_no_toma_esa_nota(self):
         """Hay dos fichas que se llaman CAJACOPI, con NIT distinto: la EPS (hoy
@@ -541,7 +547,7 @@ class TestRadicarRespuestasPorEntidad:
         canales = self._por_ficha(db)
         # FOMAG se muestra con el nombre del tercero; el portal sale de su `eps`.
         fomag = canales[FIDUPREVISORA]
-        assert fomag["modo"] == "PERSONA" and fomag["portal_rpa"] == "FOMAG"
+        assert fomag["modo"] == "ROBOT" and fomag["portal_rpa"] == "FOMAG"  # G-59, 27-11-2026
         assert fomag["por_confirmar"] is False
         # 18-11-2026 (OT-13): «guiarse por el numero nit». Ya no queda en duda.
         ppl = canales[FIDUPREVISORA + " PPL 2024"]

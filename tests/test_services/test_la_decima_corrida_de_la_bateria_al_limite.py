@@ -42,7 +42,10 @@ from app.services import cobro_doble_y_cantidades as cdc
 from app.services.citation_verifier import verificar_citas
 from app.services.palabras_mal_escritas import corregir_palabras_mal_escritas
 from tests.test_services.escritos_de_la_bateria_al_limite_10 import ESCRITOS
-from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import _correr
+from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import (
+    _MOTIVO_SIN_LA_FORMULA,
+    _correr,
+)
 from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import _secciones
 
 # Lo que salió en el PC (columna «NO LISTO» de la hoja Detalle).
@@ -63,6 +66,16 @@ _NO_LISTO_EN_EL_PC = {
     "L088": True,
     "L089": True,
     "L099": False,
+}
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»). Los que
+# traían la fórmula de antes, que ofrece reconocer el valor: desde ese día quedan NO LISTO
+# aunque en el PC hayan salido LISTO.
+_OFRECEN_RECONOCER = {
+    "L001", "L002", "L003", "L004", "L005", "L007", "L008",
+    "L009", "L010", "L011", "L086", "L087", "L088",
+}  # fmt: skip
+_NO_LISTO_DESDE_EL_26_11 = {
+    caso: no_listo or caso in _OFRECEN_RECONOCER for caso, no_listo in _NO_LISTO_EN_EL_PC.items()
 }
 # Los que ahora quedan NO LISTO por lo que le atribuyen a la 2284.
 _POR_LA_2284 = {
@@ -172,11 +185,14 @@ class TestLoQueLa2284NoDice:
 class TestDePuntaAPunta:
     @pytest.mark.parametrize("caso", sorted(_NO_LISTO_EN_EL_PC))
     def test_sin_el_dato_sale_lo_mismo_que_en_el_pc(self, monkeypatch, caso):
-        """El arnés reproduce el PC: sin el dato nuevo, los 16 salen como salieron."""
+        """El arnés reproduce el PC: sin el dato nuevo, los 16 salen como salieron. Salvo
+        los que ofrecían reconocer el valor: desde el 26-11-2026 quedan NO LISTO (MG-25)."""
         mat = nc._TODAS_LAS_NORMAS["RESOLUCION 2284 DE 2023"]["materias_verificadas"]
         monkeypatch.setitem(mat, "no_dice", [])
         r, _recibido = _de_punta_a_punta(monkeypatch, caso)
-        assert r.bloqueado_para_radicar == _NO_LISTO_EN_EL_PC[caso]
+        assert r.bloqueado_para_radicar == _NO_LISTO_DESDE_EL_26_11[caso]
+        if caso in _OFRECEN_RECONOCER and not _NO_LISTO_EN_EL_PC[caso]:
+            assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
 
     @pytest.mark.parametrize("caso", sorted(_POR_LA_2284))
     def test_con_el_dato_quedan_no_listo_por_la_cita(self, monkeypatch, caso):
@@ -186,8 +202,9 @@ class TestDePuntaAPunta:
 
     @pytest.mark.parametrize("caso", sorted(c for c in _NO_LISTO_EN_EL_PC if c not in _POR_LA_2284))
     def test_los_demas_salen_como_en_el_pc(self, monkeypatch, caso):
+        """Salvo los que ofrecían reconocer el valor (26-11-2026, MG-25)."""
         r, _recibido = _de_punta_a_punta(monkeypatch, caso)
-        assert r.bloqueado_para_radicar == _NO_LISTO_EN_EL_PC[caso]
+        assert r.bloqueado_para_radicar == _NO_LISTO_DESDE_EL_26_11[caso]
 
 
 # ═══════════════════════════════════════════════════════════════════════

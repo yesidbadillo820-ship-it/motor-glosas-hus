@@ -107,12 +107,23 @@ en el historial.
 
 ### 3.0 Login (una sola vez)
 
-`GET` a `https://auditool25.tool.com.co/gamexamplelogin.aspx` →
-escribe usuario y password → Enter (si no submitea, click en el botón;
-si sigue disabled, fuerza submit por JS).
+`GET` a la página de entrada del portal (`gamexamplelogin.aspx`). El robot
+escribe el usuario y la clave y oprime Enter. Si a los 20 segundos sigue en la
+entrada, oprime «Ingresar»: el botón `BTNENTER`, que en los dos portales es un
+`<input type="button">`.
 
-Espera el menú lateral con `Procesos` como señal de éxito. La sesión queda
-abierta para todas las facturas del lote.
+La señal de que entró es `index.aspx` o el menú lateral con `Procesos`. La sesión
+queda abierta para todas las facturas del lote.
+
+Si no entra, el robot no sube nada y lo dice: deja cada nota en `SIN_INTENTAR`
+con el porqué, con lo que mostró el portal, y un pantallazo en
+`debug_screenshots\` (`*_no_entro.png`). Termina con código 2.
+
+Hasta el 24-11-2026 esperaba 3 segundos, buscaba un `<button>` «Ingresar»
+que no existe y al final enviaba el formulario por JS, que en GeneXus no entra.
+En el SIMED no se notaba, porque el Enter entraba rápido. En el primer piloto
+de la Armada, más lenta, el robot se rindió con un error largo de Python, y
+Yesid entró a mano con la misma clave.
 
 ### 3.1 PASADA 1 — Filtrar + Editor + NC + Subir soportes
 
@@ -292,6 +303,67 @@ py tools\cargar_soportes_simed.py ^
 Sin `--con-cabeza` corre headless = más rápido.
 
 ---
+
+### El portal de la Armada (`--portal armada`, desde el 24-11-2026)
+
+Yesid pidió subir la nota 277775 del Hospital Naval de Cartagena (acta 920) a
+`armada.tool.com.co`. Es el mismo programa del SIMED, de AUDITOOL. El 24-11-2026
+se comprobó así, sin entrar:
+
+- las dos páginas de entrada (`gamexamplelogin.aspx`) son iguales, campo por
+  campo, y fueron compiladas el mismo 14-10-2026;
+- las pantallas que usa el robot (`glosasfacturaconww.aspx` y
+  `glosasfacturaww.aspx`) existen con el mismo nombre en los dos portales.
+
+Por eso es el mismo robot, con `--portal armada`:
+
+- **La clave.** El usuario y la clave salen de `ARMADA_USER` y
+  `ARMADA_PASSWORD`. Si no están, el robot los pregunta al arrancar: la clave no
+  se ve al escribirla y no queda guardada en ningún archivo. Nunca se escribe en
+  el comando.
+- **La carpeta de la nota** se arma igual que en el Dispensario, con
+  `notas_acta_dispensario.py --desde-los-pdf`. Hay que agregar
+  `--tercero 901541021`, el tercero del Hospital Naval en el DGH; sin eso, el bot
+  la deja por fuera porque no es del Dispensario.
+
+Los comandos, en sesión normal y sin administrador:
+
+```cmd
+cd C:\motor-glosas\repo
+py tools\notas_acta_dispensario.py --desde-los-pdf --numero-acta 920 --tercero 901541021 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+py tools\cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" --solo 338135 --con-cabeza --reporte "<carpeta>\reporte_carga_armada.csv" --evidencias-dir "<carpeta>\EVIDENCIA"
+```
+
+El primer cargue en la Armada es un piloto de una nota, con `--con-cabeza`. Si
+el portal de la Armada tiene alguna pantalla distinta, el robot para y deja en
+`debug_screenshots\` el pantallazo y la lista de campos, que es lo que hace
+falta para ajustarlo.
+
+**El piloto del 26-11-2026.** El robot entró, encontró la HUS551353, escribió la
+nota 338135 en «Nota Credito Conciliacion» y la guardó. El botón verde contestó
+«pendiente por cargar soportes obligatorios correspondientes a la NC. CUV, NC,
+XML»: no subió ningún soporte.
+
+- La Armada todavía tiene la página de antes de «Facturas Conciliadas», la de un
+  solo campo. El SIMED del Dispensario la cambió por la tabla el 09-11.
+- En esa página el robot metía los tres soportes en la ventanita y confirmaba
+  sin pulsar «Iniciar subida», así que los tres se quedaban en cola. Antes
+  esperaba 25 s el nombre «NC_338135_», que las carpetas con el NCDGH no
+  traen.
+- Ahora la página de un solo campo sube igual que la tabla:
+  - pulsa «Iniciar subida» y espera los tres «Activo»;
+  - al confirmar, mira si sale el «RESULTADO DE ERRORES». Si sale, para con
+    `SOPORTE_RECHAZADO`.
+
+Queda una duda que solo contesta el portal: en esa página, ¿basta el número solo
+(338135), como en las actas 858 y 869 del SIMED, o va el completo (NCDGH338135),
+como en la tabla y en la respuesta de glosa? El robot escribe el número solo.
+Si al subir el CUV el portal dice que el número «no corresponde con el
+reportado ante el Ministerio», hay que cambiarlo.
+
+**El aviso de la clave.** Si falta uno de los dos datos, el robot dice cuál: el
+usuario o la clave. El 26-11 decía «No encontré guardados el usuario y la
+clave» con la clave guardada, y parecía que no la iba a usar.
 
 ## 7) Soportes y evidencia de cada decisión
 

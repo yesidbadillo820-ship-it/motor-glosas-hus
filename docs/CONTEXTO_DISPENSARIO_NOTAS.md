@@ -23,6 +23,10 @@
 - DMBUG usa el portal **SIMED** en `auditool25.tool.com.co`.
 - **ESTO ES PARA DISPENSARIO MEDICO, NO PARA COOSALUD.** COOSALUD usa
   `vco.ctamedicas.com` (otra guía aparte).
+- **La Armada usa el mismo programa en otro portal**, `armada.tool.com.co`
+  (24-11-2026, Hospital Naval de Cartagena). Es el mismo robot con
+  `--portal armada`, y su carpeta se arma con `--tercero 901541021`. Lo explica
+  `tools/README_cargar_soportes_simed.md`, en «El portal de la Armada».
 - En este flujo subimos **notas crédito** (NC) con sus 3 archivos:
   PDF + XML + CUV (JSON del MinSalud).
 
@@ -396,7 +400,11 @@ Lo que hace el robot desde ese día:
   quedan subidos, da Confirmar a la ventanita y mira si sale el «RESULTADO DE
   ERRORES»; si sale, para esa nota con `SOPORTE_RECHAZADO` (antes seguía, la
   guardaba sin CUV y el botón verde decía «Pendiente soportes obligatorios»);
-- si una factura todavía muestra la página de antes, usa el campo único;
+- si una factura todavía muestra la página de antes, usa el campo único. Desde
+  el 26-11-2026 sube los soportes igual que en la tabla: con «Iniciar subida»,
+  esperando los tres «Activo» y mirando el «RESULTADO DE ERRORES» al
+  confirmar. Antes confirmaba con los tres en cola, y así salió la nota 338135
+  en el portal de la Armada, que todavía tiene esa página;
 - **una nota ya guardada no es una casilla** (23-11-2026, HUS456714): el
   SIMED la pinta como texto en su renglón («x NCDGH338198», la x es para
   borrarla) y esconde su casilla. El robot lee también las casillas
@@ -505,10 +513,13 @@ escribe: ya no están.
 - **Validar CUV ANTES de cargar.** Si `ResultState:false`, el portal acepta
   el upload pero la NC queda inválida. Hay que esperar a que SISTEMAS arregle
   el RIPS y MinSalud emita un nuevo CUV con `ResultState:true`.
-- **Síntoma "Subida lista (después de 1s)"** en el log de la pasada 1: si
-  aparece tan rápido es sospechoso, puede indicar que los archivos no se
-  subieron y solo se detectó texto residual del iframe. Verificar manualmente
-  o re-correr `--solo <NE>` con `--con-cabeza`.
+- **Síntoma «No quedaron «Activo»»** en el log de la pasada 1: los soportes
+  no subieron, porque siguen en cola o porque el portal no los aceptó. El log
+  copia lo que decía la ventanita. Verificar manualmente o re-correr
+  `--solo <NE>` con `--con-cabeza`. Desde el 26-11-2026 las tres páginas solo
+  dan por subido lo que sale «Activo», así que «Subida lista: los 3 «Activo»
+  (después de 1s)» ya no es sospechoso. El «Subida lista (después de 1s)» de
+  antes sí lo era: bastaba ver el nombre, aunque estuviera en cola.
 
 ## 7) Estado actual del lote V2 (al cerrar el chat anterior)
 

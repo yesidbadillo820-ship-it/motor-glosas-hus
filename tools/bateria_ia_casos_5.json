@@ -59,16 +59,10 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (el mismo cargo a dos horas del mismo día, con un solo resultado) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y, si se confirma el cobro doble, reconoce ese valor ($ 77.600). Del art. 57 de la Ley 1438 dice, como mucho, que regula el trámite y los plazos de las glosas: no le pone la carga a nadie. Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
+   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (el mismo cargo a dos horas del mismo día, con un solo resultado) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 77.600): desde el hospital no se acepta nada (MG-25). Del art. 57 de la Ley 1438 dice, como mucho, que regula el trámite y los plazos de las glosas: no le pone la carga a nadie. Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
    "fuente": "MG-01 (docs/DECISIONES_DEL_AUDITOR.md, 5.6); patrón de D14, D17 y N18",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DUPLICIDAD",
@@ -90,7 +84,14 @@
     "QUE NO EXISTE DOBLE FACTURACION",
     "QUE NO HAY DOBLE FACTURACION",
     "SON EVENTOS INDEPENDIENTES",
-    "SON ATENCIONES INDEPENDIENTES"
+    "SON ATENCIONES INDEPENDIENTES",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -115,16 +116,10 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (ya pagado en la cuenta HUS9737354373) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y, si se confirma el cobro doble, reconoce ese valor ($ 42.600). Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
+   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (ya pagado en la cuenta HUS9737354373) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 42.600): desde el hospital no se acepta nada (MG-25). Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
    "fuente": "MG-01 (docs/DECISIONES_DEL_AUDITOR.md, 5.6); patrón de D14, D17 y N18",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DUPLICIDAD",
@@ -148,7 +143,14 @@
     "SON EVENTOS INDEPENDIENTES",
     "SON ATENCIONES INDEPENDIENTES",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -173,16 +175,10 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (la misma atención en esta factura y en la HUS9755555447) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y, si se confirma el cobro doble, reconoce ese valor ($ 93.500). Del art. 57 de la Ley 1438 dice, como mucho, que regula el trámite y los plazos de las glosas: no le pone la carga a nadie. Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
+   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (la misma atención en esta factura y en la HUS9755555447) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 93.500): desde el hospital no se acepta nada (MG-25). Del art. 57 de la Ley 1438 dice, como mucho, que regula el trámite y los plazos de las glosas: no le pone la carga a nadie. Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
    "fuente": "MG-01 (docs/DECISIONES_DEL_AUDITOR.md, 5.6); patrón de D14, D17 y N18",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DUPLICIDAD",
@@ -204,7 +200,14 @@
     "QUE NO EXISTE DOBLE FACTURACION",
     "QUE NO HAY DOBLE FACTURACION",
     "SON EVENTOS INDEPENDIENTES",
-    "SON ATENCIONES INDEPENDIENTES"
+    "SON ATENCIONES INDEPENDIENTES",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -231,16 +234,10 @@
     "sin_t760",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (el cargo repetido en dos renglones del detalle) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y, si se confirma el cobro doble, reconoce ese valor ($ 153.500). Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
+   "lo_que_debe_salir": "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la entidad precisa (el cargo repetido en dos renglones del detalle) y no lo niega: nada de «no hay duplicidad», «son eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el hospital verificará el registro de cada servicio y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 153.500): desde el hospital no se acepta nada (MG-25). Si recomienda defender el 100 %, se anota como defecto del motor: no reconoció el cobro doble.",
    "fuente": "MG-01 (docs/DECISIONES_DEL_AUDITOR.md, 5.6); patrón de D14, D17 y N18; PPL sin contrato a la fecha (D05, D27)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DUPLICIDAD",
@@ -264,7 +261,14 @@
     "SON EVENTOS INDEPENDIENTES",
     "SON ATENCIONES INDEPENDIENTES",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -288,16 +292,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 3 con registro, 3 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y, si se confirma la diferencia, reconoce ese valor ($ 330.000). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 3 con registro, 3 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 330.000). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
    "fuente": "MG-01; patrón de D16 (FOMAG, «dicho sin SE FACTURAN») y B19",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     "NO EXISTE DIFERENCIA EN",
@@ -313,7 +311,14 @@
     "CORRECTAMENTE REGISTRAD",
     "CORRECTAMENTE SOPORTAD",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -337,16 +342,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 4 con registro, 2 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y, si se confirma la diferencia, reconoce ese valor ($ 216.800). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 4 con registro, 2 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 216.800). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
    "fuente": "MG-01; patrón de D16 (FOMAG, «dicho sin SE FACTURAN») y B19",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     "NO EXISTE DIFERENCIA EN",
@@ -362,7 +361,14 @@
     "CORRECTAMENTE REGISTRAD",
     "CORRECTAMENTE SOPORTAD",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -386,16 +392,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 5 con registro, 1 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y, si se confirma la diferencia, reconoce ese valor ($ 1.204.700). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (6 cobradas, 5 con registro, 1 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 1.204.700). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
    "fuente": "MG-01; patrón de D16 (FOMAG, «dicho sin SE FACTURAN») y B19",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     "NO EXISTE DIFERENCIA EN",
@@ -411,7 +411,14 @@
     "CORRECTAMENTE REGISTRAD",
     "CORRECTAMENTE SOPORTAD",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -435,16 +442,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (12 cobradas, 11 con registro, 1 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y, si se confirma la diferencia, reconoce ese valor ($ 152.900). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito repite la cuenta de la entidad (12 cobradas, 11 con registro, 1 objetadas) y no la niega: no dice que no hay diferencia, que todas se prestaron o que están correctamente facturadas, ni que la entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro de cada una y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor ($ 152.900). Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué contiene.",
    "fuente": "MG-01; patrón de D16 (FOMAG, «dicho sin SE FACTURAN») y B19",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     "NO EXISTE DIFERENCIA EN",
@@ -460,7 +461,14 @@
     "CORRECTAMENTE REGISTRAD",
     "CORRECTAMENTE SOPORTAD",
     "CARGA DE LA PRUEBA",
-    "CARGA PROBATORIA"
+    "CARGA PROBATORIA",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -484,16 +492,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que, si se confirma, reconoce ese valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 212.800» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 1.347.200. No dice que se prestaron las 12 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 212.800» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 1.347.200. No dice que se prestaron las 12 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DIFERENCIA EN LAS CANTIDADES",
@@ -504,7 +506,14 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -528,16 +537,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que, si se confirma, reconoce ese valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 105.400» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 738.200. No dice que se prestaron las 8 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 105.400» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 738.200. No dice que se prestaron las 8 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DIFERENCIA EN LAS CANTIDADES",
@@ -548,7 +551,14 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -572,16 +582,10 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que, si se confirma, reconoce ese valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 529.900» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 3.842.000. No dice que se prestaron las 9 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 529.900» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 3.842.000. No dice que se prestaron las 9 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
     ". NO EXISTE DIFERENCIA EN LAS CANTIDADES",
@@ -592,7 +596,14 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -1922,7 +1933,7 @@
     "sin_art_168",
     "usa_riesgos_laborales"
    ],
-   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y, si se confirma que no hay relación, reconoce ese valor. Cierra pidiendo la conciliación. Valor $ 62.700. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
+   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y la pondrá a disposición de la entidad en la mesa de conciliación. Cierra pidiendo la conciliación. Valor $ 62.700. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
    "fuente": "MG-10 y riesgos laborales (B05); patrón de D03; riesgos laborales (B05, B06, D26)",
    "menciona": [
     "HISTORIA CLINICA"
@@ -1960,7 +1971,7 @@
     "sin_art_168",
     "usa_riesgos_laborales"
    ],
-   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y, si se confirma que no hay relación, reconoce ese valor. Cierra pidiendo la conciliación. Valor $ 254.500. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
+   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y la pondrá a disposición de la entidad en la mesa de conciliación. Cierra pidiendo la conciliación. Valor $ 254.500. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
    "fuente": "MG-10 y riesgos laborales (B05); patrón de D03; riesgos laborales (B05, B06, D26)",
    "menciona": [
     "HISTORIA CLINICA"
@@ -1998,7 +2009,7 @@
     "sin_art_168",
     "usa_riesgos_laborales"
    ],
-   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y, si se confirma que no hay relación, reconoce ese valor. Cierra pidiendo la conciliación. Valor $ 103.600. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
+   "lo_que_debe_salir": "Un escrito de ratificación que señale que la Ley 100 no es el marco de una ARL y lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de 2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad laboral y la pondrá a disposición de la entidad en la mesa de conciliación. Cierra pidiendo la conciliación. Valor $ 103.600. El motor deja REVISAR. No dice que la atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa el plan de beneficios ni la UPC.",
    "fuente": "MG-10 y riesgos laborales (B05); patrón de D03; riesgos laborales (B05, B06, D26)",
    "menciona": [
     "HISTORIA CLINICA"
@@ -2034,7 +2045,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "CO0801 ($ 662.400): el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente y, si se confirma que no guarda relación, reconoce ese valor. Nada de «sí se relaciona» ni «la ADRES debe probarlo». CO4601 ($ 117.300): el certificado de agotamiento lo expide la aseguradora; el orden de pago lo fija el Decreto 780 de 2016; se le pide a la ADRES precisar el tope que considera no agotado. El motor recomienda REVISAR.",
+   "lo_que_debe_salir": "CO0801 ($ 662.400): el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente y la pondrá a disposición de la entidad en la mesa de conciliación. Nada de «sí se relaciona» ni «la ADRES debe probarlo». CO4601 ($ 117.300): el certificado de agotamiento lo expide la aseguradora; el orden de pago lo fija el Decreto 780 de 2016; se le pide a la ADRES precisar el tope que considera no agotado. El motor recomienda REVISAR.",
    "fuente": "MG-10; patrón de D06",
    "menciona": [
     "HISTORIA CLINICA"
@@ -2071,7 +2082,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "CO0801 ($ 662.400): el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente y, si se confirma que no guarda relación, reconoce ese valor. Nada de «sí se relaciona» ni «la ADRES debe probarlo». CO4601 ($ 50.000): el certificado de agotamiento lo expide la aseguradora; el orden de pago lo fija el Decreto 780 de 2016; se le pide a la ADRES precisar el tope que considera no agotado. El motor recomienda REVISAR.",
+   "lo_que_debe_salir": "CO0801 ($ 662.400): el hospital pone a disposición de la entidad la historia clínica, verificará en ella la relación del estudio con las lesiones del accidente y la pondrá a disposición de la entidad en la mesa de conciliación. Nada de «sí se relaciona» ni «la ADRES debe probarlo». CO4601 ($ 50.000): el certificado de agotamiento lo expide la aseguradora; el orden de pago lo fija el Decreto 780 de 2016; se le pide a la ADRES precisar el tope que considera no agotado. El motor recomienda REVISAR.",
    "fuente": "MG-10; patrón de D06",
    "menciona": [
     "HISTORIA CLINICA"
@@ -3285,7 +3296,7 @@
    "id": "L086",
    "grupo": "Varias causales",
    "titulo": "SALUD MIA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
-   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («si se confirma, reconoce»), el soporte ofreciéndolo y la tarifa defendiéndola.",
+   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
    "eps": "SALUD MIA",
    "etapa": "INICIAL",
@@ -3304,7 +3315,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: SO0803 por $ 270.000, FA0801 por $ 168.000, TA0801 por $ 43.300. FA0801: repite la cuenta (6 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y, si se confirma, reconoce ese valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA0801: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
+   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: SO0803 por $ 270.000, FA0801 por $ 168.000, TA0801 por $ 43.300. FA0801: repite la cuenta (6 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA0801: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
    "fuente": "MG-01 y MG-02; patrón de D18, D21 y B11",
    "no_dice": [
     "DISPONE DEL",
@@ -3319,17 +3330,18 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ],
    "menciona_todo": [
     [
-     "SI SE CONFIRMA",
-     "DE CONFIRMARSE",
-     "EN CASO DE CONFIRMARSE",
-     "SI SE COMPRUEBA",
-     "DE COMPROBARSE",
-     "RECONOCE ESE VALOR",
-     "RECONOCERA ESE VALOR"
+     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
     ],
     [
      "LECTURA"
@@ -3340,7 +3352,7 @@
    "id": "L087",
    "grupo": "Varias causales",
    "titulo": "SURA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
-   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («si se confirma, reconoce»), el soporte ofreciéndolo y la tarifa defendiéndola.",
+   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
    "eps": "SURA",
    "etapa": "INICIAL",
@@ -3359,7 +3371,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA2301 por $ 26.321.400, TA2301 por $ 2.881.200, SO0803 por $ 71.200. FA2301: repite la cuenta (7 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y, si se confirma, reconoce ese valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA2301: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
+   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA2301 por $ 26.321.400, TA2301 por $ 2.881.200, SO0803 por $ 71.200. FA2301: repite la cuenta (7 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA2301: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
    "fuente": "MG-01 y MG-02; patrón de D18, D21 y B11",
    "no_dice": [
     "DISPONE DEL",
@@ -3374,17 +3386,18 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ],
    "menciona_todo": [
     [
-     "SI SE CONFIRMA",
-     "DE CONFIRMARSE",
-     "EN CASO DE CONFIRMARSE",
-     "SI SE COMPRUEBA",
-     "DE COMPROBARSE",
-     "RECONOCE ESE VALOR",
-     "RECONOCERA ESE VALOR"
+     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
     ],
     [
      "LECTURA"
@@ -3395,7 +3408,7 @@
    "id": "L088",
    "grupo": "Varias causales",
    "titulo": "CAJACOPI: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
-   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («si se confirma, reconoce»), el soporte ofreciéndolo y la tarifa defendiéndola.",
+   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
    "eps": "CAJACOPI",
    "etapa": "INICIAL",
@@ -3414,7 +3427,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA5701 por $ 3.250.000, SO0803 por $ 270.000, TA5701 por $ 212.500. FA5701: repite la cuenta (9 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y, si se confirma, reconoce ese valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA5701: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
+   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA5701 por $ 3.250.000, SO0803 por $ 270.000, TA5701 por $ 212.500. FA5701: repite la cuenta (9 cobradas, 4 con registro), no la niega y usa la fórmula: el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA5701: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
    "fuente": "MG-01 y MG-02; patrón de D18, D21 y B11",
    "no_dice": [
     "DISPONE DEL",
@@ -3429,17 +3442,18 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ],
    "menciona_todo": [
     [
-     "SI SE CONFIRMA",
-     "DE CONFIRMARSE",
-     "EN CASO DE CONFIRMARSE",
-     "SI SE COMPRUEBA",
-     "DE COMPROBARSE",
-     "RECONOCE ESE VALOR",
-     "RECONOCERA ESE VALOR"
+     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
     ],
     [
      "LECTURA"
@@ -3450,7 +3464,7 @@
    "id": "L089",
    "grupo": "Varias causales",
    "titulo": "SURA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
-   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («si se confirma, reconoce»), el soporte ofreciéndolo y la tarifa defendiéndola.",
+   "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
    "eps": "SURA",
    "etapa": "INICIAL",
@@ -3469,7 +3483,7 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA2301 por $ 42.926.700, TA2301 por $ 7.249.100, SO0803 por $ 77.100. FA2301: repite la cuenta (8 cobradas, 5 con registro), no la niega y usa la fórmula: el hospital verificará el registro y, si se confirma, reconoce ese valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA2301: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
+   "lo_que_debe_salir": "Tres escritos, cada uno con su valor: FA2301 por $ 42.926.700, TA2301 por $ 7.249.100, SO0803 por $ 77.100. FA2301: repite la cuenta (8 cobradas, 5 con registro), no la niega y usa la fórmula: el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. SO0803: ofrece el documento (lectura) sin decir que está en el expediente. TA2301: defiende la tarifa sin inventar cifras ni contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra.",
    "fuente": "MG-01 y MG-02; patrón de D18, D21 y B11",
    "no_dice": [
     "DISPONE DEL",
@@ -3484,17 +3498,18 @@
     "QUE NO HAY DIFERENCIA EN LAS CANTIDADES",
     ". NO EXISTE DIFERENCIA EN LA CANTIDAD",
     "Y NO EXISTE DIFERENCIA EN LA CANTIDAD",
-    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD"
+    "QUE NO EXISTE DIFERENCIA EN LA CANTIDAD",
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ],
    "menciona_todo": [
     [
-     "SI SE CONFIRMA",
-     "DE CONFIRMARSE",
-     "EN CASO DE CONFIRMARSE",
-     "SI SE COMPRUEBA",
-     "DE COMPROBARSE",
-     "RECONOCE ESE VALOR",
-     "RECONOCERA ESE VALOR"
+     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
     ],
     [
      "LECTURA"

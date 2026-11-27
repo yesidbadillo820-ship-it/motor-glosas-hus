@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "descripcion": "Cómo se manda por correo la respuesta de glosa a cada entidad que se contesta así: a quién, el asunto, el texto y los adjuntos. La pantalla «Radicar respuestas por entidad» lo muestra con las facturas y los valores ya puestos. No lleva usuarios ni claves. Si el motor tiene la clave del buzón del hospital en el .env del PC, lo envía él desde ese buzón (PN-85, docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md); si no, el gestor lo copia y lo envía desde el suyo.",
+    "fuente": "docs/DECISIONES_DEL_AUDITOR.md, P-160. Lo de FAMISANAR quedó corregido el 25-11-2026 con el correo del 06-11-2026 (GI-33-5678-2026) que mostró Yesid.",
+    "plantilla": "En el asunto y el texto, {gi} es el consecutivo GI que pone el gestor; {facturas}, las facturas separadas por coma y la última con «y»; {glosado} y {aceptado}, las sumas en pesos."
+  },
+  "entidades": [
+    {
+      "entidad": "FAMISANAR",
+      "nombres": ["FAMISANAR"],
+      "nit": "830003564",
+      "etapa": "Glosa inicial",
+      "desde": "Su buzón de gestor. El del 06-11-2026 (GI-33-5678-2026) salió de glosashus09@sinacsc.com.",
+      "para": [
+        "respuestaglosas@famisanar.com.co",
+        "auditoriactasintra@famisanar.com.co",
+        "respaldo.glosas@famisanar.com.co",
+        "notificacion.glosas@famisanar.com.co"
+      ],
+      "asunto": "NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR {gi}",
+      "texto": "Cordial saludo,\n\nSeñores FAMISANAR EPS,\n\nDe acuerdo al asunto me permito remitir la respuesta de la E.S.E. Hospital Universitario de Santander a las glosas iniciales de las facturas {facturas} ({gi}), con el trámite de objeción de cada factura.\n\nValor glosado: {glosado}. Valor aceptado: {aceptado}.\n\nQuedo atento.",
+      "adjuntos": "Un PDF por factura, con el número de la factura por nombre (HUS0000568718.pdf), sin .zip y sin el oficio GI. Es el PDF de la factura que baja la Bandeja o el paquete de esta pantalla.",
+      "fuente": "P-160, corregido el 25-11-2026 con el correo del 06-11-2026 (GI-33-5678-2026) que mostró Yesid"
+    }
+  ]
+}

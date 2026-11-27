@@ -72,6 +72,10 @@ SEMANAS_CFTC = 600
 #: Una copia guardada vale este tiempo; después se vuelve a bajar.
 HORAS_DE_VIGENCIA = 12
 
+#: La sesión diaria del oro (CME) y la del índice dólar (ICE) terminan a las
+#: 5 p. m. de Nueva York. Antes de esa hora, la vela del día no ha cerrado.
+HORA_DE_CIERRE = 17
+
 ESPERA_SEGUNDOS = 30
 INTENTOS = 2
 
@@ -384,6 +388,13 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
 
     La fecha de cada vela es la de la bolsa, con su horario de verano
     (``zona_de_la_bolsa``).
+
+    Antes de las 5 p. m. de Nueva York (``HORA_DE_CIERRE``) la vela del día
+    siempre va aparte, diga lo que diga Yahoo de su horario. El 26-11-2026
+    (Acción de Gracias, feriado en EE. UU.) Yahoo dejó como sesión vigente la
+    del día anterior, que terminaba a las 23:59 del 25. Así, a las 10:17 de la
+    mañana, la vela del 26 entró a las cuentas como si hubiera cerrado, con
+    3.601,50 de «cierre».
     """
     try:
         datos = json.loads(contenido)
@@ -395,9 +406,14 @@ def velas_de_yahoo(contenido: bytes, nombre: str, ahora: datetime) -> Velas:
         raise FuenteCaida(f"{nombre}: Yahoo devolvió algo que no se entiende ({error}).") from error
 
     zona, aviso_zona = zona_de_la_bolsa(meta)
-    hoy_local = ahora.astimezone(zona).date()
+    ahora_bolsa = ahora.astimezone(zona)
+    hoy_local = ahora_bolsa.date()
     fin_sesion = ((meta.get("currentTradingPeriod") or {}).get("regular") or {}).get("end")
-    abierta = fin_sesion is None or ahora.timestamp() < float(fin_sesion)
+    abierta = (
+        fin_sesion is None
+        or ahora.timestamp() < float(fin_sesion)
+        or ahora_bolsa.hour < HORA_DE_CIERRE
+    )
 
     vacio = [None] * len(marcas)
     por_fecha: dict[date, Vela] = {}

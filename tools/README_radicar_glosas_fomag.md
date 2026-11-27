@@ -1,0 +1,136 @@
+# Robot de FOMAG en Horus: radicar la respuesta desde el motor
+
+**Qué es.** El robot que contesta en Horus (horus2.horus-health.com, el portal de
+FOMAG) las glosas que ya están listas en el motor. El gestor no entra a Horus ni
+pega nada a mano: así lo pidió Yesid el 27-11-2026 (G-59): «desde el motor hacer
+todo».
+
+**Dónde está.** En el motor: «Radicar respuestas a glosas» → «Robots en portales»
+→ tarjeta **FOMAG (Horus)**. El robot es `tools/radicar_glosas_fomag.py`, y lo
+corre el agente de bots del PC de cartera.
+
+---
+
+## 1. Una sola vez: la clave de FOMAG en el PC
+
+El robot lee la clave del usuario de Windows: `FOMAG_USER` y `FOMAG_PASSWORD`.
+**Nunca se escribe en el chat ni en un archivo del repositorio.** Se guarda en
+PowerShell normal, sin administrador. Este comando la pide sin mostrarla y no la
+deja en el historial:
+
+```powershell
+cd C:\motor-glosas\repo
+[Environment]::SetEnvironmentVariable("FOMAG_USER", "1098612385@fomag.com", "User")
+$s = Read-Host "Clave de FOMAG (no se ve al escribirla)" -AsSecureString
+$b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+[Environment]::SetEnvironmentVariable("FOMAG_PASSWORD", [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b), "User")
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); Remove-Variable s, b
+if ([Environment]::GetEnvironmentVariable("FOMAG_PASSWORD", "User")) { "Clave guardada" } else { "No quedo guardada" }
+```
+
+Ya se hizo el 27-11-2026, y salió «Clave guardada». Si la clave cambia, se repite.
+El robot la encuentra aunque el agente de bots se haya abierto antes, porque la
+lee del registro de Windows.
+
+## 2. Lo que hace en cada factura
+
+1. Entra a Horus: Cuentas médicas → Auditoría → «Facturas prestador» → **PENDIENTES**.
+2. Busca la factura **sin los ceros** (HUS0000580849 → HUS580849) y abre
+   «RESPUESTA GLOSA» de la fila exacta, no de una que la contenga, como
+   HUS5808490.
+3. Antes de escribir nada, comprueba:
+   - que cada renglón de Horus sea uno del motor (código de glosa, valor y servicio);
+   - que ninguno esté contestado ya;
+   - que cada renglón tenga su escrito y su código;
+   - que el escrito quepa.
+
+   Si algo no cuadra, **no escribe nada**: la glosa pasa a «La radica una persona»,
+   con el motivo.
+4. En cada renglón pone:
+
+   | Casilla de Horus | Lo que pone el robot |
+   |---|---|
+   | Cod. rta1 | el código de respuesta del motor (RE9901, RE9602…) |
+   | Detalle rta1 prestador (lápiz) | el escrito, igual al de «Copiar texto», sin los avisos internos |
+   | Vr. inicial acepta prestador | lo aceptado: $ 0 (MG-25) |
+   | Vr. inicial no acepta prestador | lo objetado menos lo aceptado |
+   | Archivo | el PDF radicable de la factura (`HUS0000580849.pdf`) |
+   | ✓ | guarda el renglón: tiene que salir «Respuesta guardada con éxito» |
+
+5. Toma el pantallazo del formulario lleno y oprime **GUARDAR RESPUESTA**.
+6. El motor deja la glosa **radicada**, con el pantallazo de prueba y el número de
+   la cuenta en Horus (por ejemplo, FOMAG-17590465).
+
+## 3. El captcha
+
+Horus pide «No soy un robot». El robot guarda la sesión en su navegador
+(`%USERPROFILE%\.fomag_horus_profile`), así que lo pide más o menos una vez al día.
+Cuando lo pide:
+
+- se abre la ventana de Horus con el usuario y la clave ya escritos;
+- **usted marca «No soy un robot» y oprime INGRESAR**;
+- el robot espera 4 minutos y sigue solo.
+
+Si nadie lo marca, la glosa queda en «La radica una persona». Se vuelve a mandar
+cuando haya alguien.
+
+## 4. Primero el ensayo, después el piloto
+
+1. **Ensayo** («🧪 Ensayo sin guardar», con la factura): el robot llena el
+   formulario como lo haría de verdad y **sale sin guardar**. Deja en
+   `data\evidencias_radicacion\`:
+   - `ENSAYO_FOMAG_<factura>_….png`: cómo quedaría;
+   - `ENSAYO_FOMAG_<factura>_lo_que_va.txt`: lo que va en cada renglón, con el
+     escrito entero;
+   - `ENSAYO_FOMAG_<factura>_al_volver_….png`: la factura abierta otra vez, para
+     comprobar que Horus no guardó nada.
+2. **Piloto** («▶ Radicar 1 de piloto»): una sola factura de verdad. Mírela en
+   Horus.
+3. **Varias** («Radicar más…»), solo con la casilla «Ya revisé en el portal…».
+
+A mano, en el PC (PowerShell normal, sin administrador):
+
+```powershell
+cd C:\motor-glosas\repo
+py tools\radicar_glosas_fomag.py --ensayo --factura HUS0000580849
+py tools\radicar_glosas_fomag.py
+py tools\radicar_glosas_fomag.py --limite 20 --piloto-ok
+```
+
+En orden: el ensayo, el piloto (1 factura) y varias. Para varias, primero revise
+el piloto en Horus.
+
+Necesita el agente de bots abierto (`tools\AGENTE_BOTS.cmd`) o la llave
+`AGENTE_LOTES_TOKEN` en el PC, que es la misma del motor.
+
+### Desde la ventana de «Marcar radicada» (27-11-2026, G-63)
+
+En la Bandeja, la ventana de «Marcar radicada» de una glosa de FOMAG trae el
+robot: se escribe el GI y se oprime **«🤖 Radicar en Horus»** (o **«🧪 Ensayo sin
+guardar»**). El robot corre solo con esa glosa, aunque haya otras en el libro, y
+la ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI
+y la carpeta del GI lleva el pantallazo de Horus y el PDF que subió el robot.
+Necesita lo mismo: el agente de bots abierto en el PC (sesión normal, sin
+administrador) y una persona para el captcha.
+
+## 5. Si algo sale mal
+
+| Lo que dice el motor | Qué pasó | Qué se hace |
+|---|---|---|
+| «La radica una persona: … no está en PENDIENTES» | La factura ya se contestó, o está en RATIFICADAS. | Mirarla en Horus. |
+| «… no está entre los del motor» / «… que Horus no muestra» | Los renglones de Horus y los del motor no cuadran. | Revisar la factura en el motor. |
+| «… no tiene respuesta en el motor» | A un concepto le falta el escrito. | Analizarlo en el motor. |
+| «El escrito tiene N letras y Horus recibe M» | El escrito no cabe en el cuadro de Horus. | Acortarlo con «✍ Corregir a mano». |
+| «Horus pidió "No soy un robot" y nadie lo marcó» | Faltó la persona del captcha. | Volver a mandarlo y marcar la casilla. |
+| «No se envió nada: …» | Falló antes del primer ✓. | Se puede volver a mandar. |
+| «Enviada sin confirmar: hay que mirar el portal» | Falló después de guardar algo. | Mirar Horus y resolverla en el libro. Nunca se reintenta sola. |
+
+## 6. Lo que todavía no hace (P-261)
+
+- **La carpeta del GI** (G-58) cuando radica el robot desde «Radicar respuestas».
+  Desde la ventana de «Marcar radicada» ya la arma (G-63).
+- **Más de 50 renglones** (la segunda hoja del formulario): la deja para una persona.
+- **La ratificada** (pestaña RATIFICADAS): la sigue haciendo
+  `responder_glosas_fomag.py`, con su texto fijo.
+
+Arquitectura: `docs/ARQUITECTURA_V3_PILAR1_RPA.md`, §12.

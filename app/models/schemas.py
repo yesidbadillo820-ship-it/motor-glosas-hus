@@ -186,6 +186,32 @@ class GlosaDelLibro(BaseModel):
     ocultas: list[int] = []  # las glosas que salían aparte y se ocultaron
 
 
+class CopiaAlGrupoIn(BaseModel):
+    """«Analizar todos» una vez por glosa igual (MG-24, 24-11-2026): la glosa que
+    contestó el primer renglón del grupo y los demás renglones del grupo."""
+
+    glosa_id: int
+    conceptos: list[int] = Field(min_length=1, max_length=5000)
+
+
+class RenglonCopiado(BaseModel):
+    concepto_id: int
+    glosa_id: int  # la glosa oculta que lo contesta: va al PDF consolidado del lote
+
+
+class RenglonSaltado(BaseModel):
+    concepto_id: int
+    motivo: str
+
+
+class CopiaAlGrupoOut(BaseModel):
+    """Los renglones que quedaron con la respuesta del grupo y los que no, con el
+    motivo."""
+
+    copiados: list[RenglonCopiado] = []
+    saltados: list[RenglonSaltado] = []
+
+
 class PistaDelSoporte(BaseModel):
     """Dónde PUEDE estar un soporte que el motor no nombró (MP-13).
 
@@ -709,3 +735,82 @@ class GlosaExpedienteOut(BaseModel):
     nota_credito_observacion: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ── «Marcar radicada» envía la respuesta por el canal de la entidad (27-11-2026) ──
+# Yesid: «no solo fomag quiere que todas las entidades quden como proteger». Lo que la
+# ventana necesita para lanzar el robot del portal desde ahí mismo
+# (`app/services/robot_desde_la_ventana.py`) y para decir el canal de cada entidad.
+
+
+class LibroDelRobotOut(BaseModel):
+    """La fila del libro de radicación de la glosa."""
+
+    id: int
+    estado: str = ""
+    radicado_numero: str = ""
+    ultimo_error: str = ""
+    radicado_en: Optional[str] = None
+
+
+class CorridaDelRobotOut(BaseModel):
+    """La última corrida del robot que pidió la ventana para la glosa."""
+
+    id: int
+    estado: str = ""
+    progreso: str = ""
+    error: str = ""
+    ensayo: bool = False
+    gi: str = ""
+    creado_en: Optional[str] = None
+    terminado_en: Optional[str] = None
+
+
+class CarpetaDelRobotOut(BaseModel):
+    gi: str = ""
+    detalle: str = ""
+
+
+class ComoVaElRobotOut(BaseModel):
+    hay_un_pc: bool = False
+    radicada: bool = False
+    numero_radicado: str = ""
+    libro: Optional[LibroDelRobotOut] = None
+    corrida: Optional[CorridaDelRobotOut] = None
+    carpeta: Optional[CarpetaDelRobotOut] = None
+
+
+class RobotDeLaVentanaOut(BaseModel):
+    """El robot que radica la glosa desde la ventana (donde escribe la respuesta)."""
+
+    portal: str
+    nombre: str
+    bot_id: str
+    ensayo: bool = True
+    persona: str = ""
+    como_va: Optional[ComoVaElRobotOut] = None
+
+
+class PedidoAlRobotOut(BaseModel):
+    trabajo_id: int
+    ensayo: bool = False
+    gi: str = ""
+    portal: str
+    nombre: str
+    como_va: ComoVaElRobotOut
+
+
+class CanalDeLaVentanaOut(BaseModel):
+    """Por dónde se le contesta a la entidad, para la ventana de «Marcar radicada».
+
+    `modo`: CORREO, ROBOT, PERSONA, PORTAL, FISICO o SIN_DEFINIR (`canal_de`).
+    `texto`: lo que la ventana le dice a la persona cuando el motor no lo envía solo."""
+
+    modo: str = "SIN_DEFINIR"
+    portal: str = ""
+    medio: str = ""
+    direccion: str = ""
+    ficha: Optional[str] = None
+    aviso: str = ""
+    texto: str = ""
+    robot: Optional[RobotDeLaVentanaOut] = None

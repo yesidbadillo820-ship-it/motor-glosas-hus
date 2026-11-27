@@ -13,7 +13,7 @@ import asyncio
 import os
 import re
 from datetime import date
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
@@ -26,6 +26,8 @@ from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models.db import UsuarioRecord
 from app.models.schemas import (
+    CopiaAlGrupoIn,
+    CopiaAlGrupoOut,
     EscritoParaCopiar,
     EscritoParaCopiarEntrada,
     GlosaGuardadaSinFactura,
@@ -2798,7 +2800,6 @@ async def analizar_async(
     responder—. Los PDF se leen AHORA, porque UploadFile también se cierra al
     responder. La pantalla recoge el resultado con peticiones cortas.
     """
-    import asyncio
     import uuid
 
     from app.services import resultados_analisis as _res
@@ -2834,7 +2835,7 @@ async def analizar_async(
         # El análisis no arrancó: su número no queda «en curso» media hora.
         _res.cerrar_error(_tid, str(e.detail), e.status_code)
         raise
-    asyncio.create_task(
+    lanzar_en_fondo(
         _correr_analisis_en_fondo(
             trace_id=_tid,
             overrides=_overrides,
@@ -3549,6 +3550,30 @@ _NOMBRE_DEL_SOPORTE = {
 }
 
 
+# 24-11-2026 (revisión del código, regla RUF006): el análisis en segundo plano se
+# lanzaba con `asyncio.create_task` sin guardar la tarea. El bucle de asyncio solo
+# guarda referencias débiles: una tarea sin referencia puede desaparecer a mitad de
+# camino y el análisis queda «en curso» sin terminar. La documentación de Python
+# pide guardarla; sale del conjunto sola al terminar.
+_TAREAS_EN_FONDO: set["asyncio.Task[Any]"] = set()
+
+
+def lanzar_en_fondo(corrutina: Any) -> "asyncio.Task[Any]":
+    """`asyncio.create_task`, con la tarea guardada hasta que termine."""
+    tarea = asyncio.create_task(corrutina)
+    _TAREAS_EN_FONDO.add(tarea)
+    tarea.add_done_callback(_TAREAS_EN_FONDO.discard)
+    return tarea
+
+
+def _nombre_del_soporte(tipo: Optional[str]) -> str:
+    """El nombre de un tipo de soporte para el gestor: el de esta tabla o el de la
+    bandeja (`bandeja_glosas.nombre_del_tipo`). Nunca la clave cruda (24-11-2026)."""
+    from app.services.bandeja_glosas import nombre_del_tipo
+
+    return _NOMBRE_DEL_SOPORTE.get(tipo or "") or nombre_del_tipo(tipo)
+
+
 def _evidencia_de_los_soportes(
     servicio,
     numero_factura: Optional[str],
@@ -3634,10 +3659,12 @@ def _evidencia_de_los_soportes(
             if _clave[1] and _clave in _ya_listados:
                 continue
             _ya_listados.add(_clave)
+            # 24-11-2026: los tipos que esta tabla no tiene salían con la clave
+            # cruda («xml_cufe», «pde»): `_nombre_del_soporte`.
             hay.append(
                 {
                     "tipo": s.get("tipo") or "otro",
-                    "nombre": _NOMBRE_DEL_SOPORTE.get(s.get("tipo") or "", s.get("tipo") or "otro"),
+                    "nombre": _nombre_del_soporte(s.get("tipo")),
                     "archivo": s.get("nombre_archivo") or "",
                 }
             )
@@ -3657,9 +3684,12 @@ def _evidencia_de_los_soportes(
     # los soportes que sirven para la causal: la epicrisis y la hoja de
     # urgencias prueban lo mismo según el caso.
     tipos_presentes = {s["tipo"] for s in hay}
+    from app.services.catalogo_glosas import la_causal_tiene_su_soporte
+
     if construyendo or not pide:
         faltan: list[str] = []
-    elif tipos_presentes & set(pide):
+    # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+    elif la_causal_tiene_su_soporte(pide, tipos_presentes):
         faltan = []
     else:
         faltan = [_NOMBRE_DEL_SOPORTE.get(x, x) for x in pide]
@@ -3667,7 +3697,7 @@ def _evidencia_de_los_soportes(
     return {
         "factura": str(numero_factura).strip(),
         "codigo_glosa": codigo_glosa or "",
-        "pide_la_causal": [{"tipo": x, "nombre": _NOMBRE_DEL_SOPORTE.get(x, x)} for x in pide],
+        "pide_la_causal": [{"tipo": x, "nombre": _nombre_del_soporte(x)} for x in pide],
         "hay_en_el_expediente": hay,
         "se_adjunto_en_este_analisis": adjuntos,
         "faltan": faltan,
@@ -4405,6 +4435,28 @@ async def _analizar_impl(
 # ════════════════════════════════════════════════════════════════════
 
 
+@router.post("/analizar/copiar-al-grupo", response_model=CopiaAlGrupoOut)
+async def copiar_respuesta_al_grupo(
+    payload: CopiaAlGrupoIn,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    db: Session = Depends(get_db),
+):
+    """«Analizar todos» una vez por glosa igual (MG-24, 24-11-2026): la respuesta
+    del primer renglón del grupo pasa a los demás renglones con la misma glosa, sin
+    otra llamada a la IA. La regla de quién es del grupo la pone el servicio
+    (`respuesta_del_concepto.llave_del_grupo`), no la pantalla."""
+    from app.models.db import GlosaRecord
+    from app.services import respuesta_del_concepto as _rdc
+
+    origen = db.get(GlosaRecord, payload.glosa_id)
+    if origen is None:
+        raise HTTPException(404, f"No existe la glosa GL-{payload.glosa_id}.")
+    try:
+        return _rdc.copiar_al_grupo(db, origen, payload.conceptos, quien=current_user.email)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @router.post("/analizar/preview")
 async def preview_glosa(
     request: Request,
@@ -4517,6 +4569,28 @@ async def preview_glosa(
             }
         except Exception:
             pass
+
+    # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato, el recuadro decía «Tarifa
+    # aplicada: SOAT PLENO» y el escrito, la tarifa institucional de la Unidad de
+    # Quemados (Acuerdo 03 de 2018). Si el escrito de quemados se arma con este texto,
+    # el recuadro dice lo mismo, sin cifras: aquí todavía no se sabe el año del servicio.
+    if contrato_info and "SIN CONTRATO" in str(contrato_info.get("numero") or "").upper():
+        try:
+            from app.services.soat_pleno_reconocido import (
+                TARIFA_DE_QUEMADOS_EN_LA_PANTALLA,
+                escrito_de_quemados,
+            )
+
+            if escrito_de_quemados(
+                texto,
+                codigo=str(codigo or ""),
+                entidad=str(eps_detectada or eps_form or "LA ENTIDAD"),
+                valor_objetado=str(valores.get("objetado") or ""),
+                anio=date.today().year,
+            ):
+                contrato_info["tarifa"] = TARIFA_DE_QUEMADOS_EN_LA_PANTALLA
+        except Exception as e:  # noqa: BLE001 — el recuadro queda como estaba
+            logger.debug(f"[PREVIEW] quemados no evaluado: {e}")
 
     patron_auto = None
     if "RATIFICA" in texto_upper or "INSISTE" in texto_upper:

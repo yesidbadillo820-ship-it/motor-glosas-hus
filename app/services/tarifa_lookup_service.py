@@ -268,9 +268,9 @@ _FRASES_CUESTIONA_CONTRATO = (
 def _motivo_cuestiona_contrato(motivo_glosa: str) -> bool:
     """True si el motivo de la EPS niega la existencia/aplicación del contrato.
 
-    En estos casos la respuesta correcta NO es aceptar parcial el sobrecargo —
-    es defender íntegro porque el argumento de la EPS es falso. El sobrecargo
-    interno del HUS se corrige con nota crédito al expediente, no a la glosa.
+    En estos casos se defiende íntegro, porque el argumento de la EPS es falso.
+    La diferencia con lo pactado la mira el auditor: desde el 26-11-2026 (MG-25)
+    el motor ya no propone una nota crédito por ella.
     """
     if not motivo_glosa:
         return False
@@ -353,10 +353,12 @@ def _recomendacion(
 
     Reglas VALOR_FIJO:
       - facturado == pactado (±$1) → glosa INJUSTIFICADA (defender 100%)
-      - facturado > pactado, diferencia cabe en objetado → aceptar parcial
-        EXCEPTO si el motivo de la glosa cuestiona el CONTRATO (ej. "no hay
-        contrato", "mayor valor cobrado") — en ese caso defender íntegro
-        + ajuste interno con nota crédito.
+      - facturado > pactado, diferencia cabe en objetado → REVISAR: el escrito
+        defiende todo y la diferencia la mira el auditor. Si el motivo de la
+        glosa cuestiona el CONTRATO (ej. "no hay contrato", "mayor valor
+        cobrado"), defender íntegro. Hasta el 26-11-2026 era «aceptar parcial»,
+        o «ajuste interno con nota crédito»; desde MG-25 el motor no propone
+        ninguno de los dos.
       - facturado < pactado → defender (cobró menos del pactado)
       - diferencia excede objetado → revisar manualmente
 
@@ -410,7 +412,8 @@ def _recomendacion(
                         f"{_pesos(valor_facturado)}."
                         + _la_tabla_soat(soat_2026, factor_pct)
                         + f" Si es así, la diferencia, {_pesos(valor_facturado - pactado_2026)}, "
-                        "favorece a la entidad: decida si se acepta o si hay cómo "
+                        "favorece a la entidad. El escrito defiende toda la glosa "
+                        "(desde el motor no se acepta nada, MG-25): revise cómo "
                         "sustentar el mayor valor."
                     ),
                     "valor_a_defender": 0.0,
@@ -533,45 +536,43 @@ def _recomendacion(
         }
 
     if valor_pactado > 0 and diferencia_abs > tolerancia:
-        valor_a_aceptar = (
-            min(diferencia_abs, valor_objetado) if valor_objetado > 0 else diferencia_abs
-        )
-        valor_a_defender = max(0.0, valor_objetado - valor_a_aceptar) if valor_objetado > 0 else 0.0
         cabe_en_objetado = valor_objetado > 0 and diferencia_abs <= valor_objetado + tolerancia
         if cabe_en_objetado:
             # Si el motivo de la EPS cuestiona la EXISTENCIA del contrato
-            # (no un cálculo), aceptar parcial valida el argumento falso.
-            # Mejor defender íntegro y registrar nota crédito INTERNA del HUS
-            # por el sobrecargo (no se cede a la glosa).
+            # (no un cálculo), se defiende íntegro: el catálogo sí tiene la tarifa.
+            # Hasta el 26-11-2026 se sugería además una nota crédito interna por la
+            # diferencia; desde MG-25 el motor no la propone: la mira el auditor.
             if cuestiona_contrato:
                 return {
-                    "accion": "DEFENDER_TOTAL_AJUSTE_INTERNO",
-                    "titulo": "🛡 Defender íntegro + ajuste interno (no ceder al argumento EPS)",
+                    "accion": "DEFENDER_TOTAL",
+                    "titulo": "🛡 Defender íntegro (no ceder al argumento de la EPS)",
                     "razon": (
                         f"La EPS objeta {_pesos(valor_objetado)} alegando que NO hay "
                         f"contrato pactado, pero el catálogo SÍ tiene tarifa para "
-                        f"este CUPS ({_pesos(valor_pactado)}). Aceptar parcial validaría "
-                        f"el argumento falso de la EPS. Defender íntegros los "
-                        f"{_pesos(valor_objetado)}; el sobrecargo interno HUS de "
-                        f"{_pesos(diferencia_abs)} se ajusta con nota crédito al "
-                        f"expediente, NO se cede a la glosa."
+                        f"este CUPS ({_pesos(valor_pactado)}). Defender íntegros los "
+                        f"{_pesos(valor_objetado)}. Lo facturado pasa lo pactado en "
+                        f"{_pesos(diferencia_abs)}: revise esa diferencia antes de radicar. "
+                        "Desde el motor no se acepta nada (MG-25)."
                     ),
                     "valor_a_defender": valor_objetado,
                     "valor_a_aceptar": 0.0,
                     "diferencia": diferencia_abs,
-                    "ajuste_interno_sugerido": diferencia_abs,
                 }
+            # 26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). Hasta
+            # ese día la recomendación era «Aceptar parcial por la diferencia». Ahora el
+            # escrito defiende todo lo objetado y el auditor revisa la diferencia.
             return {
-                "accion": "ACEPTAR_PARCIAL",
-                "titulo": "⚠️ Aceptar parcial por la diferencia",
+                "accion": "REVISAR",
+                "titulo": "⚠ Lo facturado pasa lo pactado: se defiende todo y lo revisa el auditor",
                 "razon": (
-                    f"El hospital facturó {_pesos(valor_facturado)} pero la "
-                    f"tarifa pactada es {_pesos(valor_pactado)}. La diferencia "
-                    f"{_pesos(diferencia_abs)} SÍ procede aceptarla; el resto "
-                    f"({_pesos(valor_a_defender)}) se defiende como pactado."
+                    f"El hospital facturó {_pesos(valor_facturado)} y la tarifa pactada es "
+                    f"{_pesos(valor_pactado)}: la diferencia, {_pesos(diferencia_abs)}, le da "
+                    "la razón a la entidad en esa parte. El escrito defiende toda la glosa, "
+                    "sin decir que lo facturado corresponde a lo pactado: desde el motor no "
+                    "se acepta nada (MG-25). Revise la diferencia antes de radicar."
                 ),
-                "valor_a_defender": valor_a_defender,
-                "valor_a_aceptar": valor_a_aceptar,
+                "valor_a_defender": valor_objetado,
+                "valor_a_aceptar": 0.0,
                 "diferencia": diferencia_abs,
             }
         else:
@@ -600,6 +601,19 @@ def _recomendacion(
         "valor_a_aceptar": 0.0,
         "diferencia": 0.0,
     }
+
+
+def _cuadra_por_unidades(facturado: float, reconocido: float, objetado: float) -> bool:
+    """Lo facturado menos lo reconocido, por un número entero de unidades, da lo objetado.
+
+    Es la prueba de que lo facturado se leyó bien aunque sea muchas veces lo
+    objetado: las tres cifras vienen de la misma glosa y cierran a un peso.
+    """
+    diferencia = facturado - reconocido
+    if reconocido <= 0 or diferencia <= 0 or objetado <= 0:
+        return False
+    unidades = round(objetado / diferencia)
+    return unidades >= 1 and abs(unidades * diferencia - objetado) <= 1.0
 
 
 def evaluar_glosa_tarifa(
@@ -635,7 +649,20 @@ def evaluar_glosa_tarifa(
     # otros valores, agarró el TOTAL de la factura completa, etc.).
     # Resetear a 0 antes de seguir — preferimos "facturado desconocido"
     # a un valor erróneo que cause ACEPTAR_TOTAL injustificado.
-    if valor_facturado > 0 and valor_objetado > 0 and valor_facturado > 50 * valor_objetado:
+    #
+    # 26-11-2026 (TA0801 de la HUS0000577566, FAMISANAR): salvo cuando las tres
+    # cifras cuadran entre sí. La glosa decía «VALOR UNITARIO FACTURADO POR IPS
+    # $ 204,300», reconocía $ 204.200 y objetaba $ 100: lo facturado era 2.043
+    # veces lo objetado y se botaba. El escrito sí lo tenía (la primera consulta
+    # no conoce lo objetado), y en la misma pantalla el recuadro decía «Facturado:
+    # no se pudo leer» y el panel «NO se puede afirmar que la glosa sea
+    # injustificada sin esa cifra».
+    if (
+        valor_facturado > 0
+        and valor_objetado > 0
+        and valor_facturado > 50 * valor_objetado
+        and not _cuadra_por_unidades(valor_facturado, valor_reconocido, valor_objetado)
+    ):
         valor_facturado = 0
     # Ronda 47 fix: si la glosa solo trae valor_objetado (lo que la EPS
     # reconoció de menos) y no el facturado, asumimos facturado = objetado

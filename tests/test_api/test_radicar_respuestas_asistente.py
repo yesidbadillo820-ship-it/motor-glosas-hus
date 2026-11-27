@@ -242,27 +242,28 @@ class TestNadaSePierdeNiSeDuplica:
 
 
 class TestLaRadicadaAMano:
+    # Con NUEVA EPS, que sigue sin robot: desde el 27-11-2026 FOMAG lo tiene (G-59).
     def test_ya_la_radique_queda_radicada_con_su_numero(self, como, db):
-        g = _glosa(db, "HUS0000900001", eps="FOMAG", auditor_email=ANA)
+        g = _glosa(db, "HUS0000900001", eps="NUEVA EPS", auditor_email=ANA)
         svc.encolar(db, [g.id])
         fila = db.query(RadicacionEpsRecord).one()
         assert fila.estado == RAD_HUMANO_REQUERIDO
         r = como(ANA).post(
             f"/radicacion/{fila.id}/verificar",
-            json={"quedo_radicada": True, "radicado_numero": "FOM-2026-77"},
+            json={"quedo_radicada": True, "radicado_numero": "NEPS-2026-77"},
         )
         assert r.status_code == 200, r.text
         db.expire_all()
         fila = db.query(RadicacionEpsRecord).one()
         assert (fila.estado, fila.radicado_numero, fila.verificado_por) == (
             RAD_RADICADA,
-            "FOM-2026-77",
+            "NEPS-2026-77",
             ANA,
         )
         assert db.get(GlosaRecord, g.id).workflow_state == svc.ESTADO_GLOSA_RADICADA
 
     def test_si_no_la_radico_sigue_esperando_a_la_persona(self, como, db):
-        g = _glosa(db, "HUS0000900002", eps="FOMAG", auditor_email=ANA)
+        g = _glosa(db, "HUS0000900002", eps="NUEVA EPS", auditor_email=ANA)
         svc.encolar(db, [g.id])
         fila = db.query(RadicacionEpsRecord).one()
         r = como(ANA).post(f"/radicacion/{fila.id}/verificar", json={"quedo_radicada": False})

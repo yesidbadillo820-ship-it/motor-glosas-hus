@@ -313,11 +313,13 @@ class TestCadaCausalConLoSuyo:
 #  3 · El segundo intento, también en la sección de cada causal (L086)
 # ═══════════════════════════════════════════════════════════════════════
 
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): la fórmula
+# ya no ofrece reconocer el valor.
 _FORMULA_DE_LA_SECCION = (
     "ESE HUS NO ACEPTA LA GLOSA FA0801 POR CONCEPTO DE FACTURACIÓN, INTERPUESTA POR SALUD MIA, "
-    "POR VALOR OBJETADO DE $ 168.000. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA MUESTRA Y, SI SE "
-    "CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR; DE LO CONTRARIO, APORTARÁ EL REGISTRO. SE "
-    "SOLICITA EL LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
+    "POR VALOR OBJETADO DE $ 168.000. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA MUESTRA Y LO "
+    "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. SE SOLICITA EL "
+    "LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
 )
 _SIN_NEGAR_Y_SIN_FORMULA = (
     "ESE HUS NO ACEPTA LA GLOSA FA0801 POR CONCEPTO DE FACTURACIÓN, INTERPUESTA POR SALUD MIA, "
@@ -377,8 +379,8 @@ class TestElSegundoIntentoDeLaSeccion:
         assert "LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES" in pedidos[0][0]
         pedido = pedidos[1][1]
         assert "El escrito niega la diferencia de cantidades que precisa la entidad" in pedido
-        assert "si se confirma la diferencia, reconoce ese valor" in pedido
-        assert "SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR" in html
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in pedido
+        assert "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN" in html
         assert "SIN QUE EXISTAN INCONSISTENCIAS" not in html
 
     def test_si_insiste_se_queda_la_primera_y_el_freno_del_final_la_ve(self, monkeypatch):
@@ -394,8 +396,8 @@ class TestElSegundoIntentoDeLaSeccion:
             monkeypatch, "L086", "FA0801", [_SIN_NEGAR_Y_SIN_FORMULA, _FORMULA_DE_LA_SECCION]
         )
         assert len(pedidos) == 2
-        assert "el escrito no dice qué hará el hospital si se confirma" in pedidos[1][1]
-        assert "SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR" in html
+        assert "el escrito no dice que el hospital verificará el registro" in pedidos[1][1]
+        assert "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN" in html
 
     def test_dejar_de_negar_ya_es_mejor_aunque_falte_la_formula(self, monkeypatch):
         negaba = dict(_secciones(ESCRITOS["L086"]))["FA0801"]
@@ -498,7 +500,7 @@ class TestElEscritoDeTresCausalesDePuntaAPunta:
         r, pedidos = self._l086(monkeypatch, [negaba, _FORMULA_DE_LA_SECCION])
         assert len([1 for codigo, _u in pedidos if codigo == "FA0801"]) == 2
         escrito = gs._todo_el_escrito(r.dictamen)
-        assert "SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR" in escrito
+        assert "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN" in escrito
         assert "SIN QUE EXISTAN INCONSISTENCIAS" not in escrito
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
@@ -520,7 +522,9 @@ class TestLoQueSeLePideALaIa:
         d = gs.defecto_del_caso_que_decide_el_auditor(_glosa("L002"), "FA2702", ESCRITOS["L002"])
         assert d and d["regla"] == "falta_la_formula_del_caso"
         assert "La entidad precisa un cobro doble" in d["mensaje"]
-        assert "si se confirma el doble cobro, reconoce ese valor" in d["sugerencia"]
+        assert (
+            "y lo pondrá a disposición de la entidad en la mesa de conciliación" in d["sugerencia"]
+        )
 
     def test_l008_niega_la_diferencia(self):
         d = gs.defecto_del_caso_que_decide_el_auditor(_glosa("L008"), "FA0801", ESCRITOS["L008"])
@@ -534,10 +538,20 @@ class TestLoQueSeLePideALaIa:
 
     def test_con_la_formula_no_se_pide_nada(self):
         codigo = _CASOS["L003"]["codigo_principal"]
-        assert (
-            gs.defecto_del_caso_que_decide_el_auditor(_glosa("L003"), codigo, ESCRITOS["L003"])
-            is None
+        con_la_nueva = (
+            "ESE HUS NO ACEPTA LA GLOSA. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA SERVICIO Y "
+            "LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
         )
+        assert (
+            gs.defecto_del_caso_que_decide_el_auditor(_glosa("L003"), codigo, con_la_nueva) is None
+        )
+
+    def test_l003_con_la_formula_de_antes_se_le_pide_quitar_el_ofrecimiento(self):
+        """«DE SER CORRECTO EL DOBLE COBRO, RECONOCERÁ EL VALOR»: hasta el 26-11-2026
+        contaba como la fórmula. Desde P-251 (MG-25) ofrece reconocer el valor."""
+        codigo = _CASOS["L003"]["codigo_principal"]
+        d = gs.defecto_del_caso_que_decide_el_auditor(_glosa("L003"), codigo, ESCRITOS["L003"])
+        assert d and d["regla"] == "ofrece_reconocer_el_valor"
 
     def test_l001_traia_la_formula_y_ademas_negaba_con_lo_cual_no_se_ajusta(self):
         """Quedó anotado como «sin arreglar» en esta corrida: «DADO QUE LA ENTIDAD ALEGÓ
@@ -545,7 +559,8 @@ class TestLoQueSeLePideALaIa:
         13-11-2026 (cuarta corrida, L008) el freno ve esa forma, y al escrito se le
         pide corregirlo aunque traiga la fórmula."""
         assert "LO CUAL NO SE AJUSTA A LA NORMATIVA VIGENTE" in ESCRITOS["L001"]
-        assert gs.trae_la_formula_del_auditor(ESCRITOS["L001"])
+        # Traía la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(ESCRITOS["L001"])
         d = gs.defecto_del_caso_que_decide_el_auditor(
             _glosa("L001"), _CASOS["L001"]["codigo_principal"], ESCRITOS["L001"]
         )
@@ -556,18 +571,22 @@ class TestLoQueSeLePideALaIa:
         assert gs.defecto_del_caso_que_decide_el_auditor(glosa, "TA0801", "CUALQUIER COSA.") is None
 
     def test_los_cinco_escritos_sin_la_formula_son_los_cinco_malos(self):
-        """El dato de esta corrida para la pregunta P-186."""
-        sin_formula = sorted(
-            caso
-            for caso in ("L001", "L002", "L003", "L006", "L008", "L009", "L086", "L087", "L089")
-            if not gs.trae_la_formula_del_auditor(
-                dict(_secciones(ESCRITOS[caso])).get(
-                    next((c for c in _CASOS[caso]["codigos"] if c.startswith("FA")), ""),
-                    ESCRITOS[caso],
-                )
+        """El dato de esta corrida para la pregunta P-186: cinco sin la fórmula.
+
+        Desde el 26-11-2026 (P-251, MG-25) ninguno trae la fórmula nueva, y los otros
+        cuatro, que traían la de antes, ofrecen reconocer el valor."""
+        casos = ("L001", "L002", "L003", "L006", "L008", "L009", "L086", "L087", "L089")
+
+        def _de_cantidades(caso):
+            return dict(_secciones(ESCRITOS[caso])).get(
+                next((c for c in _CASOS[caso]["codigos"] if c.startswith("FA")), ""),
+                ESCRITOS[caso],
             )
-        )
-        assert sin_formula == ["L002", "L008", "L009", "L086", "L089"]
+
+        assert not any(gs.trae_la_formula_del_auditor(_de_cantidades(c)) for c in casos)
+        ofrecen = [c for c in casos if gs.ofrece_reconocer_el_valor(_de_cantidades(c))]
+        assert ofrecen == ["L001", "L003", "L006", "L087"]
+        assert sorted(set(casos) - set(ofrecen)) == ["L002", "L008", "L009", "L086", "L089"]
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -616,9 +635,10 @@ class TestLoQueYaFunciono:
         assert frase_ordenada_que_copia(ESCRITOS["L099"], _glosa("L099")) == ""
 
     @pytest.mark.parametrize("caso", ["L001", "L003", "L006", "L087"])
-    def test_estos_ya_traen_la_formula(self, caso):
-        assert not gs.trae_la_formula_del_auditor(ESCRITOS_1[caso])
-        assert gs.trae_la_formula_del_auditor(ESCRITOS[caso])
+    def test_estos_ya_traian_la_formula_de_antes(self, caso):
+        """La de antes del 26-11-2026, que ofrecía reconocer el valor (P-251, MG-25)."""
+        assert not gs.ofrece_reconocer_el_valor(ESCRITOS_1[caso])
+        assert gs.ofrece_reconocer_el_valor(ESCRITOS[caso])
 
     def test_l002_sigue_sin_la_formula_y_sin_negar_con_palabras(self):
         """Lo que queda para P-186: sale LISTO con REVISAR."""

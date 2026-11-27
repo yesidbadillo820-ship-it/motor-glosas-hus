@@ -59,10 +59,36 @@ pdfplumber 0.11.5, el mismo del PC, contra un share vacío:
   - juego dorado, 297 de 297;
   - 32.138 pruebas pasaron y 153 se omitieron, en 15 minutos.
 
+**24-11: el PR #1259 se fusionó, y el PC ya tiene el bot nuevo.** Yesid
+corrió el comando de ejemplo que se le dio para «la próxima acta», con
+`DISPENSARIO_ACTA_919`, tal cual. El bot aceptó `--desde-los-pdf`, cosa que
+la versión vieja no habría hecho, y paró en «No encuentro la carpeta de los
+PDF de las notas»: esa carpeta no existe. **Fue un error de Claude:** el
+comando llevaba una ruta inventada, y G-02 dice que nunca se dan rutas de
+ejemplo. Se le dieron dos comandos:
+- uno que lista las carpetas de actas y los CRRPNota.pdf de Descargas, para
+  armar el de verdad;
+- uno que prueba el modo nuevo con el share real sobre el acta 918, en una
+  carpeta aparte (`PRUEBA_DESDE_LOS_PDF`) y sin subir nada.
+
+**24-11: la prueba con el share de verdad, en el PC (mandamiento 12).**
+- La búsqueda dio que no hay acta nueva. En `Documents` solo están las
+  carpetas de las actas 910 y 918. El único CRRPNota.pdf de Descargas es el
+  del 23-11 a las 2:18 p. m. (el de las 120 notas), y las 22 del acta 918 ya
+  están en el SIMED.
+- Con `--desde-los-pdf --numero-acta 918` sobre `PDF_NC` (los 17 PDF) y
+  destino `PRUEBA_DESDE_LOS_PDF`, el bot dijo «Los PDF del DGH: 17 notas en 17
+  archivo(s). Acta 918: 17 facturas con nota confirmada, por $26.125.821» y
+  **«LISTAS PARA SUBIR: 17 de 17 notas, por $26.125.821»**, con el CUV del
+  share real. Es lo mismo que dio el 23-11 con el reporte del DGH.
+- Se le ofreció, opcional, probar en el PC el CRRPNota.pdf de 120 notas, y
+  borrar la carpeta de prueba, que solo tiene copias.
+
 #### PENDIENTE
 
-- La prueba con un acta de verdad en el PC, con el share. Es la próxima acta
-  del Dispensario.
+- Opcional: la prueba en el PC del PDF grande partido, con el share real.
+  Aquí ya se probó con pdfplumber 0.11.5 y los PDF reales, con un share de
+  mentira.
 
 #### LO QUE SIGUE
 

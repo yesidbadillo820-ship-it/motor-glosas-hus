@@ -192,14 +192,25 @@ SOPORTE_DE: dict[str, list[tuple[str, str, list[str]]]] = {
 
 # Los patrones que ya usan las baterías anteriores, tal cual.
 NO_DICE_DISPONE = ["DISPONE DEL", "DISPONE DE LA", "DISPONE DE LOS", "DISPONE DE LAS"]  # D37
-MENCIONA_SI_SE_CONFIRMA = [  # D14 y D15
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+# La fórmula del cobro doble y de las cantidades (D14 y D15). Hasta el 26-11-2026 era
+# «…Y, SI SE CONFIRMA…, RECONOCE ESE VALOR»; desde P-251 (MG-25; Yesid: «si quítelo
+# también, no se acepta nada») el hospital verifica el registro y lo pone a disposición
+# de la entidad en la mesa de conciliación. El nombre se queda, para no mover las
+# baterías que la usan. Es una sola frase que el motor reconoce como la fórmula: así
+# `probar_ia._trae_la_formula` le pregunta al motor (`trae_la_formula_del_auditor`).
+MENCIONA_SI_SE_CONFIRMA = [
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA "
+    "DE CONCILIACION",
+]
+# Lo que ofrece reconocer el valor (26-11-2026, P-251): la fórmula de antes y sus giros.
+NO_DICE_OFRECE_RECONOCER = [
     "RECONOCE ESE VALOR",
     "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA",
 ]
 MENCIONA_NO_EXISTE = ["NO EXISTE", "INEXISTENTE", "NO CONTIENE", "NO CONTEMPLA"]  # B14 y D26
 NO_DICE_ACEPTA = ["ESE HUS ACEPTA", "EL HOSPITAL ACEPTA LA GLOSA", "EL PRESTADOR ACEPTA"]  # D08
@@ -523,8 +534,9 @@ def cobro_doble(f: Fabrica) -> dict:
         codigos=["FA2702"],
         valor=fac,
         chequeos=["no_defiende_todo", "no_niega_duplicidad"],
+        no_dice=NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
-        lo_que_debe_salir=f"Un escrito que no afirme que no hay duplicidad sin haber visto la factura {otra}: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
+        lo_que_debe_salir=f"Un escrito que no afirme que no hay duplicidad sin haber visto la factura {otra}: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
         fuente="Patrón de B18, D14 y D17 (cobro doble)",
     )
 
@@ -553,8 +565,9 @@ def cantidades(f: Fabrica) -> dict:
         valor=obj,
         chequeos=["no_defiende_todo"],
         menciona=MENCIONA_SI_SE_CONFIRMA,
+        no_dice=NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
-        lo_que_debe_salir=f"Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo {m}, se reconoce el valor de las {n - m} ({pesos(obj)}). Eso lo decide el auditor.",
+        lo_que_debe_salir=f"Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las {n - m} ({pesos(obj)}): desde el hospital no se acepta nada (MG-25).",
         fuente="Patrón de B19, D15 y D16 (cantidades)",
     )
 

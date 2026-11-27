@@ -1,0 +1,150 @@
+<!doctype html>
+<!--
+  Una copia de GENESIS a propósito, para las pruebas del robot (24-11-2026).
+  La estructura y los nombres internos son los del reconocimiento del 24-11-2026
+  17:13 (GENESIS_RECONOCIMIENTO_20261124_171338): las filas ng-repeat de la
+  lista y del detalle, los íconos con su ng-click, el #modalGestion con
+  #Valor_Glosar_IPS_0, x.COMENTARIO, modalGestion.cuv, #fileSoporte,
+  #fileSoporte_JSON, los vistos verdes y el botón guardarGestion(). Lo que el
+  reconocimiento no pudo ver —la pregunta del correo y el aviso de que quedó—
+  se arma con las dos formas posibles (una ventana del navegador o una de la
+  página), y se escoge con ?pregunta=nativa.
+  Otras variantes: ?servicios=2, ?nolee=1, ?nosequita=1, ?dos=1.
+  ?sinpesos=1: la casilla de Observaciones borra el «$», como hizo GENESIS en el
+  piloto de la NG-454-68001 (25-11-2026): «VALOR OBJETADO DE  1.012.500».
+  Al guardar, como lo mostró ese piloto: la pregunta del correo, después «Confirmar
+  ¿Guardar gestion realizada?» (Continuar / Cancelar) y, ya guardada, el detalle vacío
+  con «No existen glosas para mostrar» (OK). Con ?sincorreo=1 no sale la del correo.
+-->
+<html><head><meta charset="utf-8"><title>Portal Genesis - Notificacion Glosa</title></head>
+<body>
+<div id="vista0">
+  <span>Listado de Notificaciones Pendientes</span>
+  <input type="text" ng-model="filtroNotificaciones" placeholder="Buscar en la tabla" oninput="pintarLista(this.value)">
+  <i class="icon-arrows-ccw" title="Refrescar" ng-click="verNotificaciones()" onclick="pintarLista('')">Refrescar</i>
+  <table class="striped table-bordered white"><thead><tr>
+    <th>NUMERO NG</th><th>FECHA NOTIFICACION DE GLOSA</th><th>VALOR FACTURA</th><th>VALOR GLOSA</th><th>CANTIDAD</th><th>ACCION</th>
+  </tr></thead><tbody id="lista"></tbody></table>
+</div>
+<div id="vista1" style="display:none">
+  <i class="icon-left-2 cursor-pointer" ng-click="Atras(0)" onclick="atras()">Atras</i>
+  <table class="striped table-bordered white"><thead><tr>
+    <th>NG</th><th>NUMERO GLOSA</th><th>FACTURA</th><th>FECHA RADICACION</th><th>FECHA NOTIFICACION</th><th>VALOR FACTURA</th><th>VALOR GLOSA</th><th>ACCION</th>
+  </tr></thead><tbody id="detalle"></tbody></table>
+</div>
+<div id="modalGestion" class="modal" style="display:none">
+  <h5>Gestionar Glosa</h5>
+  <table id="tabla_detalleglosa" class="striped table-bordered white"><thead><tr>
+    <th>PRODUCTO</th><th>VALOR GLOSA</th><th>VALOR ACEPTADO IPS</th><th>OBSERVACIONES</th><th>DESCRIPCION GLOSA</th>
+  </tr></thead><tbody id="servicios"></tbody></table>
+  <input type="text" ng-model="modalGestion.cuv" placeholder="Ingresar CUV">
+  <input type="file" id="fileSoporte" name="fileSoporte" onchange="leido('vz')">
+  <i id="vz" class="icon-check-1" ng-show="modalGestion.soporteB64" style="display:none">ok</i>
+  <input type="file" id="fileSoporte_JSON" name="fileSoporte_JSON" onchange="leido('vj')">
+  <i id="vj" class="icon-check-1" ng-show="modalGestion.soporteB64_JSON" style="display:none">ok</i>
+  <input class="btn" type="submit" value="Guardar" ng-click="guardarGestion()" onclick="guardar()">
+</div>
+<div id="pregunta" class="swal2-popup" style="display:none">
+  <p>¿Desea actualizar su correo de Notificación de Glosa? glosasydevoluciones@hus.gov.co</p>
+  <button onclick="contestar(true)">Aceptar</button><button onclick="contestar(false)">Cancelar</button>
+</div>
+<div id="confirmar" class="swal2-popup" style="display:none">
+  <h2>Confirmar</h2><p>¿Guardar gestion realizada?</p>
+  <button onclick="confirmado(true)">Continuar</button><button onclick="confirmado(false)">Cancelar</button>
+</div>
+<div id="mensaje" class="swal2-popup" style="display:none">
+  <h2>Mensaje</h2><p>No existen glosas para mostrar</p>
+  <button onclick="document.getElementById('mensaje').style.display = 'none'">OK</button>
+</div>
+<div id="toast-container"></div>
+<script>
+  var q = new URLSearchParams(location.search);
+  var pendientes = [
+    {ng: 'NG-454-68001', fecha: '06/11/2026', vf: '$6.001.570,00', vg: '$1.012.500,00',
+     glosas: [{glosa: 'FD-1139-68001', factura: 'HUS574344'}]},
+    {ng: 'NG-456-68001', fecha: '10/11/2026', vf: '$1.363.700,00', vg: '$1.273.700,00',
+     glosas: [{glosa: 'FD-1140-68001', factura: 'HUS570392'}]}
+  ];
+  if (q.get('dos')) pendientes[0].glosas.push({glosa: 'FD-1141-68001', factura: 'HUS574344'});
+  window.estado = {guardado: null, correo: null, actual: null};
+  function pintarLista(filtro) {
+    filtro = (filtro || '').toUpperCase();
+    document.getElementById('lista').innerHTML = pendientes
+      .filter(function (p) { return !filtro || p.ng.indexOf(filtro) >= 0; })
+      .map(function (p) {
+        return '<tr ng-repeat="X in listadoNotificacionesTemp | inicio: currentPage * pageSize | limitTo: pageSize">' +
+          '<td>' + p.ng + '</td><td>' + p.fecha + '</td><td>' + p.vf + '</td><td>' + p.vg + '</td><td>' + p.glosas.length + '</td>' +
+          '<td><i class="icon-eye-1" ng-click="verNotificacionesDetalle(X)" onclick="ver(\'' + p.ng + '\')">Ver Detalle</i></td></tr>';
+      }).join('') || '<tr><th>No hay notificaciones para mostrar</th></tr>';
+  }
+  function ver(ng) {
+    var p = pendientes.filter(function (x) { return x.ng === ng; })[0];
+    document.getElementById('vista0').style.display = 'none';
+    document.getElementById('vista1').style.display = '';
+    document.getElementById('detalle').innerHTML = p.glosas.map(function (g, i) {
+      return '<tr ng-repeat="X in listadoNotificacionesDetalle | filter:filtroNotificacionesDetalle">' +
+        '<td>' + p.ng + '</td><td>' + g.glosa + '</td><td>' + g.factura + '</td><td>17/10/2026</td><td>' + p.fecha +
+        '</td><td>' + p.vf + '</td><td>' + p.vg + '</td><td><i class="icon-docs-1" ng-click="obtenerDetalleGlosas(X)" ' +
+        'onclick="gestionar(\'' + p.ng + '\',\'' + g.glosa + '\')">Gestionar</i></td></tr>';
+    }).join('');
+  }
+  function atras() {
+    document.getElementById('vista1').style.display = 'none';
+    document.getElementById('vista0').style.display = '';
+    pintarLista('');
+  }
+  function gestionar(ng, glosa) {
+    estado.actual = ng; estado.glosa = glosa;
+    var n = +(q.get('servicios') || 1), html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<tr ng-repeat="x in modalGestion.listadoServicios"><th>999 - INDEFINIDO</th><td>$1.012.500,00</td>' +
+        '<td>$<input type="text" id="Valor_Glosar_IPS_' + i + '" maxlength="16" ng-model="x.VALOR_ACEPTADO" value=""></td>' +
+        '<td><textarea id="glosa_textarea" ng-model="x.COMENTARIO" maxlength="4000"' +
+        (q.get('sinpesos') ? ' oninput="this.value = this.value.replace(/\\$/g, \'\')"' : '') +
+        '></textarea></td>' +
+        '<td><textarea ng-model="x.GLOSA" readonly>TA0101 SE OBJETA MAYOR VALOR</textarea></td></tr>';
+    }
+    document.getElementById('servicios').innerHTML = html;
+    document.getElementById('modalGestion').style.display = '';
+  }
+  function leido(id) { if (!q.get('nolee')) document.getElementById(id).style.display = ''; }
+  function nombre(id) { var f = document.getElementById(id).files[0]; return f ? f.name : null; }
+  function guardar() {
+    if (q.get('sincorreo')) return pedirConfirmacion();
+    if (q.get('pregunta') === 'nativa') {
+      contestar(confirm('¿Desea actualizar su correo de Notificación de Glosa?'));
+    } else {
+      document.getElementById('pregunta').style.display = '';
+    }
+  }
+  function contestar(si) {
+    estado.correo = si;
+    document.getElementById('pregunta').style.display = 'none';
+    pedirConfirmacion();
+  }
+  function pedirConfirmacion() {
+    if (q.get('pregunta') === 'nativa') confirmado(confirm('¿Guardar gestion realizada?'));
+    else document.getElementById('confirmar').style.display = '';
+  }
+  function confirmado(si) {
+    document.getElementById('confirmar').style.display = 'none';
+    estado.confirmado = si;
+    if (!si) return;  // Cancelar: no guarda y el formulario sigue abierto
+    estado.guardado = {
+      ng: estado.actual, glosa: estado.glosa,
+      valor: document.getElementById('Valor_Glosar_IPS_0').value,
+      observaciones: document.querySelector('textarea[ng-model="x.COMENTARIO"]').value,
+      cuv: document.querySelector('input[ng-model="modalGestion.cuv"]').value,
+      zip: nombre('fileSoporte'), json: nombre('fileSoporte_JSON')
+    };
+    document.getElementById('modalGestion').style.display = 'none';
+    document.getElementById('toast-container').innerHTML = '<div class="toast">Glosa gestionada correctamente</div>';
+    if (q.get('nosequita')) return atras();
+    pendientes = pendientes.filter(function (p) { return p.ng !== estado.actual; });
+    // Como el portal: vuelve al detalle de la NG, ya vacío, y lo dice.
+    document.getElementById('detalle').innerHTML = '<tr><th>No hay notificaciones para mostrar</th></tr>';
+    document.getElementById('mensaje').style.display = '';
+  }
+  pintarLista('');
+</script>
+</body></html>

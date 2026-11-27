@@ -47,7 +47,12 @@ COLUMNAS_DGH_SERVICIOS = {
     # alias, el 831207A de la capsulorrafia salía como 831207. Y el de SALUD
     # TOTAL del 13-10 trae «SERVICIOS FACTURADOS DGH»: sin él, DGH rechazó 15
     # renglones (129A02 por 129A02H, 903883 por 903883H, 890475 por 39140H-11…).
+    # 26-11-2026: el de FAMISANAR del 23-NOV trae «SERVICIOS SGH», con S. Sin
+    # el alias, DGH rechazó 178 renglones (897011 por 897011S1, 5DSA01 por
+    # 5DSA01S1…).
     "codigo": {
+        "SERVICIOS SGH",
+        "SERVICIOS_SGH",
         "SERVICIOS FACTURADOS DGH",
         "SERVICIOS_FACTURADOS_DGH",
         "SERVICIO DGH",
@@ -447,10 +452,17 @@ class LineaDgh:
         self.usos = 0
 
 
-def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
+def leer_servicios_dgh(
+    ruta: Path, avisar=None, exigir_codigo: bool = False
+) -> dict[str, list[LineaDgh]]:
     """{factura: [servicios facturados]} desde el export del DGH.
 
     `avisar` es una función tipo `logger.warning` para los avisos no fatales.
+    Con `exigir_codigo`, si el export no trae la columna del código del DGH
+    se para en vez de irse por el CUPS (DGH-13): el CUPS no lleva el sufijo
+    (897011 por 897011S1, 903883 por 903883H) y DGH rechaza esos renglones.
+    Lo usa el botón «Objeciones DGH», donde ese aviso se perdía entre los demás
+    (FAMISANAR 23-NOV, 26-11-2026: 178 renglones rechazados).
     """
     from openpyxl import load_workbook
 
@@ -475,6 +487,14 @@ def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
                 f"{ruta.name} no trae ninguna columna de código de servicio "
                 "(SERVICIOS DGH / SLNSERPRO_CUPS / CODIGO_MEDICAMENTO): sin eso el "
                 f"cruce dejaría SLNSERPRO vacío. Encabezados leídos: {[h for h in headers if h]}"
+            )
+        if "codigo" not in idx and exigir_codigo:
+            raise ValueError(
+                f"{ruta.name} no trae la columna del código del DGH (SERVICIOS DGH), y con el "
+                "CUPS DGH rechaza los procedimientos: «la cuenta por cobrar no tiene asociado el "
+                "servicio» (897011 por 897011S1). Encabezados leídos: "
+                f"{[h for h in headers if h]}. Si la columna viene con otro nombre, pásele el "
+                "export a Claude para agregarlo (DGH-13)."
             )
         if "codigo" not in idx and avisar is not None:
             avisar(
@@ -1028,9 +1048,11 @@ def avisos_de_valor(
     **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
     manda la regla. Sólo le avisa al auditor para que lo reclame.
 
-    Si la glosa repetida va con códigos distintos y cada uno cabe solo en el
-    servicio, el aviso lo dice: DGH junta por servicio y glosa (P-82), y el
-    archivo las lleva todas (Yesid, 23-11-2026: «Dejar las dos glosas»).
+    Si la glosa repetida va con códigos distintos, el aviso lo dice: DGH suma
+    los códigos de un servicio y devuelve el archivo con «El TOTAL de conceptos
+    objetados al servicio … es mayor que el valor del servicio» (lote FAMISANAR
+    del 20-NOV, 25-11-2026). El 23-11 se había dicho que cada código cabía solo,
+    y no es así.
     """
     if not servicios_dgh:
         return []
@@ -1058,11 +1080,11 @@ def avisos_de_valor(
                 "glosaron dos veces el mismo renglón."
             )
             glosas = por_glosa.get((factura, cod), {})
-            if len(glosas) > 1 and all(v <= facturado for v in glosas.values()):
+            if len(glosas) > 1:
                 aviso += (
-                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}) y "
-                    "cada uno cabe solo en el servicio: DGH junta por servicio y glosa, así "
-                    "que el archivo las lleva todas."
+                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}), y DGH "
+                    "suma los códigos de un servicio: lo devuelve con «El TOTAL de conceptos "
+                    "objetados al servicio … es mayor que el valor del servicio»."
                 )
             avisos.append(aviso)
     return avisos

@@ -20,6 +20,8 @@ Estas pruebas arman casos a propósito, con los mismos números de esos lotes:
 
 from __future__ import annotations
 
+import collections
+
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -263,22 +265,29 @@ class TestLosDobles:
         )
         assert trazas[0]["aviso"].startswith(td.AVISO_DOS_VECES)
 
-    def test_dos_codigos_de_glosa_en_un_servicio_de_una_linea_quedan_los_dos(self):
-        """P-161 y el lote FAMISANAR_19_NOV: el mismo estudio glosado por CL0801 y
-        por SO0801, por el valor completo cada uno. DGH mide cada glosa por
-        separado, y caben las dos. Yesid escogió «Dejar las dos glosas»
-        (23-11-2026): el archivo da el total de la entidad."""
+    def test_dos_codigos_de_glosa_que_pasan_lo_facturado_queda_uno_con_la_nota(self):
+        """Lote FAMISANAR_19_NOV: el mismo estudio glosado por CL0801 y por
+        SO0801, por el valor completo cada uno. El 23-11 se dijo que DGH medía
+        cada glosa por separado («Dejar las dos glosas»), y no es así: DGH suma
+        los códigos de un servicio (lote del 20-NOV, la rizotomía). Yesid,
+        25-11-2026: «Una, con la nota»."""
         servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
         registros = [
             _registro("1", FAC, "CL0801", "954601H", 131500),
             _registro("1", FAC, "SO0801", "954601H", 131500),
         ]
         trazas = [_traza(r) for r in registros]
-        assert td.aplicar_dobles(registros, trazas, servicios) == []
-        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
-        assert all("NOTA:" not in r["CRDOBSERV"] for r in registros)
+        salidas = td.aplicar_dobles(registros, trazas, servicios)
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801"]
+        assert [t["codigo_objecion"] for t in salidas] == ["SO0801"]
+        assert registros[0]["CRDOBSERV"].endswith(
+            "NOTA: también está glosado por otro código (SO0801 $131.500), pero no se "
+            "encuentra facturada la cantidad necesaria.$131500"
+        )
+        assert salidas[0]["aviso"].startswith(td.AVISO_NO_VA)
+        assert "DGH suma los códigos" in salidas[0]["aviso"]
 
-    def test_con_la_misma_glosa_repetida_y_otra_distinta_sale_solo_la_repetida(self):
+    def test_con_la_misma_glosa_repetida_y_otra_distinta_queda_una(self):
         servicios = {FAC: [_linea("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)]}
         registros = [
             _registro("1", FAC, "CL0801", "954601H", 131500),
@@ -287,9 +296,49 @@ class TestLosDobles:
         ]
         trazas = [_traza(r) for r in registros]
         salidas = td.aplicar_dobles(registros, trazas, servicios)
-        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801", "SO0801"]
-        assert [t["codigo_objecion"] for t in salidas] == ["CL0801"]
+        assert [r["CRNCONOBJ"] for r in registros] == ["CL0801"]
+        assert [t["codigo_objecion"] for t in salidas] == ["CL0801", "SO0801"]
         assert "(CL0801 $131.500)" in registros[0]["CRDOBSERV"]
+        assert "(SO0801 $131.500)" in registros[0]["CRDOBSERV"]
+
+    def test_la_rizotomia_del_20_nov(self):
+        """La glosa no es del valor completo de la línea: $4.744.340 de
+        $5.364.200, con CL2301 y con SO2301. DGH: «El TOTAL de conceptos
+        objetados al servicio 031102H (9.488.680,00) es mayor que el valor del
+        servicio (5.364.200,00)»."""
+        servicios = {FAC: [_linea("031102H", "RIZOTOMIA", 1, 5364200)]}
+        registros = [
+            _registro("1", FAC, "CL2301", "031102H", 4744340),
+            _registro("1", FAC, "SO2301", "031102H", 4744340),
+        ]
+        trazas = [_traza(r) for r in registros]
+        salidas = td.aplicar_dobles(registros, trazas, servicios)
+        assert [(r["CRNCONOBJ"], r["CROVALOBJ"]) for r in registros] == [("CL2301", 4744340)]
+        assert [t["codigo_objecion"] for t in salidas] == ["SO2301"]
+        assert "(SO2301 $4.744.340)" in registros[0]["CRDOBSERV"]
+        assert trazas[0]["aviso"].startswith(td.AVISO_DOS_VECES)
+
+    def test_dos_codigos_que_caben_entre_los_dos_quedan(self):
+        """La PCR del 20-NOV: CL0801 y CO0801 por $73.200, y la factura tiene
+        dos PCR de $73.200."""
+        servicios = {FAC: [_linea("906913S1", "PROTEINA C REACTIVA", 1, 73200)] * 2}
+        registros = [
+            _registro("1", FAC, "CL0801", "906913S1", 73200),
+            _registro("1", FAC, "CO0801", "906913S1", 73200),
+        ]
+        trazas = [_traza(r) for r in registros]
+        assert td.aplicar_dobles(registros, trazas, servicios) == []
+        assert len(registros) == 2 and all("NOTA:" not in r["CRDOBSERV"] for r in registros)
+
+    def test_con_valores_distintos_no_se_adivina_cual_bajar(self):
+        servicios = {FAC: [_linea("031102H", "RIZOTOMIA", 1, 5364200)]}
+        registros = [
+            _registro("1", FAC, "CL2301", "031102H", 4744340),
+            _registro("1", FAC, "SO2301", "031102H", 1000000),
+        ]
+        trazas = [_traza(r) for r in registros]
+        assert td.aplicar_dobles(registros, trazas, servicios) == []
+        assert len(registros) == 2
 
     def test_dos_lineas_facturadas_no_es_doble(self):
         servicios = {
@@ -407,7 +456,8 @@ class TestLoQueNoCabeSeCompleta:
         assert td.clase_del_servicio(_linea("20084687-22", "HEPARINA", 1, 1, med=True)) == (
             "medicamento"
         )
-        # Un procedimiento nunca recibe lo completado; lo que no se sabe qué es, tampoco.
+        # Un procedimiento no es de las dos clases: recibe lo completado solo si
+        # los insumos y medicamentos no alcanzan (Yesid, 27-11-2026).
         assert td.clase_del_servicio(_linea("890201", "CONSULTA", 1, 1)) is None
         assert td.clase_del_servicio(_linea("AG001", "OTRO", 1, 1, med=True)) is None
 
@@ -425,7 +475,7 @@ class TestLoQueNoCabeSeCompleta:
         ]
         return lineas, registros
 
-    def test_primero_la_misma_clase_y_nunca_un_procedimiento(self):
+    def test_primero_la_misma_clase_y_el_procedimiento_solo_si_no_alcanza(self):
         lineas, registros = self._factura()
         ajustes = [
             td.Ajuste(0, 1200, 1062, 1062, [1200], 1062, ""),
@@ -449,8 +499,24 @@ class TestLoQueNoCabeSeCompleta:
         # 63.200 bajados: 51.526 en la HEPARINA y 11.674 en el HUMIFICADOR.
         assert sum(c.valor for c in nuevos) == 63200 and falta == 0
 
-    def test_lo_que_no_cabe_se_dice(self):
+    def test_lo_que_no_cabe_en_los_insumos_va_a_otro_servicio(self):
+        """Yesid, 27-11-2026, con la HUS0000587914: «acomodar todo para que
+        cuadre con los servicios». Primero los insumos y medicamentos, y lo que
+        no cabe, al servicio que la entidad no glosó (la CONSULTA)."""
         lineas, registros = self._factura()
+        ajustes = [td.Ajuste(1, 163200, 50000, 50000, [163200], 50000, "")]
+        nuevos, falta, destino = td.completar(FAC, ajustes, registros, lineas, T885)
+        por_codigo = {c.codigo: c.valor for c in nuevos}
+        assert por_codigo == {"20084687-22": 51526, "FMQ0977": 11682, "890201": 49992}
+        assert falta == 0
+        assert [k for k, _ in destino[1]] == ["20084687-22", "FMQ0977", "890201"]
+        consulta = next(c for c in nuevos if c.codigo == "890201")
+        registro, _ = td._renglon_completado(consulta, registros[1], "FAMISANAR")
+        assert registro["CRNCONOBJ"] == "CO0701", "lleva la glosa del renglón topado"
+
+    def test_lo_que_no_cabe_en_ningun_servicio_se_dice(self):
+        lineas, registros = self._factura()
+        lineas = [x for x in lineas if x.codigo != "890201"]
         ajustes = [td.Ajuste(1, 163200, 50000, 50000, [163200], 50000, "")]
         nuevos, falta, _ = td.completar(FAC, ajustes, registros, lineas, T885)
         assert sum(c.valor for c in nuevos) == 51526 + 11682
@@ -585,3 +651,171 @@ class TestSinCopagoNoSeCompleta:
         )
         assert sum(r["CROVALOBJ"] for r in registros) == 8800
         assert resultados[0].completados == 1 and not resultados[0].sin_copago
+
+
+class TestElTotalDeLosCodigos:
+    """El mensaje «El TOTAL de conceptos objetados al servicio X (T) es mayor que
+    el valor del servicio (V)» del archivo de errores (lote del 20-NOV)."""
+
+    _MENSAJE = (
+        "ENTIDAD: (DG.Entidades.Cartera.CRENRecepcionObjecionDetalle) El TOTAL de conceptos "
+        "objetados al servicio 031102H (9.488.680,00) es mayor que el valor del "
+        "servicio(5.364.200,00)."
+    )
+
+    def test_si_ya_cabe_lo_dice(self):
+        registros = [_registro("10", FAC, "CL2301", "031102H", 4744340)]
+        otros = {"10": [self._MENSAJE, self._MENSAJE, "Otro mensaje"]}
+        avisos, resto = td.avisos_del_total(registros, otros, "FAMISANAR")
+        (aviso,) = avisos
+        assert aviso.startswith(f"{FAC} (documento 10)")
+        assert "($9.488.680 de $5.364.200)" in aviso and "Ahora va por $4.744.340" in aviso
+        assert resto == {"10": ["Otro mensaje"]}
+
+    def test_si_sigue_pasando_lo_dice(self):
+        registros = [
+            _registro("10", FAC, "CL2301", "031102H", 4744340),
+            _registro("10", FAC, "SO2301", "031102H", 1000000),
+        ]
+        avisos, resto = td.avisos_del_total(registros, {"10": [self._MENSAJE]}, "FAMISANAR")
+        assert "Sigue en $5.744.340" in avisos[0] and resto == {}
+
+    def test_si_el_documento_no_es_del_lote_no_se_usa(self):
+        registros = [_registro("10", FAC, "CL2301", "031102H", 4744340)]
+        avisos, _ = td.avisos_del_total(registros, {"99": [self._MENSAJE]}, "FAMISANAR")
+        assert "documento 99" in avisos[0] and "No se usó" in avisos[0]
+
+
+class TestLoDeLaGlosaRepetidaSeCompleta:
+    """Lote FAMISANAR del 20-NOV. La SO2301 de la RIZOTOMIA salió por la regla
+    de los dobles y el archivo quedó $4.744.340 por debajo. Yesid: «la glosa es
+    por 19 y me da un archivo por 15» (25-11-2026). Lo suyo se completa en la
+    misma factura, como el copago."""
+
+    _SERVICIOS = {
+        FAC: [
+            _linea("031102H", "RIZOTOMIA", 1, 5364200),
+            *[_linea("879201", "TOMOGRAFIA DE COLUMNA", 1, 675900)] * 5,
+            *[_linea("879205", "TOMOGRAFIA COMPLEMENTO A MIELOGRAFIA", 1, 397500)] * 2,
+            _linea("890793", "CONSULTA DE URGENCIAS", 1, 85500),
+        ]
+    }
+
+    def _armar(self):
+        registros = [
+            _registro("10", FAC, "CL2301", "031102H", 4744340),
+            _registro("10", FAC, "SO2301", "031102H", 4744340),
+        ]
+        trazas = [_traza(r) for r in registros]
+        repetidos: list = []
+        salidas = td.aplicar_dobles(registros, trazas, self._SERVICIOS, repetidos)
+        return registros, trazas, salidas, repetidos
+
+    def test_primero_el_mismo_servicio_y_despues_el_de_mas_cupo(self):
+        registros, trazas, salidas, repetidos = self._armar()
+        assert [r["CRNCONOBJ"] for r, _ in repetidos] == ["SO2301"]
+        completado, falta = td.completar_los_dobles(
+            registros, trazas, self._SERVICIOS, repetidos, "FAMISANAR"
+        )
+        assert (completado, falta) == (4744340, 0)
+        assert [(r["CRNCONOBJ"], r["SLNSERPRO"], r["CROVALOBJ"]) for r in registros] == [
+            ("CL2301", "031102H", 4744340),
+            ("SO2301", "031102H", 619860),
+            ("SO2301", "879201", 3379500),
+            ("SO2301", "879205", 744980),
+        ]
+        assert sum(r["CROVALOBJ"] for r in registros) == 9488680
+        assert all(r["CDCONSEC"] == "10" for r in registros)
+        assert trazas[1]["aviso"].startswith(td.AVISO_COMPLETADO_DOBLE)
+        assert trazas[1]["confianza"] == "BAJA"
+        assert (
+            "se completa en este servicio para cuadrar con la glosa$619860"
+            in (registros[1]["CRDOBSERV"])
+        )
+        assert "Lo suyo se completa en 031102H ($619.860), 879201" in salidas[0]["aviso"]
+
+    def test_con_copago_el_cupo_es_lo_minimo_que_paga_la_eps(self):
+        registros, trazas, _, repetidos = self._armar()
+        td.completar_los_dobles(
+            registros, trazas, self._SERVICIOS, repetidos, "FAMISANAR",
+            tasas={FAC: Decimal("0.885")},
+        )  # fmt: skip
+        por_servicio = {r["SLNSERPRO"]: r["CROVALOBJ"] for r in registros[1:]}
+        # La rizotomía, hasta su valor completo (DGH mide así el total de los
+        # códigos); las tomografías, al 88,5 %.
+        assert por_servicio["031102H"] == 619860
+        assert por_servicio["879201"] == 5 * td.lo_minimo(1, 675900, Decimal("0.885"))
+
+    def test_lo_que_no_cabe_queda_dicho(self):
+        servicios = {FAC: [_linea("031102H", "RIZOTOMIA", 1, 5364200)]}
+        registros = [
+            _registro("10", FAC, "CL2301", "031102H", 4744340),
+            _registro("10", FAC, "SO2301", "031102H", 4744340),
+        ]
+        trazas = [_traza(r) for r in registros]
+        repetidos: list = []
+        salidas = td.aplicar_dobles(registros, trazas, servicios, repetidos)
+        completado, falta = td.completar_los_dobles(
+            registros, trazas, servicios, repetidos, "FAMISANAR"
+        )
+        assert (completado, falta) == (619860, 4124480)
+        assert (
+            "$4.124.480 no caben en ningún servicio de la factura: NO CUADRA"
+            in (salidas[0]["aviso"])
+        )
+        aviso = td.aviso_de_los_dobles(salidas, "FAMISANAR", completado)[0]
+        assert "El archivo queda $4.124.480 por debajo de lo que glosó FAMISANAR" in aviso
+
+    def test_el_aviso_del_lote_dice_que_da_el_total(self):
+        registros, trazas, salidas, repetidos = self._armar()
+        completado, _ = td.completar_los_dobles(
+            registros, trazas, self._SERVICIOS, repetidos, "FAMISANAR"
+        )
+        aviso = td.aviso_de_los_dobles(salidas, "FAMISANAR", completado)[0]
+        assert "($4.744.340) se completó en otros servicios de la misma factura" in aviso
+        assert "El archivo da lo que glosó FAMISANAR" in aviso
+
+    def test_sin_saber_el_copago_el_mismo_servicio_va_por_su_valor(self):
+        """El primer cargue: la factura tiene copago, pero no hay mensajes de
+        DGH. La rizotomía igual recibe hasta su valor completo."""
+        registros, trazas, _, repetidos = self._armar()
+        td.completar_los_dobles(
+            registros, trazas, self._SERVICIOS, repetidos, "FAMISANAR", con_copago=[FAC]
+        )
+        assert (registros[1]["SLNSERPRO"], registros[1]["CROVALOBJ"]) == ("031102H", 619860)
+        assert registros[2]["CROVALOBJ"] == 5 * td.lo_minimo(1, 675900, td.TASA_SIN_SABER)
+
+    def test_el_servicio_de_otra_repetida_no_recibe_mas_de_lo_que_paga_la_eps(self):
+        """Dos glosas repetidas en una factura con copago: la segunda
+        rizotomía recibe lo de la primera solo hasta lo que paga la EPS."""
+        servicios = {
+            FAC: [
+                _linea("031102H", "RIZOTOMIA", 1, 1000000),
+                _linea("031103H", "OTRA RIZOTOMIA", 1, 2000000),
+            ]
+        }
+        registros = [
+            _registro("10", FAC, "CL2301", "031102H", 800000),
+            _registro("10", FAC, "SO2301", "031102H", 800000),
+            _registro("10", FAC, "CL2301", "031103H", 1100000),
+            _registro("10", FAC, "SO2301", "031103H", 1100000),
+        ]
+        trazas = [_traza(r) for r in registros]
+        repetidos: list = []
+        td.aplicar_dobles(registros, trazas, servicios, repetidos)
+        tasa = Decimal("0.885")
+        td.completar_los_dobles(
+            registros, trazas, servicios, repetidos, "FAMISANAR", tasas={FAC: tasa}
+        )
+        en = collections.Counter()
+        for r in registros:
+            en[r["SLNSERPRO"]] += r["CROVALOBJ"]
+        # Ninguno pasa lo que vale, y el que recibe de otro no pasa lo que paga
+        # la EPS.
+        assert en["031102H"] <= 1000000 and en["031103H"] <= 2000000
+        recibido = sum(
+            r["CROVALOBJ"]
+            for r in registros
+            if r["SLNSERPRO"] == "031103H" and "031102H también" in r["CRDOBSERV"]
+        )
+        assert recibido + 1100000 <= td.lo_minimo(1, 2000000, tasa)

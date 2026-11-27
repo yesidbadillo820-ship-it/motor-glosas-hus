@@ -10,7 +10,8 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 2. Por cada factura, en 3 pasadas (el portal exige re-entrar al editor
    para persistir la NC tras subir soportes):
    - PASADA 1: filtra → abre editor (lápiz) → escribe NC → Soportes NC →
-     sube los 3 archivos → click Confirmar (verde) del modal.
+     sube los 3 archivos con «Iniciar subida» y espera verlos «Activo» →
+     click Confirmar (verde) del modal.
    - PASADA 2: vuelve a la grilla → filtra → abre editor de nuevo → reescribe
      la NC (los soportes ya están subidos, no se vuelven a subir) →
      Confirmar (form principal) para PERSISTIR la NC.
@@ -55,6 +56,24 @@ CREDENCIALES (en variables de entorno, NO en el código):
     setx SIMED_PASSWORD "<la clave del SIMED>"
     # cerrá y reabrí PowerShell para que tome las variables
 
+DOS PORTALES (`--portal`), del mismo programa de AUDITOOL:
+
+    simed   (el de siempre) el del Dispensario, auditool25.tool.com.co. La
+            clave va solo en SIMED_USER y SIMED_PASSWORD (DS-17).
+    armada  el de la Armada, armada.tool.com.co (24-11-2026: la nota 277775
+            del Hospital Naval de Cartagena, acta 920). El usuario y la clave
+            salen de ARMADA_USER y ARMADA_PASSWORD; si no están, el robot los
+            pregunta al arrancar, la clave sin que se vea, y no los guarda en
+            ningún archivo.
+
+    py cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" ^
+        --solo 338135 --con-cabeza --reporte "<carpeta>\\rep_piloto.csv"
+
+    El 24-11-2026 las dos páginas de entrada eran iguales, campo por campo,
+    y las dos pantallas del robot existían con el mismo nombre en los dos
+    portales. El primer cargue en la Armada es un piloto de una nota con
+    --con-cabeza.
+
 USO:
 
     # Test inicial con UNA factura
@@ -81,6 +100,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import getpass
 import html
 import logging
 import os
@@ -108,6 +128,27 @@ except ImportError:
 PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
 PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
+PORTAL_NOMBRE = "SIMED"
+
+# El mismo programa (SIMED, de AUDITOOL) en dos portales. El 24-11-2026 las dos
+# páginas de entrada eran iguales campo por campo (vUSERNAME, vUSERPASSWORD,
+# BTNENTER, compiladas el mismo 14-10-2026), y las dos pantallas del robot
+# existían con el mismo nombre en los dos: las dos pedían entrar. El portal se
+# escoge con --portal (usar_portal).
+PORTALES: dict[str, dict[str, str]] = {
+    "simed": {
+        "nombre": "SIMED",
+        "base": "https://auditool25.tool.com.co",
+        "usuario": "SIMED_USER",
+        "clave": "SIMED_PASSWORD",
+    },
+    "armada": {
+        "nombre": "ARMADA",
+        "base": "https://armada.tool.com.co",
+        "usuario": "ARMADA_USER",
+        "clave": "ARMADA_PASSWORD",
+    },
+}
 
 # El número de la carpeta puede venir solo (336292) o completo (NCDGH336292):
 # el 14-10-2026 hubo que renombrar así los soportes de la 552402.
@@ -149,6 +190,19 @@ PANTALLAS: dict[str, dict[str, str]] = {
         "boton_soportes": "primero",
     },
 }
+
+
+def usar_portal(nombre: str) -> None:
+    """Apunta el robot a ese portal (PORTALES): la entrada y las dos pantallas."""
+    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA, PORTAL_NOMBRE
+    base = PORTALES[nombre]["base"]
+    PORTAL_NOMBRE = PORTALES[nombre]["nombre"]
+    PORTAL_LOGIN = f"{base}/gamexamplelogin.aspx"
+    PORTAL_FACTURAS = f"{base}/glosasfacturaconww.aspx"
+    PORTAL_RTA_GLOSA = f"{base}/glosasfacturaww.aspx"
+    PANTALLAS["conciliadas"]["url"] = PORTAL_FACTURAS
+    PANTALLAS["rta-glosa"]["url"] = PORTAL_RTA_GLOSA
+
 
 # La etiqueta del campo en «Glosas Factura». El id del campo no se conoce
 # todavía (no hay volcado del DOM de esa pantalla): por eso se busca primero
@@ -253,18 +307,64 @@ def setup_logging(log_file: Path | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format=fmt, handlers=handlers)
 
 
-def cargar_credenciales() -> tuple[str, str]:
-    user = os.environ.get("SIMED_USER", "").strip()
-    password = os.environ.get("SIMED_PASSWORD", "").strip()
-    if not user or not password:
-        sys.stderr.write(
-            "ERROR: faltan credenciales. Setealas con:\n"
-            "    setx SIMED_USER 900006037\n"
-            "    setx SIMED_PASSWORD <tu_password>\n"
-            "Después cerrá y reabrí PowerShell.\n"
+def _lo_que_falta_guardado(user: str, password: str, nombre: str) -> str:
+    """El aviso antes de preguntar: dice cuál de los dos falta.
+
+    26-11-2026, Armada: la clave estaba guardada y faltaba el usuario, y el
+    aviso decía «No encontré guardados el usuario y la clave». Parecía que la
+    clave guardada no se iba a usar, y sí se usó.
+    """
+    if not user and not password:
+        return (
+            f"No encontré guardados el usuario y la clave del portal {nombre}.\n"
+            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
         )
-        sys.exit(2)
-    return user, password
+    if not user:
+        return (
+            f"No encontré guardado el usuario del portal {nombre}. La clave sí está "
+            "guardada, y se usa esa.\nEscriba el usuario. No se guarda en ningún archivo."
+        )
+    return (
+        f"No encontré guardada la clave del portal {nombre}. El usuario sí está "
+        "guardado, y se usa ese.\nEscriba la clave. No se ve al escribirla y no se guarda "
+        "en ningún archivo."
+    )
+
+
+def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) -> tuple[str, str]:
+    """El usuario y la clave del portal, de sus variables de entorno.
+
+    En el SIMED van solo en las variables (DS-17). En el de la Armada, si
+    faltan y hay una ventana, se preguntan al arrancar: la clave sin que se
+    vea, y ninguno de los dos se guarda en ningún archivo.
+    """
+    conf = PORTALES[portal]
+    user = os.environ.get(conf["usuario"], "").strip()
+    password = os.environ.get(conf["clave"], "").strip()
+    if user and password:
+        return user, password
+    if preguntar is None:
+        preguntar = portal != "simed" and bool(sys.stdin and sys.stdin.isatty())
+    if preguntar:
+        print(f"\n{_lo_que_falta_guardado(user, password, conf['nombre'])}")
+        try:
+            if not user:
+                user = input("  Usuario: ").strip()
+            if not password:
+                password = getpass.getpass("  Clave: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            password = ""
+        if user and password:
+            return user, password
+    # El SIMED, con el mensaje de siempre; el usuario de otro portal no se escribe aquí.
+    usuario = "900006037" if portal == "simed" else "<usuario>"
+    sys.stderr.write(
+        "ERROR: faltan credenciales. Setealas con:\n"
+        f"    setx {conf['usuario']} {usuario}\n"
+        f"    setx {conf['clave']} <tu_password>\n"
+        "Después cerrá y reabrí PowerShell.\n"
+    )
+    sys.exit(2)
 
 
 # ─── Búsqueda de carpetas ───────────────────────────────────────────────────
@@ -339,6 +439,46 @@ def buscar_carpetas(
 # ─── Playwright: login y navegación ─────────────────────────────────────────
 
 
+class LoginFallido(Exception):
+    """No se pudo entrar al portal: el aviso dice qué mostró y dónde quedó el pantallazo."""
+
+
+# Cuánto se espera a que el portal entre, después del Enter y después de
+# «Ingresar». El 24-11-2026 el portal de la Armada no había entrado a los 3
+# segundos del Enter, y el robot se rindió (nota 277775). Lo que hacía
+# después tampoco podía entrar:
+# - buscaba un <button> «Ingresar», y en los dos portales es un
+#   <input type="button" id="BTNENTER">;
+# - el envío del formulario por JS no dispara el evento de GeneXus.
+# Yesid entró a mano con la misma clave, y salió el menú con «Procesos».
+ESPERA_ENTRADA_MS = 20000
+SEL_INGRESAR = "#BTNENTER"
+_SEL_MENSAJES_GX = "#gxErrorViewer, .gx-warning-message, .gx-error-message, .ErrorViewer"
+
+
+def _salio_de_la_entrada(page: Page, timeout_ms: int) -> bool:
+    """True si el portal dejó la página de entrada antes de `timeout_ms`."""
+    try:
+        page.wait_for_url(lambda url: "gamexamplelogin" not in url.lower(), timeout=timeout_ms)
+        return True
+    except PlaywrightTimeout:
+        return False
+
+
+def _por_que_no_entro(page: Page, que_paso: str) -> str:
+    """El aviso de LoginFallido: qué pasó, qué dijo el portal y el pantallazo."""
+    try:
+        textos = page.locator(_SEL_MENSAJES_GX).all_inner_texts()
+    except Exception:
+        textos = []
+    dijo = " ".join(" ".join(t.split()) for t in textos if t and t.strip())[:300]
+    ruta = _screenshot_debug(page, "no_entro")
+    aviso = f"No pude entrar al portal {PORTAL_NOMBRE}: {que_paso}."
+    if dijo:
+        aviso += f" El portal dijo: «{dijo}»."
+    return aviso + f" Pantallazo: {ruta.resolve()}"
+
+
 def login(page: Page, user: str, password: str) -> None:
     logger.info("Login al portal...")
     page.goto(PORTAL_LOGIN, wait_until="networkidle")
@@ -361,36 +501,28 @@ def login(page: Page, user: str, password: str) -> None:
     pwd_input.fill("")
     pwd_input.type(password, delay=30)
 
-    # Estrategia 1: presionar Enter en el password (la forma más común de
-    # submitir en GeneXus, evita lidiar con el botón que puede estar disabled).
+    # Enter en la clave: la forma de entrar en GeneXus. Si no entra, el
+    # botón «Ingresar» (ver ESPERA_ENTRADA_MS).
     pwd_input.press("Enter")
-
-    # Estrategia 2 (fallback): si después de 2s no se redirigió, esperar a
-    # que el botón se habilite y darle click.
-    try:
-        page.wait_for_url(lambda url: "gamexamplelogin" not in url, timeout=3000)
-    except PlaywrightTimeout:
-        logger.info("  (Enter no submiteó, probando click en el botón)")
-        boton = page.locator(
-            "button:has-text('Iniciar'):not([disabled]), "
-            "button:has-text('Ingresar'):not([disabled]), "
-            "button:has-text('Aceptar'):not([disabled]), "
-            "input[type='submit']:not([disabled])"
-        ).first
+    if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+        logger.info("  (Enter no entró; oprimo «Ingresar»)")
         try:
-            boton.wait_for(state="visible", timeout=5000)
-            boton.click(timeout=10000)
+            page.locator(SEL_INGRESAR).first.click(timeout=10000)
         except PlaywrightTimeout:
-            # Último recurso: forzar submit del form via JS
-            logger.info("  (botón sigue disabled, forzando submit por JS)")
-            page.evaluate("document.forms[0] && document.forms[0].submit()")
+            pass
+        if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+            raise LoginFallido(_por_que_no_entro(page, "seguía en la página de entrada"))
 
-    # Esperar a que cargue index o cualquier página interna
+    # Adentro: index.aspx o el menú lateral con «Procesos».
     try:
-        page.wait_for_url("**/index.aspx", timeout=15000)
+        page.wait_for_url("**/index.aspx", timeout=ESPERA_ENTRADA_MS)
     except PlaywrightTimeout:
-        # Quizá no redirige a index, esperá el sidebar
-        page.wait_for_selector("text=Procesos", timeout=10000)
+        try:
+            page.wait_for_selector("text=Procesos", timeout=ESPERA_ENTRADA_MS)
+        except PlaywrightTimeout:
+            raise LoginFallido(
+                _por_que_no_entro(page, "salió de la entrada, pero no apareció el menú «Procesos»")
+            ) from None
 
     logger.info("Login OK")
 
@@ -1168,37 +1300,16 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
 
     iframe = _esperar_iframe_soportes(page)
 
+    # La página de un solo campo sube igual que las otras dos: lo agregado se
+    # queda en cola hasta «Iniciar subida», y solo cuenta lo que sale «Activo».
+    # 26-11-2026, portal de la Armada, nota 338135: esta página confirmaba sin
+    # pulsar «Iniciar subida», después de esperar 25 s un nombre («NC_338135_»)
+    # que las carpetas con el NCDGH no traen. Los tres se quedaron en cola, y el
+    # botón verde dijo «pendiente por cargar soportes obligatorios … CUV, NC, XML».
     file_input = iframe.locator("input[type='file']").first
-    if pantalla == "rta-glosa":
-        subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
-        _confirmar_modal_soportes(page, iframe, nota)
-        _revisar_errores_al_confirmar(page, nota)
-        return "soportes_subidos"
-
-    # Subir los 3 archivos en un solo set (Playwright maneja el batch)
-    archivos = [str(info["pdf"]), str(info["xml"]), str(info["json"])]
-    file_input.set_input_files(archivos)
-
-    # Esperar a que los 3 archivos aparezcan listados o el mensaje OK.
-    # Cualquiera de los dos confirma que la subida terminó.
-    espera_total = 0
-    while espera_total < 25000:
-        page.wait_for_timeout(1000)
-        espera_total += 1000
-        try:
-            # ¿Aparecieron los 3 nombres de archivo en la grilla del modal?
-            count = iframe.locator(f"text=NC_{nota}_").count()
-            if count >= 1:
-                # Esperar un poquito más para que termine la última subida
-                page.wait_for_timeout(2000)
-                logger.info(f"  Subida lista (después de {espera_total // 1000}s)")
-                break
-        except Exception:
-            pass
-    else:
-        logger.info("  (subida tardó >25s, continuando igual)")
-
+    subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
     _confirmar_modal_soportes(page, iframe, nota)
+    _revisar_errores_al_confirmar(page, nota)
     return "soportes_subidos"
 
 
@@ -1932,6 +2043,13 @@ def main() -> int:
         "'rta-glosa' (nota de aceptación de un trámite de objeción: va en "
         "«Glosas Factura», campo «Nota Credito Rta Glosa»).",
     )
+    parser.add_argument(
+        "--portal",
+        choices=sorted(PORTALES),
+        default="simed",
+        help="A qué portal se sube: 'simed' (el del Dispensario, el de siempre) o "
+        "'armada' (armada.tool.com.co, el mismo programa).",
+    )
     parser.add_argument("--lento", action="store_true", help="Frenar 500ms entre acciones (debug)")
     parser.add_argument("--reporte", type=Path, default=Path("reporte_carga_simed.csv"))
     parser.add_argument(
@@ -1973,8 +2091,10 @@ def main() -> int:
             return 1
         logger.info(f"Lista del lote: {len(solo_set)} notas a procesar")
 
-    user, password = cargar_credenciales()
-    logger.info(f"Usuario SIMED: {user}")
+    usar_portal(args.portal)
+    conf_portal = PORTALES[args.portal]
+    user, password = cargar_credenciales(args.portal)
+    logger.info(f"Portal {conf_portal['nombre']} ({conf_portal['base']}), usuario {user}")
 
     carpetas = buscar_carpetas(args.destino, solo=args.solo, solo_set=solo_set)
     if not carpetas:
@@ -2007,6 +2127,7 @@ def main() -> int:
                 )
 
     resultados: list[dict] = list(faltan_carpeta)
+    no_entro = ""
     inicio = time.time()
     try:
         with sync_playwright() as p:
@@ -2018,16 +2139,30 @@ def main() -> int:
             page = context.new_page()
             page.set_default_timeout(20000)
 
-            login(page, user, password)
-
-            procesar_lote(
-                page,
-                carpetas,
-                args.pantalla,
-                args.evidencias_dir,
-                resultados,
-                lambda vieja: sesion_nueva(browser, vieja, user, password),
-            )
+            try:
+                login(page, user, password)
+            except LoginFallido as e:
+                no_entro = str(e)
+                for c in carpetas:
+                    resultados.append(
+                        {
+                            "nota": c["nota"],
+                            "factura": c["factura"],
+                            "gestor": c["gestor"],
+                            "carpeta": str(c["carpeta"]),
+                            "estado": SIN_INTENTAR,
+                            "detalle": no_entro,
+                        }
+                    )
+            else:
+                procesar_lote(
+                    page,
+                    carpetas,
+                    args.pantalla,
+                    args.evidencias_dir,
+                    resultados,
+                    lambda vieja: sesion_nueva(browser, vieja, user, password),
+                )
 
             # Cierra también la sesión nueva, si hubo que volver a entrar.
             browser.close()
@@ -2049,6 +2184,10 @@ def main() -> int:
                 f"Confírmelas en el SIMED antes de darlas por enviadas: {', '.join(dudosas)}"
             )
 
+    if no_entro:
+        logger.error(no_entro)
+        logger.error("No se subió ninguna nota. Cuando entre, se corre el mismo comando.")
+        return 2
     problemas = sum(n for k, n in resumen.items() if k != "OK")
     return 0 if problemas == 0 else 1
 

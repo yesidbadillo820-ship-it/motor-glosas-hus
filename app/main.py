@@ -673,6 +673,28 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN facturas_adres (relleno): {e}")
 
+    # 25-11-2026: lo que cuenta para la plata en las facturas ADRES que siguen
+    # abiertas, con la regla por servicio. La marca se guardaba mirando solo
+    # renglones seguidos y a la HUS314460 (paquete 31142) le contaba tres CLENOX
+    # de más: $1.168.742 donde el ADRES glosó $1.126.808,50. Las CERRADAS no se
+    # tocan. Es idempotente: la segunda vez no encuentra nada que cambiar.
+    try:
+        if _tiene_tabla("glosas_adres") and _tiene_tabla("facturas_adres"):
+            from app.services.preauditoria_adres import recalcular_conteo
+
+            corregidos = recalcular_conteo(db)
+            db.commit()
+            if corregidos:
+                logger.warning(
+                    f"MIGRACIÓN: {corregidos} renglón(es) ADRES con la marca de conteo al día"
+                )
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN cuenta_valor ADRES: {e}")
+
     # Índice idempotente sobre numero_nota_credito (declarado index=True en
     # el modelo). create_all() no lo agrega para tablas pre-existentes.
     try:
@@ -1759,6 +1781,18 @@ async def lifespan(app: FastAPI):
                 )
         except Exception as _e_cl:
             logger.warning(f"Seed de cláusulas falló (no crítico): {_e_cl}")
+            db.rollback()
+
+        # ── Las marcadas radicadas a mano que quedaron como recibidas (25-11-2026) ──
+        # «Marcar radicada» las dejaba en RADICADA, el estado con que nace toda glosa,
+        # y el reloj de plazos las seguía contando (#9449, PROTEGER). Una sola vez
+        # cada una, con su renglón en la auditoría (`radicacion_eps`).
+        try:
+            from app.services.radicacion_eps import corregir_las_marcadas_a_mano
+
+            corregir_las_marcadas_a_mano(db)
+        except Exception as _e_rad:  # noqa: BLE001 — no impide arrancar
+            logger.warning(f"[RADICACION] no se corrigieron las marcadas a mano: {_e_rad}")
             db.rollback()
 
         db.commit()

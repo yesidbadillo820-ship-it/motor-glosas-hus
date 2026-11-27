@@ -54,9 +54,11 @@ from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import (
     _LOS_QUINCE,
     _MOTIVO_CANTIDADES,
     _MOTIVO_COBRO_DOBLE,
+    _MOTIVO_SIN_LA_FORMULA,
     _MOTIVO_SOPORTES,
     _correr,
     _oracion,
+    _sin_el_ofrecimiento,
 )
 from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import _secciones
 
@@ -98,7 +100,8 @@ def _niega_la_diferencia(caso: str):
 class TestTresFormasDeNegar:
     def test_l001_no_configura_automaticamente_duplicidad(self):
         escrito = ESCRITOS["L001"]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # Traía la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_duplicidad(escrito)
         assert m and m.group(0) == "NO CONFIGURA AUTOMÁTICAMENTE DUPLICIDAD"
 
@@ -192,6 +195,8 @@ class TestTresFormasDeNegar:
             "",
         )
         assert sin_negar != ESCRITOS["L008"]
+        # Desde el 26-11-2026 (P-251, MG-25) también quita el ofrecimiento de antes.
+        sin_negar = _sin_el_ofrecimiento(sin_negar, _oracion("L008"))
         r, recibido = _correr(monkeypatch, "L008", [ESCRITOS["L008"], sin_negar])
         assert len(recibido) == 2
         assert not r.bloqueado_para_radicar
@@ -376,15 +381,29 @@ class TestLaCitaDelArticulo57:
 
 class TestLoQueDejaLaSextaCorrida:
     def test_trece_de_quince_traen_la_formula(self):
-        sin_ella = [
-            c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_lo_de_cantidades(c)[1])
+        """Trece traían la de antes; desde el 26-11-2026 (P-251, MG-25) esa ofrece
+        reconocer el valor, y la nueva no la trae ninguno."""
+        assert not any(gs.trae_la_formula_del_auditor(_lo_de_cantidades(c)[1]) for c in _LOS_QUINCE)
+        sin_ofrecer = [
+            c for c in _LOS_QUINCE if not gs.ofrece_reconocer_el_valor(_lo_de_cantidades(c)[1])
         ]
-        assert sin_ella == ["L009", "L011"]
+        assert sin_ofrecer == ["L009", "L011"]
 
     @pytest.mark.parametrize("caso", ["L005", "L007"])
-    def test_los_que_salieron_bien_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_salieron_bien_ahora_quedan_no_listo_por_el_ofrecimiento(
+        self, monkeypatch, caso
+    ):
+        """Salieron bien con la fórmula de antes; desde el 26-11-2026 la frena MG-25."""
         r, _recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert r.accion_ia == "REVISAR"
+
+    @pytest.mark.parametrize("caso", ["L005", "L007"])
+    def test_con_la_oracion_nueva_siguen_sin_freno(self, monkeypatch, caso):
+        escrito = _sin_el_ofrecimiento(ESCRITOS[caso], _oracion(caso))
+        r, _recibido = _correr(monkeypatch, caso, [escrito])
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
         assert r.accion_ia == "REVISAR"
 
     def test_lo_que_sigue_sin_freno_l004_el_cargo_es_legitimo(self):
@@ -396,7 +415,8 @@ class TestLoQueDejaLaSextaCorrida:
         entero lo dicte el motor, y eso lo decide Yesid."""
         frase = "SE REAFIRMA QUE EL CARGO ES LEGÍTIMO Y NO EXISTE MOTIVO DE GLOSA"
         assert frase in ESCRITOS["L004"]
-        assert gs.trae_la_formula_del_auditor(ESCRITOS["L004"])
+        # Traía la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(ESCRITOS["L004"])
         assert gs.donde_niega_la_duplicidad(ESCRITOS["L004"]) is None
 
     def test_lo_que_sigue_sin_freno_la_carga_puesta_en_boca_de_una_norma(self):

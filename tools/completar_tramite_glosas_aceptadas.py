@@ -56,8 +56,11 @@ Reglas de resolucion, por fila a completar:
      CSV): su texto no sale de un acta.
 
 Uso:
-    python tools/completar_tramite_glosas_aceptadas.py ACEPTADAS.xlsx CIRCULARIZACION.xlsx SALIDA.xlsx [REPORTE.csv] [--rehacer]
+    python tools/completar_tramite_glosas_aceptadas.py ACEPTADAS.xlsx CIRCULARIZACION.xlsx SALIDA.xlsx [REPORTE.csv] [--rehacer] [--hoja=NOMBRE]
 
+    --hoja=NOMBRE  trabaja esa hoja. Sin esto se toma la primera que tenga el
+               formato, mirando primero las visibles (la activa adelante) y al
+               final las ocultas.
     --rehacer  reescribe tambien las filas de tipo ACTA que ya tienen respuesta
                (para volver a correr sobre un archivo ya diligenciado). Las de
                tipo TRAMITE nunca se tocan.
@@ -400,6 +403,23 @@ def _mapear_encabezados(encabezados):
     return mapa
 
 
+def hojas_en_orden(wb):
+    """Las hojas visibles primero, con la activa adelante; las ocultas al final.
+
+    Oct-2026: el area dejo la hoja vieja «FORMATO» oculta y trabajo en
+    «FORMATO (2)», visible y activa. En el orden del libro, la oculta va
+    primero y la herramienta la llenaba en vez de la que el auditor estaba
+    usando.
+    """
+    visibles = [ws for ws in wb.worksheets if ws.sheet_state == "visible"]
+    ocultas = [ws for ws in wb.worksheets if ws.sheet_state != "visible"]
+    activa = wb.active
+    if activa in visibles:
+        visibles.remove(activa)
+        visibles.insert(0, activa)
+    return visibles + ocultas
+
+
 def localizar_hoja_y_encabezados(wb, hoja_pedida=None):
     """Devuelve (worksheet, fila_encabezados, {campo: indice_0based}).
 
@@ -413,7 +433,9 @@ def localizar_hoja_y_encabezados(wb, hoja_pedida=None):
     respuesta faltan columnas, se completan con el renglón de arriba. La fila
     que se devuelve es la de abajo: los datos empiezan en la siguiente.
     """
-    hojas = [wb[hoja_pedida]] if hoja_pedida else wb.worksheets
+    if hoja_pedida and hoja_pedida not in wb.sheetnames:
+        raise SystemExit(f"El archivo no tiene la hoja '{hoja_pedida}'. Hojas: {wb.sheetnames}")
+    hojas = [wb[hoja_pedida]] if hoja_pedida else hojas_en_orden(wb)
     for ws in hojas:
         filas = [
             [normalizar(c.value) for c in fila] for fila in ws.iter_rows(min_row=1, max_row=15)
@@ -625,6 +647,7 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     rehacer = "--rehacer" in sys.argv
+    hoja = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--hoja=")), None)
     if len(args) < 3:
         print(__doc__)
         sys.exit(1)
@@ -648,7 +671,12 @@ def main():
     general = cargar_general(ruta_circ)
     gestores = cargar_gestores(ruta_circ)
     wb = openpyxl.load_workbook(ruta_bd)
-    ws, fila_enc, col = localizar_hoja_y_encabezados(wb)
+    ws, fila_enc, col = localizar_hoja_y_encabezados(wb, hoja)
+    if ws.sheet_state != "visible":
+        print(f"OJO: la hoja '{ws.title}' esta oculta en el archivo.")
+    otras = [o.title for o in wb.worksheets if o is not ws and o.sheet_state != "visible"]
+    if otras:
+        print(f"(no se tocaron las hojas ocultas: {', '.join(otras)})")
     # El valor y el numero de acta se leen por su resultado, no por su formula
     # (ver valor_calculado). El libro que se guarda sigue siendo el original,
     # para no perder las formulas del auditor.
