@@ -47,12 +47,13 @@ cuatro cifras entre 1990 y 2099 son un año. El 39143 y el 20201 siguen frenando
   SEGUROS DEL ESTADO no traen correo; envíos de verdad contra un servidor de correo
   falso, que salen solo a las direcciones marcadas, piden la confirmación y quedan
   radicados con el GI, también el de varias facturas.
-- 29 pruebas del robot desde la ventana: pedirlo deja la corrida con la glosa y el GI; el
+- 35 pruebas del robot desde la ventana: pedirlo deja la corrida con la glosa y el GI; el
   robot toma solo esa glosa; al confirmar Horus queda radicada con el GI y la carpeta
   lleva el pantallazo y el PDF; sin el pantallazo en el PC del motor, la carpeta lo
   dice; si la carpeta falla, la radicación no se cae; el ensayo no toca el libro; no se
-  pide dos veces, ni con un GI mal escrito, ni a medias, ni la dudosa.
-- 11 pruebas de la pantalla, en un navegador de verdad contra el motor de prueba: la
+  pide dos veces, ni con un GI mal escrito, ni a medias, ni la dudosa. Y un comprobante
+  que no sea un pantallazo (la ruta la manda el PC) no se copia a la carpeta del GI.
+- 12 pruebas de la pantalla, en un navegador de verdad contra el motor de prueba: la
   ventana de FOMAG trae el robot y el pedido sale con el GI; la de SEGUROS DEL ESTADO y
   la de PROTEGER dicen por dónde se radican; la de SANITAS trae las casillas y «Copiar»
   lleva solo las marcadas.

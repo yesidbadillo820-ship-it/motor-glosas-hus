@@ -145,6 +145,29 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
     assert "nadie marcó el captcha" in persona[0]
 
 
+def test_radicada_por_otra_corrida_sin_gi_lo_dice():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no hay node en este equipo")
+    guion = (
+        _funcion("comoVaElRobot")
+        + "console.log(JSON.stringify(comoVaElRobot(JSON.parse(process.argv[1]))));"
+    )
+    cv = {
+        "hay_un_pc": True,
+        "radicada": True,
+        "numero_radicado": "",
+        "corrida": {"id": 1, "estado": "TERMINADO", "ensayo": False},
+        "libro": {"id": 9, "estado": "RADICADA", "radicado_numero": "HORUS-7"},
+    }
+    r = subprocess.run(
+        [node, "-e", guion, json.dumps(cv)], capture_output=True, text=True, timeout=60
+    )
+    assert r.returncode == 0, r.stderr
+    texto = json.loads(r.stdout)
+    assert "HORUS-7" in texto and "sin GI" in texto and "Carpeta del GI" in texto
+
+
 # ── En el navegador, contra el motor de prueba ──────────────────────────────
 
 

@@ -322,6 +322,25 @@ def pedir_al_robot(
     }
 
 
+#: Lo que el robot deja como comprobante: un pantallazo, de un tamaño normal.
+_PANTALLAZO = (".png", ".jpg", ".jpeg")
+PESO_MAXIMO_DEL_PANTALLAZO = 15 * 1024 * 1024
+
+
+def es_un_pantallazo(ruta: Path) -> bool:
+    """¿La ruta que mandó el PC es un pantallazo que se puede copiar a la carpeta del GI?
+
+    La ruta llega del agente del PC (`confirmar_radicada`). El motor no copia a la
+    carpeta del GI, que baja en un ZIP, nada que no sea una imagen de tamaño normal:
+    así esa ruta no sirve para sacar otro archivo del equipo."""
+    if ruta.suffix.lower() not in _PANTALLAZO:
+        return False
+    try:
+        return not ruta.exists() or ruta.stat().st_size <= PESO_MAXIMO_DEL_PANTALLAZO
+    except OSError:
+        return False
+
+
 def _quien_lo_pidio(db: Any, corrida: Any) -> Any:
     """La persona que pidió la corrida, o el robot si no se encuentra."""
     from sqlalchemy import func
@@ -386,7 +405,12 @@ def al_confirmar_el_portal(db: Any, fila: RadicacionEpsRecord, glosa: GlosaRecor
     sin_pantallazo = ""
     ruta = Path(fila.comprobante_ruta) if fila.comprobante_ruta else None
     try:
-        if ruta is not None and ruta.is_file():
+        if ruta is not None and not es_un_pantallazo(ruta):
+            # La ruta la manda el PC: solo se copia un pantallazo, nunca otro archivo.
+            sin_pantallazo = (
+                f" El comprobante no es un pantallazo de tamaño normal y no se copió: {ruta}."
+            )
+        elif ruta is not None and ruta.is_file():
             archivos.append((ruta.name, ruta.read_bytes()))
         elif ruta is not None:
             sin_pantallazo = f" El pantallazo quedó en el PC del robot: {ruta}."

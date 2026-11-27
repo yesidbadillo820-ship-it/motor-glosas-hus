@@ -318,6 +318,39 @@ class TestAlConfirmarElPortal:
         assert "El pantallazo quedó en el PC del robot" in cv["carpeta"]["detalle"]
         assert str(pantallazo) in cv["carpeta"]["detalle"]
 
+    def test_un_comprobante_que_no_es_un_pantallazo_no_se_copia(
+        self, db, gestor, carpetas, tmp_path
+    ):
+        """La ruta del comprobante la manda el PC. La carpeta del GI baja en un ZIP:
+        no puede servir para sacar del equipo un archivo que no sea un pantallazo."""
+        libro = _fomag_lista(db)
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        _el_pc_la_toma(db, r["trabajo_id"])
+        tomada = svc.reclamar_una(db, "FOMAG", equipo="PC-CARTERA")
+        secreto = tmp_path / "claves.env"
+        secreto.write_text("CLAVE=no-debe-salir", encoding="utf-8")
+        svc.confirmar_radicada(db, tomada["radicacion_id"], "HORUS-2", str(secreto), "")
+        soportes = list((carpetas / GI / "SOPORTES").iterdir())
+        assert [p.name for p in soportes if p.name.endswith("HUS0000580849.pdf")]
+        assert all(b"no-debe-salir" not in p.read_bytes() for p in soportes)
+        cv = rv.como_va(db, libro)
+        assert "no es un pantallazo de tamaño normal y no se copió" in cv["carpeta"]["detalle"]
+
+    @pytest.mark.parametrize(
+        "nombre,peso,sirve",
+        [
+            ("guardado.png", 10, True),
+            ("guardado.JPG", 10, True),
+            ("claves.env", 10, False),
+            ("respuesta.pdf", 10, False),
+            ("enorme.png", rv.PESO_MAXIMO_DEL_PANTALLAZO + 1, False),
+        ],
+    )
+    def test_que_cuenta_como_pantallazo(self, tmp_path, nombre, peso, sirve):
+        ruta = tmp_path / nombre
+        ruta.write_bytes(b"\0" * peso)
+        assert rv.es_un_pantallazo(ruta) is sirve
+
     def test_la_de_radicar_respuestas_no_toca_el_gi_ni_la_carpeta(self, db, gestor, carpetas):
         """La corrida de siempre no trae GI: la glosa queda como la dejaba el robot."""
         libro = _fomag_lista(db)

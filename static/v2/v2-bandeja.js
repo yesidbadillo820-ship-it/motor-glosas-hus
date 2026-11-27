@@ -1685,7 +1685,11 @@
     var c = cv.corrida;
     var l = cv.libro;
     if (cv.radicada && l && l.estado === 'RADICADA') {
-      return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '). Quedó con el ' + (cv.numero_radicado || 'GI') +
+      // La radicó otra corrida, sin GI (la de «Radicar respuestas»): se dice.
+      if (!cv.numero_radicado) {
+        return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '), sin GI: déjeselo con «Carpeta del GI».';
+      }
+      return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '). Quedó con el ' + cv.numero_radicado +
         (cv.carpeta ? '. ' + cv.carpeta.detalle : '.');
     }
     if (!c) return '';
