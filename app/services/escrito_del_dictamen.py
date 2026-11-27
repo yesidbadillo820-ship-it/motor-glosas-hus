@@ -20,7 +20,7 @@ manda y lo que se cambia salen del mismo patrón.
 from __future__ import annotations
 
 import re
-from html import unescape
+from html import escape, unescape
 
 from app.services import nota_del_pie
 
@@ -40,6 +40,10 @@ _ESPACIOS = re.compile(r"[ \t\r\f\v]+")
 NOTA_REFINADO_CON_IA = (
     "Texto fijo del área, refinado con IA. Verificar antes de radicar ante la EPS."
 )
+# 26-11-2026 (P-256): el texto fijo que el gestor corrigió a mano, sin IA.
+NOTA_CORREGIDO_A_MANO = (
+    "Texto fijo del área, corregido a mano. Verificar antes de radicar ante la EPS."
+)
 
 
 def escrito_del_dictamen(html: str | None) -> str | None:
@@ -53,19 +57,32 @@ def escrito_del_dictamen(html: str | None) -> str | None:
     return texto or None
 
 
-def cambiar_el_escrito(html: str, nuevo: str) -> tuple[str, bool]:
+def cuantos_escritos(html: str | None) -> int:
+    """Cuántos escritos trae el dictamen: uno por código en los de varios códigos.
+    «Refinar» y «Corregir a mano» cambian el primero; la pantalla lo avisa."""
+    return len(PATRON_DEL_ESCRITO.findall(html or ""))
+
+
+def cambiar_el_escrito(
+    html: str, nuevo: str, *, nota: str = NOTA_REFINADO_CON_IA, escapar: bool = False
+) -> tuple[str, bool]:
     """El dictamen con `nuevo` en lugar del escrito, y si encontró dónde ponerlo.
 
     Cuando la IA reescribe un texto fijo del área, la nota del pie deja de decir
-    «sin IA»: se cambia la primera que va después del escrito cambiado.
+    «sin IA»: se cambia la primera que va después del escrito cambiado, por `nota`.
+
+    26-11-2026 (P-256, «Corregir a mano»): el texto que escribe el gestor va con
+    `escapar=True`. Se guarda tal cual lo escribió, pero un «<» o un «&» suyo no
+    se vuelve parte del HTML del dictamen.
     """
     html = html or ""
     m = PATRON_DEL_ESCRITO.search(html)
     if not m:
         return html, False
-    argumento_html = nuevo.replace("\n", "<br/>")
+    texto = escape(nuevo, quote=False) if escapar else nuevo
+    argumento_html = texto.replace("\n", "<br/>")
     inicio = m.start()
     cambiado = html[:inicio] + m.group(1) + argumento_html + m.group(3)
     resto = html[m.end() :]
-    resto = resto.replace(nota_del_pie.SIN_IA, NOTA_REFINADO_CON_IA, 1)
+    resto = resto.replace(nota_del_pie.SIN_IA, nota, 1)
     return cambiado + resto, True

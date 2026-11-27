@@ -241,6 +241,12 @@ class RefinarRequest(BaseModel):
     guardar: bool = False  # si True persiste el dictamen refinado en la BD
 
 
+class EscritoAManoIn(BaseModel):
+    """«Corregir a mano» (P-256, 26-11-2026): el escrito tal como lo escribe el gestor."""
+
+    texto: str = Field(..., min_length=20, max_length=40_000)
+
+
 class ValidarRequest(BaseModel):
     forzar: bool = False
 
@@ -1789,6 +1795,14 @@ async def refinar_dictamen_endpoint(
             "<b>REFINADO:</b><br/>" + argumento_html + "</div>"
         )
 
+    # P-256 (26-11-2026; Yesid: «haga las dos»): lo que devuelve la IA pasa por los
+    # frenos antes de quedar LISTO. Antes el escrito refinado se guardaba con el
+    # veredicto del de antes.
+    from app.services import escrito_cambiado as _ec
+
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    nuevo_html = revision.dictamen
+
     gemelos = 0
     if data.guardar:
         from datetime import datetime, timezone as _tz
@@ -1796,6 +1810,7 @@ async def refinar_dictamen_endpoint(
         antes = glosa.dictamen
         glosa.dictamen = nuevo_html
         glosa.dictamen_generado_en = datetime.now(_tz.utc)
+        _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_REFINAR)
         db.commit()
         # MG-24 (24-11-2026): la glosa analizada por todo su grupo pasa el escrito
         # refinado a los renglones que tenían su mismo escrito.
@@ -1838,6 +1853,125 @@ async def refinar_dictamen_endpoint(
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
         "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
+        **_ec.lo_que_dice(revision),
+    }
+
+
+@router.get("/{glosa_id}/escrito-a-mano")
+def leer_el_escrito_a_mano(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El escrito de la glosa como texto, para corregirlo a mano (P-256).
+
+    `escritos`: cuántos trae el dictamen (uno por código en los de varios códigos).
+    Se corrige el primero, el mismo que cambia «Refinar»."""
+    from app.services.escrito_del_dictamen import cuantos_escritos, escrito_del_dictamen
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    texto = None if sin_dictamen_real(glosa.dictamen) else escrito_del_dictamen(glosa.dictamen)
+    return {
+        "glosa_id": glosa_id,
+        "texto": texto or "",
+        "se_puede_corregir": bool(texto),
+        "escritos": cuantos_escritos(glosa.dictamen) if texto else 0,
+    }
+
+
+@router.post("/{glosa_id}/escrito-a-mano")
+def guardar_el_escrito_a_mano(
+    glosa_id: int,
+    data: EscritoAManoIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«Corregir a mano» (P-256, 26-11-2026; Yesid: «haga las dos»).
+
+    Guarda el escrito tal como lo escribió el gestor, sin IA, en el mismo lugar del
+    dictamen que cambia «Refinar». Queda su versión («A_MANO») y su renglón en
+    Auditoría, y pasa por los mismos frenos que lo que devuelve «Refinar»
+    (`escrito_cambiado`): si el texto trae un defecto, queda NO LISTO con el motivo.
+    Los renglones del mismo grupo con el escrito de antes reciben el nuevo (MG-24).
+    """
+    from app.services import escrito_cambiado as _ec
+    from app.services.escrito_del_dictamen import (
+        NOTA_CORREGIDO_A_MANO,
+        cambiar_el_escrito,
+        escrito_del_dictamen,
+    )
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if sin_dictamen_real(glosa.dictamen):
+        raise HTTPException(
+            400,
+            "La glosa no tiene un escrito todavía: use «Analizar» antes de corregirlo a mano.",
+        )
+    texto = (data.texto or "").replace("\r\n", "\n").strip()
+    actual = escrito_del_dictamen(glosa.dictamen) or ""
+    if re.sub(r"\s+", " ", texto) == re.sub(r"\s+", " ", actual):
+        raise HTTPException(409, "El escrito no cambió: no se guardó nada.")
+    nuevo_html, encontrado = cambiar_el_escrito(
+        glosa.dictamen, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
+    )
+    if not encontrado:
+        raise HTTPException(
+            409,
+            "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
+            "concepto y corríjalo después.",
+        )
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    antes = glosa.dictamen
+    glosa.dictamen = revision.dictamen
+    glosa.dictamen_generado_en = ahora_utc()
+    _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_A_MANO)
+    db.commit()
+    gemelos = 0
+    if getattr(glosa, "responde_concepto_id", None):
+        try:
+            gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
+                db, glosa, antes=antes, quien=current_user.email
+            )
+        except Exception as _e_gem:  # noqa: BLE001 — la corrección ya quedó guardada
+            db.rollback()
+            logger.warning(f"[MG-24] la corrección a mano no pasó a los gemelos: {_e_gem}")
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CORREGIR_A_MANO",
+        tabla="historial",
+        registro_id=glosa_id,
+        campo="dictamen",
+        detalle=(
+            "El gestor corrigió el escrito a mano, sin IA. Quedó "
+            + ("NO LISTO" if revision.bloqueado else "LISTO")
+            + (f" ({'; '.join(revision.motivos[:3])})" if revision.motivos else "")
+            + "."
+        )[:500],
+    )
+    try:
+        from app.api.routers.versiones import guardar_version
+
+        guardar_version(
+            db=db,
+            glosa_id=glosa_id,
+            dictamen_html=revision.dictamen,
+            accion="A_MANO",
+            autor_email=current_user.email,
+            mensaje_refinar="Corregido a mano, sin IA",
+        )
+    except Exception as _e_ver:  # noqa: BLE001 — la corrección ya quedó guardada
+        logger.warning(f"[A-MANO] la versión no quedó guardada: {_e_ver}")
+    return {
+        "glosa_id": glosa_id,
+        "dictamen_html": revision.dictamen,
+        "guardado": True,
+        "gemelos": gemelos,
+        **_ec.lo_que_dice(revision),
     }
 
 

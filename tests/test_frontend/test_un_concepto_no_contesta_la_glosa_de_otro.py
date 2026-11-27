@@ -214,7 +214,8 @@ class TestAnalizarAvisaCuandoNoPinto:
 class TestRenderResultNoRevientaPorUnCampoQueFalta:
     """Si reventaba, el dictamen no se pintaba y quedaba el del anterior."""
 
-    FUENTE = _funcion("function renderResult(d)")
+    # 26-11-2026 (P-256): `renderResult(d, destino)`; el destino es opcional.
+    FUENTE = _funcion("function renderResult(d")
 
     def test_soporta_mensaje_tiempo_ausente_o_nulo(self):
         assert "d.mensaje_tiempo.includes" not in self.FUENTE
