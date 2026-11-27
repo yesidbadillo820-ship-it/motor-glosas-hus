@@ -481,4 +481,5 @@ def test_la_bandeja_lo_deja_escrito_por_correo_y_lo_ofrece_si_no():
     # No pisa lo que el gestor ya escribió.
     assert "form.gi.value.trim()) return;" in f
     assert "if (porCorreo) {" in f and "'Usar el ' + d.consecutivo" in f
-    assert "proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr);" in BANDEJA
+    # 27-11-2026: con el robot del portal el GI también es obligatorio, y se deja escrito.
+    assert "proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);" in BANDEJA

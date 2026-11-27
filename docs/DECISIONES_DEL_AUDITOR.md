@@ -1011,8 +1011,41 @@ decida (mandamiento 9 de `CLAUDE.md`).
       reconoce (`tarifa_sin_valor_reconocido`), con el texto que pasó los frenos el
       27-11;
     - **el freno del descuento de FOMAG** (P-44, P-103).
+  - *27-11-2026, la recalificación del PC* («No pasan hoy: 18»): el freno del código
+    que el escrito le atribuye a la entidad (MG-29) leía el año de «MANUAL TARIFARIO
+    SOAT 2026» como un código. Desde ese día cuatro cifras entre 1990 y 2099 son un
+    año; el 39143 y el 20201 siguen frenando.
   *(27-11-2026 · chat de ese día ·
   `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
+- **G-63 · «Marcar radicada» envía la respuesta por el canal de cada entidad.** Yesid,
+  27-11-2026, después del robot de FOMAG: «pero es que la idea es que todas queden
+  como hicimos proteger que desde hay mismo el boton de marcar radicada se envie la
+  respuesta sin entrar a otros lados», y enseguida: «no solo fomag quiere que todas
+  las entidades quden como proteger».
+  - → *Sin preguntar:* la ventana de «Marcar radicada» de la Bandeja envía la
+    respuesta ella misma, por el canal de la entidad, y la deja radicada con el GI y
+    su carpeta (G-58):
+    - **por correo**, a toda entidad que se contesta así, no solo a FAMISANAR;
+    - **con el robot del portal**, donde el robot escribe la respuesta (hoy FOMAG, en
+      Horus): «🤖 Radicar en Horus» y «🧪 Ensayo sin guardar», con la línea de cómo va.
+  - Donde todavía no puede, la ventana dice por dónde se radica y qué le falta al
+    motor, y pide la evidencia como siempre. Nunca se le propone a un gestor «entre
+    al portal» como si fuera lo normal: lo que falta queda en la sección 7.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el correo de una entidad que no está en la plantilla sale a las direcciones del
+      bloque de glosas de su ficha de Cartera, con el texto del correo de FAMISANAR
+      del 06-11 sin «iniciales». Cada dirección va con su casilla, y el envío de
+      verdad pide confirmar que se revisaron: ninguna está confirmada con un correo
+      enviado (P-264). El motor nunca escribe a una dirección que no esté en la ficha;
+    - PROTEGER no va por correo, aunque su ficha lo diga: se contesta en GENESIS
+      (P-252). SALUD TOTAL tampoco: su ficha dice FileZilla y su instructivo, un envío
+      con tres carpetas (P-218);
+    - el robot se lanza desde la ventana solo donde escribe la respuesta. En COOSALUD,
+      SIMED y Mutual Ser cierra lo que cargó el bot de respuestas, en paquete;
+    - cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el
+      pantallazo de Horus y el PDF que subió el robot.
+  *(27-11-2026 · chat de ese día · `app/services/robot_desde_la_ventana.py` ·
+  `bitacora/2026-11-27_1154_marcar-radicada-envia-la-respuesta-por-el-canal-de-cada-enti.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11217,6 +11250,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - **La carpeta del GI (G-58).** «Marcar radicada» la arma, pero el robot hoy solo
     deja la glosa radicada, con el pantallazo y el número de la cuenta en Horus.
     ¿Lleva GI la respuesta que se sube a Horus, y cuál?
+    → *27-11-2026 (G-63):* desde la ventana de «Marcar radicada» el robot sale con el
+    GI que escribe el gestor, y al confirmar Horus se arma la carpeta. Desde «Radicar
+    respuestas» sigue sin GI.
   - **Los demás portales con respuestas por conceptos.** Desde PN-82 la glosa del
     libro que se contesta concepto por concepto guarda el letrero de la
     importación, y el libro de radicación no la ofrecía. Para FOMAG ya sale. En
@@ -11237,6 +11273,34 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   tarifa en muchas facturas, pero no se ha comprobado. ¿Se listan con el robot
   (`--listar --tab PENDIENTES`) para ver cuáles están en el motor?
   *(27-11-2026 · lo vio Claude en los pantallazos · decide Yesid)*
+- **P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada» (G-63).** El
+  robot de GENESIS ya radicó la NG-454-68001 el 25-11, pero corre desde la consola
+  del PC (`tools/responder_glosas_genesis.py --radicar`). Para que salga desde la
+  ventana, como el de Horus, faltan tres cosas:
+  - **el número de la NG.** El motor no lo guarda: el robot tendría que buscar la
+    factura en la lista de «Notificación Glosa»;
+  - **el CUV y el .json de la factura**, que hoy se le dan con su ruta de Z:. El
+    índice de soportes del motor los conoce;
+  - **el «GUARDAR».** Hoy el robot pregunta en la consola antes de guardar. Desde la
+    ventana, la pregunta la haría la ventana, como «🤖 Radicar en Horus».
+  - *Mientras tanto:* la ventana de una glosa de PROTEGER dice que se contesta en
+    GENESIS y pide la evidencia. *(27-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-264 · Las direcciones de la ficha de Cartera para el correo de la respuesta
+  (G-63).** Ocho entidades se contestan por correo con las direcciones de su ficha:
+  ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SANITAS, SOS y SSS.
+  Ningún correo enviado las ha confirmado, y algunas están raras:
+  - ASMET SALUD trae una de un contratista (`caresolutions.com.co`);
+  - COMPENSAR trae la de una persona, y otra se llama `radicacionrtaglosajson@…`:
+    puede que COMPENSAR espere el .json de la respuesta, no un PDF;
+  - SSS trae `toolss.auditoria1@tool.com.co`, que no parece de la entidad;
+  - COMFACHOCO trae `masvidapluss.com`, con dos «s».
+
+  Las fichas de SALUD TOTAL y CAJACOPI también traen direcciones de personas, pero a
+  esas no se les arma el correo (P-218, P-252). ¿Las revisa Cartera y se pasan a la
+  plantilla (`app/data/correo_de_respuesta_de_glosas.json`), como las de FAMISANAR?
+  *Mientras tanto:* la ventana las muestra con su casilla, se pueden desmarcar, y el
+  envío de verdad pide confirmar que se revisaron.
+  *(27-11-2026 · lo vio Claude en la ficha · decide Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

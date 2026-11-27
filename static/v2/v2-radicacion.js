@@ -132,6 +132,28 @@
       '</div>';
   }
 
+  // 27-11-2026. Yesid: «no solo fomag quiere que todas las entidades quden como
+  // proteger». El correo de una entidad que no está en la plantilla sale con las
+  // direcciones de la ficha de Cartera (cr.origen «FICHA»). Cada una va con su casilla
+  // y el motor solo le escribe a las marcadas, nunca a otra (como en la Bandeja).
+  function destinatariosHtml(cr) {
+    var todas = (cr.para || []).join('; ');
+    if (cr.origen !== 'FICHA') return '<span id="rd-correo-para">' + esc(todas) + '</span> ';
+    return '<div class="fx-para">' +
+      (cr.para || []).map(function (p) {
+        return '<label class="fx-casilla"><input type="checkbox" data-para value="' + esc(p) + '" checked/> ' + esc(p) + '</label>';
+      }).join('') +
+      '<span id="rd-correo-para" hidden>' + esc(todas) + '</span>' +
+      '<p class="fx-aviso-motivo">Salen de la ficha de entidades de Cartera, y ningún correo las ha confirmado: desmarque las que no sean de respuesta de glosas de ' +
+      esc(cr.entidad) + '.' + (cr.tambien_en_fisico ? ' La ficha dice que además va en físico.' : '') + '</p></div>';
+  }
+
+  function losMarcados(div, cr) {
+    if (cr.origen !== 'FICHA') return (cr.para || []).slice();
+    return Array.prototype.filter.call(div.querySelectorAll('[data-para]'), function (x) { return x.checked; })
+      .map(function (x) { return x.value; });
+  }
+
   function correoHtml(cr, listas, gd) {
     if (!cr) return '';
     var motor = elMotorEnvia(cr);
@@ -141,7 +163,7 @@
       (listas.length ? '' : '<p class="rd-correo-aviso">⚠️ No hay calificadas LISTO: el texto queda sin facturas.</p>') +
       '<dl class="rd-correo-datos">' +
       '<dt>Desde</dt><dd>' + esc(cr.desde || '') + '</dd>' +
-      '<dt>Para</dt><dd><span id="rd-correo-para">' + esc((cr.para || []).join('; ')) + '</span> ' +
+      '<dt>Para</dt><dd>' + destinatariosHtml(cr) +
       '<button type="button" class="v2-btn-fila" data-copiar="rd-correo-para">Copiar</button></dd>' +
       '<dt><label for="rd-correo-gi">GI</label></dt><dd><input id="rd-correo-gi" class="v2-input" placeholder="GI-__-____-2026" autocomplete="off" value="' + esc(gd && gd.consecutivo ? gd.consecutivo : '') + '"> ' +
       '<span class="v2-tenue">Va en el asunto y en el texto. Lo pone usted: el motor no lo inventa.</span>' +
@@ -164,7 +186,11 @@
     boton.textContent = 'Enviando…';
     return api('/radicacion/entidades/enviar-correo', {
       method: 'POST',
-      body: { glosa_ids: listas.map(function (g) { return g.id; }), consecutivo: gi, prueba: prueba, reenviar: reenviar },
+      // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la pantalla.
+      body: {
+        glosa_ids: listas.map(function (g) { return g.id; }), consecutivo: gi, prueba: prueba, reenviar: reenviar,
+        para: losMarcados(div, cr), confirmo_direcciones: !prueba && cr.origen === 'FICHA',
+      },
       blob: true,
     })
       .then(function (r) {
@@ -207,8 +233,11 @@
       var v = (gi.value || '').trim().toUpperCase();
       div.querySelector('#rd-correo-asunto').textContent = conLosDatos(cr.asunto, v, listas);
       div.querySelector('#rd-correo-texto').textContent = conLosDatos(cr.texto, v, listas);
+      // «Copiar» copia solo las direcciones marcadas.
+      div.querySelector('#rd-correo-para').textContent = losMarcados(div, cr).join('; ');
     };
     gi.oninput = pintar;
+    div.querySelectorAll('[data-para]').forEach(function (x) { x.onchange = pintar; });
     pintar();
     div.querySelectorAll('[data-enviar]').forEach(function (b) {
       b.onclick = function () {
@@ -222,12 +251,19 @@
           gi.focus();
           return;
         }
+        var para = losMarcados(div, cr);
+        if (!para.length) {
+          err.textContent = 'Marque por lo menos una dirección.';
+          err.classList.remove('oculto');
+          return;
+        }
         if (
           !prueba &&
           !window.confirm(
-            'Se le va a enviar UN correo a ' + cr.entidad + ' (' + (cr.para || []).join('; ') + ') desde ' + cr.motor.desde +
+            'Se le va a enviar UN correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
               ', con ' + listas.length + ' PDF: ' + losAdjuntos(listas).join(', ') + '.\n\nCada factura queda radicada con el ' + v +
-              '. Un correo enviado no se puede devolver. ¿Enviarlo?'
+              '.' + (cr.origen === 'FICHA' ? ' Esas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado: si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.' : '') +
+              ' Un correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
           return;

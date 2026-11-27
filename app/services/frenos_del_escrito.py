@@ -77,6 +77,10 @@ _RE_CODIGO = re.compile(
     r"(?P<codigo>[A-Z]{0,4}\d[0-9A-Z]*(?:-\d{1,3})?)\b"
 )
 _RE_CODIGO_DE_GLOSA = re.compile(r"^[A-Z]{2}\d{4}$")
+#: 27-11-2026 (la recalificación del PC): «MANUAL TARIFARIO SOAT 2026» no nombra el
+#: código 2026, nombra el año. Un SOAT tiene 5 cifras, un CUPS 6 y un CUM 8: cuatro
+#: cifras entre 1990 y 2099 son un año.
+_RE_UN_ANIO = re.compile(r"^(?:19[9]\d|20\d{2})$")
 
 
 def _codigos_del_escrito(escrito: str) -> list[str]:
@@ -85,7 +89,7 @@ def _codigos_del_escrito(escrito: str) -> list[str]:
         codigo = m.group("codigo")
         if sum(ch.isdigit() for ch in codigo) < 4:
             continue
-        if _RE_CODIGO_DE_GLOSA.match(codigo):
+        if _RE_CODIGO_DE_GLOSA.match(codigo) or _RE_UN_ANIO.match(codigo):
             continue
         if codigo not in vistos:
             vistos.append(codigo)

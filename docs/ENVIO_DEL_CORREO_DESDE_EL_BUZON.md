@@ -135,6 +135,23 @@ No sale a la entidad:
 - un **borrador del piloto automático** que nadie ha liberado;
 - lo que **ya se envió o ya está radicado**, a menos que se confirme el reenvío.
 
+### Las demás entidades que se contestan por correo (27-11-2026, G-63)
+
+Yesid: «no solo fomag quiere que todas las entidades quden como proteger». Además de
+FAMISANAR, que está en la plantilla (`app/data/correo_de_respuesta_de_glosas.json`), el
+correo sale a ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SANITAS, SOS y
+SSS, con las direcciones del bloque de glosas de su ficha de Cartera y el texto del
+correo de FAMISANAR del 06-11, sin «iniciales». Como ningún correo enviado ha confirmado
+esas direcciones (P-264):
+- cada una va con su casilla, y el motor solo les escribe a las marcadas, nunca a una
+  que no esté en la ficha (`a_quienes`);
+- el envío de verdad pide confirmar que se revisaron (`confirmo_direcciones`); la prueba
+  al buzón no.
+
+PROTEGER no va por correo, aunque su ficha lo diga: se contesta en GENESIS (P-252).
+SALUD TOTAL tampoco: su ficha dice FileZilla y su instructivo, un envío con tres
+carpetas (P-218).
+
 ## Varias facturas con el mismo GI, en un solo correo (PN-87)
 
 Yesid, 26-11-2026: «cuando son de la misma entidad y las respondo el mismo dia les coloco

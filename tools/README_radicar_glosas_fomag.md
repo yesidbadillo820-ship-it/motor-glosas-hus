@@ -103,6 +103,16 @@ el piloto en Horus.
 Necesita el agente de bots abierto (`tools\AGENTE_BOTS.cmd`) o la llave
 `AGENTE_LOTES_TOKEN` en el PC, que es la misma del motor.
 
+### Desde la ventana de «Marcar radicada» (27-11-2026, G-63)
+
+En la Bandeja, la ventana de «Marcar radicada» de una glosa de FOMAG trae el
+robot: se escribe el GI y se oprime **«🤖 Radicar en Horus»** (o **«🧪 Ensayo sin
+guardar»**). El robot corre solo con esa glosa, aunque haya otras en el libro, y
+la ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI
+y la carpeta del GI lleva el pantallazo de Horus y el PDF que subió el robot.
+Necesita lo mismo: el agente de bots abierto en el PC (sesión normal, sin
+administrador) y una persona para el captcha.
+
 ## 5. Si algo sale mal
 
 | Lo que dice el motor | Qué pasó | Qué se hace |
@@ -117,7 +127,8 @@ Necesita el agente de bots abierto (`tools\AGENTE_BOTS.cmd`) o la llave
 
 ## 6. Lo que todavía no hace (P-261)
 
-- **La carpeta del GI** (G-58) cuando radica el robot.
+- **La carpeta del GI** (G-58) cuando radica el robot desde «Radicar respuestas».
+  Desde la ventana de «Marcar radicada» ya la arma (G-63).
 - **Más de 50 renglones** (la segunda hoja del formulario): la deja para una persona.
 - **La ratificada** (pestaña RATIFICADAS): la sigue haciendo
   `responder_glosas_fomag.py`, con su texto fijo.
