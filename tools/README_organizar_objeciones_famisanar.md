@@ -230,6 +230,21 @@ py tools\organizar_objeciones_famisanar.py ^
 (`CDCONSEC`) del archivo que se subió. Si los mensajes no cuadran con los
 servicios del lote, el bot no los usa y lo avisa.
 
+### Desde el lote del 23-NOV (26-11-2026)
+
+- **Por servicio.** Antes de contar los dobles, lo que sobra de un código pasa
+  al código que FAMISANAR nombra en su texto (si la factura lo tiene con
+  renglones libres de ese valor), o al mismo servicio con otro código en el
+  DGH (el mismo nombre): los CRIOPRECIPITADOS 912003S1 y 912005S1, y los
+  DICLOFENACO U19934768-18 que el cruce había puesto en el 32375-3 (DGH-19).
+- **El tope por lo facturado, sin el archivo de errores.** Lo que pasa lo
+  facturado de un servicio, por renglón o por la suma de sus códigos, baja a
+  lo facturado y se completa en otro servicio de la factura
+  («COMPLETADO POR EL TOPE DEL SERVICIO») (DGH-09).
+- **La columna del código.** El export puede traerla como «SERVICIOS SGH». Si
+  no la trae, la pantalla se para y la consola avisa «se usará el CUPS»: no se
+  sube un archivo así (DGH-13).
+
 ## 4) Mapeo de campos (FAMISANAR → 16 columnas)
 
 | Salida | Origen | Cómo |

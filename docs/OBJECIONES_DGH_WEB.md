@@ -37,6 +37,11 @@ el detalle por factura.
 Si el formato cambió y no la reconoce, se elige a mano en el selector; si no la
 reconoce **no procesa a ciegas**, avisa qué encabezados leyó.
 
+El export del DGH tiene que traer la columna del código del DGH («SERVICIOS DGH»,
+«SERVICIOS SGH»…). Si no la trae, **la pantalla se para** y dice qué encabezados
+leyó (DGH-13, 26-11-2026): con el CUPS, DGH rechaza los procedimientos con «la
+cuenta por cobrar no tiene asociado el servicio» (897011 por 897011S1).
+
 Con esto la pantalla sirve para **todas** las entidades que el motor sabe
 trabajar. Si un lote pasa de **300 facturas** —el tope que recibe el DGH en un
 archivo— la pantalla lo avisa: ese lote hay que partirlo antes de subirlo (por
