@@ -707,8 +707,11 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
             ficha["_vigencia_vencida"] = True
             ficha["_fuente"] = f"malla contractual al {_malla.FECHA_MALLA.isoformat()}"
             return ficha
-    except Exception:  # la malla nunca puede tumbar un dictamen
-        pass
+    except Exception as _e_a3_malla:  # la malla nunca puede tumbar un dictamen
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[MALLA] no se pudo leer la malla contractual; se usa la tabla de contratos: {_e_a3_malla}"
+        )
     # Auditoría jul-2026: match EXACTO primero y luego el candidato MÁS
     # ESPECÍFICO — "POLICIA NACIONAL" (orden de inserción) eclipsaba a
     # "POLICIA NACIONAL ONCOLOGIA" y el contrato 068-5-200006-26 era
@@ -1017,8 +1020,11 @@ def catalogo_contratos_eps() -> dict[str, str]:
                     catalogo.setdefault(tok, duena)
         finally:
             db.close()
-    except Exception:
-        pass
+    except Exception as _e_a3_catalogo:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[CONTRATOS] no se pudo leer el catálogo de contratos por entidad: {_e_a3_catalogo}"
+        )
     return catalogo
 
 
@@ -3858,8 +3864,11 @@ def validar_factura_en_vigencia(eps: str, fecha_factura: str) -> dict:
                         f"vigente según la malla oficial. Contratos registrados: {fechas}."
                     ),
                 }
-        except Exception:
-            pass  # la malla nunca puede tumbar la validación
+        except Exception as _e_a3_vigencia:  # la malla nunca puede tumbar la validación
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[MALLA] no se pudo leer la malla para la vigencia; se usa la tabla de contratos: {_e_a3_vigencia}"
+            )
 
     contrato = get_contrato(eps)
     v_str = contrato.get("vigencia", "")
@@ -4129,7 +4138,7 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
                 almacenadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
                 eps_match = eps_de_las_clausulas(eps, almacenadas)
             except Exception:
-                pass
+                pass  # adorno: si falla, las cláusulas se buscan con el nombre tal cual
             q = (
                 db.query(ClausulaContrato)
                 .filter(ClausulaContrato.eps == eps_match)
@@ -5131,7 +5140,7 @@ def build_user_prompt(
                     f"[EPS-AUTO-DETECT] dropdown='{eps}' → detectado en texto='{eps_detectada}'"
                 )
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo es el registro)
             eps = eps_detectada
     elif eps_detectada and eps_up_check != eps_detectada.upper():
         # Bug R (ronda 15, 25-jun-2026): dropdown ESPECÍFICO pero TEXTO
@@ -5169,7 +5178,7 @@ def build_user_prompt(
                     f"(el dropdown puede ser un click equivocado)"
                 )
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo es el registro)
             eps = eps_detectada
 
     # 14-10-2026 (decisión de Yesid, H09): en los regímenes del art. 279 de la Ley
@@ -5949,7 +5958,7 @@ def build_user_prompt(
                 "atribuyas al contrato ni los llames «cláusula»]\n" + "\n".join(lineas_cl) + "\n"
             )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin los argumentos que anticipan la réplica
 
     # CLAUSULAS LITERALES DEL CONTRATO ESPECIFICO con la EPS — extraidas
     # del PDF firmado por la ESE HUS y la entidad pagadora. Cuando estan
@@ -6181,14 +6190,17 @@ def build_user_prompt(
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
         except Exception:
-            pass
+            pass  # adorno: si falla, el prompt va sin el banco de datos clínicos
         # Ronda 6 (16-jun-2026 — fix K): si hay 2+ facturas en la glosa,
         # avisar al modelo para que estructure por factura.
         multif = bloque_multi_factura(texto_glosa or "")
         if multif:
             bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + multif
-    except Exception:
-        pass
+    except Exception as _e_a3_clinicos:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[PROMPT] no se pudo armar el bloque de datos clínicos o de varias facturas: {_e_a3_clinicos}"
+        )
 
     # Cálculo aritmético para glosas TA con contrato (factor conocido)
     bloque_calculo_str = ""
@@ -6257,7 +6269,7 @@ def build_user_prompt(
             sin_soportes_a_la_vista=sin_soportes or not (contexto_pdf or "").strip(),
         )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin el perfil de la entidad
 
     # Referencias documentales extraídas del PDF (folios, fechas, firmas)
     # Permite a la IA citar elementos específicos del expediente, haciendo
@@ -6278,7 +6290,7 @@ def build_user_prompt(
                 "sin más detalle. Esto hace la respuesta casi imposible de ratificar.\n"
             )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin las referencias de folios (la IA no las inventa)
 
     # Datos clínicos (solo si aparecen)
     clinicos = []
@@ -6310,7 +6322,7 @@ def build_user_prompt(
         if _m:
             _valor_numerico = int(_re.sub(r"[^\d]", "", _m.group(1)) or 0)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo la cifra para medir la complejidad)
 
     # Heurística de complejidad
     _puntos_complejidad = 0
@@ -6475,8 +6487,11 @@ def build_user_prompt(
                     pdf_texto = _alerta + "\n\n" + pdf_texto
                 else:
                     pdf_texto = _alerta
-        except Exception:
-            pass
+        except Exception as _e_a3_pdf:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[PROMPT] no se pudo poner el aviso de soportes sin texto legible: {_e_a3_pdf}"
+            )
 
     # Instrucción adaptativa de longitud
     if es_complejo:
@@ -6606,8 +6621,11 @@ def build_user_prompt(
                 "LITERAL o de [CLÁUSULAS LITERALES DEL CONTRATO] (D7, 08-10-2026). NO digas que\n"
                 "'la jurisprudencia respalda': CITA EL NÚMERO.\n\n"
             )
-    except Exception:
-        pass
+    except Exception as _e_a3_instrucciones:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[PROMPT] no se pudieron pasar a la IA las instrucciones del gestor: {_e_a3_instrucciones}"
+        )
 
     bloque_excedente_str = ""
     # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,

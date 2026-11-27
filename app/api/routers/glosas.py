@@ -858,7 +858,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
             )
     except Exception:
         # Sin formato condicional el Excel sigue siendo válido.
-        pass
+        pass  # adorno: sin formato condicional el Excel sigue siendo válido
 
     # Registrar auditoría de la exportación
     AuditRepository(db).registrar(
@@ -1542,8 +1542,11 @@ async def generar_lote(
                             partes.append(
                                 f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", ".")
                             )
-                except Exception:
-                    pass
+                except Exception as _e_a3_conceptos:
+                    # Antes se callaba (A3 del plan, 27-11-2026).
+                    logger.warning(
+                        f"[LOTE] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+                    )
                 texto = " — ".join([p for p in partes if p]).strip()
             if not texto:
                 resumen["fallidas"] += 1
@@ -1850,8 +1853,11 @@ async def refinar_dictamen_endpoint(
                 autor_email=current_user.email,
                 mensaje_refinar=data.mensaje[:500],
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_version:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REFINAR] no se pudo guardar la versión del escrito refinado: {_e_a3_version}"
+            )
 
     return {
         "argumento_refinado": nuevo_argumento,
@@ -2904,7 +2910,7 @@ def mis_asignaciones(
                     if _es_stale(g, db):
                         ids_obsoletos.add(g.id)
                 except Exception:
-                    continue
+                    continue  # adorno: si no se puede saber, no se lista como obsoleta
 
         def _matches(g) -> bool:
             score, _ = score_por_id.get(g.id, (0, ""))
@@ -4011,7 +4017,7 @@ def autopiloto_niveles_batch(
             n["glosa_id"] = g.id
             items.append(n)
         except Exception:
-            continue
+            continue  # adorno: si falla, esa glosa sale sin nivel
     return {"total": len(items), "items": items}
 
 
@@ -4966,8 +4972,11 @@ def bulk_asignar(
                 valor_nuevo=destino_real,
                 detalle=("redirigido_vacaciones" if redirigido else None),
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_auditoria:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[BULK-ASIGNAR] no se pudo anotar la asignación en Auditoría: {_e_a3_auditoria}"
+            )
     db.commit()
     return {
         "ok": True,
@@ -6195,7 +6204,7 @@ async def retry_fila_lote(
             errores = [e for e in errores if e.get("fila") != fila_payload.get("fila")]
             l.errores = _json.dumps(errores, ensure_ascii=False) if errores else None
         except Exception:
-            pass
+            pass  # adorno: si la lista de errores está dañada, se deja como estaba
     db.commit()
 
     logger.info(f"[RETRY] lote_id={lote_id} fila={fila_payload.get('fila')} re-procesando")
@@ -6468,7 +6477,7 @@ async def _procesar_recepcion_bg(
                 },
             )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo es el aviso del resumen)
     except Exception as e:
         logger.error(
             f"[{req_id}] Importación recepción (bg) falló: {type(e).__name__}: {e}",
@@ -6483,8 +6492,11 @@ async def _procesar_recepcion_bg(
             if rec and rec.estado == "PROCESANDO":
                 rec.estado = "ERROR"
                 db.commit()
-        except Exception:
-            pass
+        except Exception as _e_a3_estado:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[RECEPCION] no se pudo marcar ERROR la importación (puede quedar PROCESANDO): {_e_a3_estado}"
+            )
         _guardar_resumen_json(
             rec_id,
             {"estado": "ERROR", "error": str(e)[:300], "total": 0},
@@ -6570,7 +6582,7 @@ async def importar_recepcion(
                     v.ruta_original = None
                     v.estado = "SIN_ARCHIVO"
                 except OSError:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (limpiar archivos viejos)
         if viejas:
             db.commit()
     except Exception as e:
@@ -7536,7 +7548,7 @@ async def _correr_reanalisis_en_fondo(
         try:
             cerrar()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: si falla, no pasa nada (cerrar al final)
 
 
 @router.post("/{glosa_id}/reanalizar")
@@ -7635,8 +7647,11 @@ async def _reanalizar_impl(
                     partes.append(c.observacion_eps)
                 if c.valor_objetado and float(c.valor_objetado) > 0:
                     partes.append(f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", "."))
-        except Exception:
-            pass
+        except Exception as _e_a3_conceptos:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REANALIZAR] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+            )
         texto_para_ia = " - ".join(p for p in partes if p and str(p).strip())
         # Salvaguarda final
         if len(texto_para_ia) < 30:
@@ -7801,7 +7816,7 @@ async def _reanalizar_impl(
         )
         hint_gestor = patron.get("hint_para_prompt", "") or ""
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (sin el estilo del gestor, se analiza igual)
     resultado = await service.analizar(
         glosa_input,
         contexto_soportes,
@@ -11811,7 +11826,7 @@ def _detalle_legible(crudo: Optional[str]) -> tuple[str, Optional[dict]]:
             if isinstance(datos, dict) and datos.get("resumen"):
                 return str(datos["resumen"]), datos
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (se muestra el texto tal cual)
     return texto, None
 
 

@@ -404,6 +404,21 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
 )
 
 
+def motivo_revision_fallida(revisiones) -> str:
+    """El motivo de NO LISTO cuando una revisión del motor se cayó a mitad del análisis.
+
+    27-11-2026 (A3 del plan del fin de semana). Si la revisión de citas fallaba, el
+    motor lo anotaba donde nadie lo ve y el escrito podía salir LISTO sin que se
+    hubiera revisado una cita. No es un dato que completa el auditor: es un escrito
+    sin comprobar, y se vuelve a analizar.
+    """
+    cuales = ", ".join(dict.fromkeys(str(r) for r in revisiones if r))
+    return (
+        f"Una revisión del motor no se pudo hacer ({cuales}): el escrito no está "
+        "comprobado. Vuelva a analizarla."
+    )
+
+
 def separar_datos_y_defectos(motivos) -> tuple[list[str], list[str]]:
     """(defectos del escrito, datos que faltan), cada lista en su orden y sin repetir."""
     defectos: list[str] = []

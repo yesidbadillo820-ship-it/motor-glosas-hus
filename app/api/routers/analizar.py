@@ -1587,17 +1587,24 @@ def _veredicto_de_la_aceptacion(
     """
     from app.services.glosa_service import _bloqueos_para_radicar
 
+    revision_fallida = False
     try:
         from app.services.citation_verifier import verificar_citas
 
         resultado.verificacion_citas = verificar_citas(dictamen, eps=eps or "")
     except Exception as e:  # pragma: no cover - sin revisor no hay sello
-        logger.debug(f"[ACEPTACION] el revisor de citas no corrió: {e}")
+        # Antes, `logger.debug` y el escrito podía salir LISTO sin revisar (A3).
+        logger.warning(f"[ACEPTACION] el revisor de citas no corrió: {e}")
         resultado.verificacion_citas = None
+        revision_fallida = True
     resultado.riesgo_ratificacion = None
     resultado.confianza = None
     resultado.auto_pilot = None
     motivos = _bloqueos_para_radicar(dictamen, resultado.verificacion_citas)
+    if revision_fallida:
+        from app.services.marcas_de_bloqueo import motivo_revision_fallida
+
+        motivos.append(motivo_revision_fallida(["la revisión de las citas"]))
     resultado.correcciones = []
     if estado == "PARCIALMENTE_ACEPTADA":
         falta = (
