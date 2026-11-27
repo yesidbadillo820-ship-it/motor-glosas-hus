@@ -1,8 +1,13 @@
-### Plan del fin de semana: los errores que se callaban, las puertas, los avisos, la prueba rápida y el boceto de DAN azul noche (27-11) (Claude Code)
+### Plan del fin de semana: los errores que se callaban, las puertas, los avisos, la prueba rápida, un solo tablero y el boceto de DAN azul noche (27-11) (Claude Code)
 
 Yesid mandó el 27-11-2026 el plan del fin de semana, para hacer «de corrido, tarea por
 tarea, sin parar a preguntar». Se mide contra la rama motor-glosas del commit 3be6b9b5.
 La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`.
+
+**Las casillas del plan:** A1 ✔ · A2 ✔ · A3 ✔ · A4 ✔ · A5 ✔ · B1 ✔ · B2 ✔ y B3 ✔ (no
+se reprodujo; queda escrito por qué) · B4 ✔ · C1 ✔ (el archivo de proceso viejo no
+existe) · C2 ✔ · C3 ✔ · D1 ✔ · D2 ✔ · E1 ✔ · E2 ✔ · E3 ✔ · **F1 APLAZADA** (abajo, por
+qué).
 
 **Hecho:**
 
@@ -102,11 +107,24 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   nombre de la variable que falta. Nunca muestra la clave ni un pedazo de ella; el
   motor solo mira si está.
 - **D1 · La prueba rápida.** `tools\PRUEBA_RAPIDA.cmd` (doble clic, sesión normal)
-  corre en menos de 3 minutos lo que más duele si se rompe: el juego dorado, las
-  guardias, los robots, el NO LISTO, el arranque, las puertas y la bitácora. Dice la
-  hora de inicio y la de fin, y termina en VERDE o ROJO. La lista y su razón están
-  en `tests/prueba_rapida.txt`. Aquí: 1.013 pruebas en 1 min 54 s. **No reemplaza al
-  gate:** antes de fusionar se corre `VERIFICAR.cmd`.
+  corre en menos de 3 minutos «lo que cubre el cambio que se está haciendo», como
+  pedía el plan. Son dos partes:
+  - **una lista fija** (`tests/prueba_rapida.txt`, con su razón): el juego dorado, las
+    guardias, las rutas y los botones de la página, los robots, el NO LISTO y el
+    arranque;
+  - **las pruebas que nombran lo que la rama cambió** frente a motor-glosas, con tope.
+    Un archivo que nombran cientos de pruebas (`app/main.py`, `glosa_service.py`) se
+    deja al gate, y la ventana lo dice.
+
+  Dice la hora de inicio y la de fin, y termina en VERDE o ROJO. Con los 54 archivos
+  que cambió esta rama: **1.649 pruebas en 1 min 55 s**. En la copia del motor del PC
+  (`C:\motor-glosas\repo`) no pregunta a git (AGENTS.md): allá corre solo la lista
+  fija. **No reemplaza al gate:** antes de fusionar se corre `VERIFICAR.cmd`.
+  - **De paso, la batería entera quedó más rápida.** Al medir salió que dos pruebas
+    (las rutas que llama `static/index.html`) tardaban 94 y 91 segundos cada una, por
+    cómo buscaban las llamadas en la página. Ahora tardan 3 segundos entre las dos, y
+    encuentran exactamente las mismas llamadas en las 29 páginas (comparado una por
+    una).
 - **D2 · Cuánto tarda la batería entera.** 27-11-2026, en el contenedor de Claude
   Code en la nube (Linux, 4 núcleos): 33.726 pruebas en **17 min 45 s**; el gate
   completo (formato, errores, juego dorado y batería) en **17 min 52 s**. Mientras
@@ -114,7 +132,37 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   menor.
   - **No cuadra:** `VERIFICAR.cmd` y CLAUDE.md todavía dicen «más de 13.800
     pruebas» y «menos de cuatro minutos». Ese número es de septiembre, y quizás del
-    PC, que tiene más núcleos. El tiempo del PC no se ha medido.
+    PC, que tiene más núcleos. El plan citaba «24 minutos», que venía de un comentario
+    del CI. El tiempo del PC no se ha medido.
+- **E1 · Un solo tablero: `PROYECTO.md`.** Los tres planes viejos
+  (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+  `PLAN_MOTOR_OCTUBRE_2026.md`, con su copia en Word) pasaron a `docs/historico/` con
+  `git mv`, sin borrar nada, y esa carpeta tiene un README que dice qué fue cada uno.
+  - `PROYECTO.md` dice arriba que es el único tablero y trae una sección nueva, «Qué
+    falta y qué está bloqueado (27-11-2026)», con la fuente de cada punto, para que
+    abrirlo alcance (así lo pedía el plan).
+  - Las secciones viejas quedan, marcadas «13-08-2026, sin revisar».
+  - CLAUDE.md decía que el tablero era `MASTER_IMPROVEMENT_PLAN.md`; ahora dice
+    `PROYECTO.md`. El registro de decisiones cita el plan de octubre con su ruta
+    nueva.
+- **E2 · Todos los pendientes en un solo archivo.** `python tools/juntar_pendientes.py`
+  lee la bitácora y junta cada «PENDIENTE» con su fecha, su hora y su tema, del más
+  nuevo al más viejo.
+  - Lo deja **fuera del repositorio**: en el PC, en
+    `D:\USUARIO CARTERA\Documents\PENDIENTES DEL MOTOR\`. Si se le pide guardarlo
+    adentro, no escribe y lo dice.
+  - Con la bitácora de hoy: **480 pendientes, en 478 archivos**. Cuadra con el conteo
+    a mano: hay 482 títulos «PENDIENTE», de los que 2 están vacíos.
+  - Recoge también los que llevan algo más en el título, como «PENDIENTE (segundo
+    piloto)» del acta 910 (09-11).
+  - Un archivo que no se deje leer va al principio del reporte, con su razón.
+  - Solo lee: no cambia la bitácora ni decide qué ya se hizo.
+- **F1 · Partir `app/main.py`: APLAZADA.** El plan la dejaba «solo si sobra tiempo», y
+  era lo primero que se cortaba si se hacía tarde. No sobró: la revisión contra el
+  texto original del plan obligó a rehacer D1, E1 y E2. Nada de `app/main.py` se
+  partió ni se movió.
+- **E3 · El cierre:** la batería final, esta bitácora, el push sin forzar y el PR en
+  borrador (abajo, el resultado).
 
 #### PENDIENTE
 - **P-265.** Lo decide Yesid:
@@ -132,8 +180,20 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   (`FACTURA_LOTE_ESTADOS_EXITO` y la pantalla de Radicar) solo por los lotes viejos;
   ya nada nuevo los escribe. Quitarlos pintaría en rojo los lotes viejos que no se
   confirmaron. Lo decide Yesid.
-- **La rama todavía no tiene PR.** Según el plan, el PR en borrador se abre al final
-  (E3) y solo si la batería da VERDE.
+- **El PR en borrador** se abre solo si la batería final da VERDE (E3). Su resultado
+  está en «LO QUE SIGUE».
+- **F1 · Partir `app/main.py` (aplazada).** Qué haría falta: separar el arranque, las
+  semillas, los middlewares y la lista de routers en archivos propios, sin cambiar
+  una línea de comportamiento, en un commit aparte y con la batería entera como red.
+  Si sale ROJO, se revierte ese commit solo.
+- **El lector de la bitácora junta de más.** `tools/juntar_bitacora.py` (el que pasa
+  la carpeta a BITACORA.md) toma como «pendiente» todo lo que viene después del
+  título PENDIENTE hasta LO QUE SIGUE o CHANGELOG, aunque en medio haya otros
+  títulos. Hoy pasa en dos archivos: el de MP-13 (27-10) y el de la tanda 2 de la
+  batería (10-11). Al juntarlos, esa narración quedaría en «3) PENDIENTE». No se
+  tocó, porque cambia cómo se junta la bitácora; el lector nuevo de E2 ya no se
+  equivoca.
+- **La prueba rápida en el PC** no se ha medido: aquí tarda 1 min 55 s.
 - **Mirarlo en el PC cuando se fusione** (aquí no se puede, porque no hay disco D:
   ni portales):
   - **C3:** allá sí hay clave de IA, así que Inicio no debe mostrar el aviso rojo.
@@ -147,9 +207,15 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
 - **El tiempo de la batería en el PC** no se ha medido (ver D2).
 
 #### LO QUE SIGUE
-- E1 (un solo tablero: PROYECTO.md), E2 (juntar los pendientes de la bitácora) y E3
-  (la batería final, la bitácora y el PR en borrador si da VERDE). F1 queda fuera
-  si no alcanza el tiempo.
+- Yesid revisa y fusiona el PR de la rama `opencode/errores-tragados` (nadie más lo
+  fusiona). Después, en el PC, con sesión normal:
+  - poner el motor al día con `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+    y mirar lo de C1, C2 y C3 (en PENDIENTE);
+  - correr una vez `tools\PRUEBA_RAPIDA.cmd` y anotar cuánto tardó;
+  - correr una vez `python tools\juntar_pendientes.py` y abrir el archivo que deja en
+    `D:\USUARIO CARTERA\Documents\PENDIENTES DEL MOTOR\`.
+- F1 cuando haya tiempo, con la batería como red y en un commit aparte.
+- P-265 (DAN azul noche y los temas) cuando Yesid decida.
 
 #### CHANGELOG
 - `tools/radiografia_errores.py` y `tests/test_tools/test_radiografia_errores.py`
@@ -213,5 +279,14 @@ La rama del tema es `opencode/errores-tragados`, sacada de `origin/motor-glosas`
   `app/api/routers/health.py`: `puede_generar_dictamenes` y `faltan` en `ai`.
   `static/v2/v2-inicio.js`: `avisarSiNoHayIA()`.
   `tests/test_api/test_el_motor_dice_si_le_falta_la_clave_de_ia.py` (5).
-- **D1.** `tools/PRUEBA_RAPIDA.cmd`, `tools/prueba_rapida.py`,
-  `tests/prueba_rapida.txt` y `tests/test_tools/test_prueba_rapida.py` (6).
+- **D1.** `tools/PRUEBA_RAPIDA.cmd`, `tools/prueba_rapida.py` (lista fija y
+  `pruebas_del_cambio()`, con `TOPE_POR_EL_CAMBIO` = 40 y `TOPE_POR_ARCHIVO` = 25),
+  `tests/prueba_rapida.txt` y `tests/test_tools/test_prueba_rapida.py` (11).
+  - `tests/test_frontend/test_el_portal_no_llama_rutas_que_no_existen.py`: `_LLAMADA`
+    con `(?![\w$.])` después del nombre de variable (de 94 s a 0,1 s, mismas llamadas).
+- **E1.** `git mv` de los tres planes a `docs/historico/` (y el `.docx`);
+  `docs/historico/README.md`; `PROYECTO.md` con «Qué falta y qué está bloqueado»;
+  CLAUDE.md (el tablero) y `docs/DECISIONES_DEL_AUDITOR.md` (dos rutas).
+- **E2.** `tools/juntar_pendientes.py` (`leer_pendientes()`, `bloques_pendientes()`,
+  `armar_reporte()`, `carpeta_de_salida()`), `tests/test_tools/test_juntar_pendientes.py`
+  (8) y `bitacora/README.md` (cómo se usa).
