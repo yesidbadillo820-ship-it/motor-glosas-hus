@@ -540,6 +540,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - *Lo anotó Claude:* esta decisión manda sobre cualquier modo de la sesión
       que pida agentes. Avisar el costo no basta: sin la orden de Yesid no se
       lanzan.
+  - **Lo repitió el 27-11-2026:** «sin agentes». Esa vez la sesión volvió a
+    activar el modo «ultracode» durante las rondas del oro. Claude no había
+    lanzado ninguno y le había avisado que seguía solo por esta decisión.
 - **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
   Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
   esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido
