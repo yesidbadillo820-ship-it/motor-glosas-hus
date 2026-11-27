@@ -17,7 +17,9 @@ unos 120 USD (+3,3 %) por encima del cierre del feriado, y a las 8:26 iba en
 
 **2. El horario de hoy.** Fuentes de terceros dicen que el oro cierra temprano,
 a la 1:45 p. m. de Chicago (2:45 de Nueva York). En lo que se pudo leer, CME no lo
-confirmó. Por eso la ronda larga termina a la 1:00.
+confirmó. Por eso la ronda larga termina a la 1:00. **Las velas lo confirmaron:**
+la última de Dukascopy fue la de 2:44, y a las 2:47 y a las 2:52 no había salido
+ninguna más. A la 1:48 se le dijo por error que había cerrado a la 1:45 (sección 8).
 
 **3. La primera ronda: de 8:40 a 9:30, minuto a minuto.**
 
@@ -153,11 +155,14 @@ llevados a la volatilidad de hoy.
   3.637,62 a la 1:35. En los 30 minutos siguientes al salto, de 1:05 a 1:35,
   bajó 16,9 USD: cayó en el grupo de «bajó 5 USD o más» (30,7 %).
 
+**10. El cierre del viernes.** El oro cerró a las 2:45 de Nueva York y su último
+precio fue 3.653,94, el cierre de la vela de 2:44 en Dukascopy. En los cinco
+minutos anteriores subió 8,6 USD. Frente al cierre del jueves en Tickmill, el
+día terminó unos 87 USD arriba (+2,4 %). Ese cierre, 3.566,66, se sacó de la
+captura de la 1:05: el precio menos el cambio del día.
+
 #### PENDIENTE
 
-- Confirmar con las velas a qué hora cierra hoy el oro. A la 1:51 seguía
-  moviéndose en Dukascopy. Se mira otra vez a las 2:47, la otra hora que daban
-  las fuentes, y si sigue abierto, a las 5:02.
 - Si Yesid consigue los ticks del Boom 1000 (con el script desde otra red, o
   exportados de MetaTrader 5), medirlos con `medir_boom.py`. Si la carpeta
   temporal se perdió, el programa se rehace con lo que dice esta nota.
@@ -166,7 +171,9 @@ llevados a la volatilidad de hoy.
 
 - Lo del 26-11 sigue en pie:
   - el salto del contrato de GC=F;
-  - la vela del día en los feriados, que el bot da por cerrada a las 5 p. m.;
+  - la vela del día en los feriados, que el bot da por cerrada a las 5 p. m.
+    Ya hay dos datos, en hora de Nueva York: el jueves de Acción de Gracias la
+    última vela fue la de 2:29, y el viernes, la de 2:44;
   - volver los escenarios un comando del bot;
   - medir las Acciones de Gracias;
   - P-260.
