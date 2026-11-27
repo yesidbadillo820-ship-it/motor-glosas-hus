@@ -1079,8 +1079,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - sin «Adjunto cargado», queda el pantallazo `…_sin_adjunto_…` con lo que muestra
       la casilla. El robot sigue como antes;
     - la ventana de «Marcar radicada» dice qué vio el robot cuando queda dudosa.
-    Si quedó o no, lo dice Yesid cuando la mire en Horus («Sí quedó» o «No quedó» en
-    «Radicar respuestas»).
+    Yesid abrió la factura en Horus a las 2:29 p. m.: el renglón quedó vacío, con el ✓
+    activo. Horus no guardó nada: «No quedó». En el ensayo de las 14:03 el código, la
+    plata y el escrito sí quedaban en el renglón, así que lo que falló es subir el PDF o
+    el ✓. *Lo dedujo Claude, sin comprobar:* los avisos que espera el robot vienen del
+    Horus de antes (Angular, `docs/HANDOFF_MODULO_FOMAG_RATIFICADAS.md`), y el de ahora es
+    Vuetify. Lo dirá la próxima corrida.
+    *(`bitacora/2026-11-27_1444_fomag-hus0000580849-el-piloto-quedo-dudosa-y-el-codigo-propi.md`)*
 
 ### Ya no se hace (cambiado después)
 
