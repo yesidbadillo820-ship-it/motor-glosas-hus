@@ -8,6 +8,7 @@ bajar los datos, dijo: «SI NO SE PUEDE SEGUIMOS CON EL ORO MEJOR». Al cerrar l
 primera ronda pidió «ahora cierre con otra estrategia», y se tomó como una ronda
 nueva hasta el cierre, con otra estrategia. Durante esa ronda pidió varias veces
 «minuto a minuto», y a las 12:52 mandó una captura de TradingView con «asi se ve».
+A la 1:05 mandó otra captura, sin texto.
 
 **1. La noche después del feriado.** El oro reabrió a las 6 p. m. del 26 en
 3.565,70 y desde las 8 de la noche subió fuerte. A las 4 a. m. tocó 3.685,20,
@@ -121,6 +122,27 @@ calificación. La captura muestra además dos líneas trazadas por Yesid, en
   desde 2020, no el 95,8 %. El 95,8 es el de la ventana de 10:00.
 - La historia del Supertrend desde 2020 pierde −1,42 USD por día. A las 12:53 se
   le dijo −1,39, que era la cifra provisional.
+
+**9. Después de la 1:00.** El oro siguió subiendo: a la 1:05 estaba en 3.654,60
+(Dukascopy), 19,4 USD por encima de las 12:53. Eso es casi cuatro veces el
+movimiento normal de 12 minutos de las dos horas anteriores. Cruzó hacia arriba
+la línea de Yesid en 3.645,14 en la vela de 12:58. En la segunda captura (1:05),
+Tickmill iba entre 0,15 y 0,19 USD por encima de Dukascopy.
+
+Se midió qué hizo el oro en los 30 minutos siguientes a subidas parecidas. La
+regla: de 3,2 a 5 desviaciones en 12 minutos, entre las 11:00 y las 2:00, el
+primer caso de cada día, en HistData 2009-2026. El programa es
+`despues_del_salto.py`, en la carpeta temporal del chat. Los dólares están
+llevados a la volatilidad de hoy.
+
+- **Hubo 384 días así.** El oro subió en el 45,3 % de ellos (sin salto, en el
+  50,9 %). El promedio, +1,37 ± 1,45 USD, no se distingue de cero.
+- **Lo que cambia es el tamaño:** subió 5 USD o más el 29,2 % de las veces y
+  bajó 5 USD o más el 30,7 %. Sin salto, fueron el 18,0 y el 16,3 %.
+- **Desde 2020 hubo 66 días:** subió el 48,5 % de las veces, 30,3 % con 5 USD o
+  más y 25,8 % con −5 o más.
+- **En resumen:** después de un salto así el oro se mueve más, pero no se sabe
+  hacia dónde.
 
 #### PENDIENTE
 
