@@ -528,6 +528,9 @@ function abrir(f){
 }
 function abrirCuadro(i){ renglonDelCuadro = i; const ta = document.getElementById('ta');
   if (CFG.maxlength) ta.setAttribute('maxlength', CFG.maxlength); ta.value = borrador[i].detalle || '';
+  // 27-11-2026, el ensayo de verdad: con un escrito largo el cuadro (fijo en la pantalla)
+  // crece y su GUARDAR queda por debajo del borde, donde ningún desplazamiento lo alcanza.
+  if (CFG.cuadroAlto) ta.style.height = CFG.cuadroAlto + 'px';
   document.getElementById('cuadro').classList.remove('oculto'); }
 function cancelarCuadro(){ document.getElementById('cuadro').classList.add('oculto'); }
 function aceptarCuadro(){ borrador[renglonDelCuadro].detalle = document.getElementById('ta').value; cancelarCuadro(); }
@@ -742,6 +745,49 @@ class TestEnElHorusDeMentira:
                 lambda: avisos.append(1),
             )
         assert avisos == [1]  # ya se había avisado: el motor la manda a verificación
+
+    def test_el_guardar_del_cuadro_fuera_de_la_pantalla(self, horus, con_el_motor, monkeypatch):
+        """27-11-2026, 13:15, el ensayo de verdad de la HUS0000580849 (corrida #48): el
+        escrito largo estiró el cuadro de «Detalle rta1 prestador», que está fijo en la
+        pantalla, y su GUARDAR quedó por debajo del borde. El clic esperó 30 s («element is
+        outside of the viewport») y el robot se cayó. Ahora el botón se oprime igual."""
+        monkeypatch.setattr(rgf, "ESPERA_DEL_CLIC_MS", 800)
+        page = horus(cuadroAlto=1400)
+        # La condición del PC: el GUARDAR del cuadro, abierto, queda fuera de la pantalla.
+        page.evaluate("abrir('HUS580849'); abrirCuadro(0)")
+        abajo = page.evaluate(
+            "document.querySelector('#cuadro button:last-child').getBoundingClientRect().top"
+        )
+        assert abajo > 900, "el GUARDAR del cuadro tenía que quedar fuera de la pantalla"
+        page.evaluate("cancelarCuadro(); mostrarGrilla()")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert page.evaluate("window.__respuesta")["0"]["detalle"] == TEXTO_TA
+
+    def test_si_el_ensayo_falla_el_ultimo_renglon_dice_que_paso(self, tmp_path):
+        """27-11-2026, 13:15: el ensayo se cayó con el traceback de Playwright, y la
+        ventana de «Marcar radicada» mostró su último renglón: «- waiting 500ms». Ahora
+        es una sola línea: qué falló y que Horus no guardó nada."""
+        error = TimeoutError(
+            "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting 500ms"
+        )
+        foto = tmp_path / "ENSAYO_FOMAG_HUS580849_fallo.png"
+        linea = rgf.lo_que_fallo_en_el_ensayo(error, foto)
+        assert "\n" not in linea and "waiting" not in linea
+        assert linea.startswith("El ensayo no terminó (TimeoutError: Locator.click: Timeout")
+        assert "Horus no guardó nada" in linea and str(foto) in linea
+
+    def test_el_ensayo_con_el_cuadro_fuera_de_la_pantalla(self, horus, tmp_path, monkeypatch):
+        monkeypatch.setattr(rgf, "ESPERA_DEL_CLIC_MS", 800)
+        page = horus(cuadroAlto=1400)
+        datos = {
+            "factura": "HUS0000580849",
+            "renglones": [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)],
+        }
+        assert rgf.ensayar(page, datos, tmp_path / "ensayo", None) == 0
+        assert page.evaluate("window.__log") == [] and page.evaluate("window.__respuesta") is None
 
     def test_el_ensayo_llena_sale_sin_guardar_y_comprueba_que_nada_quedo(self, horus, tmp_path):
         page = horus()

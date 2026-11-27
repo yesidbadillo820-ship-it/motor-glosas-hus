@@ -610,11 +610,37 @@ def _boton_del_cuadro(campo, nombres: tuple[str, ...]):
     return None
 
 
+#: Lo que espera el clic de siempre en un botón del cuadro antes de oprimirlo de otra
+#: forma (`_oprimir`, 27-11-2026). Las pruebas la bajan para no esperar.
+ESPERA_DEL_CLIC_MS = 5000
+
+
+def _oprimir(boton) -> None:
+    """Oprime un botón del cuadro del detalle aunque haya quedado fuera de la pantalla.
+
+    27-11-2026, 13:15, el ensayo de verdad de la HUS0000580849: el escrito largo estira
+    el cuadro de «Detalle rta1 prestador», que está fijo en la pantalla, y su GUARDAR (un
+    botón de Vuetify) quedó por debajo del borde. Playwright lo encontraba, pero no podía
+    llevarlo a la vista, y el clic esperó 30 segundos («element is outside of the
+    viewport»). Primero va el clic de siempre, con una espera corta. Si no se puede, se le
+    pide al botón mismo que se oprima (su evento «click»), y eso no depende de la pantalla.
+    Lo de después se comprueba igual: que el cuadro se cierre y el texto quede.
+
+    Solo para los botones del cuadro: oprimir dos veces su GUARDAR o su CANCELAR no hace
+    daño. El ✓ y GUARDAR RESPUESTA guardan en Horus y siguen con el clic de siempre."""
+    try:
+        boton.click(timeout=ESPERA_DEL_CLIC_MS)
+        return
+    except Exception:  # noqa: BLE001 — el clic de la pantalla no se pudo: el del botón
+        pass
+    boton.dispatch_event("click")
+
+
 def _cerrar_cuadro(page, campo) -> None:
     b = _boton_del_cuadro(campo, ("CANCELAR", "CERRAR"))
     try:
         if b is not None:
-            b.click()
+            _oprimir(b)
         else:
             page.keyboard.press("Escape")
     except Exception:  # noqa: BLE001
@@ -665,7 +691,7 @@ def _escribir_detalle(page, celda, texto: str) -> None:
     if guardar is None:
         _cerrar_cuadro(page, campo)
         raise RuntimeError("No encontré el GUARDAR del cuadro del detalle.")
-    guardar.click()
+    _oprimir(guardar)
     fin = time.time() + 8
     while time.time() < fin:
         try:
@@ -979,8 +1005,28 @@ def correr_el_ensayo(args) -> int:
         except RequierePersona as e:
             logger.warning(f"\n  ✋ El robot no la radicaría solo: {e}")
             return 1
+        except Exception as e:  # noqa: BLE001 — el último renglón es lo que ve la ventana
+            # 27-11-2026, 13:15: el ensayo se cayó con el traceback de Playwright, y la
+            # ventana de «Marcar radicada» mostró su último renglón («- waiting 500ms»). El
+            # agente toma ese renglón como el error: tiene que decir qué pasó.
+            foto = _pantallazo(
+                page, evidencias, f"ENSAYO_FOMAG_{corta(datos.get('factura'))}_fallo"
+            )
+            logger.warning(f"\n  ✋ {lo_que_fallo_en_el_ensayo(e, foto)}")
+            return 1
         finally:
             cerrar()
+
+
+def lo_que_fallo_en_el_ensayo(error: BaseException, foto: Optional[Path] = None) -> str:
+    """Una sola línea para la ventana: qué falló, sin el registro de Playwright, y que
+    Horus no guardó nada (el ensayo nunca oprime el ✓ ni GUARDAR RESPUESTA)."""
+    primera = next((r.strip() for r in str(error).splitlines() if r.strip()), "")
+    detalle = f"{type(error).__name__}: {primera}" if primera else type(error).__name__
+    return (
+        f"El ensayo no terminó ({detalle[:240]}). Horus no guardó nada: el ensayo nunca "
+        "oprime el ✓ ni GUARDAR RESPUESTA." + (f" Pantallazo: {foto}" if foto else "")
+    )
 
 
 def main(argv=None) -> int:
