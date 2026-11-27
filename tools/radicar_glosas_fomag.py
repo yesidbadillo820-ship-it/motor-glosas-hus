@@ -69,6 +69,7 @@ _AQUI = Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
     sys.path.insert(0, str(_AQUI))
 
+from _dinero import a_numero, a_texto  # noqa: E402  (el lector único de pesos)
 from radicador_comun import (  # noqa: E402
     ColaMotor,
     PilotoNoConfirmado,  # noqa: F401
@@ -139,17 +140,14 @@ def columna(texto: Any) -> str:
 
 
 def pesos(valor: Any) -> Optional[int]:
-    """«117300», «$ 117.300», 117300.0 → 117300. None si no hay cifra."""
-    if isinstance(valor, bool):
+    """La plata como entero, con el lector único del repositorio (`tools/_dinero.py`).
+
+    None si no trae ninguna cifra: así «no se pudo leer» no se confunde con «$ 0»."""
+    if valor is None or isinstance(valor, bool):
         return None
-    if isinstance(valor, (int, float)):
-        return int(round(valor))
-    s = re.sub(r"[^\d,.]", "", str(valor if valor is not None else ""))
-    if not s:
+    if not isinstance(valor, (int, float)) and not re.search(r"\d", str(valor)):
         return None
-    s = re.sub(r"[.,]\d{1,2}$", "", s)  # los centavos
-    digitos = re.sub(r"\D", "", s)
-    return int(digitos) if digitos else None
+    return int(round(a_numero(valor)))
 
 
 def codigo_de_glosa(texto: Any) -> str:
@@ -203,12 +201,12 @@ class RenglonDeHorus:
 
 
 def _que(h: RenglonDeHorus) -> str:
-    valor = f"$ {h.valor_objetado:,}".replace(",", ".") if h.valor_objetado is not None else "$ ?"
+    valor = a_texto(h.valor_objetado) if h.valor_objetado is not None else "$?"
     return " ".join(x for x in (h.codigo_glosa or "?", h.servicio, valor) if x)
 
 
 def _que_del_motor(m: dict) -> str:
-    valor = f"$ {pesos(m.get('valor_objetado')) or 0:,}".replace(",", ".")
+    valor = a_texto(pesos(m.get("valor_objetado")) or 0)
     return " ".join(x for x in (m.get("codigo_glosa") or "?", m.get("servicio") or "", valor) if x)
 
 
@@ -293,8 +291,8 @@ def valores_del_renglon(h: RenglonDeHorus, m: dict) -> tuple[int, int]:
     aceptado = pesos(m.get("valor_aceptado")) or 0
     if aceptado < 0 or aceptado > objetado:
         raise RequierePersona(
-            f"El renglón {_que(h)}: el motor acepta $ {aceptado:,} de $ {objetado:,}, "
-            "y eso no cuadra.".replace(",", ".")
+            f"El renglón {_que(h)}: el motor acepta {a_texto(aceptado)} de "
+            f"{a_texto(objetado)}, y eso no cuadra."
         )
     return aceptado, objetado - aceptado
 
@@ -909,8 +907,8 @@ def ensayar(page, datos: dict, evidencias: Path, pdf: Optional[Path]) -> int:
         _llenar_renglon(page, form, h, m)
         aceptado, no_acepta = valores_del_renglon(h, m)
         renglon = (
-            f"{_que(h)} → {m['codigo_respuesta']} · acepta $ {aceptado:,} · no acepta "
-            f"$ {no_acepta:,}".replace(",", ".")
+            f"{_que(h)} → {m['codigo_respuesta']} · acepta {a_texto(aceptado)} · no acepta "
+            f"{a_texto(no_acepta)}"
         )
         logger.info(f"  · {renglon} · escrito de {len(m['texto'])} letras")
         lo_que_va += [f"── Renglón {n}: {renglon}", m["texto"], ""]

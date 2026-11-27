@@ -1006,6 +1006,8 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
 
 def motivo_de_los_renglones(renglones: list[dict]) -> Optional[str]:
     """Por qué el robot no puede escribir esta respuesta en el portal. None si puede."""
+    from app.services.dictamen_pdf import formatear_cop
+
     if not renglones:
         return "La glosa no tiene ningún renglón para contestar."
     malos = [r for r in renglones if r.get("motivo")]
@@ -1017,7 +1019,7 @@ def motivo_de_los_renglones(renglones: list[dict]) -> Optional[str]:
         for x in (
             primero.get("codigo_glosa") or "",
             primero.get("servicio") or "",
-            f"$ {float(primero.get('valor_objetado') or 0):,.0f}".replace(",", "."),
+            formatear_cop(primero.get("valor_objetado")),
         )
         if x
     )

@@ -158,7 +158,7 @@ class TestElEmparejamiento:
     def test_un_renglon_de_horus_que_el_motor_no_tiene_no_se_adivina(self):
         horus = [_de_horus(0, "TA0201", "890282", 117300), _de_horus(1, "FA0105", "903883", 4700)]
         motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
-        with pytest.raises(radicador_comun.RequierePersona, match="FA0105 903883 \\$ 4.700"):
+        with pytest.raises(radicador_comun.RequierePersona, match="FA0105 903883 \\$4.700"):
             rgf.emparejar(horus, motor)
 
     def test_un_renglon_del_motor_que_horus_no_muestra_tampoco(self):
@@ -758,5 +758,5 @@ class TestEnElHorusDeMentira:
         lo_que_va = (evidencias / "ENSAYO_FOMAG_HUS580849_lo_que_va.txt").read_text(
             encoding="utf-8"
         )
-        assert "TA0201 890282 $ 117.300 → RE9901 · acepta $ 0 · no acepta $ 117.300" in lo_que_va
+        assert "TA0201 890282 $117.300 → RE9901 · acepta $0 · no acepta $117.300" in lo_que_va
         assert TEXTO_TA in lo_que_va

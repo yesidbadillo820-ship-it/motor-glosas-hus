@@ -124,7 +124,11 @@ mal». Desde ese momento eso es la regla G-62. Lo que entró al motor:
     los valores;
   - el PDF solo en la celda de su renglón, el ✓ con su aviso, GUARDAR RESPUESTA y los
     pantallazos;
-  - `--ensayo --factura`, fuera de la cola.
+  - `--ensayo --factura`, fuera de la cola;
+  - la plata se lee y se escribe con `tools/_dinero.py`, el lector único de pesos. La
+    batería se puso ROJA el 27-11 porque el robot traía su propio lector
+    (`test_un_solo_lector_de_pesos`). En el motor, el escrito de FOMAG usa
+    `parse_valor_cop` y `formatear_cop`.
 - `tools/radicador_comun.py`:
   - `RequierePersona`;
   - `ColaMotor.pdf()` y `ColaMotor.ensayo()`;

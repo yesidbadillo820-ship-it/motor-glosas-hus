@@ -54,13 +54,18 @@ def _mayusculas(texto: Optional[str]) -> str:
 
 
 def _pesos(texto: str) -> Optional[int]:
-    s = re.sub(r"[.,]\d{1,2}$", "", texto.strip())
-    digitos = re.sub(r"\D", "", s)
-    return int(digitos) if digitos else None
+    """La plata con el lector del motor (`app.utils.moneda`). None si no hay cifra."""
+    from app.utils.moneda import parse_valor_cop
+
+    valor = parse_valor_cop(texto)
+    return int(round(valor)) if valor else None
 
 
 def _plata(valor: int) -> str:
-    return "$ " + f"{valor:,}".replace(",", ".")
+    """«$ 117.300», como el papel (`dictamen_pdf.formatear_cop`)."""
+    from app.services.dictamen_pdf import formatear_cop
+
+    return formatear_cop(valor)
 
 
 def _descripcion(texto_glosa: str, cups: str) -> str:
