@@ -919,6 +919,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
       (P-261).
     *(27-11-2026 · chat de ese día ·
     `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
+  - **27-11-2026, tarde: el robot aprende viendo a Yesid.** Dos pilotos de la
+    HUS0000580849 quedaron dudosos. En el segundo (trabajo #51), al subir el PDF,
+    Horus contestó «Aun no existe una respuesta!» y borró lo escrito en el renglón, y
+    el ✓ dijo «Debe diligenciar los datos obligatorios!». Yesid, primero: «primero
+    subir el pdf darle okay y luego la respuesta haber si asi se puede». Después: «dame
+    el piloto y que mire como lo hago yo paso a paso para que se le quede grabado como
+    seria».
+    - → Esa factura la radica Yesid en Horus, con la grabadora de Playwright abierta
+      sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
+      grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
+      Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
