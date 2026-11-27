@@ -1046,6 +1046,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
       pantallazo de Horus y el PDF que subió el robot.
   *(27-11-2026 · chat de ese día · `app/services/robot_desde_la_ventana.py` ·
   `bitacora/2026-11-27_1154_marcar-radicada-envia-la-respuesta-por-el-canal-de-cada-enti.md`)*
+  - **27-11-2026, 12:28, el primer ensayo de verdad desde la ventana** (HUS0000580849).
+    El robot entró a Horus y paró antes de llenar nada, por dos cosas:
+    - «el motor no tiene su código de respuesta». El escrito traía en su cuadro
+      «CÓDIGO RESPUESTA: RE9901», pero la copia del concepto no lo tenía guardado:
+      las respuestas que no decide una persona no lo guardan (12-11-2026). Desde ese
+      día el robot que escribe la respuesta toma el guardado; si no hay, el del texto
+      fijo; si tampoco, el de la celda del cuadro del escrito, solo si es del manual
+      (`codigo_de_respuesta.para_el_portal`). Es la regla con la que la Bandeja ya lo
+      muestra «leído del escrito» desde el 30-10-2026 (Yesid: «"Código de respuesta:
+      Sin dato": muéstralo o di dónde se escoge»);
+    - la glosa estaba en BORRADOR, y el libro solo radica lo respondido. La ventana
+      lo dice antes de «Radicar en Horus» y trae «✔ Marcar respondida», la misma
+      transición de la ficha. *Lo propuso Claude (falta que lo confirme):* que esa
+      marca sea un clic aparte y no se haga sola al oprimir «Radicar».
+    *(`bitacora/2026-11-27_1237_el-primer-ensayo-de-verdad-desde-la-ventana-el-codigo-del-cu.md`)*
 
 ### Ya no se hace (cambiado después)
 

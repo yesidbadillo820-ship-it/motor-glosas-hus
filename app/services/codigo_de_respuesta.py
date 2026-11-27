@@ -19,6 +19,13 @@ Aquí no se guarda nada: se LEE del escrito. Solo de los dos textos fijos del
 
 De cualquier otro escrito no se saca código: lo que va al DGH cuando no hay
 código guardado sigue siendo DGH-18 (RE9901) mientras Yesid decide P-07.
+
+27-11-2026, el ensayo de FOMAG en Horus (HUS0000580849): el robot que ESCRIBE la
+respuesta en el portal paró con «el motor no tiene su código de respuesta», y el
+escrito que iba a escribir traía en su cuadro «CÓDIGO RESPUESTA RE9901»: el que la
+Bandeja ya muestra «leído del escrito» (30-10-2026) y el que dice el PDF que se sube.
+Para ese robot vale también el del cuadro (`del_cuadro_del_escrito`), y solo si es un
+código del manual. Nunca de las frases del argumento: solo de la celda del cuadro.
 """
 
 from __future__ import annotations
@@ -53,3 +60,28 @@ def guardado_o_del_texto_fijo(glosa) -> str:
     """El código guardado; si no hay, el del texto fijo; si tampoco, ""."""
     guardado = (getattr(glosa, "codigo_respuesta", "") or "").strip().upper()
     return guardado or del_texto_fijo(getattr(glosa, "dictamen", None))
+
+
+def del_cuadro_del_escrito(dictamen_html: Optional[str]) -> str:
+    """El código de la celda «CÓDIGO RESPUESTA» del cuadro del escrito, si es un código
+    del manual (`catalogo_glosas.CODIGOS_RESPUESTA`); si no, "". Se lee el del cuadro y
+    no el primero que aparezca: el argumento puede nombrar otro código
+    (`plata_de_la_version.codigo_de_respuesta_del_papel`)."""
+    if not dictamen_html:
+        return ""
+    from app.services.catalogo_glosas import CODIGOS_RESPUESTA
+    from app.services.plata_de_la_version import codigo_de_respuesta_del_papel
+
+    codigo = (codigo_de_respuesta_del_papel(dictamen_html) or "").strip().upper()
+    return codigo if codigo in CODIGOS_RESPUESTA else ""
+
+
+def para_el_portal(guardado: Optional[str], dictamen_html: Optional[str]) -> str:
+    """El código que el robot pone en el portal donde escribe la respuesta: el guardado;
+    si no hay, el del texto fijo; si tampoco, el del cuadro del escrito que se escribe.
+    Si no sale de ninguno, "": el robot no adivina (`motivo_de_los_renglones`)."""
+    return (
+        (guardado or "").strip().upper()
+        or del_texto_fijo(dictamen_html)
+        or del_cuadro_del_escrito(dictamen_html)
+    )

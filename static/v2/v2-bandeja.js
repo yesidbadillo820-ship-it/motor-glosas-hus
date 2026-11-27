@@ -1663,9 +1663,16 @@
       '<label class="v2-campo">Consecutivo del GI<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____"/></label>' +
       '<p class="v2-tenue">Queda como número de la radicación y nombra la carpeta. El motor no lo inventa.</p></fieldset>' +
       '<fieldset class="fx-gi fx-robot"><legend>2. El robot de ' + esc(robot.nombre) + '</legend>' +
+      // 27-11-2026 (el ensayo de la HUS0000580849): el libro solo radica lo que está
+      // respondida. La ventana lo dice antes del clic y la deja marcar aquí mismo.
+      (robot.falta
+        ? '<div class="fx-aviso-motivo" data-robot="falta"><p>' + esc(robot.falta) + '</p>' +
+          (robot.puede_marcar_respondida ? '<button type="button" class="btn-secondary" data-robot="respondida">✔ Marcar respondida</button>' : '') +
+          '</div>'
+        : '') +
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-robot="ensayo">🧪 Ensayo sin guardar</button>' +
-      '<button type="button" class="btn-primary" data-robot="radicar">🤖 Radicar en ' + esc(robot.nombre) + '</button>' +
+      '<button type="button" class="btn-primary" data-robot="radicar"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar en ' + esc(robot.nombre) + '</button>' +
       '</div>' +
       '<p class="v2-tenue">El ensayo llena el formulario y sale sin guardar, con el pantallazo: si es la primera vez, hágalo antes. ' +
       'Corre en el PC del HUS que tenga abierto el agente de bots (AGENTE_BOTS.cmd).' + (robot.persona ? ' ' + esc(robot.persona) : '') + '</p>' +
@@ -1729,6 +1736,38 @@
     var pintar = function (cv) {
       estado.textContent = comoVaElRobot(cv);
     };
+    // «Radicar» se queda apagado mientras falte marcarla respondida.
+    var soltar = function () {
+      botones.forEach(function (b) {
+        b.disabled = b.getAttribute('data-robot') === 'radicar' && !!form.querySelector('[data-robot="falta"]');
+      });
+    };
+    var marcar = form.querySelector('[data-robot="respondida"]');
+    if (marcar) {
+      marcar.onclick = function () {
+        err.classList.add('oculto');
+        var ver = f.veredicto || {};
+        if (ver.estado === 'NO_LISTO' && !window.confirm('El motor la dejó «No listo»: así el robot no la radica, aunque quede respondida. ¿Marcarla respondida igual?')) return;
+        marcar.disabled = true;
+        api('/workflow/' + f.id + '/transicionar', {
+          method: 'POST',
+          body: { hacia: 'RESPONDIDA', nota: 'Marcada respondida desde «Marcar radicada», para el robot de ' + robot.nombre },
+        })
+          .then(function () {
+            var caja = form.querySelector('[data-robot="falta"]');
+            if (caja) caja.remove();
+            var rad = form.querySelector('[data-robot="radicar"]');
+            if (rad) rad.removeAttribute('title');
+            soltar();
+            V2.aviso('Quedó respondida. Ya puede oprimir «Radicar en ' + robot.nombre + '».', 'ok', 9000);
+          })
+          .catch(function (ex) {
+            marcar.disabled = false;
+            err.textContent = (ex && ex.message) || String(ex);
+            err.classList.remove('oculto');
+          });
+      };
+    }
     var mirar = function () {
       clearTimeout(reloj);
       if (!form.isConnected) return;
@@ -1745,9 +1784,7 @@
             return;
           }
           if (elRobotTermino(cv)) {
-            botones.forEach(function (b) {
-              b.disabled = false;
-            });
+            soltar();
             return;
           }
           reloj = setTimeout(mirar, 4000);
@@ -1783,9 +1820,7 @@
             reloj = setTimeout(mirar, 3000);
           })
           .catch(function (ex) {
-            botones.forEach(function (x) {
-              x.disabled = false;
-            });
+            soltar();
             err.textContent = (ex && ex.message) || String(ex);
             err.classList.remove('oculto');
           });

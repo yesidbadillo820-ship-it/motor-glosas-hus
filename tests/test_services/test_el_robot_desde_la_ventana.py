@@ -133,6 +133,42 @@ class TestQueGlosaTraeRobot:
         assert rv.robot_de_la_glosa(db, g) is None
 
 
+class TestLoQueFaltaParaRadicar:
+    """27-11-2026, el ensayo de la HUS0000580849: estaba en BORRADOR, y el libro solo
+    radica lo RESPONDIDA. La ventana lo dice antes del clic."""
+
+    def test_en_borrador_dice_que_falta_y_deja_marcarla(self, db):
+        g = _fomag_lista(db, workflow_state="BORRADOR")
+        r = rv.robot_de_la_glosa(db, g)
+        assert r["estado"] == "BORRADOR" and r["puede_marcar_respondida"] is True
+        assert "tiene que estar respondida" in r["falta"] and "El ensayo sí se puede" in r["falta"]
+
+    @pytest.mark.parametrize("estado", ["RESPONDIDA", "RADICADA_EN_EPS"])
+    def test_respondida_o_ya_radicada_no_falta_nada(self, db, estado):
+        r = rv.robot_de_la_glosa(db, _fomag_lista(db, workflow_state=estado))
+        assert r["falta"] == "" and r["puede_marcar_respondida"] is False
+
+    def test_el_borrador_del_piloto_se_libera_no_se_marca(self, db):
+        from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+        r = rv.robot_de_la_glosa(db, _fomag_lista(db, workflow_state=ESTADO_CUARENTENA))
+        assert "Liberar" in r["falta"] and r["puede_marcar_respondida"] is False
+
+    def test_marcada_respondida_el_robot_ya_se_puede_pedir(self, db, gestor):
+        """La misma transición de «Marcar respondida»: después, el pedido pasa."""
+        from app.services.workflow_service import WorkflowService
+
+        g = _fomag_lista(db, workflow_state="BORRADOR")
+        with pytest.raises(rv.NoSePuede) as e:
+            rv.pedir_al_robot(db, g, gestor, GI)
+        assert e.value.motivo == "NO_RADICABLE" and "BORRADOR" in e.value.mensaje
+        ok, _ = WorkflowService.transicionar(
+            glosa=g, nuevo_estado="RESPONDIDA", db=db, nota="prueba", responsable=gestor.email
+        )
+        assert ok
+        assert rv.pedir_al_robot(db, g, gestor, GI)["gi"] == GI
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  2 · Pedir el robot
 # ═══════════════════════════════════════════════════════════════════════
