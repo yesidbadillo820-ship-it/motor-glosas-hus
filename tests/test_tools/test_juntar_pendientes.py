@@ -48,6 +48,30 @@ def test_el_mas_nuevo_va_primero_con_su_fecha_y_su_tema(tmp_path):
     assert lectura.sin_pendiente == 1
 
 
+def test_los_pendientes_con_algo_mas_en_el_titulo_tambien_salen():
+    """El caso real del 09-11 (acta 910): tres PENDIENTE en un archivo, dos con apellido."""
+    texto = (
+        "### Acta 910 (09-11)\n\nHecho.\n\n#### PENDIENTE\n- Lo primero.\n\n"
+        "#### LO QUE SIGUE\n- Seguir.\n\n#### Las cinco quedaron validadas\nNarración.\n\n"
+        "#### PENDIENTE (portal nuevo)\n- Lo del portal.\n\n#### CHANGELOG (tabla nueva)\n- x\n\n"
+        "#### PENDIENTE (segundo piloto)\n- Lo del piloto.\n"
+    )
+    assert jp.bloques_pendientes(texto) == [
+        ("", "- Lo primero."),
+        ("(portal nuevo)", "- Lo del portal."),
+        ("(segundo piloto)", "- Lo del piloto."),
+    ]
+
+
+def test_lo_que_viene_despues_con_otro_titulo_no_es_pendiente():
+    """El caso real del 27-10 (MP-13): «REVISIÓN EN CONTRA» venía después del PENDIENTE."""
+    texto = (
+        "### MP-13 (27-10)\n\nHecho.\n\n#### PENDIENTE\n- Confirmar con Yesid.\n\n"
+        "#### REVISIÓN EN CONTRA (28-10)\nLo que se revisó al otro día.\n\n#### LO QUE SIGUE\n- y\n"
+    )
+    assert jp.bloques_pendientes(texto) == [("", "- Confirmar con Yesid.")]
+
+
 def test_un_archivo_mal_nombrado_no_tumba_el_resto_y_se_dice(tmp_path):
     lectura = jp.leer_pendientes(_bitacora_de_prueba(tmp_path))
     assert len(lectura.ilegibles) == 1 and lectura.ilegibles[0].startswith("Mal Nombre.md:")
@@ -63,7 +87,7 @@ def test_escribe_fuera_del_repositorio(tmp_path, capsys):
     codigo = jp.main(["--salida", str(salida), "--carpeta", str(_bitacora_de_prueba(tmp_path))])
     assert codigo == 0 and salida.is_file()
     assert "Mirar en el PC." in salida.read_text(encoding="utf-8")
-    assert "2 archivos con pendiente" in capsys.readouterr().out
+    assert "2 pendientes, en 2 archivos" in capsys.readouterr().out
 
 
 def test_no_escribe_dentro_del_repositorio(tmp_path, capsys):

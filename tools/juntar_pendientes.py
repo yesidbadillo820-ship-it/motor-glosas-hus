@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -45,6 +46,34 @@ from juntar_bitacora import CARPETA, RAIZ, BitacoraError, leer_fragmento  # noqa
 DOCUMENTOS_DEL_PC = Path(r"D:\USUARIO CARTERA\Documents")
 NOMBRE_DE_LA_CARPETA = "PENDIENTES DEL MOTOR"
 
+#: «#### PENDIENTE» y sus variantes («#### PENDIENTE (segundo piloto)», 09-11-2026).
+_TITULO_PENDIENTE = re.compile(r"^\s{0,3}####\s+PENDIENTE\b(.*)$", re.IGNORECASE)
+#: Cualquier otro título de nivel 1 a 4 cierra el pendiente.
+_OTRO_TITULO = re.compile(r"^\s{0,3}#{1,4}\s")
+
+
+def bloques_pendientes(texto: str) -> list[tuple[str, str]]:
+    """Cada «#### PENDIENTE…» del archivo, con lo que dice debajo hasta el próximo título.
+
+    Devuelve (lo que sigue a «PENDIENTE» en el título, el texto). Se lee así, y no con la
+    sección del lector de la bitácora, porque ese lector deja dentro del pendiente lo que
+    venga después con otro título («#### REVISIÓN EN CONTRA (28-10)»), y no ve los
+    pendientes que llevan algo más en el título.
+    """
+    bloques: list[tuple[str, list[str]]] = []
+    dentro = False
+    for linea in texto.replace("\r\n", "\n").split("\n"):
+        titulo = _TITULO_PENDIENTE.match(linea)
+        if titulo:
+            bloques.append((titulo.group(1).strip(), []))
+            dentro = True
+        elif _OTRO_TITULO.match(linea):
+            dentro = False
+        elif dentro:
+            bloques[-1][1].append(linea)
+    textos = [(rotulo, "\n".join(lineas).strip()) for rotulo, lineas in bloques]
+    return [(rotulo, texto) for rotulo, texto in textos if texto]
+
 
 @dataclass
 class Pendiente:
@@ -52,7 +81,14 @@ class Pendiente:
     hora: str  # HH:MM
     tema: str
     archivo: str  # bitacora/<nombre>
-    texto: str
+    bloques: list[tuple[str, str]]  # (lo que sigue a «PENDIENTE» en el título, el texto)
+
+    @property
+    def texto(self) -> str:
+        return "\n\n".join(
+            f"**PENDIENTE {rotulo}**\n\n{texto}" if rotulo else texto
+            for rotulo, texto in self.bloques
+        )
 
 
 @dataclass
@@ -83,7 +119,8 @@ def leer_pendientes(carpeta: Path | None = None) -> Lectura:
         except (BitacoraError, UnicodeDecodeError, ValueError) as e:
             ilegibles.append(f"{archivo.name}: {e}")
             continue
-        if not frag.pendiente.strip():
+        bloques = bloques_pendientes(archivo.read_text(encoding="utf-8"))
+        if not bloques:
             sin_pendiente += 1
             continue
         hhmm = archivo.name[11:15]
@@ -93,7 +130,7 @@ def leer_pendientes(carpeta: Path | None = None) -> Lectura:
                 hora=f"{hhmm[:2]}:{hhmm[2:]}",
                 tema=frag.titulo,
                 archivo=f"bitacora/{archivo.name}",
-                texto=frag.pendiente.strip(),
+                bloques=bloques,
             )
         )
     return Lectura(pendientes=pendientes, sin_pendiente=sin_pendiente, ilegibles=ilegibles)
@@ -105,8 +142,10 @@ def armar_reporte(lectura: Lectura, ahora: datetime | None = None) -> str:
     renglones = [
         f"# Pendientes de la bitácora — juntados el {ahora:%d-%m-%Y %H:%M}",
         "",
-        f"De `bitacora/`: {len(lectura.pendientes)} archivos con pendiente, de {total}. "
-        "Van del más nuevo al más viejo, con la fecha y el tema de cada uno.",
+        f"De `bitacora/`: {sum(len(p.bloques) for p in lectura.pendientes)} pendientes, en "
+        f"{len(lectura.pendientes)} archivos de {total} (los demás tienen la sección vacía o "
+        "no se dejaron leer). Van del más nuevo al más viejo, con la fecha y el tema de cada "
+        "uno.",
         "",
         "Es una lectura: no dice qué ya se hizo. Lo que se cierre se anota en la "
         "bitácora del chat que lo cierre. No incluye las notas de ramas sin fusionar "
@@ -151,7 +190,8 @@ def main(argv: list[str] | None = None) -> int:
     lectura = leer_pendientes(args.carpeta)
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text(armar_reporte(lectura, ahora), encoding="utf-8")
-    print(f"{len(lectura.pendientes)} archivos con pendiente → {salida}")
+    bloques = sum(len(p.bloques) for p in lectura.pendientes)
+    print(f"{bloques} pendientes, en {len(lectura.pendientes)} archivos → {salida}")
     if lectura.ilegibles:
         print(f"[!] {len(lectura.ilegibles)} archivos no se pudieron leer: van al principio.")
     return 0
