@@ -62,7 +62,7 @@ contar pruebas ni documentos. Se revisó por riesgo, renglón por renglón:
 - Una prueba por cada arreglo. **Las tres fallan con el código de antes y pasan con el
   arreglo.**
 - 177 pruebas del robot, la ventana, el correo y la ruta de FOMAG.
-- La batería completa: __BATERIA__.
+- La batería completa: **VERDE** sobre `6b6afe51`: pasan 33.682 pruebas, 59 se saltan y ninguna falla, en 16 minutos y 57 segundos.
 
 #### PENDIENTE
 - **Que Yesid cambie la clave de Horus.** El 27-11 llegó al chat dos veces (en la grabación
