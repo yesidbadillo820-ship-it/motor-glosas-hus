@@ -48,7 +48,6 @@ mismas siete hojas, con estos cambios:
 
 **Lo que no cuadra en los datos del sistema** (se avisó en el archivo; no se
 corrigió):
-- una gestora aparece con el nombre escrito de dos formas (596 y 49 facturas);
 - «Auditor Principal» (5 facturas) parece una cuenta del sistema;
 - 91 facturas no tienen gestor en «Auditó»;
 - la Aseguradora Solidaria aparece con dos nombres y el mismo NIT;
@@ -59,6 +58,15 @@ corrigió):
 - y la tasa de devolución dice «de cada 100 facturas revisadas», pero cuenta las
   pendientes en el total.
 
+**La gestora con dos nombres.** En el archivo salían VANESA OSPINA (596
+facturas en «Auditó») y VANESSA OSPINA (49). Se le avisó y contestó: «es la
+misma». Se volvió a armar el archivo con una sola, VANESA OSPINA, el nombre de
+su usuario en el motor (lo propuso Claude). Queda con 645 facturas: 615 listas
+para radicar y 30 devueltas (4,7 %), por $2.375.212.471. Se volvió a comprobar
+contra el original, sumando las dos formas, y sigue sin fallas. Quedó en el
+registro de decisiones como PA-03. La base del motor todavía guarda la doble S
+en los registros de julio y agosto: corregirla es el P-266.
+
 **El programa que lo armó** quedó en la carpeta de trabajo del chat
 (`ordenar_consolidado.py`, con `verificar_ordenado.py`). Lee solo la hoja
 FACTURAS del export y arma el libro de nuevo. No está en el repositorio: si
@@ -67,12 +75,14 @@ Yesid quiere que el motor lo saque así, el cambio va en el generador.
 #### PENDIENTE
 
 - Que Yesid diga si el botón «Exportar Excel» de la pre-auditoría debe sacar el
-  consolidado así de una vez. Si dice que sí, se pasa a
+  consolidado así de una vez (P-265). Si dice que sí, se pasa a
   `app/services/preauditoria_excel.py`, con sus pruebas y con los dos textos del
   motor corregidos («las 25» y la tasa). Ojo con lo del 22-09: las columnas de
   FACTURAS no se habían movido «para no descuadrar a nadie».
-- Revisar con él los nombres repetidos (la gestora y la Solidaria) y los oficios
-  mal escritos, que se corrigen en la página.
+- Revisar con él la Solidaria con dos nombres y los oficios mal escritos, que se
+  corrigen en la página.
+- Si quiere que el motor también junte a la gestora en todo lo que exporta, hay
+  que corregir los registros viejos en la base (P-266).
 
 #### LO QUE SIGUE
 

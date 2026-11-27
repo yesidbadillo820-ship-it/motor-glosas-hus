@@ -5317,6 +5317,17 @@ preguntarle a los PDF (MP-09).
       tarjetas;
     - la fecha de recibido de un oficio no puede ser de un día futuro.
 
+- **PA-03 · VANESA OSPINA y VANESSA OSPINA son la misma gestora.** En el
+  consolidado que exportó el motor el 27-11-2026 salían como dos gestoras. En
+  la columna «Auditó», VANESSA tenía 49 facturas recibidas entre el 21-07 y el
+  13-08, y VANESA 596 recibidas desde el 18-08. Se le avisó y contestó: «es la
+  misma». → *Sin preguntar:* en los informes de la pre-auditoría se cuentan
+  juntas, como una sola gestora. *(27-11-2026 · chat de ese día;
+  `bitacora/2026-11-27_1236_pre-auditoria-el-consolidado-del-27-11-ordenado-para-leer.md`)*
+  - **Lo propuso Claude** (falta que lo confirme): el nombre que queda es VANESA
+    OSPINA, el de su usuario en el motor. La base todavía guarda VANESSA en los
+    registros de julio y agosto, y corregirlos es otra decisión (P-266).
+
 ### 5.10 Página nueva (`/v2`)
 
 Plan: `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`. Lo pendiente de este frente está en
@@ -12800,3 +12811,21 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
   → *23-11-2026:* Yesid escogió «NO LISTO» (PN-77).
+
+### Pre-auditoría SINAC
+
+- **P-265 · ¿El botón «Exportar Excel» saca el consolidado ordenado?** El
+  27-11-2026 Yesid pidió ordenar el consolidado de ese día: «ayudame a
+  organizar bien este consolidado que sea mas entendible y facil de leer sin
+  quitar numeros o datos importantes». Se le entregó una copia ordenada, armada
+  fuera del motor (bitácora del 27-11). Falta que diga si el motor la debe
+  exportar así siempre. Si dice que sí, cambian de puesto las columnas de
+  FACTURAS, que no se habían movido «para no descuadrar a nadie» (22-09-2026).
+  *Mientras tanto:* el motor exporta como siempre.
+  *(27-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-266 · ¿Se corrige VANESSA por VANESA en la base del motor?** Los
+  registros de julio y agosto guardan VANESSA OSPINA (PA-03). Corregirlos es
+  escribir en la base del PC de cartera, con una copia antes.
+  *Mientras tanto:* el informe que se arma aparte la junta; el motor la sigue
+  mostrando de las dos formas.
+  *(27-11-2026 · lo propuso Claude · decide Yesid)*
