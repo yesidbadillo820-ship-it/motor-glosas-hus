@@ -1,11 +1,15 @@
 # La prueba rápida (D1 del plan del fin de semana, 27-11-2026).
 #
-# Lo que se corre con tools\PRUEBA_RAPIDA.cmd en menos de 3 minutos, para saber en
-# un rato si algo se rompió. NO reemplaza al gate (tools\VERIFICAR.cmd, la batería
-# entera): antes de fusionar, el gate; mientras se trabaja, esta.
+# La lista FIJA que corre tools\PRUEBA_RAPIDA.cmd. Además de esta lista, el programa
+# (tools/prueba_rapida.py) suma las pruebas que nombran lo que la rama cambió, con un
+# tope. Todo junto tiene que correr en menos de 3 minutos, para saber en un rato si algo
+# se rompió. NO reemplaza al gate (tools\VERIFICAR.cmd, la batería entera): antes de
+# fusionar, el gate; mientras se trabaja, esta.
 #
 # Un renglón por prueba (archivo o carpeta). Lo que va después de # no cuenta.
 # Si se agrega algo, se mide otra vez: tiene que seguir por debajo de 3 minutos.
+# Medida el 27-11-2026 (contenedor de Claude Code, 4 núcleos), con los 54 archivos que
+# cambió la rama del plan: 1.649 pruebas en 1 min 55 s.
 
 # El juego dorado: los papeles reales del motor, sin llamar a la IA.
 tests/test_golden_set.py

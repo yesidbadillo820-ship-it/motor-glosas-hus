@@ -3,9 +3,10 @@ REM ====================================================================
 REM  PRUEBA_RAPIDA.cmd  -  Las pruebas que en menos de 3 minutos dicen si
 REM  algo se rompio (D1 del plan del fin de semana, 27-11-2026).
 REM
-REM  Corre la lista de tests\prueba_rapida.txt: el juego dorado, las
-REM  guardias (errores callados, archivos de app que cargan), los robots,
-REM  el NO LISTO del dictamen, el arranque y las puertas de la pagina.
+REM  Corre dos cosas: la lista fija de tests\prueba_rapida.txt (el juego
+REM  dorado, las guardias, las rutas y los botones de la pagina, los
+REM  robots, el NO LISTO del dictamen y el arranque) y las pruebas que
+REM  nombran lo que la rama cambio frente a motor-glosas, con un tope.
 REM  Dice la hora de inicio y la de fin, y termina en VERDE o ROJO.
 REM
 REM  NO reemplaza al gate: antes de fusionar, tools\VERIFICAR.cmd, que
