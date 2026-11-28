@@ -1149,7 +1149,7 @@ def _neutralizar_contratos_inventados(
         finally:
             db.close()
     except Exception:
-        pass
+        pass  # adorno: si falla, se neutraliza de más, nunca de menos
 
     inventados: list[str] = []
 
@@ -1167,7 +1167,7 @@ def _neutralizar_contratos_inventados(
             if titular_del_contrato(tok):
                 return m.group(0)
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: si falla, el número cuenta como inventado (se neutraliza de más)
         # Un número de contrato real siempre trae dígitos.
         if not any(c.isdigit() for c in tok):
             return m.group(0)
@@ -1262,7 +1262,7 @@ def _tarifa_con_respaldo(
                 if k.upper() in clave or clave in k.upper():
                     fuentes += " " + str(v)
         except Exception:
-            pass
+            pass  # adorno: si falla, la tarifa queda sin respaldo (se frena de más, nunca de menos)
     try:
         from app.database import SessionLocal
         from app.models.db import ClausulaContrato
@@ -1281,7 +1281,7 @@ def _tarifa_con_respaldo(
         finally:
             db.close()
     except Exception:
-        pass
+        pass  # adorno: si falla, la tarifa queda sin respaldo (se frena de más, nunca de menos)
 
     if pedidos & _porcentajes(fuentes):
         return t
@@ -4027,7 +4027,7 @@ def _cifra_del_escrito_no_es_la_de_la_glosa(
             try:
                 dice = parse_valor_cop(crudo)
             except Exception:  # noqa: BLE001
-                continue
+                continue  # adorno: una cifra que no se deja leer no es una cifra
             if not dice or dice <= 0 or _cuadra(dice, esperado):
                 continue
             if menciones:
@@ -7046,7 +7046,7 @@ def _facturado_y_objetado(texto: str) -> tuple:
         fact = fact or float(vals.get("facturado") or 0.0)
         obj = obj or float(vals.get("objetado") or 0.0)
     except Exception:
-        pass
+        pass  # adorno: si falla, quedan las cifras ya leídas (o 0: no se sabe)
     return (fact, obj)
 
 
@@ -8793,7 +8793,7 @@ def _glosa_sin_elementos(texto_glosa: str, contexto_pdf: str, cups: str = "") ->
         if any(fam[2].search(cuerpo.upper()) for fam in FAMILIAS_DE_OBJECION):
             return False
     except Exception:  # noqa: BLE001 — sin tabla, se decide con lo de arriba
-        pass
+        pass  # adorno: sin tabla, se decide con lo de arriba
     return True
 
 
@@ -16107,7 +16107,7 @@ def _trae_el_valor(texto: str, valor) -> bool:
             if abs(float(parse_valor_cop(crudo.rstrip(".,")) or 0) - esperado) <= 1:
                 return True
         except Exception:  # noqa: BLE001 — una cifra rara no es el valor
-            continue
+            continue  # adorno: una cifra rara no es el valor
     return False
 
 
@@ -16565,6 +16565,11 @@ class GlosaService:
         hint_gestor: str = "",
         pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
     ) -> GlosaResult:
+        # 27-11-2026 (A3 del plan del fin de semana): las revisiones del motor que se
+        # cayeron en este análisis. Con alguna, el escrito sale NO LISTO con su motivo
+        # (`marcas_de_bloqueo.motivo_revision_fallida`). Antes quedaban en un
+        # `logger.debug` y el escrito podía salir LISTO sin revisar.
+        _revisiones_fallidas: list[str] = []
         # `hint_gestor` se inyecta como contexto adicional al few_shots
         # cuando viene del módulo memoria_gestor — lleva el estilo
         # personal de refinamiento del auditor logueado.
@@ -17569,7 +17574,7 @@ class GlosaService:
                 if numeros:
                     val_obj_num = float("".join(numeros))
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
             argumento_fijo = generar_texto_aceptacion_parcial(
                 codigo_glosa=codigo_det,
                 valor_objetado=val_obj_num,
@@ -17618,7 +17623,7 @@ class GlosaService:
                 if nums_m:
                     val_obj_mt = float("".join(nums_m))
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo saca los dígitos del valor)
             # MG-28 (25-11-2026, Yesid: «Lo escribe el motor»): lo facturado POR
             # DEBAJO de lo pactado tampoco va a la IA. Con las mismas condiciones
             # de arriba y, además, la fecha del servicio del RIPS (P-45): la cuenta
@@ -18130,8 +18135,11 @@ class GlosaService:
                             "valor objetado NO es hacer la cuenta. No inventes "
                             "cifras distintas de estas."
                         )
-                except Exception:
-                    pass
+                except Exception as _e_a3_cuenta:
+                    # Antes se callaba (A3 del plan, 27-11-2026).
+                    logger.warning(
+                        f"[TARIFA-OFICIAL] no se pudo pasar la cuenta de la tarifa a la IA: {_e_a3_cuenta}"
+                    )
             # 15-09-2026 (mesa de pruebas, tanda 3) — EL ANEXO DE SOPORTES, PARA
             # ARGUMENTAR Y NO SÓLO PARA PROHIBIR. El Anexo 1 de la Res. 1885 de
             # 2024 entró ayer al motor, pero sólo lo veía la guarda que marca el
@@ -18509,8 +18517,11 @@ class GlosaService:
                     _t_vp = info_tarifa.get("tarifa") or {}
                     if _es_ofic_vp(_t_vp):
                         _ref_no_pactada = str(_t_vp.get("fuente_archivo") or "catálogo oficial")
-            except Exception:
-                pass
+            except Exception as _e_a3_cifras:
+                # Antes se callaba (A3 del plan, 27-11-2026).
+                logger.warning(
+                    f"[TARIFA] no se pudieron leer lo facturado y lo pactado de la tarifa: {_e_a3_cifras}"
+                )
 
             # CLAUSULAS LITERALES del contrato firmado con esta EPS — extraidas
             # del PDF via /contratos/extraer-clausulas-pdf. Si la EPS no tiene
@@ -19553,8 +19564,11 @@ class GlosaService:
                     _ctr = get_contrato(str(data.eps), _fecha_servicio)
                     _num_contrato_real = _ctr.get("numero", "") if _ctr else ""
                     _sin_leer = bool(_ctr and _ctr.get("_texto_no_leido"))
-                except Exception:
-                    pass
+                except Exception as _e_a3_contrato:
+                    # Antes se callaba (A3 del plan, 27-11-2026).
+                    logger.warning(
+                        f"[CONTRATO] no se pudo leer el número del contrato para el párrafo de tarifa: {_e_a3_contrato}"
+                    )
                 # Si hay tarifa exacta del catálogo, usar ese contrato.
                 if info_tarifa and info_tarifa.get("encontrada") and info_tarifa.get("tarifa"):
                     _ttar = info_tarifa.get("tarifa")
@@ -19688,7 +19702,7 @@ class GlosaService:
                             except Exception as _e_tools:
                                 logger.warning(f"[TOOL-USE] Falló, fallback a clásico: {_e_tools}")
                     except Exception:
-                        pass
+                        pass  # adorno: si falla, no pasa nada (sin la herramienta, sigue el camino clásico)
 
                 # Path 3: clásico (con caché + fallback a Groq)
                 if not _intento_ok:
@@ -22025,8 +22039,11 @@ class GlosaService:
                     f"placeholder(s) crudo(s): {_residuales_ph[:3]} — score penalizado."
                 )
                 score = max(0, score - 10)
-        except Exception:
-            pass
+        except Exception as _e_a3_marcas:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[PLACEHOLDERS] no se pudo buscar las marcas sin llenar del dictamen: {_e_a3_marcas}"
+            )
 
         # 30-09-2026 — EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO. Se arma
         # arriba, donde se lee la respuesta de la IA, pero se pone aquí: después
@@ -22260,8 +22277,17 @@ class GlosaService:
                 )
                 try:
                     dictamen = dictamen + _mc.construir_nota_fallidos_html(list(_mc_adicionales))
-                except Exception:
-                    pass
+                except Exception as _e_nota:
+                    # Sin la nota, el escrito salía como si contestara todos los
+                    # códigos (A3, 27-11-2026). Esta va sin nada que pueda fallar, y
+                    # su frase es la que deja NO LISTO (`marcas_de_bloqueo`).
+                    logger.error(
+                        f"[MULTI-CODIGO] no se pudo poner la nota de pendientes: {_e_nota}"
+                    )
+                    dictamen = (
+                        f"{dictamen or ''}<p>⚠ ATENCIÓN: códigos de esta glosa "
+                        f"{_mc.FRASE_DE_CODIGO_SIN_CONTESTAR} — responder manualmente.</p>"
+                    )
 
         # Calcular riesgo de ratificación (heurística 0-100)
         try:
@@ -24169,11 +24195,16 @@ class GlosaService:
                         primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
             except Exception as _e_rf:
-                logger.debug(f"[REDES-FINALES] no se pudo re-revisar: {_e_rf}")
+                # Antes, `logger.debug`: el reporte quedaba del texto de antes (A3).
+                logger.warning(f"[REDES-FINALES] no se pudo re-revisar las citas: {_e_rf}")
+                _revisiones_fallidas.append("la segunda revisión de las citas")
 
         except Exception as _e:
-            logger.debug(f"[CONFIDENCE] citation_verifier falló: {_e}")
+            # Antes, `logger.debug` y a seguir: sin reporte no había hallazgo GRAVE que
+            # frenara, y el escrito salía LISTO sin revisar una cita (A3, 27-11-2026).
+            logger.warning(f"[CONFIDENCE] la revisión de citas falló: {_e}")
             verif_citas = None
+            _revisiones_fallidas.append("la revisión de las citas")
 
         # Score de confianza 0-1 + breakdown — la UI muestra badge color
         # verde/amarillo/rojo + qué le falta al dictamen.
@@ -24203,7 +24234,7 @@ class GlosaService:
                 soportes_n = max(soportes_n, len(txt.split("\n--- ARCHIVO ")) - 1)
                 soportes_n = max(0, soportes_n)
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo el desglose de confianza cuenta de menos soportes)
             _vf = locals().get("_val_fact_str") or None
             _vp = locals().get("_val_pact_str") or None
 
@@ -25579,7 +25610,9 @@ class GlosaService:
                     primer_dia_del_servicio=locals().get("_primer_dia"),
                 )
         except Exception as _e_rc:
-            logger.debug(f"[COMILLA-SIN-CERRAR] no se pudo re-revisar las citas: {_e_rc}")
+            # Antes, `logger.debug`: el NO LISTO de abajo leía el reporte viejo (A3).
+            logger.warning(f"[COMILLA-SIN-CERRAR] no se pudo re-revisar las citas: {_e_rc}")
+            _revisiones_fallidas.append("la última revisión de las citas")
         # `verif_citas` va también: un hallazgo de severidad ALTA es un
         # bloqueo aunque no haya dejado marca en el texto (caso 2).
         #
@@ -25598,6 +25631,12 @@ class GlosaService:
                 motivo_dosis_en_duda(_dosis_duda) if m == MOTIVO_DOSIS_EN_DUDA else m
                 for m in _motivos_bloqueo
             ]
+        if _revisiones_fallidas:
+            # A3 (27-11-2026): una revisión que se cayó deja el escrito sin comprobar.
+            # Va antes del riesgo, la confianza y el piloto, que leen esta lista.
+            from app.services.marcas_de_bloqueo import motivo_revision_fallida
+
+            _motivos_bloqueo = [*_motivos_bloqueo, motivo_revision_fallida(_revisiones_fallidas)]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
@@ -25726,7 +25765,7 @@ class GlosaService:
 
             _gc.collect()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (liberar memoria)
 
         # PostHog event tracking. Best-effort, no falla si está down.
         # OJO: solo enviamos métricas, NUNCA texto del paciente / dictamen.
@@ -25771,7 +25810,7 @@ class GlosaService:
                 },
             )
         except Exception:
-            pass  # tracking no debe romper el flujo
+            pass  # adorno: si falla, no pasa nada (el registro de uso no debe romper el análisis)
 
         return resultado
 
@@ -26498,7 +26537,7 @@ class GlosaService:
                     if _idx.stats().get("construyendo"):
                         return []
                 except Exception:  # noqa: BLE001 — sin estado, se sigue como antes
-                    pass
+                    pass  # adorno: sin estado, se sigue como antes
             hallados = {str((s or {}).get("tipo") or "").strip().lower() for s in _encontrados}
             # Basta con UNO de los soportes que sirven para la causal: la
             # epicrisis y la hoja de urgencias prueban lo mismo según el caso.

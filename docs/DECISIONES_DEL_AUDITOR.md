@@ -1111,6 +1111,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
       «Radicada por el robot»: anota quién lo verificó. Si la persona ya la marcó radicada
       con su GI, no se vuelve a marcar ni se repite la carpeta.
     *(`bitacora/2026-11-27_1542_fomag-hus0000580849-yesid-la-radico-con-la-grabadora-y-el-ro.md`)*
+- **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
+  semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
+  pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin
+  borrar) y dejar en PROYECTO.md una línea al principio diciendo cuál es el tablero
+  vigente y dónde quedaron los otros». Y cuándo está hecho: «abrir PROYECTO.md alcanza
+  para saber qué falta y qué está bloqueado».
+  - → *Sin preguntar:*
+    - lo que falta y lo que está bloqueado se anota en `PROYECTO.md`, no en un plan
+      nuevo;
+    - `MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+      `PLAN_MOTOR_OCTUBRE_2026.md` quedan en `docs/historico/`, solo para consulta;
+    - la lista completa de pendientes sale de `python tools/juntar_pendientes.py`
+      (E2 del mismo plan), que la deja fuera del repositorio.
+  *(27-11-2026 · el plan del fin de semana, en el chat · `PROYECTO.md` ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -8668,12 +8683,12 @@ aquí y pasa a su frente.
   68001C00060340-24 están vigentes, pero en la malla del motor el subsidiado
   terminó el 30-04-2026. *Mientras tanto:* no cambiar el texto, y recordarlo en
   una línea. *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:46-49`;
-  `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
+  `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
 - **P-07 · RE9901 o RE9602 para «no se acepta», y el texto de topes.** El área
   usa RE9901, pero su nombre dice que «la glosa siendo justificada ha podido ser
   subsanada». El trámite N° 3 de DGH usó RE9602. *Mientras tanto:* RE9901, en DGH
   y en VCO (DGH-18). *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:70-73` y
-  `:99`; `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
+  `:99`; `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
 - **P-08 · Qué efecto tiene contestar tarde las glosas vencidas.** *Mientras
   tanto:* se corren igual, el mismo día (CO-15). *(09-10-2026 ·
   `bitacora/2026-10-09_1117_…:40-41` · decide Yesid)*
@@ -12557,6 +12572,40 @@ Claude; nada está aprobado.
   cambios. *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
   → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
+
+- **P-265 · DAN azul noche y los temas del motor.** Yesid, el 27-11-2026, mandó dos
+  imágenes: una galería de temas de otro programa (claro, oscuro, fondos de paisaje y
+  degradados) y un robot de juguete blanco. Sus palabras:
+  - «se podria implementar meter estilos de temas asi? y vamos a mejorar a DAN»;
+  - entre las opciones de por dónde empezar: «cambiarlo de color hacerlo mas bonito
+    no como si fuera echo por powerpaint y de color azul oscuro blanco y negro».
+
+  Hay dos choques con lo ya decidido:
+  - esto cambia PN-68 («que sus colores sean verde y azul como el logo de sinac»);
+  - con el mensaje venía pegado un texto, sin decir de dónde, que pide que el tema de
+    Navidad no repinte la aplicación entera. Eso contradice MP-12: los temas de
+    temporada se notan en toda la pantalla, y Yesid aprobó la noche azul el 06-11
+    («Si visto bueno AL TEMA»). Mientras no diga otra cosa, sigue MP-12.
+  - *Lo propuso Claude (boceto del 27-11, sin tocar el motor:
+    https://claude.ai/artifact/3Dg1qQRcubLUUp3uvewjpg):*
+    - el casco blanco con luz y sombra y el visor negro, con ojos y boca que brillan;
+    - azul oscuro en los audífonos, el cuello, la pantaloneta, los zapatos y el
+      corazón;
+    - los mismos seis estados, de cuerpo completo, y el gorro en Navidad;
+    - DAN también en el ingreso, saludando;
+    - temas para escoger en «Mi cuenta»: Claro, Azul noche, Oscuro y Medianoche para
+      empezar. Sin fondos de foto, porque con tablas de cifras se leen peor. El verde,
+      el ámbar y el rojo dicen lo mismo con cualquier tema.
+  - Las preguntas:
+    - ¿DAN queda así?
+    - ¿Ojos azul hielo (dentro de su paleta) o ámbar (como la imagen)?
+    - ¿Qué temas entran?
+    - ¿Va ahora o al cerrar el plan del fin de semana? El plan dejaba fuera
+      «rediseñar la pantalla, la paleta o el gato de Navidad».
+
+  *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
+  decide Yesid ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

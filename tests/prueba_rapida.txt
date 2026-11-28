@@ -1,0 +1,47 @@
+# La prueba rápida (D1 del plan del fin de semana, 27-11-2026).
+#
+# La lista FIJA que corre tools\PRUEBA_RAPIDA.cmd. Además de esta lista, el programa
+# (tools/prueba_rapida.py) suma las pruebas que nombran lo que la rama cambió, con un
+# tope. Todo junto tiene que correr en menos de 3 minutos, para saber en un rato si algo
+# se rompió. NO reemplaza al gate (tools\VERIFICAR.cmd, la batería entera): antes de
+# fusionar, el gate; mientras se trabaja, esta.
+#
+# Un renglón por prueba (archivo o carpeta). Lo que va después de # no cuenta.
+# Si se agrega algo, se mide otra vez: tiene que seguir por debajo de 3 minutos.
+# Medida el 27-11-2026 (contenedor de Claude Code, 4 núcleos), con los 54 archivos que
+# cambió la rama del plan: 1.649 pruebas en 1 min 55 s.
+
+# El juego dorado: los papeles reales del motor, sin llamar a la IA.
+tests/test_golden_set.py
+
+# Las guardias del plan: errores callados, archivos de app/ que cargan, y esta misma lista.
+tests/test_calidad/
+tests/test_tools/test_radiografia_errores.py
+tests/test_tools/test_prueba_rapida.py
+
+# Los robots: nunca dan por enviada una factura que el portal no confirmó.
+tests/test_tools/test_robots_no_confirmada.py
+tests/test_tools/test_radicar_glosas_fomag.py
+tests/test_services/test_el_robot_desde_la_ventana.py
+tests/test_api/test_radicacion_eps.py
+
+# El dictamen: lo que deja un escrito NO LISTO.
+tests/test_services/test_el_dictamen_sin_revision_no_sale_listo.py
+tests/test_services/test_la_revision_del_no_listo.py
+
+# El arranque y los avisos honestos.
+tests/test_api/test_el_arranque_avisa_lo_que_no_cargo.py
+tests/test_api/test_el_motor_dice_si_le_falta_la_clave_de_ia.py
+tests/test_api/test_health_detail.py
+tests/test_services/test_motor_duplicado_sin_falsa_alarma.py
+tests/test_services/test_el_vigia_solo_avisa_lo_reciente.py
+
+# Las puertas: lo que llama el navegador existe, y cada botón tiene quién lo atienda.
+tests/test_api/test_ninguna_ruta_pisa_a_otra.py
+tests/test_frontend/test_el_portal_no_llama_rutas_que_no_existen.py
+tests/test_frontend/test_puertas_conectadas.py
+tests/test_frontend/test_cada_boton_tiene_manejador.py
+tests/test_frontend/test_el_javascript_de_la_pagina_compila.py
+
+# La bitácora: dos chats no escriben en el mismo renglón.
+tests/test_tools/test_la_bitacora_no_choca.py

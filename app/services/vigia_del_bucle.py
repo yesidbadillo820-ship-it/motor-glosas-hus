@@ -19,6 +19,9 @@ El vigía hace dos cosas:
 - Al arrancar, si quedó el registro de una trabada, lo guarda con la hora en
   el nombre (`bucle_trabado_AAAAMMDD_HHMMSS.log`) y lo anuncia en el registro
   del servidor. Así la próxima caída dice su causa en vez de adivinarla.
+  Desde el 27-11-2026 (C2) solo se anuncia si es de las últimas 24 horas: una
+  más vieja, y los registros con fecha de hace más de 24 horas, pasan a
+  `data/bucle_trabado_viejos/` sin el aviso. No se borra nada.
 
 Por qué 90 s: Cloudflare corta a los 100 s cualquier petición que espera; a
 los 90 s la página lleva minuto y medio sin atender a nadie, y lo que estuviera
@@ -57,8 +60,40 @@ def activo() -> bool:
     return "pytest" not in sys.modules
 
 
+#: Una trabada de hace más de esto ya no se anuncia como la causa de la caída de hoy:
+#: su registro se archiva sin el aviso (C2 del plan del fin de semana, 27-11-2026; en
+#: el PC salía el de un bucle del 23-11).
+AVISAR_HASTA_S = 24 * 3600
+#: Adonde van los registros viejos. No se borra nada.
+CARPETA_DE_LOS_VIEJOS = "bucle_trabado_viejos"
+
+
+def _a_los_viejos(ruta: Path) -> Path:
+    destino = ruta.parent / CARPETA_DE_LOS_VIEJOS / ruta.name
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    ruta.replace(destino)
+    return destino
+
+
+def archivar_volcados_viejos(carpeta: Path = ARCHIVO.parent) -> list[Path]:
+    """Los registros con fecha (`bucle_trabado_AAAAMMDD_HHMMSS.log`) de hace más de 24 h,
+    a la carpeta de los viejos. Devuelve los que movió."""
+    movidos: list[Path] = []
+    limite = datetime.now().timestamp() - AVISAR_HASTA_S
+    for ruta in sorted(carpeta.glob(f"{ARCHIVO.stem}_*{ARCHIVO.suffix}")):
+        try:
+            if ruta.stat().st_mtime < limite:
+                movidos.append(_a_los_viejos(ruta))
+        except OSError as e:
+            logger.info("[VIGIA] No se pudo archivar %s: %s", ruta.name, e)
+    return movidos
+
+
 def guardar_la_trabada_anterior(archivo: Path = ARCHIVO) -> Path | None:
-    """Si el motor anterior se cerró trabado, aparta su registro con la hora."""
+    """Si el motor anterior se cerró trabado, aparta su registro con la hora.
+
+    Solo se anuncia si la trabada es de las últimas 24 horas; si es más vieja, el
+    registro se archiva sin el aviso (C2, 27-11-2026)."""
     try:
         if not archivo.exists() or archivo.stat().st_size == 0:
             return None
@@ -68,6 +103,17 @@ def guardar_la_trabada_anterior(archivo: Path = ARCHIVO) -> Path | None:
     except OSError as e:
         logger.warning("[VIGIA] No se pudo apartar el registro de la trabada anterior: %s", e)
         return None
+    if datetime.now().timestamp() - hora.timestamp() > AVISAR_HASTA_S:
+        try:
+            destino = _a_los_viejos(destino)
+        except OSError as e:
+            logger.info("[VIGIA] No se pudo archivar el registro viejo %s: %s", destino.name, e)
+        logger.info(
+            "[VIGIA] Había el registro de una trabada vieja (%s): se archivó en %s, sin avisar.",
+            f"{hora:%d-%m-%Y %H:%M:%S}",
+            destino,
+        )
+        return destino
     logger.warning(
         "[VIGIA] El motor anterior se cerró porque estuvo trabado más de %d s (%s). "
         "El renglón donde estaba parado quedó en %s",
@@ -98,6 +144,7 @@ def arrancar(
     try:
         archivo.parent.mkdir(parents=True, exist_ok=True)
         guardar_la_trabada_anterior(archivo)
+        archivar_volcados_viejos(archivo.parent)
         f = open(archivo, "a", encoding="utf-8")
         _estado["archivo"] = f
         _estado["tarea"] = asyncio.get_running_loop().create_task(

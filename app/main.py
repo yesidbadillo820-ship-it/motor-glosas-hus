@@ -254,7 +254,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN creado_en: {e}")
 
     try:
@@ -266,7 +266,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN activo: {e}")
 
     try:
@@ -278,7 +278,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN rol: {e}")
 
     try:
@@ -290,7 +290,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN workload: {e}")
 
     try:
@@ -302,7 +302,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN nota_workflow: {e}")
 
     # Campo must_change_password (forzar cambio en primer login)
@@ -319,7 +319,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN must_change_password: {e}")
 
     # Campo password_changed_at (timestamp último cambio)
@@ -332,7 +332,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN password_changed_at: {e}")
 
     # Campo equipo (agrupación de usuarios que comparten bandeja)
@@ -345,7 +345,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN equipo: {e}")
 
     try:
@@ -357,7 +357,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN numero_radicado: {e}")
 
     # 09-09-2026 — LA CONFIANZA QUE SE VE EN PANTALLA, GUARDADA.
@@ -377,7 +377,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN confianza: {e}")
 
     try:
@@ -393,7 +393,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN historial: {e}")
 
     _HISTORIAL_MISSING_COLUMNS = [
@@ -479,7 +479,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN {col_name}: {e}")
 
     # Glosas ADRES: columnas que se agregaron después del primer cargue. Sin
@@ -547,7 +547,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN {tabla}.{col_name}: {e}")
     # El buzón busca por huella en cada proceso de la entrada única: el índice
     # que create_all() le pone a una tabla nueva, puesto a mano en una vieja.
@@ -561,7 +561,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN índice ix_sugerencias_huella: {e}")
 
     # Bitácora del Auto-Pilot: trazabilidad del fallback de modelos. La tabla
@@ -580,7 +580,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN auto_pilot_bitacora.modelo_utilizado: {e}")
 
     # Las glosas que ya estaban cargadas no traen marcada la glosa total (la
@@ -622,7 +622,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN glosa_total (relleno): {e}")
 
     # `facturas_adres` es tabla nueva: create_all() la crea vacía. Los paquetes
@@ -670,7 +670,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN facturas_adres (relleno): {e}")
 
     # 25-11-2026: lo que cuenta para la plata en las facturas ADRES que siguen
@@ -692,7 +692,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN cuenta_valor ADRES: {e}")
 
     # Índice idempotente sobre numero_nota_credito (declarado index=True en
@@ -710,7 +710,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN índice nota_credito: {e}")
 
     # Índices idempotentes para caminos calientes de historial (auditoría
@@ -729,7 +729,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
     # El del aviso de «factura ya cargada» es de una expresión, no de una
     # columna: va aparte de _INDICES_HISTORIAL (24-10-2026).
@@ -741,7 +741,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN índice ix_historial_factura_norm: {e}")
     # El del orden de la bandeja (T4.2 del encargo del 23-11-2026), también de
     # expresiones. Solo acelera la lectura: no cambia ningún dato.
@@ -757,7 +757,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN índice ix_glosa_orden_bandeja: {e}")
 
     # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
@@ -781,7 +781,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN índice preaud_fuente_radicacion.factura: {e}")
 
     # Pre-auditoría v2: la tabla `preaud_facturas` cambió de forma
@@ -813,7 +813,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN pre-auditoría v2: {e}")
 
     # Pre-auditoría: la observación que escribe el auditor ahora también queda
@@ -830,7 +830,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN pre-auditoría observaciones: {e}")
 
     # Pre-auditoría (23-09-2026): el PDF del oficio de devolución que se
@@ -857,7 +857,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN pre-auditoría generado_por_codigo: {e}")
 
     # Pre-auditoría (23-09-2026, caso real Edgar Silva): el código del auditor
@@ -882,7 +882,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN pre-auditoría auditor_codigo: {e}")
 
     # Pre-auditoría: el mismo envío puede volver en un oficio posterior —
@@ -940,7 +940,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN pre-auditoría envíos por oficio: {e}")
 
     # Resize de columnas TEXT/VARCHAR cuyo tamaño original quedó corto.
@@ -969,7 +969,7 @@ async def lifespan(app: FastAPI):
                 try:
                     db.rollback()
                 except Exception:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
                 logger.warning(f"MIGRACIÓN resize {col_name}: {e}")
 
     # Migraciones para usuarios - 2FA TOTP
@@ -987,7 +987,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
     # Migraciones para conciliaciones - trazabilidad bilateral
@@ -1016,7 +1016,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN conciliaciones {col_name}: {e}")
 
     # Migraciones para tarifas_contratadas - soporte formulaic (SOAT %)
@@ -1043,7 +1043,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN tarifas_contratadas {col_name}: {e}")
 
     # Migraciones para conceptos_glosa (Ronda 50 — bug #4 DGH)
@@ -1063,7 +1063,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN conceptos_glosa {col_name}: {e}")
 
     # Migraciones para contratos (PDF + cláusulas extraídas con IA)
@@ -1100,7 +1100,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN contratos {col_name}: {e}")
 
     # IM F1.3: tabla nueva `lotes_importacion` — la crea Base.metadata
@@ -1117,7 +1117,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN solo_factura: {e}")
 
     # La mesa de conciliación enlaza cada renglón con su glosa del motor,
@@ -1134,7 +1134,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN mesa_conciliacion_lineas glosa_id: {e}")
 
     # 12-11-2026 — LA PAPELERA GUARDA LO QUE CUELGA DE LA GLOSA.
@@ -1153,7 +1153,7 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN glosas_eliminadas colgaba_json: {e}")
 
     # El acta 2026 (06-10-2026): aceptado en trámite, abogado, valor a
@@ -1171,7 +1171,7 @@ async def lifespan(app: FastAPI):
                 try:
                     db.rollback()
                 except Exception:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
                 logger.warning(f"MIGRACIÓN {tabla_mesa} {col_name}: {e}")
 
     # Los soportes de la mesa pasaron de guardarse como base64 en la base a
@@ -1192,7 +1192,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN soportes_mesa {col_name}: {e}")
 
     # `contenido_b64` nació NOT NULL. Ahora los soportes nuevos no lo usan,
@@ -1216,7 +1216,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
     # Vacaciones / delegacion temporal: 4 columnas opcionales
@@ -1236,7 +1236,7 @@ async def lifespan(app: FastAPI):
             try:
                 db.rollback()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
     # 10-11-2026, P-177 (Yesid: «dale, saque los avisos de plazo del Buzón»):
@@ -1252,12 +1252,15 @@ async def lifespan(app: FastAPI):
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"[buzón] No se pudieron sacar los avisos de plazo: {e}")
 
     db.close()
 
     db = SessionLocal()
+    # 27-11-2026 (A4 del plan del fin de semana): las semillas que no cargaron. Al
+    # final del arranque, un solo aviso las nombra todas ([ARRANQUE]).
+    _semillas_que_fallaron: list[str] = []
 
     try:
         # Contratos default: solo sembrar los que FALTAN. Los textos
@@ -1533,7 +1536,8 @@ async def lifespan(app: FastAPI):
                     f"{gold_actualizadas} corregidas (norma derogada)."
                 )
         except Exception as _e:
-            logger.warning(f"Seed Gold canónicas falló (no crítico): {_e}")
+            logger.warning(f"[SEED-GOLD] no se pudieron cargar las plantillas gold canónicas: {_e}")
+            _semillas_que_fallaron.append("[SEED-GOLD]")
             db.rollback()
 
         # Seed del banco HUS: 50 plantillas jurídicas genéricas (TA/SO/CO/FA/CL)
@@ -1550,6 +1554,7 @@ async def lifespan(app: FastAPI):
                     f"[SEED-HUS] archivo no encontrado en {archivo_hus} — "
                     "el banco HUS NO se cargará. Verificar COPY data/*.json en Dockerfile."
                 )
+                _semillas_que_fallaron.append("[SEED-HUS]")
             else:
                 with archivo_hus.open(encoding="utf-8") as _fh:
                     _data_hus = _json.load(_fh)
@@ -1678,7 +1683,8 @@ async def lifespan(app: FastAPI):
                     f"total filas en archivo: {len(_filas_hus)}"
                 )
         except Exception as _e:
-            logger.warning(f"Seed banco HUS falló (no crítico): {_e}")
+            logger.warning(f"[SEED-HUS] no se pudo cargar el banco HUS de plantillas: {_e}")
+            _semillas_que_fallaron.append("[SEED-HUS]")
             db.rollback()
 
         # ── Cláusulas reales de contrato (06-08-2026) ────────────────────
@@ -1702,6 +1708,7 @@ async def lifespan(app: FastAPI):
             )
             if not archivo_cl.exists():
                 logger.warning(f"[SEED-CLAUSULAS] archivo no encontrado en {archivo_cl}")
+                _semillas_que_fallaron.append("[SEED-CLAUSULAS]")
             else:
                 with archivo_cl.open(encoding="utf-8") as _fh:
                     _filas_cl = _json.load(_fh).get("clausulas", [])
@@ -1780,7 +1787,8 @@ async def lifespan(app: FastAPI):
                     f"total en archivo: {len(_filas_cl)}"
                 )
         except Exception as _e_cl:
-            logger.warning(f"Seed de cláusulas falló (no crítico): {_e_cl}")
+            logger.warning(f"[SEED-CLAUSULAS] no se pudieron cargar las cláusulas: {_e_cl}")
+            _semillas_que_fallaron.append("[SEED-CLAUSULAS]")
             db.rollback()
 
         # ── Las marcadas radicadas a mano que quedaron como recibidas (25-11-2026) ──
@@ -1797,6 +1805,11 @@ async def lifespan(app: FastAPI):
 
         db.commit()
         logger.info("Base de datos inicializada correctamente")
+        if _semillas_que_fallaron:
+            logger.warning(
+                f"[ARRANQUE] no cargaron: {', '.join(dict.fromkeys(_semillas_que_fallaron))}. "
+                "El motor arranca igual, pero sin esos datos: mire los avisos de arriba."
+            )
     except Exception as e:
         logger.error(f"Error inicializando BD: {e}")
         db.rollback()
@@ -1937,7 +1950,7 @@ async def lifespan(app: FastAPI):
 
         _vigia.detener()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
 
     # Shutdown: detener schedulers limpiamente
     try:
@@ -1945,25 +1958,25 @@ async def lifespan(app: FastAPI):
 
         detener_scheduler()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
     try:
         from app.services.digest_scheduler import detener_scheduler as detener_digest_scheduler
 
         detener_digest_scheduler()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
     try:
         from app.services.mantenimiento_scheduler import detener_scheduler as detener_mant
 
         detener_mant()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
     try:
         from app.services.soportes_reindex_scheduler import detener_scheduler as detener_soportes
 
         detener_soportes()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
     logger.info("=== APLICACIÓN CERRADA ===")
 
 
@@ -2097,15 +2110,29 @@ app.add_middleware(CabecerasDeSeguridad)
 # propio portal se pregunta solo cada tanto.
 #
 # Va antes de todo y no puede fallar: si algo se rompe aca, el portal entero
-# deja de responder. Por eso el try/except mudo.
+# deja de responder. Por eso no lanza el error; pero ya no lo calla (A4).
+#: Los middlewares que ya avisaron de su falla (A4 del plan, 27-11-2026). Un aviso
+#: por cada uno: si fallan en todas las peticiones, la consola no se llena.
+_AVISADOS: set[str] = set()
+
+
+def _avisar_una_vez(cual: str, error: Exception) -> None:
+    """El primer error de un middleware va al registro; los siguientes, no."""
+    if cual in _AVISADOS:
+        return
+    _AVISADOS.add(cual)
+    logger.warning(f"[MIDDLEWARE] {cual} falló (la petición sigue; no se repite el aviso): {error}")
+
+
 @app.middleware("http")
 async def _actividad_middleware(request, call_next):
     try:
         from app.services.actividad import marcar_actividad
 
         marcar_actividad(request.method, request.url.path)
-    except Exception:
-        pass
+    except Exception as e:
+        # Sin la actividad, el autodespliegue puede reiniciar con alguien trabajando.
+        _avisar_una_vez("la actividad (la que mira el autodespliegue)", e)
     return await call_next(request)
 
 
@@ -2119,9 +2146,9 @@ async def _tenant_middleware(request, call_next):
 
         tenant = resolver_tenant_desde_request(request)
         set_tenant_id(tenant)
-    except Exception:
-        # No bloquear request si algo en la resolución falla
-        pass
+    except Exception as e:
+        # No bloquear request si algo en la resolución falla; pero se dice (A4).
+        _avisar_una_vez("la entidad de la petición (tenant)", e)
     response = await call_next(request)
     return response
 
@@ -2170,8 +2197,8 @@ async def _cronometro_middleware(request, call_next):
                     _estado,
                     _t.perf_counter() - _inicio,
                 )
-        except Exception:  # noqa: BLE001 — medir no puede tumbar una petición
-            pass
+        except Exception as e:  # noqa: BLE001 — medir no puede tumbar una petición
+            _avisar_una_vez("el cronómetro de las peticiones", e)
         peticion_actual.reset(_marca)
 
 
