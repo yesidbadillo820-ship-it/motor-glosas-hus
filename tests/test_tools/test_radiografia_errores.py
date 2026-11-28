@@ -111,3 +111,23 @@ def test_el_repositorio_entero_en_menos_de_10_segundos():
     assert time.perf_counter() - inicio < 10
     assert hallados, "el repositorio tiene errores tragados que medir"
     assert {t.clase for t in hallados} <= set(rx.CLASES)
+
+
+def test_la_razon_se_lee_aunque_el_formateador_parta_el_except(tmp_path):
+    """28-11-2026: ruff partió en tres renglones los except con la razón larga, y la razón
+    quedó en el renglón del paréntesis. 13 except con su razón contaban como sin revisar."""
+    (tmp_path / "app").mkdir()
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "app" / "partido.py").write_text(
+        "def leer_fecha(s):\n"
+        "    try:\n"
+        "        return int(s)\n"
+        "    except (\n"
+        "        ValueError\n"
+        "    ):  # adorno: se prueba el formato siguiente; si ninguno sirve, devuelve None\n"
+        "        pass\n"
+        "    return None\n",
+        encoding="utf-8",
+    )
+    (t,) = rx.radiografia(tmp_path)
+    assert t.razon == "se prueba el formato siguiente; si ninguno sirve, devuelve None"
