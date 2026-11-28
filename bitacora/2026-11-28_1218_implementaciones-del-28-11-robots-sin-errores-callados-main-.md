@@ -68,6 +68,20 @@ implementaciones requeridas». Se hizo en la rama `opencode/implementaciones-28-
   - o no se sabe de cuál concepto es.
   Deja la lista en Excel en Documentos. No cambia nada: ocultarlas de una vez es una
   decisión de Yesid, y quedó como P-267.
+- **La batería dio ROJO la primera vez, y se arregló.** Fallaron 3 de 34.307 pruebas.
+  - **Qué pasó:** cuatro bots de doble clic llevan su motor de Python dentro del `.cmd`
+    (el auditor copia solo el `.cmd` al PC), y al escribir las razones de los errores
+    callados se cambió el `.py` sin poner al día la copia: `ANEXAR_NOTAS_CREDITO.cmd`,
+    `AUDITAR_DEV_EPS.cmd`, `BUSCAR_FACTURA.cmd` y `UNIR_PDFS.cmd`. En el PC habrían
+    seguido con el código de antes.
+  - **El cuarto no lo vio la batería:** la prueba de `ANEXAR_NOTAS_CREDITO.cmd` se salta
+    en un equipo sin pypdf, como este.
+  - **El arreglo:** los cuatro se pusieron al día. Antes se comprobó que la forma de
+    armarlos reproduce exacto, byte por byte, los que ya estaban fusionados.
+  - **La causa:** nada miraba todos los bots a la vez. Ahora hay una prueba que mira los
+    16, sin necesitar nada aparte, y un comando que dice cuáles están desfasados y los
+    pone al día: `python tools/embeber_py_en_cmd.py` (en el repositorio de trabajo, no en
+    `C:\motor-glosas\repo`). Con los bots desfasados, la prueba nueva falla en los cuatro.
 
 #### PENDIENTE
 - **Correr el contador en el PC, solo leyendo** (sesión normal, sin administrador):
@@ -85,6 +99,10 @@ implementaciones requeridas». Se hizo en la rama `opencode/implementaciones-28-
   Yesid; aquí las claves no se leen.
 - **Los 253 errores callados que quedan en la guardia**, de a poco: ninguno toca, por
   su nombre, radicación, estado ni plata.
+- **Algo que no cuadra, de antes:** `PDF_A_CMD_EN_CARPETA.cmd` lleva su motor
+  (`pdf_a_cmd_en_carpeta.py`) solo adentro; ese `.py` nunca estuvo aparte en el
+  repositorio. Si el bot no logra preparar su motor, su aviso pide «copiar también
+  pdf_a_cmd_en_carpeta.py junto a este .cmd», y ese archivo no existe. No se tocó.
 
 #### LO QUE SIGUE
 - Yesid revisa y fusiona el PR de `opencode/implementaciones-28-11`. Después, en el
@@ -122,4 +140,8 @@ implementaciones requeridas». Se hizo en la rama `opencode/implementaciones-28-
 - **El contador:** `app/services/copias_de_la_caja_de_conceptos.py` (nuevo, solo lee)
   y `tools/copias_de_la_caja_de_conceptos.py` (nuevo). Pruebas:
   `tests/test_services/test_copias_de_la_caja_de_conceptos.py` (10).
+- **Los bots con el motor adentro:** `tools/ANEXAR_NOTAS_CREDITO.cmd`,
+  `tools/AUDITAR_DEV_EPS.cmd`, `tools/BUSCAR_FACTURA.cmd` y `tools/UNIR_PDFS.cmd` al día
+  con su `.py`. `tools/embeber_py_en_cmd.py` (nuevo: `PARES`, `armar`, `desfasados`,
+  `escribir`). Prueba: `tests/test_tools/test_los_bots_cmd_llevan_su_motor_al_dia.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-267. `PROYECTO.md`: al día.

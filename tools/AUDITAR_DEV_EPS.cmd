@@ -1878,8 +1878,14 @@ class _Cache:
         try:
             temporal.write_text(json.dumps(self.datos, ensure_ascii=False), encoding="utf-8")
             os.replace(temporal, self.ruta)
-        except OSError:
-            pass
+        except OSError as e:
+            # Antes se callaba (28-11-2026): lo leído no quedaba, y la próxima corrida
+            # volvía a leer todo sin que nadie supiera por qué tardaba.
+            print(
+                f"  [CACHE] No pude guardar lo ya leído en {self.ruta} ({e}). La próxima"
+                " corrida vuelve a leer esos PDF.",
+                flush=True,
+            )
 
 
 # --- Varias facturas a la vez --------------------------------------------
