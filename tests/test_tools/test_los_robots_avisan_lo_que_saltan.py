@@ -27,11 +27,14 @@ Con el código de antes, todas fallaban: no había aviso.
 
 from __future__ import annotations
 
+import argparse
 import csv
 import gzip
 import importlib
 import json
 import logging
+import os
+import re
 import sqlite3
 import sys
 import zipfile
@@ -266,16 +269,163 @@ def test_el_reporte_cortado_lo_dice(tmp_path, capsys):
 # ── La auditoría de devoluciones ────────────────────────────────────────────
 
 
-def test_el_cache_que_no_se_guarda_avisa(tmp_path, capsys):
+def _auditar_devoluciones():
     spec = importlib.util.spec_from_file_location(
         "auditar_devoluciones_eps_prueba", TOOLS / "auditar_devoluciones_eps.py"
     )
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def test_el_cache_que_no_se_guarda_avisa(tmp_path, capsys):
+    mod = _auditar_devoluciones()
     cache = mod._Cache(tmp_path / "no_existe" / "cache.json")
     cache.datos["X"] = {"texto": "algo"}
     cache.guardar()
     assert "[CACHE] No pude guardar" in capsys.readouterr().out
+
+
+def test_la_subcarpeta_que_no_se_deja_leer_se_dice(tmp_path, monkeypatch, capsys):
+    """Antes la factura salía sin RIPS ni soportes, con su carpeta ahí."""
+    mod = _auditar_devoluciones()
+    carpeta = tmp_path / "HUS0000000001"
+    (carpeta / "RIPS").mkdir(parents=True)
+    real = os.scandir
+
+    def scandir(ruta):
+        if Path(ruta).name == "RIPS":
+            raise PermissionError("acceso denegado")
+        return real(ruta)
+
+    monkeypatch.setattr(mod.os, "scandir", scandir)
+    mod._recolectar_carpeta(carpeta, re.compile("HUS0000000001"), {})
+    assert "[!] No pude leer" in capsys.readouterr().out
+
+
+# ── Segunda tanda del 28-11: lo que quedaba en tools/ ───────────────────────
+
+
+def test_el_buscador_de_evidencia_del_gi_dice_la_carpeta_que_no_abre(tmp_path, capsys):
+    """Antes la evidencia salía «no encontrada» sin haber mirado todo."""
+    gi = _modulo("armar_gi_notificacion")
+    idx = gi.indexar([tmp_path / "no_existe"])
+    assert idx == {"COOSALUD": {}, "DISPENSARIO": {}}
+    assert "no pude abrir" in capsys.readouterr().out
+
+
+def test_el_permiso_de_la_cuenta_equivocada_que_no_se_retira_se_dice(capsys):
+    """El permiso sigue vivo en Google hasta que se retire a mano: se dice dónde."""
+    from tools import autorizar_correo_glosas as bot
+
+    class Cliente:
+        def post(self, url, data):
+            raise OSError("sin red")
+
+    bot._revocar(Cliente(), "permiso-de-prueba")
+    salida = capsys.readouterr().out
+    assert "No se pudo retirar" in salida
+    assert "https://myaccount.google.com/permissions" in salida
+
+
+def test_el_lote_del_dispensario_dice_la_carpeta_que_no_revisa(tmp_path, monkeypatch, capsys):
+    """Sin el aviso, «ninguna carpeta fuera de la lista» podía ser falso."""
+    monkeypatch.syspath_prepend(str(TOOLS / "glosas_dispensario"))
+    lote = importlib.import_module("bot_lote_dispensario")
+    madre = tmp_path / "no_existe"
+    assert lote.carpetas_fuera_de_la_lista([str(madre / "SOPORTES RADICACION OCTUBRE")]) == []
+    assert f"no pude revisar {madre}" in capsys.readouterr().out
+
+
+def test_el_correo_con_la_fecha_ilegible_lo_dice(caplog):
+    """Como el de la fecha fuera de rango: el correo queda archivado con la de hoy."""
+    import email.message
+
+    from tools import organizar_correos_glosas as org
+
+    msg = email.message.Message()
+    msg["Date"] = "esto no es una fecha"
+    with caplog.at_level(logging.WARNING, logger="organizar_correos"):
+        fecha = org.fecha_local_correo(msg)
+    assert fecha.date() == org.datetime.now(org.TZ_COLOMBIA).date()
+    assert "Fecha de correo ilegible ('esto no es una fecha')" in caplog.text
+
+
+def test_siifa_dice_el_renglon_ok_que_no_trae_su_id(tmp_path, caplog):
+    """Sin el id no se sabe cuál glosa ya subió: antes se saltaba callado."""
+    cor = _modulo("siifa_corregir_rechazadas")
+    ruta = tmp_path / "REPORTE_CARGUE.csv"
+    ruta.write_text("estado,id_seguimiento_factura_glosa\nOK,101\nOK,\nERROR,\n", encoding="utf-8")
+    with caplog.at_level(logging.WARNING, logger="siifa_corregir"):
+        assert cor.ids_subidos([str(ruta)]) == {101}
+    avisos = [r.getMessage() for r in caplog.records if r.name == "siifa_corregir"]
+    assert len(avisos) == 1
+    assert "REPORTE_CARGUE.csv" in avisos[0] and "no se sabe cuál glosa ya subió" in avisos[0]
+
+
+def test_el_zip_que_no_deja_ponerle_su_fecha_lo_dice(tmp_path, monkeypatch):
+    """Lo extraído queda con la fecha de hoy: una base DGH vieja parecería la más nueva."""
+    monkeypatch.syspath_prepend(str(TOOLS / "suite_cartera_hus"))
+    archivos = importlib.import_module("nucleo.archivos")
+    ruta_zip = tmp_path / "masivo.zip"
+    with zipfile.ZipFile(ruta_zip, "w") as z:
+        z.writestr(zipfile.ZipInfo("BASE_DGH.xlsx", date_time=(2026, 9, 15, 10, 30, 0)), b"x")
+
+    def utime(*_a, **_k):
+        raise PermissionError("acceso denegado")
+
+    monkeypatch.setattr(archivos.os, "utime", utime)
+    avisos: list[str] = []
+    archivos.extraer_zip_recursivo(str(ruta_zip), str(tmp_path / "salida"), log=avisos.append)
+    assert any("BASE_DGH.xlsx: no pude ponerle la fecha que trae el ZIP" in a for a in avisos)
+
+
+def test_el_agente_dice_cuando_no_pudo_avisar_que_el_lote_fallo(tmp_path, monkeypatch, capsys):
+    """Si no, el motor seguía mostrando el lote «en curso» sin que nadie supiera por qué."""
+    ag = _modulo("agente_bots_hus")
+
+    class Lotes:
+        @staticmethod
+        def procesar_tarea(api, tarea, opciones):
+            raise RuntimeError("el portal no abrió")
+
+    class Api:
+        def completar(self, *_a):
+            raise ConnectionError("el motor no contesta")
+
+    monkeypatch.setattr(ag, "_modulo_lotes", lambda: Lotes)
+    monkeypatch.setattr(ag, "_opciones_lotes", lambda: argparse.Namespace(workdir=tmp_path))
+    monkeypatch.setattr(ag, "_llamar", lambda *_a, **_k: None)
+    tarea = {"tarea_id": 1, "lote_id": 7, "tipo": "SIMED", "total_facturas": 3}
+    ag._atender_lote("http://motor", "llave", "PC-PRUEBA", Api(), tarea)
+    salida = capsys.readouterr().out
+    assert "lote #7: RuntimeError: el portal no abrió" in salida
+    assert "No se pudo avisarle al motor que el lote falló: el motor no contesta" in salida
+
+
+def test_las_notas_dicen_cuando_no_pueden_comparar_con_el_pdf_del_destino(
+    tmp_path, monkeypatch, caplog
+):
+    """Sin poder comparar, la nota sigue como si fuera otro PDF: ahora se dice."""
+    rn = _modulo("renombrar_y_organizar_notas")
+    datos = {
+        "nota_electronica": "NE100",
+        "nota_credito": "NC1",
+        "factura": "HUS0000000001",
+        "facturas_todas": ["HUS0000000001"],
+    }
+    monkeypatch.setattr(rn, "extraer_texto_pdf", lambda _pdf: "texto de la nota")
+    monkeypatch.setattr(rn, "extraer_datos", lambda _texto: datos)
+    monkeypatch.setattr(rn, "nombre_destino", lambda _d, formato_corto=False: "NE100.pdf")
+    destino = tmp_path / "NOTAS"
+    (destino / "NE100").mkdir(parents=True)
+    (destino / "NE100" / "NE100.pdf").write_bytes(b"%PDF-otro")
+    # El PDF de origen se fue del share entre la lectura y la comparación.
+    pdf = tmp_path / "entrada" / "nota.pdf"
+    with caplog.at_level(logging.WARNING, logger="renombrar_notas"):
+        r = rn.procesar_pdf(pdf, destino, mover=False, crear_carpetas=False, dry_run=True)
+    assert r["estado"] == "DRY_RUN"
+    assert "nota.pdf: no se pudo comparar con el PDF que ya está en el destino" in caplog.text
 
 
 # ── La auditoría documental ─────────────────────────────────────────────────

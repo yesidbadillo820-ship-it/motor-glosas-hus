@@ -263,7 +263,7 @@ def patron_gestor(
         )
         hint_diff = diff_info.get("hint_para_prompt", "") or ""
     except Exception:
-        pass
+        pass  # adorno: la pista de cómo escribe el gestor es un extra del prompt
 
     return {
         "autor": autor_email,

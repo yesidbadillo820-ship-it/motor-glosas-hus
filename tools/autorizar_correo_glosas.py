@@ -185,8 +185,12 @@ def _revocar(cliente_http, permiso: str, url: str = URL_REVOCAR) -> None:
     """Retira un permiso que no se va a usar (el de una cuenta equivocada)."""
     try:
         cliente_http.post(url, data={"token": permiso})
-    except Exception:  # noqa: BLE001 — no guardarlo es lo que importa
-        pass
+    except Exception as e:  # noqa: BLE001 — no guardarlo es lo que importa
+        # Se dice (28-11-2026): el permiso sigue vivo en Google hasta que se retire a mano.
+        print(
+            f"  No se pudo retirar en Google el permiso de la cuenta equivocada ({e}). "
+            "Retírelo a mano en https://myaccount.google.com/permissions"
+        )
 
 
 def guardar(salida: Path, datos: dict) -> None:

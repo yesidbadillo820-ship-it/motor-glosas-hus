@@ -136,7 +136,7 @@ def predecir_glosa(
             if cod
         ]
     except Exception:
-        pass
+        pass  # adorno: la predicción sale sin los códigos más comunes
 
     # 4) Cálculo del score base (0.0 - 1.0)
     score = 0.0

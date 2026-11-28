@@ -67,7 +67,7 @@ class AuditRepository:
                     f"(registro {registro_id}) de {usuario_email}: {type(e).__name__}: {e}"
                 )
             except Exception:
-                pass
+                pass  # adorno: si ni el registro de la consola funciona, no hay a quién decirle
             return None
 
     def listar(self, page=1, per_page=50, usuario_email=None, accion=None, tabla=None) -> dict:

@@ -151,7 +151,7 @@ def migracion_emergencia(
         rows = db.execute(diag_query).fetchall()
         despues = [{"col": r[0], "tipo": r[1], "tamaño": r[2]} for r in rows]
     except Exception:
-        pass
+        pass  # adorno: la foto de después es para comparar; la respuesta trae igual el resultado de cada columna
 
     ok = sum(1 for r in resultados if r["status"] == "OK")
     return {

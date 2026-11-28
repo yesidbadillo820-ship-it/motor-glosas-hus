@@ -228,7 +228,7 @@ def post_batch(archivos_batch: list[tuple[Path, str]]) -> dict:
             try:
                 fh.close()
             except Exception:
-                pass
+                pass  # adorno: cerrar los archivos del lote
 
 
 def post_reindex() -> dict:
@@ -386,7 +386,7 @@ def calcular_pendientes(raiz: Path, manifest: dict) -> list[tuple[Path, str]]:
         try:
             tam_local = archivo.stat().st_size
         except OSError:
-            continue
+            continue  # adorno: un archivo que se borró mientras se miraba se salta; la próxima pasada lo vuelve a ver
         info_remota = remoto.get(rel)
         if info_remota and info_remota.get("size") == tam_local:
             # Mismo tamaño = asumimos igual. No comparamos hash por costo.

@@ -75,7 +75,7 @@ def extraer_referencias_documentales(contexto_pdf: str) -> dict:
             if 1 <= dia <= 31 and 1 <= mes <= 12 and 2020 <= ano <= 2030:
                 fechas_norm.append(f"{dia:02d}/{mes:02d}/{ano}")
         except ValueError:
-            continue
+            continue  # adorno: una fecha que no existe no se toma
     fechas_unicas = list(dict.fromkeys(fechas_norm))[:8]
 
     # CIE-10

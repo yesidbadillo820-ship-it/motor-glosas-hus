@@ -155,8 +155,13 @@ def evaluar_glosa_autopilot(db: Session, glosa: GlosaRecord) -> AutopilotResult:
     anom = None
     try:
         anom = detectar_valor_anomalo(db, glosa)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Se dice (28-11-2026): sin esto, seguía sin mirar si el valor era atípico.
+        from app.core.logging_utils import logger
+
+        logger.warning(
+            f"[AUTOPILOT] GL-{getattr(glosa, 'id', '?')}: no se pudo mirar si el valor es atípico: {e}"
+        )
     if anom is not None and anom.severidad == "ALTA":
         razones_contra.append(f"⚠️ Valor atípico (z={anom.entidad.get('z_score')}σ).")
         acciones.append("Verificá el valor objetado — está > 5σ del histórico del CUPS.")

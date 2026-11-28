@@ -73,7 +73,7 @@ def _pids_dg(nombre_exe: str = "DG.WinDG.exe") -> list[int]:
                 if len(campos) >= 2 and campos[1].isdigit():
                     pids.append(int(campos[1]))
     except Exception:
-        pass
+        pass  # adorno: sin la lista de procesos, el volcado sigue con lo que hay
     return pids
 
 
@@ -165,7 +165,7 @@ def main() -> int:
                 try:
                     print(f"  · {w.window_text()!r}  class={w.class_name()!r}")
                 except Exception:
-                    pass
+                    pass  # adorno: una ventana que no se deja leer no sale en el volcado
             for w in ventanas:
                 try:
                     titulo = w.window_text()

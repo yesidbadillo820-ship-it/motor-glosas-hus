@@ -193,7 +193,7 @@ def _mi_cadena() -> set:
         for padre in psutil.Process(os.getpid()).parents():
             cadena.add(padre.pid)
     except Exception:
-        pass
+        pass  # adorno: sin psutil, la cadena es solo este proceso
     return cadena
 
 

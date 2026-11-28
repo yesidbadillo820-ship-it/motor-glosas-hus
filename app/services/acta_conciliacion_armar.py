@@ -1312,7 +1312,7 @@ def _escribir_totales(ws, fila_enc: int, fila_total: int) -> None:
                 celda.font = blanco
                 break
             except AttributeError:  # parte de una celda combinada
-                continue
+                continue  # adorno: parte de una celda combinada: se prueba la columna siguiente
 
     # El encabezado, por su etiqueta: VALOR ACEPTA IPS → la suma de lo
     # aceptado, y así. «VALOR A REFACTURAR» es lo RATIFICADO, como en el
@@ -1569,7 +1569,7 @@ def _fecha_de_verdad(valor: Any) -> Any:
         try:
             return datetime.strptime(texto[:10], formato)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; lo que no es fecha queda como está
     return valor
 
 

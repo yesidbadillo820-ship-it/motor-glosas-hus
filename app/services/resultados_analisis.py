@@ -113,7 +113,7 @@ def _purgar_disco() -> None:
             if ahora - viejo.stat().st_mtime > _TTL_SEGUNDOS:
                 viejo.unlink()
         except OSError:
-            pass
+            pass  # adorno: limpiar resultados viejos: si uno no se deja borrar, se intenta la próxima vez
 
 
 def _leer_de_disco(trace_id: str) -> Optional[dict[str, Any]]:

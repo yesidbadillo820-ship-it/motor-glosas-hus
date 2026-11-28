@@ -650,7 +650,7 @@ def _pymupdf():
     try:
         fitz.TOOLS.mupdf_display_errors(False)
     except Exception:  # noqa: BLE001 — versiones viejas
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
     return fitz
 
 
@@ -790,7 +790,7 @@ def velocidad_de_lectura(
                     h.update(bloque)
                     leidos += len(bloque)
         except OSError:
-            continue
+            continue  # adorno: un archivo que no se deja leer no cuenta para medir la velocidad
         avance.cada_tanto("midiendo la velocidad de lectura")
     segundos = time.monotonic() - inicio
     if leidos < 1024 * 1024 or segundos <= 0:
@@ -1773,7 +1773,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
     except (AttributeError, ValueError):
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
     avance = Avance()
     inicio = time.monotonic()
     origenes = [Path(o).expanduser() for o in a.origen]

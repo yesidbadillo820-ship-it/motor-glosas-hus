@@ -1324,7 +1324,7 @@ def aviso_de_expediente_vacio(
             if indice.stats().get("construyendo"):
                 return ""
         except Exception:  # noqa: BLE001 — sin estado, lo mismo que la relación de soportes
-            pass
+            pass  # adorno: sin el estado del índice, lo mismo que la relación de soportes
     except Exception:  # noqa: BLE001 — sin índice no se sabe, y no se afirma nada
         return ""
     ofrecer = "ofrecer el documento y exigirle a la entidad que precise cuál echa de menos"

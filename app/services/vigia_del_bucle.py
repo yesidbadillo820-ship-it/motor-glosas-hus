@@ -166,7 +166,7 @@ def detener() -> None:
     try:
         faulthandler.cancel_dump_traceback_later()
     except Exception:
-        pass
+        pass  # adorno: apagar al cerrar el motor
     tarea = _estado.get("tarea")
     if tarea is not None:
         tarea.cancel()
@@ -175,6 +175,6 @@ def detener() -> None:
         try:
             f.close()
         except Exception:
-            pass
+            pass  # adorno: apagar al cerrar el motor
     _estado["tarea"] = None
     _estado["archivo"] = None

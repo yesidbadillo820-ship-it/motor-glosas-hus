@@ -312,6 +312,13 @@ def lo_que_haria(glosa) -> Optional[dict]:
     return clase
 
 
+def _aviso(glosa, que: str, error: Exception) -> None:
+    """Lo que no se pudo poner del texto fijo se dice (28-11-2026): antes se callaba."""
+    from app.core.logging_utils import logger
+
+    logger.warning(f"[TEXTO-FIJO] GL-{getattr(glosa, 'id', '?')}: {que}: {error}")
+
+
 def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
     """Mutador: si la glosa califica, asigna dictamen + modelo_ia + estado y
     retorna la clasificación aplicada. Si no, retorna None sin tocar nada.
@@ -338,13 +345,15 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
         try:
             glosa.dictamen_generado_en = datetime.now(_tz.utc)
         except Exception:
-            pass
+            pass  # adorno: poner la hora en la glosa no falla; si fallara, el texto fijo ya quedó
         try:
             codigo_guardado = (getattr(glosa, "codigo_respuesta", "") or "").strip().upper()
             if not codigo_guardado or codigo_guardado in _CODIGOS_PROPIOS:
                 glosa.codigo_respuesta = CODIGO_DEL_TEXTO_FIJO[clase["tipo"]]
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001
+            _aviso(
+                glosa, f"no se pudo poner el código de respuesta del texto fijo {clase['tipo']}", e
+            )
         estado_actual = (getattr(glosa, "estado", "") or "").upper()
         if not estado_actual or estado_actual in (
             "PENDIENTE",
@@ -362,19 +371,19 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
                 from app.repositories.glosa_repository import sellar_veredicto_eps
 
                 sellar_veredicto_eps(glosa, "RATIFICADA")
-            except Exception:
-                pass
+            except Exception as e:  # noqa: BLE001
+                _aviso(glosa, "no se pudo anotar que la entidad ratificó", e)
         wf_actual = (getattr(glosa, "workflow_state", "") or "").upper()
         if wf_actual not in ("RESPONDIDA", "CONCILIADA", "LEVANTADA"):
             try:
                 glosa.workflow_state = "RESPONDIDA"
             except Exception:
-                pass
+                pass  # adorno: poner el estado en la glosa no falla; si fallara, el texto fijo ya quedó
         try:
             if not (getattr(glosa, "nota_workflow", "") or "").strip():
                 glosa.nota_workflow = f"Respondida automáticamente: texto fijo {clase['tipo']}"
         except Exception:
-            pass
-    except Exception:
-        pass
+            pass  # adorno: la nota es un extra: el texto fijo ya quedó
+    except Exception as e:  # noqa: BLE001
+        _aviso(glosa, f"el texto fijo {clase['tipo']} quedó a medias", e)
     return clase

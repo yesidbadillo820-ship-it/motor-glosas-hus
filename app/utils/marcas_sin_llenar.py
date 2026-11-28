@@ -79,7 +79,7 @@ def corchetes_de_los_nombres_oficiales() -> frozenset[str]:
             with gzip.open(_DATOS / archivo, "rt", encoding="utf-8") as f:
                 catalogo = json.load(f).get(clave, {})
         except (OSError, EOFError, ValueError, AttributeError):
-            continue
+            continue  # adorno: sin el catálogo, sus corchetes no se excusan: a lo sumo se marca de más
         for texto in _textos(catalogo):
             if "[" in texto:
                 hallados.update(_llano(m.group(1)) for m in _CUALQUIER_CORCHETE.finditer(texto))

@@ -157,7 +157,7 @@ async def ejecutar_automatizacion(
         )
         db.commit()
     except Exception:  # la auditoría no puede tumbar una corrida ya hecha
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     if len(resultado.archivos) == 1:
         nombre, datos = resultado.archivos[0]

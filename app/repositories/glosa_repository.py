@@ -117,6 +117,16 @@ def _inicio_del_dia_en_utc(dia):
     )
 
 
+def _aviso_de_fecha(cual: str, valor: object) -> None:
+    """Una fecha del filtro que no se deja leer: la lista sale sin ese filtro, y se dice.
+    Antes se callaba (28-11-2026), también en el Excel que va a radicación."""
+    from app.core.logging_utils import logger
+
+    logger.warning(
+        f"[HISTORIAL] la fecha «{cual}» ({valor!r}) no es una fecha: la lista sale sin ese filtro"
+    )
+
+
 class GlosaRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -304,14 +314,14 @@ class GlosaRepository:
                 d = _dt.fromisoformat(fecha_desde)
                 q = q.filter(GlosaRecord.creado_en >= _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("desde", fecha_desde)
         if fecha_hasta:
             try:
                 # Ronda 30: inclusive del día completo (antes excluía 'hasta').
                 d = _dt.strptime(fecha_hasta, "%Y-%m-%d") + _td(days=1)
                 q = q.filter(GlosaRecord.creado_en < _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("hasta", fecha_hasta)
         if search:
             # R66 P1: búsqueda full-text amplia. Match en cualquiera de:
             # paciente, eps, código de glosa/respuesta, factura, radicado,

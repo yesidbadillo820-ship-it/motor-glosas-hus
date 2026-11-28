@@ -1129,7 +1129,7 @@ def sello_del_codigo(repo: Path) -> str:
             huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
             sello += f" + cambios sin commitear (huella {huella[:10]})"
     except Exception:  # noqa: BLE001
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin la huella de los cambios; la prueba no cambia
     return sello
 
 
@@ -1330,7 +1330,7 @@ def hay_otra_bateria_corriendo(base: Path, ahora: float | None = None) -> bool:
             if ahora - candado.stat().st_mtime < CANDADO_VIGENTE:
                 return True
         except OSError:
-            continue
+            continue  # adorno: un candado que se borró mientras se miraba no cuenta
     return False
 
 
@@ -1886,7 +1886,7 @@ def candado_de_la_corrida(
             try:
                 os.utime(candado, None)
             except OSError:
-                pass
+                pass  # adorno: si el candado no se deja tocar, envejece y a los 15 minutos ya no cuenta
 
     hilo = threading.Thread(target=_latir, name="candado_bateria", daemon=True)
     hilo.start()
@@ -1898,7 +1898,7 @@ def candado_de_la_corrida(
         try:
             candado.unlink(missing_ok=True)
         except OSError:
-            pass
+            pass  # adorno: si el candado no se deja borrar, a los 15 minutos ya no cuenta
 
 
 # ── 08-10-2026: cada llamada a la IA queda anotada en su análisis ───────

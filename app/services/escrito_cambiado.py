@@ -115,7 +115,7 @@ def _acepto_el_auditor(glosa) -> bool:
         if float(getattr(glosa, "valor_aceptado", 0) or 0) > 0:
             return True
     except (TypeError, ValueError):
-        pass
+        pass  # adorno: un valor aceptado que no es número no cuenta: se mira el estado
     return str(getattr(glosa, "estado", "") or "").upper() in (
         "ACEPTADA",
         "PARCIALMENTE_ACEPTADA",

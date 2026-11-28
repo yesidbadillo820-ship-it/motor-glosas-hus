@@ -208,7 +208,7 @@ async def _correr(app: Any, scope: dict, cuerpo: bytes, trabajo: registro.Trabaj
         # milisegundos del «empecé».
         tiempos_peticiones.anotar(trabajo.metodo, trabajo.ruta, status, segundos)
     except Exception:  # noqa: BLE001 - el cronómetro nunca tumba el trabajo
-        pass
+        pass  # adorno: el cronómetro nunca tumba el trabajo
 
 
 class PorDetras:

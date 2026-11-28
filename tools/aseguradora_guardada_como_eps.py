@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
     except Exception:
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
 
     if sum((args.piloto, args.arreglar, args.deshacer)) > 1:
         print(

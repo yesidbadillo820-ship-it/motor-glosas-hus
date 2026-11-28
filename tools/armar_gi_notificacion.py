@@ -145,9 +145,12 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
     pendientes = list(raices)
     while pendientes:
         carpeta = pendientes.pop()
+        # Lo que no se deja abrir se dice (28-11-2026): antes la evidencia salía «no
+        # encontrada» sin haber mirado todo.
         try:
             clave = carpeta.resolve()
-        except OSError:
+        except OSError as err:
+            print(f"    (no pude abrir {carpeta}: {err}; su evidencia no entra)")
             continue
         if clave in vistos:
             continue
@@ -155,7 +158,8 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
         try:
             with os.scandir(carpeta) as it:
                 entradas = list(it)
-        except OSError:
+        except OSError as err:
+            print(f"    (no pude abrir {carpeta}: {err}; su evidencia no entra)")
             continue
         for e in entradas:
             try:
@@ -165,13 +169,13 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
                         pendientes.append(p)
                     continue
             except OSError:
-                continue
+                continue  # adorno: una entrada que no se deja mirar se salta
             m = RE_VCO.match(e.name)
             if m:
                 try:
                     f = datetime.fromtimestamp(e.stat().st_mtime).date()
                 except OSError:
-                    continue
+                    continue  # adorno: un archivo que no se deja mirar no es evidencia
                 idx["COOSALUD"].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
                 continue
             m = RE_SIMED.match(e.name)
@@ -179,7 +183,7 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
                 try:
                     f = datetime.strptime(m.group(2), "%Y%m%d").date()
                 except ValueError:
-                    continue
+                    continue  # adorno: un nombre con una fecha que no existe no es evidencia
                 idx["DISPENSARIO"].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
     return idx
 

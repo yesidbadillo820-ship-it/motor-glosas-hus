@@ -90,7 +90,7 @@ def _paginas_de(pdf_bytes: bytes) -> list[str]:
         pymupdf.TOOLS.mupdf_display_errors(False)
         pymupdf.TOOLS.mupdf_display_warnings(False)
     except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
     try:
         with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
             return [(pagina.get_text() or "") for pagina in doc]
@@ -261,7 +261,9 @@ def leer_pdfs(rutas: list) -> list[tuple[str, list[str]]]:
     for ruta in rutas:
         try:
             datos = Path(ruta).read_bytes()
-        except OSError:
+        except OSError as e:
+            # Se dice (28-11-2026): ese PDF no entra a la búsqueda de páginas.
+            logger.warning(f"[SOPORTES-PAGINAS] no se pudo leer {Path(ruta).name}: {e}")
             continue
         planas = paginas_planas(datos)
         if planas:
@@ -864,7 +866,7 @@ def _planas_en_cache(
         try:
             return en_curso.result(timeout=espera)
         except SeAcaboElTiempo:
-            continue  # al que leía se le acabó su plazo: si queda tiempo, se lee aquí
+            continue  # adorno: al que leía se le acabó su plazo: si queda tiempo, se lee aquí
         except FuturesTimeout as e:
             # Desde Python 3.11 es el mismo `TimeoutError` del share (un OSError).
             # Si la lectura ya terminó, el error es del servidor: «no se pudo
@@ -969,7 +971,7 @@ async def leer_sin_estorbar(numero_factura: str) -> dict:
         try:
             loop.call_soon_threadsafe(arranco.set)
         except RuntimeError:  # el lazo de la glosa ya cerró: la glosa se fue
-            pass
+            pass  # adorno: el lazo de la glosa ya cerró: la glosa se fue, no hay a quién avisar
 
     futuro = loop.run_in_executor(
         _lector(), _leer_en_el_lector, numero_factura, tope, ahora + tope_fila, avisar
@@ -987,7 +989,7 @@ async def leer_sin_estorbar(numero_factura: str) -> dict:
         try:
             await asyncio.wait_for(arranco.wait(), timeout=min(0.25, resto))
         except asyncio.TimeoutError:
-            pass
+            pass  # adorno: se espera un rato a que arranque; si no, se sigue esperando el resultado abajo
     try:
         return await asyncio.wait_for(futuro, timeout=tope + MARGEN_DE_ESPERA)
     except asyncio.TimeoutError:

@@ -247,8 +247,11 @@ def procesar_pdf(
                 resultado["detalle"] = "Destino ya tiene un PDF idéntico"
                 logger.info(f"{pdf.name}: YA_EXISTE — omitido")
                 return resultado
-        except OSError:
-            pass
+        except OSError as e:
+            # Se dice (28-11-2026): sin poder comparar, sigue como si fuera otro PDF.
+            logger.warning(
+                f"{pdf.name}: no se pudo comparar con el PDF que ya está en el destino ({e})"
+            )
 
     if dry_run:
         resultado["estado"] = "DRY_RUN"

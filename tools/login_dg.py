@@ -118,7 +118,7 @@ def _listar_ventanas_visibles() -> None:
                 if title:
                     logger.info(f"    title={title!r}  class={cls!r}")
             except Exception:
-                continue
+                continue  # adorno: una ventana que no se deja leer no sale en la lista
     except Exception as e:
         logger.warning(f"  No pude listar ventanas: {e}")
 
@@ -147,7 +147,7 @@ def _proceso_dg_existente(nombre_exe: str = "DG.WinDG.exe") -> int | None:
                 if len(campos) >= 2 and campos[1].isdigit():
                     return int(campos[1])
     except Exception:
-        pass
+        pass  # adorno: sin la lista de procesos, no se sabe si ya está abierto
     return None
 
 
@@ -163,9 +163,9 @@ def _ventana_login_por_pid(pid: int):
                 if "sesi" in t.lower() and "inicio" in t.lower():
                     return w
             except Exception:
-                continue
+                continue  # adorno: una ventana que no se deja leer no es la de inicio de sesión
     except Exception:
-        pass
+        pass  # adorno: sin conectar con ese proceso, no hay ventana
     return None
 
 
@@ -185,9 +185,9 @@ def _ventana_dashboard_por_pid(pid: int):
                 ):
                     return w
             except Exception:
-                continue
+                continue  # adorno: una ventana que no se deja leer no es el tablero
     except Exception:
-        pass
+        pass  # adorno: sin conectar con ese proceso, no hay ventana
     return None
 
 
@@ -261,7 +261,7 @@ def login(
                 intento_input_usr = ctl
                 break
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el campo USUARIO»
     if intento_input_usr is None:
         logger.error(
             "No encontré el campo USUARIO. Volvé a correr con --con-ventanas y mandame el árbol."
@@ -285,7 +285,7 @@ def login(
                 intento_input_pwd = ctl
                 break
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el campo CONTRASEÑA»
     if intento_input_pwd is None:
         logger.error("No encontré el campo CONTRASEÑA.")
         _print_controles(dlg_login)
@@ -306,7 +306,7 @@ def login(
                 boton_ingresar = ctl
                 break
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el botón Ingresar»
     if boton_ingresar is None:
         logger.error("No encontré el botón 'Ingresar'.")
         _print_controles(dlg_login)
@@ -344,7 +344,7 @@ def login(
                 radio = ctl
                 break
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el radio»
     if radio is None:
         logger.error(f"No encontré el radio para área {area!r}.")
         _print_controles(dlg_area)
@@ -375,7 +375,7 @@ def login(
                 boton_continuar = ctl
                 break
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el botón Continuar»
     if boton_continuar is None:
         logger.error("No encontré el botón 'Continuar'.")
         _print_controles(dlg_area)

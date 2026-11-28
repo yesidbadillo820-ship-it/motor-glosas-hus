@@ -342,7 +342,7 @@ def _exec_lookup_norma(args: dict) -> str:
         relaciones = obtener_relaciones(clave_grafo)
         sustentos = normas_que_sustentan(clave_grafo, max_profundidad=2)
     except Exception:
-        pass
+        pass  # adorno: la norma sale sin sus relaciones
 
     out = {
         "norma": {

@@ -2952,7 +2952,7 @@ async def _correr_analisis_en_fondo(
         try:
             _cerrar_db()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: cerrar la sesión de la base al final; el resultado ya se guardó o ya se dijo el error
 
 
 @router.get(
@@ -3227,7 +3227,7 @@ def _procesar_una_masiva(
         try:
             _cerrar_db()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: cerrar la sesión de la base al final; la fila ya quedó anotada
 
 
 def _orquestar_masivo(
@@ -4576,8 +4576,10 @@ async def preview_glosa(
                     for d in contrato.get("_documentos_confirmados") or []
                 ],
             }
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001
+            # Antes se callaba (28-11-2026): la vista previa salía sin contrato, como si
+            # la entidad no tuviera.
+            logger.warning(f"[PREVIEW] no se pudo leer el contrato de {eps_para_contrato}: {e}")
 
     # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato, el recuadro decía «Tarifa
     # aplicada: SOAT PLENO» y el escrito, la tarifa institucional de la Unidad de
@@ -4858,8 +4860,9 @@ async def score_breakdown(
             .first()
         )
         precedente_ok = prev is not None
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Antes se callaba (28-11-2026) y el factor decía «sin precedente interno».
+        logger.warning(f"[SCORE] GL-{glosa_id}: no se pudo buscar el precedente interno: {e}")
     factores.append(
         {
             "id": "precedente_interno",
