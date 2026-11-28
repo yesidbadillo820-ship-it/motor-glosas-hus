@@ -77,6 +77,13 @@ Va en la misma rama, `opencode/implementaciones-28-11`, y en el mismo PR.
     existía (se comprobó texto por texto).
   - Las otras 3 cuidan que lo bueno no avise: una fecha bien escrita, una cantidad que
     sí es número y el mes que no tiene carpeta.
+- **La batería entera dio VERDE** sobre `4e03515a`, que trae todo el código de arriba.
+  - 34.307 pruebas pasan, 59 se saltan y ninguna falla.
+  - El formato, los errores y el juego dorado también pasan.
+  - Las pruebas tardaron 18 minutos.
+  - Son 25 más que en la batería del mediodía (34.282): justo las nuevas.
+  - Los commits de después solo tocan la bitácora, el registro y el tablero, y sus 69
+    pruebas pasan.
 - **Algo que no cuadra, y lo decide Yesid (P-268).** El bot que renombra las notas
   crédito (`renombrar_y_organizar_notas.py`) reemplaza sin decirlo el PDF que ya está
   en la carpeta cuando tiene el mismo nombre y otro tamaño, y el de antes se pierde.
