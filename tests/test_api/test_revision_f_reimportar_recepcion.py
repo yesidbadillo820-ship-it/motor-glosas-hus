@@ -614,13 +614,11 @@ def test_la_glosa_sin_hoja_anotada_que_llega_en_la_hoja_r_se_deja_y_se_avisa(
 def test_la_tabla_tiene_donde_anotar_la_hoja():
     """La base del hospital ya tiene glosas: la columna hay que agregarla en
     caliente, no solo declararla en el modelo."""
-    import inspect
-
-    from app import main
+    from tests.codigo_del_arranque import codigo_del_arranque
 
     assert hasattr(GlosaRecord, "etapa_recepcion")
     assert GlosaRecord.__table__.c.etapa_recepcion.default is None
-    assert '("etapa_recepcion", "VARCHAR(20)")' in inspect.getsource(main)
+    assert '("etapa_recepcion", "VARCHAR(20)")' in codigo_del_arranque()
 
 
 # ── La pantalla escribe los centavos ───────────────────────────────────────

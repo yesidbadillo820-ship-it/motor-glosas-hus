@@ -57,7 +57,7 @@ def test_con_las_semillas_bien_no_hay_resumen_de_lo_que_falto(caplog):
 
 
 def test_un_middleware_que_falla_avisa_una_sola_vez(monkeypatch, caplog):
-    import app.main as main
+    import app.arranque.capas as capas
     import app.services.actividad as actividad
     from app.main import app
 
@@ -65,7 +65,7 @@ def test_un_middleware_que_falla_avisa_una_sola_vez(monkeypatch, caplog):
         raise RuntimeError("no se pudo anotar la actividad")
 
     monkeypatch.setattr(actividad, "marcar_actividad", se_cae)
-    monkeypatch.setattr(main, "_AVISADOS", set())
+    monkeypatch.setattr(capas, "_AVISADOS", set())
     with TestClient(app) as cliente:
         caplog.set_level("WARNING")
         for _ in range(3):

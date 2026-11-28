@@ -353,7 +353,8 @@ def nombres_canonicos() -> set[str]:
 def _es_contrato_recien_sembrado(contrato) -> bool:
     """¿Es el contrato que el motor siembra solo al arrancar, y nada más?
 
-    `main.py:115` crea uno con el texto por defecto cada vez que arranca y no
+    `_sembrar_contratos_default` (`app/arranque/semillas.py`; antes vivía en
+    `main.py`) crea uno con el texto por defecto cada vez que arranca y no
     encuentra ese nombre — y el motor arranca cada cinco minutos. Ese es un
     cascarón: no tiene el PDF del contrato ni los metadatos que carga el
     coordinador. Si al unificar aparece uno así en el destino, no es «los dos
