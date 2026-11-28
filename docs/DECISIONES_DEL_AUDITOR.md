@@ -2824,6 +2824,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   Esto lo propuso Claude el 25-11-2026 sobre las causales ya aprobadas; falta
   que Yesid lo confirme.
+
+  **28-11-2026, con la `Liquidacion_23274873.pdf`** (factura HUS0000571097),
+  Yesid escogió el código de cinco causales que no estaban en la lista:
+  - la terapia ocupacional que AXA no reconoce «en simultáneo con terapias
+    físicas» → CL5701. Escogió «CL5701»; Claude le recomendaba FA5702;
+  - la unidad de glóbulos rojos leucorreducidos «no pertinente… Se reconoce
+    30104» → CL5701 («CL5701 (Recomendado)»);
+  - el MVC de la aplicación de glóbulos rojos, cobrada dos veces y pagada una →
+    TA5701 («TA5701 (Recomendado)»);
+  - el doppler que «hace parte de derechos de sala para colocación de catéter»
+    → FA0502 («FA0502 (Recomendado)»);
+  - el Coombs indirecto «sin hallazgos en RAI que soporte su realización» →
+    SO0801 («SO0801 (Recomendado)»: falta el soporte, no es pertinencia).
+
+  *Lo propuso Claude ese día* (falta que Yesid lo confirme). Son las mismas
+  causales aprobadas, con otras palabras:
+  - «no se reconoce cod 13766, hace parte integral de 13581», en la cirugía y
+    en sus honorarios, sala y materiales por grupo → FA5802, lo incluido en la
+    cirugía principal;
+  - cuatro laboratorios «sin indicación clínica relacionada con el AT» →
+    CL0801, laboratorios no pertinentes. Si él prefiere tomarlo como cobertura
+    (CO0801, «sin relación con el accidente»), se cambia.
+
+  Cuando AXA nombra el renglón por su código y no dice qué es, el bot lo saca
+  del capítulo del manual SOAT de ese código: 19 laboratorio, 21 imágenes, 31
+  ecografía y doppler, 30 banco de sangre. TA5701 se usa solo para la sangre: el
+  MVC de una terapia sigue sin código hasta que él lo diga. *(28-11-2026 ·
+  chat, cinco preguntas sobre la HUS0000571097 → las respuestas de arriba)*
 - **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
   total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
   un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
@@ -9103,6 +9131,13 @@ aquí y pasa a su frente.
   del cirujano ($980.500), así que la cuenta sí tiene la cirugía entera en el
   código del procedimiento. *(19-10-2026 · `errorres_axa.xlsx`,
   `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
+
+  *28-11-2026 (lo propuso Claude):* cuando AXA liquida un renglón con otro
+  código, el que va es el que se cobró. Por ejemplo, «no se reconoce cod 30105…
+  se reconoce 30104», y en la tabla pone el 30104. La cuenta tiene el 30105: es
+  el 911107 del DGH (glóbulos rojos leucorreducidos, 2 × $591.800) en la
+  homologación oficial. Ese renglón va a REVISAR. Lo confirma el cargue de la
+  HUS0000571097. *(`bitacora/2026-11-28_1617_axa-23274873-el-renglon-partido-y-cinco-causales-nuevas.md`)*
 - **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
   devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
   todos en medicamentos y materiales. DGH no mide contra lo facturado sino
