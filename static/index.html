@@ -3459,6 +3459,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
 <!-- 29-10-2026: el calendario de las mesas, dentro de «Conciliación». -->
 <link rel="stylesheet" href="/static/conciliacion-calendario.css">
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta»; lo arma
+     tools/temas_de_color.py. Las festividades van encima (MP-12). -->
+<link rel="stylesheet" href="/static/temas-color.css">
 <!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
@@ -3471,6 +3474,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
 <!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
 <script src="/static/glosin.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
@@ -5708,6 +5712,16 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="off">✕ Desactivar tema</option>
               </select>
             </div>
+            <!-- 28-11-2026 (PN-88): los temas de color. Yesid: «implement al menos 15 temas
+                 aparte de los de festividades». Los pinta pintarTemasColor() con la lista de
+                 static/temas-color.js; las festividades se ponen encima, como siempre. -->
+            <h3 style="margin-top:1rem">🎨 Tema <span>de colores</span></h3>
+            <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem">
+              Cambia el fondo, las tarjetas, los botones y la barra de arriba. Los colores
+              que avisan (verde listo, ámbar vence, rojo vencido) son los mismos en todos.
+              Queda guardado en este navegador y no cambia el de nadie más.
+            </p>
+            <div id="selector-tema-color" class="tc-muestras" role="group" aria-label="Tema de colores"></div>
             <hr style="border:none;border-top:1px solid var(--border);margin:.8rem 0"/>
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem">
               <input type="checkbox" id="toggle-sonidos" onchange="toggleSonidos(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
@@ -10622,6 +10636,28 @@ function pintarToggleGlosin(){
   if(g && window.Glosin) g.checked = !Glosin.escondido();
 }
 window.addEventListener('storage', function(e){ if(e.key === 'hus_glosin_escondido') pintarToggleGlosin(); });
+// 28-11-2026 (PN-88): el selector de los temas de color en «Mi cuenta». Cada muestra
+// lleva la cabecera, el botón y el fondo del tema; el escogido queda marcado.
+function pintarTemasColor(){
+  var caja = document.getElementById('selector-tema-color');
+  if(!caja || !window.TemasColor) return;
+  var actual = TemasColor.actual();
+  var opciones = [{id:'', nombre:'El de siempre (SINAC)', cabecera:'#0B3D91', boton:'#1565C0', fondo:'#F8FAFC'}].concat(TemasColor.lista);
+  caja.innerHTML = opciones.map(function(t){
+    var franja = 'background:linear-gradient(90deg,' + t.cabecera + ' 0 38%,' + t.boton + ' 38% 70%,' + t.fondo + ' 70% 100%)';
+    return '<button type="button" class="tc-muestra" aria-pressed="' + (t.id === actual ? 'true' : 'false') + '"' +
+      ' onclick="elegirTemaColor(\'' + escHtml(t.id) + '\')"><span class="tc-franja" style="' + franja + '"></span>' +
+      '<span>' + escHtml(t.nombre) + '</span></button>';
+  }).join('');
+}
+function elegirTemaColor(id){
+  if(!window.TemasColor) return;
+  TemasColor.poner(id);
+  pintarTemasColor();
+  var t = TemasColor.lista.filter(function(x){ return x.id === id; })[0];
+  toast('Tema de colores', t ? 'Quedó «' + t.nombre + '» en este navegador.' : 'Volvió el de siempre.', 'success');
+}
+window.addEventListener('tema-color', pintarTemasColor);
 function toggleGlosin(activado){
   if(!window.Glosin) return;
   if(activado){
@@ -10908,7 +10944,7 @@ function tab(btn,id){
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); }
   // 12-11-2026: «Mi cuenta», lo que es de cada persona.
-  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); }
+  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); pintarTemasColor(); }
   if(id==='conciliacion'){
     mesaListar();
     // PN-48 (19-11-2026): desde la ficha de una glosa llega con su entidad.
