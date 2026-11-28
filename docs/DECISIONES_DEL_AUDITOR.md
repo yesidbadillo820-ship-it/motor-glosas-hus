@@ -9224,6 +9224,17 @@ aquí y pasa a su frente.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf` · decide Yesid)*
+- **P-266 · El renglón de OBJECIONES con un valor que no es un número, ¿también se
+  aclara antes de subir?** PN-59 dice que los renglones negativos o en $0 se aclaran
+  con la entidad antes de subir el archivo, y la pantalla los lista. Un renglón cuyo
+  valor no se deja leer como número («abc», un texto pegado) se quedaba por fuera de
+  esa lista, callado. *Mientras tanto:* sigue por fuera, como antes, pero el registro
+  lo dice: «[OBJECIONES] Factura X: el valor «…» no es un número».
+  - *Lo propuso Claude (falta que lo confirme):* que entre en la lista «por aclarar»,
+    como los de $0, porque tampoco se puede subir sin saber qué es.
+
+  *(28-11-2026 · los errores callados de la lista de la guardia ·
+  `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
 
 ### Dispensario / SIMED
 
