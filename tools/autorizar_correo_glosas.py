@@ -198,7 +198,7 @@ def guardar(salida: Path, datos: dict) -> None:
     try:
         os.chmod(temporal, 0o600)
     except OSError:
-        pass
+        pass  # adorno: en Windows el permiso 600 no aplica; la autorización se guarda igual
     os.replace(temporal, salida)
 
 

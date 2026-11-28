@@ -83,7 +83,7 @@ def carpetas_de_facturas(raiz: Path) -> dict[str, Path]:
         try:
             with os.scandir(carpeta) as it:
                 entradas = list(it)
-        except OSError:
+        except OSError:  # adorno: una carpeta que no se deja leer se salta; el faltante se ve después en «revisar», factura por factura
             # Carpeta que desapareció, sin permiso o unidad caída: se salta.
             # El faltante se ve después en `revisar`, factura por factura.
             continue
@@ -92,7 +92,7 @@ def carpetas_de_facturas(raiz: Path) -> dict[str, Path]:
                 if not entrada.is_dir(follow_symlinks=False):
                     continue
             except OSError:
-                continue
+                continue  # adorno: una entrada que no se deja mirar se salta; el faltante se ve después en «revisar», factura por factura
             if RE_FACTURA.match(entrada.name):
                 encontradas.setdefault(normalizar(entrada.name), Path(entrada.path))
                 continue
@@ -108,7 +108,7 @@ def leer_lista(ruta: Path) -> list[str]:
             texto = ruta.read_text(encoding=enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «No pude leer la lista»
     else:
         raise RuntimeError(f"No pude leer la lista: {ruta}")
     for trozo in re.findall(r"HUS\d+", texto, re.IGNORECASE):
@@ -130,7 +130,7 @@ def leer_indice(ruta: Path) -> dict[str, Path]:
             texto = ruta.read_text(encoding=enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «No pude leer el índice»
     else:
         raise RuntimeError(f"No pude leer el índice: {ruta}")
     mapa: dict[str, Path] = {}

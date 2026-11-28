@@ -907,7 +907,7 @@ def cargar_json_tolerante(ruta: Path):
             with ruta.open(encoding=enc) as fh:
                 return json.load(fh)
         except (UnicodeDecodeError, json.JSONDecodeError):
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, devuelve None y el informe lo marca ERROR
         except OSError:
             return None
     return None

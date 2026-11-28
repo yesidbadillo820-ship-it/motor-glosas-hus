@@ -414,7 +414,7 @@ def subir_pendientes(pendientes: list[tuple[Path, str]]) -> dict:
         try:
             tam = ruta.stat().st_size
         except OSError:
-            continue
+            continue  # adorno: un archivo que se borró entre la lista y la subida se salta; si vuelve, la próxima pasada lo ve pendiente
         # Si agregar este archivo excede el batch, primero envío el actual
         if batch and (
             len(batch) >= MAX_ARCHIVOS_POR_BATCH or bytes_batch + tam > MAX_BYTES_POR_BATCH

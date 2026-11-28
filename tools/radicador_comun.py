@@ -178,7 +178,7 @@ class ColaMotor:
         try:
             self._c.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar la conexión con el motor al final; lo de cada fila ya se dijo arriba
 
 
 # ─── Engancharse al Chrome del auditor (CDP) ────────────────────────────

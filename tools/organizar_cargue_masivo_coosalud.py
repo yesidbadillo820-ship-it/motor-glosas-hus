@@ -243,8 +243,13 @@ def organizar_zip(
                     if fecha is not None:
                         try:
                             os.utime(destino_file, (fecha, fecha))
-                        except OSError:
-                            pass
+                        except OSError as e:
+                            # Antes se callaba (28-11-2026): ese archivo queda con la
+                            # fecha de hoy, y si es una base DGH parecerá la más nueva.
+                            logger.warning(
+                                f"  {nombre}: no pude ponerle la fecha que trae el ZIP"
+                                f" ({e}); queda con la de hoy."
+                            )
                     estado = "COPIADO"
 
                 if categoria == CARPETA_SIN_CLASIFICAR:

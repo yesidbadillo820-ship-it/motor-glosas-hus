@@ -1155,7 +1155,7 @@ def _commit_de_la_carpeta_git(repo: Path) -> str:
                 if linea.endswith(" " + ref):
                     return linea.split()[0]
     except (OSError, IndexError):
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin el commit; la prueba no cambia
     return ""
 
 

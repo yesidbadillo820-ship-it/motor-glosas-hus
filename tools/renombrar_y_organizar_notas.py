@@ -66,21 +66,21 @@ def _cargar_backend() -> str:
         _BACKEND = "pdfplumber"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: se prueba el lector siguiente; si no hay ninguno, abajo se dice cuál instalar
     try:
         from pypdf import PdfReader  # noqa: F401
 
         _BACKEND = "pypdf"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: se prueba el lector siguiente; si no hay ninguno, abajo se dice cuál instalar
     try:
         from PyPDF2 import PdfReader  # noqa: F401
 
         _BACKEND = "pypdf2"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: no hay ningún lector de PDF: abajo se dice cuál instalar
     sys.stderr.write(
         "ERROR: necesitás pdfplumber, pypdf o PyPDF2.\nInstalá con: py -m pip install pdfplumber\n"
     )

@@ -1336,7 +1336,7 @@ def _fecha(texto: str) -> dt.date:
         try:
             return dt.datetime.strptime(texto, formato).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice «fecha no entendida»
     raise argparse.ArgumentTypeError(f"fecha no entendida: {texto} (use 14/09/2026)")
 
 
