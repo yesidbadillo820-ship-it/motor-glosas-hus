@@ -11443,6 +11443,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Mientras tanto:* la ventana las muestra con su casilla, se pueden desmarcar, y el
   envío de verdad pide confirmar que se revisaron.
   *(27-11-2026 · lo vio Claude en la ficha · decide Yesid)*
+- **P-267 · Las copias viejas de la caja de conceptos, ¿se ocultan sin volver a
+  analizar?** Antes del 23-11, cada «Analizar» con un concepto escogido en la caja
+  «Conceptos vinculados a esta factura» creaba una glosa aparte de la glosa del libro
+  (PN-82). Desde ese día se ocultan cuando se vuelve a analizar su concepto, pero la que
+  nadie vuelve a analizar sigue contando doble en la plata en juego y en
+  «Vencimientos». La herramienta de PN-62 no las ve, porque no traen el número del
+  concepto. `tools/copias_de_la_caja_de_conceptos.py` las cuenta, solo leyendo, y dice
+  de cada una qué le pasaría con las reglas de hoy: se oculta, es gemela, o no se sabe
+  de cuál concepto es.
+  - *Lo propuso Claude (falta que lo confirme):* ocultar de una vez, sin volver a
+    analizar, solo las que la herramienta marca «Se oculta» (las mismas reglas de
+    PN-82: misma factura, mismo código, misma vuelta y mismo valor, y un solo concepto
+    así), con su nota en «Auditoría» y con `--deshacer`, como PN-62. Las gemelas y las
+    demás se quedan a la vista hasta que se analicen.
+  - *Mientras tanto:* nada cambia; se ocultan, como hoy, al volver a analizar su
+    concepto. Primero hay que correr la herramienta en el PC y mirar la lista.
+  *(28-11-2026 · pendiente de la bitácora del 23-11, 16:30 · lo propuso Claude · decide
+  Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
