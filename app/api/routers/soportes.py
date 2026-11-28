@@ -21,6 +21,7 @@ al servidor de radicación. El índice lee las dos carpetas.
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from pathlib import Path
@@ -133,8 +134,11 @@ def soportes_de_factura(
             ),
             ip=ip,
         )
-    except Exception:
-        pass  # nunca tumbar la respuesta por fallo de audit
+    except Exception as e_aud:  # nunca tumbar la respuesta por fallo de audit
+        # Antes se callaba (28-11-2026): quién abrió los soportes quedaba sin registro.
+        logging.getLogger("motor_glosas.soportes").warning(
+            f"[AUDITORIA] No quedó el registro de la consulta de soportes: {e_aud}"
+        )
 
     # Si el índice se está construyendo, la pantalla tiene que poder decirlo:
     # «no encontré nada» y «todavía no he terminado de mirar» son cosas muy
@@ -197,7 +201,9 @@ def descargar_soporte(
         try:
             if indexer.stats().get("construyendo"):
                 detalle += " El índice se está reconstruyendo: intente de nuevo en un momento."
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: solo agrega una pista al mensaje del 404; sin ella, el 404 sale igual
             pass
         raise HTTPException(404, detalle)
 
@@ -225,8 +231,11 @@ def descargar_soporte(
             detalle=f"factura={factura[:50]} archivo={nombre[:120]}",
             ip=ip,
         )
-    except Exception:
-        pass  # nunca tumbar la respuesta por fallo de audit
+    except Exception as e_aud:  # nunca tumbar la respuesta por fallo de audit
+        # Antes se callaba (28-11-2026): quién abrió los soportes quedaba sin registro.
+        logging.getLogger("motor_glosas.soportes").warning(
+            f"[AUDITORIA] No quedó el registro de la consulta de soportes: {e_aud}"
+        )
 
     sufijo = ruta.suffix.lower()
     media = {

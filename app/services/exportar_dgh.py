@@ -281,8 +281,12 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
             from app.services.glosa_service import TEXTO_RATIFICADA
 
             return TEXTO_RATIFICADA
-        except Exception:
-            pass
+        except Exception as e_fijo:
+            # Antes se callaba (28-11-2026): a DGH iba el escrito convertido, sin decirlo.
+            logger.warning(
+                f"[DGH] Glosa {getattr(glosa, 'id', '?')}: no pude usar el texto fijo de "
+                f"ratificada ({e_fijo}); va el escrito convertido."
+            )
     if "texto_fijo/extemporanea" in modelo:
         try:
             from app.services.glosa_service import generar_texto_extemporanea
@@ -291,8 +295,12 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
             if dias <= 0:
                 dias = 21
             return generar_texto_extemporanea(dias)
-        except Exception:
-            pass
+        except Exception as e_fijo:
+            # Antes se callaba (28-11-2026).
+            logger.warning(
+                f"[DGH] Glosa {getattr(glosa, 'id', '?')}: no pude usar el texto fijo de "
+                f"extemporánea ({e_fijo}); va el escrito convertido."
+            )
 
     # Caso general: HTML → texto + quitar emojis + quitar headers de debug.
     # 13-10-2026: primero se quitan los recuadros que son para el auditor, como

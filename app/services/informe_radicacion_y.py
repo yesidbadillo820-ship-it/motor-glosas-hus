@@ -671,7 +671,9 @@ def listar_carpetas(
                     try:
                         if d.is_file() and not es_del_sistema(d.name):
                             filas.append(Archivo(d.path, d.name, d.stat().st_size))
-                    except OSError:
+                    except (
+                        OSError
+                    ):  # adorno: un archivo que no se deja mirar se salta; se listan los demás
                         continue
             return carpeta, filas
         except OSError as e:
@@ -986,8 +988,10 @@ def carpeta_notificaciones() -> str:
                 valor = linea.strip().strip('"')
                 if valor and not valor.startswith("#"):
                     return valor
-    except OSError:
-        pass
+    except OSError as e:
+        # Antes se callaba (28-11-2026): se usaba la carpeta de siempre sin decir que la
+        # configurada no se pudo leer.
+        logger.warning(f"[INFORME-Y] No pude leer {ruta}: uso la carpeta de siempre ({e})")
     return os.getenv("NOTIFICACIONES_GLOSAS_ROOT") or CARPETA_NOTIFICACIONES
 
 
@@ -3471,7 +3475,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         if tmp.exists():
             try:
                 tmp.unlink()
-            except OSError:
+            except OSError:  # adorno: borrar el temporal es limpieza; el informe ya quedó guardado
                 pass
 
 
@@ -3551,7 +3555,7 @@ def _informes_por_fecha() -> list[tuple[float, Path]]:
     for p in carpeta.glob("INFORME_RADICACION_Y_*.xlsx"):
         try:
             salida.append((p.stat().st_mtime, p))
-        except OSError:
+        except OSError:  # adorno: un informe que no se deja mirar se salta de la lista
             continue
     return sorted(salida)
 

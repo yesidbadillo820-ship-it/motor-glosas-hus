@@ -1318,7 +1318,7 @@ class SoportesIndexer:
                     import os as _os
 
                     ruta_carpeta = _os.path.dirname(e.ruta)
-                except Exception:
+                except Exception:  # adorno: si no sale la carpeta, queda la ruta del archivo, que también sirve para abrirla
                     pass
                 out[fac] = {
                     "factura": fac,
