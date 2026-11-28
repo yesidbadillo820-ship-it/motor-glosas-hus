@@ -7424,6 +7424,35 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
   `app/services/gi_del_dia.py` · `envio_de_la_respuesta.enviar_el_paquete` ·
   `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`)*
+- **PN-88 · DAN azul noche, con los ojos ámbar, y 15 temas o más aparte de los de
+  festividades.** Yesid, el 28-11-2026, después de ver DAN de hoy y el boceto azul noche
+  (P-265): «Seguimos con dan noche azul hojos ámbar, implement al menos 15 temas aparte
+  de los de festividades», y «Hazlo todo ya mismo y todo en un solo PR». Resuelve
+  P-265, y cambia los colores de PN-68 (verde y azul del logo).
+  - → *Sin preguntar:*
+    - DAN es el del boceto azul noche, con los ojos ámbar (`static/glosin.js`): casco
+      blanco, visor negro, el azul noche en el cuerpo. La forma, los seis estados y
+      el gorro de Navidad siguen (PN-83);
+    - hay 15 temas de color o más, aparte de los de festividades.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - los 17 que quedaron (16 de color y uno de alto contraste) y sus nombres:
+      Azul noche, Océano, Turquesa, Pino, Cielo, Cobalto, Índigo, Lavanda, Uva,
+      Orquídea, Rosa, Café de Santander, Arena, Grafito, Pizarra, Acero y Alto
+      contraste;
+    - cambian el fondo, las tarjetas, la letra, los botones, los enlaces y la barra
+      de arriba; los colores que avisan (verde listo, ámbar vence, rojo vencido) no
+      cambian con ningún tema, y ningún tema usa de acento el rojo, el ámbar ni el
+      verde de los estados;
+    - cada color sale de una cuenta que asegura que la letra se lea (4,5 a 1 o más),
+      en claro y en oscuro (`tools/temas_de_color.py`);
+    - se escoge en «Mi cuenta», debajo del tema de temporada, y queda guardado en ese
+      navegador, como el modo oscuro; las festividades se ponen encima (MP-12);
+    - los fondos de foto de la galería que mandó no entraron: con tablas de cifras se
+      leen peor.
+
+  *(28-11-2026 · chat de ese día · `static/glosin.js` · `tools/temas_de_color.py` ·
+  `static/temas-color.css` y `.js` ·
+  `bitacora/2026-11-28_0754_pendientes-del-28-11-si-quedo-en-la-ventana-errores-callados.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9224,6 +9253,17 @@ aquí y pasa a su frente.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf` · decide Yesid)*
+- **P-266 · El renglón de OBJECIONES con un valor que no es un número, ¿también se
+  aclara antes de subir?** PN-59 dice que los renglones negativos o en $0 se aclaran
+  con la entidad antes de subir el archivo, y la pantalla los lista. Un renglón cuyo
+  valor no se deja leer como número («abc», un texto pegado) se quedaba por fuera de
+  esa lista, callado. *Mientras tanto:* sigue por fuera, como antes, pero el registro
+  lo dice: «[OBJECIONES] Factura X: el valor «…» no es un número».
+  - *Lo propuso Claude (falta que lo confirme):* que entre en la lista «por aclarar»,
+    como los de $0, porque tampoco se puede subir sin saber qué es.
+
+  *(28-11-2026 · los errores callados de la lista de la guardia ·
+  `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
 
 ### Dispensario / SIMED
 
@@ -12573,7 +12613,8 @@ Claude; nada está aprobado.
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
   → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
 
-- **P-265 · DAN azul noche y los temas del motor.** Yesid, el 27-11-2026, mandó dos
+- **P-265 · DAN azul noche y los temas del motor.** *Resuelta el 28-11-2026: PN-88 (DAN
+  azul noche con los ojos ámbar y 15 temas o más).* Yesid, el 27-11-2026, mandó dos
   imágenes: una galería de temas de otro programa (claro, oscuro, fondos de paisaje y
   degradados) y un robot de juguete blanco. Sus palabras:
   - «se podria implementar meter estilos de temas asi? y vamos a mejorar a DAN»;

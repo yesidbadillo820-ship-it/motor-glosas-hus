@@ -315,6 +315,31 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
     def _id(factura):
         return db.query(GlosaRecord).filter_by(factura=factura).order_by(GlosaRecord.id).first().id
 
+    # 28-11-2026 (G-63): dos de FOMAG que el robot dejó dudosas (envió y Horus no
+    # confirmó). La ventana trae «Sí quedó» y «No quedó», para no tener que ir a
+    # «Radicar respuestas»: una se resuelve con cada botón.
+    from app.models.db import RadicacionEpsRecord
+
+    for _f in ("HUS0000970005", "HUS0000970006"):
+        _glosa(_f, "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA", dictamen=_escrito)
+    db.commit()
+    for _f in ("HUS0000970005", "HUS0000970006"):
+        db.add(
+            RadicacionEpsRecord(
+                glosa_id=_id(_f),
+                clave_idempotencia=f"prueba-dudosa-{_f}",
+                eps="FOMAG",
+                portal="FOMAG",
+                estado="VERIFICAR_MANUAL",
+                intentos=1,
+                ultimo_error=(
+                    "Se envió y no se pudo confirmar: Horus no dijo «Respuesta guardada "
+                    "con éxito» después del ✓."
+                ),
+            )
+        )
+    db.commit()
+
     (CARPETA / "canales.json").write_text(
         json.dumps(
             {
@@ -322,6 +347,8 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
                 "seguros": _id("HUS0000970002"),
                 "proteger": _id("HUS0000970003"),
                 "fomag_borrador": _id("HUS0000970004"),
+                "dudosa_no": _id("HUS0000970005"),
+                "dudosa_si": _id("HUS0000970006"),
                 "sanitas": _id("HUS0000920001"),
             }
         ),

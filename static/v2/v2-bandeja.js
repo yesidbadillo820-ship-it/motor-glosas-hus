@@ -1677,6 +1677,16 @@
       '<p class="v2-tenue">El ensayo llena el formulario y sale sin guardar, con el pantallazo: si es la primera vez, hágalo antes. ' +
       'Corre en el PC del HUS que tenga abierto el agente de bots (AGENTE_BOTS.cmd).' + (robot.persona ? ' ' + esc(robot.persona) : '') + '</p>' +
       '<p class="fx-robot-estado" data-robot="estado" aria-live="polite">' + esc(comoVaElRobot(robot.como_va)) + '</p>' +
+      // G-63 (28-11-2026): la que el robot dejó dudosa se resuelve aquí mismo, sin ir a
+      // «Radicar respuestas»: la misma ruta y las mismas reglas de esa pantalla.
+      '<div class="fx-aviso-motivo fx-dudosa" data-robot="dudosa"' + (esDudosa(robot.como_va) ? '' : ' hidden') + '>' +
+      '<p>Mírela en el portal y diga aquí qué pasó. Hasta que lo diga, nadie la vuelve a mandar: así no se radica dos veces.</p>' +
+      '<label class="v2-campo">N° de radicado que muestra el portal<input name="radicado_dudosa" maxlength="120" autocomplete="off"/></label>' +
+      '<p class="v2-tenue">Si no lo tiene a la vista, puede dejarlo vacío: queda «verificado a mano», con su nombre y la hora.</p>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-primary" data-robot="si-quedo">✔ Sí quedó</button>' +
+      '<button type="button" class="btn-secondary" data-robot="no-quedo">✖ No quedó</button>' +
+      '</div></div>' +
       '</fieldset>' +
       '<details class="fx-a-mano"><summary>¿La radicó usted a mano en el portal?</summary>' +
       '<label class="v2-campo">N° de radicado del portal<input name="numero" maxlength="50" autocomplete="off"/></label>' +
@@ -1699,7 +1709,13 @@
       return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '). Quedó con el ' + cv.numero_radicado +
         (cv.carpeta ? '. ' + cv.carpeta.detalle : '.');
     }
-    if (!c) return '';
+    if (!c) {
+      // Sin corrida de esta ventana (la dejó dudosa el robot de «Radicar respuestas», o la
+      // devolvió a la cola una persona): el libro dice lo que pasa.
+      if (esDudosa(cv)) return textoDudosa(l);
+      if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
+      return '';
+    }
     var sinPc = cv.hay_un_pc ? '' : ' ⚠️ Ningún PC con el agente de bots está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS (sesión normal, sin administrador).';
     if (c.estado === 'PENDIENTE') return '⏳ En cola, esperando al PC del robot.' + sinPc;
     if (c.estado === 'RECLAMADO') {
@@ -1711,13 +1727,25 @@
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
     if (l && l.estado === 'HUMANO_REQUERIDO') return '✋ La tiene que radicar una persona: ' + (l.ultimo_error || 'el portal no dejó al robot') + '.';
-    if (l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR')) {
-      // 27-11-2026, el piloto de la HUS0000580849: la ventana no decía qué vio el robot.
-      return '⚠️ No se sabe si quedó: mírela en el portal y resuélvala en «Radicar respuestas» (dudosas). No la vuelva a mandar.' +
-        (l.ultimo_error ? ' Lo que vio el robot: ' + l.ultimo_error : '');
-    }
+    if (l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR')) return textoDudosa(l);
     if (l && l.estado === 'RADICADA') return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + ').';
+    // «No quedó» (G-63): volvió a la cola, y el libro dice por qué.
+    if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
     return 'El robot terminó sin radicarla' + (c.error ? ': ' + c.error : '') + '.';
+  }
+
+  // 27-11-2026, el piloto de la HUS0000580849: la ventana no decía qué vio el robot. Desde
+  // el 28-11 (G-63) se resuelve aquí abajo, con «Sí quedó» o «No quedó».
+  function textoDudosa(l) {
+    return '⚠️ No se sabe si quedó: mírela en el portal y diga aquí abajo si quedó. No la vuelva a mandar.' +
+      (l.ultimo_error ? ' Lo que vio el robot: ' + l.ultimo_error : '');
+  }
+
+  // ¿El robot dejó la factura dudosa y ya no hay nada que esperar de él? Mientras el robot
+  // sigue en el portal (oprimió guardar y espera el aviso), todavía no se pregunta.
+  function esDudosa(cv) {
+    var l = cv && cv.libro;
+    return !!(l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR') && elRobotTermino(cv));
   }
 
   // ¿Ya no hay nada que esperar del robot?
@@ -1735,8 +1763,13 @@
     var err = form.querySelector('.v2-error[role="alert"]');
     var reloj = null;
     var radicadaAlAbrir = !!(robot.como_va && robot.como_va.radicada);
+    var ultimo = robot.como_va;
+    var dudosa = form.querySelector('[data-robot="dudosa"]');
+    var porUnaPersona = false;
     var pintar = function (cv) {
+      ultimo = cv;
       estado.textContent = comoVaElRobot(cv);
+      if (dudosa) dudosa.hidden = !esDudosa(cv);
     };
     // «Radicar» se queda apagado mientras falte marcarla respondida.
     var soltar = function () {
@@ -1780,7 +1813,8 @@
           pintar(cv);
           if (cv && cv.radicada && !radicadaAlAbrir) {
             radicadaAlAbrir = true;
-            if (window.Glosin) Glosin.celebrar('¡El robot la radicó!');
+            // «Sí quedó» (G-63): la verificó una persona, no la radicó el robot.
+            if (window.Glosin) Glosin.celebrar(porUnaPersona ? '¡Quedó radicada!' : '¡El robot la radicó!');
             V2.aviso(comoVaElRobot(cv), 'ok', 16000);
             recargar(cont, f);
             return;
@@ -1828,6 +1862,43 @@
           });
       };
     });
+    // G-63 (28-11-2026): «Sí quedó» y «No quedó», con la ruta de «Radicar respuestas»
+    // (/radicacion/{id}/verificar): la única salida de una dudosa es que una persona mire
+    // el portal. Si el robot iba con un GI de esta ventana, «Sí quedó» la deja radicada
+    // con ese GI y arma su carpeta (`al_confirmar_el_portal`).
+    if (dudosa) {
+      var campo = dudosa.querySelector('input[name="radicado_dudosa"]');
+      campo.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') e.preventDefault(); // Enter aquí no envía la ventana entera
+      });
+      dudosa.querySelectorAll('[data-robot="si-quedo"], [data-robot="no-quedo"]').forEach(function (b) {
+        b.onclick = function () {
+          var l = ultimo && ultimo.libro;
+          if (!l) return;
+          err.classList.add('oculto');
+          var quedo = b.getAttribute('data-robot') === 'si-quedo';
+          var numero = quedo ? campo.value.trim() : '';
+          var pregunta = quedo
+            ? 'Usted miró el portal y la respuesta SÍ está allá' + (numero ? ', con el radicado ' + numero : '') + '.\n\n' +
+              (numero ? '' : 'Sin número queda «verificado a mano», con su nombre y la hora.\n\n') + '¿Confirma?'
+            : 'Usted miró el portal y la respuesta NO está. Vuelve a la cola para que el robot la intente otra vez.\n\n¿Confirma?';
+          if (!window.confirm(pregunta)) return;
+          b.disabled = true;
+          api('/radicacion/' + l.id + '/verificar', { method: 'POST', body: { quedo_radicada: quedo, radicado_numero: numero } })
+            .then(function () {
+              b.disabled = false;
+              porUnaPersona = quedo;
+              V2.aviso(quedo ? 'Quedó como radicada en la entidad.' : 'Volvió a la cola para intentarlo otra vez.', 'ok', 9000);
+              mirar();
+            })
+            .catch(function (ex) {
+              b.disabled = false;
+              err.textContent = (ex && ex.message) || String(ex);
+              err.classList.remove('oculto');
+            });
+        };
+      });
+    }
     // Si ya había una corrida andando (la ventana se cerró y se volvió a abrir), sigue.
     if (!elRobotTermino(robot.como_va)) {
       botones.forEach(function (b) {

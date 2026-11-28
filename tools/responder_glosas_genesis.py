@@ -492,7 +492,9 @@ def ruta_que_abre(ruta: Path) -> Path:
         try:
             with open(c, "rb"):
                 pass
-        except OSError:
+        except (
+            OSError
+        ):  # adorno: se prueba la ruta siguiente; si ninguna abre, abajo se dice «no abre»
             continue
         if c != str(ruta):
             print(f"{ruta} no abrió; uso {c}", flush=True)
@@ -719,7 +721,7 @@ def contestar_ventanas(page: Any, mensajes: list[str]) -> bool:
             if not botones.count():
                 continue
             botones.first.click(timeout=5000)
-        except Exception:  # noqa: BLE001 — una ventana que se cerró sola no tumba nada
+        except Exception:  # noqa: BLE001  # adorno: una ventana que se cerró sola no tumba nada; la siguiente se mira igual
             continue
         contesto = True
         if nota not in mensajes:

@@ -106,7 +106,7 @@ def _a_fecha(texto: Any) -> Optional[datetime]:
     for formato in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
         try:
             return datetime.strptime(crudo[: len(formato) + 4], formato)
-        except ValueError:
+        except ValueError:  # adorno: se prueba el formato de fecha siguiente
             continue
     try:
         return datetime.fromisoformat(crudo)
@@ -127,7 +127,7 @@ def _texto_de(ruta: Path) -> tuple[str, str]:
     for codificacion in ("utf-8-sig", "utf-8", "latin-1"):
         try:
             return crudo.decode(codificacion), ""
-        except UnicodeDecodeError:
+        except UnicodeDecodeError:  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «no se pudo interpretar»
             continue
     return "", f"{ruta.name} no se pudo interpretar"
 
@@ -230,7 +230,7 @@ def _archivos_en(carpeta: Path, patron: re.Pattern) -> list[Path]:
             hallados += [
                 h for h in sorted(destino.iterdir()) if h.is_file() and patron.match(h.name)
             ]
-        except OSError:
+        except OSError:  # adorno: una carpeta que no se deja leer se salta; si no se halla nada, quien llama lo dice
             continue
     return hallados
 

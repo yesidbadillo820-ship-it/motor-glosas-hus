@@ -15,6 +15,7 @@ Endpoints:
 """
 
 from __future__ import annotations
+import logging
 import csv
 import io
 import json
@@ -275,8 +276,11 @@ async def import_csv(
             tabla="rutas_factura",
             detalle=f"insertadas={insertadas} actualizadas={actualizadas} invalidas={invalidas}",
         )
-    except Exception:
-        pass
+    except Exception as e_aud:
+        # Antes se callaba (28-11-2026).
+        logging.getLogger("motor_glosas.rutas_factura").warning(
+            f"[AUDITORIA] Se importaron las rutas, pero no quedó el registro en «Auditoría»: {e_aud}"
+        )
 
     return {
         "ok": True,

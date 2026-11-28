@@ -134,7 +134,8 @@ def cabecera_de_la_factura(ruta: str | Path, tope: int = _TOPE_XML) -> dict:
         try:
             salida["valor"] = float(m.group(1).replace(",", ""))
         except ValueError:
-            pass
+            # Antes se callaba (28-11-2026): la factura salía sin total y nadie sabía por qué.
+            logger.warning(f"[NET22] {Path(ruta).name}: el total «{m.group(1)}» no es un número")
     return salida
 
 
@@ -208,7 +209,9 @@ def carpetas_pdf(raiz: str, mes: str) -> Optional[dict[str, str]]:
                             m = _RE_CARPETA_FACTURA.match(e.name)
                             if m and e.is_dir(follow_symlinks=False):
                                 salida[m.group(1)] = d.name
-                except OSError:
+                except (
+                    OSError
+                ):  # adorno: una carpeta que no se deja leer se salta; se miran las demás
                     continue
     except OSError:
         return None

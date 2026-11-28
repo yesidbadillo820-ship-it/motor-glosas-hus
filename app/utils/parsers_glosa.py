@@ -756,7 +756,9 @@ def extraer_aceptacion_ips(texto: str, valor_objetado: float = 0.0) -> float:
             continue
         try:
             valor = parse_valor_cop(m.group(1))
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: un valor que no se deja leer se salta; se prueba el patrón siguiente
             continue
         if valor > 0 and (valor_objetado <= 0 or valor < valor_objetado):
             return valor

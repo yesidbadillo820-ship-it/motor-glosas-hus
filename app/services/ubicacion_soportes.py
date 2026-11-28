@@ -1047,7 +1047,7 @@ def leer_los_radicados(
         try:
             if indice.stats().get("construyendo"):
                 return _vacio(SE_ESTA_ARMANDO)
-        except Exception:  # noqa: BLE001 — sin estado, se sigue como antes
+        except Exception:  # noqa: BLE001  # adorno: sin el estado del índice se dice «no hay», como antes; no se inventa
             pass
         return _vacio(nombres=[])
 

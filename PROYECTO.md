@@ -24,11 +24,12 @@ documentación: es un tablero de trabajo.
 Lo de esta semana, con su fuente:
 
 **Bloqueado: espera una decisión de Yesid**
-- P-265 · DAN azul noche y los temas del motor (el boceto del 27-11).
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
   direcciones de la ficha de Cartera para el correo de la respuesta.
 - G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
+- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
+  antes de subir, como los de $0 (PN-59).
 - Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
   motor (bitácora del plan del fin de semana, 27-11).
 
@@ -37,11 +38,21 @@ Lo de esta semana, con su fuente:
 - Mirar en el PC, cuando se fusione el plan del fin de semana, que no salgan el aviso de
   la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas viejas.
 
-**Falta hacer, sin bloqueo**
+**Hecho el 28-11, en el PR de la rama `opencode/pendientes-28-11`** (falta fusionarlo)
 - Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
+- 52 errores callados más revisados: los de los robots de la ventana, el estado de las
+  glosas, la plata y lo que se radica.
+- La guía de uso 1.4, en texto y en Word.
+- DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
+
+**Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- Revisar de a poco los 393 errores callados que quedan en la lista de la guardia
-  (`tests/test_calidad/errores_tragados_conocidos.json`); la lista solo baja.
+- Revisar de a poco los 354 errores callados que quedan sin razón escrita (la lista
+  de la guardia, `tests/test_calidad/errores_tragados_conocidos.json`, solo baja). De
+  esos, 253 son de adorno; los de plata (30), radicación (59) y estado (12) que quedan
+  están en `tools/`.
+- Contar en el PC, solo leyendo, cuántas glosas creadas desde la caja de conceptos
+  siguen aparte (bitácora del 23-11, 16:30), antes de ocultarlas.
 - Partir `app/main.py` (F1 del plan del fin de semana, aplazada).
 
 ---

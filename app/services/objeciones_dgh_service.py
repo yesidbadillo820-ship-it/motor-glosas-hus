@@ -49,6 +49,7 @@ y las aplica y comprueba el propio bot: acá solo se recoge el veredicto.
 
 from __future__ import annotations
 
+import logging
 import importlib
 import sys
 import tempfile
@@ -1002,6 +1003,12 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
         try:
             valor = float(r["valor"] or 0)
         except (TypeError, ValueError):
+            # Antes se callaba (28-11-2026). Si también se aclara antes de subir (PN-59),
+            # lo decide Yesid: mientras tanto, se dice.
+            logging.getLogger("motor_glosas.objeciones_dgh").warning(
+                f"[OBJECIONES] Factura {r.get('factura')}: el valor «{r.get('valor')}» no es "
+                "un número; no entra en la lista «por aclarar»."
+            )
             continue
         if valor > 0:
             continue

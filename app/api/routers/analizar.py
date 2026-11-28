@@ -198,7 +198,7 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
         try:
             if indexador.lookup(cand):
                 con_archivos.append(cand)
-        except Exception:  # noqa: BLE001 - un candidato malo no tumba la búsqueda
+        except Exception:  # noqa: BLE001  # adorno: un candidato malo no tumba la búsqueda; se sigue con el siguiente
             continue
         if len(con_archivos) > 1:
             break
@@ -3501,7 +3501,9 @@ def _marcar_glosa_error_ocr(
     except Exception as e:
         try:
             db.rollback()
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: deshacer en el camino del error; el error de fondo se registra abajo
             pass
         logger.error(f"[{req_id}] [{ETIQUETA_ERROR_OCR}] No pude marcar la glosa: {e}")
         return None

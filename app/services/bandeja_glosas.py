@@ -1723,7 +1723,9 @@ def _del_servidor_de_facturacion(
             try:
                 if not carpeta.is_dir():
                     continue
-            except OSError:
+            except (
+                OSError
+            ):  # adorno: una carpeta que no se deja mirar se salta; se buscan las demás
                 continue
             hallados = _archivos_en(carpeta, patron)
             if hallados:
