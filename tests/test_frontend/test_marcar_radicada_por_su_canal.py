@@ -75,6 +75,8 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
         pytest.skip("no hay node en este equipo")
     guion = (
         _funcion("comoVaElRobot")
+        + _funcion("textoDudosa")
+        + _funcion("esDudosa")
         + _funcion("elRobotTermino")
         + "var casos = JSON.parse(process.argv[1]);"
         "console.log(JSON.stringify(casos.map(function (c) { return [comoVaElRobot(c), elRobotTermino(c)]; })));"
@@ -144,6 +146,8 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
         "No se envió nada" in fallida[0] and "Horus no abrió" in fallida[0] and fallida[1] is True
     )
     assert "No se sabe si quedó" in dudosa[0] and "No la vuelva a mandar" in dudosa[0]
+    # 28-11-2026 (G-63): se resuelve en la misma ventana, ya no en «Radicar respuestas».
+    assert "diga aquí abajo si quedó" in dudosa[0] and "Radicar respuestas" not in dudosa[0]
     # 27-11-2026, el piloto: la ventana dice también qué vio el robot.
     assert "Lo que vio el robot: Se envió y no se pudo confirmar" in dudosa[0]
     assert "Horus decía: «Debe adjuntar el soporte»" in dudosa[0]
@@ -239,6 +243,8 @@ let n = 0;
         falta: t('[data-robot="falta"] p'),
         marcar: !!f.querySelector('[data-robot="respondida"]'),
         radicar_apagado: (f.querySelector('[data-robot="radicar"]') || {}).disabled === true,
+        dudosa: (() => { const d = f.querySelector('[data-robot="dudosa"]'); return d ? !d.hidden : null; })(),
+        dudosa_botones: Array.from(f.querySelectorAll('[data-robot="si-quedo"], [data-robot="no-quedo"]')).map((x) => x.textContent.trim()),
         error: err && !err.classList.contains('oculto') ? err.textContent.trim() : null,
       };
     });
@@ -280,6 +286,38 @@ let n = 0;
     ]);
     await page.waitForTimeout(800);
     salida.borrador_marcada = await leer();
+
+    // 6. G-63 (28-11-2026): la que el robot dejó dudosa se resuelve en la misma
+    //    ventana. «No quedó»: vuelve a la cola.
+    const libroDe = async (id) => {
+      const q = await fetch(BASE + '/glosas/' + id + '/robot', { headers: { Authorization: 'Bearer ' + s.access_token } });
+      return (await q.json()).como_va.libro;
+    };
+    await abrir(ids.dudosa_no);
+    salida.dudosa = await leer();
+    await Promise.all([
+      page.waitForResponse((q) => q.url().includes('/verificar'), { timeout: 20000 }).then((q) => {
+        salida.verificar_no = { estado: q.status(), pedido: JSON.parse(q.request().postData() || '{}') };
+      }),
+      page.click('.v2-ventana [data-robot="no-quedo"]'),
+    ]);
+    await page.waitForTimeout(1500);
+    salida.dudosa_no = await leer();
+    salida.libro_no = await libroDe(ids.dudosa_no);
+
+    // 7. «Sí quedó», con el número que muestra el portal.
+    await abrir(ids.dudosa_si);
+    await page.fill('.v2-ventana input[name="radicado_dudosa"]', 'HORUS-77');
+    await page.press('.v2-ventana input[name="radicado_dudosa"]', 'Enter');
+    salida.enter_no_envia = await leer();
+    await Promise.all([
+      page.waitForResponse((q) => q.url().includes('/verificar'), { timeout: 20000 }).then((q) => {
+        salida.verificar_si = { estado: q.status(), pedido: JSON.parse(q.request().postData() || '{}') };
+      }),
+      page.click('.v2-ventana [data-robot="si-quedo"]'),
+    ]);
+    await page.waitForTimeout(1500);
+    salida.libro_si = await libroDe(ids.dudosa_si);
   } catch (e) {
     salida.fallo = String((e && e.stack) || e);
   } finally {
@@ -358,3 +396,76 @@ def test_el_correo_de_la_ficha_trae_casillas_y_copia_solo_las_marcadas(salida):
     assert s["casillas"] == 2
     assert s["para"] == "glosas@colsanitas.com; glosascuentasmedicas@colsanitas.com"
     assert salida["sanitas_una_menos"]["para"] == "glosascuentasmedicas@colsanitas.com"
+
+
+def test_la_dudosa_se_resuelve_en_la_misma_ventana(salida):
+    """G-63 (28-11-2026): la que el robot dejó dudosa trae «Sí quedó» y «No quedó» en la
+    ventana de «Marcar radicada», sin ir a «Radicar respuestas»."""
+    d = salida["dudosa"]
+    assert d["dudosa"] is True
+    assert d["dudosa_botones"] == ["✔ Sí quedó", "✖ No quedó"]
+    assert "No se sabe si quedó" in (d["estado"] or "")
+    assert "Lo que vio el robot: Se envió y no se pudo confirmar" in d["estado"]
+    # La de FOMAG sin nada dudoso no lo trae.
+    assert salida["fomag"]["dudosa"] is False
+
+
+def test_no_quedo_la_devuelve_a_la_cola(salida):
+    v = salida["verificar_no"]
+    assert v["estado"] == 200 and v["pedido"] == {"quedo_radicada": False, "radicado_numero": ""}
+    assert salida["libro_no"]["estado"] == "PENDIENTE"
+    n = salida["dudosa_no"]
+    assert n["dudosa"] is False and (n["estado"] or "").startswith("↩️ Verificado a mano: no quedó")
+
+
+def test_si_quedo_la_deja_radicada_con_el_numero_del_portal(salida):
+    # Enter en el número no envía la ventana entera.
+    assert salida["enter_no_envia"]["dudosa"] is True
+    v = salida["verificar_si"]
+    assert v["estado"] == 200
+    assert v["pedido"] == {"quedo_radicada": True, "radicado_numero": "HORUS-77"}
+    libro = salida["libro_si"]
+    assert libro["estado"] == "RADICADA" and libro["radicado_numero"] == "HORUS-77"
+
+
+def test_la_dudosa_solo_se_pregunta_cuando_el_robot_ya_no_esta_en_el_portal():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no hay node en este equipo")
+    guion = (
+        _funcion("comoVaElRobot")
+        + _funcion("textoDudosa")
+        + _funcion("esDudosa")
+        + _funcion("elRobotTermino")
+        + "var casos = JSON.parse(process.argv[1]);"
+        "console.log(JSON.stringify(casos.map(function (c) { return [esDudosa(c), comoVaElRobot(c)]; })));"
+    )
+    libro = {"id": 9, "estado": "EN_PORTAL_SIN_CONFIRMAR", "ultimo_error": "Horus no confirmó"}
+    casos = [
+        # El robot oprimió guardar y espera el aviso: todavía no se pregunta.
+        {"hay_un_pc": True, "corrida": {"id": 1, "estado": "RECLAMADO"}, "libro": libro},
+        # El robot terminó y no supo: se pregunta.
+        {"hay_un_pc": True, "corrida": {"id": 1, "estado": "TERMINADO"}, "libro": libro},
+        # La dejó dudosa el robot de «Radicar respuestas» (sin corrida de la ventana).
+        {"hay_un_pc": True, "libro": dict(libro, estado="VERIFICAR_MANUAL")},
+        # Una persona dijo «No quedó»: volvió a la cola.
+        {
+            "hay_un_pc": True,
+            "libro": dict(
+                libro,
+                estado="PENDIENTE",
+                ultimo_error="Verificado a mano: no quedó radicada. Vuelve a la cola.",
+            ),
+        },
+        {"hay_un_pc": True},
+    ]
+    r = subprocess.run(
+        [node, "-e", guion, json.dumps(casos)], capture_output=True, text=True, timeout=60
+    )
+    assert r.returncode == 0, r.stderr
+    guardando, termino, del_libro, a_la_cola, nada = json.loads(r.stdout)
+    assert guardando[0] is False and "oprimió guardar" in guardando[1]
+    assert termino[0] is True and "diga aquí abajo si quedó" in termino[1]
+    assert del_libro[0] is True and "No se sabe si quedó" in del_libro[1]
+    assert a_la_cola[0] is False and a_la_cola[1].startswith("↩️ Verificado a mano: no quedó")
+    assert nada == [False, ""]
