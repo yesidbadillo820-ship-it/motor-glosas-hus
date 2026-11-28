@@ -32,8 +32,8 @@ Va en la misma rama, `opencode/implementaciones-28-11`, y en el mismo PR.
     - **el resumen de las automatizaciones.** Los valores del Excel que no son un
       número no se sumaban, y el total salía más bajo sin decir por qué;
     - el correo, los RIPS, el texto fijo, las páginas de los soportes, la vista previa,
-      el puntaje y la búsqueda de CUPS. En todos estos, lo que no se pudo hacer ahora
-      queda en el registro del motor.
+      el puntaje, la búsqueda de CUPS, el autopiloto y la recepción de glosas. En todos
+      estos, lo que no se pudo hacer ahora queda en el registro del motor.
   - en los robots de `tools/`:
     - **el que arma el GI** decía «sin evidencia» de una factura sin haber mirado una
       carpeta que no abrió;
