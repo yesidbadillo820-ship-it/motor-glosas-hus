@@ -65,6 +65,8 @@ que no decide por nadie, en la rama `opencode/pendientes-28-11`:
   que no es un número se queda fuera de la lista «por aclarar» (PN-59), como antes, pero
   ahora el registro lo dice.
 - **`PROYECTO.md` al día:** lo hecho hoy, P-266 y lo que falta.
+- **La batería entera dio VERDE** sobre `2fccaac2` (todo lo de arriba): 34.188 pruebas pasan,
+  59 se saltan y ninguna falla, en 15 min 43 s. Todo va en un solo PR, como pidió Yesid.
 - **Lo que no se hizo, y por qué:**
   - **F1, partir `app/main.py`:** es el archivo que más tocan las otras sesiones (los
     PR chocarían), y muchas pruebas cambian piezas de ese archivo. Pide una sesión solo
