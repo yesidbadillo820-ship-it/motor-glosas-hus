@@ -568,6 +568,14 @@ def _correo_de_la_ficha(nombres: list[str], nits: list[str]) -> Optional[dict[st
         return None
     if se_contesta_en_el_portal(fila) or se_envia_por_ftp(fila):
         return None
+    # PRI-28 (Yesid, 26-11-2026): «hay glosas que son de arl osea aseguradoras esas vamos
+    # analizarlas desde aca y damos respuesta desde aca ya qque esas no se van a mandar por
+    # el motor». Hoy ninguna aseguradora de la ficha dice «por correo» (revisado el 27-11);
+    # si alguna llega a decirlo, el motor igual no le arma el correo.
+    from app.services.aseguradora_guardada_como_eps import es_aseguradora
+
+    if any(es_aseguradora(n) for n in (fila["nombre"], *nombres)):
+        return None
     para = list(
         dict.fromkeys(
             m.lower().rstrip(".")

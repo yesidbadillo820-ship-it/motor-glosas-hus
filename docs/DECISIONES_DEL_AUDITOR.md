@@ -1111,6 +1111,18 @@ decida (mandamiento 9 de `CLAUDE.md`).
       «Radicada por el robot»: anota quién lo verificó. Si la persona ya la marcó radicada
       con su GI, no se vuelve a marcar ni se repite la carpeta.
     *(`bitacora/2026-11-27_1542_fomag-hus0000580849-yesid-la-radico-con-la-grabadora-y-el-ro.md`)*
+  - **27-11-2026, la auditoría del código del día.** Yesid: «revisa codigo a codigo muy
+    minusiosamente un buen trabajo de auditori y estas que hemos respondido verifica que
+    ya todos los comando y reglas quedaron muy bien definidas y entendidas por el motor».
+    *Lo aplicó Claude (falta que lo confirme):*
+    - **la que quedó para una persona vuelve al robot.** Si nadie marcaba el captcha, o si
+      la glosa entró al libro antes del 27-11, no había cómo volver a mandarla. Ahora, al
+      volver a oprimir «Radicar» en la ventana, regresa a la cola. La dudosa no;
+    - **el robot no adivina el renglón.** Con varios conceptos del mismo código y valor y
+      ninguno de su servicio, para en vez de tomar el primero;
+    - **la grabadora** queda en la guía del robot como el paso a paso para cuando un
+      portal cambie, con el aviso de borrar el renglón de la clave.
+    *(`bitacora/2026-11-27_1607_auditoria-del-codigo-del-27-11-y-de-las-glosas-respondidas.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
   pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin
@@ -8525,6 +8537,11 @@ inventes ni lo des por hecho».
     ($ 210.100) y no las dos VDRL ($ 53.400). Ese trámite trae los datos del paciente
     fuente (MG-26), y salió así. Lo que se haga con eso lo decide Yesid.
     *(`bitacora/2026-11-27_1350_sura-arl-hus0000574652-radicada-en-su-portal.md`)*
+  - *27-11-2026, la auditoría del día (lo comprobó Claude):* el envío desde «Marcar
+    radicada» (G-63) respeta esta regla. Ninguna de las 24 aseguradoras y ARL de la ficha
+    de Cartera dice «por correo»: la ventana dice que se contestan en su plataforma y no
+    arma ningún correo. *Lo aplicó Claude:* si alguna llega a decir «por correo», el motor
+    igual no le arma el correo (`radicacion_entidades._correo_de_la_ficha`).
   *(26-11-2026 · chat de ese día)*
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la

@@ -107,6 +107,32 @@ class TestElCorreoDeLaFicha:
     def test_las_que_no_se_contestan_por_correo_no_lo_traen(self, nombres, nits):
         assert correo_de_respuesta(nombres, nits) is None
 
+    def test_una_aseguradora_nunca_por_el_motor_aunque_su_ficha_diga_correo(self, monkeypatch):
+        """PRI-28 (Yesid, 26-11-2026): «hay glosas que son de arl osea aseguradoras esas
+        vamos analizarlas desde aca y damos respuesta desde aca ya qque esas no se van a
+        mandar por el motor». Hoy ninguna aseguradora de la ficha dice «por correo»; si una
+        llega a decirlo, el motor igual no le arma el correo."""
+        ficha = {
+            "fila": {
+                "nombre": "SEGUROS DE VIDA SURAMERICANA S.A.",
+                "nit": "890903790",
+                "medio": "CORREO",
+                "correo": "glosas@aseguradora-de-prueba.com",
+                "direccion": "",
+                "_propias": {"SURAMERICANA"},
+            },
+            "por_confirmar": False,
+            "candidatas": [],
+            "motivo": "",
+            "nota": "",
+        }
+        monkeypatch.setattr(R, "buscar_ficha", lambda *a, **k: ficha)
+        assert correo_de_respuesta(["SEGUROS DE VIDA SURAMERICANA S.A. ARL"], ["890903790"]) is None
+        # Una EPS con la misma ficha sí lo trae: el seguro es solo para las aseguradoras.
+        ficha["fila"] = {**ficha["fila"], "nombre": "SANITAS EPS", "_propias": {"SANITAS"}}
+        cr = correo_de_respuesta(["SANITAS EPS"], ["890903790"])
+        assert cr is not None and cr["origen"] == "FICHA"
+
     def test_con_duda_de_cual_entidad_es_no_se_le_escribe_a_nadie(self):
         """El NIT de SANITAS con otro nombre: la ficha queda «por confirmar»."""
         assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], ["800251440"]) is None

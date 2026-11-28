@@ -155,6 +155,18 @@ class TestElEmparejamiento:
         pares = rgf.emparejar(horus, motor)
         assert [m["servicio"] for _, m in pares] == ["890283H", "890282H"]
 
+    def test_varios_con_su_codigo_y_su_valor_pero_ninguno_es_su_servicio(self):
+        """27-11-2026 (auditoría): con dos candidatos del mismo código y valor, y ninguno de
+        su servicio, se tomaba el primero si los escritos eran iguales. Ahora no se adivina,
+        igual que con uno solo."""
+        horus = [_de_horus(0, "TA0201", "890701", 58650)]
+        motor = [
+            _del_motor("TA0201", "890282H", 58650, TEXTO_TA),
+            _del_motor("TA0201", "890283H", 58650, TEXTO_TA),
+        ]
+        with pytest.raises(radicador_comun.RequierePersona, match="ninguno es su servicio"):
+            rgf.emparejar(horus, motor)
+
     def test_un_renglon_de_horus_que_el_motor_no_tiene_no_se_adivina(self):
         horus = [_de_horus(0, "TA0201", "890282", 117300), _de_horus(1, "FA0105", "903883", 4700)]
         motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]

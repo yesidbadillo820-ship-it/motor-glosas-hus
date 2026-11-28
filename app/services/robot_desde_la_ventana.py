@@ -264,7 +264,11 @@ def pedir_al_robot(
     from app.repositories.audit_repository import AuditRepository
     from app.services import bots_hus, cola_bots
     from app.services import carpeta_del_gi as cg
-    from app.services.radicacion_eps import encolar, esta_radicada_ante_la_entidad
+    from app.services.radicacion_eps import (
+        encolar,
+        esta_radicada_ante_la_entidad,
+        volver_a_mandar_al_robot,
+    )
 
     robot = robot_de_la_glosa(db, glosa, con_como_va=False)
     if robot is None:
@@ -310,6 +314,10 @@ def pedir_al_robot(
             .order_by(RadicacionEpsRecord.id.desc())
             .first()
         )
+        # 27-11-2026 (auditoría del día): la que quedó para una persona (el captcha que
+        # nadie marcó, o la que entró cuando FOMAG no tenía robot) vuelve a la cola, porque
+        # la pide una persona. La dudosa no: esa se resuelve mirando el portal.
+        volver_a_mandar_al_robot(db, fila, str(getattr(usuario, "email", "") or ""))
         if fila is None or fila.estado != RAD_PENDIENTE:
             estado = (fila.estado if fila is not None else "") or "sin fila"
             raise NoSePuede(

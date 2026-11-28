@@ -283,8 +283,14 @@ pide reCAPTCHA (§11).
 **Lo que cambia frente a los otros tres.** En COOSALUD, SIMED y Mutual Ser «radicar»
 es cerrar una respuesta ya cargada (§11, punto 2). En Horus el formulario de
 respuesta **es** la radicación. Por eso el robot escribe cada renglón (código, escrito,
-lo aceptado, lo no aceptado y el PDF), da ✓ y GUARDAR RESPUESTA. Esos portales están
-en `PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`.
+lo aceptado y lo no aceptado), da ✓, sube el PDF y al final oprime GUARDAR RESPUESTA.
+Esos portales están en `PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`.
+
+El PDF va **después** del ✓: en PENDIENTES la respuesta nace con el ✓. Antes, Horus
+contesta «Aun no existe una respuesta!» y borra lo escrito en el renglón. Es el orden en
+que Yesid la radicó con la grabadora abierta el 27-11-2026. El ✓ guardado pasa a ser
+«Reiniciar glosa», y el robot nunca lo oprime. En RATIFICADAS es al revés: la respuesta
+ya existe, y el PDF va antes (`responder_glosas_fomag.py`).
 
 **Lo que el motor le entrega.**
 
@@ -353,6 +359,22 @@ Bandeja lo lanza para UNA glosa (`app/services/robot_desde_la_ventana.py`):
 
 El ensayo (`ensayo: true`) deja una corrida con `ensayo`, la factura y la glosa: el robot
 llena el formulario y no guarda, y no toca el libro.
+
+**Lo que quedó para una persona vuelve al robot (27-11-2026, auditoría del día).** Si
+nadie marca el captcha de Horus, la fila pasa a HUMANO_REQUERIDO. Antes se quedaba ahí:
+la ventana decía «está HUMANO_REQUERIDO», y «Radicar respuestas» solo ofrecía «Ya la
+radiqué». Lo mismo pasaba con las de FOMAG que entraron al libro antes del 27-11, cuando
+FOMAG no tenía robot. Ahora, cuando la persona vuelve a oprimir «Radicar» en la ventana,
+`volver_a_mandar_al_robot` la devuelve a PENDIENTE, con el motivo de la vez anterior. Es
+seguro porque el robot nunca deja en HUMANO_REQUERIDO una fila que haya guardado algo:
+lo de después del primer guardar queda dudoso. Y antes de escribir, el robot mira que la
+factura siga en PENDIENTES y sin contestar. La dudosa no vuelve: se resuelve mirando el
+portal. Solo en un portal con robot.
+
+**«Sí quedó» dice quién lo verificó.** Si una persona resuelve una dudosa, la glosa dice
+«lo verificó …», no «Radicada por el robot». Si ya estaba marcada radicada con la carpeta
+de su GI (la radicó a mano), no se vuelve a marcar ni se repite la carpeta
+(`CARPETA_GI_YA_ESTABA`).
 
 En COOSALUD, SIMED y Mutual Ser el robot cierra lo que cargó el bot de respuestas, en
 paquete: la ventana no lo ofrece y dice por dónde se radica. GENESIS (PROTEGER) tiene su
