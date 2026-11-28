@@ -82,6 +82,11 @@ implementaciones requeridas». Se hizo en la rama `opencode/implementaciones-28-
     16, sin necesitar nada aparte, y un comando que dice cuáles están desfasados y los
     pone al día: `python tools/embeber_py_en_cmd.py` (en el repositorio de trabajo, no en
     `C:\motor-glosas\repo`). Con los bots desfasados, la prueba nueva falla en los cuatro.
+- **La batería entera dio VERDE** sobre `9b653e37` (todo lo de arriba): 34.282 pruebas
+  pasan, 59 se saltan y ninguna falla; el formato, los errores y el juego dorado también
+  pasan. Las pruebas tardaron 20 minutos. Con `pypdf` puesto aparte (aquí no está), pasan
+  además las 256 de los bots de notas crédito y de soportes del ADRES, que aquí se saltan.
+  Todo va en un solo PR.
 
 #### PENDIENTE
 - **Correr el contador en el PC, solo leyendo** (sesión normal, sin administrador):
