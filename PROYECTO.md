@@ -24,7 +24,6 @@ documentación: es un tablero de trabajo.
 Lo de esta semana, con su fuente:
 
 **Bloqueado: espera una decisión de Yesid**
-- P-265 · DAN azul noche y los temas del motor (el boceto del 27-11).
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
   direcciones de la ficha de Cartera para el correo de la respuesta.
@@ -44,6 +43,7 @@ Lo de esta semana, con su fuente:
 - 52 errores callados más revisados: los de los robots de la ventana, el estado de las
   glosas, la plata y lo que se radica.
 - La guía de uso 1.4, en texto y en Word.
+- DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).

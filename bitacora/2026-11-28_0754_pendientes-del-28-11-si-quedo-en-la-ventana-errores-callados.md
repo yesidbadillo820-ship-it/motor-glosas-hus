@@ -1,4 +1,4 @@
-### Lo pendiente del 28-11: «Sí quedó» y «No quedó» en la ventana, los errores callados de plata y estado, y la guía 1.4 (28-11) (Claude Code)
+### Lo pendiente del 28-11: «Sí quedó» y «No quedó» en la ventana, los errores callados, la guía 1.4, DAN azul noche y 17 temas de color (28-11) (Claude Code)
 
 Yesid fusionó el PR #1308 (el plan del fin de semana) a las 12:26 del 28-11-2026 y pidió:
 «Y sigue con todo lo pendiente». De lo pendiente de la semana, casi todo espera una
@@ -39,6 +39,28 @@ que no decide por nadie, en la rama `opencode/pendientes-28-11`:
 - **La guía de uso 1.4, en texto y en Word.** El Word no se sacaba desde el 17-11.
   Ahora trae lo del 18 al 28 de noviembre, con «Sí quedó» y «No quedó», y sus 32
   imágenes.
+- **DAN azul noche, con los ojos ámbar (PN-88).** Yesid preguntó «Como quedo Dan», vio el
+  de hoy y el boceto, y decidió: «Seguimos con dan noche azul hojos ámbar». DAN tiene
+  casco blanco, visor negro, los ojos y la boca en ámbar, y el azul noche en el cuerpo.
+  Los seis estados, la forma de cuerpo completo y el gorro de Navidad siguen; su globo
+  también pasó al azul noche. Se probó en el navegador, también con el color de los ojos.
+- **17 temas de color, aparte de los de festividades (PN-88).** Yesid: «implement al
+  menos 15 temas aparte de los de festividades», y «Hazlo todo ya mismo y todo en un solo
+  PR».
+  - Son 16 de color y uno de alto contraste: Azul noche, Océano, Turquesa, Pino, Cielo,
+    Cobalto, Índigo, Lavanda, Uva, Orquídea, Rosa, Café de Santander, Arena, Grafito,
+    Pizarra, Acero y Alto contraste.
+  - Cambian el fondo, las tarjetas, la letra, los botones, los enlaces y la barra de
+    arriba, en la página nueva, en la de siempre y en la Pre-auditoría.
+  - **Los colores que avisan no cambian:** verde listo, ámbar vence, rojo vencido.
+    Ningún tema usa esos colores de acento.
+  - Cada color sale de una cuenta que asegura que la letra se lea, en claro y en
+    oscuro (4,5 a 1 o más). La hace `tools/temas_de_color.py`, y una prueba lo vuelve a
+    medir.
+  - Se escogen en «Mi cuenta», con una muestra de cada uno, y quedan guardados en el
+    navegador. Las festividades se ponen encima, como siempre.
+  - Se probó en un navegador contra el motor de prueba: el tema guardado se ve en las dos
+    páginas y se cambia en «Mi cuenta». Hay fotos de 10 de ellos en la Bandeja.
 - **P-266 en el registro** (pendiente de Yesid): un renglón de OBJECIONES con un valor
   que no es un número se queda fuera de la lista «por aclarar» (PN-59), como antes, pero
   ahora el registro lo dice.
@@ -50,14 +72,12 @@ que no decide por nadie, en la rama `opencode/pendientes-28-11`:
   - **Ocultar las copias viejas de la caja de conceptos:** primero hay que contar en el
     PC, solo leyendo, cuántas hay (bitácora del 23-11, 16:30). Aquí no está la base del
     hospital.
-  - **DAN azul noche (P-265):** Yesid preguntó «Como quedo Dan» y se le mostró el de hoy
-    (el del 26-11) en sus seis estados, con el boceto al lado. Sus cuatro respuestas no
-    han llegado: no se tocó.
 
 #### PENDIENTE
 - **Lo decide Yesid:**
   - P-266 (el renglón con valor que no es número);
-  - P-265 (DAN azul noche y los temas);
+  - lo que propuso Claude en PN-88: los nombres de los 17 temas, que los colores que
+    avisan no cambien y que se escoja por navegador;
   - los estados viejos de éxito «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL»;
   - P-261 a P-264 y G-62.
 - **Borrar del `.env` del PC el renglón `GLOSAS_CORREO_CLAVE=`** que se guardó el 26-11
@@ -72,6 +92,8 @@ que no decide por nadie, en la rama `opencode/pendientes-28-11`:
   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal, sin bots
   corriendo). La próxima factura que el robot deje en duda se resuelve en la misma
   ventana, con «Sí quedó» o «No quedó».
+- En el PC, después de fusionar: mirar a DAN azul noche en la barra y en «Analizar», y
+  probar un tema en «Mi cuenta» → «Tema de colores».
 - Lo del PC del plan del fin de semana sigue igual (bitácora del 27-11, 17:12): mirar el
   aviso de la clave de IA y el de dos motores, y correr una vez la prueba rápida.
 
@@ -101,5 +123,16 @@ que no decide por nadie, en la rama `opencode/pendientes-28-11`:
   - pruebas: `tests/test_services/test_lo_que_toca_plata_avisa.py` (6).
 - `tests/test_calidad/errores_tragados_conocidos.json` rehecha (baja en 36 funciones).
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y `.docx`: versión 1.4.
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-266. `PROYECTO.md`: «Qué falta y qué está
-  bloqueado» al día.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-266; PN-88 y P-265 resuelta. `PROYECTO.md`: «Qué
+  falta y qué está bloqueado» al día.
+- **DAN (PN-88).** `static/glosin.js`: el dibujo azul noche (`gl-casco`, `gl-visor`,
+  `gl-azul`, `gl-brillo`, `gl-torso`), `brazo()`, `--gl-ojo:#ffc46b`, `gl-luz` y
+  `gl-trazo`, el globo en azul noche. `tests/test_frontend/test_glosin_el_robotcito.py`:
+  los colores nuevos.
+- **Temas (PN-88).** `tools/temas_de_color.py` (nuevo) arma `static/temas-color.css` y
+  `static/temas-color.js` (nuevos, `hus_tema_color`, `window.TemasColor`).
+  `static/v2.html`, `static/index.html` y `static/preauditoria.html` los cargan.
+  `static/index.html`: el selector en «Mi cuenta» (`pintarTemasColor`,
+  `elegirTemaColor`). `tests/test_frontend/test_temas_de_color.py` (29) y
+  `test_configuracion_los_arreglos_en_la_pantalla.py`. La guía (1.4) y su Word lo
+  cuentan.

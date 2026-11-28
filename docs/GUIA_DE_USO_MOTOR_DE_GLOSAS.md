@@ -6,7 +6,7 @@
 |---|---|
 | **Qué es esta guía** | Cómo se usa el Motor de Glosas, paso a paso: cómo se entra, cómo se trabaja una glosa de principio a fin, qué hay en cada pantalla y qué hace cada botón. |
 | **Para quién** | Gestores y auditores de glosas, coordinación de Cartera, administración del motor y quien llegue nuevo al área. |
-| **Fecha y versión** | 28-11-2026 · versión 1.4 · trae lo del 18 al 28 de noviembre: DAN (4.26), «Para aprobar» en la Bandeja, «Analizar todos» una sola vez por glosa igual, «✍ Corregir a mano», el GI del día, y «Marcar radicada», que envía la respuesta por el canal de cada entidad (el correo, el robot de Horus) y resuelve ahí mismo, con «Sí quedó» o «No quedó», la que el robot dejó en duda. La 1.3 (17-11-2026): «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). Ese mismo día se pasó una factura de prueba por toda la cadena: «Radicación y plazos» dice lo que el radicador ya marcó radicado (3.3), y la glosa que el motor contesta sola al importar llega calificada (3.2); y una glosa ratificada se re-analiza como ratificada (3.5). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
+| **Fecha y versión** | 28-11-2026 · versión 1.4 · trae lo del 18 al 28 de noviembre: DAN (4.26), azul noche desde el 28-11, los 17 temas de color de «Mi cuenta», «Para aprobar» en la Bandeja, «Analizar todos» una sola vez por glosa igual, «✍ Corregir a mano», el GI del día, y «Marcar radicada», que envía la respuesta por el canal de cada entidad (el correo, el robot de Horus) y resuelve ahí mismo, con «Sí quedó» o «No quedó», la que el robot dejó en duda. La 1.3 (17-11-2026): «Radicación y plazos» pasa a decir qué hay que resolver, con sus facturas, y prepara el paquete de radicación (3.3), y el paso 2 de «Radicar facturas nuevas» toma el ZIP de Y: (3.4). Ese mismo día se pasó una factura de prueba por toda la cadena: «Radicación y plazos» dice lo que el radicador ya marcó radicado (3.3), y la glosa que el motor contesta sola al importar llega calificada (3.2); y una glosa ratificada se re-analiza como ratificada (3.5). La 1.2 (13-11-2026) trajo los arreglos de las pruebas en vivo del 10 al 13 de noviembre (ver «Qué cambió en la versión 1.2»). La 1.1 (09-11-2026) trajo el menú por etapas (PN-26); la 1.0 era sobre el código de la rama `motor-glosas` después de la fusión del PR #1100. |
 | **Cómo se hizo** | Se arrancó una copia del motor con datos inventados y se recorrieron las pantallas una por una, con las cuatro clases de cuenta. Los botones de esta guía son los que esa copia mostró en pantalla. Lo que no se pudo ver en vivo, como la redacción con IA, se sacó del código y se dice. |
 | **Las imágenes** | Todas salen de esa copia de prueba. **Los pacientes, las facturas y los valores son ficticios.** Los nombres de las cuentas también. Donde la pantalla mostraba un dato real del hospital, como un número de contrato, se tapó. **Las figuras 2 y 3 ya muestran el menú por etapas; en las demás, el menú de la izquierda se ve como era antes del 09-11-2026.** Lo de cada pantalla es igual. |
 
@@ -58,7 +58,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. Desde el 17-11-2026, el canal sale de la ficha del NIT del pagador, y dice «Por confirmar» cuando no la distingue. | 4.13 |
 | **Auditoría y Papelera** | Los arreglos de la prueba en vivo; la Papelera tiene «Restaurar». | 4.16 y 4.22 |
 | **Sugerencias** | El bombillo está en todas las pantallas y tiene «Mis reportes»; la pantalla es el Buzón con lo que reportó el equipo, y para cerrar un reporte hay que escribir la nota. | 1.2, 4.2 y 4.23 |
-| **DAN** | Desde el 20-11-2026, un robotcito con los colores de SINAC: en «Analizar», sobre la caja de la glosa; en lo demás, en la barra de arriba. Cuenta lo de hoy y reacciona a lo que pasa. Se esconde a un clic y vuelve desde «Mi cuenta». | 4.26 |
+| **DAN** | Desde el 20-11-2026, un robotcito; desde el 28-11-2026, azul noche con los ojos ámbar: en «Analizar», sobre la caja de la glosa; en lo demás, en la barra de arriba. Cuenta lo de hoy y reacciona a lo que pasa. Se esconde a un clic y vuelve desde «Mi cuenta». | 4.26 |
 | **Diagnóstico** | En claro y legible en modo oscuro; «Reindexar soportes» pregunta antes; «Billing forense IA» ahora se llama «Gasto de la IA» y es solo de administración. | 4.24 |
 | **Pre-auditoría antes de facturar** | La hora de Bogotá; se busca por parte del número; consulta ya la puede leer; lo revisado a mano va marcado. | 4.17 |
 | **Salud Total** | El archivo de extemporaneidad sale con sus 12 columnas; la fecha se pide desde que se abre; la IA avisa lo que cuesta y no se paga dos veces. Consulta ya no la tiene. Desde el 20-11-2026 opera como las demás entidades: está en «3 · Enviar», ya no en «En prueba». | 4.18 |
@@ -1558,6 +1558,7 @@ coordinación y administración.
 | Parte | Botones y campos | Qué hace |
 |---|---|---|
 | **Tema de temporada** | La lista de temas; **✕ Desactivar tema**; **Sonidos de aviso** | Escoge o quita el tema de temporada y los sonidos. Queda guardado en ese navegador y no cambia el de nadie más. |
+| **Tema de colores** (desde el 28-11-2026, PN-88) | Una muestra de cada uno: **El de siempre (SINAC)**, Azul noche, Océano, Turquesa, Pino, Cielo, Cobalto, Índigo, Lavanda, Uva, Orquídea, Rosa, Café de Santander, Arena, Grafito, Pizarra, Acero y **Alto contraste** | Cambia el fondo, las tarjetas, la letra, los botones y la barra de arriba, en la página nueva, en la de siempre y en la Pre-auditoría. Los colores que avisan (verde listo, ámbar vence, rojo vencido) son los mismos en todos. Queda guardado en ese navegador; los temas de temporada se ponen encima. |
 | **Atajos de texto** | **Ver y editar mis atajos** | Sus frases de siempre: por ejemplo, escribir `/ratif` y Tab en una caja de texto lo cambia por la frase completa. |
 | **Vacaciones o licencia** | Desde, hasta, quién recibe sus glosas (un gestor activo; opcional) y motivo; **Guardar** y **Quitar el periodo** | Mientras no está, las glosas que el motor le asigne le llegan al gestor que escoja. No recibe periodos que ya pasaron. |
 | **Doble clave** | **Activar la doble clave** | Al entrar, además de la clave, el motor pide un código de 6 cifras de una aplicación del celular. Se recomienda para administración. |
@@ -2306,8 +2307,9 @@ DAN» (PN-72).
 **Dónde está:** en «Analizar glosa», sentado sobre la caja donde se pega la glosa (con
 una glosa abierta, al lado de la caja, porque encima no cabe); en
 las demás pantallas, su carita va en la barra de arriba, al lado del bombillo. **Quién lo
-ve:** todos, desde el 20-11-2026 (PN-68). Lleva los colores del logo de SINAC y, en
-Navidad, su gorro.
+ve:** todos, desde el 20-11-2026 (PN-68). Desde el 28-11-2026 es azul noche, con casco
+blanco, visor negro y los ojos ámbar (PN-88; Yesid: «Seguimos con dan noche azul hojos
+ámbar»). En Navidad lleva su gorro.
 
 **Tóquelo** (o llegue a él con Tab y oprima Enter): le salen corazones y le cuenta lo de
 hoy:
