@@ -805,7 +805,7 @@ def _guardar_bloque(db: Session, tocados) -> None:
         try:
             if obj in db:
                 db.expunge(obj)
-        except Exception:  # pragma: no cover - defensivo
+        except Exception:  # pragma: no cover  # adorno: soltar de la sesión un objeto que ya no está no cambia nada
             pass
 
 

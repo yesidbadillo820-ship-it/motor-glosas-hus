@@ -350,7 +350,7 @@ def abrir_sesion(pw, args):
     def _cerrar() -> None:
         try:
             ctx.close()
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # adorno: cerrar el navegador al final; si ya se cerró, no queda nada que hacer
             pass
 
     try:
@@ -457,7 +457,7 @@ def _boton_de_la_fila_exacta(page, forma: str):
                 columna(celdas.nth(j).inner_text()) == buscada for j in range(celdas.count())
             ):
                 continue
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001  # adorno: una fila que se cae mientras se lee se salta; si ninguna sirve, _abrir_formulario lo dice (RequierePersona)
             continue
         return _primer_visible(
             fila.locator("button:has-text('RESPUESTA'), a:has-text('RESPUESTA')")
@@ -517,7 +517,7 @@ def _tabla_del_formulario(page):
             try:
                 if not t.is_visible():
                     continue
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001  # adorno: una tabla que se cae mientras se mira se salta; si no queda ninguna, quien llama dice «No encontré la tabla del formulario»
                 continue
             headers = _headers_formulario(t)
             idx = indices_de_columnas(headers)
@@ -615,7 +615,7 @@ def _boton_del_cuadro(campo, nombres: tuple[str, ...]):
         for b, texto in visibles:
             if "RESPUESTA" not in texto and any(n in texto for n in nombres):
                 return b
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # adorno: sin botón devuelve None, y quien llama lo dice («No encontré el GUARDAR del cuadro del detalle»)
         pass
     return None
 
@@ -641,7 +641,7 @@ def _oprimir(boton) -> None:
     try:
         boton.click(timeout=ESPERA_DEL_CLIC_MS)
         return
-    except Exception:  # noqa: BLE001 — el clic de la pantalla no se pudo: el del botón
+    except Exception:  # noqa: BLE001  # adorno: el clic de la pantalla no se pudo; va el del botón, y lo de después se comprueba igual
         pass
     boton.dispatch_event("click")
 
@@ -653,7 +653,7 @@ def _cerrar_cuadro(page, campo) -> None:
             _oprimir(b)
         else:
             page.keyboard.press("Escape")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001  # adorno: cerrar el cuadro es limpieza; el error que importa ya lo dijo quien lo llamó
         pass
     page.wait_for_timeout(400)
 

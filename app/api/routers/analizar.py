@@ -3501,7 +3501,9 @@ def _marcar_glosa_error_ocr(
     except Exception as e:
         try:
             db.rollback()
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: deshacer en el camino del error; el error de fondo se registra abajo
             pass
         logger.error(f"[{req_id}] [{ETIQUETA_ERROR_OCR}] No pude marcar la glosa: {e}")
         return None

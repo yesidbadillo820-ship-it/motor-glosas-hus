@@ -3514,8 +3514,10 @@ def _guardar_estado() -> None:
         ruta.parent.mkdir(parents=True, exist_ok=True)
         datos = {k: _ESTADO.get(k) for k in ("estado", "inicio", "fin", "pedido_por", "error")}
         ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as e:
+        # Antes se callaba (28-11-2026): el estado sigue en memoria, pero si el motor se
+        # reinicia, la pantalla no sabría que el informe estaba corriendo o en qué terminó.
+        logger.warning(f"[INFORME-Y] No pude guardar en disco cómo va el informe: {e}")
 
 
 def _estado_de_antes() -> None:
@@ -3674,7 +3676,7 @@ def _guardar_solo_los_ultimos(cuantos: int) -> None:
     for _t, p in _informes_por_fecha()[:-cuantos]:
         try:
             p.unlink()
-        except OSError:
+        except OSError:  # adorno: un informe viejo abierto en Excel no se deja borrar; se intenta en la próxima corrida
             pass
 
 
