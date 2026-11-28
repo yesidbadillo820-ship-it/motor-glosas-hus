@@ -4,7 +4,9 @@ La conexión a la base (con reintentos), las columnas y tablas que faltan, los �
 las semillas, los relojes de fondo y el vigía del bucle; y al cerrar, apagarlos.
 
 Salió de `app/main.py` el 28-11-2026 (F1), tal cual: es la misma función, renglón por
-renglón. `app/main.py` la sigue entregando (`app.main.lifespan`).
+renglón, salvo las dos rutas a la carpeta `data/` de las semillas, que ahora salen de
+`_RAIZ_DEL_MOTOR` (abajo dice por qué). `app/main.py` la sigue entregando
+(`app.main.lifespan`).
 """
 
 import asyncio as _asyncio

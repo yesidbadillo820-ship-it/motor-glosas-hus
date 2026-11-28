@@ -23,8 +23,9 @@ def fecha_hoy_espanol() -> str:
     return f"{now.day} DE {MESES_ES.get(mes_en, mes_en.upper())} DE {now.year}"
 
 
-# F1 (28-11-2026): los imports de aquí arriba que main.py ya no usa se dejan en su
-# sitio, para que los módulos se carguen en el mismo orden de siempre (antes de Sentry).
+# F1 (28-11-2026): los imports de aquí abajo que main.py ya no usa (los que llevan
+# «noqa: F401») se dejan en su sitio, para que los módulos se carguen en el mismo orden
+# de siempre (antes de Sentry).
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware  # noqa: F401
 from fastapi.middleware.gzip import GZipMiddleware  # noqa: F401
