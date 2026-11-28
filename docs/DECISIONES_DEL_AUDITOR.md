@@ -9458,6 +9458,21 @@ aquí y pasa a su frente.
   *Mientras tanto:* se renombran solo cuando lo pida. *(23-11-2026 · chat ·
   decide Yesid ·
   `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
+- **P-268 · Notas crédito: si en la carpeta ya hay un PDF con el mismo nombre y otro
+  tamaño, ¿se reemplaza o se deja?** `tools/renombrar_y_organizar_notas.py` copia (o
+  mueve, con `--mover`) cada nota a `<destino>\<Nota Electrónica>\`. Si ahí ya está un
+  PDF con el mismo nombre y el mismo tamaño, lo deja («YA_EXISTE»). Si el tamaño es
+  otro, lo reemplaza: el de antes se pierde, y el reporte solo dice «OK». Su hermano,
+  `tools/reorganizar_pdfs_renombrados.py`, hace lo contrario en el mismo caso: lo marca
+  «CONFLICTO» («Destino existe con tamaño distinto; no movido») y no toca ninguno de
+  los dos.
+  - *Lo propuso Claude (falta que lo confirme):* que el primero haga como el segundo:
+    «CONFLICTO» sin reemplazar, para que el auditor mire cuál de los dos es el bueno.
+  - *Mientras tanto:* nada cambia. Desde el 28-11, si no se pudo comparar el tamaño,
+    el registro lo dice («no se pudo comparar con el PDF que ya está en el destino»).
+
+  *(28-11-2026 · lo vio Claude al revisar los errores callados · decide Yesid ·
+  `bitacora/` del 28-11, «los 253 errores callados que quedaban»)*
 
 ### ADRES y demás
 

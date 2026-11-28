@@ -102,8 +102,6 @@ implementaciones requeridas». Se hizo en la rama `opencode/implementaciones-28-
 - **Cambiar la clave de Horus**, que quedó escrita en el chat el 27-11, y **borrar del
   `.env` del PC el renglón `GLOSAS_CORREO_CLAVE=`** (bitácora del 26-11, 11:34). Lo hace
   Yesid; aquí las claves no se leen.
-- **Los 253 errores callados que quedan en la guardia**, de a poco: ninguno toca, por
-  su nombre, radicación, estado ni plata.
 - **Algo que no cuadra, de antes:** `PDF_A_CMD_EN_CARPETA.cmd` lleva su motor
   (`pdf_a_cmd_en_carpeta.py`) solo adentro; ese `.py` nunca estuvo aparte en el
   repositorio. Si el bot no logra preparar su motor, su aviso pide «copiar también

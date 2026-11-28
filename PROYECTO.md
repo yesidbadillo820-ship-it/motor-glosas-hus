@@ -35,6 +35,9 @@ Lo de esta semana, con su fuente:
   el PC (abajo).
 - Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
   motor (bitácora del plan del fin de semana, 27-11).
+- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
+  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
+  «CONFLICTO»).
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
@@ -56,15 +59,15 @@ Lo de esta semana, con su fuente:
   renglones; comprobado contra el motor de antes).
 - El contador de las copias viejas de la caja de conceptos, solo leyendo
   (`tools/copias_de_la_caja_de_conceptos.py`).
+- Los 253 errores callados que quedaban: 40 avisan y 213 llevan su razón. La guardia
+  queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
+  razón hace fallar la batería.
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
 - Correr en el PC el contador de las copias viejas de la caja de conceptos (sesión
   normal): `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py`. Con la
   lista, Yesid decide P-267.
-- Revisar de a poco los 253 errores callados que quedan sin razón escrita (la lista de
-  la guardia, `tests/test_calidad/errores_tragados_conocidos.json`, solo baja). Ninguno
-  toca, por su nombre, radicación, estado ni plata.
 
 ---
 
