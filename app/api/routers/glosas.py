@@ -250,6 +250,9 @@ class EscritoAManoIn(BaseModel):
     """«Corregir a mano» (P-256, 26-11-2026): el escrito tal como lo escribe el gestor."""
 
     texto: str = Field(..., min_length=20, max_length=40_000)
+    # 28-11-2026: las normas del recuadro «FUNDAMENTO NORMATIVO», una por renglón, como
+    # las deje el gestor. Sin el campo, el recuadro se queda como estaba.
+    normas: Optional[list[str]] = Field(default=None, max_length=30)
 
 
 class ValidarRequest(BaseModel):
@@ -1864,6 +1867,8 @@ async def refinar_dictamen_endpoint(
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
         "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
+        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
+        "veredicto_origen": _ec.ORIGEN_REFINAR,
         **_ec.lo_que_dice(revision),
     }
 
@@ -1877,8 +1882,14 @@ def leer_el_escrito_a_mano(
     """El escrito de la glosa como texto, para corregirlo a mano (P-256).
 
     `escritos`: cuántos trae el dictamen (uno por código en los de varios códigos).
-    Se corrige el primero, el mismo que cambia «Refinar»."""
-    from app.services.escrito_del_dictamen import cuantos_escritos, escrito_del_dictamen
+    Se corrige el primero, el mismo que cambia «Refinar».
+    `normas` (28-11-2026): las del recuadro «FUNDAMENTO NORMATIVO», una por renglón, o
+    None si el dictamen no lo trae."""
+    from app.services.escrito_del_dictamen import (
+        cuantos_escritos,
+        escrito_del_dictamen,
+        normas_del_fundamento,
+    )
 
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -1889,7 +1900,33 @@ def leer_el_escrito_a_mano(
         "texto": texto or "",
         "se_puede_corregir": bool(texto),
         "escritos": cuantos_escritos(glosa.dictamen) if texto else 0,
+        "normas": normas_del_fundamento(glosa.dictamen) if texto else None,
     }
+
+
+def _normas_del_gestor(normas: list[str]) -> list[str]:
+    """Las normas que escribió el gestor para el FUNDAMENTO NORMATIVO, una por renglón.
+
+    Sin renglones vacíos. Un renglón que no es una norma que se pueda ir a buscar
+    (ley, decreto, resolución, artículo…) no se guarda: se dice cuál es (422). Es la
+    misma regla del análisis (`_solo_normas_citables`), que el 24-08 sacó de ese
+    recuadro «LA NORMATIVA DE CONTINUIDAD Y COBERTURA…»: aquí no se quita en silencio
+    lo que escribió una persona."""
+    from app.services.glosa_service import _ES_NORMA_CITABLE
+
+    limpias = [re.sub(r"\s+", " ", n or "").strip() for n in normas]
+    limpias = [n for n in limpias if n]
+    for n in limpias:
+        if len(n) > 500:
+            raise HTTPException(422, f"Una norma del fundamento pasa de 500 letras: «{n[:80]}…».")
+        if not _ES_NORMA_CITABLE.search(n):
+            raise HTTPException(
+                422,
+                f"«{n[:120]}» no es una norma que la entidad pueda ir a buscar. En el "
+                "fundamento va una norma por renglón (ley, decreto, resolución, circular, "
+                "sentencia o artículo, con su número). Quítela o escríbala completa.",
+            )
+    return limpias
 
 
 @router.post("/{glosa_id}/escrito-a-mano")
@@ -1911,7 +1948,9 @@ def guardar_el_escrito_a_mano(
     from app.services.escrito_del_dictamen import (
         NOTA_CORREGIDO_A_MANO,
         cambiar_el_escrito,
+        cambiar_el_fundamento,
         escrito_del_dictamen,
+        normas_del_fundamento,
     )
 
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
@@ -1924,17 +1963,48 @@ def guardar_el_escrito_a_mano(
         )
     texto = (data.texto or "").replace("\r\n", "\n").strip()
     actual = escrito_del_dictamen(glosa.dictamen) or ""
-    if re.sub(r"\s+", " ", texto) == re.sub(r"\s+", " ", actual):
+    cambia_el_escrito = re.sub(r"\s+", " ", texto) != re.sub(r"\s+", " ", actual)
+    # 28-11-2026: las normas del FUNDAMENTO NORMATIVO, como las dejó el gestor. Antes
+    # el recuadro se quedaba con las que la IA escogió para el escrito de antes, y así
+    # iba al PDF radicable (FAMISANAR HUS0000576192, 27-11).
+    normas_de_antes = normas_del_fundamento(glosa.dictamen)
+    normas: Optional[list[str]] = None
+    if data.normas is not None:
+        normas = _normas_del_gestor(data.normas)
+        if normas_de_antes is None:
+            if normas:
+                raise HTTPException(
+                    409,
+                    "Este dictamen ya no trae el recuadro del fundamento normativo: vuelva a "
+                    "abrir «Corregir a mano». No se guardó nada.",
+                )
+            normas = None
+        elif normas == normas_de_antes:
+            normas = None
+    if not cambia_el_escrito and normas is None:
+        if data.normas is not None and normas_de_antes is not None:
+            raise HTTPException(
+                409, "Ni el escrito ni el fundamento normativo cambiaron: no se guardó nada."
+            )
         raise HTTPException(409, "El escrito no cambió: no se guardó nada.")
-    nuevo_html, encontrado = cambiar_el_escrito(
-        glosa.dictamen, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
-    )
-    if not encontrado:
-        raise HTTPException(
-            409,
-            "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
-            "concepto y corríjalo después.",
+    nuevo_html = glosa.dictamen
+    if cambia_el_escrito:
+        nuevo_html, encontrado = cambiar_el_escrito(
+            nuevo_html, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
         )
+        if not encontrado:
+            raise HTTPException(
+                409,
+                "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
+                "concepto y corríjalo después.",
+            )
+    if normas is not None:
+        nuevo_html, _ = cambiar_el_fundamento(nuevo_html, normas)
+    que_cambio = (
+        "el escrito y el fundamento normativo"
+        if cambia_el_escrito and normas is not None
+        else ("el escrito" if cambia_el_escrito else "el fundamento normativo")
+    )
     revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
     antes = glosa.dictamen
     glosa.dictamen = revision.dictamen
@@ -1958,7 +2028,7 @@ def guardar_el_escrito_a_mano(
         registro_id=glosa_id,
         campo="dictamen",
         detalle=(
-            "El gestor corrigió el escrito a mano, sin IA. Quedó "
+            f"El gestor corrigió {que_cambio} a mano, sin IA. Quedó "
             + ("NO LISTO" if revision.bloqueado else "LISTO")
             + (f" ({'; '.join(revision.motivos[:3])})" if revision.motivos else "")
             + "."
@@ -1973,7 +2043,7 @@ def guardar_el_escrito_a_mano(
             dictamen_html=revision.dictamen,
             accion="A_MANO",
             autor_email=current_user.email,
-            mensaje_refinar="Corregido a mano, sin IA",
+            mensaje_refinar=f"Corregido a mano, sin IA: {que_cambio}",
         )
     except Exception as _e_ver:  # noqa: BLE001 — la corrección ya quedó guardada
         logger.warning(f"[A-MANO] la versión no quedó guardada: {_e_ver}")
@@ -1982,6 +2052,9 @@ def guardar_el_escrito_a_mano(
         "dictamen_html": revision.dictamen,
         "guardado": True,
         "gemelos": gemelos,
+        "normas": normas_del_fundamento(revision.dictamen),
+        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
+        "veredicto_origen": _ec.ORIGEN_A_MANO,
         **_ec.lo_que_dice(revision),
     }
 
