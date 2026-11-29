@@ -145,9 +145,12 @@ def archivos_a_leer(raices: list[Path]) -> list[Path]:
     pendientes = list(raices)
     while pendientes:
         carpeta = pendientes.pop()
+        # Lo que no se deja abrir se dice (28-11-2026): antes se saltaba callado y
+        # el resumen decía que una factura no figuraba sin haber mirado todo.
         try:
             clave = carpeta.resolve()
-        except OSError:
+        except OSError as err:
+            print(f"  (no pude abrir la carpeta {carpeta}: {err}; lo que tenga no se revisa)")
             continue
         if clave in vistos:
             continue
@@ -155,7 +158,8 @@ def archivos_a_leer(raices: list[Path]) -> list[Path]:
         try:
             with os.scandir(carpeta) as it:
                 entradas = list(it)
-        except OSError:
+        except OSError as err:
+            print(f"  (no pude abrir la carpeta {carpeta}: {err}; lo que tenga no se revisa)")
             continue
         for e in entradas:
             try:
@@ -169,7 +173,8 @@ def archivos_a_leer(raices: list[Path]) -> list[Path]:
                     continue
                 if e.stat().st_size > TOPE_BYTES:
                     continue
-            except OSError:
+            except OSError as err:
+                print(f"  (no pude mirar {e.path}: {err}; no se revisa)")
                 continue
             posible_reporte = ext == ".csv" and e.name.lower().startswith("rep")
             if gi_de(p) or (posible_reporte and es_reporte_robot(p)):
@@ -182,7 +187,7 @@ def leer_texto(p: Path) -> str:
         try:
             return p.read_text(encoding=cod)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba latin-1, que lee cualquier byte
         except OSError:
             return ""
     return ""
@@ -209,7 +214,7 @@ def filas_de(p: Path) -> list[tuple[str, str]]:
         try:
             texto = json.dumps(json.loads(texto), ensure_ascii=False)
         except ValueError:
-            pass
+            pass  # adorno: si el JSON no se deja leer, el GI se busca en su texto tal cual
     return [("", renglon) for renglon in texto.splitlines()]
 
 
@@ -224,8 +229,9 @@ def estados_del_reporte(p: Path) -> dict[str, list[str]]:
                 detalle = (fila.get("detalle") or "").strip()
                 texto = f"{fila.get('estado')} ({obj} objeciones) {detalle}".strip()
                 salida.setdefault(n, []).append(texto)
-    except csv.Error:
-        pass
+    except csv.Error as err:
+        # Antes se callaba (28-11-2026) y lo de los renglones siguientes no salía.
+        print(f"  (el reporte {p.name} se leyó solo hasta un renglón dañado: {err})")
     return salida
 
 

@@ -409,7 +409,7 @@ def revisar_json(candidatos: list[Path], factura: str) -> str:
         try:
             data = json.loads(p.read_text(encoding="utf-8-sig", errors="ignore"))
         except (json.JSONDecodeError, OSError):
-            continue
+            continue  # adorno: un JSON que no se deja leer se salta y se prueba el siguiente
         if not isinstance(data, dict):
             continue
         num = norm_factura(str(data.get("numFactura") or data.get("NumFactura") or ""))

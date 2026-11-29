@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
     except Exception:  # noqa: BLE001
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
     if args.piloto and args.aplicar:
         print("Escoja una: --piloto (una glosa) o --aplicar (todas). No se cambió nada.")
         return 2

@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")  # la consola de Windows no tiene todas las letras
     except (AttributeError, ValueError):
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
 
     from app.services import glosas_sin_reusar_numeros as s
 

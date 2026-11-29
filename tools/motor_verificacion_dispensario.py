@@ -229,7 +229,7 @@ def _cargar_rips(ruta: Path) -> dict | None:
         try:
             return json.loads(ruta.read_text(encoding=enc))
         except (UnicodeDecodeError, json.JSONDecodeError, OSError):
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, devuelve None y la verificación lo dice
     return None
 
 
@@ -245,8 +245,11 @@ def detectar_contradicciones(exp: dict) -> list[str]:
 
     rips_sop = next((s for s in exp.get("soportes", []) if s.get("tipo") == "RIPS"), None)
     if rips_sop:
-        ruta = Path(rips_sop.get("ruta", ""))
-        data = _cargar_rips(ruta) if ruta.exists() else None
+        # Sin ruta no hay archivo: Path("") es la carpeta actual, y esa «existe».
+        ruta_txt = str(rips_sop.get("ruta") or "")
+        ruta = Path(ruta_txt)
+        es_archivo = bool(ruta_txt) and ruta.is_file()
+        data = _cargar_rips(ruta) if es_archivo else None
         if isinstance(data, dict):
             numf = str(data.get("numFactura") or "")
             if numf and factura_corta(numf) != exp.get("factura_corta"):
@@ -266,6 +269,12 @@ def detectar_contradicciones(exp: dict) -> list[str]:
                         f"Glosa {g.get('codigo_corto', '')}: el codigo del servicio "
                         f"({cods[0]}) no aparece en el RIPS."
                     )
+        elif es_archivo:
+            # Antes se callaba (28-11-2026): el RIPS estaba y no se cruzaba con nada.
+            alertas.append(
+                f"El RIPS ({ruta.name}) no se dejó leer: no se cruzó con la factura ni"
+                " con el paciente."
+            )
     return alertas
 
 

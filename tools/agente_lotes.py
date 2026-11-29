@@ -352,7 +352,7 @@ def procesar_tarea(api: ApiLotes, tarea: dict, args: argparse.Namespace) -> bool
         try:  # despierta apenas el robot termina, sin esperar el intervalo entero
             proceso.wait(timeout=INTERVALO_PROGRESO)
         except subprocess.TimeoutExpired:
-            pass
+            pass  # adorno: despierta apenas el robot termina, sin esperar el intervalo entero
         filas = leer_reporte(reporte)
         if len(filas) > reportadas:
             api.progreso(tarea_id, filas)

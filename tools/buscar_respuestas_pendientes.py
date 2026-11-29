@@ -129,7 +129,7 @@ def candidatos(carpetas: list[Path], patrones: tuple[str, ...]) -> tuple[list[Pa
         try:
             clave = (p.name.casefold(), p.stat().st_size)
         except OSError:
-            continue
+            continue  # adorno: un archivo que se borró mientras se miraba se salta
         if clave in unicos:
             copias += 1
             continue

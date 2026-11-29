@@ -4,7 +4,7 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 27-11-2026, solo la sección «Qué falta y qué está
+**Última actualización:** 28-11-2026, solo la sección «Qué falta y qué está
 bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
 puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
@@ -30,30 +30,44 @@ Lo de esta semana, con su fuente:
 - G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
 - P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
   antes de subir, como los de $0 (PN-59).
+- P-267 · si se ocultan de una vez, sin volver a analizar, las copias viejas de la caja
+  de conceptos que el contador marca «Se oculta». Antes hay que correr el contador en
+  el PC (abajo).
 - Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
   motor (bitácora del plan del fin de semana, 27-11).
+- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
+  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
+  «CONFLICTO»).
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
 - Mirar en el PC, cuando se fusione el plan del fin de semana, que no salgan el aviso de
   la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas viejas.
 
-**Hecho el 28-11, en el PR de la rama `opencode/pendientes-28-11`** (falta fusionarlo)
+**Hecho el 28-11, ya fusionado (#1309)**
 - Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
 - 52 errores callados más revisados: los de los robots de la ventana, el estado de las
   glosas, la plata y lo que se radica.
 - La guía de uso 1.4, en texto y en Word.
 - DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
 
+**Hecho el 28-11, en el PR de la rama `opencode/implementaciones-28-11`** (falta fusionarlo)
+- Los 87 errores callados de `tools/` que tocaban radicación, estado o plata: 20 avisan
+  y 67 llevan su razón. Ya no queda ninguno de esas tres clases sin revisar.
+- La auditoría del 27-11 (#1307), que chocaba con lo fusionado: viene en este PR.
+- F1: `app/main.py` partido en `app/arranque/`, sin cambiar lo que hace (de 2.438 a 164
+  renglones; comprobado contra el motor de antes).
+- El contador de las copias viejas de la caja de conceptos, solo leyendo
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+- Los 253 errores callados que quedaban: 40 avisan y 213 llevan su razón. La guardia
+  queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
+  razón hace fallar la batería.
+
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- Revisar de a poco los 354 errores callados que quedan sin razón escrita (la lista
-  de la guardia, `tests/test_calidad/errores_tragados_conocidos.json`, solo baja). De
-  esos, 253 son de adorno; los de plata (30), radicación (59) y estado (12) que quedan
-  están en `tools/`.
-- Contar en el PC, solo leyendo, cuántas glosas creadas desde la caja de conceptos
-  siguen aparte (bitácora del 23-11, 16:30), antes de ocultarlas.
-- Partir `app/main.py` (F1 del plan del fin de semana, aplazada).
+- Correr en el PC el contador de las copias viejas de la caja de conceptos (sesión
+  normal): `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py`. Con la
+  lista, Yesid decide P-267.
 
 ---
 

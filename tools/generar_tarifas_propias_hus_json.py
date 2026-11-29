@@ -153,16 +153,19 @@ def revisar(src_xlsx: str, cups_pedidos: list[str] | None = None) -> dict:
     # Lo que hay HOY en el catálogo de esos CUPS: la Res. 283 pudo cambiarlos
     # después de generar (solo se lee el archivo).
     hoy: dict[str, dict] = {}
+    catalogo_ilegible = ""
     try:
         with gzip.open(_OUT, "rt", encoding="utf-8") as f:
             catalogo = json.load(f).get("tarifas", {}) or {}
         hoy = {c: catalogo[c] for c in list(repetidos) + list(pedidos) if c in catalogo}
-    except (OSError, EOFError, ValueError):
-        pass
+    except (OSError, EOFError, ValueError) as e:
+        # Antes se callaba (28-11-2026) y el informe decía «no está» de cada código.
+        catalogo_ilegible = f"{type(e).__name__}: {e}"
     return {
         "repetidos": dict(sorted(repetidos.items())),
         "pedidos": pedidos,
         "hoy": hoy,
+        "catalogo_ilegible": catalogo_ilegible,
         "filas_leidas": sum(len(v) for v in por_cups.values()),
     }
 
@@ -173,6 +176,8 @@ def _imprimir_revision(rev: dict) -> None:
         return f"    [{hoja}] {ips or '(sin código IPS)'} · {a_texto(valor)} · {desc}"
 
     def de_hoy(c: str) -> str:
+        if rev.get("catalogo_ilegible"):
+            return f"    HOY en el catálogo: no se pudo leer ({rev['catalogo_ilegible']})"
         fila = rev.get("hoy", {}).get(c)
         if not fila:
             return "    HOY en el catálogo: no está"

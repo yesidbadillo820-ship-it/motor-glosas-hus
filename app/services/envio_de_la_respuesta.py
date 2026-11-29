@@ -554,7 +554,7 @@ def entregar_a_gmail(
             try:
                 conexion.close()
             except Exception:  # noqa: BLE001
-                pass
+                pass  # adorno: cerrar la conexión: el correo ya se decidió
 
 
 # ─── La entrega con la autorización de Google (PN-86) ────────────────────────

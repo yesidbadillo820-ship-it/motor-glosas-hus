@@ -129,8 +129,15 @@ _RE_ADORNO = re.compile(r"#.*?\badorno:\s*(.*)$")
 
 
 def _razon_de_adorno(lineas: list[str], nodo: ast.ExceptHandler) -> str | None:
-    """La razón escrita del except mudo de adorno, o None si no la tiene."""
-    for n in (nodo.lineno, nodo.body[0].lineno if nodo.body else nodo.lineno):
+    """La razón escrita del except mudo de adorno, o None si no la tiene.
+
+    Se busca en toda la cabecera del except y en la primera línea del cuerpo. El 28-11-2026
+    el formateador (ruff) partió en tres renglones los except con la razón larga
+    («except (\n    Exception\n):  # adorno: …»), y la razón quedó en el renglón del
+    paréntesis, que antes no se miraba: 13 except con su razón contaban como sin revisar.
+    """
+    ultimo = nodo.body[0].lineno if nodo.body else nodo.lineno
+    for n in range(nodo.lineno, ultimo + 1):
         if 0 < n <= len(lineas):
             m = _RE_ADORNO.search(lineas[n - 1])
             if m:

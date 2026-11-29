@@ -149,7 +149,7 @@ def parsear_fecha(fecha_str: str) -> datetime:
         try:
             return datetime.strptime(fecha_str, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice «Formato de fecha no reconocido»
     raise ValueError(f"Formato de fecha no reconocido: {fecha_str}")
 
 
@@ -689,7 +689,7 @@ def leer_notificacion_dict(contenido: bytes) -> tuple[List[Dict[str, Any]], List
             texto = contenido.decode(enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «El archivo no se pudo leer»
     if texto is None:
         return [], ["El archivo no se pudo leer: no está en UTF-8 ni en latin-1."]
 

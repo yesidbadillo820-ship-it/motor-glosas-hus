@@ -300,7 +300,7 @@ def buscar_soportes(
             ip=ip,
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     return {
         "query": q,
@@ -333,7 +333,7 @@ def _reindexar_y_registrar(usuario_email: str, usuario_rol: str, ip: str | None)
             ip=ip,
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
     finally:
         db.close()
 
@@ -406,7 +406,7 @@ def _local_root() -> Path:
     try:
         p.mkdir(parents=True, exist_ok=True)
     except Exception:
-        pass
+        pass  # adorno: si no se puede crear, el primer archivo que se suba dice por qué
     return p
 
 
@@ -512,7 +512,7 @@ def manifest(
             st = p.stat()
             archivos[rel] = {"size": st.st_size, "mtime": int(st.st_mtime)}
         except OSError:
-            continue
+            continue  # adorno: un archivo que no se deja mirar no entra al manifiesto: la sincronización lo vuelve a mandar
     return {
         "raiz": str(raiz),
         "raiz_existe": True,
@@ -604,7 +604,7 @@ async def upload_bulk(
             try:
                 del contenido
             except NameError:
-                pass
+                pass  # adorno: liberar memoria: si no alcanzó a leerse, no hay qué liberar
 
     # Audit
     try:
@@ -633,7 +633,7 @@ async def upload_bulk(
 
         _gc.collect()
     except Exception:
-        pass
+        pass  # adorno: liberar memoria es un extra: el lote ya se guardó
 
     return resumen
 
@@ -853,12 +853,12 @@ async def upload_zip(
             try:
                 del contenido
             except Exception:
-                pass
+                pass  # adorno: liberar memoria es un extra
 
     try:
         zf.close()
     except Exception:
-        pass
+        pass  # adorno: cerrar el ZIP: lo que traía ya se guardó
 
     resumen["facturas"] = sorted(facturas)
     # Lo guardado queda a la vista del buscador sin recorrer nada.
@@ -886,7 +886,7 @@ async def upload_zip(
             ip=request.client.host if request.client else None,
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     try:
         del blob
@@ -894,6 +894,6 @@ async def upload_zip(
 
         _gc.collect()
     except Exception:
-        pass
+        pass  # adorno: liberar memoria es un extra: el ZIP ya se guardó
 
     return resumen

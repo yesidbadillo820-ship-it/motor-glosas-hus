@@ -436,7 +436,7 @@ def _como_fecha(valor) -> Optional[datetime]:
         try:
             return datetime.strptime(texto[:19], fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

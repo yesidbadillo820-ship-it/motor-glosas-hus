@@ -203,7 +203,7 @@ def _fecha_iso(valor) -> str | None:
         try:
             return fecha_respuesta_iso(datetime.strptime(texto, fmt).date())
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se avisa y se usa la fecha de hoy
     logger.warning("Fecha de respuesta '%s' no reconocida, se usa la fecha de hoy.", texto)
     return None
 
@@ -217,7 +217,16 @@ def ids_ya_procesados(rutas_csv: list[str]) -> set[int]:
                     try:
                         vistos.add(int(fila["id_seguimiento_factura_glosa"]))
                     except (KeyError, ValueError):
-                        continue
+                        # Sin el id no se sabe cuál glosa fue: no se puede saltar, y
+                        # podría mandarse otra vez. Antes no se decía (28-11-2026).
+                        logger.warning(
+                            "Un renglón %s de %s no trae un id_seguimiento_factura_glosa"
+                            " legible (%r): no se sabe cuál glosa es. Revise que no se"
+                            " responda dos veces.",
+                            fila.get("estado"),
+                            Path(ruta).name,
+                            fila.get("id_seguimiento_factura_glosa"),
+                        )
     return vistos
 
 

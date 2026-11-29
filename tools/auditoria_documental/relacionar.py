@@ -159,7 +159,7 @@ def leer_facturas_reclamadas(datos: bytes) -> tuple[list[dict], list[str]]:
             texto = datos.decode(codificacion)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, no se toma como la lista de facturas
     if not texto:
         return [], []
     primera = texto.splitlines()[0] if texto.splitlines() else ""
@@ -422,13 +422,17 @@ def buscar_lista_de_facturas(
         return facturas, alertas, str(explicita)
     grupos: dict[str, list[str]] = defaultdict(list)
     leidas: dict[str, tuple[list[dict], list[str]]] = {}
+    # Un CSV que no se deja leer se dice (28-11-2026): antes se saltaba callado, y
+    # si era la lista, la respuesta era «no se encontró» con la lista ahí.
+    no_leidos: list[str] = []
     for origen, rel in con.execute(
         "SELECT origen, ruta_relativa FROM archivos WHERE lower(extension) = 'csv' "
         "ORDER BY origen, ruta_relativa"
     ):
         try:
             datos = _leer(raices, origen, rel)
-        except OSError:
+        except OSError as e:
+            no_leidos.append(f"origen {origen}: {rel} ({type(e).__name__})")
             continue
         facturas, alertas = leer_facturas_reclamadas(datos)
         if not facturas:
@@ -436,19 +440,28 @@ def buscar_lista_de_facturas(
         huella = hashlib.sha256(datos).hexdigest()
         grupos[huella].append(f"origen {origen}: {rel}")
         leidas[huella] = (facturas, alertas)
+    ojo = (
+        f". Ojo: {len(no_leidos)} CSV no se dejaron leer ({'; '.join(no_leidos[:3])})"
+        if no_leidos
+        else ""
+    )
     if not grupos:
         return (
             "no se encontró en los orígenes un CSV con las columnas NumeroFactura y"
-            " ValorReclamado. Se le puede dar con --facturas"
+            " ValorReclamado. Se le puede dar con --facturas" + ojo
         )
     if len(grupos) > 1:
         lista = "; ".join(" = ".join(v) for v in grupos.values())
         return (
             f"hay {len(grupos)} listas de facturas distintas ({lista}). Diga cuál usar"
-            " con --facturas"
+            " con --facturas" + ojo
         )
     ((huella, donde),) = grupos.items()
     facturas, alertas = leidas[huella]
+    alertas = alertas + [
+        f"no se dejó leer el CSV {x}: si era otra lista de facturas, no se tuvo en cuenta"
+        for x in no_leidos
+    ]
     copias = f" (y {len(donde) - 1} copia(s) idéntica(s))" if len(donde) > 1 else ""
     return facturas, alertas, donde[0] + copias
 
@@ -1269,7 +1282,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
     except (AttributeError, ValueError):
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
     avance = rc.Avance()
     destino = Path(a.destino).expanduser()
     avance.decir(f"Cruce de facturas y PDF (versión {VERSION}). Solo lee.")

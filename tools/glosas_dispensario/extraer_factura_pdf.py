@@ -78,7 +78,7 @@ def _con_ocr(ruta: Path) -> str:
         pymupdf.TOOLS.mupdf_display_errors(False)
         pymupdf.TOOLS.mupdf_display_warnings(False)
     except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
     trozos = []
     with pymupdf.open(ruta) as doc:
         for pagina in doc:
@@ -96,13 +96,13 @@ def extraer_texto(ruta: Path) -> tuple[str, list[list], str]:
         if _texto_util(texto):
             return texto, tablas, "pdfplumber"
     except Exception:
-        pass
+        pass  # adorno: se prueba el lector siguiente (PyPDF2 y después OCR); el que sirvió sale en «metodo»
     try:
         texto = _con_pypdf2(ruta)
         if _texto_util(texto):
             return texto, tablas, "PyPDF2"
     except Exception:
-        pass
+        pass  # adorno: se prueba el OCR; si nada sirve, se devuelve «SIN_LECTURA»
     try:
         texto = _con_ocr(ruta)
         if _texto_util(texto):

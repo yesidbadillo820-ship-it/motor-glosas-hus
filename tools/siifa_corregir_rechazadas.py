@@ -122,7 +122,14 @@ def ids_subidos(rutas: list[str]) -> set[int]:
                 try:
                     subidos.add(int(fila["id_seguimiento_factura_glosa"]))
                 except (KeyError, TypeError, ValueError):
-                    continue
+                    # Se dice (28-11-2026): sin el id no se sabe cuál glosa ya subió.
+                    logger.warning(
+                        "Un renglón %s de %s no trae un id_seguimiento_factura_glosa legible (%r): "
+                        "no se sabe cuál glosa ya subió.",
+                        fila.get("estado"),
+                        Path(ruta).name,
+                        fila.get("id_seguimiento_factura_glosa"),
+                    )
     return subidos
 
 
@@ -150,7 +157,7 @@ def lineas_del_informe(ruta: Path) -> dict[int, dict]:
         try:
             lineas[int(linea["id_seguimiento_factura_glosa"])] = linea
         except (KeyError, TypeError, ValueError):
-            continue
+            continue  # adorno: un renglón del informe sin id no se puede emparejar
     return lineas
 
 

@@ -39,7 +39,7 @@ def preparar_consola() -> None:
         try:
             stream.reconfigure(errors="replace")
         except Exception:
-            pass
+            pass  # adorno: si la consola no se deja ajustar, sigue como está: solo cambia cómo se ven las tildes
 
 
 def preparar_logging() -> None:
@@ -241,7 +241,7 @@ def main() -> int:
     try:
         os.startfile(consolidados)  # abre la carpeta en el Explorador (solo Windows)
     except Exception:
-        pass
+        pass  # adorno: abrir la carpeta en el Explorador es cortesía; su ruta ya salió en pantalla
     return 0
 
 
@@ -257,7 +257,7 @@ if __name__ == "__main__":
         try:
             LOG.open("a", encoding="utf-8").write("\n" + traceback.format_exc())
         except Exception:
-            pass
+            pass  # adorno: el error ya salió en pantalla arriba (traceback.print_exc)
     print(f"\n  (Registro guardado en: {LOG})")
     pedir("  Presiona Enter para salir...")
     raise SystemExit(codigo)

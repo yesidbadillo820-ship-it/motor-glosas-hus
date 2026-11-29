@@ -85,7 +85,7 @@ def _salir_con_aviso(mensaje: str) -> None:
     try:
         input("\n  Presiona Enter para salir...")
     except EOFError:
-        pass
+        pass  # adorno: sin teclado para el Enter, se sale igual: el mensaje ya salió en pantalla
     sys.exit(1)
 
 
@@ -419,7 +419,7 @@ def leer_texto_auditor(ruta: Path) -> str:
         try:
             texto = crudo.decode(codificacion)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se lee como latin-1
         if codificacion == "utf-16" and not crudo.startswith((b"\xff\xfe", b"\xfe\xff")):
             continue
         return " ".join(texto.split())

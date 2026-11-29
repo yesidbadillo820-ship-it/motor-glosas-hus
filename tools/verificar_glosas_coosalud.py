@@ -86,7 +86,7 @@ def _poner_mostrar_todos(page) -> bool:
                 page.wait_for_timeout(1500)
                 return True
         except Exception:
-            continue
+            continue  # adorno: se prueba la lista siguiente; si ninguna trae «Todos», la grilla se recorre página por página
     return False
 
 
@@ -100,7 +100,7 @@ def _leer_facturas_grilla(page, nombre: str) -> set[str]:
     try:
         total_txt = page.evaluate(JS_TOTAL_ENTRADAS)
     except Exception:
-        pass
+        pass  # adorno: el total del portal es solo para comparar; abajo se dice cuántas facturas se leyeron
     if total_txt:
         logger.info(f"  {nombre}: el portal reporta {total_txt} entradas")
 
@@ -187,7 +187,7 @@ def main() -> int:
         try:
             browser.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar el navegador al final; lo leído ya quedó
 
     # ── Cruce ──
     pend_bolsa = [f for f in objetivo if f in en_bolsa]

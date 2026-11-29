@@ -68,13 +68,13 @@ class StructuredFormatter(logging.Formatter):
             if email:
                 log_obj["user_email"] = email
         except Exception:
-            pass
+            pass  # adorno: el formateador del registro no puede fallar: sin el dato, el renglón sale sin él
         try:
             gid = glosa_id_var.get()
             if gid is not None:
                 log_obj["glosa_id"] = gid
         except Exception:
-            pass
+            pass  # adorno: el formateador del registro no puede fallar: sin el dato, el renglón sale sin él
         if record.exc_info:
             log_obj["exception"] = self.formatException(record.exc_info)
         return json.dumps(log_obj)

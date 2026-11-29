@@ -212,7 +212,7 @@ def _a_fecha(valor: Any) -> date | None:
     try:
         return date.fromisoformat(texto)
     except ValueError:
-        pass
+        pass  # adorno: no es ISO: se prueba DD/MM/AAAA
     m = re.match(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$", texto)
     if m:
         try:

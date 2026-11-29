@@ -276,7 +276,7 @@ def _extraer_metadata_path(p: Path, raiz: Path) -> dict:
             try:
                 meta["anio"] = int(m.group(2))
             except (TypeError, ValueError):
-                pass
+                pass  # adorno: una carpeta de mes sin año legible queda sin año
             # La EPS es lo que viene DESPUÉS del mes, salvo que sea una
             # carpeta estructural (DD FACTURACION, ESCANEO, RIPS…).
             #
@@ -475,7 +475,7 @@ class SoportesIndexer:
         try:
             self.raiz.mkdir(parents=True, exist_ok=True)
         except Exception:
-            pass
+            pass  # adorno: si no se puede crear, el índice lo dice al recorrer («raíz no existe»)
         self.ttl_segundos = ttl_segundos
         self._lock = threading.Lock()
         self._indice: dict[str, list[SoporteEntry]] = {}
@@ -683,7 +683,7 @@ class SoportesIndexer:
                 try:
                     padre = str(Path(entry.ruta).parent)
                 except Exception:  # noqa: BLE001
-                    continue
+                    continue  # adorno: una ruta rara no se agrupa: esa carpeta se vuelve a leer
                 por_carpeta.setdefault(padre, []).append(entry)
         return por_carpeta
 
@@ -753,7 +753,7 @@ class SoportesIndexer:
                     if st.st_mtime > mtime_max:
                         mtime_max = st.st_mtime
                 except OSError:
-                    continue
+                    continue  # adorno: un archivo que no se deja mirar no entra al índice; el próximo recorrido lo vuelve a intentar
             # La huella era (fecha de cambio de la carpeta, cuántas cosas
             # tiene). Preguntar la fecha de la carpeta cuesta otro viaje, y
             # la fecha del archivo más nuevo detecta lo mismo —algo entró o

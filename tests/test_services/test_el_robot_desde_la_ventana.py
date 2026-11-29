@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.models.db import (
+    RAD_HUMANO_REQUERIDO,
     RAD_PENDIENTE,
     RAD_VERIFICAR_MANUAL,
     AgentePCRecord,
@@ -251,6 +252,37 @@ class TestPedirElRobot:
             rv.pedir_al_robot(db, libro, gestor, GI)
         assert e.value.motivo == "EN_EL_LIBRO" and "dudosas" in e.value.mensaje
         assert db.query(TrabajoBotRecord).count() == 0
+
+    def test_la_que_quedo_para_una_persona_vuelve_al_robot(self, db, gestor):
+        """27-11-2026 (auditoría): si nadie marcaba el captcha de Horus, la glosa quedaba
+        «para una persona» y no había cómo volver a mandarla al robot. Pasaba lo mismo con
+        las de FOMAG que entraron al libro antes del 27-11, cuando FOMAG no tenía robot."""
+        libro = _fomag_lista(db)
+        svc.encolar(db, [libro.id])
+        fila = db.query(RadicacionEpsRecord).filter_by(glosa_id=libro.id).one()
+        fila.estado = RAD_HUMANO_REQUERIDO
+        fila.ultimo_error = "Horus pidió «No soy un robot» y nadie lo marcó a tiempo"
+        db.commit()
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        db.refresh(fila)
+        assert fila.estado == "PENDIENTE"
+        assert fila.ultimo_error.startswith("Se volvió a mandar al robot desde «Marcar radicada»")
+        assert "nadie lo marcó a tiempo" in fila.ultimo_error and gestor.email in fila.ultimo_error
+        assert rv.glosa_que_pidio_la_ventana(_corrida(db, r["trabajo_id"])) == libro.id
+
+    def test_en_un_portal_sin_robot_no_vuelve_a_ninguna_cola(self, db):
+        """Solo vuelve donde hay robot: en NUEVA EPS la sigue radicando una persona."""
+        fila = RadicacionEpsRecord(
+            glosa_id=1,
+            clave_idempotencia="prueba-nueva-eps",
+            portal="NUEVA_EPS",
+            estado=RAD_HUMANO_REQUERIDO,
+            intentos=0,
+        )
+        db.add(fila)
+        db.commit()
+        assert svc.volver_a_mandar_al_robot(db, fila, "gestor@prueba.local") is False
+        assert fila.estado == RAD_HUMANO_REQUERIDO
 
     def test_la_de_otra_entidad_no_tiene_robot(self, db, gestor):
         g = _libro(db, eps="SEGUROS DEL ESTADO")

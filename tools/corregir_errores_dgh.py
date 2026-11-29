@@ -55,7 +55,7 @@ def _salir_con_aviso(mensaje: str) -> None:
     try:
         input("\n  Presiona Enter para salir...")
     except EOFError:
-        pass
+        pass  # adorno: sin teclado para el Enter, se sale igual: el mensaje ya salió en pantalla
     sys.exit(1)
 
 
