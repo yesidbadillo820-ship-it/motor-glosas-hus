@@ -11476,6 +11476,37 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     concepto. Primero hay que correr la herramienta en el PC y mirar la lista.
   *(28-11-2026 · pendiente de la bitácora del 23-11, 16:30 · lo propuso Claude · decide
   Yesid)*
+- **P-269 · Lo que quedó de la FAMISANAR HUS0000576192: «Corregir a mano», «Refinar» y
+  el PDF radicable.** La bitácora del 27-11 (09:08) dejó cuatro arreglos «para el
+  próximo cambio del motor». El 28-11 Claude aplicó tres, sin cambiar lo que decide el
+  motor:
+  - → *Aplicado:* en «Corregir a mano» también se corrige el recuadro «FUNDAMENTO
+    NORMATIVO», una norma por renglón, y se guarda como lo deje el gestor. Antes se
+    quedaban las normas que la IA escogió para el escrito de antes, y así iban al PDF.
+    - el motor no quita ni agrega ninguna: avisa en ámbar las que el escrito no nombra;
+    - un renglón que no es una norma (ley, decreto, resolución…) no se guarda, y se
+      dice cuál es;
+    - sin normas, el recuadro sale del escrito y del PDF, y pregunta antes.
+  - → *Aplicado:* «Por qué este veredicto» dice que el escrito se cambió (a mano o con
+    «Refinar») y aparta lo del análisis anterior: las medallas, el riesgo, la
+    recomendación, la confianza y el piloto automático. La revisión de citas es la del
+    escrito nuevo.
+  - → *Aplicado:* si en «Refinar» se pega un texto de 400 letras o más, pregunta si se
+    lleva a «Corregir a mano» (el 27-11 se pegó ahí y se gastó la IA). El aviso rojo de
+    «Corregir a mano» se borra al escribir.
+  - → *Aplicado:* en el PDF radicable, la firma y los correos ya no quedan solos en la
+    última hoja: van con la última sección, si es corta. En la carátula, la nota con
+    los correos va arriba de la tabla, y el TOTAL nunca pasa solo a la otra hoja.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - el tope de 400 letras para preguntar en «Refinar»;
+    - que el motor solo avise de las normas que el escrito no nombra, sin quitarlas;
+    - que la nota de la carátula vaya arriba de la tabla: cambia el aspecto de la
+      carátula de MG-27.
+  - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
+    (hace falta la observación completa, del PC), el singular del texto del correo
+    cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
+    (#54).
+  *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
