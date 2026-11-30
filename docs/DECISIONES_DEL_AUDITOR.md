@@ -508,6 +508,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
     así: «como cambiarle aca para que el tipo de letra sea Bookman Old Style».
     El pie del membrete queda en la letra de la plantilla. *(26-10-2026 · chat
     de ese día; `.claude/skills/oficios-sinac/scripts/armar_oficio.py`, `FUENTE`)*
+  - **Excepciones que pidió Yesid (van sin membrete):**
+    - el informe ejecutivo de la auditoría de Guane contra Comparta (GC-09,
+      19-11-2026);
+    - el informe en Word de las rondas del oro del 26-11-2026: «sí, arme el
+      informe en Word sin el membrete de SINAC». *(26-11-2026 · chat de ese
+      día)* *Lo aplicó Claude:* la letra sigue siendo Bookman Old Style, como en
+      GC-09. Si vale para todos los informes del oro, está en P-272.
 - **G-37 · La memoria del trabajo viaja a claude.ai.** Lo pidió así: «que cada
   vez que yo abra un chat no relea lo que ya se ha subido si no al contrario ya
   tenga clara esa información y ya sepa de qué hablar». → *Sin preguntar:* la
@@ -533,6 +540,9 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - *Lo anotó Claude:* esta decisión manda sobre cualquier modo de la sesión
       que pida agentes. Avisar el costo no basta: sin la orden de Yesid no se
       lanzan.
+  - **Lo repitió el 27-11-2026:** «sin agentes». Esa vez la sesión volvió a
+    activar el modo «ultracode» durante las rondas del oro. Claude no había
+    lanzado ninguno y le había avisado que seguía solo por esta decisión.
 - **G-39 · Tres chats, y la nota en la bitácora antes de borrar cada uno.**
   Tenía 25 chats del proyecto abiertos: «hay una opción de poder unificar todo
   esto para borrar todo y que solo nos queden máximo 3 chats y sin tanto ruido
@@ -8843,6 +8853,15 @@ aquí y pasa a su frente.
   red del HUS bloquea a Anthropic (MP-05). *Mientras tanto:* lo de
   `docs/OPENCODE.md`, marcado «lo propuso Claude». *(21-10-2026 ·
   `bitacora/2026-10-21_1104_opencode-sigue-el-hilo-…` · decide Yesid)*
+- **P-272 · ¿Los informes del bot del oro van siempre sin el membrete de SINAC?**
+  El del 26-11-2026 lo pidió así (ver la excepción en G-36). Claude supone que
+  vale para todo lo del oro, porque es un proyecto personal y no un trabajo de
+  SINAC, pero Yesid solo lo dijo para ese informe. *Mientras tanto:* cada informe
+  del oro se pregunta o sigue lo que Yesid diga en el pedido. *(26-11-2026 ·
+  `bitacora/2026-11-26_1051_bot-del-oro-…` · decide Yesid)*
+  *Antes se llamaba P-260.* El mismo 26-11 otro chat tomó ese número para la mesa
+  de conciliación; esta pasó al siguiente libre el 30-11-2026. Las bitácoras del
+  26-11 y del 27-11 la nombran todavía P-260.
 
 ### COOSALUD
 
