@@ -2073,6 +2073,41 @@ fue precisando. Lo propio de cada entidad está en su frente.
   de factura de compra sin fecha sale NO LISTO. → *Sin preguntar:* pedir la
   fecha o volver a importar; no radicar sin ella. *(05-10 y 07-10-2026 ·
   `bitacora/2026-10-07_0959_…:6-31`)*
+- **DS-29 · La SO61 por la fecha del RIPS tiene su propio texto.** Pasó con el
+  lote DETALLE del 30-11 (HUS0000570064 y HUS0000570098): el bot de lotes les
+  ponía la plantilla de «falta de soporte», que no contesta una diferencia de
+  fecha entre el RIPS y la factura electrónica. Ante la pregunta, Yesid escogió
+  «El del 30-11, norma según fecha (Recomendado)». Opción y texto los propuso
+  Claude.
+  - El texto: la objeción no discute que el servicio se prestó; el RIPS es el
+    soporte de información de la factura electrónica (Res. 948 de 2026, y la
+    2275 de 2023 para lo prestado antes del 14-05-2026); una diferencia de
+    fecha en un campo no motiva desconocer el valor total. El RIPS y el
+    registro clínico se ofrecen, sin afirmar qué dicen (MG-03).
+  - La norma va «según la fecha» porque el export no trae la fecha del
+    servicio.
+
+  → *Sin preguntar:* en `gen_lote.py`, toda SO61 en que la entidad hable del
+  RIPS y de una fecha va con ese texto (`glosa_motor`, plantilla RIPS_FECHA).
+  Las demás SO61 siguen en la de soporte. Si la glosa agrega un mayor valor,
+  se contesta además sin cifras (DS-08). *(30-11-2026 · respuesta de Yesid en
+  el chat ·
+  `bitacora/2026-11-30_1022_generador-del-dispensario-listado-de-precios-rips-y-el-expor.md`)*
+- **DS-30 · El levantamiento se pide una sola vez.** Tres plantillas del bot de
+  lotes (soporte, pertinencia y procedimiento independiente) lo pedían en su
+  último renglón, y el cierre de DS-07 lo volvía a pedir: «…SE SOLICITA EL
+  LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO. POR LO
+  EXPUESTO, SE SOLICITA EL LEVANTAMIENTO TOTAL…». Ante la pregunta, Yesid
+  escogió «Quitar la de la plantilla (Recomendado)», la opción que propuso
+  Claude: queda solo el cierre de siempre, con el levantamiento total y la
+  mesa de conciliación.
+  - *Lo aplicó Claude por la misma decisión, y se le avisó:* la plantilla del
+    medio de contraste (INSUMO_MEDICAMENTO) tenía el mismo renglón y no estaba
+    en la pregunta, porque en el código venía partido en dos líneas.
+
+  → *Sin preguntar:* una plantilla nueva del bot de lotes no lleva su propia
+  petición de levantamiento. *(30-11-2026 · respuesta de Yesid en el chat ·
+  `bitacora/2026-11-30_1022_generador-del-dispensario-listado-de-precios-rips-y-el-expor.md`)*
 
 ### 4.3 Robot del SIMED
 

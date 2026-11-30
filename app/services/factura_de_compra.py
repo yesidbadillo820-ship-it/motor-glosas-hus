@@ -89,7 +89,10 @@ _RE_PCT = re.compile(r"(?<![\d.,])(\d{1,3})\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.
 # Un porcentaje escrito, se entienda o no («12,5 %» no se entiende como entero).
 _RE_ALGUN_PCT = re.compile(r"\d\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
 _RE_COMPRA = re.compile(r"FACTURA\s+DE\s+COMPRA|FRA\s+DE\s+COMPRA", re.I)
-_RE_PRECIOS = re.compile(r"LISTA\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
+# 30-11-2026 (lote DETALLE del Dispensario, HUS0000569247 #3, FMQ1352): el
+# Dispensario escribe también «SIN LISTADO DE PRECIOS». Con «LISTA» solo, ese
+# insumo no llegaba a PARA CONFIRMAR con el aviso del numeral 2.8.8 (P-24).
+_RE_PRECIOS = re.compile(r"LISTA(?:DO)?\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
 
 # 29-09-2026 — PARA EL MOTOR NO BASTA CON QUE LA NOMBRE: TIENE QUE ECHARLA DE
 # MENOS. El escrito arranca «SU ENTIDAD OBJETA… POR NO ENCONTRARLO SOPORTADO
