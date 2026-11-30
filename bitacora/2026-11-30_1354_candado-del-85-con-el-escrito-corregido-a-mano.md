@@ -49,3 +49,9 @@ marcar justo las que el candado del 03-09 quería frenar.
   mano y LISTO; «INTERVENIR» bloquea) y el texto del aviso.
 - Pruebas: `tests/test_services/test_el_candado_del_85_con_el_escrito_a_mano.py` (13).
   Con la página de antes fallan 4.
+- `tests/test_api/test_reanalizar_por_detras.py`: la primera batería salió ROJA por
+  `test_dice_que_esta_esperando_la_lista_de_soportes`, que no tiene que ver con este
+  cambio. Con el equipo cargado, la consulta alcanzaba a ver el aviso siguiente («El
+  motor está leyendo los soportes…») y la prueba lo tomaba por error. Se repitió a
+  propósito con el procesador ocupado y salió ese mismo aviso. Ahora la prueba mira el
+  aviso de la lista por un lado y acepta el siguiente: con carga pasó 6 de 6 veces.
