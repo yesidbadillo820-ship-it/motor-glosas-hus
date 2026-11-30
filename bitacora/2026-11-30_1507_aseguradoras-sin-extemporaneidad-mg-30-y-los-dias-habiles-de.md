@@ -62,8 +62,20 @@ y el calendario coinciden día por día, y se comprobó.
 
 Contra el código de antes fallaban once, y se vio. Las demás son de control: las
 EPS, el Dispensario y la marca del técnico siguen igual. Las 561 pruebas que ya
-tocaban estas partes del motor pasan. El resultado del semáforo completo
-(`bash scripts/verificar.sh`) queda anotado en el PR.
+tocaban estas partes del motor pasan.
+
+**El semáforo y la unión con `motor-glosas` (PR #1327).**
+
+- **La primera corrida dio ROJO**, 1 de 32.808, por algo que no era de este
+  cambio. En la descripción de la habilidad `oficios-sinac`, la frase del 27-11
+  sobre el acta (MC-25) llevaba «: », y el encabezado dejó de leerse
+  (`test_el_encabezado_se_lee_como_yaml`). Ese cambio era solo de documentos y
+  no había pasado por la batería. Se arregló en un commit aparte.
+- **GitHub marcó el PR con conflicto.** Otra sesión ya había usado MG-26 a MG-29
+  y P-255 a P-274 en el registro. La regla quedó como **MG-30** y lo pendiente
+  como **P-275**, y esta nota cambió de nombre. La MG-26 y la P-255 de la otra
+  sesión no se tocaron.
+- **La segunda corrida**, sobre la rama ya unida, queda anotada en el PR.
 
 **Lo que no cuadra y no se tocó (P-275).** La ratificada de una aseguradora se
 analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libro y
@@ -107,3 +119,4 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
   recorrido.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-30 y P-275.
 - Prueba nueva: `tests/test_services/test_aseguradora_sin_extemporaneidad.py`.
+- `.claude/skills/oficios-sinac/SKILL.md`: la descripción sin «: », para que se lea como YAML.
