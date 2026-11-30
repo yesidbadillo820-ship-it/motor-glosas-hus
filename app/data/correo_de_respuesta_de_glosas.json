@@ -39,6 +39,25 @@
       "nombre_del_pdf": "{gi}.pdf",
       "excel": "900006037.xlsx",
       "fuente": "PN-92: el correo del 03-11-2026 (GI-33-5664-2026) que mostró Yesid el 30-11-2026, «asi se envian los correos a sanitas y sus remitentes»"
+    },
+    {
+      "entidad": "SALUD MIA",
+      "nit": "900914254",
+      "nombres": [
+        "MIA"
+      ],
+      "etapa": "Glosa inicial",
+      "solo_si_la_plataforma_no_deja": "su plataforma SAGIS (adminfin.saludmia.org)",
+      "desde": "Su buzón de gestor. El del 30-01-2026 (GI-33-4385-2026) salió de glosashus09@sinacsc.com.",
+      "para": [
+        "edwinmelgarejo@saludmia.org",
+        "glosasydevoluciones@saludmia.org"
+      ],
+      "asunto": "NOTIFICACIÓN DE RESPUESTA GLOSA FUNDACION SALUD MIA EPS {gi}",
+      "texto": "Buen día Señores:\n\nFUNDACION SALUD MIA EPS\n\nDe acuerdo al asunto me permito emitir trámites de respuestas a glosa INICIAL de las siguientes facturas, en documentos adjuntos para su respectiva validación y pertinencia.\nSe hace el envío por éste medio ya que no fue posible ingresar la factura a la plataforma de la EPS.\n\nConsecutivo: {gi}\n\nQuedo atento.\n\nCordialmente,",
+      "adjuntos": "El PDF de la respuesta de cada factura, con la factura y «_RTA GLOSA» por nombre (HUS0000577180_RTA GLOSA.pdf), como en el correo del 30-01-2026, que llevaba GI-33-4385-2026.pdf y HUS448508_RTA GLOSA.pdf.",
+      "nombre_del_pdf": "{factura}_RTA GLOSA.pdf",
+      "fuente": "el correo del 30-01-2026 (GI-33-4385-2026) que mostró Yesid el 30-11-2026: «ENVIAR CORREO PORQUE NO DEJA RESPONDER POR LA ENTIDAD COLOCAR LA OPCION EN EL MOTOR DE GLOSAS DE ENVIO POR CORREO». Se contesta en su plataforma: este correo es para cuando no deja"
     }
   ]
 }

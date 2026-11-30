@@ -7723,6 +7723,43 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
   `app/data/correo_de_respuesta_de_glosas.json` ·
   `bitacora/2026-11-30_1220_sanitas-el-correo-del-motor-lleva-el-excel-lleno-y-el-pdf-co.md`)*
+- **PN-93 · SALUD MIA se contesta en su plataforma; si la plataforma no deja, por
+  correo.** Yesid, el 30-11-2026, con las fotos del portal SAGIS de SALUD MIA
+  (HUS577180, «Respuesta Glosa 1», envío de respuesta 2026/11/27 en rojo) y el correo
+  del 30-01-2026 con que se le mandó a SALUD MIA el GI-33-4385-2026: «ENVIAR CORREO
+  PORQUE NO DEJA RESPONDER POR LA ENTIDAD COLOCAR LA OPCION EN EL MOTOR DE GLOSAS DE
+  ENVIO POR CORREO». El correo del 30-01 dice (lo mostró Yesid; no es una frase suya):
+  - asunto: «NOTIFICACIÓN DE RESPUESTA GLOSA FUNDACION SALUD MIA EPS GI-33-4385-2026»;
+  - para: edwinmelgarejo@saludmia.org y glosasydevoluciones@saludmia.org;
+  - texto: «Buen día Señores: / FUNDACION SALUD MIA EPS / De acuerdo al asunto me
+    permito emitir trámites de respuestas a glosa INICIAL de las siguientes facturas,
+    en documentos adjuntos para su respectiva validación y pertinencia. / Se hace el
+    envío por éste medio ya que no fue posible ingresar la factura a la plataforma de
+    la EPS. / Consecutivo: GI-33-4385-2026 / Quedo atento. / Cordialmente,»;
+  - adjuntos: `GI-33-4385-2026.pdf` y `HUS448508_RTA GLOSA.pdf`;
+  - desde: el buzón del gestor (glosashus09@sinacsc.com).
+  - → *Sin preguntar:* la plantilla de SALUD MIA en
+    `app/data/correo_de_respuesta_de_glosas.json` es ese correo, tal cual. En «Marcar
+    radicada», la ventana de SALUD MIA trae el botón «La plataforma no deja: enviarla
+    por correo», que la cambia a la del correo (PN-84, y el envío desde el buzón de
+    PN-85).
+  - *Lo propuso Claude (falta que lo confirme):*
+    - SALUD MIA no se vuelve una entidad «por correo». Su ficha de Cartera dice
+      «PLATAFORMA» (SAGIS), y la ventana sale como siempre, con el número que da la
+      plataforma. El correo es una opción, con otro botón para volver («Sí se pudo en
+      la plataforma»). La observación de la radicación dice «La plataforma no dejó
+      responder»;
+    - el PDF va con la factura y «_RTA GLOSA» por nombre (`HUS0000577180_RTA
+      GLOSA.pdf`), como el del 30-01, y uno solo por factura: el del 30-01 llevaba
+      además el PDF del GI;
+    - «Radicar respuestas por entidad» muestra el correo de SALUD MIA con el aviso de
+      que es solo para cuando la plataforma no deja;
+    - la plantilla es la de la glosa inicial: para una ratificada, el texto se corrige
+      a mano antes de enviar.
+
+  *(30-11-2026 · chat de ese día · `app/data/correo_de_respuesta_de_glosas.json` ·
+  `app/services/radicacion_entidades.py` · `static/v2/v2-bandeja.js` ·
+  `bitacora/2026-11-30_1418_salud-mia-por-correo-cuando-la-plataforma-no-deja.md`)*
 
 ### Ya no se hace (cambiado después)
 

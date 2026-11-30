@@ -154,10 +154,23 @@
       .map(function (x) { return x.value; });
   }
 
+  // 30-11-2026 (SALUD MIA). Yesid: «enviar correo porque no deja responder por la
+  // entidad colocar la opcion en el motor de glosas de envio por correo». La entidad se
+  // contesta en su plataforma, y su correo (`opcional`) es para cuando no deja: también
+  // se muestra, con el aviso de que es solo para ese caso.
+  function conCorreo(c) {
+    return c.modo === 'CORREO' || !!(c.correo_de_respuesta && c.correo_de_respuesta.opcional);
+  }
+
   function correoHtml(cr, listas, gd) {
     if (!cr) return '';
     var motor = elMotorEnvia(cr);
-    return '<section class="v2-caja rd-correo"><h3 class="v2-seccion-titulo">Así se manda el correo · ' + esc(cr.etapa || '') + '</h3>' +
+    return '<section class="v2-caja rd-correo"><h3 class="v2-seccion-titulo">' +
+      (cr.opcional ? 'Si la plataforma no deja responder, así se manda el correo · ' : 'Así se manda el correo · ') + esc(cr.etapa || '') + '</h3>' +
+      (cr.opcional
+        ? '<p class="fx-aviso-motivo">' + esc(cr.entidad) + ' se contesta en ' + esc(cr.plataforma || 'su plataforma') +
+          '. Use este correo solo si la plataforma no deja responder.</p>'
+        : '') +
       '<p class="v2-tenue">' + (motor ? 'Envíelo desde el motor o cópielo en su correo.' : 'El motor no lo envía: cópielo en su correo.') + ' Lleva las ' + V2.num(listas.length) +
       ' glosa(s) calificadas LISTO de arriba. Sale de ' + esc(cr.fuente || 'el registro de decisiones') + '.</p>' +
       (listas.length ? '' : '<p class="rd-correo-aviso">⚠️ No hay calificadas LISTO: el texto queda sin facturas.</p>') +
@@ -377,9 +390,9 @@
           }).join('') +
           '</tbody></table>' + (gl.length >= d.tope ? '<p class="v2-tenue fx-nota">Se muestran las primeras ' + V2.num(d.tope) + '.</p>' : '') +
           '</section>' +
-          (c.modo === 'CORREO' ? correoHtml(c.correo_de_respuesta, listas, d.gi_del_dia) : '');
+          (conCorreo(c) ? correoHtml(c.correo_de_respuesta, listas, d.gi_del_dia) : '');
         V2.pintarIconos(div);
-        if (c.modo === 'CORREO') prenderElCorreo(div, c.correo_de_respuesta, listas, cont, ent);
+        if (conCorreo(c)) prenderElCorreo(div, c.correo_de_respuesta, listas, cont, ent);
         var bz = div.querySelector('#rd-zip');
         if (bz) bz.onclick = function () { bajarPaquete(bz, ent.entidad, listas); };
         var bl = div.querySelector('#rd-libro');

@@ -223,6 +223,20 @@ if os.environ.get("BANDEJA_CON_CORREO") == "1":
         tercero_nit="830003564-7",
     )
     db.commit()
+if os.environ.get("BANDEJA_CON_SALUD_MIA") == "1":
+    # 30-11-2026: una de SALUD MIA ya respondida, con escrito. SALUD MIA se contesta en su
+    # plataforma, y su correo es para cuando la plataforma no deja
+    # (`test_salud_mia_por_correo_si_la_plataforma_no_deja.py`).
+    _glosa(
+        "HUS0000980001",
+        "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+        "FA0101",
+        hoy,
+        workflow_state="RESPONDIDA",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA FA0101: la estancia facturada es la que se prestó.</p>",
+        tercero_nit="900914254",
+    )
+    db.commit()
 if os.environ.get("BANDEJA_PAQUETE_FAMISANAR") == "1":
     # PN-87 (26-11-2026): dos de FAMISANAR calificadas LISTO, con escrito, para el correo
     # de varias facturas de «Radicar respuestas por entidad», y una que el gestor ya

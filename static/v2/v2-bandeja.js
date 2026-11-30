@@ -1565,6 +1565,13 @@
     var canal = f.canal || null;
     var robot = canal && canal.robot ? canal.robot : null;
     if (robot) cr = null;
+    // 30-11-2026 (SALUD MIA). Yesid: «enviar correo porque no deja responder por la
+    // entidad colocar la opcion en el motor de glosas de envio por correo». La entidad
+    // se contesta en su plataforma, y su correo es para cuando la plataforma no deja
+    // (`cr.opcional`): la ventana de siempre, con un botón que la cambia a la del correo,
+    // y en la del correo otro para volver.
+    var siNoDeja = cr && cr.opcional ? cr : null;
+    if (siNoDeja && !f.por_correo) cr = null;
     // El archivo que la entidad recibe con lo de la Bandeja (PN-90, PN-91).
     var archivo = robot ? null : archivoDeLaEntidad(canal);
     function pedirElMotivo(form) {
@@ -1580,13 +1587,19 @@
         (robot
           ? pasosDelRobot(robot, f)
           : cr
-          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> ' +
+          ? '<p><b>' + (cr.opcional ? 'La plataforma no deja responder: la respuesta a ' + esc(cr.entidad) + ' va por correo.' : esc(cr.entidad) + ' se contesta por correo.') + '</b> ' +
             (elMotorEnvia(cr)
               ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
               : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
+            (cr.opcional ? ' <button type="button" class="v2-btn-fila" data-en-la-plataforma>Sí se pudo en la plataforma</button>' : '') +
             // PN-92: el Excel de SANITAS va antes del correo, que lo lleva pegado.
             '</p>' + (archivo ? pasosDelArchivo(archivo) : '') + pasosDelCorreo(cr, f)
           : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
+            (siNoDeja
+              ? '<p class="fx-canal">' + esc(siNoDeja.entidad) + ' se contesta en ' + esc(siNoDeja.plataforma || 'su plataforma') +
+                '. Si la plataforma no deja responder, la respuesta se envía por correo. ' +
+                '<button type="button" class="v2-btn-fila" data-por-correo>La plataforma no deja: enviarla por correo</button></p>'
+              : '') +
             (archivo ? pasosDelArchivo(archivo) : '') +
             '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
@@ -1610,7 +1623,8 @@
         }
         var obs = form.obs.value.trim();
         if (cr && !obs) {
-          obs = 'Enviado por correo a ' + cr.entidad + ' el ' + V2.fechaDia(form.fecha.value || V2.hoyISO()) +
+          obs = (cr.opcional ? 'La plataforma no dejó responder. ' : '') +
+            'Enviado por correo a ' + cr.entidad + ' el ' + V2.fechaDia(form.fecha.value || V2.hoyISO()) +
             '. Asunto: ' + lasPartesDelCorreo(cr, f, gi.consecutivo).asunto;
         }
         var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: obs || null };
@@ -1650,6 +1664,20 @@
     if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
     if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo);
     proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
+    // 30-11-2026 (SALUD MIA): de la ventana de siempre a la del correo, y de vuelta.
+    if (siNoDeja) {
+      var cambiar = function (porCorreo) {
+        v.cerrar();
+        var g = {};
+        for (var k in f) if (Object.prototype.hasOwnProperty.call(f, k)) g[k] = f[k];
+        g.por_correo = porCorreo;
+        marcarRadicada(cont, g);
+      };
+      var aCorreo = v.cuerpo.querySelector('[data-por-correo]');
+      if (aCorreo) aCorreo.onclick = function () { cambiar(true); };
+      var aPlataforma = v.cuerpo.querySelector('[data-en-la-plataforma]');
+      if (aPlataforma) aPlataforma.onclick = function () { cambiar(false); };
+    }
   }
 
   // 30-11-2026 (PN-90 y PN-91). Yesid: «la idea es que todo quede y que lo puedan hacer
