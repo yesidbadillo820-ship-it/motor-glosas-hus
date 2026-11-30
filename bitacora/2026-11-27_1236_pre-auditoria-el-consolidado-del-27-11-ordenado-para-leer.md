@@ -65,7 +65,7 @@ su usuario en el motor (lo propuso Claude). Queda con 645 facturas: 615 listas
 para radicar y 30 devueltas (4,7 %), por $2.375.212.471. Se volvió a comprobar
 contra el original, sumando las dos formas, y sigue sin fallas. Quedó en el
 registro de decisiones como PA-03. La base del motor todavía guarda la doble S
-en los registros de julio y agosto: corregirla es el P-266.
+en los registros de julio y agosto: corregirla es el P-271.
 
 **El programa que lo armó** quedó en la carpeta de trabajo del chat
 (`ordenar_consolidado.py`, con `verificar_ordenado.py`). Lee solo la hoja
@@ -75,14 +75,14 @@ Yesid quiere que el motor lo saque así, el cambio va en el generador.
 #### PENDIENTE
 
 - Que Yesid diga si el botón «Exportar Excel» de la pre-auditoría debe sacar el
-  consolidado así de una vez (P-265). Si dice que sí, se pasa a
+  consolidado así de una vez (P-270). Si dice que sí, se pasa a
   `app/services/preauditoria_excel.py`, con sus pruebas y con los dos textos del
   motor corregidos («las 25» y la tasa). Ojo con lo del 22-09: las columnas de
   FACTURAS no se habían movido «para no descuadrar a nadie».
 - Revisar con él la Solidaria con dos nombres y los oficios mal escritos, que se
   corrigen en la página.
 - Si quiere que el motor también junte a la gestora en todo lo que exporta, hay
-  que corregir los registros viejos en la base (P-266).
+  que corregir los registros viejos en la base (P-271).
 
 #### LO QUE SIGUE
 

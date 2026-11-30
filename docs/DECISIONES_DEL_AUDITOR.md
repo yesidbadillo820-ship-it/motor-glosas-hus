@@ -5446,7 +5446,27 @@ preguntarle a los PDF (MP-09).
   `bitacora/2026-11-27_1236_pre-auditoria-el-consolidado-del-27-11-ordenado-para-leer.md`)*
   - **Lo propuso Claude** (falta que lo confirme): el nombre que queda es VANESA
     OSPINA, el de su usuario en el motor. La base todavía guarda VANESSA en los
-    registros de julio y agosto, y corregirlos es otra decisión (P-266).
+    registros de julio y agosto, y corregirlos es otra decisión (P-271).
+
+- **PA-04 · El Excel del consolidado trae los motivos de todas las devoluciones
+  que tuvo cada factura.** Mandó la captura del historial de la HUS0000591400 y
+  el Excel del 30-11. La factura se devolvió el 23-11 por «1- NO SE EVIDENCIA
+  HEV / 2- LA TIPIFICACION FEV NO ES VALIDA PARA DOCUMENTOS PDF, SOLO XML» y se
+  subsanó el 25-11, pero en el Excel solo decía «SOPORTES OK». Sus palabras:
+  «necesito que en excel tambien me salga los motivos de devolcion que tuvo su
+  concepto». → *Sin preguntar:* el Excel trae, para cada factura, los motivos de
+  todas sus devoluciones, con la ronda, la fecha, quién la devolvió y el oficio
+  de devolución, y el concepto de cada una. *(30-11-2026 · chat de ese día;
+  `app/services/preauditoria_excel.py`;
+  `bitacora/2026-11-30_0844_pre-auditoria-el-excel-trae-las-devoluciones-que-tuvo-cada-f.md`)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - «su concepto» se tomó como la causa que el motor deduce del texto del
+      gestor, la misma de la hoja POR QUÉ SE DEVUELVEN;
+    - van en dos columnas al final de FACTURAS, para no mover las de siempre
+      (regla del 22-09), y en una hoja aparte, HISTORIAL DE DEVOLUCIONES, con
+      una fila por devolución;
+    - una devolución que se deshizo con «Dejar pendiente» no sale, igual que en
+      el contador de devoluciones de la factura.
 
 ### 5.10 Página nueva (`/v2`)
 
@@ -13090,7 +13110,7 @@ suyas. Lo de abajo está pendiente.
 
 ### Pre-auditoría SINAC
 
-- **P-265 · ¿El botón «Exportar Excel» saca el consolidado ordenado?** El
+- **P-270 · ¿El botón «Exportar Excel» saca el consolidado ordenado?** El
   27-11-2026 Yesid pidió ordenar el consolidado de ese día: «ayudame a
   organizar bien este consolidado que sea mas entendible y facil de leer sin
   quitar numeros o datos importantes». Se le entregó una copia ordenada, armada
@@ -13098,10 +13118,12 @@ suyas. Lo de abajo está pendiente.
   exportar así siempre. Si dice que sí, cambian de puesto las columnas de
   FACTURAS, que no se habían movido «para no descuadrar a nadie» (22-09-2026).
   *Mientras tanto:* el motor exporta como siempre.
-  *(27-11-2026 · lo propuso Claude · decide Yesid)*
-- **P-266 · ¿Se corrige VANESSA por VANESA en la base del motor?** Los
+  *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
+  llamaba P-265; otro chat tomó ese número primero en la rama principal.
+- **P-271 · ¿Se corrige VANESSA por VANESA en la base del motor?** Los
   registros de julio y agosto guardan VANESSA OSPINA (PA-03). Corregirlos es
   escribir en la base del PC de cartera, con una copia antes.
   *Mientras tanto:* el informe que se arma aparte la junta; el motor la sigue
   mostrando de las dos formas.
-  *(27-11-2026 · lo propuso Claude · decide Yesid)*
+  *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
+  llamaba P-266; otro chat tomó ese número primero en la rama principal.
