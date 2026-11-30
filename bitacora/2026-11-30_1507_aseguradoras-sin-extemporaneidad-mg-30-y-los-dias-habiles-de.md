@@ -75,7 +75,13 @@ tocaban estas partes del motor pasan.
   y P-255 a P-274 en el registro. La regla quedó como **MG-30** y lo pendiente
   como **P-275**, y esta nota cambió de nombre. La MG-26 y la P-255 de la otra
   sesión no se tocaron.
-- **La segunda corrida**, sobre la rama ya unida, queda anotada en el PR.
+- **La segunda corrida**, sobre la rama ya unida, dio **VERDE**: pasan 34.497
+  pruebas y se saltan 193, en 14 minutos y 40 segundos. Yesid fusionó el PR a
+  las 20:24, antes de que terminara. El código fusionado es el mismo que se
+  probó.
+- **El CI de GitHub no corrió.** La cuenta tiene un pago fallido («recent
+  account payments have failed»). El autodespliegue del PC trata esos trabajos
+  como «NOCORRIO» y aplica igual (decisión de Yesid del 24-09-2026).
 
 **Lo que no cuadra y no se tocó (P-275).** La ratificada de una aseguradora se
 analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libro y
@@ -83,8 +89,10 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
 
 #### PENDIENTE
 
-- Que Yesid fusione el PR y el motor del PC se actualice. Después, volver a
-  analizar la glosa #9445 y anexarle la factura electrónica o los RIPS con «+».
+- Que el motor del PC se actualice: lo hace solo el autodespliegue, o al
+  instante con `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. Después,
+  volver a analizar la glosa #9445 y anexarle la factura electrónica o los RIPS
+  con «+».
 - P-275: si la importación y el lote dejan para el motor la ratificada de una
   aseguradora.
 
