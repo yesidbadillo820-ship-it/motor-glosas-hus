@@ -1558,6 +1558,13 @@
     // 26-11-2026 (P-160): si la entidad se contesta por correo, la ventana trae el
     // correo listo y pide la evidencia del envío (`pasosDelCorreo`).
     var cr = f.correo_de_respuesta || null;
+    // 27-11-2026. Yesid: «no solo fomag quiere que todas las entidades quden como
+    // proteger». Donde el robot escribe la respuesta en el portal (hoy FOMAG, en Horus),
+    // la ventana lo lanza para esta glosa (`pasosDelRobot`). Donde el motor todavía no la
+    // envía solo, `canal.texto` dice por dónde se radica y por qué.
+    var canal = f.canal || null;
+    var robot = canal && canal.robot ? canal.robot : null;
+    if (robot) cr = null;
     function pedirElMotivo(form) {
       sinRespuesta = true;
       Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
@@ -1568,23 +1575,30 @@
     var v = formulario(
       'Marcar radicada ante la entidad',
       '<div data-motivo' + oculto + '><p class="fx-aviso-motivo"><b>Esta glosa no tiene respuesta en el motor:</b> no hay escrito y no está marcada respondida. Para marcarla radicada, escriba el motivo.</p></div>' +
-        (cr
-          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.</p>' + pasosDelCorreo(cr, f)
-          : '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
+        (robot
+          ? pasosDelRobot(robot, f)
+          : cr
+          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> ' +
+            (elMotorEnvia(cr)
+              ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
+              : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
+            '</p>' + pasosDelCorreo(cr, f)
+          : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
+            '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
         '<div data-motivo' + oculto + '><label class="v2-campo">Motivo (obligatorio)<textarea name="motivo" maxlength="500" placeholder="Por ejemplo: se respondió por fuera del motor, en el portal de la entidad."></textarea></label></div>' +
         '<label class="v2-campo">Observación (opcional)<textarea name="obs" maxlength="2000" placeholder="' +
         (cr ? 'Si la deja vacía, queda «Enviado por correo a …» con la fecha y el asunto.' : 'Canal, archivo de confirmación…') +
         '"></textarea></label>' +
-        (cr ? '' : camposDelGI()),
+        (cr || robot ? '' : camposDelGI()),
       'Marcar radicada',
       function (form) {
         // Por correo el GI es obligatorio: va en el asunto y es el número de la
         // radicación, porque la entidad no da uno (P-257).
         var gi = datosDelGI(form, !!cr);
         var numero = cr ? gi.consecutivo : form.numero.value.trim();
-        if (!numero) throw new Error('Escriba el número de radicado: es la evidencia.');
+        if (!numero) throw new Error(robot ? 'Si la radicó usted a mano, escriba el número que dio el portal; si no, oprima «Radicar en ' + robot.nombre + '».' : 'Escriba el número de radicado: es la evidencia.');
         var motivo = form.motivo.value.trim();
         if (sinRespuesta && !motivo) {
           form.motivo.focus();
@@ -1628,6 +1642,313 @@
       }
     );
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
+    if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
+    if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
+    proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
+  }
+
+  // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
+  // mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados».
+  // Donde el robot escribe la respuesta en el portal (hoy FOMAG, en Horus), la ventana
+  // lo lanza para esta glosa (POST /glosas/{id}/radicar-con-el-robot) y dice cómo va
+  // (GET /glosas/{id}/robot). Cuando el portal confirma, el motor la deja radicada con
+  // el GI y arma la carpeta del GI con el pantallazo y el PDF
+  // (app/services/robot_desde_la_ventana.py). Radicarla a mano sigue igual.
+  function pasosDelRobot(robot, f) {
+    var entidad = (f.caso && f.caso.entidad) || robot.portal;
+    return (
+      '<p><b>' + esc(entidad) + ' se contesta en ' + esc(robot.nombre) + '.</b> Escriba el GI: el robot la radica desde aquí, toma el pantallazo, ' +
+      'la deja radicada y arma la carpeta del GI. O radíquela usted y deje aquí el número y la evidencia.</p>' +
+      '<fieldset class="fx-gi"><legend>1. El GI que le dio el gestor</legend>' +
+      '<label class="v2-campo">Consecutivo del GI<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____"/></label>' +
+      '<p class="v2-tenue">Queda como número de la radicación y nombra la carpeta. El motor no lo inventa.</p></fieldset>' +
+      '<fieldset class="fx-gi fx-robot"><legend>2. El robot de ' + esc(robot.nombre) + '</legend>' +
+      // 27-11-2026 (el ensayo de la HUS0000580849): el libro solo radica lo que está
+      // respondida. La ventana lo dice antes del clic y la deja marcar aquí mismo.
+      (robot.falta
+        ? '<div class="fx-aviso-motivo" data-robot="falta"><p>' + esc(robot.falta) + '</p>' +
+          (robot.puede_marcar_respondida ? '<button type="button" class="btn-secondary" data-robot="respondida">✔ Marcar respondida</button>' : '') +
+          '</div>'
+        : '') +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-robot="ensayo">🧪 Ensayo sin guardar</button>' +
+      '<button type="button" class="btn-primary" data-robot="radicar"' + (robot.falta ? ' disabled title="Primero márquela respondida"' : '') + '>🤖 Radicar en ' + esc(robot.nombre) + '</button>' +
+      '</div>' +
+      '<p class="v2-tenue">El ensayo llena el formulario y sale sin guardar, con el pantallazo: si es la primera vez, hágalo antes. ' +
+      'Corre en el PC del HUS que tenga abierto el agente de bots (AGENTE_BOTS.cmd).' + (robot.persona ? ' ' + esc(robot.persona) : '') + '</p>' +
+      '<p class="fx-robot-estado" data-robot="estado" aria-live="polite">' + esc(comoVaElRobot(robot.como_va)) + '</p>' +
+      // G-63 (28-11-2026): la que el robot dejó dudosa se resuelve aquí mismo, sin ir a
+      // «Radicar respuestas»: la misma ruta y las mismas reglas de esa pantalla.
+      '<div class="fx-aviso-motivo fx-dudosa" data-robot="dudosa"' + (esDudosa(robot.como_va) ? '' : ' hidden') + '>' +
+      '<p>Mírela en el portal y diga aquí qué pasó. Hasta que lo diga, nadie la vuelve a mandar: así no se radica dos veces.</p>' +
+      '<label class="v2-campo">N° de radicado que muestra el portal<input name="radicado_dudosa" maxlength="120" autocomplete="off"/></label>' +
+      '<p class="v2-tenue">Si no lo tiene a la vista, puede dejarlo vacío: queda «verificado a mano», con su nombre y la hora.</p>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-primary" data-robot="si-quedo">✔ Sí quedó</button>' +
+      '<button type="button" class="btn-secondary" data-robot="no-quedo">✖ No quedó</button>' +
+      '</div></div>' +
+      '</fieldset>' +
+      '<details class="fx-a-mano"><summary>¿La radicó usted a mano en el portal?</summary>' +
+      '<label class="v2-campo">N° de radicado del portal<input name="numero" maxlength="50" autocomplete="off"/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"/></label>' +
+      '<p class="v2-tenue">Con el número (y el GI y la evidencia, si los tiene) queda radicada y se arma la carpeta del GI, como siempre.</p>' +
+      '</details>'
+    );
+  }
+
+  // Lo que dice la ventana de cómo va el robot, en una línea.
+  function comoVaElRobot(cv) {
+    if (!cv) return '';
+    var c = cv.corrida;
+    var l = cv.libro;
+    if (cv.radicada && l && l.estado === 'RADICADA') {
+      // La radicó otra corrida, sin GI (la de «Radicar respuestas»): se dice.
+      if (!cv.numero_radicado) {
+        return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '), sin GI: déjeselo con «Carpeta del GI».';
+      }
+      return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + '). Quedó con el ' + cv.numero_radicado +
+        (cv.carpeta ? '. ' + cv.carpeta.detalle : '.');
+    }
+    if (!c) {
+      // Sin corrida de esta ventana (la dejó dudosa el robot de «Radicar respuestas», o la
+      // devolvió a la cola una persona): el libro dice lo que pasa.
+      if (esDudosa(cv)) return textoDudosa(l);
+      if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
+      return '';
+    }
+    var sinPc = cv.hay_un_pc ? '' : ' ⚠️ Ningún PC con el agente de bots está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS (sesión normal, sin administrador).';
+    if (c.estado === 'PENDIENTE') return '⏳ En cola, esperando al PC del robot.' + sinPc;
+    if (c.estado === 'RECLAMADO') {
+      if (l && l.estado === 'EN_PORTAL_SIN_CONFIRMAR') return '🤖 El robot ya oprimió guardar en el portal: esperando que confirme…';
+      return '🤖 El robot está en el portal' + (c.progreso ? ': ' + c.progreso : '…');
+    }
+    if (c.estado === 'ERROR') return '❌ El robot falló: ' + (c.error || 'sin detalle') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
+    if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
+    if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
+    if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
+    // 27-11-2026 (auditoría): desde la ventana ya se puede volver a mandar al robot.
+    if (l && l.estado === 'HUMANO_REQUERIDO') {
+      return '✋ El robot no la radicó: ' + (l.ultimo_error || 'el portal no dejó al robot') +
+        '. Arregle lo que dice (si fue el captcha, que haya alguien para marcarlo) y vuelva a oprimir «Radicar»; o radíquela a mano y deje aquí el número.';
+    }
+    if (l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR')) return textoDudosa(l);
+    if (l && l.estado === 'RADICADA') return '✅ Radicada en el portal (radicado ' + (l.radicado_numero || '—') + ').';
+    // «No quedó» (G-63): volvió a la cola, y el libro dice por qué.
+    if (l && l.estado === 'PENDIENTE' && l.ultimo_error) return '↩️ ' + l.ultimo_error;
+    return 'El robot terminó sin radicarla' + (c.error ? ': ' + c.error : '') + '.';
+  }
+
+  // 27-11-2026, el piloto de la HUS0000580849: la ventana no decía qué vio el robot. Desde
+  // el 28-11 (G-63) se resuelve aquí abajo, con «Sí quedó» o «No quedó».
+  function textoDudosa(l) {
+    return '⚠️ No se sabe si quedó: mírela en el portal y diga aquí abajo si quedó. No la vuelva a mandar.' +
+      (l.ultimo_error ? ' Lo que vio el robot: ' + l.ultimo_error : '');
+  }
+
+  // ¿El robot dejó la factura dudosa y ya no hay nada que esperar de él? Mientras el robot
+  // sigue en el portal (oprimió guardar y espera el aviso), todavía no se pregunta.
+  function esDudosa(cv) {
+    var l = cv && cv.libro;
+    return !!(l && (l.estado === 'VERIFICAR_MANUAL' || l.estado === 'EN_PORTAL_SIN_CONFIRMAR') && elRobotTermino(cv));
+  }
+
+  // ¿Ya no hay nada que esperar del robot?
+  function elRobotTermino(cv) {
+    var c = cv && cv.corrida;
+    if (!c) return true;
+    if (c.estado === 'PENDIENTE') return false;
+    if (c.estado !== 'RECLAMADO') return true;
+    return false;
+  }
+
+  function prenderElRobot(form, robot, f, v, cont) {
+    var estado = form.querySelector('[data-robot="estado"]');
+    var botones = Array.prototype.slice.call(form.querySelectorAll('[data-robot="ensayo"], [data-robot="radicar"]'));
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var reloj = null;
+    var radicadaAlAbrir = !!(robot.como_va && robot.como_va.radicada);
+    var ultimo = robot.como_va;
+    var dudosa = form.querySelector('[data-robot="dudosa"]');
+    var porUnaPersona = false;
+    var pintar = function (cv) {
+      ultimo = cv;
+      estado.textContent = comoVaElRobot(cv);
+      if (dudosa) dudosa.hidden = !esDudosa(cv);
+    };
+    // «Radicar» se queda apagado mientras falte marcarla respondida.
+    var soltar = function () {
+      botones.forEach(function (b) {
+        b.disabled = b.getAttribute('data-robot') === 'radicar' && !!form.querySelector('[data-robot="falta"]');
+      });
+    };
+    var marcar = form.querySelector('[data-robot="respondida"]');
+    if (marcar) {
+      marcar.onclick = function () {
+        err.classList.add('oculto');
+        var ver = f.veredicto || {};
+        if (ver.estado === 'NO_LISTO' && !window.confirm('El motor la dejó «No listo»: así el robot no la radica, aunque quede respondida. ¿Marcarla respondida igual?')) return;
+        marcar.disabled = true;
+        api('/workflow/' + f.id + '/transicionar', {
+          method: 'POST',
+          body: { hacia: 'RESPONDIDA', nota: 'Marcada respondida desde «Marcar radicada», para el robot de ' + robot.nombre },
+        })
+          .then(function () {
+            var caja = form.querySelector('[data-robot="falta"]');
+            if (caja) caja.remove();
+            var rad = form.querySelector('[data-robot="radicar"]');
+            if (rad) rad.removeAttribute('title');
+            soltar();
+            V2.aviso('Quedó respondida. Ya puede oprimir «Radicar en ' + robot.nombre + '».', 'ok', 9000);
+          })
+          .catch(function (ex) {
+            marcar.disabled = false;
+            err.textContent = (ex && ex.message) || String(ex);
+            err.classList.remove('oculto');
+          });
+      };
+    }
+    var mirar = function () {
+      clearTimeout(reloj);
+      if (!form.isConnected) return;
+      api('/glosas/' + f.id + '/robot')
+        .then(function (d) {
+          if (!form.isConnected) return;
+          var cv = d.como_va;
+          pintar(cv);
+          if (cv && cv.radicada && !radicadaAlAbrir) {
+            radicadaAlAbrir = true;
+            // «Sí quedó» (G-63): la verificó una persona, no la radicó el robot.
+            if (window.Glosin) Glosin.celebrar(porUnaPersona ? '¡Quedó radicada!' : '¡El robot la radicó!');
+            V2.aviso(comoVaElRobot(cv), 'ok', 16000);
+            recargar(cont, f);
+            return;
+          }
+          if (elRobotTermino(cv)) {
+            soltar();
+            return;
+          }
+          reloj = setTimeout(mirar, 4000);
+        })
+        .catch(function () {
+          if (form.isConnected) reloj = setTimeout(mirar, 8000);
+        });
+    };
+    botones.forEach(function (b) {
+      b.onclick = function () {
+        err.classList.add('oculto');
+        var ensayo = b.getAttribute('data-robot') === 'ensayo';
+        var gi = form.gi.value.trim().toUpperCase();
+        if (!ensayo && !gi) {
+          err.textContent = 'Escriba el GI: queda como número de la radicación y nombra la carpeta. El motor no lo inventa.';
+          err.classList.remove('oculto');
+          form.gi.focus();
+          return;
+        }
+        var pregunta = ensayo
+          ? 'Ensayo en ' + robot.nombre + ', SIN guardar.\n\nEl robot llena el formulario de la factura ' + (f.caso.factura || '') +
+            ' como lo haría de verdad, toma el pantallazo y sale sin guardar nada. ¿Seguir?'
+          : 'El robot va a contestar en ' + robot.nombre + ' la factura ' + (f.caso.factura || '') + ' con el escrito del motor, subir el PDF y guardar.' +
+            (robot.persona ? '\n\n' + robot.persona : '') + '\n\nCuando el portal confirme, queda radicada con el ' + gi + ' y se arma la carpeta del GI. ¿Seguir?';
+        if (!window.confirm(pregunta)) return;
+        botones.forEach(function (x) {
+          x.disabled = true;
+        });
+        api('/glosas/' + f.id + '/radicar-con-el-robot', { method: 'POST', body: { consecutivo: gi || null, ensayo: ensayo } })
+          .then(function (d) {
+            pintar(d.como_va);
+            V2.aviso(ensayo ? 'Ensayo pedido al robot. La ventana dice cómo va.' : 'Pedido al robot. La ventana dice cómo va; puede cerrarla: el robot sigue.', 'ok', 9000);
+            reloj = setTimeout(mirar, 3000);
+          })
+          .catch(function (ex) {
+            soltar();
+            err.textContent = (ex && ex.message) || String(ex);
+            err.classList.remove('oculto');
+          });
+      };
+    });
+    // G-63 (28-11-2026): «Sí quedó» y «No quedó», con la ruta de «Radicar respuestas»
+    // (/radicacion/{id}/verificar): la única salida de una dudosa es que una persona mire
+    // el portal. Si el robot iba con un GI de esta ventana, «Sí quedó» la deja radicada
+    // con ese GI y arma su carpeta (`al_confirmar_el_portal`).
+    if (dudosa) {
+      var campo = dudosa.querySelector('input[name="radicado_dudosa"]');
+      campo.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') e.preventDefault(); // Enter aquí no envía la ventana entera
+      });
+      dudosa.querySelectorAll('[data-robot="si-quedo"], [data-robot="no-quedo"]').forEach(function (b) {
+        b.onclick = function () {
+          var l = ultimo && ultimo.libro;
+          if (!l) return;
+          err.classList.add('oculto');
+          var quedo = b.getAttribute('data-robot') === 'si-quedo';
+          var numero = quedo ? campo.value.trim() : '';
+          var pregunta = quedo
+            ? 'Usted miró el portal y la respuesta SÍ está allá' + (numero ? ', con el radicado ' + numero : '') + '.\n\n' +
+              (numero ? '' : 'Sin número queda «verificado a mano», con su nombre y la hora.\n\n') + '¿Confirma?'
+            : 'Usted miró el portal y la respuesta NO está. Vuelve a la cola para que el robot la intente otra vez.\n\n¿Confirma?';
+          if (!window.confirm(pregunta)) return;
+          b.disabled = true;
+          api('/radicacion/' + l.id + '/verificar', { method: 'POST', body: { quedo_radicada: quedo, radicado_numero: numero } })
+            .then(function () {
+              b.disabled = false;
+              porUnaPersona = quedo;
+              V2.aviso(quedo ? 'Quedó como radicada en la entidad.' : 'Volvió a la cola para intentarlo otra vez.', 'ok', 9000);
+              mirar();
+            })
+            .catch(function (ex) {
+              b.disabled = false;
+              err.textContent = (ex && ex.message) || String(ex);
+              err.classList.remove('oculto');
+            });
+        };
+      });
+    }
+    // Si ya había una corrida andando (la ventana se cerró y se volvió a abrir), sigue.
+    if (!elRobotTermino(robot.como_va)) {
+      botones.forEach(function (b) {
+        b.disabled = true;
+      });
+      reloj = setTimeout(mirar, 1500);
+    }
+  }
+
+  // PN-87 (26-11-2026). Yesid: «cuando son de la misma entidad y las respondo el mismo
+  // dia les coloco el mismo GI para no tener que estar sacando GI a lo loco». El motor
+  // busca el GI con que usted ya radicó hoy otra glosa de la misma entidad
+  // (app/services/gi_del_dia.py). Por correo, donde el GI es obligatorio, lo deja
+  // escrito. Si no, lo ofrece con un botón: escribirlo pide también la evidencia.
+  function proponerElGiDeHoy(form, f, porCorreo) {
+    if (!form || !form.gi) return;
+    api('/bandeja-glosas/' + f.id + '/gi-del-dia')
+      .then(function (d) {
+        if (!d || !d.consecutivo || !form.isConnected || form.gi.value.trim()) return;
+        var usar = function () {
+          form.gi.value = d.consecutivo;
+          form.gi.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        var nota = document.createElement('p');
+        nota.className = 'v2-tenue fx-gi-hoy';
+        nota.textContent = 'Es el GI con que usted radicó hoy la ' + (d.factura || 'otra factura') + (d.entidad ? ' de ' + d.entidad : '') + '.';
+        if (porCorreo) {
+          usar();
+          nota.textContent += ' Si esta va con otro, cámbielo.';
+        } else {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'v2-btn-fila';
+          b.textContent = 'Usar el ' + d.consecutivo;
+          b.onclick = function () {
+            usar();
+            form.gi.focus();
+          };
+          nota.appendChild(document.createTextNode(' '));
+          nota.appendChild(b);
+        }
+        form.gi.closest('label').insertAdjacentElement('afterend', nota);
+      })
+      .catch(function () {
+        /* sin la propuesta, la ventana de siempre */
+      });
   }
 
   // 26-11-2026 (P-160). Yesid, con la ventana de la HUS0000577566 (FAMISANAR): «no
@@ -1636,7 +1957,8 @@
   // evidencia del envio del correo a la entidad». El correo estaba en «Radicar
   // respuestas por entidad»; ahora la ventana va en tres pasos: el GI, el correo
   // listo para copiar y la evidencia del envío. Con eso queda radicada, con el GI
-  // como número (P-257), y se arma la carpeta del GI. El motor no envía nada.
+  // como número (P-257), y se arma la carpeta del GI. El motor no envía nada, salvo
+  // que tenga la clave del buzón del hospital (P-258, `envioDelMotor`).
   function pasosDelCorreo(cr, f) {
     var pdf = adjuntoDelCorreo(f);
     var copiar = function (clave) {
@@ -1647,14 +1969,16 @@
       '<label class="v2-campo">Consecutivo del GI<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____" required/></label>' +
       '<p class="v2-tenue">Va en el asunto y en el texto del correo, y queda como número de la radicación: por correo la entidad no da uno. El motor no lo inventa.</p></fieldset>' +
       '<fieldset class="fx-gi fx-correo"><legend>2. El correo a ' + esc(cr.entidad) + ', listo para copiar</legend>' +
-      '<p class="v2-tenue">El motor no lo envía: cópielo en su correo' + (cr.desde ? ' (' + esc(cr.desde) + ')' : '') + '.</p>' +
+      (elMotorEnvia(cr)
+        ? ''
+        : '<p class="v2-tenue">El motor no lo envía: cópielo en su correo' + (cr.desde ? ' (' + esc(cr.desde) + ')' : '') + '.</p>') +
       '<dl class="rd-correo-datos">' +
-      '<dt>Para</dt><dd><span data-correo="para">' + esc((cr.para || []).join('; ')) + '</span>' + copiar('para') + '</dd>' +
+      '<dt>Para</dt><dd>' + destinatariosHtml(cr) + copiar('para') + '</dd>' +
       '<dt>Asunto</dt><dd><span data-correo="asunto"></span>' + copiar('asunto') + '</dd>' +
       '<dt>Texto</dt><dd><pre class="rd-correo-texto" data-correo="texto"></pre>' + copiar('texto') + '</dd>' +
       '<dt>Adjunto</dt><dd>' + esc(pdf) + ' <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
       (cr.adjuntos ? '<div class="v2-tenue">' + esc(cr.adjuntos) + '</div>' : '') + '</dd>' +
-      '</dl></fieldset>' +
+      '</dl>' + envioDelMotor(cr, f) + '</fieldset>' +
       '<fieldset class="fx-gi"><legend>3. La evidencia del envío</legend>' +
       '<label class="v2-campo">El pantallazo del correo enviado, o el correo guardado (.msg, .eml)' +
       '<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.msg,.eml" required/></label>' +
@@ -1663,12 +1987,175 @@
     );
   }
 
+  // 27-11-2026. Yesid: «no solo fomag quiere que todas las entidades quden como
+  // proteger». El correo de una entidad que no está en la plantilla sale con las
+  // direcciones de la ficha de Cartera (cr.origen «FICHA»): alguna puede ser de una
+  // persona o vieja, y ningún correo las ha confirmado. Cada una va con su casilla, y el
+  // motor solo le escribe a las marcadas, nunca a otra (envio_de_la_respuesta.a_quienes).
+  function destinatariosHtml(cr) {
+    var todas = (cr.para || []).join('; ');
+    if (cr.origen !== 'FICHA') return '<span data-correo="para">' + esc(todas) + '</span>';
+    return (
+      '<div class="fx-para">' +
+      (cr.para || [])
+        .map(function (p) {
+          return '<label class="fx-casilla"><input type="checkbox" data-para value="' + esc(p) + '" checked/> ' + esc(p) + '</label>';
+        })
+        .join('') +
+      '<span data-correo="para" hidden>' + esc(todas) + '</span>' +
+      '<p class="fx-aviso-motivo">Salen de la ficha de entidades de Cartera, y ningún correo las ha confirmado: desmarque las que no sean de respuesta de glosas de ' +
+      esc(cr.entidad) + '.' + (cr.tambien_en_fisico ? ' La ficha dice que además va en físico.' : '') + '</p>' +
+      '</div>'
+    );
+  }
+
+  function losMarcados(form, cr) {
+    if (cr.origen !== 'FICHA') return (cr.para || []).slice();
+    return Array.prototype.filter
+      .call(form.querySelectorAll('[data-para]'), function (x) {
+        return x.checked;
+      })
+      .map(function (x) {
+        return x.value;
+      });
+  }
+
+  // P-258 (26-11-2026). Yesid: «que se conecte a una cuenta de gmail en este caso la
+  // del hus glosasydevoluciones@hus.gov.co y que desde hay prepare el correo lo envie y
+  // saque ella misma la evidencia de que se envio». Y: «por ahora solo nos vamos a
+  // enfocar en que envie la respuesta de la glosa». Si el motor tiene la clave del
+  // buzón, el paso 2 trae «Enviar una prueba al buzón» y, con la orden de Yesid
+  // (GLOSAS_CORREO_MODO=real), «Enviar a la entidad». El motor envía, guarda la
+  // constancia y el correo tal cual salió, la deja radicada con el GI y arma la carpeta
+  // del GI (app/services/envio_de_la_respuesta.py). Copiar y pegar sigue igual.
+  function elMotorEnvia(cr) {
+    return !!(cr && cr.motor && cr.motor.configurado);
+  }
+
+  function envioDelMotor(cr, f) {
+    if (!elMotorEnvia(cr)) return '';
+    var real = cr.motor.modo === 'real';
+    var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
+    // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
+    var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
+    return (
+      '<div class="fx-envio-motor">' +
+      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF, y guardar la constancia del envío.</p>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
+      (real
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        : '') +
+      '</div>' +
+      (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
+      (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
+      (real
+        ? '<p class="v2-tenue">Con el envío, la glosa queda radicada con el GI y se arma la carpeta del GI con la constancia, el correo tal cual salió y el PDF. No hace falta el paso 3.</p>'
+        : '<p class="v2-tenue">Por ahora solo pruebas: el envío a ' + esc(cr.entidad) + ' se activa con la orden de Yesid, después del piloto (P-258).</p>') +
+      '<p class="v2-tenue">O cópielo y envíelo usted, como siempre, con el paso 3.</p>' +
+      '</div>'
+    );
+  }
+
+  function prenderElEnvioDelMotor(form, cr, f, v, cont) {
+    Array.prototype.forEach.call(form.querySelectorAll('[data-enviar]'), function (b) {
+      b.onclick = function () {
+        var prueba = b.getAttribute('data-enviar') === 'prueba';
+        var err = form.querySelector('.v2-error[role="alert"]');
+        err.classList.add('oculto');
+        var gi = form.gi.value.trim().toUpperCase();
+        if (!gi) {
+          err.textContent = 'Escriba el GI: va en el asunto y es el número de la radicación. El motor no lo inventa.';
+          err.classList.remove('oculto');
+          form.gi.focus();
+          return;
+        }
+        var para = losMarcados(form, cr);
+        if (!para.length) {
+          err.textContent = 'Marque por lo menos una dirección.';
+          err.classList.remove('oculto');
+          return;
+        }
+        var deLaFicha = cr.origen === 'FICHA'
+          ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
+          : '';
+        if (
+          !prueba &&
+          !window.confirm(
+            'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
+              ', con ' + adjuntoDelCorreo(f) + '.' + deLaFicha + '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
+          )
+        ) {
+          return;
+        }
+        enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, false, b, para);
+      };
+    });
+  }
+
+  function enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, reenviar, boton, para) {
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var botones = Array.prototype.slice.call(form.querySelectorAll('[data-enviar], [type="submit"]'));
+    var estaban = botones.map(function (x) {
+      return x.disabled;
+    });
+    var etiqueta = boton.textContent;
+    botones.forEach(function (x) {
+      x.disabled = true;
+    });
+    boton.textContent = 'Enviando…';
+    return api('/glosas/' + f.id + '/enviar-correo', {
+      method: 'POST',
+      // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
+      body: { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' },
+      blob: true,
+    })
+      .then(function (r) {
+        V2.bajar(r.blob, r.nombre || (prueba ? 'constancia-prueba.pdf' : gi + '.zip'));
+        var para = decodeURIComponent(r.cabecera('X-Correo-Para') || '');
+        var aviso = decodeURIComponent(r.cabecera('X-Correo-Aviso') || '');
+        if (prueba) {
+          V2.aviso('Prueba enviada a ' + para + ', con el PDF. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
+          return;
+        }
+        var donde = r.cabecera('X-Carpeta-GI');
+        V2.aviso(
+          'Enviado a ' + cr.entidad + ' (' + para + '). Quedó radicada con el ' + gi +
+            (donde ? ', y la carpeta del GI quedó en ' + decodeURIComponent(donde) : '') +
+            ' con la constancia, el correo y el PDF. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
+          aviso ? 'aviso' : 'ok',
+          16000
+        );
+        if (window.Glosin) Glosin.celebrar('¡Enviado y radicado!');
+        v.cerrar();
+        recargar(cont, f);
+      })
+      .catch(function (ex) {
+        var d = ex && ex.datos && ex.datos.detail;
+        var motivo = d && typeof d === 'object' ? d.motivo : '';
+        if (!prueba && !reenviar && (motivo === 'YA_ENVIADO' || motivo === 'YA_RADICADA') && window.confirm(ex.message + '\n\n¿Enviarlo otra vez?')) {
+          return enviarDesdeElMotor(form, cr, f, v, cont, gi, prueba, true, boton, para);
+        }
+        err.textContent = (ex && ex.message) || String(ex);
+        err.classList.remove('oculto');
+      })
+      .then(function () {
+        botones.forEach(function (x, i) {
+          x.disabled = estaban[i];
+        });
+        boton.textContent = etiqueta;
+      });
+  }
+
   function lasPartesDelCorreo(cr, f, gi) {
-    var v = f.valores || {};
+    // 26-11-2026 (HUS0000577566): las cifras son las de la carátula del PDF que se
+    // manda (`valores_del_papel`); las de la ficha solo si el motor no las mandó.
+    var fv = f.valores || {};
+    var v = cr.valores || { glosado: fv.objetado, aceptado: fv.aceptado };
     var factura = f.caso.factura || '';
     return {
-      asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.objetado, v.aceptado),
-      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.objetado, v.aceptado),
+      asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado),
+      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.glosado, v.aceptado),
     };
   }
 
@@ -1677,8 +2164,13 @@
       var partes = lasPartesDelCorreo(cr, f, form.gi.value.trim().toUpperCase());
       form.querySelector('[data-correo="asunto"]').textContent = partes.asunto;
       form.querySelector('[data-correo="texto"]').textContent = partes.texto;
+      // «Copiar» copia solo las direcciones marcadas.
+      form.querySelector('[data-correo="para"]').textContent = losMarcados(form, cr).join('; ');
     };
     form.gi.addEventListener('input', pintar);
+    Array.prototype.forEach.call(form.querySelectorAll('[data-para]'), function (x) {
+      x.addEventListener('change', pintar);
+    });
     pintar();
     Array.prototype.forEach.call(form.querySelectorAll('[data-copiar]'), function (b) {
       b.onclick = function () {

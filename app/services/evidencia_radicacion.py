@@ -258,7 +258,9 @@ def listar_envios(
                                 pendientes.append(d.path)
                             elif d.is_file() and not es_del_sistema(d.name):
                                 nombres.append(d.name)
-                        except OSError:
+                        except (
+                            OSError
+                        ):  # adorno: un archivo que no se deja mirar se salta; se listan los demás
                             continue
             except OSError as e:
                 if c == carpeta:

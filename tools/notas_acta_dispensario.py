@@ -587,7 +587,7 @@ class IndiceShare:
                     if numero and numero not in indice:
                         indice[numero] = c
             except FileNotFoundError:
-                pass
+                pass  # adorno: el periodo sin carpeta en el share no tiene notas
             except OSError as e:
                 logger.warning(f"  {periodo}: el share no respondió ({e})")
             self._indices[periodo] = indice

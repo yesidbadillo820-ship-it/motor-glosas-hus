@@ -907,6 +907,39 @@ decida (mandamiento 9 de `CLAUDE.md`).
     canal de PROTEGER es GENESIS. La ficha se cambia cuando el robot exista.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1633_el-robot-de-genesis-proteger-todo-se-radica-desde-el-motor.md`)*
+  - **27-11-2026, FOMAG (Horus).** Claude había propuesto subir a mano la respuesta
+    de la HUS0000580849. Yesid, con el formulario de Horus abierto: «LA IDEA ES QUE
+    DESDE EL MOTOR LO HAGAMOS PARA QUE QUEDE DE UNA VEZ EN EL MOTOR», y después:
+    «claro es que nunca dije que ibamos a poner a mano le dije desde el motor hacer
+    todo». Antes había pedido dónde guardar la clave del portal «para que siempre la
+    lleve».
+    - → *Sin preguntar:* FOMAG tiene su robot en «Radicar respuestas»
+      (`fomag-radicar`). Deja de ser «la radica una persona» (la matriz del
+      03-09-2026). Nunca se le propone a Yesid subir a mano una respuesta de FOMAG.
+    - *Lo propuso Claude (falta que lo confirme):*
+      - la clave va en el usuario de Windows del PC, como FOMAG_USER y
+        FOMAG_PASSWORD. Yesid la guardó así el 27-11 («Clave guardada»);
+      - el captcha lo marca una persona: el robot abre la ventana de Horus con el
+        usuario y la clave puestos y espera 4 minutos;
+      - antes del piloto va un **ensayo** que llena el formulario y no guarda, con
+        pantallazo y el texto de cada renglón. Después, el piloto de 1 factura;
+      - lo que el robot pone en cada renglón: el código y el escrito del motor, lo
+        aceptado ($ 0 con MG-25), lo no aceptado y el PDF radicable.
+    - Pendiente: la carpeta del GI (G-58) cuando el robot radica. Va en la sección 7
+      (P-261).
+    *(27-11-2026 · chat de ese día ·
+    `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
+  - **27-11-2026, tarde: el robot aprende viendo a Yesid.** Dos pilotos de la
+    HUS0000580849 quedaron dudosos. En el segundo (trabajo #51), al subir el PDF,
+    Horus contestó «Aun no existe una respuesta!» y borró lo escrito en el renglón, y
+    el ✓ dijo «Debe diligenciar los datos obligatorios!». Yesid, primero: «primero
+    subir el pdf darle okay y luego la respuesta haber si asi se puede». Después: «dame
+    el piloto y que mire como lo hago yo paso a paso para que se le quede grabado como
+    seria».
+    - → Esa factura la radica Yesid en Horus, con la grabadora de Playwright abierta
+      sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
+      grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
+      Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -976,6 +1009,145 @@ decida (mandamiento 9 de `CLAUDE.md`).
     Todo queda en un PR en borrador, con su batería.
   *(24-11-2026 · chat de ese día · `bitacora/2026-11-24_1633_…` y la bitácora de la
   noche)*
+- **G-62 · El arreglo de un escrito queda en el motor, no en el chat.** Yesid,
+  27-11-2026. Claude le había dado por el chat el texto corregido de la FOMAG
+  HUS0000580849, para pegarlo con «✍ Corregir a mano». Su respuesta: «pero volvemos a
+  caer en lo mismo la idea es que todos estos arreglos por entidad queden grabados en
+  u buen pr donde se corrija todo porque los gestores que van a trabajar como van a
+  saber que efectivamente el escrito esta mal ellos como yo confiamos en la IA en el
+  motor que duramos un año haciendo».
+  - → *Sin preguntar:* cuando Claude encuentra un escrito malo, el arreglo entra al
+    motor en el mismo PR: un freno, un dato o un texto del motor. Así el motor lo
+    escribe bien la próxima vez, o lo frena y dice por qué. El texto corregido para
+    pegar a mano es lo de menos: sirve para salir del paso, no reemplaza el arreglo.
+  - *Lo aplicó Claude el 27-11 (falta que lo confirme):*
+    - **los frenos de hoy antes de salir.** El LISTO guardado puede ser de los frenos
+      de otro día. Antes de que una respuesta salga a la entidad, por el robot o por
+      el correo, el escrito vuelve a pasar por los frenos de hoy, sin IA. Si no pasa,
+      no sale y queda NO LISTO en la Bandeja, con el motivo (`frenos_de_hoy`);
+    - **la herramienta que recalifica** lo que la Bandeja tiene LISTO y no ha salido
+      (`tools/recalificar_con_los_frenos_de_hoy.py`). Sin opciones solo lee; luego
+      `--piloto` y `--aplicar`;
+    - **la tarifa de FOMAG la escribe el motor** cuando la entidad no dice qué valor
+      reconoce (`tarifa_sin_valor_reconocido`), con el texto que pasó los frenos el
+      27-11;
+    - **el freno del descuento de FOMAG** (P-44, P-103).
+  - *27-11-2026, la recalificación del PC* («No pasan hoy: 18»): el freno del código
+    que el escrito le atribuye a la entidad (MG-29) leía el año de «MANUAL TARIFARIO
+    SOAT 2026» como un código. Desde ese día cuatro cifras entre 1990 y 2099 son un
+    año; el 39143 y el 20201 siguen frenando.
+  - *27-11-2026, el ensayo de la HUS0000580849 (lo aplicó Claude, falta que lo
+    confirme):* el renglón «Servicio objetado» llamaba CUPS al código propio del HUS
+    («… (CUPS 890282H)»). Lo arma el motor, así que «✍ Corregir a mano» no lo alcanza.
+    Desde ese día sale «(CUPS 890282; CÓDIGO PROPIO DEL HUS 890282H)», como el escrito
+    fijo de FOMAG, y solo cuando el código sin la letra está en la tabla de CUPS
+    (`cups_soat_service.cups_del_codigo_propio`). Vale para todas las entidades: el
+    129A02H de la estancia sale «(CUPS 129A02; CÓDIGO PROPIO DEL HUS 129A02H)».
+  *(27-11-2026 · chat de ese día ·
+  `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`)*
+- **G-63 · «Marcar radicada» envía la respuesta por el canal de cada entidad.** Yesid,
+  27-11-2026, después del robot de FOMAG: «pero es que la idea es que todas queden
+  como hicimos proteger que desde hay mismo el boton de marcar radicada se envie la
+  respuesta sin entrar a otros lados», y enseguida: «no solo fomag quiere que todas
+  las entidades quden como proteger».
+  - → *Sin preguntar:* la ventana de «Marcar radicada» de la Bandeja envía la
+    respuesta ella misma, por el canal de la entidad, y la deja radicada con el GI y
+    su carpeta (G-58):
+    - **por correo**, a toda entidad que se contesta así, no solo a FAMISANAR;
+    - **con el robot del portal**, donde el robot escribe la respuesta (hoy FOMAG, en
+      Horus): «🤖 Radicar en Horus» y «🧪 Ensayo sin guardar», con la línea de cómo va.
+  - Donde todavía no puede, la ventana dice por dónde se radica y qué le falta al
+    motor, y pide la evidencia como siempre. Nunca se le propone a un gestor «entre
+    al portal» como si fuera lo normal: lo que falta queda en la sección 7.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el correo de una entidad que no está en la plantilla sale a las direcciones del
+      bloque de glosas de su ficha de Cartera, con el texto del correo de FAMISANAR
+      del 06-11 sin «iniciales». Cada dirección va con su casilla, y el envío de
+      verdad pide confirmar que se revisaron: ninguna está confirmada con un correo
+      enviado (P-264). El motor nunca escribe a una dirección que no esté en la ficha;
+    - PROTEGER no va por correo, aunque su ficha lo diga: se contesta en GENESIS
+      (P-252). SALUD TOTAL tampoco: su ficha dice FileZilla y su instructivo, un envío
+      con tres carpetas (P-218);
+    - el robot se lanza desde la ventana solo donde escribe la respuesta. En COOSALUD,
+      SIMED y Mutual Ser cierra lo que cargó el bot de respuestas, en paquete;
+    - cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el
+      pantallazo de Horus y el PDF que subió el robot.
+  *(27-11-2026 · chat de ese día · `app/services/robot_desde_la_ventana.py` ·
+  `bitacora/2026-11-27_1154_marcar-radicada-envia-la-respuesta-por-el-canal-de-cada-enti.md`)*
+  - **27-11-2026, 12:28, el primer ensayo de verdad desde la ventana** (HUS0000580849).
+    El robot entró a Horus y paró antes de llenar nada, por dos cosas:
+    - «el motor no tiene su código de respuesta». El escrito traía en su cuadro
+      «CÓDIGO RESPUESTA: RE9901», pero la copia del concepto no lo tenía guardado:
+      las respuestas que no decide una persona no lo guardan (12-11-2026). Desde ese
+      día el robot que escribe la respuesta toma el guardado; si no hay, el del texto
+      fijo; si tampoco, el de la celda del cuadro del escrito, solo si es del manual
+      (`codigo_de_respuesta.para_el_portal`). Es la regla con la que la Bandeja ya lo
+      muestra «leído del escrito» desde el 30-10-2026 (Yesid: «"Código de respuesta:
+      Sin dato": muéstralo o di dónde se escoge»);
+    - la glosa estaba en BORRADOR, y el libro solo radica lo respondido. La ventana
+      lo dice antes de «Radicar en Horus» y trae «✔ Marcar respondida», la misma
+      transición de la ficha. *Lo propuso Claude (falta que lo confirme):* que esa
+      marca sea un clic aparte y no se haga sola al oprimir «Radicar».
+    *(`bitacora/2026-11-27_1237_el-primer-ensayo-de-verdad-desde-la-ventana-el-codigo-del-cu.md`)*
+  - **27-11-2026, 14:08, el piloto desde la ventana** (HUS0000580849, GI-33-5766-2026,
+    trabajo #50 del PC). El robot llenó el renglón y puso el PDF, pero Horus no mostró
+    «Adjunto cargado». Oprimió el ✓ y en 15 segundos no vio «Respuesta guardada con
+    éxito». La dejó dudosa sin oprimir GUARDAR RESPUESTA, y sin pantallazo de ese
+    momento ni lo que decía Horus: no se pudo saber por qué. Desde ese día:
+    - mientras espera un aviso, el robot anota los que Horus sí muestra. Si falla, el
+      motivo trae lo que decía Horus y la ruta del pantallazo, y la consola dice cómo
+      quedó el renglón: el código, y si el ✓ y «Archivo» se apagaron;
+    - sin «Adjunto cargado», queda el pantallazo `…_sin_adjunto_…` con lo que muestra
+      la casilla. El robot sigue como antes;
+    - la ventana de «Marcar radicada» dice qué vio el robot cuando queda dudosa.
+    Yesid abrió la factura en Horus a las 2:29 p. m.: el renglón quedó vacío, con el ✓
+    activo. Horus no guardó nada: «No quedó». En el ensayo de las 14:03 el código, la
+    plata y el escrito sí quedaban en el renglón, así que lo que falló es subir el PDF o
+    el ✓. *Lo dedujo Claude, sin comprobar:* los avisos que espera el robot vienen del
+    Horus de antes (Angular, `docs/HANDOFF_MODULO_FOMAG_RATIFICADAS.md`), y el de ahora es
+    Vuetify. Lo dirá la próxima corrida.
+    *(`bitacora/2026-11-27_1444_fomag-hus0000580849-el-piloto-quedo-dudosa-y-el-codigo-propi.md`)*
+  - **27-11-2026, 14:56, el segundo piloto (trabajo #51)** ya trajo lo que decía Horus. Al
+    subir el PDF antes del ✓, Horus contestó «Aun no existe una respuesta!» y borró lo
+    escrito en el renglón, y el ✓ dijo «Debe diligenciar los datos obligatorios!». Yesid
+    la radicó él con la grabadora abierta (G-59) y sus pantallazos dan el orden que sirve:
+    el ✓ («Respuesta a glosa guardada con éxito!»; el ✓ pasa a ser «Reiniciar glosa»), el
+    PDF («Adjunto cargado con éxito!») y GUARDAR RESPUESTA («Respuesta guardada con
+    éxito.»). La factura salió de PENDIENTES. En PENDIENTES la respuesta nace con el ✓; en
+    RATIFICADAS ya existe, y allá el PDF va antes.
+    - → *Sin preguntar:* el robot va en ese orden. Nunca oprime «Reiniciar glosa», y si
+      Horus no recibe el PDF después del ✓, para antes de GUARDAR RESPUESTA.
+    - *Lo aplicó Claude (falta que lo confirme):* «Sí quedó» en una dudosa ya no anota
+      «Radicada por el robot»: anota quién lo verificó. Si la persona ya la marcó radicada
+      con su GI, no se vuelve a marcar ni se repite la carpeta.
+    *(`bitacora/2026-11-27_1542_fomag-hus0000580849-yesid-la-radico-con-la-grabadora-y-el-ro.md`)*
+  - **27-11-2026, la auditoría del código del día.** Yesid: «revisa codigo a codigo muy
+    minusiosamente un buen trabajo de auditori y estas que hemos respondido verifica que
+    ya todos los comando y reglas quedaron muy bien definidas y entendidas por el motor».
+    *Lo aplicó Claude (falta que lo confirme):*
+    - **la que quedó para una persona vuelve al robot.** Si nadie marcaba el captcha, o si
+      la glosa entró al libro antes del 27-11, no había cómo volver a mandarla. Ahora, al
+      volver a oprimir «Radicar» en la ventana, regresa a la cola. La dudosa no;
+    - **el robot no adivina el renglón.** Con varios conceptos del mismo código y valor y
+      ninguno de su servicio, para en vez de tomar el primero;
+    - **la grabadora** queda en la guía del robot como el paso a paso para cuando un
+      portal cambie, con el aviso de borrar el renglón de la clave.
+    *(`bitacora/2026-11-27_1607_auditoria-del-codigo-del-27-11-y-de-las-glosas-respondidas.md`)*
+- **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
+  semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
+  pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin
+  borrar) y dejar en PROYECTO.md una línea al principio diciendo cuál es el tablero
+  vigente y dónde quedaron los otros». Y cuándo está hecho: «abrir PROYECTO.md alcanza
+  para saber qué falta y qué está bloqueado».
+  - → *Sin preguntar:*
+    - lo que falta y lo que está bloqueado se anota en `PROYECTO.md`, no en un plan
+      nuevo;
+    - `MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+      `PLAN_MOTOR_OCTUBRE_2026.md` quedan en `docs/historico/`, solo para consulta;
+    - la lista completa de pendientes sale de `python tools/juntar_pendientes.py`
+      (E2 del mismo plan), que la deja fuera del repositorio.
+  *(27-11-2026 · el plan del fin de semana, en el chat · `PROYECTO.md` ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1362,6 +1534,35 @@ decida (mandamiento 9 de `CLAUDE.md`).
   sobre la carpeta de siempre borra el PDF del Dispensario del 28-09. → *Sin
   preguntar:* no correr el bot así. *(30-09 y 07-10-2026 · chat L1025 y L1031;
   `bitacora/2026-10-07_1042_…:84-99`)*
+  - *11-11-2026.* Para el paquete del 09-11 (808 facturas) dijo: «A ESTAS DE
+    COOSALUD LE VAMOS A DEJAR EL GI-33-5701-2026 PARA QUE DE UNA VEZ APENAS
+    TERMINEN ME HAGA LAS CARPETAS». Las carpetas son las del bot del GI
+    (DS-21): `GI-33-5701-2026\SOPORTES\`, con los pantallazos de cierre de VCO,
+    y `GI-33-5701-2026.pdf`.
+    - *Lo propuso Claude:* como esas facturas no tienen consolidado de Cartera,
+      el bot se corre con un Excel armado con los archivos del paquete
+      (`808 FACTURAS COOSALUD 09-11-2026.xlsx`, hoja INICIAL, con su hoja LEEME).
+
+    → *Sin preguntar:* cuando dé el GI de un paquete, dejar listo el comando de
+    las carpetas para correrlo apenas terminen las ventanas de VCO.
+    *(11-11-2026 · chat; `bitacora/2026-11-09_1431_coosalud-paquete-…`)*
+  - *26-11-2026, lo vio Claude en el PC; falta que él lo confirme:* las 390 del
+    paquete del 09-10 tienen su carpeta, el GI-33-5595-2026, en Documentos y en
+    Z: (P-12).
+    - Ahí están los cierres de VCO de 387: 295 del 09/10 y 92 del 14/10.
+    - En la copia del 11-11 del control de octubre, las 390 tenían el GI vacío
+      y «29/10/2026, PLATAFORMA».
+    - La HUS366393, la HUS366738 y la HUS366960 se cerraron el 14/10 y no
+      estaban en ninguna carpeta GI.
+    - **Lo que decidió:** se le preguntó qué número llevaban esas tres o si
+      entraban al 5595. Contestó «metalas en el GI-33-5595-2026». Así, las 390
+      van con ese GI.
+      - *Lo propuso Claude:* sus pantallazos se agregan a SOPORTES del 5595, en
+        Documentos y en Z:, y el PDF se rehace con la herramienta de siempre.
+        El PDF anterior se guarda aparte, y el de Z: solo se cambia si es igual
+        al de Documentos.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1490,6 +1691,15 @@ fue precisando. Lo propio de cada entidad está en su frente.
     de lo glosado». Desde entonces, en FAMISANAR, lo que el tope baja se
     completa en otros suministros de la misma factura, como en AXA (OT-06,
     OT-11).
+  - Desde el 26-11-2026 el bot de FAMISANAR pone ese tope también sin el
+    archivo de errores, con lo facturado del export: por renglón y por la suma
+    de los códigos de un servicio. Baja del último renglón hacia atrás, y uno
+    que quedaría en cero sale entero (DGH no recibe una objeción en cero). Lo
+    bajado se completa en otro servicio de la factura, en BAJA a REVISAR
+    («COMPLETADO POR EL TOPE DEL SERVICIO»). En el lote del 23-NOV: la
+    METILPREDNISOLONA de la HUS0000582560 ($564.869 sobre $538.288) y la sala
+    de yesos de la HUS0000578870 (CO0601 por $100.300 y TA0501 por $100, sobre
+    $100.300). *Cómo se hace lo propuso Claude.*
 - **DGH-10 · Orden del cruce.**
   - El nombre exacto, si es único en la factura, manda.
   - Si el nombre es distinto pero el valor es igual, cruza con confianza BAJA o
@@ -1518,6 +1728,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
   sufijo (H, AMB) y DGH lo rechaza. → *Sin preguntar:* avisar el rango que falta,
   o agregar el nombre nuevo. *(22-09 y 30-09-2026 · `BITACORA.md:23586-23592` y
   `:6486-6525`)*
+  - El 26-11-2026 llegó el nombre quinto: el export de FAMISANAR del 23-NOV
+    trae «SERVICIOS SGH», con S. El botón solo lo avisaba y armó el archivo
+    con el CUPS, y DGH rechazó 178 renglones (897011 por 897011S1, 5DSA01 por
+    5DSA01S1). Se agregó el nombre, y desde ese día **el botón se para** si
+    el export no trae la columna del código: dice qué encabezados leyó y que
+    se le pase el export a Claude. Por consola sigue el aviso.
+    *(`bitacora/2026-11-26_1734_famisanar-el-lote-del-23-nov.md`)*
 - **DGH-14 · Qué quiere decir cada error de DGH.**
   - «la cuenta por cobrar no tiene asociado el servicio»: ese código no está en
     esa cuenta. También pasa con el código de un export viejo, con uno que DGH
@@ -1538,6 +1755,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
       última; de las demás no dice nada (P-82). En FAMISANAR, desde el
       23-11-2026, lo que no cabe se completa en otros suministros de la
       factura (OT-11, P-241).
+    - El copago de la factura DGH lo redondea a la centena, y el residuo
+      queda en una línea, unos pesos por debajo de su parte de la EPS: la
+      RESECCION de la HUS0000587914 ($1.885.600, 88,5 %) salió en 1.668.718 y
+      no en 1.668.756 (27-11-2026). El bot acepta hasta $100 de diferencia;
+      sin eso no usaba ningún mensaje de la factura. *Lo propuso Claude.*
     - «El TOTAL de conceptos objetados al servicio X (T) es mayor que el valor
       del servicio (V)»: DGH suma todos los códigos de glosa de un servicio.
       Así devolvió el lote FAMISANAR del 20-NOV (25-11-2026), por la RIZOTOMIA
@@ -1677,6 +1899,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
       servicio pasa lo que vale.
 
     *(25-11-2026 · chat, pregunta con opciones · `bitacora/2026-11-25_1520_famisanar-dgh-suma-los-codigos-…`)*
+  - **Por servicio, aunque el DGH lo tenga con dos códigos (26-11-2026).** En
+    el lote del 23-NOV la APLICACION DE CRIOPRECIPITADOS de la HUS0000580615
+    está dos veces con 912003S1 y una con 912005S1, y la AMINOTRANSFERASAS
+    cuatro veces con 903866S1 y una con 903867S1. El cruce ponía todas las
+    glosas en un solo código, y la regla sacaba las que sí estaban
+    facturadas. Ahora, antes de contar, lo que sobra de un código pasa:
+    - al código que nombra la entidad en su texto, si la factura lo tiene
+      con renglones libres de ese valor (los tres DICLOFENACO U19934768-18 de
+      la HUS0000580254, que el cruce había puesto en el 32375-3);
+    - si no, al mismo servicio con otro código (el mismo nombre en el DGH).
+
+    Lo que sigue sobrando con la misma glosa sale, como el 23-11: en ese lote
+    $454.300 (los CRIOPRECIPITADOS y los GLOBULOS ROJOS que FAMISANAR mandó
+    dos veces, aunque su texto dice «F3 G3» y «F2 G2», y siete soluciones
+    salinas). *Lo propuso Claude, como lectura de «por servicio».*
 
 ### Ya no se hace (cambiado después)
 
@@ -2054,6 +2291,33 @@ fue precisando. Lo propio de cada entidad está en su frente.
   texto salvo las letras con tilde.
   *(19-11-2026 · respuesta de Yesid en el chat ·
   `bitacora/2026-11-19_1323_dispensario-rta-19-11-para-el-simed.md`)*
+- **El lote del 26-11 (`Document.xlsx`, 50 renglones, 41 facturas, confirmado
+  en el DGH por RASJ).** 11 textos traían errores que se habrían subido así al
+  SIMED:
+  - 9 decían «ACEPTA GLOSA PARCIAL POR VALOR DE $2.334 POR MVC EN SERVICIO».
+    Era la misma cifra en servicios de $2.889 a $707.133, y en el DGH esas 9
+    están con aceptado $0 y RE9901;
+  - la HUS573751 decía «EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE» en vez
+    de la cifra;
+  - la HUS578320 empezaba «A E.S.E.».
+
+  Ante la pregunta, Yesid eligió «Corregir esos 11 (Recomendado)», la opción
+  que propuso Claude. Las 9 dicen ahora «NO ACEPTA LA GLOSA FORMULADA EN
+  SERVICIO», la HUS573751 lleva $2.547.918 y la HUS578320 «LA E.S.E.». El resto
+  de cada texto fue igual que en el DGH.
+
+  Para la nota de lo aceptado (la NCDGH338052, de la HUS0000573927) eligió «Con
+  los bots de siempre (Recomendado)», que también propuso Claude, y no
+  «Agregar la opción al bot de las actas».
+
+  *Lo aplicó Claude por este registro, y se le avisó:*
+  - los 3 textos de la médica de la HUS0000573927 van tal cual (DS-27);
+  - 37 textos dicen «SE ANEXA COPIA DE LA RESOLUCIÓN TARIFARIA», y ningún PDF
+    la trae. Van así, como el 11-11 («que vayan así, sin esperar la
+    resolución», para ese lote) y el 13-11.
+
+  *(26-11-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-11-26_1103_dispensario-rta-26-11-para-el-simed.md`)*
 - **DS-28 · El masivo del Ing. no lleva las facturas que las médicas ya
   trabajaron en el DGH.** Lo dijo Yesid el 23-11-2026, con el lote
   ENTREGA_GLOSAS_YESID: «De estas glosas hay algunas que las medicas ya las
@@ -2582,6 +2846,34 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   Esto lo propuso Claude el 25-11-2026 sobre las causales ya aprobadas; falta
   que Yesid lo confirme.
+
+  **28-11-2026, con la `Liquidacion_23274873.pdf`** (factura HUS0000571097),
+  Yesid escogió el código de cinco causales que no estaban en la lista:
+  - la terapia ocupacional que AXA no reconoce «en simultáneo con terapias
+    físicas» → CL5701. Escogió «CL5701»; Claude le recomendaba FA5702;
+  - la unidad de glóbulos rojos leucorreducidos «no pertinente… Se reconoce
+    30104» → CL5701 («CL5701 (Recomendado)»);
+  - el MVC de la aplicación de glóbulos rojos, cobrada dos veces y pagada una →
+    TA5701 («TA5701 (Recomendado)»);
+  - el doppler que «hace parte de derechos de sala para colocación de catéter»
+    → FA0502 («FA0502 (Recomendado)»);
+  - el Coombs indirecto «sin hallazgos en RAI que soporte su realización» →
+    SO0801 («SO0801 (Recomendado)»: falta el soporte, no es pertinencia).
+
+  *Lo propuso Claude ese día* (falta que Yesid lo confirme). Son las mismas
+  causales aprobadas, con otras palabras:
+  - «no se reconoce cod 13766, hace parte integral de 13581», en la cirugía y
+    en sus honorarios, sala y materiales por grupo → FA5802, lo incluido en la
+    cirugía principal;
+  - cuatro laboratorios «sin indicación clínica relacionada con el AT» →
+    CL0801, laboratorios no pertinentes. Si él prefiere tomarlo como cobertura
+    (CO0801, «sin relación con el accidente»), se cambia.
+
+  Cuando AXA nombra el renglón por su código y no dice qué es, el bot lo saca
+  del capítulo del manual SOAT de ese código: 19 laboratorio, 21 imágenes, 31
+  ecografía y doppler, 30 banco de sangre. TA5701 se usa solo para la sangre: el
+  MVC de una terapia sigue sin código hasta que él lo diga. *(28-11-2026 ·
+  chat, cinco preguntas sobre la HUS0000571097 → las respuestas de arriba)*
 - **OT-06 · AXA: medicamentos y materiales, ítem por ítem, y el archivo por el
   total de AXA.** AXA glosa los medicamentos (77705) y los materiales (77702) en
   un solo renglón cada uno, y nombra los ítems en el texto. Cada ítem va a su
@@ -2863,6 +3155,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
     → *Sin preguntar:* completar así cuando haya copago. *(23-11-2026 ·
     chat, pregunta con opciones)*
+    - **Si los insumos no alcanzan, en los demás servicios (27-11-2026).** En
+      la HUS0000587914 del lote del 23-NOV (documento 18), DGH dejó la
+      RESECCION TUMOR BENIGNO VULVA en $1.668.718 de $1.885.600. Los insumos de
+      la factura solo recibían $16.195, y faltaban $210.577. Se le preguntó si
+      completarlos en el COLGAJO DE PIEL REGIONAL, un procedimiento que
+      FAMISANAR no glosó, o dejarlos por fuera, y escribió: «acomodar todo para
+      que cuadre con los servicios». → *Sin preguntar:* primero los insumos y
+      medicamentos; lo que no cabe, en los demás servicios de la factura que la
+      entidad no glosó (procedimientos, laboratorios, estancias), el de más
+      cupo primero, sin pasar lo que paga la EPS por cada uno. El renglón
+      nuevo lleva la glosa del renglón topado (AU5802). *(27-11-2026 · chat,
+      pregunta con opciones · `bitacora/2026-11-27_0826_famisanar-23-nov-los-errores-del-copago.md`)*
   - **La glosa sin código va a un servicio de su clase (23-11-2026).** En el
     lote FAMISANAR_19_NOV, tres glosas de la HUS0000583140 decían «ESTANCIA …
     POR INOPORTUNIDAD EN VALORACION POR PSIQUIATRIA…»: la CL0101 de
@@ -3132,7 +3436,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR» y «EL
       HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI SE CONFIRMA LA
       DIFERENCIA, RECONOCE ESE VALOR». Dentro de una glosa de tarifa la oración
-      es otra: es la pregunta P-206;
+      es otra: es la pregunta P-206. *Desde el 26-11-2026 ya no ofrece reconocer
+      el valor (P-251, Yesid: «si quítelo también, no se acepta nada»);*
     - la regla le dice además a la IA que no escriba que al hospital, a la IPS o
       al prestador le corresponde probar o demostrar algo, ni se lo atribuya a
       una norma, aunque la glosa lo diga. El L001 y el L004 se lo atribuyeron a
@@ -4003,8 +4308,20 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     si se acepta la diferencia con el SOAT en UVB, y su segundo intento le dice a la
     IA «Esa diferencia la decide el gestor». Lo decide Yesid (P-251).
   - Lo que falta revisar con esta regla está en P-251.
-  *(24-11-2026 · chat de ese día ·
-  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
+  - **Yesid lo repitió el 26-11-2026**, cuando Claude, al revisar la HUS0000576192
+    (FAMISANAR), volvió a plantear aceptar la diferencia de la Rx de tórax: «el motor
+    nunca va aceptar nada a menos que sea como dije las de pertinencia que esas las
+    contestan las doctoras y avances aceptan». Las de pertinencia (CL) las contestan
+    las médicas, y lo que ellas acepten va tal cual (MG-26).
+    - → *Sin preguntar:* al revisar una factura, Claude no plantea aceptar ni lo
+      ofrece como opción. Lo que la entidad tenga a favor se dice como riesgo del
+      escrito, y el escrito defiende todo.
+    - Con esa frase queda resuelta P-251: los recuadros y textos que todavía
+      proponen aceptar se cambian.
+  *(24-11-2026 y 26-11-2026 · chats de esos días ·
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`)*
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
@@ -5129,6 +5446,37 @@ preguntarle a los PDF (MP-09).
       cuenta como COMPLETADO en la pestaña, en las estadísticas y en las
       tarjetas;
     - la fecha de recibido de un oficio no puede ser de un día futuro.
+
+- **PA-03 · VANESA OSPINA y VANESSA OSPINA son la misma gestora.** En el
+  consolidado que exportó el motor el 27-11-2026 salían como dos gestoras. En
+  la columna «Auditó», VANESSA tenía 49 facturas recibidas entre el 21-07 y el
+  13-08, y VANESA 596 recibidas desde el 18-08. Se le avisó y contestó: «es la
+  misma». → *Sin preguntar:* en los informes de la pre-auditoría se cuentan
+  juntas, como una sola gestora. *(27-11-2026 · chat de ese día;
+  `bitacora/2026-11-27_1236_pre-auditoria-el-consolidado-del-27-11-ordenado-para-leer.md`)*
+  - **Lo propuso Claude** (falta que lo confirme): el nombre que queda es VANESA
+    OSPINA, el de su usuario en el motor. La base todavía guarda VANESSA en los
+    registros de julio y agosto, y corregirlos es otra decisión (P-271).
+
+- **PA-04 · El Excel del consolidado trae los motivos de todas las devoluciones
+  que tuvo cada factura.** Mandó la captura del historial de la HUS0000591400 y
+  el Excel del 30-11. La factura se devolvió el 23-11 por «1- NO SE EVIDENCIA
+  HEV / 2- LA TIPIFICACION FEV NO ES VALIDA PARA DOCUMENTOS PDF, SOLO XML» y se
+  subsanó el 25-11, pero en el Excel solo decía «SOPORTES OK». Sus palabras:
+  «necesito que en excel tambien me salga los motivos de devolcion que tuvo su
+  concepto». → *Sin preguntar:* el Excel trae, para cada factura, los motivos de
+  todas sus devoluciones, con la ronda, la fecha, quién la devolvió y el oficio
+  de devolución, y el concepto de cada una. *(30-11-2026 · chat de ese día;
+  `app/services/preauditoria_excel.py`;
+  `bitacora/2026-11-30_0844_pre-auditoria-el-excel-trae-las-devoluciones-que-tuvo-cada-f.md`)*
+  - **Lo propuso Claude** (falta que lo confirme):
+    - «su concepto» se tomó como la causa que el motor deduce del texto del
+      gestor, la misma de la hoja POR QUÉ SE DEVUELVEN;
+    - van en dos columnas al final de FACTURAS, para no mover las de siempre
+      (regla del 22-09), y en una hoja aparte, HISTORIAL DE DEVOLUCIONES, con
+      una fila por devolución;
+    - una devolución que se deshizo con «Dejar pendiente» no sale, igual que en
+      el contador de devoluciones de la factura.
 
 ### 5.10 Página nueva (`/v2`)
 
@@ -7064,6 +7412,161 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(26-11-2026 · chat de ese día · `static/v2/v2-bandeja.js` ·
   `bitacora/2026-11-26_1046_el-correo-dentro-de-marcar-radicada.md`)*
+- **PN-85 · El motor envía la respuesta desde glosasydevoluciones@hus.gov.co.**
+  Yesid, el 26-11-2026: «si yo le dijera al motor de glosas que se conecte a una
+  cuenta de gmail en este caso la del hus glosasydevoluciones@hus.gov.co y que desde
+  hay prepare el correo lo envie y saque ella misma la evidencia de que se envio se
+  podria hacer, asi no necesitamos que un gestor lo envie el motor lo hace el
+  mismo». Y el mismo día: «pero por ahora solo nos vamos a enfocar en que envie la
+  respuesta de la glosa».
+  - → *Sin preguntar:* en la ventana de PN-84, si el motor tiene la clave del buzón,
+    el paso 2 trae «Enviar una prueba al buzón» y «Enviar a la entidad». El motor:
+    1. arma el correo con el mismo molde de la ventana y le pega el PDF radicable
+       con el nombre de la factura (P-160);
+    2. lo envía desde el buzón (Gmail);
+    3. guarda la evidencia: el correo tal cual salió (.eml) y una constancia en PDF
+       con la fecha, los destinatarios, el identificador del mensaje, lo que contestó
+       Gmail y la huella de cada adjunto;
+    4. la deja radicada con el GI (P-257) y arma la carpeta del GI con la constancia,
+       el .eml y el PDF.
+
+    Copiar y pegar sigue igual, para cuando el motor no tenga la clave.
+  - *Lo propuso Claude (sigue en P-258 hasta que Yesid lo confirme):*
+    - la clave es una contraseña de aplicación de Google y vive en el `.env` del PC
+      (`GLOSAS_CORREO_USUARIO`, `GLOSAS_CORREO_CLAVE`), nunca en el repositorio;
+    - primero solo pruebas, que van al mismo buzón con «[PRUEBA]» en el asunto y no
+      tocan la glosa. El envío a la entidad se prende con `GLOSAS_CORREO_MODO=real`,
+      después del piloto y con la orden de Yesid;
+    - un clic del gestor, con una pregunta antes de enviar a la entidad;
+    - no sale a la entidad lo que está NO LISTO PARA RADICAR ni un borrador del
+      piloto automático sin liberar. Tampoco sale dos veces sin confirmar el reenvío.
+  - Prueba: `tests/test_services/test_el_motor_envia_la_respuesta.py` y
+    `tests/test_frontend/test_el_motor_envia_el_correo.py`, contra un servidor de
+    correo falso que habla como Gmail (`tests/correo_falso.py`).
+
+  *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
+  `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+- **PN-86 · El buzón no lleva verificación en dos pasos: el motor entra con la
+  autorización de Google.** Yesid, el 26-11-2026, preguntó si la verificación era
+  obligatoria: «varios gestores usan este correo y ese numero es de sistemas y para
+  no tener que estar molestando a los de sistemas». Con las dos salidas delante
+  (P-258), escogió: «B. No activarla».
+  - → *Sin preguntar:* el motor envía con la API de Gmail, con el permiso de solo
+    enviar (`gmail.send`), y no con una contraseña de aplicación:
+    - la autorización se da una sola vez en el PC del motor
+      (`tools/AUTORIZAR_CORREO_GLOSAS.cmd`): Google pregunta si deja que el motor
+      envíe correos desde el buzón, y se acepta;
+    - lo que queda es una credencial fuera del repositorio
+      (`C:\motor-glosas\gmail_glosas.json`). No se lee, no se sube y no sale en la
+      pantalla;
+    - si se cambia la clave del buzón, Google retira la autorización y hay que darla
+      otra vez con el mismo bot.
+  - *Lo propuso Claude:* pedir solo el permiso de enviar, no el de leer el buzón, y
+    que el bot no guarde nada si quien autoriza no es glosasydevoluciones@hus.gov.co.
+  - La contraseña de aplicación (PN-85) sigue sirviendo para otro buzón que sí tenga
+    la verificación en dos pasos. Si están las dos, manda la autorización de Google.
+
+  *(26-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
+  `tools/autorizar_correo_glosas.py` · `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md` ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md`)*
+- **PN-87 · Las facturas de la misma entidad que se responden el mismo día llevan el
+  mismo GI.** Yesid, el 26-11-2026, después de enviar la HUS0000577566 con el
+  GI-33-5755-2026: «cuando son de la misma entidad y las respondo el mismo dia les
+  coloco el mismo GI para no tener que estar sacando GI a lo loco».
+  - → *Sin preguntar:* así lo recibe el motor:
+    - «Marcar radicada» y el envío desde el buzón aceptan el mismo GI en varias
+      facturas;
+    - el freno de los dos envíos (PN-85) es por factura: una factura nueva con el GI
+      de otra sí sale;
+    - la carpeta del GI junta todas las facturas de ese GI, y su carátula las suma
+      (MG-27).
+  - Claude propuso dos mejoras y Yesid las pidió el mismo día: «haga las dos mejoras».
+    - → *Sin preguntar:* la ventana de «Marcar radicada» y la caja del correo de
+      «Radicar respuestas por entidad» proponen el GI que ya se usó ese día con esa
+      entidad. Se puede cambiar.
+    - → *Sin preguntar:* desde «Radicar respuestas por entidad» sale un solo correo por
+      GI con todas las facturas y un PDF por factura, como el del 06-11
+      (GI-33-5678-2026). Cada factura queda radicada con el GI.
+  - *Lo propuso Claude, al hacerlas (se cambia si Yesid dice otra cosa):*
+    - el GI que se propone es solo el que radicó **el mismo usuario** ese día, hora de
+      Colombia: cada gestor saca su GI, y el de otro gestor no se le pone a uno;
+    - la misma entidad es el mismo NIT o el mismo nombre de la Bandeja (la contributiva
+      y la subsidiada de FAMISANAR cuentan como una). A una ratificada se le propone un
+      GR;
+    - por correo, el GI queda escrito; sin correo, se ofrece con el botón «Usar el
+      GI-…», porque escribirlo obliga a adjuntar la evidencia;
+    - si una factura del correo no puede salir (NO LISTO, borrador del piloto, otra
+      entidad, sin respuesta, ya enviada), no sale nada y el motor dice cuál;
+    - un correo lleva hasta 30 facturas y unos 18 MB de PDF (Gmail recibe 25 MB). Con
+      más, dos correos con el mismo GI.
+
+  *(26-11-2026 · chat de ese día ·
+  `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
+  `app/services/gi_del_dia.py` · `envio_de_la_respuesta.enviar_el_paquete` ·
+  `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZON.md`)*
+- **PN-88 · DAN azul noche, con los ojos ámbar, y 15 temas o más aparte de los de
+  festividades.** Yesid, el 28-11-2026, después de ver DAN de hoy y el boceto azul noche
+  (P-265): «Seguimos con dan noche azul hojos ámbar, implement al menos 15 temas aparte
+  de los de festividades», y «Hazlo todo ya mismo y todo en un solo PR». Resuelve
+  P-265, y cambia los colores de PN-68 (verde y azul del logo).
+  - → *Sin preguntar:*
+    - DAN es el del boceto azul noche, con los ojos ámbar (`static/glosin.js`): casco
+      blanco, visor negro, el azul noche en el cuerpo. La forma, los seis estados y
+      el gorro de Navidad siguen (PN-83);
+    - hay 15 temas de color o más, aparte de los de festividades.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - los 17 que quedaron (16 de color y uno de alto contraste) y sus nombres:
+      Azul noche, Océano, Turquesa, Pino, Cielo, Cobalto, Índigo, Lavanda, Uva,
+      Orquídea, Rosa, Café de Santander, Arena, Grafito, Pizarra, Acero y Alto
+      contraste;
+    - cambian el fondo, las tarjetas, la letra, los botones, los enlaces y la barra
+      de arriba; los colores que avisan (verde listo, ámbar vence, rojo vencido) no
+      cambian con ningún tema, y ningún tema usa de acento el rojo, el ámbar ni el
+      verde de los estados;
+    - cada color sale de una cuenta que asegura que la letra se lea (4,5 a 1 o más),
+      en claro y en oscuro (`tools/temas_de_color.py`);
+    - se escoge en «Mi cuenta», debajo del tema de temporada, y queda guardado en ese
+      navegador, como el modo oscuro; las festividades se ponen encima (MP-12);
+    - los fondos de foto de la galería que mandó no entraron: con tablas de cifras se
+      leen peor.
+
+  *(28-11-2026 · chat de ese día · `static/glosin.js` · `tools/temas_de_color.py` ·
+  `static/temas-color.css` y `.js` ·
+  `bitacora/2026-11-28_0754_pendientes-del-28-11-si-quedo-en-la-ventana-errores-callados.md`)*
+- **PN-89 · Las copias viejas de la caja de conceptos que dicen «Se oculta» se ocultan
+  sin volver a analizar.** El 30-11-2026 se corrió en el PC el contador
+  (`tools/copias_de_la_caja_de_conceptos.py`): 224 copias de la caja de conceptos
+  ($ 266.408.751, en 29 facturas) seguían contándose aparte de su glosa del libro, y
+  168 de ellas ($ 158.955.515) decían «Se oculta». A «P-267: el contador encontró 224
+  copias viejas de la caja de conceptos ($ 266.408.751 en 29 facturas) que se cuentan
+  aparte de su glosa del libro. ¿Qué hago con ellas?», Yesid escogió el mismo día
+  «Ocultar las 168 (Recomendado)». La opción decía: «el motor ya las ocultaría solo al
+  volver a analizar su concepto, con las mismas reglas de PN-82. Queda una nota en
+  Auditoría y se puede deshacer. Las otras 56 se quedan a la vista». Resuelve P-267.
+  - → *Sin preguntar:* la misma herramienta las oculta: primero `--piloto`, después
+    `--arreglar`, y `--deshacer` lo devuelve. Como PN-62:
+    - la copia queda enlazada a su concepto y «duplicada oculta». No se borra;
+    - si el concepto no tiene respuesta, recibe la de la copia más reciente que tenga
+      escrito. Si ya la tiene, no se pisa;
+    - cada cambio queda en «Auditoría»;
+    - no se toca la glosa del libro, ni la plata, ni la factura, ni las fechas;
+    - las 42 gemelas y las otras 14 se quedan a la vista hasta que se analice su
+      concepto.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - solo se oculta la copia cuyo concepto es el único de su factura con su código, su
+      vuelta y su valor, como decía P-267 («y un solo concepto así»). Si la factura
+      tiene dos glosas del libro con un concepto así, no se sabe de cuál es la copia:
+      se queda a la vista, y la herramienta dice cuántas son;
+    - el piloto escoge un concepto que recibe una respuesta, para mirar en la pantalla
+      las dos cosas: la copia que sale de la Bandeja y el ✓ del concepto;
+    - `--deshacer` no devuelve una copia que alguien trabajó después (otra nota en
+      «Auditoría», por ejemplo porque se volvió a analizar su concepto). Tampoco suelta
+      el escrito de un concepto que alguien cambió.
+
+  *(30-11-2026 · chat de ese día · `app/services/ocultar_copias_de_la_caja.py` ·
+  `tools/copias_de_la_caja_de_conceptos.py` ·
+  `bitacora/2026-11-30_0847_p-267-las-copias-viejas-de-la-caja-de-conceptos-se-ocultan-s.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -8115,6 +8618,33 @@ inventes ni lo des por hecho».
   - *Lo dedujo Claude, sin confirmar:* son aseguradoras SURA ARL, BOLÍVAR, MUNDIAL,
     SEGUROS DEL ESTADO y POSITIVA. FOMAG, PPL y el Dispensario no son EPS ni
     aseguradoras, y van en la cola después de las EPS mientras él no diga otra cosa.
+- **PRI-28 · Las de ARL y aseguradoras se analizan y se contestan desde el chat.**
+  Yesid, 26-11-2026: «hay glosas que son de arl osea aseguradoras esas vamos
+  analizarlas desde aca y damos respuesta desde aca ya qque esas no se van a mandar
+  por el motor». Completa PRI-27.
+  - → *Sin preguntar:* cuando llegue una glosa de una ARL o de una aseguradora, Claude
+    la analiza en el chat y entrega desde ahí la respuesta. No se manda por el motor:
+    ni el correo desde el buzón (P-258) ni «Radicar respuestas por entidad».
+  - *Lo propuso Claude, falta que lo confirme:*
+    - la respuesta sale en Word con el membrete de SINAC (G-36);
+    - en las CL va la respuesta de la médica (MG-26), como en las de las EPS;
+    - cuáles cuentan como aseguradoras sigue en P-73. La lista de PRI-27 la dedujo
+      Claude.
+  - *La primera:* SURA ARL HUS0000574652 ($ 263.500, vence el 27-11). Sus tres
+    conceptos son CL (observación $ 210.100 y dos VDRL de $ 26.700). Falta el trámite
+    de DGH con la respuesta de la médica: el que se vio el 25-11 no quedó en el
+    repositorio.
+    → *27-11-2026:* Yesid la radicó en el portal de SURA a la 1:45 p. m. (radicado
+    11817458) con el trámite de DGH N.º 197616: la médica acepta la observación
+    ($ 210.100) y no las dos VDRL ($ 53.400). Ese trámite trae los datos del paciente
+    fuente (MG-26), y salió así. Lo que se haga con eso lo decide Yesid.
+    *(`bitacora/2026-11-27_1350_sura-arl-hus0000574652-radicada-en-su-portal.md`)*
+  - *27-11-2026, la auditoría del día (lo comprobó Claude):* el envío desde «Marcar
+    radicada» (G-63) respeta esta regla. Ninguna de las 24 aseguradoras y ARL de la ficha
+    de Cartera dice «por correo»: la ventana dice que se contestan en su plataforma y no
+    arma ningún correo. *Lo aplicó Claude:* si alguna llega a decir «por correo», el motor
+    igual no le arma el correo (`radicacion_entidades._correo_de_la_ficha`).
+  *(26-11-2026 · chat de ese día)*
 
 - **PRI-19 · La propuesta, aprobada en lo general.** Yesid, 25-11-2026: «Revisé la
   propuesta. La apruebo en lo general: el orden de las partes, el paso del caso
@@ -8307,12 +8837,12 @@ aquí y pasa a su frente.
   68001C00060340-24 están vigentes, pero en la malla del motor el subsidiado
   terminó el 30-04-2026. *Mientras tanto:* no cambiar el texto, y recordarlo en
   una línea. *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:46-49`;
-  `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
+  `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D26) · decide Yesid con el área)*
 - **P-07 · RE9901 o RE9602 para «no se acepta», y el texto de topes.** El área
   usa RE9901, pero su nombre dice que «la glosa siendo justificada ha podido ser
   subsanada». El trámite N° 3 de DGH usó RE9602. *Mientras tanto:* RE9901, en DGH
   y en VCO (DGH-18). *(07-10-2026 · `bitacora/2026-10-07_1639_revision-…:70-73` y
-  `:99`; `docs/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
+  `:99`; `docs/historico/PLAN_MOTOR_OCTUBRE_2026.md` (D36) · decide Yesid)*
 - **P-08 · Qué efecto tiene contestar tarde las glosas vencidas.** *Mientras
   tanto:* se corren igual, el mismo día (CO-15). *(09-10-2026 ·
   `bitacora/2026-10-09_1117_…:40-41` · decide Yesid)*
@@ -8320,6 +8850,11 @@ aquí y pasa a su frente.
   (TA2901), que quedó En Pausa. *Mientras tanto:* no escoger otro código; reportar
   la factura y los códigos que sí ofrece el portal. *(15-09-2026 ·
   `BITACORA.md:24645-24649` · decide Yesid)*
+  - *11-11-2026:* pasó también con RE9502, en la HUS570220. Es 1 glosa TA2901,
+    de $41.500, extemporánea, y vence el 11-11. El reporte dice «El dropdown no
+    ofrece el código RE9502». Los códigos que sí ofrece salen en la consola y
+    en el `--log` del bot, no en el reporte.
+    *(`bitacora/2026-11-09_1431_coosalud-paquete-…`)*
 - **P-10 · La calidad en el MASIVO cuando las médicas no han contestado.** El
   18-09 escogió «Armar YA un MASIVO de calidad TOTAL, AJUSTADO A LO QUE DICE LA
   GLOSA Y DARLES UNA RESPUESTA COHERENTE NOSOTROS». En el MASIVO del 22-09
@@ -8345,12 +8880,42 @@ aquí y pasa a su frente.
   *Mientras tanto:* no correr el bot sobre la carpeta de siempre, y presentarle
   los dos caminos con los comandos listos. *(07-10-2026 ·
   `bitacora/2026-10-07_1042_…:89-99` y `:199-204` · decide Yesid)*
+  - *26-11-2026, lo que mostró el PC de 9 de las 10 de la mañana* (547360,
+    548817, 550988, 551596, 552146, 555837, 556521, 556938 y 552185):
+    - ninguna tiene carpeta GI, ni en Documentos ni en las respuestas de Z: de
+      2026. Su pantallazo de cierre, del 07/10/2026, solo está en `CIERRES VCO
+      07-10-2026`;
+    - en la copia del 11-11 del control de septiembre (`09 SEPTIEMBRE.xlsx`,
+      hoja INICIAL), las 9 siguen con «#N/A» en el GI. Dicen notificada el
+      24/09/2026, por PLATAFORMA, aunque ese día quedaron abiertas y se
+      cerraron el 07-10.
+    - El bot del GI no toma filas con «#N/A». Para ponérselo hay que darle
+      otro Excel de entrada, como el del GI-33-5701-2026, o llenarlo a mano.
+    - **Lo que decidió:** al ofrecerle armar la carpeta GI-33-5531-2026 de
+      COOSALUD aparte de la del Dispensario, contestó «armala con la fecha del
+      pantallazo 07/10».
+      - Se arma en `D:\USUARIO CARTERA\Documents\GI COOSALUD 07-10-2026\`.
+      - El Excel de entrada sale de la copia del control; el control no se
+        toca.
+      - Él pasa al control de Z: las celdas del GI, la fecha y el medio.
+
+      → *Sin preguntar:* en estas facturas, la fecha de notificación es la del
+      pantallazo de cierre, no la que ya traía el control.
+
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-12 · La copia del paquete del GI en Z:.** En julio iba en la carpeta del
   mes de `Z:\SERVIDOR GLOSAS\…\RESPUESTA GLOSA INICIAL\`, con la subcarpeta
   EVIDENCIAS SUBIDAS (la ruta completa de julio está en
   `docs/ENTREGA_MODULO_COOSALUD.md:203`). No está confirmado si ahora va SOPORTES,
   ni cuál es la ruta de los meses siguientes. *Mientras tanto:* preguntar una vez
   la ruta del mes y la subcarpeta. *(28-09-2026 · decide Yesid)*
+  - *Lo vio Claude en el PC el 26-11-2026, falta que él lo confirme como
+    regla:* el GI-33-5595-2026 de COOSALUD está en Z: así:
+    `\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS\0-INFORMACION COORDINACION\0. GESTION ENTIDADES\2. TRAMITE DE GLOSAS\2026\RESPUESTA GLOSAS (GI-GR-DEV)\10. OCTUBRE\COOSALUD\RESPUESTA GLOSA INICIAL\GI-33-5595-2026\SOPORTES\HUS…_cierre.png`.
+    La copia local está en `D:\USUARIO CARTERA\Documents\GI-33-5595-2026\`.
+    O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
+    INICIAL», con la subcarpeta SOPORTES.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
@@ -8663,6 +9228,13 @@ aquí y pasa a su frente.
   del cirujano ($980.500), así que la cuenta sí tiene la cirugía entera en el
   código del procedimiento. *(19-10-2026 · `errorres_axa.xlsx`,
   `errores_axaa.xlsx` y `errores_axa_1.xlsx` · decide Yesid)*
+
+  *28-11-2026 (lo propuso Claude):* cuando AXA liquida un renglón con otro
+  código, el que va es el que se cobró. Por ejemplo, «no se reconoce cod 30105…
+  se reconoce 30104», y en la tabla pone el 30104. La cuenta tiene el 30105: es
+  el 911107 del DGH (glóbulos rojos leucorreducidos, 2 × $591.800) en la
+  homologación oficial. Ese renglón va a REVISAR. Lo confirma el cargue de la
+  HUS0000571097. *(`bitacora/2026-11-28_1617_axa-23274873-el-renglon-partido-y-cinco-causales-nuevas.md`)*
 - **P-82 · AXA: el valor de cada servicio para AXA (VR ENT).** El tercer cargue
   devolvió 54 «El VALOR OBJECION no puede ser mayor al valor del servicio (X)»,
   todos en medicamentos y materiales. DGH no mide contra lo facturado sino
@@ -8813,6 +9385,17 @@ aquí y pasa a su frente.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf` · decide Yesid)*
+- **P-266 · El renglón de OBJECIONES con un valor que no es un número, ¿también se
+  aclara antes de subir?** PN-59 dice que los renglones negativos o en $0 se aclaran
+  con la entidad antes de subir el archivo, y la pantalla los lista. Un renglón cuyo
+  valor no se deja leer como número («abc», un texto pegado) se quedaba por fuera de
+  esa lista, callado. *Mientras tanto:* sigue por fuera, como antes, pero el registro
+  lo dice: «[OBJECIONES] Factura X: el valor «…» no es un número».
+  - *Lo propuso Claude (falta que lo confirme):* que entre en la lista «por aclarar»,
+    como los de $0, porque tampoco se puede subir sin saber qué es.
+
+  *(28-11-2026 · los errores callados de la lista de la guardia ·
+  `app/services/objeciones_dgh_service.py`, `renglones_por_aclarar` · decide Yesid)*
 
 ### Dispensario / SIMED
 
@@ -8990,6 +9573,21 @@ aquí y pasa a su frente.
   *Mientras tanto:* se renombran solo cuando lo pida. *(23-11-2026 · chat ·
   decide Yesid ·
   `bitacora/2026-11-23_0951_dispensario-rta-23-11-para-el-simed-y-masivo-del-ing.md`)*
+- **P-268 · Notas crédito: si en la carpeta ya hay un PDF con el mismo nombre y otro
+  tamaño, ¿se reemplaza o se deja?** `tools/renombrar_y_organizar_notas.py` copia (o
+  mueve, con `--mover`) cada nota a `<destino>\<Nota Electrónica>\`. Si ahí ya está un
+  PDF con el mismo nombre y el mismo tamaño, lo deja («YA_EXISTE»). Si el tamaño es
+  otro, lo reemplaza: el de antes se pierde, y el reporte solo dice «OK». Su hermano,
+  `tools/reorganizar_pdfs_renombrados.py`, hace lo contrario en el mismo caso: lo marca
+  «CONFLICTO» («Destino existe con tamaño distinto; no movido») y no toca ninguno de
+  los dos.
+  - *Lo propuso Claude (falta que lo confirme):* que el primero haga como el segundo:
+    «CONFLICTO» sin reemplazar, para que el auditor mire cuál de los dos es el bueno.
+  - *Mientras tanto:* nada cambia. Desde el 28-11, si no se pudo comparar el tamaño,
+    el registro lo dice («no se pudo comparar con el PDF que ya está en el destino»).
+
+  *(28-11-2026 · lo vio Claude al revisar los errores callados · decide Yesid ·
+  `bitacora/` del 28-11, «los 253 errores callados que quedaban»)*
 
 ### ADRES y demás
 
@@ -10191,6 +10789,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   −20 %, P-44) el motor no da por buena ninguna cuenta del −X % hasta que se
   decida cuál rige. *Mientras tanto:* así. *(20-10-2026 · décima revisión en
   contra · decide Yesid; es plata)*
+  → *27-11-2026 (FOMAG HUS0000580849; lo aplicó Claude, G-62):* el escrito de FOMAG
+  que afirma el −15 % o el −20 % ya queda NO LISTO, con el aviso
+  (`frenos_del_escrito.descuento_de_fomag_que_afirma`). Cuando se decida P-44, se cambia
+  `DESCUENTO_DE_FOMAG_DECIDIDO` y el freno da paso a la cuenta del que rija.
 - **P-104 · La cuenta del SMDLV en el escrito.** En el Holter el escrito puede
   decir «8,56 SMDLV × $58.375 = $500.000», pero 8,56 × 58.375 = $499.690. Los
   $500.000 son el valor oficial de la Res. 124/2026. ¿Se deja que el escrito
@@ -10640,8 +11242,63 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     Propuesta: dejarlos, porque sirven para registrar lo que se acepte después en
     la conciliación, pero que «Analizar todos» no los use.
   *Mientras tanto:* como están.
-  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`
-  *(24-11-2026 · decide Yesid)*
+  - **Resuelta el 26-11-2026 con MG-25.** Yesid: «el motor nunca va aceptar nada a
+    menos que sea como dije las de pertinencia que esas las contestan las doctoras y
+    avances aceptan».
+    - → *Sin preguntar:* los recuadros dejan de decir «El motor no recomienda
+      defender el 100 %», y los avisos dejan de pedir que se decida si se acepta.
+      La diferencia con el SOAT en UVB (MG-23) también se defiende entera. Los
+      botones de aceptar se quedan, para lo que acepten las médicas en una CL o se
+      concilie después (*lo propuso Claude*).
+    - **La fórmula del cobro doble y de las cantidades (la del 30-09).** Decía «EL
+      HOSPITAL VERIFICARÁ EL REGISTRO DE CADA <SERVICIO> Y, SI SE CONFIRMA EL DOBLE
+      COBRO, RECONOCE ESE VALOR», y el motor la exige (P-186). Claude preguntó si
+      también se quitaba, porque Yesid la había aprobado ese día. Yesid, 26-11-2026:
+      «si quítelo también, no se acepta nada».
+      - → *Sin preguntar:* la oración ya no ofrece reconocer el valor. El escrito
+        sigue sin negar lo que la entidad precisa sin el registro (MG-01), y sin la
+        oración sigue quedando NO LISTO (P-186).
+      - *La oración nueva la propuso Claude:* «EL HOSPITAL VERIFICARÁ EL REGISTRO DE
+        CADA <SERVICIO> Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE
+        CONCILIACIÓN», y para las cantidades, «…EL REGISTRO DEL SERVICIO…». Un
+        escrito que ofrezca reconocer el valor queda NO LISTO.
+    - Salió en la HUS0000576192, en la Rx de tórax: el recuadro «LA CUENTA DE LA
+      TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR» terminaba en «El motor no
+      recomienda defender el 100 %».
+    - *Cómo quedó (lo aplicó Claude el 26-11-2026; las palabras nuevas las propuso
+      Claude):*
+      - **El reparto por dosis** (los soportes prueban menos dosis que las
+        facturadas) ya no acepta las que faltan ni pone RE9801. El escrito dice
+        cuántas prueban los soportes y que el hospital verificará las restantes en el
+        registro de administración y lo pondrá a disposición de la entidad en la mesa
+        de conciliación. La cuenta va en un aviso «LO DECIDE EL AUDITOR», que no frena.
+      - **Los tres casos que el motor aceptaba solo, con RE9702:** el procedimiento
+        que no corresponde al sexo registrado, la fecha de egreso anterior a la de
+        ingreso y el tope SOAT que la entidad dice que no se agotó. Ahora el escrito
+        dice qué verificará el hospital y lo lleva a la mesa de conciliación, con
+        RE9901 y la recomendación REVISAR. El aviso le dice al auditor qué encontró
+        el motor. La corrección de la factura (nota crédito, refacturación o cobrarle
+        a la aseguradora) la decide él.
+      - **La IA** ya no aprende la «aceptación parcial estratégica»: solo puede
+        recomendar defender o revisar. Si igual escribe que el hospital acepta, o
+        pide ACEPTAR_*, y nadie escribió nada en «Valor aceptado», el escrito queda NO
+        LISTO y la recomendación pasa a REVISAR con $ 0 aceptados.
+      - **La recomendación de la tarifa** (lo facturado pasa lo pactado) ya no dice
+        «Aceptar parcial» ni sugiere una nota crédito interna: dice REVISAR, o
+        defender íntegro. El auditor previo ya no le dice a la IA «aceptar
+        parcialmente el excedente».
+      - **El escrito que todavía ofrece reconocer el valor** (la oración de antes, o
+        «RECONOCERÁ LO QUE CORRESPONDA», «RECONOCERÁ EL VALOR CORRECTO», «HARÁ EL
+        AJUSTE», «SE ACEPTARÁ») queda NO LISTO, igual que el que no trae la oración.
+      - **La batería de la IA** (`tools/generar_bateria_ia_masiva.py`,
+        `tools/generar_bateria_ia_limite.py` y `tools/bateria_ia_casos_3.json`) pide
+        la oración nueva y marca la vieja como falla.
+      - **No se tocó:** lo que acepta el auditor (los botones, «Valor aceptado» y lo
+        que aceptan las médicas en una CL). Tampoco la sugerencia de la mesa de
+        conciliación, que es P-260.
+  `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`
+  *(24-11-2026 y 26-11-2026 · decide Yesid)*
 
 - **P-252 · PROTEGER: ¿la ficha pasa de correo al portal GENESIS?** Salió de la
   HUS0000574344. La ficha de su NIT («CAJACOPI EPS S.A.S.», OT-13) dice CORREO, a
@@ -10709,6 +11366,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
       (MG-29) antes de quedar LISTO.
   - *Mientras tanto:* para un dato del motor, volver a analizar ese concepto, y
     «Refinar» solo para cambios de redacción.
+  - **Resuelta el 26-11-2026: las dos.** Yesid, ese día: «ya vimos que el boton
+    refinar empeora el escrito en vez de mejorarlo», y sobre las dos propuestas:
+    «haga las dos».
+    - → *Sin preguntar:* el botón «✍ Corregir a mano» está en el resultado
+      (pestaña «Herramientas»), en cada concepto del lote, en la tarjeta «Dictamen
+      ya generado» y en la ventana del dictamen («✍ A mano»). Guarda el escrito tal
+      cual, sin IA, con su versión («A_MANO») y su renglón en «Auditoría»
+      («CORREGIR_A_MANO»).
+    - → *Sin preguntar:* lo que devuelve «Refinar» y lo que se corrige a mano pasan
+      por los frenos del escrito antes de quedar LISTO, y el veredicto guardado es el
+      del escrito nuevo.
+    - *Lo propuso Claude, falta que lo confirme:*
+      - qué frenos se vuelven a mirar: el escrito que acepta (MG-25), el cobro doble
+        y las cantidades (MG-01, P-186), los códigos y el documento (MG-29), la
+        frase que manda la glosa (P-202), el contrato sin la fecha del servicio
+        (H07), la tarifa sin una cifra y la revisión de citas;
+      - los avisos que el análisis puso con lo que leyó (los soportes, el plan de
+        beneficios) no se pueden volver a mirar sin analizar. Si el escrito estaba
+        NO LISTO por uno de esos, sigue así, y la pantalla dice que solo se quita
+        volviendo a analizar el concepto, y que eso rehace el escrito;
+      - en un dictamen con un escrito por código se corrige el primero, el mismo
+        que cambia «Refinar»;
+      - el texto que escribe el gestor no se vuelve HTML: un «<» o un «&» suyo
+        quedan como letras.
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
@@ -10749,6 +11430,41 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - que Yesid decida el clic o el envío solo;
     - hoy los correos a FAMISANAR salen del buzón del gestor
       (glosashus09@sinacsc.com): con esto saldrían del buzón del hospital.
+  - *Lo que pasó después, el mismo 26-11:*
+    - el buzón es de Google: lo confirmó Yesid con el DNS público y con el buzón
+      abierto en `mail.google.com`;
+    - Yesid lo pidió: queda hecho en PN-85, con el clic y con pruebas primero;
+    - la contraseña de aplicación no se pudo crear: la verificación en dos pasos del
+      buzón está apagada. Activarla le pide el código del celular registrado a quien
+      entre desde un equipo nuevo: eso lo deciden Yesid y sistemas;
+    - lo que se guardó en el `.env` ese día no es una contraseña de aplicación (tenía
+      15 caracteres, y la de aplicación tiene 16 letras). Se cambia cuando exista.
+  - *Sigue faltando:* la contraseña de aplicación, el piloto con «Enviar una prueba»
+    y la orden de Yesid para `GLOSAS_CORREO_MODO=real`. Y que confirme el clic.
+  - *La verificación en dos pasos.* Yesid, 26-11-2026: «si o si tengo que activar la
+    verificacion de dos pasos porque varios gestores usan este correo y ese numero es
+    de sistemas y para no tener que estar molestando a los de sistemas».
+    *Lo propuso Claude* (decide Yesid con sistemas):
+    - **A.** Activarla con un segundo paso de Cartera: Authenticator en el celular de
+      uno o varios gestores (el mismo código QR sirve para todos) y los 10 códigos de
+      respaldo impresos. El número de sistemas queda de reserva, y el código solo se
+      pide en un equipo nuevo. No cambia nada del motor.
+    - **B.** No activarla: el motor pide permiso a Google una sola vez (autorización
+      desde el PC del motor). Hace falta una aplicación de Google dentro de la cuenta
+      del hospital, que normalmente habilita sistemas una vez, y un cambio en cómo el
+      motor entra al buzón.
+
+    **Yesid escogió B el mismo 26-11-2026: «B. No activarla».** Queda en PN-86.
+  - *Lo que pasó después, el mismo 26-11 (hechos, no decisiones nuevas):*
+    - 13:01, la autorización de Google en el PC: «[OK] Listo»;
+    - 13:06, la prueba al buzón con la HUS0000577566: llegó, con «[PRUEBA]», el texto y el
+      PDF;
+    - 13:59, Yesid puso `GLOSAS_CORREO_MODO=real` y envió de verdad la respuesta de la
+      HUS0000577566 a FAMISANAR (GI-33-5755-2026), con el clic y la pregunta de antes.
+      Gmail la recibió (200 OK, SENT). La carpeta del GI quedó con la constancia, el
+      `.eml` y el PDF;
+    - P-258 queda resuelto en lo que preguntaba: el motor envía desde el buzón (PN-85,
+      PN-86), con el clic del gestor y solo con `GLOSAS_CORREO_MODO=real`.
 
   *Mientras tanto:* el gestor envía el correo y adjunta la evidencia (PN-84).
   *(26-11-2026 · chat de ese día · decide Yesid ·
@@ -10788,6 +11504,126 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(26-11-2026 · chat de ese día · decide Yesid ·
   `bitacora/2026-11-26_1105_el-buzon-de-glosas-al-motor-queda-para-despues.md`)*
+- **P-260 · La sugerencia de la mesa de conciliación todavía puede decir «Aceptar en
+  parte».** Salió al quitar del motor lo que proponía aceptar (P-251, MG-25). La
+  sugerencia la pidió Yesid el 06-10-2026, con la mesa de S.O.S. abierta: «que le
+  sugiera al gestor si debe aceptar o no debe aceptar»
+  (`app/services/sugerencia_mesa.py`). Si lo facturado pasa lo pactado, sugiere
+  «Aceptar solo $ …». Si la glosa ya se aceptó en el trámite, sugiere «Aceptar».
+  - *Mientras tanto:* se queda como está. Es la conciliación, no la respuesta a la
+    glosa, y no llena ningún valor ni cambia el acta: lo escribe el gestor.
+  - Lo que falta saber: si MG-25 también vale para la mesa, o si allá el motor sigue
+    sugiriendo.
+  `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`
+  *(26-11-2026 · decide Yesid)*
+- **P-261 · Lo que le falta al robot de FOMAG (G-59, 27-11-2026).** El robot ya
+  escribe y guarda en Horus la respuesta inicial (pestaña PENDIENTES). Faltan
+  cuatro cosas, y cada una se hace cuando llegue un caso de verdad:
+  - **La carpeta del GI (G-58).** «Marcar radicada» la arma, pero el robot hoy solo
+    deja la glosa radicada, con el pantallazo y el número de la cuenta en Horus.
+    ¿Lleva GI la respuesta que se sube a Horus, y cuál?
+    → *27-11-2026 (G-63):* desde la ventana de «Marcar radicada» el robot sale con el
+    GI que escribe el gestor, y al confirmar Horus se arma la carpeta. Desde «Radicar
+    respuestas» sigue sin GI.
+  - **Los demás portales con respuestas por conceptos.** Desde PN-82 la glosa del
+    libro que se contesta concepto por concepto guarda el letrero de la
+    importación, y el libro de radicación no la ofrecía. Para FOMAG ya sale. En
+    COOSALUD, SIMED y Mutual Ser el robot solo cierra una respuesta que se cargó
+    antes, y no se ha probado con ellas: siguen como estaban.
+  - **Más de 50 renglones.** El formulario de Horus muestra 50 por hoja. Con más,
+    el robot no radica a medias: dice que faltan renglones y la deja para una
+    persona.
+  - **La segunda respuesta, a la ratificada** (pestaña RATIFICADAS), la sigue
+    haciendo `responder_glosas_fomag.py`, con su texto fijo. No pasa por el libro.
+  - *Mientras tanto:* así. *(27-11-2026 · lo propuso Claude · decide Yesid)*
+  `bitacora/2026-11-27_1004_el-robot-de-fomag-radica-en-horus-desde-el-motor.md`
+- **P-262 · Las 117 facturas de PENDIENTES en Horus.** En el pantallazo del 27-11, la
+  pestaña PENDIENTES de FOMAG tenía 117 facturas. Las cinco de la primera hoja
+  llevaban entre 107 y 128 días en rojo. Por las fechas, son días hábiles desde la
+  notificación de mayo y junio. Dos eran de $ 117.300 y una de $ 89.900, las
+  tarifas propias de las consultas 890282 y 890283. Puede ser la misma glosa de
+  tarifa en muchas facturas, pero no se ha comprobado. ¿Se listan con el robot
+  (`--listar --tab PENDIENTES`) para ver cuáles están en el motor?
+  *(27-11-2026 · lo vio Claude en los pantallazos · decide Yesid)*
+- **P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada» (G-63).** El
+  robot de GENESIS ya radicó la NG-454-68001 el 25-11, pero corre desde la consola
+  del PC (`tools/responder_glosas_genesis.py --radicar`). Para que salga desde la
+  ventana, como el de Horus, faltan tres cosas:
+  - **el número de la NG.** El motor no lo guarda: el robot tendría que buscar la
+    factura en la lista de «Notificación Glosa»;
+  - **el CUV y el .json de la factura**, que hoy se le dan con su ruta de Z:. El
+    índice de soportes del motor los conoce;
+  - **el «GUARDAR».** Hoy el robot pregunta en la consola antes de guardar. Desde la
+    ventana, la pregunta la haría la ventana, como «🤖 Radicar en Horus».
+  - *Mientras tanto:* la ventana de una glosa de PROTEGER dice que se contesta en
+    GENESIS y pide la evidencia. *(27-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-264 · Las direcciones de la ficha de Cartera para el correo de la respuesta
+  (G-63).** Ocho entidades se contestan por correo con las direcciones de su ficha:
+  ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SANITAS, SOS y SSS.
+  Ningún correo enviado las ha confirmado, y algunas están raras:
+  - ASMET SALUD trae una de un contratista (`caresolutions.com.co`);
+  - COMPENSAR trae la de una persona, y otra se llama `radicacionrtaglosajson@…`:
+    puede que COMPENSAR espere el .json de la respuesta, no un PDF;
+  - SSS trae `toolss.auditoria1@tool.com.co`, que no parece de la entidad;
+  - COMFACHOCO trae `masvidapluss.com`, con dos «s».
+
+  Las fichas de SALUD TOTAL y CAJACOPI también traen direcciones de personas, pero a
+  esas no se les arma el correo (P-218, P-252). ¿Las revisa Cartera y se pasan a la
+  plantilla (`app/data/correo_de_respuesta_de_glosas.json`), como las de FAMISANAR?
+  *Mientras tanto:* la ventana las muestra con su casilla, se pueden desmarcar, y el
+  envío de verdad pide confirmar que se revisaron.
+  *(27-11-2026 · lo vio Claude en la ficha · decide Yesid)*
+- **P-267 · Las copias viejas de la caja de conceptos, ¿se ocultan sin volver a
+  analizar?** Antes del 23-11, cada «Analizar» con un concepto escogido en la caja
+  «Conceptos vinculados a esta factura» creaba una glosa aparte de la glosa del libro
+  (PN-82). Desde ese día se ocultan cuando se vuelve a analizar su concepto, pero la que
+  nadie vuelve a analizar sigue contando doble en la plata en juego y en
+  «Vencimientos». La herramienta de PN-62 no las ve, porque no traen el número del
+  concepto. `tools/copias_de_la_caja_de_conceptos.py` las cuenta, solo leyendo, y dice
+  de cada una qué le pasaría con las reglas de hoy: se oculta, es gemela, o no se sabe
+  de cuál concepto es.
+  - *Lo propuso Claude (falta que lo confirme):* ocultar de una vez, sin volver a
+    analizar, solo las que la herramienta marca «Se oculta» (las mismas reglas de
+    PN-82: misma factura, mismo código, misma vuelta y mismo valor, y un solo concepto
+    así), con su nota en «Auditoría» y con `--deshacer`, como PN-62. Las gemelas y las
+    demás se quedan a la vista hasta que se analicen.
+  - *Mientras tanto:* nada cambia; se ocultan, como hoy, al volver a analizar su
+    concepto. Primero hay que correr la herramienta en el PC y mirar la lista.
+  *(28-11-2026 · pendiente de la bitácora del 23-11, 16:30 · lo propuso Claude · decide
+  Yesid)*
+  → *Resuelta el 30-11-2026 (PN-89):* con el contador corrido en el PC, Yesid: «Ocultar
+  las 168 (Recomendado)».
+- **P-269 · Lo que quedó de la FAMISANAR HUS0000576192: «Corregir a mano», «Refinar» y
+  el PDF radicable.** La bitácora del 27-11 (09:08) dejó cuatro arreglos «para el
+  próximo cambio del motor». El 28-11 Claude aplicó tres, sin cambiar lo que decide el
+  motor:
+  - → *Aplicado:* en «Corregir a mano» también se corrige el recuadro «FUNDAMENTO
+    NORMATIVO», una norma por renglón, y se guarda como lo deje el gestor. Antes se
+    quedaban las normas que la IA escogió para el escrito de antes, y así iban al PDF.
+    - el motor no quita ni agrega ninguna: avisa en ámbar las que el escrito no nombra;
+    - un renglón que no es una norma (ley, decreto, resolución…) no se guarda, y se
+      dice cuál es;
+    - sin normas, el recuadro sale del escrito y del PDF, y pregunta antes.
+  - → *Aplicado:* «Por qué este veredicto» dice que el escrito se cambió (a mano o con
+    «Refinar») y aparta lo del análisis anterior: las medallas, el riesgo, la
+    recomendación, la confianza y el piloto automático. La revisión de citas es la del
+    escrito nuevo.
+  - → *Aplicado:* si en «Refinar» se pega un texto de 400 letras o más, pregunta si se
+    lleva a «Corregir a mano» (el 27-11 se pegó ahí y se gastó la IA). El aviso rojo de
+    «Corregir a mano» se borra al escribir.
+  - → *Aplicado:* en el PDF radicable, la firma y los correos ya no quedan solos en la
+    última hoja: van con la última sección, si es corta. En la carátula, la nota con
+    los correos va arriba de la tabla, y el TOTAL nunca pasa solo a la otra hoja.
+  - *Lo propuso Claude, falta que lo confirme:*
+    - el tope de 400 letras para preguntar en «Refinar»;
+    - que el motor solo avise de las normas que el escrito no nombra, sin quitarlas;
+    - que la nota de la carátula vaya arriba de la tabla: cambia el aspecto de la
+      carátula de MG-27.
+  - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
+    (hace falta la observación completa, del PC), el singular del texto del correo
+    cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
+    (#54).
+  *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -11975,6 +12811,41 @@ Claude; nada está aprobado.
   `bitacora/2026-11-26_0902_refinar-recibe-solo-el-escrito-fechas-de-la-malla-y-dan.md`)*
   → *Resuelta el 26-11-2026 (PN-83):* Yesid: «me gusta DAN, hazlo así».
 
+- **P-265 · DAN azul noche y los temas del motor.** *Resuelta el 28-11-2026: PN-88 (DAN
+  azul noche con los ojos ámbar y 15 temas o más).* Yesid, el 27-11-2026, mandó dos
+  imágenes: una galería de temas de otro programa (claro, oscuro, fondos de paisaje y
+  degradados) y un robot de juguete blanco. Sus palabras:
+  - «se podria implementar meter estilos de temas asi? y vamos a mejorar a DAN»;
+  - entre las opciones de por dónde empezar: «cambiarlo de color hacerlo mas bonito
+    no como si fuera echo por powerpaint y de color azul oscuro blanco y negro».
+
+  Hay dos choques con lo ya decidido:
+  - esto cambia PN-68 («que sus colores sean verde y azul como el logo de sinac»);
+  - con el mensaje venía pegado un texto, sin decir de dónde, que pide que el tema de
+    Navidad no repinte la aplicación entera. Eso contradice MP-12: los temas de
+    temporada se notan en toda la pantalla, y Yesid aprobó la noche azul el 06-11
+    («Si visto bueno AL TEMA»). Mientras no diga otra cosa, sigue MP-12.
+  - *Lo propuso Claude (boceto del 27-11, sin tocar el motor:
+    https://claude.ai/artifact/3Dg1qQRcubLUUp3uvewjpg):*
+    - el casco blanco con luz y sombra y el visor negro, con ojos y boca que brillan;
+    - azul oscuro en los audífonos, el cuello, la pantaloneta, los zapatos y el
+      corazón;
+    - los mismos seis estados, de cuerpo completo, y el gorro en Navidad;
+    - DAN también en el ingreso, saludando;
+    - temas para escoger en «Mi cuenta»: Claro, Azul noche, Oscuro y Medianoche para
+      empezar. Sin fondos de foto, porque con tablas de cifras se leen peor. El verde,
+      el ámbar y el rojo dicen lo mismo con cualquier tema.
+  - Las preguntas:
+    - ¿DAN queda así?
+    - ¿Ojos azul hielo (dentro de su paleta) o ámbar (como la imagen)?
+    - ¿Qué temas entran?
+    - ¿Va ahora o al cerrar el plan del fin de semana? El plan dejaba fuera
+      «rediseñar la pantalla, la paleta o el gato de Navidad».
+
+  *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
+  decide Yesid ·
+  `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146
@@ -12287,3 +13158,23 @@ suyas. Lo de abajo está pendiente.
   *Mientras tanto:* solo se pide; no frena.
   *(11-11-2026 · lo propuso Claude · decide Yesid)*
   → *23-11-2026:* Yesid escogió «NO LISTO» (PN-77).
+
+### Pre-auditoría SINAC
+
+- **P-270 · ¿El botón «Exportar Excel» saca el consolidado ordenado?** El
+  27-11-2026 Yesid pidió ordenar el consolidado de ese día: «ayudame a
+  organizar bien este consolidado que sea mas entendible y facil de leer sin
+  quitar numeros o datos importantes». Se le entregó una copia ordenada, armada
+  fuera del motor (bitácora del 27-11). Falta que diga si el motor la debe
+  exportar así siempre. Si dice que sí, cambian de puesto las columnas de
+  FACTURAS, que no se habían movido «para no descuadrar a nadie» (22-09-2026).
+  *Mientras tanto:* el motor exporta como siempre.
+  *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
+  llamaba P-265; otro chat tomó ese número primero en la rama principal.
+- **P-271 · ¿Se corrige VANESSA por VANESA en la base del motor?** Los
+  registros de julio y agosto guardan VANESSA OSPINA (PA-03). Corregirlos es
+  escribir en la base del PC de cartera, con una copia antes.
+  *Mientras tanto:* el informe que se arma aparte la junta; el motor la sigue
+  mostrando de las dos formas.
+  *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
+  llamaba P-266; otro chat tomó ese número primero en la rama principal.

@@ -66,7 +66,9 @@ def test_las_demas_entidades_no_lo_traen():
 
 def test_un_solo_molde_para_las_dos_pantallas():
     assert "V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado)" in BASE
-    assert "V2.correoConLosDatos(cr.asunto, gi, factura, v.objetado, v.aceptado)" in BANDEJA
+    assert "V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado)" in BANDEJA
+    # 26-11-2026: las cifras de la carátula del PDF, que manda el motor en la ficha.
+    assert "var v = cr.valores || { glosado: fv.objetado, aceptado: fv.aceptado };" in BANDEJA
 
 
 def test_por_correo_el_gi_es_el_numero_y_la_evidencia_es_obligatoria():

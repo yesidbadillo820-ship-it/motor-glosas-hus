@@ -198,7 +198,7 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
         try:
             if indexador.lookup(cand):
                 con_archivos.append(cand)
-        except Exception:  # noqa: BLE001 - un candidato malo no tumba la búsqueda
+        except Exception:  # noqa: BLE001  # adorno: un candidato malo no tumba la búsqueda; se sigue con el siguiente
             continue
         if len(con_archivos) > 1:
             break
@@ -1587,17 +1587,24 @@ def _veredicto_de_la_aceptacion(
     """
     from app.services.glosa_service import _bloqueos_para_radicar
 
+    revision_fallida = False
     try:
         from app.services.citation_verifier import verificar_citas
 
         resultado.verificacion_citas = verificar_citas(dictamen, eps=eps or "")
     except Exception as e:  # pragma: no cover - sin revisor no hay sello
-        logger.debug(f"[ACEPTACION] el revisor de citas no corrió: {e}")
+        # Antes, `logger.debug` y el escrito podía salir LISTO sin revisar (A3).
+        logger.warning(f"[ACEPTACION] el revisor de citas no corrió: {e}")
         resultado.verificacion_citas = None
+        revision_fallida = True
     resultado.riesgo_ratificacion = None
     resultado.confianza = None
     resultado.auto_pilot = None
     motivos = _bloqueos_para_radicar(dictamen, resultado.verificacion_citas)
+    if revision_fallida:
+        from app.services.marcas_de_bloqueo import motivo_revision_fallida
+
+        motivos.append(motivo_revision_fallida(["la revisión de las citas"]))
     resultado.correcciones = []
     if estado == "PARCIALMENTE_ACEPTADA":
         falta = (
@@ -2945,7 +2952,7 @@ async def _correr_analisis_en_fondo(
         try:
             _cerrar_db()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: cerrar la sesión de la base al final; el resultado ya se guardó o ya se dijo el error
 
 
 @router.get(
@@ -3220,7 +3227,7 @@ def _procesar_una_masiva(
         try:
             _cerrar_db()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: cerrar la sesión de la base al final; la fila ya quedó anotada
 
 
 def _orquestar_masivo(
@@ -3494,7 +3501,9 @@ def _marcar_glosa_error_ocr(
     except Exception as e:
         try:
             db.rollback()
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: deshacer en el camino del error; el error de fondo se registra abajo
             pass
         logger.error(f"[{req_id}] [{ETIQUETA_ERROR_OCR}] No pude marcar la glosa: {e}")
         return None
@@ -4567,8 +4576,10 @@ async def preview_glosa(
                     for d in contrato.get("_documentos_confirmados") or []
                 ],
             }
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001
+            # Antes se callaba (28-11-2026): la vista previa salía sin contrato, como si
+            # la entidad no tuviera.
+            logger.warning(f"[PREVIEW] no se pudo leer el contrato de {eps_para_contrato}: {e}")
 
     # 24-11-2026 (HUS0000574344, PROTEGER): sin contrato, el recuadro decía «Tarifa
     # aplicada: SOAT PLENO» y el escrito, la tarifa institucional de la Unidad de
@@ -4849,8 +4860,9 @@ async def score_breakdown(
             .first()
         )
         precedente_ok = prev is not None
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Antes se callaba (28-11-2026) y el factor decía «sin precedente interno».
+        logger.warning(f"[SCORE] GL-{glosa_id}: no se pudo buscar el precedente interno: {e}")
     factores.append(
         {
             "id": "precedente_interno",

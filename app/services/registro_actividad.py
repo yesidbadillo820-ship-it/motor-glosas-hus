@@ -385,7 +385,7 @@ def _detalle_en_claro(detalle: Optional[str]) -> str:
             if resumen:
                 return str(resumen)
         except (ValueError, AttributeError):
-            pass
+            pass  # adorno: si no es el JSON de la constancia, se muestra el texto tal cual
     return texto
 
 

@@ -89,9 +89,8 @@ class TestLaNormaDerogada:
     def test_la_plantilla_gold_vieja_se_corrige_sola(self):
         """La plantilla ya sembrada en la base alimenta los ejemplos que ve
         la IA: si quedó con la norma derogada, el arranque la corrige."""
-        from pathlib import Path
+        from tests.codigo_del_arranque import codigo_del_arranque
 
-        raiz = Path(__file__).resolve().parent.parent.parent
-        main = (raiz / "app" / "main.py").read_text(encoding="utf-8")
+        main = codigo_del_arranque()
         assert 'if "3047" in (existe.argumento or "")' in main
         assert "gold_actualizadas" in main

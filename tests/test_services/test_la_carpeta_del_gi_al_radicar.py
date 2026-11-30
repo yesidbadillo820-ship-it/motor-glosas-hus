@@ -440,7 +440,9 @@ class TestLaRuta:
 
 class TestLaBandeja:
     def test_marcar_radicada_pide_el_gi_y_lo_que_se_radico(self):
-        bloque = BANDEJA[BANDEJA.index("function marcarRadicada(") :][:4000]
+        # 27-11-2026: la función creció (el canal y el robot): se mira entera.
+        i = BANDEJA.index("function marcarRadicada(")
+        bloque = BANDEJA[i : BANDEJA.index("\n  }\n", i)]
         assert "camposDelGI()" in bloque
         assert "armarCarpetaDelGI(f, gi)" in bloque
         campos = BANDEJA[BANDEJA.index("function camposDelGI(") :][:1500]

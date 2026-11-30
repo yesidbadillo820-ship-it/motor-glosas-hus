@@ -215,7 +215,7 @@ def decodificar(crudo: bytes) -> str:
         try:
             return crudo.decode(cod)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se lee sin lo que no se entiende
     return crudo.decode("utf-8", errors="replace")
 
 

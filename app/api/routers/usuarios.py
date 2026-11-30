@@ -247,7 +247,7 @@ def configurar_vacaciones_propias(
                 registro_id=current_user.id,
             )
         except Exception:
-            pass
+            pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
         return {"ok": True, "vacaciones": None}
 
     # 12-11-2026: las reglas están en `cuentas.vacaciones_en_regla` (quien
@@ -284,7 +284,7 @@ def configurar_vacaciones_propias(
             valor_nuevo=f"{desde.date()} -> {hasta.date()} (delega: {delega or 'ninguno'})",
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
     return {
         "ok": True,
         "vacaciones": {
@@ -419,7 +419,7 @@ def obtener_link_rustdesk(
             detalle=f"a {user.email} (rid={rid})",
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     return {
         "ok": True,

@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
     except Exception:
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue como está: solo cambia cómo se ven las tildes
 
     if args.piloto and args.arreglar:
         print("Escoja una: --piloto (una glosa) o --arreglar (todas). No se cambió nada.")

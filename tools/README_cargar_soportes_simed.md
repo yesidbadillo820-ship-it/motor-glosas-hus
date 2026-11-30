@@ -339,6 +339,32 @@ el portal de la Armada tiene alguna pantalla distinta, el robot para y deja en
 `debug_screenshots\` el pantallazo y la lista de campos, que es lo que hace
 falta para ajustarlo.
 
+**El piloto del 26-11-2026.** El robot entró, encontró la HUS551353, escribió la
+nota 338135 en «Nota Credito Conciliacion» y la guardó. El botón verde contestó
+«pendiente por cargar soportes obligatorios correspondientes a la NC. CUV, NC,
+XML»: no subió ningún soporte.
+
+- La Armada todavía tiene la página de antes de «Facturas Conciliadas», la de un
+  solo campo. El SIMED del Dispensario la cambió por la tabla el 09-11.
+- En esa página el robot metía los tres soportes en la ventanita y confirmaba
+  sin pulsar «Iniciar subida», así que los tres se quedaban en cola. Antes
+  esperaba 25 s el nombre «NC_338135_», que las carpetas con el NCDGH no
+  traen.
+- Ahora la página de un solo campo sube igual que la tabla:
+  - pulsa «Iniciar subida» y espera los tres «Activo»;
+  - al confirmar, mira si sale el «RESULTADO DE ERRORES». Si sale, para con
+    `SOPORTE_RECHAZADO`.
+
+Queda una duda que solo contesta el portal: en esa página, ¿basta el número solo
+(338135), como en las actas 858 y 869 del SIMED, o va el completo (NCDGH338135),
+como en la tabla y en la respuesta de glosa? El robot escribe el número solo.
+Si al subir el CUV el portal dice que el número «no corresponde con el
+reportado ante el Ministerio», hay que cambiarlo.
+
+**El aviso de la clave.** Si falta uno de los dos datos, el robot dice cuál: el
+usuario o la clave. El 26-11 decía «No encontré guardados el usuario y la
+clave» con la clave guardada, y parecía que no la iba a usar.
+
 ## 7) Soportes y evidencia de cada decisión
 
 | Decisión de diseño | Por qué — caso real que la motivó |

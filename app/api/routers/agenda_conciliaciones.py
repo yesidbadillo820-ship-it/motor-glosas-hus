@@ -157,7 +157,7 @@ def _auditar(
             detalle=detalle[:500],
         )
     except Exception:  # noqa: BLE001 — la auditoría nunca tumba la respuesta
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
 
 def _quien(usuario: UsuarioRecord) -> str:

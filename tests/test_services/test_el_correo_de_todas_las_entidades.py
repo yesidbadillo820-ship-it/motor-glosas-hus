@@ -1,0 +1,306 @@
+"""El correo de la respuesta, para todas las entidades que se contestan por correo
+(27-11-2026).
+
+Yesid, 27-11-2026: «pero es que la idea es que todas queden como hicimos proteger que
+desde hay mismo el boton de marcar radicada se envie la respuesta sin entrar a otros
+lados», y «no solo fomag quiere que todas las entidades quden como proteger».
+
+Hasta hoy, el motor solo armaba el correo de FAMISANAR (la plantilla
+`app/data/correo_de_respuesta_de_glosas.json`, confirmada con el correo del 06-11). Las
+demás entidades que la ficha de Cartera tiene «por correo» salían con «Por correo» y
+nada más. Ahora:
+1. el correo se arma con las direcciones de su ficha (`origen` «FICHA»), con el texto
+   general, y nunca con una dirección que la ficha no tenga;
+2. PROTEGER no: se contesta en GENESIS (P-252). SALUD TOTAL tampoco: su ficha dice
+   FileZilla y su instructivo, un envío con tres carpetas (P-218);
+3. la ventana deja desmarcar direcciones, y el envío de verdad de un correo armado con
+   la ficha pide que la persona diga que las revisó;
+4. la ventana dice por dónde se contesta cada entidad cuando el motor no lo envía solo.
+
+Se prueba contra el servidor de correo falso de `tests/correo_falso.py`: nada sale del
+equipo. Las glosas son inventadas; las direcciones son las de la ficha versionada
+(`tools/suite_cartera_hus/config/entidades.json`), leída sin claves (`_ficha`).
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from app.models.schemas import CanalDeLaVentanaOut
+from app.services import envio_de_la_respuesta as er
+from app.services import radicacion_entidades as R
+from app.services.bandeja_glosas import canal_para_la_ventana, correo_de_la_glosa
+from app.services.radicacion_entidades import correo_de_respuesta
+from tests.test_services import test_el_motor_envia_la_respuesta as _envio
+from tests.test_services.test_el_motor_envia_la_respuesta import (
+    GI,
+    USUARIO,
+    _enviar,
+    _nueva_glosa,
+    _partes,
+)
+
+# Las mismas de las pruebas del envío: la base, el cliente y el servidor de correo falso.
+db = _envio.db
+client = _envio.client
+correo = _envio.correo
+
+SANITAS = ["glosas@colsanitas.com", "glosascuentasmedicas@colsanitas.com"]
+_RE_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _sanitas(db, **kw):
+    datos = dict(eps="SANITAS EPS", tercero_nombre="EPS SANITAS S.A.S.", tercero_nit="800251440-6")
+    datos.update(kw)
+    return _nueva_glosa(db, **datos)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  1 · El correo sale de la ficha de Cartera
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestElCorreoDeLaFicha:
+    def test_sanitas_con_las_direcciones_de_su_ficha(self):
+        cr = correo_de_respuesta(["SANITAS EPS"], ["800251440-6"])
+        assert cr["origen"] == "FICHA" and cr["por_confirmar"] is True
+        assert cr["para"] == SANITAS
+        assert cr["entidad"] == "SANITAS S.A.S"
+        assert cr["asunto"] == "RESPUESTA GLOSA SANITAS S.A.S {gi}"
+        assert cr["texto"].startswith("Cordial saludo,\n\nSeñores SANITAS S.A.S,\n\n")
+        assert "a las glosas de {facturas} ({gi})" in cr["texto"]
+        assert "Valor glosado: {glosado}. Valor aceptado: {aceptado}." in cr["texto"]
+        assert "ficha de entidades de Cartera" in cr["fuente"]
+
+    def test_el_texto_solo_usa_los_datos_del_molde_de_la_pantalla(self):
+        """`V2.correoConLosDatos` llena {gi}, {facturas}, {glosado} y {aceptado}: otro
+        dato quedaría escrito tal cual en el correo."""
+        cr = correo_de_respuesta(["SANITAS EPS"], ["800251440-6"])
+        assert set(re.findall(r"\{(\w+)\}", cr["asunto"] + cr["texto"])) <= {
+            "gi",
+            "facturas",
+            "glosado",
+            "aceptado",
+        }
+        lleno = er.con_los_datos(cr["texto"], GI, "HUS0000999901", 523009, 0)
+        assert "{" not in lleno and "$ 523.009" in lleno and GI in lleno
+
+    def test_famisanar_sigue_con_su_plantilla(self):
+        cr = correo_de_respuesta(["FAMISANAR EPS"], ["830003564-7"])
+        assert cr["origen"] == "PLANTILLA" and cr["por_confirmar"] is False
+        assert cr["asunto"] == "NOTIFICACION RESPUESTA GLOSA INICIAL FAMISANAR {gi}"
+
+    @pytest.mark.parametrize(
+        "nombres,nits",
+        [
+            (["PROTEGER EPS"], ["901543211"]),  # se contesta en GENESIS (P-252)
+            (["SALUD TOTAL EPS"], ["800130907"]),  # FileZilla y tres carpetas (P-218)
+            (["FOMAG"], []),  # su robot (G-59)
+            (["COOSALUD EPS"], []),
+            (["NUEVA EPS"], ["900156264"]),  # la radica una persona
+            (["SEGUROS DEL ESTADO"], []),  # su portal
+        ],
+        ids=["proteger", "salud_total", "fomag", "coosalud", "nueva_eps", "seguros_del_estado"],
+    )
+    def test_las_que_no_se_contestan_por_correo_no_lo_traen(self, nombres, nits):
+        assert correo_de_respuesta(nombres, nits) is None
+
+    def test_una_aseguradora_nunca_por_el_motor_aunque_su_ficha_diga_correo(self, monkeypatch):
+        """PRI-28 (Yesid, 26-11-2026): «hay glosas que son de arl osea aseguradoras esas
+        vamos analizarlas desde aca y damos respuesta desde aca ya qque esas no se van a
+        mandar por el motor». Hoy ninguna aseguradora de la ficha dice «por correo»; si una
+        llega a decirlo, el motor igual no le arma el correo."""
+        ficha = {
+            "fila": {
+                "nombre": "SEGUROS DE VIDA SURAMERICANA S.A.",
+                "nit": "890903790",
+                "medio": "CORREO",
+                "correo": "glosas@aseguradora-de-prueba.com",
+                "direccion": "",
+                "_propias": {"SURAMERICANA"},
+            },
+            "por_confirmar": False,
+            "candidatas": [],
+            "motivo": "",
+            "nota": "",
+        }
+        monkeypatch.setattr(R, "buscar_ficha", lambda *a, **k: ficha)
+        assert correo_de_respuesta(["SEGUROS DE VIDA SURAMERICANA S.A. ARL"], ["890903790"]) is None
+        # Una EPS con la misma ficha sí lo trae: el seguro es solo para las aseguradoras.
+        ficha["fila"] = {**ficha["fila"], "nombre": "SANITAS EPS", "_propias": {"SANITAS"}}
+        cr = correo_de_respuesta(["SANITAS EPS"], ["890903790"])
+        assert cr is not None and cr["origen"] == "FICHA"
+
+    def test_con_duda_de_cual_entidad_es_no_se_le_escribe_a_nadie(self):
+        """El NIT de SANITAS con otro nombre: la ficha queda «por confirmar»."""
+        assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], ["800251440"]) is None
+
+    def test_ninguna_direccion_es_inventada(self):
+        """Cada entidad de la ficha que dice «por correo» sale con el correo, salvo las
+        de arriba; y cada dirección está escrita en su ficha."""
+        armadas = []
+        for fila in R._ficha():
+            if "CORREO" not in fila["medio"]:
+                continue
+            cr = correo_de_respuesta([fila["nombre"]], [fila["nit"]] if fila["nit"] else [])
+            if cr is None or cr["origen"] != "FICHA":
+                continue
+            armadas.append(fila["nombre"])
+            escritas = {
+                m.lower().rstrip(".")
+                for m in _RE_CORREO.findall(fila["correo"] + "\n" + fila["direccion"])
+            }
+            assert cr["para"] and set(cr["para"]) <= escritas, fila["nombre"]
+        assert len(armadas) >= 8, armadas
+        assert not any("CAJACOPI" in n or "FILEZILLA" in n.upper() for n in armadas), armadas
+
+    def test_la_ventana_lo_trae_con_el_origen(self, db):
+        g = _sanitas(db)
+        cr = correo_de_la_glosa(g, db)
+        assert cr["origen"] == "FICHA" and cr["para"] == SANITAS
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  2 · Solo a las direcciones marcadas
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestAQuienes:
+    CR = {"entidad": "SANITAS S.A.S", "para": SANITAS}
+
+    def test_sin_eleccion_van_todas(self):
+        assert er.a_quienes(self.CR, None) == SANITAS
+
+    def test_solo_las_marcadas_y_en_el_orden_de_la_ficha(self):
+        assert er.a_quienes(self.CR, [SANITAS[1].upper()]) == [SANITAS[1]]
+        assert er.a_quienes(self.CR, list(reversed(SANITAS))) == SANITAS
+
+    def test_una_que_no_es_de_la_ficha_no_pasa(self):
+        with pytest.raises(er.NoSeEnvia) as e:
+            er.a_quienes(self.CR, [SANITAS[0], "alguien@otro.com"])
+        assert e.value.motivo == "DIRECCION_AJENA" and "alguien@otro.com" in e.value.mensaje
+
+    def test_sin_ninguna_marcada_no_pasa(self):
+        with pytest.raises(er.NoSeEnvia) as e:
+            er.a_quienes(self.CR, [])
+        assert e.value.motivo == "SIN_DESTINATARIOS"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  3 · El envío, por la ruta de la ventana y por la del paquete
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestElEnvio:
+    def test_sin_confirmar_las_direcciones_no_sale(self, client, db, correo):
+        g = _sanitas(db)
+        r = _enviar(client, g.id)
+        assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        assert correo.recibidos == []
+        db.refresh(g)
+        assert g.workflow_state == "RESPONDIDA"
+
+    def test_confirmadas_sale_solo_a_las_marcadas_y_queda_radicada(self, client, db, correo):
+        g = _sanitas(db)
+        r = _enviar(client, g.id, para=[SANITAS[1]], confirmo_direcciones=True)
+        assert r.status_code == 200, r.text
+        assert [x["para"] for x in correo.recibidos] == [[SANITAS[1]]]
+        m, texto, nombre, _ = _partes(correo.recibidos[0]["datos"])
+        assert m["Subject"] == "RESPUESTA GLOSA SANITAS S.A.S " + GI
+        assert "Señores SANITAS S.A.S," in texto and nombre == f"{g.factura}.pdf"
+        db.refresh(g)
+        assert g.workflow_state == "RADICADA_EN_EPS" and g.numero_radicado == GI
+
+    def test_la_prueba_no_pide_confirmar_y_nombra_solo_las_marcadas(self, client, db, correo):
+        g = _sanitas(db)
+        r = _enviar(client, g.id, prueba=True, para=[SANITAS[0]])
+        assert r.status_code == 200, r.text
+        assert [x["para"] for x in correo.recibidos] == [[USUARIO]]
+        _, texto, _, _ = _partes(correo.recibidos[0]["datos"])
+        assert SANITAS[0] in texto and SANITAS[1] not in texto
+
+    def test_una_direccion_ajena_no_sale(self, client, db, correo):
+        g = _sanitas(db)
+        r = _enviar(client, g.id, para=["alguien@otro.com"], confirmo_direcciones=True)
+        assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCION_AJENA"
+        assert correo.recibidos == []
+
+    def test_famisanar_no_pide_confirmar(self, client, db, correo):
+        g = _nueva_glosa(db)
+        assert _enviar(client, g.id).status_code == 200
+        assert len(correo.recibidos) == 1
+
+    def test_el_paquete_tambien_pide_confirmar_y_respeta_las_marcadas(self, client, db, correo):
+        a = _sanitas(db, factura="HUS0000999911")
+        b = _sanitas(db, factura="HUS0000999912")
+        cuerpo = {"glosa_ids": [a.id, b.id], "consecutivo": GI}
+        r = client.post("/radicacion/entidades/enviar-correo", json=cuerpo)
+        assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        r = client.post(
+            "/radicacion/entidades/enviar-correo",
+            json={**cuerpo, "para": [SANITAS[0]], "confirmo_direcciones": True},
+        )
+        assert r.status_code == 200, r.text
+        assert [x["para"] for x in correo.recibidos] == [[SANITAS[0]]]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  4 · La ventana dice el canal de cada entidad
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestElCanalEnLaVentana:
+    def _canal(self, db, **kw):
+        g = _nueva_glosa(db, **kw)
+        canal = canal_para_la_ventana(db, g, correo_de_la_glosa(g, db))
+        CanalDeLaVentanaOut(**canal)  # el modelo de la ficha lo acepta tal cual
+        return canal
+
+    def test_proteger_se_contesta_en_genesis(self, db):
+        c = self._canal(
+            db, eps="PROTEGER EPS", tercero_nombre="PROTEGER EPS", tercero_nit="901543211"
+        )
+        assert c["modo"] == "PORTAL" and c["portal"] == "GENESIS"
+        assert c["direccion"] == "https://genesis.protegereps.com"
+        assert "GENESIS" in c["texto"] and "falta conectarlo" in c["texto"]
+
+    def test_salud_total_dice_que_va_por_ftp(self, db):
+        c = self._canal(
+            db, eps="SALUD TOTAL EPS", tercero_nombre="SALUD TOTAL", tercero_nit="800130907"
+        )
+        assert c["modo"] == "CORREO" and "FTP" in c["texto"]
+
+    def test_un_portal_sin_robot(self, db):
+        c = self._canal(
+            db,
+            eps="SEGUROS DEL ESTADO S.A.",
+            tercero_nombre="SEGUROS DEL ESTADO S.A.",
+            tercero_nit=None,
+        )
+        assert c["modo"] == "PORTAL" and "todavía no tiene su robot" in c["texto"]
+
+    def test_la_que_radica_una_persona(self, db):
+        c = self._canal(
+            db, eps="NUEVA EPS", tercero_nombre="NUEVA EPS S.A.", tercero_nit="900156264"
+        )
+        assert c["modo"] == "PERSONA" and "captcha" in c["texto"]
+
+    def test_coosalud_su_robot_cierra_lo_del_paquete(self, db):
+        c = self._canal(
+            db, eps="COOSALUD EPS", tercero_nombre="COOSALUD EPS S.A.", tercero_nit=None
+        )
+        assert c["modo"] == "ROBOT" and c["robot"] is None and "en paquete" in c["texto"]
+
+    def test_por_correo_con_el_correo_armado_no_dice_mas(self, db):
+        c = self._canal(
+            db, eps="SANITAS EPS", tercero_nombre="EPS SANITAS S.A.S.", tercero_nit="800251440-6"
+        )
+        assert c["modo"] == "CORREO" and c["texto"] == ""
+
+    def test_la_que_la_ficha_no_conoce(self, db):
+        c = self._canal(
+            db, eps="ENTIDAD INVENTADA DE PRUEBA SAS", tercero_nombre=None, tercero_nit=None
+        )
+        assert c["modo"] == "SIN_DEFINIR" and "no dice por dónde" in c["texto"]

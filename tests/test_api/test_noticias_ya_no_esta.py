@@ -39,7 +39,9 @@ class TestNoQuedaNadaEnElBackend:
             assert not (RAIZ / ruta).exists(), f"{ruta} sigue ahí"
 
     def test_el_motor_no_lo_arranca_ni_lo_importa(self):
-        fuente = (RAIZ / "app" / "main.py").read_text(encoding="utf-8")
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        fuente = codigo_del_arranque()
         assert "noticias" not in fuente.lower()
 
     def test_no_queda_el_modelo_de_la_tabla(self):

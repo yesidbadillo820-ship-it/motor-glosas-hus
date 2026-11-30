@@ -99,6 +99,10 @@ class TestElCodigoSinFuente:
             ("LA FACTURA CUMPLE 1438 VECES", "", []),
             ("EL CÓDIGO 12 DE LA LISTA", "", []),
             ("A LA TARIFA SOAT VIGENTE EN 2026", "", []),
+            # 27-11-2026 (la recalificación del PC): el año pegado a «SOAT» no es un
+            # código. Un SOAT tiene 5 cifras: el 20201 sí lo es.
+            ("CON EL MANUAL TARIFARIO SOAT 2026.", "", []),
+            ("CON EL MANUAL TARIFARIO SOAT 2026 AL CÓDIGO SOAT 20201", "", ["20201"]),
         ],
         ids=[
             "cum_con_otro_control",
@@ -110,6 +114,8 @@ class TestElCodigoSinFuente:
             "cumple_no_es_cum",
             "pocos_digitos",
             "soat_vigente",
+            "soat_del_anio",
+            "el_anio_y_un_soat",
         ],
     )
     def test_que_cuenta_como_codigo(self, frase, fuente, sin_fuente):
@@ -138,6 +144,23 @@ class TestElCodigoQueLeAtribuyeALaEntidad:
     )
     def test_cuando_no_se_le_atribuye_o_la_glosa_lo_trae(self, escrito):
         assert F.codigos_que_le_atribuye(escrito, GLOSA_TA) == []
+
+    def test_el_anio_del_manual_no_es_un_codigo_de_la_entidad(self):
+        """27-11-2026: la recalificación del PC dio NO LISTO a escritos que decían «LA
+        ENTIDAD LIQUIDÓ CON EL MANUAL TARIFARIO SOAT 2026». El 2026 es el año."""
+        escrito = "LA ENTIDAD LIQUIDÓ CON EL MANUAL TARIFARIO SOAT 2026 SIN CONTRATO."
+        assert F.codigos_que_le_atribuye(escrito, GLOSA_TA) == []
+
+    @pytest.mark.parametrize(
+        "escrito,codigos",
+        [
+            ("LA EPS APLICÓ EL CÓDIGO SOAT 39143 SIN FUNDAMENTO.", ["39143"]),
+            ("LA EPS LIQUIDÓ CON EL MANUAL SOAT 2026 AL CÓDIGO SOAT 20201.", ["20201"]),
+        ],
+        ids=["el_39143", "el_anio_no_tapa_el_20201"],
+    )
+    def test_el_codigo_de_verdad_sigue_frenando(self, escrito, codigos):
+        assert F.codigos_que_le_atribuye(escrito, GLOSA_TA) == codigos
 
 
 # ═══════════════════════════════════════════════════════════════════════

@@ -242,6 +242,27 @@ class TestWorkflowSinBypass:
         assert r.status_code == 200
         assert r.json()["reabiertas"] == 1
 
+    def test_si_la_auditoria_no_queda_lo_dice(self, cliente, db_session, monkeypatch, caplog):
+        """28-11-2026: si «Auditoría» no podía registrar la reapertura, se callaba. Las
+        glosas quedaban reabiertas sin saber quién ni por qué, y nadie se enteraba."""
+        from app.repositories.audit_repository import AuditRepository
+
+        def _falla(*a, **k):
+            raise RuntimeError("la base de auditoría no respondió")
+
+        monkeypatch.setattr(AuditRepository, "registrar", _falla)
+        caplog.set_level("WARNING")
+        _glosa(db_session, estado="RESPONDIDA", workflow_state="RESPONDIDA")
+        gid = db_session.query(GlosaRecord).first().id
+        cliente.estado["usuario"] = _usuario(rol=ROL_COORDINADOR)
+        r = cliente.post(
+            "/workflow/reabrir-para-corregir",
+            json={"glosa_ids": [gid], "motivo": "El dictamen citaba un contrato vencido"},
+        )
+        assert r.status_code == 200 and r.json()["reabiertas"] == 1
+        assert "[AUDITORIA] Se reabrieron 1 glosa(s), pero no quedó el registro" in caplog.text
+        assert "la base de auditoría no respondió" in caplog.text
+
 
 class TestMotivoDeReaperturaQuedaEnAuditoria:
     """Reabrir una glosa ya respondida rehace trabajo cerrado.

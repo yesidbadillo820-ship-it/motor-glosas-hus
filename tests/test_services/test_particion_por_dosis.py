@@ -13,8 +13,14 @@ después recomendó defender el 100 % con RE9901. Sabía el dato y no supo qué
 hacer con él.
 
   $1.980.000 ÷ 18 dosis        = $110.000 por dosis
-  15 probadas  × 110.000       = $1.650.000  →  se objetan
-   3 sin registro × 110.000    =   $330.000  →  se aceptan
+  15 probadas  × 110.000       = $1.650.000
+   3 sin registro × 110.000    =   $330.000
+
+Hasta el 26-11-2026 las tres sin registro se aceptaban, con RE9801. Desde MG-25 y
+P-251 (Yesid: «el motor nunca va aceptar nada») el escrito dice cuántas prueban los
+soportes, que el hospital verificará las restantes en el registro de administración
+y que lo pondrá a disposición de la entidad en la mesa de conciliación. La cuenta en
+plata la ve el auditor en el aviso «LO DECIDE EL AUDITOR».
 """
 
 import io
@@ -55,24 +61,45 @@ class TestLaAritmeticaDelCaso:
 
     def test_la_particion_en_plata(self):
         p = self._p()
-        assert p["valor_defender"] == 1650000
-        assert p["valor_aceptar"] == 330000
+        assert p["valor_probado"] == 1650000
+        assert p["valor_sin_registro"] == 330000
 
     def test_las_dos_partes_suman_lo_objetado(self):
-        """Si no suman, el hospital regala o reclama de más."""
+        """Si no suman, la cuenta del aviso no cuadra con lo objetado."""
         p = self._p()
-        assert p["valor_defender"] + p["valor_aceptar"] == 1980000
+        assert p["valor_probado"] + p["valor_sin_registro"] == 1980000
 
-    def test_el_parrafo_trae_los_numeros(self):
+    def test_el_parrafo_trae_las_dosis(self):
         p = self._p()["parrafo"]
-        for dato in ("15 DOSIS", "18 DOSIS", "$1.650.000", "$330.000", "$110.000"):
+        for dato in ("15 DOSIS", "18 DOSIS", "3 DOSIS RESTANTES"):
             assert dato in p, dato
+
+    def test_el_parrafo_no_acepta_nada(self):
+        """26-11-2026 (MG-25, P-251): verificar y llevar a la mesa de conciliación."""
+        p = self._p()["parrafo"]
+        assert (
+            "EL HOSPITAL VERIFICARÁ EN EL REGISTRO DE ADMINISTRACIÓN LAS 3 DOSIS RESTANTES Y LO "
+            "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN."
+        ) in p
+        assert "ACEPTA" not in p and "RECONOCE" not in p and "$" not in p
+        assert not glosa_service.escrito_que_acepta(p)
 
     def test_el_parrafo_desmiente_la_premisa_de_la_entidad(self):
         assert "ES CONTRARIA A LO QUE ACREDITAN LOS SOPORTES" in self._p()["parrafo"]
 
-    def test_muestra_la_cuenta_para_que_se_pueda_verificar(self):
-        assert "÷ 18 DOSIS" in self._p()["parrafo"]
+    def test_el_aviso_del_auditor_muestra_la_cuenta(self):
+        """La cuenta en plata va en el aviso, no en el papel que se radica."""
+        from app.utils.html_a_texto import quitar_cuadros_de_trabajo
+
+        aviso = glosa_service.recuadro_dosis_por_verificar(self._p())
+        assert "LOS SOPORTES PRUEBAN 15 DE LAS 18 DOSIS FACTURADAS: LO DECIDE EL AUDITOR" in aviso
+        assert "$330.000" in aviso and "$110.000 cada una" in aviso
+        assert "desde el motor no se acepta nada (MG-25)" in aviso
+        assert quitar_cuadros_de_trabajo("<p>ESCRITO.</p>" + aviso).strip() == "<p>ESCRITO.</p>"
+
+    def test_el_aviso_no_frena_el_escrito(self):
+        aviso = glosa_service.recuadro_dosis_por_verificar(self._p())
+        assert glosa_service._bloqueos_para_radicar(aviso) == []
 
 
 class TestCuandoNoHayParticionQueHacer:
@@ -101,13 +128,23 @@ class TestCuandoNoHayParticionQueHacer:
         assert _particion_por_dosis(GLOSA, "", 100.0) is None
 
 
-class TestElMotorFuerzaLaAceptacionParcial:
+class TestElMotorYaNoAceptaLasDosisSinRegistro:
+    """Hasta el 26-11-2026 la partición ponía RE9801 y aceptaba las dosis sin
+    registro (`ACEPTAR_PARCIAL`). Desde MG-25 no pone plata ni cambia el código."""
+
     MOTOR = io.open("app/services/glosa_service.py", encoding="utf-8").read()
 
-    def test_cambia_el_codigo_de_respuesta_a_parcial(self):
-        assert (
-            'cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"' in self.MOTOR
-        )
+    def _bloque(self) -> str:
+        ini = self.MOTOR.index("_part = _particion_por_dosis(")
+        return self.MOTOR[ini : self.MOTOR.index("[PARTICION-DOSIS] no aplicada", ini)]
+
+    def test_no_cambia_el_codigo_ni_acepta(self):
+        bloque = self._bloque()
+        # Entre comillas: el código, no los comentarios que cuentan cómo era.
+        assert '"RE9801"' not in bloque
+        assert '"ACEPTAR_PARCIAL"' not in bloque
+        assert 'accion_ia = "REVISAR"' in bloque
+        assert "valor_aceptar_ia = 0.0" in bloque
 
     def test_lo_hace_despues_del_refinamiento(self):
         """Antes del refinamiento, el pase de la IA se lo llevaría por delante."""
@@ -116,10 +153,10 @@ class TestElMotorFuerzaLaAceptacionParcial:
         assert i_ref < i_part
 
     def test_no_se_duplica_si_ya_estaba(self):
-        assert '"ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()' in self.MOTOR
+        assert "MARCA_DEL_PARRAFO_DE_DOSIS not in arg_ia.upper()" in self._bloque()
 
     def test_el_gestor_ve_la_cuenta(self):
-        assert "La respuesta no podía ser " in self.MOTOR
+        assert "recuadro_dosis_por_verificar(_dosis_por_ver)" in self.MOTOR
 
     def test_nunca_tumba_el_dictamen(self):
         assert "[PARTICION-DOSIS] no aplicada" in self.MOTOR
@@ -610,7 +647,7 @@ class TestLaParcialVerdaderaSigueParitiendo:
     def test_sigue_partiendo_15_de_18(self, arg: str):
         p = _particion_por_dosis(GLOSA, arg, 1980000.0)
         assert p is not None
-        assert (p["soportadas"], p["facturadas"], p["valor_aceptar"]) == (15, 18, 330000)
+        assert (p["soportadas"], p["facturadas"], p["valor_sin_registro"]) == (15, 18, 330000)
 
     @pytest.mark.parametrize("arg", [ARG, *PARCIAL_VERDADERA_DE_LA_UNDECIMA])
     def test_la_parcial_verdadera_no_queda_en_duda(self, arg: str):

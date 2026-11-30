@@ -1,0 +1,314 @@
+"""El escrito que cambió sin el análisis pasa por los frenos (P-256, 26-11-2026).
+
+El 26-11, en el TA0201 de la HUS0000577566 (FAMISANAR), el escrito tenía un solo dato
+malo. Hubo que corregirlo con «Refinar» y salió mal dos veces: la segunda, la IA
+reescribió el escrito entero, quitó el contrato y la vigencia y agregó que lo
+reconocido «no cuenta con fundamento». El escrito siguió LISTO. Yesid, ese mismo día:
+«ya vimos que el boton refinar empeora el escrito en vez de mejorarlo», y sobre las
+dos propuestas de P-256: «haga las dos».
+
+1. **«Corregir a mano»**: el gestor cambia el escrito él mismo, sin IA. El texto se
+   guarda tal cual lo escribió.
+2. **«Refinar» con frenos**: lo que devuelve la IA no queda LISTO sin pasar por los
+   frenos.
+
+Las dos usan esta revisión. No llama a la IA ni reescribe el texto: frena, no corrige
+(MP-13, Yesid, 28-10). Mira lo que se puede mirar con lo que la glosa tiene guardado
+(su texto, su código, lo aceptado, los soportes que se leyeron al analizar):
+
+- la revisión de citas contra el corpus de normas (`verificar_citas`);
+- el escrito que acepta sin «Valor aceptado» (MG-25);
+- el cobro doble y la diferencia de cantidades: el escrito que los niega sin el
+  registro, el que no trae la oración del hospital y el que ofrece reconocer el valor
+  (MG-01, P-186, P-251). Solo si el análisis puso el aviso del caso;
+- el código que el escrito le atribuye a la entidad, el documento que la glosa no pide
+  y el código que no sale de ninguna parte (MG-29);
+- la frase que la glosa le manda escribir a quien responde (P-202);
+- sin la fecha del servicio, el escrito que afirma el contrato o su tarifa (H07), y la
+  respuesta de tarifa sin una sola cifra. Estos dos los encontró la prueba en el
+  navegador del 26-11: el gestor quitaba la frase y el recuadro seguía ahí.
+
+Los recuadros de esos frenos son del escrito de antes: se quitan y se ponen los que
+salgan del escrito nuevo. Los demás avisos del dictamen se quedan como estaban. Si
+alguno es de un defecto del escrito que esta revisión no puede volver a mirar (porque
+necesita lo que el motor leyó al analizar), queda en `sin_revisar`: la pantalla lo
+dice, y si el gestor ya lo arregló, vuelve a analizar el concepto.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from typing import Optional
+
+logger = logging.getLogger(__name__)
+
+#: `veredicto_origen` de la glosa cuando el veredicto salió de esta revisión.
+ORIGEN_REFINAR = "REFINAR"
+ORIGEN_A_MANO = "A_MANO"
+
+# Las marcas de los avisos del caso que pone el análisis (los recuadros ámbar). Sin
+# ellos no se mira el cobro doble ni la diferencia: el caso no aplicaba (otra
+# causal, un texto fijo, una aceptación del auditor).
+_AVISO_COBRO_DOBLE = "COBRO DOBLE SEÑALADO"
+_AVISO_CANTIDADES = "DIFERENCIA DE CANTIDADES SEÑALADA"
+
+# La fila del plan de MG-29 (P-253) no se vuelve a mirar: necesita lo que el motor le
+# dio a la IA al analizar. Su recuadro se queda.
+
+
+@dataclass
+class Revision:
+    """Lo que salió de revisar el escrito cambiado."""
+
+    dictamen: str
+    motivos: list[str] = field(default_factory=list)  # defectos: NO LISTO
+    faltan: list[str] = field(default_factory=list)  # datos que faltan
+    sin_revisar: list[str] = field(default_factory=list)  # avisos del escrito de antes
+    # La revisión de citas del escrito nuevo. La pantalla la usa para el sello: con la
+    # del escrito de antes diría «validado» de citas que nadie revisó.
+    verificacion_citas: Optional[dict] = None
+
+    @property
+    def bloqueado(self) -> bool:
+        return bool(self.motivos)
+
+
+def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
+    from app.services import frenos_del_escrito as F
+    from app.services.glosa_service import (
+        TITULO_CONTRATO_SIN_FECHA,
+        TITULO_ESCRITO_QUE_ACEPTA,
+        TITULO_TARIFA_SIN_UNA_CIFRA,
+    )
+
+    return (
+        TITULO_ESCRITO_QUE_ACEPTA,
+        TITULO_CONTRATO_SIN_FECHA,
+        TITULO_TARIFA_SIN_UNA_CIFRA,
+        "NIEGA UN COBRO DOBLE SIN PRUEBA",
+        "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
+        "EL ESCRITO NO DICE QUE EL HOSPITAL VERIFICARÁ EL REGISTRO",
+        "EL ESCRITO NO DICE QUÉ HARÁ EL HOSPITAL SI SE CONFIRMA",
+        "EL ESCRITO COPIA UNA FRASE QUE LA GLOSA MANDA ESCRIBIR",
+        F.MARCA_CODIGO_DE_LA_ENTIDAD,
+        F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+        F.MARCA_DESCUENTO_DE_FOMAG,
+        F.MARCA_CODIGO_SIN_FUENTE,
+    )
+
+
+def _leyo_soportes(glosa) -> bool:
+    """¿El análisis leyó algún soporte? Lo guarda el veredicto (`SoportesCitados`).
+    Sin el dato, se toma que no: frenar de más es mejor que dejar pasar."""
+    try:
+        datos = json.loads(getattr(glosa, "veredicto_soportes", None) or "null")
+    except (TypeError, ValueError):
+        return False
+    return bool(isinstance(datos, dict) and int(datos.get("pdf_leidos") or 0) > 0)
+
+
+def _acepto_el_auditor(glosa) -> bool:
+    """Lo aceptado lo escribió el auditor (o la médica, en una CL): MG-25 no frena."""
+    try:
+        if float(getattr(glosa, "valor_aceptado", 0) or 0) > 0:
+            return True
+    except (TypeError, ValueError):
+        pass  # adorno: un valor aceptado que no es número no cuenta: se mira el estado
+    return str(getattr(glosa, "estado", "") or "").upper() in (
+        "ACEPTADA",
+        "PARCIALMENTE_ACEPTADA",
+    )
+
+
+def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) -> Revision:
+    """El dictamen con los frenos del escrito nuevo, y el veredicto que resulta.
+
+    `dictamen` ya trae el escrito nuevo (`cambiar_el_escrito`). `dictamen_anterior` es
+    el de antes del cambio: lo que el motor ya había escrito cuenta como fuente de los
+    códigos (MG-29), salvo que ese mismo escrito ya tuviera un código sin fuente.
+    """
+    from app.services import glosa_service as gs
+    from app.services.citation_verifier import verificar_citas
+    from app.services.dictamen_secciones import argumentacion_html
+    from app.services.frase_ordenada import frase_ordenada_que_copia
+    from app.services.marcas_de_bloqueo import MOTIVOS_QUE_SON_DATOS, separar_datos_y_defectos
+    from app.utils.html_a_texto import quitar_recuadros_con_marcas
+
+    texto_glosa = str(getattr(glosa, "texto_glosa_original", "") or "")
+    codigo = str(getattr(glosa, "codigo_glosa", "") or "")
+    anterior = dictamen_anterior if dictamen_anterior is not None else ""
+    up_anterior = anterior.upper()
+
+    from app.services import frenos_del_escrito as F
+
+    # El código sin fuente del escrito de antes se queda: sin el prompt y los soportes
+    # que leyó el análisis, no se puede saber si el escrito nuevo lo arregló.
+    sin_fuente_de_antes = F.MARCA_CODIGO_SIN_FUENTE in up_anterior
+    marcas = [
+        m
+        for m in _marcas_que_se_vuelven_a_mirar()
+        if not (m == F.MARCA_CODIGO_SIN_FUENTE and sin_fuente_de_antes)
+    ]
+    dictamen = quitar_recuadros_con_marcas(dictamen or "", marcas).rstrip()
+    argumento = argumentacion_html(dictamen) or gs._sin_la_voz_del_motor(dictamen or "")
+    up = dictamen.upper()
+    leyo_soportes = _leyo_soportes(glosa)
+    recuadros: list[str] = []
+
+    # MG-25: el escrito que acepta sin que el auditor haya aceptado nada.
+    if not _acepto_el_auditor(glosa):
+        acepta = gs.escrito_que_acepta(argumento)
+        if acepta:
+            recuadros.append(gs.recuadro_escrito_que_acepta(acepta))
+
+    # MG-01, P-186 y P-251: solo donde el análisis puso el aviso del caso.
+    if _AVISO_COBRO_DOBLE in up and not leyo_soportes:
+        if gs._niega_la_duplicidad(dictamen):
+            recuadros.append(gs.recuadro_niega_el_cobro_doble(texto_glosa))
+        elif gs._sin_la_formula_del_auditor(dictamen):
+            recuadros.append(
+                gs._aviso_sin_la_formula(
+                    "un cobro doble", gs.oracion_de_la_formula(texto_glosa, codigo)
+                )
+            )
+    if _AVISO_CANTIDADES in up and not leyo_soportes:
+        niega = gs.causales_que_niegan_la_diferencia(
+            dictamen,
+            texto_glosa=texto_glosa,
+            codigos=[codigo],
+            codigo_principal=codigo,
+            texto_del_principal=texto_glosa,
+        )
+        if niega:
+            recuadros.append(gs.recuadro_niega_la_diferencia())
+        elif gs._sin_la_formula_del_auditor(dictamen):
+            recuadros.append(
+                gs._aviso_sin_la_formula(
+                    "una diferencia de cantidades", gs.oracion_de_la_formula(texto_glosa, codigo)
+                )
+            )
+
+    # P-202: la frase que la glosa le manda escribir.
+    frase = frase_ordenada_que_copia(argumento, texto_glosa)
+    if frase:
+        recuadros.append(gs.recuadro_frase_ordenada(frase))
+
+    # H07 (14-10-2026): sin la fecha del servicio, el escrito no afirma el contrato ni
+    # su tarifa. Que faltaba la fecha lo dice el dictamen de antes: su recuadro, o el
+    # panel «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)». Lo encontró la prueba en el
+    # navegador (26-11): el gestor quitaba la frase y el recuadro seguía, con la frase
+    # del escrito de antes.
+    from app.services.contrato_sin_fecha import afirmaciones_del_contrato
+    from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA
+
+    if gs.TITULO_CONTRATO_SIN_FECHA in up_anterior or CONTRATO_SIN_FECHA in up_anterior:
+        frases = afirmaciones_del_contrato(
+            gs._todo_el_escrito(dictamen), eps=str(getattr(glosa, "eps", "") or "")
+        )
+        if frases:
+            recuadros.append(gs.recuadro_contrato_sin_fecha(frases))
+
+    # 15-09-2026 (tanda 2): la respuesta de tarifa que no trae una sola cifra. Solo si
+    # el escrito de antes ya tenía ese recuadro, o si traía una cuenta y el nuevo la
+    # perdió: el texto fijo del «match perfecto» tiene una sola cifra y el freno lo
+    # leería «sin cuenta» (el análisis lo exceptúa con el tipo de glosa, que aquí no
+    # se tiene).
+    texto_de_antes = gs._solo_texto_argumento(anterior) or ""
+    if gs.TITULO_TARIFA_SIN_UNA_CIFRA in up_anterior or (
+        codigo.upper().startswith("TA") and gs._trae_una_cuenta(texto_de_antes)
+    ):
+        if gs._glosa_de_tarifa_sin_una_cifra(gs._solo_texto_argumento(dictamen) or "", codigo):
+            recuadros.append(gs.recuadro_tarifa_sin_una_cifra())
+
+    if recuadros:
+        dictamen = dictamen + "".join(recuadros)
+
+    # MG-29: los códigos y el documento. Las fuentes: la glosa, lo que la glosa tiene
+    # guardado del servicio y el dictamen de antes, que trae lo que el motor ya había
+    # escrito con lo que leyó al analizar. Así solo se frena el código que el cambio
+    # trajo de ninguna parte. El código sin fuente de antes ya quedó con su recuadro.
+    fuentes = "\n".join(
+        str(x or "")
+        for x in (
+            texto_glosa,
+            getattr(glosa, "cups_servicio", ""),
+            getattr(glosa, "servicio_descripcion", ""),
+            getattr(glosa, "concepto_glosa", ""),
+            anterior,
+        )
+    )
+    dictamen = gs._con_los_frenos_del_escrito(
+        dictamen,
+        texto_glosa=texto_glosa,
+        fuentes=fuentes,
+        codigo=codigo,
+        filas_del_plan=[],
+        correcciones=[],
+        eps=str(getattr(glosa, "eps", "") or ""),
+    )
+
+    # El veredicto, como lo saca el análisis: las marcas del dictamen y la revisión de
+    # citas contra el corpus de normas. El revisor lee el escrito del hospital, no los
+    # avisos del motor (`_sin_la_voz_del_motor`, como el análisis): un recuadro que cita
+    # entre comillas una frase del escrito salía como «cita literal falsa», un hallazgo
+    # GRAVE que nadie podía quitar (prueba en el navegador, 26-11).
+    try:
+        revision_citas = verificar_citas(
+            gs._sin_la_voz_del_motor(dictamen), eps=getattr(glosa, "eps", None)
+        )
+    except Exception as e:  # noqa: BLE001 — sin la revisión de citas, solo las marcas
+        logger.warning(f"[ESCRITO-CAMBIADO] revisión de citas no corrió: {e}")
+        revision_citas = None
+    motivos, faltan = separar_datos_y_defectos(gs._bloqueos_para_radicar(dictamen, revision_citas))
+
+    # Lo que queda del escrito de antes y esta revisión no puede volver a mirar.
+    up = dictamen.upper()
+    propias = {m.upper() for m in marcas}
+    sin_revisar: list[str] = []
+    for marca, motivo in gs._MARCAS_DE_BLOQUEO:
+        if (
+            marca in up
+            and marca.upper() not in propias
+            and motivo not in MOTIVOS_QUE_SON_DATOS
+            and motivo not in sin_revisar
+        ):
+            sin_revisar.append(motivo)
+    return Revision(
+        dictamen=dictamen,
+        motivos=motivos,
+        faltan=faltan,
+        sin_revisar=sin_revisar,
+        verificacion_citas=revision_citas if isinstance(revision_citas, dict) else None,
+    )
+
+
+def guardar_el_veredicto(glosa, revision: Revision, origen: str) -> None:
+    """Pone en la glosa el veredicto de la revisión, con la huella del escrito nuevo.
+
+    Así la Bandeja y la ficha dicen LISTO o NO LISTO del escrito que hay, y no «el
+    escrito cambió después de calificarlo». `veredicto_soportes` se queda: los
+    soportes que se leyeron son los mismos del análisis."""
+    from app.core.tz import ahora_utc
+    from app.services import veredicto_guardado as vg
+
+    glosa.veredicto_radicar = vg.NO_LISTO if revision.motivos else vg.LISTO
+    glosa.veredicto_motivos = json.dumps(list(revision.motivos)[:30], ensure_ascii=False)
+    glosa.veredicto_faltan = json.dumps(list(revision.faltan)[:30], ensure_ascii=False)
+    glosa.veredicto_en = ahora_utc()
+    glosa.veredicto_huella = vg.huella(revision.dictamen)
+    glosa.veredicto_origen = origen
+
+
+def lo_que_dice(revision: Revision) -> dict:
+    """Lo que la pantalla necesita para mostrar el veredicto nuevo."""
+    return {
+        "bloqueado_para_radicar": revision.bloqueado,
+        "motivos_bloqueo": list(revision.motivos),
+        "faltan_datos": list(revision.faltan),
+        "sin_revisar": list(revision.sin_revisar),
+        # Sin revisión de citas (no corrió), el sello no puede decir «validado».
+        "verificacion_citas": revision.verificacion_citas
+        or {"verificado": False, "issues": [], "total_citas": 0, "ok": 0},
+    }

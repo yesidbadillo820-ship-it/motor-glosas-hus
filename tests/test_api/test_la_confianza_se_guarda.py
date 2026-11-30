@@ -112,11 +112,9 @@ class TestElServidorSeActualizaSolo:
     def test_hay_migracion_para_la_base_que_ya_existe(self):
         """La base del hospital ya tiene 397 glosas: la columna hay que
         agregarla en caliente, no solo declararla en el modelo."""
-        import inspect
+        from tests.codigo_del_arranque import codigo_del_arranque
 
-        from app import main
-
-        fuente = inspect.getsource(main)
+        fuente = codigo_del_arranque()
         assert "ADD COLUMN confianza_score" in fuente, (
             "Sin migración, el servidor arranca contra una tabla sin la columna "
             "y todos los análisis fallan al guardar."

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
 from app.database import get_db
 from app.models.db import UsuarioRecord
+from app.models.schemas import CanalDeLaVentanaOut
 from app.repositories.audit_repository import AuditRepository
 from app.services import bandeja_glosas as svc
 
@@ -204,6 +205,22 @@ class PilotoOut(BaseModel):
     se_puede_liberar: bool = False
 
 
+class EnvioDelMotorOut(BaseModel):
+    """Si el motor puede enviar el correo él mismo desde el buzón del hospital
+    (P-258): `modo` «prueba» (solo al mismo buzón) o «real». Nunca la clave."""
+
+    configurado: bool = False
+    desde: Optional[str] = None
+    modo: str = "prueba"
+
+
+class ValoresDelCorreoOut(BaseModel):
+    """Lo glosado y lo aceptado que dice la carátula del PDF que se manda (26-11-2026)."""
+
+    glosado: float = 0
+    aceptado: float = 0
+
+
 class CorreoDeRespuestaOut(BaseModel):
     """Cómo se manda por correo la respuesta a esta entidad (P-160, 26-11-2026)."""
 
@@ -215,6 +232,14 @@ class CorreoDeRespuestaOut(BaseModel):
     texto: str
     adjuntos: Optional[str] = None
     fuente: Optional[str] = None
+    motor: Optional[EnvioDelMotorOut] = None
+    valores: Optional[ValoresDelCorreoOut] = None
+    #: 27-11-2026: «PLANTILLA» (app/data/correo_de_respuesta_de_glosas.json, confirmado
+    #: con un correo enviado) o «FICHA» (las direcciones de la ficha de Cartera, que la
+    #: ventana pide revisar antes de enviar).
+    origen: str = "PLANTILLA"
+    por_confirmar: bool = False
+    tambien_en_fisico: bool = False
 
 
 class FichaOut(BaseModel):
@@ -226,6 +251,9 @@ class FichaOut(BaseModel):
     veredicto: VeredictoOut
     piloto: Optional[PilotoOut] = None
     correo_de_respuesta: Optional[CorreoDeRespuestaOut] = None
+    #: 27-11-2026: por dónde se contesta la entidad, y el robot del portal si la radica
+    #: desde la ventana de «Marcar radicada».
+    canal: Optional[CanalDeLaVentanaOut] = None
 
 
 class SoporteOut(BaseModel):
@@ -289,7 +317,7 @@ def _auditar(
             ip=request.client.host if request.client else None,
         )
     except Exception:  # noqa: BLE001 — la auditoría nunca tumba la respuesta
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
 
 def _glosa(db: Session, glosa_id: int):
@@ -442,6 +470,30 @@ def ficha(
         return svc.ficha(db, current_user, glosa_id)
     except svc.GlosaNoEncontrada as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+class GiDelDiaOut(BaseModel):
+    """El GI con que el mismo usuario ya radicó hoy otra glosa de la misma entidad
+    (PN-87). Vacío si no hay."""
+
+    consecutivo: Optional[str] = None
+    factura: Optional[str] = None
+    entidad: Optional[str] = None
+
+
+@router.get("/{glosa_id:int}/gi-del-dia", response_model=GiDelDiaOut)
+def gi_del_dia(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """PN-87 (Yesid, 26-11-2026): «cuando son de la misma entidad y las respondo el
+    mismo dia les coloco el mismo GI». La ventana de «Marcar radicada» lo propone. Solo
+    mira lo que radicó quien pregunta: cada gestor saca su GI. La lógica vive en
+    `app/services/gi_del_dia.py`."""
+    from app.services.gi_del_dia import gi_del_dia_de_la_glosa
+
+    return gi_del_dia_de_la_glosa(db, _glosa(db, glosa_id), current_user) or GiDelDiaOut()
 
 
 @router.get("/{glosa_id:int}/soportes", response_model=SoportesOut)

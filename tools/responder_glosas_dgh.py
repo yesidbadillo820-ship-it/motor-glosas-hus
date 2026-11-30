@@ -59,6 +59,11 @@ try:
     )
 except Exception:  # pragma: no cover - sólo si se mueve el archivo
     leer_excel_respuestas = normalizar_factura = None  # type: ignore
+from _sin_confirmar import (  # noqa: E402  (lo que DGH no confirmó, A2 27-11-2026)
+    NO_CONFIRMADA,
+    aviso_radicacion,
+    resumen_sin_confirmar,
+)
 
 logger = logging.getLogger("responder_glosas_dgh")
 
@@ -97,7 +102,7 @@ def _pid_dg(nombre_exe: str = "DG.WinDG.exe") -> int | None:
                 if len(campos) >= 2 and campos[1].isdigit():
                     return int(campos[1])
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (devuelve None y main dice que DG no está abierto)
     return None
 
 
@@ -146,7 +151,7 @@ def _buscar(parent, *, auto_id=None, control_type=None, name=None, name_re=None,
             if parent.child_window(**crit).exists():
                 return parent.child_window(**crit)
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (reintenta hasta que venza el plazo)
         time.sleep(0.4)
     return None
 
@@ -342,7 +347,9 @@ def _responder_modal(hwnd, cod_respuesta: str, detalle: str, grabar: bool, dump_
         "aún no está automatizado: confirmá/imprimí a mano. Con --dump-al-fallar lo "
         "capturé para automatizarlo."
     )
-    return "GRABADO_SIN_DIALOGO"
+    # Antes era GRABADO_SIN_DIALOGO, que se lee como «grabado»: nadie leyó el
+    # diálogo, así que no está confirmado (A2, 27-11-2026).
+    return NO_CONFIRMADA
 
 
 def _iter_grids(win):
@@ -376,7 +383,7 @@ def _diag_grids(win) -> None:
                     timeout=0
                 )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo es el diagnóstico)
         logger.info(f"    diag grid #{i}: dataPresenter={tiene_dp} fila={tiene_fila}")
     logger.info(f"    diag: {n} grilla(s) gcConceptosObjecion visibles en el árbol de DG")
 
@@ -398,7 +405,7 @@ def _grid_con_fila(win):
                 # Spec FRESCO: .exists() mutó los criterios de `datos` (ver _buscar).
                 return grid.child_window(auto_id="dataPresenter", found_index=0)
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (mira la grilla siguiente)
     return None
 
 
@@ -421,7 +428,7 @@ def _abrir_editor(win, dump_al_fallar: bool) -> str | None:
         win.set_focus()
         time.sleep(0.4)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (abajo se comprueba que el Editor abrió, y si no, se dice)
     tab_listado = _buscar(win, name_re="Listado de Tr.mite", control_type="TabItem", timeout=5)
     if tab_listado is not None:
         try:
@@ -430,7 +437,7 @@ def _abrir_editor(win, dump_al_fallar: bool) -> str | None:
             win.set_focus()  # re-asegurar foreground tras activar la pestaña
             time.sleep(0.3)
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (abajo se comprueba que el Editor abrió, y si no, se dice)
 
     # AGREGAR: 1º por click (auto_id único; fallback por nombre).
     agregar = _buscar(win, auto_id="BarButtonItemLinkbbiAgregar", control_type="Button", timeout=8)
@@ -446,7 +453,7 @@ def _abrir_editor(win, dump_al_fallar: bool) -> str | None:
     try:
         agregar.click_input()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (abajo se comprueba que el Editor abrió, y si no, se dice)
     tab_editor = _buscar(win, name_re="Editor de Tr.mite", control_type="TabItem", timeout=6)
     # Si el click no disparó (DG no estaba al frente / WPF ocupado), atajo Ctrl+N.
     if tab_editor is None:
@@ -456,7 +463,7 @@ def _abrir_editor(win, dump_al_fallar: bool) -> str | None:
             time.sleep(0.3)
             send_keys("^n")
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (abajo se comprueba que el Editor abrió, y si no, se dice)
         tab_editor = _buscar(win, name_re="Editor de Tr.mite", control_type="TabItem", timeout=8)
     if tab_editor is None:
         logger.error(
@@ -471,7 +478,7 @@ def _abrir_editor(win, dump_al_fallar: bool) -> str | None:
         tab_editor.click_input()
         time.sleep(0.6)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (abajo se comprueba que el Editor abrió, y si no, se dice)
     return None
 
 
@@ -490,7 +497,7 @@ def _cargar_factura(win, factura_larga: str, dump_al_fallar: bool) -> str | None
         win.set_focus()
         time.sleep(0.5)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (abajo se comprueba el foco, y si no, se dice)
     cons = _buscar(win, auto_id="ctrlConsecutivo", timeout=8)
     if cons is None:
         logger.error(
@@ -629,7 +636,15 @@ def procesar_factura(
         _calibrar_modal(hwnd)
         return "CALIBRACION"
     detalle = objeciones[0].get("detalle", "") if objeciones else ""
-    return _responder_modal(hwnd, cod_respuesta, detalle, grabar, dump_al_fallar)
+    estado = _responder_modal(hwnd, cod_respuesta, detalle, grabar, dump_al_fallar)
+    if estado == NO_CONFIRMADA:
+        aviso_radicacion(
+            logger,
+            factura_larga,
+            "leer el diálogo «Registro grabado» después de GRABAR",
+            "ese paso no está automatizado: confírmelo a mano en DGH",
+        )
+    return estado
 
 
 def main() -> int:
@@ -740,6 +755,7 @@ def main() -> int:
     logger.info("\nResumen:")
     for f, e in resultados:
         logger.info(f"  {f}: {e}")
+    resumen_sin_confirmar([{"factura": f, "estado": e} for f, e in resultados], logger)
     fallidas = [f for f, e in resultados if e.startswith("ERROR") or e == "NO_AUTOCARGA"]
     if fallidas:
         logger.error(f"{len(fallidas)} factura(s) con error; revisá el resumen (exit code 1).")

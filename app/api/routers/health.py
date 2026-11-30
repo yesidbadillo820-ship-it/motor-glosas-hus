@@ -125,8 +125,18 @@ def health_detail(
             "anthropic_configured": bool(cfg.anthropic_api_key),
             "groq_configured": bool(cfg.groq_api_key),
             "gemini_configured": bool(cfg.gemini_api_key),
+            # C3 (27-11-2026): si puede generar dictámenes, y los NOMBRES de las
+            # variables de IA que faltan. Nunca un valor. Inicio lo muestra.
+            **_estado_de_la_ia(),
         },
     }
+
+
+def _estado_de_la_ia() -> dict:
+    from app.services.proveedores_de_ia import estado_de_la_ia
+
+    est = estado_de_la_ia(cfg)
+    return {"puede_generar_dictamenes": est["puede_generar_dictamenes"], "faltan": est["faltan"]}
 
 
 @router.get("/mi-dia")

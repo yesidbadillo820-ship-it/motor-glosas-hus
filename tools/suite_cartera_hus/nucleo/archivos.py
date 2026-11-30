@@ -119,8 +119,13 @@ def extraer_zip_recursivo(ruta_zip, carpeta_destino, log=print):
                         try:
                             ts = time.mktime(info.date_time + (0, 0, -1))
                             os.utime(destino, (ts, ts))
-                        except (OverflowError, ValueError, OSError):
-                            pass
+                        except (OverflowError, ValueError, OSError) as e:
+                            # Se dice (28-11-2026): queda con la fecha de hoy, y si es una
+                            # base DGH parecerá la más nueva.
+                            log(
+                                "  [!] %s: no pude ponerle la fecha que trae el ZIP (%s); "
+                                "queda con la de hoy." % (os.path.basename(destino), e)
+                            )
                         if tipo_real(destino) == "zip":
                             stem = os.path.splitext(os.path.basename(destino))[0]
                             siguientes.append(
@@ -143,7 +148,7 @@ def extraer_zip_recursivo(ruta_zip, carpeta_destino, log=print):
                 try:
                     os.remove(r)
                 except OSError:
-                    pass
+                    pass  # adorno: limpiar los ZIP de adentro: si uno no se deja borrar, queda
 
     log("  Extraídos %d archivos (anidamiento: %d nivel(es))." % (len(extraidos), nivel))
     return extraidos

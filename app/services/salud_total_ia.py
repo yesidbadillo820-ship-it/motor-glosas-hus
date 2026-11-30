@@ -157,7 +157,7 @@ def _a_texto_plano(html: str) -> str:
         if texto and len(texto) > 40:
             return texto
     except Exception:  # pragma: no cover - el respaldo de abajo siempre sirve
-        pass
+        pass  # adorno: el respaldo de abajo siempre sirve
 
     import re
 

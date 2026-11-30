@@ -138,7 +138,7 @@ def _paginas_capa_texto(ruta: Path) -> list[str]:
         with pdfplumber.open(ruta) as pdf:
             return [(p.extract_text() or "") for p in pdf.pages]
     except ImportError:
-        pass
+        pass  # adorno: sin pdfplumber, se sigue con el OCR
     except Exception as e:
         logger.warning(f"  pdfplumber no pudo leer {ruta.name}: {e}")
         return []
@@ -186,14 +186,14 @@ def _preparar_ocr() -> tuple:
             pytesseract.pytesseract.tesseract_cmd = ruta_tess
             motor = ("tesseract", pytesseract)
     except ImportError:
-        pass
+        pass  # adorno: sin pytesseract, se prueba el otro motor de OCR; abajo se dice cuál quedó
     if motor[0] is None:
         try:
             from rapidocr_onnxruntime import RapidOCR
 
             motor = ("rapidocr", RapidOCR())
         except Exception:
-            pass
+            pass  # adorno: sin RapidOCR, no hay OCR: las páginas escaneadas salen sin texto
     _ocr_motor = motor
     if motor[0]:
         logger.info(f"  Motor OCR disponible para páginas escaneadas: {motor[0]}")

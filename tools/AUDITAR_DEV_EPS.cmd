@@ -464,7 +464,7 @@ def _cantidad_json(s: dict) -> float | None:
         try:
             return float(str(valor).strip())
         except ValueError:
-            continue
+            continue  # adorno: se prueba el campo siguiente
     return None
 
 
@@ -482,7 +482,7 @@ def leer_rips(ruta: Path) -> dict:
             texto = crudo.decode(cod)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «codificacion no reconocida»
     if texto is None:
         datos["error"] = "JSON con codificacion no reconocida"
         return datos
@@ -857,14 +857,16 @@ def _recolectar_carpeta(carpeta: Path, patron: re.Pattern, slot: dict) -> None:
             continue
         try:
             entradas = list(os.scandir(sub))
-        except OSError:
+        except OSError as err:
+            # Se dice (28-11-2026): si no, la factura salía sin RIPS ni soportes con la carpeta ahí.
+            print(f"  [!] No pude leer {sub}: {err}", flush=True)
             continue
         for e in entradas:
             try:
                 if not e.is_file():
                     continue
             except OSError:
-                continue
+                continue  # adorno: una entrada que no se deja mirar se salta
             nombre = e.name
             ext = os.path.splitext(nombre)[1].lower()
             if ext not in (".json", ".pdf"):
@@ -1878,8 +1880,14 @@ class _Cache:
         try:
             temporal.write_text(json.dumps(self.datos, ensure_ascii=False), encoding="utf-8")
             os.replace(temporal, self.ruta)
-        except OSError:
-            pass
+        except OSError as e:
+            # Antes se callaba (28-11-2026): lo leído no quedaba, y la próxima corrida
+            # volvía a leer todo sin que nadie supiera por qué tardaba.
+            print(
+                f"  [CACHE] No pude guardar lo ya leído en {self.ruta} ({e}). La próxima"
+                " corrida vuelve a leer esos PDF.",
+                flush=True,
+            )
 
 
 # --- Varias facturas a la vez --------------------------------------------
@@ -1906,7 +1914,7 @@ def _silenciar_mupdf() -> None:
         fitz.TOOLS.mupdf_display_errors(False)
         fitz.TOOLS.mupdf_display_warnings(False)
     except Exception:
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
 
 
 # Memoria que se cuenta por cada lectura a la vez. En el PC del HUS

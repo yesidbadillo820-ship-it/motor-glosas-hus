@@ -230,7 +230,7 @@ class TestLaReglaDelCaso:
         assert "«SE FACTURAN 5 DIAS DE INTERNACION»" in regla
         assert "«LA EPICRISIS REGISTRA EGRESO AL TERCER DIA»" in regla
         assert "REGLA DE ESTE CASO" in regla
-        assert "si se confirma la diferencia, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
     def test_cobro_doble_con_la_formula_del_30_09(self):
         from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
@@ -238,7 +238,7 @@ class TestLaReglaDelCaso:
         regla = regla_del_caso_que_decide_el_auditor(GLOSA_COBRO_DOBLE, "FA0201")
         # 13-10-2026 (batería 9c39ebc3, EF-7): son dos consultas, no dos estudios.
         assert "verificará el registro de cada consulta" in regla
-        assert "si se confirma el doble cobro, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
     def test_las_demas_glosas_no_la_llevan(self):
         from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
@@ -367,7 +367,7 @@ def test_n19_el_segundo_intento_pide_no_negar_la_diferencia(monkeypatch):
     assert len(recibido) >= 2
     _system, user_retry = recibido[1]
     assert "El escrito niega la diferencia de cantidades que precisa la entidad" in user_retry
-    assert "si se confirma la diferencia, reconoce ese valor" in user_retry
+    assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in user_retry
     # Se quedó con la segunda, que ya no niega: REVISAR y sin el NO LISTO.
     assert r.accion_ia == "REVISAR"
     assert "Niega la diferencia de cantidades" not in " ".join(r.motivos_bloqueo or [])

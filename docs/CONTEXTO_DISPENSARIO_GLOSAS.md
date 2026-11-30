@@ -167,7 +167,8 @@ Flags:
 | Estado | Significado |
 |---|---|
 | OK | "Registro completado": enviada, con pantallazo de evidencia |
-| OK_SIN_DIALOGO | se pulsó el botón verde y el portal no mostró mensaje; revisar |
+| NO_CONFIRMADA | se pulsó el botón verde y el portal no mostró mensaje, o dijo «Registro completado» sin que se pudiera confirmar que subieran los soportes de alguna objeción (el detalle dice cuáles). **No es enviada:** mírela en el SIMED antes de volver a correrla. Hasta el 27-11-2026 el primer caso salía `OK_SIN_DIALOGO` y el radicador la daba por radicada |
+| SIN_INTENTAR | el lote se cortó (la sesión no volvió) antes de llegar a esta factura: no se envió nada; se puede volver a correr |
 | NO_PENDIENTE | "Factura no está en pendientes": ya estaba enviada |
 | SIN_PENDIENTES | todas sus objeciones ya estaban contestadas; **no** se pulsó el botón verde |
 | PENDIENTES: <texto> | el portal dice que quedan glosas sin contestar |

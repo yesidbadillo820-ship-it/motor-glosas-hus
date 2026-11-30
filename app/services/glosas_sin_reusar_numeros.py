@@ -580,7 +580,7 @@ def _pesa(ruta: Path) -> int:
         try:
             total += Path(str(ruta) + cola).stat().st_size
         except OSError:
-            pass
+            pass  # adorno: el diario puede no existir: no pesa
     return total
 
 
@@ -596,7 +596,7 @@ def _vaciar_diario(con: sqlite3.Connection) -> None:
     try:
         con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
     except sqlite3.Error:
-        pass
+        pass  # adorno: si alguien está leyendo, SQLite pasa lo que puede y lo demás lo termina el motor
 
 
 def _terminar(con: sqlite3.Connection, ruta: Path, pesaba: int, resultado: Resultado) -> None:

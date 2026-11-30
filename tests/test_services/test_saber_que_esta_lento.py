@@ -142,24 +142,25 @@ class TestEstaEnchufadoDeVerdad:
     """Un medidor que nadie llama no mide nada."""
 
     def test_el_middleware_existe_y_llama_a_anotar(self):
-        import inspect
+        from tests.codigo_del_arranque import codigo_del_arranque
 
-        from app import main
-
-        fuente = inspect.getsource(main)
+        fuente = codigo_del_arranque()
         assert "async def _cronometro_middleware" in fuente
         assert "from app.services.tiempos_peticiones import anotar" in fuente
 
     def test_el_cronometro_envuelve_a_los_demas(self):
         """Starlette monta los middlewares al revés: el último declarado es el
-        que envuelve a todos. Si deja de ser el último, mide de menos."""
+        que envuelve a todos. Si deja de ser el último, mide de menos.
+
+        Desde el 28-11-2026 (F1) se declaran en `app/arranque/capas.py`, dentro de
+        `instalar_capas`, con `app.middleware("http")(...)`."""
         import inspect
         import re
 
-        from app import main
+        from app.arranque import capas
 
-        fuente = inspect.getsource(main)
-        declarados = re.findall(r'@app\.middleware\("http"\)\s*\nasync def (\w+)', fuente)
+        fuente = inspect.getsource(capas.instalar_capas)
+        declarados = re.findall(r'app\.middleware\("http"\)\((\w+)\)', fuente)
         assert declarados, "no se encontró ningún middleware http"
         assert declarados[-1] == "_cronometro_middleware", (
             f"el cronómetro tiene que declararse de último; hoy el último es {declarados[-1]}"

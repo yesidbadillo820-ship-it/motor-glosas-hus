@@ -109,7 +109,7 @@ def procesar(
             if destino_res in p.resolve().parents:
                 continue  # no re-copiar lo ya recolectado
         except OSError:
-            continue
+            continue  # adorno: un archivo que no se deja ubicar se salta y no se cuenta entre los revisados
         revisados += 1
         for f, patron in patrones.items():
             if patron.search(p.name):

@@ -456,7 +456,8 @@ class TestLoQueNoCabeSeCompleta:
         assert td.clase_del_servicio(_linea("20084687-22", "HEPARINA", 1, 1, med=True)) == (
             "medicamento"
         )
-        # Un procedimiento nunca recibe lo completado; lo que no se sabe qué es, tampoco.
+        # Un procedimiento no es de las dos clases: recibe lo completado solo si
+        # los insumos y medicamentos no alcanzan (Yesid, 27-11-2026).
         assert td.clase_del_servicio(_linea("890201", "CONSULTA", 1, 1)) is None
         assert td.clase_del_servicio(_linea("AG001", "OTRO", 1, 1, med=True)) is None
 
@@ -474,7 +475,7 @@ class TestLoQueNoCabeSeCompleta:
         ]
         return lineas, registros
 
-    def test_primero_la_misma_clase_y_nunca_un_procedimiento(self):
+    def test_primero_la_misma_clase_y_el_procedimiento_solo_si_no_alcanza(self):
         lineas, registros = self._factura()
         ajustes = [
             td.Ajuste(0, 1200, 1062, 1062, [1200], 1062, ""),
@@ -498,8 +499,24 @@ class TestLoQueNoCabeSeCompleta:
         # 63.200 bajados: 51.526 en la HEPARINA y 11.674 en el HUMIFICADOR.
         assert sum(c.valor for c in nuevos) == 63200 and falta == 0
 
-    def test_lo_que_no_cabe_se_dice(self):
+    def test_lo_que_no_cabe_en_los_insumos_va_a_otro_servicio(self):
+        """Yesid, 27-11-2026, con la HUS0000587914: «acomodar todo para que
+        cuadre con los servicios». Primero los insumos y medicamentos, y lo que
+        no cabe, al servicio que la entidad no glosó (la CONSULTA)."""
         lineas, registros = self._factura()
+        ajustes = [td.Ajuste(1, 163200, 50000, 50000, [163200], 50000, "")]
+        nuevos, falta, destino = td.completar(FAC, ajustes, registros, lineas, T885)
+        por_codigo = {c.codigo: c.valor for c in nuevos}
+        assert por_codigo == {"20084687-22": 51526, "FMQ0977": 11682, "890201": 49992}
+        assert falta == 0
+        assert [k for k, _ in destino[1]] == ["20084687-22", "FMQ0977", "890201"]
+        consulta = next(c for c in nuevos if c.codigo == "890201")
+        registro, _ = td._renglon_completado(consulta, registros[1], "FAMISANAR")
+        assert registro["CRNCONOBJ"] == "CO0701", "lleva la glosa del renglón topado"
+
+    def test_lo_que_no_cabe_en_ningun_servicio_se_dice(self):
+        lineas, registros = self._factura()
+        lineas = [x for x in lineas if x.codigo != "890201"]
         ajustes = [td.Ajuste(1, 163200, 50000, 50000, [163200], 50000, "")]
         nuevos, falta, _ = td.completar(FAC, ajustes, registros, lineas, T885)
         assert sum(c.valor for c in nuevos) == 51526 + 11682

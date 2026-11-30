@@ -101,7 +101,7 @@ def predecir_dictamen(
                         "dictamen_id": r.id,
                     }
                 )
-    except Exception:
+    except Exception:  # adorno: las sugerencias salen sin los casos parecidos
         # No bloquear si la consulta falla
         pass
 

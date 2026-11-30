@@ -94,8 +94,10 @@ def _renglon(cant, codigo, desc, obs, cobrado, objetado, liquidado, aceptado=0):
     ]
 
 
-def _tabla(p, y: float, bordes, encabezado, renglones) -> float:
-    """Dibuja la tabla con su cuadrícula; devuelve dónde termina."""
+def _tabla(p, y: float, bordes, encabezado, renglones, abierta: bool = False) -> float:
+    """Dibuja la tabla con su cuadrícula; devuelve dónde termina. `abierta`: el
+    último renglón sigue en la otra página y no lleva la raya de abajo, como en
+    la `Liquidacion_23274873.pdf` (28-11-2026)."""
     for celdas in [[[h] for h in encabezado], *renglones]:
         alto = 6 + 9 * max(1, *(len(c) for c in celdas))
         p.draw_line((bordes[0], y), (bordes[-1], y), width=0.5)
@@ -105,7 +107,8 @@ def _tabla(p, y: float, bordes, encabezado, renglones) -> float:
             for i, texto in enumerate(celda):
                 p.insert_text((bordes[k] + 3, y + 10 + 9 * i), texto, fontsize=7)
         y += alto
-    p.draw_line((bordes[0], y), (bordes[-1], y), width=0.5)
+    if not abierta:
+        p.draw_line((bordes[0], y), (bordes[-1], y), width=0.5)
     return y
 
 
@@ -117,6 +120,7 @@ def _liquidacion(
     nombre: str = "Liquidacion_90000001.pdf",
     reclamacion: str = RECLAMACION,
     factura: str = FACTURA,
+    abiertas: tuple[int, ...] = (),
 ) -> Path:
     """Una liquidación de AXA como la del 25-11-2026, con datos inventados.
 
@@ -145,7 +149,7 @@ def _liquidacion(
                 (40, 150), "ID Accidentado 1 Nombre Accidentado PERSONA DE PRUEBA", fontsize=7
             )
             y = 245.0
-        y = _tabla(p, y, _BORDES, _ENCABEZADO, renglones)
+        y = _tabla(p, y, _BORDES, _ENCABEZADO, renglones, abierta=n in abiertas)
         if n == len(paginas):
             for i, (campo, valor) in enumerate(totales.items()):
                 p.insert_text((392, y + 20 + 19 * i), campo, fontsize=8)
@@ -522,3 +526,122 @@ class TestDePuntaAPunta:
         assert codigo == 0
         filas = list(openpyxl.load_workbook(salida).active.values)
         assert [(f[9], f[10], f[13]) for f in filas[1:]] == _ESPERADO
+
+
+# ─── El lote del 28-11-2026 (Liquidacion_23274873.pdf) ──────────────────────
+#
+# Las frases de AXA que importan, sin los hallazgos clínicos de nadie.
+
+PARTE_INTEGRAL = "NO SE RECONOCE COD 13766, HACE PARTE INTEGRAL DE 13581"
+SIN_INDICACION = (
+    "NO SE RECONOCE COD 19911, 19332, 19169 SIN INDICACION CLINICA RELACIONADA CON EL AT"
+)
+EN_SIMULTANEO = "NO SE RECONOCE COD 29113, NO SE RECONOCE EN SIMULTANEO CON TERAPIAS FÍSICAS"
+SANGRE = "NO SE RECONOCE COD 30105 NO PERTINENTE, SIN JUSTIFICACION. SE RECONOCE 30104"
+EN_LA_SALA = "NO SE RECONOCE COD 31201 HACE PARTE DE DERECHOS DE SALA PARA COLOCACION DE CATETER"
+SIN_EL_RAI = "NO SE RECONOCE COD 19261 SIN HALLAZGOS EN RAI QUE SOPORTE SU REALIZACION"
+
+
+class TestElLoteDel28Nov:
+    def test_el_ultimo_renglon_de_la_pagina_sin_raya_de_cierre(self, tmp_path):
+        """El último renglón de la página 1 sigue en la 2, y AXA no le pone la
+        raya de abajo. Se perdía, los totales no daban, y el pedazo de la página
+        2 se le pegaba al renglón de arriba."""
+        pagina1 = [
+            _renglon(1, 2230, "BLEFARORRAFIA", "", 196800, 0, 196800),
+            _renglon(3, 29113, "TERAPIA OCUPACIONAL, SESIÓN", "NO SE RECONOCE COD 29113",
+                     105300, 105300, 0),
+        ]  # fmt: skip
+        pagina2 = [
+            _renglon("", "", "", "EN SIMULTANEO CON TERAPIAS FÍSICAS", None, None, None, None),
+            _renglon(1, 21106, "COMPARATIVAS", RX, 45200, 45200, 0),
+        ]
+        (r,) = bot.leer_liquidacion_axa(_liquidacion(tmp_path, [pagina1, pagina2], abiertas=(1,)))
+        assert bot.comprobar_liquidacion_axa(r) == []
+        assert [x["soat"] for x in r["renglones"]] == ["2230", "29113", "21106"]
+        assert r["renglones"][0]["observacion"] == ""
+        assert r["renglones"][1]["observacion"] == (
+            "NO SE RECONOCE COD 29113 EN SIMULTANEO CON TERAPIAS FÍSICAS"
+        )
+        assert r["renglones"][1]["pagina"] == 1
+
+    @pytest.mark.parametrize(
+        ("soat", "obs", "desc", "codigo"),
+        [
+            # La cirugía que hace parte de otra que AXA nombra por su código, y
+            # sus tarifas por grupo (lo propuso Claude, sobre OT-05).
+            ("13766", PARTE_INTEGRAL, "REDUCCIÓN ABIERTA DE LUXACIÓN CUELLO PIE", "FA5802"),
+            ("39110", PARTE_INTEGRAL, "SERVICIOS PROFESIONALES DEL ANESTESIÓLOGO GRUPO 12",
+             "FA5802"),
+            ("39214", PARTE_INTEGRAL, "DERECHOS DE SALA DE CIRUGÍA GRUPO 12", "FA5802"),
+            # Los laboratorios «sin indicación clínica» (lo propuso Claude, sobre OT-05).
+            ("19169", SIN_INDICACION, "BILIRRUBINA DIRECTA", "CL0801"),
+            ("19911", SIN_INDICACION, "TIROIDEA ESTIMULANTE TSH", "CL0801"),
+            # Las cinco que escogió Yesid el 28-11-2026.
+            ("29113", EN_SIMULTANEO, "TERAPIA OCUPACIONAL, SESIÓN", "CL5701"),
+            ("30105", SANGRE, "UNIDAD DE GLÓBULOS ROJOS", "CL5701"),
+            ("30202", "MVC", "APLICACIÓN DE GLÓBULOS ROJOS O SANGRE, EN PACIENTE HOSPITALIZADO",
+             "TA5701"),
+            ("31201", EN_LA_SALA, "IMAGEN Y DOPPLER PULSADO ESPECTRAL (DÚPLEX SCANNING)", "FA0502"),
+            ("19261", SIN_EL_RAI, "COOMBS INDIRECTO, PRUEBA CUALITATIVA", "SO0801"),
+        ],
+    )  # fmt: skip
+    def test_los_codigos(self, soat, obs, desc, codigo):
+        assert bot.codigo_de_glosa(_o(obs, soat, desc))[0] == codigo
+
+    @pytest.mark.parametrize(
+        ("soat", "obs", "desc"),
+        [
+            # «Hace parte integral» de algo que no es cirugía: no es FA5802.
+            ("39145", "NO SE RECONOCE COD 39145, HACE PARTE INTEGRAL DE 13581",
+             "CONSULTA DE URGENCIAS"),
+            # Un laboratorio que no va con otro sería FA0802, y ése no se ha aprobado.
+            ("19169", "NO SE RECONOCE COD 19169 EN SIMULTANEO CON 19170", "BILIRRUBINA DIRECTA"),
+            # El MVC de una terapia no es el de la sangre (TA5701 es sólo para ésa).
+            ("29112", "MVC", "TERAPIA FÍSICA, SESIÓN"),
+            # Si el texto no nombra el renglón, el capítulo del código no cuenta.
+            ("19169", "SE OBJETA, SIN INDICACION CLINICA RELACIONADA CON EL AT", "BILIRRUBINA"),
+        ],
+    )  # fmt: skip
+    def test_lo_que_sigue_sin_codigo(self, soat, obs, desc):
+        assert bot.codigo_de_glosa(_o(obs, soat, desc)) == ("", "")
+
+    def test_el_codigo_que_se_cobro_cuando_axa_liquida_con_otro(self):
+        """«NO SE RECONOCE COD 30105 … SE RECONOCE 30104»: el hospital cobró el
+        30105 (el 911107 del DGH, leucorreducidos) y la cuenta tiene ése."""
+        assert bot.codigo_cobrado({"soat": "30104", "observacion": SANGRE}) == "30105"
+        assert bot.codigo_cobrado({"soat": "30202", "observacion": SANGRE}) == ""
+        assert bot.codigo_cobrado({"soat": "19169", "observacion": SIN_INDICACION}) == ""
+        assert bot.codigo_cobrado({"soat": "13766", "observacion": PARTE_INTEGRAL}) == ""
+
+    def test_el_lote_de_punta_a_punta(self, tmp_path):
+        pagina = [
+            _renglon(1, 13766, "REDUCCIÓN ABIERTA DE LUXACIÓN CUELLO PIE", PARTE_INTEGRAL,
+                     896300, 896300, 0),
+            _renglon(1, 39110, "SERVICIOS PROFESIONALES DEL ANESTESIÓLOGO GRUPO 12",
+                     PARTE_INTEGRAL, 522100, 522100, 0),
+            _renglon(1, 13581, "OSTEOSÍNTESIS DE LUXO FRACTURA CUELLO PIE", "", 402100, 0,
+                     402100),
+            _renglon(2, 30104, "UNIDAD DE GLÓBULOS ROJOS", SANGRE, 1183600, 269800, 913800),
+            _renglon(1, 30202, "APLICACIÓN DE GLÓBULOS ROJOS O SANGRE", "MVC", 244600, 122300,
+                     122300),
+            _renglon(1, 31201, "IMAGEN Y DOPPLER PULSADO ESPECTRAL", EN_LA_SALA, 576700, 576700,
+                     0),
+            _renglon(1, 19169, "BILIRRUBINA DIRECTA", SIN_INDICACION, 16000, 16000, 0),
+        ]  # fmt: skip
+        objeciones = bot.leer_axa_pdf([_liquidacion(tmp_path, [pagina])])
+        sangre = objeciones[2]
+        assert (sangre["soat"], sangre["soat_axa"]) == ("30105", "30104")
+        assert any("se cobró el 30105" in a for a in sangre["avisos_lectura"])
+        avisos: list[str] = []
+        filas = bot.construir_filas(objeciones, dt.datetime(2026, 11, 28), _servicios(), [], avisos)
+        assert [(f["CRNCONOBJ"], f["SLNSERPRO"], f["CROVALOBJ"]) for f in filas] == [
+            ("FA5802", "13766", 896300),
+            ("FA5802", "13766", 522100),
+            ("CL5701", "30105", 269800),
+            ("TA5701", "30202", 122300),
+            ("FA0502", "31201", 576700),
+            ("CL0801", "19169", 16000),
+        ]
+        assert {f["CROTIPOBJ"] for f in filas} == {2}
+        assert not any("sin código de glosa" in a for a in avisos)

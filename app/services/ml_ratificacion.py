@@ -122,7 +122,7 @@ def predecir_ratificacion(db: Session, glosa: GlosaRecord) -> dict:
             )
             acciones.append("Considerá subir tono a FIRME y reforzar con jurisprudencia reciente.")
     except Exception:
-        pass
+        pass  # adorno: un factor que no se puede calcular no suma ni resta: la predicción sale con los demás
 
     # 2) Tipo de glosa
     if prefijo == "TA":
@@ -158,7 +158,7 @@ def predecir_ratificacion(db: Session, glosa: GlosaRecord) -> dict:
         else:
             factores_pos.append(f"{citas} citas normativas sólidas.")
     except Exception:
-        pass
+        pass  # adorno: un factor que no se puede calcular no suma ni resta: la predicción sale con los demás
 
     # 5) Plantilla/modelo
     if "plantilla" in modelo or "gold" in modelo:
@@ -203,7 +203,7 @@ def predecir_ratificacion(db: Session, glosa: GlosaRecord) -> dict:
                 "Revisá las glosas ratificadas para detectar qué argumento falló y no repetirlo."
             )
     except Exception:
-        pass
+        pass  # adorno: un factor que no se puede calcular no suma ni resta: la predicción sale con los demás
 
     # 9) Valor alto
     if float(glosa.valor_objetado or 0) >= 1_000_000:

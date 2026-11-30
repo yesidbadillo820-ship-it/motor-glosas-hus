@@ -1,0 +1,109 @@
+### Dispensario: lote DISPENSARIO_RTA_26112026 para el SIMED (26-11)
+
+**Qué llegó (26-11-2026).** Yesid subió al chat `Document.xlsx`, el export
+CRRPSEGUIMIENTOTRAMITEOBJECION del DGH, y `SOPORTES.zip`, con 43 PDF. Escribió:
+«y tenemos estas para subir a dispensario normal». Es el Dispensario de
+Bucaramanga, en el SIMED de siempre. Lo de Cartagena va en otro portal y en otro
+archivo: `bitacora/2026-11-26_1106_armada-la-clave-de-cartagena-quedo-con-otro-nombre.md`.
+
+**Cómo es el lote.**
+- 41 facturas y 50 objeciones del DISPENSARIO MEDICO BUCARAMANGA (901541137).
+- Todas son Glosa_Inicial y están «Confirmado» en el DGH por RASJ. Las glosas
+  son del 09 y el 11-11; los trámites, del 18 y el 19-11.
+- **$6.260.617** objetados y **$1.048.439** aceptados.
+- Códigos: TA0201 (24), TA0801 (17), TA2301 (3), CL0301 (3), TA0501, FA2301 y
+  TA0101 (1 cada uno).
+- Respuestas: RE9901 en 47 y RE9702 en 3.
+- Todo lo aceptado es de una factura, la HUS0000573927: 3 CL0301 que respondió
+  la médica (212.736 + 212.736 + 622.967). Su nota es la NCDGH338052, del
+  24-11, por $1.048.439, «según trámite de objeción 197603». Venía en el ZIP
+  como `NC277693.pdf`.
+- El ZIP trae el trámite (TR) de cada una de las 41 facturas, el «SOPORTES» de
+  la HUS573751 (25 hojas) y esa nota.
+
+**Los textos.** Son los del DGH. Se le preguntó a Yesid por 11 que se habrían
+subido con errores, y eligió **«Corregir esos 11 (Recomendado)»**, la opción
+que propuso Claude. Quedó en el registro, junto a DS-27.
+- 9 decían «ACEPTA GLOSA PARCIAL POR VALOR DE $2.334 POR MVC EN SERVICIO (…)».
+  Es siempre la misma cifra, en servicios de $2.889 a $707.133, y en el DGH
+  esas 9 están con aceptado $0 y RE9901. Ahora dicen «NO ACEPTA LA GLOSA
+  FORMULADA EN SERVICIO (…)», y el resto del texto sigue igual. Son la
+  HUS0000568332, la HUS0000570227 (las 4), la HUS0000571355, la HUS0000573817
+  (la 2 y la 3) y la HUS0000575456.
+- La HUS0000573751 decía «POR VALOR OBJETADO EL VALOR OBJETADO CONSIGNADO EN
+  EL EXPEDIENTE»; ahora dice «POR VALOR OBJETADO DE $2.547.918».
+- La HUS0000578320 empezaba «A E.S.E. HOSPITAL…»; ahora, «LA E.S.E.».
+
+Además, sin preguntar, por el registro:
+- se quitó el «_x000D_» de 49 textos. El único que no lo traía es el de la
+  HUS0000573751;
+- los 3 textos de la médica de la HUS0000573927 van tal cual (DS-27), aunque
+  traen «622.967PESOS» y «SE ACPETA»;
+- 37 textos dicen «SE ANEXA COPIA DE LA RESOLUCIÓN TARIFARIA», y ningún PDF la
+  trae. Van así, como las 3 del 11-11 (Yesid dijo para ese lote «que vayan así,
+  sin esperar la resolución») y las 38 del 13-11. Que valga para este lote lo
+  propuso Claude, y se le avisó en el LEEME.
+  - El LEEME dice también «el 19-11», pero la bitácora de ese lote no habla de
+    esos textos. Es un error de este chat. No cambia nada del cargue.
+
+**El paquete** (`DISPENSARIO_RTA_26112026.zip`, 44 archivos, 4,6 MB). Se armó en
+el chat y no está en el repositorio, porque trae datos de pacientes.
+- `RESPUESTAS_DISPENSARIO_RTA_26112026.xlsx`, con tres hojas:
+  - «Respuestas Glosa», la que lee el robot;
+  - CONTROL: por cada objeción, el texto como vino y el que se sube, con las
+    11 corregidas en amarillo;
+  - RESUMEN, con fórmulas.
+- `SOPORTES\HUS<n>.pdf`: el TR de cada factura (41). El de la HUS573751 lleva
+  detrás sus 25 hojas de «SOPORTES», 26 en total, porque el robot sube un solo
+  PDF por factura.
+- `NOTA_PDF\NC277693.pdf`: la nota de la HUS0000573927, tal cual.
+- El LEEME, con los pasos.
+
+**Cómo se comprobó.**
+- El lector del robot (`leer_excel_respuestas`) lee 41 facturas, 50
+  objeciones, $6.260.617 objetados y $1.048.439 aceptados. La numeración va de
+  1 a N, ningún texto está vacío y el más largo tiene 1.080 caracteres.
+- Cada una de las 41 facturas tiene su PDF en `SOPORTES\`, y no sobra ninguno.
+- El Excel se recalculó con LibreOffice. «Respuestas Glosa» quedó idéntica, y
+  el RESUMEN da 41, 50, $6.260.617, $1.048.439, 11, 49, 37 y 3.
+
+**Los pasos del LEEME.** Van en PowerShell, con la sesión normal, en
+`D:\USUARIO CARTERA\Documents\DISPENSARIO_RTA_26112026`:
+1. Desempacar el ZIP desde Descargas.
+2. El piloto con la HUS0000568924 (1 objeción, $1.700), con el navegador a la
+   vista.
+3. Todas (`--todas`) y la segunda pasada (DS-16). Se espera NO_PENDIENTE en
+   la piloto y FALTA_NC en la HUS0000573927.
+4. La carpeta de la nota, `NOTAS\NCDGH338052`. Lleva el PDF y, del share, el
+   XML y el CUV más nuevo, con los nombres con NCDGH (DS-23). Después se revisa
+   el CUV en 202611.
+5. La nota en «Glosas Factura» (`--pantalla rta-glosa`).
+
+En la pregunta, «Con los bots de siempre» decía 4 comandos: renombrar, traer del
+share, consolidar y revisar el CUV. Quedó en uno solo, que copia del share con
+PowerShell y corre `verificar_cuv_notas.py`. El consolidador
+(`consolidar_carpetas_notas.py`) solo reconoce `NC_<número>_HUS<n>.pdf`, sin el
+NCDGH que pide DS-23.
+
+#### PENDIENTE
+
+- **El cargue en el PC**: el piloto, todas, la segunda pasada, la carpeta de la
+  nota con su CUV y la nota. Falta la salida de cada paso.
+- **El número de GI** del lote (DS-20). El lote queda cerrado cuando `EVIDENCIA`
+  tenga un pantallazo por cada una de las 41 facturas (DS-19).
+- Si alguna sale OBJECION_NO_CUADRA, armar su Excel «según el SIMED» con los
+  pantallazos de la grilla.
+- `consolidar_carpetas_notas.py` no reconoce los nombres con NCDGH. Mientras
+  tanto, las notas de un trámite (la de este lote y las 16 del 23-11) se arman
+  con la copia directa del PASO 4.
+- La clave del SIMED sigue sin cambiarse (DS-17).
+
+#### LO QUE SIGUE
+
+- Con las salidas del PC: contar los pantallazos, revisar las que no salgan OK
+  y armar el GI con el número que dé Yesid.
+
+#### CHANGELOG
+
+Sin cambios de código. En `docs/DECISIONES_DEL_AUDITOR.md`, el lote del 26-11
+quedó en la sección 4.6, junto a DS-27.

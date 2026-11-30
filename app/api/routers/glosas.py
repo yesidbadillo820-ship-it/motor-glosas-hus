@@ -18,7 +18,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.core.tz import a_utc, ahora_utc
-from app.models.schemas import GlosaExpedienteOut, GlosaHistorialItem
+from app.models.schemas import (
+    GlosaExpedienteOut,
+    GlosaHistorialItem,
+    PedidoAlRobotOut,
+    RobotDeLaVentanaOut,
+)
 from app.database import get_db, SessionLocal
 from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
 from app.repositories.contrato_repository import ContratoRepository
@@ -239,6 +244,15 @@ class GenerarLoteRequest(BaseModel):
 class RefinarRequest(BaseModel):
     mensaje: str
     guardar: bool = False  # si True persiste el dictamen refinado en la BD
+
+
+class EscritoAManoIn(BaseModel):
+    """«Corregir a mano» (P-256, 26-11-2026): el escrito tal como lo escribe el gestor."""
+
+    texto: str = Field(..., min_length=20, max_length=40_000)
+    # 28-11-2026: las normas del recuadro «FUNDAMENTO NORMATIVO», una por renglón, como
+    # las deje el gestor. Sin el campo, el recuadro se queda como estaba.
+    normas: Optional[list[str]] = Field(default=None, max_length=30)
 
 
 class ValidarRequest(BaseModel):
@@ -847,7 +861,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
             )
     except Exception:
         # Sin formato condicional el Excel sigue siendo válido.
-        pass
+        pass  # adorno: sin formato condicional el Excel sigue siendo válido
 
     # Registrar auditoría de la exportación
     AuditRepository(db).registrar(
@@ -1531,8 +1545,11 @@ async def generar_lote(
                             partes.append(
                                 f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", ".")
                             )
-                except Exception:
-                    pass
+                except Exception as _e_a3_conceptos:
+                    # Antes se callaba (A3 del plan, 27-11-2026).
+                    logger.warning(
+                        f"[LOTE] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+                    )
                 texto = " — ".join([p for p in partes if p]).strip()
             if not texto:
                 resumen["fallidas"] += 1
@@ -1789,6 +1806,14 @@ async def refinar_dictamen_endpoint(
             "<b>REFINADO:</b><br/>" + argumento_html + "</div>"
         )
 
+    # P-256 (26-11-2026; Yesid: «haga las dos»): lo que devuelve la IA pasa por los
+    # frenos antes de quedar LISTO. Antes el escrito refinado se guardaba con el
+    # veredicto del de antes.
+    from app.services import escrito_cambiado as _ec
+
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    nuevo_html = revision.dictamen
+
     gemelos = 0
     if data.guardar:
         from datetime import datetime, timezone as _tz
@@ -1796,6 +1821,7 @@ async def refinar_dictamen_endpoint(
         antes = glosa.dictamen
         glosa.dictamen = nuevo_html
         glosa.dictamen_generado_en = datetime.now(_tz.utc)
+        _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_REFINAR)
         db.commit()
         # MG-24 (24-11-2026): la glosa analizada por todo su grupo pasa el escrito
         # refinado a los renglones que tenían su mismo escrito.
@@ -1830,14 +1856,206 @@ async def refinar_dictamen_endpoint(
                 autor_email=current_user.email,
                 mensaje_refinar=data.mensaje[:500],
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_version:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REFINAR] no se pudo guardar la versión del escrito refinado: {_e_a3_version}"
+            )
 
     return {
         "argumento_refinado": nuevo_argumento,
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
         "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
+        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
+        "veredicto_origen": _ec.ORIGEN_REFINAR,
+        **_ec.lo_que_dice(revision),
+    }
+
+
+@router.get("/{glosa_id}/escrito-a-mano")
+def leer_el_escrito_a_mano(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El escrito de la glosa como texto, para corregirlo a mano (P-256).
+
+    `escritos`: cuántos trae el dictamen (uno por código en los de varios códigos).
+    Se corrige el primero, el mismo que cambia «Refinar».
+    `normas` (28-11-2026): las del recuadro «FUNDAMENTO NORMATIVO», una por renglón, o
+    None si el dictamen no lo trae."""
+    from app.services.escrito_del_dictamen import (
+        cuantos_escritos,
+        escrito_del_dictamen,
+        normas_del_fundamento,
+    )
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    texto = None if sin_dictamen_real(glosa.dictamen) else escrito_del_dictamen(glosa.dictamen)
+    return {
+        "glosa_id": glosa_id,
+        "texto": texto or "",
+        "se_puede_corregir": bool(texto),
+        "escritos": cuantos_escritos(glosa.dictamen) if texto else 0,
+        "normas": normas_del_fundamento(glosa.dictamen) if texto else None,
+    }
+
+
+def _normas_del_gestor(normas: list[str]) -> list[str]:
+    """Las normas que escribió el gestor para el FUNDAMENTO NORMATIVO, una por renglón.
+
+    Sin renglones vacíos. Un renglón que no es una norma que se pueda ir a buscar
+    (ley, decreto, resolución, artículo…) no se guarda: se dice cuál es (422). Es la
+    misma regla del análisis (`_solo_normas_citables`), que el 24-08 sacó de ese
+    recuadro «LA NORMATIVA DE CONTINUIDAD Y COBERTURA…»: aquí no se quita en silencio
+    lo que escribió una persona."""
+    from app.services.glosa_service import _ES_NORMA_CITABLE
+
+    limpias = [re.sub(r"\s+", " ", n or "").strip() for n in normas]
+    limpias = [n for n in limpias if n]
+    for n in limpias:
+        if len(n) > 500:
+            raise HTTPException(422, f"Una norma del fundamento pasa de 500 letras: «{n[:80]}…».")
+        if not _ES_NORMA_CITABLE.search(n):
+            raise HTTPException(
+                422,
+                f"«{n[:120]}» no es una norma que la entidad pueda ir a buscar. En el "
+                "fundamento va una norma por renglón (ley, decreto, resolución, circular, "
+                "sentencia o artículo, con su número). Quítela o escríbala completa.",
+            )
+    return limpias
+
+
+@router.post("/{glosa_id}/escrito-a-mano")
+def guardar_el_escrito_a_mano(
+    glosa_id: int,
+    data: EscritoAManoIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«Corregir a mano» (P-256, 26-11-2026; Yesid: «haga las dos»).
+
+    Guarda el escrito tal como lo escribió el gestor, sin IA, en el mismo lugar del
+    dictamen que cambia «Refinar». Queda su versión («A_MANO») y su renglón en
+    Auditoría, y pasa por los mismos frenos que lo que devuelve «Refinar»
+    (`escrito_cambiado`): si el texto trae un defecto, queda NO LISTO con el motivo.
+    Los renglones del mismo grupo con el escrito de antes reciben el nuevo (MG-24).
+    """
+    from app.services import escrito_cambiado as _ec
+    from app.services.escrito_del_dictamen import (
+        NOTA_CORREGIDO_A_MANO,
+        cambiar_el_escrito,
+        cambiar_el_fundamento,
+        escrito_del_dictamen,
+        normas_del_fundamento,
+    )
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if sin_dictamen_real(glosa.dictamen):
+        raise HTTPException(
+            400,
+            "La glosa no tiene un escrito todavía: use «Analizar» antes de corregirlo a mano.",
+        )
+    texto = (data.texto or "").replace("\r\n", "\n").strip()
+    actual = escrito_del_dictamen(glosa.dictamen) or ""
+    cambia_el_escrito = re.sub(r"\s+", " ", texto) != re.sub(r"\s+", " ", actual)
+    # 28-11-2026: las normas del FUNDAMENTO NORMATIVO, como las dejó el gestor. Antes
+    # el recuadro se quedaba con las que la IA escogió para el escrito de antes, y así
+    # iba al PDF radicable (FAMISANAR HUS0000576192, 27-11).
+    normas_de_antes = normas_del_fundamento(glosa.dictamen)
+    normas: Optional[list[str]] = None
+    if data.normas is not None:
+        normas = _normas_del_gestor(data.normas)
+        if normas_de_antes is None:
+            if normas:
+                raise HTTPException(
+                    409,
+                    "Este dictamen ya no trae el recuadro del fundamento normativo: vuelva a "
+                    "abrir «Corregir a mano». No se guardó nada.",
+                )
+            normas = None
+        elif normas == normas_de_antes:
+            normas = None
+    if not cambia_el_escrito and normas is None:
+        if data.normas is not None and normas_de_antes is not None:
+            raise HTTPException(
+                409, "Ni el escrito ni el fundamento normativo cambiaron: no se guardó nada."
+            )
+        raise HTTPException(409, "El escrito no cambió: no se guardó nada.")
+    nuevo_html = glosa.dictamen
+    if cambia_el_escrito:
+        nuevo_html, encontrado = cambiar_el_escrito(
+            nuevo_html, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
+        )
+        if not encontrado:
+            raise HTTPException(
+                409,
+                "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
+                "concepto y corríjalo después.",
+            )
+    if normas is not None:
+        nuevo_html, _ = cambiar_el_fundamento(nuevo_html, normas)
+    que_cambio = (
+        "el escrito y el fundamento normativo"
+        if cambia_el_escrito and normas is not None
+        else ("el escrito" if cambia_el_escrito else "el fundamento normativo")
+    )
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    antes = glosa.dictamen
+    glosa.dictamen = revision.dictamen
+    glosa.dictamen_generado_en = ahora_utc()
+    _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_A_MANO)
+    db.commit()
+    gemelos = 0
+    if getattr(glosa, "responde_concepto_id", None):
+        try:
+            gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
+                db, glosa, antes=antes, quien=current_user.email
+            )
+        except Exception as _e_gem:  # noqa: BLE001 — la corrección ya quedó guardada
+            db.rollback()
+            logger.warning(f"[MG-24] la corrección a mano no pasó a los gemelos: {_e_gem}")
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CORREGIR_A_MANO",
+        tabla="historial",
+        registro_id=glosa_id,
+        campo="dictamen",
+        detalle=(
+            f"El gestor corrigió {que_cambio} a mano, sin IA. Quedó "
+            + ("NO LISTO" if revision.bloqueado else "LISTO")
+            + (f" ({'; '.join(revision.motivos[:3])})" if revision.motivos else "")
+            + "."
+        )[:500],
+    )
+    try:
+        from app.api.routers.versiones import guardar_version
+
+        guardar_version(
+            db=db,
+            glosa_id=glosa_id,
+            dictamen_html=revision.dictamen,
+            accion="A_MANO",
+            autor_email=current_user.email,
+            mensaje_refinar=f"Corregido a mano, sin IA: {que_cambio}",
+        )
+    except Exception as _e_ver:  # noqa: BLE001 — la corrección ya quedó guardada
+        logger.warning(f"[A-MANO] la versión no quedó guardada: {_e_ver}")
+    return {
+        "glosa_id": glosa_id,
+        "dictamen_html": revision.dictamen,
+        "guardado": True,
+        "gemelos": gemelos,
+        "normas": normas_del_fundamento(revision.dictamen),
+        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
+        "veredicto_origen": _ec.ORIGEN_A_MANO,
+        **_ec.lo_que_dice(revision),
     }
 
 
@@ -2765,7 +2983,7 @@ def mis_asignaciones(
                     if _es_stale(g, db):
                         ids_obsoletos.add(g.id)
                 except Exception:
-                    continue
+                    continue  # adorno: si no se puede saber, no se lista como obsoleta
 
         def _matches(g) -> bool:
             score, _ = score_por_id.get(g.id, (0, ""))
@@ -3872,7 +4090,7 @@ def autopiloto_niveles_batch(
             n["glosa_id"] = g.id
             items.append(n)
         except Exception:
-            continue
+            continue  # adorno: si falla, esa glosa sale sin nivel
     return {"total": len(items), "items": items}
 
 
@@ -4171,53 +4389,15 @@ def marcar_radicada(
             "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
         )
     sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
-
-    radicado_anterior = glosa.numero_radicado
-    workflow_anterior = glosa.workflow_state or "BORRADOR"
-
-    if data.fecha_radicacion:
-        radicado_en = datetime(
-            data.fecha_radicacion.year,
-            data.fecha_radicacion.month,
-            data.fecha_radicacion.day,
-            12,  # mediodía UTC: el .date() es estable en Bogotá (UTC-5)
-            tzinfo=timezone.utc,
-        )
-    else:
-        radicado_en = ahora_utc()
-
-    glosa.numero_radicado = numero[:50]
-    glosa.radicado_en = radicado_en
-    glosa.radicado_por = current_user.email
     observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
-    if observacion:
-        glosa.radicado_observacion = observacion[:2000]
-    # 25-11-2026 (#9449, PROTEGER; tarea 50): RADICADA_EN_EPS, como el robot. Ponía
-    # «RADICADA», el estado con que nace toda glosa, y la ya radicada seguía en el
-    # reloj de plazos («crítica» en «Lo urgente de hoy»).
-    from app.services.radicacion_eps import ESTADO_GLOSA_RADICADA
 
-    glosa.workflow_state = ESTADO_GLOSA_RADICADA
-    db.commit()
-    db.refresh(glosa)
+    # 26-11-2026: lo que escribe vive en `radicacion_eps.dejar_radicada`, que también
+    # usa el envío del correo desde el buzón (P-258).
+    from app.services.radicacion_eps import dejar_radicada
 
-    detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
-    if data.fecha_radicacion:
-        detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if observacion:
-        detalle += f" | {observacion}"
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="MARCAR_RADICADA",
-        tabla="historial",
-        registro_id=glosa_id,
-        campo="numero_radicado",
-        valor_anterior=radicado_anterior,
-        valor_nuevo=numero,
-        detalle=detalle,
+    workflow_anterior = dejar_radicada(
+        db, glosa, current_user, numero, observacion, fecha=data.fecha_radicacion
     )
-    logger.info(f"Glosa {glosa_id} marcada RADICADA (N° {numero}) por {current_user.email}")
 
     return {
         "message": "Radicación registrada",
@@ -4342,6 +4522,134 @@ def carpeta_del_gi(
             "X-Sin-Resumen-GI": quote(sin_resumen),
         },
     )
+
+
+class EnviarCorreoInput(BaseModel):
+    """P-258: el GI que dio el gestor, si es la prueba al mismo buzón y si se
+    confirmó el reenvío de algo que ya salió.
+
+    27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
+
+    consecutivo: str = Field(..., min_length=1, max_length=40)
+    prueba: bool = False
+    reenviar: bool = False
+    para: Optional[list[str]] = Field(default=None, max_length=30)
+    confirmo_direcciones: bool = False
+
+
+@router.post("/{glosa_id}/enviar-correo")
+def enviar_correo_de_la_respuesta(
+    glosa_id: int,
+    data: EnviarCorreoInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El motor envía la respuesta desde el buzón del hospital (P-258, 26-11-2026).
+
+    Yesid: «que se conecte a una cuenta de gmail en este caso la del hus
+    glosasydevoluciones@hus.gov.co y que desde hay prepare el correo lo envie y saque
+    ella misma la evidencia de que se envio». La lógica vive en
+    `app/services/envio_de_la_respuesta.py`; aquí se recibe, se valida y se responde.
+
+    Devuelve la constancia en PDF (la prueba) o la carpeta del GI en un ZIP (el envío
+    de verdad; la constancia si la carpeta no se armó). Lo que pasó va en las
+    cabeceras `X-Correo-*`.
+    """
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import envio_de_la_respuesta as er
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    try:
+        r = er.enviar_la_respuesta(
+            db,
+            glosa,
+            current_user,
+            data.consecutivo,
+            prueba=data.prueba,
+            reenviar=data.reenviar,
+            para=data.para,
+            confirmo_direcciones=data.confirmo_direcciones,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except er.NoSeEnvia as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+
+    contenido, _, tipo, cabeceras = er.lo_que_baja(r)
+    return Response(content=contenido, media_type=tipo, headers=cabeceras)
+
+
+class RadicarConElRobotInput(BaseModel):
+    """27-11-2026: el GI que dio el gestor (el ensayo no lo necesita) y si es el ensayo
+    sin guardar."""
+
+    consecutivo: Optional[str] = Field(default=None, max_length=40)
+    ensayo: bool = False
+
+
+def _glosa_de_quien_la_tiene(db: Session, glosa_id: int, usuario: UsuarioRecord):
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if usuario.rol == "AUDITOR" and glosa.auditor_email and (glosa.auditor_email != usuario.email):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    return glosa
+
+
+@router.post("/{glosa_id}/radicar-con-el-robot", response_model=PedidoAlRobotOut)
+def radicar_con_el_robot(
+    glosa_id: int,
+    data: RadicarConElRobotInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«🤖 Radicar en el portal» desde la ventana de «Marcar radicada» (27-11-2026).
+
+    Yesid: «la idea es que todas queden como hicimos proteger que desde hay mismo el
+    boton de marcar radicada se envie la respuesta sin entrar a otros lados». Le pide al
+    PC el robot del portal para ESTA glosa (o el ensayo sin guardar). La lógica vive en
+    `app/services/robot_desde_la_ventana.py`."""
+    from app.services import bots_hus
+    from app.services import carpeta_del_gi as cg
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    try:
+        return rv.pedir_al_robot(db, glosa, current_user, data.consecutivo, ensayo=data.ensayo)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except rv.NoSePuede as e:
+        raise HTTPException(409, {"mensaje": e.mensaje, "motivo": e.motivo})
+    except bots_hus.ParametrosInvalidos as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/{glosa_id}/robot", response_model=RobotDeLaVentanaOut)
+def como_va_el_robot(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Cómo va el robot que pidió la ventana para esta glosa: la corrida, el libro de
+    radicación, si hay un PC escuchando y si ya quedó radicada con su carpeta."""
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    robot = rv.robot_de_la_glosa(db, glosa)
+    if robot is None:
+        raise HTTPException(404, "Esta glosa no tiene un robot que la radique desde la ventana.")
+    return robot
 
 
 @router.patch("/{glosa_id}/decision-eps")
@@ -4737,8 +5045,11 @@ def bulk_asignar(
                 valor_nuevo=destino_real,
                 detalle=("redirigido_vacaciones" if redirigido else None),
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_auditoria:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[BULK-ASIGNAR] no se pudo anotar la asignación en Auditoría: {_e_a3_auditoria}"
+            )
     db.commit()
     return {
         "ok": True,
@@ -5966,7 +6277,7 @@ async def retry_fila_lote(
             errores = [e for e in errores if e.get("fila") != fila_payload.get("fila")]
             l.errores = _json.dumps(errores, ensure_ascii=False) if errores else None
         except Exception:
-            pass
+            pass  # adorno: si la lista de errores está dañada, se deja como estaba
     db.commit()
 
     logger.info(f"[RETRY] lote_id={lote_id} fila={fila_payload.get('fila')} re-procesando")
@@ -6239,7 +6550,7 @@ async def _procesar_recepcion_bg(
                 },
             )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo es el aviso del resumen)
     except Exception as e:
         logger.error(
             f"[{req_id}] Importación recepción (bg) falló: {type(e).__name__}: {e}",
@@ -6254,8 +6565,11 @@ async def _procesar_recepcion_bg(
             if rec and rec.estado == "PROCESANDO":
                 rec.estado = "ERROR"
                 db.commit()
-        except Exception:
-            pass
+        except Exception as _e_a3_estado:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[RECEPCION] no se pudo marcar ERROR la importación (puede quedar PROCESANDO): {_e_a3_estado}"
+            )
         _guardar_resumen_json(
             rec_id,
             {"estado": "ERROR", "error": str(e)[:300], "total": 0},
@@ -6341,7 +6655,7 @@ async def importar_recepcion(
                     v.ruta_original = None
                     v.estado = "SIN_ARCHIVO"
                 except OSError:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (limpiar archivos viejos)
         if viejas:
             db.commit()
     except Exception as e:
@@ -7307,7 +7621,7 @@ async def _correr_reanalisis_en_fondo(
         try:
             cerrar()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: si falla, no pasa nada (cerrar al final)
 
 
 @router.post("/{glosa_id}/reanalizar")
@@ -7406,8 +7720,11 @@ async def _reanalizar_impl(
                     partes.append(c.observacion_eps)
                 if c.valor_objetado and float(c.valor_objetado) > 0:
                     partes.append(f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", "."))
-        except Exception:
-            pass
+        except Exception as _e_a3_conceptos:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REANALIZAR] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+            )
         texto_para_ia = " - ".join(p for p in partes if p and str(p).strip())
         # Salvaguarda final
         if len(texto_para_ia) < 30:
@@ -7572,7 +7889,7 @@ async def _reanalizar_impl(
         )
         hint_gestor = patron.get("hint_para_prompt", "") or ""
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (sin el estilo del gestor, se analiza igual)
     resultado = await service.analizar(
         glosa_input,
         contexto_soportes,
@@ -8059,32 +8376,12 @@ def descargar_dictamen_pdf_radicable(
 def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
     """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
 
-    El mismo para el botón «PDF radicable» de la Bandeja y para el paquete de
-    «Radicar respuestas por entidad» (`/lote/pdf-zip`).
+    El mismo para el botón «PDF radicable» de la Bandeja, el paquete de «Radicar
+    respuestas por entidad» (`/lote/pdf-zip`) y el correo que envía el motor (P-258).
+    Vive en `app/services/pdf_radicable.py` desde el 26-11-2026."""
+    from app.services.pdf_radicable import pdf_radicable
 
-    23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
-    «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
-    lote, con lo último que se respondió en cada uno. 25-11-2026 (HUS0000577566,
-    FAMISANAR): el paquete no lo sabía y metía el dictamen viejo de la glosa del
-    libro (el del 17-11, con todos los códigos en $ 435.000).
-    """
-    from app.services.dictamen_pdf import (
-        generar_pdf_consolidado,
-        generar_pdf_dictamen,
-        nombre_archivo_consolidado,
-        nombre_archivo_pdf,
-    )
-
-    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
-    if papel is not None and papel[0]:
-        hojas, faltan = papel
-        return (
-            generar_pdf_consolidado(hojas, faltan, elaborado=elaborado),
-            nombre_archivo_consolidado(glosa.factura or ""),
-        )
-    if sin_dictamen_real(glosa.dictamen):
-        return None
-    return generar_pdf_dictamen(glosa), nombre_archivo_pdf(glosa)
+    return pdf_radicable(db, glosa, elaborado=elaborado)
 
 
 @router.get("/stats/por-codigo-respuesta")
@@ -11602,7 +11899,7 @@ def _detalle_legible(crudo: Optional[str]) -> tuple[str, Optional[dict]]:
             if isinstance(datos, dict) and datos.get("resumen"):
                 return str(datos["resumen"]), datos
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (se muestra el texto tal cual)
     return texto, None
 
 

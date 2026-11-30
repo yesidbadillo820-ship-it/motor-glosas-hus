@@ -1,9 +1,86 @@
 # PROYECTO — Tablero maestro
 
-**Última actualización:** 13-08-2026
+> **Desde el 27-11-2026 este es el único tablero** (E1 del plan del fin de semana). Los
+> planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+> `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
+
+**Última actualización:** 30-11-2026, solo la sección «Qué falta y qué está
+bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
+puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
 documentación: es un tablero de trabajo.
+
+---
+
+## QUÉ FALTA Y QUÉ ESTÁ BLOQUEADO (27-11-2026)
+
+**La lista completa** sale de dos sitios:
+- `python tools/juntar_pendientes.py` junta en un solo archivo los PENDIENTE de toda la
+  bitácora, del más nuevo al más viejo. El 27-11 eran 478 archivos con pendiente.
+- La sección 7 de `docs/DECISIONES_DEL_AUDITOR.md` tiene lo que espera una decisión de
+  Yesid: 250 entradas el 27-11.
+
+Lo de esta semana, con su fuente:
+
+**Bloqueado: espera una decisión de Yesid**
+- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
+  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
+  direcciones de la ficha de Cartera para el correo de la respuesta.
+- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
+- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
+  antes de subir, como los de $0 (PN-59).
+- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
+  motor (bitácora del plan del fin de semana, 27-11).
+- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
+  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
+  «CONFLICTO»).
+- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
+  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
+  no nombra, y la nota de la carátula arriba de la tabla.
+
+**Bloqueado: espera algo fuera del motor**
+- Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
+- Mirar en el PC (el plan del fin de semana ya está fusionado, #1308) que no salgan el
+  aviso de la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas
+  viejas.
+
+**Hecho el 28-11, ya fusionado (#1309)**
+- Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
+- 52 errores callados más revisados: los de los robots de la ventana, el estado de las
+  glosas, la plata y lo que se radica.
+- La guía de uso 1.4, en texto y en Word.
+- DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
+
+**Hecho el 28-11, ya fusionado (#1310)**
+- Los 87 errores callados de `tools/` que tocaban radicación, estado o plata: 20 avisan
+  y 67 llevan su razón. Ya no queda ninguno de esas tres clases sin revisar.
+- La auditoría del 27-11 (#1307), que chocaba con lo fusionado: viene en este PR.
+- F1: `app/main.py` partido en `app/arranque/`, sin cambiar lo que hace (de 2.438 a 164
+  renglones; comprobado contra el motor de antes).
+- El contador de las copias viejas de la caja de conceptos, solo leyendo
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+- Los 253 errores callados que quedaban: 40 avisan y 213 llevan su razón. La guardia
+  queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
+  razón hace fallar la batería.
+
+**Hecho el 28-11, ya fusionado (#1312)**
+- «Corregir a mano» también corrige el fundamento normativo, que va al PDF; «Por qué
+  este veredicto» dice que el escrito cambió; y dos ayudas (el escrito pegado en
+  «Refinar» y el aviso rojo que se borra al escribir).
+- El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
+  quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
+
+**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+- P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
+  también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+
+**Falta hacer, sin bloqueo**
+- El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
+- En el PC, cuando se fusione el PR de P-267 (sesión normal):
+  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
+  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 
@@ -155,13 +232,13 @@ documentación: es un tablero de trabajo.
 
 ---
 
-## OBJETIVO ACTUAL DEL PROYECTO
+## OBJETIVO ACTUAL DEL PROYECTO (13-08-2026, sin revisar)
 
 ✔ **Validar en el motor del hospital las 33 correcciones (OT-001 a OT-033) con la tanda de glosas de prueba y con la notificación real de Salud Total.**
 
 ---
 
-## PRÓXIMAS TAREAS
+## PRÓXIMAS TAREAS (13-08-2026, sin revisar)
 
 1. **Reiniciar el motor y repetir las glosas de prueba** — confirmar que en el arranque aparece `[SEED-CLAUSULAS]` y que los dictámenes salen sin los hechos inventados.
 2. **Regenerar la respuesta de Salud Total desde el portal** con la fecha de recepción de la factura, y comprobar radicado completo, valor glosado real y sigla del motivo. El `RTAGLOSA_..._13082026.csv` viejo no se radica.
@@ -169,7 +246,7 @@ documentación: es un tablero de trabajo.
 4. **Probar en el motor del hospital todo lo de OT-023 a OT-037** — está probado en el repositorio, pero solo la pantalla de Salud Total se ha visto correr allá.
 5. **Cargar el PDF de los contratos que no tienen cláusulas** — hoy solo 11 pagadores tienen cláusulas base.
 
-## BLOQUEANTES
+## BLOQUEANTES (13-08-2026, sin revisar)
 
 1. **Cuenta contable del acta** — es el único campo del acta de las 147 facturas que no existe en ninguna base disponible. Depende de contabilidad/DGH.
 2. **Discrepancia del aceptado** — el lote dice $0 y cartera registra $1.758.956 en 8 facturas. Sin resolverlo no se firma el acta.

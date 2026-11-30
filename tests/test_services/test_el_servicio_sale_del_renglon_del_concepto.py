@@ -50,8 +50,13 @@ LO_QUE_ESCRIBIO_LA_IA = "PROCEDIMIENTO QUIRÚRGICO"
 
 class TestLosTresConceptosDeLa538275:
     def test_la_estancia_no_es_un_procedimiento_quirurgico(self):
+        """27-11-2026: 129A02H es el código propio del HUS; el CUPS es 129A02
+        (`test_el_codigo_propio_del_hus_no_es_un_cups.py`)."""
         linea = _linea_servicio_determinista("", LO_QUE_ESCRIBIO_LA_IA, CL0101, "CL0101")
-        assert linea == "INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE (CUPS 129A02H)"
+        assert linea == (
+            "INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE "
+            "(CUPS 129A02; CÓDIGO PROPIO DEL HUS 129A02H)"
+        )
 
     def test_la_sutura_sale_con_su_nombre(self):
         """FMQ0429 no está en el catálogo: la descripción va sin el código (el

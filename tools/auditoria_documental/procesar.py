@@ -537,7 +537,7 @@ def comparar_huellas_oficiales(con: sqlite3.Connection, raices: dict[int, Path])
                 os.path.join(rc.ruta_larga(raices[origen]), rel), read_only=True, data_only=True
             )
         except Exception:  # noqa: BLE001 — un índice que no abre no detiene nada
-            continue
+            continue  # adorno: un índice que no abre no detiene nada: ese no se compara
         try:
             hoja = libro.worksheets[0]
             filas = hoja.iter_rows(values_only=True)
@@ -932,7 +932,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
     except (AttributeError, ValueError):
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
     avance = rc.Avance()
     destino = Path(a.destino).expanduser()
     avance.decir(f"Etapa 2 de la auditoría (versión {VERSION}): huellas, páginas y texto digital.")
