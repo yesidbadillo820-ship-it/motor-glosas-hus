@@ -64,6 +64,12 @@ motor, como las FMQ del 23-11.
   - «adicional» solo no es un mayor valor.
 - **Las 658 pruebas vecinas** (generador, módulo del 17-09, osteosíntesis, bot del
   paquete) pasan.
+- **El semáforo completo** (`bash scripts/verificar.sh`, en el commit 8e4de89e):
+  VERDE, con 34.302 pruebas que pasaron y 196 saltadas, en 15 minutos y 37
+  segundos.
+
+Va en el PR #1316, en borrador. GitHub no corrió nada: el trabajo no arrancó por
+los pagos de la cuenta o el límite de gasto. Se dejó dicho una vez en el PR.
 
 #### PENDIENTE
 
@@ -79,7 +85,9 @@ motor, como las FMQ del 23-11.
 
 #### LO QUE SIGUE
 
-- El semáforo completo y el PR en borrador.
+- Que Yesid fusione el #1316. Después del autodespliegue, el próximo DETALLE del
+  DGH se corre en el PC con `--todas-del-dispensario`, si todas sus glosas son
+  del Dispensario.
 
 #### CHANGELOG
 
