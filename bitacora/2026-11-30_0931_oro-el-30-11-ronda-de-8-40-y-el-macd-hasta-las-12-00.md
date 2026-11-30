@@ -110,15 +110,45 @@ pidió «sí, arme la versión estrategia».
   gráfico, y Yesid tenía el «Oro PRO» puesto dos veces. Se le dijo que quitara
   el repetido, sin cambiar de plan. El tablero de la estrategia pasó a salir
   abajo a la derecha (se puede cambiar), para no tapar el del indicador.
+- **Lo que mostró el Probador (10:40, «ya lo hice»):** la estrategia guardó sin
+  errores y corrió con las velas de 1 minuto que TradingView tenía cargadas,
+  del 22 al 30 de noviembre:
+  - +111,33 USD (+1,59 %);
+  - la peor caída fue de 134,85 USD (1,88 %);
+  - el factor de ganancia fue de 1,82;
+  - comprar y mantener el oro esos días habría dejado −94,75 USD.
+- **Ojo con esa cifra:** el Probador usaba 7.000 USD de capital, no los 100
+  del script. Se le dijo cómo ponerlo en 100: el botón «7K USD», o
+  Propiedades → Capital inicial. Con 100 USD cada operación es de 0,01 lote y
+  sale entera en el TP2 o en el stop, así que el resultado cambia. Una semana
+  no dice nada frente a los 17 años de la sección 5.
+- En la captura no se veía el tablero pequeño de la estrategia.
+
+**7. El MACD a las 12:00: +23,17 USD por onza con el spread** (+23,41 antes
+del spread, 3 operaciones). Con 0,01 lote, que es 1 onza, son 23,17 USD.
+
+| # | Lado | Entró | Salió | Resultado | Lo más que llegó a ganar |
+|---|---|---|---|---|---|
+| 1 | Venta | 8:40 · 3.626,79 | 9:45 · 3.619,71 | +7,08 | +18,16 a las 9:20 |
+| 2 | Compra | 9:45 · 3.619,71 | 11:25 · 3.633,36 | +13,64 | +41,52 a las 10:01 |
+| 3 | Venta | 11:25 · 3.633,36 | 12:00 · 3.630,67 | +2,69 | +8,34 a las 11:47 |
+
+- **La vuelta de las 11:25:** la vela de 11:20 bajó de 3.642,16 a 3.633,30, y
+  el MACD (1,09) pasó por debajo de la señal (1,34).
+- **Acertó el lado las tres veces, pero cada operación devolvió buena parte
+  de lo que llegó a ganar.** La compra, por ejemplo, llegó a +41,52 y salió en
+  +13,64. El MACD confirma tarde, al entrar y al salir.
+- **Frente a la historia:** +23,17 es mejor que el 78,4 % de los 1.435 días
+  desde 2020 (y que el 79,7 % de los de 2009-2019): uno de cada cinco días sale
+  igual o mejor. Fue un buen día, pero la regla sigue sin ventaja medida
+  (sección 4).
+- **Las velas:** son las 540 de 1 minuto de Dukascopy, de 3:00 a 11:59, sin
+  huecos después de las 8:40, más el desfase de 0,20 de Tickmill.
 
 #### PENDIENTE
 
-- Calificar el MACD a las 12:00. El programa que espera las 12:00:30 se lanza a
-  las 10:30, porque una tarea de fondo dura dos horas como máximo.
-- Que Yesid pegue el script en TradingView y diga si al guardar sale algún
-  error. Si sale, se copia el mensaje y se corrige.
-- Que Yesid pegue la versión «estrategia» y diga si guarda sin errores y qué
-  muestra el Probador.
+- Que Yesid ponga el capital del Probador en 100 USD y diga qué muestra.
+  También, si ve el tablero pequeño de la estrategia abajo a la derecha.
 
 #### LO QUE SIGUE
 
@@ -159,3 +189,7 @@ pidió «sí, arme la versión estrategia».
   (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`, `estrategia_macd.py`,
   `resultado_macd.py`, `esperar_y_bajar.py`, `medir_oro_pro.py` y
   `medir_oro_pro2.py`.
+- El resultado de las 12:00 salió de `resultado_macd.py` sobre
+  `freeserv/velas_1200.txt` (`macd_1200.json`). El lugar de hoy entre los días
+  de la historia salió de `estrategia_macd_dias.py`: es la misma cuenta de
+  `estrategia_macd.py`, pero guarda el resultado de cada día.
