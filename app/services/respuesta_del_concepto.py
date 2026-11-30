@@ -821,6 +821,43 @@ def _veredicto_al_dia(libro: GlosaRecord, conceptos: list, copias: dict) -> bool
     return True
 
 
+def corregido_a_mano_y_listo(db: Session, glosa: GlosaRecord) -> bool:
+    """¿El escrito que hay hoy lo corrigió el gestor a mano y el motor lo dejó LISTO?
+
+    30-11-2026 (HUS0000570465, SANITAS). En «Analizar glosa», «Marcar respondida» seguía
+    bloqueado con «La confianza de la IA (50 %) no supera el umbral del 85 %» después de
+    corregir el escrito con «Corregir a mano» y de que los frenos lo dejaran LISTO. Esa
+    confianza (`autopilot_service`) sale del historial de la entidad con la causal y de
+    las plantillas, no del escrito: corregirlo no la mueve, y el aviso pedía justo eso.
+
+    - La glosa que contesta un concepto, o una sin conceptos: su veredicto es el del
+      escrito de hoy (la huella coincide), LISTO, y lo dejó «Corregir a mano». Los
+      renglones gemelos lo heredan (`copiar_al_grupo` copia el veredicto).
+    - La glosa del libro: todos sus conceptos tienen respuesta y cada una cumple lo de
+      arriba. Con una sola que escribió la IA y nadie corrigió, no.
+    """
+    from app.services.escrito_cambiado import ORIGEN_A_MANO
+
+    def _de_la_mano(g: GlosaRecord) -> bool:
+        leido = veredicto_guardado.leer(g)
+        return leido["estado"] == veredicto_guardado.LISTO and leido["origen"] == ORIGEN_A_MANO
+
+    if _de_la_mano(glosa):
+        return True
+    leido = veredicto_guardado.leer(glosa)
+    if leido["estado"] != veredicto_guardado.LISTO or leido["origen"] != ORIGEN:
+        return False
+    conceptos = _conceptos_de(db, glosa.id)
+    if not conceptos:
+        return False
+    copias = copias_de(db, conceptos)
+    for c in conceptos:
+        copia = copias.get(c.id)
+        if copia is None or copia.dictamen != c.dictamen_html or not _de_la_mano(copia):
+            return False
+    return True
+
+
 # ── El papel de la glosa del libro ───────────────────────────────────────────
 
 
