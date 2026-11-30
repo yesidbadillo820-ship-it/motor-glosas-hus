@@ -848,6 +848,87 @@ decisión de Yesid (G-47).
   y el bot le diga con qué frecuencia se tocó primero el objetivo en la
   historia. Se le propuso el 20-11-2026; falta que lo confirme.
 
+## 14. El script de TradingView «Oro PRO» (30-11-2026)
+
+Lo pidió Yesid el 30-11-2026, con el Editor de Pine abierto: «CREA UN SCRIP ULTRA
+MEGA COMPETENTE QUE ME AYUDE ANALIZAR EL MERCADO DE ENTRADAS Y SALIDAS CON SUS TP
+Y SL VERSION PREMIUM».
+
+- **El script:** `mercados/oro/tradingview/oro_pro.pine` (Pine Script v6, en
+  español).
+- **Su réplica en Python:** `mercados/oro/tradingview/replica.py`. Hace las mismas
+  cuentas para probarlas con casos armados (`tests/test_mercados/test_oro_tradingview.py`)
+  y medirlas en la historia.
+
+### Cómo se pone en TradingView
+
+1. Abra el gráfico del oro (XAUUSD de Tickmill) y, abajo, el **Editor de Pine**.
+2. Borre lo que haya (Ctrl+A y Supr) y pegue el archivo completo.
+3. **Guardar** (con el nombre «Oro PRO») y **Añadir al gráfico**.
+4. En la rueda del indicador se ajustan la cuenta (saldo y % de riesgo), el
+   spread, el disparador, los filtros, el stop y los objetivos.
+5. Para las alertas: **Alerta** → condición «Oro PRO». Con la opción «Cualquier
+   llamada a la función alert()», cada entrada llega con su SL, sus tres TP y el
+   lote; también están las alertas de compra, venta, objetivo y stop.
+
+### Qué hace y qué no
+
+| Sí | No |
+|---|---|
+| Marca las entradas de una regla: un disparador (Supertrend, cruce de EMA, MACD o ruptura) que pasa los filtros encendidos (EMA 200, tendencia en 15 minutos, ADX, RSI y horario de 8:00 a 12:00 de Nueva York) | **No predice el precio ni da órdenes**: una señal es lo que dice una regla |
+| Pone el stop (por ATR o por el último mínimo o máximo) y tres objetivos en múltiplos del riesgo (1R, 2R y 3R), con cierre parcial, stop a la entrada después del TP1 y al TP1 después del TP2 | **No repinta**: decide al cierre de cada vela, y la temporalidad mayor usa su última vela cerrada |
+| Calcula el lote para el % de riesgo escogido (1 lote = 100 onzas) y avisa cuando el lote mínimo obliga a arriesgar más | No opera solo ni se conecta al bróker |
+| Lleva la cuenta de todas las señales del gráfico con el spread: operaciones, ganadoras, factor de ganancia, promedio por operación, total en USD con los lotes reales y peor racha | No garantiza que lo que funcionó en el gráfico vuelva a funcionar |
+
+Los supuestos de la cuenta (los mismos en el script y en la réplica):
+
+- Entra al cierre de la vela de la señal y paga el spread una vez.
+- Desde la vela siguiente revisa, en este orden, el fin del horario, el stop y
+  los objetivos.
+- Si una vela toca el stop y un objetivo, cuenta el stop.
+- Un stop movido vale desde la vela siguiente.
+
+### Lo que dio en 17 años con los valores de fábrica
+
+Se midió el 30-11-2026 con la réplica, sobre HistData (oro al contado, de 2009 a
+enero de 2026). R es lo que se arriesga en cada operación, y el resultado ya
+descuenta el spread de 0,08 USD.
+
+| Gráfico | Operaciones | Ganadoras | Factor de ganancia | Promedio por operación | Antes del spread |
+|---|---|---|---|---|---|
+| 1 minuto, 2009-2019 | 3.047 | 46,8 % | 0,74 | −0,154 ± 0,040 R | −0,044 R |
+| 1 minuto, desde 2020 | 1.481 | 47,5 % | 0,85 | −0,080 ± 0,057 R | −0,022 R |
+| 5 minutos, 2009-2019 | 675 | 47,0 % | 0,83 | −0,090 ± 0,080 R | −0,041 R |
+| 5 minutos, desde 2020 | 369 | 49,6 % | 1,03 | +0,016 ± 0,112 R | +0,043 R |
+
+- **En 1 minuto perdió todos los años de 2009 a 2024.** Solo 2025 terminó
+  arriba, con +14,7 R. Ahí el spread pesa más porque el stop es más corto: a
+  precios de hoy, la mediana es de 2,69 USD por onza en 1 minuto y de 5,73 en 5
+  minutos.
+- **En 5 minutos, desde 2020, quedó en tablas:** el promedio no se distingue de
+  cero.
+- **Con una cuenta de 100 USD y el lote mínimo** (0,01 = 1 onza), cada operación
+  arriesga lo que mida el stop: unos 2,7 USD en 1 minuto y 5,7 en 5 minutos, o
+  sea el 2,7 % y el 5,7 % de la cuenta, no el 1 %. La peor caída acumulada
+  desde 2020 fue de 142 R en 1 minuto y de 31 R en 5 minutos, más que toda la
+  cuenta en los dos casos.
+- **Con los valores de fábrica el script no tiene ventaja medida.** Sirve para
+  ver lo que dice la regla y para probar otras combinaciones con su tabla. Una
+  combinación que Yesid escoja se puede medir aquí en 17 años con la réplica, en
+  menos de un minuto (`replica.senales` y `replica.simular`).
+
+### Límites
+
+- **Aquí no se puede compilar.** TradingView compila en sus servidores. La
+  sintaxis se revisó con un analizador de Pine (pynescript) y la lógica con la
+  réplica. Si al guardar TradingView marca un error, se copia el mensaje y se
+  corrige.
+- **La réplica cubre el stop por ATR**, que es el de fábrica. El stop por mínimo
+  o máximo solo está en el script.
+- **La tabla del gráfico mide solo las velas que TradingView carga.** En 1 minuto
+  son pocos días, según el plan, y con pocas operaciones el resultado es suerte.
+  Por eso la medición larga se hace con la réplica.
+
 ---
 
 ## Fuentes consultadas (19-11-2026)

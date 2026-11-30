@@ -60,10 +60,42 @@ Lo que pasó:
   señal −3,55).
 - **A las 9:30 seguía vendido,** con +11,02 USD por onza (+10,94 con el spread).
 
+**5. El script de TradingView «Oro PRO».** A las 9:53, con el Editor de Pine
+abierto, Yesid pidió: «CREA UN SCRIP ULTRA MEGA COMPETENTE QUE ME AYUDE ANALIZAR
+EL MERCADO DE ENTRADAS Y SALIDAS CON SUS TP Y SL VERSION PREMIUM COLOCA TODO TU
+MAXIMO EXFUERMO PARA ENTREGARME ALGO REALMENTE VIP».
+
+- **Lo que se hizo:** `mercados/oro/tradingview/oro_pro.pine` (Pine v6, en
+  español) y su réplica en Python (`replica.py`), con 13 pruebas.
+  - **Las señales:** un disparador (Supertrend, cruce de EMA, MACD o ruptura) y
+    filtros (EMA 200, tendencia en 15 minutos, ADX, RSI y horario de 8:00 a
+    12:00 de Nueva York).
+  - **La salida:** stop por ATR o por el último mínimo o máximo, y tres objetivos
+    (1R, 2R y 3R) con cierre parcial y stop movido.
+  - **La cuenta:** el lote para el % de riesgo, con el aviso del lote mínimo.
+  - **El tablero:** lleva la cuenta de todas las señales del gráfico con el
+    spread.
+  - **Alertas** con todos los niveles.
+  - **No repinta.**
+- **No se pudo compilar aquí:** TradingView compila en sus servidores. La sintaxis
+  se revisó con pynescript y la lógica con la réplica.
+- **Lo que dio en 17 años con los valores de fábrica** (HistData, R = lo
+  arriesgado, ya con el spread):
+  - en 1 minuto, −0,154 ± 0,040 R por operación en 2009-2019 y −0,080 ± 0,057
+    desde 2020; perdió todos los años de 2009 a 2024;
+  - en 5 minutos, −0,090 ± 0,080 R en 2009-2019 y +0,016 ± 0,112 desde 2020,
+    o sea en tablas;
+  - con 100 USD y el lote mínimo, cada operación arriesga unos 2,7 USD (1
+    minuto) o 5,7 USD (5 minutos), y la peor caída desde 2020 (142 R y 31 R)
+    pasa toda la cuenta.
+  - El detalle está en la sección 14 de `docs/GUIA_BOT_ORO.md`.
+
 #### PENDIENTE
 
 - Calificar el MACD a las 12:00. El programa que espera las 12:00:30 se lanza a
   las 10:30, porque una tarea de fondo dura dos horas como máximo.
+- Que Yesid pegue el script en TradingView y diga si al guardar sale algún
+  error. Si sale, se copia el mensaje y se corrige.
 
 #### LO QUE SIGUE
 
@@ -73,7 +105,27 @@ Lo que pasó:
 
 #### CHANGELOG
 
-- Sin cambios de código en el repositorio. Los programas de la ronda quedaron en
-  la carpeta temporal del chat (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`,
-  `estrategia_macd.py`, `resultado_macd.py` y `esperar_y_bajar.py`, además de
-  los de la ronda del viernes con las fechas de hoy.
+- Nuevo `mercados/oro/tradingview/`:
+  - `oro_pro.pine`: el script de TradingView;
+  - `replica.py`: indicadores como los de TradingView (ATR, Supertrend, EMA,
+    MACD, RSI, ADX, temporalidad mayor sin repintar), las señales, la
+    simulación vela por vela y el resumen;
+  - `__init__.py`.
+- Nuevas pruebas en `tests/test_mercados/test_oro_tradingview.py` (13):
+  - los objetivos;
+  - el stop primero;
+  - el stop movido desde la vela siguiente;
+  - el spread;
+  - el fin del horario;
+  - la señal contraria;
+  - la venta en espejo;
+  - el Supertrend;
+  - la temporalidad mayor;
+  - un paseo al azar no gana;
+  - el Pine no repinta;
+  - los valores de fábrica iguales en el Pine y en la réplica.
+- La guía `docs/GUIA_BOT_ORO.md` tiene una sección nueva, la 14.
+- Los programas de la ronda quedaron en la carpeta temporal del chat
+  (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`, `estrategia_macd.py`,
+  `resultado_macd.py`, `esperar_y_bajar.py`, `medir_oro_pro.py` y
+  `medir_oro_pro2.py`.
