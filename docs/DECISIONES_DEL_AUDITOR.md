@@ -4361,6 +4361,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
   `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`)*
+  - 30-11-2026 (HUS0000577180, CL0701; *lo aplicó Claude*, no es decisión nueva): el
+    freno no veía «ESE HUS ACEPTA GLOSA $ 12.940…», sin el artículo, que es como escribe
+    la médica en DGH. Pegada sin hacer «Aceptar parcial», quedaba LISTO con el PDF en
+    RE9901 y $ 0 aceptado. Ahora ve «ACEPTA GLOSA» con el artículo o sin él. Corre solo
+    en el análisis en defensa y en «Corregir a mano» sin valor aceptado: las actas de
+    conciliación no pasan por él. En los 29 papeles del juego dorado no marca ninguno
+    nuevo. Detalle: `bitacora/2026-11-30_1620_el-freno-mg-25-ve-acepta-glosa-sin-articulo.md`.
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
@@ -4514,6 +4521,31 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     fuera. Desde el 30-11 queda RESPONDIDA, como cualquier defensa.
   *(30-11-2026 · chat de ese día ·
   `bitacora/2026-11-30_1400_glosa-de-bolivar-soat-a-la-hus0000220099-la-respuesta.md`)*
+
+- **MG-31 · Los escritos que corrige Claude se ponen en el motor con un comando, no
+  pegados a mano.** Yesid, 30-11-2026, en dos chats el mismo día (HUS0000566818 de SALUD
+  TOTAL y HUS0000577180 de SALUD MIA): «EN LUGAR DE YO COLOCARLE ESE ESCRITO A MANO LO
+  PUEDES COLOCAR DIRECTAMENTE EN EL MOTOR CON UN CODIGO DE UNA VEZ».
+  - → *Sin preguntar:* Claude entrega el archivo con los escritos de la factura y el
+    comando `tools/pegar_escritos_en_el_motor.py` (PR #1330). Guarda cada escrito con
+    el mismo código del botón «Corregir a mano»: frenos, veredicto, renglones iguales
+    (MG-24), Auditoría y versión. Sin `--aplicar` solo muestra qué haría.
+  - *Lo propuso Claude:* ese comando no toca la glosa que aceptó plata si el escrito
+    del archivo es de defensa. La respuesta de la médica que acepta una parte de una CL
+    (MG-26) lleva «valor_aceptado» en el archivo, y entra solo donde el motor ya tiene
+    ese valor aceptado («◐ Aceptar parcial» y analizar ese concepto). En otro código el
+    archivo no se lee, porque desde el motor no se acepta nada (MG-25). Detalle:
+    `bitacora/2026-11-30_1704_el-comando-de-escritos-pone-lo-que-acepta-la-medica.md`.
+  - Con la HUS0000577180 pidió: «NECESITO COLOCAR EN EL MOTOR ESA RESPUESTA QUE LA
+    MEDICO DIO EN DGH». La CL0701 va con la respuesta de la médica del trámite N.º
+    197736, tal cual (MG-26). *Lo propuso Claude:* los demás conceptos siguen la
+    posición que quedó confirmada en ese trámite, con los folios de los PDF radicados.
+    Esos cuatro se pusieron el 30-11 con una copia suelta de otro comando
+    (`poner_escritos_a_mano.py`, que entra por la página con el usuario del motor). No
+    quedó en el repositorio, para no tener dos comandos que hacen lo mismo.
+  *(30-11-2026 · los dos chats de ese día ·
+  `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
+  `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 

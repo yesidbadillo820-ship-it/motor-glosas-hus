@@ -362,3 +362,190 @@ class TestElArchivo:
         assert "ENSAYO, no se guardó nada" in salida
         assert "pega el escrito" in salida
         assert "--aplicar" in salida
+
+
+# ── Lo que acepta la médica en una CL (MG-25 y MG-26, 30-11-2026) ─────────────────────
+#
+# Caso real: HUS0000577180 (SALUD MIA), CL0701 por $ 12.940. La médica acepta una parte en
+# DGH y su texto va tal cual (MG-26), con «Valor aceptado» puesto en el motor (MG-25). El
+# comando no tocaba la glosa que aceptó plata, así que ese texto había que pegarlo a mano.
+# Los textos de abajo son inventados.
+
+OBS_CL = "LOS CARGOS POR MEDICAMENTOS NO SON PERTINENTES"
+ESCRITO_CL_IA = (
+    "ESE HUS NO ACEPTA LA GLOSA CL0701 POR CONCEPTO DE PERTINENCIA, INTERPUESTA A LA FACTURA "
+    "HUS0000990088. LA HISTORIA CLÍNICA JUSTIFICA LA PROFILAXIS. SE SOLICITA EL LEVANTAMIENTO "
+    "DE LA GLOSA."
+)
+LA_DE_LA_MEDICA = (
+    "ESE HUS ACEPTA GLOSA $ 12.940 DEL MEDICAMENTO: LA ORDEN MÉDICA INDICA UNA AMPOLLA DIARIA "
+    "Y SE APLICARON DOS DE LAS TRES FACTURADAS."
+)
+LA_QUE_ACEPTA_TODO = (
+    "ESE HUS ACEPTA GLOSA TOTAL POR $ 38.820 DEL MEDICAMENTO: LA ORDEN MÉDICA NO LO INDICABA "
+    "EN ESOS DÍAS."
+)
+
+
+def _cl(db, libro, valor: float) -> ConceptoGlosaRecord:
+    c = ConceptoGlosaRecord(
+        glosa_id=libro.id,
+        factura=FACTURA,
+        codigo_glosa="CL0701",
+        nombre_glosa="Pertinencia",
+        cups_codigo="19950452-1",
+        cups_descripcion="MEDICAMENTO DE PRUEBA AMPOLLA",
+        valor_objetado=valor,
+        observacion_eps=OBS_CL,
+    )
+    db.add(c)
+    db.commit()
+    return c
+
+
+@pytest.fixture()
+def una_cl(db):
+    """Un renglón CL0701 solo, ya analizado en defensa."""
+    libro = _libro(db)
+    cl = _cl(db, libro, 25880.0)
+    return SimpleNamespace(
+        libro=libro, cl=cl, respuesta=_analizar(db, cl, _dictamen(ESCRITO_CL_IA), 25880)
+    )
+
+
+@pytest.fixture()
+def dos_cl(db):
+    """Dos renglones CL0701 con la misma observación: un grupo de MG-24."""
+    libro = _libro(db)
+    c1, c2 = _cl(db, libro, 25880.0), _cl(db, libro, 12940.0)
+    origen = _analizar(db, c1, _dictamen(ESCRITO_CL_IA), 38820)
+    rdc.copiar_al_grupo(db, origen, [c2.id], quien=USUARIO.email)
+    copia = rdc.copias_de(db, [c2])[c2.id]
+    return SimpleNamespace(
+        libro=libro, c=(c1, c2), respuestas=(db.get(GlosaRecord, origen.id), copia)
+    )
+
+
+def _aceptar(db, glosa, valor: float) -> None:
+    """Lo que deja «◐ Aceptar parcial» en el motor: el valor aceptado de la glosa."""
+    glosa.valor_aceptado = valor
+    db.commit()
+
+
+def _datos_cl(texto: str = LA_DE_LA_MEDICA, **escrito) -> dict:
+    return {
+        "factura": FACTURA,
+        "glosa": None,
+        "escritos": [{"codigo": "CL0701", "texto": texto, "observacion": "", **escrito}],
+    }
+
+
+def _escrito(db, glosa) -> str:
+    db.refresh(glosa)
+    return escrito_del_dictamen(glosa.dictamen).strip()
+
+
+class TestLoQueAceptaLaMedica:
+    def test_con_ese_valor_aceptado_en_el_motor_se_pega(self, db, una_cl):
+        _aceptar(db, una_cl.respuesta, 12940.0)
+        resultados, saltados = herramienta.pegar(
+            db, _datos_cl(valor_aceptado=12940.0), aplicar=True
+        )
+        assert saltados == []
+        assert [r.que_hace for r in resultados] == ["pega"]
+        assert resultados[0].despues == "LISTO", resultados[0].motivos
+        assert _escrito(db, una_cl.respuesta) == LA_DE_LA_MEDICA
+        assert una_cl.respuesta.valor_aceptado == 12940.0
+
+    def test_el_ensayo_dice_que_pega_y_no_guarda(self, db, una_cl):
+        _aceptar(db, una_cl.respuesta, 12940.0)
+        resultados, _ = herramienta.pegar(db, _datos_cl(valor_aceptado=12940.0), aplicar=False)
+        assert [r.que_hace for r in resultados] == ["pega"]
+        assert resultados[0].despues == "LISTO"
+        assert _escrito(db, una_cl.respuesta) == ESCRITO_CL_IA
+
+    def test_sin_la_aceptacion_en_el_motor_no_se_toca(self, db, una_cl):
+        resultados, saltados = herramienta.pegar(
+            db, _datos_cl(valor_aceptado=12940.0), aplicar=True
+        )
+        assert resultados == []
+        assert len(saltados) == 1
+        assert "Primero «◐ Aceptar parcial» por $12.940" in saltados[0]["motivo"]
+        assert "tiene aceptado $0" in saltados[0]["motivo"]
+        assert _escrito(db, una_cl.respuesta) == ESCRITO_CL_IA
+
+    def test_con_otro_valor_aceptado_no_se_toca(self, db, una_cl):
+        _aceptar(db, una_cl.respuesta, 25880.0)
+        resultados, saltados = herramienta.pegar(
+            db, _datos_cl(valor_aceptado=12940.0), aplicar=True
+        )
+        assert resultados == []
+        assert "tiene aceptado $25.880" in saltados[0]["motivo"]
+        assert _escrito(db, una_cl.respuesta) == ESCRITO_CL_IA
+
+    def test_sin_el_valor_en_el_archivo_no_se_toca_y_dice_por_que(self, db, una_cl):
+        _aceptar(db, una_cl.respuesta, 12940.0)
+        resultados, saltados = herramienta.pegar(db, _datos_cl(), aplicar=True)
+        assert resultados == []
+        assert "aceptó plata" in saltados[0]["motivo"]
+        assert "valor_aceptado" in saltados[0]["motivo"]
+        assert _escrito(db, una_cl.respuesta) == ESCRITO_CL_IA
+
+    def test_un_grupo_con_una_aceptacion_parcial_no_se_toca(self, db, dos_cl):
+        # Una aceptación parcial no pasa a los gemelos (`copiar_al_grupo`): si el comando
+        # siguiera, guardaría el primero y pararía con un error en la mitad.
+        origen, copia = dos_cl.respuestas
+        _aceptar(db, origen, 5000.0)
+        resultados, saltados = herramienta.pegar(db, _datos_cl(valor_aceptado=5000.0), aplicar=True)
+        assert resultados == []
+        assert len(saltados) == 2
+        assert all("cada renglón se contesta solo" in s["motivo"] for s in saltados)
+        assert _escrito(db, origen) == ESCRITO_CL_IA
+        assert _escrito(db, copia) == ESCRITO_CL_IA
+        assert copia.valor_aceptado == 0
+
+    def test_un_grupo_aceptado_del_todo_se_pega_en_los_dos(self, db, dos_cl):
+        origen, copia = dos_cl.respuestas
+        _aceptar(db, origen, 25880.0)
+        _aceptar(db, copia, 12940.0)
+        resultados, saltados = herramienta.pegar(
+            db, _datos_cl(LA_QUE_ACEPTA_TODO, valor_aceptado=38820.0), aplicar=True
+        )
+        assert saltados == []
+        assert [r.que_hace for r in resultados] == ["pega"]
+        assert len(resultados[0].grupo.glosas) == 2
+        for g, valor in ((origen, 25880.0), (copia, 12940.0)):
+            assert _escrito(db, g) == LA_QUE_ACEPTA_TODO
+            assert g.valor_aceptado == valor
+
+
+class TestElArchivoConLoQueAcepta:
+    def _leer(self, tmp_path, escrito: dict) -> dict:
+        ruta = tmp_path / "escritos.json"
+        ruta.write_text(
+            json.dumps({"factura": FACTURA, "escritos": [escrito]}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        return herramienta.leer_el_archivo(ruta)
+
+    def test_lee_el_valor_aceptado_en_pesos(self, tmp_path):
+        datos = self._leer(
+            tmp_path, {"codigo": "cl0701", "valor_aceptado": "12.940", "texto": LA_DE_LA_MEDICA}
+        )
+        assert datos["escritos"][0]["valor_aceptado"] == 12940.0
+
+    def test_sin_el_valor_es_de_defensa(self, tmp_path):
+        datos = self._leer(tmp_path, {"codigo": "CL0701", "texto": ESCRITO_CL_IA})
+        assert datos["escritos"][0]["valor_aceptado"] is None
+
+    @pytest.mark.parametrize(
+        "escrito, error",
+        [
+            ({"codigo": "SO3601", "valor_aceptado": 5000, "texto": ESCRITO_NUEVO}, "pertinencia"),
+            ({"codigo": "CL0701", "valor_aceptado": 0, "texto": LA_DE_LA_MEDICA}, "mayor que cero"),
+            ({"codigo": "CL0701", "valor_aceptado": "pendiente", "texto": LA_DE_LA_MEDICA}, "mayor que cero"),
+        ],
+    )  # fmt: skip
+    def test_lo_que_esta_mal_se_dice(self, tmp_path, escrito, error):
+        with pytest.raises(ValueError, match=error):
+            self._leer(tmp_path, escrito)
