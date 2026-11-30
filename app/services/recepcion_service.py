@@ -356,6 +356,39 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
     return texto
 
 
+#: El «_x000D_» (o «_x000A_») que deja Excel donde había un salto de línea.
+_MARCA_DE_EXCEL = re.compile(r"_x000[da]_", re.IGNORECASE)
+
+
+def sin_marcas_de_excel(texto: Optional[str]) -> str:
+    """El dato sin el «_x000D_» de Excel, en un renglón y sin espacios de sobra.
+
+    30-11-2026 (PPL, HUS0000577048): el radicado entraba como
+    «VCO-FIDUPREVISORA-2024-R1-18931_x000D_» y así salía en el PDF que va a la
+    entidad. A los textos ya se les quitaba en `_fix_mojibake`; al radicado no."""
+    return re.sub(r"\s+", " ", _MARCA_DE_EXCEL.sub(" ", str(texto or ""))).strip()
+
+
+def limpiar_radicados_guardados(db: Session) -> int:
+    """Quita el «_x000D_» del radicado, la información del radicado y la referencia
+    de las glosas que ya quedaron guardadas así. Devuelve cuántas cambió y deja el
+    cambio sin confirmar (lo confirma quien llama). Es idempotente."""
+    from sqlalchemy import func, or_
+
+    columnas = (GlosaRecord.numero_radicado, GlosaRecord.radicado_info, GlosaRecord.referencia)
+    con_marca = or_(
+        *(func.lower(c).like(f"%{m}%") for c in columnas for m in ("_x000d_", "_x000a_"))
+    )
+    cambiadas = 0
+    for g in db.query(GlosaRecord).filter(con_marca):
+        for nombre in ("numero_radicado", "radicado_info", "referencia"):
+            valor = getattr(g, nombre)
+            if valor and _MARCA_DE_EXCEL.search(valor):
+                setattr(g, nombre, sin_marcas_de_excel(valor) or None)
+        cambiadas += 1
+    return cambiadas
+
+
 def _fix_mojibake(texto: str) -> str:
     """Arregla texto UTF-8 leído como Latin-1 (mojibake) y limpia artefactos.
 
@@ -1996,8 +2029,8 @@ class RecepcionService:
                     resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = (
                         gestor
                     )
-                radicado_info = str(_get("radicado") or "").strip()
-                referencia = str(_get("referencia") or "").strip()
+                radicado_info = sin_marcas_de_excel(_get("radicado"))
+                referencia = sin_marcas_de_excel(_get("referencia"))
                 observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
                 tipo_glosa_excel = str(_get("tipo_glosa") or "").strip()
                 profesional_medico = str(_get("profesional_medico") or "").strip()

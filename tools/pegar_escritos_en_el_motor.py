@@ -15,9 +15,19 @@ se quitó en la HUS0000566818 el aviso viejo de una ubicación que no se halló.
 
 No toca, y dice por qué:
 - el renglón que ya tiene la decisión de la entidad o la nota crédito;
-- el que aceptó plata, porque el escrito del archivo es de defensa;
+- el que aceptó plata, si el escrito del archivo es de defensa;
 - el que ya se radicó;
 - el que no tiene un escrito todavía («Analizar» primero).
+
+LO QUE ACEPTA LA MÉDICA (30-11-2026, HUS0000577180 de SALUD MIA, CL0701 por $ 12.940).
+Desde el motor no se acepta nada (MG-25), pero en una glosa de pertinencia (CL) va la
+respuesta de la médica tal cual, también cuando acepta una parte (MG-26). Ese escrito
+lleva «valor_aceptado» en el archivo, y entra solo donde el motor ya tiene ese mismo
+valor aceptado: «◐ Aceptar parcial» en ese concepto y analizarlo. Si no lo tiene, no lo
+toca y dice qué falta, para que el PDF no salga con un texto que acepta plata y $ 0
+aceptado debajo. En un grupo de varios renglones, todos deben estar aceptados del todo:
+una aceptación parcial no pasa a los gemelos, cada renglón se contesta solo (como en
+«Analizar todos»).
 
 EL ARCHIVO (texto UTF-8, fuera del repositorio; lo arma Claude):
     {
@@ -25,12 +35,14 @@ EL ARCHIVO (texto UTF-8, fuera del repositorio; lo arma Claude):
       "glosa": 9455,
       "escritos": [
         {"codigo": "SO3601", "texto": "ESE HUS NO ACEPTA LA GLOSA SO3601 ..."},
-        {"codigo": "FA0601", "observacion": "INSUMOS", "texto": "..."}
+        {"codigo": "FA0601", "observacion": "INSUMOS", "texto": "..."},
+        {"codigo": "CL0701", "valor_aceptado": 12940, "texto": "ESE HUS ACEPTA GLOSA $ 12.940 ..."}
       ]
     }
 - «glosa» es el número de la glosa del libro («Quedó en la glosa #9455 de la factura»).
   Si falta y la factura tiene más de una, la herramienta no adivina: las nombra y para.
 - «observacion» es opcional: solo los renglones cuya observación de la entidad la trae.
+- «valor_aceptado» es opcional, y solo en una CL: lo que acepta la médica, en pesos.
 
 USO  (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrador, sin bots)
 
@@ -53,6 +65,9 @@ from pathlib import Path
 from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
+
+from _dinero import a_numero, a_texto  # noqa: E402  (el lector único de pesos)
 
 QUIEN = "herramienta:pegar_escritos_en_el_motor"
 ROL = "HERRAMIENTA"
@@ -111,6 +126,7 @@ def leer_el_archivo(ruta: Path) -> dict:
                 "codigo": codigo,
                 "texto": texto,
                 "observacion": str(e.get("observacion") or "").strip(),
+                "valor_aceptado": _lo_que_acepta_la_medica(e.get("valor_aceptado"), codigo, i),
             }
         )
     glosa = datos.get("glosa")
@@ -119,6 +135,28 @@ def leer_el_archivo(ruta: Path) -> dict:
     except (TypeError, ValueError) as e:
         raise ValueError(f"«glosa» debe ser un número: {glosa!r}") from e
     return {"factura": factura, "glosa": glosa, "escritos": limpios}
+
+
+def _lo_que_acepta_la_medica(crudo: Any, codigo: str, i: int) -> Optional[float]:
+    """El «valor_aceptado» de un escrito: None si no lo trae (es de defensa).
+
+    Solo en una CL, y mayor que cero: desde el motor no se acepta nada (MG-25), y lo
+    que acepta la médica en una glosa de pertinencia va tal cual (MG-26)."""
+    if crudo is None or crudo == "":
+        return None
+    valor = a_numero(crudo)
+    if valor <= 0.5:
+        raise ValueError(
+            f"El escrito {i} trae «valor_aceptado» {crudo!r}: debe ser un valor en pesos "
+            "mayor que cero. Un escrito de defensa no lo lleva."
+        )
+    if not codigo.startswith("CL"):
+        raise ValueError(
+            f"El escrito {i} ({codigo}) trae «valor_aceptado», y solo una glosa de "
+            "pertinencia (CL) lo lleva: desde el motor no se acepta nada (MG-25). Lo que "
+            "acepta la médica en una CL va tal cual (MG-26)."
+        )
+    return valor
 
 
 def la_glosa_del_libro(db: Any, factura: str, glosa_id: Optional[int]) -> int:
@@ -156,16 +194,21 @@ def la_glosa_del_libro(db: Any, factura: str, glosa_id: Optional[int]) -> int:
     return libros[0]
 
 
-def _por_que_no(glosa: Any) -> str:
-    """Por qué no se le cambia el escrito a la respuesta de un renglón. Vacío si se puede."""
+def _por_que_no(glosa: Any, acepta: bool = False) -> str:
+    """Por qué no se le cambia el escrito a la respuesta de un renglón. Vacío si se puede.
+    `acepta`: el escrito es el de la médica que acepta plata (MG-26), y lo aceptado se
+    revisa con todo el grupo (`_lo_que_falta_para_aceptar`)."""
     from app.services import respuesta_del_concepto as rdc
 
     cerrado = rdc._lo_cerrado(glosa)
     if cerrado:
         return cerrado
     try:
-        if float(getattr(glosa, "valor_aceptado", 0) or 0) > 0.5:
-            return "aceptó plata, y el escrito del archivo es de defensa"
+        if float(getattr(glosa, "valor_aceptado", 0) or 0) > 0.5 and not acepta:
+            return (
+                "aceptó plata, y el escrito del archivo es de defensa (si es la respuesta de "
+                "la médica que acepta, el archivo debe traer «valor_aceptado»)"
+            )
     except (TypeError, ValueError):
         return "lo aceptado no es un número"
     if getattr(glosa, "radicado_en", None):
@@ -173,9 +216,40 @@ def _por_que_no(glosa: Any) -> str:
     return ""
 
 
-def los_grupos(db: Any, libro_id: int, codigo: str, observacion: str = "") -> tuple[list, list]:
+def _lo_que_falta_para_aceptar(grupo: Grupo, valor: float) -> str:
+    """Por qué no entra en el grupo el escrito que acepta `valor` (MG-26). Vacío si entra.
+
+    Entra solo donde el motor ya tiene ese valor aceptado. Si el grupo tiene varios
+    renglones, todos deben estar aceptados del todo: una aceptación parcial no pasa a los
+    gemelos (`respuesta_del_concepto.copiar_al_grupo`), y la copia le cambiaría la plata
+    al renglón que tuviera otra."""
+    from app.services import respuesta_del_concepto as rdc
+
+    en_el_motor = sum(a_numero(getattr(g, "valor_aceptado", 0)) for g in grupo.glosas)
+    if abs(en_el_motor - valor) > 0.5:
+        return (
+            f"este escrito acepta {a_texto(valor)} y en el motor ese concepto tiene aceptado "
+            f"{a_texto(en_el_motor)}. Primero «◐ Aceptar parcial» por {a_texto(valor)} en ese "
+            "concepto y analícelo; después vuelva a correr esto"
+        )
+    if len(grupo.glosas) > 1 and not all(rdc._acepta_todo(g) for g in grupo.glosas):
+        return (
+            "una aceptación parcial no pasa a los renglones gemelos (cada renglón se contesta "
+            "solo): analice aparte el renglón que aceptó y vuelva a correr esto"
+        )
+    return ""
+
+
+def los_grupos(
+    db: Any,
+    libro_id: int,
+    codigo: str,
+    observacion: str = "",
+    valor_aceptado: Optional[float] = None,
+) -> tuple[list, list]:
     """Los grupos de la glosa del libro con ese código (y esa observación, si se da), y
-    los renglones que no se tocan, con su motivo."""
+    los renglones que no se tocan, con su motivo. Con `valor_aceptado`, el escrito es el
+    de la médica que acepta (MG-26): solo los grupos que ya tienen ese valor aceptado."""
     from app.models.db import ConceptoGlosaRecord
     from app.services import respuesta_del_concepto as rdc
 
@@ -210,8 +284,11 @@ def los_grupos(db: Any, libro_id: int, codigo: str, observacion: str = "") -> tu
     # Un grupo con un solo renglón cerrado no se toca entero: el cambio del renglón que se
     # analizó pasa a sus gemelos (MG-24), y ese renglón no se puede cambiar.
     grupos: list[Grupo] = []
+    acepta = valor_aceptado is not None
     for gr in por_escrito.values():
-        motivo = next((m for m in (_por_que_no(g) for g in gr.glosas) if m), "")
+        motivo = next((m for m in (_por_que_no(g, acepta) for g in gr.glosas) if m), "")
+        if not motivo and acepta:
+            motivo = _lo_que_falta_para_aceptar(gr, valor_aceptado)
         if motivo:
             saltados.extend(
                 {"concepto_id": g.responde_concepto_id, "codigo": codigo, "motivo": motivo}
@@ -287,7 +364,9 @@ def pegar(db: Any, datos: dict, *, aplicar: bool) -> tuple[list, list]:
     resultados: list[Resultado] = []
     saltados: list[dict] = []
     for e in datos["escritos"]:
-        grupos, fuera = los_grupos(db, libro_id, e["codigo"], e["observacion"])
+        grupos, fuera = los_grupos(
+            db, libro_id, e["codigo"], e["observacion"], e.get("valor_aceptado")
+        )
         saltados.extend(fuera)
         if not grupos and not fuera:
             saltados.append(
