@@ -88,6 +88,12 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
     que ahora terminan en 2027: habrían salido servicios de 2027. Ahora el borde es
     el último que ya pasó, y solo cuentan los contratos del mismo pagador (la
     Policía de oncología no es la Policía general).
+  - la segunda batería dio 5 en rojo. Una era de tiempos y pasa sola. Las otras 4
+    venían de esa batería «al límite»: al volver a generarla cambiaron 35 de sus casos,
+    y había pruebas con las respuestas de la IA grabadas para los casos de antes. Esas
+    pruebas leen ahora una copia fija de la batería como era cuando se grabaron
+    (`tests/test_services/bateria_ia_casos_5_grabada.json`). La de `tools/` queda con la
+    malla nueva, para las próximas corridas.
 
 **Salud Total, lo que se le dijo a Yesid para hoy y lo que sigue:**
 - Para hoy, con lo que ya existe: la pantalla de Salud Total, «Extemporánea, o de
