@@ -68,8 +68,9 @@ motor, como las FMQ del 23-11.
   VERDE, con 34.302 pruebas que pasaron y 196 saltadas, en 15 minutos y 37
   segundos.
 
-Va en el PR #1316, en borrador. GitHub no corrió nada: el trabajo no arrancó por
-los pagos de la cuenta o el límite de gasto. Se dejó dicho una vez en el PR.
+Entró con el PR #1316, que Yesid fusionó el 30-11 a las 10:42. GitHub no corrió
+nada: el trabajo no arrancó por los pagos de la cuenta o el límite de gasto. Se
+dejó dicho una vez en el PR.
 
 #### PENDIENTE
 
@@ -85,9 +86,9 @@ los pagos de la cuenta o el límite de gasto. Se dejó dicho una vez en el PR.
 
 #### LO QUE SIGUE
 
-- Que Yesid fusione el #1316. Después del autodespliegue, el próximo DETALLE del
-  DGH se corre en el PC con `--todas-del-dispensario`, si todas sus glosas son
-  del Dispensario.
+- El próximo DETALLE del DGH se corre en el PC con `--todas-del-dispensario`, si
+  todas sus glosas son del Dispensario. Es el primer caso real con el arreglo ya
+  en el PC (mandamiento 12).
 
 #### CHANGELOG
 
