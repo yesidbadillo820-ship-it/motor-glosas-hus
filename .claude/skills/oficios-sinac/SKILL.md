@@ -1,6 +1,6 @@
 ---
 name: oficios-sinac
-description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta, en letra Bookman Old Style, con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete». Tampoco al acta de conciliación de glosas: esa va en el Excel de actas de SINAC (plantillas/ACTA_SINAC_2026.xlsx, decisión MC-25).
+description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta, en letra Bookman Old Style, con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete». Tampoco al acta de conciliación de glosas, que va en el Excel de actas de SINAC (plantillas/ACTA_SINAC_2026.xlsx, decisión MC-25).
 ---
 
 # Oficios con el membrete de SINAC SC SAS
