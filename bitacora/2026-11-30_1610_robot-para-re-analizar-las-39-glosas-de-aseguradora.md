@@ -76,8 +76,12 @@ Mutual Ser y dice cuál está radicada.
 
 La primera corrida del semáforo dio ROJO por una sola prueba,
 `test_no_hay_otro_lector_de_pesos`: el robot tenía su propio formateador de pesos
-para la pantalla. Ahora usa el de siempre, `_dinero.a_texto`. El resultado de la
-corrida final queda en el PR.
+para la pantalla. Ahora usa el de siempre, `_dinero.a_texto`. La corrida final, sobre
+la rama ya unida con `motor-glosas`, dio VERDE: pasan 34.550 pruebas y se saltan 193.
+
+**Fusionado el 30-11 en el PR #1332.** El CI de GitHub salió rojo, pero ninguno de sus
+8 trabajos arrancó: la cuenta tiene un pago fallido, y `motor-glosas` estaba rojo igual.
+Quedó explicado en un comentario del PR.
 
 **Costo y tiempo.** Cada glosa es una llamada a la IA, igual que el botón, con la IA que
 tenga el motor configurada. Tarda de 20 segundos a 2 minutos por glosa, y la primera puede
@@ -86,7 +90,8 @@ cerca de una hora.
 
 #### PENDIENTE
 
-- Que Yesid fusione el PR y el motor del PC se actualice. Después:
+- El PR ya está fusionado (#1332). Falta que el motor del PC se actualice
+  (`autodeploy_motor_local.cmd YA`). Después:
   1. correrlo sin opciones, para ver cuántas son de verdad y cuáles ya se radicaron;
   2. el piloto con la #9445, y mirarla en el motor;
   3. si está bien, `--aplicar`.
