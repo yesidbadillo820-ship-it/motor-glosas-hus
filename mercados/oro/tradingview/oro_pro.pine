@@ -1,0 +1,441 @@
+//@version=6
+// ════════════════════════════════════════════════════════════════════════════════
+//  ORO PRO · Entradas, SL y TP con su propia contabilidad (XAUUSD, TradingView)
+//  Bot del oro · motor-glosas-hus · mercados/oro/tradingview/oro_pro.pine · 30-11-2026
+//
+//  QUÉ HACE
+//  · Marca las entradas de una regla mecánica. Un disparador (Supertrend, cruce de
+//    EMA, MACD o ruptura de rango) solo vale si pasan los filtros que usted encienda:
+//    tendencia con la EMA 200, tendencia en una temporalidad mayor, fuerza con el ADX,
+//    RSI sin extremos y horario.
+//  · A cada entrada le pone su stop (por ATR o por el último mínimo/máximo) y tres
+//    objetivos en múltiplos del riesgo (1R, 2R y 3R), con cierre parcial en cada uno,
+//    stop a la entrada después del TP1 y stop al TP1 después del TP2.
+//  · Calcula el lote para arriesgar el % de la cuenta que usted escoja (oro: 1 lote =
+//    100 onzas) y avisa cuando el lote mínimo obliga a arriesgar más de eso.
+//  · Lleva la cuenta de TODAS las señales del gráfico, con el spread: cuántas ganan,
+//    el factor de ganancia, el promedio por operación y la peor racha. Esa tabla es lo
+//    más importante del script: dice si la regla sirvió en este gráfico, sin fe ciega.
+//  · Alertas de compra, venta, objetivos y stop (con todos los niveles en el mensaje).
+//
+//  QUÉ NO HACE
+//  · No predice el precio ni da órdenes. Una señal es lo que dice una regla, no una
+//    recomendación. Las decisiones con plata las toma una persona.
+//  · No repinta: todo se decide al cierre de cada vela, y la temporalidad mayor usa
+//    su última vela cerrada.
+//  · Los ajustes no se repiten en la línea de estado del gráfico (se ven en la rueda).
+//
+//  CÓMO CUENTA (supuestos, para que los números se puedan revisar)
+//  · Entra al cierre de la vela de la señal. Paga el spread una vez por operación.
+//  · Desde la vela siguiente revisa, en este orden: fin del horario (cierra a la
+//    apertura de la primera vela fuera de él), stop, TP1, TP2 y TP3.
+//  · Si una vela toca el stop y un objetivo, cuenta el stop (lo prudente).
+//  · Un stop que se mueve (a la entrada o al TP1) vale desde la vela siguiente.
+//  · Una señal contraria, si está encendida la opción, cierra al cierre y da la vuelta.
+//  · R = distancia de la entrada al stop inicial. Los USD de la tabla usan el lote
+//    real de cada operación (con el mínimo del bróker), sin interés compuesto.
+// ════════════════════════════════════════════════════════════════════════════════
+indicator("Oro PRO · Entradas, SL y TP", shorttitle = "Oro PRO", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
+
+// ───────────────────────────── 1 · La señal ─────────────────────────────
+G1 = "1 · Señal (disparador)"
+disparador = input.string("Supertrend", "Disparador", options = ["Supertrend", "Cruce de EMA", "MACD", "Ruptura de rango"], group = G1, tooltip = "Supertrend: cambia de color. Cruce de EMA: la rápida cruza la lenta. MACD: la línea cruza la señal. Ruptura: el cierre pasa el máximo o el mínimo de las últimas velas.", display = display.none)
+stFactor = input.float(3.0, "Supertrend · multiplicador", minval = 0.5, step = 0.1, group = G1, display = display.none)
+stAtr = input.int(10, "Supertrend · velas del ATR", minval = 1, group = G1, display = display.none)
+emaRapidaLargo = input.int(9, "EMA rápida", minval = 1, group = G1, display = display.none)
+emaLentaLargo = input.int(21, "EMA lenta", minval = 2, group = G1, display = display.none)
+macdRapida = input.int(12, "MACD · rápida", minval = 1, group = G1, display = display.none)
+macdLenta = input.int(26, "MACD · lenta", minval = 2, group = G1, display = display.none)
+macdSenal = input.int(9, "MACD · señal", minval = 1, group = G1, display = display.none)
+rupturaVelas = input.int(20, "Ruptura · velas del rango", minval = 2, group = G1, display = display.none)
+
+// ───────────────────────────── 2 · Los filtros ─────────────────────────────
+G2 = "2 · Filtros (encienda los que quiera)"
+usarTendencia = input.bool(true, "Tendencia: el precio del lado de la EMA", inline = "tend", group = G2, display = display.none)
+emaTendenciaLargo = input.int(200, "", minval = 2, inline = "tend", group = G2, display = display.none)
+usarHtf = input.bool(true, "Tendencia en temporalidad mayor", inline = "htf", group = G2, display = display.none)
+htf = input.timeframe("15", "", inline = "htf", group = G2, display = display.none)
+htfEmaLargo = input.int(50, "EMA de la temporalidad mayor", minval = 2, group = G2, display = display.none)
+usarAdx = input.bool(true, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none)
+adxMinimo = input.float(20, "", minval = 0, inline = "adx", group = G2, display = display.none)
+usarRsi = input.bool(true, "RSI de 14 sin extremos (no compra arriba de 70 ni vende abajo de 30)", group = G2, display = display.none)
+usarHorario = input.bool(true, "Solo en este horario", inline = "ses", group = G2, display = display.none)
+horario = input.session("0800-1200", "", inline = "ses", group = G2, tooltip = "Hora de la zona de abajo. 8:00 a 12:00 de Nueva York es la mañana de Colombia, cuando el oro mueve más volumen.", display = display.none)
+zona = input.string("America/New_York", "Zona horaria del horario", group = G2, display = display.none)
+cerrarFinHorario = input.bool(true, "Cerrar lo abierto al terminar el horario", group = G2, display = display.none)
+
+// ───────────────────────────── 3 · Stop y objetivos ─────────────────────────────
+G3 = "3 · Stop (SL) y objetivos (TP)"
+tipoStop = input.string("ATR", "Stop por", options = ["ATR", "Último mínimo/máximo"], group = G3, display = display.none)
+atrLargo = input.int(14, "ATR · velas", minval = 1, group = G3, display = display.none)
+atrMult = input.float(1.5, "ATR · multiplicador del stop", minval = 0.1, step = 0.1, group = G3, display = display.none)
+swingVelas = input.int(10, "Mínimo/máximo · velas", minval = 2, group = G3, display = display.none)
+swingColchon = input.float(0.2, "Mínimo/máximo · colchón en ATR", minval = 0, step = 0.05, group = G3, display = display.none)
+stopMinAtr = input.float(0.5, "Stop mínimo, en ATR", minval = 0, step = 0.1, group = G3, display = display.none)
+r1 = input.float(1.0, "TP1 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+r2 = input.float(2.0, "TP2 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+r3 = input.float(3.0, "TP3 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+parte1Pct = input.float(33, "% que se cierra en TP1", minval = 0, maxval = 100, group = G3, display = display.none)
+parte2Pct = input.float(33, "% que se cierra en TP2", minval = 0, maxval = 100, group = G3, display = display.none)
+moverAEntrada = input.bool(true, "Después del TP1, stop a la entrada", group = G3, display = display.none)
+moverATp1 = input.bool(true, "Después del TP2, stop al TP1", group = G3, display = display.none)
+senalContraria = input.bool(true, "Una señal contraria cierra y da la vuelta", group = G3, display = display.none)
+
+// ───────────────────────────── 4 · Cuenta y costos ─────────────────────────────
+G4 = "4 · Cuenta y costos"
+saldo = input.float(100, "Saldo de la cuenta (USD)", minval = 1, group = G4, display = display.none)
+riesgoPct = input.float(1.0, "Riesgo por operación (% del saldo)", minval = 0.01, step = 0.1, group = G4, display = display.none)
+onzasPorLote = input.float(100, "Onzas por lote (oro: 100)", minval = 0.0001, group = G4, display = display.none)
+loteMinimo = input.float(0.01, "Lote mínimo y paso del lote", minval = 0.0001, step = 0.01, group = G4, display = display.none)
+spreadPrecio = input.float(0.08, "Spread, en precio (Tickmill oro ≈ 0,08)", minval = 0, step = 0.01, group = G4, display = display.none)
+
+// ───────────────────────────── 5 · Lo que se ve ─────────────────────────────
+G5 = "5 · Lo que se ve"
+verTablero = input.bool(true, "Tablero", inline = "tab", group = G5, display = display.none)
+dondeTablero = input.string("Arriba a la derecha", "", options = ["Arriba a la derecha", "Arriba a la izquierda", "Abajo a la derecha", "Abajo a la izquierda"], inline = "tab", group = G5, display = display.none)
+verNiveles = input.bool(true, "Líneas de entrada, SL y TP", group = G5, display = display.none)
+verZonas = input.bool(true, "Zonas de riesgo (rojo) y beneficio (verde)", group = G5, display = display.none)
+verEtiquetas = input.bool(true, "Etiquetas de entrada y de salida", group = G5, display = display.none)
+verLineas = input.bool(true, "EMA de tendencia y Supertrend", group = G5, display = display.none)
+verFondo = input.bool(true, "Sombrear el horario", group = G5, display = display.none)
+
+// ───────────────────────────── Colores ─────────────────────────────
+C_VERDE = #22c55e
+C_VERDE_OSC = #15803d
+C_ROJO = #ef4444
+C_ROJO_OSC = #b91c1c
+C_AMBAR = #f59e0b
+C_GRIS = #94a3b8
+C_TINTA = #e2e8f0
+C_FONDO = #0b1220
+C_BORDE = #334155
+
+// ───────────────────────────── Números a la colombiana: 3.626,79 ─────────────────────────────
+numero(float x, int decimales) =>
+    string salida = "—"
+    if not na(x)
+        float v = math.round(math.abs(x), decimales)
+        int entero = math.floor(v)
+        string sEntero = str.tostring(entero)
+        int largo = str.length(sEntero)
+        string conPuntos = ""
+        for i = 0 to largo - 1
+            conPuntos := conPuntos + str.substring(sEntero, i, i + 1)
+            int faltan = largo - 1 - i
+            if faltan > 0 and faltan % 3 == 0
+                conPuntos := conPuntos + "."
+        string sDecimales = ""
+        if decimales > 0
+            float base = math.pow(10, decimales)
+            int fraccion = int(math.round((v - entero) * base))
+            sDecimales := "," + str.substring(str.tostring(fraccion + int(base)), 1)
+        salida := (x < 0 ? "−" : "") + conPuntos + sDecimales
+    salida
+
+// ───────────────────────────── Indicadores (todos en cada vela) ─────────────────────────────
+atr = ta.atr(atrLargo)
+[stLinea, stDireccion] = ta.supertrend(stFactor, stAtr)
+emaTendencia = ta.ema(close, emaTendenciaLargo)
+emaRapida = ta.ema(close, emaRapidaLargo)
+emaLenta = ta.ema(close, emaLentaLargo)
+[macdLinea, macdLineaSenal, macdHistograma] = ta.macd(close, macdRapida, macdLenta, macdSenal)
+rsi = ta.rsi(close, 14)
+[diMas, diMenos, adx] = ta.dmi(14, 14)
+techo = ta.highest(high, rupturaVelas)[1]
+piso = ta.lowest(low, rupturaVelas)[1]
+minimoReciente = ta.lowest(low, swingVelas)
+maximoReciente = ta.highest(high, swingVelas)
+// Temporalidad mayor sin repintar: la última vela CERRADA de esa temporalidad.
+htfCierre = request.security(syminfo.tickerid, htf, close[1], lookahead = barmerge.lookahead_on)
+htfMedia = request.security(syminfo.tickerid, htf, ta.ema(close, htfEmaLargo)[1], lookahead = barmerge.lookahead_on)
+enHorario = not na(time(timeframe.period, horario, zona))
+finHorario = enHorario[1] and not enHorario
+
+stSube = stDireccion < 0
+stGiroArriba = stDireccion < 0 and stDireccion[1] > 0
+stGiroAbajo = stDireccion > 0 and stDireccion[1] < 0
+emaCruzaArriba = ta.crossover(emaRapida, emaLenta)
+emaCruzaAbajo = ta.crossunder(emaRapida, emaLenta)
+macdCruzaArriba = ta.crossover(macdLinea, macdLineaSenal)
+macdCruzaAbajo = ta.crossunder(macdLinea, macdLineaSenal)
+rompeArriba = ta.crossover(close, techo)
+rompeAbajo = ta.crossunder(close, piso)
+
+disparoCompra = switch disparador
+    "Supertrend" => stGiroArriba
+    "Cruce de EMA" => emaCruzaArriba
+    "MACD" => macdCruzaArriba
+    => rompeArriba
+disparoVenta = switch disparador
+    "Supertrend" => stGiroAbajo
+    "Cruce de EMA" => emaCruzaAbajo
+    "MACD" => macdCruzaAbajo
+    => rompeAbajo
+
+okCompra = (not usarTendencia or close > emaTendencia) and (not usarHtf or htfCierre > htfMedia) and (not usarAdx or adx >= adxMinimo) and (not usarRsi or rsi < 70) and (not usarHorario or enHorario)
+okVenta = (not usarTendencia or close < emaTendencia) and (not usarHtf or htfCierre < htfMedia) and (not usarAdx or adx >= adxMinimo) and (not usarRsi or rsi > 30) and (not usarHorario or enHorario)
+senalCompra = disparoCompra and okCompra and barstate.isconfirmed
+senalVenta = disparoVenta and okVenta and barstate.isconfirmed
+
+// ───────────────────────────── Estado de la operación ─────────────────────────────
+var int lado = 0                 // 1 comprado, -1 vendido, 0 por fuera
+var float entrada = na
+var float nivelStop = na
+var float tp1 = na
+var float tp2 = na
+var float tp3 = na
+var float riesgo = na            // 1R: distancia de la entrada al stop inicial
+var bool tp1Ok = false
+var bool tp2Ok = false
+var float abierto = 0.0          // parte de la posición que sigue abierta (1 = toda)
+var float resultadoR = 0.0       // R ya ganados o perdidos en la operación, sin el spread
+var int barraEntrada = 0
+var float lotes = na
+var float riesgoUsd = na         // USD en juego con el lote real
+
+// Contabilidad de todas las señales del gráfico
+var int nOps = 0
+var int nGanadas = 0
+var float sumaR = 0.0
+var float ganadoR = 0.0
+var float perdidoR = 0.0
+var float sumaUsd = 0.0
+var float sumaRiesgoUsd = 0.0
+var int racha = 0
+var int peorRacha = 0
+var int nTp1 = 0
+var int nTp2 = 0
+var int nTp3 = 0
+var int nStop = 0
+var int nOtras = 0
+
+// Dibujos de la operación abierta
+var line lnEntrada = na
+var line lnStop = na
+var line lnTp1 = na
+var line lnTp2 = na
+var line lnTp3 = na
+var box bxRiesgo = na
+var box bxBeneficio = na
+
+parte1 = math.min(parte1Pct, 100) / 100
+parte2 = math.min(parte2Pct, 100 - math.min(parte1Pct, 100)) / 100
+usdPorR = saldo * riesgoPct / 100
+
+bool entroCompra = false
+bool entroVenta = false
+bool tocoObjetivo = false
+bool tocoStop = false
+string mensajeSalida = ""
+
+// ───────────────────────────── La contabilidad, vela por vela (solo al cierre) ─────────────────────────────
+if barstate.isconfirmed
+    float salida = na
+    string motivo = ""
+
+    // 1) La operación abierta: fin del horario, stop y objetivos (desde la vela siguiente a la entrada).
+    if lado != 0 and bar_index > barraEntrada
+        if cerrarFinHorario and usarHorario and finHorario
+            salida := open
+            motivo := "Fin del horario"
+        else if (lado == 1 and low <= nivelStop) or (lado == -1 and high >= nivelStop)
+            salida := nivelStop
+            motivo := tp2Ok and moverATp1 ? "Stop en TP1" : tp1Ok and moverAEntrada ? "Stop en la entrada" : "SL"
+        else
+            if not tp1Ok and ((lado == 1 and high >= tp1) or (lado == -1 and low <= tp1))
+                tp1Ok := true
+                resultadoR += parte1 * r1
+                abierto -= parte1
+                nTp1 += 1
+                tocoObjetivo := true
+                mensajeSalida := "TP1 " + numero(tp1, 2)
+                if verEtiquetas
+                    label.new(bar_index, lado == 1 ? high : low, "TP1 ✓", style = lado == 1 ? label.style_label_down : label.style_label_up, color = color.new(C_VERDE_OSC, 10), textcolor = color.white, size = size.tiny)
+                if moverAEntrada
+                    nivelStop := entrada
+                    if verNiveles
+                        line.set_x2(lnStop, bar_index)
+                        lnStop := line.new(bar_index, nivelStop, bar_index + 5, nivelStop, color = C_AMBAR, width = 2, style = line.style_dotted)
+            if tp1Ok and not tp2Ok and ((lado == 1 and high >= tp2) or (lado == -1 and low <= tp2))
+                tp2Ok := true
+                resultadoR += parte2 * r2
+                abierto -= parte2
+                nTp2 += 1
+                tocoObjetivo := true
+                mensajeSalida := "TP2 " + numero(tp2, 2)
+                if verEtiquetas
+                    label.new(bar_index, lado == 1 ? high : low, "TP2 ✓", style = lado == 1 ? label.style_label_down : label.style_label_up, color = color.new(C_VERDE_OSC, 10), textcolor = color.white, size = size.tiny)
+                if moverATp1
+                    nivelStop := tp1
+                    if verNiveles
+                        line.set_x2(lnStop, bar_index)
+                        lnStop := line.new(bar_index, nivelStop, bar_index + 5, nivelStop, color = C_AMBAR, width = 2, style = line.style_dotted)
+            if tp2Ok and ((lado == 1 and high >= tp3) or (lado == -1 and low <= tp3))
+                salida := tp3
+                motivo := "TP3"
+
+    // 2) Señal contraria: cierra al cierre de esta vela.
+    if lado != 0 and na(salida) and senalContraria and bar_index > barraEntrada and ((lado == 1 and senalVenta) or (lado == -1 and senalCompra))
+        salida := close
+        motivo := "Señal contraria"
+
+    // 3) Cierre de lo que quedaba abierto, y la cuenta.
+    if lado != 0 and not na(salida)
+        resultadoR += abierto * lado * (salida - entrada) / riesgo
+        float netoR = resultadoR - spreadPrecio / riesgo
+        nOps += 1
+        sumaR += netoR
+        sumaUsd += netoR * riesgoUsd
+        sumaRiesgoUsd += riesgoUsd
+        if netoR > 0
+            nGanadas += 1
+            ganadoR += netoR
+            racha := 0
+        else
+            perdidoR -= netoR
+            racha += 1
+            peorRacha := math.max(peorRacha, racha)
+        if motivo == "TP3"
+            nTp3 += 1
+            tocoObjetivo := true
+        else if motivo == "SL" or motivo == "Stop en la entrada" or motivo == "Stop en TP1"
+            nStop += 1
+            tocoStop := true
+        else
+            nOtras += 1
+        mensajeSalida := motivo + " " + numero(salida, 2) + " · " + (netoR >= 0 ? "+" : "") + numero(netoR, 2) + "R"
+        if verNiveles
+            line.set_x2(lnEntrada, bar_index)
+            line.set_x2(lnStop, bar_index)
+            line.set_x2(lnTp1, bar_index)
+            line.set_x2(lnTp2, bar_index)
+            line.set_x2(lnTp3, bar_index)
+        if verZonas
+            box.set_right(bxRiesgo, bar_index)
+            box.set_right(bxBeneficio, bar_index)
+        if verEtiquetas
+            label.new(bar_index, salida, motivo + "\n" + (netoR >= 0 ? "+" : "") + numero(netoR, 2) + "R", style = label.style_label_left, color = netoR > 0 ? color.new(C_VERDE_OSC, 5) : color.new(C_ROJO_OSC, 5), textcolor = color.white, size = size.small, textalign = text.align_left)
+        lado := 0
+        entrada := na
+        nivelStop := na
+        tp1 := na
+        tp2 := na
+        tp3 := na
+        riesgo := na
+        tp1Ok := false
+        tp2Ok := false
+        abierto := 0.0
+        resultadoR := 0.0
+
+    // 4) Entrada nueva (también la vuelta después de una señal contraria).
+    if lado == 0 and (senalCompra or senalVenta)
+        int nuevoLado = senalCompra ? 1 : -1
+        float distancia = tipoStop == "ATR" ? atrMult * atr : nuevoLado == 1 ? close - (minimoReciente - swingColchon * atr) : maximoReciente + swingColchon * atr - close
+        distancia := math.max(distancia, stopMinAtr * atr)
+        if not na(distancia) and distancia > 0
+            lado := nuevoLado
+            entrada := close
+            riesgo := distancia
+            nivelStop := close - lado * distancia
+            tp1 := close + lado * r1 * distancia
+            tp2 := close + lado * r2 * distancia
+            tp3 := close + lado * r3 * distancia
+            tp1Ok := false
+            tp2Ok := false
+            abierto := 1.0
+            resultadoR := 0.0
+            barraEntrada := bar_index
+            float loteIdeal = usdPorR / (distancia * onzasPorLote)
+            lotes := math.max(loteMinimo, math.floor(loteIdeal / loteMinimo) * loteMinimo)
+            riesgoUsd := lotes * onzasPorLote * distancia
+            entroCompra := lado == 1
+            entroVenta := lado == -1
+            if verNiveles
+                lnEntrada := line.new(bar_index, entrada, bar_index + 5, entrada, color = C_GRIS, width = 1)
+                lnStop := line.new(bar_index, nivelStop, bar_index + 5, nivelStop, color = C_ROJO, width = 2)
+                lnTp1 := line.new(bar_index, tp1, bar_index + 5, tp1, color = color.new(C_VERDE, 40), width = 1, style = line.style_dashed)
+                lnTp2 := line.new(bar_index, tp2, bar_index + 5, tp2, color = color.new(C_VERDE, 20), width = 1, style = line.style_dashed)
+                lnTp3 := line.new(bar_index, tp3, bar_index + 5, tp3, color = C_VERDE, width = 2)
+            if verZonas
+                bxRiesgo := box.new(bar_index, math.max(entrada, nivelStop), bar_index + 5, math.min(entrada, nivelStop), border_color = color.new(C_ROJO, 100), bgcolor = color.new(C_ROJO, 85))
+                bxBeneficio := box.new(bar_index, math.max(entrada, tp3), bar_index + 5, math.min(entrada, tp3), border_color = color.new(C_VERDE, 100), bgcolor = color.new(C_VERDE, 88))
+            string aviso = riesgoUsd > usdPorR * 1.05 ? "\n⚠ El lote mínimo obliga a arriesgar más del " + numero(riesgoPct, 1) + " %" : ""
+            string datos = (lado == 1 ? "▲ COMPRA " : "▼ VENTA ") + numero(entrada, 2) + "\nSL  " + numero(nivelStop, 2) + "   (" + numero(distancia, 2) + ")" + "\nTP1 " + numero(tp1, 2) + "\nTP2 " + numero(tp2, 2) + "\nTP3 " + numero(tp3, 2) + "\nLote " + numero(lotes, 2) + " · arriesga " + numero(riesgoUsd, 2) + " USD (" + numero(riesgoUsd / saldo * 100, 1) + " %)" + aviso
+            if verEtiquetas
+                label.new(bar_index, lado == 1 ? low : high, datos, style = lado == 1 ? label.style_label_up : label.style_label_down, color = lado == 1 ? color.new(C_VERDE_OSC, 5) : color.new(C_ROJO_OSC, 5), textcolor = color.white, size = size.small, textalign = text.align_left)
+            alert("Oro PRO · " + syminfo.ticker + " · " + (lado == 1 ? "COMPRA " : "VENTA ") + numero(entrada, 2) + " | SL " + numero(nivelStop, 2) + " | TP1 " + numero(tp1, 2) + " | TP2 " + numero(tp2, 2) + " | TP3 " + numero(tp3, 2) + " | Lote " + numero(lotes, 2) + " (señal de una regla, no una orden)", alert.freq_once_per_bar_close)
+
+    // 5) Mientras siga abierta, las líneas y las zonas avanzan con el precio.
+    if lado != 0
+        int hasta = bar_index + 5
+        if verNiveles
+            line.set_x2(lnEntrada, hasta)
+            line.set_x2(lnStop, hasta)
+            line.set_x2(lnTp1, hasta)
+            line.set_x2(lnTp2, hasta)
+            line.set_x2(lnTp3, hasta)
+        if verZonas
+            box.set_right(bxRiesgo, hasta)
+            box.set_right(bxBeneficio, hasta)
+
+    if mensajeSalida != ""
+        alert("Oro PRO · " + syminfo.ticker + " · " + mensajeSalida, alert.freq_once_per_bar_close)
+
+// ───────────────────────────── Lo que se dibuja siempre ─────────────────────────────
+plot(verLineas ? emaTendencia : na, "EMA de tendencia", color = color.new(C_AMBAR, 0), linewidth = 2)
+plot(verLineas and stSube ? stLinea : na, "Supertrend (sube)", color = color.new(C_VERDE, 0), style = plot.style_linebr)
+plot(verLineas and not stSube ? stLinea : na, "Supertrend (baja)", color = color.new(C_ROJO, 0), style = plot.style_linebr)
+bgcolor(verFondo and usarHorario and enHorario ? color.new(#38bdf8, 94) : na, title = "Horario")
+plotshape(entroCompra, "Compra", shape.triangleup, location.belowbar, color = C_VERDE, size = size.small, display = display.pane)
+plotshape(entroVenta, "Venta", shape.triangledown, location.abovebar, color = C_ROJO, size = size.small, display = display.pane)
+
+alertcondition(entroCompra, "Oro PRO · Compra", "Oro PRO: COMPRA en {{ticker}} a {{close}} (señal de una regla, no una orden)")
+alertcondition(entroVenta, "Oro PRO · Venta", "Oro PRO: VENTA en {{ticker}} a {{close}} (señal de una regla, no una orden)")
+alertcondition(tocoObjetivo, "Oro PRO · Objetivo", "Oro PRO: tocó un objetivo en {{ticker}} ({{close}})")
+alertcondition(tocoStop, "Oro PRO · Stop", "Oro PRO: tocó el stop en {{ticker}} ({{close}})")
+
+// ───────────────────────────── El tablero ─────────────────────────────
+posicion = switch dondeTablero
+    "Arriba a la izquierda" => position.top_left
+    "Abajo a la derecha" => position.bottom_right
+    "Abajo a la izquierda" => position.bottom_left
+    => position.top_right
+var table tablero = table.new(posicion, 2, 21, bgcolor = color.new(C_FONDO, 8), frame_color = C_BORDE, frame_width = 1, border_color = color.new(C_BORDE, 40), border_width = 1)
+
+celda(table t, int columna, int fila, string texto, color tinta, color fondo) =>
+    table.cell(t, columna, fila, texto, text_color = tinta, bgcolor = fondo, text_size = size.small, text_halign = columna == 0 ? text.align_left : text.align_right)
+
+fila2(table t, int fila, string nombre, string valor, color tinta) =>
+    celda(t, 0, fila, nombre, C_GRIS, na)
+    celda(t, 1, fila, valor, tinta, na)
+
+if verTablero and barstate.islast
+    float vaEnR = lado != 0 ? resultadoR + abierto * lado * (close - entrada) / riesgo - spreadPrecio / riesgo : na
+    float promedioR = nOps > 0 ? sumaR / nOps : na
+    float factor = perdidoR > 0 ? ganadoR / perdidoR : na
+    string tf = timeframe.isminutes ? timeframe.period + " min" : timeframe.period
+
+    celda(tablero, 0, 0, "ORO PRO · " + syminfo.ticker + " · " + tf, C_TINTA, color.new(#1e293b, 0))
+    table.merge_cells(tablero, 0, 0, 1, 0)
+    fila2(tablero, 1, "Disparador", disparador, C_TINTA)
+    fila2(tablero, 2, "Tendencia (EMA " + str.tostring(emaTendenciaLargo) + ")", close > emaTendencia ? "▲ Sube" : "▼ Baja", close > emaTendencia ? C_VERDE : C_ROJO)
+    fila2(tablero, 3, "Temporalidad mayor (" + htf + ")", htfCierre > htfMedia ? "▲ Sube" : "▼ Baja", htfCierre > htfMedia ? C_VERDE : C_ROJO)
+    fila2(tablero, 4, "Supertrend", stSube ? "● Verde" : "● Rojo", stSube ? C_VERDE : C_ROJO)
+    fila2(tablero, 5, "ADX 14", numero(adx, 1) + (adx >= adxMinimo ? " · con fuerza" : " · sin fuerza"), adx >= adxMinimo ? C_TINTA : C_AMBAR)
+    fila2(tablero, 6, "RSI 14", numero(rsi, 1), rsi >= 70 or rsi <= 30 ? C_AMBAR : C_TINTA)
+    fila2(tablero, 7, "ATR " + str.tostring(atrLargo), numero(atr, 2), C_TINTA)
+    fila2(tablero, 8, "Horario " + horario, enHorario ? "Abierto" : "Cerrado", enHorario ? C_VERDE : C_GRIS)
+    fila2(tablero, 9, "Operación", lado == 1 ? "Comprado desde " + numero(entrada, 2) : lado == -1 ? "Vendido desde " + numero(entrada, 2) : "Por fuera", lado == 1 ? C_VERDE : lado == -1 ? C_ROJO : C_GRIS)
+    fila2(tablero, 10, "Stop · objetivos", lado != 0 ? numero(nivelStop, 2) + " · " + (tp1Ok ? "✓" : numero(tp1, 2)) + " · " + (tp2Ok ? "✓" : numero(tp2, 2)) + " · " + numero(tp3, 2) : "—", C_TINTA)
+    fila2(tablero, 11, "Va en", lado != 0 ? (vaEnR >= 0 ? "+" : "") + numero(vaEnR, 2) + "R · " + (vaEnR >= 0 ? "+" : "") + numero(vaEnR * riesgoUsd, 2) + " USD" : "—", na(vaEnR) ? C_GRIS : vaEnR >= 0 ? C_VERDE : C_ROJO)
+    celda(tablero, 0, 12, "LO QUE DIERON LAS SEÑALES DE ESTE GRÁFICO (con spread)", C_AMBAR, color.new(#1e293b, 0))
+    table.merge_cells(tablero, 0, 12, 1, 12)
+    fila2(tablero, 13, "Operaciones cerradas", str.tostring(nOps), C_TINTA)
+    fila2(tablero, 14, "Ganadoras", nOps > 0 ? numero(nGanadas * 100.0 / nOps, 1) + " %" : "—", C_TINTA)
+    fila2(tablero, 15, "Factor de ganancia", na(factor) ? "—" : numero(factor, 2), na(factor) ? C_GRIS : factor >= 1 ? C_VERDE : C_ROJO)
+    fila2(tablero, 16, "Promedio por operación", na(promedioR) ? "—" : (promedioR >= 0 ? "+" : "") + numero(promedioR, 3) + "R", na(promedioR) ? C_GRIS : promedioR > 0 ? C_VERDE : C_ROJO)
+    fila2(tablero, 17, "Total con los lotes reales", (sumaUsd >= 0 ? "+" : "") + numero(sumaUsd, 2) + " USD", sumaUsd >= 0 ? C_VERDE : C_ROJO)
+    fila2(tablero, 18, "Peor racha", str.tostring(peorRacha) + " perdidas seguidas", C_TINTA)
+    fila2(tablero, 19, "TP1 · TP2 · TP3 · stop · otras", str.tostring(nTp1) + " · " + str.tostring(nTp2) + " · " + str.tostring(nTp3) + " · " + str.tostring(nStop) + " · " + str.tostring(nOtras), C_TINTA)
+    table.cell(tablero, 0, 20, "Una señal no es una orden · pase el mouse aquí", text_color = C_GRIS, text_size = size.tiny, text_halign = text.align_left, tooltip = "Con pocas operaciones el resultado es suerte. Si con muchas el promedio no es positivo, la regla no sirvió en este gráfico. Las decisiones con plata las toma usted.")
+    table.merge_cells(tablero, 0, 20, 1, 20)
