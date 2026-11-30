@@ -271,6 +271,9 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
     _glosa("HUS0000970001", "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA")
     _glosa("HUS0000970002", "SEGUROS DEL ESTADO S.A.", "CO4601", hoy)
     _glosa("HUS0000970003", "PROTEGER EPS", "TA0101", hoy, tercero_nit="901543211")
+    # 30-11-2026 (PN-92): SANITAS ya tiene su plantilla, confirmada con el correo del
+    # 03-11. El correo con las direcciones de la ficha se prueba con ASMET SALUD.
+    _glosa("HUS0000970007", "ASMET SALUD EPS S.A.S", "TA0201", hoy, tercero_nit="900935126")
     # La del ensayo del 27-11 (HUS0000580849): en BORRADOR, con su escrito. La ventana
     # tiene que decir que falta marcarla respondida, y dejar hacerlo ahí mismo.
     _glosa(
@@ -350,6 +353,7 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
                 "dudosa_no": _id("HUS0000970005"),
                 "dudosa_si": _id("HUS0000970006"),
                 "sanitas": _id("HUS0000920001"),
+                "ficha": _id("HUS0000970007"),
             }
         ),
         encoding="utf-8",

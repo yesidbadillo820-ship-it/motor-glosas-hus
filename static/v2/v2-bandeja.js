@@ -1584,7 +1584,8 @@
             (elMotorEnvia(cr)
               ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
               : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
-            '</p>' + pasosDelCorreo(cr, f) + (archivo ? pasosDelArchivo(archivo) : '')
+            // PN-92: el Excel de SANITAS va antes del correo, que lo lleva pegado.
+            '</p>' + (archivo ? pasosDelArchivo(archivo) : '') + pasosDelCorreo(cr, f)
           : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
             (archivo ? pasosDelArchivo(archivo) : '') +
             '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
@@ -1623,7 +1624,7 @@
             // Glosín celebra (PN-68).
             if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
             if (!gi) return recargar(cont, f);
-            return conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked))
+            return conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked), cr)
               .then(function (gi) {
                 return armarCarpetaDelGI(f, gi);
               })
@@ -1688,8 +1689,9 @@
       falta: 'Escoja el Excel que mandó SANITAS (900006037.xlsx).',
       noTrae: 'Ese Excel no trae la factura de esta glosa: revise que sea el de SANITAS para esta factura.',
       sinArchivo: 'El Excel no se llena todavía: hay renglones sin una respuesta segura. Conteste en la Bandeja lo que dice arriba.',
-      despues: 'Después adjúntelo al correo de la respuesta a SANITAS, y aquí deje el GI y la evidencia del envío.',
-      bajado: 'Adjúntelo al correo de la respuesta a SANITAS.',
+      // PN-92: si el motor envía el correo, lo llena otra vez y lo pega solo.
+      despues: 'Si el motor envía el correo (abajo), lo llena otra vez con la Bandeja y lo pega solo. Si lo envía usted, bájelo y adjúntelo, con el PDF.',
+      bajado: 'Adjúntelo al correo de la respuesta a SANITAS, con el PDF.',
       porDefecto: '900006037.xlsx',
       revisando: 'Revisando el Excel contra la Bandeja…',
     },
@@ -2139,7 +2141,7 @@
   // como número (P-257), y se arma la carpeta del GI. El motor no envía nada, salvo
   // que tenga la clave del buzón del hospital (P-258, `envioDelMotor`).
   function pasosDelCorreo(cr, f) {
-    var pdf = adjuntoDelCorreo(f);
+    var pdf = adjuntoDelCorreo(f, cr, GI_SIN_ESCRIBIR);
     var copiar = function (clave) {
       return ' <button type="button" class="v2-btn-fila" data-copiar="' + clave + '">Copiar</button>';
     };
@@ -2155,7 +2157,9 @@
       '<dt>Para</dt><dd>' + destinatariosHtml(cr) + copiar('para') + '</dd>' +
       '<dt>Asunto</dt><dd><span data-correo="asunto"></span>' + copiar('asunto') + '</dd>' +
       '<dt>Texto</dt><dd><pre class="rd-correo-texto" data-correo="texto"></pre>' + copiar('texto') + '</dd>' +
-      '<dt>Adjunto</dt><dd>' + esc(pdf) + ' <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
+      '<dt>Adjunto</dt><dd><span data-correo="adjunto">' + esc(pdf) + '</span> <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
+      // PN-92: SANITAS lo recibe también con su Excel lleno.
+      (cr.excel ? '<div>+ <b>' + esc(cr.excel) + '</b>: el de «El Excel para ' + esc(cr.entidad) + '», lleno con lo contestado en la Bandeja.</div>' : '') +
       (cr.adjuntos ? '<div class="v2-tenue">' + esc(cr.adjuntos) + '</div>' : '') + '</dd>' +
       '</dl>' + envioDelMotor(cr, f) + '</fieldset>' +
       '<fieldset class="fx-gi"><legend>3. La evidencia del envío</legend>' +
@@ -2219,7 +2223,8 @@
     var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
     return (
       '<div class="fx-envio-motor">' +
-      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF, y guardar la constancia del envío.</p>' +
+      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF' +
+      (cr.excel ? ' y el Excel lleno (' + esc(cr.excel) + ', el que suba arriba)' : '') + ', y guardar la constancia del envío.</p>' +
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
@@ -2255,6 +2260,12 @@
           err.classList.remove('oculto');
           return;
         }
+        // PN-92: SANITAS recibe su Excel lleno; sin él, el motor no envía nada.
+        if (cr.excel && !elExcelDelCorreo(form)) {
+          err.textContent = 'Suba arriba, en «El Excel para ' + cr.entidad + '», el Excel que mandó (' + cr.excel + '): va pegado al correo, lleno con lo de la Bandeja.';
+          err.classList.remove('oculto');
+          return;
+        }
         var deLaFicha = cr.origen === 'FICHA'
           ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
           : '';
@@ -2262,7 +2273,8 @@
           !prueba &&
           !window.confirm(
             'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
-              ', con ' + adjuntoDelCorreo(f) + '.' + deLaFicha + '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
+              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' + deLaFicha +
+              '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
           return;
@@ -2283,25 +2295,29 @@
       x.disabled = true;
     });
     boton.textContent = 'Enviando…';
-    return api('/glosas/' + f.id + '/enviar-correo', {
-      method: 'POST',
-      // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
-      body: { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' },
-      blob: true,
-    })
+    var conElExcel = cr.excel ? ' y el Excel lleno' : '';
+    // PN-92: el Excel que mandó la entidad (SANITAS) va con el pedido; el motor lo llena
+    // otra vez con la Bandeja y lo pega al correo.
+    return (cr.excel ? enBase64(elExcelDelCorreo(form)) : Promise.resolve(null))
+      .then(function (excel) {
+        // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
+        var cuerpo = { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' };
+        if (excel) cuerpo.excel_b64 = excel;
+        return api('/glosas/' + f.id + '/enviar-correo', { method: 'POST', body: cuerpo, blob: true });
+      })
       .then(function (r) {
         V2.bajar(r.blob, r.nombre || (prueba ? 'constancia-prueba.pdf' : gi + '.zip'));
         var para = decodeURIComponent(r.cabecera('X-Correo-Para') || '');
         var aviso = decodeURIComponent(r.cabecera('X-Correo-Aviso') || '');
         if (prueba) {
-          V2.aviso('Prueba enviada a ' + para + ', con el PDF. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
+          V2.aviso('Prueba enviada a ' + para + ', con el PDF' + conElExcel + '. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
           return;
         }
         var donde = r.cabecera('X-Carpeta-GI');
         V2.aviso(
           'Enviado a ' + cr.entidad + ' (' + para + '). Quedó radicada con el ' + gi +
             (donde ? ', y la carpeta del GI quedó en ' + decodeURIComponent(donde) : '') +
-            ' con la constancia, el correo y el PDF. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
+            ' con la constancia, el correo y el PDF' + conElExcel + '. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
           aviso ? 'aviso' : 'ok',
           16000
         );
@@ -2340,9 +2356,12 @@
 
   function prenderElCorreoParaRadicar(form, cr, f) {
     var pintar = function () {
-      var partes = lasPartesDelCorreo(cr, f, form.gi.value.trim().toUpperCase());
+      var gi = form.gi.value.trim().toUpperCase();
+      var partes = lasPartesDelCorreo(cr, f, gi);
       form.querySelector('[data-correo="asunto"]').textContent = partes.asunto;
       form.querySelector('[data-correo="texto"]').textContent = partes.texto;
+      // PN-92: el nombre del PDF, con el GI si la entidad lo recibe así (SANITAS).
+      form.querySelector('[data-correo="adjunto"]').textContent = adjuntoDelCorreo(f, cr, gi || GI_SIN_ESCRIBIR);
       // «Copiar» copia solo las direcciones marcadas.
       form.querySelector('[data-correo="para"]').textContent = losMarcados(form, cr).join('; ');
     };
@@ -2370,24 +2389,56 @@
     });
     var pdf = form.querySelector('[data-bajar-pdf]');
     pdf.onclick = function () {
-      bajarElPdf(f, pdf, adjuntoDelCorreo(f));
+      bajarElPdf(f, pdf, adjuntoDelCorreo(f, cr, form.gi.value.trim().toUpperCase()));
     };
   }
 
-  // El nombre del PDF que va en el correo: el número de la factura (P-160).
-  function adjuntoDelCorreo(f) {
-    return (f.caso.factura || 'respuesta') + '.pdf';
+  // El GI todavía sin escribir, como lo muestra el molde del correo (V2.correoConLosDatos).
+  var GI_SIN_ESCRIBIR = 'GI-__-____-2026';
+
+  // El nombre del PDF que va en el correo: el número de la factura (P-160). Si la
+  // plantilla de la entidad dice otro (`nombre_del_pdf`), va ese: SANITAS lo recibe
+  // con el GI, «GI-33-5664-2026.pdf» (PN-92, envio_de_la_respuesta.nombre_del_adjunto).
+  function adjuntoDelCorreo(f, cr, gi) {
+    var factura = f.caso.factura || 'respuesta';
+    if (cr && cr.nombre_del_pdf && gi) return cr.nombre_del_pdf.split('{gi}').join(gi).split('{factura}').join(factura);
+    return factura + '.pdf';
+  }
+
+  // PN-92 (30-11-2026). El Excel que se subió en «El Excel para …» (SANITAS): el motor
+  // lo llena otra vez con la Bandeja y lo pega al correo. Va en base64 en el pedido.
+  function elExcelDelCorreo(form) {
+    var campo = form.querySelector('input[name="archivo_entidad"]');
+    return campo && campo.files && campo.files[0] ? campo.files[0] : null;
+  }
+
+  function enBase64(archivo) {
+    return new Promise(function (bien, mal) {
+      if (!archivo) {
+        mal(new Error('Falta el Excel: súbalo arriba y vuelva a enviar.'));
+        return;
+      }
+      var lector = new FileReader();
+      lector.onload = function () {
+        var url = String(lector.result || '');
+        bien(url.slice(url.indexOf(',') + 1));
+      };
+      lector.onerror = function () {
+        mal(new Error('No se pudo leer el Excel: vuelva a escogerlo.'));
+      };
+      lector.readAsDataURL(archivo);
+    });
   }
 
   // Por correo, la carpeta del GI guarda también el PDF que se mandó, con el nombre
   // de la factura, igual que el adjunto. Si no se puede bajar, la carpeta se arma
   // con lo demás y se dice.
-  function conElPdfDeLaRespuesta(f, gi, incluir) {
+  function conElPdfDeLaRespuesta(f, gi, incluir, cr) {
     if (!incluir) return Promise.resolve(gi);
     return api('/glosas/' + f.id + '/dictamen.pdf', { blob: true }).then(
       function (r) {
         var archivos = Array.prototype.slice.call(gi.archivos);
-        archivos.push(new File([r.blob], adjuntoDelCorreo(f), { type: 'application/pdf' }));
+        archivos.push(new File([r.blob], adjuntoDelCorreo(f, cr, gi.consecutivo), { type: 'application/pdf' }));
         return { consecutivo: gi.consecutivo, archivos: archivos };
       },
       function () {

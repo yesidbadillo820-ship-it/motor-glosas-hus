@@ -68,6 +68,26 @@ def test_dice_que_falta_y_lo_que_va_a_decir_el_archivo():
     assert "Ese Excel no trae la factura de esta glosa" in BANDEJA
 
 
+def test_el_correo_de_sanitas_lleva_el_excel_y_el_pdf_con_el_gi():
+    """PN-92 (30-11-2026): el correo del 03-11 (GI-33-5664-2026). El Excel se sube antes
+    del correo, el motor lo recibe en el pedido de envío, y el PDF va con el GI por nombre
+    cuando la plantilla lo dice (`nombre_del_pdf`)."""
+    # El Excel va arriba del correo, que lo lleva pegado.
+    assert "'</p>' + (archivo ? pasosDelArchivo(archivo) : '') + pasosDelCorreo(cr, f)" in BANDEJA
+    # Sin el Excel, el motor no envía; con él, va en base64 en el pedido.
+    assert "if (cr.excel && !elExcelDelCorreo(form)) {" in BANDEJA
+    assert "(cr.excel ? enBase64(elExcelDelCorreo(form)) : Promise.resolve(null))" in BANDEJA
+    assert "if (excel) cuerpo.excel_b64 = excel;" in BANDEJA
+    assert "lector.readAsDataURL(archivo);" in BANDEJA
+    # El nombre del PDF sale de la plantilla, con el GI que se escriba.
+    assert "function adjuntoDelCorreo(f, cr, gi) {" in BANDEJA
+    assert "cr.nombre_del_pdf.split('{gi}').join(gi)" in BANDEJA
+    assert "adjuntoDelCorreo(f, cr, gi || GI_SIN_ESCRIBIR)" in BANDEJA
+    assert "conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked), cr)" in (
+        BANDEJA
+    )
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="sin node")
 def test_el_codigo_de_la_pantalla_es_javascript_valido():
     r = subprocess.run(

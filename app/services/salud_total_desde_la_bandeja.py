@@ -591,6 +591,19 @@ def es_ratificada(glosa: Any) -> bool:
     )
 
 
+def el_escrito_no_sale(db: Any, libro: Any) -> Optional[str]:
+    """Por qué el escrito de la glosa del libro no puede ir todavía en el archivo de la
+    entidad, o None. Es la misma regla del envío por correo y del robot: el escrito NO
+    LISTO PARA RADICAR, el borrador del piloto sin liberar o el que no pasa los frenos
+    de hoy (`envio_de_la_respuesta.lo_que_frena_el_escrito`). No guarda nada.
+
+    PN-92 (30-11-2026): con la HUS0000570465 de SANITAS, el Excel se dejaba bajar
+    lleno con un escrito que el motor había dejado NO LISTO."""
+    from app.services.envio_de_la_respuesta import lo_que_frena_el_escrito
+
+    return lo_que_frena_el_escrito(db, libro)
+
+
 def armar(
     db: Any,
     notificacion: bytes,
@@ -646,6 +659,13 @@ def armar(
                 renglones = []
             for r in registros:
                 responder(r, renglones)
+            # PN-92: con todo contestado, el escrito todavía tiene que poder salir. Lo que
+            # falta registro por registro se dice primero, porque es más preciso.
+            if not any(r.origen in (SIN_RESPUESTA, SIN_DECIDIR) for r in registros):
+                freno = el_escrito_no_sale(db, libro)
+                for r in registros if freno else ():
+                    r.origen = SIN_RESPUESTA
+                    r.motivo = freno
         problemas = [r for r in registros if r.origen in (SIN_RESPUESTA, SIN_DECIDIR)]
         prefijo = (registros_crudos[0].get("PrefijoFac") or "").strip()
         completa = libro is not None and not ajena and not problemas

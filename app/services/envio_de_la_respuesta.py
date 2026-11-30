@@ -81,6 +81,8 @@ AVISO_DE_PRUEBA = (
 TOPE_DEL_PAQUETE = 30
 #: Gmail recibe hasta 25 MB por correo, y los adjuntos crecen un tercio al codificarse.
 PESO_MAXIMO = 18 * 1024 * 1024
+#: PN-92 (30-11-2026): el tipo del Excel que va pegado al correo de SANITAS.
+TIPO_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 #: Lo que frena una factura y se arregla confirmando el reenvío.
 _SE_PUEDE_REENVIAR = ("YA_RADICADA", "YA_ENVIADO")
 
@@ -262,10 +264,15 @@ def con_los_datos(plantilla: str, gi: str, facturas: str, glosado: Any, aceptado
     )
 
 
-def nombre_del_adjunto(glosa: Any) -> str:
+def nombre_del_adjunto(glosa: Any, plantilla: str = "", gi: str = "") -> str:
     """El PDF va con el número de la factura por nombre (P-160), como en la ventana
-    (`adjuntoDelCorreo`)."""
-    return f"{getattr(glosa, 'factura', None) or 'respuesta'}.pdf"
+    (`adjuntoDelCorreo`). Si la plantilla de la entidad dice otro nombre
+    (`nombre_del_pdf`), va ese: SANITAS lo recibe con el GI, «GI-33-5664-2026.pdf»
+    (PN-92)."""
+    factura = getattr(glosa, "factura", None) or "respuesta"
+    if plantilla and gi:
+        return plantilla.replace("{gi}", gi).replace("{factura}", factura)
+    return f"{factura}.pdf"
 
 
 def las_facturas(facturas: list[str]) -> str:
@@ -294,6 +301,9 @@ class Correo:
     eml: bytes = field(repr=False)
     #: Todos los adjuntos, (nombre, PDF), en el orden de las facturas (PN-87).
     adjuntos: list[tuple[str, bytes]] = field(default_factory=list, repr=False)
+    #: Lo que va pegado además de los PDF, (nombre, datos, tipo): el Excel lleno de
+    #: SANITAS (PN-92).
+    otros: list[tuple[str, bytes, str]] = field(default_factory=list, repr=False)
 
 
 def _politica(asunto: str, desde: str, para: list[str]):
@@ -318,11 +328,13 @@ def armar_el_correo(
     ahora: Optional[datetime] = None,
     glosado: Optional[float] = None,
     aceptado: Optional[float] = None,
+    otros: Optional[list[tuple[str, bytes, str]]] = None,
 ) -> Correo:
     """El correo de la entidad con sus datos puestos y el PDF pegado.
 
     `glosado` y `aceptado`: los de la carátula del PDF que se pega
-    (`respuesta_del_concepto.valores_del_papel`). Sin ellos, los de la glosa."""
+    (`respuesta_del_concepto.valores_del_papel`). Sin ellos, los de la glosa.
+    `otros`: lo que va pegado además del PDF (el Excel de SANITAS, PN-92)."""
     if glosado is None:
         glosado = getattr(glosa, "valor_objetado", 0)
     if aceptado is None:
@@ -330,13 +342,14 @@ def armar_el_correo(
     return _armar(
         cr,
         getattr(glosa, "factura", None) or "",
-        [(nombre_del_adjunto(glosa), pdf)],
+        [(nombre_del_adjunto(glosa, str(cr.get("nombre_del_pdf") or ""), gi), pdf)],
         gi,
         desde,
         prueba=prueba,
         ahora=ahora,
         glosado=glosado,
         aceptado=aceptado,
+        otros=otros,
     )
 
 
@@ -388,7 +401,9 @@ def _armar(
     ahora: Optional[datetime],
     glosado: Any,
     aceptado: Any,
+    otros: Optional[list[tuple[str, bytes, str]]] = None,
 ) -> Correo:
+    otros = list(otros or [])
     asunto = con_los_datos(cr.get("asunto", ""), gi, facturas, glosado, aceptado)
     texto = con_los_datos(cr.get("texto", ""), gi, facturas, glosado, aceptado)
     de_la_entidad = [p.strip() for p in (cr.get("para") or []) if p and str(p).strip()]
@@ -424,6 +439,9 @@ def _armar(
     mensaje.set_content(texto, cte="quoted-printable")
     for nombre, datos in adjuntos:
         mensaje.add_attachment(datos, maintype="application", subtype="pdf", filename=nombre)
+    for nombre, datos, tipo in otros:
+        principal, _, sub = tipo.partition("/")
+        mensaje.add_attachment(datos, maintype=principal, subtype=sub, filename=nombre)
     return Correo(
         desde=desde,
         para=para,
@@ -434,6 +452,7 @@ def _armar(
         message_id=message_id,
         eml=mensaje.as_bytes(policy=_politica(asunto, desde, para)),
         adjuntos=list(adjuntos),
+        otros=otros,
     )
 
 
@@ -753,9 +772,10 @@ def constancia_del_envio(
         ["Lo que contestó Gmail al recibirlo", p(respuesta)],
         ["Envió", p(f"{usuario}, con el Motor de Glosas")],
     ]
+    # PN-92: también lo que va pegado además de los PDF (el Excel de SANITAS).
     adjuntos = [["Adjunto", "Tamaño", "Huella SHA-256"]] + [
         [p(nombre), p(f"{len(datos):,} bytes".replace(",", ".")), p(huella(datos), tenue)]
-        for nombre, datos in piezas
+        for nombre, datos in [*piezas, *((n, d) for n, d, _ in correo.otros)]
     ]
     estilo_tabla = TableStyle(
         [
@@ -905,12 +925,15 @@ def enviar_la_respuesta(
     contexto_ssl: Optional[ssl.SSLContext] = None,
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
+    excel: Optional[bytes] = None,
 ) -> ResultadoDelEnvio:
     """Envía la respuesta de la glosa a su entidad (o la prueba al mismo buzón), guarda
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
 
     `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
     `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha.
+    `excel`: el Excel que mandó la entidad, si su plantilla lo pide (SANITAS, PN-92):
+    el motor lo llena con lo de la Bandeja y lo pega al correo.
 
     Levanta `NoSeEnvia` (y sus hijas) con el mensaje para el gestor, y
     `carpeta_del_gi.DatoMalo` si el GI no tiene la forma de un GI."""
@@ -925,7 +948,116 @@ def enviar_la_respuesta(
         contexto_ssl=contexto_ssl,
         para=para,
         confirmo_direcciones=confirmo_direcciones,
+        excel=excel,
     )
+
+
+def lo_que_frena_el_escrito(db: Session, glosa: Any) -> Optional[str]:
+    """Por qué el escrito de esta glosa todavía no puede salir a la entidad, dicho
+    corto, o None si puede salir.
+
+    Es la regla del envío por correo y del robot (`_lo_que_la_frena`): el borrador del
+    piloto automático sin liberar, el escrito NO LISTO PARA RADICAR o el que no pasa
+    los frenos de hoy. Pero no guarda nada, porque la usan «Revisar qué va» del archivo
+    de Salud Total y del Excel de SANITAS, que solo leen (PN-92, 30-11-2026: la
+    HUS0000570465 dejaba bajar el Excel con un escrito NO LISTO)."""
+    from app.services import veredicto_guardado
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+    from app.services.frenos_de_hoy import lo_que_frena
+
+    if (getattr(glosa, "workflow_state", "") or "").upper() == ESTADO_CUARENTENA:
+        return "es un borrador del piloto automático sin liberar: libérelo primero («Liberar»)"
+    dicho = veredicto_guardado.leer(glosa)
+    if dicho.get("estado") == veredicto_guardado.NO_LISTO:
+        # El primer motivo dice qué falta («Concepto 2 (SO3601): todavía no tiene
+        # respuesta.»), para que la ventana no diga solo «NO LISTO».
+        motivo = next(
+            (str(m).strip().rstrip(".") for m in dicho.get("motivos") or [] if str(m).strip()),
+            "",
+        )
+        return (
+            "el escrito está NO LISTO PARA RADICAR"
+            + (f" ({motivo})" if motivo else "")
+            + ": corríjalo en la Bandeja"
+        )
+    encontrado = lo_que_frena(db, glosa)
+    if encontrado.frena:
+        return (
+            f"el escrito no pasa los frenos de hoy ({encontrado.motivo}): corríjalo en la Bandeja"
+        )
+    return None
+
+
+def _el_excel_de_la_entidad(
+    db: Session,
+    cr: dict,
+    glosas: list[Any],
+    excel: Optional[bytes],
+    usuario: Any,
+    *,
+    prueba: bool,
+) -> list[tuple[str, bytes, str]]:
+    """Lo que va pegado al correo además del PDF: el Excel de la entidad, lleno.
+
+    PN-92 (30-11-2026). Yesid: «asi se envian los correos a sanitas y sus remitentes»,
+    con el correo del 03-11-2026 (GI-33-5664-2026): a SANITAS le va su Excel
+    (900006037.xlsx) lleno con la respuesta, y el PDF. El motor lo vuelve a llenar aquí,
+    en el momento de enviar, con lo que dice la Bandeja ahora
+    (`sanitas_desde_la_bandeja`). No sale a medias: sin el Excel, con otra factura, con
+    facturas de más o con un renglón sin respuesta segura, no sale nada y se dice por
+    qué. En la prueba al buzón el escrito NO LISTO no frena, como en el resto del envío."""
+    nombre = str(cr.get("excel") or "")
+    if not nombre:
+        return []
+    entidad = cr.get("entidad") or "la entidad"
+    if len(glosas) > 1:
+        raise NoSeEnvia(
+            f"{entidad} recibe la respuesta con su Excel lleno ({nombre}), y el motor todavía "
+            "no lo pega en un correo de varias facturas: envíe cada una desde su «Marcar "
+            "radicada», o el correo usted, con el Excel. No salió nada.",
+            motivo="SIN_EXCEL",
+        )
+    if not excel:
+        raise NoSeEnvia(
+            f"{entidad} recibe la respuesta con su Excel lleno: suba el que mandó ({nombre}) "
+            f"en «El Excel para {entidad}», en «Marcar radicada», y vuelva a enviar. No salió "
+            "nada.",
+            motivo="SIN_EXCEL",
+        )
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import sanitas_desde_la_bandeja as sn
+
+    try:
+        salida = sn.armar(db, excel, usuario=usuario, frenar=not prueba)
+    except sn.ExcelMalo as e:
+        raise NoSeEnvia(f"{e} No salió nada.", motivo="EXCEL_MALO") from e
+    glosa = glosas[0]
+    factura = getattr(glosa, "factura", "") or ""
+    numero = st.numero_de_factura(factura)
+    if numero not in {f["numero"] for f in salida["facturas"]}:
+        raise NoSeEnvia(
+            f"Ese Excel no trae la factura {factura}: revise que sea el que mandó {entidad} "
+            "para esta factura. No salió nada.",
+            motivo="EXCEL_DE_OTRA_FACTURA",
+        )
+    otras = sorted(f["factura"] for f in salida["facturas"] if f["numero"] != numero)
+    if otras:
+        raise NoSeEnvia(
+            f"Ese Excel trae también {las_facturas(otras)}, y este correo lleva solo la "
+            f"{factura}: el motor todavía no lo envía con varias facturas. Bájelo lleno y "
+            "envíe el correo usted. No salió nada.",
+            motivo="EXCEL_CON_OTRAS",
+        )
+    if salida["excel"] is None:
+        la = salida["facturas"][0]
+        primero = (la.get("problemas") or [{}])[0].get("motivo") or ""
+        raise NoSeEnvia(
+            f"El Excel no se llenó: {la.get('cuantos_problemas') or 'hay'} renglón(es) sin una "
+            "respuesta segura" + (f" ({primero})" if primero else "") + ". Arréglelo en la "
+            "Bandeja y vuelva a enviar. No salió nada.",
+            motivo="EXCEL_A_MEDIAS",
+        )
+    return [(nombre, salida["excel"], TIPO_XLSX)]
 
 
 def a_quienes(cr: dict, elegidas: Optional[list[str]]) -> list[str]:
@@ -1117,6 +1249,7 @@ def _enviar(
     contexto_ssl: Optional[ssl.SSLContext],
     para: Optional[list[str]] = None,
     confirmo_direcciones: bool = False,
+    excel: Optional[bytes] = None,
 ) -> ResultadoDelEnvio:
     """El envío de una factura (`enviar_la_respuesta`) o de varias con el mismo GI
     (`enviar_el_paquete`, PN-87): un solo correo, una sola constancia y un solo .eml."""
@@ -1172,6 +1305,8 @@ def _enviar(
             raise NoSeEnvia(mensaje, motivo=motivo)
         if frenos:
             raise _el_freno_del_paquete(frenos)
+    # PN-92: el Excel de la entidad que lo pide (SANITAS), lleno ahora con la Bandeja.
+    otros = _el_excel_de_la_entidad(db, cr, glosas, excel, usuario, prueba=prueba)
 
     elaborado = usuario.nombre or usuario.email or ""
     piezas: list[tuple[str, bytes]] = []
@@ -1193,7 +1328,7 @@ def _enviar(
             "en el motor: no hay PDF que enviar. Contéstela primero. No salió nada.",
             motivo="SIN_PDF",
         )
-    peso = sum(len(pdf) for _, pdf in piezas)
+    peso = sum(len(pdf) for _, pdf in piezas) + sum(len(datos) for _, datos, _ in otros)
     if peso > PESO_MAXIMO:
         raise NoSeEnvia(
             f"{'El PDF pesa' if una else f'Los {len(piezas)} PDF pesan'} {_mb(peso)} MB, y "
@@ -1214,6 +1349,7 @@ def _enviar(
             prueba=prueba,
             glosado=valores[0].objetado,
             aceptado=valores[0].aceptado,
+            otros=otros,
         )
     else:
         correo = armar_el_correo_del_paquete(
@@ -1257,6 +1393,10 @@ def _enviar(
     _anotar_en_envios(db, correo.para, correo.asunto, contexto, True)
     # Una anotación por factura: el freno de los dos envíos es por factura (PN-87).
     paquete = "" if una else f" | En un solo correo con {len(glosas)} facturas: {nombradas}"
+    # PN-92: el Excel que se pegó también queda con su huella.
+    con_el_excel = "".join(
+        f" | Adjunto: {nombre} (SHA-256 {huella(datos)})" for nombre, datos, _ in correo.otros
+    )
     for g, (nombre, pdf) in zip(glosas, correo.adjuntos):
         _anotar_en_auditoria(
             db,
@@ -1266,7 +1406,7 @@ def _enviar(
             correo.message_id,
             f"{'Prueba al buzón' if prueba else 'A ' + entidad}: {correo.asunto} | Para: "
             f"{'; '.join(correo.para)} | Desde: {correo.desde} | Gmail: {respuesta} | "
-            f"Adjunto: {nombre} (SHA-256 {huella(pdf)}){paquete}",
+            f"Adjunto: {nombre} (SHA-256 {huella(pdf)}){con_el_excel}{paquete}",
         )
     sufijo = "prueba-" if prueba else ""
     marca = (primera.factura or "") if una else gi
@@ -1349,6 +1489,8 @@ def _enviar(
                     (resultado.nombre_constancia, constancia),
                     (resultado.nombre_eml, resultado.eml),
                     adjunto,
+                    # PN-92: el Excel lleno que se le mandó a la entidad.
+                    *((nombre, datos) for nombre, datos, _ in correo.otros),
                 ]
             parte = cg.agregar_a_la_carpeta(gi, g.factura or "", archivos, armar_pdf=False)
             guardados += parte.guardados

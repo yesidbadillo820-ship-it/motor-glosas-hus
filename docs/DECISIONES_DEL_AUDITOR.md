@@ -7683,11 +7683,46 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       pone la respuesta de siempre de Salud Total;
     - el archivo sale con el mismo nombre con que llegó (`900006037.xlsx`);
     - por ahora el Excel se baja de la ventana y se adjunta a mano al correo. Que el
-      correo del motor lo lleve adjunto va después.
+      correo del motor lo lleve adjunto va después (se hizo el mismo día: PN-92).
 
   *(30-11-2026 · chat de ese día · `app/services/sanitas_desde_la_bandeja.py` ·
   `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
   `bitacora/2026-11-30_1050_salud-total-desde-la-bandeja-el-archivo-sale-de-lo-contestad.md`)*
+- **PN-92 · El correo de SANITAS es el del 03-11-2026, con su Excel lleno y el PDF con
+  el GI.** Yesid, el 30-11-2026, con el pantallazo del correo que salió el 03-11-2026
+  (GI-33-5664-2026): «asi se envian los correos a sanitas y sus remitentes». El correo
+  dice:
+  - asunto: «SANITAS_NOTIFICACIÓN RESPUESTA A GLOSA INICIAL GI-33-5664-2026»;
+  - para: glosas@colsanitas.com, glosascuentasmedicas@colsanitas.com y
+    recepcionfecm@fe.epssanitas.com;
+  - texto: «SEÑORES / SANITAS EPS / De acuerdo al asunto me permito emitir trámites de
+    respuestas a GLOSA INICIAL, en documentos adjuntos para su respectiva validación y
+    pertinencia. / Consecutivo: GI-33-5664-2026 / Sin otro particular. / Cordialmente»;
+  - adjuntos: `900006037.xlsx` y `GI-33-5664-2026.pdf`;
+  - desde: el buzón del gestor (glosashus09@sinacsc.com).
+  - → *Sin preguntar:* la plantilla de SANITAS en
+    `app/data/correo_de_respuesta_de_glosas.json` es esa, tal cual. Hasta ese día el
+    motor armaba el correo de SANITAS con la ficha de Cartera: dos direcciones (le
+    faltaba recepcionfecm@fe.epssanitas.com), el texto general, «por confirmar» y sin
+    el Excel. Lo que se ve en el correo no se vuelve a preguntar.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el motor vuelve a llenar el Excel con lo de la Bandeja en el momento de enviar,
+      y lo pega al correo. No sale nada sin el Excel, si es de otra factura, si trae
+      facturas de más o si un renglón no tiene una respuesta segura;
+    - el PDF va con el GI por nombre (`GI-….pdf`), como en el correo del 03-11. Un
+      correo de SANITAS con varias facturas (el paquete de «Radicar respuestas por
+      entidad») no sale todavía: no hay dónde subir el Excel. Se envía cada factura
+      desde su «Marcar radicada», o el correo a mano;
+    - la prueba al buzón también pide el Excel, para que salga igual que el correo de
+      verdad;
+    - el Excel de SANITAS y el archivo de Salud Total no se llenan con un escrito que
+      no puede salir a la entidad (NO LISTO, borrador del piloto, frenos de hoy). Es la
+      regla del envío por correo y del robot. Lo mostró ese día la HUS0000570465: el
+      Excel se dejaba bajar con el escrito NO LISTO.
+
+  *(30-11-2026 · chat de ese día · `app/services/envio_de_la_respuesta.py` ·
+  `app/data/correo_de_respuesta_de_glosas.json` ·
+  `bitacora/2026-11-30_1220_sanitas-el-correo-del-motor-lleva-el-excel-lleno-y-el-pdf-co.md`)*
 
 ### Ya no se hace (cambiado después)
 

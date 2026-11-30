@@ -126,12 +126,16 @@ def _vacia(celda) -> bool:
     return celda.value is None or str(celda.value).strip() == ""
 
 
-def armar(db: Any, contenido: bytes, *, usuario: Any = None) -> dict:
+def armar(db: Any, contenido: bytes, *, usuario: Any = None, frenar: bool = True) -> dict:
     """Llena el Excel de SANITAS con lo contestado en la Bandeja.
 
     Devuelve el resumen por factura (como el de Salud Total), cuántos renglones se
     llenaron y cuántos ya traían respuesta, y el Excel lleno (`excel`) si todos los
-    renglones sin respuesta tienen una segura; si no, `excel` es None."""
+    renglones sin respuesta tienen una segura; si no, `excel` es None.
+
+    `frenar`: un escrito que no puede salir a la entidad (NO LISTO, borrador del piloto,
+    frenos de hoy) no se pone en el Excel (PN-92). Solo la prueba del correo al mismo
+    buzón lo deja pasar, como el resto del envío."""
     from openpyxl import load_workbook
 
     from app.services import asignacion_de_facturas
@@ -210,6 +214,16 @@ def armar(db: Any, contenido: bytes, *, usuario: Any = None) -> dict:
                 del_libro = []
             for r in por_responder:
                 base.responder(r, del_libro, texto="entero", plantilla=False)
+            # PN-92: con todo contestado, el escrito todavía tiene que poder salir.
+            # Lo que falta renglón por renglón se dice primero, porque es más preciso.
+            sin_problemas = not any(
+                r.origen in (base.SIN_RESPUESTA, base.SIN_DECIDIR) for r in por_responder
+            )
+            if frenar and por_responder and sin_problemas:
+                freno = base.el_escrito_no_sale(db, libro)
+                for r in por_responder if freno else ():
+                    r.origen = base.SIN_RESPUESTA
+                    r.motivo = freno
         problemas = [r for r in por_responder if r.origen in (base.SIN_RESPUESTA, base.SIN_DECIDIR)]
         prefijo = str(items[0][0][col["factura"] - 1].value or "").strip()
         resumen.append(

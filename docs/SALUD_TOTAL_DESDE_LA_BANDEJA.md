@@ -77,8 +77,21 @@ ellos envian».
 | NO_ACEPTA | Lo glosado del renglón menos lo aceptado, como número. |
 | OBSERVACIONES_RESPUESTA_GLOSA | El escrito entero del grupo, en un solo renglón: el mismo del PDF. |
 
-5. Se adjunta al correo de la respuesta a SANITAS. En la misma ventana se dejan el GI y
-   la evidencia del envío.
+5. **El correo** (PN-92, el del 03-11-2026, GI-33-5664-2026): asunto «SANITAS_NOTIFICACIÓN
+   RESPUESTA A GLOSA INICIAL <GI>», a glosas@colsanitas.com,
+   glosascuentasmedicas@colsanitas.com y recepcionfecm@fe.epssanitas.com, con el Excel
+   lleno y el PDF con el GI por nombre (`GI-….pdf`).
+   - Si el motor envía el correo («Enviar a SANITAS»), vuelve a llenar el Excel que se
+     subió con lo que dice la Bandeja en ese momento y lo pega solo. No sale nada sin
+     el Excel, si es de otra factura, si trae facturas de más o si un renglón no tiene
+     una respuesta segura. El Excel que salió queda en la carpeta del GI.
+   - Si lo envía usted, baje el Excel y adjúntelo con el PDF, y deje aquí el GI y la
+     evidencia del envío.
+
+**El escrito NO LISTO no va en el archivo** (PN-92): si el escrito de la factura no
+puede salir a la entidad (NO LISTO, borrador del piloto o frenos de hoy), ni el Excel de
+SANITAS ni el archivo de Salud Total se llenan, y la ventana dice el motivo. Es la misma
+regla del envío por correo y del robot.
 
 Así venía el que Yesid mandó respondido (HUS557819, 70 renglones). Con ese Excel en
 blanco y un libro simulado, el motor lo devolvió igual: 0 celdas distintas.
@@ -95,8 +108,9 @@ segura, el Excel no se llena, ni siquiera en parte, y la ventana dice cuál falt
 - **P-273**: qué significa el número del final del nombre (`_1`). La pantalla de Salud
   Total pone `_1` a la extemporánea o de fondo, `_2` a la ratificada y `_3` a lo demás,
   y dos archivos del mismo día se llaman igual.
-- **SANITAS:** que el correo que envía el motor lleve el Excel lleno adjunto. Hoy se
-  baja y se adjunta a mano.
+- **SANITAS con varias facturas del mismo GI:** el paquete de «Radicar respuestas por
+  entidad» todavía no tiene dónde subir el Excel, así que el motor no lo envía. Cada
+  factura sale desde su «Marcar radicada», o el correo se manda a mano.
 
 ## El código
 

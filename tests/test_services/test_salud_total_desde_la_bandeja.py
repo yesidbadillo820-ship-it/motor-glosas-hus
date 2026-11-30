@@ -309,6 +309,29 @@ def test_el_archivo_que_va_a_salud_total(db):
     assert "100000003" in texto and "100000004" in texto
 
 
+def test_un_escrito_no_listo_no_va_en_el_archivo(db):
+    """PN-92 (30-11-2026): todo contestado, pero el escrito quedó NO LISTO PARA RADICAR
+    (la HUS0000570465 de SANITAS ese día). La factura no va, y el motivo lo dice. Es la
+    misma regla del envío por correo y del robot."""
+    import json
+
+    from app.services import respuesta_del_concepto as rdc
+    from app.services import veredicto_guardado as vg
+
+    libro = _la_factura_contestada(db)
+    for copia in db.query(GlosaRecord).filter(GlosaRecord.responde_concepto_id.isnot(None)):
+        copia.veredicto_radicar = vg.NO_LISTO
+        copia.veredicto_motivos = json.dumps(["Afirma lo que dice un documento que no se aportó"])
+        copia.veredicto_huella = vg.huella(copia.dictamen)
+    db.commit()
+    rdc.poner_al_dia(db, libro)
+    db.commit()
+    salida = st.armar(db, NOTIFICACION)
+    (factura,) = salida["facturas"]
+    assert not factura["completa"] and not factura["incluida"] and salida["respuestas"] == []
+    assert factura["problemas"][0]["motivo"].startswith("el escrito está NO LISTO PARA RADICAR")
+
+
 def test_un_grupo_sin_contestar_deja_la_factura_por_fuera(db):
     _la_factura_contestada(db, ta=None)
     salida = st.armar(db, NOTIFICACION)

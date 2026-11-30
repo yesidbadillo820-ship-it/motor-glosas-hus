@@ -110,9 +110,10 @@ class TestElCorreoDeRespuesta:
                 encoding="utf-8"
             )
         )
+        # PN-92 (SANITAS): el nombre del PDF y el Excel que va pegado; tampoco son claves.
         permitidos = {
             "entidad", "nombres", "nit", "etapa", "desde", "para", "asunto", "texto",
-            "adjuntos", "fuente",
+            "adjuntos", "fuente", "nombre_del_pdf", "excel",
         }  # fmt: skip
         for e in datos["entidades"]:
             assert set(e) <= permitidos, set(e) - permitidos
