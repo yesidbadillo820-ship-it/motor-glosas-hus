@@ -157,12 +157,19 @@ def auditar_dictamen(glosa, db) -> dict:
         )
 
         from app.services.glosa_ratificada import es_ratificada
+        from app.services.texto_fijo_detector import no_se_le_alega_extemporaneidad
 
         dias = int(getattr(glosa, "dias_radicacion_dgh", 0) or 0)
         etapa = (getattr(glosa, "etapa", "") or "").upper()
         # No a la que la entidad ratificó: su escrito es el de ratificada, y
-        # conserva los días de la glosa inicial (MC-24, 18-11-2026).
-        if dias > 20 and _CANONICA_EXTEMPORANEA not in texto and not es_ratificada(glosa):
+        # conserva los días de la glosa inicial (MC-24, 18-11-2026). Tampoco a
+        # la de una aseguradora ni a la que el técnico marcó (MG-30, 30-11-2026).
+        if (
+            dias > 20
+            and _CANONICA_EXTEMPORANEA not in texto
+            and not es_ratificada(glosa)
+            and not no_se_le_alega_extemporaneidad(glosa)
+        ):
             hallazgos.append(
                 {
                     "severidad": "alta",

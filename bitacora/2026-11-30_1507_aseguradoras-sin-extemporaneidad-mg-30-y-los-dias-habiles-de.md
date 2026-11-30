@@ -1,0 +1,109 @@
+### Aseguradoras sin extemporaneidad (MG-30) y los días hábiles de antes de 2025 (30-11)
+
+**El pedido.** Yesid subió al motor la glosa #9445 de Seguros Comerciales
+Bolívar (SOAT) a la factura HUS0000220099. Salió con el texto fijo de
+extemporánea, el código RE9502 y «NO LISTO PARA RADICAR». Escribió: «LA SUBI AL
+MOTOR PERO QUE PASA NO ME SALE COMO LISTA, RECORDAR LA REGLA QUE TENIAMOS QUE
+PARA ASEGURADORAS NO APLICABA EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL».
+
+**Por qué salió «NO LISTO».** Por tres cosas:
+
+1. El motor la contó como extemporánea y le puso el texto fijo de extemporánea.
+2. El revisor de citas encontró 3 hallazgos graves en el escrito:
+   - dos frases de la aseguradora entre comillas, como si fueran norma;
+   - una frase del art. 57 de la Ley 1438 que quedó pegada a la Resolución 2284.
+3. Le falta el soporte que pide la causal FA0101: la factura electrónica o los
+   RIPS. El servidor no tiene soportes de esa factura.
+
+**La regla en el motor.** Quedó anotada como MG-30 en
+`docs/DECISIONES_DEL_AUDITOR.md`, con su frase. En ese registro no estaba
+escrita: solo DS-13, para las ratificadas de aseguradora. A una aseguradora o una
+ARL ya no se le alega la extemporaneidad en ninguna parte:
+
+- **«Analizar glosa».** Los términos dicen «ASEGURADORA: NO SE LE ALEGA
+  EXTEMPORANEIDAD (N DÍAS HÁBILES)», en gris. El escrito lo hace el motor, como
+  cualquier glosa. La IA no recibe los días, para que no hable de plazos.
+- **La importación del libro de recepción.** La glosa entra RADICADA, para el
+  motor, y no EXTEMPORANEA con el texto fijo.
+- **«⚡ Preparar el día» (texto fijo en lote).** No le pone el texto de
+  extemporánea.
+- **El revisor del dictamen y el aviso de «dictamen viejo».** Ya no le piden el
+  texto de extemporánea. Tampoco a la glosa que el técnico marcó «NO APLICAR
+  EXTEMPORANEIDAD»: a esa el aviso le quedaba para siempre.
+- **La validación antes de radicar.** No avisa que falta argumentar la
+  extemporaneidad.
+
+Quién cuenta como aseguradora es la misma lista de las ratificadas (DS-13), en
+una sola regla (`es_aseguradora_o_arl`). Eso lo propuso Claude. Son las
+compañías de seguros y las ARL. No cuentan el Dispensario, Sanidad, la Policía
+ni el Magisterio.
+
+**Un arreglo de paso.** Una EPS cuyo nombre lleva una palabra de esa lista seguía
+contando como aseguradora: «EPS SURAMERICANA» lleva SURAMERICANA, y «SALUD
+BOLIVAR EPS» lleva BOLIVAR. Ahora sigue siendo EPS, también para sus
+ratificadas.
+
+**Los días hábiles.** El motor mostró 724 días hábiles del 19/12/2023 al
+10/11/2026, y son 707. «Analizar» y la importación contaban con una lista fija
+de festivos que solo trae de 2025 a 2028. A las fechas de 2023 y 2024 les
+contaban como hábiles los 17 festivos de entre semana: el 25/12/2023 y 16 de
+2024. Ese número va escrito en el oficio de extemporánea que recibe una EPS.
+Ahora los dos cuentan con el calendario calculado (`festivos_colombia`), el mismo
+que ya usaba el texto fijo en lote. De 2025 a 2028 la cuenta no cambia: la lista
+y el calendario coinciden día por día, y se comprobó.
+
+**Cómo se probó.** Con la prueba
+`tests/test_services/test_aseguradora_sin_extemporaneidad.py`, de 35 casos:
+
+- corre «Analizar» con el caso real de la #9445 (fechas, texto de la glosa y
+  entidad);
+- importa un libro con la fila de Bolívar y una de NUEVA EPS;
+- prueba el texto fijo en lote, los dos revisores y las dos cuentas de días.
+
+Contra el código de antes fallaban once, y se vio. Las demás son de control: las
+EPS, el Dispensario y la marca del técnico siguen igual. Las 561 pruebas que ya
+tocaban estas partes del motor pasan. El resultado del semáforo completo
+(`bash scripts/verificar.sh`) queda anotado en el PR.
+
+**Lo que no cuadra y no se tocó (P-275).** La ratificada de una aseguradora se
+analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libro y
+«⚡ Preparar el día» le escriben la plantilla de ratificada. Lo decide Yesid.
+
+#### PENDIENTE
+
+- Que Yesid fusione el PR y el motor del PC se actualice. Después, volver a
+  analizar la glosa #9445 y anexarle la factura electrónica o los RIPS con «+».
+- P-275: si la importación y el lote dejan para el motor la ratificada de una
+  aseguradora.
+
+#### LO QUE SIGUE
+
+- Las demás glosas de aseguradora que entraron como EXTEMPORANEA antes del
+  arreglo siguen con ese estado y su texto fijo. Hay que buscarlas en la base
+  del PC y volver a analizarlas.
+
+#### CHANGELOG
+
+- `app/services/glosa_service.py`:
+  - `es_aseguradora_o_arl`: la regla común, que descarta las EPS con nombre de
+    aseguradora;
+  - `_ratificada_va_al_analisis` la usa;
+  - en «Analizar», `_sin_extemporaneidad`: en las dos cuentas de
+    `es_extemporanea`, en el camino que la deduce del texto y en los días que van
+    a la IA;
+  - `_va_por_texto_fijo_de_seguro`: la de una aseguradora va al análisis y se
+    leen los soportes;
+  - `validar_pre_radicacion` ya no avisa la extemporaneidad;
+  - `_calcular_dias_habiles` cuenta con `festivos_colombia.dias_habiles_entre`.
+- `app/services/texto_fijo_detector.py`: `no_se_le_alega_extemporaneidad(glosa)`
+  junta la marca del técnico y la regla de aseguradora, con la entidad guardada
+  o el tercero de la factura.
+- `app/services/recepcion_service.py`:
+  - la regla entra en `skip_extemporaneidad`;
+  - `_dias_habiles` cuenta con el calendario calculado.
+- `app/services/auditor_dictamen.py` y `app/services/dictamen_stale.py`: usan
+  `no_se_le_alega_extemporaneidad`.
+- `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`: la regla en C2 y en su
+  recorrido.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-30 y P-275.
+- Prueba nueva: `tests/test_services/test_aseguradora_sin_extemporaneidad.py`.
