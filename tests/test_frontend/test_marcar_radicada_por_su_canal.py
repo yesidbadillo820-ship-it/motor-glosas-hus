@@ -270,11 +270,26 @@ let n = 0;
     await abrir(ids.proteger);
     salida.proteger = await leer();
 
-    // 4. SANITAS: el correo con las direcciones de la ficha, cada una con su casilla.
+    // 4. ASMET SALUD: el correo con las direcciones de la ficha, cada una con su casilla.
+    //    (Hasta el 30-11 era SANITAS, que ya tiene su plantilla: PN-92.)
+    await abrir(ids.ficha);
+    salida.ficha = await leer();
+    await page.click('.v2-ventana [data-para]');
+    salida.ficha_una_menos = await leer();
+    // 4b. SANITAS: la plantilla del correo del 03-11, sin casillas, con el Excel arriba.
     await abrir(ids.sanitas);
     salida.sanitas = await leer();
-    await page.click('.v2-ventana [data-para]');
-    salida.sanitas_una_menos = await leer();
+    salida.sanitas.excel = await page.evaluate(() => {
+      const v = document.querySelector('.v2-ventana');
+      const campo = v && v.querySelector('input[name="archivo_entidad"]');
+      const correo = v && v.querySelector('.fx-correo');
+      return {
+        campo: !!campo,
+        antes_del_correo: !!(campo && correo && (campo.compareDocumentPosition(correo) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        adjunto: (v && v.querySelector('[data-correo="adjunto"]') || {}).textContent || null,
+        dice_el_excel: !!(correo && correo.textContent.indexOf('900006037.xlsx') >= 0),
+      };
+    });
 
     // 5. FOMAG en BORRADOR (el ensayo del 27-11): falta marcarla respondida, y se
     //    hace en la misma ventana.
@@ -392,10 +407,27 @@ def test_en_borrador_dice_que_falta_y_se_marca_ahi_mismo(salida):
 
 
 def test_el_correo_de_la_ficha_trae_casillas_y_copia_solo_las_marcadas(salida):
-    s = salida["sanitas"]
+    s = salida["ficha"]
     assert s["casillas"] == 2
-    assert s["para"] == "glosas@colsanitas.com; glosascuentasmedicas@colsanitas.com"
-    assert salida["sanitas_una_menos"]["para"] == "glosascuentasmedicas@colsanitas.com"
+    assert s["para"] == (
+        "notificacionglosasydevoluciones@asmetsalud.com; enfermero20@caresolutions.com.co"
+    )
+    assert salida["ficha_una_menos"]["para"] == "enfermero20@caresolutions.com.co"
+
+
+def test_sanitas_va_con_su_plantilla_y_su_excel(salida):
+    """PN-92 (30-11-2026): el correo del 03-11 (GI-33-5664-2026). Las tres direcciones,
+    sin casillas porque un correo enviado las confirmó; el Excel se sube antes del
+    correo, que lo lleva; y el PDF con el GI por nombre."""
+    s = salida["sanitas"]
+    assert s["casillas"] == 0
+    assert s["para"] == (
+        "glosas@colsanitas.com; glosascuentasmedicas@colsanitas.com; "
+        "recepcionfecm@fe.epssanitas.com"
+    )
+    e = s["excel"]
+    assert e["campo"] and e["antes_del_correo"] and e["dice_el_excel"]
+    assert e["adjunto"] == "GI-__-____-2026.pdf"
 
 
 def test_la_dudosa_se_resuelve_en_la_misma_ventana(salida):

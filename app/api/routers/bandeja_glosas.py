@@ -240,6 +240,11 @@ class CorreoDeRespuestaOut(BaseModel):
     origen: str = "PLANTILLA"
     por_confirmar: bool = False
     tambien_en_fisico: bool = False
+    #: PN-92 (30-11-2026): el nombre del PDF si la entidad lo recibe con otro que el de
+    #: la factura (SANITAS: «{gi}.pdf») y el Excel que va pegado al correo, si lo pide
+    #: («900006037.xlsx»).
+    nombre_del_pdf: Optional[str] = None
+    excel: Optional[str] = None
 
 
 class FichaOut(BaseModel):

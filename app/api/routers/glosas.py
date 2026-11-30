@@ -4538,6 +4538,9 @@ class EnviarCorreoInput(BaseModel):
     reenviar: bool = False
     para: Optional[list[str]] = Field(default=None, max_length=30)
     confirmo_direcciones: bool = False
+    # PN-92 (30-11-2026): el Excel que mandó la entidad (SANITAS), en base64, si su
+    # plantilla lo pide. El motor lo llena otra vez con la Bandeja y lo pega al correo.
+    excel_b64: Optional[str] = Field(default=None, max_length=28_000_000)
 
 
 @router.post("/{glosa_id}/enviar-correo")
@@ -4572,6 +4575,17 @@ def enviar_correo_de_la_respuesta(
         and (glosa.auditor_email != current_user.email)
     ):
         raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    excel: Optional[bytes] = None
+    if data.excel_b64:
+        import base64
+        import binascii
+
+        try:
+            excel = base64.b64decode(data.excel_b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(400, "El Excel no llegó bien: vuelva a escogerlo en la ventana.")
+        if len(excel) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese Excel pesa más de 20 MB: no es el de la entidad.")
     try:
         r = er.enviar_la_respuesta(
             db,
@@ -4582,6 +4596,7 @@ def enviar_correo_de_la_respuesta(
             reenviar=data.reenviar,
             para=data.para,
             confirmo_direcciones=data.confirmo_direcciones,
+            excel=excel,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))

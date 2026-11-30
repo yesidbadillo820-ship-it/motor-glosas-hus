@@ -21,6 +21,24 @@
       "texto": "Cordial saludo,\n\nSeñores FAMISANAR EPS,\n\nDe acuerdo al asunto me permito remitir la respuesta de la E.S.E. Hospital Universitario de Santander a las glosas iniciales de las facturas {facturas} ({gi}), con el trámite de objeción de cada factura.\n\nValor glosado: {glosado}. Valor aceptado: {aceptado}.\n\nQuedo atento.",
       "adjuntos": "Un PDF por factura, con el número de la factura por nombre (HUS0000568718.pdf), sin .zip y sin el oficio GI. Es el PDF de la factura que baja la Bandeja o el paquete de esta pantalla.",
       "fuente": "P-160, corregido el 25-11-2026 con el correo del 06-11-2026 (GI-33-5678-2026) que mostró Yesid"
+    },
+    {
+      "entidad": "SANITAS",
+      "nombres": ["SANITAS"],
+      "nit": "800251440",
+      "etapa": "Glosa inicial",
+      "desde": "Su buzón de gestor. El del 03-11-2026 (GI-33-5664-2026) salió de glosashus09@sinacsc.com.",
+      "para": [
+        "glosas@colsanitas.com",
+        "glosascuentasmedicas@colsanitas.com",
+        "recepcionfecm@fe.epssanitas.com"
+      ],
+      "asunto": "SANITAS_NOTIFICACIÓN RESPUESTA A GLOSA INICIAL {gi}",
+      "texto": "SEÑORES\nSANITAS EPS\nDe acuerdo al asunto me permito emitir trámites de respuestas a GLOSA INICIAL, en documentos adjuntos para su respectiva validación y pertinencia.\nConsecutivo: {gi}\nSin otro particular.\nCordialmente",
+      "adjuntos": "Dos: el Excel que mandó SANITAS, lleno con lo contestado en la Bandeja (900006037.xlsx, «El Excel para SANITAS» de «Marcar radicada»), y el PDF de la respuesta con el GI por nombre (GI-33-5664-2026.pdf).",
+      "nombre_del_pdf": "{gi}.pdf",
+      "excel": "900006037.xlsx",
+      "fuente": "PN-92: el correo del 03-11-2026 (GI-33-5664-2026) que mostró Yesid el 30-11-2026, «asi se envian los correos a sanitas y sus remitentes»"
     }
   ]
 }
