@@ -6844,7 +6844,9 @@ def _objeta_lo_que_se_facturo_en_cero(texto_glosa: str, objetado: float) -> bool
     return o > 0 and bool(_RE_FACTURADO_EN_CERO.search(texto_glosa or ""))
 
 
-def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = "") -> str:
+def dato_del_servicio_facturado_en_cero(
+    texto_glosa: str, valor_objetado: str = "", codigos=None, codigo: str = ""
+) -> str:
     """El dato que recibe la IA cuando la glosa objeta plata de un servicio que
     ella misma registra facturado en $ 0, o "".
 
@@ -6853,18 +6855,39 @@ def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = 
     la IA nadie le decía ese dato, y los dos escritos discutieron si el servicio
     estaba o no en el paquete sin mencionar el cero. Es un dato de la propia
     glosa: se le pasa con las dos cifras, en las mismas condiciones del aviso.
+
+    30-11-2026 (HUS0000577180). Con varios códigos (`codigos`) y la glosa entera,
+    solo cuenta el renglón de `codigo`, el que se contesta, con sus dos cifras
+    (`_cada_renglon_con_sus_cifras`): el cero de otro renglón no es de este, y
+    `valor_objetado` puede ser el de la glosa entera. Si el texto ya es el pedazo
+    del código (los demás códigos no aparecen), se lee como siempre.
     """
     from app.utils.moneda import parse_valor_cop
 
     texto = texto_glosa or ""
-    facturado, objetado_del_texto = _facturado_y_objetado(texto)
-    try:
-        objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
-    except Exception:  # noqa: BLE001
-        objetado = 0.0
-    objetado = objetado or objetado_del_texto
-    if facturado or not _objeta_lo_que_se_facturo_en_cero(texto, objetado):
-        return ""
+    renglones = _cada_renglon_con_sus_cifras(texto, codigos) if len(codigos or []) > 1 else []
+    if renglones:
+        objetado = next(
+            (
+                o
+                for c, p, f, o in renglones
+                if c.upper() == (codigo or "").upper()
+                and not f
+                and _objeta_lo_que_se_facturo_en_cero(p, o)
+            ),
+            0.0,
+        )
+        if not objetado:
+            return ""
+    else:
+        facturado, objetado_del_texto = _facturado_y_objetado(texto)
+        try:
+            objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+        except Exception:  # noqa: BLE001
+            objetado = 0.0
+        objetado = objetado or objetado_del_texto
+        if facturado or not _objeta_lo_que_se_facturo_en_cero(texto, objetado):
+            return ""
     cifra = "$ " + f"{objetado:,.0f}".replace(",", ".")
     return (
         "═══ LA GLOSA OBJETA PLATA DE UN SERVICIO QUE ELLA MISMA TRAE FACTURADO EN $ 0 ═══\n"
@@ -7062,6 +7085,44 @@ def _facturado_y_objetado(texto: str) -> tuple:
     except Exception:
         pass  # adorno: si falla, quedan las cifras ya leídas (o 0: no se sabe)
     return (fact, obj)
+
+
+def _cada_renglon_con_sus_cifras(texto_glosa: str, codigos) -> list[tuple[str, str, float, float]]:
+    """(código, pedazo, facturado, objetado) de cada renglón de una glosa de varios
+    códigos (`multi_codigo.renglones_de_la_glosa`), con las dos cifras leídas del
+    mismo pedazo. El encabezado va con el código "". `[]` si falta un código."""
+    from app.services.multi_codigo import renglones_de_la_glosa
+
+    return [
+        (codigo, pedazo, *_facturado_y_objetado(pedazo))
+        for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or []))
+    ]
+
+
+def renglon_que_supera_lo_facturado(texto_glosa: str, codigos) -> dict | None:
+    """El primer renglón de una glosa de varios códigos que objeta más de lo que él
+    mismo dice facturado, o que objeta plata de un servicio facturado en $ 0:
+    `{"codigo", "facturado", "objetado"}`. None si no hay ninguno. Con el código ""
+    es el encabezado, con las cifras de la factura entera.
+
+    30-11-2026 (HUS0000577180, SALUD MIA, glosa #9451 del motor). El aviso dijo «La
+    entidad objeta $438.400 sobre una factura de $202.775», y la factura es de
+    $12.159.875. «FACTURADO POR» es una etiqueta del facturado, y en esa glosa está
+    en la observación de la patología («el estudio básico de útero facturado por
+    $202.775»). Con la glosa entera, el motor comparaba esa cifra con lo objetado en
+    la estancia, que es otro renglón.
+
+    Ahora cada renglón se mide con sus propias cifras y con las reglas de siempre
+    (`_excede_lo_facturado`, `_objeta_lo_que_se_facturo_en_cero`), y el encabezado
+    con las suyas. Un renglón que no trae las dos cifras no se compara: no se
+    adivina.
+    """
+    for codigo, pedazo, facturado, objetado in _cada_renglon_con_sus_cifras(texto_glosa, codigos):
+        if _excede_lo_facturado(facturado, objetado) or (
+            not facturado and _objeta_lo_que_se_facturo_en_cero(pedazo, objetado)
+        ):
+            return {"codigo": codigo, "facturado": facturado, "objetado": objetado}
+    return None
 
 
 # ── Red final: "CUPS <fecha/factura>" en el dictamen (16-jun-2026, ronda 3) ──
@@ -18712,7 +18773,9 @@ class GlosaService:
             _dato_en_cero = ""
             if modo_resp == "defender" and not _parcial:
                 try:
-                    _dato_en_cero = dato_del_servicio_facturado_en_cero(texto_ia or "", valor_raw)
+                    _dato_en_cero = dato_del_servicio_facturado_en_cero(
+                        texto_ia or "", valor_raw, codigos_detectados, codigo_det
+                    )
                 except Exception as _e_cero:
                     _dato_en_cero = ""
                     logger.debug(f"[FACTURADO-EN-CERO] dato no calculado: {_e_cero}")
@@ -24655,19 +24718,34 @@ class GlosaService:
         try:
             from app.utils.moneda import parse_valor_cop as _pvc_ar
 
-            _fact_ar, _obj_texto_ar = _facturado_y_objetado(texto_base or "")
-            try:
-                _obj_ar = _pvc_ar(valor_raw)
-            except Exception:
-                _obj_ar = 0.0
-            # Manda lo que escribió el auditor en el campo de valor; si lo
-            # dejó vacío, lo que diga el texto de la glosa.
-            if not _obj_ar:
-                _obj_ar = _obj_texto_ar
-            # 10-11-2026: también si el servicio se facturó en $ 0.
-            if _excede_lo_facturado(_fact_ar, _obj_ar) or (
-                not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
-            ):
+            _quien_ar, _sobre_ar = "La entidad objeta", "una factura de"
+            if len(codigos_detectados or []) > 1:
+                # 30-11-2026 (HUS0000577180, SALUD MIA): con varios códigos, cada
+                # renglón con sus propias cifras. Con la glosa entera, el
+                # «facturado por» de la patología se comparaba con lo objetado en
+                # la estancia, y el aviso salía falso.
+                _renglon_ar = renglon_que_supera_lo_facturado(texto_base or "", codigos_detectados)
+                _supera_ar = bool(_renglon_ar)
+                if _renglon_ar:
+                    _fact_ar, _obj_ar = _renglon_ar["facturado"], _renglon_ar["objetado"]
+                if _renglon_ar and _renglon_ar["codigo"]:  # sin código: el encabezado
+                    _quien_ar = f"En la causal <b>{_renglon_ar['codigo']}</b>, la entidad objeta"
+                    _sobre_ar = "un valor facturado de"
+            else:
+                _fact_ar, _obj_texto_ar = _facturado_y_objetado(texto_base or "")
+                try:
+                    _obj_ar = _pvc_ar(valor_raw)
+                except Exception:
+                    _obj_ar = 0.0
+                # Manda lo que escribió el auditor en el campo de valor; si lo
+                # dejó vacío, lo que diga el texto de la glosa.
+                if not _obj_ar:
+                    _obj_ar = _obj_texto_ar
+                # 10-11-2026: también si el servicio se facturó en $ 0.
+                _supera_ar = _excede_lo_facturado(_fact_ar, _obj_ar) or (
+                    not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
+                )
+            if _supera_ar:
                 _exceso_ar = _obj_ar - _fact_ar
                 _f_obj = f"${_obj_ar:,.0f}".replace(",", ".")
                 _f_fac = f"${_fact_ar:,.0f}".replace(",", ".")
@@ -24678,7 +24756,7 @@ class GlosaService:
                     '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA GLOSA SUPERA EL '
                     "VALOR FACTURADO</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    f"La entidad objeta <b>{_f_obj}</b> sobre una factura de "
+                    f"{_quien_ar} <b>{_f_obj}</b> sobre {_sobre_ar} "
                     f"<b>{_f_fac}</b>: son <b>{_f_exc}</b> por encima de lo cobrado. "
                     "No se puede glosar un valor que nunca se facturó. Verifique los dos "
                     "montos en el detallado y, si se confirma, ese solo hecho tumba el "
