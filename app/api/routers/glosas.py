@@ -1946,14 +1946,10 @@ def guardar_el_escrito_a_mano(
     (`escrito_cambiado`): si el texto trae un defecto, queda NO LISTO con el motivo.
     Los renglones del mismo grupo con el escrito de antes reciben el nuevo (MG-24).
     """
-    from app.services import escrito_cambiado as _ec
-    from app.services.escrito_del_dictamen import (
-        NOTA_CORREGIDO_A_MANO,
-        cambiar_el_escrito,
-        cambiar_el_fundamento,
-        escrito_del_dictamen,
-        normas_del_fundamento,
-    )
+    # 30-11-2026: lo que se guarda vive en `escrito_a_mano`, que usa también la herramienta
+    # `tools/pegar_escritos_en_el_motor.py` (Yesid: «LO PUEDES COLOCAR DIRECTAMENTE EN EL
+    # MOTOR CON UN CODIGO DE UNA VEZ»). Aquí solo se recibe, se valida y se responde.
+    from app.services import escrito_a_mano as _eam
 
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -1963,102 +1959,15 @@ def guardar_el_escrito_a_mano(
             400,
             "La glosa no tiene un escrito todavía: use «Analizar» antes de corregirlo a mano.",
         )
-    texto = (data.texto or "").replace("\r\n", "\n").strip()
-    actual = escrito_del_dictamen(glosa.dictamen) or ""
-    cambia_el_escrito = re.sub(r"\s+", " ", texto) != re.sub(r"\s+", " ", actual)
-    # 28-11-2026: las normas del FUNDAMENTO NORMATIVO, como las dejó el gestor. Antes
-    # el recuadro se quedaba con las que la IA escogió para el escrito de antes, y así
-    # iba al PDF radicable (FAMISANAR HUS0000576192, 27-11).
-    normas_de_antes = normas_del_fundamento(glosa.dictamen)
-    normas: Optional[list[str]] = None
-    if data.normas is not None:
-        normas = _normas_del_gestor(data.normas)
-        if normas_de_antes is None:
-            if normas:
-                raise HTTPException(
-                    409,
-                    "Este dictamen ya no trae el recuadro del fundamento normativo: vuelva a "
-                    "abrir «Corregir a mano». No se guardó nada.",
-                )
-            normas = None
-        elif normas == normas_de_antes:
-            normas = None
-    if not cambia_el_escrito and normas is None:
-        if data.normas is not None and normas_de_antes is not None:
-            raise HTTPException(
-                409, "Ni el escrito ni el fundamento normativo cambiaron: no se guardó nada."
-            )
-        raise HTTPException(409, "El escrito no cambió: no se guardó nada.")
-    nuevo_html = glosa.dictamen
-    if cambia_el_escrito:
-        nuevo_html, encontrado = cambiar_el_escrito(
-            nuevo_html, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
-        )
-        if not encontrado:
-            raise HTTPException(
-                409,
-                "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
-                "concepto y corríjalo después.",
-            )
-    if normas is not None:
-        nuevo_html, _ = cambiar_el_fundamento(nuevo_html, normas)
-    que_cambio = (
-        "el escrito y el fundamento normativo"
-        if cambia_el_escrito and normas is not None
-        else ("el escrito" if cambia_el_escrito else "el fundamento normativo")
-    )
-    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
-    antes = glosa.dictamen
-    glosa.dictamen = revision.dictamen
-    glosa.dictamen_generado_en = ahora_utc()
-    _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_A_MANO)
-    db.commit()
-    gemelos = 0
-    if getattr(glosa, "responde_concepto_id", None):
-        try:
-            gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
-                db, glosa, antes=antes, quien=current_user.email
-            )
-        except Exception as _e_gem:  # noqa: BLE001 — la corrección ya quedó guardada
-            db.rollback()
-            logger.warning(f"[MG-24] la corrección a mano no pasó a los gemelos: {_e_gem}")
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="CORREGIR_A_MANO",
-        tabla="historial",
-        registro_id=glosa_id,
-        campo="dictamen",
-        detalle=(
-            f"El gestor corrigió {que_cambio} a mano, sin IA. Quedó "
-            + ("NO LISTO" if revision.bloqueado else "LISTO")
-            + (f" ({'; '.join(revision.motivos[:3])})" if revision.motivos else "")
-            + "."
-        )[:500],
-    )
+    normas = _normas_del_gestor(data.normas) if data.normas is not None else None
     try:
-        from app.api.routers.versiones import guardar_version
-
-        guardar_version(
-            db=db,
-            glosa_id=glosa_id,
-            dictamen_html=revision.dictamen,
-            accion="A_MANO",
-            autor_email=current_user.email,
-            mensaje_refinar=f"Corregido a mano, sin IA: {que_cambio}",
-        )
-    except Exception as _e_ver:  # noqa: BLE001 — la corrección ya quedó guardada
-        logger.warning(f"[A-MANO] la versión no quedó guardada: {_e_ver}")
-    return {
-        "glosa_id": glosa_id,
-        "dictamen_html": revision.dictamen,
-        "guardado": True,
-        "gemelos": gemelos,
-        "normas": normas_del_fundamento(revision.dictamen),
-        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
-        "veredicto_origen": _ec.ORIGEN_A_MANO,
-        **_ec.lo_que_dice(revision),
-    }
+        nuevo_html, que_cambio = _eam.dictamen_con_el_escrito(glosa.dictamen, data.texto, normas)
+    except _eam.NoSeGuardo as e:
+        raise HTTPException(e.codigo, e.mensaje) from e
+    guardado = _eam.guardar(
+        db, glosa, nuevo_html, que_cambio=que_cambio, quien=current_user.email, rol=current_user.rol
+    )
+    return {"glosa_id": glosa_id, **guardado}
 
 
 class ValidarNormasInput(BaseModel):
