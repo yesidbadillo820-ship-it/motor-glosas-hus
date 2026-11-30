@@ -111,9 +111,11 @@ class TestElCorreoDeRespuesta:
             )
         )
         # PN-92 (SANITAS): el nombre del PDF y el Excel que va pegado; tampoco son claves.
+        # 30-11-2026 (SALUD MIA): la plataforma donde se contesta cuando el correo es solo
+        # para cuando no deja; tampoco es una clave.
         permitidos = {
             "entidad", "nombres", "nit", "etapa", "desde", "para", "asunto", "texto",
-            "adjuntos", "fuente", "nombre_del_pdf", "excel",
+            "adjuntos", "fuente", "nombre_del_pdf", "excel", "solo_si_la_plataforma_no_deja",
         }  # fmt: skip
         for e in datos["entidades"]:
             assert set(e) <= permitidos, set(e) - permitidos
@@ -195,9 +197,9 @@ PANTALLA = (RAIZ / "static" / "v2" / "v2-radicacion.js").read_text(encoding="utf
 def test_la_pantalla_muestra_el_correo_con_los_datos():
     # 26-11-2026 (PN-87): con el GI del día y lo que hace falta para enviarlo y volver a
     # abrir la entidad.
+    # 30-11-2026: también la de plataforma que tiene correo para cuando no deja (SALUD MIA).
     assert (
-        "(c.modo === 'CORREO' ? correoHtml(c.correo_de_respuesta, listas, d.gi_del_dia) : '')"
-        in PANTALLA
+        "(conCorreo(c) ? correoHtml(c.correo_de_respuesta, listas, d.gi_del_dia) : '')" in PANTALLA
     )
     assert "prenderElCorreo(div, c.correo_de_respuesta, listas, cont, ent)" in PANTALLA
     # 26-11-2026: el molde lo comparte con «Marcar radicada» de la Bandeja.

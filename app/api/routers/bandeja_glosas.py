@@ -245,6 +245,11 @@ class CorreoDeRespuestaOut(BaseModel):
     #: («900006037.xlsx»).
     nombre_del_pdf: Optional[str] = None
     excel: Optional[str] = None
+    #: 30-11-2026 (SALUD MIA): la entidad se contesta en su plataforma y este correo es
+    #: para cuando la plataforma no deja responder. La ventana de «Marcar radicada» lo
+    #: ofrece con un botón, en vez de pedirlo siempre.
+    opcional: bool = False
+    plataforma: Optional[str] = None
 
 
 class FichaOut(BaseModel):
