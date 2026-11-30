@@ -4514,6 +4514,31 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · chat de ese día ·
   `bitacora/2026-11-30_1400_glosa-de-bolivar-soat-a-la-hus0000220099-la-respuesta.md`)*
 
+- **MG-31 · Los escritos que corrige Claude se ponen en el motor con un comando, no
+  pegados a mano.** Yesid, 30-11-2026, en dos chats el mismo día (HUS0000566818 de SALUD
+  TOTAL y HUS0000577180 de SALUD MIA): «EN LUGAR DE YO COLOCARLE ESE ESCRITO A MANO LO
+  PUEDES COLOCAR DIRECTAMENTE EN EL MOTOR CON UN CODIGO DE UNA VEZ».
+  - → *Sin preguntar:* Claude entrega el archivo con los escritos de la factura y el
+    comando `tools/pegar_escritos_en_el_motor.py` (PR #1330). Guarda cada escrito con
+    el mismo código del botón «Corregir a mano»: frenos, veredicto, renglones iguales
+    (MG-24), Auditoría y versión. Sin `--aplicar` solo muestra qué haría.
+  - *Lo propuso Claude:* ese comando no toca la glosa que aceptó plata si el escrito
+    del archivo es de defensa. La respuesta de la médica que acepta una parte de una CL
+    (MG-26) lleva «valor_aceptado» en el archivo, y entra solo donde el motor ya tiene
+    ese valor aceptado («◐ Aceptar parcial» y analizar ese concepto). En otro código el
+    archivo no se lee, porque desde el motor no se acepta nada (MG-25). Detalle:
+    `bitacora/2026-11-30_1704_el-comando-de-escritos-pone-lo-que-acepta-la-medica.md`.
+  - Con la HUS0000577180 pidió: «NECESITO COLOCAR EN EL MOTOR ESA RESPUESTA QUE LA
+    MEDICO DIO EN DGH». La CL0701 va con la respuesta de la médica del trámite N.º
+    197736, tal cual (MG-26). *Lo propuso Claude:* los demás conceptos siguen la
+    posición que quedó confirmada en ese trámite, con los folios de los PDF radicados.
+    Esos cuatro se pusieron el 30-11 con una copia suelta de otro comando
+    (`poner_escritos_a_mano.py`, que entra por la página con el usuario del motor). No
+    quedó en el repositorio, para no tener dos comandos que hacen lo mismo.
+  *(30-11-2026 · los dos chats de ese día ·
+  `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
+  `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
