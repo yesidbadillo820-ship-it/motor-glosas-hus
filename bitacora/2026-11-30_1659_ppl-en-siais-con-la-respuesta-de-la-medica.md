@@ -57,17 +57,29 @@ una ubicación que el motor no halló. Fue el primer caso real de
 - El recuadro del dictamen en pantalla (la fila «N° Factura | N° Radicado»)
   conserva lo que se escribió cuando se analizó: eso no se toca.
 
+**SIAIS por dentro (30-11, 5:12 p. m.).**
+- «Masiva (Glosas)» no deja entrar: «El usuario en sesión no está autorizado
+  para acceder al módulo de gestión de respuesta masiva de glosa».
+- «Reporte Glosas IPS» lista todas las glosas de la IPS (8.377 renglones), con
+  factura, radicado, documento del paciente, código, observación y valor de la
+  glosa, la respuesta, lo aceptado, lo sustentado y el estado («SIN
+  RESPUESTA»). Se baja a Excel.
+- Yesid escogió cómo trabaja el robot: solo «Individual»; lo que pase de 2.000
+  caracteres se deja para revisar; el adjunto es el PDF del motor; el valor
+  sustentado es la glosa menos lo aceptado. Quedó en OT-13.
+
 #### PENDIENTE
 - Resolver con la médica las dudas de los textos (la fecha y «N CUENTA»).
 - Mirar un PDF de la HUS0000577048 después del arranque, para confirmar que el
   radicado sale limpio.
-- Ver por dentro «Masiva (Glosas)» de SIAIS para armar el robot de PPL, con
-  piloto de una factura.
+- El robot de SIAIS por «Individual», con piloto de una factura. Antes hace
+  falta ver el formulario por dentro (el HTML de la página con «Responder
+  glosa» abierto) y el Excel del «Reporte Glosas IPS».
 - Completar MG-26: que el motor lea el trámite de DGH y no gaste la IA en las CL
   que ya tienen respuesta de la médica (los 5 minutos por renglón).
 
 #### LO QUE SIGUE
-- Las fotos de «Masiva (Glosas)» de SIAIS, para el robot de PPL.
+- El HTML de «Responder glosa» y el Excel del «Reporte Glosas IPS».
 
 #### CHANGELOG
 - `app/services/recepcion_service.py`: `sin_marcas_de_excel()` quita el

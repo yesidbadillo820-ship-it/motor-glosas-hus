@@ -3382,6 +3382,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
       pegan en el motor con `tools/pegar_escritos_en_el_motor.py`, primero el
       ensayo; y el robot de SIAIS se arma cuando se vea la carga masiva, con
       piloto de una factura.
+    - *Hecho el 30-11:* los textos de la médica de la HUS0000577048 quedaron en
+      el motor con `tools/pegar_escritos_en_el_motor.py` (5 grupos LISTO).
+    - *30-11, la masiva:* SIAIS responde «El usuario en sesión no está autorizado
+      para acceder al módulo de gestión de respuesta masiva de glosa». En
+      «Reporte Glosas IPS» salen todas las glosas de la IPS (8.377 renglones el
+      30-11), con su estado («SIN RESPUESTA»), y se pueden bajar a Excel.
+    - *30-11, el robot de SIAIS.* Yesid escogió en el chat, entre las opciones
+      que le dio Claude:
+      1. «Solo Individual»: el robot contesta renglón por renglón en
+         «Individual» y no se pide a SIAIS el permiso de la masiva.
+      2. Una respuesta que pase de 2.000 caracteres «La deja para revisar»: no se
+         sube, se lista aparte para que el gestor la acorte, y nunca se corta.
+      3. El adjunto de cada renglón es el «PDF del motor» de la factura (MG-27).
+      4. El valor sustentado es la glosa menos lo aceptado.
+      - → *Sin preguntar:* armar el robot así, con piloto de una factura y la
+        orden de Yesid antes de cada corrida. El nombre y el cargo del
+        funcionario no son obligatorios: van en blanco mientras él no diga otra
+        cosa (lo propuso Claude).
     (`bitacora/2026-11-30_1659_ppl-en-siais-con-la-respuesta-de-la-medica.md`)
 
   *(18-11-2026 · chat de ese día ·
