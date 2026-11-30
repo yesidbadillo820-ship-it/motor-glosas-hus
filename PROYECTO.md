@@ -38,6 +38,19 @@ Lo de esta semana, con su fuente:
 - P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
   radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
   no nombra, y la nota de la carátula arriba de la tabla.
+- P-272 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
+  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre.
+
+**Hecho el 30-11, en el PR de la rama `opencode/malla-18-11-2026`** (falta fusionarlo)
+- La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
+  SALUD MÍA y el PPL ya no salen vencidos, y entran los contratos nuevos de la Policía,
+  COLMENA, EVOLUZION y CLÍNICA REVIVIR. COOSALUD sale por el régimen del nombre.
+- El TXT de Salud Total con un registro partido en dos renglones ya no deja una glosa
+  sin respuesta ni un renglón dañado en el archivo.
+
+**Falta hacer, sin bloqueo (30-11)**
+- Salud Total desde la Bandeja: el archivo de respuesta con lo contestado en la Bandeja
+  y el robot que lo sube a `RESPUESTA_GLOSA` (lo pidió Yesid el 30-11-2026).
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).

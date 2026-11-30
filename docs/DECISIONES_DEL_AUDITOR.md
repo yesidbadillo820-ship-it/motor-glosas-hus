@@ -3884,6 +3884,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
         escribe la cuenta de la tarifa («CON VIGENCIA DEL … AL …»). Antes salían
         del renglón del anexo cargado en el PC. FAMISANAR salió con 15-04-2027 y
         el contrato dice 14-04-2027 (ver MG-28).
+      - *30-11-2026:* entró al motor la malla del 18-11-2026, que mandó Yesid con
+        el contrato de CLÍNICA REVIVIR y la carta de inicio de la Policía («tener
+        presente esta informacion»). Lo que no se sabe de los contratos nuevos va
+        en P-272.
 
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
@@ -13162,3 +13166,32 @@ suyas. Lo de abajo está pendiente.
   mostrando de las dos formas.
   *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
   llamaba P-266; otro chat tomó ese número primero en la rama principal.
+- **P-272 · La malla del 18-11-2026: lo que el motor no sabe de los contratos
+  nuevos.** Yesid mandó el 30-11-2026 la malla de contratación del 18-11-2026, el
+  contrato de CLÍNICA REVIVIR (firmado el 04-11-2026) y la carta de inicio del
+  contrato 068-5-200226-26 de la Policía (13-11-2026): «tener presente esta
+  informacion». Entraron al motor (MG-13, «Manda la malla»). Lo que falta saber:
+  - **La tarifa de los contratos nuevos.** La malla del 18-11 no trae la columna de
+    tarifas. Los contratos que ya estaban siguen con la tarifa de la malla del
+    28-07. Los nuevos entraron como «TARIFAS PACTADAS», sin factor, para no
+    suponerla: los dos de la Policía (068-5-200226-26, III y IV nivel, y
+    068-5-200171-26, oncología), el CW2366389 de COLMENA y el de hemoderivados de
+    EVOLUZION. El de REVIVIR la trae su contrato (SOAT UVB −3 %, quemados +15 %).
+    ¿Cuál es la de cada uno?
+  - **REVIVIR:** el contrato se firmó el 04-11-2026 por doce meses (hasta el
+    03-11-2027); la malla dice del 03-11-2026 al 04-11-2027. Se aplicó la malla.
+  - **PPL:** la malla del 18-11 lleva el contrato IPS-001B-2022 hasta el 30-11-2026
+    y el otrosí 26 hasta el 31-07-2027; la del 28-07 decía 30-11-2025 y 31-07-2026.
+    Se aplicó la nueva.
+  - **Policía general:** ninguna de las dos mallas trae contrato entre el 16-08 y
+    el 12-11-2026. Una glosa de esos días dice que el contrato terminó; ya no
+    toma el de oncología.
+  - **COOSALUD (lo propuso Claude):** los dos contratos rigen a la vez. El motor
+    toma el del régimen que diga el nombre de la entidad («EPS-S», «SUBSIDIADO»,
+    «CONTRIBUTIVO»). Si no lo dice, cita el subsidiado (el primero de la malla) y
+    no hace la cuenta de tarifa con una fila del contributivo.
+  - **El contrato de REVIVIR** toma como base de cobertura para las
+    autorizaciones la Res. 5269 de 2017, que ya no rige (hoy, la Res. 2765 de
+    2025). Lo ve Contratación.
+  *Mientras tanto:* así. *(30-11-2026 · lo vio Claude en los documentos · decide
+  Yesid)*

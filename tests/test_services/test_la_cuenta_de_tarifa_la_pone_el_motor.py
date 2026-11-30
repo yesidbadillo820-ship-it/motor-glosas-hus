@@ -133,7 +133,9 @@ def _parrafo(glosa: str, eps: str, fecha=None, codigo: str = "TA0801", cuenta=No
 
 
 class TestNuncaNiegaUnContratoQueExiste:
-    @pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "NUEVA EPS"])
+    # 30-11-2026: NUEVA EPS ya no sirve de ejemplo (la malla del 18-11-2026 la
+    # lleva hasta el 31-03-2027); SUMIMEDICAL terminó el 31-07-2026.
+    @pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "SUMIMEDICAL"])
     def test_contrato_con_el_plazo_vencido(self, eps):
         p = _parrafo(TOPE, eps, date(2026, 9, 15))
         assert "NO EXISTE ACUERDO DE VOLUNTADES" not in p
@@ -156,8 +158,10 @@ class TestNuncaNiegaUnContratoQueExiste:
 
 class TestEnTodaGlosaDeTarifa:
     def test_una_glosa_ta_sin_tope_tambien_lo_recibe(self):
-        """B31: la entidad no habla de tope; el contrato de COOSALUD va igual."""
-        p = _parrafo(B31, "COOSALUD", date(2026, 9, 15), codigo="TA0201")
+        """B31: la entidad no habla de tope; el contrato de COOSALUD va igual. Con
+        el régimen en el nombre: desde la malla del 18-11-2026 los dos contratos
+        de COOSALUD rigen en 2026."""
+        p = _parrafo(B31, "COOSALUD CONTRIBUTIVO", date(2026, 9, 15), codigo="TA0201")
         assert p.startswith("EN CUANTO A LA OBJECIÓN TARIFARIA:")
         assert "68001C00060340-24" in p and "SOAT -15%" in p
         assert "TOPE QUE ALEGA" not in p
@@ -179,7 +183,7 @@ class TestEnTodaGlosaDeTarifa:
 SERVICIO = date(2026, 9, 15)
 
 
-def _cuenta(info, codigo="TA0201", eps="COOSALUD", fecha=SERVICIO, objetado=None):
+def _cuenta(info, codigo="TA0201", eps="COOSALUD CONTRIBUTIVO", fecha=SERVICIO, objetado=None):
     from app.services.generador.tarifas import cuenta_de_tarifa
 
     return cuenta_de_tarifa(info, codigo, eps=eps, fecha_servicio=fecha, valor_objetado=objetado)
@@ -260,7 +264,8 @@ class TestLaCuentaNecesitaLaFechaYElContrato:
         assert _cuenta(_info(), fecha=None) is None
 
     def test_el_anexo_de_otro_contrato_del_mismo_pagador(self):
-        """COOSALUD subsidiado (68001S…) cuando regía el contributivo (68001C…)."""
+        """La fila del anexo del subsidiado (68001S…) en una glosa del contributivo
+        (68001C…): los dos rigen ese día, y el nombre dice cuál es."""
         otro = _info(tarifa={"contrato_numero": "68001S00060339-24"})
         assert _cuenta(otro) is None
 
@@ -434,7 +439,9 @@ class TestElMotorCompleto:
             monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-prueba-falsa")
         else:
             monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-        r, _ = await _motor(monkeypatch, B31, "COOSALUD", ESCRITO_TA, info_tarifa=_info())
+        r, _ = await _motor(
+            monkeypatch, B31, "COOSALUD CONTRIBUTIVO", ESCRITO_TA, info_tarifa=_info()
+        )
         from app.services.glosa_service import _solo_texto_argumento
 
         escrito = _solo_texto_argumento(r.dictamen)
@@ -449,7 +456,7 @@ class TestElMotorCompleto:
         r, _ = await _motor(
             monkeypatch,
             B31,
-            "COOSALUD",
+            "COOSALUD CONTRIBUTIVO",
             ESCRITO_TA,
             info_tarifa=_info(valor_facturado=20000.0),
         )
