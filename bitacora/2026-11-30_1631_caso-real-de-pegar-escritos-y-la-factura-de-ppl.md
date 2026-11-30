@@ -45,13 +45,38 @@ derechos de sala de pequeña cirugía, que la entidad objetó por $ 31.950, en e
 están por $ 95.700, con la observación de la fluoroscopia. Además, la pantalla dice que
 vence en 9 días y el libro de Cartera dice 30-11.
 
+**El archivo único de Salud Total (RTAGLOSA_900006037_30112026_1.txt).** Yesid guardó los 7
+escritos con `--aplicar` (GUARDADOS, los 7 LISTO). En «Marcar radicada» de la 566818 subió
+la notificación 1486, y «Revisar qué va» dijo lo que se esperaba: la 566818 sí va (411
+registros, $ 177.638.251: 257 con la respuesta de la Bandeja y 154 en $ 0 con la de
+siempre). La 568783 no va, porque el registro de la fluoroscopia no tiene renglón en el
+libro y el motor no adivina cuál de las 8 respuestas TA2301 le toca. Yesid bajó el TXT
+de la 566818 y Claude le agregó los 39 registros de la 568783. Para armarlos usó las
+mismas funciones del motor (`responder`, `para_el_archivo`, `generar_txt_respuesta`,
+cp1252) con los escritos guardados. Además:
+- la fluoroscopia ($ 102.700) se contestó con RE9602 y un texto escrito aparte: no está
+  en el motor;
+- en los 7 grupos corregidos, la versión corta se escribió a mano. La del motor dejaba
+  «FACTURADA POR.» y «CO0601 POR.», porque quita la plata del grupo aunque también sea
+  lo facturado, y dejaba fuera la razón principal.
+
+El archivo final tiene 450 registros, 12 campos cada uno, por $ 182.498.641. Ese es el
+que se sube a FileZilla.
+
 #### PENDIENTE
 
-- HUS0000566818: «Marcar respondida». Después, el archivo único de Salud Total con la
-  HUS0000568783.
-- HUS0000568783: guardar con `--aplicar` y «Marcar respondida». En el TXT de Salud Total
-  falta el renglón de la fluoroscopia: Yesid sube el TXT descargado y Claude le agrega
-  ese renglón con el mismo formato.
+- HUS0000566818 y HUS0000568783: subir el RTAGLOSA de 450 registros a `RESPUESTA_GLOSA`
+  y «Marcar radicada» en las dos con el mismo GI.
+- En la 566818 la notificación suma $ 177.638.251 y el libro $ 177.349.951
+  ($ 288.300 más). Igual, todos los registros van contestados.
+- Motor: `version_corta` quita la cifra del grupo también cuando es lo facturado
+  («FACTURADA POR.»). Y la versión corta del SO3601 de la 566818 se corta en 500 letras
+  sin la petición.
+- Motor: en la 568783 hay escritos que dicen que se facturó con el manual propio del
+  HUS (los 5 TA2301 corregidos) y otros que dicen «SOAT pleno» (consulta, sutura,
+  derechos de sala, TA0601, TA0701). Salud Total objeta alrededor de un tercio de casi
+  todos los renglones, así que muy probablemente paga el SOAT pleno y el HUS cobró más.
+  Sin comprobar. Que Yesid decida qué texto va para Salud Total sin contrato.
 - HUS0000577048 (PPL): «Analizar todos» y revisión, hoy.
 - Motor: el recuadro azul de tarifa sigue diciendo $ 62.200 (Rx) y $ 3.274.700 (TAC de
   abdomen), porque la herramienta solo cambia el escrito. Por lo leído en el código, el
