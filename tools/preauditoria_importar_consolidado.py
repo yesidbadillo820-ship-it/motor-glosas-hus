@@ -110,7 +110,7 @@ def _fecha(v) -> datetime | None:
         try:
             return datetime.strptime(t[:19], fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

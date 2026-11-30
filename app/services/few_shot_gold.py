@@ -690,7 +690,7 @@ def por_que_la_plantilla_no_aplica(
                     "control: basta el plan de manejo de la consulta anterior (MG-19)"
                 )
         except Exception:  # noqa: BLE001 — sin la regla, como antes
-            pass
+            pass  # adorno: sin la regla, como antes
         # 04-11-2026 (MG-20). La SO-G05 dice qué contiene la orden médica («FUE
         # SUSCRITA POR EL MÉDICO TRATANTE… Y CONTIENE LA IDENTIFICACIÓN DEL
         # PACIENTE…»). Yesid: «Solo con la orden leída», es decir, con su archivo

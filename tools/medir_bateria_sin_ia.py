@@ -315,7 +315,7 @@ def archivos_del_repo(repo: Path) -> dict[str, float]:
         try:
             foto[p] = os.stat(p).st_mtime
         except OSError:
-            pass
+            pass  # adorno: un archivo que se borró mientras se miraba no entra a la foto
     return foto
 
 
@@ -609,7 +609,7 @@ def _commit(repo: Path) -> str:
             huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
             sello += f" + cambios sin commitear (huella {huella[:10]})"
     except Exception:  # noqa: BLE001
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin la huella de los cambios; la medición no cambia
     return sello
 
 
@@ -635,7 +635,7 @@ def _commit_de_la_carpeta_git(repo: Path) -> str:
                 if linea.endswith(" " + ref):
                     return linea.split()[0]
     except (OSError, IndexError):
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin el commit; la medición no cambia
     return ""
 
 
@@ -787,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             flujo.reconfigure(encoding="utf-8", errors="replace")
         except Exception:  # noqa: BLE001 — si no se puede, sigue como venía
-            pass
+            pass  # adorno: si la salida no se deja ajustar, sigue como venía
     args.repo = str(Path(args.repo).resolve())
     if not (Path(args.repo) / "app" / "services" / "glosa_service.py").is_file():
         raise SystemExit(f"{args.repo} no parece el repositorio del motor (falta app/).")

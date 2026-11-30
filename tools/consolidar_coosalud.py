@@ -943,7 +943,7 @@ def a_fecha(v):
         try:
             return _dt.strptime(s, fmt).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se busca la fecha al comienzo del texto
     # La fecha al comienzo del texto, con o sin hora en cualquier forma:
     # "2026-09-20T12:07:14", "2026/09/20", "20/09/2026 12:07 p. m.".
     m = re.match(r"\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?!\d)", s)

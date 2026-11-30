@@ -159,7 +159,7 @@ def iniciar_scheduler() -> None:
             )
             return
     except Exception:
-        pass  # si el check falla, seguimos como antes
+        pass  # adorno: si el chequeo falla, se sigue como antes
     try:
         loop = asyncio.get_event_loop()
         _task = loop.create_task(_loop())

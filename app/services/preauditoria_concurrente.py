@@ -239,7 +239,9 @@ def _guardar_evento(
         logger.error(f"[PRE-AUDITORIA] no se pudo guardar el evento: {e}")
         try:
             db.rollback()
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: deshacer en el camino del error; el error ya quedó en el registro arriba
             pass
         return None
 

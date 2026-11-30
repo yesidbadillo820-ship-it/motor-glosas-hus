@@ -139,7 +139,7 @@ async def procesar(
         )
         db.commit()
     except Exception:  # la auditoría no puede tumbar un resultado ya hecho
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     extra = {
         "X-Archivos-Generados": str(len(res.archivos)),

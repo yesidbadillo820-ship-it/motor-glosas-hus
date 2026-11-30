@@ -155,7 +155,7 @@ def _fecha(x):
         try:
             return datetime.strptime(s[: len(fmt) + 2].strip(), fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

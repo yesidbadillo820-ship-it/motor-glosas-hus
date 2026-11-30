@@ -1520,7 +1520,7 @@ def _fecha(campo: CampoBot, valor: str) -> str:
         try:
             return datetime.strptime(valor, formato).strftime(campo.formato_fecha)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice que no es una fecha
     raise ParametrosInvalidos(f"«{campo.etiqueta}»: «{valor}» no es una fecha (use DD/MM/AAAA).")
 
 

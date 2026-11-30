@@ -325,7 +325,7 @@ def _resumir_excel(datos: bytes) -> dict[str, Any] | None:
             return None
         i_valor = next((i for i, h in enumerate(encabezados) if h in _COL_VALOR), None)
         i_fact = next((i for i, h in enumerate(encabezados) if h in _COL_FACTURA), None)
-        total, cuenta, facturas = 0.0, 0, set()
+        total, cuenta, facturas, raros = 0.0, 0, set(), 0
         for fila in filas:
             if not fila or all(c is None or str(c).strip() == "" for c in fila):
                 continue
@@ -334,9 +334,16 @@ def _resumir_excel(datos: bytes) -> dict[str, Any] | None:
                 try:
                     total += float(fila[i_valor] or 0)
                 except (TypeError, ValueError):
-                    pass
+                    raros += 1
             if i_fact is not None and i_fact < len(fila) and fila[i_fact]:
                 facturas.add(str(fila[i_fact]).strip())
+        if raros:
+            # Se dice (28-11-2026): antes el total salía más bajo sin decir por qué.
+            from app.core.logging_utils import logger
+
+            logger.warning(
+                f"[AUTOMATIZACION] {raros} valor(es) del Excel no son un número: no se sumaron"
+            )
         return {"filas": cuenta, "facturas": len(facturas), "valor_total": round(total, 2)}
     finally:
         wb.close()

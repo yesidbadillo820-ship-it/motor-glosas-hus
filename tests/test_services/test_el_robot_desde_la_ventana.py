@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.models.db import (
+    RAD_HUMANO_REQUERIDO,
     RAD_PENDIENTE,
     RAD_VERIFICAR_MANUAL,
     AgentePCRecord,
@@ -133,6 +134,42 @@ class TestQueGlosaTraeRobot:
         assert rv.robot_de_la_glosa(db, g) is None
 
 
+class TestLoQueFaltaParaRadicar:
+    """27-11-2026, el ensayo de la HUS0000580849: estaba en BORRADOR, y el libro solo
+    radica lo RESPONDIDA. La ventana lo dice antes del clic."""
+
+    def test_en_borrador_dice_que_falta_y_deja_marcarla(self, db):
+        g = _fomag_lista(db, workflow_state="BORRADOR")
+        r = rv.robot_de_la_glosa(db, g)
+        assert r["estado"] == "BORRADOR" and r["puede_marcar_respondida"] is True
+        assert "tiene que estar respondida" in r["falta"] and "El ensayo sí se puede" in r["falta"]
+
+    @pytest.mark.parametrize("estado", ["RESPONDIDA", "RADICADA_EN_EPS"])
+    def test_respondida_o_ya_radicada_no_falta_nada(self, db, estado):
+        r = rv.robot_de_la_glosa(db, _fomag_lista(db, workflow_state=estado))
+        assert r["falta"] == "" and r["puede_marcar_respondida"] is False
+
+    def test_el_borrador_del_piloto_se_libera_no_se_marca(self, db):
+        from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+        r = rv.robot_de_la_glosa(db, _fomag_lista(db, workflow_state=ESTADO_CUARENTENA))
+        assert "Liberar" in r["falta"] and r["puede_marcar_respondida"] is False
+
+    def test_marcada_respondida_el_robot_ya_se_puede_pedir(self, db, gestor):
+        """La misma transición de «Marcar respondida»: después, el pedido pasa."""
+        from app.services.workflow_service import WorkflowService
+
+        g = _fomag_lista(db, workflow_state="BORRADOR")
+        with pytest.raises(rv.NoSePuede) as e:
+            rv.pedir_al_robot(db, g, gestor, GI)
+        assert e.value.motivo == "NO_RADICABLE" and "BORRADOR" in e.value.mensaje
+        ok, _ = WorkflowService.transicionar(
+            glosa=g, nuevo_estado="RESPONDIDA", db=db, nota="prueba", responsable=gestor.email
+        )
+        assert ok
+        assert rv.pedir_al_robot(db, g, gestor, GI)["gi"] == GI
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  2 · Pedir el robot
 # ═══════════════════════════════════════════════════════════════════════
@@ -215,6 +252,37 @@ class TestPedirElRobot:
             rv.pedir_al_robot(db, libro, gestor, GI)
         assert e.value.motivo == "EN_EL_LIBRO" and "dudosas" in e.value.mensaje
         assert db.query(TrabajoBotRecord).count() == 0
+
+    def test_la_que_quedo_para_una_persona_vuelve_al_robot(self, db, gestor):
+        """27-11-2026 (auditoría): si nadie marcaba el captcha de Horus, la glosa quedaba
+        «para una persona» y no había cómo volver a mandarla al robot. Pasaba lo mismo con
+        las de FOMAG que entraron al libro antes del 27-11, cuando FOMAG no tenía robot."""
+        libro = _fomag_lista(db)
+        svc.encolar(db, [libro.id])
+        fila = db.query(RadicacionEpsRecord).filter_by(glosa_id=libro.id).one()
+        fila.estado = RAD_HUMANO_REQUERIDO
+        fila.ultimo_error = "Horus pidió «No soy un robot» y nadie lo marcó a tiempo"
+        db.commit()
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        db.refresh(fila)
+        assert fila.estado == "PENDIENTE"
+        assert fila.ultimo_error.startswith("Se volvió a mandar al robot desde «Marcar radicada»")
+        assert "nadie lo marcó a tiempo" in fila.ultimo_error and gestor.email in fila.ultimo_error
+        assert rv.glosa_que_pidio_la_ventana(_corrida(db, r["trabajo_id"])) == libro.id
+
+    def test_en_un_portal_sin_robot_no_vuelve_a_ninguna_cola(self, db):
+        """Solo vuelve donde hay robot: en NUEVA EPS la sigue radicando una persona."""
+        fila = RadicacionEpsRecord(
+            glosa_id=1,
+            clave_idempotencia="prueba-nueva-eps",
+            portal="NUEVA_EPS",
+            estado=RAD_HUMANO_REQUERIDO,
+            intentos=0,
+        )
+        db.add(fila)
+        db.commit()
+        assert svc.volver_a_mandar_al_robot(db, fila, "gestor@prueba.local") is False
+        assert fila.estado == RAD_HUMANO_REQUERIDO
 
     def test_la_de_otra_entidad_no_tiene_robot(self, db, gestor):
         g = _libro(db, eps="SEGUROS DEL ESTADO")
@@ -371,6 +439,54 @@ class TestAlConfirmarElPortal:
         assert libro.workflow_state == "RADICADA_EN_EPS" and libro.numero_radicado is None
         assert "CARPETA_GI" not in _acciones(db, libro.id)
         assert not carpetas.exists()
+
+    def _dudosa(self, db, gestor):
+        """El robot oprimió el ✓ y no pudo confirmar: la fila queda dudosa (VERIFICAR_MANUAL),
+        como la HUS0000580849 el 27-11-2026 (trabajo #51)."""
+        libro = _fomag_lista(db)
+        r = rv.pedir_al_robot(db, libro, gestor, GI)
+        _el_pc_la_toma(db, r["trabajo_id"])
+        tomada = svc.reclamar_una(db, "FOMAG", equipo="PC-CARTERA")
+        svc.marcar_en_portal(db, tomada["radicacion_id"])
+        svc.marcar_fallida(db, tomada["radicacion_id"], "Se envió y no se pudo confirmar")
+        return libro, tomada["radicacion_id"]
+
+    def test_si_la_verifico_una_persona_no_dice_que_la_radico_el_robot(self, db, gestor, carpetas):
+        """27-11-2026: el robot no la pudo radicar y Yesid la radicó él en Horus. Con «Sí
+        quedó», la glosa dice que lo verificó él, no «Radicada por el robot»."""
+        libro, rid = self._dudosa(db, gestor)
+        svc.resolver_verificacion(db, rid, True, gestor.email, "FOMAG-17590465")
+        db.refresh(libro)
+        assert libro.workflow_state == "RADICADA_EN_EPS" and libro.numero_radicado == GI
+        assert libro.radicado_observacion.startswith("Quedó radicada en Horus (FOMAG): lo verificó")
+        assert gestor.email in libro.radicado_observacion
+        assert "radicado FOMAG-17590465" in libro.radicado_observacion
+        assert "Radicada por el robot" not in libro.radicado_observacion
+        fila = db.query(AuditLogRecord).filter_by(accion="CARPETA_GI").one()
+        assert "Lo verificó" in fila.detalle and "Del robot" not in fila.detalle
+
+    def test_si_ya_la_marco_radicada_con_su_gi_no_se_repite(
+        self, db, gestor, carpetas, monkeypatch
+    ):
+        """Si la persona ya la marcó radicada y armó la carpeta de ese GI («¿La radicó usted
+        a mano?»), «Sí quedó» deja el libro radicado sin volver a marcarla ni repetir la
+        carpeta: lo que escribió la persona se queda."""
+        libro, rid = self._dudosa(db, gestor)
+        libro.workflow_state = "RADICADA_EN_EPS"
+        libro.numero_radicado = "FOMAG-17590465"
+        libro.radicado_observacion = f"Radicada a mano en Horus | {GI}"
+        db.commit()
+
+        def _no_se_llama(*_a, **_k):
+            raise AssertionError("no se repite la carpeta del GI")
+
+        monkeypatch.setattr(cg, "agregar_a_la_carpeta", _no_se_llama)
+        svc.resolver_verificacion(db, rid, True, gestor.email, "FOMAG-17590465")
+        db.refresh(libro)
+        assert libro.radicado_observacion == f"Radicada a mano en Horus | {GI}"
+        assert libro.numero_radicado == "FOMAG-17590465"
+        assert _acciones(db, libro.id)[-1] == "CARPETA_GI_YA_ESTABA"
+        assert db.get(RadicacionEpsRecord, rid).estado == "RADICADA"
 
     def test_si_la_carpeta_falla_la_confirmacion_del_robot_no_se_cae(
         self, db, gestor, carpetas, tmp_path, monkeypatch

@@ -66,7 +66,7 @@ def revisar(marcar: bool = False) -> int:
             try:
                 coincide = verify_password(candidata, u.password_hash)
             except Exception:  # noqa: BLE001 — un hash raro no tumba la revisión
-                continue
+                continue  # adorno: un hash raro no tumba la revisión: esa cuenta no se puede revisar
             if coincide:
                 (ya_marcados if u.must_change_password else en_riesgo).append(u)
 

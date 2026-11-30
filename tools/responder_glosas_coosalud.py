@@ -72,6 +72,16 @@ except ImportError:
     PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
     sync_playwright = None  # type: ignore[assignment]
 
+_AQUI = str(Path(__file__).resolve().parent)
+if _AQUI not in sys.path:
+    sys.path.insert(0, _AQUI)
+from _sin_confirmar import (  # noqa: E402  (lo que el portal no confirmó, A2 27-11-2026)
+    NO_CONFIRMADA,
+    SIN_INTENTAR,
+    aviso_radicacion,
+    resumen_sin_confirmar,
+)
+
 
 def _exigir_playwright() -> None:
     if sync_playwright is None:
@@ -272,7 +282,7 @@ def cargar_indice(ruta: Path) -> dict[str, Path]:
             texto = ruta.read_text(encoding=enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba la codificación siguiente)
     else:
         raise RuntimeError(f"No pude decodificar el indice: {ruta}")
     for linea in texto.splitlines():
@@ -353,7 +363,7 @@ def _carpetas_alternativas(carpeta: Path) -> list[Path]:
         try:
             vecinas = list(raiz.iterdir())
         except OSError:
-            continue
+            continue  # adorno: si falla, no pasa nada (si una carpeta no se deja leer, sigue con las otras)
         for vecina in vecinas:
             try:
                 if not vecina.is_dir() or vecina == env_dir:
@@ -367,9 +377,9 @@ def _carpetas_alternativas(carpeta: Path) -> list[Path]:
                             vistos.add(sub)
                             alternativas.append(sub)
                     except OSError:
-                        continue
+                        continue  # adorno: si falla, no pasa nada (si una carpeta no se deja leer, sigue con las otras)
             except OSError:
-                continue
+                continue  # adorno: si falla, no pasa nada (si una carpeta no se deja leer, sigue con las otras)
     return alternativas
 
 
@@ -497,7 +507,7 @@ def _goto_paciente(page: Page, url: str, intentos: int = 3) -> None:
             page.goto(url, wait_until="domcontentloaded", timeout=60000)
             return
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: no es un fallo (si no cargó en 60 s, abajo se prueba de otra forma)
         try:
             page.goto(url, wait_until="commit", timeout=60000)
             return
@@ -575,7 +585,7 @@ def ir_a_en_pausa(page: Page) -> None:
     try:
         page.wait_for_selector("text=RESPUESTA GLOSA EN PAUSA", timeout=20000)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: si falla, no pasa nada (si el título tarda, la caja Buscar lo cubre después)
     page.wait_for_timeout(800)
 
 
@@ -595,7 +605,7 @@ def _esperar_caja_buscar(page: Page, nombre_grilla: str, timeout_s: int = 180):
                 if loc.count() > 0 and loc.first.is_visible():
                     return loc.first
             except Exception:
-                continue
+                continue  # adorno: si falla, no pasa nada (prueba el selector siguiente)
         if not aviso:
             logger.info(f"  esperando que cargue la grilla de {nombre_grilla} (es lenta)…")
             aviso = True
@@ -621,7 +631,7 @@ def _cerrar_cartel_continuar(page: Page, espera_s: float = 0) -> bool:
                 page.wait_for_timeout(400)
                 return True
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (reintenta hasta que venza el plazo)
         if time.time() >= fin:
             return False
         page.wait_for_timeout(300)
@@ -641,7 +651,7 @@ def _buscar_y_entrar(page: Page, factura: str, nombre_grilla: str, timeout_s: in
     try:
         buscar.evaluate("el => { el.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true})); }")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (el filtro también sale al escribir)
     page.wait_for_timeout(1200)  # debounce del datatable
 
     # Localización por celda EXACTA de NUMERO FACTURA (tr:has-text se confunde
@@ -672,7 +682,7 @@ def _buscar_y_entrar(page: Page, factura: str, nombre_grilla: str, timeout_s: in
                 }"""
             )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (si no se puede leer, sigue esperando la fila)
         if vacio:
             return False
         if time.time() - inicio > timeout_s:
@@ -725,7 +735,7 @@ def preparar_grilla(page: Page) -> None:
         try:
             n = loc.count()
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno, abajo dice que no pudo)
         for i in range(min(n, 6)):
             s = loc.nth(i)
             try:
@@ -737,7 +747,7 @@ def preparar_grilla(page: Page) -> None:
                     page.wait_for_timeout(800)
                     return
             except Exception:
-                continue
+                continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno, abajo dice que no pudo)
     # Algunos datatables ya vienen en 'Todos' (como en los pantallazos).
     logger.info("  (no pude setear Mostrar=Todos; sigo con lo visible)")
 
@@ -903,7 +913,7 @@ def marcar_checkboxes(page: Page, ids: list[str], todas_pendientes: bool) -> int
         )
         page.wait_for_timeout(500)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (si el camino rápido falla, abajo las marca una por una)
     hechas = _marcadas_de(ids)
     faltan = [i for i in ids if i not in hechas]
     if faltan:
@@ -945,7 +955,7 @@ def _desmarcar_todo(page: Page) -> None:
             )
             page.wait_for_timeout(300)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (la página se recarga antes del grupo siguiente)
 
 
 def _primer_visible(loc):
@@ -961,7 +971,7 @@ def _primer_visible(loc):
             if e.is_visible():
                 return e
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno se ve, quien llama lo dice)
     return None
 
 
@@ -1025,7 +1035,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                 seleccionado = True
                 break
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el desplegable siguiente)
     # 2) Select OCULTO detrás de un select2: setear por JS + change (jQuery
     # incluido, que es lo que escucha select2).
     if not seleccionado:
@@ -1049,7 +1059,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                 )
             )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (si no se puede por JS, abajo se prueba por la pantalla)
     # 3) Combo select2 por UI: click + tipear + elegir.
     if not seleccionado:
         combo = _primer_visible(scope.locator(".select2-selection")) or _primer_visible(
@@ -1085,7 +1095,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                     try:
                         txt = (it.inner_text() or "").strip()
                     except Exception:
-                        continue
+                        continue  # adorno: si falla, no pasa nada (salta esa opción)
                     if not txt:
                         continue
                     ofrecidos.append(txt[:80])
@@ -1096,7 +1106,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                         opcion = opciones.filter(has_text=cod).first
                         break
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (abajo se avisa si el desplegable no ofrece el código)
             if opcion is None:
                 if ofrecidos:
                     logger.error(
@@ -1124,7 +1134,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
             " el.dispatchEvent(new Event('blur', {bubbles: true})); }"
         )
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (si no salen, «Responder Glosa» sigue apagado y se avisa abajo)
     page.wait_for_timeout(300)
 
     # ── PDF (solo grupos de soporte) ──
@@ -1140,7 +1150,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
         try:
             scope.locator(f"text={pdf.name}").first.wait_for(state="visible", timeout=4000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: si falla, no pasa nada (si no se adjuntó, «Responder Glosa» sigue apagado y se avisa)
         logger.info(f"    adjunto: {pdf.name}")
 
     # ── Responder Glosa ──
@@ -1176,7 +1186,7 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
                 "(¿faltó código, justificación o PDF? ¿portal lento?)."
             )
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: si falla, no pasa nada (el clic de abajo lo intenta y, si falla, lo dice)
     btn.click()
 
     # SEÑAL FUERTE de submit OK: el modal 'Respondiendo Masivamente' se cierra.
@@ -1205,7 +1215,14 @@ def responder_grupo(page: Page, grupo: dict, pdf: Path | None) -> None:
     try:
         page.wait_for_selector("text=Cargando", state="hidden", timeout=15000)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo espera el redibujo; abajo se confirma lo respondido)
+
+
+#: Lo que dice el reporte cuando «Sí, Terminar!» no mostró el cartel (A2, 27-11-2026).
+SIN_CARTEL_DE_CIERRE = (
+    "se oprimió «Sí, Terminar!» y no salió el cartel de cierre: mírela en el portal "
+    "antes de volver a correrla (pantallazo en debug_screenshots)"
+)
 
 
 def terminar_respuesta(page: Page, factura: str, evidencias: Path) -> str:
@@ -1229,7 +1246,15 @@ def terminar_respuesta(page: Page, factura: str, evidencias: Path) -> str:
         page.wait_for_selector("text=ha cerrado una cuenta", timeout=30000)
     except PlaywrightTimeout:
         _screenshot_debug(page, f"sin_cartel_cierre_{factura}")
-        return "TERMINADA_SIN_CARTEL"
+        # Antes era TERMINADA_SIN_CARTEL, que el motor contaba como éxito del lote
+        # y `--saltar-csv` daba por cerrada (A2, 27-11-2026).
+        aviso_radicacion(
+            logger,
+            factura,
+            "ver el cartel «¡Usted ha cerrado una cuenta!» tras «Sí, Terminar!»",
+            "no salió en 30 s",
+        )
+        return NO_CONFIRMADA
     ruta = evidencias / f"{factura}_cierre.png"
     page.screenshot(path=str(ruta), full_page=True)
     logger.info(f"  📸 Evidencia: {ruta}")
@@ -1238,7 +1263,7 @@ def terminar_respuesta(page: Page, factura: str, evidencias: Path) -> str:
         if cont is not None:
             cont.click(timeout=5000)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: si falla, no pasa nada (el cartel ya salió y el pantallazo ya se tomó)
     return "OK"
 
 
@@ -1309,7 +1334,8 @@ def procesar_factura(
             estado_fin = terminar_respuesta(page, factura, evidencias)
             reg["estado"] = estado_fin
             reg["glosas"] = respondidas_previas
-            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; evidencia capturada" + (
+            cierre = "evidencia capturada" if estado_fin == "OK" else SIN_CARTEL_DE_CIERRE
+            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; {cierre}" + (
                 f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
             )
             return reg
@@ -1494,7 +1520,8 @@ def procesar_factura(
             )
         estado_fin = terminar_respuesta(page, factura, evidencias)
         reg["estado"] = estado_fin
-        reg["detalle"] = f"{grupos_hechos} grupos respondidos, evidencia capturada" + (
+        cierre = "evidencia capturada" if estado_fin == "OK" else SIN_CARTEL_DE_CIERRE
+        reg["detalle"] = f"{grupos_hechos} grupos respondidos, {cierre}" + (
             f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
         )
     except FacturaNoEnBolsa as e:
@@ -1577,8 +1604,9 @@ def main() -> int:
         action="append",
         default=[],
         help="CSV(s) de reportes previos: las facturas con estado terminal "
-        "(OK, OK_CALIDAD_ABIERTA, SOLO_CALIDAD, NO_EN_BOLSA, TERMINADA_SIN_CARTEL) "
-        "se omiten. Podés pasarlo varias veces.",
+        "(OK, OK_CALIDAD_ABIERTA, SOLO_CALIDAD, NO_EN_BOLSA) se omiten. Las "
+        "NO_CONFIRMADA (y las viejas TERMINADA_SIN_CARTEL) se vuelven a mirar. "
+        "Podés pasarlo varias veces.",
     )
     parser.add_argument(
         "--cerrar-residuales",
@@ -1742,12 +1770,14 @@ def main() -> int:
         facturas = encontradas
 
     if args.saltar_csv:
+        # Sin TERMINADA_SIN_CARTEL ni NO_CONFIRMADA: «Sí, Terminar!» no mostró el
+        # cartel y no se sabe si quedó; se vuelve a mirar. Si quedó, ya no está en
+        # la Bolsa ni En Pausa y sale NO_EN_BOLSA sin tocar nada (A2, 27-11-2026).
         ESTADOS_TERMINALES = {
             "OK",
             "OK_CALIDAD_ABIERTA",
             "SOLO_CALIDAD",
             "NO_EN_BOLSA",
-            "TERMINADA_SIN_CARTEL",
         }
         ya_listas: set[str] = set()
         for ruta in args.saltar_csv:
@@ -1898,8 +1928,14 @@ def main() -> int:
                             try:
                                 browser.close()
                             except Exception:
-                                pass
-                            browser, ctx, page = _abrir_sesion_con_reintentos(p)
+                                pass  # adorno: si falla, no pasa nada (el navegador ya estaba muerto)
+                            try:
+                                browser, ctx, page = _abrir_sesion_con_reintentos(p)
+                            except RuntimeError:
+                                # Antes la factura no se anotaba y el lote se cortaba
+                                # callado (A2, 27-11-2026).
+                                registrar(reg)
+                                raise
                             continue
                         if _es_lentitud(det):
                             logger.warning(
@@ -1910,13 +1946,32 @@ def main() -> int:
                             continue
                     registrar(reg)
                     break
-        except RuntimeError:
-            pass
+        except RuntimeError as e:
+            # El lote se cortó: lo que faltaba queda SIN_INTENTAR en el reporte, para
+            # correrlo otra vez. Antes aquí había un `pass` y esas facturas, con la que
+            # iba, desaparecían del reporte (A2, 27-11-2026).
+            hechas = {r["factura"] for r in resultados}
+            faltan = [(f, d) for f, d in facturas.items() if f not in hechas]
+            logger.error(
+                f"[RADICACION] el lote se cortó: {e}. {len(faltan)} factura(s) quedan "
+                f"{SIN_INTENTAR} en el reporte: no se envió nada de ellas."
+            )
+            for factura, datos in faltan:
+                registrar(
+                    {
+                        "factura": factura,
+                        "grupos": len(datos["grupos"]),
+                        "glosas": sum(len(g["ids"]) for g in datos["grupos"]),
+                        "estado": SIN_INTENTAR,
+                        "detalle": f"El robot paró ({e}) antes de llegar a esta factura. "
+                        "Córrala otra vez.",
+                    }
+                )
         finally:
             try:
                 browser.close()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (cerrar el navegador al final)
             f_rep.close()
 
     dur = (time.time() - t0) / 60
@@ -1927,6 +1982,7 @@ def main() -> int:
 
     for estado, n in Counter(r["estado"] for r in resultados).items():
         logger.info(f"  {estado}: {n}")
+    resumen_sin_confirmar(resultados, logger)
     return 0
 
 

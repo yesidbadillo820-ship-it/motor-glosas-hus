@@ -788,6 +788,10 @@ class RobotDeLaVentanaOut(BaseModel):
     bot_id: str
     ensayo: bool = True
     persona: str = ""
+    #: 27-11-2026: lo que falta para radicar (el libro solo radica lo RESPONDIDA).
+    estado: str = ""
+    falta: str = ""
+    puede_marcar_respondida: bool = False
     como_va: Optional[ComoVaElRobotOut] = None
 
 

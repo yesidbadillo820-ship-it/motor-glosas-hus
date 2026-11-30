@@ -17,6 +17,7 @@ Las funciones se corren de verdad con Node, sacadas tal cual de `static/index.ht
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -328,3 +329,306 @@ class TestGuardarACorregirAMano:
         assert r["cambios"][0][:2] == ["lote-0", 5]
         assert "Corregido a mano" in r["cambios"][0][2]
         assert r["avisos"] == ["Escrito corregido a mano"]
+
+    # 28-11-2026: con el cuadro del fundamento normativo.
+    def _con_normas(self, texto, normas, normas_antes, confirma=True,
+                    original="EL ESCRITO DE ANTES, TAL CUAL.") -> dict:  # fmt: skip
+        js = (
+            self.BASE
+            + f"var preguntas = []; function confirm(m){{ preguntas.push(m); return {json.dumps(confirma)}; }}"
+            + "var ta = _el('amano-texto-lote-0'); var st = _el('amano-status-lote-0');"
+            + "var nt = _el('amano-normas-lote-0');"
+            + f"ta.value = {json.dumps(texto)}; ta.setAttribute('data-original', {json.dumps(original)});"
+            + f"nt.value = {json.dumps(normas)}; nt.setAttribute('data-original', {json.dumps(normas_antes)});"
+            + "guardarCorregirAMano(5, 'lote-0', null).then(function(){"
+            + "  process.stdout.write(JSON.stringify({pedidos: pedidos, estado: st.textContent,"
+            + "   preguntas: preguntas})); });"
+        )
+        return json.loads(_correr(js))
+
+    def test_cambiar_solo_las_normas_se_manda(self):
+        original = "EL ESCRITO DE ANTES, TAL CUAL."
+        r = self._con_normas(
+            original, "LEY 1751 DE 2015\n\n", "LEY 1751 DE 2015\nDECRETO 4747 DE 2007"
+        )
+        assert r["pedidos"] == [
+            [
+                "/glosas/5/escrito-a-mano",
+                "POST",
+                {"texto": original, "normas": ["LEY 1751 DE 2015"]},
+            ]
+        ]
+
+    def test_si_nada_cambio_lo_dice_y_no_manda(self):
+        r = self._con_normas(
+            "EL ESCRITO DE ANTES, TAL CUAL.", "  LEY 1751   DE 2015 \n\n", "LEY 1751 DE 2015"
+        )
+        assert r["pedidos"] == []
+        assert "Ni el escrito ni el fundamento normativo cambiaron" in r["estado"]
+
+    def test_vaciar_el_fundamento_pregunta_antes(self):
+        r = self._con_normas(
+            "EL ESCRITO DE ANTES, TAL CUAL.", "", "LEY 1751 DE 2015", confirma=False
+        )
+        assert r["pedidos"] == [] and len(r["preguntas"]) == 1
+        assert "sale del escrito y del PDF radicable" in r["preguntas"][0]
+        r = self._con_normas(
+            "EL ESCRITO DE ANTES, TAL CUAL.", "", "LEY 1751 DE 2015", confirma=True
+        )
+        assert r["pedidos"][0][2]["normas"] == []
+
+
+# ── 28-11-2026 (FAMISANAR HUS0000576192, 27-11) ─────────────────────────────────
+
+
+RENDERS = (
+    "function renderMedallasDictamen(){ return '[MEDALLAS]'; }"
+    "function renderRiesgoRatificacion(){ return '[RIESGO]'; }"
+    "function renderAccionIA(){ return '[ACCION]'; }"
+    "function renderConfianzaPanel(){ return '[CONFIANZA]'; }"
+    "function renderVerificacionCitas(){ return '[CITAS]'; }"
+    "function renderAutoPilotPanel(){ return '[PILOTO]'; }"
+)
+
+
+class TestPorQueDelEscritoCambiado:
+    """Después de «Corregir a mano» o de «Refinar», «Por qué este veredicto» seguía con
+    las medallas, el riesgo y la confianza del escrito del análisis, sin decirlo."""
+
+    def _pintar(self, d) -> str:
+        js = (
+            _funcion("function pintarPorQueDelEscritoCambiado(")
+            + RENDERS
+            + f"process.stdout.write(pintarPorQueDelEscritoCambiado({json.dumps(d)}, ''));"
+        )
+        return _correr(js)
+
+    def test_a_mano_lo_dice_y_aparta_lo_del_analisis(self):
+        h = self._pintar(
+            {
+                "escrito_cambiado": "A_MANO",
+                "riesgo_ratificacion": {},
+                "accion_ia": 1,
+                "confianza": {},
+                "verificacion_citas": {},
+                "auto_pilot": {},
+            }  # fmt: skip
+        )
+        assert "El escrito se cambió a mano después del análisis." in h
+        del_analisis = h.index("Del análisis, con el escrito de antes")
+        assert h.index("[CITAS]") < del_analisis, "las citas son del escrito nuevo: van antes"
+        for viejo in ("[MEDALLAS]", "[RIESGO]", "[ACCION]", "[CONFIANZA]", "[PILOTO]"):
+            assert h.index(viejo) > del_analisis, viejo
+
+    def test_con_refinar_tambien(self):
+        assert "El escrito se cambió con «Refinar»" in self._pintar({"escrito_cambiado": "REFINAR"})
+
+    def test_el_resultado_la_usa_cuando_el_escrito_cambio(self):
+        render = _funcion("function renderResult(")
+        assert "d.escrito_cambiado" in render
+        assert "pintarPorQueDelEscritoCambiado(d, scoreColor)" in render
+
+    def test_aplicar_el_veredicto_anota_de_donde_salio_el_escrito(self):
+        js = (
+            _funcion("function aplicarVeredictoAlResultado(")
+            + "var r = {dictamen: 'VIEJO'}; var s = {dictamen: 'VIEJO'};"
+            + "aplicarVeredictoAlResultado(r, {dictamen_html: 'N', veredicto_origen: 'A_MANO',"
+            + " bloqueado_para_radicar: false});"
+            + "aplicarVeredictoAlResultado(s, {dictamen_html: 'N'});"
+            + "process.stdout.write(JSON.stringify([r.escrito_cambiado || null, s.escrito_cambiado || null]));"
+        )
+        assert json.loads(_correr(js)) == ["A_MANO", None]
+
+
+class TestLasNormasQueElEscritoNoNombra:
+    BASE = (
+        DOM
+        + ESC
+        + _funcion("function _claveDeLaNorma(")
+        + _funcion("function _elEscritoNombraLaNorma(")
+        + _funcion("function _amanoNormasQueNoNombra(")
+    )
+
+    def _revisar(self, escrito: str, normas: list[str]) -> dict:
+        js = (
+            self.BASE
+            + "_el('amano-normas-aviso-x'); var ta = _el('amano-texto-x'); var nt = _el('amano-normas-x');"
+            + f"ta.value = {json.dumps(escrito)}; nt.value = {json.dumps(chr(10).join(normas))};"
+            + "var f = _amanoNormasQueNoNombra('x');"
+            + "process.stdout.write(JSON.stringify({faltan: f, aviso: _els['amano-normas-aviso-x'].innerHTML}));"
+        )
+        return json.loads(_correr(js))
+
+    def test_avisa_la_que_el_escrito_no_nombra(self):
+        r = self._revisar(
+            "ESE HUS NO ACEPTA LA GLOSA, CONFORME A LA LEY 1751 DE 2015.",
+            ["LEY 1751 DE 2015, ARTÍCULO 15", "DECRETO 4747 DE 2007, ARTÍCULO 20"],
+        )
+        assert r["faltan"] == ["DECRETO 4747 DE 2007, ARTÍCULO 20"]
+        assert "no nombra esta norma" in r["aviso"] and "quítela" in r["aviso"]
+
+    @pytest.mark.parametrize(
+        "escrito",
+        ["según la Ley Estatutaria 1751 de 2015", "LEY 1751/2015", "la ley 1751, artículo 15"],
+    )
+    def test_reconoce_la_ley_escrita_de_otras_formas(self, escrito):
+        assert self._revisar(escrito, ["LEY 1751 DE 2015"])["faltan"] == []
+
+    def test_las_abreviaturas_y_las_palabras_de_en_medio(self):
+        r = self._revisar(
+            "Conforme a la Res. 2765/2025, al Dec. 780 de 2016 y al Decreto 1.011 de 2006.",
+            [
+                "RESOLUCIÓN 2765 DE 2025",
+                "DECRETO ÚNICO REGLAMENTARIO 780 DE 2016",
+                "DECRETO 1011 DE 2006",
+            ],
+        )
+        assert r["faltan"] == []
+
+    def test_la_ley_100_no_es_la_ley_1000(self):
+        assert self._revisar("LA LEY 1000 DE 2005", ["LEY 100 DE 1993"])["faltan"] == [
+            "LEY 100 DE 1993"
+        ]
+
+    def test_la_sentencia_con_o_sin_guion(self):
+        assert (
+            self._revisar("la Sentencia T 760 de 2008", ["SENTENCIA T-760 DE 2008"])["faltan"] == []
+        )
+
+    def test_de_un_articulo_de_codigo_no_se_avisa_nada(self):
+        r = self._revisar(
+            "ESE HUS NO ACEPTA LA GLOSA.",
+            ["ARTÍCULO 871 DEL CÓDIGO DE COMERCIO", "CONSTITUCIÓN POLÍTICA, ARTÍCULO 49"],
+        )
+        assert r == {"faltan": [], "aviso": ""}
+
+    def test_lo_que_se_muestra_va_escapado(self):
+        r = self._revisar("NADA", ['LEY 1751 <img src=x onerror="1">'])
+        assert "<img" not in r["aviso"] and "&lt;img" in r["aviso"]
+
+
+class TestElAvisoRojoSeBorraAlEscribir:
+    def test_se_borra_el_rojo_y_no_lo_demas(self):
+        js = (
+            DOM
+            + "function _amanoNormasQueNoNombra(){ return []; }"
+            + _funcion("function _amanoAlEscribir(")
+            + "var st = _el('amano-status-lote-0'); st.className = 'refinar-status err';"
+            + "st.textContent = 'El escrito no cambió: no hay nada que guardar.';"
+            + "var ok = _el('amano-status-lote-1'); ok.className = 'refinar-status';"
+            + "ok.textContent = 'Aquí está el texto que pegó en «Refinar».';"
+            + "_amanoAlEscribir('lote-0'); _amanoAlEscribir('lote-1');"
+            + "process.stdout.write(JSON.stringify([st.className, st.textContent, ok.textContent]));"
+        )
+        assert json.loads(_correr(js)) == [
+            "refinar-status",
+            "",
+            "Aquí está el texto que pegó en «Refinar».",
+        ]
+
+
+class TestLaCajaTraeElFundamento:
+    BASE = (
+        DOM
+        + ESC
+        + _funcion("function _detalleDelError(")
+        + _funcion("function _amanoCaja(")
+        + _funcion("async function abrirCorregirAMano(")
+        + _funcion("function _amanoConElTextoDeRefinar(")
+        + "function toast(){} function resMostrarPestana(){} function cerrarCorregirAMano(){}"
+        + "function authH(){ return {}; } function setTimeout(f){ f(); }"
+        + "function _amanoAlEscribir(){} function _amanoNormasQueNoNombra(){}"
+        + "function _escuchable(e){ e.addEventListener = function(t, f){ e['on' + t] = f; }; return e; }"
+    )
+
+    def _abrir(self, normas, texto_previo=None) -> dict:
+        respuesta = {"se_puede_corregir": True, "texto": "EL ESCRITO GUARDADO.", "escritos": 1,
+                     "normas": normas}  # fmt: skip
+        previo = json.dumps(texto_previo) if texto_previo is not None else "undefined"
+        js = (
+            self.BASE
+            + f"async function fetch(){{ return {{ok: true, status: 200, json: async function(){{ return {json.dumps(respuesta)}; }}}}; }}"
+            + "var caja = _el('amano-lote-0'); caja.style.display = 'none';"
+            + "var ta = _escuchable(_el('amano-texto-lote-0'));"
+            # Como el navegador: el cuadro de normas existe solo si se pintó.
+            + (
+                "var nt = _escuchable(_el('amano-normas-lote-0'));"
+                if normas is not None
+                else "var nt = {value: null, getAttribute: function(){ return null; }};"
+            )
+            + "var st = _el('amano-status-lote-0');"
+            + f"abrirCorregirAMano(5, 'lote-0', {previo}).then(function(){{"
+            + "  process.stdout.write(JSON.stringify({html: caja.innerHTML, texto: ta.value,"
+            + "   normas: nt.value, normasAntes: nt.getAttribute('data-original'),"
+            + "   escucha: typeof nt.oninput, estado: st.textContent})); });"
+        )
+        return json.loads(_correr(js))
+
+    def test_con_recuadro_trae_las_normas_una_por_renglon(self):
+        r = self._abrir(["LEY 1751 DE 2015", "DECRETO 4747 DE 2007"])
+        assert 'id="amano-normas-lote-0"' in r["html"] and "Fundamento normativo" in r["html"]
+        assert r["normas"] == r["normasAntes"] == "LEY 1751 DE 2015\nDECRETO 4747 DE 2007"
+        assert r["escucha"] == "function"
+        assert r["texto"] == "EL ESCRITO GUARDADO."
+
+    def test_sin_recuadro_no_pone_el_cuadro(self):
+        r = self._abrir(None)
+        assert "amano-normas" not in r["html"]
+        assert "Conexión" not in r["html"] and 'id="amano-texto-lote-0"' in r["html"]
+        assert r["texto"] == "EL ESCRITO GUARDADO."
+
+    def test_el_texto_que_vino_de_refinar_va_al_cuadro_del_escrito(self):
+        r = self._abrir(None, texto_previo="ESE HUS NO ACEPTA LA GLOSA. TEXTO PEGADO EN REFINAR.")
+        assert r["texto"] == "ESE HUS NO ACEPTA LA GLOSA. TEXTO PEGADO EN REFINAR."
+        assert "pegó en «Refinar»" in r["estado"]
+
+
+class TestElEscritoPegadoEnRefinar:
+    """Yesid pegó el escrito corregido en «Refinar» (27-11): la IA lo tomó como la
+    instrucción, devolvió el mismo texto y la llamada se pagó igual."""
+
+    BASE = (
+        re.search(r"var REFINAR_PARECE_UN_ESCRITO = \d+;", HTML).group(0)
+        + _funcion("function _refinarOCorregirAMano(")
+        + "var abiertos = []; function abrirCorregirAMano(g, c, t){ abiertos.push([g, c, t]); }"
+    )
+
+    def _decidir(self, msg: str, confirma: bool) -> dict:
+        js = (
+            self.BASE
+            + f"var preguntas = 0; function confirm(){{ preguntas++; return {json.dumps(confirma)}; }}"
+            + f"var va = _refinarOCorregirAMano({json.dumps(msg)}, 9, 'inline-9');"
+            + "process.stdout.write(JSON.stringify({va: va, abiertos: abiertos, preguntas: preguntas}));"
+        )
+        return json.loads(_correr(js))
+
+    def test_una_instruccion_corta_va_a_la_ia_sin_preguntar(self):
+        assert self._decidir("acorte el segundo párrafo", True) == {
+            "va": True,
+            "abiertos": [],
+            "preguntas": 0,
+        }
+
+    def test_un_escrito_largo_va_a_corregir_a_mano_si_lo_acepta(self):
+        escrito = "ESE HUS NO ACEPTA LA GLOSA. " * 30
+        r = self._decidir(escrito, True)
+        assert r["va"] is False and r["preguntas"] == 1
+        assert r["abiertos"] == [[9, "inline-9", escrito.strip()]]
+
+    def test_si_no_lo_acepta_va_a_refinar(self):
+        r = self._decidir("ESE HUS NO ACEPTA LA GLOSA. " * 30, False)
+        assert r["va"] is True and r["abiertos"] == []
+
+    @pytest.mark.parametrize(
+        "funcion",
+        [
+            "async function aplicarRefinarLote(",
+            "async function aplicarRefinarInline(",
+            "async function refinarDictamenPrevio(",
+            "async function aplicarRefinar(",
+        ],
+    )
+    def test_cada_refinar_pregunta_antes_de_llamar_a_la_ia(self, funcion):
+        cuerpo = _funcion(funcion)
+        assert "_refinarOCorregirAMano(" in cuerpo
+        assert cuerpo.index("_refinarOCorregirAMano(") < cuerpo.index("fetch(")

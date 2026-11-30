@@ -387,7 +387,7 @@ def _decodificar_bytes(texto: bytes, charset: str | None) -> str:
         try:
             return texto.decode(codec, errores)
         except (LookupError, UnicodeDecodeError):
-            continue
+            continue  # adorno: se prueba el codec siguiente; si ninguno sirve, abajo se lee como latin-1
     return texto.decode("latin-1", errors="replace")
 
 
@@ -614,7 +614,7 @@ def extraer_texto_html(html: str) -> str:
         parser.feed(html)
         parser.close()
     except Exception:  # HTML roto: mejor algo que nada
-        pass
+        pass  # adorno: HTML roto: mejor el texto que alcanzó a salir que nada
     return parser.texto
 
 
@@ -713,7 +713,8 @@ def fecha_local_correo(msg: email.message.Message) -> datetime:
                 return fecha
             logger.warning(f"Fecha de correo fuera de rango ({fecha:%Y-%m-%d}); uso hoy")
         except (TypeError, ValueError, OverflowError):
-            pass
+            # Se dice (28-11-2026), como la fuera de rango: el correo queda con la de hoy.
+            logger.warning(f"Fecha de correo ilegible ({str(valor)[:60]!r}); uso hoy")
     return ahora
 
 
@@ -1326,7 +1327,7 @@ def _parsear_fecha(valor: str) -> datetime:
         try:
             return datetime.strptime(valor, formato).replace(tzinfo=TZ_COLOMBIA)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice «fecha inválida»
     raise argparse.ArgumentTypeError(f"fecha inválida: {valor} (usa AAAA-MM-DD o DD/MM/AAAA)")
 
 
@@ -1340,7 +1341,7 @@ def _adquirir_lock(ruta: Path) -> bool:
             logger.warning("Lock huérfano de una corrida caída; lo reemplazo")
             ruta.unlink(missing_ok=True)
     except FileNotFoundError:
-        pass
+        pass  # adorno: sin candado anterior no hay nada que reemplazar
     try:
         descriptor = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         os.write(descriptor, str(os.getpid()).encode("ascii"))

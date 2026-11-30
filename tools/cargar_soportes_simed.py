@@ -509,7 +509,7 @@ def login(page: Page, user: str, password: str) -> None:
         try:
             page.locator(SEL_INGRESAR).first.click(timeout=10000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: si «Ingresar» no se deja oprimir, abajo se mira si entró; si no, LoginFallido lo dice
         if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
             raise LoginFallido(_por_que_no_entro(page, "seguía en la página de entrada"))
 
@@ -687,11 +687,11 @@ def _dump_inputs(page: Page, etiqueta: str) -> None:
                     f"type={e.get_attribute('type') or ''} valor={e.input_value(timeout=400)!r}"
                 )
             except Exception:
-                continue
+                continue  # adorno: el volcado es para diagnóstico: un campo que no se deja leer se salta
         ruta.write_text("\n".join(lineas), encoding="utf-8")
         logger.info(f"  Campos visibles → {ruta}")
     except Exception:
-        pass
+        pass  # adorno: el volcado es para diagnóstico; si no sale, no cambia nada del cargue
 
 
 def _es_campo_de_fecha(campo) -> bool:
@@ -721,7 +721,7 @@ def _texto_del_renglon(page: Page, sufijo: str) -> str:
             if renglon.count():
                 return renglon.first.inner_text(timeout=800) or ""
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, devuelve el texto vacío
     try:
         return (
             page.locator(_sel_soportes_fila(sufijo))
@@ -744,7 +744,7 @@ def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
             valor = campo.input_value(timeout=800) or ""
             editable = visible and campo.is_editable()
         except Exception:
-            continue
+            continue  # adorno: un campo que cambia mientras se lee se salta; si no queda ninguna, abajo se dice «no tiene una fila libre»
         if not visible and not valor.strip():
             continue  # escondida y vacía: no dice nada
         filas[sufijo] = FilaNota(sufijo, valor, editable)
@@ -754,7 +754,7 @@ def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
         try:
             sufijo = (botones.nth(i).get_attribute("id") or "").rsplit("_", 1)[-1]
         except Exception:
-            continue
+            continue  # adorno: un botón que cambia mientras se lee se salta; la fila sigue con el valor de su campo
         if sufijo in filas and filas[sufijo].valor.strip():
             continue
         hallada = _RE_NOTA_EN_TEXTO.search(_texto_del_renglon(page, sufijo).upper())
@@ -879,7 +879,7 @@ def campo_nota_de(page: Page, pantalla: str):
         try:
             n = min(grupo.count(), 5)
         except Exception:
-            continue
+            continue  # adorno: un grupo que no se deja contar se salta; si no hay campo, abajo se dice «No encontré un campo editable…»
         for i in range(n):
             campo = grupo.nth(i)
             try:
@@ -891,7 +891,7 @@ def campo_nota_de(page: Page, pantalla: str):
                 ):
                     return campo
             except Exception:
-                continue
+                continue  # adorno: un campo que cambia mientras se mira se salta; si no hay campo, abajo se dice «No encontré un campo editable…»
     _dump_inputs(page, "nota_rta_glosa")
     _screenshot_debug(page, "sin_campo_nota_rta_glosa")
     raise PlaywrightTimeout(
@@ -943,7 +943,7 @@ def _cerrar_modal_mensajes(page: Page, contexto: str = "") -> str:
         )
         page.wait_for_timeout(800)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: cerrar el aviso del portal; su texto ya se leyó y se devuelve
     return txt
 
 
@@ -971,7 +971,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             abierto = True
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: se prueba el disparador siguiente; si ninguno abre, se oprime la cabecera
     if not abierto:
         header.click()
 
@@ -998,7 +998,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             logger.info(f"  Input filtro encontrado con selector: {sel}")
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el input de búsqueda…»
 
     if input_buscar is None:
         _screenshot_debug(page, f"filtro_no_encontrado_{factura_corta}")
@@ -1053,7 +1053,7 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
                 "(probablemente ya tiene NC asignada o ya se envió, o no corresponde al NIT)"
             )
     except PlaywrightTimeout:
-        pass  # no encontró el cartel, hay resultados
+        pass  # adorno: sin el cartel de «no hay resultados» la factura sí está en la grilla: se sigue
 
     # La fila debe contener el número de factura. Buscamos primero un selector
     # estricto (la columna de # Factura con ese valor exacto) y caemos a
@@ -1130,7 +1130,7 @@ def sesion_nueva(browser, page: Page, user: str, password: str) -> Page:
     try:
         page.context.close()
     except Exception:
-        pass
+        pass  # adorno: cerrar la sesión vieja es limpieza; enseguida se abre una nueva
     context = browser.new_context(accept_downloads=False)
     nueva = context.new_page()
     nueva.set_default_timeout(20000)
@@ -1516,7 +1516,7 @@ def _filas_de_la_cola(iframe) -> list[tuple[str, str]]:
             r = renglones.nth(i)
             filas.append((r.get_attribute("class") or "", r.inner_text(timeout=800) or ""))
     except Exception:
-        pass
+        pass  # adorno: si la cola no se deja leer, se sigue esperando; al final se dice «No quedaron «Activo»»
     return filas
 
 
@@ -1820,7 +1820,7 @@ def enviar_y_confirmar(
                 "button:has-text('Confirmar'), input[value='Confirmar']"
             ).first.click(timeout=3000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: cerrar el aviso; el resultado RECHAZADA ya se devuelve
         return f"RECHAZADA: {msg_txt[:120]}"
 
     # En «Glosas Factura» de la respuesta (pantalla nueva) solo es éxito lo que
@@ -1832,7 +1832,7 @@ def enviar_y_confirmar(
                 "button:has-text('Confirmar'), input[value='Confirmar']"
             ).first.click(timeout=3000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: cerrar el aviso; el resultado SIN_CONFIRMAR ya se devuelve
         return f"SIN_CONFIRMAR: {' '.join(msg_txt.split())[:120]}"
 
     # Pantallazo para el GI con el «Registro completado» todavía a la vista,
@@ -1858,7 +1858,7 @@ def enviar_y_confirmar(
             logger.info("  Press Enter en el popup (forzar cierre)")
             cerrado = True
         except Exception:
-            pass
+            pass  # adorno: el éxito ya se confirmó arriba; si el aviso no cierra, abajo se dice «Popup quedó abierto»
 
     # 6. Verificar que el popup cerró
     page.wait_for_timeout(2000)

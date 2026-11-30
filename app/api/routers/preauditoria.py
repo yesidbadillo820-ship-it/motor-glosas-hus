@@ -119,7 +119,7 @@ def _parsear_fecha_local(texto: str) -> datetime:
             naive = datetime.strptime(limpio, fmt)
             return naive.replace(tzinfo=TZ_BOGOTA).astimezone(timezone.utc)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice «Fecha de recibido inválida»
     raise HTTPException(400, "Fecha de recibido inválida (use AAAA-MM-DDTHH:MM)")
 
 

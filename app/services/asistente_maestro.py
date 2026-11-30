@@ -322,7 +322,7 @@ async def execute_tool_asistente(name: str, args: dict, db, current_user) -> str
                         with open(ruta, "rb") as f:
                             pdfs_raw.append((s.get("nombre_archivo", "doc.pdf"), f.read()))
                     except Exception:
-                        pass
+                        pass  # adorno: un PDF que no se deja leer se salta; si no queda ninguno, abajo se dice «No se pudieron leer los PDFs»
             if not pdfs_raw:
                 return json.dumps({"error": "No se pudieron leer los PDFs"})
             res = await auditar_forense(factura, pregunta, pdfs_raw=pdfs_raw)
@@ -749,7 +749,7 @@ async def chat_con_asistente(
                             "Reintentá en 30-60 segundos."
                         )
                 except Exception:
-                    pass
+                    pass  # adorno: si el cuerpo del error no se deja leer, abajo sale el mensaje con el código HTTP
                 if not error_user:
                     error_user = f"Error HTTP {resp.status_code}: {error_body[:200]}"
                 return {

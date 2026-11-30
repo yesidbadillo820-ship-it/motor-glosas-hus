@@ -121,7 +121,7 @@ def _huellas_de(soportes: Path) -> dict[str, str]:
             try:
                 vistas.setdefault(huella(p.read_bytes()), p.name)
             except OSError:
-                continue
+                continue  # adorno: un archivo que no se deja leer no cuenta como ya puesto: a lo sumo se copia otra vez
     return vistas
 
 

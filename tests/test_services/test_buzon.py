@@ -414,7 +414,6 @@ def test_retirar_reglas_cierra_lo_abierto_con_su_nota_y_no_toca_lo_demas(db):
 def test_el_arranque_cierra_los_avisos_de_plazo_que_ya_estaban(db):
     """Lo que dejaron en el PC los libros subidos antes del 10-11 se cierra al
     arrancar el motor, sin esperar a que se suba otro libro."""
-    from pathlib import Path
 
     from app.services import procesos_entrada
 
@@ -424,7 +423,9 @@ def test_el_arranque_cierra_los_avisos_de_plazo_que_ya_estaban(db):
     assert vencida.estado == "DESCARTADA" and "P-177" in vencida.nota_admin
     assert db.query(SugerenciaRecord).filter_by(regla="VALOR_NO_CUADRA").one().estado == "ABIERTA"
     assert procesos_entrada.retirar_del_buzon_lo_que_no_va(db) == 0
-    main = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text(encoding="utf-8")
+    from tests.codigo_del_arranque import codigo_del_arranque
+
+    main = codigo_del_arranque()
     assert "retirar_del_buzon_lo_que_no_va(db)" in main
 
 

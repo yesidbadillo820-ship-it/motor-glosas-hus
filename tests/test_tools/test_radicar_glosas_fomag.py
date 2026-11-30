@@ -155,6 +155,18 @@ class TestElEmparejamiento:
         pares = rgf.emparejar(horus, motor)
         assert [m["servicio"] for _, m in pares] == ["890283H", "890282H"]
 
+    def test_varios_con_su_codigo_y_su_valor_pero_ninguno_es_su_servicio(self):
+        """27-11-2026 (auditoría): con dos candidatos del mismo código y valor, y ninguno de
+        su servicio, se tomaba el primero si los escritos eran iguales. Ahora no se adivina,
+        igual que con uno solo."""
+        horus = [_de_horus(0, "TA0201", "890701", 58650)]
+        motor = [
+            _del_motor("TA0201", "890282H", 58650, TEXTO_TA),
+            _del_motor("TA0201", "890283H", 58650, TEXTO_TA),
+        ]
+        with pytest.raises(radicador_comun.RequierePersona, match="ninguno es su servicio"):
+            rgf.emparejar(horus, motor)
+
     def test_un_renglon_de_horus_que_el_motor_no_tiene_no_se_adivina(self):
         horus = [_de_horus(0, "TA0201", "890282", 117300), _de_horus(1, "FA0105", "903883", 4700)]
         motor = [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]
@@ -474,7 +486,7 @@ td,th{border:1px solid #ddd;font-size:11px}
 </div>
 <div id="cuadro" class="cuadro oculto"><textarea id="ta"></textarea>
   <div><button onclick="cancelarCuadro()">CANCELAR</button><button onclick="aceptarCuadro()">GUARDAR</button></div></div>
-<div id="aviso" class="aviso oculto"></div>
+<div id="aviso" class="aviso oculto" role="status"></div>
 <script>
 const CFG = __CFG__;
 window.__log = [];
@@ -517,33 +529,55 @@ function abrir(f){
       + '<td><button class="clip">📎</button><input type="file" class="oculto"></td>'
       + '<td><button class="check">✓</button></td>';
     const sel = tr.querySelector('select');
-    if (g) { sel.value = g.codigo; sel.disabled = true; }
+    if (g) { sel.value = g.codigo; sel.disabled = true; ponerReiniciar(i, tr); }
     sel.onchange = () => { borrador[i].codigo = sel.value;
       if (sel.value && !CFG.sinAutollenar) { tr.querySelector('.noacepta').value = r.valor; } };
     tr.querySelector('.edit').onclick = () => abrirCuadro(i);
-    tr.querySelector('input[type=file]').onchange = (e) => { borrador[i].archivo = e.target.files[0].name; avisar('Adjunto cargado con exito'); };
-    tr.querySelector('.check').onclick = () => guardarFila(i, tr);
+    // 27-11-2026, el piloto (trabajo #51): en PENDIENTES la respuesta nace con el ✓. Con el
+    // PDF antes, Horus contesta «Aun no existe una respuesta!» y vuelve a pintar el renglón,
+    // y se pierde lo escrito.
+    tr.querySelector('input[type=file]').onchange = (e) => {
+      if (!servidor[abierta][i]) { avisar('Aun no existe una respuesta!'); limpiar(i, tr); return; }
+      if (CFG.rechazaElAdjunto) { avisar(CFG.rechazaElAdjunto); return; }
+      servidor[abierta][i].archivo = e.target.files[0].name; window.__log.push('📎');
+      if (!CFG.sinAvisoDeAdjunto) avisar('Adjunto cargado con éxito!'); };
+    const chk = tr.querySelector('.check');
+    if (chk) chk.onclick = () => guardarFila(i, tr);
     tb.appendChild(tr);
   });
 }
+// 27-11-2026, el pantallazo de Yesid: guardado el renglón, el ✓ pasa a ser «Reiniciar glosa».
+// Oprimirlo borra la respuesta: es la trampa para que el robot nunca lo haga.
+function ponerReiniciar(i, tr){ const td = tr.lastElementChild;
+  td.innerHTML = '<button class="v-btn" title="Reiniciar glosa"><i class="v-icon mdi mdi-refresh"></i></button>';
+  td.querySelector('button').onclick = () => { delete servidor[abierta][i]; window.__log.push('REINICIAR');
+    limpiar(i, tr); tr.querySelector('select').disabled = false; avisar('Glosa reiniciada'); }; }
 function abrirCuadro(i){ renglonDelCuadro = i; const ta = document.getElementById('ta');
   if (CFG.maxlength) ta.setAttribute('maxlength', CFG.maxlength); ta.value = borrador[i].detalle || '';
+  // 27-11-2026, el ensayo de verdad: con un escrito largo el cuadro (fijo en la pantalla)
+  // crece y su GUARDAR queda por debajo del borde, donde ningún desplazamiento lo alcanza.
+  if (CFG.cuadroAlto) ta.style.height = CFG.cuadroAlto + 'px';
   document.getElementById('cuadro').classList.remove('oculto'); }
+function limpiar(i, tr){ borrador[i] = {}; tr.querySelector('select').value = '';
+  tr.querySelector('.acepta').value = ''; tr.querySelector('.noacepta').value = ''; }
 function cancelarCuadro(){ document.getElementById('cuadro').classList.add('oculto'); }
 function aceptarCuadro(){ borrador[renglonDelCuadro].detalle = document.getElementById('ta').value; cancelarCuadro(); }
 function guardarFila(i, tr){
   if (CFG.fallaEnElRenglon === i) return;  // Horus no contesta
+  if (CFG.errorAlGuardar) { avisar(CFG.errorAlGuardar); return; }  // Horus dice por qué no
   const b = borrador[i];
   b.acepta = tr.querySelector('.acepta').value; b.noAcepta = tr.querySelector('.noacepta').value;
-  if (!b.codigo || !b.detalle || !b.archivo) { avisar('Faltan datos'); return; }
-  servidor[abierta][i] = Object.assign({}, b); window.__log.push('✓'); avisar('Respuesta guardada con exito!');
-  tr.querySelector('select').disabled = true;
+  if (!b.codigo || !b.detalle || !b.noAcepta) { avisar('Debe diligenciar los datos obligatorios!'); return; }
+  servidor[abierta][i] = Object.assign({}, b); window.__log.push('✓');
+  avisar('Respuesta a glosa guardada con éxito!');
+  tr.querySelector('select').disabled = true; ponerReiniciar(i, tr);
 }
 function guardarRespuesta(){
   const n = CFG.facturas[abierta].renglones.length;
   if (Object.keys(servidor[abierta]).length !== n) { avisar('Hay renglones sin contestar'); return; }
+  if (Object.values(servidor[abierta]).some(r => !r.archivo)) { avisar('Falta el soporte'); return; }
   window.__log.push('GUARDAR RESPUESTA'); window.__respuesta = servidor[abierta];
-  mostrarGrilla();
+  mostrarGrilla(); avisar('Respuesta guardada con éxito.');
 }
 </script></body></html>"""
 
@@ -616,6 +650,9 @@ def horus(navegador, tmp_path, monkeypatch):
         monkeypatch.setattr(rgf, "_a_la_grilla", lambda p: p.evaluate("mostrarGrilla()"))
         # La grilla de mentira es instantánea: la espera de Horus (45 s) sobra.
         monkeypatch.setattr(rgf, "ESPERA_GRILLA_S", 3)
+        # Los avisos de mentira salen al instante: las esperas de Horus (30 y 15 s) sobran.
+        monkeypatch.setattr(rgf, "ESPERA_DEL_ADJUNTO_S", 2)
+        monkeypatch.setattr(rgf, "ESPERA_DEL_GUARDADO_S", 3)
         return page
 
     return abrir
@@ -662,7 +699,8 @@ class TestEnElHorusDeMentira:
 
         assert radicado == "FOMAG-17590465"  # la cuenta de la fila exacta, no la trampa
         assert Path(prueba).is_file()
-        assert page.evaluate("window.__log") == ["avisar", "✓", "GUARDAR RESPUESTA"]
+        # El PDF (📎) va después del ✓: en PENDIENTES la respuesta nace con el ✓.
+        assert page.evaluate("window.__log") == ["avisar", "✓", "📎", "GUARDAR RESPUESTA"]
         guardado = page.evaluate("window.__respuesta")["0"]
         assert guardado == {
             "codigo": "RE9901",
@@ -742,6 +780,220 @@ class TestEnElHorusDeMentira:
                 lambda: avisos.append(1),
             )
         assert avisos == [1]  # ya se había avisado: el motor la manda a verificación
+
+    def test_la_dudosa_trae_el_pantallazo_y_lo_que_dijo_horus(self, horus, con_el_motor, caplog):
+        """27-11-2026, 14:08, el piloto de la HUS0000580849 (trabajo #50): el robot no vio
+        «Respuesta guardada con éxito» después del ✓ y la dejó dudosa, sin pantallazo y sin
+        decir qué tenía Horus en la pantalla. Nadie pudo saber por qué. Ahora la dudosa
+        trae lo que decía Horus, cómo quedó el renglón y la ruta del pantallazo."""
+        page = horus(errorAlGuardar="Debe adjuntar el soporte del servicio")
+        caplog.set_level("INFO", logger="radicador.fomag")
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        motivo = str(e.value)
+        assert "\n" not in motivo
+        assert motivo.startswith("Horus no dijo «Respuesta guardada con éxito» después del ✓.")
+        assert "Horus decía: «Debe adjuntar el soporte del servicio»" in motivo
+        foto = Path(motivo.split("Pantallazo: ", 1)[1])
+        assert foto.is_file() and foto.name.startswith("FOMAG_HUS580849_fallo_")
+        # Cómo quedó el renglón: el código escrito y el ✓ todavía activo (no guardó).
+        assert "después del ✓: Cod. rta1 «RE9901" in caplog.text
+        assert "el ✓ activo" in caplog.text
+        assert page.evaluate("window.__log") == []
+
+    def test_si_horus_no_dice_nada_tambien_lo_dice(self, horus, con_el_motor):
+        page = horus(fallaEnElRenglon=0)
+        with pytest.raises(RuntimeError, match="Horus no mostró ningún aviso. Pantallazo: "):
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+
+    def test_sin_el_aviso_del_adjunto_queda_el_pantallazo(self, horus, con_el_motor, caplog):
+        """El piloto: «no vi el aviso Adjunto cargado; el pantallazo lo muestra», y no había
+        pantallazo. Ahora lo hay, con lo que decía Horus y lo que muestra la casilla."""
+        page = horus(sinAvisoDeAdjunto=True)
+        caplog.set_level("INFO", logger="radicador.fomag")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"  # el robot sigue como antes
+        assert "no vi el aviso «Adjunto cargado». Horus no mostró ningún aviso." in caplog.text
+        assert "La casilla «Archivo» dice: «📎»." in caplog.text
+        assert list(con_el_motor.glob("FOMAG_HUS580849_sin_adjunto_*.png"))
+
+    def test_lo_que_falla_antes_del_aviso_sigue_sin_quedar_dudoso(self, horus, con_el_motor):
+        """El pantallazo no cambia lo que queda: si falla antes del primer ✓, no se envió
+        nada (FALLIDA) o va a una persona, como antes."""
+        page = horus(maxlength=40)
+        avisos: list[int] = []
+        with pytest.raises(radicador_comun.RequierePersona, match="Horus recibe 40"):
+            rgf.radicar(
+                page,
+                _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]),
+                lambda: avisos.append(1),
+            )
+        assert avisos == []
+        assert list(con_el_motor.glob("FOMAG_HUS580849_fallo_*.png"))
+
+    def test_el_pdf_antes_del_chulo_borra_el_renglon(self, horus, con_el_motor):
+        """27-11-2026, 14:59, el piloto de la HUS0000580849 (trabajo #51), ya con el robot que
+        dice qué contesta Horus:
+
+            no vi el aviso «Adjunto cargado». Horus decía: «Procesando Información · Aun no
+            existe una respuesta!».
+            después del ✓: Cod. rta1 «vacío» · el ✓ activo · «Archivo» activo
+            Horus decía: «Debe diligenciar los datos obligatorios!».
+
+        En PENDIENTES la respuesta nace con el ✓. Con el PDF antes, Horus no lo recibe y
+        vuelve a pintar el renglón: el código y la plata que el robot había escrito se
+        pierden, y el ✓ ya no tiene qué guardar. El robot lo traía de RATIFICADAS, donde la
+        respuesta ya existe y el PDF va antes del ✓."""
+        from responder_glosas_fomag import _celda
+
+        page = horus()
+        page.evaluate("abrir('HUS580849')")
+        form = rgf._leer_formulario(page)
+        h = form.renglones[0]
+        rgf._llenar_renglon(page, form, h, _del_motor("TA0201", "890282H", 117300, TEXTO_TA))
+        cod_rta1 = _celda(form.filas[0], form.idx["cod_rta1"])
+        assert "RE9901" in rgf._valor_del_desplegable(cod_rta1)
+        pdf = con_el_motor / "HUS0000580849.pdf"
+        pdf.parent.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(b"%PDF-1.4")
+        estado, dijo = rgf._subir_el_pdf(page, _celda(form.filas[0], form.idx["archivo"]), pdf)
+        assert estado == rgf.NO_LO_RECIBIO and "Aun no existe una respuesta!" in dijo
+        assert rgf._valor_del_desplegable(cod_rta1) == ""  # se perdió lo escrito
+        assert page.evaluate("window.__log") == []
+
+    def test_el_pdf_va_despues_del_chulo(self, horus, con_el_motor):
+        """Como la radicó Yesid con la grabadora abierta (27-11-2026, 15:2x): el ✓ guarda el
+        renglón («Respuesta a glosa guardada con éxito!»), el PDF entra después («Adjunto
+        cargado con éxito!») y GUARDAR RESPUESTA la envía con su PDF («Respuesta guardada
+        con éxito.»)."""
+        page = horus()
+        rgf.radicar(page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None)
+        assert page.evaluate("window.__log") == ["✓", "📎", "GUARDAR RESPUESTA"]
+        assert page.evaluate("window.__respuesta")["0"]["archivo"] == "HUS0000580849.pdf"
+
+    def test_si_horus_no_recibe_el_pdf_no_se_oprime_guardar_respuesta(self, horus, con_el_motor):
+        """El renglón ya quedó guardado con el ✓, pero la respuesta no sale sin su PDF: el
+        robot para antes de GUARDAR RESPUESTA, con lo que dijo Horus y el pantallazo."""
+        page = horus(rechazaElAdjunto="No se pudo cargar el archivo")
+        with pytest.raises(RuntimeError) as e:
+            rgf.radicar(
+                page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+            )
+        motivo = str(e.value)
+        assert motivo.startswith(
+            "Horus no recibió el PDF del renglón después del ✓, y no se oprimió GUARDAR"
+        )
+        assert "Horus decía: «No se pudo cargar el archivo»" in motivo
+        assert "Pantallazo: " in motivo
+        assert page.evaluate("window.__log") == ["✓"]
+
+    def test_nunca_oprime_reiniciar_glosa(self, horus, con_el_motor):
+        """Guardado el renglón, Horus cambia el ✓ por «Reiniciar glosa» (pantallazo de Yesid,
+        27-11-2026), y oprimirlo borra la respuesta. Si el robot llegara a un renglón así,
+        para sin tocarlo."""
+        from responder_glosas_fomag import _celda
+
+        ya = {
+            "radicado": "17590465",
+            "valor": "$ 117.300",
+            "renglones": [_UNA],
+            "guardados": {"0": {"codigo": "RE9901", "detalle": "x"}},
+        }
+        page = horus(facturas={"HUS580849": ya})
+        page.evaluate("abrir('HUS580849')")
+        form = rgf._leer_formulario(page)
+        guardar = _celda(form.filas[0], form.idx["guardar"])
+        assert "Reiniciar glosa" in guardar.inner_html()
+        with pytest.raises(radicador_comun.RequierePersona, match="Reiniciar glosa"):
+            rgf._guardar_el_renglon(page, form.filas[0], form.idx["guardar"])
+        assert page.evaluate("window.__log") == []
+        assert page.evaluate("Object.keys(servidor['HUS580849'])") == ["0"]
+
+    @pytest.mark.parametrize(
+        ("patron", "aviso"),
+        [
+            ("_AVISO_GUARDADA", "Respuesta a glosa guardada con éxito!"),
+            ("_AVISO_ADJUNTO", "Adjunto cargado con éxito!"),
+            ("_AVISO_GUARDADA", "Respuesta guardada con éxito."),
+        ],
+    )
+    def test_los_avisos_de_horus_de_verdad(self, patron, aviso):
+        """Los avisos de los pantallazos de Yesid (27-11-2026) son los que espera el robot."""
+        import re
+
+        cuerpo = getattr(rgf, patron).split("/")[1]
+        assert re.search(cuerpo, aviso, re.IGNORECASE), (patron, aviso)
+
+    @pytest.mark.parametrize(
+        ("patron", "aviso"),
+        [
+            ("_NO_RECIBIO_EL_PDF", "Aun no existe una respuesta!"),
+            ("_NO_GUARDO", "Debe diligenciar los datos obligatorios!"),
+        ],
+    )
+    def test_los_no_de_horus_de_verdad(self, patron, aviso):
+        assert getattr(rgf, patron).search(aviso)
+        assert not getattr(rgf, patron).search("Procesando Información")
+
+    def test_lo_que_dice_horus_no_trae_el_formulario_entero(self, navegador, tmp_path):
+        page = navegador.new_page()
+        page.set_content(
+            "<div role='status'>Adjunto cargado con exito</div>"
+            "<div role='alert' style='display:none'>oculto</div>"
+            f"<div role='dialog' class='v-dialog--active'>{'x ' * 400}</div>"
+        )
+        assert rgf.lo_que_dice_horus(page) == ["Adjunto cargado con exito"]
+        assert rgf.lo_que_dijo([]) == "Horus no mostró ningún aviso."
+        assert rgf.lo_que_dijo(["A", "B"]) == "Horus decía: «A · B»."
+
+    def test_el_guardar_del_cuadro_fuera_de_la_pantalla(self, horus, con_el_motor, monkeypatch):
+        """27-11-2026, 13:15, el ensayo de verdad de la HUS0000580849 (corrida #48): el
+        escrito largo estiró el cuadro de «Detalle rta1 prestador», que está fijo en la
+        pantalla, y su GUARDAR quedó por debajo del borde. El clic esperó 30 s («element is
+        outside of the viewport») y el robot se cayó. Ahora el botón se oprime igual."""
+        monkeypatch.setattr(rgf, "ESPERA_DEL_CLIC_MS", 800)
+        page = horus(cuadroAlto=1400)
+        # La condición del PC: el GUARDAR del cuadro, abierto, queda fuera de la pantalla.
+        page.evaluate("abrir('HUS580849'); abrirCuadro(0)")
+        abajo = page.evaluate(
+            "document.querySelector('#cuadro button:last-child').getBoundingClientRect().top"
+        )
+        assert abajo > 900, "el GUARDAR del cuadro tenía que quedar fuera de la pantalla"
+        page.evaluate("cancelarCuadro(); mostrarGrilla()")
+        radicado, _ = rgf.radicar(
+            page, _fila([_del_motor("TA0201", "890282H", 117300, TEXTO_TA)]), lambda: None
+        )
+        assert radicado == "FOMAG-17590465"
+        assert page.evaluate("window.__respuesta")["0"]["detalle"] == TEXTO_TA
+
+    def test_si_el_ensayo_falla_el_ultimo_renglon_dice_que_paso(self, tmp_path):
+        """27-11-2026, 13:15: el ensayo se cayó con el traceback de Playwright, y la
+        ventana de «Marcar radicada» mostró su último renglón: «- waiting 500ms». Ahora
+        es una sola línea: qué falló y que Horus no guardó nada."""
+        error = TimeoutError(
+            "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting 500ms"
+        )
+        foto = tmp_path / "ENSAYO_FOMAG_HUS580849_fallo.png"
+        linea = rgf.lo_que_fallo_en_el_ensayo(error, foto)
+        assert "\n" not in linea and "waiting" not in linea
+        assert linea.startswith("El ensayo no terminó (TimeoutError: Locator.click: Timeout")
+        assert "Horus no guardó nada" in linea and str(foto) in linea
+
+    def test_el_ensayo_con_el_cuadro_fuera_de_la_pantalla(self, horus, tmp_path, monkeypatch):
+        monkeypatch.setattr(rgf, "ESPERA_DEL_CLIC_MS", 800)
+        page = horus(cuadroAlto=1400)
+        datos = {
+            "factura": "HUS0000580849",
+            "renglones": [_del_motor("TA0201", "890282H", 117300, TEXTO_TA)],
+        }
+        assert rgf.ensayar(page, datos, tmp_path / "ensayo", None) == 0
+        assert page.evaluate("window.__log") == [] and page.evaluate("window.__respuesta") is None
 
     def test_el_ensayo_llena_sale_sin_guardar_y_comprueba_que_nada_quedo(self, horus, tmp_path):
         page = horus()

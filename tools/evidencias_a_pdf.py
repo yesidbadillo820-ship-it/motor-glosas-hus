@@ -128,7 +128,7 @@ def leer_facturas(ruta: Path) -> set[str]:
             texto = ruta.read_text(encoding=enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «No pude leer»
     else:
         raise RuntimeError(f"No pude leer: {ruta}")
     for t in re.findall(r"HUS\d+", texto, re.IGNORECASE):

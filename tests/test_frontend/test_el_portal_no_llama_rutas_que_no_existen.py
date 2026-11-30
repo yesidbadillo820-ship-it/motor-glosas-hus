@@ -47,9 +47,15 @@ PAGINAS = [
 ]
 
 # api('/a/'+id+'/b', {...})  ·  fetch(`/a/${id}/b`)  ·  api("/a")
+#
+# El nombre de una variable se toma entero: el `(?![\w$.])` le prohíbe partirlo.
+# Sin eso, cuando una llamada no casaba, la búsqueda probaba todas las formas de
+# partir cada nombre («glosaId» = «g» + «losaId»…), y en static/index.html cada
+# prueba tardaba 94 segundos. Con él, 0,1 s, y las llamadas que encuentra en las
+# 29 páginas son las mismas (comparado el 27-11-2026, D1 del plan del fin de semana).
 _LLAMADA = re.compile(
     r"\b(?:api|fetch)\(\s*"
-    r"((?:[`'\"][^`'\"]*[`'\"]|\+|\s|[A-Za-z_$][\w$.]*|\([^()]*\))+?)"
+    r"((?:[`'\"][^`'\"]*[`'\"]|\+|\s|[A-Za-z_$][\w$.]*(?![\w$.])|\([^()]*\))+?)"
     r"\s*(?:,\s*(\{.{0,400}?\})\s*)?\)",
     re.S,
 )

@@ -226,7 +226,7 @@ def _concepto_glosa(codigo_glosa: str) -> str:
         if oficial:
             return oficial
     except Exception:
-        pass
+        pass  # adorno: sin el catálogo oficial, se usa la lista vieja
     # 2) Legacy CONCEPTOS_CODIGOS (compatibilidad)
     key = codigo_glosa[:4].upper()
     if key in CONCEPTOS_CODIGOS:
@@ -756,7 +756,9 @@ def extraer_aceptacion_ips(texto: str, valor_objetado: float = 0.0) -> float:
             continue
         try:
             valor = parse_valor_cop(m.group(1))
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: un valor que no se deja leer se salta; se prueba el patrón siguiente
             continue
         if valor > 0 and (valor_objetado <= 0 or valor < valor_objetado):
             return valor
@@ -1147,7 +1149,7 @@ def _extraer_cups_servicio(
             if _mi > 0:
                 _montos_norm.add(str(_mi))
         except (TypeError, ValueError):
-            pass
+            pass  # adorno: un monto que no es número no se excluye
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS): la glosa
     # decía "SO5801 - existe ausencia total de soporte de la curacion, VALOR

@@ -1499,7 +1499,7 @@ def mesa_archivo_de_la_respuesta(
             detalle=f"mesa={mesa_id} factura={factura[:50]} archivo={Path(ruta).name[:120]}",
         )
     except Exception:
-        pass  # nunca tumbar la respuesta por fallo de auditoría
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
     media = {
         ".pdf": "application/pdf",
         ".png": "image/png",
@@ -2106,7 +2106,7 @@ async def acta_excel_optimizar(
         )
         db.commit()
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     ext = "xlsm" if es_xlsm else "xlsx"
     media = (
@@ -2181,7 +2181,7 @@ async def acta_excel_pdf(
         )
         db.commit()
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     base = (archivo.filename or "ACTA").rsplit(".", 1)[0].replace(" ", "_")[:80]
     return StreamingResponse(

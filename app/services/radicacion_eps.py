@@ -984,6 +984,34 @@ def marcar_humano_requerido(db: Any, radicacion_id: int, motivo: str) -> dict:
     return {"estado": fila.estado}
 
 
+def volver_a_mandar_al_robot(db: Any, fila: Any, quien: str) -> bool:
+    """La que quedó para una persona vuelve a la cola del robot, cuando una persona lo
+    pide desde la ventana de «Marcar radicada» (27-11-2026, auditoría del día).
+
+    Antes se quedaba ahí para siempre. Si nadie marcaba el captcha de Horus, la glosa
+    pasaba a «La radica una persona». La ventana decía «está HUMANO_REQUERIDO» y
+    «Radicar respuestas» solo ofrecía «Ya la radiqué». Lo mismo pasaba con las de FOMAG
+    que entraron al libro antes del 27-11, cuando FOMAG no tenía robot.
+
+    Es seguro porque el robot nunca deja aquí una que haya guardado algo en el portal:
+    la falla de después del primer guardar queda dudosa (`radicador_comun.correr`), y
+    esa no vuelve por aquí. Y antes de escribir, el robot mira que la factura siga en
+    PENDIENTES y sin contestar. Solo en un portal con robot. Devuelve si la devolvió."""
+    if fila is None or fila.estado != RAD_HUMANO_REQUERIDO:
+        return False
+    if (fila.portal or "") not in PORTALES_AUTOMATIZABLES:
+        return False
+    antes = (fila.ultimo_error or "").strip() or "la radicaba una persona"
+    fila.estado = RAD_PENDIENTE
+    fila.actor = ACTOR_BOT
+    fila.ultimo_error = (
+        f"Se volvió a mandar al robot desde «Marcar radicada» ({quien or 'sin usuario'}). "
+        f"La vez anterior: {antes}"
+    )[:4000]
+    db.commit()
+    return True
+
+
 def resolver_verificacion(
     db: Any, radicacion_id: int, quedo_radicada: bool, usuario_email: str, radicado_numero: str = ""
 ) -> dict:

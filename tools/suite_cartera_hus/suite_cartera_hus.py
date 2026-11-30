@@ -101,7 +101,7 @@ class Suite(tk.Tk):
         try:
             st.theme_use("clam")
         except tk.TclError:
-            pass
+            pass  # adorno: sin el tema «clam», la ventana queda con el de siempre
         st.configure(".", background=BG, foreground=INK, font=F)
         st.configure("Card.TFrame", background=CARD)
         st.configure("Bg.TFrame", background=BG)
@@ -654,7 +654,7 @@ class Suite(tk.Tk):
                 else:
                     self._escribir(item)
         except queue.Empty:
-            pass
+            pass  # adorno: no hay más avisos por ahora
         self.after(120, self._vaciar_cola_log)
 
     def log(self, texto):

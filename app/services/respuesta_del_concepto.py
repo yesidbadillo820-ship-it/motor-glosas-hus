@@ -967,7 +967,9 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
     no radica esa factura (`motivo_de_los_renglones`). Una glosa sin conceptos sale como
     un solo renglón con su propio escrito.
     """
-    from app.services.codigo_de_respuesta import del_texto_fijo, guardado_o_del_texto_fijo
+    # 27-11-2026 (el ensayo de la HUS0000580849 en Horus): sin código guardado, el del
+    # cuadro del escrito que se escribe, como la Bandeja y el PDF (`para_el_portal`).
+    from app.services.codigo_de_respuesta import para_el_portal
 
     conceptos = _conceptos_de(db, libro.id)
     if conceptos and manda_lo_de_los_conceptos(libro, conceptos):
@@ -976,13 +978,13 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
         for c in conceptos:
             copia = copias.get(c.id)
             html = c.dictamen_html if _es_escrito(c.dictamen_html) else ""
-            codigo = (getattr(copia, "codigo_respuesta", "") or "").strip() or del_texto_fijo(html)
+            codigo = para_el_portal(getattr(copia, "codigo_respuesta", ""), html)
             aceptado = getattr(copia, "valor_aceptado", 0) if copia is not None else 0
             renglones.append(_renglon_del_portal(c, html, codigo, aceptado))
         return renglones
 
     html = libro.dictamen if _es_escrito(libro.dictamen) else ""
-    codigo = guardado_o_del_texto_fijo(libro)
+    codigo = para_el_portal(getattr(libro, "codigo_respuesta", ""), html)
     aceptado = float(getattr(libro, "valor_aceptado", 0) or 0)
     if not conceptos:
         solo = _renglon_del_portal(libro, html, codigo, aceptado)

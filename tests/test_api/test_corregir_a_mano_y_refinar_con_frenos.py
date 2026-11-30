@@ -317,3 +317,158 @@ class TestRefinarConFrenos:
         d = self._refinar(cliente, monkeypatch, g.id, CORREGIDO).json()
         assert isinstance(d["verificacion_citas"], dict)
         assert {"faltan_datos", "sin_revisar", "motivos_bloqueo"} <= set(d)
+
+    def test_dice_que_el_escrito_lo_cambio_refinar(self, cliente, db_session, monkeypatch):
+        """28-11-2026: con esto la pantalla dice que «Por qué este veredicto» es del análisis."""
+        g = _analizada(cliente, db_session)
+        d = self._refinar(cliente, monkeypatch, g.id, CORREGIDO).json()
+        assert d["veredicto_origen"] == "REFINAR"
+
+
+# ── El recuadro «FUNDAMENTO NORMATIVO» (28-11-2026) ─────────────────────────────
+#
+# FAMISANAR HUS0000576192, 27-11-2026: ocho escritos de la IA se corrigieron con
+# «Corregir a mano» y el recuadro de las normas siguió siendo el del análisis. Ese
+# recuadro va al PDF radicable: la entidad recibía las normas que la IA escogió para
+# un escrito que ya no era ese.
+
+NORMA_1 = "LEY 1751 DE 2015, ARTÍCULO 15"
+NORMA_2 = "DECRETO 4747 DE 2007, ARTÍCULO 20"
+
+
+class TestElFundamentoNormativo:
+    @pytest.fixture
+    def con_normas(self, cliente, db_session, monkeypatch):
+        """La glosa analizada con una IA que manda dos normas para el recuadro."""
+        from app.services.glosa_service import GlosaService
+
+        async def _ia(self, system, user, eps="", codigo="", **kw):
+            return (
+                f"<normas_clave>{NORMA_1} | {NORMA_2}</normas_clave>"
+                f"<argumento>{ARGUMENTO}</argumento>",
+                "prueba/fija",
+            )
+
+        monkeypatch.setattr(GlosaService, "_llamar_ia", _ia)
+        return _analizada(cliente, db_session)
+
+    @staticmethod
+    def _normas_del_papel(dictamen: str) -> list[str]:
+        from app.services.dictamen_pdf import _contenido_del_papel
+
+        return _contenido_del_papel(dictamen)[1]["normas"]
+
+    def test_trae_las_normas_del_recuadro(self, cliente, con_normas):
+        d = cliente.get(f"/glosas/{con_normas.id}/escrito-a-mano").json()
+        assert d["normas"] == [NORMA_1, NORMA_2]
+        assert self._normas_del_papel(con_normas.dictamen) == [NORMA_1, NORMA_2]
+
+    def test_sin_recuadro_no_trae_normas(self, cliente, db_session):
+        g = _analizada(cliente, db_session)
+        assert cliente.get(f"/glosas/{g.id}/escrito-a-mano").json()["normas"] is None
+
+    def test_las_normas_que_deja_el_gestor_llegan_al_pdf(self, cliente, db_session, con_normas):
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano",
+            json={"texto": CORREGIDO, "normas": [NORMA_1]},
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["normas"] == [NORMA_1]
+        assert d["veredicto_origen"] == "A_MANO"
+        g2 = _fresca(db_session, con_normas.id)
+        assert "FUNDAMENTO NORMATIVO — 1 norma relevante para este caso" in g2.dictamen
+        assert self._normas_del_papel(g2.dictamen) == [NORMA_1]
+        assert "VIGENTE EL DÍA DE LA ATENCIÓN" in g2.dictamen
+        assert vg.leer(g2)["estado"] == vg.LISTO
+
+    def test_cambiar_solo_el_fundamento_tambien_se_guarda(self, cliente, db_session, con_normas):
+        texto = cliente.get(f"/glosas/{con_normas.id}/escrito-a-mano").json()["texto"]
+        versiones, notas = _rastro(db_session, con_normas.id, "CORREGIR_A_MANO")
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano",
+            json={"texto": texto, "normas": [NORMA_2]},
+        )
+        assert r.status_code == 200, r.text
+        assert _rastro(db_session, con_normas.id, "CORREGIR_A_MANO") == (versiones + 1, notas + 1)
+        g2 = _fresca(db_session, con_normas.id)
+        assert self._normas_del_papel(g2.dictamen) == [NORMA_2]
+        # El escrito no se tocó: sigue como lo dejó el análisis.
+        assert "AUTORIZACIÓN NÚMERO 123 VIGENTE" in g2.dictamen
+        nota = (
+            db_session.query(AuditLogRecord)
+            .filter(
+                AuditLogRecord.registro_id == con_normas.id,
+                AuditLogRecord.accion == "CORREGIR_A_MANO",
+            )
+            .order_by(AuditLogRecord.id.desc())
+            .first()
+        )
+        assert "el fundamento normativo" in nota.detalle
+
+    def test_sin_normas_el_recuadro_se_va(self, cliente, db_session, con_normas):
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano", json={"texto": CORREGIDO, "normas": []}
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["normas"] is None
+        g2 = _fresca(db_session, con_normas.id)
+        assert "FUNDAMENTO NORMATIVO" not in g2.dictamen
+        assert self._normas_del_papel(g2.dictamen) == []
+        assert "VIGENTE EL DÍA DE LA ATENCIÓN" in g2.dictamen
+
+    def test_sin_el_campo_el_recuadro_queda_como_estaba(self, cliente, db_session, con_normas):
+        r = cliente.post(f"/glosas/{con_normas.id}/escrito-a-mano", json={"texto": CORREGIDO})
+        assert r.status_code == 200, r.text
+        g2 = _fresca(db_session, con_normas.id)
+        assert self._normas_del_papel(g2.dictamen) == [NORMA_1, NORMA_2]
+
+    def test_un_renglon_que_no_es_norma_no_se_guarda(self, cliente, db_session, con_normas):
+        """La regla del análisis (24-08): una frase no va en el recuadro de las normas. Aquí
+        no se quita en silencio: se dice cuál es y no se guarda nada."""
+        antes = _fresca(db_session, con_normas.id).dictamen
+        frase = "LA NORMATIVA DE CONTINUIDAD Y COBERTURA DEL SISTEMA"
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano",
+            json={"texto": CORREGIDO, "normas": [NORMA_1, frase]},
+        )
+        assert r.status_code == 422, r.text
+        assert frase in r.json()["detail"]
+        assert _fresca(db_session, con_normas.id).dictamen == antes
+
+    def test_ni_el_escrito_ni_las_normas_cambiaron(self, cliente, db_session, con_normas):
+        d = cliente.get(f"/glosas/{con_normas.id}/escrito-a-mano").json()
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano",
+            json={"texto": d["texto"], "normas": ["  " + NORMA_1 + " ", NORMA_2, ""]},
+        )
+        assert r.status_code == 409, r.text
+        assert "Ni el escrito ni el fundamento normativo cambiaron" in r.json()["detail"]
+
+    def test_lo_que_escribe_en_las_normas_no_se_vuelve_html(self, cliente, db_session, con_normas):
+        norma = 'LEY 1751 DE 2015 <img src=x onerror="alert(1)">'
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano", json={"texto": CORREGIDO, "normas": [norma]}
+        )
+        assert r.status_code == 200, r.text
+        g2 = _fresca(db_session, con_normas.id)
+        assert "<img" not in g2.dictamen and "&lt;img" in g2.dictamen
+        assert cliente.get(f"/glosas/{con_normas.id}/escrito-a-mano").json()["normas"] == [norma]
+
+    def test_las_normas_del_gestor_pasan_por_la_revision_de_citas(
+        self, cliente, db_session, con_normas
+    ):
+        """Una ley que no existe en el recuadro no sale LISTO: el revisor lee el recuadro."""
+        r = cliente.post(
+            f"/glosas/{con_normas.id}/escrito-a-mano",
+            json={"texto": CORREGIDO, "normas": ["LEY 99999 DE 2031"]},
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["bloqueado_para_radicar"] is True, d["motivos_bloqueo"]
+        citas = d["verificacion_citas"]
+        assert any(
+            i.get("tipo") == "NORMA_INEXISTENTE" and "99999" in str(i.get("cita", ""))
+            for i in citas["issues"]
+        ), citas
+        assert vg.leer(_fresca(db_session, con_normas.id))["estado"] == vg.NO_LISTO

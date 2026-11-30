@@ -1216,6 +1216,15 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .veredicto-cambio-nota{margin-top:.35rem;font-size:.76rem}
 .lote-veredicto-al-dia:empty{display:none}
 .lote-veredicto-al-dia{margin-top:.6rem}
+/* 28-11-2026 (FAMISANAR HUS0000576192, 27-11): el fundamento normativo en «Corregir a
+   mano», y «Por qué este veredicto» cuando el escrito ya no es el del análisis. */
+.amano-normas-hdr{margin-top:.5rem;font-size:.8rem}
+.amano-texto.amano-normas{min-height:5.5rem}
+.amano-normas-aviso:empty{display:none}
+.amano-normas-aviso{padding:.45rem .7rem;border-radius:var(--sds-radius-md);border-left:4px solid var(--sds-revisar);background:var(--sds-revisar-bg);color:#78350f;font-size:.78rem;line-height:1.45}
+.porque-cambiado{margin-bottom:.7rem;padding:.6rem .85rem;border-radius:var(--sds-radius-md);border-left:4px solid var(--sds-revisar);background:var(--sds-revisar-bg);color:#78350f;font-size:.82rem;line-height:1.5}
+.porque-del-analisis{margin-top:.7rem;padding:.55rem .7rem;border:1px dashed var(--border);border-radius:var(--sds-radius-md);opacity:.75}
+.porque-del-analisis-titulo{font-size:.74rem;font-weight:700;color:var(--text3);margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.03em}
 
 /* ─── CONCILIACIÓN ─────────────────────────── */
 .concil-area{flex:1;overflow-y:auto;padding:1.5rem;min-height:0}
@@ -3459,6 +3468,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
 <!-- 29-10-2026: el calendario de las mesas, dentro de «Conciliación». -->
 <link rel="stylesheet" href="/static/conciliacion-calendario.css">
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta»; lo arma
+     tools/temas_de_color.py. Las festividades van encima (MP-12). -->
+<link rel="stylesheet" href="/static/temas-color.css">
 <!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
@@ -3471,6 +3483,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
 <!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
 <script src="/static/glosin.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
@@ -5708,6 +5721,16 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="off">✕ Desactivar tema</option>
               </select>
             </div>
+            <!-- 28-11-2026 (PN-88): los temas de color. Yesid: «implement al menos 15 temas
+                 aparte de los de festividades». Los pinta pintarTemasColor() con la lista de
+                 static/temas-color.js; las festividades se ponen encima, como siempre. -->
+            <h3 style="margin-top:1rem">🎨 Tema <span>de colores</span></h3>
+            <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem">
+              Cambia el fondo, las tarjetas, los botones y la barra de arriba. Los colores
+              que avisan (verde listo, ámbar vence, rojo vencido) son los mismos en todos.
+              Queda guardado en este navegador y no cambia el de nadie más.
+            </p>
+            <div id="selector-tema-color" class="tc-muestras" role="group" aria-label="Tema de colores"></div>
             <hr style="border:none;border-top:1px solid var(--border);margin:.8rem 0"/>
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem">
               <input type="checkbox" id="toggle-sonidos" onchange="toggleSonidos(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
@@ -10622,6 +10645,28 @@ function pintarToggleGlosin(){
   if(g && window.Glosin) g.checked = !Glosin.escondido();
 }
 window.addEventListener('storage', function(e){ if(e.key === 'hus_glosin_escondido') pintarToggleGlosin(); });
+// 28-11-2026 (PN-88): el selector de los temas de color en «Mi cuenta». Cada muestra
+// lleva la cabecera, el botón y el fondo del tema; el escogido queda marcado.
+function pintarTemasColor(){
+  var caja = document.getElementById('selector-tema-color');
+  if(!caja || !window.TemasColor) return;
+  var actual = TemasColor.actual();
+  var opciones = [{id:'', nombre:'El de siempre (SINAC)', cabecera:'#0B3D91', boton:'#1565C0', fondo:'#F8FAFC'}].concat(TemasColor.lista);
+  caja.innerHTML = opciones.map(function(t){
+    var franja = 'background:linear-gradient(90deg,' + t.cabecera + ' 0 38%,' + t.boton + ' 38% 70%,' + t.fondo + ' 70% 100%)';
+    return '<button type="button" class="tc-muestra" aria-pressed="' + (t.id === actual ? 'true' : 'false') + '"' +
+      ' onclick="elegirTemaColor(\'' + escHtml(t.id) + '\')"><span class="tc-franja" style="' + franja + '"></span>' +
+      '<span>' + escHtml(t.nombre) + '</span></button>';
+  }).join('');
+}
+function elegirTemaColor(id){
+  if(!window.TemasColor) return;
+  TemasColor.poner(id);
+  pintarTemasColor();
+  var t = TemasColor.lista.filter(function(x){ return x.id === id; })[0];
+  toast('Tema de colores', t ? 'Quedó «' + t.nombre + '» en este navegador.' : 'Volvió el de siempre.', 'success');
+}
+window.addEventListener('tema-color', pintarTemasColor);
 function toggleGlosin(activado){
   if(!window.Glosin) return;
   if(activado){
@@ -10908,7 +10953,7 @@ function tab(btn,id){
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); }
   // 12-11-2026: «Mi cuenta», lo que es de cada persona.
-  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); }
+  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); pintarTemasColor(); }
   if(id==='conciliacion'){
     mesaListar();
     // PN-48 (19-11-2026): desde la ficha de una glosa llega con su entidad.
@@ -20609,6 +20654,7 @@ async function refinarDictamenPrevio(glosaId){
   if(msg === null) return;
   msg = (msg || '').trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, glosaId, 'previo')) return;
   toast('Refinando','La IA está ajustando el dictamen… ~15s','info');
   try{
     var r = await fetch('/glosas/' + glosaId + '/refinar', {
@@ -26159,12 +26205,14 @@ function renderResult(d, destino){
           + '</ol></div>'
         : '');
 
-  var porque = renderMedallasDictamen(d, scoreColor)
-    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
-    + (d.accion_ia ? renderAccionIA(d) : '')
-    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
-    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
-    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
+  var porque = d.escrito_cambiado
+    ? pintarPorQueDelEscritoCambiado(d, scoreColor)
+    : renderMedallasDictamen(d, scoreColor)
+      + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
+      + (d.accion_ia ? renderAccionIA(d) : '')
+      + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
+      + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
+      + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
   var herramientas = renderGanadoresHistoricosPlaceholder(d.eps, d.codigo_glosa)
     + renderAuditorForensePanel(d)
     +'<div class="res-actions">'
@@ -26209,6 +26257,29 @@ function renderResult(d, destino){
   // comentarios no se cargan ahí: su lista tiene el mismo id en cada concepto.
   (destino || document.getElementById('result-area')).innerHTML=html;
   if(!destino && CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
+}
+
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): después de «Corregir a mano» o de
+// «Refinar», la pestaña «Por qué este veredicto» seguía con las medallas, el riesgo,
+// la recomendación, la confianza y el piloto automático del escrito que hizo el
+// análisis, y no lo decía. Del escrito nuevo son el veredicto de arriba y la revisión
+// de citas (las manda el servidor con el cambio); lo demás se muestra aparte, como lo
+// que es: del escrito de antes.
+function pintarPorQueDelEscritoCambiado(d, scoreColor){
+  var como = d.escrito_cambiado === 'REFINAR' ? 'con «Refinar»' : 'a mano';
+  var delAnalisis = renderMedallasDictamen(d, scoreColor)
+    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
+    + (d.accion_ia ? renderAccionIA(d) : '')
+    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
+    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
+  return '<div class="porque-cambiado" role="note"><b>El escrito se cambió ' + como + ' después del análisis.</b> '
+    + 'Para radicar vale el veredicto de arriba, que es el del escrito nuevo, igual que la revisión de citas de aquí abajo. '
+    + 'Lo demás de esta pestaña es del escrito que hizo el análisis: no se volvió a calcular.</div>'
+    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
+    + (delAnalisis
+        ? '<div class="porque-del-analisis"><div class="porque-del-analisis-titulo">Del análisis, con el escrito de antes</div>'
+          + delAnalisis + '</div>'
+        : '');
 }
 
 // 06-10-2026 (plan de estética, etapa 3): las pestañas del resultado. Se
@@ -26373,6 +26444,7 @@ async function aplicarRefinarLote(glosaId, indice){
   if(!msgEl || !st || !body) return;
   var msg = msgEl.value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, glosaId, 'lote-' + indice)) return;
   var guardar = !!(guardarEl && guardarEl.checked);
   st.style.color = '#64748b';
   st.textContent = 'Refinando…';
@@ -26647,10 +26719,29 @@ function setRefinarInline(texto){
   if(ta){ ta.value = texto; ta.focus(); }
 }
 
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): Yesid pegó el escrito corregido en el
+// cuadro de «Refinar». La IA lo tomó como la instrucción, devolvió el mismo texto y la
+// llamada se pagó igual. Una instrucción es corta; un texto así de largo es un escrito,
+// y el escrito se cambia con «Corregir a mano», sin IA. Devuelve si se manda a la IA.
+var REFINAR_PARECE_UN_ESCRITO = 400;
+function _refinarOCorregirAMano(msg, glosaId, clave){
+  var texto = String(msg || '').trim();
+  if(texto.length < REFINAR_PARECE_UN_ESCRITO) return true;
+  var aMano = confirm('Esto parece un escrito completo, no una instrucción para la IA ('
+    + texto.length + ' letras).\n\n'
+    + 'Si es el escrito como usted lo quiere, va en «✍ Corregir a mano»: se guarda tal cual, sin IA.\n\n'
+    + 'Aceptar: llevarlo a «Corregir a mano».\n'
+    + 'Cancelar: mandarlo a «Refinar» como instrucción.');
+  if(!aMano) return true;
+  abrirCorregirAMano(glosaId, clave, texto);
+  return false;
+}
+
 async function aplicarRefinarInline(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
   var msg = document.getElementById('refinar-inline-msg').value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, CURRENT_GLOSA_ID, 'inline-' + CURRENT_GLOSA_ID)) return;
   var guardar = document.getElementById('refinar-inline-guardar').checked;
   var st = document.getElementById('refinar-inline-status');
   st.className = 'refinar-status';
@@ -26724,6 +26815,8 @@ function avisarVeredictoDelCambio(d, titulo){
 function aplicarVeredictoAlResultado(res, d){
   if(!res || !d) return;
   res.dictamen = d.dictamen_html;
+  // 28-11-2026: el escrito ya no es el del análisis, y «Por qué este veredicto» lo dice.
+  if(d.veredicto_origen) res.escrito_cambiado = d.veredicto_origen;
   if(typeof d.bloqueado_para_radicar === 'undefined') return;
   res.bloqueado_para_radicar = !!d.bloqueado_para_radicar;
   res.motivos_bloqueo = (d.motivos_bloqueo || []).slice();
@@ -26865,7 +26958,9 @@ function _detalleDelError(d, status){
   return String(det || ('error ' + status));
 }
 
-async function abrirCorregirAMano(glosaId, clave){
+// `textoPrevio` (28-11-2026): el texto que el gestor pegó en «Refinar» y que era un
+// escrito, no una instrucción (`_refinarOCorregirAMano`). Va al cuadro del escrito.
+async function abrirCorregirAMano(glosaId, clave, textoPrevio){
   clave = String(clave || '');
   var caja = _amanoCaja(clave);
   // En el lote, la copia de la pestaña «Herramientas» usa la caja del concepto.
@@ -26873,6 +26968,8 @@ async function abrirCorregirAMano(glosaId, clave){
   if(det){ clave = 'lote-' + det.getAttribute('data-lote-idx'); caja = _amanoCaja(clave); }
   if(!glosaId || !caja){ toast('Sin glosa', 'Primero abra o analice una glosa.', 'warning'); return; }
   if(caja.style.display !== 'none' && caja.getAttribute('data-glosa') === String(glosaId)){
+    var yaAbierto = document.getElementById('amano-texto-' + clave);
+    if(textoPrevio && yaAbierto){ _amanoConElTextoDeRefinar(clave, textoPrevio); return; }
     cerrarCorregirAMano(clave);  // el mismo botón abre y cierra
     return;
   }
@@ -26891,21 +26988,39 @@ async function abrirCorregirAMano(glosaId, clave){
       caja.innerHTML = '<div class="refinar-status err">Este dictamen no trae un escrito que se pueda corregir aquí. Vuelva a analizar el concepto.</div>';
       return;
     }
+    // 28-11-2026: las normas del recuadro «FUNDAMENTO NORMATIVO», si el dictamen lo
+    // trae. Van al PDF radicable: antes se quedaban las del análisis aunque el escrito
+    // cambiara (FAMISANAR HUS0000576192, 27-11).
+    var conNormas = Array.isArray(d.normas);
     caja.innerHTML = ''
       + '<div class="refinar-hdr"><b>Corregir a mano</b><span class="refinar-sub">Sin IA: el escrito se guarda tal cual lo deje aquí, con su versión y su renglón en Auditoría, y pasa por los mismos frenos del análisis. Los avisos del motor no se tocan.</span></div>'
       + (d.escritos > 1 ? '<div class="refinar-sub">Este dictamen trae ' + parseInt(d.escritos, 10) + ' escritos, uno por código: aquí se corrige el primero.</div>' : '')
       + '<textarea class="amano-texto" id="amano-texto-' + clave + '" aria-label="El escrito, para corregirlo a mano"></textarea>'
+      + (conNormas
+          ? '<div class="amano-normas-hdr"><b>Fundamento normativo</b> <span class="refinar-sub">Una norma por renglón. Así va al PDF radicable, en el recuadro «FUNDAMENTO NORMATIVO». Si deja este cuadro vacío, el recuadro sale del escrito.</span></div>'
+            + '<textarea class="amano-texto amano-normas" id="amano-normas-' + clave + '" aria-label="Las normas del fundamento normativo, una por renglón"></textarea>'
+            + '<div class="amano-normas-aviso" id="amano-normas-aviso-' + clave + '" role="status" aria-live="polite"></div>'
+          : '')
       + '<div class="refinar-actions">'
       +   '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cancelar</button>'
       +   '<button type="button" class="btn btn-primary btn-sm" onclick="guardarCorregirAMano(' + parseInt(glosaId, 10) + ',\'' + clave + '\',this)">Guardar el escrito</button>'
       + '</div>'
       + '<div class="refinar-status" id="amano-status-' + clave + '"></div>';
     var ta = document.getElementById('amano-texto-' + clave);
+    var nt = conNormas ? document.getElementById('amano-normas-' + clave) : null;
+    if(nt){
+      nt.value = d.normas.join('\n');
+      nt.setAttribute('data-original', d.normas.join('\n'));
+      nt.addEventListener('input', function(){ _amanoAlEscribir(clave); });
+    }
     if(ta){
       ta.value = d.texto || '';
       ta.setAttribute('data-original', d.texto || '');
+      ta.addEventListener('input', function(){ _amanoAlEscribir(clave); });
+      if(textoPrevio) _amanoConElTextoDeRefinar(clave, textoPrevio);
       setTimeout(function(){ ta.focus(); }, 50);
     }
+    _amanoNormasQueNoNombra(clave);
   }catch(e){
     caja.innerHTML = '<div class="refinar-status err">Conexión: ' + escHtml(e.message) + '</div>';
   }
@@ -26916,12 +27031,85 @@ function cerrarCorregirAMano(clave){
   if(caja){ caja.style.display = 'none'; caja.innerHTML = ''; caja.removeAttribute('data-glosa'); }
 }
 
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): «que el aviso rojo se borre al
+// escribir». El «no cambió» o el «menos de 20 letras» de antes ya no es cierto
+// cuando el gestor sigue escribiendo.
+function _amanoAlEscribir(clave){
+  var st = document.getElementById('amano-status-' + clave);
+  if(st && /\berr\b/.test(st.className || '')){ st.className = 'refinar-status'; st.textContent = ''; }
+  _amanoNormasQueNoNombra(clave);
+}
+
+// El texto que llegó desde «Refinar» va al cuadro del escrito, y se dice.
+function _amanoConElTextoDeRefinar(clave, texto){
+  var ta = document.getElementById('amano-texto-' + clave);
+  var st = document.getElementById('amano-status-' + clave);
+  if(!ta) return;
+  ta.value = String(texto || '');
+  if(st){
+    st.className = 'refinar-status';
+    st.textContent = 'Aquí está el texto que pegó en «Refinar». Revíselo y oprima «Guardar el escrito»: se guarda tal cual, sin IA.';
+  }
+  _amanoNormasQueNoNombra(clave);
+}
+
+// Una norma del fundamento por su clase y su número («LEY 1751», «RESOLUCION
+// 2765», «SENTENCIA T-760»), o null si el renglón no trae ninguna con número (un
+// artículo de un código, la Constitución): de esas no se avisa nada.
+function _claveDeLaNorma(renglon){
+  var s = String(renglon || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  var m = s.match(/\b(LEY|DECRETO|DEC|RESOLUCION|RES|CIRCULAR|ACUERDO|SENTENCIA|ORDENANZA)\b\.?(?:\s+[A-Z]{2,15}){0,2}[\s:.-]*(?:N[O°º]\.?\s*)?([A-Z]{0,3}-?\s?\d[\d.]*)/);
+  if(!m) return null;
+  var clase = ({DEC: 'DECRETO', RES: 'RESOLUCION'})[m[1]] || m[1];
+  var numero = m[2].replace(/[\s.]/g, '').replace(/^([A-Z]+)(\d)/, '$1-$2');
+  return {clase: clase, numero: numero};
+}
+
+// ¿El escrito nombra esa norma? Su clase (o la abreviatura) y, a pocas palabras, el
+// mismo número: «LEY 1751», «LEY ESTATUTARIA 1751», «RES. 2765/2025».
+function _elEscritoNombraLaNorma(escrito, k){
+  var s = String(escrito || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+    .replace(/(\d)\.(\d)/g, '$1$2');  // «1.011» es el mismo número que «1011»
+  var clase = ({DECRETO: '(?:DECRETO|DEC)', RESOLUCION: '(?:RESOLUCION|RES)'})[k.clase] || k.clase;
+  var partes = /^([A-Z]+)-(\d.*)$/.exec(k.numero);
+  var numero = partes ? partes[1] + '-?\\s?' + partes[2] : k.numero;
+  var re = new RegExp('\\b' + clase + '\\b\\.?(?:\\s+[A-Z]{2,15}){0,3}[\\s:.-]*(?:N[O°º]\\.?\\s*)?' + numero + '(?!\\d)');
+  return re.test(s);
+}
+
+// El aviso ámbar debajo del fundamento: las normas que el escrito no nombra. Solo
+// avisa: quitarlas o dejarlas lo decide el gestor.
+function _amanoNormasQueNoNombra(clave){
+  var aviso = document.getElementById('amano-normas-aviso-' + clave);
+  var ta = document.getElementById('amano-texto-' + clave);
+  var nt = document.getElementById('amano-normas-' + clave);
+  if(!aviso || !ta || !nt) return [];
+  var faltan = nt.value.split('\n').map(function(x){ return x.trim(); }).filter(function(x){
+    var k = x && _claveDeLaNorma(x);
+    return k && !_elEscritoNombraLaNorma(ta.value, k);
+  });
+  aviso.innerHTML = faltan.length
+    ? '⚠ El escrito no nombra ' + (faltan.length === 1 ? 'esta norma' : 'estas normas') + ' del fundamento: «'
+      + faltan.map(escHtml).join('»; «') + '». Si ya no vienen al caso, quítela' + (faltan.length === 1 ? '' : 's') + ' del cuadro.'
+    : '';
+  return faltan;
+}
+
 async function guardarCorregirAMano(glosaId, clave, btn){
   var ta = document.getElementById('amano-texto-' + clave);
   var st = document.getElementById('amano-status-' + clave);
   if(!ta || !st) return;
   var texto = ta.value.replace(/\r\n/g, '\n').trim();
   var original = (ta.getAttribute('data-original') || '').trim();
+  // 28-11-2026: el fundamento normativo, una norma por renglón, si la caja lo trae.
+  var nt = document.getElementById('amano-normas-' + clave);
+  var _renglones = function(v){
+    return String(v || '').replace(/\r\n/g, '\n').split('\n')
+      .map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  };
+  var normas = nt ? _renglones(nt.value) : null;
+  var normasAntes = nt ? _renglones(nt.getAttribute('data-original')) : null;
+  var cambianLasNormas = !!nt && normas.join('\n') !== normasAntes.join('\n');
   if(texto.length < 20){
     st.className = 'refinar-status err';
     st.textContent = 'El escrito quedó con menos de 20 letras. No se guardó.';
@@ -26932,9 +27120,15 @@ async function guardarCorregirAMano(glosaId, clave, btn){
     st.textContent = 'El escrito pasa de 40.000 letras. No se guardó.';
     return;
   }
-  if(texto.replace(/\s+/g, ' ') === original.replace(/\s+/g, ' ')){
+  if(texto.replace(/\s+/g, ' ') === original.replace(/\s+/g, ' ') && !cambianLasNormas){
     st.className = 'refinar-status err';
-    st.textContent = 'El escrito no cambió: no hay nada que guardar.';
+    st.textContent = nt
+      ? 'Ni el escrito ni el fundamento normativo cambiaron: no hay nada que guardar.'
+      : 'El escrito no cambió: no hay nada que guardar.';
+    return;
+  }
+  if(cambianLasNormas && !normas.length && normasAntes.length
+     && !confirm('Dejó vacío el fundamento normativo.\n\nEl recuadro «FUNDAMENTO NORMATIVO» sale del escrito y del PDF radicable.\n\n¿Lo guarda así?')){
     return;
   }
   if(btn) btn.disabled = true;
@@ -26944,7 +27138,7 @@ async function guardarCorregirAMano(glosaId, clave, btn){
     var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/escrito-a-mano', {
       method: 'POST',
       headers: {...authH(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({texto: texto})
+      body: JSON.stringify(nt ? {texto: texto, normas: normas} : {texto: texto})
     });
     var d = await r.json();
     if(!r.ok){
@@ -35810,6 +36004,7 @@ async function aplicarRefinar(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var msg = document.getElementById('refinar-msg').value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, CURRENT_GLOSA_ID, 'modal')) return;
   var guardar = document.getElementById('refinar-guardar').checked;
   var st = document.getElementById('refinar-status');
   st.className = 'refinar-status';

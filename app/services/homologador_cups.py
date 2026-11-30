@@ -461,7 +461,7 @@ def buscar_cups_por_descripcion(
                         )
                         vistos.add(fila.codigo_cups)
         except Exception:
-            pass
+            pass  # adorno: si la tabla del contrato no responde, se sigue con las otras fuentes
 
     resultados.sort(key=lambda x: x[0], reverse=True)
     return [{**d, "score": round(s, 3)} for s, d in resultados[:top_k]]
@@ -535,7 +535,7 @@ def homologar_cups(
                     "confianza": "alta",
                 }
         except Exception:
-            pass
+            pass  # adorno: si la tabla del contrato no responde, se sigue con la normalización, que dice su fuente y su confianza
 
     # 4) Normalización agresiva — quitar sufijos
     base = _normalizar_codigo(k)

@@ -203,7 +203,9 @@ def carpetas_fuera_de_la_lista(rutas: list[str]) -> list[str]:
     for madre in sorted({Path(r).parent for r in rutas}, key=str):
         try:
             hijas = [c for c in madre.iterdir() if c.is_dir()]
-        except OSError:
+        except OSError as e:
+            # Se dice (28-11-2026): sin esto, «ninguna carpeta fuera de la lista» podía ser falso.
+            print(f"    (no pude revisar {madre}: {e})")
             continue
         for c in sorted(hijas, key=lambda x: x.name):
             if "SOPORTES RADICACION" not in c.name.upper() or str(c).upper() in en_la_lista:

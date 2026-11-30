@@ -86,3 +86,44 @@ def cambiar_el_escrito(
     resto = html[m.end() :]
     resto = resto.replace(nota_del_pie.SIN_IA, nota, 1)
     return cambiado + resto, True
+
+
+# ── El recuadro «FUNDAMENTO NORMATIVO» (28-11-2026) ─────────────────────────────
+#
+# FAMISANAR HUS0000576192, 27-11-2026: ocho escritos de la IA se corrigieron con
+# «Corregir a mano», y el recuadro de las normas siguió siendo el del análisis. Ese
+# recuadro va al PDF radicable (`dictamen_pdf._contenido_del_papel` lo lee del
+# dictamen), así que la entidad recibía las normas que la IA escogió para un escrito
+# que ya no era ese. Ahora «Corregir a mano» también muestra las normas, una por
+# renglón, y se guardan como las deje el gestor. El motor no quita ni agrega ninguna.
+
+
+def normas_del_fundamento(html: str | None) -> list[str] | None:
+    """Las normas del recuadro «FUNDAMENTO NORMATIVO», una por renglón y como texto,
+    o None si el dictamen no lo trae."""
+    from app.services.glosa_service import _BLOQUE_DEL_FUNDAMENTO
+
+    m = _BLOQUE_DEL_FUNDAMENTO.search(html or "")
+    if not m:
+        return None
+    renglones = []
+    for crudo in _SALTO.split(m.group("lista")):
+        renglon = _ESPACIOS.sub(" ", unescape(_ETIQUETA.sub(" ", crudo))).strip()
+        if renglon:
+            renglones.append(renglon)
+    return renglones
+
+
+def cambiar_el_fundamento(html: str, normas: list[str]) -> tuple[str, bool]:
+    """El dictamen con `normas` en el recuadro del FUNDAMENTO NORMATIVO, y si lo encontró.
+
+    Las escribió el gestor: van escapadas, como el escrito de «Corregir a mano». El
+    rótulo dice cuántas son, y sin ninguna se va el recuadro entero."""
+    from app.services.glosa_service import _BLOQUE_DEL_FUNDAMENTO, _fundamento_con_renglones
+
+    html = html or ""
+    m = _BLOQUE_DEL_FUNDAMENTO.search(html)
+    if not m:
+        return html, False
+    renglones = [escape(n.strip(), quote=False) for n in normas if n and n.strip()]
+    return _fundamento_con_renglones(html, m, renglones), True

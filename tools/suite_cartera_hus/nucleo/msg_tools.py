@@ -97,7 +97,7 @@ def leer_adjuntos_pago(ruta_msg, log=print):
             try:
                 nombre = _limpiar_nombre(a.getFilename())
             except Exception:
-                continue
+                continue  # adorno: un adjunto sin nombre legible se salta; si no queda ningún Excel, abajo se dice «sin adjunto Excel»
             if nombre.lower().endswith((".xlsx", ".xls")):
                 adjuntos.append((nombre, a.data))
         if not adjuntos:

@@ -19,6 +19,7 @@ Uso típico desde `glosa_service.analizar()`:
 
 from __future__ import annotations
 
+import logging
 import re
 
 from typing import Optional
@@ -219,8 +220,12 @@ def _buscar(db: Session, eps: str, cups: str) -> Optional[TarifaContratadaRecord
             fila = _resolver_por_eps(candidatos)
             if fila:
                 return fila
-    except Exception:
-        pass
+    except Exception as e:
+        # Antes se callaba (28-11-2026): si la homologación de la Res. 2641/2025 fallaba,
+        # el motor seguía como si la EPS no tuviera tarifa pactada para ese CUPS.
+        logging.getLogger("motor_glosas.tarifa_lookup").warning(
+            f"[TARIFA] {eps} / {cups}: no pude buscar la tarifa pactada por el CUPS homologado: {e}"
+        )
 
     return None
 

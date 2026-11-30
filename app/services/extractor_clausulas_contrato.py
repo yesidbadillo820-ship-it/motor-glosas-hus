@@ -431,4 +431,4 @@ def bloque_clausulas_contrato_para_prompt(eps: str, codigo: str, max_clausulas: 
         try:
             db.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar la sesión de la base al final

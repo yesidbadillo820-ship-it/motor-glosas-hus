@@ -578,7 +578,7 @@ def con_la_regla(system_prompt: str, texto_glosa: str, hechos: Iterable[str], ep
 
         system_prompt = con_la_regla_del_hecho(system_prompt)
     except Exception:  # noqa: BLE001 — sin el reemplazo, la regla igual va al final
-        pass
+        pass  # adorno: sin el reemplazo, la regla igual va al final
     return system_prompt + "\n\n" + regla
 
 

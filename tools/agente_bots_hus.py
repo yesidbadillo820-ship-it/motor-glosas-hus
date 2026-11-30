@@ -256,11 +256,11 @@ def _matar(proceso: subprocess.Popen) -> None:
         else:
             proceso.kill()
     except Exception:
-        pass
+        pass  # adorno: matar el bot que se pasó de tiempo: si ya había terminado, no hay qué matar
     try:
         proceso.wait(timeout=10)
     except Exception:
-        pass
+        pass  # adorno: esperar a que cierre: el bot ya se mandó a matar
 
 
 def _correr_bot(
@@ -458,8 +458,9 @@ def _atender_lote(url: str, llave: str, equipo: str, api, tarea: dict) -> None:
                 [],
                 f"El agente no pudo con el lote: {type(e).__name__}: {e}"[:3900],
             )
-        except Exception:
-            pass
+        except Exception as e_aviso:  # noqa: BLE001
+            # Se dice (28-11-2026): si no, el motor seguía mostrando el lote «en curso».
+            print(f"[{_hora()}] ⚠ No se pudo avisarle al motor que el lote falló: {e_aviso}")
     finally:
         parar.set()
         hilo.join(timeout=5)

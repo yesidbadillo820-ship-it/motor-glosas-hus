@@ -81,7 +81,7 @@ def registrar_run(
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: deshacer lo que ya falló; el aviso va arriba
         return None
 
 

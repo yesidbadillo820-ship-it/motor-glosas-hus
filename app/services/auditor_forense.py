@@ -317,6 +317,14 @@ def _buscar_cache_forense(clave: str) -> Optional[dict]:
         return None
 
 
+def _cache_no_quedo(error: Exception) -> None:
+    """Sin el caché, la próxima consulta igual se vuelve a pagar: se dice (28-11-2026)."""
+    logger.warning(
+        f"[AUDITOR-FORENSE] la respuesta no quedó en el caché (la próxima vez se vuelve a "
+        f"pagar): {error}"
+    )
+
+
 def _guardar_cache_forense(clave: str, html: str, modelo: str) -> None:
     try:
         from app.database import SessionLocal
@@ -585,8 +593,8 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
                     if not bypass_cache:
                         try:
                             _guardar_cache_forense(cache_key, texto, f"anthropic/{modelo}/forense")
-                        except Exception:
-                            pass
+                        except Exception as e:  # noqa: BLE001
+                            _cache_no_quedo(e)
                     _volvio("anthropic")
                     return {
                         "html": texto,
@@ -635,8 +643,8 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
                 if not bypass_cache:
                     try:
                         _guardar_cache_forense(cache_key, texto, modelo_usado + "/forense")
-                    except Exception:
-                        pass
+                    except Exception as e:  # noqa: BLE001
+                        _cache_no_quedo(e)
                 _volvio("gemini")
                 return {
                     "html": texto,
@@ -703,8 +711,8 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
                     if not bypass_cache:
                         try:
                             _guardar_cache_forense(cache_key, texto, modelo_usado + "/forense-img")
-                        except Exception:
-                            pass
+                        except Exception as e:  # noqa: BLE001
+                            _cache_no_quedo(e)
                     _volvio("gemini")
                     return {
                         "html": texto,

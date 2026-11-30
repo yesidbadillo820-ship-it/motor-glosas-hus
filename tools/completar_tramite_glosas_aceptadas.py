@@ -167,7 +167,7 @@ def a_fecha(v):
         try:
             return datetime.strptime(s, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, devuelve None
     return None
 
 

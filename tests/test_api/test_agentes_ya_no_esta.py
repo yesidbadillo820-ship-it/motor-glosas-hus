@@ -53,7 +53,9 @@ class TestNoQuedaNadaEnElMotor:
         assert not (RAIZ / "app" / "api" / "routers" / "agentes.py").exists()
 
     def test_main_ya_no_lo_monta(self):
-        fuente = (RAIZ / "app" / "main.py").read_text(encoding="utf-8")
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        fuente = codigo_del_arranque()
         assert "agentes_router" not in fuente
 
     def test_no_queda_el_modelo(self):
