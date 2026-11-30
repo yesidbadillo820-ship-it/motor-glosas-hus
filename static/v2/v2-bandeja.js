@@ -1584,6 +1584,7 @@
               : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
             '</p>' + pasosDelCorreo(cr, f)
           : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
+            (canal && canal.salud_total ? pasosDeSaludTotal(f) : '') +
             '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
@@ -1644,7 +1645,141 @@
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
     if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
     if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
+    if (canal && canal.salud_total && !robot) prenderSaludTotal(v.cuerpo.querySelector('form'), f);
     proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
+  }
+
+  // 30-11-2026 (PN-90). Yesid: «la idea es que todo quede y que lo puedan hacer desde
+  // la bandeja». SALUD TOTAL se contesta con el archivo RTAGLOSA en su FTP. La ventana
+  // recibe la notificación de Salud Total (el «…Detalle.txt») y el motor arma el archivo
+  // con lo contestado en la Bandeja: cada registro con la respuesta de su grupo y la
+  // versión corta del escrito, de 500 letras (POST /glosas/{id}/salud-total/archivo,
+  // app/services/salud_total_desde_la_bandeja.py). Lo que falta contestar no se adivina:
+  // esa factura no va en el archivo, y la ventana dice por qué.
+  function pasosDeSaludTotal(f) {
+    return (
+      '<fieldset class="fx-gi fx-st"><legend>El archivo para Salud Total</legend>' +
+      '<p>Suba la notificación que mandó Salud Total (el «…Detalle.txt»). El motor arma el archivo con lo contestado en la Bandeja: ' +
+      'cada registro con la respuesta de su grupo, en 500 letras. La respuesta larga sigue en la Bandeja y en el PDF.</p>' +
+      '<label class="v2-campo">Notificación de Salud Total (.txt)<input name="st_notificacion" type="file" accept=".txt,text/plain"/></label>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-st="revisar">🔎 Revisar qué va</button>' +
+      '<button type="button" class="btn-primary" data-st="descargar" disabled>⬇ Descargar el archivo</button>' +
+      '</div>' +
+      '<div data-st="resumen" aria-live="polite"></div>' +
+      '<p class="v2-tenue">Después súbalo con FileZilla a RESPUESTA_GLOSA, y aquí abajo deje el GI y el archivo como evidencia.</p>' +
+      '</fieldset>'
+    );
+  }
+
+  function lineaDeLaFactura(x) {
+    var cabeza = '<b>' + esc(x.factura) + '</b> · ' + V2.num(x.registros) + ' registro(s) · ' + V2.cop(x.valor);
+    if (x.incluida) {
+      return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
+        (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +
+        (x.aceptado ? '. Acepta ' + V2.cop(x.aceptado) : '') + '.';
+    }
+    if (x.completa) return cabeza + ' — completa, pero no la escogió.';
+    var p = (x.problemas || [])[0];
+    return cabeza + ' — ❌ no va: ' + V2.num(x.cuantos_problemas) + ' registro(s) sin respuesta segura' +
+      (p ? '. El primero, ' + esc(p.codigo) + ' ' + esc(p.servicio) + ' (' + V2.cop(p.valor) + '): ' + esc(p.motivo) : '') + '.';
+  }
+
+  function resumenDeSaludTotal(d) {
+    var html = '';
+    if (!d.trae_esta_factura) {
+      html += '<p class="fx-aviso-motivo">Esa notificación no trae la factura de esta glosa: revise que sea la de Salud Total para esta factura.</p>';
+    }
+    html += '<ul class="fx-st-facturas">' + (d.facturas || []).map(function (x) {
+      return '<li>' + lineaDeLaFactura(x) + '</li>';
+    }).join('') + '</ul>';
+    var grupos = [];
+    (d.facturas || []).forEach(function (x) {
+      if (x.incluida) grupos = grupos.concat(x.grupos || []);
+    });
+    if (grupos.length) {
+      html += '<details><summary>Lo que dice el archivo: ' + V2.num(grupos.length) + ' respuesta(s) distinta(s)</summary><ol>' +
+        grupos.map(function (g) {
+          return '<li><b>' + esc(g.codigo_glosa) + ' → ' + esc(g.codigo_respuesta) + '</b> · ' + V2.num(g.registros) + ' registro(s) · ' + V2.cop(g.valor) +
+            (g.de_la_plantilla ? ' · <i>respuesta de siempre de Salud Total</i>' : '') +
+            '<div class="v2-tenue">' + esc(g.observacion) + ' <small>(' + V2.num(g.letras) + ' letras)</small></div></li>';
+        }).join('') + '</ol></details>';
+    }
+    (d.avisos || []).forEach(function (a) {
+      html += '<p class="v2-tenue">' + esc(a) + '</p>';
+    });
+    html += d.registros
+      ? '<p><b>' + esc(d.nombre) + '</b>: ' + V2.num(d.registros) + ' registro(s).</p>'
+      : '<p class="fx-aviso-motivo">Ninguna factura está completa: todavía no hay archivo. Conteste en la Bandeja lo que dice arriba.</p>';
+    return html;
+  }
+
+  function prenderSaludTotal(form, f) {
+    var revisar = form.querySelector('[data-st="revisar"]');
+    var descargar = form.querySelector('[data-st="descargar"]');
+    var resumen = form.querySelector('[data-st="resumen"]');
+    var campo = form.querySelector('input[name="st_notificacion"]');
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var datos = function () {
+      var archivo = campo.files && campo.files[0];
+      if (!archivo) throw new Error('Escoja la notificación de Salud Total (el «…Detalle.txt»).');
+      var d = new FormData();
+      d.append('notificacion', archivo);
+      return d;
+    };
+    var fallo = function (ex) {
+      err.textContent = (ex && ex.message) || String(ex);
+      err.classList.remove('oculto');
+    };
+    campo.onchange = function () {
+      descargar.disabled = true;
+      resumen.innerHTML = '';
+    };
+    revisar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      revisar.disabled = true;
+      resumen.textContent = 'Revisando la notificación contra la Bandeja…';
+      api('/glosas/' + f.id + '/salud-total/archivo', { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          resumen.innerHTML = resumenDeSaludTotal(d);
+          descargar.disabled = !d.registros;
+        })
+        .catch(function (ex) {
+          resumen.textContent = '';
+          fallo(ex);
+        })
+        .then(function () {
+          revisar.disabled = false;
+        });
+    };
+    descargar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      descargar.disabled = true;
+      api('/glosas/' + f.id + '/salud-total/archivo?descargar=1', { method: 'POST', body: cuerpo, blob: true })
+        .then(function (r) {
+          var nombre = r.nombre || 'RTAGLOSA.txt';
+          V2.bajar(r.blob, nombre);
+          V2.aviso('Se descargó ' + nombre + ', con ' + V2.num(+r.cabecera('X-Registros') || 0) + ' registro(s). Súbalo con FileZilla a RESPUESTA_GLOSA y deje aquí el GI y el archivo.', 'ok', 14000);
+        })
+        .catch(fallo)
+        .then(function () {
+          descargar.disabled = false;
+        });
+    };
   }
 
   // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay

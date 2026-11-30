@@ -7561,6 +7561,50 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/services/ocultar_copias_de_la_caja.py` ·
   `tools/copias_de_la_caja_de_conceptos.py` ·
   `bitacora/2026-11-30_0847_p-267-las-copias-viejas-de-la-caja-de-conceptos-se-ocultan-s.md`)*
+- **PN-90 · SALUD TOTAL se contesta desde la Bandeja: el archivo sale de lo
+  contestado.** Yesid, el 30-11-2026: «vamos con las de salud total porque con salud
+  total tenemos algo se reponde por la plataforma de filezilla y se sube el archivo
+  que sale despues de analizarlo con el boton salud total del motor pero la idea es
+  que todo quede y que lo puedan hacer desde la bandeja como ya hemos echo tdo». Ese
+  día escogió:
+  - a «la casilla "Observación IPS" del TXT de Salud Total admite 500 letras, y la
+    respuesta que escribe la Bandeja es mucho más larga. ¿Qué va en esa casilla?»:
+    «Versión corta aparte (Recomendado)». La opción decía: «Para cada grupo, el motor
+    arma un resumen de hasta 500 letras con lo esencial: no acepta, por qué y la
+    norma. La respuesta larga queda en la Bandeja y en el PDF»;
+  - a «¿A Salud Total se le sube solo el TXT de respuesta a RESPUESTA_GLOSA, o también
+    otros archivos…?»: «Solo el TXT». La opción decía: «El portal recibe únicamente el
+    archivo RTAGLOSA_900006037_….txt. Los soportes van por otro lado»;
+  - a «¿Quién sube el archivo a la carpeta RESPUESTA_GLOSA de Salud Total?»: «Robot
+    desde la ventana (Recomendado)». La opción decía: «Como el de Horus: «Marcar
+    radicada» arma el TXT con lo de la Bandeja, lo sube por la conexión segura con la
+    clave guardada en el PC, comprueba que quedó en la carpeta y arma la evidencia y la
+    carpeta del GI. Primero un piloto y con su orden».
+  - → *Sin preguntar:* la ventana de «Marcar radicada» de una glosa de SALUD TOTAL arma
+    el archivo con la notificación que mandó Salud Total
+    (`docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md`):
+    - cada registro toma la respuesta de su grupo en la Bandeja (el mismo código de
+      glosa y la misma observación de la entidad), con su código RE, lo aceptado y la
+      versión corta;
+    - la versión corta copia oraciones del escrito: la posición, la razón, la norma y
+      la petición. No lleva la plata del grupo (cada registro trae la suya) ni los
+      correos. Si la oración de la norma no cabe, van sus citas, copiadas: «NORMA: …»;
+    - lo que no tiene una respuesta segura deja la factura fuera del archivo, y la
+      ventana dice por qué.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - un archivo por notificación, con todas sus facturas completas, como lo armaba la
+      pantalla de Salud Total;
+    - los registros en $ 0, que Cartera no carga al libro, van con la respuesta de
+      siempre de la pantalla de Salud Total, por familia de código;
+    - si un registro de una factura no tiene una respuesta segura, la factura entera
+      no va: una glosa sin contestar en el archivo sería una glosa aceptada;
+    - el robot (la tercera decisión) va después, en su propio PR, con piloto y con la
+      orden de Yesid. Mientras tanto, el archivo se baja de la ventana y se sube con
+      FileZilla.
+
+  *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
+  `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
+  `bitacora/2026-11-30_1050_salud-total-desde-la-bandeja-el-archivo-sale-de-lo-contestad.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -13195,3 +13239,12 @@ suyas. Lo de abajo está pendiente.
     2025). Lo ve Contratación.
   *Mientras tanto:* así. *(30-11-2026 · lo vio Claude en los documentos · decide
   Yesid)*
+- **P-273 · El número del final del archivo de Salud Total.** La pantalla de Salud
+  Total y la ventana nueva (PN-90) lo nombran `RTAGLOSA_900006037_<fecha>_1.txt`: `_2`
+  para la ratificada y, en la pantalla, `_3` para lo demás. ¿Ese número dice el tipo de
+  respuesta o es un consecutivo del día? Dos archivos del mismo día se llaman igual, y
+  el segundo puede pisar al primero en la carpeta de Salud Total (ya lo había anotado
+  la bitácora del 13-11).
+  *Mientras tanto:* un archivo por notificación, con todas sus facturas. El robot,
+  cuando exista, no sube un archivo si en la carpeta ya hay uno con ese nombre.
+  *(30-11-2026 · lo propuso Claude · decide Yesid)*

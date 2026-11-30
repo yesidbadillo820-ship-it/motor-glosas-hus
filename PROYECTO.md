@@ -40,6 +40,11 @@ Lo de esta semana, con su fuente:
   no nombra, y la nota de la carátula arriba de la tabla.
 - P-272 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
   EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre.
+- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
+  día se llaman igual.
+- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
+  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
+  entera.
 
 **Hecho el 30-11, en el PR de la rama `opencode/malla-18-11-2026`** (falta fusionarlo)
 - La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
@@ -48,9 +53,17 @@ Lo de esta semana, con su fuente:
 - El TXT de Salud Total con un registro partido en dos renglones ya no deja una glosa
   sin respuesta ni un renglón dañado en el archivo.
 
+**Hecho el 30-11, en el PR de la rama `opencode/salud-total-bandeja`** (falta fusionarlo)
+- Salud Total desde la Bandeja (PN-90): «Marcar radicada» de SALUD TOTAL arma el
+  archivo RTAGLOSA con lo contestado en la Bandeja, con la versión corta de 500 letras
+  de cada grupo, y dice qué falta. Se sube con FileZilla.
+
 **Falta hacer, sin bloqueo (30-11)**
-- Salud Total desde la Bandeja: el archivo de respuesta con lo contestado en la Bandeja
-  y el robot que lo sube a `RESPUESTA_GLOSA` (lo pidió Yesid el 30-11-2026).
+- El robot de Salud Total desde la ventana: sube el archivo a `RESPUESTA_GLOSA`,
+  comprueba que quedó y arma la evidencia y la carpeta del GI (PN-90; piloto y con la
+  orden de Yesid).
+- Probar el archivo de Salud Total con una notificación real y su factura contestada en
+  la Bandeja.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
