@@ -9001,11 +9001,22 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
         )
     return base + (
         "ESTA INSTITUCIÓN NO AFIRMA EN ESTE ESCRITO QUE EL TOPE SE ENCUENTRE AGOTADO: "
-        "ESE HECHO SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO DE AGOTAMIENTO EXPEDIDO "
-        "POR LA ASEGURADORA, QUE ESTA IPS GESTIONA Y APORTARÁ COMO SOPORTE. ENTRE TANTO, "
-        f"SE SOLICITA A {ent} PRECISAR EL TOPE Y EL VALOR QUE CONSIDERA NO AGOTADOS, "
-        "PARA CONCILIAR SOBRE CIFRAS Y NO SOBRE SUPUESTOS."
+        f"{FRASE_DEL_CERTIFICADO_POR_APORTAR}, QUE ESTA IPS GESTIONA Y APORTARÁ COMO "
+        f"SOPORTE. ENTRE TANTO, SE SOLICITA A {ent} PRECISAR EL TOPE Y EL VALOR QUE "
+        "CONSIDERA NO AGOTADOS, PARA CONCILIAR SOBRE CIFRAS Y NO SOBRE SUPUESTOS."
     )
+
+
+#: La frase del párrafo de arriba que dice QUÉ documento prueba el agotamiento. No
+#: dice lo que el certificado contiene: dice que se aportará. 30-11-2026
+#: (HUS0000570465, SANITAS): el freno del documento que no se aportó
+#: (`_familias_afirmadas_sin_respaldo`) leía «CERTIFICADO DE AGOTAMIENTO EXPEDIDO
+#: POR» como si el escrito dijera qué registra el certificado, y toda glosa de tope
+#: SOAT sin certificado quedaba NO LISTO por el párrafo del propio motor. Es la misma
+#: frase en los dos lados: el párrafo la escribe y el freno la aparta.
+FRASE_DEL_CERTIFICADO_POR_APORTAR = (
+    "ESE HECHO SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO DE AGOTAMIENTO EXPEDIDO POR LA ASEGURADORA"
+)
 
 
 # Un tope de verdad, para las causales que no son de tarifa (revisión 30-09).
@@ -12864,7 +12875,13 @@ _RE_DEFINICION_LEGAL_DEL_DOCUMENTO = re.compile(
     r"\bEN\s+EL\s+CUAL\s+SE\s+REGISTRAN\s+CRONOL[ÓO]GICAMENTE\s+LAS\s+CONDICIONES\s+DE\s+"
     r"SALUD\s+DEL\s+PACIENTE(?:\s*,\s*LOS\s+ACTOS\s+M[ÉE]DICOS\s+Y\s+LOS\s+DEM[ÁA]S\s+"
     r"PROCEDIMIENTOS\s+EJECUTADOS(?:\s+POR\s+EL\s+EQUIPO\s+DE\s+SALUD\s+QUE\s+INTERVIENE\s+"
-    r"EN\s+SU\s+ATENCI[ÓO]N)?)?",
+    r"EN\s+SU\s+ATENCI[ÓO]N)?)?"
+    # 30-11-2026 (HUS0000570465): la frase del párrafo de cobertura SOAT del motor
+    # (`FRASE_DEL_CERTIFICADO_POR_APORTAR`): dice qué documento prueba el
+    # agotamiento y que se aportará, no lo que el certificado registra. Con o sin la
+    # tilde, que el gestor la puede escribir a mano.
+    r"|\bESE\s+HECHO\s+SE\s+ACREDITA\s+[ÚU]NICAMENTE\s+CON\s+EL\s+CERTIFICADO\s+DE\s+"
+    r"AGOTAMIENTO\s+EXPEDIDO\s+POR\s+LA\s+ASEGURADORA",
     re.IGNORECASE,
 )
 
@@ -12941,6 +12958,45 @@ def _familias_afirmadas_sin_respaldo(
         if not any(h in soportes_up for h in huellas):
             faltan.append(nombre)
     return faltan
+
+
+#: El título del recuadro del documento cuyo contenido el escrito afirma sin que
+#: llegara. Es la marca que lo deja NO LISTO (`marcas_de_bloqueo`).
+TITULO_DOCUMENTO_NO_APORTADO = "EL DICTAMEN DICE QUÉ CONTIENE UN DOCUMENTO QUE NO SE APORTÓ"
+
+
+def recuadro_documento_no_aportado(faltantes: list[str]) -> str:
+    """El recuadro rojo de los documentos cuyo contenido afirma el escrito sin que
+    estén entre los soportes (`_familias_afirmadas_sin_respaldo`). Lo pone el análisis,
+    y desde el 30-11-2026 también «Corregir a mano» si el escrito nuevo lo sigue
+    afirmando (`escrito_cambiado.revisar`)."""
+    lista = (
+        faltantes[0] if len(faltantes) == 1 else (", ".join(faltantes[:-1]) + " y " + faltantes[-1])
+    )
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#991b1b;margin:0 0 8px 0;">{TITULO_DOCUMENTO_NO_APORTADO}: '
+        f"{lista.upper()}</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        "Sí se adjuntaron soportes, pero <b>ninguno de ese tipo</b>. El "
+        "escrito afirma lo que ese documento registra sin haberlo tenido "
+        "a la vista. <b>A la entidad le basta pedirlo para tumbar la "
+        "respuesta completa</b>: adjúntelo, o borre esa afirmación antes "
+        "de radicar."
+        "</p></div>"
+    )
+
+
+def documentos_no_aportados_del_recuadro(dictamen: str) -> set[str]:
+    """Los documentos que el recuadro rojo del dictamen dice que no llegaron, en
+    mayúsculas («CERTIFICADO DE AGOTAMIENTO DEL SOAT»). Vacío si no hay recuadro."""
+    m = re.search(
+        re.escape(TITULO_DOCUMENTO_NO_APORTADO) + r":\s*([^<]+)</h4>", dictamen or "", re.I
+    )
+    if not m:
+        return set()
+    return {p.strip().upper() for p in re.split(r",\s*|\s+Y\s+", m.group(1)) if p.strip()}
 
 
 def _afirma_hechos_clinicos_sin_soporte(
@@ -24655,27 +24711,10 @@ class GlosaService:
         try:
             _faltantes = _faltantes_por_tipo
             if _faltantes:
-                _lista = (
-                    _faltantes[0]
-                    if len(_faltantes) == 1
-                    else (", ".join(_faltantes[:-1]) + " y " + _faltantes[-1])
-                )
-                dictamen = dictamen + (
-                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                    'padding:16px;margin:15px 0;border-radius:8px;">'
-                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL DICTAMEN DICE QUÉ '
-                    f"CONTIENE UN DOCUMENTO QUE NO SE APORTÓ: {_lista.upper()}</h4>"
-                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    "Sí se adjuntaron soportes, pero <b>ninguno de ese tipo</b>. El "
-                    "escrito afirma lo que ese documento registra sin haberlo tenido "
-                    "a la vista. <b>A la entidad le basta pedirlo para tumbar la "
-                    "respuesta completa</b>: adjúntelo, o borre esa afirmación antes "
-                    "de radicar."
-                    "</p></div>"
-                )
+                dictamen = dictamen + recuadro_documento_no_aportado(_faltantes)
                 logger.warning(
                     "[SOPORTE-NO-APORTADO] el dictamen afirma contenido de "
-                    f"{_lista} y no está entre lo adjuntado — aviso agregado."
+                    f"{', '.join(_faltantes)} y no está entre lo adjuntado — aviso agregado."
                 )
         except Exception as _e_sna:
             logger.debug(f"[SOPORTE-NO-APORTADO] aviso no agregado: {_e_sna}")

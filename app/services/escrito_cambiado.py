@@ -83,10 +83,14 @@ def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
         TITULO_TARIFA_SIN_UNA_CIFRA,
     )
 
+    from app.services.glosa_service import TITULO_DOCUMENTO_NO_APORTADO
+
     return (
         TITULO_ESCRITO_QUE_ACEPTA,
         TITULO_CONTRATO_SIN_FECHA,
         TITULO_TARIFA_SIN_UNA_CIFRA,
+        # 30-11-2026 (HUS0000570465): el documento que no se aportó.
+        TITULO_DOCUMENTO_NO_APORTADO,
         "NIEGA UN COBRO DOBLE SIN PRUEBA",
         "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
         "EL ESCRITO NO DICE QUE EL HOSPITAL VERIFICARÁ EL REGISTRO",
@@ -221,6 +225,22 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     ):
         if gs._glosa_de_tarifa_sin_una_cifra(gs._solo_texto_argumento(dictamen) or "", codigo):
             recuadros.append(gs.recuadro_tarifa_sin_una_cifra())
+
+    # 30-11-2026 (HUS0000570465, SANITAS): el documento cuyo contenido el escrito de
+    # antes afirmaba sin que llegara. Se vuelve a mirar con el escrito nuevo: si ya no
+    # lo afirma, el recuadro sale y deja de frenar; si lo sigue afirmando, vuelve. Sin
+    # el texto de los soportes, que aquí no se tiene, solo cuentan los documentos que
+    # ese recuadro ya decía que no llegaron. Antes el recuadro se quedaba pegado y el
+    # escrito corregido seguía NO LISTO.
+    no_aportados = gs.documentos_no_aportados_del_recuadro(anterior)
+    if no_aportados:
+        siguen = [
+            f
+            for f in gs._familias_afirmadas_sin_respaldo(argumento, "", texto_glosa)
+            if f.upper() in no_aportados
+        ]
+        if siguen:
+            recuadros.append(gs.recuadro_documento_no_aportado(siguen))
 
     if recuadros:
         dictamen = dictamen + "".join(recuadros)
