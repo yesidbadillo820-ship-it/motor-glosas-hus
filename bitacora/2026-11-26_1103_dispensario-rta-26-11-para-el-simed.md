@@ -85,14 +85,120 @@ PowerShell y corre `verificar_cuv_notas.py`. El consolidador
 (`consolidar_carpetas_notas.py`) solo reconoce `NC_<número>_HUS<n>.pdf`, sin el
 NCDGH que pide DS-23.
 
+**La subida masiva (26-11, hasta las 12:17).** 41 facturas en 26,6 minutos:
+- 38 OK, con su «Registro de respuesta a glosa completado» y su pantallazo;
+- 1 NO_PENDIENTE: lo más probable es que sea la del piloto, que ya estaba
+  enviada. Yesid no pegó la salida del piloto;
+- 1 FALTA_NC: la HUS0000573927, como se esperaba. El portal dijo «El valor
+  reportado por el CUV ante el Ministerio de Salud 0.00, no corresponde al
+  valor aceptado 1048439.00»: falta la nota;
+- 1 OBJECION_NO_CUADRA. Todavía no se sabe cuál es. Las que tienen varias
+  objeciones son la HUS0000570227 (4) y la HUS0000573817 (3), además de la
+  HUS0000573927 (5), que sí cuadró.
+
+**Un defecto del PASO 4 del LEEME, corregido en el chat.** El comando
+elegía el CUV por la hora del archivo (`Sort-Object LastWriteTime`). Los bots
+lo eligen por la fecha que trae el nombre, desde el 09-11 (acta 910,
+`la_validacion_mas_nueva`). Si la hora del archivo no coincide con esa fecha,
+el comando habría copiado un CUV viejo, mientras `verificar_cuv_notas.py`
+revisaba el nuevo y decía OK. Es el error que deja la nota mal radicada
+(DS-23).
+- Se probó con un share de prueba: un CUV del 30-10 con hora de archivo del
+  25-11 y otro del 24-11. El comando del LEEME copió el del 30-10, y el nuevo
+  copió el del 24-11.
+- El comando nuevo copia el XML y el CUV con `xml_de_la_nota()` y
+  `cuv_de_la_nota()` de `notas_acta_dispensario.py`, las mismas funciones de
+  los bots. Si falta alguno, para y dice cuál.
+- El LEEME del ZIP no se cambió: el comando bueno va en el chat.
+
+**La segunda pasada y la nota (26-11, 13:21 a 13:30).**
+- Segunda pasada: 41 facturas en 2,6 minutos.
+  - 39 NO_PENDIENTE;
+  - 1 SIN_PENDIENTES: la HUS0000573927, «5 ya contestadas», a la que solo le
+    faltaba la nota;
+  - 1 OBJECION_NO_CUADRA: la HUS0000577433.
+
+  Con pantallazo quedaron 39 de 41.
+- La carpeta de la nota, con el comando nuevo del PASO 4:
+  - copió `ad09000060370002600338052.xml` y
+    `ResultadosDoker_NCDGH338052_241126074759877.json` (la validación del
+    24-11 a las 07:47);
+  - `verificar_cuv_notas.py` dijo OK.
+- La nota: OK a las 13:29, con «Registro de respuesta a glosa completado» y
+  el pantallazo `HUS573927_20261126_132949.png`. Van 40 de 41.
+  - Antes de confirmar la ventanita, el robot avisó «No quedaron «Activo»»
+    de los tres soportes, con la barra de subida al 100 %. El botón verde sí
+    aceptó, y el portal solo acepta cuando el valor del CUV cuadra con lo
+    aceptado: los tres sí subieron.
+  - Es la segunda vez que pasa; la otra fue la NCDGH338198, el 23-11. El robot
+    no reconoce como subidos los archivos que quedan en esa lista con su
+    tamaño. Se pierde casi un minuto por nota y el aviso confunde, pero no
+    da un OK falso: si de verdad faltaran, el botón verde diría «pendiente
+    por cargar soportes».
+
+**La que no cuadra: HUS0000577433.**
+- En el SIMED la objeción #1 es de $13.871. En el DGH hay un solo concepto,
+  TA2301 de CURACIONES MEDIANA (869501H1), de $138.710, con aceptado $0 y
+  RE9901 (trámite 197657).
+- 138.710 = 10 × 13.871, exacto. Lo más probable es que el SIMED tenga 10
+  objeciones de $13.871 y que el DGH las haya juntado, como el 19-11 (la
+  HUS570020, 4 de $15.312) y el 23-11. No está comprobado con la foto de la
+  grilla.
+- El texto no nombra el valor: «NO ACEPTA LA GLOSA FORMULADA EN SERVICIO
+  OBJETADO (869501H1 - CURACIONES MEDIANA)…». Sirve igual para cada parte.
+- Se armó `RESPUESTAS_DISPENSARIO_RTA_26112026_SEGUN_SIMED.xlsx`:
+  - 10 objeciones de $13.871 con aceptado $0;
+  - cada una con el texto del DGH tal cual. Es la práctica de los lotes del 11,
+    19 y 23-11: cada objeción del SIMED lleva el texto de la del DGH de la que
+    sale su valor (lo propuso Claude);
+  - la hoja CONTROL dice de dónde sale cada valor.
+
+  El lector del robot lee 1 factura, 10 objeciones, $138.710 objetados y $0
+  aceptados.
+- Si el supuesto falla, no se sube nada mal. El robot compara cada objeción
+  con la grilla antes de contestarla. Si no cuadra, no la contesta y no envía
+  la factura. Si la grilla tiene menos objeciones, para en la última que
+  existe.
+
+**La HUS0000577433 «según el SIMED» (26-11, 13:35 a 13:40).** Salió OK en
+4,5 minutos:
+- el robot comparó las 10 objeciones con la grilla, y las 10 eran de $13.871.
+  El supuesto quedó confirmado así, contra el portal, sin la foto: si una no
+  hubiera cuadrado, el robot no habría enviado la factura;
+- el portal dijo «Registro de respuesta a glosa completado», y quedó el
+  pantallazo `HUS577433_20261126_133958.png`.
+
+**Lote cerrado: 41 de 41 con pantallazo de cierre (DS-19).**
+
+**El GI.** Se le dio el comando de la carpeta, como el 23-11 (G-53):
+- pide el número del GI al correrlo (DS-20: lo da Yesid). Si no tiene la forma
+  GI-33-NNNN-2026, o si ya existe una carpeta con ese GI, no hace nada;
+- copia a `D:\USUARIO CARTERA\Documents\<GI>\SOPORTES\` el último pantallazo
+  de cada factura, con el nombre que les pone el robot. Se renombran solo si
+  lo pide (P-242);
+- arma `<GI>.pdf` con `evidencias_a_pdf.py --gi`, con la carátula y, al pie de
+  cada hoja, el GI y la factura.
+
+Como el 23-11, no escribe el GI en el control del mes de Cartera.
+
+**El GI que escribió Yesid: 0000.**
+- La primera vez, el comando pedía el GI completo, y 0000 no pasó.
+- Se cambió para aceptar solo el número (lo completa a GI-33-NNNN-2026). Además
+  rechazaba los puros ceros, una protección que puso Claude. Yesid volvió a
+  escribir 0000.
+- Un GI que el auditor da de forma explícita se usa tal cual, con un aviso si
+  parece raro (regla del repo y DS-20). Por eso se le dio el comando con
+  GI-33-0000-2026 y se le avisó que parece provisional. Si lo es, el PDF se
+  vuelve a armar con el número real, porque el GI va en la carátula y al pie de
+  cada hoja.
+
 #### PENDIENTE
 
-- **El cargue en el PC**: el piloto, todas, la segunda pasada, la carpeta de la
-  nota con su CUV y la nota. Falta la salida de cada paso.
-- **El número de GI** del lote (DS-20). El lote queda cerrado cuando `EVIDENCIA`
-  tenga un pantallazo por cada una de las 41 facturas (DS-19).
-- Si alguna sale OBJECION_NO_CUADRA, armar su Excel «según el SIMED» con los
-  pantallazos de la grilla.
+- La salida del comando con GI-33-0000-2026. Si ese número es provisional:
+  cuando llegue el real, volver a armar la carpeta y el PDF con él.
+- Que el robot de notas reconozca como subidos los archivos que quedan en la
+  lista de la ventanita con su tamaño (`estado_de_la_cola()`). Hace falta un
+  volcado de la ventanita justo después de subir; sin eso, no se toca.
 - `consolidar_carpetas_notas.py` no reconoce los nombres con NCDGH. Mientras
   tanto, las notas de un trámite (la de este lote y las 16 del 23-11) se arman
   con la copia directa del PASO 4.

@@ -50,6 +50,12 @@ aviso.
   Armada, las YA_PROCESADA falsas, la ventanita tarde y los estados.
 - No está probado contra el portal (mandamiento 12). Lo prueba la próxima nota
   de la Armada, o esta misma si no se termina a mano.
+- **Semáforo completo** (`bash scripts/verificar.sh`, en el commit 91f7ecd0):
+  VERDE, con 33.043 pruebas que pasaron y 177 saltadas, en 17 minutos.
+
+Entró con el PR #1291, que Yesid fusionó el 26-11 a las 11:35, mientras el
+semáforo seguía corriendo. Terminó en verde. El CI de GitHub no corrió, otra vez
+por falta de minutos, y se dejó dicho una vez en el PR.
 
 **Lo que hay que decidir con el portal.** En la página de un solo campo el robot
 escribe el número solo (338135), como en las actas 858 y 869 del SIMED. La
