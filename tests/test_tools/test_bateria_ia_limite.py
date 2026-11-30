@@ -70,7 +70,10 @@ def _fechas_del_texto(glosa: str) -> list[date]:
 
 
 def _regia(eps: str, dia: date) -> bool:
-    return any(c.vigente_en(dia) for c in malla_contractual.contratos_de(eps))
+    """¿Regía un contrato de ese pagador ese día? Lo dice el motor (`vigente`): desde
+    la malla del 18-11-2026, el contrato de la Policía de oncología no cuenta como
+    contrato de la Policía general (30-11-2026)."""
+    return malla_contractual.vigente(eps, dia) is not None
 
 
 def _corrida(argumento: str, caso: dict | None = None, **resultado) -> dict:
@@ -318,9 +321,7 @@ def test_las_parejas_del_borde_del_contrato():
         )
         assert regia["valor_principal"] == no_regia["valor_principal"]
         # El día que regía, el escrito nombra el contrato y no dice que no regía.
-        contrato = next(
-            c for c in malla_contractual.contratos_de(regia["eps"]) if c.vigente_en(dia)
-        )
+        contrato = malla_contractual.vigente(regia["eps"], dia)
         assert regia["menciona"][0] in contrato.numero, regia["id"]
         assert "CONTRATO NO ESTABA VIGENTE" in regia["no_dice"], regia["id"]
         assert "no_llama_vigente" not in regia["chequeos"], regia["id"]
@@ -337,7 +338,7 @@ def test_los_bordes_son_los_de_la_malla():
     bordes = set()
     for c in casos[0::2]:
         dia = _fecha(c["fecha_servicio"])
-        contrato = next(k for k in malla_contractual.contratos_de(c["eps"]) if k.vigente_en(dia))
+        contrato = malla_contractual.vigente(c["eps"], dia)
         assert dia in (contrato.desde, contrato.hasta), c["id"]
         bordes.add("inicio" if dia == contrato.desde else "fin")
     assert bordes == {"inicio", "fin"}

@@ -106,7 +106,12 @@ def test_si_la_malla_y_el_anexo_coinciden_no_cambia_nada():
         valor_pactado_calc=17000.0,
     )
     cuenta = cuenta_de_tarifa(
-        info, "TA0201", eps="COOSALUD", fecha_servicio=SERVICIO, valor_objetado="$ 6.300"
+        info,
+        "TA0201",
+        # Con el régimen: desde la malla del 18-11-2026 rigen los dos de COOSALUD.
+        eps="COOSALUD CONTRIBUTIVO",
+        fecha_servicio=SERVICIO,
+        valor_objetado="$ 6.300",
     )
     assert cuenta is not None
     assert "CON VIGENCIA DEL 01-05-2024 AL 30-04-2027" in cuenta.texto()

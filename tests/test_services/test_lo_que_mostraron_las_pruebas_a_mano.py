@@ -340,7 +340,13 @@ class TestLasInstruccionesAlAuditor:
         arriba)."""
         from app.services.glosa_service import _bloqueos_para_radicar
 
-        dictamen = await _motor_con_fecha(monkeypatch, "PPL", GLOSA_B32, ESCRITO_PPL_LIMPIO)
+        # 30-11-2026: era el PPL. Con la malla del 18-11-2026 el contrato del PPL
+        # rige hasta 2027 y sin la fecha ya no sale «VIGENCIA TERMINADA»: la misma
+        # glosa va con SUMIMEDICAL (FPS23-050, terminó el 31-07-2026).
+        escrito = ESCRITO_PPL_LIMPIO.replace(
+            "EL FONDO NACIONAL DE SALUD DE LAS PERSONAS PRIVADAS DE LA LIBERTAD", "SUMIMEDICAL"
+        )
+        dictamen = await _motor_con_fecha(monkeypatch, "SUMIMEDICAL", GLOSA_B32, escrito)
         assert "VIGENCIA TERMINADA" in dictamen.upper()
         assert INSTRUCCIONES not in dictamen
         motivos = _bloqueos_para_radicar(dictamen)

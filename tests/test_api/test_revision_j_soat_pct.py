@@ -338,12 +338,19 @@ DIA = dt.date(2026, 9, 15)
         pytest.param("FAMISANAR EPS", DIA, -5, id="famisanar"),
         pytest.param("COOSALUD EPS", DIA, None, id="coosalud-dos-contratos"),
         pytest.param("FOMAG", DIA, None, id="fomag-malla-y-catalogo-distintos"),
-        pytest.param("NUEVA EPS", DIA, None, id="nueva-eps-vencido"),
+        # 30-11-2026, la malla del 18-11-2026: el contrato de NUEVA EPS (SOAT −20 %)
+        # se prorrogó hasta el 31-03-2027 y rige el 15-09-2026. El vencido es ahora
+        # SUMIMEDICAL (FPS23-050, terminó el 31-07-2026).
+        pytest.param("NUEVA EPS", DIA, -20, id="nueva-eps-vigente"),
+        pytest.param("SUMIMEDICAL", DIA, None, id="sumimedical-vencido"),
         pytest.param("POSITIVA", DIA, None, id="positiva-soat-en-smlv"),
         pytest.param("SANITAS EPS", DIA, None, id="sin-contrato"),
         pytest.param("FAMISANAR EPS", None, None, id="sin-fecha"),
         pytest.param("FAMISANAR EPS", dt.date(2026, 3, 1), None, id="antes-del-contrato"),
-        pytest.param("PPL", dt.date(2026, 5, 1), -15, id="ppl-otrosi-sin-cruce"),
+        # 30-11-2026: con la malla del 18-11 el contrato del PPL va hasta el
+        # 30-11-2026 y su otrosí 26 desde el 01-01-2026: se cruzan, como los dos de
+        # COOSALUD, y el porcentaje deja de ser único (P-272 pregunta esas fechas).
+        pytest.param("PPL", dt.date(2026, 5, 1), None, id="ppl-contrato-y-otrosi-se-cruzan"),
     ],
 )
 def test_el_porcentaje_claro_y_unico(eps, dia, esperado):

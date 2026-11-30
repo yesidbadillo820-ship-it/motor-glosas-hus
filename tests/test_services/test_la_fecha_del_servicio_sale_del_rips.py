@@ -401,7 +401,10 @@ async def test_el_texto_fijo_tambien_avisa_de_donde_salio_la_fecha(monkeypatch, 
         "TA0201 - DIFERENCIA EN EL VALOR DE LA CONSULTA DE URGENCIAS CUPS 890701 - "
         "Valor objetado: $ 50.000"
     )
-    prompt, r = await _analizar(monkeypatch, tabla=tabla, eps="NUEVA EPS")
+    # 30-11-2026: era NUEVA EPS, sin contrato el 02-04-2026 con la malla vieja. La del
+    # 18-11-2026 prorrogó ese contrato; FAMISANAR no tenía (el suyo empezó el
+    # 15-04-2026).
+    prompt, r = await _analizar(monkeypatch, tabla=tabla, eps="FAMISANAR EPS")
     assert r.modelo_ia == "texto_fijo" and not prompt
     assert "RIPS del expediente" in _revisado(r)
     assert "02-04-2026" in _revisado(r)

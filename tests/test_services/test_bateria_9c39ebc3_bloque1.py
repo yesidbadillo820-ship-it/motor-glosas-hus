@@ -32,6 +32,12 @@ $662.400». En N22, además, al lado del contrato vigente a SOAT −5 %.
 BA-16. Sin valor facturado, la instrucción de cuando falta la fecha pedía igual
 «…FACTURADO A [VALOR FACT].», y la IA puso lo objetado: N10-1 «VALOR OBJETADO DE
 $ 640.000, FACTURADO A $ 640.000».
+
+30-11-2026, la malla del 18-11-2026: prorrogó los contratos de NUEVA EPS (hasta el
+31-03-2027) y de COMPENSAR (hasta el 03-04-2027), y la Policía tiene contrato general
+desde el 13-11-2026. Las pruebas del contrato que ya terminó usan ahora a SUMIMEDICAL
+(FPS23-050, terminó el 31-07-2026) y a la Policía general en septiembre (el
+068-5-200004-26 terminó el 15-08-2026). Lo que prueban no cambia.
 """
 
 from __future__ import annotations
@@ -186,7 +192,7 @@ class TestDondeSiVienenAlCasoNadaCambia:
 
     def test_sin_fecha_en_una_glosa_de_tarifa_sigue_el_aviso_de_la_fecha(self):
         """14-10-2026 (H17 a): en la causal de tarifa sin fecha no cambia nada."""
-        b1 = _bloque_1(_prompt(N10, "TA0801", "POLICIA NACIONAL", fecha=None))
+        b1 = _bloque_1(_prompt(N10, "TA0801", "SUMIMEDICAL", fecha=None))
         # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
         assert "⚠ FALTA LA FECHA DEL SERVICIO" in b1
         assert NO_AFIRMAR_SIN_FECHA not in b1
@@ -197,32 +203,32 @@ class TestDondeSiVienenAlCasoNadaCambia:
 
 
 class TestElContratoVencidoNoSeNiega:
-    def test_n16_nueva_eps_no_dice_que_no_tiene_contrato(self):
-        b1 = _bloque_1(_prompt(N16, "TA0201", "NUEVA EPS"))
+    def test_n16_sumimedical_no_dice_que_no_tiene_contrato(self):
+        b1 = _bloque_1(_prompt(N16, "TA0201", "SUMIMEDICAL"))
         assert "no tiene contrato identificado" not in b1
-        assert "02-01-06-00077-2017" in b1
-        assert "31/03/2026" in b1
+        assert "FPS23-050" in b1
+        assert "31/07/2026" in b1
         assert "NO NIEGUES" in b1
 
     def test_la_etiqueta_sin_contrato_pactado_se_respeta(self):
         """Con la fecha conocida la etiqueta es una decisión a propósito
         (glosa_ia_prompts.get_contrato): cambia la nota, no la etiqueta."""
-        b1 = _bloque_1(_prompt(N16, "TA0201", "NUEVA EPS"))
+        b1 = _bloque_1(_prompt(N16, "TA0201", "SUMIMEDICAL"))
         assert "• Contrato vigente  : SIN CONTRATO PACTADO" in b1
 
     def test_la_tarifa_es_la_institucional_como_referencia(self):
-        b1 = _bloque_1(_prompt(N16, "TA0201", "NUEVA EPS"))
+        b1 = _bloque_1(_prompt(N16, "TA0201", "SUMIMEDICAL"))
         assert "institucional" in b1 and "referencia" in b1
         # Revisión en contra del 13-10: con las dos decisiones (07-10 y 09-10).
         assert "el Manual SOAT rige supletoriamente" in b1
         assert "• Tarifa pactada" not in b1
         assert "• Tarifa supletoria" in b1
 
-    def test_n17_compensar_no_dice_que_no_tiene_contrato(self):
-        b1 = _bloque_1(_prompt(N17, "TA0801", "COMPENSAR"))
+    def test_n17_la_policia_no_dice_que_no_tiene_contrato(self):
+        b1 = _bloque_1(_prompt(N17, "TA0801", "POLICIA NACIONAL"))
         assert "no tiene contrato identificado" not in b1
-        assert "CSS009-2024" in b1
-        assert "03/04/2026" in b1
+        assert "068-5-200004-26" in b1
+        assert "15/08/2026" in b1
 
     def test_contrato_que_aun_no_empezaba(self):
         """FAMISANAR el 01-03-2026: el contrato empieza el 15-04-2026. Tampoco es

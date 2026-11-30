@@ -126,11 +126,12 @@ class TestLaFicha:
         assert _ficha("SALUD TOTAL")["numero"] != "CONTRATO SUSCRITO ENTRE LA ESE HUS Y ASMET SALUD"
 
     def test_manda_la_malla(self, base):
-        """COMPENSAR está en la malla (venció el 03-04-2026): con la fecha del
+        """SUMIMEDICAL está en la malla (venció el 31-07-2026): con la fecha del
         servicio después de esa, la malla dice que no había contrato, y un
-        contrato confirmado en el share no la pisa."""
-        _confirmar(base, "COMPENSAR", "contrato", "COMPENSAR\\2024\\CONTRATO CSS009-2024.pdf")
-        f = _ficha("COMPENSAR", "2026-06-01")
+        contrato confirmado en el share no la pisa. (Era COMPENSAR, que la malla
+        del 18-11-2026 prorrogó hasta el 03-04-2027.)"""
+        _confirmar(base, "SUMIMEDICAL", "contrato", "SUMIMEDICAL\\2023\\CONTRATO FPS23-050.pdf")
+        f = _ficha("SUMIMEDICAL", "2026-09-01")
         assert not f.get("_texto_no_leido")
         assert f["numero"] == "SIN CONTRATO PACTADO"
 

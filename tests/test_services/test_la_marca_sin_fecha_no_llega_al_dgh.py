@@ -66,7 +66,9 @@ _GLOSA = (
 # ── (a) Lo que recibe la IA ────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "NUEVA EPS"])
+# 30-11-2026: NUEVA EPS pasó a SUMIMEDICAL. La malla del 18-11-2026 prorrogó el
+# contrato de NUEVA EPS, y sin la fecha su ficha ya no es la del contrato terminado.
+@pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "SUMIMEDICAL"])
 def test_sin_fecha_la_ia_no_recibe_la_marca(eps):
     prompt = build_user_prompt(_GLOSA, "", "TA0201", eps, valor_objetado="$ 16.209")
     assert "⚠ FALTA LA FECHA DEL SERVICIO" in prompt, "este caso tenía que quedar sin fecha"

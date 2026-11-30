@@ -174,7 +174,9 @@ class TestLaFichaSinOrdenes:
     dejaba NO LISTO el escrito por una frase que había escrito el propio motor.
     En la batería del 07-10 eso eran 18 de los 51 NO LISTO."""
 
-    @pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "NUEVA EPS"])
+    # 30-11-2026: SUMIMEDICAL en lugar de NUEVA EPS, que la malla del 18-11-2026
+    # lleva hasta el 31-03-2027. El FPS23-050 terminó el 31-07-2026.
+    @pytest.mark.parametrize("eps", ["DISPENSARIO MEDICO", "SUMIMEDICAL"])
     def test_sin_fecha_la_ficha_no_ordena_nada(self, eps):
         from app.services.glosa_ia_prompts import get_contrato
 
@@ -422,7 +424,9 @@ async def test_la_entidad_sin_identificar_sigue_no_lista(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_tarifa_sin_fecha_del_servicio_es_un_dato_que_falta(monkeypatch):
-    """NUEVA EPS tiene el contrato vencido: sin la fecha no se sabe cuál rige."""
+    """SUMIMEDICAL tiene el contrato vencido (el 31-07-2026): sin la fecha no se
+    sabe cuál rige. Hasta el 30-11-2026 el ejemplo era NUEVA EPS, que la malla del
+    18-11-2026 prorrogó hasta el 31-03-2027."""
     glosa = (
         "TA0201 - LA TARIFA FACTURADA NO CORRESPONDE A LA PACTADA - CUPS 890302 - CONSULTA "
         "DE CONTROL POR ESPECIALISTA - Valor objetado: $ 52.000"
@@ -432,7 +436,7 @@ async def test_tarifa_sin_fecha_del_servicio_es_un_dato_que_falta(monkeypatch):
         "CORRESPONDE A LA PACTADA. LA TARIFA PACTADA ARROJA $ 60.000 Y SE FACTURARON "
         "$ 52.000. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
     )
-    r = await _analizar(monkeypatch, "NUEVA EPS", glosa, escrito)
+    r = await _analizar(monkeypatch, "SUMIMEDICAL", glosa, escrito)
     assert FECHA in (r.faltan_datos or []), (r.motivos_bloqueo, r.faltan_datos)
     assert "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE" in (r.dictamen or "")
     assert "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR" not in (r.dictamen or "")

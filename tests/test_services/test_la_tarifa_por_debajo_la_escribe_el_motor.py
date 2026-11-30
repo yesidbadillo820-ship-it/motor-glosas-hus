@@ -16,6 +16,11 @@ supuesto. Además la fecha del servicio sale del RIPS (P-45): el texto afirma la
 vigencia del contrato. Sin el RIPS, sigue la IA, como antes.
 
 Las glosas son inventadas, sin pacientes.
+
+30-11-2026, la malla del 18-11-2026: los dos contratos de COOSALUD rigen en
+septiembre, y el motor solo hace la cuenta con el del régimen que diga el nombre.
+La tarifa de estas pruebas es del contributivo (68001C00060340-24), y por eso la glosa
+va a «COOSALUD CONTRIBUTIVO». El «otro contrato» sigue siendo el del subsidiado.
 """
 
 from __future__ import annotations
@@ -107,7 +112,7 @@ async def _motor(monkeypatch, info_tarifa: dict, rips=RIPS) -> tuple[str, int, o
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     data = GlosaInput(
-        eps="COOSALUD",
+        eps="COOSALUD CONTRIBUTIVO",
         etapa="RESPUESTA A GLOSA",
         tabla_excel=GLOSA,
         valor_aceptado="0",

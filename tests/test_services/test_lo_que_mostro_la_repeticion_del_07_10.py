@@ -225,7 +225,12 @@ RATIFICADA_TA = (
 
 
 def _info() -> dict:
-    """Una tarifa de valor fijo del anexo de COOSALUD (la de las pruebas del 30-09)."""
+    """Una tarifa de valor fijo del anexo de COOSALUD (la de las pruebas del 30-09).
+
+    Es del contrato del contributivo (68001C00060340-24): desde la malla del
+    18-11-2026 los dos contratos de COOSALUD rigen en septiembre, y el motor solo
+    hace la cuenta con el del régimen que diga el nombre. Por eso estas pruebas van a
+    «COOSALUD CONTRIBUTIVO» (30-11-2026)."""
     return {
         "encontrada": True,
         "tarifa_verificada": True,
@@ -253,7 +258,7 @@ class TestLaRatificacionConLaCuenta:
         texto = _ratificacion_con_la_cuenta(
             RATIFICADA_TA,
             "TA0201",
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             fecha_servicio=date(2026, 9, 15),
             info_tarifa=_info(),
             valor_objetado="$ 6.300",
@@ -276,7 +281,7 @@ class TestLaRatificacionConLaCuenta:
         texto = _ratificacion_con_la_cuenta(
             RATIFICADA_TA,
             "TA0201",
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             fecha_servicio=date(2026, 9, 15),
             info_tarifa=_info(),
             valor_objetado="$ 6.300",
@@ -304,7 +309,7 @@ class TestLaRatificacionConLaCuenta:
         texto = _ratificacion_con_la_cuenta(
             RATIFICADA_TA,
             datos["codigo"],
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             fecha_servicio=datos["fecha_servicio"],
             info_tarifa=datos["info_tarifa"],
             valor_objetado="$ 6.300",
@@ -343,7 +348,7 @@ async def test_el_motor_completo_ya_no_la_frena_por_la_cuenta(monkeypatch):
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     data = GlosaInput(
-        eps="COOSALUD",
+        eps="COOSALUD CONTRIBUTIVO",
         etapa="RATIFICACION",
         tabla_excel=RATIFICADA_TA,
         valor_aceptado="0",

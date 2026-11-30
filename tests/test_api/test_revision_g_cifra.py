@@ -393,7 +393,12 @@ def motor_sin_ia(monkeypatch):
 
 
 def _tarifa_del_anexo(pactado: int, facturado: int = 0) -> dict:
-    """La creatinina del anexo de COOSALUD (prueba del 07-10), con otro valor."""
+    """La creatinina del anexo de COOSALUD (prueba del 07-10), con otro valor.
+
+    Es del contrato del contributivo (68001C00060340-24). Desde la malla del
+    18-11-2026 los dos contratos de COOSALUD rigen en septiembre, y el motor solo
+    hace la cuenta con el del régimen que diga el nombre: por eso las glosas de
+    estas pruebas van a «COOSALUD CONTRIBUTIVO» (30-11-2026)."""
     from tests.test_services.test_lo_que_mostro_la_repeticion_del_07_10 import _info
 
     info = _info()
@@ -428,7 +433,7 @@ async def test_la_ratificacion_con_la_cuenta_dice_la_tarifa(motor_sin_ia, pactad
 
     escrito = await _escrito_del_motor(
         dict(
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             etapa="RATIFICACION",
             tabla_excel=RATIFICADA_TA,
             valor_aceptado="0",
@@ -487,7 +492,7 @@ async def test_la_tarifa_exacta_dice_lo_facturado_y_lo_pactado(motor_sin_ia, pac
     igual a lo pactado del anexo, aprobado por Yesid el 01-10)."""
     escrito = await _escrito_del_motor(
         dict(
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             etapa="RESPUESTA",
             tabla_excel=(
                 "TA0201 - DIFERENCIA EN TARIFA - CUPS 903895 - CREATININA EN SUERO - "
@@ -524,7 +529,7 @@ async def test_la_cifra_que_invento_la_ia_al_defender_la_tarifa_se_sigue_cambian
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", _ia)
     escrito = await _escrito_del_motor(
         dict(
-            eps="COOSALUD",
+            eps="COOSALUD CONTRIBUTIVO",
             etapa="RESPUESTA",
             tabla_excel=(
                 "TA0201 - DIFERENCIA EN TARIFA - CUPS 903895 - CREATININA EN SUERO - "

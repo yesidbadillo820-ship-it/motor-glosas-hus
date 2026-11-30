@@ -512,12 +512,18 @@ class TestElExcedenteQueDecideElAuditor:
         assert "992.892" not in escrito and "9.932.708" not in escrito
 
     def test_m300_tambien_con_el_texto_fijo_del_motor(self, monkeypatch):
+        """30-11-2026. Con la malla del 28-07, el CSS009-2024 de COMPENSAR había
+        terminado el 03-04-2026 y salía el recuadro de la fecha. La malla del
+        18-11-2026 lo lleva hasta el 03-04-2027: ahora rige, la fila es la de su
+        anexo y la cuenta, que favorece a la entidad, también la decide el auditor."""
         r, _ = _correr(monkeypatch, "M300", [_neutro("M300")], info_tarifa=_FILAS["M300"]())
         assert r.accion_ia == "REVISAR"
-        texto = re.sub(r"<[^>]+>", " ", r.dictamen or "")
-        assert self._RECUADRO in texto
-        assert "el contrato CSS009-2024 terminó el 03/04/2026" in texto
-        assert "la diferencia, $ 572.100, le daría la razón a la entidad" in texto
+        texto = " ".join(re.sub(r"<[^>]+>", " ", r.dictamen or "").split())
+        assert self._RECUADRO not in texto
+        assert "LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR" in texto
+        assert "con el contrato CSS009-2024" in texto
+        assert "la diferencia, $ 572.100, favorece a la entidad" in texto
+        assert "desde el motor no se acepta nada (MG-25)" in texto
 
     def test_m269_con_el_rips_despues_del_contrato_no_hay_recuadro(self, monkeypatch):
         r, _ = _correr(

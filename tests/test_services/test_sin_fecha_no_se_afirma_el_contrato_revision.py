@@ -38,6 +38,10 @@ Lo que no se decidió aquí (R5: si el escrito puede decir que el contrato «ven
 «no se encuentra vigente»; que el párrafo de tarifa del motor dice «EL CONTRATO X
 NO SE ENCUENTRA VIGENTE» y el recuadro «NO DETERMINADO») queda como pregunta para
 Yesid y no se toca.
+
+30-11-2026: el ejemplo pasó de COMPENSAR a SUMIMEDICAL (contrato FPS23-050, SOAT
+-15 %, terminó el 31-07-2026). La malla del 18-11-2026 prorrogó el CSS009-2024 de
+COMPENSAR hasta el 03-04-2027, y con él ya no hay contrato terminado que mostrar.
 """
 
 from __future__ import annotations
@@ -57,17 +61,17 @@ MOTIVO = "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio"
 # cae sobre otra cosa), o con el verbo conjugado. Son las frases de la revisión.
 AFIRMAN = [
     "EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 %.",
-    "EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 % DEL CONTRATO CSS009-2024.",
-    "EL VALOR FACTURADO NO EXCEDE EL VALOR PACTADO EN EL CONTRATO CSS009-2024.",
-    "LA ENTIDAD NO APLICÓ EL CONTRATO VIGENTE CSS009-2024.",
-    "SIN EMBARGO EL CONTRATO CSS009-2024 SE ENCUENTRA VIGENTE.",
-    "NO SE DISCUTE QUE EL CONTRATO CSS009-2024 ESTÁ VIGENTE.",
-    "LA ENTIDAD NO PUEDE DESCONOCER QUE EL CONTRATO CSS009-2024 ESTÁ VIGENTE.",
+    "EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 % DEL CONTRATO FPS23-050.",
+    "EL VALOR FACTURADO NO EXCEDE EL VALOR PACTADO EN EL CONTRATO FPS23-050.",
+    "LA ENTIDAD NO APLICÓ EL CONTRATO VIGENTE FPS23-050.",
+    "SIN EMBARGO EL CONTRATO FPS23-050 SE ENCUENTRA VIGENTE.",
+    "NO SE DISCUTE QUE EL CONTRATO FPS23-050 ESTÁ VIGENTE.",
+    "LA ENTIDAD NO PUEDE DESCONOCER QUE EL CONTRATO FPS23-050 ESTÁ VIGENTE.",
     "LA ENTIDAD NO RECONOCE LA TARIFA PACTADA DE SOAT -15 %.",
-    "EL HOSPITAL FACTURÓ CONFORME AL CONTRATO CSS009-2024.",
-    "SE FACTURÓ DE ACUERDO CON EL CONTRATO CSS009-2024.",
-    "EL CONTRATO CSS009-2024 CUBRE LA ATENCIÓN PRESTADA.",
-    "EL CONTRATO CSS009-2024 LO AMPARA.",
+    "EL HOSPITAL FACTURÓ CONFORME AL CONTRATO FPS23-050.",
+    "SE FACTURÓ DE ACUERDO CON EL CONTRATO FPS23-050.",
+    "EL CONTRATO FPS23-050 CUBRE LA ATENCIÓN PRESTADA.",
+    "EL CONTRATO FPS23-050 LO AMPARA.",
     # Lo que deja la red de contratos ajenos cuando la IA insiste («CONFORME AL
     # CONTRATO 440-…» → «CONFORME AL EL CONTRATO…»): sigue afirmándolo.
     "EL HOSPITAL FACTURÓ CONFORME AL EL CONTRATO SUSCRITO ENTRE LAS PARTES.",
@@ -86,11 +90,11 @@ NO_AFIRMAN = [
     "LA ENTIDAD NO PRECISA LA TARIFA PACTADA QUE ESTIMA VULNERADA.",
     # Lo que dice o alega la entidad, también con su nombre.
     "LA ENTIDAD GLOSA EL SERVICIO POR SUPERAR LA TARIFA PACTADA.",
-    "COMPENSAR AFIRMA QUE EL VALOR FACTURADO SUPERA LA TARIFA PACTADA.",
+    "SUMIMEDICAL AFIRMA QUE EL VALOR FACTURADO SUPERA LA TARIFA PACTADA.",
     "LA OBJECIÓN SE FUNDA EN QUE EL VALOR FACTURADO SUPERA LA TARIFA PACTADA.",
     # La causal del catálogo detrás de «:» (el resumen que recibe la IA).
     "ESE HUS NO ACEPTA LA GLOSA TA0801 POR CONCEPTO DE APOYO DIAGNÓSTICO: DIFERENCIAS CON "
-    "VALORES PACTADOS O ESTABLECIDOS POR LA NORMA, INTERPUESTA POR COMPENSAR.",
+    "VALORES PACTADOS O ESTABLECIDOS POR LA NORMA, INTERPUESTA POR SUMIMEDICAL.",
     # Lo que dice una norma, o lo que se dice de todos los contratos.
     "EL ARTÍCULO 1603 DEL CÓDIGO CIVIL DISPONE QUE LOS CONTRATOS DEBEN EJECUTARSE DE BUENA FE "
     "Y CONFORME A LO PACTADO.",
@@ -101,14 +105,14 @@ NO_AFIRMAN = [
     # La negación que sí cae sobre el contrato o la tarifa.
     "NO EXISTE CONTRATO VIGENTE ENTRE LAS PARTES.",
     "EL HOSPITAL NO TIENE CONTRATO VIGENTE CON LA ENTIDAD.",
-    "NO SE ENCUENTRA VIGENTE EL CONTRATO CSS009-2024.",
+    "NO SE ENCUENTRA VIGENTE EL CONTRATO FPS23-050.",
     "SIN TARIFA PACTADA RIGE EL MANUAL TARIFARIO.",
     # Lo que ponen las redes sin la fecha (R1).
     "ENTRE LAS PARTES EXISTE EL CONTRATO SUSCRITO ENTRE LAS PARTES.",
     "EL CONTRATO SUSCRITO ENTRE LAS PARTES DISPONE QUE LAS GLOSAS DEBEN SER MOTIVADAS.",
     # Escritos reales (baterías del 09-10 y del 30-09): una tarifa cualquiera, no la
     # del contrato.
-    "EL VALOR OBJETADO DE $1.234.500, PRESENTADO POR COMPENSAR, NO CORRESPONDE A UNA TARIFA "
+    "EL VALOR OBJETADO DE $1.234.500, PRESENTADO POR SUMIMEDICAL, NO CORRESPONDE A UNA TARIFA "
     "PACTADA DISTINTA.",
     "LA ENTIDAD NO HA PRESENTADO PRUEBA DE UNA TARIFA PACTADA DIFERENTE Y, POR TANTO, RECHAZA "
     "EL VALOR OBJETADO.",
@@ -120,11 +124,11 @@ NO_AFIRMAN = [
 class TestElDetector:
     @pytest.mark.parametrize("frase", AFIRMAN)
     def test_afirman(self, frase):
-        assert afirmaciones_del_contrato(frase, eps="COMPENSAR"), frase
+        assert afirmaciones_del_contrato(frase, eps="SUMIMEDICAL"), frase
 
     @pytest.mark.parametrize("frase", NO_AFIRMAN)
     def test_no_afirman(self, frase):
-        assert afirmaciones_del_contrato(frase, eps="COMPENSAR") == [], frase
+        assert afirmaciones_del_contrato(frase, eps="SUMIMEDICAL") == [], frase
 
     def test_con_el_nombre_de_otra_entidad(self):
         frase = "LA POLICÍA NACIONAL ALEGA QUE EL VALOR SUPERA LA TARIFA PACTADA."
@@ -132,11 +136,11 @@ class TestElDetector:
 
     def test_el_nombre_es_el_de_la_entidad_del_caso(self):
         """Control: el hospital como sujeto sí afirma («EL HOSPITAL AFIRMA QUE…»)."""
-        frase = "EL HOSPITAL AFIRMA QUE EL CONTRATO CSS009-2024 SE ENCUENTRA VIGENTE."
-        assert afirmaciones_del_contrato(frase, eps="COMPENSAR")
+        frase = "EL HOSPITAL AFIRMA QUE EL CONTRATO FPS23-050 SE ENCUENTRA VIGENTE."
+        assert afirmaciones_del_contrato(frase, eps="SUMIMEDICAL")
 
     def test_sin_eps_sigue_funcionando(self):
-        assert afirmaciones_del_contrato("EL HOSPITAL FACTURÓ CONFORME AL CONTRATO CSS009-2024.")
+        assert afirmaciones_del_contrato("EL HOSPITAL FACTURÓ CONFORME AL CONTRATO FPS23-050.")
         assert afirmaciones_del_contrato("LA ENTIDAD AFIRMA QUE SUPERA LA TARIFA PACTADA.") == []
 
 
@@ -150,34 +154,34 @@ class TestLasRedesSinLaFecha:
         from app.services.glosa_service import _neutralizar_contratos_inventados
 
         txt = "ENTRE LAS PARTES EXISTE EL CONTRATO 7788-2025."
-        r = _neutralizar_contratos_inventados(txt, "COMPENSAR", sin_fecha=True)
+        r = _neutralizar_contratos_inventados(txt, "SUMIMEDICAL", sin_fecha=True)
         assert "EXISTE EL CONTRATO SUSCRITO ENTRE LAS PARTES" in r
         assert "VIGENTE" not in r
         # Control: con la fecha, como siempre.
         assert "EL CONTRATO VIGENTE ENTRE LAS PARTES" in _neutralizar_contratos_inventados(
-            txt, "COMPENSAR"
+            txt, "SUMIMEDICAL"
         )
 
     def test_contrato_de_otra_entidad(self):
         from app.services.glosa_service import _neutralizar_contratos_ajenos
 
         txt = "ENTRE LAS PARTES EXISTE EL CONTRATO 440-DIGSA/DMBUG-2025."
-        r = _neutralizar_contratos_ajenos(txt, "COMPENSAR", sin_fecha=True)
+        r = _neutralizar_contratos_ajenos(txt, "SUMIMEDICAL", sin_fecha=True)
         assert "EL CONTRATO SUSCRITO ENTRE LAS PARTES" in r
         assert "VIGENTE" not in r and "440-DIGSA" not in r
         assert "EL CONTRATO VIGENTE ENTRE LAS PARTES" in _neutralizar_contratos_ajenos(
-            txt, "COMPENSAR"
+            txt, "SUMIMEDICAL"
         )
 
     def test_clausula_sin_respaldo(self):
         from app.services.glosa_service import _neutralizar_clausulas_sin_respaldo
 
         txt = "LA CLÁUSULA 9.3 DISPONE QUE LAS GLOSAS DEBEN SER MOTIVADAS."
-        r = _neutralizar_clausulas_sin_respaldo(txt, "COMPENSAR", "", sin_fecha=True)
+        r = _neutralizar_clausulas_sin_respaldo(txt, "SUMIMEDICAL", "", sin_fecha=True)
         assert "EL CONTRATO SUSCRITO ENTRE LAS PARTES DISPONE" in r
         assert "VIGENTE" not in r
         assert "EL CONTRATO VIGENTE ENTRE LAS PARTES" in _neutralizar_clausulas_sin_respaldo(
-            txt, "COMPENSAR", ""
+            txt, "SUMIMEDICAL", ""
         )
 
     @pytest.mark.parametrize("sin_fecha", [False, True])
@@ -224,12 +228,12 @@ class TestLaRedDelVencidoConElTextoFijo:
 #  El motor completo, con la IA simulada
 # ═══════════════════════════════════════════════════════════════════════
 
-TA_COMPENSAR = (
+TA_SUMIMEDICAL = (
     "TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 883101 - RESONANCIA "
     "MAGNETICA DE CEREBRO - Valor objetado: $ 1.234.500"
 )
 ESCRITO_LIMPIO = (
-    "ESE HUS NO ACEPTA LA GLOSA TA0801 POR CONCEPTO DE TARIFAS, INTERPUESTA POR COMPENSAR, POR "
+    "ESE HUS NO ACEPTA LA GLOSA TA0801 POR CONCEPTO DE TARIFAS, INTERPUESTA POR SUMIMEDICAL, POR "
     "VALOR OBJETADO DE $ 1.234.500, DADO QUE LA ENTIDAD NO PRECISA LA LIQUIDACIÓN CON QUE "
     "CALCULA SU OBJECIÓN NI EL VALOR QUE RECONOCE. DE CONFORMIDAD CON LA RESOLUCIÓN 2284 DE "
     "2023, LAS GLOSAS DEBEN SER PRECISAS. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA "
@@ -253,7 +257,7 @@ class _SinExpediente:
         return {}
 
 
-async def _analizar(monkeypatch, glosa, escritos, eps="COMPENSAR", fecha=None, etapa=None):
+async def _analizar(monkeypatch, glosa, escritos, eps="SUMIMEDICAL", fecha=None, etapa=None):
     """El motor completo; la IA contesta `escritos` en orden (el último se repite)."""
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
@@ -299,10 +303,10 @@ def _papel(res) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _compensar_sin_fecha():
-    ficha = get_contrato("COMPENSAR", None)
+def _sumimedical_sin_fecha():
+    ficha = get_contrato("SUMIMEDICAL", None)
     assert ficha.get("_vigencia_vencida") and ficha.get("_tarifa_indeterminada"), (
-        "COMPENSAR ya no da la ficha sin fecha; estas pruebas necesitan otro pagador"
+        "SUMIMEDICAL ya no da la ficha sin fecha; estas pruebas necesitan otro pagador"
     )
 
 
@@ -317,7 +321,7 @@ LO_QUE_LA_RED_CAMBIA = {
 @pytest.mark.asyncio
 @pytest.mark.parametrize("caso", list(LO_QUE_LA_RED_CAMBIA))
 async def test_r1_la_red_no_deja_no_listo_lo_que_la_ia_no_escribio(monkeypatch, caso):
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [_con(LO_QUE_LA_RED_CAMBIA[caso])])
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [_con(LO_QUE_LA_RED_CAMBIA[caso])])
     assert len(llamadas) == 1
     assert MOTIVO not in (res.motivos_bloqueo or [])
     papel = _papel(res)
@@ -329,7 +333,7 @@ async def test_r1_la_red_no_deja_no_listo_lo_que_la_ia_no_escribio(monkeypatch, 
 async def test_r1_control_con_la_fecha_la_red_pone_vigente(monkeypatch):
     res, _ = await _analizar(
         monkeypatch,
-        TA_COMPENSAR,
+        TA_SUMIMEDICAL,
         [_con(LO_QUE_LA_RED_CAMBIA["contrato_inventado"])],
         fecha=date(2025, 6, 1),
     )
@@ -346,7 +350,7 @@ async def test_r1_si_la_ia_afirma_el_contrato_inventado_si_hay_freno(monkeypatch
     """Control: si la IA misma afirma («FACTURÓ CONFORME AL CONTRATO 7788-2025»), la
     decisión aplica aunque la red cambie el número."""
     escrito = _con("EL HOSPITAL FACTURÓ CONFORME AL CONTRATO 7788-2025.")
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [escrito])
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [escrito])
     assert len(llamadas) == 2
     assert MOTIVO in (res.motivos_bloqueo or [])
 
@@ -354,9 +358,9 @@ async def test_r1_si_la_ia_afirma_el_contrato_inventado_si_hay_freno(monkeypatch
 @pytest.mark.asyncio
 async def test_r3_no_supera_la_tarifa_pactada_pide_segundo_intento(monkeypatch):
     escrito = _con(
-        "EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 % DEL CONTRATO CSS009-2024."
+        "EL VALOR FACTURADO NO SUPERA LA TARIFA PACTADA DE SOAT -15 % DEL CONTRATO FPS23-050."
     )
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [escrito])
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [escrito])
     assert len(llamadas) == 2, "no hubo segundo intento"
     assert res.bloqueado_para_radicar
     assert MOTIVO in (res.motivos_bloqueo or [])
@@ -364,8 +368,8 @@ async def test_r3_no_supera_la_tarifa_pactada_pide_segundo_intento(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_r3_si_corrige_en_el_segundo_intento_queda_listo(monkeypatch):
-    escrito = _con("SIN EMBARGO EL CONTRATO CSS009-2024 SE ENCUENTRA VIGENTE.")
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [escrito, ESCRITO_LIMPIO])
+    escrito = _con("SIN EMBARGO EL CONTRATO FPS23-050 SE ENCUENTRA VIGENTE.")
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [escrito, ESCRITO_LIMPIO])
     assert len(llamadas) == 2
     assert MOTIVO not in (res.motivos_bloqueo or [])
 
@@ -373,7 +377,7 @@ async def test_r3_si_corrige_en_el_segundo_intento_queda_listo(monkeypatch):
 @pytest.mark.asyncio
 async def test_r4_lo_que_se_le_exige_a_la_entidad_no_frena(monkeypatch):
     escrito = _con("LA ENTIDAD DEBE PRECISAR CUÁL ES LA TARIFA PACTADA QUE ESTIMA VULNERADA.")
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [escrito])
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [escrito])
     assert len(llamadas) == 1
     assert MOTIVO not in (res.motivos_bloqueo or [])
 
@@ -386,7 +390,7 @@ async def test_el_segundo_intento_no_pide_el_contrato_sin_la_fecha(monkeypatch):
     """El segundo intento de «la tarifa que se ajusta sin una cifra» le pedía a la IA
     «Di qué contrato o tarifa rige». Sin la fecha eso es justo lo que la decisión
     frena: ahora le dice que no lo diga."""
-    res, llamadas = await _analizar(monkeypatch, TA_COMPENSAR, [AJUSTA_SIN_CIFRA])
+    res, llamadas = await _analizar(monkeypatch, TA_SUMIMEDICAL, [AJUSTA_SIN_CIFRA])
     assert len(llamadas) == 2
     assert "Di qué contrato o tarifa rige" not in llamadas[1]
     assert "Falta la fecha del servicio: no digas qué contrato ni qué tarifa rige" in llamadas[1]
@@ -396,7 +400,7 @@ async def test_el_segundo_intento_no_pide_el_contrato_sin_la_fecha(monkeypatch):
 async def test_el_segundo_intento_con_la_fecha_sigue_igual(monkeypatch):
     """Control: con la fecha del servicio el segundo intento dice lo de siempre."""
     _, llamadas = await _analizar(
-        monkeypatch, TA_COMPENSAR, [AJUSTA_SIN_CIFRA], fecha=date(2025, 6, 1)
+        monkeypatch, TA_SUMIMEDICAL, [AJUSTA_SIN_CIFRA], fecha=date(2025, 6, 1)
     )
     assert len(llamadas) == 2
     assert "Di qué contrato o tarifa rige, sin cifras" in llamadas[1]
@@ -422,9 +426,9 @@ async def test_r2_el_texto_fijo_del_dispensario_sin_fecha_no_cambia(monkeypatch)
 @pytest.mark.asyncio
 async def test_el_parrafo_del_motor_sin_fecha_no_frena(monkeypatch):
     """Control (R5 queda como pregunta): el párrafo de tarifa que pega el motor sin la
-    fecha («EL CONTRATO CSS009-2024 NO SE ENCUENTRA VIGENTE…») no es un escrito de la
+    fecha («EL CONTRATO FPS23-050 NO SE ENCUENTRA VIGENTE…») no es un escrito de la
     IA que afirme el contrato, y no deja NO LISTO."""
-    glosa = TA_COMPENSAR.replace(
+    glosa = TA_SUMIMEDICAL.replace(
         "EL VALOR FACTURADO SUPERA LA TARIFA PACTADA",
         "EL VALOR FACTURADO SUPERA EL TOPE PACTADO EN EL CONTRATO",
     )
