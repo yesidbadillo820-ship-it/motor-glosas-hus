@@ -46,8 +46,12 @@ A la pregunta de P-267 («¿Qué hago con ellas?»), escogió «Ocultar las 168
   - la copia que mientras tanto se radicó, se cerró o quedó enlazada;
   - el concepto cuya glosa del libro se cerró.
 - **Pruebas:** 19 nuevas, con la factura inventada del contador y otra más. Las 10 del
-  contador siguen pasando, y la que comprueba que su archivo de reglas no escribe
-  también. El arreglo va en otro archivo.
+  contador siguen pasando, también la que comprueba que su archivo de reglas no escribe
+  nada: lo que escribe va en otro archivo.
+- **Batería completa VERDE** sobre `50623e81` (todo el código de este cambio): 34.396
+  pasaron y 59 se saltaron, en 16 min 36 s. Las comprobaciones de GitHub fallaron en
+  segundos porque la cuenta no tiene minutos de Actions («recent account payments have
+  failed»), como en los PR anteriores: no es de este cambio.
 - **La batería del #1312** (lo de la FAMISANAR 576192, fusionado hoy a las 07:56) había
   salido VERDE sobre `b5d77897` el 28-11 a las 21:40: 34.359 pasaron y 59 se saltaron,
   en 17 min 3 s. La descripción del PR quedó diciendo «todavía está corriendo», y el
