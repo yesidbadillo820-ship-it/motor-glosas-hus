@@ -66,9 +66,11 @@ el arreglo del registro partido del TXT).
   con `salud_total`.
 - `app/services/bandeja_glosas.py`: el canal de la ventana dice `salud_total` y cómo se
   contesta.
-- `static/v2/v2-bandeja.js`: `pasosDeSaludTotal`, `prenderSaludTotal`,
-  `lineaDeLaFactura`, `resumenDeSaludTotal`.
+- `static/v2/v2-bandeja.js`: la sección del archivo en «Marcar radicada»
+  (`pasosDelArchivo`, `prenderElArchivo`, `lineaDeLaFactura`, `resumenDelArchivo`). El
+  mismo día quedó compartida con SANITAS: ver
+  `bitacora/2026-11-30_1122_sanitas-desde-la-bandeja-el-excel-se-llena-con-lo-contestado.md`.
 - Pruebas nuevas: `tests/test_services/test_salud_total_desde_la_bandeja.py` (20) y
-  `tests/test_frontend/test_salud_total_en_marcar_radicada.py` (4).
+  `tests/test_frontend/test_salud_total_en_marcar_radicada.py`.
 - `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` (nuevo); `docs/DECISIONES_DEL_AUDITOR.md`:
   PN-90 y P-273.

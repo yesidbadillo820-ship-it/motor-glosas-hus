@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import (
     ArchivoDeSaludTotalOut,
+    ExcelDeSanitasOut,
     GlosaExpedienteOut,
     GlosaHistorialItem,
     PedidoAlRobotOut,
@@ -4706,6 +4707,64 @@ async def archivo_de_salud_total(
         "nombre": nombre,
         "registros": len(salida["respuestas"]),
         "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "facturas": salida["facturas"],
+        "avisos": salida["avisos"],
+    }
+
+
+@router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)
+async def excel_de_sanitas(
+    glosa_id: int,
+    excel: UploadFile = File(...),
+    descargar: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El Excel de SANITAS lleno con lo contestado en la Bandeja (PN-91).
+
+    Yesid, 30-11-2026: «este mismo sistema se podria implementar con sanitas que es por
+    correo y toca reponder el excel que ellos envian». Recibe el 900006037.xlsx que mandó
+    SANITAS y llena solo ACEPTA, NO_ACEPTA y OBSERVACIONES_RESPUESTA_GLOSA, como el
+    respondido de la HUS557819. Sin `descargar`, dice qué llenaría y qué falta; con él,
+    baja el Excel lleno. No escribe nada en la base. La lógica vive en
+    `app/services/sanitas_desde_la_bandeja.py`."""
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import sanitas_desde_la_bandeja as sn
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not sn.es_de_sanitas(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de SANITAS.")
+    contenido = await excel.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+    if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+        raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es el Excel de SANITAS.")
+    try:
+        salida = sn.armar(db, contenido, usuario=current_user)
+    except sn.ExcelMalo as e:
+        raise HTTPException(400, str(e))
+    if descargar:
+        if salida["excel"] is None:
+            raise HTTPException(
+                409,
+                "El Excel no se llenó: hay renglones sin una respuesta segura. Mire en "
+                "«Revisar» cuáles faltan.",
+            )
+        return Response(
+            content=salida["excel"],
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{sn.NOMBRE_DEL_EXCEL}"',
+                "X-Registros": str(salida["llenados"]),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Registros",
+            },
+        )
+    numero = st.numero_de_factura(glosa.factura)
+    return {
+        "nombre": sn.NOMBRE_DEL_EXCEL,
+        "registros": salida["llenados"] if salida["excel"] is not None else 0,
+        "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "renglones": salida["renglones"],
+        "llenados": salida["llenados"],
+        "ya_traian_respuesta": salida["ya_traian_respuesta"],
         "facturas": salida["facturas"],
         "avisos": salida["avisos"],
     }

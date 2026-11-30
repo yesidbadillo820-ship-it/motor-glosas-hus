@@ -821,6 +821,9 @@ class CanalDeLaVentanaOut(BaseModel):
     # 30-11-2026 (PN-90): SALUD TOTAL se contesta con el archivo RTAGLOSA, que la
     # ventana arma con lo contestado en la Bandeja (`salud_total_desde_la_bandeja`).
     salud_total: bool = False
+    # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel (900006037.xlsx) con lo
+    # contestado en la Bandeja (`sanitas_desde_la_bandeja`).
+    sanitas: bool = False
 
 
 class ProblemaDelRegistroOut(BaseModel):
@@ -863,6 +866,38 @@ class FacturaDelArchivoOut(BaseModel):
     problemas: list[ProblemaDelRegistroOut] = []
     cuantos_problemas: int = 0
     grupos: list[GrupoDelArchivoOut] = []
+
+
+class FacturaDelExcelDeSanitasOut(BaseModel):
+    """Una factura del Excel de SANITAS y lo que el motor le pone (PN-91)."""
+
+    factura: str
+    numero: str
+    glosa_id: Optional[int] = None
+    registros: int = 0
+    valor: float = 0.0
+    de_la_bandeja: int = 0
+    ya_traian_respuesta: int = 0
+    aceptado: float = 0.0
+    completa: bool = False
+    incluida: bool = False
+    problemas: list[ProblemaDelRegistroOut] = []
+    cuantos_problemas: int = 0
+    grupos: list[GrupoDelArchivoOut] = []
+
+
+class ExcelDeSanitasOut(BaseModel):
+    """Lo que la ventana de «Marcar radicada» muestra antes de bajar el Excel de SANITAS
+    lleno (PN-91)."""
+
+    nombre: str
+    registros: int = 0
+    trae_esta_factura: bool = False
+    renglones: int = 0
+    llenados: int = 0
+    ya_traian_respuesta: int = 0
+    facturas: list[FacturaDelExcelDeSanitasOut] = []
+    avisos: list[str] = []
 
 
 class ArchivoDeSaludTotalOut(BaseModel):

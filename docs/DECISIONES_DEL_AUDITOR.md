@@ -7605,6 +7605,44 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
   `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
   `bitacora/2026-11-30_1050_salud-total-desde-la-bandeja-el-archivo-sale-de-lo-contestad.md`)*
+- **PN-91 · SANITAS se contesta desde la Bandeja: su Excel se llena con lo
+  contestado.** Yesid, el 30-11-2026, después de ver lo de Salud Total (PN-90): «este
+  mismo sistema se podria implementar con sanitas que es por correo y toca reponder el
+  excel que ellos envian voy a pasarle un excel de ejemplo». Ese día escogió:
+  - a «En el Excel de SANITAS (900006037.xlsx), ¿qué va en las columnas ACEPTA y
+    NO_ACEPTA?»: «Le paso uno respondido (Recomendado)». La opción decía: «Usted me
+    pasa un 900006037.xlsx de SANITAS que ya se haya respondido y enviado […], y el
+    motor lo llena exactamente igual». Mandó el de la HUS557819: 70 renglones, todos
+    SO3601, por $ 6.710.046. Ahí ACEPTA va en 0 y NO_ACEPTA lleva lo glosado de cada
+    renglón, los dos como número, aunque SANITAS manda el valor glosado como texto;
+  - a «En el Excel de SANITAS, ¿qué va en la columna OBSERVACIONES_RESPUESTA_GLOSA?»:
+    «El escrito entero (Recomendado)». La opción decía: «El escrito completo de la
+    Bandeja, en texto, el mismo del PDF». En el respondido es el mismo escrito, en un
+    solo renglón (587 letras), en los 70.
+  - → *Sin preguntar:* la ventana de «Marcar radicada» de una glosa de SANITAS recibe
+    el Excel que mandó SANITAS y lo devuelve lleno
+    (`docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md`, sección SANITAS):
+    - solo se llenan ACEPTA (lo aceptado), NO_ACEPTA (lo glosado menos lo aceptado) y
+      OBSERVACIONES_RESPUESTA_GLOSA (el escrito entero del grupo);
+    - cada renglón toma la respuesta de su grupo en la Bandeja con el mismo cruce de
+      Salud Total: el código de glosa y la observación de SANITAS, que llega sin
+      espacios;
+    - con el respondido de la HUS557819 en blanco y un libro simulado, el motor lo
+      devolvió igual: 0 celdas distintas, ni en valor ni en tipo.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - el Excel no se llena a medias: si un renglón no tiene una respuesta segura, no
+      se llena ninguno y la ventana dice cuál falta. Esto vale también si el Excel trae
+      varias facturas y una sola está incompleta;
+    - lo que ya esté escrito en esas tres columnas no se toca;
+    - un renglón en $ 0 sin grupo en el libro queda sin respuesta. A SANITAS no se le
+      pone la respuesta de siempre de Salud Total;
+    - el archivo sale con el mismo nombre con que llegó (`900006037.xlsx`);
+    - por ahora el Excel se baja de la ventana y se adjunta a mano al correo. Que el
+      correo del motor lo lleve adjunto va después.
+
+  *(30-11-2026 · chat de ese día · `app/services/sanitas_desde_la_bandeja.py` ·
+  `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
+  `bitacora/2026-11-30_1050_salud-total-desde-la-bandeja-el-archivo-sale-de-lo-contestad.md`)*
 
 ### Ya no se hace (cambiado después)
 

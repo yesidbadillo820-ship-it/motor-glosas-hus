@@ -56,6 +56,37 @@ por fuera sin decirlo, la factura entera no va.
 respuesta de siempre de la pantalla de Salud Total, por familia de código (lo propuso
 Claude, PN-90).
 
+## SANITAS: su Excel, lleno con lo de la Bandeja (PN-91)
+
+SANITAS se contesta por correo, respondiendo el Excel que ella manda
+(`900006037.xlsx`, hoja «Glosa», 66 columnas). Lo pidió Yesid el 30-11-2026: «este mismo
+sistema se podria implementar con sanitas que es por correo y toca reponder el excel que
+ellos envian».
+
+1. Se contesta la factura en la Bandeja, como cualquier otra.
+2. En «Marcar radicada» de esa glosa aparece **«El Excel para SANITAS»**. Se sube el
+   Excel que mandó SANITAS.
+3. **«🔎 Revisar qué va»** dice, factura por factura, si se llena y, si no, cuál renglón
+   falta y por qué.
+4. **«⬇ Descargar el archivo»** baja el mismo Excel, con el mismo nombre, con tres
+   columnas llenas:
+
+| Columna | Qué lleva |
+|---|---|
+| ACEPTA | Lo aceptado del renglón, como número: 0 si no se acepta. |
+| NO_ACEPTA | Lo glosado del renglón menos lo aceptado, como número. |
+| OBSERVACIONES_RESPUESTA_GLOSA | El escrito entero del grupo, en un solo renglón: el mismo del PDF. |
+
+5. Se adjunta al correo de la respuesta a SANITAS. En la misma ventana se dejan el GI y
+   la evidencia del envío.
+
+Así venía el que Yesid mandó respondido (HUS557819, 70 renglones). Con ese Excel en
+blanco y un libro simulado, el motor lo devolvió igual: 0 celdas distintas.
+
+**Lo que no se toca:** ningún renglón, ningún valor y nada de lo que ya esté escrito en
+esas tres columnas. **Lo que no se adivina:** si un renglón no tiene una respuesta
+segura, el Excel no se llena, ni siquiera en parte, y la ventana dice cuál falta.
+
 ## Lo que falta
 
 - **El robot** que lo sube solo a `RESPUESTA_GLOSA`, comprueba que quedó y arma la
@@ -64,13 +95,19 @@ Claude, PN-90).
 - **P-273**: qué significa el número del final del nombre (`_1`). La pantalla de Salud
   Total pone `_1` a la extemporánea o de fondo, `_2` a la ratificada y `_3` a lo demás,
   y dos archivos del mismo día se llaman igual.
+- **SANITAS:** que el correo que envía el motor lleve el Excel lleno adjunto. Hoy se
+  baja y se adjunta a mano.
 
 ## El código
 
 - `app/services/salud_total_desde_la_bandeja.py`: la versión corta, el cruce de cada
   registro con su grupo y el archivo.
-- `POST /glosas/{id}/salud-total/archivo` (`app/api/routers/glosas.py`): revisa o, con
-  `?descargar=1`, baja el archivo. No escribe nada en la base.
-- La ventana: `pasosDeSaludTotal` y `prenderSaludTotal` en `static/v2/v2-bandeja.js`.
-- Pruebas: `tests/test_services/test_salud_total_desde_la_bandeja.py` y
+- `app/services/sanitas_desde_la_bandeja.py`: el Excel de SANITAS, con el mismo cruce.
+- `POST /glosas/{id}/salud-total/archivo` y `POST /glosas/{id}/sanitas/excel`
+  (`app/api/routers/glosas.py`): revisan o, con `?descargar=1`, bajan el archivo. No
+  escriben nada en la base.
+- La ventana: `ARCHIVO_DE_LA_ENTIDAD`, `pasosDelArchivo` y `prenderElArchivo` en
+  `static/v2/v2-bandeja.js`, los mismos para las dos entidades.
+- Pruebas: `tests/test_services/test_salud_total_desde_la_bandeja.py`,
+  `tests/test_services/test_sanitas_desde_la_bandeja.py` y
   `tests/test_frontend/test_salud_total_en_marcar_radicada.py`.

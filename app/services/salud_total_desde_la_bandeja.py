@@ -288,13 +288,16 @@ def _observacion(texto: Any, codigo: str = "") -> str:
 
 
 def _parecidas(a: str, b: str) -> bool:
-    """La misma observación, aunque una venga cortada (el DGH corta las largas)."""
+    """La misma observación, aunque una venga cortada (el DGH corta las largas), sin
+    espacios (SANITAS los quita: «SEOBJETAGLUCOSA…») o con el servicio delante (el libro
+    de SANITAS: «<servicio>: <observación>»)."""
+    a, b = (a or "").replace(" ", ""), (b or "").replace(" ", "")
     if not a or not b:
         return False
     if a == b:
         return True
     corta, larga = sorted((a, b), key=len)
-    return len(corta) >= 20 and larga.startswith(corta)
+    return len(corta) >= 20 and corta in larga
 
 
 def _servicio(texto: Any) -> str:
@@ -323,18 +326,20 @@ class Renglon:
     codigo_respuesta: str
     corta: str
     motivo: str = ""
+    # El escrito entero, en un renglón: lo que va en el Excel de SANITAS (PN-91).
+    entero: str = ""
 
     @property
     def contestado(self) -> bool:
         return bool(self.corta and self.codigo_respuesta and not self.motivo)
 
-    def respuesta(self) -> tuple:
+    def respuesta(self, texto: str = "corta") -> tuple:
         acepta = (
             "TODO"
             if self.valor and self.aceptado >= self.valor - 0.5
             else ("NADA" if self.aceptado <= 0.5 else "PARTE")
         )
-        return (self.codigo_respuesta, acepta, self.corta)
+        return (self.codigo_respuesta, acepta, self.entero if texto == "entero" else self.corta)
 
 
 @dataclass
@@ -418,6 +423,7 @@ def renglones_de_la_bandeja(db: Any, libro: Any) -> list[Renglon]:
                 codigo_respuesta=str(r.get("codigo_respuesta") or ""),
                 corta=cortas.get(clave, "") if html else "",
                 motivo=str(r.get("motivo") or ""),
+                entero=_el_escrito(html) if html else "",
             )
         )
     return renglones
@@ -449,25 +455,33 @@ def _los_del_registro(fila: dict, renglones: list[Renglon]) -> list[Renglon]:
     return parecidos or del_codigo
 
 
-def _uno_solo(registro: Registro, candidatos: list[Renglon]) -> Optional[list[Renglon]]:
+def _uno_solo(
+    registro: Registro, candidatos: list[Renglon], texto: str = "corta"
+) -> Optional[list[Renglon]]:
     """Los renglones que dan la respuesta del registro, si se sabe cuáles."""
-    if len({r.respuesta() for r in candidatos}) == 1:
+    if len({r.respuesta(texto) for r in candidatos}) == 1:
         return candidatos
     for criterio in (
         lambda r: abs(r.valor - registro.valor) <= 0.5,
         lambda r: r.servicio and r.servicio == _servicio(registro.fila.get("NombreServicio")),
     ):
         filtrados = [r for r in candidatos if criterio(r)]
-        if filtrados and len({r.respuesta() for r in filtrados}) == 1:
+        if filtrados and len({r.respuesta(texto) for r in filtrados}) == 1:
             return filtrados
     return None
 
 
-def responder(registro: Registro, renglones: list[Renglon]) -> Registro:
-    """Le pone a un registro la respuesta de su grupo en la Bandeja, o el motivo."""
+def responder(
+    registro: Registro, renglones: list[Renglon], *, texto: str = "corta", plantilla: bool = True
+) -> Registro:
+    """Le pone a un registro la respuesta de su grupo en la Bandeja, o el motivo.
+
+    `texto`: «corta» (Salud Total, 500 letras) o «entero» (SANITAS, PN-91).
+    `plantilla`: el registro en $ 0 sin renglón en el libro va con la respuesta de
+    siempre de Salud Total; si no, queda sin respuesta."""
     candidatos = _los_del_registro(registro.fila, renglones)
     if not candidatos:
-        if registro.valor <= 0.5:
+        if registro.valor <= 0.5 and plantilla:
             return _con_la_plantilla(registro)
         registro.origen = SIN_RESPUESTA
         registro.motivo = (
@@ -481,7 +495,7 @@ def responder(registro: Registro, renglones: list[Renglon]) -> Registro:
         registro.motivo = sin_contestar[0].motivo or "no tiene respuesta en la Bandeja"
         registro.conceptos = [r.concepto_id for r in sin_contestar if r.concepto_id]
         return registro
-    elegidos = _uno_solo(registro, candidatos)
+    elegidos = _uno_solo(registro, candidatos, texto)
     if elegidos is None:
         registro.origen = SIN_DECIDIR
         registro.motivo = (
@@ -490,7 +504,7 @@ def responder(registro: Registro, renglones: list[Renglon]) -> Registro:
         )
         registro.conceptos = [r.concepto_id for r in candidatos if r.concepto_id]
         return registro
-    codigo_re, acepta, corta = elegidos[0].respuesta()
+    codigo_re, acepta, escrito = elegidos[0].respuesta(texto)
     if acepta == "PARTE":
         unico = [r for r in elegidos if abs(r.valor - registro.valor) <= 0.5]
         if len(unico) != 1:
@@ -506,7 +520,7 @@ def responder(registro: Registro, renglones: list[Renglon]) -> Registro:
         registro.aceptado = registro.valor if acepta == "TODO" else 0.0
     registro.origen = DE_LA_BANDEJA
     registro.codigo_respuesta = codigo_re
-    registro.observacion = corta
+    registro.observacion = escrito
     registro.conceptos = [r.concepto_id for r in elegidos if r.concepto_id]
     registro.grupo = elegidos[0].codigo
     return registro
@@ -537,9 +551,11 @@ def es_de_salud_total(eps: Any) -> bool:
     return portal_de(str(eps or "")) == "SALUD_TOTAL"
 
 
-def glosa_del_libro(db: Any, numero: str) -> Optional[Any]:
-    """La glosa del libro de esa factura de Salud Total: la que tiene sus renglones, no
-    está oculta y, si hay varias, la que todavía no se radica; si no, la más nueva."""
+def glosa_del_libro(db: Any, numero: str, de_la_entidad=None) -> Optional[Any]:
+    """La glosa del libro de esa factura de la entidad (Salud Total, o la que diga
+    `de_la_entidad`): la que tiene sus renglones, no está oculta y, si hay varias, la que
+    todavía no se radica; si no, la más nueva."""
+    de_la_entidad = de_la_entidad or es_de_salud_total
     from app.models.db import ConceptoGlosaRecord, GlosaRecord
     from app.services.radicacion_eps import esta_radicada_ante_la_entidad
 
@@ -550,7 +566,7 @@ def glosa_del_libro(db: Any, numero: str) -> Optional[Any]:
         .order_by(GlosaRecord.id.desc())
         .all()
         if numero_de_factura(g.factura) == numero
-        and es_de_salud_total(g.eps)
+        and de_la_entidad(g.eps)
         and not getattr(g, "responde_concepto_id", None)
         and (g.estado or "") != "DUPLICADA_OCULTA"
     ]

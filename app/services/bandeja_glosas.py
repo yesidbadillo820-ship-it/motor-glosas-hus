@@ -239,6 +239,7 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
     # lo puedan hacer desde la bandeja». La ventana arma el archivo RTAGLOSA con lo
     # contestado en la Bandeja (`salud_total_desde_la_bandeja`).
     from app.services.salud_total_desde_la_bandeja import es_de_salud_total
+    from app.services.sanitas_desde_la_bandeja import es_de_sanitas
 
     salud_total = es_de_salud_total(glosa.eps)
     if salud_total and not robot:
@@ -257,6 +258,8 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
         "texto": texto,
         "robot": robot,
         "salud_total": salud_total,
+        # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel con lo de la Bandeja.
+        "sanitas": es_de_sanitas(glosa.eps),
     }
 
 
