@@ -4494,8 +4494,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - *Lo propuso Claude:* quién cuenta como aseguradora es la misma lista de DS-13:
     compañías de seguros y ARL, y no el Dispensario, Sanidad, la Policía ni el
     Magisterio. Una EPS cuyo nombre lleva una palabra de la lista («EPS
-    SURAMERICANA», «SALUD BOLIVAR EPS») sigue siendo EPS. Si las ARL cuentan
-    sigue abierto en P-73.
+    SURAMERICANA», «SALUD BOLIVAR EPS») sigue siendo EPS. Lo mismo una Empresa
+    Solidaria de Salud: «ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS»
+    lleva SOLIDARIA, y salió entre las aseguradoras en la lista de la base del PC
+    del 30-11 (arreglado el mismo día). Si las ARL cuentan sigue abierto en P-73.
   - *Cómo quedó (lo construyó Claude, 30-11):* una sola regla,
     `es_aseguradora_o_arl` (`app/services/glosa_service.py`), en seis lugares:
     «Analizar», la importación del libro de recepción, el texto fijo en lote, el
