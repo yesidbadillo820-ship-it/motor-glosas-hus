@@ -71,16 +71,14 @@ Lo de esta semana, con su fuente:
 - El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
   quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
 
-**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+**Hecho el 30-11, ya fusionado (#1313) y corrido en el PC**
 - P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
   también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
-  (`tools/copias_de_la_caja_de_conceptos.py`).
+  (`tools/copias_de_la_caja_de_conceptos.py`). En el PC dejaron de contarse aparte 168
+  copias ($ 158.955.515) de 84 conceptos, y quedan a la vista 56 ($ 107.453.236).
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- En el PC, cuando se fusione el PR de P-267 (sesión normal):
-  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
-  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 

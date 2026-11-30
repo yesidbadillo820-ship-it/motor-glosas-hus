@@ -56,10 +56,37 @@ A la pregunta de P-267 («¿Qué hago con ellas?»), escogió «Ocultar las 168
   salido VERDE sobre `b5d77897` el 28-11 a las 21:40: 34.359 pasaron y 59 se saltaron,
   en 17 min 3 s. La descripción del PR quedó diciendo «todavía está corriendo», y el
   resultado no estaba anotado en ninguna bitácora.
+- **En el PC, el mismo día.** Yesid fusionó el #1313 a las 09:09 y corrió la herramienta
+  en sesión normal. Las cifras son las que imprimió la herramienta:
+  - **Piloto (09:11).** Ocultó la GL-9528 ($ 391.700), del concepto 114864 (SO0301) de
+    la glosa del libro GL-5834, factura HUS0000412949. Su respuesta pasó al concepto.
+    Las copias a la vista bajaron de 224 ($ 266.408.751, en 29 facturas) a 223
+    ($ 266.017.051, en 28). Las 168 «Se oculta» tenían su concepto claro, de 84
+    conceptos: ninguna quedó por fuera por tener dos conceptos así.
+  - **Arreglar (09:16).** Ocultó las otras 167 ($ 158.563.815), de 83 conceptos, y a 65
+    de esos conceptos les pasó su respuesta.
+  - **En total:** 168 copias ($ 158.955.515) de 84 conceptos dejaron de contarse
+    aparte, y 66 respuestas pasaron a su concepto.
+  - **Quedan a la vista 56 ($ 107.453.236) en 15 facturas**, como decidió Yesid:
+    - 42 gemelas ($ 44.498.310);
+    - 5 sin un concepto de su valor ($ 55.986.100);
+    - 1 de la otra vuelta ($ 0);
+    - 5 sin un concepto de su código ($ 0);
+    - 3 con la glosa del libro cerrada ($ 6.968.826).
+  - Las listas en Excel quedaron en Documentos:
+    `COPIAS_DE_LA_CAJA_DE_CONCEPTOS_30112026_0911.xlsx` (antes del piloto) y
+    `…_0916.xlsx` (antes de arreglar).
+  - En el chat no quedó dicho cómo se vio el piloto en la pantalla (el ✓ del concepto y
+    la copia fuera de la Bandeja). Lo comprobado son las cifras de la herramienta.
 
 #### PENDIENTE
-- **Correr el piloto en el PC**, cuando se fusione este PR (ver LO QUE SIGUE), y mirar
-  la factura que dice. Si está bien, `--arreglar`.
+- **Mirar en la pantalla una factura arreglada**, por ejemplo la HUS0000412949: el
+  concepto SO0301 debe salir con su ✓ en «Analizar glosa», y la factura una sola vez en
+  la Bandeja. Si algo se ve mal, `--deshacer` lo devuelve todo.
+- **Las 56 que quedan siguen contando aparte.** Las que más pesan son las 5 sin un
+  concepto de su valor ($ 55.986.100): el motor solo las ocultaría si se vuelve a
+  analizar con el mismo texto. *Lo propuso Claude:* que Cartera las mire a mano en la
+  lista de Excel (columna «QUE LE PASA»). Lo decide Yesid.
 - **Lo confirma Yesid (PN-89, lo propuso Claude):**
   - que la copia que podría ser de dos conceptos se quede a la vista;
   - cómo escoge el piloto;
@@ -70,22 +97,10 @@ A la pregunta de P-267 («¿Qué hago con ellas?»), escogió «Ocultar las 168
   `GLOSAS_CORREO_CLAVE=`**. Los dos los hace Yesid: aquí las claves no se leen.
 
 #### LO QUE SIGUE
-- Yesid revisa y fusiona el PR de `opencode/p267-ocultar-copias`. Después, en el PC
-  (PowerShell, sesión normal, sin administrador, sin bots corriendo):
-
-  ```
-  cd C:\motor-glosas\repo
-  tools\autodeploy_motor_local.cmd YA
-  venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto
-  ```
-
-  Se mira en la pantalla la factura que dice el piloto. Si está bien:
-
-  ```
-  venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --arreglar
-  ```
-
-  Si algo sale mal: el mismo comando con `--deshacer`.
+- De P-267 no queda nada por correr en el PC: el #1313 se fusionó y el piloto y el
+  arreglo ya se hicieron (arriba). Si algo se ve mal en la pantalla:
+  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --deshacer`, desde
+  `C:\motor-glosas\repo`, en sesión normal.
 
 #### CHANGELOG
 - `app/services/copias_de_la_caja_de_conceptos.py` (sigue solo leyendo):
