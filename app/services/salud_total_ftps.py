@@ -494,7 +494,7 @@ def subir(
             except Exception:  # noqa: BLE001 — adorno: la sesión ya terminó su trabajo
                 try:
                     ftp.close()
-                except Exception:  # noqa: BLE001 — adorno: idem
+                except Exception:  # noqa: BLE001 — adorno: la conexión ya se perdió; no hay más que cerrar
                     pass
 
 
@@ -513,7 +513,7 @@ def _letra(tamano: int, mono: bool = False):
         try:
             return ImageFont.truetype(nombre, tamano)
         except OSError:
-            continue
+            continue  # adorno: esa letra no está en este PC; se prueba la siguiente
     try:
         return ImageFont.load_default(size=tamano)
     except TypeError:  # Pillow viejo: la letra de siempre, sin tamaño
