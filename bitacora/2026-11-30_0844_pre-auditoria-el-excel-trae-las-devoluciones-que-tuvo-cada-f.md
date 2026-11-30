@@ -39,24 +39,26 @@ tambien me salga los motivos de devolcion que tuvo su concepto».
   marcado: el «concepto» es la causa deducida, y van en dos columnas al final
   más la hoja aparte.
 
-**Lo que no cuadra (se le avisó a Yesid):** el export del 30-11 (07:55, de
-ELIAS CARVAJAL) trae 1.785 facturas, y el del 27-11 traía 3.269.
-- Faltan 1.495, y 1.491 de ellas son todas las que estaban en estado RADICADA.
-  Los demás estados están iguales. Ejemplos: HUS0000478668, HUS0000560378 y
-  HUS0000593145.
-- En el código no hay nada que las saque:
-  - la ruta del export no filtra;
-  - lo que cambió en la pre-auditoría desde el 27-11 fueron solo comentarios;
-  - el arranque solo borra la tabla si encuentra la versión vieja de la base, y
-    en ese caso se habrían ido todas.
-- Hay que mirarlo en la base del PC. Se le dio un comando de solo lectura.
+**Las 1.491 radicadas que faltaban en el Excel del 30-11: no se perdió nada.**
+- El export del 30-11 (07:55, de ELIAS CARVAJAL) traía 1.785 facturas, y el del
+  27-11 traía 3.269. Faltaban justo las que estaban en estado RADICADA.
+- Yesid corrió en el PC un comando de solo lectura sobre la base. La base tiene
+  3.287 facturas: 1.508 RADICADA, con su historial (1.749 eventos RADICADA).
+  Las de ejemplo (HUS0000478668, HUS0000560378, HUS0000593145) están ahí.
+- El motor sí las exportó. El subtítulo del RESUMEN de ese archivo dice
+  «3287 factura(s) en el consolidado · generado el 30/11/2026 07:55».
+- Después, a mano en Excel, se borraron 1.502 filas de FACTURAS: se filtró
+  RADICADA y se borraron las filas visibles.
+  - Las fórmulas se encogieron solas hasta la fila 1.789.
+  - Las 1.785 filas que quedaron siguieron ocultas por el filtro.
+- Por eso las cifras de ese archivo no son las del consolidado: el RESUMEN solo
+  cuenta lo que quedó. Para las cifras completas se exporta de nuevo.
 
 #### PENDIENTE
 
 - El caso real: cuando se fusione y el PC se actualice, exportar el Excel y
   mirar la HUS0000591400 en FACTURAS (columnas AB y AC) y en HISTORIAL DE
   DEVOLUCIONES.
-- La salida del comando de solo lectura sobre las RADICADA que faltan.
 - Siguen abiertos el P-270 (el Excel ordenado como lo saca el motor) y el P-271
   (la gestora con doble S en la base). Si se aprueba el P-270, el Excel ordenado
   debe llevar también las dos columnas nuevas y la hoja HISTORIAL DE
@@ -64,7 +66,7 @@ ELIAS CARVAJAL) trae 1.785 facturas, y el del 27-11 traía 3.269.
 
 #### LO QUE SIGUE
 
-- Con la salida del comando, decir qué pasó con las 1.491 radicadas.
+- Fusionar el PR cuando Yesid lo apruebe y mirar el caso real.
 
 #### CHANGELOG
 
