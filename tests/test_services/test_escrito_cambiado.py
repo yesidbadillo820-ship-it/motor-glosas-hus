@@ -355,3 +355,78 @@ class TestLasPiezas:
 
     def test_cuantos_escritos_sin_dictamen(self):
         assert cuantos_escritos(None) == 0
+
+
+# 30-11-2026 (HUS0000566818, SALUD TOTAL). Tres conceptos SO3601 (53 renglones)
+# siguieron NO LISTO después de «Corregir a mano»: el aviso «la IA escribió una
+# ubicación que el motor no halló» citaba una frase que el gestor ya había quitado, y
+# la pantalla decía «solo se quita volviendo a analizar», que borra lo escrito a mano.
+FRASE_UBICACION = (
+    "SEGUNDO, LA HISTORIA CLÍNICA Y LA EPICRISIS ESTÁN DISPONIBLES EN LOS ARCHIVOS "
+    "HEV_900006037_HUS566818.PDF Y EPI_900006037_HUS566818.PDF."
+)
+MARCA_CONFIRME = "CONFIRME ESTE DATO ANTES DE RADICAR"
+
+
+def _aviso_ubicacion(*, en_su_div: bool, sin_buscar: bool = False) -> str:
+    from app.services import ubicacion_soportes as U
+
+    aviso = U.aviso_de_ubicaciones([{"frase": FRASE_UBICACION}], sin_buscar=sin_buscar)
+    return gs._resaltar_avisos(aviso) if en_su_div else "\n\n" + aviso
+
+
+class TestElAvisoDeUnaUbicacionQueNoSeHallo:
+    @pytest.mark.parametrize("en_su_div", [False, True])
+    def test_si_el_gestor_quito_la_frase_el_aviso_sale_y_queda_listo(self, en_su_div):
+        antes = _dictamen(LIMPIO + " " + FRASE_UBICACION, _aviso_ubicacion(en_su_div=en_su_div))
+        nuevo, ok = cambiar_el_escrito(antes, LIMPIO, escapar=True)
+        assert ok
+        r = ec.revisar(_glosa(), nuevo, dictamen_anterior=antes)
+        assert MARCA_CONFIRME not in r.dictamen
+        assert "aviso-no-radicar" not in r.dictamen
+        assert not r.bloqueado
+        assert r.sin_revisar == []
+
+    def test_si_la_frase_sigue_el_aviso_vuelve_una_vez_y_frena(self):
+        antes = _dictamen(LIMPIO + " " + FRASE_UBICACION, _aviso_ubicacion(en_su_div=True))
+        nuevo, _ = cambiar_el_escrito(
+            antes, LIMPIO + " " + FRASE_UBICACION + " SE REVISÓ.", escapar=True
+        )
+        r = ec.revisar(_glosa(), nuevo, dictamen_anterior=antes)
+        assert r.dictamen.count(MARCA_CONFIRME) == 1
+        assert "HEV_900006037_HUS566818.PDF" in r.dictamen
+        assert r.bloqueado
+        assert any("no pudo confirmar" in m for m in r.motivos)
+        # Ya se volvió a mirar: la pantalla no dice «solo se quita volviendo a analizar».
+        assert r.sin_revisar == []
+
+    def test_el_de_una_glosa_que_no_busca_en_y_vuelve_con_su_texto(self):
+        antes = _dictamen(
+            LIMPIO + " " + FRASE_UBICACION, _aviso_ubicacion(en_su_div=True, sin_buscar=True)
+        )
+        nuevo, _ = cambiar_el_escrito(antes, FRASE_UBICACION + " " + LIMPIO, escapar=True)
+        r = ec.revisar(_glosa(), nuevo, dictamen_anterior=antes)
+        assert r.dictamen.count(MARCA_CONFIRME) == 1
+        assert "el motor no busca en los PDF radicados en Y:" in r.dictamen
+        assert r.bloqueado
+
+    def test_los_otros_avisos_de_confirmar_se_quedan(self):
+        # El artículo que no existe no se vuelve a mirar aquí: sigue frenando.
+        otro = (
+            "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la entidad cita el ARTÍCULO 99 de "
+            "la LEY 1751 DE 2015, que no existe (esa norma termina en el artículo 26), y el "
+            "escrito no lo dice."
+        )
+        antes = _dictamen(LIMPIO + " " + FRASE_UBICACION, _aviso_ubicacion(en_su_div=True), otro)
+        nuevo, _ = cambiar_el_escrito(antes, LIMPIO, escapar=True)
+        r = ec.revisar(_glosa(), nuevo, dictamen_anterior=antes)
+        assert "ARTÍCULO 99" in r.dictamen
+        assert "HEV_900006037_HUS566818.PDF" not in r.dictamen
+        assert r.bloqueado
+        assert r.sin_revisar  # ese sí lo marcó el análisis y aquí no se vuelve a mirar
+
+    def test_sin_aviso_el_dictamen_no_cambia(self):
+        from app.services import ubicacion_soportes as U
+
+        html = _dictamen(LIMPIO)
+        assert U.quitar_el_aviso_de_ubicaciones(html) == (html, [], False)
