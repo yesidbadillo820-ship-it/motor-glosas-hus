@@ -7493,6 +7493,39 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(28-11-2026 · chat de ese día · `static/glosin.js` · `tools/temas_de_color.py` ·
   `static/temas-color.css` y `.js` ·
   `bitacora/2026-11-28_0754_pendientes-del-28-11-si-quedo-en-la-ventana-errores-callados.md`)*
+- **PN-89 · Las copias viejas de la caja de conceptos que dicen «Se oculta» se ocultan
+  sin volver a analizar.** El 30-11-2026 se corrió en el PC el contador
+  (`tools/copias_de_la_caja_de_conceptos.py`): 224 copias de la caja de conceptos
+  ($ 266.408.751, en 29 facturas) seguían contándose aparte de su glosa del libro, y
+  168 de ellas ($ 158.955.515) decían «Se oculta». A «P-267: el contador encontró 224
+  copias viejas de la caja de conceptos ($ 266.408.751 en 29 facturas) que se cuentan
+  aparte de su glosa del libro. ¿Qué hago con ellas?», Yesid escogió el mismo día
+  «Ocultar las 168 (Recomendado)». La opción decía: «el motor ya las ocultaría solo al
+  volver a analizar su concepto, con las mismas reglas de PN-82. Queda una nota en
+  Auditoría y se puede deshacer. Las otras 56 se quedan a la vista». Resuelve P-267.
+  - → *Sin preguntar:* la misma herramienta las oculta: primero `--piloto`, después
+    `--arreglar`, y `--deshacer` lo devuelve. Como PN-62:
+    - la copia queda enlazada a su concepto y «duplicada oculta». No se borra;
+    - si el concepto no tiene respuesta, recibe la de la copia más reciente que tenga
+      escrito. Si ya la tiene, no se pisa;
+    - cada cambio queda en «Auditoría»;
+    - no se toca la glosa del libro, ni la plata, ni la factura, ni las fechas;
+    - las 42 gemelas y las otras 14 se quedan a la vista hasta que se analice su
+      concepto.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - solo se oculta la copia cuyo concepto es el único de su factura con su código, su
+      vuelta y su valor, como decía P-267 («y un solo concepto así»). Si la factura
+      tiene dos glosas del libro con un concepto así, no se sabe de cuál es la copia:
+      se queda a la vista, y la herramienta dice cuántas son;
+    - el piloto escoge un concepto que recibe una respuesta, para mirar en la pantalla
+      las dos cosas: la copia que sale de la Bandeja y el ✓ del concepto;
+    - `--deshacer` no devuelve una copia que alguien trabajó después (otra nota en
+      «Auditoría», por ejemplo porque se volvió a analizar su concepto). Tampoco suelta
+      el escrito de un concepto que alguien cambió.
+
+  *(30-11-2026 · chat de ese día · `app/services/ocultar_copias_de_la_caja.py` ·
+  `tools/copias_de_la_caja_de_conceptos.py` ·
+  `bitacora/2026-11-30_0847_p-267-las-copias-viejas-de-la-caja-de-conceptos-se-ocultan-s.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11511,6 +11544,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     concepto. Primero hay que correr la herramienta en el PC y mirar la lista.
   *(28-11-2026 · pendiente de la bitácora del 23-11, 16:30 · lo propuso Claude · decide
   Yesid)*
+  → *Resuelta el 30-11-2026 (PN-89):* con el contador corrido en el PC, Yesid: «Ocultar
+  las 168 (Recomendado)».
 - **P-269 · Lo que quedó de la FAMISANAR HUS0000576192: «Corregir a mano», «Refinar» y
   el PDF radicable.** La bitácora del 27-11 (09:08) dejó cuatro arreglos «para el
   próximo cambio del motor». El 28-11 Claude aplicó tres, sin cambiar lo que decide el

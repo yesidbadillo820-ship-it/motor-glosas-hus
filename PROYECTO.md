@@ -4,7 +4,7 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 28-11-2026, solo la sección «Qué falta y qué está
+**Última actualización:** 30-11-2026, solo la sección «Qué falta y qué está
 bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
 puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
@@ -30,9 +30,6 @@ Lo de esta semana, con su fuente:
 - G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
 - P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
   antes de subir, como los de $0 (PN-59).
-- P-267 · si se ocultan de una vez, sin volver a analizar, las copias viejas de la caja
-  de conceptos que el contador marca «Se oculta». Antes hay que correr el contador en
-  el PC (abajo).
 - Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
   motor (bitácora del plan del fin de semana, 27-11).
 - P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
@@ -44,8 +41,9 @@ Lo de esta semana, con su fuente:
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
-- Mirar en el PC, cuando se fusione el plan del fin de semana, que no salgan el aviso de
-  la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas viejas.
+- Mirar en el PC (el plan del fin de semana ya está fusionado, #1308) que no salgan el
+  aviso de la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas
+  viejas.
 
 **Hecho el 28-11, ya fusionado (#1309)**
 - Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
@@ -66,18 +64,23 @@ Lo de esta semana, con su fuente:
   queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
   razón hace fallar la batería.
 
-**Hecho el 28-11, en el PR de la rama `opencode/arreglos-del-27-11`** (falta fusionarlo)
+**Hecho el 28-11, ya fusionado (#1312)**
 - «Corregir a mano» también corrige el fundamento normativo, que va al PDF; «Por qué
   este veredicto» dice que el escrito cambió; y dos ayudas (el escrito pegado en
   «Refinar» y el aviso rojo que se borra al escribir).
 - El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
   quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
 
+**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+- P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
+  también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- Correr en el PC el contador de las copias viejas de la caja de conceptos (sesión
-  normal): `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py`. Con la
-  lista, Yesid decide P-267.
+- En el PC, cuando se fusione el PR de P-267 (sesión normal):
+  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
+  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 

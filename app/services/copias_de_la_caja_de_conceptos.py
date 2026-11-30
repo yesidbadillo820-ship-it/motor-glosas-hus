@@ -32,6 +32,10 @@ que es la que normalmente trae «Analizar» cuando se vuelve a analizar ese conc
     la va a volver a analizar).
 
 Lo corre `tools/copias_de_la_caja_de_conceptos.py` en el PC del motor.
+
+P-267 (Yesid, 30-11-2026: «Ocultar las 168 (Recomendado)»). Las que dicen SE_OCULTA se
+ocultan sin volver a analizar con `app/services/ocultar_copias_de_la_caja.py`. Este
+archivo sigue solo leyendo: dice, de cada una, el concepto que contesta (`concepto`).
 """
 
 from __future__ import annotations
@@ -83,6 +87,10 @@ class Copia:
     conceptos: list[int] = field(default_factory=list)
     #: En las gemelas: cuántos de los conceptos iguales todavía no tienen su respuesta.
     faltan: int = 0
+    #: En las que se ocultan (P-267): el concepto que contestan, solo si es el único de
+    #: la factura con su código, su vuelta y su valor. None si hay más de uno (de dos
+    #: glosas del libro de la misma factura): no se adivina.
+    concepto: Optional[int] = None
 
 
 def _valor(v: Any) -> int:
@@ -170,9 +178,10 @@ def _contestados(db: Any, ids: set[int]) -> set[int]:
 
 def _clase(
     g: Any, libros: list, por_glosa: dict[int, list], contestados: set[int]
-) -> tuple[str, list[int], list[int], int]:
-    """(clase, libros, conceptos, faltan) de una copia, con las reglas de
-    `las_que_ya_lo_contestaban`."""
+) -> tuple[str, list[int], list[int], int, Optional[int]]:
+    """(clase, libros, conceptos, faltan, concepto) de una copia, con las reglas de
+    `las_que_ya_lo_contestaban`. `concepto`, solo en las que se ocultan y solo si en la
+    factura hay un solo concepto con su código, su vuelta y su valor (P-267)."""
     codigo = _fechas._codigo(g.codigo_glosa)
     del_codigo = [
         (libro, c)
@@ -181,19 +190,22 @@ def _clase(
         if _fechas._codigo(c.codigo_glosa) == codigo
     ]
     if not codigo or not del_codigo:
-        return SIN_CONCEPTO_DE_SU_CODIGO, [lb.id for lb in libros], [], 0
+        return SIN_CONCEPTO_DE_SU_CODIGO, [lb.id for lb in libros], [], 0, None
     vuelta = _de_ratificacion(g.etapa, g.estado)
     de_su_vuelta = [(lb, c) for lb, c in del_codigo if _de_ratificacion(lb.etapa) == vuelta]
     if not de_su_vuelta:
-        return OTRA_VUELTA, sorted({lb.id for lb, _ in del_codigo}), [], 0
+        return OTRA_VUELTA, sorted({lb.id for lb, _ in del_codigo}), [], 0, None
     valor = _valor(g.valor_objetado)
     suyos = [(lb, c) for lb, c in de_su_vuelta if _valor(c.valor_objetado) == valor]
     ids_libros = sorted({lb.id for lb, _ in (suyos or de_su_vuelta)})
     if not suyos:
-        return SOLO_CON_EL_MISMO_TEXTO, ids_libros, [], 0
+        return SOLO_CON_EL_MISMO_TEXTO, ids_libros, [], 0, None
     ids_conceptos = sorted(c.id for _, c in suyos)
     if not any(_sigue_en_juego(lb) for lb, _ in suyos):
-        return LIBRO_CERRADO, ids_libros, ids_conceptos, 0
+        return LIBRO_CERRADO, ids_libros, ids_conceptos, 0, None
+    # P-267: de cuál concepto es, solo si es el único así en toda la factura (su glosa
+    # del libro está en juego: lo dice la regla de arriba).
+    concepto = suyos[0][1].id if len(suyos) == 1 else None
     faltan_por_concepto = []
     for lb, c in suyos:
         iguales = [
@@ -202,9 +214,9 @@ def _clase(
             if _fechas._codigo(x.codigo_glosa) == codigo and _valor(x.valor_objetado) == valor
         ]
         if len(iguales) == 1:
-            return SE_OCULTA, ids_libros, ids_conceptos, 0
+            return SE_OCULTA, ids_libros, ids_conceptos, 0, concepto
         faltan_por_concepto.append(sum(1 for x in iguales if x.id not in contestados))
-    return GEMELA, ids_libros, ids_conceptos, min(faltan_por_concepto)
+    return GEMELA, ids_libros, ids_conceptos, min(faltan_por_concepto), None
 
 
 def diagnostico(db: Any) -> dict:
@@ -230,7 +242,7 @@ def diagnostico(db: Any) -> dict:
 
     copias: list[Copia] = []
     for g, libros in copias_crudas:
-        clase, ids_libros, ids_c, faltan = _clase(g, libros, por_glosa, contestados)
+        clase, ids_libros, ids_c, faltan, concepto = _clase(g, libros, por_glosa, contestados)
         copias.append(
             Copia(
                 glosa_id=g.id,
@@ -246,6 +258,7 @@ def diagnostico(db: Any) -> dict:
                 libros=ids_libros,
                 conceptos=ids_c,
                 faltan=faltan,
+                concepto=concepto,
             )
         )
     copias.sort(key=lambda c: (list(QUE_PASA).index(c.clase), c.factura, c.glosa_id))
