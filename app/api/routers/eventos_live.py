@@ -42,7 +42,7 @@ def publicar_evento_importacion(rec_id: str, tipo: str, datos: dict) -> None:
         try:
             cola.put_nowait({"tipo": tipo, "datos": datos})
         except asyncio.QueueFull:
-            pass
+            pass  # adorno: si la pantalla no alcanza a leer, el evento se pierde: es solo el avance en vivo
 
 
 async def _generar_sse(

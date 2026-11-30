@@ -231,7 +231,9 @@ Después cerrar y reabrir PowerShell para que las tome.
 - `--saltar-csv <csv>`: omite facturas con estado terminal en un reporte
   previo. Acepta el flag repetido para combinar varios CSVs.
   Estados terminales: `OK`, `OK_CALIDAD_ABIERTA`, `SOLO_CALIDAD`,
-  `NO_EN_BOLSA`, `TERMINADA_SIN_CARTEL`.
+  `NO_EN_BOLSA`. Desde el 27-11-2026, `NO_CONFIRMADA` (y la vieja
+  `TERMINADA_SIN_CARTEL`) no se salta: se vuelve a mirar, y si ya quedó
+  cerrada sale `NO_EN_BOLSA` sin tocar nada.
 - `--cerrar-residuales`: cuando el portal tiene glosas que el Excel no
   cubría (residuales), responderlas con código `RE9901` y un texto genérico
   de pertinencia y Terminar la factura.
@@ -250,7 +252,8 @@ Después cerrar y reabrir PowerShell para que las tome.
 | NO_EN_BOLSA | no está ni en Bolsa ni "En Pausa" (ya cerrada o no existe) |
 | PENDIENTES | el Excel no cubría todas las glosas que el portal mostraba |
 | PENDIENTE_PDX | un grupo SOPORTES sin PDF en el share |
-| TERMINADA_SIN_CARTEL | terminó sin el cartel de éxito (verificar manualmente) |
+| NO_CONFIRMADA | se oprimió «Sí, Terminar!» y no salió el cartel «¡Usted ha cerrado una cuenta!». **No es enviada:** mírela en el portal antes de volver a correrla. Hasta el 27-11-2026 salía `TERMINADA_SIN_CARTEL` y el motor la contaba como éxito del lote |
+| SIN_INTENTAR | el lote se cortó (la sesión no volvió) antes de llegar a esta factura: no se envió nada; se puede volver a correr |
 | PILOTO_PARCIAL | --max-grupos cortó antes de Terminar |
 | ERROR | excepción no clasificada (ver debug_screenshots\) |
 

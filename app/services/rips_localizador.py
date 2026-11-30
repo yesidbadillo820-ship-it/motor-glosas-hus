@@ -161,7 +161,11 @@ def _rips_en(carpeta: Path) -> Optional[Path]:
             for hijo in sorted(destino.iterdir()):
                 if hijo.is_file() and _RE_RIPS.match(hijo.name):
                     return hijo
-        except OSError:
+        except OSError as e:
+            # Se dice (28-11-2026): si no, la factura salía «sin RIPS» con el RIPS ahí.
+            from app.core.logging_utils import logger
+
+            logger.warning(f"[RIPS] no se pudo leer {destino}: {e}")
             continue
     return None
 

@@ -216,11 +216,16 @@ def _dosis(client, db_session, monkeypatch, argumento):  # noqa: F811
 
 
 def test_las_cifras_de_la_particion_por_dosis_se_quedan(client, db_session, monkeypatch):  # noqa: F811
+    """Desde el 26-11-2026 (MG-25, P-251) el párrafo ya no lleva plata: dice cuántas
+    dosis prueban los soportes y que el hospital verificará las restantes. Esas
+    cifras son del motor y se quedan; la plata va en el aviso para el auditor."""
     papel = _dosis(client, db_session, monkeypatch, KARDEX)
     assert "DE ACUERDO CON LOS SOPORTES APORTADOS" in papel, "no se pegó el párrafo de dosis"
-    assert "OBJETA 15 DOSIS POR $1.650.000" in papel
-    assert "EQUIVALENTES A $330.000" in papel
-    assert "VALOR UNITARIO DE $110.000 POR DOSIS" in papel
+    assert "SE DEMUESTRAN 15 DOSIS" in papel and "FRENTE A 18 DOSIS FACTURADAS" in papel
+    assert "LAS 3 DOSIS RESTANTES" in papel
+    # `_papel` es el dictamen entero: la plata sale en el aviso, no en el párrafo.
+    assert "EQUIVALENTES A $330.000" not in papel
+    assert "OBJETA 15 DOSIS POR $1.650.000" not in papel
     assert NEUTRA not in papel
 
 
@@ -236,7 +241,7 @@ def test_con_la_particion_una_cifra_inventada_se_sigue_cambiando(
         KARDEX.replace("POR LO ANTERIOR", "CADA DOSIS VALE $987.600. POR LO ANTERIOR"),
     )
     assert "$987.600" not in papel
-    assert "$1.650.000" in papel
+    assert "SE DEMUESTRAN 15 DOSIS" in papel
 
 
 # ── 4. La plata con centavos («2.800,00») ────────────────────────────────

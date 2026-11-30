@@ -211,7 +211,7 @@ class Settings(BaseSettings):
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 587
 
-    @field_validator("smtp_port", mode="before")
+    @field_validator("smtp_port", "glosas_correo_puerto", mode="before")
     @classmethod
     def _smtp_port_vacio_usa_default(cls, v):
         """Incidente 3-jul-2026: docker-compose inyectó SMTP_PORT="" (string
@@ -223,6 +223,25 @@ class Settings(BaseSettings):
 
     smtp_user: str = ""
     smtp_password: str = ""
+    # P-258 (26-11-2026). El buzón desde el que el motor envía la respuesta de glosa
+    # a las entidades que se contestan por correo (P-160). Yesid: «que se conecte a
+    # una cuenta de gmail en este caso la del hus glosasydevoluciones@hus.gov.co».
+    # Es otro buzón que el de SMTP_USER (los avisos del motor a los gestores). La
+    # clave es una contraseña de aplicación de Google y vive en el .env del PC,
+    # nunca en el repositorio (`app/services/envio_de_la_respuesta.py`).
+    glosas_correo_usuario: str = ""
+    glosas_correo_clave: str = ""
+    # «prueba» (lo que viene): solo pruebas al mismo buzón. «real»: también a la
+    # entidad. Se cambia en el .env después del piloto, con la orden de Yesid.
+    glosas_correo_modo: str = "prueba"
+    glosas_correo_servidor: str = "smtp.gmail.com"
+    glosas_correo_puerto: int = 587
+    # PN-86 (26-11-2026, Yesid: «B. No activarla»). Sin verificación en dos pasos no
+    # hay contraseña de aplicación: el motor envía con la autorización de Google que
+    # se da una sola vez (`tools/AUTORIZAR_CORREO_GLOSAS.cmd`). Es la ruta del archivo
+    # que deja ese bot; vacía = al lado del repositorio (en el PC de cartera,
+    # `C:\motor-glosas\gmail_glosas.json`), para que nunca se suba.
+    glosas_correo_credenciales: str = ""
     alertas_email: str = ""
     # 20-08-2026 (pedido de Yesid: «que también les llegue al correo de las
     # doctoras»). Las médicas auditoras reciben el resumen SOLO cuando el lote

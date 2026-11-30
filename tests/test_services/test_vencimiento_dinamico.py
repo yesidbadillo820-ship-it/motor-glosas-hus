@@ -232,7 +232,9 @@ class TestNoQuedaRastroDelDemonio:
         assert importlib.util.find_spec("app.services.demonio_vencimientos") is None
 
     def test_el_arranque_de_uvicorn_no_lo_menciona(self):
-        src = io.open("app/main.py", encoding="utf-8").read()
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        src = codigo_del_arranque()
         assert "demonio_vencimientos" not in src
         assert "vencimiento_dinamico" in src  # el comentario que explica el cambio
 

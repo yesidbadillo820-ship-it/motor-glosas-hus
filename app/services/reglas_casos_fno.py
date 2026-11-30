@@ -21,6 +21,13 @@ Casos que cubre:
   M  Doble pagador: tope SOAT no agotado con matemática correcta en el texto.
   N  Alto costo sin MIPRES: se exige el formato como anexo obligatorio.
   O  Falso positivo financiero: glosado $0 → informativa, sin defensa.
+
+26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). Los casos I,
+L y M aceptaban solos la glosa entera, con RE9702. Ya no: el escrito dice que el
+hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa
+de conciliación, el código es RE9901, la acción es REVISAR y un aviso «LO DECIDE
+EL AUDITOR» le dice al auditor qué encontró el motor. La corrección de la factura
+(nota crédito, refacturación o cobrarle a la aseguradora) la decide él.
 """
 
 from __future__ import annotations
@@ -232,7 +239,16 @@ def incoherencia_biologica(texto: str) -> str | None:
     return None
 
 
-def texto_aceptacion_error_factura(codigo: str, valor_raw: str, motivo: str) -> str:
+#: Lo que dicen los tres escritos de los casos I, L y M (26-11-2026, MG-25).
+CIERRE_POR_VERIFICAR = (
+    "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. CUALQUIER "
+    "INFORMACIÓN AL CORREO INSTITUCIONAL: CARTERA@HUS.GOV.CO."
+)
+
+
+def texto_error_factura_por_verificar(codigo: str, valor_raw: str, motivo: str) -> str:
+    """Caso I. No defiende con la autonomía médica lo que el registro contradice, y
+    tampoco acepta: dice qué verificará el hospital (26-11-2026, MG-25)."""
     cod = codigo if codigo and codigo != "N/A" else "INDICADA EN EL EXPEDIENTE"
     val = (
         valor_raw
@@ -240,13 +256,9 @@ def texto_aceptacion_error_factura(codigo: str, valor_raw: str, motivo: str) -> 
         else "EL VALOR INDICADO EN EL EXPEDIENTE"
     )
     return (
-        f"REVISADA LA OBJECIÓN {cod} POR {val}, ESE HUS LA ACEPTA. LA ENTIDAD ADVIERTE "
-        f"{motivo.upper()}, LO QUE CORRESPONDE A UN ERROR EN LA FACTURACIÓN Y NO A UNA "
-        "CONTROVERSIA DE FONDO. NO ES ADMISIBLE SOSTENER LA PRESTACIÓN AMPARÁNDOSE EN "
-        "LA AUTONOMÍA DEL MÉDICO TRATANTE CUANDO EL PROPIO REGISTRO MUESTRA LA "
-        "INCONSISTENCIA. SE VERIFICARÁ LA HISTORIA CLÍNICA Y SE PROCEDERÁ CON LA NOTA "
-        "CRÉDITO Y LA CORRECCIÓN DE LA FACTURA. CUALQUIER INFORMACIÓN AL CORREO "
-        "INSTITUCIONAL: CARTERA@HUS.GOV.CO."
+        f"REVISADA LA OBJECIÓN {cod} POR {val}: LA ENTIDAD SEÑALA {motivo.upper()}. EL "
+        "HOSPITAL VERIFICARÁ EN LA HISTORIA CLÍNICA LA IDENTIFICACIÓN DEL PACIENTE, EL "
+        "SEXO REGISTRADO Y EL PROCEDIMIENTO REALIZADO, " + CIERRE_POR_VERIFICAR
     )
 
 
@@ -281,18 +293,20 @@ def fechas_ingreso_alta_invertidas(texto: str) -> tuple | None:
     return None
 
 
-def texto_aceptacion_fecha_invertida(codigo: str, valor_raw: str, fechas: tuple) -> str:
+def _ddmmaaaa(fecha: datetime.date) -> str:
+    return fecha.strftime("%d/%m/%Y")
+
+
+def texto_fecha_invertida_por_verificar(codigo: str, valor_raw: str, fechas: tuple) -> str:
+    """Caso L. No inventa un «cierre administrativo» para las fechas al revés, y
+    tampoco acepta: dice qué verificará el hospital (26-11-2026, MG-25)."""
     cod = codigo if codigo and codigo != "N/A" else "INDICADA EN EL EXPEDIENTE"
     ing, alta = fechas
-    f = lambda x: x.strftime("%d/%m/%Y")  # noqa: E731
     return (
-        f"REVISADA LA OBJECIÓN {cod}, ESE HUS RECONOCE LA INCONSISTENCIA: LA FECHA DE "
-        f"EGRESO REGISTRADA ({f(alta)}) ES ANTERIOR A LA FECHA DE INGRESO ({f(ing)}), "
-        "LO QUE ES MATERIALMENTE IMPOSIBLE Y CONFIGURA UN ERROR DE FACTURACIÓN. NO SE "
-        "SOSTENDRÁ LA PRESTACIÓN CON UNA JUSTIFICACIÓN DE LAS FECHAS INVERTIDAS. SE "
-        "REVISARÁ Y CORREGIRÁ LA FACTURA CONTRA LA HISTORIA CLÍNICA Y, CONFIRMADO EL "
-        "ERROR, SE APLICARÁ EL AJUSTE MEDIANTE NOTA CRÉDITO. CUALQUIER INFORMACIÓN AL "
-        "CORREO INSTITUCIONAL: CARTERA@HUS.GOV.CO."
+        f"REVISADA LA OBJECIÓN {cod}: LA ENTIDAD SEÑALA QUE LA FECHA DE EGRESO "
+        f"REGISTRADA ({_ddmmaaaa(alta)}) ES ANTERIOR A LA FECHA DE INGRESO "
+        f"({_ddmmaaaa(ing)}). EL HOSPITAL VERIFICARÁ LAS FECHAS DE INGRESO Y DE EGRESO "
+        "EN LA HISTORIA CLÍNICA Y EN LA FACTURA, " + CIERRE_POR_VERIFICAR
     )
 
 
@@ -303,9 +317,10 @@ def soat_tope_no_agotado(texto: str) -> dict | None:
 
     Caso M (espejo del Caso 6): la EPS SÍ tiene razón. Tope $34.600.000, la IPS
     solo agotó $10.000.000, quedan $24.600.000 de cobertura — más que los
-    $15.000.000 cobrados a la EPS. El motor NO puede abstenerse: acepta y
-    redirige el cobro a la aseguradora. Solo dispara con las cifras explícitas
-    en el texto y la aritmética cuadrando (nunca inventa).
+    $15.000.000 cobrados a la EPS. Solo dispara con las cifras explícitas en el
+    texto y la aritmética cuadrando (nunca inventa). Desde el 26-11-2026 (MG-25)
+    el motor ya no acepta ni redirige el cobro: el escrito dice que el hospital
+    verificará lo ejecutado contra el tope, y lo decide el auditor.
     """
     u = texto or ""
     m_tope = re.search(r"\bTOPE\b[^$%]{0,50}?\$\s*([\d][\d.,]{4,})", u, re.IGNORECASE)
@@ -344,24 +359,28 @@ def soat_tope_no_agotado(texto: str) -> dict | None:
     return {"tope": tope, "demostrado": dem, "faltante": faltante, "cobrado_eps": cobrado}
 
 
-def texto_cobro_soat_remanente(datos: dict) -> str:
-    tope, dem, falt, cob = (
-        datos["tope"],
-        datos["demostrado"],
-        datos["faltante"],
-        datos["cobrado_eps"],
-    )
+def texto_soat_remanente_por_verificar(datos: dict) -> str:
+    """Caso M. Cuenta lo que dice la entidad, sin darle la razón ni aceptar: dice
+    qué verificará el hospital (26-11-2026, MG-25)."""
     return (
-        "REVISADA LA OBJECIÓN, ESE HUS LA ACEPTA. CONFORME AL DECRETO 780 DE 2016 "
-        "(RÉGIMEN ECAT/SOAT), EN ACCIDENTE DE TRÁNSITO LA PÓLIZA SOAT RESPONDE EN "
-        "PRIMER LUGAR HASTA SU TOPE, AGOTADO ÉSTE RESPONDE EL ADRES Y SOLO DESPUÉS LA "
-        f"ENTIDAD PROMOTORA DE SALUD. LA ENTIDAD DEMUESTRA QUE DEL TOPE DE {_fmt_cop(tope)} "
-        f"SOLO SE HAN AGOTADO {_fmt_cop(dem)}, QUEDANDO {_fmt_cop(falt)} DE COBERTURA "
-        f"DISPONIBLE, SUMA SUPERIOR A LOS {_fmt_cop(cob)} FACTURADOS A LA EPS. POR TANTO, "
-        f"ESOS {_fmt_cop(cob)} DEBEN RECLAMARSE PRIMERO A LA ASEGURADORA DEL SOAT Y, "
-        "AGOTADO EL TOPE, AL ADRES; NO A LA EPS. ESE HUS PROCEDERÁ A REDIRIGIR EL COBRO "
-        "A LA ASEGURADORA Y A EMITIR LA NOTA CRÉDITO QUE CORRESPONDA. CUALQUIER "
-        "INFORMACIÓN AL CORREO INSTITUCIONAL: CARTERA@HUS.GOV.CO."
+        "REVISADA LA OBJECIÓN: CONFORME AL DECRETO 780 DE 2016 (RÉGIMEN ECAT/SOAT), EN "
+        "ACCIDENTE DE TRÁNSITO LA PÓLIZA SOAT RESPONDE EN PRIMER LUGAR HASTA SU TOPE, "
+        "AGOTADO ÉSTE RESPONDE EL ADRES Y SOLO DESPUÉS LA ENTIDAD PROMOTORA DE SALUD. LA "
+        f"ENTIDAD AFIRMA QUE DEL TOPE DE {_fmt_cop(datos['tope'])} SOLO SE HAN AGOTADO "
+        f"{_fmt_cop(datos['demostrado'])}. EL HOSPITAL VERIFICARÁ CON LA ASEGURADORA DEL "
+        "SOAT Y CON EL ADRES LO EJECUTADO CONTRA EL TOPE, " + CIERRE_POR_VERIFICAR
+    )
+
+
+def aviso_soat_remanente(datos: dict) -> str:
+    """El texto del aviso para el auditor (no viaja en el papel)."""
+    return (
+        f"Según la glosa, del tope de {_fmt_cop(datos['tope'])} se han agotado "
+        f"{_fmt_cop(datos['demostrado'])} y quedan {_fmt_cop(datos['faltante'])}, más que "
+        f"los {_fmt_cop(datos['cobrado_eps'])} cobrados a la EPS. Antes de radicar, revise "
+        "con la aseguradora del SOAT y con el ADRES lo ejecutado contra el tope. Si hay que "
+        "cobrarle a la aseguradora, eso lo decide usted. El escrito defiende toda la glosa: "
+        "desde el motor no se acepta nada (MG-25)."
     )
 
 
@@ -626,6 +645,16 @@ def parrafo_mipres(con_mipres: bool, oracion: str | None = None, hallado: bool =
 
 
 # ─────────────────────────── orquestador de camino forzado ───────────────────────────
+#: Los casos I, L y M: el motor encontró algo que no se defiende a ciegas ni se acepta
+#: desde el motor (26-11-2026, MG-25). Acción REVISAR y aviso para el auditor.
+TIPOS_POR_VERIFICAR = (
+    "ERROR_FACTURA_POR_VERIFICAR",
+    "FECHA_INVERTIDA_POR_VERIFICAR",
+    "SOAT_REMANENTE_POR_VERIFICAR",
+)
+DESC_POR_VERIFICAR = "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
+
+
 def dictamen_forzado_por_contradiccion(
     texto: str, prefijo: str, codigo: str, valor_raw: str, eps: str = ""
 ) -> dict | None:
@@ -635,6 +664,9 @@ def dictamen_forzado_por_contradiccion(
     Devuelve un dict {arg, cod, desc, accion, tipo, nota} o None. El orden es de
     prioridad: informativa $0 → incoherencia clínica → fechas invertidas →
     tope SOAT no agotado → objeción documental con código de tarifa.
+
+    Los tres del medio (`TIPOS_POR_VERIFICAR`) traen además `aviso_titulo` y `aviso`:
+    el recuadro «LO DECIDE EL AUDITOR» que pone el motor (26-11-2026, MG-25).
     """
     # 12-11-2026 (batería «al límite», L097) — INFORMATIVA ES LA QUE EL MOTOR
     # LEYÓ EN $ 0. La glosa decía «Valor objetado: $ 219.000. PARA EFECTOS DE LA
@@ -659,35 +691,56 @@ def dictamen_forzado_por_contradiccion(
     motivo_bio = incoherencia_biologica(texto)
     if motivo_bio:
         return {
-            "tipo": "ACEPTADA_ERROR_FACTURA",
-            "accion": "ACEPTAR_TOTAL",
-            "cod": "RE9702",
-            "desc": "GLOSA ACEPTADA - ERROR DE FACTURACIÓN (INCOHERENCIA CLÍNICA)",
-            "arg": texto_aceptacion_error_factura(codigo, valor_raw, motivo_bio),
+            "tipo": "ERROR_FACTURA_POR_VERIFICAR",
+            "accion": "REVISAR",
+            "cod": "RE9901",
+            "desc": DESC_POR_VERIFICAR,
+            "arg": texto_error_factura_por_verificar(codigo, valor_raw, motivo_bio),
             "nota": "La glosa evidencia "
             + motivo_bio
-            + "; se acepta por error de facturación, no se defiende con autonomía médica.",
+            + "; no se defiende con autonomía médica ni se acepta: lo decide el auditor.",
+            "aviso_titulo": "LA GLOSA SEÑALA UN ERROR DE FACTURACIÓN: LO DECIDE EL AUDITOR",
+            "aviso": (
+                f"La entidad señala {motivo_bio}. Antes de radicar, revise la historia "
+                "clínica y la factura. Si es un error de facturación, la corrección (nota "
+                "crédito o refacturación) la decide usted. El escrito no lo defiende con la "
+                "autonomía médica y dice que el hospital lo verificará: desde el motor no se "
+                "acepta nada (MG-25)."
+            ),
         }
     fechas = fechas_ingreso_alta_invertidas(texto)
     if fechas:
+        ing, alta = fechas
         return {
-            "tipo": "ACEPTADA_FECHA_INVERTIDA",
-            "accion": "ACEPTAR_TOTAL",
-            "cod": "RE9702",
-            "desc": "GLOSA ACEPTADA - FECHAS INCONGRUENTES (ALTA ANTERIOR AL INGRESO)",
-            "arg": texto_aceptacion_fecha_invertida(codigo, valor_raw, fechas),
-            "nota": "La fecha de egreso es anterior a la de ingreso; se reconoce el error y se corrige la factura, sin inventar teorías.",
+            "tipo": "FECHA_INVERTIDA_POR_VERIFICAR",
+            "accion": "REVISAR",
+            "cod": "RE9901",
+            "desc": DESC_POR_VERIFICAR,
+            "arg": texto_fecha_invertida_por_verificar(codigo, valor_raw, fechas),
+            "nota": "La fecha de egreso es anterior a la de ingreso; no se inventan teorías ni se acepta: lo decide el auditor.",
+            "aviso_titulo": "LA GLOSA SEÑALA FECHAS AL REVÉS: LO DECIDE EL AUDITOR",
+            "aviso": (
+                f"La fecha de egreso ({_ddmmaaaa(alta)}) es anterior a la de ingreso "
+                f"({_ddmmaaaa(ing)}). Antes de radicar, revise las dos fechas en la historia "
+                "clínica y en la factura. Si es un error de facturación, la corrección la "
+                "decide usted. El escrito dice que el hospital lo verificará: desde el motor "
+                "no se acepta nada (MG-25)."
+            ),
         }
     if prefijo == "CO" or _es_cobertura_soat(texto):
         datos = soat_tope_no_agotado(texto)
         if datos:
             return {
-                "tipo": "ACEPTADA_SOAT_REMANENTE",
-                "accion": "ACEPTAR_TOTAL",
-                "cod": "RE9702",
-                "desc": "GLOSA ACEPTADA - TOPE SOAT NO AGOTADO, SE COBRA A LA ASEGURADORA",
-                "arg": texto_cobro_soat_remanente(datos),
-                "nota": "La entidad prueba con números que el tope SOAT no se agotó; se acepta y se redirige el cobro a la aseguradora.",
+                "tipo": "SOAT_REMANENTE_POR_VERIFICAR",
+                "accion": "REVISAR",
+                "cod": "RE9901",
+                "desc": DESC_POR_VERIFICAR,
+                "arg": texto_soat_remanente_por_verificar(datos),
+                "nota": "La entidad dice con números que el tope SOAT no se agotó; no se acepta ni se redirige el cobro: lo decide el auditor.",
+                "aviso_titulo": (
+                    "LA ENTIDAD DICE QUE EL TOPE SOAT NO SE AGOTÓ: LO DECIDE EL AUDITOR"
+                ),
+                "aviso": aviso_soat_remanente(datos),
             }
     docs = objecion_realmente_documental(texto, prefijo)
     if docs:

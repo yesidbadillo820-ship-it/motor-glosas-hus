@@ -43,6 +43,7 @@ pantalla a que el sistema crea que avisó y no haya avisado a nadie.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections import Counter
 from dataclasses import dataclass, field
@@ -228,6 +229,24 @@ class GlosaEnRiesgo:
         }
 
 
+_VALORES_RAROS: set = set()
+
+
+def _avisar_valor_raro(glosa) -> None:
+    """Un valor objetado que no es un número no suma, y se dice una vez por glosa.
+
+    28-11-2026: antes se saltaba callado, y el «valor en riesgo» salía más bajo sin que
+    nadie supiera por qué."""
+    gid = getattr(glosa, "id", None)
+    if gid in _VALORES_RAROS:
+        return
+    _VALORES_RAROS.add(gid)
+    logging.getLogger("motor_glosas.motor_vencimientos").warning(
+        f"[VENCIMIENTOS] Glosa {gid}: el valor objetado «{getattr(glosa, 'valor_objetado', None)}» "
+        "no es un número; no suma en el valor en riesgo."
+    )
+
+
 @dataclass
 class ResumenVencimientos:
     """Fotografía del riesgo por vencimiento en un momento dado."""
@@ -257,6 +276,7 @@ class ResumenVencimientos:
             try:
                 total += float(getattr(g.glosa, "valor_objetado", 0) or 0)
             except (TypeError, ValueError):
+                _avisar_valor_raro(g.glosa)
                 continue
         return total
 
@@ -280,7 +300,10 @@ class ResumenVencimientos:
         for g in self.en_riesgo:
             try:
                 valores[g.urgencia.value] += float(getattr(g.glosa, "valor_objetado", 0) or 0)
-            except (TypeError, ValueError, KeyError):
+            except KeyError:  # adorno: lo «sin riesgo» no tiene casilla en la suma por urgencia
+                continue
+            except (TypeError, ValueError):
+                _avisar_valor_raro(g.glosa)
                 continue
         return {nivel: round(valor) for nivel, valor in valores.items()}
 

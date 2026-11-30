@@ -29,7 +29,7 @@ def get_client_ip(request) -> str:
         if cf:
             return cf
     except Exception:
-        pass
+        pass  # adorno: sin esa cabecera, cuenta la dirección de la conexión
     return get_remote_address(request)
 
 
@@ -54,7 +54,7 @@ def _limit_key_user_or_ip(request) -> str:
             if email:
                 return f"user:{email}"
     except Exception:
-        pass
+        pass  # adorno: un token que no se deja leer cuenta por la dirección, como sin token
     return get_client_ip(request)
 
 

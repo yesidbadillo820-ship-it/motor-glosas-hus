@@ -120,7 +120,7 @@ def leer_tabla(ruta, log=print):
                 try:
                     df = pd.read_csv(ruta, sep=sep, dtype=str, encoding=enc, engine="python")
                 except Exception:
-                    continue
+                    continue  # adorno: se prueba la codificación o el separador siguiente; si nada sirve, abajo se dice «No se pudo leer»
                 if df.shape[1] > 1:
                     return df
                 if una_columna is None and df.shape[1] == 1:

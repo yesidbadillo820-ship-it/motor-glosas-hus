@@ -69,6 +69,19 @@ Hágalo **en un PR que no lleve nada más**, y uno a la vez. Es el único
 momento en que se escribe en `BITACORA.md`. Si dos chats juntaran a la vez,
 esos dos sí chocarían.
 
+## Ver todos los pendientes juntos (desde el 27-11-2026)
+
+```
+python tools/juntar_pendientes.py
+```
+
+Junta la sección «PENDIENTE» de cada archivo de esta carpeta en un solo
+archivo, con la fecha y el tema de cada uno, del más nuevo al más viejo. Solo
+lee: no cambia la bitácora. Lo deja fuera del repositorio, porque el
+autodespliegue borraría lo que quede adentro. En el PC de cartera queda en
+`D:\USUARIO CARTERA\Documents\PENDIENTES DEL MOTOR\`, y con `--salida` se
+escoge otro archivo.
+
 ## Lo que esto NO arregla
 
 Si dos ramas cambian **el mismo pedazo de código** (por ejemplo, la misma

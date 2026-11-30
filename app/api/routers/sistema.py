@@ -159,14 +159,14 @@ def observabilidad(
 
         scheduler_ia = _ia_state()
     except Exception:
-        pass
+        pass  # adorno: si no se puede leer el estado del reloj, la pantalla lo muestra apagado
     scheduler_digest = {"activo": False, "ultima": None}
     try:
         from app.services.digest_scheduler import obtener_estado as _dg_state
 
         scheduler_digest = _dg_state()
     except Exception:
-        pass
+        pass  # adorno: si no se puede leer el estado del reloj, la pantalla lo muestra apagado
 
     # Métricas estáticas del código (precalculadas — no escanear FS por
     # request, eso es costoso). Estos números reflejan el estado del
@@ -671,7 +671,7 @@ def alertas_criticas_consolidadas(
                 }
             )
     except Exception:
-        pass
+        pass  # adorno: sin poder mirar el reloj, no se agrega su alerta: la pantalla de observabilidad lo muestra apagado
     try:
         from app.services.mantenimiento_scheduler import _task as _t_mant
 
@@ -685,7 +685,7 @@ def alertas_criticas_consolidadas(
                 }
             )
     except Exception:
-        pass
+        pass  # adorno: sin poder mirar el reloj, no se agrega su alerta: la pantalla de observabilidad lo muestra apagado
 
     # Ordenar por nivel: CRITICO > ALTO > MEDIO
     orden = {"CRITICO": 0, "ALTO": 1, "MEDIO": 2}
@@ -1092,7 +1092,7 @@ def info_test_suite(
                 }
             )
         except Exception:
-            continue
+            continue  # adorno: un archivo de pruebas que no se deja leer no entra a la lista
 
     return {
         "total_archivos": len(items),
@@ -2077,14 +2077,14 @@ def info_health_completo(
         if t1 and not t1.done():
             sched_ok += 1
     except Exception:
-        pass
+        pass  # adorno: un reloj que no se deja mirar no cuenta como activo
     try:
         from app.services.mantenimiento_scheduler import _task as t2
 
         if t2 and not t2.done():
             sched_ok += 1
     except Exception:
-        pass
+        pass  # adorno: un reloj que no se deja mirar no cuenta como activo
 
     # 4. Estado operacional
     total_glosas = db.query(_f.count(GlosaRecord.id)).scalar() or 0
@@ -2181,14 +2181,14 @@ def info_health_score(
         if t1 and not t1.done():
             schedulers_ok += 1
     except Exception:
-        pass
+        pass  # adorno: un reloj que no se deja mirar no cuenta como activo
     try:
         from app.services.mantenimiento_scheduler import _task as t2
 
         if t2 and not t2.done():
             schedulers_ok += 1
     except Exception:
-        pass
+        pass  # adorno: un reloj que no se deja mirar no cuenta como activo
     sched_score = schedulers_ok * 50  # 0, 50 o 100
     desglose.append(
         {

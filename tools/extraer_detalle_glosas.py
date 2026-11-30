@@ -310,7 +310,7 @@ def a_fecha(valor) -> date | None:
                 return fecha
             return None
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

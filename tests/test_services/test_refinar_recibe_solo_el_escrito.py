@@ -138,3 +138,85 @@ def test_sin_el_bloque_del_escrito_no_se_inventa(html):
     cambiado, encontrado = cambiar_el_escrito(html or "", "OTRO TEXTO")
     assert not encontrado
     assert cambiado == (html or "")
+
+
+# ── El recuadro «FUNDAMENTO NORMATIVO» en «Corregir a mano» (28-11-2026) ─────────
+#
+# FAMISANAR HUS0000576192, 27-11: el escrito se corrigió a mano y el recuadro de las
+# normas siguió con las del análisis. Va al PDF radicable. El HTML de abajo es el que
+# arma `_generar_dictamen_html` (bloque_normas), con el escrito antes y los soportes
+# después.
+
+_ESCRITO = (
+    '<div style="font-size:12px;line-height:1.9;color:#334155;white-space:pre-wrap;">'
+    "ESE HUS NO ACEPTA LA GLOSA AU0601.</div>"
+)
+_DESPUES = '<div class="soportes">RELACIÓN DE SOPORTES APORTADOS</div>'
+
+
+def _con_fundamento(*normas: str) -> str:
+    rotulo = (
+        "1 norma relevante para este caso"
+        if len(normas) == 1
+        else f"{len(normas)} normas más relevantes para este caso"
+    )
+    return (
+        _ESCRITO
+        + '\n            <div style="background:#dbeafe;border:2px solid #3b82f6;border-radius:8px;'
+        'padding:12px;margin-top:10px;">\n'
+        '                <div style="font-weight:bold;color:#1e40af;margin-bottom:8px;">'
+        f"FUNDAMENTO NORMATIVO — {rotulo}:</div>\n"
+        f'                <div style="color:#1e3a8a;line-height:1.8;">{"<br>".join(normas)}</div>\n'
+        "            </div>" + _DESPUES
+    )
+
+
+def test_las_normas_del_recuadro_salen_una_por_renglon():
+    from app.services.escrito_del_dictamen import normas_del_fundamento
+
+    html = _con_fundamento("LEY 1751 DE 2015, ARTÍCULO 15", "DECRETO 4747 &amp; 2007")
+    assert normas_del_fundamento(html) == ["LEY 1751 DE 2015, ARTÍCULO 15", "DECRETO 4747 & 2007"]
+    assert normas_del_fundamento(_ESCRITO) is None
+    assert normas_del_fundamento(None) is None
+
+
+def test_cambiar_el_fundamento_rehace_el_rotulo_y_no_toca_lo_demas():
+    from app.services.dictamen_pdf import _contenido_del_papel
+    from app.services.escrito_del_dictamen import cambiar_el_fundamento, normas_del_fundamento
+
+    html = _con_fundamento("LEY 1751 DE 2015", "DECRETO 4747 DE 2007")
+    nuevo, encontrado = cambiar_el_fundamento(html, ["RESOLUCIÓN 2765 DE 2025, ARTÍCULO 6"])
+    assert encontrado
+    assert "FUNDAMENTO NORMATIVO — 1 norma relevante para este caso:" in nuevo
+    assert normas_del_fundamento(nuevo) == ["RESOLUCIÓN 2765 DE 2025, ARTÍCULO 6"]
+    assert nuevo.startswith(_ESCRITO) and nuevo.endswith(_DESPUES)
+    assert _contenido_del_papel(nuevo)[1]["normas"] == ["RESOLUCIÓN 2765 DE 2025, ARTÍCULO 6"]
+    dos, _ = cambiar_el_fundamento(
+        html, ["LEY 1751 DE 2015", "LEY 1438 DE 2011", "LEY 100 DE 1993"]
+    )
+    assert "FUNDAMENTO NORMATIVO — 3 normas más relevantes para este caso:" in dos
+
+
+def test_sin_normas_se_va_el_recuadro_entero():
+    from app.services.escrito_del_dictamen import cambiar_el_fundamento
+
+    nuevo, encontrado = cambiar_el_fundamento(_con_fundamento("LEY 1751 DE 2015"), ["  ", ""])
+    assert encontrado
+    assert nuevo == _ESCRITO + "\n            " + _DESPUES
+    assert "FUNDAMENTO" not in nuevo and "#dbeafe" not in nuevo
+
+
+def test_lo_que_escribe_el_gestor_en_las_normas_va_escapado():
+    from app.services.escrito_del_dictamen import cambiar_el_fundamento, normas_del_fundamento
+
+    nuevo, _ = cambiar_el_fundamento(
+        _con_fundamento("LEY 1751 DE 2015"), ["LEY 1751 <b>& 2015</b>"]
+    )
+    assert "<b>" not in nuevo and "&lt;b&gt;&amp; 2015&lt;/b&gt;" in nuevo
+    assert normas_del_fundamento(nuevo) == ["LEY 1751 <b>& 2015</b>"]
+
+
+def test_sin_recuadro_no_se_inventa_uno():
+    from app.services.escrito_del_dictamen import cambiar_el_fundamento
+
+    assert cambiar_el_fundamento(_ESCRITO, ["LEY 1751 DE 2015"]) == (_ESCRITO, False)

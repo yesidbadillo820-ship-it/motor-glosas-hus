@@ -140,7 +140,8 @@ def test_con_la_regla_del_caso_el_modulo_so_usa_la_formula():
 
     con = get_system_prompt("SO", "FAMISANAR", regla_del_caso=True)
     assert "que precise cuál echa de menos" not in con
-    assert "si se confirma, reconoce ese valor" in con
+    # 26-11-2026 (P-251, MG-25): la fórmula ya no ofrece reconocer el valor.
+    assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in con
 
 
 # ── 5. El chat no promete el silencio positivo ──────────────────────────

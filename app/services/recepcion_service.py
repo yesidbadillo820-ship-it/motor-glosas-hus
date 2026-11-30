@@ -307,7 +307,7 @@ def observacion_propia(observacion: Optional[str], causal: Optional[str], valor:
         try:
             valor_p = int(round(float(m.group(1).replace(".", "").replace(",", ""))))
         except ValueError:
-            continue
+            continue  # adorno: un pedazo cuyo valor no es número no puede ser el de este renglón: se sigue con los demás
         if valor_p == objetado and p not in suyos:
             suyos.append(p)
     return suyos[0] if len(suyos) == 1 else texto
@@ -372,7 +372,7 @@ def _fix_mojibake(texto: str) -> str:
         try:
             texto = texto.encode("latin1", errors="strict").decode("utf8", errors="strict")
         except (UnicodeDecodeError, UnicodeEncodeError):
-            pass
+            pass  # adorno: si no era mojibake de verdad, el texto se deja como llegó
     # 2. Limpiar artefactos comunes de export desde Excel
     # openpyxl a veces deja literal "_x000D_" donde había \r (retorno de carro).
     texto = texto.replace("_x000D_", " ").replace("_x000A_", " ")
@@ -767,19 +767,19 @@ def _a_fecha(valor) -> Optional[datetime]:
         try:
             return datetime.strptime(s, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     # Segundo intento con separadores normalizados (ej. "2025.01.15",
     # "15 01 2025" → "15/01/2025").
     for fmt in ("%d/%m/%Y", "%Y/%m/%d", "%d/%m/%y"):
         try:
             return datetime.strptime(s_norm, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     # ISO con 'T' (ej. "2025-01-15T00:00:00").
     try:
         return datetime.fromisoformat(s.replace("Z", "").split("+")[0])
     except ValueError:
-        pass
+        pass  # adorno: no es ISO: se prueba como número de serie de Excel
     # Serial de Excel que llegó como texto numérico ("45672").
     if s.isdigit() and 1 < int(s) < 100000:
         try:
@@ -1672,7 +1672,7 @@ class RecepcionService:
             try:
                 ws = wb[nombre_hoja]
             except KeyError:
-                continue
+                continue  # adorno: el nombre sale de wb.sheetnames: la hoja siempre está
 
             # Escaneo rápido de los primeros 5 encabezados para detectar tipo.
             # CONCEPTOS gana si aparecen columnas ListadoConceptos.*;
@@ -2351,7 +2351,7 @@ class RecepcionService:
                 try:
                     self.db.rollback()
                 except Exception:
-                    pass
+                    pass  # adorno: deshacer lo que ya falló; el error de la fila queda abajo en el resumen y en el registro
                 resumen.errores.append(f"Fila {num_fila}: {e}")
                 logger.warning(f"Error procesando fila {num_fila}: {e}")
                 continue
@@ -2569,8 +2569,12 @@ class RecepcionService:
                     if glosa_padre is not None:
                         try:
                             self.db.flush()
-                        except Exception:
-                            pass
+                        except Exception as e_flush:  # noqa: BLE001
+                            # Se dice (28-11-2026): el error vuelve al guardar el lote.
+                            logger.warning(
+                                f"[I/R] factura={factura}: no se pudo guardar el consecutivo "
+                                f"de la glosa del libro: {e_flush}"
+                            )
                     _padre_cache[_ck] = glosa_padre
                 if not glosa_padre:
                     resumen.conceptos_huerfanos.append(

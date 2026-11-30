@@ -1059,7 +1059,7 @@ async def _generar_seccion_codigo(
     try:
         registrar_estadistica_qg(resultado)
     except Exception:
-        pass
+        pass  # adorno: la estadística del control de calidad es para el tablero; el dictamen sigue
 
     if resultado.estado == "RECHAZADO_PRE" or not (resultado.dictamen_final or "").strip():
         logger.warning(

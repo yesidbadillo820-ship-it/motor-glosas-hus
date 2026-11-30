@@ -717,7 +717,7 @@ def _catalogo() -> dict[str, tuple[str, ...]]:
             with gzip.open(datos / archivo, "rt", encoding="utf-8") as f:
                 tabla = json.load(f)[raiz]
         except Exception:
-            continue
+            continue  # adorno: sin ese catálogo, solo se compara por código
         for cod, valor in tabla.items():
             for v in valor if isinstance(valor, list) else [valor]:
                 nombre = _plano(v.get(campo, "")) if isinstance(v, dict) else ""

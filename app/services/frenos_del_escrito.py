@@ -43,6 +43,14 @@ MARCA_DOCUMENTO_QUE_NADIE_PIDIO = "EL ESCRITO HABLA DE UN DOCUMENTO QUE LA GLOSA
 MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO = (
     "Dice que la entidad pidió un documento, y la glosa no pide ninguno"
 )
+# 27-11-2026 (FOMAG HUS0000580849, P-44): el escrito que afirma el −15 % o el −20 % del
+# contrato de FOMAG, que no está decidido.
+MARCA_DESCUENTO_DE_FOMAG = (
+    "EL ESCRITO AFIRMA EL DESCUENTO DEL CONTRATO DE FOMAG, QUE NO ESTÁ DECIDIDO"
+)
+MOTIVO_DESCUENTO_DE_FOMAG = (
+    "Afirma el −15 % o el −20 % del contrato de FOMAG, que no está decidido (P-44)"
+)
 MARCA_FILA_QUE_NO_NOMBRA = "EL ESCRITO NO NOMBRA LA FILA DEL PLAN QUE LE DIO EL MOTOR"
 MOTIVO_FILA_QUE_NO_NOMBRA = (
     "No nombra la fila del Anexo 1 (Res. 2765 de 2025) que el motor encontró para lo objetado"
@@ -69,6 +77,10 @@ _RE_CODIGO = re.compile(
     r"(?P<codigo>[A-Z]{0,4}\d[0-9A-Z]*(?:-\d{1,3})?)\b"
 )
 _RE_CODIGO_DE_GLOSA = re.compile(r"^[A-Z]{2}\d{4}$")
+#: 27-11-2026 (la recalificación del PC): «MANUAL TARIFARIO SOAT 2026» no nombra el
+#: código 2026, nombra el año. Un SOAT tiene 5 cifras, un CUPS 6 y un CUM 8: cuatro
+#: cifras entre 1990 y 2099 son un año.
+_RE_UN_ANIO = re.compile(r"^(?:19[9]\d|20\d{2})$")
 
 
 def _codigos_del_escrito(escrito: str) -> list[str]:
@@ -77,7 +89,7 @@ def _codigos_del_escrito(escrito: str) -> list[str]:
         codigo = m.group("codigo")
         if sum(ch.isdigit() for ch in codigo) < 4:
             continue
-        if _RE_CODIGO_DE_GLOSA.match(codigo):
+        if _RE_CODIGO_DE_GLOSA.match(codigo) or _RE_UN_ANIO.match(codigo):
             continue
         if codigo not in vistos:
             vistos.append(codigo)
@@ -173,6 +185,45 @@ def documento_que_nadie_pidio(escrito: str, texto_glosa: str, codigo: str) -> st
         return ""
     m = _RE_DOCUMENTO_PEDIDO.search(_plano(escrito))
     return m.group(0) if m else ""
+
+
+# ── 2b · El descuento de FOMAG que no está decidido (P-44) ─────────────────
+
+#: Cuando Yesid decida P-44 (¿el SOAT −15 % de la malla o el −20 % del catálogo y del
+#: Acta 012?), este freno se cambia por la cuenta del que rija.
+DESCUENTO_DE_FOMAG_DECIDIDO = False
+
+_RE_PORCENTAJE_DE_DESCUENTO = re.compile(
+    r"(?:[-\u2212\u2013]\s*|\bMENOS\s+(?:EL\s+)?|\bDESCUENTO\s+DEL?\s+)"
+    r"(?:\d{1,2}|VEINTE|QUINCE|DIEZ|CINCO)\s*(?:%|POR\s*CIENTO)"
+)
+_RE_EL_CONTRATO = re.compile(r"PACTAD|CONTRAT|\bACTA\b|ACUERDO|CONVENI|NEGOCIACI|TARIFA|\bSOAT\b")
+#: «La entidad liquidó con el −20 %» cuenta lo que hizo la entidad: no lo afirma el HUS.
+_RE_LO_HIZO_LA_ENTIDAD = re.compile(
+    r"\b(?:LA\s+ENTIDAD|FOMAG|LA\s+EPS|EL\s+PAGADOR|LA\s+FIDUPREVISORA)\b[^.;]{0,60}?"
+    r"\b(?:LIQUID|APLIC[OÓ]|RECONOC|PAG[OÓ]|DESCONT)"
+)
+
+
+def descuento_de_fomag_que_afirma(escrito: str, eps: str) -> str:
+    """La frase con que el escrito afirma el −X % del contrato de FOMAG; "" si no hay.
+
+    27-11-2026 (HUS0000580849). La IA escribió que lo facturado «corresponde
+    exactamente» al Acta 012 con el −15 % y, en el mismo escrito, citó el −20 %. El
+    descuento de FOMAG no está decidido (P-44), y el motor no da por buena ninguna
+    cuenta del −X % hasta que se decida (P-103). Solo con FOMAG, y no cuando el escrito
+    cuenta lo que hizo la entidad."""
+    if DESCUENTO_DE_FOMAG_DECIDIDO or "FOMAG" not in _plano(eps):
+        return ""
+    # Sin partir en «NO. 012»: el punto de una abreviatura antes de un número no cierra.
+    for frase in re.split(r"(?<=[.;])\s+(?!\d)|\n+", _plano(escrito)):
+        if (
+            _RE_PORCENTAJE_DE_DESCUENTO.search(frase)
+            and _RE_EL_CONTRATO.search(frase)
+            and not _RE_LO_HIZO_LA_ENTIDAD.search(frase)
+        ):
+            return frase.strip()[:200]
+    return ""
 
 
 # ── 3 · La fila del plan que el escrito no nombra ────────────────────────

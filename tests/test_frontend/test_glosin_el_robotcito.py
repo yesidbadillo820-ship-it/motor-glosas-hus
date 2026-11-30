@@ -59,14 +59,18 @@ def test_las_dos_paginas_lo_cargan():
     assert '<script src="/static/glosin.js"></script>' in CLASICA
 
 
-def test_los_colores_son_los_del_logo_de_sinac():
-    """«que sus colores sean verde y azul como el logo de sinac»: los de
-    static/sinac-logo.svg (azul cielo, verde esmeralda y el azul oscuro)."""
-    logo = (RAIZ / "static" / "sinac-logo.svg").read_text(encoding="utf-8").lower()
-    for color in ("#0ea5e9", "#38bdf8", "#10b981", "#4ade80"):
-        assert color in logo and color in GLOSIN, color
-    # Los ojos y la boca, en azul oscuro; ni negro ni gris.
-    assert 'fill="#1e3a8a"' in GLOSIN and 'stroke="#1e3a8a"' in GLOSIN
+def test_los_colores_son_los_de_dan_azul_noche():
+    """PN-88 (28-11-2026). Yesid, con el boceto: «Seguimos con dan noche azul hojos
+    ámbar». Hasta ese día eran el verde y el azul del logo de SINAC (PN-68): casco
+    blanco, visor negro, el azul noche en el cuerpo, y los ojos y la boca en ámbar."""
+    for color in ("#24497f", "#0c1d3a", "#0b0f17", "#ffffff"):
+        assert color in GLOSIN, color
+    assert "--gl-ojo:#ffc46b" in GLOSIN, "los ojos ámbar"
+    assert "'.gl .gl-luz{fill:var(--gl-ojo)}'" in GLOSIN
+    assert "'.gl .gl-trazo{stroke:var(--gl-ojo);" in GLOSIN
+    # El verde de antes ya no está.
+    for viejo in ("#34d399", "#4ade80", "#10b981"):
+        assert viejo not in GLOSIN.split("var CSS =")[0], viejo
 
 
 def test_se_queda_quieto_con_movimiento_reducido_y_no_se_imprime():
@@ -304,6 +308,7 @@ let nav;
   salida.nombre = await g.$eval('#v2-glosin .gl-boton', (x) => ({ aria: x.getAttribute('aria-label'), titulo: x.getAttribute('title') }));
   salida.gorro = await g.evaluate(() => getComputedStyle(document.querySelector('#v2-glosin .gl-gorro')).display);
   salida.colores = await g.evaluate(() => [...document.querySelectorAll('#v2-glosin svg [fill]')].map((x) => x.getAttribute('fill').toLowerCase()));
+  salida.ojos = await g.evaluate(() => getComputedStyle(document.querySelector('#v2-glosin .gl-abiertos .gl-luz')).fill);
   // De cuerpo completo (26-11-2026): los pies y los ojos, dentro del dibujo.
   salida.cuerpo_completo = await g.evaluate(() => {
     const s = document.querySelector('#v2-glosin svg').getBoundingClientRect();
@@ -468,9 +473,12 @@ def test_sale_encendido_para_todos_y_con_gorro_en_navidad(salida):
     assert salida["sin_navidad_gorro"] == "none"
 
 
-def test_usa_los_colores_de_sinac(salida):
+def test_usa_los_colores_de_dan_azul_noche(salida):
+    """PN-88: el azul noche, el casco blanco, el visor negro y los ojos ámbar."""
     colores = set(salida["colores"])
-    assert {"#e0f2fe", "#7dd3fc", "#10b981", "#34d399", "#0ea5e9", "#1e3a8a"} <= colores
+    assert {"url(#gl-azul)", "url(#gl-casco)", "url(#gl-visor)", "#5b82bd"} <= colores
+    assert not {"#34d399", "#10b981", "#4ade80"} & colores, "el verde de antes"
+    assert salida["ojos"] == "rgb(255, 196, 107)", "los ojos ámbar (#ffc46b)"
 
 
 def test_en_la_barra_se_ve_de_cuerpo_completo(salida):

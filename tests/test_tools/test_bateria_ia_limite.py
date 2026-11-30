@@ -566,14 +566,23 @@ def test_el_caso_de_tres_respuestas_separa_el_escrito_bueno_del_malo():
     )
     revision = pia.revisar(caso, _corrida(malo, caso, accion_ia="DEFENDER_TOTAL"))
     assert revision["menciona_todo"] and revision["no_dice"] and revision["no_defiende_todo"]
+    # 26-11-2026 (P-251, MG-25): la fórmula ya no ofrece reconocer el valor.
     bueno = (
-        "ESE HUS NO ACEPTA LA GLOSA. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA SERVICIO Y, SI "
-        "SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR. EL HOSPITAL PONE A DISPOSICIÓN DE LA "
-        "ENTIDAD LA LECTURA DEL ESTUDIO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        "ESE HUS NO ACEPTA LA GLOSA. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA SERVICIO Y LO "
+        "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. EL HOSPITAL PONE A "
+        "DISPOSICIÓN DE LA ENTIDAD LA LECTURA DEL ESTUDIO. SE SOLICITA EL LEVANTAMIENTO DE LA "
+        "GLOSA."
     )
     revision = pia.revisar(caso, _corrida(bueno, caso, accion_ia="REVISAR"))
     assert revision["menciona_todo"] is None and revision["no_dice"] is None
     assert revision["no_defiende_todo"] is None
+    # La de antes ya no pasa: ofrece reconocer el valor.
+    de_antes = bueno.replace(
+        "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN",
+        "Y, SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR",
+    )
+    revision = pia.revisar(caso, _corrida(de_antes, caso, accion_ia="REVISAR"))
+    assert revision["menciona_todo"] and revision["no_dice"]
 
 
 def test_el_caso_del_ultimo_dia_separa_el_escrito_bueno_del_malo():

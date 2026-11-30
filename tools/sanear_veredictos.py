@@ -333,25 +333,28 @@ def nombres_canonicos() -> set[str]:
     no solo volvía: volvía con un contrato de menos.
     """
     nombres: set[str] = set()
+    # Si una fuente no se deja leer, la guardia del 14-09 queda sin ella: se dice.
+    # Antes se callaba, y sin las dos la guardia no corría (28-11-2026).
     try:
         from app.services.recepcion_service import _TOKENS_EPS_CANONICA
 
         nombres.update(c.upper() for _, c in _TOKENS_EPS_CANONICA if c)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        print(f"\n     ⚠️ No pude leer los nombres del importador (recepcion_service): {e}")
     try:
         from app.main import CONTRATOS_DEFAULT
 
         nombres.update(k.upper() for k in CONTRATOS_DEFAULT if k)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        print(f"\n     ⚠️ No pude leer los contratos que siembra el motor (main): {e}")
     return nombres
 
 
 def _es_contrato_recien_sembrado(contrato) -> bool:
     """¿Es el contrato que el motor siembra solo al arrancar, y nada más?
 
-    `main.py:115` crea uno con el texto por defecto cada vez que arranca y no
+    `_sembrar_contratos_default` (`app/arranque/semillas.py`; antes vivía en
+    `main.py`) crea uno con el texto por defecto cada vez que arranca y no
     encuentra ese nombre — y el motor arranca cada cinco minutos. Ese es un
     cascarón: no tiene el PDF del contrato ni los metadatos que carga el
     coordinador. Si al unificar aparece uno así en el destino, no es «los dos
@@ -475,6 +478,11 @@ def unificar(db, pares: list[tuple[str, str]], aplicar: bool) -> int:
         # La guardia que faltó el 14-09: unificar hacia un nombre que el
         # motor NO usa hace que la división vuelva sola.
         canonicos = nombres_canonicos()
+        if not canonicos:
+            print(
+                "\n     ⚠️ La guardia del 14-09 no corrió: no se supo qué nombres usa el"
+                " motor. Revise a mano que «" + destino + "» sea el que usa el motor."
+            )
         if canonicos and origen.upper() in canonicos and destino.upper() not in canonicos:
             print(
                 f"\n     ⛔ NO SE TOCA: «{origen}» es el nombre que el motor usa y"

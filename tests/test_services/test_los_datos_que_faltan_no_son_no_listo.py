@@ -53,9 +53,10 @@ class TestLaClasificacion:
             "Falta el año de la atención para saber qué plan de beneficios rige",
             # P-99, decisión de Yesid del 03-11-2026: lo confirma el gestor en el contrato.
             "Falta confirmar que el contrato no le pone precio propio al material de osteosíntesis",
-            # MG-23, decisión de Yesid del 24-11-2026: «el gestor decide si acepta antes
-            # de radicar».
-            "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+            # MG-23, decisión de Yesid del 24-11-2026, con MG-25 desde el 26-11: el gestor
+            # revisa con qué se sustenta lo facturado; desde el motor no se acepta nada.
+            "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+            "contrato)",
         }
 
     def test_cada_dato_tiene_su_marca(self):

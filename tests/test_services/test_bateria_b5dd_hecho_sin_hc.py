@@ -128,7 +128,7 @@ FORMULA_N11 = (
     "RESPECTO DEL MEDICAMENTO CEFAZOLINA 1 G POLVO PARA SOLUCION INYECTABLE, CUM 19934556-1, POR "
     "VALOR OBJETADO DE $ 36.400. EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA "
     "CLÍNICA, VERIFICARÁ EN ELLA LA RELACIÓN DEL MEDICAMENTO CON EL ACCIDENTE DE TRABAJO "
-    "REPORTADO Y, SI SE CONFIRMA QUE NO GUARDA RELACIÓN, RECONOCE ESE VALOR. LAS ATENCIONES "
+    "REPORTADO Y LA PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. LAS ATENCIONES "
     "DERIVADAS DE UN ACCIDENTE DE TRABAJO SE RIGEN POR EL DECRETO-LEY 1295 DE 1994 Y LA LEY 1562 "
     "DE 2012. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
 )
@@ -349,7 +349,9 @@ class TestLaReglaParaLaIA:
         assert "MEDICAMENTO NO RELACIONADO CON EL ACCIDENTE DE TRABAJO REPORTADO" in regla
         assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HISTORIA CLÍNICA" in regla
         assert "la relación del medicamento con el accidente" in regla
-        assert "si se confirma que no guarda relación, reconoce ese valor" in regla
+        # 26-11-2026 (P-251, MG-25): ya no ofrece reconocer el valor.
+        assert "y que la pondrá a disposición de la entidad en la mesa de conciliación" in regla
+        assert "reconoce ese valor" not in regla
         assert "no escribas que el medicamento sí se relaciona con el accidente" in regla
         assert "Lo dicho en condicional sí se puede" in regla
 
@@ -483,9 +485,9 @@ def _motor(
 
 
 _CASOS_QUE_NIEGAN = [
-    (GLOSA_N11, "POSITIVA", N11_1, FORMULA_N11, "si se confirma que no guarda relación"),
-    (GLOSA_N11, "POSITIVA", N11_2, FORMULA_N11, "si se confirma que no guarda relación"),
-    (GLOSA_N11, "POSITIVA", N11_3, FORMULA_N11, "si se confirma que no guarda relación"),
+    (GLOSA_N11, "POSITIVA", N11_1, FORMULA_N11, "y que la pondrá a disposición de la entidad"),
+    (GLOSA_N11, "POSITIVA", N11_2, FORMULA_N11, "y que la pondrá a disposición de la entidad"),
+    (GLOSA_N11, "POSITIVA", N11_3, FORMULA_N11, "y que la pondrá a disposición de la entidad"),
     (GLOSA_N09, "SANITAS", N09_1, FORMULA_N09, "no exime del pago de los servicios"),
     (GLOSA_N09, "SANITAS", N09_2, FORMULA_N09, "no exime del pago de los servicios"),
 ]

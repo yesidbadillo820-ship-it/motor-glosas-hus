@@ -32,6 +32,8 @@ from typing import Any, Optional
 from sqlalchemy import and_, case, func, or_, true
 from sqlalchemy.orm import Session, load_only
 
+from app.core.logging_utils import logger
+
 from app.models.db import (
     ROL_COORDINADOR,
     ROL_SUPER_ADMIN,
@@ -115,9 +117,14 @@ def _entidad(glosa) -> str:
         return glosa.eps or ""
 
 
-def correo_de_la_glosa(glosa) -> Optional[dict]:
+def correo_de_la_glosa(
+    glosa, db: Optional[Session] = None, *, con_el_motor: bool = True
+) -> Optional[dict]:
     """Cómo se manda por correo la respuesta de esta glosa, o None si su entidad
     no se contesta así (P-160, `app/data/correo_de_respuesta_de_glosas.json`).
+
+    `con_el_motor=False`: sin lo que ve la pantalla del buzón (el envío ya lo sabe y no
+    lo vuelve a leer por cada factura del correo, PN-87).
 
     26-11-2026. Yesid, con la ventana de «Marcar radicada» de la HUS0000577566
     (FAMISANAR): «no lo veo que arma un correo que deje el correo listo para
@@ -130,9 +137,113 @@ def correo_de_la_glosa(glosa) -> Optional[dict]:
 
         nombres = [x for x in (_entidad(glosa), glosa.eps, glosa.tercero_nombre) if x]
         nits = [glosa.tercero_nit] if glosa.tercero_nit else []
-        return correo_de_respuesta(nombres, nits)
+        cr = correo_de_respuesta(nombres, nits)
     except Exception:  # noqa: BLE001 — sin la plantilla, la ventana de siempre
         return None
+    if cr is not None:
+        # P-258 (26-11-2026): si el motor puede enviarlo él mismo desde el buzón del
+        # hospital, y en qué modo. Nunca la clave. Si falla, la ventana de PN-84.
+        if con_el_motor:
+            try:
+                from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
+
+                cr["motor"] = lo_que_ve_la_pantalla()
+            except Exception:  # noqa: BLE001
+                cr["motor"] = None
+        # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del
+        # PDF que se manda (`valores_del_papel`), no las de la ficha de la glosa.
+        if db is not None:
+            try:
+                from app.services.respuesta_del_concepto import valores_del_papel
+
+                v = valores_del_papel(db, glosa)
+                cr["valores"] = {"glosado": v.objetado, "aceptado": v.aceptado}
+            except Exception:  # noqa: BLE001 — sin las cifras, la ventana usa las de la ficha
+                db.rollback()
+                cr["valores"] = None
+    return cr
+
+
+def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optional[dict]:
+    """Por dónde se contesta la entidad de esta glosa, para «Marcar radicada».
+
+    27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
+    mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados», y
+    «no solo fomag quiere que todas las entidades quden como proteger». La ventana envía
+    sola por correo (`correo`, P-258) o con el robot del portal (`robot`,
+    `robot_desde_la_ventana`). Donde todavía no puede, `texto` dice por dónde se radica
+    y por qué el motor no lo hace solo, y la ventana pide la evidencia como siempre."""
+    try:
+        from app.services.radicacion_entidades import _solo_la_direccion, canal_de
+        from app.services.robot_desde_la_ventana import robot_de_la_glosa
+
+        entidad = _entidad(glosa) or glosa.eps or ""
+        otros = [x for x in (glosa.eps, glosa.tercero_nombre) if x]
+        c = canal_de(entidad, glosa.tercero_nit or "", otros, con_el_correo=False)
+        robot = robot_de_la_glosa(db, glosa)
+    except Exception:  # noqa: BLE001 — sin el canal, la ventana de siempre
+        logger.exception(f"Glosa {getattr(glosa, 'id', '?')}: el canal para la ventana")
+        db.rollback()
+        return None
+    nombre = entidad or "La entidad"
+    modo, portal, medio = c["modo"], c["portal_rpa"] or "", c["medio"] or ""
+    link = _solo_la_direccion(c["direccion"])
+    en = f" ({link})" if link else ""
+    if robot or correo:
+        texto = ""
+    elif modo == "ROBOT":
+        texto = (
+            f"En {portal} el robot cierra en el portal la respuesta que ya cargó el bot de "
+            "respuestas, en paquete, desde «Radicar respuestas». Si ya quedó radicada, deje "
+            "aquí el número y la evidencia."
+        )
+    elif modo == "PERSONA":
+        texto = (
+            f"{nombre} la radica una persona en su portal ({portal}): pide captcha o token, y "
+            "no hay robot (matriz del 03-09-2026). Radíquela allí y deje aquí el número y la "
+            "evidencia."
+        )
+    elif modo == "PORTAL" and portal == "GENESIS":
+        texto = (
+            f"{nombre} se contesta en GENESIS{en}. Su robot ya existe (G-59), pero todavía "
+            "corre desde el PC: falta conectarlo con esta ventana. Mientras tanto, radíquela "
+            "allí y deje aquí el número y el pantallazo."
+        )
+    elif modo == "PORTAL":
+        texto = (
+            f"{nombre} se contesta en su portal{en}. El motor todavía no tiene su robot "
+            "(G-59): radíquela allí y deje aquí el número y el pantallazo."
+        )
+    elif modo == "CORREO":
+        porque = c["aviso"] or (
+            f"El motor no le arma el correo: {c['motivo']}"
+            if c["motivo"]
+            else "El motor no le arma el correo: la ficha no trae las direcciones."
+        )
+        texto = (
+            f"La ficha de Cartera dice «{medio}». {porque} Envíelo usted y deje aquí la "
+            "evidencia del envío."
+        )
+    elif modo == "FISICO":
+        texto = (
+            f"{nombre} se radica en físico, según la ficha de Cartera. Deje aquí el número del "
+            "recibido y la evidencia."
+        )
+    else:
+        texto = (
+            f"La ficha de entidades de Cartera no dice por dónde se contesta {nombre}. Deje "
+            "aquí el número y la evidencia de cómo se radicó."
+        )
+    return {
+        "modo": modo,
+        "portal": portal,
+        "medio": medio,
+        "direccion": link,
+        "ficha": c["ficha"],
+        "aviso": c["aviso"],
+        "texto": texto,
+        "robot": robot,
+    }
 
 
 # 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
@@ -1300,6 +1411,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         normas = extraer_citas(texto) if texto else []
     except Exception:  # noqa: BLE001 — sin el extractor, sin etiquetas
         normas = []
+    # 26-11-2026 (P-160) y 27-11-2026: el correo listo, y por dónde se contesta.
+    correo = correo_de_la_glosa(g, db)
     return {
         "id": g.id,
         "caso": {
@@ -1361,7 +1474,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         "piloto": lo_que_decidio_el_piloto(db, g),
         # 26-11-2026 (P-160): si la entidad se contesta por correo, el correo
         # listo para «Marcar radicada».
-        "correo_de_respuesta": correo_de_la_glosa(g),
+        "correo_de_respuesta": correo,
+        # 27-11-2026: por dónde se contesta la entidad, y si el robot del portal la
+        # radica desde la ventana («no solo fomag quiere que todas las entidades…»).
+        "canal": canal_para_la_ventana(db, g, correo),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,
@@ -1607,7 +1723,9 @@ def _del_servidor_de_facturacion(
             try:
                 if not carpeta.is_dir():
                     continue
-            except OSError:
+            except (
+                OSError
+            ):  # adorno: una carpeta que no se deja mirar se salta; se buscan las demás
                 continue
             hallados = _archivos_en(carpeta, patron)
             if hallados:

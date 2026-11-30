@@ -86,6 +86,12 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _dinero import a_numero, a_texto  # noqa: E402  (lector único de pesos)
+from _sin_confirmar import (  # noqa: E402  (lo que el portal no confirmó, A2 27-11-2026)
+    NO_CONFIRMADA,
+    SIN_INTENTAR,
+    aviso_radicacion,
+    resumen_sin_confirmar,
+)
 
 
 def _exigir_playwright() -> None:
@@ -284,6 +290,11 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
         try:
             num = int(row[idx["num"]] or 0)
         except (TypeError, ValueError):
+            # Antes se saltaba callado (A2, 27-11-2026): esa objeción no se contesta.
+            logger.warning(
+                f"  ⚠ {factura}: el número de objeción {row[idx['num']]!r} no es un número; "
+                "ese renglón del Excel no se contesta."
+            )
             continue
         if num <= 0:
             continue
@@ -330,7 +341,7 @@ def cargar_indice(ruta: Path) -> dict[str, Path]:
             texto = ruta.read_text(encoding=enc)
             break
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba la codificación siguiente)
     else:
         raise RuntimeError(f"No pude decodificar el indice: {ruta}")
 
@@ -530,7 +541,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             _memo_filtro["trigger"] = sel
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el selector siguiente; si ninguno, se avisa abajo)
     else:
         header.click()
 
@@ -557,7 +568,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             _memo_filtro["input"] = sel
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el selector siguiente; si ninguno, se avisa abajo)
     if input_buscar is None:
         _screenshot_debug(page, f"filtro_no_encontrado_{factura_corta}")
         raise PlaywrightTimeout("No encontre el input del filtro # Factura.")
@@ -620,7 +631,7 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
         except FacturaNoPendiente:
             raise
         except Exception:
-            pass  # DOM re-renderizando; reintento en el próximo ciclo
+            pass  # adorno: si falla, no pasa nada (el DOM se está redibujando: reintenta en el ciclo siguiente)
         if time.time() >= deadline:
             raise FacturaNoPendiente(
                 f"Factura {factura_corta} no aparece en la grilla (¿ya finalizada?)."
@@ -667,7 +678,7 @@ def _localizar_fila_objecion(page: Page, num_objecion: int):
             fila.wait_for(state="visible", timeout=1500)
             return fila
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba la fila siguiente)
     return None
 
 
@@ -684,7 +695,7 @@ def _fila_contestada(fila) -> bool:
             if "contestad" in txt:
                 return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (si no se puede leer, la contesta otra vez con el mismo texto)
     try:
         badge = fila.locator("span[id*='vGRIDBADGE']").first
         if badge.count() > 0:
@@ -694,7 +705,7 @@ def _fila_contestada(fila) -> bool:
             if "contest" in title or "content" in title:
                 return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (si no se puede leer, la contesta otra vez con el mismo texto)
     return False
 
 
@@ -716,7 +727,7 @@ def _pagina_actual_grilla(page: Page) -> tuple[int, int] | None:
         if m:
             return int(m.group(1)), int(m.group(2))
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (devuelve None y quien llama lo maneja)
     return None
 
 
@@ -750,7 +761,7 @@ def _primera_objecion_visible(page: Page) -> str | None:
         if loc.count() > 0:
             return (loc.text_content(timeout=600) or "").strip()
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (devuelve None y quien llama lo maneja)
     return None
 
 
@@ -845,7 +856,7 @@ def _ctx_modal_por_texto(page: Page):
                 if loc.count() > 0 and loc.first.is_visible():
                     return ctx
             except Exception:
-                continue
+                continue  # adorno: si falla, no pasa nada (prueba el marcador siguiente)
     return None
 
 
@@ -900,7 +911,7 @@ def _primer_visible(scope, selector: str):
             if cand.is_visible():
                 return cand
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno se ve, quien llama lo dice)
     return None
 
 
@@ -951,7 +962,7 @@ def abrir_modal_objecion(
                 _cerrar_popup_forzado(page)
                 page.wait_for_timeout(500)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (cierra la ventanita anterior si quedó abierta)
 
     # La grilla puede estar ordenada por otra columna (VI Aceptado), así que la
     # objeción puede estar en cualquier página. Arrancamos en la página 1 y
@@ -999,7 +1010,7 @@ def abrir_modal_objecion(
         try:
             candidato.scroll_into_view_if_needed(timeout=2000)
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (el clic lo intenta igual)
         try:
             candidato.click(timeout=4000)
         except PlaywrightTimeout as e:
@@ -1021,7 +1032,7 @@ def abrir_modal_objecion(
         try:
             page.keyboard.press("Escape")
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (cierra lo que quedó abierto antes de reintentar)
         page.wait_for_timeout(400)
 
     _dump_diagnostico(page, fila, num_objecion)
@@ -1052,10 +1063,10 @@ def _clic_tab(ctx, page: Page, nombre_tab: str, marcador: str | None = None) -> 
                     ctx.locator(marcador).first.wait_for(state="visible", timeout=2500)
                     return
                 except Exception:
-                    pass  # marcador no apareció: caer al settle corto
+                    pass  # adorno: si falla, no pasa nada (el marcador no apareció: cae a la espera corta)
             page.wait_for_timeout(350)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: si falla, no pasa nada (el paso siguiente no encuentra su campo y lo dice)
 
 
 def _setear_fecha_respuesta(ctx, page: Page) -> None:
@@ -1394,7 +1405,7 @@ def llenar_informacion_glosa(ctx, page: Page, aceptado: int, detalle: str) -> No
         if nc_input.count() > 0:
             nc_input.fill("")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (ya no van notas crédito: solo deja el campo vacío)
 
     # Campo Detalle Respuesta (textarea). fill() ATÓMICO, no type char-a-char:
     # el tipeo lento se mezclaba con el campo de fecha y partía el texto.
@@ -1438,7 +1449,7 @@ def _ya_tiene_soportes(ctx) -> bool:
         if ctx.locator("text=Activo").count() > 0:
             return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (si no se puede mirar, sube los soportes como en una nueva)
     return False
 
 
@@ -1459,12 +1470,12 @@ def _cerrar_popup_forzado(page: Page) -> None:
                 page.wait_for_timeout(500)
                 break
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba la X siguiente)
     try:
         page.keyboard.press("Escape")
         page.wait_for_timeout(400)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (cerrar la ventanita a la fuerza)
 
 
 # «Iniciar subida», de la forma de antes a la de ahora. El 09-11-2026 el
@@ -1492,17 +1503,23 @@ def boton_iniciar_subida(page: Page, ctx):
     return None
 
 
-def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
+def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> str:
     """Tab 'Soportes' del modal: sube los archivos SÓLO si la objeción aún no
-    tiene soportes (no re-sube ni duplica los ya cargados)."""
+    tiene soportes (no re-sube ni duplica los ya cargados).
+
+    Devuelve "" si subieron (o ya estaban, o no había qué subir) y, si no, el
+    motivo. Antes no devolvía nada: con «Iniciar subida» sin responder, la
+    objeción se guardaba sin soportes y la factura salía OK (A2, 27-11-2026;
+    el 19-10 le pasó a la HUS564583 y no se supo si los PDF subieron).
+    """
     if not archivos:
-        return
+        return ""
     _clic_tab(ctx, page, "Soportes")
     page.wait_for_timeout(600)
 
     if _ya_tiene_soportes(ctx):
         logger.info("  esta objeción ya tiene soportes cargados → no re-subo")
-        return
+        return ""
 
     # El <input type=file> puede estar en ctx o en un iframe anidado.
     file_input = None
@@ -1513,22 +1530,25 @@ def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
                 file_input = loc.first
                 break
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el marco siguiente; si en ninguno está, se dice abajo)
     if file_input is None:
         _screenshot_debug(page, "sin_input_file_soportes")
         logger.warning("  No encontré el input de archivos en el tab Soportes; sigo sin soportes.")
-        return
+        return "no encontré el campo de archivos en «Soportes»"
     file_input.set_input_files([str(p) for p in archivos])
     page.wait_for_timeout(1000)
 
+    motivo = ""
     btn_iniciar = boton_iniciar_subida(page, ctx)
     if btn_iniciar is not None:
         try:
             btn_iniciar.click(timeout=5000)
-        except PlaywrightTimeout:
-            pass
+        except PlaywrightTimeout as e:
+            motivo = f"«Iniciar subida» no se dejó oprimir: {str(e).splitlines()[0]}"
+            logger.warning(f"  {motivo}. Los soportes pueden no haber subido.")
     else:
         logger.warning("  Sin botón 'Iniciar subida' visible; intento seguir.")
+        motivo = "no vi el botón «Iniciar subida»"
 
     # Esperar a que terminen las barras de progreso.
     deadline = time.time() + (5 + 4 * len(archivos))
@@ -1538,7 +1558,7 @@ def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
             try:
                 en_progreso += c.locator(".progress-bar:not([aria-valuenow='100'])").count()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (si no se puede contar en un marco, cuenta en los otros)
         if en_progreso == 0:
             break
         page.wait_for_timeout(500)
@@ -1551,6 +1571,8 @@ def subir_soportes_modal(ctx, page: Page, archivos: list[Path]) -> None:
             page.wait_for_timeout(500)
         except PlaywrightTimeout:
             logger.warning("  No pude clickear 'Agregar' del modal de soportes.")
+            motivo = motivo or "«Agregar» no se dejó oprimir"
+    return motivo
 
 
 def _hay_caracteres_especiales(page: Page, ctx) -> bool:
@@ -1560,7 +1582,7 @@ def _hay_caracteres_especiales(page: Page, ctx) -> bool:
             if err.count() > 0 and err.is_visible():
                 return True
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el marco siguiente)
     return False
 
 
@@ -1594,14 +1616,14 @@ def _dump_botones(page: Page, etiqueta: str) -> None:
                     eid = e.get_attribute("id") or ""
                     lineas.append(f"[{(fr.url or '')[-45:]}] '{txt[:40]}' id={eid}")
                 except Exception:
-                    continue
+                    continue  # adorno: si falla, no pasa nada (solo es el volcado de diagnóstico)
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (solo es el volcado de diagnóstico)
     try:
         ruta.write_text("\n".join(lineas), encoding="utf-8")
         logger.info(f"  Botones visibles → {ruta}")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo es el volcado de diagnóstico)
 
 
 def confirmar_modal(ctx, page: Page) -> None:
@@ -1637,7 +1659,7 @@ def confirmar_modal(ctx, page: Page) -> None:
         _settle_post_confirmacion(page)
         return
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: no es un fallo (si no cerró en 5 s, se mira la validación y se espera más)
 
     # Sigue abierto a los 5s: ¿la validación del portal rechazó el texto?
     if _hay_caracteres_especiales(page, ctx):
@@ -1652,7 +1674,7 @@ def confirmar_modal(ctx, page: Page) -> None:
         _settle_post_confirmacion(page)
         return
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: no es un fallo (si no cerró en 25 s, abajo se dice que NO se guardó)
 
     # No cerró en 25s → diagnóstico + cierre forzado; la objeción NO se guardó.
     _dump_botones(page, "modal_no_cierra")
@@ -1738,7 +1760,15 @@ def enviar_finalizar(
         # Sin diálogo no tenemos confirmación textual; igual dejamos evidencia
         # del estado de la grilla para que el usuario pueda revisar.
         _screenshot_evidencia(page, factura_corta, evidencias_dir, sufijo="sin_dialogo")
-        return "OK_SIN_DIALOGO"
+        # Antes era OK_SIN_DIALOGO, y el radicador la daba por RADICADA porque
+        # llevaba «OK» (A2, 27-11-2026).
+        aviso_radicacion(
+            logger,
+            factura_corta,
+            "leer lo que contestó el portal al botón verde",
+            "no mostró ningún mensaje",
+        )
+        return NO_CONFIRMADA
 
     estado = clasificar_mensaje_final(texto_msg)
 
@@ -1765,7 +1795,7 @@ def enviar_finalizar(
                 page.wait_for_timeout(500)
                 break
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (el estado ya se leyó: solo cierra el mensaje)
 
     return estado
 
@@ -1829,6 +1859,8 @@ def procesar_factura(
     valor_errado: list[int] = []
     no_cuadra: list[int] = []
     texto_cortado: list[int] = []
+    # Las objeciones que se guardaron sin poder confirmar sus soportes (A2, 27-11-2026).
+    sin_soportes: list[int] = []
     try:
         ir_a_respuesta_glosa_web(page)
         filtrar_por_factura(page, factura_corta)
@@ -1858,13 +1890,22 @@ def procesar_factura(
                     )
                     ctx = res
                     llenar_informacion_glosa(ctx, page, ob["aceptado"], ob["detalle"])
+                    motivo_soportes = ""
                     if subir_soportes:
-                        subir_soportes_modal(ctx, page, archivos_soportes)
+                        motivo_soportes = subir_soportes_modal(ctx, page, archivos_soportes)
                     confirmar_modal(ctx, page)
                     if ob["aceptado"]:
                         verificar_aceptado_guardado(page, ob["num"], ob["aceptado"])
                     respondidas += 1
                     ok = True
+                    if motivo_soportes:
+                        sin_soportes.append(ob["num"])
+                        aviso_radicacion(
+                            logger,
+                            factura_larga,
+                            f"subir los soportes de la objeción #{ob['num']}",
+                            motivo_soportes,
+                        )
                     # Sin sleep extra: confirmar_modal ya hace el settle del
                     # refresh de la grilla (_settle_post_confirmacion).
                     break
@@ -1983,10 +2024,23 @@ def procesar_factura(
         except Exception as e:
             logger.warning(f"  (Confirmar del form principal no aplicó: {e})")
         estado = enviar_finalizar(page, factura_corta, evidencias_dir=evidencias_dir)
-        reg["estado"] = estado
-        reg["detalle"] = f"{respondidas} respondidas, {omitidas} omitidas" + (
+        detalle = f"{respondidas} respondidas, {omitidas} omitidas" + (
             f", {len(fallidas)} fallaron: {fallidas[:10]}" if fallidas else ""
         )
+        if estado == NO_CONFIRMADA:
+            detalle = (
+                "se oprimió el botón verde y el portal no dijo nada: mírela en el SIMED "
+                f"antes de volver a correrla; {detalle}"
+            )
+        if sin_soportes:
+            # El portal pudo decir «Registro completado»; sin confirmar que subieran
+            # los soportes de esas objeciones, no se da por enviada (A2, 27-11-2026).
+            cuales = ", ".join(f"#{n}" for n in sin_soportes[:10])
+            detalle += f"; objeciones {cuales} sin confirmar que subieran sus soportes: mírelas en el SIMED"
+            if estado == "OK":
+                estado = NO_CONFIRMADA
+        reg["estado"] = estado
+        reg["detalle"] = detalle
     except FacturaNoPendiente as e:
         reg["estado"] = "NO_PENDIENTE"
         reg["detalle"] = str(e)
@@ -2221,18 +2275,46 @@ def main() -> int:
                         try:
                             browser.close()
                         except Exception:
-                            pass
-                        browser, ctx, page = _abrir_sesion(p)
-                        continue  # reintenta la misma factura
+                            pass  # adorno: si falla, no pasa nada (el navegador ya estaba muerto)
+                        try:
+                            browser, ctx, page = _abrir_sesion(p)
+                        except Exception as e:
+                            # Antes la factura no se anotaba y el lote se cortaba
+                            # callado (A2, 27-11-2026).
+                            registrar(reg)
+                            raise RuntimeError(f"no se pudo volver a entrar al SIMED: {e}") from e
+                        if sesion_intento == 0:
+                            continue  # reintenta la misma factura
+                        # Segunda vez que muere con esta factura: se anota y se
+                        # sigue con la otra, ya con la sesión nueva. Antes se
+                        # quedaba fuera del reporte.
                     registrar(reg)
                     break  # éxito o fallo no-sesión: a la siguiente factura
-        except RuntimeError:
-            pass  # sesión irrecuperable: salida ordenada
+        except RuntimeError as e:
+            # El lote se cortó: lo que faltaba queda SIN_INTENTAR en el reporte, para
+            # correrlo otra vez. Antes aquí había un `pass` y esas facturas, con la que
+            # iba, desaparecían del reporte (A2, 27-11-2026).
+            hechas = {r["factura"] for r in resultados}
+            faltan = [o for o in facturas.values() if o[0]["factura"] not in hechas]
+            logger.error(
+                f"[RADICACION] el lote se cortó: {e}. {len(faltan)} factura(s) quedan "
+                f"{SIN_INTENTAR} en el reporte: no se envió nada de ellas."
+            )
+            for o in faltan:
+                registrar(
+                    {
+                        "factura": o[0]["factura"],
+                        "objeciones": len(o),
+                        "estado": SIN_INTENTAR,
+                        "detalle": f"El robot paró ({e}) antes de llegar a esta factura. "
+                        "Córrala otra vez.",
+                    }
+                )
         finally:
             try:
                 browser.close()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (cerrar el navegador al final)
             f_rep.close()  # flush final: lo ya procesado queda en disco
 
     dur = (time.time() - t0) / 60
@@ -2243,6 +2325,7 @@ def main() -> int:
     c = Counter(r["estado"] for r in resultados)
     for estado, n in c.items():
         logger.info(f"  {estado}: {n}")
+    resumen_sin_confirmar(resultados, logger)
     return 0
 
 

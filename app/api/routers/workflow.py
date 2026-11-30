@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -207,8 +209,13 @@ def reabrir_para_corregir(
                 f"total={resumen['total']} reabiertas={resumen['reabiertas']} motivo='{nota[:100]}'"
             ),
         )
-    except Exception:
-        pass
+    except Exception as e_aud:
+        # Antes se callaba (28-11-2026): las glosas ya quedaron reabiertas, pero
+        # «Auditoría» no iba a decir quién las reabrió ni por qué.
+        logging.getLogger("motor_glosas.workflow").warning(
+            f"[AUDITORIA] Se reabrieron {resumen.get('reabiertas')} glosa(s), pero no quedó "
+            f"el registro en «Auditoría»: {e_aud}"
+        )
 
     return resumen
 

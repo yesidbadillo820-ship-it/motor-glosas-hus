@@ -94,6 +94,15 @@ except ImportError:
     PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
     sync_playwright = None  # type: ignore[assignment]
 
+_AQUI = str(Path(__file__).resolve().parent)
+if _AQUI not in sys.path:
+    sys.path.insert(0, _AQUI)
+from _sin_confirmar import (  # noqa: E402  (lo que el portal no confirmó, A2 27-11-2026)
+    NO_CONFIRMADA,
+    aviso_radicacion,
+    resumen_sin_confirmar,
+)
+
 
 def _exigir_playwright() -> None:
     if sync_playwright is None:
@@ -203,7 +212,7 @@ def _primer_visible(loc):
             if e.is_visible():
                 return e
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno se ve, quien llama lo dice)
     return None
 
 
@@ -263,7 +272,7 @@ def _en_login(page: Page) -> bool:
         if pwd is not None and ingresar is not None:
             return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo mira si está en el login; si no puede, dice que no)
     return False
 
 
@@ -290,7 +299,7 @@ def _logueado(page: Page) -> bool:
             if page.get_by_text(t, exact=False).count() > 0:
                 return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo mira si ya entró; si no puede, el login lo intenta)
     return False
 
 
@@ -325,7 +334,7 @@ def login(page: Page, user: str, password: str, timeout_login_s: int = 240) -> N
                 try:
                     _disparar_eventos(campo, "input", "change", "blur")
                 except Exception:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (si Angular no toma el valor, INGRESAR no se habilita y el login avisa)
             logger.info("  Email y contraseña cargados.")
         except Exception as e:
             logger.warning(f"  No pude autollenar el formulario ({e}); completalo a mano.")
@@ -401,7 +410,7 @@ def _abrir_facturas_prestador(page: Page) -> None:
                 objetivo = c
                 break
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba la ruta siguiente del menú)
 
     # Click ÚNICO por intento + espera LARGA (el SPA es lento). Se chequea la
     # visibilidad ANTES de cada click para no togglear y cerrar las pestañas.
@@ -415,7 +424,7 @@ def _abrir_facturas_prestador(page: Page) -> None:
             try:
                 caja.click(timeout=4000)
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (abajo se espera que salgan las pestañas, y si no, se avisa)
         fin = time.time() + 18
         while time.time() < fin:
             if _pestanas_visibles(page):
@@ -445,7 +454,7 @@ def _click_tab(page: Page, tab_label: str) -> None:
                 page.wait_for_timeout(1500)
                 return
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (prueba el siguiente; si ninguno es la pestaña, se avisa con pantallazo)
     _screenshot_debug(page, f"sin_pestana_{objetivo}")
     raise RuntimeError(f"No encontré la pestaña '{tab_label}'.")
 
@@ -458,12 +467,12 @@ def _senal_auditoria(page: Page) -> bool:
             if page.get_by_text(txt, exact=False).count() > 0:
                 return True
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo mira si está en Auditoría)
     try:
         if page.locator("text=/AUDITOR[IÍ]A DE FACTURAS/i").count() > 0:
             return True
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo mira si está en Auditoría)
     return False
 
 
@@ -511,7 +520,7 @@ def _ir_a_auditoria(page: Page) -> None:
     try:
         cuerpo = " ".join((page.inner_text("body") or "").split())[:400]
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo copia la pantalla al error de abajo)
     raise RuntimeError(
         f"No cargó la vista de Auditoría de facturas (URL {page.url}). Texto visible: {cuerpo!r}"
     )
@@ -578,7 +587,7 @@ def _caja_numero_factura(page: Page):
             if c is not None:
                 return c
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (prueba la forma siguiente de hallar la caja)
     # 2) input dentro del mat-form-field cuyo texto dice '...mero factura', o el
     #    input que sigue a ese texto (tolerante a tilde con 'mero factura').
     for sel in (
@@ -601,11 +610,16 @@ def _caja_numero_factura(page: Page):
     return _primer_visible(page.locator("input[type='text'], input:not([type])"))
 
 
-def _set_page_size_max(page: Page) -> None:
-    """Pone el selector de tamaño de página en su valor más grande."""
+def _set_page_size_max(page: Page) -> str:
+    """Pone el selector de tamaño de página en su valor más grande.
+
+    Devuelve "" si quedó (o si no hay selector) y, si no, el error. Antes lo
+    callaba, y con el tamaño de siempre el robot de ratificadas solo veía los
+    renglones de la primera hoja y daba OK (A2, 27-11-2026).
+    """
     sel = _primer_visible(page.locator("select"))
     if sel is None:
-        return
+        return ""
     try:
         opciones = sel.locator("option").all_inner_texts()
         numericas = [o for o in opciones if o.strip().isdigit()]
@@ -614,8 +628,11 @@ def _set_page_size_max(page: Page) -> None:
             sel.select_option(label=mayor)
             page.wait_for_timeout(1200)
             logger.info(f"  Tamaño de página = {mayor.strip()}")
-    except Exception:
-        pass
+    except Exception as e:
+        error = f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"
+        logger.warning(f"  ⚠ no pude poner «Rows per page» en el máximo ({error}).")
+        return error
+    return ""
 
 
 def _leer_pagina(page: Page) -> list[dict]:
@@ -764,7 +781,7 @@ def filtrar_por_factura(page: Page, factura: str, timeout_s: int = 45) -> bool:
         # Eventos para que el form de Angular registre el valor antes de FILTRAR.
         _disparar_eventos(caja, "input", "change")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (la lectura de la caja, abajo, avisa si no tomó la factura)
     # Log del valor que quedó en la caja (diagnóstico siempre).
     try:
         val_leido = caja.input_value()
@@ -793,7 +810,7 @@ def filtrar_por_factura(page: Page, factura: str, timeout_s: int = 45) -> bool:
     try:
         caja.press("Enter")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (el Enter es de respaldo; abajo se espera la fila)
 
     # La grilla es MUY lenta: poll largo, SIN bailar por 'Sin datos' (es también
     # el cartel mientras carga). Si vence el plazo, dejamos screenshot.
@@ -893,7 +910,7 @@ def _tabla_formulario(page: Page):
             try:
                 txt = (loc.nth(i).inner_text() or "").lower()
             except Exception:
-                continue
+                continue  # adorno: si falla, no pasa nada (salta esa tabla y mira la siguiente)
             hits = sum(1 for k in _CLAVES_TABLA_FORM if k in txt)
             if hits > mejor_hits:
                 mejor, mejor_hits = i, hits
@@ -933,8 +950,14 @@ def _idx_columna(headers: list[str], *needles_nospace: str) -> int:
     return -1
 
 
-def _filas_formulario(tabla):
-    """Filas de servicio del formulario (locator de _tabla_formulario)."""
+def _filas_formulario(tabla, ilegibles: list[int] | None = None):
+    """Filas de servicio del formulario (locator de _tabla_formulario).
+
+    Un renglón que no se deja leer (la tabla se estaba redibujando) se salta,
+    pero ya no callado: se dice, y su número va a `ilegibles` si se pasa. Antes
+    el robot de ratificadas podía dar OK con ese renglón sin contestar (A2,
+    27-11-2026). El robot de PENDIENTES ya lo frena: compara con los del motor.
+    """
     if tabla is None:
         return []
     filas = tabla.locator("tbody tr, mat-row")
@@ -952,8 +975,10 @@ def _filas_formulario(tabla):
             if (f.inner_text() or "").strip() == "":
                 continue
             visibles.append(f)
-        except Exception:
-            continue
+        except Exception as e:
+            logger.warning(f"    no pude leer el renglón {i + 1} de la tabla del formulario: {e}")
+            if ilegibles is not None:
+                ilegibles.append(i + 1)
     return visibles
 
 
@@ -966,7 +991,7 @@ def _celda(fila, idx: int):
         if idx < celdas.count():
             return celdas.nth(idx)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (devuelve None y el paso que la usa lo dice)
     return None
 
 
@@ -1003,7 +1028,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
         try:
             opcion.scroll_into_view_if_needed(timeout=1500)
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (el clic lo intenta igual)
         for metodo in ("normal", "force", "js"):
             try:
                 if metodo == "normal":
@@ -1013,7 +1038,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
                 else:
                     opcion.evaluate("el => el.click()")
             except Exception:
-                continue
+                continue  # adorno: si falla, no pasa nada (prueba la forma siguiente de oprimir la opción)
             page.wait_for_timeout(700)
             if _ya_esta():
                 return True
@@ -1034,7 +1059,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
                     if _ya_esta():
                         return True
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (si el select no sirve, prueba el desplegable)
         # 2) Dropdown custom: abrir el trigger de la celda.
         trigger = (
             _primer_visible(
@@ -1052,7 +1077,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
             try:
                 celda.click()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (abajo se mira si salió la opción, y si no, se avisa)
         # Esperar la opción del código en un overlay.
         opcion = None
         fin = time.time() + 8
@@ -1077,7 +1102,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
             try:
                 page.keyboard.press("Escape")
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (cierra el desplegable antes de reintentar)
             page.wait_for_timeout(400)
             continue
         if _click_opcion(opcion):
@@ -1089,7 +1114,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
         try:
             page.keyboard.press("Escape")
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (cierra el desplegable antes de reintentar)
         page.wait_for_timeout(300)
 
     # Falló: volcar el HTML de la celda para ver el control real del dropdown.
@@ -1099,7 +1124,7 @@ def _elegir_codigo_en_celda(page: Page, celda, codigo: str) -> bool:
         logger.info("    [diag] celda Cod Rta2 RAT → debug_screenshots/celda_cod_rta2.html")
         logger.info(f"    [diag] HTML (recorte): {' '.join(html.split())[:400]}")
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo es el volcado de diagnóstico)
     return _ya_esta()
 
 
@@ -1175,39 +1200,53 @@ def _cargar_detalle_en_celda(page: Page, celda, texto: str) -> bool:
             conf = c
             break
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (abajo dice que no vio el botón del editor)
     if conf is not None:
         try:
             conf.click()
             page.wait_for_timeout(600)
             logger.info("    detalle: editor confirmado (Guardar).")
-        except Exception:
-            pass
+        except Exception as e:
+            # Antes se callaba y el renglón seguía: el ✓ guardaba sin el escrito, o
+            # Horus decía «Debe diligenciar los datos obligatorios!» (A2, 27-11-2026).
+            logger.warning(f"    no pude oprimir el Guardar del cuadro del detalle: {e}")
+            return False
     else:
         logger.info("    detalle: no vi botón Guardar del editor (¿commit por blur?).")
     return True
 
 
-def _guardar_fila(page: Page, fila, idx_guardar: int) -> bool:
+#: Lo que devuelve `_guardar_fila`: el ✓ guardó, se oprimió sin el cartel, o no se pudo.
+FILA_GUARDADA, FILA_SIN_AVISO = "guardada", "sin aviso"
+
+
+def _guardar_fila(page: Page, fila, idx_guardar: int) -> str:
     """Click en el ✓ ('chulito') de Guardar de la fila y espera el cartel verde
-    'Respuesta guardada con exito!'."""
+    'Respuesta guardada con exito!'.
+
+    Devuelve FILA_GUARDADA si salió el cartel, FILA_SIN_AVISO si se oprimió y no
+    salió, o "" si no se pudo oprimir. Antes devolvía True también sin el cartel,
+    y el registro decía «fila guardada» (A2, 27-11-2026)."""
     celda = _celda(fila, idx_guardar)
     btn = None
     if celda is not None:
         btn = _primer_visible(celda.locator("button, [class*=check i], mat-icon, i, svg, a"))
     if btn is None:
-        return False
+        return ""
     try:
         btn.click()
-    except Exception:
-        return False
+    except Exception as e:
+        logger.warning(f"    no pude oprimir el ✓ de la fila: {e}")
+        return ""
+    como = FILA_GUARDADA
     try:
         page.wait_for_selector("text=/guardada con exito/i", timeout=8000)
         logger.info("    ✓ fila guardada ('guardada con exito').")
     except PlaywrightTimeout:
-        logger.info("    ✓ fila guardada (no vi el cartel; sigo).")
+        logger.warning("    ✓ oprimido, pero no vi el cartel «guardada con éxito».")
+        como = FILA_SIN_AVISO
     page.wait_for_timeout(600)
-    return True
+    return como
 
 
 def _buscar_pdf_factura(pdf_dir: Path | None, factura: str) -> Path | None:
@@ -1243,7 +1282,10 @@ def _esperar_adjunto(page: Page, timeout_s: int = 25) -> bool:
         )
         return True
     except PlaywrightTimeout:
-        return True  # mejor esfuerzo: el set_input_files ya corrió
+        # Mejor esfuerzo: el set_input_files ya corrió. Igual que el robot de
+        # PENDIENTES, sigue, pero ya no lo calla (A2, 27-11-2026).
+        logger.warning(f"    no vi el aviso «Adjunto cargado» en {timeout_s} s; sigo.")
+        return True
 
 
 def _subir_pdf_en_celda(page: Page, celda, pdf_path: Path) -> bool:
@@ -1284,6 +1326,28 @@ def _subir_pdf_en_celda(page: Page, celda, pdf_path: Path) -> bool:
         return False
 
 
+#: Lo que se espera a que Horus vuelva a la lista después de GUARDAR RESPUESTA.
+#: Las pruebas la bajan a 0 para no esperar.
+ESPERA_DEL_GUARDADO_S = 20
+_SEL_GUARDAR_RESPUESTA = (
+    "button:has-text('GUARDAR RESPUESTA'), button:has-text('Guardar Respuesta')"
+)
+
+
+def _horus_volvio_a_la_lista(page: Page, timeout_s: float) -> bool:
+    """True si el formulario se cerró después de GUARDAR RESPUESTA.
+
+    Así confirma Horus: «Respuesta guardada con éxito.» y vuelve a la lista (lo
+    vio Yesid con la grabadora el 27-11-2026). El aviso no sirve de prueba aquí:
+    en ratificadas, el ✓ de cada renglón muestra el mismo «guardada con éxito»."""
+    fin = time.time() + timeout_s
+    while _primer_visible(page.locator(_SEL_GUARDAR_RESPUESTA)) is not None:
+        if time.time() >= fin:
+            return False
+        page.wait_for_timeout(500)
+    return True
+
+
 def responder_glosa(
     page: Page,
     factura: str,
@@ -1305,8 +1369,17 @@ def responder_glosa(
         )
         return reg
 
+    # Lo que se hizo sin que Horus lo confirmara. Con algo aquí, la factura no sale
+    # OK: sale NO_CONFIRMADA, para mirarla en Horus (A2, 27-11-2026).
+    sin_confirmar: list[str] = []
+
     # En el form, subir 'Rows per page' a su máximo para ver todas las filas.
-    _set_page_size_max(page)
+    error_tamano = _set_page_size_max(page)
+    if error_tamano:
+        aviso_radicacion(logger, factura, "poner «Rows per page» en el máximo", error_tamano)
+        sin_confirmar.append(
+            "no se pudo poner «Rows per page» en el máximo: puede tener renglones sin ver"
+        )
     tabla = _tabla_formulario(page)
     if tabla is None:
         _screenshot_debug(page, f"form_sin_tabla_{factura}")
@@ -1333,7 +1406,15 @@ def responder_glosa(
         logger.error(f"  {reg['detalle']}")
         return reg
 
-    filas = _filas_formulario(tabla)
+    ilegibles: list[int] = []
+    filas = _filas_formulario(tabla, ilegibles)
+    if ilegibles:
+        aviso_radicacion(
+            logger, factura, f"leer los renglones {ilegibles} del formulario", "no se dejaron leer"
+        )
+        sin_confirmar.append(
+            f"renglones {ilegibles} de la tabla sin leer (pueden quedar sin contestar)"
+        )
     if max_filas > 0:
         filas = filas[:max_filas]
     reg["filas"] = len(filas)
@@ -1368,7 +1449,7 @@ def responder_glosa(
             )
             logger.info(f"    Cod Rta2 RAT = {(cel or '')[:60]!r}  ({'OK' if ok_cod else 'FALLO'})")
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo copia la celda al registro)
         if not ok_cod:
             logger.warning(f"    fila {n}: no pude elegir {codigo} en 'Cod Rta2 RAT'.")
             continue
@@ -1381,9 +1462,25 @@ def responder_glosa(
         if pdf is not None and i_arch >= 0:
             if _subir_pdf_en_celda(page, _celda(fila, i_arch), pdf):
                 logger.info(f"    📎 PDF adjunto: {pdf.name}")
+            else:
+                aviso_radicacion(
+                    logger, factura, f"subir el PDF del renglón {n}", "Horus no lo recibió"
+                )
+                sin_confirmar.append(f"renglón {n} sin el PDF")
         if guardar and i_guardar >= 0:
-            if not _guardar_fila(page, fila, i_guardar):
-                logger.warning(f"    fila {n}: no pude dar el ✓ de Guardar.")
+            como = _guardar_fila(page, fila, i_guardar)
+            if not como:
+                # Antes el renglón contaba como hecho igual (A2, 27-11-2026).
+                aviso_radicacion(logger, factura, f"dar el ✓ del renglón {n}", "no se dejó oprimir")
+                continue
+            if como == FILA_SIN_AVISO:
+                aviso_radicacion(
+                    logger,
+                    factura,
+                    f"confirmar el ✓ del renglón {n}",
+                    "Horus no mostró «guardada con éxito»",
+                )
+                sin_confirmar.append(f"renglón {n}: el ✓ no mostró «guardada con éxito»")
         reg["ok"] += 1
         logger.info(f"    fila {n}/{len(filas)} ✔")
 
@@ -1393,8 +1490,8 @@ def responder_glosa(
     try:
         page.screenshot(path=str(ruta), full_page=True)
         logger.info(f"  📸 Evidencia: {ruta}")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning(f"  no pude tomar el pantallazo de evidencia: {e}")
 
     if not guardar:
         reg["estado"] = "PILOTO_SIN_GUARDAR"
@@ -1409,9 +1506,7 @@ def responder_glosa(
         return reg
 
     # GUARDAR RESPUESTA (botón verde, arriba a la derecha) → vuelve a la grilla.
-    btn_guardar = _primer_visible(
-        page.locator("button:has-text('GUARDAR RESPUESTA'), button:has-text('Guardar Respuesta')")
-    )
+    btn_guardar = _primer_visible(page.locator(_SEL_GUARDAR_RESPUESTA))
     if btn_guardar is None:
         _screenshot_debug(page, f"sin_guardar_respuesta_{factura}")
         reg["estado"] = "SIN_BOTON_GUARDAR"
@@ -1419,6 +1514,23 @@ def responder_glosa(
         return reg
     btn_guardar.click()
     page.wait_for_timeout(2500)
+
+    # Antes daba OK sin mirar si Horus guardó (A2, 27-11-2026).
+    if not _horus_volvio_a_la_lista(page, ESPERA_DEL_GUARDADO_S):
+        _screenshot_debug(page, f"sin_confirmar_guardar_respuesta_{factura}")
+        aviso_radicacion(
+            logger,
+            factura,
+            "confirmar GUARDAR RESPUESTA",
+            f"Horus no volvió a la lista en {ESPERA_DEL_GUARDADO_S} s",
+        )
+        sin_confirmar.insert(0, "se oprimió GUARDAR RESPUESTA y Horus no volvió a la lista")
+    if sin_confirmar:
+        reg["estado"] = NO_CONFIRMADA
+        reg["detalle"] = (
+            f"{reg['ok']}/{reg['filas']} filas; " + "; ".join(sin_confirmar) + ". Mírela en Horus."
+        )
+        return reg
 
     if reg["ok"] == reg["filas"]:
         reg["estado"] = "OK"
@@ -1666,8 +1778,10 @@ def main() -> int:
                         if i < len(objetivos):
                             try:
                                 ir_a_pestana(page, tab_label)
-                            except Exception:
-                                pass
+                            except Exception as e:
+                                # Si no vuelve, la siguiente puede salir NO_EN_PESTANA
+                                # sin serlo: por eso se dice (A2, 27-11-2026).
+                                logger.warning(f"  no pude volver a la pestaña {tab_label}: {e}")
                 # Piloto visible: pausar para inspeccionar el formulario lleno
                 # antes de cerrar (no se guardó nada).
                 if args.sin_guardar and args.con_cabeza:
@@ -1677,17 +1791,18 @@ def main() -> int:
                             "Enter para cerrar…\n"
                         )
                     except Exception:
-                        pass
+                        pass  # adorno: si falla, no pasa nada (la pausa del piloto visible)
                 from collections import Counter
 
                 logger.info(f"\n✅ Reporte: {args.reporte}")
                 for estado, n in Counter(r["estado"] for r in resultados).items():
                     logger.info(f"  {estado}: {n}")
+                resumen_sin_confirmar(resultados, logger)
         finally:
             try:
                 ctx.close()
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (cerrar el navegador al final)
 
     logger.info(f"Listo en {(time.time() - t0) / 60:.1f} min.")
     return 0

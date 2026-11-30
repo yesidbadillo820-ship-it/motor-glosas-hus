@@ -48,7 +48,7 @@ import json
 import re
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, NamedTuple, Optional
 
 from sqlalchemy import event, func
 from sqlalchemy.orm import Session, attributes
@@ -891,6 +891,180 @@ def papel_de_la_glosa_del_libro(db: Session, libro: GlosaRecord) -> Optional[tup
         else:  # ya no tiene el escrito de su grupo: va en su hoja
             hojas.append(_hoja_del_concepto(libro, c, copias.get(c.id)))
     return hojas, faltan
+
+
+# ── Lo que un robot escribe en el portal, renglón por renglón ──────────────
+
+
+def lo_contestan_sus_conceptos(db: Session, libro: GlosaRecord) -> bool:
+    """¿La respuesta de esta glosa del libro es la de sus conceptos (PN-82)?
+
+    Entonces su `dictamen` sigue siendo el letrero de la importación, y lo que se
+    radica es lo de cada concepto, como en el PDF radicable."""
+    return manda_lo_de_los_conceptos(libro, _conceptos_de(db, libro.id))
+
+
+def conceptos_y_sus_respuestas(db: Session, libro: GlosaRecord) -> list[tuple]:
+    """(concepto, la glosa que lo contesta o None), en el orden de los conceptos."""
+    conceptos = _conceptos_de(db, libro.id)
+    copias = copias_de(db, conceptos)
+    return [(c, copias.get(c.id)) for c in conceptos]
+
+
+def _codigo_de_glosa(texto: Any) -> str:
+    """«TA0201», sin espacios ni lo que venga detrás («TA02 01 TARIFAS…» → TA0201)."""
+    limpio = re.sub(r"[^A-Z0-9]", "", str(texto or "").upper())
+    m = re.match(r"[A-Z]{2}\d{4}", limpio)
+    return m.group(0) if m else limpio[:20]
+
+
+def _renglon_del_portal(
+    concepto: Any, html: Optional[str], codigo: str, aceptado: Any, motivo: str = ""
+) -> dict:
+    from app.utils.html_a_texto import escrito_para_la_entidad
+
+    texto = escrito_para_la_entidad(html) if html and _es_escrito(html) else ""
+    if not texto and not motivo:
+        motivo = "no tiene respuesta en el motor"
+    if texto and not codigo and not motivo:
+        motivo = "el motor no tiene su código de respuesta (RE9901, RE9502…)"
+    return {
+        "concepto_id": getattr(concepto, "id", None) if concepto is not None else None,
+        "codigo_glosa": _codigo_de_glosa(getattr(concepto, "codigo_glosa", "")),
+        "servicio": str(
+            getattr(concepto, "cups_codigo", None) or getattr(concepto, "cups_servicio", None) or ""
+        ).strip(),
+        "descripcion": str(
+            getattr(concepto, "cups_descripcion", None)
+            or getattr(concepto, "servicio_descripcion", None)
+            or ""
+        ).strip()[:300],
+        "valor_objetado": float(getattr(concepto, "valor_objetado", 0) or 0),
+        "valor_aceptado": float(aceptado or 0),
+        "codigo_respuesta": (codigo or "").strip().upper() if texto else "",
+        "texto": texto,
+        "motivo": "" if texto and codigo else motivo,
+    }
+
+
+def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
+    """Lo que el robot de un portal escribe en cada renglón (G-59, FOMAG, 27-11-2026).
+
+    En el formulario de respuesta de Horus (FOMAG), cada servicio glosado es un renglón
+    y lleva su código de respuesta, su texto, lo aceptado y lo no aceptado. Aquí sale eso
+    de lo que ya está en el motor, un renglón por concepto de la glosa del libro y en su
+    orden:
+
+    - el escrito es lo último que se respondió en el concepto, en texto y sin los avisos
+      internos: lo mismo que se lleva «Copiar texto» (`escrito_para_la_entidad`);
+    - el código de respuesta y lo aceptado salen de la glosa que lo contesta, como en el
+      PDF radicable (`_hoja_del_concepto`).
+
+    Si el escrito de la glosa del libro es el suyo y no el de sus conceptos, ese escrito
+    va a todos sus conceptos, pero solo si todos son del mismo código y no acepta plata.
+    Si junta varios códigos, no se parte a ojo. Y si acepta plata, no se sabe de qué
+    renglón. En esos casos los renglones salen sin texto y con su `motivo`, y el robot
+    no radica esa factura (`motivo_de_los_renglones`). Una glosa sin conceptos sale como
+    un solo renglón con su propio escrito.
+    """
+    # 27-11-2026 (el ensayo de la HUS0000580849 en Horus): sin código guardado, el del
+    # cuadro del escrito que se escribe, como la Bandeja y el PDF (`para_el_portal`).
+    from app.services.codigo_de_respuesta import para_el_portal
+
+    conceptos = _conceptos_de(db, libro.id)
+    if conceptos and manda_lo_de_los_conceptos(libro, conceptos):
+        copias = copias_de(db, conceptos)
+        renglones = []
+        for c in conceptos:
+            copia = copias.get(c.id)
+            html = c.dictamen_html if _es_escrito(c.dictamen_html) else ""
+            codigo = para_el_portal(getattr(copia, "codigo_respuesta", ""), html)
+            aceptado = getattr(copia, "valor_aceptado", 0) if copia is not None else 0
+            renglones.append(_renglon_del_portal(c, html, codigo, aceptado))
+        return renglones
+
+    html = libro.dictamen if _es_escrito(libro.dictamen) else ""
+    codigo = para_el_portal(getattr(libro, "codigo_respuesta", ""), html)
+    aceptado = float(getattr(libro, "valor_aceptado", 0) or 0)
+    if not conceptos:
+        solo = _renglon_del_portal(libro, html, codigo, aceptado)
+        solo["concepto_id"] = None  # es la glosa misma, no un concepto
+        return [solo]
+    motivo = ""
+    if len({_codigo_de_glosa(c.codigo_glosa) for c in conceptos}) > 1:
+        motivo = (
+            "el escrito de la factura junta varios códigos y el robot no lo parte: "
+            "analice cada concepto en «Analizar»"
+        )
+    elif aceptado > 0:
+        motivo = (
+            "el escrito de la factura acepta plata y no se sabe de qué renglón: "
+            "analice cada concepto en «Analizar»"
+        )
+    if motivo:
+        return [_renglon_del_portal(c, "", "", 0, motivo) for c in conceptos]
+    return [_renglon_del_portal(c, html, codigo, 0) for c in conceptos]
+
+
+def motivo_de_los_renglones(renglones: list[dict]) -> Optional[str]:
+    """Por qué el robot no puede escribir esta respuesta en el portal. None si puede."""
+    from app.services.dictamen_pdf import formatear_cop
+
+    if not renglones:
+        return "La glosa no tiene ningún renglón para contestar."
+    malos = [r for r in renglones if r.get("motivo")]
+    if not malos:
+        return None
+    primero = malos[0]
+    que = " ".join(
+        x
+        for x in (
+            primero.get("codigo_glosa") or "",
+            primero.get("servicio") or "",
+            formatear_cop(primero.get("valor_objetado")),
+        )
+        if x
+    )
+    otros = f" (y {len(malos) - 1} renglón(es) más)" if len(malos) > 1 else ""
+    return f"El renglón {que}: {primero['motivo']}{otros}. El robot no la radica a medias."
+
+
+class ValoresDelPapel(NamedTuple):
+    objetado: float
+    aceptado: float
+    sin_responder: float
+    #: True si salen de los conceptos contestados (la carátula del consolidado).
+    por_conceptos: bool
+
+
+def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
+    """Lo objetado, lo aceptado y lo que queda sin responder de la respuesta de una
+    factura, como lo dice la carátula de su PDF (MG-27).
+
+    Con los conceptos contestados en «Analizar»: lo de cada hoja, más lo que falta por
+    responder. Si no, lo de la glosa. Lo usan la carátula del GI
+    (`carpeta_del_gi.filas_del_gi`), el correo de la respuesta (P-160, PN-85) y la
+    ventana de «Marcar radicada».
+
+    26-11-2026, prueba del envío con la HUS0000577566: el correo tomaba lo aceptado de
+    la ficha de la glosa, y el PDF adjunto lo sumaba concepto por concepto. Si algún
+    concepto aceptaba plata, el correo y su PDF decían cifras distintas."""
+    papel = papel_de_la_glosa_del_libro(db, glosa)
+    if papel is not None and papel[0]:
+        hojas, faltan = papel
+        sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)
+        return ValoresDelPapel(
+            objetado=sum(float(getattr(h, "valor_objetado", 0) or 0) for h in hojas) + sin,
+            aceptado=sum(float(getattr(h, "valor_aceptado", 0) or 0) for h in hojas),
+            sin_responder=sin,
+            por_conceptos=True,
+        )
+    return ValoresDelPapel(
+        objetado=float(glosa.valor_objetado or 0),
+        aceptado=float(glosa.valor_aceptado or 0),
+        sin_responder=0.0,
+        por_conceptos=False,
+    )
 
 
 def _sumar_el_renglon(hoja: Any, concepto: ConceptoGlosaRecord, copia: Any) -> None:

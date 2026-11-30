@@ -139,7 +139,7 @@ def crear_backup(retener: int | None = None) -> dict:
             os.remove(viejo)
             borrados += 1
         except OSError:
-            pass
+            pass  # adorno: borrar un respaldo viejo: si no se puede, queda y se intenta en el próximo
 
     dur = round(time.time() - t0, 2)
     logger.info(

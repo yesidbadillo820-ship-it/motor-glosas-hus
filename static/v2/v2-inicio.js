@@ -107,6 +107,7 @@
           (V2.puedeEditar() ? '<a class="btn-primary" href="#/analizar">' + V2.icono('mas') + 'Nueva respuesta a glosa</a>' : ''),
         fechaLarga(new Date())
       ) +
+      '<div class="v2-error oculto" role="alert" id="ini-sin-ia"></div>' +
       '<section class="v2-hoy" id="ini-hoy" aria-labelledby="ini-hoy-t"><h2 class="v2-hoy-titulo" id="ini-hoy-t">Lo primero de hoy</h2>' +
       '<div id="ini-hoy-lista">' + V2.cargando('Mirando lo urgente…') + '</div></section>' +
       '<div class="stat-grid stat-grid-4" id="ini-tarjetas">' + V2.cargando('Leyendo las cifras…') + '</div>' +
@@ -163,6 +164,7 @@
     cargarLista(cont, estado);
     cargarNoListos(cont);
     cargarCifrasDelMes(cont);
+    avisarSiNoHayIA(cont);
 
     var espera = null;
     cont.querySelector('#ini-filtro').addEventListener('input', function () {
@@ -185,6 +187,29 @@
   // el caso del mes, contado completo. GET /inicio/cifras-del-mes trae las
   // tres; cada cifra dice de dónde sale al pasar el ratón, y lo que el motor
   // no tiene dice «sin dato» (no un cero). Ver app/services/inicio_del_mes.py.
+  // C3 del plan del fin de semana (27-11-2026): sin ninguna clave de IA el motor no
+  // puede escribir dictámenes, y antes nada lo decía hasta que fallaba «Analizar». Se
+  // muestran solo NOMBRES de variables: el motor nunca pide ni muestra una clave.
+  function avisarSiNoHayIA(cont) {
+    api('/health/detail')
+      .then(function (d) {
+        var ia = (d && d.ai) || {};
+        var caja = cont.querySelector('#ini-sin-ia');
+        if (caja && ia.puede_generar_dictamenes === false) {
+          var faltan = (ia.faltan || []).join(', ');
+          caja.innerHTML =
+            '<b>Hoy el motor no puede generar dictámenes: falta la clave de IA.</b> ' +
+            (faltan ? 'Faltan en el servidor: ' + esc(faltan) + '. ' : '') +
+            'La pone el administrador en el archivo .env del motor.';
+          caja.classList.remove('oculto');
+        }
+      })
+      .catch(function (e) {
+        // Sin el detalle no se avisa nada: Inicio sigue igual.
+        console.warn('[INICIO] no se pudo leer /health/detail: ' + (e && e.message));
+      });
+  }
+
   function cargarCifrasDelMes(cont) {
     // Si se sale del Inicio antes de que lleguen las cifras, no se pinta nada:
     // la pantalla nueva ya ocupó el lugar y las cajas no están («Cannot set

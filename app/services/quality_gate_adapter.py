@@ -259,7 +259,7 @@ def registrar_estadistica_qg(resultado: QualityGateResult) -> None:
             },
         )
     except Exception:
-        pass  # PostHog opcional
+        pass  # adorno: PostHog es opcional
 
     logger.info(
         f"[QG] {resultado.estado} | score={resultado.score_final} | "

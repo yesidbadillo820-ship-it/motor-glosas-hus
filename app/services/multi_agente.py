@@ -401,7 +401,8 @@ def agente_tarifario(
       - interpretacion_hus: valor SOAT base implícito según HUS
       - interpretacion_eps: idem EPS
       - diferencia_pesos: |facturado - reconocido|
-      - recomendacion: DEFENDER | ACEPTAR_PARCIAL | REVISAR
+      - recomendacion: DEFENDER | REVISAR (desde el 26-11-2026, MG-25, nunca
+        ACEPTAR_PARCIAL: desde el motor no se acepta nada)
     """
     from app.services.uvb import UVB_2026, SMDLV_2026
 
@@ -484,7 +485,9 @@ def agente_tarifario(
         if abs(valor_facturado - valor_pactado) < max(1.0, valor_pactado * 0.005):
             recomendacion = "DEFENDER"
         elif valor_facturado > valor_pactado and diferencia <= valor_facturado:
-            recomendacion = "ACEPTAR_PARCIAL"
+            # 26-11-2026 (MG-25, P-251): antes «ACEPTAR_PARCIAL». Desde el motor no se
+            # acepta nada: lo revisa el auditor y el escrito defiende todo.
+            recomendacion = "REVISAR"
         else:
             recomendacion = "REVISAR"
     else:

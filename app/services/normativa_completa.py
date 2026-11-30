@@ -4410,7 +4410,7 @@ def consultar_normativa(pregunta: str, limite: int = 5) -> List[dict]:
                         )
                         break
         except (IndexError, KeyError):
-            continue
+            continue  # adorno: un renglón del catálogo mal armado se salta
 
     if resultados_directos:
         return resultados_directos[:limite]

@@ -57,7 +57,7 @@ def _fecha(texto: str) -> datetime | None:
         try:
             return datetime.strptime(t, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

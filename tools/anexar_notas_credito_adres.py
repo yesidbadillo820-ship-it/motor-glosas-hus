@@ -66,7 +66,7 @@ def _cargar_lector_escritor():
 
         return PdfReader, PdfWriter
     except ImportError:
-        pass
+        pass  # adorno: se prueba PyPDF2; si tampoco está, abajo se dice «falta el componente para leer PDF»
     try:
         from PyPDF2 import PdfReader, PdfWriter
 

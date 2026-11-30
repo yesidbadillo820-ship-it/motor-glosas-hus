@@ -239,6 +239,11 @@ INCLUIDO_EN_SALA = "FA0502"  # incluido en los derechos de sala (Art. 49 Dec. 24
 # Las dos que agregó Yesid el 25-11-2026, con la liquidación en PDF:
 INTERCONSULTA_QUE_DERIVO = "FA0206"  # interconsulta que originó el procedimiento
 TARIFA_CONSULTA = "TA0201"  # consulta con diferencia de tarifa (MVC), como en MUNDIAL
+# Las que escogió Yesid el 28-11-2026, con la Liquidacion_23274873.pdf. El
+# apoyo terapéutico son las terapias y la sangre.
+PERTINENCIA_APOYO_TERAPEUTICO = "CL5701"  # terapia en simultáneo con otra; sangre no pertinente
+TARIFA_APOYO_TERAPEUTICO = "TA5701"  # MVC de la aplicación de glóbulos rojos
+SOPORTE_APOYO_DX = "SO0801"  # laboratorio sin el soporte de que se hizo (el Coombs sin el RAI)
 
 # Grupos de AXA para los renglones que juntan varios ítems.
 GRUPO_MEDICAMENTOS = "MEDICAMENTOS"
@@ -309,7 +314,8 @@ _PERTINENCIA = re.compile(r"\bPERTINEN\w*\b")
 # FÍSICO… SIN DÉFICIT», «NO SE CUMPLEN CRITERIOS DE COSTO EFICIENCIA Y
 # RACIONALIDAD». Si el porqué es que falta un soporte, es otra causal.
 _SIN_JUSTIFICACION = re.compile(
-    r"\b(PERTINEN\w*|JUSTIFI\w*|CRITERIOS|RACIONALIDAD|COSTO\s+EFICIEN\w*|EXAMEN\s+FISICO)\b"
+    r"\b(PERTINEN\w*|JUSTIFI\w*|CRITERIOS|RACIONALIDAD|COSTO\s+EFICIEN\w*|EXAMEN\s+FISICO"
+    r"|SIN\s+INDICACION\s+CLINICA)\b"
 )
 _FALTA_SOPORTE = re.compile(
     r"\b(SIN|FALTA\s+DE|NO\s+SE\s+(APORTA|ANEXA|ADJUNTA|ENCUENTRA)N?)\s+(EL\s+|LA\s+|LOS\s+|LAS\s+)?"
@@ -320,6 +326,34 @@ _FALTA_SOPORTE = re.compile(
 _FIN_DEL_OBJETO = re.compile(
     r"\s(YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s+(FALTA|INSUFICIENCIA|NO)|SIN\s|AL\s+ESTAR)\b|[,.;:]"
 )
+# Lo del lote del 28-11-2026 (Liquidacion_23274873.pdf). AXA nombra por su
+# código la cirugía que sí pagó: «NO SE RECONOCE COD 13766, HACE PARTE INTEGRAL
+# DE 13581».
+_PARTE_INTEGRAL_DE_OTRO = re.compile(r"\bHACEN?\s+PARTE\s+INTEGRAL\s+DEL?\s+(COD\w*\s+)?\d{4,6}\b")
+# «HACE PARTE DE DERECHOS DE SALA PARA COLOCACION DE CATETER» (FA0502).
+_EN_LA_SALA = re.compile(
+    r"\b(HACEN?\s+PARTE|INCLUID[OA]S?)\s+(DE|EN)\s+(LOS\s+)?DERECHOS\s+DE\s+SALA\b"
+)
+# «SIN HALLAZGOS EN RAI QUE SOPORTE SU REALIZACION» (SO0801).
+_SOPORTE_DE_LA_REALIZACION = re.compile(r"\bSOPORTEN?\s+(DE\s+)?SU\s+REALIZACION\b")
+# «NO SE RECONOCE EN SIMULTANEO CON TERAPIAS FISICAS» (CL5701).
+_SIMULTANEO = re.compile(r"\bSIMULTANE\w*\b")
+_TERAPIA = re.compile(r"\bTERAPI\w*\b")
+_SANGRE = re.compile(
+    r"\b(GLOBULOS\s+ROJOS|SANGRE|PLAQUETAS?|PLASMA|CRIO\s*PRECIPITADOS?|HEMOCOMPONENTES?)\b"
+)
+
+# Qué es el renglón, por el capítulo del manual SOAT de su código
+# (app/data/soat_uvb_2026.json.gz): 19 laboratorio clínico, 20 patología, 21
+# imágenes, 22 medicina nuclear, 31 ecografía y doppler, y 32 genética son apoyo
+# diagnóstico; el 30 es el banco de sangre. El 29 no se toma por el código: junta
+# las terapias con la electromiografía. Los códigos por debajo del 19000 son las
+# cirugías: el manual no les da tarifa propia (se pagan por grupo quirúrgico).
+APOYO_DX = "APOYO_DX"
+TERAPIA = "TERAPIA"
+SANGRE = "SANGRE"
+_CAPITULOS_APOYO_DX = frozenset({"19", "20", "21", "22", "31", "32"})
+_CAPITULO_SANGRE = "30"
 
 
 def _grande(texto: object) -> str:
@@ -349,13 +383,67 @@ def codigo_limpio(valor: object) -> str:
     return f"{m.group(1)}{m.group(2)}{m.group(3)}" if m else ""
 
 
-def _causa_de_la_pertinencia(objeto: str) -> tuple[str, str]:
+def clase_del_renglon(o: dict) -> str:
+    """APOYO_DX, TERAPIA, SANGRE o «»: qué es el renglón de AXA, por el capítulo
+    del manual SOAT de su código o, si no, por su nombre."""
+    soat = str(o.get("soat") or "").strip()
+    capitulo = soat[:2] if len(soat) == 5 and soat.isdigit() else ""
+    if capitulo == _CAPITULO_SANGRE:
+        return SANGRE
+    if capitulo in _CAPITULOS_APOYO_DX:
+        return APOYO_DX
+    nombre = _grande(f"{o.get('descripcion') or ''} {nombre_soat().get(soat, '')}")
+    if _TERAPIA.search(nombre):
+        return TERAPIA
+    if _SANGRE.search(nombre):
+        return SANGRE
+    return ""
+
+
+def es_procedimiento_quirurgico(soat: object) -> bool:
+    """¿El código SOAT es el de una cirugía (del 1000 al 18999)?"""
+    s = str(soat or "").strip()
+    return s.isdigit() and 1000 <= int(s) < 19000
+
+
+def _es_de_la_cirugia(o: dict) -> bool:
+    """¿El renglón es la cirugía, o una de sus tarifas por grupo (los honorarios,
+    la sala, los materiales)?"""
+    soat = o.get("soat")
+    return (
+        es_procedimiento_quirurgico(soat)
+        or es_tarifa_por_grupo(soat)
+        or bool(_CIRUGIA.search(_grande(o.get("descripcion"))))
+    )
+
+
+def _habla_del_renglon(o: dict, texto: str) -> bool:
+    """¿AXA nombra el renglón por su código («NO SE RECONOCE COD 19911, 19332,
+    19169…»)? Entonces lo que se objeta es ese servicio, y lo que es lo dice el
+    manual SOAT aunque el texto no diga «laboratorio». Si el texto nombra otra
+    cosa («SE OBJETA ESTANCIA…»), el renglón no cuenta."""
+    codigos = {str(o.get(k) or "").strip() for k in ("soat", "soat_axa")} - {""}
+    return any(re.search(rf"\b{re.escape(c)}\b", texto) for c in codigos)
+
+
+def _causa_de_la_pertinencia(
+    objeto: str, o: dict | None = None, texto: str = ""
+) -> tuple[str, str]:
     if _URGENCIAS.search(objeto):
         return PERTINENCIA_URGENCIAS, "consulta de urgencias no pertinente"
     if _APOYO_DX.search(objeto):
         return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
     if _CIRUGIA.search(objeto) and not _NO_ES_LA_CIRUGIA.search(objeto):
         return PERTINENCIA_CIRUGIA, "procedimiento quirúrgico no pertinente"
+    # El texto no dice qué es, pero nombra el renglón por su código (lote del
+    # 28-11-2026: cuatro laboratorios «SIN INDICACION CLINICA RELACIONADA CON EL
+    # AT» y la unidad de glóbulos rojos «NO PERTINENTE»).
+    if o is not None and _habla_del_renglon(o, texto):
+        clase = clase_del_renglon(o)
+        if clase == APOYO_DX:
+            return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
+        if clase in (TERAPIA, SANGRE):
+            return PERTINENCIA_APOYO_TERAPEUTICO, "apoyo terapéutico no pertinente"
     return "", ""
 
 
@@ -390,9 +478,24 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
         return INCLUIDO_EN_HONORARIOS, "incluido en los honorarios (Art. 75)"
     if _INCLUIDO_EN_PRINCIPAL.search(completo):
         return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
+    # Lo del lote del 28-11-2026: la cirugía que hace parte de otra que AXA nombra
+    # por su código, y lo que va en los derechos de sala (Yesid: FA0502).
+    if _PARTE_INTEGRAL_DE_OTRO.search(completo) and _es_de_la_cirugia(o):
+        return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
+    if _EN_LA_SALA.search(completo):
+        return INCLUIDO_EN_SALA, "incluido en los derechos de sala"
+    clase = clase_del_renglon(o) if _habla_del_renglon(o, completo) else ""
+    if clase == APOYO_DX and _SOPORTE_DE_LA_REALIZACION.search(completo):
+        # Yesid, 28-11-2026: el Coombs «SIN HALLAZGOS EN RAI QUE SOPORTE SU
+        # REALIZACION» es falta de soporte (SO0801), no pertinencia.
+        return SOPORTE_APOYO_DX, "apoyo diagnóstico sin el soporte de su realización"
+    if clase == TERAPIA and _SIMULTANEO.search(completo):
+        # Yesid, 28-11-2026: la terapia ocupacional que AXA no reconoce «EN
+        # SIMULTANEO CON TERAPIAS FISICAS» (CL5701).
+        return PERTINENCIA_APOYO_TERAPEUTICO, "apoyo terapéutico no pertinente"
     objeto = _grande(o.get("tipo")) or _objeto(o.get("observacion"))
     if _PERTINENCIA.search(objeto):
-        return _causa_de_la_pertinencia(objeto)
+        return _causa_de_la_pertinencia(objeto, o, completo)
     if _TARIFA.search(objeto):
         cosa = f"{objeto} {_grande(o.get('descripcion'))}"
         if _OTRA_TARIFA.search(cosa):
@@ -407,6 +510,9 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
             return TARIFA_MEDICAMENTO, "tarifa de medicamentos"
         if _DISPOSITIVO.search(cosa):
             return TARIFA_DISPOSITIVO, "tarifa de dispositivos (OPF, materiales)"
+        if clase_del_renglon(o) == SANGRE:
+            # Yesid, 28-11-2026: el MVC de la aplicación de glóbulos rojos (TA5701).
+            return TARIFA_APOYO_TERAPEUTICO, "tarifa del apoyo terapéutico (la sangre)"
         return "", ""
     # Sin causal de trabajo (el PDF no la trae), AXA dice QUÉ objeta y el porqué
     # clínico va después: «SE OBJETAN RX DE COMPARATIVAS YA QUE NO SON
@@ -417,7 +523,7 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
         and _SIN_JUSTIFICACION.search(completo)
         and not _FALTA_SOPORTE.search(completo)
     ):
-        return _causa_de_la_pertinencia(objeto)
+        return _causa_de_la_pertinencia(objeto, o, completo)
     return "", ""
 
 
@@ -1542,7 +1648,12 @@ def _bordes_en(verticales, y: float) -> list[float]:
 
 def _franjas(horizontales, verticales, bordes: list[float], desde: float):
     """Los renglones de una tabla, de raya a raya, desde su encabezado hasta
-    donde se acaba la cuadrícula (la raya entre las dos primeras columnas)."""
+    donde se acaba la cuadrícula (la raya entre las dos primeras columnas).
+
+    El último renglón de una página, si sigue en la otra, puede venir sin la raya
+    de abajo. Entonces llega hasta donde baja esa raya vertical. En la
+    `Liquidacion_23274873.pdf` (28-11-2026) así venía el 29113 de la página 1, y
+    se perdía."""
     altos: list[float] = []
     for y, x0, x1 in sorted(horizontales):
         if y > desde and x0 <= bordes[0] + 3 and x1 >= bordes[1] - 3:
@@ -1554,8 +1665,20 @@ def _franjas(horizontales, verticales, bordes: list[float], desde: float):
         if not any(
             abs(x - bordes[1]) <= 1.5 and y0 - 0.5 <= medio <= y1 + 0.5 for x, y0, y1 in verticales
         ):
-            break
+            return franjas
         franjas.append((arriba, abajo))
+    if altos:
+        ultimo = altos[-1]
+        fondo = max(
+            (
+                y1
+                for x, y0, y1 in verticales
+                if abs(x - bordes[1]) <= 1.5 and y0 - 0.5 <= ultimo + 0.5 and y1 > ultimo + 3
+            ),
+            default=None,
+        )
+        if fondo is not None:
+            franjas.append((ultimo, fondo))
     return franjas
 
 
@@ -1740,6 +1863,28 @@ def _items_del_detalle(r: dict, objeciones: list[dict]) -> None:
             )
 
 
+# «NO SE RECONOCE COD 30105 … SE RECONOCE 30104»: AXA liquidó con otro código lo
+# que el hospital cobró, y en su tabla pone el que reconoce. La cuenta por cobrar
+# tiene el que se cobró. En el lote del 28-11-2026, el 911107 del DGH (glóbulos
+# rojos leucorreducidos) es el SOAT 30105 en la homologación oficial.
+_RE_RELIQUIDADO = re.compile(
+    r"\bNO\s+SE\s+RECONOCE\s+(EL\s+)?COD\w*\s+(\d{4,6})\b"
+    r".*\bSE\s+RECONOCE\s+(EL\s+)?(COD\w*\s+)?(\d{4,6})\b"
+)
+
+
+def codigo_cobrado(renglon: dict) -> str:
+    """El código SOAT con que el hospital cobró un renglón que AXA liquidó con
+    otro, o «» si AXA no dice eso."""
+    m = _RE_RELIQUIDADO.search(_grande(renglon.get("observacion")))
+    if not m:
+        return ""
+    cobrado, reconocido = m.group(2), m.group(5)
+    if reconocido != str(renglon.get("soat") or "") or cobrado == reconocido:
+        return ""
+    return cobrado if cobrado in nombre_soat() or cobrado in soat_a_cups() else ""
+
+
 def objeciones_de_la_liquidacion(r: dict) -> list[dict]:
     """Los renglones objetados de una reclamación, como los de la hoja GLOSA
     (`leer_axa`): lo que AXA no objetó no es glosa y no entra."""
@@ -1768,6 +1913,13 @@ def objeciones_de_la_liquidacion(r: dict) -> list[dict]:
         if x["aceptado"]:
             o["avisos_lectura"].append(
                 f"AXA dice que de este renglón se aceptaron {a_texto(x['aceptado'])}: confirmar"
+            )
+        cobrado_con = codigo_cobrado(x)
+        if cobrado_con:
+            o["soat_axa"], o["soat"] = x["soat"], cobrado_con
+            o["avisos_lectura"].append(
+                f"AXA lo liquidó como {x['soat']}, pero su texto dice que se cobró el "
+                f"{cobrado_con}: va con el {cobrado_con}, que es el de la cuenta por cobrar"
             )
         objeciones.append(o)
     _items_del_detalle(r, objeciones)
@@ -3219,7 +3371,7 @@ def avisos_del_lote(
     if filas:
         avisos.append(
             "Los códigos de glosa no los manda AXA: salen de la clasificación por causal que "
-            "aprobó Yesid (OT-05: 19-10 y 25-11-2026; ver la hoja CRUCE)."
+            "aprobó Yesid (OT-05: 19-10, 25-11 y 28-11-2026; ver la hoja CRUCE)."
         )
         avisos.append(
             "SLNSERPRO: los procedimientos van con el código SOAT que nombra AXA (los "

@@ -642,7 +642,7 @@ async def procesar_lote(glosa_ids: list[int], rehacer: bool = False) -> dict:
                 "tasa_respondidas": (round(respondidas / len(glosa_ids), 3) if glosa_ids else 0),
             },
         )
-    except Exception:
+    except Exception:  # adorno: la medición de uso (PostHog); si no sale, el lote ya terminó y quedó en el registro arriba
         pass
 
     # Memoria (Render Free 512 MB): el `detalle` puede contener referencias
@@ -912,8 +912,12 @@ async def _procesar_lote_y_enviar_excel(
                         s.commit()
                 finally:
                     s.close()
-            except Exception:
-                pass
+            except Exception as e_marca:
+                # Antes se callaba (28-11-2026): la importación quedaba «LISTO» aunque
+                # los correos con el Excel no hubieran salido.
+                logger.warning(
+                    f"[EXCEL-EMAIL] La importación {rec_id} no se pudo marcar ERROR: {e_marca}"
+                )
     finally:
         db_email.close()
     return resultado_lote
