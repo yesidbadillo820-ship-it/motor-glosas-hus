@@ -1,0 +1,79 @@
+### oro el 30-11: ronda de 8:40 y el MACD hasta las 12:00 (30-11)
+
+**Lo que pidió Yesid.** El lunes escribió «minuto a minuto». A las 8:04 mandó una
+captura de TradingView (Tickmill) y a las 8:32 pidió «estrategia para hoy hasta
+las 12:00 pm».
+
+**1. La noche.** El oro reabrió el domingo a las 6 p. m. en 3.657,31; el viernes
+había cerrado en 3.653,94. Subió hasta 3.704,34 a las 8 p. m. y bajó toda la
+madrugada, hasta un mínimo de 3.640,18 a las 7:10. A las 7:57 iba en 3.649,52
+(Dukascopy).
+
+**2. Tickmill y Dukascopy.** En la captura de las 8:04, Tickmill iba 0,20 USD por
+encima de Dukascopy: el cierre de la vela de 8:03 fue 3.647,63 contra 3.647,43. Se
+aplicó a la ronda, así que la partida, los niveles y la gráfica van en precios de
+Tickmill. El congelado automático ya estaba programado con desfase 0: se detuvo a
+las 8:05 y se volvió a lanzar con 0,20, antes de la partida.
+
+**3. La ronda de 8:40 a 9:30.** Es la misma ventana del viernes, con la misma
+forma de 2009-2019 y la misma regla de escala (las dos horas previas con los 20
+días hábiles anteriores en esa ventana).
+
+- **La escala de hoy, 13,98 USD.** En s20d pesa el lunes 23-11, cuando el oro subió
+  un 2 % en esa misma ventana.
+- **Antes de arrancar,** el oro cayó de 3.647,67 (8:20) a 3.625,50 (8:34): 22 USD
+  en 14 minutos.
+- **El pronóstico, congelado a las 8:40:05 desde 3.626,79:** a las 9:30, entre
+  3.617,74 y 3.635,45 con 50 %, y 49,1 % a «más arriba».
+
+Lo que pasó:
+
+- **A las 9:30: 3.615,77,** 11,02 USD más abajo. Quedó fuera del rango del 50 %
+  (1,97 USD por debajo), dentro del de 80 % y del de 95 %.
+- **Lo más alto, 3.633,32 a las 8:52; lo más bajo, 3.608,63 a las 9:20.** La
+  línea de Yesid en 3.619,20 se cruzó hacia abajo a las 9:03, y desde las 9:06
+  los cierres quedaron por debajo.
+- **Niveles:** tocó 3.630 (80 %), 3.620 (62 %) y 3.615 (41 %). No tocó 3.635
+  (54 %, le faltaron 1,68 USD), 3.645 (22 %) ni 3.605 (16 %, le faltaron 3,63).
+  Con ±5 USD tocó los dos lados (42 %).
+- **Toques:** entre los niveles y ±5/10/15, el modelo esperaba unos 5,7 y hubo
+  7 (+5, −5, −10, −15 y los tres niveles).
+
+**4. La estrategia hasta las 12:00: el MACD 12/26/9 en velas de 5 minutos.**
+
+- **La regla, fijada a las 8:34,** antes de medir su historia y de ver lo que
+  pasara después de las 8:40:
+  - las velas de 5 minutos van alineadas al reloj, y el MACD se calcula desde
+    las 3:00 de hoy;
+  - a las 8:40 entra del lado del MACD (compra si la línea va sobre la señal,
+    vende si va debajo);
+  - da la vuelta al cierre de cada vela de 5 minutos que cruza;
+  - a las 12:00 cierra todo, y cada operación paga 0,08 USD por onza.
+- **La historia (HistData), en dólares de hoy con la escala de 13,98 USD:**
+  - en 2009-2019, 2.752 días, 4,2 operaciones por día, el 48,0 % de días
+    ganadores y −0,15 ± 1,22 USD por onza por día;
+  - desde 2020, 1.435 días, el 47,2 % de días ganadores y +0,16 ± 1,78;
+  - antes del spread, +0,18 y +0,50;
+  - uno de cada diez días pierde o gana unos 39 USD.
+  - No tiene ventaja medida.
+- **La señal, congelada a las 8:40:05:** venta desde 3.626,79 (MACD −5,63,
+  señal −3,55).
+- **A las 9:30 seguía vendido,** con +11,02 USD por onza (+10,94 con el spread).
+
+#### PENDIENTE
+
+- Calificar el MACD a las 12:00. El programa que espera las 12:00:30 se lanza a
+  las 10:30, porque una tarea de fondo dura dos horas como máximo.
+
+#### LO QUE SIGUE
+
+- Sigue en pie lo anotado en la nota del 27-11 (la vela del día en los feriados,
+  el salto del contrato de GC=F, los escenarios como comando del bot, medir las
+  Acciones de Gracias y P-260).
+
+#### CHANGELOG
+
+- Sin cambios de código en el repositorio. Los programas de la ronda quedaron en
+  la carpeta temporal del chat (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`,
+  `estrategia_macd.py`, `resultado_macd.py` y `esperar_y_bajar.py`, además de
+  los de la ronda del viernes con las fechas de hoy.
