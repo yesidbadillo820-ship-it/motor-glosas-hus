@@ -1,0 +1,250 @@
+"""`tools/radicar_ppl_siais.py`: el robot que contesta en SIAIS (PPL) lo que tiene el motor.
+
+30-11-2026. Las reglas las escogió Yesid ese día (OT-13): contestar por «Individual», no
+subir lo que pase de 2.000 caracteres, adjuntar el PDF del motor, y el valor sustentado es
+la glosa menos lo aceptado. Aquí se prueba lo que no necesita el portal: cómo se emparejan
+los renglones de SIAIS con los del motor, qué se deja para revisar y qué lee del motor.
+La parte del navegador se prueba con el piloto de un renglón, contra SIAIS de verdad.
+
+Los renglones de SIAIS imitan los de la HUS0000577048 (los valores y los códigos); los
+textos y la factura del motor son inventados.
+"""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+if str(RAIZ / "tools") not in sys.path:
+    sys.path.insert(0, str(RAIZ / "tools"))
+robot = importlib.import_module("radicar_ppl_siais")
+
+TEXTO = "ESE HUS NO ACEPTA LA GLOSA. " + "SE DOCUMENTA EN LA HISTORIA CLÍNICA. " * 5
+
+
+def _r(codigo: str, valor: int, texto: str = TEXTO, **mas) -> "robot.Respuesta":
+    datos = dict(codigo_respuesta="RE9901", valor_aceptado=0)
+    datos.update(mas)
+    return robot.Respuesta(
+        concepto_id=None, codigo_glosa=codigo, valor_glosa=valor, texto=texto, **datos
+    )
+
+
+def _fila(i: int, codigo: str, valor: str, fac: str = "-HUS577048") -> list[str]:
+    return [
+        fac,
+        "$ 35.324.779,00",
+        "VCO-FIDUPREVISORA-2024-R1-18931",
+        f"{codigo}-APOYO DIAGNÓSTICO",
+        valor,
+        "10/22",
+        "CC - Cédula de Ciudadanía",
+        "13243320",
+    ]
+
+
+SIAIS_577048 = [
+    _fila(0, "CL0101", "$ 1.315.200,00"),
+    _fila(1, "CL0101", "$ 2.027.620,00"),
+    _fila(2, "CL0801", "$ 1.034.000,00"),
+    _fila(3, "CL0801", "$ 105.602,00"),
+    _fila(4, "CL0801", "$ 218.145,00"),
+    _fila(5, "CL0801", "$ 90.728,00"),
+]
+
+
+def _filas(celdas: list[list[str]]) -> list:
+    return [robot.fila_de_siais(i, c) for i, c in enumerate(celdas)]
+
+
+class TestLosDatosDeSiais:
+    def test_la_factura_se_compara_sin_ceros_ni_guion(self):
+        assert robot.factura_corta("HUS0000577048") == "HUS577048"
+        assert robot.factura_corta("-HUS577048") == "HUS577048"
+        assert robot.factura_corta("HUS577048-13243320") == "HUS577048"
+        assert robot.factura_corta("") == ""
+
+    def test_los_pesos_de_siais(self):
+        assert robot.pesos("$ 1.315.200,00") == 1315200
+        assert robot.pesos("$ 90.728,00") == 90728
+        assert robot.pesos(2027620.0) == 2027620
+        assert robot.pesos("") is None
+
+    def test_un_renglon_de_la_tabla(self):
+        f = robot.fila_de_siais(3, SIAIS_577048[3])
+        assert (f.factura, f.codigo_glosa, f.valor_glosa, f.indice) == (
+            "HUS577048",
+            "CL0801",
+            105602,
+            3,
+        )
+
+    def test_la_tabla_vacia_no_es_un_renglon(self):
+        assert robot.fila_de_siais(0, ["Ningún dato disponible en esta tabla"]) is None
+
+    def test_el_codigo_de_respuesta_se_busca_en_la_lista_de_siais(self):
+        opciones = {
+            "4": "RE9602 - GLOSA O DEVOLUCIÓN INJUSTIFICADA.",
+            "8": "RE9901 - GLOSA NO ACEPTADA Y SUBSANADA EN SU TOTALIDAD.",
+            "7": "RE9801 - GLOSA PARCIALMENTE ACEPTADA Y SUBSANADA PARCIALMENTE.",
+        }
+        assert robot.id_del_codigo(opciones, "RE9901") == "8"
+        assert robot.id_del_codigo(opciones, "re9801") == "7"
+        assert robot.id_del_codigo(opciones, "RE2201") is None
+
+
+class TestQueSeSube:
+    def test_la_respuesta_normal_se_sube(self):
+        assert _r("CL0101", 1315200).por_que_no() == ""
+
+    def test_mas_de_2000_caracteres_queda_para_revisar_y_no_se_corta(self):
+        r = _r("TA0601", 200, texto="X" * 2001)
+        assert "2.001 caracteres" in r.por_que_no()
+        assert r.texto == "X" * 2001
+
+    def test_2000_justos_si_caben(self):
+        assert _r("TA0601", 200, texto="X" * 2000).por_que_no() == ""
+
+    def test_sin_escrito_o_sin_codigo(self):
+        assert "Analizar" in _r("CL0801", 100, texto="").por_que_no()
+        assert "código de respuesta" in _r("CL0801", 100, codigo_respuesta="").por_que_no()
+        assert "corto" in _r("CL0801", 100, texto="NO ACEPTA").por_que_no()
+
+    def test_lo_aceptado_tiene_que_cuadrar_con_el_codigo(self):
+        assert "pide $0" in _r("CL0801", 100, valor_aceptado=50).por_que_no()
+        assert _r("CL0801", 100, codigo_respuesta="RE9702", valor_aceptado=100).por_que_no() == ""
+        assert "aceptar todo" in _r("CL0801", 100, codigo_respuesta="RE9702").por_que_no()
+        assert _r("CL0801", 100, codigo_respuesta="RE9801", valor_aceptado=40).por_que_no() == ""
+        assert "entre $0" in _r("CL0801", 100, codigo_respuesta="RE9801").por_que_no()
+
+    def test_un_codigo_que_siais_no_llena_solo(self):
+        assert "no sabe llenar RE2201" in _r("CL0801", 100, codigo_respuesta="RE2201").por_que_no()
+
+    def test_lo_que_el_motor_frena_no_se_sube(self):
+        r = _r("CL0801", 100, motivo_motor="el motor lo tiene NO LISTO")
+        assert r.por_que_no() == "el motor lo tiene NO LISTO"
+
+
+class TestEmparejar:
+    def test_la_hus0000577048_se_contesta_entera(self):
+        motor = [
+            _r("CL0101", 2027620, "UCI. " + TEXTO),
+            _r("CL0101", 1315200, "HABITACION. " + TEXTO),
+            _r("CL0801", 90728, "HEMOGLOBINA. " + TEXTO),
+            _r("CL0801", 218145, "B12 Y FOLICO. " + TEXTO),
+            _r("CL0801", 105602, "B12 Y FOLICO. " + TEXTO),
+            _r("CL0801", 1034000, "TOMOGRAFIA. " + TEXTO),
+        ]
+        plan = robot.emparejar(_filas(SIAIS_577048), motor, "HUS0000577048")
+        assert [p.se_contesta for p in plan.pasos] == [True] * 6
+        # Cada renglón de SIAIS se lleva el texto de su renglón del motor.
+        por_valor = {p.fila.valor_glosa: p.respuesta.texto.split(".")[0] for p in plan.pasos}
+        assert por_valor[2027620] == "UCI"
+        assert por_valor[1315200] == "HABITACION"
+        assert por_valor[1034000] == "TOMOGRAFIA"
+        assert plan.sin_renglon_en_siais == []
+
+    def test_renglones_iguales_con_la_misma_respuesta_se_contestan(self):
+        siais = _filas([_fila(0, "TA0601", "$ 200,00"), _fila(1, "TA0601", "$ 200,00")])
+        plan = robot.emparejar(siais, [_r("TA0601", 200), _r("TA0601", 200)], "HUS577048")
+        assert [p.se_contesta for p in plan.pasos] == [True, True]
+
+    def test_renglones_iguales_con_respuestas_distintas_no_se_adivinan(self):
+        siais = _filas([_fila(0, "TA0601", "$ 200,00"), _fila(1, "TA0601", "$ 200,00")])
+        motor = [_r("TA0601", 200, "A " + TEXTO), _r("TA0601", 200, "B " + TEXTO)]
+        plan = robot.emparejar(siais, motor, "HUS577048")
+        assert not any(p.se_contesta for p in plan.pasos)
+        assert "respuestas distintas" in plan.pasos[0].motivo
+
+    def test_si_la_cuenta_no_cuadra_queda_para_revisar(self):
+        siais = _filas([_fila(0, "TA0601", "$ 200,00"), _fila(1, "TA0601", "$ 200,00")])
+        plan = robot.emparejar(siais, [_r("TA0601", 200)], "HUS577048")
+        assert not any(p.se_contesta for p in plan.pasos)
+        assert "SIAIS trae 2" in plan.pasos[0].motivo
+
+    def test_lo_que_no_esta_en_el_motor_ni_el_renglon_de_otra_factura(self):
+        siais = _filas(
+            [_fila(0, "SO0801", "$ 81.300,00"), _fila(1, "CL0801", "$ 90.728,00", "-HUS577320")]
+        )
+        plan = robot.emparejar(siais, [_r("CL0801", 90728)], "HUS0000577048")
+        assert "no tiene un renglón" in plan.pasos[0].motivo
+        assert "HUS577320" in plan.pasos[1].motivo
+        assert not any(p.se_contesta for p in plan.pasos)
+
+    def test_lo_que_esta_en_el_motor_y_no_en_siais_se_avisa(self):
+        siais = _filas([_fila(0, "CL0801", "$ 90.728,00")])
+        motor = [_r("CL0801", 90728), _r("CL0101", 2027620)]
+        plan = robot.emparejar(siais, motor, "HUS577048")
+        assert [r.codigo_glosa for r in plan.sin_renglon_en_siais] == ["CL0101"]
+
+    def test_mientras_se_contestan_los_iguales_la_cuenta_sigue_cuadrando(self):
+        motor = [_r("TA0601", 200), _r("TA0601", 200), _r("TA0201", 14228)]
+        # Ya se contestó uno de los dos TA0601: SIAIS muestra uno solo.
+        siais = _filas([_fila(0, "TA0601", "$ 200,00"), _fila(1, "TA0201", "$ 14.228,00")])
+        quedan = robot.pendientes(motor, {("TA0601", 200): 1})
+        plan = robot.emparejar(siais, quedan, "HUS577048")
+        assert [p.se_contesta for p in plan.pasos] == [True, True]
+        assert len(quedan) == 2
+
+
+# ── Lo que lee del motor (factura inventada de las pruebas de pegar escritos) ──
+
+from tests.test_tools.test_pegar_escritos_en_el_motor import (  # noqa: E402
+    ESCRITO_IA,
+    FACTURA,
+    db,  # noqa: F401  (el fixture)
+    factura,  # noqa: F401  (el fixture)
+)
+
+
+class TestLoQueLeeDelMotor:
+    def test_lee_cada_renglon_con_su_escrito_codigo_y_valor(self, db, factura):  # noqa: F811
+        libro, respuestas = robot.respuestas_del_motor(db, FACTURA)
+        assert libro.id == factura.libro.id
+        assert [(r.codigo_glosa, r.valor_glosa) for r in respuestas] == [
+            ("SO3601", 50000),
+            ("SO3601", 10000),
+            ("FA0601", 20000),
+            ("SO3601", 15000),
+        ]
+        con_escrito = [r for r in respuestas if r.texto]
+        assert len(con_escrito) == 3
+        assert all(r.texto.strip() == ESCRITO_IA for r in con_escrito)
+        assert all(r.codigo_respuesta == "RE9901" for r in con_escrito)
+        assert all(r.valor_aceptado == 0 for r in con_escrito)
+        # El FA0601 no se analizó: queda para revisar con el motivo.
+        sin = respuestas[2]
+        assert sin.texto == "" and "Analizar" in sin.por_que_no()
+
+    def test_lo_que_el_motor_tiene_no_listo_no_se_sube(self, db, factura):  # noqa: F811
+        from app.services import veredicto_guardado as vg
+
+        factura.origen.veredicto_radicar = vg.NO_LISTO
+        db.commit()
+        _, respuestas = robot.respuestas_del_motor(db, FACTURA)
+        assert "NO LISTO" in respuestas[0].por_que_no()
+
+    def test_arma_el_pdf_radicable_de_la_factura(self, db, factura, tmp_path):  # noqa: F811
+        ruta = robot.guardar_el_pdf(db, factura.libro, tmp_path / "PPL SIAIS")
+        assert ruta.name == f"{FACTURA}.pdf"
+        assert ruta.read_bytes()[:4] == b"%PDF"
+
+
+def test_el_chrome_del_robot_abre_siais_y_conserva_crlf():
+    cmd = (RAIZ / "tools" / "ABRIR_CHROME_SIAIS.cmd").read_bytes()
+    assert b"\r\n" in cmd and b"\n" not in cmd.replace(b"\r\n", b"")
+    texto = cmd.decode("utf-8")
+    assert "https://siais.fiduprevisora.danteti.co/login" in texto
+    assert "--remote-debugging-port=9222" in texto
+    assert "sia.adres" not in texto
+
+
+@pytest.mark.parametrize("bandera", ["--aplicar", "--max-renglones"])
+def test_sin_aplicar_solo_ensaya_y_el_piloto_existe(bandera):
+    fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
+    assert bandera in fuente
+    assert "ENSAYO, no se toca nada" in fuente

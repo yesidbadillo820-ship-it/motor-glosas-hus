@@ -1,0 +1,716 @@
+"""radicar_ppl_siais.py — Contesta en SIAIS (Fiduprevisora, PPL) las glosas de una factura.
+
+30-11-2026. Yesid: «vamos a cuadrar el motor para que radique de PPL». La respuesta de
+cada glosa es la que ya tiene el motor. En las CL es el texto de la médica de su trámite
+de DGH (MG-26), que se pega con `tools/pegar_escritos_en_el_motor.py`. Las reglas las
+escogió Yesid el 30-11 (`docs/DECISIONES_DEL_AUDITOR.md`, OT-13):
+- se contesta renglón por renglón en «Respuesta Glosa → Individual»: el usuario del HUS
+  no tiene permiso para la masiva;
+- una respuesta que pase de 2.000 caracteres (lo que admite SIAIS) no se sube: queda
+  para revisar, y nunca se corta;
+- el adjunto de cada renglón es el PDF radicable del motor de la factura (MG-27);
+- el valor sustentado es la glosa menos lo aceptado. SIAIS lo pone solo al escoger el
+  código de respuesta.
+
+QUÉ HACE, POR CADA RENGLÓN DE LA FACTURA EN SIAIS
+1. Lo empareja con su renglón del motor por el código de glosa y el valor. Si dos
+   renglones del motor tienen el mismo código y el mismo valor y respuestas distintas, no
+   adivina: los deja para revisar.
+2. Abre «Responder glosa» y comprueba que la ventana sea de esa factura y ese valor.
+3. Escoge el código de respuesta, comprueba lo aceptado y lo sustentado, escribe la
+   observación y sube el PDF.
+4. Le da «Responder» y lee la respuesta de SIAIS. Si el renglón sigue en la tabla después
+   de contestarlo, se detiene: así nunca contesta dos veces.
+
+No contesta, y lo dice con el motivo: lo que el motor tiene NO LISTO, sin escrito, con el
+escrito de más de 2.000 caracteres, sin código de respuesta, con lo aceptado que no cuadra
+con el código, ya radicado o cerrado (decisión de la entidad o nota crédito).
+
+EL LOGIN LO HACE UNA PERSONA. El robot se engancha al Chrome que abre
+`tools\\ABRIR_CHROME_SIAIS.cmd`, donde el auditor ya entró a SIAIS (el mismo arreglo del
+robot del SIA de la ADRES, `radicador_comun.conectar_cdp`). En ese Chrome se abre
+«Respuesta Glosa → Individual» y se escogen la IPS, el radicado y la factura.
+
+USO (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrador):
+
+    :: 1) Ensayo: lee SIAIS y el motor y dice qué haría en cada renglón (no toca nada)
+    venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048
+
+    :: 2) Piloto: contesta UN renglón y para. Se revisa en SIAIS antes de seguir.
+    venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048 --aplicar --max-renglones 1
+
+    :: 3) El resto
+    venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048 --aplicar
+
+Deja el PDF y un informe (CSV) en la carpeta de --salida, fuera del repositorio. Sin IA y
+sin costo. Un robot que sube a un portal solo corre con su piloto y la orden de Yesid.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import sys
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Optional
+
+RAIZ = Path(__file__).resolve().parent.parent
+TOOLS = RAIZ / "tools"
+for _p in (str(RAIZ), str(TOOLS)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+CDP_POR_DEFECTO = "http://127.0.0.1:9222"
+MAXIMO_SIAIS = 2000  # caracteres de la observación (maxlength del portal)
+MINIMO_SIAIS = 10  # la validación del portal pide al menos 10
+ANCHO = 74
+
+# Lo que hace SIAIS con lo aceptado al escoger cada código (su JavaScript, 30-11-2026).
+CODIGOS_EN_CERO = {"RE9501", "RE9502", "RE9601", "RE9602", "RE9901"}  # aceptado 0
+CODIGOS_TOTALES = {"RE9701", "RE9702"}  # aceptado = glosa
+CODIGOS_PARCIALES = {"RE9801"}  # aceptado a mano, sustentado = glosa - aceptado
+
+
+# ── Lo que se puede probar sin motor ni navegador ──────────────────────────────
+
+
+def factura_corta(texto: str) -> str:
+    """«HUS0000577048», «-HUS577048» o «HUS577048-13243320» → «HUS577048»."""
+    m = re.search(r"([A-Z]{2,4})\s*0*(\d+)", str(texto or "").upper())
+    return f"{m.group(1)}{m.group(2)}" if m else ""
+
+
+def pesos(texto: Any) -> Optional[int]:
+    """«$ 1.315.200,00» → 1315200, con el lector único de `tools/_dinero.py`. None si
+    viene vacío."""
+    if isinstance(texto, (int, float)) and not isinstance(texto, bool):
+        return int(round(texto))
+    if texto is None or not str(texto).strip():
+        return None
+    from _dinero import a_entero
+
+    return a_entero(texto)
+
+
+def _plata(valor: int) -> str:
+    """Para mostrar: 1315200 → «$1.315.200» (`_dinero.a_texto`)."""
+    from _dinero import a_texto
+
+    return a_texto(valor)
+
+
+def _miles(n: int) -> str:
+    """Para mostrar una cantidad: 2001 → «2.001» (sin el signo de pesos)."""
+    return _plata(n).lstrip("$")
+
+
+@dataclass
+class Respuesta:
+    """Lo que el motor tiene para un renglón de la factura."""
+
+    concepto_id: Optional[int]
+    codigo_glosa: str
+    valor_glosa: int
+    servicio: str = ""
+    texto: str = ""
+    codigo_respuesta: str = ""
+    valor_aceptado: int = 0
+    motivo_motor: str = ""  # por qué el motor no la deja ir (NO LISTO, cerrada, …)
+
+    @property
+    def llave(self) -> tuple[str, int]:
+        return (self.codigo_glosa, self.valor_glosa)
+
+    @property
+    def caracteres(self) -> int:
+        return len(self.texto or "")
+
+    def por_que_no(self) -> str:
+        """Por qué no se sube. Vacío si se puede."""
+        if self.motivo_motor:
+            return self.motivo_motor
+        if not self.texto:
+            return "el motor no tiene escrito: «Analizar» primero"
+        if self.caracteres > MAXIMO_SIAIS:
+            return (
+                f"el escrito tiene {_miles(self.caracteres)} caracteres y SIAIS admite "
+                f"{_miles(MAXIMO_SIAIS)}: acórtelo en el motor"
+            )
+        if self.caracteres < MINIMO_SIAIS:
+            return "el escrito es demasiado corto para SIAIS"
+        codigo = self.codigo_respuesta
+        if not codigo:
+            return "el motor no tiene el código de respuesta"
+        if codigo in CODIGOS_EN_CERO:
+            return "" if self.valor_aceptado == 0 else f"{codigo} pide $0 aceptado"
+        if codigo in CODIGOS_TOTALES:
+            return "" if self.valor_aceptado == self.valor_glosa else f"{codigo} pide aceptar todo"
+        if codigo in CODIGOS_PARCIALES:
+            if 0 < self.valor_aceptado < self.valor_glosa:
+                return ""
+            return f"{codigo} pide un aceptado entre $0 y el valor de la glosa"
+        return f"el robot no sabe llenar {codigo} en SIAIS"
+
+    @property
+    def mismo_contenido(self) -> tuple:
+        return (self.texto, self.codigo_respuesta, self.valor_aceptado)
+
+
+@dataclass
+class FilaSiais:
+    """Un renglón de la tabla de «Gestión de respuestas de glosas»."""
+
+    indice: int  # posición en la tabla (0 = el primero)
+    factura: str
+    codigo_glosa: str
+    valor_glosa: Optional[int]
+    concepto: str = ""
+
+    @property
+    def llave(self) -> tuple[str, int]:
+        return (self.codigo_glosa, self.valor_glosa or 0)
+
+
+def fila_de_siais(indice: int, celdas: list[str]) -> Optional[FilaSiais]:
+    """Las celdas de un renglón (factura, valor factura, radicado, concepto glosa, valor
+    glosa, …) → FilaSiais. None si no es un renglón de glosa («Ningún dato…»)."""
+    if len(celdas) < 5:
+        return None
+    m = re.match(r"\s*([A-Z]{2}\d{4})", celdas[3] or "")
+    if not m:
+        return None
+    return FilaSiais(
+        indice=indice,
+        factura=factura_corta(celdas[0]),
+        codigo_glosa=m.group(1),
+        valor_glosa=pesos(celdas[4]),
+        concepto=" ".join(str(celdas[3]).split()),
+    )
+
+
+@dataclass
+class Paso:
+    """Lo que se hace (o se haría) con un renglón de SIAIS."""
+
+    fila: FilaSiais
+    respuesta: Optional[Respuesta] = None
+    motivo: str = ""  # vacío: se contesta
+
+    @property
+    def se_contesta(self) -> bool:
+        return self.respuesta is not None and not self.motivo
+
+
+@dataclass
+class Plan:
+    pasos: list[Paso] = field(default_factory=list)
+    sin_renglon_en_siais: list[Respuesta] = field(default_factory=list)
+
+
+def emparejar(filas: list[FilaSiais], respuestas: list[Respuesta], factura: str) -> Plan:
+    """Cada renglón de SIAIS con su respuesta del motor, por código y valor.
+
+    Con varios renglones de la misma llave (código y valor) en los dos lados, solo se
+    contestan si el motor tiene la misma respuesta para todos y la cuenta cuadra. Si no,
+    se dejan para revisar: no se adivina cuál es cuál."""
+    plan = Plan()
+    por_llave_motor: dict[tuple, list[Respuesta]] = {}
+    for r in respuestas:
+        por_llave_motor.setdefault(r.llave, []).append(r)
+    por_llave_siais: dict[tuple, list[FilaSiais]] = {}
+    for f in filas:
+        por_llave_siais.setdefault(f.llave, []).append(f)
+    corta = factura_corta(factura)
+    for f in filas:
+        if f.factura and f.factura != corta:
+            plan.pasos.append(Paso(f, None, f"es de la factura {f.factura}, no de la {corta}"))
+            continue
+        motor = por_llave_motor.get(f.llave, [])
+        siais = por_llave_siais[f.llave]
+        if not motor:
+            plan.pasos.append(Paso(f, None, "el motor no tiene un renglón con ese código y valor"))
+            continue
+        if len({r.mismo_contenido for r in motor}) > 1:
+            plan.pasos.append(
+                Paso(f, None, "el motor tiene respuestas distintas para ese código y valor")
+            )
+            continue
+        if len(motor) != len(siais):
+            plan.pasos.append(
+                Paso(
+                    f,
+                    motor[0],
+                    f"SIAIS trae {len(siais)} renglón(es) con ese código y valor, y el motor "
+                    f"{len(motor)}",
+                )
+            )
+            continue
+        r = motor[0]
+        plan.pasos.append(Paso(f, r, r.por_que_no()))
+    vistas = set(por_llave_siais)
+    plan.sin_renglon_en_siais = [r for r in respuestas if r.llave not in vistas]
+    return plan
+
+
+def pendientes(respuestas: list[Respuesta], hechas: dict[tuple, int]) -> list[Respuesta]:
+    """Las respuestas del motor sin las que ya se contestaron en esta corrida (`hechas`
+    cuenta cuántas por código y valor). Así un grupo de renglones iguales sigue
+    cuadrando mientras se van contestando uno por uno."""
+    quitar = dict(hechas)
+    salida = []
+    for r in respuestas:
+        if quitar.get(r.llave, 0) > 0:
+            quitar[r.llave] -= 1
+            continue
+        salida.append(r)
+    return salida
+
+
+def id_del_codigo(opciones: dict[str, str], codigo: str) -> Optional[str]:
+    """El value de la opción de SIAIS para un código («RE9901» → «8»). `opciones` es
+    {value: texto} como sale de la lista del portal («RE9901 - GLOSA NO ACEPTADA…»)."""
+    for valor, texto in opciones.items():
+        if str(texto).strip().upper().startswith(codigo.upper()):
+            return str(valor)
+    return None
+
+
+# ── El motor ──────────────────────────────────────────────────────────────────
+
+
+def _codigo_del_dictamen(g: Any, texto: str) -> str:
+    """El código de respuesta: el guardado con la glosa, el del recuadro del dictamen o,
+    si no, el que dice el escrito (solo un código del manual)."""
+    codigo = (getattr(g, "codigo_respuesta", None) or "").strip().upper()
+    if codigo:
+        return codigo
+    from app.utils.html_a_texto import extraer_tabla_cabecera
+
+    filas, _ = extraer_tabla_cabecera(getattr(g, "dictamen", "") or "")
+    if filas and len(filas) >= 2:
+        encab = [c.upper() for c in filas[0]]
+        for i, nombre in enumerate(encab):
+            if "RESPUESTA" in nombre and i < len(filas[1]):
+                m = re.search(r"\bRE\d{4}\b", filas[1][i].upper())
+                if m:
+                    return m.group(0)
+    from app.services.bandeja_glosas import codigo_de_respuesta
+
+    return (codigo_de_respuesta(g, texto).get("codigo") or "").upper()
+
+
+def respuestas_del_motor(db: Any, factura: str, glosa_id: Optional[int] = None):
+    """(la glosa del libro, las respuestas de sus renglones, en su orden)."""
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+    from app.services import respuesta_del_concepto as rdc
+    from app.services import veredicto_guardado as vg
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+    from app.services.escrito_del_dictamen import cuantos_escritos, escrito_del_dictamen
+    from pegar_escritos_en_el_motor import la_glosa_del_libro
+
+    libro_id = la_glosa_del_libro(db, factura, glosa_id)
+    libro = db.get(GlosaRecord, libro_id)
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.glosa_id == libro_id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    copias = rdc.copias_de(db, conceptos)
+    salida: list[Respuesta] = []
+    for c in conceptos:
+        r = Respuesta(
+            concepto_id=c.id,
+            codigo_glosa=str(c.codigo_glosa or "").strip().upper(),
+            valor_glosa=pesos(c.valor_objetado) or 0,
+            servicio=str(c.cups_descripcion or "").strip(),
+        )
+        g = copias.get(c.id)
+        if g is None or sin_dictamen_real(getattr(g, "dictamen", None)):
+            salida.append(r)
+            continue
+        r.texto = escrito_del_dictamen(g.dictamen) or ""
+        r.codigo_respuesta = _codigo_del_dictamen(g, r.texto)
+        r.valor_aceptado = pesos(getattr(g, "valor_aceptado", 0) or 0) or 0
+        motivos = []
+        if cuantos_escritos(g.dictamen) > 1:
+            motivos.append("el dictamen trae más de un escrito")
+        if str(getattr(g, "veredicto_radicar", "") or "") == vg.NO_LISTO:
+            motivos.append("el motor lo tiene NO LISTO")
+        cerrado = rdc._lo_cerrado(g)
+        if cerrado:
+            motivos.append(cerrado)
+        if getattr(g, "radicado_en", None):
+            motivos.append("el motor ya lo tiene radicado")
+        r.motivo_motor = "; ".join(motivos)
+        salida.append(r)
+    return libro, salida
+
+
+def guardar_el_pdf(db: Any, libro: Any, carpeta: Path) -> Path:
+    """El PDF radicable de la factura (el mismo del botón de la Bandeja), en `carpeta`."""
+    from app.services.pdf_radicable import pdf_radicable
+
+    hecho = pdf_radicable(db, libro, elaborado="Área de Cartera · Glosas y Devoluciones")
+    if not hecho:
+        raise ValueError(f"La factura {libro.factura} no tiene PDF radicable en el motor.")
+    datos, nombre = hecho
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / nombre
+    ruta.write_bytes(datos)
+    return ruta
+
+
+# ── SIAIS (el Chrome del auditor) ─────────────────────────────────────────────
+
+
+class SinSiais(RuntimeError):
+    """No se puede seguir en SIAIS (no está abierto, otra factura, ventana rara…)."""
+
+
+def decir(texto: str) -> None:
+    print(texto, flush=True)
+
+
+def pagina_de_siais(browser: Any) -> Any:
+    """La pestaña de SIAIS con «Gestión de respuestas de glosas» abierta."""
+    for ctx in browser.contexts:
+        for pg in ctx.pages:
+            if (
+                "siais.fiduprevisora" in (pg.url or "")
+                and pg.locator("#tableIndexRespuesta").count()
+            ):
+                return pg
+    raise SinSiais(
+        "No encontré SIAIS con «Respuesta Glosa → Individual» abierto en el Chrome del robot. "
+        "Ábralo, escoja la IPS, el radicado y la factura, y vuelva a correr."
+    )
+
+
+def factura_escogida(page: Any) -> str:
+    texto = page.evaluate(
+        "() => { const o = document.querySelector('#filtro_factura_select option:checked');"
+        " return o ? o.textContent : ''; }"
+    )
+    return factura_corta(texto)
+
+
+def leer_la_tabla(page: Any) -> list[FilaSiais]:
+    """Los renglones de la tabla, con 100 por página para que no quede ninguno escondido."""
+    page.evaluate(
+        "() => { try { const t = $('#tableIndexRespuesta').DataTable();"
+        " if (t.page.len() < 100) { t.page.len(100).draw(false); } } catch (e) {} }"
+    )
+    _esperar_la_tabla(page)
+    celdas = page.evaluate(
+        "() => Array.from(document.querySelectorAll('#tableIndexRespuesta tbody tr'))"
+        ".map(tr => Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim()))"
+    )
+    filas = []
+    for i, c in enumerate(celdas):
+        f = fila_de_siais(i, c)
+        if f:
+            filas.append(f)
+    return filas
+
+
+def _esperar_la_tabla(page: Any, segundos: int = 60) -> None:
+    fin = time.time() + segundos
+    while time.time() < fin:
+        ocupada = page.evaluate(
+            "() => { const p = document.querySelector('#tableIndexRespuesta_processing');"
+            " return !!(p && p.offsetParent !== null); }"
+        )
+        if not ocupada:
+            return
+        time.sleep(0.5)
+    raise SinSiais("La tabla de SIAIS no terminó de cargar.")
+
+
+def opciones_de_codigo(page: Any) -> dict[str, str]:
+    return page.evaluate(
+        "() => Object.fromEntries(Array.from(document.querySelectorAll("
+        "'#codigoRespuesta option')).filter(o => o.value).map(o => [o.value, o.textContent.trim()]))"
+    )
+
+
+def _cancelar_la_ventana(page: Any) -> None:
+    """Cierra «Responder glosa» con su botón (Cancelar, o CERRAR si ya respondió)."""
+    try:
+        page.locator("#modalGeneral button[data-dismiss='modal']:visible").last.click(timeout=5000)
+    except Exception:  # noqa: BLE001
+        pass  # adorno: si ya estaba cerrada, no hay nada que cancelar
+    try:
+        page.locator("#modalGeneral").wait_for(state="hidden", timeout=15000)
+    except Exception:  # noqa: BLE001
+        pass  # adorno: lo comprueba el renglón siguiente
+
+
+def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> str:
+    """Contesta un renglón. Devuelve lo que dijo SIAIS. `SinSiais` si algo no cuadra
+    antes de «Responder» (la ventana se cancela) o si SIAIS no lo recibe."""
+    r = paso.respuesta
+    assert r is not None
+    avisos.clear()  # lo de un renglón anterior no frena este
+    page.locator("#tableIndexRespuesta tbody tr").nth(paso.fila.indice).click()
+    ventana = page.locator("#modalGeneral")
+    try:
+        page.locator("#modalGeneral #botonInsert").wait_for(state="visible", timeout=45000)
+    except Exception as e:  # noqa: BLE001
+        raise SinSiais("No se abrió «Responder glosa» al hacer clic en el renglón.") from e
+
+    if avisos:
+        _cancelar_la_ventana(page)
+        raise SinSiais(f"SIAIS mostró un aviso al abrir la ventana: {avisos[-1]}")
+    # Que la ventana sea de esta factura y de este valor.
+    texto = " ".join(ventana.inner_text().split()).upper()
+    if not re.search(rf"{factura_corta(factura)}(?!\d)", texto.replace(" ", "")):
+        _cancelar_la_ventana(page)
+        raise SinSiais("La ventana abierta no es de esta factura.")
+    m = re.search(r"VALOR GLOSA:?\s*\$?\s*([\d.,]+)", texto)
+    if not m or pesos(m.group(1)) != r.valor_glosa:
+        _cancelar_la_ventana(page)
+        raise SinSiais(
+            f"La ventana dice otro valor de glosa ({m.group(1) if m else 'sin valor'}) "
+            f"y el renglón es de {_plata(r.valor_glosa)}"
+        )
+
+    opciones = opciones_de_codigo(page)
+    valor_opcion = id_del_codigo(opciones, r.codigo_respuesta)
+    if not valor_opcion:
+        _cancelar_la_ventana(page)
+        raise SinSiais(f"SIAIS no tiene el código {r.codigo_respuesta}.")
+    page.evaluate("(v) => { $('#codigoRespuesta').val(v).trigger('change'); }", valor_opcion)
+    if r.codigo_respuesta in CODIGOS_PARCIALES:
+        page.evaluate(
+            "(v) => { AutoNumeric.getAutoNumericElement('#valorAceptado').set(v);"
+            " $('#valorAceptado').trigger('keyup'); }",
+            r.valor_aceptado,
+        )
+    aceptado, sustentado = page.evaluate(
+        "() => [AutoNumeric.getAutoNumericElement('#valorAceptado').getNumber(),"
+        " AutoNumeric.getAutoNumericElement('#valorLevantado').getNumber()]"
+    )
+    if (pesos(aceptado) or 0) != r.valor_aceptado or (pesos(sustentado) or 0) != (
+        r.valor_glosa - r.valor_aceptado
+    ):
+        _cancelar_la_ventana(page)
+        raise SinSiais(
+            f"SIAIS puso aceptado {aceptado} y sustentado {sustentado}; el motor dice "
+            f"aceptado {r.valor_aceptado} de {r.valor_glosa}."
+        )
+
+    page.fill("#observacion_respuesta", r.texto)
+    page.evaluate("() => { $('#observacion_respuesta').trigger('keyup'); }")
+    escrito = page.evaluate("() => document.querySelector('#observacion_respuesta').value")
+    if escrito != r.texto:
+        _cancelar_la_ventana(page)
+        raise SinSiais("La observación no quedó completa en SIAIS.")
+
+    with page.expect_response(
+        lambda resp: "respuesta/adjunto" in resp.url and resp.request.method == "POST",
+        timeout=180000,
+    ) as subida:
+        ventana.locator("input[type=file]").first.set_input_files(str(pdf))
+    try:
+        dato = subida.value.json()
+    except Exception:  # noqa: BLE001
+        dato = {}
+    if not (isinstance(dato, dict) and dato.get("estado")):
+        _cancelar_la_ventana(page)
+        raise SinSiais(
+            f"SIAIS no recibió el PDF: {dato.get('message') if dato else 'sin respuesta'}"
+        )
+
+    with page.expect_response(
+        lambda resp: "respuesta/create" in resp.url and resp.request.method == "POST",
+        timeout=120000,
+    ) as creada:
+        page.locator("#modalGeneral #botonInsert").click()
+    try:
+        dato = creada.value.json()
+    except Exception:  # noqa: BLE001
+        dato = None
+    if isinstance(dato, list) and dato and dato[0]:
+        # Si era el último de la factura, SIAIS deja «Factura Respondida» con CERRAR.
+        if ventana.is_visible():
+            _cancelar_la_ventana(page)
+        _esperar_la_tabla(page)
+        time.sleep(1.5)
+        return "La glosa fue respondida" + (
+            " (factura respondida)" if dato[1:2] and dato[1] else ""
+        )
+    mensaje = dato.get("message") if isinstance(dato, dict) else str(dato)
+    _cancelar_la_ventana(page)
+    raise SinSiais(f"SIAIS no lo recibió: {mensaje}")
+
+
+# ── El informe ───────────────────────────────────────────────────────────────
+
+
+def _imprimir_el_plan(factura: str, plan: Plan, aplicar: bool) -> None:
+    decir("=" * ANCHO)
+    decir(f"  SIAIS (PPL) · factura {factura}" + ("" if aplicar else " — ENSAYO, no se toca nada"))
+    decir("=" * ANCHO)
+    for p in plan.pasos:
+        f = p.fila
+        decir(f"- {f.codigo_glosa} · {_plata(f.valor_glosa or 0)} · {f.concepto[:44]}")
+        if p.se_contesta:
+            r = p.respuesta
+            decir(f"    contesta con {r.codigo_respuesta} · {r.caracteres} caracteres")
+        else:
+            decir(f"    PARA REVISAR: {p.motivo}")
+    for r in plan.sin_renglon_en_siais:
+        decir(
+            f"- {r.codigo_glosa} · {_plata(r.valor_glosa)}: está en el motor y no en SIAIS "
+            "(¿ya contestado?)"
+        )
+    decir("-" * ANCHO)
+    n = sum(1 for p in plan.pasos if p.se_contesta)
+    decir(f"  Se contestan: {n} de {len(plan.pasos)} renglón(es) de SIAIS")
+
+
+def _escribir_el_informe(carpeta: Path, factura: str, filas: list[dict]) -> Path:
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"SIAIS_{factura}_{datetime.now():%Y%m%d_%H%M}.csv"
+    with ruta.open("w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(
+            fh,
+            fieldnames=["codigo", "valor_glosa", "estado", "detalle", "caracteres"],
+            delimiter=";",
+        )
+        w.writeheader()
+        w.writerows(filas)
+    return ruta
+
+
+def _renglon_del_informe(p: Paso, estado: str, detalle: str) -> dict:
+    return {
+        "codigo": p.fila.codigo_glosa,
+        "valor_glosa": p.fila.valor_glosa,
+        "estado": estado,
+        "detalle": detalle,
+        "caracteres": p.respuesta.caracteres if p.respuesta else "",
+    }
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description="Contesta en SIAIS (PPL) las glosas de una factura.")
+    ap.add_argument("factura", help="la factura, como en el motor (HUS0000577048)")
+    ap.add_argument("--glosa", type=int, default=None, help="la glosa del libro, si hay varias")
+    ap.add_argument("--aplicar", action="store_true", help="contestar (sin esto, solo ensaya)")
+    ap.add_argument("--max-renglones", type=int, default=0, help="piloto: 1. 0 = todos")
+    ap.add_argument("--cdp", default=CDP_POR_DEFECTO, help="el Chrome de ABRIR_CHROME_SIAIS.cmd")
+    ap.add_argument(
+        "--salida",
+        type=Path,
+        default=Path.home() / "Documents" / "PPL SIAIS",
+        help="carpeta del PDF y del informe (fuera del repositorio)",
+    )
+    args = ap.parse_args(argv)
+    factura = str(args.factura).strip().upper()
+
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        try:
+            libro, respuestas = respuestas_del_motor(db, factura, args.glosa)
+        except ValueError as e:
+            decir(f"ERROR: {e}")
+            return 2
+        pdf = guardar_el_pdf(db, libro, args.salida) if args.aplicar else None
+    finally:
+        db.close()
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        decir("ERROR: falta playwright en este PC.\n    py -m pip install playwright")
+        return 2
+    from radicador_comun import SesionNoDisponible, conectar_cdp
+
+    informe: list[dict] = []
+    with sync_playwright() as pw:
+        try:
+            browser = conectar_cdp(pw, args.cdp)
+        except SesionNoDisponible as e:
+            decir(
+                f"ERROR: no encontré el Chrome del robot en {args.cdp}. Abra "
+                "tools\\ABRIR_CHROME_SIAIS.cmd (sesión normal) y entre a SIAIS. "
+                f"Detalle: {str(e).splitlines()[-1]}"
+            )
+            return 2
+        try:
+            page = pagina_de_siais(browser)
+            page.set_default_timeout(30000)
+            avisos: list[str] = []
+
+            def _aviso(dialogo: Any) -> None:
+                avisos.append(dialogo.message)
+                dialogo.dismiss()
+
+            page.on("dialog", _aviso)
+            escogida = factura_escogida(page)
+            if escogida != factura_corta(factura):
+                raise SinSiais(
+                    f"En SIAIS está escogida la factura «{escogida or 'ninguna'}». "
+                    f"Escoja la {factura_corta(factura)} y vuelva a correr."
+                )
+            plan = emparejar(leer_la_tabla(page), respuestas, factura)
+            _imprimir_el_plan(factura, plan, args.aplicar)
+            for p in plan.pasos:
+                if not p.se_contesta:
+                    informe.append(_renglon_del_informe(p, "PARA REVISAR", p.motivo))
+            if not args.aplicar:
+                for p in plan.pasos:
+                    if p.se_contesta:
+                        informe.append(_renglon_del_informe(p, "ENSAYO", "se contestaría"))
+                decir("  Para contestar: lo mismo con --aplicar (primero --max-renglones 1).")
+                return 0
+
+            hechos = 0
+            por_llave: dict[tuple, int] = {}
+            tope = args.max_renglones or len(plan.pasos)
+            while hechos < tope:
+                filas = leer_la_tabla(page)
+                plan = emparejar(filas, pendientes(respuestas, por_llave), factura)
+                siguiente = next((p for p in plan.pasos if p.se_contesta), None)
+                if siguiente is None:
+                    break
+                antes = sum(1 for f in filas if f.llave == siguiente.fila.llave)
+                decir(
+                    f"→ {siguiente.fila.codigo_glosa} · {_plata(siguiente.fila.valor_glosa or 0)}: contestando…"
+                )
+                dijo = contestar(page, siguiente, factura, pdf, avisos)
+                hechos += 1
+                por_llave[siguiente.fila.llave] = por_llave.get(siguiente.fila.llave, 0) + 1
+                informe.append(_renglon_del_informe(siguiente, "RESPONDIDA", dijo))
+                decir(f"   {dijo}")
+                despues = sum(1 for f in leer_la_tabla(page) if f.llave == siguiente.fila.llave)
+                if despues >= antes:
+                    raise SinSiais(
+                        "SIAIS sigue mostrando el renglón que se acaba de contestar. Revise en "
+                        "«Reporte Glosas IPS» cómo quedó antes de volver a correr: así no se "
+                        "contesta dos veces."
+                    )
+            decir("=" * ANCHO)
+            decir(f"  Contestados: {hechos}")
+        except SinSiais as e:
+            decir(f"PARÓ: {e}")
+            informe.append({"codigo": "", "valor_glosa": "", "estado": "PARÓ", "detalle": str(e)})
+            return 1
+        finally:
+            ruta = _escribir_el_informe(args.salida, factura, informe)
+            decir(f"  Informe: {ruta}")
+            if pdf:
+                decir(f"  PDF adjunto: {pdf}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
