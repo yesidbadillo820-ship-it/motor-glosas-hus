@@ -42,17 +42,39 @@ corrige; lo decide Yesid con la médica.
 dictámenes. Al importar el libro, el motor le quita el `_x000D_` a los textos,
 pero no al radicado (`app/services/recepcion_service.py`, `radicado_info`).
 
+**El ensayo y el guardado (30-11, 5:04 p. m.).** Yesid corrió primero el ensayo
+y después `--aplicar`. Los 5 grupos pegaron el escrito y quedaron LISTO. El de
+la hemoglobina glicosilada pasó de NO LISTO a LISTO, porque la IA había escrito
+una ubicación que el motor no halló. Fue el primer caso real de
+`pegar_escritos_en_el_motor.py` (lo que pedía la nota del #1330), y salió bien.
+
+**El radicado sin el `_x000D_`.**
+- La importación del libro ya le quita la marca al radicado y a la referencia.
+- Al arrancar, el motor limpia los que ya quedaron guardados así, entre ellos
+  el de la HUS0000577048.
+- El PDF radicable toma el radicado de la glosa, así que sale limpio desde el
+  próximo arranque.
+- El recuadro del dictamen en pantalla (la fila «N° Factura | N° Radicado»)
+  conserva lo que se escribió cuando se analizó: eso no se toca.
+
 #### PENDIENTE
-- Que Yesid corra el ensayo con el archivo y después `--aplicar`. Hay que mirar
-  si algún grupo queda NO LISTO por los folios que cita la médica (291, 254 y
-  232).
 - Resolver con la médica las dudas de los textos (la fecha y «N CUENTA»).
-- Quitar el `_x000D_` del radicado al importar, y en los dictámenes que ya lo
-  traen.
+- Mirar un PDF de la HUS0000577048 después del arranque, para confirmar que el
+  radicado sale limpio.
 - Ver por dentro «Masiva (Glosas)» de SIAIS para armar el robot de PPL, con
   piloto de una factura.
 - Completar MG-26: que el motor lea el trámite de DGH y no gaste la IA en las CL
   que ya tienen respuesta de la médica (los 5 minutos por renglón).
 
 #### LO QUE SIGUE
-- La salida del ensayo y las fotos de «Masiva (Glosas)».
+- Las fotos de «Masiva (Glosas)» de SIAIS, para el robot de PPL.
+
+#### CHANGELOG
+- `app/services/recepcion_service.py`: `sin_marcas_de_excel()` quita el
+  `_x000D_`/`_x000A_` (en mayúscula o minúscula) del radicado y de la referencia
+  al importar. `limpiar_radicados_guardados(db)` limpia `numero_radicado`,
+  `radicado_info` y `referencia` de las glosas ya guardadas, y es idempotente.
+- `app/arranque/ciclo.py`: la limpieza corre al arrancar, con su aviso en el log.
+- `tests/test_services/test_el_radicado_sin_la_marca_de_excel.py` (nuevo): 8
+  pruebas (la marca, la importación, la limpieza al arrancar y que el arranque
+  la llame).
