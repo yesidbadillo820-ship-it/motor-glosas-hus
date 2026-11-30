@@ -40,7 +40,7 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
     contrato);
   - los contratos de antes se quedan: cubren las fechas en que regían;
   - los nuevos sin tarifa conocida entraron como «TARIFAS PACTADAS», sin factor:
-    no se supone ninguna (P-272).
+    no se supone ninguna (P-274).
 - **La Policía general ya no cae en el contrato de oncología.** Entre el 16-08 y el
   12-11-2026 la Policía general no tiene contrato en la malla, y la de oncología sí.
   Una glosa de la Policía general de septiembre salía con el contrato de oncología.
@@ -111,7 +111,7 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
   entre ellos 5 de la SO3601 ($ 170,9 millones).
 
 #### PENDIENTE
-- **Lo decide Yesid (P-272):** la tarifa de los contratos nuevos de la Policía, de
+- **Lo decide Yesid (P-274, antes P-272):** la tarifa de los contratos nuevos de la Policía, de
   COLMENA y de EVOLUZION; si se confirman las fechas de REVIVIR y del PPL; y la regla
   de COOSALUD sin régimen (lo propuso Claude).
 - **Salud Total, para Yesid:**
@@ -179,4 +179,5 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
   fecha de la malla, y solo con los contratos del mismo pagador; FILOS y
   RADICADA_DESPUES sin NUEVA EPS, COMPENSAR ni SALUD MÍA. `tools/bateria_ia_casos_5.json`
   vuelto a generar.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-13 (entró la malla del 18-11) y P-272.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-13 (entró la malla del 18-11) y P-274 (se anotó como P-272; el chat del oro tomó
+  ese número primero en la rama principal).

@@ -38,10 +38,11 @@ Lo de esta semana, con su fuente:
 - P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
   radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
   no nombra, y la nota de la carátula arriba de la tabla.
-- P-272 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
-  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre.
 - P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
   día se llaman igual.
+- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
+  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
+  (antes P-272: ese número quedó para la pregunta del membrete del oro).
 - PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
   notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
   entera.

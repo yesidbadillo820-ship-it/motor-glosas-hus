@@ -3932,7 +3932,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       - *30-11-2026:* entró al motor la malla del 18-11-2026, que mandó Yesid con
         el contrato de CLÍNICA REVIVIR y la carta de inicio de la Policía («tener
         presente esta informacion»). Lo que no se sabe de los contratos nuevos va
-        en P-272.
+        en P-274.
 
   → *Sin preguntar:* así. *(26-10-2026 · chat, con el inventario de 1.545
   archivos del share · `bitacora/2026-10-26_…contratos-y-tarifas…`)*
@@ -13302,7 +13302,16 @@ suyas. Lo de abajo está pendiente.
   mostrando de las dos formas.
   *(27-11-2026 · lo propuso Claude · decide Yesid)* En la rama de su chat se
   llamaba P-266; otro chat tomó ese número primero en la rama principal.
-- **P-272 · La malla del 18-11-2026: lo que el motor no sabe de los contratos
+- **P-273 · El número del final del archivo de Salud Total.** La pantalla de Salud
+  Total y la ventana nueva (PN-90) lo nombran `RTAGLOSA_900006037_<fecha>_1.txt`: `_2`
+  para la ratificada y, en la pantalla, `_3` para lo demás. ¿Ese número dice el tipo de
+  respuesta o es un consecutivo del día? Dos archivos del mismo día se llaman igual, y
+  el segundo puede pisar al primero en la carpeta de Salud Total (ya lo había anotado
+  la bitácora del 13-11).
+  *Mientras tanto:* un archivo por notificación, con todas sus facturas. El robot,
+  cuando exista, no sube un archivo si en la carpeta ya hay uno con ese nombre.
+  *(30-11-2026 · lo propuso Claude · decide Yesid)*
+- **P-274 · La malla del 18-11-2026: lo que el motor no sabe de los contratos
   nuevos.** Yesid mandó el 30-11-2026 la malla de contratación del 18-11-2026, el
   contrato de CLÍNICA REVIVIR (firmado el 04-11-2026) y la carta de inicio del
   contrato 068-5-200226-26 de la Policía (13-11-2026): «tener presente esta
@@ -13331,12 +13340,6 @@ suyas. Lo de abajo está pendiente.
     2025). Lo ve Contratación.
   *Mientras tanto:* así. *(30-11-2026 · lo vio Claude en los documentos · decide
   Yesid)*
-- **P-273 · El número del final del archivo de Salud Total.** La pantalla de Salud
-  Total y la ventana nueva (PN-90) lo nombran `RTAGLOSA_900006037_<fecha>_1.txt`: `_2`
-  para la ratificada y, en la pantalla, `_3` para lo demás. ¿Ese número dice el tipo de
-  respuesta o es un consecutivo del día? Dos archivos del mismo día se llaman igual, y
-  el segundo puede pisar al primero en la carpeta de Salud Total (ya lo había anotado
-  la bitácora del 13-11).
-  *Mientras tanto:* un archivo por notificación, con todas sus facturas. El robot,
-  cuando exista, no sube un archivo si en la carpeta ya hay uno con ese nombre.
-  *(30-11-2026 · lo propuso Claude · decide Yesid)*
+  *Antes se llamaba P-272.* El mismo 30-11 el chat del oro le dio ese número a su
+  pregunta del membrete (#1317), que llegó primero a la rama principal; esta pasó
+  al siguiente libre. La bitácora del 30-11 de la malla y las pruebas ya dicen P-274.

@@ -72,7 +72,7 @@ class TestContratoVigenteAUnaFecha:
         """30-11-2026, la malla del 18-11-2026: los dos contratos de COOSALUD rigen
         en junio de 2026 (antes el subsidiado había terminado el 30-04-2026 y salía
         el contributivo). El régimen lo dice el nombre; sin él, el subsidiado, que es
-        el primero de la malla (lo propuso Claude, P-272)."""
+        el primero de la malla (lo propuso Claude, P-274)."""
         url = "/malla/vigente?fecha=2026-06-15&pagador="
         assert cliente.get(url + "COOSALUD CONTRIBUTIVO").json()["contrato"]["numero"] == (
             "68001C00060340-24"
