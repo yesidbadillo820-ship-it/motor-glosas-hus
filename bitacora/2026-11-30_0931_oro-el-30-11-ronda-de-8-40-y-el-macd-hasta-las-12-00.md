@@ -105,6 +105,11 @@ pidió «sí, arme la versión estrategia».
 - **Las pruebas:** dos nuevas comprueban que la estrategia usa los mismos
   valores de fábrica que el indicador, que cobra el spread, que entra al cierre
   y que no repinta.
+- **El tope del plan gratis:** al ponerla, TradingView avisó «Ha aplicado 2
+  indicadores, el máximo disponible en su plan». El plan Basic permite 2 por
+  gráfico, y Yesid tenía el «Oro PRO» puesto dos veces. Se le dijo que quitara
+  el repetido, sin cambiar de plan. El tablero de la estrategia pasó a salir
+  abajo a la derecha (se puede cambiar), para no tapar el del indicador.
 
 #### PENDIENTE
 

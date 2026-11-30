@@ -83,7 +83,8 @@ loteMinimo = input.float(0.01, "Lote mínimo y paso del lote", minval = 0.0001, 
 
 // ───────────────────────────── 5 · Lo que se ve ─────────────────────────────
 G5 = "5 · Lo que se ve"
-verTablero = input.bool(true, "Tablero con el resultado", group = G5, display = display.none)
+verTablero = input.bool(true, "Tablero con el resultado", inline = "tab", group = G5, display = display.none)
+dondeResultado = input.string("Abajo a la derecha", "", options = ["Abajo a la derecha", "Abajo a la izquierda", "Arriba a la derecha", "Arriba a la izquierda"], inline = "tab", group = G5, display = display.none, tooltip = "Abajo a la derecha, para que no tape el tablero del indicador «Oro PRO», que sale arriba a la derecha.")
 verNiveles = input.bool(true, "Stop y objetivos de la operación abierta", group = G5, display = display.none)
 verLineas = input.bool(true, "EMA de tendencia y Supertrend", group = G5, display = display.none)
 verFondo = input.bool(true, "Sombrear el horario", group = G5, display = display.none)
@@ -235,7 +236,12 @@ plot(verNiveles and lado != 0 and q3 > 0 ? tp3 : na, "TP3", color = C_VERDE, sty
 bgcolor(verFondo and usarHorario and enHorario ? color.new(#38bdf8, 94) : na, title = "Horario")
 
 // ───────────────────────────── El tablero ─────────────────────────────
-var table tablero = table.new(position.top_right, 2, 9, bgcolor = color.new(C_FONDO, 8), frame_color = C_BORDE, frame_width = 1, border_color = color.new(C_BORDE, 40), border_width = 1)
+posicionResultado = switch dondeResultado
+    "Abajo a la izquierda" => position.bottom_left
+    "Arriba a la derecha" => position.top_right
+    "Arriba a la izquierda" => position.top_left
+    => position.bottom_right
+var table tablero = table.new(posicionResultado, 2, 9, bgcolor = color.new(C_FONDO, 8), frame_color = C_BORDE, frame_width = 1, border_color = color.new(C_BORDE, 40), border_width = 1)
 
 fila(table t, int n, string nombre, string valor, color tinta) =>
     table.cell(t, 0, n, nombre, text_color = C_GRIS, text_size = size.small, text_halign = text.align_left)
