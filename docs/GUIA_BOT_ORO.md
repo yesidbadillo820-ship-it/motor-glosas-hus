@@ -950,6 +950,35 @@ de la cuenta, la peor caída y la lista de cada operación.
 Lo que muestra el Probador es lo que habría pasado en las velas cargadas, no lo
 que va a pasar. En 1 minuto esas velas cubren pocos días, según el plan.
 
+**El capital del Probador:** el 30-11 TradingView le puso 7.000 USD a la
+estrategia, aunque el código dice 100 (en el Probador salía «7K USD»). Se cambia
+en ese botón o en Propiedades → Capital inicial.
+
+### La cuenta de práctica (Paper Trading)
+
+Yesid la conectó el 30-11-2026 a las 4:43 p. m., con 100.000 USD de práctica.
+
+- **El script no la opera solo.** TradingView no deja que una estrategia de Pine
+  mande órdenes a la cuenta de práctica: el Probador simula por su lado. Las
+  órdenes de práctica se ponen a mano.
+- **Para copiar una señal tal como la cuenta la regla:**
+  1. La señal sale al cierre de la vela. La etiqueta del indicador «Oro PRO» (y
+     su alerta) trae la entrada, el SL y los tres TP.
+  2. En el panel de órdenes: **Mercado** y **Unidades 1**. Una unidad es una
+     onza, o sea 0,01 lote de Tickmill.
+  3. Se encienden **Stop Loss** y **Take profit**, con «Precio», y se escriben
+     el SL y el TP2 de la etiqueta. Con una unidad no hay cierre parcial, y la
+     estrategia saca todo en el TP2.
+  4. Si el precio toca el TP1, el stop se pasa a la entrada, como hace la regla.
+  5. A las 12:00 la regla cierra lo que siga abierto.
+- **Para que se parezca a la cuenta de 100 USD:** se reinicia la cuenta de
+  práctica con 100 USD, si TradingView deja escoger el saldo. En la captura,
+  una unidad pedía 72,55 USD de margen (50x), así que con 100 USD cabe una sola.
+- **El reloj del gráfico:** en la captura iba en UTC+1, seis horas adelante de
+  Bogotá. Se cambia haciendo clic en la hora de abajo a la derecha del gráfico
+  y escogiendo «(UTC-5) Bogotá». Así coincide con Nueva York hasta el 14-03-2027.
+  El horario del script no cambia, porque se calcula en hora de Nueva York.
+
 ### Límites
 
 - **Aquí no se puede compilar.** TradingView compila en sus servidores. La
