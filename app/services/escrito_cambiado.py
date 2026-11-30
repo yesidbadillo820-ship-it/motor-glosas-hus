@@ -157,9 +157,27 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     ]
     dictamen = quitar_recuadros_con_marcas(dictamen or "", marcas).rstrip()
     argumento = argumentacion_html(dictamen) or gs._sin_la_voz_del_motor(dictamen or "")
+    recuadros: list[str] = []
+
+    # 30-11-2026 (HUS0000566818, SALUD TOTAL): el aviso de una ubicación que el motor
+    # no halló en Y: señala frases del escrito de antes. Se vuelven a buscar en el
+    # escrito nuevo: si el gestor las quitó, el aviso sale y deja de frenar; si siguen,
+    # vuelve con esas. Antes se quedaba pegado y el escrito corregido seguía NO LISTO.
+    from app.services import ubicacion_soportes as _ubic
+
+    dictamen, frases_de_antes, sin_buscar = _ubic.quitar_el_aviso_de_ubicaciones(dictamen)
+    aviso_de_ubicaciones = ""
+    siguen_las_frases = _ubic.frases_que_siguen(frases_de_antes, argumento)
+    if siguen_las_frases:
+        aviso_de_ubicaciones = gs._resaltar_avisos(
+            _ubic.aviso_de_ubicaciones(
+                [{"frase": f} for f in siguen_las_frases], sin_buscar=sin_buscar
+            )
+        )
+        recuadros.append(aviso_de_ubicaciones)
+
     up = dictamen.upper()
     leyo_soportes = _leyo_soportes(glosa)
-    recuadros: list[str] = []
 
     # MG-25: el escrito que acepta sin que el auditor haya aceptado nada.
     if not _acepto_el_auditor(glosa):
@@ -283,8 +301,9 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         revision_citas = None
     motivos, faltan = separar_datos_y_defectos(gs._bloqueos_para_radicar(dictamen, revision_citas))
 
-    # Lo que queda del escrito de antes y esta revisión no puede volver a mirar.
-    up = dictamen.upper()
+    # Lo que queda del escrito de antes y esta revisión no puede volver a mirar. El aviso
+    # de las ubicaciones ya se volvió a mirar: no cuenta como «sin revisar».
+    up = (dictamen.replace(aviso_de_ubicaciones, "") if aviso_de_ubicaciones else dictamen).upper()
     propias = {m.upper() for m in marcas}
     sin_revisar: list[str] = []
     for marca, motivo in gs._MARCAS_DE_BLOQUEO:
