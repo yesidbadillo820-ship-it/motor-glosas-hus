@@ -12125,6 +12125,12 @@ Claude; nada está aprobado.
   - 11-11-2026 (tanda 2 completa, M116): la IA recibió el dato y el escrito no
     dijo el cero. *Lo propuso Claude:* cuando lo calla, se le pide una vez
     (segundo intento). No deja el escrito NO LISTO.
+  - 30-11-2026 (HUS0000577180, SALUD MIA): con varios códigos, el dato solo sale
+    si el cero está en el renglón del código que se contesta; el cero de otro
+    renglón no es de ese código. *Lo propuso Claude*, con el arreglo del aviso
+    falso «LA GLOSA SUPERA EL VALOR FACTURADO», que ahora compara cada renglón
+    con sus propias cifras
+    (`bitacora/2026-11-30_1446_el-aviso-de-lo-facturado-ya-no-cruza-los-codigos.md`).
 
   *Mientras tanto:* así. Si Yesid dice que no, se quita
   `dato_del_servicio_facturado_en_cero` y queda solo el aviso.
