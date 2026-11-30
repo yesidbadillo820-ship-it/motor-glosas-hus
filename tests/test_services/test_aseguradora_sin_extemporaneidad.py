@@ -89,6 +89,30 @@ class TestQuienEsAseguradora:
     @pytest.mark.parametrize(
         "nombre",
         [
+            "ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS",
+            "ASOCIACION MUTUAL EMPRESA SOLIDARIA DE SALUD DE NARIÑO E.S.S. EMSSANAR E.S.S.",
+        ],
+    )
+    def test_una_empresa_solidaria_de_salud_es_eps(self, nombre):
+        """30-11-2026, la lista de la base del PC: dos glosas de MUTUAL SER EPS
+        salieron entre las 41 de aseguradoras. Su razón social lleva SOLIDARIA,
+        la palabra de Aseguradora Solidaria. Una ESS es una EPS del régimen
+        subsidiado: se le alega la extemporaneidad como a cualquier EPS."""
+        assert not es_aseguradora_o_arl(nombre)
+        assert not es_aseguradora_o_arl("MUTUAL SER EPS", nombre)
+        assert not _ratificada_va_al_analisis(nombre)
+
+    def test_aseguradora_solidaria_sigue_siendo_aseguradora(self):
+        for nombre in (
+            "ASEGURADORA SOLIDARIA DE COLOMBIA",
+            "ASEGURADORA SOLIDARIA SOAT UVB",
+            "ASEGURADORA SOLIDARIA SEGUROS",
+        ):
+            assert es_aseguradora_o_arl(nombre), nombre
+
+    @pytest.mark.parametrize(
+        "nombre",
+        [
             "U220311 - DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA",
             "FOMAG - FIDUPREVISORA",
             "REGIONAL DE ASEGURAMIENTO EN SALUD N°5 POLICIA NACIONAL",
@@ -156,6 +180,17 @@ class TestElTextoFijoEnLote:
     def test_la_arl_guardada_como_sura_eps_se_reconoce_por_el_tercero(self):
         g = _glosa(eps="SURA EPS", tercero_nombre="SEGUROS DE VIDA SURAMERICANA S.A. ARL")
         assert clasificar_texto_fijo(g) is None
+
+    def test_mutual_ser_con_su_razon_social_sigue_siendo_extemporanea(self):
+        """El caso de la lista del PC: la entidad guardada es «MUTUAL SER EPS» y
+        el tercero de la factura, su razón social completa."""
+        g = _glosa(
+            eps="MUTUAL SER EPS",
+            tercero_nombre="ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS",
+        )
+        assert not no_se_le_alega_extemporaneidad(g)
+        clase = clasificar_texto_fijo(g)
+        assert clase is not None and clase["tipo"] == "EXTEMPORANEA"
 
     def test_la_marca_del_tecnico_sigue_valiendo(self):
         g = _glosa(observacion_tecnico="NO APLICAR EXTEMPORANEIDAD - FOMAG")

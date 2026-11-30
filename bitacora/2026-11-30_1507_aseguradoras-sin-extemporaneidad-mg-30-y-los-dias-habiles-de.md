@@ -83,6 +83,31 @@ tocaban estas partes del motor pasan.
   account payments have failed»). El autodespliegue del PC trata esos trabajos
   como «NOCORRIO» y aplica igual (decisión de Yesid del 24-09-2026).
 
+**La lista de la base del PC (30-11, por la tarde).** Yesid corrió el comando
+de solo lectura que lista las glosas de aseguradora que siguen como
+EXTEMPORANEA. Salieron 41:
+
+- **39 son de aseguradoras de verdad**, por $188.905.942 objetados (cuenta hecha
+  con un script sobre la lista que pegó):
+  - AXA Colpatria: 20, por $114.951.806;
+  - Mundial: 10, por $42.483.453;
+  - Bolívar: 3, por $11.544.055, con la #9445;
+  - La Previsora: 2, por $11.963.414;
+  - Sura SOAT: 2, por $2.390.526;
+  - Positiva: 1, por $2.982.608;
+  - Sura ARL: 1, por $2.590.080.
+- **2 son de MUTUAL SER EPS**: la #6953 (HUS0000513550) y la #6970
+  (HUS0000562049). Eso era un error de la regla del #1327. La razón social de
+  Mutual Ser, como viene en sus libros, es «ASOCIACION MUTUAL SER EMPRESA
+  SOLIDARIA DE SALUD ESS». Lleva SOLIDARIA, que está en la lista por
+  Aseguradora Solidaria. La razón social de esas dos glosas no se miró en el
+  PC: se dedujo de los libros, pero es la única que explica que salieran.
+  Arreglado el mismo día: una Empresa Solidaria de Salud (ESS) cuenta como EPS.
+  Así a Mutual Ser se le sigue alegando la extemporaneidad. Con Emssanar pasaba
+  lo mismo. Aseguradora Solidaria sigue siendo aseguradora. Prueba:
+  `test_una_empresa_solidaria_de_salud_es_eps` y la de Mutual Ser en el texto
+  fijo. Las tres fallaban antes del arreglo.
+
 **Lo que no cuadra y no se tocó (P-275).** La ratificada de una aseguradora se
 analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libro y
 «⚡ Preparar el día» le escriben la plantilla de ratificada. Lo decide Yesid.
@@ -98,9 +123,10 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
 
 #### LO QUE SIGUE
 
-- Las demás glosas de aseguradora que entraron como EXTEMPORANEA antes del
-  arreglo siguen con ese estado y su texto fijo. Hay que buscarlas en la base
-  del PC y volver a analizarlas.
+- Las 39 glosas de aseguradora que siguen como EXTEMPORANEA llevan todavía el
+  texto fijo de la importación (RE9502). Hay que ver cuáles ya se radicaron.
+  Las que no, se vuelven a analizar: primero la #9445 como piloto, y después las
+  demás. Cada una llama a la IA.
 
 #### CHANGELOG
 
@@ -128,3 +154,4 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-30 y P-275.
 - Prueba nueva: `tests/test_services/test_aseguradora_sin_extemporaneidad.py`.
 - `.claude/skills/oficios-sinac/SKILL.md`: la descripción sin «: », para que se lea como YAML.
+- `app/services/glosa_service.py` (`_NOMBRE_DE_EPS`): una Empresa Solidaria de Salud (ESS) cuenta como EPS.

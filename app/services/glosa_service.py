@@ -15132,7 +15132,13 @@ _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN = (
 # su ratificada se iba al análisis. Si el nombre dice además SEGUROS, ARL o
 # SOAT, es la aseguradora del grupo y no la EPS (la misma regla de
 # `recepcion_service._ASEGURADORA_Y_NO_LA_EPS`).
-_NOMBRE_DE_EPS = re.compile(r"\bE\.?\s?P\.?\s?S\b|PROMOTORA DE SALUD")
+#
+# Lo mismo con las Empresas Solidarias de Salud (ESS), que son EPS del régimen
+# subsidiado. La lista de la base del PC del 30-11 trajo dos glosas de MUTUAL SER
+# EPS entre las aseguradoras. Su razón social, como viene en sus libros, es
+# «ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS», y SOLIDARIA está en la
+# lista por Aseguradora Solidaria: a Mutual Ser se le quitaba la extemporaneidad.
+_NOMBRE_DE_EPS = re.compile(r"\bE\.?\s?[PS]\.?\s?S\b|PROMOTORA DE SALUD|EMPRESA SOLIDARIA DE SALUD")
 _NOMBRE_DE_ASEGURADORA = re.compile(r"\b(?:SEGUROS|ASEGURADORA|ARL|SOAT|RIESGOS)\b")
 
 
