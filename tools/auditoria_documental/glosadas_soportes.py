@@ -308,7 +308,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")  # type: ignore[attr-defined]
     except (AttributeError, ValueError):
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
     avance = rc.Avance()
     destino = Path(a.destino).expanduser()
     avance.decir(f"Las facturas glosadas, con y sin soportes (versión {VERSION}). Solo lee.")

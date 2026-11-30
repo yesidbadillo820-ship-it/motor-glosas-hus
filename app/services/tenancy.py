@@ -105,5 +105,5 @@ def resolver_tenant_desde_request(request) -> str:
                 if cand not in ("www", "api", "app"):
                     return cand.upper()
     except Exception:
-        pass
+        pass  # adorno: sin entidad clara en la dirección, la de siempre (HUS)
     return TENANT_DEFAULT

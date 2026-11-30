@@ -27,6 +27,10 @@ dice "no determinado (falta la fecha del servicio)", sin liquidación.» Desde e
 día el recuadro ya no sale con la ficha: dice «NO DETERMINADO (FALTA LA FECHA DEL
 SERVICIO)». La ficha (el contrato que terminó) la sigue nombrando el aviso del
 auditor, que no se radica. Ver `test_sin_fecha_no_se_afirma_el_contrato.py`.
+
+30-11-2026: el pagador con el contrato terminado pasó de NUEVA EPS a SUMIMEDICAL
+(FPS23-050, terminó el 31-07-2026). La malla del 18-11-2026 prorrogó el de NUEVA EPS
+hasta el 31-03-2027. Con la fecha, NUEVA EPS sigue: su contrato rige.
 """
 
 from __future__ import annotations
@@ -58,7 +62,7 @@ def _renglon(prompt: str, rotulo: str) -> str:
     return bloque[i : bloque.index("\n", i)]
 
 
-@pytest.fixture(params=["NUEVA EPS", "DISPENSARIO MEDICO"])
+@pytest.fixture(params=["SUMIMEDICAL", "DISPENSARIO MEDICO"])
 def eps_sin_fecha(request):
     """Pagadores cuyo contrato de la malla ya venció: sin fecha, la ficha no sabe."""
     ficha = get_contrato(request.param, None)
@@ -215,7 +219,7 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
         return (
             f"<paciente>N/A</paciente><contrato>{NO_AFIRMAR_SIN_FECHA}</contrato>"
             f"<tarifa>{NO_AFIRMAR_SIN_FECHA}</tarifa><argumento>ESE HUS NO ACEPTA LA "
-            "GLOSA CL0101 POR CONCEPTO DE PERTINENCIA, APLICADA POR NUEVA EPS A LA FACTURA "
+            "GLOSA CL0101 POR CONCEPTO DE PERTINENCIA, APLICADA POR SUMIMEDICAL A LA FACTURA "
             "HUS0000999925, POR VALOR OBJETADO DE $ 300.000. LA ATENCIÓN SE PRESTÓ POR "
             "CRITERIO MÉDICO DOCUMENTADO, CONFORME AL ARTÍCULO 17 DE LA LEY 1751 DE 2015. "
             "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</argumento>",
@@ -224,7 +228,7 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     data = GlosaInput(
-        eps="NUEVA EPS",
+        eps="SUMIMEDICAL",
         etapa="RESPUESTA A GLOSA",
         tabla_excel=(
             "CL0101 - NO SE JUSTIFICA LA ESTANCIA ADICIONAL SEGUN LO PACTADO EN EL CONTRATO "
@@ -252,5 +256,5 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     contrato = re.findall(r"<div><b>Contrato:</b>\s*([^<]*)</div>", papel)
     tarifa = re.findall(r"<div><b>Tarifa [a-z]+:</b>\s*([^<]*)</div>", papel)
     assert contrato == [CONTRATO_SIN_FECHA] and tarifa == [TARIFA_SIN_FECHA]
-    assert "VIGENCIA TERMINADA" in papel and "02-01-06-00077-2017" in papel  # el aviso
+    assert "VIGENCIA TERMINADA" in papel and "FPS23-050" in papel  # el aviso
     assert NO_AFIRMAR_SIN_FECHA not in papel, "la marca para la IA llegó al papel"

@@ -134,11 +134,13 @@ class TestLoQueSeOfrece:
     def test_cada_una_dice_su_portal_y_si_hay_robot(self, db_session):
         _glosa(db_session, factura="F1", eps="COOSALUD EPS-S")
         _glosa(db_session, factura="F2", eps="DISPENSARIO MEDICO")
-        _glosa(db_session, factura="F3", eps="FOMAG")
+        _glosa(db_session, factura="F3", eps="NUEVA EPS")
         d = svc.listas_para_radicar(db_session)
         por = {g["factura"]: (g["portal"], g["automatizable"]) for g in d["glosas"]}
-        assert por == {"F1": ("COOSALUD", True), "F2": ("SIMED", True), "F3": ("FOMAG", False)}
+        assert por == {"F1": ("COOSALUD", True), "F2": ("SIMED", True), "F3": ("NUEVA_EPS", False)}
         assert d["bots"]["COOSALUD"] == "coosalud-radicar"
+        # 27-11-2026 (G-59): FOMAG tiene su robot, que escribe la respuesta en Horus.
+        assert d["bots"]["FOMAG"] == "fomag-radicar"
         solo_simed = svc.listas_para_radicar(db_session, portal="simed")
         assert [g["factura"] for g in solo_simed["glosas"]] == ["F2"]
         assert solo_simed["total"] == 3  # el conteo por portal sigue completo

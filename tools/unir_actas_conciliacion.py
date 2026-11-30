@@ -333,7 +333,7 @@ def copiar_encabezado(openpyxl, plantilla: Path, hasta: int, n_cols: int, destin
             try:
                 indice = column_index_from_string(letra)
             except ValueError:
-                continue
+                continue  # adorno: una columna sin letra válida se salta: solo se pierde su ancho
             if indice <= n_cols and dim.width:
                 destino.column_dimensions[
                     get_column_letter(indice + DESPLAZAMIENTO)

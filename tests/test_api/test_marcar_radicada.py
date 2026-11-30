@@ -93,7 +93,7 @@ class TestMarcarRadicada:
         assert d["numero_radicado"] == "RAD-2026-001"
         assert d["radicado_por"] == "coord@hus.com"
         assert d["workflow_anterior"] == "APROBADA"
-        assert d["workflow_state"] == "RADICADA"
+        assert d["workflow_state"] == "RADICADA_EN_EPS"
         assert d["radicado_en"].startswith("2026-06-09")
 
         db_session.refresh(g)
@@ -101,7 +101,7 @@ class TestMarcarRadicada:
         assert g.radicado_por == "coord@hus.com"
         assert g.radicado_observacion == "Radicada por portal web SANITAS, confirmación correo"
         assert g.radicado_en is not None
-        assert g.workflow_state == "RADICADA"
+        assert g.workflow_state == "RADICADA_EN_EPS"
 
     def test_sin_fecha_usa_ahora(self, client, db_session):
         g = _seed(db_session)
@@ -240,7 +240,7 @@ class TestSinRespuestaPideElMotivo:
         cuerpo = r.json()
         assert cuerpo["con_respuesta"] is False and cuerpo["motivo_sin_respuesta"] == MOTIVO
         db_session.refresh(g)
-        assert g.workflow_state == "RADICADA" and g.numero_radicado == "RAD-7"
+        assert g.workflow_state == "RADICADA_EN_EPS" and g.numero_radicado == "RAD-7"
         assert g.radicado_observacion == (
             f"Sin respuesta en el motor. Motivo: {MOTIVO} | Correo de confirmación del 20-11"
         )

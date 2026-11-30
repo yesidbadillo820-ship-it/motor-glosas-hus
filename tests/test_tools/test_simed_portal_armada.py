@@ -102,6 +102,32 @@ class TestClaves:
         assert "portal ARMADA" in salida
         assert "no se guarda en ningún archivo" in salida
 
+    def test_si_solo_falta_el_usuario_lo_dice_y_usa_la_clave_guardada(self, monkeypatch, capsys):
+        """26-11-2026: la clave estaba guardada y faltaba el usuario, y el aviso
+        decía «No encontré guardados el usuario y la clave»."""
+        _sin_variables(monkeypatch, "ARMADA_USER")
+        monkeypatch.setenv("ARMADA_PASSWORD", "clave-guardada")
+        monkeypatch.setattr(css.sys, "stdin", _Ventana())
+        monkeypatch.setattr("builtins.input", lambda _: "usuario-de-prueba")
+        monkeypatch.setattr(css.getpass, "getpass", lambda _: pytest.fail("no debía pedirla"))
+        assert css.cargar_credenciales("armada") == ("usuario-de-prueba", "clave-guardada")
+        salida = capsys.readouterr().out
+        assert "No encontré guardado el usuario del portal ARMADA" in salida
+        assert "La clave sí está guardada" in salida
+        assert "el usuario y la clave" not in salida
+
+    def test_si_solo_falta_la_clave_lo_dice_y_usa_el_usuario_guardado(self, monkeypatch, capsys):
+        _sin_variables(monkeypatch, "ARMADA_PASSWORD")
+        monkeypatch.setenv("ARMADA_USER", "usuario-guardado")
+        monkeypatch.setattr(css.sys, "stdin", _Ventana())
+        monkeypatch.setattr("builtins.input", lambda _: pytest.fail("no debía pedirlo"))
+        monkeypatch.setattr(css.getpass, "getpass", lambda _: "clave-de-prueba")
+        assert css.cargar_credenciales("armada") == ("usuario-guardado", "clave-de-prueba")
+        salida = capsys.readouterr().out
+        assert "No encontré guardada la clave del portal ARMADA" in salida
+        assert "El usuario sí está guardado" in salida
+        assert "no se guarda en ningún archivo" in salida
+
     def test_sin_variables_ni_ventana_dice_que_poner_sin_el_usuario(self, monkeypatch, capsys):
         _sin_variables(monkeypatch, "ARMADA_USER", "ARMADA_PASSWORD")
         with pytest.raises(SystemExit) as fin:

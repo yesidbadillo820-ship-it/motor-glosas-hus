@@ -388,8 +388,10 @@ Estas reglas se subordinan a las de arriba y a las tres del proyecto:
 - **No inventar.** Ni datos, ni contratos, ni artículos, ni CUPS, ni tarifas.
   Sin evidencia, el dictamen dice «no existe evidencia suficiente».
 
-El tablero de este programa es `MASTER_IMPROVEMENT_PLAN.md`: sus casillas se
-marcan solo cuando el trabajo está hecho **y probado**, nunca por adelantado.
+El tablero del proyecto es uno solo, `PROYECTO.md` (desde el 27-11-2026): sus
+casillas se marcan solo cuando el trabajo está hecho **y probado**, nunca por
+adelantado. Los planes viejos, entre ellos `MASTER_IMPROVEMENT_PLAN.md`, están en
+`docs/historico/`, solo para consulta.
 
 Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` — respuesta de glosas del Dispensario en SIMED.

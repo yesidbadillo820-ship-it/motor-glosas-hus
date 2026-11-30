@@ -76,7 +76,11 @@ def radicar(page, fila: dict) -> tuple[str, str]:
 
     abrir_factura(page, corta)
     resultado = enviar_finalizar(page, corta, evidencias)
-    if not resultado or "OK" not in str(resultado).upper():
+    # Solo «OK» es el «Registro completado» del portal. Antes bastaba con que el
+    # estado llevara «OK» por algún lado, y OK_SIN_DIALOGO (el portal no dijo
+    # nada) quedaba RADICADA (A2, 27-11-2026). Lo demás queda dudosa: se oprimió
+    # el botón verde, y la revisa una persona.
+    if resultado != "OK":
         raise RuntimeError(f"El portal no confirmó el envío ({resultado}).")
 
     # `enviar_finalizar` deja su pantallazo en la carpeta de evidencias; se

@@ -209,6 +209,169 @@ if os.environ.get("BANDEJA_CON_BORRADORES") == "1":
             )
         )
     db.commit()
+if os.environ.get("BANDEJA_CON_CORREO") == "1":
+    # P-258 (26-11-2026): una de FAMISANAR ya respondida, con escrito, para que el
+    # motor la envíe por correo al servidor falso de la prueba
+    # (`test_el_motor_envia_el_correo.py`).
+    _glosa(
+        "HUS0000950001",
+        "FAMISANAR",
+        "TA0201",
+        hoy,
+        workflow_state="RESPONDIDA",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA: la tarifa facturada es la pactada.</p>",
+        tercero_nit="830003564-7",
+    )
+    db.commit()
+if os.environ.get("BANDEJA_CON_SALUD_MIA") == "1":
+    # 30-11-2026: una de SALUD MIA ya respondida, con escrito. SALUD MIA se contesta en su
+    # plataforma, y su correo es para cuando la plataforma no deja
+    # (`test_salud_mia_por_correo_si_la_plataforma_no_deja.py`).
+    _glosa(
+        "HUS0000980001",
+        "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+        "FA0101",
+        hoy,
+        workflow_state="RESPONDIDA",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA FA0101: la estancia facturada es la que se prestó.</p>",
+        tercero_nit="900914254",
+    )
+    db.commit()
+if os.environ.get("BANDEJA_PAQUETE_FAMISANAR") == "1":
+    # PN-87 (26-11-2026): dos de FAMISANAR calificadas LISTO, con escrito, para el correo
+    # de varias facturas de «Radicar respuestas por entidad», y una que el gestor ya
+    # radicó hoy con un GI, que la pantalla propone (`test_el_correo_de_varias_facturas.py`).
+    _escrito = "<p>ESE HUS NO ACEPTA LA GLOSA: la tarifa facturada es la pactada.</p>"
+    for _factura in ("HUS0000960001", "HUS0000960002"):
+        _glosa(
+            _factura,
+            "FAMISANAR",
+            "TA0201",
+            hoy,
+            veredicto_radicar="LISTO",
+            dictamen=_escrito,
+            tercero_nit="830003564-7",
+        )
+    _glosa(
+        "HUS0000960009",
+        "FAMISANAR",
+        "TA0201",
+        hoy,
+        veredicto_radicar="LISTO",
+        dictamen=_escrito,
+        tercero_nit="830003564-7",
+        workflow_state="RADICADA_EN_EPS",
+        numero_radicado="GI-33-5802-2026",
+        radicado_por=GESTOR[1],
+        radicado_en=ahora_utc(),
+    )
+    db.commit()
+if os.environ.get("BANDEJA_CON_CANALES") == "1":
+    # 27-11-2026 («no solo fomag quiere que todas las entidades quden como proteger»):
+    # una de FOMAG con su concepto contestado, lista para el robot de Horus desde la
+    # ventana; una de SEGUROS DEL ESTADO (portal sin robot) y una de PROTEGER (GENESIS).
+    # Los números quedan en canales.json (`test_marcar_radicada_por_su_canal.py`).
+    import json
+
+    from app.models.db import ConceptoGlosaRecord
+
+    # El de `tests/test_api/test_robot_de_fomag_en_el_motor.py`: pasa los frenos de hoy.
+    _escrito = (
+        "<div><p>ESE HUS NO ACEPTA LA GLOSA TA0201 por $ 117.300. El servicio se prestó y "
+        "la entidad no dice qué valor reconoce ni cómo lo calculó; una glosa de tarifa "
+        "solo puede recaer sobre la diferencia.</p><p>Se solicita el levantamiento total "
+        "y, en su defecto, la mesa de conciliación.</p></div>"
+    )
+    _glosa("HUS0000970001", "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA")
+    _glosa("HUS0000970002", "SEGUROS DEL ESTADO S.A.", "CO4601", hoy)
+    _glosa("HUS0000970003", "PROTEGER EPS", "TA0101", hoy, tercero_nit="901543211")
+    # 30-11-2026 (PN-92): SANITAS ya tiene su plantilla, confirmada con el correo del
+    # 03-11. El correo con las direcciones de la ficha se prueba con ASMET SALUD.
+    _glosa("HUS0000970007", "ASMET SALUD EPS S.A.S", "TA0201", hoy, tercero_nit="900935126")
+    # La del ensayo del 27-11 (HUS0000580849): en BORRADOR, con su escrito. La ventana
+    # tiene que decir que falta marcarla respondida, y dejar hacerlo ahí mismo.
+    _glosa(
+        "HUS0000970004",
+        "FOMAG",
+        "TA0201",
+        hoy,
+        workflow_state="BORRADOR",
+        dictamen="<p>ESE HUS NO ACEPTA LA GLOSA TA0201: el servicio se prestó.</p>",
+    )
+    db.commit()
+    _fomag = db.query(GlosaRecord).filter_by(factura="HUS0000970001").one()
+    _fomag.etapa = "INICIAL"
+    _fomag.valor_objetado = 117300
+    _c = ConceptoGlosaRecord(
+        glosa_id=_fomag.id,
+        factura=_fomag.factura,
+        codigo_glosa="TA0201",
+        cups_codigo="890282H",
+        cups_descripcion="CONSULTA DE PRIMERA VEZ POR ESPECIALISTA",
+        valor_objetado=117300,
+        dictamen_html=_escrito,
+        respondido_en=ahora_utc(),
+    )
+    db.add(_c)
+    db.commit()
+    db.add(
+        GlosaRecord(
+            eps="FOMAG",
+            factura=_fomag.factura,
+            codigo_glosa="TA0201",
+            valor_objetado=117300,
+            valor_aceptado=0,
+            codigo_respuesta="RE9901",
+            dictamen=_escrito,
+            workflow_state="DUPLICADA_OCULTA",
+            responde_concepto_id=_c.id,
+        )
+    )
+    db.commit()
+
+    def _id(factura):
+        return db.query(GlosaRecord).filter_by(factura=factura).order_by(GlosaRecord.id).first().id
+
+    # 28-11-2026 (G-63): dos de FOMAG que el robot dejó dudosas (envió y Horus no
+    # confirmó). La ventana trae «Sí quedó» y «No quedó», para no tener que ir a
+    # «Radicar respuestas»: una se resuelve con cada botón.
+    from app.models.db import RadicacionEpsRecord
+
+    for _f in ("HUS0000970005", "HUS0000970006"):
+        _glosa(_f, "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA", dictamen=_escrito)
+    db.commit()
+    for _f in ("HUS0000970005", "HUS0000970006"):
+        db.add(
+            RadicacionEpsRecord(
+                glosa_id=_id(_f),
+                clave_idempotencia=f"prueba-dudosa-{_f}",
+                eps="FOMAG",
+                portal="FOMAG",
+                estado="VERIFICAR_MANUAL",
+                intentos=1,
+                ultimo_error=(
+                    "Se envió y no se pudo confirmar: Horus no dijo «Respuesta guardada "
+                    "con éxito» después del ✓."
+                ),
+            )
+        )
+    db.commit()
+
+    (CARPETA / "canales.json").write_text(
+        json.dumps(
+            {
+                "fomag": _fomag.id,
+                "seguros": _id("HUS0000970002"),
+                "proteger": _id("HUS0000970003"),
+                "fomag_borrador": _id("HUS0000970004"),
+                "dudosa_no": _id("HUS0000970005"),
+                "dudosa_si": _id("HUS0000970006"),
+                "sanitas": _id("HUS0000920001"),
+                "ficha": _id("HUS0000970007"),
+            }
+        ),
+        encoding="utf-8",
+    )
 db.close()
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")

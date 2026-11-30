@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         sys.stdout.reconfigure(errors="replace")
     except Exception:
-        pass
+        pass  # adorno: si la salida no se deja ajustar, sigue: solo cambia cómo se ven las tildes
 
     from app.database import SessionLocal
     from app.services import correccion_auto_asignar as correccion

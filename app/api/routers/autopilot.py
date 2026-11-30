@@ -97,6 +97,18 @@ def evaluar_glosa(
         "CONCILIADA",
         "LEVANTADA",
     )
+    # 30-11-2026 (HUS0000570465): con el escrito corregido a mano y LISTO, la confianza
+    # de arriba ya no bloquea «Marcar respondida» en «Analizar glosa». Si no se puede
+    # mirar, queda en False: el candado sigue como estaba (no se abre por un error).
+    try:
+        from app.services.respuesta_del_concepto import corregido_a_mano_y_listo
+
+        a_mano = corregido_a_mano_y_listo(db, g)
+    except Exception as e:  # noqa: BLE001
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[AUTOPILOT] GL-{glosa_id}: no se pudo mirar si se corrigió a mano: {e}")
+        a_mano = False
     return {
         "glosa_id": glosa_id,
         "estado_autopilot": res.estado,
@@ -108,6 +120,7 @@ def evaluar_glosa(
         "workflow_state": wf_actual,
         "estado": estado_actual,
         "ya_cerrada": ya_cerrada,
+        "corregido_a_mano_y_listo": a_mano,
     }
 
 

@@ -90,7 +90,7 @@ def a_numero(valor: object) -> float:
             # aplica aquí en vez de tocar el parser de la aplicación web.
             return -abs(n) if _es_negativo_contable(texto) else n
         except Exception:
-            pass
+            pass  # adorno: si el lector del motor no puede, se usa el de respaldo
     return _respaldo(texto)
 
 

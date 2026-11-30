@@ -77,11 +77,13 @@ def leer_reportes(rutas: list[Path]) -> dict[int, dict]:
     for ruta in rutas:
         if not ruta.exists():
             raise SystemExit(f"\nNo encuentro el reporte del cargue:\n  {ruta}\n")
+        sin_id = 0
         with open(ruta, newline="", encoding="utf-8") as f:
             for fila in csv.DictReader(f):
                 try:
                     ident = int(fila.get("id_seguimiento_factura_glosa", ""))
                 except (TypeError, ValueError):
+                    sin_id += 1
                     continue
                 estado = str(fila.get("estado", "")).strip().upper()
                 # YA_OK_PREVIO es una fila saltada por --saltar-csv: se cargó
@@ -91,6 +93,12 @@ def leer_reportes(rutas: list[Path]) -> dict[int, dict]:
                     "detalle": str(fila.get("detalle", "") or "").strip(),
                     "cuando": str(fila.get("fecha_hora", "") or "").strip(),
                 }
+        if sin_id:
+            # Antes se saltaban callados y el informe salía con menos renglones.
+            print(
+                f"\n  OJO: {sin_id} renglón(es) de {ruta.name} no traen un"
+                " id_seguimiento_factura_glosa legible: no entran al informe."
+            )
     return por_id
 
 
@@ -101,7 +109,7 @@ def cruzar(reportes: dict[int, dict], informe: list[dict]) -> list[dict]:
         try:
             en_siifa[int(fila.get("id_seguimiento_factura_glosa", ""))] = fila
         except (TypeError, ValueError):
-            continue
+            continue  # adorno: un renglón de SIIFA sin id no se puede cruzar; el del robot sale como no encontrado en SIIFA
 
     salida = []
     for ident, rep in reportes.items():

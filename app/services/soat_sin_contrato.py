@@ -19,6 +19,12 @@ motor deja de defender lo facturado como "SOAT pleno de la Circular 047". El
 papel trae un aviso con la norma y la cuenta, y el gestor decide si acepta antes
 de radicar.»
 
+26-11-2026 — MG-25, P-251. Yesid: «el motor nunca va aceptar nada a menos que sea
+como dije las de pertinencia que esas las contestan las doctoras y avances aceptan».
+El aviso ya no pide decidir si se acepta la diferencia: el escrito defiende toda la
+glosa, sin el «SOAT pleno» que la cuenta contradice, y el auditor revisa con qué se
+sustenta lo facturado antes de radicar.
+
 Aquí está la cuenta y el aviso. `glosa_service` decide cuándo se pone: con la
 entidad sin contrato (`_entidad_sin_contrato`) y con la fecha cierta del
 servicio (del RIPS, P-45), que es la que dice qué tabla y qué UVB rigen. El
@@ -32,10 +38,13 @@ import re
 
 from app.utils.parsers_glosa import _pesos
 
-#: El título del aviso: el motor lo busca para saber que hay algo por decidir
-#: (`marcas_de_bloqueo`), y el papel que se radica lo quita.
-MARCA = "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB"
-MOTIVO = "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)"
+#: El título del aviso: el motor lo busca para saber que hay algo por revisar
+#: (`marcas_de_bloqueo`), y el papel que se radica lo quita. Hasta el 26-11-2026
+#: decía «DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB» (MG-25, P-251).
+MARCA = "REVISE CON QUÉ SE SUSTENTA LO FACTURADO FRENTE AL SOAT EN UVB"
+MOTIVO = (
+    "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin contrato)"
+)
 
 # La glosa liquida con el SOAT: lo nombra, o nombra la UVB.
 _HABLA_DEL_SOAT = re.compile(r"\bSOAT\b|\bUVB\b", re.IGNORECASE)
@@ -155,8 +164,10 @@ def para_la_ia(c: dict) -> tuple[str, str]:
     )
     sugerencia = (
         "No digas que lo facturado corresponde al SOAT pleno, al manual tarifario SOAT ni a "
-        "la Circular 047. Esa diferencia la decide el gestor. Defiende solo lo que la cuenta "
-        "no cubre, si lo hay (por ejemplo, un error de cuenta de la entidad)."
+        "la Circular 047: la cuenta dice lo contrario. Defiende toda la glosa sin esos "
+        "argumentos, porque el hospital no acepta nada: señala lo que la cuenta no cubre, si "
+        "lo hay (por ejemplo, un error de cuenta de la entidad), y pide la mesa de "
+        "conciliación."
     )
     return mensaje, sugerencia
 
@@ -177,7 +188,8 @@ def aviso(c: dict, el_escrito_lo_defiende: bool = False) -> str:
             "sale de la norma."
         )
     insiste = (
-        " El escrito todavía defiende lo facturado con el SOAT: si acepta, eso no puede quedar."
+        " El escrito todavía defiende lo facturado con el SOAT pleno: eso no puede quedar, "
+        "porque la cuenta dice lo contrario."
         if el_escrito_lo_defiende
         else ""
     )
@@ -194,8 +206,9 @@ def aviso(c: dict, el_escrito_lo_defiende: bool = False) -> str:
         f"<b>La cuenta:</b> {escape(_la_cuenta_en_palabras(c))}. Se facturaron "
         f"{_pesos(c['facturado'])}: la diferencia es <b>{_pesos(c['diferencia'])}</b>. "
         f"{escape(lo_de_la_entidad)}<br>"
-        "<b>Decida si acepta la diferencia antes de radicar.</b> Si la acepta, escríbala en "
-        "«Valor aceptado» y vuelva a analizar. Si la atención no fue ninguno de esos casos, "
+        "<b>El escrito defiende toda la glosa: desde el motor no se acepta nada (MG-25).</b> "
+        "Antes de radicar, revise con qué se sustenta lo facturado; si no hay con qué, el "
+        "escrito pide la mesa de conciliación. Si la atención no fue ninguno de esos casos, "
         "el SOAT no es obligatorio: es solo de referencia."
         f"{escape(insiste)}</p></div>"
     )

@@ -56,6 +56,20 @@ class VerificacionIn(BaseModel):
     radicado_numero: str = Field(default="", max_length=120)
 
 
+class EnviarElCorreoIn(BaseModel):
+    """PN-87: las facturas del correo (en el orden de la pantalla), el GI, si es la
+    prueba al mismo buzón y si se confirmó el reenvío de algo que ya salió."""
+
+    glosa_ids: list[int] = Field(..., min_length=1, max_length=500)
+    consecutivo: str = Field(..., min_length=1, max_length=40)
+    prueba: bool = False
+    reenviar: bool = False
+    #: 27-11-2026: las direcciones que el gestor dejó marcadas (sin ellas, todas), y
+    #: que revisó las de un correo armado con la ficha de Cartera.
+    para: Optional[list[str]] = Field(default=None, max_length=30)
+    confirmo_direcciones: bool = False
+
+
 # ── Lo que sale ─────────────────────────────────────────────────────────
 class FilaDTO(BaseModel):
     id: int
@@ -209,6 +223,61 @@ def lote_de_la_entidad(
     return radicacion_entidades.lote(db, current_user, entidad, alcance)
 
 
+@router.post("/entidades/enviar-correo", summary="Un solo correo con las facturas del GI")
+def enviar_el_correo_de_la_entidad(
+    body: EnviarElCorreoIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """PN-87 (26-11-2026). Yesid: «cuando son de la misma entidad y las respondo el mismo
+    dia les coloco el mismo GI», y «haga las dos mejoras». El motor manda desde el buzón
+    del hospital UN correo con las facturas calificadas LISTO y un PDF por factura, como
+    el del 06-11 (GI-33-5678-2026). Cada una queda radicada con el GI.
+
+    El gestor solo envía las suyas (PN-65). La lógica vive en
+    `app/services/envio_de_la_respuesta.py` (`enviar_el_paquete`). Devuelve la constancia
+    (la prueba) o la carpeta del GI en un ZIP, con lo que pasó en `X-Correo-*`."""
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import envio_de_la_respuesta as er
+
+    ids = list(dict.fromkeys(body.glosa_ids))
+    por_id = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids)).all()}
+    faltan = [i for i in ids if i not in por_id]
+    if faltan:
+        raise HTTPException(
+            404, f"No se encontraron {len(faltan)} de esas glosas: vuelva a abrir la entidad."
+        )
+    suyas = asignacion.ids_suyos(db, current_user, ids)
+    ajenas = [por_id[i].factura or f"glosa {i}" for i in ids if i not in suyas]
+    if ajenas:
+        raise HTTPException(
+            403,
+            {
+                "mensaje": f"{asignacion.NO_ES_SUYA} ({er.las_facturas(ajenas)}). No salió nada.",
+                "motivo": "NO_ES_SUYA",
+            },
+        )
+    try:
+        r = er.enviar_el_paquete(
+            db,
+            [por_id[i] for i in ids],
+            current_user,
+            body.consecutivo,
+            prueba=body.prueba,
+            reenviar=body.reenviar,
+            para=body.para,
+            confirmo_direcciones=body.confirmo_direcciones,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except er.NoSeEnvia as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+    contenido, _, tipo, cabeceras = er.lo_que_baja(r)
+    return Response(content=contenido, media_type=tipo, headers=cabeceras)
+
+
 @router.post("/{radicacion_id}/verificar", summary="Resolver una radicación dudosa")
 def verificar(
     radicacion_id: int,
@@ -264,6 +333,50 @@ def reclamar(
     if fila is None:
         return Response(status_code=204)
     return fila
+
+
+@router.get("/portal/ensayo", summary="Lo que el robot escribiría, sin tocar el libro")
+def datos_del_ensayo(
+    factura: str = Query(..., min_length=3, max_length=50),
+    portal: str = Query(..., min_length=2, max_length=60),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """El ensayo del robot de FOMAG (27-11-2026, G-59): llena el formulario de Horus
+    con esto y NO guarda. No reclama la fila ni cuenta un intento. `motivo` dice si
+    hoy se podría radicar."""
+    datos = svc.para_el_ensayo(db, factura, portal.upper())
+    if datos is None:
+        raise HTTPException(
+            404, f"El motor no tiene una glosa de {portal.upper()} con la factura {factura}."
+        )
+    return datos
+
+
+@router.get("/portal/{glosa_id}/pdf", summary="El PDF radicable que el robot sube al portal")
+def pdf_para_el_portal(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """El mismo PDF del botón «PDF radicable» de la Bandeja (`pdf_radicable`). El
+    robot de FOMAG lo sube en la columna «Archivo» de cada renglón."""
+    from fastapi import Response
+
+    from app.services.pdf_radicable import pdf_radicable
+
+    glosa = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if glosa is None:
+        raise HTTPException(404, "No existe esa glosa.")
+    papel = pdf_radicable(db, glosa)
+    if papel is None:
+        raise HTTPException(409, "Esa glosa no tiene escrito: no hay PDF que subir.")
+    contenido, nombre = papel
+    return Response(
+        content=contenido,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
 
 
 @router.post("/{radicacion_id}/en-portal", summary="Se va a pulsar radicar AHORA")

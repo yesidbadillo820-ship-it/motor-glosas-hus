@@ -102,6 +102,16 @@
   V2.num = function (v) {
     return window.SDS_FMT ? SDS_FMT.num(v) : String(Math.round(Number(v) || 0));
   };
+  // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
+  // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
+  // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
+    return String(plantilla || '')
+      .split('{gi}').join(gi || 'GI-__-____-2026')
+      .split('{facturas}').join(facturas || '[sin facturas]')
+      .split('{glosado}').join('$ ' + V2.num(glosado || 0))
+      .split('{aceptado}').join('$ ' + V2.num(aceptado || 0));
+  };
   // Una fecha «AAAA-MM-DD» (o el comienzo de una fecha con hora) como
   // «DD/MM/AAAA», sin pasar por la zona horaria: new Date('2026-11-03') es la
   // medianoche de Greenwich, que en Bogotá todavía es el 2 de noviembre.
@@ -263,6 +273,13 @@
     if (estado === 429) return 'Demasiadas consultas seguidas: espere un minuto y vuelva a intentar.';
     if (estado >= 500) {
       var hora = new Date().toTimeString().slice(0, 5);
+      // 25-11-2026, HUS0000574344: el motor sí decía qué pasó con la carpeta del GI
+      // y la pantalla lo tapaba con el letrero de siempre. Si el motor lo dijo, se
+      // muestra, con la hora para buscarlo en el registro.
+      if (det) return det.slice(0, 400) + ' (' + hora + ')';
+      if (estado === 502 || estado === 503 || estado === 504 || estado === 524) {
+        return 'El motor no contestó a tiempo (' + hora + '): puede que se esté reiniciando. Espere un minuto y vuelva a intentar.';
+      }
       return 'El motor tuvo un problema al responder (' + hora + '). Intente de nuevo; si se repite, avise con esa hora.';
     }
     return det || 'El motor no aceptó la consulta (' + estado + ').';

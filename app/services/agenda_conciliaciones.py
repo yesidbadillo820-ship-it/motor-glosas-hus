@@ -541,7 +541,7 @@ def festivos_entre(desde: str, hasta: str) -> dict[str, str]:
                 if d0 <= dia <= d1:
                     salida[dia.isoformat()] = nombre
         except ValueError:
-            continue
+            continue  # adorno: un año sin calendario de festivos no los marca
     return dict(sorted(salida.items()))
 
 

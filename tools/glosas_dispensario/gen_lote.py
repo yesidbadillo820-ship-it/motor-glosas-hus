@@ -2,10 +2,17 @@
 Dispensario, usando las plantillas endurecidas de glosa_motor.py.
 
 Uso: py gen_lote.py fuente.xlsx salida.xlsx [dump.json] [--con-contrato]
+                    [--todas-del-dispensario]
 
 DS-09 (26-10-2026): por defecto las respuestas NO nombran el Contrato
 440-DIGSA/DMBUG-2025, que rigió hasta el 30-07-2026. `--con-contrato` es solo
 para un lote de servicios prestados hasta esa fecha.
+
+30-11-2026: el export DETALLE del DGH trae solo 9 columnas, sin la entidad ni el
+ValorObjecion de la objeción. El valor de cada concepto sí viene, y basta. La
+entidad no se adivina (DS-01): si el export no la trae, el bot para, salvo que
+quien lo corre diga con `--todas-del-dispensario` que todas son del Dispensario,
+y el resumen lo deja escrito.
 
 DS-10: las glosas de un dispositivo (FMO/FMQ) por falta de factura de compra,
 cotización o lista de precios se contestan con el texto del 17-09
@@ -65,7 +72,8 @@ _ESPACIO_POR_LLENAR = re.compile(r"\[\s*ANEXAR\b[^\]]*\]", re.I)
 from app.services import factura_de_compra  # noqa: E402  (glosa_motor ya puso la raíz en sys.path)
 
 con_contrato = "--con-contrato" in sys.argv
-argv = [a for a in sys.argv if a != "--con-contrato"]
+todas_del_dispensario = "--todas-del-dispensario" in sys.argv
+argv = [a for a in sys.argv if a not in ("--con-contrato", "--todas-del-dispensario")]
 src, out = argv[1], argv[2]
 jsonout = argv[3] if len(argv) > 3 else None
 
@@ -99,19 +107,43 @@ AVISO_DEVOLUCION = (
     "Cartera la marca como DEVOLUCIÓN (hoja INICIAL) y el DGH la tiene como glosa: "
     "se responde como glosa; si en el SIMED no aparece pendiente, el robot dirá NO_PENDIENTE."
 )
+COLUMNA_ENTIDAD = "FacturaCartera.PlanBeneficio.Contrato.Entidad.NombreEntidad"
 c = {
     k: H.index(v)
     for k, v in dict(
-        ent="FacturaCartera.PlanBeneficio.Contrato.Entidad.NombreEntidad",
         fac="FacturaCartera.Factura",
         gc="ListadoConceptos.ConceptoObjecion.Codigo",
         sc="ListadoConceptos.ServicioProductoFactura.Codigo",
         sd="ListadoConceptos.ServicioProductoFactura.Descripcion",
         vl="ListadoConceptos.ValorObjecion",
-        vh="ValorObjecion",
         ob="ListadoConceptos.Observaciones",
     ).items()
 }
+# 30-11-2026: el export DETALLE no trae estas dos. Sin la entidad no se adivina
+# (DS-01): o el export la trae, o quien corre el bot dice que todas son del
+# Dispensario. El ValorObjecion de la objeción solo se usa si el concepto viene
+# sin valor.
+c["ent"] = H.index(COLUMNA_ENTIDAD) if COLUMNA_ENTIDAD in H else None
+c["vh"] = H.index("ValorObjecion") if "ValorObjecion" in H else None
+if c["ent"] is None and not todas_del_dispensario:
+    sys.exit(
+        "El export no trae la columna de la entidad "
+        f"({COLUMNA_ENTIDAD}), así que no sé cuáles glosas son del Dispensario. "
+        "Si todas lo son, vuelva a correr con --todas-del-dispensario."
+    )
+ENTIDAD_DEL_AUDITOR = c["ent"] is None
+
+
+def es_del_dispensario(r) -> bool:
+    """DS-01: la columna de la entidad, o lo que dijo quien corre el bot."""
+    return ENTIDAD_DEL_AUDITOR or disp(norm(r[c["ent"]]))
+
+
+def valor_del_concepto(r) -> int:
+    vh = r[c["vh"]] if c["vh"] is not None else None
+    return int(r[c["vl"]] or vh or 0)
+
+
 i_tt = H.index("TipoObjecionTramite") if "TipoObjecionTramite" in H else None
 # El valor total de la factura no viene en todos los export; sin él, el
 # cotejo simplemente se queda sin esa segunda fuente.
@@ -186,11 +218,11 @@ def glosas_del_export():
     """Cada glosa del export, ya repartida: (fila, factura, concepto, obs, valor, aviso)."""
     concepto = defaultdict(int)
     for r in det.iter_rows(min_row=2, values_only=True):
-        if not r[c["fac"]] or not disp(norm(r[c["ent"]])):
+        if not r[c["fac"]] or not es_del_dispensario(r):
             continue
         fac = str(r[c["fac"]]).strip()
         concepto[fac] += 1
-        valor_concepto = int(r[c["vl"]] or r[c["vh"]] or 0)
+        valor_concepto = valor_del_concepto(r)
         partes = glosas_que_junto_el_dgh(r[c["ob"]], valor_concepto)
         if len(partes) > 1:
             repartidos.append((fac, concepto[fac], len(partes), valor_concepto))
@@ -476,6 +508,11 @@ print(
     if con_contrato
     else "Sin nombrar el contrato (DS-09)"
 )
+if ENTIDAD_DEL_AUDITOR:
+    print(
+        "El export no trae la entidad: se tomaron todas como del Dispensario porque así se "
+        "pidió (--todas-del-dispensario)."
+    )
 print(
     f"Ítems: {len(out_rows)} | Facturas: {len({r[0] for r in out_rows})} "
     f"| Valor obj: {money(sum(r[4] for r in out_rows))}"

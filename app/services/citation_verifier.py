@@ -907,11 +907,12 @@ def _oracion_de(texto: str, ini: int, fin: int) -> str:
 # oración no se la atribuye a nada: «EL ARTÍCULO 57 ESTABLECE QUE «EL HOSPITAL
 # VERIFICARÁ…»» y «…» (ART. 57 DE LA LEY 1438) se siguen revisando, porque
 # ninguna norma dice eso. Una prueba la compara con la que dicta el motor.
+# 26-11-2026 (P-251, MG-25): la oración ya no ofrece reconocer el valor.
 _ES_LA_ORACION_QUE_DICTA_EL_MOTOR = re.compile(
     r"^\s*EL\s+HOSPITAL\s+VERIFICAR[ÁA]\s+EL\s+REGISTRO\s+"
-    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO)\s+Y,\s+SI\s+SE\s+CONFIRMA\s+"
-    r"(?:EL\s+DOBLE\s+COBRO|LA\s+DIFERENCIA(?:\s+DE\s+CANTIDADES)?),\s+RECONOCE\s+"
-    r"(?:ESE\s+VALOR|EL\s+VALOR\s+QUE\s+CORRESPONDA\s+A\s+ESA\s+DIFERENCIA)\s*\.?\s*$",
+    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO|DE\s+LAS\s+CANTIDADES\s+DEL\s+SERVICIO)"
+    r"\s+Y\s+LO\s+PONDR[ÁA]\s+A\s+DISPOSICI[ÓO]N\s+DE\s+LA\s+ENTIDAD\s+EN\s+LA\s+MESA\s+DE\s+"
+    r"CONCILIACI[ÓO]N\s*\.?\s*$",
     re.IGNORECASE,
 )
 # Lo que hace de una frase entre comillas la cita de una fuente: que su oración
@@ -2233,7 +2234,7 @@ def _fuentes_del_corpus(normas: dict, eps: Optional[str]) -> list[tuple[str, str
             for x in textos_literales_del_anexo()
         ]
     except Exception:  # noqa: BLE001 — sin el anexo, el aviso no lo nombra
-        pass
+        pass  # adorno: sin el anexo, el aviso no lo nombra como fuente
     return fuentes
 
 
@@ -2606,7 +2607,7 @@ def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = N
         try:
             existe = bool(descripcion_cups(cups)) or bool(buscar_cups(cups, limite=1))
         except Exception:  # pragma: no cover
-            continue
+            continue  # adorno: si el catálogo no responde, ese CUPS no se marca: no se acusa sin poder mirar
         if existe:
             continue
         if _PAT_ANIO_MANUAL.match(cups):
@@ -4023,6 +4024,53 @@ def _con_articulo(normas: dict, clave: str) -> str:
     return "la " + nombre
 
 
+_PATRONES_DE_NORMA: tuple[tuple["re.Pattern[str]", str], ...] = (
+    (PAT_RESOLUCION, "Resolución"),
+    (PAT_DECRETO, "Decreto"),
+    (PAT_LEY, "Ley"),
+    (PAT_ACUERDO, "Acuerdo"),
+    (PAT_CIRCULAR, "Circular"),
+)
+
+
+def normas_que_ya_no_regian(texto: str, primer_dia) -> list[tuple[int, int, str]]:
+    """Las normas que `texto` nombra y que ya estaban derogadas el primer día de la
+    atención: (inicio, fin, «Resolución 3047 de 2008»), en el orden del texto.
+
+    Es la regla con que `verificar_citas` marca NORMA_DEROGADA en ALTA, que deja el
+    escrito NO LISTO (05-10-2026, GL-4917): la fecha de la derogatoria del corpus
+    (`derogada_desde`) contra el primer día que consta en el RIPS. Sin ese día, o
+    sin la fecha de la derogatoria, no se sabe, y la norma no se cuenta.
+
+    25-11-2026 (HUS0000577566, FAMISANAR, tarea 52): con esto se sabe, antes de
+    armar el prompt, qué cláusula del contrato no se puede citar entre comillas.
+    """
+    dia = _como_fecha(primer_dia)
+    if dia is None or not texto:
+        return []
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas
+    except Exception:  # noqa: BLE001 - sin corpus no se sabe; el revisor ya lo avisa
+        return []
+    halladas: list[tuple[int, int, str]] = []
+    for pat, tipo_label in _PATRONES_DE_NORMA:
+        for m in pat.finditer(texto):
+            grupos = [g for g in m.groups() if g]
+            if len(grupos) < 2:
+                continue
+            numero, anio = grupos[0], grupos[1]
+            if len(anio) == 2:
+                anio = "20" + anio if int(anio) < 50 else "19" + anio
+            clave = _buscar_clave_norma(tipo_label[:3].lower(), numero, anio, normas)
+            ficha = (normas.get(clave) or {}) if clave else {}
+            if ficha.get("vigente") is not False:
+                continue
+            desde = _como_fecha(ficha.get("derogada_desde"))
+            if desde and dia >= desde:
+                halladas.append((m.start(), m.end(), f"{tipo_label} {numero} de {anio}"))
+    return sorted(halladas)
+
+
 def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
@@ -4541,7 +4589,7 @@ def verificar_citas(
                 _normalizar(x) for x in textos_literales_del_anexo()
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
-            pass
+            pass  # adorno: sin el anexo se verifica como antes: con el corpus del motor
         # Los textos originales, con su nombre: solo se arman si alguna cita no
         # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
         _fuentes_armadas: list[list[tuple[str, str, str]]] = []

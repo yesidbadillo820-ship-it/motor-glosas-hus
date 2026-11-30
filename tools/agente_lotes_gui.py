@@ -319,7 +319,7 @@ class VentanaAgente:
                 elif tipo == "fin":
                     self.boton.config(state="normal", text="▶  Iniciar agente")
         except queue.Empty:
-            pass
+            pass  # adorno: no hay más avisos por ahora
         self.raiz.after(200, self._bombear_eventos)
 
     def correr(self) -> None:

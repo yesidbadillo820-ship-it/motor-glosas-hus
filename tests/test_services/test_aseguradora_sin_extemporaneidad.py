@@ -1,4 +1,4 @@
-"""A una aseguradora o ARL nunca se le alega extemporaneidad (MG-26).
+"""A una aseguradora o ARL nunca se le alega extemporaneidad (MG-30).
 
 30-11-2026. Yesid subió al motor la glosa #9445 de SEGUROS COMERCIALES BOLIVAR
 S.A. (SOAT) a la factura HUS0000220099: radicada el 19/12/2023 y recibida el

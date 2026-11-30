@@ -113,6 +113,10 @@ _CUADROS_DE_TRABAJO = (
     # le da la razón a la entidad en parte… El motor no recomienda defender el
     # 100 %». Un recuadro nuevo de esa familia sale solo.
     "lo decide el auditor",
+    # 26-11-2026 (MG-25, P-251): el título que tuvo hasta ese día el aviso de la
+    # entidad sin contrato (`soat_sin_contrato.MARCA`). Los escritos guardados antes
+    # lo traen, y no puede llegar al papel que se radica.
+    "decida si acepta la diferencia con el soat en uvb",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
@@ -250,6 +254,46 @@ def quitar_cuadros_de_trabajo(html: str) -> str:
             partes.append(html[i : m.start()])
             i = fin
     return "".join(partes).strip()
+
+
+def quitar_recuadros_con_marcas(html: str, marcas) -> str:
+    """Quita del dictamen solo los recuadros que traen alguna de `marcas`.
+
+    26-11-2026 (P-256). Cuando el escrito cambia sin el análisis («Refinar», «Corregir a
+    mano»), los recuadros de los frenos que se vuelven a mirar son del escrito de antes:
+    se quitan esos, y la revisión pone los que salgan del escrito nuevo. Los demás se
+    quedan. Nunca se quita un bloque que trae el escrito (`_contiene_el_escrito`), ni
+    el <div> que cambian «Refinar» y «Corregir a mano» (`PATRON_DEL_ESCRITO`), aunque
+    el gestor escriba en él la frase de un recuadro.
+    """
+    from app.services.escrito_del_dictamen import PATRON_DEL_ESCRITO
+
+    marcas = [m.lower() for m in marcas if m]
+    if not html or not marcas or not any(m in html.lower() for m in marcas):
+        return html
+    partes: list[str] = []
+    i, n = 0, len(html)
+    while i < n:
+        m = _PAT_DIV_ABRE.search(html, i)
+        if not m:
+            partes.append(html[i:])
+            break
+        fin = _fin_del_div(html, m.start())
+        if fin is None:  # <div> sin cerrar: no se adivina donde termina
+            partes.append(html[i:])
+            break
+        bloque = html[m.start() : fin]
+        bajo = bloque.lower()
+        if not any(mk in bajo for mk in marcas):
+            partes.append(html[i:fin])
+            i = fin
+        elif _contiene_el_escrito(bloque) or PATRON_DEL_ESCRITO.match(bloque):
+            partes.append(html[i : m.end()])
+            i = m.end()
+        else:
+            partes.append(html[i : m.start()])
+            i = fin
+    return "".join(partes)
 
 
 def _texto_celda(html_celda: str) -> str:

@@ -217,7 +217,9 @@ class TestCadaConceptoDelLoteImprimeElSuyo:
     def test_el_clic_pone_el_resultado_de_ese_concepto_antes_que_el_boton(self):
         lote = _funcion("procesarConceptosSecuencial")
         i = lote.index("_envolturaLote.addEventListener('click'")
-        bloque = lote[i : i + 400]
+        # 26-11-2026 (P-256): el oyente también pone la glosa del concepto
+        # (`CURRENT_GLOSA_ID`), y el bloque ya no cabe en 400 caracteres.
+        bloque = lote[i : i + 600]
         assert "closest('details[data-lote-idx]')" in bloque
         assert "lastResult = item.completo" in bloque
         assert "}, true);" in bloque, "en la fase de captura, antes del botón"

@@ -43,7 +43,7 @@ class TestEstadoDeLaMalla:
 
     def test_dice_de_cuando_es_la_malla(self, cliente):
         """Sin la fecha del documento nadie sabe si está mirando algo viejo."""
-        assert cliente.get("/malla").json()["fecha_malla"] == "2026-07-28"
+        assert cliente.get("/malla").json()["fecha_malla"] == "2026-11-18"
 
     def test_el_viewer_tambien_la_ve(self, cliente):
         """Saber con qué contrato se factura no es información reservada, y
@@ -68,14 +68,26 @@ class TestContratoVigenteAUnaFecha:
         assert d["contrato"]["numero"] == "S13103104958"
         assert d["contrato"]["factor"] == 0.95
 
-    def test_coosalud_devuelve_el_contributivo_despues_de_abril(self, cliente):
-        d = cliente.get("/malla/vigente?pagador=COOSALUD&fecha=2026-06-15").json()
-        assert d["contrato"]["numero"] == "68001C00060340-24"
+    def test_coosalud_devuelve_el_del_regimen_que_dice_el_nombre(self, cliente):
+        """30-11-2026, la malla del 18-11-2026: los dos contratos de COOSALUD rigen
+        en junio de 2026 (antes el subsidiado había terminado el 30-04-2026 y salía
+        el contributivo). El régimen lo dice el nombre; sin él, el subsidiado, que es
+        el primero de la malla (lo propuso Claude, P-274)."""
+        url = "/malla/vigente?fecha=2026-06-15&pagador="
+        assert cliente.get(url + "COOSALUD CONTRIBUTIVO").json()["contrato"]["numero"] == (
+            "68001C00060340-24"
+        )
+        assert cliente.get(url + "COOSALUD EPS-S").json()["contrato"]["numero"] == (
+            "68001S00060339-24"
+        )
+        assert cliente.get(url + "COOSALUD").json()["contrato"]["numero"] == "68001S00060339-24"
 
     def test_avisa_cuando_el_contrato_ya_vencio(self, cliente):
-        d = cliente.get("/malla/vigente?pagador=NUEVA EPS&fecha=2026-01-15").json()
+        # 30-11-2026: era NUEVA EPS, que la malla del 18-11 prorrogó hasta 2027.
+        # SUMIMEDICAL (FPS23-050) terminó el 31-07-2026.
+        d = cliente.get("/malla/vigente?pagador=SUMIMEDICAL&fecha=2026-01-15").json()
         assert d["hay_contrato"] is True
-        d_hoy = cliente.get("/malla/vigente?pagador=NUEVA EPS&fecha=2026-07-29").json()
+        d_hoy = cliente.get("/malla/vigente?pagador=SUMIMEDICAL&fecha=2026-08-01").json()
         assert d_hoy["hay_contrato"] is False
 
     def test_fecha_mal_escrita(self, cliente):

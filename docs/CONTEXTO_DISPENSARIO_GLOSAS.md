@@ -167,7 +167,8 @@ Flags:
 | Estado | Significado |
 |---|---|
 | OK | "Registro completado": enviada, con pantallazo de evidencia |
-| OK_SIN_DIALOGO | se pulsó el botón verde y el portal no mostró mensaje; revisar |
+| NO_CONFIRMADA | se pulsó el botón verde y el portal no mostró mensaje, o dijo «Registro completado» sin que se pudiera confirmar que subieran los soportes de alguna objeción (el detalle dice cuáles). **No es enviada:** mírela en el SIMED antes de volver a correrla. Hasta el 27-11-2026 el primer caso salía `OK_SIN_DIALOGO` y el radicador la daba por radicada |
+| SIN_INTENTAR | el lote se cortó (la sesión no volvió) antes de llegar a esta factura: no se envió nada; se puede volver a correr |
 | NO_PENDIENTE | "Factura no está en pendientes": ya estaba enviada |
 | SIN_PENDIENTES | todas sus objeciones ya estaban contestadas; **no** se pulsó el botón verde |
 | PENDIENTES: <texto> | el portal dice que quedan glosas sin contestar |
@@ -406,6 +407,25 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
     Con las 5 facturas del 23-11 (HUS0000570851, 570858, 573903, 573876 y
     573454), el Excel sale ahora igual a la grilla del SIMED. Las otras 51
     facturas del lote salen idénticas.
+13. **Lo que enseñó el lote DETALLE del 30-11-2026** (25 glosas, 23 facturas):
+    - **El export DETALLE trae 9 columnas**, sin la entidad. `gen_lote.py` no
+      adivina la entidad (DS-01): para y pide `--todas-del-dispensario`, y el
+      resumen deja escrito que se tomaron todas como del Dispensario. El
+      ValorObjecion de la objeción ya no hace falta.
+    - **«LISTADO DE PRECIOS»** cuenta igual que «LISTA DE PRECIOS». Un insumo
+      FMQ con esa glosa sube con la plantilla del motor y queda en PARA
+      CONFIRMAR, con el aviso del numeral 2.8.8 de la Res. 1885 de 2024 y del
+      acto de Costos (P-24).
+    - **La SO61 por la fecha del RIPS** frente a la factura electrónica tiene
+      su plantilla (RIPS_FECHA, DS-29). Cita la Res. 948 de 2026 y la 2275 de
+      2023 para lo prestado antes del 14-05-2026. No afirma lo que dice el
+      RIPS (MG-03): lo ofrece. Cualquier otra SO61 sigue en la de soporte.
+    - **«ADICIONAL SE GLOSA MAYOR VALOR»** es un segundo motivo, como «ADEMÁS
+      MVC»: se contesta sin cifras.
+    - **El levantamiento se pide una sola vez (DS-30).** Las plantillas de
+      soporte, pertinencia, procedimiento independiente y medio de contraste
+      lo pedían en su último renglón, y el cierre lo volvía a pedir. Queda el
+      del cierre.
 
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 

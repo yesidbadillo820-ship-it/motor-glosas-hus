@@ -1,4 +1,4 @@
-### Aseguradoras sin extemporaneidad (MG-26) y los días hábiles de antes de 2025 (30-11)
+### Aseguradoras sin extemporaneidad (MG-30) y los días hábiles de antes de 2025 (30-11)
 
 **El pedido.** Yesid subió al motor la glosa #9445 de Seguros Comerciales
 Bolívar (SOAT) a la factura HUS0000220099. Salió con el texto fijo de
@@ -15,7 +15,7 @@ PARA ASEGURADORAS NO APLICABA EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL».
 3. Le falta el soporte que pide la causal FA0101: la factura electrónica o los
    RIPS. El servidor no tiene soportes de esa factura.
 
-**La regla en el motor.** Quedó anotada como MG-26 en
+**La regla en el motor.** Quedó anotada como MG-30 en
 `docs/DECISIONES_DEL_AUDITOR.md`, con su frase. En ese registro no estaba
 escrita: solo DS-13, para las ratificadas de aseguradora. A una aseguradora o una
 ARL ya no se le alega la extemporaneidad en ninguna parte:
@@ -65,7 +65,7 @@ EPS, el Dispensario y la marca del técnico siguen igual. Las 561 pruebas que ya
 tocaban estas partes del motor pasan. El resultado del semáforo completo
 (`bash scripts/verificar.sh`) queda anotado en el PR.
 
-**Lo que no cuadra y no se tocó (P-255).** La ratificada de una aseguradora se
+**Lo que no cuadra y no se tocó (P-275).** La ratificada de una aseguradora se
 analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libro y
 «⚡ Preparar el día» le escriben la plantilla de ratificada. Lo decide Yesid.
 
@@ -73,7 +73,7 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
 
 - Que Yesid fusione el PR y el motor del PC se actualice. Después, volver a
   analizar la glosa #9445 y anexarle la factura electrónica o los RIPS con «+».
-- P-255: si la importación y el lote dejan para el motor la ratificada de una
+- P-275: si la importación y el lote dejan para el motor la ratificada de una
   aseguradora.
 
 #### LO QUE SIGUE
@@ -105,5 +105,5 @@ analiza en «Analizar» y «Re-analizar» (DS-13). Pero la importación del libr
   `no_se_le_alega_extemporaneidad`.
 - `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`: la regla en C2 y en su
   recorrido.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-26 y P-255.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-30 y P-275.
 - Prueba nueva: `tests/test_services/test_aseguradora_sin_extemporaneidad.py`.

@@ -174,6 +174,36 @@ def causa_de(texto: str) -> str:
     return OTROS
 
 
+# Los dos eventos de devolución del historial (ver preauditoria_service).
+DEVOLUCION = ("DEVUELTA", "NUEVAMENTE_DEVUELTA")
+# Excel no guarda más de 32.767 letras en una celda.
+TOPE_CELDA = 32000
+
+
+def _encabezado_devolucion(d: dict) -> str:
+    """«R1 · 23/11/2026 · VANESA OSPINA · DEV-PRE-AUD-0330-2026»."""
+    partes = [f"R{d['ronda']}"]
+    if d.get("cuando"):
+        partes.append(d["cuando"].strftime("%d/%m/%Y"))
+    partes += [x for x in (d.get("auditor"), d.get("oficio_devolucion")) if x]
+    return " · ".join(partes)
+
+
+def devoluciones_en_texto(historial: list[dict]) -> str:
+    """Las devoluciones que tuvo la factura, de la primera a la última."""
+    texto = "\n\n".join(
+        f"{_encabezado_devolucion(d)}\n{d['motivo'] or '(sin motivo escrito)'}" for d in historial
+    )
+    if len(texto) > TOPE_CELDA:
+        texto = texto[:TOPE_CELDA] + "\n[…sigue en la hoja HISTORIAL DE DEVOLUCIONES]"
+    return texto
+
+
+def conceptos_en_texto(historial: list[dict]) -> str:
+    """El concepto (la causa) de cada devolución, con su ronda."""
+    return "\n".join(f"R{d['ronda']}: {causa_de(d['motivo'])}" for d in historial)
+
+
 def _fecha(v) -> Optional[datetime]:
     if isinstance(v, datetime):
         return v.astimezone(TZ_BOGOTA).replace(tzinfo=None) if v.tzinfo else v
@@ -289,6 +319,13 @@ def _reunir(db: Session) -> list[dict]:
     audito: dict[str, tuple] = {}
     motivo: dict[str, str] = {}
     decision = {"RADICADA", "DEVUELTA", "SUBSANADA", "NUEVAMENTE_DEVUELTA"}
+    # Las devoluciones que tuvo cada factura, aunque hoy ya esté radicada.
+    # Pedido del 30-11-2026: «necesito que en excel tambien me salga los motivos
+    # de devolcion que tuvo su concepto». Al subsanar, la observación de la
+    # factura se reescribe («SOPORTES OK») y el motivo de la devolución solo
+    # quedaba en el historial de la página.
+    devoluciones: dict[str, list[dict]] = {}
+    ultima: dict[str, Optional[dict]] = {}  # la última decisión, si fue devolución
     for ev in (
         db.query(FacturaEventoRecord)
         .order_by(FacturaEventoRecord.creado_en, FacturaEventoRecord.id)
@@ -303,6 +340,27 @@ def _reunir(db: Session) -> list[dict]:
             audito[ev.factura] = (_texto(ev.auditor), cuando, ev.tipo_evento)
             if ev.motivo or ev.observaciones:
                 motivo[ev.factura] = _texto(ev.motivo) or _texto(ev.observaciones)
+            ultima[ev.factura] = None
+            if ev.tipo_evento in DEVOLUCION:
+                dev = {
+                    "ronda": ev.ronda or 1,
+                    "cuando": cuando,
+                    "auditor": _texto(ev.auditor),
+                    "oficio": _texto(ev.oficio_fhus),
+                    "envio": _texto(ev.envio),
+                    "oficio_devolucion_id": ev.oficio_devolucion_id,
+                    "motivo": _texto(ev.motivo) or _texto(ev.observaciones),
+                }
+                devoluciones.setdefault(ev.factura, []).append(dev)
+                ultima[ev.factura] = dev
+        elif ev.tipo_evento == "REVERTIDA":
+            # «Dejar pendiente» deshace la última decisión. Si fue una
+            # devolución, el contador de la factura la descuenta, y aquí
+            # tampoco cuenta: el historial de la página la sigue mostrando.
+            dev = ultima.pop(ev.factura, None)
+            if dev is not None:
+                lista = devoluciones[ev.factura]
+                lista.pop(next(i for i, x in enumerate(lista) if x is dev))
     consecutivos = {d.id: d.consecutivo for d in db.query(OficioDevolucionRecord).all()}
 
     # En qué OTROS oficios ya venía cada envío (pedido del 22-09-2026: «que me
@@ -374,6 +432,10 @@ def _reunir(db: Session) -> list[dict]:
                 "envio_fact_dias": envio_fact["dias_habiles"],
                 "envio_fact_vencido": envio_fact["vencida"],
                 "envio_fact_texto": envio_fact["texto"],
+                "historial_dev": [
+                    {**dv, "oficio_devolucion": consecutivos.get(dv["oficio_devolucion_id"], "")}
+                    for dv in devoluciones.get(f.factura, [])
+                ],
             }
         )
 
@@ -409,9 +471,9 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         fa,
         "PRE-AUDITORÍA SINAC — UNA FILA POR FACTURA",
         "Todo lo que se sabe de cada factura: quién la recibió, qué se le observó, si se radicó o se "
-        "devolvió, por qué y quién decidió. Use los filtros del encabezado para buscar por entidad, "
-        "gestor, causa o resultado.",
-        27,
+        "devolvió, por qué y quién decidió. Al final, los motivos de todas las devoluciones que tuvo. "
+        "Use los filtros del encabezado para buscar por entidad, gestor, causa o resultado.",
+        29,
     )
     cols = [
         ("Envío", 10),
@@ -441,6 +503,10 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         ("El envío ya venía en otro oficio", 24),
         ("Días hábiles que tardó Facturación en enviarla", 14),
         ("¿A tiempo el envío de Facturación? (12 háb.)", 20),
+        # 30-11-2026: van al final para que ninguna de las de siempre cambie de
+        # puesto (la misma regla del 22-09).
+        ("Motivos de las devoluciones que tuvo", 60),
+        ("Concepto (causa) de esas devoluciones", 32),
     ]
     _encabezado(fa, 4, [c[0] for c in cols], [c[1] for c in cols])
     color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
@@ -475,13 +541,17 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
             d["envio_en_otros_oficios"],
             "" if d["envio_fact_dias"] is None else d["envio_fact_dias"],
             d["envio_fact_texto"],
+            devoluciones_en_texto(d["historial_dev"]),
+            conceptos_en_texto(d["historial_dev"]),
         ]
         for j, v in enumerate(valores, 1):
             c = fa.cell(f, j, v)
 
             def como(c, j=j, v=v, d=d):
                 c.font = Font(name=FUENTE, size=9, bold=(j == 11))
-                c.alignment = Alignment(vertical="top", wrap_text=(j in (6, 12, 13, 14, 24, 25)))
+                c.alignment = Alignment(
+                    vertical="top", wrap_text=(j in (6, 12, 13, 14, 24, 25, 28, 29))
+                )
                 if j == 8:
                     c.number_format = '"$"#,##0'
                 if j in (4, 5, 19):
@@ -517,7 +587,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
     ult = 4 + len(datos)
     fa.freeze_panes = "D5"
     if datos:
-        fa.auto_filter.ref = f"A4:AA{ult}"
+        fa.auto_filter.ref = f"A4:AC{ult}"
     fin = max(ult, 5)
     RES = f"FACTURAS!$K$5:$K${fin}"
     CAU = f"FACTURAS!$L$5:$L${fin}"
@@ -551,12 +621,18 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
             "Solo las devueltas, con el texto completo de lo observado. Es la "
             "hoja que se le pasa a Facturación.",
         ),
+        (
+            "HISTORIAL DE DEVOLUCIONES",
+            "Todas las devoluciones que ha tenido cada factura, aunque hoy ya esté radicada: "
+            "una fila por devolución, con cuándo, quién la devolvió, el motivo y su concepto.",
+        ),
         ("POR GESTOR", "Cuántas auditó cada gestor, cuántas radicó, cuántas devolvió y su tasa."),
         ("POR ENTIDAD", "Lo mismo por aseguradora: quién nos frena más facturas y por cuánto."),
         (
             "FACTURAS",
-            "Una fila por factura con TODO, incluida la observación del gestor. Los filtros "
-            "del encabezado sirven para buscar.",
+            "Una fila por factura con TODO, incluida la observación del gestor y, en las dos "
+            "últimas columnas, los motivos de las devoluciones que tuvo y su concepto. Los "
+            "filtros del encabezado sirven para buscar.",
         ),
     ]
     _celda(cl, 4, 2, "LAS HOJAS", negrita=True).font = Font(
@@ -887,6 +963,87 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         _celda(pe, f, 4, f'=COUNTIFS({ENT},$A{f},{RES},"DEVUELTA")', fmt="#,##0", centro=True)
         _celda(pe, f, 5, f"=IFERROR(D{f}/B{f},0)", fmt="0.0%", centro=True)
         _celda(pe, f, 6, f"=SUMIF({ENT},$A{f},{VAL})", fmt='"$"#,##0')
+
+    # ── HISTORIAL DE DEVOLUCIONES (30-11-2026) ──
+    # Una fila por devolución, como el historial de la página, para filtrar
+    # por concepto, entidad o gestor aunque la factura ya se haya radicado.
+    hd = wb.create_sheet("HISTORIAL DE DEVOLUCIONES", 4)
+    _titulo(
+        hd,
+        "HISTORIAL DE DEVOLUCIONES: TODAS LAS QUE HA TENIDO CADA FACTURA",
+        "Una fila por devolución, aunque la factura ya esté radicada o subsanada: cuándo, quién "
+        "la devolvió, el motivo y su concepto. Las devoluciones que se deshicieron con «Dejar "
+        "pendiente» no salen, igual que en la columna Devoluciones.",
+        13,
+    )
+    _encabezado(
+        hd,
+        4,
+        [
+            "Factura",
+            "Entidad",
+            "Valor",
+            "Ronda",
+            "Fecha de la devolución",
+            "Quién la devolvió",
+            "Oficio",
+            "Envío",
+            "Oficio de devolución",
+            "Motivo de la devolución",
+            "Concepto (causa)",
+            "Resultado hoy",
+            "Estado hoy",
+        ],
+        [17, 30, 14, 8, 13, 22, 20, 10, 22, 70, 32, 13, 26],
+    )
+    moldes_hd: dict = {}
+    n_hd = 0
+    for d in datos:
+        for dv in d["historial_dev"]:
+            f = 5 + n_hd
+            n_hd += 1
+            for j, v in enumerate(
+                [
+                    d["factura"],
+                    d["entidad"],
+                    d["valor"],
+                    f"R{dv['ronda']}",
+                    dv["cuando"],
+                    dv["auditor"],
+                    dv["oficio"],
+                    dv["envio"],
+                    dv["oficio_devolucion"],
+                    dv["motivo"] or "(sin motivo escrito)",
+                    causa_de(dv["motivo"]),
+                    d["resultado"],
+                    d["estado"],
+                ],
+                1,
+            ):
+                c = hd.cell(f, j, v)
+
+                def como_historial(c, j=j, v=v):
+                    c.font = Font(name=FUENTE, size=9, bold=(j == 12))
+                    c.alignment = Alignment(
+                        vertical="top",
+                        wrap_text=j in (2, 10, 11),
+                        horizontal="center" if j in (4, 5, 12) else "general",
+                    )
+                    if j == 3:
+                        c.number_format = '"$"#,##0'
+                    if j == 5:
+                        c.number_format = "DD/MM/YYYY"
+                    if j == 12:
+                        c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
+
+                variante = color.get(v, GRIS) if j == 12 else None
+                _vestir(
+                    c, moldes_hd, (j, variante, isinstance(v, (datetime, date))), como_historial
+                )
+            hd.row_dimensions[f].height = 30
+    hd.freeze_panes = "B5"
+    if n_hd:
+        hd.auto_filter.ref = f"A4:M{4 + n_hd}"
 
     buf = BytesIO()
     wb.save(buf)

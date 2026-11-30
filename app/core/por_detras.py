@@ -43,10 +43,16 @@ logger = logging.getLogger("motor_glosas")
 # de la mesa. Con la hoja del 22-10 (11.239 renglones) son las que tardan. La
 # revisión del 23-10 midió en el contenedor el acta de la mesa en 14-16 s y la
 # optimizada en 29-36 s: en un PC cinco veces más lento, también pasan de 100.
+#
+# 30-11-2026: también el cruce de Objeciones DGH, que recibe el export de
+# servicios del DGH entero (varios MB). Con el lote del Dispensario del 26-11
+# la pantalla dijo «Unexpected token '<', "<!DOCTYPE "… is not valid JSON»: le
+# llegó la página de error del túnel, no la respuesta del motor.
 RUTAS_PESADAS = {
     "POST": re.compile(
         r"^/conciliaciones/(?:acta-excel/(?:armar|aprender|revisar|optimizar|pdf)"
         r"|mesa/abrir|mesa/\d+/completar-con-(?:hoja|mallas))$"
+        r"|^/objeciones-dgh/procesar$"
     ),
     "GET": re.compile(r"^/conciliaciones/mesa/\d+/acta(?:-optimizada)?\.(?:xlsx|xlsm|pdf)$"),
 }
@@ -208,7 +214,7 @@ async def _correr(app: Any, scope: dict, cuerpo: bytes, trabajo: registro.Trabaj
         # milisegundos del «empecé».
         tiempos_peticiones.anotar(trabajo.metodo, trabajo.ruta, status, segundos)
     except Exception:  # noqa: BLE001 - el cronómetro nunca tumba el trabajo
-        pass
+        pass  # adorno: el cronómetro nunca tumba el trabajo
 
 
 class PorDetras:

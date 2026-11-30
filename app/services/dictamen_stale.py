@@ -186,7 +186,7 @@ def motivo_stale(glosa, db) -> Optional[str]:
     # el de ratificada, que gana siempre sobre el de extemporánea, y desde hoy
     # conserva los días de la glosa inicial: sin esto, la que fue extemporánea
     # y después se ratificó quedaba con un aviso que re-analizar nunca quita.
-    # 30-11-2026 (MG-26): tampoco a la de una aseguradora o ARL, ni a la que el
+    # 30-11-2026 (MG-30): tampoco a la de una aseguradora o ARL, ni a la que el
     # técnico marcó «NO APLICAR EXTEMPORANEIDAD»: su escrito no lleva ese texto,
     # y el aviso quedaba para siempre.
     from app.services.glosa_ratificada import es_ratificada

@@ -59,4 +59,4 @@ def publicar(trace_id: str, etapa: str, datos: dict | None = None) -> None:
     try:
         cola.put_nowait({"etapa": etapa, "datos": datos or {}})
     except asyncio.QueueFull:
-        pass
+        pass  # adorno: si la pantalla no alcanza a leer, el avance se pierde: es solo el avance en vivo

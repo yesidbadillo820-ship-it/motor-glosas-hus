@@ -112,13 +112,13 @@ def _json_del_modelo(texto: str) -> dict[str, Any]:
     try:
         return json.loads(crudo)
     except Exception:
-        pass
+        pass  # adorno: no es JSON limpio: se busca entre llaves abajo
     inicio, fin = crudo.find("{"), crudo.rfind("}")
     if inicio >= 0 and fin > inicio:
         try:
             return json.loads(crudo[inicio : fin + 1])
         except Exception:
-            pass
+            pass  # adorno: no hay JSON que sacar: se devuelve vacío
     return {}
 
 

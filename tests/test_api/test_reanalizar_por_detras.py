@@ -375,9 +375,19 @@ def test_dice_que_esta_esperando_la_lista_de_soportes(client, db_session, llamad
         time.sleep(0.03)
 
     assert e["estado"] == "listo"
-    assert any(n.startswith("El motor está poniendo al día la lista de soportes") for n in notas)
-    assert any("(lleva 40 s)" in n for n in notas), notas
-    assert all("no se alcanzó a recorrer en la madrugada" in n for n in notas if n)
+    # 30-11-2026: después de la lista de soportes viene otro aviso, «El motor está
+    # leyendo los soportes…» (`_leyendo_los_soportes`). Con el equipo cargado la
+    # consulta alcanzaba a verlo y la prueba fallaba sin que el motor hiciera nada mal
+    # (batería del PR #1322, y se repitió a propósito con el procesador ocupado). Lo
+    # que se prueba es que el aviso de la lista diga por qué tarda.
+    de_la_lista = [
+        n for n in notas if n.startswith("El motor está poniendo al día la lista de soportes")
+    ]
+    assert de_la_lista, notas
+    assert any("(lleva 40 s)" in n for n in de_la_lista), notas
+    assert all("no se alcanzó a recorrer en la madrugada" in n for n in de_la_lista), notas
+    otras = {n for n in notas if n and n not in de_la_lista}
+    assert all(n.startswith("El motor está leyendo los soportes") for n in otras), notas
 
 
 # ── 5. Con la IA de pago, «Re-analizar» lee los soportes ─────────────────────

@@ -42,6 +42,14 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", " ", sin_dia).strip().upper()
 
 
+def _no_corrio(revision: str, error: Exception) -> None:
+    """Una revisión que se cae no da hallazgo: se dice (28-11-2026), para que «sin
+    hallazgos» no se lea como «revisado y bien»."""
+    from app.core.logging_utils import logger
+
+    logger.warning(f"[AUDITOR-DICTAMEN] la revisión «{revision}» no corrió: {error}")
+
+
 def auditar_dictamen(glosa, db) -> dict:
     """Audita el dictamen y devuelve hallazgos.
 
@@ -137,8 +145,8 @@ def auditar_dictamen(glosa, db) -> dict:
                         "campo": "codigo_respuesta",
                     }
                 )
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        _no_corrio("RE9602 con contrato existente", e)
 
     # 4. Texto canónico extemporánea / ratificada
     try:
@@ -155,7 +163,7 @@ def auditar_dictamen(glosa, db) -> dict:
         etapa = (getattr(glosa, "etapa", "") or "").upper()
         # No a la que la entidad ratificó: su escrito es el de ratificada, y
         # conserva los días de la glosa inicial (MC-24, 18-11-2026). Tampoco a
-        # la de una aseguradora ni a la que el técnico marcó (MG-26, 30-11-2026).
+        # la de una aseguradora ni a la que el técnico marcó (MG-30, 30-11-2026).
         if (
             dias > 20
             and _CANONICA_EXTEMPORANEA not in texto
@@ -192,8 +200,8 @@ def auditar_dictamen(glosa, db) -> dict:
                     "campo": "dictamen",
                 }
             )
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        _no_corrio("texto canónico de extemporánea o ratificada", e)
 
     # 5. Sin código de respuesta
     if not cod_resp:

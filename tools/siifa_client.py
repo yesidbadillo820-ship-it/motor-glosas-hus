@@ -368,7 +368,7 @@ class SiifaClient:
             try:
                 total_anunciado = int(total_registros) if total_registros else total_anunciado
             except (TypeError, ValueError):
-                pass
+                pass  # adorno: un total que no es número no cambia el que ya se sabía
             if total_anunciado:
                 # El tope es un seguro contra un bucle, no un límite de tamaño:
                 # con 68.839 registros y la tanda achicada a 25 hacen falta

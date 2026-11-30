@@ -53,8 +53,11 @@ from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import (
     _LOS_QUINCE,
     _MOTIVO_CANTIDADES,
     _MOTIVO_COBRO_DOBLE,
+    _MOTIVO_SIN_LA_FORMULA,
     _MOTIVO_SOPORTES,
     _correr,
+    _oracion,
+    _sin_el_ofrecimiento,
 )
 from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import _secciones
 
@@ -97,7 +100,8 @@ class TestElCobroDoble:
     )
     def test_lo_que_salio_ya_se_ve(self, caso, frase):
         escrito = ESCRITOS[caso]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # Traían la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_duplicidad(escrito)
         assert m and m.group(0) == frase
 
@@ -179,7 +183,8 @@ class TestLasCantidades:
     )
     def test_lo_que_salio_ya_se_ve(self, caso, codigo, frase):
         texto = _seccion(caso, codigo)
-        assert gs.trae_la_formula_del_auditor(texto)
+        # Traían la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(texto)
         m = gs.donde_niega_la_diferencia(texto)
         assert m and m.group(0) == frase
 
@@ -305,18 +310,31 @@ class TestTresFormasDeAfirmarUnSoporte:
 
 class TestLoQueDejaLaNovenaCorrida:
     def test_los_quince_traen_la_formula(self):
-        assert [
-            c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_de_cantidades(c))
-        ] == []
+        """La de antes del 26-11-2026, que ofrece reconocer el valor (P-251, MG-25): la
+        nueva no la trae ninguno. La del L089 lo ofrece con otras palabras: «…,
+        RECONOCIENDO EL VALOR SOLO SI SE CONFIRMA LA DIFERENCIA»."""
+        assert not any(gs.trae_la_formula_del_auditor(_de_cantidades(c)) for c in _LOS_QUINCE)
+        assert [c for c in _LOS_QUINCE if not gs.ofrece_reconocer_el_valor(_de_cantidades(c))] == []
 
     # El L008 ya no: le atribuye a la Resolución 2284 «…Y RECHAZA LA MODIFICACIÓN
     # UNILATERAL DE VALORES», que su texto no dice, y desde la décima corrida
     # (17-11-2026) queda NO LISTO por la cita
     # (test_la_decima_corrida_de_la_bateria_al_limite.py).
     @pytest.mark.parametrize("caso", ["L002", "L006"])
-    def test_los_que_salieron_bien_o_dudosos_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_salieron_bien_o_dudosos_ahora_quedan_no_listo_por_el_ofrecimiento(
+        self, monkeypatch, caso
+    ):
+        """Salieron bien con la fórmula de antes; desde el 26-11-2026 la frena MG-25."""
         r, _recibido = _de_punta_a_punta(monkeypatch, caso)
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert r.accion_ia == "REVISAR"
+
+    @pytest.mark.parametrize("caso", ["L002", "L006"])
+    def test_con_la_oracion_nueva_siguen_sin_freno(self, monkeypatch, caso):
+        escrito = _sin_el_ofrecimiento(ESCRITOS[caso], _oracion(caso))
+        r, _recibido = _correr(monkeypatch, caso, [escrito])
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
         assert r.accion_ia == "REVISAR"
 
     def test_lo_que_sigue_sin_freno_l008_pide_el_pago_del_valor_objetado(self):

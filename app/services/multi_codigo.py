@@ -630,6 +630,39 @@ def _apariciones(texto_glosa: str, codigos: list[str]) -> list[tuple[int, int, s
     return apariciones
 
 
+def renglones_de_la_glosa(texto_glosa: str, codigos: list[str]) -> list[tuple[str, str]]:
+    """Los renglones de una glosa de varios códigos, en orden: (código, pedazo).
+    `[]` si algún código no aparece en el texto.
+
+    30-11-2026 (HUS0000577180, SALUD MIA). Para leer las cifras de un renglón sin
+    mezclarlas con las de otro. Se corta como `tramo_del_codigo`:
+    - en la glosa importada del DGH, cada «CONCEPTO n» es un renglón, aunque la
+      observación repita el código;
+    - en las demás, cada aparición de un código manda hasta la siguiente de
+      cualquier código, y un código repetido da un renglón por cada vez que sale.
+
+    Lo de antes del primer código (el encabezado) va primero y con el código "":
+    sus cifras son de la factura entera, no de un renglón.
+    """
+    texto = texto_glosa or ""
+    if not texto or not codigos:
+        return []
+    lote = _bloques_del_lote(texto)
+    if lote is not None:
+        encabezado, bloques = lote
+        renglones = [(causal, bloque) for causal, _valor, bloque in bloques]
+    else:
+        apariciones = _apariciones(texto, list(codigos))
+        if not apariciones:
+            return []
+        encabezado = texto[: apariciones[0][0]].strip()
+        renglones = []
+        for i, (ini, _fin, codigo) in enumerate(apariciones):
+            limite = apariciones[i + 1][0] if i + 1 < len(apariciones) else len(texto)
+            renglones.append((codigo, texto[ini:limite].strip()))
+    return ([("", encabezado)] if encabezado else []) + renglones
+
+
 def tramo_del_codigo(texto_glosa: str, codigo: str, codigos: list[str]) -> str:
     """El pedazo de la glosa que le toca a `codigo`. "" si no se sabe con certeza.
 
@@ -811,8 +844,13 @@ async def _generar_seccion_codigo(
     con_regla_del_auditor: bool = False,
     fecha_hecho=None,
     correcciones: list[str] | None = None,
+    primer_dia_del_servicio=None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el del RIPS, el mismo del
+    código principal. Con él la sección no recibe para citar la cláusula que nombra
+    una norma que ya no regía (`glosa_ia_prompts.clausulas_que_se_pueden_citar`).
 
     `correcciones` (12-11-2026): la lista de «lo que el motor corrigió» del
     escrito. Aquí se le anotan las palabras mal escritas que se arreglaron en
@@ -994,6 +1032,7 @@ async def _generar_seccion_codigo(
         # La misma fecha del servicio del código principal: con ella, el mismo
         # contrato (o la misma nota de que no regía) en las dos secciones.
         fecha_hecho=fecha_hecho,
+        primer_dia_del_servicio=primer_dia_del_servicio,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -1053,7 +1092,7 @@ async def _generar_seccion_codigo(
     try:
         registrar_estadistica_qg(resultado)
     except Exception:
-        pass
+        pass  # adorno: la estadística del control de calidad es para el tablero; el dictamen sigue
 
     if resultado.estado == "RECHAZADO_PRE" or not (resultado.dictamen_final or "").strip():
         logger.warning(
@@ -1402,6 +1441,7 @@ async def generar_secciones_adicionales(
     fecha_del_anexo=None,
     fecha_limite=None,
     correcciones: list[str] | None = None,
+    primer_dia_del_servicio=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -1468,6 +1508,7 @@ async def generar_secciones_adicionales(
                 con_regla_del_auditor=con_regla_del_auditor,
                 fecha_hecho=fecha_hecho,
                 correcciones=correcciones,
+                primer_dia_del_servicio=primer_dia_del_servicio,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

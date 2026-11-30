@@ -125,7 +125,7 @@ def _fitz():
     try:
         fitz.TOOLS.mupdf_display_errors(False)
     except Exception:
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
     return fitz
 
 

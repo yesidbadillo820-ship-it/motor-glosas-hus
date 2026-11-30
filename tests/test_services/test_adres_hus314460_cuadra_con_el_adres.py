@@ -576,7 +576,9 @@ class TestLoQueYaEstabaCargado:
 
     def test_el_motor_lo_arregla_al_arrancar(self):
         """Los paquetes que ya están en la base se ponen al día solos."""
-        main = (RAIZ / "app" / "main.py").read_text(encoding="utf-8")
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        main = codigo_del_arranque()
         assert "recalcular_conteo(db)" in main
 
 

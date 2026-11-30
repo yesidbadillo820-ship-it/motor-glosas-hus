@@ -16,11 +16,22 @@
    logo de sinac» (los de static/sinac-logo.svg: cabeza azul cielo, cuerpo
    verde, ojos en el azul oscuro).
 
+   El dibujo cambió el 26-11-2026 (PN-83). Yesid, con la imagen de un personaje
+   de caricatura: «me gustaria que DAN fuera mas asi mas vomo amigable mas
+   tierno, claro que de cuerpo completo»; y, con el boceto: «me gusta DAN, hazlo
+   así». Sigue siendo el robot verde y azul; de la imagen se tomó el estilo, no
+   el personaje.
+
+   El dibujo cambió otra vez el 28-11-2026 (PN-88): azul noche, blanco y negro,
+   con los ojos ámbar. Yesid, con el boceto: «Seguimos con dan noche azul hojos
+   ámbar». Cambia los colores de PN-68; la forma y los estados siguen.
+
    Dónde vive (un solo archivo para las dos páginas):
    · en «Analizar», sentado sobre la caja de la glosa (modo «caja», en la
      página de siempre, static/index.html);
-   · en las demás pantallas, su carita en la barra de arriba (modo «barra», en
-     la página nueva, static/v2/v2-base.js), para no tapar avisos ni botones.
+   · en las demás pantallas, de cuerpo completo en la barra de arriba (modo
+     «barra», en la página nueva, static/v2/v2-base.js), para no tapar avisos
+     ni botones.
    Esconderlo en una página lo esconde en la otra (localStorage y el aviso
    «storage» del navegador); se trae de vuelta en «Mi cuenta».
 
@@ -43,43 +54,104 @@
   var PENSAR_HASTA = 3 * 60 * 1000;
   var RENOVAR_SALUDO = 10 * 60 * 1000;
 
-  // ── El dibujo (original; los colores del logo de SINAC) ──────────────
+  // ── El dibujo: DAN azul noche (28-11-2026, PN-88) ────────────────────
+  // Yesid, 28-11-2026, con el boceto azul noche delante: «Seguimos con dan noche
+  // azul hojos ámbar». Casco blanco con luz y sombra, visor negro con los ojos que
+  // brillan en ámbar, y el azul noche en los audífonos, el cuello, el corazón, la
+  // pantaloneta y las mangas. Cambia los colores de PN-68 (verde y azul del logo);
+  // la forma de cuerpo completo y los seis estados siguen como en PN-83. Los nombres
+  // de las piezas (gl-…) son los de antes: los estados, el gorro de Navidad y las
+  // animaciones de abajo no cambian.
+  var VISTA = '0 0 128 168';
+  var CORAZON = 'M0 -1.6 c-1.5 -3.2 -6.5 -2.7 -6.2 1 c.25 2.5 3.5 4.2 6.2 6.5 c2.7 -2.3 5.95 -4 6.2 -6.5 c.3 -3.7 -4.7 -4.2 -6.2 -1z';
+  var CHISPA = 'M0 -6 L1.6 -1.6 L6 0 L1.6 1.6 L0 6 L-1.6 1.6 L-6 0 L-1.6 -1.6Z';
+  // Un bracito: el borde, el brazo blanco, la manga azul y la mano.
+  function brazo(x1, y1, x2, y2) {
+    var mx = x1 + (x2 - x1) * 0.36;
+    var my = y1 + (y2 - y1) * 0.36;
+    var l = ' x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"';
+    return '<line class="gl-brazo-borde"' + l + '/><line class="gl-brazo"' + l + '/>' +
+      '<line class="gl-manga" x1="' + x1 + '" y1="' + y1 + '" x2="' + mx.toFixed(1) + '" y2="' + my.toFixed(1) + '"/>' +
+      '<circle class="gl-mano" cx="' + x2 + '" cy="' + y2 + '" r="6.4"/>';
+  }
   var SVG =
-    '<ellipse cx="40" cy="77" rx="17" ry="2.6" fill="#0f172a" opacity=".07"/>' +
+    '<defs>' +
+    '<radialGradient id="gl-casco" cx="36%" cy="26%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f1f4f9"/><stop offset="1" stop-color="#c9d3e1"/></radialGradient>' +
+    '<radialGradient id="gl-blanco" cx="38%" cy="28%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef2f7"/><stop offset="1" stop-color="#cdd6e2"/></radialGradient>' +
+    '<linearGradient id="gl-azul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24497f"/><stop offset="1" stop-color="#0c1d3a"/></linearGradient>' +
+    '<linearGradient id="gl-azul-lineal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24497f"/><stop offset="1" stop-color="#102448"/></linearGradient>' +
+    '<radialGradient id="gl-visor" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#26303f"/><stop offset=".7" stop-color="#0b0f17"/><stop offset="1" stop-color="#030508"/></radialGradient>' +
+    '<linearGradient id="gl-rojo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#a51c1c"/></linearGradient>' +
+    '<filter id="gl-brillo" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+    '<clipPath id="gl-torso"><rect x="40" y="101" width="48" height="49" rx="21"/></clipPath>' +
+    '</defs>' +
+    '<ellipse cx="64" cy="163.5" rx="28" ry="4.2" fill="#0b1426" opacity=".14"/>' +
     '<g class="gl-todo">' +
-    '<g class="gl-antena"><path d="M40 14.5 V8.5" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>' +
-    '<path class="gl-latido" d="M40 7.6 c-1.2-2.6-5.2-2.1-5 .8 c.2 2 2.8 3.4 5 5.2 c2.2-1.8 4.8-3.2 5-5.2 c.2-2.9-3.8-3.4-5-.8z" fill="#10b981"/></g>' +
-    '<rect x="8.5" y="28" width="7" height="13" rx="3.5" fill="#7dd3fc"/>' +
-    '<rect x="64.5" y="28" width="7" height="13" rx="3.5" fill="#7dd3fc"/>' +
-    '<rect x="13" y="14" width="54" height="41" rx="20" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2"/>' +
-    '<rect x="19.5" y="20" width="41" height="29" rx="14" fill="#ffffff"/>' +
+    // Los bracitos van detrás del cuerpo: cada estado muestra una postura (abajo,
+    // saludando, arriba, las manos juntas).
+    '<g class="gl-pose-abajo">' + brazo(45, 113, 33, 137) + brazo(83, 113, 95, 137) + '</g>' +
+    '<g class="gl-pose-saluda">' + brazo(45, 113, 33, 137) + '<g class="gl-mano-saluda">' + brazo(83, 111, 106, 90) + '</g></g>' +
+    '<g class="gl-pose-arriba">' + brazo(45, 111, 20, 90) + brazo(83, 111, 108, 90) + '</g>' +
+    '<g class="gl-pose-juntos">' + brazo(45, 113, 57, 136) + brazo(83, 113, 71, 136) + '</g>' +
+    // Piernas y zapatos (la suela azul).
+    '<g class="gl-pies"><rect x="49" y="144" width="11" height="10" rx="4" fill="#f1f4f8" stroke="#b4c0d1" stroke-width="1.2"/>' +
+    '<rect x="68" y="144" width="11" height="10" rx="4" fill="#f1f4f8" stroke="#b4c0d1" stroke-width="1.2"/>' +
+    '<ellipse cx="54" cy="157.6" rx="11.2" ry="6" fill="url(#gl-azul)"/><ellipse cx="54" cy="155.4" rx="10.4" ry="5.4" fill="url(#gl-blanco)"/>' +
+    '<ellipse cx="74" cy="157.6" rx="11.2" ry="6" fill="url(#gl-azul)"/><ellipse cx="74" cy="155.4" rx="10.4" ry="5.4" fill="url(#gl-blanco)"/></g>' +
+    // El cuerpo: blanco, con la pantaloneta azul, el cuello y el corazón que late.
+    '<g clip-path="url(#gl-torso)"><rect x="40" y="101" width="48" height="49" rx="21" fill="url(#gl-blanco)"/>' +
+    '<path d="M38 133 Q64 143 90 133 V152 H38Z" fill="url(#gl-azul)"/></g>' +
+    '<rect x="40" y="101" width="48" height="49" rx="21" fill="none" stroke="#b4c0d1" stroke-width="1.2"/>' +
+    '<ellipse cx="64" cy="103" rx="15" ry="4.6" fill="url(#gl-azul)"/>' +
+    '<circle cx="64" cy="119" r="6.4" fill="url(#gl-azul)"/>' +
+    '<g transform="translate(64 119.6) scale(.6)"><path class="gl-latido gl-corazon" d="' + CORAZON + '" fill="#ffffff"/></g>' +
+    // Los audífonos; la cabeza tapa la mitad de adentro.
+    '<rect x="4" y="50" width="15" height="32" rx="7.5" fill="url(#gl-azul)"/><rect x="7.5" y="56" width="4" height="18" rx="2" fill="#5b82bd" opacity=".55"/>' +
+    '<rect x="109" y="50" width="15" height="32" rx="7.5" fill="url(#gl-azul)"/><rect x="116.5" y="56" width="4" height="18" rx="2" fill="#5b82bd" opacity=".55"/>' +
+    // Las antenas (en diciembre las tapa el gorro).
+    '<g class="gl-antena"><path d="M46 27 L39 12" stroke="#8d9bb0" stroke-width="2.6" stroke-linecap="round"/><circle cx="38" cy="9.5" r="4.4" fill="url(#gl-azul)"/>' +
+    '<path d="M82 27 L89 12" stroke="#8d9bb0" stroke-width="2.6" stroke-linecap="round"/><circle cx="90" cy="9.5" r="4.4" fill="url(#gl-azul)"/></g>' +
+    // El casco y su brillo.
+    '<rect x="12" y="22" width="104" height="88" rx="44" fill="url(#gl-casco)"/>' +
+    '<rect x="12" y="22" width="104" height="88" rx="44" fill="none" stroke="#b4c0d1" stroke-width="1.2"/>' +
+    '<path d="M30 41 Q43 29 63 27.5" stroke="#ffffff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".95"/>' +
+    // El visor negro.
+    '<rect x="24" y="40" width="80" height="57" rx="27" fill="url(#gl-visor)" stroke="#060a12" stroke-width="1.4"/>' +
+    '<path d="M36 50 Q46 43.5 60 43.2" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".2"/>' +
+    '<circle cx="93" cy="55" r="1.7" fill="#ffffff" opacity=".25"/>' +
+    // La cara que brilla, en ámbar.
+    '<g filter="url(#gl-brillo)">' +
+    '<ellipse class="gl-luz gl-mejilla" cx="38.5" cy="82" rx="6" ry="3" opacity=".3"/><ellipse class="gl-luz gl-mejilla" cx="89.5" cy="82" rx="6" ry="3" opacity=".3"/>' +
     '<g class="gl-ojos">' +
-    '<g class="gl-abiertos"><g class="gl-pupilas">' +
-    '<ellipse cx="32" cy="33" rx="4.4" ry="5.2" fill="#1e3a8a"/><ellipse cx="48" cy="33" rx="4.4" ry="5.2" fill="#1e3a8a"/>' +
-    '<circle cx="33.7" cy="30.9" r="1.8" fill="#fff"/><circle cx="49.7" cy="30.9" r="1.8" fill="#fff"/>' +
-    '<circle cx="30.8" cy="35.2" r=".9" fill="#fff"/><circle cx="46.8" cy="35.2" r=".9" fill="#fff"/></g></g>' +
-    '<g class="gl-cerrados" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M28 34 q4 3 8 0"/><path d="M44 34 q4 3 8 0"/></g>' +
-    '<g class="gl-felices" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M28 35 q4 -4.5 8 0"/><path d="M44 35 q4 -4.5 8 0"/></g>' +
+    '<g class="gl-abiertos"><g class="gl-pupilas"><ellipse class="gl-luz" cx="48" cy="66" rx="6.2" ry="7.6"/><ellipse class="gl-luz" cx="80" cy="66" rx="6.2" ry="7.6"/>' +
+    '<circle cx="50.2" cy="62.6" r="1.8" fill="#ffffff"/><circle cx="82.2" cy="62.6" r="1.8" fill="#ffffff"/></g></g>' +
+    '<g class="gl-felices"><g class="gl-trazo" stroke-width="4.2"><path d="M41 71 L48 62 L55 71"/><path d="M73 71 L80 62 L87 71"/></g></g>' +
+    '<g class="gl-cerrados"><g class="gl-trazo" stroke-width="4.2"><path d="M40 66 Q48 73 56 66"/><path d="M72 66 Q80 73 88 66"/></g></g>' +
     '</g>' +
-    '<ellipse class="gl-mejilla" cx="25.5" cy="40.5" rx="3.8" ry="2.5" fill="#f9a8d4" opacity=".7"/>' +
-    '<ellipse class="gl-mejilla" cx="54.5" cy="40.5" rx="3.8" ry="2.5" fill="#f9a8d4" opacity=".7"/>' +
-    '<path class="gl-boca" d="M36.4 40.6 q3.6 3.4 7.2 0" stroke="#1e3a8a" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
-    '<ellipse class="gl-boca-o" cx="40" cy="42.2" rx="1.9" ry="2.2" fill="#1e3a8a"/>' +
-    '<path class="gl-gota" d="M58 22 q2.6 4.2 0 6 q-2.6 -1.8 0 -6Z" fill="#7dd3fc"/>' +
-    '<g class="gl-gorro"><path d="M20 19 Q33 -6 58 8 L55 15 Q38 6 22 22Z" fill="#dc2626"/>' +
-    '<path d="M17 21 Q38 9 60 13 L60 18.5 Q38 14 18 27Z" fill="#fff"/><circle cx="59.5" cy="7.5" r="4.5" fill="#fff"/></g>' +
-    '<rect x="29" y="68" width="9" height="5.5" rx="2.75" fill="#34d399"/>' +
-    '<rect x="42" y="68" width="9" height="5.5" rx="2.75" fill="#34d399"/>' +
-    '<rect x="25" y="53" width="30" height="17" rx="8.5" fill="#bbf7d0" stroke="#4ade80" stroke-width="1.6"/>' +
-    '<path d="M40 59.4 c-.9-1.9-3.9-1.6-3.7.6 c.15 1.5 2.1 2.5 3.7 3.9 c1.6-1.4 3.55-2.4 3.7-3.9 c.2-2.2-2.8-2.5-3.7-.6z" fill="#0ea5e9"/>' +
-    '<g class="gl-brazo-izq"><rect x="15.5" y="55" width="11.5" height="7.5" rx="3.75" fill="#34d399"/></g>' +
-    '<g class="gl-brazo-der"><rect x="53" y="55" width="11.5" height="7.5" rx="3.75" fill="#34d399"/></g>' +
+    '<g class="gl-cejas"><g class="gl-trazo" stroke-width="3"><path d="M40 57 L52 53"/><path d="M88 57 L76 53"/></g></g>' +
+    '<g class="gl-boca"><path class="gl-trazo" stroke-width="3.4" d="M57 81 Q64 87 71 81"/></g>' +
+    '<g class="gl-boca-abierta"><path class="gl-luz" d="M55 79 Q64 90 73 79 Z"/></g>' +
+    '<g class="gl-boca-grande"><path class="gl-luz" d="M53 78 Q64 93 75 78 Z"/></g>' +
+    '<g class="gl-boca-o"><circle class="gl-trazo" stroke-width="2.8" cx="67" cy="83" r="3.2"/></g>' +
+    '<g class="gl-boca-ondita"><path class="gl-trazo" stroke-width="2.8" d="M55 84 Q58 81 61 84 T67 84 T73 84"/></g>' +
+    '<g class="gl-boca-dormida"><ellipse class="gl-luz" cx="64" cy="84" rx="2.6" ry="1.8" opacity=".8"/></g>' +
+    '<g class="gl-estrellas"><g class="gl-luz"><path transform="translate(12 58)" d="' + CHISPA + '"/><path transform="translate(116 46) scale(.8)" d="' + CHISPA + '"/>' +
+    '<path transform="translate(22 30) scale(.6)" d="' + CHISPA + '"/></g></g>' +
     '</g>' +
-    '<g class="gl-puntos" fill="#10b981"><circle cx="62" cy="10" r="2.4"/><circle cx="69" cy="6" r="2.4"/><circle cx="76" cy="2" r="2.4"/></g>' +
-    '<g class="gl-zz" fill="#0ea5e9" font-family="system-ui, sans-serif" font-weight="700"><text x="62" y="12" font-size="12">z</text><text x="70" y="4" font-size="9">z</text></g>';
+    '<path class="gl-gota" d="M108 40 q4.2 6.8 0 10 q-4.2 -3.2 0 -10Z" fill="#7cc8f2"/>' +
+    '<g class="gl-ondas" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M115 87 q5 -3 4 -9"/><path d="M120 97 q6 -2 6.5 -9"/></g>' +
+    // En diciembre: el gorro de Navidad, en lugar de las antenas.
+    '<g class="gl-gorro"><path d="M22 48 Q32 6 94 8.5 Q86 24 104 46 Q64 28 22 48Z" fill="url(#gl-rojo)"/>' +
+    '<path d="M14 52 Q64 24 114 52 L113 63 Q64 36 15 63Z" fill="#ffffff" stroke="#dce3ec" stroke-width="1"/>' +
+    '<circle cx="95" cy="9.5" r="7" fill="#ffffff" stroke="#dce3ec" stroke-width="1"/></g>' +
+    '</g>' +
+    '<g class="gl-puntos"><circle cx="104" cy="30" r="3.3"/><circle cx="112" cy="22" r="3.3"/><circle cx="120" cy="14" r="3.3"/></g>' +
+    '<g class="gl-zz" font-family="system-ui, sans-serif" font-weight="800"><text x="103" y="35" font-size="17">z</text><text x="114" y="21" font-size="12">z</text></g>';
 
   var CSS =
-    '.gl{font-family:inherit}' +
+    // Los ojos ámbar (PN-88) y el azul de los detalles; en oscuro, el detalle va claro.
+    '.gl{font-family:inherit;--gl-ojo:#ffc46b;--gl-detalle:#1d3a66}' +
+    'body.dark .gl,body.dark-mode .gl{--gl-detalle:#8ee3ff}' +
     '.gl[hidden],.gl-globo[hidden]{display:none!important}' +
     '.gl-boton{border:none;background:none;padding:0;cursor:pointer;display:block;border-radius:16px}' +
     '.gl-boton:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}' +
@@ -90,33 +162,46 @@
     '.gl-caja.gl-al-lado{left:-92px;top:-2px}' +
     '.gl-caja .gl-boton svg{width:80px;height:80px}' +
     '.gl-barra{position:relative;display:inline-flex;align-items:center}' +
-    '.gl-barra .gl-boton svg{width:40px;height:34px}' +
-    '.gl-todo{transform-origin:40px 74px}' +
-    '.gl-brazo-der{transform-origin:55px 58px;transform-box:view-box}' +
-    '.gl-brazo-izq{transform-origin:25px 58px;transform-box:view-box}' +
-    '.gl-ojos{transform-origin:40px 33px;transform-box:view-box}' +
+    // 26-11-2026 (PN-83): en la barra, de cuerpo completo y del alto de la barra.
+    '.gl-barra .gl-boton svg{width:31px;height:40px}' +
+    '.gl-todo{transform-origin:64px 160px;transform-box:view-box}' +
+    '.gl-mano-saluda{transform-origin:83px 111px;transform-box:view-box}' +
+    '.gl-ojos{transform-origin:64px 66px;transform-box:view-box}' +
+    '.gl-brazo-borde{stroke:#b4c0d1;stroke-width:12.6;stroke-linecap:round}' +
+    '.gl-brazo{stroke:#f7f9fc;stroke-width:10;stroke-linecap:round}' +
+    '.gl-manga{stroke:url(#gl-azul-lineal);stroke-width:10.4;stroke-linecap:round}' +
+    '.gl-mano{fill:#ffffff;stroke:#b4c0d1;stroke-width:1.3}' +
+    '.gl .gl-luz{fill:var(--gl-ojo)}' +
+    '.gl .gl-trazo{stroke:var(--gl-ojo);fill:none;stroke-linecap:round;stroke-linejoin:round}' +
+    '.gl-puntos,.gl-zz{fill:var(--gl-detalle)}' +
+    '.gl-ondas{stroke:var(--gl-detalle)}' +
     '.gl-mejilla{transition:opacity .25s,transform .25s;transform-box:fill-box;transform-origin:center}' +
-    '.gl-boton:hover .gl-mejilla,.gl-boton:focus-visible .gl-mejilla{opacity:1;transform:scale(1.25)}' +
-    '.gl-gorro,.gl-cerrados,.gl-felices,.gl-boca-o,.gl-zz,.gl-puntos,.gl-gota{display:none}' +
+    '.gl-boton:hover .gl-mejilla,.gl-boton:focus-visible .gl-mejilla{opacity:.75;transform:scale(1.25)}' +
+    // Lo que no es del reposo va escondido; cada estado muestra lo suyo.
+    '.gl-gorro,.gl-cerrados,.gl-felices,.gl-cejas,.gl-boca-abierta,.gl-boca-grande,.gl-boca-o,.gl-boca-ondita,.gl-boca-dormida,' +
+    '.gl-zz,.gl-puntos,.gl-gota,.gl-ondas,.gl-estrellas,.gl-pose-saluda,.gl-pose-arriba,.gl-pose-juntos{display:none}' +
     'html[data-skin="navidad"] .gl-gorro{display:inline}' +
     'html[data-skin="navidad"] .gl-antena{display:none}' +
+    '.gl-saluda .gl-pose-abajo,.gl-celebra .gl-pose-abajo,.gl-preocupada .gl-pose-abajo{display:none}' +
+    '.gl-saluda .gl-pose-saluda,.gl-saluda .gl-ondas,.gl-celebra .gl-pose-arriba,.gl-celebra .gl-estrellas,' +
+    '.gl-preocupada .gl-pose-juntos,.gl-preocupada .gl-cejas{display:inline}' +
     '.gl-duerme .gl-abiertos,.gl-celebra .gl-abiertos{display:none}' +
     '.gl-duerme .gl-cerrados,.gl-celebra .gl-felices{display:inline}' +
-    '.gl-pensando .gl-boca,.gl-preocupada .gl-boca,.gl-duerme .gl-boca{display:none}' +
-    '.gl-pensando .gl-boca-o,.gl-preocupada .gl-boca-o,.gl-duerme .gl-zz,.gl-pensando .gl-puntos,.gl-preocupada .gl-gota{display:inline}' +
-    '.gl-pensando .gl-pupilas{transform:translateY(-1.6px)}' +
-    '.gl-duerme .gl-latido{opacity:.35}' +
+    '.gl-saluda .gl-boca,.gl-celebra .gl-boca,.gl-pensando .gl-boca,.gl-preocupada .gl-boca,.gl-duerme .gl-boca{display:none}' +
+    '.gl-saluda .gl-boca-abierta,.gl-celebra .gl-boca-grande,.gl-pensando .gl-boca-o,.gl-preocupada .gl-boca-ondita,.gl-duerme .gl-boca-dormida{display:inline}' +
+    '.gl-duerme .gl-zz,.gl-pensando .gl-puntos,.gl-preocupada .gl-gota{display:inline}' +
+    '.gl-pensando .gl-pupilas{transform:translate(2px,-4px)}' +
+    '.gl-duerme .gl-latido,.gl-duerme .gl-corazon{opacity:.4}' +
     '@media (prefers-reduced-motion:no-preference){' +
     '.gl-reposo .gl-todo{animation:gl-respirar 3.4s ease-in-out infinite}' +
     '.gl-ojos{animation:gl-parpadear 5s infinite}' +
     '.gl-duerme .gl-ojos,.gl-celebra .gl-ojos{animation:none}' +
     '.gl-latido{animation:gl-latir 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}' +
     '.gl-duerme .gl-latido{animation:none}' +
-    '.gl-saluda .gl-brazo-der{animation:gl-saludar .55s ease-in-out 4}' +
+    '.gl-saluda .gl-mano-saluda{animation:gl-saludar .55s ease-in-out 4}' +
     '.gl-saluda .gl-todo{animation:gl-ladear 2.2s ease-in-out 1}' +
     '.gl-celebra .gl-todo{animation:gl-saltar .6s ease-out 3}' +
-    '.gl-celebra .gl-brazo-izq{animation:gl-brazo-arriba .6s ease-out 3}' +
-    '.gl-celebra .gl-brazo-der{animation:gl-brazo-arriba-der .6s ease-out 3}' +
+    '.gl-celebra .gl-estrellas{animation:gl-brillar .6s ease-in-out 3}' +
     '.gl-pensando .gl-puntos circle{animation:gl-punto 1.2s infinite}' +
     '.gl-pensando .gl-puntos circle:nth-child(2){animation-delay:.2s}' +
     '.gl-pensando .gl-puntos circle:nth-child(3){animation-delay:.4s}' +
@@ -127,35 +212,37 @@
     '.gl-mimo{animation:gl-mimo 1.4s ease-out forwards}' +
     '}' +
     '@media (prefers-reduced-motion:reduce){.gl-mimo{display:none}}' +
-    '@keyframes gl-respirar{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}' +
+    // Las distancias van en las unidades del dibujo (168 de alto).
+    '@keyframes gl-respirar{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}' +
     '@keyframes gl-parpadear{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}' +
     '@keyframes gl-latir{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.18)}}' +
-    '@keyframes gl-saludar{0%,100%{transform:rotate(-150deg)}50%{transform:rotate(-115deg)}}' +
+    '@keyframes gl-saludar{0%,100%{transform:rotate(0)}50%{transform:rotate(-16deg)}}' +
     '@keyframes gl-ladear{0%,100%{transform:rotate(0)}30%,70%{transform:rotate(-5deg)}}' +
-    '@keyframes gl-saltar{0%,100%{transform:translateY(0)}45%{transform:translateY(-12px)}}' +
-    '@keyframes gl-brazo-arriba{0%,100%{transform:rotate(0)}45%{transform:rotate(130deg)}}' +
-    '@keyframes gl-brazo-arriba-der{0%,100%{transform:rotate(0)}45%{transform:rotate(-130deg)}}' +
+    '@keyframes gl-saltar{0%,100%{transform:translateY(0)}45%{transform:translateY(-24px)}}' +
+    '@keyframes gl-brillar{0%,100%{opacity:1}50%{opacity:.35}}' +
     '@keyframes gl-punto{0%,100%{opacity:.25}50%{opacity:1}}' +
-    '@keyframes gl-flotar{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(9px,-16px)}}' +
-    '@keyframes gl-resbalar{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(7px)}}' +
+    '@keyframes gl-flotar{0%{opacity:0;transform:translate(0,0)}30%{opacity:1}100%{opacity:0;transform:translate(16px,-28px)}}' +
+    '@keyframes gl-resbalar{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(12px)}}' +
     '@keyframes gl-mimo{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(var(--gl-dx),-46px) scale(1.15)}}' +
-    '.gl-mimo{position:absolute;pointer-events:none;font-size:16px;line-height:1;color:#10b981;z-index:7}' +
-    '.gl-mimo:nth-of-type(2n){color:#0ea5e9}' +
+    '.gl-mimo{position:absolute;pointer-events:none;font-size:16px;line-height:1;color:#f59e0b;z-index:7}' +
+    '.gl-mimo:nth-of-type(2n){color:#3b6fb6}' +
     // El globo
-    '.gl-globo{position:absolute;z-index:3100;width:min(340px,calc(100vw - 32px));background:#fff;color:#0f172a;border:1px solid #a7f3d0;' +
-    'border-radius:16px;padding:12px 14px;box-shadow:0 10px 28px rgba(5,150,105,.16);font-size:.9rem;text-align:left;line-height:1.45}' +
+    // El globo, en el azul noche de DAN (PN-88).
+    '.gl-globo{position:absolute;z-index:3100;width:min(340px,calc(100vw - 32px));background:#fff;color:#0f172a;border:1px solid #c7d4ea;' +
+    'border-radius:16px;padding:12px 14px;box-shadow:0 10px 28px rgba(19,41,75,.18);font-size:.9rem;text-align:left;line-height:1.45}' +
     '.gl-caja .gl-globo{left:94px;top:-26px}' +
     '.gl-barra .gl-globo{right:-6px;top:calc(100% + 10px)}' +
-    '.gl-globo::before{content:"";position:absolute;width:14px;height:14px;background:inherit;border:1px solid #a7f3d0;transform:rotate(45deg)}' +
+    '.gl-globo::before{content:"";position:absolute;width:14px;height:14px;background:inherit;border:1px solid #c7d4ea;transform:rotate(45deg)}' +
     '.gl-caja .gl-globo::before{left:-8px;top:40px;border-top:none;border-right:none}' +
     '.gl-barra .gl-globo::before{right:18px;top:-8px;border-bottom:none;border-right:none}' +
-    '.gl-quien{margin:0 0 4px;font-size:.76rem;font-weight:700;letter-spacing:.03em;color:#059669}' +
+    '.gl-quien{margin:0 0 4px;font-size:.76rem;font-weight:700;letter-spacing:.03em;color:#1d3a66}' +
     '.gl-texto{margin:0 0 8px}' +
     '.gl-acciones{display:flex;gap:8px;flex-wrap:wrap}' +
     '.gl-acciones button{font:inherit;font-size:.84rem;border-radius:999px;padding:5px 12px;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#0f172a}' +
-    '.gl-acciones .gl-ir{background:#047857;border-color:#047857;color:#fff}' +
-    'body.dark .gl-globo,body.dark-mode .gl-globo{background:#0f2a24;color:#e2e8f0;border-color:#065f46}' +
-    'body.dark .gl-globo::before,body.dark-mode .gl-globo::before{border-color:#065f46}' +
+    '.gl-acciones .gl-ir{background:#13294b;border-color:#13294b;color:#fff}' +
+    'body.dark .gl-globo,body.dark-mode .gl-globo{background:#0f1a2e;color:#e2e8f0;border-color:#24497f}' +
+    'body.dark .gl-quien,body.dark-mode .gl-quien{color:#ffc46b}' +
+    'body.dark .gl-globo::before,body.dark-mode .gl-globo::before{border-color:#24497f}' +
     'body.dark .gl-acciones button:not(.gl-ir),body.dark-mode .gl-acciones button:not(.gl-ir){background:#1e293b;color:#e2e8f0;border-color:#334155}' +
     '@media (max-width:760px){.gl-caja{display:none}}' +
     '@media print{.gl{display:none!important}}';
@@ -475,7 +562,7 @@
     caja.innerHTML =
       '<button type="button" class="gl-boton" aria-label="DAN, el robotcito del motor: tóquelo para ver lo de hoy" ' +
       'aria-expanded="false" aria-controls="' + idGlobo + '" title="DAN">' +
-      '<svg viewBox="' + (modo === 'barra' ? '6 -2 68 60' : '0 0 80 80') + '" aria-hidden="true" focusable="false">' + SVG + '</svg></button>' +
+      '<svg viewBox="' + VISTA + '" aria-hidden="true" focusable="false">' + SVG + '</svg></button>' +
       '<div class="gl-globo" id="' + idGlobo + '" role="status" aria-live="polite" hidden></div>';
     if (modo === 'caja' && getComputedStyle(donde).position === 'static') donde.style.position = 'relative';
     if (modo === 'barra') donde.insertBefore(caja, donde.firstChild);

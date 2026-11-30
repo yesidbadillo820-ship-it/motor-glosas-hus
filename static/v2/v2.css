@@ -837,6 +837,28 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
    por una flecha, del total radicado a lo que terminó en glosa,
    ratificación o devolución. */
 .rd { margin-bottom: 8px; }
+/* 25-11-2026 (FAMISANAR, P-160): cómo se manda el correo de la respuesta. */
+.rd-correo-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 0; }
+.rd-correo-datos dt { font-weight: 600; }
+.rd-correo-datos dd { margin: 0; word-break: break-word; }
+.rd-correo-texto { white-space: pre-wrap; margin: 0 0 6px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); border: 1px solid var(--border); font: inherit; }
+.rd-correo-aviso { color: var(--st-rojo, #b91c1c); }
+/* 26-11-2026 (P-160): el correo dentro de «Marcar radicada» de la Bandeja. */
+.fx-correo .rd-correo-texto { max-height: 220px; overflow: auto; }
+.fx-casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: calc(.9rem * var(--letra, 1)); }
+/* 26-11-2026 (P-258): el motor envía el correo desde el buzón del hospital. */
+.fx-envio-motor { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--st-verde-fondo, #dcfce7); border: 1px solid var(--st-verde-borde, #86efac); color: var(--text); }
+.fx-envio-motor p { margin: 0 0 6px; }
+.fx-envio-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+/* 27-11-2026: «Marcar radicada» por el canal de cada entidad. Las direcciones de la
+   ficha con su casilla, el canal cuando el motor no lo envía solo, y el robot. */
+.fx-para { display: flex; flex-direction: column; gap: 2px; }
+.fx-para .fx-casilla { margin: 2px 0; word-break: break-all; }
+.fx-canal { background: var(--bg-subtle); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--st-azul); border-radius: var(--r); padding: 8px 10px; margin: 0 0 10px; font-size: calc(.88rem * var(--letra, 1)); }
+.fx-robot-estado { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--r); background: var(--bg-subtle); min-height: 1.4em; font-size: calc(.88rem * var(--letra, 1)); }
+.fx-robot-estado:empty { display: none; }
+.fx-a-mano { margin: 10px 0; }
+.fx-a-mano summary { cursor: pointer; font-weight: 600; }
 .rd-avance { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: calc(.88rem * var(--letra, 1)); }
 .rd-camino { list-style: none; margin: 0; padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .rd-paso {

@@ -18,9 +18,9 @@ MUY BUENA RESPUESTA». Es la factura 6 de las 15 del 17-11, que vence el 30-11
 **La primera respuesta estaba mal.** Se entregó con RE9502 y abría con la
 extemporaneidad. Yesid la subió al motor, quitó a mano el punto de la
 extemporaneidad y recordó la regla: «PARA ASEGURADORAS NO APLICABA
-EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL». Quedó como MG-26, y el arreglo
+EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL». Quedó como MG-30, y el arreglo
 del motor está en
-`bitacora/2026-11-30_1507_aseguradoras-sin-extemporaneidad-mg-26-y-los-dias-habiles-de.md`.
+`bitacora/2026-11-30_1507_aseguradoras-sin-extemporaneidad-mg-30-y-los-dias-habiles-de.md`.
 
 En el motor salió «NO LISTO PARA RADICAR» por tres cosas:
 
@@ -72,4 +72,4 @@ arreglado en el mismo cambio.
 #### CHANGELOG
 
 Sin cambios de código en esta nota. El arreglo del motor está en la nota de
-MG-26.
+MG-30.

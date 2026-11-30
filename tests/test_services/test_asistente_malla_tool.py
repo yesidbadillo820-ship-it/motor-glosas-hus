@@ -48,13 +48,14 @@ class TestEjecucion:
         assert res["contrato"]["factor"] == pytest.approx(0.85)
 
     async def test_dia_sin_contrato_no_inventa(self):
-        """Julio 2026: el CSS009-2024 ya venció. La respuesta lo dice y
-        muestra qué contratos existen, para que la IA explique en vez de
-        citar uno muerto."""
+        """Septiembre 2026: el FPS23-050 de SUMIMEDICAL ya venció (el 31-07-2026).
+        La respuesta lo dice y muestra qué contratos existen, para que la IA
+        explique en vez de citar uno muerto. (Era el CSS009-2024 de COMPENSAR en
+        julio, que la malla del 18-11-2026 prorrogó hasta el 03-04-2027.)"""
         res = json.loads(
             await am.execute_tool_asistente(
                 "consultar_malla_contractual",
-                {"pagador": "COMPENSAR", "fecha": "2026-07-20"},
+                {"pagador": "SUMIMEDICAL", "fecha": "2026-09-15"},
                 db=None,
                 current_user=None,
             )
@@ -62,7 +63,7 @@ class TestEjecucion:
         assert res["hay_contrato"] is False
         assert res["contrato"] is None
         numeros = [c["numero"] for c in res["otros_contratos"]]
-        assert "CSS009-2024" in numeros
+        assert "FPS23-050" in numeros
 
     async def test_sin_pagador_da_el_panorama(self):
         res = json.loads(

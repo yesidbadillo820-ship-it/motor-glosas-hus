@@ -87,10 +87,14 @@ from _dinero import a_entero, a_texto  # noqa: E402
 from _topes_dgh import (  # noqa: E402
     aplicar_dobles,
     aviso_de_los_dobles,
+    aviso_del_tope,
     avisos_del_copago,
+    avisos_del_total,
+    completar_los_dobles,
     facturas_con_copago,
     leer_errores_al_grabar,
     leer_saldos,
+    topar_al_facturado,
     topar_y_completar,
 )
 
@@ -545,13 +549,28 @@ def _es_estancia(linea: LineaDgh) -> bool:
 # palabra «VALORACION». Eran 3 días de la INTERNACION y la CONSULTA DE URGENCIAS.
 _RENGLON_DE_CONSULTA = {"CONSULTA", "INTERCONSULTA", "VALORACION"}
 _RE_CODIGO_DE_GLOSA = re.compile(r"[A-Z]{2}(\d{2})\d{2}")
+# En la facturación, «incluido en la estancia» no glosa la estancia sino lo que
+# va incluido en ella (catálogo del Manual Único): la FA0102 glosa consultas y
+# la FA0105 cualquier servicio. Lote del 11-NOV: la FA0105 de la HUS0000579049
+# era una GLUCOMETRIA «incluida en control de constantes».
+_CLASE_POR_CODIGO: dict[str, str | None] = {"FA0102": "consulta", "FA0105": None}
+# El código del medicamento en el DGH: el CUM («211363-3») o el IUM, el código
+# largo de una cifra, una letra y 13 o 14 cifras («1P1061681002100», como el
+# «1O1044511000101 OXIGENO» de más arriba). Lote FAMISANAR_20_NOV (25-11-2026):
+# la HUS0000583234 tiene el POTASIO CLORURO con los dos códigos, y el del IUM no
+# contaba como medicamento; las dos glosas del de SICMAFARMA ($3.800 y $7.600)
+# se completaron en el del CUM, que ya estaba glosado entero.
 _RE_CUM = re.compile(r"\d+-\d+")
+_RE_IUM = re.compile(r"\d[A-Z]\d{13,14}")
 
 
 def clase_de_la_glosa(codigo_glosa: object) -> str | None:
     """La clase de servicio que dice el código de glosa, o None si no dice una
     que se sepa reconocer en el export (los demás grupos no se filtran)."""
-    m = _RE_CODIGO_DE_GLOSA.fullmatch(str(codigo_glosa or "").strip().upper())
+    codigo = str(codigo_glosa or "").strip().upper()
+    if codigo in _CLASE_POR_CODIGO:
+        return _CLASE_POR_CODIGO[codigo]
+    m = _RE_CODIGO_DE_GLOSA.fullmatch(codigo)
     if not m:
         return None
     return {"01": "estancia", "02": "consulta", "06": "dispositivo", "07": "medicamento"}.get(
@@ -571,8 +590,50 @@ def es_de_la_clase(linea: LineaDgh, clase: str | None) -> bool:
     if clase == "dispositivo":
         return codigo.startswith(("FMQ", "FMO", "OPF"))
     if clase == "medicamento":
-        return bool(linea.cod_med) and bool(_RE_CUM.fullmatch(codigo))
+        return bool(linea.cod_med) and bool(_RE_CUM.fullmatch(codigo) or _RE_IUM.fullmatch(codigo))
     return False
+
+
+def cruce_contra_la_clase(cruce: Cruce, codigo_glosa: object, lineas: list[LineaDgh]) -> str | None:
+    """Si el cruce es débil (BAJA) y su renglón no es de la clase que dice el
+    código de glosa, aunque la factura sí tiene renglones de esa clase, devuelve
+    esa clase: el renglón no vale y la objeción se completa con uno de su clase.
+
+    Lote FAMISANAR_20_NOV (25-11-2026): «SE OBJETA ESTANCIA DEL 22 OCT POR
+    INOPORTUNIDAD EN REALIZACION DE RMN», CL0101 por $438.400 en la
+    HUS0000581682, cruzó débil con el CATETER INTRAVENOSO 22 ($5.800) por el
+    «22» de la fecha. Era un día de la INTERNACION ($438.400 por día). Un cruce
+    ALTA o MEDIA no se toca: ahí el texto nombra el servicio (en el lote del
+    11-NOV, FAMISANAR glosó con TA0201 la SALA DE OBSERVACION, y así es).
+    """
+    if cruce.linea is None or cruce.confianza != "BAJA":
+        return None
+    clase = clase_de_la_glosa(codigo_glosa)
+    if clase is None or es_de_la_clase(cruce.linea, clase):
+        return None
+    if not any(es_de_la_clase(x, clase) for x in lineas):
+        return None
+    return clase
+
+
+def nota_del_cruce_descartado(linea: LineaDgh, clase: str, codigo_glosa: object) -> str:
+    """Lo que dice REVISAR del cruce débil que no valió por la clase."""
+    return (
+        f"el cruce débil daba «{linea.descripcion}» ({linea.codigo}), "
+        f"que no es de {clase} como dice la glosa {codigo_glosa}"
+    )
+
+
+def _anotar_descartados(
+    descartados: dict[int, str], trazas: list[dict] | None, indice_traza: dict[int, int]
+) -> None:
+    """Pone en la traza de cada renglón la nota del cruce que se descartó."""
+    for pos, nota in descartados.items():
+        i = indice_traza.get(pos, -1)
+        if trazas is not None and 0 <= i < len(trazas):
+            tz = trazas[i]
+            tz["motivos"] = f"{tz['motivos']}; {nota}" if tz["motivos"] else nota
+            tz["aviso"] = f"{tz['aviso']} ({nota})" if tz["aviso"] else nota
 
 
 def completar_con_la_factura(
@@ -657,11 +718,16 @@ def completar_con_la_factura(
     return elegido, por_que
 
 
+def _linea_de(codigo: object, lineas: list[LineaDgh]) -> LineaDgh | None:
+    """El renglón del DGH al que corresponde lo escrito (129A02 → 129A02H)."""
+    variantes = variantes_codigo(codigo) if codigo else set()
+    return next((x for x in lineas if variantes & x.codigos), None)
+
+
 def _codigo_del_dgh(codigo: object, lineas: list[LineaDgh]) -> str:
     """El código del renglón del DGH al que corresponde lo escrito (129A02 →
     129A02H), o lo escrito tal cual si no está en la factura."""
-    variantes = variantes_codigo(codigo) if codigo else set()
-    linea = next((x for x in lineas if variantes & x.codigos), None)
+    linea = _linea_de(codigo, lineas)
     return linea.codigo if linea is not None else str(codigo or "")
 
 
@@ -788,6 +854,9 @@ def construir_registros(
     registros: list[dict] = []
     por_completar: list[tuple[int, str, int]] = []
     indice_traza: dict[int, int] = {}
+    # El cruce débil que se descartó por la clase de la glosa, para decirlo en
+    # la traza: {posición del registro: nota}.
+    descartados: dict[int, str] = {}
     for n, r in enumerate(filas, start=2):
         if r is None:
             continue
@@ -825,6 +894,12 @@ def construir_registros(
                 valor_unitario=valor_unitario_del_texto(observacion),
                 cantidad=cantidad_del_texto(observacion),
             )
+            clase = cruce_contra_la_clase(cruce, codigo, servicios_dgh.get(crncxc, []))
+            if clase is not None and not _existe_en_la_factura(
+                cod_servicio, servicios_dgh.get(crncxc, [])
+            ):
+                descartados[len(registros)] = nota_del_cruce_descartado(cruce.linea, clase, codigo)
+                cruce = Cruce()
             cruces[cruce.confianza] += 1
             if cruce.linea is not None:
                 # Manda el código del hospital: es el que DGH reconoce.
@@ -893,6 +968,7 @@ def construir_registros(
     wb.close()
 
     completados = completar_vacios(registros, por_completar, servicios_dgh, trazas, indice_traza)
+    _anotar_descartados(descartados, trazas, indice_traza)
     if completados:
         logger.info(
             f"  Regla 3: {completados} objeciones sin servicio identificado se completaron "
@@ -962,11 +1038,16 @@ def ajustar_lo_que_dgh_no_deja(
     """Sobre los renglones recién armados (uno a uno con `trazas`):
 
     1. los dobles (DGH-19): el servicio glosado más veces de las que está
-       facturado queda una vez por línea, con la nota; lo que sale va a
-       `fuera`, para la hoja REVISAR;
+       facturado, con la misma glosa o con otra por el mismo valor, queda con
+       lo que cabe y la nota; lo que sale va a `fuera`, para la hoja REVISAR.
+       Lo de la glosa repetida con otro código se completa en otros servicios
+       de la factura (`completar_los_dobles`), después del copago;
     2. el copago: avisa las facturas con un saldo menor que lo facturado y,
        con el archivo de errores de DGH (`errores`), pone el tope y completa
-       lo que no cabe en otros suministros de la factura (P-241, OT-11).
+       lo que no cabe en otros suministros de la factura (P-241, OT-11);
+    3. el tope por lo facturado (DGH-09): lo que todavía pasa lo que el
+       servicio tiene facturado en el DGH baja a lo facturado, y lo bajado se
+       completa en otros servicios de la factura (FAMISANAR 23-NOV, 26-11-2026).
 
     CROTIPOBJ se vuelve a calcular por factura, porque lo completado puede
     traer otra clase de glosa. Lo que pasó va a `avisos`.
@@ -978,10 +1059,10 @@ def ajustar_lo_que_dgh_no_deja(
         )
     if avisos is None:
         avisos = []
-    salidas = aplicar_dobles(registros, trazas, servicios_dgh)
+    repetidos: list[tuple[dict, dict]] = []
+    salidas = aplicar_dobles(registros, trazas, servicios_dgh, repetidos)
     if fuera is not None:
         fuera.extend(salidas)
-    avisos.extend(aviso_de_los_dobles(salidas, ENTIDAD))
     saldos = leer_saldos(ruta_dgh) if ruta_dgh is not None else {}
     con_copago = facturas_con_copago((r["CRNCXC"] for r in registros), servicios_dgh, saldos)
     mensajes, otros = leer_errores_al_grabar(errores) if errores else ({}, {})
@@ -992,12 +1073,30 @@ def ajustar_lo_que_dgh_no_deja(
         if mensajes
         else []
     )
+    # Lo que todavía pasa lo facturado del servicio baja a lo facturado (DGH-09).
+    bajado, salen = topar_al_facturado(registros, trazas, servicios_dgh)
+    if fuera is not None:
+        fuera.extend(salen)
+    # Lo de la glosa repetida con otro código, y lo que bajó el tope, se
+    # completa en otros servicios de la factura, después del copago: «la glosa
+    # es por 19 y me da un archivo por 15» (Yesid, 25-11-2026).
+    tasas = {r.factura: r.tasa for r in resultados if r.tasa is not None}
+    completado, _ = completar_los_dobles(
+        registros, trazas, servicios_dgh, repetidos, ENTIDAD, tasas, con_copago
+    )
+    _, no_cabe = completar_los_dobles(
+        registros, trazas, servicios_dgh, bajado, ENTIDAD, tasas, con_copago
+    )
+    avisos.extend(aviso_de_los_dobles(salidas, ENTIDAD, completado))
+    avisos.extend(aviso_del_tope(bajado, ENTIDAD, no_cabe))
     documentos = {" ".join(str(r["CDCONSEC"]).split()) for r in registros}
+    del_total, otros = avisos_del_total(registros, otros, ENTIDAD)
     avisos.extend(
         avisos_del_copago(
             con_copago, resultados, documentos, mensajes, otros, ENTIDAD, bool(errores)
         )
     )
+    avisos.extend(del_total)
     grupos_por_factura: dict[str, set[str]] = defaultdict(set)
     for reg in registros:
         grupos_por_factura[reg["CRNCXC"]].add(str(reg["CRNCONOBJ"])[:2].upper())
@@ -1094,6 +1193,9 @@ def completar_objeciones_armadas(
     por_completar: list[tuple[int, str, int]] = []
     dejados: list[tuple[int, str, int]] = []
     indice_traza: dict[int, int] = {}
+    # El cruce débil que no valió por la clase de la glosa (como al armar).
+    descartados: dict[int, str] = {}
+    clase_descartada: dict[int, str] = {}
     venian = {pos for pos, reg in enumerate(registros) if reg["SLNSERPRO"] not in (None, "")}
     for pos, reg in enumerate(registros):
         if pos in venian:
@@ -1106,14 +1208,20 @@ def completar_objeciones_armadas(
         cod_hus = cod_texto
         if homologar and cod_texto:
             cod_hus, _ = homologar_cod_servicio(cod_texto, mapa_servicios)
+        de_la_factura = servicios_dgh.get(crncxc, [])
         cruce = resolver_servicio(
-            servicios_dgh.get(crncxc, []),
+            de_la_factura,
             codigo=cod_texto or cod_hus,
             descripcion=descripcion_del_texto(texto),
             valor=valor,
             valor_unitario=valor_unitario_del_texto(texto),
             cantidad=cantidad_del_texto(texto),
         )
+        clase = cruce_contra_la_clase(cruce, codigo, de_la_factura)
+        if clase is not None and not _existe_en_la_factura(cod_hus, de_la_factura):
+            descartados[pos] = nota_del_cruce_descartado(cruce.linea, clase, codigo)
+            clase_descartada[pos] = clase
+            cruce = Cruce()
         if trazas is not None:
             indice_traza[pos] = len(trazas)
             trazas.append(
@@ -1130,12 +1238,20 @@ def completar_objeciones_armadas(
             )
         if cruce.linea is not None:
             reg["SLNSERPRO"] = cruce.linea.codigo
-        elif pos in traian and _existe_en_la_factura(traian[pos], servicios_dgh.get(crncxc, [])):
+        elif (
+            pos in traian
+            and _existe_en_la_factura(traian[pos], de_la_factura)
+            and (
+                pos not in clase_descartada
+                or es_de_la_clase(_linea_de(traian[pos], de_la_factura), clase_descartada[pos])
+            )
+        ):
             # Con --recruzar, si el cruce no identifica el servicio, cambiar lo
             # que traía la celda por otro relleno sería cambiar una adivinanza
             # por otra: se queda lo que traía, si es de la factura y cabe, con
-            # la forma del código que usa el DGH (129A02 → 129A02H).
-            reg["SLNSERPRO"] = _codigo_del_dgh(traian[pos], servicios_dgh.get(crncxc, []))
+            # la forma del código que usa el DGH (129A02 → 129A02H). Si el cruce
+            # se descartó por la clase, solo si lo que traía es de esa clase.
+            reg["SLNSERPRO"] = _codigo_del_dgh(traian[pos], de_la_factura)
             dejados.append((pos, texto, valor))
         else:
             por_completar.append((pos, texto, valor))
@@ -1167,6 +1283,7 @@ def completar_objeciones_armadas(
             tz = trazas[indice_traza[pos]]
             cambio = f"CAMBIÓ: el archivo traía {antes} y ahora va {ahora}"
             tz["aviso"] = f"{cambio} — {tz['aviso']}" if tz["aviso"] else cambio
+        _anotar_descartados(descartados, trazas, indice_traza)
         trazas.extend(revisar_lo_que_venia(registros, venian, servicios_dgh))
         _avisar_doble_glosa(registros, servicios_dgh, trazas, indice_traza)
     return registros
@@ -1174,9 +1291,11 @@ def completar_objeciones_armadas(
 
 AVISO_DOBLE_GLOSA = (
     "LA ENTIDAD GLOSA DOS VECES EL MISMO SERVICIO ({causales}): suman {suma} y el "
-    "DGH tiene facturado {tope}. Cada causal cabe sola (DGH junta por código y "
-    "causal, como se vio con AXA el 19-10-2026), pero verificar_objeciones_dgh lo "
-    "marca. No se cambió el valor: si DGH lo rechaza, se ajusta (DGH-09)"
+    "DGH tiene facturado {tope}. DGH suma los códigos de un servicio y devuelve el "
+    "archivo («El TOTAL de conceptos objetados al servicio…», lote FAMISANAR del "
+    "20-NOV). Aquí no se quita ningún renglón (DGH-08): si es la misma glosa con otro "
+    "código, arme el lote otra vez desde el archivo de FAMISANAR, que deja una, con la "
+    "nota (DGH-19)"
 )
 
 
