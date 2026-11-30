@@ -4361,6 +4361,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
   `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`)*
+  - 30-11-2026 (HUS0000577180, CL0701; *lo aplicó Claude*, no es decisión nueva): el
+    freno no veía «ESE HUS ACEPTA GLOSA $ 12.940…», sin el artículo, que es como escribe
+    la médica en DGH. Pegada sin hacer «Aceptar parcial», quedaba LISTO con el PDF en
+    RE9901 y $ 0 aceptado. Ahora ve «ACEPTA GLOSA» con el artículo o sin él. Corre solo
+    en el análisis en defensa y en «Corregir a mano» sin valor aceptado: las actas de
+    conciliación no pasan por él. En los 29 papeles del juego dorado no marca ninguno
+    nuevo. Detalle: `bitacora/2026-11-30_1620_el-freno-mg-25-ve-acepta-glosa-sin-articulo.md`.
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
