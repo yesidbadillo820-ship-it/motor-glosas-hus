@@ -19,13 +19,50 @@ La entidad viene como «FIDEICOMISOS PATRIMONIOS AUTONOMOS FIDUCIARIA LA PREVISO
 PPL 2024», con el NIT 830053105, que es el de la ficha de FOMAG. Por su regla del 18-11
 (OT-13: «guiarse por el numero nit») se contesta con esa ficha.
 
+**Segundo caso real: la HUS0000568783 (SALUD TOTAL subsidiado, glosa del libro #9454).**
+«Analizar todos» dejó los 29 renglones LISTO, en 21 escritos. Al leerlos contra el
+archivo que mandó Salud Total (el Detalle de la notificación 1486 del 02-10), 7 estaban
+mal aunque el motor los diera por LISTO:
+- **CO0601, los 9 insumos ($ 109.500):** el escrito le daba la razón a la entidad. Decía
+  que los insumos «corresponden a elementos integrados en la tarifa integral de la
+  estancia», que es justo lo que alega Salud Total. Los frenos no lo vieron.
+- **CO0601, el paquete de cirugía ($ 125.800):** la entidad dice que está incluido en
+  los derechos de sala, y el escrito contestaba que «está cubierto».
+- **TA2301, Rx de tórax:** el motor tomó la tarifa ambulatoria del manual del HUS
+  (871121AMB, $ 62.200), y según el Detalle se cobraron 2 a $ 140.000.
+- **TA2301, TAC de abdomen:** el motor citó $ 3.274.700, y se cobró $ 1.337.500.
+- **TA2301, TAC de tórax, internación y toracostomía:** decían «manual de tarifas
+  propias del HUS» y cerraban pidiendo el pago «conforme al manual tarifario SOAT».
+
+Claude armó los 7 escritos de reemplazo. El ensayo de la herramienta dio los 7 LISTO, y
+Yesid los guarda con `--aplicar`. Los valores cobrados de los escritos salen del
+Detalle de Salud Total.
+
+**Lo que el motor tiene distinto de Salud Total en esa factura:** el Detalle trae 30
+renglones con valor, por $ 4.860.390. El libro y el motor tienen 29, por $ 4.821.440.
+Falta FLUOROSCOPIA COMO GUÍA PARA PROCEDIMIENTOS ($ 102.700, registro 625649907). Y los
+derechos de sala de pequeña cirugía, que la entidad objetó por $ 31.950, en el motor
+están por $ 95.700, con la observación de la fluoroscopia. Además, la pantalla dice que
+vence en 9 días y el libro de Cartera dice 30-11.
+
 #### PENDIENTE
 
 - HUS0000566818: «Marcar respondida». Después, el archivo único de Salud Total con la
-  HUS0000568783, cuando esa también esté LISTO.
-- HUS0000568783: «Analizar todos». Claude revisa los escritos con los soportes y arma
-  el archivo para la herramienta.
+  HUS0000568783.
+- HUS0000568783: guardar con `--aplicar` y «Marcar respondida». En el TXT de Salud Total
+  falta el renglón de la fluoroscopia: Yesid sube el TXT descargado y Claude le agrega
+  ese renglón con el mismo formato.
 - HUS0000577048 (PPL): «Analizar todos» y revisión, hoy.
+- Motor: el recuadro azul de tarifa sigue diciendo $ 62.200 (Rx) y $ 3.274.700 (TAC de
+  abdomen), porque la herramienta solo cambia el escrito. Por lo leído en el código, el
+  TXT lleva el escrito y no el recuadro. El PDF sí lo lleva.
+- Motor: el cruce con el manual del HUS escogió la línea ambulatoria (AMB) para un
+  paciente de urgencias, y en el TAC de abdomen una línea que no es la cobrada. Antes de
+  citar la tarifa del manual, debería compararla con lo cobrado en la factura o en el
+  Detalle de la entidad.
+- Motor: el texto fijo de tarifas cierra con «conforme al manual tarifario SOAT» aunque
+  arriba diga que se facturó con el manual propio del HUS. Y el freno no detecta un
+  escrito que le da la razón a la entidad (el de los insumos).
 - De antes: en el concepto 189 de la 566818, el recuadro «Servicio objetado» dice
   «código 1065», y 1065 es la cantidad de renglones del grupo, no un servicio. Y
   «Analizar todos» partió en 8 grupos lo que eran 3.
