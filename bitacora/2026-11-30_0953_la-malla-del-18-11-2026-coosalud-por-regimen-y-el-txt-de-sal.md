@@ -72,6 +72,22 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
   - la cuenta de COOSALUD con «COOSALUD CONTRIBUTIVO»;
   - el caso M300 (COMPENSAR): ya no es de un contrato vencido. Rige, y la cuenta, que
     favorece a la entidad en $ 572.100, la decide el auditor.
+- **La batería completa dio ROJO la primera vez (30-11):** 61 pruebas fallaron y 64
+  dieron error, en 27 archivos. Todas usaban como contrato terminado a NUEVA EPS,
+  COMPENSAR, COOSALUD subsidiado, SALUD MÍA o el PPL, que con la malla nueva siguen
+  vigentes. Se pasaron una por una, sin cambiar lo que prueban:
+  - el contrato terminado: SUMIMEDICAL (31-07-2026), la Policía general (el
+    068-5-200004-26 terminó el 15-08-2026 y el siguiente empezó el 13-11) o AURORA
+    (31-08-2026);
+  - las cuentas con el anexo del contributivo de COOSALUD van a «COOSALUD
+    CONTRIBUTIVO»;
+  - NUEVA EPS ya da su SOAT −20 % claro el 15-09-2026, y el PPL deja de darlo: su
+    contrato y su otrosí se cruzan en 2026, como los dos de COOSALUD;
+  - la batería «al límite» de la IA (`tools/bateria_ia_casos_5.json`) se volvió a
+    generar. Sus casos de borde de contrato usaban NUEVA EPS, COMPENSAR y SALUD MÍA,
+    que ahora terminan en 2027: habrían salido servicios de 2027. Ahora el borde es
+    el último que ya pasó, y solo cuentan los contratos del mismo pagador (la
+    Policía de oncología no es la Policía general).
 
 **Salud Total, lo que se le dijo a Yesid para hoy y lo que sigue:**
 - Para hoy, con lo que ya existe: la pantalla de Salud Total, «Extemporánea, o de
@@ -139,5 +155,22 @@ de la Policía. Dijo «tener presente esta informacion». El motor tenía la mal
     `test_lo_que_mostro_la_tanda_3.py`, `test_los_datos_que_faltan_no_son_no_listo.py`,
     `test_bateria_9c39ebc3_revision_textos.py`, `test_bateria_9c39ebc3_avisos.py`,
     `test_sin_fecha_no_se_afirma_el_contrato.py`, `test_verificacion_contractual.py` y
-    `test_ronda28_auditoria.py`.
+    `test_ronda28_auditoria.py`;
+  - después de la primera batería, otros 27: los dos de «sin fecha»
+    (`…_revision.py` y `…_la_ia_no_recibe_contrato_ni_tarifa.py`), los cuatro de la
+    batería 9c39ebc3 (`contrato`, `bloque1`, `prompt_datos`, `bancota`),
+    `test_api/test_revision_g_cifra.py`, `test_api/test_revision_j_soat_pct.py`,
+    `test_api/test_malla.py`, `test_api/test_la_aceptacion_ta_no_cita_un_contrato_que_no_rige.py`,
+    `test_lo_que_mostro_la_repeticion_del_07_10.py`, `test_lo_que_mostro_la_tanda_2_completa.py`,
+    `test_la_tarifa_por_debajo_la_escribe_el_motor.py`,
+    `test_coincide_exactamente_solo_con_valor_fijo.py`, `test_la_revision_del_no_listo.py`,
+    `test_ficha_vencida_manda_sobre_la_ia.py`, `test_lo_que_mostraron_las_pruebas_a_mano.py`,
+    `test_la_plantilla_que_el_freno_bloquearia.py`, `test_la_marca_sin_fecha_no_llega_al_dgh.py`,
+    `test_la_fecha_del_servicio_sale_del_rips.py`, `test_el_escrito_no_niega_el_contrato.py`,
+    `test_el_anexo_de_coosalud.py`, `test_contrato_confirmado_en_el_dictamen.py`,
+    `test_asistente_malla_tool.py` y `test_tools/test_bateria_ia_limite.py`.
+- `tools/generar_bateria_ia_limite.py`: el borde «fin» es el último que ya pasó a la
+  fecha de la malla, y solo con los contratos del mismo pagador; FILOS y
+  RADICADA_DESPUES sin NUEVA EPS, COMPENSAR ni SALUD MÍA. `tools/bateria_ia_casos_5.json`
+  vuelto a generar.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-13 (entró la malla del 18-11) y P-272.

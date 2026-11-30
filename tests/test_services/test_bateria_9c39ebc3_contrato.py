@@ -30,6 +30,12 @@ como queda en el PC al subir el PDF del contrato.
 
 4. La pantalla y el lote (`plantillas_gold.obtener_few_shot`) no tenían el freno
    del contrato: a FAMISANAR le servían la TA-G01 («EN AUSENCIA DE CONTRATO»).
+
+30-11-2026, la malla del 18-11-2026: prorrogó el contrato de NUEVA EPS hasta el
+31-03-2027, así que ya no sirve de ejemplo del contrato terminado. Ese papel lo hace
+SUMIMEDICAL (FPS23-050, terminó el 31-07-2026). Y la Policía de oncología tiene un
+contrato nuevo (068-5-200171-26, del 09-09 al 15-11-2026): sin la fecha, la premisa
+nombra ese, que sigue sin ser el general.
 """
 
 from __future__ import annotations
@@ -94,6 +100,7 @@ CLAUSULAS_ENRIQUECIDAS = "[CLÁUSULAS DEL CONTRATO PARA CITAR LITERALMENTE]"
 # El contrato como queda en la base del PC al subir su PDF (números de la malla).
 _CONTRATOS_DEL_PC = {
     "NUEVA EPS": "02-01-06-00077-2017",
+    "SUMIMEDICAL": "FPS23-050",
     "DISPENSARIO MEDICO": "440-DIGSA/DMBUG-2025",
     "FAMISANAR EPS": "S-13-1-03-1-04958",
     "FOMAG": "12076-359-2025",
@@ -178,11 +185,12 @@ class TestElContextoContractualSigueAlBloque1:
         assert "02-01-06-00077-2017" not in p
 
     def test_n16_tarifa_con_el_contrato_vencido(self, base_del_pc):
-        """N16: el BLOQUE 1 dice que el contrato terminó el 31/03/2026; el
-        enriquecido decía «CONTRATO VIGENTE», y la cláusula del contrato vencido
-        iba con «CITA UNA O DOS»."""
-        p = _prompt(N16, "TA0201", "NUEVA EPS")
-        assert "su plazo terminó el 31/03/2026" in _bloque_1(p)
+        """N16: el BLOQUE 1 dice que el contrato terminó; el enriquecido decía
+        «CONTRATO VIGENTE», y la cláusula del contrato vencido iba con «CITA UNA O
+        DOS». (Era NUEVA EPS, que terminaba el 31/03/2026; desde la malla del 18-11
+        es SUMIMEDICAL, que terminó el 31/07/2026.)"""
+        p = _prompt(N16, "TA0201", "SUMIMEDICAL")
+        assert "su plazo terminó el 31/07/2026" in _bloque_1(p)
         assert CONTRATO_VIGENTE not in p
         assert USO_DEL_NUMERO not in p
         assert CLAUSULAS_LEGADAS not in p
@@ -202,12 +210,12 @@ class TestElContextoContractualSigueAlBloque1:
     def test_sin_fecha_y_con_el_contrato_de_hoy_vencido(self, base_del_pc):
         """Decisión del 09-10: sin la fecha del servicio la IA no recibe contrato
         ni tarifa para afirmarlos. Tampoco por el contexto enriquecido."""
-        p = _prompt(N16, "TA0201", "NUEVA EPS", fecha=None)
+        p = _prompt(N16, "TA0201", "SUMIMEDICAL", fecha=None)
         # 19-11-2026: el aviso de la fecha, sin la marca (la IA la copiaba).
         assert "⚠ FALTA LA FECHA DEL SERVICIO" in _bloque_1(p)
         assert NO_AFIRMAR_SIN_FECHA not in p
         assert CONTRATO_VIGENTE not in p
-        assert "02-01-06-00077-2017" not in p
+        assert "FPS23-050" not in p
         assert CLAUSULAS_LEGADAS not in p
 
     def test_n12_autorizacion_con_contrato_vigente_sin_el_numero(self, base_del_pc):
@@ -398,7 +406,7 @@ def _secciones(monkeypatch, fecha_radicacion: str | None) -> list[tuple[str, str
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
     data = GlosaInput(
-        eps="NUEVA EPS",
+        eps="SUMIMEDICAL",
         etapa="RESPUESTA A GLOSA",
         tabla_excel=GLOSA_DOS_CAUSALES,
         valor_aceptado="0",
@@ -411,15 +419,16 @@ def _secciones(monkeypatch, fecha_radicacion: str | None) -> list[tuple[str, str
 
 class TestLaSeccionAdicionalConLaFecha:
     def test_la_seccion_ta_recibe_la_fecha_del_principal(self, monkeypatch):
-        """NUEVA EPS, servicio del 15-09-2026. Sin la fecha, la sección TA0201 se
-        armaba con la de hoy y decía «FALTA LA FECHA DEL SERVICIO»."""
+        """Servicio del 15-09-2026, con el contrato terminado (SUMIMEDICAL desde la
+        malla del 18-11; antes NUEVA EPS). Sin la fecha, la sección TA0201 se armaba
+        con la de hoy y decía «FALTA LA FECHA DEL SERVICIO»."""
         secciones = _secciones(monkeypatch, DIA_DE_LA_BATERIA.isoformat())
         assert secciones, "la causal adicional no generó su sección"
         _system, user = secciones[0]
         assert "TA0201" in user
         assert NO_AFIRMAR_SIN_FECHA not in _bloque_1(user)
         assert "FALTA LA FECHA DEL SERVICIO" not in user
-        assert "su plazo terminó el 31/03/2026" in _bloque_1(user)
+        assert "su plazo terminó el 31/07/2026" in _bloque_1(user)
 
     def test_control_sin_fecha_sigue_sin_afirmar(self, monkeypatch):
         secciones = _secciones(monkeypatch, None)
@@ -436,6 +445,9 @@ class TestLaSeccionAdicionalConLaFecha:
 
 ONCOLOGIA = "068-5-200006-26"  # 04-03-2026 al 31-07-2026
 GENERAL = "068-5-200004-26"  # 21-02-2026 al 15-08-2026
+# La malla del 18-11-2026: el de oncología que siguió y el general nuevo.
+ONCOLOGIA_NUEVO = "068-5-200171-26"  # 09-09-2026 al 15-11-2026
+GENERAL_NUEVO = "068-5-200226-26"  # 13-11-2026 al 31-03-2027
 
 
 class TestLaPremisaDelPagadorMasEspecifico:
@@ -447,19 +459,23 @@ class TestLaPremisaDelPagadorMasEspecifico:
         ],
     )
     @pytest.mark.parametrize(
-        "fecha, fecha_escrita",
+        "fecha, fecha_escrita, oncologia",
         [
-            (dt.date(2026, 8, 20), "31/07/2026"),  # los dos ya terminaron
-            (dt.date(2026, 1, 15), "04/03/2026"),  # ninguno había empezado
-            (None, None),
+            (dt.date(2026, 8, 20), "31/07/2026", ONCOLOGIA),  # los dos ya terminaron
+            (dt.date(2026, 1, 15), "04/03/2026", ONCOLOGIA),  # ninguno había empezado
+            # Sin la fecha, el de oncología más nuevo (desde la malla del 18-11-2026).
+            (None, None, ONCOLOGIA_NUEVO),
         ],
     )
-    def test_oncologia_no_recibe_el_contrato_general(self, pagador, fecha, fecha_escrita):
+    def test_oncologia_no_recibe_el_contrato_general(
+        self, pagador, fecha, fecha_escrita, oncologia
+    ):
         from app.services.malla_contractual import premisa_contractual
 
         premisa = premisa_contractual(pagador, fecha)
-        assert ONCOLOGIA in premisa
+        assert oncologia in premisa
         assert GENERAL not in premisa
+        assert GENERAL_NUEVO not in premisa
         if fecha_escrita:
             assert fecha_escrita in premisa
 

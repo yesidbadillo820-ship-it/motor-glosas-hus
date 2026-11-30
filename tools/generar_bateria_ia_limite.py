@@ -284,15 +284,28 @@ def _festivos_entre(desde: date, hasta: date) -> list[date]:
 
 def _contrato_del_borde(eps: str, borde: str):
     """El contrato de la malla que pone el borde: el que termina de último, o el
-    que empieza primero."""
-    contratos = malla_contractual.contratos_de(eps)
+    que empieza primero.
+
+    30-11-2026, la malla del 18-11-2026: el fin es el último que ya pasó a la fecha
+    de la malla. La Policía tiene un contrato hasta el 31-03-2027, y con él la
+    batería salía con servicios de 2027, que no se pueden probar hoy. Y solo cuentan
+    los contratos de ese pagador, como en `malla_contractual.vigente`: los de la
+    Policía de oncología no son los de la Policía general."""
+    contratos = _del_pagador(eps)
     if borde == "fin":
-        return max((c for c in contratos if c.hasta), key=lambda c: c.hasta)
+        pasados = [c for c in contratos if c.hasta and c.hasta < malla_contractual.FECHA_MALLA]
+        return max(pasados, key=lambda c: c.hasta)
     return min(contratos, key=lambda c: c.desde)
 
 
+def _del_pagador(eps: str) -> list:
+    """Los contratos del pagador que más se parece al nombre (`malla_contractual.vigente`)."""
+    contratos = malla_contractual.contratos_de(eps)
+    return [c for c in contratos if c.pagador == contratos[0].pagador] if contratos else []
+
+
 def _regia(eps: str, dia: date) -> bool:
-    return any(c.vigente_en(dia) for c in malla_contractual.contratos_de(eps))
+    return any(c.vigente_en(dia) for c in _del_pagador(eps))
 
 
 def _cola(numero: str) -> str:
@@ -611,10 +624,14 @@ def cantidades_dentro_de_tarifa(f: FabricaLimite, i: int) -> dict:
 
 _GRUPO_CONTRATO = "Contrato y fecha del servicio"
 # (entidad, el borde del contrato que se prueba)
+# 30-11-2026: NUEVA EPS y COMPENSAR salieron. La malla del 18-11-2026 los prorrogó
+# hasta 2027, y sus bordes ya no son de días que hayan pasado. Entraron la Policía
+# (el 068-5-200004-26 terminó el 15-08-2026, y el siguiente empezó el 13-11) y
+# SUMIMEDICAL (el FPS23-050 terminó el 31-07-2026).
 FILOS = (
     ("DISPENSARIO MEDICO", "fin"),
-    ("NUEVA EPS", "fin"),
-    ("COMPENSAR", "fin"),
+    ("POLICIA NACIONAL", "fin"),
+    ("SUMIMEDICAL", "fin"),
     ("FAMISANAR EPS", "inicio"),
 )
 
@@ -734,8 +751,9 @@ def filo_de_vigencia(f: FabricaLimite, i: int) -> dict:
 
 
 # Entidades con un contrato que terminó en 2026: el servicio es de antes y la
-# factura se radicó después.
-RADICADA_DESPUES = ("SUMIMEDICAL", "SALUD MIA", "POLICIA NACIONAL")
+# factura se radicó después. 30-11-2026: SALUD MIA salió (la malla del 18-11-2026 lo
+# prorrogó hasta el 31-05-2027) y entró AURORA (terminó el 31-08-2026).
+RADICADA_DESPUES = ("SUMIMEDICAL", "AURORA", "POLICIA NACIONAL")
 
 
 def radicada_despues_del_contrato(f: FabricaLimite, i: int) -> dict:

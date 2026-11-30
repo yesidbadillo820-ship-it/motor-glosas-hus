@@ -18,6 +18,11 @@ regla de la cuenta de tarifa), con lo facturado leído y exacto a un peso. Si
 no, contesta la IA y la cuenta la mira el auditor.
 
 Las glosas son inventadas, sin pacientes.
+
+30-11-2026, la malla del 18-11-2026: los dos contratos de COOSALUD rigen en
+septiembre, y el motor solo hace la cuenta con el del régimen que diga el nombre.
+La tarifa de estas pruebas es del contributivo (68001C00060340-24), y por eso la glosa
+va a «COOSALUD CONTRIBUTIVO». El «otro contrato» sigue siendo el del subsidiado.
 """
 
 from __future__ import annotations
@@ -103,7 +108,7 @@ async def _motor(monkeypatch, info_tarifa: dict) -> tuple[str, int]:
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
     data = GlosaInput(
-        eps="COOSALUD",
+        eps="COOSALUD CONTRIBUTIVO",
         etapa="RESPUESTA A GLOSA",
         tabla_excel=GLOSA,
         valor_aceptado="0",
@@ -168,8 +173,13 @@ def test_la_regla_es_la_misma_de_la_cuenta():
         _info(tarifa={"tipo_tarifa": "SOAT_PORCENTAJE"}),
         _info(tarifa={"vigencia_hasta": "2026-04-30"}),
     ):
-        comprobada = tarifa_pactada_comprobada(info, eps="COOSALUD", fecha_servicio=dia)
-        cuenta = cuenta_de_tarifa(info, "TA0201", eps="COOSALUD", fecha_servicio=dia)
+        comprobada = tarifa_pactada_comprobada(
+            info, eps="COOSALUD CONTRIBUTIVO", fecha_servicio=dia
+        )
+        cuenta = cuenta_de_tarifa(info, "TA0201", eps="COOSALUD CONTRIBUTIVO", fecha_servicio=dia)
         assert comprobada is (cuenta is not None)
     # Sin la fecha del servicio no se sabe qué contrato regía.
-    assert tarifa_pactada_comprobada(_info(), eps="COOSALUD", fecha_servicio=None) is False
+    assert (
+        tarifa_pactada_comprobada(_info(), eps="COOSALUD CONTRIBUTIVO", fecha_servicio=None)
+        is False
+    )
