@@ -276,6 +276,42 @@ def _filas_del_detalle(
     ], None
 
 
+def _con_su_cierre(
+    story: list, cierre: list, ancho: float, alto: float, titulos: tuple[str, ...] = ()
+) -> None:
+    """Pone `cierre` al final de `story` sin que quede solo en una hoja.
+
+    POR QUÉ (28-11-2026). El PDF de FAMISANAR HUS0000576192 que se envió el 27-11 tenía
+    seis hojas casi en blanco, con solo el renglón de los correos. Se midió con 60
+    escritos de largo distinto: 12 terminaban en una hoja sin nada del escrito, con
+    solo los correos o con la firma y los correos.
+
+    El cierre va junto, y con lo último de arriba: la última sección entera con su
+    título (un `Paragraph` con un estilo de `titulos`) si cabe en un tercio de hoja, o
+    los últimos bloques de ella que quepan. Así la última hoja trae algo del escrito, la
+    firma queda con lo que firma y el título no se queda solo al pie de la hoja de
+    antes. Un bloque más largo que un tercio de hoja no se arrastra, porque dejaría ese
+    hueco atrás; partirlo tampoco, porque el renglón partido se estira y queda un
+    espacio de más en medio del párrafo (se probó). En ese caso, que es el del escrito
+    largo sin fundamento ni soportes después, la firma y los correos van juntos: el
+    renglón de los correos nunca queda solo.
+    """
+    from reportlab.platypus import KeepTogether
+
+    cola: list = []
+    alto_cola = 0.0
+    while story:
+        _, alto_bloque = story[-1].wrap(ancho, alto)
+        if alto_cola + alto_bloque > alto / 3:
+            break
+        bloque = story.pop()
+        cola.insert(0, bloque)
+        alto_cola += alto_bloque
+        if getattr(getattr(bloque, "style", None), "name", None) in titulos:
+            break  # la sección con su título: lo de más arriba se queda
+    story.append(KeepTogether(cola + list(cierre)))
+
+
 def generar_pdf_dictamen(glosa) -> bytes:
     """Genera el PDF radicable de la respuesta de UNA glosa.
 
@@ -579,7 +615,6 @@ def generar_pdf_dictamen(glosa) -> bytes:
         story.append(t_sop)
 
     # ── Espacio de firma y sello ────────────────────────────────────
-    story.append(Spacer(1, 34))
     t_firma = Table(
         [
             ["", ""],
@@ -601,26 +636,27 @@ def generar_pdf_dictamen(glosa) -> bytes:
             ]
         )
     )
-    story.append(t_firma)
-
     # ── Pie ─────────────────────────────────────────────────────────
     # 24-11-2026 — sin «Generado por IA… verificar antes de radicar» ni
     # «Glosa interna #… Documento generado el…»: son para el gestor, y el papel
     # es de la entidad (`_contenido_del_papel`). El consecutivo va en la ficha.
-    story.append(Spacer(1, 16))
-    story.append(linea)
-    story.append(Spacer(1, 5))
     # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
     # Único campo que el papel del navegador traía y este no. Se comparó campo
     # por campo contra los 22 escritos reales que el motor ya había producido,
     # y salió éste: sin los correos, la entidad no sabe a dónde responder la
     # glosa ni a dónde mandar el soporte que falte.
-    story.append(
-        Paragraph(
-            "Cualquier información sobre esta respuesta a los correos "
-            "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
-            st_pie,
-        )
+    correos = Paragraph(
+        "Cualquier información sobre esta respuesta a los correos "
+        "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+        st_pie,
+    )
+    # 28-11-2026: la firma y los correos no quedan solos en la última hoja.
+    _con_su_cierre(
+        story,
+        [Spacer(1, 34), t_firma, Spacer(1, 16), linea, Spacer(1, 5), correos],
+        doc.width,
+        doc.height,
+        titulos=(st_seccion.name,),
     )
 
     doc.build(story)
@@ -703,7 +739,14 @@ def _portada_del_consolidado(
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import (
+        CondPageBreak,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
 
     NAVY = HexColor("#0b3d91")
     INK = HexColor("#0b1220")
@@ -882,7 +925,7 @@ def _portada_del_consolidado(
     ]
     story.append(Spacer(1, 14))
     if len(incluidos) <= LIMITE_DEL_INDICE:
-        story.append(Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h))
+        titulo = Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h)
         filas = [["#", "Código", "Objetado", "Aceptado", "No aceptado", "Respuesta", "Consecutivo"]]
         for i, g in enumerate(incluidos, 1):
             objetado = float(getattr(g, "valor_objetado", 0) or 0)
@@ -905,7 +948,7 @@ def _portada_del_consolidado(
             "normativo y los soportes aportados."
         )
     else:
-        story.append(Paragraph("RESUMEN POR CÓDIGO DE GLOSA", st_h))
+        titulo = Paragraph("RESUMEN POR CÓDIGO DE GLOSA", st_h)
         filas = [["Código", "Renglones", "Objetado", "Aceptado", "No aceptado", "Respuesta"]]
         for codigo, grupo in _por_codigo(incluidos):
             objetado = sum(float(getattr(g, "valor_objetado", 0) or 0) for g in grupo)
@@ -950,20 +993,36 @@ def _portada_del_consolidado(
                 ("RIGHTPADDING", (0, 0), (-1, -1), 4),
                 ("TOPPADDING", (0, 0), (-1, -1), 3),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                # 28-11-2026: si la tabla se parte, el TOTAL no pasa solo a la otra
+                # hoja: van con él los dos últimos renglones.
+                ("NOSPLIT", (0, -3), (-1, -1)),
                 *estilo_extra,
             ]
         )
     )
-    story.append(ti)
-    story.append(Spacer(1, 14))
-    story.append(
-        Paragraph(
-            # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
-            # radicar», que es para el gestor (`_contenido_del_papel`).
-            f"{nota} Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
-            st_b,
-        )
+    # 28-11-2026 (FAMISANAR HUS0000576192, 26 y 27-11): la nota con los correos iba
+    # debajo de la tabla, y cuando la tabla llegaba al final de la hoja, la nota se
+    # pasaba sola a una segunda hoja. Va arriba de la tabla: así la carátula termina en
+    # la tabla, que se parte por renglones y con su encabezado.
+    nota_p = Paragraph(
+        # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
+        # radicar», que es para el gestor (`_contenido_del_papel`).
+        f"{nota} Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+        st_b,
     )
+    # El título y la nota no se quedan solos al pie de la hoja: si con ellos no caben
+    # el encabezado de la tabla y sus tres primeros renglones, empiezan en la siguiente.
+    ti.wrap(doc.width, doc.height)
+    alto_del_comienzo = (
+        st_h.spaceBefore
+        + titulo.wrap(doc.width, doc.height)[1]
+        + st_h.spaceAfter
+        + nota_p.wrap(doc.width, doc.height)[1]
+        + 6
+        + sum(ti._rowHeights[:4])
+    )
+    story.append(CondPageBreak(alto_del_comienzo))
+    story += [titulo, nota_p, Spacer(1, 6), ti]
     doc.build(story)
     return buf.getvalue()
 

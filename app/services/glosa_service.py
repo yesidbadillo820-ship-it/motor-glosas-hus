@@ -2674,21 +2674,35 @@ def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -
     if quedan == renglones:
         return html, 0
     tocados = sum(1 for r in renglones if pat_art168.search(r))
-    if not quedan:
+    nuevo = _fundamento_con_renglones(html, m, quedan)
+    if nuevo == html:
+        return html, 0
+    return nuevo, tocados
+
+
+def _fundamento_con_renglones(html: str, m: "re.Match[str]", renglones: list[str]) -> str:
+    """El dictamen con el recuadro del FUNDAMENTO NORMATIVO (`m`, de
+    `_BLOQUE_DEL_FUNDAMENTO`) rehecho con `renglones`, ya en HTML.
+
+    El rótulo dice cuántas quedaron. Si no queda ninguna, se va el recuadro entero:
+    es lo mismo que hace `_generar_dictamen_html` cuando la lista llega vacía. Lo usan
+    la red del art. 168 y «Corregir a mano» (`escrito_del_dictamen.cambiar_el_fundamento`).
+    """
+    if not renglones:
         # El recuadro de afuera abre dos <div> antes del rótulo y cierra
         # justo después de la lista.
         ini = html.rfind("<div", 0, html.rfind("<div", 0, m.start()))
         fin = html.find("</div>", m.end())
         if ini >= 0 and fin >= 0:
-            return html[:ini] + html[fin + len("</div>") :], tocados
-        return html, 0
+            return html[:ini] + html[fin + len("</div>") :]
+        return html
     rotulo = (
         "1 norma relevante para este caso"
-        if len(quedan) == 1
-        else f"{len(quedan)} normas más relevantes para este caso"
+        if len(renglones) == 1
+        else f"{len(renglones)} normas más relevantes para este caso"
     )
-    nuevo = m.group("cab") + rotulo + m.group("medio") + "<br>".join(quedan) + m.group("fin")
-    return html[: m.start()] + nuevo + html[m.end() :], tocados
+    nuevo = m.group("cab") + rotulo + m.group("medio") + "<br>".join(renglones) + m.group("fin")
+    return html[: m.start()] + nuevo + html[m.end() :]
 
 
 def _neutralizar_art_168_fuera_de_contexto(

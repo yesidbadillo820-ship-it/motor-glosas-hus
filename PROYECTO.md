@@ -38,6 +38,9 @@ Lo de esta semana, con su fuente:
 - P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
   carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
   «CONFLICTO»).
+- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
+  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
+  no nombra, y la nota de la carátula arriba de la tabla.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
@@ -51,7 +54,7 @@ Lo de esta semana, con su fuente:
 - La guía de uso 1.4, en texto y en Word.
 - DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
 
-**Hecho el 28-11, en el PR de la rama `opencode/implementaciones-28-11`** (falta fusionarlo)
+**Hecho el 28-11, ya fusionado (#1310)**
 - Los 87 errores callados de `tools/` que tocaban radicación, estado o plata: 20 avisan
   y 67 llevan su razón. Ya no queda ninguno de esas tres clases sin revisar.
 - La auditoría del 27-11 (#1307), que chocaba con lo fusionado: viene en este PR.
@@ -62,6 +65,13 @@ Lo de esta semana, con su fuente:
 - Los 253 errores callados que quedaban: 40 avisan y 213 llevan su razón. La guardia
   queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
   razón hace fallar la batería.
+
+**Hecho el 28-11, en el PR de la rama `opencode/arreglos-del-27-11`** (falta fusionarlo)
+- «Corregir a mano» también corrige el fundamento normativo, que va al PDF; «Por qué
+  este veredicto» dice que el escrito cambió; y dos ayudas (el escrito pegado en
+  «Refinar» y el aviso rojo que se borra al escribir).
+- El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
+  quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
