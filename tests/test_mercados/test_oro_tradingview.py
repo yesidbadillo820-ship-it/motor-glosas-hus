@@ -171,3 +171,36 @@ def test_los_valores_de_fabrica_del_script_y_de_la_replica_son_los_mismos():
     assert (float(valor("r1")), float(valor("r2")), float(valor("r3"))) == p.r
     assert (float(valor("parte1Pct")), float(valor("parte2Pct"))) == p.partes_pct
     assert float(valor("spreadPrecio")) == p.spread
+
+
+ESTRATEGIA = PINE.with_name("oro_pro_estrategia.pine")
+
+
+def _valores_de_fabrica(texto: str) -> dict[str, str]:
+    return {
+        m.group(1): m.group(2).strip().strip('"')
+        for m in re.finditer(r"^(\w+) = input\.\w+\(([^,]+),", texto, re.M)
+    }
+
+
+def test_la_estrategia_usa_la_misma_regla_que_el_indicador():
+    indicador = _valores_de_fabrica(PINE.read_text(encoding="utf-8"))
+    estrategia = _valores_de_fabrica(ESTRATEGIA.read_text(encoding="utf-8"))
+    comunes = set(indicador) & set(estrategia)
+    assert len(comunes) >= 30  # señal, filtros, stop y objetivos
+    assert {k: estrategia[k] for k in comunes} == {k: indicador[k] for k in comunes}
+
+
+def test_la_estrategia_cobra_el_spread_entra_al_cierre_y_no_repinta():
+    texto = ESTRATEGIA.read_text(encoding="utf-8")
+    assert texto.startswith("//@version=6")
+    cabecera = next(linea for linea in texto.splitlines() if linea.startswith("strategy("))
+    assert "process_orders_on_close = true" in cabecera  # entra al cierre de la vela de la señal
+    assert "commission_type = strategy.commission.cash_per_contract" in cabecera
+    assert "commission_value = 0.04" in cabecera  # 0,04 por onza por orden = 0,08 de spread
+    assert "initial_capital = 100" in cabecera
+    for linea in texto.splitlines():
+        if "request.security(" in linea:
+            assert re.search(r"\[1\]\s*,\s*lookahead = barmerge\.lookahead_on", linea), linea
+    assert "barstate.isconfirmed" in texto
+    assert "no lo que va a pasar" in texto and "ni da órdenes" in texto

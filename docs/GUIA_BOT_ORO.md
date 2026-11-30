@@ -917,6 +917,39 @@ descuenta el spread de 0,08 USD.
   combinación que Yesid escoja se puede medir aquí en 17 años con la réplica, en
   menos de un minuto (`replica.senales` y `replica.simular`).
 
+### La versión «estrategia», para el Probador de estrategias
+
+Yesid la pidió el mismo 30-11: «sí, arme la versión estrategia». Es
+`mercados/oro/tradingview/oro_pro_estrategia.pine`: las mismas señales, filtros,
+stop y objetivos que el indicador, pero las órdenes las llena el simulador de
+TradingView. El **Probador de estrategias** (abajo del gráfico) muestra la curva
+de la cuenta, la peor caída y la lista de cada operación.
+
+**Cómo se pone:**
+
+1. En el Editor de Pine, abra un script nuevo.
+2. Borre lo que trae, pegue el archivo y guárdelo como «Oro PRO Estrategia».
+3. Póngalo en el gráfico con **Añadir al gráfico**.
+
+**Lo que cambia frente al indicador, para parecerse a una cuenta de verdad:**
+
+- **El lote va en pasos del lote mínimo** (0,01 lote = 1 onza). Si no alcanza
+  para partirlo en tres, toda la operación sale en un solo objetivo: TP2 de
+  fábrica, y se escoge en los ajustes. Con 100 USD casi siempre pasa eso, porque
+  en la cuenta real tampoco se puede cerrar una parte de 0,01 lote.
+- **El spread se cobra como comisión:** 0,04 USD por onza en cada orden, o sea
+  0,08 ida y vuelta.
+- **La cuenta de partida:** capital inicial de 100 USD y margen del 1 %
+  (apalancamiento 1:100). El apalancamiento real de la cuenta de Yesid no se
+  conoce; las tres cosas se cambian en Configuración → Propiedades.
+- **Si una vela toca el stop y un objetivo,** el simulador decide el orden según
+  la apertura de la vela. El indicador contaba siempre el stop.
+- **El fin del horario** cierra al cierre de la primera vela fuera del horario.
+  El indicador cerraba a su apertura.
+
+Lo que muestra el Probador es lo que habría pasado en las velas cargadas, no lo
+que va a pasar. En 1 minuto esas velas cubren pocos días, según el plan.
+
 ### Límites
 
 - **Aquí no se puede compilar.** TradingView compila en sus servidores. La

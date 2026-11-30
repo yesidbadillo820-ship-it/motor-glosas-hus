@@ -90,12 +90,30 @@ MAXIMO EXFUERMO PARA ENTREGARME ALGO REALMENTE VIP».
     pasa toda la cuenta.
   - El detalle está en la sección 14 de `docs/GUIA_BOT_ORO.md`.
 
+**6. La versión «estrategia».** A las 10:31 Yesid preguntó si en TradingView se
+pueden «hacer entradas falsas para probar estrategias». Se le explicaron tres
+formas: Paper Trading, la Reproducción y el Probador de estrategias. Después
+pidió «sí, arme la versión estrategia».
+
+- **El archivo:** `oro_pro_estrategia.pine`, con la misma regla que el
+  indicador.
+- **Las órdenes:** las llena el simulador de TradingView.
+- **El lote:** va en pasos del mínimo, y si no se puede partir en tres, todo
+  sale en un solo objetivo (TP2 de fábrica).
+- **El spread:** se cobra como comisión de 0,04 USD por onza en cada orden.
+- **La cuenta de partida:** 100 USD de capital y margen del 1 %.
+- **Las pruebas:** dos nuevas comprueban que la estrategia usa los mismos
+  valores de fábrica que el indicador, que cobra el spread, que entra al cierre
+  y que no repinta.
+
 #### PENDIENTE
 
 - Calificar el MACD a las 12:00. El programa que espera las 12:00:30 se lanza a
   las 10:30, porque una tarea de fondo dura dos horas como máximo.
 - Que Yesid pegue el script en TradingView y diga si al guardar sale algún
   error. Si sale, se copia el mensaje y se corrige.
+- Que Yesid pegue la versión «estrategia» y diga si guarda sin errores y qué
+  muestra el Probador.
 
 #### LO QUE SIGUE
 
