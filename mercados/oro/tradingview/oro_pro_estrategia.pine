@@ -97,6 +97,30 @@ C_TINTA = #e2e8f0
 C_FONDO = #0b1220
 C_BORDE = #334155
 
+// ───────────────────────────── Números a la colombiana: 7.000,00 ─────────────────────────────
+// La misma función del indicador. Con el formato "#.00" de Pine, el cero salía «.00»,
+// el saldo «7000.00» y el lote «.01» (captura de Yesid del 30-11, 4:43 p. m.).
+numero(float x, int decimales) =>
+    string salida = "—"
+    if not na(x)
+        float v = math.round(math.abs(x), decimales)
+        int entero = math.floor(v)
+        string sEntero = str.tostring(entero)
+        int largo = str.length(sEntero)
+        string conPuntos = ""
+        for i = 0 to largo - 1
+            conPuntos := conPuntos + str.substring(sEntero, i, i + 1)
+            int faltan = largo - 1 - i
+            if faltan > 0 and faltan % 3 == 0
+                conPuntos := conPuntos + "."
+        string sDecimales = ""
+        if decimales > 0
+            float base = math.pow(10, decimales)
+            int fraccion = int(math.round((v - entero) * base))
+            sDecimales := "," + str.substring(str.tostring(fraccion + int(base)), 1)
+        salida := (x < 0 ? "−" : "") + conPuntos + sDecimales
+    salida
+
 // ───────────────────────────── Indicadores (todos en cada vela) ─────────────────────────────
 atr = ta.atr(atrLargo)
 [stLinea, stDireccion] = ta.supertrend(stFactor, stAtr)
@@ -211,7 +235,7 @@ if barstate.isconfirmed and (quiereComprar or quiereVender) and not (cerrarFinHo
         tp1Ok := false
         tp2Ok := false
         barraEntrada := bar_index
-        strategy.entry(idEntrada, lado == 1 ? strategy.long : strategy.short, qty = onzas, comment = (lado == 1 ? "Compra " : "Venta ") + str.tostring(onzas / onzasPorLote, "#.##") + " lote")
+        strategy.entry(idEntrada, lado == 1 ? strategy.long : strategy.short, qty = onzas, comment = (lado == 1 ? "Compra " : "Venta ") + numero(onzas / onzasPorLote, 2) + " lote")
 
 // 5) Las salidas de la operación abierta, con el stop que vale ahora.
 float stopVigente = na
@@ -253,11 +277,11 @@ if verTablero and barstate.islast
     table.cell(tablero, 0, 0, "ORO PRO · ESTRATEGIA · " + syminfo.ticker, text_color = C_TINTA, bgcolor = color.new(#1e293b, 0), text_size = size.small)
     table.merge_cells(tablero, 0, 0, 1, 0)
     fila(tablero, 1, "Operaciones cerradas", str.tostring(n), C_TINTA)
-    fila(tablero, 2, "Ganadoras", n > 0 ? str.tostring(strategy.wintrades * 100.0 / n, "#.0") + " %" : "—", C_TINTA)
-    fila(tablero, 3, "Factor de ganancia", na(factor) ? "—" : str.tostring(factor, "#.00"), na(factor) ? C_GRIS : factor >= 1 ? C_VERDE : C_ROJO)
-    fila(tablero, 4, "Ganancia neta (USD)", str.tostring(strategy.netprofit, "#.00"), strategy.netprofit >= 0 ? C_VERDE : C_ROJO)
-    fila(tablero, 5, "Peor caída (USD)", str.tostring(strategy.max_drawdown, "#.00"), C_ROJO)
-    fila(tablero, 6, "Saldo (USD)", str.tostring(strategy.equity, "#.00"), C_TINTA)
+    fila(tablero, 2, "Ganadoras", n > 0 ? numero(strategy.wintrades * 100.0 / n, 1) + " %" : "—", C_TINTA)
+    fila(tablero, 3, "Factor de ganancia", numero(factor, 2), na(factor) ? C_GRIS : factor >= 1 ? C_VERDE : C_ROJO)
+    fila(tablero, 4, "Ganancia neta (USD)", numero(strategy.netprofit, 2), strategy.netprofit >= 0 ? C_VERDE : C_ROJO)
+    fila(tablero, 5, "Peor caída (USD)", numero(strategy.max_drawdown, 2), C_ROJO)
+    fila(tablero, 6, "Saldo (USD)", numero(strategy.equity, 2), C_TINTA)
     fila(tablero, 7, "Operación", lado == 1 ? "Comprado" : lado == -1 ? "Vendido" : "Por fuera", lado == 1 ? C_VERDE : lado == -1 ? C_ROJO : C_GRIS)
     table.cell(tablero, 0, 8, "Lo que habría pasado, no lo que va a pasar · pase el mouse", text_color = C_GRIS, text_size = size.tiny, text_halign = text.align_left, tooltip = "Las cuentas completas están en el Probador de estrategias (abajo). Con pocas operaciones el resultado es suerte. Una señal no es una orden; las decisiones con plata las toma usted.")
     table.merge_cells(tablero, 0, 8, 1, 8)

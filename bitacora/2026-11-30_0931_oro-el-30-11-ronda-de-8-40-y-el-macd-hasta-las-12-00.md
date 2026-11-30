@@ -145,10 +145,40 @@ del spread, 3 operaciones). Con 0,01 lote, que es 1 onza, son 23,17 USD.
 - **Las velas:** son las 540 de 1 minuto de Dukascopy, de 3:00 a 11:59, sin
   huecos después de las 8:40, más el desfase de 0,20 de Tickmill.
 
+**8. La cuenta de práctica y el «OroPRO v2» (4:43 p. m.).** Yesid escribió «ya
+coloque trading paper», con una captura, y después mandó el archivo
+`oro_pro_estrategia.pine`.
+
+- **La cuenta de práctica (Paper Trading):** 100.000 USD. En la captura, una
+  unidad (1 onza = 0,01 lote) pedía 72,55 USD de margen (50x), y el spread era
+  de 0,10.
+- **El archivo que mandó es la primera versión de la estrategia de este
+  chat**, la del tablero arriba a la derecha. La de ahora solo le agrega dónde
+  poner el tablero.
+- **En el gráfico no tenía esa, sino «OroPRO v2»**, un script que no salió de
+  este chat.
+  - Su tablero tiene otras filas: esperanza, R medio, rachas, operaciones de
+    hoy, lote abierto y 6 filtros.
+  - Marcaba 0 operaciones y un saldo de 7.000.
+  - Para saber por qué no opera hace falta su código.
+- **La captura de las 10:41 sí era la estrategia de este chat** («Oro PRO E»),
+  y ya decía «7K USD»: TradingView le puso 7.000 de capital aunque el código
+  dice 100.
+- **El defecto de los números:** la estrategia escribía los números con el
+  formato «#.00» de Pine. Así el cero salía «.00», el saldo «7000.00» y el lote
+  «.01». Ahora usa la misma función del indicador (0,00; 7.000,00; 0,01), y una
+  prueba nueva lo vigila en los dos scripts.
+- **La guía** tiene un apartado nuevo en la sección 14, «La cuenta de práctica
+  (Paper Trading)». Explica que el script no la opera solo, cómo copiar una
+  señal con su SL y su TP2, el saldo de 100 y el reloj del gráfico (iba en
+  UTC+1).
+
 #### PENDIENTE
 
-- Que Yesid ponga el capital del Probador en 100 USD y diga qué muestra.
-  También, si ve el tablero pequeño de la estrategia abajo a la derecha.
+- Que Yesid pegue la estrategia corregida, ponga el capital del Probador en 100
+  USD y diga qué muestra. También, si ve el tablero pequeño abajo a la derecha.
+- Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
+  operaciones.
 
 #### LO QUE SIGUE
 
@@ -193,3 +223,10 @@ del spread, 3 operaciones). Con 0,01 lote, que es 1 onza, son 23,17 USD.
   `freeserv/velas_1200.txt` (`macd_1200.json`). El lugar de hoy entre los días
   de la historia salió de `estrategia_macd_dias.py`: es la misma cuenta de
   `estrategia_macd.py`, pero guarda el resultado de cada día.
+- `oro_pro_estrategia.pine` usa `numero()`, la función del indicador, para
+  los números del tablero y el lote del comentario de cada entrada.
+- Nueva prueba:
+  `test_los_numeros_salen_a_la_colombiana_y_el_cero_no_sale_como_punto_cero_cero`,
+  que va en las 16 del archivo.
+- La guía tiene el apartado «La cuenta de práctica (Paper Trading)» y una nota
+  sobre el capital del Probador.

@@ -204,3 +204,12 @@ def test_la_estrategia_cobra_el_spread_entra_al_cierre_y_no_repinta():
             assert re.search(r"\[1\]\s*,\s*lookahead = barmerge\.lookahead_on", linea), linea
     assert "barstate.isconfirmed" in texto
     assert "no lo que va a pasar" in texto and "ni da órdenes" in texto
+
+
+def test_los_numeros_salen_a_la_colombiana_y_el_cero_no_sale_como_punto_cero_cero():
+    # Con el formato "#.00" de Pine, el cero sale «.00», el saldo «7000.00» y el lote «.01»
+    # (captura de Yesid del 30-11 a las 4:43 p. m.). Los dos scripts usan numero(): 0,00 · 7.000,00.
+    for archivo in (PINE, ESTRATEGIA):
+        texto = archivo.read_text(encoding="utf-8")
+        assert not re.search(r'str\.tostring\([^)]*"#', texto), archivo.name
+        assert "numero(float x, int decimales) =>" in texto, archivo.name
