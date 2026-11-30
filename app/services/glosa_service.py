@@ -8923,11 +8923,59 @@ _RE_NIEGA = re.compile(
     re.IGNORECASE,
 )
 
+#: El nombre del certificado de agotamiento en el freno del documento que no se aportó
+#: (`_FAMILIAS_DOCUMENTALES`). Es el que sale en el recuadro rojo.
+FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO = "certificado de agotamiento del SOAT"
+
+# 30-11-2026 (HUS0000570465, SANITAS, escrito de Groq): «LA HISTORIA CLÍNICA, LA
+# FACTURA ELECTRÓNICA, LOS RIPS Y LOS DEMÁS DOCUMENTOS ADJUNTOS CONFIRMAN LA TOTALIDAD
+# DE LA FACTURACIÓN Y EL AGOTAMIENTO DE COBERTURA SEGÚN LO REQUERIDO». Dice que el
+# agotamiento está probado, y ninguno de esos documentos lo prueba: solo el
+# certificado de la aseguradora, que no estaba. No decía «AGOTÓ» ni «AGOTADO», así
+# que se quedaba en el escrito, al lado del párrafo del motor que dice lo contrario.
+_RE_EL_AGOTAMIENTO = re.compile(
+    r"\bAGOTAMIENTO\s+(?:DE\s+(?:LA\s+|LOS\s+)?|DEL\s+)(?:COBERTURA|P[ÓO]LIZA|TOPES?|SOAT)\b"
+)
+_VERBOS_QUE_LO_DAN_POR_PROBADO = (
+    r"CONFIRMAN?|DEMUESTRAN?|ACREDITAN?|EVIDENCIAN?|PRUEBAN?|SOPORTAN?|RESPALDAN?|"
+    r"CONSTATAN?|VERIFICAN?|CERTIFICAN?|SUSTENTAN?|COMPRUEBAN?"
+)
+_RE_LO_DA_POR_PROBADO = re.compile(
+    rf"\b(?:{_VERBOS_QUE_LO_DAN_POR_PROBADO})\b"
+    r"|\b(?:QUEDA|QUED[ÓO]|EST[ÁA]|SE\s+ENCUENTRA)\s+(?:PLENAMENTE\s+|DEBIDAMENTE\s+)?"
+    r"(?:ACREDITAD|DEMOSTRAD|PROBAD|SOPORTAD|VERIFICAD|CONFIRMAD)[OA]\b"
+)
+# Lo que niega o cuenta lo que dice la entidad: «NO SE EVIDENCIA EL AGOTAMIENTO…».
+_RE_NO_LO_DA_POR_PROBADO = re.compile(
+    rf"\bNO\s+(?:SE\s+|LO\s+|LA\s+)?(?:{_VERBOS_QUE_LO_DAN_POR_PROBADO})\b"
+    r"|\bNO\s+(?:QUEDA|QUED[ÓO]|EST[ÁA]|SE\s+ENCUENTRA)\b"
+)
+# Lo que dice CÓMO se prueba, no que se probó: «… SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO».
+_RE_COMO_SE_PRUEBA = re.compile(
+    r"\bSE\s+(?:ACREDITA|DEMUESTRA|PRUEBA)\s+(?:[ÚU]NICAMENTE\s+|SOLO\s+|S[ÓO]LO\s+)?(?:CON|MEDIANTE)\b"
+)
+
+
+def dice_que_se_probo_el_agotamiento(oracion: str) -> bool:
+    """¿La oración da por probado el agotamiento del SOAT («LOS SOPORTES CONFIRMAN EL
+    AGOTAMIENTO DE COBERTURA»)? Sin el certificado de la aseguradora, eso no se puede
+    decir. La usan la red que lo borra al analizar (`_oracion_afirma_agotamiento`) y el
+    freno del documento que no se aportó (`_familias_afirmadas_sin_respaldo`), que mira
+    también lo corregido a mano."""
+    u = (oracion or "").upper()
+    if not _RE_EL_AGOTAMIENTO.search(u) or not _RE_LO_DA_POR_PROBADO.search(u):
+        return False
+    return not (
+        _RE_NIEGA.search(u) or _RE_NO_LO_DA_POR_PROBADO.search(u) or _RE_COMO_SE_PRUEBA.search(u)
+    )
+
 
 def _oracion_afirma_agotamiento(o: str) -> bool:
     u = o.upper()
     if _RE_NIEGA.search(u):
         return False
+    if dice_que_se_probo_el_agotamiento(u):
+        return True
     tiene = lambda *ws: all(re.search(w, u) for w in ws)  # noqa: E731
     # «se agotó el tope / la cobertura está agotada / póliza agotada»
     if tiene(r"\bAGOT[ÓO]\b|\bAGOTAD[OA]\b", r"\bTOPE\b|\bCOBERTURA\b|\bP[ÓO]LIZA\b"):
@@ -12795,7 +12843,7 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     # entre los soportes. Ese certificado es un documento con nombre propio:
     # si el escrito dice lo que contiene y no llegó, es invento.
     (
-        "certificado de agotamiento del SOAT",
+        FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO,
         r"CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+AGOTAMIENTO|AGOTAMIENTO\s+DE\s+(?:LA\s+)?(?:COBERTURA|P[ÓO]LIZA|TOPE)"
         r"|CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+LA\s+ASEGURADORA",
         (
@@ -12953,6 +13001,14 @@ def _familias_afirmadas_sin_respaldo(
             from app.services.extractor_folios import afirmaciones_del_rips as _del_rips
 
             afirma = bool(_del_rips(dictamen, texto_glosa))
+        # 30-11-2026 (HUS0000570465): «LOS DOCUMENTOS ADJUNTOS CONFIRMAN EL AGOTAMIENTO
+        # DE COBERTURA» dice lo que solo el certificado prueba, con el documento detrás
+        # del verbo. Por oración, para que la negación de una no salve a otra.
+        if not afirma and nombre == FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO:
+            afirma = any(
+                dice_que_se_probo_el_agotamiento(o)
+                for o in re.split(r"(?<=[.;])\s+|<[^>]*>", dictamen)
+            )
         if not afirma:
             continue
         if not any(h in soportes_up for h in huellas):
