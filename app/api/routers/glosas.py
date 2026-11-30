@@ -7245,12 +7245,20 @@ def _pesos_para_el_input(valor: float) -> str:
     return str(int(v)) if v == int(v) else f"{v:.2f}"
 
 
-def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
+def _estado_tras_reanalizar(
+    glosa, estado_de_la_plata: str, codigo_nuevo: Optional[str] = None
+) -> str:
     """El estado que queda después de re-analizar (MP-08).
 
     Igual que /analizar: ACEPTADA o PARCIALMENTE_ACEPTADA si se acepta, y una
     defensa queda RESPONDIDA. Lo que ya tiene veredicto de la EPS o está
     cerrado no se pisa.
+
+    30-11-2026 (MG-30): la glosa que la importación marcó EXTEMPORANEA y que
+    el re-análisis ya no contesta como extemporánea —la de una aseguradora—
+    queda RESPONDIDA, como cualquier defensa. Antes seguía EXTEMPORANEA con un
+    escrito normal y RE9901. Si sale otra vez con el texto de extemporánea
+    (RE9502, o RE9501 en los escritos viejos), sigue EXTEMPORANEA.
     """
     actual = (glosa.estado or "").upper()
     if _veredicto_de_la_eps(glosa):
@@ -7258,6 +7266,9 @@ def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
     if estado_de_la_plata in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
         return estado_de_la_plata
     if actual in ("ACEPTADA", "PARCIALMENTE_ACEPTADA", "RADICADA", ""):
+        return "RESPONDIDA"
+    codigo = (codigo_nuevo or "").strip().upper()
+    if actual == "EXTEMPORANEA" and codigo and codigo not in ("RE9502", "RE9501"):
         return "RESPONDIDA"
     return glosa.estado
 
@@ -7992,10 +8003,11 @@ async def _reanalizar_impl(
             glosa.valor_objetado = plata["val_obj_leido"]
         glosa.valor_aceptado = plata["val_ac"]
         _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+        _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
         cambiar_lo_que_no_es_el_papel(
             glosa,
-            estado=_estado_tras_reanalizar(glosa, plata["estado"]),
-            codigo=_cod.group(0) if _cod else plata["cod_resp_acept"],
+            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
+            codigo=_codigo_nuevo,
         )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None

@@ -4504,6 +4504,14 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     revisor del dictamen, el aviso de dictamen viejo y la validación antes de
     radicar. En pantalla los términos dicen «ASEGURADORA: NO SE LE ALEGA
     EXTEMPORANEIDAD (N DÍAS HÁBILES)», y la IA no recibe los días.
+  - *Las que ya estaban marcadas (lo construyó Claude, 30-11):* en la base del PC
+    eran 39 glosas de aseguradora que seguían como EXTEMPORANEA, con el texto
+    fijo de extemporánea. Yesid: «ARMA EL ROBOT DE LOTE PARA REANALIZAR LAS 39».
+    El robot es `tools/reanalizar_aseguradoras_extemporaneas.py`, y hace con cada
+    una lo mismo que «🧠 Re-analizar con IA». No toca las ya radicadas ni las que
+    tienen la decisión de la entidad o nota crédito.
+  - Re-analizar dejaba la glosa EXTEMPORANEA aunque el escrito nuevo ya no lo
+    fuera. Desde el 30-11 queda RESPONDIDA, como cualquier defensa.
   *(30-11-2026 · chat de ese día ·
   `bitacora/2026-11-30_1400_glosa-de-bolivar-soat-a-la-hus0000220099-la-respuesta.md`)*
 
