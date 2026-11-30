@@ -243,10 +243,13 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
 
     salud_total = es_de_salud_total(glosa.eps)
     if salud_total and not robot:
+        # El robot (PN-90, 30-11-2026): «⬆ Subir a Salud Total» lo sube él mismo.
         texto = (
             "SALUD TOTAL se contesta con el archivo de respuesta (RTAGLOSA) en la carpeta "
             "RESPUESTA_GLOSA de su FTP. Aquí abajo el motor lo arma con lo contestado en la "
-            "Bandeja: súbalo con FileZilla y deje aquí el GI y el archivo como evidencia."
+            "Bandeja y, con el GI escrito, «⬆ Subir a Salud Total» lo sube, comprueba que "
+            "quedó y deja la evidencia en la carpeta del GI. También puede bajarlo y "
+            "subirlo con FileZilla."
         )
     return {
         "modo": modo,

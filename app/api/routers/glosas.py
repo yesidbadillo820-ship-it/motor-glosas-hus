@@ -25,6 +25,7 @@ from app.models.schemas import (
     GlosaHistorialItem,
     PedidoAlRobotOut,
     RobotDeLaVentanaOut,
+    SubidaASaludTotalOut,
 )
 from app.database import get_db, SessionLocal
 from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
@@ -4634,6 +4635,56 @@ async def archivo_de_salud_total(
         "facturas": salida["facturas"],
         "avisos": salida["avisos"],
     }
+
+
+@router.post("/{glosa_id}/salud-total/subir", response_model=SubidaASaludTotalOut)
+async def subir_a_salud_total(
+    glosa_id: int,
+    notificacion: Optional[UploadFile] = File(None),
+    consecutivo: Optional[str] = Form(None),
+    ensayo: bool = Form(False),
+    facturas: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«⬆ Subir a Salud Total» desde «Marcar radicada» (PN-90, 30-11-2026).
+
+    Yesid: «pero la idea es que el motor la suba de una vez a filezilla y tome
+    pantallazo». Arma el RTAGLOSA con la notificación y lo contestado en la Bandeja, lo
+    sube a RESPUESTA_GLOSA por FTP con TLS, comprueba con SIZE que quedó, deja radicadas
+    con el GI las facturas del archivo y guarda el pantallazo y el TXT en la carpeta del
+    GI. Con `ensayo` («🔌 Probar la conexión») solo entra y lee la carpeta: no sube nada
+    ni toca la base. La lógica vive en `app/services/salud_total_ftps.py`."""
+    from app.services import carpeta_del_gi as cg
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import salud_total_ftps as ftps
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not st.es_de_salud_total(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de Salud Total.")
+    contenido: Optional[bytes] = None
+    if notificacion is not None:
+        contenido = await notificacion.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+        if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es una notificación.")
+    if not ensayo and not contenido:
+        raise HTTPException(
+            400,
+            "Suba la notificación de Salud Total (el «…Detalle.txt»): de ella sale el archivo.",
+        )
+    escogidas = [x.strip() for x in (facturas or "").split(",") if x.strip()] or None
+    try:
+        r = ftps.subir_y_radicar(
+            db, glosa, current_user, contenido, consecutivo, ensayo=ensayo, facturas=escogidas
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except ftps.NoSeSubio as e:
+        raise HTTPException(
+            e.codigo_http,
+            {"mensaje": e.mensaje, "motivo": e.motivo, "pantallazo_png": e.pantallazo_b64},
+        )
+    return r.para_la_ventana()
 
 
 @router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)

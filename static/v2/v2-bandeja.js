@@ -1662,7 +1662,7 @@
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
     if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
     if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
-    if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo);
+    if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo, v, cont);
     proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
     // 30-11-2026 (SALUD MIA): de la ventana de siempre a la del correo, y de vuelta.
     if (siNoDeja) {
@@ -1701,7 +1701,11 @@
       falta: 'Escoja la notificación de Salud Total (el «…Detalle.txt»).',
       noTrae: 'Esa notificación no trae la factura de esta glosa: revise que sea la de Salud Total para esta factura.',
       sinArchivo: 'Ninguna factura está completa: todavía no hay archivo. Conteste en la Bandeja lo que dice arriba.',
-      despues: 'Después súbalo con FileZilla a RESPUESTA_GLOSA, y aquí abajo deje el GI y el archivo como evidencia.',
+      // 30-11-2026 (PN-90, el robot). Yesid: «pero la idea es que el motor la suba de una vez a
+      // filezilla y tome pantallazo» (app/services/salud_total_ftps.py).
+      subir: true,
+      despues: '«⬆ Subir a Salud Total» lo sube a RESPUESTA_GLOSA, comprueba en el servidor que quedó con su tamaño, deja radicadas las facturas del archivo con el GI de abajo y guarda el pantallazo y el TXT en la carpeta del GI. ' +
+        '«🔌 Probar la conexión» solo entra y mira la carpeta: no sube nada. Si prefiere, bájelo y súbalo con FileZilla.',
       bajado: 'Súbalo con FileZilla a RESPUESTA_GLOSA y deje aquí el GI y el archivo.',
       porDefecto: 'RTAGLOSA.txt',
       revisando: 'Revisando la notificación contra la Bandeja…',
@@ -1740,8 +1744,13 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-archivo="revisar">🔎 Revisar qué va</button>' +
       '<button type="button" class="btn-primary" data-archivo="descargar" disabled>⬇ Descargar el archivo</button>' +
+      (cfg.subir
+        ? '<button type="button" class="btn-secondary" data-archivo="probar">🔌 Probar la conexión</button>' +
+          '<button type="button" class="btn-primary" data-archivo="subir" disabled>⬆ Subir a Salud Total</button>'
+        : '') +
       '</div>' +
       '<div data-archivo="resumen" aria-live="polite"></div>' +
+      (cfg.subir ? '<div data-archivo="foto" aria-live="polite"></div>' : '') +
       '<p class="v2-tenue">' + esc(cfg.despues) + '</p>' +
       '</fieldset>'
     );
@@ -1752,9 +1761,12 @@
     if (x.incluida) {
       return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
         (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +
+        // PN-94 (Yesid, 30-11-2026): «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR».
+        (x.en_cero_fuera ? ', y ' + V2.num(x.en_cero_fuera) + ' en $ 0 que no van: no son glosa' : '') +
         (x.ya_traian_respuesta ? ', ' + V2.num(x.ya_traian_respuesta) + ' ya traían respuesta y no se tocan' : '') +
         (x.aceptado ? '. Acepta ' + V2.cop(x.aceptado) : '') + '.';
     }
+    if (x.solo_en_cero) return cabeza + ' — no va: todos sus registros vienen en $ 0, no hay glosa que contestar.';
     if (x.completa) return cabeza + ' — completa, pero no va en este archivo.';
     var p = (x.problemas || [])[0];
     return cabeza + ' — ❌ no va: ' + V2.num(x.cuantos_problemas) + ' registro(s) sin respuesta segura' +
@@ -1788,9 +1800,13 @@
     return html;
   }
 
-  function prenderElArchivo(form, f, cfg) {
+  function prenderElArchivo(form, f, cfg, v, cont) {
     var revisar = form.querySelector('[data-archivo="revisar"]');
     var descargar = form.querySelector('[data-archivo="descargar"]');
+    var subir = form.querySelector('[data-archivo="subir"]');
+    var probar = form.querySelector('[data-archivo="probar"]');
+    var foto = form.querySelector('[data-archivo="foto"]');
+    var ultimo = null;
     var resumen = form.querySelector('[data-archivo="resumen"]');
     var campo = form.querySelector('input[name="archivo_entidad"]');
     var err = form.querySelector('.v2-error[role="alert"]');
@@ -1807,6 +1823,8 @@
     };
     campo.onchange = function () {
       descargar.disabled = true;
+      if (subir) subir.disabled = true;
+      ultimo = null;
       resumen.innerHTML = '';
     };
     revisar.onclick = function () {
@@ -1824,6 +1842,13 @@
         .then(function (d) {
           resumen.innerHTML = resumenDelArchivo(d, cfg);
           descargar.disabled = !d.registros;
+          // «Subir» se prende como «Descargar»: solo con registros que van.
+          if (subir) subir.disabled = !d.registros;
+          ultimo = {
+            nombre: d.nombre,
+            registros: d.registros,
+            facturas: (d.facturas || []).filter(function (x) { return x.incluida; }).map(function (x) { return x.factura; }),
+          };
         })
         .catch(function (ex) {
           resumen.textContent = '';
@@ -1852,6 +1877,107 @@
         .catch(fallo)
         .then(function () {
           descargar.disabled = false;
+        });
+    };
+    if (subir) prenderLaSubida(form, f, v, cont, campo, subir, probar, foto, err, function () { return ultimo; });
+  }
+
+  // 30-11-2026 (PN-90, el robot de Salud Total). Yesid: «pero la idea es que el motor la suba
+  // de una vez a filezilla y tome pantallazo». «⬆ Subir a Salud Total» sube el RTAGLOSA a
+  // RESPUESTA_GLOSA, comprueba con SIZE que quedó, deja radicadas las facturas del archivo con
+  // el GI y guarda el pantallazo y el TXT en la carpeta del GI. «🔌 Probar la conexión» solo
+  // entra y lee la carpeta (POST /glosas/{id}/salud-total/subir con ensayo).
+  function fotoDeLaSubida(png, texto) {
+    if (!png) return texto ? '<p class="v2-tenue">' + esc(texto) + '</p>' : '';
+    return '<figure class="fx-foto-ftp"><img alt="Lo que contestó el servidor de Salud Total" style="max-width:100%;border:1px solid var(--sds-borde, #d1d5db);border-radius:6px" src="data:image/png;base64,' + png + '"/>' +
+      (texto ? '<figcaption class="v2-tenue">' + esc(texto) + '</figcaption>' : '') + '</figure>';
+  }
+
+  function prenderLaSubida(form, f, v, cont, campo, subir, probar, foto, err, ultimo) {
+    var fallo = function (ex) {
+      var det = ex && ex.datos && ex.datos.detail;
+      if (det && typeof det === 'object' && det.pantallazo_png) foto.innerHTML = fotoDeLaSubida(det.pantallazo_png, 'Lo que alcanzó a contestar el servidor.');
+      err.textContent = (ex && ex.message) || String(ex);
+      err.classList.remove('oculto');
+    };
+    probar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo = new FormData();
+      var archivo = campo.files && campo.files[0];
+      if (archivo) cuerpo.append('notificacion', archivo);
+      cuerpo.append('ensayo', 'true');
+      probar.disabled = true;
+      foto.textContent = 'Entrando al servidor de Salud Total…';
+      api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          var c = d.constancia || {};
+          foto.innerHTML = fotoDeLaSubida(
+            d.pantallazo_png,
+            'Entró a ' + (c.servidor || 'el servidor') + ' y leyó ' + (c.carpeta || 'la carpeta') + ': no subió nada.' +
+              (c.ya_estaba ? ' Ojo: ya hay un ' + c.nombre + ' en la carpeta; el motor no lo pisa.' : '')
+          );
+        })
+        .catch(function (ex) {
+          foto.textContent = '';
+          fallo(ex);
+        })
+        .then(function () {
+          probar.disabled = false;
+        });
+    };
+    subir.onclick = function () {
+      err.classList.add('oculto');
+      var gi = ((form.gi && form.gi.value) || '').trim().toUpperCase();
+      if (!gi) {
+        err.textContent = 'Escriba abajo el GI: con ese número quedan radicadas las facturas del archivo. El motor no lo inventa.';
+        err.classList.remove('oculto');
+        if (form.gi) form.gi.focus();
+        return;
+      }
+      var archivo = campo.files && campo.files[0];
+      var u = ultimo();
+      if (!archivo || !u) {
+        err.textContent = 'Primero suba la notificación y oprima «🔎 Revisar qué va».';
+        err.classList.remove('oculto');
+        return;
+      }
+      if (
+        !window.confirm(
+          'Se va a subir ' + (u.nombre || 'el RTAGLOSA') + ' (' + V2.num(u.registros || 0) + ' registro(s); facturas ' + u.facturas.join(', ') +
+            ') a la carpeta RESPUESTA_GLOSA de Salud Total, y esas facturas quedan radicadas con el ' + gi + '.\n\n' +
+            'Un archivo subido no se puede borrar desde el motor. ¿Subirlo?'
+        )
+      ) {
+        return;
+      }
+      var cuerpo = new FormData();
+      cuerpo.append('notificacion', archivo);
+      cuerpo.append('consecutivo', gi);
+      var etiqueta = subir.textContent;
+      subir.disabled = true;
+      probar.disabled = true;
+      subir.textContent = 'Subiendo…';
+      foto.textContent = 'Subiendo a Salud Total y comprobando en el servidor…';
+      api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          foto.innerHTML = fotoDeLaSubida(d.pantallazo_png, 'Quedó en el servidor de Salud Total. Este pantallazo quedó en la carpeta del ' + d.consecutivo + '.');
+          V2.aviso(
+            'Subido a Salud Total y comprobado en el servidor: ' + d.nombre + '. Quedaron radicadas con el ' + d.consecutivo + ': ' + (d.radicadas || []).join(', ') +
+              (d.carpeta ? '. La carpeta del GI quedó en ' + d.carpeta : '') + '.' + (d.aviso ? ' ' + d.aviso : ''),
+            d.aviso ? 'aviso' : 'ok',
+            16000
+          );
+          if (window.Glosin) Glosin.celebrar('¡Subido y radicado!');
+          if (cont) recargar(cont, f);
+        })
+        .catch(function (ex) {
+          if (!(ex && ex.datos && ex.datos.detail && ex.datos.detail.pantallazo_png)) foto.textContent = '';
+          fallo(ex);
+          subir.disabled = false;
+        })
+        .then(function () {
+          subir.textContent = etiqueta;
+          probar.disabled = false;
         });
     };
   }
@@ -1899,7 +2025,7 @@
       '</fieldset>' +
       '<details class="fx-a-mano"><summary>¿La radicó usted a mano en el portal?</summary>' +
       '<label class="v2-campo">N° de radicado del portal<input name="numero" maxlength="50" autocomplete="off"/></label>' +
-      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"/></label>' +
       '<p class="v2-tenue">Con el número (y el GI y la evidencia, si los tiene) queda radicada y se arma la carpeta del GI, como siempre.</p>' +
       '</details>'
     );
@@ -2487,7 +2613,7 @@
       // 25-11-2026: el ejemplo era un GI de verdad (GI-33-5751-2026) y se veía como si
       // ya estuviera escrito. Ahora es un molde con rayas, que no se confunde.
       '<label class="v2-campo">Consecutivo del GI o del GR, el que dio el gestor<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____"' + (obligatorio ? ' required' : '') + '/></label>' +
-      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"' + (obligatorio ? ' required' : '') + '/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"' + (obligatorio ? ' required' : '') + '/></label>' +
       '<p class="v2-tenue">Queda en la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p>' +
       '</fieldset>'
     );

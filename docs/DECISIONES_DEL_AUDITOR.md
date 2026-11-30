@@ -7795,6 +7795,25 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/data/correo_de_respuesta_de_glosas.json` ·
   `app/services/radicacion_entidades.py` · `static/v2/v2-bandeja.js` ·
   `bitacora/2026-11-30_1418_salud-mia-por-correo-cuando-la-plataforma-no-deja.md`)*
+- **PN-94 · SALUD TOTAL: los registros en $ 0 no van en el archivo de respuesta.**
+  Yesid, el 30-11-2026, con el RTAGLOSA de la HUS0000566818 y la HUS0000568783 ya
+  subido: «UNA ACLARACION PARA SALUD TOTAL CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN
+  QUITAR PORQUE QUIERE DECIR QUE ESE ITEM NO SE GLOSO YO YA LA ENVIE MAL PERO PARA
+  TENERLA EN CUENTA». Ese archivo llevaba 191 registros en $ 0 de 450.
+  - → *Sin preguntar:* el archivo de Salud Total (el de «⬇ Descargar» y el del robot,
+    PN-90) no lleva los registros en $ 0, y la ventana dice cuántos quitó. Una factura
+    con todos sus registros en $ 0 no va: no tiene glosa que contestar.
+  - Reemplaza lo que en PN-90 había propuesto Claude: que los registros en $ 0 fueran
+    con la respuesta de siempre de la pantalla de Salud Total.
+  - El robot de PN-90 («⬆ Subir a Salud Total») quedó hecho ese día. *Lo propuso Claude
+    (falta que lo confirme):* el número con que quedan radicadas las facturas es el GI,
+    como en el envío por correo (P-258); los datos del FTP van en el usuario de Windows
+    del PC, como la clave de FOMAG; si el archivo ya está en la carpeta, no se pisa; y
+    lo que prueba que quedó es el tamaño que dice el servidor (SIZE), no el listado.
+
+  *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
+  `app/services/salud_total_ftps.py` · `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
+  `bitacora/2026-11-30_1726_el-robot-que-sube-el-rtaglosa-a-salud-total.md`)*
 
 ### Ya no se hace (cambiado después)
 
