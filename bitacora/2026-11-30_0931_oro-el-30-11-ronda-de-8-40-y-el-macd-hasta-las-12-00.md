@@ -101,7 +101,7 @@ MAXIMO EXFUERMO PARA ENTREGARME ALGO REALMENTE VIP».
 
 - Sigue en pie lo anotado en la nota del 27-11 (la vela del día en los feriados,
   el salto del contrato de GC=F, los escenarios como comando del bot, medir las
-  Acciones de Gracias y P-260).
+  Acciones de Gracias y P-272, que antes se llamaba P-260).
 
 #### CHANGELOG
 
@@ -125,6 +125,13 @@ MAXIMO EXFUERMO PARA ENTREGARME ALGO REALMENTE VIP».
   - el Pine no repinta;
   - los valores de fábrica iguales en el Pine y en la réplica.
 - La guía `docs/GUIA_BOT_ORO.md` tiene una sección nueva, la 14.
+- A las 10:16 Yesid mostró el script ya puesto en su gráfico: TradingView lo
+  guardó sin errores y el tablero contaba 5 operaciones. Después de eso, los
+  ajustes se quitaron de la línea de estado (`display = display.none`), porque
+  la lista larga se montaba encima del tablero.
+- En el registro, la P-260 del membrete del oro pasó a P-272: el mismo 26-11
+  otro chat tomó P-260 para la mesa de conciliación, y la verificación salió
+  ROJA al juntar las ramas (`test_ningun_numero_nuevo_se_repite`).
 - Los programas de la ronda quedaron en la carpeta temporal del chat
   (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`, `estrategia_macd.py`,
   `resultado_macd.py`, `esperar_y_bajar.py`, `medir_oro_pro.py` y

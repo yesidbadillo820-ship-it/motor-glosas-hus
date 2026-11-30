@@ -514,7 +514,7 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - el informe en Word de las rondas del oro del 26-11-2026: «sí, arme el
       informe en Word sin el membrete de SINAC». *(26-11-2026 · chat de ese
       día)* *Lo aplicó Claude:* la letra sigue siendo Bookman Old Style, como en
-      GC-09. Si vale para todos los informes del oro, está en P-260.
+      GC-09. Si vale para todos los informes del oro, está en P-272.
 - **G-37 · La memoria del trabajo viaja a claude.ai.** Lo pidió así: «que cada
   vez que yo abra un chat no relea lo que ya se ha subido si no al contrario ya
   tenga clara esa información y ya sepa de qué hablar». → *Sin preguntar:* la
@@ -8818,12 +8818,15 @@ aquí y pasa a su frente.
   red del HUS bloquea a Anthropic (MP-05). *Mientras tanto:* lo de
   `docs/OPENCODE.md`, marcado «lo propuso Claude». *(21-10-2026 ·
   `bitacora/2026-10-21_1104_opencode-sigue-el-hilo-…` · decide Yesid)*
-- **P-260 · ¿Los informes del bot del oro van siempre sin el membrete de SINAC?**
+- **P-272 · ¿Los informes del bot del oro van siempre sin el membrete de SINAC?**
   El del 26-11-2026 lo pidió así (ver la excepción en G-36). Claude supone que
   vale para todo lo del oro, porque es un proyecto personal y no un trabajo de
   SINAC, pero Yesid solo lo dijo para ese informe. *Mientras tanto:* cada informe
   del oro se pregunta o sigue lo que Yesid diga en el pedido. *(26-11-2026 ·
   `bitacora/2026-11-26_1051_bot-del-oro-…` · decide Yesid)*
+  *Antes se llamaba P-260.* El mismo 26-11 otro chat tomó ese número para la mesa
+  de conciliación; esta pasó al siguiente libre el 30-11-2026. Las bitácoras del
+  26-11 y del 27-11 la nombran todavía P-260.
 
 ### COOSALUD
 

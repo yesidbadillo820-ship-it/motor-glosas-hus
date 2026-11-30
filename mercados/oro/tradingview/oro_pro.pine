@@ -23,6 +23,7 @@
 //    recomendación. Las decisiones con plata las toma una persona.
 //  · No repinta: todo se decide al cierre de cada vela, y la temporalidad mayor usa
 //    su última vela cerrada.
+//  · Los ajustes no se repiten en la línea de estado del gráfico (se ven en la rueda).
 //
 //  CÓMO CUENTA (supuestos, para que los números se puedan revisar)
 //  · Entra al cierre de la vela de la señal. Paga el spread una vez por operación.
@@ -38,65 +39,65 @@ indicator("Oro PRO · Entradas, SL y TP", shorttitle = "Oro PRO", overlay = true
 
 // ───────────────────────────── 1 · La señal ─────────────────────────────
 G1 = "1 · Señal (disparador)"
-disparador = input.string("Supertrend", "Disparador", options = ["Supertrend", "Cruce de EMA", "MACD", "Ruptura de rango"], group = G1, tooltip = "Supertrend: cambia de color. Cruce de EMA: la rápida cruza la lenta. MACD: la línea cruza la señal. Ruptura: el cierre pasa el máximo o el mínimo de las últimas velas.")
-stFactor = input.float(3.0, "Supertrend · multiplicador", minval = 0.5, step = 0.1, group = G1)
-stAtr = input.int(10, "Supertrend · velas del ATR", minval = 1, group = G1)
-emaRapidaLargo = input.int(9, "EMA rápida", minval = 1, group = G1)
-emaLentaLargo = input.int(21, "EMA lenta", minval = 2, group = G1)
-macdRapida = input.int(12, "MACD · rápida", minval = 1, group = G1)
-macdLenta = input.int(26, "MACD · lenta", minval = 2, group = G1)
-macdSenal = input.int(9, "MACD · señal", minval = 1, group = G1)
-rupturaVelas = input.int(20, "Ruptura · velas del rango", minval = 2, group = G1)
+disparador = input.string("Supertrend", "Disparador", options = ["Supertrend", "Cruce de EMA", "MACD", "Ruptura de rango"], group = G1, tooltip = "Supertrend: cambia de color. Cruce de EMA: la rápida cruza la lenta. MACD: la línea cruza la señal. Ruptura: el cierre pasa el máximo o el mínimo de las últimas velas.", display = display.none)
+stFactor = input.float(3.0, "Supertrend · multiplicador", minval = 0.5, step = 0.1, group = G1, display = display.none)
+stAtr = input.int(10, "Supertrend · velas del ATR", minval = 1, group = G1, display = display.none)
+emaRapidaLargo = input.int(9, "EMA rápida", minval = 1, group = G1, display = display.none)
+emaLentaLargo = input.int(21, "EMA lenta", minval = 2, group = G1, display = display.none)
+macdRapida = input.int(12, "MACD · rápida", minval = 1, group = G1, display = display.none)
+macdLenta = input.int(26, "MACD · lenta", minval = 2, group = G1, display = display.none)
+macdSenal = input.int(9, "MACD · señal", minval = 1, group = G1, display = display.none)
+rupturaVelas = input.int(20, "Ruptura · velas del rango", minval = 2, group = G1, display = display.none)
 
 // ───────────────────────────── 2 · Los filtros ─────────────────────────────
 G2 = "2 · Filtros (encienda los que quiera)"
-usarTendencia = input.bool(true, "Tendencia: el precio del lado de la EMA", inline = "tend", group = G2)
-emaTendenciaLargo = input.int(200, "", minval = 2, inline = "tend", group = G2)
-usarHtf = input.bool(true, "Tendencia en temporalidad mayor", inline = "htf", group = G2)
-htf = input.timeframe("15", "", inline = "htf", group = G2)
-htfEmaLargo = input.int(50, "EMA de la temporalidad mayor", minval = 2, group = G2)
-usarAdx = input.bool(true, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2)
-adxMinimo = input.float(20, "", minval = 0, inline = "adx", group = G2)
-usarRsi = input.bool(true, "RSI de 14 sin extremos (no compra arriba de 70 ni vende abajo de 30)", group = G2)
-usarHorario = input.bool(true, "Solo en este horario", inline = "ses", group = G2)
-horario = input.session("0800-1200", "", inline = "ses", group = G2, tooltip = "Hora de la zona de abajo. 8:00 a 12:00 de Nueva York es la mañana de Colombia, cuando el oro mueve más volumen.")
-zona = input.string("America/New_York", "Zona horaria del horario", group = G2)
-cerrarFinHorario = input.bool(true, "Cerrar lo abierto al terminar el horario", group = G2)
+usarTendencia = input.bool(true, "Tendencia: el precio del lado de la EMA", inline = "tend", group = G2, display = display.none)
+emaTendenciaLargo = input.int(200, "", minval = 2, inline = "tend", group = G2, display = display.none)
+usarHtf = input.bool(true, "Tendencia en temporalidad mayor", inline = "htf", group = G2, display = display.none)
+htf = input.timeframe("15", "", inline = "htf", group = G2, display = display.none)
+htfEmaLargo = input.int(50, "EMA de la temporalidad mayor", minval = 2, group = G2, display = display.none)
+usarAdx = input.bool(true, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none)
+adxMinimo = input.float(20, "", minval = 0, inline = "adx", group = G2, display = display.none)
+usarRsi = input.bool(true, "RSI de 14 sin extremos (no compra arriba de 70 ni vende abajo de 30)", group = G2, display = display.none)
+usarHorario = input.bool(true, "Solo en este horario", inline = "ses", group = G2, display = display.none)
+horario = input.session("0800-1200", "", inline = "ses", group = G2, tooltip = "Hora de la zona de abajo. 8:00 a 12:00 de Nueva York es la mañana de Colombia, cuando el oro mueve más volumen.", display = display.none)
+zona = input.string("America/New_York", "Zona horaria del horario", group = G2, display = display.none)
+cerrarFinHorario = input.bool(true, "Cerrar lo abierto al terminar el horario", group = G2, display = display.none)
 
 // ───────────────────────────── 3 · Stop y objetivos ─────────────────────────────
 G3 = "3 · Stop (SL) y objetivos (TP)"
-tipoStop = input.string("ATR", "Stop por", options = ["ATR", "Último mínimo/máximo"], group = G3)
-atrLargo = input.int(14, "ATR · velas", minval = 1, group = G3)
-atrMult = input.float(1.5, "ATR · multiplicador del stop", minval = 0.1, step = 0.1, group = G3)
-swingVelas = input.int(10, "Mínimo/máximo · velas", minval = 2, group = G3)
-swingColchon = input.float(0.2, "Mínimo/máximo · colchón en ATR", minval = 0, step = 0.05, group = G3)
-stopMinAtr = input.float(0.5, "Stop mínimo, en ATR", minval = 0, step = 0.1, group = G3)
-r1 = input.float(1.0, "TP1 en R", minval = 0.1, step = 0.1, group = G3)
-r2 = input.float(2.0, "TP2 en R", minval = 0.1, step = 0.1, group = G3)
-r3 = input.float(3.0, "TP3 en R", minval = 0.1, step = 0.1, group = G3)
-parte1Pct = input.float(33, "% que se cierra en TP1", minval = 0, maxval = 100, group = G3)
-parte2Pct = input.float(33, "% que se cierra en TP2", minval = 0, maxval = 100, group = G3)
-moverAEntrada = input.bool(true, "Después del TP1, stop a la entrada", group = G3)
-moverATp1 = input.bool(true, "Después del TP2, stop al TP1", group = G3)
-senalContraria = input.bool(true, "Una señal contraria cierra y da la vuelta", group = G3)
+tipoStop = input.string("ATR", "Stop por", options = ["ATR", "Último mínimo/máximo"], group = G3, display = display.none)
+atrLargo = input.int(14, "ATR · velas", minval = 1, group = G3, display = display.none)
+atrMult = input.float(1.5, "ATR · multiplicador del stop", minval = 0.1, step = 0.1, group = G3, display = display.none)
+swingVelas = input.int(10, "Mínimo/máximo · velas", minval = 2, group = G3, display = display.none)
+swingColchon = input.float(0.2, "Mínimo/máximo · colchón en ATR", minval = 0, step = 0.05, group = G3, display = display.none)
+stopMinAtr = input.float(0.5, "Stop mínimo, en ATR", minval = 0, step = 0.1, group = G3, display = display.none)
+r1 = input.float(1.0, "TP1 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+r2 = input.float(2.0, "TP2 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+r3 = input.float(3.0, "TP3 en R", minval = 0.1, step = 0.1, group = G3, display = display.none)
+parte1Pct = input.float(33, "% que se cierra en TP1", minval = 0, maxval = 100, group = G3, display = display.none)
+parte2Pct = input.float(33, "% que se cierra en TP2", minval = 0, maxval = 100, group = G3, display = display.none)
+moverAEntrada = input.bool(true, "Después del TP1, stop a la entrada", group = G3, display = display.none)
+moverATp1 = input.bool(true, "Después del TP2, stop al TP1", group = G3, display = display.none)
+senalContraria = input.bool(true, "Una señal contraria cierra y da la vuelta", group = G3, display = display.none)
 
 // ───────────────────────────── 4 · Cuenta y costos ─────────────────────────────
 G4 = "4 · Cuenta y costos"
-saldo = input.float(100, "Saldo de la cuenta (USD)", minval = 1, group = G4)
-riesgoPct = input.float(1.0, "Riesgo por operación (% del saldo)", minval = 0.01, step = 0.1, group = G4)
-onzasPorLote = input.float(100, "Onzas por lote (oro: 100)", minval = 0.0001, group = G4)
-loteMinimo = input.float(0.01, "Lote mínimo y paso del lote", minval = 0.0001, step = 0.01, group = G4)
-spreadPrecio = input.float(0.08, "Spread, en precio (Tickmill oro ≈ 0,08)", minval = 0, step = 0.01, group = G4)
+saldo = input.float(100, "Saldo de la cuenta (USD)", minval = 1, group = G4, display = display.none)
+riesgoPct = input.float(1.0, "Riesgo por operación (% del saldo)", minval = 0.01, step = 0.1, group = G4, display = display.none)
+onzasPorLote = input.float(100, "Onzas por lote (oro: 100)", minval = 0.0001, group = G4, display = display.none)
+loteMinimo = input.float(0.01, "Lote mínimo y paso del lote", minval = 0.0001, step = 0.01, group = G4, display = display.none)
+spreadPrecio = input.float(0.08, "Spread, en precio (Tickmill oro ≈ 0,08)", minval = 0, step = 0.01, group = G4, display = display.none)
 
 // ───────────────────────────── 5 · Lo que se ve ─────────────────────────────
 G5 = "5 · Lo que se ve"
-verTablero = input.bool(true, "Tablero", inline = "tab", group = G5)
-dondeTablero = input.string("Arriba a la derecha", "", options = ["Arriba a la derecha", "Arriba a la izquierda", "Abajo a la derecha", "Abajo a la izquierda"], inline = "tab", group = G5)
-verNiveles = input.bool(true, "Líneas de entrada, SL y TP", group = G5)
-verZonas = input.bool(true, "Zonas de riesgo (rojo) y beneficio (verde)", group = G5)
-verEtiquetas = input.bool(true, "Etiquetas de entrada y de salida", group = G5)
-verLineas = input.bool(true, "EMA de tendencia y Supertrend", group = G5)
-verFondo = input.bool(true, "Sombrear el horario", group = G5)
+verTablero = input.bool(true, "Tablero", inline = "tab", group = G5, display = display.none)
+dondeTablero = input.string("Arriba a la derecha", "", options = ["Arriba a la derecha", "Arriba a la izquierda", "Abajo a la derecha", "Abajo a la izquierda"], inline = "tab", group = G5, display = display.none)
+verNiveles = input.bool(true, "Líneas de entrada, SL y TP", group = G5, display = display.none)
+verZonas = input.bool(true, "Zonas de riesgo (rojo) y beneficio (verde)", group = G5, display = display.none)
+verEtiquetas = input.bool(true, "Etiquetas de entrada y de salida", group = G5, display = display.none)
+verLineas = input.bool(true, "EMA de tendencia y Supertrend", group = G5, display = display.none)
+verFondo = input.bool(true, "Sombrear el horario", group = G5, display = display.none)
 
 // ───────────────────────────── Colores ─────────────────────────────
 C_VERDE = #22c55e
@@ -385,8 +386,8 @@ plot(verLineas ? emaTendencia : na, "EMA de tendencia", color = color.new(C_AMBA
 plot(verLineas and stSube ? stLinea : na, "Supertrend (sube)", color = color.new(C_VERDE, 0), style = plot.style_linebr)
 plot(verLineas and not stSube ? stLinea : na, "Supertrend (baja)", color = color.new(C_ROJO, 0), style = plot.style_linebr)
 bgcolor(verFondo and usarHorario and enHorario ? color.new(#38bdf8, 94) : na, title = "Horario")
-plotshape(entroCompra, "Compra", shape.triangleup, location.belowbar, color = C_VERDE, size = size.small)
-plotshape(entroVenta, "Venta", shape.triangledown, location.abovebar, color = C_ROJO, size = size.small)
+plotshape(entroCompra, "Compra", shape.triangleup, location.belowbar, color = C_VERDE, size = size.small, display = display.pane)
+plotshape(entroVenta, "Venta", shape.triangledown, location.abovebar, color = C_ROJO, size = size.small, display = display.pane)
 
 alertcondition(entroCompra, "Oro PRO · Compra", "Oro PRO: COMPRA en {{ticker}} a {{close}} (señal de una regla, no una orden)")
 alertcondition(entroVenta, "Oro PRO · Venta", "Oro PRO: VENTA en {{ticker}} a {{close}} (señal de una regla, no una orden)")
