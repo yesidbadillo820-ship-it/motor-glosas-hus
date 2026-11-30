@@ -186,9 +186,18 @@ def motivo_stale(glosa, db) -> Optional[str]:
     # el de ratificada, que gana siempre sobre el de extemporánea, y desde hoy
     # conserva los días de la glosa inicial: sin esto, la que fue extemporánea
     # y después se ratificó quedaba con un aviso que re-analizar nunca quita.
+    # 30-11-2026 (MG-26): tampoco a la de una aseguradora o ARL, ni a la que el
+    # técnico marcó «NO APLICAR EXTEMPORANEIDAD»: su escrito no lleva ese texto,
+    # y el aviso quedaba para siempre.
     from app.services.glosa_ratificada import es_ratificada
+    from app.services.texto_fijo_detector import no_se_le_alega_extemporaneidad
 
-    if dias_radicacion > 20 and _CANONICA_EXTEMPORANEA not in texto and not es_ratificada(glosa):
+    if (
+        dias_radicacion > 20
+        and _CANONICA_EXTEMPORANEA not in texto
+        and not es_ratificada(glosa)
+        and not no_se_le_alega_extemporaneidad(glosa)
+    ):
         return (
             f"Glosa extemporánea ({dias_radicacion} días) pero el dictamen "
             f"no usa el texto canónico HUS para extemporáneas. "

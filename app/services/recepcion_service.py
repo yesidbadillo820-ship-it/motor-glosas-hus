@@ -40,9 +40,9 @@ from sqlalchemy.orm import Session
 from app.core.logging_utils import logger
 from app.models.db import GlosaRecord, ConceptoGlosaRecord
 from app.services.glosa_service import (
-    FERIADOS_CO,
     DIAS_HABILES_LIMITE_EXTEMPORANEA,
     TEXTO_RATIFICADA,
+    es_aseguradora_o_arl,
     generar_texto_extemporanea,
 )
 from app.services.vencimiento_dinamico import dias_restantes_hoy
@@ -842,16 +842,19 @@ def _a_float(valor) -> float:
 
 
 def _dias_habiles(desde: datetime, hasta: datetime) -> int:
-    """Cuenta días hábiles (excluye sábados, domingos y festivos Colombia)."""
+    """Cuenta días hábiles (excluye sábados, domingos y festivos Colombia).
+
+    30-11-2026: con el calendario calculado (`festivos_colombia`), el mismo de
+    «Analizar» y del texto fijo en lote. La lista `FERIADOS_CO` solo trae de
+    2025 a 2028, y a una factura radicada en 2023 o 2024 le contaba como
+    hábiles los festivos de esos años."""
     if desde >= hasta:
         return 0
-    dias = 0
-    curr = desde
-    while curr < hasta:
-        curr += timedelta(days=1)
-        if curr.weekday() < 5 and curr.strftime("%Y-%m-%d") not in FERIADOS_CO:
-            dias += 1
-    return dias
+    from app.services.festivos_colombia import dias_habiles_entre
+
+    ini = desde.date() if hasattr(desde, "date") else desde
+    fin = hasta.date() if hasattr(hasta, "date") else hasta
+    return dias_habiles_entre(ini, fin)
 
 
 def _semaforo(dias_plazo: Optional[int]) -> str:
@@ -2029,8 +2032,12 @@ class RecepcionService:
                         nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
                     )
 
-                # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con régimen especial)
-                skip_extemporaneidad = _no_aplicar_extemporaneidad(observacion_tecnico)
+                # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con
+                # régimen especial). A una aseguradora o ARL no se le alega nunca
+                # (MG-26, 30-11-2026): entra RADICADA y la contesta el motor.
+                skip_extemporaneidad = _no_aplicar_extemporaneidad(
+                    observacion_tecnico
+                ) or es_aseguradora_o_arl(entidad, eps_canonica)
 
                 # Extemporaneidad: días hábiles entre FECHA RADICACION y FECHA DOCUMENTO DGH
                 dias_transcurridos = 0

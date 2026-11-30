@@ -122,9 +122,32 @@ def _dias_extemporaneidad(glosa) -> int:
     return 0
 
 
-def _es_extemporanea(glosa) -> tuple[bool, int]:
-    """Regresa (es_extemporanea, dias). No aplica si el técnico pidió salto."""
+def no_se_le_alega_extemporaneidad(glosa) -> bool:
+    """¿Esta glosa se contesta sin extemporaneidad, pasen los días que pasen?
+
+    - El técnico lo pidió en la observación («NO APLICAR EXTEMPORANEIDAD»).
+    - El pagador es una aseguradora o una ARL (MG-26). Yesid, 30-11-2026:
+      «RECORDAR LA REGLA QUE TENIAMOS QUE PARA ASEGURADORAS NO APLICABA
+      EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL». Se mira la entidad
+      guardada y el tercero de la factura: una ARL importada antes del 17-11
+      pudo quedar guardada como «SURA EPS».
+
+    La usan el texto fijo, el revisor del dictamen y el aviso de dictamen viejo,
+    para que ninguno le pida el texto de extemporánea a una glosa que no lo lleva.
+    """
     if _no_aplicar_extemporaneidad(glosa):
+        return True
+    from app.services.glosa_service import es_aseguradora_o_arl
+
+    return es_aseguradora_o_arl(
+        getattr(glosa, "eps", "") or "", getattr(glosa, "tercero_nombre", "") or ""
+    )
+
+
+def _es_extemporanea(glosa) -> tuple[bool, int]:
+    """Regresa (es_extemporanea, dias). No aplica si el técnico pidió salto
+    ni a una aseguradora (`no_se_le_alega_extemporaneidad`)."""
+    if no_se_le_alega_extemporaneidad(glosa):
         return False, 0
     dias = _dias_extemporaneidad(glosa)
     return dias > DIAS_HABILES_LIMITE, dias

@@ -7,7 +7,7 @@ import json
 import hashlib
 import asyncio
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
 from app.services import ubicacion_soportes as _ubic
@@ -14527,6 +14527,53 @@ _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN = (
 )
 
 
+# 30-11-2026 (MG-26). Una EPS cuyo nombre lleva una palabra de la lista sigue
+# siendo una EPS: «EPS SURAMERICANA S.A.» lleva SURAMERICANA, y «SALUD BOLIVAR
+# EPS» lleva BOLIVAR. Sin esto, a esas dos se les quitaba la extemporaneidad y
+# su ratificada se iba al análisis. Si el nombre dice además SEGUROS, ARL o
+# SOAT, es la aseguradora del grupo y no la EPS (la misma regla de
+# `recepcion_service._ASEGURADORA_Y_NO_LA_EPS`).
+_NOMBRE_DE_EPS = re.compile(r"\bE\.?\s?P\.?\s?S\b|PROMOTORA DE SALUD")
+_NOMBRE_DE_ASEGURADORA = re.compile(r"\b(?:SEGUROS|ASEGURADORA|ARL|SOAT|RIESGOS)\b")
+
+
+def _nombra_una_aseguradora(texto) -> bool:
+    """¿El texto nombra una aseguradora? Sin descartar las EPS.
+
+    Es la prueba para el texto libre de la glosa, donde «EPS» sale en cualquier
+    frase («LA EPS GLOSA…»). Solo decide si se leen los soportes antes de
+    analizar, y ante la duda se leen (`_va_por_texto_fijo_de_seguro`).
+    """
+    if not texto:
+        return False
+    n = str(texto).upper()
+    if any(k in n for k in _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN):
+        return False
+    return any(k in n for k in _ASEGURADORAS_QUE_SE_ANALIZAN)
+
+
+def _un_nombre_es_aseguradora(nombre) -> bool:
+    if not _nombra_una_aseguradora(nombre):
+        return False
+    n = str(nombre).upper()
+    return not (_NOMBRE_DE_EPS.search(n) and not _NOMBRE_DE_ASEGURADORA.search(n))
+
+
+def es_aseguradora_o_arl(*nombres) -> bool:
+    """¿El pagador es una compañía de seguros o una ARL?
+
+    Una sola regla para las dos cosas que el área decidió para ellas:
+    - su ratificada se analiza, no va con la plantilla (DS-13, 25-08-2026);
+    - nunca se les alega extemporaneidad: su glosa sale como texto normal
+      (MG-26). Yesid, 30-11-2026: «RECORDAR LA REGLA QUE TENIAMOS QUE PARA
+      ASEGURADORAS NO APLICABA EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL».
+
+    Recibe uno o varios nombres (la entidad del formulario, la guardada, la
+    del tercero de la factura): basta con que uno sea de aseguradora.
+    """
+    return any(_un_nombre_es_aseguradora(n) for n in nombres)
+
+
 def _ratificada_va_al_analisis(eps: str) -> bool:
     """¿Esta ratificación la contesta el motor en vez de la plantilla fija?
 
@@ -14534,12 +14581,7 @@ def _ratificada_va_al_analisis(eps: str) -> bool:
     genérica deja sin refutar el motivo concreto de la ratificación — y en
     auditoría lo que no se refuta se descuenta.
     """
-    if not eps:
-        return False
-    n = str(eps).upper()
-    if any(k in n for k in _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN):
-        return False
-    return any(k in n for k in _ASEGURADORAS_QUE_SE_ANALIZAN)
+    return es_aseguradora_o_arl(eps)
 
 
 def _es_aseguradora_soat(nombre: str) -> bool:
@@ -16571,6 +16613,12 @@ class GlosaService:
         # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
         _dias_para_la_ia: Optional[int] = None
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
+        # 30-11-2026 (MG-26): a una aseguradora o ARL nunca se le alega
+        # extemporaneidad; su glosa sale como texto normal. La #9445 de Seguros
+        # Comerciales Bolívar (SOAT) salió con el texto fijo de extemporánea
+        # (724 días hábiles) y RE9502. Ya con la entidad corregida por el texto
+        # (`resolver_eps_efectiva`, más arriba).
+        _sin_extemporaneidad = es_aseguradora_o_arl(str(getattr(data, "eps", "") or ""))
         # Aceptación parcial declarada por el propio hospital en el texto
         # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
         _acept_ips_det = 0.0
@@ -16586,6 +16634,15 @@ class GlosaService:
                     # verificar las fechas. Auditoría jun-2026, P1 #5.
                     msg_tiempo = "FECHAS NO VÁLIDAS — VERIFICAR RADICACIÓN/RECEPCIÓN"
                     color_tiempo = "bg-amber-500"
+                elif _sin_extemporaneidad:
+                    # Los días se muestran, pero no van a la IA: con ellos
+                    # hablaría de plazos («Sin datos de fechas», como sin las
+                    # dos fechas).
+                    dias = dias_calc
+                    msg_tiempo = (
+                        f"ASEGURADORA: NO SE LE ALEGA EXTEMPORANEIDAD ({dias} DÍAS HÁBILES)"
+                    )
+                    color_tiempo = "bg-slate-500"
                 else:
                     dias = dias_calc
                     _dias_para_la_ia = dias_calc
@@ -16599,7 +16656,7 @@ class GlosaService:
                     color_tiempo = "bg-red-600" if es_extemporanea else "bg-emerald-500"
             except Exception as e:
                 logger.error(f"Error fechas: {e}")
-        else:
+        elif not _sin_extemporaneidad:
             # Ronda 32 (22-jul-2026, caso 3 de las pruebas): el formulario
             # venía sin fechas pero el TEXTO de la glosa las traía (factura
             # 02/04/2026, glosa 28/05/2026 ≈ 38 hábiles) y el motor perdió
@@ -16649,7 +16706,7 @@ class GlosaService:
         # CORRECCIÓN: inicializar tipo_glosa antes de usarlo para evitar UnboundLocalError
         tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)
 
-        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
+        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA and not _sin_extemporaneidad
         # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
         # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
         # para avisar al gestor con un badge y ajustar la defensa procesal.
@@ -25792,14 +25849,18 @@ class GlosaService:
           formulario puede corregirse con la del texto más abajo: si cualquiera de
           las dos es una aseguradora, se lee;
         - la extemporánea, solo con las dos fechas del formulario (las del texto
-          no cambian el dictamen de fondo).
+          no cambian el dictamen de fondo);
+        - a una aseguradora nunca se le alega extemporaneidad (MG-26, 30-11-2026):
+          su glosa va al análisis, y se lee.
         """
+        _de_aseguradora = _ratificada_va_al_analisis(
+            str(getattr(data, "eps", "") or "")
+        ) or _nombra_una_aseguradora(texto_base)
         _, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
         if es_ratificacion:
-            return not (
-                _ratificada_va_al_analisis(str(getattr(data, "eps", "") or ""))
-                or _ratificada_va_al_analisis(texto_base)
-            )
+            return not _de_aseguradora
+        if _de_aseguradora:
+            return False
         fr, frec = getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
         if not (fr and frec):
             return False
@@ -25824,12 +25885,14 @@ class GlosaService:
         except (TypeError, ValueError):
             logger.error(f"_calcular_dias_habiles: fechas no parseables f1={f1!r} f2={f2!r}")
             return None
-        dias, curr = 0, d1
-        while curr < d2:
-            curr += timedelta(days=1)
-            if curr.weekday() < 5 and curr.strftime("%Y-%m-%d") not in FERIADOS_CO:
-                dias += 1
-        return dias
+        # 30-11-2026: con el calendario calculado, el mismo del texto fijo en
+        # lote. La lista `FERIADOS_CO` solo trae de 2025 a 2028: la glosa #9445
+        # (radicada el 19/12/2023, recibida el 10/11/2026) salió con 724 días
+        # hábiles, 17 de más (los festivos de 2023 y 2024), y el número va
+        # escrito en el oficio de extemporánea de una EPS. Son 707.
+        from app.services.festivos_colombia import dias_habiles_entre
+
+        return dias_habiles_entre(d1.date(), d2.date())
 
     def _wrapper_auditoria_html(
         self,
@@ -26585,8 +26648,9 @@ class GlosaService:
             if d in txt.upper():
                 hallazgos.append({"nivel": "error", "mensaje": f"Cita dudosa: {msg}"})
 
-        # Días hábiles / extemporaneidad
-        if dias_habiles > 20 and "EXTEMPOR" not in txt.upper():
+        # Días hábiles / extemporaneidad. A una aseguradora no se le alega
+        # (MG-26, 30-11-2026): su escrito no habla de plazos.
+        if dias_habiles > 20 and "EXTEMPOR" not in txt.upper() and not es_aseguradora_o_arl(eps):
             hallazgos.append(
                 {
                     "nivel": "warn",

@@ -3829,6 +3829,31 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - Lo que falta revisar con esta regla está en P-251.
   *(24-11-2026 · chat de ese día ·
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md`)*
+- **MG-26 · A una aseguradora o una ARL nunca se le alega extemporaneidad: su
+  glosa sale como texto normal.** Yesid, 30-11-2026, al ver la glosa #9445 de
+  Seguros Comerciales Bolívar (SOAT, factura HUS0000220099) contestada con el
+  texto fijo de extemporánea, RE9502 y «NO LISTO PARA RADICAR»: «RECORDAR LA
+  REGLA QUE TENIAMOS QUE PARA ASEGURADORAS NO APLICABA EXTEMPORANEADAD DEBEN
+  SALIR COMO TEXTO NORMAL».
+  - → *Sin preguntar:* pasen los días que pasen, a una aseguradora o una ARL no
+    se le alega la extemporaneidad: ni el texto fijo, ni RE9502, ni el aviso de
+    «posible extemporánea». La glosa la analiza el motor y sale con la defensa
+    de fondo (RE9901, sin aceptar nada: MG-25).
+  - Él dice «la regla que teníamos», pero en este registro no estaba escrita:
+    solo DS-13, para las ratificadas.
+  - *Lo propuso Claude:* quién cuenta como aseguradora es la misma lista de DS-13:
+    compañías de seguros y ARL, y no el Dispensario, Sanidad, la Policía ni el
+    Magisterio. Una EPS cuyo nombre lleva una palabra de la lista («EPS
+    SURAMERICANA», «SALUD BOLIVAR EPS») sigue siendo EPS. Si las ARL cuentan
+    sigue abierto en P-73.
+  - *Cómo quedó (lo construyó Claude, 30-11):* una sola regla,
+    `es_aseguradora_o_arl` (`app/services/glosa_service.py`), en seis lugares:
+    «Analizar», la importación del libro de recepción, el texto fijo en lote, el
+    revisor del dictamen, el aviso de dictamen viejo y la validación antes de
+    radicar. En pantalla los términos dicen «ASEGURADORA: NO SE LE ALEGA
+    EXTEMPORANEIDAD (N DÍAS HÁBILES)», y la IA no recibe los días.
+  *(30-11-2026 · chat de ese día ·
+  `bitacora/2026-11-30_1400_glosa-de-bolivar-soat-a-la-hus0000220099-la-respuesta.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -9474,6 +9499,13 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   la recepción sí avisa el negativo. ¿Se frena, se avisa o sigue así?
   *Mientras tanto:* sigue así. *(28-10-2026 · revisión de la familia C ·
   decide Yesid)*
+- **P-255 · La ratificada de una aseguradora, en la importación y en el lote.**
+  DS-13 dice que se analiza, y así lo hacen «Analizar» y «Re-analizar». Pero la
+  importación del libro de recepción le escribe la plantilla de ratificada, y
+  «⚡ Preparar el día» también (`texto_fijo_detector.clasificar_texto_fijo`
+  devuelve RATIFICADA sin mirar la entidad). *Lo propone Claude:* que esas dos
+  la dejen para el motor, como la extemporánea desde MG-26. *Mientras tanto:*
+  como está. *(30-11-2026 · revisión de MG-26 · decide Yesid)*
 
 ### Mesa de conciliación
 
