@@ -38,8 +38,17 @@ Lo de esta semana, con su fuente:
 - P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
   radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
   no nombra, y la nota de la carátula arriba de la tabla.
-- P-272 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
-  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre.
+- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
+  día se llaman igual.
+- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
+  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
+  (antes P-272: ese número quedó para la pregunta del membrete del oro).
+- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
+  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
+  entera.
+- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
+  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
+  sin respuesta y el archivo sale con el mismo nombre.
 
 **Hecho el 30-11, en el PR de la rama `opencode/malla-18-11-2026`** (falta fusionarlo)
 - La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
@@ -48,9 +57,22 @@ Lo de esta semana, con su fuente:
 - El TXT de Salud Total con un registro partido en dos renglones ya no deja una glosa
   sin respuesta ni un renglón dañado en el archivo.
 
+**Hecho el 30-11, en el PR de la rama `opencode/salud-total-bandeja`** (falta fusionarlo)
+- Salud Total desde la Bandeja (PN-90): «Marcar radicada» de SALUD TOTAL arma el
+  archivo RTAGLOSA con lo contestado en la Bandeja, con la versión corta de 500 letras
+  de cada grupo, y dice qué falta. Se sube con FileZilla.
+- SANITAS desde la Bandeja (PN-91): «Marcar radicada» de SANITAS llena su Excel
+  (`900006037.xlsx`) con ACEPTA, NO_ACEPTA y el escrito entero de cada grupo. Comprobado
+  con el respondido de la HUS557819: 0 celdas distintas. Se adjunta al correo a mano.
+
 **Falta hacer, sin bloqueo (30-11)**
-- Salud Total desde la Bandeja: el archivo de respuesta con lo contestado en la Bandeja
-  y el robot que lo sube a `RESPUESTA_GLOSA` (lo pidió Yesid el 30-11-2026).
+- El robot de Salud Total desde la ventana: sube el archivo a `RESPUESTA_GLOSA`,
+  comprueba que quedó y arma la evidencia y la carpeta del GI (PN-90; piloto y con la
+  orden de Yesid).
+- Probar el archivo de Salud Total con una notificación real y su factura contestada en
+  la Bandeja.
+- SANITAS: que el correo del motor lleve el Excel lleno adjunto (hoy se adjunta a mano),
+  y probarlo en el PC con un Excel nuevo y su factura contestada en la Bandeja.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).

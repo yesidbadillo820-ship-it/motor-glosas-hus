@@ -1565,6 +1565,8 @@
     var canal = f.canal || null;
     var robot = canal && canal.robot ? canal.robot : null;
     if (robot) cr = null;
+    // El archivo que la entidad recibe con lo de la Bandeja (PN-90, PN-91).
+    var archivo = robot ? null : archivoDeLaEntidad(canal);
     function pedirElMotivo(form) {
       sinRespuesta = true;
       Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
@@ -1582,8 +1584,9 @@
             (elMotorEnvia(cr)
               ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
               : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
-            '</p>' + pasosDelCorreo(cr, f)
+            '</p>' + pasosDelCorreo(cr, f) + (archivo ? pasosDelArchivo(archivo) : '')
           : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
+            (archivo ? pasosDelArchivo(archivo) : '') +
             '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
@@ -1644,7 +1647,183 @@
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
     if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
     if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
+    if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo);
     proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
+  }
+
+  // 30-11-2026 (PN-90 y PN-91). Yesid: «la idea es que todo quede y que lo puedan hacer
+  // desde la bandeja», y para SANITAS: «este mismo sistema se podria implementar con
+  // sanitas que es por correo y toca reponder el excel que ellos envian». La ventana
+  // recibe el archivo de la entidad y el motor lo arma con lo contestado en la Bandeja:
+  // - SALUD TOTAL: la notificación («…Detalle.txt») → el RTAGLOSA para su FTP, cada
+  //   registro con la versión corta de 500 letras (app/services/salud_total_desde_la_bandeja.py);
+  // - SANITAS: su Excel (900006037.xlsx) → el mismo Excel con ACEPTA, NO_ACEPTA y el
+  //   escrito entero (app/services/sanitas_desde_la_bandeja.py).
+  // Lo que falta contestar no se adivina: la ventana dice qué falta y por qué.
+  var ARCHIVO_DE_LA_ENTIDAD = {
+    salud_total: {
+      titulo: 'El archivo para Salud Total',
+      explica: 'Suba la notificación que mandó Salud Total (el «…Detalle.txt»). El motor arma el archivo con lo contestado en la Bandeja: ' +
+        'cada registro con la respuesta de su grupo, en 500 letras. La respuesta larga sigue en la Bandeja y en el PDF.',
+      etiqueta: 'Notificación de Salud Total (.txt)',
+      acepta: '.txt,text/plain',
+      campo: 'notificacion',
+      ruta: '/salud-total/archivo',
+      falta: 'Escoja la notificación de Salud Total (el «…Detalle.txt»).',
+      noTrae: 'Esa notificación no trae la factura de esta glosa: revise que sea la de Salud Total para esta factura.',
+      sinArchivo: 'Ninguna factura está completa: todavía no hay archivo. Conteste en la Bandeja lo que dice arriba.',
+      despues: 'Después súbalo con FileZilla a RESPUESTA_GLOSA, y aquí abajo deje el GI y el archivo como evidencia.',
+      bajado: 'Súbalo con FileZilla a RESPUESTA_GLOSA y deje aquí el GI y el archivo.',
+      porDefecto: 'RTAGLOSA.txt',
+      revisando: 'Revisando la notificación contra la Bandeja…',
+    },
+    sanitas: {
+      titulo: 'El Excel para SANITAS',
+      explica: 'Suba el Excel que mandó SANITAS (900006037.xlsx). El motor llena ACEPTA, NO_ACEPTA y OBSERVACIONES_RESPUESTA_GLOSA con lo contestado en la Bandeja: ' +
+        'cada renglón con la respuesta de su grupo y el escrito entero. No borra renglones, no cambia valores y no pisa lo que ya esté escrito.',
+      etiqueta: 'Excel de SANITAS (.xlsx)',
+      acepta: '.xlsx',
+      campo: 'excel',
+      ruta: '/sanitas/excel',
+      falta: 'Escoja el Excel que mandó SANITAS (900006037.xlsx).',
+      noTrae: 'Ese Excel no trae la factura de esta glosa: revise que sea el de SANITAS para esta factura.',
+      sinArchivo: 'El Excel no se llena todavía: hay renglones sin una respuesta segura. Conteste en la Bandeja lo que dice arriba.',
+      despues: 'Después adjúntelo al correo de la respuesta a SANITAS, y aquí deje el GI y la evidencia del envío.',
+      bajado: 'Adjúntelo al correo de la respuesta a SANITAS.',
+      porDefecto: '900006037.xlsx',
+      revisando: 'Revisando el Excel contra la Bandeja…',
+    },
+  };
+
+  function archivoDeLaEntidad(canal) {
+    if (!canal) return null;
+    if (canal.salud_total) return ARCHIVO_DE_LA_ENTIDAD.salud_total;
+    if (canal.sanitas) return ARCHIVO_DE_LA_ENTIDAD.sanitas;
+    return null;
+  }
+
+  function pasosDelArchivo(cfg) {
+    return (
+      '<fieldset class="fx-gi fx-archivo"><legend>' + esc(cfg.titulo) + '</legend>' +
+      '<p>' + esc(cfg.explica) + '</p>' +
+      '<label class="v2-campo">' + esc(cfg.etiqueta) + '<input name="archivo_entidad" type="file" accept="' + cfg.acepta + '"/></label>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-archivo="revisar">🔎 Revisar qué va</button>' +
+      '<button type="button" class="btn-primary" data-archivo="descargar" disabled>⬇ Descargar el archivo</button>' +
+      '</div>' +
+      '<div data-archivo="resumen" aria-live="polite"></div>' +
+      '<p class="v2-tenue">' + esc(cfg.despues) + '</p>' +
+      '</fieldset>'
+    );
+  }
+
+  function lineaDeLaFactura(x) {
+    var cabeza = '<b>' + esc(x.factura) + '</b> · ' + V2.num(x.registros) + ' registro(s) · ' + V2.cop(x.valor);
+    if (x.incluida) {
+      return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
+        (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +
+        (x.ya_traian_respuesta ? ', ' + V2.num(x.ya_traian_respuesta) + ' ya traían respuesta y no se tocan' : '') +
+        (x.aceptado ? '. Acepta ' + V2.cop(x.aceptado) : '') + '.';
+    }
+    if (x.completa) return cabeza + ' — completa, pero no va en este archivo.';
+    var p = (x.problemas || [])[0];
+    return cabeza + ' — ❌ no va: ' + V2.num(x.cuantos_problemas) + ' registro(s) sin respuesta segura' +
+      (p ? '. El primero, ' + esc(p.codigo) + ' ' + esc(p.servicio) + ' (' + V2.cop(p.valor) + '): ' + esc(p.motivo) : '') + '.';
+  }
+
+  function resumenDelArchivo(d, cfg) {
+    var html = '';
+    if (!d.trae_esta_factura) html += '<p class="fx-aviso-motivo">' + esc(cfg.noTrae) + '</p>';
+    html += '<ul class="fx-archivo-facturas">' + (d.facturas || []).map(function (x) {
+      return '<li>' + lineaDeLaFactura(x) + '</li>';
+    }).join('') + '</ul>';
+    var grupos = [];
+    (d.facturas || []).forEach(function (x) {
+      if (x.incluida) grupos = grupos.concat(x.grupos || []);
+    });
+    if (grupos.length) {
+      html += '<details><summary>Lo que dice el archivo: ' + V2.num(grupos.length) + ' respuesta(s) distinta(s)</summary><ol>' +
+        grupos.map(function (g) {
+          return '<li><b>' + esc(g.codigo_glosa) + ' → ' + esc(g.codigo_respuesta) + '</b> · ' + V2.num(g.registros) + ' registro(s) · ' + V2.cop(g.valor) +
+            (g.de_la_plantilla ? ' · <i>respuesta de siempre de Salud Total</i>' : '') +
+            '<div class="v2-tenue">' + esc(g.observacion) + ' <small>(' + V2.num(g.letras) + ' letras)</small></div></li>';
+        }).join('') + '</ol></details>';
+    }
+    (d.avisos || []).forEach(function (a) {
+      html += '<p class="v2-tenue">' + esc(a) + '</p>';
+    });
+    html += d.registros
+      ? '<p><b>' + esc(d.nombre) + '</b>: ' + V2.num(d.registros) + ' registro(s).</p>'
+      : '<p class="fx-aviso-motivo">' + esc(cfg.sinArchivo) + '</p>';
+    return html;
+  }
+
+  function prenderElArchivo(form, f, cfg) {
+    var revisar = form.querySelector('[data-archivo="revisar"]');
+    var descargar = form.querySelector('[data-archivo="descargar"]');
+    var resumen = form.querySelector('[data-archivo="resumen"]');
+    var campo = form.querySelector('input[name="archivo_entidad"]');
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var datos = function () {
+      var archivo = campo.files && campo.files[0];
+      if (!archivo) throw new Error(cfg.falta);
+      var d = new FormData();
+      d.append(cfg.campo, archivo);
+      return d;
+    };
+    var fallo = function (ex) {
+      err.textContent = (ex && ex.message) || String(ex);
+      err.classList.remove('oculto');
+    };
+    campo.onchange = function () {
+      descargar.disabled = true;
+      resumen.innerHTML = '';
+    };
+    revisar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      revisar.disabled = true;
+      resumen.textContent = cfg.revisando;
+      api('/glosas/' + f.id + cfg.ruta, { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          resumen.innerHTML = resumenDelArchivo(d, cfg);
+          descargar.disabled = !d.registros;
+        })
+        .catch(function (ex) {
+          resumen.textContent = '';
+          fallo(ex);
+        })
+        .then(function () {
+          revisar.disabled = false;
+        });
+    };
+    descargar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      descargar.disabled = true;
+      api('/glosas/' + f.id + cfg.ruta + '?descargar=1', { method: 'POST', body: cuerpo, blob: true })
+        .then(function (r) {
+          var nombre = r.nombre || cfg.porDefecto;
+          V2.bajar(r.blob, nombre);
+          V2.aviso('Se descargó ' + nombre + ', con ' + V2.num(+r.cabecera('X-Registros') || 0) + ' registro(s). ' + cfg.bajado, 'ok', 14000);
+        })
+        .catch(fallo)
+        .then(function () {
+          descargar.disabled = false;
+        });
+    };
   }
 
   // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay

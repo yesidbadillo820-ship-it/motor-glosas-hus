@@ -818,3 +818,94 @@ class CanalDeLaVentanaOut(BaseModel):
     aviso: str = ""
     texto: str = ""
     robot: Optional[RobotDeLaVentanaOut] = None
+    # 30-11-2026 (PN-90): SALUD TOTAL se contesta con el archivo RTAGLOSA, que la
+    # ventana arma con lo contestado en la Bandeja (`salud_total_desde_la_bandeja`).
+    salud_total: bool = False
+    # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel (900006037.xlsx) con lo
+    # contestado en la Bandeja (`sanitas_desde_la_bandeja`).
+    sanitas: bool = False
+
+
+class ProblemaDelRegistroOut(BaseModel):
+    """Un registro de la notificación de Salud Total que no tiene respuesta segura."""
+
+    numreg: str = ""
+    codigo: str = ""
+    servicio: str = ""
+    valor: float = 0.0
+    motivo: str = ""
+
+
+class GrupoDelArchivoOut(BaseModel):
+    """Una respuesta distinta del archivo de Salud Total: la que leen sus registros."""
+
+    codigo_glosa: str = ""
+    codigo_respuesta: str = ""
+    observacion: str = ""
+    letras: int = 0
+    de_la_plantilla: bool = False
+    registros: int = 0
+    valor: float = 0.0
+    aceptado: float = 0.0
+
+
+class FacturaDelArchivoOut(BaseModel):
+    """Una factura de la notificación de Salud Total y lo que el archivo dice de ella."""
+
+    factura: str
+    numero: str
+    glosa_id: Optional[int] = None
+    radicado_salud_total: str = ""
+    registros: int = 0
+    valor: float = 0.0
+    de_la_bandeja: int = 0
+    en_cero_con_plantilla: int = 0
+    aceptado: float = 0.0
+    completa: bool = False
+    incluida: bool = False
+    problemas: list[ProblemaDelRegistroOut] = []
+    cuantos_problemas: int = 0
+    grupos: list[GrupoDelArchivoOut] = []
+
+
+class FacturaDelExcelDeSanitasOut(BaseModel):
+    """Una factura del Excel de SANITAS y lo que el motor le pone (PN-91)."""
+
+    factura: str
+    numero: str
+    glosa_id: Optional[int] = None
+    registros: int = 0
+    valor: float = 0.0
+    de_la_bandeja: int = 0
+    ya_traian_respuesta: int = 0
+    aceptado: float = 0.0
+    completa: bool = False
+    incluida: bool = False
+    problemas: list[ProblemaDelRegistroOut] = []
+    cuantos_problemas: int = 0
+    grupos: list[GrupoDelArchivoOut] = []
+
+
+class ExcelDeSanitasOut(BaseModel):
+    """Lo que la ventana de «Marcar radicada» muestra antes de bajar el Excel de SANITAS
+    lleno (PN-91)."""
+
+    nombre: str
+    registros: int = 0
+    trae_esta_factura: bool = False
+    renglones: int = 0
+    llenados: int = 0
+    ya_traian_respuesta: int = 0
+    facturas: list[FacturaDelExcelDeSanitasOut] = []
+    avisos: list[str] = []
+
+
+class ArchivoDeSaludTotalOut(BaseModel):
+    """Lo que la ventana de «Marcar radicada» muestra antes de bajar el archivo de
+    Salud Total (PN-90): factura por factura, qué va y qué falta."""
+
+    nombre: str
+    registros: int = 0
+    trae_esta_factura: bool = False
+    facturas: list[FacturaDelArchivoOut] = []
+    avisos: list[str] = []

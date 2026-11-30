@@ -234,6 +234,20 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
             f"La ficha de entidades de Cartera no dice por dónde se contesta {nombre}. Deje "
             "aquí el número y la evidencia de cómo se radicó."
         )
+    # 30-11-2026 (PN-90). Yesid: «con salud total tenemos algo se reponde por la
+    # plataforma de filezilla y se sube el archivo […] la idea es que todo quede y que
+    # lo puedan hacer desde la bandeja». La ventana arma el archivo RTAGLOSA con lo
+    # contestado en la Bandeja (`salud_total_desde_la_bandeja`).
+    from app.services.salud_total_desde_la_bandeja import es_de_salud_total
+    from app.services.sanitas_desde_la_bandeja import es_de_sanitas
+
+    salud_total = es_de_salud_total(glosa.eps)
+    if salud_total and not robot:
+        texto = (
+            "SALUD TOTAL se contesta con el archivo de respuesta (RTAGLOSA) en la carpeta "
+            "RESPUESTA_GLOSA de su FTP. Aquí abajo el motor lo arma con lo contestado en la "
+            "Bandeja: súbalo con FileZilla y deje aquí el GI y el archivo como evidencia."
+        )
     return {
         "modo": modo,
         "portal": portal,
@@ -243,6 +257,9 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
         "aviso": c["aviso"],
         "texto": texto,
         "robot": robot,
+        "salud_total": salud_total,
+        # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel con lo de la Bandeja.
+        "sanitas": es_de_sanitas(glosa.eps),
     }
 
 

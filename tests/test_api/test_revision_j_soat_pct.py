@@ -349,7 +349,7 @@ DIA = dt.date(2026, 9, 15)
         pytest.param("FAMISANAR EPS", dt.date(2026, 3, 1), None, id="antes-del-contrato"),
         # 30-11-2026: con la malla del 18-11 el contrato del PPL va hasta el
         # 30-11-2026 y su otrosí 26 desde el 01-01-2026: se cruzan, como los dos de
-        # COOSALUD, y el porcentaje deja de ser único (P-272 pregunta esas fechas).
+        # COOSALUD, y el porcentaje deja de ser único (P-274 pregunta esas fechas).
         pytest.param("PPL", dt.date(2026, 5, 1), None, id="ppl-contrato-y-otrosi-se-cruzan"),
     ],
 )

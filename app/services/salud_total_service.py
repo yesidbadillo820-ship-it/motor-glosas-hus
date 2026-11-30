@@ -789,6 +789,9 @@ def leer_notificacion_dict(contenido: bytes) -> tuple[List[Dict[str, Any]], List
                 "CodMotvGlosaEspc": (f.get("CodMotvGlosaEspc") or "").strip(),
                 "MotvGlosaEspc": (f.get("MotvGlosaEspc") or "").strip(),
                 "DescripcionMotivo": (f.get("DescripcionMotivo") or "").strip(),
+                # 30-11-2026 (PN-90): la observación de la entidad, para buscar el
+                # registro en su grupo de la Bandeja (`salud_total_desde_la_bandeja`).
+                "Observaciones": (f.get("Observaciones") or "").strip(),
             }
         )
     return glosas, avisos
