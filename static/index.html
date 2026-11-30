@@ -14199,9 +14199,20 @@ function _bloqueosEstadoFinal(aud, ap){
   if(aud && typeof aud.puntaje === 'number' && aud.puntaje < 60){
     motivos.push('Calidad del dictamen ' + aud.puntaje + '/100 (zona roja)');
   }
-  if(ap && typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
-    motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
-      + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+  // 30-11-2026 (HUS0000570465, SANITAS). La confianza del piloto automático sale del
+  // historial de la entidad con la causal y de las plantillas, no del escrito: con el
+  // escrito corregido a mano y LISTO, el aviso pedía «corrija o edite» y seguía
+  // bloqueado. El gestor ya lo escribió y los frenos lo pasaron: la confianza no
+  // bloquea (los hallazgos graves y la zona roja, sí).
+  // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
+  // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
+  if(ap && !ap.corregido_a_mano_y_listo){
+    if(ap.estado_autopilot === 'INTERVENIR'){
+      motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
+    } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
+      motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
+        + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+    }
   }
   return motivos;
 }
@@ -14277,7 +14288,7 @@ function _mostrarModalAuditoria(glosaId, factura, aud, bloqueos){
         + '<ul style="margin:.4rem 0 0 1.1rem;padding:0">'
         + bloqueos.map(function(m){ return '<li>' + m + '</li>'; }).join('')
         + '</ul>'
-        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corrija el dictamen (re-analizar o editar) y vuelva a intentar: el botón se habilita solo cuando el control de calidad y la confianza lo permiten.</div>'
+        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corríjalo con «✍ Corregir a mano» y vuelva a intentar: si el escrito corregido pasa los frenos del motor, la confianza ya no bloquea. Volver a analizar no siempre basta, porque esa confianza sale del historial de la entidad con esta causal.</div>'
         + '</div>';
     }
     html += '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">'
