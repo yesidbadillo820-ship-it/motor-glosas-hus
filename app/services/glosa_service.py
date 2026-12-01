@@ -14568,6 +14568,33 @@ def recuadro_escrito_que_acepta(m: "re.Match[str]") -> str:
     )
 
 
+#: La frase que solo tiene el recuadro de «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD
+#: PIDIÓ» del análisis (15-09-2026). Con ella lo encuentra la revisión del escrito
+#: cambiado para volver a mirarlo (01-12-2026); el título solo no sirve, porque lo usa
+#: también el aviso del texto de factura de compra, que es otro freno.
+MARCA_NO_CONTESTA = "Responde a otra cosa —normalmente al tipo de glosa"
+
+
+def recuadro_no_contesta(por_que: str) -> str:
+    """El recuadro rojo de la defensa que no contesta lo que la entidad objeta. Su
+    título es la marca de `marcas_de_bloqueo`. 01-12-2026: el consejo era «Use
+    "Refinar con IA"», un botón que salió de la pantalla ese día (MG-33)."""
+    from html import escape as html_escape
+
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
+        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"{html_escape(por_que)} {MARCA_NO_CONTESTA}, no a esta glosa— y cita normas "
+        "correctas sobre un asunto que nadie discutió. La entidad lo lee, ve que no le "
+        "contestaron, y ratifica sin entrar al fondo. <b>Corríjalo con «✍ Corregir a mano» "
+        "y conteste eso, con esas palabras. En una glosa de pertinencia (CL), ponga la "
+        "respuesta de la médica con «📋 Respuesta de DGH».</b></p></div>"
+    )
+
+
 # ── Sin la fórmula, NO LISTO (23-11-2026, P-186, PN-77) ──────────────────────
 # Yesid escogió «NO LISTO (Recomendado)». En las corridas de la batería «al
 # límite», los 13 escritos que se quedaron sin la fórmula estaban mal (L002,
@@ -23304,8 +23331,6 @@ class GlosaService:
             # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
             # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
             try:
-                from html import escape as _esc_html
-
                 from app.services.lo_que_pide_la_entidad import (
                     el_escrito_contesta,
                     lo_que_echa_de_menos,
@@ -23333,18 +23358,7 @@ class GlosaService:
                 )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
-                        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"{_esc_html(_por_que)} Responde a otra cosa —normalmente al tipo de "
-                        "glosa, no a esta glosa— y cita normas correctas sobre un asunto que "
-                        "nadie discutió. La entidad lo lee, ve que no le contestaron, y "
-                        "ratifica sin entrar al fondo. <b>Use «Refinar con IA» y pídale que "
-                        "conteste eso, con esas palabras.</b></p></div>"
-                    )
+                    dictamen = dictamen.rstrip() + recuadro_no_contesta(_por_que)
                     # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
                     # en «Revisado» («no hace falta que haga nada»).
                     _correcciones.append(
