@@ -55,7 +55,23 @@ NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
 - Los dos bancos que llaman «Analizar todos» simulan ahora la pregunta al servidor
   (`test_analizar_todos_una_vez_por_glosa.py`, `test_el_lote_como_tablero.py`).
 
+**La revisión salió ROJO después de fusionar el #1342 (01-12, 10:14 a. m.).** Una sola
+prueba, `test_matriz_permisos`: la ruta nueva `POST /glosas/respuestas-guardadas` pedía
+solo haber entrado, sin decir qué rol la usa. Lleva ahora el mismo permiso que
+`/analizar/copiar-al-grupo`, el otro paso de «Analizar todos» (auditor o superior).
+- **Lo que costó.** Con la revisión en rojo, el autodespliegue no baja el código, y el
+  motor del hospital siguió con el «Analizar todos» viejo. A las 10:12 a. m. Yesid lo
+  oprimió en la HUS0000577048 y empezó a analizar los 6 con IA. Se le dijo que lo
+  detuviera. Los renglones que alcanzó a analizar perdieron el texto de la médica: el
+  de antes queda en sus versiones, y se vuelve a poner con «📋 Respuesta de DGH» y el
+  trámite 197774.
+- La lección: antes de decir «pruébelo», confirmar que la revisión de lo fusionado está
+  en verde y que el autodespliegue ya lo bajó.
+
 #### PENDIENTE
+- **Volver a poner el texto de la médica** en los renglones de la HUS0000577048 que el
+  «Analizar todos» viejo alcanzó a analizar, con «📋 Respuesta de DGH» y el trámite
+  197774, cuando el motor tenga el código nuevo.
 - **Verlo en el motor del hospital** con la HUS0000577048, después del autodespliegue:
   - abrirla desde la Bandeja: debe salir el escrito de los 6 conceptos;
   - «⚡ Analizar todos»: el aviso debe decir «6 ya tienen su respuesta guardada» y «No
