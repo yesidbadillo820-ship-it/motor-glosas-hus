@@ -53,8 +53,9 @@ dos pantallazos en la carpeta de --salida:
 El informe trae la ruta de cada uno. Un renglón sin pantallazo de cierre queda SIN
 EVIDENCIA, y el final del robot lo cuenta.
 
-    :: Lo que ya se contestó, como lo muestra SIAIS (por ejemplo «Reporte Glosas IPS» con
-    :: la factura filtrada, abierto en el Chrome del robot). No toca nada.
+    :: Lo que ya se contestó, como lo muestra SIAIS en el Chrome del robot: «Respuesta
+    :: Glosa → Individual» con la factura escogida, o «Reporte Glosas IPS». El robot filtra
+    :: la tabla por la factura (solo la vista) y dice si el pantallazo no la muestra.
     venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048 --pantallazo reporte
 """
 
@@ -681,10 +682,75 @@ def _esperar_el_aviso_de_siais(page: Any, segundos: float = 8) -> bool:
     return True
 
 
-def solo_el_pantallazo(browser: Any, carpeta: Path, factura: str, que: str) -> list[Path]:
-    """Un pantallazo de cada pestaña de SIAIS del Chrome del robot, tal como está. No toca
-    nada: es la evidencia de lo que ya se contestó (por ejemplo, «Reporte Glosas IPS»)."""
+#: Filtra por la factura las tablas de DataTables de la pestaña (`limpiar`: les quita el
+#: filtro). Solo cambia lo que se ve: en SIAIS no se toca nada.
+_FILTRAR_LAS_TABLAS = r"""([texto, limpiar]) => {
+  try {
+    if (window.jQuery && jQuery.fn && jQuery.fn.dataTable) {
+      jQuery.fn.dataTable.tables().forEach(t => jQuery(t).DataTable().search(limpiar ? '' : texto).draw());
+    }
+  } catch (e) { return false; }
+  return true;
+}"""
+
+#: Lleva a la pantalla lo primero que se ve y nombra la factura («HUS577048», sin otro
+#: dígito pegado). False si no se ve en ninguna parte de la página.
+_LA_FACTURA_A_LA_VISTA = r"""(f) => {
+  const patron = new RegExp(f + '(?![0-9])', 'i');
+  const propio = n => Array.from(n.childNodes)
+    .filter(c => c.nodeType === 3).map(c => c.textContent).join('').replace(/\s+/g, '');
+  const visible = Array.from(document.querySelectorAll('body *')).find(n => {
+    if (!patron.test(propio(n))) return false;
+    const r = n.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  if (!visible) return false;
+  visible.scrollIntoView({block: 'center'});
+  return true;
+}"""
+
+
+def _poner_la_factura_a_la_vista(page: Any, corta: str, segundos: float = 10) -> bool:
+    """Deja a la vista la factura en lo que muestra SIAIS. 01-12-2026: el primer
+    pantallazo de «Reporte Glosas IPS» salió con la HUS574847 y no con la HUS577048,
+    porque el reporte trae todas las glosas de la IPS. Si la tabla es de DataTables, la
+    filtra por la factura (solo la vista). False si la factura no se ve: ese pantallazo
+    no prueba nada."""
+    if not corta:
+        return False
+    try:
+        page.bring_to_front()
+        page.evaluate(_FILTRAR_LAS_TABLAS, [corta, False])
+        fin = time.time() + segundos
+        while True:  # DataTables vuelve a pintar la tabla, a veces pidiéndola al servidor
+            if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
+                return True
+            if time.time() > fin:
+                return False
+            time.sleep(0.5)
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo buscar la factura en la pantalla: {e}")
+        return False
+
+
+def _quitar_el_filtro(page: Any) -> None:
+    """Las tablas quedan como estaban: con el filtro puesto, otra factura escogida después
+    no mostraría sus renglones al robot."""
+    try:
+        page.evaluate(_FILTRAR_LAS_TABLAS, ["", True])
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo quitar el filtro de la tabla de SIAIS: {e}. Recargue la página.")
+
+
+def solo_el_pantallazo(
+    browser: Any, carpeta: Path, factura: str, que: str, segundos: float = 10
+) -> list[tuple[Path, bool]]:
+    """Un pantallazo de cada pestaña de SIAIS del Chrome del robot, con la factura a la
+    vista. Es la evidencia de lo que ya se contestó (por ejemplo, «Reporte Glosas IPS» o
+    «Respuesta Glosa → Individual» con la factura escogida). Devuelve (ruta, si se ve la
+    factura); el que no la muestra lleva _SIN_LA_FACTURA en el nombre."""
     que = re.sub(r"[^A-Za-z0-9_-]+", "_", que).strip("_") or "pantalla"
+    corta = factura_corta(factura)
     pestanas = [
         pg
         for ctx in browser.contexts
@@ -693,10 +759,33 @@ def solo_el_pantallazo(browser: Any, carpeta: Path, factura: str, que: str) -> l
     ]
     hechos = []
     for pg in pestanas:
-        ruta = pantallazo(pg, carpeta, f"{factura}_{que}_{datetime.now():%Y%m%d_%H%M}")
+        se_ve = _poner_la_factura_a_la_vista(pg, corta, segundos)
+        nombre = f"{factura}_{que}_{datetime.now():%Y%m%d_%H%M}" + (
+            "" if se_ve else "_SIN_LA_FACTURA"
+        )
+        ruta = pantallazo(pg, carpeta, nombre)
+        _quitar_el_filtro(pg)
         if ruta:
-            hechos.append(ruta)
+            hechos.append((ruta, se_ve))
     return hechos
+
+
+def decir_la_evidencia(hechos: list[tuple[Path, bool]], factura: str) -> int:
+    """Lo que dice el robot de los pantallazos de --pantallazo. 1 si ninguno muestra la
+    factura: no sirven como evidencia (G-30)."""
+    if not hechos:
+        decir("ERROR: el Chrome del robot no tiene SIAIS abierto: no se tomó nada.")
+        return 1
+    for ruta, se_ve in hechos:
+        decir(f"  Pantallazo: {ruta}" + ("" if se_ve else "   ← NO MUESTRA LA FACTURA"))
+    if not any(se_ve for _r, se_ve in hechos):
+        decir(
+            f"  NO SIRVE COMO EVIDENCIA: SIAIS no muestra la {factura_corta(factura)}. Abra "
+            "«Respuesta Glosa → Individual» con la factura escogida, o filtre el reporte, y "
+            "vuelva a tomarlo."
+        )
+        return 1
+    return 0
 
 
 # ── El informe ───────────────────────────────────────────────────────────────
@@ -906,12 +995,7 @@ def _solo_la_evidencia(args: Any, factura: str) -> int:
             )
             return 2
         hechos = solo_el_pantallazo(browser, args.salida, factura, args.pantallazo)
-    if not hechos:
-        decir("ERROR: el Chrome del robot no tiene SIAIS abierto: no se tomó nada.")
-        return 1
-    for ruta in hechos:
-        decir(f"  Pantallazo: {ruta}")
-    return 0
+    return decir_la_evidencia(hechos, factura)
 
 
 if __name__ == "__main__":
