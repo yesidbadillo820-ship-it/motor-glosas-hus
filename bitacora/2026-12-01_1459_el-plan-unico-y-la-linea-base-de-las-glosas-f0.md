@@ -66,8 +66,9 @@ Yesid lo confirme.
   pesos». Había un formateador de pesos propio, y quedó el de siempre, `_dinero.a_texto`.
   Un `.replace` de la fecha del corte también la confundía, y salió a su propia función.
   No se tocó la guardia.
-- La batería completa (`bash scripts/verificar.sh`, Python 3.11.18):
-  CIFRAS_DE_LA_BATERIA.
+- La batería completa (`bash scripts/verificar.sh`, Python 3.11.18), sobre la rama ya
+  unida con `motor-glosas` al día (29c650eb, con el #1362 del oro), salió VERDE: 35.236
+  pruebas pasan, 59 saltadas y 0 fallas, más las 347 del juego dorado.
 - No se ha corrido contra la base real (mandamiento 12). Eso se hace en el PC.
 
 **Falla previa, reproducida sola, no relacionada.**
