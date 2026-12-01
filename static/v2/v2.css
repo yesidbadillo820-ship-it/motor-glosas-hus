@@ -282,8 +282,8 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
   .lh-fotos::after { background: linear-gradient(90deg, rgba(8, 18, 44, .86) 0%, rgba(8, 18, 44, .66) 100%); }
   .v2-login .lh-con-fotos .v2-lh-marca { margin-bottom: 10px; }
   .lh-carrusel { margin-top: 14px; }
-  .lh-titulo { margin: 0; font-size: 1.3rem; }
-  .lh-saludo .lh-titulo { font-size: 1.9rem; }
+  .lh-titulo { margin: 0; font-size: calc(1.3rem * var(--letra, 1)); }
+  .lh-saludo .lh-titulo { font-size: calc(1.9rem * var(--letra, 1)); }
   .lh-texto { display: none; }
   .lh-controles { margin-top: 10px; }
   .lh-raya { width: 28px; }
