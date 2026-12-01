@@ -159,6 +159,18 @@ class TestAplicar:
             assert g.veredicto_origen == "A_MANO"
             assert g.veredicto_radicar in (vg.LISTO, vg.NO_LISTO)
 
+    def test_el_texto_de_un_renglon_no_pasa_a_sus_gemelos(self, db, factura):  # noqa: F811
+        """Los tres SO3601 son gemelos (MG-24): se analizó uno y se copió a los otros. Si
+        el trámite trae solo el de $ 50.000, los otros dos siguen con su escrito: la
+        médica no los contestó en ese trámite (MG-32)."""
+        r = dgh.traer(db, factura.libro.id, _tramite(_fila(50000)), aplicar=True)
+        assert r["se_pegan"] == 1
+        assert r["renglones_sin_tramite"] == 3  # los otros dos SO3601 y el FA0601
+        por_valor = _escritos(db, factura)
+        assert escrito_del_dictamen(por_valor[50000].dictamen).strip() == TEXTO[50000]
+        for valor in (10000, 15000):
+            assert escrito_del_dictamen(por_valor[valor].dictamen).strip() == ESCRITO_IA
+
     def test_volver_a_subirlo_no_cambia_nada(self, db, factura):  # noqa: F811
         dgh.traer(db, factura.libro.id, _los_tres(), aplicar=True)
         r = dgh.traer(db, factura.libro.id, _los_tres(), aplicar=False)
@@ -232,3 +244,48 @@ class TestLoQueNoSeToca:
 def test_la_glosa_que_no_existe(db):  # noqa: F811
     with pytest.raises(LookupError):
         dgh.traer(db, 999999, _los_tres(), aplicar=False)
+
+
+class TestLaRuta:
+    @pytest.fixture
+    def cliente(self, db):  # noqa: F811
+        from fastapi.testclient import TestClient
+
+        from app.api.deps import get_auditor_o_superior, get_usuario_actual
+        from app.database import get_db
+        from app.main import app
+        from app.models.db import UsuarioRecord
+
+        usuario = UsuarioRecord(id=7, email="gestor@prueba.local", nombre="G", rol="AUDITOR")
+        app.dependency_overrides[get_db] = lambda: iter([db]).__next__()
+        app.dependency_overrides[get_usuario_actual] = lambda: usuario
+        app.dependency_overrides[get_auditor_o_superior] = lambda: usuario
+        try:
+            with TestClient(app) as c:
+                yield c
+        finally:
+            app.dependency_overrides.clear()
+
+    def _subir(self, cliente, glosa_id, contenido, aplicar=False):
+        return cliente.post(
+            f"/glosas/{glosa_id}/respuesta-dgh",
+            files={"tramite": ("tramite.xlsx", contenido)},
+            data={"aplicar": "true" if aplicar else "false"},
+        )
+
+    def test_ensayo_y_guardado(self, cliente, db, factura):  # noqa: F811
+        r = self._subir(cliente, factura.libro.id, _los_tres())
+        assert r.status_code == 200, r.text
+        assert r.json()["se_pegan"] == 3 and r.json()["aplicado"] is False
+        r = self._subir(cliente, factura.libro.id, _los_tres(), aplicar=True)
+        assert r.status_code == 200, r.text
+        filas = r.json()["renglones"]
+        assert all(x["guardado"]["dictamen_html"] for x in filas)
+        por_valor = _escritos(db, factura)
+        assert escrito_del_dictamen(por_valor[50000].dictamen).strip() == TEXTO[50000]
+
+    def test_lo_que_no_sirve_se_explica(self, cliente, factura):  # noqa: F811
+        r = self._subir(cliente, factura.libro.id, b"no es un excel")
+        assert r.status_code == 422 and "No se pudo abrir" in r.json()["detail"]
+        assert self._subir(cliente, 999999, _los_tres()).status_code == 404
+        assert self._subir(cliente, factura.libro.id, b"").status_code == 400

@@ -80,6 +80,7 @@ class Resultado:
     antes: str = ""
     despues: str = ""
     motivos_despues: list = field(default_factory=list)
+    guardado: Optional[dict] = None  # lo que devuelve «Corregir a mano», para la pantalla
 
     def como_dict(self) -> dict:
         r = self.renglon
@@ -97,6 +98,7 @@ class Resultado:
             "antes": self.antes,
             "despues": self.despues,
             "motivos_despues": list(self.motivos_despues[:3]),
+            "guardado": self.guardado,
         }
 
 
@@ -370,11 +372,14 @@ def traer(
             ),
             quien=quien,
             rol=rol,
+            gemelos=False,
         )
+        res.guardado = guardado
         res.despues = "NO LISTO" if guardado.get("bloqueado_para_radicar") else "LISTO"
         res.motivos_despues = list(guardado.get("motivos_bloqueo") or [])
 
     pegan = [x for x in resultados if x.que_hace in ("pega", "revisa")]
+    con_tramite = {x.concepto_id for x in resultados if x.concepto_id}
     return {
         "factura": getattr(libro, "factura", "") or "",
         "glosa_del_libro": libro_id,
@@ -385,4 +390,6 @@ def traer(
         "no_listos": sum(1 for x in pegan if x.despues == "NO LISTO"),
         "no_se_tocan": sum(1 for x in resultados if x.que_hace == "no se toca"),
         "de_otras_facturas": de_otra,
+        # Los renglones de la factura que este trámite no trae: quedan como están.
+        "renglones_sin_tramite": sum(1 for c in conceptos if c.id not in con_tramite),
     }
