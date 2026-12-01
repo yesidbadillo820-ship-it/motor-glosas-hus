@@ -621,6 +621,8 @@
     }
     var correo = document.getElementById('login-email');
     if (correo) correo.focus();
+    // 01-12-2026 (PN-95): las fotos de la temporada, si las hay.
+    if (window.FotosDelIngreso) FotosDelIngreso.mostrar();
   }
 
   function salir(mensaje) {
@@ -784,6 +786,8 @@
     paso('ingreso', function () {
       document.getElementById('login-screen').classList.add('oculto');
       document.getElementById('app').classList.remove('oculto');
+      // Las fotos de la entrada dejan de pasar (PN-95).
+      if (window.FotosDelIngreso) FotosDelIngreso.parar();
     });
     ponerTexto('v2-usuario', sesion.nombre);
     ponerTexto('v2-iniciales', iniciales(sesion.nombre));
