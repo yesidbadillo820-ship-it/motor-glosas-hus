@@ -46,7 +46,9 @@ cada factura vaya a la carpeta del GI como en el correo.
 
 **La batería local** (`bash scripts/verificar.sh`, Python 3.11.18, sobre la base 11168928)
 salió **VERDE**: 35.026 pruebas pasan, 59 saltadas y 0 fallas, más las 297 del juego
-dorado. Tardó 18 minutos.
+dorado. Tardó 18 minutos. Después se le unió `motor-glosas` al día (b624fac6: el masivo,
+«Historial», el robot de SIAIS y las fotos de la entrada), y la batería otra vez salió
+**VERDE**: 35.158 pasan, 59 saltadas y 0 fallas, más las 347 del juego dorado.
 
 #### PENDIENTE
 - **Yesid:** fusionar el PR y correr `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
