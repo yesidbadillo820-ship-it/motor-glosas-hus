@@ -341,3 +341,85 @@ def test_la_ventana_se_abre_con_el_boton_del_libro_y_no_con_el_renglon():
     abrir = fuente[fuente.index("def abrir_la_ventana") : fuente.index("def contestar")]
     assert '"selected" not in' in abrir and "boton.first.click()" in abrir
     assert "abrir_la_ventana(page, paso.fila.indice)" in fuente
+
+
+# ── La evidencia del cargue (G-30, 01-12-2026) ───────────────────────────────
+# Yesid, después de contestar 4 renglones de la HUS0000577048 con el robot: «pero no me
+# esta sacando pantallazos de evidencia del cargue me saco fue un cvs». Sin pantallazo,
+# un cargue queda SIN EVIDENCIA (G-30).
+
+
+class _Pantalla:
+    """Una pestaña que toma pantallazos (o que falla al tomarlos)."""
+
+    def __init__(
+        self, url: str = "https://siais.fiduprevisora.danteti.co/disan/respuesta", falla=False
+    ):
+        self.url, self.falla, self.tomados = url, falla, []
+
+    def bring_to_front(self):
+        return None
+
+    def screenshot(self, path):
+        if self.falla:
+            raise RuntimeError("el Chrome del robot se cerró")
+        Path(path).write_bytes(b"png")
+        self.tomados.append(path)
+
+
+class TestLaEvidencia:
+    def test_el_nombre_dice_la_factura_el_renglon_y_que_muestra(self):
+        nombre = robot.nombre_de_la_evidencia("HUS0000577048", "CL0801", 1034000, "cierre")
+        assert nombre == "HUS0000577048_CL0801_1034000_cierre"
+
+    def test_un_pantallazo_no_pisa_otro(self, tmp_path):
+        pg = _Pantalla()
+        a = robot.pantallazo(pg, tmp_path, "HUS0000577048_CL0801_90728_cierre")
+        b = robot.pantallazo(pg, tmp_path, "HUS0000577048_CL0801_90728_cierre")
+        assert a.name == "HUS0000577048_CL0801_90728_cierre.png"
+        assert b.name == "HUS0000577048_CL0801_90728_cierre_2.png"
+        assert a.exists() and b.exists()
+
+    def test_si_no_se_puede_tomar_lo_dice_y_no_da_una_ruta(self, tmp_path, capsys):
+        assert robot.pantallazo(_Pantalla(falla=True), tmp_path, "X_cierre") is None
+        assert "no se pudo tomar el pantallazo" in capsys.readouterr().out
+
+    def test_contestar_toma_el_de_antes_y_el_de_cierre(self):
+        """El de antes, con la ventana llena y antes de «Responder»; el de cierre, cuando
+        SIAIS ya contestó."""
+        import inspect
+
+        fuente = inspect.getsource(robot.contestar)
+        antes = fuente.index('nombre.format("antes")')
+        responder = fuente.index('#botonInsert").click()')
+        cierre = fuente.index('nombre.format("cierre")')
+        assert antes < responder < cierre
+        # El pantallazo de cierre se toma antes de cerrar la ventana y de volver a la tabla.
+        assert cierre < fuente.index("_esperar_la_tabla(page)")
+
+    def test_el_informe_trae_la_ruta_del_pantallazo(self, tmp_path):
+        fila = {
+            "codigo": "CL0801",
+            "valor_glosa": 1034000,
+            "estado": "RESPONDIDA",
+            "detalle": "La glosa fue respondida",
+            "caracteres": 968,
+            "pantallazo": r"C:\Users\cartera\Documents\PPL SIAIS\HUS0000577048_CL0801_1034000_cierre.png",
+        }
+        ruta = robot._escribir_el_informe(tmp_path, "HUS0000577048", [fila])
+        lineas = ruta.read_text(encoding="utf-8-sig").splitlines()
+        assert lineas[0].split(";")[-1] == "pantallazo"
+        assert lineas[1].endswith("HUS0000577048_CL0801_1034000_cierre.png")
+
+    def test_solo_el_pantallazo_es_de_las_pestanas_de_siais(self, tmp_path):
+        from types import SimpleNamespace
+
+        siais, otra = _Pantalla(), _Pantalla(url="https://www.google.com")
+        navegador = SimpleNamespace(contexts=[SimpleNamespace(pages=[otra, siais])])
+        hechos = robot.solo_el_pantallazo(navegador, tmp_path, "HUS0000577048", "reporte glosas")
+        assert len(hechos) == 1 and otra.tomados == []
+        assert hechos[0].name.startswith("HUS0000577048_reporte_glosas_")
+
+    def test_la_opcion_para_lo_ya_contestado_existe(self):
+        fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
+        assert '"--pantallazo"' in fuente and "--pantallazo reporte" in fuente

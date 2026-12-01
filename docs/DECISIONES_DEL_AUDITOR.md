@@ -3467,6 +3467,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
         `tools/ABRIR_CHROME_SIAIS.cmd`, con lo que se vio en la página de SIAIS
         que mandó Yesid. Falta el piloto con la HUS0000577048
         (`bitacora/2026-11-30_1747_robot-de-ppl-para-siais.md`).
+      - *01-12, la factura entera:* con el arreglo del botón del libro (📖), el robot
+        contestó solo los 4 CL0801 de la HUS0000577048, y el CL0101 de $ 2.027.620
+        cuando el motor lo dejó LISTO (PR #1347). Con el de la mañana, 6 de 6: la
+        tabla de SIAIS quedó vacía.
+      - *01-12, la evidencia.* Yesid: «pero no me esta sacando pantallazos de
+        evidencia del cargue me saco fue un cvs». → *Sin preguntar (G-30):* en cada
+        renglón el robot toma `…_antes.png` (la ventana llena, antes de «Responder») y
+        `…_cierre.png` (lo que dijo SIAIS), pone la ruta en el informe y cuenta los que
+        quedaron SIN EVIDENCIA. *Lo propuso Claude:* para lo que ya se contestó,
+        `--pantallazo reporte` toma lo que muestra SIAIS (por ejemplo «Reporte Glosas
+        IPS»), sin tocar nada
+        (`bitacora/2026-12-01_1054_pantallazos-del-robot-de-siais.md`).
     (`bitacora/2026-11-30_1659_ppl-en-siais-con-la-respuesta-de-la-medica.md`)
 
   *(18-11-2026 · chat de ese día ·
