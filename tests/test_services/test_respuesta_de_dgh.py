@@ -162,7 +162,7 @@ class TestAplicar:
     def test_el_texto_de_un_renglon_no_pasa_a_sus_gemelos(self, db, factura):  # noqa: F811
         """Los tres SO3601 son gemelos (MG-24): se analizó uno y se copió a los otros. Si
         el trámite trae solo el de $ 50.000, los otros dos siguen con su escrito: la
-        médica no los contestó en ese trámite (MG-32)."""
+        médica no los contestó en ese trámite (MG-33)."""
         r = dgh.traer(db, factura.libro.id, _tramite(_fila(50000)), aplicar=True)
         assert r["se_pegan"] == 1
         assert r["renglones_sin_tramite"] == 3  # los otros dos SO3601 y el FA0601

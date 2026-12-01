@@ -6,7 +6,8 @@ de DGH y armó el archivo de escritos. Yesid pidió que eso lo haga el motor sol
 de una vez para que desde el mismo motor de glosas se pueda de una vez hacer esto, ya
 tenemos las respuestas es dejarlas en el motor y que el mismo motor haga todo esto que
 estamos haciendo». Y después: «colocaque reescribir ditamen con soporte de DGH o algo asi
-no crees? y quita refinar mejor». Queda como MG-32 en `docs/DECISIONES_DEL_AUDITOR.md`.
+no crees? y quita refinar mejor». Queda como MG-33 en `docs/DECISIONES_DEL_AUDITOR.md` (se anotó primero como
+MG-32, que ya tenía la decisión de accidentes personales de Mundial de esa mañana).
 
 **Lo que se hizo.**
 - **El botón «📋 Respuesta de DGH»** está donde estaba «Refinar», en los cuatro sitios:

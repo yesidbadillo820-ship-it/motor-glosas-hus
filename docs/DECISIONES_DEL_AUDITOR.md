@@ -4607,29 +4607,6 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · los dos chats de ese día ·
   `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
   `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
-- **MG-32 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
-  «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
-  coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
-  esto, ya tenemos las respuestas es dejarlas en el motor y que el mismo motor haga
-  todo esto que estamos haciendo», y después: «colocaque reescribir ditamen con soporte
-  de DGH o algo asi no crees? y quita refinar mejor».
-  - → *Sin preguntar:* donde estaba «Refinar» está el botón **📋 Respuesta de DGH**,
-    en los cuatro sitios: cada concepto del lote, «Herramientas», la tarjeta «Dictamen
-    ya generado» y la ventana del dictamen. Se sube el Excel del trámite de DGH de la
-    factura y el texto de la médica entra en cada renglón, tal cual (MG-26). Ya no hace
-    falta pasarle el trámite a Claude ni correr `pegar_escritos_en_el_motor.py` (MG-31).
-  - *Lo propuso Claude:*
-    - primero sale un ensayo, y solo «Guardar» cambia algo;
-    - se guarda igual que «✍ Corregir a mano»: frenos, veredicto, renglones iguales
-      (MG-24), Auditoría y versión;
-    - empareja por código y valor; si dos renglones quedan iguales, desempata el nombre
-      del servicio, y si no desempata, no adivina;
-    - no pega, y dice por qué, si el trámite no está «Confirmado», si es de otra
-      factura, si la médica aceptó plata (eso se hace con «◐ Aceptar parcial», MG-25),
-      si respondió con otro código que el del motor, si el renglón no tiene escrito, o
-      si ya se radicó.
-  *(01-12-2026 · chat de ese día ·
-  `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
 
 - **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
   la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
@@ -4653,8 +4630,34 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     conceptos.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
+- **MG-33 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
+  «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
+  coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
+  esto, ya tenemos las respuestas es dejarlas en el motor y que el mismo motor haga
+  todo esto que estamos haciendo», y después: «colocaque reescribir ditamen con soporte
+  de DGH o algo asi no crees? y quita refinar mejor».
+  - → *Sin preguntar:* donde estaba «Refinar» está el botón **📋 Respuesta de DGH**,
+    en los cuatro sitios: cada concepto del lote, «Herramientas», la tarjeta «Dictamen
+    ya generado» y la ventana del dictamen. Se sube el Excel del trámite de DGH de la
+    factura y el texto de la médica entra en cada renglón, tal cual (MG-26). Ya no hace
+    falta pasarle el trámite a Claude ni correr `pegar_escritos_en_el_motor.py` (MG-31).
+  - *Lo propuso Claude:*
+    - primero sale un ensayo, y solo «Guardar» cambia algo;
+    - se guarda igual que «✍ Corregir a mano»: frenos, veredicto, renglones iguales
+      (MG-24), Auditoría y versión;
+    - empareja por código y valor; si dos renglones quedan iguales, desempata el nombre
+      del servicio, y si no desempata, no adivina;
+    - no pega, y dice por qué, si el trámite no está «Confirmado», si es de otra
+      factura, si la médica aceptó plata (eso se hace con «◐ Aceptar parcial», MG-25),
+      si respondió con otro código que el del motor, si el renglón no tiene escrito, o
+      si ya se radicó.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
+  *Se anotó primero como MG-32. Ese número ya lo había tomado esa mañana, en otro
+  chat, la de accidentes personales de Mundial: esta pasó al siguiente libre el
+  01-12-2026.*
 
-- **MG-33 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
+- **MG-34 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
   como está.** Yesid, 01-12-2026, con la HUS0000577048 (PPL). Se le preguntó si «Analizar
   todos» debía saltarse los renglones que ya tienen la respuesta de la médica, porque la
   IA la cambiaba por la suya. Respondió: «si, que analizar todos se salte los de la medica

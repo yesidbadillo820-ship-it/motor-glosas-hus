@@ -27,7 +27,7 @@ la ficha, con el mismo código.
   Sí están «📋 Respuesta de DGH» y «Copiar texto».
 - Lo guardado en la glosa no se toca: es solo lo que se ve al abrirla.
 
-**Arreglo 2: «⚡ Analizar todos» trae lo que ya está respondido (MG-33).** Se le avisó a
+**Arreglo 2: «⚡ Analizar todos» trae lo que ya está respondido (MG-34).** Se le avisó a
 Yesid que «Analizar todos» volvía a pasar por la IA los renglones con la respuesta de la
 médica y la cambiaba por la suya. Contestó: «si, que analizar todos se salte los de la
 medica PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA
@@ -61,7 +61,7 @@ NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
   - «⚡ Analizar todos»: el aviso debe decir «6 ya tienen su respuesta guardada» y «No
     se analiza ninguno con IA».
 - **Si Yesid quiere que las respuestas de la IA sí se vuelvan a analizar**, se cambia eso
-  solo (MG-33).
+  solo (MG-34).
 
 #### LO QUE SIGUE
 - La prueba de Yesid en el motor del hospital.
@@ -81,4 +81,4 @@ NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
   - `responderTodosLosConceptos` pasa a `async`. Nuevas: `_loteRespuestasGuardadas`,
     `_lotePartir`, `_loteCambioLaAccion`, `_loteItemGuardado` y `_loteEstadoGuardado`;
   - el lote cuenta lo que faltaba de lo traído (`r.faltan`) y dice cuántos se trajeron.
-- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y `docs/DECISIONES_DEL_AUDITOR.md` (MG-33).
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y `docs/DECISIONES_DEL_AUDITOR.md` (MG-34).

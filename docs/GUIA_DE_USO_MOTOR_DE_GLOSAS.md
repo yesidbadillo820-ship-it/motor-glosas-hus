@@ -300,7 +300,7 @@ sola vez** los renglones que traen la misma glosa:
 
 Un renglón sin observación, o que no va en «⚖ Defender», se analiza solo.
 
-Desde el 01-12-2026 (MG-33), **lo que ya está respondido no se vuelve a analizar**:
+Desde el 01-12-2026 (MG-34), **lo que ya está respondido no se vuelve a analizar**:
 - antes de empezar, el motor mira qué renglones ya tienen su respuesta guardada, la
   misma que muestra la Bandeja: la de la médica, la escrita a mano o la de la IA;
 - esos se traen como están, sin IA y con su veredicto, y quedan en el lote junto con
