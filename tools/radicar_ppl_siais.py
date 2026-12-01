@@ -599,14 +599,15 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
     except Exception:  # noqa: BLE001
         dato = None
     if isinstance(dato, list) and dato and dato[0]:
-        # Si era el último de la factura, SIAIS deja «Factura Respondida» con CERRAR.
+        # Con un segundo dato mayor que cero, SIAIS deja en la ventana «Factura
+        # Respondida» con CERRAR. Ese dato no dice que la factura quedó entera: el
+        # 01-12 salió con 5 renglones todavía en la tabla. Se anota tal cual.
         if ventana.is_visible():
             _cancelar_la_ventana(page)
         _esperar_la_tabla(page)
         time.sleep(1.5)
-        return "La glosa fue respondida" + (
-            " (factura respondida)" if dato[1:2] and dato[1] else ""
-        )
+        extra = f" (SIAIS devolvió {dato[1]})" if len(dato) > 1 else ""
+        return "La glosa fue respondida" + extra
     mensaje = dato.get("message") if isinstance(dato, dict) else str(dato)
     _cancelar_la_ventana(page)
     raise SinSiais(f"SIAIS no lo recibió: {mensaje}")

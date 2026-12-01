@@ -85,6 +85,15 @@ renglón». **No se envió nada a SIAIS.**
   de la pestaña que carga sin su nota `# adorno`, y la prueba del tablero de las
   fechas al revés, que fallaba todos los días 1 del mes (ese día pide hasta mañana).
 
+**La primera respuesta en SIAIS (01-12, 8:36 a. m.).** Yesid volvió a correr el piloto
+con el robot de antes (el arreglo del libro no estaba fusionado). Mientras el robot
+esperaba la ventana, él la abrió con el libro (📖), y el robot siguió solo: código,
+valores, observación, PDF y «Responder». SIAIS contestó «La Glosa fue Respondida
+Exitosamente!» y el CL0101 de $1.315.200 salió de la tabla; quedan 5 renglones.
+- Yesid: «eso lo debe hacer ella el bot». Es el arreglo del libro, en el PR.
+- El robot escribió «(factura respondida)» porque SIAIS devolvió un segundo dato
+  mayor que cero. No es cierto: quedan 5 renglones. Se corrige ese letrero.
+
 #### PENDIENTE
 - **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
   orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que
