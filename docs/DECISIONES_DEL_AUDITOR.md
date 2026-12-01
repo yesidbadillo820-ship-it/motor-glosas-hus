@@ -3505,6 +3505,40 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
   estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
   23-11-2026; ese día el chat precisó quién la había anotado.)*
+- **OT-15 · LA PREVISORA (SOAT): la liquidación en PDF, con la causal vieja.** El
+  01-12-2026 Yesid mandó la liquidación de LA PREVISORA (egreso 10463056, factura
+  HUS576819, liquidada el 16-11-2026) y el export del DGH, y pidió: «LOS CODIGOS
+  DE GLOSA VIENEN EN LA OBSERVACION CON LA RESOLUCION ANTIGUA (NUMEROS)
+  HOMOLOGARLOS A LOS NUEVOS Y ARMAR EL ARCHIVO DE OBAJECIONES CON TODOS LOS
+  SERVICIOS QUE SEAN DE LA PREVISORA». La observación de cada renglón dice
+  «… correspondiente a Pertinencia en función a 6.08 …», con el número de la
+  Res. 3047. Se le preguntó con opciones, y escogió las tres que Claude marcó
+  «(Recomendado)»:
+
+  | Causal | Sobre qué | Código | Lo que escogió |
+  |---|---|---|---|
+  | 6.23 | terapias (29117 respiratoria, 29113 ocupacional) | CL5701 | «CL5701 (Recomendado)» |
+  | 6.23 | honorarios por grupo de una cirugía (39003, del 15160) | CL5801 | «CL5801 (Recomendado)» |
+  | «Glosa Automatica Por Superacion de Tope» | la sala especial (38525, la UCI) | CO0101 | «CO0101 (Recomendado)» |
+
+  - La 6.08 (apoyo diagnóstico no pertinente) va con CL0801. No se le preguntó:
+    es el código que aprobó en AXA (OT-05) y en MUNDIAL, y lo aplicó Claude por
+    esos precedentes.
+  - → *Sin preguntar:* así van en este lote y en los que vengan de LA PREVISORA.
+    Una causal vieja distinta, o la 6.23 sobre otro servicio, se pregunta.
+  - *Lo propuso Claude, como en AXA y MUNDIAL (P-80, P-124):* SLNSERPRO lleva
+    el código SOAT que nombra LA PREVISORA. Un honorario por grupo quirúrgico va
+    con el código de su cirugía (el 15160). El verificador independiente marca
+    ROJO esos renglones porque el export trae el CUPS; con los SOAT de la cuenta
+    da VERDE. Falta un cargue de LA PREVISORA que lo confirme. Si DGH contesta
+    «la cuenta por cobrar no tiene asociado el servicio», se arma otra vez el
+    archivo completo con el código del DGH, que va en el CRUCE.
+  - La fecha del cargue es 01/12/2026 (G-01), y los nombres llevan la de la
+    liquidación: `OBJECIONES_LA PREVISORA_16112026.xlsx` y
+    `CRUCE_LA PREVISORA_16112026.xlsx` (DGH-11).
+
+  *(01-12-2026 · chat, preguntas con opciones ·
+  `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
