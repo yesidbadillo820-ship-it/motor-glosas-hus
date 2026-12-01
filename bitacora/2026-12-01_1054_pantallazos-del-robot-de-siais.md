@@ -45,6 +45,16 @@ de SIAIS no tomaba ninguno.
   aviso verde.
 - La parte de SIAIS de verdad se ve en el próximo cargue de PPL.
 
+**Fusionado el 01-12 a las 11:26 a. m. (PR #1351).** La revisión completa dio VERDE:
+34.792 pruebas, sobre el PR con la rama principal ya juntada. GitHub también salió en
+verde.
+- **Un ROJO que no era del código.** La revisión del #1347 salió ROJO por 2 pruebas del robot
+  de NUEVA EPS. Claude había instalado Playwright en el entorno de la revisión con la
+  batería ya corriendo, para probar los pantallazos en un Chromium de verdad. El robot de
+  NUEVA EPS se había cargado sin Playwright, y sus pruebas corrieron ya con él.
+- **La lección:** no se instala nada en el entorno de la revisión mientras corre. Si hace
+  falta, se instala aparte, y la revisión se repite de principio a fin.
+
 #### PENDIENTE
 - **La evidencia de los 6 de la HUS0000577048.** Se mandaron sin pantallazo del robot.
   Hay que abrir «Reporte Glosas IPS» con esa factura en el Chrome del robot y correr
