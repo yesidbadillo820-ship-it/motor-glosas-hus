@@ -83,6 +83,46 @@ la rama ya unida con `motor-glosas`, dio VERDE: pasan 34.550 pruebas y se saltan
 8 trabajos arrancó: la cuenta tiene un pago fallido, y `motor-glosas` estaba rojo igual.
 Quedó explicado en un comentario del PR.
 
+**La corrida en el PC (30-11, 17:01).** Yesid corrió `--aplicar` y subió el Excel
+`REANALIZAR_ASEGURADORAS_30112026_1701.xlsx`:
+
+- re-analizó las 38 que quedaban sin una sola falla, en 36 minutos (2.143 segundos);
+- las 38 quedaron RESPONDIDA y ya sin el texto de extemporánea: 34 con RE9901 y 4 con
+  RE9602, glosa injustificada al 100 % (GL-7552, GL-8048, GL-8049 y GL-9892). El arreglo
+  del estado funcionó con datos reales;
+- la #9445 no entró porque ya no estaba como EXTEMPORANEA. Las 38 suman $188.851.117: el
+  total de las 39 menos los $54.825 de la #9445.
+
+Cómo quedaron:
+
+| Veredicto | Glosas | Valor |
+|---|---|---|
+| LISTO | 21 | $127.959.277 |
+| LISTO, con «antes de radicar, complete: falta el soporte de la causal» | 3 | $14.660.171 |
+| NO LISTO | 14 | $46.231.669 |
+
+- **Las 3 LISTO con soporte faltante** son GL-8053, GL-9904 y GL-9906. Ese motivo solo
+  sale cuando el escrito trae el aviso «NO RADICAR TODAVÍA», así que hay que adjuntar el
+  soporte antes de radicar.
+- **Mundial sale mal:** 9 de sus 10 glosas salieron NO LISTO; solo la GL-6859 salió LISTO.
+  De AXA Colpatria, 18 de 20 salieron LISTO. No se sabe todavía si es por el texto que
+  llegó de Mundial o por el motor.
+- **Los motivos de los 14 NO LISTO:**
+  - 6 dan por cierto un dato que el motor no pudo confirmar;
+  - 4 no contestan lo que objeta la entidad;
+  - 2 nombran un contrato que el motor no tiene con esa entidad;
+  - 2 nombran un código que no está en la glosa;
+  - 2 traen citas con hallazgos GRAVES;
+  - 1 contradice el contrato cargado;
+  - 1 habla de la vigencia o la tarifa sin la fecha del servicio;
+  - 1 trae una cifra SOAT que no salió ni de la glosa ni del motor.
+- **Columnas vacías:** CÓDIGO DE GLOSA y CÓDIGO ANTES salieron vacías en las 38. No es una
+  falla del robot. Esas glosas entraron por la recepción de Cartera, que guarda el tipo de
+  glosa pero no la causal, y la importación les dejó el texto fijo sin guardarles código de
+  respuesta (`recepcion_service`, rama EXTEMPORANEA).
+- **Un defecto del Excel del robot:** la columna «POR QUÉ NO ESTÁ LISTO» junta los defectos
+  con lo que falta completar. Por eso las 3 LISTO dicen ahí «Falta el soporte…».
+
 **Costo y tiempo.** Cada glosa es una llamada a la IA, igual que el botón, con la IA que
 tenga el motor configurada. Tarda de 20 segundos a 2 minutos por glosa, y la primera puede
 tardar más mientras el servidor de soportes arma su índice. Para las 39 hay que calcular
@@ -90,16 +130,19 @@ cerca de una hora.
 
 #### PENDIENTE
 
-- El PR ya está fusionado (#1332). Falta que el motor del PC se actualice
-  (`autodeploy_motor_local.cmd YA`). Después:
-  1. correrlo sin opciones, para ver cuántas son de verdad y cuáles ya se radicaron;
-  2. el piloto con la #9445, y mirarla en el motor;
-  3. si está bien, `--aplicar`.
+- Que Yesid trabaje en el motor las 17 que no están para radicar: las 14 NO LISTO y las 3
+  LISTO con el aviso «NO RADICAR TODAVÍA». Después, que radique las 21 LISTO.
+- Ninguna de las 38 tenía fecha de «Marcar radicada». Hay que confirmar que ninguna se
+  contestó ya por fuera del motor con el texto de extemporánea, por ejemplo en el Excel de
+  respuesta.
+- Averiguar por qué Mundial sale NO LISTO en 9 de 10. Para eso hay que mirar el texto de
+  una de sus glosas; la más grande es la GL-7063.
+- En el Excel del robot, separar «por qué no está listo» de «antes de radicar, complete»,
+  como lo hace la ficha del motor.
 
 #### LO QUE SIGUE
 
-- Con el Excel del robot, revisar las que queden NO LISTO (casi siempre falta un soporte,
-  como la factura electrónica o los RIPS de la FA0101) y las que ya estaban radicadas.
+- La causa de Mundial, con el texto de la GL-7063.
 
 #### CHANGELOG
 
