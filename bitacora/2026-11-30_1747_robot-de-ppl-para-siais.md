@@ -62,6 +62,15 @@ perfil y sin la sesión del Chrome de siempre.
   la pantalla de entrada, otra página de SIAIS u otra factura escogida.
 - 5 pruebas nuevas, 32 en total.
 
+**El ensayo de verdad (01-12, 8:05 a. m.).** Con SIAIS abierto en la ventana del robot
+y la factura escogida, el ensayo leyó los 6 renglones y dijo «contesta con RE9901» en
+los 6. Los caracteres de cada uno (746, 1.377, 968, 964, 964 y 894) son los de los
+textos de la médica del trámite 197774, sin el `_x000d_`: lo que el robot va a subir es
+lo que se pegó en el motor. No tocó nada en SIAIS.
+- El primer renglón que contestaría el piloto es el CL0101 de $1.315.200 (habitación),
+  cuyo texto dice «INICIO EL 29/11/2026». Se le avisó a Yesid antes del piloto: decide
+  él si va así o lo corrige primero con la médica.
+
 #### PENDIENTE
 - **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
   orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que
