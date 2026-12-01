@@ -4694,6 +4694,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - Si aun así no cabe, se corta entre bloques y dice cuántos conceptos faltan. La marca de
     corte ya se reconoce también en MAYÚSCULAS, que es como la lee el motor: antes, con la
     glosa cortada, el motor repartía la plata como si estuviera completa.
+  - *Lo propuso Claude, con la lista del PC del 01-12 (707 cortadas):* si la glosa no
+    cabe entera, los bloques de muchos renglones llevan los primeros 40 servicios y
+    cuántos más hay, con su total. La GL-9455 de SALUD TOTAL (1.328 conceptos con la
+    misma SO3601) quedaba sin un solo concepto. Si ni el primer bloque cabe, va
+    cortado, nunca vacío.
   - Las glosas que ya estaban en la base se rehacen con
     `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
     que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la

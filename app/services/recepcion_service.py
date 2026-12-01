@@ -337,21 +337,48 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
     )
     if len(grupos) < len(conceptos):
         cabeza += f", en {len(grupos)} bloques: los renglones con la misma glosa van juntos"
-    bloques = [cabeza + ":"]
-    largo = len(bloques[0])
-    for i, grupo in enumerate(grupos, start=1):
-        bloque = _bloque_del_texto(i, grupo)
-        # 01-12-2026: se corta entre bloques, no a la mitad de una observación, y se
-        # dice cuántos conceptos quedaron por fuera. «[... truncado]» sigue siendo la
-        # marca que leen `multi_codigo` y `factura_de_compra` para no contestar una
-        # parte como si fuera todo.
-        if largo + 2 + len(bloque) > _MAX_TEXTO_CONCEPTOS:
-            faltan = sum(len(g) for g in grupos[i - 1 :])
-            bloques.append(f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto.")
-            break
-        bloques.append(bloque)
+    cabeza += ":"
+    bloques = [_bloque_del_texto(i, g) for i, g in enumerate(grupos, start=1)]
+    if len(cabeza) + sum(2 + len(b) for b in bloques) > _MAX_TEXTO_CONCEPTOS:
+        # 01-12-2026 (lista del PC: la HUS0000566818 de SALUD TOTAL, 1.328 conceptos con
+        # la misma SO3601). Si no cabe entera, los bloques de muchos renglones llevan los
+        # primeros servicios y cuántos más hay: un solo bloque no puede llevarse todo el
+        # espacio, y lo primero que tiene que leer la IA es cada glosa distinta.
+        bloques = [
+            _bloque_del_texto(i, g, tope=_SERVICIOS_POR_BLOQUE_SI_NO_CABE)
+            for i, g in enumerate(grupos, start=1)
+        ]
+    return _con_el_tope(cabeza, bloques, grupos)
+
+
+#: Si la glosa no cabe entera, cuántos servicios se escriben uno por uno en un bloque
+#: que junta muchos renglones (01-12-2026).
+_SERVICIOS_POR_BLOQUE_SI_NO_CABE = 40
+
+
+def _con_el_tope(cabeza: str, bloques: list[str], grupos: list[list]) -> str:
+    """El texto con los bloques que caben en `_MAX_TEXTO_CONCEPTOS`, marca incluida.
+
+    01-12-2026: se corta entre bloques, no a la mitad de una observación, y se dice
+    cuántos conceptos quedaron por fuera. «[... truncado]» es la marca que leen
+    `multi_codigo` y `factura_de_compra` para no contestar una parte como si fuera
+    todo. Si ni el primer bloque cabe, va cortado: la IA siempre lee algo."""
+    partes = [cabeza]
+    largo = len(cabeza)
+    for i, bloque in enumerate(bloques):
+        if largo + sum(2 + len(b) for b in bloques[i:]) <= _MAX_TEXTO_CONCEPTOS:
+            return "\n\n".join(partes + bloques[i:])
+        faltan = sum(len(g) for g in grupos[i:])
+        marca = f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
+        if largo + 2 + len(bloque) + 2 + len(marca) > _MAX_TEXTO_CONCEPTOS:
+            if i == 0:
+                sitio = max(_MAX_TEXTO_CONCEPTOS - largo - 4 - len(marca), 0)
+                partes.append(bloque[:sitio].rstrip())
+            partes.append(marca)
+            return "\n\n".join(partes)
+        partes.append(bloque)
         largo += 2 + len(bloque)
-    return "\n\n".join(bloques)
+    return "\n\n".join(partes)
 
 
 def _llave_del_bloque(c) -> tuple:
@@ -384,10 +411,14 @@ def _grupos_de_la_misma_glosa(conceptos: list) -> list[list]:
     return list(grupos.values())
 
 
-def _bloque_del_texto(i: int, grupo: list) -> str:
+def _bloque_del_texto(i: int, grupo: list, tope: Optional[int] = None) -> str:
     """El bloque de un concepto o de varios con la misma glosa. Uno solo queda como
     siempre. Varios: cuántos son, cada servicio con su valor, el total y la
-    observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee)."""
+    observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee).
+
+    Con `tope`, van solo los primeros servicios y una línea con cuántos más hay y por
+    cuánto. Ese bloque ya no se lee renglón por renglón (`renglones_del_bloque` da []:
+    no se adivina), pero el total, la causal y la observación siguen ahí."""
     from app.services.respuesta_del_concepto import observacion_sin_el_valor_del_renglon
     from app.utils.parsers_glosa import RENGLONES_CON_LA_MISMA_GLOSA
 
@@ -398,11 +429,18 @@ def _bloque_del_texto(i: int, grupo: list) -> str:
     lineas = [encabezado]
     if len(grupo) > 1:
         lineas.append(f"{RENGLONES_CON_LA_MISMA_GLOSA}: {len(grupo)}")
-    for x in grupo:
+    escritos = grupo if tope is None or len(grupo) <= tope else grupo[:tope]
+    for x in escritos:
         servicio = " — ".join(s for s in (x.cups_codigo, x.cups_descripcion) if s)
         if servicio:
             valor = f" ({_fmt_cop(x.valor_objetado)})" if len(grupo) > 1 else ""
             lineas.append(f"Servicio/CUPS: {servicio}{valor}")
+    if len(escritos) < len(grupo):
+        resto = grupo[len(escritos) :]
+        lineas.append(
+            f"… y {len(resto)} renglones más con esta misma glosa, por "
+            f"{_fmt_cop(sum(float(x.valor_objetado or 0) for x in resto))}"
+        )
     for centro in dict.fromkeys(x.centro_costo for x in grupo if x.centro_costo):
         lineas.append(f"Centro de costo: {centro}")
     total = sum(float(x.valor_objetado or 0) for x in grupo)
