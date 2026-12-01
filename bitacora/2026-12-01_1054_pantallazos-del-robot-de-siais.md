@@ -73,6 +73,29 @@ la IPS, sin filtrar. Esa foto no prueba nada, y el robot la dio por buena.
 - **Lo que no se probó:** cómo filtra el reporte real de SIAIS. Si su tabla se pide al
   servidor, el filtro depende de él. Si no filtra, el robot lo dice.
 
+**El reporte, página por página (12:01 p. m.).** Con el arreglo de arriba, el robot ya
+no dio por buena ninguna foto: dos veces marcó `_SIN_LA_FACTURA`. Yesid mandó la página del
+reporte guardada (`siais_reporte.html`). Ahí se vio por qué no encontraba la factura:
+- con la fecha 16/10/2026 (la de la factura en el trámite de DGH, `FacturaCartera.Fecha`)
+  el reporte trae 21 registros de a 10 por página, y la primera página es toda de la
+  HUS577320;
+- SIAIS pide cada página a su servidor y no atiende el buscador de la tabla;
+- la tabla tiene 18 columnas, varias con textos largos en un solo renglón, y la foto solo
+  alcanzaba a mostrar las primeras.
+
+**Arreglo:**
+- Si el buscador no sirve, el robot pone la tabla de a 100 renglones y la mira página por
+  página, hasta 120 páginas. Cada 5 páginas dice por dónde va.
+- Para la foto deja a la vista solo las columnas que prueban la respuesta: factura, fecha,
+  código de glosa, valor, código de respuesta, aceptado, sustentado y estado. Achica la
+  letra (85 %).
+- Después deshace solo lo que cambió: la tabla de «Individual», con la que contesta el
+  robot, tiene columnas que SIAIS esconde a propósito y que siguen escondidas.
+- **Prueba en un Chromium de verdad,** con DataTables real, el buscador apagado, los 18
+  títulos del reporte y la factura en la segunda página de a 100: la encontró en 3,3 s. La
+  foto salió con las 8 columnas y los 6 renglones (RE9901, $ 0,00 aceptado, RESPONDIDA). Al
+  final, la tabla quedó en la página 1, de a 10, con sus 18 columnas.
+
 #### PENDIENTE
 - **La evidencia de los 6 de la HUS0000577048.** Se mandaron sin pantallazo del robot. Lo
   más seguro: «Respuesta Glosa → Individual» con la factura escogida, que dice «Ningún
