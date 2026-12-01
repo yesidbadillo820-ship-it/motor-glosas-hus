@@ -45,7 +45,7 @@ from __future__ import annotations
 import html as _html
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from io import BytesIO
 from typing import Optional
 
@@ -482,6 +482,34 @@ def _fmt_fecha_hora(dt) -> str:
 # ─── Generación del Excel ─────────────────────────────────────────────────
 
 
+def respondidas_entre(desde: date, hasta: date):
+    """Condición de la consulta: la glosa se respondió entre esos días de Bogotá, los
+    dos incluidos. Cuenta que su escrito se haya guardado ese día
+    (`dictamen_generado_en`) o que uno de sus conceptos haya recibido su respuesta
+    ese día (`ConceptoGlosaRecord.respondido_en`, PN-82).
+
+    01-12-2026: el «Formato DGH» sin fechas bajaba todo lo respondido desde siempre,
+    y Yesid lo necesitaba «con la respuesta al día de hoy» para el masivo del Ing.
+    Las fechas de «Historial» son las del día en que la glosa entró al motor; esta es
+    la del día en que se respondió."""
+    from sqlalchemy import and_, or_, select
+
+    from app.repositories.glosa_repository import _inicio_del_dia_en_utc
+
+    if desde > hasta:
+        desde, hasta = hasta, desde
+    a = _inicio_del_dia_en_utc(desde)
+    b = _inicio_del_dia_en_utc(hasta + timedelta(days=1))
+    return or_(
+        and_(GlosaRecord.dictamen_generado_en >= a, GlosaRecord.dictamen_generado_en < b),
+        GlosaRecord.id.in_(
+            select(ConceptoGlosaRecord.glosa_id).where(
+                ConceptoGlosaRecord.respondido_en >= a, ConceptoGlosaRecord.respondido_en < b
+            )
+        ),
+    )
+
+
 def generar_filas_dgh(
     db: Session,
     glosas: list[GlosaRecord],
@@ -509,7 +537,19 @@ def generar_filas_dgh(
     for g in glosas:
         nombre_an, nombre_na, nit = resolver_tercero(g)
         estado_cxc = estado_cxc_objecion(g)
-        observacion_limpia = limpiar_dictamen_para_dgh(g.dictamen or "", g)
+        # 01-12-2026: el «Formato DGH» se quedaba pensando y no sacaba nada. Cada
+        # concepto sin escrito propio usa el de la glosa, y se limpiaba una vez por
+        # concepto: en una factura de 1.328 conceptos (la HUS0000566818), el mismo
+        # texto 1.328 veces. Ahora cada texto se limpia una vez por glosa. La
+        # limpieza solo depende del texto y de la glosa, así que sale lo mismo.
+        limpios: dict[str, str] = {}
+
+        def _limpio(html: str) -> str:
+            if html not in limpios:
+                limpios[html] = limpiar_dictamen_para_dgh(html, g)
+            return limpios[html]
+
+        observacion_limpia = _limpio(g.dictamen or "")
         codigo_resp = codigo_respuesta_efectivo(g)
         valor_aceptado = float(g.valor_aceptado or 0.0)
         fecha_doc = _fmt_fecha(g.fecha_documento_dgh or g.creado_en)
@@ -521,15 +561,14 @@ def generar_filas_dgh(
 
         conceptos = conceptos_por_glosa.get(g.id, [])
         # Lo que irá en OBSERVACION, renglón por renglón, y si trae instrucciones.
-        obs_conceptos = [
-            limpiar_dictamen_para_dgh(c.dictamen_html or g.dictamen or "", g) for c in conceptos
-        ]
+        obs_conceptos = [_limpio(c.dictamen_html or g.dictamen or "") for c in conceptos]
         textos_del_caso = "\n".join(
             [g.texto_glosa_original or "", g.observacion_eps or ""]
             + [c.observacion_eps or "" for c in conceptos]
         )
         marcas: list[str] = []
-        for obs in obs_conceptos or [observacion_limpia]:
+        # Cada texto distinto se revisa una vez: el mismo texto da las mismas marcas.
+        for obs in dict.fromkeys(obs_conceptos or [observacion_limpia]):
             for m in instrucciones_del_motor(obs, textos_del_caso):
                 if m not in marcas:
                     marcas.append(m)

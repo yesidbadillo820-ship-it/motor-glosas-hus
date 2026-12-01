@@ -1649,8 +1649,8 @@ los roles.
 | **Buscar** | Busca por paciente, entidad, código o CUPS. |
 | **Las entidades** y **los estados** | Filtran la lista. Los estados son sin responder, requiere soportes, ratificada, conciliada y otros. |
 | **Filtros avanzados ▾** | Más filtros. |
-| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. |
-| **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. |
+| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. Desde el 01-12-2026, **sin fechas baja lo que se respondió hoy**, por el día en que se respondió cada glosa o su concepto; para otro rango se ponen «Desde» y «Hasta» en «Filtros avanzados» (esas son las del día en que la glosa entró al motor). El aviso dice cuántas glosas trae el archivo. |
+| **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. Desde el 01-12-2026 tampoco lleva las copias que «Analizar» deja ocultas (PN-82), que antes salían sin factura; en «Historial» tampoco salen. |
 | **CSV** | La lista en CSV. |
 
 ### 4.8 Vencimientos
