@@ -30,6 +30,10 @@ from app.services.exportar_dgh import (
 
 #: Cuántas glosas van en el archivo (01-12-2026): la pantalla lo dice al bajarlo.
 ENCABEZADO_GLOSAS_EN_EL_ARCHIVO = "X-Glosas-En-El-Archivo"
+#: Las que van con un renglón sin el Oid de DGH, que DGH no puede cargar (CO-26), y sus
+#: facturas (01-12-2026, el Excel del 01-12: cuatro renglones así).
+ENCABEZADO_SIN_OID = "X-Glosas-Sin-Oid"
+ENCABEZADO_FACTURAS_SIN_OID = "X-Facturas-Sin-Oid"
 
 router = APIRouter(prefix="/exportar", tags=["exportar"])
 
@@ -100,8 +104,9 @@ def exportar_formato_dgh(
     # 19-11-2026: las glosas cuyo escrito trae instrucciones del motor no van; la
     # pantalla dice cuántas y de qué facturas (ver `exportar_dgh`).
     fuera: list[dict] = []
+    sin_oid: list[dict] = []
     try:
-        buf = generar_excel_dgh(db, glosas, fuera=fuera)
+        buf = generar_excel_dgh(db, glosas, fuera=fuera, sin_oid=sin_oid)
     except ImportError:
         raise HTTPException(status_code=503, detail="openpyxl no instalado en el servidor")
 
@@ -119,6 +124,7 @@ def exportar_formato_dgh(
                 else ""
             )
             + (f" · {len(fuera)} por fuera por instrucciones del motor" if fuera else "")
+            + (f" · {len(sin_oid)} con renglones sin el Oid de DGH" if sin_oid else "")
         ),
     )
 
@@ -129,6 +135,21 @@ def exportar_formato_dgh(
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             ENCABEZADO_GLOSAS_EN_EL_ARCHIVO: str(len(glosas) - len(fuera)),
+            ENCABEZADO_SIN_OID: str(len(sin_oid)),
+            # Sin factura, el motor la guarda como «N/A»: el aviso dice «sin factura».
+            ENCABEZADO_FACTURAS_SIN_OID: quote(
+                json.dumps(
+                    sorted(
+                        {
+                            f["factura"]
+                            if (f["factura"] or "").strip().upper() not in ("", "N/A")
+                            else "sin factura"
+                            for f in sin_oid
+                        }
+                    )
+                ),
+                safe="",
+            ),
             ENCABEZADO_CON_INSTRUCCIONES: str(len(fuera)),
             # Codificado (JSON y luego %XX): un encabezado HTTP no admite
             # cualquier carácter. La pantalla lo lee con
