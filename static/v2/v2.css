@@ -1352,6 +1352,8 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .rd-donde { font-size: calc(.78rem * var(--letra, 1)); margin-top: 2px; word-break: break-word; }
 .rd-chequeo { list-style: none; padding: 0; margin: 10px 0; font-size: calc(.9rem * var(--letra, 1)); }
 .rd-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+/* 01-12-2026, «la 3»: las facturas de «Marcar radicadas con un GI», cada una con su casilla. */
+.rd-marcar-lista { max-height: 260px; overflow: auto; margin: 8px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r); display: flex; flex-direction: column; }
 
 /* ── Subir Excel (la entrada única) y el Buzón — 06-11-2026 ─────────────
    static/v2/v2-entrada.js. Con las mismas variables de la página: el modo
