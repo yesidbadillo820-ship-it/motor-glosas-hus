@@ -13,7 +13,7 @@ intermedia».
 
 | Archivo | Qué es |
 |---|---|
-| `linea_base_glosas_<desde>_a_<hasta>.csv` | Las cifras. Lleva un renglón por indicador, por renglón de las cinco consultas, por cuadre y por comprobación. Va separado por «;». |
+| `linea_base_glosas_<desde>_a_<hasta>.csv` | Las cifras. Lleva un renglón por indicador, por renglón de las consultas, por cuadre, por glosa de las listas y por comprobación. Va separado por «;». |
 | `linea_base_glosas_<desde>_a_<hasta>.json` | Lo mismo. Además trae la fecha de corte, el rango, el total de registros, las consultas tal como se corrieron, las diferencias con el plan y la huella del CSV. |
 | `linea_base_glosas_<desde>_a_<hasta>.sha256` | La huella de los dos archivos. `sha256sum -c` comprueba que nadie los tocó. |
 
@@ -23,44 +23,48 @@ nombre. Su JSON dice «intermedia».
 
 ## De dónde salen las cifras
 
-- **Las cinco consultas del plan (Parte V), literales:**
-  - A, causal × pagador;
-  - B, estado y decisión del pagador;
-  - C, cumplimiento del plazo;
-  - D, devoluciones;
-  - E, el gate.
-- **Solo cambian tres cosas:**
-  - el rango, que va con `--desde` y `--hasta`;
-  - la D cuenta la devolución con '1', 'S' o 'Y' (`app/api/routers/glosas_stats.py:2249`);
-  - la E cuenta los rechazos con los estados del motor de hoy, «RECHAZADO_PRE» y «RECHAZADO_POST» (`app/services/quality_gate/orchestrator.py:64`).
-- **Las anuladas quedan fuera de todo.** Cada consulta se corre otra vez solo con ellas y se resta, así la consulta no se toca.
+Salen de las cinco consultas del plan (Parte V), con lo que Yesid decidió el 01-12-2026
+(registro, PU-17 a PU-29):
+- **El día de llegada** es el del informe de Gestión: la fecha de recepción tal cual y,
+  sin ella, la carga en hora de Bogotá. «Hoy» también es el de Bogotá.
+- **Las anuladas y las copias ocultas quedan fuera de todo**, con la condición del motor:
+  `informe_gestion.cuentan()`.
+- **La C** reparte el plazo en cinco montones, y el dictamen se mira en hora de Bogotá.
+- **La B** cuenta como «respondida» lo que el motor ya cuenta así: estado o flujo
+  contestado, o `radicado_en` con valor.
+- **La D** separa la hoja DEVOLUCIONES (`es_devolucion = '1'`), las marcadas S o Y (son
+  glosas, P-227) y, de control, la causal DE.
+- **La E** cuenta los estados del motor de hoy, y aparta las corridas sobre copias
+  ocultas o anuladas.
 
 | # | Indicador | Sale de |
 |---|---|---|
 | 1 | Respondidas en plazo: en_plazo / (en_plazo + tarde + vencidas_sin_dictamen) | Consulta C |
 | 2 | Glosas vencidas sin dictamen | Consulta C |
-| 3 | Ítems con evidencia citada: verificados / ítems | Consulta E y `conceptos_glosa`. Hoy da cero, y ese cero es la línea base de F2 y F6 |
+| 3 | Ítems con evidencia citada: verificados / ítems | Consulta E y `conceptos_glosa`. 0 % hasta F2, y ese cero es la línea base |
 | 4 | Tasa de ratificación: decision_eps ratificada / respondidas | Consulta B |
 | 5 | Valor recuperado: recuperado / objetado | Consulta A |
-| 6 | Peso de las devoluciones: devoluciones / total | Consulta D |
+| 6 | Peso de las devoluciones: devoluciones / total | Consulta D, solo la marca '1' |
 | 7 | Causas raíz identificadas | El informe de F4. Aquí sale «pendiente del informe de causa raíz (F4)», no en cero |
 
 ## Los tres cuadres y las dos comprobaciones
 
-1. **Contra el informe de Gestión**, con el mismo rango y el mismo corte. Si no coincide,
-   se muestran las dos cifras y la diferencia, y no se guarda nada.
-2. **Dentro de la base, por glosa:** los ítems de cada glosa contra su valor. Da cuántas
-   cuadran, cuántas no (con su número y la diferencia) y cuántas no tienen ítems. Se
-   informa, no se corrige: es la primera tarea de F2.
-3. **Los plazos cierran:** en plazo, tarde, vencidas y las sin `fecha_vencimiento` suman
-   el total. Las sin fecha van con su número: el reloj de F1 no las puede vigilar.
+1. **Contra el informe de Gestión**, con el mismo rango y el mismo corte. Dice aparte
+   cuántas copias ocultas y anuladas quedaron por fuera. Si no coincide, no se guarda
+   nada.
+2. **Dentro de la base, por glosa:** los ítems de cada glosa contra su valor. Da dos
+   listas, las que no cuadran (con las dos cifras y la diferencia) y las que no tienen
+   ítems. Se informa, no se corrige: es la primera tarea de F2.
+3. **Los plazos cierran:** los cinco montones suman el total. Las glosas sin fecha de
+   vencimiento van con su número, porque el reloj de F1 no las puede vigilar.
 
 Las comprobaciones son las de F0: contra `SELECT COUNT(*)` de toda la tabla y contra
 `CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365`.
 
 ## Cómo se congela (una sola vez)
 
-1. Fusionar el PR y correr el autodespliegue (lo hace Yesid).
+1. Fusionar el PR y correr el autodespliegue (lo hace Yesid). **No se congela con la
+   versión del #1364**, que es la vieja.
 2. En el PC del motor, PowerShell normal, sin administrador:
 
    ```
@@ -69,13 +73,11 @@ Las comprobaciones son las de F0: contra `SELECT COUNT(*)` de toda la tabla y co
    .\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365
    ```
 
-   El primero es el **ensayo**. Muestra las siete cifras, los tres cuadres y las dos
+   El primero es el **ensayo**: muestra las siete cifras, los tres cuadres y las dos
    comprobaciones, y no guarda nada. El segundo es la otra cuenta: su total de conceptos
    y de pesos tiene que ser igual al de la comprobación 2.
-3. Antes de congelar, Yesid contesta P-284 a P-287 del registro: las copias ocultas, la
-   hora de la carga, el montón que le falta al cuadre 3 y qué es «respondidas». Con eso
-   resuelto y todo cuadrando, se congela fuera del repositorio, porque el autodespliegue
-   deja la copia del PC igual a GitHub:
+3. Si todo cuadra, se congela fuera del repositorio, porque el autodespliegue deja la
+   copia del PC igual a GitHub:
 
    ```
    .\tools\LINEA_BASE_GLOSAS.cmd --congelar --salida "D:\USUARIO CARTERA\Documents\LINEA BASE GLOSAS"

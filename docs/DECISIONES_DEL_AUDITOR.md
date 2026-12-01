@@ -9494,6 +9494,17 @@ mensaje de Yesid del 01-12-2026.
   - *Cómo quedó (01-12):* las cinco van literales en `tools/linea_base_glosas.py`, con
     las diferencias de PU-21. Para sacar las anuladas sin tocar las consultas, cada una se
     corre otra vez solo con ellas y se resta (lo propuso Claude). *(01-12-2026 · Yesid)*
+  → *Más tarde, el mismo día, Yesid contestó P-283: «La Parte V que le mandé es el texto
+  completo: son las cinco consultas A–E, los siete indicadores, los tres cuadres y cómo se
+  congela. No existe un plan más largo.»* También dio los campos de cada consulta. A:
+  `eps`, `codigo_glosa` y los tres valores. B: `estado`, `decision_eps` y
+  `workflow_state`. C: `fecha_vencimiento`, `dictamen_generado_en` y `fecha_recepcion`.
+  D: `es_devolucion`. E: `quality_gate_runs`, `estado` y `score_final`. Desde ese momento
+  las anuladas ya no se restan: quedan fuera con la condición del motor (PU-23).
+  - *Aviso de Claude:* en esa misma respuesta confirmó lo provisional de P-283 («C, el
+    plazo de Vencimientos con radicado_en»; «D, la causal DE»), pero las consultas que
+    mandó cuentan la C con `dictamen_generado_en` y la D con `es_devolucion = '1'`
+    (PU-25 y PU-28). Se aplican las consultas, que son lo explícito.
 - **PU-18 · Las definiciones que el plan no traía.** «Glosa: una fila de `historial`. Es
   la unidad de los indicadores 1, 2, 4, 5 y 6.» «Ítem: una fila de `conceptos_glosa` (la
   tabla que cuelga de `historial.id`): un concepto/CUPS que la EPS glosó dentro de esa
@@ -9509,6 +9520,8 @@ mensaje de Yesid del 01-12-2026.
     (23-11-2026: la «S» ya no vuelve devolución una glosa, que se reconoce por su causal
     DE). Para la línea base se aplica lo de hoy, y el ensayo muestra aparte cuántas son
     por causal.
+  → *Resuelto el mismo día en PU-28: la «S» no vuelve devolución una glosa; la cifra 6
+  cuenta solo la marca '1'.*
 - **PU-19 · Corrección 1: las consultas son cinco.** «En mi mensaje de ayer dije «cinco
   consultas (A a D más la de casos)». Está mal: son A, B, C, D y E, y la E es la del gate
   (`quality_gate_runs`), que es la base del indicador 3 junto con los ítems. No hay una
@@ -9544,6 +9557,8 @@ mensaje de Yesid del 01-12-2026.
       «RECHAZADO_PRE» y «RECHAZADO_POST»
       (`app/services/quality_gate/orchestrator.py:64`). Se cuenta lo que empieza por
       RECHAZADO.
+  → *El arreglo (a) lo cambió Yesid el mismo día (PU-28): las marcadas S o Y no son
+  devoluciones; la cifra 6 cuenta solo '1'. La E quedó como la escribió él (PU-27).*
 - **PU-22 · Cómo queda F0.** «Se corre una sola vez con --desde 2026-01-01, y el rango
   queda escrito en el JSON.» «El ensayo muestra las seis cifras de la base y el 7
   rotulado «pendiente del informe de causa raíz (F4)», no en cero.» «Los tres cuadres
@@ -9553,6 +9568,67 @@ mensaje de Yesid del 01-12-2026.
   hechos y el ensayo muestre los tres cuadres.» «La prueba que falló (_miles) la resolvió
   bien usando a_texto() de tools/_dinero.py, y la guardia de pesos no se debilita: se saca
   el redondeo a su propia función. Así se hace.» *(01-12-2026 · Yesid)*
+
+- **PU-23 · Las copias ocultas quedan fuera, como las anuladas (antes P-284).** «Se
+  dejan por fuera, igual que las anuladas. No son glosas: guardan la respuesta de un
+  concepto. El motor ya lo hace así en las cuentas de plata (informe_gestion.cuentan(), y
+  glosa_repository._NO_OCULTA_POR_DUPLICADA), y la línea base tiene que contar como
+  Gestión para que el cuadre 1 sirva de algo. Si el motor de hoy ya tiene esas dos
+  funciones, úselas en vez de escribir la condición a mano.» «A todas las consultas A–E y
+  a los tres cuadres se les agrega la misma condición […] El cuadre 1 muestra aparte
+  cuántas copias ocultas y cuántas anuladas quedaron por fuera.» *(01-12-2026 · Yesid)*
+  - *Cómo quedó:* las dos funciones existen hoy. `tools/linea_base_glosas.py` escribe
+    `informe_gestion.cuentan()` en SQL de SQLite y la pone en cada consulta. En la E, la
+    condición va sobre la glosa de cada corrida.
+- **PU-24 · La hora se cuenta como Gestión (antes P-285).** «Aquí el plan estaba mal, y
+  su observación es la correcta. La regla del motor (informe_gestion._dia_de_llegada) es:
+  la fecha de recepción es un día de calendario y se lee tal cual; el momento de carga se
+  guarda en hora universal y se pasa a Bogotá. […] a `fecha_recepcion` NO se le resta
+  nada, porque se corre un día hacia atrás.» El día de llegada: `CASE WHEN
+  fecha_recepcion IS NOT NULL THEN date(fecha_recepcion) ELSE date(creado_en, '-5
+  hours') END`, y «para «hoy» se usa date('now','-5 hours'), no date('now')». «Si
+  aparece alguna [glosa que cambie de día], dígame cuántas: sería un dato de recepción
+  cargado a mano con hora y no con fecha.» *(01-12-2026 · Yesid)*
+- **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
+  el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
+  SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`
+  y `fecha_recepcion` son días de calendario y se leen tal cual; `dictamen_generado_en` es
+  un momento de verdad y va con '-5 hours'.» Las columnas de la consulta C son las que él
+  escribió (`en_plazo`, `tarde`, `vencidas_sin_dictamen`, `en_plazo_sin_dictamen`,
+  `sin_vencimiento`, `total`). *(01-12-2026 · Yesid)*
+- **PU-26 · «Respondidas» es la regla completa del motor (antes P-287).** «Su lista es la
+  misma del motor (informe_gestion._CONTESTADAS) […] Pero el motor no mira solo
+  `estado`: cuenta como contestada también si `workflow_state` trae uno de esos seis, o si
+  `radicado_en` tiene valor. Use la regla completa, no la lista sola.» «El numerador de la
+  tasa de ratificación son las que tienen `decision_eps` RATIFICADA, dentro de ese mismo
+  conjunto.» *(01-12-2026 · Yesid)*
+- **PU-27 · La consulta E corregida.** «La Consulta E estaba mal escrita en el plan.»
+  `quality_gate_runs.estado` guarda APROBADO, RECHAZADO_PRE, RECHAZADO_POST,
+  ESCALAR_HUMANO y PENDIENTE. La E cuenta las corridas, el score promedio, los rechazados
+  (`UPPER(TRIM(estado)) LIKE 'RECHAZADO%'`), los aprobados y los escalados. «Si alguna
+  corrida apunta a una glosa que hoy es copia oculta o está anulada, va aparte y se dice
+  cuántas: esas corridas no se suman a los rechazados de la línea base.» La cifra 3: «0 %
+  hasta F2, porque el gate está apagado. Ese cero es la línea base, no un error.»
+  *(01-12-2026 · Yesid)*
+- **PU-28 · La consulta D: la «S» no vuelve devolución una glosa.** «Lo decidido el 23-11
+  (P-227) es que la fila marcada «S» en «DEVOLUCION S/N» de la hoja de glosas sigue
+  entrando como glosa, y el motor solo avisa cuántas son. Si la contamos como devolución,
+  la restamos dos veces.» La cifra 6 se cuenta con `es_devolucion = '1'`, «que es la marca
+  de la hoja DEVOLUCIONES». «Las marcadas 'S' y 'Y' se muestran en un renglón aparte,
+  informativo»; «las de causal DE (codigo_glosa que empieza por DE) van en otro renglón
+  aparte, como control cruzado, sin sumarlas». «Si por causal DE sale mucha más plata que
+  por la hoja, eso es un hallazgo para F4 y lo quiero en el reporte.» *(01-12-2026 ·
+  Yesid)*
+- **PU-29 · Con esto se congela.** «Con las pruebas en verde, congele UNA vez, con
+  --desde 2026-01-01, y deje el CSV, el JSON y el .sha256 con la fecha de corte.» «Y no
+  corra --congelar con la versión que ya está en motor-glosas: esa es la del #1364, la
+  vieja. La corrección va en el PR nuevo, sobre la misma rama.» «Si algún nombre de tabla
+  o columna está distinto en el motor de hoy, use el de hoy y anótelo en el reporte. No lo
+  adivine ni lo deje a medias.» *(01-12-2026 · Yesid)*
+  - *Aviso de Claude:* la base está en el PC, y desde la nube no se ve (`CLAUDE.md`).
+    Congelar lo corre Yesid en `C:\motor-glosas\repo`, con la versión nueva ya
+    fusionada y desplegada. Claude revisa los tres archivos y los deja en
+    `data/linea_base/`.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -9644,28 +9720,6 @@ aquí y pasa a su frente.
   *Antes se llamaba P-260.* El mismo 26-11 otro chat tomó ese número para la mesa
   de conciliación; esta pasó al siguiente libre el 30-11-2026. Las bitácoras del
   26-11 y del 27-11 la nombran todavía P-260.
-
-- **P-284 · Las copias ocultas (DUPLICADA_OCULTA, PN-82) en la línea base.** Son filas
-  de `historial`, pero no son glosas: guardan la respuesta de un concepto. Por la
-  definición de PU-18 («una fila de `historial`») entran en las consultas; el informe de
-  Gestión no las cuenta, así que con ellas el cuadre 1 no cierra, y su valor infla lo
-  objetado. ¿Quedan por fuera, como las anuladas? *Mientras tanto:* adentro, como dice el
-  plan; el cuadre 1 dice cuántas son, y no se congela. *(01-12-2026 · decide Yesid)*
-- **P-285 · La hora de la carga.** `date(COALESCE(fecha_recepcion, creado_en))` lee
-  `creado_en` en hora universal, y el informe de Gestión lo pasa a hora de Bogotá. Una
-  glosa sin fecha de llegada cargada después de las 7 p. m. cae en el día siguiente, y en
-  los bordes del rango el cuadre 1 no cierra. ¿Como el plan o como Gestión? *Mientras
-  tanto:* como el plan; el cuadre 1 dice cuántas cambian de día. *(01-12-2026 · decide
-  Yesid)*
-- **P-286 · El montón que le falta al cuadre 3.** Una glosa sin dictamen y con el plazo
-  todavía corriendo no está en plazo, ni tarde, ni vencida, y sí tiene
-  `fecha_vencimiento`: con la fórmula de PU-20 no cierra. ¿Se agrega el montón «sin
-  dictamen, todavía en plazo»? *Mientras tanto:* se muestra aparte, y con él el cuadre
-  cierra. *(01-12-2026 · decide Yesid)*
-- **P-287 · Qué es «respondidas» en la tasa de ratificación.** La consulta B solo trae el
-  estado. *Mientras tanto:* RESPONDIDA, LEVANTADA, ACEPTADA, PARCIALMENTE_ACEPTADA,
-  RATIFICADA y CONCILIADA, las contestadas del informe de Gestión (lo propuso Claude).
-  *(01-12-2026 · decide Yesid)*
 
 ### COOSALUD
 

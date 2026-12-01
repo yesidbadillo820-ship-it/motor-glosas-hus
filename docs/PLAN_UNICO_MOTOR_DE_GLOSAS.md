@@ -436,3 +436,92 @@ coincide con lo que usted ya leyó, pero si el motor de hoy cambió algo (por ej
 
 No me ha llegado el texto de la sexta pregunta. Mándemelo tal cual y se lo respondo antes
 de que decida nada por su cuenta.
+
+---
+
+## Las respuestas a P-283 y a P-284 a P-287 (01-12-2026)
+
+Yesid, el mismo día: «Confirmado, y gracias por el aviso: la Consulta E estaba mal escrita
+en el plan. Las cuatro preguntas quedan contestadas abajo, y con eso puede reescribir,
+probar y congelar.» Lo que decidió está en el registro, de PU-23 a PU-29. Aquí van las
+consultas que escribió, tal cual.
+
+**La consulta E corregida.**
+
+```sql
+SELECT COUNT(*) AS corridas,
+       ROUND(AVG(score_final),1) AS score_promedio,
+       SUM(CASE WHEN UPPER(TRIM(estado)) LIKE 'RECHAZADO%' THEN 1 ELSE 0 END) AS rechazados,
+       SUM(CASE WHEN UPPER(TRIM(estado)) = 'APROBADO' THEN 1 ELSE 0 END) AS aprobados,
+       SUM(CASE WHEN UPPER(TRIM(estado)) = 'ESCALAR_HUMANO' THEN 1 ELSE 0 END) AS escalados
+FROM quality_gate_runs;
+```
+
+«Si alguna corrida apunta a una glosa que hoy es copia oculta o está anulada, va aparte y
+se dice cuántas: esas corridas no se suman a los rechazados de la línea base.»
+
+**La consulta D: la «S» no vuelve devolución una glosa.**
+
+```sql
+SELECT CASE WHEN TRIM(COALESCE(es_devolucion,'')) = '1' THEN 'DEVOLUCION (hoja DEVOLUCIONES)'
+            WHEN UPPER(TRIM(COALESCE(es_devolucion,''))) IN ('S','Y') THEN 'MARCADA S/Y (es glosa, P-227)'
+            ELSE 'NO' END AS clase,
+       COUNT(*) AS glosas,
+       SUM(COALESCE(valor_objetado,0)) AS valor_objetado
+FROM historial
+WHERE <día de llegada> >= :desde
+  AND UPPER(TRIM(COALESCE(estado,''))) NOT IN ('ANULADA','DUPLICADA_OCULTA')
+GROUP BY 1;
+```
+
+«El número de devoluciones del indicador 6 es la fila «DEVOLUCION (hoja DEVOLUCIONES)». Si
+por causal DE sale mucha más plata que por la hoja, eso es un hallazgo para F4 y lo quiero
+en el reporte.»
+
+**La condición de las copias ocultas y las anuladas**, en todas las consultas y cuadres:
+
+```sql
+UPPER(TRIM(COALESCE(estado,''))) NOT IN ('ANULADA','DUPLICADA_OCULTA')
+```
+
+«Si el motor de hoy ya tiene esas dos funciones, úselas en vez de escribir la condición a
+mano» (`informe_gestion.cuentan()` y `glosa_repository._NO_OCULTA_POR_DUPLICADA`).
+
+**El día de llegada**, como Gestión:
+
+```sql
+CASE WHEN fecha_recepcion IS NOT NULL THEN date(fecha_recepcion)
+     ELSE date(creado_en, '-5 hours') END
+```
+
+«y para «hoy» se usa date('now','-5 hours'), no date('now')».
+
+**La consulta C con sus cinco montones.**
+
+```sql
+SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+    AND date(dictamen_generado_en,'-5 hours') <= date(fecha_vencimiento))          AS en_plazo,
+SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+    AND date(dictamen_generado_en,'-5 hours') >  date(fecha_vencimiento))          AS tarde,
+SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL
+    AND date('now','-5 hours') > date(fecha_vencimiento))                          AS vencidas_sin_dictamen,
+SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL
+    AND date('now','-5 hours') <= date(fecha_vencimiento))                         AS en_plazo_sin_dictamen,
+SUM(fecha_vencimiento IS NULL)                                                     AS sin_vencimiento,
+COUNT(*)                                                                           AS total
+```
+
+**«Respondida»**, la regla completa del motor:
+
+```sql
+(UPPER(TRIM(COALESCE(estado,''))) IN (esos seis)
+ OR UPPER(TRIM(COALESCE(workflow_state,''))) IN (esos seis)
+ OR radicado_en IS NOT NULL)
+```
+
+«El numerador de la tasa de ratificación son las que tienen `decision_eps` RATIFICADA,
+dentro de ese mismo conjunto.»
+
+**El reporte:** «las siete cifras con número, los tres cuadres con sus conteos, cuántas
+copias ocultas y anuladas quedaron por fuera, cuántas marcadas S/Y y cuántas de causal DE
+(aparte), y las dos listas del cuadre 2 (glosas descuadradas y glosas sin ítems)».

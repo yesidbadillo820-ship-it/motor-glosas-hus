@@ -6,30 +6,25 @@ lectura y deja CSV, JSON y .sha256 en data/linea_base/. Parámetros --desde
 facturas; abre la base en lectura; el JSON lleva fecha de corte, rango, total y
 hash. Se congela una vez y no se vuelve a correr.»
 
-Las cinco consultas (A, B, C, D y E) son las del plan, Parte V, tal como las mandó
-Yesid. Solo cambian tres cosas, y cada una tiene su razón:
-- el rango: «El rango de las cuatro primeras se cambia por --desde y --hasta; no
-  toque nada más de la consulta»;
-- la D: la devolución es `es_devolucion` con '1', 'S' o 'Y', como en
-  app/api/routers/glosas_stats.py:2249 (lo pidió Yesid);
-- la E: el motor de hoy guarda «RECHAZADO_PRE» y «RECHAZADO_POST», no «rechazado»
-  (app/services/quality_gate/orchestrator.py:64). «Si el motor de hoy cambió algo,
-  manda el código de hoy y se anota la diferencia.»
+Las cinco consultas (A, B, C, D y E) son las del plan, Parte V, con lo que Yesid
+decidió el mismo día (registro, PU-17 a PU-29):
+- el día de llegada es como el del informe de Gestión: la fecha de recepción tal cual
+  y, sin ella, el momento de la carga pasado a hora de Bogotá; «hoy» también es el de
+  Bogotá (PU-24);
+- las anuladas y las copias ocultas (DUPLICADA_OCULTA, PN-82) quedan fuera de todo,
+  con la misma condición del motor, `informe_gestion.cuentan()` (PU-23);
+- la C tiene cinco montones y el total, y el dictamen se mira en hora de Bogotá
+  (PU-25);
+- «respondida» es la regla completa del motor: estado o flujo contestado, o
+  `radicado_en` (PU-26);
+- la E cuenta los estados del motor de hoy, y las corridas sobre una copia oculta o una
+  anulada van aparte (PU-27);
+- la D separa la hoja DEVOLUCIONES ('1'), las marcadas S o Y (son glosas, P-227) y, de
+  control, la causal DE (PU-28).
 
-Las definiciones (Yesid, 01-12-2026): la glosa es una fila de `historial`; el ítem, una
-fila de `conceptos_glosa`; el pagador, `eps` en mayúsculas y sin espacios («SIN
-ENTIDAD» si viene vacía); la causal, `codigo_glosa` igual («SIN CODIGO»); en plazo es
-`date(dictamen_generado_en) <= date(fecha_vencimiento)`. Las ANULADAS quedan fuera de
-todo: se cuentan aparte. Para no tocar las consultas, las anuladas se sacan corriendo
-la misma consulta solo con ellas y restando.
-
-Los tres cuadres (Yesid, 01-12-2026):
-1. contra el informe de Gestión, con el mismo rango y el mismo corte. Si no coincide,
-   se muestran las dos cifras y la diferencia, y no se sigue;
-2. dentro de la base, por glosa: los ítems de cada glosa contra su valor. Se informa,
-   no se corrige: es la primera tarea de F2;
-3. los plazos cierran: los montones de la consulta C, más las glosas sin
-   fecha_vencimiento, suman el total.
+Los tres cuadres (PU-20): contra el informe de Gestión (si no coincide, no se sigue);
+por glosa, sus ítems contra su valor (se informa, con dos listas); y los plazos, que
+cierran con sus cinco montones.
 
 Uso, en el PC del motor (C:\\motor-glosas\\repo), PowerShell normal, sin administrador:
 
@@ -91,15 +86,23 @@ CENTAVO = Decimal("0.01")
 #: suma en coma flotante; aquí se suma en centavos exactos).
 TOLERANCIA_PESOS = Decimal("1")
 
-# ═══════════════════ Las cinco consultas del plan (Parte V) ════════════════
-# Literales, menos el rango (y lo de la D y la E, arriba). `{y}` queda vacío en la
-# consulta del plan; con las anuladas lleva «AND <anulada>», para restarlas.
+# ═══════════════════ Las cinco consultas ═══════════════════════════════════
+# `{cuentan}` se reemplaza por la condición del motor (`informe_gestion.cuentan()`,
+# escrita en SQL de SQLite) y `{contestadas}` por los seis estados de
+# `informe_gestion._CONTESTADAS`: así no se escriben a mano (PU-23 y PU-26).
 
-_RANGO = (
-    "date(COALESCE(fecha_recepcion, creado_en)) >= date(:desde)\n"
-    "  AND date(COALESCE(fecha_recepcion, creado_en)) <= date(:hasta)"
+#: El día de llegada (PU-24): la fecha de recepción tal cual; sin ella, la carga en
+#: hora de Bogotá. Es la regla de `informe_gestion._dia_de_llegada`.
+DIA_DE_LLEGADA = (
+    "CASE WHEN fecha_recepcion IS NOT NULL THEN date(fecha_recepcion) "
+    "ELSE date(creado_en, '-5 hours') END"
 )
-_ANULADA = "UPPER(TRIM(COALESCE(estado,''))) = 'ANULADA'"
+_RANGO = f"{DIA_DE_LLEGADA} >= date(:desde) AND {DIA_DE_LLEGADA} <= date(:hasta)"
+_RESPONDIDA = (
+    "(UPPER(TRIM(COALESCE(estado,''))) IN ({contestadas})"
+    " OR UPPER(TRIM(COALESCE(workflow_state,''))) IN ({contestadas})"
+    " OR radicado_en IS NOT NULL)"
+)
 
 CONSULTA_A = (
     "SELECT COALESCE(NULLIF(TRIM(eps),''),'SIN ENTIDAD') AS pagador,\n"
@@ -109,7 +112,8 @@ CONSULTA_A = (
     "       SUM(COALESCE(valor_aceptado,0))  AS valor_aceptado,\n"
     "       SUM(COALESCE(valor_recuperado,0)) AS valor_recuperado\n"
     "FROM historial\n"
-    f"WHERE {_RANGO}{{y}}\n"
+    f"WHERE {_RANGO}\n"
+    "  AND {cuentan}\n"
     "GROUP BY 1,2\n"
     "ORDER BY valor_objetado DESC"
 )
@@ -117,101 +121,118 @@ CONSULTA_B = (
     "SELECT COALESCE(eps,'SIN ENTIDAD') AS pagador,\n"
     "       COALESCE(estado,'SIN ESTADO') AS estado,\n"
     "       COALESCE(decision_eps,'SIN DECISION') AS decision,\n"
+    f"       CASE WHEN {_RESPONDIDA} THEN 1 ELSE 0 END AS respondida,\n"
     "       COUNT(*) AS glosas,\n"
     "       SUM(COALESCE(valor_objetado,0)) AS valor_objetado\n"
     "FROM historial\n"
-    f"WHERE {_RANGO}{{y}}\n"
-    "GROUP BY 1,2,3"
+    f"WHERE {_RANGO}\n"
+    "  AND {cuentan}\n"
+    "GROUP BY 1,2,3,4"
 )
 CONSULTA_C = (
     "SELECT COALESCE(eps,'SIN ENTIDAD') AS pagador,\n"
     "  SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL\n"
-    "      AND date(dictamen_generado_en) <= date(fecha_vencimiento))        AS en_plazo,\n"
+    "      AND date(dictamen_generado_en,'-5 hours') <= date(fecha_vencimiento)) AS en_plazo,\n"
     "  SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL\n"
-    "      AND date(dictamen_generado_en) >  date(fecha_vencimiento))        AS tarde,\n"
+    "      AND date(dictamen_generado_en,'-5 hours') >  date(fecha_vencimiento)) AS tarde,\n"
     "  SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL\n"
-    "      AND date('now') > date(fecha_vencimiento))                        AS vencidas_sin_dictamen,\n"
+    "      AND date('now','-5 hours') > date(fecha_vencimiento)) AS vencidas_sin_dictamen,\n"
+    "  SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL\n"
+    "      AND date('now','-5 hours') <= date(fecha_vencimiento)) AS en_plazo_sin_dictamen,\n"
+    "  SUM(fecha_vencimiento IS NULL) AS sin_vencimiento,\n"
     "  COUNT(*) AS total\n"
     "FROM historial\n"
-    f"WHERE {_RANGO}{{y}}\n"
+    f"WHERE {_RANGO}\n"
+    "  AND {cuentan}\n"
     "GROUP BY 1"
 )
+DEVOLUCION_HOJA = "DEVOLUCION (hoja DEVOLUCIONES)"
+MARCADA_S_Y = "MARCADA S/Y (es glosa, P-227)"
 CONSULTA_D = (
-    "SELECT CASE WHEN UPPER(TRIM(COALESCE(es_devolucion,''))) IN ('1','S','Y') "
-    "THEN 'SI' ELSE 'NO' END AS es_devolucion,\n"
+    "SELECT CASE WHEN TRIM(COALESCE(es_devolucion,'')) = '1' "
+    f"THEN '{DEVOLUCION_HOJA}'\n"
+    "            WHEN UPPER(TRIM(COALESCE(es_devolucion,''))) IN ('S','Y') "
+    f"THEN '{MARCADA_S_Y}'\n"
+    "            ELSE 'NO' END AS clase,\n"
     "       COUNT(*) AS glosas,\n"
     "       SUM(COALESCE(valor_objetado,0)) AS valor_objetado\n"
     "FROM historial\n"
-    f"WHERE {_RANGO}{{y}}\n"
+    f"WHERE {_RANGO}\n"
+    "  AND {cuentan}\n"
     "GROUP BY 1"
+)
+#: La D de control (PU-28): la causal DE, aparte y sin sumarla al indicador.
+CONSULTA_D_CAUSAL_DE = (
+    "SELECT COUNT(*) AS glosas, SUM(COALESCE(valor_objetado,0)) AS valor_objetado\n"
+    "FROM historial\n"
+    f"WHERE {_RANGO}\n"
+    "  AND {cuentan}\n"
+    "  AND UPPER(TRIM(COALESCE(codigo_glosa,''))) LIKE 'DE%'"
 )
 CONSULTA_E = (
     "SELECT COUNT(*) AS corridas,\n"
-    "       ROUND(AVG(score_final),1) AS score_promedio,\n"
-    "       SUM(CASE WHEN UPPER(estado) LIKE 'RECHAZADO%' THEN 1 ELSE 0 END) AS rechazados\n"
-    "FROM quality_gate_runs"
+    "       ROUND(AVG(q.score_final),1) AS score_promedio,\n"
+    "       SUM(CASE WHEN UPPER(TRIM(q.estado)) LIKE 'RECHAZADO%' THEN 1 ELSE 0 END) "
+    "AS rechazados,\n"
+    "       SUM(CASE WHEN UPPER(TRIM(q.estado)) = 'APROBADO' THEN 1 ELSE 0 END) AS aprobados,\n"
+    "       SUM(CASE WHEN UPPER(TRIM(q.estado)) = 'ESCALAR_HUMANO' THEN 1 ELSE 0 END) "
+    "AS escalados\n"
+    "FROM quality_gate_runs q LEFT JOIN historial ON historial.id = q.glosa_id\n"
+    "WHERE {cuentan}"
+)
+#: Las corridas del gate sobre una glosa que hoy es copia oculta o está anulada:
+#: aparte, sin sumarlas (PU-27).
+CONSULTA_E_APARTE = (
+    "SELECT COUNT(*) FROM quality_gate_runs q JOIN historial ON historial.id = q.glosa_id\n"
+    "WHERE NOT ({cuentan})"
+)
+#: Las anuladas y las copias ocultas del rango: fuera de todo, pero se cuentan y se dicen.
+CONSULTA_FUERA = (
+    "SELECT CASE WHEN estado = 'DUPLICADA_OCULTA' THEN 'copias ocultas' "
+    "ELSE 'anuladas' END AS clase,\n"
+    "       COUNT(*) AS glosas,\n"
+    "       SUM(COALESCE(valor_objetado,0)) AS valor_objetado\n"
+    "FROM historial\n"
+    f"WHERE {_RANGO}\n"
+    "  AND NOT ({cuentan})\n"
+    "GROUP BY 1"
 )
 
-#: Lo que cambió frente al plan, con el código que lo respalda.
+#: Lo que cambió frente a la Parte V, con su fuente.
 DIFERENCIAS_CON_EL_PLAN = [
-    "A, B, C y D: el rango «>= date('now','-12 months')» se cambió por --desde y --hasta "
-    "(Yesid, 01-12-2026).",
-    "D: «COALESCE(es_devolucion,0)» se cambió por «CASE WHEN UPPER(TRIM(COALESCE("
-    "es_devolucion,''))) IN ('1','S','Y') THEN 'SI' ELSE 'NO' END», como el motor en "
-    "app/api/routers/glosas_stats.py:2249 (Yesid, 01-12-2026).",
-    "E: «estado='rechazado'» se cambió por «UPPER(estado) LIKE 'RECHAZADO%'»: el motor de "
-    "hoy guarda RECHAZADO_PRE y RECHAZADO_POST (app/services/quality_gate/orchestrator.py:64).",
-    "Las anuladas se sacan corriendo la misma consulta solo con ellas y restando: la "
-    "consulta no se toca (definición «Fuera de todo», Yesid, 01-12-2026).",
+    "A, B, C y D: el rango «>= date('now','-12 months')» va con --desde y --hasta, por el "
+    "día de llegada del informe de Gestión: la fecha de recepción tal cual y, sin ella, "
+    "date(creado_en,'-5 hours') (PU-24, Yesid, 01-12-2026).",
+    "A a E y los tres cuadres: las anuladas y las copias ocultas quedan por fuera, con "
+    "la condición del motor, informe_gestion.cuentan() (PU-23).",
+    "B: trae «respondida» con la regla completa del motor: estado o workflow_state en "
+    "informe_gestion._CONTESTADAS, o radicado_en con valor (PU-26).",
+    "C: el dictamen se mira con date(dictamen_generado_en,'-5 hours') y «hoy» con "
+    "date('now','-5 hours'); trae el quinto montón, en_plazo_sin_dictamen, y "
+    "sin_vencimiento (PU-25).",
+    "D: «COALESCE(es_devolucion,0)» pasó a tres clases: '1' (hoja DEVOLUCIONES, la del "
+    "indicador 6), 'S' o 'Y' (es glosa, P-227) y NO. La causal DE va aparte, de control "
+    "(PU-28). Los valores S y Y salen del motor: app/api/routers/glosas_stats.py:2249.",
+    "E: «estado='rechazado'» pasó a UPPER(TRIM(estado)) LIKE 'RECHAZADO%', con aprobados y "
+    "escalados: el motor de hoy guarda APROBADO, RECHAZADO_PRE, RECHAZADO_POST, "
+    "ESCALAR_HUMANO y PENDIENTE (app/services/quality_gate/orchestrator.py:64). Las "
+    "corridas sobre una copia oculta o una anulada van aparte (PU-27).",
     "Los grupos por pagador se juntan en mayúsculas y sin espacios, como dice la "
-    "definición; los totales no cambian.",
+    "definición (PU-18); los totales no cambian.",
 ]
 
 QUIEN_DEFINIO_LAS_CIFRAS = (
-    "Yesid, 01-12-2026: el plan único, Parte V (las cinco consultas, literales) y sus "
-    "definiciones. Lo que el plan no decide y espera a Yesid: las copias ocultas, la hora "
-    "del corte, el montón «sin dictamen, todavía en plazo» y qué estados son «respondidas»."
+    "Yesid, 01-12-2026: el plan único, Parte V (las cinco consultas), sus definiciones y "
+    "sus respuestas del mismo día (registro, PU-17 a PU-29)."
 )
 
-#: Los estados de una glosa respondida: los de «contestada» del informe de Gestión,
-#: sin `radicado_en`, que la consulta B no trae (lo propuso Claude; espera a Yesid).
-ESTADOS_RESPONDIDA = (
-    "RESPONDIDA",
-    "LEVANTADA",
-    "ACEPTADA",
-    "PARCIALMENTE_ACEPTADA",
-    "RATIFICADA",
-    "CONCILIADA",
-)
-
-# El estado del plazo de cada glosa (cuadre 3): los de la consulta C y los dos que
-# faltan para cerrar.
+# El estado del plazo de cada glosa (consulta C y cuadre 3): cinco montones.
 EN_PLAZO = "en plazo"
 TARDE = "tarde"
 VENCIDA = "vencidas sin dictamen"
-PENDIENTE = "sin dictamen, todavía en plazo (el plan no lo nombra)"
-SIN_FECHA = "sin fecha_vencimiento"
-ESTADOS_DEL_PLAZO = (EN_PLAZO, TARDE, VENCIDA, PENDIENTE, SIN_FECHA)
-_CLASE_DEL_PLAZO = (
-    "SELECT id, CASE\n"
-    "  WHEN fecha_vencimiento IS NULL THEN 'sin_fecha'\n"
-    "  WHEN dictamen_generado_en IS NOT NULL\n"
-    "       AND date(dictamen_generado_en) <= date(fecha_vencimiento) THEN 'en_plazo'\n"
-    "  WHEN dictamen_generado_en IS NOT NULL\n"
-    "       AND date(dictamen_generado_en) > date(fecha_vencimiento) THEN 'tarde'\n"
-    "  WHEN dictamen_generado_en IS NULL\n"
-    "       AND date('now') > date(fecha_vencimiento) THEN 'vencida'\n"
-    "  ELSE 'pendiente' END AS clase\n"
-    "FROM historial\n"
-    f"WHERE {_RANGO} AND NOT ({_ANULADA})"
-)
-_NOMBRE_DE_LA_CLASE = {
-    "en_plazo": EN_PLAZO,
-    "tarde": TARDE,
-    "vencida": VENCIDA,
-    "pendiente": PENDIENTE,
-    "sin_fecha": SIN_FECHA,
-}
+EN_PLAZO_SIN_DICTAMEN = "en plazo y sin dictamen"
+SIN_VENCIMIENTO = "sin fecha de vencimiento"
+MONTONES_DEL_PLAZO = (EN_PLAZO, TARDE, VENCIDA, EN_PLAZO_SIN_DICTAMEN, SIN_VENCIMIENTO)
 
 #: Cómo termina: 0 bien; 1 sin glosas en el rango; 2 no se pudo empezar (sin base o
 #: con las fechas mal); 3 un cuadre no da; 4 ya había una línea base congelada.
@@ -242,15 +263,11 @@ def url_de_la_base() -> str:
     return get_settings().database_url
 
 
-def _url(url: str):
-    from sqlalchemy.engine import make_url
-
-    return make_url(url)
-
-
 def ruta_sqlite(url: str) -> Path:
     """La ruta del archivo de la base SQLite. Las consultas del plan son de SQLite."""
-    u = _url(url)
+    from sqlalchemy.engine import make_url
+
+    u = make_url(url)
     if not u.drivername.startswith("sqlite"):
         raise SinBase(
             f"La base es {u.drivername}: las consultas del plan están escritas para "
@@ -286,6 +303,35 @@ def abrir_en_lectura(url: str):
         return sqlite3.connect(uri, uri=True, timeout=30, check_same_thread=False)
 
     return create_engine("sqlite://", creator=conectar)
+
+
+# ═══════════════════ Las condiciones del motor, en SQL ═════════════════════
+
+
+def condicion_cuentan() -> str:
+    """`informe_gestion.cuentan()` (sin copias ocultas ni anuladas) escrita en SQL de
+    SQLite. Es la misma condición de las cuentas de plata del motor (PU-23)."""
+    from sqlalchemy.dialects import sqlite as dialecto
+
+    from app.services import informe_gestion as ig
+
+    return str(
+        ig.cuentan().compile(dialect=dialecto.dialect(), compile_kwargs={"literal_binds": True})
+    )
+
+
+def estados_contestados() -> str:
+    """Los seis estados de `informe_gestion._CONTESTADAS`, para un IN de SQL."""
+    from app.services import informe_gestion as ig
+
+    return ", ".join(f"'{e}'" for e in sorted(ig._CONTESTADAS))
+
+
+def sql(plantilla: str) -> str:
+    """Una consulta con las condiciones del motor puestas."""
+    return plantilla.replace("{cuentan}", condicion_cuentan()).replace(
+        "{contestadas}", estados_contestados()
+    )
 
 
 # ═══════════════════ Las cuentas ═══════════════════════════════════════════
@@ -349,8 +395,8 @@ class Cuadre:
     nota: str = ""
     #: Si no cuadra, ¿frena el congelado? El cuadre 2 solo informa.
     frena: bool = True
-    #: Números de glosa que el cuadre nombra: [(número, detalle)].
-    glosas: list[tuple[int, str]] = field(default_factory=list)
+    #: Las listas de glosas que el cuadre nombra: {título: [(número, detalle)]}.
+    listas: dict[str, list[tuple[int, str]]] = field(default_factory=dict)
 
 
 @dataclass
@@ -386,53 +432,26 @@ def _corte_en_bogota(corte: Optional[datetime]) -> datetime:
     return momento.replace(microsecond=0)
 
 
-def _dia_del_plan(recepcion: Any, creado: Any) -> Optional[date]:
-    """`date(COALESCE(fecha_recepcion, creado_en))`, como lo calcula SQLite: la
-    fecha de llegada o, sin ella, el día de la carga en hora universal."""
-    valor = recepcion if recepcion is not None else creado
-    if isinstance(valor, datetime):
-        return valor.date()
-    return valor if isinstance(valor, date) else None
-
-
-def _correr(db, sql: str, desde: date, hasta: date, *, solo_anuladas: bool = False):
+def _correr(db, plantilla: str, desde: date, hasta: date):
     from sqlalchemy import text
 
-    consulta = sql.replace("{y}", f"\n  AND {_ANULADA}" if solo_anuladas else "")
     return db.execute(
-        text(consulta), {"desde": desde.isoformat(), "hasta": hasta.isoformat()}
+        text(sql(plantilla)), {"desde": desde.isoformat(), "hasta": hasta.isoformat()}
     ).fetchall()
 
 
-def _menos(lit: list, anuladas: list, llave) -> list[tuple]:
-    """Los renglones de una consulta sin las anuladas: resta, por llave, lo que dio
-    la misma consulta solo con ellas."""
-    quitar = {llave(r): r for r in anuladas}
-    salida = []
-    for r in lit:
-        a = quitar.get(llave(r))
-        if a is None:
-            salida.append(tuple(r))
-            continue
-        salida.append(
-            tuple(
-                (x or 0) - (y or 0)
-                if isinstance(x, (int, float)) and not isinstance(x, bool)
-                else x
-                for x, y in zip(r, a)
-            )
-        )
-    return salida
-
-
 def _montones(filas, desde: date, hasta: date) -> dict[str, Grupo]:
-    """Cada renglón de `historial` en un montón, con el criterio del plan."""
+    """Cada renglón de `historial` en un montón, con el día de llegada de Gestión."""
+    from app.services import informe_gestion as ig
+
     montones: dict[str, Grupo] = {}
     for estado, recepcion, creado, valor in filas:
-        if (estado or "").strip().upper() == "ANULADA":
+        if estado == "DUPLICADA_OCULTA":  # la misma regla de _NO_OCULTA_POR_DUPLICADA
+            clave = "copias ocultas (fuera de todo)"
+        elif ig._anulada(estado):
             clave = "anuladas (fuera de todo)"
         else:
-            dia = _dia_del_plan(recepcion, creado)
+            dia = ig._dia_de_llegada(recepcion, creado)
             if dia is None:
                 clave = "sin fecha de llegada ni de carga"
             elif dia < desde:
@@ -447,7 +466,14 @@ def _montones(filas, desde: date, hasta: date) -> dict[str, Grupo]:
     return montones
 
 
-_ORDEN_DE_LOS_MONTONES = ("anuladas", "sin fecha", "antes", "después", "en la línea base")
+_ORDEN_DE_LOS_MONTONES = (
+    "copias ocultas",
+    "anuladas",
+    "sin fecha",
+    "antes",
+    "después",
+    "en la línea base",
+)
 
 
 def _ordenar_montones(montones: dict[str, Grupo]) -> list[Grupo]:
@@ -476,46 +502,51 @@ def contar(
 
     from app.models.db import GlosaRecord
     from app.services import informe_gestion as ig
-    from app.services.causales_devolucion import es_causal_de_devolucion
 
     corte = _corte_en_bogota(corte)
     avisos: list[str] = []
     rango = {"desde": desde.isoformat(), "hasta": hasta.isoformat()}
 
-    # ── Las cinco consultas del plan, y las mismas solo con las anuladas ─────
-    a_lit = _correr(db, CONSULTA_A, desde, hasta)
-    a_anu = _correr(db, CONSULTA_A, desde, hasta, solo_anuladas=True)
-    b_lit = _correr(db, CONSULTA_B, desde, hasta)
-    c_lit = _correr(db, CONSULTA_C, desde, hasta)
-    c_anu = _correr(db, CONSULTA_C, desde, hasta, solo_anuladas=True)
-    d_lit = _correr(db, CONSULTA_D, desde, hasta)
-    d_anu = _correr(db, CONSULTA_D, desde, hasta, solo_anuladas=True)
+    # ── Las cinco consultas ──────────────────────────────────────────────────
+    a = _correr(db, CONSULTA_A, desde, hasta)
+    b = _correr(db, CONSULTA_B, desde, hasta)
+    c = _correr(db, CONSULTA_C, desde, hasta)
+    d = _correr(db, CONSULTA_D, desde, hasta)
+    de_n, de_v = _correr(db, CONSULTA_D_CAUSAL_DE, desde, hasta)[0]
+    fuera = {
+        r[0]: (int(r[1] or 0), _pesos(r[2])) for r in _correr(db, CONSULTA_FUERA, desde, hasta)
+    }
     try:
-        corridas, score, rechazados = db.execute(text(CONSULTA_E)).one()
+        corridas, score, rechazados, aprobados, escalados = db.execute(text(sql(CONSULTA_E))).one()
+        e_aparte = int(db.execute(text(sql(CONSULTA_E_APARTE))).scalar() or 0)
         e = {
             "hay_tabla": True,
             "corridas": int(corridas or 0),
             "score_promedio": float(score) if score is not None else None,
             "rechazados": int(rechazados or 0),
+            "aprobados": int(aprobados or 0),
+            "escalados": int(escalados or 0),
+            "aparte_ocultas_o_anuladas": e_aparte,
         }
     except OperationalError:
         db.rollback()
-        e = {"hay_tabla": False, "corridas": 0, "score_promedio": None, "rechazados": 0}
+        e = {
+            "hay_tabla": False,
+            "corridas": 0,
+            "score_promedio": None,
+            "rechazados": 0,
+            "aprobados": 0,
+            "escalados": 0,
+            "aparte_ocultas_o_anuladas": 0,
+        }
         avisos.append("La base no tiene la tabla quality_gate_runs: la consulta E da cero.")
-
-    a = _menos(a_lit, a_anu, lambda r: (r[0], r[1]))
-    c = _menos(c_lit, c_anu, lambda r: r[0])
-    d = _menos(d_lit, d_anu, lambda r: r[0])
-    b = [r for r in b_lit if (r[1] or "").strip().upper() != "ANULADA"]
 
     # ── Consulta A: pagador × causal, juntados en mayúsculas ─────────────────
     por_llave: dict[tuple[str, str], Grupo] = {}
     for pagador, causal, n, objetado, aceptado, recuperado in a:
-        if not n:
-            continue
         p = _nombre_limpio(_normal(pagador, "SIN ENTIDAD"))
         g = por_llave.setdefault((p, causal), Grupo(f"{p} · {causal}"))
-        g.glosas += int(n)
+        g.glosas += int(n or 0)
         g.valor += _pesos(objetado)
         g.aceptado += _pesos(aceptado)
         g.recuperado += _pesos(recuperado)
@@ -537,41 +568,37 @@ def contar(
     def ordenados(grupos: dict[str, Grupo]) -> list[Grupo]:
         return sorted(grupos.values(), key=lambda g: (-g.valor, g.clave))
 
-    # ── Consulta C (sin anuladas) ────────────────────────────────────────────
+    # ── Consulta C: los cinco montones del plazo, por pagador ────────────────
+    llaves_c = ("en_plazo", "tarde", "vencidas", "en_plazo_sin_dictamen", "sin_vencimiento")
     c_por_pagador: dict[str, dict[str, int]] = {}
-    for pagador, c_en_plazo, c_tarde, c_vencidas, c_total in c:
-        p = _nombre_limpio(_normal(pagador, "SIN ENTIDAD"))
-        t = c_por_pagador.setdefault(p, {"en_plazo": 0, "tarde": 0, "vencidas": 0, "total": 0})
-        t["en_plazo"] += int(c_en_plazo or 0)
-        t["tarde"] += int(c_tarde or 0)
-        t["vencidas"] += int(c_vencidas or 0)
-        t["total"] += int(c_total or 0)
-    en_plazo = sum(t["en_plazo"] for t in c_por_pagador.values())
-    tarde = sum(t["tarde"] for t in c_por_pagador.values())
-    vencidas = sum(t["vencidas"] for t in c_por_pagador.values())
-    total_c = sum(t["total"] for t in c_por_pagador.values())
+    for fila in c:
+        p = _nombre_limpio(_normal(fila[0], "SIN ENTIDAD"))
+        t = c_por_pagador.setdefault(p, {k: 0 for k in (*llaves_c, "total")})
+        for k, v in zip((*llaves_c, "total"), fila[1:]):
+            t[k] += int(v or 0)
+    suma_c = {k: sum(t[k] for t in c_por_pagador.values()) for k in (*llaves_c, "total")}
+    en_plazo, tarde, vencidas = suma_c["en_plazo"], suma_c["tarde"], suma_c["vencidas"]
 
-    # ── Consulta D (sin anuladas) ────────────────────────────────────────────
+    # ── Consulta D: la hoja DEVOLUCIONES, las marcadas S/Y y las demás ───────
     d_dict = {r[0]: (int(r[1] or 0), _pesos(r[2])) for r in d}
-    devoluciones, valor_devoluciones = d_dict.get("SI", (0, Decimal("0.00")))
+    devoluciones, valor_devoluciones = d_dict.get(DEVOLUCION_HOJA, (0, Decimal("0.00")))
+    marcadas, valor_marcadas = d_dict.get(MARCADA_S_Y, (0, Decimal("0.00")))
     total_d = sum(n for n, _ in d_dict.values())
+    de_n, de_v = int(de_n or 0), _pesos(de_v)
 
-    # ── Consulta B (sin anuladas) ────────────────────────────────────────────
-    respondidas = ratificadas = 0
-    for _pagador, estado, decision, n, _valor in b:
-        if (estado or "").strip().upper() in ESTADOS_RESPONDIDA:
-            respondidas += int(n or 0)
-            if (decision or "").strip().upper() == "RATIFICADA":
-                ratificadas += int(n or 0)
-    en_estado_ratificada = sum(
-        int(r[3] or 0) for r in b if (r[1] or "").strip().upper() == "RATIFICADA"
+    # ── Consulta B: respondidas y ratificadas ────────────────────────────────
+    respondidas = sum(int(r[4] or 0) for r in b if r[3])
+    ratificadas = sum(
+        int(r[4] or 0) for r in b if r[3] and (r[2] or "").strip().upper() == "RATIFICADA"
     )
 
-    # ── Las glosas del rango, una por una (para los cuadres y lo de aparte) ──
+    # ── Las glosas del rango, una por una (los cuadres 2 y 3) ────────────────
     casos = db.execute(
         text(
-            "SELECT id, factura, estado, codigo_glosa, valor_objetado FROM historial\n"
-            f"WHERE {_RANGO} AND NOT ({_ANULADA})"
+            sql(
+                "SELECT id, factura, valor_objetado, fecha_vencimiento IS NULL FROM historial\n"
+                f"WHERE {_RANGO} AND {{cuentan}}"
+            )
         ),
         rango,
     ).fetchall()
@@ -583,10 +610,6 @@ def contar(
             if r[1] and str(r[1]).strip().upper() not in ("", "N/A")
         }
     )
-    ocultas = [r for r in casos if r[2] == "DUPLICADA_OCULTA"]
-    por_causal_de = sum(1 for r in casos if es_causal_de_devolucion(r[3]))
-
-    # Los ítems de cada glosa del rango (conceptos_glosa), renglón por renglón.
     items: dict[int, list[Decimal]] = {}
     for glosa_id, valor in db.execute(text("SELECT glosa_id, valor_objetado FROM conceptos_glosa")):
         if glosa_id in ids:
@@ -598,7 +621,7 @@ def contar(
     if e["corridas"]:
         avisos.append(
             f"La consulta E trae {e['corridas']} corridas del gate: el plan dice que hoy debe "
-            "dar cero, porque el gate está apagado. Revíselo antes de congelar."
+            "dar cero, porque el gate está apagado. La cifra 3 sigue en 0 % hasta F2."
         )
     indicadores = [
         Indicador(
@@ -609,7 +632,7 @@ def contar(
             f"{en_plazo} de {con_plazo} (en plazo: {en_plazo}; tarde: {tarde}; vencidas sin "
             f"dictamen: {vencidas})",
             "en_plazo / (en_plazo + tarde + vencidas_sin_dictamen), de la consulta C: "
-            "date(dictamen_generado_en) contra date(fecha_vencimiento).",
+            "date(dictamen_generado_en,'-5 hours') contra date(fecha_vencimiento).",
             "Consulta C",
             "Se fija cuando exista la cifra de partida; lo que no puede crecer es "
             "vencidas_sin_dictamen.",
@@ -619,7 +642,7 @@ def contar(
             "Glosas vencidas sin dictamen",
             vencidas,
             "glosas",
-            "sin dictamen_generado_en y con fecha_vencimiento ya pasada (date('now'))",
+            "sin dictamen_generado_en y con fecha_vencimiento ya pasada (hoy en Bogotá)",
             "Conteo absoluto, de la consulta C.",
             "Consulta C",
             "Cero al cierre de cada mes.",
@@ -627,17 +650,12 @@ def contar(
         Indicador(
             3,
             "Ítems con evidencia citada",
-            None if e["corridas"] else _pct(0, n_items),
+            _pct(0, n_items),
             "%",
             f"0 de {_n(n_items, 'ítem', 'ítems')} verificados; consulta E: "
-            f"{_n(e['corridas'], 'corrida', 'corridas')} del gate, "
-            f"{_n(e['rechazados'], 'rechazada', 'rechazadas')}"
-            + (
-                f", score promedio {e['score_promedio']}" if e["score_promedio"] is not None else ""
-            ),
+            f"{_n(e['corridas'], 'corrida', 'corridas')} del gate",
             "verificados / ítems del dictamen. Ítem: una fila de conceptos_glosa de las glosas "
-            "del rango. Hoy el gate está apagado y ningún ítem tiene sello: ese cero es la "
-            "línea base de F2 y F6.",
+            "del rango. 0 % hasta F2, porque el gate está apagado: ese cero es la línea base.",
             "Consulta E y los ítems",
             "≥ 90 %, el resto en «no verificado».",
         ),
@@ -647,11 +665,9 @@ def contar(
             _pct(ratificadas, respondidas),
             "% de las respondidas",
             f"{ratificadas} de {_n(respondidas, 'respondida', 'respondidas')} con "
-            f"decision_eps RATIFICADA; aparte, {_n(en_estado_ratificada, 'glosa', 'glosas')} "
-            "en estado RATIFICADA",
-            "decision_eps ratificada / respondidas, de la consulta B. Respondidas: estado "
-            + ", ".join(ESTADOS_RESPONDIDA)
-            + " (las contestadas del informe de Gestión).",
+            "decision_eps RATIFICADA",
+            "decision_eps ratificada / respondidas, de la consulta B. Respondida: estado o "
+            "workflow_state en " + estados_contestados() + ", o radicado_en con valor.",
             "Consulta B",
             "Bajar; se compara, no se promete.",
         ),
@@ -671,9 +687,11 @@ def contar(
             "Peso de las devoluciones",
             _pct(devoluciones, total_d),
             "% de las glosas",
-            f"{devoluciones} de {_n(total_d, 'glosa', 'glosas')} con es_devolucion 1, S o Y; "
-            f"por valor, {_pct(float(valor_devoluciones), float(glosado)) or 0} %",
-            "devoluciones / total, de la consulta D.",
+            f"{devoluciones} de {_n(total_d, 'glosa', 'glosas')} de la hoja DEVOLUCIONES "
+            f"(es_devolucion '1'); por valor, "
+            f"{_pct(float(valor_devoluciones), float(glosado)) or 0} %",
+            "devoluciones / total, de la consulta D: solo la marca '1'. Las marcadas S o Y "
+            "son glosas (P-227) y van aparte, como la causal DE.",
             "Consulta D",
             "Bajar.",
             valor_pesos=valor_devoluciones,
@@ -700,61 +718,41 @@ def contar(
     )
     n_ges, valor_ges = int(n_ges or 0), _pesos(suma_ges)
     iguales = n_ges == glosas and abs(valor_ges - glosado) <= TOLERANCIA_PESOS
+    ocultas_n, ocultas_v = fuera.get("copias ocultas", (0, Decimal("0.00")))
+    anuladas_n, anuladas_v = fuera.get("anuladas", (0, Decimal("0.00")))
     renglones_1 = [
-        ("la línea base (consulta A, sin anuladas)", f"{glosas} · {glosado}"),
+        ("la línea base (consulta A)", f"{glosas} · {glosado}"),
         ("el informe de Gestión, mismo rango y corte", f"{n_ges} · {valor_ges}"),
         ("diferencia", f"{glosas - n_ges} · {glosado - valor_ges}"),
+        ("por fuera: copias ocultas", f"{ocultas_n} · {ocultas_v}"),
+        ("por fuera: anuladas", f"{anuladas_n} · {anuladas_v}"),
     ]
-    nota_1 = ""
-    if not iguales:
-        filas = db.query(
-            GlosaRecord.estado,
-            GlosaRecord.fecha_recepcion,
-            GlosaRecord.creado_en,
-        ).all()
-        solo_aqui_ocultas = solo_aqui_hora = solo_alla = 0
-        for estado, recepcion, creado in filas:
-            if (estado or "").strip().upper() == "ANULADA":
-                continue
-            dia_plan = _dia_del_plan(recepcion, creado)
-            dia_ges = ig._dia_de_llegada(recepcion, creado)
-            aqui = dia_plan is not None and desde <= dia_plan <= hasta
-            alla = (
-                estado != "DUPLICADA_OCULTA" and dia_ges is not None and desde <= dia_ges <= hasta
-            )
-            if aqui and not alla:
-                if estado == "DUPLICADA_OCULTA":
-                    solo_aqui_ocultas += 1
-                else:
-                    solo_aqui_hora += 1
-            elif alla and not aqui:
-                solo_alla += 1
-        renglones_1 += [
-            ("en la línea base y no en Gestión: copias ocultas", str(solo_aqui_ocultas)),
-            ("en la línea base y no en Gestión: por la hora de la carga", str(solo_aqui_hora)),
-            ("en Gestión y no en la línea base: por la hora de la carga", str(solo_alla)),
-        ]
-        nota_1 = (
-            "No coincide: no se sigue. Gestión no cuenta las copias ocultas (PN-82) y lee "
-            "creado_en en hora de Bogotá; la consulta del plan las cuenta y lo lee en hora "
-            "universal. Lo decide Yesid."
-        )
-    c1 = Cuadre("Contra el informe de Gestión", cuadra=iguales, renglones=renglones_1, nota=nota_1)
+    c1 = Cuadre(
+        "Contra el informe de Gestión",
+        cuadra=iguales,
+        renglones=renglones_1,
+        nota="" if iguales else "No coincide: no se sigue. Avísele a Yesid las dos cifras.",
+    )
 
     # ── Cuadre 2: dentro de la base, por glosa ───────────────────────────────
-    cuadran = sin_items = 0
+    cuadran = 0
     no_cuadran: list[tuple[int, str]] = []
-    for r in casos:
-        suyos = items.get(r[0])
+    sin_items: list[tuple[int, str]] = []
+    for glosa_id, _factura, valor, _sin_venc in casos:
+        suyos = items.get(glosa_id)
         if not suyos:
-            sin_items += 1
+            sin_items.append((glosa_id, "sin ítems"))
             continue
-        diferencia = sum(suyos, Decimal("0.00")) - _pesos(r[4])
+        suma_items = sum(suyos, Decimal("0.00"))
+        diferencia = suma_items - _pesos(valor)
         if abs(diferencia) < TOLERANCIA_PESOS:
             cuadran += 1
         else:
-            no_cuadran.append((r[0], f"{diferencia:.2f}"))
+            no_cuadran.append(
+                (glosa_id, f"glosa {_pesos(valor)} · ítems {suma_items} · diferencia {diferencia}")
+            )
     no_cuadran.sort()
+    sin_items.sort()
     c2 = Cuadre(
         "Dentro de la base, por glosa: sus ítems contra su valor",
         cuadra=not no_cuadran,
@@ -762,44 +760,26 @@ def contar(
         renglones=[
             ("glosas cuyos ítems suman su valor", str(cuadran)),
             ("glosas cuyos ítems no suman su valor", str(len(no_cuadran))),
-            ("glosas sin ningún ítem", str(sin_items)),
+            ("glosas sin ningún ítem", str(len(sin_items))),
         ],
         nota=(
-            "Se informa, no se corrige: el listado es la primera tarea de F2. "
+            "Se informa, no se corrige: las dos listas son la primera tarea de F2. "
             f"Ítems en las glosas del rango: {n_items}."
         ),
-        glosas=no_cuadran,
+        listas={"no cuadran": no_cuadran, "sin ningún ítem": sin_items},
     )
 
     # ── Cuadre 3: los plazos cierran ─────────────────────────────────────────
-    conteo = {nombre: 0 for nombre in ESTADOS_DEL_PLAZO}
-    sin_fecha: list[tuple[int, str]] = []
-    for glosa_id, clase in db.execute(text(_CLASE_DEL_PLAZO), rango).fetchall():
-        conteo[_NOMBRE_DE_LA_CLASE[clase]] += 1
-        if clase == "sin_fecha":
-            sin_fecha.append((glosa_id, "sin fecha_vencimiento"))
-    sin_fecha.sort()
+    conteo = dict(zip(MONTONES_DEL_PLAZO, (suma_c[k] for k in llaves_c)))
     suma_3 = sum(conteo.values())
-    igual_a_c = (conteo[EN_PLAZO], conteo[TARDE], conteo[VENCIDA]) == (en_plazo, tarde, vencidas)
+    sin_fecha = sorted((r[0], "sin fecha de vencimiento") for r in casos if r[3])
     c3 = Cuadre(
         "Los plazos cierran",
-        cuadra=(suma_3 == total_c == glosas and igual_a_c),
-        renglones=[
-            ("en plazo + tarde + vencidas sin dictamen", str(en_plazo + tarde + vencidas)),
-            ("sin fecha_vencimiento", str(conteo[SIN_FECHA])),
-            ("total (consulta C, sin anuladas)", str(total_c)),
-        ]
-        + [(nombre, str(conteo[nombre])) for nombre in ESTADOS_DEL_PLAZO]
-        + [("suma", str(suma_3))],
-        nota=(
-            "Las sin fecha_vencimiento son las que el reloj de F1 no puede vigilar."
-            + (
-                f" Sin el montón «{PENDIENTE}» faltan {conteo[PENDIENTE]} para el total."
-                if conteo[PENDIENTE]
-                else ""
-            )
-        ),
-        glosas=sin_fecha,
+        cuadra=(suma_3 == suma_c["total"] == glosas and len(sin_fecha) == conteo[SIN_VENCIMIENTO]),
+        renglones=[(m, str(conteo[m])) for m in MONTONES_DEL_PLAZO]
+        + [("total (consulta C)", str(suma_c["total"])), ("suma de los cinco", str(suma_3))],
+        nota="Las sin fecha de vencimiento son las que el reloj de F1 no puede vigilar.",
+        listas={"sin fecha de vencimiento": sin_fecha},
     )
 
     # ── Comprobación 1: toda la tabla, contra SELECT COUNT(*) ────────────────
@@ -822,7 +802,7 @@ def contar(
             ""
             if en_la_base.glosas == glosas
             else f"El montón «en la línea base» tiene {en_la_base.glosas} y la consulta A "
-            f"trae {glosas}."
+            f"trae {glosas}: alguna glosa cambia de día (fecha de recepción con hora)."
         ),
     )
 
@@ -856,27 +836,29 @@ def contar(
     )
 
     # ── Lo que se cuenta aparte ──────────────────────────────────────────────
-    anuladas_n = sum(int(r[2] or 0) for r in a_anu)
-    anuladas_v = sum((_pesos(r[3]) for r in a_anu), Decimal("0.00"))
     aparte = {
+        "copias_ocultas": {"glosas": ocultas_n, "valor": ocultas_v},
         "anuladas": {"glosas": anuladas_n, "valor": anuladas_v},
-        "copias_ocultas": {
-            "glosas": len(ocultas),
-            "valor": sum((_pesos(r[4]) for r in ocultas), Decimal("0.00")),
-        },
-        "devoluciones_por_causal_de": por_causal_de,
+        "marcadas_s_y": {"glosas": marcadas, "valor": valor_marcadas},
+        "causal_de": {"glosas": de_n, "valor": de_v},
         "aceptado": aceptado_total,
         "consulta_e": e,
     }
-    if ocultas:
+    if e["aparte_ocultas_o_anuladas"]:
         avisos.append(
-            f"Hay {_n(len(ocultas), 'copia oculta', 'copias ocultas')} (DUPLICADA_OCULTA) "
-            "dentro de las consultas del plan: el informe de Gestión no las cuenta."
+            f"{_n(e['aparte_ocultas_o_anuladas'], 'corrida', 'corridas')} del gate sobre "
+            "copias ocultas o anuladas: van aparte, sin sumarse a la consulta E."
         )
-    if por_causal_de != devoluciones:
+    if de_v > valor_devoluciones:
+        veces = (
+            f"{float(de_v / valor_devoluciones):.1f} veces"
+            if valor_devoluciones
+            else "y por la hoja nada"
+        )
         avisos.append(
-            f"Devoluciones: {devoluciones} por es_devolucion (lo de hoy) y {por_causal_de} por "
-            "causal DE (P-227, PN-73)."
+            f"Hallazgo para F4: por causal DE hay {a_texto(de_v)} ({_n(de_n, 'glosa', 'glosas')}) "
+            f"y por la hoja DEVOLUCIONES {a_texto(valor_devoluciones)} "
+            f"({_n(devoluciones, 'glosa', 'glosas')}): {veces}."
         )
 
     consultas = {
@@ -896,14 +878,15 @@ def contar(
                 "pagador": _nombre_limpio(_normal(r[0], "SIN ENTIDAD")),
                 "estado": r[1],
                 "decision": r[2],
-                "glosas": int(r[3] or 0),
-                "valor_objetado": f"{_pesos(r[4]):.2f}",
+                "respondida": bool(r[3]),
+                "glosas": int(r[4] or 0),
+                "valor_objetado": f"{_pesos(r[5]):.2f}",
             }
             for r in b
         ],
         "C": [{"pagador": p, **t} for p, t in sorted(c_por_pagador.items())],
         "D": [
-            {"es_devolucion": k, "glosas": n, "valor_objetado": f"{v:.2f}"}
+            {"clase": k, "glosas": n, "valor_objetado": f"{v:.2f}"}
             for k, (n, v) in sorted(d_dict.items())
         ],
         "E": [e],
@@ -946,11 +929,10 @@ def _cifra_en_claro(i: Indicador) -> str:
 
 
 def _lista(glosas: list[tuple[int, str]], tope: int = 30) -> str:
-    texto = ", ".join(
-        f"#{n}" if d == "sin fecha_vencimiento" else f"#{n} ({d})" for n, d in glosas[:tope]
-    )
+    sin_detalle = all(d in ("sin ítems", "sin fecha de vencimiento") for _, d in glosas)
+    texto = ", ".join(f"#{n}" if sin_detalle else f"#{n} ({d})" for n, d in glosas[:tope])
     if len(glosas) > tope:
-        texto += f" y {len(glosas) - tope} más (todas en el JSON)"
+        texto += f" y {len(glosas) - tope} más (todas en el JSON y el CSV)"
     return texto
 
 
@@ -958,28 +940,29 @@ def _bloque(titulo: str, revisiones: list[Cuadre]) -> list[str]:
     lineas = ["", titulo]
     for n, c in enumerate(revisiones, start=1):
         lineas += ["", f"  {n}. {c.nombre}"]
-        lineas += [f"     {k:<62} {v:>18}" for k, v in c.renglones]
+        lineas += [f"     {k:<58} {v:>22}" for k, v in c.renglones]
         resultado = "cuadra" if c.cuadra else "NO CUADRA" if c.frena else "se informa"
         lineas.append(f"     Resultado: {resultado}")
         if c.nota:
             lineas.append(f"     {c.nota}")
-        if c.glosas:
-            lineas.append(f"     Glosas: {_lista(c.glosas)}")
+        for titulo_lista, glosas in c.listas.items():
+            if glosas:
+                lineas.append(f"     Glosas {titulo_lista}: {_lista(glosas)}")
     return lineas
 
 
 def en_pantalla(lb: LineaBase, que: str) -> str:
-    raya = "=" * 80
+    raya = "=" * 82
     lineas = [
         raya,
         f"LÍNEA BASE DE LAS GLOSAS — {que}",
         raya,
         f"Base: {lb.base}, abierta en SOLO LECTURA",
-        f"Rango: {lb.desde:%d/%m/%Y} a {lb.hasta:%d/%m/%Y}, con "
-        "date(COALESCE(fecha_recepcion, creado_en)), como el plan",
+        f"Rango: {lb.desde:%d/%m/%Y} a {lb.hasta:%d/%m/%Y}, por el día de llegada (el del "
+        "informe de Gestión)",
         f"Fecha de corte: {lb.corte:%d/%m/%Y %H:%M} (hora de Bogotá)",
         f"Total de registros: {_n(lb.glosas, 'glosa', 'glosas')} · {a_texto(lb.glosado)} "
-        f"· {_n(lb.facturas, 'factura', 'facturas')} (sin las anuladas)",
+        f"· {_n(lb.facturas, 'factura', 'facturas')} (sin copias ocultas ni anuladas)",
         "(solo cuentas y sumas: ningún dato del paciente)",
         "",
         "LAS SIETE CIFRAS (plan único, Parte V)",
@@ -992,25 +975,24 @@ def en_pantalla(lb: LineaBase, que: str) -> str:
     lineas += _bloque("LAS DOS COMPROBACIONES (F0)", lb.comprobaciones)
     ap = lb.aparte
     e = ap["consulta_e"]
-    lineas += ["", "APARTE"]
-    lineas.append(
-        f"  Anuladas (fuera de todo): {_n(ap['anuladas']['glosas'], 'glosa', 'glosas')} · "
-        f"{a_texto(ap['anuladas']['valor'])}"
-    )
-    lineas.append(
-        "  Copias ocultas (DUPLICADA_OCULTA), dentro de la línea base: "
-        f"{_n(ap['copias_ocultas']['glosas'], 'glosa', 'glosas')} · "
-        f"{a_texto(ap['copias_ocultas']['valor'])}"
-    )
-    lineas.append(
-        "  Devoluciones por causal DE (P-227), para comparar con la cifra 6: "
-        f"{ap['devoluciones_por_causal_de']}"
-    )
+    lineas += ["", "APARTE (no entran en las cifras)"]
+    for etiqueta, llave in (
+        ("Copias ocultas (DUPLICADA_OCULTA)", "copias_ocultas"),
+        ("Anuladas", "anuladas"),
+        ("Marcadas S o Y (son glosas, P-227)", "marcadas_s_y"),
+        ("Causal DE (control cruzado)", "causal_de"),
+    ):
+        lineas.append(
+            f"  {etiqueta}: {_n(ap[llave]['glosas'], 'glosa', 'glosas')} · "
+            f"{a_texto(ap[llave]['valor'])}"
+        )
     lineas.append(
         "  Consulta E (gate): "
         + (
-            f"{e['corridas']} corridas, {e['rechazados']} rechazadas, score promedio "
-            f"{e['score_promedio'] if e['score_promedio'] is not None else 'sin dato'}"
+            f"{e['corridas']} corridas: {e['aprobados']} aprobadas, {e['rechazados']} "
+            f"rechazadas, {e['escalados']} escaladas; score promedio "
+            f"{e['score_promedio'] if e['score_promedio'] is not None else 'sin dato'}; "
+            f"{e['aparte_ocultas_o_anuladas']} sobre copias ocultas o anuladas, aparte"
             if e["hay_tabla"]
             else "la base no tiene la tabla quality_gate_runs"
         )
@@ -1038,8 +1020,8 @@ _COLUMNAS_CSV = [
 
 
 def a_csv(lb: LineaBase) -> bytes:
-    """El CSV: un renglón por cifra, por renglón de las consultas, por cuadre y por
-    comprobación. Separado por «;»."""
+    """El CSV: un renglón por cifra, por renglón de las consultas, por cuadre, por
+    glosa de las listas y por comprobación. Separado por «;»."""
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";", lineterminator="\r\n")
     w.writerow(_COLUMNAS_CSV)
@@ -1070,34 +1052,47 @@ def a_csv(lb: LineaBase) -> bytes:
             r["valor_recuperado"],
         )
     for r in lb.consultas["B"]:
+        respondida = "respondida" if r["respondida"] else "no respondida"
         fila(
             "consulta B",
-            f"{r['pagador']} · {r['estado']} · {r['decision']}",
+            f"{r['pagador']} · {r['estado']} · {r['decision']} · {respondida}",
             r["glosas"],
             r["valor_objetado"],
         )
     for r in lb.consultas["C"]:
-        for k in ("en_plazo", "tarde", "vencidas", "total"):
+        for k in (
+            "en_plazo",
+            "tarde",
+            "vencidas",
+            "en_plazo_sin_dictamen",
+            "sin_vencimiento",
+            "total",
+        ):
             fila("consulta C", f"{r['pagador']} · {k}", r[k])
     for r in lb.consultas["D"]:
-        fila("consulta D", r["es_devolucion"], r["glosas"], r["valor_objetado"])
+        fila("consulta D", r["clase"], r["glosas"], r["valor_objetado"])
     e = lb.consultas["E"][0]
-    fila("consulta E", "corridas", cifra=e["corridas"])
-    fila("consulta E", "score promedio", cifra=_texto(e["score_promedio"]))
-    fila("consulta E", "rechazados", cifra=e["rechazados"])
+    for k in (
+        "corridas",
+        "score_promedio",
+        "aprobados",
+        "rechazados",
+        "escalados",
+        "aparte_ocultas_o_anuladas",
+    ):
+        fila("consulta E", k, cifra=_texto(e[k]))
     for seccion, grupos in lb.repartos.items():
         for g in grupos:
             fila(seccion, g.clave, g.glosas, g.valor, g.aceptado, g.recuperado)
-    ap = lb.aparte
-    fila("aparte", "anuladas", ap["anuladas"]["glosas"], ap["anuladas"]["valor"])
-    fila("aparte", "copias ocultas", ap["copias_ocultas"]["glosas"], ap["copias_ocultas"]["valor"])
-    fila("aparte", "devoluciones por causal DE", ap["devoluciones_por_causal_de"])
+    for llave in ("copias_ocultas", "anuladas", "marcadas_s_y", "causal_de"):
+        fila("aparte", llave, lb.aparte[llave]["glosas"], lb.aparte[llave]["valor"])
     for nombre, revisiones in (("cuadre", lb.cuadres), ("comprobacion", lb.comprobaciones)):
         for n, c in enumerate(revisiones, start=1):
             for clave, valor in c.renglones:
                 fila(f"{nombre} {n}", clave, det=valor)
-            for numero, detalle in c.glosas:
-                fila(f"{nombre} {n} · glosa", f"#{numero}", det=detalle)
+            for titulo, glosas in c.listas.items():
+                for numero, detalle in glosas:
+                    fila(f"{nombre} {n} · {titulo}", f"#{numero}", det=detalle)
             resultado = "cuadra" if c.cuadra else "NO" if c.frena else "se informa"
             fila(f"{nombre} {n}", "resultado", det=resultado)
     return buf.getvalue().encode("utf-8-sig")
@@ -1128,7 +1123,10 @@ def a_json(lb: LineaBase, nombre_csv: str, huella_csv: str, *, intermedia: bool)
             "frena": c.frena,
             "renglones": c.renglones,
             "nota": c.nota,
-            "glosas": [{"glosa": n, "detalle": d} for n, d in c.glosas],
+            "listas": {
+                titulo: [{"glosa": n, "detalle": d} for n, d in glosas]
+                for titulo, glosas in c.listas.items()
+            },
         }
 
     ap = lb.aparte
@@ -1147,8 +1145,7 @@ def a_json(lb: LineaBase, nombre_csv: str, huella_csv: str, *, intermedia: bool)
         "rango": {
             "desde": lb.desde.isoformat(),
             "hasta": lb.hasta.isoformat(),
-            "criterio": "date(COALESCE(fecha_recepcion, creado_en)) entre desde y hasta, "
-            "como las consultas A, B, C y D del plan",
+            "criterio": f"{DIA_DE_LLEGADA} entre desde y hasta (el día de llegada de Gestión)",
         },
         "total_de_registros": lb.glosas,
         "total": {"glosas": lb.glosas, "facturas": lb.facturas, "glosado": plata(lb.glosado)},
@@ -1170,12 +1167,14 @@ def a_json(lb: LineaBase, nombre_csv: str, huella_csv: str, *, intermedia: bool)
             for i in lb.indicadores
         ],
         "consultas_sql": {
-            "A": CONSULTA_A.replace("{y}", ""),
-            "B": CONSULTA_B.replace("{y}", ""),
-            "C": CONSULTA_C.replace("{y}", ""),
-            "D": CONSULTA_D.replace("{y}", ""),
-            "E": CONSULTA_E,
-            "anuladas": f"La misma consulta con «AND {_ANULADA}», para restarlas.",
+            "A": sql(CONSULTA_A),
+            "B": sql(CONSULTA_B),
+            "C": sql(CONSULTA_C),
+            "D": sql(CONSULTA_D),
+            "D_causal_de": sql(CONSULTA_D_CAUSAL_DE),
+            "E": sql(CONSULTA_E),
+            "E_aparte": sql(CONSULTA_E_APARTE),
+            "fuera": sql(CONSULTA_FUERA),
         },
         "diferencias_con_el_plan": DIFERENCIAS_CON_EL_PLAN,
         "resultados": lb.consultas,
@@ -1193,17 +1192,10 @@ def a_json(lb: LineaBase, nombre_csv: str, huella_csv: str, *, intermedia: bool)
             for k, v in lb.repartos.items()
         },
         "aparte": {
-            "anuladas": {
-                "glosas": ap["anuladas"]["glosas"],
-                "valor": plata(ap["anuladas"]["valor"]),
-            },
-            "copias_ocultas": {
-                "glosas": ap["copias_ocultas"]["glosas"],
-                "valor": plata(ap["copias_ocultas"]["valor"]),
-            },
-            "devoluciones_por_causal_de": ap["devoluciones_por_causal_de"],
-            "valor_aceptado": plata(ap["aceptado"]),
-        },
+            llave: {"glosas": ap[llave]["glosas"], "valor": plata(ap[llave]["valor"])}
+            for llave in ("copias_ocultas", "anuladas", "marcadas_s_y", "causal_de")
+        }
+        | {"valor_aceptado": plata(ap["aceptado"])},
         "cuadres": [revision(c) for c in lb.cuadres],
         "comprobaciones": [revision(c) for c in lb.comprobaciones],
         "avisos": lb.avisos,
