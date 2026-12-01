@@ -4658,6 +4658,49 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
 
+- **MG-34 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
+  como está.** Yesid, 01-12-2026, con la HUS0000577048 (PPL). Se le preguntó si «Analizar
+  todos» debía saltarse los renglones que ya tienen la respuesta de la médica, porque la
+  IA la cambiaba por la suya. Respondió: «si, que analizar todos se salte los de la medica
+  PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO
+  TENER QUE DAR VOLVER ANALIZAR A TODOS».
+  - → *Sin preguntar:* «Analizar todos» no le pasa la IA a un renglón que tiene la
+    respuesta de la médica, y la trae como está, junto con los demás conceptos.
+  - *Lo propuso Claude, leyendo «que traiga todos los conceptos de la Bandeja»:*
+    - se traen como están todas las respuestas guardadas, la de la médica, la escrita a
+      mano y la de la IA, y se analiza solo lo que no tiene respuesta;
+    - en el motor, la respuesta de la médica queda como «escrita a mano», igual que la
+      de «✍ Corregir a mano»: el motor no las distingue, y las dos se respetan;
+    - un renglón al que el gestor le cambió la acción en la lista (por ejemplo, «✓
+      Aceptar 100%») sí se analiza, con la acción nueva;
+    - una respuesta sin veredicto guardado se califica al traerla, con los frenos de
+      «Corregir a mano», sin IA y sin guardar nada;
+    - si el motor no alcanza a leer lo guardado, no analiza nada.
+    Si Yesid quiere que las respuestas de la IA sí se vuelvan a analizar, se cambia
+    eso solo.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0929_analizar-abre-con-el-escrito-de-la-bandeja.md`)*
+
+- **MG-35 · En el texto de la glosa importada, los conceptos con la misma glosa van
+  juntos.** Yesid, 01-12-2026: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS». El texto que
+  arma la importación del Excel de recepción se cortaba en 30.000 letras. Con la GL-7063
+  de MUNDIAL (129 conceptos), la GL-7071 (50) y la GL-8045 de AXA (84), la IA no veía los
+  últimos conceptos, y el motor dejaba de repartir el valor y la sección de cada causal.
+  - *Lo propuso Claude, con la regla que Yesid ya había decidido en MG-24:* se juntan los
+    renglones con el mismo código y la misma observación, y en las de tarifa también con
+    el mismo servicio. El renglón sin servicio, sin valor o sin observación va solo. El
+    bloque dice cuántos renglones junta y trae cada servicio con su propio valor, el total
+    y la observación una sola vez. Un concepto solo queda como antes.
+  - Si aun así no cabe, se corta entre bloques y dice cuántos conceptos faltan. La marca de
+    corte ya se reconoce también en MAYÚSCULAS, que es como la lee el motor: antes, con la
+    glosa cortada, el motor repartía la plata como si estuviera completa.
+  - Las glosas que ya estaban en la base se rehacen con
+    `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
+    que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
+    glosa se vuelve a analizar.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
+
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
 - **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN

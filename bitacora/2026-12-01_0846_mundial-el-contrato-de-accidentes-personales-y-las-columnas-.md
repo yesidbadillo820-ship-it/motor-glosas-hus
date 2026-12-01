@@ -64,21 +64,19 @@ avisos copia el nombre y el documento de un paciente.
 
 #### PENDIENTE
 
-- Fusionar el PR y actualizar el motor del PC. Después, re-analizar la GL-8041 para que
-  salga sin el contrato de la ARL. Sigue NO LISTO por el código 38132, y eso se corrige a
-  mano.
+- El PR #1339 ya está fusionado (01-12; semáforo VERDE con 34.677 pruebas, y el CI de
+  GitHub también pasó). Falta actualizar el motor del PC (`autodeploy_motor_local.cmd YA`)
+  y re-analizar la GL-8041, para que salga sin el contrato de la ARL. Sigue NO LISTO por el
+  código 38132, y eso se corrige a mano.
 - Las 9 de Mundial necesitan trabajo del auditor:
   - en las de argumento clínico (GL-7063, GL-7065 y GL-7066), el de la médica auditora;
   - en las de ubicaciones (GL-7064, GL-9890 y GL-9900), el archivo y la página reales.
-- El texto de las glosas muy grandes se corta en 30.000 letras: la GL-7063 (129 conceptos),
-  la GL-7071 (50) y la GL-8045 de AXA (84). Los conceptos del final no quedan en el texto de
-  la glosa. *Lo propuso Claude:* juntar en ese texto los conceptos que repiten código y
-  observación. No se hizo: cambia el texto que leen varios lectores del motor, y hay que
-  probarlo con casos reales.
+- Lo del texto de las glosas grandes cortado en 30.000 letras se hizo el 01-12, a pedido
+  de Yesid: `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`.
 
 #### LO QUE SIGUE
 
-- Que Yesid decida si se hace lo de juntar los conceptos repetidos de las glosas grandes.
+- Las 9 de Mundial que quedaron NO LISTO, con lo que dice esta nota.
 
 #### CHANGELOG
 
@@ -89,7 +87,8 @@ avisos copia el nombre y el documento de un paciente.
   «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE» por aparte.
 - Pruebas: `tests/test_services/test_mundial_accidentes_personales_y_la_causal_de_tarifa.py`
   (nueva) y 4 casos en `tests/test_tools/test_reanalizar_aseguradoras_extemporaneas.py`.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-32.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-32. Chocó con el MG-32 de la respuesta de DGH (#1340),
+  y esa sesión pasó la suya a MG-33 en el #1342.
 - La prueba de las fechas al revés del tablero
   (`tests/test_api/test_tablero_cuenta_como_gestion.py`) fallaba el día 1 de cada mes, con
   cualquier código: su «hasta» era el día 1 del mes, igual a hoy. El 01-12 tenía en ROJO el

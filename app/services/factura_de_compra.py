@@ -794,16 +794,40 @@ def renglones_del_lote(texto_glosa: str) -> list[dict[str, Any]]:
     from app.utils.moneda import parse_valor_cop
 
     texto = texto_glosa or ""
-    if "[... truncado]" in texto:
+    # En MAYÚSCULAS también: así lo recibe el motor (01-12-2026).
+    if "[... TRUNCADO]" in texto.upper():
         return []  # faltan renglones: no se contesta una parte como si fuera todo
+    from app.utils.parsers_glosa import renglones_del_bloque
+
     marcas = list(_CONCEPTO_DEL_LOTE.finditer(texto))
     renglones: list[dict[str, Any]] = []
     for i, m in enumerate(marcas):
         fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(texto)
         bloque = texto[m.start() : fin].strip()
-        servicio = _SERVICIO_DEL_LOTE.search(bloque)
         valor = _VALOR_DEL_LOTE.search(bloque)
         obs = _OBSERVACION_DEL_LOTE.search(bloque)
+        # 01-12-2026: el bloque que junta varios renglones con la misma glosa trae
+        # cada servicio con su valor; cada uno es un renglón, como antes de juntarlos.
+        agrupados = renglones_del_bloque(bloque)
+        if agrupados is not None:
+            if not (agrupados and valor and obs):
+                return []  # un renglón que no se lee entero: no se adivina
+            for r in agrupados:
+                try:
+                    objetado = int(round(parse_valor_cop(r["valor"]) or 0)) or None
+                except Exception:  # noqa: BLE001 — un valor ilegible no se inventa
+                    objetado = None
+                renglones.append(
+                    {
+                        "causal": m.group("causal").upper(),
+                        "codigo": r["codigo"],
+                        "descripcion": re.sub(r"\s+", " ", r["descripcion"]).strip(),
+                        "observacion": re.sub(r"\s+", " ", obs.group("obs")).strip(),
+                        "objetado": objetado,
+                    }
+                )
+            continue
+        servicio = _SERVICIO_DEL_LOTE.search(bloque)
         if not (servicio and valor and obs):
             return []  # un renglón que no se lee entero: no se adivina
         try:

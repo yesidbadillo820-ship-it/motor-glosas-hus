@@ -330,30 +330,90 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
     )
     if not conceptos:
         return ""
-    bloques = [
+    grupos = _grupos_de_la_misma_glosa(conceptos)
+    cabeza = (
         f"{MARCA_TEXTO_CONCEPTOS} — DETALLE DGH] Factura {glosa.factura or 's/n'} — "
-        f"{len(conceptos)} concepto(s) objetado(s) por la EPS:"
-    ]
-    for i, c in enumerate(conceptos, start=1):
-        encabezado = f"CONCEPTO {i}: {c.codigo_glosa or 'sin código'}"
-        if c.nombre_glosa:
-            encabezado += f" — {c.nombre_glosa}"
-        lineas = [encabezado]
-        servicio = " — ".join(x for x in (c.cups_codigo, c.cups_descripcion) if x)
+        f"{len(conceptos)} concepto(s) objetado(s) por la EPS"
+    )
+    if len(grupos) < len(conceptos):
+        cabeza += f", en {len(grupos)} bloques: los renglones con la misma glosa van juntos"
+    bloques = [cabeza + ":"]
+    largo = len(bloques[0])
+    for i, grupo in enumerate(grupos, start=1):
+        bloque = _bloque_del_texto(i, grupo)
+        # 01-12-2026: se corta entre bloques, no a la mitad de una observación, y se
+        # dice cuántos conceptos quedaron por fuera. «[... truncado]» sigue siendo la
+        # marca que leen `multi_codigo` y `factura_de_compra` para no contestar una
+        # parte como si fuera todo.
+        if largo + 2 + len(bloque) > _MAX_TEXTO_CONCEPTOS:
+            faltan = sum(len(g) for g in grupos[i - 1 :])
+            bloques.append(f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto.")
+            break
+        bloques.append(bloque)
+        largo += 2 + len(bloque)
+    return "\n\n".join(bloques)
+
+
+def _llave_del_bloque(c) -> tuple:
+    """Con qué bloque va el concepto: la regla de «⚡ Analizar todos» (MG-24), con la
+    observación de este renglón (`observacion_propia`). Sin servicio o sin valor va
+    solo: su línea no tendría cómo decir de qué servicio o de cuánto es."""
+    from types import SimpleNamespace
+
+    from app.services.respuesta_del_concepto import llave_del_grupo
+
+    if not (c.cups_codigo or "").strip() or not c.valor_objetado:
+        return ("SOLO", c.id)
+    return llave_del_grupo(
+        SimpleNamespace(
+            id=c.id,
+            glosa_id=c.glosa_id,
+            codigo_glosa=c.codigo_glosa,
+            observacion_eps=observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado),
+            valor_objetado=c.valor_objetado,
+            cups_codigo=c.cups_codigo,
+        )
+    )
+
+
+def _grupos_de_la_misma_glosa(conceptos: list) -> list[list]:
+    """Los conceptos en grupos de la misma glosa, en el orden en que aparece cada uno."""
+    grupos: dict[tuple, list] = {}
+    for c in conceptos:
+        grupos.setdefault(_llave_del_bloque(c), []).append(c)
+    return list(grupos.values())
+
+
+def _bloque_del_texto(i: int, grupo: list) -> str:
+    """El bloque de un concepto o de varios con la misma glosa. Uno solo queda como
+    siempre. Varios: cuántos son, cada servicio con su valor, el total y la
+    observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee)."""
+    from app.services.respuesta_del_concepto import observacion_sin_el_valor_del_renglon
+    from app.utils.parsers_glosa import RENGLONES_CON_LA_MISMA_GLOSA
+
+    c = grupo[0]
+    encabezado = f"CONCEPTO {i}: {c.codigo_glosa or 'sin código'}"
+    if c.nombre_glosa:
+        encabezado += f" — {c.nombre_glosa}"
+    lineas = [encabezado]
+    if len(grupo) > 1:
+        lineas.append(f"{RENGLONES_CON_LA_MISMA_GLOSA}: {len(grupo)}")
+    for x in grupo:
+        servicio = " — ".join(s for s in (x.cups_codigo, x.cups_descripcion) if s)
         if servicio:
-            lineas.append(f"Servicio/CUPS: {servicio}")
-        if c.centro_costo:
-            lineas.append(f"Centro de costo: {c.centro_costo}")
-        if c.valor_objetado:
-            lineas.append(f"Valor objetado: {_fmt_cop(c.valor_objetado)}")
-        if c.observacion_eps:
-            obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
-            lineas.append(f"Observación EPS: {obs}")
-        bloques.append("\n".join(lineas))
-    texto = "\n\n".join(bloques)
-    if len(texto) > _MAX_TEXTO_CONCEPTOS:
-        texto = texto[:_MAX_TEXTO_CONCEPTOS] + "\n[... truncado]"
-    return texto
+            valor = f" ({_fmt_cop(x.valor_objetado)})" if len(grupo) > 1 else ""
+            lineas.append(f"Servicio/CUPS: {servicio}{valor}")
+    for centro in dict.fromkeys(x.centro_costo for x in grupo if x.centro_costo):
+        lineas.append(f"Centro de costo: {centro}")
+    total = sum(float(x.valor_objetado or 0) for x in grupo)
+    if total:
+        lineas.append(f"Valor objetado: {_fmt_cop(total)}")
+    if c.observacion_eps:
+        obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
+        if len(grupo) > 1:
+            obs = observacion_sin_el_valor_del_renglon(obs, c.valor_objetado)
+        lineas.append(f"Observación EPS: {obs}")
+    return "\n".join(lineas)
 
 
 #: El «_x000D_» (o «_x000A_») que deja Excel donde había un salto de línea.

@@ -14129,6 +14129,12 @@ function buscarConceptosFactura(numero){
       html += '<button type="button" class="btn-secondary" style="flex:1;font-size:.75rem;" onclick="responderTodosLosConceptos()">⚡ Analizar todos ('+n+')</button>';
       html += '<button type="button" class="btn-secondary" style="font-size:.75rem;" onclick="document.getElementById(\'f-factura-conceptos\').style.display=\'none\'">Ocultar</button>';
       html += '</div>';
+      // 01-12-2026: lo que ya está respondido no se vuelve a analizar.
+      var _conRespuesta = data.glosas.filter(function(g){ return g.dictamen_generado; }).length;
+      if(_conRespuesta){
+        html += '<div class="lote-se-traen" style="margin-top:.35rem;font-size:.7rem;color:var(--text3);">Los ' + _conRespuesta
+          + ' que ya tienen respuesta (✓) se traen como están, sin IA.</div>';
+      }
       caja.innerHTML = html;
       caja.style.display = 'block';
       // Guardar lista para uso en "responder todos"
@@ -14839,19 +14845,132 @@ function seguirLote(){
   _correrLote(faltan, (window._lote_resultados || []).slice());
 }
 
-function responderTodosLosConceptos(){
+// ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
+// Yesid: «que analizar todos se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA
+// TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A
+// TODOS». Lo que ya tiene su respuesta guardada (la de la médica, la escrita a mano o
+// la de la IA) entra al lote como está, sin IA; se analiza lo que no tiene, y lo que el
+// gestor marcó en la lista con otra acción que la de su respuesta.
+async function _loteRespuestasGuardadas(conceptos){
+  var ids = [];
+  (conceptos || []).forEach(function(g){ if(g.concepto_id != null) ids.push(g.concepto_id); });
+  if(!ids.length) return {};
+  var r = await fetch('/glosas/respuestas-guardadas', {
+    method: 'POST',
+    headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+    body: JSON.stringify({conceptos: ids}),
+  });
+  var d = {};
+  try{ d = await r.json(); }catch(_){ /* sin cuerpo: lo dice el estado */ }
+  if(!r.ok) throw new Error((d && typeof d.detail === 'string' && d.detail) || ('el servidor contestó ' + r.status));
+  var porConcepto = {};
+  ((d && d.respuestas) || []).forEach(function(x){ porConcepto[x.concepto_id] = x; });
+  return porConcepto;
+}
+// Puro: ¿el gestor marcó en la lista otra acción que la de la respuesta guardada?
+function _loteCambioLaAccion(g, x){
+  var clave = _loteClave(g);
+  var marcado = window._concepto_modos && window._concepto_modos[clave];
+  if(!marcado) return false;
+  var ac = Number(x.valor_aceptado) || 0, ob = Number(g.valor_objetado) || 0;
+  var guardado = ac <= 0 ? 'defender' : (ob > 0 && ac >= ob ? 'aceptar_total' : 'aceptar_parcial');
+  if(marcado !== guardado) return true;
+  return marcado === 'aceptar_parcial' && Math.round(paParcialDeLaFila(clave)) !== Math.round(ac);
+}
+// Puro: los que se traen como están y los que se analizan.
+function _lotePartir(conceptos, guardadas){
+  var traer = [], analizar = [];
+  (conceptos || []).forEach(function(g){
+    var x = g.concepto_id != null ? (guardadas || {})[g.concepto_id] : null;
+    if(x && !_loteCambioLaAccion(g, x)) traer.push(g); else analizar.push(g);
+  });
+  return {traer: traer, analizar: analizar};
+}
+function _loteEstadoGuardado(x){
+  if(x.veredicto === 'NO LISTO') return 'no_listo';
+  return (x.faltan || []).length ? 'falta_dato' : 'listo';
+}
+// Puro: la tarjeta del lote de un concepto que se trajo como estaba.
+function _loteItemGuardado(g, x){
+  var bloqueado = x.veredicto === 'NO LISTO';
+  var faltan = (x.faltan || []).filter(function(m){ return m; });
+  var motivos = (x.motivos || []).filter(function(m){ return m; });
+  var nota = '<div class="lote-guardado-nota" style="margin:0 0 .6rem 0;padding:.5rem .75rem;background:var(--bg-subtle,#f1f5f9);border-radius:6px;font-size:.8rem;color:var(--text2,#334155);">'
+    + (x.de_una_persona
+      ? '✍ La respuesta la escribió una persona (la médica, o «Corregir a mano»)'
+      : '🤖 La respuesta es la que escribió la IA antes')
+    + ': se trajo como estaba, sin volver a analizarla.'
+    + (x.calificado_ahora ? ' No tenía veredicto guardado: se calificó ahora, sin IA.' : '')
+    + '</div>';
+  var sello = bloqueado
+    ? '<div class="veredicto-cambio veredicto-cambio-bloqueado"><b>⛔ NO LISTO PARA RADICAR</b>'
+      + (motivos.length ? ': ' + escHtml(motivos.join(' · ')) : '') + '</div>'
+    : (faltan.length
+      ? '<div class="veredicto-cambio veredicto-cambio-falta"><b>✓ Listo — antes de radicar, complete:</b> ' + escHtml(faltan.join('; ')) + '</div>'
+      : '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ LISTO PARA RADICAR</b></div>');
+  return {
+    n: g._lote_n,
+    codigo: (g.codigo_glosa || '—'),
+    cups: (g.cups || ''),
+    valor: (Number(g.valor_objetado) || 0),
+    glosa_id: x.glosa_id,
+    completo: null,
+    bloqueado: bloqueado,
+    faltan: faltan,
+    guardado: true,
+    html: nota + sello + '<div class="lote-guardado-escrito" style="margin-top:.6rem;">' + (x.dictamen_html || '') + '</div>',
+    snap: {
+      codigo_glosa: g.codigo_glosa || '—',
+      valor_objetado: fmtCOP(Number(g.valor_objetado) || 0),
+      dictamen: x.dictamen_html || '',
+      paciente: '',
+      tipo: '',
+      glosa_id: x.glosa_id,
+    },
+    renglones: 1,
+  };
+}
+
+async function responderTodosLosConceptos(){
   var conceptos = window._factura_conceptos || [];
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
     return;
   }
-  var _analisis = _loteAgrupar(conceptos.slice()).length;
-  if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\n'
-    + (_analisis < conceptos.length
-      ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
-        + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
-      : 'El sistema procesará cada uno y generará su dictamen individual.'))) return;
+  // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
+  // la médica por la suya.
+  var guardadas;
+  try{
+    guardadas = await _loteRespuestasGuardadas(conceptos);
+  }catch(e){
+    toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
+      + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
+    return;
+  }
+  // Otro clic mientras se leía: el primero ya arrancó.
+  if(window._lote && window._lote.activo){
+    toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
+    return;
+  }
+  var partes = _lotePartir(conceptos, guardadas);
+  var _analisis = _loteAgrupar(partes.analizar.slice()).length;
+  var aviso = '¿Responder los ' + conceptos.length + ' conceptos de esta factura?\n\n';
+  if(partes.traer.length){
+    aviso += partes.traer.length + ' ya tienen su respuesta guardada (la de la médica, la escrita a mano o la de la IA): '
+      + 'se traen como están, sin volver a analizarlos.\n\n';
+  }
+  if(partes.analizar.length){
+    aviso += 'Se analizan con IA ' + partes.analizar.length + ', en secuencia. '
+      + (_analisis < partes.analizar.length
+        ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
+          + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
+        : 'El sistema procesará cada uno y generará su dictamen individual.');
+  } else {
+    aviso += 'No se analiza ninguno con IA.';
+  }
+  if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
+  if(!confirm(aviso)) return;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -14867,8 +14986,15 @@ function responderTodosLosConceptos(){
     factura: (document.getElementById('f-factura') || {}).value || ''
   };
   window._lote_resultados = [];
+  // Lo que se trae como estaba entra al lote como «la vuelta anterior»: se junta con
+  // lo que se analice, en el orden de la lista, como al «Seguir con los que faltan».
+  var previos = partes.traer.map(function(g){
+    var x = guardadas[g.concepto_id];
+    _loteMarcar(g, g._lote_n, _loteEstadoGuardado(x), 'se trajo como estaba, sin IA');
+    return _loteItemGuardado(g, x);
+  });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(conceptos.slice(), null);
+  _correrLote(partes.analizar, previos);
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -15106,7 +15232,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // respondida, pero confirmando que esos datos se completaron.
     window._faltanDatosLote = [];
     resultadosHtml.forEach(function(r){
-      var f = (r.completo && r.completo.faltan_datos) || [];
+      var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
       if(!r.bloqueado && f.length){
         window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
       }
@@ -15147,6 +15273,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     });
     if(_delLibro){
       out += '<p class="lote-glosa-del-libro" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">📌 Las respuestas quedaron en la <b>glosa #' + parseInt(_delLibro.id, 10) + '</b> de la factura, cada una en su concepto. En la bandeja la factura sale <b>una sola vez</b>, con lo último que se respondió.</p>';
+    }
+    // 01-12-2026: cuántos se trajeron como estaban, sin IA.
+    var _traidos = resultadosHtml.filter(function(r){ return r.guardado; }).length;
+    if(_traidos){
+      out += '<p class="lote-traidos" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">↩ <b>' + _traidos
+        + '</b> ya tenían su respuesta guardada y se trajeron como estaban, sin IA.</p>';
     }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
@@ -20188,7 +20320,13 @@ async function responderGlosa(id){
     // renderizarlo en result-area en vez de dejar la pantalla en
     // blanco (causa que el gestor crea que no hay respuesta y
     // dispare otro analizar duplicando registros).
-    var _dictTxt = (g.dictamen || '').trim();
+    // 01-12-2026: el mismo escrito que la ficha de la Bandeja. Si la glosa del libro
+    // no tiene uno propio al día, es el de sus conceptos (o su última versión). Antes
+    // salía el letrero de «requiere soportes» con los conceptos ya contestados (Yesid:
+    // «SI YO YA LA TENGO CONTESTADA PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL
+    // CONTENIDO QUE YA TRAE DESDE BANDEJA DE GLOSAS»).
+    var _escritoDeFuera = !!(g.escrito_fuente && String(g.escrito_guardado || '').trim());
+    var _dictTxt = (_escritoDeFuera ? String(g.escrito_guardado) : (g.dictamen || '')).trim();
     var _dictUpper = _dictTxt.toUpperCase().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     var _esPlaceholder = (
       _dictUpper.indexOf('GLOSA IMPORTADA DESDE RECEPCI') !== -1
@@ -20196,7 +20334,8 @@ async function responderGlosa(id){
       || _dictUpper.indexOf('PENDIENTE DE ANALISIS') !== -1
       || _dictUpper.length < 100
     );
-    var _esRequiereSoportes = _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    var _esRequiereSoportes = !_escritoDeFuera && _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    if(_escritoDeFuera) _esPlaceholder = false;
 
     if(_dictTxt && (!_esPlaceholder || _esRequiereSoportes)){
       try{
@@ -20242,11 +20381,13 @@ async function responderGlosa(id){
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirRespuestaDGH(' + g.id + ',\'previo\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>')
-            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
+            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA. No con el
+            // escrito de los conceptos: cada uno se corrige en su renglón (01-12-2026).
+            + (_esRequiereSoportes || _escritoDeFuera ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
+            + (_escritoDeFuera ? '<div class="refinar-status" style="margin:0 0 .6rem 0">La glosa no tenía el escrito a la mano: este es el de ' + escHtml(g.escrito_fuente) + ', el mismo de la Bandeja. Cada concepto se corrige en su renglón.</div>' : '')
             + '<div id="dictamen-previo-body" style="background:' + bgBody + ';border:1px solid ' + borderBody + ';border-radius:8px;padding:1.1rem;font-size:.85rem;line-height:1.55;' + (pareceHtml ? '' : 'white-space:pre-wrap;') + 'max-height:60vh;overflow-y:auto;color:var(--text)">'
             + bodyContent
             + '</div>'
@@ -26896,6 +27037,7 @@ function _loteDespuesDelCambio(j, d, veredicto){
       if(body){ renderResult(item.completo, body); item.html = body.innerHTML; }
     } else {
       item.html = d.dictamen_html;
+      if(Array.isArray(d.faltan_datos)) item.faltan = d.faltan_datos;
       if(body) body.innerHTML = d.dictamen_html;
     }
   } else if(body){
@@ -26925,7 +27067,7 @@ function _loteVeredictoAlDia(){
   var noListos = lote.filter(function(r){ return r.bloqueado; }).length;
   window._faltanDatosLote = [];
   lote.forEach(function(r){
-    var f = (r.completo && r.completo.faltan_datos) || [];
+    var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
     if(!r.bloqueado && f.length) window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
   });
   var boton = document.getElementById('btn-marcar-respondida');
@@ -27067,6 +27209,16 @@ function _respuestaDGHAlDia(d, clave, glosaId){
       if(body && x.guardado.dictamen_html) body.innerHTML = x.guardado.dictamen_html;
     }
   });
+  // Abierta la glosa del libro, su escrito es el de los conceptos: se vuelve a leer.
+  if(d.aplicado && clave === 'previo' && String(d.glosa_del_libro) === String(glosaId)){
+    fetch('/glosas/' + glosaId, {headers: authH()})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(g){
+        var body = document.getElementById('dictamen-previo-body');
+        if(g && body && g.escrito_fuente && g.escrito_guardado) body.innerHTML = g.escrito_guardado;
+      })
+      .catch(function(e){ console.warn('[DGH] no se volvió a leer el escrito de la glosa', e); });
+  }
   var caja = _amanoCaja(clave);
   if(caja){ caja.style.display = 'block'; caja.innerHTML = pintarRespuestaDGH(d, clave); }
 }

@@ -15,7 +15,11 @@ se sube y contesta SIZE, MDTM y el listado como el de verdad. Se comprueba:
     con otro certificado;
   - desde la ventana: deja radicadas las facturas del archivo con el GI y guarda el
     pantallazo y el TXT en la carpeta del GI; sin GI, sin quedar o ya radicada, no toca
-    nada.
+    nada;
+  - el piloto del 01-12-2026: el servidor de verdad (Microsoft FTP Service) a veces corta
+    la conexión de los datos cuando el robot la va a cifrar, y la respuesta de esa falla
+    («425») le llega a la orden siguiente en la misma conexión. El robot vuelve a intentar
+    si no alcanzó a mandar nada, y comprueba en otra conexión (`_ServidorComoElDel0112`).
 """
 
 from __future__ import annotations
@@ -87,6 +91,16 @@ NOMBRE = "RTAGLOSA_900006037_30112026_1.txt"
 CLAVE = "clave-que-no-se-ve"
 CONEXION = ftps.Conexion(host="ftp.prueba.test", usuario="usuario-prueba", clave=CLAVE)
 GI = "GI-33-9999-2026"
+#: Lo que contestó Python en el PC de cartera el 01-12-2026 cuando Salud Total cortó.
+CORTE_AL_CIFRAR = ssl.SSLEOFError(
+    8, "[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1000)"
+)
+
+
+@pytest.fixture(autouse=True)
+def _sin_pausa(monkeypatch):
+    """Entre un intento y otro el robot espera unos segundos; aquí no."""
+    monkeypatch.setattr(ftps, "PAUSA", 0)
 
 
 class FtpDePrueba:
@@ -100,12 +114,15 @@ class FtpDePrueba:
         recorta: int = 0,
         sin_listado: bool = False,
         falla_al_subir: Exception | None = None,
+        cortes_antes: int = 0,
     ) -> None:
         self.archivos = dict(archivos or {})
         self.carpeta = carpeta
         self.recorta = recorta
         self.sin_listado = sin_listado
         self.falla_al_subir = falla_al_subir
+        #: Cuántas subidas corta antes de recibir nada, como el de verdad el 01-12.
+        self.cortes_antes = cortes_antes
         self.comandos: list[str] = []
         self.subidos: list[str] = []
         self.cerrado = False
@@ -133,6 +150,9 @@ class FtpDePrueba:
 
     def storbinary(self, cmd, fp):
         self.comandos.append(cmd)
+        if self.cortes_antes:
+            self.cortes_antes -= 1
+            raise CORTE_AL_CIFRAR
         datos = fp.read()
         if self.falla_al_subir:
             raise self.falla_al_subir
@@ -259,6 +279,233 @@ def test_un_nombre_que_no_es_rtaglosa_no_se_sube():
         with pytest.raises(ftps.NoSeSubio) as e:
             ftps.subir(b"abc", malo, conexion=CONEXION, conectar=conectar)
         assert e.value.motivo == "NOMBRE"
+
+
+# ── Los cortes del servidor de verdad (piloto del 01-12-2026) ─────────────
+
+
+class _ServidorComoElDel0112:
+    """El de Salud Total el 01-12-2026 (Microsoft FTP Service, TLS 1.2): a veces cierra
+    la conexión de los datos cuando el robot la va a cifrar. La respuesta de esa falla
+    («425 Cannot open data connection.») queda pendiente en la conexión de control y le
+    llega a la orden que siga en esa misma conexión. Cada `conectar` es una conexión
+    nueva; las tres comparten la carpeta."""
+
+    def __init__(self, *, cortes_al_subir: int = 0, cortes_al_listar: int = 0) -> None:
+        self.archivos: dict[str, bytes] = {}
+        self.cortes = {"STOR": cortes_al_subir, "LIST": cortes_al_listar}
+        self.conexiones = 0
+        self.stor = 0
+
+    def conectar(self, _c):
+        self.conexiones += 1
+        return _ConexionComoLaDel0112(self)
+
+
+class _ConexionComoLaDel0112:
+    def __init__(self, servidor: _ServidorComoElDel0112) -> None:
+        self.s = servidor
+        self.pendiente = ""
+
+    def _antes(self) -> None:
+        """La respuesta que quedó pendiente le llega a esta orden (la deja corrida)."""
+        if self.pendiente:
+            pendiente, self.pendiente = self.pendiente, ""
+            raise ftplib.error_temp(pendiente)
+
+    def _corta(self, orden: str) -> None:
+        if self.s.cortes[orden] > 0:
+            self.s.cortes[orden] -= 1
+            self.pendiente = "425 Cannot open data connection."
+            raise CORTE_AL_CIFRAR
+
+    def cwd(self, ruta):
+        self._antes()
+        return "250 CWD command successful."
+
+    def voidcmd(self, cmd):
+        self._antes()
+        return "200 Type set to I."
+
+    def size(self, nombre):
+        self._antes()
+        if nombre not in self.s.archivos:
+            raise ftplib.error_perm("550 The system cannot find the file specified. ")
+        return len(self.s.archivos[nombre])
+
+    def sendcmd(self, cmd):
+        self._antes()
+        if cmd.startswith("MDTM ") and cmd[5:] in self.s.archivos:
+            return "213 20261201141536"
+        raise ftplib.error_perm("550 The system cannot find the file specified. ")
+
+    def storbinary(self, cmd, fp):
+        self._antes()
+        self.s.stor += 1
+        self._corta("STOR")
+        self.s.archivos[cmd.split(" ", 1)[1]] = fp.read()
+        return "226 Transfer complete."
+
+    def retrlines(self, cmd, callback):
+        self._antes()
+        self._corta("LIST")
+        for nombre, datos in self.s.archivos.items():
+            callback(f"12-01-26  09:15AM  {len(datos):>12} {nombre}")
+        return "226 Transfer complete."
+
+    def quit(self):
+        self._antes()
+        return "221 Goodbye."
+
+    def close(self):
+        pass
+
+
+def _subir_al_del_0112(servidor, contenido=b"NumeroRad|...\n1|2", **kw):
+    return ftps.subir(
+        contenido,
+        NOMBRE,
+        conexion=CONEXION,
+        conectar=servidor.conectar,
+        ahora=datetime(2026, 12, 1, 9, 15),
+        **kw,
+    )
+
+
+def test_si_corta_al_cifrar_los_datos_vuelve_a_intentar_y_comprueba_en_otra_conexion():
+    """Lo del 01-12-2026: a las 08:58 el robot no volvió a intentar y, por seguir en la
+    misma conexión, el «425» de la falla le llegó al TYPE de SIZE y el «550» de MDTM al
+    listado. Ahora repite el intento y comprueba en otra conexión: todo cuadra."""
+    servidor = _ServidorComoElDel0112(cortes_al_subir=1, cortes_al_listar=1)
+    c = _subir_al_del_0112(servidor, b"abc")
+    assert c.quedo and (c.bytes_archivo, c.bytes_servidor) == (3, 3)
+    assert c.intentos == 2 and len(c.cortes) == 1
+    assert c.cortes[0].startswith("SSLEOFError") and "UNEXPECTED_EOF" in c.cortes[0]
+    assert c.respuesta_servidor == "226 Transfer complete."
+    assert c.hora_servidor == "01/12/2026 09:15:36 (hora de Colombia)"
+    # El listado también se cortó; se volvió a pedir en otra conexión y salió.
+    assert c.listado_fallo == "" and any(NOMBRE in r for r in c.listado)
+    # Dos intentos, la comprobación y el listado de nuevo: cuatro conexiones.
+    assert servidor.stor == 2 and servidor.conexiones == 4
+    assert servidor.archivos[NOMBRE] == b"abc"
+
+
+def test_si_corta_todas_las_veces_para_y_no_queda_nada():
+    servidor = _ServidorComoElDel0112(cortes_al_subir=99)
+    c = _subir_al_del_0112(servidor, b"abc")
+    assert not c.quedo and c.todo_fueron_cortes
+    assert c.intentos == ftps.INTENTOS == len(c.cortes) == servidor.stor
+    assert c.bytes_servidor is None and servidor.archivos == {}
+
+
+def test_si_ya_habia_mandado_parte_del_archivo_no_lo_repite():
+    """Un corte con el archivo a medio camino no se repite: lo que vale es lo que el
+    servidor diga después, para no mandar uno incompleto encima de otro."""
+    fake = FtpDePrueba(falla_al_subir=ConnectionResetError("se cortó"))
+    c = _subir(fake, b"abc")
+    assert c.intentos == 1 and c.cortes == [] and not c.todo_fueron_cortes
+    assert [x for x in fake.comandos if x.startswith("STOR")] == [f"STOR {NOMBRE}"]
+
+
+def test_un_no_definitivo_del_servidor_no_se_repite():
+    """Un 5xx (permisos, el archivo) no es un corte: no se insiste."""
+    fake = FtpDePrueba()
+
+    def niega(cmd, fp):
+        fake.comandos.append(cmd)
+        raise ftplib.error_perm("550 Access is denied.")
+
+    fake.storbinary = niega
+    c = _subir(fake, b"abc")
+    assert c.intentos == 1 and c.cortes == [] and not c.quedo
+    assert c.respuesta_servidor == "error_perm: 550 Access is denied."
+
+
+def test_si_el_archivo_aparece_despues_de_un_corte_no_lo_pisa():
+    """Si después de un corte el archivo ya está (lo dejó el intento anterior), no se
+    sube encima: se comprueba lo que hay."""
+    fake = FtpDePrueba(cortes_antes=1)
+    original = fake.storbinary
+
+    def corta_y_deja(cmd, fp):
+        if fake.cortes_antes:
+            fake.archivos[NOMBRE] = b"ab"  # el servidor guardó un pedazo
+        return original(cmd, fp)
+
+    fake.storbinary = corta_y_deja
+    c = _subir(fake, b"abc")
+    assert c.intentos == 2 and len(c.cortes) == 1
+    assert not c.quedo and c.bytes_servidor == 2 and fake.subidos == []
+
+
+def test_el_archivo_vacio_que_deja_un_corte_si_se_reemplaza():
+    """Hay servidores que crean el archivo con el STOR aunque corten antes de recibir
+    nada (el de Salud Total no lo hizo el 01-12). Ese vacío es del corte: se reemplaza."""
+    fake = FtpDePrueba(cortes_antes=1)
+    original = fake.storbinary
+
+    def corta_y_deja_vacio(cmd, fp):
+        if fake.cortes_antes:
+            fake.archivos[NOMBRE] = b""
+        return original(cmd, fp)
+
+    fake.storbinary = corta_y_deja_vacio
+    c = _subir(fake, b"abc")
+    assert c.quedo and c.intentos == 2 and len(c.cortes) == 1
+    assert fake.archivos[NOMBRE] == b"abc"
+
+
+def test_un_archivo_vacio_de_antes_no_es_una_respuesta_y_se_reemplaza():
+    fake = FtpDePrueba({NOMBRE: b""})
+    c = _subir(fake, b"abc")
+    assert c.quedo and c.intentos == 1 and fake.archivos[NOMBRE] == b"abc"
+    ensayo = _subir(FtpDePrueba({NOMBRE: b""}), b"", ensayo=True)
+    assert not ensayo.ya_estaba and ensayo.bytes_servidor == 0
+
+
+def test_si_corta_siempre_y_deja_un_vacio_tambien_fueron_cortes():
+    fake = FtpDePrueba(cortes_antes=99)
+    original = fake.storbinary
+
+    def corta_y_deja_vacio(cmd, fp):
+        fake.archivos[NOMBRE] = b""
+        return original(cmd, fp)
+
+    fake.storbinary = corta_y_deja_vacio
+    c = _subir(fake, b"abc")
+    assert not c.quedo and c.todo_fueron_cortes
+    assert c.bytes_servidor == 0 and c.intentos == ftps.INTENTOS == len(c.cortes)
+
+
+def test_el_ensayo_vuelve_a_pedir_el_listado_si_se_corta():
+    servidor = _ServidorComoElDel0112(cortes_al_listar=1)
+    servidor.archivos["OTRO.txt"] = b"x"
+    c = _subir_al_del_0112(servidor, b"", ensayo=True)
+    assert c.ensayo and c.intentos == 0 and servidor.stor == 0
+    assert c.listado_fallo == "" and c.listado == ["12-01-26  09:15AM             1 OTRO.txt"]
+    assert servidor.conexiones == 2
+
+
+def test_si_el_listado_se_corta_dos_veces_queda_el_aviso_y_vale_size():
+    servidor = _ServidorComoElDel0112(cortes_al_listar=2)
+    c = _subir_al_del_0112(servidor, b"abc")
+    assert c.quedo and c.listado == []
+    assert c.listado_fallo.startswith("SSLEOFError")
+
+
+def test_si_no_puede_volver_a_entrar_para_comprobar_no_lo_da_por_subido():
+    entradas = {"n": 0}
+    fake = FtpDePrueba()
+
+    def conectar(_c):
+        entradas["n"] += 1
+        if entradas["n"] > 1:
+            raise TimeoutError("timed out")
+        return fake
+
+    c = ftps.subir(b"abc", NOMBRE, conexion=CONEXION, conectar=conectar)
+    assert fake.subidos == [NOMBRE] and not c.quedo and c.bytes_servidor is None
+    assert c.listado_fallo.startswith("No se pudo volver a entrar para comprobarlo")
 
 
 # ── La conexión guardada en el PC ─────────────────────────────────────────
@@ -505,6 +752,34 @@ def test_la_que_ya_esta_radicada_no_se_vuelve_a_subir(db, como, servidor):
     r = _pedir(como(_usuario()), libro.id, consecutivo=GI)
     assert r.status_code == 409 and r.json()["detail"]["motivo"] == "YA_RADICADA"
     assert servidor.subidos == []
+
+
+def test_si_salud_total_corta_una_vez_sube_al_segundo_intento_y_lo_anota(db, como, servidor):
+    libro = _la_factura_contestada(db)
+    servidor.cortes_antes = 1
+    r = _pedir(como(_usuario()), libro.id, consecutivo=GI)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["quedo"] and d["radicadas"] == [FACTURA]
+    assert d["constancia"]["intentos"] == 2 and len(d["constancia"]["cortes"]) == 1
+    assert d["constancia"]["cortes"][0].startswith("SSLEOFError")
+    db.refresh(libro)
+    assert libro.workflow_state == ESTADO_GLOSA_RADICADA
+    assert "Quedó al intento 2" in (libro.radicado_observacion or "")
+
+
+def test_si_salud_total_corta_todas_las_veces_la_ventana_lo_dice(db, como, servidor):
+    libro = _la_factura_contestada(db)
+    servidor.cortes_antes = 99
+    r = _pedir(como(_usuario()), libro.id, consecutivo=GI)
+    assert r.status_code == 502
+    detalle = r.json()["detail"]
+    assert detalle["motivo"] == "NO_QUEDO"
+    assert f"las {ftps.INTENTOS} veces" in detalle["mensaje"]
+    assert "no se subió nada" in detalle["mensaje"] and "FileZilla" in detalle["mensaje"]
+    assert servidor.subidos == []
+    db.refresh(libro)
+    assert libro.workflow_state != ESTADO_GLOSA_RADICADA
 
 
 def test_una_glosa_de_otra_entidad_no_sube_a_salud_total(db, como, servidor):

@@ -263,10 +263,10 @@ class TestElExpedienteNoPierdeCampos:
         faltan = self.LLAVES_QUE_LEE_LA_PANTALLA - set(GlosaExpedienteOut.model_fields)
         assert not faltan, f"el contrato le borraría al expediente: {sorted(faltan)}"
 
-    def test_declara_los_38_campos_que_devuelve_la_ruta(self):
+    def test_declara_los_40_campos_que_devuelve_la_ruta(self):
         from app.models.schemas import GlosaExpedienteOut
 
-        assert len(GlosaExpedienteOut.model_fields) == 38
+        assert len(GlosaExpedienteOut.model_fields) == 40
 
     def test_la_pantalla_si_lee_la_radicacion_que_cuenta_el_plazo(self):
         """Guardia de la guardia, como la de la etapa."""

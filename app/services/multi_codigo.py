@@ -603,7 +603,10 @@ def _bloques_del_lote(texto_glosa: str) -> tuple[str, list[tuple[str, float, str
     None si no es ese texto o algún bloque no trae su valor."""
     texto = texto_glosa or ""
     marcas = list(_BLOQUE_DEL_LOTE.finditer(texto))
-    if not marcas or "[... truncado]" in texto:
+    # En MAYÚSCULAS también: así lo recibe el motor. Desde el 01-12-2026 el texto se
+    # corta entre bloques y el último bloque queda entero, así que esta marca es lo único
+    # que dice que faltan conceptos.
+    if not marcas or "[... TRUNCADO]" in texto.upper():
         return None
     bloques = []
     for i, m in enumerate(marcas):
