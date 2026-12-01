@@ -479,6 +479,31 @@ class TokenResponse(BaseModel):
     must_change_password: Optional[bool] = False
 
 
+class PedidoDeClaveNueva(BaseModel):
+    """«¿Olvidó su clave?» de la entrada (PN-96)."""
+
+    correo: str = Field(..., min_length=3, max_length=200)
+
+
+class RespuestaPedidoDeClave(BaseModel):
+    """Siempre la misma, exista o no el correo (app/services/clave_olvidada.py)."""
+
+    mensaje: str
+
+
+class PedidoDeClavePendiente(BaseModel):
+    id: int
+    nombre: str
+    email: str
+    pedida_en: str
+
+
+class PedidosDeClave(BaseModel):
+    """Los pedidos de clave nueva sin atender, para administración (PN-96)."""
+
+    pendientes: list[PedidoDeClavePendiente]
+
+
 class CambiarPasswordRequest(BaseModel):
     password_actual: str = Field(..., min_length=1, max_length=200)
     password_nueva: str = Field(

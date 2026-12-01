@@ -62,10 +62,12 @@ con el tema puesto y quitado, y en celular.
 
 #### PENDIENTE
 
-- Fusionar el PR y ver la entrada en el PC. El autodespliegue la deja al día sola. Para
-  verla de una vez, en PowerShell, en sesión normal, sin administrador y sin bots
-  corriendo: `cd C:\motor-glosas\repo` y `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
-  Después, F5 en la entrada.
+- Ver la entrada en el PC: el PR #1356 se fusionó el 01-12. A la 1:05 p. m. Yesid
+  todavía no veía las fotos, porque el motor del PC no se había puesto al día. El
+  autodespliegue lo hace solo. Para verla de una vez, en PowerShell, en sesión normal,
+  sin administrador y sin bots corriendo: `cd C:\motor-glosas\repo` y
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. Después, Ctrl+F5 en la
+  entrada.
 - Confirmar de dónde salieron las fotos. Si alguna es de un banco de pago (iStock,
   Shutterstock), hace falta la licencia, porque la entrada se ve desde internet. Lo
   decide Yesid.
