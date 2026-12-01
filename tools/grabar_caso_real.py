@@ -16,6 +16,11 @@ causal y su valor, dentro de `tests/golden/casos_glosas.json`.
 A partir de ahí ese caso se prueba **sin llamar a la IA y sin costo**, en cada
 corrida de la batería, para siempre. Un defecto encontrado una vez no vuelve.
 
+Lee los dos papeles del motor: el consolidado de septiembre («EMPRESA SOCIAL DEL
+ESTADO», «CONCEPTO: n / m · CUPS:») y el radicable de hoy, con una hoja por concepto
+(«RESPUESTA A GLOSA / OBJECIÓN», desde el 23-11-2026). El de hoy lo aprendió el
+01-12-2026 con la HUS0000577180: antes salía un solo escrito sin factura ni código.
+
 USO (en el equipo del auditor, sesión normal, sin permisos de administrador):
 
     python tools/grabar_caso_real.py "C:\\ruta\\Respuesta consolidada.pdf"
@@ -61,6 +66,34 @@ _EPS = re.compile(r"EPS\s*/\s*PAGADOR:\s*(.+?)\s*$", re.MULTILINE)
 _FILA_TABLA = re.compile(
     r"^\s*([A-Z]{2}\d{4}|N/A)\s+(.*?)\s+(\$\s*[\d.,]+)\s+(RE\d{4})\s*$", re.MULTILINE
 )
+# 01-12-2026 (HUS0000577180). El papel radicable de hoy (una hoja por concepto, MG-27 y
+# PN-82, desde el 23-11) no trae las cabeceras del consolidado de septiembre: cada hoja
+# arranca con «RESPUESTA A GLOSA / OBJECIÓN», los datos van en renglones con rótulo, la
+# tabla de la hoja sale con las columnas revueltas y la portada trae una tabla limpia con
+# una fila por concepto. Con los moldes viejos, todo el PDF salía como un solo escrito sin
+# factura, sin código y sin CUPS: desde el 23-11 ningún papel real se podía grabar bien.
+_HOJA_POR_CONCEPTO = re.compile(
+    r"(?=^ESE HOSPITAL UNIVERSITARIO DE SANTANDER[^\n]*\n[^\n]*\n\s*RESPUESTA A GLOSA\s*/\s*OBJECI)",
+    re.MULTILINE,
+)
+_ROTULO_ENTIDAD = re.compile(r"^Entidad\s+(.+?)\s*$", re.MULTILINE)
+_ROTULO_FACTURA = re.compile(r"^Factura\s+(HUS\d+)\s*$", re.MULTILINE)
+_ROTULO_CONSECUTIVO = re.compile(r"^Consecutivo\s+(GL-\d+)\s*$", re.MULTILINE)
+# «1 FA0101 $ 438.400 $ 0 $ 438.400 RE9901 GL-11530»: #, código, objetado, aceptado,
+# no aceptado, respuesta y consecutivo.
+_FILA_PORTADA = re.compile(
+    r"^\s*(\d+)\s+([A-Z]{2}\d{4})\s+(\$\s*[\d.,]+)\s+(\$\s*[\d.,]+)\s+(\$\s*[\d.,]+)"
+    r"\s+(RE\d{4})\s+(GL-\d+)\s*$",
+    re.MULTILINE,
+)
+# Sin portada (el PDF de un solo concepto), de la tabla revuelta de la hoja: el código
+# de la glosa va seguido de «—», como el de la respuesta, que no se cuenta.
+_CODIGO_EN_LA_HOJA = re.compile(r"\b(?!RE\d)([A-Z]{2}\d{4})\s+—")
+_RESPUESTA_EN_LA_HOJA = re.compile(r"\b(RE\d{4})\s+—")
+_VALORES_EN_LA_HOJA = re.compile(r"(\$\s*[\d.,]+)\s+\$\s*[\d.,]+\s*$", re.MULTILINE)
+# En el mismo renglón y con algún número: en la tabla revuelta, lo que sigue a «(CUPS»
+# en el renglón de abajo puede ser de otra columna («ACEPTADA», SO0801 de la 577180).
+_CUPS_EN_LA_HOJA = re.compile(r"\bCUPS[ \t]+([0-9A-Z-]*\d[0-9A-Z-]*)")
 # Lo que nunca se versiona: el nombre del paciente. Llega por dos lados:
 #  · el rótulo de la pantalla, «DEFENSA TÉCNICA: <nombre>», que en los PDF de
 #    septiembre caía dentro de la tabla;
@@ -70,6 +103,9 @@ _FILA_TABLA = re.compile(
 # que se saca de los dos lados, el nombre se borra de TODO el texto, en el orden
 # y con los saltos de renglón que traiga.
 _PACIENTE = re.compile(r"DEFENSA\s+T[ÉE]CNICA:\s*(.+?)\s*(?=\$|\n|$)", re.IGNORECASE)
+# El papel de hoy lo trae en su propio renglón, «Paciente <nombre>», con mayúscula
+# inicial: así no se confunde con el escrito, que va todo en mayúsculas («PACIENTE CON…»).
+_PACIENTE_ROTULO = re.compile(r"^Paciente\s+(.+?)\s*$", re.MULTILINE)
 _MARCA = "<PACIENTE>"
 # Las de los apellidos compuestos («DE LA HOZ»): van dentro del nombre, pero
 # solas no lo delatan.
@@ -129,6 +165,7 @@ def _texto_del_pdf(ruta: Path) -> str:
 def _palabras_del_nombre(texto: str) -> set[str]:
     """Las palabras del nombre del paciente que el texto deja ver (sin tildes)."""
     nombres = [m.group(1) for m in _PACIENTE.finditer(texto)]
+    nombres += [m.group(1) for m in _PACIENTE_ROTULO.finditer(texto)]
     nombres += [m.group(1) for m in _NOMBRE_EN_LA_FRASE.finditer(texto)]
     palabras: set[str] = set()
     for nombre in nombres:
@@ -151,6 +188,9 @@ def _sin_paciente(texto: str, palabras: set[str] | None = None) -> str:
     palabras = set(palabras or ()) | _palabras_del_nombre(texto)
     texto = _DOCUMENTO.sub(lambda m: m.group(0)[: m.start(1) - m.start()] + "<DOCUMENTO>", texto)
     texto = _PACIENTE.sub(f"DEFENSA TÉCNICA: {_MARCA}", texto)
+    texto = _PACIENTE_ROTULO.sub(
+        lambda m: m.group(0) if _SIN_NOMBRE.search(m.group(1)) else f"Paciente {_MARCA}", texto
+    )
     texto = _NOMBRE_EN_LA_FRASE.sub(lambda m: m.group(0).replace(m.group(1), _MARCA), texto)
     if not palabras:
         return texto
@@ -163,12 +203,58 @@ def _sin_paciente(texto: str, palabras: set[str] | None = None) -> str:
     return seguidilla.sub(_MARCA, texto)
 
 
+def _partir_hoja_por_concepto(texto_pdf: str, del_paciente: set[str]) -> list[dict]:
+    """El papel radicable de hoy (una hoja por concepto) → sus escritos. Lo de cada
+    concepto sale de la fila de la portada que lleva su consecutivo; sin portada, de la
+    tabla de la hoja."""
+    hojas = _HOJA_POR_CONCEPTO.split(texto_pdf)
+    portada = {m.group(7): m for m in _FILA_PORTADA.finditer(hojas[0])}
+    escritos: list[dict] = []
+    for hoja in hojas[1:]:
+        if not _ARRANQUE.search(hoja):
+            continue  # una hoja sin escrito
+        m_cons = _ROTULO_CONSECUTIVO.search(hoja)
+        consecutivo = m_cons.group(1) if m_cons else ""
+        fila = portada.get(consecutivo)
+        if fila:
+            concepto, codigo, objetado = int(fila.group(1)), fila.group(2), fila.group(3)
+            respuesta = fila.group(6)
+        else:
+            m_cod = _CODIGO_EN_LA_HOJA.search(hoja)
+            m_res = _RESPUESTA_EN_LA_HOJA.search(hoja)
+            m_val = _VALORES_EN_LA_HOJA.search(hoja)
+            concepto = None
+            codigo = m_cod.group(1) if m_cod else ""
+            respuesta = m_res.group(1) if m_res else ""
+            objetado = m_val.group(1) if m_val else ""
+        m_fac = _ROTULO_FACTURA.search(hoja)
+        m_eps = _ROTULO_ENTIDAD.search(hoja)
+        m_cups = _CUPS_EN_LA_HOJA.search(hoja)
+        escritos.append(
+            {
+                "concepto": concepto,
+                "de_cuantos": len(portada) or None,
+                "cups": m_cups.group(1) if m_cups else "",
+                "factura": m_fac.group(1) if m_fac else "",
+                "eps": m_eps.group(1).strip() if m_eps else "",
+                "consecutivo": consecutivo,
+                "codigo_glosa": codigo,
+                "valor_objetado": objetado.strip(),
+                "codigo_respuesta": respuesta,
+                "texto": _sin_paciente(hoja.strip(), del_paciente),
+            }
+        )
+    return escritos
+
+
 def partir_en_escritos(texto_pdf: str) -> list[dict]:
     """Un PDF (consolidado o individual) → la lista de escritos que trae."""
     escritos: list[dict] = []
     # El nombre se busca en el PDF entero: el rótulo puede estar en la portada
     # y la frase en otra página.
     del_paciente = _palabras_del_nombre(texto_pdf)
+    if _HOJA_POR_CONCEPTO.search(texto_pdf):
+        return _partir_hoja_por_concepto(texto_pdf, del_paciente)
     for bloque in _CABECERA_PAGINA.split(texto_pdf):
         if not _ARRANQUE.search(bloque):
             continue  # portada, o una página sin escrito
@@ -192,6 +278,11 @@ def partir_en_escritos(texto_pdf: str) -> list[dict]:
     return escritos
 
 
+#: Los códigos de respuesta de un papel que acepta plata. Es el mismo par de
+#: `tests/golden/evaluador.py` (una prueba cuida que no se separen).
+_CODIGOS_QUE_ACEPTAN = {"RE9701", "RE9801"}
+
+
 def defectos_del_papel(e: dict) -> list[str]:
     """Qué tiene de malo ESTE papel, anotado al momento de guardarlo.
 
@@ -212,7 +303,15 @@ def defectos_del_papel(e: dict) -> list[str]:
     val = re.sub(r"[^0-9]", "", e.get("valor_objetado") or "")
     if not val or int(val) == 0:
         malos.append("reclama_una_plata")
-    if "LEVANTAMIENTO" not in texto.upper() and "SE SOLICITA" not in texto.upper():
+    # Un papel que acepta (la respuesta de la médica en una CL, MG-26) no pide el
+    # levantamiento, y solo puede ser de una CL (MG-25): lo mismo que revisa el juego
+    # dorado (`tests/golden/evaluador.py`, `_evaluar_papel_real`).
+    acepta = (e.get("codigo_respuesta") or "").strip().upper() in _CODIGOS_QUE_ACEPTAN
+    if ("ESE HUS ACEPTA" if acepta else "ESE HUS NO ACEPTA") not in texto.upper():
+        malos.append("trae_la_argumentacion")
+    if acepta and not cod.startswith("CL"):
+        malos.append("acepta_solo_en_pertinencia")
+    if not acepta and "LEVANTAMIENTO" not in texto.upper() and "SE SOLICITA" not in texto.upper():
         malos.append("pide_el_levantamiento")
     eps = (e.get("eps") or "").strip().upper()
     if not eps or "SIN IDENTIFICAR" in eps:

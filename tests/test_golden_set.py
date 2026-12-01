@@ -95,3 +95,9 @@ def test_ningun_papel_real_lleva_datos_del_paciente():
             assert nombre == "<PACIENTE>", (
                 f"{p['id']} tiene un nombre de paciente versionado: «{nombre[:40]}»"
             )
+        # 01-12-2026: el papel radicable de hoy lo trae en su propio renglón, «Paciente
+        # <nombre>» (HUS0000577180).
+        for m in re.finditer(r"^Paciente\s+(.+?)\s*$", p.get("texto", ""), re.MULTILINE):
+            assert m.group(1) == "<PACIENTE>", (
+                f"{p['id']} tiene un nombre de paciente versionado: «{m.group(1)[:40]}»"
+            )
