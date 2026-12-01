@@ -2695,7 +2695,8 @@ def glosas_por_factura(
 def respuestas_guardadas_de_los_conceptos(
     pedido: RespuestasGuardadasIn,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    # El mismo permiso de «/analizar/copiar-al-grupo», el otro paso de «Analizar todos».
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
     todos» lo trae como está, sin volver a pasarlo por la IA."""

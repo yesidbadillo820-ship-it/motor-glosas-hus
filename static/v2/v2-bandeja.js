@@ -1957,10 +1957,16 @@
       subir.disabled = true;
       probar.disabled = true;
       subir.textContent = 'Subiendo…';
-      foto.textContent = 'Subiendo a Salud Total y comprobando en el servidor…';
+      foto.textContent = 'Subiendo a Salud Total y comprobando en el servidor… Si Salud Total corta la conexión, el motor vuelve a intentar, como FileZilla.';
       api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })
         .then(function (d) {
-          foto.innerHTML = fotoDeLaSubida(d.pantallazo_png, 'Quedó en el servidor de Salud Total. Este pantallazo quedó en la carpeta del ' + d.consecutivo + '.');
+          // 01-12-2026: el servidor de Salud Total a veces corta la conexión de los datos;
+          // el motor vuelve a intentar y aquí se dice cuántas veces cortó.
+          var cortes = ((d.constancia || {}).cortes || []).length;
+          var reintento = cortes
+            ? ' Subió al intento ' + d.constancia.intentos + ': Salud Total cortó la conexión ' + cortes + (cortes === 1 ? ' vez' : ' veces') + ' antes de recibirlo.'
+            : '';
+          foto.innerHTML = fotoDeLaSubida(d.pantallazo_png, 'Quedó en el servidor de Salud Total. Este pantallazo quedó en la carpeta del ' + d.consecutivo + '.' + reintento);
           V2.aviso(
             'Subido a Salud Total y comprobado en el servidor: ' + d.nombre + '. Quedaron radicadas con el ' + d.consecutivo + ': ' + (d.radicadas || []).join(', ') +
               (d.carpeta ? '. La carpeta del GI quedó en ' + d.carpeta : '') + '.' + (d.aviso ? ' ' + d.aviso : ''),

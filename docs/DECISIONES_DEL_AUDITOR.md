@@ -3038,6 +3038,51 @@ fue precisando. Lo propio de cada entidad está en su frente.
        Ya no van a REVISAR.
     *(25-11-2026 · chat, preguntas con opciones ·
     `bitacora/2026-11-25_1049_mundial-las-ratificaciones-…`)*
+  - **El 01-12-2026, con la liquidación `LIQ-20261126015969.pdf`.** Trajo 5
+    reclamaciones: 240 renglones, por $25.949.602. Yesid ya había llenado una
+    parte a mano en su `OBJECIONES_1.xlsx` y pidió: «NECESITO QUE ME AYUDES CON
+    LA OBJECCIONES DE ESTA ENTIDAD MUNDIAL EN EL PDF NO DICE EL NOMBRE DE LOS
+    SERVICIOS Y EN LAS OBSERVACIONES HABLA Y HAY ALGUNAS QUE SOLO SALE NOMBRE Y
+    YA HAY QUE HOMOLOGARLO PARA QUE CUADRE CON LO QUE SE PRESTO». Ocho causales
+    no estaban en la tabla. Se le preguntaron con opciones, y en las cuatro
+    preguntas escogió la que Claude marcó «(Recomendado)»:
+
+    | Causal | Código | Qué dice MUNDIAL | Lo que escogió |
+    |---|---|---|---|
+    | 3012 | SO0101 | ausencia o inconsistencia en los soportes que evidencian la estancia; la descripción de los hechos del evento de tránsito es insuficiente | «SO0101 en todos (Recomendado)» |
+    | 9421 | CL0801 | servicio no habilitado: «no se reconoce servicio LABORATORIO CLINICO AMBITO HOSPITALARIO», según el REPS | «CL0801 (Recomendado)» |
+    | 1121 | CO0601 | el valor de la factura excede el tope de gastos médicos de la póliza | «CO0601 (Recomendado)» |
+    | 1026 | FA0206 | interconsulta que derivó en procedimiento (el mismo de AXA, OT-05) | «Sí, así (Recomendado)» |
+    | 1051 | FA0501 | derechos de sala: diferencia en las cantidades | la misma respuesta |
+    | 2033 | TA0301 | honorarios en procedimientos: mayor valor cobrado | la misma respuesta |
+    | 2064 | TA0601 | materiales de osteosíntesis: mayor valor cobrado | la misma respuesta |
+    | 3412 | SO4101 | cargos sin soporte en la descripción quirúrgica | la misma respuesta |
+
+    Las cinco de la última pregunta salen de la cuenta de siempre: la primera
+    cifra es el grupo y las dos siguientes el servicio. → *Sin preguntar:* van
+    así en este lote y en los que vengan, y ya no van a REVISAR por el código.
+    - La 3012 lleva SO0101 en todos los renglones, sin mirar el servicio. La
+      otra opción era un código según el servicio (SO0701 en medicamentos,
+      SO0601 en insumos…).
+    - La 9421 la escogió para los laboratorios de la HUS0000554611, y la 1121
+      para 4 renglones de MATERIALES DE OSTEOSINTESIS de la HUS0000576100
+      ($1.897.359). *Lo propuso Claude:* si MUNDIAL las usa en otro servicio
+      (la 9421 sin la palabra LABORATORIO en su texto, la 1121 en un
+      procedimiento), el bot no adivina. El renglón sale sin código y va a
+      REVISAR, con el aviso de que esa causal se decidió para otro servicio, y
+      se pregunta.
+    - La pregunta de la 9421 decía que quedaban 22 renglones sin código. Eran
+      27: MUNDIAL objetó 32 laboratorios y él llenó 5 a mano. El código es el
+      mismo, y se le aclaró al entregar.
+    - Lo que él llenó a mano no se tocó (regla de oro). Hay 50 códigos suyos
+      que no siguen la cuenta de su causal: SO0701, FA0701 y FA0601 en la 3012
+      (38), SO0701 en laboratorios de la 9421 (4), SO0701 en la 2064 (2), y los
+      de tres causales que no se le preguntaron porque ya estaban llenas: 1013
+      (FA0701, 2), 1061 (SO0701, 1) y 3072 (FA0701, 3). Van en la hoja
+      «CODIGOS A MANO» del CRUCE, para que los mire. La 1013, la 1061 y la
+      3072 siguen sin código en la tabla: en el próximo lote se preguntan.
+    *(01-12-2026 · chat, preguntas con opciones ·
+    `bitacora/2026-12-01_1021_mundial-26-11-las-ocho-causales-…`)*
 - **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
   el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
   formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
@@ -4680,6 +4725,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     eso solo.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0929_analizar-abre-con-el-escrito-de-la-bandeja.md`)*
+
+- **MG-35 · En el texto de la glosa importada, los conceptos con la misma glosa van
+  juntos.** Yesid, 01-12-2026: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS». El texto que
+  arma la importación del Excel de recepción se cortaba en 30.000 letras. Con la GL-7063
+  de MUNDIAL (129 conceptos), la GL-7071 (50) y la GL-8045 de AXA (84), la IA no veía los
+  últimos conceptos, y el motor dejaba de repartir el valor y la sección de cada causal.
+  - *Lo propuso Claude, con la regla que Yesid ya había decidido en MG-24:* se juntan los
+    renglones con el mismo código y la misma observación, y en las de tarifa también con
+    el mismo servicio. El renglón sin servicio, sin valor o sin observación va solo. El
+    bloque dice cuántos renglones junta y trae cada servicio con su propio valor, el total
+    y la observación una sola vez. Un concepto solo queda como antes.
+  - Si aun así no cabe, se corta entre bloques y dice cuántos conceptos faltan. La marca de
+    corte ya se reconoce también en MAYÚSCULAS, que es como la lee el motor: antes, con la
+    glosa cortada, el motor repartía la plata como si estuviera completa.
+  - Las glosas que ya estaban en la base se rehacen con
+    `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
+    que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
+    glosa se vuelve a analizar.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -9806,7 +9871,9 @@ aquí y pasa a su frente.
     Las tres causales que trajo el lote del 11-11-2026 (2022, 2062 y 6232) y
     los insumos de la tomografía ya los decidió Yesid el 17-11-2026: están en
     OT-07. Las dos del lote del 19-11 (3022 y 3033) las decidió el
-    25-11-2026, y también están en OT-07. Lo de esta tabla sigue pendiente.
+    25-11-2026, y las ocho del lote del 26-11 (3012, 9421, 1121, 1026, 1051,
+    2033, 2064 y 3412) el 01-12-2026: también están en OT-07. Lo de esta tabla
+    sigue pendiente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
@@ -9815,9 +9882,36 @@ aquí y pasa a su frente.
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
     se avisa. Hay que mirar en DGH si están anulados.
+  - **Lo que hizo Yesid con el «MED» en el lote del 26-11.** En el export que
+    mandó con la `LIQ-20261126015969.pdf`, la HUS0000584292 (253 renglones) y
+    la HUS0000576100 (26) traen sus medicamentos e insumos como «MED · MEDICAMENTO
+    ANULAR», sin código. En su `OBJECIONES_1.xlsx` él no puso MED: en 12
+    renglones de la HUS0000576100 escribió el código real del producto. Nueve
+    de esos códigos están en otras facturas del mismo export. Los otros tres
+    (20151815-1, FMO00977 y FMO00978) no aparecen en el export, y no se sabe de
+    dónde los sacó. Su pedido de ese día fue «HAY QUE
+    HOMOLOGARLO PARA QUE CUADRE CON LO QUE SE PRESTO». El bot, en cambio, sigue
+    poniendo MED (lo de arriba).
+    - *Lo propuso Claude, 01-12-2026, solo para ese lote:* los 67 renglones que
+      él dejó vacíos en esas dos facturas se buscaron igual que él, en el
+      catálogo de todo el export (493 facturas), con el cruce del motor
+      (`resolver_servicio`): primero el código que él ya había usado en el lote
+      para ese producto; si no, el del nombre y el valor por unidad. Si el
+      producto tiene varios códigos (FMQ0178-1, -2, -3), el de la factura de
+      número más cercano que lo cobró a ese valor. Se llenaron 52, y 15 quedaron
+      vacíos con sus candidatos en REVISAR. Entre esos 15 están los 6 catéteres
+      («Cateter insyte 18,20,22»: los tres calibres valen $5.800) y las agujas
+      (siete calibres valen $200).
+    - Choca con DGH-06, que no deja escribir un código que la factura no tiene.
+      Aquí la factura no tiene ninguno, y fue lo que Yesid pidió e hizo. Si DGH
+      contesta «la cuenta por cobrar no tiene asociado el servicio», es por
+      esto, y se corre otra vez con ese archivo de errores.
+    - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
+      Lo prudente es esperar a ver qué contesta DGH con este cargue.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
-  17-11-2026 · `LIQ-20261111012689.pdf` · decide Yesid)*
+  17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
+  `LIQ-20261126015969.pdf` · decide Yesid)*
 - **P-266 · El renglón de OBJECIONES con un valor que no es un número, ¿también se
   aclara antes de subir?** PN-59 dice que los renglones negativos o en $0 se aclaran
   con la entidad antes de subir el archivo, y la pantalla los lista. Un renglón cuyo

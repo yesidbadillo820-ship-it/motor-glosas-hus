@@ -959,6 +959,9 @@ class ConstanciaDelFtpOut(BaseModel):
     respuesta_servidor: str = ""
     listado: list[str] = []
     listado_fallo: str = ""
+    # 01-12-2026: cuántas veces se intentó y qué dijo cada corte antes de recibir el archivo.
+    intentos: int = 0
+    cortes: list[str] = []
 
 
 class SubidaASaludTotalOut(BaseModel):
