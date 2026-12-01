@@ -3048,6 +3048,51 @@ fue precisando. Lo propio de cada entidad está en su frente.
        Ya no van a REVISAR.
     *(25-11-2026 · chat, preguntas con opciones ·
     `bitacora/2026-11-25_1049_mundial-las-ratificaciones-…`)*
+  - **El 01-12-2026, con la liquidación `LIQ-20261126015969.pdf`.** Trajo 5
+    reclamaciones: 240 renglones, por $25.949.602. Yesid ya había llenado una
+    parte a mano en su `OBJECIONES_1.xlsx` y pidió: «NECESITO QUE ME AYUDES CON
+    LA OBJECCIONES DE ESTA ENTIDAD MUNDIAL EN EL PDF NO DICE EL NOMBRE DE LOS
+    SERVICIOS Y EN LAS OBSERVACIONES HABLA Y HAY ALGUNAS QUE SOLO SALE NOMBRE Y
+    YA HAY QUE HOMOLOGARLO PARA QUE CUADRE CON LO QUE SE PRESTO». Ocho causales
+    no estaban en la tabla. Se le preguntaron con opciones, y en las cuatro
+    preguntas escogió la que Claude marcó «(Recomendado)»:
+
+    | Causal | Código | Qué dice MUNDIAL | Lo que escogió |
+    |---|---|---|---|
+    | 3012 | SO0101 | ausencia o inconsistencia en los soportes que evidencian la estancia; la descripción de los hechos del evento de tránsito es insuficiente | «SO0101 en todos (Recomendado)» |
+    | 9421 | CL0801 | servicio no habilitado: «no se reconoce servicio LABORATORIO CLINICO AMBITO HOSPITALARIO», según el REPS | «CL0801 (Recomendado)» |
+    | 1121 | CO0601 | el valor de la factura excede el tope de gastos médicos de la póliza | «CO0601 (Recomendado)» |
+    | 1026 | FA0206 | interconsulta que derivó en procedimiento (el mismo de AXA, OT-05) | «Sí, así (Recomendado)» |
+    | 1051 | FA0501 | derechos de sala: diferencia en las cantidades | la misma respuesta |
+    | 2033 | TA0301 | honorarios en procedimientos: mayor valor cobrado | la misma respuesta |
+    | 2064 | TA0601 | materiales de osteosíntesis: mayor valor cobrado | la misma respuesta |
+    | 3412 | SO4101 | cargos sin soporte en la descripción quirúrgica | la misma respuesta |
+
+    Las cinco de la última pregunta salen de la cuenta de siempre: la primera
+    cifra es el grupo y las dos siguientes el servicio. → *Sin preguntar:* van
+    así en este lote y en los que vengan, y ya no van a REVISAR por el código.
+    - La 3012 lleva SO0101 en todos los renglones, sin mirar el servicio. La
+      otra opción era un código según el servicio (SO0701 en medicamentos,
+      SO0601 en insumos…).
+    - La 9421 la escogió para los laboratorios de la HUS0000554611, y la 1121
+      para 4 renglones de MATERIALES DE OSTEOSINTESIS de la HUS0000576100
+      ($1.897.359). *Lo propuso Claude:* si MUNDIAL las usa en otro servicio
+      (la 9421 sin la palabra LABORATORIO en su texto, la 1121 en un
+      procedimiento), el bot no adivina. El renglón sale sin código y va a
+      REVISAR, con el aviso de que esa causal se decidió para otro servicio, y
+      se pregunta.
+    - La pregunta de la 9421 decía que quedaban 22 renglones sin código. Eran
+      27: MUNDIAL objetó 32 laboratorios y él llenó 5 a mano. El código es el
+      mismo, y se le aclaró al entregar.
+    - Lo que él llenó a mano no se tocó (regla de oro). Hay 50 códigos suyos
+      que no siguen la cuenta de su causal: SO0701, FA0701 y FA0601 en la 3012
+      (38), SO0701 en laboratorios de la 9421 (4), SO0701 en la 2064 (2), y los
+      de tres causales que no se le preguntaron porque ya estaban llenas: 1013
+      (FA0701, 2), 1061 (SO0701, 1) y 3072 (FA0701, 3). Van en la hoja
+      «CODIGOS A MANO» del CRUCE, para que los mire. La 1013, la 1061 y la
+      3072 siguen sin código en la tabla: en el próximo lote se preguntan.
+    *(01-12-2026 · chat, preguntas con opciones ·
+    `bitacora/2026-12-01_1021_mundial-26-11-las-ocho-causales-…`)*
 - **OT-08 · SIIFA: las glosas de EPS SURA formuladas en marzo y subidas a SIIFA
   el 07-10 van como dijo la clínica.** Son 37: 7 de Girón ($127.950,
   formuladas el 02-03-2026) y 30 de Socorro ($27.929.622, entre ellas la de
@@ -3432,6 +3477,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
         `tools/ABRIR_CHROME_SIAIS.cmd`, con lo que se vio en la página de SIAIS
         que mandó Yesid. Falta el piloto con la HUS0000577048
         (`bitacora/2026-11-30_1747_robot-de-ppl-para-siais.md`).
+      - *01-12, la factura entera:* con el arreglo del botón del libro (📖), el robot
+        contestó solo los 4 CL0801 de la HUS0000577048, y el CL0101 de $ 2.027.620
+        cuando el motor lo dejó LISTO (PR #1347). Con el de la mañana, 6 de 6: la
+        tabla de SIAIS quedó vacía.
+      - *01-12, la evidencia.* Yesid: «pero no me esta sacando pantallazos de
+        evidencia del cargue me saco fue un cvs». → *Sin preguntar (G-30):* en cada
+        renglón el robot toma `…_antes.png` (la ventana llena, antes de «Responder») y
+        `…_cierre.png` (lo que dijo SIAIS), pone la ruta en el informe y cuenta los que
+        quedaron SIN EVIDENCIA. *Lo propuso Claude:* para lo que ya se contestó,
+        `--pantallazo reporte` toma lo que muestra SIAIS (por ejemplo «Reporte Glosas
+        IPS»), sin tocar nada
+        (`bitacora/2026-12-01_1054_pantallazos-del-robot-de-siais.md`).
     (`bitacora/2026-11-30_1659_ppl-en-siais-con-la-respuesta-de-la-medica.md`)
 
   *(18-11-2026 · chat de ese día ·
@@ -4617,6 +4674,104 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · los dos chats de ese día ·
   `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
   `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
+- **MG-33 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
+  «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
+  coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
+  esto, ya tenemos las respuestas es dejarlas en el motor y que el mismo motor haga
+  todo esto que estamos haciendo», y después: «colocaque reescribir ditamen con soporte
+  de DGH o algo asi no crees? y quita refinar mejor».
+  - → *Sin preguntar:* donde estaba «Refinar» está el botón **📋 Respuesta de DGH**,
+    en los cuatro sitios: cada concepto del lote, «Herramientas», la tarjeta «Dictamen
+    ya generado» y la ventana del dictamen. Se sube el Excel del trámite de DGH de la
+    factura y el texto de la médica entra en cada renglón, tal cual (MG-26). Ya no hace
+    falta pasarle el trámite a Claude ni correr `pegar_escritos_en_el_motor.py` (MG-31).
+  - *Lo propuso Claude:*
+    - primero sale un ensayo, y solo «Guardar» cambia algo;
+    - se guarda igual que «✍ Corregir a mano»: frenos, veredicto, renglones iguales
+      (MG-24), Auditoría y versión;
+    - empareja por código y valor; si dos renglones quedan iguales, desempata el nombre
+      del servicio, y si no desempata, no adivina;
+    - no pega, y dice por qué, si el trámite no está «Confirmado», si es de otra
+      factura, si la médica aceptó plata (eso se hace con «◐ Aceptar parcial», MG-25),
+      si respondió con otro código que el del motor, si el renglón no tiene escrito, o
+      si ya se radicó.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
+  - *01-12-2026:* se anotó primero como MG-32, el mismo número de «La glosa de
+    accidentes personales no toma el contrato de la ARL…», porque dos chats lo tomaron
+    el mismo día y esta se fusionó después. Se renumeró a MG-33 sin cambiarle el texto.
+    La bitácora `2026-12-01_0857_respuesta-de-dgh-en-el-motor.md` la cita como MG-32.
+
+- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
+  la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
+  MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
+  MUNDIAL Y LA COLUMNA DEL EXCEL».
+  - Lo que mostró la base del PC: las glosas de Mundial traen de 6 a 9 causales
+    distintas por factura y hasta 129 conceptos. De los 9 NO LISTO, 2 tenían un error
+    del motor, y los demás, fallas reales del escrito que el motor frenó bien.
+  - *Lo propuso Claude:* si el nombre del pagador dice su línea (ARL o ACCIDENTES
+    PERSONALES), no cae en un contrato de la malla que dice ser solo de la otra. Sigue
+    valiendo un contrato que no dice su línea, o uno que dice cubrir las dos (POSITIVA).
+    Es la misma regla que tiene el SOAT desde el 31-08-2026. Arregla la GL-8041 de
+    Mundial, que tomaba el contrato de la ARL. También la de accidentes personales de
+    AURORA, que salía con el número del contrato de ARL.
+  - *Lo propuso Claude:* «diferencias con los valores pactados o establecidos por la
+    norma» es como el Manual Único de Glosas define las causales de tarifa. El freno del
+    contrato que el motor no conoce ya no la cuenta (GL-7552). «EL VALOR PACTADO EN EL
+    CONTRATO» sigue frenado.
+  - El Excel del robot de MG-30: «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE»
+    van aparte. Si la glosa no guarda su código, «CÓDIGO DE GLOSA» trae los de sus
+    conceptos.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
+
+- **MG-34 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
+  como está.** Yesid, 01-12-2026, con la HUS0000577048 (PPL). Se le preguntó si «Analizar
+  todos» debía saltarse los renglones que ya tienen la respuesta de la médica, porque la
+  IA la cambiaba por la suya. Respondió: «si, que analizar todos se salte los de la medica
+  PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO
+  TENER QUE DAR VOLVER ANALIZAR A TODOS».
+  - → *Sin preguntar:* «Analizar todos» no le pasa la IA a un renglón que tiene la
+    respuesta de la médica, y la trae como está, junto con los demás conceptos.
+  - *Lo propuso Claude, leyendo «que traiga todos los conceptos de la Bandeja»:*
+    - se traen como están todas las respuestas guardadas, la de la médica, la escrita a
+      mano y la de la IA, y se analiza solo lo que no tiene respuesta;
+    - en el motor, la respuesta de la médica queda como «escrita a mano», igual que la
+      de «✍ Corregir a mano»: el motor no las distingue, y las dos se respetan;
+    - un renglón al que el gestor le cambió la acción en la lista (por ejemplo, «✓
+      Aceptar 100%») sí se analiza, con la acción nueva;
+    - una respuesta sin veredicto guardado se califica al traerla, con los frenos de
+      «Corregir a mano», sin IA y sin guardar nada;
+    - si el motor no alcanza a leer lo guardado, no analiza nada.
+    Si Yesid quiere que las respuestas de la IA sí se vuelvan a analizar, se cambia
+    eso solo.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0929_analizar-abre-con-el-escrito-de-la-bandeja.md`)*
+
+- **MG-35 · En el texto de la glosa importada, los conceptos con la misma glosa van
+  juntos.** Yesid, 01-12-2026: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS». El texto que
+  arma la importación del Excel de recepción se cortaba en 30.000 letras. Con la GL-7063
+  de MUNDIAL (129 conceptos), la GL-7071 (50) y la GL-8045 de AXA (84), la IA no veía los
+  últimos conceptos, y el motor dejaba de repartir el valor y la sección de cada causal.
+  - *Lo propuso Claude, con la regla que Yesid ya había decidido en MG-24:* se juntan los
+    renglones con el mismo código y la misma observación, y en las de tarifa también con
+    el mismo servicio. El renglón sin servicio, sin valor o sin observación va solo. El
+    bloque dice cuántos renglones junta y trae cada servicio con su propio valor, el total
+    y la observación una sola vez. Un concepto solo queda como antes.
+  - Si aun así no cabe, se corta entre bloques y dice cuántos conceptos faltan. La marca de
+    corte ya se reconoce también en MAYÚSCULAS, que es como la lee el motor: antes, con la
+    glosa cortada, el motor repartía la plata como si estuviera completa.
+  - *Lo propuso Claude, con la lista del PC del 01-12 (707 cortadas):* si la glosa no
+    cabe entera, los bloques de muchos renglones llevan los primeros 40 servicios y
+    cuántos más hay, con su total. La GL-9455 de SALUD TOTAL (1.328 conceptos con la
+    misma SO3601) quedaba sin un solo concepto. Si ni el primer bloque cabe, va
+    cortado, nunca vacío.
+  - Las glosas que ya estaban en la base se rehacen con
+    `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
+    que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
+    glosa se vuelve a analizar.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -7934,6 +8089,52 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
   `app/services/salud_total_ftps.py` · `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
   `bitacora/2026-11-30_1726_el-robot-que-sube-el-rtaglosa-a-salud-total.md`)*
+- **PN-95 · Las fotos de Navidad en la entrada, como el ingreso de Medifolios.** Yesid,
+  el 01-12-2026, con cinco fotos de Navidad: «SE PODRIAN COLOCAR ESAS FOTOS AL INICIO DEL
+  MOTOR DE GLOSAS». Con la captura del ingreso de Medifolios: «QUE QUEDE ALGO ASI COMO
+  ESTA», y con la de la entrada del motor: «PERO EN LA DE NOSOTROS».
+  - → *Sin preguntar:* en la temporada de Navidad, el panel de la izquierda de la entrada
+    pasa sus fotos con los textos del motor encima, las rayitas y el botón de pausa, como
+    el de Medifolios.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - van del 1-11 al 31-12, las fechas del tema de Navidad (MP-12), y salen aunque el
+      tema esté quitado en ese navegador: el día que las pidió, Yesid lo tenía quitado.
+      Fuera de temporada, la entrada queda como siempre;
+    - una foto cada 7 segundos. Se detienen con la pausa, con el mouse o el teclado sobre
+      el texto o los botones, con la pestaña escondida y al entrar. Con «menos
+      movimiento» en el equipo, arrancan en pausa;
+    - un texto por foto, sacado de la misma página: el saludo del tema, la frase de la
+      entrada partida en dos y los tres puntos de «Lo que hace el motor». No hay frases
+      nuevas. El nombre del motor sube debajo de la marca;
+    - las fotos llegaron de 500 px: se agrandaron con Real-ESRGAN y van en WebP de 1600 y
+      800 px. La quinta va en espejo, para que el regalo quede a la derecha;
+    - el velo es azul oscuro donde va la letra: se lee con cualquier foto (4,5 a 1 o más).
+  - De paso: la página nueva no cargaba la letra manuscrita del saludo de Navidad
+    (Dancing Script), y salía la de reemplazo (en Windows, Comic Sans). Ya la carga.
+
+  *(01-12-2026 · chat de ese día · `static/v2/v2-ingreso-fotos.js` ·
+  `static/fotos-ingreso/` · `tests/test_frontend/test_las_fotos_de_la_entrada.py` ·
+  `bitacora/2026-12-01_1203_las-fotos-de-navidad-en-la-entrada-del-motor.md`)*
+- **PN-96 · «¿Olvidó su clave?» en la entrada.** Yesid, el 01-12-2026, sobre la lista de lo
+  que se le podía copiar a Medifolios, cuyo punto 2 era «¿Olvidó su clave?» en la
+  entrada: «sigue con el 2».
+  - → *Sin preguntar:* la entrada tiene el enlace «¿Olvidó su clave?».
+  - *Lo propuso Claude, por lo que ya está en este registro (falta que lo confirme):*
+    - no se manda un enlace por correo, como en Medifolios, porque las claves las pone
+      administración con «Clave» (PN-33) y el buzón del hospital es, por ahora, solo
+      para la respuesta de la glosa (PN-85). La persona escribe su correo; administración
+      ve el pedido con una cifra roja en «Configuración» y la marca «Pidió clave nueva»
+      en Usuarios; le pone una clave, y al entrar la página le pide cambiarla;
+    - el motor contesta lo mismo exista o no el correo; solo cuentan las cuentas
+      activas; el mismo pedido no se repite antes de 30 minutos; la ruta admite 5
+      intentos por minuto; y cada pedido queda en «Auditoría» con la IP;
+    - la marca se quita al poner la clave, o si la persona la cambia ella misma.
+  - Si Yesid quiere el enlace por correo, usaría el buzón del hospital: hace falta que lo
+    diga.
+
+  *(01-12-2026 · chat de ese día · `app/services/clave_olvidada.py` ·
+  `tests/test_api/test_olvide_mi_clave.py` ·
+  `bitacora/2026-12-01_1315_olvido-su-clave-en-la-entrada-del-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9743,7 +9944,9 @@ aquí y pasa a su frente.
     Las tres causales que trajo el lote del 11-11-2026 (2022, 2062 y 6232) y
     los insumos de la tomografía ya los decidió Yesid el 17-11-2026: están en
     OT-07. Las dos del lote del 19-11 (3022 y 3033) las decidió el
-    25-11-2026, y también están en OT-07. Lo de esta tabla sigue pendiente.
+    25-11-2026, y las ocho del lote del 26-11 (3012, 9421, 1121, 1026, 1051,
+    2033, 2064 y 3412) el 01-12-2026: también están en OT-07. Lo de esta tabla
+    sigue pendiente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
@@ -9752,9 +9955,36 @@ aquí y pasa a su frente.
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
     se avisa. Hay que mirar en DGH si están anulados.
+  - **Lo que hizo Yesid con el «MED» en el lote del 26-11.** En el export que
+    mandó con la `LIQ-20261126015969.pdf`, la HUS0000584292 (253 renglones) y
+    la HUS0000576100 (26) traen sus medicamentos e insumos como «MED · MEDICAMENTO
+    ANULAR», sin código. En su `OBJECIONES_1.xlsx` él no puso MED: en 12
+    renglones de la HUS0000576100 escribió el código real del producto. Nueve
+    de esos códigos están en otras facturas del mismo export. Los otros tres
+    (20151815-1, FMO00977 y FMO00978) no aparecen en el export, y no se sabe de
+    dónde los sacó. Su pedido de ese día fue «HAY QUE
+    HOMOLOGARLO PARA QUE CUADRE CON LO QUE SE PRESTO». El bot, en cambio, sigue
+    poniendo MED (lo de arriba).
+    - *Lo propuso Claude, 01-12-2026, solo para ese lote:* los 67 renglones que
+      él dejó vacíos en esas dos facturas se buscaron igual que él, en el
+      catálogo de todo el export (493 facturas), con el cruce del motor
+      (`resolver_servicio`): primero el código que él ya había usado en el lote
+      para ese producto; si no, el del nombre y el valor por unidad. Si el
+      producto tiene varios códigos (FMQ0178-1, -2, -3), el de la factura de
+      número más cercano que lo cobró a ese valor. Se llenaron 52, y 15 quedaron
+      vacíos con sus candidatos en REVISAR. Entre esos 15 están los 6 catéteres
+      («Cateter insyte 18,20,22»: los tres calibres valen $5.800) y las agujas
+      (siete calibres valen $200).
+    - Choca con DGH-06, que no deja escribir un código que la factura no tiene.
+      Aquí la factura no tiene ninguno, y fue lo que Yesid pidió e hizo. Si DGH
+      contesta «la cuenta por cobrar no tiene asociado el servicio», es por
+      esto, y se corre otra vez con ese archivo de errores.
+    - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
+      Lo prudente es esperar a ver qué contesta DGH con este cargue.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
-  17-11-2026 · `LIQ-20261111012689.pdf` · decide Yesid)*
+  17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
+  `LIQ-20261126015969.pdf` · decide Yesid)*
 - **P-266 · El renglón de OBJECIONES con un valor que no es un número, ¿también se
   aclara antes de subir?** PN-59 dice que los renglones negativos o en $0 se aclaran
   con la entidad antes de subir el archivo, y la pantalla los lista. Un renglón cuyo
@@ -10859,6 +11089,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   devuelve RATIFICADA sin mirar la entidad). *Lo propone Claude:* que esas dos
   la dejen para el motor, como la extemporánea desde MG-30. *Mientras tanto:*
   como está. *(30-11-2026 · revisión de MG-30 · decide Yesid)*
+- **P-276 · El MASIVO para el Ing. que arma el motor: qué va y qué no.** Yesid lo
+  pidió el 01-12-2026: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y
+  después «dale, hágalo primero». El formato es el suyo (CO-26 a CO-30, DS-22). *Lo
+  propuso Claude, y falta que lo confirme:*
+  - una factura va solo si todos sus renglones están listos; si no, toda la factura
+    queda en el REVISAR (CO-27 y DS-28);
+  - listo es radicada, respondida, LISTO, o el texto fijo de la ratificada o de la
+    extemporánea;
+  - la calidad (CL) a tiempo queda en el REVISAR, con el texto que tenga el motor.
+    MG-26 dice que en el MASIVO va la respuesta de la médica, y DS-28 que la factura
+    que las médicas ya trabajaron en DGH no va. Desde el motor no se ven los trámites
+    de DGH, así que no se pueden cumplir las dos;
+  - lo que acepta plata, o trae otro código que no sea RE9901 o RE9502, va a mano;
+  - la factura que ya salió en un MASIVO del mismo libro no se repite, salvo que se
+    marque «Incluir también las que ya salieron».
+
+  *Mientras tanto:* así. *(01-12-2026 ·
+  `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
 
 ### Mesa de conciliación
 

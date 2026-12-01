@@ -652,6 +652,21 @@ def contratos_de(pagador: str) -> list[Contrato]:
         return all(t in palabras for t in n.split())
 
     encontrados = [c for c in MALLA if _encaja(c.pagador) or any(_encaja(a) for a in c.alias)]
+    # 01-12-2026 (GL-8041, «COMPAÑIA MUNDIAL DE SEGUROS S.A. ACCIDENTES PERSONALES»).
+    # La misma regla del SOAT de arriba, para la ARL y los accidentes personales: el
+    # alias «MUNDIAL» la llevaba al contrato «SEGUROS MUNDIAL ARL» (SOAT UVB −3 %), y el
+    # escrito que decía, con razón, que no hay contrato quedó NO LISTO por
+    # «contradecir el contrato cargado». Si el pagador dice su línea, no cae en un
+    # contrato que dice ser solo de la otra. Un contrato que no dice su línea, o que
+    # dice cubrir las dos (POSITIVA: «ARL: accidente de trabajo, enfermedad
+    # profesional y accidentes personales»), sigue valiendo.
+    linea = _linea(pagador)
+    if linea:
+        encontrados = [
+            c
+            for c in encontrados
+            if not _lineas_del_contrato(c) or linea in _lineas_del_contrato(c)
+        ]
     # P-116 (27-10-2026). Yesid: «tambien hay dispensario naval y aero». Un
     # dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo),
     # con NIT propio, entraba por el alias «DISPENSARIO» y recibía el contrato
@@ -742,6 +757,35 @@ def _regimen(texto: str) -> str:
 
 def _regimen_del_contrato(c: "Contrato") -> str:
     return _regimen(" ".join((c.nombre_malla, *c.alias)))
+
+
+# La línea de una aseguradora que vende las dos: riesgos laborales (ARL) y accidentes
+# personales (AP). En el nombre del pagador solo cuenta la frase completa; «AP» suelto,
+# solo en el nombre que trae la malla («SEGUROS AURORA / AP»).
+_LINEA_ARL = re.compile(r"(?<![A-Z0-9])(?:ARL|RIESGOS\s+(?:LABORALES|PROFESIONALES))(?![A-Z0-9])")
+_LINEA_AP = re.compile(r"(?<![A-Z0-9])ACCIDENTES?\s+PERSONAL(?:ES)?(?![A-Z0-9])")
+_AP_EN_LA_MALLA = re.compile(r"(?<![A-Z0-9])AP(?![A-Z0-9])")
+
+
+def _linea(pagador: str) -> str:
+    """«ARL», «AP» o «» según lo que diga el nombre del pagador."""
+    n = _normalizar(pagador)
+    arl, ap = bool(_LINEA_ARL.search(n)), bool(_LINEA_AP.search(n))
+    if arl == ap:
+        return ""
+    return "ARL" if arl else "AP"
+
+
+def _lineas_del_contrato(c: "Contrato") -> set[str]:
+    """Las líneas que el contrato dice cubrir, por su nombre, alias y observaciones.
+    Vacío si no dice ninguna."""
+    texto = _normalizar(" ".join((c.nombre_malla, *c.alias, c.tecnologias, c.observacion)))
+    lineas: set[str] = set()
+    if _LINEA_ARL.search(texto):
+        lineas.add("ARL")
+    if _LINEA_AP.search(texto) or _AP_EN_LA_MALLA.search(_normalizar(c.nombre_malla)):
+        lineas.add("AP")
+    return lineas
 
 
 def _como_se_llama_el_vinculo(c: "Contrato") -> str:

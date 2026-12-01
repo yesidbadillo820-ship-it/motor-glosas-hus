@@ -340,6 +340,11 @@ def _frase_partida(texto: str):
 _EMOJIS_DE_RECUADRO = ("⚠", "📋", "💡", "✅", "🛡", "❗")
 
 
+#: Los códigos de respuesta de un papel que acepta plata: RE9801 (parcial) y RE9701
+#: (toda). Solo los puede llevar la respuesta de la médica en una CL (MG-25, MG-26).
+_CODIGOS_QUE_ACEPTAN = {"RE9701", "RE9801"}
+
+
 def _evaluar_papel_real(caso: dict) -> list[dict]:
     """Las invariantes del papel que se radica, sobre un escrito real."""
     texto = caso.get("texto") or ""
@@ -388,22 +393,36 @@ def _evaluar_papel_real(caso: dict) -> list[dict]:
         "el papel trae impresa la barra del navegador",
     )
 
+    # 01-12-2026 (HUS0000577180, CL0701). Desde el motor no se acepta nada (MG-25),
+    # pero en una glosa de pertinencia va la respuesta de la médica tal cual, también
+    # cuando acepta (MG-26): ese papel lleva RE9801 o RE9701, arranca con «ESE HUS
+    # ACEPTA» y no pide el levantamiento. No es un defecto. Lo que sí lo es: que acepte
+    # en una glosa que no es de pertinencia.
+    cod = (caso.get("codigo_glosa") or "").strip().upper()
+    acepta = (caso.get("codigo_respuesta") or "").strip().upper() in _CODIGOS_QUE_ACEPTAN
     _check(
         "trae_la_argumentacion",
-        "ESE HUS NO ACEPTA" in texto.upper(),
+        ("ESE HUS ACEPTA" if acepta else "ESE HUS NO ACEPTA") in texto.upper(),
         "no se encuentra el arranque del escrito",
     )
 
-    # 21-09-2026 — un escrito que no pide nada. El concepto 1 de la 549506
-    # cierra con «SE REAFIRMA QUE LA COBERTURA ES INTEGRAL» y nunca solicita el
-    # levantamiento. La entidad no tiene qué conceder: puede archivarlo.
-    _check(
-        "pide_el_levantamiento",
-        "LEVANTAMIENTO" in texto.upper() or "SE SOLICITA" in texto.upper(),
-        "el escrito no pide nada — la entidad no tiene qué conceder",
-    )
+    if acepta:
+        _check(
+            "acepta_solo_en_pertinencia",
+            cod.startswith("CL"),
+            f"el papel acepta plata en una glosa {cod or 'sin código'}, que no es de "
+            "pertinencia: desde el motor no se acepta nada (MG-25)",
+        )
+    else:
+        # 21-09-2026 — un escrito que no pide nada. El concepto 1 de la 549506
+        # cierra con «SE REAFIRMA QUE LA COBERTURA ES INTEGRAL» y nunca solicita el
+        # levantamiento. La entidad no tiene qué conceder: puede archivarlo.
+        _check(
+            "pide_el_levantamiento",
+            "LEVANTAMIENTO" in texto.upper() or "SE SOLICITA" in texto.upper(),
+            "el escrito no pide nada — la entidad no tiene qué conceder",
+        )
 
-    cod = (caso.get("codigo_glosa") or "").strip().upper()
     _check(
         "nombra_la_causal",
         bool(cod) and cod not in {"N/A", "NA", "—"},

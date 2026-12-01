@@ -96,11 +96,14 @@ def dictamen_con_el_escrito(
     return nuevo_html, que_cambio
 
 
-def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str, rol: str = "") -> dict:  # fmt: skip
+def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str, rol: str = "", gemelos: bool = True) -> dict:  # fmt: skip
     """Guarda `nuevo_html` como lo guarda «Corregir a mano»: pasa por los frenos del
     escrito, queda LISTO o NO LISTO con su motivo (`veredicto_origen` A_MANO), pasa a
     los renglones gemelos que tenían el escrito de antes (MG-24), y deja su renglón en
-    «Auditoría» y su versión. Hace commit. Devuelve lo que la pantalla necesita."""
+    «Auditoría» y su versión. Hace commit. Devuelve lo que la pantalla necesita.
+
+    Con `gemelos=False` no pasa a los gemelos: la respuesta de la médica del trámite de
+    DGH es de un solo renglón, y cada gemelo trae la suya (MG-33)."""
     from app.core.tz import ahora_utc
     from app.repositories.audit_repository import AuditRepository
     from app.services import escrito_cambiado as _ec
@@ -113,10 +116,10 @@ def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str
     glosa.dictamen_generado_en = ahora_utc()
     _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_A_MANO)
     db.commit()
-    gemelos = 0
-    if getattr(glosa, "responde_concepto_id", None):
+    pasaron = 0
+    if gemelos and getattr(glosa, "responde_concepto_id", None):
         try:
-            gemelos = _rdc.pasar_el_cambio_a_los_gemelos(db, glosa, antes=antes, quien=quien)
+            pasaron = _rdc.pasar_el_cambio_a_los_gemelos(db, glosa, antes=antes, quien=quien)
         except Exception as _e_gem:  # noqa: BLE001 — la corrección ya quedó guardada
             db.rollback()
             logger.warning(f"[MG-24] la corrección a mano no pasó a los gemelos: {_e_gem}")
@@ -150,7 +153,7 @@ def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str
     return {
         "dictamen_html": revision.dictamen,
         "guardado": True,
-        "gemelos": gemelos,
+        "gemelos": pasaron,
         "normas": normas_del_fundamento(revision.dictamen),
         # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
         "veredicto_origen": _ec.ORIGEN_A_MANO,

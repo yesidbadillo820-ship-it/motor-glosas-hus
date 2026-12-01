@@ -161,6 +161,29 @@ FileZilla mostró «Certificado desconocido», se guarda su huella SHA-256 en
 3. Una factura de verdad: «🔎 Revisar qué va», el GI y «⬆ Subir a Salud Total».
    Comprobar en FileZilla (F5) que el archivo está con su tamaño.
 
+**Cómo salió el piloto (01-12-2026).** Se hizo con la HUS0000566818 y la HUS0000568783,
+volviendo a mandar el archivo del 30-11 sin los registros en $ 0 (PN-94), por orden de
+Yesid: `RTAGLOSA_900006037_01122026_1.txt`, 259 registros y 201.900 bytes. Como la
+566818 ya estaba radicada, se subió con la misma función del robot desde PowerShell.
+- A las 08:58 no subió nada. El servidor de Salud Total es *Microsoft FTP Service* con
+  TLS 1.2, y cortó la conexión de los datos justo cuando el robot la iba a cifrar
+  (`SSLEOFError`, y después «425 Cannot open data connection»). Como el robot siguió en
+  esa misma conexión, las respuestas quedaron corridas: el «550» que salió en el
+  listado era la respuesta a la pregunta por la hora del archivo (MDTM).
+- A las 09:15 subió al primer intento, con SIZE de 201.900 bytes en una conexión
+  nueva. El listado se volvió a cortar; ese día pasó en 2 de las 4 conexiones de datos.
+
+Desde entonces el robot hace lo mismo que FileZilla:
+- Si Salud Total corta la conexión de los datos **antes de recibir nada**, vuelve a
+  intentar en una conexión nueva, hasta 3 veces, con unos segundos entre una y otra.
+  Si alcanzó a mandar algo, no lo repite: lo que vale es lo que diga el servidor.
+- La comprobación (SIZE, la hora y el listado) va **en otra conexión**.
+- Si el listado se corta, lo vuelve a pedir una vez en otra conexión.
+- El pantallazo y la observación de la radicación dicen cuántas veces cortó.
+- Si corta las 3 veces, no sube nada, no radica nada y la ventana lo dice.
+- Un archivo vacío (0 bytes) con el mismo nombre no es una respuesta: se reemplaza.
+  Un archivo con contenido nunca se pisa.
+
 ## Lo que falta
 
 - **El piloto del robot**, con la orden de Yesid (los pasos de arriba).

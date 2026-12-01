@@ -510,6 +510,15 @@ def detalle(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
         # pantalla del proceso no necesita los miles de renglones.
         r["hallazgos_total"] = len(r.get("hallazgos") or [])
         r.pop("hallazgos", None)
+        # Las glosas del libro, una por una, las usa «Cómo va cada entidad»
+        # (`avance_del_libro`), que tiene su propia ruta.
+        r.pop("glosas_del_libro", None)
+        # Los MASIVO para el Ing. que ya salieron de este libro (01-12-2026): cuándo, quién
+        # y cuántas facturas, sin la lista (`masivo_del_ing`).
+        if r.get("masivos_del_ing"):
+            from app.services.masivo_del_ing import masivos_anteriores
+
+            r["masivos_del_ing"] = masivos_anteriores(proceso)
     d["resultado"] = r
     d["historial"] = [
         {

@@ -317,6 +317,14 @@ def _sin_el_valor_del_renglon(observacion: str, valor: Any) -> str:
     return observacion
 
 
+def observacion_sin_el_valor_del_renglon(observacion: Any, valor: Any) -> str:
+    """La observación sin la cifra del propio renglón al final: la que `llave_del_grupo`
+    no cuenta como diferencia. Para el texto de un bloque que junta varios renglones
+    (`recepcion_service.componer_texto_desde_conceptos`): esa cifra es de uno, no del
+    bloque."""
+    return _sin_el_valor_del_renglon(str(observacion or "").strip(), valor)
+
+
 def llave_del_grupo(concepto: Any) -> tuple:
     """Los renglones que se contestan con un solo análisis: la misma glosa del
     libro, el mismo código y la misma observación de la entidad. En las de tarifa
@@ -722,6 +730,66 @@ def copias_de(db: Session, conceptos: list[ConceptoGlosaRecord]) -> dict[int, Gl
     return copias
 
 
+#: Cuántos conceptos se leen de una vez en `respuestas_guardadas`.
+TOPE_DE_CONCEPTOS = 5000
+
+
+def respuestas_guardadas(db: Session, concepto_ids: Iterable[int]) -> list[dict]:
+    """Lo que ya tienen contestado los conceptos, para que «Analizar todos» lo traiga
+    como está, sin volver a pasarlo por la IA (01-12-2026). Yesid: «que analizar todos
+    se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA
+    BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
+
+    Es la respuesta de la glosa que contesta cada concepto (`copias_de`), la misma que
+    muestra la Bandeja. El veredicto es el guardado; si el escrito nunca se calificó, o
+    cambió después de calificarlo, se califica ahora con los mismos frenos de «Corregir
+    a mano», sin IA y sin guardar nada. Los conceptos sin respuesta no vienen."""
+    from app.services import escrito_cambiado as ec
+
+    ids = sorted({int(i) for i in concepto_ids})[:TOPE_DE_CONCEPTOS]
+    if not ids:
+        return []
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.id.in_(ids))
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    copias = copias_de(db, conceptos)
+    salida: list[dict] = []
+    for c in conceptos:
+        g = copias.get(c.id)
+        if g is None or not _es_escrito(g.dictamen):
+            continue
+        leido = veredicto_guardado.leer(g)
+        calificado_ahora = leido["estado"] not in (
+            veredicto_guardado.LISTO,
+            veredicto_guardado.NO_LISTO,
+        )
+        if calificado_ahora:
+            revision = ec.revisar(g, g.dictamen, dictamen_anterior=g.dictamen)
+            no_listo, motivos, faltan = revision.bloqueado, revision.motivos, revision.faltan
+        else:
+            no_listo = leido["estado"] == veredicto_guardado.NO_LISTO
+            motivos, faltan = leido["motivos"] or [], leido["faltan"] or []
+        salida.append(
+            {
+                "concepto_id": c.id,
+                "glosa_id": g.id,
+                # La escribió una persona: la médica (trámite de DGH o el comando de
+                # MG-31) o el gestor con «Corregir a mano».
+                "de_una_persona": leido["origen"] == ec.ORIGEN_A_MANO,
+                "veredicto": "NO LISTO" if no_listo else "LISTO",
+                "calificado_ahora": calificado_ahora,
+                "motivos": [str(m) for m in motivos if m],
+                "faltan": [str(m) for m in faltan if m],
+                "valor_aceptado": float(g.valor_aceptado or 0),
+                "dictamen_html": g.dictamen,
+            }
+        )
+    return salida
+
+
 def _instante(valor: Any) -> datetime:
     if not isinstance(valor, datetime):
         return datetime.min
@@ -984,6 +1052,69 @@ def _renglon_del_portal(
     }
 
 
+class EscritoDelRenglon(NamedTuple):
+    """La respuesta de un renglón de la glosa del libro, tal como está en el motor."""
+
+    #: El concepto; o la glosa misma, si no tiene conceptos.
+    concepto: Any
+    #: La glosa de la que sale el escrito: la que contesta el concepto, o la del libro.
+    glosa: Any
+    #: El escrito en HTML; "" si no tiene.
+    html: str
+    #: El código de respuesta (`codigo_de_respuesta.para_el_portal`); "" si no se sabe.
+    codigo: str
+    aceptado: float
+    #: True si el escrito es el de la glosa del libro, el mismo para todos sus conceptos.
+    de_la_factura: bool
+
+
+def escritos_de_los_renglones(
+    libro: Any, conceptos: list, copias: dict[int, Any]
+) -> list[EscritoDelRenglon]:
+    """Qué escrito, qué código y cuánto aceptado lleva cada renglón de la glosa del libro,
+    en el orden de sus conceptos, sin ir a la base: `conceptos` son los suyos
+    (`_conceptos_de`) y `copias`, las glosas que los contestan (`copias_de`).
+
+    - Si el escrito es el de los conceptos (`manda_lo_de_los_conceptos`), cada renglón
+      lleva el suyo, con el código y lo aceptado de la glosa que lo contesta, como el PDF
+      radicable.
+    - Si no, todos llevan el escrito de la glosa del libro, con su código y su plata. Una
+      glosa sin conceptos es un solo renglón.
+
+    Es lo que escribe el robot de un portal (`renglones_para_el_portal`) y lo que lleva
+    el MASIVO del Ing. (`masivo_del_ing`, 01-12-2026). Cada uno decide qué hacer cuando
+    un escrito de la factura junta varios códigos o acepta plata.
+    """
+    # 27-11-2026 (el ensayo de la HUS0000580849 en Horus): sin código guardado, el del
+    # cuadro del escrito que se escribe, como la Bandeja y el PDF (`para_el_portal`).
+    from app.services.codigo_de_respuesta import para_el_portal
+
+    if conceptos and manda_lo_de_los_conceptos(libro, conceptos):
+        salida = []
+        for c in conceptos:
+            copia = copias.get(c.id)
+            html = c.dictamen_html if _es_escrito(c.dictamen_html) else ""
+            salida.append(
+                EscritoDelRenglon(
+                    concepto=c,
+                    glosa=copia if copia is not None else libro,
+                    html=html,
+                    codigo=para_el_portal(getattr(copia, "codigo_respuesta", ""), html),
+                    aceptado=float(getattr(copia, "valor_aceptado", 0) or 0)
+                    if copia is not None
+                    else 0.0,
+                    de_la_factura=False,
+                )
+            )
+        return salida
+    html = libro.dictamen if _es_escrito(libro.dictamen) else ""
+    codigo = para_el_portal(getattr(libro, "codigo_respuesta", ""), html)
+    aceptado = float(getattr(libro, "valor_aceptado", 0) or 0)
+    return [
+        EscritoDelRenglon(c, libro, html, codigo, aceptado, True) for c in (conceptos or [libro])
+    ]
+
+
 def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
     """Lo que el robot de un portal escribe en cada renglón (G-59, FOMAG, 27-11-2026).
 
@@ -1004,25 +1135,15 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
     no radica esa factura (`motivo_de_los_renglones`). Una glosa sin conceptos sale como
     un solo renglón con su propio escrito.
     """
-    # 27-11-2026 (el ensayo de la HUS0000580849 en Horus): sin código guardado, el del
-    # cuadro del escrito que se escribe, como la Bandeja y el PDF (`para_el_portal`).
-    from app.services.codigo_de_respuesta import para_el_portal
-
     conceptos = _conceptos_de(db, libro.id)
-    if conceptos and manda_lo_de_los_conceptos(libro, conceptos):
-        copias = copias_de(db, conceptos)
-        renglones = []
-        for c in conceptos:
-            copia = copias.get(c.id)
-            html = c.dictamen_html if _es_escrito(c.dictamen_html) else ""
-            codigo = para_el_portal(getattr(copia, "codigo_respuesta", ""), html)
-            aceptado = getattr(copia, "valor_aceptado", 0) if copia is not None else 0
-            renglones.append(_renglon_del_portal(c, html, codigo, aceptado))
-        return renglones
+    por_conceptos = bool(conceptos) and manda_lo_de_los_conceptos(libro, conceptos)
+    escritos = escritos_de_los_renglones(
+        libro, conceptos, copias_de(db, conceptos) if por_conceptos else {}
+    )
+    if por_conceptos:
+        return [_renglon_del_portal(e.concepto, e.html, e.codigo, e.aceptado) for e in escritos]
 
-    html = libro.dictamen if _es_escrito(libro.dictamen) else ""
-    codigo = para_el_portal(getattr(libro, "codigo_respuesta", ""), html)
-    aceptado = float(getattr(libro, "valor_aceptado", 0) or 0)
+    html, codigo, aceptado = escritos[0].html, escritos[0].codigo, escritos[0].aceptado
     if not conceptos:
         solo = _renglon_del_portal(libro, html, codigo, aceptado)
         solo["concepto_id"] = None  # es la glosa misma, no un concepto
@@ -1074,9 +1195,18 @@ class ValoresDelPapel(NamedTuple):
     por_conceptos: bool
 
 
-def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
+#: `valores_del_papel` sin el papel calculado de antes.
+_SIN_CALCULAR: Any = object()
+
+
+def valores_del_papel(
+    db: Session, glosa: GlosaRecord, papel: Any = _SIN_CALCULAR
+) -> ValoresDelPapel:
     """Lo objetado, lo aceptado y lo que queda sin responder de la respuesta de una
     factura, como lo dice la carátula de su PDF (MG-27).
+
+    `papel`: lo de `papel_de_la_glosa_del_libro`, si ya se calculó (la ficha de la
+    Bandeja lo usa también para los códigos de respuesta): así no se calcula dos veces.
 
     Con los conceptos contestados en «Analizar»: lo de cada hoja, más lo que falta por
     responder. Si no, lo de la glosa. Lo usan la carátula del GI
@@ -1086,7 +1216,8 @@ def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
     26-11-2026, prueba del envío con la HUS0000577566: el correo tomaba lo aceptado de
     la ficha de la glosa, y el PDF adjunto lo sumaba concepto por concepto. Si algún
     concepto aceptaba plata, el correo y su PDF decían cifras distintas."""
-    papel = papel_de_la_glosa_del_libro(db, glosa)
+    if papel is _SIN_CALCULAR:
+        papel = papel_de_la_glosa_del_libro(db, glosa)
     if papel is not None and papel[0]:
         hojas, faltan = papel
         sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)

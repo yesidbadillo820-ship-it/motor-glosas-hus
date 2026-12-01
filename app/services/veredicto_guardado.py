@@ -45,7 +45,7 @@ import json
 import re
 from typing import Any, Optional
 
-from app.core.tz import ahora_utc
+from app.core.tz import a_utc, ahora_utc
 
 LISTO = "LISTO"
 NO_LISTO = "NO_LISTO"
@@ -149,7 +149,9 @@ def leer(glosa) -> dict:
         "motivos": [],
         "faltan": [],
         "soportes_citados": None,
-        "calificado_en": en.isoformat() if en else None,
+        # 01-12-2026: con su zona. La base del PC la devuelve sin ella, y la pantalla
+        # leía la hora UTC como hora de Colombia («01:36 p. m.» a las 8:51 a. m.).
+        "calificado_en": a_utc(en).isoformat() if en else None,
         "veredicto_anterior": None,
         "origen": getattr(glosa, "veredicto_origen", None),
     }

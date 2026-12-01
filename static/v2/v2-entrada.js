@@ -19,13 +19,23 @@
                 portal) y el envío de UNA factura con la casilla «Autorizo»
                 (POST …/enviar). El robot corre en el PC; la pantalla pregunta
                 cómo va mientras haya un trabajo abierto.
+                01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»): «Cómo va
+                cada entidad, hoy», contado en la base al abrir el proceso
+                (GET …/avance), y el Excel de lo enviado a las entidades
+                (GET /entrada-unica/control-de-envios.xlsx): todo, con el botón
+                de arriba, o solo lo de un libro.
+                01-12-2026 (Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID
+                EN EL MOTOR»): «⬇ MASIVO para el Ing.», el ZIP del trámite de
+                objeciones que el Ing. Nelson sube a DGH, con lo listo de un libro
+                (POST …/masivo-del-ing) o con un export de SEGUIMIENTO que se sube
+                aparte (POST /entrada-unica/masivo-del-ing).
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
                 /buzon/{id}/tarea).
 
-   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py
-   y buzon.py. */
+   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py,
+   buzon.py, avance_del_libro.py, control_de_envios.py y masivo_del_ing.py. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -113,7 +123,12 @@
         'Suba el libro <b>GLOSAS_Y_DEVOLUCIONES</b> que manda Cartera. El motor lo revisa solo: reconoce las hojas, cruza la ' +
           'lista de Cartera con los conceptos de DGH, revisa los plazos y los valores, le dice qué encontró y qué sigue, y deja los ' +
           'problemas en el buzón. <b>No envía nada ni carga nada sin su autorización.</b>',
-        V2.esCoordinacion() ? '<a class="btn-secondary" href="#/buzon">Ver el buzón</a>' : '',
+        V2.esCoordinacion()
+          ? '<button type="button" class="btn-secondary" id="eu-control" title="Todo lo enviado a las entidades: entidad, factura, valor, GI, canal, fecha, radicado y evidencia">' +
+            V2.icono('descargar') + ' Control de envíos</button> ' +
+            '<button type="button" class="btn-secondary" id="eu-masivo-export" title="El MASIVO para el Ing. Nelson con un export de SEGUIMIENTO de DGH, para las glosas que no entraron por «Subir Excel»">' +
+            V2.icono('descargar') + ' MASIVO con un export</button> <a class="btn-secondary" href="#/buzon">Ver el buzón</a>'
+          : '',
         'Entrada única'
       ) +
       '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera</h2>' +
@@ -127,6 +142,10 @@
       '<section class="v2-caja eu-bloque" aria-labelledby="eu-hist-t"><h2 class="v2-seccion-titulo" id="eu-hist-t">Procesos anteriores</h2>' +
       '<div id="eu-procesos">' + V2.cargando('Buscando los procesos…') + '</div></section>';
     V2.pintarIconos(cont);
+    var control = cont.querySelector('#eu-control');
+    if (control) control.onclick = function () { bajarControl(control, '', 'CONTROL_DE_ENVIOS.xlsx'); };
+    var masivoExport = cont.querySelector('#eu-masivo-export');
+    if (masivoExport) masivoExport.onclick = function () { ventanaMasivo(null); };
     var zona = cont.querySelector('#eu-zona');
     var input = cont.querySelector('#eu-archivo');
     input.onchange = function () {
@@ -511,10 +530,12 @@
         : '') +
       (avisos ? '<ul class="eu-avisos v2-tenue">' + avisos + '</ul>' : '') +
       incidenciasHtml(r) + entidadesHtml(r) +
+      (cuentaComoVa(d) ? '<div id="eu-comova" aria-live="polite">' + V2.cargando('Contando en el motor cómo va cada entidad…') + '</div>' : '') +
       (tieneRobotPorFactura(r) ? '<div id="eu-envios" aria-live="polite">' + V2.cargando('Buscando cómo va cada factura en su portal…') + '</div>' : '') +
       accionesHtml(d) + historialHtml(d) +
       '</div></section>';
     V2.pintarIconos(caja);
+    if (cuentaComoVa(d)) cargarComoVa(cont, d);
     if (tieneRobotPorFactura(r)) cargarEnvios(cont, d);
     var rep = caja.querySelector('#eu-reporte');
     if (rep) {
@@ -606,6 +627,260 @@
         .join('') +
       '</tbody></table></div>'
     );
+  }
+
+  // ── Cómo va cada entidad (01-12-2026) ───────────────────────────────
+  //
+  // Yesid: «dale, arranque con la 1 y la 2». La 1: la tabla «Por entidad» decía
+  // qué sigue, pero no cómo va. El motor cuenta en la base, en el momento, en qué
+  // va cada glosa del libro (GET …/avance, `app/services/avance_del_libro.py`), y
+  // cada entidad abre la Bandeja con solo esa entidad.
+
+  // La pestaña de la Bandeja que abre cada número (la de «Listas» y la de «No listas»).
+  var PESTANA_DEL_GRUPO = { listo: 'listas', no_listo: 'nolistas' };
+
+  // Solo un libro de Cartera que ya terminó de revisarse tiene qué contar.
+  function cuentaComoVa(d) {
+    return d.estado === 'TERMINADO' && (d.resultado || {}).tipo_archivo === 'LIBRO_CARTERA';
+  }
+
+  function enlaceBandeja(entidad, pestana) {
+    return '#/bandeja?pestana=' + encodeURIComponent(pestana || 'abiertas') + '&alcance=todas&entidad=' + encodeURIComponent(entidad);
+  }
+
+  // Puro: una celda de la cuenta. El valor del libro va en la ayuda del número.
+  function celdaComoVa(e, g, conEnlace) {
+    var n = (e.cuentas || {})[g.clave] || 0;
+    if (!n) return '<td class="num"><span class="eu-cero">—</span></td>';
+    var ayuda = esc(g.nombre + ': ' + V2.cop((e.valores || {})[g.clave] || 0) + ' del libro. ' + g.explicacion);
+    var pestana = PESTANA_DEL_GRUPO[g.clave];
+    return (
+      '<td class="num">' +
+      (conEnlace && pestana
+        ? '<a href="' + enlaceBandeja(e.entidad, pestana) + '" title="' + ayuda + ' Abre la Bandeja en esa pestaña.">' + V2.num(n) + '</a>'
+        : '<span title="' + ayuda + '">' + V2.num(n) + '</span>') +
+      '</td>'
+    );
+  }
+
+  // Puro: «Cómo va cada entidad, hoy». Los grupos sin ninguna glosa en el libro no
+  // sacan columna, y se dice cuáles son.
+  function comoVaHtml(a) {
+    var cuando = a && a.contado_en ? ' el ' + esc(fechaHora(a.contado_en)) : '';
+    var titulo = '<h3 class="eu-sub">Cómo va cada entidad, hoy <span class="v2-tenue">— contado en el motor' + cuando + '</span></h3>';
+    if (!a || !a.disponible) {
+      return titulo + '<div class="v2-estado v2-estado-aviso" role="status">' + esc((a && a.motivo) || 'No se pudo contar cómo va cada entidad.') + '</div>';
+    }
+    var lista = a.entidades || [];
+    if (!lista.length) return titulo + V2.vacio('Este libro no trae glosas', 'No hay nada que contar.');
+    var total = a.total || { entidad: 'TOTAL', glosas: 0, cuentas: {}, valores: {} };
+    var grupos = (a.grupos || []).filter(function (g) { return (total.cuentas || {})[g.clave]; });
+    var sinNinguna = (a.grupos || []).filter(function (g) { return !(total.cuentas || {})[g.clave]; });
+    var cabeza =
+      '<th>Entidad</th><th class="num">Glosas</th>' +
+      grupos.map(function (g) { return '<th class="num" title="' + esc(g.explicacion) + '">' + esc(g.nombre) + '</th>'; }).join('') +
+      '<th></th>';
+    var filas = lista
+      .map(function (e) {
+        var conEnlace = e.entidad && e.entidad !== 'SIN ENTIDAD';
+        return (
+          '<tr><td><b>' + esc(e.entidad) + '</b></td>' +
+          '<td class="num" title="' + esc(V2.cop(e.valor || 0) + ' en el libro') + '">' + V2.num(e.glosas || 0) + '</td>' +
+          grupos.map(function (g) { return celdaComoVa(e, g, conEnlace); }).join('') +
+          '<td>' + (conEnlace ? '<a class="v2-btn-fila" href="' + enlaceBandeja(e.entidad) + '" title="La Bandeja con solo esta entidad">Bandeja</a>' : '') + '</td></tr>'
+        );
+      })
+      .join('');
+    var pieTabla =
+      '<tr class="eu-total"><td>Total del libro</td><td class="num">' + V2.num(total.glosas || 0) + '</td>' +
+      grupos.map(function (g) { return celdaComoVa(total, g, false); }).join('') + '<td></td></tr>';
+    var enMotor = Number(a.en_el_motor || 0);
+    var nota =
+      (enMotor
+        ? V2.num(enMotor) + ' de ' + V2.num(total.glosas || 0) + ' glosas del libro están en el motor.'
+        : 'Ninguna glosa de este libro está todavía en el motor: falta «Importar a la bandeja».') +
+      (sinNinguna.length ? ' Sin glosas en: ' + esc(sinNinguna.map(function (g) { return g.nombre; }).join(', ')) + '.' : '') +
+      ' La Bandeja muestra todas las glosas de la entidad, no solo las de este libro.';
+    return (
+      titulo +
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa eu-comova"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      filas + pieTabla + '</tbody></table></div>' +
+      '<div class="eu-comova-pie"><span>' + nota + '</span>' +
+      '<button type="button" class="v2-btn-fila" id="eu-comova-otra">Volver a contar</button>' +
+      (V2.esCoordinacion()
+        ? '<button type="button" class="v2-btn-fila" id="eu-control-libro" title="Lo que ya se envió de las facturas de este libro: GI, canal, fecha, radicado y evidencia">' +
+          V2.icono('descargar') + ' Lo enviado de este libro</button>' +
+          '<button type="button" class="v2-btn-fila" id="eu-masivo-libro" title="El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo listo de este libro">' +
+          V2.icono('descargar') + ' MASIVO para el Ing.</button>'
+        : '') +
+      '</div>'
+    );
+  }
+
+  function cargarComoVa(cont, d) {
+    var caja = cont.querySelector('#eu-comova');
+    if (!caja) return;
+    caja.innerHTML = V2.cargando('Contando en el motor cómo va cada entidad…');
+    api('/entrada-unica/procesos/' + d.id + '/avance')
+      .then(function (a) {
+        if (!document.body.contains(caja)) return;
+        caja.innerHTML = comoVaHtml(a);
+        V2.pintarIconos(caja);
+        var otra = caja.querySelector('#eu-comova-otra');
+        if (otra) otra.onclick = function () { cargarComoVa(cont, d); };
+        var bajar = caja.querySelector('#eu-control-libro');
+        if (bajar) {
+          bajar.onclick = function () {
+            bajarControl(bajar, '?proceso=' + d.id, 'CONTROL_DE_ENVIOS_' + d.codigo + '.xlsx');
+          };
+        }
+        var masivo = caja.querySelector('#eu-masivo-libro');
+        if (masivo) masivo.onclick = function () { ventanaMasivo(d); };
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () { cargarComoVa(cont, d); });
+      });
+  }
+
+  // El Excel de lo enviado (GET /entrada-unica/control-de-envios.xlsx,
+  // `app/services/control_de_envios.py`): todo, o solo lo de un libro.
+  function bajarControl(boton, consulta, nombre) {
+    var antes = boton.innerHTML;
+    boton.disabled = true;
+    boton.textContent = 'Armando el Excel…';
+    api('/entrada-unica/control-de-envios.xlsx' + (consulta || ''), { blob: true })
+      .then(function (b) {
+        V2.bajar(b.blob, b.nombre || nombre || 'CONTROL_DE_ENVIOS.xlsx');
+      })
+      .catch(function (e) {
+        V2.aviso((e && e.message) || String(e), 'error', 8000);
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.innerHTML = antes;
+      });
+  }
+
+  // ── El MASIVO para el Ing. Nelson (01-12-2026) ──────────────────────
+  //
+  // Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y luego «dale,
+  // hágalo primero». Con lo listo de un libro (POST …/masivo-del-ing) o con un export de
+  // SEGUIMIENTO que se sube aparte (POST /entrada-unica/masivo-del-ing), el motor arma el
+  // ZIP: un MASIVO por entidad (CO-26 a CO-30), su correo, el REVISAR y el LEAME
+  // (`app/services/masivo_del_ing.py`). No envía nada.
+
+  // Puro: lo que dice el aviso al bajar el ZIP, con lo que el motor manda en las cabeceras.
+  function resumenMasivo(cabecera) {
+    function n(k) {
+      return Number(cabecera('X-Masivo-' + k) || 0);
+    }
+    var facturas = n('Facturas');
+    var partes = [];
+    if (facturas) {
+      partes.push(
+        'MASIVO listo: ' + V2.num(facturas) + (facturas === 1 ? ' factura' : ' facturas') + ' (' + V2.num(n('Renglones')) +
+          ' ítems) en ' + V2.num(n('Archivos')) + ' archivo(s) de ' + V2.num(n('Entidades')) + ' entidad(es), con el correo para el Ing. Nelson.'
+      );
+    } else {
+      partes.push('Ninguna factura tiene listos todos sus renglones: no hay MASIVO para mandar.');
+    }
+    if (n('Por-Revisar')) {
+      partes.push(
+        V2.num(n('Por-Revisar')) + ' renglones de ' + V2.num(n('Facturas-Por-Revisar')) +
+          ' facturas quedaron en el REVISAR del ZIP, cada uno con su motivo.'
+      );
+    }
+    if (n('Ya-Salieron')) partes.push(V2.num(n('Ya-Salieron')) + ' facturas ya habían salido en un MASIVO anterior y no van otra vez.');
+    if (n('Quejas')) partes.push('OJO: la comprobación del archivo encontró algo. Lea el LEAME antes de mandarlo.');
+    return { texto: partes.join(' '), tipo: n('Quejas') ? 'error' : facturas ? 'ok' : 'aviso' };
+  }
+
+  // Puro: los MASIVO que ya salieron de este libro (`resultado.masivos_del_ing`).
+  function masivosAnterioresHtml(lista) {
+    if (!lista || !lista.length) return '';
+    return (
+      '<p class="v2-tenue">Ya salieron de este libro: ' +
+      lista
+        .map(function (x) {
+          return esc(fechaHora(x.en)) + (x.por ? ' (' + esc(x.por) + ')' : '') + ', ' + V2.num(x.facturas || 0) + ' facturas';
+        })
+        .join('; ') +
+      '. Esas facturas no van otra vez.</p>'
+    );
+  }
+
+  // `d`: el proceso del libro; null para subir un export de SEGUIMIENTO aparte.
+  function ventanaMasivo(d) {
+    var anteriores = d ? (d.resultado || {}).masivos_del_ing || [] : [];
+    var v = V2.ventana(
+      'MASIVO para el Ing. Nelson',
+      '<form class="fx-form">' +
+        (d
+          ? '<p>El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo que el motor tiene <b>listo</b> de «' +
+            esc(d.archivo_nombre) + '»: las hojas I y R tal cual, con la respuesta de cada Oid, el código y el valor aceptado en 0.</p>'
+          : '<p>Para las glosas que no entraron por «Subir Excel»: suba el export de <b>SEGUIMIENTO</b> de DGH, con ' +
+            'ListadoConceptos.Oid. El motor le pone a cada renglón la respuesta que tiene para ese Oid.</p>' +
+            '<label class="v2-campo">Export de SEGUIMIENTO (.xlsx)<input type="file" name="archivo" accept=".xlsx,.xlsm" required/></label>') +
+        '<label class="v2-campo">Fecha de cargue<input type="date" name="fecha" value="' + V2.hoyISO() + '" required/></label>' +
+        masivosAnterioresHtml(anteriores) +
+        (anteriores.length
+          ? '<label class="eu-check"><input type="checkbox" name="incluir"/><span>Incluir también las que ya salieron (por ejemplo, si el cargue falló y hay que mandarlo otra vez).</span></label>'
+          : '') +
+        '<ul class="rf-motivos"><li>Una factura va solo si todos sus renglones están listos. Lo demás queda en el REVISAR, con su motivo.</li>' +
+        '<li>Un MASIVO por entidad, de máximo 400 facturas, con su correo.</li>' +
+        '<li>No envía nada. Antes de mandarlo, saque las facturas que las médicas ya trabajaron en DGH.</li></ul>' +
+        '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="btn-primary">' + V2.icono('descargar') + ' Bajar el MASIVO</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      var antes = b.innerHTML;
+      b.disabled = true;
+      b.textContent = 'Armando el MASIVO…';
+      err.classList.add('oculto');
+      var pedido;
+      if (d) {
+        pedido = api('/entrada-unica/procesos/' + d.id + '/masivo-del-ing', {
+          method: 'POST',
+          blob: true,
+          body: { fecha_cargue: form.fecha.value || null, incluir_ya_salieron: !!(form.incluir && form.incluir.checked) },
+        });
+      } else {
+        var fd = new FormData();
+        fd.append('archivo', form.archivo.files[0]);
+        if (form.fecha.value) fd.append('fecha_cargue', form.fecha.value);
+        pedido = api('/entrada-unica/masivo-del-ing', { method: 'POST', body: fd, blob: true });
+      }
+      pedido
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || 'MASIVO ING.zip');
+          var res = resumenMasivo(r.cabecera);
+          V2.aviso(res.texto, res.tipo, 15000);
+          v.cerrar();
+          if (d) releerMasivosAnteriores(d);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+          b.innerHTML = antes;
+        });
+    });
+  }
+
+  // Lo que ya salió queda en el proceso: se vuelve a leer para la próxima ventana.
+  function releerMasivosAnteriores(d) {
+    api('/entrada-unica/procesos/' + d.id)
+      .then(function (nd) {
+        d.resultado = nd.resultado;
+        d.historial = nd.historial;
+      })
+      .catch(function () {}); // adorno: sin esto, la próxima ventana no lista el último; el motor igual no lo repite
   }
 
   function accionesHtml(d) {

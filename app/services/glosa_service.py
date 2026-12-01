@@ -7092,11 +7092,27 @@ def _cada_renglon_con_sus_cifras(texto_glosa: str, codigos) -> list[tuple[str, s
     códigos (`multi_codigo.renglones_de_la_glosa`), con las dos cifras leídas del
     mismo pedazo. El encabezado va con el código "". `[]` si falta un código."""
     from app.services.multi_codigo import renglones_de_la_glosa
+    from app.utils.moneda import parse_valor_cop
+    from app.utils.parsers_glosa import renglones_del_bloque, sin_los_valores_de_los_renglones
 
-    return [
-        (codigo, pedazo, *_facturado_y_objetado(pedazo))
-        for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or []))
-    ]
+    salida: list[tuple[str, str, float, float]] = []
+    for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or [])):
+        # 01-12-2026: el bloque que junta varios renglones con la misma glosa se mide
+        # renglón por renglón, como antes de juntarlos. Lo facturado sale de lo que
+        # dice el bloque, sin los valores de cada servicio; lo objetado, de cada uno.
+        agrupados = renglones_del_bloque(pedazo)
+        if agrupados:
+            limpio = sin_los_valores_de_los_renglones(pedazo)
+            facturado = _facturado_y_objetado(limpio)[0]
+            for r in agrupados:
+                try:
+                    objetado = float(parse_valor_cop(r["valor"]) or 0.0)
+                except Exception:  # noqa: BLE001
+                    continue  # adorno: un valor ilegible no se compara, como un renglón sin cifras
+                salida.append((codigo, limpio, facturado, objetado))
+            continue
+        salida.append((codigo, pedazo, *_facturado_y_objetado(pedazo)))
+    return salida
 
 
 def renglon_que_supera_lo_facturado(texto_glosa: str, codigos) -> dict | None:
@@ -14549,6 +14565,33 @@ def recuadro_escrito_que_acepta(m: "re.Match[str]") -> str:
         "aceptado», y desde el motor no se acepta nada (MG-25). Quite esa frase y defienda "
         "toda la glosa antes de radicar. Lo que acepten las médicas en una glosa de "
         "pertinencia (CL) va en «Valor aceptado».",
+    )
+
+
+#: La frase que solo tiene el recuadro de «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD
+#: PIDIÓ» del análisis (15-09-2026). Con ella lo encuentra la revisión del escrito
+#: cambiado para volver a mirarlo (01-12-2026); el título solo no sirve, porque lo usa
+#: también el aviso del texto de factura de compra, que es otro freno.
+MARCA_NO_CONTESTA = "Responde a otra cosa —normalmente al tipo de glosa"
+
+
+def recuadro_no_contesta(por_que: str) -> str:
+    """El recuadro rojo de la defensa que no contesta lo que la entidad objeta. Su
+    título es la marca de `marcas_de_bloqueo`. 01-12-2026: el consejo era «Use
+    "Refinar con IA"», un botón que salió de la pantalla ese día (MG-33)."""
+    from html import escape as html_escape
+
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
+        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"{html_escape(por_que)} {MARCA_NO_CONTESTA}, no a esta glosa— y cita normas "
+        "correctas sobre un asunto que nadie discutió. La entidad lo lee, ve que no le "
+        "contestaron, y ratifica sin entrar al fondo. <b>Corríjalo con «✍ Corregir a mano» "
+        "y conteste eso, con esas palabras. En una glosa de pertinencia (CL), ponga la "
+        "respuesta de la médica con «📋 Respuesta de DGH».</b></p></div>"
     )
 
 
@@ -23288,8 +23331,6 @@ class GlosaService:
             # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
             # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
             try:
-                from html import escape as _esc_html
-
                 from app.services.lo_que_pide_la_entidad import (
                     el_escrito_contesta,
                     lo_que_echa_de_menos,
@@ -23317,18 +23358,7 @@ class GlosaService:
                 )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
-                        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"{_esc_html(_por_que)} Responde a otra cosa —normalmente al tipo de "
-                        "glosa, no a esta glosa— y cita normas correctas sobre un asunto que "
-                        "nadie discutió. La entidad lo lee, ve que no le contestaron, y "
-                        "ratifica sin entrar al fondo. <b>Use «Refinar con IA» y pídale que "
-                        "conteste eso, con esas palabras.</b></p></div>"
-                    )
+                    dictamen = dictamen.rstrip() + recuadro_no_contesta(_por_que)
                     # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
                     # en «Revisado» («no hace falta que haga nada»).
                     _correcciones.append(

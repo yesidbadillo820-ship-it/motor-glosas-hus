@@ -44,6 +44,19 @@ USO (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrador
 
 Deja el PDF y un informe (CSV) en la carpeta de --salida, fuera del repositorio. Sin IA y
 sin costo. Un robot que sube a un portal solo corre con su piloto y la orden de Yesid.
+
+LA EVIDENCIA DEL CARGUE (G-30; Yesid, 01-12-2026: «pero no me esta sacando pantallazos de
+evidencia del cargue me saco fue un cvs»). En cada renglón que contesta, el robot toma
+dos pantallazos en la carpeta de --salida:
+    HUS0000577048_CL0801_1034000_antes.png    la ventana llena, antes de «Responder»
+    HUS0000577048_CL0801_1034000_cierre.png   lo que dijo SIAIS al recibirla
+El informe trae la ruta de cada uno. Un renglón sin pantallazo de cierre queda SIN
+EVIDENCIA, y el final del robot lo cuenta.
+
+    :: Lo que ya se contestó, como lo muestra SIAIS en el Chrome del robot: «Respuesta
+    :: Glosa → Individual» con la factura escogida, o «Reporte Glosas IPS». El robot filtra
+    :: la tabla por la factura (solo la vista) y dice si el pantallazo no la muestra.
+    venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048 --pantallazo reporte
 """
 
 from __future__ import annotations
@@ -517,11 +530,15 @@ def abrir_la_ventana(page: Any, indice: int) -> None:
         raise SinSiais("No se abrió «Responder glosa» con el botón del libro (📖).") from e
 
 
-def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> str:
-    """Contesta un renglón. Devuelve lo que dijo SIAIS. `SinSiais` si algo no cuadra
-    antes de «Responder» (la ventana se cancela) o si SIAIS no lo recibe."""
+def contestar(
+    page: Any, paso: Paso, factura: str, pdf: Path, avisos: list, evidencias: Path
+) -> tuple[str, Optional[Path]]:
+    """Contesta un renglón. Devuelve lo que dijo SIAIS y el pantallazo de cierre (None si
+    no se pudo tomar). `SinSiais` si algo no cuadra antes de «Responder» (la ventana se
+    cancela) o si SIAIS no lo recibe. En `evidencias` quedan los pantallazos (G-30)."""
     r = paso.respuesta
     assert r is not None
+    nombre = nombre_de_la_evidencia(factura, r.codigo_glosa, r.valor_glosa, "{}")
     avisos.clear()  # lo de un renglón anterior no frena este
     abrir_la_ventana(page, paso.fila.indice)
     ventana = page.locator("#modalGeneral")
@@ -589,6 +606,8 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
             f"SIAIS no recibió el PDF: {dato.get('message') if dato else 'sin respuesta'}"
         )
 
+    # La ventana llena, como va: el código, los valores, la observación y el PDF.
+    pantallazo(page, evidencias, nombre.format("antes"))
     with page.expect_response(
         lambda resp: "respuesta/create" in resp.url and resp.request.method == "POST",
         timeout=120000,
@@ -599,6 +618,9 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
     except Exception:  # noqa: BLE001
         dato = None
     if isinstance(dato, list) and dato and dato[0]:
+        # La prueba del cargue (G-30): lo que dijo SIAIS al recibirla.
+        _esperar_el_aviso_de_siais(page)
+        cierre = pantallazo(page, evidencias, nombre.format("cierre"))
         # Con un segundo dato mayor que cero, SIAIS deja en la ventana «Factura
         # Respondida» con CERRAR. Ese dato no dice que la factura quedó entera: el
         # 01-12 salió con 5 renglones todavía en la tabla. Se anota tal cual.
@@ -607,10 +629,289 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
         _esperar_la_tabla(page)
         time.sleep(1.5)
         extra = f" (SIAIS devolvió {dato[1]})" if len(dato) > 1 else ""
-        return "La glosa fue respondida" + extra
+        return "La glosa fue respondida" + extra, cierre
     mensaje = dato.get("message") if isinstance(dato, dict) else str(dato)
     _cancelar_la_ventana(page)
     raise SinSiais(f"SIAIS no lo recibió: {mensaje}")
+
+
+# ── La evidencia: los pantallazos (G-30, 01-12-2026) ─────────────────────────
+
+
+def nombre_de_la_evidencia(factura: str, codigo: str, valor: int, que: str) -> str:
+    """«HUS0000577048_CL0801_1034000_cierre»: la factura, el renglón y qué muestra."""
+    return f"{factura}_{codigo}_{valor}_{que}"
+
+
+def ruta_libre(carpeta: Path, nombre: str) -> Path:
+    """`carpeta/nombre.png`, o con _2, _3… si ya existe: un pantallazo nunca pisa otro."""
+    ruta = carpeta / f"{nombre}.png"
+    n = 2
+    while ruta.exists():
+        ruta = carpeta / f"{nombre}_{n}.png"
+        n += 1
+    return ruta
+
+
+def pantallazo(page: Any, carpeta: Path, nombre: str) -> Optional[Path]:
+    """Guarda lo que muestra SIAIS y devuelve la ruta, o None si no se pudo, y lo dice:
+    sin pantallazo, el renglón queda SIN EVIDENCIA (G-30)."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = ruta_libre(carpeta, nombre)
+    try:
+        page.bring_to_front()
+    except Exception:  # noqa: BLE001
+        pass  # adorno: la pestaña ya puede estar al frente; el pantallazo lo dice
+    try:
+        page.screenshot(path=str(ruta))
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo tomar el pantallazo {ruta.name}: {e}")
+        return None
+    return ruta
+
+
+def _esperar_el_aviso_de_siais(page: Any, segundos: float = 8) -> bool:
+    """Espera el aviso «La Glosa fue Respondida Exitosamente!», que SIAIS muestra un rato
+    abajo a la derecha, para que salga en el pantallazo de cierre."""
+    try:
+        page.get_by_text(re.compile(r"Respondida\s+Exitosamente", re.IGNORECASE)).first.wait_for(
+            state="visible", timeout=segundos * 1000
+        )
+    except Exception:  # noqa: BLE001
+        return False  # el pantallazo sale igual: lo que respondió SIAIS ya se leyó
+    return True
+
+
+#: Lo que el robot les cambia a las tablas de SIAIS (DataTables) para la foto, y cómo se
+#: deshace. Solo la vista: en SIAIS no se toca nada. `window.__robotSiais` guarda, por
+#: tabla, lo que el robot cambió (la búsqueda, cuántos renglones por página, las columnas
+#: que escondió y el tamaño de la letra), para deshacer eso y nada más: la tabla de
+#: «Individual», con la que contesta el robot, tiene columnas que SIAIS esconde a propósito.
+_TABLAS_DE_SIAIS = r"""([accion, valor]) => {
+  if (!(window.jQuery && jQuery.fn && jQuery.fn.dataTable)) return accion === 'tablas' ? [] : false;
+  const g = (window.__robotSiais = window.__robotSiais || {});
+  const tablas = Array.from(jQuery.fn.dataTable.tables());
+  const de = t => (g[t.id] = g[t.id] || {});
+  if (accion === 'tablas') {
+    return tablas.map(t => {
+      const i = jQuery(t).DataTable().page.info();
+      return {id: t.id, pagina: i.page, paginas: i.pages, largo: i.length,
+              ocupada: jQuery('#' + t.id + '_processing').is(':visible')};
+    });
+  }
+  if (accion === 'buscar') {
+    tablas.forEach(t => { de(t).busco = true; jQuery(t).DataTable().search(valor).draw(); });
+    return true;
+  }
+  if (accion === 'deshacer') {
+    tablas.forEach(t => {
+      const e = g[t.id];
+      if (!e) return;
+      const dt = jQuery(t).DataTable();
+      (e.ocultas || []).forEach(i => dt.column(i).visible(true, false));
+      if (e.ocultas) dt.columns.adjust();
+      if (e.zoom !== undefined) document.body.style.zoom = e.zoom;
+      if (e.busco) dt.search('');
+      if (e.largo !== undefined) dt.page.len(e.largo);
+      if (e.busco || e.largo !== undefined) dt.draw();
+    });
+    window.__robotSiais = {};
+    return true;
+  }
+  const t = document.getElementById(valor && valor.id);
+  if (!t) return false;
+  const dt = jQuery(t).DataTable(), e = de(t);
+  if (accion === 'largo') {
+    if (e.largo === undefined) e.largo = dt.page.len();
+    dt.page.len(valor.n).draw();
+    return true;
+  }
+  if (accion === 'pagina') { dt.page(valor.n).draw('page'); return true; }
+  if (accion === 'columnas') {
+    const titulos = [];
+    dt.columns().every(function () { titulos.push((jQuery(this.header()).text() || '').trim().toUpperCase()); });
+    if (titulos.filter(h => valor.quedan.indexOf(h) >= 0).length < 3) return false;
+    e.ocultas = [];
+    dt.columns().every(function (i) {
+      if (this.visible() && valor.quedan.indexOf(titulos[i]) < 0) { this.visible(false, false); e.ocultas.push(i); }
+    });
+    dt.columns.adjust();
+    if (e.zoom === undefined) e.zoom = document.body.style.zoom;
+    document.body.style.zoom = '0.85';
+    return true;
+  }
+  return false;
+}"""
+
+#: Lleva a la pantalla lo primero que se ve y nombra la factura («HUS577048», sin otro
+#: dígito pegado). False si no se ve en ninguna parte de la página.
+_LA_FACTURA_A_LA_VISTA = r"""(f) => {
+  const patron = new RegExp(f + '(?![0-9])', 'i');
+  const propio = n => Array.from(n.childNodes)
+    .filter(c => c.nodeType === 3).map(c => c.textContent).join('').replace(/\s+/g, '');
+  const visible = Array.from(document.querySelectorAll('body *')).find(n => {
+    if (!patron.test(propio(n))) return false;
+    const r = n.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  if (!visible) return false;
+  visible.scrollIntoView({block: 'center'});
+  return true;
+}"""
+
+#: Las columnas de «Reporte Glosas IPS» que prueban la respuesta. Las demás (la razón
+#: social, el documento del paciente, las observaciones, de varios renglones de largo) se
+#: esconden para la foto y vuelven después. Con menos de 3 de estas, la tabla no es la del
+#: reporte y no se le esconde nada.
+COLUMNAS_DE_LA_EVIDENCIA = [
+    "NÚMERO FACTURA",
+    "FECHA DE FACTURA",
+    "CODIGO GLOSA",
+    "VALOR DE GLOSA",
+    "CÓDIGO DE LA RESPUESTA GLOSA",
+    "VALOR ACEPTADO",
+    "VALOR SUSTENTADO",
+    "ESTADO",
+]
+#: Hasta cuántas páginas de 100 renglones se mira el reporte buscando la factura.
+TOPE_DE_PAGINAS = 120
+
+
+def _tablas_de_siais(page: Any, accion: str, valor: Any = None) -> Any:
+    return page.evaluate(_TABLAS_DE_SIAIS, [accion, valor])
+
+
+def _esperar_la_tabla(
+    page: Any, id_tabla: str, pagina: Optional[int], segundos: float = 20
+) -> None:
+    """Espera a que SIAIS termine de pintar la tabla (la pide a su servidor)."""
+    fin = time.time() + segundos
+    while time.time() < fin:
+        tabla = next((x for x in _tablas_de_siais(page, "tablas") if x["id"] == id_tabla), None)
+        if tabla and not tabla["ocupada"] and (pagina is None or tabla["pagina"] == pagina):
+            time.sleep(0.4)
+            return
+        time.sleep(0.3)
+
+
+def _esperar_la_factura(page: Any, corta: str, segundos: float) -> bool:
+    fin = time.time() + segundos
+    while True:
+        if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
+            return True
+        if time.time() > fin:
+            return False
+        time.sleep(0.5)
+
+
+def _para_la_foto(page: Any, corta: str) -> bool:
+    """Con la factura ya en la tabla: deja a la vista las columnas que prueban la
+    respuesta (en el reporte) y vuelve a llevar la factura a la pantalla."""
+    for tabla in _tablas_de_siais(page, "tablas"):
+        _tablas_de_siais(page, "columnas", {"id": tabla["id"], "quedan": COLUMNAS_DE_LA_EVIDENCIA})
+    time.sleep(0.3)
+    return bool(page.evaluate(_LA_FACTURA_A_LA_VISTA, corta))
+
+
+def _poner_la_factura_a_la_vista(page: Any, corta: str, segundos: float = 10) -> bool:
+    """Deja a la vista la factura en lo que muestra SIAIS. False si no se ve: ese
+    pantallazo no prueba nada.
+
+    01-12-2026. El primer pantallazo de «Reporte Glosas IPS» salió con la HUS574847: el
+    reporte trae todas las glosas de la IPS. Después, con la fecha de la factura puesta,
+    tampoco: el reporte trae de a 10 renglones, pide cada página a su servidor y no
+    atiende el buscador, y la HUS577048 estaba en la segunda página.
+    1. Primero lo que ya está en pantalla, o el buscador de la tabla, si SIAIS lo atiende.
+    2. Si no, la tabla de a 100 renglones, página por página.
+    """
+    if not corta:
+        return False
+    try:
+        page.bring_to_front()
+        _tablas_de_siais(page, "buscar", corta)
+        if _esperar_la_factura(page, corta, min(segundos, 4)):
+            return _para_la_foto(page, corta)
+        _tablas_de_siais(page, "deshacer")  # el buscador no sirvió: se quita
+        for tabla in _tablas_de_siais(page, "tablas"):
+            _tablas_de_siais(page, "largo", {"id": tabla["id"], "n": 100})
+            _esperar_la_tabla(page, tabla["id"], 0)
+            ahora = next(
+                (x for x in _tablas_de_siais(page, "tablas") if x["id"] == tabla["id"]), tabla
+            )
+            paginas = min(int(ahora["paginas"] or 1), TOPE_DE_PAGINAS)
+            for n in range(paginas):
+                if n:
+                    _tablas_de_siais(page, "pagina", {"id": tabla["id"], "n": n})
+                    _esperar_la_tabla(page, tabla["id"], n)
+                    if n % 5 == 0:
+                        decir(f"   Buscando la {corta}: página {n + 1} de {paginas}…")
+                if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
+                    return _para_la_foto(page, corta)
+            if int(ahora["paginas"] or 1) > TOPE_DE_PAGINAS:
+                decir(
+                    f"   OJO: el reporte tiene {ahora['paginas']} páginas y se miraron "
+                    f"{TOPE_DE_PAGINAS}. Ponga la fecha de la factura y vuelva a correr."
+                )
+        return False
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo buscar la factura en la pantalla: {e}")
+        return False
+
+
+def _quitar_el_filtro(page: Any) -> None:
+    """Las tablas quedan como estaban: la búsqueda, los renglones por página, las columnas
+    y el tamaño de la letra. Con el filtro puesto, otra factura escogida después no
+    mostraría sus renglones al robot."""
+    try:
+        _tablas_de_siais(page, "deshacer")
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo dejar la tabla de SIAIS como estaba: {e}. Recargue la página.")
+
+
+def solo_el_pantallazo(
+    browser: Any, carpeta: Path, factura: str, que: str, segundos: float = 10
+) -> list[tuple[Path, bool]]:
+    """Un pantallazo de cada pestaña de SIAIS del Chrome del robot, con la factura a la
+    vista. Es la evidencia de lo que ya se contestó (por ejemplo, «Reporte Glosas IPS» o
+    «Respuesta Glosa → Individual» con la factura escogida). Devuelve (ruta, si se ve la
+    factura); el que no la muestra lleva _SIN_LA_FACTURA en el nombre."""
+    que = re.sub(r"[^A-Za-z0-9_-]+", "_", que).strip("_") or "pantalla"
+    corta = factura_corta(factura)
+    pestanas = [
+        pg
+        for ctx in browser.contexts
+        for pg in ctx.pages
+        if "siais.fiduprevisora" in (pg.url or "")
+    ]
+    hechos = []
+    for pg in pestanas:
+        se_ve = _poner_la_factura_a_la_vista(pg, corta, segundos)
+        nombre = f"{factura}_{que}_{datetime.now():%Y%m%d_%H%M}" + (
+            "" if se_ve else "_SIN_LA_FACTURA"
+        )
+        ruta = pantallazo(pg, carpeta, nombre)
+        _quitar_el_filtro(pg)
+        if ruta:
+            hechos.append((ruta, se_ve))
+    return hechos
+
+
+def decir_la_evidencia(hechos: list[tuple[Path, bool]], factura: str) -> int:
+    """Lo que dice el robot de los pantallazos de --pantallazo. 1 si ninguno muestra la
+    factura: no sirven como evidencia (G-30)."""
+    if not hechos:
+        decir("ERROR: el Chrome del robot no tiene SIAIS abierto: no se tomó nada.")
+        return 1
+    for ruta, se_ve in hechos:
+        decir(f"  Pantallazo: {ruta}" + ("" if se_ve else "   ← NO MUESTRA LA FACTURA"))
+    if not any(se_ve for _r, se_ve in hechos):
+        decir(
+            f"  NO SIRVE COMO EVIDENCIA: SIAIS no muestra la {factura_corta(factura)}. Abra "
+            "«Respuesta Glosa → Individual» con la factura escogida, o filtre el reporte, y "
+            "vuelva a tomarlo."
+        )
+        return 1
+    return 0
 
 
 # ── El informe ───────────────────────────────────────────────────────────────
@@ -644,7 +945,7 @@ def _escribir_el_informe(carpeta: Path, factura: str, filas: list[dict]) -> Path
     with ruta.open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(
             fh,
-            fieldnames=["codigo", "valor_glosa", "estado", "detalle", "caracteres"],
+            fieldnames=["codigo", "valor_glosa", "estado", "detalle", "caracteres", "pantallazo"],
             delimiter=";",
         )
         w.writeheader()
@@ -652,13 +953,16 @@ def _escribir_el_informe(carpeta: Path, factura: str, filas: list[dict]) -> Path
     return ruta
 
 
-def _renglon_del_informe(p: Paso, estado: str, detalle: str) -> dict:
+def _renglon_del_informe(
+    p: Paso, estado: str, detalle: str, pantallazo: Optional[Path] = None
+) -> dict:
     return {
         "codigo": p.fila.codigo_glosa,
         "valor_glosa": p.fila.valor_glosa,
         "estado": estado,
         "detalle": detalle,
         "caracteres": p.respuesta.caracteres if p.respuesta else "",
+        "pantallazo": str(pantallazo) if pantallazo else "",
     }
 
 
@@ -679,10 +983,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--salida",
         type=Path,
         default=Path.home() / "Documents" / "PPL SIAIS",
-        help="carpeta del PDF y del informe (fuera del repositorio)",
+        help="carpeta del PDF, del informe y de los pantallazos (fuera del repositorio)",
+    )
+    ap.add_argument(
+        "--pantallazo",
+        metavar="NOMBRE",
+        default="",
+        help="solo toma el pantallazo de lo que muestra SIAIS (por ejemplo «reporte»), sin tocar nada",
     )
     args = ap.parse_args(argv)
     factura = str(args.factura).strip().upper()
+    if args.pantallazo:
+        return _solo_la_evidencia(args, factura)
 
     from app.database import SessionLocal
 
@@ -738,6 +1050,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 return 0
 
             hechos = 0
+            con_evidencia = 0
             por_llave: dict[tuple, int] = {}
             tope = args.max_renglones or len(plan.pasos)
             while hechos < tope:
@@ -750,11 +1063,18 @@ def main(argv: Optional[list[str]] = None) -> int:
                 decir(
                     f"→ {siguiente.fila.codigo_glosa} · {_plata(siguiente.fila.valor_glosa or 0)}: contestando…"
                 )
-                dijo = contestar(page, siguiente, factura, pdf, avisos)
+                dijo, cierre = contestar(page, siguiente, factura, pdf, avisos, args.salida)
                 hechos += 1
                 por_llave[siguiente.fila.llave] = por_llave.get(siguiente.fila.llave, 0) + 1
-                informe.append(_renglon_del_informe(siguiente, "RESPONDIDA", dijo))
+                if cierre:
+                    con_evidencia += 1
+                informe.append(_renglon_del_informe(siguiente, "RESPONDIDA", dijo, cierre))
                 decir(f"   {dijo}")
+                decir(
+                    f"   Pantallazo: {cierre.name}"
+                    if cierre
+                    else "   SIN EVIDENCIA: no quedó el pantallazo de cierre"
+                )
                 despues = sum(1 for f in leer_la_tabla(page) if f.llave == siguiente.fila.llave)
                 if despues >= antes:
                     raise SinSiais(
@@ -763,7 +1083,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                         "contesta dos veces."
                     )
             decir("=" * ANCHO)
-            decir(f"  Contestados: {hechos}")
+            decir(f"  Contestados: {hechos} · con pantallazo de cierre: {con_evidencia}")
+            if con_evidencia < hechos:
+                decir(
+                    f"  SIN EVIDENCIA: {hechos - con_evidencia}. Tome el pantallazo de "
+                    "«Reporte Glosas IPS» con --pantallazo reporte (G-30)."
+                )
         except SinSiais as e:
             decir(f"PARÓ: {e}")
             informe.append({"codigo": "", "valor_glosa": "", "estado": "PARÓ", "detalle": str(e)})
@@ -774,6 +1099,29 @@ def main(argv: Optional[list[str]] = None) -> int:
             if pdf:
                 decir(f"  PDF adjunto: {pdf}")
     return 0
+
+
+def _solo_la_evidencia(args: Any, factura: str) -> int:
+    """--pantallazo: un pantallazo de lo que muestra SIAIS, sin tocar nada."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        decir("ERROR: falta playwright en este PC.\n    py -m pip install playwright")
+        return 2
+    from radicador_comun import SesionNoDisponible, conectar_cdp
+
+    with sync_playwright() as pw:
+        try:
+            browser = conectar_cdp(pw, args.cdp)
+        except SesionNoDisponible as e:
+            decir(
+                f"ERROR: no encontré el Chrome del robot en {args.cdp}. Abra "
+                "tools\\ABRIR_CHROME_SIAIS.cmd (sesión normal) y entre a SIAIS. "
+                f"Detalle: {str(e).splitlines()[-1]}"
+            )
+            return 2
+        hechos = solo_el_pantallazo(browser, args.salida, factura, args.pantallazo)
+    return decir_la_evidencia(hechos, factura)
 
 
 if __name__ == "__main__":

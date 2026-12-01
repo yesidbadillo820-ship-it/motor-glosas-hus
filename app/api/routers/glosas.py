@@ -22,6 +22,8 @@ from app.models.schemas import (
     ArchivoDeSaludTotalOut,
     ExcelDeSanitasOut,
     GlosaExpedienteOut,
+    RespuestasGuardadasIn,
+    RespuestasGuardadasOut,
     GlosaHistorialItem,
     PedidoAlRobotOut,
     RobotDeLaVentanaOut,
@@ -1971,6 +1973,46 @@ def guardar_el_escrito_a_mano(
     return {"glosa_id": glosa_id, **guardado}
 
 
+#: El export del trámite de DGH de una factura pesa unos pocos KB; esto es un tope.
+_TOPE_TRAMITE_DGH = 5 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/respuesta-dgh")
+async def traer_la_respuesta_de_dgh(
+    glosa_id: int,
+    tramite: UploadFile = File(...),
+    aplicar: bool = Form(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«📋 Respuesta de DGH» (01-12-2026, Yesid: «colocaque reescribir ditamen con
+    soporte de DGH o algo asi no crees? y quita refinar mejor»).
+
+    Recibe el export del trámite de DGH de la factura y pone el texto de la médica en
+    el escrito de cada renglón (MG-26), como «Corregir a mano». Sin `aplicar` solo
+    dice lo que haría. La lógica vive en `app/services/respuesta_de_dgh.py`."""
+    from app.services import respuesta_de_dgh as _dgh
+
+    contenido = await tramite.read(_TOPE_TRAMITE_DGH + 1)
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío.")
+    if len(contenido) > _TOPE_TRAMITE_DGH:
+        raise HTTPException(413, "El archivo pasa de 5 MB: no parece el trámite de una factura.")
+    try:
+        return _dgh.traer(
+            db,
+            glosa_id,
+            contenido,
+            aplicar=aplicar,
+            quien=current_user.email,
+            rol=current_user.rol,
+        )
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except _dgh.TramiteInvalido as e:
+        raise HTTPException(422, str(e)) from e
+
+
 class ValidarNormasInput(BaseModel):
     texto: str = Field(..., min_length=20, max_length=20000)
 
@@ -2647,6 +2689,20 @@ def glosas_por_factura(
         "glosa_id": glosa_ids[0] if glosa_ids else None,
         "glosas": items,
     }
+
+
+@router.post("/respuestas-guardadas", response_model=RespuestasGuardadasOut)
+def respuestas_guardadas_de_los_conceptos(
+    pedido: RespuestasGuardadasIn,
+    db: Session = Depends(get_db),
+    # El mismo permiso de «/analizar/copiar-al-grupo», el otro paso de «Analizar todos».
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
+    todos» lo trae como está, sin volver a pasarlo por la IA."""
+    from app.services.respuesta_del_concepto import respuestas_guardadas
+
+    return {"respuestas": respuestas_guardadas(db, pedido.conceptos)}
 
 
 @router.get("/facturas-pendientes")
@@ -3900,6 +3956,9 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.services.bandeja_glosas import escrito_de_la_ficha
+
+    escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3917,6 +3976,9 @@ def obtener_glosa(
         else None,
         "dictamen_stale": bool(aviso_stale),
         "dictamen_stale_motivo": aviso_stale,
+        # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
+        "escrito_guardado": escrito if fuente_del_escrito else None,
+        "escrito_fuente": fuente_del_escrito,
         "dias_restantes": glosa.dias_restantes,
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,

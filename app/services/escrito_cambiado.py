@@ -77,6 +77,7 @@ class Revision:
 
 def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
     from app.services import frenos_del_escrito as F
+    from app.services import glosa_service as gs
     from app.services.glosa_service import (
         TITULO_CONTRATO_SIN_FECHA,
         TITULO_ESCRITO_QUE_ACEPTA,
@@ -100,6 +101,8 @@ def _marcas_que_se_vuelven_a_mirar() -> tuple[str, ...]:
         F.MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
         F.MARCA_DESCUENTO_DE_FOMAG,
         F.MARCA_CODIGO_SIN_FUENTE,
+        # 01-12-2026 (HUS0000577048): el escrito que no contesta lo que objeta la entidad.
+        gs.MARCA_NO_CONTESTA,
     )
 
 
@@ -150,10 +153,19 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     # El código sin fuente del escrito de antes se queda: sin el prompt y los soportes
     # que leyó el análisis, no se puede saber si el escrito nuevo lo arregló.
     sin_fuente_de_antes = F.MARCA_CODIGO_SIN_FUENTE in up_anterior
+    # 01-12-2026: lo que objeta la entidad, para volver a mirar si el escrito nuevo lo
+    # contesta. Sin el texto de la glosa no se sabe: el recuadro de antes se queda.
+    no_contestaba = gs.MARCA_NO_CONTESTA.upper() in up_anterior
+    reclamo: dict = {}
+    if no_contestaba:
+        from app.services.lo_que_pide_la_entidad import lo_que_echa_de_menos
+
+        reclamo = lo_que_echa_de_menos(texto_glosa)
     marcas = [
         m
         for m in _marcas_que_se_vuelven_a_mirar()
         if not (m == F.MARCA_CODIGO_SIN_FUENTE and sin_fuente_de_antes)
+        and not (m == gs.MARCA_NO_CONTESTA and not reclamo)
     ]
     dictamen = quitar_recuadros_con_marcas(dictamen or "", marcas).rstrip()
     argumento = argumentacion_html(dictamen) or gs._sin_la_voz_del_motor(dictamen or "")
@@ -260,6 +272,19 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         if siguen:
             recuadros.append(gs.recuadro_documento_no_aportado(siguen))
 
+    # 01-12-2026 (HUS0000577048, PPL): «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ».
+    # La IA contestó otra cosa y el análisis puso el recuadro; después se puso la
+    # respuesta de la médica con «📋 Respuesta de DGH», que sí lo contesta, y el escrito
+    # seguía NO LISTO con el recuadro de antes. Se vuelve a mirar con el escrito nuevo,
+    # con la misma regla del análisis (`lo_que_pide_la_entidad`), solo si el escrito de
+    # antes ya lo tenía: el análisis lo pone solo en una defensa que escribió la IA.
+    if no_contestaba and reclamo:
+        from app.services.lo_que_pide_la_entidad import el_escrito_contesta, por_que_no_contesta
+
+        escrito_nuevo = gs._solo_texto_argumento(dictamen) or ""
+        if not el_escrito_contesta(escrito_nuevo, reclamo):
+            recuadros.append(gs.recuadro_no_contesta(por_que_no_contesta(escrito_nuevo, reclamo)))
+
     if recuadros:
         dictamen = dictamen + "".join(recuadros)
 
@@ -305,6 +330,8 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
     # de las ubicaciones ya se volvió a mirar: no cuenta como «sin revisar».
     up = (dictamen.replace(aviso_de_ubicaciones, "") if aviso_de_ubicaciones else dictamen).upper()
     propias = {m.upper() for m in marcas}
+    if no_contestaba and reclamo and "PIDIÓ: LA ENTIDAD OBJETA ADEMÁS" not in up:
+        propias.add("EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ")
     sin_revisar: list[str] = []
     for marca, motivo in gs._MARCAS_DE_BLOQUEO:
         if (

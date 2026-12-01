@@ -558,6 +558,10 @@ class UsuarioRecord(Base):
     must_change_password = Column(Integer, default=0, nullable=False, server_default="0")
     # Timestamp del último cambio de password (para auditoría)
     password_changed_at = Column(DateTime(timezone=True))
+    # 01-12-2026 (PN-96): cuándo pidió una clave nueva con «¿Olvidó su clave?»
+    # de la entrada. Lo ve administración en Usuarios; se borra al ponerle o
+    # cambiar la clave (app/services/clave_olvidada.py).
+    clave_pedida_en = Column(DateTime(timezone=True), nullable=True)
     # Equipo al que pertenece el usuario (para compartir bandeja entre varios
     # correos del mismo equipo, ej. EQUIPO_ASEGURADORAS con 4 emails). Si
     # está seteado, las vistas "Mis glosas" e "Historial" agrupan por equipo.
