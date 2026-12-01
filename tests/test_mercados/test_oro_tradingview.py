@@ -166,6 +166,8 @@ def test_los_valores_de_fabrica_del_script_y_de_la_replica_son_los_mismos():
     )
     assert valor("htf") == str(p.htf_minutos) and float(valor("adxMinimo")) == p.adx_minimo
     assert valor("horario") == "0800-1200" and p.horario == (480, 720)
+    # El ADX viene apagado desde el 01-12-2026: «quítele el ADX para que entre más».
+    assert valor("usarAdx") == "false" and p.usar_adx is False
     assert int(valor("atrLargo")) == p.atr_largo and float(valor("atrMult")) == p.atr_mult
     assert float(valor("stopMinAtr")) == p.stop_min_atr
     assert (float(valor("r1")), float(valor("r2")), float(valor("r3"))) == p.r

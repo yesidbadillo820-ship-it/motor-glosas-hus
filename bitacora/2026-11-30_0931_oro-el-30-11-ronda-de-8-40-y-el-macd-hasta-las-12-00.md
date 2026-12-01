@@ -173,10 +173,109 @@ coloque trading paper», con una captura, y después mandó el archivo
   señal con su SL y su TP2, el saldo de 100 y el reloj del gráfico (iba en
   UTC+1).
 
+**9. El 01-12 a las 8:06: la estrategia corregida ya corre en TradingView.**
+Yesid mandó una captura, sin texto.
+
+- **El tablero** sale abajo a la derecha y con los números a la colombiana:
+  - 14 operaciones cerradas;
+  - 42,9 % ganadoras;
+  - factor de ganancia de 1,82;
+  - +111,33 USD;
+  - peor caída de 134,85;
+  - saldo de 7.111,33.
+
+  Es la prueba real de la corrección del 30-11: TradingView guardó y corrió
+  `numero()` también en la estrategia.
+- **El Probador, del 22-11 al 1-12,** da lo mismo que el 30-11 a las 10:41: no
+  hubo operaciones nuevas.
+  - Las 14 se reparten en 6 ganadoras y 8 perdedoras.
+  - La expectativa es de 7,95 USD por operación.
+  - La pérdida media es de −0,11 % del precio y el beneficio medio de +0,15 %.
+  - «PyG atípicas» marca 77,00 USD.
+  - «Mayor beneficio» y «Mayor pérdida» tienen candado, por el plan.
+- **Sacado del factor:** la ganancia bruta da unos 247,76 USD y la pérdida bruta
+  136,43. La ganadora promedio deja unos 41 USD y la perdedora promedio quita
+  unos 17, o sea 2,4 veces.
+- **Sigue igual:**
+  - el Probador con 7.000 USD de capital;
+  - la cuenta de práctica con 100.000;
+  - el reloj del gráfico en UTC+1.
+- **Ojo con el número de operaciones:** con 7.000 USD el lote alcanza para
+  cerrar por partes. Así, las 14 operaciones pueden ser menos señales. Se le
+  pidió la Lista de operaciones para contarlas.
+
+**10. ¿Por qué casi no entra? (01-12, 8:40).** Yesid escribió: «deja la cuenta
+con esos 7.000 mejor dime porque nunca hace entradas la idea es que vaya
+haciendo entradas minuto a minuto».
+
+- **El capital** se queda en 7.000 USD (G-65).
+- **La regla revisa cada minuto, pero solo entra si en el mismo minuto se juntan
+  seis cosas:**
+  - el Supertrend da la vuelta;
+  - el precio está del lado de la EMA 200;
+  - la tendencia de 15 minutos va a favor;
+  - el ADX está en 20 o más;
+  - el RSI no está en un extremo;
+  - es entre las 8:00 y las 12:00.
+- **Esta semana**, con las velas de Dukascopy (`calc/diagnostico_entradas.py`):
+  - del 23-11 al 30-11 el Supertrend dio la vuelta 33 veces en el horario, y
+    solo 6 pasaron los filtros;
+  - los frenos fueron la tendencia de 15 minutos en contra (19 veces), el ADX
+    bajo 20 (19) y el precio del otro lado de la EMA 200 (14); una vuelta puede
+    tener varios;
+  - el 30-11 hubo 4 vueltas y ninguna entrada.
+- **Las 6 entradas de la réplica, cerradas por partes, explican las 14
+  operaciones del Probador.**
+  - Salen 8 perdedoras, como en el Probador.
+  - Las ganadoras no cuadran del todo (9 contra 6): las velas de Tickmill no son
+    idénticas, y el simulador de TradingView decide distinto algunas velas.
+- **Hoy:**
+  - a las 8:00 el cierre de Dukascopy quedó 0,10 por debajo de la línea del
+    Supertrend (3.668,04 contra 3.668,14). En el gráfico de Tickmill sí dio la
+    vuelta hacia arriba (se ve en la captura de las 8:06), con el ADX en 15,2;
+  - después el oro cayó de 3.668 a 3.645,71 a las 8:39, pero la tendencia de
+    15 minutos seguía al alza, y el ADX no llegó a 20 hasta las 8:24, cuando el
+    Supertrend ya iba hacia abajo.
+- **En 17 años**, desde 2020, en 1 minuto y con el spread
+  (`calc/variantes_entradas.py`, HistData; R es lo arriesgado):
+
+| Versión | Entradas por día | Días sin entradas | Por operación | Antes del spread | Total |
+|---|---|---|---|---|---|
+| De fábrica | 0,95 | 35,9 % | −0,080 ± 0,057 R | −0,022 R | −118 R |
+| Sin ADX | 2,45 | 5,5 % | −0,063 ± 0,036 R | −0,003 R | −241 R |
+| Sin tendencia de 15 minutos | 1,41 | 23,1 % | −0,098 ± 0,047 R | −0,039 R | −215 R |
+| Sin EMA 200 | 1,08 | 31,2 % | −0,063 ± 0,054 R | −0,005 R | −106 R |
+| Sin ningún filtro | 6,74 | 0,2 % | −0,078 ± 0,021 R | −0,018 R | −812 R |
+| Supertrend 2,0 con los filtros | 2,08 | 11,0 % | −0,073 ± 0,039 R | −0,017 R | −235 R |
+| Supertrend 1,5 sin filtros | 17,51 | 0 % | −0,069 ± 0,013 R | −0,011 R | −1.878 R |
+| Cruce de EMA 9/21 sin filtros | 10,96 | 0,1 % | −0,076 ± 0,016 R | −0,016 R | −1.289 R |
+| Sin filtros y todo el día | unas 41 | — | −0,142 ± 0,009 R | −0,026 R | −9.089 R |
+
+- **Ninguna versión gana después del spread.** Antes del spread todas quedan
+  en cero o un poco abajo: las señales de 1 minuto no adivinan. Más entradas
+  solo multiplican el costo: con 7.000 USD y el 1 %, la de fábrica pierde en
+  promedio unos 5 USD por día y la que no tiene filtros, unos 37.
+
+**11. Sin el ADX (01-12, 8:50).** Yesid pidió: «quítele el ADX para que entre
+más». Mientras se hacía, agregó: «ACA SON PRUEBAS DEJEMOS QUE EL SCRIPT LO HAGA
+EN EL TRADINGVIEW».
+
+- **El cambio:** el ADX viene apagado de fábrica en `oro_pro.pine`,
+  `oro_pro_estrategia.pine` y la réplica. El ajuste explica por qué.
+- **Para tenerlo de inmediato:** se le dijo cómo desmarcarlo en la rueda, sin
+  volver a pegar nada, y se le mandó la estrategia nueva.
+- **Lo que se le dijo antes de que pidiera el cambio:** sin el ADX entra unas
+  2,5 veces más y casi todos los días. Por operación pierde lo mismo
+  (−0,063 ± 0,036 R desde 2020), así que en total pierde más: unos 11 USD por
+  día con 7.000, contra unos 5.
+- **Queda en el registro como G-65**, junto con el capital de 7.000.
+
 #### PENDIENTE
 
-- Que Yesid pegue la estrategia corregida, ponga el capital del Probador en 100
-  USD y diga qué muestra. También, si ve el tablero pequeño abajo a la derecha.
+- Que Yesid pegue la estrategia sin el ADX (o lo desmarque en la rueda) y diga
+  cuántas entradas va haciendo.
+- Si se quiere el número exacto de señales de las 14 operaciones: la Lista de
+  operaciones del Probador.
 - Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
   operaciones.
 
@@ -230,3 +329,13 @@ coloque trading paper», con una captura, y después mandó el archivo
   que va en las 16 del archivo.
 - La guía tiene el apartado «La cuenta de práctica (Paper Trading)» y una nota
   sobre el capital del Probador.
+- 01-12, en `mercados/oro/tradingview/`:
+  - `oro_pro.pine` y `oro_pro_estrategia.pine`: `usarAdx` viene en `false`, con
+    un tooltip que dice por qué;
+  - `replica.py`: `usar_adx = False`;
+  - la prueba de los valores de fábrica ahora revisa que el ADX venga apagado
+    en el script y en la réplica.
+- 01-12: la guía (sección 14) tiene una tabla con y sin el ADX.
+- 01-12, en `docs/DECISIONES_DEL_AUDITOR.md`: G-65.
+- 01-12: los programas del diagnóstico quedaron en la carpeta temporal del chat
+  (`hoy30/calc`): `diagnostico_entradas.py` y `variantes_entradas.py`.
