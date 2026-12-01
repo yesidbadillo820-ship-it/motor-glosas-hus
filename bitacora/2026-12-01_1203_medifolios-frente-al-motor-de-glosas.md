@@ -64,13 +64,47 @@ Radicación $355.490, Cartera $213.294, RIPS $142.196, Auditoría de HC con IA $
 Licencia base: $477.687, con 2 accesos a la vez. Cada acceso adicional: $384.062. Sirven
 si SINAC quisiera vender el motor a otras IPS; esa decisión es de Yesid.
 
+**Avance (01-12, tarde).** El 2 quedó hecho y fusionado ese mismo día (PR #1359). Yesid:
+«sigue con el 3». Antes de construir el reporte de la Circular 030 se leyó el texto
+oficial, y se encontraron tres cosas:
+
+- **La Circular 030 de 2013 está suspendida hasta el 28-02-2027** por la Circular
+  Externa Conjunta 34 del 22-10-2026 (MinSalud y Supersalud, instrucción quinta). Según
+  el normograma de la Supersalud:
+  - no hay mesas de saneamiento de jul-sep ni de oct-dic de 2026;
+  - las IPS no cargan los Anexos 1 y 2 trimestrales de esos dos periodos;
+  - después, los Anexos 1 y 2 de jul-dic 2026 y ene-mar 2027 vencen el 30-04-2027, y las
+    mesas, el 30-05-2027;
+  - el seguimiento a los compromisos de pago ya firmados sigue.
+
+  Fuente: normograma.supersalud.gov.co, `circular_minsaludps_0030_2013` y
+  `circular_minsaludps_0034_2026`.
+- **Lo que reporta una IPS es el Anexo Técnico 2.** El archivo se llama
+  `SAC165FIPSAAAAMMDDNI` más el NIT en 12 posiciones, en `.txt`. Lleva:
+  - un registro de control (tipo 1, 7 campos);
+  - un registro por factura (tipo 2, 21 campos).
+
+  Entre los campos de factura están la fecha de radicación, la de devolución, los pagos
+  aplicados, la glosa aceptada, si la glosa fue respondida, el saldo, el cobro jurídico y
+  su etapa. Se carga por PISIS (SISPRO), firmado digitalmente.
+- **El motor solo tiene el saldo de las facturas glosadas** (columna
+  `facturacartera.saldo` del export de recepción de DGH). Para el Anexo 2 hacen falta
+  todas las facturas pendientes de pago: sale de la cartera de DGH.
+
 #### PENDIENTE
 
-- Que Yesid escoja por cuál de los puntos 2 a 7 se sigue.
+- **El 3 (Circular 030):** antes de construirlo, que Yesid diga:
+  - si hoy el archivo del Anexo 2 lo arma DGH o el área de cartera, y con qué. Si DGH ya
+    lo genera, el motor solo agregaría lo de glosas;
+  - si se hace ya para el cargue del 30-04-2027 o se deja para después;
+  - en caso de hacerlo, que mande una muestra del export de cartera de DGH.
+- El catálogo de normas del motor (`app/services/normativa_completa.py`) da la Circular
+  030 como vigente sin decir que está suspendida hasta el 28-02-2027. Se corrige con el
+  próximo cambio de código.
 
 #### LO QUE SIGUE
 
-- El punto que escoja Yesid.
+- El 3 cuando Yesid conteste, o el 4, 5, 6 o 7 si prefiere otro.
 
 #### CHANGELOG
 
