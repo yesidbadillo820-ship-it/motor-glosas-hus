@@ -173,10 +173,41 @@ coloque trading paper», con una captura, y después mandó el archivo
   señal con su SL y su TP2, el saldo de 100 y el reloj del gráfico (iba en
   UTC+1).
 
+**9. El 01-12 a las 8:06: la estrategia corregida ya corre en TradingView.**
+Yesid mandó una captura, sin texto.
+
+- **El tablero** sale abajo a la derecha y con los números a la colombiana:
+  - 14 operaciones cerradas;
+  - 42,9 % ganadoras;
+  - factor de ganancia de 1,82;
+  - +111,33 USD;
+  - peor caída de 134,85;
+  - saldo de 7.111,33.
+
+  Es la prueba real de la corrección del 30-11: TradingView guardó y corrió
+  `numero()` también en la estrategia.
+- **El Probador, del 22-11 al 1-12,** da lo mismo que el 30-11 a las 10:41: no
+  hubo operaciones nuevas.
+  - Las 14 se reparten en 6 ganadoras y 8 perdedoras.
+  - La expectativa es de 7,95 USD por operación.
+  - La pérdida media es de −0,11 % del precio y el beneficio medio de +0,15 %.
+  - «PyG atípicas» marca 77,00 USD.
+  - «Mayor beneficio» y «Mayor pérdida» tienen candado, por el plan.
+- **Sacado del factor:** la ganancia bruta da unos 247,76 USD y la pérdida bruta
+  136,43. La ganadora promedio deja unos 41 USD y la perdedora promedio quita
+  unos 17, o sea 2,4 veces.
+- **Sigue igual:**
+  - el Probador con 7.000 USD de capital;
+  - la cuenta de práctica con 100.000;
+  - el reloj del gráfico en UTC+1.
+- **Ojo con el número de operaciones:** con 7.000 USD el lote alcanza para
+  cerrar por partes. Así, las 14 operaciones pueden ser menos señales. Se le
+  pidió la Lista de operaciones para contarlas.
+
 #### PENDIENTE
 
-- Que Yesid pegue la estrategia corregida, ponga el capital del Probador en 100
-  USD y diga qué muestra. También, si ve el tablero pequeño abajo a la derecha.
+- Que Yesid ponga el capital del Probador en 100 USD (sigue en 7.000) y mande
+  la Lista de operaciones, para contar cuántas señales son las 14 operaciones.
 - Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
   operaciones.
 
