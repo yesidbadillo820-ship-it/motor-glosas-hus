@@ -62,7 +62,10 @@ se corrió):
   - el cuadre 3 cierra con sus cinco montones;
   - congelada, `sha256sum -c` da OK con el CSV y el JSON.
 - La guardia de «un solo lector de pesos» sigue pasando.
-- La batería completa: CIFRAS_DE_LA_BATERIA.
+- La batería completa (`bash scripts/verificar.sh`, Python 3.11.18), sobre cd9b2c6e (base
+  21252f56), salió VERDE: 35.350 pruebas pasan, 59 saltadas y 0 fallas, más las 347 del
+  juego dorado. Una corrida anterior se dañó porque dos baterías viejas, mal paradas,
+  seguían vivas y se acabó la memoria. Se pararon todas y se volvió a correr sola.
 - No se ha corrido contra la base real (mandamiento 12). Eso se hace en el PC: la base no
   se ve desde la nube.
 
