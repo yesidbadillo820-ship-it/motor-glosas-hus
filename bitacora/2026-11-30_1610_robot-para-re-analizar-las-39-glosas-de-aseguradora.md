@@ -135,14 +135,12 @@ cerca de una hora.
 - Ninguna de las 38 tenía fecha de «Marcar radicada». Hay que confirmar que ninguna se
   contestó ya por fuera del motor con el texto de extemporánea, por ejemplo en el Excel de
   respuesta.
-- Averiguar por qué Mundial sale NO LISTO en 9 de 10. Para eso hay que mirar el texto de
-  una de sus glosas; la más grande es la GL-7063.
-- En el Excel del robot, separar «por qué no está listo» de «antes de radicar, complete»,
-  como lo hace la ficha del motor.
+- Lo de Mundial (9 de 10 NO LISTO) y las columnas del Excel del robot se trabajaron el
+  01-12: `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`.
 
 #### LO QUE SIGUE
 
-- La causa de Mundial, con el texto de la GL-7063.
+- Las glosas de Mundial que quedaron NO LISTO, con lo que dice esa nota del 01-12.
 
 #### CHANGELOG
 
