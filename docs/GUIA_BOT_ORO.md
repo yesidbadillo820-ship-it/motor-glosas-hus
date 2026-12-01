@@ -975,6 +975,33 @@ que va a pasar. En 1 minuto esas velas cubren pocos días, según el plan.
 estrategia, aunque el código dice 100 (en el Probador salía «7K USD»). Se cambia
 en ese botón o en Propiedades → Capital inicial.
 
+**Las alertas de la estrategia** (01-12-2026, «sí, arme las alertas en
+TradingView»):
+
+- **Qué avisan:** cada entrada (precio, SL, TP1, TP2, TP3, lote y lo que
+  arriesga) y cada salida (en qué objetivo o stop, a qué precio y con qué
+  resultado). Van en un solo aviso al cierre de la vela.
+- **Cómo se crean:**
+  1. Clic en Alerta.
+  2. En la condición, «Oro PRO E» → «Solo llamadas a la función alert()».
+  3. Marque «Notificar en la app» y, si quiere, el correo.
+  4. Clic en Crear.
+  El mensaje lo arma el script.
+- **Corren en los servidores de TradingView** aunque el PC esté apagado, y
+  solo suenan con velas nuevas.
+- **Si se cambia el script o sus ajustes,** la alerta se borra y se crea otra
+  vez.
+- **No mandan órdenes.** La orden la pone una persona: desde el gráfico, con la
+  cuenta de Tickmill conectada a TradingView, o en la cuenta de práctica.
+- **Para que opere sola desde TradingView,** hace falta un plan de pago (los
+  webhooks empiezan en Essential) y un servicio intermedio. El robot de
+  MetaTrader 5 de la sección 16 lo hace gratis.
+- **El plan Basic no deja crear alertas técnicas.** El 01-12 TradingView
+  respondió «No se pudo guardar la alerta» y «tiene un límite de 0 alertas
+  técnicas en su plan». Las de una estrategia son técnicas: hace falta
+  Essential (20 alertas) o más. Mientras tanto, los avisos al celular los manda
+  gratis el robot de MetaTrader 5 (sección 16).
+
 ### La cuenta de práctica (Paper Trading)
 
 Yesid la conectó el 30-11-2026 a las 4:43 p. m., con 100.000 USD de práctica.
@@ -1089,6 +1116,22 @@ carpeta de datos):
    el 14-03-2027.
 7. Para la noche, el PC y MetaTrader tienen que quedar prendidos de 19:00 a
    3:00, o el robot tiene que ir en un servidor (VPS).
+
+**Los avisos al celular (gratis).** El robot avisa por la app de MetaTrader 5:
+
+- cada entrada, con el SL y los TP;
+- cada salida, con su resultado;
+- cuando la noche no entra por el spread;
+- cuando llega la pérdida máxima del día.
+
+Para activarlos:
+
+1. Instale en el celular la app MetaTrader 5.
+2. En la app, en Ajustes → Mensajes, anote el **MetaQuotes ID**.
+3. En el MetaTrader 5 del PC, vaya a Herramientas → Opciones → Notificaciones,
+   marque las notificaciones push, escriba el MetaQuotes ID y dé «Prueba».
+4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
+   Se apagan con el ajuste «Avisar al celular».
 
 **Lo que mide la demo:**
 

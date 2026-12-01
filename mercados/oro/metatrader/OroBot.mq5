@@ -105,6 +105,9 @@ input double          ProLoteFijo       = 0.01;        // Lote fijo
 input group "5 · Hora"
 input int HorasServidorSobreNY = 7; // Solo en el Probador: horas del servidor sobre Nueva York (Tickmill: 7)
 
+input group "6 · Avisos al celular (app de MetaTrader 5, gratis)"
+input bool AvisarAlCelular = true; // Avisar al celular cada entrada y salida
+
 #define MAGIA_NOCHE 26120101
 #define MAGIA_PRO   26120110   // un solo objetivo
 #define MAGIA_PRO1  26120111   // la parte del TP1
@@ -123,6 +126,21 @@ datetime g_ultimoSpreadLog = 0;
 datetime g_ultimoIntentoCierre = 0;
 datetime g_ultimaRevisionPerdida = 0;
 string   g_estado          = "";
+bool     g_avisoInicial    = false;
+
+// Aviso al celular por la app de MetaTrader 5 (Herramientas → Opciones → Notificaciones, con el MetaQuotes ID
+// del celular). Es gratis. MetaTrader deja hasta 255 caracteres y no más de 10 avisos por minuto.
+void Avisar(string texto)
+  {
+   Print("OroBot: ", texto);
+   if(!AvisarAlCelular || MQLInfoInteger(MQL_TESTER) || !TerminalInfoInteger(TERMINAL_NOTIFICATIONS_ENABLED))
+      return;
+   string t = "OroBot · " + texto;
+   if(StringLen(t) > 255)
+      t = StringSubstr(t, 0, 255);
+   if(!SendNotification(t))
+      PrintFormat("OroBot: no se pudo mandar el aviso al celular (error %d).", GetLastError());
+  }
 
 //+------------------------------------------------------------------+
 //| La hora de Nueva York                                            |
@@ -405,7 +423,7 @@ void RevisarPerdidaDelDia()
       return;
    GlobalVariableSet(GV("bloqueo"), DiaDeTrading(AhoraNY()));
    Cerrar(true, true, "pérdida máxima del día");
-   PrintFormat("OroBot: el día va en %.2f USD y el límite es %.2f. No abre nada más hasta las 17:00 de Nueva York.", r, -PerdidaMaximaDiaUSD);
+   Avisar(StringFormat("el día va en %.2f USD y el límite es %.2f: cerró lo suyo y no abre nada más hasta las 17:00 de Nueva York.", r, -PerdidaMaximaDiaUSD));
   }
 
 bool PuedeAbrir()
@@ -488,6 +506,7 @@ void GestionarNoche()
         {
          GlobalVariableSet(GV("noche_sin_spread"), dia);
          Registrar("operaciones.csv", ENC_OPER, TextoNY(ny) + ";Noche;no entró;compra;" + N2(NocheLote) + ";;;;" + N2(SpreadUSD()) + ";;spread alto toda la espera;");
+         Avisar(StringFormat("Noche: hoy no entró, el spread estuvo por encima de %.2f toda la espera (va en %.2f).", SpreadMaximoUSD, SpreadUSD()));
         }
       return;
      }
@@ -509,7 +528,7 @@ void GestionarNoche()
    if(trade.Buy(lote, _Symbol, 0, sl, 0, "Noche"))
      {
       GlobalVariableSet(GV("noche_dia"), dia);
-      PrintFormat("OroBot: Noche, compra de %.2f lote a %.2f con spread %.2f.", lote, ask, spread);
+      Avisar(StringFormat("Noche: compra de %.2f lote a %.2f (spread %.2f, stop %.2f). Vende a las %d:00 de Nueva York.", lote, ask, spread, sl, NocheHoraSalida));
      }
    else
       PrintFormat("OroBot: Noche, no se pudo comprar: %u %s", trade.ResultRetcode(), trade.ResultRetcodeDescription());
@@ -758,8 +777,8 @@ void AbrirPro(int lado, double distancia)
       double tp = (ProUnSoloObjetivo == TP_UNICO_1) ? tp1 : ((ProUnSoloObjetivo == TP_UNICO_3) ? tp3 : tp2);
       Abrir(lado, lote, sl, tp, MAGIA_PRO, "Oro PRO");
      }
-   PrintFormat("OroBot: Oro PRO, %s %.2f lote a %.2f · SL %.2f · TP1 %.2f · TP2 %.2f · TP3 %.2f.",
-               lado == 1 ? "compra" : "venta", lote, precio, sl, tp1, tp2, tp3);
+   Avisar(StringFormat("Oro PRO: %s de %.2f lote a %.2f · SL %.2f · TP1 %.2f · TP2 %.2f · TP3 %.2f.",
+                       lado == 1 ? "compra" : "venta", lote, precio, sl, tp1, tp2, tp3));
   }
 
 // Mueve el stop según los objetivos que ya salieron: a la entrada después del TP1 y al TP1 después del TP2.
@@ -982,6 +1001,14 @@ void OnTick()
 
 void OnTimer()
   {
+   if(!g_avisoInicial)
+     {
+      // El primer aviso sirve para comprobar que los avisos al celular llegan.
+      g_avisoInicial = true;
+      bool demo = (AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO);
+      string regla = (Regla == REGLA_NOCHE) ? "Noche" : ((Regla == REGLA_ORO_PRO) ? "Oro PRO" : "las dos reglas");
+      Avisar("listo en la cuenta " + (demo ? "DEMO" : "REAL") + " con " + regla + (g_puedeOperar ? "." : ". NO OPERA: " + g_motivoNoOpera + "."));
+     }
    RegistrarSpread();
    RevisarPerdidaDelDia();
    if(Regla == REGLA_NOCHE || Regla == REGLA_LAS_DOS)
@@ -1029,5 +1056,8 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
              TextoNY(AhoraNY()) + ";" + regla + ";" + queEs + ";" + lado + ";" + N2(HistoryDealGetDouble(trans.deal, DEAL_VOLUME)) + ";" +
              N2(HistoryDealGetDouble(trans.deal, DEAL_PRICE)) + ";" + N2(sl) + ";" + N2(tp) + ";" + N2(SpreadUSD()) + ";" +
              (entrada == DEAL_ENTRY_IN ? "" : N2(resultado)) + ";" + motivo + ";" + IntegerToString((long)trans.position));
+   if(entrada == DEAL_ENTRY_OUT)
+      Avisar(StringFormat("%s: salió %.2f lote en %s a %.2f · resultado %.2f USD.", regla, HistoryDealGetDouble(trans.deal, DEAL_VOLUME), motivo,
+                          HistoryDealGetDouble(trans.deal, DEAL_PRICE), resultado));
   }
 //+------------------------------------------------------------------+
