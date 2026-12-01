@@ -359,13 +359,13 @@ class _Pantalla:
         se_ve=True,
     ):
         self.url, self.falla, self.tomados = url, falla, []
-        self.se_ve, self.filtros = se_ve, []
+        self.se_ve, self.acciones = se_ve, []
 
     def evaluate(self, guion, dato=None):
         if "RegExp" in guion:  # ¿se ve la factura?
             return self.se_ve
-        self.filtros.append(dato)  # filtrar (o quitar el filtro) de las tablas
-        return True
+        self.acciones.append(dato[0])  # lo que el robot le pide a las tablas de SIAIS
+        return [] if dato[0] == "tablas" else True
 
     def bring_to_front(self):
         return None
@@ -431,8 +431,8 @@ class TestLaEvidencia:
         ruta, se_ve = hechos[0]
         assert se_ve and ruta.name.startswith("HUS0000577048_reporte_glosas_")
         assert "SIN_LA_FACTURA" not in ruta.name
-        # La tabla se filtra por la factura para la foto y después queda como estaba.
-        assert siais.filtros == [["HUS577048", False], ["", True]]
+        # La tabla se busca por la factura para la foto, y después queda como estaba.
+        assert siais.acciones[0] == "buscar" and siais.acciones[-1] == "deshacer"
 
     def test_si_no_se_ve_la_factura_el_pantallazo_no_sirve(self, tmp_path, capsys):
         """01-12-2026: el primer pantallazo de «Reporte Glosas IPS» salió con la HUS574847 y
@@ -461,3 +461,69 @@ class TestLaEvidencia:
     def test_la_opcion_para_lo_ya_contestado_existe(self):
         fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
         assert '"--pantallazo"' in fuente and "--pantallazo reporte" in fuente
+
+
+class _Reporte(_Pantalla):
+    """«Reporte Glosas IPS» como lo dejó ver Yesid el 01-12-2026: DataTables de a 10
+    renglones, que pide cada página a su servidor y no atiende el buscador. La factura
+    está en la segunda página de a 100."""
+
+    def __init__(self, en_la_pagina=1, paginas_de_100=3):
+        super().__init__()
+        self.pagina, self.largo = 0, 10
+        self.en_la_pagina, self.paginas_de_100 = en_la_pagina, paginas_de_100
+
+    def evaluate(self, guion, dato=None):
+        if "RegExp" in guion:
+            return self.largo == 100 and self.pagina == self.en_la_pagina
+        accion, valor = dato
+        self.acciones.append(accion)
+        if accion == "tablas":
+            paginas = self.paginas_de_100 if self.largo == 100 else 21
+            return [
+                {
+                    "id": "tableIndexReporte",
+                    "pagina": self.pagina,
+                    "paginas": paginas,
+                    "largo": self.largo,
+                    "ocupada": False,
+                }
+            ]
+        if accion == "largo":
+            self.largo, self.pagina = valor["n"], 0
+        elif accion == "pagina":
+            self.pagina = valor["n"]
+        elif accion == "deshacer":
+            self.largo, self.pagina = 10, 0
+        return True
+
+
+class TestElReporteDeSiais:
+    def test_busca_la_factura_pagina_por_pagina_de_a_100(self):
+        reporte = _Reporte(en_la_pagina=1)
+        assert robot._poner_la_factura_a_la_vista(reporte, "HUS577048", segundos=0)
+        assert "largo" in reporte.acciones and "pagina" in reporte.acciones
+        # Para la foto: las columnas que prueban la respuesta.
+        assert reporte.acciones[-1] == "columnas" or "columnas" in reporte.acciones
+
+    def test_despues_de_la_foto_la_tabla_queda_como_estaba(self, tmp_path):
+        from types import SimpleNamespace
+
+        reporte = _Reporte(en_la_pagina=1)
+        navegador = SimpleNamespace(contexts=[SimpleNamespace(pages=[reporte])])
+        ((ruta, se_ve),) = robot.solo_el_pantallazo(
+            navegador, tmp_path, "HUS0000577048", "reporte", segundos=0
+        )
+        assert se_ve and "SIN_LA_FACTURA" not in ruta.name
+        assert reporte.acciones[-1] == "deshacer" and (reporte.largo, reporte.pagina) == (10, 0)
+
+    def test_si_no_esta_en_ninguna_pagina_no_sirve(self):
+        reporte = _Reporte(en_la_pagina=99)
+        assert not robot._poner_la_factura_a_la_vista(reporte, "HUS577048", segundos=0)
+
+    def test_las_columnas_de_la_evidencia_son_las_del_reporte(self):
+        """Los títulos tal como los trae la página que guardó Yesid el 01-12-2026, en
+        mayúscula: la del documento del paciente no va en la foto."""
+        assert "CÓDIGO DE LA RESPUESTA GLOSA" in robot.COLUMNAS_DE_LA_EVIDENCIA
+        assert "ESTADO" in robot.COLUMNAS_DE_LA_EVIDENCIA
+        assert "NÚMERO DOCUMENTO PACIENTE" not in robot.COLUMNAS_DE_LA_EVIDENCIA
