@@ -509,6 +509,52 @@ def _detectar_separador(primera_linea: str) -> str:
     return "\t"
 
 
+def registros_del_txt(texto: str, sep: str) -> tuple[str, List[str]]:
+    """El encabezado y los registros del TXT, con los registros partidos ya unidos.
+
+    30-11-2026 (notificación «Crt02October2026_1486», HUS566818 y HUS568783). Un
+    registro venía partido en dos renglones: un salto de línea dentro del nombre del
+    servicio («Mycobacterium tuberculosis PRUEBAS DE SENSIBI…»). Los registros
+    terminan en CRLF y el salto de adentro era un LF solo. Leído renglón por renglón,
+    la primera mitad se descartaba por tener pocas columnas y la segunda salía como
+    un registro, con «710900.00» en el radicado, en la factura y en el registro: esa
+    glosa ($ 710.900) se quedaba sin respuesta y el archivo para Salud Total llevaba
+    un renglón que no es de nadie.
+
+    Un renglón con menos columnas de las que tiene el encabezado se une al siguiente
+    (con un espacio), mientras las dos mitades juntas no pasen de esas columnas. Un
+    renglón corto que no se completa sigue solo, y quien lo lee lo reporta como antes.
+    """
+    fisicos = [ln.rstrip("\r") for ln in texto.replace("\r\n", "\n").split("\n")]
+    fisicos = [ln for ln in fisicos if ln.strip()]
+    if not fisicos:
+        return "", []
+    cabecera = fisicos[0]
+    maximo = len(cabecera.split(sep))
+    # Las columnas con nombre: el encabezado de Salud Total termina en el separador.
+    completas = len(cabecera.rstrip().rstrip(sep).split(sep))
+    registros: List[str] = []
+    partido: Optional[str] = None
+    for renglon in fisicos[1:]:
+        n = len(renglon.split(sep))
+        if partido is not None:
+            if len(partido.split(sep)) + n - 1 <= maximo:
+                partido = f"{partido} {renglon}"
+                if len(partido.split(sep)) >= completas:
+                    registros.append(partido)
+                    partido = None
+                continue
+            registros.append(partido)
+            partido = None
+        if n >= completas:
+            registros.append(renglon)
+        else:
+            partido = renglon
+    if partido is not None:
+        registros.append(partido)
+    return cabecera, registros
+
+
 def procesar_glosas_salud_total(
     contenido_txt: str,
     tipo_respuesta: str = "extemporanea",
@@ -520,10 +566,11 @@ def procesar_glosas_salud_total(
 
     # Auto-detectar separador (pipe "|" o tab "\t")
     sep = _detectar_separador(lineas[0])
+    _, registros = registros_del_txt(contenido_txt, sep)
 
     respuestas = []
     errores: list[str] = []
-    for idx, linea in enumerate(lineas[1:], start=2):
+    for idx, linea in enumerate(registros, start=2):
         if not linea.strip():
             continue
         campos = linea.split(sep)
@@ -698,6 +745,10 @@ def leer_notificacion_dict(contenido: bytes) -> tuple[List[Dict[str, Any]], List
         return [], ["El archivo no tiene filas de glosa debajo del encabezado."]
 
     sep = _detectar_separador(lineas[0])
+    # 30-11-2026: los registros partidos por un salto de línea se unen (ver
+    # `registros_del_txt`).
+    primera, registros = registros_del_txt(texto, sep)
+    lineas = [primera, *registros]
     cabecera = [c.strip() for c in lineas[0].split(sep)]
     if not all(c in cabecera for c in CABECERA_ESPERADA):
         return [], [
@@ -738,6 +789,9 @@ def leer_notificacion_dict(contenido: bytes) -> tuple[List[Dict[str, Any]], List
                 "CodMotvGlosaEspc": (f.get("CodMotvGlosaEspc") or "").strip(),
                 "MotvGlosaEspc": (f.get("MotvGlosaEspc") or "").strip(),
                 "DescripcionMotivo": (f.get("DescripcionMotivo") or "").strip(),
+                # 30-11-2026 (PN-90): la observación de la entidad, para buscar el
+                # registro en su grupo de la Bandeja (`salud_total_desde_la_bandeja`).
+                "Observaciones": (f.get("Observaciones") or "").strip(),
             }
         )
     return glosas, avisos

@@ -93,6 +93,10 @@ original del ADRES.
   - el segundo dio **VERDE**, con 32.751 pruebas que pasaron y 167 saltadas, en
     18 minutos.
 
+Entró con el PR #1284, que Yesid fusionó el 25-11 a la 1:02 p. m. El CI de
+GitHub se cayó otra vez sin máquina (`runner_id: 0`); se dejó dicho una vez en
+el PR.
+
 #### PENDIENTE
 
 - **Subir la Lupa del 31142 con el botón** cuando corra el autodespliegue. Hasta

@@ -1138,6 +1138,8 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .cu-estado{display:inline-block;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700}
 .cu-estado.activa{background:var(--sds-success-bg,#ecfdf5);color:var(--sds-success,#047857)}
 .cu-estado.inactiva{background:var(--bg-subtle);color:var(--text3)}
+/* 01-12-2026 (PN-96): la cuenta pidió una clave nueva con «¿Olvidó su clave?». */
+.cu-pide-clave{display:inline-block;margin-left:.35rem;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700;background:var(--sds-warning-bg,#fffbeb);color:var(--sds-warning,#b45309)}
 .cu-fila-inactiva td{color:var(--text3)}
 .cu-debe{display:block;font-size:.68rem;color:#b45309;margin-top:.15rem}
 .cu-velo{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1.2rem}
@@ -6946,7 +6948,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <button class="btn-sm ghost" onclick="copiarDictamenModal()" title="Copia solo el escrito, sin los avisos internos">📋 Copiar</button>
         <button class="btn-sm ghost" onclick="verHistorialVersiones()" title="Historial de versiones del dictamen">📜 Versiones</button>
         <button class="btn-sm ghost" data-solo-coordinacion="1" onclick="guardarComoPlantillaGold()" title="Guardar este escrito como plantilla Gold: la IA lo usará como ejemplo para este código y esta entidad">⭐ Gold</button>
-        <button class="btn-sm ghost" onclick="toggleRefinarPanel()" title="Refinar con IA">🧠 Refinar</button>
+        <button class="btn-sm ghost" onclick="abrirRespuestaDGH(CURRENT_GLOSA_ID,'modal')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>
         <button class="btn-sm ghost" onclick="abrirCorregirAMano(CURRENT_GLOSA_ID,'modal')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ A mano</button>
         <button class="btn-sm ghost" onclick="toggleReanalizarPanel()" title="Re-correr análisis cambiando modo o tono (no duplica la glosa)">🔄 Reanalizar</button>
         <button class="btn-sm ghost" onclick="verMetricasIaGlosa()" title="Ver calls IA atribuidos a esta glosa (solo coordinador/admin)">📊 Métricas IA</button>
@@ -14129,6 +14131,12 @@ function buscarConceptosFactura(numero){
       html += '<button type="button" class="btn-secondary" style="flex:1;font-size:.75rem;" onclick="responderTodosLosConceptos()">⚡ Analizar todos ('+n+')</button>';
       html += '<button type="button" class="btn-secondary" style="font-size:.75rem;" onclick="document.getElementById(\'f-factura-conceptos\').style.display=\'none\'">Ocultar</button>';
       html += '</div>';
+      // 01-12-2026: lo que ya está respondido no se vuelve a analizar.
+      var _conRespuesta = data.glosas.filter(function(g){ return g.dictamen_generado; }).length;
+      if(_conRespuesta){
+        html += '<div class="lote-se-traen" style="margin-top:.35rem;font-size:.7rem;color:var(--text3);">Los ' + _conRespuesta
+          + ' que ya tienen respuesta (✓) se traen como están, sin IA.</div>';
+      }
       caja.innerHTML = html;
       caja.style.display = 'block';
       // Guardar lista para uso en "responder todos"
@@ -14199,9 +14207,20 @@ function _bloqueosEstadoFinal(aud, ap){
   if(aud && typeof aud.puntaje === 'number' && aud.puntaje < 60){
     motivos.push('Calidad del dictamen ' + aud.puntaje + '/100 (zona roja)');
   }
-  if(ap && typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
-    motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
-      + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+  // 30-11-2026 (HUS0000570465, SANITAS). La confianza del piloto automático sale del
+  // historial de la entidad con la causal y de las plantillas, no del escrito: con el
+  // escrito corregido a mano y LISTO, el aviso pedía «corrija o edite» y seguía
+  // bloqueado. El gestor ya lo escribió y los frenos lo pasaron: la confianza no
+  // bloquea (los hallazgos graves y la zona roja, sí).
+  // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
+  // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
+  if(ap && !ap.corregido_a_mano_y_listo){
+    if(ap.estado_autopilot === 'INTERVENIR'){
+      motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
+    } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
+      motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
+        + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+    }
   }
   return motivos;
 }
@@ -14277,7 +14296,7 @@ function _mostrarModalAuditoria(glosaId, factura, aud, bloqueos){
         + '<ul style="margin:.4rem 0 0 1.1rem;padding:0">'
         + bloqueos.map(function(m){ return '<li>' + m + '</li>'; }).join('')
         + '</ul>'
-        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corrija el dictamen (re-analizar o editar) y vuelva a intentar: el botón se habilita solo cuando el control de calidad y la confianza lo permiten.</div>'
+        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corríjalo con «✍ Corregir a mano» y vuelva a intentar: si el escrito corregido pasa los frenos del motor, la confianza ya no bloquea. Volver a analizar no siempre basta, porque esa confianza sale del historial de la entidad con esta causal.</div>'
         + '</div>';
     }
     html += '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">'
@@ -14828,19 +14847,132 @@ function seguirLote(){
   _correrLote(faltan, (window._lote_resultados || []).slice());
 }
 
-function responderTodosLosConceptos(){
+// ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
+// Yesid: «que analizar todos se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA
+// TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A
+// TODOS». Lo que ya tiene su respuesta guardada (la de la médica, la escrita a mano o
+// la de la IA) entra al lote como está, sin IA; se analiza lo que no tiene, y lo que el
+// gestor marcó en la lista con otra acción que la de su respuesta.
+async function _loteRespuestasGuardadas(conceptos){
+  var ids = [];
+  (conceptos || []).forEach(function(g){ if(g.concepto_id != null) ids.push(g.concepto_id); });
+  if(!ids.length) return {};
+  var r = await fetch('/glosas/respuestas-guardadas', {
+    method: 'POST',
+    headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+    body: JSON.stringify({conceptos: ids}),
+  });
+  var d = {};
+  try{ d = await r.json(); }catch(_){ /* sin cuerpo: lo dice el estado */ }
+  if(!r.ok) throw new Error((d && typeof d.detail === 'string' && d.detail) || ('el servidor contestó ' + r.status));
+  var porConcepto = {};
+  ((d && d.respuestas) || []).forEach(function(x){ porConcepto[x.concepto_id] = x; });
+  return porConcepto;
+}
+// Puro: ¿el gestor marcó en la lista otra acción que la de la respuesta guardada?
+function _loteCambioLaAccion(g, x){
+  var clave = _loteClave(g);
+  var marcado = window._concepto_modos && window._concepto_modos[clave];
+  if(!marcado) return false;
+  var ac = Number(x.valor_aceptado) || 0, ob = Number(g.valor_objetado) || 0;
+  var guardado = ac <= 0 ? 'defender' : (ob > 0 && ac >= ob ? 'aceptar_total' : 'aceptar_parcial');
+  if(marcado !== guardado) return true;
+  return marcado === 'aceptar_parcial' && Math.round(paParcialDeLaFila(clave)) !== Math.round(ac);
+}
+// Puro: los que se traen como están y los que se analizan.
+function _lotePartir(conceptos, guardadas){
+  var traer = [], analizar = [];
+  (conceptos || []).forEach(function(g){
+    var x = g.concepto_id != null ? (guardadas || {})[g.concepto_id] : null;
+    if(x && !_loteCambioLaAccion(g, x)) traer.push(g); else analizar.push(g);
+  });
+  return {traer: traer, analizar: analizar};
+}
+function _loteEstadoGuardado(x){
+  if(x.veredicto === 'NO LISTO') return 'no_listo';
+  return (x.faltan || []).length ? 'falta_dato' : 'listo';
+}
+// Puro: la tarjeta del lote de un concepto que se trajo como estaba.
+function _loteItemGuardado(g, x){
+  var bloqueado = x.veredicto === 'NO LISTO';
+  var faltan = (x.faltan || []).filter(function(m){ return m; });
+  var motivos = (x.motivos || []).filter(function(m){ return m; });
+  var nota = '<div class="lote-guardado-nota" style="margin:0 0 .6rem 0;padding:.5rem .75rem;background:var(--bg-subtle,#f1f5f9);border-radius:6px;font-size:.8rem;color:var(--text2,#334155);">'
+    + (x.de_una_persona
+      ? '✍ La respuesta la escribió una persona (la médica, o «Corregir a mano»)'
+      : '🤖 La respuesta es la que escribió la IA antes')
+    + ': se trajo como estaba, sin volver a analizarla.'
+    + (x.calificado_ahora ? ' No tenía veredicto guardado: se calificó ahora, sin IA.' : '')
+    + '</div>';
+  var sello = bloqueado
+    ? '<div class="veredicto-cambio veredicto-cambio-bloqueado"><b>⛔ NO LISTO PARA RADICAR</b>'
+      + (motivos.length ? ': ' + escHtml(motivos.join(' · ')) : '') + '</div>'
+    : (faltan.length
+      ? '<div class="veredicto-cambio veredicto-cambio-falta"><b>✓ Listo — antes de radicar, complete:</b> ' + escHtml(faltan.join('; ')) + '</div>'
+      : '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ LISTO PARA RADICAR</b></div>');
+  return {
+    n: g._lote_n,
+    codigo: (g.codigo_glosa || '—'),
+    cups: (g.cups || ''),
+    valor: (Number(g.valor_objetado) || 0),
+    glosa_id: x.glosa_id,
+    completo: null,
+    bloqueado: bloqueado,
+    faltan: faltan,
+    guardado: true,
+    html: nota + sello + '<div class="lote-guardado-escrito" style="margin-top:.6rem;">' + (x.dictamen_html || '') + '</div>',
+    snap: {
+      codigo_glosa: g.codigo_glosa || '—',
+      valor_objetado: fmtCOP(Number(g.valor_objetado) || 0),
+      dictamen: x.dictamen_html || '',
+      paciente: '',
+      tipo: '',
+      glosa_id: x.glosa_id,
+    },
+    renglones: 1,
+  };
+}
+
+async function responderTodosLosConceptos(){
   var conceptos = window._factura_conceptos || [];
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
     return;
   }
-  var _analisis = _loteAgrupar(conceptos.slice()).length;
-  if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\n'
-    + (_analisis < conceptos.length
-      ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
-        + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
-      : 'El sistema procesará cada uno y generará su dictamen individual.'))) return;
+  // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
+  // la médica por la suya.
+  var guardadas;
+  try{
+    guardadas = await _loteRespuestasGuardadas(conceptos);
+  }catch(e){
+    toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
+      + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
+    return;
+  }
+  // Otro clic mientras se leía: el primero ya arrancó.
+  if(window._lote && window._lote.activo){
+    toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
+    return;
+  }
+  var partes = _lotePartir(conceptos, guardadas);
+  var _analisis = _loteAgrupar(partes.analizar.slice()).length;
+  var aviso = '¿Responder los ' + conceptos.length + ' conceptos de esta factura?\n\n';
+  if(partes.traer.length){
+    aviso += partes.traer.length + ' ya tienen su respuesta guardada (la de la médica, la escrita a mano o la de la IA): '
+      + 'se traen como están, sin volver a analizarlos.\n\n';
+  }
+  if(partes.analizar.length){
+    aviso += 'Se analizan con IA ' + partes.analizar.length + ', en secuencia. '
+      + (_analisis < partes.analizar.length
+        ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
+          + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
+        : 'El sistema procesará cada uno y generará su dictamen individual.');
+  } else {
+    aviso += 'No se analiza ninguno con IA.';
+  }
+  if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
+  if(!confirm(aviso)) return;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -14856,8 +14988,15 @@ function responderTodosLosConceptos(){
     factura: (document.getElementById('f-factura') || {}).value || ''
   };
   window._lote_resultados = [];
+  // Lo que se trae como estaba entra al lote como «la vuelta anterior»: se junta con
+  // lo que se analice, en el orden de la lista, como al «Seguir con los que faltan».
+  var previos = partes.traer.map(function(g){
+    var x = guardadas[g.concepto_id];
+    _loteMarcar(g, g._lote_n, _loteEstadoGuardado(x), 'se trajo como estaba, sin IA');
+    return _loteItemGuardado(g, x);
+  });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(conceptos.slice(), null);
+  _correrLote(partes.analizar, previos);
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -15095,7 +15234,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // respondida, pero confirmando que esos datos se completaron.
     window._faltanDatosLote = [];
     resultadosHtml.forEach(function(r){
-      var f = (r.completo && r.completo.faltan_datos) || [];
+      var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
       if(!r.bloqueado && f.length){
         window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
       }
@@ -15136,6 +15275,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     });
     if(_delLibro){
       out += '<p class="lote-glosa-del-libro" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">📌 Las respuestas quedaron en la <b>glosa #' + parseInt(_delLibro.id, 10) + '</b> de la factura, cada una en su concepto. En la bandeja la factura sale <b>una sola vez</b>, con lo último que se respondió.</p>';
+    }
+    // 01-12-2026: cuántos se trajeron como estaban, sin IA.
+    var _traidos = resultadosHtml.filter(function(r){ return r.guardado; }).length;
+    if(_traidos){
+      out += '<p class="lote-traidos" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">↩ <b>' + _traidos
+        + '</b> ya tenían su respuesta guardada y se trajeron como estaban, sin IA.</p>';
     }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
@@ -15191,15 +15336,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       if(r.glosa_id){
         out += '<div style="padding:.8rem 1rem;background:#f8fafc;border-top:1px solid #e2e8f0;">';
         out += '  <div style="display:flex;align-items:flex-start;gap:.6rem;flex-wrap:wrap;">';
-        out += '    <div style="flex:1;min-width:260px;">';
-        out += '      <label style="font-size:.78rem;color:#334155;font-weight:600;display:block;margin-bottom:.3rem;">🧠 Refinar este concepto con IA</label>';
-        out += '      <textarea id="lote-refinar-msg-'+j+'" placeholder="Ej: Añade cita a la Resolución 2284/2023 y reduce a un párrafo…" style="width:100%;padding:.5rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.8rem;min-height:55px;font-family:inherit;"></textarea>';
-        out += '    </div>';
-        out += '    <div style="display:flex;flex-direction:column;gap:.4rem;">';
-        out += '      <label style="font-size:.72rem;color:#334155;display:flex;align-items:center;gap:.3rem;cursor:pointer;">';
-        out += '        <input type="checkbox" id="lote-refinar-guardar-'+j+'" checked/> Guardar cambios';
-        out += '      </label>';
-        out += '      <button type="button" onclick="aplicarRefinarLote('+r.glosa_id+','+j+')" style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✨ Refinar</button>';
+        out += '    <div style="display:flex;flex-wrap:wrap;gap:.4rem;">';
+        // 01-12-2026: Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi
+        // no crees? y quita refinar mejor». La respuesta de la médica, sin IA (MG-26).
+        out += '      <button type="button" onclick="abrirRespuestaDGH('+r.glosa_id+',\'lote-'+j+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA." style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">📋 Respuesta de DGH</button>';
         out += '      <button type="button" onclick="toggleChatGlosa('+r.glosa_id+',this)" style="padding:.5rem .9rem;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">💬 Conversar</button>';
         // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
         out += '      <button type="button" onclick="abrirCorregirAMano('+r.glosa_id+',\'lote-'+j+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito." style="padding:.5rem .9rem;background:#334155;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✍ Corregir a mano</button>';
@@ -20182,7 +20322,13 @@ async function responderGlosa(id){
     // renderizarlo en result-area en vez de dejar la pantalla en
     // blanco (causa que el gestor crea que no hay respuesta y
     // dispare otro analizar duplicando registros).
-    var _dictTxt = (g.dictamen || '').trim();
+    // 01-12-2026: el mismo escrito que la ficha de la Bandeja. Si la glosa del libro
+    // no tiene uno propio al día, es el de sus conceptos (o su última versión). Antes
+    // salía el letrero de «requiere soportes» con los conceptos ya contestados (Yesid:
+    // «SI YO YA LA TENGO CONTESTADA PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL
+    // CONTENIDO QUE YA TRAE DESDE BANDEJA DE GLOSAS»).
+    var _escritoDeFuera = !!(g.escrito_fuente && String(g.escrito_guardado || '').trim());
+    var _dictTxt = (_escritoDeFuera ? String(g.escrito_guardado) : (g.dictamen || '')).trim();
     var _dictUpper = _dictTxt.toUpperCase().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     var _esPlaceholder = (
       _dictUpper.indexOf('GLOSA IMPORTADA DESDE RECEPCI') !== -1
@@ -20190,7 +20336,8 @@ async function responderGlosa(id){
       || _dictUpper.indexOf('PENDIENTE DE ANALISIS') !== -1
       || _dictUpper.length < 100
     );
-    var _esRequiereSoportes = _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    var _esRequiereSoportes = !_escritoDeFuera && _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    if(_escritoDeFuera) _esPlaceholder = false;
 
     if(_dictTxt && (!_esPlaceholder || _esRequiereSoportes)){
       try{
@@ -20235,12 +20382,14 @@ async function responderGlosa(id){
             + '</div>'
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pídale a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
-            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
+            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirRespuestaDGH(' + g.id + ',\'previo\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>')
+            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA. No con el
+            // escrito de los conceptos: cada uno se corrige en su renglón (01-12-2026).
+            + (_esRequiereSoportes || _escritoDeFuera ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
+            + (_escritoDeFuera ? '<div class="refinar-status" style="margin:0 0 .6rem 0">La glosa no tenía el escrito a la mano: este es el de ' + escHtml(g.escrito_fuente) + ', el mismo de la Bandeja. Cada concepto se corrige en su renglón.</div>' : '')
             + '<div id="dictamen-previo-body" style="background:' + bgBody + ';border:1px solid ' + borderBody + ';border-radius:8px;padding:1.1rem;font-size:.85rem;line-height:1.55;' + (pareceHtml ? '' : 'white-space:pre-wrap;') + 'max-height:60vh;overflow-y:auto;color:var(--text)">'
             + bodyContent
             + '</div>'
@@ -23377,7 +23526,8 @@ function _shareRolesDe(doc){
 }
 
 // De dónde salió la propuesta del contrato (app/services/contratos_share.py,
-// proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
+// proponer): la malla del motor es una foto (hoy, la del 18-11-2026) y no se entera de
+// las renovaciones.
 var SHARE_ORIGEN_TXT = {
   malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
   mas_reciente: 'Ningún archivo trae el número de contrato que tiene la malla del motor: se propone el contrato más reciente por su nombre.',
@@ -26217,7 +26367,7 @@ function renderResult(d, destino){
     + renderAuditorForensePanel(d)
     +'<div class="res-actions">'
     +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
-    +'<button class="btn btn-ghost" onclick="toggleRefinarInline(this)">🧠 Refinar con IA</button>'
+    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirRespuestaDGH('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>' : '')
     // 26-11-2026 (P-256; Yesid: «haga las dos»): el gestor corrige el escrito él
     // mismo, sin IA.
     +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirCorregirAMano('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>' : '')
@@ -26889,6 +27039,7 @@ function _loteDespuesDelCambio(j, d, veredicto){
       if(body){ renderResult(item.completo, body); item.html = body.innerHTML; }
     } else {
       item.html = d.dictamen_html;
+      if(Array.isArray(d.faltan_datos)) item.faltan = d.faltan_datos;
       if(body) body.innerHTML = d.dictamen_html;
     }
   } else if(body){
@@ -26918,7 +27069,7 @@ function _loteVeredictoAlDia(){
   var noListos = lote.filter(function(r){ return r.bloqueado; }).length;
   window._faltanDatosLote = [];
   lote.forEach(function(r){
-    var f = (r.completo && r.completo.faltan_datos) || [];
+    var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
     if(!r.bloqueado && f.length) window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
   });
   var boton = document.getElementById('btn-marcar-respondida');
@@ -26951,6 +27102,128 @@ function _loteVeredictoAlDia(){
 // porque en el lote cada concepto trae una copia), cada concepto del lote, la
 // tarjeta del dictamen ya generado y la ventana de Historial.
 function _amanoCaja(clave){ return document.getElementById('amano-' + clave); }
+
+// ── «📋 Respuesta de DGH» (01-12-2026) ────────────────────────────────────────
+// Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi no crees? y quita
+// refinar mejor». El gestor sube el trámite de DGH de la factura (el Excel que exporta
+// DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA
+// (MG-26, `app/services/respuesta_de_dgh.py`). Primero un ensayo: la caja dice qué
+// pasa con cada renglón, y solo «Guardar» cambia algo.
+var _respuestaDGH = {};
+
+function abrirRespuestaDGH(glosaId, clave){
+  clave = String(clave || '');
+  var caja = _amanoCaja(clave);
+  var det = caja && caja.closest ? caja.closest('details[data-lote-idx]') : null;
+  if(det){ clave = 'lote-' + det.getAttribute('data-lote-idx'); caja = _amanoCaja(clave); }
+  if(!caja || !glosaId){ toast('Respuesta de DGH', 'Abra primero el escrito de la factura.', 'warning'); return; }
+  var entrada = document.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  entrada.addEventListener('change', function(){
+    var archivo = entrada.files && entrada.files[0];
+    if(archivo) _respuestaDGHEnviar(glosaId, clave, archivo, false);
+  });
+  entrada.click();
+}
+
+async function _respuestaDGHEnviar(glosaId, clave, archivo, aplicar){
+  var caja = _amanoCaja(clave);
+  if(!caja) return;
+  _respuestaDGH[clave] = {glosaId: glosaId, archivo: archivo};
+  caja.style.display = 'block';
+  caja.innerHTML = '<div class="refinar-hdr"><b>📋 Respuesta de DGH</b></div>'
+    + '<div class="refinar-status">' + (aplicar ? 'Guardando la respuesta de la médica…' : 'Leyendo el trámite de DGH…') + '</div>';
+  var fd = new FormData();
+  fd.append('tramite', archivo, archivo.name);
+  fd.append('aplicar', aplicar ? 'true' : 'false');
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/respuesta-dgh', {method: 'POST', headers: authH(), body: fd});
+    var d = await r.json();
+    if(!r.ok){
+      caja.innerHTML = '<div class="refinar-hdr"><b>📋 Respuesta de DGH</b></div>'
+        + '<div class="refinar-status err">' + escHtml(_detalleDelError(d, r.status)) + '</div>'
+        + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+      return;
+    }
+    caja.innerHTML = pintarRespuestaDGH(d, clave);
+    if(aplicar) _respuestaDGHAlDia(d, clave, glosaId);
+  }catch(e){
+    caja.innerHTML = '<div class="refinar-status err">Conexión: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function pintarRespuestaDGH(d, clave){
+  var renglones = (d && d.renglones) || [];
+  var html = '<div class="refinar-hdr"><b>📋 Respuesta de DGH · ' + escHtml(d.factura || '') + '</b>'
+    + '<span class="refinar-sub">' + (d.aplicado ? 'Guardado.' : 'Ensayo: todavía no se guardó nada.')
+    + (d.tramites && d.tramites.length ? ' Trámite N.º ' + escHtml(d.tramites.join(', ')) + '.' : '') + '</span></div>';
+  html += '<table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:.4rem 0;">'
+    + '<tr style="text-align:left;color:var(--text3);"><th>Código</th><th>Valor</th><th>Servicio</th><th>Qué pasa</th></tr>';
+  renglones.forEach(function(x){
+    var que = x.que_hace === 'pega' ? (d.aplicado ? 'Quedó con la respuesta de la médica' : 'Se pone la respuesta de la médica')
+      : x.que_hace === 'revisa' ? 'Ya la tenía: se vuelve a revisar'
+      : x.que_hace === 'nada' ? 'Ya la tenía'
+      : 'No se toca: ' + (x.motivo || '');
+    var tras = (x.que_hace === 'pega' || x.que_hace === 'revisa') && x.despues
+      ? ' → <b style="color:' + (x.despues === 'LISTO' ? 'var(--ok,#15803d)' : 'var(--err,#b91c1c)') + '">' + escHtml(x.despues) + '</b>'
+        + (x.despues === 'NO LISTO' && x.motivos_despues && x.motivos_despues.length ? ' (' + escHtml(x.motivos_despues[0]) + ')' : '')
+      : '';
+    html += '<tr style="border-top:1px solid var(--border);vertical-align:top;">'
+      + '<td>' + escHtml(x.codigo) + '</td><td>' + fmtCOP(x.valor_objetado || 0) + '</td>'
+      + '<td>' + escHtml(x.servicio || '') + '</td><td>' + escHtml(que) + tras + '</td></tr>';
+  });
+  html += '</table>';
+  if(d.renglones_sin_tramite > 0){
+    html += '<div class="refinar-status">' + d.renglones_sin_tramite + ' renglón(es) de la factura no vienen en este trámite: quedan con el escrito que tienen.</div>';
+  }
+  if(d.de_otras_facturas && d.de_otras_facturas.length){
+    html += '<div class="refinar-status">El trámite trae también otras facturas, que no se tocaron: ' + escHtml(d.de_otras_facturas.join(', ')) + '.</div>';
+  }
+  html += '<div class="refinar-actions">';
+  if(!d.aplicado && d.se_pegan > 0){
+    html += '<button type="button" class="btn btn-primary btn-sm" onclick="_respuestaDGHGuardar(\'' + clave + '\')">Guardar en ' + d.se_pegan + ' renglón(es)</button>';
+  }
+  html += '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+  return html;
+}
+
+function _respuestaDGHGuardar(clave){
+  var p = _respuestaDGH[clave];
+  if(p) _respuestaDGHEnviar(p.glosaId, clave, p.archivo, true);
+}
+
+// Lo guardado se ve sin recargar: en el lote, cada concepto con su escrito nuevo; en
+// las demás vistas, el escrito de la glosa que está abierta.
+function _respuestaDGHAlDia(d, clave, glosaId){
+  var lote = window._lote_resultados || [];
+  (d.renglones || []).forEach(function(x){
+    if(!x.guardado || !x.glosa_id) return;
+    for(var j = 0; j < lote.length; j++){
+      if(lote[j] && String(lote[j].glosa_id) === String(x.glosa_id)){
+        _loteDespuesDelCambio(j, x.guardado, '<div class="refinar-status ok">Quedó con la respuesta de la médica.</div>' + pintarVeredictoDelCambio(x.guardado));
+      }
+    }
+    if(clave.indexOf('lote-') !== 0 && String(x.glosa_id) === String(glosaId)){
+      var body = clave === 'previo' ? document.getElementById('dictamen-previo-body')
+        : clave === 'modal' ? document.getElementById('modal-body')
+        : document.getElementById('res-dictamen-body');
+      if(body && x.guardado.dictamen_html) body.innerHTML = x.guardado.dictamen_html;
+    }
+  });
+  // Abierta la glosa del libro, su escrito es el de los conceptos: se vuelve a leer.
+  if(d.aplicado && clave === 'previo' && String(d.glosa_del_libro) === String(glosaId)){
+    fetch('/glosas/' + glosaId, {headers: authH()})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(g){
+        var body = document.getElementById('dictamen-previo-body');
+        if(g && body && g.escrito_fuente && g.escrito_guardado) body.innerHTML = g.escrito_guardado;
+      })
+      .catch(function(e){ console.warn('[DGH] no se volvió a leer el escrito de la glosa', e); });
+  }
+  var caja = _amanoCaja(clave);
+  if(caja){ caja.style.display = 'block'; caja.innerHTML = pintarRespuestaDGH(d, clave); }
+}
 
 function _detalleDelError(d, status){
   var det = d && d.detail;
@@ -29595,7 +29868,7 @@ async function objProcesar(){
   if(!ent.files.length || !dgh.files.length){ estado.textContent = 'Faltan los archivos.'; return; }
 
   btn.disabled = true;
-  estado.textContent = 'Cruzando… en archivos grandes puede tardar medio minuto.';
+  estado.textContent = 'Cruzando…';
   caja.innerHTML = '<div class="chart-card" style="padding:1.2rem;text-align:center;color:var(--text3);font-size:.85rem">Armando el archivo…</div>';
   try{
     var fd = new FormData();
@@ -29607,9 +29880,16 @@ async function objProcesar(){
     if(errores) for(var j = 0; j < errores.files.length; j++) fd.append('archivo_errores', errores.files[j]);
     fd.append('entidad', document.getElementById('obj-entidad').value || '');
     fd.append('fecha', document.getElementById('obj-fecha').value || '');
-    var r = await fetch('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd});
-    var d = await r.json();
-    if(!r.ok) throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
+    // 30-11-2026: por detrás, como la mesa de conciliación. Con el lote del
+    // Dispensario del 26-11 el túnel devolvió su página de error y aquí salió
+    // «Unexpected token '<', "<!DOCTYPE "… is not valid JSON». Lo que no es
+    // la respuesta del motor se dice con palabras.
+    var r = await fetchPorDetras('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd},
+      function(segundos, sinRed){ estado.textContent = porDetrasTexto('Cruzando…', segundos, sinRed); });
+    var d = await r.json().catch(function(){ return null; });
+    if(!r.ok || !d) throw new Error((d && d.detail) || (r.ok
+      ? 'la respuesta del motor llegó incompleta: vuelva a pulsar «Armar el archivo»'
+      : _respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
     OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
@@ -32270,6 +32550,12 @@ async function exportarFormatoDGH(){
   if(estado) parts.push('estado=' + encodeURIComponent(estado));
   if(desde) parts.push('desde=' + encodeURIComponent(desde));
   if(hasta) parts.push('hasta=' + encodeURIComponent(hasta));
+  // 01-12-2026 (Yesid: «con la respuesta al día de hoy la IA me saca esto se queda
+  // hay pensando y no saca nada»): sin fechas bajaba todo lo respondido desde
+  // siempre y no alcanzaba a salir. Sin fechas, baja lo que se respondió HOY.
+  var soloHoy = !desde && !hasta;
+  var hoy = hoyBogota();
+  if(soloHoy) parts.push('respondidas_desde=' + hoy, 'respondidas_hasta=' + hoy);
   parts.push('solo_respondidas=true');
   var url = '/exportar/dgh' + (parts.length ? '?' + parts.join('&') : '');
   try{
@@ -32278,7 +32564,18 @@ async function exportarFormatoDGH(){
     if(!r.ok){
       hideLoading();
       var txt = await r.text().catch(function(){ return ''; });
-      toast('Error','No se pudo exportar formato DGH: ' + r.status + ' ' + txt.slice(0,100),'error');
+      var detalle = txt; try{ detalle = JSON.parse(txt).detail || txt; }catch(_e){}
+      toast('Error','No se pudo exportar formato DGH: ' + String(detalle).slice(0,200),'error');
+      return;
+    }
+    var enArchivo = parseInt(r.headers.get('X-Glosas-En-El-Archivo')||'-1',10);
+    if(enArchivo === 0){
+      hideLoading();
+      toast('Sin glosas para el DGH',
+        soloHoy
+          ? 'Hoy (' + fmtDia(hoy) + ') no hay glosas respondidas para el DGH. Para otras fechas, póngalas en «Filtros avanzados» (Desde y Hasta).'
+          : 'Con esos filtros no hay glosas respondidas para el DGH.',
+        'warning',{duracion:12000});
       return;
     }
     var blob = await r.blob();
@@ -32301,7 +32598,25 @@ async function exportarFormatoDGH(){
         (lista ? ': ' + lista + '.' : '.'),
         'warning',{duracion:20000});
     } else {
-      toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
+      toast('✓ Formato DGH listo',
+        (soloHoy ? 'Lo respondido hoy (' + fmtDia(hoy) + ')' : 'Lo de los filtros') +
+        (enArchivo > 0 ? ': ' + enArchivo + (enArchivo === 1 ? ' glosa' : ' glosas') : '') +
+        ', una fila por concepto. ' +
+        (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
+        'success',{duracion:12000});
+    }
+    // 01-12-2026 (el Excel del 01-12): los renglones sin el Oid de DGH van en el
+    // archivo, pero DGH no los puede cargar (CO-26). Se dice de qué facturas.
+    var sinOid = parseInt(r.headers.get('X-Glosas-Sin-Oid')||'0',10)||0;
+    if(sinOid>0){
+      var factsSinOid = [];
+      try { factsSinOid = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Sin-Oid')||'%5B%5D')); } catch(_e){ factsSinOid = []; }
+      var listaSinOid = factsSinOid.slice(0,6).join(', ') + (factsSinOid.length>6 ? ' y ' + (factsSinOid.length-6) + ' más' : '');
+      toast('Ojo: renglones sin el Oid de DGH',
+        (sinOid===1 ? '1 glosa va' : sinOid+' glosas van') + ' con renglones sin el Oid del concepto' +
+        (listaSinOid ? ' (' + listaSinOid + ')' : '') +
+        ': DGH no los puede cargar. Quítelos antes de subirlo. Para el Ing., use «⬇ MASIVO para el Ing.» en «Subir Excel»: ese los deja por fuera.',
+        'warning',{duracion:20000});
     }
   }catch(e){
     hideLoading();
@@ -35318,11 +35633,17 @@ function cuentaFila(u, miRol, miCorreo){
       + escHtml((u.rustdesk_etiqueta || 'Equipo') + ' · número ' + u.rustdesk_id)
       + '" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
   }
+  // 01-12-2026 (PN-96): pidió una clave nueva desde la entrada. Se quita sola
+  // cuando administración le pone una con «Clave» o la persona la cambia.
+  var pide = (activa && u.clave_pedida_en)
+    ? ' <span class="cu-pide-clave" title="La pidió con «¿Olvidó su clave?» de la entrada. Póngale una con «Clave»: al entrar, la página le pide cambiarla.">Pidió clave nueva · '
+      + escHtml(fmtFecha(u.clave_pedida_en)) + '</span>'
+    : '';
   return '<tr class="' + (activa ? '' : 'cu-fila-inactiva') + '">'
     + '<td>' + escHtml(u.nombre || '—') + '</td>'
     + '<td>' + escHtml(u.email || '—') + '</td>'
     + '<td><span class="rol-badge ' + (ROL_COLORS[u.rol] || 'rol-viewer') + '">' + escHtml(nombreDelRol(u.rol)) + '</span></td>'
-    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span></td>'
+    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span>' + pide + '</td>'
     + '<td style="white-space:nowrap">' + remoto + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
 }
 
@@ -35335,7 +35656,10 @@ function cuentasPintar(){
   var casilla = document.getElementById('cu-inactivas-texto');
   if(casilla) casilla.textContent = 'Ver también las inactivas (' + inactivas + ')';
   var cuantas = document.getElementById('cu-cuantas');
-  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas';
+  // PN-96: cuántas cuentas activas pidieron una clave nueva desde la entrada.
+  var piden = CUENTAS.filter(function(u){ return Number(u.activo) === 1 && u.clave_pedida_en; }).length;
+  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas'
+    + (piden ? ' · ' + piden + (piden === 1 ? ' pidió clave nueva' : ' pidieron clave nueva') : '');
   var ver = cuentasFiltradas(CUENTAS, texto, conInactivas);
   if(!ver.length){
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:1.2rem">'
@@ -35637,6 +35961,8 @@ function cambiarPass(id){
       var r = await _cuentaPedir('/usuarios/'+id+'/password', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({nueva_password: clave})});
       if(!r.ok) return r.falla;
       toast('Clave cambiada', (u.nombre || u.email) + ' tendrá que poner una propia al entrar.', 'success');
+      // PN-96: si la había pedido desde la entrada, el pedido quedó atendido.
+      if(u.clave_pedida_en){ u.clave_pedida_en = null; cuentasPintar(); }
     });
 }
 
@@ -39833,6 +40159,21 @@ function paFmtCOP(v){
   return fmtCOP(Number(v));
 }
 
+// Las etiquetas del recuadro «Contrato y tarifa» de la vista previa.
+// 01-12-2026: «Contrato vigente» solo si hay un contrato que rige. Con la vigencia
+// terminada, el recuadro decía «Contrato vigente: CONTRATO CON VIGENCIA TERMINADA:
+// 440-DIGSA/DMBUG-2025 (venció 2026-07-30)» y «Tarifa pactada: TARIFA NO
+// DETERMINADA…» (DISPENSARIO MEDICO, AURORA): se contradecía en la misma fila.
+// Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
+function paEtiquetasDelContrato(c){
+  var sinPacto = /SIN CONTRATO/i.test((c && c.numero) || '');
+  var terminado = !!(c && c.vigencia_terminada);
+  return {
+    contrato: sinPacto || terminado ? 'Contrato' : 'Contrato vigente',
+    tarifa: sinPacto ? 'Tarifa aplicada' : (terminado ? 'Tarifa' : 'Tarifa pactada')
+  };
+}
+
 function paRenderPreview(d){
   const detec = document.getElementById('pa-prev-detec');
   const filas = [];
@@ -39873,11 +40214,10 @@ function paRenderPreview(d){
   // Contrato
   const contratoCard = document.getElementById('pa-prev-contrato-card');
   if(d.contrato && d.contrato.numero){
-    // Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
-    const sinPacto = /SIN CONTRATO/i.test(d.contrato.numero || '');
+    const et = paEtiquetasDelContrato(d.contrato);
     const cFilas = [
-      paPrevRow('Contrato vigente', d.contrato.numero || '—', false),
-      paPrevRow(sinPacto ? 'Tarifa aplicada' : 'Tarifa pactada', d.contrato.tarifa || '—', false),
+      paPrevRow(et.contrato, d.contrato.numero || '—', false),
+      paPrevRow(et.tarifa, d.contrato.tarifa || '—', false),
     ];
     // MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y quién lo
     // confirmó van aquí, en la pantalla del auditor; el papel no los lleva.

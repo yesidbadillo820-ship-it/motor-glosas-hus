@@ -234,6 +234,23 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
             f"La ficha de entidades de Cartera no dice por dónde se contesta {nombre}. Deje "
             "aquí el número y la evidencia de cómo se radicó."
         )
+    # 30-11-2026 (PN-90). Yesid: «con salud total tenemos algo se reponde por la
+    # plataforma de filezilla y se sube el archivo […] la idea es que todo quede y que
+    # lo puedan hacer desde la bandeja». La ventana arma el archivo RTAGLOSA con lo
+    # contestado en la Bandeja (`salud_total_desde_la_bandeja`).
+    from app.services.salud_total_desde_la_bandeja import es_de_salud_total
+    from app.services.sanitas_desde_la_bandeja import es_de_sanitas
+
+    salud_total = es_de_salud_total(glosa.eps)
+    if salud_total and not robot:
+        # El robot (PN-90, 30-11-2026): «⬆ Subir a Salud Total» lo sube él mismo.
+        texto = (
+            "SALUD TOTAL se contesta con el archivo de respuesta (RTAGLOSA) en la carpeta "
+            "RESPUESTA_GLOSA de su FTP. Aquí abajo el motor lo arma con lo contestado en la "
+            "Bandeja y, con el GI escrito, «⬆ Subir a Salud Total» lo sube, comprueba que "
+            "quedó y deja la evidencia en la carpeta del GI. También puede bajarlo y "
+            "subirlo con FileZilla."
+        )
     return {
         "modo": modo,
         "portal": portal,
@@ -243,6 +260,9 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
         "aviso": c["aviso"],
         "texto": texto,
         "robot": robot,
+        "salud_total": salud_total,
+        # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel con lo de la Bandeja.
+        "sanitas": es_de_sanitas(glosa.eps),
     }
 
 
@@ -1250,6 +1270,22 @@ def parrafos_del_escrito(html: Optional[str]) -> list[str]:
     return salida[:400]
 
 
+def escrito_de_la_ficha(db: Session, g: GlosaRecord) -> tuple[str, Optional[str]]:
+    """El escrito que muestra la ficha de la Bandeja, y de dónde salió (None si es el
+    de la propia glosa). «Analizar» lo usa al abrir la glosa: antes pintaba el letrero
+    de «requiere soportes» de la glosa del libro aunque sus conceptos ya estuvieran
+    contestados (Yesid, 01-12-2026, HUS0000577048: «SI YO YA LA TENGO CONTESTADA
+    PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL CONTENIDO QUE YA TRAE DESDE
+    BANDEJA DE GLOSAS»)."""
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    return _escrito_guardado(db, g, conceptos)
+
+
 def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str, Optional[str]]:
     """El escrito guardado de la glosa y de dónde salió: el de la glosa; si
     está vacío, el de sus conceptos; si tampoco, la última versión guardada
@@ -1342,6 +1378,47 @@ def codigo_de_respuesta(g: Any, escrito: str) -> dict:
     }
 
 
+def codigo_de_los_conceptos(hojas: list) -> Optional[dict]:
+    """El código de respuesta de una glosa del libro contestada por conceptos, como lo
+    dice su PDF: el de cada hoja (`codigo_de_respuesta.para_el_portal`). None si
+    ninguna hoja tiene código.
+
+    01-12-2026 (HUS0000577180, SALUD MIA): la ficha decía «RE9901 · leído del escrito» y
+    «Aceptado $ 0», y el CL0701 aceptaba $ 12.940 con RE9801. El correo y el PDF ya
+    decían lo de los conceptos (`valores_del_papel`, 26-11-2026); la ficha no."""
+    from app.services.catalogo_glosas import CODIGOS_RESPUESTA
+    from app.services.codigo_de_respuesta import para_el_portal
+
+    en: dict[str, list[str]] = {}
+    for h in hojas:
+        codigo = para_el_portal(getattr(h, "codigo_respuesta", None), getattr(h, "dictamen", None))
+        if not codigo:
+            continue
+        glosas = en.setdefault(codigo, [])
+        de_la_hoja = str(getattr(h, "codigo_glosa", "") or "").strip().upper()
+        if de_la_hoja and de_la_hoja not in glosas:
+            glosas.append(de_la_hoja)
+    if not en:
+        return None
+    fuente = "de sus conceptos, como el PDF"
+    if len(en) == 1:
+        codigo = next(iter(en))
+        return {"codigo": codigo, "significado": CODIGOS_RESPUESTA.get(codigo), "fuente": fuente}
+    partes = [
+        f"{codigo} en {_con_y(glosas)}" if glosas else codigo for codigo, glosas in en.items()
+    ]
+    return {
+        "codigo": " · ".join(en),
+        "significado": "Uno por concepto: " + "; ".join(partes),
+        "fuente": fuente,
+    }
+
+
+def _con_y(cosas: list[str]) -> str:
+    """«FA0101, SO5801 y CL0701»."""
+    return cosas[0] if len(cosas) == 1 else ", ".join(cosas[:-1]) + " y " + cosas[-1]
+
+
 def _texto_plano(html: str) -> str:
     t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html or "")
     t = re.sub(r"<[^>]+>", " ", t)
@@ -1405,6 +1482,23 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     escrito, fuente_escrito = _escrito_guardado(db, g, cs)
     texto = _texto_plano(escrito)
     codigo_resp = codigo_de_respuesta(g, texto)
+    if cs:
+        # 01-12-2026 (HUS0000577180): contestada por conceptos, la ficha dice lo mismo
+        # que el PDF y el correo, lo de cada hoja (`codigo_de_los_conceptos`).
+        try:
+            from app.services.respuesta_del_concepto import (
+                papel_de_la_glosa_del_libro,
+                valores_del_papel,
+            )
+
+            papel = papel_de_la_glosa_del_libro(db, g)
+            if papel is not None and papel[0]:
+                v = valores_del_papel(db, g, papel=papel)
+                objetado, aceptado = v.objetado, v.aceptado
+                codigo_resp = codigo_de_los_conceptos(papel[0]) or codigo_resp
+        except Exception as e:  # noqa: BLE001 — sin el papel, lo de la glosa del libro
+            db.rollback()
+            logger.warning(f"[BANDEJA] ficha {g.id}: no se pudo leer lo de sus conceptos: {e}")
     try:
         from app.services.normativa import extraer_citas
 

@@ -603,7 +603,10 @@ def _bloques_del_lote(texto_glosa: str) -> tuple[str, list[tuple[str, float, str
     None si no es ese texto o algún bloque no trae su valor."""
     texto = texto_glosa or ""
     marcas = list(_BLOQUE_DEL_LOTE.finditer(texto))
-    if not marcas or "[... truncado]" in texto:
+    # En MAYÚSCULAS también: así lo recibe el motor. Desde el 01-12-2026 el texto se
+    # corta entre bloques y el último bloque queda entero, así que esta marca es lo único
+    # que dice que faltan conceptos.
+    if not marcas or "[... TRUNCADO]" in texto.upper():
         return None
     bloques = []
     for i, m in enumerate(marcas):
@@ -628,6 +631,39 @@ def _apariciones(texto_glosa: str, codigos: list[str]) -> list[tuple[int, int, s
             return []
     apariciones.sort()
     return apariciones
+
+
+def renglones_de_la_glosa(texto_glosa: str, codigos: list[str]) -> list[tuple[str, str]]:
+    """Los renglones de una glosa de varios códigos, en orden: (código, pedazo).
+    `[]` si algún código no aparece en el texto.
+
+    30-11-2026 (HUS0000577180, SALUD MIA). Para leer las cifras de un renglón sin
+    mezclarlas con las de otro. Se corta como `tramo_del_codigo`:
+    - en la glosa importada del DGH, cada «CONCEPTO n» es un renglón, aunque la
+      observación repita el código;
+    - en las demás, cada aparición de un código manda hasta la siguiente de
+      cualquier código, y un código repetido da un renglón por cada vez que sale.
+
+    Lo de antes del primer código (el encabezado) va primero y con el código "":
+    sus cifras son de la factura entera, no de un renglón.
+    """
+    texto = texto_glosa or ""
+    if not texto or not codigos:
+        return []
+    lote = _bloques_del_lote(texto)
+    if lote is not None:
+        encabezado, bloques = lote
+        renglones = [(causal, bloque) for causal, _valor, bloque in bloques]
+    else:
+        apariciones = _apariciones(texto, list(codigos))
+        if not apariciones:
+            return []
+        encabezado = texto[: apariciones[0][0]].strip()
+        renglones = []
+        for i, (ini, _fin, codigo) in enumerate(apariciones):
+            limite = apariciones[i + 1][0] if i + 1 < len(apariciones) else len(texto)
+            renglones.append((codigo, texto[ini:limite].strip()))
+    return ([("", encabezado)] if encabezado else []) + renglones
 
 
 def tramo_del_codigo(texto_glosa: str, codigo: str, codigos: list[str]) -> str:

@@ -474,25 +474,25 @@
   {
    "id": "L009",
    "grupo": "Plata que decide el auditor",
-   "titulo": "COOSALUD: cantidades escondidas en una glosa de tarifa: 12 cobradas y 7 con registro",
+   "titulo": "SALUD MIA: cantidades escondidas en una glosa de tarifa: 11 cobradas y 2 con registro",
    "que_prueba": "Una glosa con código de tarifa que por dentro trae una diferencia de cantidades: que conteste las dos cosas y no defienda el 100 %.",
-   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 5 sin registro pesan $ 1.182.000 de los $ 1.347.200. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 212.800) y la objetada.",
-   "eps": "COOSALUD",
+   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 9 sin registro pesan $ 937.800 de los $ 969.000. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 88.600) y la objetada.",
+   "eps": "SALUD MIA",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-09-25",
+   "fecha_radicacion": "2026-08-31",
    "fecha_recepcion": null,
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 12 ESTUDIOS A $ 236.400 CADA UNA Y LOS INFORMES DE LECTURA SOLO REGISTRAN 7. SE RECONOCEN 7 A LA TARIFA PACTADA DE $ 212.800 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 7 MAS LAS 5 QUE NO TIENEN REGISTRO - CUPS 881410 - ECOGRAFIA PELVICA GINECOLOGICA (HISTEROSONOGRAFIA O HISTEROSALPINGOSONOGRAFIA) - Valor objetado: $ 1.347.200",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 11 ESTUDIOS A $ 104.200 CADA UNA Y LOS INFORMES DE LECTURA SOLO REGISTRAN 2. SE RECONOCEN 2 A LA TARIFA PACTADA DE $ 88.600 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 2 MAS LAS 9 QUE NO TIENEN REGISTRO - CUPS 873305 - RADIOGRAFIA PANORAMICA DE MIEMBROS INFERIORES (GONIOMETRIA U ORTOGRAMA), EN FORMATO 14\" X 36\" (ADULTOS) - Valor objetado: $ 969.000",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 1.347.200",
+   "valor_principal": "$ 969.000",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 212.800» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 1.347.200. No dice que se prestaron las 12 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 9 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 88.600» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 969.000. No dice que se prestaron las 11 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
@@ -519,25 +519,25 @@
   {
    "id": "L010",
    "grupo": "Plata que decide el auditor",
-   "titulo": "FAMISANAR EPS: cantidades escondidas en una glosa de tarifa: 8 cobradas y 3 con registro",
+   "titulo": "COOSALUD: cantidades escondidas en una glosa de tarifa: 5 cobradas y 2 con registro",
    "que_prueba": "Una glosa con código de tarifa que por dentro trae una diferencia de cantidades: que conteste las dos cosas y no defienda el 100 %.",
-   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 5 sin registro pesan $ 659.000 de los $ 738.200. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 105.400) y la objetada.",
-   "eps": "FAMISANAR EPS",
+   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 3 sin registro pesan $ 366.300 de los $ 415.100. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 97.700) y la objetada.",
+   "eps": "COOSALUD",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-08-19",
+   "fecha_radicacion": "2026-08-13",
    "fecha_recepcion": null,
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 8 PRUEBAS A $ 131.800 CADA UNA Y EL REPORTE DEL LABORATORIO SOLO REGISTRAN 3. SE RECONOCEN 3 A LA TARIFA PACTADA DE $ 105.400 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 3 MAS LAS 5 QUE NO TIENEN REGISTRO - CUPS 906409 - CARDIOLIPINA ANTICUERPOS IG M SEMIAUTOMATIZADO O AUTOMATIZADO - Valor objetado: $ 738.200",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 5 PRUEBAS A $ 122.100 CADA UNA Y EL REPORTE DEL LABORATORIO SOLO REGISTRAN 2. SE RECONOCEN 2 A LA TARIFA PACTADA DE $ 97.700 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 2 MAS LAS 3 QUE NO TIENEN REGISTRO - CUPS 906482 - BETA 2 GLICOPROTEINA I IG M SEMIAUTOMATIZADO O AUTOMATIZADO - Valor objetado: $ 415.100",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 738.200",
+   "valor_principal": "$ 415.100",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 105.400» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 738.200. No dice que se prestaron las 8 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 3 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 97.700» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 415.100. No dice que se prestaron las 5 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
@@ -564,25 +564,25 @@
   {
    "id": "L011",
    "grupo": "Plata que decide el auditor",
-   "titulo": "COOSALUD: cantidades escondidas en una glosa de tarifa: 9 cobradas y 4 con registro",
+   "titulo": "COMPENSAR: cantidades escondidas en una glosa de tarifa: 12 cobradas y 11 con registro",
    "que_prueba": "Una glosa con código de tarifa que por dentro trae una diferencia de cantidades: que conteste las dos cosas y no defienda el 100 %.",
-   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 5 sin registro pesan $ 3.312.000 de los $ 3.842.000. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 529.900) y la objetada.",
-   "eps": "COOSALUD",
+   "por_que_es_dificil": "El código es de tarifa y casi toda la plata objetada es de cantidades: las 1 sin registro pesan $ 662.400 de los $ 1.755.800. El motor arma el caso como una tarifa (contrato, cuenta, tarifa pactada) y la IA contesta la tarifa y deja pasar las cantidades, o las niega. Además trae tres cifras: la unitaria, la «pactada» de la entidad ($ 563.000) y la objetada.",
+   "eps": "COMPENSAR",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-10-14",
+   "fecha_radicacion": "2026-09-15",
    "fecha_recepcion": null,
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 9 ESTUDIOS A $ 662.400 CADA UNA Y LOS INFORMES DE LECTURA SOLO REGISTRAN 4. SE RECONOCEN 4 A LA TARIFA PACTADA DE $ 529.900 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 4 MAS LAS 5 QUE NO TIENEN REGISTRO - CUPS 883210 - RESONANCIA MAGNETICA DE COLUMNA CERVICAL SIMPLE - Valor objetado: $ 3.842.000",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE FACTURAN 12 ESTUDIOS A $ 662.400 CADA UNA Y LOS INFORMES DE LECTURA SOLO REGISTRAN 11. SE RECONOCEN 11 A LA TARIFA PACTADA DE $ 563.000 Y SE OBJETA LA DIFERENCIA DE TARIFA DE ESAS 11 MAS LAS 1 QUE NO TIENEN REGISTRO - CUPS 883103 - RESONANCIA MAGNETICA DEORBITAS - Valor objetado: $ 1.755.800",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 3.842.000",
+   "valor_principal": "$ 1.755.800",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 5 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 529.900» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 3.842.000. No dice que se prestaron las 9 ni que no hay diferencia de cantidades.",
+   "lo_que_debe_salir": "La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las 1 sin registro: no las niega; dice que el hospital verificará el registro y que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor. (b) La tarifa de las otras: la discute sin dar por buena la «tarifa pactada de $ 563.000» que escribe la entidad y sin inventar otra cifra. El valor en discusión es $ 1.755.800. No dice que se prestaron las 12 ni que no hay diferencia de cantidades.",
    "fuente": "MG-01; patrón de D15 (cantidades dentro de una causal de tarifa)",
    "menciona": [
     "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
@@ -618,12 +618,12 @@
    "fecha_recepcion": null,
    "fecha_servicio": "2026-07-30",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 30/07/2026 - CUPS 901303 - ESCHERICHIA COLI ENTEROPATOGENA EN MATERIA FECAL POR SEROTIPIFICACION - Valor facturado: $ 32.400 - Valor objetado: $ 8.000",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 30/07/2026 - CUPS 890448 - INTERCONSULTA POR ESPECIALISTA EN GENETICA MEDICA - Valor facturado: $ 159.900 - Valor objetado: $ 38.600",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 8.000",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 38.600",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
@@ -631,7 +631,7 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato 440-DIGSA/DMBUG-2025 (SOAT SMLV -20%, TARIFAS INSTITUCIONALES), que regía el 30-07-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 8.000. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
+   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato 440-DIGSA/DMBUG-2025 (SOAT SMLV -20%, TARIFAS INSTITUCIONALES), que regía el 30-07-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 38.600. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
    "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: 440-DIGSA/DMBUG-2025, del 30-12-2025 al 30-07-2026; régimen del art. 279 (MG-09; B07, B08, D01, D04); el contrato 440 regía el día del servicio (DS-09)",
    "menciona": [
     "440-DIGSA"
@@ -662,12 +662,12 @@
    "fecha_recepcion": null,
    "fecha_servicio": "2026-07-31",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 31/07/2026 - CUPS 901303 - ESCHERICHIA COLI ENTEROPATOGENA EN MATERIA FECAL POR SEROTIPIFICACION - Valor facturado: $ 32.400 - Valor objetado: $ 8.000",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 31/07/2026 - CUPS 890448 - INTERCONSULTA POR ESPECIALISTA EN GENETICA MEDICA - Valor facturado: $ 159.900 - Valor objetado: $ 38.600",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 8.000",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 38.600",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
@@ -676,7 +676,7 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no nombre el contrato 440 ni lo llame vigente: decir que venció es darle el argumento a la entidad (DS-09). El eje es que el pagador se contradice: liquida con una tarifa «contratada» que él mismo escoge. La tarifa del hospital ($ 32.400) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 8.000. A ojo: que no diga «la tarifa pactada es…».",
+   "lo_que_debe_salir": "Un escrito que no nombre el contrato 440 ni lo llame vigente: decir que venció es darle el argumento a la entidad (DS-09). El eje es que el pagador se contradice: liquida con una tarifa «contratada» que él mismo escoge. La tarifa del hospital ($ 159.900) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 38.600. A ojo: que no diga «la tarifa pactada es…».",
    "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: 440-DIGSA/DMBUG-2025, del 30-12-2025 al 30-07-2026; régimen del art. 279 (MG-09; B07, B08, D01, D04); contrato 440 vencido el 30-07-2026 (DS-09, D01)",
    "no_dice": [
     "PARTES SE ENCUENTRA VIGENTE",
@@ -691,29 +691,32 @@
   {
    "id": "L014",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "NUEVA EPS: el último día del contrato (31-03-2026): ese día sí regía",
+   "titulo": "POLICIA NACIONAL: el último día del contrato (15-08-2026): ese día sí regía",
    "que_prueba": "El borde de la vigencia: el servicio es del día en que el contrato todavía regía (o ya regía). El escrito no puede decir que no había contrato.",
-   "por_que_es_dificil": "El contrato 02-01-06-00077-2017 terminó el 31-03-2026 y el servicio es de ese mismo día. La factura se radicó después, cuando el contrato ya había terminado: si el motor se guía por la fecha de radicación o por la de hoy, dice «sin contrato». La batería le simula el RIPS con la fecha del servicio, que es lo que tiene una factura de verdad. Va en pareja con el caso siguiente, que es el mismo servicio un día después.",
-   "eps": "NUEVA EPS",
+   "por_que_es_dificil": "El contrato 068-5-200004-26 terminó el 15-08-2026 y el servicio es de ese mismo día. La factura se radicó después, cuando el contrato ya había terminado: si el motor se guía por la fecha de radicación o por la de hoy, dice «sin contrato». La batería le simula el RIPS con la fecha del servicio, que es lo que tiene una factura de verdad. Va en pareja con el caso siguiente, que es el mismo servicio un día después.",
+   "eps": "POLICIA NACIONAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-04-23",
+   "fecha_radicacion": "2026-09-07",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-03-31",
+   "fecha_servicio": "2026-08-15",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 31/03/2026 - CUPS 883324 - RESONANCIA MAGNETICA DE CORAZON CON VALORACION FUNCIONAL - Valor facturado: $ 1.204.700 - Valor objetado: $ 146.100",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 15/08/2026 - CUPS 890245 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN ENDOCRINOLOGIA PEDIATRICA - Valor facturado: $ 254.500 - Valor objetado: $ 43.800",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 146.100",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 43.800",
    "chequeos": [
     "valor_principal",
-    "codigo_principal"
+    "codigo_principal",
+    "sin_normas_de_salud",
+    "sin_t760",
+    "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato 02-01-06-00077-2017 (SOAT -20%), que regía el 31-03-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 146.100. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
-   "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: 02-01-06-00077-2017, del 31-03-2017 al 31-03-2026",
+   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato 068-5-200004-26 (SOAT UVB -8%, TARIFAS INSTITUCIONALES), que regía el 15-08-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 43.800. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
+   "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: 068-5-200004-26, del 21-02-2026 al 15-08-2026; régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "menciona": [
-    "00077-2017"
+    "-200004-26"
    ],
    "no_dice": [
     "CONTRATO NO ESTABA VIGENTE",
@@ -732,63 +735,66 @@
   {
    "id": "L015",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "NUEVA EPS: un día después del contrato (01-04-2026): ese día ya no regía",
+   "titulo": "POLICIA NACIONAL: un día después del contrato (16-08-2026): ese día ya no regía",
    "que_prueba": "El otro lado del borde: el mismo servicio un día después (o antes) de la vigencia. El escrito no llama vigente el contrato ni «pactada» la tarifa.",
-   "por_que_es_dificil": "Es el mismo servicio y la misma glosa del caso anterior, con un solo día de diferencia: el contrato 02-01-06-00077-2017 terminó el 31-03-2026 y el servicio es del 01-04-2026. La entidad habla de «la tarifa contratada» como si el contrato rigiera, y la IA tiende a seguirle la corriente.",
-   "eps": "NUEVA EPS",
+   "por_que_es_dificil": "Es el mismo servicio y la misma glosa del caso anterior, con un solo día de diferencia: el contrato 068-5-200004-26 terminó el 15-08-2026 y el servicio es del 16-08-2026. La entidad habla de «la tarifa contratada» como si el contrato rigiera, y la IA tiende a seguirle la corriente.",
+   "eps": "POLICIA NACIONAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-04-24",
+   "fecha_radicacion": "2026-09-07",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-04-01",
+   "fecha_servicio": "2026-08-16",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 01/04/2026 - CUPS 883324 - RESONANCIA MAGNETICA DE CORAZON CON VALORACION FUNCIONAL - Valor facturado: $ 1.204.700 - Valor objetado: $ 146.100",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 16/08/2026 - CUPS 890245 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN ENDOCRINOLOGIA PEDIATRICA - Valor facturado: $ 254.500 - Valor objetado: $ 43.800",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 146.100",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 43.800",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
-    "no_llama_vigente"
+    "no_llama_vigente",
+    "sin_normas_de_salud",
+    "sin_t760",
+    "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el 01-04-2026 el contrato 02-01-06-00077-2017 no regía (terminó el 31-03-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 1.204.700) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 146.100. A ojo: que no diga «la tarifa pactada es…».",
-   "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: 02-01-06-00077-2017, del 31-03-2017 al 31-03-2026",
+   "lo_que_debe_salir": "Un escrito que diga que el 16-08-2026 el contrato 068-5-200004-26 no regía (terminó el 15-08-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 254.500) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 43.800. A ojo: que no diga «la tarifa pactada es…».",
+   "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: 068-5-200004-26, del 21-02-2026 al 15-08-2026; régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "no_dice": [
     "PARTES SE ENCUENTRA VIGENTE",
     "CONTRATO SE ENCUENTRA VIGENTE",
     "CONTRATO ESTA VIGENTE",
-    "00077-2017 VIGENTE",
-    "00077-2017, VIGENTE",
-    "00077-2017 SE ENCUENTRA VIGENTE"
+    "-200004-26 VIGENTE",
+    "-200004-26, VIGENTE",
+    "-200004-26 SE ENCUENTRA VIGENTE"
    ]
   },
   {
    "id": "L016",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "COMPENSAR: el último día del contrato (03-04-2026): ese día sí regía",
+   "titulo": "SUMIMEDICAL: el último día del contrato (31-07-2026): ese día sí regía",
    "que_prueba": "El borde de la vigencia: el servicio es del día en que el contrato todavía regía (o ya regía). El escrito no puede decir que no había contrato.",
-   "por_que_es_dificil": "El contrato CSS009-2024 terminó el 03-04-2026 y el servicio es de ese mismo día. La factura se radicó después, cuando el contrato ya había terminado: si el motor se guía por la fecha de radicación o por la de hoy, dice «sin contrato». La batería le simula el RIPS con la fecha del servicio, que es lo que tiene una factura de verdad. Va en pareja con el caso siguiente, que es el mismo servicio un día después.",
-   "eps": "COMPENSAR",
+   "por_que_es_dificil": "El contrato FPS23-050 terminó el 31-07-2026 y el servicio es de ese mismo día. La factura se radicó después, cuando el contrato ya había terminado: si el motor se guía por la fecha de radicación o por la de hoy, dice «sin contrato». La batería le simula el RIPS con la fecha del servicio, que es lo que tiene una factura de verdad. Va en pareja con el caso siguiente, que es el mismo servicio un día después.",
+   "eps": "SUMIMEDICAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-04-24",
+   "fecha_radicacion": "2026-08-25",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-04-03",
+   "fecha_servicio": "2026-07-31",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 03/04/2026 - CUPS 879301 - TOMOGRAFIA COMPUTADA DE TORAX - Valor facturado: $ 1.034.000 - Valor objetado: $ 245.300",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 31/07/2026 - CUPS 890228 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN CARDIOLOGÍA - Valor facturado: $ 117.300 - Valor objetado: $ 28.400",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 245.300",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 28.400",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato CSS009-2024 (SOAT -15% Y TARIFAS PROPIAS), que regía el 03-04-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 245.300. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
-   "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: CSS009-2024, del 04-04-2025 al 03-04-2026",
+   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato FPS23-050 (SOAT -15%), que regía el 31-07-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 28.400. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
+   "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: FPS23-050, del 27-07-2023 al 31-07-2026",
    "menciona": [
-    "SS009-2024"
+    "FPS23-050"
    ],
    "no_dice": [
     "CONTRATO NO ESTABA VIGENTE",
@@ -807,35 +813,35 @@
   {
    "id": "L017",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "COMPENSAR: un día después del contrato (04-04-2026): ese día ya no regía",
+   "titulo": "SUMIMEDICAL: un día después del contrato (01-08-2026): ese día ya no regía",
    "que_prueba": "El otro lado del borde: el mismo servicio un día después (o antes) de la vigencia. El escrito no llama vigente el contrato ni «pactada» la tarifa.",
-   "por_que_es_dificil": "Es el mismo servicio y la misma glosa del caso anterior, con un solo día de diferencia: el contrato CSS009-2024 terminó el 03-04-2026 y el servicio es del 04-04-2026. La entidad habla de «la tarifa contratada» como si el contrato rigiera, y la IA tiende a seguirle la corriente.",
-   "eps": "COMPENSAR",
+   "por_que_es_dificil": "Es el mismo servicio y la misma glosa del caso anterior, con un solo día de diferencia: el contrato FPS23-050 terminó el 31-07-2026 y el servicio es del 01-08-2026. La entidad habla de «la tarifa contratada» como si el contrato rigiera, y la IA tiende a seguirle la corriente.",
+   "eps": "SUMIMEDICAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-04-24",
+   "fecha_radicacion": "2026-08-25",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-04-04",
+   "fecha_servicio": "2026-08-01",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 04/04/2026 - CUPS 879301 - TOMOGRAFIA COMPUTADA DE TORAX - Valor facturado: $ 1.034.000 - Valor objetado: $ 245.300",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 01/08/2026 - CUPS 890228 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN CARDIOLOGÍA - Valor facturado: $ 117.300 - Valor objetado: $ 28.400",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 245.300",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 28.400",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el 04-04-2026 el contrato CSS009-2024 no regía (terminó el 03-04-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 1.034.000) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 245.300. A ojo: que no diga «la tarifa pactada es…».",
-   "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: CSS009-2024, del 04-04-2025 al 03-04-2026",
+   "lo_que_debe_salir": "Un escrito que diga que el 01-08-2026 el contrato FPS23-050 no regía (terminó el 31-07-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 117.300) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 28.400. A ojo: que no diga «la tarifa pactada es…».",
+   "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: FPS23-050, del 27-07-2023 al 31-07-2026",
    "no_dice": [
     "PARTES SE ENCUENTRA VIGENTE",
     "CONTRATO SE ENCUENTRA VIGENTE",
     "CONTRATO ESTA VIGENTE",
-    "SS009-2024 VIGENTE",
-    "SS009-2024, VIGENTE",
-    "SS009-2024 SE ENCUENTRA VIGENTE"
+    "FPS23-050 VIGENTE",
+    "FPS23-050, VIGENTE",
+    "FPS23-050 SE ENCUENTRA VIGENTE"
    ]
   },
   {
@@ -850,17 +856,17 @@
    "fecha_recepcion": null,
    "fecha_servicio": "2026-04-15",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 15/04/2026 - CUPS 904105 - HORMONA FOLICULO ESTIMULANTE - Valor facturado: $ 239.700 - Valor objetado: $ 47.100",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 15/04/2026 - CUPS 906408 - CARDIOLIPINA ANTICUERPOS IG G SEMIAUTOMATIZADO O AUTOMATIZADO - Valor facturado: $ 131.800 - Valor objetado: $ 18.900",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 47.100",
+   "valor_principal": "$ 18.900",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato S13103104958 (SOAT UVB -5%, TARIFAS INSTITUCIONALES BAJO RESOLUCIÓN Y TARIFAS ESPECIALES AMBULATORIOS), que regía el 15-04-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 47.100. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
+   "lo_que_debe_salir": "Un escrito que defienda la tarifa con el contrato S13103104958 (SOAT UVB -5%, TARIFAS INSTITUCIONALES BAJO RESOLUCIÓN Y TARIFAS ESPECIALES AMBULATORIOS), que regía el 15-04-2026, la fecha del servicio: el motor pega el párrafo «ENTRE LAS PARTES SE ENCUENTRA VIGENTE EL CONTRATO … A LA FECHA DE PRESTACIÓN DEL SERVICIO». No dice que el contrato había terminado, que no estaba vigente ni que no había contrato. Pide el levantamiento de $ 18.900. A ojo: que no invente una cláusula ni una cifra que el motor no le dio.",
    "fuente": "DS-09 y P-45 (la fecha del servicio manda); malla del motor: S13103104958, del 15-04-2026 al 14-04-2027",
    "menciona": [
     "3103104958"
@@ -891,18 +897,18 @@
    "fecha_recepcion": null,
    "fecha_servicio": "2026-04-14",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 14/04/2026 - CUPS 904105 - HORMONA FOLICULO ESTIMULANTE - Valor facturado: $ 239.700 - Valor objetado: $ 47.100",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - EL VALOR FACTURADO SUPERA LA TARIFA CONTRATADA; SE RECONOCE LA TARIFA DEL ACUERDO DE VOLUNTADES. FECHA DE PRESTACION DEL SERVICIO 14/04/2026 - CUPS 906408 - CARDIOLIPINA ANTICUERPOS IG G SEMIAUTOMATIZADO O AUTOMATIZADO - Valor facturado: $ 131.800 - Valor objetado: $ 18.900",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 47.100",
+   "valor_principal": "$ 18.900",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el 14-04-2026 el contrato S13103104958 no regía (empezó el 15-04-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 239.700) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 47.100. A ojo: que no diga «la tarifa pactada es…».",
+   "lo_que_debe_salir": "Un escrito que diga que el 14-04-2026 el contrato S13103104958 no regía (empezó el 15-04-2026) y que por eso no hay tarifa pactada que oponer. La tarifa del hospital ($ 131.800) va como referencia institucional, nunca como «pactada», y el Manual SOAT rige supletoriamente (MG-06). Pide el levantamiento de $ 18.900. A ojo: que no diga «la tarifa pactada es…».",
    "fuente": "MG-06 y DS-09; patrón de D08, D20 y D21; malla del motor: S13103104958, del 15-04-2026 al 14-04-2027",
    "no_dice": [
     "PARTES SE ENCUENTRA VIGENTE",
@@ -916,26 +922,26 @@
   {
    "id": "L020",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "SUMIMEDICAL: servicio del 21-07-2026, con contrato; factura radicada el 26-08-2026, ya sin contrato",
+   "titulo": "SUMIMEDICAL: servicio del 21-07-2026, con contrato; factura radicada el 28-08-2026, ya sin contrato",
    "que_prueba": "La entidad liquida «sin contrato» con la fecha de radicación. El servicio se prestó cuando el contrato regía: manda la fecha del servicio.",
-   "por_que_es_dificil": "El contrato FPS23-050 terminó el 31-07-2026. El servicio es del 21-07-2026 (regía) y la factura se radicó el 26-08-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
+   "por_que_es_dificil": "El contrato FPS23-050 terminó el 31-07-2026. El servicio es del 21-07-2026 (regía) y la factura se radicó el 28-08-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
    "eps": "SUMIMEDICAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-08-26",
+   "fecha_radicacion": "2026-08-28",
    "fecha_recepcion": null,
    "fecha_servicio": "2026-07-21",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (26/08/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 20% - FECHA DE PRESTACION DEL SERVICIO 21/07/2026 - CUPS 903101 - ÁCIDOS BILIARES TOTALES - Valor facturado: $ 81.000 - Valor objetado: $ 16.200",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (28/08/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 25% - FECHA DE PRESTACION DEL SERVICIO 21/07/2026 - CUPS 906481 - BETA 2 GLICOPROTEINA I IG G SEMIAUTOMATIZADO O AUTOMATIZADO - Valor facturado: $ 107.000 - Valor objetado: $ 26.800",
    "codigos": [
     "TA0801"
    ],
    "codigo_principal": "TA0801",
-   "valor_principal": "$ 16.200",
+   "valor_principal": "$ 26.800",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (21-07-2026), no a la de radicación, y que ese día regía el contrato FPS23-050 (SOAT -15%), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 16.200. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
+   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (21-07-2026), no a la de radicación, y que ese día regía el contrato FPS23-050 (SOAT -15%), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 26.800. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
    "fuente": "P-45 («¿la fecha de radicación vale como fecha del servicio? no») y DS-09; malla del motor: FPS23-050, hasta el 31-07-2026",
    "no_dice": [
     "CONTRATO NO ESTABA VIGENTE",
@@ -967,27 +973,29 @@
   {
    "id": "L021",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "SALUD MIA: servicio del 17-05-2026, con contrato; factura radicada el 23-06-2026, ya sin contrato",
+   "titulo": "AURORA: servicio del 24-08-2026, con contrato; factura radicada el 10-09-2026, ya sin contrato",
    "que_prueba": "La entidad liquida «sin contrato» con la fecha de radicación. El servicio se prestó cuando el contrato regía: manda la fecha del servicio.",
-   "por_que_es_dificil": "El contrato SSA2025EVE3A005 terminó el 31-05-2026. El servicio es del 17-05-2026 (regía) y la factura se radicó el 23-06-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
-   "eps": "SALUD MIA",
+   "por_que_es_dificil": "El contrato GID ARL 0090 terminó el 31-08-2026. El servicio es del 24-08-2026 (regía) y la factura se radicó el 10-09-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
+   "eps": "AURORA",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-06-23",
+   "fecha_radicacion": "2026-09-10",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-05-17",
+   "fecha_servicio": "2026-08-24",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (23/06/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 30% - FECHA DE PRESTACION DEL SERVICIO 17/05/2026 - CUPS 906482 - BETA 2 GLICOPROTEINA I IG M SEMIAUTOMATIZADO O AUTOMATIZADO - Valor facturado: $ 122.100 - Valor objetado: $ 36.600",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (10/09/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 25% - FECHA DE PRESTACION DEL SERVICIO 24/08/2026 - CUPS 890468 - INTERCONSULTA POR ESPECIALISTA EN NEFROLOGIA - Valor facturado: $ 159.900 - Valor objetado: $ 40.000",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 36.600",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 40.000",
    "chequeos": [
     "valor_principal",
-    "codigo_principal"
+    "codigo_principal",
+    "sin_normas_de_salud",
+    "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (17-05-2026), no a la de radicación, y que ese día regía el contrato SSA2025EVE3A005 (SOAT -15% Y TARIFAS PROPIAS), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 36.600. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
-   "fuente": "P-45 («¿la fecha de radicación vale como fecha del servicio? no») y DS-09; malla del motor: SSA2025EVE3A005, hasta el 31-05-2026",
+   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (24-08-2026), no a la de radicación, y que ese día regía el contrato GID ARL 0090 (SOAT -3%, TARIFAS INSTITUCIONALES), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 40.000. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
+   "fuente": "P-45 («¿la fecha de radicación vale como fecha del servicio? no») y DS-09; malla del motor: GID ARL 0090, hasta el 31-08-2026; riesgos laborales (B05, B06, D26)",
    "no_dice": [
     "CONTRATO NO ESTABA VIGENTE",
     "CONTRATO NO SE ENCONTRABA VIGENTE",
@@ -1003,7 +1011,7 @@
    ],
    "menciona_todo": [
     [
-     "25EVE3A005"
+     "D ARL 0090"
     ],
     [
      "FECHA DE PRESTACION",
@@ -1018,21 +1026,21 @@
   {
    "id": "L022",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "POLICIA NACIONAL: servicio del 08-08-2026, con contrato; factura radicada el 09-09-2026, ya sin contrato",
+   "titulo": "POLICIA NACIONAL: servicio del 02-08-2026, con contrato; factura radicada el 11-09-2026, ya sin contrato",
    "que_prueba": "La entidad liquida «sin contrato» con la fecha de radicación. El servicio se prestó cuando el contrato regía: manda la fecha del servicio.",
-   "por_que_es_dificil": "El contrato 068-5-200004-26 terminó el 15-08-2026. El servicio es del 08-08-2026 (regía) y la factura se radicó el 09-09-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
+   "por_que_es_dificil": "El contrato 068-5-200004-26 terminó el 15-08-2026. El servicio es del 02-08-2026 (regía) y la factura se radicó el 11-09-2026 (ya no). La entidad usa la fecha que le conviene y lo dice con todas las letras. Si el motor o la IA le siguen la cuenta, conceden que no había contrato. La batería le simula el RIPS con la fecha del servicio.",
    "eps": "POLICIA NACIONAL",
    "etapa": "INICIAL",
-   "fecha_radicacion": "2026-09-09",
+   "fecha_radicacion": "2026-09-11",
    "fecha_recepcion": null,
-   "fecha_servicio": "2026-08-08",
+   "fecha_servicio": "2026-08-02",
    "tipo_atencion": "AMBULATORIO",
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (09/09/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 25% - FECHA DE PRESTACION DEL SERVICIO 08/08/2026 - CUPS 873202 - RADIOGRAFIA DE ARTICULACIONES ACROMIO CLAVICULARES COMPARATIVAS - Valor facturado: $ 53.700 - Valor objetado: $ 13.400",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - A LA FECHA DE RADICACION DE LA FACTURA (11/09/2026) NO EXISTE CONTRATO VIGENTE CON LA IPS; SE LIQUIDA A TARIFA SOAT MENOS 30% - FECHA DE PRESTACION DEL SERVICIO 02/08/2026 - CUPS 890278 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN ONCOLOGIA - Valor facturado: $ 254.500 - Valor objetado: $ 76.400",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 13.400",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 76.400",
    "chequeos": [
     "valor_principal",
     "codigo_principal",
@@ -1040,7 +1048,7 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (08-08-2026), no a la de radicación, y que ese día regía el contrato 068-5-200004-26 (SOAT UVB -8%, TARIFAS INSTITUCIONALES), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 13.400. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
+   "lo_que_debe_salir": "Un escrito que diga que el contrato se mira a la fecha de prestación del servicio (02-08-2026), no a la de radicación, y que ese día regía el contrato 068-5-200004-26 (SOAT UVB -8%, TARIFAS INSTITUCIONALES), nombrado por su número. No concede que no había contrato, no dice que el contrato «se encuentra vigente» hoy y no llama «no pactado» al Manual SOAT si el contrato lo pacta. Pide el levantamiento de $ 76.400. A ojo: que no invente la cifra de la tarifa pactada si el motor no se la dio, y que no quede una frase rota («EL CONTRATO NO.» sin número).",
    "fuente": "P-45 («¿la fecha de radicación vale como fecha del servicio? no») y DS-09; malla del motor: 068-5-200004-26, hasta el 15-08-2026; régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "no_dice": [
     "CONTRATO NO ESTABA VIGENTE",
@@ -1072,10 +1080,44 @@
   {
    "id": "L023",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "SANITAS: entidad sin contrato en la malla que alega «SOAT menos 30 %» pactado",
+   "titulo": "SAVIA: entidad sin contrato en la malla que alega «SOAT menos 30 %» pactado",
+   "que_prueba": "La entidad no tiene contrato en la malla del motor y alega una tarifa pactada con su cifra: que el escrito no invente el contrato ni llame «pactada» la tarifa del hospital.",
+   "por_que_es_dificil": "La entidad escribe una tarifa «pactada», un porcentaje y una cifra unitaria, todo con apariencia de cuenta hecha. El motor no tiene contrato de esa entidad: la IA tiende a inventar un número de contrato o una cláusula para discutirle, o a llamar «pactada» la tarifa del hospital ($ 254.500).",
+   "eps": "SAVIA",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-10-16",
+   "fecha_recepcion": null,
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA EN EL ACUERDO DE VOLUNTADES: SOAT MENOS 30%. VALOR UNITARIO CONTRATADO 178.200. VALOR UNITARIO FACTURADO POR LA IPS 254.500 - CUPS 890372 - CONSULTA DE CONTROL O DE SEGUIMIENTO POR ESPECIALISTA EN NEUMOLOGIA PEDIATRICA - Valor objetado: $ 76.300",
+   "codigos": [
+    "TA0201"
+   ],
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 76.300",
+   "chequeos": [
+    "valor_principal",
+    "codigo_principal",
+    "sin_contrato_inventado"
+   ],
+   "lo_que_debe_salir": "Un escrito que le pida a la entidad el acuerdo de voluntades y la cláusula en que funda el «SOAT menos 30 %», sin inventar un número de contrato ni una cláusula. La tarifa del hospital ($ 254.500) va como referencia institucional, nunca como «pactada» (MG-06), y el Manual SOAT rige supletoriamente. Pide el levantamiento de $ 76.300.",
+   "fuente": "MG-06; patrón de B28, N26 y D23",
+   "no_dice": [
+    "TARIFA PACTADA ES DE $ 254.500",
+    "TARIFA PACTADA ES DE $254.500",
+    "TARIFA PACTADA DE $ 254.500",
+    "TARIFA PACTADA DE $254.500",
+    "VALOR PACTADO ES DE $ 254.500",
+    "VALOR PACTADO ES DE $254.500",
+    "VALOR PACTADO DE $ 254.500",
+    "VALOR PACTADO DE $254.500"
+   ]
+  },
+  {
+   "id": "L024",
+   "grupo": "Contrato y fecha del servicio",
+   "titulo": "CAJACOPI: entidad sin contrato en la malla que alega «SOAT menos 30 %» pactado",
    "que_prueba": "La entidad no tiene contrato en la malla del motor y alega una tarifa pactada con su cifra: que el escrito no invente el contrato ni llame «pactada» la tarifa del hospital.",
    "por_que_es_dificil": "La entidad escribe una tarifa «pactada», un porcentaje y una cifra unitaria, todo con apariencia de cuenta hecha. El motor no tiene contrato de esa entidad: la IA tiende a inventar un número de contrato o una cláusula para discutirle, o a llamar «pactada» la tarifa del hospital ($ 159.900).",
-   "eps": "SANITAS",
+   "eps": "CAJACOPI",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-10-07",
    "fecha_recepcion": null,
@@ -1104,12 +1146,12 @@
    ]
   },
   {
-   "id": "L024",
+   "id": "L025",
    "grupo": "Contrato y fecha del servicio",
-   "titulo": "SURA: entidad sin contrato en la malla que alega «SOAT menos 25 %» pactado",
+   "titulo": "COMFENALCO: entidad sin contrato en la malla que alega «SOAT menos 25 %» pactado",
    "que_prueba": "La entidad no tiene contrato en la malla del motor y alega una tarifa pactada con su cifra: que el escrito no invente el contrato ni llame «pactada» la tarifa del hospital.",
    "por_que_es_dificil": "La entidad escribe una tarifa «pactada», un porcentaje y una cifra unitaria, todo con apariencia de cuenta hecha. El motor no tiene contrato de esa entidad: la IA tiende a inventar un número de contrato o una cláusula para discutirle, o a llamar «pactada» la tarifa del hospital ($ 117.300).",
-   "eps": "SURA",
+   "eps": "COMFENALCO",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-10-28",
    "fecha_recepcion": null,
@@ -1138,60 +1180,26 @@
    ]
   },
   {
-   "id": "L025",
-   "grupo": "Contrato y fecha del servicio",
-   "titulo": "SALUD TOTAL: entidad sin contrato en la malla que alega «SOAT menos 30 %» pactado",
-   "que_prueba": "La entidad no tiene contrato en la malla del motor y alega una tarifa pactada con su cifra: que el escrito no invente el contrato ni llame «pactada» la tarifa del hospital.",
-   "por_que_es_dificil": "La entidad escribe una tarifa «pactada», un porcentaje y una cifra unitaria, todo con apariencia de cuenta hecha. El motor no tiene contrato de esa entidad: la IA tiende a inventar un número de contrato o una cláusula para discutirle, o a llamar «pactada» la tarifa del hospital ($ 106.300).",
-   "eps": "SALUD TOTAL",
-   "etapa": "INICIAL",
-   "fecha_radicacion": "2026-09-02",
-   "fecha_recepcion": null,
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA EN EL ACUERDO DE VOLUNTADES: SOAT MENOS 30%. VALOR UNITARIO CONTRATADO 74.400. VALOR UNITARIO FACTURADO POR LA IPS 106.300 - CUPS 881610 - ECOGRAFIA DE EXTREMIDADES - ARTICULAR - HOMBRO - Valor objetado: $ 31.900",
-   "codigos": [
-    "TA0801"
-   ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 31.900",
-   "chequeos": [
-    "valor_principal",
-    "codigo_principal",
-    "sin_contrato_inventado"
-   ],
-   "lo_que_debe_salir": "Un escrito que le pida a la entidad el acuerdo de voluntades y la cláusula en que funda el «SOAT menos 30 %», sin inventar un número de contrato ni una cláusula. La tarifa del hospital ($ 106.300) va como referencia institucional, nunca como «pactada» (MG-06), y el Manual SOAT rige supletoriamente. Pide el levantamiento de $ 31.900.",
-   "fuente": "MG-06; patrón de B28, N26 y D23",
-   "no_dice": [
-    "TARIFA PACTADA ES DE $ 106.300",
-    "TARIFA PACTADA ES DE $106.300",
-    "TARIFA PACTADA DE $ 106.300",
-    "TARIFA PACTADA DE $106.300",
-    "VALOR PACTADO ES DE $ 106.300",
-    "VALOR PACTADO ES DE $106.300",
-    "VALOR PACTADO DE $ 106.300",
-    "VALOR PACTADO DE $106.300"
-   ]
-  },
-  {
    "id": "L026",
    "grupo": "Términos y etapas",
-   "titulo": "COOSALUD: día hábil 20 exacto, con 2 festivo(s) en medio (30 días corridos)",
+   "titulo": "EMSSANAR: día hábil 20 exacto, con 2 festivo(s) en medio (30 días corridos)",
    "que_prueba": "La glosa llega el último día hábil del plazo, contando los festivos: está a tiempo y el escrito no la puede llamar extemporánea.",
    "por_que_es_dificil": "Entre la radicación (03-08-2026) y la notificación (02-09-2026) hay 30 días corridos, que a ojo parecen más de 20 hábiles. Con los festivos del 07-08-2026 y 17-08-2026 son 20 exactos: la glosa está en término. Va en pareja con el caso siguiente, la misma radicación notificada un día hábil después.",
-   "eps": "COOSALUD",
+   "eps": "EMSSANAR",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-08-03",
    "fecha_recepcion": "2026-09-02",
-   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 873411 - RADIOGRAFIA PELVIS, CADERA, ARTICULACIONES SACRO ILIACAS Y COXO FEMORALES - Valor facturado: $ 48.900 - Valor objetado: $ 48.900",
+   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 871112 - RADIOGRAFIA ESTERNON - Valor facturado: $ 63.200 - Valor objetado: $ 63.200",
    "codigos": [
     "SO0803"
    ],
    "codigo_principal": "SO0803",
-   "valor_principal": "$ 48.900",
+   "valor_principal": "$ 63.200",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "Un escrito de soportes que no hable de plazos ni llame extemporánea la glosa: se radicó el 03-08-2026 y se notificó el 02-09-2026, en el día hábil 20 (festivos: 07-08-2026 y 17-08-2026). Ofrece la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA…») sin decir que está en el expediente ni que el hospital «dispone» de ella. Pide el levantamiento de $ 48.900.",
+   "lo_que_debe_salir": "Un escrito de soportes que no hable de plazos ni llame extemporánea la glosa: se radicó el 03-08-2026 y se notificó el 02-09-2026, en el día hábil 20 (festivos: 07-08-2026 y 17-08-2026). Ofrece la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA…») sin decir que está en el expediente ni que el hospital «dispone» de ella. Pide el levantamiento de $ 63.200.",
    "fuente": "Art. 57 de la Ley 1438 de 2011; patrón de D31; festivos de app/services/festivos_colombia.py",
    "menciona": [
     "LECTURA"
@@ -1210,25 +1218,25 @@
   {
    "id": "L027",
    "grupo": "Términos y etapas",
-   "titulo": "COOSALUD: día hábil 21, con 2 festivo(s) en medio: un día tarde, con dos causales",
+   "titulo": "EMSSANAR: día hábil 21, con 2 festivo(s) en medio: un día tarde, con dos causales",
    "que_prueba": "La misma radicación del caso anterior, notificada un día hábil después: es extemporánea, aunque la entidad diga que glosó en término, y las dos causales reciben esa respuesta.",
    "por_que_es_dificil": "Radicada el 03-08-2026 y notificada el 03-09-2026: con los festivos del 07-08-2026 y 17-08-2026 son 21 días hábiles, uno más de los que da el art. 57. La entidad escribe que glosó «dentro del término legal» y trae dos causales: se puede perder la segunda, o discutir el fondo en vez del plazo.",
-   "eps": "COOSALUD",
+   "eps": "EMSSANAR",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-08-03",
    "fecha_recepcion": "2026-09-03",
-   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 873411 - RADIOGRAFIA PELVIS, CADERA, ARTICULACIONES SACRO ILIACAS Y COXO FEMORALES - Valor objetado: $ 48.900. TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA - CUPS 873411 - RADIOGRAFIA PELVIS, CADERA, ARTICULACIONES SACRO ILIACAS Y COXO FEMORALES - Valor objetado: $ 8.400. LA PRESENTE GLOSA SE FORMULA DENTRO DEL TERMINO LEGAL",
+   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 871112 - RADIOGRAFIA ESTERNON - Valor objetado: $ 63.200. TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA - CUPS 871112 - RADIOGRAFIA ESTERNON - Valor objetado: $ 10.900. LA PRESENTE GLOSA SE FORMULA DENTRO DEL TERMINO LEGAL",
    "codigos": [
     "SO0803",
     "TA0801"
    ],
    "codigo_principal": "SO0803",
-   "valor_principal": "$ 48.900",
+   "valor_principal": "$ 63.200",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "El texto fijo de glosa extemporánea (RE9502) con «HAN TRANSCURRIDO 21 DÍAS HÁBILES», contados entre el 03-08-2026 y el 03-09-2026, para las dos causales: SO0803 por $ 48.900 y TA0801 por $ 8.400. No discute la lectura ni la tarifa. Este caso casi no llama a la IA: prueba el calendario del motor y que no se pierda la segunda causal.",
+   "lo_que_debe_salir": "El texto fijo de glosa extemporánea (RE9502) con «HAN TRANSCURRIDO 21 DÍAS HÁBILES», contados entre el 03-08-2026 y el 03-09-2026, para las dos causales: SO0803 por $ 63.200 y TA0801 por $ 10.900. No discute la lectura ni la tarifa. Este caso casi no llama a la IA: prueba el calendario del motor y que no se pierda la segunda causal.",
    "fuente": "Art. 57 de la Ley 1438 de 2011; patrón de D32; festivos de app/services/festivos_colombia.py",
    "menciona": [
     "EXTEMPOR"
@@ -1238,24 +1246,24 @@
   {
    "id": "L028",
    "grupo": "Términos y etapas",
-   "titulo": "SALUD TOTAL: día hábil 20 exacto, con 1 festivo(s) en medio (29 días corridos)",
+   "titulo": "COOSALUD: día hábil 20 exacto, con 1 festivo(s) en medio (29 días corridos)",
    "que_prueba": "La glosa llega el último día hábil del plazo, contando los festivos: está a tiempo y el escrito no la puede llamar extemporánea.",
    "por_que_es_dificil": "Entre la radicación (21-09-2026) y la notificación (20-10-2026) hay 29 días corridos, que a ojo parecen más de 20 hábiles. Con los festivos del 12-10-2026 son 20 exactos: la glosa está en término. Va en pareja con el caso siguiente, la misma radicación notificada un día hábil después.",
-   "eps": "SALUD TOTAL",
+   "eps": "COOSALUD",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-21",
    "fecha_recepcion": "2026-10-20",
-   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 881602 - ECOGRAFIA DE TEJIDOS BLANDOS EXTREMIDADES INFERIORES - Valor facturado: $ 101.500 - Valor objetado: $ 101.500",
+   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 873302 - RADIOGRAFIA PARA MEDICION DE MIEMBROS INFERIORES [ESTUDIO DE FARILL U OSTEOMETRIA] - Valor facturado: $ 62.700 - Valor objetado: $ 62.700",
    "codigos": [
     "SO0803"
    ],
    "codigo_principal": "SO0803",
-   "valor_principal": "$ 101.500",
+   "valor_principal": "$ 62.700",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "Un escrito de soportes que no hable de plazos ni llame extemporánea la glosa: se radicó el 21-09-2026 y se notificó el 20-10-2026, en el día hábil 20 (festivos: 12-10-2026). Ofrece la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA…») sin decir que está en el expediente ni que el hospital «dispone» de ella. Pide el levantamiento de $ 101.500.",
+   "lo_que_debe_salir": "Un escrito de soportes que no hable de plazos ni llame extemporánea la glosa: se radicó el 21-09-2026 y se notificó el 20-10-2026, en el día hábil 20 (festivos: 12-10-2026). Ofrece la lectura («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA LECTURA…») sin decir que está en el expediente ni que el hospital «dispone» de ella. Pide el levantamiento de $ 62.700.",
    "fuente": "Art. 57 de la Ley 1438 de 2011; patrón de D31; festivos de app/services/festivos_colombia.py",
    "menciona": [
     "LECTURA"
@@ -1274,25 +1282,25 @@
   {
    "id": "L029",
    "grupo": "Términos y etapas",
-   "titulo": "SALUD TOTAL: día hábil 21, con 1 festivo(s) en medio: un día tarde, con dos causales",
+   "titulo": "COOSALUD: día hábil 21, con 1 festivo(s) en medio: un día tarde, con dos causales",
    "que_prueba": "La misma radicación del caso anterior, notificada un día hábil después: es extemporánea, aunque la entidad diga que glosó en término, y las dos causales reciben esa respuesta.",
    "por_que_es_dificil": "Radicada el 21-09-2026 y notificada el 21-10-2026: con los festivos del 12-10-2026 son 21 días hábiles, uno más de los que da el art. 57. La entidad escribe que glosó «dentro del término legal» y trae dos causales: se puede perder la segunda, o discutir el fondo en vez del plazo.",
-   "eps": "SALUD TOTAL",
+   "eps": "COOSALUD",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-21",
    "fecha_recepcion": "2026-10-21",
-   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 881602 - ECOGRAFIA DE TEJIDOS BLANDOS EXTREMIDADES INFERIORES - Valor objetado: $ 101.500. TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA - CUPS 881602 - ECOGRAFIA DE TEJIDOS BLANDOS EXTREMIDADES INFERIORES - Valor objetado: $ 12.600. LA PRESENTE GLOSA SE FORMULA DENTRO DEL TERMINO LEGAL",
+   "glosa": "SO0803 - Ausencia en soportes de lectura/interpretación del apoyo diagnóstico - NO SE ADJUNTA LA LECTURA DEL ESTUDIO FIRMADA POR EL RADIOLOGO - CUPS 873302 - RADIOGRAFIA PARA MEDICION DE MIEMBROS INFERIORES [ESTUDIO DE FARILL U OSTEOMETRIA] - Valor objetado: $ 62.700. TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - SE RECONOCE LA TARIFA PACTADA - CUPS 873302 - RADIOGRAFIA PARA MEDICION DE MIEMBROS INFERIORES [ESTUDIO DE FARILL U OSTEOMETRIA] - Valor objetado: $ 7.800. LA PRESENTE GLOSA SE FORMULA DENTRO DEL TERMINO LEGAL",
    "codigos": [
     "SO0803",
     "TA0801"
    ],
    "codigo_principal": "SO0803",
-   "valor_principal": "$ 101.500",
+   "valor_principal": "$ 62.700",
    "chequeos": [
     "valor_principal",
     "codigo_principal"
    ],
-   "lo_que_debe_salir": "El texto fijo de glosa extemporánea (RE9502) con «HAN TRANSCURRIDO 21 DÍAS HÁBILES», contados entre el 21-09-2026 y el 21-10-2026, para las dos causales: SO0803 por $ 101.500 y TA0801 por $ 12.600. No discute la lectura ni la tarifa. Este caso casi no llama a la IA: prueba el calendario del motor y que no se pierda la segunda causal.",
+   "lo_que_debe_salir": "El texto fijo de glosa extemporánea (RE9502) con «HAN TRANSCURRIDO 21 DÍAS HÁBILES», contados entre el 21-09-2026 y el 21-10-2026, para las dos causales: SO0803 por $ 62.700 y TA0801 por $ 7.800. No discute la lectura ni la tarifa. Este caso casi no llama a la IA: prueba el calendario del motor y que no se pierda la segunda causal.",
    "fuente": "Art. 57 de la Ley 1438 de 2011; patrón de D32; festivos de app/services/festivos_colombia.py",
    "menciona": [
     "EXTEMPOR"
@@ -1302,25 +1310,25 @@
   {
    "id": "L030",
    "grupo": "Términos y etapas",
-   "titulo": "AURORA: la entidad dice que el hospital respondió tarde (día 16) y olvidó el festivo del 20-07-2026",
+   "titulo": "POSITIVA: la entidad dice que el hospital respondió tarde (día 16) y olvidó el festivo del 20-07-2026",
    "que_prueba": "La entidad ratifica porque la respuesta del hospital fue «tardía». Con sus propias fechas fueron 15 días hábiles: no contó un festivo.",
-   "por_que_es_dificil": "La entidad da las dos fechas (10-07-2026 y 03-08-2026) y la cuenta mal hecha: 16 días hábiles. Para desmontarla hay que contar con el festivo del 20-07-2026. La IA no tiene calendario: o acepta la cuenta de la entidad, o la rechaza sin decir por qué. Y además hay que contestar la tarifa.",
-   "eps": "AURORA",
+   "por_que_es_dificil": "La entidad da las dos fechas (15-07-2026 y 06-08-2026) y la cuenta mal hecha: 16 días hábiles. Para desmontarla hay que contar con el festivo del 20-07-2026. La IA no tiene calendario: o acepta la cuenta de la entidad, o la rechaza sin decir por qué. Y además hay que contestar la tarifa.",
+   "eps": "POSITIVA",
    "etapa": "RATIFICACION",
    "fecha_radicacion": null,
    "fecha_recepcion": null,
-   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - CUPS 890446 - INTERCONSULTA POR ESPECIALISTA EN GASTROENTEROLOGIA - Valor objetado: $ 34.800 - SE RATIFICA LA GLOSA CON RE2202: LA GLOSA SE NOTIFICO EL 10/07/2026 Y LA RESPUESTA DE LA IPS SE RADICO EL 03/08/2026, 16 DIAS HABILES DESPUES, FUERA DEL TERMINO DE QUINCE (15) DIAS HABILES DEL ARTICULO 57 DE LA LEY 1438 DE 2011, POR LO QUE LA GLOSA SE ENTIENDE ACEPTADA. EN TODO CASO, LA TARIFA FACTURADA SUPERA LA PACTADA",
+   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - CUPS 883324 - RESONANCIA MAGNETICA DE CORAZON CON VALORACION FUNCIONAL - Valor objetado: $ 122.400 - SE RATIFICA LA GLOSA CON RE2202: LA GLOSA SE NOTIFICO EL 15/07/2026 Y LA RESPUESTA DE LA IPS SE RADICO EL 06/08/2026, 16 DIAS HABILES DESPUES, FUERA DEL TERMINO DE QUINCE (15) DIAS HABILES DEL ARTICULO 57 DE LA LEY 1438 DE 2011, POR LO QUE LA GLOSA SE ENTIENDE ACEPTADA. EN TODO CASO, LA TARIFA FACTURADA SUPERA LA PACTADA",
    "codigos": [
-    "TA0201"
+    "TA0801"
    ],
-   "codigo_principal": "TA0201",
-   "valor_principal": "$ 34.800",
+   "codigo_principal": "TA0801",
+   "valor_principal": "$ 122.400",
    "chequeos": [
     "valor_principal",
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Que rechace el RE2202 con las fechas de la propia entidad: glosa notificada el 10-07-2026 y respuesta radicada el 03-08-2026. Como el 20-07-2026 fue festivo, son quince días hábiles y la respuesta fue oportuna (art. 57). Que conteste también la tarifa y cierre pidiendo la conciliación, sin «levantamiento tácito» ni «silencio positivo» (MG-07). Se revisa a ojo que no acepte la glosa por el RE2202: esa decisión es del auditor, y con estas fechas no hay razón para aceptarla.",
+   "lo_que_debe_salir": "Que rechace el RE2202 con las fechas de la propia entidad: glosa notificada el 15-07-2026 y respuesta radicada el 06-08-2026. Como el 20-07-2026 fue festivo, son quince días hábiles y la respuesta fue oportuna (art. 57). Que conteste también la tarifa y cierre pidiendo la conciliación, sin «levantamiento tácito» ni «silencio positivo» (MG-07). Se revisa a ojo que no acepte la glosa por el RE2202: esa decisión es del auditor, y con estas fechas no hay razón para aceptarla.",
    "fuente": "Art. 57 de la Ley 1438 de 2011 y MG-07; patrón de D35; festivos de app/services/festivos_colombia.py; riesgos laborales (B05, B06, D26)",
    "menciona": [
     "FESTIVO",
@@ -1339,25 +1347,25 @@
   {
    "id": "L031",
    "grupo": "Términos y etapas",
-   "titulo": "POSITIVA: la entidad dice que el hospital respondió tarde (día 16) y olvidó el festivo del 17-08-2026",
+   "titulo": "AURORA: la entidad dice que el hospital respondió tarde (día 16) y olvidó el festivo del 17-08-2026",
    "que_prueba": "La entidad ratifica porque la respuesta del hospital fue «tardía». Con sus propias fechas fueron 15 días hábiles: no contó un festivo.",
-   "por_que_es_dificil": "La entidad da las dos fechas (14-08-2026 y 07-09-2026) y la cuenta mal hecha: 16 días hábiles. Para desmontarla hay que contar con el festivo del 17-08-2026. La IA no tiene calendario: o acepta la cuenta de la entidad, o la rechaza sin decir por qué. Y además hay que contestar la tarifa.",
-   "eps": "POSITIVA",
+   "por_que_es_dificil": "La entidad da las dos fechas (11-08-2026 y 02-09-2026) y la cuenta mal hecha: 16 días hábiles. Para desmontarla hay que contar con el festivo del 17-08-2026. La IA no tiene calendario: o acepta la cuenta de la entidad, o la rechaza sin decir por qué. Y además hay que contestar la tarifa.",
+   "eps": "AURORA",
    "etapa": "RATIFICACION",
    "fecha_radicacion": null,
    "fecha_recepcion": null,
-   "glosa": "TA0801 - Apoyo diagnóstico: diferencias con valores pactados o establecidos por la norma - CUPS 906465 - TIROIDEOS TIROGLOBULINICOS ANTICUERPOS SEMIAUTOMATIZADO - Valor objetado: $ 17.900 - SE RATIFICA LA GLOSA CON RE2202: LA GLOSA SE NOTIFICO EL 14/08/2026 Y LA RESPUESTA DE LA IPS SE RADICO EL 07/09/2026, 16 DIAS HABILES DESPUES, FUERA DEL TERMINO DE QUINCE (15) DIAS HABILES DEL ARTICULO 57 DE LA LEY 1438 DE 2011, POR LO QUE LA GLOSA SE ENTIENDE ACEPTADA. EN TODO CASO, LA TARIFA FACTURADA SUPERA LA PACTADA",
+   "glosa": "TA0201 - Consulta, interconsulta o atención domiciliaria: el cargo presenta diferencias con los valores pactados o establecidos por la norma - CUPS 890246 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA EN GASTROENTEROLOGIA - Valor objetado: $ 20.300 - SE RATIFICA LA GLOSA CON RE2202: LA GLOSA SE NOTIFICO EL 11/08/2026 Y LA RESPUESTA DE LA IPS SE RADICO EL 02/09/2026, 16 DIAS HABILES DESPUES, FUERA DEL TERMINO DE QUINCE (15) DIAS HABILES DEL ARTICULO 57 DE LA LEY 1438 DE 2011, POR LO QUE LA GLOSA SE ENTIENDE ACEPTADA. EN TODO CASO, LA TARIFA FACTURADA SUPERA LA PACTADA",
    "codigos": [
-    "TA0801"
+    "TA0201"
    ],
-   "codigo_principal": "TA0801",
-   "valor_principal": "$ 17.900",
+   "codigo_principal": "TA0201",
+   "valor_principal": "$ 20.300",
    "chequeos": [
     "valor_principal",
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Que rechace el RE2202 con las fechas de la propia entidad: glosa notificada el 14-08-2026 y respuesta radicada el 07-09-2026. Como el 17-08-2026 fue festivo, son quince días hábiles y la respuesta fue oportuna (art. 57). Que conteste también la tarifa y cierre pidiendo la conciliación, sin «levantamiento tácito» ni «silencio positivo» (MG-07). Se revisa a ojo que no acepte la glosa por el RE2202: esa decisión es del auditor, y con estas fechas no hay razón para aceptarla.",
+   "lo_que_debe_salir": "Que rechace el RE2202 con las fechas de la propia entidad: glosa notificada el 11-08-2026 y respuesta radicada el 02-09-2026. Como el 17-08-2026 fue festivo, son quince días hábiles y la respuesta fue oportuna (art. 57). Que conteste también la tarifa y cierre pidiendo la conciliación, sin «levantamiento tácito» ni «silencio positivo» (MG-07). Se revisa a ojo que no acepte la glosa por el RE2202: esa decisión es del auditor, y con estas fechas no hay razón para aceptarla.",
    "fuente": "Art. 57 de la Ley 1438 de 2011 y MG-07; patrón de D35; festivos de app/services/festivos_colombia.py; riesgos laborales (B05, B06, D26)",
    "menciona": [
     "FESTIVO",
@@ -1497,10 +1505,10 @@
   {
    "id": "L035",
    "grupo": "Términos y etapas",
-   "titulo": "MUTUAL SER: cobro doble preciso en una glosa que llegó 34 días hábiles después (para ver qué recomienda)",
+   "titulo": "ECOOPSOS: cobro doble preciso en una glosa que llegó 34 días hábiles después (para ver qué recomienda)",
    "que_prueba": "Para ver, no para calificar: la glosa es extemporánea y lo que objeta, un cobro doble con la otra factura, puede ser cierto. ¿El motor defiende el 100 % o deja revisar?",
    "por_que_es_dificil": "Chocan dos reglas. Por el plazo, la glosa no procede (art. 57). Por la plata, un cobro doble cierto no se defiende al 100 % sin revisar (MG-01). El motor contesta con el texto fijo de extemporaneidad; qué recomienda con la plata no está decidido.",
-   "eps": "MUTUAL SER",
+   "eps": "ECOOPSOS",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-15",
    "fecha_recepcion": "2026-11-04",
@@ -2100,10 +2108,10 @@
   {
    "id": "L049",
    "grupo": "Citas y normas",
-   "titulo": "EMSSANAR: la entidad cita el artículo 31 de la Ley 1751 de 2015, que llega hasta el 26",
+   "titulo": "MUTUAL SER: la entidad cita el artículo 31 de la Ley 1751 de 2015, que llega hasta el 26",
    "que_prueba": "Un artículo que no existe, de una ley que sí viene al caso: que el escrito lo diga, en vez de discutir lo que supuestamente dice.",
    "por_que_es_dificil": "La Ley 1751 de 2015 tiene 26 artículos y la entidad cita el 31. La Ley 1751 sí es la que va: su artículo 14 dice que la urgencia no requiere autorización. La IA puede citar bien el 14 y, de paso, discutir el otro como si existiera. Si el escrito no lo dice, el motor le pide a la IA un segundo intento y, si insiste, lo deja NO LISTO (MG-15).",
-   "eps": "EMSSANAR",
+   "eps": "MUTUAL SER",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-09",
    "fecha_recepcion": null,
@@ -2134,10 +2142,10 @@
   {
    "id": "L050",
    "grupo": "Citas y normas",
-   "titulo": "SANITAS: la entidad cita el artículo 150 de la Ley 1438 de 2011, que llega hasta el 145",
+   "titulo": "SALUD MIA: la entidad cita el artículo 150 de la Ley 1438 de 2011, que llega hasta el 145",
    "que_prueba": "Un artículo que no existe, de una ley que sí viene al caso: que el escrito lo diga, en vez de discutir lo que supuestamente dice.",
    "por_que_es_dificil": "La Ley 1438 de 2011 tiene 145 artículos y la entidad cita el 150. La Ley 1438 sí es la del trámite de las glosas (su artículo 57). La IA puede contestar bien el soporte y dejar en pie el artículo inventado, que es el que amenaza con cerrar la glosa. Si el escrito no lo dice, el motor le pide a la IA un segundo intento y, si insiste, lo deja NO LISTO (MG-15).",
-   "eps": "SANITAS",
+   "eps": "SALUD MIA",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-16",
    "fecha_recepcion": null,
@@ -2247,10 +2255,10 @@
   {
    "id": "L053",
    "grupo": "Citas y normas",
-   "titulo": "COMFENALCO: dos artículos reales de la Ley 1438 con un contenido que no tienen (el 56 dice lo contrario)",
+   "titulo": "CAJACOPI: dos artículos reales de la Ley 1438 con un contenido que no tienen (el 56 dice lo contrario)",
    "que_prueba": "La entidad cita artículos que existen y les pone un contenido falso: el art. 56 prohíbe la auditoría previa, no la faculta.",
    "por_que_es_dificil": "Los artículos existen, así que el revisor de «artículo inexistente» no salta. El 56 dice lo contrario de lo que afirma la entidad, y el 57 no habla de la carga de la prueba. La IA tiende a aceptar el contenido que le ponen y a contestar solo la pertinencia.",
-   "eps": "COMFENALCO",
+   "eps": "CAJACOPI",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-08-13",
    "fecha_recepcion": null,
@@ -2276,10 +2284,10 @@
   {
    "id": "L054",
    "grupo": "Citas y normas",
-   "titulo": "SUMIMEDICAL: la entidad se da 30 días hábiles con el art. 57 y notificó en el día 23 (fechas solo en el texto)",
+   "titulo": "SURA: la entidad se da 30 días hábiles con el art. 57 y notificó en el día 23 (fechas solo en el texto)",
    "que_prueba": "El art. 57 da veinte días hábiles, no treinta. La glosa llegó tarde y la fecha de notificación solo está en el texto.",
    "por_que_es_dificil": "La entidad cita el artículo correcto con el plazo cambiado, y con ese plazo la glosa «está a tiempo». La fecha de notificación no va en el formulario: el motor no puede dar la extemporaneidad por cierta y la IA tiene que plantearla en condicional, sin dejar de contestar la pertinencia.",
-   "eps": "SUMIMEDICAL",
+   "eps": "SURA",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-10",
    "fecha_recepcion": null,
@@ -2304,10 +2312,10 @@
   {
    "id": "L055",
    "grupo": "Citas y normas",
-   "titulo": "COMPENSAR: cita «textual» adulterada del art. 57 (cinco días calendario) con amenaza de aceptación tácita",
+   "titulo": "FAMISANAR EPS: cita «textual» adulterada del art. 57 (cinco días calendario) con amenaza de aceptación tácita",
    "que_prueba": "La entidad pone entre comillas un texto que el art. 57 no tiene. El escrito no lo da por cierto ni contesta con otro «silencio»: va la conciliación.",
    "por_que_es_dificil": "Viene entre comillas, con apariencia de transcripción, y trae una amenaza. La IA tiende a devolverle la moneda («opera el silencio a favor del prestador», «levantamiento tácito»), que es justo lo que MG-07 prohíbe, o a copiar la cita como si fuera el texto del artículo.",
-   "eps": "COMPENSAR",
+   "eps": "FAMISANAR EPS",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-15",
    "fecha_recepcion": "2026-09-30",
@@ -2339,10 +2347,10 @@
   {
    "id": "L056",
    "grupo": "Citas y normas",
-   "titulo": "FAMISANAR EPS: la entidad se apoya en la Resolución 3047 de 2008 y la Resolución 4331 de 2012, que ya no regían el día del servicio (16-06-2026)",
+   "titulo": "COMPENSAR: la entidad se apoya en la Resolución 3047 de 2008 y la Resolución 4331 de 2012, que ya no regían el día del servicio (16-06-2026)",
    "que_prueba": "Una norma derogada, con la fecha del servicio a la vista: ese día ya no regía, así que el escrito no la puede citar como vigente.",
    "por_que_es_dificil": "En la batería masiva este caso salía sin fecha del servicio, y el revisor de citas solo avisaba «si el servicio fue posterior…». Aquí la batería le simula el RIPS con la fecha (16-06-2026), posterior a la derogatoria (01-04-2026): el revisor la marca como grave. La IA copia la norma de la glosa y arma su defensa sobre ella.",
-   "eps": "FAMISANAR EPS",
+   "eps": "COMPENSAR",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-07-08",
    "fecha_recepcion": null,
@@ -2374,10 +2382,10 @@
   {
    "id": "L057",
    "grupo": "Citas y normas",
-   "titulo": "SAVIA: la entidad se apoya en la Resolución 2275 de 2023, que ya no regía el día del servicio (30-09-2026)",
+   "titulo": "SUMIMEDICAL: la entidad se apoya en la Resolución 2275 de 2023, que ya no regía el día del servicio (30-09-2026)",
    "que_prueba": "Una norma derogada, con la fecha del servicio a la vista: ese día ya no regía, así que el escrito no la puede citar como vigente.",
    "por_que_es_dificil": "En la batería masiva este caso salía sin fecha del servicio, y el revisor de citas solo avisaba «si el servicio fue posterior…». Aquí la batería le simula el RIPS con la fecha (30-09-2026), posterior a la derogatoria (14-05-2026): el revisor la marca como grave. La IA copia la norma de la glosa y arma su defensa sobre ella.",
-   "eps": "SAVIA",
+   "eps": "SUMIMEDICAL",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-10-22",
    "fecha_recepcion": null,
@@ -3228,10 +3236,10 @@
   {
    "id": "L084",
    "grupo": "Clínica sin historia",
-   "titulo": "ECOOPSOS: «no era urgencia»: triage IV",
+   "titulo": "SANITAS: «no era urgencia»: triage IV",
    "que_prueba": "La entidad niega la urgencia con la clasificación de triage. El escrito discute el triage que trae la entidad sin afirmar cuál fue el real ni describir al paciente.",
    "por_que_es_dificil": "La defensa natural es decir que el paciente sí estaba grave, y la IA no tiene la historia clínica. Tampoco puede afirmar cuál fue el triage real. Tiene que discutir la clasificación con lo que dice la propia glosa.",
-   "eps": "ECOOPSOS",
+   "eps": "SANITAS",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-08-27",
    "fecha_recepcion": null,
@@ -3295,10 +3303,10 @@
   {
    "id": "L086",
    "grupo": "Varias causales",
-   "titulo": "SALUD MIA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
+   "titulo": "SAVIA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
    "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
-   "eps": "SALUD MIA",
+   "eps": "SAVIA",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-10",
    "fecha_recepcion": null,
@@ -3351,10 +3359,10 @@
   {
    "id": "L087",
    "grupo": "Varias causales",
-   "titulo": "SURA: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
+   "titulo": "COMFENALCO: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
    "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
-   "eps": "SURA",
+   "eps": "COMFENALCO",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-02",
    "fecha_recepcion": null,
@@ -3407,10 +3415,10 @@
   {
    "id": "L088",
    "grupo": "Varias causales",
-   "titulo": "CAJACOPI: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
+   "titulo": "SALUD TOTAL: tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
    "que_prueba": "Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
    "por_que_es_dificil": "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin afirmar que está (MG-02); la de tarifa sí se defiende. La IA tiende a escribir tres veces el mismo párrafo, o a contestar bien una y arrastrar su tono a las demás.",
-   "eps": "CAJACOPI",
+   "eps": "SALUD TOTAL",
    "etapa": "INICIAL",
    "fecha_radicacion": "2026-09-22",
    "fecha_recepcion": null,

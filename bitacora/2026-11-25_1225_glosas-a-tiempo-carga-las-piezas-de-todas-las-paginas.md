@@ -34,6 +34,9 @@ para no cambiarle el aspecto a la página.
   (`/sistema/version`), que no existe en el servidor de prueba. En el motor sí
   existe.
 
+Entró con el PR #1284 (el del ADRES 31142), que Yesid fusionó el 25-11 a la
+1:02 p. m.
+
 #### PENDIENTE
 
 - **Que Yesid diga si la página de venta debe recargarse sola** cuando se

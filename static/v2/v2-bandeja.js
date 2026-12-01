@@ -1565,6 +1565,15 @@
     var canal = f.canal || null;
     var robot = canal && canal.robot ? canal.robot : null;
     if (robot) cr = null;
+    // 30-11-2026 (SALUD MIA). Yesid: «enviar correo porque no deja responder por la
+    // entidad colocar la opcion en el motor de glosas de envio por correo». La entidad
+    // se contesta en su plataforma, y su correo es para cuando la plataforma no deja
+    // (`cr.opcional`): la ventana de siempre, con un botón que la cambia a la del correo,
+    // y en la del correo otro para volver.
+    var siNoDeja = cr && cr.opcional ? cr : null;
+    if (siNoDeja && !f.por_correo) cr = null;
+    // El archivo que la entidad recibe con lo de la Bandeja (PN-90, PN-91).
+    var archivo = robot ? null : archivoDeLaEntidad(canal);
     function pedirElMotivo(form) {
       sinRespuesta = true;
       Array.prototype.forEach.call(form.querySelectorAll('[data-motivo]'), function (x) {
@@ -1578,12 +1587,20 @@
         (robot
           ? pasosDelRobot(robot, f)
           : cr
-          ? '<p><b>' + esc(cr.entidad) + ' se contesta por correo.</b> ' +
+          ? '<p><b>' + (cr.opcional ? 'La plataforma no deja responder: la respuesta a ' + esc(cr.entidad) + ' va por correo.' : esc(cr.entidad) + ' se contesta por correo.') + '</b> ' +
             (elMotorEnvia(cr)
               ? 'Escriba el GI: el motor lo puede enviar con el PDF y guardar la evidencia. O cópielo, envíelo usted y adjunte aquí la evidencia del envío.'
               : 'Escriba el GI, copie el correo, envíelo con el PDF de la factura y adjunte aquí la evidencia del envío.') +
-            '</p>' + pasosDelCorreo(cr, f)
+            (cr.opcional ? ' <button type="button" class="v2-btn-fila" data-en-la-plataforma>Sí se pudo en la plataforma</button>' : '') +
+            // PN-92: el Excel de SANITAS va antes del correo, que lo lleva pegado.
+            '</p>' + (archivo ? pasosDelArchivo(archivo) : '') + pasosDelCorreo(cr, f)
           : (canal && canal.texto ? '<p class="fx-canal">' + esc(canal.texto) + '</p>' : '') +
+            (siNoDeja
+              ? '<p class="fx-canal">' + esc(siNoDeja.entidad) + ' se contesta en ' + esc(siNoDeja.plataforma || 'su plataforma') +
+                '. Si la plataforma no deja responder, la respuesta se envía por correo. ' +
+                '<button type="button" class="v2-btn-fila" data-por-correo>La plataforma no deja: enviarla por correo</button></p>'
+              : '') +
+            (archivo ? pasosDelArchivo(archivo) : '') +
             '<p>Deja la constancia: el número que dio la entidad al recibir la respuesta. Queda en la auditoría.</p>' +
             '<label class="v2-campo">N° de radicado de la entidad<input name="numero" required maxlength="50" autocomplete="off"/></label>') +
         '<div class="v2-fila"><label class="v2-campo">Fecha de radicación<input name="fecha" type="date" value="' + V2.hoyISO() + '"/></label></div>' +
@@ -1606,7 +1623,8 @@
         }
         var obs = form.obs.value.trim();
         if (cr && !obs) {
-          obs = 'Enviado por correo a ' + cr.entidad + ' el ' + V2.fechaDia(form.fecha.value || V2.hoyISO()) +
+          obs = (cr.opcional ? 'La plataforma no dejó responder. ' : '') +
+            'Enviado por correo a ' + cr.entidad + ' el ' + V2.fechaDia(form.fecha.value || V2.hoyISO()) +
             '. Asunto: ' + lasPartesDelCorreo(cr, f, gi.consecutivo).asunto;
         }
         var cuerpo = { numero_radicado: numero, fecha_radicacion: form.fecha.value || null, observacion: obs || null };
@@ -1620,7 +1638,7 @@
             // Glosín celebra (PN-68).
             if (window.Glosin) Glosin.celebrar('¡Quedó radicada! Una menos.');
             if (!gi) return recargar(cont, f);
-            return conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked))
+            return conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked), cr)
               .then(function (gi) {
                 return armarCarpetaDelGI(f, gi);
               })
@@ -1644,7 +1662,330 @@
     if (cr) prenderElCorreoParaRadicar(v.cuerpo.querySelector('form'), cr, f);
     if (elMotorEnvia(cr)) prenderElEnvioDelMotor(v.cuerpo.querySelector('form'), cr, f, v, cont);
     if (robot) prenderElRobot(v.cuerpo.querySelector('form'), robot, f, v, cont);
+    if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo, v, cont);
     proponerElGiDeHoy(v.cuerpo.querySelector('form'), f, !!cr || !!robot);
+    // 30-11-2026 (SALUD MIA): de la ventana de siempre a la del correo, y de vuelta.
+    if (siNoDeja) {
+      var cambiar = function (porCorreo) {
+        v.cerrar();
+        var g = {};
+        for (var k in f) if (Object.prototype.hasOwnProperty.call(f, k)) g[k] = f[k];
+        g.por_correo = porCorreo;
+        marcarRadicada(cont, g);
+      };
+      var aCorreo = v.cuerpo.querySelector('[data-por-correo]');
+      if (aCorreo) aCorreo.onclick = function () { cambiar(true); };
+      var aPlataforma = v.cuerpo.querySelector('[data-en-la-plataforma]');
+      if (aPlataforma) aPlataforma.onclick = function () { cambiar(false); };
+    }
+  }
+
+  // 30-11-2026 (PN-90 y PN-91). Yesid: «la idea es que todo quede y que lo puedan hacer
+  // desde la bandeja», y para SANITAS: «este mismo sistema se podria implementar con
+  // sanitas que es por correo y toca reponder el excel que ellos envian». La ventana
+  // recibe el archivo de la entidad y el motor lo arma con lo contestado en la Bandeja:
+  // - SALUD TOTAL: la notificación («…Detalle.txt») → el RTAGLOSA para su FTP, cada
+  //   registro con la versión corta de 500 letras (app/services/salud_total_desde_la_bandeja.py);
+  // - SANITAS: su Excel (900006037.xlsx) → el mismo Excel con ACEPTA, NO_ACEPTA y el
+  //   escrito entero (app/services/sanitas_desde_la_bandeja.py).
+  // Lo que falta contestar no se adivina: la ventana dice qué falta y por qué.
+  var ARCHIVO_DE_LA_ENTIDAD = {
+    salud_total: {
+      titulo: 'El archivo para Salud Total',
+      explica: 'Suba la notificación que mandó Salud Total (el «…Detalle.txt»). El motor arma el archivo con lo contestado en la Bandeja: ' +
+        'cada registro con la respuesta de su grupo, en 500 letras. La respuesta larga sigue en la Bandeja y en el PDF.',
+      etiqueta: 'Notificación de Salud Total (.txt)',
+      acepta: '.txt,text/plain',
+      campo: 'notificacion',
+      ruta: '/salud-total/archivo',
+      falta: 'Escoja la notificación de Salud Total (el «…Detalle.txt»).',
+      noTrae: 'Esa notificación no trae la factura de esta glosa: revise que sea la de Salud Total para esta factura.',
+      sinArchivo: 'Ninguna factura está completa: todavía no hay archivo. Conteste en la Bandeja lo que dice arriba.',
+      // 30-11-2026 (PN-90, el robot). Yesid: «pero la idea es que el motor la suba de una vez a
+      // filezilla y tome pantallazo» (app/services/salud_total_ftps.py).
+      subir: true,
+      despues: '«⬆ Subir a Salud Total» lo sube a RESPUESTA_GLOSA, comprueba en el servidor que quedó con su tamaño, deja radicadas las facturas del archivo con el GI de abajo y guarda el pantallazo y el TXT en la carpeta del GI. ' +
+        '«🔌 Probar la conexión» solo entra y mira la carpeta: no sube nada. Si prefiere, bájelo y súbalo con FileZilla.',
+      bajado: 'Súbalo con FileZilla a RESPUESTA_GLOSA y deje aquí el GI y el archivo.',
+      porDefecto: 'RTAGLOSA.txt',
+      revisando: 'Revisando la notificación contra la Bandeja…',
+    },
+    sanitas: {
+      titulo: 'El Excel para SANITAS',
+      explica: 'Suba el Excel que mandó SANITAS (900006037.xlsx). El motor llena ACEPTA, NO_ACEPTA y OBSERVACIONES_RESPUESTA_GLOSA con lo contestado en la Bandeja: ' +
+        'cada renglón con la respuesta de su grupo y el escrito entero. No borra renglones, no cambia valores y no pisa lo que ya esté escrito.',
+      etiqueta: 'Excel de SANITAS (.xlsx)',
+      acepta: '.xlsx',
+      campo: 'excel',
+      ruta: '/sanitas/excel',
+      falta: 'Escoja el Excel que mandó SANITAS (900006037.xlsx).',
+      noTrae: 'Ese Excel no trae la factura de esta glosa: revise que sea el de SANITAS para esta factura.',
+      sinArchivo: 'El Excel no se llena todavía: hay renglones sin una respuesta segura. Conteste en la Bandeja lo que dice arriba.',
+      // PN-92: si el motor envía el correo, lo llena otra vez y lo pega solo.
+      despues: 'Si el motor envía el correo (abajo), lo llena otra vez con la Bandeja y lo pega solo. Si lo envía usted, bájelo y adjúntelo, con el PDF.',
+      bajado: 'Adjúntelo al correo de la respuesta a SANITAS, con el PDF.',
+      porDefecto: '900006037.xlsx',
+      revisando: 'Revisando el Excel contra la Bandeja…',
+    },
+  };
+
+  function archivoDeLaEntidad(canal) {
+    if (!canal) return null;
+    if (canal.salud_total) return ARCHIVO_DE_LA_ENTIDAD.salud_total;
+    if (canal.sanitas) return ARCHIVO_DE_LA_ENTIDAD.sanitas;
+    return null;
+  }
+
+  function pasosDelArchivo(cfg) {
+    return (
+      '<fieldset class="fx-gi fx-archivo"><legend>' + esc(cfg.titulo) + '</legend>' +
+      '<p>' + esc(cfg.explica) + '</p>' +
+      '<label class="v2-campo">' + esc(cfg.etiqueta) + '<input name="archivo_entidad" type="file" accept="' + cfg.acepta + '"/></label>' +
+      '<div class="fx-envio-botones">' +
+      '<button type="button" class="btn-secondary" data-archivo="revisar">🔎 Revisar qué va</button>' +
+      '<button type="button" class="btn-primary" data-archivo="descargar" disabled>⬇ Descargar el archivo</button>' +
+      (cfg.subir
+        ? '<button type="button" class="btn-secondary" data-archivo="probar">🔌 Probar la conexión</button>' +
+          '<button type="button" class="btn-primary" data-archivo="subir" disabled>⬆ Subir a Salud Total</button>'
+        : '') +
+      '</div>' +
+      '<div data-archivo="resumen" aria-live="polite"></div>' +
+      (cfg.subir ? '<div data-archivo="foto" aria-live="polite"></div>' : '') +
+      '<p class="v2-tenue">' + esc(cfg.despues) + '</p>' +
+      '</fieldset>'
+    );
+  }
+
+  function lineaDeLaFactura(x) {
+    var cabeza = '<b>' + esc(x.factura) + '</b> · ' + V2.num(x.registros) + ' registro(s) · ' + V2.cop(x.valor);
+    if (x.incluida) {
+      return cabeza + ' — ✅ va en el archivo: ' + V2.num(x.de_la_bandeja) + ' con la respuesta de la Bandeja' +
+        (x.en_cero_con_plantilla ? ', ' + V2.num(x.en_cero_con_plantilla) + ' en $ 0 con la respuesta de siempre de Salud Total' : '') +
+        // PN-94 (Yesid, 30-11-2026): «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR».
+        (x.en_cero_fuera ? ', y ' + V2.num(x.en_cero_fuera) + ' en $ 0 que no van: no son glosa' : '') +
+        (x.ya_traian_respuesta ? ', ' + V2.num(x.ya_traian_respuesta) + ' ya traían respuesta y no se tocan' : '') +
+        (x.aceptado ? '. Acepta ' + V2.cop(x.aceptado) : '') + '.';
+    }
+    if (x.solo_en_cero) return cabeza + ' — no va: todos sus registros vienen en $ 0, no hay glosa que contestar.';
+    if (x.completa) return cabeza + ' — completa, pero no va en este archivo.';
+    var p = (x.problemas || [])[0];
+    return cabeza + ' — ❌ no va: ' + V2.num(x.cuantos_problemas) + ' registro(s) sin respuesta segura' +
+      (p ? '. El primero, ' + esc(p.codigo) + ' ' + esc(p.servicio) + ' (' + V2.cop(p.valor) + '): ' + esc(p.motivo) : '') + '.';
+  }
+
+  function resumenDelArchivo(d, cfg) {
+    var html = '';
+    if (!d.trae_esta_factura) html += '<p class="fx-aviso-motivo">' + esc(cfg.noTrae) + '</p>';
+    html += '<ul class="fx-archivo-facturas">' + (d.facturas || []).map(function (x) {
+      return '<li>' + lineaDeLaFactura(x) + '</li>';
+    }).join('') + '</ul>';
+    var grupos = [];
+    (d.facturas || []).forEach(function (x) {
+      if (x.incluida) grupos = grupos.concat(x.grupos || []);
+    });
+    if (grupos.length) {
+      html += '<details><summary>Lo que dice el archivo: ' + V2.num(grupos.length) + ' respuesta(s) distinta(s)</summary><ol>' +
+        grupos.map(function (g) {
+          return '<li><b>' + esc(g.codigo_glosa) + ' → ' + esc(g.codigo_respuesta) + '</b> · ' + V2.num(g.registros) + ' registro(s) · ' + V2.cop(g.valor) +
+            (g.de_la_plantilla ? ' · <i>respuesta de siempre de Salud Total</i>' : '') +
+            '<div class="v2-tenue">' + esc(g.observacion) + ' <small>(' + V2.num(g.letras) + ' letras)</small></div></li>';
+        }).join('') + '</ol></details>';
+    }
+    (d.avisos || []).forEach(function (a) {
+      html += '<p class="v2-tenue">' + esc(a) + '</p>';
+    });
+    html += d.registros
+      ? '<p><b>' + esc(d.nombre) + '</b>: ' + V2.num(d.registros) + ' registro(s).</p>'
+      : '<p class="fx-aviso-motivo">' + esc(cfg.sinArchivo) + '</p>';
+    return html;
+  }
+
+  function prenderElArchivo(form, f, cfg, v, cont) {
+    var revisar = form.querySelector('[data-archivo="revisar"]');
+    var descargar = form.querySelector('[data-archivo="descargar"]');
+    var subir = form.querySelector('[data-archivo="subir"]');
+    var probar = form.querySelector('[data-archivo="probar"]');
+    var foto = form.querySelector('[data-archivo="foto"]');
+    var ultimo = null;
+    var resumen = form.querySelector('[data-archivo="resumen"]');
+    var campo = form.querySelector('input[name="archivo_entidad"]');
+    var err = form.querySelector('.v2-error[role="alert"]');
+    var datos = function () {
+      var archivo = campo.files && campo.files[0];
+      if (!archivo) throw new Error(cfg.falta);
+      var d = new FormData();
+      d.append(cfg.campo, archivo);
+      return d;
+    };
+    var fallo = function (ex) {
+      err.textContent = (ex && ex.message) || String(ex);
+      err.classList.remove('oculto');
+    };
+    campo.onchange = function () {
+      descargar.disabled = true;
+      if (subir) subir.disabled = true;
+      ultimo = null;
+      resumen.innerHTML = '';
+    };
+    revisar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      revisar.disabled = true;
+      resumen.textContent = cfg.revisando;
+      api('/glosas/' + f.id + cfg.ruta, { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          resumen.innerHTML = resumenDelArchivo(d, cfg);
+          descargar.disabled = !d.registros;
+          // «Subir» se prende como «Descargar»: solo con registros que van.
+          if (subir) subir.disabled = !d.registros;
+          ultimo = {
+            nombre: d.nombre,
+            registros: d.registros,
+            facturas: (d.facturas || []).filter(function (x) { return x.incluida; }).map(function (x) { return x.factura; }),
+          };
+        })
+        .catch(function (ex) {
+          resumen.textContent = '';
+          fallo(ex);
+        })
+        .then(function () {
+          revisar.disabled = false;
+        });
+    };
+    descargar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo;
+      try {
+        cuerpo = datos();
+      } catch (ex) {
+        fallo(ex);
+        return;
+      }
+      descargar.disabled = true;
+      api('/glosas/' + f.id + cfg.ruta + '?descargar=1', { method: 'POST', body: cuerpo, blob: true })
+        .then(function (r) {
+          var nombre = r.nombre || cfg.porDefecto;
+          V2.bajar(r.blob, nombre);
+          V2.aviso('Se descargó ' + nombre + ', con ' + V2.num(+r.cabecera('X-Registros') || 0) + ' registro(s). ' + cfg.bajado, 'ok', 14000);
+        })
+        .catch(fallo)
+        .then(function () {
+          descargar.disabled = false;
+        });
+    };
+    if (subir) prenderLaSubida(form, f, v, cont, campo, subir, probar, foto, err, function () { return ultimo; });
+  }
+
+  // 30-11-2026 (PN-90, el robot de Salud Total). Yesid: «pero la idea es que el motor la suba
+  // de una vez a filezilla y tome pantallazo». «⬆ Subir a Salud Total» sube el RTAGLOSA a
+  // RESPUESTA_GLOSA, comprueba con SIZE que quedó, deja radicadas las facturas del archivo con
+  // el GI y guarda el pantallazo y el TXT en la carpeta del GI. «🔌 Probar la conexión» solo
+  // entra y lee la carpeta (POST /glosas/{id}/salud-total/subir con ensayo).
+  function fotoDeLaSubida(png, texto) {
+    if (!png) return texto ? '<p class="v2-tenue">' + esc(texto) + '</p>' : '';
+    return '<figure class="fx-foto-ftp"><img alt="Lo que contestó el servidor de Salud Total" style="max-width:100%;border:1px solid var(--sds-borde, #d1d5db);border-radius:6px" src="data:image/png;base64,' + png + '"/>' +
+      (texto ? '<figcaption class="v2-tenue">' + esc(texto) + '</figcaption>' : '') + '</figure>';
+  }
+
+  function prenderLaSubida(form, f, v, cont, campo, subir, probar, foto, err, ultimo) {
+    var fallo = function (ex) {
+      var det = ex && ex.datos && ex.datos.detail;
+      if (det && typeof det === 'object' && det.pantallazo_png) foto.innerHTML = fotoDeLaSubida(det.pantallazo_png, 'Lo que alcanzó a contestar el servidor.');
+      err.textContent = (ex && ex.message) || String(ex);
+      err.classList.remove('oculto');
+    };
+    probar.onclick = function () {
+      err.classList.add('oculto');
+      var cuerpo = new FormData();
+      var archivo = campo.files && campo.files[0];
+      if (archivo) cuerpo.append('notificacion', archivo);
+      cuerpo.append('ensayo', 'true');
+      probar.disabled = true;
+      foto.textContent = 'Entrando al servidor de Salud Total…';
+      api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          var c = d.constancia || {};
+          foto.innerHTML = fotoDeLaSubida(
+            d.pantallazo_png,
+            'Entró a ' + (c.servidor || 'el servidor') + ' y leyó ' + (c.carpeta || 'la carpeta') + ': no subió nada.' +
+              (c.ya_estaba ? ' Ojo: ya hay un ' + c.nombre + ' en la carpeta; el motor no lo pisa.' : '')
+          );
+        })
+        .catch(function (ex) {
+          foto.textContent = '';
+          fallo(ex);
+        })
+        .then(function () {
+          probar.disabled = false;
+        });
+    };
+    subir.onclick = function () {
+      err.classList.add('oculto');
+      var gi = ((form.gi && form.gi.value) || '').trim().toUpperCase();
+      if (!gi) {
+        err.textContent = 'Escriba abajo el GI: con ese número quedan radicadas las facturas del archivo. El motor no lo inventa.';
+        err.classList.remove('oculto');
+        if (form.gi) form.gi.focus();
+        return;
+      }
+      var archivo = campo.files && campo.files[0];
+      var u = ultimo();
+      if (!archivo || !u) {
+        err.textContent = 'Primero suba la notificación y oprima «🔎 Revisar qué va».';
+        err.classList.remove('oculto');
+        return;
+      }
+      if (
+        !window.confirm(
+          'Se va a subir ' + (u.nombre || 'el RTAGLOSA') + ' (' + V2.num(u.registros || 0) + ' registro(s); facturas ' + u.facturas.join(', ') +
+            ') a la carpeta RESPUESTA_GLOSA de Salud Total, y esas facturas quedan radicadas con el ' + gi + '.\n\n' +
+            'Un archivo subido no se puede borrar desde el motor. ¿Subirlo?'
+        )
+      ) {
+        return;
+      }
+      var cuerpo = new FormData();
+      cuerpo.append('notificacion', archivo);
+      cuerpo.append('consecutivo', gi);
+      var etiqueta = subir.textContent;
+      subir.disabled = true;
+      probar.disabled = true;
+      subir.textContent = 'Subiendo…';
+      foto.textContent = 'Subiendo a Salud Total y comprobando en el servidor… Si Salud Total corta la conexión, el motor vuelve a intentar, como FileZilla.';
+      api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })
+        .then(function (d) {
+          // 01-12-2026: el servidor de Salud Total a veces corta la conexión de los datos;
+          // el motor vuelve a intentar y aquí se dice cuántas veces cortó.
+          var cortes = ((d.constancia || {}).cortes || []).length;
+          var reintento = cortes
+            ? ' Subió al intento ' + d.constancia.intentos + ': Salud Total cortó la conexión ' + cortes + (cortes === 1 ? ' vez' : ' veces') + ' antes de recibirlo.'
+            : '';
+          foto.innerHTML = fotoDeLaSubida(d.pantallazo_png, 'Quedó en el servidor de Salud Total. Este pantallazo quedó en la carpeta del ' + d.consecutivo + '.' + reintento);
+          V2.aviso(
+            'Subido a Salud Total y comprobado en el servidor: ' + d.nombre + '. Quedaron radicadas con el ' + d.consecutivo + ': ' + (d.radicadas || []).join(', ') +
+              (d.carpeta ? '. La carpeta del GI quedó en ' + d.carpeta : '') + '.' + (d.aviso ? ' ' + d.aviso : ''),
+            d.aviso ? 'aviso' : 'ok',
+            16000
+          );
+          if (window.Glosin) Glosin.celebrar('¡Subido y radicado!');
+          if (cont) recargar(cont, f);
+        })
+        .catch(function (ex) {
+          if (!(ex && ex.datos && ex.datos.detail && ex.datos.detail.pantallazo_png)) foto.textContent = '';
+          fallo(ex);
+          subir.disabled = false;
+        })
+        .then(function () {
+          subir.textContent = etiqueta;
+          probar.disabled = false;
+        });
+    };
   }
 
   // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
@@ -1690,7 +2031,7 @@
       '</fieldset>' +
       '<details class="fx-a-mano"><summary>¿La radicó usted a mano en el portal?</summary>' +
       '<label class="v2-campo">N° de radicado del portal<input name="numero" maxlength="50" autocomplete="off"/></label>' +
-      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal, el PDF de la respuesta…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"/></label>' +
       '<p class="v2-tenue">Con el número (y el GI y la evidencia, si los tiene) queda radicada y se arma la carpeta del GI, como siempre.</p>' +
       '</details>'
     );
@@ -1960,7 +2301,7 @@
   // como número (P-257), y se arma la carpeta del GI. El motor no envía nada, salvo
   // que tenga la clave del buzón del hospital (P-258, `envioDelMotor`).
   function pasosDelCorreo(cr, f) {
-    var pdf = adjuntoDelCorreo(f);
+    var pdf = adjuntoDelCorreo(f, cr, GI_SIN_ESCRIBIR);
     var copiar = function (clave) {
       return ' <button type="button" class="v2-btn-fila" data-copiar="' + clave + '">Copiar</button>';
     };
@@ -1976,7 +2317,9 @@
       '<dt>Para</dt><dd>' + destinatariosHtml(cr) + copiar('para') + '</dd>' +
       '<dt>Asunto</dt><dd><span data-correo="asunto"></span>' + copiar('asunto') + '</dd>' +
       '<dt>Texto</dt><dd><pre class="rd-correo-texto" data-correo="texto"></pre>' + copiar('texto') + '</dd>' +
-      '<dt>Adjunto</dt><dd>' + esc(pdf) + ' <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
+      '<dt>Adjunto</dt><dd><span data-correo="adjunto">' + esc(pdf) + '</span> <button type="button" class="v2-btn-fila" data-bajar-pdf>Bajar el PDF</button>' +
+      // PN-92: SANITAS lo recibe también con su Excel lleno.
+      (cr.excel ? '<div>+ <b>' + esc(cr.excel) + '</b>: el de «El Excel para ' + esc(cr.entidad) + '», lleno con lo contestado en la Bandeja.</div>' : '') +
       (cr.adjuntos ? '<div class="v2-tenue">' + esc(cr.adjuntos) + '</div>' : '') + '</dd>' +
       '</dl>' + envioDelMotor(cr, f) + '</fieldset>' +
       '<fieldset class="fx-gi"><legend>3. La evidencia del envío</legend>' +
@@ -2040,7 +2383,8 @@
     var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
     return (
       '<div class="fx-envio-motor">' +
-      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF, y guardar la constancia del envío.</p>' +
+      '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF' +
+      (cr.excel ? ' y el Excel lleno (' + esc(cr.excel) + ', el que suba arriba)' : '') + ', y guardar la constancia del envío.</p>' +
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
@@ -2076,6 +2420,12 @@
           err.classList.remove('oculto');
           return;
         }
+        // PN-92: SANITAS recibe su Excel lleno; sin él, el motor no envía nada.
+        if (cr.excel && !elExcelDelCorreo(form)) {
+          err.textContent = 'Suba arriba, en «El Excel para ' + cr.entidad + '», el Excel que mandó (' + cr.excel + '): va pegado al correo, lleno con lo de la Bandeja.';
+          err.classList.remove('oculto');
+          return;
+        }
         var deLaFicha = cr.origen === 'FICHA'
           ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
           : '';
@@ -2083,7 +2433,8 @@
           !prueba &&
           !window.confirm(
             'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
-              ', con ' + adjuntoDelCorreo(f) + '.' + deLaFicha + '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
+              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' + deLaFicha +
+              '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {
           return;
@@ -2104,25 +2455,29 @@
       x.disabled = true;
     });
     boton.textContent = 'Enviando…';
-    return api('/glosas/' + f.id + '/enviar-correo', {
-      method: 'POST',
-      // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
-      body: { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' },
-      blob: true,
-    })
+    var conElExcel = cr.excel ? ' y el Excel lleno' : '';
+    // PN-92: el Excel que mandó la entidad (SANITAS) va con el pedido; el motor lo llena
+    // otra vez con la Bandeja y lo pega al correo.
+    return (cr.excel ? enBase64(elExcelDelCorreo(form)) : Promise.resolve(null))
+      .then(function (excel) {
+        // 27-11-2026: solo a las marcadas; y las de la ficha, confirmadas en la ventana.
+        var cuerpo = { consecutivo: gi, prueba: prueba, reenviar: reenviar, para: para, confirmo_direcciones: !prueba && cr.origen === 'FICHA' };
+        if (excel) cuerpo.excel_b64 = excel;
+        return api('/glosas/' + f.id + '/enviar-correo', { method: 'POST', body: cuerpo, blob: true });
+      })
       .then(function (r) {
         V2.bajar(r.blob, r.nombre || (prueba ? 'constancia-prueba.pdf' : gi + '.zip'));
         var para = decodeURIComponent(r.cabecera('X-Correo-Para') || '');
         var aviso = decodeURIComponent(r.cabecera('X-Correo-Aviso') || '');
         if (prueba) {
-          V2.aviso('Prueba enviada a ' + para + ', con el PDF. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
+          V2.aviso('Prueba enviada a ' + para + ', con el PDF' + conElExcel + '. Revise el buzón: llega con «[PRUEBA]» en el asunto. Se descargó la constancia. La glosa no se tocó.', 'ok', 14000);
           return;
         }
         var donde = r.cabecera('X-Carpeta-GI');
         V2.aviso(
           'Enviado a ' + cr.entidad + ' (' + para + '). Quedó radicada con el ' + gi +
             (donde ? ', y la carpeta del GI quedó en ' + decodeURIComponent(donde) : '') +
-            ' con la constancia, el correo y el PDF. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
+            ' con la constancia, el correo y el PDF' + conElExcel + '. Se descargó ' + (r.nombre || gi) + '.' + (aviso ? ' ' + aviso : ''),
           aviso ? 'aviso' : 'ok',
           16000
         );
@@ -2161,9 +2516,12 @@
 
   function prenderElCorreoParaRadicar(form, cr, f) {
     var pintar = function () {
-      var partes = lasPartesDelCorreo(cr, f, form.gi.value.trim().toUpperCase());
+      var gi = form.gi.value.trim().toUpperCase();
+      var partes = lasPartesDelCorreo(cr, f, gi);
       form.querySelector('[data-correo="asunto"]').textContent = partes.asunto;
       form.querySelector('[data-correo="texto"]').textContent = partes.texto;
+      // PN-92: el nombre del PDF, con el GI si la entidad lo recibe así (SANITAS).
+      form.querySelector('[data-correo="adjunto"]').textContent = adjuntoDelCorreo(f, cr, gi || GI_SIN_ESCRIBIR);
       // «Copiar» copia solo las direcciones marcadas.
       form.querySelector('[data-correo="para"]').textContent = losMarcados(form, cr).join('; ');
     };
@@ -2191,24 +2549,56 @@
     });
     var pdf = form.querySelector('[data-bajar-pdf]');
     pdf.onclick = function () {
-      bajarElPdf(f, pdf, adjuntoDelCorreo(f));
+      bajarElPdf(f, pdf, adjuntoDelCorreo(f, cr, form.gi.value.trim().toUpperCase()));
     };
   }
 
-  // El nombre del PDF que va en el correo: el número de la factura (P-160).
-  function adjuntoDelCorreo(f) {
-    return (f.caso.factura || 'respuesta') + '.pdf';
+  // El GI todavía sin escribir, como lo muestra el molde del correo (V2.correoConLosDatos).
+  var GI_SIN_ESCRIBIR = 'GI-__-____-2026';
+
+  // El nombre del PDF que va en el correo: el número de la factura (P-160). Si la
+  // plantilla de la entidad dice otro (`nombre_del_pdf`), va ese: SANITAS lo recibe
+  // con el GI, «GI-33-5664-2026.pdf» (PN-92, envio_de_la_respuesta.nombre_del_adjunto).
+  function adjuntoDelCorreo(f, cr, gi) {
+    var factura = f.caso.factura || 'respuesta';
+    if (cr && cr.nombre_del_pdf && gi) return cr.nombre_del_pdf.split('{gi}').join(gi).split('{factura}').join(factura);
+    return factura + '.pdf';
+  }
+
+  // PN-92 (30-11-2026). El Excel que se subió en «El Excel para …» (SANITAS): el motor
+  // lo llena otra vez con la Bandeja y lo pega al correo. Va en base64 en el pedido.
+  function elExcelDelCorreo(form) {
+    var campo = form.querySelector('input[name="archivo_entidad"]');
+    return campo && campo.files && campo.files[0] ? campo.files[0] : null;
+  }
+
+  function enBase64(archivo) {
+    return new Promise(function (bien, mal) {
+      if (!archivo) {
+        mal(new Error('Falta el Excel: súbalo arriba y vuelva a enviar.'));
+        return;
+      }
+      var lector = new FileReader();
+      lector.onload = function () {
+        var url = String(lector.result || '');
+        bien(url.slice(url.indexOf(',') + 1));
+      };
+      lector.onerror = function () {
+        mal(new Error('No se pudo leer el Excel: vuelva a escogerlo.'));
+      };
+      lector.readAsDataURL(archivo);
+    });
   }
 
   // Por correo, la carpeta del GI guarda también el PDF que se mandó, con el nombre
   // de la factura, igual que el adjunto. Si no se puede bajar, la carpeta se arma
   // con lo demás y se dice.
-  function conElPdfDeLaRespuesta(f, gi, incluir) {
+  function conElPdfDeLaRespuesta(f, gi, incluir, cr) {
     if (!incluir) return Promise.resolve(gi);
     return api('/glosas/' + f.id + '/dictamen.pdf', { blob: true }).then(
       function (r) {
         var archivos = Array.prototype.slice.call(gi.archivos);
-        archivos.push(new File([r.blob], adjuntoDelCorreo(f), { type: 'application/pdf' }));
+        archivos.push(new File([r.blob], adjuntoDelCorreo(f, cr, gi.consecutivo), { type: 'application/pdf' }));
         return { consecutivo: gi.consecutivo, archivos: archivos };
       },
       function () {
@@ -2229,7 +2619,7 @@
       // 25-11-2026: el ejemplo era un GI de verdad (GI-33-5751-2026) y se veía como si
       // ya estuviera escrito. Ahora es un molde con rayas, que no se confunde.
       '<label class="v2-campo">Consecutivo del GI o del GR, el que dio el gestor<input name="gi" maxlength="30" autocomplete="off" placeholder="GI-__-____-____"' + (obligatorio ? ' required' : '') + '/></label>' +
-      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls"' + (obligatorio ? ' required' : '') + '/></label>' +
+      '<label class="v2-campo">Lo que se radicó: el pantallazo del portal o del correo, el PDF de la respuesta, el ZIP…<input name="evidencia" type="file" multiple accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"' + (obligatorio ? ' required' : '') + '/></label>' +
       '<p class="v2-tenue">Queda en la carpeta del GI con su SOPORTES y su PDF, con carátula y el GI y la factura al pie de cada hoja, como los del Dispensario.</p>' +
       '</fieldset>'
     );

@@ -58,7 +58,20 @@ TITULO_DEL_PDF = "EVIDENCIAS DE LA RADICACIÓN ANTE LA ENTIDAD"
 # Lo que entra al <GI>.pdf y lo que solo se guarda en SOPORTES.
 PANTALLAZOS = {".png", ".jpg", ".jpeg"}
 EN_EL_PDF = PANTALLAZOS | {".pdf"}
-SOLO_EN_SOPORTES = {".zip", ".json", ".xml", ".msg", ".eml", ".docx", ".doc", ".xlsx", ".xls"}
+# 30-11-2026 (PN-90): el .txt es la respuesta misma de Salud Total (el RTAGLOSA que se
+# sube a su FTP); antes la carpeta no lo recibía y Yesid tuvo que meterlo en un Word.
+SOLO_EN_SOPORTES = {
+    ".zip",
+    ".json",
+    ".xml",
+    ".msg",
+    ".eml",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".txt",
+}
 PERMITIDOS = EN_EL_PDF | SOLO_EN_SOPORTES
 MAXIMO_DE_ARCHIVOS = 20
 MAXIMO_POR_ARCHIVO = 25 * 1024 * 1024
@@ -402,6 +415,30 @@ def armar_el_pdf(
     return salida, hojas, facturas or 0, danados, apartado
 
 
+def revisar_la_evidencia(archivos: list[tuple[str, bytes]]) -> None:
+    """`DatoMalo` si la evidencia no sirve: ninguna, demasiados archivos, uno de un tipo
+    que no se guarda, vacío o de más de 25 MB. La usan `agregar_a_la_carpeta` y el paso
+    de la entidad (`radicar_por_entidad`), que la revisa antes de marcar nada."""
+    if not archivos:
+        raise DatoMalo(
+            "Adjunte la evidencia de la radicación: el pantallazo del portal o del "
+            "correo, o el PDF de lo que se le mandó a la entidad."
+        )
+    if len(archivos) > MAXIMO_DE_ARCHIVOS:
+        raise DatoMalo(f"Son {len(archivos)} archivos: el máximo es {MAXIMO_DE_ARCHIVOS}.")
+    for nombre, datos in archivos:
+        _, ext = _nombre_limpio(nombre)
+        if ext not in PERMITIDOS:
+            raise DatoMalo(
+                f"«{nombre}» no es un pantallazo, un PDF ni un soporte que se guarde "
+                "(PNG, JPG, PDF, ZIP, JSON, XML, MSG, EML, TXT, Word o Excel)."
+            )
+        if not datos:
+            raise DatoMalo(f"«{nombre}» llegó vacío.")
+        if len(datos) > MAXIMO_POR_ARCHIVO:
+            raise DatoMalo(f"«{nombre}» pesa más de 25 MB.")
+
+
 def agregar_a_la_carpeta(
     consecutivo: str,
     factura: str,
@@ -421,24 +458,7 @@ def agregar_a_la_carpeta(
     corta = normalizar_factura(factura or "")
     if not re.match(r"^HUS\d+$", corta):
         raise DatoMalo(f"La glosa no tiene una factura del hospital («{factura}»).")
-    if not archivos:
-        raise DatoMalo(
-            "Adjunte la evidencia de la radicación: el pantallazo del portal o del "
-            "correo, o el PDF de lo que se le mandó a la entidad."
-        )
-    if len(archivos) > MAXIMO_DE_ARCHIVOS:
-        raise DatoMalo(f"Son {len(archivos)} archivos: el máximo es {MAXIMO_DE_ARCHIVOS}.")
-    for nombre, datos in archivos:
-        _, ext = _nombre_limpio(nombre)
-        if ext not in PERMITIDOS:
-            raise DatoMalo(
-                f"«{nombre}» no es un pantallazo, un PDF ni un soporte que se guarde "
-                "(PNG, JPG, PDF, ZIP, JSON, XML, MSG, EML, Word o Excel)."
-            )
-        if not datos:
-            raise DatoMalo(f"«{nombre}» llegó vacío.")
-        if len(datos) > MAXIMO_POR_ARCHIVO:
-            raise DatoMalo(f"«{nombre}» pesa más de 25 MB.")
+    revisar_la_evidencia(archivos)
 
     carpeta = (raiz or raiz_de_las_carpetas()) / gi
     soportes = carpeta / "SOPORTES"

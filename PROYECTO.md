@@ -38,6 +38,55 @@ Lo de esta semana, con su fuente:
 - P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
   radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
   no nombra, y la nota de la carátula arriba de la tabla.
+- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
+  día se llaman igual.
+- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
+  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
+  (antes P-272: ese número quedó para la pregunta del membrete del oro).
+- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
+  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
+  entera.
+- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
+  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
+  sin respuesta y el archivo sale con el mismo nombre.
+- PN-92 · lo que propuso Claude para el correo de SANITAS: el Excel se llena otra vez
+  al enviar y no sale a medias, el paquete de SANITAS no sale por el motor, la prueba
+  también pide el Excel, y el escrito NO LISTO no va en el Excel ni en el archivo de
+  Salud Total.
+
+**Hecho el 30-11, ya fusionado (#1315)**
+- La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
+  SALUD MÍA y el PPL ya no salen vencidos, y entran los contratos nuevos de la Policía,
+  COLMENA, EVOLUZION y CLÍNICA REVIVIR. COOSALUD sale por el régimen del nombre.
+- El TXT de Salud Total con un registro partido en dos renglones ya no deja una glosa
+  sin respuesta ni un renglón dañado en el archivo.
+
+**Hecho el 30-11, ya fusionado (#1318)**
+- Salud Total desde la Bandeja (PN-90): «Marcar radicada» de SALUD TOTAL arma el
+  archivo RTAGLOSA con lo contestado en la Bandeja, con la versión corta de 500 letras
+  de cada grupo, y dice qué falta. Se sube con FileZilla.
+- SANITAS desde la Bandeja (PN-91): «Marcar radicada» de SANITAS llena su Excel
+  (`900006037.xlsx`) con ACEPTA, NO_ACEPTA y el escrito entero de cada grupo. Comprobado
+  con el respondido de la HUS557819: 0 celdas distintas.
+
+**Hecho el 30-11, en el PR de la rama `opencode/sanitas-correo-con-el-excel`** (falta fusionarlo)
+- El correo de SANITAS es el del 03-11 (PN-92): las tres direcciones, su asunto y su
+  texto. El motor pega el Excel lleno con lo de la Bandeja y el PDF con el GI por
+  nombre, y guarda el Excel en la carpeta del GI.
+- El Excel de SANITAS y el archivo de Salud Total no se llenan con un escrito NO LISTO
+  (lo mostró la HUS0000570465).
+
+**Falta hacer, sin bloqueo (30-11)**
+- El robot de Salud Total desde la ventana: sube el archivo a `RESPUESTA_GLOSA`,
+  comprueba que quedó y arma la evidencia y la carpeta del GI (PN-90; piloto y con la
+  orden de Yesid).
+- Probar el archivo de Salud Total con una notificación real y su factura contestada en
+  la Bandeja.
+- SANITAS: probar el correo con el Excel en el PC (primero «Enviar una prueba al
+  buzón»), y el paquete de varias facturas del mismo GI con su Excel.
+- El control del escrito: grabar en el juego dorado la HUS0000570465 (un párrafo de otra
+  causal y un registro anestésico que no está en los soportes) y arreglar el freno.
+- Los vencimientos que no cuadran (Bandeja «vence 30/11», Asistente «9 días»).
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).

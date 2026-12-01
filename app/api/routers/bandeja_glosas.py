@@ -240,6 +240,16 @@ class CorreoDeRespuestaOut(BaseModel):
     origen: str = "PLANTILLA"
     por_confirmar: bool = False
     tambien_en_fisico: bool = False
+    #: PN-92 (30-11-2026): el nombre del PDF si la entidad lo recibe con otro que el de
+    #: la factura (SANITAS: «{gi}.pdf») y el Excel que va pegado al correo, si lo pide
+    #: («900006037.xlsx»).
+    nombre_del_pdf: Optional[str] = None
+    excel: Optional[str] = None
+    #: 30-11-2026 (SALUD MIA): la entidad se contesta en su plataforma y este correo es
+    #: para cuando la plataforma no deja responder. La ventana de «Marcar radicada» lo
+    #: ofrece con un botón, en vez de pedirlo siempre.
+    opcional: bool = False
+    plataforma: Optional[str] = None
 
 
 class FichaOut(BaseModel):

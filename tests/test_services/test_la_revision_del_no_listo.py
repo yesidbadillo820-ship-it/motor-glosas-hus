@@ -229,7 +229,10 @@ ESCRITO_B32 = (
 
 @pytest.mark.asyncio
 async def test_una_glosa_que_no_es_de_tarifa_sin_fecha_pide_la_fecha(monkeypatch):
-    r = await _analizar(monkeypatch, "PPL", GLOSA_B32, ESCRITO_B32)
+    # 30-11-2026: era el PPL. La malla del 18-11-2026 le da contrato hasta el
+    # 31-07-2027 (el otrosí 26), y sin la fecha ya no hay contrato vencido que
+    # mostrar: la misma glosa va con SUMIMEDICAL (FPS23-050, terminó el 31-07-2026).
+    r = await _analizar(monkeypatch, "SUMIMEDICAL", GLOSA_B32, ESCRITO_B32)
     assert FECHA in (r.faltan_datos or []), (r.motivos_bloqueo, r.faltan_datos)
     assert "FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ CONTRATO RIGE" in (r.dictamen or "")
 
@@ -292,9 +295,11 @@ def _info_coosalud(**cambios) -> dict:
 @pytest.mark.asyncio
 async def test_si_la_cuenta_favorece_a_la_entidad_el_escrito_queda_no_listo(monkeypatch):
     """Facturado $ 20.000 y pactado $ 17.000: pedir el 100 % es un defecto."""
+    # 30-11-2026: la tarifa es del contributivo, y desde la malla del 18-11 el motor
+    # solo hace la cuenta con el contrato del régimen que diga el nombre.
     r = await _analizar(
         monkeypatch,
-        "COOSALUD",
+        "COOSALUD CONTRIBUTIVO",
         B31,
         ESCRITO_TA,
         info_tarifa=_info_coosalud(valor_facturado=20000.0),
@@ -326,7 +331,9 @@ def test_el_aviso_de_la_cuenta_no_sale_reescrito_por_la_red_del_contrato_vencido
     )
     # 14-10-2026 (decisión de Yesid del 14-10, H07): sin la fecha del servicio la
     # red ya no reescribe nada; el control de abajo necesita una fecha.
-    for eps in ("NUEVA EPS", "DISPENSARIO MEDICO"):
+    # 30-11-2026: NUEVA EPS pasó a SUMIMEDICAL; la malla del 18-11 prorrogó el
+    # contrato de NUEVA EPS y el 15-09-2026 ya no estaba vencido.
+    for eps in ("SUMIMEDICAL", "DISPENSARIO MEDICO"):
         assert _no_afirmar_contrato_vencido(aviso, eps, fecha_servicio="2026-09-15") == aviso
         # El control: la frase vieja sí la reescribía.
         viejo = aviso.replace("el contrato que regía el día", "un contrato vigente a la fecha")

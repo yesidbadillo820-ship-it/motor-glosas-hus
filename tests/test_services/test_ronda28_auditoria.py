@@ -94,8 +94,8 @@ def test_match_generico_no_regresa():
     """COMPENSAR sigue resolviendo a SU contrato, no a uno ajeno.
 
     Cambió el cómo: ahora se resuelve por la FECHA DEL HECHO. El contrato
-    CSS009-2024 rigió del 4-abr-2025 al 3-abr-2026 según la malla oficial, así
-    que se comprueba dentro de ese rango.
+    CSS009-2024 rige desde el 4-abr-2025 (hasta el 3-abr-2027 según la malla del
+    18-11-2026), así que se comprueba dentro de ese rango.
     """
     import datetime as dt
 
@@ -108,6 +108,9 @@ def test_match_generico_no_regresa():
 def test_compensar_sin_contrato_despues_de_abril_2026():
     """Y después de que venció, el sistema lo dice en vez de inventarlo.
 
+    30-11-2026: con SUMIMEDICAL (FPS23-050, terminó el 31-07-2026); la malla del
+    18-11-2026 prorrogó el contrato de COMPENSAR hasta el 03-04-2027.
+
     Antes devolvía siempre la misma ficha con factor 0,90 —que además no
     coincidía con el 0,85 de la malla—. Ahora, sin contrato vigente, se
     defiende a tarifa SOAT plena, que es lo que corresponde jurídicamente y
@@ -117,12 +120,12 @@ def test_compensar_sin_contrato_despues_de_abril_2026():
 
     from app.services.glosa_ia_prompts import get_contrato
 
-    ficha = get_contrato("COMPENSAR", dt.date(2026, 7, 29))
+    ficha = get_contrato("SUMIMEDICAL", dt.date(2026, 9, 15))
     assert ficha["numero"] == "SIN CONTRATO PACTADO"
     assert ficha["factor"] == 1.00
     assert "no había contrato vigente" in ficha["nota"]
     # Y dice cuál existió, para que el auditor sepa qué pasó.
-    assert "CSS009-2024" in ficha["nota"]
+    assert "FPS23-050" in ficha["nota"]
     assert get_contrato("EPS")["numero"] == "SIN CONTRATO PACTADO"
 
 

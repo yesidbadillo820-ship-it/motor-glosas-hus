@@ -86,7 +86,14 @@ en rojo, **no se sube**: se avisa qué regla se incumplió.
 1. Barra lateral → **Objeciones DGH**.
 2. Arrastrar el Excel de la entidad y el export del DGH.
 3. Dejar la entidad en «Reconocerla sola» (o elegirla) y confirmar la fecha.
-4. **Armar el archivo**. En lotes grandes tarda hasta medio minuto.
+4. **Armar el archivo**. Corre por detrás, como la mesa de conciliación: la
+   pantalla dice cuánto lleva y el túnel ya no lo corta a los 100 segundos.
+   Con un export grande puede tardar unos minutos: no cierre la página.
+   - Si algo falla, lo dice con palabras. Por ejemplo: que el motor se estaba
+     reiniciando (error 502) o que tardó más de lo que aguanta la conexión
+     (error 524).
+   - Antes del 30-11-2026 esos casos salían como «Unexpected token '<',
+     "<!DOCTYPE "… is not valid JSON» (lote del Dispensario del 26-11).
 5. Mirar el resumen y la tabla de revisión, y descargar.
 
 Lo que quede en la tabla de revisión se completa a mano en el Excel antes de

@@ -479,6 +479,31 @@ class TokenResponse(BaseModel):
     must_change_password: Optional[bool] = False
 
 
+class PedidoDeClaveNueva(BaseModel):
+    """«¿Olvidó su clave?» de la entrada (PN-96)."""
+
+    correo: str = Field(..., min_length=3, max_length=200)
+
+
+class RespuestaPedidoDeClave(BaseModel):
+    """Siempre la misma, exista o no el correo (app/services/clave_olvidada.py)."""
+
+    mensaje: str
+
+
+class PedidoDeClavePendiente(BaseModel):
+    id: int
+    nombre: str
+    email: str
+    pedida_en: str
+
+
+class PedidosDeClave(BaseModel):
+    """Los pedidos de clave nueva sin atender, para administración (PN-96)."""
+
+    pendientes: list[PedidoDeClavePendiente]
+
+
 class CambiarPasswordRequest(BaseModel):
     password_actual: str = Field(..., min_length=1, max_length=200)
     password_nueva: str = Field(
@@ -699,6 +724,11 @@ class GlosaExpedienteOut(BaseModel):
     dictamen_generado_en: Optional[str] = None
     dictamen_stale: Optional[bool] = None
     dictamen_stale_motivo: Optional[str] = None
+    #: El escrito que muestra la ficha de la Bandeja cuando no es el de la glosa
+    #: misma: el de sus conceptos, o su última versión guardada. `escrito_fuente`
+    #: dice cuál; vacío, «Analizar» pinta `dictamen` (01-12-2026).
+    escrito_guardado: Optional[str] = None
+    escrito_fuente: Optional[str] = None
 
     # Radicación y trazabilidad con Dinámica Gerencial.
     numero_radicado: Optional[str] = None
@@ -735,6 +765,32 @@ class GlosaExpedienteOut(BaseModel):
     nota_credito_observacion: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RespuestasGuardadasIn(BaseModel):
+    """Los conceptos de la factura que «Analizar todos» va a responder (01-12-2026)."""
+
+    conceptos: list[int] = Field(..., min_length=1, max_length=5000)
+
+
+class RespuestaGuardadaOut(BaseModel):
+    """Lo que ya tiene contestado un concepto: «Analizar todos» lo trae como está, sin
+    IA (01-12-2026). `de_una_persona`: la escribió la médica o el gestor a mano.
+    `calificado_ahora`: el veredicto no estaba guardado y se sacó ahora, sin IA."""
+
+    concepto_id: int
+    glosa_id: int
+    de_una_persona: bool
+    veredicto: str
+    calificado_ahora: bool = False
+    motivos: list[str] = []
+    faltan: list[str] = []
+    valor_aceptado: float = 0.0
+    dictamen_html: str
+
+
+class RespuestasGuardadasOut(BaseModel):
+    respuestas: list[RespuestaGuardadaOut]
 
 
 # ── «Marcar radicada» envía la respuesta por el canal de la entidad (27-11-2026) ──
@@ -818,3 +874,166 @@ class CanalDeLaVentanaOut(BaseModel):
     aviso: str = ""
     texto: str = ""
     robot: Optional[RobotDeLaVentanaOut] = None
+    # 30-11-2026 (PN-90): SALUD TOTAL se contesta con el archivo RTAGLOSA, que la
+    # ventana arma con lo contestado en la Bandeja (`salud_total_desde_la_bandeja`).
+    salud_total: bool = False
+    # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel (900006037.xlsx) con lo
+    # contestado en la Bandeja (`sanitas_desde_la_bandeja`).
+    sanitas: bool = False
+
+
+class ProblemaDelRegistroOut(BaseModel):
+    """Un registro de la notificación de Salud Total que no tiene respuesta segura."""
+
+    numreg: str = ""
+    codigo: str = ""
+    servicio: str = ""
+    valor: float = 0.0
+    motivo: str = ""
+
+
+class GrupoDelArchivoOut(BaseModel):
+    """Una respuesta distinta del archivo de Salud Total: la que leen sus registros."""
+
+    codigo_glosa: str = ""
+    codigo_respuesta: str = ""
+    observacion: str = ""
+    letras: int = 0
+    de_la_plantilla: bool = False
+    registros: int = 0
+    valor: float = 0.0
+    aceptado: float = 0.0
+
+
+class FacturaDelArchivoOut(BaseModel):
+    """Una factura de la notificación de Salud Total y lo que el archivo dice de ella."""
+
+    factura: str
+    numero: str
+    glosa_id: Optional[int] = None
+    radicado_salud_total: str = ""
+    registros: int = 0
+    valor: float = 0.0
+    de_la_bandeja: int = 0
+    en_cero_con_plantilla: int = 0
+    # PN-94: los registros en $ 0 no van (no son glosa).
+    en_cero_fuera: int = 0
+    solo_en_cero: bool = False
+    aceptado: float = 0.0
+    completa: bool = False
+    incluida: bool = False
+    problemas: list[ProblemaDelRegistroOut] = []
+    cuantos_problemas: int = 0
+    grupos: list[GrupoDelArchivoOut] = []
+
+
+class FacturaDelExcelDeSanitasOut(BaseModel):
+    """Una factura del Excel de SANITAS y lo que el motor le pone (PN-91)."""
+
+    factura: str
+    numero: str
+    glosa_id: Optional[int] = None
+    registros: int = 0
+    valor: float = 0.0
+    de_la_bandeja: int = 0
+    ya_traian_respuesta: int = 0
+    aceptado: float = 0.0
+    completa: bool = False
+    incluida: bool = False
+    problemas: list[ProblemaDelRegistroOut] = []
+    cuantos_problemas: int = 0
+    grupos: list[GrupoDelArchivoOut] = []
+
+
+class ExcelDeSanitasOut(BaseModel):
+    """Lo que la ventana de «Marcar radicada» muestra antes de bajar el Excel de SANITAS
+    lleno (PN-91)."""
+
+    nombre: str
+    registros: int = 0
+    trae_esta_factura: bool = False
+    renglones: int = 0
+    llenados: int = 0
+    ya_traian_respuesta: int = 0
+    facturas: list[FacturaDelExcelDeSanitasOut] = []
+    avisos: list[str] = []
+
+
+class ArchivoDeSaludTotalOut(BaseModel):
+    """Lo que la ventana de «Marcar radicada» muestra antes de bajar el archivo de
+    Salud Total (PN-90): factura por factura, qué va y qué falta."""
+
+    nombre: str
+    registros: int = 0
+    trae_esta_factura: bool = False
+    facturas: list[FacturaDelArchivoOut] = []
+    avisos: list[str] = []
+
+
+class ConstanciaDelFtpOut(BaseModel):
+    """Lo que contestó el servidor de Salud Total al subir el RTAGLOSA (PN-90)."""
+
+    servidor: str
+    carpeta: str
+    nombre: str
+    bytes_archivo: int
+    bytes_servidor: Optional[int] = None
+    hora_servidor: str = ""
+    huella_archivo: str = ""
+    ya_estaba: bool = False
+    respuesta_servidor: str = ""
+    listado: list[str] = []
+    listado_fallo: str = ""
+    # 01-12-2026: cuántas veces se intentó y qué dijo cada corte antes de recibir el archivo.
+    intentos: int = 0
+    cortes: list[str] = []
+
+
+class SubidaASaludTotalOut(BaseModel):
+    """«⬆ Subir a Salud Total» (o el ensayo) desde «Marcar radicada» (PN-90): si quedó en
+    el servidor, qué facturas quedaron radicadas con el GI, la carpeta del GI y el
+    pantallazo en PNG (base64)."""
+
+    ensayo: bool
+    quedo: bool
+    nombre: str
+    registros: int = 0
+    facturas: list[str] = []
+    consecutivo: str = ""
+    radicadas: list[str] = []
+    carpeta: str = ""
+    aviso: str = ""
+    constancia: Optional[ConstanciaDelFtpOut] = None
+    pantallazo_png: str = ""
+
+
+class GrupoDelAvanceOut(BaseModel):
+    """Un grupo de «Cómo va cada entidad» (`avance_del_libro.GRUPOS`)."""
+
+    clave: str
+    nombre: str
+    explicacion: str
+
+
+class AvanceDeLaEntidadOut(BaseModel):
+    """Las glosas de una entidad del libro, por grupo: cuántas y cuánta plata del libro.
+    El total del libro va con la entidad «TOTAL»."""
+
+    entidad: str
+    glosas: int
+    valor: float
+    cuentas: dict[str, int]
+    valores: dict[str, float]
+
+
+class AvanceDelLibroOut(BaseModel):
+    """«Cómo va cada entidad» de un proceso de «Subir Excel», contado en la base en el
+    momento (01-12-2026). Sin el libro guardado: `disponible` False y `motivo`."""
+
+    disponible: bool
+    motivo: Optional[str] = None
+    contado_en: Optional[str] = None
+    grupos: list[GrupoDelAvanceOut] = []
+    entidades: list[AvanceDeLaEntidadOut] = []
+    total: Optional[AvanceDeLaEntidadOut] = None
+    en_el_motor: int = 0

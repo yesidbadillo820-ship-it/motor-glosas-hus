@@ -27,7 +27,9 @@ _BANCO = {
         "plantillas"
     ]
 }
-# N16 de la batería: NUEVA EPS, cuyo contrato venció el 31-03-2026.
+# N16 de la batería: NUEVA EPS, cuyo contrato venció el 31-03-2026. 30-11-2026: la malla
+# del 18-11-2026 lo prorrogó hasta 2027; el pagador con el contrato terminado el
+# 15-09-2026 es SUMIMEDICAL (FPS23-050, terminó el 31-07-2026).
 N16 = (
     "TA0201 - DIFERENCIA ENTRE EL VALOR FACTURADO Y EL VALOR PACTADO - SE FACTURAN $ 57.300, "
     "SE RECONOCEN $ 45.000 Y SE OBJETAN $ 12.300 - CUPS 890202 - CONSULTA DE PRIMERA VEZ POR "
@@ -35,7 +37,7 @@ N16 = (
 )
 
 
-def _servidas(Sesion, *, con_cuenta: bool, eps: str = "NUEVA EPS", glosa: str = N16) -> list[str]:
+def _servidas(Sesion, *, con_cuenta: bool, eps: str = "SUMIMEDICAL", glosa: str = N16) -> list[str]:
     from datetime import date
 
     from app.services.few_shot_gold import obtener_ejemplos_gold

@@ -45,7 +45,14 @@ from tests.test_services.escritos_de_la_bateria_al_limite import ESCRITOS
 from tests.test_services.test_bateria_9c39ebc3_cobrodoble import _motor
 
 RAIZ = Path(__file__).resolve().parents[2]
-_ARCHIVOS = sorted((RAIZ / "tools").glob("bateria_ia_casos*.json"))
+# 30-11-2026: la batería 5, como era cuando se grabaron las respuestas de la IA de estas
+# pruebas (antes de la malla del 18-11-2026). La de `tools/` se volvió a generar con la
+# malla nueva y sus casos cambiaron.
+_GRABADA = RAIZ / "tests" / "test_services" / "bateria_ia_casos_5_grabada.json"
+_ARCHIVOS = [
+    _GRABADA if p.name == "bateria_ia_casos_5.json" else p
+    for p in sorted((RAIZ / "tools").glob("bateria_ia_casos*.json"))
+]
 
 
 def _casos_de(archivo: Path) -> list[dict]:

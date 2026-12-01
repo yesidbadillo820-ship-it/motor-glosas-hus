@@ -1638,6 +1638,57 @@ def aviso_de_ubicaciones(items: list[dict], sin_buscar: bool = False) -> str:
     )
 
 
+# 30-11-2026 (HUS0000566818, SALUD TOTAL). Al corregir a mano, el aviso de arriba se
+# quedaba pegado con la frase del escrito de antes: el gestor quitó la frase, y tres
+# conceptos (53 renglones) siguieron NO LISTO con «solo se quita volviendo a analizar»,
+# que borra lo que él escribió. El aviso trae sus frases: se vuelven a buscar en el
+# escrito nuevo (`escrito_cambiado`). Si ya no están, el aviso sale; si siguen, vuelve.
+_RE_AVISO_DE_UBICACIONES = re.compile(
+    r"(?P<abre><div class=\"aviso-no-radicar\"[^>]*>)?"
+    r"⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la IA escribió (?P<cual>una ubicación que el "
+    r"motor no halló en los PDF radicados en Y:, y el motor no cambió el texto|el archivo y "
+    r"la página de un soporte, y en esta glosa el motor no busca en los PDF radicados en Y:, "
+    r"así que no lo comprobó\. El motor no cambió el texto): (?P<frases>«.*?»)\. "
+    r"(?:Corríjala con el archivo y la página de «Lo que el escrito cita», o quítela\."
+    r"|Compruébelo en el soporte, o quítelo\.)(?(abre)</div>)",
+    re.DOTALL,
+)
+_RE_AVISO_VACIO = re.compile(r"<div class=\"aviso-no-radicar\"[^>]*>\s*</div>")
+
+
+def quitar_el_aviso_de_ubicaciones(dictamen: str) -> tuple[str, list[str], bool]:
+    """El dictamen sin el aviso de `aviso_de_ubicaciones`, las frases que señalaba y si
+    era el de una glosa que no busca en Y: (`sin_buscar`). Los otros avisos «CONFIRME
+    ESTE DATO» (el artículo que no existe, la factura de compra) se quedan."""
+    from html import unescape
+
+    frases: list[str] = []
+    sin_buscar = False
+
+    def _quitar(m: "re.Match[str]") -> str:
+        nonlocal sin_buscar
+        if m.group("cual").startswith("el archivo"):
+            sin_buscar = True
+        cuerpo = m.group("frases").strip()[1:-1]  # sin la « del inicio ni la » del final
+        for frase in cuerpo.split("» · «"):
+            frase = unescape(frase).strip()
+            if frase and frase not in frases:
+                frases.append(frase)
+        return ""
+
+    limpio = _RE_AVISO_DE_UBICACIONES.sub(_quitar, str(dictamen or ""))
+    if not frases:
+        return str(dictamen or ""), [], False
+    return _RE_AVISO_VACIO.sub("", limpio), frases, sin_buscar
+
+
+def frases_que_siguen(frases: list[str], escrito: str | None) -> list[str]:
+    """Las `frases` que siguen en `escrito` (texto o HTML), comparadas como en
+    `siguen_en_el_escrito`: sin tildes, sin comillas y sin fijarse en los espacios."""
+    items = [{"frase": f, "lugar": f} for f in frases]
+    return [x["frase"] for x in siguen_en_el_escrito(items, escrito)]
+
+
 # 28-10-2026 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor;
 # P-128). En una glosa que no busca en Y: (una CL de estancia), la IA puede escribir
 # «LA EPICRISIS OBRA EN EL ARCHIVO HEV_…PDF, PÁGINA 2» con la forma de P-117, y nadie

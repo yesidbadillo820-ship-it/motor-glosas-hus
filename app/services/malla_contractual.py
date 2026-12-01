@@ -1,8 +1,12 @@
 """La malla de contratación del HUS, como dato — y qué contrato regía cuándo.
 
-DE DÓNDE SALE. Del documento oficial `MALLA_CONTRATACIÓN_28072026.pdf` que
-mantiene el área de contratación. Es la fuente de verdad sobre qué contrato
-tiene cada pagador, con qué tarifa y hasta cuándo.
+DE DÓNDE SALE. Del documento oficial que mantiene el área de contratación: hoy,
+`MALLA CONTRATACIÓN 18-11-2026` (lo mandó Yesid el 30-11-2026; antes regía la del
+28-07-2026, `MALLA_CONTRATACIÓN_28072026.pdf`). Es la fuente de verdad sobre qué
+contrato tiene cada pagador y hasta cuándo. La malla del 18-11 no trae la columna de
+tarifas: la tarifa de cada contrato que ya estaba sigue siendo la de la malla del 28-07,
+y la de uno nuevo sale de su contrato o queda «TARIFAS PACTADAS», sin factor, hasta que
+se conozca (no se supone).
 
 LOS DOS PROBLEMAS QUE RESUELVE
 
@@ -37,8 +41,8 @@ from typing import Any
 from app.services.pagador_normalizer import nombra_otra_unidad
 
 # Fecha del documento del que salieron estos datos. Sirve para que la pantalla
-# pueda decir "malla al 28-jul-2026" y para saber cuándo toca actualizarla.
-FECHA_MALLA = date(2026, 7, 28)
+# pueda decir "malla al 18-nov-2026" y para saber cuándo toca actualizarla.
+FECHA_MALLA = date(2026, 11, 18)
 
 # A partir de cuántos días de anticipación se avisa que un contrato se acaba.
 # Renegociar un contrato hospitalario toma semanas; 60 días es lo que el área
@@ -95,7 +99,18 @@ class Contrato:
 
 _D = date
 
-# ─── La malla, al 28-jul-2026 ─────────────────────────────────────────────
+# ─── La malla, al 18-nov-2026 ─────────────────────────────────────────────
+#
+# 30-11-2026 (Yesid mandó la malla del 18-11: «tener presente esta informacion»;
+# MG-13: «Manda la malla … Cuando la malla se actualice, entra lo nuevo»). Lo que
+# cambió frente a la del 28-07:
+#   - prorrogados hasta 2027: COOSALUD subsidiado, COMPENSAR, NUEVA EPS, SALUD MIA
+#     (los dos) y el otrosí del PPL (y el contrato del PPL, hasta el 30-11-2026);
+#   - nuevos: los dos de la Policía (068-5-200171-26, oncología, y 068-5-200226-26,
+#     con su carta de inicio del 13-11-2026), el de COLMENA (CW2366389), el de
+#     hemoderivados de EVOLUZION y el de referencia de CLÍNICA REVIVIR (con su
+#     contrato del 04-11-2026). Los de antes se quedan: cubren las fechas en que
+#     regían.
 
 MALLA: tuple[Contrato, ...] = (
     Contrato(
@@ -103,7 +118,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="COOSALUD (Subsidiado)",
         numero="68001S00060339-24",
         desde=_D(2024, 5, 1),
-        hasta=_D(2026, 4, 30),
+        hasta=_D(2027, 4, 30),
         tarifa_texto="SOAT -15%, TARIFAS INSTITUCIONALES",
         factor=0.85,
         base="MIXTA",
@@ -114,7 +129,7 @@ MALLA: tuple[Contrato, ...] = (
         ),
         observacion=(
             "Medicamentos y dispositivos proporcionados por la ESE HUS se reconocen "
-            "a tarifas de las Resoluciones HUS y anexo tarifario."
+            "a tarifas de las Resoluciones HUS y anexo tarifario. Prórroga automática."
         ),
         alias=("COOSALUD SUBSIDIADO",),
     ),
@@ -139,7 +154,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="COMPENSAR EPS",
         numero="CSS009-2024",
         desde=_D(2025, 4, 4),
-        hasta=_D(2026, 4, 3),
+        hasta=_D(2027, 4, 3),
         tarifa_texto="SOAT -15% Y TARIFAS PROPIAS",
         factor=0.85,
         base="MIXTA",
@@ -149,6 +164,7 @@ MALLA: tuple[Contrato, ...] = (
             "Medicamentos ambulatorios",
             "MAOS: lo entrega la EPS",
         ),
+        observacion="Prórroga automática.",
     ),
     Contrato(
         pagador="FAMISANAR",
@@ -194,7 +210,7 @@ MALLA: tuple[Contrato, ...] = (
         factor=0.80,
         base="SOAT_SMLV",
         tecnologias="Todos los servicios que presta la ESE HUS",
-        observacion="2025: $3.235.000.000 · 2026: acta de reconocimiento 01 de abril de 2026.",
+        observacion="$50.000 (2025) y $3.235.000.000 (2026). Acta de reconocimiento: 14 de marzo de 2026.",
         alias=("DISPENSARIO", "DSE EJERCITO", "EJERCITO", "DMBUG"),
     ),
     Contrato(
@@ -226,11 +242,50 @@ MALLA: tuple[Contrato, ...] = (
         tecnologias="Servicios prestados por la ESE HUS",
     ),
     Contrato(
+        pagador="POLICIA NACIONAL ONCOLOGIA",
+        nombre_malla="REGIONAL DE ASEGURAMIENTO EN SALUD No. 5 — POLICÍA (oncología)",
+        numero="068-5-200171-26",
+        desde=_D(2026, 9, 9),
+        hasta=_D(2026, 11, 15),
+        hasta_agotar_recurso=True,
+        # La malla del 18-11 no trae la tarifa, y este contrato no está en el motor:
+        # no se supone la del anterior (SOAT UVB -8 %).
+        tarifa_texto="TARIFAS PACTADAS",
+        factor=None,
+        base="PACTADA",
+        tecnologias=(
+            "Servicios en el marco del servicio de oncología, incluidos los "
+            "medicamentos requeridos para el tratamiento"
+        ),
+        observacion="$1.200.000.000 para 2026.",
+    ),
+    Contrato(
+        pagador="POLICIA NACIONAL",
+        nombre_malla="REGIONAL DE ASEGURAMIENTO EN SALUD No. 5 — POLICÍA",
+        numero="068-5-200226-26",
+        desde=_D(2026, 11, 13),
+        hasta=_D(2027, 3, 31),
+        hasta_agotar_recurso=True,
+        # Ni la malla del 18-11 ni la carta de inicio traen la tarifa: no se supone.
+        tarifa_texto="TARIFAS PACTADAS",
+        factor=None,
+        base="PACTADA",
+        tecnologias=(
+            "Servicios de salud de mediana y alta complejidad: atención ambulatoria, "
+            "hospitalaria y de urgencias, con medicamentos, insumos y materiales "
+            "médico-quirúrgicos"
+        ),
+        observacion=(
+            "$6.281.000.000 con IVA: $1.981.000.000 de 2026 y $4.300.000.000 de 2027. "
+            "Carta de inicio GS-2026-023891 del 13-11-2026."
+        ),
+    ),
+    Contrato(
         pagador="NUEVA EPS",
         nombre_malla="NUEVA EPS (Subsidiado/Contributivo)",
         numero="02-01-06-00077-2017",
         desde=_D(2017, 3, 31),
-        hasta=_D(2026, 3, 31),
+        hasta=_D(2027, 3, 31),
         tarifa_texto="SOAT -20%",
         factor=0.80,
         base="SOAT",
@@ -248,7 +303,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="CONSORCIO PPL FIDUCIARIA CENTRAL S.A.",
         numero="IPS-001B-2022",
         desde=_D(2022, 1, 1),
-        hasta=_D(2025, 11, 30),
+        hasta=_D(2026, 11, 30),
         tarifa_texto="SOAT -15%, TARIFAS INSTITUCIONALES",
         factor=0.85,
         base="MIXTA",
@@ -261,7 +316,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="CONSORCIO PPL FIDUCIARIA CENTRAL S.A. — Otrosí N° 26",
         numero="IPS-001B-2022 Otrosí N° 26",
         desde=_D(2026, 1, 1),
-        hasta=_D(2026, 7, 31),
+        hasta=_D(2027, 7, 31),
         tarifa_texto="SOAT -15%, TARIFAS INSTITUCIONALES",
         factor=0.85,
         base="MIXTA",
@@ -307,7 +362,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="SALUD MIA (subsidiado)",
         numero="SSA2025EVE3A005",
         desde=_D(2025, 6, 1),
-        hasta=_D(2026, 5, 31),
+        hasta=_D(2027, 5, 31),
         tarifa_texto="SOAT -15% Y TARIFAS PROPIAS",
         factor=0.85,
         base="MIXTA",
@@ -323,7 +378,7 @@ MALLA: tuple[Contrato, ...] = (
         nombre_malla="SALUD MIA (contributivo)",
         numero="CSA2025EVE3A005",
         desde=_D(2025, 6, 1),
-        hasta=_D(2026, 5, 31),
+        hasta=_D(2027, 5, 31),
         tarifa_texto="SOAT -15% Y TARIFAS PROPIAS",
         factor=0.85,
         base="MIXTA",
@@ -399,6 +454,21 @@ MALLA: tuple[Contrato, ...] = (
         alias=("COLMENA SEGUROS",),
     ),
     Contrato(
+        pagador="COLMENA",
+        nombre_malla="COLMENA SEGUROS ARL",
+        numero="CW2366389",
+        desde=_D(2026, 8, 31),
+        hasta=_D(2027, 9, 1),
+        # La malla del 18-11 no trae la tarifa: no se supone la de antes.
+        tarifa_texto="TARIFAS PACTADAS",
+        factor=None,
+        base="PACTADA",
+        tecnologias="Servicios prestados por la ESE HUS, previa autorización",
+        exclusiones=("Medicamentos ambulatorios",),
+        observacion="$100.000.000.",
+        alias=("COLMENA SEGUROS",),
+    ),
+    Contrato(
         pagador="VITALQ",
         nombre_malla="VITALQ S.A.S. - BIC",
         numero="",
@@ -419,6 +489,17 @@ MALLA: tuple[Contrato, ...] = (
         factor=None,
         base="PACTADA",
         tecnologias="Servicios de referencia y contrarreferencia",
+    ),
+    Contrato(
+        pagador="EVOLUZION",
+        nombre_malla="EVOLUZION (hemoderivados)",
+        numero="",
+        desde=_D(2025, 8, 13),
+        hasta=_D(2026, 12, 31),
+        tarifa_texto="TARIFAS PACTADAS",
+        factor=None,
+        base="PACTADA",
+        tecnologias="Solo servicio de suministro de hemoderivados",
     ),
     Contrato(
         pagador="MESSER COLOMBIA",
@@ -443,6 +524,29 @@ MALLA: tuple[Contrato, ...] = (
         base="PROPIA",
         tecnologias="Solo servicio de suministro de hemoderivados",
         alias=("REVIVIR",),
+    ),
+    Contrato(
+        pagador="CLINICA REVIVIR",
+        nombre_malla="CLÍNICA REVIVIR S.A. (referencia y contrarreferencia)",
+        numero="",
+        # La malla dice del 03-11-2026 al 04-11-2027; el contrato se firmó el
+        # 04-11-2026 por doce meses (cláusula sexta). Manda la malla (MG-13).
+        desde=_D(2026, 11, 3),
+        hasta=_D(2027, 11, 4),
+        tarifa_texto="SOAT UVB -3%, TARIFAS INSTITUCIONALES",
+        factor=0.97,
+        base="SOAT_UVB",
+        tecnologias="Servicios de referencia y contrarreferencia, por evento",
+        exclusiones=(
+            "Medicamentos de oncología y hematooncología: los suministra CLÍNICA REVIVIR",
+            "Radiología intervencionista y angiografía ambulatorias: solo con pago anticipado",
+        ),
+        observacion=(
+            "Contrato del 04-11-2026, cláusula octava: SOAT UVB -3 % y tarifas "
+            "institucionales del HUS; en la Unidad de Quemados, SOAT UVB +15 %; "
+            "medicamentos y dispositivos por las resoluciones del HUS."
+        ),
+        alias=("REVIVIR", "CLINICA REVIVIR S.A."),
     ),
     Contrato(
         pagador="FCV",
@@ -548,6 +652,21 @@ def contratos_de(pagador: str) -> list[Contrato]:
         return all(t in palabras for t in n.split())
 
     encontrados = [c for c in MALLA if _encaja(c.pagador) or any(_encaja(a) for a in c.alias)]
+    # 01-12-2026 (GL-8041, «COMPAÑIA MUNDIAL DE SEGUROS S.A. ACCIDENTES PERSONALES»).
+    # La misma regla del SOAT de arriba, para la ARL y los accidentes personales: el
+    # alias «MUNDIAL» la llevaba al contrato «SEGUROS MUNDIAL ARL» (SOAT UVB −3 %), y el
+    # escrito que decía, con razón, que no hay contrato quedó NO LISTO por
+    # «contradecir el contrato cargado». Si el pagador dice su línea, no cae en un
+    # contrato que dice ser solo de la otra. Un contrato que no dice su línea, o que
+    # dice cubrir las dos (POSITIVA: «ARL: accidente de trabajo, enfermedad
+    # profesional y accidentes personales»), sigue valiendo.
+    linea = _linea(pagador)
+    if linea:
+        encontrados = [
+            c
+            for c in encontrados
+            if not _lineas_del_contrato(c) or linea in _lineas_del_contrato(c)
+        ]
     # P-116 (27-10-2026). Yesid: «tambien hay dispensario naval y aero». Un
     # dispensario de otra unidad (Nivel II Bogotá, Bahía Málaga, naval, aéreo),
     # con NIT propio, entraba por el alias «DISPENSARIO» y recibía el contrato
@@ -584,8 +703,8 @@ def vigente(pagador: str, dia: date) -> Contrato | None:
     Devolver None es una respuesta útil, no un fallo: significa que ese día no
     había marco contractual, y eso cambia por completo la defensa de la glosa.
     """
-    candidatos = [c for c in contratos_de(pagador) if c.vigente_en(dia)]
-    if not candidatos:
+    todos = contratos_de(pagador)
+    if not todos:
         return None
 
     # `contratos_de` ya los devolvió del más específico al más general, y ese
@@ -594,13 +713,79 @@ def vigente(pagador: str, dia: date) -> Contrato | None:
     # después— para cualquier glosa de la Policía. Otro objeto, otro
     # presupuesto, y el dictamen citando el contrato equivocado.
     #
+    # 30-11-2026 (malla del 18-11). El pagador es el MÁS ESPECÍFICO de todos, no
+    # el más específico de los que estaban vigentes ese día: con la malla nueva,
+    # la Policía general no tiene contrato entre el 16-08 y el 12-11-2026 y la de
+    # oncología sí (068-5-200171-26, del 09-09). Una glosa de la Policía general
+    # de septiembre salía con el contrato de oncología. Ese día no había contrato
+    # suyo, y eso es lo que se dice (`premisa_contractual` ya lo hacía así).
+    #
     # La fecha solo desempata entre contratos del MISMO pagador: ahí sí manda
     # el que empezó después, porque es el que renovó o modificó al anterior
     # (el PPL y su otrosí, COOSALUD subsidiado y contributivo).
-    mas_especifico = candidatos[0].pagador
-    del_mismo = [c for c in candidatos if c.pagador == mas_especifico]
+    mas_especifico = todos[0].pagador
+    del_mismo = [c for c in todos if c.pagador == mas_especifico and c.vigente_en(dia)]
+    if not del_mismo:
+        return None
+    # 30-11-2026. EL RÉGIMEN, CUANDO EL NOMBRE LO DICE. Con la malla del 18-11
+    # los dos contratos de COOSALUD (subsidiado y contributivo) rigen todo 2026;
+    # con la del 28-07 el subsidiado había terminado el 30-04 y solo quedaba el
+    # contributivo, así que una glosa de un paciente del subsidiado salía con el
+    # número del contributivo. Si el pagador dice su régimen («COOSALUD EPS-S»,
+    # «… SUBSIDIADO», «… CONTRIBUTIVO»), gana el contrato de ese régimen. Si no
+    # lo dice, queda como estaba: el primero de la malla (el subsidiado), y la
+    # cuenta de tarifa no se hace con una fila del otro
+    # (`generador.tarifas._es_del_contrato_vigente`).
+    regimen = _regimen(pagador)
+    if regimen:
+        del_regimen = [c for c in del_mismo if _regimen_del_contrato(c) == regimen]
+        if del_regimen:
+            del_mismo = del_regimen
     del_mismo.sort(key=lambda c: c.desde, reverse=True)
     return del_mismo[0]
+
+
+def _regimen(texto: str) -> str:
+    """«SUBSIDIADO», «CONTRIBUTIVO» o «» según lo que diga el nombre."""
+    n = _normalizar(texto)
+    sub = bool(re.search(r"(?<![A-Z0-9])(SUBSIDIADO|EPS[ -]?S)(?![A-Z0-9])", n))
+    con = bool(re.search(r"(?<![A-Z0-9])CONTRIBUTIVO(?![A-Z0-9])", n))
+    if sub == con:
+        return ""
+    return "SUBSIDIADO" if sub else "CONTRIBUTIVO"
+
+
+def _regimen_del_contrato(c: "Contrato") -> str:
+    return _regimen(" ".join((c.nombre_malla, *c.alias)))
+
+
+# La línea de una aseguradora que vende las dos: riesgos laborales (ARL) y accidentes
+# personales (AP). En el nombre del pagador solo cuenta la frase completa; «AP» suelto,
+# solo en el nombre que trae la malla («SEGUROS AURORA / AP»).
+_LINEA_ARL = re.compile(r"(?<![A-Z0-9])(?:ARL|RIESGOS\s+(?:LABORALES|PROFESIONALES))(?![A-Z0-9])")
+_LINEA_AP = re.compile(r"(?<![A-Z0-9])ACCIDENTES?\s+PERSONAL(?:ES)?(?![A-Z0-9])")
+_AP_EN_LA_MALLA = re.compile(r"(?<![A-Z0-9])AP(?![A-Z0-9])")
+
+
+def _linea(pagador: str) -> str:
+    """«ARL», «AP» o «» según lo que diga el nombre del pagador."""
+    n = _normalizar(pagador)
+    arl, ap = bool(_LINEA_ARL.search(n)), bool(_LINEA_AP.search(n))
+    if arl == ap:
+        return ""
+    return "ARL" if arl else "AP"
+
+
+def _lineas_del_contrato(c: "Contrato") -> set[str]:
+    """Las líneas que el contrato dice cubrir, por su nombre, alias y observaciones.
+    Vacío si no dice ninguna."""
+    texto = _normalizar(" ".join((c.nombre_malla, *c.alias, c.tecnologias, c.observacion)))
+    lineas: set[str] = set()
+    if _LINEA_ARL.search(texto):
+        lineas.add("ARL")
+    if _LINEA_AP.search(texto) or _AP_EN_LA_MALLA.search(_normalizar(c.nombre_malla)):
+        lineas.add("AP")
+    return lineas
 
 
 def _como_se_llama_el_vinculo(c: "Contrato") -> str:

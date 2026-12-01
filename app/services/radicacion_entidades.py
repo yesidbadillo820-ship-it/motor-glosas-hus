@@ -463,11 +463,23 @@ def canal_de(
         "aviso": aviso,
         # 25-11-2026 (FAMISANAR, P-160): con el correo, cómo se manda.
         "correo_de_respuesta": (
-            _con_el_motor(correo_de_respuesta([entidad, *otros_nombres], [nit]))
-            if modo == "CORREO" and con_el_correo
-            else None
+            _correo_del_canal(modo, entidad, otros_nombres, nit) if con_el_correo else None
         ),
     }
+
+
+def _correo_del_canal(
+    modo: str, entidad: str, otros_nombres: Iterable[str], nit: str
+) -> Optional[dict[str, Any]]:
+    """El correo de la entidad en «Radicar respuestas por entidad»: el de las que se
+    contestan por correo y, desde el 30-11-2026, el de las que se contestan en su
+    plataforma y tienen un correo para cuando la plataforma no deja (SALUD MIA)."""
+    if modo not in ("CORREO", "PORTAL"):
+        return None
+    cr = correo_de_respuesta([entidad, *otros_nombres], [nit])
+    if modo == "PORTAL" and not (cr and cr.get("opcional")):
+        return None
+    return _con_el_motor(cr)
 
 
 def _con_el_motor(cr: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
@@ -633,7 +645,18 @@ def correo_de_respuesta(
         propias |= _propias(n)
     for e in _correos_de_respuesta():
         if (e.get("nit") and e["nit"] in digitos) or propias & set(e.get("nombres") or ()):
-            return {**e, "origen": "PLANTILLA", "por_confirmar": False}
+            # 30-11-2026 (SALUD MIA). Yesid: «enviar correo porque no deja responder por la
+            # entidad colocar la opcion en el motor de glosas de envio por correo». La
+            # entidad se contesta en su plataforma; este correo es para cuando no deja
+            # (`solo_si_la_plataforma_no_deja`), y la ventana lo ofrece con un botón.
+            plataforma = str(e.get("solo_si_la_plataforma_no_deja") or "")
+            return {
+                **e,
+                "origen": "PLANTILLA",
+                "por_confirmar": False,
+                "opcional": bool(plataforma),
+                "plataforma": plataforma,
+            }
     return _correo_de_la_ficha(nombres, nits)
 
 

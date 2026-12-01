@@ -110,15 +110,174 @@ pidió «sí, arme la versión estrategia».
   gráfico, y Yesid tenía el «Oro PRO» puesto dos veces. Se le dijo que quitara
   el repetido, sin cambiar de plan. El tablero de la estrategia pasó a salir
   abajo a la derecha (se puede cambiar), para no tapar el del indicador.
+- **Lo que mostró el Probador (10:40, «ya lo hice»):** la estrategia guardó sin
+  errores y corrió con las velas de 1 minuto que TradingView tenía cargadas,
+  del 22 al 30 de noviembre:
+  - +111,33 USD (+1,59 %);
+  - la peor caída fue de 134,85 USD (1,88 %);
+  - el factor de ganancia fue de 1,82;
+  - comprar y mantener el oro esos días habría dejado −94,75 USD.
+- **Ojo con esa cifra:** el Probador usaba 7.000 USD de capital, no los 100
+  del script. Se le dijo cómo ponerlo en 100: el botón «7K USD», o
+  Propiedades → Capital inicial. Con 100 USD cada operación es de 0,01 lote y
+  sale entera en el TP2 o en el stop, así que el resultado cambia. Una semana
+  no dice nada frente a los 17 años de la sección 5.
+- En la captura no se veía el tablero pequeño de la estrategia.
+
+**7. El MACD a las 12:00: +23,17 USD por onza con el spread** (+23,41 antes
+del spread, 3 operaciones). Con 0,01 lote, que es 1 onza, son 23,17 USD.
+
+| # | Lado | Entró | Salió | Resultado | Lo más que llegó a ganar |
+|---|---|---|---|---|---|
+| 1 | Venta | 8:40 · 3.626,79 | 9:45 · 3.619,71 | +7,08 | +18,16 a las 9:20 |
+| 2 | Compra | 9:45 · 3.619,71 | 11:25 · 3.633,36 | +13,64 | +41,52 a las 10:01 |
+| 3 | Venta | 11:25 · 3.633,36 | 12:00 · 3.630,67 | +2,69 | +8,34 a las 11:47 |
+
+- **La vuelta de las 11:25:** la vela de 11:20 bajó de 3.642,16 a 3.633,30, y
+  el MACD (1,09) pasó por debajo de la señal (1,34).
+- **Acertó el lado las tres veces, pero cada operación devolvió buena parte
+  de lo que llegó a ganar.** La compra, por ejemplo, llegó a +41,52 y salió en
+  +13,64. El MACD confirma tarde, al entrar y al salir.
+- **Frente a la historia:** +23,17 es mejor que el 78,4 % de los 1.435 días
+  desde 2020 (y que el 79,7 % de los de 2009-2019): uno de cada cinco días sale
+  igual o mejor. Fue un buen día, pero la regla sigue sin ventaja medida
+  (sección 4).
+- **Las velas:** son las 540 de 1 minuto de Dukascopy, de 3:00 a 11:59, sin
+  huecos después de las 8:40, más el desfase de 0,20 de Tickmill.
+
+**8. La cuenta de práctica y el «OroPRO v2» (4:43 p. m.).** Yesid escribió «ya
+coloque trading paper», con una captura, y después mandó el archivo
+`oro_pro_estrategia.pine`.
+
+- **La cuenta de práctica (Paper Trading):** 100.000 USD. En la captura, una
+  unidad (1 onza = 0,01 lote) pedía 72,55 USD de margen (50x), y el spread era
+  de 0,10.
+- **El archivo que mandó es la primera versión de la estrategia de este
+  chat**, la del tablero arriba a la derecha. La de ahora solo le agrega dónde
+  poner el tablero.
+- **En el gráfico no tenía esa, sino «OroPRO v2»**, un script que no salió de
+  este chat.
+  - Su tablero tiene otras filas: esperanza, R medio, rachas, operaciones de
+    hoy, lote abierto y 6 filtros.
+  - Marcaba 0 operaciones y un saldo de 7.000.
+  - Para saber por qué no opera hace falta su código.
+- **La captura de las 10:41 sí era la estrategia de este chat** («Oro PRO E»),
+  y ya decía «7K USD»: TradingView le puso 7.000 de capital aunque el código
+  dice 100.
+- **El defecto de los números:** la estrategia escribía los números con el
+  formato «#.00» de Pine. Así el cero salía «.00», el saldo «7000.00» y el lote
+  «.01». Ahora usa la misma función del indicador (0,00; 7.000,00; 0,01), y una
+  prueba nueva lo vigila en los dos scripts.
+- **La guía** tiene un apartado nuevo en la sección 14, «La cuenta de práctica
+  (Paper Trading)». Explica que el script no la opera solo, cómo copiar una
+  señal con su SL y su TP2, el saldo de 100 y el reloj del gráfico (iba en
+  UTC+1).
+
+**9. El 01-12 a las 8:06: la estrategia corregida ya corre en TradingView.**
+Yesid mandó una captura, sin texto.
+
+- **El tablero** sale abajo a la derecha y con los números a la colombiana:
+  - 14 operaciones cerradas;
+  - 42,9 % ganadoras;
+  - factor de ganancia de 1,82;
+  - +111,33 USD;
+  - peor caída de 134,85;
+  - saldo de 7.111,33.
+
+  Es la prueba real de la corrección del 30-11: TradingView guardó y corrió
+  `numero()` también en la estrategia.
+- **El Probador, del 22-11 al 1-12,** da lo mismo que el 30-11 a las 10:41: no
+  hubo operaciones nuevas.
+  - Las 14 se reparten en 6 ganadoras y 8 perdedoras.
+  - La expectativa es de 7,95 USD por operación.
+  - La pérdida media es de −0,11 % del precio y el beneficio medio de +0,15 %.
+  - «PyG atípicas» marca 77,00 USD.
+  - «Mayor beneficio» y «Mayor pérdida» tienen candado, por el plan.
+- **Sacado del factor:** la ganancia bruta da unos 247,76 USD y la pérdida bruta
+  136,43. La ganadora promedio deja unos 41 USD y la perdedora promedio quita
+  unos 17, o sea 2,4 veces.
+- **Sigue igual:**
+  - el Probador con 7.000 USD de capital;
+  - la cuenta de práctica con 100.000;
+  - el reloj del gráfico en UTC+1.
+- **Ojo con el número de operaciones:** con 7.000 USD el lote alcanza para
+  cerrar por partes. Así, las 14 operaciones pueden ser menos señales. Se le
+  pidió la Lista de operaciones para contarlas.
+
+**10. ¿Por qué casi no entra? (01-12, 8:40).** Yesid escribió: «deja la cuenta
+con esos 7.000 mejor dime porque nunca hace entradas la idea es que vaya
+haciendo entradas minuto a minuto».
+
+- **El capital** se queda en 7.000 USD (G-65).
+- **La regla revisa cada minuto, pero solo entra si en el mismo minuto se juntan
+  seis cosas:**
+  - el Supertrend da la vuelta;
+  - el precio está del lado de la EMA 200;
+  - la tendencia de 15 minutos va a favor;
+  - el ADX está en 20 o más;
+  - el RSI no está en un extremo;
+  - es entre las 8:00 y las 12:00.
+- **Esta semana**, con las velas de Dukascopy (`calc/diagnostico_entradas.py`):
+  - del 23-11 al 30-11 el Supertrend dio la vuelta 33 veces en el horario, y
+    solo 6 pasaron los filtros;
+  - los frenos fueron la tendencia de 15 minutos en contra (19 veces), el ADX
+    bajo 20 (19) y el precio del otro lado de la EMA 200 (14); una vuelta puede
+    tener varios;
+  - el 30-11 hubo 4 vueltas y ninguna entrada.
+- **Las 6 entradas de la réplica, cerradas por partes, explican las 14
+  operaciones del Probador.**
+  - Salen 8 perdedoras, como en el Probador.
+  - Las ganadoras no cuadran del todo (9 contra 6): las velas de Tickmill no son
+    idénticas, y el simulador de TradingView decide distinto algunas velas.
+- **Hoy:**
+  - a las 8:00 el cierre de Dukascopy quedó 0,10 por debajo de la línea del
+    Supertrend (3.668,04 contra 3.668,14). En el gráfico de Tickmill sí dio la
+    vuelta hacia arriba (se ve en la captura de las 8:06), con el ADX en 15,2;
+  - después el oro cayó de 3.668 a 3.645,71 a las 8:39, pero la tendencia de
+    15 minutos seguía al alza, y el ADX no llegó a 20 hasta las 8:24, cuando el
+    Supertrend ya iba hacia abajo.
+- **En 17 años**, desde 2020, en 1 minuto y con el spread
+  (`calc/variantes_entradas.py`, HistData; R es lo arriesgado):
+
+| Versión | Entradas por día | Días sin entradas | Por operación | Antes del spread | Total |
+|---|---|---|---|---|---|
+| De fábrica | 0,95 | 35,9 % | −0,080 ± 0,057 R | −0,022 R | −118 R |
+| Sin ADX | 2,45 | 5,5 % | −0,063 ± 0,036 R | −0,003 R | −241 R |
+| Sin tendencia de 15 minutos | 1,41 | 23,1 % | −0,098 ± 0,047 R | −0,039 R | −215 R |
+| Sin EMA 200 | 1,08 | 31,2 % | −0,063 ± 0,054 R | −0,005 R | −106 R |
+| Sin ningún filtro | 6,74 | 0,2 % | −0,078 ± 0,021 R | −0,018 R | −812 R |
+| Supertrend 2,0 con los filtros | 2,08 | 11,0 % | −0,073 ± 0,039 R | −0,017 R | −235 R |
+| Supertrend 1,5 sin filtros | 17,51 | 0 % | −0,069 ± 0,013 R | −0,011 R | −1.878 R |
+| Cruce de EMA 9/21 sin filtros | 10,96 | 0,1 % | −0,076 ± 0,016 R | −0,016 R | −1.289 R |
+| Sin filtros y todo el día | unas 41 | — | −0,142 ± 0,009 R | −0,026 R | −9.089 R |
+
+- **Ninguna versión gana después del spread.** Antes del spread todas quedan
+  en cero o un poco abajo: las señales de 1 minuto no adivinan. Más entradas
+  solo multiplican el costo: con 7.000 USD y el 1 %, la de fábrica pierde en
+  promedio unos 5 USD por día y la que no tiene filtros, unos 37.
+
+**11. Sin el ADX (01-12, 8:50).** Yesid pidió: «quítele el ADX para que entre
+más». Mientras se hacía, agregó: «ACA SON PRUEBAS DEJEMOS QUE EL SCRIPT LO HAGA
+EN EL TRADINGVIEW».
+
+- **El cambio:** el ADX viene apagado de fábrica en `oro_pro.pine`,
+  `oro_pro_estrategia.pine` y la réplica. El ajuste explica por qué.
+- **Para tenerlo de inmediato:** se le dijo cómo desmarcarlo en la rueda, sin
+  volver a pegar nada, y se le mandó la estrategia nueva.
+- **Lo que se le dijo antes de que pidiera el cambio:** sin el ADX entra unas
+  2,5 veces más y casi todos los días. Por operación pierde lo mismo
+  (−0,063 ± 0,036 R desde 2020), así que en total pierde más: unos 11 USD por
+  día con 7.000, contra unos 5.
+- **Queda en el registro como G-65**, junto con el capital de 7.000.
 
 #### PENDIENTE
 
-- Calificar el MACD a las 12:00. El programa que espera las 12:00:30 se lanza a
-  las 10:30, porque una tarea de fondo dura dos horas como máximo.
-- Que Yesid pegue el script en TradingView y diga si al guardar sale algún
-  error. Si sale, se copia el mensaje y se corrige.
-- Que Yesid pegue la versión «estrategia» y diga si guarda sin errores y qué
-  muestra el Probador.
+- Que Yesid pegue la estrategia sin el ADX (o lo desmarque en la rueda) y diga
+  cuántas entradas va haciendo.
+- Si se quiere el número exacto de señales de las 14 operaciones: la Lista de
+  operaciones del Probador.
+- Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
+  operaciones.
 
 #### LO QUE SIGUE
 
@@ -159,3 +318,24 @@ pidió «sí, arme la versión estrategia».
   (`hoy30/calc`): `macd.py`, `senal_macd_0840.py`, `estrategia_macd.py`,
   `resultado_macd.py`, `esperar_y_bajar.py`, `medir_oro_pro.py` y
   `medir_oro_pro2.py`.
+- El resultado de las 12:00 salió de `resultado_macd.py` sobre
+  `freeserv/velas_1200.txt` (`macd_1200.json`). El lugar de hoy entre los días
+  de la historia salió de `estrategia_macd_dias.py`: es la misma cuenta de
+  `estrategia_macd.py`, pero guarda el resultado de cada día.
+- `oro_pro_estrategia.pine` usa `numero()`, la función del indicador, para
+  los números del tablero y el lote del comentario de cada entrada.
+- Nueva prueba:
+  `test_los_numeros_salen_a_la_colombiana_y_el_cero_no_sale_como_punto_cero_cero`,
+  que va en las 16 del archivo.
+- La guía tiene el apartado «La cuenta de práctica (Paper Trading)» y una nota
+  sobre el capital del Probador.
+- 01-12, en `mercados/oro/tradingview/`:
+  - `oro_pro.pine` y `oro_pro_estrategia.pine`: `usarAdx` viene en `false`, con
+    un tooltip que dice por qué;
+  - `replica.py`: `usar_adx = False`;
+  - la prueba de los valores de fábrica ahora revisa que el ADX venga apagado
+    en el script y en la réplica.
+- 01-12: la guía (sección 14) tiene una tabla con y sin el ADX.
+- 01-12, en `docs/DECISIONES_DEL_AUDITOR.md`: G-65.
+- 01-12: los programas del diagnóstico quedaron en la carpeta temporal del chat
+  (`hoy30/calc`): `diagnostico_entradas.py` y `variantes_entradas.py`.

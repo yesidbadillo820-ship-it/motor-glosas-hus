@@ -179,7 +179,11 @@ class TestElParrafoDeTarifaNoSeFrenaASiMismo:
         assert "$ 99.900" in _parrafo("M124", fecha, cuenta=cuenta)
         assert "$ 99.900" not in _parrafo("M124", fecha, cuenta=cuenta, fecha_cierta=False)
 
-    @pytest.mark.parametrize("caso", ["M128", "M136", "M144"])
+    # 30-11-2026: eran M128 (PPL) y M136 (COMPENSAR). La malla del 18-11-2026
+    # prorrogó esos dos contratos, y en esas fechas ya no habían terminado. Van dos
+    # de la misma tanda cuyo contrato sí terminó: M100 (SUMIMEDICAL, el 31-07-2026)
+    # y M258 (la Policía general, el 15-08-2026).
+    @pytest.mark.parametrize("caso", ["M100", "M258", "M144"])
     def test_con_el_contrato_ya_terminado_el_parrafo_no_cambia(self, caso):
         """Esa parte es P-71, que decide Yesid: no se tocó."""
         fecha = date.fromisoformat(_CASOS_4[caso]["fecha_radicacion"])
@@ -273,10 +277,13 @@ class TestConLaCuentaDeLaTarifa:
         monkeypatch.setattr(
             gs, "_trae_una_cuenta", lambda t: (previstos.append(t or ""), de_verdad(t))[1]
         )
+        # 30-11-2026: la tarifa del anexo es del contributivo (68001C00060340-24), y
+        # desde la malla del 18-11 el motor solo hace la cuenta con el del régimen
+        # que diga el nombre.
         r, llamadas = await cuenta._motor(
             monkeypatch,
             cuenta.B31,
-            "COOSALUD",
+            "COOSALUD CONTRIBUTIVO",
             escrito or cuenta.ESCRITO_TA,
             info_tarifa=cuenta._info(),
             fecha_del_rips=fecha_del_rips,

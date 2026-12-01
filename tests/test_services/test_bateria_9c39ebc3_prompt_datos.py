@@ -311,14 +311,17 @@ class TestLaAlertaDeVigencia:
         assert "NO APLICA A ESTA CAUSAL" in p
         assert "ALERTA DE VIGENCIA" not in p
 
+    # 30-11-2026: estas dos usaban a COMPENSAR, cuyo contrato terminaba el
+    # 03-04-2026. La malla del 18-11-2026 lo prorrogó hasta el 03-04-2027; van con
+    # SUMIMEDICAL (FPS23-050, del 27-07-2023 al 31-07-2026) y un soporte posterior.
     def test_sin_contrato_ese_dia_lo_dice_el_bloque_1(self):
         p = build_user_prompt(
             "Se glosa por tarifas la factura",
             self.SOPORTE_29_07,
             "TA0201",
-            "COMPENSAR",
+            "SUMIMEDICAL",
             numero_factura="HUS0000443697",
-            fecha_hecho=dt.date(2026, 7, 29),
+            fecha_hecho=dt.date(2026, 8, 5),
         )
         assert "NO NIEGUES EL CONTRATO" in p
         assert "ALERTA DE VIGENCIA" not in p
@@ -326,13 +329,13 @@ class TestLaAlertaDeVigencia:
     def test_control_con_el_contrato_en_la_ficha_va_y_de_tu(self):
         p = build_user_prompt(
             "Se glosa por tarifas la factura",
-            self.SOPORTE_29_07,
+            self.SOPORTE_15_09,
             "TA0201",
-            "COMPENSAR",
+            "SUMIMEDICAL",
             numero_factura="HUS0000443697",
             fecha_hecho=dt.date(2025, 9, 15),
         )
-        assert "CSS009-2024" in p
+        assert "FPS23-050" in p
         assert "ALERTA DE VIGENCIA" in p
         assert "Redacta:" in p
         assert "Redactá" not in p

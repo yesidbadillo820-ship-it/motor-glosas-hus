@@ -42,7 +42,7 @@ class Parametros:
     usar_htf: bool = True
     htf_minutos: int = 15
     htf_ema: int = 50
-    usar_adx: bool = True
+    usar_adx: bool = False  # apagado de fábrica desde el 01-12-2026, para que entre más
     adx_minimo: float = 20.0
     usar_rsi: bool = True
     usar_horario: bool = True

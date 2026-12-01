@@ -53,6 +53,12 @@ SIN_USUARIO = {
         "La pide la máquina de SINAC con la llave del agente, o una persona con su sesión; "
         "`quien_pregunta` revisa las dos y rechaza lo demás."
     ),
+    # 01-12-2026 (PN-96).
+    ("POST", "/auth/olvide-mi-clave"): (
+        "«¿Olvidó su clave?»: es para quien no puede entrar. Solo anota el pedido de una cuenta "
+        "activa para administración, contesta lo mismo exista o no el correo y tiene límite de "
+        "intentos (app/services/clave_olvidada.py)."
+    ),
 }
 
 _PIDEN_QUIEN_ES = {"get_usuario_actual", "verificar_token_agente"}

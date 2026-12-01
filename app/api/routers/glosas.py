@@ -19,10 +19,15 @@ from pydantic import BaseModel, Field
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import (
+    ArchivoDeSaludTotalOut,
+    ExcelDeSanitasOut,
     GlosaExpedienteOut,
+    RespuestasGuardadasIn,
+    RespuestasGuardadasOut,
     GlosaHistorialItem,
     PedidoAlRobotOut,
     RobotDeLaVentanaOut,
+    SubidaASaludTotalOut,
 )
 from app.database import get_db, SessionLocal
 from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
@@ -1944,14 +1949,10 @@ def guardar_el_escrito_a_mano(
     (`escrito_cambiado`): si el texto trae un defecto, queda NO LISTO con el motivo.
     Los renglones del mismo grupo con el escrito de antes reciben el nuevo (MG-24).
     """
-    from app.services import escrito_cambiado as _ec
-    from app.services.escrito_del_dictamen import (
-        NOTA_CORREGIDO_A_MANO,
-        cambiar_el_escrito,
-        cambiar_el_fundamento,
-        escrito_del_dictamen,
-        normas_del_fundamento,
-    )
+    # 30-11-2026: lo que se guarda vive en `escrito_a_mano`, que usa también la herramienta
+    # `tools/pegar_escritos_en_el_motor.py` (Yesid: «LO PUEDES COLOCAR DIRECTAMENTE EN EL
+    # MOTOR CON UN CODIGO DE UNA VEZ»). Aquí solo se recibe, se valida y se responde.
+    from app.services import escrito_a_mano as _eam
 
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
@@ -1961,102 +1962,55 @@ def guardar_el_escrito_a_mano(
             400,
             "La glosa no tiene un escrito todavía: use «Analizar» antes de corregirlo a mano.",
         )
-    texto = (data.texto or "").replace("\r\n", "\n").strip()
-    actual = escrito_del_dictamen(glosa.dictamen) or ""
-    cambia_el_escrito = re.sub(r"\s+", " ", texto) != re.sub(r"\s+", " ", actual)
-    # 28-11-2026: las normas del FUNDAMENTO NORMATIVO, como las dejó el gestor. Antes
-    # el recuadro se quedaba con las que la IA escogió para el escrito de antes, y así
-    # iba al PDF radicable (FAMISANAR HUS0000576192, 27-11).
-    normas_de_antes = normas_del_fundamento(glosa.dictamen)
-    normas: Optional[list[str]] = None
-    if data.normas is not None:
-        normas = _normas_del_gestor(data.normas)
-        if normas_de_antes is None:
-            if normas:
-                raise HTTPException(
-                    409,
-                    "Este dictamen ya no trae el recuadro del fundamento normativo: vuelva a "
-                    "abrir «Corregir a mano». No se guardó nada.",
-                )
-            normas = None
-        elif normas == normas_de_antes:
-            normas = None
-    if not cambia_el_escrito and normas is None:
-        if data.normas is not None and normas_de_antes is not None:
-            raise HTTPException(
-                409, "Ni el escrito ni el fundamento normativo cambiaron: no se guardó nada."
-            )
-        raise HTTPException(409, "El escrito no cambió: no se guardó nada.")
-    nuevo_html = glosa.dictamen
-    if cambia_el_escrito:
-        nuevo_html, encontrado = cambiar_el_escrito(
-            nuevo_html, texto, nota=NOTA_CORREGIDO_A_MANO, escapar=True
-        )
-        if not encontrado:
-            raise HTTPException(
-                409,
-                "No se encontró dónde va el escrito en este dictamen. Vuelva a analizar el "
-                "concepto y corríjalo después.",
-            )
-    if normas is not None:
-        nuevo_html, _ = cambiar_el_fundamento(nuevo_html, normas)
-    que_cambio = (
-        "el escrito y el fundamento normativo"
-        if cambia_el_escrito and normas is not None
-        else ("el escrito" if cambia_el_escrito else "el fundamento normativo")
-    )
-    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
-    antes = glosa.dictamen
-    glosa.dictamen = revision.dictamen
-    glosa.dictamen_generado_en = ahora_utc()
-    _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_A_MANO)
-    db.commit()
-    gemelos = 0
-    if getattr(glosa, "responde_concepto_id", None):
-        try:
-            gemelos = _rdc.pasar_el_cambio_a_los_gemelos(
-                db, glosa, antes=antes, quien=current_user.email
-            )
-        except Exception as _e_gem:  # noqa: BLE001 — la corrección ya quedó guardada
-            db.rollback()
-            logger.warning(f"[MG-24] la corrección a mano no pasó a los gemelos: {_e_gem}")
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="CORREGIR_A_MANO",
-        tabla="historial",
-        registro_id=glosa_id,
-        campo="dictamen",
-        detalle=(
-            f"El gestor corrigió {que_cambio} a mano, sin IA. Quedó "
-            + ("NO LISTO" if revision.bloqueado else "LISTO")
-            + (f" ({'; '.join(revision.motivos[:3])})" if revision.motivos else "")
-            + "."
-        )[:500],
-    )
+    normas = _normas_del_gestor(data.normas) if data.normas is not None else None
     try:
-        from app.api.routers.versiones import guardar_version
+        nuevo_html, que_cambio = _eam.dictamen_con_el_escrito(glosa.dictamen, data.texto, normas)
+    except _eam.NoSeGuardo as e:
+        raise HTTPException(e.codigo, e.mensaje) from e
+    guardado = _eam.guardar(
+        db, glosa, nuevo_html, que_cambio=que_cambio, quien=current_user.email, rol=current_user.rol
+    )
+    return {"glosa_id": glosa_id, **guardado}
 
-        guardar_version(
-            db=db,
-            glosa_id=glosa_id,
-            dictamen_html=revision.dictamen,
-            accion="A_MANO",
-            autor_email=current_user.email,
-            mensaje_refinar=f"Corregido a mano, sin IA: {que_cambio}",
+
+#: El export del trámite de DGH de una factura pesa unos pocos KB; esto es un tope.
+_TOPE_TRAMITE_DGH = 5 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/respuesta-dgh")
+async def traer_la_respuesta_de_dgh(
+    glosa_id: int,
+    tramite: UploadFile = File(...),
+    aplicar: bool = Form(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«📋 Respuesta de DGH» (01-12-2026, Yesid: «colocaque reescribir ditamen con
+    soporte de DGH o algo asi no crees? y quita refinar mejor»).
+
+    Recibe el export del trámite de DGH de la factura y pone el texto de la médica en
+    el escrito de cada renglón (MG-26), como «Corregir a mano». Sin `aplicar` solo
+    dice lo que haría. La lógica vive en `app/services/respuesta_de_dgh.py`."""
+    from app.services import respuesta_de_dgh as _dgh
+
+    contenido = await tramite.read(_TOPE_TRAMITE_DGH + 1)
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío.")
+    if len(contenido) > _TOPE_TRAMITE_DGH:
+        raise HTTPException(413, "El archivo pasa de 5 MB: no parece el trámite de una factura.")
+    try:
+        return _dgh.traer(
+            db,
+            glosa_id,
+            contenido,
+            aplicar=aplicar,
+            quien=current_user.email,
+            rol=current_user.rol,
         )
-    except Exception as _e_ver:  # noqa: BLE001 — la corrección ya quedó guardada
-        logger.warning(f"[A-MANO] la versión no quedó guardada: {_e_ver}")
-    return {
-        "glosa_id": glosa_id,
-        "dictamen_html": revision.dictamen,
-        "guardado": True,
-        "gemelos": gemelos,
-        "normas": normas_del_fundamento(revision.dictamen),
-        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
-        "veredicto_origen": _ec.ORIGEN_A_MANO,
-        **_ec.lo_que_dice(revision),
-    }
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except _dgh.TramiteInvalido as e:
+        raise HTTPException(422, str(e)) from e
 
 
 class ValidarNormasInput(BaseModel):
@@ -2735,6 +2689,20 @@ def glosas_por_factura(
         "glosa_id": glosa_ids[0] if glosa_ids else None,
         "glosas": items,
     }
+
+
+@router.post("/respuestas-guardadas", response_model=RespuestasGuardadasOut)
+def respuestas_guardadas_de_los_conceptos(
+    pedido: RespuestasGuardadasIn,
+    db: Session = Depends(get_db),
+    # El mismo permiso de «/analizar/copiar-al-grupo», el otro paso de «Analizar todos».
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
+    todos» lo trae como está, sin volver a pasarlo por la IA."""
+    from app.services.respuesta_del_concepto import respuestas_guardadas
+
+    return {"respuestas": respuestas_guardadas(db, pedido.conceptos)}
 
 
 @router.get("/facturas-pendientes")
@@ -3988,6 +3956,9 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.services.bandeja_glosas import escrito_de_la_ficha
+
+    escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -4005,6 +3976,9 @@ def obtener_glosa(
         else None,
         "dictamen_stale": bool(aviso_stale),
         "dictamen_stale_motivo": aviso_stale,
+        # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
+        "escrito_guardado": escrito if fuente_del_escrito else None,
+        "escrito_fuente": fuente_del_escrito,
         "dias_restantes": glosa.dias_restantes,
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,
@@ -4536,6 +4510,9 @@ class EnviarCorreoInput(BaseModel):
     reenviar: bool = False
     para: Optional[list[str]] = Field(default=None, max_length=30)
     confirmo_direcciones: bool = False
+    # PN-92 (30-11-2026): el Excel que mandó la entidad (SANITAS), en base64, si su
+    # plantilla lo pide. El motor lo llena otra vez con la Bandeja y lo pega al correo.
+    excel_b64: Optional[str] = Field(default=None, max_length=28_000_000)
 
 
 @router.post("/{glosa_id}/enviar-correo")
@@ -4570,6 +4547,17 @@ def enviar_correo_de_la_respuesta(
         and (glosa.auditor_email != current_user.email)
     ):
         raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    excel: Optional[bytes] = None
+    if data.excel_b64:
+        import base64
+        import binascii
+
+        try:
+            excel = base64.b64decode(data.excel_b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(400, "El Excel no llegó bien: vuelva a escogerlo en la ventana.")
+        if len(excel) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese Excel pesa más de 20 MB: no es el de la entidad.")
     try:
         r = er.enviar_la_respuesta(
             db,
@@ -4580,6 +4568,7 @@ def enviar_correo_de_la_respuesta(
             reenviar=data.reenviar,
             para=data.para,
             confirmo_direcciones=data.confirmo_direcciones,
+            excel=excel,
         )
     except cg.DatoMalo as e:
         raise HTTPException(400, str(e))
@@ -4650,6 +4639,172 @@ def como_va_el_robot(
     if robot is None:
         raise HTTPException(404, "Esta glosa no tiene un robot que la radique desde la ventana.")
     return robot
+
+
+#: Una notificación de Salud Total trae unos cientos de registros (la del 30-11-2026,
+#: 450 en 340 KB). Más de esto no es una notificación.
+_PESO_MAXIMO_DE_LA_NOTIFICACION = 20 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/salud-total/archivo", response_model=ArchivoDeSaludTotalOut)
+async def archivo_de_salud_total(
+    glosa_id: int,
+    notificacion: UploadFile = File(...),
+    facturas: Optional[str] = Form(None),
+    descargar: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El archivo de respuesta de Salud Total con lo contestado en la Bandeja (PN-90).
+
+    Yesid, 30-11-2026: «la idea es que todo quede y que lo puedan hacer desde la
+    bandeja». Recibe la notificación de Salud Total (el «…Detalle.txt») y dice, factura
+    por factura, qué respuesta lleva cada registro y qué falta. Con `descargar`, baja el
+    RTAGLOSA de las facturas completas (o de las escogidas en `facturas`, separadas por
+    coma). No escribe nada en la base. La lógica vive en
+    `app/services/salud_total_desde_la_bandeja.py`."""
+    from app.services import salud_total_desde_la_bandeja as st
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not st.es_de_salud_total(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de Salud Total.")
+    contenido = await notificacion.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+    if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+        raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es una notificación.")
+    escogidas = [x.strip() for x in (facturas or "").split(",") if x.strip()] or None
+    salida = st.armar(db, contenido, facturas=escogidas, usuario=current_user)
+    nombre = st.nombre_del_archivo(st.es_ratificada(glosa))
+    if descargar:
+        if not salida["respuestas"]:
+            raise HTTPException(
+                409,
+                "Ninguna factura de la notificación está completa: mire en «Revisar» qué falta.",
+            )
+        return Response(
+            content=st.el_archivo(salida["respuestas"]),
+            media_type="text/plain; charset=windows-1252",
+            headers={
+                "Content-Disposition": f'attachment; filename="{nombre}"',
+                "X-Registros": str(len(salida["respuestas"])),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Registros",
+            },
+        )
+    numero = st.numero_de_factura(glosa.factura)
+    return {
+        "nombre": nombre,
+        "registros": len(salida["respuestas"]),
+        "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "facturas": salida["facturas"],
+        "avisos": salida["avisos"],
+    }
+
+
+@router.post("/{glosa_id}/salud-total/subir", response_model=SubidaASaludTotalOut)
+async def subir_a_salud_total(
+    glosa_id: int,
+    notificacion: Optional[UploadFile] = File(None),
+    consecutivo: Optional[str] = Form(None),
+    ensayo: bool = Form(False),
+    facturas: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«⬆ Subir a Salud Total» desde «Marcar radicada» (PN-90, 30-11-2026).
+
+    Yesid: «pero la idea es que el motor la suba de una vez a filezilla y tome
+    pantallazo». Arma el RTAGLOSA con la notificación y lo contestado en la Bandeja, lo
+    sube a RESPUESTA_GLOSA por FTP con TLS, comprueba con SIZE que quedó, deja radicadas
+    con el GI las facturas del archivo y guarda el pantallazo y el TXT en la carpeta del
+    GI. Con `ensayo` («🔌 Probar la conexión») solo entra y lee la carpeta: no sube nada
+    ni toca la base. La lógica vive en `app/services/salud_total_ftps.py`."""
+    from app.services import carpeta_del_gi as cg
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import salud_total_ftps as ftps
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not st.es_de_salud_total(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de Salud Total.")
+    contenido: Optional[bytes] = None
+    if notificacion is not None:
+        contenido = await notificacion.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+        if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es una notificación.")
+    if not ensayo and not contenido:
+        raise HTTPException(
+            400,
+            "Suba la notificación de Salud Total (el «…Detalle.txt»): de ella sale el archivo.",
+        )
+    escogidas = [x.strip() for x in (facturas or "").split(",") if x.strip()] or None
+    try:
+        r = ftps.subir_y_radicar(
+            db, glosa, current_user, contenido, consecutivo, ensayo=ensayo, facturas=escogidas
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except ftps.NoSeSubio as e:
+        raise HTTPException(
+            e.codigo_http,
+            {"mensaje": e.mensaje, "motivo": e.motivo, "pantallazo_png": e.pantallazo_b64},
+        )
+    return r.para_la_ventana()
+
+
+@router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)
+async def excel_de_sanitas(
+    glosa_id: int,
+    excel: UploadFile = File(...),
+    descargar: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El Excel de SANITAS lleno con lo contestado en la Bandeja (PN-91).
+
+    Yesid, 30-11-2026: «este mismo sistema se podria implementar con sanitas que es por
+    correo y toca reponder el excel que ellos envian». Recibe el 900006037.xlsx que mandó
+    SANITAS y llena solo ACEPTA, NO_ACEPTA y OBSERVACIONES_RESPUESTA_GLOSA, como el
+    respondido de la HUS557819. Sin `descargar`, dice qué llenaría y qué falta; con él,
+    baja el Excel lleno. No escribe nada en la base. La lógica vive en
+    `app/services/sanitas_desde_la_bandeja.py`."""
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import sanitas_desde_la_bandeja as sn
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not sn.es_de_sanitas(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de SANITAS.")
+    contenido = await excel.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+    if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+        raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es el Excel de SANITAS.")
+    try:
+        salida = sn.armar(db, contenido, usuario=current_user)
+    except sn.ExcelMalo as e:
+        raise HTTPException(400, str(e))
+    if descargar:
+        if salida["excel"] is None:
+            raise HTTPException(
+                409,
+                "El Excel no se llenó: hay renglones sin una respuesta segura. Mire en "
+                "«Revisar» cuáles faltan.",
+            )
+        return Response(
+            content=salida["excel"],
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{sn.NOMBRE_DEL_EXCEL}"',
+                "X-Registros": str(salida["llenados"]),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Registros",
+            },
+        )
+    numero = st.numero_de_factura(glosa.factura)
+    return {
+        "nombre": sn.NOMBRE_DEL_EXCEL,
+        "registros": salida["llenados"] if salida["excel"] is not None else 0,
+        "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "renglones": salida["renglones"],
+        "llenados": salida["llenados"],
+        "ya_traian_respuesta": salida["ya_traian_respuesta"],
+        "facturas": salida["facturas"],
+        "avisos": salida["avisos"],
+    }
 
 
 @router.patch("/{glosa_id}/decision-eps")
@@ -7203,12 +7358,20 @@ def _pesos_para_el_input(valor: float) -> str:
     return str(int(v)) if v == int(v) else f"{v:.2f}"
 
 
-def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
+def _estado_tras_reanalizar(
+    glosa, estado_de_la_plata: str, codigo_nuevo: Optional[str] = None
+) -> str:
     """El estado que queda después de re-analizar (MP-08).
 
     Igual que /analizar: ACEPTADA o PARCIALMENTE_ACEPTADA si se acepta, y una
     defensa queda RESPONDIDA. Lo que ya tiene veredicto de la EPS o está
     cerrado no se pisa.
+
+    30-11-2026 (MG-30): la glosa que la importación marcó EXTEMPORANEA y que
+    el re-análisis ya no contesta como extemporánea —la de una aseguradora—
+    queda RESPONDIDA, como cualquier defensa. Antes seguía EXTEMPORANEA con un
+    escrito normal y RE9901. Si sale otra vez con el texto de extemporánea
+    (RE9502, o RE9501 en los escritos viejos), sigue EXTEMPORANEA.
     """
     actual = (glosa.estado or "").upper()
     if _veredicto_de_la_eps(glosa):
@@ -7216,6 +7379,9 @@ def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
     if estado_de_la_plata in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
         return estado_de_la_plata
     if actual in ("ACEPTADA", "PARCIALMENTE_ACEPTADA", "RADICADA", ""):
+        return "RESPONDIDA"
+    codigo = (codigo_nuevo or "").strip().upper()
+    if actual == "EXTEMPORANEA" and codigo and codigo not in ("RE9502", "RE9501"):
         return "RESPONDIDA"
     return glosa.estado
 
@@ -7950,10 +8116,11 @@ async def _reanalizar_impl(
             glosa.valor_objetado = plata["val_obj_leido"]
         glosa.valor_aceptado = plata["val_ac"]
         _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+        _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
         cambiar_lo_que_no_es_el_papel(
             glosa,
-            estado=_estado_tras_reanalizar(glosa, plata["estado"]),
-            codigo=_cod.group(0) if _cod else plata["cod_resp_acept"],
+            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
+            codigo=_codigo_nuevo,
         )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None

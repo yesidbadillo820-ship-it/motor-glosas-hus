@@ -1,9 +1,15 @@
 ---
 name: oficios-sinac
-description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta, en letra Bookman Old Style, con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete».
+description: Membrete oficial de SINAC SC SAS. Úsalo SIEMPRE que se pida un documento para entregar, imprimir, firmar o enviar —oficio, carta, respuesta a glosas, informe, acta, certificación, constancia, memorando, comunicado, solicitud, derecho de petición, cuenta de cobro o cualquier escrito formal— aunque no se mencione el formato. Entrega un Word (.docx) en hoja carta, en letra Bookman Old Style, con el logo de SINAC, la «S» de fondo y el pie con dirección, NIT, celulares y correo, y el PDF si se pide. No aplica a Excel, presentaciones, páginas web ni código, ni cuando se pide «sin membrete». Tampoco al acta de conciliación de glosas, que va en el Excel de actas de SINAC (plantillas/ACTA_SINAC_2026.xlsx, decisión MC-25).
 ---
 
 # Oficios con el membrete de SINAC SC SAS
+
+> **El acta de conciliación de glosas no se hace aquí.** Yesid, 27-11-2026:
+> «DAMELA EN EL EXCEL DE ACTAS DE SINAC NO EL WORD». Va en
+> `plantillas/ACTA_SINAC_2026.xlsx`, llenada con `escribir_en_modelo` de
+> `app/services/acta_conciliacion_armar.py`, como la que descarga la mesa del
+> motor (decisión MC-25 de `docs/DECISIONES_DEL_AUDITOR.md`).
 
 Todo documento formal que se entregue sale en la plantilla
 `plantilla/FORMATO_OFICIOS_SINAC.docx` (la mandó Yesid el 26-10-2026): hoja

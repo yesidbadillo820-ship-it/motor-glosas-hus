@@ -41,7 +41,7 @@ pantalla; aquí va el resumen.
 | **Inicio** | El embudo del dinero, las normas que más se citan y el caso del mes. | 2.1 y 3.1 |
 | **Bandeja de glosas** | El aviso rojo cuenta todas las glosas; «Críticas» usa el mismo umbral del motor; la búsqueda mira en todas. Desde el 20-11-2026, la dirección recuerda la pestaña, los filtros, la página y la glosa abierta, y las teclas J y K (o «Anterior» y «Siguiente» en la ficha) pasan de una glosa a otra sin volver a la lista. Desde el 23-11-2026, la pestaña **Para aprobar** trae los escritos que dejó listos el piloto automático, con **Liberar** y **Devolver a revisión** en la ficha. | 3.2 |
 | **Radicación y plazos** y **Radicar facturas nuevas** | Los arreglos de la prueba en vivo. Desde el 17-11-2026, «Radicación y plazos» empieza por lo que hay que resolver: cada cosa en una frase, con sus facturas y, de cada factura, sus soportes uno por uno. | 3.3 y 3.4 |
-| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, si la fecha de recepción viene vacía la toma del libro de recepción (ya no es obligatoria), y la IA de pago no se lanza en una factura sin soportes. Desde el 26-11-2026, **✍ Corregir a mano** cambia el escrito sin IA, y lo que devuelve **Refinar** pasa por los mismos frenos del análisis: si el escrito quedó mal, sale NO LISTO con el motivo. | 3.5 |
+| **Analizar glosa** | Textos más claros y qué botones ve cada rol. Desde el 17-11-2026, el administrador puede pedir la IA de pago para un análisis, con el costo dicho antes. Desde el 19-11-2026, si la fecha de recepción viene vacía la toma del libro de recepción (ya no es obligatoria), y la IA de pago no se lanza en una factura sin soportes. Desde el 26-11-2026, **✍ Corregir a mano** cambia el escrito sin IA, y lo que devuelve **Refinar** pasa por los mismos frenos del análisis: si el escrito quedó mal, sale NO LISTO con el motivo. Desde el 01-12-2026, **Refinar** salió de la pantalla, y en su lugar está **📋 Respuesta de DGH**: pone en cada renglón la respuesta de la médica del trámite de DGH. | 3.5 |
 | **Glosas ADRES** | La tarjeta dice la misma cifra de la lista y los contadores cuentan todo. | 3.6 |
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, al cerrarla las glosas quedan CONCILIADAS con el valor del acta, y la sugerencia sabe cuándo el motor ya defendió la glosa. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. Desde el 19-11-2026, el archivo con renglones negativos o en $0 se baja solo después de aclararlos con la entidad. | 3.8 |
@@ -299,6 +299,23 @@ sola vez** los renglones que traen la misma glosa:
   su glosa.
 
 Un renglón sin observación, o que no va en «⚖ Defender», se analiza solo.
+
+Desde el 01-12-2026 (MG-34), **lo que ya está respondido no se vuelve a analizar**:
+- antes de empezar, el motor mira qué renglones ya tienen su respuesta guardada, la
+  misma que muestra la Bandeja: la de la médica, la escrita a mano o la de la IA;
+- esos se traen como están, sin IA y con su veredicto, y quedan en el lote junto con
+  los que se analizan;
+- el aviso antes de empezar dice cuántos se traen y cuántos se analizan;
+- si usted le cambió la acción a un renglón en la lista (por ejemplo, «✓ Aceptar
+  100%»), ese sí se analiza, con la acción nueva;
+- para volver a analizar uno con IA, ábralo en la lista y use «Analizar».
+
+Si el motor no alcanza a leer lo que está guardado, no analiza nada y lo dice: la IA
+cambiaría la respuesta de la médica por la suya.
+
+Al abrir desde la Bandeja una factura que ya está contestada, «Analizar» muestra el
+escrito de sus conceptos, el mismo de la Bandeja (01-12-2026). Antes salía el letrero
+de «requiere soportes» de la glosa de la factura.
 
 El detalle está en el capítulo 3.5.
 
@@ -597,7 +614,7 @@ mismo de antes. El gestor no las tiene, así que tampoco ve el rótulo.
 | Parte | Qué muestra | Botones |
 |---|---|---|
 | **El caso** | Paciente, entidad, responsable, fecha de la glosa, radicación de la factura y código de respuesta | **Ver el documento (RIPS)** |
-| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito | — |
+| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito. Desde el 01-12-2026, si la factura se contestó por conceptos, lo glosado, lo aceptado y el código de respuesta son los de sus conceptos, los mismos del PDF y del correo. Si los conceptos van con códigos distintos, salen todos, cada uno con sus conceptos (por ejemplo «RE9801 en CL0701; RE9901 en FA0101 y SO5801») | — |
 | **Lo que glosa la entidad** | Cada concepto con su código, su servicio, su valor y el motivo que escribió la entidad | — |
 | **Los soportes que necesita esta glosa** | Los PDF del servidor de radicación que pide esa glosa | **Ver** abre el PDF en la página que cita el escrito. **Bajar** lo baja con el nombre que pide la Res. 2284. |
 | **El escrito** | El texto de la respuesta | **Copiar**, **PDF** y **Escribirlo en Analizar** (o **Volver a escribirlo en Analizar**) |
@@ -963,7 +980,7 @@ Yesid pidió quitarlo por la tarde.
 | Parte | Qué muestra |
 |---|---|
 | **Lo que el motor leyó en la glosa** | El código, el concepto y el valor objetado. |
-| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. |
+| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
@@ -977,9 +994,9 @@ Yesid pidió quitarlo por la tarde.
 | **Marcar respondida** | Pasa la glosa a respondidas en «Mis glosas». El dictamen ya quedó guardado. Con el escrito NO LISTO no sale (decisión del 06-10-2026). |
 | **Nueva glosa** | Deja el recuadro listo para la siguiente. |
 | **Por qué este veredicto** | Explica por qué salió LISTO o NO LISTO. |
-| **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. En «Herramientas», **Refinar con IA** dice si la IA no está disponible, y entonces no guarda nada; **⭐ Guardar como Gold** es de coordinación y administración. |
-| **Refinar con IA** | Le pide a la IA que cambie el escrito según su instrucción. Desde el 26-11-2026, lo que devuelve pasa por los mismos frenos del análisis antes de quedar LISTO: si la IA puso que el hospital acepta, si nombra un código que no sale de ninguna parte o si niega un cobro doble sin el registro, el escrito queda **NO LISTO** y la pantalla dice por qué. El sello, «Copiar texto», el PDF y «Marcar respondida» siguen al escrito nuevo. |
-| **✍ Corregir a mano** | Desde el 26-11-2026. Usted cambia el escrito, sin IA: se abre el escrito guardado, lo corrige y lo guarda. Queda tal cual lo escribió, con su versión en «📜 Versiones» y su renglón en «Auditoría». Pasa por los mismos frenos que «Refinar», y los recuadros de esos frenos se ponen o se quitan según lo que escribió. Los avisos que el análisis puso con lo que leyó de los soportes no se pueden volver a mirar desde aquí: si el escrito estaba NO LISTO por uno de esos, sigue así, y la pantalla lo dice. Está también en cada concepto del lote, en la tarjeta «Dictamen ya generado» y en la ventana del dictamen («✍ A mano»). Si el dictamen trae un escrito por código, corrige el primero, el mismo que cambia «Refinar». |
+| **Herramientas**, **Ver desglose** y **Ver detalle** | Abren más información del análisis. En «Herramientas» están **📋 Respuesta de DGH** y **✍ Corregir a mano**; **⭐ Guardar como Gold** es de coordinación y administración. |
+| **📋 Respuesta de DGH** | Desde el 01-12-2026, en el lugar donde estaba **Refinar**, que salió de la pantalla. Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi no crees? y quita refinar mejor». Usted sube el trámite de DGH de la factura, el Excel que baja DGH desde el trámite de objeción con «Exportar». El motor pone la respuesta de la médica en el escrito de cada renglón, tal cual y sin IA (MG-26). Cada renglón del trámite va al renglón de la factura con el mismo código y el mismo valor; si dos quedan iguales, desempata el nombre del servicio. Primero sale un ensayo: la caja dice qué pasa con cada renglón, y solo **Guardar** cambia algo. Se guarda como **✍ Corregir a mano**: pasa por los frenos, queda LISTO o NO LISTO con el motivo, y deja su versión y su renglón en «Auditoría». No pega, y dice por qué, si el trámite no está «Confirmado» en DGH, si la médica aceptó plata, si respondió con otro código o si el renglón no tiene escrito todavía. En ese último caso use «Analizar» primero. Está en cada concepto del lote, en «Herramientas», en la tarjeta «Dictamen ya generado» y en la ventana del dictamen. |
+| **✍ Corregir a mano** | Desde el 26-11-2026. Usted cambia el escrito, sin IA: se abre el escrito guardado, lo corrige y lo guarda. Queda tal cual lo escribió, con su versión en «📜 Versiones» y su renglón en «Auditoría». Pasa por los mismos frenos que «Refinar», y los recuadros de esos frenos se ponen o se quitan según lo que escribió. Los avisos que el análisis puso con lo que leyó de los soportes no se pueden volver a mirar desde aquí: si el escrito estaba NO LISTO por uno de esos, sigue así, y la pantalla lo dice. Desde el 30-11-2026 hay una excepción: el aviso «la IA escribió una ubicación que el motor no halló» sí se vuelve a mirar. Si usted quitó la frase, el aviso sale. Ese mismo día salió `tools\pegar_escritos_en_el_motor.py`, que guarda de una vez los escritos de una factura que se arman fuera de la pantalla, con este mismo código: frenos, renglones gemelos, versión y Auditoría. Primero muestra lo que va a hacer, y con `--aplicar` lo guarda. También pone la respuesta de la médica que acepta una parte de una CL, si en el motor ya está hecho «◐ Aceptar parcial» por ese valor; si no, dice qué falta. Está también en cada concepto del lote, en la tarjeta «Dictamen ya generado» y en la ventana del dictamen («✍ A mano»). Si el dictamen trae un escrito por código, corrige el primero, el mismo que cambia «Refinar». |
 
 **Los atajos del pie de la pantalla:**
 
@@ -1632,8 +1649,8 @@ los roles.
 | **Buscar** | Busca por paciente, entidad, código o CUPS. |
 | **Las entidades** y **los estados** | Filtran la lista. Los estados son sin responder, requiere soportes, ratificada, conciliada y otros. |
 | **Filtros avanzados ▾** | Más filtros. |
-| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. |
-| **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. |
+| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. Desde el 01-12-2026, **sin fechas baja lo que se respondió hoy**, por el día en que se respondió cada glosa o su concepto; para otro rango se ponen «Desde» y «Hasta» en «Filtros avanzados» (esas son las del día en que la glosa entró al motor). El aviso dice cuántas glosas trae el archivo. También desde el 01-12-2026, **cada concepto contestado en «Analizar» lleva su código y lo aceptado**, como en el PDF: antes llevaba los de la glosa entera, y un concepto que aceptaba plata salía con RE9901 y $ 0. Y si una glosa va con renglones sin el Oid de DGH (las que se crearon en «Analizar glosa» sin quedar unidas a un concepto del libro), un aviso dice de qué facturas: DGH no los puede cargar, así que se quitan antes de subirlo. Para el Ing., el archivo es el de «⬇ MASIVO para el Ing.», en «Subir Excel». |
+| **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. Desde el 01-12-2026 tampoco lleva las copias que «Analizar» deja ocultas (PN-82), que antes salían sin factura; en «Historial» tampoco salen. |
 | **CSV** | La lista en CSV. |
 
 ### 4.8 Vencimientos
@@ -1850,6 +1867,7 @@ hoy con esa entidad sale escrito. Detalle en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZ
 | **Mandar las calificadas LISTO al libro** | Coordinación, administración y, desde el 20-11-2026, el gestor con sus facturas. Solo si la entidad tiene robot o portal con persona. |
 | **Enviar una prueba al buzón** (en la caja del correo) | El correo de todas las facturas, con «[PRUEBA]», solo a glosasydevoluciones@. No radica nada. |
 | **Enviar a FAMISANAR (N facturas)** | Un solo correo a la entidad con un PDF por factura. Cada factura queda radicada con el GI y se arma la carpeta del GI. Solo con `GLOSAS_CORREO_MODO=real`. |
+| **Ya las radiqué: marcarlas con un GI** | Desde el 01-12-2026. Para lo que usted ya radicó por fuera del motor: en el portal sin robot, en físico o con un correo que mandó usted. Escoja las facturas (hasta 30 por vez), escriba el GI y la fecha, suba la evidencia (el pantallazo del portal o del correo, el recibido) y confirme. Cada una queda radicada con el GI, como «Marcar radicada», y se baja la carpeta del GI con el PDF de cada factura y la evidencia. **No envía nada.** Si una no pasa los frenos (NO LISTO, ya radicada, de otra entidad o sin respuesta), no se marca ninguna y la ventana dice cuál y por qué. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae

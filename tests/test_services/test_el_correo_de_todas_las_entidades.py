@@ -47,12 +47,15 @@ db = _envio.db
 client = _envio.client
 correo = _envio.correo
 
-SANITAS = ["glosas@colsanitas.com", "glosascuentasmedicas@colsanitas.com"]
+# 30-11-2026 (PN-92): hasta hoy el ejemplo era SANITAS, que ya tiene su plantilla
+# (el correo del 03-11, GI-33-5664-2026). El correo de la ficha se prueba con ASMET.
+FICHA = ["notificacionglosasydevoluciones@asmetsalud.com", "enfermero20@caresolutions.com.co"]
+ASMET = "ASMET SALUD EPS S.A.S"
 _RE_CORREO = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
-def _sanitas(db, **kw):
-    datos = dict(eps="SANITAS EPS", tercero_nombre="EPS SANITAS S.A.S.", tercero_nit="800251440-6")
+def _de_la_ficha(db, **kw):
+    datos = dict(eps="ASMET SALUD EPS", tercero_nombre=ASMET, tercero_nit="900935126")
     datos.update(kw)
     return _nueva_glosa(db, **datos)
 
@@ -63,13 +66,13 @@ def _sanitas(db, **kw):
 
 
 class TestElCorreoDeLaFicha:
-    def test_sanitas_con_las_direcciones_de_su_ficha(self):
-        cr = correo_de_respuesta(["SANITAS EPS"], ["800251440-6"])
+    def test_asmet_con_las_direcciones_de_su_ficha(self):
+        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["900935126"])
         assert cr["origen"] == "FICHA" and cr["por_confirmar"] is True
-        assert cr["para"] == SANITAS
-        assert cr["entidad"] == "SANITAS S.A.S"
-        assert cr["asunto"] == "RESPUESTA GLOSA SANITAS S.A.S {gi}"
-        assert cr["texto"].startswith("Cordial saludo,\n\nSeñores SANITAS S.A.S,\n\n")
+        assert cr["para"] == FICHA
+        assert cr["entidad"] == ASMET
+        assert cr["asunto"] == f"RESPUESTA GLOSA {ASMET} {{gi}}"
+        assert cr["texto"].startswith(f"Cordial saludo,\n\nSeñores {ASMET},\n\n")
         assert "a las glosas de {facturas} ({gi})" in cr["texto"]
         assert "Valor glosado: {glosado}. Valor aceptado: {aceptado}." in cr["texto"]
         assert "ficha de entidades de Cartera" in cr["fuente"]
@@ -77,7 +80,7 @@ class TestElCorreoDeLaFicha:
     def test_el_texto_solo_usa_los_datos_del_molde_de_la_pantalla(self):
         """`V2.correoConLosDatos` llena {gi}, {facturas}, {glosado} y {aceptado}: otro
         dato quedaría escrito tal cual en el correo."""
-        cr = correo_de_respuesta(["SANITAS EPS"], ["800251440-6"])
+        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["900935126"])
         assert set(re.findall(r"\{(\w+)\}", cr["asunto"] + cr["texto"])) <= {
             "gi",
             "facturas",
@@ -129,13 +132,13 @@ class TestElCorreoDeLaFicha:
         monkeypatch.setattr(R, "buscar_ficha", lambda *a, **k: ficha)
         assert correo_de_respuesta(["SEGUROS DE VIDA SURAMERICANA S.A. ARL"], ["890903790"]) is None
         # Una EPS con la misma ficha sí lo trae: el seguro es solo para las aseguradoras.
-        ficha["fila"] = {**ficha["fila"], "nombre": "SANITAS EPS", "_propias": {"SANITAS"}}
-        cr = correo_de_respuesta(["SANITAS EPS"], ["890903790"])
+        ficha["fila"] = {**ficha["fila"], "nombre": "ASMET SALUD EPS", "_propias": {"ASMET"}}
+        cr = correo_de_respuesta(["ASMET SALUD EPS"], ["890903790"])
         assert cr is not None and cr["origen"] == "FICHA"
 
     def test_con_duda_de_cual_entidad_es_no_se_le_escribe_a_nadie(self):
-        """El NIT de SANITAS con otro nombre: la ficha queda «por confirmar»."""
-        assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], ["800251440"]) is None
+        """El NIT de ASMET con otro nombre: la ficha queda «por confirmar»."""
+        assert correo_de_respuesta(["OTRA EPS DEL CARIBE S.A.S."], ["900935126"]) is None
 
     def test_ninguna_direccion_es_inventada(self):
         """Cada entidad de la ficha que dice «por correo» sale con el correo, salvo las
@@ -153,13 +156,15 @@ class TestElCorreoDeLaFicha:
                 for m in _RE_CORREO.findall(fila["correo"] + "\n" + fila["direccion"])
             }
             assert cr["para"] and set(cr["para"]) <= escritas, fila["nombre"]
-        assert len(armadas) >= 8, armadas
+        # Eran 8 hasta el 30-11; SANITAS pasó a la plantilla (PN-92).
+        assert len(armadas) >= 7, armadas
+        assert not any("SANITAS" in n for n in armadas), armadas
         assert not any("CAJACOPI" in n or "FILEZILLA" in n.upper() for n in armadas), armadas
 
     def test_la_ventana_lo_trae_con_el_origen(self, db):
-        g = _sanitas(db)
+        g = _de_la_ficha(db)
         cr = correo_de_la_glosa(g, db)
-        assert cr["origen"] == "FICHA" and cr["para"] == SANITAS
+        assert cr["origen"] == "FICHA" and cr["para"] == FICHA
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -168,18 +173,18 @@ class TestElCorreoDeLaFicha:
 
 
 class TestAQuienes:
-    CR = {"entidad": "SANITAS S.A.S", "para": SANITAS}
+    CR = {"entidad": ASMET, "para": FICHA}
 
     def test_sin_eleccion_van_todas(self):
-        assert er.a_quienes(self.CR, None) == SANITAS
+        assert er.a_quienes(self.CR, None) == FICHA
 
     def test_solo_las_marcadas_y_en_el_orden_de_la_ficha(self):
-        assert er.a_quienes(self.CR, [SANITAS[1].upper()]) == [SANITAS[1]]
-        assert er.a_quienes(self.CR, list(reversed(SANITAS))) == SANITAS
+        assert er.a_quienes(self.CR, [FICHA[1].upper()]) == [FICHA[1]]
+        assert er.a_quienes(self.CR, list(reversed(FICHA))) == FICHA
 
     def test_una_que_no_es_de_la_ficha_no_pasa(self):
         with pytest.raises(er.NoSeEnvia) as e:
-            er.a_quienes(self.CR, [SANITAS[0], "alguien@otro.com"])
+            er.a_quienes(self.CR, [FICHA[0], "alguien@otro.com"])
         assert e.value.motivo == "DIRECCION_AJENA" and "alguien@otro.com" in e.value.mensaje
 
     def test_sin_ninguna_marcada_no_pasa(self):
@@ -195,7 +200,7 @@ class TestAQuienes:
 
 class TestElEnvio:
     def test_sin_confirmar_las_direcciones_no_sale(self, client, db, correo):
-        g = _sanitas(db)
+        g = _de_la_ficha(db)
         r = _enviar(client, g.id)
         assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
         assert correo.recibidos == []
@@ -203,26 +208,26 @@ class TestElEnvio:
         assert g.workflow_state == "RESPONDIDA"
 
     def test_confirmadas_sale_solo_a_las_marcadas_y_queda_radicada(self, client, db, correo):
-        g = _sanitas(db)
-        r = _enviar(client, g.id, para=[SANITAS[1]], confirmo_direcciones=True)
+        g = _de_la_ficha(db)
+        r = _enviar(client, g.id, para=[FICHA[1]], confirmo_direcciones=True)
         assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[SANITAS[1]]]
+        assert [x["para"] for x in correo.recibidos] == [[FICHA[1]]]
         m, texto, nombre, _ = _partes(correo.recibidos[0]["datos"])
-        assert m["Subject"] == "RESPUESTA GLOSA SANITAS S.A.S " + GI
-        assert "Señores SANITAS S.A.S," in texto and nombre == f"{g.factura}.pdf"
+        assert m["Subject"] == f"RESPUESTA GLOSA {ASMET} " + GI
+        assert f"Señores {ASMET}," in texto and nombre == f"{g.factura}.pdf"
         db.refresh(g)
         assert g.workflow_state == "RADICADA_EN_EPS" and g.numero_radicado == GI
 
     def test_la_prueba_no_pide_confirmar_y_nombra_solo_las_marcadas(self, client, db, correo):
-        g = _sanitas(db)
-        r = _enviar(client, g.id, prueba=True, para=[SANITAS[0]])
+        g = _de_la_ficha(db)
+        r = _enviar(client, g.id, prueba=True, para=[FICHA[0]])
         assert r.status_code == 200, r.text
         assert [x["para"] for x in correo.recibidos] == [[USUARIO]]
         _, texto, _, _ = _partes(correo.recibidos[0]["datos"])
-        assert SANITAS[0] in texto and SANITAS[1] not in texto
+        assert FICHA[0] in texto and FICHA[1] not in texto
 
     def test_una_direccion_ajena_no_sale(self, client, db, correo):
-        g = _sanitas(db)
+        g = _de_la_ficha(db)
         r = _enviar(client, g.id, para=["alguien@otro.com"], confirmo_direcciones=True)
         assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCION_AJENA"
         assert correo.recibidos == []
@@ -233,17 +238,17 @@ class TestElEnvio:
         assert len(correo.recibidos) == 1
 
     def test_el_paquete_tambien_pide_confirmar_y_respeta_las_marcadas(self, client, db, correo):
-        a = _sanitas(db, factura="HUS0000999911")
-        b = _sanitas(db, factura="HUS0000999912")
+        a = _de_la_ficha(db, factura="HUS0000999911")
+        b = _de_la_ficha(db, factura="HUS0000999912")
         cuerpo = {"glosa_ids": [a.id, b.id], "consecutivo": GI}
         r = client.post("/radicacion/entidades/enviar-correo", json=cuerpo)
         assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
         r = client.post(
             "/radicacion/entidades/enviar-correo",
-            json={**cuerpo, "para": [SANITAS[0]], "confirmo_direcciones": True},
+            json={**cuerpo, "para": [FICHA[0]], "confirmo_direcciones": True},
         )
         assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[SANITAS[0]]]
+        assert [x["para"] for x in correo.recibidos] == [[FICHA[0]]]
 
 
 # ═══════════════════════════════════════════════════════════════════════

@@ -160,7 +160,10 @@ def test_el_excedente_con_contrato_sigue_diciendo_pactado():
 
 
 def test_la_supletoria_dice_las_dos_decisiones():
-    prompt = _prompt(fecha_hecho=date(2026, 6, 15))
+    # 30-11-2026: con SUMIMEDICAL (terminó el 31-07-2026). NUEVA EPS, el ejemplo
+    # de antes, ya no tiene el contrato vencido: la malla del 18-11-2026 lo lleva
+    # hasta el 31-03-2027.
+    prompt = _prompt(eps="SUMIMEDICAL", fecha_hecho=date(2026, 9, 15))
     assert "el Manual SOAT rige supletoriamente" in prompt
     assert "como referencia" in prompt
     assert "no escribas «SOAT PLENO» a secas" not in prompt
@@ -196,7 +199,7 @@ def test_la_premisa_del_motor_no_nombra_el_440_despues_del_plazo():
     assert "NO SE NIEGA EL VÍNCULO CONTRACTUAL" in premisa
     # Con el contrato vigente, y para otro pagador vencido, como antes.
     assert "440-DIGSA" in premisa_contractual("DISPENSARIO MEDICO", date(2026, 3, 15))
-    assert "CORRIÓ HASTA" in premisa_contractual("NUEVA EPS", date(2026, 6, 15))
+    assert "CORRIÓ HASTA" in premisa_contractual("SUMIMEDICAL", date(2026, 9, 15))
 
 
 # ── 7. Salud Total ──────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import json
 import hashlib
 import asyncio
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
 from app.services import ubicacion_soportes as _ubic
@@ -6844,7 +6844,9 @@ def _objeta_lo_que_se_facturo_en_cero(texto_glosa: str, objetado: float) -> bool
     return o > 0 and bool(_RE_FACTURADO_EN_CERO.search(texto_glosa or ""))
 
 
-def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = "") -> str:
+def dato_del_servicio_facturado_en_cero(
+    texto_glosa: str, valor_objetado: str = "", codigos=None, codigo: str = ""
+) -> str:
     """El dato que recibe la IA cuando la glosa objeta plata de un servicio que
     ella misma registra facturado en $ 0, o "".
 
@@ -6853,18 +6855,39 @@ def dato_del_servicio_facturado_en_cero(texto_glosa: str, valor_objetado: str = 
     la IA nadie le decía ese dato, y los dos escritos discutieron si el servicio
     estaba o no en el paquete sin mencionar el cero. Es un dato de la propia
     glosa: se le pasa con las dos cifras, en las mismas condiciones del aviso.
+
+    30-11-2026 (HUS0000577180). Con varios códigos (`codigos`) y la glosa entera,
+    solo cuenta el renglón de `codigo`, el que se contesta, con sus dos cifras
+    (`_cada_renglon_con_sus_cifras`): el cero de otro renglón no es de este, y
+    `valor_objetado` puede ser el de la glosa entera. Si el texto ya es el pedazo
+    del código (los demás códigos no aparecen), se lee como siempre.
     """
     from app.utils.moneda import parse_valor_cop
 
     texto = texto_glosa or ""
-    facturado, objetado_del_texto = _facturado_y_objetado(texto)
-    try:
-        objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
-    except Exception:  # noqa: BLE001
-        objetado = 0.0
-    objetado = objetado or objetado_del_texto
-    if facturado or not _objeta_lo_que_se_facturo_en_cero(texto, objetado):
-        return ""
+    renglones = _cada_renglon_con_sus_cifras(texto, codigos) if len(codigos or []) > 1 else []
+    if renglones:
+        objetado = next(
+            (
+                o
+                for c, p, f, o in renglones
+                if c.upper() == (codigo or "").upper()
+                and not f
+                and _objeta_lo_que_se_facturo_en_cero(p, o)
+            ),
+            0.0,
+        )
+        if not objetado:
+            return ""
+    else:
+        facturado, objetado_del_texto = _facturado_y_objetado(texto)
+        try:
+            objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+        except Exception:  # noqa: BLE001
+            objetado = 0.0
+        objetado = objetado or objetado_del_texto
+        if facturado or not _objeta_lo_que_se_facturo_en_cero(texto, objetado):
+            return ""
     cifra = "$ " + f"{objetado:,.0f}".replace(",", ".")
     return (
         "═══ LA GLOSA OBJETA PLATA DE UN SERVICIO QUE ELLA MISMA TRAE FACTURADO EN $ 0 ═══\n"
@@ -7062,6 +7085,60 @@ def _facturado_y_objetado(texto: str) -> tuple:
     except Exception:
         pass  # adorno: si falla, quedan las cifras ya leídas (o 0: no se sabe)
     return (fact, obj)
+
+
+def _cada_renglon_con_sus_cifras(texto_glosa: str, codigos) -> list[tuple[str, str, float, float]]:
+    """(código, pedazo, facturado, objetado) de cada renglón de una glosa de varios
+    códigos (`multi_codigo.renglones_de_la_glosa`), con las dos cifras leídas del
+    mismo pedazo. El encabezado va con el código "". `[]` si falta un código."""
+    from app.services.multi_codigo import renglones_de_la_glosa
+    from app.utils.moneda import parse_valor_cop
+    from app.utils.parsers_glosa import renglones_del_bloque, sin_los_valores_de_los_renglones
+
+    salida: list[tuple[str, str, float, float]] = []
+    for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or [])):
+        # 01-12-2026: el bloque que junta varios renglones con la misma glosa se mide
+        # renglón por renglón, como antes de juntarlos. Lo facturado sale de lo que
+        # dice el bloque, sin los valores de cada servicio; lo objetado, de cada uno.
+        agrupados = renglones_del_bloque(pedazo)
+        if agrupados:
+            limpio = sin_los_valores_de_los_renglones(pedazo)
+            facturado = _facturado_y_objetado(limpio)[0]
+            for r in agrupados:
+                try:
+                    objetado = float(parse_valor_cop(r["valor"]) or 0.0)
+                except Exception:  # noqa: BLE001
+                    continue  # adorno: un valor ilegible no se compara, como un renglón sin cifras
+                salida.append((codigo, limpio, facturado, objetado))
+            continue
+        salida.append((codigo, pedazo, *_facturado_y_objetado(pedazo)))
+    return salida
+
+
+def renglon_que_supera_lo_facturado(texto_glosa: str, codigos) -> dict | None:
+    """El primer renglón de una glosa de varios códigos que objeta más de lo que él
+    mismo dice facturado, o que objeta plata de un servicio facturado en $ 0:
+    `{"codigo", "facturado", "objetado"}`. None si no hay ninguno. Con el código ""
+    es el encabezado, con las cifras de la factura entera.
+
+    30-11-2026 (HUS0000577180, SALUD MIA, glosa #9451 del motor). El aviso dijo «La
+    entidad objeta $438.400 sobre una factura de $202.775», y la factura es de
+    $12.159.875. «FACTURADO POR» es una etiqueta del facturado, y en esa glosa está
+    en la observación de la patología («el estudio básico de útero facturado por
+    $202.775»). Con la glosa entera, el motor comparaba esa cifra con lo objetado en
+    la estancia, que es otro renglón.
+
+    Ahora cada renglón se mide con sus propias cifras y con las reglas de siempre
+    (`_excede_lo_facturado`, `_objeta_lo_que_se_facturo_en_cero`), y el encabezado
+    con las suyas. Un renglón que no trae las dos cifras no se compara: no se
+    adivina.
+    """
+    for codigo, pedazo, facturado, objetado in _cada_renglon_con_sus_cifras(texto_glosa, codigos):
+        if _excede_lo_facturado(facturado, objetado) or (
+            not facturado and _objeta_lo_que_se_facturo_en_cero(pedazo, objetado)
+        ):
+            return {"codigo": codigo, "facturado": facturado, "objetado": objetado}
+    return None
 
 
 # ── Red final: "CUPS <fecha/factura>" en el dictamen (16-jun-2026, ronda 3) ──
@@ -8923,11 +9000,59 @@ _RE_NIEGA = re.compile(
     re.IGNORECASE,
 )
 
+#: El nombre del certificado de agotamiento en el freno del documento que no se aportó
+#: (`_FAMILIAS_DOCUMENTALES`). Es el que sale en el recuadro rojo.
+FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO = "certificado de agotamiento del SOAT"
+
+# 30-11-2026 (HUS0000570465, SANITAS, escrito de Groq): «LA HISTORIA CLÍNICA, LA
+# FACTURA ELECTRÓNICA, LOS RIPS Y LOS DEMÁS DOCUMENTOS ADJUNTOS CONFIRMAN LA TOTALIDAD
+# DE LA FACTURACIÓN Y EL AGOTAMIENTO DE COBERTURA SEGÚN LO REQUERIDO». Dice que el
+# agotamiento está probado, y ninguno de esos documentos lo prueba: solo el
+# certificado de la aseguradora, que no estaba. No decía «AGOTÓ» ni «AGOTADO», así
+# que se quedaba en el escrito, al lado del párrafo del motor que dice lo contrario.
+_RE_EL_AGOTAMIENTO = re.compile(
+    r"\bAGOTAMIENTO\s+(?:DE\s+(?:LA\s+|LOS\s+)?|DEL\s+)(?:COBERTURA|P[ÓO]LIZA|TOPES?|SOAT)\b"
+)
+_VERBOS_QUE_LO_DAN_POR_PROBADO = (
+    r"CONFIRMAN?|DEMUESTRAN?|ACREDITAN?|EVIDENCIAN?|PRUEBAN?|SOPORTAN?|RESPALDAN?|"
+    r"CONSTATAN?|VERIFICAN?|CERTIFICAN?|SUSTENTAN?|COMPRUEBAN?"
+)
+_RE_LO_DA_POR_PROBADO = re.compile(
+    rf"\b(?:{_VERBOS_QUE_LO_DAN_POR_PROBADO})\b"
+    r"|\b(?:QUEDA|QUED[ÓO]|EST[ÁA]|SE\s+ENCUENTRA)\s+(?:PLENAMENTE\s+|DEBIDAMENTE\s+)?"
+    r"(?:ACREDITAD|DEMOSTRAD|PROBAD|SOPORTAD|VERIFICAD|CONFIRMAD)[OA]\b"
+)
+# Lo que niega o cuenta lo que dice la entidad: «NO SE EVIDENCIA EL AGOTAMIENTO…».
+_RE_NO_LO_DA_POR_PROBADO = re.compile(
+    rf"\bNO\s+(?:SE\s+|LO\s+|LA\s+)?(?:{_VERBOS_QUE_LO_DAN_POR_PROBADO})\b"
+    r"|\bNO\s+(?:QUEDA|QUED[ÓO]|EST[ÁA]|SE\s+ENCUENTRA)\b"
+)
+# Lo que dice CÓMO se prueba, no que se probó: «… SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO».
+_RE_COMO_SE_PRUEBA = re.compile(
+    r"\bSE\s+(?:ACREDITA|DEMUESTRA|PRUEBA)\s+(?:[ÚU]NICAMENTE\s+|SOLO\s+|S[ÓO]LO\s+)?(?:CON|MEDIANTE)\b"
+)
+
+
+def dice_que_se_probo_el_agotamiento(oracion: str) -> bool:
+    """¿La oración da por probado el agotamiento del SOAT («LOS SOPORTES CONFIRMAN EL
+    AGOTAMIENTO DE COBERTURA»)? Sin el certificado de la aseguradora, eso no se puede
+    decir. La usan la red que lo borra al analizar (`_oracion_afirma_agotamiento`) y el
+    freno del documento que no se aportó (`_familias_afirmadas_sin_respaldo`), que mira
+    también lo corregido a mano."""
+    u = (oracion or "").upper()
+    if not _RE_EL_AGOTAMIENTO.search(u) or not _RE_LO_DA_POR_PROBADO.search(u):
+        return False
+    return not (
+        _RE_NIEGA.search(u) or _RE_NO_LO_DA_POR_PROBADO.search(u) or _RE_COMO_SE_PRUEBA.search(u)
+    )
+
 
 def _oracion_afirma_agotamiento(o: str) -> bool:
     u = o.upper()
     if _RE_NIEGA.search(u):
         return False
+    if dice_que_se_probo_el_agotamiento(u):
+        return True
     tiene = lambda *ws: all(re.search(w, u) for w in ws)  # noqa: E731
     # «se agotó el tope / la cobertura está agotada / póliza agotada»
     if tiene(r"\bAGOT[ÓO]\b|\bAGOTAD[OA]\b", r"\bTOPE\b|\bCOBERTURA\b|\bP[ÓO]LIZA\b"):
@@ -9001,11 +9126,22 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
         )
     return base + (
         "ESTA INSTITUCIÓN NO AFIRMA EN ESTE ESCRITO QUE EL TOPE SE ENCUENTRE AGOTADO: "
-        "ESE HECHO SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO DE AGOTAMIENTO EXPEDIDO "
-        "POR LA ASEGURADORA, QUE ESTA IPS GESTIONA Y APORTARÁ COMO SOPORTE. ENTRE TANTO, "
-        f"SE SOLICITA A {ent} PRECISAR EL TOPE Y EL VALOR QUE CONSIDERA NO AGOTADOS, "
-        "PARA CONCILIAR SOBRE CIFRAS Y NO SOBRE SUPUESTOS."
+        f"{FRASE_DEL_CERTIFICADO_POR_APORTAR}, QUE ESTA IPS GESTIONA Y APORTARÁ COMO "
+        f"SOPORTE. ENTRE TANTO, SE SOLICITA A {ent} PRECISAR EL TOPE Y EL VALOR QUE "
+        "CONSIDERA NO AGOTADOS, PARA CONCILIAR SOBRE CIFRAS Y NO SOBRE SUPUESTOS."
     )
+
+
+#: La frase del párrafo de arriba que dice QUÉ documento prueba el agotamiento. No
+#: dice lo que el certificado contiene: dice que se aportará. 30-11-2026
+#: (HUS0000570465, SANITAS): el freno del documento que no se aportó
+#: (`_familias_afirmadas_sin_respaldo`) leía «CERTIFICADO DE AGOTAMIENTO EXPEDIDO
+#: POR» como si el escrito dijera qué registra el certificado, y toda glosa de tope
+#: SOAT sin certificado quedaba NO LISTO por el párrafo del propio motor. Es la misma
+#: frase en los dos lados: el párrafo la escribe y el freno la aparta.
+FRASE_DEL_CERTIFICADO_POR_APORTAR = (
+    "ESE HECHO SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO DE AGOTAMIENTO EXPEDIDO POR LA ASEGURADORA"
+)
 
 
 # Un tope de verdad, para las causales que no son de tarifa (revisión 30-09).
@@ -12784,7 +12920,7 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     # entre los soportes. Ese certificado es un documento con nombre propio:
     # si el escrito dice lo que contiene y no llegó, es invento.
     (
-        "certificado de agotamiento del SOAT",
+        FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO,
         r"CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+AGOTAMIENTO|AGOTAMIENTO\s+DE\s+(?:LA\s+)?(?:COBERTURA|P[ÓO]LIZA|TOPE)"
         r"|CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+LA\s+ASEGURADORA",
         (
@@ -12864,7 +13000,13 @@ _RE_DEFINICION_LEGAL_DEL_DOCUMENTO = re.compile(
     r"\bEN\s+EL\s+CUAL\s+SE\s+REGISTRAN\s+CRONOL[ÓO]GICAMENTE\s+LAS\s+CONDICIONES\s+DE\s+"
     r"SALUD\s+DEL\s+PACIENTE(?:\s*,\s*LOS\s+ACTOS\s+M[ÉE]DICOS\s+Y\s+LOS\s+DEM[ÁA]S\s+"
     r"PROCEDIMIENTOS\s+EJECUTADOS(?:\s+POR\s+EL\s+EQUIPO\s+DE\s+SALUD\s+QUE\s+INTERVIENE\s+"
-    r"EN\s+SU\s+ATENCI[ÓO]N)?)?",
+    r"EN\s+SU\s+ATENCI[ÓO]N)?)?"
+    # 30-11-2026 (HUS0000570465): la frase del párrafo de cobertura SOAT del motor
+    # (`FRASE_DEL_CERTIFICADO_POR_APORTAR`): dice qué documento prueba el
+    # agotamiento y que se aportará, no lo que el certificado registra. Con o sin la
+    # tilde, que el gestor la puede escribir a mano.
+    r"|\bESE\s+HECHO\s+SE\s+ACREDITA\s+[ÚU]NICAMENTE\s+CON\s+EL\s+CERTIFICADO\s+DE\s+"
+    r"AGOTAMIENTO\s+EXPEDIDO\s+POR\s+LA\s+ASEGURADORA",
     re.IGNORECASE,
 )
 
@@ -12936,11 +13078,58 @@ def _familias_afirmadas_sin_respaldo(
             from app.services.extractor_folios import afirmaciones_del_rips as _del_rips
 
             afirma = bool(_del_rips(dictamen, texto_glosa))
+        # 30-11-2026 (HUS0000570465): «LOS DOCUMENTOS ADJUNTOS CONFIRMAN EL AGOTAMIENTO
+        # DE COBERTURA» dice lo que solo el certificado prueba, con el documento detrás
+        # del verbo. Por oración, para que la negación de una no salve a otra.
+        if not afirma and nombre == FAMILIA_DEL_CERTIFICADO_DE_AGOTAMIENTO:
+            afirma = any(
+                dice_que_se_probo_el_agotamiento(o)
+                for o in re.split(r"(?<=[.;])\s+|<[^>]*>", dictamen)
+            )
         if not afirma:
             continue
         if not any(h in soportes_up for h in huellas):
             faltan.append(nombre)
     return faltan
+
+
+#: El título del recuadro del documento cuyo contenido el escrito afirma sin que
+#: llegara. Es la marca que lo deja NO LISTO (`marcas_de_bloqueo`).
+TITULO_DOCUMENTO_NO_APORTADO = "EL DICTAMEN DICE QUÉ CONTIENE UN DOCUMENTO QUE NO SE APORTÓ"
+
+
+def recuadro_documento_no_aportado(faltantes: list[str]) -> str:
+    """El recuadro rojo de los documentos cuyo contenido afirma el escrito sin que
+    estén entre los soportes (`_familias_afirmadas_sin_respaldo`). Lo pone el análisis,
+    y desde el 30-11-2026 también «Corregir a mano» si el escrito nuevo lo sigue
+    afirmando (`escrito_cambiado.revisar`)."""
+    lista = (
+        faltantes[0] if len(faltantes) == 1 else (", ".join(faltantes[:-1]) + " y " + faltantes[-1])
+    )
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#991b1b;margin:0 0 8px 0;">{TITULO_DOCUMENTO_NO_APORTADO}: '
+        f"{lista.upper()}</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        "Sí se adjuntaron soportes, pero <b>ninguno de ese tipo</b>. El "
+        "escrito afirma lo que ese documento registra sin haberlo tenido "
+        "a la vista. <b>A la entidad le basta pedirlo para tumbar la "
+        "respuesta completa</b>: adjúntelo, o borre esa afirmación antes "
+        "de radicar."
+        "</p></div>"
+    )
+
+
+def documentos_no_aportados_del_recuadro(dictamen: str) -> set[str]:
+    """Los documentos que el recuadro rojo del dictamen dice que no llegaron, en
+    mayúsculas («CERTIFICADO DE AGOTAMIENTO DEL SOAT»). Vacío si no hay recuadro."""
+    m = re.search(
+        re.escape(TITULO_DOCUMENTO_NO_APORTADO) + r":\s*([^<]+)</h4>", dictamen or "", re.I
+    )
+    if not m:
+        return set()
+    return {p.strip().upper() for p in re.split(r",\s*|\s+Y\s+", m.group(1)) if p.strip()}
 
 
 def _afirma_hechos_clinicos_sin_soporte(
@@ -14339,15 +14528,18 @@ def ofrece_reconocer_el_valor(texto: str) -> bool:
 # queda NO LISTO. Solo en el modo «defender» y sin «Valor aceptado»: lo que acepta
 # el auditor (o la médica, en una CL) va tal cual. Es una comprobación de lo que el
 # escrito trae, no una red: no cambia el texto.
+# 30-11-2026 (HUS0000577180, CL0701): «GLOSA» con el artículo o sin él. La médica escribe
+# «ESE HUS ACEPTA GLOSA $ 12.940…» y el freno pedía «ACEPTA LA GLOSA»: pegada sin hacer
+# «Aceptar parcial», quedaba LISTO con el PDF en RE9901 y $ 0 aceptado.
 _RE_EL_HOSPITAL_ACEPTA = re.compile(
     r"\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
-    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:ACEPTA|ACEPTAR[ÁA])\s+(?:LA\s+GLOSA|PARCIALMENTE"
+    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:ACEPTA|ACEPTAR[ÁA])\s+(?:(?:LA\s+)?GLOSA\b|PARCIALMENTE"
     r"|[ÚU]NICAMENTE|SOLO|EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+AJUSTE"
     r"|EL\s+EXCEDENTE|\$)"
     r"|\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
     r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:RECONOCE|RECONOCER[ÁA]|ASUME|ASUMIR[ÁA])\s+"
     r"(?:EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
-    r"|(?<!NO\s)\bSE\s+ACEPTA(?:N)?\s+(?:PARCIALMENTE|LA\s+GLOSA|EL\s+VALOR|ESE\s+VALOR"
+    r"|(?<!NO\s)\bSE\s+ACEPTA(?:N)?\s+(?:PARCIALMENTE|(?:LA\s+)?GLOSA\b|EL\s+VALOR|ESE\s+VALOR"
     r"|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
     r"|\bACEPTA\s+PARCIALMENTE\s+LA\s+GLOSA\b",
     re.IGNORECASE,
@@ -14373,6 +14565,33 @@ def recuadro_escrito_que_acepta(m: "re.Match[str]") -> str:
         "aceptado», y desde el motor no se acepta nada (MG-25). Quite esa frase y defienda "
         "toda la glosa antes de radicar. Lo que acepten las médicas en una glosa de "
         "pertinencia (CL) va en «Valor aceptado».",
+    )
+
+
+#: La frase que solo tiene el recuadro de «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD
+#: PIDIÓ» del análisis (15-09-2026). Con ella lo encuentra la revisión del escrito
+#: cambiado para volver a mirarlo (01-12-2026); el título solo no sirve, porque lo usa
+#: también el aviso del texto de factura de compra, que es otro freno.
+MARCA_NO_CONTESTA = "Responde a otra cosa —normalmente al tipo de glosa"
+
+
+def recuadro_no_contesta(por_que: str) -> str:
+    """El recuadro rojo de la defensa que no contesta lo que la entidad objeta. Su
+    título es la marca de `marcas_de_bloqueo`. 01-12-2026: el consejo era «Use
+    "Refinar con IA"», un botón que salió de la pantalla ese día (MG-33)."""
+    from html import escape as html_escape
+
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
+        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"{html_escape(por_que)} {MARCA_NO_CONTESTA}, no a esta glosa— y cita normas "
+        "correctas sobre un asunto que nadie discutió. La entidad lo lee, ve que no le "
+        "contestaron, y ratifica sin entrar al fondo. <b>Corríjalo con «✍ Corregir a mano» "
+        "y conteste eso, con esas palabras. En una glosa de pertinencia (CL), ponga la "
+        "respuesta de la médica con «📋 Respuesta de DGH».</b></p></div>"
     )
 
 
@@ -14953,6 +15172,59 @@ _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN = (
 )
 
 
+# 30-11-2026 (MG-30). Una EPS cuyo nombre lleva una palabra de la lista sigue
+# siendo una EPS: «EPS SURAMERICANA S.A.» lleva SURAMERICANA, y «SALUD BOLIVAR
+# EPS» lleva BOLIVAR. Sin esto, a esas dos se les quitaba la extemporaneidad y
+# su ratificada se iba al análisis. Si el nombre dice además SEGUROS, ARL o
+# SOAT, es la aseguradora del grupo y no la EPS (la misma regla de
+# `recepcion_service._ASEGURADORA_Y_NO_LA_EPS`).
+#
+# Lo mismo con las Empresas Solidarias de Salud (ESS), que son EPS del régimen
+# subsidiado. La lista de la base del PC del 30-11 trajo dos glosas de MUTUAL SER
+# EPS entre las aseguradoras. Su razón social, como viene en sus libros, es
+# «ASOCIACION MUTUAL SER EMPRESA SOLIDARIA DE SALUD ESS», y SOLIDARIA está en la
+# lista por Aseguradora Solidaria: a Mutual Ser se le quitaba la extemporaneidad.
+_NOMBRE_DE_EPS = re.compile(r"\bE\.?\s?[PS]\.?\s?S\b|PROMOTORA DE SALUD|EMPRESA SOLIDARIA DE SALUD")
+_NOMBRE_DE_ASEGURADORA = re.compile(r"\b(?:SEGUROS|ASEGURADORA|ARL|SOAT|RIESGOS)\b")
+
+
+def _nombra_una_aseguradora(texto) -> bool:
+    """¿El texto nombra una aseguradora? Sin descartar las EPS.
+
+    Es la prueba para el texto libre de la glosa, donde «EPS» sale en cualquier
+    frase («LA EPS GLOSA…»). Solo decide si se leen los soportes antes de
+    analizar, y ante la duda se leen (`_va_por_texto_fijo_de_seguro`).
+    """
+    if not texto:
+        return False
+    n = str(texto).upper()
+    if any(k in n for k in _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN):
+        return False
+    return any(k in n for k in _ASEGURADORAS_QUE_SE_ANALIZAN)
+
+
+def _un_nombre_es_aseguradora(nombre) -> bool:
+    if not _nombra_una_aseguradora(nombre):
+        return False
+    n = str(nombre).upper()
+    return not (_NOMBRE_DE_EPS.search(n) and not _NOMBRE_DE_ASEGURADORA.search(n))
+
+
+def es_aseguradora_o_arl(*nombres) -> bool:
+    """¿El pagador es una compañía de seguros o una ARL?
+
+    Una sola regla para las dos cosas que el área decidió para ellas:
+    - su ratificada se analiza, no va con la plantilla (DS-13, 25-08-2026);
+    - nunca se les alega extemporaneidad: su glosa sale como texto normal
+      (MG-30). Yesid, 30-11-2026: «RECORDAR LA REGLA QUE TENIAMOS QUE PARA
+      ASEGURADORAS NO APLICABA EXTEMPORANEADAD DEBEN SALIR COMO TEXTO NORMAL».
+
+    Recibe uno o varios nombres (la entidad del formulario, la guardada, la
+    del tercero de la factura): basta con que uno sea de aseguradora.
+    """
+    return any(_un_nombre_es_aseguradora(n) for n in nombres)
+
+
 def _ratificada_va_al_analisis(eps: str) -> bool:
     """¿Esta ratificación la contesta el motor en vez de la plantilla fija?
 
@@ -14960,12 +15232,7 @@ def _ratificada_va_al_analisis(eps: str) -> bool:
     genérica deja sin refutar el motivo concreto de la ratificación — y en
     auditoría lo que no se refuta se descuenta.
     """
-    if not eps:
-        return False
-    n = str(eps).upper()
-    if any(k in n for k in _NO_SON_ASEGURADORA_AUNQUE_LO_PAREZCAN):
-        return False
-    return any(k in n for k in _ASEGURADORAS_QUE_SE_ANALIZAN)
+    return es_aseguradora_o_arl(eps)
 
 
 def _es_aseguradora_soat(nombre: str) -> bool:
@@ -17002,6 +17269,12 @@ class GlosaService:
         # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
         _dias_para_la_ia: Optional[int] = None
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
+        # 30-11-2026 (MG-30): a una aseguradora o ARL nunca se le alega
+        # extemporaneidad; su glosa sale como texto normal. La #9445 de Seguros
+        # Comerciales Bolívar (SOAT) salió con el texto fijo de extemporánea
+        # (724 días hábiles) y RE9502. Ya con la entidad corregida por el texto
+        # (`resolver_eps_efectiva`, más arriba).
+        _sin_extemporaneidad = es_aseguradora_o_arl(str(getattr(data, "eps", "") or ""))
         # Aceptación parcial declarada por el propio hospital en el texto
         # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
         _acept_ips_det = 0.0
@@ -17017,6 +17290,15 @@ class GlosaService:
                     # verificar las fechas. Auditoría jun-2026, P1 #5.
                     msg_tiempo = "FECHAS NO VÁLIDAS — VERIFICAR RADICACIÓN/RECEPCIÓN"
                     color_tiempo = "bg-amber-500"
+                elif _sin_extemporaneidad:
+                    # Los días se muestran, pero no van a la IA: con ellos
+                    # hablaría de plazos («Sin datos de fechas», como sin las
+                    # dos fechas).
+                    dias = dias_calc
+                    msg_tiempo = (
+                        f"ASEGURADORA: NO SE LE ALEGA EXTEMPORANEIDAD ({dias} DÍAS HÁBILES)"
+                    )
+                    color_tiempo = "bg-slate-500"
                 else:
                     dias = dias_calc
                     _dias_para_la_ia = dias_calc
@@ -17030,7 +17312,7 @@ class GlosaService:
                     color_tiempo = "bg-red-600" if es_extemporanea else "bg-emerald-500"
             except Exception as e:
                 logger.error(f"Error fechas: {e}")
-        else:
+        elif not _sin_extemporaneidad:
             # Ronda 32 (22-jul-2026, caso 3 de las pruebas): el formulario
             # venía sin fechas pero el TEXTO de la glosa las traía (factura
             # 02/04/2026, glosa 28/05/2026 ≈ 38 hábiles) y el motor perdió
@@ -17080,7 +17362,7 @@ class GlosaService:
         # CORRECCIÓN: inicializar tipo_glosa antes de usarlo para evitar UnboundLocalError
         tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)
 
-        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
+        es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA and not _sin_extemporaneidad
         # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
         # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
         # para avisar al gestor con un badge y ajustar la defensa procesal.
@@ -18600,7 +18882,9 @@ class GlosaService:
             _dato_en_cero = ""
             if modo_resp == "defender" and not _parcial:
                 try:
-                    _dato_en_cero = dato_del_servicio_facturado_en_cero(texto_ia or "", valor_raw)
+                    _dato_en_cero = dato_del_servicio_facturado_en_cero(
+                        texto_ia or "", valor_raw, codigos_detectados, codigo_det
+                    )
                 except Exception as _e_cero:
                     _dato_en_cero = ""
                     logger.debug(f"[FACTURADO-EN-CERO] dato no calculado: {_e_cero}")
@@ -23047,8 +23331,6 @@ class GlosaService:
             # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
             # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
             try:
-                from html import escape as _esc_html
-
                 from app.services.lo_que_pide_la_entidad import (
                     el_escrito_contesta,
                     lo_que_echa_de_menos,
@@ -23076,18 +23358,7 @@ class GlosaService:
                 )
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
-                    dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
-                        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"{_esc_html(_por_que)} Responde a otra cosa —normalmente al tipo de "
-                        "glosa, no a esta glosa— y cita normas correctas sobre un asunto que "
-                        "nadie discutió. La entidad lo lee, ve que no le contestaron, y "
-                        "ratifica sin entrar al fondo. <b>Use «Refinar con IA» y pídale que "
-                        "conteste eso, con esas palabras.</b></p></div>"
-                    )
+                    dictamen = dictamen.rstrip() + recuadro_no_contesta(_por_que)
                     # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
                     # en «Revisado» («no hace falta que haga nada»).
                     _correcciones.append(
@@ -24543,19 +24814,34 @@ class GlosaService:
         try:
             from app.utils.moneda import parse_valor_cop as _pvc_ar
 
-            _fact_ar, _obj_texto_ar = _facturado_y_objetado(texto_base or "")
-            try:
-                _obj_ar = _pvc_ar(valor_raw)
-            except Exception:
-                _obj_ar = 0.0
-            # Manda lo que escribió el auditor en el campo de valor; si lo
-            # dejó vacío, lo que diga el texto de la glosa.
-            if not _obj_ar:
-                _obj_ar = _obj_texto_ar
-            # 10-11-2026: también si el servicio se facturó en $ 0.
-            if _excede_lo_facturado(_fact_ar, _obj_ar) or (
-                not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
-            ):
+            _quien_ar, _sobre_ar = "La entidad objeta", "una factura de"
+            if len(codigos_detectados or []) > 1:
+                # 30-11-2026 (HUS0000577180, SALUD MIA): con varios códigos, cada
+                # renglón con sus propias cifras. Con la glosa entera, el
+                # «facturado por» de la patología se comparaba con lo objetado en
+                # la estancia, y el aviso salía falso.
+                _renglon_ar = renglon_que_supera_lo_facturado(texto_base or "", codigos_detectados)
+                _supera_ar = bool(_renglon_ar)
+                if _renglon_ar:
+                    _fact_ar, _obj_ar = _renglon_ar["facturado"], _renglon_ar["objetado"]
+                if _renglon_ar and _renglon_ar["codigo"]:  # sin código: el encabezado
+                    _quien_ar = f"En la causal <b>{_renglon_ar['codigo']}</b>, la entidad objeta"
+                    _sobre_ar = "un valor facturado de"
+            else:
+                _fact_ar, _obj_texto_ar = _facturado_y_objetado(texto_base or "")
+                try:
+                    _obj_ar = _pvc_ar(valor_raw)
+                except Exception:
+                    _obj_ar = 0.0
+                # Manda lo que escribió el auditor en el campo de valor; si lo
+                # dejó vacío, lo que diga el texto de la glosa.
+                if not _obj_ar:
+                    _obj_ar = _obj_texto_ar
+                # 10-11-2026: también si el servicio se facturó en $ 0.
+                _supera_ar = _excede_lo_facturado(_fact_ar, _obj_ar) or (
+                    not _fact_ar and _objeta_lo_que_se_facturo_en_cero(texto_base or "", _obj_ar)
+                )
+            if _supera_ar:
                 _exceso_ar = _obj_ar - _fact_ar
                 _f_obj = f"${_obj_ar:,.0f}".replace(",", ".")
                 _f_fac = f"${_fact_ar:,.0f}".replace(",", ".")
@@ -24566,7 +24852,7 @@ class GlosaService:
                     '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA GLOSA SUPERA EL '
                     "VALOR FACTURADO</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    f"La entidad objeta <b>{_f_obj}</b> sobre una factura de "
+                    f"{_quien_ar} <b>{_f_obj}</b> sobre {_sobre_ar} "
                     f"<b>{_f_fac}</b>: son <b>{_f_exc}</b> por encima de lo cobrado. "
                     "No se puede glosar un valor que nunca se facturó. Verifique los dos "
                     "montos en el detallado y, si se confirma, ese solo hecho tumba el "
@@ -24655,27 +24941,10 @@ class GlosaService:
         try:
             _faltantes = _faltantes_por_tipo
             if _faltantes:
-                _lista = (
-                    _faltantes[0]
-                    if len(_faltantes) == 1
-                    else (", ".join(_faltantes[:-1]) + " y " + _faltantes[-1])
-                )
-                dictamen = dictamen + (
-                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                    'padding:16px;margin:15px 0;border-radius:8px;">'
-                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL DICTAMEN DICE QUÉ '
-                    f"CONTIENE UN DOCUMENTO QUE NO SE APORTÓ: {_lista.upper()}</h4>"
-                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    "Sí se adjuntaron soportes, pero <b>ninguno de ese tipo</b>. El "
-                    "escrito afirma lo que ese documento registra sin haberlo tenido "
-                    "a la vista. <b>A la entidad le basta pedirlo para tumbar la "
-                    "respuesta completa</b>: adjúntelo, o borre esa afirmación antes "
-                    "de radicar."
-                    "</p></div>"
-                )
+                dictamen = dictamen + recuadro_documento_no_aportado(_faltantes)
                 logger.warning(
                     "[SOPORTE-NO-APORTADO] el dictamen afirma contenido de "
-                    f"{_lista} y no está entre lo adjuntado — aviso agregado."
+                    f"{', '.join(_faltantes)} y no está entre lo adjuntado — aviso agregado."
                 )
         except Exception as _e_sna:
             logger.debug(f"[SOPORTE-NO-APORTADO] aviso no agregado: {_e_sna}")
@@ -26342,14 +26611,18 @@ class GlosaService:
           formulario puede corregirse con la del texto más abajo: si cualquiera de
           las dos es una aseguradora, se lee;
         - la extemporánea, solo con las dos fechas del formulario (las del texto
-          no cambian el dictamen de fondo).
+          no cambian el dictamen de fondo);
+        - a una aseguradora nunca se le alega extemporaneidad (MG-30, 30-11-2026):
+          su glosa va al análisis, y se lee.
         """
+        _de_aseguradora = _ratificada_va_al_analisis(
+            str(getattr(data, "eps", "") or "")
+        ) or _nombra_una_aseguradora(texto_base)
         _, es_ratificacion = self._etapa_y_ratificacion(texto_base, data)
         if es_ratificacion:
-            return not (
-                _ratificada_va_al_analisis(str(getattr(data, "eps", "") or ""))
-                or _ratificada_va_al_analisis(texto_base)
-            )
+            return not _de_aseguradora
+        if _de_aseguradora:
+            return False
         fr, frec = getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
         if not (fr and frec):
             return False
@@ -26374,12 +26647,14 @@ class GlosaService:
         except (TypeError, ValueError):
             logger.error(f"_calcular_dias_habiles: fechas no parseables f1={f1!r} f2={f2!r}")
             return None
-        dias, curr = 0, d1
-        while curr < d2:
-            curr += timedelta(days=1)
-            if curr.weekday() < 5 and curr.strftime("%Y-%m-%d") not in FERIADOS_CO:
-                dias += 1
-        return dias
+        # 30-11-2026: con el calendario calculado, el mismo del texto fijo en
+        # lote. La lista `FERIADOS_CO` solo trae de 2025 a 2028: la glosa #9445
+        # (radicada el 19/12/2023, recibida el 10/11/2026) salió con 724 días
+        # hábiles, 17 de más (los festivos de 2023 y 2024), y el número va
+        # escrito en el oficio de extemporánea de una EPS. Son 707.
+        from app.services.festivos_colombia import dias_habiles_entre
+
+        return dias_habiles_entre(d1.date(), d2.date())
 
     def _wrapper_auditoria_html(
         self,
@@ -27139,8 +27414,9 @@ class GlosaService:
             if d in txt.upper():
                 hallazgos.append({"nivel": "error", "mensaje": f"Cita dudosa: {msg}"})
 
-        # Días hábiles / extemporaneidad
-        if dias_habiles > 20 and "EXTEMPOR" not in txt.upper():
+        # Días hábiles / extemporaneidad. A una aseguradora no se le alega
+        # (MG-30, 30-11-2026): su escrito no habla de plazos.
+        if dias_habiles > 20 and "EXTEMPOR" not in txt.upper() and not es_aseguradora_o_arl(eps):
             hallazgos.append(
                 {
                     "nivel": "warn",

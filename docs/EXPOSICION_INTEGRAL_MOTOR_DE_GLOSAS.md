@@ -606,7 +606,10 @@ Este capítulo recorre **todas** las funcionalidades, agrupadas en 14 familias.
   - **la extemporánea** es la que la entidad glosó después de 20 días hábiles desde
     la radicación (art. 57 de la Ley 1438 de 2011). Lleva el código RE9502.
 
-  Respeta la marca «NO APLICAR EXTEMPORANEIDAD».
+  Respeta la marca «NO APLICAR EXTEMPORANEIDAD». A una aseguradora o una ARL no se
+  le alega nunca: su glosa sale como texto normal, la escribe el motor (MG-30,
+  30-11-2026). Quién cuenta como aseguradora es `es_aseguradora_o_arl`, la misma
+  lista de las ratificadas (DS-13).
 - **Respaldo:**
   - `app/services/texto_fijo_detector.py`, `texto_fijo_batch.py` y
     `extemporaneidad_texto.py`;
@@ -1890,7 +1893,8 @@ $1.200.000.
 **Lo que valida:**
 
 - que no sea ratificada, porque la ratificada gana siempre;
-- que no tenga la marca «NO APLICAR EXTEMPORANEIDAD».
+- que no tenga la marca «NO APLICAR EXTEMPORANEIDAD»;
+- que no sea de una aseguradora o una ARL (MG-30): esa va al análisis.
 
 **Resultado esperado:** el escrito queda LISTO en la bandeja. El gestor lo revisa y lo
 radica. Costo de IA: cero.

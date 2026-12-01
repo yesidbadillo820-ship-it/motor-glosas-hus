@@ -63,7 +63,12 @@ from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import 
 RAIZ = Path(__file__).resolve().parents[2]
 _CASOS = {
     c["id"]: c
-    for c in json.loads((RAIZ / "tools" / "bateria_ia_casos_5.json").read_text("utf-8"))["casos"]
+    # 30-11-2026: las respuestas de la IA de estas pruebas se grabaron con los casos de la
+    # batería como era antes de la malla del 18-11-2026 (la copia fija de abajo). La de
+    # `tools/` se volvió a generar con la malla nueva y sus casos cambiaron.
+    for c in json.loads(
+        (RAIZ / "tests" / "test_services" / "bateria_ia_casos_5_grabada.json").read_text("utf-8")
+    )["casos"]
 }
 _MOTIVO_CANTIDADES = (
     "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe"

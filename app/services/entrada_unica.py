@@ -304,6 +304,10 @@ class Analisis:
     # información, el sistema debe solicitar únicamente el dato indispensable,
     # explicando por qué lo necesita»).
     falta: list[dict[str, str]] = field(default_factory=list)
+    # Las glosas del libro, una por renglón, agrupadas como en `entidades`:
+    # {entidad: [[factura, consecutivo, valor], …]}. Con esto, «Cómo va cada
+    # entidad» las busca en la base sin volver a leer el libro (01-12-2026).
+    glosas_del_libro: dict[str, list[list[Any]]] = field(default_factory=dict)
 
     def como_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -502,6 +506,37 @@ def _leer(contenido: bytes) -> tuple[list[dict], list[_Glosa], list[_Concepto], 
     finally:
         wb.close()
     return hojas, glosas, conceptos, otras
+
+
+def glosas_del_libro(
+    glosas: list[_Glosa], conceptos: list[_Concepto]
+) -> dict[str, list[list[Any]]]:
+    """Las glosas del libro por entidad, con la misma entidad de `entidades`:
+    `{entidad: [[factura, consecutivo, valor], …]}`, un renglón por glosa de la
+    lista de Cartera. Sin lista, las de los conceptos de DGH (una por factura y
+    consecutivo, con la suma de sus conceptos), como hace `analizar_libro`."""
+    salida: dict[str, list[list[Any]]] = {}
+    if glosas:
+        for g in glosas:
+            salida.setdefault(g.entidad or "SIN ENTIDAD", []).append(
+                [g.factura, g.consecutivo, round(g.valor, 2)]
+            )
+        return salida
+    juntas: dict[tuple[str, str, str], float] = {}
+    for c in conceptos:
+        llave = (c.entidad, c.factura, c.consecutivo)
+        juntas[llave] = juntas.get(llave, 0.0) + c.valor
+    for (entidad, factura, consecutivo), valor in juntas.items():
+        salida.setdefault(entidad, []).append([factura, consecutivo, round(valor, 2)])
+    return salida
+
+
+def leer_glosas_del_libro(contenido: bytes) -> dict[str, list[list[Any]]]:
+    """`glosas_del_libro` de un libro guardado. Es para los procesos de antes del
+    01-12-2026, que no las guardaron: se lee el libro con la misma lectura de la
+    revisión (`_leer`), sin volver a correr las reglas ni tocar el buzón."""
+    _, glosas, conceptos, _ = _leer(contenido)
+    return glosas_del_libro(glosas, conceptos)
 
 
 # ── El canal de respuesta de cada entidad ──────────────────────────────────
@@ -996,6 +1031,7 @@ def analizar_libro(
     entidad_de = {(g.factura, g.consecutivo): g.entidad for g in glosas if g.entidad}
     for c in conceptos:
         c.entidad = entidad_de.get((c.factura, c.consecutivo), c.entidad)
+    analisis.glosas_del_libro = glosas_del_libro(glosas, conceptos)
 
     hallazgos: list[Hallazgo] = []
     venc = _vencimientos(glosas, hoy, hechas, hallazgos)
