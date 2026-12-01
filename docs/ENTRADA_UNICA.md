@@ -250,6 +250,63 @@ aparece en el número o en la observación. El Excel no trae lo que se envió po
 del motor y nadie marcó radicado, ni las devoluciones, ni el nombre del paciente. La
 descarga queda en la auditoría (`CONTROL_DE_ENVIOS_EXCEL`).
 
+## El MASIVO para el Ing. Nelson (01-12-2026)
+
+Yesid: «RECUERDA LO QUE HEMOS ECHO CUANDO TENEMOS QUE ENVIAR EL MASIVO A EL ING DE
+TRAMITE CON LA RESPUESTA AL DIA DE HOY» y «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID
+EN EL MOTOR». Hasta hoy, el masivo se armaba en el chat con
+`tools/masivo_tramites_dgh.py`. Ahora sale del motor (`app/services/masivo_del_ing.py`).
+
+**Dónde está.** Son dos botones, los dos para la coordinación:
+- **«⬇ MASIVO para el Ing.»**, al pie de «Cómo va cada entidad», en cada libro
+  (`POST /entrada-unica/procesos/{id}/masivo-del-ing`). Toma las hojas I y R del libro
+  que el motor guardó al subirlo.
+- **«MASIVO con un export»**, arriba, para las glosas que no entraron por «Subir
+  Excel» (`POST /entrada-unica/masivo-del-ing`). Se sube el export de SEGUIMIENTO de
+  DGH.
+
+Los dos piden la FECHA DE CARGUE, que trae hoy por defecto.
+
+**Lo que baja: un ZIP.**
+- `MASIVO <ENTIDAD> <ddmmaaaa>.xlsx`, o `… LOTE NN.xlsx`, uno por entidad (CO-26):
+  - la hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, con los renglones del export tal cual
+    (las 34 columnas, con `ListadoConceptos.Oid`);
+  - más FECHA DE CARGUE, CODIGO RESPUESTA (RE9901 o RE9502), VALOR ACEPTADO (0) y
+    OBSERVACION;
+  - máximo 400 facturas por archivo, sin partir ninguna (CO-27).
+- El correo para el Ing. Nelson de cada entidad, como el de CO-30.
+- `MASIVO <ddmmaaaa> - REVISAR (no se sube).xlsx`, con dos hojas:
+  - **REVISAR**: lo que no va, renglón por renglón, con su motivo y la respuesta del
+    motor cuando la hay;
+  - **NO_VAN_EN_EL_MASIVO**: lo anulado en DGH y lo que ya salió antes.
+- Un LEAME, que dice qué es cada archivo, de dónde salió y cómo se comprobó.
+
+**De dónde sale cada respuesta.** Es la que el motor tiene para el Oid del renglón,
+la misma del PDF radicable y del robot de los portales
+(`respuesta_del_concepto.escritos_de_los_renglones`). Va limpia como en el Formato
+DGH (`exportar_dgh.limpiar_dictamen_para_dgh`).
+
+**Qué va.** Una factura va solo si todos sus renglones están listos. Un renglón está
+listo cuando cumple todo esto:
+- su glosa está radicada o respondida, su escrito está LISTO, o es el texto fijo de
+  la ratificada o de la extemporánea;
+- su código es RE9901 o RE9502 y no acepta plata. Sin código guardado ni en el
+  escrito, va RE9901 (DGH-18), como en el Formato DGH;
+- no es calidad (CL) a tiempo: esa queda en el REVISAR, con el texto que tenga el
+  motor (MG-26, P-10, DS-28);
+- su texto no trae instrucciones del motor y cabe en una celda de Excel.
+
+**Lo que no se repite.** El proceso guarda qué facturas salieron y cuándo
+(`masivos_del_ing`), y queda en su historial (`MASIVO_ING`). El siguiente MASIVO del
+mismo libro no las lleva otra vez, salvo que se marque «Incluir también las que ya
+salieron», por ejemplo si el cargue falló. El export subido aparte no se anota en
+ningún proceso: queda en la auditoría.
+
+**Antes de mandarlo.** Se comprueba cada archivo escrito: las columnas del export
+no cambian, las cuatro del cargue van llenas, ningún Oid se repite y los renglones
+son los que debían. Lo que no se puede comprobar desde el motor son las facturas que
+las médicas ya trabajaron en DGH. Esas no van en el masivo (DS-28) y se sacan a mano.
+
 ## Las herramientas (punto 7 del pedido del 06-11)
 
 Yesid: «No inventes capacidades ni instales herramientas sin justificación.
@@ -299,7 +356,8 @@ Respeta la regla G-38… Los cálculos deben seguir siendo determinísticos».
 | Encolar un robot | `app/services/cola_bots.py` (lo usan la pantalla de Bots y «Subir Excel») |
 | Cómo va cada entidad | `app/services/avance_del_libro.py` (01-12-2026) |
 | El Excel de lo enviado | `app/services/control_de_envios.py` (01-12-2026) |
+| El MASIVO para el Ing. | `app/services/masivo_del_ing.py` (01-12-2026); la respuesta de cada renglón, `respuesta_del_concepto.escritos_de_los_renglones` |
 | El robot de MUTUAL | `tools/responder_glosas_mutual_ser.py` (`resultado_para_el_motor`, `informar_al_motor`, `libro_del_motor`, `subir_evidencia`) |
 | Las rutas | `app/api/routers/entrada_unica.py` y `app/api/routers/buzon.py` |
 | La pantalla | `static/v2/v2-entrada.js` |
-| Las pruebas | `tests/test_services/test_entrada_unica.py`, `test_buzon.py`, `test_envios_factura.py`, `tests/test_api/test_entrada_unica_api.py`, `test_entrada_unica_envios_api.py`, `tests/test_frontend/test_la_entrada_unica_pantalla.py` y `tests/test_tools/test_mutual_ser_resultado_para_el_motor.py` (con la de punta a punta: el robot contra la copia del portal, hablándole por HTTP al motor). Las del 01-12-2026: `tests/test_services/test_avance_del_libro.py`, `test_control_de_envios.py`, `tests/test_api/test_entrada_unica_avance_y_control_api.py` y `tests/test_frontend/test_subir_excel_como_va_cada_entidad.py` |
+| Las pruebas | `tests/test_services/test_entrada_unica.py`, `test_buzon.py`, `test_envios_factura.py`, `tests/test_api/test_entrada_unica_api.py`, `test_entrada_unica_envios_api.py`, `tests/test_frontend/test_la_entrada_unica_pantalla.py` y `tests/test_tools/test_mutual_ser_resultado_para_el_motor.py` (con la de punta a punta: el robot contra la copia del portal, hablándole por HTTP al motor). Las del 01-12-2026: `tests/test_services/test_avance_del_libro.py`, `test_control_de_envios.py`, `tests/test_api/test_entrada_unica_avance_y_control_api.py` y `tests/test_frontend/test_subir_excel_como_va_cada_entidad.py`; las del MASIVO, `tests/test_services/test_masivo_del_ing.py`, `tests/test_api/test_masivo_del_ing_api.py` y `tests/test_frontend/test_subir_excel_masivo_del_ing.py` |

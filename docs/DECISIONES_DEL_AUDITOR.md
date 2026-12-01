@@ -8079,6 +8079,32 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
   `app/services/salud_total_ftps.py` · `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
   `bitacora/2026-11-30_1726_el-robot-que-sube-el-rtaglosa-a-salud-total.md`)*
+- **PN-95 · Las fotos de Navidad en la entrada, como el ingreso de Medifolios.** Yesid,
+  el 01-12-2026, con cinco fotos de Navidad: «SE PODRIAN COLOCAR ESAS FOTOS AL INICIO DEL
+  MOTOR DE GLOSAS». Con la captura del ingreso de Medifolios: «QUE QUEDE ALGO ASI COMO
+  ESTA», y con la de la entrada del motor: «PERO EN LA DE NOSOTROS».
+  - → *Sin preguntar:* en la temporada de Navidad, el panel de la izquierda de la entrada
+    pasa sus fotos con los textos del motor encima, las rayitas y el botón de pausa, como
+    el de Medifolios.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - van del 1-11 al 31-12, las fechas del tema de Navidad (MP-12), y salen aunque el
+      tema esté quitado en ese navegador: el día que las pidió, Yesid lo tenía quitado.
+      Fuera de temporada, la entrada queda como siempre;
+    - una foto cada 7 segundos. Se detienen con la pausa, con el mouse o el teclado sobre
+      el texto o los botones, con la pestaña escondida y al entrar. Con «menos
+      movimiento» en el equipo, arrancan en pausa;
+    - un texto por foto, sacado de la misma página: el saludo del tema, la frase de la
+      entrada partida en dos y los tres puntos de «Lo que hace el motor». No hay frases
+      nuevas. El nombre del motor sube debajo de la marca;
+    - las fotos llegaron de 500 px: se agrandaron con Real-ESRGAN y van en WebP de 1600 y
+      800 px. La quinta va en espejo, para que el regalo quede a la derecha;
+    - el velo es azul oscuro donde va la letra: se lee con cualquier foto (4,5 a 1 o más).
+  - De paso: la página nueva no cargaba la letra manuscrita del saludo de Navidad
+    (Dancing Script), y salía la de reemplazo (en Windows, Comic Sans). Ya la carga.
+
+  *(01-12-2026 · chat de ese día · `static/v2/v2-ingreso-fotos.js` ·
+  `static/fotos-ingreso/` · `tests/test_frontend/test_las_fotos_de_la_entrada.py` ·
+  `bitacora/2026-12-01_1203_las-fotos-de-navidad-en-la-entrada-del-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11033,6 +11059,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   devuelve RATIFICADA sin mirar la entidad). *Lo propone Claude:* que esas dos
   la dejen para el motor, como la extemporánea desde MG-30. *Mientras tanto:*
   como está. *(30-11-2026 · revisión de MG-30 · decide Yesid)*
+- **P-276 · El MASIVO para el Ing. que arma el motor: qué va y qué no.** Yesid lo
+  pidió el 01-12-2026: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y
+  después «dale, hágalo primero». El formato es el suyo (CO-26 a CO-30, DS-22). *Lo
+  propuso Claude, y falta que lo confirme:*
+  - una factura va solo si todos sus renglones están listos; si no, toda la factura
+    queda en el REVISAR (CO-27 y DS-28);
+  - listo es radicada, respondida, LISTO, o el texto fijo de la ratificada o de la
+    extemporánea;
+  - la calidad (CL) a tiempo queda en el REVISAR, con el texto que tenga el motor.
+    MG-26 dice que en el MASIVO va la respuesta de la médica, y DS-28 que la factura
+    que las médicas ya trabajaron en DGH no va. Desde el motor no se ven los trámites
+    de DGH, así que no se pueden cumplir las dos;
+  - lo que acepta plata, o trae otro código que no sea RE9901 o RE9502, va a mano;
+  - la factura que ya salió en un MASIVO del mismo libro no se repite, salvo que se
+    marque «Incluir también las que ya salieron».
+
+  *Mientras tanto:* así. *(01-12-2026 ·
+  `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
 
 ### Mesa de conciliación
 

@@ -682,15 +682,65 @@ def _esperar_el_aviso_de_siais(page: Any, segundos: float = 8) -> bool:
     return True
 
 
-#: Filtra por la factura las tablas de DataTables de la pestaña (`limpiar`: les quita el
-#: filtro). Solo cambia lo que se ve: en SIAIS no se toca nada.
-_FILTRAR_LAS_TABLAS = r"""([texto, limpiar]) => {
-  try {
-    if (window.jQuery && jQuery.fn && jQuery.fn.dataTable) {
-      jQuery.fn.dataTable.tables().forEach(t => jQuery(t).DataTable().search(limpiar ? '' : texto).draw());
-    }
-  } catch (e) { return false; }
-  return true;
+#: Lo que el robot les cambia a las tablas de SIAIS (DataTables) para la foto, y cómo se
+#: deshace. Solo la vista: en SIAIS no se toca nada. `window.__robotSiais` guarda, por
+#: tabla, lo que el robot cambió (la búsqueda, cuántos renglones por página, las columnas
+#: que escondió y el tamaño de la letra), para deshacer eso y nada más: la tabla de
+#: «Individual», con la que contesta el robot, tiene columnas que SIAIS esconde a propósito.
+_TABLAS_DE_SIAIS = r"""([accion, valor]) => {
+  if (!(window.jQuery && jQuery.fn && jQuery.fn.dataTable)) return accion === 'tablas' ? [] : false;
+  const g = (window.__robotSiais = window.__robotSiais || {});
+  const tablas = Array.from(jQuery.fn.dataTable.tables());
+  const de = t => (g[t.id] = g[t.id] || {});
+  if (accion === 'tablas') {
+    return tablas.map(t => {
+      const i = jQuery(t).DataTable().page.info();
+      return {id: t.id, pagina: i.page, paginas: i.pages, largo: i.length,
+              ocupada: jQuery('#' + t.id + '_processing').is(':visible')};
+    });
+  }
+  if (accion === 'buscar') {
+    tablas.forEach(t => { de(t).busco = true; jQuery(t).DataTable().search(valor).draw(); });
+    return true;
+  }
+  if (accion === 'deshacer') {
+    tablas.forEach(t => {
+      const e = g[t.id];
+      if (!e) return;
+      const dt = jQuery(t).DataTable();
+      (e.ocultas || []).forEach(i => dt.column(i).visible(true, false));
+      if (e.ocultas) dt.columns.adjust();
+      if (e.zoom !== undefined) document.body.style.zoom = e.zoom;
+      if (e.busco) dt.search('');
+      if (e.largo !== undefined) dt.page.len(e.largo);
+      if (e.busco || e.largo !== undefined) dt.draw();
+    });
+    window.__robotSiais = {};
+    return true;
+  }
+  const t = document.getElementById(valor && valor.id);
+  if (!t) return false;
+  const dt = jQuery(t).DataTable(), e = de(t);
+  if (accion === 'largo') {
+    if (e.largo === undefined) e.largo = dt.page.len();
+    dt.page.len(valor.n).draw();
+    return true;
+  }
+  if (accion === 'pagina') { dt.page(valor.n).draw('page'); return true; }
+  if (accion === 'columnas') {
+    const titulos = [];
+    dt.columns().every(function () { titulos.push((jQuery(this.header()).text() || '').trim().toUpperCase()); });
+    if (titulos.filter(h => valor.quedan.indexOf(h) >= 0).length < 3) return false;
+    e.ocultas = [];
+    dt.columns().every(function (i) {
+      if (this.visible() && valor.quedan.indexOf(titulos[i]) < 0) { this.visible(false, false); e.ocultas.push(i); }
+    });
+    dt.columns.adjust();
+    if (e.zoom === undefined) e.zoom = document.body.style.zoom;
+    document.body.style.zoom = '0.85';
+    return true;
+  }
+  return false;
 }"""
 
 #: Lleva a la pantalla lo primero que se ve y nombra la factura («HUS577048», sin otro
@@ -709,37 +759,113 @@ _LA_FACTURA_A_LA_VISTA = r"""(f) => {
   return true;
 }"""
 
+#: Las columnas de «Reporte Glosas IPS» que prueban la respuesta. Las demás (la razón
+#: social, el documento del paciente, las observaciones, de varios renglones de largo) se
+#: esconden para la foto y vuelven después. Con menos de 3 de estas, la tabla no es la del
+#: reporte y no se le esconde nada.
+COLUMNAS_DE_LA_EVIDENCIA = [
+    "NÚMERO FACTURA",
+    "FECHA DE FACTURA",
+    "CODIGO GLOSA",
+    "VALOR DE GLOSA",
+    "CÓDIGO DE LA RESPUESTA GLOSA",
+    "VALOR ACEPTADO",
+    "VALOR SUSTENTADO",
+    "ESTADO",
+]
+#: Hasta cuántas páginas de 100 renglones se mira el reporte buscando la factura.
+TOPE_DE_PAGINAS = 120
+
+
+def _tablas_de_siais(page: Any, accion: str, valor: Any = None) -> Any:
+    return page.evaluate(_TABLAS_DE_SIAIS, [accion, valor])
+
+
+def _esperar_la_tabla(
+    page: Any, id_tabla: str, pagina: Optional[int], segundos: float = 20
+) -> None:
+    """Espera a que SIAIS termine de pintar la tabla (la pide a su servidor)."""
+    fin = time.time() + segundos
+    while time.time() < fin:
+        tabla = next((x for x in _tablas_de_siais(page, "tablas") if x["id"] == id_tabla), None)
+        if tabla and not tabla["ocupada"] and (pagina is None or tabla["pagina"] == pagina):
+            time.sleep(0.4)
+            return
+        time.sleep(0.3)
+
+
+def _esperar_la_factura(page: Any, corta: str, segundos: float) -> bool:
+    fin = time.time() + segundos
+    while True:
+        if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
+            return True
+        if time.time() > fin:
+            return False
+        time.sleep(0.5)
+
+
+def _para_la_foto(page: Any, corta: str) -> bool:
+    """Con la factura ya en la tabla: deja a la vista las columnas que prueban la
+    respuesta (en el reporte) y vuelve a llevar la factura a la pantalla."""
+    for tabla in _tablas_de_siais(page, "tablas"):
+        _tablas_de_siais(page, "columnas", {"id": tabla["id"], "quedan": COLUMNAS_DE_LA_EVIDENCIA})
+    time.sleep(0.3)
+    return bool(page.evaluate(_LA_FACTURA_A_LA_VISTA, corta))
+
 
 def _poner_la_factura_a_la_vista(page: Any, corta: str, segundos: float = 10) -> bool:
-    """Deja a la vista la factura en lo que muestra SIAIS. 01-12-2026: el primer
-    pantallazo de «Reporte Glosas IPS» salió con la HUS574847 y no con la HUS577048,
-    porque el reporte trae todas las glosas de la IPS. Si la tabla es de DataTables, la
-    filtra por la factura (solo la vista). False si la factura no se ve: ese pantallazo
-    no prueba nada."""
+    """Deja a la vista la factura en lo que muestra SIAIS. False si no se ve: ese
+    pantallazo no prueba nada.
+
+    01-12-2026. El primer pantallazo de «Reporte Glosas IPS» salió con la HUS574847: el
+    reporte trae todas las glosas de la IPS. Después, con la fecha de la factura puesta,
+    tampoco: el reporte trae de a 10 renglones, pide cada página a su servidor y no
+    atiende el buscador, y la HUS577048 estaba en la segunda página.
+    1. Primero lo que ya está en pantalla, o el buscador de la tabla, si SIAIS lo atiende.
+    2. Si no, la tabla de a 100 renglones, página por página.
+    """
     if not corta:
         return False
     try:
         page.bring_to_front()
-        page.evaluate(_FILTRAR_LAS_TABLAS, [corta, False])
-        fin = time.time() + segundos
-        while True:  # DataTables vuelve a pintar la tabla, a veces pidiéndola al servidor
-            if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
-                return True
-            if time.time() > fin:
-                return False
-            time.sleep(0.5)
+        _tablas_de_siais(page, "buscar", corta)
+        if _esperar_la_factura(page, corta, min(segundos, 4)):
+            return _para_la_foto(page, corta)
+        _tablas_de_siais(page, "deshacer")  # el buscador no sirvió: se quita
+        for tabla in _tablas_de_siais(page, "tablas"):
+            _tablas_de_siais(page, "largo", {"id": tabla["id"], "n": 100})
+            _esperar_la_tabla(page, tabla["id"], 0)
+            ahora = next(
+                (x for x in _tablas_de_siais(page, "tablas") if x["id"] == tabla["id"]), tabla
+            )
+            paginas = min(int(ahora["paginas"] or 1), TOPE_DE_PAGINAS)
+            for n in range(paginas):
+                if n:
+                    _tablas_de_siais(page, "pagina", {"id": tabla["id"], "n": n})
+                    _esperar_la_tabla(page, tabla["id"], n)
+                    if n % 5 == 0:
+                        decir(f"   Buscando la {corta}: página {n + 1} de {paginas}…")
+                if page.evaluate(_LA_FACTURA_A_LA_VISTA, corta):
+                    return _para_la_foto(page, corta)
+            if int(ahora["paginas"] or 1) > TOPE_DE_PAGINAS:
+                decir(
+                    f"   OJO: el reporte tiene {ahora['paginas']} páginas y se miraron "
+                    f"{TOPE_DE_PAGINAS}. Ponga la fecha de la factura y vuelva a correr."
+                )
+        return False
     except Exception as e:  # noqa: BLE001
         decir(f"   OJO: no se pudo buscar la factura en la pantalla: {e}")
         return False
 
 
 def _quitar_el_filtro(page: Any) -> None:
-    """Las tablas quedan como estaban: con el filtro puesto, otra factura escogida después
-    no mostraría sus renglones al robot."""
+    """Las tablas quedan como estaban: la búsqueda, los renglones por página, las columnas
+    y el tamaño de la letra. Con el filtro puesto, otra factura escogida después no
+    mostraría sus renglones al robot."""
     try:
-        page.evaluate(_FILTRAR_LAS_TABLAS, ["", True])
+        _tablas_de_siais(page, "deshacer")
     except Exception as e:  # noqa: BLE001
-        decir(f"   OJO: no se pudo quitar el filtro de la tabla de SIAIS: {e}. Recargue la página.")
+        decir(f"   OJO: no se pudo dejar la tabla de SIAIS como estaba: {e}. Recargue la página.")
 
 
 def solo_el_pantallazo(

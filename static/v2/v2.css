@@ -211,6 +211,85 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
   .v2-login .login-form-pane { padding: 20px 16px 32px; }
 }
 
+/* ── Las fotos de la entrada (01-12-2026) ─────────────────────────────
+   Yesid: «SE PODRIAN COLOCAR ESAS FOTOS AL INICIO DEL MOTOR DE GLOSAS» y, con
+   la captura del ingreso de Medifolios, «QUE QUEDE ALGO ASI COMO ESTA».
+   static/v2/v2-ingreso-fotos.js le pone la clase lh-con-fotos al panel cuando
+   la temporada trae fotos. Arriba, la marca y el nombre del motor; abajo, un
+   texto por foto, las rayitas y la pausa. Las fotos van detrás de un velo
+   azul, más oscuro donde va la letra (a la izquierda y abajo): aun con una
+   foto blanca debajo, la letra blanca queda a 4,5 a 1 o más. Lo oscuro se
+   mide en píxeles (los primeros 620, donde cabe el texto más largo) y no en
+   porcentaje: en una pantalla angosta, un 50 % caía en la mitad del texto.
+   Los adornos del panel (la retícula, y en Navidad la corona y los pinos)
+   se quitan: con fotos sobran. */
+.v2-login .login-hero.lh-con-fotos { justify-content: flex-start; padding: 48px 64px 34px; background: #0b1a3d; }
+.v2-login .login-hero.lh-con-fotos::before,
+.v2-login .login-hero.lh-con-fotos::after { display: none; }
+.v2-login .login-hero > .lh-fotos { position: absolute; inset: 0; z-index: 0; max-width: none; overflow: hidden; }
+.lh-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.lh-foto.activa { opacity: 1; }
+.lh-fotos::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(0deg, rgba(8, 18, 44, .8) 0%, rgba(8, 18, 44, 0) 40%),
+    linear-gradient(90deg, rgba(8, 18, 44, .88) 0, rgba(8, 18, 44, .74) 620px, rgba(8, 18, 44, .26) 100%);
+}
+.v2-login .lh-con-fotos .v2-lh-marca { margin-bottom: 16px; }
+.v2-login .lh-con-fotos .login-hero-claim { margin: 0; font-size: clamp(1.45rem, 2.1vw, 1.95rem); letter-spacing: -.015em; text-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+/* El saludo manuscrito del tema va en la primera foto, no encima del nombre. */
+.v2-login .lh-con-fotos .login-hero-claim::before { content: none; display: none; }
+.v2-login .lh-con-fotos .login-hero-subclaim,
+.v2-login .lh-con-fotos .login-hero-bullets { display: none; }
+.lh-carrusel { margin-top: auto; }
+/* Todos los textos en la misma celda: el bloque mide lo del más largo y no
+   salta al cambiar de foto. */
+.lh-mensajes { display: grid; }
+.lh-mensaje { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
+.lh-mensaje.activo { opacity: 1; visibility: visible; }
+.lh-titulo {
+  margin: 0 0 12px; max-width: 20ch; font-weight: 800; font-size: clamp(1.9rem, 3vw, 2.7rem); line-height: 1.1;
+  letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0, 0, 0, .35);
+}
+.lh-saludo .lh-titulo { max-width: none; font-family: "Dancing Script", cursive; font-weight: 700; font-size: clamp(2.5rem, 4.2vw, 3.6rem); letter-spacing: 0; }
+.lh-texto { margin: 0; max-width: 52ch; font-size: calc(1.02rem * var(--letra, 1)); line-height: 1.55; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.lh-controles { display: flex; align-items: center; gap: 12px; margin-top: 26px; }
+.lh-rayas { display: flex; gap: 8px; }
+/* Cada rayita es un botón de 44 × 24 px: se alcanza con el dedo. */
+.lh-raya { width: 44px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; }
+.lh-raya span { display: block; width: 100%; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .38); }
+.lh-raya.vista span { background: #fff; }
+.lh-raya:hover span { background: rgba(255, 255, 255, .8); }
+.lh-raya:focus-visible, .lh-pausa:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 6px; }
+.lh-pausa {
+  width: 42px; height: 42px; margin-left: 6px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .06); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.lh-pausa:hover { background: rgba(255, 255, 255, .18); }
+.lh-pausa:focus-visible { border-radius: 50%; }
+.lh-pausa svg { width: 16px; height: 16px; }
+.lh-pausa .lh-ico-seguir, .lh-pausa.lh-pausado .lh-ico-pausa { display: none; }
+.lh-pausa.lh-pausado .lh-ico-seguir { display: block; }
+.v2-login .lh-con-fotos .login-hero-foot { margin-top: clamp(28px, 9vh, 110px); border-top-color: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .8); }
+@media (prefers-reduced-motion: no-preference) {
+  .lh-foto { transition: opacity 1.2s ease; }
+  .lh-mensaje { transition: opacity .6s ease, visibility .6s; }
+}
+/* En el celular el panel es una franja arriba del formulario: el título de
+   cada foto, sin el texto de debajo, para que la caja de entrar no baje. */
+@media (max-width: 960px) {
+  .v2-login .login-hero.lh-con-fotos { padding: 22px 20px 18px; }
+  .lh-fotos::after { background: linear-gradient(90deg, rgba(8, 18, 44, .86) 0%, rgba(8, 18, 44, .66) 100%); }
+  .v2-login .lh-con-fotos .v2-lh-marca { margin-bottom: 10px; }
+  .lh-carrusel { margin-top: 14px; }
+  .lh-titulo { margin: 0; font-size: calc(1.3rem * var(--letra, 1)); }
+  .lh-saludo .lh-titulo { font-size: calc(1.9rem * var(--letra, 1)); }
+  .lh-texto { display: none; }
+  .lh-controles { margin-top: 10px; }
+  .lh-raya { width: 28px; }
+  .lh-pausa { width: 36px; height: 36px; }
+}
+
 /* ── Campos ─────────────────────────────────────────────────────────── */
 .v2-campo { display: flex; flex-direction: column; gap: 4px; font-size: calc(.79rem * var(--letra, 1)); font-weight: 600; color: var(--text2); margin-bottom: 12px; }
 .v2-campo input, .v2-campo select, .v2-campo textarea, .v2-control {
