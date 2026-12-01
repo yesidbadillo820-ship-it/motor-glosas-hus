@@ -300,6 +300,23 @@ sola vez** los renglones que traen la misma glosa:
 
 Un renglón sin observación, o que no va en «⚖ Defender», se analiza solo.
 
+Desde el 01-12-2026 (MG-33), **lo que ya está respondido no se vuelve a analizar**:
+- antes de empezar, el motor mira qué renglones ya tienen su respuesta guardada, la
+  misma que muestra la Bandeja: la de la médica, la escrita a mano o la de la IA;
+- esos se traen como están, sin IA y con su veredicto, y quedan en el lote junto con
+  los que se analizan;
+- el aviso antes de empezar dice cuántos se traen y cuántos se analizan;
+- si usted le cambió la acción a un renglón en la lista (por ejemplo, «✓ Aceptar
+  100%»), ese sí se analiza, con la acción nueva;
+- para volver a analizar uno con IA, ábralo en la lista y use «Analizar».
+
+Si el motor no alcanza a leer lo que está guardado, no analiza nada y lo dice: la IA
+cambiaría la respuesta de la médica por la suya.
+
+Al abrir desde la Bandeja una factura que ya está contestada, «Analizar» muestra el
+escrito de sus conceptos, el mismo de la Bandeja (01-12-2026). Antes salía el letrero
+de «requiere soportes» de la glosa de la factura.
+
 El detalle está en el capítulo 3.5.
 
 ### 2.5 Armar el archivo de OBJECIONES para Dinámica Gerencial

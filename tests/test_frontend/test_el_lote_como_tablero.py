@@ -70,7 +70,13 @@ PIEZAS = [
     "function _correrLote(",
     "function detenerLote(",
     "function seguirLote(",
-    "function responderTodosLosConceptos(",
+    # 01-12-2026: lo que ya está respondido se trae como está, sin IA.
+    "async function _loteRespuestasGuardadas(",
+    "function _loteCambioLaAccion(",
+    "function _lotePartir(",
+    "function _loteEstadoGuardado(",
+    "function _loteItemGuardado(",
+    "async function responderTodosLosConceptos(",
     "async function procesarConceptosSecuencial(",
 ]
 
@@ -99,6 +105,14 @@ function toast(titulo){ AVISOS.push(titulo); }
 function confirm(){ return true; }
 function fmtCOP(v){ return '$' + v; }
 function cargarConceptoDeFactura(k){ _textarea.value = 'TEXTO DE LA GLOSA DEL CONCEPTO ' + k; }
+// 01-12-2026: «Analizar todos» pregunta primero qué está respondido (aquí, nada).
+function authH(){ return { Authorization: 'Bearer x' }; }
+async function fetch(url){
+  if(url === '/glosas/respuestas-guardadas'){
+    return { ok: true, status: 200, json: async function(){ return { respuestas: [] }; } };
+  }
+  throw new Error('fetch de prueba sin respuesta para ' + url);
+}
 
 // ── analizar() con el mismo contrato que el real ──────────────────────────
 var FALLAN = [], BLOQUEADOS = [], DETENER_EN = 0, LLAMADAS = [], _id = 5000;

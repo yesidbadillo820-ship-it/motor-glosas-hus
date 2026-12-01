@@ -1,4 +1,4 @@
-### «Analizar» abre la glosa con el mismo escrito que muestra la Bandeja (01-12)
+### «Analizar» abre con el escrito de la Bandeja, y «Analizar todos» trae lo que ya está respondido (01-12)
 
 **Lo que pasó.** Con la HUS0000577048 (PPL), Yesid abrió la glosa desde la Bandeja con
 «Abrir en Analizar» y le salió el letrero «GLOSA REQUIERE SOPORTES — pendiente de
@@ -17,7 +17,8 @@ conceptos.
   conceptos de la glosa».
 - «Analizar» pintaba solo el escrito propio de la glosa, o sea el letrero.
 
-**Lo que se hizo.** «Analizar» usa ahora la misma regla de la ficha, con el mismo código.
+**Arreglo 1: «Analizar» abre con el mismo escrito de la Bandeja.** Usa la misma regla de
+la ficha, con el mismo código.
 - Si la glosa del libro no tiene un escrito propio al día, pinta el de sus conceptos (o
   su última versión guardada) con el título «📜 Dictamen ya generado».
 - Debajo dice de dónde salió: «este es el de los conceptos de la glosa, el mismo de la
@@ -26,23 +27,44 @@ conceptos.
   Sí están «📋 Respuesta de DGH» y «Copiar texto».
 - Lo guardado en la glosa no se toca: es solo lo que se ve al abrirla.
 
-**Prueba.** `tests/test_api/test_analizar_abre_el_escrito_de_la_bandeja.py`, con 5 pruebas
-que fallan sin el arreglo:
-- con el letrero y los conceptos contestados, la ruta trae el escrito de los conceptos;
-- con un escrito propio más nuevo, no trae otro;
-- sin conceptos contestados, queda el letrero;
-- la pantalla pinta ese escrito y no ofrece corregirlo a mano.
+**Arreglo 2: «⚡ Analizar todos» trae lo que ya está respondido (MG-33).** Se le avisó a
+Yesid que «Analizar todos» volvía a pasar por la IA los renglones con la respuesta de la
+médica y la cambiaba por la suya. Contestó: «si, que analizar todos se salte los de la
+medica PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA
+NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
+- Antes de empezar, el motor pregunta qué renglones tienen su respuesta guardada, la
+  misma de la Bandeja (`POST /glosas/respuestas-guardadas`).
+- Esos se traen como están, sin IA y con su veredicto. Quedan en el lote junto con los
+  que se analizan, como en «Seguir con los que faltan».
+- El aviso de antes dice cuántos se traen y cuántos se analizan.
+- *Lo decidió Claude, y se le dijo a Yesid:*
+  - se traen también las respuestas que ya había escrito la IA, no solo las de la
+    médica;
+  - se analiza un renglón al que el gestor le cambió la acción en la lista;
+  - una respuesta sin veredicto guardado se califica al traerla, sin IA y sin guardar;
+  - si el motor no alcanza a leer lo guardado, no analiza nada.
+- Con la HUS0000577048, los 6 renglones se traen de una vez: no se gasta IA.
+
+**Prueba.**
+- `tests/test_api/test_analizar_abre_el_escrito_de_la_bandeja.py`: 5 pruebas, que fallan
+  sin el arreglo 1. Con él pasaron también las 3.575 pruebas de la Bandeja, del
+  contrato y de pantalla.
+- `tests/test_services/test_respuestas_guardadas.py` y
+  `tests/test_frontend/test_analizar_todos_trae_lo_respondido.py`: 13 pruebas, que fallan
+  sin el arreglo 2. El lote corre en node, con el banco de las pruebas de MG-24.
+- Los dos bancos que llaman «Analizar todos» simulan ahora la pregunta al servidor
+  (`test_analizar_todos_una_vez_por_glosa.py`, `test_el_lote_como_tablero.py`).
 
 #### PENDIENTE
-- **Verlo en el motor del hospital** con la HUS0000577048, después del autodespliegue.
-- **«⚡ Analizar todos» vuelve a pasar por la IA los conceptos que ya tienen la respuesta
-  de la médica**, y la cambia por un escrito de la IA. La ventana de confirmar no lo
-  avisa. Se le preguntó a Yesid si «Analizar todos» debe saltarse esos renglones. Lo
-  de antes no se pierde: queda en las versiones, y se puede volver a subir el trámite
-  con «📋 Respuesta de DGH».
+- **Verlo en el motor del hospital** con la HUS0000577048, después del autodespliegue:
+  - abrirla desde la Bandeja: debe salir el escrito de los 6 conceptos;
+  - «⚡ Analizar todos»: el aviso debe decir «6 ya tienen su respuesta guardada» y «No
+    se analiza ninguno con IA».
+- **Si Yesid quiere que las respuestas de la IA sí se vuelvan a analizar**, se cambia eso
+  solo (MG-33).
 
 #### LO QUE SIGUE
-- La respuesta de Yesid sobre «Analizar todos».
+- La prueba de Yesid en el motor del hospital.
 
 #### CHANGELOG
 - `app/services/bandeja_glosas.py`: `escrito_de_la_ficha(db, glosa)`, que usa
@@ -50,6 +72,13 @@ que fallan sin el arreglo:
 - `app/api/routers/glosas.py` (`GET /glosas/{id}`) y `app/models/schemas.py`
   (`GlosaExpedienteOut`): `escrito_guardado` y `escrito_fuente`. El contrato pasa de 38 a
   40 campos (`tests/test_api/test_contratos_de_respuesta.py`).
+- `app/services/respuesta_del_concepto.py`: `respuestas_guardadas(db, concepto_ids)`.
+- `app/api/routers/glosas.py`: `POST /glosas/respuestas-guardadas`
+  (`RespuestasGuardadasIn` / `RespuestasGuardadasOut`, hasta 5.000 conceptos).
 - `static/index.html`:
   - `responderGlosa` pinta `escrito_guardado` cuando viene `escrito_fuente`;
-  - `_respuestaDGHAlDia` vuelve a leer ese escrito después de guardar desde la tarjeta.
+  - `_respuestaDGHAlDia` vuelve a leer ese escrito después de guardar desde la tarjeta;
+  - `responderTodosLosConceptos` pasa a `async`. Nuevas: `_loteRespuestasGuardadas`,
+    `_lotePartir`, `_loteCambioLaAccion`, `_loteItemGuardado` y `_loteEstadoGuardado`;
+  - el lote cuenta lo que faltaba de lo traído (`r.faltan`) y dice cuántos se trajeron.
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` y `docs/DECISIONES_DEL_AUDITOR.md` (MG-33).

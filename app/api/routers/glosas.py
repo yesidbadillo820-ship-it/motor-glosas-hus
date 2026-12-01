@@ -22,6 +22,8 @@ from app.models.schemas import (
     ArchivoDeSaludTotalOut,
     ExcelDeSanitasOut,
     GlosaExpedienteOut,
+    RespuestasGuardadasIn,
+    RespuestasGuardadasOut,
     GlosaHistorialItem,
     PedidoAlRobotOut,
     RobotDeLaVentanaOut,
@@ -2687,6 +2689,19 @@ def glosas_por_factura(
         "glosa_id": glosa_ids[0] if glosa_ids else None,
         "glosas": items,
     }
+
+
+@router.post("/respuestas-guardadas", response_model=RespuestasGuardadasOut)
+def respuestas_guardadas_de_los_conceptos(
+    pedido: RespuestasGuardadasIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
+    todos» lo trae como está, sin volver a pasarlo por la IA."""
+    from app.services.respuesta_del_concepto import respuestas_guardadas
+
+    return {"respuestas": respuestas_guardadas(db, pedido.conceptos)}
 
 
 @router.get("/facturas-pendientes")
