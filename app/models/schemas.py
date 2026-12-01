@@ -980,3 +980,35 @@ class SubidaASaludTotalOut(BaseModel):
     aviso: str = ""
     constancia: Optional[ConstanciaDelFtpOut] = None
     pantallazo_png: str = ""
+
+
+class GrupoDelAvanceOut(BaseModel):
+    """Un grupo de «Cómo va cada entidad» (`avance_del_libro.GRUPOS`)."""
+
+    clave: str
+    nombre: str
+    explicacion: str
+
+
+class AvanceDeLaEntidadOut(BaseModel):
+    """Las glosas de una entidad del libro, por grupo: cuántas y cuánta plata del libro.
+    El total del libro va con la entidad «TOTAL»."""
+
+    entidad: str
+    glosas: int
+    valor: float
+    cuentas: dict[str, int]
+    valores: dict[str, float]
+
+
+class AvanceDelLibroOut(BaseModel):
+    """«Cómo va cada entidad» de un proceso de «Subir Excel», contado en la base en el
+    momento (01-12-2026). Sin el libro guardado: `disponible` False y `motivo`."""
+
+    disponible: bool
+    motivo: Optional[str] = None
+    contado_en: Optional[str] = None
+    grupos: list[GrupoDelAvanceOut] = []
+    entidades: list[AvanceDeLaEntidadOut] = []
+    total: Optional[AvanceDeLaEntidadOut] = None
+    en_el_motor: int = 0

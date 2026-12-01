@@ -510,6 +510,9 @@ def detalle(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
         # pantalla del proceso no necesita los miles de renglones.
         r["hallazgos_total"] = len(r.get("hallazgos") or [])
         r.pop("hallazgos", None)
+        # Las glosas del libro, una por una, las usa «Cómo va cada entidad»
+        # (`avance_del_libro`), que tiene su propia ruta.
+        r.pop("glosas_del_libro", None)
     d["resultado"] = r
     d["historial"] = [
         {
