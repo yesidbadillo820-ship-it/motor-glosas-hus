@@ -74,7 +74,7 @@ def test_oro_pro_trae_los_mismos_valores_de_fabrica_que_la_replica():
 def test_las_magias_de_cada_regla_son_distintas_y_no_predice():
     texto = _texto()
     magias = dict(re.findall(r"#define (MAGIA_\w+)\s+(\d+)", texto))
-    assert len(magias) == 5 and len(set(magias.values())) == 5
+    assert len(magias) == 6 and len(set(magias.values())) == 6  # Noche, Oro PRO (4) y Ruptura
     assert "No predice el precio" in texto
 
 
@@ -112,6 +112,7 @@ def test_avisa_al_celular_por_la_app_de_metatrader_que_es_gratis():
     for aviso in (
         "Noche: compra de",
         "Oro PRO: %s de",
+        "Ruptura: compra de",
         "salió %.2f lote en %s",
         "listo en la cuenta",
         "no abre nada más",

@@ -162,25 +162,98 @@ límite de 0 alertas técnicas en su plan». Para eso recomendaba Essential, con
 - **Las alertas de la estrategia de TradingView** quedan listas para cuando
   haya un plan que las permita.
 
+**9. Los audios de los seis videos (en la noche del 01-12).** Yesid subió los
+audios y pidió «os videos 4, 5 y 6 igual lealos y apliquelos». Se pasaron a
+texto aquí mismo, con un programa gratuito de transcripción (Whisper).
+
+- **Video 1:** la regla «Ruptura», explicada paso a paso (el punto 10).
+- **Video 2:** pivote, cruce de la EMA 12 y orden limitada en la EMA, en velas
+  de 5 minutos. Pierde: entre −0,07 y −0,09 R por operación. El indicador de
+  pivotes del video no es público; se usó el estándar.
+- **Video 3:** en el ETF GLD, en diario, compra con una caída de 0,75 % en la
+  apertura y el RSI de 3 en su mínimo de 3 días. Da +92 pb por operación, pero
+  entrar al azar los mismos días da +58: gana porque el oro subió.
+- **Videos 4, 5 y 6:** no traen reglas.
+  - El 4 explica qué es el trading (criptomonedas y BingX): de 7 a 9 de cada
+    10 pierden; sin apalancamiento alto y con tope de pérdida del día. El robot
+    ya tiene el tope.
+  - El 5 enseña a abrir una cuenta en Interactive Brokers: verificar quién
+    regula al bróker antes de poner plata real.
+  - El 6 enseña a usar Claude: pedir la fuente de cada dato y dejar las
+    instrucciones fijas. Este repositorio ya trabaja así.
+
+**10. La Ruptura, comprobada y metida en el robot.** Yesid: «sí, compruébelo y
+agréguelo al script».
+
+- **Se comprobó con otra fuente:** 6 años de velas de 1 minuto de Dukascopy,
+  con el precio de compra y el de venta por separado (2,1 millones de minutos
+  de cada lado). Así se ejecutaría en MetaTrader: compra con el precio de
+  compra (ask) y el stop salta con el de venta (bid).
+- **Lo que dio** (R = lo que se arriesga en cada operación):
+  - HistData 2009-2017, años que el programa del autor nunca vio (el video
+    dice que la buscó con 2018 a 2024): +0,18 R por operación (t 3,9), 664
+    operaciones;
+  - Dukascopy con compra y venta reales, 2021-2026: +0,14 R (t 2,6), 453
+    operaciones;
+  - desde que se grabó el video (16-04-2025): +0,17 R (t 1,9), 113 operaciones;
+  - con 0,10 de deslizamiento: +0,10 R.
+- **Ganó 17 de 18 años.** La peor caída fue de 9 a 12 R, con hasta 9 pérdidas
+  seguidas, y uno de cada tres meses en rojo.
+- **Un hallazgo:** con el tope de spread de la noche (0,30), la regla pierde
+  (−0,01 R), porque espera a que el spread baje y el precio ya se fue. Se le dio
+  su propio tope, 1,50, que solo frena la reapertura.
+- **Dónde quedó:**
+  - la referencia en Python, `mercados/oro/ruptura.py`: las cifras salen de ese
+    código;
+  - el robot de MetaTrader 5: la regla «Ruptura», encendida de fábrica con la
+    Noche, en demo;
+  - una estrategia nueva para TradingView, `oro_ruptura_estrategia.pine`, en
+    velas de 1 hora.
+- **La forma de escoger las reglas del robot cambió:** antes había una lista
+  («Noche», «Oro PRO» o «Las dos»). Ahora cada regla se enciende por separado.
+  Como Yesid todavía no había compilado el robot, no se le pierde ningún
+  ajuste.
+
+**11. La pregunta de los patrones.** Yesid preguntó cómo es que en 17 años no
+aparece ni un solo patrón, si el oro no es como Boom o Crash. Se midió y quedó
+en la guía (sección 18):
+
+- **Lo que sí se repite es CUÁNDO se mueve:**
+  - la media hora de las 9:30 se mueve 3,9 veces lo que la más quieta, y las
+    dos mitades de los 17 años se parecen en 0,97;
+  - una hora movida trae otra movida;
+  - el dato de empleo de las 8:30 mueve 2,7 veces lo normal.
+- **Lo que casi no se repite es HACIA DÓNDE:**
+  - la reversión de minutos es real, pero vale centavos contra un spread de
+    0,20 a 0,40;
+  - la noche se llevó casi toda la subida de los 17 años, pero con precios
+    reales queda muy poco;
+  - seguir la tendencia, el día de la semana y el impulso no se repiten.
+- **Por qué:** Boom y Crash los arma un programa. El oro lo mueven noticias que
+  nadie conoce antes. Y lo que se repite y paga, lo cobran primero bancos y
+  fondos que pagan una fracción del spread.
+
 #### PENDIENTE
 
 - Que Yesid active los avisos de MetaTrader 5 (MetaQuotes ID) y diga si le
   llega el aviso «OroBot · listo en la cuenta DEMO…».
-- Que Yesid suba el audio de los videos 1, 2 y 3 (`video1.m4a`, `video2.m4a`
-  y `video3.m4a`, en `D:\USUARIO CARTERA\Documents\videos_oro`). Con eso se
-  sacan sus reglas y se miden en los 17 años.
 - Que Yesid compile `OroBot.mq5` en MetaEditor y diga si sale «0 errores». Si
   sale un error, se copia el mensaje y se corrige.
-- Que lo ponga en la demo y, en una o dos semanas, mande `operaciones.csv`,
-  `spread.csv` y `senales.csv`.
+- Que lo ponga en la demo con la Noche y la Ruptura y, en una o dos semanas,
+  mande `operaciones.csv`, `spread.csv`, `senales.csv` y `ruptura.csv`.
+- Que ponga `oro_ruptura_estrategia.pine` en un gráfico de 1 hora y mande la
+  captura del Probador.
+- Antes de cualquier paso a plata real: saber qué entidad de Tickmill lleva la
+  cuenta y quién la regula (lo del video 5).
 
 #### LO QUE SIGUE
 
-- Con los audios, medir las reglas de los videos 1 a 3.
 - Con los archivos de la demo:
-  - el spread real de Tickmill a las 19:00;
+  - el spread real de Tickmill a las 19:00 y en las entradas de la Ruptura;
   - la hora del servidor;
-  - si las vueltas del robot coinciden con las de TradingView.
+  - si las vueltas del robot coinciden con las de TradingView;
+  - si las órdenes de `ruptura.csv` caen en las mismas velas que la referencia
+    en Python.
 
 #### CHANGELOG
 
@@ -196,3 +269,21 @@ límite de 0 alertas técnicas en su plan». Para eso recomendaba Essential, con
 - Los programas quedaron en la carpeta temporal del chat (`hoy30/calc`):
   `estrategias_internet.py`, `bajar_horas.py`, `medir_15m.py`,
   `variantes_entradas.py` y `diagnostico_entradas.py`.
+- Nuevo `mercados/oro/ruptura.py`: la regla Ruptura, minuto a minuto, con
+  precio de compra y de venta; nuevas pruebas en
+  `tests/test_mercados/test_oro_ruptura.py` (13).
+- `OroBot.mq5` (versión 1.10):
+  - la regla Ruptura (magia 26120120), con su archivo `ruptura.csv` y su tope
+    de spread;
+  - las reglas se encienden por separado (`UsarNoche`, `UsarRuptura` y
+    `UsarOroPro`);
+  - en una cuenta de neteo, una regla no entra encima de otra
+    (`NeteoOcupado`);
+  - `Cerrar()` recibe las tres reglas.
+- Nueva `mercados/oro/tradingview/oro_ruptura_estrategia.pine`.
+- `test_oro_metatrader.py`: 6 magias y el aviso de la Ruptura.
+- `docs/GUIA_BOT_ORO.md`: secciones 17 (la Ruptura) y 18 (los patrones); la 16
+  con las tres reglas; arriba, que el robot opera solo en demo.
+- Más programas en `hoy30/calc`: `bajar_m1_dukas.py` (Dukascopy de 1 minuto,
+  compra y venta), `video1_dukas.py`, `video1_fuera_de_muestra.py`,
+  `ruptura_repo.py`, `ruptura_caidas.py` y `patrones_17.py`.

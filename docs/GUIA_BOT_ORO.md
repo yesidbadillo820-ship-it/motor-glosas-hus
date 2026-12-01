@@ -20,7 +20,7 @@ que se encontró en internet ese día. La lista de fuentes está al final.
 |---|---|
 | Explica qué está pasando con el oro y por qué, con cifras del día | **No predice el precio** |
 | Dice qué regla de las guías se está cumpliendo y cuál no, medido | **No dice cuándo comprar ni vender** |
-| Mide si las estrategias de las guías le ganan a entrar cualquier día | **No opera solo ni se conecta a ningún bróker** |
+| Mide si las estrategias de las guías le ganan a entrar cualquier día | **El bot de análisis no opera ni se conecta a ningún bróker.** El robot de MetaTrader 5 (sección 16) sí opera, pero solo en la cuenta demo (G-66) |
 | Muestra qué dirían hoy las reglas de las guías, qué les falta y cuánto han funcionado | **No recomienda ninguna entrada** |
 | Calcula cuánto se arriesga de verdad con apalancamiento | **No es asesoría de inversión** |
 
@@ -1067,13 +1067,16 @@ Lo pidió Yesid el 01-12: «sí, arme el robot para MetaTrader 5 en demo». Es
 `mercados/oro/metatrader/OroBot.mq5`, un asesor experto (EA) para la cuenta de
 Tickmill.
 
-**Las dos reglas** (se escoge en «Regla»):
+**Las tres reglas** (cada una se enciende en «1 · Qué opera»; de fábrica van
+la Noche y la Ruptura):
 
 - **Noche:** compra a las 19:00 de Nueva York y vende a las 3:00, de lunes a
   jueves.
   - Lote fijo (0,01 de fábrica) y stop de emergencia a 30 USD.
   - Si a las 19:00 el spread pasa de 0,30, espera hasta 30 minutos. Si no
     baja, ese día no entra y lo anota.
+- **Ruptura** (desde el 01-12-2026): la regla del video 1, en velas de 1 hora.
+  Está en la sección 17.
 - **Oro PRO:** la regla del script de TradingView, con los mismos valores de
   fábrica (el ADX apagado).
   - Calcula los indicadores igual que TradingView y que la réplica.
@@ -1095,7 +1098,9 @@ carpeta de datos):
 - `operaciones.csv`: cada entrada y salida, con el spread y el motivo;
 - `spread.csv`: el precio de compra y de venta cada 5 minutos;
 - `senales.csv`: cada vuelta del Supertrend en el horario, con sus filtros y
-  por qué entró o no.
+  por qué entró o no;
+- `ruptura.csv`: cada orden de la Ruptura (nivel y ATR), cuándo venció,
+  cuándo entró y cuándo no entró por el spread.
 
 **Cómo se pone** (sesión normal de Windows, sin administrador):
 
@@ -1108,14 +1113,16 @@ carpeta de datos):
    cualquier temporalidad.
 4. En la ventana que se abre:
    - en «Común», marque «Permitir trading algorítmico»;
-   - en «Parámetros de entrada», escoja la regla.
+   - en «Parámetros de entrada», deje encendidas las reglas que quiera (de
+     fábrica: Noche y Ruptura).
 5. El botón «Trading algorítmico» de la barra de arriba debe quedar en verde.
    El panel del robot sale arriba a la izquierda del gráfico.
 6. En la pestaña «Expertos», abajo, debe salir «OroBot listo… Nueva York …».
    Confirme que esa sea la hora de Bogotá, que es la misma de Nueva York hasta
    el 14-03-2027.
 7. Para la noche, el PC y MetaTrader tienen que quedar prendidos de 19:00 a
-   3:00, o el robot tiene que ir en un servidor (VPS).
+   3:00. La Ruptura opera a cualquier hora, así que para ella tienen que quedar
+   prendidos todo el día. Si no, el robot tiene que ir en un servidor (VPS).
 
 **Los avisos al celular (gratis).** El robot avisa por la app de MetaTrader 5:
 
@@ -1150,6 +1157,144 @@ Para activarlos:
   horario de verano de Estados Unidos.
 - **El stop movido** se pone en cuanto sale el objetivo. En TradingView y en la
   réplica vale desde la vela siguiente.
+- **En una cuenta de neteo** (una sola posición por símbolo), una regla no
+  entra mientras otra tenga una posición abierta, para que no se mezclen. Las
+  cuentas de Tickmill suelen ser de cobertura, y ahí no aplica.
+
+## 17. La regla «Ruptura» del video 1, comprobada y en el robot (01-12-2026)
+
+Lo pidió Yesid el 01-12: «sí, compruébelo y agréguelo al script». La regla
+sale del video 1. Al autor se la encontró un programa que busca estrategias
+(StrategyQuant), probando miles de reglas con el oro de 2018 a 2024.
+
+**La regla** (velas de 1 hora, solo compras):
+
+1. La VWAP de 11 velas: el promedio del precio típico de cada vela.
+2. Cuando la VWAP lleva 2 velas cayendo, queda una orden de compra en el
+   máximo de las últimas 30 velas. Se renueva mientras la VWAP siga cayendo. Si
+   en 8 velas el precio no la toca, se borra.
+3. El stop va a 1,1 ATR de 200 velas debajo de la entrada.
+4. En cada vela nueva, si va ganando, el stop sube a la apertura menos 0,8.
+5. Sale de tres maneras:
+   - con el stop;
+   - en la apertura de la 5.ª vela;
+   - el viernes a las 16:00 de Nueva York, para no pasar el fin de semana.
+
+**Lo que dio.** Se mide en R: 1 R es lo que se arriesga en cada operación. Con
+1 % de riesgo sobre 7.000 USD, 1 R son 70 USD.
+
+| Prueba | Operaciones | Por operación | Factor de ganancia |
+|---|---|---|---|
+| HistData 2009-2017, años que el programa del autor **no vio** | 664 | +0,18 R (t 3,9) | 1,53 |
+| HistData 2018-2024, los años con que la buscó | 531 | +0,17 R | 1,55 |
+| Dukascopy, precios reales de compra y venta, 2021-2026 | 453 | +0,14 R (t 2,6) | 1,43 |
+| Dukascopy, desde que se grabó el video (16-04-2025) | 113 | +0,17 R (t 1,9) | 1,66 |
+| Dukascopy con 0,10 USD de deslizamiento | 453 | +0,10 R (t 2,0) | 1,31 |
+
+- **La prueba que más pesa** es la de los años que el programa no vio. Si se
+  prueban miles de reglas, alguna gana por suerte en los años con que se buscó.
+  En 2009-2017 y desde abril de 2025 esta también ganó.
+- **Ganó 17 de 18 años** en HistData (2016 dio −0,8 R) y 5 de 6 en Dukascopy
+  (2021 dio −0,1 R).
+- **La peor caída fue de 12 R** en HistData y de 9 R en Dukascopy, con hasta 9
+  pérdidas seguidas. Uno de cada tres meses termina en pérdida. Con 1 % de
+  riesgo, se puede perder del 9 % al 12 % de la cuenta antes de recuperarse.
+- **En plata:** son unas 75 operaciones al año. Con los precios reales dio +10
+  R al año en promedio, unos 700 USD con 7.000 de capital, con años de casi
+  cero.
+- **Hay que verla minuto a minuto.** Con velas de 1 hora no se sabe si el
+  precio tocó el stop antes o después de comprar. Contando siempre lo peor
+  pierde (−0,49 R), por eso se midió minuto a minuto.
+- **El spread pesa, pero un tope de spread la daña.** En Dukascopy, la mitad de
+  las entradas tuvieron un spread de 0,39 o más. Con el tope de la noche
+  (0,30), el robot espera a que el spread baje y para entonces el precio ya se
+  fue: la regla pierde (−0,01 R). Con 0,60 gana menos (+0,09 R). Por eso la
+  Ruptura tiene su propio tope, 1,50, que solo frena la reapertura de las 18:00.
+- **La VWAP con volumen,** como en el video, dio +0,10 R en vez de +0,14 R. Se
+  dejó sin volumen, que es la versión que se midió en los 17 años. En el
+  robot y en TradingView se puede encender.
+
+**Dónde está:**
+
+- **La referencia en Python:** `mercados/oro/ruptura.py`. Las cifras de arriba
+  salen de ese código, y sus 13 pruebas están en
+  `tests/test_mercados/test_oro_ruptura.py`.
+- **El robot:** `OroBot.mq5`, regla «Ruptura», encendida de fábrica y en
+  demo.
+  - No deja la orden en el bróker: la vigila y compra cuando el precio de
+    compra (ask) toca el nivel.
+  - Deja `ruptura.csv` con cada orden, cada vencimiento y cada entrada.
+  - Avisa al celular cada entrada y cada salida.
+- **TradingView:** `mercados/oro/tradingview/oro_ruptura_estrategia.pine`.
+  - Va en un gráfico de oro de 1 hora y se pone igual que el de la sección 14.
+  - El Probador de TradingView no ve lo que pasa dentro de la vela de 1 hora;
+    eso lo da la «lupa de barras» de los planes pagos. Por eso sus cifras
+    pueden salir distintas de las de arriba.
+
+**Los videos del 01-12, todos:**
+
+| Video | Qué trae | Lo que dio aquí |
+|---|---|---|
+| 1 · StrategyQuant | La Ruptura | La primera regla que gana en años que no se usaron para encontrarla (arriba) |
+| 2 · SimpleFX | Pivote y cruce de la EMA 12, en 5 minutos | Pierde: entre −0,07 y −0,09 R por operación |
+| 3 · GLD | Compra tras una caída de 0,75 % con el RSI de 3 en su mínimo | +92 pb por operación, pero entrar al azar los mismos días da +58 pb: gana porque el oro subió |
+| 4 · Qué es el trading | Criptomonedas y BingX; sin regla | De 7 a 9 de cada 10 pierden. Recomienda no usar apalancamiento alto y tener un tope de pérdida del día; el robot ya lo tiene (200 USD) |
+| 5 · Interactive Brokers | Cómo abrir la cuenta y comprar acciones; sin regla | Antes de poner plata real, verificar quién regula al bróker. Para Tickmill: qué entidad lleva la cuenta, [entidad de Tickmill de la cuenta] |
+| 6 · Cómo usar Claude | Rol, contexto, tarea y formato; pedir la fuente de cada dato; proyectos con instrucciones fijas | Este repositorio ya trabaja así: CLAUDE.md, la bitácora y las decisiones del auditor |
+
+## 18. ¿Por qué casi no aparecen patrones en el oro? (01-12-2026)
+
+Yesid preguntó el 01-12: «si el mercado de oro no es como boom o crash si no
+es un mercado que se mueve por noticias o cosas reales cómo es que en 17 años
+[…] no identifiques ni un solo patrón». Se midió en HistData (2009-2026), en
+dos mitades que no se tocan (2009-2017 y 2018-2026). Un patrón que se repite
+tiene el mismo signo en las dos; pb = 0,01 %, sin costos.
+
+**Lo que sí se repite, y mucho: CUÁNDO se mueve.**
+
+| Patrón | Lo que se midió | ¿Se repite? |
+|---|---|---|
+| La hora del día | La media hora más movida (9:30) se mueve 3,9 veces lo que la más quieta | Sí: las dos mitades se parecen en 0,97 (1 = idénticas) |
+| Los racimos | Después de una hora movida suele venir otra movida: correlación de 0,24 y 0,28 (t 55 y 58) | Sí |
+| El dato de empleo de EE. UU. (primer viernes, 8:30) | De 8:29 a 8:44 se mueve 41 pb; los otros viernes, 15 | Sí: 2,7 veces |
+
+**Lo que casi no se repite: HACIA DÓNDE se mueve.**
+
+| Patrón | Lo que se midió | ¿Sirve? |
+|---|---|---|
+| Reversión de minutos | Lo que sube en un minuto tiende a devolver un poco en el siguiente: correlación de −0,01 y −0,02 (t de −19 y −37) | Se repite siempre, pero vale centavos por onza y el spread cuesta de 0,20 a 0,40 USD |
+| La noche (19:00 a 3:00) | Casi toda la subida de 17 años pasó de noche: +10.052 pb, contra −579 pb de 8:00 a 17:00 | Con los precios reales de compra y venta quedan +1,2 pb por noche (t 0,7; sección 15) |
+| El día de la semana | Viernes: +12 y +7 pb | Débil (t 2,5 y 1,5) |
+| Seguir la tendencia de 20 días | 0 pb por día en las dos mitades | No |
+| El día siguiente a un día muy grande | Sin un signo fijo y sin t que alcance | No |
+| La dirección después del dato de empleo | Correlación de 0,13 (t 1,8) | No alcanza |
+| Impulso de 1 hora, 4 horas, 1 día y 1 mes | Correlaciones entre −0,02 y +0,04 | No |
+| Reversión de 1 semana | −0,03 en la primera mitad y −0,14 en la segunda (t −2,8) | Solo en una mitad: no se repite |
+
+**Por qué:**
+
+1. **El oro no es Boom ni Crash.** Esos índices de Deriv son sintéticos: los
+   genera un programa que mete un salto cada cierto número de ticks, en
+   promedio. Su patrón lo programó la empresa que los vende. El precio del oro
+   lo ponen millones de personas, bancos y fondos.
+2. **Las noticias mueven el precio, pero no se saben antes.** Por eso se sabe
+   CUÁNDO se va a mover (8:30, la apertura de Nueva York) y no HACIA DÓNDE:
+   eso depende del número que salga, y si se supiera antes ya estaría en el
+   precio.
+3. **Lo que se repite y paga, alguien ya lo está cobrando.** Bancos y fondos
+   con computadores buscan estos mismos patrones, y operan pagando una
+   fracción del spread de una cuenta como esta. Sobrevive lo que vale menos
+   que el spread (la reversión de minutos) o lo que exige aguantar meses en
+   rojo (la noche, la Ruptura).
+
+**Lo que sí deja:**
+
+- **La Ruptura** (sección 17): la primera regla que ganó en años que no se
+  usaron para encontrarla, y con precios reales.
+- **La volatilidad, para el riesgo:**
+  - medir el stop con el ATR, como hace la Ruptura;
+  - no poner un stop apretado a las 8:30;
+  - no entrar justo antes de un dato.
 
 ---
 
