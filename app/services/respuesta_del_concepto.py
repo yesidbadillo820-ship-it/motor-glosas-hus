@@ -1134,9 +1134,18 @@ class ValoresDelPapel(NamedTuple):
     por_conceptos: bool
 
 
-def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
+#: `valores_del_papel` sin el papel calculado de antes.
+_SIN_CALCULAR: Any = object()
+
+
+def valores_del_papel(
+    db: Session, glosa: GlosaRecord, papel: Any = _SIN_CALCULAR
+) -> ValoresDelPapel:
     """Lo objetado, lo aceptado y lo que queda sin responder de la respuesta de una
     factura, como lo dice la carátula de su PDF (MG-27).
+
+    `papel`: lo de `papel_de_la_glosa_del_libro`, si ya se calculó (la ficha de la
+    Bandeja lo usa también para los códigos de respuesta): así no se calcula dos veces.
 
     Con los conceptos contestados en «Analizar»: lo de cada hoja, más lo que falta por
     responder. Si no, lo de la glosa. Lo usan la carátula del GI
@@ -1146,7 +1155,8 @@ def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
     26-11-2026, prueba del envío con la HUS0000577566: el correo tomaba lo aceptado de
     la ficha de la glosa, y el PDF adjunto lo sumaba concepto por concepto. Si algún
     concepto aceptaba plata, el correo y su PDF decían cifras distintas."""
-    papel = papel_de_la_glosa_del_libro(db, glosa)
+    if papel is _SIN_CALCULAR:
+        papel = papel_de_la_glosa_del_libro(db, glosa)
     if papel is not None and papel[0]:
         hojas, faltan = papel
         sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)

@@ -4607,29 +4607,6 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · los dos chats de ese día ·
   `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
   `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
-
-- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
-  la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
-  MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
-  MUNDIAL Y LA COLUMNA DEL EXCEL».
-  - Lo que mostró la base del PC: las glosas de Mundial traen de 6 a 9 causales
-    distintas por factura y hasta 129 conceptos. De los 9 NO LISTO, 2 tenían un error
-    del motor, y los demás, fallas reales del escrito que el motor frenó bien.
-  - *Lo propuso Claude:* si el nombre del pagador dice su línea (ARL o ACCIDENTES
-    PERSONALES), no cae en un contrato de la malla que dice ser solo de la otra. Sigue
-    valiendo un contrato que no dice su línea, o uno que dice cubrir las dos (POSITIVA).
-    Es la misma regla que tiene el SOAT desde el 31-08-2026. Arregla la GL-8041 de
-    Mundial, que tomaba el contrato de la ARL. También la de accidentes personales de
-    AURORA, que salía con el número del contrato de ARL.
-  - *Lo propuso Claude:* «diferencias con los valores pactados o establecidos por la
-    norma» es como el Manual Único de Glosas define las causales de tarifa. El freno del
-    contrato que el motor no conoce ya no la cuenta (GL-7552). «EL VALOR PACTADO EN EL
-    CONTRATO» sigue frenado.
-  - El Excel del robot de MG-30: «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE»
-    van aparte. Si la glosa no guarda su código, «CÓDIGO DE GLOSA» trae los de sus
-    conceptos.
-  *(01-12-2026 · chat de ese día ·
-  `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
 - **MG-33 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
   «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
   coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
@@ -4653,9 +4630,33 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       si ya se radicó.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
-  *Se anotó primero como MG-32. Ese número ya lo había tomado esa mañana, en otro
-  chat, la de accidentes personales de Mundial: esta pasó al siguiente libre el
-  01-12-2026.*
+  - *01-12-2026:* se anotó primero como MG-32, el mismo número de «La glosa de
+    accidentes personales no toma el contrato de la ARL…», porque dos chats lo tomaron
+    el mismo día y esta se fusionó después. Se renumeró a MG-33 sin cambiarle el texto.
+    La bitácora `2026-12-01_0857_respuesta-de-dgh-en-el-motor.md` la cita como MG-32.
+
+- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
+  la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
+  MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
+  MUNDIAL Y LA COLUMNA DEL EXCEL».
+  - Lo que mostró la base del PC: las glosas de Mundial traen de 6 a 9 causales
+    distintas por factura y hasta 129 conceptos. De los 9 NO LISTO, 2 tenían un error
+    del motor, y los demás, fallas reales del escrito que el motor frenó bien.
+  - *Lo propuso Claude:* si el nombre del pagador dice su línea (ARL o ACCIDENTES
+    PERSONALES), no cae en un contrato de la malla que dice ser solo de la otra. Sigue
+    valiendo un contrato que no dice su línea, o uno que dice cubrir las dos (POSITIVA).
+    Es la misma regla que tiene el SOAT desde el 31-08-2026. Arregla la GL-8041 de
+    Mundial, que tomaba el contrato de la ARL. También la de accidentes personales de
+    AURORA, que salía con el número del contrato de ARL.
+  - *Lo propuso Claude:* «diferencias con los valores pactados o establecidos por la
+    norma» es como el Manual Único de Glosas define las causales de tarifa. El freno del
+    contrato que el motor no conoce ya no la cuenta (GL-7552). «EL VALOR PACTADO EN EL
+    CONTRATO» sigue frenado.
+  - El Excel del robot de MG-30: «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE»
+    van aparte. Si la glosa no guarda su código, «CÓDIGO DE GLOSA» trae los de sus
+    conceptos.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
 
 - **MG-34 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
   como está.** Yesid, 01-12-2026, con la HUS0000577048 (PPL). Se le preguntó si «Analizar
