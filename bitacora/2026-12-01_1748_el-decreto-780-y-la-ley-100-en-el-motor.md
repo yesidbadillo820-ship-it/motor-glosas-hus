@@ -91,7 +91,7 @@ familia y después lo que está fuera de tema.
 
 #### PENDIENTE
 
-- **Verlo en el PC,** cuando se fusione el PR de esta tanda y se despliegue. Una glosa AU
+- **Verlo en el PC,** cuando se fusione el PR #1369 y se despliegue. Una glosa AU
   sin urgencia ya no trae el art. 177 de la Ley 100 en el material de la IA. (La Fase 1
   ya está fusionada: PR #1367.)
 - **P-285, para Jurídica,** tiene tres cosas nuevas:
