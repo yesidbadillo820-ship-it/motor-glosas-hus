@@ -132,7 +132,10 @@ def test_el_escrito_de_la_glosa_se_limpia_una_vez_y_sale_igual(db, monkeypatch):
     for n in range(40):
         _concepto(db, g, n)
     propio = "<p>Respuesta propia del concepto 40, con su propia razón y su soporte.</p>"
-    _concepto(db, g, 40, dictamen_html=propio)
+    # Como lo deja «Analizar» (PN-82): con la hora de la respuesta, después del escrito de
+    # la glosa. Sin esa hora manda el escrito de la glosa, como en el PDF (01-12-2026).
+    g.dictamen_generado_en = _utc(2026, 11, 30, 15)
+    _concepto(db, g, 40, dictamen_html=propio, respondido_en=_utc(2026, 12, 1, 14))
     original = exportar_dgh.limpiar_dictamen_para_dgh
     llamadas: list[str] = []
 

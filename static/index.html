@@ -32603,6 +32603,19 @@ async function exportarFormatoDGH(){
         (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
         'success',{duracion:12000});
     }
+    // 01-12-2026 (el Excel del 01-12): los renglones sin el Oid de DGH van en el
+    // archivo, pero DGH no los puede cargar (CO-26). Se dice de qué facturas.
+    var sinOid = parseInt(r.headers.get('X-Glosas-Sin-Oid')||'0',10)||0;
+    if(sinOid>0){
+      var factsSinOid = [];
+      try { factsSinOid = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Sin-Oid')||'%5B%5D')); } catch(_e){ factsSinOid = []; }
+      var listaSinOid = factsSinOid.slice(0,6).join(', ') + (factsSinOid.length>6 ? ' y ' + (factsSinOid.length-6) + ' más' : '');
+      toast('Ojo: renglones sin el Oid de DGH',
+        (sinOid===1 ? '1 glosa va' : sinOid+' glosas van') + ' con renglones sin el Oid del concepto' +
+        (listaSinOid ? ' (' + listaSinOid + ')' : '') +
+        ': DGH no los puede cargar. Quítelos antes de subirlo. Para el Ing., use «⬇ MASIVO para el Ing.» en «Subir Excel»: ese los deja por fuera.',
+        'warning',{duracion:20000});
+    }
   }catch(e){
     hideLoading();
     toast('Error','Conexión: ' + e.message,'error');

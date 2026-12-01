@@ -59,7 +59,6 @@ import zipfile
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from types import SimpleNamespace
 from typing import Any, Iterable, Optional
 
 from openpyxl import Workbook, load_workbook
@@ -445,21 +444,6 @@ def respuestas_por_oid(db: Session, oids: Iterable[str]) -> dict[str, _DelMotor]
     }
 
 
-def _glosa_para_limpiar(escrito: Any, libro: Any) -> Any:
-    """La glosa con que se limpia el texto (`limpiar_dictamen_para_dgh`). El texto fijo de
-    la extemporánea se vuelve a escribir con los días de la glosa: si la que lo contesta no
-    los tiene, van los del libro; y si tampoco, se limpia el escrito tal cual, para no poner
-    unos días de relleno."""
-    g = escrito.glosa
-    modelo = str(getattr(g, "modelo_ia", "") or "")
-    dias = int(
-        getattr(g, "dias_radicacion_dgh", 0) or getattr(libro, "dias_radicacion_dgh", 0) or 0
-    )
-    if "texto_fijo/extemporanea" in modelo.lower() and dias <= 0:
-        modelo = ""
-    return SimpleNamespace(id=getattr(g, "id", None), modelo_ia=modelo, dias_radicacion_dgh=dias)
-
-
 def _por_que_no_esta_lista(libro: Any, escrito: Any) -> Optional[Motivo]:
     """None si la respuesta ya se puede subir; si no, el motivo. Con las reglas de la
     Bandeja (`avance_del_libro.grupo_de`) y el veredicto guardado
@@ -524,7 +508,11 @@ def calificar(
     """El resultado de cada renglón, en el orden del export. `entidad_de(renglon)` dice su
     entidad; `ya_salieron`, las facturas de un MASIVO anterior y cuándo salieron."""
     from app.services.codigo_de_respuesta import del_texto_fijo
-    from app.services.exportar_dgh import instrucciones_del_motor, limpiar_dictamen_para_dgh
+    from app.services.exportar_dgh import (
+        glosa_para_limpiar,
+        instrucciones_del_motor,
+        limpiar_dictamen_para_dgh,
+    )
 
     ya_salieron = ya_salieron or {}
     veces = Counter(r.oid for r in renglones if r.oid and not r.anulada)
@@ -576,7 +564,7 @@ def calificar(
                 + ": va a mano en DGH (el MASIVO va con 0, CO-28)",
             )
             continue
-        para_limpiar = _glosa_para_limpiar(e, m.libro)
+        para_limpiar = glosa_para_limpiar(e, m.libro)
         llave = (para_limpiar.id, para_limpiar.modelo_ia, para_limpiar.dias_radicacion_dgh, e.html)
         if llave not in limpios:
             limpios[llave] = limpiar_dictamen_para_dgh(e.html, para_limpiar)
