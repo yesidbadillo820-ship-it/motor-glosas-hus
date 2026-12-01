@@ -353,9 +353,19 @@ class _Pantalla:
     """Una pestaña que toma pantallazos (o que falla al tomarlos)."""
 
     def __init__(
-        self, url: str = "https://siais.fiduprevisora.danteti.co/disan/respuesta", falla=False
+        self,
+        url: str = "https://siais.fiduprevisora.danteti.co/disan/respuesta",
+        falla=False,
+        se_ve=True,
     ):
         self.url, self.falla, self.tomados = url, falla, []
+        self.se_ve, self.filtros = se_ve, []
+
+    def evaluate(self, guion, dato=None):
+        if "RegExp" in guion:  # ¿se ve la factura?
+            return self.se_ve
+        self.filtros.append(dato)  # filtrar (o quitar el filtro) de las tablas
+        return True
 
     def bring_to_front(self):
         return None
@@ -418,7 +428,35 @@ class TestLaEvidencia:
         navegador = SimpleNamespace(contexts=[SimpleNamespace(pages=[otra, siais])])
         hechos = robot.solo_el_pantallazo(navegador, tmp_path, "HUS0000577048", "reporte glosas")
         assert len(hechos) == 1 and otra.tomados == []
-        assert hechos[0].name.startswith("HUS0000577048_reporte_glosas_")
+        ruta, se_ve = hechos[0]
+        assert se_ve and ruta.name.startswith("HUS0000577048_reporte_glosas_")
+        assert "SIN_LA_FACTURA" not in ruta.name
+        # La tabla se filtra por la factura para la foto y después queda como estaba.
+        assert siais.filtros == [["HUS577048", False], ["", True]]
+
+    def test_si_no_se_ve_la_factura_el_pantallazo_no_sirve(self, tmp_path, capsys):
+        """01-12-2026: el primer pantallazo de «Reporte Glosas IPS» salió con la HUS574847 y
+        el robot dijo «Pantallazo: …» como si fuera la evidencia de la HUS0000577048."""
+        from types import SimpleNamespace
+
+        navegador = SimpleNamespace(contexts=[SimpleNamespace(pages=[_Pantalla(se_ve=False)])])
+        hechos = robot.solo_el_pantallazo(
+            navegador, tmp_path, "HUS0000577048", "reporte", segundos=0
+        )
+        ((ruta, se_ve),) = hechos
+        assert not se_ve and ruta.name.endswith("_SIN_LA_FACTURA.png")
+        assert robot.decir_la_evidencia(hechos, "HUS0000577048") == 1
+        dicho = capsys.readouterr().out
+        assert "NO MUESTRA LA FACTURA" in dicho and "NO SIRVE COMO EVIDENCIA" in dicho
+
+    def test_con_la_factura_a_la_vista_sirve(self, tmp_path, capsys):
+        ruta = tmp_path / "HUS0000577048_pendientes_20261201_1140.png"
+        assert robot.decir_la_evidencia([(ruta, True)], "HUS0000577048") == 0
+        assert "NO SIRVE" not in capsys.readouterr().out
+
+    def test_sin_siais_abierto_no_hay_evidencia(self, capsys):
+        assert robot.decir_la_evidencia([], "HUS0000577048") == 1
+        assert "no tiene SIAIS abierto" in capsys.readouterr().out
 
     def test_la_opcion_para_lo_ya_contestado_existe(self):
         fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")

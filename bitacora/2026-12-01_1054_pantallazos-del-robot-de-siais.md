@@ -45,11 +45,39 @@ de SIAIS no tomaba ninguno.
   aviso verde.
 - La parte de SIAIS de verdad se ve en el próximo cargue de PPL.
 
+**Fusionado el 01-12 a las 11:26 a. m. (PR #1351).** La revisión completa dio VERDE:
+34.792 pruebas, sobre el PR con la rama principal ya juntada. GitHub también salió en
+verde.
+- **Un ROJO que no era del código.** La revisión del #1347 salió ROJO por 2 pruebas del robot
+  de NUEVA EPS. Claude había instalado Playwright en el entorno de la revisión con la
+  batería ya corriendo, para probar los pantallazos en un Chromium de verdad. El robot de
+  NUEVA EPS se había cargado sin Playwright, y sus pruebas corrieron ya con él.
+- **La lección:** no se instala nada en el entorno de la revisión mientras corre. Si hace
+  falta, se instala aparte, y la revisión se repite de principio a fin.
+
+**La evidencia de lo ya contestado (11:31 a. m.).** Yesid corrió `--pantallazo reporte` con
+«Reporte Glosas IPS» abierto. El robot dijo «Pantallazo: …HUS0000577048_reporte_….png»,
+pero la foto mostraba solo renglones de la HUS574847: el reporte trae todas las glosas de
+la IPS, sin filtrar. Esa foto no prueba nada, y el robot la dio por buena.
+- **Arreglo:** antes de la foto, el robot filtra por la factura las tablas de SIAIS
+  (DataTables) y lleva a la pantalla lo primero que la nombra. Es solo la vista: en SIAIS
+  no cambia nada, y después quita el filtro.
+- **Si la factura no se ve,** el pantallazo lleva `_SIN_LA_FACTURA` en el nombre. El robot
+  dice «NO SIRVE COMO EVIDENCIA» y termina con error.
+- **Prueba en un Chromium de verdad:**
+  - con jQuery y DataTables 1.10 reales, y la factura en la página 4 de la tabla: antes del
+    filtro no estaba; con el filtro quedó 1 renglón, el suyo, a la vista; al quitarlo
+    volvieron los 100;
+  - una factura parecida (HUS5770481), o la factura dentro de un script, no cuentan;
+  - «Individual» con la factura escogida (select2) sí cuenta.
+- **Lo que no se probó:** cómo filtra el reporte real de SIAIS. Si su tabla se pide al
+  servidor, el filtro depende de él. Si no filtra, el robot lo dice.
+
 #### PENDIENTE
-- **La evidencia de los 6 de la HUS0000577048.** Se mandaron sin pantallazo del robot.
-  Hay que abrir «Reporte Glosas IPS» con esa factura en el Chrome del robot y correr
-  `--pantallazo reporte`. Mientras tanto quedan las capturas de Yesid: la de las 8:36 y la
-  de la tabla vacía de las 10:51.
+- **La evidencia de los 6 de la HUS0000577048.** Se mandaron sin pantallazo del robot. Lo
+  más seguro: «Respuesta Glosa → Individual» con la factura escogida, que dice «Ningún
+  dato disponible», y `--pantallazo pendientes`. Quedan también las capturas de Yesid, la
+  de las 8:36 y la de la tabla vacía de las 10:51, y los 3 CSV con RESPONDIDA.
 - **Marcar la HUS0000577048 como radicada en el motor.** El robot todavía no lo hace
   (G-59).
 - **Ver en «Reporte Glosas IPS»** que los 6 salgan con RE9901, $ 0 aceptado y el valor

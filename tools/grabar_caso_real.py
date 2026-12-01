@@ -50,7 +50,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 JUEGO = RAIZ / "tests" / "golden" / "casos_glosas.json"
 
 # El escrito siempre abre así — lo exige el formato de la casa.
-_ARRANQUE = re.compile(r"ESE\s+HUS\s+NO\s+ACEPTA", re.IGNORECASE)
+# 01-12-2026 (HUS0000577180, CL0701): también «ESE HUS ACEPTA». En una glosa de
+# pertinencia va la respuesta de la médica tal cual, también cuando acepta (MG-26), y
+# esa hoja se saltaba sin decir nada: el caso se grababa sin ella.
+_ARRANQUE = re.compile(r"ESE\s+HUS\s+(?:NO\s+)?ACEPTA", re.IGNORECASE)
 _CABECERA_PAGINA = re.compile(r"(?=EMPRESA SOCIAL DEL ESTADO)")
 _CONCEPTO = re.compile(r"CONCEPTO:\s*(\d+)\s*/\s*(\d+)\s*·\s*CUPS:\s*(\S+)")
 _FACTURA = re.compile(r"FACTURA:\s*(HUS\d+)")
