@@ -284,6 +284,13 @@ class GlosaRepository:
         from datetime import datetime as _dt, timedelta as _td
 
         q = self.db.query(GlosaRecord).order_by(GlosaRecord.creado_en.desc())
+        # 01-12-2026 (Yesid, con la foto de «Historial» del Dispensario): las copias
+        # que «Analizar» deja ocultas cuando contesta un concepto (PN-82,
+        # DUPLICADA_OCULTA) salían de primeras, sin factura, en «Historial» y en el
+        # Excel radicable. La que cuenta es la glosa del libro, como en la Bandeja.
+        # Solo salen si se piden por su estado.
+        if (estado or "").strip().upper() != "DUPLICADA_OCULTA":
+            q = q.filter(_NO_OCULTA_POR_DUPLICADA)
 
         if eps:
             # Soporta múltiples EPS separadas por coma

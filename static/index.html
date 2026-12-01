@@ -32548,6 +32548,12 @@ async function exportarFormatoDGH(){
   if(estado) parts.push('estado=' + encodeURIComponent(estado));
   if(desde) parts.push('desde=' + encodeURIComponent(desde));
   if(hasta) parts.push('hasta=' + encodeURIComponent(hasta));
+  // 01-12-2026 (Yesid: «con la respuesta al día de hoy la IA me saca esto se queda
+  // hay pensando y no saca nada»): sin fechas bajaba todo lo respondido desde
+  // siempre y no alcanzaba a salir. Sin fechas, baja lo que se respondió HOY.
+  var soloHoy = !desde && !hasta;
+  var hoy = hoyBogota();
+  if(soloHoy) parts.push('respondidas_desde=' + hoy, 'respondidas_hasta=' + hoy);
   parts.push('solo_respondidas=true');
   var url = '/exportar/dgh' + (parts.length ? '?' + parts.join('&') : '');
   try{
@@ -32556,7 +32562,18 @@ async function exportarFormatoDGH(){
     if(!r.ok){
       hideLoading();
       var txt = await r.text().catch(function(){ return ''; });
-      toast('Error','No se pudo exportar formato DGH: ' + r.status + ' ' + txt.slice(0,100),'error');
+      var detalle = txt; try{ detalle = JSON.parse(txt).detail || txt; }catch(_e){}
+      toast('Error','No se pudo exportar formato DGH: ' + String(detalle).slice(0,200),'error');
+      return;
+    }
+    var enArchivo = parseInt(r.headers.get('X-Glosas-En-El-Archivo')||'-1',10);
+    if(enArchivo === 0){
+      hideLoading();
+      toast('Sin glosas para el DGH',
+        soloHoy
+          ? 'Hoy (' + fmtDia(hoy) + ') no hay glosas respondidas para el DGH. Para otras fechas, póngalas en «Filtros avanzados» (Desde y Hasta).'
+          : 'Con esos filtros no hay glosas respondidas para el DGH.',
+        'warning',{duracion:12000});
       return;
     }
     var blob = await r.blob();
@@ -32579,7 +32596,12 @@ async function exportarFormatoDGH(){
         (lista ? ': ' + lista + '.' : '.'),
         'warning',{duracion:20000});
     } else {
-      toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
+      toast('✓ Formato DGH listo',
+        (soloHoy ? 'Lo respondido hoy (' + fmtDia(hoy) + ')' : 'Lo de los filtros') +
+        (enArchivo > 0 ? ': ' + enArchivo + (enArchivo === 1 ? ' glosa' : ' glosas') : '') +
+        ', una fila por concepto. ' +
+        (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
+        'success',{duracion:12000});
     }
   }catch(e){
     hideLoading();

@@ -25,7 +25,11 @@ from app.services.exportar_dgh import (
     ENCABEZADO_CON_INSTRUCCIONES,
     ENCABEZADO_FACTURAS_CON_INSTRUCCIONES,
     generar_excel_dgh,
+    respondidas_entre,
 )
+
+#: Cuántas glosas van en el archivo (01-12-2026): la pantalla lo dice al bajarlo.
+ENCABEZADO_GLOSAS_EN_EL_ARCHIVO = "X-Glosas-En-El-Archivo"
 
 router = APIRouter(prefix="/exportar", tags=["exportar"])
 
@@ -49,6 +53,12 @@ def exportar_formato_dgh(
     desde: Optional[str] = Query(None, description="YYYY-MM-DD"),
     hasta: Optional[str] = Query(None, description="YYYY-MM-DD"),
     solo_respondidas: bool = Query(True, description="Solo RESPONDIDA/LEVANTADA"),
+    respondidas_desde: Optional[str] = Query(
+        None, description="YYYY-MM-DD: respondidas desde ese día de Bogotá (01-12-2026)"
+    ),
+    respondidas_hasta: Optional[str] = Query(
+        None, description="YYYY-MM-DD: respondidas hasta ese día de Bogotá, incluido"
+    ),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -56,8 +66,21 @@ def exportar_formato_dgh(
 
     26 columnas canónicas + dictamen limpio en OBSERVACION (una fila por
     concepto de glosa). Reutiliza los filtros de la vista Historial.
+
+    `desde` y `hasta` son el día en que la glosa entró al motor; `respondidas_desde`
+    y `respondidas_hasta`, el día en que se respondió (`exportar_dgh.respondidas_entre`).
+    La pantalla manda las segundas, con el día de hoy, cuando no se pusieron fechas.
     """
     q = db.query(GlosaRecord)
+    r_desde = _parse_date(respondidas_desde)
+    r_hasta = _parse_date(respondidas_hasta)
+    if (respondidas_desde and r_desde is None) or (respondidas_hasta and r_hasta is None):
+        raise HTTPException(
+            status_code=400,
+            detail="La fecha de respuesta va como AAAA-MM-DD (por ejemplo 2026-12-01).",
+        )
+    if r_desde or r_hasta:
+        q = q.filter(respondidas_entre((r_desde or r_hasta).date(), (r_hasta or r_desde).date()))
     if eps:
         q = q.filter(GlosaRecord.eps.ilike(f"%{eps}%"))
     if estado:
@@ -89,6 +112,12 @@ def exportar_formato_dgh(
         tabla="historial",
         detalle=(
             f"eps={eps or 'todas'} estado={estado or 'auto'} · {len(glosas)} glosas"
+            + (
+                f" · respondidas {respondidas_desde or respondidas_hasta} a "
+                f"{respondidas_hasta or respondidas_desde}"
+                if (r_desde or r_hasta)
+                else ""
+            )
             + (f" · {len(fuera)} por fuera por instrucciones del motor" if fuera else "")
         ),
     )
@@ -99,6 +128,7 @@ def exportar_formato_dgh(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
+            ENCABEZADO_GLOSAS_EN_EL_ARCHIVO: str(len(glosas) - len(fuera)),
             ENCABEZADO_CON_INSTRUCCIONES: str(len(fuera)),
             # Codificado (JSON y luego %XX): un encabezado HTTP no admite
             # cualquier carácter. La pantalla lo lee con
