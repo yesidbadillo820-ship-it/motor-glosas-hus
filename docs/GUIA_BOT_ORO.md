@@ -1012,6 +1012,28 @@ Yesid la conectó el 30-11-2026 a las 4:43 p. m., con 100.000 USD de práctica.
   son pocos días, según el plan, y con pocas operaciones el resultado es suerte.
   Por eso la medición larga se hace con la réplica.
 
+## 15. Las estrategias de internet, medidas (01-12-2026)
+
+Yesid pidió buscar en internet «si hay más estrategias rentables». Las que
+tienen respaldo, medidas en HistData (2009-2026) y en los precios reales de
+compra y venta de Dukascopy (velas de 1 hora, 2021-2026); pb = 0,01 %:
+
+| Estrategia | De dónde sale | Lo que dio aquí |
+|---|---|---|
+| Comprar de noche (18:00 a 3:00 de Nueva York, lunes a jueves) | Blose y otros (2018); una tesis de la CBS; la única regla que sobrevivió a 49.000 pruebas en mql5 | HistData: +3,4 pb (2009-2019) y +6,8 pb (2020-2026). Con compra y venta reales: +1,2 pb (t 0,7) |
+| Comprar de noche desde las 19:00 | La misma, sin la hora de la reapertura | +1,9 a +3,0 pb por noche si el spread es de 0,08; con 0,50 desaparece |
+| Impulso de 12 meses (diario) | Moskowitz, Ooi y Pedersen (2012) | No le gana a comprar y mantener (t 0,4 en 2009-2019) |
+| La primera media hora predice la última | Gao y otros (2018), en acciones | Negativo en el oro (t −1,9 y −1,5) |
+| Ruptura del rango de apertura | Muchos blogs | Las pruebas largas con costos no le encuentran ventaja |
+
+- **El spread de la reapertura** (18:00) es de 1,5 a 1,9 USD en Dukascopy. Por
+  eso la primera hora, que es la que más sube en las velas, no se puede cobrar.
+- **De 19:00 a 3:00** quedan unos +2 a +3 pb por noche, más o menos 1 USD por
+  onza a precios de hoy. Solo sirve si el spread de Tickmill a esa hora es de
+  0,20 o menos. Eso se mide en la cuenta demo.
+- **Ninguna tiene una ventaja segura después de costos.** El detalle está en la
+  bitácora del 01-12 (`bitacora/2026-12-01_1504_oro-estrategias-de-internet-…`).
+
 ---
 
 ## Fuentes consultadas (19-11-2026)
