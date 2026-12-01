@@ -4388,11 +4388,22 @@ def _articulos_que_no_vienen_al_caso_en_au(codigo: str, texto_glosa: str) -> set
     return fuera
 
 
-def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
+#: Hasta dónde llega el pedazo que la ficha escoge para la IA (`pedazo_para_la_ia`).
+#: Es más largo que el recorte de 300 porque está escogido: lo que importa del art. 9
+#: de la Res. 2335 de 2023 es el final del numeral, donde dice que no se puede glosar.
+_LARGO_DEL_PEDAZO_DE_LA_FICHA = 700
+
+
+def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str, pedazo: str = "") -> str:
     """El texto literal que va al prompt: desde el pedazo que viene al caso, si lo hay.
 
     El art. 11 del Decreto 4747 se le da a una urgencia por su parágrafo 1, que
     empieza en la letra 358: con el recorte de 300 letras no llegaba nunca.
+
+    01-12-2026 (Fase 1 del plan de normativa, MG-36): la ficha del artículo
+    también puede decir qué pedazo literal le llega a la IA (`pedazo_para_la_ia`),
+    cuando lo que importa no está en las primeras letras. Es dato, no una regla
+    más: la prueba de la Fase 1 comprueba que cada pedazo es texto del artículo.
     """
     marca = _PEDAZO_QUE_VIENE_AL_CASO.get((str(clave).upper(), str(art_num).strip()))
     if marca and marca in (texto or ""):
@@ -4401,6 +4412,11 @@ def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
         # compara sin puntuación, así que la cita sigue siendo literal).
         pedazo = texto[texto.index(marca) :].replace("«", '"').replace("»", '"')
         return "[…] " + _recortado_en_palabra(pedazo, 300)
+    if pedazo:
+        recortado = _recortado_en_palabra(
+            pedazo.replace("«", '"').replace("»", '"'), _LARGO_DEL_PEDAZO_DE_LA_FICHA
+        )
+        return recortado if (texto or "").startswith(pedazo) else "[…] " + recortado
     return _recortado_en_palabra(texto or "", 300)
 
 
@@ -5717,11 +5733,22 @@ def build_user_prompt(
     bloque_normativa_str = ""
     try:
         from app.services.normativa_completa import (
+            articulos_para_la_familia,
             normas_relevantes_para_codigo,
+            rige_el_dia,
             _TODAS_LAS_NORMAS,
         )
 
         claves_relevantes = normas_relevantes_para_codigo(codigo)
+        # 01-12-2026 (Fase 1, MG-36): no se le da a la IA una norma que el primer
+        # día de la atención no regía (`rige_el_dia`; sin fecha, la de hoy). Así le
+        # llega el plan de beneficios de su año y no el trámite de autorización de
+        # una época que no era la suya.
+        claves_relevantes = [
+            c
+            for c in claves_relevantes
+            if rige_el_dia(_TODAS_LAS_NORMAS.get(c), primer_dia_del_servicio)
+        ]
         # A una ARL no se le sirven las normas del régimen de salud común.
         # 05-08-2026, segunda vuelta: se le habían quitado los ejemplos
         # malos (few-shots de EPS) y corregido el aviso de aseguradora, y
@@ -5787,6 +5814,16 @@ def build_user_prompt(
                 for k, v in n.get("articulos", {}).items()
                 if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
+            # 01-12-2026 (Fase 1, MG-36): si la ficha dice para qué familias sirve
+            # cada artículo, llegan solo los de esta glosa (el art. 3 de la Res. 2284
+            # a una SO, el 4 a todas; los 8 y 9 de la Res. 2335 a una AU). El art. 5
+            # de la 2284 va primero cuando la glosa habla de radicación, como antes.
+            _viene_por_la_radicacion = (
+                {_ART_5_DE_LA_2284[1]}
+                if str(clave).upper() == _ART_5_DE_LA_2284[0] and not _fuera_de_esta
+                else set()
+            )
+            _arts = articulos_para_la_familia(_arts, codigo, primero=_viene_por_la_radicacion)
             # 14-10-2026 (N09-A): se quitan DESPUÉS de escoger los dos, para que
             # en su lugar no entre otro (`_articulos_que_no_vienen_al_caso_en_au`).
             _no_vienen = {
@@ -5803,7 +5840,9 @@ def build_user_prompt(
                     continue
                 if str(art_num).strip() in _no_vienen:
                     continue
-                txt = _texto_del_articulo_para_el_prompt(clave, art_num, art.get("texto", ""))
+                txt = _texto_del_articulo_para_el_prompt(
+                    clave, art_num, art.get("texto", ""), art.get("pedazo_para_la_ia", "")
+                )
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (

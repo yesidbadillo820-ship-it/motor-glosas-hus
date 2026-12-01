@@ -51,6 +51,27 @@ de casos). Hasta entonces no se congela.
 
 ---
 
+## EL PLAN DE NORMATIVA (MG-36, desde el 01-12-2026)
+
+Lo pidió Yesid el 01-12, en otro chat: «QUIERO QUE HAGAS UN PLAN COMPLETO Y QUE EL MOTOR
+DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA». El plan está en
+`docs/PLAN_NORMATIVA_DEL_MOTOR.md`. No está en la fila del plan único: si va aparte o
+entra en esa fila, y en qué puesto, lo decide Yesid.
+
+- [ ] Fase 0 · verificar y corregir el catálogo de normas. Hecha y fusionada el 01-12
+  (#1365), con la batería VERDE. Falta verla en pantalla en el PC: en la biblioteca de
+  normas, la Circular 030 de 2013 sale en ámbar, «Suspendida».
+- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha el 01-12, por
+  fusionar. Para verla en el PC: una glosa AU de 2026 trae los arts. 8 y 9 de la Res.
+  2335 de 2023, con el «no podrá formular glosa».
+- [ ] Fase 2 · mapa de defensa por familia de glosa. Espera P-284: quién valida y en qué
+  orden.
+- [ ] Fase 3 · lo clínico
+- [ ] Fase 4 · fichas cortas de los niveles B y C
+- [ ] Fase 5 · la revisión mensual de vigencias
+
+---
+
 ## QUÉ FALTA Y QUÉ ESTÁ BLOQUEADO (27-11-2026)
 
 **La lista completa** sale de dos sitios:

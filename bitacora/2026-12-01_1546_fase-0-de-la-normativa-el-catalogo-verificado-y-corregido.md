@@ -86,9 +86,31 @@ Ese papel ya estaba NO LISTO por otros tres hallazgos.
   dependen del día fijan la fecha, para que no se rompan cuando pase el 28-02-2027.
 - Se actualizaron 5 pruebas que fijaban los textos viejos.
 
+**El PR, y un choque de números en el registro.**
+
+- Yesid fusionó el #1365 a las 4:02 p. m., apenas se abrió. GitHub no corrió sus
+  revisiones: «The job was not started because recent account payments have failed or
+  your spending limit needs to be increased». Es el pago de la cuenta, no el código. La
+  batería local había salido VERDE.
+- Once segundos antes se fusionó el #1364, el del plan único. Ese chat había anotado sus
+  preguntas como P-277 a P-282. Yesid las contestó el mismo día: hoy son PU-07 a PU-12 y
+  dicen «antes P-277», «antes P-278», y así. Las dos pendientes de la normativa se
+  habían anotado con esos mismos números.
+- Las de la normativa eran las más nuevas. Pasaron al siguiente número libre, como manda
+  la prueba del registro (`tests/test_tools/test_el_registro_no_repite_numeros.py`):
+  - P-277 es ahora P-284;
+  - P-278 es ahora P-285.
+
+  Cada una dice cómo se llamaba antes.
+- Se cambiaron el registro, el plan de normativa y dos comentarios del código. La
+  bitácora de las 15:03 queda como está, porque es lo que pasó.
+- El plan de normativa entró al tablero (`PROYECTO.md`), aparte de la fila del plan
+  único.
+
 #### PENDIENTE
 
-- **Jurídica (P-278):** si el motor pasa a citar el número que rige hoy en lugar de:
+- **Jurídica (P-285, antes P-278):** si el motor pasa a citar el número que rige hoy
+  en lugar de:
   - el Decreto 4747, arts. 11, 21, 22 y 23;
   - el Decreto 887;
   - la Ley 1438, art. 126.
@@ -102,7 +124,13 @@ Ese papel ya estaba NO LISTO por otros tres hallazgos.
   esas citas no se revisan. Ampliarlo haría salir avisos de dos circulares que el
   catálogo no tiene y que el motor sí escribe (la 048 y la 004 de 2025). Antes de
   cambiarlo, se mide cuántos avisos saldrían.
-- Lo de P-277, quién valida y en qué orden, sigue esperando.
+- Lo de P-284 (antes P-277), quién valida y en qué orden, sigue esperando.
+- **Si el plan de normativa va aparte del plan único o entra en su fila**, y en qué
+  puesto, lo decide Yesid. El plan único dice «un frente por rama, uno a la vez».
+- **Ver la Fase 0 en pantalla, en el PC**, después del autodespliegue. En la
+  biblioteca de normas, la Circular 030 de 2013 sale en ámbar: «Suspendida», con el
+  aviso «Suspendida hasta el 28-02-2027». Hasta entonces, su casilla del tablero no
+  se marca.
 
 #### LO QUE SIGUE
 
@@ -124,5 +152,8 @@ Ese papel ya estaba NO LISTO por otros tres hallazgos.
   - actualizadas: `test_bateria_b5dd_citas.py`, `test_la_cita_con_la_referencia_detras.py`,
     `test_las_normas_del_hus_en_la_biblioteca.py`, `test_normas_reales_que_faltaban.py`
     y `test_lo_que_el_motor_escribe_esta_contrastado.py`.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-36 (Fase 0), P-49 (nota del 01-12) y P-278 nueva.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-36 (Fase 0), P-49 (nota del 01-12) y P-278 nueva (hoy P-285).
 - `docs/PLAN_NORMATIVA_DEL_MOTOR.md`: el avance de la Fase 0.
+- Después del #1365: P-277 y P-278 pasan a P-284 y P-285 en el registro, en
+  `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, en el comentario de `ESTADOS_DE_NORMA` y en
+  `test_la_fase_0_de_la_normativa.py`. El plan de normativa entra a `PROYECTO.md`.

@@ -43,7 +43,7 @@ está en la sección 11.
 | Pieza | Qué hace hoy | Dónde |
 |---|---|---|
 | Catálogo de normas | 177 entradas: leyes, decretos, resoluciones, circulares, artículos de los códigos, sentencias y acuerdos. 132 tienen fuente y fecha de verificación (antes de la Fase 0: 154 y 106) | `app/services/normativa_completa.py` (`_TODAS_LAS_NORMAS`) |
-| Normas por tipo de glosa | Para las familias FA, TA, SO, AU, CO, CL, PE, IN y ME, las normas cuyo texto literal recibe la IA. Las demás reciben la Ley 100 y la Res. 2284 de 2023 | `normas_relevantes_para_codigo()`, que usa `glosa_ia_prompts.py` |
+| Normas por tipo de glosa | Para las familias FA, TA, SO, AU, CO, CL, PE, IN y ME, las normas cuyo texto literal recibe la IA. Las demás reciben la Ley 100 y la Res. 2284 de 2023. Desde la Fase 1, de cada norma van los artículos de la familia, y no va una norma que no regía el primer día de la atención | `normas_relevantes_para_codigo()`, que usa `glosa_ia_prompts.py` |
 | Revisor de citas | Marca la norma con fecha futura, la que el catálogo no trae, la derogada según el día de la atención, el artículo que no existe, la cita literal falsa o vacía, el CUPS inexistente y el folio inventado | `app/services/citation_verifier.py` |
 | Plan de beneficios 2026 | El Anexo 1 de la Res. 2765 de 2025 (medicamentos y productos nutricionales), leído del escaneo firmado, y el CUM del INVIMA, que da el grupo ATC de cada medicamento. Con eso el motor mira si lo glosado «sin cobertura» está financiado con la UPC (G-60) | `app/services/cobertura_pbs.py` |
 | Defensas clínicas | Banco de defensas para tecnología de alto costo, con literatura verificable (FDA, NICE, Cochrane, AHA, guías de práctica clínica) | `app/services/defensa_clinica.py` |
@@ -261,7 +261,8 @@ Para cada familia de causales de la Res. 2284 de 2023, el motor tendrá seis cos
 6. **Cuándo conviene aceptar.** No toda glosa se pelea; aceptar o no lo decide el
    auditor.
 
-Punto de partida. La columna de la derecha sale de la lista de Yesid y todavía no está
+Punto de partida. La columna del medio es la foto de antes de la Fase 1; lo que cambió
+está en la sección 12. La columna de la derecha sale de la lista de Yesid y todavía no está
 verificada, salvo donde se dice: nada de eso entra al motor sin pasar por las fases 0 y 1.
 
 | Familia | Lo que la IA recibe hoy | Lo que suma este plan |
@@ -330,7 +331,7 @@ verificada, salvo donde se dice: nada de eso entra al motor sin pasar por las fa
 | Fase | Qué se hace | Costo | Cómo se da por hecha |
 |---|---|---|---|
 | **0 · Verificar y corregir** | Verificar contra la fuente oficial las 17 del nivel A que faltan y lo de la sección 3. Agregar el «estado» al catálogo y enseñárselo a NORMA_DEROGADA. Corregir la Circular 030, el Decreto 4747, la nota de la Res. 1885 y la Res. 5269 de IN y ME. Verificar las cuatro que la IA recibe en tarifa | Unas horas de trabajo de Claude y consultas web; **no gasta IA del motor** | **Hecha el 01-12-2026** (ver «Resultado de la Fase 0») |
-| **1 · Fichas del nivel A** | Artículos literales, estado y para qué glosa sirve. Conectarlas a `normas_relevantes_para_codigo` | Igual que la 0 | Semáforo VERDE; ningún escrito del juego dorado empeora |
+| **1 · Fichas del nivel A** | Artículos literales, estado y para qué glosa sirve. Conectarlas a `normas_relevantes_para_codigo` | Igual que la 0 | **Hecha el 01-12-2026** (ver «Resultado de la Fase 1») |
 | **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada) |
 | **3 · Lo clínico** | Defensas por especialidad, guías y rutas, coherencia CIE-10/CIE-11 | Igual que la 2 | Validado por la médica |
 | **4 · Niveles B y C** | Fichas cortas: vigencia y para qué sirve, o «no se cita en glosas» | Bajo | Catálogo completo |
@@ -346,19 +347,22 @@ Cada fase lleva:
 
 ## 10. Lo que decide Yesid
 
-1. **Quién valida.** Lo legal, ¿Jurídica del HUS o el abogado de SINAC? Lo clínico, ¿la
+1. **Quién valida** (P-284). Lo legal, ¿Jurídica del HUS o el abogado de SINAC? Lo clínico, ¿la
    médica auditora? Sin esa validación, los mapas de la fase 2 no se activan en el
    motor.
-2. **El orden de las familias** en la fase 2. *Lo propone Claude:* por la plata glosada
+2. **El orden de las familias** en la fase 2 (P-284). *Lo propone Claude:* por la plata glosada
    de cada familia en el motor. La tabla sale del PC con una consulta de solo lectura.
 3. **Lo que queda abierto de P-49:** la T-313 de 2007 y la sentencia 2018-00154 del
    Consejo de Estado. La Circular 030, que era la otra parte de P-49, se verificó el
    28-10-2026.
 4. **El reporte de la Circular 030** (punto 3 de lo de Medifolios) sigue esperando sus
    tres respuestas: `bitacora/2026-12-01_1203_medifolios-frente-al-motor-de-glosas.md`.
-5. **P-278, para Jurídica:** si el motor pasa a citar el número que rige hoy en lugar del
+5. **P-285, para Jurídica:** si el motor pasa a citar el número que rige hoy en lugar del
    Decreto 4747 (arts. 11, 21, 22 y 23), el Decreto 887 y la Ley 1438, art. 126.
 
+6. **También en P-285:** la plantilla FA-G02 del banco cita el art. 14 de la Res. 2275 de
+   2023, derogada desde el 14-05-2026; y desde qué fecha se le da a la IA la Res. 948 de
+   2026, que cuenta los plazos desde que se expide la factura.
 ---
 
 ## 11. Resultado de la Fase 0 (01-12-2026)
@@ -375,7 +379,7 @@ Yesid: «dale, arranca la fase 0». Hecha el mismo día. El detalle está en
 - **Lo de la sección 3:**
   - la Circular 030 quedó suspendida hasta el 28-02-2027;
   - la 1732 de 2026, revocada; la 1563 de 2026, suspendida;
-  - el Decreto 4747, compilado: qué se cita en su lugar va a Jurídica (P-278);
+  - el Decreto 4747, compilado: qué se cita en su lugar va a Jurídica (P-285);
   - la Res. 1885, con su art. 1 y sin la nota de trabajo;
   - las familias IN y ME, con la Res. 2765 de 2025;
   - la T-313 de 2007 y la sentencia 2018-00154 del Consejo de Estado no se encontraron
@@ -397,3 +401,33 @@ Yesid: «dale, arranca la fase 0». Hecha el mismo día. El detalle está en
 - **Tarifa:** el Código Civil art. 1602 coincide letra por letra. La Circular 047 de
   2025 y la UVB de 2026 quedaron verificadas. La Res. 124 de 2026 del HUS espera el acto
   firmado.
+
+---
+
+## 12. Resultado de la Fase 1 (01-12-2026)
+
+Yesid, 01-12-2026: «dale, arranca la fase 1». El detalle está en la bitácora del día.
+
+- **Las fichas.** 71 artículos de 20 normas del nivel A, con el texto literal del
+  normograma de la Supersalud, cotejado. Cada artículo trae su título, para qué sirve en
+  una glosa y, si se le da a la IA, para qué familias (`familias`). La Res. 2284 de 2023
+  quedó completa: sus 13 artículos.
+- **Lo que recibe la IA:**
+  - de cada norma, los artículos de la familia de la glosa: la SO, los arts. 3 y 4 de la
+    2284; la FA, el 4; la devolución, el 5 y el 6; la AU, los arts. 8 y 9 de la Res.
+    2335 de 2023;
+  - cuando lo que importa está al final del artículo, la ficha dice qué pedazo literal
+    le llega (`pedazo_para_la_ia`). Es el caso del «no podrá formular glosa» de la 2335;
+  - no le llega una norma que no regía el primer día de la atención (`rige_el_dia`; sin
+    fecha, la de hoy): una CO de 2025 recibe la Res. 2718 de 2024, y una de 2026, la
+    2765 de 2025. La AU recibe la 2335 desde el 01-02-2025 (grupo 1).
+- **El revisor de citas.** Mira lo que la cita le atribuye a un artículo cargado. Si no
+  trae ni una palabra de su texto, avisa en «baja» y no frena el escrito.
+- **Medido:**
+  - en el juego dorado (27 papeles) y en los 11 dictámenes con defectos, nada cambia;
+  - en los 282 escritos y plantillas guardados en el repositorio cambian 4, todos para
+    bien. Tres citas literales verdaderas dejan de salir como falsas; una es la de la
+    plantilla FA-G02. Y sale un aviso cierto sobre el art. 20 del Decreto 4747.
+- **Lo que no se conectó:** la Res. 948 de 2026 (P-285) y las del nivel A que no son de
+  una familia de glosa (RDA, SIIFA, presupuestos máximos, CIE-11). Están en la
+  biblioteca y en el revisor de citas.
