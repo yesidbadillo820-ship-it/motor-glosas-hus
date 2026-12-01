@@ -64,9 +64,10 @@ avisos copia el nombre y el documento de un paciente.
 
 #### PENDIENTE
 
-- Fusionar el PR y actualizar el motor del PC. Después, re-analizar la GL-8041 para que
-  salga sin el contrato de la ARL. Sigue NO LISTO por el código 38132, y eso se corrige a
-  mano.
+- El PR #1339 ya está fusionado (01-12; semáforo VERDE con 34.677 pruebas, y el CI de
+  GitHub también pasó). Falta actualizar el motor del PC (`autodeploy_motor_local.cmd YA`)
+  y re-analizar la GL-8041, para que salga sin el contrato de la ARL. Sigue NO LISTO por el
+  código 38132, y eso se corrige a mano.
 - Las 9 de Mundial necesitan trabajo del auditor:
   - en las de argumento clínico (GL-7063, GL-7065 y GL-7066), el de la médica auditora;
   - en las de ubicaciones (GL-7064, GL-9890 y GL-9900), el archivo y la página reales.
