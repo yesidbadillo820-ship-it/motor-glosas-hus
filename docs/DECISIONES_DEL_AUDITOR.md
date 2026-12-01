@@ -9377,14 +9377,15 @@ mensaje de Yesid del 01-12-2026.
   - *Cómo quedó (01-12):* `tools/linea_base_glosas.py` y `tools/LINEA_BASE_GLOSAS.cmd`. La
     guía para congelarla está en `data/linea_base/LEAME.md`.
   - *Lo propuso Claude:*
-    - las cuentas son las del informe de «Gestión» (`app/services/informe_gestion.py`),
-      para no inventar fórmulas;
     - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
       deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
-    - no se congela hasta que Yesid confirme cómo cuenta cada consulta (P-283):
-      congelada, no se vuelve a correr, y una cifra mal contada se quedaría sin su
-      «antes».
-  - Las siete cifras y los tres cuadres son los del plan (PU-12 y PU-13).
+    - no se congela hasta que Yesid conteste P-284 a P-287: congelada, no se vuelve a
+      correr, y una cifra mal contada se quedaría sin su «antes».
+  - Las siete cifras son las del plan (PU-12); las cinco consultas, las de la Parte V
+    (PU-17); los tres cuadres, los de PU-20.
+  - *Ya no se hace (01-12-2026):* contar con las cuentas del informe de «Gestión» (lo
+    había propuesto Claude). Desde la Parte V las cifras salen de las cinco consultas del
+    plan; el informe de Gestión queda para el cuadre 1.
 - **PU-04 · No se duplica lo que ya existe.** «No crees un módulo nuevo si ya hay un
   servicio que hace eso. La auditoría encontró cinco servicios de pagador: la ficha los
   usa, no crea el sexto.» «No reestructurar static/index.html (41.437 líneas): cada frente
@@ -9402,26 +9403,26 @@ mensaje de Yesid del 01-12-2026.
   punto 6 del plan. «Los disfraces de temporada siguen mandando: Navidad y Halloween se
   ponen encima del tema animado, igual que hoy.» Van en la semana 4 (PU-08).
 
-- **PU-07 · Pregunta a: la meta del indicador 1 (antes P-277).** «Meta del indicador 1:
+- **PU-07 · Pregunta a: la meta del indicador 1.** «Meta del indicador 1:
   se fija cuando exista la cifra de partida. No se inventa antes. Aprobado.»
   *(01-12-2026 · respuesta de Yesid a las cinco preguntas)*
-- **PU-08 · Pregunta b: los temas animados van en la semana 4 (antes P-278).** «Temas
+- **PU-08 · Pregunta b: los temas animados van en la semana 4.** «Temas
   animados: van en la semana 4, en el orden del plan (F11, F12, F13). No se adelantan a la
   semana 1: primero el reloj y la ficha, que es donde está el dinero.» *(01-12-2026 · ídem)*
-- **PU-09 · Pregunta c: el cifrado no se enciende ahora (antes P-279).** «Cifrado (F7): no
+- **PU-09 · Pregunta c: el cifrado no se enciende ahora.** «Cifrado (F7): no
   se enciende ahora. CAMPOS_CIFRADOS se queda como está hasta que haya acompañamiento de
   Sistemas y respaldo verificado, porque toca datos de pacientes en la base viva. F7 en
   este plan cierra como frente preparado y documentado, no ejecutado; el día que Sistemas
   acompañe, se abre su rama y se hace con Yesid mirando.» *(01-12-2026 · ídem)*
-- **PU-10 · Pregunta d: el quality gate, una semana solo en el PC (antes P-280).**
+- **PU-10 · Pregunta d: el quality gate, una semana solo en el PC.**
   «Quality gate (F6): se enciende primero una semana solo en el PC, con la bandera y su
   reversa a mano, y se miran los números antes de dejarlo fijo. Si algo se pone rojo sin
   motivo, se apaga y se anota.» *(01-12-2026 · ídem)*
-- **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque (antes P-281).** «Los
+- **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque.** «Los
   480 pendientes: este plan no los toca en bloque. Cada frente cierra lo suyo y deja
   anotado lo que encontró. No hay pasada de limpieza antes de empezar: una limpieza
   masiva sin pruebas que la cubran es justo lo que no queremos.» *(01-12-2026 · ídem)*
-- **PU-12 · Los siete indicadores de la línea base (antes P-282).** «No hay que
+- **PU-12 · Los siete indicadores de la línea base.** «No hay que
   buscarlos: están escritos en el plan, Parte V, sección 17»:
 
   | # | Indicador | Fórmula | De dónde sale | Meta |
@@ -9438,8 +9439,13 @@ mensaje de Yesid del 01-12-2026.
   casos). El 7 no sale de la base: sale del informe, y si el informe no nombra las tres
   causas con su área, el indicador no cuenta y se reporta como «sin cifra todavía». En el
   ensayo de F0 deben verse los seis de la base con su número; el 7 va rotulado como
-  pendiente del informe, no en cero.» Cómo cuenta cada consulta espera a P-283.
-  *(01-12-2026 · ídem)*
+  pendiente del informe, no en cero.» *(01-12-2026 · ídem)*
+  → *El mismo día Yesid corrigió «A a D más la de casos»: son cinco consultas, A, B, C, D
+  y E; no hay consulta de casos (PU-19). Las consultas, literales, están en PU-17.*
+  - *Nota de numeración:* mientras esperaban, las cinco preguntas y esta se llamaron de
+    P-277 a P-282. Ese mismo día otro chat tomó P-277 y P-278 para el plan de normativa
+    (MG-36): esos dos números son de allá. La bitácora del plan único
+    (`bitacora/2026-12-01_1459_…`) todavía los nombra con los números viejos.
 - **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
   siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
   al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
@@ -9452,6 +9458,9 @@ mensaje de Yesid del 01-12-2026.
     `--dias 365`). La medición intermedia es `--intermedia`: el nombre empieza por
     `medicion_intermedia_glosas_`, lleva la hora del corte, y el JSON dice que no es la
     línea base. *(01-12-2026 · ídem)*
+  → *El mismo día Yesid corrigió los tres cuadres: «los redacté yo; en el plan no están
+  escritos», y el segundo («suma de ítems igual al total de glosas») «no sirve». Los de
+  verdad están en PU-20.*
 - **PU-14 · Una pregunta nueva se le manda antes de decidirla.** «Si aparece una sexta
   pregunta que no esté en estas cinco, mándemela antes de decidirla usted solo.»
   *(01-12-2026 · ídem)*
@@ -9469,6 +9478,81 @@ mensaje de Yesid del 01-12-2026.
   - *El reporte de F0:* «los seis indicadores con su número, el séptimo rotulado, los
     tres cuadres, la huella del .sha256 comprobada, las 21 pruebas y la ruta exacta del
     CSV y del JSON.» *(01-12-2026 · ídem)*
+
+- **PU-17 · La Parte V del plan: las cinco consultas, literales (antes P-283).** Yesid
+  mandó el texto de la Parte V el 01-12-2026: «son cinco: A, B, C, D y E».
+  - A, causal × pagador: «el corazón de la línea base»;
+  - B, estado y decisión del pagador: «de aquí sale la tasa de ratificación»;
+  - C, cumplimiento del plazo: «el indicador que la tanda 1 debe mover»;
+  - D, devoluciones: «se miden aparte porque el plazo es de 5 días, no de 15»;
+  - E, evidencia citada: «hoy debe dar cero, porque el gate está apagado. Ese cero ES
+    la línea base de F2 y F6».
+
+  El texto de las cinco, tal cual, está en `docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. «El rango
+  de las cuatro primeras se cambia por --desde y --hasta; no toque nada más de la
+  consulta. El rango usado va escrito en el JSON.»
+  - *Cómo quedó (01-12):* las cinco van literales en `tools/linea_base_glosas.py`, con
+    las diferencias de PU-21. Para sacar las anuladas sin tocar las consultas, cada una se
+    corre otra vez solo con ellas y se resta (lo propuso Claude). *(01-12-2026 · Yesid)*
+- **PU-18 · Las definiciones que el plan no traía.** «Glosa: una fila de `historial`. Es
+  la unidad de los indicadores 1, 2, 4, 5 y 6.» «Ítem: una fila de `conceptos_glosa` (la
+  tabla que cuelga de `historial.id`): un concepto/CUPS que la EPS glosó dentro de esa
+  glosa. Una glosa agrupa N ítems. El indicador 3 se mide sobre ítems, no sobre glosas.»
+  «Pagador: la columna `eps`, en mayúsculas y sin espacios; si viene vacía, «SIN
+  ENTIDAD». No invente una tabla de pagadores.» «Causal: `codigo_glosa` en mayúsculas y
+  sin espacios; si viene vacía, «SIN CODIGO».» «Devolución: `es_devolucion` marcada con
+  '1', 'S' o 'Y'. No solo '1'.» «En plazo: `date(dictamen_generado_en) <=
+  date(fecha_vencimiento)`, por fecha, no por hora. Es la misma comparación de
+  Vencimientos.» «Fuera de todo: las glosas con estado ANULADA. Se cuentan aparte y se
+  dicen; no entran en los indicadores.» *(01-12-2026 · Yesid)*
+  - *Aviso de Claude:* la devolución por `es_devolucion` choca con P-227 y PN-73
+    (23-11-2026: la «S» ya no vuelve devolución una glosa, que se reconoce por su causal
+    DE). Para la línea base se aplica lo de hoy, y el ensayo muestra aparte cuántas son
+    por causal.
+- **PU-19 · Corrección 1: las consultas son cinco.** «En mi mensaje de ayer dije «cinco
+  consultas (A a D más la de casos)». Está mal: son A, B, C, D y E, y la E es la del gate
+  (`quality_gate_runs`), que es la base del indicador 3 junto con los ítems. No hay una
+  sexta consulta de casos.» *(01-12-2026 · Yesid)*
+- **PU-20 · Corrección 2: los tres cuadres.** «Los «tres cuadres» de mi mensaje los
+  redacté yo; en el plan no están escritos.» Los que sí se comprueban:
+  1. «Contra el informe de Gestión: el total de glosas del rango y su valor objetado
+     tienen que coincidir con el informe de «Gestión» a la misma fecha de corte y el mismo
+     rango. Si no coinciden, se muestran las dos cifras y la diferencia, y no se sigue.»
+  2. «Dentro de la base, por glosa: la suma del valor objetado de los ítems de cada glosa
+     (`conceptos_glosa`) tiene que dar el valor objetado de la glosa (`historial`). Se
+     reportan tres cosas: cuántas glosas cuadran, cuántas no (con su número de glosa y la
+     diferencia en pesos) y cuántas no tienen ningún ítem. No se corrige nada: se informa.
+     Ese listado es la primera tarea real de F2.»
+  3. «Los plazos cierran: en cada glosa del rango, los ítems de la consulta C (en plazo +
+     tarde + vencidas sin dictamen) más las que no tienen `fecha_vencimiento` tienen que
+     sumar el total. Las que no tienen fecha de vencimiento se reportan aparte, con su
+     número, porque son justo las que el reloj de F1 no puede vigilar.»
+
+  *(01-12-2026 · Yesid)*
+- **PU-21 · Dos arreglos antes de congelar.** «La consulta D, tal como está en el plan, se
+  pierde devoluciones. `es_devolucion` no siempre es '1': el motor también usa 'S' y 'Y'
+  (ver app/api/routers/glosas_stats.py, donde se compara con ('1','S','Y')). Donde el plan
+  dice COALESCE(es_devolucion,0), use: CASE WHEN UPPER(TRIM(COALESCE(es_devolucion,'')))
+  IN ('1','S','Y') THEN 'SI' ELSE 'NO' END.» «Confirme contra el motor de hoy los nombres
+  de tabla y columna antes de congelar. […] si el motor de hoy cambió algo, manda el
+  código de hoy y se anota la diferencia.» *(01-12-2026 · Yesid)*
+  - *Cómo quedó (01-12):*
+    - la D va con el CASE; la línea que lo respalda es
+      `app/api/routers/glosas_stats.py:2249`;
+    - los nombres de las cinco consultas existen hoy igual;
+    - una diferencia: la E del plan cuenta `estado='rechazado'`, y el motor de hoy guarda
+      «RECHAZADO_PRE» y «RECHAZADO_POST»
+      (`app/services/quality_gate/orchestrator.py:64`). Se cuenta lo que empieza por
+      RECHAZADO.
+- **PU-22 · Cómo queda F0.** «Se corre una sola vez con --desde 2026-01-01, y el rango
+  queda escrito en el JSON.» «El ensayo muestra las seis cifras de la base y el 7
+  rotulado «pendiente del informe de causa raíz (F4)», no en cero.» «Los tres cuadres
+  salen en pantalla y en el JSON, con sus tres conteos cada uno.» «La medición intermedia
+  está bien como la hizo: otro nombre de archivo y el JSON diciendo «intermedia». La
+  línea base es la primera y no se repite.» «No congele hasta que estos dos arreglos estén
+  hechos y el ensayo muestre los tres cuadres.» «La prueba que falló (_miles) la resolvió
+  bien usando a_texto() de tools/_dinero.py, y la guardia de pesos no se debilita: se saca
+  el redondeo a su propia función. Así se hace.» *(01-12-2026 · Yesid)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -9561,32 +9645,27 @@ aquí y pasa a su frente.
   de conciliación; esta pasó al siguiente libre el 30-11-2026. Las bitácoras del
   26-11 y del 27-11 la nombran todavía P-260.
 
-- **P-283 · Cómo cuenta cada consulta de la línea base (A, B, C, D y la de casos).**
-  Yesid dio las siete cifras con su fórmula y su consulta el 01-12-2026 (PU-12), y dijo
-  que están «en el plan, Parte V, sección 17». El plan que hay en el repositorio
-  (`docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`) es el que mandó ese día: los puntos 1 a 8, sin
-  la Parte V. Allí no dice qué campos lee cada consulta ni qué son exactamente los
-  «ítems» del cuadre 2.
-  - *Lo propuso Claude,* con las cuentas que el motor ya tiene:
-    - **casos:** las glosas del rango con la consulta del informe de Gestión
-      (`app/services/informe_gestion.py`): por su fecha de llegada, sin copias ocultas ni
-      anuladas;
-    - **A:** la suma de `valor_recuperado` sobre la de `valor_objetado`;
-    - **B:** las respondidas (la regla de «contestada» del informe de Gestión), y de ellas
-      las que tienen `decision_eps` RATIFICADA;
-    - **C:** el plazo de Vencimientos (15 días hábiles desde la llegada, con festivos), el
-      día del corte. En plazo y tarde se cuentan por `radicado_en`. Las vencidas sin
-      dictamen son las que no se han respondido y cuyo plazo ya pasó. Las que no tienen
-      las fechas van aparte, sin estimar;
-    - **D:** las glosas con causal de devolución (DE16, DE44, DE50, DE56 y sus códigos),
-      la regla de la recepción (P-227);
-    - **ítems del cuadre 2 y de la cifra 3:** los conceptos de cada glosa; la glosa sin
-      conceptos cuenta como uno;
-    - **la cifra 3 antes de F2:** 0 %, porque hoy ningún ítem lleva el sello de
-      evidencia; el detalle lo dice.
-  - *Mientras tanto:* el ensayo muestra las cifras con esas cuentas, y no se congela hasta
-    que Yesid las confirme o mande el texto de la Parte V (PU-03 y PU-14). *(01-12-2026 ·
-    decide Yesid)*
+- **P-284 · Las copias ocultas (DUPLICADA_OCULTA, PN-82) en la línea base.** Son filas
+  de `historial`, pero no son glosas: guardan la respuesta de un concepto. Por la
+  definición de PU-18 («una fila de `historial`») entran en las consultas; el informe de
+  Gestión no las cuenta, así que con ellas el cuadre 1 no cierra, y su valor infla lo
+  objetado. ¿Quedan por fuera, como las anuladas? *Mientras tanto:* adentro, como dice el
+  plan; el cuadre 1 dice cuántas son, y no se congela. *(01-12-2026 · decide Yesid)*
+- **P-285 · La hora de la carga.** `date(COALESCE(fecha_recepcion, creado_en))` lee
+  `creado_en` en hora universal, y el informe de Gestión lo pasa a hora de Bogotá. Una
+  glosa sin fecha de llegada cargada después de las 7 p. m. cae en el día siguiente, y en
+  los bordes del rango el cuadre 1 no cierra. ¿Como el plan o como Gestión? *Mientras
+  tanto:* como el plan; el cuadre 1 dice cuántas cambian de día. *(01-12-2026 · decide
+  Yesid)*
+- **P-286 · El montón que le falta al cuadre 3.** Una glosa sin dictamen y con el plazo
+  todavía corriendo no está en plazo, ni tarde, ni vencida, y sí tiene
+  `fecha_vencimiento`: con la fórmula de PU-20 no cierra. ¿Se agrega el montón «sin
+  dictamen, todavía en plazo»? *Mientras tanto:* se muestra aparte, y con él el cuadre
+  cierra. *(01-12-2026 · decide Yesid)*
+- **P-287 · Qué es «respondidas» en la tasa de ratificación.** La consulta B solo trae el
+  estado. *Mientras tanto:* RESPONDIDA, LEVANTADA, ACEPTADA, PARCIALMENTE_ACEPTADA,
+  RATIFICADA y CONCILIADA, las contestadas del informe de Gestión (lo propuso Claude).
+  *(01-12-2026 · decide Yesid)*
 
 ### COOSALUD
 

@@ -27,13 +27,14 @@ bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
 motor arranca.
 
-**Espera a Yesid:** P-283 · cómo cuenta cada consulta de la línea base (A, B, C, D y la
-de casos). Hasta entonces no se congela.
+**Esperan a Yesid (antes de congelar la línea base):** P-284 · las copias ocultas;
+P-285 · la hora de la carga; P-286 · el montón que le falta al cuadre 3; P-287 · qué es
+«respondidas» en la tasa de ratificación.
 
 **Los frentes:**
-- [ ] F0 · línea base (`opencode/linea-base-glosas`). El 01-12 quedaron el programa, con
-  las siete cifras y los tres cuadres del plan, y su prueba. Faltan P-283, la fusión, el
-  ensayo en el PC y congelar.
+- [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
+  la segunda, con las cinco consultas literales de la Parte V y los tres cuadres de
+  PU-20, en su propio PR. Faltan P-284 a P-287, la fusión, el ensayo en el PC y congelar.
 - [ ] F1 · reloj de los cinco hitos
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
