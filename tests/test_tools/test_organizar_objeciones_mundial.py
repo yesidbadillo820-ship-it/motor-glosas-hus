@@ -848,3 +848,99 @@ class TestElLoteDel19_11:
         dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
         with pytest.raises(svc.ErrorObjeciones, match="solo trae ratificaciones"):
             svc.procesar([pdf], dgh, fecha="2026-11-25")
+
+
+# ─── El lote del 26-11 (LIQ-20261126015969): ocho causales nuevas ───────────
+#
+# Yesid, 01-12-2026, con preguntas con opciones: la 3012 «SO0101 en todos», la
+# 9421 «CL0801», la 1121 «CO0601» y las cinco de la cuenta de siempre «Sí, así».
+# Los textos son los de la causal de MUNDIAL, sin datos de ningún paciente.
+
+_TEXTO_3012 = (
+    "Revisada la documentación aportada, se evidencia inconsistencia y/o insuficiencia en la "
+    "descripción de los hechos que dieron origen al evento de tránsito."
+)
+_TEXTO_9421 = (
+    "No se reconoce servicio LABORATORIO CLINICO AMBITO HOSPITALARIO no habilitado por la "
+    "institución, según consulta en el registro especial de prestadores"
+)
+_TEXTO_1121 = "El valor de la factura excede tope de gastos médicos de la póliza"
+
+
+class TestLasCausalesDelLoteDel26_11:
+    def test_la_tabla(self):
+        t = bot.CODIGO_DE_CAUSAL
+        assert {c: t[c] for c in ("1026", "1051", "2033", "2064", "3412", "3012", "9421", "1121")} == {
+            "1026": "FA0206", "1051": "FA0501", "2033": "TA0301", "2064": "TA0601",
+            "3412": "SO4101", "3012": "SO0101", "9421": "CL0801", "1121": "CO0601",
+        }  # fmt: skip
+        assert {"1026", "1051", "2033", "2064", "3412", "3012", "9421", "1121"} <= (
+            bot.CAUSALES_CONFIRMADAS
+        )
+        assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio", "codigo"),
+        [
+            # 3012: en todos, sin mirar el servicio.
+            ("3012", "SUTURA DE FASCIA Y/O MUSCULO (CX) GRUPO 5", _TEXTO_3012, True, "SO0101"),
+            ("3012", "MEDICAMENTO", _TEXTO_3012, False, "SO0101"),
+            ("3012", "SALA ESPECIAL UCINTERMEDIO", _TEXTO_3012, True, "SO0101"),
+            # 9421: el laboratorio clínico no habilitado.
+            ("9421", "CALCIO COLORIMETRICO", _TEXTO_9421, True, "CL0801"),
+            ("9421", "POTASIO", _TEXTO_9421.lower(), True, "CL0801"),
+            # 1121: la osteosíntesis que pasa del tope de la póliza.
+            ("1121", "MATERIALES DE OSTEOSINTESIS", _TEXTO_1121, False, "CO0601"),
+            ("2064", "MATERIALES DE OSTEOSINTESIS", "mayor valor cobrado", False, "TA0601"),
+            ("3412", "MATERIALES DE OSTEOSINTESIS", "no soportado en la descripción quirúrgica",
+             False, "SO4101"),
+            ("1026", "INTERCONSULTA MEDICA ESPECIALIZADA", "derivó en procedimiento", True,
+             "FA0206"),
+            ("1051", "DERECHOS DE SALA PARA SUTURAS", "ya reconocida", True, "FA0501"),
+            ("2033", "SUTURA HERIDAS MULTIPLES CARA (CX) GRUPO 8", "MVC en honorarios", True,
+             "TA0301"),
+        ],
+    )  # fmt: skip
+    def test_cada_una_con_su_codigo(self, causal, descripcion, detalle, es_servicio, codigo):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == codigo
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio"),
+        [
+            # Se decidieron sobre un servicio: en otro, no se adivina.
+            ("9421", "CONSULTA DE URGENCIAS", "No se reconoce servicio de URGENCIAS no habilitado",
+             True),
+            ("1121", "OSTEOSINTESIS DE ACETABULO (CX) GRUPO 12", _TEXTO_1121, True),
+        ],
+    )  # fmt: skip
+    def test_en_otro_servicio_no_se_adivina(self, causal, descripcion, detalle, es_servicio):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == ""
+
+    def test_de_punta_a_punta_ya_no_va_a_revisar_por_el_codigo(self, tmp_path):
+        renglon = ("19177", ["CALCIO COLORIMETRICO"], 1, 32500, 0, 32500,
+                   ["9421 >> Servicio no habilitado para la prestación en la institución",
+                    ">> " + _TEXTO_9421])  # fmt: skip
+        _, objeciones, filas, trazas = _armar(tmp_path, [renglon])
+        assert filas[0]["CRNCONOBJ"] == "CL0801"
+        assert "9421" not in (trazas[0]["aviso"] or "")
+        avisos = bot.avisos_del_lote(objeciones, [], {})
+        assert not any("sin código de glosa" in a for a in avisos)
+
+    def test_en_otro_servicio_lo_dicen_el_renglon_y_el_lote(self, tmp_path):
+        """La 9421 está en la tabla: el aviso no puede decir que no está."""
+        consulta = ("39145", ["CONSULTA DE URGENCIAS"], 1, 90100, 0, 90100,
+                    ["9421 >> Servicio no habilitado para la prestación en la institución",
+                     ">> No se reconoce servicio de URGENCIAS no habilitado"])  # fmt: skip
+        reclamos = bot.leer_liquidaciones(
+            [_pdf(tmp_path, [{"factura": F[:3] + F[7:], "renglones": [consulta]}])]
+        )
+        objeciones = bot.objeciones_de(reclamos)
+        trazas: list[dict] = []
+        avisos: list[str] = []
+        filas = bot.construir_filas(objeciones, _FECHA, _dgh(_LINEAS), trazas, avisos)
+        assert not filas[0]["CRNCONOBJ"]
+        assert "no está en la tabla" not in trazas[0]["aviso"]
+        assert "decidió la causal 9421 para el laboratorio clínico" in trazas[0]["aviso"]
+        assert any("1 renglón(es) de la causal 9421 salen sin código" in a for a in avisos)

@@ -158,6 +158,16 @@ CODIGO_DE_CAUSAL: dict[str, str] = {
     # Soportes: la cuenta de siempre, sin mirar el servicio (Yesid, 25-11-2026)
     "3022": "SO0201",  # soportes que evidencian la realización de la consulta
     "3033": "SO0301",  # soportes que evidencian honorarios profesionales en procedimientos
+    # Las ocho que escogió Yesid el 01-12-2026, con la LIQ-20261126015969
+    # (preguntas con opciones). Las cinco primeras, por la cuenta de siempre.
+    "1026": "FA0206",  # interconsulta que derivó en procedimiento (Art. 76; como AXA, OT-05)
+    "1051": "FA0501",  # derechos de sala: diferencia con las cantidades
+    "2033": "TA0301",  # honorarios en procedimientos: mayor valor cobrado
+    "2064": "TA0601",  # material de osteosíntesis: mayor valor cobrado
+    "3412": "SO4101",  # cargos sin soporte en la descripción quirúrgica
+    "3012": "SO0101",  # soportes que evidencian la estancia: «SO0101 en todos»
+    "9421": "CL0801",  # servicio no habilitado: el laboratorio clínico
+    "1121": "CO0601",  # excede el tope de gastos médicos de la póliza: la osteosíntesis
     # Cobertura
     "5072": "CO0701",  # medicamentos sin relación con el siniestro
     # Pertinencia
@@ -182,7 +192,21 @@ CAUSALES_DUDOSAS = frozenset({"1231"})
 # LIQ-20261119014286: «SO0201 y SO0301», la cuenta de siempre (la primera cifra
 # el grupo y las dos siguientes el servicio), aunque MUNDIAL las pusiera sobre
 # la sangre de la HUS0000569913.
-CAUSALES_CONFIRMADAS = frozenset({"2022", "2062", "6232", "3022", "3033"})
+# Las ocho del 01-12-2026 también: «Sí, así (Recomendado)», «SO0101 en todos
+# (Recomendado)», «CL0801 (Recomendado)» y «CO0601 (Recomendado)».
+CAUSALES_CONFIRMADAS = frozenset(
+    {"2022", "2062", "6232", "3022", "3033", "1026", "1051", "2033", "2064", "3412", "3012"}
+    | {"9421", "1121"}
+)
+
+# Las que Yesid decidió sobre un servicio: en otro, `codigo_de_glosa` las deja
+# sin código (01-12-2026). La 9421 la escogió sobre el laboratorio clínico que
+# MUNDIAL dice no habilitado, y la 1121 sobre los materiales de osteosíntesis
+# que pasan del tope de la póliza.
+SOLO_PARA = {
+    "9421": "el laboratorio clínico no habilitado",
+    "1121": "los materiales de osteosíntesis",
+}
 
 
 def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
@@ -210,6 +234,12 @@ def codigo_de_glosa(o: dict, es_servicio: bool) -> str:
         return "CL0801"
     if o["causal"] == "6232" and _APOYO_DX.search(norm_desc(o["descripcion"])):
         return PERTINENCIA_APOYO_DX
+    # La 9421 y la 1121 se decidieron sobre un servicio (01-12-2026, `SOLO_PARA`).
+    # En otro, no se sabe: sale sin código y se pregunta.
+    if o["causal"] == "9421" and "LABORATORIO" not in norm_desc(o["detalle"]):
+        return ""
+    if o["causal"] == "1121" and es_servicio:
+        return ""
     return codigo
 
 
@@ -719,6 +749,10 @@ AVISO_PROCEDIMIENTO_DGH = (
     "procedimientos (P-80); si lo rechaza, MUNDIAL no dijo el SOAT"
 )
 AVISO_SIN_CODIGO = "la causal {causal} no está en la tabla: sin código de glosa, DGH lo rechaza"
+AVISO_SIN_CODIGO_ACA = (
+    "Yesid decidió la causal {causal} para {para}, y MUNDIAL la usa en otro servicio: "
+    "sin código de glosa, DGH lo rechaza"
+)
 AVISO_SIN_FACTURA = "la factura no está en el export del DGH: SLNSERPRO vacío, DGH lo rechaza"
 AVISO_OTRO_SERVICIO = (
     "MUNDIAL usa la causal {causal} en otro servicio: va con {codigo} y no con {tabla}; confirmar"
@@ -916,6 +950,7 @@ def construir_filas(
 
     filas: list[dict] = []
     por_el_valor = 0
+    sin_codigo_aca: dict[str, int] = defaultdict(int)
     for o in objeciones:
         consec.setdefault(o["cxc"], len(consec) + 1)
         lineas = servicios_dgh.get(o["cxc"], [])
@@ -984,7 +1019,14 @@ def construir_filas(
         codigo = codigo_de_glosa(o, es_servicio)
         if not slnserpro:
             aviso = "; ".join(a for a in (aviso, AVISO_SIN_FACTURA) if a)
-        if not codigo:
+        if not codigo and o["codigo"]:
+            # Está en la tabla, pero Yesid la decidió para otro servicio.
+            sin_codigo_aca[o["causal"]] += 1
+            texto_aviso = AVISO_SIN_CODIGO_ACA.format(
+                causal=o["causal"], para=SOLO_PARA.get(o["causal"], "otro servicio")
+            )
+            aviso = "; ".join(a for a in (aviso, texto_aviso) if a)
+        elif not codigo:
             aviso = "; ".join(a for a in (aviso, AVISO_SIN_CODIGO.format(causal=o["causal"])) if a)
         elif o["causal"] in CAUSALES_DUDOSAS:
             aviso = "; ".join(
@@ -1062,6 +1104,13 @@ def construir_filas(
             por_factura[f["CRNCXC"]].add(f["CRNCONOBJ"])
     for f in filas:
         f["CROTIPOBJ"] = crotipobj_factura(por_factura[f["CRNCXC"]])
+    if sin_codigo_aca and avisos is not None:
+        avisos.extend(
+            f"{n} renglón(es) de la causal {causal} salen sin código de glosa: Yesid la "
+            f"decidió para {SOLO_PARA.get(causal, 'otro servicio')}, y aquí MUNDIAL la usa en "
+            "otro servicio. DGH los rechaza así: falta que Yesid diga el código (van a REVISAR)."
+            for causal, n in sorted(sin_codigo_aca.items())
+        )
     if por_el_valor and avisos is not None:
         avisos.append(
             f"{por_el_valor} renglón(es) se ubicaron por el valor en el export del DGH: el "
