@@ -270,12 +270,30 @@ EN EL TRADINGVIEW».
   día con 7.000, contra unos 5.
 - **Queda en el registro como G-65**, junto con el capital de 7.000.
 
+- **El caso real (9:05).** La captura de Yesid muestra que, con el ADX
+  apagado, la estrategia entró a las 8:00 («Compra 0,19 lote»).
+  - Es la vuelta del Supertrend que antes frenaba el ADX.
+  - Salió en el stop a los 2 o 3 minutos, con sus tres partes (6, 6 y 7 onzas):
+    unos −70 USD.
+  - A las 8:15 el Supertrend volvió a bajar, y no vendió: el precio seguía
+    centavos encima de la EMA 200 y la tendencia de 15 minutos al alza.
+  - El Probador de la semana pasó de 14 operaciones (+111 USD) a 39: 8
+    ganadoras, 31 perdedoras y una expectativa de −6,59 USD, o sea unos −257
+    USD.
+- **La verificación** (PR #1338, que Yesid fusionó antes de que terminara):
+  - sobre la rama salió ROJA por
+    `test_la_plata_recuperada_con_las_fechas_al_reves_las_voltea_y_lo_dice`.
+    Esa prueba fallaba el día 1 de cada mes, porque «hoy» y «el 1» son la misma
+    fecha, y ya la había arreglado el PR #1337;
+  - en GitHub, el grupo 4 falló por lo mismo;
+  - sobre el código fusionado (37983457) salió VERDE: 34.949 pruebas y las 297
+    del juego dorado.
+
 #### PENDIENTE
 
-- Que Yesid pegue la estrategia sin el ADX (o lo desmarque en la rueda) y diga
-  cuántas entradas va haciendo.
-- Si se quiere el número exacto de señales de las 14 operaciones: la Lista de
-  operaciones del Probador.
+- Si Yesid quiere volver a encender el ADX, es la casilla de «2 · Filtros». En
+  el código, `usarAdx` y `usar_adx` vuelven a `true`, y la prueba de los
+  valores de fábrica se ajusta.
 - Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
   operaciones.
 
