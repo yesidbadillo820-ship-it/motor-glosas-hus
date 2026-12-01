@@ -100,8 +100,18 @@ PAT_SENTENCIA = re.compile(
 # el «de la» la norma quedaba en blanco y el artículo terminaba colgado de la
 # norma del renglón de arriba (ver `PAT_ARTICULO_DESPUES`). Se admite la norma
 # pegada al artículo, separada solo por espacios en el mismo renglón.
+#
+# EL NÚMERO CON PUNTOS DEL DECRETO 780 (01-12-2026, Fase 1 del plan de normativa,
+# MG-36). «EL ARTÍCULO 2.5.3.4.10 DEL DECRETO 780 DE 2016» se leía como «artículo
+# 2», sin norma, y la cita no se revisaba contra nada. El número de un decreto
+# único (libro, parte, título, capítulo, sección y artículo) se lee entero, y sus
+# artículos se buscan por esa llave en el catálogo. Solo de cuatro a siete partes:
+# «6.1» o «9.1.3» son numerales de un artículo, y siguen como estaban.
+# No confundir con `_NUMERO_DE_ARTICULO`, más abajo: ese es el de la referencia con
+# que empieza una cita literal, y acepta cualquier número con puntos y una letra.
+_NUMERO_DEL_ARTICULO_CITADO = r"(?:\d{1,2}(?:\.\d{1,3}){3,6}|\d{1,4})"
 PAT_ARTICULO = re.compile(
-    r"(?:art(?:ículo|iculo|\.)\s*)(\d{1,4})"
+    r"(?:art(?:ículo|iculo|\.)\s*)(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?:(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+|[ \t]+)"
     r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
@@ -137,7 +147,9 @@ PAT_ARTICULO_DESPUES = re.compile(
     # Entre la norma y el artículo: espacios del mismo renglón, o una coma y
     # entonces sí el salto («LEY 1438 DE 2011,<br>ARTÍCULO 57»: la coma dice
     # que sigue la misma cita; revisión del 05-10).
-    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*("
+    + _NUMERO_DEL_ARTICULO_CITADO
+    + r")\b"
     r"(?!\.\d)"
     r"(?![ \t]*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
     r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
@@ -3289,7 +3301,7 @@ _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 # («EL ARTÍCULO 22 DEL DECRETO 4747 DE 2007, QUE PROHÍBE…»). Sin ella la
 # atribución a un decreto o a un acuerdo no se revisaba nunca. Solo marca.
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
-    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\s*"
+    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\s*"
     r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
@@ -3303,7 +3315,7 @@ PAT_ATRIBUCION_ART_PRIMERO = re.compile(
 PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(\d{1,4})"
+    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
@@ -3324,7 +3336,7 @@ PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
 PAT_ATRIBUCION_NORMA_ART_PEGADO = re.compile(
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})"
+    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?!\s*,?\s*(?:DE|DEL)\s+(?:LA\s+|EL\s+)?(?:" + _NORMAS_CITABLES + r")\b)"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
@@ -3410,8 +3422,14 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
 # y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
 # busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
 # comparar y no se acusa. Solo marca: no reescribe nada.
-_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
-_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+# 01-12-2026 (MG-36): con el número con puntos del Decreto 780 entero
+# (`_NUMERO_DEL_ARTICULO_CITADO`); antes «Y 2.5.3.4.4.3» se leía como «Y 2».
+_RE_LISTA_DE_ARTICULOS = re.compile(
+    r"^\s*((?:(?:,|\bY\b|\bE\b)\s*" + _NUMERO_DEL_ARTICULO_CITADO + r"\b\s*)+)", re.IGNORECASE
+)
+_RE_OTRO_ARTICULO = re.compile(
+    r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\b", re.IGNORECASE
+)
 _RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
 
 
@@ -3419,7 +3437,7 @@ def _otros_articulos_citados(entre: str) -> list[str]:
     """Los artículos que se citan junto con el primero, en lo que va de él (o de
     la norma, si el artículo va primero) al verbo."""
     lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
-    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    otros = re.findall(_NUMERO_DEL_ARTICULO_CITADO, lista.group(1)) if lista else []
     return otros + _RE_OTRO_ARTICULO.findall(entre or "")
 
 
@@ -3541,8 +3559,11 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
                     "severidad": "ALTA",
                     "cita": f"Art. {art} {tipo.title()} {numero}/{anio}",
                     "detalle": (
-                        f"El dictamen dice que el Art. {art} de la {tipo.lower()} "
-                        f"{numero} de {anio} trata sobre {nombre}, y el texto real de "
+                        # «del decreto», no «de la decreto» (01-12-2026: con el 780
+                        # cargado, este aviso sale más con decretos).
+                        f"El dictamen dice que el Art. {art} "
+                        f"{'del' if tipo.upper().startswith(('DEC', 'ACU')) else 'de la'} "
+                        f"{tipo.lower()} {numero} de {anio} trata sobre {nombre}, y el texto real de "
                         f"ese artículo no lo menciona. Lo atribuido: "
                         f"«{frase[:180]}{'...' if len(frase) > 180 else ''}»."
                     ),

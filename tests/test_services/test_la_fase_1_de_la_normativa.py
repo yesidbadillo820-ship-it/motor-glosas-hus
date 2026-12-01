@@ -60,7 +60,10 @@ FASE_1 = {
     "RESOLUCION 1884 DE 2024": (["2", "3"], 3),
     "RESOLUCION 2718 DE 2024": (["3", "14", "113"], 113),
 }
-FAMILIAS_DE_GLOSA = {"FA", "TA", "SO", "AU", "CO", "CL", "PE", "IN", "ME", "DE"}
+# 01-12-2026 (el Decreto 780 y la Ley 100): con la SA, seguimiento de acuerdos, que
+# también es del Manual Único (el catálogo de glosas tiene 9 códigos SA). El art. 168
+# de la Ley 100 lleva todas las familias.
+FAMILIAS_DE_GLOSA = {"FA", "TA", "SO", "AU", "CO", "CL", "SA", "PE", "IN", "ME", "DE"}
 
 
 @pytest.fixture
