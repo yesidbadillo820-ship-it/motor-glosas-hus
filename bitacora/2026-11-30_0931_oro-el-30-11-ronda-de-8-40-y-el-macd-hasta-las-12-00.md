@@ -256,11 +256,24 @@ haciendo entradas minuto a minuto».
   solo multiplican el costo: con 7.000 USD y el 1 %, la de fábrica pierde en
   promedio unos 5 USD por día y la que no tiene filtros, unos 37.
 
+**11. Sin el ADX (01-12, 8:50).** Yesid pidió: «quítele el ADX para que entre
+más». Mientras se hacía, agregó: «ACA SON PRUEBAS DEJEMOS QUE EL SCRIPT LO HAGA
+EN EL TRADINGVIEW».
+
+- **El cambio:** el ADX viene apagado de fábrica en `oro_pro.pine`,
+  `oro_pro_estrategia.pine` y la réplica. El ajuste explica por qué.
+- **Para tenerlo de inmediato:** se le dijo cómo desmarcarlo en la rueda, sin
+  volver a pegar nada, y se le mandó la estrategia nueva.
+- **Lo que se le dijo antes de que pidiera el cambio:** sin el ADX entra unas
+  2,5 veces más y casi todos los días. Por operación pierde lo mismo
+  (−0,063 ± 0,036 R desde 2020), así que en total pierde más: unos 11 USD por
+  día con 7.000, contra unos 5.
+- **Queda en el registro como G-65**, junto con el capital de 7.000.
+
 #### PENDIENTE
 
-- Que Yesid diga si quiere más entradas para practicar, sabiendo lo medido. Se
-  cambia en la rueda de la estrategia, en «2 · Filtros» o en el multiplicador
-  del Supertrend.
+- Que Yesid pegue la estrategia sin el ADX (o lo desmarque en la rueda) y diga
+  cuántas entradas va haciendo.
 - Si se quiere el número exacto de señales de las 14 operaciones: la Lista de
   operaciones del Probador.
 - Si Yesid quiere que se revise el «OroPRO v2», que mande su código: marcaba 0
@@ -316,3 +329,13 @@ haciendo entradas minuto a minuto».
   que va en las 16 del archivo.
 - La guía tiene el apartado «La cuenta de práctica (Paper Trading)» y una nota
   sobre el capital del Probador.
+- 01-12, en `mercados/oro/tradingview/`:
+  - `oro_pro.pine` y `oro_pro_estrategia.pine`: `usarAdx` viene en `false`, con
+    un tooltip que dice por qué;
+  - `replica.py`: `usar_adx = False`;
+  - la prueba de los valores de fábrica ahora revisa que el ADX venga apagado
+    en el script y en la réplica.
+- 01-12: la guía (sección 14) tiene una tabla con y sin el ADX.
+- 01-12, en `docs/DECISIONES_DEL_AUDITOR.md`: G-65.
+- 01-12: los programas del diagnóstico quedaron en la carpeta temporal del chat
+  (`hoy30/calc`): `diagnostico_entradas.py` y `variantes_entradas.py`.

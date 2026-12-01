@@ -7,7 +7,8 @@
 //  · Marca las entradas de una regla mecánica. Un disparador (Supertrend, cruce de
 //    EMA, MACD o ruptura de rango) solo vale si pasan los filtros que usted encienda:
 //    tendencia con la EMA 200, tendencia en una temporalidad mayor, fuerza con el ADX,
-//    RSI sin extremos y horario.
+//    RSI sin extremos y horario. El ADX viene apagado desde el 01-12-2026, para que
+//    entre más.
 //  · A cada entrada le pone su stop (por ATR o por el último mínimo/máximo) y tres
 //    objetivos en múltiplos del riesgo (1R, 2R y 3R), con cierre parcial en cada uno,
 //    stop a la entrada después del TP1 y stop al TP1 después del TP2.
@@ -56,7 +57,7 @@ emaTendenciaLargo = input.int(200, "", minval = 2, inline = "tend", group = G2, 
 usarHtf = input.bool(true, "Tendencia en temporalidad mayor", inline = "htf", group = G2, display = display.none)
 htf = input.timeframe("15", "", inline = "htf", group = G2, display = display.none)
 htfEmaLargo = input.int(50, "EMA de la temporalidad mayor", minval = 2, group = G2, display = display.none)
-usarAdx = input.bool(true, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none)
+usarAdx = input.bool(false, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none, tooltip = "Apagado de fábrica desde el 01-12-2026, para que entre más: con el ADX, la regla entraba menos de una vez por día en 1 minuto; sin él, unas 2,5.")
 adxMinimo = input.float(20, "", minval = 0, inline = "adx", group = G2, display = display.none)
 usarRsi = input.bool(true, "RSI de 14 sin extremos (no compra arriba de 70 ni vende abajo de 30)", group = G2, display = display.none)
 usarHorario = input.bool(true, "Solo en este horario", inline = "ses", group = G2, display = display.none)

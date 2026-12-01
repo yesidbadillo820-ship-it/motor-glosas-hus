@@ -1148,13 +1148,21 @@ decida (mandamiento 9 de `CLAUDE.md`).
       (E2 del mismo plan), que la deja fuera del repositorio.
   *(27-11-2026 · el plan del fin de semana, en el chat · `PROYECTO.md` ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
-- **G-65 · El Probador de la estrategia del oro en TradingView se queda con 7.000
-  USD.** Claude le había pedido dos veces que pusiera el capital en 100, como su
-  cuenta. Yesid, 01-12-2026: «deja la cuenta con esos 7.000». → *Sin preguntar:*
-  - no se le vuelve a pedir que cambie el capital del Probador;
-  - las cuentas de «Oro PRO · Estrategia» se leen con 7.000 USD: con el 1 % de
-    riesgo, cada operación arriesga unos 70 USD, y el lote alcanza para cerrar
-    por partes.
+- **G-65 · La estrategia del oro en TradingView: 7.000 USD en el Probador y sin el
+  filtro del ADX.** Lo dijo Yesid el 01-12-2026, mientras probaba con la cuenta
+  de práctica.
+  - **El capital.** Claude le había pedido dos veces que lo pusiera en 100, como
+    su cuenta. Su respuesta: «deja la cuenta con esos 7.000». → *Sin preguntar:*
+    - no se le vuelve a pedir que lo cambie;
+    - las cuentas de «Oro PRO · Estrategia» se leen con 7.000 USD: con el 1 % de
+      riesgo, cada operación arriesga unos 70 USD, y el lote alcanza para
+      cerrar por partes.
+  - **El ADX.** Preguntó por qué la estrategia «nunca hace entradas». Ya con la
+    medición (sin el ADX entra unas 2,5 veces más y sigue perdiendo después del
+    spread), pidió: «quítele el ADX para que entre más». Y agregó: «ACA SON
+    PRUEBAS DEJEMOS QUE EL SCRIPT LO HAGA EN EL TRADINGVIEW». → *Sin preguntar:*
+    el ADX viene apagado de fábrica en el indicador, en la estrategia y en la
+    réplica. Se puede encender en la rueda («2 · Filtros»).
 
   *(01-12-2026 · chat del oro ·
   `bitacora/2026-11-30_0931_oro-el-30-11-ronda-de-8-40-y-el-macd-hasta-las-12-00.md`)*
