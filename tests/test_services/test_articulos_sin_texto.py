@@ -58,10 +58,11 @@ class TestElVerificadorLeeLosDosOrdenes:
             (
                 "EN VIRTUD DE LO DISPUESTO EN LA LEY 100 DE 1993, ARTÍCULO 48, EL DECRETO 1795 "
                 "DE 2000, ARTÍCULO 5, Y LA RESOLUCIÓN 2284 DE 2023, ARTÍCULO 12, SE REAFIRMA.",
+                # 01-12-2026 (Fase 1, MG-36): el art. 12 de la Res. 2284 ya está cargado y
+                # la oración no le atribuye nada («SE REAFIRMA» lo dice el escrito).
                 [
                     "Art. 48 LEY 100/1993",
                     "Art. 5 DECRETO 1795/2000",
-                    "Art. 12 RESOLUCIÓN 2284/2023",
                 ],
             ),
         ],

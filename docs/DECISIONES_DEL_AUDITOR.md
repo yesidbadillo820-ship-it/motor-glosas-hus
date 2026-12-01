@@ -4797,6 +4797,16 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     catálogo quedó con 177 normas, 132 verificadas, y lleva el estado de cada norma:
     suspendida, derogada, revocada o compilada. Se corrigieron los artículos que no
     eran literales. Lo que es de Jurídica quedó en P-285.
+  - *Fase 1.* Yesid, 01-12-2026: «dale, arranca la fase 1». Hecha el mismo día, en la
+    rama, con la batería VERDE:
+    - 71 artículos literales de 20 normas del nivel A, cotejados con el normograma de la
+      Supersalud. Cada uno dice para qué sirve y, si va a la IA, para qué familias;
+    - la IA recibe, de cada norma, los artículos de la familia de la glosa, y no recibe
+      una norma que no regía el primer día de la atención;
+    - el revisor de citas mira lo que la cita le atribuye a un artículo cargado.
+  - *Lo deduce Claude:* que la Fase 1 arrancara el mismo día del plan único quiere decir
+    que la normativa corre aparte de la fila de sus frentes. Si debe entrar en esa fila,
+    lo dice Yesid.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`)*
@@ -11334,6 +11344,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - **Ley 1438 de 2011, art. 126.** La competencia de la Supersalud sobre glosas quedó
     en el art. 41, literal f), de la Ley 1122 de 2007, modificado por el art. 6 de la Ley
     1949 de 2019.
+  - **La plantilla FA-G02 del banco** («Radicación oportuna», en
+    `data/plantillas_hus_base.json`). La encontró la Fase 1, el 01-12-2026: cita el
+    art. 14 de la Res. 2275 de 2023, que derogó la Res. 948 de 2026 desde el
+    14-05-2026. Lo que transcribe es el texto del art. 15 de la 948, cotejado; el de la
+    2275 no se cotejó. El revisor ya la avisa como norma derogada, en «media».
+  - **Desde qué fecha se le da a la IA la Res. 948 de 2026** en las glosas de soportes,
+    facturación y devoluciones. El motor decide qué norma regía con el primer día de la
+    atención, pero la 948 trata de la factura y su radicación: su art. 15 cuenta los 22
+    días desde que se expide la factura. Por eso la Fase 1 la cargó en el catálogo y no
+    se la da todavía a la IA. *Lo propone Claude:* dársela cuando la factura se expidió
+    desde el 14-05-2026; antes, la Res. 2275 de 2023.
 
   ¿El motor pasa a citar el número que rige hoy? *Lo propone Claude:* sí, en un
   cambio aparte, con lo que diga Jurídica, porque toca los textos fijos.
@@ -11341,7 +11362,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Mientras tanto:* los textos siguen como están. El catálogo ya dice dónde quedó
   compilado cada uno, y el escrito no lleva aviso nuevo. *(01-12-2026 ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
-  · decide Yesid o Jurídica)*
+  · la bitácora de la Fase 1 · decide Yesid o Jurídica)*
 
 ### Mesa de conciliación
 

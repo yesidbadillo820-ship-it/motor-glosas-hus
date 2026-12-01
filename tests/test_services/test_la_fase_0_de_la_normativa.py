@@ -207,8 +207,10 @@ class TestLasNormasQueFaltaban:
 
     @pytest.mark.parametrize("clave", NUEVAS)
     def test_no_traen_articulos_inventados(self, clave):
-        """Sin artículos: los que se vayan a citar se cargan, literales, en la Fase 1."""
-        assert not N[clave].get("articulos"), clave
+        """En la Fase 0 entraron sin artículos. Los que tienen ahora los cargó la Fase 1,
+        literales y cotejados, y la ficha lo dice (test_la_fase_1_de_la_normativa.py)."""
+        if N[clave].get("articulos"):
+            assert "(Fase 1, MG-36)" in N[clave]["verificada"], clave
 
     @pytest.mark.parametrize(
         ("clave", "desde", "por"),
@@ -292,7 +294,8 @@ class TestLosTextosLiteralesCorregidos:
 
     def test_1885_tiene_su_articulo_1_y_sin_el_sic_adentro(self):
         arts = N["RESOLUCION 1885 DE 2024"]["articulos"]
-        assert list(arts) == ["1"]
+        # La resolución tiene tres artículos; el 2 y el 3 los cargó la Fase 1.
+        assert list(arts) == ["1", "2", "3"]
         assert "[sic" not in arts["1"]["texto"]
         assert "aplacarse los términos del artículo 57" in arts["1"]["texto"]
 

@@ -3746,6 +3746,54 @@ def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset) -> bool:
     return bool(con_contenido) and not any(w[:6] in prefijos for w in con_contenido)
 
 
+# ── Lo que la cita le atribuye a un artículo que el motor SÍ tiene (01-12-2026) ──
+#
+# Fase 1 del plan de normativa (MG-36). La revisión de la norma entera (arriba) no
+# mira los artículos, y la de los artículos solo conoce las doctrinas con nombre y
+# los verbos de su lista. Lo que va detrás de la cita se mira cuando le atribuye
+# algo: empieza por «QUE» o por el verbo de lo que hace una norma («…, ART. 1,
+# DISPONE QUE…», «…, ARTÍCULO 1, QUE DELIMITA…»). Se compara con la regla de la
+# norma entera, contra el texto del artículo. No se mira la cláusula que nombra
+# otra norma u otro artículo: no se sabe a cuál le toca.
+_LA_CLAUSULA_DETRAS_DEL_ARTICULO = re.compile(r"\s*,?\s*(?P<contenido>[^.;]{6,400})")
+
+
+def _lo_que_no_trae_el_articulo(texto: str, art, tipo, numero, anio, articulos: dict) -> str:
+    """Lo que la cita le atribuye al artículo sin una sola palabra de su texto, o ""."""
+    articulo = articulos.get(str(art)) or articulos.get(art) or {}
+    real = str(articulo.get("texto") or "") if isinstance(articulo, dict) else ""
+    if not real:
+        return ""
+    llave = _llave_de_la_cita(art, tipo, numero, anio)
+    palabras_reales = _normalizar(re.sub(r"https?://\S+", " ", real)).split()
+    prefijos = frozenset(w[:k] for w in palabras_reales for k in (4, 5, 6) if len(w) >= k)
+    for patron, grupos in ((PAT_ARTICULO, (1, 2, 3, 4)), (PAT_ARTICULO_DESPUES, (4, 1, 2, 3))):
+        for m in patron.finditer(texto):
+            cita = tuple(m.group(g) for g in grupos)
+            if not cita[1] or _llave_de_la_cita(*cita) != llave:
+                continue
+            detras = _LA_CLAUSULA_DETRAS_DEL_ARTICULO.match(texto, m.end())
+            if not detras:
+                continue
+            clausula = detras.group("contenido")
+            palabras = _normalizar(clausula).split()
+            # Lo que sigue a una cita entre paréntesis, o lo que empieza por «SE» y el
+            # verbo, lo dice el escrito, no el artículo: «(ART. 2 LEY 1751/2015) SE
+            # REAFIRMA QUE LA COBERTURA ES INTEGRAL» (c01 de la 549506).
+            if not palabras or clausula.lstrip().startswith(")") or palabras[0] == "se":
+                continue
+            if not (palabras[0] == "que" or _verbo_al_comienzo(palabras)):
+                continue
+            atribuido = _lo_que_se_le_atribuye(re.sub(r"^\s*QUE\s+", "", clausula, flags=re.I))
+            if _CITA_OTRA_NORMA.search(atribuido):
+                continue
+            if re.search(r"[«»\"“”]", atribuido):
+                continue  # lo que va entre comillas lo revisa la cita literal (CITA_LITERAL_FALSA)
+            if _pedazo_ajeno_a_la_norma(atribuido, prefijos):
+                return atribuido.strip()
+    return ""
+
+
 # ── Lo que la norma NO dice (28-10-2026, segunda verificación) ──
 #
 # POR QUÉ. A la Circular 030 de 2013 la IA le atribuye que «los errores formales
@@ -4511,6 +4559,40 @@ def verificar_citas(
                             "sugerencia": (
                                 "Confirme el número contra el texto oficial de la norma, o "
                                 "cargue ese artículo al corpus para que quede verificado."
+                            ),
+                        }
+                    )
+            else:
+                # 01-12-2026 (Fase 1 del plan de normativa, MG-36): el artículo SÍ está
+                # cargado. Antes de la Fase 1 casi ninguno lo estaba y toda cita salía
+                # en el aviso de arriba; al cargar el texto, ese aviso se apagaba y la
+                # paráfrasis falsa pasaba callada («RESOLUCIÓN 2284/2023, ARTÍCULO 1,
+                # QUE DELIMITA LOS CRITERIOS DE EXCLUSIÓN», papel c08 de la 549506: el
+                # art. 1 es el objeto de la resolución). Se mira lo que la cláusula
+                # le atribuye contra el texto del artículo, con la regla estrecha de la
+                # norma entera (28-10): se avisa solo si no trae ni una palabra suya.
+                # Va en BAJA, como antes: no frena el escrito ni le borra nada.
+                _ajeno = _lo_que_no_trae_el_articulo(
+                    texto, art_num, norma_tipo, norma_num, norma_anio, arts
+                )
+                if _ajeno:
+                    _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    _corto = _ajeno[:160] + ("…" if len(_ajeno) > 160 else "")
+                    issues.append(
+                        {
+                            "tipo": "ARTICULO_NO_VERIFICABLE",
+                            "severidad": "BAJA",
+                            "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                            "detalle": (
+                                f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
+                                f"tiene el texto del art. {art_num}, y lo que el escrito le "
+                                f"atribuye («{_corto}») no trae ni una palabra de ese texto. "
+                                "Puede ser una paráfrasis: compárelo con el texto oficial "
+                                "antes de radicar."
+                            ),
+                            "sugerencia": (
+                                "Cite el artículo que de verdad dice eso, o use este para lo "
+                                "que sí dice: su texto está en la biblioteca de normas."
                             ),
                         }
                     )
