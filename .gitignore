@@ -100,6 +100,10 @@ data/*
 # perdió al rehacerse la máquina. Es el resultado de 9.748 renglones reales, no
 # un dato local: tiene que viajar con el código.
 !data/lo_que_levanta_la_entidad.json
+# 01-12-2026 (F0 del plan único). La línea base de las glosas se congela una vez
+# y cada frente se mide contra ella: tiene que viajar con el código. Solo trae
+# cuentas y sumas (tools/linea_base_glosas.py), ningún dato del paciente.
+!data/linea_base/
 
 # app/data/ contiene catálogos versionados que el motor lee en runtime
 # (se hornean en la imagen Docker vía COPY app/). NO confundir con la

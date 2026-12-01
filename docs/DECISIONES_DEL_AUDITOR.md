@@ -9305,6 +9305,143 @@ inventes ni lo des por hecho».
 
     Es la regla de G-29.
 
+### 5.18 Plan único del motor de glosas (desde el 01-12-2026)
+
+El plan, copiado tal como lo escribió Yesid, está en `docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`;
+el estado de cada frente, en `PROYECTO.md`. Aquí van las reglas que salen de él, todas del
+mensaje de Yesid del 01-12-2026.
+
+- **PU-01 · Un frente por rama, uno a la vez, en el orden del plan.** «Una rama por frente:
+  opencode/<tema>, sacada de origin/motor-glosas. Nunca push --force. Nada directo a
+  motor-glosas.» «un frente por rama; no abras dos a la vez».
+  - El orden: F0 (la línea base) ese mismo día, «antes de tocar código»; después F1, F3,
+    F2, F5, F4, F6, F7, F8, F9, F10, F11 a F13 (los temas animados) y F14 (la medición de
+    cierre).
+  - Mientras se esperaban sus cinco preguntas, se trabajaba en F0, F3 y F5, «que no
+    dependen de ninguna». Las contestó el mismo día (PU-07 a PU-11).
+  - Lo de antes del plan (P-276, el Formato DGH, las 4 reglas de «Cómo va cada entidad»,
+    P-273, el GI de la PPL y las 4 glosas sin Oid) «sigue su curso aparte».
+  - *Dónde:* «Se trabaja en D:\motor-glosas\opencode. NUNCA en C:\motor-glosas\repo.»
+    Claude en la nube no ve el disco D: (`CLAUDE.md`): trabaja en su propia copia y sube
+    la rama igual.
+- **PU-02 · El PR, el cierre de cada frente y el reporte.** «Un PR por frente, en borrador
+  y grande: que se vea en pantalla al fusionar (G-42).» «Cierre de rama:
+  tools\VERIFICAR.cmd en VERDE (unos 20 minutos de consola). Para el día a día,
+  tools\PRUEBA_RAPIDA.cmd. Si el gate sale ROJO y no se pudo arreglar: se sube la rama, el
+  mensaje dice «EN ROJO — no fusionar» y la bitácora explica qué falla.» «GitHub no corre
+  las pruebas por el pago de la cuenta: la batería local es la única que cuenta. No
+  esperes checks de GitHub para fusionar y no los uses como excusa.»
+  - *Cómo se cierra un frente:* «1) La pantalla se ve y hace lo que dice la ficha. 2) La
+    prueba nueva falla con el código de antes y pasa con el arreglo. 3)
+    tools\VERIFICAR.cmd en VERDE. 4) Bitácora con lo hecho, PENDIENTE, LO QUE SIGUE y
+    CHANGELOG. 5) PR en borrador diciendo qué probaste y qué no. 6) Ningún dato de
+    paciente, clave ni cifra inventada en el commit.»
+  - *Cómo reporta Claude:* «Un mensaje por frente, corto y en mi idioma: qué se ve en
+    pantalla, qué probaste y con qué (VERDE o ROJO, con la cifra), el PR, y qué queda
+    pendiente de mí o del PC. Sin promesas de porcentaje y sin decir que algo está listo
+    si no lo viste.»
+- **PU-03 · La línea base (F0).** «La línea base es solo agregados (COUNT, SUM, AVG).»
+  «Tres reglas: solo agregados sin nombres ni cédulas ni facturas; abre la base en
+  lectura; el JSON lleva fecha de corte, rango, total y hash.» «Se comprueba contra SELECT
+  COUNT(*) y contra CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365; si no cuadran, se resuelve
+  ANTES de congelar. Se congela una vez y no se vuelve a correr.» «No prometas porcentajes
+  antes de comparar contra la línea base.»
+  - *Cómo quedó (01-12):* `tools/linea_base_glosas.py` y `tools/LINEA_BASE_GLOSAS.cmd`. La
+    guía para congelarla está en `data/linea_base/LEAME.md`.
+  - *Lo propuso Claude:*
+    - las cuentas son las del informe de «Gestión» (`app/services/informe_gestion.py`),
+      para no inventar fórmulas;
+    - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
+      deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
+    - no se congela hasta que Yesid confirme cómo cuenta cada consulta (P-283):
+      congelada, no se vuelve a correr, y una cifra mal contada se quedaría sin su
+      «antes».
+  - Las siete cifras y los tres cuadres son los del plan (PU-12 y PU-13).
+- **PU-04 · No se duplica lo que ya existe.** «No crees un módulo nuevo si ya hay un
+  servicio que hace eso. La auditoría encontró cinco servicios de pagador: la ficha los
+  usa, no crea el sexto.» «No reestructurar static/index.html (41.437 líneas): cada frente
+  agrega.»
+- **PU-05 · Lo que Claude no hace.** «Los bots de portal no los corres tú y el despliegue
+  lo hago yo con autodeploy_motor_local.cmd YA.» «No cambiar reglas de negocio ni
+  criterios legales sin decisión escrita.» «No tocar los colores que avisan ni el papel.»
+  «No encender el gate ni el cifrado en producción de un día para otro.» «No fusionar, no
+  desplegar, no correr robots de portal.» «No abrir frentes nuevos: 480 pendientes ya son
+  demasiados.»
+- **PU-06 · Los temas animados (F11 a F13).** «Lo que hay que hacer NO es un sistema nuevo
+  al lado: es extender el que existe.» El catálogo de `tools/temas_de_color.py` «se
+  importa, no se copia». Las siete reglas que ningún tema rompe, el presupuesto, los 16
+  temas con lo que mueve cada uno, la ficha de cada tema y las cinco pruebas están en el
+  punto 6 del plan. «Los disfraces de temporada siguen mandando: Navidad y Halloween se
+  ponen encima del tema animado, igual que hoy.» Van en la semana 4 (PU-08).
+
+- **PU-07 · Pregunta a: la meta del indicador 1 (antes P-277).** «Meta del indicador 1:
+  se fija cuando exista la cifra de partida. No se inventa antes. Aprobado.»
+  *(01-12-2026 · respuesta de Yesid a las cinco preguntas)*
+- **PU-08 · Pregunta b: los temas animados van en la semana 4 (antes P-278).** «Temas
+  animados: van en la semana 4, en el orden del plan (F11, F12, F13). No se adelantan a la
+  semana 1: primero el reloj y la ficha, que es donde está el dinero.» *(01-12-2026 · ídem)*
+- **PU-09 · Pregunta c: el cifrado no se enciende ahora (antes P-279).** «Cifrado (F7): no
+  se enciende ahora. CAMPOS_CIFRADOS se queda como está hasta que haya acompañamiento de
+  Sistemas y respaldo verificado, porque toca datos de pacientes en la base viva. F7 en
+  este plan cierra como frente preparado y documentado, no ejecutado; el día que Sistemas
+  acompañe, se abre su rama y se hace con Yesid mirando.» *(01-12-2026 · ídem)*
+- **PU-10 · Pregunta d: el quality gate, una semana solo en el PC (antes P-280).**
+  «Quality gate (F6): se enciende primero una semana solo en el PC, con la bandera y su
+  reversa a mano, y se miran los números antes de dejarlo fijo. Si algo se pone rojo sin
+  motivo, se apaga y se anota.» *(01-12-2026 · ídem)*
+- **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque (antes P-281).** «Los
+  480 pendientes: este plan no los toca en bloque. Cada frente cierra lo suyo y deja
+  anotado lo que encontró. No hay pasada de limpieza antes de empezar: una limpieza
+  masiva sin pruebas que la cubran es justo lo que no queremos.» *(01-12-2026 · ídem)*
+- **PU-12 · Los siete indicadores de la línea base (antes P-282).** «No hay que
+  buscarlos: están escritos en el plan, Parte V, sección 17»:
+
+  | # | Indicador | Fórmula | De dónde sale | Meta |
+  |---|---|---|---|---|
+  | 1 | Respondidas en plazo | en_plazo / (en_plazo + tarde + vencidas_sin_dictamen) | Consulta C | se fija cuando exista la cifra de partida; lo que no puede crecer es vencidas_sin_dictamen |
+  | 2 | Glosas vencidas sin dictamen | conteo absoluto | Consulta C | cero al cierre de cada mes |
+  | 3 | Ítems con evidencia citada | verificados / ítems del dictamen | F2 | ≥ 90 %, el resto en «no verificado» |
+  | 4 | Tasa de ratificación | decision_eps ratificada / respondidas | Consulta B | bajar; se compara, no se promete |
+  | 5 | Valor recuperado | recuperado / objetado | Consulta A | subir; se compara |
+  | 6 | Peso de las devoluciones | devoluciones / total | Consulta D | bajar |
+  | 7 | Causas raíz identificadas | top 3 con área responsable | F4 | tres, con nombre y área |
+
+  «Los indicadores 1 a 6 salen de la base con las cinco consultas (A a D más la de
+  casos). El 7 no sale de la base: sale del informe, y si el informe no nombra las tres
+  causas con su área, el indicador no cuenta y se reporta como «sin cifra todavía». En el
+  ensayo de F0 deben verse los seis de la base con su número; el 7 va rotulado como
+  pendiente del informe, no en cero.» Cómo cuenta cada consulta espera a P-283.
+  *(01-12-2026 · ídem)*
+- **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
+  siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
+  al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
+  vez, con --desde 2026-01-01, y se congelan CSV, JSON y .sha256 (el JSON con fecha de
+  corte, rango, total de registros y hash). No se vuelve a correr hasta la fecha de
+  comparación; si hay que medir antes, se guarda con otro nombre y se dice que es
+  medición intermedia.»
+  - *Cómo quedó (01-12):* el ensayo muestra los tres cuadres, y aparte las dos
+    comprobaciones de F0 (contra SELECT COUNT(*) y contra CONTAR_GLOSAS_POR_FAMILIA con
+    `--dias 365`). La medición intermedia es `--intermedia`: el nombre empieza por
+    `medicion_intermedia_glosas_`, lleva la hora del corte, y el JSON dice que no es la
+    línea base. *(01-12-2026 · ídem)*
+- **PU-14 · Una pregunta nueva se le manda antes de decidirla.** «Si aparece una sexta
+  pregunta que no esté en estas cinco, mándemela antes de decidirla usted solo.»
+  *(01-12-2026 · ídem)*
+- **PU-15 · Una falla que ya estaba no se toca en la rama de otro frente.** Sobre
+  `tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py`: «Es previa, no la causó
+  F0. Va en la bitácora del PR como «falla previa, reproducida sola, no relacionada», con
+  el mensaje exacto («no such table: usuarios»). No la salten, no la escondan y no la
+  arreglen dentro de esta rama: si se arregla, va en su propio frente con su propia
+  prueba.» *(01-12-2026 · ídem)*
+- **PU-16 · Después del PR de un frente se espera el despliegue.** «Cuando el PR quede en
+  borrador con la batería VERDE, no abra el siguiente frente hasta que Yesid despliegue
+  con autodeploy_motor_local.cmd YA y confirme que el motor arranca. El orden sigue siendo
+  el del plan: F1 (reloj de cinco hitos) y F3 (ficha del pagador) primero, y para F3 use
+  los cinco servicios de pagador que ya existen, sin crear un sexto.»
+  - *El reporte de F0:* «los seis indicadores con su número, el séptimo rotulado, los
+    tres cuadres, la huella del .sha256 comprobada, las 21 pruebas y la ruta exacta del
+    CSV y del JSON.» *(01-12-2026 · ídem)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -9395,6 +9532,33 @@ aquí y pasa a su frente.
   *Antes se llamaba P-260.* El mismo 26-11 otro chat tomó ese número para la mesa
   de conciliación; esta pasó al siguiente libre el 30-11-2026. Las bitácoras del
   26-11 y del 27-11 la nombran todavía P-260.
+
+- **P-283 · Cómo cuenta cada consulta de la línea base (A, B, C, D y la de casos).**
+  Yesid dio las siete cifras con su fórmula y su consulta el 01-12-2026 (PU-12), y dijo
+  que están «en el plan, Parte V, sección 17». El plan que hay en el repositorio
+  (`docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`) es el que mandó ese día: los puntos 1 a 8, sin
+  la Parte V. Allí no dice qué campos lee cada consulta ni qué son exactamente los
+  «ítems» del cuadre 2.
+  - *Lo propuso Claude,* con las cuentas que el motor ya tiene:
+    - **casos:** las glosas del rango con la consulta del informe de Gestión
+      (`app/services/informe_gestion.py`): por su fecha de llegada, sin copias ocultas ni
+      anuladas;
+    - **A:** la suma de `valor_recuperado` sobre la de `valor_objetado`;
+    - **B:** las respondidas (la regla de «contestada» del informe de Gestión), y de ellas
+      las que tienen `decision_eps` RATIFICADA;
+    - **C:** el plazo de Vencimientos (15 días hábiles desde la llegada, con festivos), el
+      día del corte. En plazo y tarde se cuentan por `radicado_en`. Las vencidas sin
+      dictamen son las que no se han respondido y cuyo plazo ya pasó. Las que no tienen
+      las fechas van aparte, sin estimar;
+    - **D:** las glosas con causal de devolución (DE16, DE44, DE50, DE56 y sus códigos),
+      la regla de la recepción (P-227);
+    - **ítems del cuadre 2 y de la cifra 3:** los conceptos de cada glosa; la glosa sin
+      conceptos cuenta como uno;
+    - **la cifra 3 antes de F2:** 0 %, porque hoy ningún ítem lleva el sello de
+      evidencia; el detalle lo dice.
+  - *Mientras tanto:* el ensayo muestra las cifras con esas cuentas, y no se congela hasta
+    que Yesid las confirme o mande el texto de la Parte V (PU-03 y PU-14). *(01-12-2026 ·
+    decide Yesid)*
 
 ### COOSALUD
 
