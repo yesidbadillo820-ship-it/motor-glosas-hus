@@ -346,17 +346,17 @@ Cada fase lleva:
 
 ## 10. Lo que decide Yesid
 
-1. **Quién valida.** Lo legal, ¿Jurídica del HUS o el abogado de SINAC? Lo clínico, ¿la
+1. **Quién valida** (P-284). Lo legal, ¿Jurídica del HUS o el abogado de SINAC? Lo clínico, ¿la
    médica auditora? Sin esa validación, los mapas de la fase 2 no se activan en el
    motor.
-2. **El orden de las familias** en la fase 2. *Lo propone Claude:* por la plata glosada
+2. **El orden de las familias** en la fase 2 (P-284). *Lo propone Claude:* por la plata glosada
    de cada familia en el motor. La tabla sale del PC con una consulta de solo lectura.
 3. **Lo que queda abierto de P-49:** la T-313 de 2007 y la sentencia 2018-00154 del
    Consejo de Estado. La Circular 030, que era la otra parte de P-49, se verificó el
    28-10-2026.
 4. **El reporte de la Circular 030** (punto 3 de lo de Medifolios) sigue esperando sus
    tres respuestas: `bitacora/2026-12-01_1203_medifolios-frente-al-motor-de-glosas.md`.
-5. **P-278, para Jurídica:** si el motor pasa a citar el número que rige hoy en lugar del
+5. **P-285, para Jurídica:** si el motor pasa a citar el número que rige hoy en lugar del
    Decreto 4747 (arts. 11, 21, 22 y 23), el Decreto 887 y la Ley 1438, art. 126.
 
 ---
@@ -375,7 +375,7 @@ Yesid: «dale, arranca la fase 0». Hecha el mismo día. El detalle está en
 - **Lo de la sección 3:**
   - la Circular 030 quedó suspendida hasta el 28-02-2027;
   - la 1732 de 2026, revocada; la 1563 de 2026, suspendida;
-  - el Decreto 4747, compilado: qué se cita en su lugar va a Jurídica (P-278);
+  - el Decreto 4747, compilado: qué se cita en su lugar va a Jurídica (P-285);
   - la Res. 1885, con su art. 1 y sin la nota de trabajo;
   - las familias IN y ME, con la Res. 2765 de 2025;
   - la T-313 de 2007 y la sentencia 2018-00154 del Consejo de Estado no se encontraron

@@ -4792,11 +4792,11 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - cada familia de glosa lleva un mapa de defensa: jurídica, administrativa y clínica;
     - se hace en seis fases. La primera, la Fase 0, verifica y corrige el catálogo y no
       gasta IA del motor.
-  - Lo que espera su palabra está en P-277.
+  - Lo que espera su palabra está en P-284.
   - *Fase 0.* Yesid, 01-12-2026: «dale, arranca la fase 0». Hecha el mismo día. El
     catálogo quedó con 177 normas, 132 verificadas, y lleva el estado de cada norma:
     suspendida, derogada, revocada o compilada. Se corrigieron los artículos que no
-    eran literales. Lo que es de Jurídica quedó en P-278.
+    eran literales. Lo que es de Jurídica quedó en P-285.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`)*
@@ -11303,7 +11303,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así. *(01-12-2026 ·
   `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
-- **P-277 · El plan de normativa (MG-36): quién valida y en qué orden.**
+- **P-284 · El plan de normativa (MG-36): quién valida y en qué orden.** Se anotó
+  primero como P-277, el 01-12-2026, pero ese número ya lo había tomado el chat del
+  plan único para su pregunta a (hoy PU-07). Pasó al siguiente libre.
   - ¿Quién valida lo legal: Jurídica del HUS o el abogado de SINAC? ¿Y lo clínico: la
     médica auditora? Sin esa validación, los mapas de defensa de la fase 2 no se activan
     en el motor.
@@ -11314,9 +11316,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, sección 10 ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` · decide
   Yesid)*
-- **P-278 · Las normas que el motor cita por un número que ya no rige.** La Fase 0
+- **P-285 · Las normas que el motor cita por un número que ya no rige.** La Fase 0
   (MG-36) lo encontró en la fuente oficial, el 01-12-2026. Cambiarlo es cambiar el
-  fundamento de muchos escritos, así que lo decide Jurídica.
+  fundamento de muchos escritos, así que lo decide Jurídica. Se anotó primero como
+  P-278, pero ese número ya era de la pregunta b del plan único (hoy PU-08).
   - **Decreto 4747 de 2007.** Quedó compilado en el Decreto 780 de 2016. Su art. 4.1.1
     dice: «quedan derogados todos los decretos de naturaleza reglamentaria relativos al
     Sector Salud y Protección Social que versan sobre las mismas materias». El motor lo

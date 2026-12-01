@@ -5062,7 +5062,7 @@ _TODAS_LAS_NORMAS = {
 #   - «derogada» o «revocada»: `vigente: False`, `derogada_desde`, `derogada_por`;
 #     `estado: "revocada"` cuando la sacó una revocatoria.
 #   - «compilada»: `estado`, `compilada_en`. Su `vigente` no cambia: qué se cita en su
-#     lugar lo decide Jurídica (P-278).
+#     lugar lo decide Jurídica (P-285).
 ESTADOS_DE_NORMA = ("vigente", "derogada", "revocada", "suspendida", "compilada", "sin_dato")
 
 

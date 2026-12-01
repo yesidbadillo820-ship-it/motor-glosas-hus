@@ -81,7 +81,7 @@ class TestElEstadoComoDato:
 
     def test_el_4747_esta_compilado_y_su_vigente_no_cambia(self):
         ficha = N["DECRETO 4747 DE 2007"]
-        # Qué se cita en su lugar lo decide Jurídica (P-278): por eso sigue en True.
+        # Qué se cita en su lugar lo decide Jurídica (P-285): por eso sigue en True.
         assert ficha["vigente"] is True
         est = estado_de_la_norma(ficha)
         assert est["estado"] == "compilada" and "4.1.1" in est["en"]
