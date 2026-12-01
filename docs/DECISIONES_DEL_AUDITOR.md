@@ -4772,6 +4772,39 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     glosa se vuelve a analizar.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
+- **MG-36 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
+  arma el motor (Caso P).** Yesid, 01-12-2026: «Haz esta tarea aquí: “Corregir la
+  respuesta a la glosa de agotamiento SOAT”». Caso: la HUS0000570942 de SEGUROS DEL
+  ESTADO S.A SOAT UVB, con la CO4601 en los 136 renglones ($ 12.654.362). La aseguradora
+  dice que ya les pagó a otras instituciones todo el valor asegurado. El papel
+  defendía con el plan de beneficios y la UPC. Le ofrecía el certificado de agotamiento,
+  que es de ella, y le pedía «el tope que considera no agotado», como si fuera una EPS
+  (el Caso 6). Traía además un párrafo de osteosíntesis del Anexo 9, y la pantalla decía
+  $ 5.000.000 objetados.
+  - *Lo propuso Claude:* si el pagador es una compañía de seguros (la regla de MG-30) cuyo
+    nombre o plan dice SOAT, y la glosa dice que la cobertura se agotó, el escrito lo arma
+    el motor sin la IA, como el del tope no agotado (Caso M):
+    - cuenta lo que afirma la aseguradora y cita el Decreto 780 de 2016;
+    - le pide la relación detallada de los pagos (institución, fecha, valor y número de
+      reclamación) y el certificado;
+    - pide el levantamiento y, si persiste la diferencia, la mesa.
+
+    Va con RE9901 y la acción REVISAR. El recuadro «LO DECIDE EL AUDITOR», que no sale en
+    el papel, dice qué mirar en el portal de la aseguradora. Dice también que, si el
+    agotamiento es cierto, lo que falta ya no lo paga ella sino quien sigue en el orden del
+    Decreto 780 (la ADRES y después la EPS). Desde el motor no se acepta nada (MG-25).
+  - La ratificada de esa aseguradora sigue por la IA (DS-13). El prompt le dice que la
+    glosa es de la aseguradora, y el párrafo que agrega el motor es el mismo del Caso P. La
+    búsqueda de soportes (MP-13) ya no le dicta a la IA que le ofrezca el certificado
+    (MG-02): a la aseguradora se le pide.
+  - Ya no pasa:
+    - «VALOR asegurado» contaba como discutir el precio;
+    - «5 MILLONES U.I.» de una penicilina se leía como $ 5.000.000 objetados;
+    - en el grupo de «Analizar todos», el código del manual SOAT de un renglón salía con
+      «cámbielo».
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_1602_la-aseguradora-del-soat-que-dice-que-agoto-la-poliza.md` ·
+  confirma Yesid)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 

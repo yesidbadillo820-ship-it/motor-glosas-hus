@@ -984,7 +984,7 @@ Yesid pidió quitarlo por la tarde.
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
-| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
+| **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad, la aseguradora del SOAT que dice que ya agotó la póliza): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
 | **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
 
 | Botón del resultado | Qué hace |

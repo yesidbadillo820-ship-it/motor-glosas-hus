@@ -756,9 +756,12 @@ _RE_ES_UN_CAMPO = re.compile(
 
 
 # Lo que dice una glosa que discute el precio. «VALOR OBJETADO» no cuenta: la
-# caja de conceptos lo escribe en todas.
+# caja de conceptos lo escribe en todas. Tampoco «VALOR ASEGURADO» (01-12-2026,
+# HUS0000570942): es el tope de la póliza SOAT que la aseguradora dice agotado, no un
+# precio, y el motor le pegó a esa glosa el párrafo de la barra de carbono del Anexo 9.
 _RE_DISCUTE_EL_PRECIO = re.compile(
-    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+OBJETADO)|\bTARIFA|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
+    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+(?:OBJETADO|ASEGURAD))|\bTARIFA"
+    r"|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
     r"|\b(?:FACTURA|FRA)\s+DE\s+COMPRA|\bCOTIZACI|\bPORCIENTO\b|\bPOR\s+CIENTO\b|\d\s*%"
     r"|\bLIQUIDA",
     re.IGNORECASE,
@@ -9096,14 +9099,31 @@ def _afirmaciones_soat_sin_respaldo(
     return limpio, borradas
 
 
-def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
+def _parrafo_cobertura_soat(
+    eps: str, con_certificado: bool, *, agotado_por_la_aseguradora: bool = False
+) -> str:
     """El párrafo de cobertura SOAT/ADRES, armado en Python.
 
     Dice lo verificable —el orden de cobertura del Decreto 780 de 2016— y, sin
     certificado, deja constancia de que se aportará y pide a la entidad precisar
     el tope que considera no agotado. NO afirma que el tope se agotó: eso solo
     lo prueba el certificado de la aseguradora, que obtiene y aporta la IPS.
+
+    Con `agotado_por_la_aseguradora` (01-12-2026, Caso P, HUS0000570942): la glosa la pone
+    la propia aseguradora del SOAT diciendo que ya agotó la póliza. A ella no se le pide el
+    tope «no agotado» ni se le ofrece su propio certificado: se le piden la relación de los
+    pagos y el certificado (`reglas_casos_fno.peticion_a_la_aseguradora_del_soat`).
     """
+    if agotado_por_la_aseguradora:
+        inicio = "EN CUANTO AL AGOTAMIENTO DE LA PÓLIZA QUE ALEGA LA ASEGURADORA: "
+        if con_certificado:
+            return inicio + (
+                "CONFORME AL DECRETO 780 DE 2016 (RÉGIMEN ECAT/SOAT), EN ACCIDENTE DE TRÁNSITO "
+                "LA PÓLIZA SOAT RESPONDE EN PRIMER LUGAR HASTA SU TOPE. CON EL CERTIFICADO DE "
+                "AGOTAMIENTO QUE OBRA ENTRE LOS SOPORTES, EL HOSPITAL VERIFICARÁ QUE LOS PAGOS "
+                "QUE CONSUMIERON EL TOPE CORRESPONDAN A ESTE MISMO ACCIDENTE Y A ESTA MISMA PÓLIZA."
+            )
+        return inicio + _rcf.peticion_a_la_aseguradora_del_soat()
     # 08-09-2026: con la EPS en «OTRA / SIN DEFINIR» salía «SE SOLICITA A
     # OTRA / SIN DEFINIR PRECISAR EL TOPE» — el marcador de la pantalla en el
     # texto radicable, como si fuera el nombre de la entidad.
@@ -9955,6 +9975,7 @@ def _neutralizar_cups_sin_respaldo(
     codigo_glosa: str = "",
     rotulados: "Optional[list[str]]" = None,
     codigo_del_renglon: "Optional[str]" = None,
+    codigos_de_la_glosa: "Optional[list[str]]" = None,
 ) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
@@ -10104,12 +10125,18 @@ def _neutralizar_cups_sin_respaldo(
         def _desc_soat(_codigo: str) -> str:
             return ""
 
+    # 01-12-2026 (HUS0000570942, SEGUROS DEL ESTADO SOAT): en el grupo de «⚡ Analizar
+    # todos» (MG-24) no hay un solo renglón, y el código SOAT de uno de sus 136 servicios
+    # (13170, la osteosíntesis de clavícula) salía con «cámbielo». Vale cualquiera de los
+    # que la entidad nombró en los renglones de su glosa (`codigos_de_la_glosa`).
+    _de_la_glosa = {_llano(c) for c in (codigos_de_la_glosa or []) if c}
+
     def _soat_del_renglon(codigo: str) -> bool:
         return (
             bool(_codigo_renglon)
             and _llano(codigo) == _llano(_codigo_renglon)
-            and bool(_desc_soat(codigo))
-        )
+            or _llano(codigo) in _de_la_glosa
+        ) and bool(_desc_soat(codigo))
 
     _por_revisar = [c for c in despojados if c not in _materiales and not _soat_del_renglon(c)]
     if despojados:
@@ -18136,6 +18163,8 @@ class GlosaService:
                 "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
                 "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
                 "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
+                # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
+                "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
                 "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
                 "INFORMATIVA_CERO": "",
                 # 29-09-2026: el texto del 17-09 pide el levantamiento total.
@@ -18998,7 +19027,16 @@ class GlosaService:
                 _ubicacion = _ubic.ubicar_para_la_pantalla(
                     texto_ia, codigo_det, _radicados, _cups_del_texto
                 )
-                if _ubicacion:
+                # 01-12-2026 (Caso P): a la aseguradora del SOAT que dice que agotó la
+                # póliza no se le ofrece su propio certificado: se le pide (el párrafo de
+                # `_parrafo_cobertura_soat`).
+                if _ubicacion and _rcf.la_aseguradora_del_soat_dice_que_lo_agoto(
+                    texto_base, str(getattr(data, "eps", "") or "")
+                ):
+                    _ubicacion = _ubic.sin_ofrecer(
+                        _ubicacion, "EL CERTIFICADO DE AGOTAMIENTO DEL SOAT"
+                    )
+                if _ubicacion and _ubicacion.get("citas"):
                     system_prompt = (
                         system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
                     )
@@ -22073,6 +22111,10 @@ class GlosaService:
             try:
                 if arg_ia and _es_glosa_cobertura_soat(texto_base):
                     _con_cert = _hay_certificado_agotamiento(contexto_pdf or "")
+                    # 01-12-2026 (Caso P): la glosa la pone la propia aseguradora del SOAT.
+                    _la_aseguradora_lo_agoto = _rcf.la_aseguradora_del_soat_dice_que_lo_agoto(
+                        texto_base, str(getattr(data, "eps", "") or "")
+                    )
                     arg_ia, _soat_borradas = _afirmaciones_soat_sin_respaldo(arg_ia, _con_cert)
                     if _soat_borradas:
                         _correcciones_previas.append(
@@ -22085,11 +22127,17 @@ class GlosaService:
                             arg_ia.rstrip()
                             + " "
                             + _parrafo_cobertura_soat(
-                                str(getattr(data, "eps", "") or ""), _con_cert
+                                str(getattr(data, "eps", "") or ""),
+                                _con_cert,
+                                agotado_por_la_aseguradora=_la_aseguradora_lo_agoto,
                             )
                         )
                         _correcciones_previas.append(
-                            "Agregué el párrafo del orden de cobertura SOAT → ADRES → EPS "
+                            "La glosa la pone la propia aseguradora del SOAT, que dice que ya "
+                            "agotó la póliza. Agregué el párrafo del Decreto 780 de 2016 que le "
+                            "pide la relación de los pagos y el certificado, armado por el motor."
+                            if _la_aseguradora_lo_agoto
+                            else "Agregué el párrafo del orden de cobertura SOAT → ADRES → EPS "
                             "(Decreto 780 de 2016), armado por el motor. "
                             + (
                                 "El certificado de agotamiento sí está entre los soportes."
@@ -23507,12 +23555,18 @@ class GlosaService:
                 _codigo_del_renglon = (
                     _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
                 )[0]
+                # Los servicios del grupo de «⚡ Analizar todos» (MG-24), si los hay.
+                from app.services.factura_de_compra import renglones_del_grupo
+
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
                     _codigos_rotulados,
                     codigo_del_renglon=_codigo_del_renglon,
+                    codigos_de_la_glosa=[
+                        r["codigo"] for r in renglones_del_grupo(texto_base or "")
+                    ],
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado
@@ -26403,8 +26457,13 @@ class GlosaService:
         # MEDIA→Groq en vez de COMPLEJA→Claude. El número expandido se
         # devuelve en formato colombiano (puntos de miles) para que
         # cualquier parse_valor_cop downstream lo lea bien.
+        # 01-12-2026 (HUS0000570942, SEGUROS DEL ESTADO): «PENICILINA G SODICA AMP X 5
+        # MILLONES U.I.», en la lista de los renglones de la glosa, salía como $ 5.000.000 y
+        # le ganaba al «Valor objetado: $ 12.654.362». Las unidades internacionales de un
+        # medicamento no son plata.
         m_mult = re.search(
-            r"\$?\s*([\d][\d\.,]*)\s*(mil(?:es)?\s+(?:de\s+)?millones|millones|mill[oó]n|mil)\b",
+            r"\$?\s*([\d][\d\.,]*)\s*(mil(?:es)?\s+(?:de\s+)?millones|millones|mill[oó]n|mil)\b"
+            r"(?!\s*(?:de\s+)?(?:u\.?\s?i\b|unidades\b))",
             t,
             re.IGNORECASE,
         )
