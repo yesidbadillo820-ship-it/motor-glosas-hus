@@ -4762,6 +4762,29 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     glosa se vuelve a analizar.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
+- **MG-36 · Que el motor domine la normativa del sector: el plan está en
+  `docs/PLAN_NORMATIVA_DEL_MOTOR.md`.** Yesid, 01-12-2026, con un inventario de 76
+  normas (las estructurales y las de 2024 a 2026) y 40 temas: «QUIERO QUE HAGAS UN PLAN
+  COMPLETO Y QUE EL MOTOR DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA SEPA COMO FUNCIONA
+  COMO CONTRADECILA JURIDICAMENTE Y ARGUMENTATIVAMENTE TENGA UN BUEN ENFOQUE TANTO CLINICO
+  COMO ADMINISTRATIVO».
+  - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* nada de la lista entra
+    a un escrito sin verificarlo antes en una fuente oficial. La lista trae marcas de
+    fuentes de un buscador con IA («Gestor Normativo+1», «minsalud.gov.co+2»): es un
+    punto de partida, no una fuente.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - las normas van en tres niveles: A para responder glosas, B de apoyo y C de
+      contexto, que no se cita en una glosa;
+    - cada norma del A y del B lleva una ficha con su estado (vigente, derogada,
+      suspendida, revocada o compilada en otra), sus artículos literales con la fuente,
+      para qué glosa sirve, cómo la usa la entidad, cómo se contradice, qué prueba hace
+      falta y quién la validó;
+    - cada familia de glosa lleva un mapa de defensa: jurídica, administrativa y clínica;
+    - se hace en seis fases. La primera, la Fase 0, verifica y corrige el catálogo y no
+      gasta IA del motor.
+  - Lo que espera su palabra está en P-277.
+  *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
+  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -11097,6 +11120,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así. *(01-12-2026 ·
   `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
+- **P-277 · El plan de normativa (MG-36): quién valida y en qué orden.**
+  - ¿Quién valida lo legal: Jurídica del HUS o el abogado de SINAC? ¿Y lo clínico: la
+    médica auditora? Sin esa validación, los mapas de defensa de la fase 2 no se activan
+    en el motor.
+  - ¿En qué orden van las familias de glosa en la fase 2? *Lo propone Claude:* por la
+    plata glosada de cada familia, que sale del PC con una consulta de solo lectura.
+
+  *Mientras tanto:* el motor sigue con el catálogo de hoy. *(01-12-2026 ·
+  `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, sección 10 ·
+  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` · decide
+  Yesid)*
 
 ### Mesa de conciliación
 
