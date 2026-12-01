@@ -116,6 +116,14 @@ def test_salud_total_trae_el_robot_que_sube_y_el_ensayo():
     assert "det.pantallazo_png" in BANDEJA
 
 
+def test_la_ventana_dice_si_salud_total_corto_y_el_motor_volvio_a_intentar():
+    """Piloto del 01-12-2026: el servidor de Salud Total cortó la conexión de los datos
+    2 de 4 veces. El motor vuelve a intentar y la ventana lo dice."""
+    assert "el motor vuelve a intentar, como FileZilla." in BANDEJA
+    assert "((d.constancia || {}).cortes || []).length" in BANDEJA
+    assert "' Subió al intento ' + d.constancia.intentos" in BANDEJA
+
+
 def test_la_evidencia_del_gi_acepta_el_txt_de_salud_total():
     """El RTAGLOSA es un .txt: la carpeta del GI lo recibe (antes Yesid lo metió en un
     Word, y el PDF del GI salió con 0 hojas)."""

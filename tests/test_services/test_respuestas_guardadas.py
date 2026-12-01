@@ -98,6 +98,19 @@ class TestLaRuta:
             respuestas[0]
         )
 
+    def test_quien_no_es_auditor_no_entra(self, cliente, factura):  # noqa: F811
+        """El mismo permiso de «/analizar/copiar-al-grupo», el otro paso del lote
+        (test_matriz_permisos: ninguna ruta POST queda sin decisión)."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+        from app.models.db import UsuarioRecord
+
+        app.dependency_overrides[get_usuario_actual] = lambda: UsuarioRecord(
+            id=8, email="consulta@prueba.local", nombre="C", rol="VIEWER"
+        )
+        r = cliente.post("/glosas/respuestas-guardadas", json={"conceptos": _ids(factura)})
+        assert r.status_code == 403
+
     def test_sin_conceptos_es_un_error_que_se_entiende(self, cliente):
         assert (
             cliente.post("/glosas/respuestas-guardadas", json={"conceptos": []}).status_code == 422
