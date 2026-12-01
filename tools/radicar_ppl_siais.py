@@ -392,7 +392,7 @@ def _como_esta_siais(browser: Any, factura: str) -> tuple[Any, str]:
                 continue
             escogida = factura_escogida(pg)
         except Exception:  # noqa: BLE001
-            continue  # la pestaña está cargando: se mira en la vuelta siguiente
+            continue  # adorno: la pestaña está cargando; se mira en la vuelta siguiente
         if escogida == factura_corta(factura):
             return pg, ""
         return None, (
