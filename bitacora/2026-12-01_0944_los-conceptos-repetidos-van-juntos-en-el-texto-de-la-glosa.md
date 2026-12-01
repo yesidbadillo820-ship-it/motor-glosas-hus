@@ -80,7 +80,7 @@ motor no escribía nada; antes, al menos, tenía 30.000 letras de texto. Tambié
 pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no corriera
 `--aplicar`, y no se aplicó nada.
 
-**El arreglo (otro PR).**
+**El arreglo (PR #1350, fusionado el 01-12).**
 
 - Si la glosa no cabe entera, los bloques que juntan muchos renglones llevan los primeros
   40 servicios y una línea «… y N renglones más con esta misma glosa, por $X». Ese bloque
@@ -94,15 +94,18 @@ pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no cor
   - que el primer bloque que no cabe va cortado y no vacío.
 
   Las dos primeras fallaban con el código fusionado, y se vio.
+- Antes de fusionar: el semáforo completo (`bash scripts/verificar.sh`) en VERDE, con
+  34.793 pruebas, y los 8 chequeos de GitHub en verde.
 
 #### PENDIENTE
 
-- Fusionar el PR del arreglo y actualizar el motor del PC. Después, en PowerShell, desde
-  `C:\motor-glosas\repo`, en sesión normal y sin administrador:
-  1. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, otra vez solo
+- Actualizar el motor del PC: el arreglo ya está fusionado (#1350). En PowerShell, desde
+  `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin bots corriendo:
+  1. `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`;
+  2. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, otra vez solo
      lectura, para ver cómo quedan la GL-9455 y las demás;
-  2. el piloto con `--glosa 9455 --aplicar`, y mirar su texto en el motor;
-  3. `--aplicar` con las demás.
+  3. el piloto con `--glosa 9455 --aplicar`, y mirar su texto en el motor;
+  4. `--aplicar` con las demás.
 - Volver a analizar las que se rehagan, empezando por las de Mundial. Cada una es una
   llamada a la IA.
 
@@ -116,7 +119,7 @@ pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no cor
 
 - `app/services/recepcion_service.py`: `componer_texto_desde_conceptos` junta los
   renglones con la misma glosa (`_grupos_de_la_misma_glosa`, `_llave_del_bloque`,
-  `_bloque_del_texto`) y corta entre bloques. Con el arreglo: `_con_el_tope` y
+  `_bloque_del_texto`) y corta entre bloques. Con el arreglo (#1350): `_con_el_tope` y
   `_SERVICIOS_POR_BLOQUE_SI_NO_CABE`.
 - `app/services/respuesta_del_concepto.py`: `observacion_sin_el_valor_del_renglon`.
 - `app/utils/parsers_glosa.py`: `RENGLONES_CON_LA_MISMA_GLOSA`, `renglones_del_bloque`,
