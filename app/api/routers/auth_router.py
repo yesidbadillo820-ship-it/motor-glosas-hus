@@ -8,7 +8,13 @@ from app.core.rate_limit import get_client_ip
 from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import UsuarioRecord
-from app.models.schemas import TokenResponse, CambiarPasswordRequest
+from app.models.schemas import (
+    CambiarPasswordRequest,
+    PedidoDeClaveNueva,
+    RespuestaPedidoDeClave,
+    TokenResponse,
+)
+from app.services import clave_olvidada
 from app.auth import authenticate_user, create_access_token, get_password_hash, verify_password
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
@@ -135,11 +141,34 @@ async def cambiar_password(
     current_user.password_hash = get_password_hash(payload.password_nueva)
     current_user.must_change_password = 0
     current_user.password_changed_at = _dt.utcnow()
+    # Si había pedido una clave nueva desde la entrada (PN-96), ya no hace falta.
+    clave_olvidada.atendido(current_user)
     db.commit()
     return {
         "ok": True,
         "mensaje": "Contraseña actualizada correctamente",
     }
+
+
+@router.post("/auth/olvide-mi-clave", response_model=RespuestaPedidoDeClave)
+@limiter.limit("5/minute")
+async def olvide_mi_clave(
+    request: Request,
+    payload: PedidoDeClaveNueva,
+    db: Session = Depends(get_db),
+):
+    """«¿Olvidó su clave?» de la entrada (01-12-2026, PN-96).
+
+    No pide sesión: es para quien no puede entrar. Solo anota el pedido de una
+    cuenta activa para que administración le ponga una clave con «Clave»;
+    contesta lo mismo exista o no el correo, y tiene límite de intentos. La
+    lógica está en app/services/clave_olvidada.py.
+    """
+    anotado = clave_olvidada.pedir_clave_nueva(db, payload.correo, get_client_ip(request))
+    logger.info(
+        f"[CLAVE-OLVIDADA] pedido desde la entrada | anotado={anotado} | ip={get_client_ip(request)}"
+    )
+    return {"mensaje": clave_olvidada.RESPUESTA}
 
 
 @router.post("/auth/logout")

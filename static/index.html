@@ -1138,6 +1138,8 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .cu-estado{display:inline-block;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700}
 .cu-estado.activa{background:var(--sds-success-bg,#ecfdf5);color:var(--sds-success,#047857)}
 .cu-estado.inactiva{background:var(--bg-subtle);color:var(--text3)}
+/* 01-12-2026 (PN-96): la cuenta pidió una clave nueva con «¿Olvidó su clave?». */
+.cu-pide-clave{display:inline-block;margin-left:.35rem;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700;background:var(--sds-warning-bg,#fffbeb);color:var(--sds-warning,#b45309)}
 .cu-fila-inactiva td{color:var(--text3)}
 .cu-debe{display:block;font-size:.68rem;color:#b45309;margin-top:.15rem}
 .cu-velo{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1.2rem}
@@ -35631,11 +35633,17 @@ function cuentaFila(u, miRol, miCorreo){
       + escHtml((u.rustdesk_etiqueta || 'Equipo') + ' · número ' + u.rustdesk_id)
       + '" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
   }
+  // 01-12-2026 (PN-96): pidió una clave nueva desde la entrada. Se quita sola
+  // cuando administración le pone una con «Clave» o la persona la cambia.
+  var pide = (activa && u.clave_pedida_en)
+    ? ' <span class="cu-pide-clave" title="La pidió con «¿Olvidó su clave?» de la entrada. Póngale una con «Clave»: al entrar, la página le pide cambiarla.">Pidió clave nueva · '
+      + escHtml(fmtFecha(u.clave_pedida_en)) + '</span>'
+    : '';
   return '<tr class="' + (activa ? '' : 'cu-fila-inactiva') + '">'
     + '<td>' + escHtml(u.nombre || '—') + '</td>'
     + '<td>' + escHtml(u.email || '—') + '</td>'
     + '<td><span class="rol-badge ' + (ROL_COLORS[u.rol] || 'rol-viewer') + '">' + escHtml(nombreDelRol(u.rol)) + '</span></td>'
-    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span></td>'
+    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span>' + pide + '</td>'
     + '<td style="white-space:nowrap">' + remoto + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
 }
 
@@ -35648,7 +35656,10 @@ function cuentasPintar(){
   var casilla = document.getElementById('cu-inactivas-texto');
   if(casilla) casilla.textContent = 'Ver también las inactivas (' + inactivas + ')';
   var cuantas = document.getElementById('cu-cuantas');
-  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas';
+  // PN-96: cuántas cuentas activas pidieron una clave nueva desde la entrada.
+  var piden = CUENTAS.filter(function(u){ return Number(u.activo) === 1 && u.clave_pedida_en; }).length;
+  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas'
+    + (piden ? ' · ' + piden + (piden === 1 ? ' pidió clave nueva' : ' pidieron clave nueva') : '');
   var ver = cuentasFiltradas(CUENTAS, texto, conInactivas);
   if(!ver.length){
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:1.2rem">'
@@ -35950,6 +35961,8 @@ function cambiarPass(id){
       var r = await _cuentaPedir('/usuarios/'+id+'/password', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({nueva_password: clave})});
       if(!r.ok) return r.falla;
       toast('Clave cambiada', (u.nombre || u.email) + ' tendrá que poner una propia al entrar.', 'success');
+      // PN-96: si la había pedido desde la entrada, el pedido quedó atendido.
+      if(u.clave_pedida_en){ u.clave_pedida_en = null; cuentasPintar(); }
     });
 }
 

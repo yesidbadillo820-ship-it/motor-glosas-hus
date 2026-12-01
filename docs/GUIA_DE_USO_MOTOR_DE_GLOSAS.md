@@ -1867,6 +1867,7 @@ hoy con esa entidad sale escrito. Detalle en `docs/ENVIO_DEL_CORREO_DESDE_EL_BUZ
 | **Mandar las calificadas LISTO al libro** | Coordinación, administración y, desde el 20-11-2026, el gestor con sus facturas. Solo si la entidad tiene robot o portal con persona. |
 | **Enviar una prueba al buzón** (en la caja del correo) | El correo de todas las facturas, con «[PRUEBA]», solo a glosasydevoluciones@. No radica nada. |
 | **Enviar a FAMISANAR (N facturas)** | Un solo correo a la entidad con un PDF por factura. Cada factura queda radicada con el GI y se arma la carpeta del GI. Solo con `GLOSAS_CORREO_MODO=real`. |
+| **Ya las radiqué: marcarlas con un GI** | Desde el 01-12-2026. Para lo que usted ya radicó por fuera del motor: en el portal sin robot, en físico o con un correo que mandó usted. Escoja las facturas (hasta 30 por vez), escriba el GI y la fecha, suba la evidencia (el pantallazo del portal o del correo, el recibido) y confirme. Cada una queda radicada con el GI, como «Marcar radicada», y se baja la carpeta del GI con el PDF de cada factura y la evidencia. **No envía nada.** Si una no pasa los frenos (NO LISTO, ya radicada, de otra entidad o sin respuesta), no se marca ninguna y la ventana dice cuál y por qué. |
 
 El canal sale de la ficha de entidades de la Suite Cartera y de la matriz de portales
 del libro. Desde el 17-11-2026 la ficha se busca por el **NIT del pagador** que trae

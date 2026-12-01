@@ -8105,6 +8105,26 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(01-12-2026 · chat de ese día · `static/v2/v2-ingreso-fotos.js` ·
   `static/fotos-ingreso/` · `tests/test_frontend/test_las_fotos_de_la_entrada.py` ·
   `bitacora/2026-12-01_1203_las-fotos-de-navidad-en-la-entrada-del-motor.md`)*
+- **PN-96 · «¿Olvidó su clave?» en la entrada.** Yesid, el 01-12-2026, sobre la lista de lo
+  que se le podía copiar a Medifolios, cuyo punto 2 era «¿Olvidó su clave?» en la
+  entrada: «sigue con el 2».
+  - → *Sin preguntar:* la entrada tiene el enlace «¿Olvidó su clave?».
+  - *Lo propuso Claude, por lo que ya está en este registro (falta que lo confirme):*
+    - no se manda un enlace por correo, como en Medifolios, porque las claves las pone
+      administración con «Clave» (PN-33) y el buzón del hospital es, por ahora, solo
+      para la respuesta de la glosa (PN-85). La persona escribe su correo; administración
+      ve el pedido con una cifra roja en «Configuración» y la marca «Pidió clave nueva»
+      en Usuarios; le pone una clave, y al entrar la página le pide cambiarla;
+    - el motor contesta lo mismo exista o no el correo; solo cuentan las cuentas
+      activas; el mismo pedido no se repite antes de 30 minutos; la ruta admite 5
+      intentos por minuto; y cada pedido queda en «Auditoría» con la IP;
+    - la marca se quita al poner la clave, o si la persona la cambia ella misma.
+  - Si Yesid quiere el enlace por correo, usaría el buzón del hospital: hace falta que lo
+    diga.
+
+  *(01-12-2026 · chat de ese día · `app/services/clave_olvidada.py` ·
+  `tests/test_api/test_olvide_mi_clave.py` ·
+  `bitacora/2026-12-01_1315_olvido-su-clave-en-la-entrada-del-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
