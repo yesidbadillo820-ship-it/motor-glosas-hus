@@ -485,18 +485,46 @@ def _cancelar_la_ventana(page: Any) -> None:
         pass  # adorno: lo comprueba el renglón siguiente
 
 
+#: El botón del libro (📖), el primero de los de arriba a la derecha de la tabla. SIAIS
+#: lo habilita cuando hay un renglón seleccionado y con él abre «Responder glosa»: el
+#: clic en el renglón solo lo selecciona (01-12-2026, el piloto paró ahí).
+BOTON_RESPONDER = "a.buttons-prestador-create[aria-controls='tableIndexRespuesta']"
+
+
+def abrir_la_ventana(page: Any, indice: int) -> None:
+    """Selecciona el renglón y abre «Responder glosa» con el botón del libro."""
+    renglon = page.locator("#tableIndexRespuesta tbody tr").nth(indice)
+    # El clic alterna la selección: si ya estaba seleccionado, no se vuelve a tocar.
+    if "selected" not in (renglon.get_attribute("class") or ""):
+        renglon.click()
+    fin = time.time() + 15
+    while "selected" not in (renglon.get_attribute("class") or ""):
+        if time.time() > fin:
+            raise SinSiais("El renglón no quedó seleccionado en la tabla de SIAIS.")
+        time.sleep(0.3)
+    boton = page.locator(BOTON_RESPONDER)
+    if not boton.count():
+        raise SinSiais("No encontré el botón del libro (📖) arriba de la tabla de SIAIS.")
+    fin = time.time() + 15
+    while "disabled" in (boton.first.get_attribute("class") or ""):
+        if time.time() > fin:
+            raise SinSiais("El botón del libro (📖) de SIAIS no se habilitó.")
+        time.sleep(0.3)
+    boton.first.click()
+    try:
+        page.locator("#modalGeneral #botonInsert").wait_for(state="visible", timeout=45000)
+    except Exception as e:  # noqa: BLE001
+        raise SinSiais("No se abrió «Responder glosa» con el botón del libro (📖).") from e
+
+
 def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> str:
     """Contesta un renglón. Devuelve lo que dijo SIAIS. `SinSiais` si algo no cuadra
     antes de «Responder» (la ventana se cancela) o si SIAIS no lo recibe."""
     r = paso.respuesta
     assert r is not None
     avisos.clear()  # lo de un renglón anterior no frena este
-    page.locator("#tableIndexRespuesta tbody tr").nth(paso.fila.indice).click()
+    abrir_la_ventana(page, paso.fila.indice)
     ventana = page.locator("#modalGeneral")
-    try:
-        page.locator("#modalGeneral #botonInsert").wait_for(state="visible", timeout=45000)
-    except Exception as e:  # noqa: BLE001
-        raise SinSiais("No se abrió «Responder glosa» al hacer clic en el renglón.") from e
 
     if avisos:
         _cancelar_la_ventana(page)

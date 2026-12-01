@@ -71,6 +71,20 @@ lo que se pegó en el motor. No tocó nada en SIAIS.
   cuyo texto dice «INICIO EL 29/11/2026». Se le avisó a Yesid antes del piloto: decide
   él si va así o lo corrige primero con la médica.
 
+**El piloto (01-12, 8:31 a. m.).** Yesid corrió `--aplicar --max-renglones 1`. El
+robot armó el PDF de la factura (`HUS0000577048.pdf`) y fue al CL0101 de $1.315.200,
+pero paró antes de llenar nada: «No se abrió "Responder glosa" al hacer clic en el
+renglón». **No se envió nada a SIAIS.**
+- La causa está en la página que mandó Yesid: en SIAIS el clic en el renglón solo lo
+  selecciona, y «Responder glosa» se abre con el botón del libro (📖), el primero de
+  los cuatro de arriba de la tabla (`buttons-prestador-create`), que se habilita
+  cuando hay un renglón seleccionado.
+- Ahora el robot selecciona el renglón (sin tocarlo si ya estaba seleccionado,
+  porque el clic alterna la selección), espera a que el libro se habilite y lo usa.
+- Con este arreglo también entraron dos rojos de la revisión del 01-12: el `except`
+  de la pestaña que carga sin su nota `# adorno`, y la prueba del tablero de las
+  fechas al revés, que fallaba todos los días 1 del mes (ese día pide hasta mañana).
+
 #### PENDIENTE
 - **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
   orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que

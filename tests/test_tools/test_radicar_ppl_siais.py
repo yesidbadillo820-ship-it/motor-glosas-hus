@@ -328,3 +328,16 @@ class TestEsperarASiais:
             robot.pagina_de_siais(_chrome(pg), "HUS0000577048", 5, dormir=dormir, reloj=reloj) is pg
         )
         assert reloj.t == 30
+
+
+def test_la_ventana_se_abre_con_el_boton_del_libro_y_no_con_el_renglon():
+    """01-12-2026: el piloto paró con «No se abrió "Responder glosa"». En SIAIS el clic en
+    el renglón solo lo selecciona; la ventana la abre el botón del libro (📖), que la
+    página trae como `buttons-prestador-create` sobre la tabla."""
+    fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
+    assert robot.BOTON_RESPONDER == (
+        "a.buttons-prestador-create[aria-controls='tableIndexRespuesta']"
+    )
+    abrir = fuente[fuente.index("def abrir_la_ventana") : fuente.index("def contestar")]
+    assert '"selected" not in' in abrir and "boton.first.click()" in abrir
+    assert "abrir_la_ventana(page, paso.fila.indice)" in fuente
