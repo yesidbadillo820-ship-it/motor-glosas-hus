@@ -1270,6 +1270,22 @@ def parrafos_del_escrito(html: Optional[str]) -> list[str]:
     return salida[:400]
 
 
+def escrito_de_la_ficha(db: Session, g: GlosaRecord) -> tuple[str, Optional[str]]:
+    """El escrito que muestra la ficha de la Bandeja, y de dónde salió (None si es el
+    de la propia glosa). «Analizar» lo usa al abrir la glosa: antes pintaba el letrero
+    de «requiere soportes» de la glosa del libro aunque sus conceptos ya estuvieran
+    contestados (Yesid, 01-12-2026, HUS0000577048: «SI YO YA LA TENGO CONTESTADA
+    PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL CONTENIDO QUE YA TRAE DESDE
+    BANDEJA DE GLOSAS»)."""
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    return _escrito_guardado(db, g, conceptos)
+
+
 def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str, Optional[str]]:
     """El escrito guardado de la glosa y de dónde salió: el de la glosa; si
     está vacío, el de sus conceptos; si tampoco, la última versión guardada

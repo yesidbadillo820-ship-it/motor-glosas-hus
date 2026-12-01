@@ -3940,6 +3940,9 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.services.bandeja_glosas import escrito_de_la_ficha
+
+    escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3957,6 +3960,9 @@ def obtener_glosa(
         else None,
         "dictamen_stale": bool(aviso_stale),
         "dictamen_stale_motivo": aviso_stale,
+        # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
+        "escrito_guardado": escrito if fuente_del_escrito else None,
+        "escrito_fuente": fuente_del_escrito,
         "dias_restantes": glosa.dias_restantes,
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,
