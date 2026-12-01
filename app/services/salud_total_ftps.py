@@ -27,6 +27,16 @@ Lo que hace `subir_y_radicar`, desde la ventana de «Marcar radicada»:
 
 El ensayo (`ensayo=True`, «🔌 Probar la conexión») entra, abre la carpeta y la lee,
 pero no sube nada ni toca la base: sirve para probar la clave antes del piloto.
+
+El piloto (01-12-2026, con la orden de Yesid) mostró cómo es el servidor de verdad:
+Microsoft FTP Service con TLS 1.2, que a veces cierra la conexión de los datos cuando el
+robot la va a cifrar («425 Cannot open data connection»; pasó 2 de 4 veces). Por eso:
+- si la corta antes de recibir nada, el robot vuelve a intentar en una conexión nueva,
+  como FileZilla (`INTENTOS`); si alcanzó a mandar algo, no lo repite;
+- la comprobación (SIZE, MDTM y el listado) va en otra conexión: en la que tuvo el corte,
+  la respuesta de la falla le llega a la orden siguiente y todo queda corrido (a las 08:58
+  el «550» que salió en el listado era la respuesta a MDTM);
+- si el listado se corta, se vuelve a pedir una vez en otra conexión.
 """
 
 from __future__ import annotations
@@ -38,6 +48,8 @@ import io
 import os
 import re
 import ssl
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Optional
@@ -56,6 +68,12 @@ SEGUNDOS = 40
 RENGLONES_DEL_LISTADO = 40
 
 ACCION = "SUBIR_A_SALUD_TOTAL"
+
+#: Cuántas veces se intenta subir el archivo si Salud Total corta la conexión de los
+#: datos antes de recibir nada (01-12-2026: la cortó 2 de 4 veces).
+INTENTOS = 3
+#: Segundos entre un intento y otro.
+PAUSA = 3.0
 
 # Las variables del usuario de Windows del PC, como FOMAG_USER y FOMAG_PASSWORD.
 V_HOST = "SALUDTOTAL_FTP_HOST"
@@ -323,11 +341,26 @@ class Constancia:
     respuesta_servidor: str = ""
     listado: list[str] = field(default_factory=list)
     listado_fallo: str = ""
+    #: Cuántas veces se intentó subir (0 en el ensayo).
+    intentos: int = 0
+    #: Lo que dijo cada intento que el servidor cortó antes de recibir el archivo.
+    cortes: list[str] = field(default_factory=list)
 
     @property
     def quedo(self) -> bool:
         """Quedó en el servidor: no es el ensayo y el servidor dice el mismo tamaño."""
         return (not self.ensayo) and self.bytes_servidor == self.bytes_archivo
+
+    @property
+    def todo_fueron_cortes(self) -> bool:
+        """Salud Total cortó todos los intentos antes de recibir nada: no se subió (a lo
+        sumo quedó el archivo vacío que crean algunos servidores con el STOR)."""
+        return (
+            not self.ensayo
+            and self.bytes_servidor in (None, 0)
+            and self.intentos > 0
+            and len(self.cortes) == self.intentos
+        )
 
     def para_la_ventana(self) -> dict:
         return {
@@ -342,6 +375,8 @@ class Constancia:
             "respuesta_servidor": self.respuesta_servidor,
             "listado": list(self.listado),
             "listado_fallo": self.listado_fallo,
+            "intentos": self.intentos,
+            "cortes": list(self.cortes),
         }
 
 
@@ -382,18 +417,99 @@ def _hora(ftp: Any, nombre: str) -> str:
     return utc.astimezone(TZ_BOGOTA).strftime("%d/%m/%Y %H:%M:%S") + " (hora de Colombia)"
 
 
-def _leer_la_carpeta(ftp: Any, constancia: Constancia) -> None:
+def _leer_la_carpeta(ftp: Any, constancia: Constancia) -> Optional[BaseException]:
     """El listado de la carpeta para el pantallazo. Si el servidor no deja leerlo, se
-    anota por qué: la prueba de que quedó es SIZE, no el listado."""
+    anota por qué: la prueba de que quedó es SIZE, no el listado. Devuelve el error, si
+    lo hubo, para volver a pedirlo en otra conexión cuando fue un corte."""
     renglones: list[str] = []
+    falla: Optional[BaseException] = None
     try:
         ftp.retrlines("LIST", renglones.append)
     except (ftplib.Error, OSError, EOFError) as e:
         constancia.listado_fallo = f"{type(e).__name__}: {e}"[:300]
+        falla = e
     del_archivo = [r for r in renglones if constancia.nombre in r]
     otros = [r for r in renglones if constancia.nombre not in r]
     cabe = max(0, RENGLONES_DEL_LISTADO - len(del_archivo))
     constancia.listado = otros[-cabe:] + del_archivo if cabe else del_archivo
+    return falla
+
+
+def _es_un_corte(e: BaseException) -> bool:
+    """El servidor cortó la conexión, o dijo que no la pudo abrir (un 4xx, como el «425
+    Cannot open data connection»): eso se puede repetir. Un 5xx es un no definitivo
+    (permisos, carpeta, el archivo) y no se repite."""
+    return isinstance(e, (OSError, EOFError, ftplib.error_temp))
+
+
+def _cerrar(ftp: Any) -> None:
+    try:
+        ftp.quit()
+    except Exception:  # noqa: BLE001 — adorno: la sesión ya terminó su trabajo
+        try:
+            ftp.close()
+        except Exception:  # noqa: BLE001 — adorno: la conexión ya se perdió; no hay más que cerrar
+            pass
+
+
+@contextmanager
+def _sesion(c: Conexion, entrar: Callable[[Conexion], Any]):
+    """Una conexión con la carpeta ya abierta, que se cierra al salir. Si no se puede
+    entrar, se dice como lo entiende el auditor: la clave, el certificado, la red o la
+    carpeta."""
+    try:
+        ftp = entrar(c)
+    except NoSeSubio:
+        raise
+    except ftplib.error_perm as e:
+        raise NoSeSubio(
+            f"El servidor de Salud Total ({c.host}) no aceptó el usuario o la clave que "
+            f"están guardados en el PC (contestó «{_sin_clave(e, c)}»). Revise que con esos "
+            "mismos datos entre FileZilla; si cambió la clave, vuelva a guardarla.",
+            "CLAVE",
+            502,
+        ) from e
+    except ssl.SSLCertVerificationError as e:
+        raise NoSeSubio(
+            f"Windows no reconoce el certificado de {c.host} "
+            f"({getattr(e, 'verify_message', '') or e}). Si FileZilla le mostró "
+            f"«Certificado desconocido», copie de ahí la huella SHA-256 y guárdela en "
+            f"{V_HUELLA}.",
+            "CERTIFICADO",
+            502,
+        ) from e
+    except (OSError, EOFError, ftplib.Error) as e:
+        raise NoSeSubio(
+            f"No se pudo entrar al servidor de Salud Total ({c.servidor}): "
+            f"{type(e).__name__}: {_sin_clave(e, c)}. Revise que FileZilla sí entre desde "
+            "este PC; si entra, avise con la hora.",
+            "SIN_CONEXION",
+            502,
+        ) from e
+    try:
+        try:
+            ftp.cwd(c.carpeta)
+        except (ftplib.Error, OSError, EOFError) as e:
+            raise NoSeSubio(
+                f"En el servidor no se pudo abrir la carpeta {c.carpeta} ({_sin_clave(e, c)}).",
+                "CARPETA",
+                502,
+            ) from e
+        yield ftp
+    finally:
+        _cerrar(ftp)
+
+
+def _volver_a_leer(c: Conexion, entrar: Callable[[Conexion], Any], constancia: Constancia) -> None:
+    """Pide el listado otra vez, en otra conexión: en la que tuvo el corte, la respuesta
+    de la falla le llega a la orden siguiente. Si tampoco se deja, queda el primer error."""
+    primero = constancia.listado_fallo
+    try:
+        with _sesion(c, entrar) as ftp:
+            constancia.listado_fallo = ""
+            _leer_la_carpeta(ftp, constancia)
+    except NoSeSubio:
+        constancia.listado_fallo = primero
 
 
 def subir(
@@ -406,7 +522,11 @@ def subir(
     ahora: Optional[datetime] = None,
 ) -> Constancia:
     """Sube `contenido` como `nombre` a la carpeta del FTP de Salud Total y comprueba con
-    SIZE que quedó. Con `ensayo`, solo entra, abre la carpeta y la lee."""
+    SIZE, en otra conexión, que quedó. Con `ensayo`, solo entra, abre la carpeta y la lee.
+
+    Si el servidor corta la conexión de los datos antes de recibir nada, vuelve a
+    intentar hasta `INTENTOS` veces, cada una en una conexión nueva (01-12-2026). Si
+    alcanzó a mandar algo, no lo repite: lo que vale es lo que el servidor diga."""
     if not _NOMBRE_VALIDO.match(nombre or ""):
         raise NoSeSubio(f"«{nombre}» no es el nombre de un RTAGLOSA.", "NOMBRE", 400)
     if not ensayo and not contenido:
@@ -421,81 +541,71 @@ def subir(
         ensayo=ensayo,
         cuando=ahora or _ahora_en_colombia(),
     )
-    ftp = None
-    try:
-        try:
-            ftp = (conectar or _conectar)(c)
-        except NoSeSubio:
-            raise
-        except ftplib.error_perm as e:
-            raise NoSeSubio(
-                f"El servidor de Salud Total ({c.host}) no aceptó el usuario o la clave que "
-                f"están guardados en el PC (contestó «{_sin_clave(e, c)}»). Revise que con esos "
-                "mismos datos entre FileZilla; si cambió la clave, vuelva a guardarla.",
-                "CLAVE",
-                502,
-            ) from e
-        except ssl.SSLCertVerificationError as e:
-            raise NoSeSubio(
-                f"Windows no reconoce el certificado de {c.host} "
-                f"({getattr(e, 'verify_message', '') or e}). Si FileZilla le mostró "
-                f"«Certificado desconocido», copie de ahí la huella SHA-256 y guárdela en "
-                f"{V_HUELLA}.",
-                "CERTIFICADO",
-                502,
-            ) from e
-        except (OSError, EOFError, ftplib.Error) as e:
-            raise NoSeSubio(
-                f"No se pudo entrar al servidor de Salud Total ({c.servidor}): "
-                f"{type(e).__name__}: {_sin_clave(e, c)}. Revise que FileZilla sí entre desde "
-                "este PC; si entra, avise con la hora.",
-                "SIN_CONEXION",
-                502,
-            ) from e
-        try:
-            ftp.cwd(c.carpeta)
-        except (ftplib.Error, OSError, EOFError) as e:
-            raise NoSeSubio(
-                f"En el servidor no se pudo abrir la carpeta {c.carpeta} ({_sin_clave(e, c)}).",
-                "CARPETA",
-                502,
-            ) from e
-        previo = _tamano(ftp, nombre)
-        constancia.ya_estaba = previo is not None
-        if ensayo:
+    entrar = conectar or _conectar
+    if ensayo:
+        with _sesion(c, entrar) as ftp:
+            previo = _tamano(ftp, nombre)
+            # Uno vacío no es una respuesta: la subida lo reemplaza (abajo).
+            constancia.ya_estaba = bool(previo)
             constancia.bytes_servidor = previo
             if previo is not None:
                 constancia.hora_servidor = _hora(ftp, nombre)
-            _leer_la_carpeta(ftp, constancia)
-            return constancia
-        if previo is not None:
-            raise NoSeSubio(
-                f"En {c.carpeta} ya hay un archivo {nombre} ({_miles(previo)} bytes): el motor "
-                "no lo pisa. Si es el que se subió hoy, ya está en Salud Total; si es otro, el "
-                "nuevo necesita otro número al final (P-273): pregunte en Cartera.",
-                "YA_ESTA",
-                409,
-            )
-        try:
-            constancia.respuesta_servidor = str(
-                ftp.storbinary(f"STOR {nombre}", io.BytesIO(contenido)) or ""
-            )
-        except (ftplib.Error, OSError, EOFError) as e:
-            # Pudo quedar a medias: lo que vale es lo que el servidor diga después.
-            constancia.respuesta_servidor = f"{type(e).__name__}: {_sin_clave(e, c)}"[:300]
-        constancia.bytes_servidor = _tamano(ftp, nombre)
-        constancia.hora_servidor = _hora(ftp, nombre)
-        _leer_la_carpeta(ftp, constancia)
+            falla = _leer_la_carpeta(ftp, constancia)
+        if falla is not None and _es_un_corte(falla):
+            _volver_a_leer(c, entrar, constancia)
         return constancia
-    finally:
-        if ftp is not None:
+
+    for intento in range(1, INTENTOS + 1):
+        constancia.intentos = intento
+        otra_vez = False
+        with _sesion(c, entrar) as ftp:
+            previo = _tamano(ftp, nombre)
+            if previo:
+                if intento == 1:
+                    constancia.ya_estaba = True
+                    raise NoSeSubio(
+                        f"En {c.carpeta} ya hay un archivo {nombre} ({_miles(previo)} bytes): el "
+                        "motor no lo pisa. Si es el que se subió hoy, ya está en Salud Total; si "
+                        "es otro, el nuevo necesita otro número al final (P-273): pregunte en "
+                        "Cartera.",
+                        "YA_ESTA",
+                        409,
+                    )
+                break  # apareció con algo después de un corte: se mira abajo y no se pisa
+            # Si está vacío (0 bytes), no es una respuesta: lo dejó un corte (hay servidores
+            # que crean el archivo con el STOR aunque no reciban nada) y se reemplaza.
+            fuente = io.BytesIO(contenido)
             try:
-                ftp.quit()
-            except Exception:  # noqa: BLE001 — adorno: la sesión ya terminó su trabajo
-                try:
-                    ftp.close()
-                except Exception:  # noqa: BLE001 — adorno: la conexión ya se perdió; no hay más que cerrar
-                    pass
+                constancia.respuesta_servidor = str(ftp.storbinary(f"STOR {nombre}", fuente) or "")
+            except (ftplib.Error, OSError, EOFError) as e:
+                # Pudo quedar a medias: lo que vale es lo que el servidor diga después.
+                constancia.respuesta_servidor = f"{type(e).__name__}: {_sin_clave(e, c)}"[:300]
+                if fuente.tell() == 0 and _es_un_corte(e):
+                    constancia.cortes.append(constancia.respuesta_servidor)
+                    otra_vez = intento < INTENTOS
+        if not otra_vez:
+            break
+        logger.warning(
+            f"Salud Total FTP: el servidor cortó el intento {intento} de subir {nombre} antes de "
+            f"recibirlo ({constancia.respuesta_servidor}); se vuelve a intentar"
+        )
+        time.sleep(PAUSA)
+
+    # La comprobación va en otra conexión: después de un corte, en la que se usó para
+    # subir la respuesta de la falla («425 Cannot open data connection.») le llega a la
+    # orden siguiente, y SIZE, MDTM y el listado quedan corridos (01-12-2026, 08:58).
+    try:
+        with _sesion(c, entrar) as ftp:
+            constancia.bytes_servidor = _tamano(ftp, nombre)
+            if constancia.bytes_servidor is not None:
+                constancia.hora_servidor = _hora(ftp, nombre)
+            falla = _leer_la_carpeta(ftp, constancia)
+    except NoSeSubio as e:
+        constancia.listado_fallo = f"No se pudo volver a entrar para comprobarlo: {e.mensaje}"[:300]
+        return constancia
+    if falla is not None and _es_un_corte(falla):
+        _volver_a_leer(c, entrar, constancia)
+    return constancia
 
 
 # ─── El pantallazo ───────────────────────────────────────────────────────────
@@ -587,6 +697,15 @@ def pantallazo(
         ("Respuesta del servidor al subir", constancia.respuesta_servidor or "—"),
         ("Huella SHA-256 del archivo", constancia.huella_archivo),
     ]
+    if constancia.cortes:
+        n = len(constancia.cortes)
+        datos.append(
+            (
+                "Intentos",
+                f"{constancia.intentos} · Salud Total cortó la conexión de los datos {n} "
+                f"{'vez' if n == 1 else 'veces'} antes de recibir el archivo",
+            )
+        )
     if gi:
         datos.append(("GI", gi))
     lista = ", ".join(f for f in facturas if f)
@@ -783,15 +902,24 @@ def subir_y_radicar(
             f"el servidor dice {constancia.bytes_servidor} bytes y el archivo tiene "
             f"{constancia.bytes_archivo} ({constancia.respuesta_servidor})"
         )
-        raise NoSeSubio(
-            f"El archivo se mandó, pero al volver a mirar la carpeta el servidor dice "
-            f"{'que no está' if constancia.bytes_servidor is None else _miles(constancia.bytes_servidor) + ' bytes'}"
-            f" (el archivo tiene {_miles(constancia.bytes_archivo)}). No se da por subido y nada "
-            "quedó radicado: mírelo en FileZilla antes de volver a intentarlo.",
-            "NO_QUEDO",
-            502,
-            pantallazo=png,
-        )
+        if constancia.todo_fueron_cortes:
+            mensaje = (
+                f"Salud Total cortó la conexión de los datos las {constancia.intentos} veces, "
+                "antes de recibir el archivo: no se subió nada y nada quedó radicado. Vuelva a "
+                "intentarlo en unos minutos; si sigue igual, súbalo con FileZilla."
+            )
+            if constancia.bytes_servidor == 0:
+                mensaje += (
+                    f" En la carpeta quedó un {nombre} vacío: el próximo intento lo reemplaza."
+                )
+        else:
+            mensaje = (
+                f"El archivo se mandó, pero al volver a mirar la carpeta el servidor dice "
+                f"{'que no está' if constancia.bytes_servidor is None else _miles(constancia.bytes_servidor) + ' bytes'}"
+                f" (el archivo tiene {_miles(constancia.bytes_archivo)}). No se da por subido y "
+                "nada quedó radicado: mírelo en FileZilla antes de volver a intentarlo."
+            )
+        raise NoSeSubio(mensaje, "NO_QUEDO", 502, pantallazo=png)
 
     hora = _ahora_en_colombia()
     observacion = (
@@ -800,6 +928,11 @@ def subir_y_radicar(
         f"{_miles(constancia.bytes_archivo)} bytes, comprobado con SIZE del servidor; "
         f"SHA-256 {constancia.huella_archivo}. Facturas del archivo: {', '.join(nombradas)} ({gi})."
     )
+    if constancia.cortes:
+        observacion += (
+            f" Quedó al intento {constancia.intentos}: Salud Total cortó la conexión de los "
+            f"datos {len(constancia.cortes)} vez/veces antes de recibirlo."
+        )
     radicadas: list[str] = []
     sin_radicar: list[str] = []
     for g in glosas:
