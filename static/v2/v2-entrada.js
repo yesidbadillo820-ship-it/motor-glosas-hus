@@ -24,13 +24,18 @@
                 (GET …/avance), y el Excel de lo enviado a las entidades
                 (GET /entrada-unica/control-de-envios.xlsx): todo, con el botón
                 de arriba, o solo lo de un libro.
+                01-12-2026 (Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID
+                EN EL MOTOR»): «⬇ MASIVO para el Ing.», el ZIP del trámite de
+                objeciones que el Ing. Nelson sube a DGH, con lo listo de un libro
+                (POST …/masivo-del-ing) o con un export de SEGUIMIENTO que se sube
+                aparte (POST /entrada-unica/masivo-del-ing).
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
                 /buzon/{id}/tarea).
 
    Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py,
-   buzon.py, avance_del_libro.py y control_de_envios.py. */
+   buzon.py, avance_del_libro.py, control_de_envios.py y masivo_del_ing.py. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -120,7 +125,9 @@
           'problemas en el buzón. <b>No envía nada ni carga nada sin su autorización.</b>',
         V2.esCoordinacion()
           ? '<button type="button" class="btn-secondary" id="eu-control" title="Todo lo enviado a las entidades: entidad, factura, valor, GI, canal, fecha, radicado y evidencia">' +
-            V2.icono('descargar') + ' Control de envíos</button> <a class="btn-secondary" href="#/buzon">Ver el buzón</a>'
+            V2.icono('descargar') + ' Control de envíos</button> ' +
+            '<button type="button" class="btn-secondary" id="eu-masivo-export" title="El MASIVO para el Ing. Nelson con un export de SEGUIMIENTO de DGH, para las glosas que no entraron por «Subir Excel»">' +
+            V2.icono('descargar') + ' MASIVO con un export</button> <a class="btn-secondary" href="#/buzon">Ver el buzón</a>'
           : '',
         'Entrada única'
       ) +
@@ -137,6 +144,8 @@
     V2.pintarIconos(cont);
     var control = cont.querySelector('#eu-control');
     if (control) control.onclick = function () { bajarControl(control, '', 'CONTROL_DE_ENVIOS.xlsx'); };
+    var masivoExport = cont.querySelector('#eu-masivo-export');
+    if (masivoExport) masivoExport.onclick = function () { ventanaMasivo(null); };
     var zona = cont.querySelector('#eu-zona');
     var input = cont.querySelector('#eu-archivo');
     input.onchange = function () {
@@ -700,7 +709,9 @@
       '<button type="button" class="v2-btn-fila" id="eu-comova-otra">Volver a contar</button>' +
       (V2.esCoordinacion()
         ? '<button type="button" class="v2-btn-fila" id="eu-control-libro" title="Lo que ya se envió de las facturas de este libro: GI, canal, fecha, radicado y evidencia">' +
-          V2.icono('descargar') + ' Lo enviado de este libro</button>'
+          V2.icono('descargar') + ' Lo enviado de este libro</button>' +
+          '<button type="button" class="v2-btn-fila" id="eu-masivo-libro" title="El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo listo de este libro">' +
+          V2.icono('descargar') + ' MASIVO para el Ing.</button>'
         : '') +
       '</div>'
     );
@@ -723,6 +734,8 @@
             bajarControl(bajar, '?proceso=' + d.id, 'CONTROL_DE_ENVIOS_' + d.codigo + '.xlsx');
           };
         }
+        var masivo = caja.querySelector('#eu-masivo-libro');
+        if (masivo) masivo.onclick = function () { ventanaMasivo(d); };
       })
       .catch(function (e) {
         V2.error(caja, e, function () { cargarComoVa(cont, d); });
@@ -746,6 +759,128 @@
         boton.disabled = false;
         boton.innerHTML = antes;
       });
+  }
+
+  // ── El MASIVO para el Ing. Nelson (01-12-2026) ──────────────────────
+  //
+  // Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y luego «dale,
+  // hágalo primero». Con lo listo de un libro (POST …/masivo-del-ing) o con un export de
+  // SEGUIMIENTO que se sube aparte (POST /entrada-unica/masivo-del-ing), el motor arma el
+  // ZIP: un MASIVO por entidad (CO-26 a CO-30), su correo, el REVISAR y el LEAME
+  // (`app/services/masivo_del_ing.py`). No envía nada.
+
+  // Puro: lo que dice el aviso al bajar el ZIP, con lo que el motor manda en las cabeceras.
+  function resumenMasivo(cabecera) {
+    function n(k) {
+      return Number(cabecera('X-Masivo-' + k) || 0);
+    }
+    var facturas = n('Facturas');
+    var partes = [];
+    if (facturas) {
+      partes.push(
+        'MASIVO listo: ' + V2.num(facturas) + (facturas === 1 ? ' factura' : ' facturas') + ' (' + V2.num(n('Renglones')) +
+          ' ítems) en ' + V2.num(n('Archivos')) + ' archivo(s) de ' + V2.num(n('Entidades')) + ' entidad(es), con el correo para el Ing. Nelson.'
+      );
+    } else {
+      partes.push('Ninguna factura tiene listos todos sus renglones: no hay MASIVO para mandar.');
+    }
+    if (n('Por-Revisar')) {
+      partes.push(
+        V2.num(n('Por-Revisar')) + ' renglones de ' + V2.num(n('Facturas-Por-Revisar')) +
+          ' facturas quedaron en el REVISAR del ZIP, cada uno con su motivo.'
+      );
+    }
+    if (n('Ya-Salieron')) partes.push(V2.num(n('Ya-Salieron')) + ' facturas ya habían salido en un MASIVO anterior y no van otra vez.');
+    if (n('Quejas')) partes.push('OJO: la comprobación del archivo encontró algo. Lea el LEAME antes de mandarlo.');
+    return { texto: partes.join(' '), tipo: n('Quejas') ? 'error' : facturas ? 'ok' : 'aviso' };
+  }
+
+  // Puro: los MASIVO que ya salieron de este libro (`resultado.masivos_del_ing`).
+  function masivosAnterioresHtml(lista) {
+    if (!lista || !lista.length) return '';
+    return (
+      '<p class="v2-tenue">Ya salieron de este libro: ' +
+      lista
+        .map(function (x) {
+          return esc(fechaHora(x.en)) + (x.por ? ' (' + esc(x.por) + ')' : '') + ', ' + V2.num(x.facturas || 0) + ' facturas';
+        })
+        .join('; ') +
+      '. Esas facturas no van otra vez.</p>'
+    );
+  }
+
+  // `d`: el proceso del libro; null para subir un export de SEGUIMIENTO aparte.
+  function ventanaMasivo(d) {
+    var anteriores = d ? (d.resultado || {}).masivos_del_ing || [] : [];
+    var v = V2.ventana(
+      'MASIVO para el Ing. Nelson',
+      '<form class="fx-form">' +
+        (d
+          ? '<p>El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo que el motor tiene <b>listo</b> de «' +
+            esc(d.archivo_nombre) + '»: las hojas I y R tal cual, con la respuesta de cada Oid, el código y el valor aceptado en 0.</p>'
+          : '<p>Para las glosas que no entraron por «Subir Excel»: suba el export de <b>SEGUIMIENTO</b> de DGH, con ' +
+            'ListadoConceptos.Oid. El motor le pone a cada renglón la respuesta que tiene para ese Oid.</p>' +
+            '<label class="v2-campo">Export de SEGUIMIENTO (.xlsx)<input type="file" name="archivo" accept=".xlsx,.xlsm" required/></label>') +
+        '<label class="v2-campo">Fecha de cargue<input type="date" name="fecha" value="' + V2.hoyISO() + '" required/></label>' +
+        masivosAnterioresHtml(anteriores) +
+        (anteriores.length
+          ? '<label class="eu-check"><input type="checkbox" name="incluir"/><span>Incluir también las que ya salieron (por ejemplo, si el cargue falló y hay que mandarlo otra vez).</span></label>'
+          : '') +
+        '<ul class="rf-motivos"><li>Una factura va solo si todos sus renglones están listos. Lo demás queda en el REVISAR, con su motivo.</li>' +
+        '<li>Un MASIVO por entidad, de máximo 400 facturas, con su correo.</li>' +
+        '<li>No envía nada. Antes de mandarlo, saque las facturas que las médicas ya trabajaron en DGH.</li></ul>' +
+        '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="btn-primary">' + V2.icono('descargar') + ' Bajar el MASIVO</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      var antes = b.innerHTML;
+      b.disabled = true;
+      b.textContent = 'Armando el MASIVO…';
+      err.classList.add('oculto');
+      var pedido;
+      if (d) {
+        pedido = api('/entrada-unica/procesos/' + d.id + '/masivo-del-ing', {
+          method: 'POST',
+          blob: true,
+          body: { fecha_cargue: form.fecha.value || null, incluir_ya_salieron: !!(form.incluir && form.incluir.checked) },
+        });
+      } else {
+        var fd = new FormData();
+        fd.append('archivo', form.archivo.files[0]);
+        if (form.fecha.value) fd.append('fecha_cargue', form.fecha.value);
+        pedido = api('/entrada-unica/masivo-del-ing', { method: 'POST', body: fd, blob: true });
+      }
+      pedido
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || 'MASIVO ING.zip');
+          var res = resumenMasivo(r.cabecera);
+          V2.aviso(res.texto, res.tipo, 15000);
+          v.cerrar();
+          if (d) releerMasivosAnteriores(d);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+          b.innerHTML = antes;
+        });
+    });
+  }
+
+  // Lo que ya salió queda en el proceso: se vuelve a leer para la próxima ventana.
+  function releerMasivosAnteriores(d) {
+    api('/entrada-unica/procesos/' + d.id)
+      .then(function (nd) {
+        d.resultado = nd.resultado;
+        d.historial = nd.historial;
+      })
+      .catch(function () {}); // adorno: sin esto, la próxima ventana no lista el último; el motor igual no lo repite
   }
 
   function accionesHtml(d) {
