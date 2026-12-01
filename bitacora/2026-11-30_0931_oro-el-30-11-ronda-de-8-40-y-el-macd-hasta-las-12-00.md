@@ -289,8 +289,47 @@ EN EL TRADINGVIEW».
   - sobre el código fusionado (37983457) salió VERDE: 34.949 pruebas y las 297
     del juego dorado.
 
+**12. El resto del día (01-12).**
+
+- **10:12. La venta de las 10:00 salió completa:** TP1 de 4 onzas, TP2 de 4 y
+  TP3 de 3, entre las 10:03 y las 10:08.
+  - Ganó unos +117,67 USD, y el tablero pasó a −139,33, con 42 operaciones y
+    un saldo de 6.860,67.
+  - La operación de práctica de Yesid (1 unidad, de 3.628,44 a las 9:39 a
+    3.641,42 a las 10:01) ganó +12,98 USD.
+- **Lo que no cuadra:** con las velas de Dukascopy, a las 10:00 la tendencia de
+  15 minutos iba al alza (la vela de 9:45 a 10:00 cerró en 3.651,84, sobre su
+  EMA 50 de 3.646,07). Con ese filtro encendido, esa venta no debía salir. Se
+  le pidió a Yesid la captura de la pestaña «Entradas» para saber si lo apagó.
+- **10:14. Yesid pasó el gráfico a 15 minutos.**
+  - El Probador cubrió del 31-08 al 1-12: 39 operaciones, 28,2 % ganadoras.
+  - En 17 años sin el ADX, desde 2020 (`calc/medir_15m.py`):
+
+    | Velas | Entradas por día | Por operación |
+    |---|---|---|
+    | 15 minutos | 0,26 | −0,030 ± 0,099 R |
+    | 5 minutos | 0,51 | −0,080 ± 0,074 R |
+    | 1 minuto | 2,45 | −0,063 ± 0,036 R |
+
+  - En 15 minutos, «15» ya no es una temporalidad mayor. Con 1 hora da casi
+    lo mismo: −0,059 ± 0,104 R.
+- **14:19. «minuto a minuto»:**
+  - el oro iba en 3.609,64;
+  - desde las 8:00, lo más alto fue 3.669,48 (8:02) y lo más bajo 3.595,93
+    (13:00);
+  - el horario de la regla ya había cerrado.
+- **El horario, medido sin el ADX desde 2020:**
+
+  | Horario | Entradas por día | Por operación | Total |
+  |---|---|---|---|
+  | 8:00 a 12:00 | 2,45 | −0,063 ± 0,036 R | −241 R |
+  | 8:00 a 17:00 | 5,48 | −0,127 ± 0,025 R | −1.080 R |
+  | Todo el día | 14,79 | −0,142 ± 0,015 R | −3.272 R |
+
 #### PENDIENTE
 
+- La captura de la pestaña «Entradas» de «Oro PRO E», para aclarar la venta de
+  las 10:00.
 - Si Yesid quiere volver a encender el ADX, es la casilla de «2 · Filtros». En
   el código, `usarAdx` y `usar_adx` vuelven a `true`, y la prueba de los
   valores de fábrica se ajusta.
