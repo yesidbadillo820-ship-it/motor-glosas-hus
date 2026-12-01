@@ -31,12 +31,15 @@ class TestLey1164De2007:
     def test_trae_el_articulo_26_que_es_el_que_se_cita(self):
         arts = NORMAS_COMPLETAS["LEY 1164 DE 2007"]["articulos"]
         assert "26" in arts
-        assert "autonomia profesional" in arts["26"]["texto"].lower()
+        # 01-12-2026 (Fase 0, MG-36): el texto vigente, el que dejó el art. 104 de la
+        # Ley 1438 de 2011, con sus tildes (el de antes era el viejo y sin tildes).
+        assert "autonomía profesional" in arts["26"]["texto"].lower()
+        assert "obligación de medio," in arts["26"]["texto"]
 
     def test_trae_el_articulo_35_de_principios_eticos(self):
         arts = NORMAS_COMPLETAS["LEY 1164 DE 2007"]["articulos"]
         assert "35" in arts
-        assert "autonomia" in arts["35"]["texto"].lower()
+        assert "de autonomía: el personal de salud" in arts["35"]["texto"].lower()
 
     def test_queda_constancia_de_quien_la_verifico_y_cuando(self):
         assert NORMAS_COMPLETAS["LEY 1164 DE 2007"]["verificada"]

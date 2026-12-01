@@ -4793,8 +4793,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - se hace en seis fases. La primera, la Fase 0, verifica y corrige el catálogo y no
       gasta IA del motor.
   - Lo que espera su palabra está en P-277.
+  - *Fase 0.* Yesid, 01-12-2026: «dale, arranca la fase 0». Hecha el mismo día. El
+    catálogo quedó con 177 normas, 132 verificadas, y lleva el estado de cada norma:
+    suspendida, derogada, revocada o compilada. Se corrigieron los artículos que no
+    eran literales. Lo que es de Jurídica quedó en P-278.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
-  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md`)*
+  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
+  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -10703,6 +10708,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   ¿Alguien tiene esos textos? ¿Se les quita la frase literal hasta verificarlos?
   *Mientras tanto:* siguen como están. *(13-10-2026 · batería 9c39ebc3 · decide
   Yesid o Jurídica)*
+  - *01-12-2026 (Fase 0, MG-36):* la Circular 030 ya se verificó el 28-10-2026. Las
+    otras dos se buscaron y no aparecen. La relatoría de la Corte responde «página no
+    encontrada» para la T-313 de 2007 (la T-609 del mismo año sí abre). La frase del
+    Consejo de Estado no sale en ninguna búsqueda pública. Siguen sin verificar.
 - **P-50 · El Formato DGH de una glosa con varios conceptos.** Cada fila lleva el
   escrito completo, con todas las causales; el Excel radicable, desde el 12-06, le
   da a cada concepto solo su sección. Y cada fila repite el valor aceptado de toda
@@ -11141,6 +11150,31 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, sección 10 ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` · decide
   Yesid)*
+- **P-278 · Las normas que el motor cita por un número que ya no rige.** La Fase 0
+  (MG-36) lo encontró en la fuente oficial, el 01-12-2026. Cambiarlo es cambiar el
+  fundamento de muchos escritos, así que lo decide Jurídica.
+  - **Decreto 4747 de 2007.** Quedó compilado en el Decreto 780 de 2016. Su art. 4.1.1
+    dice: «quedan derogados todos los decretos de naturaleza reglamentaria relativos al
+    Sector Salud y Protección Social que versan sobre las mismas materias». El motor lo
+    cita en sus textos fijos y en lo que le da a la IA:
+    - el art. 11 hoy es el 2.5.3.1.1 del 780;
+    - los arts. 21 y 22 pasaron al Capítulo 4, que sustituyó el Decreto 441 de 2022.
+      Hoy son el 2.5.3.4.4.1 «Soportes de cobro» y el 2.5.3.4.4.6 «Manual Único»;
+    - el art. 23, el del trámite de glosas, no se compiló. El trámite está en el
+      art. 57 de la Ley 1438 de 2011.
+  - **Decreto 887 de 2001.** Hoy es el art. 2.5.3.6.1 del Decreto 780. Lo citan los
+    textos del material de osteosíntesis y de la factura de compra.
+  - **Ley 1438 de 2011, art. 126.** La competencia de la Supersalud sobre glosas quedó
+    en el art. 41, literal f), de la Ley 1122 de 2007, modificado por el art. 6 de la Ley
+    1949 de 2019.
+
+  ¿El motor pasa a citar el número que rige hoy? *Lo propone Claude:* sí, en un
+  cambio aparte, con lo que diga Jurídica, porque toca los textos fijos.
+
+  *Mientras tanto:* los textos siguen como están. El catálogo ya dice dónde quedó
+  compilado cada uno, y el escrito no lleva aviso nuevo. *(01-12-2026 ·
+  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
+  · decide Yesid o Jurídica)*
 
 ### Mesa de conciliación
 

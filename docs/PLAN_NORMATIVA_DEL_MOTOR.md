@@ -37,9 +37,12 @@ no se cita: el escrito dice «no existe evidencia suficiente» antes que inventa
 
 ## 2. Lo que el motor ya tiene (01-12-2026)
 
+Es la foto de antes de la Fase 0, salvo la primera fila. Lo que cambió con la Fase 0
+está en la sección 11.
+
 | Pieza | Qué hace hoy | Dónde |
 |---|---|---|
-| Catálogo de normas | 154 entradas: leyes, decretos, resoluciones, circulares, artículos de los códigos, sentencias y acuerdos. 106 tienen fuente y fecha de verificación | `app/services/normativa_completa.py` (`_TODAS_LAS_NORMAS`) |
+| Catálogo de normas | 177 entradas: leyes, decretos, resoluciones, circulares, artículos de los códigos, sentencias y acuerdos. 132 tienen fuente y fecha de verificación (antes de la Fase 0: 154 y 106) | `app/services/normativa_completa.py` (`_TODAS_LAS_NORMAS`) |
 | Normas por tipo de glosa | Para las familias FA, TA, SO, AU, CO, CL, PE, IN y ME, las normas cuyo texto literal recibe la IA. Las demás reciben la Ley 100 y la Res. 2284 de 2023 | `normas_relevantes_para_codigo()`, que usa `glosa_ia_prompts.py` |
 | Revisor de citas | Marca la norma con fecha futura, la que el catálogo no trae, la derogada según el día de la atención, el artículo que no existe, la cita literal falsa o vacía, el CUPS inexistente y el folio inventado | `app/services/citation_verifier.py` |
 | Plan de beneficios 2026 | El Anexo 1 de la Res. 2765 de 2025 (medicamentos y productos nutricionales), leído del escaneo firmado, y el CUM del INVIMA, que da el grupo ATC de cada medicamento. Con eso el motor mira si lo glosado «sin cobertura» está financiado con la UPC (G-60) | `app/services/cobertura_pbs.py` |
@@ -105,8 +108,9 @@ Cómo leer las tablas:
 - «En el motor» dice si la norma ya está en el catálogo;
 - lo que agregó Claude, que no estaba en la lista, va marcado «agregada».
 
-**Cuántas son.** Nivel A: 26, que son 24 de la lista y las 2 agregadas; 9 ya están
-verificadas. Nivel B: 30. Nivel C: 22.
+**Cuántas son.** Nivel A: 25, que son 23 de la lista y las 2 agregadas. Nivel B: 31.
+Nivel C: 22. Antes de la Fase 0 estaban verificadas 9 de las 25; después, las 25. La
+Res. 220 de 2024 pasó del A al B al leerla: es un reporte de las entidades territoriales.
 
 ### 4.1 Normas estructurales (10)
 
@@ -120,23 +124,23 @@ verificadas. Nivel B: 30. Nivel C: 22.
 | Decreto 780 de 2016 | Decreto Único Reglamentario del sector, en su versión integrada | Sí, verificada (solo dos artículos) | A |
 | Ley 1949 de 2019 | Fortalecimiento de la Supersalud | No | B |
 | Ley 1966 de 2019 | Transparencia y eficiencia del sistema | No | B |
-| Ley 2015 de 2020 | Historia clínica electrónica interoperable | No | A |
+| Ley 2015 de 2020 | Historia clínica electrónica interoperable | Sí, verificada (Fase 0) | A |
 | Ley 2294 de 2023 | Plan Nacional de Desarrollo 2022-2026 | Sí, verificada | B |
 
 ### 4.2 Expedidas en 2024 (31)
 
 | Norma | Tema | En el motor | Nivel |
 |---|---|---|---|
-| Resolución 220 de 2024 | Reporte de facturación de urgencias de población migrante no afiliada | No | A |
-| Resolución 627 de 2024 | Transitoriedad de la facturación y los soportes de cobro | No (el texto verificado de la 1885 dice que la 627 modificó el art. 12 de la Res. 2284) | A |
-| Resolución 636 de 2024 | Transitoriedad de los acuerdos de voluntades | No | A |
-| Resolución 1884 de 2024 | Modifica el RIPS como soporte de la FEV | No (la 948 de 2026, verificada, la deroga) | A, para facturas de su época |
+| Resolución 220 de 2024 | Reporte de facturación de urgencias de población migrante no afiliada | Sí, verificada (Fase 0): es un reporte de departamentos y distritos, no una regla de pago | B |
+| Resolución 627 de 2024 | Transitoriedad de la facturación y los soportes de cobro | Sí, verificada (Fase 0): su art. 12 lo volvió a cambiar la 1885 de 2024 | A |
+| Resolución 636 de 2024 | Transitoriedad de los acuerdos de voluntades | Sí, verificada (Fase 0): modifica la Res. 2335 de 2023 | A |
+| Resolución 1884 de 2024 | Modifica el RIPS como soporte de la FEV | Sí, verificada (Fase 0): derogada desde el 14-05-2026 (art. 23 de la 948 de 2026) | A, para facturas de su época |
 | Resolución 1885 de 2024 | Modifica soportes de cobro, devoluciones, glosas y respuestas | Sí, verificada (ver la sección 3) | A |
-| Resolución 1886 de 2024 | Modifica los procedimientos técnicos de los acuerdos de voluntades | No | A |
-| Resolución 227 de 2024 | Metodología de presupuesto máximo | No | A |
-| Resolución 740 de 2024 | Acceso y reporte de tecnologías no financiadas con UPC | No | A |
-| Resolución 641 de 2024 | Servicios y tecnologías excluidos de la financiación pública | No | A |
-| Resolución 1442 de 2024 | Adopta la CIE-11 y la transición desde la CIE-10 | No | A |
+| Resolución 1886 de 2024 | Modifica los procedimientos técnicos de los acuerdos de voluntades | Sí, verificada (Fase 0) | A |
+| Resolución 227 de 2024 | Metodología de presupuesto máximo | Sí, verificada (Fase 0): es la de la vigencia 2023 | A, para 2023 |
+| Resolución 740 de 2024 | Acceso y reporte de tecnologías no financiadas con UPC | Sí, verificada (Fase 0): **derogada desde el 06-11-2026** (Res. 1816 de 2026) | A, para lo anterior |
+| Resolución 641 de 2024 | Servicios y tecnologías excluidos de la financiación pública | Sí, verificada (Fase 0): **derogada desde el 20-04-2026** (Res. 695 de 2026, también cargada) | A, para lo anterior |
+| Resolución 1442 de 2024 | Adopta la CIE-11 y la transición desde la CIE-10 | Sí, verificada (Fase 0): hasta 36 meses de transición, con codificación dual | A |
 | Resolución 2718 de 2024 | Servicios y tecnologías financiados con UPC | Sí, verificada: rigió en 2025 y la derogó la 2765 de 2025 | A, para servicios de 2025 |
 | Resolución 2717 de 2024 | Valor de la UPC para 2025 | No | B |
 | Resoluciones 158 y 1425 de 2024 | Aclaraciones y cambios de la UPC 2024 | No | B |
@@ -154,9 +158,9 @@ verificadas. Nivel B: 30. Nivel C: 22.
 
 | Norma | Tema | En el motor | Nivel |
 |---|---|---|---|
-| Decreto 228 de 2025 | Reglamenta el SIIFA (el motor ya tiene su robot) | No | A |
-| Resolución 67 de 2025 | Presupuestos máximos para lo no financiado con UPC | No | A |
-| Resolución 1888 de 2025 | Resumen Digital de Atención (RDA), para la interoperabilidad de la historia clínica | No | A |
+| Decreto 228 de 2025 | Reglamenta el SIIFA (el motor ya tiene su robot) | Sí, verificada (Fase 0) | A |
+| Resolución 67 de 2025 | Presupuestos máximos para lo no financiado con UPC | Sí, verificada (Fase 0) | A |
+| Resolución 1888 de 2025 | Resumen Digital de Atención (RDA), para la interoperabilidad de la historia clínica | Sí, verificada (Fase 0) | A |
 | Resolución 2765 de 2025 · *agregada* | Servicios y tecnologías financiados con UPC desde el 1-1-2026 (deroga la 2718 de 2024) | Sí, verificada, con su Anexo 1 (ver la sección 2) | A |
 | Decreto 858 de 2025 | Modelo de Salud Preventivo, Predictivo y Resolutivo (sustituye la Parte 11 del Libro 2 del 780) | No | B |
 | Resolución 465 de 2025 | Modifica la Res. 3100 de 2019 (habilitación) | No (la 3100 sí está, verificada) | B |
@@ -182,19 +186,19 @@ en el mapa de la sección 6:
 | Norma | Tema | En el motor | Nivel |
 |---|---|---|---|
 | Resolución 948 de 2026 | RIPS como soporte de la FEV; deroga las Res. 2275 de 2023 y 558 y 1884 de 2024 | Sí, verificada | A |
-| Circular Externa Conjunta 34 de 2026 · *agregada* | Suspende la Circular 030 hasta el 28-02-2027 | No (ver la sección 3) | A |
-| Resolución 1816 de 2026 | Acceso, prescripción, suministro, verificación, control y pago de lo no financiado con UPC | No | A |
-| Resolución 2493 de 2026 | Plazos del reporte de giro directo y del pago con presupuestos máximos | No | A |
-| Resolución 1799 de 2026 | Modifica el RDA | No | A |
-| Resolución 1732 de 2026 | Habilitación; según la lista, revocada por la 2080 de 2026 | No | B, para no citarla |
-| Resolución 2080 de 2026 | Revoca la 1732 de 2026 | No | B |
+| Circular Externa Conjunta 34 de 2026 · *agregada* | Suspende la Circular 030 hasta el 28-02-2027 | Sí, verificada (Fase 0) | A |
+| Resolución 1816 de 2026 | Acceso, prescripción, suministro, verificación, control y pago de lo no financiado con UPC | Sí, verificada (Fase 0) | A |
+| Resolución 2493 de 2026 | Plazos del reporte de giro directo y del pago con presupuestos máximos | Sí, verificada (Fase 0): modifica la Res. 1809 de 2026; surte efectos desde el 03-05-2027 | A |
+| Resolución 1799 de 2026 | Modifica el RDA | Sí, verificada (Fase 0) | A |
+| Resolución 1732 de 2026 | Habilitación; según la lista, revocada por la 2080 de 2026 | Sí, verificada (Fase 0): revocada desde el 08-09-2026 | B, para no citarla |
+| Resolución 2080 de 2026 | Revoca la 1732 de 2026 | Sí, verificada (Fase 0) | B |
 | Resolución 1058 de 2026 | Política Nacional de Calidad en Salud 2026-2035 | No | B |
 | Resolución 1642 de 2026 | Carta de derechos y deberes, encuesta de experiencia del usuario y transparencia | No | B |
 | Resolución 1812 de 2026 | Recién nacidos y niños con prematurez o bajo peso al nacer | No | B |
 | Resolución 1575 de 2026 | IVE y ruta materno-perinatal | No | B |
 | Decreto 379 de 2026 | Modifica el art. 3.2.7.5 del Decreto 780 (de qué trata, por verificar) | No | B |
 | Resoluciones 611 y 2483 de 2026 | Permanencia en el régimen subsidiado | No | B |
-| Resoluciones 1563 y 1852 de 2026 | Reporte de alto costo y la suspensión de sus efectos | No | B |
+| Resoluciones 1563 y 1852 de 2026 | Reporte de alto costo y la suspensión de sus efectos | Sí, verificadas (Fase 0): la 1563, suspendida hasta el 14-02-2027 | B |
 | Resolución 1020 de 2026 | Categorización del riesgo de las ESE 2026 | No | C |
 | Resoluciones 995 y 929 de 2026 | Equipos médicos de emergencia; piscinas | No | C |
 
@@ -325,7 +329,7 @@ verificada, salvo donde se dice: nada de eso entra al motor sin pasar por las fa
 
 | Fase | Qué se hace | Costo | Cómo se da por hecha |
 |---|---|---|---|
-| **0 · Verificar y corregir** | Verificar contra la fuente oficial las 17 del nivel A que faltan y lo de la sección 3. Agregar el «estado» al catálogo y enseñárselo a NORMA_DEROGADA. Corregir la Circular 030, el Decreto 4747, la nota de la Res. 1885 y la Res. 5269 de IN y ME. Verificar las cuatro que la IA recibe en tarifa | Unas horas de trabajo de Claude y consultas web; **no gasta IA del motor** | Semáforo VERDE y PR |
+| **0 · Verificar y corregir** | Verificar contra la fuente oficial las 17 del nivel A que faltan y lo de la sección 3. Agregar el «estado» al catálogo y enseñárselo a NORMA_DEROGADA. Corregir la Circular 030, el Decreto 4747, la nota de la Res. 1885 y la Res. 5269 de IN y ME. Verificar las cuatro que la IA recibe en tarifa | Unas horas de trabajo de Claude y consultas web; **no gasta IA del motor** | **Hecha el 01-12-2026** (ver «Resultado de la Fase 0») |
 | **1 · Fichas del nivel A** | Artículos literales, estado y para qué glosa sirve. Conectarlas a `normas_relevantes_para_codigo` | Igual que la 0 | Semáforo VERDE; ningún escrito del juego dorado empeora |
 | **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada) |
 | **3 · Lo clínico** | Defensas por especialidad, guías y rutas, coherencia CIE-10/CIE-11 | Igual que la 2 | Validado por la médica |
@@ -352,3 +356,44 @@ Cada fase lleva:
    28-10-2026.
 4. **El reporte de la Circular 030** (punto 3 de lo de Medifolios) sigue esperando sus
    tres respuestas: `bitacora/2026-12-01_1203_medifolios-frente-al-motor-de-glosas.md`.
+5. **P-278, para Jurídica:** si el motor pasa a citar el número que rige hoy en lugar del
+   Decreto 4747 (arts. 11, 21, 22 y 23), el Decreto 887 y la Ley 1438, art. 126.
+
+---
+
+## 11. Resultado de la Fase 0 (01-12-2026)
+
+Yesid: «dale, arranca la fase 0». Hecha el mismo día. El detalle está en
+`bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`.
+
+- **El estado de cada norma, como dato** (`estado_de_la_norma()`):
+  - vigente, derogada o revocada;
+  - suspendida hasta una fecha: vuelve a regir sola al pasar la fecha;
+  - compilada en otra norma.
+
+  El revisor de citas avisa la suspendida en «media», y la biblioteca muestra el estado.
+- **Lo de la sección 3:**
+  - la Circular 030 quedó suspendida hasta el 28-02-2027;
+  - la 1732 de 2026, revocada; la 1563 de 2026, suspendida;
+  - el Decreto 4747, compilado: qué se cita en su lugar va a Jurídica (P-278);
+  - la Res. 1885, con su art. 1 y sin la nota de trabajo;
+  - las familias IN y ME, con la Res. 2765 de 2025;
+  - la T-313 de 2007 y la sentencia 2018-00154 del Consejo de Estado no se encontraron
+    en la fuente: siguen en P-49.
+- **Normas nuevas:** 23, todas verificadas. Son las 17 del nivel A, la 695 y la 1809 de
+  2026, la 1732 y la 2080, la 1563 y la 1852, y la Circular Conjunta 34.
+- **Lo que la lista traía distinto:**
+  - la Res. 740 de 2024 está derogada desde el 06-11-2026;
+  - la 641 de 2024, desde el 20-04-2026;
+  - la 227 de 2024 es del presupuesto de 2023;
+  - la 220 de 2024 es un reporte territorial;
+  - la 2493 de 2026 cambia la 1809 de 2026.
+- **Textos literales:** se cotejaron letra por letra los artículos que la IA recibe. Se
+  corrigieron los que no eran literales: Ley 1751 arts. 2 y 15, Ley 1438 art. 126, Ley
+  1122 art. 13, Ley 1164 arts. 26 y 35, Decreto 4747 arts. 11 y 23, Decreto 887 art. 1,
+  Decreto 4725 art. 35 y Código de Comercio art. 871.
+- **Notas de trabajo:** 18 explicaciones de artículos eran notas de una revisión vieja.
+  Se pasaron a un campo aparte.
+- **Tarifa:** el Código Civil art. 1602 coincide letra por letra. La Circular 047 de
+  2025 y la UVB de 2026 quedaron verificadas. La Res. 124 de 2026 del HUS espera el acto
+  firmado.
