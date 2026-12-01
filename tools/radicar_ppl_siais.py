@@ -376,19 +376,54 @@ def decir(texto: str) -> None:
     print(texto, flush=True)
 
 
-def pagina_de_siais(browser: Any) -> Any:
-    """La pestaña de SIAIS con «Gestión de respuestas de glosas» abierta."""
-    for ctx in browser.contexts:
-        for pg in ctx.pages:
-            if (
-                "siais.fiduprevisora" in (pg.url or "")
-                and pg.locator("#tableIndexRespuesta").count()
-            ):
-                return pg
-    raise SinSiais(
-        "No encontré SIAIS con «Respuesta Glosa → Individual» abierto en el Chrome del robot. "
-        "Ábralo, escoja la IPS, el radicado y la factura, y vuelva a correr."
-    )
+def _como_esta_siais(browser: Any, factura: str) -> tuple[Any, str]:
+    """(la pestaña lista, "") o (None, lo que se ve en el Chrome del robot)."""
+    pestanas = [pg for ctx in browser.contexts for pg in ctx.pages]
+    de_siais = [pg for pg in pestanas if "siais.fiduprevisora" in (pg.url or "")]
+    if not de_siais:
+        return None, (
+            f"el Chrome del robot tiene {len(pestanas)} pestaña(s) y ninguna es de SIAIS: "
+            "entre a SIAIS en la ventana que abrió ABRIR_CHROME_SIAIS.cmd, no en su Chrome "
+            "de siempre"
+        )
+    for pg in de_siais:
+        try:
+            if not pg.locator("#tableIndexRespuesta").count():
+                continue
+            escogida = factura_escogida(pg)
+        except Exception:  # noqa: BLE001
+            continue  # la pestaña está cargando: se mira en la vuelta siguiente
+        if escogida == factura_corta(factura):
+            return pg, ""
+        return None, (
+            f"SIAIS está en «Respuesta Glosa → Individual», con la factura "
+            f"«{escogida or 'ninguna'}»: escoja la IPS, el radicado y la "
+            f"{factura_corta(factura)}"
+        )
+    if any("login" in (pg.url or "") for pg in de_siais):
+        return None, "SIAIS está en la pantalla de entrada: inicie sesión"
+    return None, "SIAIS está abierto, pero no en «Respuesta Glosa → Individual»"
+
+
+def pagina_de_siais(
+    browser: Any, factura: str, espera_min: float = 5, *, dormir=time.sleep, reloj=time.time
+) -> Any:
+    """La pestaña de SIAIS con «Respuesta Glosa → Individual» y la factura escogida.
+
+    Espera hasta `espera_min` minutos a que el auditor entre y la escoja, y dice cada
+    medio minuto qué ve (mandamiento 6: nunca una pantalla muda)."""
+    fin = reloj() + espera_min * 60
+    ultimo = ""
+    while True:
+        pg, falta = _como_esta_siais(browser, factura)
+        if pg is not None:
+            return pg
+        if reloj() >= fin:
+            raise SinSiais(f"Pasaron {espera_min:g} minutos y {falta}. Vuelva a correr.")
+        if falta != ultimo:
+            decir(f"  Esperando: {falta}…")
+            ultimo = falta
+        dormir(30 if espera_min * 60 >= 30 else 1)
 
 
 def factura_escogida(page: Any) -> str:
@@ -606,6 +641,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--max-renglones", type=int, default=0, help="piloto: 1. 0 = todos")
     ap.add_argument("--cdp", default=CDP_POR_DEFECTO, help="el Chrome de ABRIR_CHROME_SIAIS.cmd")
     ap.add_argument(
+        "--espera-minutos",
+        type=float,
+        default=5,
+        help="cuánto esperar a que el auditor entre a SIAIS y escoja la factura",
+    )
+    ap.add_argument(
         "--salida",
         type=Path,
         default=Path.home() / "Documents" / "PPL SIAIS",
@@ -646,7 +687,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             )
             return 2
         try:
-            page = pagina_de_siais(browser)
+            page = pagina_de_siais(browser, factura, args.espera_minutos)
             page.set_default_timeout(30000)
             avisos: list[str] = []
 
@@ -655,12 +696,6 @@ def main(argv: Optional[list[str]] = None) -> int:
                 dialogo.dismiss()
 
             page.on("dialog", _aviso)
-            escogida = factura_escogida(page)
-            if escogida != factura_corta(factura):
-                raise SinSiais(
-                    f"En SIAIS está escogida la factura «{escogida or 'ninguna'}». "
-                    f"Escoja la {factura_corta(factura)} y vuelva a correr."
-                )
             plan = emparejar(leer_la_tabla(page), respuestas, factura)
             _imprimir_el_plan(factura, plan, args.aplicar)
             for p in plan.pasos:

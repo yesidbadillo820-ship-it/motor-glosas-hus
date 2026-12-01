@@ -51,6 +51,17 @@ copiar al portapapeles no le funcionó.
 
 La parte del navegador no se ha corrido contra SIAIS de verdad: eso es el piloto.
 
+**El primer ensayo (01-12, 8:02 a. m.).** Se fusionó el #1335 y Yesid corrió el
+ensayo justo después de abrir `ABRIR_CHROME_SIAIS.cmd`. El robot sí encontró el Chrome
+del puerto 9222, pero paró de una: «No encontré SIAIS con "Respuesta Glosa →
+Individual" abierto en el Chrome del robot». No dijo qué veía. Lo más probable es que
+SIAIS no estuviera abierto todavía en esa ventana, que es un Chrome aparte, con otro
+perfil y sin la sesión del Chrome de siempre.
+- Ahora el robot espera hasta 5 minutos (`--espera-minutos`) a que el auditor entre a
+  SIAIS y escoja la factura, y cada medio minuto dice qué ve: ninguna pestaña de SIAIS,
+  la pantalla de entrada, otra página de SIAIS u otra factura escogida.
+- 5 pruebas nuevas, 32 en total.
+
 #### PENDIENTE
 - **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
   orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que
