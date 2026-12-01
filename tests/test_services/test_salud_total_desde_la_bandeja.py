@@ -272,11 +272,8 @@ def test_cada_registro_con_la_respuesta_de_su_grupo(db):
     salida = st.armar(db, NOTIFICACION)
     (factura,) = salida["facturas"]
     assert factura["glosa_id"] == libro.id and factura["incluida"], factura
-    assert (factura["registros"], factura["de_la_bandeja"], factura["en_cero_con_plantilla"]) == (
-        4,
-        3,
-        1,
-    )
+    assert (factura["registros"], factura["de_la_bandeja"], factura["en_cero_fuera"]) == (4, 3, 1)
+    assert factura["en_cero_con_plantilla"] == 0 and not factura["solo_en_cero"]
     por_registro = {r["NUMREG"]: r for r in salida["respuestas"]}
     so = por_registro["100000001"]
     assert so["Codigo_Respuesta_a_glosas"] == "RE9901"
@@ -290,10 +287,22 @@ def test_cada_registro_con_la_respuesta_de_su_grupo(db):
     ta = por_registro["100000003"]
     assert ta["Codigo_Respuesta_a_glosas"] == "RE9602"
     assert ta["Observacion_IPS"].startswith("ESE HUS NO ACEPTA LA GLOSA TA2301")
-    # La de $ 0 no está en el libro: la respuesta de la pantalla de Salud Total.
-    cero = por_registro["100000004"]
-    assert cero["ValorGlosaTotalxServ"] == 0.0 and cero["Codigo_Respuesta_a_glosas"] == "RE9602"
-    assert "SIN CONTRATO VIGENTE" in cero["Observacion_IPS"]
+    # PN-94 (Yesid, 30-11-2026): «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR PORQUE
+    # QUIERE DECIR QUE ESE ITEM NO SE GLOSO». La de $ 0 no va en el archivo.
+    assert "100000004" not in por_registro and len(salida["respuestas"]) == 3
+
+
+def test_la_factura_con_todo_en_cero_no_va(db):
+    """PN-94: si todos sus registros vienen en $ 0, no hay glosa que contestar."""
+    _la_factura_contestada(db)
+    solo_cero = _notificacion(
+        _registro("100000009", "DISPOSITIVO DE PRUEBA", "0.00", "TA06", "", "Dispositivos")
+    )
+    salida = st.armar(db, solo_cero)
+    (factura,) = salida["facturas"]
+    assert factura["solo_en_cero"] and factura["en_cero_fuera"] == 1
+    assert not factura["completa"] and not factura["incluida"]
+    assert salida["respuestas"] == []
 
 
 def test_el_archivo_que_va_a_salud_total(db):
@@ -303,10 +312,10 @@ def test_el_archivo_que_va_a_salud_total(db):
     texto = archivo.decode("cp1252")
     renglones = texto.split("\n")
     assert renglones[0].startswith("NumeroRad|PrefijoFac|NumeroFac|NUMREG")
-    assert len(renglones) == 5
+    assert len(renglones) == 4  # el encabezado y los 3 con plata: el de $ 0 no va (PN-94)
     assert all(len(r.split("|")) == 12 for r in renglones)
     assert all(len(r.split("|")[11]) <= 500 for r in renglones[1:])
-    assert "100000003" in texto and "100000004" in texto
+    assert "100000003" in texto and "100000004" not in texto
 
 
 def test_un_escrito_no_listo_no_va_en_el_archivo(db):
@@ -469,13 +478,13 @@ def test_la_ruta_revisa_y_baja_el_archivo(db, como):
     r = _subir(c, libro.id)
     assert r.status_code == 200, r.text
     d = r.json()
-    assert d["trae_esta_factura"] and d["registros"] == 4
+    assert d["trae_esta_factura"] and d["registros"] == 3
     assert d["nombre"].startswith("RTAGLOSA_900006037_") and d["nombre"].endswith("_1.txt")
     assert d["facturas"][0]["incluida"]
     baja = _subir(c, libro.id, descargar=True)
     assert baja.status_code == 200, baja.text
     assert "RTAGLOSA_900006037_" in baja.headers["content-disposition"]
-    assert baja.headers["x-registros"] == "4"
+    assert baja.headers["x-registros"] == "3"
     assert baja.content.decode("cp1252").startswith("NumeroRad|PrefijoFac|NumeroFac|NUMREG")
 
 

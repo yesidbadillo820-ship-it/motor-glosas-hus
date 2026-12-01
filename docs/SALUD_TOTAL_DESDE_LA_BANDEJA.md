@@ -21,9 +21,12 @@ bandeja como ya hemos echo tdo». Las tres decisiones de ese día están en
    - ❌ si no va, con el primer registro que falta y por qué;
    - y en «Lo que dice el archivo», cada respuesta distinta en sus 500 letras, para
      leerla antes de subirla.
-5. **«⬇ Descargar el archivo»** baja el RTAGLOSA de las facturas completas.
-6. Se sube con FileZilla a `RESPUESTA_GLOSA`, y en la misma ventana se deja el GI y el
-   archivo como evidencia.
+5. Con el GI escrito abajo, **«⬆ Subir a Salud Total»** lo sube solo a
+   `RESPUESTA_GLOSA`, comprueba que quedó, deja radicadas las facturas del archivo
+   con ese GI y guarda el pantallazo y el TXT en la carpeta del GI (el robot, abajo).
+6. Si se prefiere a mano: **«⬇ Descargar el archivo»** baja el RTAGLOSA, se sube con
+   FileZilla y en la misma ventana se deja el GI y el pantallazo (en PNG) como
+   evidencia.
 
 ## Qué lleva cada registro
 
@@ -51,10 +54,13 @@ uno de sus registros:
 Una glosa sin contestar en el archivo es una glosa aceptada. Por eso, antes de dejarla
 por fuera sin decirlo, la factura entera no va.
 
-**Los registros en $ 0.** Salud Total manda registros sin plata objetada: el 30-11 fueron
-154 en la HUS0000566818, todos de tarifas. Cartera no los carga al libro. Van con la
-respuesta de siempre de la pantalla de Salud Total, por familia de código (lo propuso
-Claude, PN-90).
+**Los registros en $ 0 no van (PN-94).** Salud Total manda registros sin plata
+objetada: el 30-11 fueron 182 en la HUS0000566818 y 9 en la HUS0000568783. Yesid, ese
+día: «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR PORQUE QUIERE DECIR QUE ESE ITEM
+NO SE GLOSO». El motor los quita del archivo y la ventana dice cuántos quitó. Antes
+iban con la respuesta de siempre de la pantalla de Salud Total (lo había propuesto
+Claude), y así se envió el archivo de ese día. Una factura con todos sus registros en
+$ 0 no va: no tiene glosa que contestar.
 
 ## SANITAS: su Excel, lleno con lo de la Bandeja (PN-91)
 
@@ -100,11 +106,64 @@ blanco y un libro simulado, el motor lo devolvió igual: 0 celdas distintas.
 esas tres columnas. **Lo que no se adivina:** si un renglón no tiene una respuesta
 segura, el Excel no se llena, ni siquiera en parte, y la ventana dice cuál falta.
 
+## El robot: «⬆ Subir a Salud Total» (PN-90)
+
+Yesid, 30-11-2026: «pero la idea es que el motor la suba de una vez a filezilla y tome
+pantallazo». Ese día ya había escogido «Robot desde la ventana».
+
+**Lo que hace**, en la ventana de «Marcar radicada» de una glosa de SALUD TOTAL:
+
+1. Arma el RTAGLOSA con la notificación y la Bandeja, igual que «⬇ Descargar».
+2. Entra al FTP de Salud Total por FTP con TLS (el «FTP explícito sobre TLS» de
+   FileZilla), con los datos guardados en el usuario de Windows del PC.
+3. Abre `/FactElectronica/900006037/RESPUESTA_GLOSA` (la carpeta del pantallazo de
+   FileZilla del 30-11) y mira si el archivo ya está. **Si está, no lo pisa**: para y
+   lo dice.
+4. Lo sube y comprueba con el comando SIZE del servidor que tiene el tamaño del
+   archivo. Esa respuesta no necesita el listado de la carpeta, que el 30-11 falló en
+   FileZilla después de una transferencia completa («GnuTLS -110»). Si el tamaño no
+   cuadra, no lo da por subido y nada queda radicado.
+5. Arma el **pantallazo**: la imagen de lo que contestó el servidor, con la carpeta,
+   el archivo, los dos tamaños, la hora y la huella SHA-256.
+6. Deja radicadas con el GI todas las facturas que van en el archivo, y guarda el
+   pantallazo y el TXT en la carpeta del GI, como el envío por correo (P-258).
+
+**«🔌 Probar la conexión»** entra, abre la carpeta y la lee, pero no sube nada ni
+toca la base. Es el primer paso del piloto.
+
+**Los datos de la conexión.** Van en el usuario de Windows que corre el motor, como
+la clave de FOMAG. Nunca en el chat, en un archivo del repositorio ni en la base. En
+PowerShell normal, sin administrador, con el servidor y el usuario que usa FileZilla:
+
+```powershell
+cd C:\motor-glosas\repo
+[Environment]::SetEnvironmentVariable("SALUDTOTAL_FTP_HOST", "<el servidor de FileZilla>", "User")
+[Environment]::SetEnvironmentVariable("SALUDTOTAL_FTP_USER", "<el usuario de FileZilla>", "User")
+$s = Read-Host "Clave del FTP de Salud Total (no se ve al escribirla)" -AsSecureString
+$b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+[Environment]::SetEnvironmentVariable("SALUDTOTAL_FTP_PASSWORD", [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b), "User")
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); Remove-Variable s, b
+if ([Environment]::GetEnvironmentVariable("SALUDTOTAL_FTP_PASSWORD", "User")) { "Clave guardada" } else { "No quedo guardada" }
+```
+
+El motor los lee del registro de Windows, así que no hay que reiniciarlo. Si se
+necesitan, hay tres más: `SALUDTOTAL_FTP_PORT` (si no es el 21),
+`SALUDTOTAL_FTP_CARPETA` (si cambia la carpeta) y `SALUDTOTAL_FTP_IMPLICITO=1` (TLS
+implícito, puerto 990). Y si Windows no reconoce el certificado del servidor y
+FileZilla mostró «Certificado desconocido», se guarda su huella SHA-256 en
+`SALUDTOTAL_FTP_HUELLA`: el motor solo manda la clave a un servidor con esa huella.
+
+**El piloto**, con la orden de Yesid:
+
+1. Guardar los datos con el comando de arriba.
+2. «🔌 Probar la conexión» y mirar el pantallazo: debe salir la carpeta con lo que
+   hay.
+3. Una factura de verdad: «🔎 Revisar qué va», el GI y «⬆ Subir a Salud Total».
+   Comprobar en FileZilla (F5) que el archivo está con su tamaño.
+
 ## Lo que falta
 
-- **El robot** que lo sube solo a `RESPUESTA_GLOSA`, comprueba que quedó y arma la
-  evidencia y la carpeta del GI. Lo escogió Yesid («Robot desde la ventana»), y va con
-  piloto y con su orden.
+- **El piloto del robot**, con la orden de Yesid (los pasos de arriba).
 - **P-273**: qué significa el número del final del nombre (`_1`). La pantalla de Salud
   Total pone `_1` a la extemporánea o de fondo, `_2` a la ratificada y `_3` a lo demás,
   y dos archivos del mismo día se llaman igual.
@@ -120,6 +179,10 @@ segura, el Excel no se llena, ni siquiera en parte, y la ventana dice cuál falt
 - `POST /glosas/{id}/salud-total/archivo` y `POST /glosas/{id}/sanitas/excel`
   (`app/api/routers/glosas.py`): revisan o, con `?descargar=1`, bajan el archivo. No
   escriben nada en la base.
+- `app/services/salud_total_ftps.py` y `POST /glosas/{id}/salud-total/subir`: el robot
+  que sube el RTAGLOSA y el ensayo (`ensayo`). Pruebas en
+  `tests/test_services/test_salud_total_ftps.py`, con un servidor de mentiras; el
+  30-11 también se probó contra un FTP con TLS de verdad, montado en el contenedor.
 - La ventana: `ARCHIVO_DE_LA_ENTIDAD`, `pasosDelArchivo` y `prenderElArchivo` en
   `static/v2/v2-bandeja.js`, los mismos para las dos entidades.
 - Pruebas: `tests/test_services/test_salud_total_desde_la_bandeja.py`,

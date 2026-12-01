@@ -1,0 +1,74 @@
+### El robot de PPL para SIAIS: contesta renglón por renglón con lo que tiene el motor (30-11)
+
+**De dónde sale.** Yesid, 30-11: «vamos a cuadrar el motor para que radique de PPL». Ese
+día escogió cómo trabaja el robot (OT-13, en `docs/DECISIONES_DEL_AUDITOR.md`):
+- solo por «Individual», porque el usuario del HUS no tiene permiso para la masiva;
+- lo que pase de 2.000 caracteres no se sube, y queda para revisar;
+- el adjunto es el PDF del motor;
+- el valor sustentado es la glosa menos lo aceptado.
+
+Para armarlo mandó la página de SIAIS guardada con «Responder glosa» abierto
+(`siais_responder.html`). Se le dio una línea para la consola que la descarga, porque
+copiar al portapapeles no le funcionó.
+
+**Lo que se vio en esa página.**
+- El código de respuesta es una lista (select2). RE9901 es la opción 8.
+- Al escoger el código, SIAIS pone solo lo aceptado y lo sustentado. Con RE9901, RE9502,
+  RE9501, RE9601 o RE9602 pone $0 aceptado y la glosa como sustentado. Con RE9701 o
+  RE9702 acepta todo. Con RE9801 deja escribir lo aceptado.
+- La observación pide entre 10 y 2.000 caracteres.
+- El adjunto se sube apenas se escoge, en PDF o imagen, hasta 2 por renglón. Va a
+  `/disan/respuesta/adjunto`.
+- «Responder» va a `/disan/respuesta/create` y contesta si quedó. En el último renglón
+  de la factura, la ventana dice «Factura Respondida».
+
+**Lo que se hizo.** `tools/radicar_ppl_siais.py` y `tools/ABRIR_CHROME_SIAIS.cmd`.
+- **El Chrome:** el robot se engancha al Chrome que abre el .cmd, donde el auditor
+  entró a SIAIS y escogió la IPS, el radicado y la factura.
+- **De dónde saca cada respuesta:** del motor, el escrito de cada renglón (en las CL, el
+  de la médica que se pegó), su código y lo aceptado. También arma el PDF radicable de
+  la factura.
+- **Cómo empareja:** cada renglón de SIAIS va con el del motor por código y valor. Si
+  dos renglones del motor tienen el mismo código y valor y respuestas distintas, no
+  adivina.
+- **Lo que comprueba en cada renglón:**
+  - que la ventana sea de esa factura y ese valor;
+  - lo que SIAIS puso de aceptado y sustentado;
+  - que la observación quedó completa;
+  - que el PDF se subió;
+  - lo que respondió SIAIS.
+- **El freno contra contestar dos veces:** si el renglón sigue en la tabla después de
+  contestarlo, se detiene.
+- **Cómo se corre:** sin `--aplicar` solo ensaya. Con `--max-renglones 1` es el piloto.
+  Deja un informe CSV y el PDF en `--salida`.
+
+**Prueba.** Hay 27 pruebas en `tests/test_tools/test_radicar_ppl_siais.py`:
+- cómo se leen los renglones y los valores;
+- qué se sube y qué se deja para revisar;
+- cómo se emparejan, con renglones iguales y distintos;
+- la lectura del motor y el PDF, con la factura inventada de las pruebas de pegar
+  escritos.
+
+La parte del navegador no se ha corrido contra SIAIS de verdad: eso es el piloto.
+
+#### PENDIENTE
+- **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
+  orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que
+  el renglón contestado siga en la tabla: entonces el robot para, y hay que ver cómo lo
+  marca SIAIS.
+- **Marcar en el motor como radicado** lo que se contestó en SIAIS. El robot todavía no
+  lo hace.
+- **Escoger la factura en SIAIS** (IPS, radicado y factura) todavía lo hace el auditor.
+- **El nombre y el cargo del funcionario** van en blanco hasta que Yesid diga otra cosa.
+
+#### LO QUE SIGUE
+- La salida del ensayo de Yesid con la HUS0000577048.
+
+#### CHANGELOG
+- `tools/radicar_ppl_siais.py` (nuevo): `respuestas_del_motor()`, `guardar_el_pdf()`
+  (con `pdf_radicable`), `emparejar()`, `pendientes()`, `Respuesta.por_que_no()` y la
+  parte de SIAIS (`pagina_de_siais`, `leer_la_tabla`, `contestar`). Los pesos se leen
+  con `tools/_dinero.py`.
+- `tools/ABRIR_CHROME_SIAIS.cmd` (nuevo): el Chrome con el puerto 9222 en SIAIS, igual
+  que el del SIA de la ADRES.
+- `tests/test_tools/test_radicar_ppl_siais.py` (nuevo): 27 pruebas.

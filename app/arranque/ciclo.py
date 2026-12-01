@@ -539,6 +539,24 @@ async def lifespan(app: FastAPI):
             pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN facturas_adres (relleno): {e}")
 
+    # 30-11-2026 (PPL, HUS0000577048): el radicado entraba con el «_x000D_» de Excel
+    # («VCO-FIDUPREVISORA-2024-R1-18931_x000D_») y así salía en el PDF que va a la
+    # entidad. La importación ya lo quita; esto limpia los que quedaron guardados.
+    # Es idempotente: la segunda vez no encuentra nada.
+    try:
+        from app.services.recepcion_service import limpiar_radicados_guardados
+
+        limpias = limpiar_radicados_guardados(db)
+        db.commit()
+        if limpias:
+            logger.warning(f"MIGRACIÓN: radicado sin «_x000D_» de Excel en {limpias} glosa(s)")
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
+        logger.warning(f"MIGRACIÓN radicado con «_x000D_»: {e}")
+
     # 25-11-2026: lo que cuenta para la plata en las facturas ADRES que siguen
     # abiertas, con la regla por servicio. La marca se guardaba mirando solo
     # renglones seguidos y a la HUS314460 (paquete 31142) le contaba tres CLENOX

@@ -26,11 +26,12 @@ Aquí el archivo (`RTAGLOSA_900006037_….txt`, el mismo formato) sale de la Ban
    respuestas distintas y ni el valor ni el servicio dicen cuál es la suya, el registro
    queda «sin decidir» y esa factura no sale en el archivo.
 
-Lo que no tiene grupo en el libro:
-- un registro en $ 0 (Salud Total los manda: 154 en la HUS0000566818 del 30-11, todos
-  de tarifas) no es plata objetada y Cartera no lo carga al libro. Va con la
-  respuesta de siempre de la pantalla de Salud Total, por familia de código (lo
-  propuso Claude, PN-90);
+Lo que no va en el archivo:
+- un registro en $ 0 (Salud Total los manda: 182 en la HUS0000566818 del 30-11). Yesid,
+  30-11-2026 (PN-94): «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR PORQUE QUIERE
+  DECIR QUE ESE ITEM NO SE GLOSO». Antes iban con la respuesta de siempre de la
+  pantalla de Salud Total (lo había propuesto Claude) y así se envió el archivo de ese
+  día;
 - un registro con plata y sin respuesta en la Bandeja deja la factura por fuera, con
   el motivo: una glosa sin contestar en el archivo es una glosa aceptada.
 
@@ -635,7 +636,11 @@ def armar(
     respuestas: list[dict] = []
     for numero, registros_crudos in por_factura.items():
         libro = glosa_del_libro(db, numero)
-        registros = [Registro(fila=f) for f in registros_crudos]
+        # PN-94 (Yesid, 30-11-2026): «CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN QUITAR
+        # PORQUE QUIERE DECIR QUE ESE ITEM NO SE GLOSO». No van en el archivo.
+        todos = [Registro(fila=f) for f in registros_crudos]
+        registros = [r for r in todos if r.valor > 0.5]
+        en_cero_fuera = len(todos) - len(registros)
         ajena = (
             libro is not None
             and usuario is not None
@@ -668,7 +673,9 @@ def armar(
                     r.motivo = freno
         problemas = [r for r in registros if r.origen in (SIN_RESPUESTA, SIN_DECIDIR)]
         prefijo = (registros_crudos[0].get("PrefijoFac") or "").strip()
-        completa = libro is not None and not ajena and not problemas
+        # Una factura con todos sus registros en $ 0 no tiene glosa que contestar.
+        solo_en_cero = not registros
+        completa = libro is not None and not ajena and not problemas and not solo_en_cero
         incluida = completa and (escogidas is None or numero in escogidas)
         resumen.append(
             {
@@ -676,10 +683,12 @@ def armar(
                 "numero": numero,
                 "glosa_id": getattr(libro, "id", None),
                 "radicado_salud_total": registros_crudos[0].get("NumeroRad") or "",
-                "registros": len(registros),
+                "registros": len(todos),
                 "valor": sum(r.valor for r in registros),
                 "de_la_bandeja": sum(1 for r in registros if r.origen == DE_LA_BANDEJA),
                 "en_cero_con_plantilla": sum(1 for r in registros if r.origen == DE_LA_PLANTILLA),
+                "en_cero_fuera": en_cero_fuera,
+                "solo_en_cero": solo_en_cero,
                 "aceptado": sum(r.aceptado for r in registros),
                 "completa": completa,
                 "incluida": incluida,

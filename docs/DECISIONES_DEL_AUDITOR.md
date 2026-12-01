@@ -3363,6 +3363,49 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - La ficha del motor todavía dice correo a `cajacopieps.com`: P-252.
     (`bitacora/2026-11-24_1420_proteger-el-escrito-de-quemados-lo-arma-el-motor-y-su-portal.md`)
 
+  - *30-11-2026, PPL se contesta en SIAIS con la respuesta de la médica:* Yesid,
+    con las fotos del portal SIAIS de Fiduprevisora (`siais.fiduprevisora.danteti.co`)
+    y la HUS0000577048: «vamos a cuadrar el motor para que radique de PPL pero
+    necesito que se cambie la respuesta del motor por la respuesta que la medico
+    dio en DGH en el motor esta y se echo 5 minutos por item». Mandó el trámite
+    de DGH de esa factura (`CRRPTRAMITEOBJECION`, N.º 197774).
+    - → *Sin preguntar:* en las glosas CL de PPL va el texto de la médica de su
+      trámite de DGH, tal cual (MG-26), y no el escrito de la IA.
+    - *Lo que vio Claude en las fotos (no lo dijo Yesid):* en «Respuesta Glosa →
+      Individual» se escoge IPS, radicado y factura, y cada renglón se contesta
+      con código de respuesta, valor aceptado, valor sustentado, nombre y cargo
+      del funcionario, una observación de **máximo 2.000 caracteres** y un
+      archivo adjunto. Los textos de la médica caben (de 759 a 1.394); el
+      escrito del motor no. El menú trae también «Masiva (Glosas)» y «Masiva
+      (Facturas)», que todavía no se han visto por dentro.
+    - *Lo propuso Claude (falta que lo confirme):* los textos de esa factura se
+      pegan en el motor con `tools/pegar_escritos_en_el_motor.py`, primero el
+      ensayo; y el robot de SIAIS se arma cuando se vea la carga masiva, con
+      piloto de una factura.
+    - *Hecho el 30-11:* los textos de la médica de la HUS0000577048 quedaron en
+      el motor con `tools/pegar_escritos_en_el_motor.py` (5 grupos LISTO).
+    - *30-11, la masiva:* SIAIS responde «El usuario en sesión no está autorizado
+      para acceder al módulo de gestión de respuesta masiva de glosa». En
+      «Reporte Glosas IPS» salen todas las glosas de la IPS (8.377 renglones el
+      30-11), con su estado («SIN RESPUESTA»), y se pueden bajar a Excel.
+    - *30-11, el robot de SIAIS.* Yesid escogió en el chat, entre las opciones
+      que le dio Claude:
+      1. «Solo Individual»: el robot contesta renglón por renglón en
+         «Individual» y no se pide a SIAIS el permiso de la masiva.
+      2. Una respuesta que pase de 2.000 caracteres «La deja para revisar»: no se
+         sube, se lista aparte para que el gestor la acorte, y nunca se corta.
+      3. El adjunto de cada renglón es el «PDF del motor» de la factura (MG-27).
+      4. El valor sustentado es la glosa menos lo aceptado.
+      - → *Sin preguntar:* armar el robot así, con piloto de una factura y la
+        orden de Yesid antes de cada corrida. El nombre y el cargo del
+        funcionario no son obligatorios: van en blanco mientras él no diga otra
+        cosa (lo propuso Claude).
+      - *Hecho el 30-11:* `tools/radicar_ppl_siais.py` y
+        `tools/ABRIR_CHROME_SIAIS.cmd`, con lo que se vio en la página de SIAIS
+        que mandó Yesid. Falta el piloto con la HUS0000577048
+        (`bitacora/2026-11-30_1747_robot-de-ppl-para-siais.md`).
+    (`bitacora/2026-11-30_1659_ppl-en-siais-con-la-respuesta-de-la-medica.md`)
+
   *(18-11-2026 · chat de ese día ·
   `bitacora/2026-11-18_1527_sin-el-servidor-no-se-concluye-que-falta-y-las-seis-respuest.md`)*
 - **OT-14 · SIIFA Socorro: lo nuevo se revisa por fecha, no con la bajada completa.**
@@ -4361,6 +4404,13 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-11-24_1224_el-motor-no-acepta-nada-y-la-tarifa-de-quemados.md` ·
   `bitacora/2026-11-26_1134_el-motor-envia-la-respuesta-desde-el-buzon-del-hospital.md` ·
   `bitacora/2026-11-26_1523_el-motor-ya-no-propone-aceptar.md`)*
+  - 30-11-2026 (HUS0000577180, CL0701; *lo aplicó Claude*, no es decisión nueva): el
+    freno no veía «ESE HUS ACEPTA GLOSA $ 12.940…», sin el artículo, que es como escribe
+    la médica en DGH. Pegada sin hacer «Aceptar parcial», quedaba LISTO con el PDF en
+    RE9901 y $ 0 aceptado. Ahora ve «ACEPTA GLOSA» con el artículo o sin él. Corre solo
+    en el análisis en defensa y en «Corregir a mano» sin valor aceptado: las actas de
+    conciliación no pasan por él. En los 29 papeles del juego dorado no marca ninguno
+    nuevo. Detalle: `bitacora/2026-11-30_1620_el-freno-mg-25-ve-acepta-glosa-sin-articulo.md`.
 - **MG-26 · En las glosas CL va la respuesta de la médica, también en el MASIVO y en
   lo que se le entrega a la entidad.** Yesid, 25-11-2026, con el trámite de objeción
   de DGH de la HUS0000574652 (SURA ARL): «como es CL las medicas dan su propia
@@ -4514,6 +4564,31 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     fuera. Desde el 30-11 queda RESPONDIDA, como cualquier defensa.
   *(30-11-2026 · chat de ese día ·
   `bitacora/2026-11-30_1400_glosa-de-bolivar-soat-a-la-hus0000220099-la-respuesta.md`)*
+
+- **MG-31 · Los escritos que corrige Claude se ponen en el motor con un comando, no
+  pegados a mano.** Yesid, 30-11-2026, en dos chats el mismo día (HUS0000566818 de SALUD
+  TOTAL y HUS0000577180 de SALUD MIA): «EN LUGAR DE YO COLOCARLE ESE ESCRITO A MANO LO
+  PUEDES COLOCAR DIRECTAMENTE EN EL MOTOR CON UN CODIGO DE UNA VEZ».
+  - → *Sin preguntar:* Claude entrega el archivo con los escritos de la factura y el
+    comando `tools/pegar_escritos_en_el_motor.py` (PR #1330). Guarda cada escrito con
+    el mismo código del botón «Corregir a mano»: frenos, veredicto, renglones iguales
+    (MG-24), Auditoría y versión. Sin `--aplicar` solo muestra qué haría.
+  - *Lo propuso Claude:* ese comando no toca la glosa que aceptó plata si el escrito
+    del archivo es de defensa. La respuesta de la médica que acepta una parte de una CL
+    (MG-26) lleva «valor_aceptado» en el archivo, y entra solo donde el motor ya tiene
+    ese valor aceptado («◐ Aceptar parcial» y analizar ese concepto). En otro código el
+    archivo no se lee, porque desde el motor no se acepta nada (MG-25). Detalle:
+    `bitacora/2026-11-30_1704_el-comando-de-escritos-pone-lo-que-acepta-la-medica.md`.
+  - Con la HUS0000577180 pidió: «NECESITO COLOCAR EN EL MOTOR ESA RESPUESTA QUE LA
+    MEDICO DIO EN DGH». La CL0701 va con la respuesta de la médica del trámite N.º
+    197736, tal cual (MG-26). *Lo propuso Claude:* los demás conceptos siguen la
+    posición que quedó confirmada en ese trámite, con los folios de los PDF radicados.
+    Esos cuatro se pusieron el 30-11 con una copia suelta de otro comando
+    (`poner_escritos_a_mano.py`, que entra por la página con el usuario del motor). No
+    quedó en el repositorio, para no tener dos comandos que hacen lo mismo.
+  *(30-11-2026 · los dos chats de ese día ·
+  `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
+  `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -7795,6 +7870,42 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(30-11-2026 · chat de ese día · `app/data/correo_de_respuesta_de_glosas.json` ·
   `app/services/radicacion_entidades.py` · `static/v2/v2-bandeja.js` ·
   `bitacora/2026-11-30_1418_salud-mia-por-correo-cuando-la-plataforma-no-deja.md`)*
+  - *10-11-2026, el JSON de «Respuesta Glosa» en SAGIS (HUS570980, nota
+    NCDGH337598):* es el cargue «2. Cargue de Archivo .JSON sin etiqueta CUV -
+    (RIPS Completo)». Yesid respondió:
+    - el valor de cada servicio: «el aceptado»;
+    - qué servicios lleva: «servicios glosados»;
+    - si los consecutivos son los de «Cuentas Médica»: «si»;
+    - si se puede radicar solo con los soportes y la nota crédito: «no la deja
+      pasar».
+    - → *Sin preguntar:* el JSON es el RIPS de la nota crédito, solo con los
+      servicios glosados y su valor aceptado. Cada servicio lleva el número de su
+      renglón en «Cuentas Médica» (una sola lista por usuario), y lleva
+      `tipoNota` y `numNota`.
+    - Con eso SAGIS pasó la numeración, pero siguió diciendo «La sumatoria de los
+      valores aceptados no corresponde con la sumatoria de los valores en el
+      archivo cargado». Se le armó a Yesid la carta para la mesa de ayuda de
+      SAGIS. Cómo suma su validador no se supo.
+    (`bitacora/2026-11-10_1637_saludmia-sagis-el-json-de-la-nota-credito.md`)
+- **PN-94 · SALUD TOTAL: los registros en $ 0 no van en el archivo de respuesta.**
+  Yesid, el 30-11-2026, con el RTAGLOSA de la HUS0000566818 y la HUS0000568783 ya
+  subido: «UNA ACLARACION PARA SALUD TOTAL CUANDO VAYAN GLOSAS POR 0 ESAS SE DEBEN
+  QUITAR PORQUE QUIERE DECIR QUE ESE ITEM NO SE GLOSO YO YA LA ENVIE MAL PERO PARA
+  TENERLA EN CUENTA». Ese archivo llevaba 191 registros en $ 0 de 450.
+  - → *Sin preguntar:* el archivo de Salud Total (el de «⬇ Descargar» y el del robot,
+    PN-90) no lleva los registros en $ 0, y la ventana dice cuántos quitó. Una factura
+    con todos sus registros en $ 0 no va: no tiene glosa que contestar.
+  - Reemplaza lo que en PN-90 había propuesto Claude: que los registros en $ 0 fueran
+    con la respuesta de siempre de la pantalla de Salud Total.
+  - El robot de PN-90 («⬆ Subir a Salud Total») quedó hecho ese día. *Lo propuso Claude
+    (falta que lo confirme):* el número con que quedan radicadas las facturas es el GI,
+    como en el envío por correo (P-258); los datos del FTP van en el usuario de Windows
+    del PC, como la clave de FOMAG; si el archivo ya está en la carpeta, no se pisa; y
+    lo que prueba que quedó es el tamaño que dice el servidor (SIZE), no el listado.
+
+  *(30-11-2026 · chat de ese día · `app/services/salud_total_desde_la_bandeja.py` ·
+  `app/services/salud_total_ftps.py` · `docs/SALUD_TOTAL_DESDE_LA_BANDEJA.md` ·
+  `bitacora/2026-11-30_1726_el-robot-que-sube-el-rtaglosa-a-salud-total.md`)*
 
 ### Ya no se hace (cambiado después)
 

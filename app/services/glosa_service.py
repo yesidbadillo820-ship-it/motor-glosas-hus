@@ -14512,15 +14512,18 @@ def ofrece_reconocer_el_valor(texto: str) -> bool:
 # queda NO LISTO. Solo en el modo «defender» y sin «Valor aceptado»: lo que acepta
 # el auditor (o la médica, en una CL) va tal cual. Es una comprobación de lo que el
 # escrito trae, no una red: no cambia el texto.
+# 30-11-2026 (HUS0000577180, CL0701): «GLOSA» con el artículo o sin él. La médica escribe
+# «ESE HUS ACEPTA GLOSA $ 12.940…» y el freno pedía «ACEPTA LA GLOSA»: pegada sin hacer
+# «Aceptar parcial», quedaba LISTO con el PDF en RE9901 y $ 0 aceptado.
 _RE_EL_HOSPITAL_ACEPTA = re.compile(
     r"\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
-    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:ACEPTA|ACEPTAR[ÁA])\s+(?:LA\s+GLOSA|PARCIALMENTE"
+    r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:ACEPTA|ACEPTAR[ÁA])\s+(?:(?:LA\s+)?GLOSA\b|PARCIALMENTE"
     r"|[ÚU]NICAMENTE|SOLO|EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+AJUSTE"
     r"|EL\s+EXCEDENTE|\$)"
     r"|\b(?:ESE\s+HUS|EL\s+HUS|EL\s+HOSPITAL|LA\s+INSTITUCI[OÓ]N|LA\s+IPS|ESTA\s+IPS"
     r"|ESTA\s+ENTIDAD|LA\s+ESE)\s+(?:RECONOCE|RECONOCER[ÁA]|ASUME|ASUMIR[ÁA])\s+"
     r"(?:EL\s+VALOR|ESE\s+VALOR|DICHO\s+VALOR|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
-    r"|(?<!NO\s)\bSE\s+ACEPTA(?:N)?\s+(?:PARCIALMENTE|LA\s+GLOSA|EL\s+VALOR|ESE\s+VALOR"
+    r"|(?<!NO\s)\bSE\s+ACEPTA(?:N)?\s+(?:PARCIALMENTE|(?:LA\s+)?GLOSA\b|EL\s+VALOR|ESE\s+VALOR"
     r"|LA\s+DIFERENCIA|EL\s+EXCEDENTE|\$)"
     r"|\bACEPTA\s+PARCIALMENTE\s+LA\s+GLOSA\b",
     re.IGNORECASE,
