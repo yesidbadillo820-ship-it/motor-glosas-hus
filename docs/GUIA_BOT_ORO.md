@@ -1191,6 +1191,9 @@ sale del video 1. Al autor se la encontró un programa que busca estrategias
 | Dukascopy, desde que se grabó el video (16-04-2025) | 113 | +0,17 R (t 1,9) | 1,66 |
 | Dukascopy con 0,10 USD de deslizamiento | 453 | +0,10 R (t 2,0) | 1,31 |
 
+HistData no trae el precio de compra y el de venta por separado: se le cobró
+un spread fijo de 0,08. Dukascopy sí los trae, minuto a minuto.
+
 - **La prueba que más pesa** es la de los años que el programa no vio. Si se
   prueban miles de reglas, alguna gana por suerte en los años con que se buscó.
   En 2009-2017 y desde abril de 2025 esta también ganó.
