@@ -100,5 +100,4 @@ comando en el PC.
 - Pruebas nuevas: `tests/test_services/test_los_conceptos_repetidos_van_juntos.py` y
   `tests/test_tools/test_recomponer_texto_de_conceptos.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-35. Se escribió como MG-34 y chocó con el MG-34 de
-  «Analizar todos» (#1342), que se fusionó antes. Antes, el MG-32 de Mundial se renumeró a
-  MG-33 porque chocó con el MG-32 de la respuesta de DGH (#1340).
+  «Analizar todos» (#1342), que se fusionó antes.

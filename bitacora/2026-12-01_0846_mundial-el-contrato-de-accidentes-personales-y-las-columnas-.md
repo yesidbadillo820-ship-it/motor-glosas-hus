@@ -87,8 +87,8 @@ avisos copia el nombre y el documento de un paciente.
   «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE» por aparte.
 - Pruebas: `tests/test_services/test_mundial_accidentes_personales_y_la_causal_de_tarifa.py`
   (nueva) y 4 casos en `tests/test_tools/test_reanalizar_aseguradoras_extemporaneas.py`.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-33 (se escribió como MG-32 y chocó con el MG-32 de
-  la respuesta de DGH, del #1340, fusionado antes; se renumeró el 01-12).
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-32. Chocó con el MG-32 de la respuesta de DGH (#1340),
+  y esa sesión pasó la suya a MG-33 en el #1342.
 - La prueba de las fechas al revés del tablero
   (`tests/test_api/test_tablero_cuenta_como_gestion.py`) fallaba el día 1 de cada mes, con
   cualquier código: su «hasta» era el día 1 del mes, igual a hoy. El 01-12 tenía en ROJO el

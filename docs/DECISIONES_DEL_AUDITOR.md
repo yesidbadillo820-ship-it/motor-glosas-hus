@@ -4635,7 +4635,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     el mismo día y esta se fusionó después. Se renumeró a MG-33 sin cambiarle el texto.
     La bitácora `2026-12-01_0857_respuesta-de-dgh-en-el-motor.md` la cita como MG-32.
 
-- **MG-33 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
+- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
   la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
   MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
   MUNDIAL Y LA COLUMNA DEL EXCEL».
