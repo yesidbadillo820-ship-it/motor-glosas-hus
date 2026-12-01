@@ -51,6 +51,49 @@ copiar al portapapeles no le funcionó.
 
 La parte del navegador no se ha corrido contra SIAIS de verdad: eso es el piloto.
 
+**El primer ensayo (01-12, 8:02 a. m.).** Se fusionó el #1335 y Yesid corrió el
+ensayo justo después de abrir `ABRIR_CHROME_SIAIS.cmd`. El robot sí encontró el Chrome
+del puerto 9222, pero paró de una: «No encontré SIAIS con "Respuesta Glosa →
+Individual" abierto en el Chrome del robot». No dijo qué veía. Lo más probable es que
+SIAIS no estuviera abierto todavía en esa ventana, que es un Chrome aparte, con otro
+perfil y sin la sesión del Chrome de siempre.
+- Ahora el robot espera hasta 5 minutos (`--espera-minutos`) a que el auditor entre a
+  SIAIS y escoja la factura, y cada medio minuto dice qué ve: ninguna pestaña de SIAIS,
+  la pantalla de entrada, otra página de SIAIS u otra factura escogida.
+- 5 pruebas nuevas, 32 en total.
+
+**El ensayo de verdad (01-12, 8:05 a. m.).** Con SIAIS abierto en la ventana del robot
+y la factura escogida, el ensayo leyó los 6 renglones y dijo «contesta con RE9901» en
+los 6. Los caracteres de cada uno (746, 1.377, 968, 964, 964 y 894) son los de los
+textos de la médica del trámite 197774, sin el `_x000d_`: lo que el robot va a subir es
+lo que se pegó en el motor. No tocó nada en SIAIS.
+- El primer renglón que contestaría el piloto es el CL0101 de $1.315.200 (habitación),
+  cuyo texto dice «INICIO EL 29/11/2026». Se le avisó a Yesid antes del piloto: decide
+  él si va así o lo corrige primero con la médica.
+
+**El piloto (01-12, 8:31 a. m.).** Yesid corrió `--aplicar --max-renglones 1`. El
+robot armó el PDF de la factura (`HUS0000577048.pdf`) y fue al CL0101 de $1.315.200,
+pero paró antes de llenar nada: «No se abrió "Responder glosa" al hacer clic en el
+renglón». **No se envió nada a SIAIS.**
+- La causa está en la página que mandó Yesid: en SIAIS el clic en el renglón solo lo
+  selecciona, y «Responder glosa» se abre con el botón del libro (📖), el primero de
+  los cuatro de arriba de la tabla (`buttons-prestador-create`), que se habilita
+  cuando hay un renglón seleccionado.
+- Ahora el robot selecciona el renglón (sin tocarlo si ya estaba seleccionado,
+  porque el clic alterna la selección), espera a que el libro se habilite y lo usa.
+- Con este arreglo también entraron dos rojos de la revisión del 01-12: el `except`
+  de la pestaña que carga sin su nota `# adorno`, y la prueba del tablero de las
+  fechas al revés, que fallaba todos los días 1 del mes (ese día pide hasta mañana).
+
+**La primera respuesta en SIAIS (01-12, 8:36 a. m.).** Yesid volvió a correr el piloto
+con el robot de antes (el arreglo del libro no estaba fusionado). Mientras el robot
+esperaba la ventana, él la abrió con el libro (📖), y el robot siguió solo: código,
+valores, observación, PDF y «Responder». SIAIS contestó «La Glosa fue Respondida
+Exitosamente!» y el CL0101 de $1.315.200 salió de la tabla; quedan 5 renglones.
+- Yesid: «eso lo debe hacer ella el bot». Es el arreglo del libro, en el PR.
+- El robot escribió «(factura respondida)» porque SIAIS devolvió un segundo dato
+  mayor que cero. No es cierto: quedan 5 renglones. Se corrige ese letrero.
+
 #### PENDIENTE
 - **El piloto con la HUS0000577048**, primero el ensayo y después un renglón, con la
   orden de Yesid. Hay que mirar en SIAIS y en «Reporte Glosas IPS» cómo quedó. Puede que

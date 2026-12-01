@@ -286,17 +286,17 @@ def test_la_plata_recuperada_cuadra_con_gestion(como, db_session):
 def test_la_plata_recuperada_con_las_fechas_al_reves_las_voltea_y_lo_dice(como, db_session):
     _un_poco_de_todo(db_session)
     hoy = _hoy()
-    # 01-12-2026: con «hasta» en el día 1 del mes, el primer día de cada mes las dos
-    # fechas eran la misma, no había nada que voltear y la prueba fallaba sin que el
-    # código cambiara. Ayer siempre va antes de hoy.
-    ayer = hoy - timedelta(days=1)
+    inicio = hoy.replace(day=1)
+    # El día 1 del mes, «hoy» y «el 1» son la misma fecha y no hay nada que voltear
+    # (así falló el 01-12-2026): se pide hasta mañana, que también cubre lo de hoy.
+    fin = hoy if hoy > inicio else hoy + timedelta(days=1)
     d = (
         como(COORDINACION)
-        .get(f"/glosas/dashboard-plata-recuperada?desde={hoy}&hasta={ayer}")
+        .get(f"/glosas/dashboard-plata-recuperada?desde={fin}&hasta={inicio}")
         .json()
     )
     assert d["fechas_volteadas"] is True
-    assert d["desde"] == str(ayer) and d["hasta"] == str(hoy)
+    assert d["desde"] == str(inicio) and d["hasta"] == str(fin)
     assert d["totales"]["n_glosas"] == 5
 
 

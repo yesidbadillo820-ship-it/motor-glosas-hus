@@ -90,7 +90,9 @@ avisos copia el nombre y el documento de un paciente.
 - Pruebas: `tests/test_services/test_mundial_accidentes_personales_y_la_causal_de_tarifa.py`
   (nueva) y 4 casos en `tests/test_tools/test_reanalizar_aseguradoras_extemporaneas.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-32.
-- `tests/test_api/test_tablero_cuenta_como_gestion.py`: la prueba de las fechas al revés
-  del tablero fallaba el día 1 de cada mes, con cualquier código: su «hasta» era el día 1
-  del mes, igual a hoy. Ahora usa ayer. El 01-12 tenía en ROJO el semáforo de esta rama y
-  el de `motor-glosas`.
+- La prueba de las fechas al revés del tablero
+  (`tests/test_api/test_tablero_cuenta_como_gestion.py`) fallaba el día 1 de cada mes, con
+  cualquier código: su «hasta» era el día 1 del mes, igual a hoy. El 01-12 tenía en ROJO el
+  semáforo de esta rama y el de `motor-glosas`. Aquí se arregló con «ayer». Otra sesión la
+  arregló a la vez, con «mañana», en el PR #1337, que se fusionó primero. Al unir la rama
+  quedó la del #1337, para no tener dos arreglos de la misma prueba.
