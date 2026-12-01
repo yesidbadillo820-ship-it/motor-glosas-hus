@@ -3400,6 +3400,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
         orden de Yesid antes de cada corrida. El nombre y el cargo del
         funcionario no son obligatorios: van en blanco mientras él no diga otra
         cosa (lo propuso Claude).
+      - *Hecho el 30-11:* `tools/radicar_ppl_siais.py` y
+        `tools/ABRIR_CHROME_SIAIS.cmd`, con lo que se vio en la página de SIAIS
+        que mandó Yesid. Falta el piloto con la HUS0000577048
+        (`bitacora/2026-11-30_1747_robot-de-ppl-para-siais.md`).
     (`bitacora/2026-11-30_1659_ppl-en-siais-con-la-respuesta-de-la-medica.md`)
 
   *(18-11-2026 · chat de ese día ·
