@@ -19,13 +19,18 @@
                 portal) y el envío de UNA factura con la casilla «Autorizo»
                 (POST …/enviar). El robot corre en el PC; la pantalla pregunta
                 cómo va mientras haya un trabajo abierto.
+                01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»): «Cómo va
+                cada entidad, hoy», contado en la base al abrir el proceso
+                (GET …/avance), y el Excel de lo enviado a las entidades
+                (GET /entrada-unica/control-de-envios.xlsx): todo, con el botón
+                de arriba, o solo lo de un libro.
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
                 /buzon/{id}/tarea).
 
-   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py
-   y buzon.py. */
+   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py,
+   buzon.py, avance_del_libro.py y control_de_envios.py. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -113,7 +118,10 @@
         'Suba el libro <b>GLOSAS_Y_DEVOLUCIONES</b> que manda Cartera. El motor lo revisa solo: reconoce las hojas, cruza la ' +
           'lista de Cartera con los conceptos de DGH, revisa los plazos y los valores, le dice qué encontró y qué sigue, y deja los ' +
           'problemas en el buzón. <b>No envía nada ni carga nada sin su autorización.</b>',
-        V2.esCoordinacion() ? '<a class="btn-secondary" href="#/buzon">Ver el buzón</a>' : '',
+        V2.esCoordinacion()
+          ? '<button type="button" class="btn-secondary" id="eu-control" title="Todo lo enviado a las entidades: entidad, factura, valor, GI, canal, fecha, radicado y evidencia">' +
+            V2.icono('descargar') + ' Control de envíos</button> <a class="btn-secondary" href="#/buzon">Ver el buzón</a>'
+          : '',
         'Entrada única'
       ) +
       '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera</h2>' +
@@ -127,6 +135,8 @@
       '<section class="v2-caja eu-bloque" aria-labelledby="eu-hist-t"><h2 class="v2-seccion-titulo" id="eu-hist-t">Procesos anteriores</h2>' +
       '<div id="eu-procesos">' + V2.cargando('Buscando los procesos…') + '</div></section>';
     V2.pintarIconos(cont);
+    var control = cont.querySelector('#eu-control');
+    if (control) control.onclick = function () { bajarControl(control, '', 'CONTROL_DE_ENVIOS.xlsx'); };
     var zona = cont.querySelector('#eu-zona');
     var input = cont.querySelector('#eu-archivo');
     input.onchange = function () {
@@ -511,10 +521,12 @@
         : '') +
       (avisos ? '<ul class="eu-avisos v2-tenue">' + avisos + '</ul>' : '') +
       incidenciasHtml(r) + entidadesHtml(r) +
+      (cuentaComoVa(d) ? '<div id="eu-comova" aria-live="polite">' + V2.cargando('Contando en el motor cómo va cada entidad…') + '</div>' : '') +
       (tieneRobotPorFactura(r) ? '<div id="eu-envios" aria-live="polite">' + V2.cargando('Buscando cómo va cada factura en su portal…') + '</div>' : '') +
       accionesHtml(d) + historialHtml(d) +
       '</div></section>';
     V2.pintarIconos(caja);
+    if (cuentaComoVa(d)) cargarComoVa(cont, d);
     if (tieneRobotPorFactura(r)) cargarEnvios(cont, d);
     var rep = caja.querySelector('#eu-reporte');
     if (rep) {
@@ -606,6 +618,134 @@
         .join('') +
       '</tbody></table></div>'
     );
+  }
+
+  // ── Cómo va cada entidad (01-12-2026) ───────────────────────────────
+  //
+  // Yesid: «dale, arranque con la 1 y la 2». La 1: la tabla «Por entidad» decía
+  // qué sigue, pero no cómo va. El motor cuenta en la base, en el momento, en qué
+  // va cada glosa del libro (GET …/avance, `app/services/avance_del_libro.py`), y
+  // cada entidad abre la Bandeja con solo esa entidad.
+
+  // La pestaña de la Bandeja que abre cada número (la de «Listas» y la de «No listas»).
+  var PESTANA_DEL_GRUPO = { listo: 'listas', no_listo: 'nolistas' };
+
+  // Solo un libro de Cartera que ya terminó de revisarse tiene qué contar.
+  function cuentaComoVa(d) {
+    return d.estado === 'TERMINADO' && (d.resultado || {}).tipo_archivo === 'LIBRO_CARTERA';
+  }
+
+  function enlaceBandeja(entidad, pestana) {
+    return '#/bandeja?pestana=' + encodeURIComponent(pestana || 'abiertas') + '&alcance=todas&entidad=' + encodeURIComponent(entidad);
+  }
+
+  // Puro: una celda de la cuenta. El valor del libro va en la ayuda del número.
+  function celdaComoVa(e, g, conEnlace) {
+    var n = (e.cuentas || {})[g.clave] || 0;
+    if (!n) return '<td class="num"><span class="eu-cero">—</span></td>';
+    var ayuda = esc(g.nombre + ': ' + V2.cop((e.valores || {})[g.clave] || 0) + ' del libro. ' + g.explicacion);
+    var pestana = PESTANA_DEL_GRUPO[g.clave];
+    return (
+      '<td class="num">' +
+      (conEnlace && pestana
+        ? '<a href="' + enlaceBandeja(e.entidad, pestana) + '" title="' + ayuda + ' Abre la Bandeja en esa pestaña.">' + V2.num(n) + '</a>'
+        : '<span title="' + ayuda + '">' + V2.num(n) + '</span>') +
+      '</td>'
+    );
+  }
+
+  // Puro: «Cómo va cada entidad, hoy». Los grupos sin ninguna glosa en el libro no
+  // sacan columna, y se dice cuáles son.
+  function comoVaHtml(a) {
+    var cuando = a && a.contado_en ? ' el ' + esc(fechaHora(a.contado_en)) : '';
+    var titulo = '<h3 class="eu-sub">Cómo va cada entidad, hoy <span class="v2-tenue">— contado en el motor' + cuando + '</span></h3>';
+    if (!a || !a.disponible) {
+      return titulo + '<div class="v2-estado v2-estado-aviso" role="status">' + esc((a && a.motivo) || 'No se pudo contar cómo va cada entidad.') + '</div>';
+    }
+    var lista = a.entidades || [];
+    if (!lista.length) return titulo + V2.vacio('Este libro no trae glosas', 'No hay nada que contar.');
+    var total = a.total || { entidad: 'TOTAL', glosas: 0, cuentas: {}, valores: {} };
+    var grupos = (a.grupos || []).filter(function (g) { return (total.cuentas || {})[g.clave]; });
+    var sinNinguna = (a.grupos || []).filter(function (g) { return !(total.cuentas || {})[g.clave]; });
+    var cabeza =
+      '<th>Entidad</th><th class="num">Glosas</th>' +
+      grupos.map(function (g) { return '<th class="num" title="' + esc(g.explicacion) + '">' + esc(g.nombre) + '</th>'; }).join('') +
+      '<th></th>';
+    var filas = lista
+      .map(function (e) {
+        var conEnlace = e.entidad && e.entidad !== 'SIN ENTIDAD';
+        return (
+          '<tr><td><b>' + esc(e.entidad) + '</b></td>' +
+          '<td class="num" title="' + esc(V2.cop(e.valor || 0) + ' en el libro') + '">' + V2.num(e.glosas || 0) + '</td>' +
+          grupos.map(function (g) { return celdaComoVa(e, g, conEnlace); }).join('') +
+          '<td>' + (conEnlace ? '<a class="v2-btn-fila" href="' + enlaceBandeja(e.entidad) + '" title="La Bandeja con solo esta entidad">Bandeja</a>' : '') + '</td></tr>'
+        );
+      })
+      .join('');
+    var pieTabla =
+      '<tr class="eu-total"><td>Total del libro</td><td class="num">' + V2.num(total.glosas || 0) + '</td>' +
+      grupos.map(function (g) { return celdaComoVa(total, g, false); }).join('') + '<td></td></tr>';
+    var enMotor = Number(a.en_el_motor || 0);
+    var nota =
+      (enMotor
+        ? V2.num(enMotor) + ' de ' + V2.num(total.glosas || 0) + ' glosas del libro están en el motor.'
+        : 'Ninguna glosa de este libro está todavía en el motor: falta «Importar a la bandeja».') +
+      (sinNinguna.length ? ' Sin glosas en: ' + esc(sinNinguna.map(function (g) { return g.nombre; }).join(', ')) + '.' : '') +
+      ' La Bandeja muestra todas las glosas de la entidad, no solo las de este libro.';
+    return (
+      titulo +
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa eu-comova"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      filas + pieTabla + '</tbody></table></div>' +
+      '<div class="eu-comova-pie"><span>' + nota + '</span>' +
+      '<button type="button" class="v2-btn-fila" id="eu-comova-otra">Volver a contar</button>' +
+      (V2.esCoordinacion()
+        ? '<button type="button" class="v2-btn-fila" id="eu-control-libro" title="Lo que ya se envió de las facturas de este libro: GI, canal, fecha, radicado y evidencia">' +
+          V2.icono('descargar') + ' Lo enviado de este libro</button>'
+        : '') +
+      '</div>'
+    );
+  }
+
+  function cargarComoVa(cont, d) {
+    var caja = cont.querySelector('#eu-comova');
+    if (!caja) return;
+    caja.innerHTML = V2.cargando('Contando en el motor cómo va cada entidad…');
+    api('/entrada-unica/procesos/' + d.id + '/avance')
+      .then(function (a) {
+        if (!document.body.contains(caja)) return;
+        caja.innerHTML = comoVaHtml(a);
+        V2.pintarIconos(caja);
+        var otra = caja.querySelector('#eu-comova-otra');
+        if (otra) otra.onclick = function () { cargarComoVa(cont, d); };
+        var bajar = caja.querySelector('#eu-control-libro');
+        if (bajar) {
+          bajar.onclick = function () {
+            bajarControl(bajar, '?proceso=' + d.id, 'CONTROL_DE_ENVIOS_' + d.codigo + '.xlsx');
+          };
+        }
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () { cargarComoVa(cont, d); });
+      });
+  }
+
+  // El Excel de lo enviado (GET /entrada-unica/control-de-envios.xlsx,
+  // `app/services/control_de_envios.py`): todo, o solo lo de un libro.
+  function bajarControl(boton, consulta, nombre) {
+    var antes = boton.innerHTML;
+    boton.disabled = true;
+    boton.textContent = 'Armando el Excel…';
+    api('/entrada-unica/control-de-envios.xlsx' + (consulta || ''), { blob: true })
+      .then(function (b) {
+        V2.bajar(b.blob, b.nombre || nombre || 'CONTROL_DE_ENVIOS.xlsx');
+      })
+      .catch(function (e) {
+        V2.aviso((e && e.message) || String(e), 'error', 8000);
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.innerHTML = antes;
+      });
   }
 
   function accionesHtml(d) {

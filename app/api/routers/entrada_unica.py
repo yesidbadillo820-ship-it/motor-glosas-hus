@@ -5,6 +5,11 @@ GET  /entrada-unica/procesos                 — los procesos (los propios; coor
 GET  /entrada-unica/procesos/{id}            — cómo va, el resultado y el historial
 POST /entrada-unica/procesos/{id}/decisiones — anotar una autorización (quién y cuándo)
 GET  /entrada-unica/procesos/{id}/reporte    — el reporte en Excel
+GET  /entrada-unica/procesos/{id}/avance     — cómo va cada entidad del libro, contado ahora
+GET  /entrada-unica/control-de-envios.xlsx   — lo enviado a las entidades, en un Excel
+
+Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
+lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
 
 El robot de la entidad desde el proceso (06-11-2026, entrega 2):
 GET  /entrada-unica/procesos/{id}/envios          — cada factura con su estado en el portal
@@ -26,19 +31,23 @@ La lógica está en `app/services/entrada_unica.py` (la revisión),
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_coordinador_o_admin_no_gestor
 from app.api.routers.lotes import verificar_token_agente
+from app.core.tz import TZ_BOGOTA, ahora_utc
 from app.database import get_db
 from app.models.db import EnvioFacturaRecord, ProcesoEntradaRecord, UsuarioRecord
-from app.services import envios_factura, procesos_entrada
+from app.models.schemas import AvanceDelLibroOut
+from app.services import avance_del_libro, control_de_envios, envios_factura, procesos_entrada
+from app.services.entrada_unica import TIPO_LIBRO_CARTERA
 
 router = APIRouter(prefix="/entrada-unica", tags=["entrada-unica"])
 
@@ -200,6 +209,86 @@ def bajar_reporte(
         content=procesos_entrada.reporte_xlsx(p, procesos_entrada.envios(db, p)),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="REPORTE {p.codigo}.xlsx"'},
+    )
+
+
+# ── Cómo va cada entidad y lo enviado (01-12-2026) ─────────────────────────
+
+
+@router.get("/procesos/{proceso_id}/avance", response_model=AvanceDelLibroOut)
+def como_va_cada_entidad(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Cuántas glosas de cada entidad del libro van sin importar, sin analizar, sin
+    calificar, NO LISTO, LISTO, respondidas, radicadas y cerradas, contado en la base en
+    el momento. No cambia ninguna glosa."""
+    p = _proceso(db, proceso_id, usuario)
+    if p.estado != procesos_entrada.TERMINADO or p.tipo_archivo != TIPO_LIBRO_CARTERA:
+        raise HTTPException(
+            409, "Cómo va cada entidad sale cuando el motor termina de revisar un libro de Cartera."
+        )
+    return avance_del_libro.avance(db, p)
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/control-de-envios.xlsx")
+def bajar_control_de_envios(
+    desde: Optional[date] = None,
+    hasta: Optional[date] = None,
+    entidad: str = Query("", max_length=120),
+    proceso: Optional[int] = None,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Lo enviado a las entidades en un solo Excel: entidad, factura, valor, GI, canal,
+    fecha, radicado de la entidad y la evidencia. `proceso`: solo las facturas de ese
+    libro de «Subir Excel». La descarga queda en la auditoría."""
+    from app.repositories.audit_repository import AuditRepository
+
+    facturas: Optional[list[str]] = None
+    origen = ""
+    p: Optional[ProcesoEntradaRecord] = None
+    if proceso is not None:
+        p = _proceso(db, proceso, usuario)
+        try:
+            por_entidad = avance_del_libro.glosas_del_proceso(db, p)
+        except avance_del_libro.SinElLibro as e:
+            raise HTTPException(409, str(e)) from e
+        facturas = [str(f) for lista in por_entidad.values() for f, _c, _v in lista]
+        origen = f"el libro del proceso {p.codigo}"
+    try:
+        control = control_de_envios.armar(
+            db, desde=desde, hasta=hasta, entidad=entidad, facturas=facturas
+        )
+    except control_de_envios.FechasAlReves as e:
+        raise HTTPException(400, str(e)) from e
+    quien = getattr(usuario, "nombre", None) or usuario.email
+    contenido = control_de_envios.a_excel(
+        control, generado_por=f"{quien} <{usuario.email}>", origen=origen
+    )
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion="CONTROL_DE_ENVIOS_EXCEL",
+        tabla="historial",
+        detalle=(
+            f"Control de envíos: {len(control.envios)} envío(s)"
+            + (f", {origen}" if origen else "")
+            + (f", desde {desde:%d/%m/%Y}" if desde else "")
+            + (f", hasta {hasta:%d/%m/%Y}" if hasta else "")
+            + (f", entidad «{entidad.strip()}»" if entidad.strip() else "")
+        ),
+    )
+    dia = ahora_utc().astimezone(TZ_BOGOTA).strftime("%d%m%Y")
+    nombre = f"CONTROL_DE_ENVIOS_{p.codigo}_{dia}.xlsx" if p else f"CONTROL_DE_ENVIOS_{dia}.xlsx"
+    return Response(
+        content=contenido,
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
     )
 
 

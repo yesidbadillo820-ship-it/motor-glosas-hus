@@ -14,6 +14,8 @@ entrega:
   factura son un solo caso;
 - por entidad: cuántas facturas y glosas hay, cuánto valen, qué se vence y por
   dónde se contesta (el canal y el robot que le corresponde);
+- cómo va cada entidad, contado en el motor al abrir el proceso: sin importar,
+  sin analizar, NO LISTO, LISTO, radicadas… (01-12-2026, ver abajo);
 - lo que espera una autorización: cargar a la bandeja y responder a cada
   entidad;
 - el reporte en Excel, con cada caso, su hoja y su fila;
@@ -181,6 +183,73 @@ factura, su evidencia y quién autorizó.
 La pantalla recuerda en el equipo la última ruta del Excel de los textos y de la
 carpeta.
 
+## Cómo va cada entidad y el Excel de lo enviado (01-12-2026)
+
+Yesid pegó ese día una propuesta: «subir un Excel organizado por EPS y que el
+sistema agrupe, arme el plan de trabajo […] y guarde el registro de qué se envió,
+cómo y cuándo». Se le mostró que casi todo ya estaba en el motor, y se le dijo qué
+faltaba. Contestó: «dale, arranque con la 1 y la 2».
+
+### 1. «Cómo va cada entidad, hoy»
+
+Va debajo de la tabla «Por entidad: qué hay y qué sigue» de cada proceso. El motor
+cuenta, al abrir el proceso, en qué va cada glosa del libro. Lo saca de la base, no
+de lo que se guardó al subir el libro (`GET /entrada-unica/procesos/{id}/avance`,
+`app/services/avance_del_libro.py`).
+
+| Grupo | Qué quiere decir |
+|---|---|
+| Sin importar | La glosa está en el libro, pero no en el motor: falta «Importar a la bandeja». |
+| Sin analizar | Está en el motor, sin escrito. El letrero de «pendiente de análisis» o «requiere soportes» no cuenta como escrito. |
+| Sin calificar | Tiene escrito, propio, de sus conceptos o de una versión guardada, pero no tiene LISTO ni NO LISTO. |
+| NO LISTO / LISTO | El veredicto guardado, como lo cuentan Inicio y la Bandeja. |
+| Respondidas | Alguien la marcó respondida y falta radicarla. |
+| Radicadas | Ya se radicó ante la entidad: con «Marcar radicada», el correo, el FTP o el robot del portal. También las facturas que el robot de MUTUAL SER envió completas desde «Subir Excel». |
+| Cerradas | Aceptadas, levantadas, conciliadas, archivadas o anuladas. La RATIFICADA no va aquí: todavía falta radicar su respuesta. |
+
+- La glosa del libro se busca por su factura y su consecutivo de DGH, la misma llave
+  de «Importar recepción». Si tiene varias en la base, cuenta la más adelantada. Una
+  copia cerrada no tapa otra que sigue abierta, y las duplicadas ocultas no cuentan.
+- Cada entidad tiene su botón «Bandeja», que abre la Bandeja con solo esa entidad.
+  Los números de LISTO y NO LISTO abren esa pestaña. La Bandeja muestra todas las
+  glosas de la entidad, no solo las del libro, y la pantalla lo advierte.
+- Un grupo sin ninguna glosa en el libro no ocupa columna, y la pantalla dice cuáles
+  son.
+- No cambia ninguna glosa.
+- El proceso guarda sus glosas una por una (`glosas_del_libro`). Los procesos de
+  antes del 01-12-2026 no las tenían: se leen una vez del libro guardado y quedan en
+  el proceso. Si el libro ya no está (se guardan los últimos 50), la pantalla lo dice
+  y pide subirlo otra vez.
+
+### 2. El Excel de lo enviado
+
+Es el botón **«Control de envíos»**, arriba, junto a «Ver el buzón», para la
+coordinación (`GET /entrada-unica/control-de-envios.xlsx`,
+`app/services/control_de_envios.py`). Junta en un solo libro todo lo enviado a las
+entidades. En cada proceso, «Lo enviado de este libro» baja solo lo de sus
+facturas (`?proceso=`). La ruta también recibe `desde`, `hasta` y `entidad`; si las
+fechas vienen al revés, lo dice.
+
+- **ENVIOS**, un renglón por envío:
+  - fecha, entidad, factura, número de la glosa, consecutivo, código y valores;
+  - el GI y el canal: el correo, el FTP de Salud Total, el robot del portal o «a
+    mano, con Marcar radicada»;
+  - el radicado de la entidad y quién lo hizo;
+  - la evidencia y si está en el disco, según lo que miró el motor al armar el
+    Excel;
+  - la observación y de dónde sale el renglón.
+- **POR ENTIDAD**: cuántos envíos, facturas y valor, por canal, cuántos sin GI y
+  cuántos con evidencia que no está.
+- **COMO SE ARMO**: quién lo armó y cuándo, los filtros, de dónde sale cada
+  columna y lo que no trae.
+
+El canal sale de la frase con que cada camino del motor empieza la observación
+(`FRASES_DEL_MOTOR`). Si alguien cambia una de esas frases, la prueba
+`test_cada_frase_sigue_en_su_archivo` falla y dice cuál. El GI es el primero que
+aparece en el número o en la observación. El Excel no trae lo que se envió por fuera
+del motor y nadie marcó radicado, ni las devoluciones, ni el nombre del paciente. La
+descarga queda en la auditoría (`CONTROL_DE_ENVIOS_EXCEL`).
+
 ## Las herramientas (punto 7 del pedido del 06-11)
 
 Yesid: «No inventes capacidades ni instales herramientas sin justificación.
@@ -228,7 +297,9 @@ Respeta la regla G-38… Los cálculos deben seguir siendo determinísticos».
 | El buzón | `app/services/buzon.py` (la tabla `sugerencias`, con sus campos nuevos; `registrar_por_factura` para los robots) |
 | El estado de cada factura en su portal | `app/services/envios_factura.py` (la tabla `envios_factura`; su historia, en `audit_log`) |
 | Encolar un robot | `app/services/cola_bots.py` (lo usan la pantalla de Bots y «Subir Excel») |
+| Cómo va cada entidad | `app/services/avance_del_libro.py` (01-12-2026) |
+| El Excel de lo enviado | `app/services/control_de_envios.py` (01-12-2026) |
 | El robot de MUTUAL | `tools/responder_glosas_mutual_ser.py` (`resultado_para_el_motor`, `informar_al_motor`, `libro_del_motor`, `subir_evidencia`) |
 | Las rutas | `app/api/routers/entrada_unica.py` y `app/api/routers/buzon.py` |
 | La pantalla | `static/v2/v2-entrada.js` |
-| Las pruebas | `tests/test_services/test_entrada_unica.py`, `test_buzon.py`, `test_envios_factura.py`, `tests/test_api/test_entrada_unica_api.py`, `test_entrada_unica_envios_api.py`, `tests/test_frontend/test_la_entrada_unica_pantalla.py` y `tests/test_tools/test_mutual_ser_resultado_para_el_motor.py` (con la de punta a punta: el robot contra la copia del portal, hablándole por HTTP al motor) |
+| Las pruebas | `tests/test_services/test_entrada_unica.py`, `test_buzon.py`, `test_envios_factura.py`, `tests/test_api/test_entrada_unica_api.py`, `test_entrada_unica_envios_api.py`, `tests/test_frontend/test_la_entrada_unica_pantalla.py` y `tests/test_tools/test_mutual_ser_resultado_para_el_motor.py` (con la de punta a punta: el robot contra la copia del portal, hablándole por HTTP al motor). Las del 01-12-2026: `tests/test_services/test_avance_del_libro.py`, `test_control_de_envios.py`, `tests/test_api/test_entrada_unica_avance_y_control_api.py` y `tests/test_frontend/test_subir_excel_como_va_cada_entidad.py` |

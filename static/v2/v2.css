@@ -1393,6 +1393,13 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-historial summary { cursor: pointer; font-weight: 600; color: var(--text2); }
 .eu-historial ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
 .eu-check { display: inline-flex; align-items: center; gap: 6px; font-size: calc(.88rem * var(--letra, 1)); color: var(--text2); }
+/* «Cómo va cada entidad» (01-12-2026): la cuenta de hoy, con el total abajo. */
+.eu-comova-pie {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 0;
+  font-size: calc(.86rem * var(--letra, 1)); color: var(--text2); line-height: 1.45;
+}
+.eu-total td { font-weight: 600; border-top: 2px solid var(--border); }
+.eu-cero { color: var(--text4); }
 .bz-lista { display: grid; gap: 10px; }
 .bz-item {
   padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--text4);
