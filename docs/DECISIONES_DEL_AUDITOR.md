@@ -4607,7 +4607,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · los dos chats de ese día ·
   `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
   `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
-- **MG-32 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
+- **MG-33 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
   «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
   coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
   esto, ya tenemos las respuestas es dejarlas en el motor y que el mismo motor haga
@@ -4630,6 +4630,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       si ya se radicó.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
+  - *01-12-2026:* se anotó primero como MG-32, el mismo número de «La glosa de
+    accidentes personales no toma el contrato de la ARL…», porque dos chats lo tomaron
+    el mismo día y esta se fusionó después. Se renumeró a MG-33 sin cambiarle el texto.
+    La bitácora `2026-12-01_0857_respuesta-de-dgh-en-el-motor.md` la cita como MG-32.
 
 - **MG-33 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
   la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
@@ -4654,7 +4658,30 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
 
-- **MG-34 · En el texto de la glosa importada, los conceptos con la misma glosa van
+- **MG-34 · «Analizar todos» no vuelve a analizar lo que ya está respondido: lo trae
+  como está.** Yesid, 01-12-2026, con la HUS0000577048 (PPL). Se le preguntó si «Analizar
+  todos» debía saltarse los renglones que ya tienen la respuesta de la médica, porque la
+  IA la cambiaba por la suya. Respondió: «si, que analizar todos se salte los de la medica
+  PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO
+  TENER QUE DAR VOLVER ANALIZAR A TODOS».
+  - → *Sin preguntar:* «Analizar todos» no le pasa la IA a un renglón que tiene la
+    respuesta de la médica, y la trae como está, junto con los demás conceptos.
+  - *Lo propuso Claude, leyendo «que traiga todos los conceptos de la Bandeja»:*
+    - se traen como están todas las respuestas guardadas, la de la médica, la escrita a
+      mano y la de la IA, y se analiza solo lo que no tiene respuesta;
+    - en el motor, la respuesta de la médica queda como «escrita a mano», igual que la
+      de «✍ Corregir a mano»: el motor no las distingue, y las dos se respetan;
+    - un renglón al que el gestor le cambió la acción en la lista (por ejemplo, «✓
+      Aceptar 100%») sí se analiza, con la acción nueva;
+    - una respuesta sin veredicto guardado se califica al traerla, con los frenos de
+      «Corregir a mano», sin IA y sin guardar nada;
+    - si el motor no alcanza a leer lo guardado, no analiza nada.
+    Si Yesid quiere que las respuestas de la IA sí se vuelvan a analizar, se cambia
+    eso solo.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0929_analizar-abre-con-el-escrito-de-la-bandeja.md`)*
+
+- **MG-35 · En el texto de la glosa importada, los conceptos con la misma glosa van
   juntos.** Yesid, 01-12-2026: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS». El texto que
   arma la importación del Excel de recepción se cortaba en 30.000 letras. Con la GL-7063
   de MUNDIAL (129 conceptos), la GL-7071 (50) y la GL-8045 de AXA (84), la IA no veía los

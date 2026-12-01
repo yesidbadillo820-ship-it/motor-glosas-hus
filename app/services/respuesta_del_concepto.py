@@ -730,6 +730,66 @@ def copias_de(db: Session, conceptos: list[ConceptoGlosaRecord]) -> dict[int, Gl
     return copias
 
 
+#: Cuántos conceptos se leen de una vez en `respuestas_guardadas`.
+TOPE_DE_CONCEPTOS = 5000
+
+
+def respuestas_guardadas(db: Session, concepto_ids: Iterable[int]) -> list[dict]:
+    """Lo que ya tienen contestado los conceptos, para que «Analizar todos» lo traiga
+    como está, sin volver a pasarlo por la IA (01-12-2026). Yesid: «que analizar todos
+    se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA TODOS LOS CONCEPTOS DE LA
+    BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A TODOS».
+
+    Es la respuesta de la glosa que contesta cada concepto (`copias_de`), la misma que
+    muestra la Bandeja. El veredicto es el guardado; si el escrito nunca se calificó, o
+    cambió después de calificarlo, se califica ahora con los mismos frenos de «Corregir
+    a mano», sin IA y sin guardar nada. Los conceptos sin respuesta no vienen."""
+    from app.services import escrito_cambiado as ec
+
+    ids = sorted({int(i) for i in concepto_ids})[:TOPE_DE_CONCEPTOS]
+    if not ids:
+        return []
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.id.in_(ids))
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    copias = copias_de(db, conceptos)
+    salida: list[dict] = []
+    for c in conceptos:
+        g = copias.get(c.id)
+        if g is None or not _es_escrito(g.dictamen):
+            continue
+        leido = veredicto_guardado.leer(g)
+        calificado_ahora = leido["estado"] not in (
+            veredicto_guardado.LISTO,
+            veredicto_guardado.NO_LISTO,
+        )
+        if calificado_ahora:
+            revision = ec.revisar(g, g.dictamen, dictamen_anterior=g.dictamen)
+            no_listo, motivos, faltan = revision.bloqueado, revision.motivos, revision.faltan
+        else:
+            no_listo = leido["estado"] == veredicto_guardado.NO_LISTO
+            motivos, faltan = leido["motivos"] or [], leido["faltan"] or []
+        salida.append(
+            {
+                "concepto_id": c.id,
+                "glosa_id": g.id,
+                # La escribió una persona: la médica (trámite de DGH o el comando de
+                # MG-31) o el gestor con «Corregir a mano».
+                "de_una_persona": leido["origen"] == ec.ORIGEN_A_MANO,
+                "veredicto": "NO LISTO" if no_listo else "LISTO",
+                "calificado_ahora": calificado_ahora,
+                "motivos": [str(m) for m in motivos if m],
+                "faltan": [str(m) for m in faltan if m],
+                "valor_aceptado": float(g.valor_aceptado or 0),
+                "dictamen_html": g.dictamen,
+            }
+        )
+    return salida
+
+
 def _instante(valor: Any) -> datetime:
     if not isinstance(valor, datetime):
         return datetime.min
@@ -1082,9 +1142,18 @@ class ValoresDelPapel(NamedTuple):
     por_conceptos: bool
 
 
-def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
+#: `valores_del_papel` sin el papel calculado de antes.
+_SIN_CALCULAR: Any = object()
+
+
+def valores_del_papel(
+    db: Session, glosa: GlosaRecord, papel: Any = _SIN_CALCULAR
+) -> ValoresDelPapel:
     """Lo objetado, lo aceptado y lo que queda sin responder de la respuesta de una
     factura, como lo dice la carátula de su PDF (MG-27).
+
+    `papel`: lo de `papel_de_la_glosa_del_libro`, si ya se calculó (la ficha de la
+    Bandeja lo usa también para los códigos de respuesta): así no se calcula dos veces.
 
     Con los conceptos contestados en «Analizar»: lo de cada hoja, más lo que falta por
     responder. Si no, lo de la glosa. Lo usan la carátula del GI
@@ -1094,7 +1163,8 @@ def valores_del_papel(db: Session, glosa: GlosaRecord) -> ValoresDelPapel:
     26-11-2026, prueba del envío con la HUS0000577566: el correo tomaba lo aceptado de
     la ficha de la glosa, y el PDF adjunto lo sumaba concepto por concepto. Si algún
     concepto aceptaba plata, el correo y su PDF decían cifras distintas."""
-    papel = papel_de_la_glosa_del_libro(db, glosa)
+    if papel is _SIN_CALCULAR:
+        papel = papel_de_la_glosa_del_libro(db, glosa)
     if papel is not None and papel[0]:
         hojas, faltan = papel
         sin = sum(float(f.get("valor_objetado") or 0) for f in faltan)

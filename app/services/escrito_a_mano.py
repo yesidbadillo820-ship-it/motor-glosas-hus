@@ -103,7 +103,7 @@ def guardar(db: Any, glosa: Any, nuevo_html: str, *, que_cambio: str, quien: str
     «Auditoría» y su versión. Hace commit. Devuelve lo que la pantalla necesita.
 
     Con `gemelos=False` no pasa a los gemelos: la respuesta de la médica del trámite de
-    DGH es de un solo renglón, y cada gemelo trae la suya (MG-32)."""
+    DGH es de un solo renglón, y cada gemelo trae la suya (MG-33)."""
     from app.core.tz import ahora_utc
     from app.repositories.audit_repository import AuditRepository
     from app.services import escrito_cambiado as _ec

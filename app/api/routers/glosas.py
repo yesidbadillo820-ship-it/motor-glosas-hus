@@ -22,6 +22,8 @@ from app.models.schemas import (
     ArchivoDeSaludTotalOut,
     ExcelDeSanitasOut,
     GlosaExpedienteOut,
+    RespuestasGuardadasIn,
+    RespuestasGuardadasOut,
     GlosaHistorialItem,
     PedidoAlRobotOut,
     RobotDeLaVentanaOut,
@@ -2689,6 +2691,19 @@ def glosas_por_factura(
     }
 
 
+@router.post("/respuestas-guardadas", response_model=RespuestasGuardadasOut)
+def respuestas_guardadas_de_los_conceptos(
+    pedido: RespuestasGuardadasIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
+    todos» lo trae como está, sin volver a pasarlo por la IA."""
+    from app.services.respuesta_del_concepto import respuestas_guardadas
+
+    return {"respuestas": respuestas_guardadas(db, pedido.conceptos)}
+
+
 @router.get("/facturas-pendientes")
 def facturas_pendientes_agrupadas(
     limite: int = Query(30, ge=1, le=100),
@@ -3940,6 +3955,9 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.services.bandeja_glosas import escrito_de_la_ficha
+
+    escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3957,6 +3975,9 @@ def obtener_glosa(
         else None,
         "dictamen_stale": bool(aviso_stale),
         "dictamen_stale_motivo": aviso_stale,
+        # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
+        "escrito_guardado": escrito if fuente_del_escrito else None,
+        "escrito_fuente": fuente_del_escrito,
         "dias_restantes": glosa.dias_restantes,
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,

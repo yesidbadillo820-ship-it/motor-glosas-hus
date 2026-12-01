@@ -300,6 +300,23 @@ sola vez** los renglones que traen la misma glosa:
 
 Un renglón sin observación, o que no va en «⚖ Defender», se analiza solo.
 
+Desde el 01-12-2026 (MG-34), **lo que ya está respondido no se vuelve a analizar**:
+- antes de empezar, el motor mira qué renglones ya tienen su respuesta guardada, la
+  misma que muestra la Bandeja: la de la médica, la escrita a mano o la de la IA;
+- esos se traen como están, sin IA y con su veredicto, y quedan en el lote junto con
+  los que se analizan;
+- el aviso antes de empezar dice cuántos se traen y cuántos se analizan;
+- si usted le cambió la acción a un renglón en la lista (por ejemplo, «✓ Aceptar
+  100%»), ese sí se analiza, con la acción nueva;
+- para volver a analizar uno con IA, ábralo en la lista y use «Analizar».
+
+Si el motor no alcanza a leer lo que está guardado, no analiza nada y lo dice: la IA
+cambiaría la respuesta de la médica por la suya.
+
+Al abrir desde la Bandeja una factura que ya está contestada, «Analizar» muestra el
+escrito de sus conceptos, el mismo de la Bandeja (01-12-2026). Antes salía el letrero
+de «requiere soportes» de la glosa de la factura.
+
 El detalle está en el capítulo 3.5.
 
 ### 2.5 Armar el archivo de OBJECIONES para Dinámica Gerencial
@@ -597,7 +614,7 @@ mismo de antes. El gestor no las tiene, así que tampoco ve el rótulo.
 | Parte | Qué muestra | Botones |
 |---|---|---|
 | **El caso** | Paciente, entidad, responsable, fecha de la glosa, radicación de la factura y código de respuesta | **Ver el documento (RIPS)** |
-| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito | — |
+| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito. Desde el 01-12-2026, si la factura se contestó por conceptos, lo glosado, lo aceptado y el código de respuesta son los de sus conceptos, los mismos del PDF y del correo. Si los conceptos van con códigos distintos, salen todos, cada uno con sus conceptos (por ejemplo «RE9801 en CL0701; RE9901 en FA0101 y SO5801») | — |
 | **Lo que glosa la entidad** | Cada concepto con su código, su servicio, su valor y el motivo que escribió la entidad | — |
 | **Los soportes que necesita esta glosa** | Los PDF del servidor de radicación que pide esa glosa | **Ver** abre el PDF en la página que cita el escrito. **Bajar** lo baja con el nombre que pide la Res. 2284. |
 | **El escrito** | El texto de la respuesta | **Copiar**, **PDF** y **Escribirlo en Analizar** (o **Volver a escribirlo en Analizar**) |
