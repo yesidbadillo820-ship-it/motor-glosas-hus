@@ -1034,6 +1034,80 @@ compra y venta de Dukascopy (velas de 1 hora, 2021-2026); pb = 0,01 %:
 - **Ninguna tiene una ventaja segura después de costos.** El detalle está en la
   bitácora del 01-12 (`bitacora/2026-12-01_1504_oro-estrategias-de-internet-…`).
 
+## 16. El robot para MetaTrader 5, en cuenta demo (01-12-2026)
+
+Lo pidió Yesid el 01-12: «sí, arme el robot para MetaTrader 5 en demo». Es
+`mercados/oro/metatrader/OroBot.mq5`, un asesor experto (EA) para la cuenta de
+Tickmill.
+
+**Las dos reglas** (se escoge en «Regla»):
+
+- **Noche:** compra a las 19:00 de Nueva York y vende a las 3:00, de lunes a
+  jueves.
+  - Lote fijo (0,01 de fábrica) y stop de emergencia a 30 USD.
+  - Si a las 19:00 el spread pasa de 0,30, espera hasta 30 minutos. Si no
+    baja, ese día no entra y lo anota.
+- **Oro PRO:** la regla del script de TradingView, con los mismos valores de
+  fábrica (el ADX apagado).
+  - Calcula los indicadores igual que TradingView y que la réplica.
+  - Cuando el lote alcanza, abre tres posiciones, una por objetivo. Después
+    del TP1 pone el stop en la entrada, y después del TP2, en el TP1.
+
+**Las protecciones:**
+
+- **En una cuenta real no abre nada.** «Permitir cuenta real» viene en falso
+  (G-66).
+- **Pérdida máxima del día** (200 USD de fábrica): al llegar ahí cierra lo suyo
+  y no abre nada más hasta las 17:00 de Nueva York.
+- **El interruptor «Activo»,** el spread máximo para entrar, y solo opera en un
+  gráfico de oro.
+
+**Los archivos,** en `MQL5\Files\OroBot` (en MetaTrader: Archivo → Abrir
+carpeta de datos):
+
+- `operaciones.csv`: cada entrada y salida, con el spread y el motivo;
+- `spread.csv`: el precio de compra y de venta cada 5 minutos;
+- `senales.csv`: cada vuelta del Supertrend en el horario, con sus filtros y
+  por qué entró o no.
+
+**Cómo se pone** (sesión normal de Windows, sin administrador):
+
+1. En MetaTrader 5, con la cuenta demo de Tickmill, vaya a Archivo → Abrir
+   carpeta de datos → `MQL5` → `Experts`, y copie ahí `OroBot.mq5`.
+2. Abra MetaEditor (F4), abra `OroBot.mq5` y compílelo (F7). Debe decir «0
+   errores». Si sale alguno, se copia el mensaje y se corrige.
+3. En MetaTrader, en el Navegador → Asesores expertos → OroBot (si no
+   aparece, clic derecho → Actualizar). Arrástrelo a un gráfico de XAUUSD, de
+   cualquier temporalidad.
+4. En la ventana que se abre:
+   - en «Común», marque «Permitir trading algorítmico»;
+   - en «Parámetros de entrada», escoja la regla.
+5. El botón «Trading algorítmico» de la barra de arriba debe quedar en verde.
+   El panel del robot sale arriba a la izquierda del gráfico.
+6. En la pestaña «Expertos», abajo, debe salir «OroBot listo… Nueva York …».
+   Confirme que esa sea la hora de Bogotá, que es la misma de Nueva York hasta
+   el 14-03-2027.
+7. Para la noche, el PC y MetaTrader tienen que quedar prendidos de 19:00 a
+   3:00, o el robot tiene que ir en un servidor (VPS).
+
+**Lo que mide la demo:**
+
+- **El spread real de Tickmill a las 19:00** (`spread.csv`). Si pasa de 0,20,
+  la noche no tiene ganancia.
+- **La hora del servidor** (debería ir 7 horas adelante de Nueva York) y que la
+  noche no pague swap.
+- **Que las vueltas de `senales.csv` coincidan con las de TradingView.** La
+  venta del 01-12 a las 10:00 no cuadró con la réplica.
+
+**Límites:**
+
+- **Aquí no se pudo compilar**, porque MetaTrader no corre en este contenedor.
+  Las pruebas (`tests/test_mercados/test_oro_metatrader.py`) revisan las
+  salvaguardas, los valores de fábrica frente a la réplica y el cálculo del
+  horario de verano de Estados Unidos.
+- **El stop movido** se pone en cuanto sale el objetivo. En TradingView y en la
+  réplica vale desde la vela siguiente.
+
 ---
 
 ## Fuentes consultadas (19-11-2026)

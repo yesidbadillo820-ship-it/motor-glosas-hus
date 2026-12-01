@@ -78,22 +78,76 @@ HistData de 2009 a 2026; pb = 0,01 %):
 - Una operación de 19:00 a 3:00 no cruza el corte de las 17:00, así que no
   debería pagar swap. Falta confirmar la hora del servidor de Tickmill.
 
+**5. El robot para MetaTrader 5.** Yesid respondió: «sí, arme el robot para
+MetaTrader 5 en demo». Queda como G-66.
+
+- **El archivo:** `mercados/oro/metatrader/OroBot.mq5`.
+- **Las reglas:** dos, a escoger. «Noche», de 19:00 a 3:00 de lunes a jueves,
+  y «Oro PRO», con los mismos valores de fábrica que la réplica.
+- **Las protecciones:**
+  - en una cuenta real no abre nada;
+  - pérdida máxima del día;
+  - spread máximo para entrar;
+  - interruptor;
+  - solo opera en un gráfico de oro.
+- **Los archivos:** `operaciones.csv`, `spread.csv` (cada 5 minutos) y
+  `senales.csv` (cada vuelta del Supertrend con sus filtros, para compararla
+  con TradingView).
+- **No se pudo compilar aquí.** Las pruebas
+  (`tests/test_mercados/test_oro_metatrader.py`, 6) revisan las salvaguardas,
+  los valores de fábrica frente a la réplica y el horario de verano de Estados
+  Unidos frente a zoneinfo, de 2009 a 2030.
+- **La guía** tiene la sección 16, con cómo se pone.
+
+**6. Los videos.** Yesid subió los cuadros de los seis
+(`video6_cuadros_2.zip`, que trae los seis `videoN_cuadros.zip`), sin el
+audio. Lo que se ve:
+
+1. **Hobbiecode (23 minutos):** estrategias del oro en velas de 1 hora,
+   hechas con StrategyQuant X, un programa que arma estrategias solo probando
+   miles de combinaciones.
+   - Se alcanzan a leer dos reglas:
+     - «TEMA cayendo y Supertrend en rango», que compra con orden stop en el
+       máximo de N velas;
+     - otra con el canal de Keltner y el Momentum.
+   - Usa datos de Dukascopy de 2008 a 2025.
+   - El riesgo de una regla armada así es el sobreajuste.
+2. **Análisis del oro (12 minutos):** el índice del dólar, el perfil de
+   volumen en diario y el Parabolic SAR en 5 minutos para el «punto de
+   entrada». Sale el logo de SimpleFX, un bróker: puede ser publicidad.
+3. **TradeStation (9 minutos):** una estrategia en el ETF GLD, en velas
+   diarias, de 2005 a 2025. En el reporte se ven unas 116 operaciones, 81 %
+   ganadoras y un factor de ganancia de 2,32. Falta oír cuál es la regla.
+4. **Bitcoin y la plataforma BingX:** no trae una estrategia del oro.
+5. **Cómo abrir una cuenta en Interactive Brokers:** no es una estrategia.
+6. **Cómo usar Claude y otras IA para las finanzas personales:** no es una
+   estrategia.
+
 #### PENDIENTE
 
-- Que Yesid corra el comando de los videos y suba los `.m4a` y los
-  `_cuadros.zip`. Aquí se transcriben y se miden sus reglas, como el 23-11.
-- Que Yesid diga si se arma el robot para MetaTrader 5, primero en demo. Es
-  dinero real: lo decide él (G-47).
+- Que Yesid suba el audio de los videos 1, 2 y 3 (`video1.m4a`, `video2.m4a`
+  y `video3.m4a`, en `D:\USUARIO CARTERA\Documents\videos_oro`). Con eso se
+  sacan sus reglas y se miden en los 17 años.
+- Que Yesid compile `OroBot.mq5` en MetaEditor y diga si sale «0 errores». Si
+  sale un error, se copia el mensaje y se corrige.
+- Que lo ponga en la demo y, en una o dos semanas, mande `operaciones.csv`,
+  `spread.csv` y `senales.csv`.
 
 #### LO QUE SIGUE
 
-- Con los videos, medir sus reglas en los 17 años.
-- Si dice que sí, el robot de MetaTrader 5 con la regla de la noche y la de
-  «Oro PRO», sus límites de riesgo y su registro.
+- Con los audios, medir las reglas de los videos 1 a 3.
+- Con los archivos de la demo:
+  - el spread real de Tickmill a las 19:00;
+  - la hora del servidor;
+  - si las vueltas del robot coinciden con las de TradingView.
 
 #### CHANGELOG
 
-- Solo documentación: esta nota y la sección 15 de `docs/GUIA_BOT_ORO.md`.
+- Nuevo `mercados/oro/metatrader/OroBot.mq5`: el robot para MetaTrader 5.
+- Nuevas pruebas en `tests/test_mercados/test_oro_metatrader.py` (6).
+- `docs/GUIA_BOT_ORO.md`: secciones 15 (estrategias de internet) y 16 (el
+  robot).
+- `docs/DECISIONES_DEL_AUDITOR.md`: G-66.
 - Los programas quedaron en la carpeta temporal del chat (`hoy30/calc`):
   `estrategias_internet.py`, `bajar_horas.py`, `medir_15m.py`,
   `variantes_entradas.py` y `diagnostico_entradas.py`.
