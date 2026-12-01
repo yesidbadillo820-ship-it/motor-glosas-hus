@@ -597,7 +597,7 @@ mismo de antes. El gestor no las tiene, así que tampoco ve el rótulo.
 | Parte | Qué muestra | Botones |
 |---|---|---|
 | **El caso** | Paciente, entidad, responsable, fecha de la glosa, radicación de la factura y código de respuesta | **Ver el documento (RIPS)** |
-| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito | — |
+| **Los valores** | Lo **facturado** (o «sin dato», si la hoja de recepción no lo trajo: no se supone), lo **glosado** con lo que sigue en disputa, y lo **aceptado** con lo recuperado o la nota crédito. Desde el 01-12-2026, si la factura se contestó por conceptos, lo glosado, lo aceptado y el código de respuesta son los de sus conceptos, los mismos del PDF y del correo. Si los conceptos van con códigos distintos, salen todos, cada uno con sus conceptos (por ejemplo «RE9801 en CL0701; RE9901 en FA0101 y SO5801») | — |
 | **Lo que glosa la entidad** | Cada concepto con su código, su servicio, su valor y el motivo que escribió la entidad | — |
 | **Los soportes que necesita esta glosa** | Los PDF del servidor de radicación que pide esa glosa | **Ver** abre el PDF en la página que cita el escrito. **Bajar** lo baja con el nombre que pide la Res. 2284. |
 | **El escrito** | El texto de la respuesta | **Copiar**, **PDF** y **Escribirlo en Analizar** (o **Volver a escribirlo en Analizar**) |
