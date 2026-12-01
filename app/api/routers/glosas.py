@@ -1971,6 +1971,46 @@ def guardar_el_escrito_a_mano(
     return {"glosa_id": glosa_id, **guardado}
 
 
+#: El export del trámite de DGH de una factura pesa unos pocos KB; esto es un tope.
+_TOPE_TRAMITE_DGH = 5 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/respuesta-dgh")
+async def traer_la_respuesta_de_dgh(
+    glosa_id: int,
+    tramite: UploadFile = File(...),
+    aplicar: bool = Form(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«📋 Respuesta de DGH» (01-12-2026, Yesid: «colocaque reescribir ditamen con
+    soporte de DGH o algo asi no crees? y quita refinar mejor»).
+
+    Recibe el export del trámite de DGH de la factura y pone el texto de la médica en
+    el escrito de cada renglón (MG-26), como «Corregir a mano». Sin `aplicar` solo
+    dice lo que haría. La lógica vive en `app/services/respuesta_de_dgh.py`."""
+    from app.services import respuesta_de_dgh as _dgh
+
+    contenido = await tramite.read(_TOPE_TRAMITE_DGH + 1)
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío.")
+    if len(contenido) > _TOPE_TRAMITE_DGH:
+        raise HTTPException(413, "El archivo pasa de 5 MB: no parece el trámite de una factura.")
+    try:
+        return _dgh.traer(
+            db,
+            glosa_id,
+            contenido,
+            aplicar=aplicar,
+            quien=current_user.email,
+            rol=current_user.rol,
+        )
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except _dgh.TramiteInvalido as e:
+        raise HTTPException(422, str(e)) from e
+
+
 class ValidarNormasInput(BaseModel):
     texto: str = Field(..., min_length=20, max_length=20000)
 
