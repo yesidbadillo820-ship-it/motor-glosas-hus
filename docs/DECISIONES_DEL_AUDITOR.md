@@ -11033,6 +11033,24 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   devuelve RATIFICADA sin mirar la entidad). *Lo propone Claude:* que esas dos
   la dejen para el motor, como la extemporánea desde MG-30. *Mientras tanto:*
   como está. *(30-11-2026 · revisión de MG-30 · decide Yesid)*
+- **P-276 · El MASIVO para el Ing. que arma el motor: qué va y qué no.** Yesid lo
+  pidió el 01-12-2026: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y
+  después «dale, hágalo primero». El formato es el suyo (CO-26 a CO-30, DS-22). *Lo
+  propuso Claude, y falta que lo confirme:*
+  - una factura va solo si todos sus renglones están listos; si no, toda la factura
+    queda en el REVISAR (CO-27 y DS-28);
+  - listo es radicada, respondida, LISTO, o el texto fijo de la ratificada o de la
+    extemporánea;
+  - la calidad (CL) a tiempo queda en el REVISAR, con el texto que tenga el motor.
+    MG-26 dice que en el MASIVO va la respuesta de la médica, y DS-28 que la factura
+    que las médicas ya trabajaron en DGH no va. Desde el motor no se ven los trámites
+    de DGH, así que no se pueden cumplir las dos;
+  - lo que acepta plata, o trae otro código que no sea RE9901 o RE9502, va a mano;
+  - la factura que ya salió en un MASIVO del mismo libro no se repite, salvo que se
+    marque «Incluir también las que ya salieron».
+
+  *Mientras tanto:* así. *(01-12-2026 ·
+  `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
 
 ### Mesa de conciliación
 
