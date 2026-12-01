@@ -208,6 +208,18 @@ def test_la_estrategia_cobra_el_spread_entra_al_cierre_y_no_repinta():
     assert "no lo que va a pasar" in texto and "ni da órdenes" in texto
 
 
+def test_la_estrategia_avisa_cada_entrada_y_salida_en_una_alerta_por_vela():
+    # «sí, arme las alertas en TradingView» (Yesid, 01-12-2026).
+    texto = ESTRATEGIA.read_text(encoding="utf-8")
+    llamadas = re.findall(r"^\s*alert\((.+)\)\s*$", texto, re.M)
+    assert len(llamadas) == 1  # una sola alerta por vela, con todo lo que pasó en ella
+    assert "alert.freq_once_per_bar_close" in llamadas[0]  # al cierre: no repinta
+    assert "no una orden" in llamadas[0]
+    for dato in ("· SL ", "· TP1 ", "· TP2 ", "· TP3 ", " lote, arriesga ", "· resultado "):
+        assert dato in texto, dato
+    assert "strategy.closedtrades.exit_comment(i)" in texto
+
+
 def test_los_numeros_salen_a_la_colombiana_y_el_cero_no_sale_como_punto_cero_cero():
     # Con el formato "#.00" de Pine, el cero sale «.00», el saldo «7000.00» y el lote «.01»
     # (captura de Yesid del 30-11 a las 4:43 p. m.). Los dos scripts usan numero(): 0,00 · 7.000,00.

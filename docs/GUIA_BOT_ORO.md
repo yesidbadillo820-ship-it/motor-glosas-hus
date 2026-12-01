@@ -975,6 +975,28 @@ que va a pasar. En 1 minuto esas velas cubren pocos días, según el plan.
 estrategia, aunque el código dice 100 (en el Probador salía «7K USD»). Se cambia
 en ese botón o en Propiedades → Capital inicial.
 
+**Las alertas de la estrategia** (01-12-2026, «sí, arme las alertas en
+TradingView»):
+
+- **Qué avisan:** cada entrada (precio, SL, TP1, TP2, TP3, lote y lo que
+  arriesga) y cada salida (en qué objetivo o stop, a qué precio y con qué
+  resultado). Van en un solo aviso al cierre de la vela.
+- **Cómo se crean:**
+  1. Clic en Alerta.
+  2. En la condición, «Oro PRO E» → «Solo llamadas a la función alert()».
+  3. Marque «Notificar en la app» y, si quiere, el correo.
+  4. Clic en Crear.
+  El mensaje lo arma el script.
+- **Corren en los servidores de TradingView** aunque el PC esté apagado, y
+  solo suenan con velas nuevas.
+- **Si se cambia el script o sus ajustes,** la alerta se borra y se crea otra
+  vez.
+- **No mandan órdenes.** La orden la pone una persona: desde el gráfico, con la
+  cuenta de Tickmill conectada a TradingView, o en la cuenta de práctica.
+- **Para que opere sola desde TradingView,** hace falta un plan de pago (los
+  webhooks empiezan en Essential) y un servicio intermedio. El robot de
+  MetaTrader 5 de la sección 16 lo hace gratis.
+
 ### La cuenta de práctica (Paper Trading)
 
 Yesid la conectó el 30-11-2026 a las 4:43 p. m., con 100.000 USD de práctica.
