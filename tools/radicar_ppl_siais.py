@@ -44,6 +44,18 @@ USO (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrador
 
 Deja el PDF y un informe (CSV) en la carpeta de --salida, fuera del repositorio. Sin IA y
 sin costo. Un robot que sube a un portal solo corre con su piloto y la orden de Yesid.
+
+LA EVIDENCIA DEL CARGUE (G-30; Yesid, 01-12-2026: «pero no me esta sacando pantallazos de
+evidencia del cargue me saco fue un cvs»). En cada renglón que contesta, el robot toma
+dos pantallazos en la carpeta de --salida:
+    HUS0000577048_CL0801_1034000_antes.png    la ventana llena, antes de «Responder»
+    HUS0000577048_CL0801_1034000_cierre.png   lo que dijo SIAIS al recibirla
+El informe trae la ruta de cada uno. Un renglón sin pantallazo de cierre queda SIN
+EVIDENCIA, y el final del robot lo cuenta.
+
+    :: Lo que ya se contestó, como lo muestra SIAIS (por ejemplo «Reporte Glosas IPS» con
+    :: la factura filtrada, abierto en el Chrome del robot). No toca nada.
+    venv\\Scripts\\python.exe tools\\radicar_ppl_siais.py HUS0000577048 --pantallazo reporte
 """
 
 from __future__ import annotations
@@ -517,11 +529,15 @@ def abrir_la_ventana(page: Any, indice: int) -> None:
         raise SinSiais("No se abrió «Responder glosa» con el botón del libro (📖).") from e
 
 
-def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> str:
-    """Contesta un renglón. Devuelve lo que dijo SIAIS. `SinSiais` si algo no cuadra
-    antes de «Responder» (la ventana se cancela) o si SIAIS no lo recibe."""
+def contestar(
+    page: Any, paso: Paso, factura: str, pdf: Path, avisos: list, evidencias: Path
+) -> tuple[str, Optional[Path]]:
+    """Contesta un renglón. Devuelve lo que dijo SIAIS y el pantallazo de cierre (None si
+    no se pudo tomar). `SinSiais` si algo no cuadra antes de «Responder» (la ventana se
+    cancela) o si SIAIS no lo recibe. En `evidencias` quedan los pantallazos (G-30)."""
     r = paso.respuesta
     assert r is not None
+    nombre = nombre_de_la_evidencia(factura, r.codigo_glosa, r.valor_glosa, "{}")
     avisos.clear()  # lo de un renglón anterior no frena este
     abrir_la_ventana(page, paso.fila.indice)
     ventana = page.locator("#modalGeneral")
@@ -589,6 +605,8 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
             f"SIAIS no recibió el PDF: {dato.get('message') if dato else 'sin respuesta'}"
         )
 
+    # La ventana llena, como va: el código, los valores, la observación y el PDF.
+    pantallazo(page, evidencias, nombre.format("antes"))
     with page.expect_response(
         lambda resp: "respuesta/create" in resp.url and resp.request.method == "POST",
         timeout=120000,
@@ -599,6 +617,9 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
     except Exception:  # noqa: BLE001
         dato = None
     if isinstance(dato, list) and dato and dato[0]:
+        # La prueba del cargue (G-30): lo que dijo SIAIS al recibirla.
+        _esperar_el_aviso_de_siais(page)
+        cierre = pantallazo(page, evidencias, nombre.format("cierre"))
         # Con un segundo dato mayor que cero, SIAIS deja en la ventana «Factura
         # Respondida» con CERRAR. Ese dato no dice que la factura quedó entera: el
         # 01-12 salió con 5 renglones todavía en la tabla. Se anota tal cual.
@@ -607,10 +628,75 @@ def contestar(page: Any, paso: Paso, factura: str, pdf: Path, avisos: list) -> s
         _esperar_la_tabla(page)
         time.sleep(1.5)
         extra = f" (SIAIS devolvió {dato[1]})" if len(dato) > 1 else ""
-        return "La glosa fue respondida" + extra
+        return "La glosa fue respondida" + extra, cierre
     mensaje = dato.get("message") if isinstance(dato, dict) else str(dato)
     _cancelar_la_ventana(page)
     raise SinSiais(f"SIAIS no lo recibió: {mensaje}")
+
+
+# ── La evidencia: los pantallazos (G-30, 01-12-2026) ─────────────────────────
+
+
+def nombre_de_la_evidencia(factura: str, codigo: str, valor: int, que: str) -> str:
+    """«HUS0000577048_CL0801_1034000_cierre»: la factura, el renglón y qué muestra."""
+    return f"{factura}_{codigo}_{valor}_{que}"
+
+
+def ruta_libre(carpeta: Path, nombre: str) -> Path:
+    """`carpeta/nombre.png`, o con _2, _3… si ya existe: un pantallazo nunca pisa otro."""
+    ruta = carpeta / f"{nombre}.png"
+    n = 2
+    while ruta.exists():
+        ruta = carpeta / f"{nombre}_{n}.png"
+        n += 1
+    return ruta
+
+
+def pantallazo(page: Any, carpeta: Path, nombre: str) -> Optional[Path]:
+    """Guarda lo que muestra SIAIS y devuelve la ruta, o None si no se pudo, y lo dice:
+    sin pantallazo, el renglón queda SIN EVIDENCIA (G-30)."""
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = ruta_libre(carpeta, nombre)
+    try:
+        page.bring_to_front()
+    except Exception:  # noqa: BLE001
+        pass  # adorno: la pestaña ya puede estar al frente; el pantallazo lo dice
+    try:
+        page.screenshot(path=str(ruta))
+    except Exception as e:  # noqa: BLE001
+        decir(f"   OJO: no se pudo tomar el pantallazo {ruta.name}: {e}")
+        return None
+    return ruta
+
+
+def _esperar_el_aviso_de_siais(page: Any, segundos: float = 8) -> bool:
+    """Espera el aviso «La Glosa fue Respondida Exitosamente!», que SIAIS muestra un rato
+    abajo a la derecha, para que salga en el pantallazo de cierre."""
+    try:
+        page.get_by_text(re.compile(r"Respondida\s+Exitosamente", re.IGNORECASE)).first.wait_for(
+            state="visible", timeout=segundos * 1000
+        )
+    except Exception:  # noqa: BLE001
+        return False  # el pantallazo sale igual: lo que respondió SIAIS ya se leyó
+    return True
+
+
+def solo_el_pantallazo(browser: Any, carpeta: Path, factura: str, que: str) -> list[Path]:
+    """Un pantallazo de cada pestaña de SIAIS del Chrome del robot, tal como está. No toca
+    nada: es la evidencia de lo que ya se contestó (por ejemplo, «Reporte Glosas IPS»)."""
+    que = re.sub(r"[^A-Za-z0-9_-]+", "_", que).strip("_") or "pantalla"
+    pestanas = [
+        pg
+        for ctx in browser.contexts
+        for pg in ctx.pages
+        if "siais.fiduprevisora" in (pg.url or "")
+    ]
+    hechos = []
+    for pg in pestanas:
+        ruta = pantallazo(pg, carpeta, f"{factura}_{que}_{datetime.now():%Y%m%d_%H%M}")
+        if ruta:
+            hechos.append(ruta)
+    return hechos
 
 
 # ── El informe ───────────────────────────────────────────────────────────────
@@ -644,7 +730,7 @@ def _escribir_el_informe(carpeta: Path, factura: str, filas: list[dict]) -> Path
     with ruta.open("w", newline="", encoding="utf-8-sig") as fh:
         w = csv.DictWriter(
             fh,
-            fieldnames=["codigo", "valor_glosa", "estado", "detalle", "caracteres"],
+            fieldnames=["codigo", "valor_glosa", "estado", "detalle", "caracteres", "pantallazo"],
             delimiter=";",
         )
         w.writeheader()
@@ -652,13 +738,16 @@ def _escribir_el_informe(carpeta: Path, factura: str, filas: list[dict]) -> Path
     return ruta
 
 
-def _renglon_del_informe(p: Paso, estado: str, detalle: str) -> dict:
+def _renglon_del_informe(
+    p: Paso, estado: str, detalle: str, pantallazo: Optional[Path] = None
+) -> dict:
     return {
         "codigo": p.fila.codigo_glosa,
         "valor_glosa": p.fila.valor_glosa,
         "estado": estado,
         "detalle": detalle,
         "caracteres": p.respuesta.caracteres if p.respuesta else "",
+        "pantallazo": str(pantallazo) if pantallazo else "",
     }
 
 
@@ -679,10 +768,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--salida",
         type=Path,
         default=Path.home() / "Documents" / "PPL SIAIS",
-        help="carpeta del PDF y del informe (fuera del repositorio)",
+        help="carpeta del PDF, del informe y de los pantallazos (fuera del repositorio)",
+    )
+    ap.add_argument(
+        "--pantallazo",
+        metavar="NOMBRE",
+        default="",
+        help="solo toma el pantallazo de lo que muestra SIAIS (por ejemplo «reporte»), sin tocar nada",
     )
     args = ap.parse_args(argv)
     factura = str(args.factura).strip().upper()
+    if args.pantallazo:
+        return _solo_la_evidencia(args, factura)
 
     from app.database import SessionLocal
 
@@ -738,6 +835,7 @@ def main(argv: Optional[list[str]] = None) -> int:
                 return 0
 
             hechos = 0
+            con_evidencia = 0
             por_llave: dict[tuple, int] = {}
             tope = args.max_renglones or len(plan.pasos)
             while hechos < tope:
@@ -750,11 +848,18 @@ def main(argv: Optional[list[str]] = None) -> int:
                 decir(
                     f"→ {siguiente.fila.codigo_glosa} · {_plata(siguiente.fila.valor_glosa or 0)}: contestando…"
                 )
-                dijo = contestar(page, siguiente, factura, pdf, avisos)
+                dijo, cierre = contestar(page, siguiente, factura, pdf, avisos, args.salida)
                 hechos += 1
                 por_llave[siguiente.fila.llave] = por_llave.get(siguiente.fila.llave, 0) + 1
-                informe.append(_renglon_del_informe(siguiente, "RESPONDIDA", dijo))
+                if cierre:
+                    con_evidencia += 1
+                informe.append(_renglon_del_informe(siguiente, "RESPONDIDA", dijo, cierre))
                 decir(f"   {dijo}")
+                decir(
+                    f"   Pantallazo: {cierre.name}"
+                    if cierre
+                    else "   SIN EVIDENCIA: no quedó el pantallazo de cierre"
+                )
                 despues = sum(1 for f in leer_la_tabla(page) if f.llave == siguiente.fila.llave)
                 if despues >= antes:
                     raise SinSiais(
@@ -763,7 +868,12 @@ def main(argv: Optional[list[str]] = None) -> int:
                         "contesta dos veces."
                     )
             decir("=" * ANCHO)
-            decir(f"  Contestados: {hechos}")
+            decir(f"  Contestados: {hechos} · con pantallazo de cierre: {con_evidencia}")
+            if con_evidencia < hechos:
+                decir(
+                    f"  SIN EVIDENCIA: {hechos - con_evidencia}. Tome el pantallazo de "
+                    "«Reporte Glosas IPS» con --pantallazo reporte (G-30)."
+                )
         except SinSiais as e:
             decir(f"PARÓ: {e}")
             informe.append({"codigo": "", "valor_glosa": "", "estado": "PARÓ", "detalle": str(e)})
@@ -773,6 +883,34 @@ def main(argv: Optional[list[str]] = None) -> int:
             decir(f"  Informe: {ruta}")
             if pdf:
                 decir(f"  PDF adjunto: {pdf}")
+    return 0
+
+
+def _solo_la_evidencia(args: Any, factura: str) -> int:
+    """--pantallazo: un pantallazo de lo que muestra SIAIS, sin tocar nada."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        decir("ERROR: falta playwright en este PC.\n    py -m pip install playwright")
+        return 2
+    from radicador_comun import SesionNoDisponible, conectar_cdp
+
+    with sync_playwright() as pw:
+        try:
+            browser = conectar_cdp(pw, args.cdp)
+        except SesionNoDisponible as e:
+            decir(
+                f"ERROR: no encontré el Chrome del robot en {args.cdp}. Abra "
+                "tools\\ABRIR_CHROME_SIAIS.cmd (sesión normal) y entre a SIAIS. "
+                f"Detalle: {str(e).splitlines()[-1]}"
+            )
+            return 2
+        hechos = solo_el_pantallazo(browser, args.salida, factura, args.pantallazo)
+    if not hechos:
+        decir("ERROR: el Chrome del robot no tiene SIAIS abierto: no se tomó nada.")
+        return 1
+    for ruta in hechos:
+        decir(f"  Pantallazo: {ruta}")
     return 0
 
 
