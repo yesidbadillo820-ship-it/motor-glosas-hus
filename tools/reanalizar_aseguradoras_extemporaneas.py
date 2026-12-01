@@ -58,6 +58,17 @@ Si se corta (o se cierra la ventana), se vuelve a correr igual: las que ya se
 re-analizaron quedan RESPONDIDA y no vuelven a salir. Si la IA falla 3 veces seguidas, el
 robot para solo, para no gastar el tiempo; se vuelve a correr cuando la IA responda.
 
+01-12-2026 (la corrida del PC del 30-11, 17:01; Yesid: «ARREGLA … LA COLUMNA DEL
+EXCEL»). Dos columnas del Excel no decían lo que decían ser:
+
+- «POR QUÉ NO ESTÁ LISTO» juntaba los defectos del escrito con lo que falta completar
+  antes de radicar. Tres glosas LISTO salieron ahí con «Falta el soporte de la causal».
+  Ahora van aparte, como en la ficha del motor («LISTO — antes de radicar, complete…»):
+  «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE».
+- «CÓDIGO DE GLOSA» salió vacía en las 38: las glosas que entran por la recepción de
+  Cartera no guardan el código en la glosa, sino en cada concepto. Ahora, si la glosa no
+  lo trae, salen los códigos de sus conceptos.
+
 Permisos: sesión normal del auditor. No necesita ser administrador.
 """
 
@@ -152,12 +163,38 @@ def usuario_del_robot(db, correo: str = ""):
 # ── Una glosa ─────────────────────────────────────────────────────────────
 
 
+def codigos_de_la_glosa(glosa) -> str:
+    """El código de la glosa o, si la glosa no lo guarda, los de sus conceptos.
+
+    La recepción de Cartera guarda el código en cada concepto (`ConceptoGlosaRecord`) y
+    deja vacío el de la glosa: en la corrida del 30-11 la columna salió vacía en las 38.
+    Van sin repetir y en el orden de los conceptos («TA0201, SO0201»)."""
+    propio = (glosa.codigo_glosa or "").strip()
+    if propio:
+        return propio
+    from sqlalchemy.orm import object_session
+
+    from app.models.db import ConceptoGlosaRecord
+
+    db = object_session(glosa)
+    if db is None or glosa.id is None:
+        return ""
+    filas = (
+        db.query(ConceptoGlosaRecord.codigo_glosa)
+        .filter(ConceptoGlosaRecord.glosa_id == glosa.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    codigos = [(c or "").strip() for (c,) in filas]
+    return ", ".join(dict.fromkeys(c for c in codigos if c))
+
+
 def _base(glosa) -> dict:
     return {
         "glosa_id": glosa.id,
         "factura": glosa.factura or "",
         "eps": glosa.eps or "",
-        "codigo_glosa": glosa.codigo_glosa or "",
+        "codigo_glosa": codigos_de_la_glosa(glosa),
         "valor_objetado": float(glosa.valor_objetado or 0),
         "codigo_antes": glosa.codigo_respuesta or "",
         "estado_antes": glosa.estado or "",
@@ -229,7 +266,10 @@ async def reanalizar_una(db, glosa, usuario, avisar: Callable[[str], None] = pri
         codigo_despues=glosa.codigo_respuesta or "",
         estado_despues=glosa.estado or "",
         listo=veredicto.get("estado") or "",
-        por_que=(motivos + ("; " if motivos and faltan else "") + faltan)[:2000],
+        # Aparte, como en la ficha: los defectos (NO LISTO) y lo que falta completar
+        # antes de radicar, que no le quita el LISTO (07-10-2026, `faltan_datos`).
+        por_que=motivos[:2000],
+        antes_de_radicar=faltan[:2000],
         segundos=round(time.monotonic() - t0),
     )
     return fila
@@ -255,6 +295,7 @@ _COLUMNAS_HECHAS = [
     ("LISTO / NO LISTO", lambda f: f.get("listo", "")),
     ("QUÉ PASÓ", lambda f: f.get("que_paso", "")),
     ("POR QUÉ NO ESTÁ LISTO", lambda f: f.get("por_que", "")),
+    ("ANTES DE RADICAR, COMPLETE", lambda f: f.get("antes_de_radicar", "")),
     ("SEGUNDOS", lambda f: f.get("segundos", "")),
 ]
 _COLUMNAS_LISTA = [
