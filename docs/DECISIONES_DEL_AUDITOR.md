@@ -1166,6 +1166,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(01-12-2026 · chat del oro ·
   `bitacora/2026-11-30_0931_oro-el-30-11-ronda-de-8-40-y-el-macd-hasta-las-12-00.md`)*
+- **G-66 · El robot de MetaTrader 5 va en cuenta demo.** Yesid, 01-12-2026,
+  después de ver la medición de las estrategias de internet: «sí, arme el
+  robot para MetaTrader 5 en demo». → *Sin preguntar:*
+  - `mercados/oro/metatrader/OroBot.mq5` trae «Permitir cuenta real» en falso,
+    y en una cuenta real no abre nada;
+  - pasarlo a dinero real lo decide Yesid con una orden expresa (G-47), después
+    de ver los resultados de la demo.
+
+  *(01-12-2026 · chat del oro ·
+  `bitacora/2026-12-01_1504_oro-estrategias-de-internet-medidas-y-el-bot-automatizador.md`)*
 
 ### Ya no se hace (cambiado después)
 
