@@ -12,9 +12,10 @@ se valida y se responde. Arquitectura: docs/ARQUITECTURA_V3_PILAR1_RPA.md
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -276,6 +277,108 @@ def enviar_el_correo_de_la_entidad(
         raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
     contenido, _, tipo, cabeceras = er.lo_que_baja(r)
     return Response(content=contenido, media_type=tipo, headers=cabeceras)
+
+
+@router.post(
+    "/entidades/marcar-radicadas",
+    summary="Marcar radicadas, con un GI, las facturas LISTO de una entidad",
+)
+async def marcar_radicadas_de_la_entidad(
+    entidad: str = Form(..., min_length=2, max_length=200),
+    glosa_ids: str = Form(..., max_length=4000),
+    consecutivo: str = Form(..., min_length=1, max_length=40),
+    fecha: Optional[date] = Form(None),
+    observacion: str = Form("", max_length=1000),
+    confirmo: bool = Form(False),
+    archivos: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«La 3» del 01-12-2026 (Yesid: «dale, hágalo primero y después la 3»). El gestor ya
+    radicó ante la entidad las respuestas de esas facturas —en el portal sin robot, en
+    físico o con un correo que mandó él— y el motor las marca radicadas de una vez con el
+    GI, y arma la carpeta del GI con el PDF de cada una y la evidencia. No envía nada.
+
+    `glosa_ids` va separado por comas. El gestor marca solo las suyas (PN-65). La lógica
+    vive en `app/services/radicar_por_entidad.py`. Devuelve la carpeta del GI en un ZIP,
+    con lo que pasó en `X-Radicadas-*`."""
+    import io
+    import zipfile
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import radicar_por_entidad as rpe
+    from app.services.envio_de_la_respuesta import las_facturas
+
+    if not confirmo:
+        raise HTTPException(
+            400,
+            "Confirme que ya radicó esas facturas ante la entidad: el motor solo lo anota, no "
+            "envía nada.",
+        )
+    try:
+        ids = list(dict.fromkeys(int(x) for x in glosa_ids.split(",") if x.strip()))
+    except ValueError:
+        raise HTTPException(400, "Los números de las glosas van separados por comas.")
+    if not ids:
+        raise HTTPException(400, "Escoja las facturas que ya radicó.")
+    por_id = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids)).all()}
+    faltan = [i for i in ids if i not in por_id]
+    if faltan:
+        raise HTTPException(
+            404, f"No se encontraron {len(faltan)} de esas glosas: vuelva a abrir la entidad."
+        )
+    suyas = asignacion.ids_suyos(db, current_user, ids)
+    ajenas = [por_id[i].factura or f"glosa {i}" for i in ids if i not in suyas]
+    if ajenas:
+        raise HTTPException(
+            403,
+            {
+                "mensaje": f"{asignacion.NO_ES_SUYA} ({las_facturas(ajenas)}). No se marcó ninguna.",
+                "motivo": "NO_ES_SUYA",
+            },
+        )
+    evidencias = [(a.filename or "evidencia", await a.read()) for a in archivos]
+    try:
+        r = rpe.marcar_radicadas(
+            db,
+            [por_id[i] for i in ids],
+            current_user,
+            consecutivo,
+            entidad=entidad,
+            evidencias=evidencias,
+            fecha=fecha,
+            observacion=observacion,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except rpe.NoSeMarca as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+    contenido = r.zip
+    if not contenido:
+        # La carpeta no se armó, pero quedaron radicadas: el ZIP dice qué pasó.
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(
+                "LEAME.txt",
+                f"{r.aviso_carpeta}\n\nQuedaron radicadas con el {r.gi}: "
+                + ", ".join(r.radicadas)
+                + "\n",
+            )
+        contenido = buf.getvalue()
+    return Response(
+        content=contenido,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{r.gi}.zip"',
+            "X-Radicadas": str(len(r.radicadas)),
+            "X-Radicadas-Gi": r.gi,
+            # Codificado: un encabezado HTTP no admite cualquier carácter.
+            "X-Radicadas-Aviso": quote(r.aviso_carpeta, safe=""),
+        },
+    )
 
 
 @router.post("/{radicacion_id}/verificar", summary="Resolver una radicación dudosa")

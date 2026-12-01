@@ -15,6 +15,12 @@
    del hospital (POST /radicacion/entidades/enviar-correo); si no, el gestor lo
    copia. El gestor ve aquí solo las facturas que el libro de recepción le asignó
    (lo filtra el motor).
+   01-12-2026, «la 3» (Yesid: «dale, hágalo primero y después la 3»): «Ya las
+   radiqué: marcarlas con un GI». Para lo que el gestor radicó por fuera del
+   motor (el portal sin robot, el físico, el correo que mandó él), el motor marca
+   radicadas de una vez las facturas que escoja, con el GI y la evidencia, y arma
+   la carpeta del GI (POST /radicacion/entidades/marcar-radicadas,
+   app/services/radicar_por_entidad.py). No envía nada.
    Datos: GET /radicacion/entidades y /radicacion/entidades/lote
    (app/services/radicacion_entidades.py). */
 (function () {
@@ -381,6 +387,10 @@
           '<div class="rd-acciones">' +
           '<button type="button" class="btn-primary" id="rd-zip"' + (listas.length ? '' : ' disabled') + '>' + V2.icono('descargar') + 'Bajar el paquete de las calificadas LISTO (' + V2.num(listas.length) + ' PDF)</button> ' +
           (alLibro ? '<button type="button" class="btn-secondary" id="rd-libro"' + (listas.length ? '' : ' disabled') + '>Mandar las calificadas LISTO al libro</button>' : '') +
+          (V2.puedeEditar()
+            ? ' <button type="button" class="btn-secondary" id="rd-marcar"' + (listas.length ? '' : ' disabled') +
+              ' title="Para las que usted ya radicó por fuera del motor: el motor las marca radicadas con el GI y arma la carpeta. No envía nada.">Ya las radiqué: marcarlas con un GI</button>'
+            : '') +
           '</div>' +
           '<table class="v2-tabla v2-tabla-densa"><thead><tr><th>Factura</th><th>Causal</th><th class="num">Valor</th><th>Vence</th><th>Escrito</th><th>Libro</th></tr></thead><tbody>' +
           gl.map(function (g) {
@@ -397,6 +407,8 @@
         if (bz) bz.onclick = function () { bajarPaquete(bz, ent.entidad, listas); };
         var bl = div.querySelector('#rd-libro');
         if (bl) bl.onclick = function () { alLibroDeRadicacion(bl, cont, ent, listas); };
+        var bm = div.querySelector('#rd-marcar');
+        if (bm) bm.onclick = function () { marcarRadicadas(cont, ent, listas, d.gi_del_dia); };
       })
       .catch(function (e) {
         V2.error(div, e, function () { abrir(cont, ent); });
@@ -437,6 +449,106 @@
       })
       .catch(function (e) { V2.aviso(e.message, 'error'); })
       .then(function () { boton.disabled = false; });
+  }
+
+  // ── «La 3» (01-12-2026): marcar radicadas, con un GI, las que ya se radicaron ──
+
+  var TOPE_MARCAR = 30; // las mismas de un correo (radicar_por_entidad.TOPE)
+
+  // Puro: la ventana. Cada factura con su casilla: se marcan solo las que el gestor
+  // radicó de verdad. Las primeras TOPE_MARCAR van escogidas.
+  function marcarHtml(ent, listas, gd) {
+    return (
+      '<form class="fx-form">' +
+      '<p>Para las facturas que usted ya radicó ante <b>' + esc(ent.entidad) + '</b> por fuera del motor: en el portal, en físico o con un ' +
+      'correo que mandó usted. El motor las marca radicadas con el GI y arma la carpeta del GI con el PDF de cada una y su evidencia. ' +
+      '<b>No envía nada.</b></p>' +
+      '<div class="rd-marcar-lista">' +
+      listas
+        .map(function (g, i) {
+          return (
+            '<label class="eu-check"><input type="checkbox" data-glosa="' + esc(g.id) + '"' + (i < TOPE_MARCAR ? ' checked' : '') + '/><span>' +
+            esc(g.factura || '—') + ' · ' + esc(g.codigo || '—') + ' · ' + V2.cop(g.valor) + '</span></label>'
+          );
+        })
+        .join('') +
+      '</div>' +
+      '<p class="v2-tenue" data-cuantas></p>' +
+      '<label class="v2-campo">GI<input name="gi" required maxlength="40" autocomplete="off" placeholder="GI-__-____-2026" value="' +
+      esc(gd && gd.consecutivo ? gd.consecutivo : '') + '"/></label>' +
+      (gd && gd.consecutivo
+        ? '<p class="v2-tenue">Es el GI con que usted radicó hoy la ' + esc(gd.factura || 'otra factura') + '. Si estas van con otro, cámbielo.</p>'
+        : '') +
+      '<label class="v2-campo">Fecha de radicación<input type="date" name="fecha" value="' + V2.hoyISO() + '"/></label>' +
+      '<label class="v2-campo">Observación (opcional)<input name="obs" maxlength="300" autocomplete="off" placeholder="Por ejemplo: radicadas en el portal de la entidad"/></label>' +
+      '<label class="v2-campo">Evidencia: el pantallazo del portal o del correo, el recibido…' +
+      '<input type="file" name="archivos" multiple required accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.txt,.doc,.docx,.xls,.xlsx"/></label>' +
+      '<label class="eu-check"><input type="checkbox" name="confirmo" required/><span>Confirmo que ya radiqué ante ' + esc(ent.entidad) +
+      ' las facturas escogidas.</span></label>' +
+      '<div class="v2-error oculto" role="alert"></div>' +
+      '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+      '<button type="submit" class="btn-primary">Marcarlas radicadas</button></div></form>'
+    );
+  }
+
+  function marcarRadicadas(cont, ent, listas, gd) {
+    var v = V2.ventana('Marcar radicadas con un GI · ' + ent.entidad, marcarHtml(ent, listas, gd), { ancha: true });
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    var cuantas = form.querySelector('[data-cuantas]');
+    function escogidas() {
+      return Array.prototype.filter
+        .call(form.querySelectorAll('[data-glosa]'), function (x) { return x.checked; })
+        .map(function (x) { return x.getAttribute('data-glosa'); });
+    }
+    function contar() {
+      var n = escogidas().length;
+      cuantas.textContent = V2.num(n) + ' de ' + V2.num(listas.length) + ' escogidas' + (n > TOPE_MARCAR ? ': se marcan hasta ' + TOPE_MARCAR + ' por vez.' : '.');
+    }
+    form.querySelectorAll('[data-glosa]').forEach(function (x) { x.onchange = contar; });
+    contar();
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var ids = escogidas();
+      err.classList.add('oculto');
+      if (!ids.length || ids.length > TOPE_MARCAR) {
+        err.textContent = ids.length ? 'Escoja hasta ' + TOPE_MARCAR + ' facturas por vez; las demás, en otra tanda con el mismo GI.' : 'Escoja las facturas que ya radicó.';
+        err.classList.remove('oculto');
+        return;
+      }
+      var b = form.querySelector('[type="submit"]');
+      b.disabled = true;
+      b.textContent = 'Marcando y armando la carpeta…';
+      var fd = new FormData();
+      fd.append('entidad', ent.entidad);
+      fd.append('glosa_ids', ids.join(','));
+      fd.append('consecutivo', (form.gi.value || '').trim().toUpperCase());
+      if (form.fecha.value) fd.append('fecha', form.fecha.value);
+      fd.append('observacion', (form.obs.value || '').trim());
+      fd.append('confirmo', form.confirmo.checked ? 'true' : 'false');
+      Array.prototype.forEach.call(form.archivos.files, function (f) { fd.append('archivos', f); });
+      api('/radicacion/entidades/marcar-radicadas', { method: 'POST', body: fd, blob: true })
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || 'CARPETA_GI.zip');
+          var gi = r.cabecera('X-Radicadas-Gi');
+          var aviso = decodeURIComponent(r.cabecera('X-Radicadas-Aviso') || '');
+          V2.aviso(
+            V2.num(r.cabecera('X-Radicadas') || 0) + ' factura(s) de ' + ent.entidad + ' quedaron radicadas con el ' + gi +
+              '. Se descargó la carpeta del GI.' + (aviso ? ' ' + aviso : ''),
+            aviso ? 'aviso' : 'ok',
+            15000
+          );
+          v.cerrar();
+          abrir(cont, ent);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+          b.textContent = 'Marcarlas radicadas';
+        });
+    });
   }
 
   V2.pantalla('radicar-entidades', { titulo: 'Radicar respuestas por entidad', mostrar: mostrar });

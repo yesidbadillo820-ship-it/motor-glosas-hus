@@ -139,12 +139,21 @@ def test_la_glosa_con_la_marca_no_va_y_queda_anotada(db):
 
 def test_con_conceptos_no_va_ninguno_de_sus_renglones(db):
     g = _glosa("HUS0000566674", _LIMPIO)
+    # Los conceptos contestados en «Analizar» (PN-82) guardan la hora de su respuesta,
+    # después del escrito de la glosa: entonces manda lo de cada concepto, como en el
+    # PDF radicable (01-12-2026, `escritos_de_los_renglones`).
+    g.dictamen_generado_en = datetime(2026, 11, 19, 12, tzinfo=timezone.utc)
     db.add(g)
     db.commit()
+    hora = datetime(2026, 11, 19, 15, tzinfo=timezone.utc)
     db.add_all(
         [
-            ConceptoGlosaRecord(glosa_id=g.id, codigo_glosa="TA0201", dictamen_html=_LIMPIO),
-            ConceptoGlosaRecord(glosa_id=g.id, codigo_glosa="TA0801", dictamen_html=_REAL_19_11),
+            ConceptoGlosaRecord(
+                glosa_id=g.id, codigo_glosa="TA0201", dictamen_html=_LIMPIO, respondido_en=hora
+            ),
+            ConceptoGlosaRecord(
+                glosa_id=g.id, codigo_glosa="TA0801", dictamen_html=_REAL_19_11, respondido_en=hora
+            ),
         ]
     )
     db.commit()
