@@ -58,7 +58,13 @@ PIEZAS = [
     "function _correrLote(",
     "function detenerLote(",
     "function seguirLote(",
-    "function responderTodosLosConceptos(",
+    # 01-12-2026: lo que ya está respondido se trae como está, sin IA.
+    "async function _loteRespuestasGuardadas(",
+    "function _loteCambioLaAccion(",
+    "function _lotePartir(",
+    "function _loteEstadoGuardado(",
+    "function _loteItemGuardado(",
+    "async function responderTodosLosConceptos(",
     "async function procesarConceptosSecuencial(",
 ]
 
@@ -103,7 +109,13 @@ async function analizar(){
 }
 
 var PEDIDOS = [], FETCH_FALLA = false, SALTAR = {};
+// 01-12-2026: lo que el servidor dice que ya está respondido (vacío: nada).
+var GUARDADAS = [], LEIDOS = [];
 async function fetch(url, opciones){
+  if(url === '/glosas/respuestas-guardadas'){
+    LEIDOS.push(JSON.parse(opciones.body).conceptos);
+    return { ok: true, status: 200, json: async function(){ return { respuestas: GUARDADAS }; } };
+  }
   var cuerpo = JSON.parse(opciones.body);
   PEDIDOS.push({ url: url, cuerpo: cuerpo });
   if(FETCH_FALLA){

@@ -699,6 +699,11 @@ class GlosaExpedienteOut(BaseModel):
     dictamen_generado_en: Optional[str] = None
     dictamen_stale: Optional[bool] = None
     dictamen_stale_motivo: Optional[str] = None
+    #: El escrito que muestra la ficha de la Bandeja cuando no es el de la glosa
+    #: misma: el de sus conceptos, o su última versión guardada. `escrito_fuente`
+    #: dice cuál; vacío, «Analizar» pinta `dictamen` (01-12-2026).
+    escrito_guardado: Optional[str] = None
+    escrito_fuente: Optional[str] = None
 
     # Radicación y trazabilidad con Dinámica Gerencial.
     numero_radicado: Optional[str] = None
@@ -735,6 +740,32 @@ class GlosaExpedienteOut(BaseModel):
     nota_credito_observacion: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RespuestasGuardadasIn(BaseModel):
+    """Los conceptos de la factura que «Analizar todos» va a responder (01-12-2026)."""
+
+    conceptos: list[int] = Field(..., min_length=1, max_length=5000)
+
+
+class RespuestaGuardadaOut(BaseModel):
+    """Lo que ya tiene contestado un concepto: «Analizar todos» lo trae como está, sin
+    IA (01-12-2026). `de_una_persona`: la escribió la médica o el gestor a mano.
+    `calificado_ahora`: el veredicto no estaba guardado y se sacó ahora, sin IA."""
+
+    concepto_id: int
+    glosa_id: int
+    de_una_persona: bool
+    veredicto: str
+    calificado_ahora: bool = False
+    motivos: list[str] = []
+    faltan: list[str] = []
+    valor_aceptado: float = 0.0
+    dictamen_html: str
+
+
+class RespuestasGuardadasOut(BaseModel):
+    respuestas: list[RespuestaGuardadaOut]
 
 
 # ── «Marcar radicada» envía la respuesta por el canal de la entidad (27-11-2026) ──
