@@ -35,7 +35,10 @@ def test_la_ventana_trae_el_archivo_de_salud_total_y_de_sanitas():
     # Donde el robot radica no aplica; por correo (SANITAS) y por FTP (Salud Total), sí.
     assert "var archivo = robot ? null : archivoDeLaEntidad(canal);" in BANDEJA
     assert BANDEJA.count("(archivo ? pasosDelArchivo(archivo) : '')") == 2
-    assert "if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo);" in BANDEJA
+    assert (
+        "if (archivo) prenderElArchivo(v.cuerpo.querySelector('form'), f, archivo, v, cont);"
+        in BANDEJA
+    )
     assert 'name="archivo_entidad" type="file"' in BANDEJA
 
 
@@ -85,6 +88,42 @@ def test_el_correo_de_sanitas_lleva_el_excel_y_el_pdf_con_el_gi():
     assert "adjuntoDelCorreo(f, cr, gi || GI_SIN_ESCRIBIR)" in BANDEJA
     assert "conElPdfDeLaRespuesta(f, gi, !!(cr && form.con_pdf && form.con_pdf.checked), cr)" in (
         BANDEJA
+    )
+
+
+def test_salud_total_trae_el_robot_que_sube_y_el_ensayo():
+    """PN-90, el robot (30-11-2026). Yesid: «pero la idea es que el motor la suba de una
+    vez a filezilla y tome pantallazo». Solo SALUD TOTAL trae «⬆ Subir a Salud Total» y
+    «🔌 Probar la conexión»; los dos van a POST /glosas/{id}/salud-total/subir."""
+    assert "subir: true," in BANDEJA
+    assert BANDEJA.count("subir: true,") == 1  # SANITAS no: va por correo
+    assert 'data-archivo="probar">🔌 Probar la conexión</button>' in BANDEJA
+    assert 'data-archivo="subir" disabled>⬆ Subir a Salud Total</button>' in BANDEJA
+    assert "api('/glosas/' + f.id + '/salud-total/subir', { method: 'POST', body: cuerpo })" in (
+        BANDEJA
+    )
+    # El ensayo no sube nada; el de verdad lleva la notificación y el GI.
+    assert "cuerpo.append('ensayo', 'true');" in BANDEJA
+    assert "cuerpo.append('consecutivo', gi);" in BANDEJA
+    # «Subir» se prende como «Descargar»: solo cuando el motor dijo que hay registros.
+    assert "if (subir) subir.disabled = !d.registros;" in BANDEJA
+    # Sin GI no sube, y antes de subir pregunta: lo subido no se borra desde el motor.
+    assert "con ese número quedan radicadas las facturas del archivo" in BANDEJA
+    assert "Un archivo subido no se puede borrar desde el motor. ¿Subirlo?" in BANDEJA
+    # El pantallazo del servidor se ve en la ventana, también cuando no quedó.
+    assert "function fotoDeLaSubida(png, texto) {" in BANDEJA
+    assert "data:image/png;base64," in BANDEJA
+    assert "det.pantallazo_png" in BANDEJA
+
+
+def test_la_evidencia_del_gi_acepta_el_txt_de_salud_total():
+    """El RTAGLOSA es un .txt: la carpeta del GI lo recibe (antes Yesid lo metió en un
+    Word, y el PDF del GI salió con 0 hojas)."""
+    assert (
+        BANDEJA.count(
+            'accept=".png,.jpg,.jpeg,.pdf,.zip,.json,.xml,.msg,.eml,.docx,.doc,.xlsx,.xls,.txt"'
+        )
+        == 2
     )
 
 

@@ -860,6 +860,9 @@ class FacturaDelArchivoOut(BaseModel):
     valor: float = 0.0
     de_la_bandeja: int = 0
     en_cero_con_plantilla: int = 0
+    # PN-94: los registros en $ 0 no van (no son glosa).
+    en_cero_fuera: int = 0
+    solo_en_cero: bool = False
     aceptado: float = 0.0
     completa: bool = False
     incluida: bool = False
@@ -909,3 +912,37 @@ class ArchivoDeSaludTotalOut(BaseModel):
     trae_esta_factura: bool = False
     facturas: list[FacturaDelArchivoOut] = []
     avisos: list[str] = []
+
+
+class ConstanciaDelFtpOut(BaseModel):
+    """Lo que contestó el servidor de Salud Total al subir el RTAGLOSA (PN-90)."""
+
+    servidor: str
+    carpeta: str
+    nombre: str
+    bytes_archivo: int
+    bytes_servidor: Optional[int] = None
+    hora_servidor: str = ""
+    huella_archivo: str = ""
+    ya_estaba: bool = False
+    respuesta_servidor: str = ""
+    listado: list[str] = []
+    listado_fallo: str = ""
+
+
+class SubidaASaludTotalOut(BaseModel):
+    """«⬆ Subir a Salud Total» (o el ensayo) desde «Marcar radicada» (PN-90): si quedó en
+    el servidor, qué facturas quedaron radicadas con el GI, la carpeta del GI y el
+    pantallazo en PNG (base64)."""
+
+    ensayo: bool
+    quedo: bool
+    nombre: str
+    registros: int = 0
+    facturas: list[str] = []
+    consecutivo: str = ""
+    radicadas: list[str] = []
+    carpeta: str = ""
+    aviso: str = ""
+    constancia: Optional[ConstanciaDelFtpOut] = None
+    pantallazo_png: str = ""
