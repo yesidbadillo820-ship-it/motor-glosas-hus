@@ -980,7 +980,7 @@ Yesid pidió quitarlo por la tarde.
 | Parte | Qué muestra |
 |---|---|
 | **Lo que el motor leyó en la glosa** | El código, el concepto y el valor objetado. |
-| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. |
+| **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
 | **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |

@@ -4565,6 +4565,9 @@ async def preview_glosa(
                 "numero": contrato.get("numero", ""),
                 "tarifa": contrato.get("tarifa", ""),
                 "tipo": contrato.get("tipo", ""),
+                # 01-12-2026: para que la pantalla no diga «Contrato vigente» de uno
+                # que ya terminó (`paEtiquetasDelContrato`).
+                "vigencia_terminada": bool(contrato.get("_vigencia_vencida")),
                 # MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y
                 # quién lo confirmó se ven aquí, en la pantalla del auditor; el
                 # papel solo dice «EL CONTRATO SUSCRITO ENTRE LA ESE HUS Y <EPS>».

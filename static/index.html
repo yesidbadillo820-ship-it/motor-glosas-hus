@@ -40111,6 +40111,21 @@ function paFmtCOP(v){
   return fmtCOP(Number(v));
 }
 
+// Las etiquetas del recuadro «Contrato y tarifa» de la vista previa.
+// 01-12-2026: «Contrato vigente» solo si hay un contrato que rige. Con la vigencia
+// terminada, el recuadro decía «Contrato vigente: CONTRATO CON VIGENCIA TERMINADA:
+// 440-DIGSA/DMBUG-2025 (venció 2026-07-30)» y «Tarifa pactada: TARIFA NO
+// DETERMINADA…» (DISPENSARIO MEDICO, AURORA): se contradecía en la misma fila.
+// Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
+function paEtiquetasDelContrato(c){
+  var sinPacto = /SIN CONTRATO/i.test((c && c.numero) || '');
+  var terminado = !!(c && c.vigencia_terminada);
+  return {
+    contrato: sinPacto || terminado ? 'Contrato' : 'Contrato vigente',
+    tarifa: sinPacto ? 'Tarifa aplicada' : (terminado ? 'Tarifa' : 'Tarifa pactada')
+  };
+}
+
 function paRenderPreview(d){
   const detec = document.getElementById('pa-prev-detec');
   const filas = [];
@@ -40151,11 +40166,10 @@ function paRenderPreview(d){
   // Contrato
   const contratoCard = document.getElementById('pa-prev-contrato-card');
   if(d.contrato && d.contrato.numero){
-    // Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
-    const sinPacto = /SIN CONTRATO/i.test(d.contrato.numero || '');
+    const et = paEtiquetasDelContrato(d.contrato);
     const cFilas = [
-      paPrevRow('Contrato vigente', d.contrato.numero || '—', false),
-      paPrevRow(sinPacto ? 'Tarifa aplicada' : 'Tarifa pactada', d.contrato.tarifa || '—', false),
+      paPrevRow(et.contrato, d.contrato.numero || '—', false),
+      paPrevRow(et.tarifa, d.contrato.tarifa || '—', false),
     ];
     // MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y quién lo
     // confirmó van aquí, en la pantalla del auditor; el papel no los lleva.
