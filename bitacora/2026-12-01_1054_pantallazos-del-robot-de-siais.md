@@ -1,0 +1,68 @@
+### El robot de SIAIS deja pantallazos de cada cargue, y la HUS0000577048 quedó entera (01-12)
+
+**La HUS0000577048 (PPL) en SIAIS: 6 de 6.**
+- **8:36 a. m.:** el CL0101 de $ 1.315.200, con el robot de antes. Yesid abrió la ventana
+  con el libro (📖).
+- **10:45 a. m.:** los 4 CL0801. El ensayo, el piloto de 1 ($ 1.034.000) y los otros 3
+  ($ 105.602, $ 218.145 y $ 90.728). El robot abrió la ventana solo, con el arreglo del
+  libro del PR #1337. SIAIS contestó «La glosa fue respondida» en cada uno.
+- **10:51 a. m.:** el CL0101 de $ 2.027.620. Había quedado NO LISTO por el recuadro pegado
+  de «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ». Yesid fusionó el #1347, corrió el
+  autodespliegue con YA, y el motor lo dejó LISTO. SIAIS devolvió «001» y la tabla de la
+  factura quedó vacía.
+- El PDF que se adjuntó (`HUS0000577048.pdf`, 11 páginas) dice el radicado limpio, sin
+  `_x000D_`. La marca solo sale en la vista del escrito en el motor.
+
+**Lo que faltaba: la evidencia.** Yesid: «pero no me esta sacando pantallazos de evidencia
+del cargue me saco fue un cvs». Según G-30, un cargue sin pantallazo queda SIN EVIDENCIA, y
+G-59 dice que el motor «radica, toma el pantallazo, marca la respuesta radicada». El robot
+de SIAIS no tomaba ninguno.
+
+**Lo que se hizo** en `tools/radicar_ppl_siais.py`:
+- **Dos pantallazos por renglón**, en la carpeta de `--salida`
+  (`C:\Users\cartera\Documents\PPL SIAIS`):
+  - `HUS0000577048_CL0801_1034000_antes.png`: la ventana llena (código, valores,
+    observación y PDF), justo antes de «Responder»;
+  - `HUS0000577048_CL0801_1034000_cierre.png`: lo que dijo SIAIS al recibirla. El robot
+    espera hasta 8 segundos el aviso «La Glosa fue Respondida Exitosamente!» para que
+    salga en la foto.
+- **El informe (CSV)** trae la columna «pantallazo» con la ruta del de cierre.
+- **Al final, el robot cuenta** «con pantallazo de cierre». Si alguno no quedó, dice
+  SIN EVIDENCIA.
+- **Un pantallazo nunca pisa otro:** si el nombre ya existe, sale con _2, _3.
+- **`--pantallazo NOMBRE`:** toma lo que muestra SIAIS ahora en el Chrome del robot, sin
+  tocar nada. Es para la evidencia de lo que ya se contestó, por ejemplo «Reporte Glosas
+  IPS» con la factura filtrada: `--pantallazo reporte` deja
+  `HUS0000577048_reporte_<fecha>.png`.
+
+**Prueba.**
+- 7 pruebas nuevas en `tests/test_tools/test_radicar_ppl_siais.py` (40 en total), que
+  fallan sin el cambio: el nombre, que no pisa, qué hace si no se pudo tomar, el orden
+  dentro de `contestar`, la columna del informe y `--pantallazo` solo con pestañas de
+  SIAIS.
+- **En un Chromium de verdad**, con una página que muestra el aviso a los 1,2 segundos
+  como SIAIS: el robot lo esperó 1,5 segundos y el pantallazo de cierre salió con el
+  aviso verde.
+- La parte de SIAIS de verdad se ve en el próximo cargue de PPL.
+
+#### PENDIENTE
+- **La evidencia de los 6 de la HUS0000577048.** Se mandaron sin pantallazo del robot.
+  Hay que abrir «Reporte Glosas IPS» con esa factura en el Chrome del robot y correr
+  `--pantallazo reporte`. Mientras tanto quedan las capturas de Yesid: la de las 8:36 y la
+  de la tabla vacía de las 10:51.
+- **Marcar la HUS0000577048 como radicada en el motor.** El robot todavía no lo hace
+  (G-59).
+- **Ver en «Reporte Glosas IPS»** que los 6 salgan con RE9901, $ 0 aceptado y el valor
+  completo sustentado.
+
+#### LO QUE SIGUE
+- Que el robot marque en el motor lo que contestó en SIAIS (G-59).
+
+#### CHANGELOG
+- `tools/radicar_ppl_siais.py`:
+  - `nombre_de_la_evidencia`, `ruta_libre`, `pantallazo`, `_esperar_el_aviso_de_siais`,
+    `solo_el_pantallazo` y `_solo_la_evidencia`;
+  - `contestar(…, evidencias)` devuelve `(lo que dijo SIAIS, pantallazo de cierre)`;
+  - `--pantallazo`, y la columna «pantallazo» del informe.
+- `tests/test_tools/test_radicar_ppl_siais.py`: `TestLaEvidencia`, 7 pruebas.
+- `docs/DECISIONES_DEL_AUDITOR.md`: OT-13, la factura entera y la evidencia.
