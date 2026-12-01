@@ -58,7 +58,20 @@ TITULO_DEL_PDF = "EVIDENCIAS DE LA RADICACIÓN ANTE LA ENTIDAD"
 # Lo que entra al <GI>.pdf y lo que solo se guarda en SOPORTES.
 PANTALLAZOS = {".png", ".jpg", ".jpeg"}
 EN_EL_PDF = PANTALLAZOS | {".pdf"}
-SOLO_EN_SOPORTES = {".zip", ".json", ".xml", ".msg", ".eml", ".docx", ".doc", ".xlsx", ".xls"}
+# 30-11-2026 (PN-90): el .txt es la respuesta misma de Salud Total (el RTAGLOSA que se
+# sube a su FTP); antes la carpeta no lo recibía y Yesid tuvo que meterlo en un Word.
+SOLO_EN_SOPORTES = {
+    ".zip",
+    ".json",
+    ".xml",
+    ".msg",
+    ".eml",
+    ".docx",
+    ".doc",
+    ".xlsx",
+    ".xls",
+    ".txt",
+}
 PERMITIDOS = EN_EL_PDF | SOLO_EN_SOPORTES
 MAXIMO_DE_ARCHIVOS = 20
 MAXIMO_POR_ARCHIVO = 25 * 1024 * 1024
@@ -433,7 +446,7 @@ def agregar_a_la_carpeta(
         if ext not in PERMITIDOS:
             raise DatoMalo(
                 f"«{nombre}» no es un pantallazo, un PDF ni un soporte que se guarde "
-                "(PNG, JPG, PDF, ZIP, JSON, XML, MSG, EML, Word o Excel)."
+                "(PNG, JPG, PDF, ZIP, JSON, XML, MSG, EML, TXT, Word o Excel)."
             )
         if not datos:
             raise DatoMalo(f"«{nombre}» llegó vacío.")
