@@ -146,10 +146,26 @@ Después Yesid pidió «sí, arme las alertas en TradingView». La estrategia
   crear la alerta con «Solo llamadas a la función alert()» y la notificación en
   la app, y la guía los tiene en la sección 14.
 
+**8. El plan Basic no deja alertas técnicas.** Al crear la alerta, TradingView
+respondió «¡Error! No se pudo guardar la alerta» y «Ahora mismo, tiene un
+límite de 0 alertas técnicas en su plan». Para eso recomendaba Essential, con
+20 alertas.
+
+- **Lo que se le había dicho estaba mal:** que el plan gratis dejaba unas
+  pocas. De alertas técnicas deja cero.
+- **Los avisos al celular, gratis:** el robot de MetaTrader 5 ahora los manda
+  por la app de MetaTrader (`SendNotification`, con el MetaQuotes ID).
+  - Avisa cada entrada y cada salida, cuando la noche no entra por el spread y
+    cuando llega la pérdida máxima del día.
+  - Al arrancar manda un aviso de prueba.
+  - El ajuste «Avisar al celular» viene encendido.
+- **Las alertas de la estrategia de TradingView** quedan listas para cuando
+  haya un plan que las permita.
+
 #### PENDIENTE
 
-- Que Yesid pegue la estrategia con alertas, cree la alerta y diga si le llega
-  el aviso al celular con la próxima entrada.
+- Que Yesid active los avisos de MetaTrader 5 (MetaQuotes ID) y diga si le
+  llega el aviso «OroBot · listo en la cuenta DEMO…».
 - Que Yesid suba el audio de los videos 1, 2 y 3 (`video1.m4a`, `video2.m4a`
   y `video3.m4a`, en `D:\USUARIO CARTERA\Documents\videos_oro`). Con eso se
   sacan sus reglas y se miden en los 17 años.

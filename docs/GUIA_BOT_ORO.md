@@ -996,6 +996,11 @@ TradingView»):
 - **Para que opere sola desde TradingView,** hace falta un plan de pago (los
   webhooks empiezan en Essential) y un servicio intermedio. El robot de
   MetaTrader 5 de la sección 16 lo hace gratis.
+- **El plan Basic no deja crear alertas técnicas.** El 01-12 TradingView
+  respondió «No se pudo guardar la alerta» y «tiene un límite de 0 alertas
+  técnicas en su plan». Las de una estrategia son técnicas: hace falta
+  Essential (20 alertas) o más. Mientras tanto, los avisos al celular los manda
+  gratis el robot de MetaTrader 5 (sección 16).
 
 ### La cuenta de práctica (Paper Trading)
 
@@ -1111,6 +1116,22 @@ carpeta de datos):
    el 14-03-2027.
 7. Para la noche, el PC y MetaTrader tienen que quedar prendidos de 19:00 a
    3:00, o el robot tiene que ir en un servidor (VPS).
+
+**Los avisos al celular (gratis).** El robot avisa por la app de MetaTrader 5:
+
+- cada entrada, con el SL y los TP;
+- cada salida, con su resultado;
+- cuando la noche no entra por el spread;
+- cuando llega la pérdida máxima del día.
+
+Para activarlos:
+
+1. Instale en el celular la app MetaTrader 5.
+2. En la app, en Ajustes → Mensajes, anote el **MetaQuotes ID**.
+3. En el MetaTrader 5 del PC, vaya a Herramientas → Opciones → Notificaciones,
+   marque las notificaciones push, escriba el MetaQuotes ID y dé «Prueba».
+4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
+   Se apagan con el ajuste «Avisar al celular».
 
 **Lo que mide la demo:**
 
