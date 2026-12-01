@@ -4287,6 +4287,50 @@ def verificar_citas(
                             ),
                         }
                     )
+                else:
+                    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la norma
+                    # SUSPENDIDA. La Circular 030 de 2013 lo está hasta el 28-02-2027
+                    # (Circular Conjunta 34 de 2026) y la Res. 1563 de 2026 hasta el
+                    # 14-02-2027. Se avisa con el mismo hallazgo de la derogada y en
+                    # MEDIA: no deja el escrito NO LISTO (eso, para la derogada, lo
+                    # decidió Yesid el 05-10; para la suspendida no hay decisión) y
+                    # `dictamen_postprocesor` no le borra la oración, como a la
+                    # derogada. Si el escrito ya dice que está suspendida, no se avisa.
+                    from app.services.normativa_completa import estado_de_la_norma
+
+                    _est = estado_de_la_norma(normas[clave])
+                    if (
+                        _est["estado"] == "suspendida"
+                        and not any(a <= m.start() < b for a, b in _tabla_de_soportes)
+                        and not re.search(
+                            r"SUSPENDID|SUSPENSI[ÓO]N",
+                            _oracion_de(_escrito, m.start(), m.end()),
+                            re.IGNORECASE,
+                        )
+                    ):
+                        _hasta = (
+                            f" hasta el {_est['hasta'].strftime('%d-%m-%Y')}"
+                            if _est["hasta"]
+                            else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "MEDIA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La {tipo_label} {numero} de {anio} está suspendida"
+                                    f"{_hasta}"
+                                    + (f": la suspendió {_est['por']}" if _est["por"] else ".")
+                                    + " Mientras dure la suspensión, la entidad puede "
+                                    "contestar que no se aplica."
+                                ),
+                                "sugerencia": (
+                                    "Si el escrito la necesita, diga que está suspendida y "
+                                    "hasta cuándo; si no, quítela."
+                                ),
+                            }
+                        )
 
     # 2. Verificar Sentencias
     for m in PAT_SENTENCIA.finditer(texto):

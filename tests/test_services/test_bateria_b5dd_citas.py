@@ -342,7 +342,9 @@ class TestElDecreto4747EnAutorizaciones:
         bloque = _literal("AU2302", "FOMAG", _CASOS["N12"]["glosa"])
         [linea] = [ln for ln in bloque.splitlines() if "Decreto 4747" in ln]
         assert linea.startswith("  • Art. 11 Decreto 4747")
-        assert "Parágrafo 1." in linea and "negar la atención de urgencias" in linea
+        # 01-12-2026 (Fase 0, MG-36): el texto oficial dice «posponer la atención
+        # inicial de urgencias»; el motor tenía «negar la atención de urgencias».
+        assert "Parágrafo 1." in linea and "posponer la atención inicial de urgencias" in linea
         # Solo se quita: el art. 20 (RIPS) se va y no entra otro en su lugar.
         assert "Art. 20" not in bloque and "Art. 21" not in bloque
 

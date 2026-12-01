@@ -51,12 +51,19 @@ se cambia.
   - `test_puertas_conectadas.py` la tiene entre las que no piden usuario, con su razón.
     Es la tercera de tres permitidas.
 
+**Fusionado el 01-12 en el PR #1359.** En GitHub, «Tests (pytest)» y «CI OK» salieron en
+rojo porque no arrancaron: «recent account payments have failed or your spending limit
+needs to be increased». Se volvió a correr una vez y salió igual. Los 4 grupos de pruebas,
+Lint y pip-audit pasaron, y el semáforo local había salido VERDE con 35.042 pruebas.
+
 #### PENDIENTE
 
-- Fusionar el PR y actualizar el motor del PC. En PowerShell, en sesión normal, sin
-  administrador y sin bots corriendo: `cd C:\motor-glosas\repo` y
+- Actualizar el motor del PC. En PowerShell, en sesión normal, sin administrador y sin
+  bots corriendo: `cd C:\motor-glosas\repo` y
   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. Después, Ctrl+F5 en la
   entrada.
+- La cuenta de GitHub: la sección «Billing & plans» tiene un pago fallido o llegó al
+  límite de gasto. Mientras siga así, GitHub no corre todas sus revisiones. Lo ve Yesid.
 - Probarlo una vez en el PC: pedir una clave con el correo de una cuenta de prueba, ver la
   cifra roja en «Configuración», ponerle la clave con «Clave» y entrar con ella.
 
