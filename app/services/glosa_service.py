@@ -7107,8 +7107,8 @@ def _cada_renglon_con_sus_cifras(texto_glosa: str, codigos) -> list[tuple[str, s
             for r in agrupados:
                 try:
                     objetado = float(parse_valor_cop(r["valor"]) or 0.0)
-                except Exception:  # noqa: BLE001 — un valor ilegible no se compara
-                    continue
+                except Exception:  # noqa: BLE001
+                    continue  # adorno: un valor ilegible no se compara, como un renglón sin cifras
                 salida.append((codigo, limpio, facturado, objetado))
             continue
         salida.append((codigo, pedazo, *_facturado_y_objetado(pedazo)))
