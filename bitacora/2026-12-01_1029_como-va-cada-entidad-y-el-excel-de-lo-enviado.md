@@ -121,3 +121,10 @@ cada estado y un envío por cada camino. Falta verlo con el libro real del 30-11
   - `tests/test_api/test_entrada_unica_avance_y_control_api.py` (6);
   - `tests/test_frontend/test_subir_excel_como_va_cada_entidad.py` (14, con la tabla
     pintada en node).
+- Batería (`bash scripts/verificar.sh`):
+  - sobre `7e13400e` dio ROJO: 1 falló, 34.921 pasaron y 59 se saltaron. Falló
+    `test_matriz_permisos`, por `POST /glosas/respuestas-guardadas`, que este cambio no
+    toca: fallaba igual en la rama principal de la que salió (`5542f11c`), y la de ese
+    momento (`d988c0b7`) ya traía el arreglo;
+  - se trajo la rama principal con un merge (`65c8afe3`). Sobre eso dio VERDE: 34.976
+    pasaron, 59 se saltaron y ninguna falló.
