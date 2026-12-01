@@ -66,7 +66,9 @@ class TestDondeEstaElBoton:
         render = _funcion("function renderResult(")
         assert "abrirCorregirAMano('+_idDeLaGlosa+',\\'inline-'+_idDeLaGlosa+'\\')" in render
         assert "id=\"amano-inline-'+_idDeLaGlosa+'\"" in render
-        assert 'onclick="toggleRefinarInline(this)"' in render
+        # 01-12-2026: Yesid: «quita refinar mejor». En su lugar, «📋 Respuesta de DGH».
+        assert 'onclick="toggleRefinarInline(this)"' not in render
+        assert "abrirRespuestaDGH('+_idDeLaGlosa+',\\'inline-'+_idDeLaGlosa+'\\')" in render
 
     def test_en_la_tarjeta_del_dictamen_ya_generado(self):
         assert "abrirCorregirAMano(' + g.id + ',\\'previo\\')" in HTML

@@ -135,7 +135,8 @@ def con_la_base(base, monkeypatch):
 def motor_falso(monkeypatch):
     """Reemplaza el re-análisis: deja la glosa RESPONDIDA y RE9901, y anota cuál."""
     llamadas: list[int] = []
-    estado = SimpleNamespace(llamadas=llamadas, falla=None)
+    # `veredicto`: lo que guarda el motor al calificar (`veredicto_guardado.guardar`).
+    estado = SimpleNamespace(llamadas=llamadas, falla=None, veredicto=None)
 
     async def _falso(
         glosa_id, data, db, usuario, al_esperar_el_indice=None, al_leer_los_soportes=None
@@ -147,6 +148,10 @@ def motor_falso(monkeypatch):
         g.estado = "RESPONDIDA"
         g.codigo_respuesta = "RE9901"
         g.dictamen = "<p>ESE HUS NO ACEPTA LA GLOSA. SE SOLICITA EL LEVANTAMIENTO TOTAL.</p>"
+        if estado.veredicto:
+            from app.services.veredicto_guardado import guardar
+
+            guardar(g, SimpleNamespace(soportes_citados=None, **estado.veredicto), g.dictamen)
         db.commit()
         return {"glosa_id": glosa_id}
 
@@ -304,6 +309,75 @@ class TestLoQueHace:
     def test_piloto_y_aplicar_a_la_vez_no(self, con_la_base, motor_falso):
         assert robot.main(["--piloto", "--aplicar"]) == 2
         assert motor_falso.llamadas == []
+
+
+# ─── El Excel (01-12-2026, la corrida del PC del 30-11) ────────────────────
+
+FALTA_SOPORTE = "Falta el soporte de la causal en el expediente"
+NO_CONTESTA = "Responde a otra cosa: no contesta lo que la entidad objeta"
+
+
+def _por_columna(ruta, hoja):
+    """Las filas de la hoja como diccionarios, por el nombre de la columna."""
+    filas = list(load_workbook(ruta)[hoja].iter_rows(values_only=True))
+    return [dict(zip(filas[0], f)) for f in filas[1:]]
+
+
+class TestElExcel:
+    """Yesid, 01-12-2026: «ARREGLA … LA COLUMNA DEL EXCEL»."""
+
+    def test_un_listo_con_lo_que_falta_no_sale_como_no_listo(
+        self, con_la_base, motor_falso, tmp_path
+    ):
+        """Tres LISTO salieron con «POR QUÉ NO ESTÁ LISTO: Falta el soporte…»."""
+        motor_falso.veredicto = dict(
+            bloqueado_para_radicar=False, motivos_bloqueo=[], faltan_datos=[FALTA_SOPORTE]
+        )
+        ruta = tmp_path / "l.xlsx"
+        assert robot.main(["--piloto", "--lista", str(ruta)]) == 0
+        (fila,) = _por_columna(ruta, "LO QUE HIZO")
+        assert fila["LISTO / NO LISTO"] == "LISTO"
+        assert not fila["POR QUÉ NO ESTÁ LISTO"]
+        assert fila["ANTES DE RADICAR, COMPLETE"] == FALTA_SOPORTE
+
+    def test_un_no_listo_lleva_cada_cosa_en_su_columna(self, con_la_base, motor_falso, tmp_path):
+        motor_falso.veredicto = dict(
+            bloqueado_para_radicar=True,
+            motivos_bloqueo=[NO_CONTESTA],
+            faltan_datos=[FALTA_SOPORTE],
+        )
+        ruta = tmp_path / "l.xlsx"
+        assert robot.main(["--piloto", "--lista", str(ruta)]) == 0
+        (fila,) = _por_columna(ruta, "LO QUE HIZO")
+        assert fila["LISTO / NO LISTO"] == "NO_LISTO"
+        assert fila["POR QUÉ NO ESTÁ LISTO"] == NO_CONTESTA
+        assert fila["ANTES DE RADICAR, COMPLETE"] == FALTA_SOPORTE
+
+    def test_sin_codigo_en_la_glosa_salen_los_de_sus_conceptos(
+        self, con_la_base, motor_falso, tmp_path
+    ):
+        """Las de la recepción de Cartera guardan el código en cada concepto."""
+        from app.models.db import ConceptoGlosaRecord
+
+        con_la_base.get(GlosaRecord, 7063).codigo_glosa = None
+        con_la_base.add_all(
+            [
+                ConceptoGlosaRecord(glosa_id=7063, codigo_glosa=c, valor_objetado=1.0)
+                for c in ("TA0201", "SO0201", "TA0201", None)
+            ]
+        )
+        con_la_base.commit()
+        ruta = tmp_path / "l.xlsx"
+        assert robot.main(["--lista", str(ruta)]) == 0
+        codigos = {f["GLOSA"]: f["CÓDIGO DE GLOSA"] for f in _por_columna(ruta, "TODAS")}
+        assert codigos["GL-7063"] == "TA0201, SO0201"
+        # La que sí trae el código en la glosa, con ese.
+        assert codigos["GL-9445"] == "FA0101"
+
+    def test_sin_codigo_ni_conceptos_queda_vacio(self, base):
+        g = base.get(GlosaRecord, 7063)
+        g.codigo_glosa = None
+        assert robot.codigos_de_la_glosa(g) == ""
 
 
 # ─── Con el motor de verdad ───────────────────────────────────────────────

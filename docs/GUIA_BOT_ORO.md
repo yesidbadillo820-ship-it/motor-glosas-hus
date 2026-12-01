@@ -875,7 +875,7 @@ Y SL VERSION PREMIUM».
 
 | Sí | No |
 |---|---|
-| Marca las entradas de una regla: un disparador (Supertrend, cruce de EMA, MACD o ruptura) que pasa los filtros encendidos (EMA 200, tendencia en 15 minutos, ADX, RSI y horario de 8:00 a 12:00 de Nueva York) | **No predice el precio ni da órdenes**: una señal es lo que dice una regla |
+| Marca las entradas de una regla: un disparador (Supertrend, cruce de EMA, MACD o ruptura) que pasa los filtros encendidos (EMA 200, tendencia en 15 minutos, ADX, RSI y horario de 8:00 a 12:00 de Nueva York). El ADX viene apagado desde el 01-12-2026 | **No predice el precio ni da órdenes**: una señal es lo que dice una regla |
 | Pone el stop (por ATR o por el último mínimo o máximo) y tres objetivos en múltiplos del riesgo (1R, 2R y 3R), con cierre parcial, stop a la entrada después del TP1 y al TP1 después del TP2 | **No repinta**: decide al cierre de cada vela, y la temporalidad mayor usa su última vela cerrada |
 | Calcula el lote para el % de riesgo escogido (1 lote = 100 onzas) y avisa cuando el lote mínimo obliga a arriesgar más | No opera solo ni se conecta al bróker |
 | Lleva la cuenta de todas las señales del gráfico con el spread: operaciones, ganadoras, factor de ganancia, promedio por operación, total en USD con los lotes reales y peor racha | No garantiza que lo que funcionó en el gráfico vuelva a funcionar |
@@ -891,8 +891,8 @@ Los supuestos de la cuenta (los mismos en el script y en la réplica):
 ### Lo que dio en 17 años con los valores de fábrica
 
 Se midió el 30-11-2026 con la réplica, sobre HistData (oro al contado, de 2009 a
-enero de 2026). R es lo que se arriesga en cada operación, y el resultado ya
-descuenta el spread de 0,08 USD.
+enero de 2026). Esos valores todavía llevaban el filtro del ADX. R es lo que se
+arriesga en cada operación, y el resultado ya descuenta el spread de 0,08 USD.
 
 | Gráfico | Operaciones | Ganadoras | Factor de ganancia | Promedio por operación | Antes del spread |
 |---|---|---|---|---|---|
@@ -916,6 +916,27 @@ descuenta el spread de 0,08 USD.
   ver lo que dice la regla y para probar otras combinaciones con su tabla. Una
   combinación que Yesid escoja se puede medir aquí en 17 años con la réplica, en
   menos de un minuto (`replica.senales` y `replica.simular`).
+
+**Desde el 01-12-2026 el ADX viene apagado** en el indicador, en la estrategia y
+en la réplica. Yesid preguntó por qué la estrategia «nunca hace entradas» y
+después pidió: «quítele el ADX para que entre más». Con los cuatro filtros, el
+Supertrend daba la vuelta muchas veces, pero en ese minuto casi siempre fallaba
+alguno: la tendencia de 15 minutos, el ADX o la EMA 200. Sin el ADX, en 1 minuto
+y con el spread:
+
+| Periodo | Entradas por día | Días sin entradas | Ganadoras | Promedio por operación | Antes del spread |
+|---|---|---|---|---|---|
+| 2009-2019, con el ADX | 1,09 | 31,4 % | 46,8 % | −0,154 ± 0,040 R | −0,044 R |
+| 2009-2019, sin el ADX | 2,57 | 4,6 % | 47,2 % | −0,146 ± 0,026 R | −0,030 R |
+| Desde 2020, con el ADX | 0,95 | 35,9 % | 47,5 % | −0,080 ± 0,057 R | −0,022 R |
+| Desde 2020, sin el ADX | 2,45 | 5,5 % | 48,2 % | −0,063 ± 0,036 R | −0,003 R |
+
+- **Entra unas 2,5 veces más.** Casi no hay días sin entrada.
+- **Por operación sigue perdiendo lo mismo**, porque las diferencias caben en el
+  margen. Al entrar más, pierde más en total: desde 2020, −241 R contra −118 R.
+- **Con 7.000 USD y el 1 % de riesgo**, eso son unos 11 USD por día en promedio,
+  contra unos 5 con el ADX. La medición de nueve versiones más está en la
+  bitácora del 30-11 (sección 10).
 
 ### La versión «estrategia», para el Probador de estrategias
 

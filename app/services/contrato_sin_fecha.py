@@ -392,6 +392,16 @@ _GIRO = re.compile(
     re.IGNORECASE,
 )
 _POR_CONCEPTO_DE = re.compile(r"\bPOR\s+CONCEPTO\s+DE\b[^,]*$", re.IGNORECASE)
+# 01-12-2026 (GL-7552, MUNDIAL SOAT, TA0801). «DIFERENCIAS CON LOS VALORES PACTADOS O
+# ESTABLECIDOS POR LA NORMA» es cómo el Manual Único de Glosas define las causales de
+# tarifa (`catalogo_glosas`, TA0101 a TA5801): repetir lo que objeta la entidad no es
+# afirmar un contrato. El escrito decía «…SOPORTES DE COBRO PRESENTAN DIFERENCIAS CON
+# LOS VALORES PACTADOS O ESTABLECIDOS POR LA NORMA, SIN EMBARGO…» y quedó NO LISTO por
+# «un contrato que el motor no conoce». Solo esa disyunción, detrás de la palabra:
+# «EL VALOR PACTADO EN EL CONTRATO» sigue contando.
+_LA_CAUSAL_DE_TARIFA_DETRAS = re.compile(
+    r"\s+O\s+(?:L[OA]S?\s+)?ESTABLECID[OA]S?\s+(?:POR|EN)\s+LA\s+NORMA\b", re.IGNORECASE
+)
 # Lo que dice la ley de todos los contratos no es la tarifa de este: «LAS ENTIDADES
 # DEBEN RESPETAR LAS TARIFAS PACTADAS EN LOS CONTRATOS DE PRESTACIÓN DE SERVICIOS».
 _LOS_CONTRATOS_EN_GENERAL = re.compile(
@@ -682,6 +692,8 @@ def _no_lo_afirma(oracion: str, m: "re.Match[str]", eps: str = "") -> bool:
     if re.match(r"\W{0,3}(?:NO|NI)\b", oracion[m.end() : m.end() + 6], re.IGNORECASE):
         return True
     if _POR_CONCEPTO_DE.search(antes):
+        return True
+    if _LA_CAUSAL_DE_TARIFA_DETRAS.match(oracion[m.end() :]):
         return True
     dice, exige = _lo_de_la_entidad(eps)
     atribuciones = list(dice.finditer(antes))

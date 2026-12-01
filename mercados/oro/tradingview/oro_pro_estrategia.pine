@@ -7,6 +7,7 @@
 //  LO MISMO QUE EL INDICADOR
 //  · Las señales: un disparador (Supertrend, cruce de EMA, MACD o ruptura) que solo
 //    vale si pasan los filtros encendidos (EMA 200, temporalidad mayor, ADX, RSI y horario).
+//    El ADX viene apagado desde el 01-12-2026, para que entre más.
 //  · El stop (por ATR o por el último mínimo/máximo) y tres objetivos en R, con stop a la
 //    entrada después del TP1 y al TP1 después del TP2 (el stop movido vale desde la vela siguiente).
 //  · No repinta: decide al cierre de cada vela.
@@ -49,7 +50,7 @@ emaTendenciaLargo = input.int(200, "", minval = 2, inline = "tend", group = G2, 
 usarHtf = input.bool(true, "Tendencia en temporalidad mayor", inline = "htf", group = G2, display = display.none)
 htf = input.timeframe("15", "", inline = "htf", group = G2, display = display.none)
 htfEmaLargo = input.int(50, "EMA de la temporalidad mayor", minval = 2, group = G2, display = display.none)
-usarAdx = input.bool(true, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none)
+usarAdx = input.bool(false, "Fuerza: ADX de 14 mínimo", inline = "adx", group = G2, display = display.none, tooltip = "Apagado de fábrica desde el 01-12-2026, para que entre más: con el ADX, la regla entraba menos de una vez por día en 1 minuto; sin él, unas 2,5.")
 adxMinimo = input.float(20, "", minval = 0, inline = "adx", group = G2, display = display.none)
 usarRsi = input.bool(true, "RSI de 14 sin extremos (no compra arriba de 70 ni vende abajo de 30)", group = G2, display = display.none)
 usarHorario = input.bool(true, "Solo en este horario", inline = "ses", group = G2, display = display.none)

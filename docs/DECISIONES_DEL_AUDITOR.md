@@ -1148,6 +1148,24 @@ decida (mandamiento 9 de `CLAUDE.md`).
       (E2 del mismo plan), que la deja fuera del repositorio.
   *(27-11-2026 · el plan del fin de semana, en el chat · `PROYECTO.md` ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+- **G-65 · La estrategia del oro en TradingView: 7.000 USD en el Probador y sin el
+  filtro del ADX.** Lo dijo Yesid el 01-12-2026, mientras probaba con la cuenta
+  de práctica.
+  - **El capital.** Claude le había pedido dos veces que lo pusiera en 100, como
+    su cuenta. Su respuesta: «deja la cuenta con esos 7.000». → *Sin preguntar:*
+    - no se le vuelve a pedir que lo cambie;
+    - las cuentas de «Oro PRO · Estrategia» se leen con 7.000 USD: con el 1 % de
+      riesgo, cada operación arriesga unos 70 USD, y el lote alcanza para
+      cerrar por partes.
+  - **El ADX.** Preguntó por qué la estrategia «nunca hace entradas». Ya con la
+    medición (sin el ADX entra unas 2,5 veces más y sigue perdiendo después del
+    spread), pidió: «quítele el ADX para que entre más». Y agregó: «ACA SON
+    PRUEBAS DEJEMOS QUE EL SCRIPT LO HAGA EN EL TRADINGVIEW». → *Sin preguntar:*
+    el ADX viene apagado de fábrica en el indicador, en la estrategia y en la
+    réplica. Se puede encender en la rueda («2 · Filtros»).
+
+  *(01-12-2026 · chat del oro ·
+  `bitacora/2026-11-30_0931_oro-el-30-11-ronda-de-8-40-y-el-macd-hasta-las-12-00.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -4589,6 +4607,52 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(30-11-2026 · los dos chats de ese día ·
   `bitacora/2026-11-30_1615_pegar-los-escritos-en-el-motor-de-una-vez.md` y
   `bitacora/2026-11-30_1620_hus0000577180-los-escritos-con-lo-de-dgh-y-el-comando-que-lo.md`)*
+- **MG-32 · La respuesta de la médica entra desde el motor, con el trámite de DGH, y
+  «Refinar» sale de la pantalla.** Yesid, 01-12-2026, con la HUS0000577048 (PPL): «y
+  coloca de una vez para que desde el mismo motor de glosas se pueda de una vez hacer
+  esto, ya tenemos las respuestas es dejarlas en el motor y que el mismo motor haga
+  todo esto que estamos haciendo», y después: «colocaque reescribir ditamen con soporte
+  de DGH o algo asi no crees? y quita refinar mejor».
+  - → *Sin preguntar:* donde estaba «Refinar» está el botón **📋 Respuesta de DGH**,
+    en los cuatro sitios: cada concepto del lote, «Herramientas», la tarjeta «Dictamen
+    ya generado» y la ventana del dictamen. Se sube el Excel del trámite de DGH de la
+    factura y el texto de la médica entra en cada renglón, tal cual (MG-26). Ya no hace
+    falta pasarle el trámite a Claude ni correr `pegar_escritos_en_el_motor.py` (MG-31).
+  - *Lo propuso Claude:*
+    - primero sale un ensayo, y solo «Guardar» cambia algo;
+    - se guarda igual que «✍ Corregir a mano»: frenos, veredicto, renglones iguales
+      (MG-24), Auditoría y versión;
+    - empareja por código y valor; si dos renglones quedan iguales, desempata el nombre
+      del servicio, y si no desempata, no adivina;
+    - no pega, y dice por qué, si el trámite no está «Confirmado», si es de otra
+      factura, si la médica aceptó plata (eso se hace con «◐ Aceptar parcial», MG-25),
+      si respondió con otro código que el del motor, si el renglón no tiene escrito, o
+      si ya se radicó.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
+
+- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
+  la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
+  MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
+  MUNDIAL Y LA COLUMNA DEL EXCEL».
+  - Lo que mostró la base del PC: las glosas de Mundial traen de 6 a 9 causales
+    distintas por factura y hasta 129 conceptos. De los 9 NO LISTO, 2 tenían un error
+    del motor, y los demás, fallas reales del escrito que el motor frenó bien.
+  - *Lo propuso Claude:* si el nombre del pagador dice su línea (ARL o ACCIDENTES
+    PERSONALES), no cae en un contrato de la malla que dice ser solo de la otra. Sigue
+    valiendo un contrato que no dice su línea, o uno que dice cubrir las dos (POSITIVA).
+    Es la misma regla que tiene el SOAT desde el 31-08-2026. Arregla la GL-8041 de
+    Mundial, que tomaba el contrato de la ARL. También la de accidentes personales de
+    AURORA, que salía con el número del contrato de ARL.
+  - *Lo propuso Claude:* «diferencias con los valores pactados o establecidos por la
+    norma» es como el Manual Único de Glosas define las causales de tarifa. El freno del
+    contrato que el motor no conoce ya no la cuenta (GL-7552). «EL VALOR PACTADO EN EL
+    CONTRATO» sigue frenado.
+  - El Excel del robot de MG-30: «POR QUÉ NO ESTÁ LISTO» y «ANTES DE RADICAR, COMPLETE»
+    van aparte. Si la glosa no guarda su código, «CÓDIGO DE GLOSA» trae los de sus
+    conceptos.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 

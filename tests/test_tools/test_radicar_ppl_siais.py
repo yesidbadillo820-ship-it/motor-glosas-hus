@@ -248,3 +248,96 @@ def test_sin_aplicar_solo_ensaya_y_el_piloto_existe(bandera):
     fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
     assert bandera in fuente
     assert "ENSAYO, no se toca nada" in fuente
+
+
+# ── Esperar a SIAIS (01-12-2026: el ensayo paró sin decir qué veía) ───────────
+
+
+class _Pestana:
+    def __init__(self, url: str, tabla: bool = False, escogida: str = ""):
+        self.url, self._tabla, self._factura = url, tabla, escogida
+
+    def locator(self, _sel):
+        return type("L", (), {"count": lambda s: 1 if self._tabla else 0})()
+
+    def evaluate(self, _js):
+        return self._factura
+
+
+def _chrome(*pestanas):
+    return type("B", (), {"contexts": [type("C", (), {"pages": list(pestanas)})()]})()
+
+
+class _Reloj:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+    def dormir(self, s):
+        self.t += s
+
+
+class TestEsperarASiais:
+    def test_con_la_factura_escogida_sigue_de_una(self):
+        pg = _Pestana(
+            "https://siais.fiduprevisora.danteti.co/disan/respuesta", True, "HUS577048-13243320"
+        )
+        assert robot.pagina_de_siais(_chrome(pg), "HUS0000577048") is pg
+
+    @pytest.mark.parametrize(
+        "pestanas,dice",
+        [
+            ((_Pestana("chrome://newtab/"),), "ninguna es de SIAIS"),
+            ((_Pestana("https://siais.fiduprevisora.danteti.co/login"),), "inicie sesión"),
+            (
+                (_Pestana("https://siais.fiduprevisora.danteti.co/disan/inicio"),),
+                "no en «Respuesta Glosa",
+            ),
+            (
+                (_Pestana("https://siais.fiduprevisora.danteti.co/disan/r", True, ""),),
+                "«ninguna»",
+            ),
+            (
+                (_Pestana("https://siais.fiduprevisora.danteti.co/disan/r", True, "HUS577320-1"),),
+                "«HUS577320»",
+            ),
+        ],
+    )
+    def test_si_no_esta_lista_espera_y_dice_que_ve(self, pestanas, dice, capsys):
+        reloj = _Reloj()
+        with pytest.raises(robot.SinSiais) as e:
+            robot.pagina_de_siais(
+                _chrome(*pestanas), "HUS0000577048", 2, dormir=reloj.dormir, reloj=reloj
+            )
+        assert dice in str(e.value)
+        assert "Pasaron 2 minutos" in str(e.value)
+        assert reloj.t >= 120
+        assert "Esperando:" in capsys.readouterr().out
+
+    def test_sigue_cuando_el_auditor_escoge_la_factura(self):
+        pg = _Pestana("https://siais.fiduprevisora.danteti.co/disan/r", True, "")
+        reloj = _Reloj()
+
+        def dormir(s):
+            reloj.dormir(s)
+            pg._factura = "HUS577048-13243320"
+
+        assert (
+            robot.pagina_de_siais(_chrome(pg), "HUS0000577048", 5, dormir=dormir, reloj=reloj) is pg
+        )
+        assert reloj.t == 30
+
+
+def test_la_ventana_se_abre_con_el_boton_del_libro_y_no_con_el_renglon():
+    """01-12-2026: el piloto paró con «No se abrió "Responder glosa"». En SIAIS el clic en
+    el renglón solo lo selecciona; la ventana la abre el botón del libro (📖), que la
+    página trae como `buttons-prestador-create` sobre la tabla."""
+    fuente = (RAIZ / "tools" / "radicar_ppl_siais.py").read_text(encoding="utf-8")
+    assert robot.BOTON_RESPONDER == (
+        "a.buttons-prestador-create[aria-controls='tableIndexRespuesta']"
+    )
+    abrir = fuente[fuente.index("def abrir_la_ventana") : fuente.index("def contestar")]
+    assert '"selected" not in' in abrir and "boton.first.click()" in abrir
+    assert "abrir_la_ventana(page, paso.fila.indice)" in fuente
