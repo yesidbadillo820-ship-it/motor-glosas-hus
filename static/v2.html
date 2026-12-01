@@ -103,6 +103,23 @@
         </label>
         <div id="login-error" class="v2-error oculto" role="alert"></div>
         <button type="submit" class="btn-primary btn-login v2-login-btn" id="btn-login">Ingresar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <!-- 01-12-2026 (PN-96): como el «¿Olvidó su contraseña?» de Medifolios. -->
+        <button type="button" class="v2-lb-enlace" id="login-olvide">¿Olvidó su clave?</button>
+      </form>
+      <!-- «¿Olvidó su clave?» (01-12-2026, PN-96). Las claves las pone
+           administración con «Clave», en Usuarios (PN-33): aquí se pide una.
+           El motor contesta lo mismo exista o no el correo
+           (app/services/clave_olvidada.py). -->
+      <form id="login-olvide-form" class="v2-lb-olvide oculto" aria-labelledby="login-olvide-titulo" novalidate>
+        <h3 class="v2-lb-olvide-titulo" id="login-olvide-titulo">Pedir una clave nueva</h3>
+        <p class="v2-lb-sub">Escriba su correo del motor. Administración recibe el aviso y le pone una clave nueva; al entrar con ella, la página le pide cambiarla por una suya.</p>
+        <label class="v2-campo v2-lb-campo">Correo
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="login-olvide-correo" type="email" autocomplete="username" placeholder="usuario@hus.gov.co" required/></span>
+        </label>
+        <div id="login-olvide-msj" class="oculto" role="status" aria-live="polite"></div>
+        <button type="submit" class="btn-primary btn-login v2-login-btn" id="login-olvide-btn">Pedir clave nueva</button>
+        <button type="button" class="v2-lb-enlace" id="login-olvide-volver">Volver a ingresar</button>
       </form>
       <div class="v2-login-pie"><img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/></div>
     </div>

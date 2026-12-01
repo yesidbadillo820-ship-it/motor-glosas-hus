@@ -1103,6 +1103,19 @@ async def lifespan(app: FastAPI):
                 pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
+    # 01-12-2026 (PN-96): cuándo pidió una clave nueva desde la entrada.
+    try:
+        if _tiene_tabla("usuarios") and not _tiene_columna("usuarios", "clave_pedida_en"):
+            logger.warning("MIGRACIÓN: Agregando columna 'clave_pedida_en' a usuarios")
+            db.execute(text(f"ALTER TABLE usuarios ADD COLUMN clave_pedida_en {_TS_TIPO}"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
+        logger.warning(f"MIGRACIÓN usuarios clave_pedida_en: {e}")
+
     # Vacaciones / delegacion temporal: 4 columnas opcionales
     _USUARIOS_VACACIONES = [
         ("vacaciones_desde", _TS_TIPO),
