@@ -7092,11 +7092,27 @@ def _cada_renglon_con_sus_cifras(texto_glosa: str, codigos) -> list[tuple[str, s
     códigos (`multi_codigo.renglones_de_la_glosa`), con las dos cifras leídas del
     mismo pedazo. El encabezado va con el código "". `[]` si falta un código."""
     from app.services.multi_codigo import renglones_de_la_glosa
+    from app.utils.moneda import parse_valor_cop
+    from app.utils.parsers_glosa import renglones_del_bloque, sin_los_valores_de_los_renglones
 
-    return [
-        (codigo, pedazo, *_facturado_y_objetado(pedazo))
-        for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or []))
-    ]
+    salida: list[tuple[str, str, float, float]] = []
+    for codigo, pedazo in renglones_de_la_glosa(texto_glosa or "", list(codigos or [])):
+        # 01-12-2026: el bloque que junta varios renglones con la misma glosa se mide
+        # renglón por renglón, como antes de juntarlos. Lo facturado sale de lo que
+        # dice el bloque, sin los valores de cada servicio; lo objetado, de cada uno.
+        agrupados = renglones_del_bloque(pedazo)
+        if agrupados:
+            limpio = sin_los_valores_de_los_renglones(pedazo)
+            facturado = _facturado_y_objetado(limpio)[0]
+            for r in agrupados:
+                try:
+                    objetado = float(parse_valor_cop(r["valor"]) or 0.0)
+                except Exception:  # noqa: BLE001 — un valor ilegible no se compara
+                    continue
+                salida.append((codigo, limpio, facturado, objetado))
+            continue
+        salida.append((codigo, pedazo, *_facturado_y_objetado(pedazo)))
+    return salida
 
 
 def renglon_que_supera_lo_facturado(texto_glosa: str, codigos) -> dict | None:

@@ -4631,7 +4631,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0857_respuesta-de-dgh-en-el-motor.md`)*
 
-- **MG-32 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
+- **MG-33 · La glosa de accidentes personales no toma el contrato de la ARL, y repetir
   la causal de tarifa no es afirmar un contrato.** Yesid, 01-12-2026. Con el robot de
   MG-30, 9 de las 10 glosas de Mundial salieron NO LISTO. Su orden: «ARREGLA LO DE
   MUNDIAL Y LA COLUMNA DEL EXCEL».
@@ -4653,6 +4653,26 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     conceptos.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0846_mundial-el-contrato-de-accidentes-personales-y-las-columnas-.md`)*
+
+- **MG-34 · En el texto de la glosa importada, los conceptos con la misma glosa van
+  juntos.** Yesid, 01-12-2026: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS». El texto que
+  arma la importación del Excel de recepción se cortaba en 30.000 letras. Con la GL-7063
+  de MUNDIAL (129 conceptos), la GL-7071 (50) y la GL-8045 de AXA (84), la IA no veía los
+  últimos conceptos, y el motor dejaba de repartir el valor y la sección de cada causal.
+  - *Lo propuso Claude, con la regla que Yesid ya había decidido en MG-24:* se juntan los
+    renglones con el mismo código y la misma observación, y en las de tarifa también con
+    el mismo servicio. El renglón sin servicio, sin valor o sin observación va solo. El
+    bloque dice cuántos renglones junta y trae cada servicio con su propio valor, el total
+    y la observación una sola vez. Un concepto solo queda como antes.
+  - Si aun así no cabe, se corta entre bloques y dice cuántos conceptos faltan. La marca de
+    corte ya se reconoce también en MAYÚSCULAS, que es como la lee el motor: antes, con la
+    glosa cortada, el motor repartía la plata como si estuviera completa.
+  - Las glosas que ya estaban en la base se rehacen con
+    `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
+    que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
+    glosa se vuelve a analizar.
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
