@@ -5,56 +5,66 @@ plan único de trabajo del 01-12-2026, y cada frente del plan se mide contra ell
 - F4 suma sus filas contra el total del CSV;
 - F14 pone el antes y el después de los siete indicadores.
 
-Lo pidió Yesid: «Se congela una vez y no se vuelve a correr», y «no se vuelve a correr
-hasta la fecha de comparación; si hay que medir antes, se guarda con otro nombre y se
-dice que es medición intermedia».
+Lo pidió Yesid: «Se congela una vez y no se vuelve a correr hasta la fecha de
+comparación; si hay que medir antes, se guarda con otro nombre y se dice que es medición
+intermedia».
 
 ## Qué hay (cuando se congele)
 
 | Archivo | Qué es |
 |---|---|
-| `linea_base_glosas_<desde>_a_<hasta>.csv` | Las cifras: un renglón por indicador, por grupo, por cuadre y por comprobación. Va separado por «;». |
-| `linea_base_glosas_<desde>_a_<hasta>.json` | Lo mismo, más la fecha de corte, el rango, el total de registros, cómo se cuenta cada cifra y la huella del CSV. |
+| `linea_base_glosas_<desde>_a_<hasta>.csv` | Las cifras. Lleva un renglón por indicador, por renglón de las consultas, por cuadre, por glosa de las listas y por comprobación. Va separado por «;». |
+| `linea_base_glosas_<desde>_a_<hasta>.json` | Lo mismo. Además trae la fecha de corte, el rango, el total de registros, las consultas tal como se corrieron, las diferencias con el plan y la huella del CSV. |
 | `linea_base_glosas_<desde>_a_<hasta>.sha256` | La huella de los dos archivos. `sha256sum -c` comprueba que nadie los tocó. |
 
 Mientras no estén esos tres archivos, la línea base **no está congelada**. Una medición
-intermedia se llama `medicion_intermedia_glosas_…`, lleva la hora del corte en el nombre,
-y su JSON dice que no es la línea base.
+intermedia se llama `medicion_intermedia_glosas_…` y lleva la hora del corte en el
+nombre. Su JSON dice «intermedia».
 
-## Las siete cifras (plan único, Parte V, sección 17)
+## De dónde salen las cifras
 
-| # | Indicador | Fórmula | Sale de |
-|---|---|---|---|
-| 1 | Respondidas en plazo | en_plazo / (en_plazo + tarde + vencidas_sin_dictamen) | Consulta C |
-| 2 | Glosas vencidas sin dictamen | conteo | Consulta C |
-| 3 | Ítems con evidencia citada | verificados / ítems del dictamen | F2: hasta entonces, 0 % |
-| 4 | Tasa de ratificación | decision_eps ratificada / respondidas | Consulta B |
-| 5 | Valor recuperado | recuperado / objetado | Consulta A |
-| 6 | Peso de las devoluciones | devoluciones / total | Consulta D |
-| 7 | Causas raíz identificadas | top 3 con área | El informe de F4. Aquí sale «sin cifra todavía», no en cero |
+Salen de las cinco consultas del plan (Parte V), con lo que Yesid decidió el 01-12-2026
+(registro, PU-17 a PU-29):
+- **El día de llegada** es el del informe de Gestión: la fecha de recepción tal cual y,
+  sin ella, la carga en hora de Bogotá. «Hoy» también es el de Bogotá.
+- **Las anuladas y las copias ocultas quedan fuera de todo**, con la condición del motor:
+  `informe_gestion.cuentan()`.
+- **La C** reparte el plazo en cinco montones, y el dictamen se mira en hora de Bogotá.
+- **La B** cuenta como «respondida» lo que el motor ya cuenta así: estado o flujo
+  contestado, o `radicado_en` con valor.
+- **La D** separa la hoja DEVOLUCIONES (`es_devolucion = '1'`), las marcadas S o Y (son
+  glosas, P-227) y, de control, la causal DE.
+- **La E** cuenta los estados del motor de hoy, y aparta las corridas sobre copias
+  ocultas o anuladas.
 
-Cómo cuenta cada consulta lo propuso Claude con las cuentas que el motor ya tiene
-(P-283). La consulta de casos es la del informe de «Gestión»: el período va por la fecha
-de llegada, y no entran las copias ocultas ni las anuladas. El plazo es el de
-Vencimientos: 15 días hábiles, con festivos. La devolución se reconoce por su causal.
+| # | Indicador | Sale de |
+|---|---|---|
+| 1 | Respondidas en plazo: en_plazo / (en_plazo + tarde + vencidas_sin_dictamen) | Consulta C |
+| 2 | Glosas vencidas sin dictamen | Consulta C |
+| 3 | Ítems con evidencia citada: verificados / ítems | Consulta E y `conceptos_glosa`. 0 % hasta F2, y ese cero es la línea base |
+| 4 | Tasa de ratificación: decision_eps ratificada / respondidas | Consulta B |
+| 5 | Valor recuperado: recuperado / objetado | Consulta A |
+| 6 | Peso de las devoluciones: devoluciones / total | Consulta D, solo la marca '1' |
+| 7 | Causas raíz identificadas | El informe de F4. Aquí sale «pendiente del informe de causa raíz (F4)», no en cero |
 
 ## Los tres cuadres y las dos comprobaciones
 
-Los cuadres son los del plan:
-1. el total por pagador es igual al informe de Gestión;
-2. la suma de los ítems (los conceptos) es igual al total de las glosas;
-3. el estado de cada glosa cierra con su fecha.
+1. **Contra el informe de Gestión**, con el mismo rango y el mismo corte. Dice aparte
+   cuántas copias ocultas y anuladas quedaron por fuera. Si no coincide, no se guarda
+   nada.
+2. **Dentro de la base, por glosa:** los ítems de cada glosa contra su valor. Da dos
+   listas, las que no cuadran (con las dos cifras y la diferencia) y las que no tienen
+   ítems. Se informa, no se corrige: es la primera tarea de F2.
+3. **Los plazos cierran:** los cinco montones suman el total. Las glosas sin fecha de
+   vencimiento van con su número, porque el reloj de F1 no las puede vigilar.
 
 Las comprobaciones son las de F0: contra `SELECT COUNT(*)` de toda la tabla y contra
-`CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365`. Si uno solo no da, no se guarda nada.
-
-Las reglas del programa:
-- solo agregados, sin nombres, cédulas, facturas ni correos;
-- la base se abre en solo lectura.
+`CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365`.
 
 ## Cómo se congela (una sola vez)
 
-1. Fusionar el PR y correr el autodespliegue (lo hace Yesid).
+1. Fusionar el PR y correr el autodespliegue (lo hace Yesid). **No se congela con la
+   versión del #1364**, que es la vieja.
 2. En el PC del motor, PowerShell normal, sin administrador:
 
    ```
@@ -64,15 +74,15 @@ Las reglas del programa:
    ```
 
    El primero es el **ensayo**: muestra las siete cifras, los tres cuadres y las dos
-   comprobaciones, y no guarda nada. El segundo es la otra cuenta. Su total de conceptos
+   comprobaciones, y no guarda nada. El segundo es la otra cuenta: su total de conceptos
    y de pesos tiene que ser igual al de la comprobación 2.
-3. Con P-283 resuelta y todo cuadrando, se congela fuera del repositorio, porque el
-   autodespliegue deja la copia del PC igual a GitHub:
+3. Si todo cuadra, se congela fuera del repositorio, porque el autodespliegue deja la
+   copia del PC igual a GitHub:
 
    ```
    .\tools\LINEA_BASE_GLOSAS.cmd --congelar --salida "D:\USUARIO CARTERA\Documents\LINEA BASE GLOSAS"
    ```
 
-   Al final la pantalla comprueba la huella de los dos archivos, como `sha256sum -c`.
+   Al final, la pantalla comprueba la huella de los dos archivos, como `sha256sum -c`.
 4. Los tres archivos se suben al chat. Claude los revisa (que no traigan ningún dato
    personal y que la huella coincida) y los deja en esta carpeta.

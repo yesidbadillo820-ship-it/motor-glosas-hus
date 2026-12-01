@@ -212,8 +212,9 @@ cifras, y seguimos con F3.
 
 ## Lo que contestó Yesid el mismo día (01-12-2026)
 
-Copiado tal como lo escribió. La Parte V del plan, que nombra aquí, no está en el
-repositorio: cómo cuenta cada consulta (A, B, C, D y la de casos) espera a P-283.
+Copiado tal como lo escribió. Más tarde corrigió dos cosas de este mensaje (las consultas
+son cinco y los tres cuadres eran otros) y mandó la Parte V literal: va en la sección
+siguiente.
 
 ### 1) Los siete indicadores de la línea base
 
@@ -282,3 +283,245 @@ sexto.
 En el reporte de F0 quiero ver: los seis indicadores con su número, el séptimo rotulado,
 los tres cuadres, la huella del .sha256 comprobada, las 21 pruebas y la ruta exacta del
 CSV y del JSON.
+
+---
+
+## La Parte V del plan, literal, y lo que el plan no definía (01-12-2026)
+
+Yesid la mandó el mismo día: «Le mando la Parte V del plan, literal, y las definiciones
+que el plan no trae. No congele nada hasta terminar de leer el punto 5, porque hay dos
+correcciones a mi mensaje de ayer.» Copiado tal cual.
+
+### 1) La Parte V, literal: las cinco consultas (son cinco: A, B, C, D y E)
+
+A. Causal × pagador — el corazón de la línea base.
+
+```sql
+SELECT COALESCE(NULLIF(TRIM(eps),''),'SIN ENTIDAD') AS pagador,
+       COALESCE(NULLIF(UPPER(TRIM(codigo_glosa)),''),'SIN CODIGO') AS causal,
+       COUNT(*) AS glosas,
+       SUM(COALESCE(valor_objetado,0))  AS valor_objetado,
+       SUM(COALESCE(valor_aceptado,0))  AS valor_aceptado,
+       SUM(COALESCE(valor_recuperado,0)) AS valor_recuperado
+FROM historial
+WHERE date(COALESCE(fecha_recepcion, creado_en)) >= date('now','-12 months')
+GROUP BY 1,2
+ORDER BY valor_objetado DESC;
+```
+
+B. Estado y decisión del pagador — de aquí sale la tasa de ratificación.
+
+```sql
+SELECT COALESCE(eps,'SIN ENTIDAD') AS pagador,
+       COALESCE(estado,'SIN ESTADO') AS estado,
+       COALESCE(decision_eps,'SIN DECISION') AS decision,
+       COUNT(*) AS glosas,
+       SUM(COALESCE(valor_objetado,0)) AS valor_objetado
+FROM historial
+WHERE date(COALESCE(fecha_recepcion, creado_en)) >= date('now','-12 months')
+GROUP BY 1,2,3;
+```
+
+C. Cumplimiento del plazo — el indicador que la tanda 1 debe mover.
+
+```sql
+SELECT COALESCE(eps,'SIN ENTIDAD') AS pagador,
+  SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+      AND date(dictamen_generado_en) <= date(fecha_vencimiento))        AS en_plazo,
+  SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+      AND date(dictamen_generado_en) >  date(fecha_vencimiento))        AS tarde,
+  SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL
+      AND date('now') > date(fecha_vencimiento))                        AS vencidas_sin_dictamen,
+  COUNT(*) AS total
+FROM historial
+WHERE date(COALESCE(fecha_recepcion, creado_en)) >= date('now','-12 months')
+GROUP BY 1;
+```
+
+D. Devoluciones — se miden aparte porque el plazo es de 5 días, no de 15.
+
+```sql
+SELECT COALESCE(es_devolucion,0) AS es_devolucion,
+       COUNT(*) AS glosas,
+       SUM(COALESCE(valor_objetado,0)) AS valor_objetado
+FROM historial
+WHERE date(COALESCE(fecha_recepcion, creado_en)) >= date('now','-12 months')
+GROUP BY 1;
+```
+
+E. Evidencia citada — hoy debe dar cero, porque el gate está apagado. Ese cero ES la
+línea base de F2 y F6.
+
+```sql
+SELECT COUNT(*) AS corridas,
+       ROUND(AVG(score_final),1) AS score_promedio,
+       SUM(CASE WHEN estado='rechazado' THEN 1 ELSE 0 END) AS rechazados
+FROM quality_gate_runs;
+```
+
+El rango de las cuatro primeras se cambia por --desde y --hasta; no toque nada más de la
+consulta. El rango usado va escrito en el JSON.
+
+### 2) Lo que el plan no define, y así queda
+
+- Glosa: una fila de `historial`. Es la unidad de los indicadores 1, 2, 4, 5 y 6.
+- Ítem: una fila de `conceptos_glosa` (la tabla que cuelga de `historial.id`): un
+  concepto/CUPS que la EPS glosó dentro de esa glosa. Una glosa agrupa N ítems. El
+  indicador 3 se mide sobre ítems, no sobre glosas.
+- Pagador: la columna `eps`, en mayúsculas y sin espacios; si viene vacía, «SIN
+  ENTIDAD». No invente una tabla de pagadores.
+- Causal: `codigo_glosa` en mayúsculas y sin espacios; si viene vacía, «SIN CODIGO».
+- Devolución: `es_devolucion` marcada con '1', 'S' o 'Y'. No solo '1'.
+- En plazo: `date(dictamen_generado_en) <= date(fecha_vencimiento)`, por fecha, no por
+  hora. Es la misma comparación de Vencimientos.
+- Fuera de todo: las glosas con estado ANULADA. Se cuentan aparte y se dicen; no entran
+  en los indicadores.
+
+### 3) Corrección 1: las consultas son cinco, no cuatro más una de casos
+
+En mi mensaje de ayer dije «cinco consultas (A a D más la de casos)». Está mal: son A,
+B, C, D y E, y la E es la del gate (`quality_gate_runs`), que es la base del indicador 3
+junto con los ítems. No hay una sexta consulta de casos.
+
+### 4) Corrección 2: los tres cuadres
+
+Los «tres cuadres» de mi mensaje los redacté yo; en el plan no están escritos. Y el
+segundo, como lo puse («suma de ítems igual al total de glosas»), no sirve: una glosa
+agrupa varios ítems y nunca van a cuadrar así. Los tres que sí se comprueban son estos:
+
+Cuadre 1 — contra el informe de Gestión: el total de glosas del rango y su valor
+objetado tienen que coincidir con el informe de «Gestión» a la misma fecha de corte y el
+mismo rango. Si no coinciden, se muestran las dos cifras y la diferencia, y no se sigue.
+
+Cuadre 2 — dentro de la base, por glosa: la suma del valor objetado de los ítems de cada
+glosa (`conceptos_glosa`) tiene que dar el valor objetado de la glosa (`historial`). Se
+reportan tres cosas: cuántas glosas cuadran, cuántas no (con su número de glosa y la
+diferencia en pesos) y cuántas no tienen ningún ítem. No se corrige nada: se informa. Ese
+listado es la primera tarea real de F2.
+
+Cuadre 3 — los plazos cierran: en cada glosa del rango, los ítems de la consulta C (en
+plazo + tarde + vencidas sin dictamen) más las que no tienen `fecha_vencimiento` tienen
+que sumar el total. Las que no tienen fecha de vencimiento se reportan aparte, con su
+número, porque son justo las que el reloj de F1 no puede vigilar.
+
+### 5) Dos arreglos antes de congelar
+
+a) La consulta D, tal como está en el plan, se pierde devoluciones. `es_devolucion` no
+siempre es '1': el motor también usa 'S' y 'Y' (ver app/api/routers/glosas_stats.py,
+donde se compara con ('1','S','Y')). Donde el plan dice COALESCE(es_devolucion,0), use:
+CASE WHEN UPPER(TRIM(COALESCE(es_devolucion,''))) IN ('1','S','Y') THEN 'SI' ELSE 'NO'
+END y déjelo anotado en la bitácora como diferencia con el plan, con la línea del código
+que lo respalda.
+
+b) Confirme contra el motor de hoy los nombres de tabla y columna antes de congelar. Lo
+que le mando sale de una copia del repositorio que está 759 commits atrás; la estructura
+coincide con lo que usted ya leyó, pero si el motor de hoy cambió algo (por ejemplo
+`conceptos_glosa`), manda el código de hoy y se anota la diferencia.
+
+### 6) Cómo queda F0
+
+- Se corre una sola vez con --desde 2026-01-01, y el rango queda escrito en el JSON.
+- El ensayo muestra las seis cifras de la base y el 7 rotulado «pendiente del informe
+  de causa raíz (F4)», no en cero.
+- Los tres cuadres salen en pantalla y en el JSON, con sus tres conteos cada uno.
+- La medición intermedia está bien como la hizo: otro nombre de archivo y el JSON
+  diciendo «intermedia». La línea base es la primera y no se repite.
+- No congele hasta que estos dos arreglos estén hechos y el ensayo muestre los tres
+  cuadres.
+- La prueba que falló (_miles) la resolvió bien usando a_texto() de tools/_dinero.py, y
+  la guardia de pesos no se debilita: se saca el redondeo a su propia función. Así se
+  hace.
+
+### 7) P-283
+
+No me ha llegado el texto de la sexta pregunta. Mándemelo tal cual y se lo respondo antes
+de que decida nada por su cuenta.
+
+---
+
+## Las respuestas a P-283 y a P-284 a P-287 (01-12-2026)
+
+Yesid, el mismo día: «Confirmado, y gracias por el aviso: la Consulta E estaba mal escrita
+en el plan. Las cuatro preguntas quedan contestadas abajo, y con eso puede reescribir,
+probar y congelar.» Lo que decidió está en el registro, de PU-23 a PU-29. Aquí van las
+consultas que escribió, tal cual.
+
+**La consulta E corregida.**
+
+```sql
+SELECT COUNT(*) AS corridas,
+       ROUND(AVG(score_final),1) AS score_promedio,
+       SUM(CASE WHEN UPPER(TRIM(estado)) LIKE 'RECHAZADO%' THEN 1 ELSE 0 END) AS rechazados,
+       SUM(CASE WHEN UPPER(TRIM(estado)) = 'APROBADO' THEN 1 ELSE 0 END) AS aprobados,
+       SUM(CASE WHEN UPPER(TRIM(estado)) = 'ESCALAR_HUMANO' THEN 1 ELSE 0 END) AS escalados
+FROM quality_gate_runs;
+```
+
+«Si alguna corrida apunta a una glosa que hoy es copia oculta o está anulada, va aparte y
+se dice cuántas: esas corridas no se suman a los rechazados de la línea base.»
+
+**La consulta D: la «S» no vuelve devolución una glosa.**
+
+```sql
+SELECT CASE WHEN TRIM(COALESCE(es_devolucion,'')) = '1' THEN 'DEVOLUCION (hoja DEVOLUCIONES)'
+            WHEN UPPER(TRIM(COALESCE(es_devolucion,''))) IN ('S','Y') THEN 'MARCADA S/Y (es glosa, P-227)'
+            ELSE 'NO' END AS clase,
+       COUNT(*) AS glosas,
+       SUM(COALESCE(valor_objetado,0)) AS valor_objetado
+FROM historial
+WHERE <día de llegada> >= :desde
+  AND UPPER(TRIM(COALESCE(estado,''))) NOT IN ('ANULADA','DUPLICADA_OCULTA')
+GROUP BY 1;
+```
+
+«El número de devoluciones del indicador 6 es la fila «DEVOLUCION (hoja DEVOLUCIONES)». Si
+por causal DE sale mucha más plata que por la hoja, eso es un hallazgo para F4 y lo quiero
+en el reporte.»
+
+**La condición de las copias ocultas y las anuladas**, en todas las consultas y cuadres:
+
+```sql
+UPPER(TRIM(COALESCE(estado,''))) NOT IN ('ANULADA','DUPLICADA_OCULTA')
+```
+
+«Si el motor de hoy ya tiene esas dos funciones, úselas en vez de escribir la condición a
+mano» (`informe_gestion.cuentan()` y `glosa_repository._NO_OCULTA_POR_DUPLICADA`).
+
+**El día de llegada**, como Gestión:
+
+```sql
+CASE WHEN fecha_recepcion IS NOT NULL THEN date(fecha_recepcion)
+     ELSE date(creado_en, '-5 hours') END
+```
+
+«y para «hoy» se usa date('now','-5 hours'), no date('now')».
+
+**La consulta C con sus cinco montones.**
+
+```sql
+SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+    AND date(dictamen_generado_en,'-5 hours') <= date(fecha_vencimiento))          AS en_plazo,
+SUM(dictamen_generado_en IS NOT NULL AND fecha_vencimiento IS NOT NULL
+    AND date(dictamen_generado_en,'-5 hours') >  date(fecha_vencimiento))          AS tarde,
+SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL
+    AND date('now','-5 hours') > date(fecha_vencimiento))                          AS vencidas_sin_dictamen,
+SUM(dictamen_generado_en IS NULL AND fecha_vencimiento IS NOT NULL
+    AND date('now','-5 hours') <= date(fecha_vencimiento))                         AS en_plazo_sin_dictamen,
+SUM(fecha_vencimiento IS NULL)                                                     AS sin_vencimiento,
+COUNT(*)                                                                           AS total
+```
+
+**«Respondida»**, la regla completa del motor:
+
+```sql
+(UPPER(TRIM(COALESCE(estado,''))) IN (esos seis)
+ OR UPPER(TRIM(COALESCE(workflow_state,''))) IN (esos seis)
+ OR radicado_en IS NOT NULL)
+```
+
+«El numerador de la tasa de ratificación son las que tienen `decision_eps` RATIFICADA,
+dentro de ese mismo conjunto.»
+
+**El reporte:** «las siete cifras con número, los tres cuadres con sus conteos, cuántas
+copias ocultas y anuladas quedaron por fuera, cuántas marcadas S/Y y cuántas de causal DE
+(aparte), y las dos listas del cuadre 2 (glosas descuadradas y glosas sin ítems)».
