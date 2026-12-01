@@ -373,7 +373,7 @@ class TestLaGlosaGrande:
         monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 6_000)
         g = _glosa(db, _como_la_gl_7063())
         texto = componer_texto_desde_conceptos(db, g)
-        assert len(texto) <= 6_000 + 80
+        assert len(texto) <= 6_000  # con la marca incluida
         ultimo = texto.rsplit("\n\n", 1)[-1]
         assert ultimo.startswith("[... truncado] Faltan ") and "concepto(s)" in ultimo
         # El bloque de antes del corte está entero: termina con su observación.
@@ -383,3 +383,63 @@ class TestLaGlosaGrande:
         from app.services.factura_de_compra import renglones_del_lote
 
         assert renglones_del_lote(texto.upper()) == []
+
+
+class TestLoQueMostroLaListaDelPC:
+    """01-12-2026: la lista de solo lectura del PC (707 glosas cortadas). La GL-9455 de
+    SALUD TOTAL (HUS0000566818, 1.328 conceptos casi todos con la misma SO3601) quedaba
+    con 224 letras: el encabezado y la marca, sin un solo concepto, porque ese bloque no
+    cabía. Y la GL-10113 pasaba del tope por la línea de la marca (30.033 letras)."""
+
+    def test_un_bloque_de_1140_renglones_cabe_con_los_primeros_servicios(self, db):
+        from app.services.multi_codigo import valores_por_codigo
+
+        obs = "SO3601 FACTURA TOPE SOAT SIN SOPORTE DE LA ATENCION"
+        g = _glosa(
+            db,
+            [
+                _concepto(
+                    codigo="SO3601",
+                    cups=f"8{i:05d}",
+                    desc=f"SERVICIO {i}",
+                    valor=1_000,
+                    observacion_eps=obs,
+                )
+                for i in range(1140)
+            ],
+        )
+        texto = componer_texto_desde_conceptos(db, g)
+        assert "[... truncado]" not in texto and len(texto) <= recepcion._MAX_TEXTO_CONCEPTOS
+        assert f"{RENGLONES_CON_LA_MISMA_GLOSA}: 1140" in texto
+        assert texto.count("Servicio/CUPS:") == recepcion._SERVICIOS_POR_BLOQUE_SI_NO_CABE
+        assert "… y 1100 renglones más con esta misma glosa, por $1.100.000" in texto
+        assert "Valor objetado: $1.140.000" in texto and texto.endswith(f"Observación EPS: {obs}")
+        # El bloque abreviado no se lee renglón por renglón (no se adivina), pero el
+        # reparto por causal sí sale, con el total.
+        bloque = texto.split("CONCEPTO 1:")[1]
+        assert renglones_del_bloque(bloque) == []
+        assert valores_por_codigo(texto.upper(), ["SO3601", "TA0201"]) == {"SO3601": "$ 1.140.000"}
+        from app.services.factura_de_compra import renglones_del_lote
+
+        assert renglones_del_lote(texto) == []
+
+    def test_si_cabe_entera_no_se_abrevia(self, db):
+        g = _glosa(db, [_concepto(cups=f"A{i}", valor=1_000) for i in range(60)])
+        texto = componer_texto_desde_conceptos(db, g)
+        assert texto.count("Servicio/CUPS:") == 60 and "renglones más" not in texto
+
+    def test_el_texto_nunca_pasa_del_tope(self, db, monkeypatch):
+        g = _glosa(db, _como_la_gl_7063())
+        for tope in (1_000, 3_000, 9_000):
+            monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", tope)
+            texto = componer_texto_desde_conceptos(db, g)
+            assert len(texto) <= tope, tope
+            assert "[... truncado]" in texto
+
+    def test_si_ni_el_primer_bloque_cabe_va_cortado_y_no_vacio(self, db, monkeypatch):
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 800)
+        g = _glosa(db, [_concepto(observacion_eps="SE OBJETA " * 200)])
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 800
+        assert "CONCEPTO 1: CO0701" in texto and "Valor objetado: $10.000" in texto
+        assert texto.endswith("[... truncado] Faltan 1 concepto(s) que no caben en el texto.")

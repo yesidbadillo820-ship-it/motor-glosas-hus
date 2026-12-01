@@ -62,31 +62,62 @@ por causal como si estuviera completa.
 - Las 5.560 pruebas de los archivos que usan esos lectores pasan.
 - El resultado del semáforo queda en el PR.
 
-**Lo que falta probar con datos reales.** Las observaciones del diagnóstico venían
-recortadas a 300 letras, así que el tamaño real de la GL-7063 no se sabe hasta correr el
-comando en el PC.
+**Fusionado el 01-12 en el PR #1345.**
+
+**La lista del PC, en modo de solo lectura (01-12).** Yesid corrió
+`recomponer_texto_de_conceptos.py` sin `--aplicar` y pegó el final de la lista:
+
+- 707 glosas tenían el texto cortado;
+- con los conceptos juntos quedaban enteras 338. Las de ADRES, AXA y SEGUROS DEL ESTADO
+  bajaban de 30.015 letras a entre 5.000 y 13.000;
+- seguían cortadas 369, las que traen muchas observaciones distintas (FAMISANAR, MUTUAL
+  SER, POSITIVA, MUNDIAL).
+
+Y destapó un defecto del cambio. La GL-9455 de SALUD TOTAL (HUS0000566818: 1.328
+conceptos, casi todos con la misma SO3601) quedaba con 224 letras: solo el encabezado y la
+marca de corte, sin un solo concepto. Ese único bloque no cabía en 30.000 letras y el
+motor no escribía nada; antes, al menos, tenía 30.000 letras de texto. También la GL-10113
+pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no corriera
+`--aplicar`, y no se aplicó nada.
+
+**El arreglo (otro PR).**
+
+- Si la glosa no cabe entera, los bloques que juntan muchos renglones llevan los primeros
+  40 servicios y una línea «… y N renglones más con esta misma glosa, por $X». Ese bloque
+  ya no se lee renglón por renglón (no se adivina), pero el total, la causal y la
+  observación siguen ahí, y el reparto por causal sale con el total.
+- Si aun así ni el primer bloque cabe, va cortado, nunca vacío.
+- La marca de corte cuenta dentro del tope: el texto ya no pasa de 30.000 letras.
+- Pruebas nuevas, en `test_los_conceptos_repetidos_van_juntos.py`:
+  - un bloque de 1.140 renglones con la misma glosa, como el de SALUD TOTAL;
+  - que nunca pasa del tope;
+  - que el primer bloque que no cabe va cortado y no vacío.
+
+  Las dos primeras fallaban con el código fusionado, y se vio.
 
 #### PENDIENTE
 
-- Fusionar el PR y actualizar el motor del PC. Después, en PowerShell, desde
+- Fusionar el PR del arreglo y actualizar el motor del PC. Después, en PowerShell, desde
   `C:\motor-glosas\repo`, en sesión normal y sin administrador:
-  1. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, que solo lee y
-     dice cuáles están cortadas, cuántas letras quedarían y si alguna sigue cortada;
-  2. el piloto con `--glosa 7063 --aplicar`, y mirar el texto de la glosa en el motor;
+  1. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, otra vez solo
+     lectura, para ver cómo quedan la GL-9455 y las demás;
+  2. el piloto con `--glosa 9455 --aplicar`, y mirar su texto en el motor;
   3. `--aplicar` con las demás.
-- Volver a analizar las que se rehagan, empezando por la GL-7063. Cada una es una llamada a
-  la IA.
+- Volver a analizar las que se rehagan, empezando por las de Mundial. Cada una es una
+  llamada a la IA.
 
 #### LO QUE SIGUE
 
-- Si con los datos reales alguna glosa sigue cortada, decidir si se sube el tope de 30.000
-  letras (el campo admite 50.000).
+- Las que sigan cortadas después del arreglo: decidir si se sube el tope de 30.000 letras.
+  El campo admite 50.000, pero cada análisis de esas glosas grandes le manda más texto a
+  la IA, y eso cuesta más. Lo decide Yesid.
 
 #### CHANGELOG
 
 - `app/services/recepcion_service.py`: `componer_texto_desde_conceptos` junta los
   renglones con la misma glosa (`_grupos_de_la_misma_glosa`, `_llave_del_bloque`,
-  `_bloque_del_texto`) y corta entre bloques.
+  `_bloque_del_texto`) y corta entre bloques. Con el arreglo: `_con_el_tope` y
+  `_SERVICIOS_POR_BLOQUE_SI_NO_CABE`.
 - `app/services/respuesta_del_concepto.py`: `observacion_sin_el_valor_del_renglon`.
 - `app/utils/parsers_glosa.py`: `RENGLONES_CON_LA_MISMA_GLOSA`, `renglones_del_bloque`,
   `sin_los_valores_de_los_renglones`; `_RENGLON_DEL_LOTE` sin el valor;
