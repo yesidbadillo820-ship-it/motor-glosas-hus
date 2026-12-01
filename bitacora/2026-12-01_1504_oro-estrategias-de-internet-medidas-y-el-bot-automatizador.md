@@ -123,8 +123,49 @@ audio. Lo que se ve:
 6. **Cómo usar Claude y otras IA para las finanzas personales:** no es una
    estrategia.
 
+**7. ¿El robot se puede dejar en TradingView?** Yesid preguntó «ESE BOT SE
+PUEDE DEJAR EN TRADINGVIEW». La respuesta:
+
+- **Con el plan gratis,** TradingView deja la estrategia corriendo en sus
+  servidores y avisa con alertas. Las órdenes no salen solas: las pone una
+  persona, que puede hacerlo desde el gráfico, porque Tickmill (cuentas Raw,
+  también demo) se conecta a TradingView.
+- **Para que opere sola desde TradingView** hacen falta tres cosas:
+  - un plan de pago (los webhooks empiezan en Essential, unos 15 USD al mes);
+  - la verificación en dos pasos;
+  - un servicio intermedio que ponga la orden.
+- **El robot de MetaTrader 5** lo hace gratis.
+
+Después Yesid pidió «sí, arme las alertas en TradingView». La estrategia
+(`oro_pro_estrategia.pine`) ahora hace esto:
+
+- **Arma un aviso por vela,** al cierre: las salidas nuevas (en qué objetivo o
+  stop, a qué precio y con qué resultado) y la entrada (precio, SL, TP1, TP2,
+  TP3, lote y lo que arriesga).
+- **Lo manda con una sola llamada a `alert()`.** Se le dieron los pasos para
+  crear la alerta con «Solo llamadas a la función alert()» y la notificación en
+  la app, y la guía los tiene en la sección 14.
+
+**8. El plan Basic no deja alertas técnicas.** Al crear la alerta, TradingView
+respondió «¡Error! No se pudo guardar la alerta» y «Ahora mismo, tiene un
+límite de 0 alertas técnicas en su plan». Para eso recomendaba Essential, con
+20 alertas.
+
+- **Lo que se le había dicho estaba mal:** que el plan gratis dejaba unas
+  pocas. De alertas técnicas deja cero.
+- **Los avisos al celular, gratis:** el robot de MetaTrader 5 ahora los manda
+  por la app de MetaTrader (`SendNotification`, con el MetaQuotes ID).
+  - Avisa cada entrada y cada salida, cuando la noche no entra por el spread y
+    cuando llega la pérdida máxima del día.
+  - Al arrancar manda un aviso de prueba.
+  - El ajuste «Avisar al celular» viene encendido.
+- **Las alertas de la estrategia de TradingView** quedan listas para cuando
+  haya un plan que las permita.
+
 #### PENDIENTE
 
+- Que Yesid active los avisos de MetaTrader 5 (MetaQuotes ID) y diga si le
+  llega el aviso «OroBot · listo en la cuenta DEMO…».
 - Que Yesid suba el audio de los videos 1, 2 y 3 (`video1.m4a`, `video2.m4a`
   y `video3.m4a`, en `D:\USUARIO CARTERA\Documents\videos_oro`). Con eso se
   sacan sus reglas y se miden en los 17 años.
@@ -148,6 +189,10 @@ audio. Lo que se ve:
 - `docs/GUIA_BOT_ORO.md`: secciones 15 (estrategias de internet) y 16 (el
   robot).
 - `docs/DECISIONES_DEL_AUDITOR.md`: G-66.
+- `oro_pro_estrategia.pine`: el aviso de cada vela con `alert()`, y las
+  salidas sacadas de `strategy.closedtrades`.
+- Una prueba nueva en `test_oro_tradingview.py`: una sola alerta por vela, al
+  cierre, con el SL, los TP, el lote y el resultado.
 - Los programas quedaron en la carpeta temporal del chat (`hoy30/calc`):
   `estrategias_internet.py`, `bajar_horas.py`, `medir_15m.py`,
   `variantes_entradas.py` y `diagnostico_entradas.py`.
