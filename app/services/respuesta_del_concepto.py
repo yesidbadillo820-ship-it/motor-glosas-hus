@@ -317,6 +317,14 @@ def _sin_el_valor_del_renglon(observacion: str, valor: Any) -> str:
     return observacion
 
 
+def observacion_sin_el_valor_del_renglon(observacion: Any, valor: Any) -> str:
+    """La observación sin la cifra del propio renglón al final: la que `llave_del_grupo`
+    no cuenta como diferencia. Para el texto de un bloque que junta varios renglones
+    (`recepcion_service.componer_texto_desde_conceptos`): esa cifra es de uno, no del
+    bloque."""
+    return _sin_el_valor_del_renglon(str(observacion or "").strip(), valor)
+
+
 def llave_del_grupo(concepto: Any) -> tuple:
     """Los renglones que se contestan con un solo análisis: la misma glosa del
     libro, el mismo código y la misma observación de la entidad. En las de tarifa
