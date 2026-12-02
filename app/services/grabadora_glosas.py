@@ -747,6 +747,16 @@ def argumentos_para_repetir(grabada: GlosaGrabada, pdfs: list[tuple[str, bytes]]
     }
 
 
+def repitiendo_una_grabada() -> bool:
+    """¿Este análisis es la repetición de una glosa grabada, sin la IA de verdad?
+
+    02-12-2026 (F6): las corridas del quality gate se guardan en la base del motor
+    para medir la semana de prueba, y una repetición no es una corrida de verdad.
+    """
+    sesion = _SESION.get()
+    return sesion is not None and sesion.modo == "repetir"
+
+
 @contextlib.contextmanager
 def repitiendo(llamadas: list[Llamada]) -> Iterator[Sesion]:
     """Dentro del bloque, toda llamada a la IA recibe la respuesta grabada."""

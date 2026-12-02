@@ -75,6 +75,12 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Falta correrlo en el PC con la línea base: tiene que cuadrar con 7.600 glosas y
     $19.681.236.105,59. Las áreas las confirmó Yesid: «sí a las áreas» (PU-34).
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+  - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
+    que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
+    guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
+    sin reiniciar, y la semana se mide con `tools\MEDIR_QUALITY_GATE.cmd`. Guía:
+    `docs/QUALITY_GATE_F6.md`.
+  - Falta la semana en el PC con la bandera, la medición y la decisión de Yesid (P-295).
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
 - [ ] F8 · mapa de uso de las rutas
 - [ ] F9 · gate rápido
