@@ -149,7 +149,12 @@ def _mapa(clave: str, mapa: dict) -> list[str]:
 
 def contenido(familias: list[str] | None = None, hoy: date | None = None) -> str:
     """El documento, en el formato del script del membrete (`.claude/skills/oficios-sinac`)."""
-    claves = [f for f in (familias or list(M.MAPAS)) if f in M.MAPAS]
+    claves = [f.strip().upper() for f in (familias or list(M.MAPAS))]
+    claves = [f for f in claves if f in M.MAPAS]
+    if not claves:
+        raise ValueError(
+            f"No hay mapa de {', '.join(familias or [])}: no se arma un documento vacío."
+        )
     hoy = hoy or date.today()
     con_plata = [(f, M.MAPAS[f]["plata_30_09"]) for f in claves if M.MAPAS[f]["plata_30_09"]]
     r: list[str] = [
@@ -244,7 +249,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--md", type=Path, help="Además, el texto en Markdown.")
     p.add_argument("--familias", nargs="*", help="Solo estas familias (TA SO AU CO CL FA PLAZOS).")
     args = p.parse_args(argv)
-    texto = contenido(args.familias)
+    # 02-12-2026: en el PC, con el código de antes del mapa de CO, CL y FA, «--familias CO
+    # CL FA» sacó un documento vacío (sin mapas y con el asunto cortado), porque la
+    # herramienta pasaba por alto las familias que no conocía. Ahora avisa y no saca nada.
+    pedidas = [f.strip().upper() for f in (args.familias or []) if f.strip()]
+    faltan = [f for f in pedidas if f not in M.MAPAS]
+    if faltan:
+        print(
+            f"No hay mapa de {', '.join(faltan)}. Los que hay: {', '.join(M.MAPAS)}. "
+            "Si el mapa es nuevo, espere a que el autodespliegue baje el cambio "
+            "(o corra tools\\autodeploy_motor_local.cmd YA). No se sacó ningún documento.",
+            file=sys.stderr,
+        )
+        return 2
+    texto = contenido(pedidas or None)
     if args.md:
         args.md.write_text(texto, "utf-8")
     _armar_docx(texto, args.salida)

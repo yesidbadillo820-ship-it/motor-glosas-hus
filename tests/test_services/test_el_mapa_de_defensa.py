@@ -191,7 +191,7 @@ class TestLoQueHoyDiceElMotor:
 
     def test_la_ficha_de_la_t_121_sigue_diciendo_que_no_trata_de_las_guias(self):
         """El hallazgo del módulo CL se apoya en la ficha verificada. Si alguien la cambia,
-        hay que revisar el hallazgo y la pregunta de la P-289."""
+        hay que revisar el hallazgo y la pregunta de la P-290."""
         assert (
             "NO trata sobre las Guias de Practica Clinica" in N["SENTENCIA T-121 DE 2015"]["ratio"]
         )
@@ -205,12 +205,12 @@ class TestLasPreguntas:
     @pytest.mark.parametrize("pregunta", M.PREGUNTAS, ids=lambda p: p["texto"][:30])
     def test_cada_una_dice_de_que_mapa_sale(self, pregunta):
         assert pregunta["mapa"] in M.MAPAS
-        esperado = "P-289" if pregunta["mapa"] in ("CO", "CL", "FA") else "P-288"
+        esperado = "P-290" if pregunta["mapa"] in ("CO", "CL", "FA") else "P-288"
         assert pregunta["registro"] == esperado
 
     def test_seis_de_la_p_288_y_siete_de_la_p_289(self):
         registros = [p["registro"] for p in M.PREGUNTAS]
-        assert registros == ["P-288"] * 6 + ["P-289"] * 7
+        assert registros == ["P-288"] * 6 + ["P-290"] * 7
 
     def test_cada_mapa_con_un_hallazgo_sin_sustento_tiene_su_pregunta(self):
         for familia, mapa in M.MAPAS.items():
@@ -220,5 +220,5 @@ class TestLasPreguntas:
     def test_solo_las_de_los_mapas_pedidos(self):
         de_co_cl_fa = M.preguntas_de(["CO", "CL", "FA"])
         assert len(de_co_cl_fa) == 7
-        assert all(p["texto"] in de_co_cl_fa for p in M.PREGUNTAS if p["registro"] == "P-289")
+        assert all(p["texto"] in de_co_cl_fa for p in M.PREGUNTAS if p["registro"] == "P-290")
         assert not any(p["texto"] in de_co_cl_fa for p in M.PREGUNTAS if p["registro"] == "P-288")

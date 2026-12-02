@@ -27,13 +27,15 @@ bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
 motor arranca.
 
-**La línea base ya no espera ninguna pregunta** (PU-23 a PU-29). Falta que Yesid fusione el
-PR de la segunda parte, despliegue y la congele en el PC.
+**La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
+versión del #1368. Sus tres archivos van en `data/linea_base/`, con la huella revisada.
+Las cifras 1 y 2 se leen con la nota de P-289.
 
 **Los frentes:**
 - [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
   la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
-  PU-29), en su propio PR. Faltan la fusión, el despliegue y congelar en el PC.
+  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Los tres archivos van
+  en `data/linea_base/`, en el PR de la congelación.
 - [ ] F1 · reloj de los cinco hitos
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
@@ -70,7 +72,7 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 - [ ] Fase 2 · mapa de defensa por familia de glosa. Las seis familias (TA, SO, AU, CO, CL y
   FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
   documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
-  encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-289).
+  encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias

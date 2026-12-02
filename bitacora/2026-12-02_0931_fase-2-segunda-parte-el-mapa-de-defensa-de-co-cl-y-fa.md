@@ -23,7 +23,7 @@ con código ($821.362.965), y una prueba lo comprueba.
 - El documento para validar ahora sale con las familias que se pidan, y solo con sus
   preguntas. El de CO, CL y FA tiene 30 hojas.
 
-**Lo que encontró en el motor.** Va a Jurídica en la P-289:
+**Lo que encontró en el motor.** Va a Jurídica en la P-290:
 
 - **Accidentes de tránsito (CO4601).** El módulo CO dice «SOAT primero; agotado el tope, el
   ADRES; y solo después la EPS».
@@ -68,7 +68,7 @@ da 20 días hábiles para glosar, 15 para responder y 10 para decidir.
   - las seis familias suman la plata con código;
   - cada mapa con un hallazgo «sin sustento» tiene su pregunta.
 - `test_mapa_de_defensa_para_validar.py` comprueba que el documento de CO, CL y FA trae sus
-  tres mapas y solo las siete preguntas de la P-289.
+  tres mapas y solo las siete preguntas de la P-290.
 - `test_el_plazo_del_art_57_en_el_banco.py` (nueva, 16 pruebas) comprueba que:
   - las plantillas dicen lo del art. 57, y la cita de la FA-G06 es literal;
   - la vieja no se usa de ejemplo. Como control, con el plazo bien sí se usa;
@@ -78,10 +78,19 @@ da 20 días hábiles para glosar, 15 para responder y 10 para decidir.
 - El documento se revisó en imagen: el texto no tapa el logo ni el pie.
 - Batería: **VERDE**, 35.825 pruebas pasaron y 193 se saltaron, en 16 min 48 s.
 
+**El número de la pregunta.** Se anotó primero como P-289. Mientras el PR esperaba, la P-289
+de la línea base llegó primero a la rama principal, y esta pasó a la P-290. El documento
+para validar se volvió a sacar con el número nuevo.
+
+**El documento que salió vacío en el PC.** Yesid sacó el de CO, CL y FA en el PC antes de que
+se fusionara este cambio. Con el código de antes, la herramienta pasó por alto las familias
+que no conocía y sacó un documento sin mapas, con el asunto cortado. Ahora dice cuáles no
+existen y no saca nada. El documento completo se le mandó por el chat.
+
 #### PENDIENTE
 
 - **P-284, Yesid:** a quién se le entregan los dos documentos para validar.
-- **P-289, Jurídica:** las siete preguntas. La P-288 sigue igual.
+- **P-290, Jurídica:** las siete preguntas. La P-288 sigue igual.
 - **Probar con un caso real** cada mapa validado. Cada uno cuesta una llamada a la IA, y se
   pide permiso antes.
 - **Dos detalles del documento**, que no cambian el contenido:
@@ -110,7 +119,8 @@ da 20 días hábiles para glosar, 15 para responder y 10 para decidir.
 - **`tools/mapa_de_defensa_para_validar.py`:**
   - la plata y las preguntas según las familias pedidas;
   - los módulos CO, CL y FA;
-  - la frase de dónde se cotejó cada texto.
+  - la frase de dónde se cotejó cada texto;
+  - si se le pide una familia que no tiene mapa, avisa y no saca nada.
 - **El plazo del art. 57:**
   - `data/plantillas_hus_base.json`: la FA-G05 y la FA-G06;
   - `app/services/few_shot_gold.py`: dos frases retiradas del banco (los 30 días);
@@ -122,6 +132,6 @@ da 20 días hábiles para glosar, 15 para responder y 10 para decidir.
   - `test_el_mapa_de_defensa.py` y `test_mapa_de_defensa_para_validar.py`, con las familias
     nuevas.
 - **Documentos:**
-  - DECISIONES: MG-36, P-284 y la P-289 nueva;
+  - DECISIONES: MG-36, P-284 y la P-290 nueva;
   - PLAN_NORMATIVA: secciones 9, 10, 14 y 15;
   - PROYECTO.

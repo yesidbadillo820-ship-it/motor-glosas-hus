@@ -18,7 +18,7 @@ QUÉ NO HACE TODAVÍA. Ningún mapa le llega a la IA. Primero lo revisa Jurídic
 legal y la médica auditora en lo clínico, y se prueba con un caso real (sección 6 del
 plan). Quién valida es la P-284 de `docs/DECISIONES_DEL_AUDITOR.md`, y mientras no se
 conteste los mapas son BORRADOR. Los cambios que proponen los hallazgos van en la P-288
-(TA, SO, AU y los plazos) y en la P-289 (CO, CL y FA).
+(TA, SO, AU y los plazos) y en la P-290 (CO, CL y FA).
 
 EL ORDEN. «Empezando por las que más plata mueven» (sección 9 del plan). La plata sale
 de la medición del 30-09-2026 (`tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd`, 90 días, CSV
@@ -100,7 +100,7 @@ PREGUNTAS: list[dict] = [
     },
     {
         "mapa": "CO",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Cobertura, accidentes de tránsito: ¿se corrige el orden del módulo CO («la "
         "póliza SOAT responde PRIMERO hasta su tope; agotado el tope, el ADRES; y solo "
         "después la EPS»)? Según el art. 2.6.1.4.2.3 del Decreto 780, el ADRES entra después "
@@ -110,21 +110,21 @@ PREGUNTAS: list[dict] = [
     },
     {
         "mapa": "CO",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Cobertura: ¿con qué norma se sostiene que las exclusiones son «taxativas»? "
         "El módulo CO lo apoya en el art. 15 de la Ley 1751, y el artículo trae los criterios "
         "para no financiar un servicio con recursos públicos, sin esa palabra.",
     },
     {
         "mapa": "CL",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Pertinencia: ¿con qué fuente se sostiene que las guías de práctica clínica "
         "son recomendativas? El módulo CL lo apoya en la Sentencia T-121 de 2015, y la ficha "
         "verificada de esa sentencia dice que no trata de las guías.",
     },
     {
         "mapa": "CL",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Pertinencia: el módulo CL cierra pidiendo «conciliación de auditoría médica "
         "conjunta» con el art. 23 del Decreto 4747, que no habla de eso y no se compiló en el "
         "Decreto 780. ¿Pasa al art. 57 de la Ley 1438, que dice que se acude a la "
@@ -132,7 +132,7 @@ PREGUNTAS: list[dict] = [
     },
     {
         "mapa": "CL",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Pertinencia: ¿se sostiene que el acto médico «SOLO PUEDE SER REVISADO Y "
         "CONTRADICHO POR OTRO MÉDICO» (plantilla CL-G10)? Ninguna norma cargada lo dice; el "
         "art. 5 de la Res. 2284 le da la auditoría de cuentas a la entidad, sin decir quién "
@@ -140,7 +140,7 @@ PREGUNTAS: list[dict] = [
     },
     {
         "mapa": "FA",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Facturación, intereses de mora: ¿con qué tasa se cobran? La plantilla FA-G09 "
         "usa el art. 884 del Código de Comercio (una y media veces el bancario corriente), y "
         "el art. 2.5.3.4.5.7 del Decreto 780 remite al art. 56 de la Ley 1438: la tasa de los "
@@ -148,7 +148,7 @@ PREGUNTAS: list[dict] = [
     },
     {
         "mapa": "FA",
-        "registro": "P-289",
+        "registro": "P-290",
         "texto": "Facturación: ¿las plantillas FA-G01, FA-G02 y FA-G03 pasan de la Res. 2275 de "
         "2023, derogada desde el 14-05-2026, a la Res. 948 de 2026? ¿Y se les quita la Res. "
         "2335 de 2023, que citan para el RIPS? Su objeto, cotejado, es la ejecución de los "
@@ -1293,7 +1293,7 @@ MAPAS: dict[str, dict] = {
                 "facultad de conciliación o jurisdiccional a elección del prestador",
                 "Si persiste el desacuerdo sobre la pertinencia, la conciliación ante la "
                 "Superintendencia: es lo que dice la norma (el módulo CL cita el art. 23 del "
-                "Decreto 4747, P-289).",
+                "Decreto 4747, P-290).",
             ),
             _TAXATIVAS,
             _NO_HAY_GLOSA_NUEVA,
@@ -1333,7 +1333,7 @@ MAPAS: dict[str, dict] = {
                 "se_responde": "Se confronta la guía con el caso: qué tenía el paciente que hizo "
                 "procedente esa conducta. La autonomía se ejerce con la evidencia científica, y "
                 "la respuesta también. Que las guías sean solo recomendativas no está en una "
-                "norma cargada (P-289).",
+                "norma cargada (P-290).",
                 "con": [(_LEY_1751, "17")],
             },
             {

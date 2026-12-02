@@ -372,7 +372,7 @@ Cada fase lleva:
 8. **P-288, para Jurídica:** lo que la Fase 2 encontró en lo que el motor le dice a la IA en
    TA, SO, AU y los plazos (sección 14). Son seis preguntas; la primera, la aceptación tácita
    de la factura, toca a todas las familias.
-9. **P-289, para Jurídica:** lo mismo en CO, CL y FA (sección 15). Son siete preguntas; la
+9. **P-290, para Jurídica:** lo mismo en CO, CL y FA (sección 15). Son siete preguntas; la
    que más pesa en plata es la del orden de cobertura en los accidentes de tránsito (CO4601).
 ---
 
@@ -521,7 +521,7 @@ Yesid, 02-12-2026: «dale, sigue con CO, CL y FA». El detalle está en la bitá
   de beneficios de 2026), la Ley 1751 (arts. 8, 15 y 17), la Ley 1438 (arts. 56, 57 y 105),
   la Ley 1164 (art. 26), la Res. 1995 de 1999 y el Decreto 780 (los topes del SOAT, la
   urgencia, los intereses de mora).
-- **Lo que encontró en el motor:** 33 hallazgos más. Los de fondo van a Jurídica (P-289):
+- **Lo que encontró en el motor:** 33 hallazgos más. Los de fondo van a Jurídica (P-290):
   - el módulo CO pone el ADRES después del SOAT en todo accidente de tránsito, y el art.
     2.6.1.4.2.3 del 780 solo lo hace así en el rango diferencial (motos, taxis, buses…);
   - el módulo CL dice que las guías de práctica clínica son recomendativas con la Sentencia

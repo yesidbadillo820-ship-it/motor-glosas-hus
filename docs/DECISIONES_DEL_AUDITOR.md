@@ -1685,6 +1685,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
+  - **02-12-2026, MUNDIAL del 26-11 (lo repitió).** El reintento después de
+    los errores de DGH salió con 28 SLNSERPRO vacíos, los de las facturas «MED»,
+    para que él pusiera el código. Su respuesta: «dejo todo vacio e hizo todo mal
+    revisa bien lo que ya antes se a manejado porque este archivo esta muy mal».
+    → *Sin preguntar:* tampoco en una factura «MED» se entrega una celda vacía.
+    Lo que no se ubica se completa como dice OT-06, sin pasar el tope y marcado en
+    REVISAR, con un servicio de la misma factura en este orden:
+    1. el código que DGH ya aceptó en esa factura para el mismo producto;
+    2. otro medicamento o material que DGH ya aceptó o que está en el export de
+       esa factura;
+    3. si no, lo que mejor sirva.
+
+    Es lo mismo que hizo él en ese lote: puso la glucometría 903883 en tres
+    catéteres, y DGH la aceptó. *(02-12-2026 · chat ·
+    `bitacora/2026-12-02_0830_mundial-26-11-los-errores-de-dgh-y-el-reintento.md`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
   `BITACORA.md:11532-11540`)*
@@ -3515,6 +3530,40 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
   estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
   23-11-2026; ese día el chat precisó quién la había anotado.)*
+- **OT-15 · LA PREVISORA (SOAT): la liquidación en PDF, con la causal vieja.** El
+  01-12-2026 Yesid mandó la liquidación de LA PREVISORA (egreso 10463056, factura
+  HUS576819, liquidada el 16-11-2026) y el export del DGH, y pidió: «LOS CODIGOS
+  DE GLOSA VIENEN EN LA OBSERVACION CON LA RESOLUCION ANTIGUA (NUMEROS)
+  HOMOLOGARLOS A LOS NUEVOS Y ARMAR EL ARCHIVO DE OBAJECIONES CON TODOS LOS
+  SERVICIOS QUE SEAN DE LA PREVISORA». La observación de cada renglón dice
+  «… correspondiente a Pertinencia en función a 6.08 …», con el número de la
+  Res. 3047. Se le preguntó con opciones, y escogió las tres que Claude marcó
+  «(Recomendado)»:
+
+  | Causal | Sobre qué | Código | Lo que escogió |
+  |---|---|---|---|
+  | 6.23 | terapias (29117 respiratoria, 29113 ocupacional) | CL5701 | «CL5701 (Recomendado)» |
+  | 6.23 | honorarios por grupo de una cirugía (39003, del 15160) | CL5801 | «CL5801 (Recomendado)» |
+  | «Glosa Automatica Por Superacion de Tope» | la sala especial (38525, la UCI) | CO0101 | «CO0101 (Recomendado)» |
+
+  - La 6.08 (apoyo diagnóstico no pertinente) va con CL0801. No se le preguntó:
+    es el código que aprobó en AXA (OT-05) y en MUNDIAL, y lo aplicó Claude por
+    esos precedentes.
+  - → *Sin preguntar:* así van en este lote y en los que vengan de LA PREVISORA.
+    Una causal vieja distinta, o la 6.23 sobre otro servicio, se pregunta.
+  - *Lo propuso Claude, como en AXA y MUNDIAL (P-80, P-124):* SLNSERPRO lleva
+    el código SOAT que nombra LA PREVISORA. Un honorario por grupo quirúrgico va
+    con el código de su cirugía (el 15160). El verificador independiente marca
+    ROJO esos renglones porque el export trae el CUPS; con los SOAT de la cuenta
+    da VERDE. Falta un cargue de LA PREVISORA que lo confirme. Si DGH contesta
+    «la cuenta por cobrar no tiene asociado el servicio», se arma otra vez el
+    archivo completo con el código del DGH, que va en el CRUCE.
+  - La fecha del cargue es 01/12/2026 (G-01), y los nombres llevan la de la
+    liquidación: `OBJECIONES_LA PREVISORA_16112026.xlsx` y
+    `CRUCE_LA PREVISORA_16112026.xlsx` (DGH-11).
+
+  *(01-12-2026 · chat, preguntas con opciones ·
+  `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -4827,7 +4876,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     mismo día, en la rama, con la batería VERDE:
     - los mapas de CO, CL y FA, con 36 citas literales más. Con los de la primera parte,
       las seis familias son toda la plata con código de la medición del 30-09;
-    - 33 hallazgos más. Los que piden una decisión de Jurídica están en P-289;
+    - 33 hallazgos más. Los que piden una decisión de Jurídica están en P-290;
     - el documento para validar sale ahora con las familias que se pidan, y lleva solo
       sus preguntas.
   - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* el art. 57 de la Ley 1438
@@ -9429,8 +9478,12 @@ mensaje de Yesid del 01-12-2026.
   - *Lo propuso Claude:*
     - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
       deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
-    - no se congela hasta que Yesid conteste P-284 a P-287: congelada, no se vuelve a
-      correr, y una cifra mal contada se quedaría sin su «antes».
+    - no se congela hasta que Yesid conteste las cuatro preguntas que salieron al comparar
+      el plan con el motor de hoy (hoy PU-23 a PU-26): congelada, no se vuelve a correr, y
+      una cifra mal contada se quedaría sin su «antes». Las contestó el mismo 01-12, así
+      que la congelación ya no espera ninguna pregunta. Mientras esperaban se llamaron
+      P-284 a P-287; P-284 y P-285 son hoy pendientes del plan de normativa y no frenan F0
+      (nota de numeración en PU-23).
   - Las siete cifras son las del plan (PU-12); las cinco consultas, las de la Parte V
     (PU-17); los tres cuadres, los de PU-20.
   - *Ya no se hace (01-12-2026):* contar con las cuentas del informe de «Gestión» (lo
@@ -9493,9 +9546,11 @@ mensaje de Yesid del 01-12-2026.
   → *El mismo día Yesid corrigió «A a D más la de casos»: son cinco consultas, A, B, C, D
   y E; no hay consulta de casos (PU-19). Las consultas, literales, están en PU-17.*
   - *Nota de numeración:* mientras esperaban, las cinco preguntas y esta se llamaron de
-    P-277 a P-282. Ese mismo día otro chat tomó P-277 y P-278 para el plan de normativa
-    (MG-36): esos dos números son de allá. La bitácora del plan único
-    (`bitacora/2026-12-01_1459_…`) todavía los nombra con los números viejos.
+    P-277 a P-282. Ese mismo día el chat del plan de normativa (MG-36) anotó también
+    P-277 y P-278, y al ver el choque pasó sus dos pendientes a P-284 y P-285. Por eso hoy
+    ninguna entrada se llama P-277 a P-282. La bitácora del plan único
+    (`bitacora/2026-12-01_1459_…`) nombra estas seis con los números viejos. El segundo
+    choque, el de P-284 y P-285, está en la nota de PU-23.
 - **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
   siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
   al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
@@ -9630,6 +9685,13 @@ mensaje de Yesid del 01-12-2026.
   - *Cómo quedó:* las dos funciones existen hoy. `tools/linea_base_glosas.py` escribe
     `informe_gestion.cuentan()` en SQL de SQLite y la pone en cada consulta. En la E, la
     condición va sobre la glosa de cada corrida.
+  - *Nota de numeración:* PU-23 a PU-26 se llamaron P-284 a P-287 mientras esperaban, en
+    la rama del #1368 (commit a566170b, 01-12, 4:17 p. m.). En otra rama, cinco minutos
+    antes, el chat del plan de normativa había pasado sus dos pendientes a P-284 y P-285
+    (commit cbe3537a), y ninguno de los dos chats lo podía ver. Las dos ramas se
+    fusionaron esa tarde. P-284 y P-285 son de allá (sección 7): aquí, «antes P-284» y
+    «antes P-285» son solo el nombre viejo. La bitácora
+    `bitacora/2026-12-01_1613_…` nombra las cuatro con los números viejos.
 - **PU-24 · La hora se cuenta como Gestión (antes P-285).** «Aquí el plan estaba mal, y
   su observación es la correcta. La regla del motor (informe_gestion._dia_de_llegada) es:
   la fecha de recepción es un día de calendario y se lee tal cual; el momento de carga se
@@ -9639,6 +9701,19 @@ mensaje de Yesid del 01-12-2026.
   hours') END`, y «para «hoy» se usa date('now','-5 hours'), no date('now')». «Si
   aparece alguna [glosa que cambie de día], dígame cuántas: sería un dato de recepción
   cargado a mano con hora y no con fecha.» *(01-12-2026 · Yesid)*
+  - *Cuántas (02-12-2026):* «De 7.600 glosas de la línea base (01-01-2026 a 02-12-2026),
+    41 traen hora en fecha_recepcion (0,54 %): 32 a la 01:00:00, 7 a las 12:00:00, 1 a las
+    14:00:00 y 1 a las 05:00:00. Son horas de relleno, no momentos de recepción; se leen
+    por el día del calendario, como el informe de Gestión, y a ninguna se le restan 5
+    horas.» La comprobación se hizo sobre la base del PC abierta en modo lectura. La regla
+    del día no cambia. *(02-12-2026 · Yesid)*
+  - *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después
+    de la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí,
+    serían las 00:01:00 y no la 01:00:00. La frase de arriba va tal cual la dio Yesid.
+    → *Yesid, el mismo día:* «El aviso del T00:01:00 se queda como nota, pero no explica
+    las 32: ese comentario es de cuando el motor arma una glosa desde el DGH, y la fecha de
+    recepción se copia del Excel tal cual (recepcion_service._a_fecha). No hay nada que
+    corregir por eso.»
 - **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
   el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
   SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`
@@ -10325,7 +10400,11 @@ aquí y pasa a su frente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
-    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+    el código de la cirugía. El primer cargue de MUNDIAL lo confirmó (lote del
+    26-11, `ERRORES_1.xlsx` del 02-12-2026): DGH aceptó el SOAT en 96
+    renglones, con 38 códigos distintos, y rechazó uno solo, la glucosa 19490
+    de la HUS0000576100. En esa cuenta, la glucosa es la glucometría 903883,
+    que DGH sí aceptó en la HUS0000584292.
   - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
@@ -10356,6 +10435,59 @@ aquí y pasa a su frente.
       esto, y se corre otra vez con ese archivo de errores.
     - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
       Lo prudente es esperar a ver qué contesta DGH con este cargue.
+    - **Lo que contestó DGH (02-12-2026, `ERRORES_1.xlsx`).** Hubo 32
+      rechazos, todos «la cuenta por cobrar no tiene asociado el servicio».
+      DGH no guarda nada si el cargue trae errores, así que se arma otra vez el
+      archivo completo (DGH-01).
+      - En la HUS0000584292, la cuenta sí tiene los códigos reales, aunque el
+        export diga MED. DGH aceptó los 15 que Yesid llenó a mano y 13 de los
+        que Claude tomó de otras facturas, entre ellos la pregabalina
+        20091820-6, el omeprazol 20200408-1 y la morfina 20013906-1.
+      - Rechazó 27 de los de Claude, porque la variante no era la de esa
+        cuenta. Por ejemplo: la dipirona 19993029-4, el diclofenaco 32375-3,
+        las SSN 29523-5 y 29523-4 y las jeringas FMQ0178-1 y FMQ0179. El
+        paracetamol 20099563-3 también, mientras que el 20025495-3 de Yesid sí
+        pasó. En la HUS0000576100 rechazó el FMO00404.
+      - *Lo dedujo Claude:* en una factura «MED», el export no dice qué
+        variante tiene la cuenta. Tampoco lo dice el número de factura más
+        cercano: el 19993029-4 está en la 584155 y fue rechazado. El código sale
+        de DGH, y lo pone o lo manda Yesid. Mientras él no decida otra cosa, el
+        bot no homologa los MED con códigos de otras facturas.
+      - Los otros 4 rechazos eran celdas que había puesto el bot, no Yesid, y
+        se corrigieron con el servicio de esa misma factura que tiene el mismo
+        nombre y el mismo valor en el export:
+        - el OXIGENO iba con FMQ0924, una placa bipolar, y es V03AN01;
+        - los electrodos iban con 2B10250610001100, una bupivacaína, y son
+          FMQ0952;
+        - la glucosa iba con el SOAT 19490, y es la glucometría 903883;
+        - los «OTROS CONCEPTOS» de $5.800 iban con 903895, una creatinina, y
+          son una glucometría 903883.
+
+        Eran defectos del bot al completar. Yesid autorizó arreglarlos el
+        02-12-2026 («dale, arregla los 4 defectos del bot»), y quedaron así en
+        `tools/organizar_objeciones_mundial.py`:
+        - un código ATC (V03AN01, el oxígeno) es un medicamento, aunque el
+          export no traiga su código de medicamento;
+        - para buscar, las siglas con puntos se juntan («p/e.c.g» es «ECG»),
+          porque las letras sueltas hacían cruzar con la bupivacaína «C/ E»;
+        - «00014 OTROS CONCEPTOS» se busca por el valor primero entre los
+          servicios, y no cruza por las palabras «OTROS CONCEPTOS»;
+        - *lo dedujo Claude de lo que contestó DGH:* la glucometría va con su
+          CUPS 903883, porque no tiene SOAT (se cobra por el Art. 87, como la
+          liquida LA PREVISORA, «ART8703»). Si la factura tiene también la
+          glucosa de laboratorio, la 19490 sigue con el SOAT.
+
+        Con los tres lotes reales, el 11-11 y el 19-11 salen iguales, y en el
+        26-11 cambian solo esas 4 celdas.
+      - El mismo día pidió «arregla lo del catéter FMQ0112 en el bot». En la
+        HUS0000554611 el bot daba el FMQ0112 a los dos catéteres de $11.600, y
+        ese catéter se cobró una sola vez, por $11.600 (DGH-09). *Lo propuso
+        Claude como forma de cumplir DGH-09:* si la variante que cruzó ya no
+        tiene cupo, el bot pasa a otra del mismo nombre y precio que sí tenga.
+        Entre ellas escoge primero la que ya usan otros renglones del lote, y
+        el renglón va a REVISAR. Si ninguna tiene cupo, no inventa: lo dice el
+        aviso del lote. En el 26-11 eso cambia solo la fila 122, al FMQ0114, que
+        es lo que DGH aceptó.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
@@ -11498,7 +11630,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     TA, SO, AU y los plazos en borrador. La plata salió de la medición del 30-09 (MG-36).
     El documento para validar ya está: falta saber a quién se le entrega.
   - *02-12-2026, segunda parte:* está también el documento de CO, CL y FA, con sus siete
-    preguntas (P-289). Falta lo mismo: a quién se le entregan los dos.
+    preguntas (P-290). Falta lo mismo: a quién se le entregan los dos.
 
   *Mientras tanto:* el motor sigue con el catálogo de hoy, y ningún mapa le llega a la IA.
   *(01-12-2026 ·
@@ -11588,7 +11720,37 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
   `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
   de la Fase 2 · decide Jurídica)*
-- **P-289 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
+- **P-289 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
+  respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
+  (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
+  del motor. En la consulta C, solo 209 tienen `dictamen_generado_en` y fecha de
+  vencimiento: 181 en plazo y 28 tarde.
+  - **La cuenta, con los cinco montones de la C:** a lo sumo 1.244 glosas tienen esa
+    fecha (181 + 28 + las 1.035 sin vencimiento). Por eso al menos 5.117 de las
+    respondidas no la tienen.
+  - **Al menos 4.894 de las 6.133 «vencidas sin dictamen» (la cifra 2) ya están
+    respondidas:** les falta la fecha, no la respuesta. Por eso la cifra 1 da 2,9 %.
+  - **La causa no está comprobada.** El campo ya estaba en el motor el 04-06-2026. Lo
+    escriben Analizar, el texto fijo, «Corregir a mano» y la respuesta automática. Falta
+    ver por qué ruta entraron las respondidas que no lo tienen.
+
+  ¿Las cifras 1 y 2 se quedan como las escribió la Parte V, con la fecha del dictamen, o
+  la respuesta se cuenta con otra fecha?
+
+  *Lo propone Claude:*
+  - el archivo congelado no se toca, y las cifras 1 y 2 se leen con esta nota al lado;
+  - en F1, el reloj de los cinco hitos, se decide qué fecha marca la respuesta;
+  - al comparar (F14) se dice cuánto de la subida de la cifra 1 viene de que las rutas
+    empezaron a anotar la fecha, y no de contestar más rápido.
+
+  *Mientras tanto:* la línea base queda como se congeló. *(02-12-2026 · lo vio Claude en
+  el ensayo y la congelación del PC · la bitácora de la congelación de F0 · decide Yesid)*
+
+  *Antes se llamaba P-288.* El mismo 02-12, el #1370 le dio ese número a lo que encontró
+  el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
+  siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
+  nombran P-288.
+- **P-290 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
   MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
   pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
   cambiar el fundamento de los escritos, así que lo decide Jurídica. Las preguntas tienen
@@ -11630,6 +11792,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
   `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
   de la Fase 2, segunda parte · decide Jurídica)*
+
+  *Se anotó primero como P-289.* El mismo 02-12, la P-289 de la línea base (arriba) llegó
+  primero a la rama principal, y esta pasó al siguiente libre. El documento para validar se
+  volvió a sacar con el número nuevo.
 
 ### Mesa de conciliación
 

@@ -301,6 +301,20 @@ _NOMBRES_QUE_NO_SON_ITEM = (
 # derechos de sala y materiales.
 SUFIJOS_DE_CIRUGIA = frozenset({"C", "CX", "AN", "AY", "DS", "MT"})
 _RE_CODIGO_SOAT = re.compile(r"^(\d{4,5})([A-Z]{1,2})?$")
+# Un código ATC (V03AN01, el OXIGENO MEDICINAL) es de un medicamento, aunque el
+# export no traiga su código de medicamento: el bot lo tomaba por un
+# procedimiento y completaba el oxígeno con una placa bipolar (lote del 26-11,
+# HUS0000554611; DGH lo rechazó el 02-12-2026).
+_RE_ATC = re.compile(r"^[A-Z]\d{2}[A-Z]{2}\d{2}$")
+# La glucometría (903883H en el DGH) no tiene código SOAT: se cobra por el
+# Art. 87 (LA PREVISORA la liquida como «ART8703 … ARTICULO 87 GLUCOMETRIA»), y
+# en la cuenta SOAT de DGH queda con su CUPS. El 02-12-2026 (ERRORES_1.xlsx del
+# lote del 26-11) DGH aceptó el 903883 en la HUS0000584292 y rechazó el SOAT
+# 19490, que es como MUNDIAL la llama, en la HUS0000576100.
+GLUCOMETRIA = "903883"
+# «p/e.c.g»: las siglas con puntos y las abreviaturas «p/» y «c/».
+_RE_SIGLA_CON_PUNTOS = re.compile(r"\b(?:[A-Za-z]\.)+[A-Za-z]\b\.?")
+_RE_ABREVIATURA = re.compile(r"\b[A-Za-z]/")
 
 
 def _limpio(texto: str) -> str:
@@ -723,6 +737,17 @@ def objeciones_de(reclamos: list[dict]) -> list[dict]:
 
 MOTIVO_SOAT = "va con el código SOAT que nombra MUNDIAL (P-80)"
 MOTIVO_CIRUGIA = "parte de la cirugía {soat}: va con el código de la cirugía (P-80)"
+MOTIVO_SIN_CUPO = (
+    "el {codigo} ya no tenía cupo (lo que se cobró por él ya está objetado): va con "
+    "{otro}, la variante del mismo nombre y precio"
+)
+AVISO_OTRA_VARIANTE = (
+    "va con otra variante del mismo producto, porque la que cruzó ya no tenía cupo: confirmar"
+)
+MOTIVO_GLUCOMETRIA = (
+    "la glucometría va con su CUPS 903883: no tiene código SOAT (se cobra por el "
+    "Art. 87), y así la aceptó DGH el 02-12-2026"
+)
 MOTIVO_UNICO = "es el único código de medicamentos e insumos que la factura tiene en DGH"
 AVISO_UNICO = (
     "DGH tiene todos los medicamentos e insumos de esta factura como «{nombre}»: confirmar"
@@ -771,15 +796,22 @@ def codigo_soat(o: dict, lineas: list[LineaDgh] | None = None) -> tuple[str, str
     MUNDIAL para un medicamento (1551, 3014…) puede coincidir con un código
     SOAT, pero su nombre no, ni la factura tiene ese procedimiento: por eso se
     mira.
+
+    Si lo único que la factura tiene homologado a ese SOAT es la glucometría,
+    es ella, y va con su CUPS (`GLUCOMETRIA`): MUNDIAL la llama «19490
+    GLUCOSA», y DGH rechazó ese SOAT (02-12-2026).
     """
     m = _RE_CODIGO_SOAT.match(o["codigo_mundial"])
     if not m or o["codigo_mundial"] in CODIGOS_GENERICOS:
         return "", ""
     base, sufijo = m.group(1), m.group(2) or ""
+    cups = soat_a_cups().get(base, frozenset())
+    homologadas = [x for x in lineas or () if not es_suministro(x) and x.codigos & cups]
+    if not sufijo and homologadas and all(_es_glucometria(x) for x in homologadas):
+        return GLUCOMETRIA, MOTIVO_GLUCOMETRIA
     nombre = nombre_soat().get(base, "")
     if nombre and parecido_desc(norm_desc(o["descripcion"]), norm_desc(nombre)) >= 0.35:
         return base, MOTIVO_SOAT
-    cups = soat_a_cups().get(base, frozenset())
     if cups and sufijo in SUFIJOS_DE_CIRUGIA:
         return base, MOTIVO_CIRUGIA.format(soat=base)
     if cups and not sufijo:
@@ -796,13 +828,83 @@ def es_suministro(linea: LineaDgh) -> bool:
     """Un medicamento, un material o una OPF del DGH: lo que trae código de
     medicamento en el export (2024000965, MG0038, 150101… no tienen la forma de
     uno), o la forma de su código. «MED» («MEDICAMENTO ANULAR») es como DGH
-    tiene los de la HUS0000551657."""
+    tiene los de la HUS0000551657. Un código ATC (V03AN01, el oxígeno) también
+    es un medicamento (`_RE_ATC`)."""
     codigo = str(linea.codigo or "").upper()
     return (
         bool(getattr(linea, "cod_med", None))
         or codigo == "MED"
+        or bool(_RE_ATC.match(codigo))
         or clase_del_servicio(codigo) != CLASE_SERVICIO
     )
+
+
+def _es_glucometria(linea: LineaDgh) -> bool:
+    """La glucometría del DGH (903883H, CUPS 903883): va con su CUPS."""
+    return GLUCOMETRIA in linea.codigos and not es_suministro(linea)
+
+
+def _variante_con_cupo(
+    o: dict,
+    elegida: LineaDgh,
+    lineas: list[LineaDgh],
+    objetado: dict[tuple[str, str], int],
+) -> LineaDgh | None:
+    """Otra variante del mismo producto, si la que cruzó ya no tiene cupo.
+
+    DGH rechaza el archivo si lo objetado a un código pasa lo que se cobró por
+    él (DGH-09). En la HUS0000554611 (lote del 26-11) dos catéteres de $11.600
+    iban al FMQ0112, que se cobró una sola vez, por $11.600. Yesid, 02-12-2026:
+    «arregla lo del catéter FMQ0112 en el bot».
+
+    Variante es otro código de la factura que comparte el nombre con el que
+    cruzó y vale lo mismo por unidad: el CATETER INTRAVENOSO 18, 20 o 22, a
+    $5.800. Entre las que tienen cupo, primero la que tiene una línea igual al
+    renglón (valor y cantidad), después la que ya usan otros renglones del lote,
+    y después la de más cupo. `None` si la que cruzó alcanza, o si ninguna otra
+    tiene cupo: no se inventa, y el aviso del lote dice que pasa el tope.
+    """
+    cxc = o["cxc"]
+
+    def cupo(codigo: str) -> float:
+        cobrado = sum(x.valor for x in lineas if x.codigo == codigo)
+        return cobrado - objetado.get((cxc, codigo), 0)
+
+    if cupo(elegida.codigo) >= o["valor"]:
+        return None
+    nombre = palabras_del_nombre(elegida.descripcion)
+    candidatas = [
+        x
+        for x in lineas
+        if x.codigo != elegida.codigo
+        and es_suministro(x)
+        and abs(x.unitario - elegida.unitario) < 1
+        and nombre & palabras_del_nombre(x.descripcion)
+        and cupo(x.codigo) >= o["valor"]
+    ]
+    if not candidatas:
+        return None
+    return max(
+        candidatas,
+        key=lambda x: (
+            abs(x.valor - o["reclamado"]) < 1 and x.cantidad == o["cantidad"],
+            objetado.get((cxc, x.codigo), 0) > 0,
+            cupo(x.codigo),
+        ),
+    )
+
+
+def _para_cruzar(texto: str) -> str:
+    """El nombre de MUNDIAL listo para buscarlo en el DGH: «p/e.c.g» es «ECG».
+
+    El motor común cuenta las letras sueltas como palabras, y la «E» de
+    «e.c.g» señalaba la BUPIVACAINA «C/ E» como el único servicio con esas
+    palabras (lote del 26-11, HUS0000554611; DGH lo rechazó el 02-12-2026). Las
+    siglas con puntos se juntan y se quitan las abreviaturas «p/» y «c/». Sólo
+    para buscar: el CRDOBSERV lleva el nombre como lo escribe MUNDIAL.
+    """
+    juntas = _RE_SIGLA_CON_PUNTOS.sub(lambda m: m.group(0).replace(".", ""), texto or "")
+    return " ".join(_RE_ABREVIATURA.sub(" ", juntas).split())
 
 
 def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[LineaDgh, str]:
@@ -813,7 +915,10 @@ def _completar(o: dict, nombre: str, suministros: list[LineaDgh]) -> tuple[Linea
     que alcance para lo objetado y que menos se haya usado. Nunca sale de la
     factura: el código es del export del DGH.
     """
-    mias = palabras_del_nombre(nombre or o["descripcion"])
+    # «00014 OTROS CONCEPTOS» no nombra nada: sus palabras hacían ganar a la
+    # CREATININA «… U OTROS FLUIDOS» (HUS0000584292, 02-12-2026).
+    sin_item = o.get("codigo_mundial") in CODIGOS_GENERICOS - GENERICOS_DE_SUMINISTRO
+    mias = palabras_del_nombre(_para_cruzar(nombre or ("" if sin_item else o["descripcion"])))
 
     def puntos(x: LineaDgh) -> int:
         # «ML» o «18» los comparte cualquiera: la «Bureta 150ml» no es la
@@ -928,7 +1033,7 @@ def _cruzar_suministro(o: dict, lineas: list[LineaDgh]):
     nombre = o["nombre"] if (generico or not o["descripcion"]) else o["descripcion"]
     cruce = resolver_servicio(
         suministros,
-        descripcion=nombre if not (generico and not o["nombre"]) else "",
+        descripcion=_para_cruzar(nombre) if not (generico and not o["nombre"]) else "",
         valor=o["reclamado"],
         cantidad=o["cantidad"],
     )
@@ -951,6 +1056,8 @@ def construir_filas(
     filas: list[dict] = []
     por_el_valor = 0
     sin_codigo_aca: dict[str, int] = defaultdict(int)
+    # Lo objetado a cada código hasta ahora, para no pasar lo cobrado (DGH-09).
+    objetado: dict[tuple[str, str], int] = defaultdict(int)
     for o in objeciones:
         consec.setdefault(o["cxc"], len(consec) + 1)
         lineas = servicios_dgh.get(o["cxc"], [])
@@ -968,13 +1075,21 @@ def construir_filas(
             nombre = o["descripcion"]
             if cruce.linea is None:
                 # Para el reporte: las líneas del DGH homologadas a ese SOAT.
-                cups = soat_a_cups().get(soat, frozenset())
+                cups = soat_a_cups().get(soat, frozenset()) or frozenset({soat})
                 cruce.linea = next(
                     (x for x in lineas if not es_suministro(x) and x.codigos & cups), None
                 )
         else:
             generico = o["codigo_mundial"] in CODIGOS_GENERICOS
-            por_valor = _por_el_valor(o, _suministros(o, lineas)) if generico else None
+            por_valor = None
+            if generico and o["codigo_mundial"] not in GENERICOS_DE_SUMINISTRO:
+                # «00014 OTROS CONCEPTOS» no es un medicamento ni un insumo
+                # (MUNDIAL tiene 00000, 00009 y 00010 para eso): primero los
+                # servicios. La glucometría de $5.800 de la HUS0000584292
+                # empataba con un «MED» del mismo valor (02-12-2026).
+                por_valor = _por_el_valor(o, [x for x in lineas if not es_suministro(x)])
+            if por_valor is None and generico:
+                por_valor = _por_el_valor(o, _suministros(o, lineas))
             if por_valor is not None:
                 (cruce, aviso), suministros = por_valor, _suministros(o, lineas)
                 nombre = o["nombre"] or o["descripcion"]
@@ -1006,7 +1121,18 @@ def construir_filas(
                 cruce.linea = elegido
                 slnserpro, confianza = elegido.codigo, "BAJA"
                 aviso = AVISO_COMPLETADO.format(porque=por_que)
-            if cruce.linea is not None and not es_suministro(cruce.linea):
+            if cruce.linea is not None and es_suministro(cruce.linea):
+                otra = _variante_con_cupo(o, cruce.linea, lineas, objetado)
+                if otra is not None:
+                    cambio = MOTIVO_SIN_CUPO.format(codigo=cruce.linea.codigo, otro=otra.codigo)
+                    motivo = "; ".join(m for m in (motivo, cambio) if m)
+                    aviso = "; ".join(a for a in (aviso, AVISO_OTRA_VARIANTE) if a)
+                    otra.usos += 1
+                    cruce.linea, slnserpro = otra, otra.codigo
+            if cruce.linea is not None and _es_glucometria(cruce.linea):
+                slnserpro = GLUCOMETRIA
+                motivo = "; ".join(m for m in (motivo, MOTIVO_GLUCOMETRIA) if m)
+            elif cruce.linea is not None and not es_suministro(cruce.linea):
                 aviso = "; ".join(a for a in (aviso, AVISO_PROCEDIMIENTO_DGH) if a)
             if confianza != "ALTA" and not aviso:
                 # Todo lo que no es seguro va a REVISAR, con su porqué.
@@ -1050,6 +1176,7 @@ def construir_filas(
             if o["codigo_mundial"] in CODIGOS_GENERICOS
             else o["descripcion"] or o["nombre"]
         )
+        objetado[(o["cxc"], str(slnserpro))] += int(o["valor"] or 0)
         filas.append(
             {
                 "CDCONSEC": str(consec[o["cxc"]]),
@@ -1134,7 +1261,9 @@ def lineas_para_verificar(
             soat, _ = codigo_soat(
                 {**x, "codigo_mundial": x["codigo"]}, servicios_dgh.get(r["factura"])
             )
-            if soat:
+            # La glucometría no es un SOAT: su 903883 ya está en el export
+            # (903883H), con su valor, y la mide `avisos_de_valor`.
+            if soat and soat != GLUCOMETRIA:
                 cobrado[(r["factura"], soat)] += x["reclamado"]
     for (cxc, soat), valor in cobrado.items():
         salida.setdefault(cxc, []).append(
@@ -1157,7 +1286,9 @@ def topes_del_lote(
             soat, _ = codigo_soat(
                 {**x, "codigo_mundial": x["codigo"]}, servicios_dgh.get(r["factura"])
             )
-            if soat:
+            # La glucometría no se mide como un SOAT: también le llegan los
+            # «OTROS CONCEPTOS» que valen lo mismo, y su tope es el del export.
+            if soat and soat != GLUCOMETRIA:
                 cobrado[(r["factura"], soat)] += x["reclamado"]
     objetado: dict[tuple[str, str], int] = defaultdict(int)
     for f in filas:
@@ -1181,13 +1312,17 @@ def avisos_del_lote(
             f"Causales de MUNDIAL sin código de glosa en la tabla: {', '.join(sin_codigo)}. Esos "
             "renglones salen sin CRNCONOBJ y DGH los rechaza: falta que Yesid diga el código."
         )
-    con_soat = [o for o in objeciones if codigo_soat(o, servicios_dgh.get(o["cxc"]))[0]]
+    con_soat = [
+        o
+        for o in objeciones
+        if codigo_soat(o, servicios_dgh.get(o["cxc"]))[0] not in ("", GLUCOMETRIA)
+    ]
     if con_soat:
         avisos.append(
             f"{len(con_soat)} renglón(es), por {a_texto(sum(o['valor'] for o in con_soat))}, van "
-            "con el código SOAT que nombra MUNDIAL, como en AXA (P-80). Es el primer cargue de "
-            "MUNDIAL: si DGH dice «la cuenta por cobrar no tiene asociado el servicio», se corre "
-            "otra vez con ese archivo de errores (P-124)."
+            "con el código SOAT que nombra MUNDIAL, como en AXA (P-80). DGH lo aceptó así en el "
+            "primer cargue de MUNDIAL (lote del 26-11, 02-12-2026: 96 renglones). El verificador "
+            "de OBJECIONES los marca en ROJO porque el export trae el CUPS: es lo normal."
         )
     dudosas = sorted({o["causal"] for o in objeciones if o["causal"] in CAUSALES_DUDOSAS})
     if dudosas:

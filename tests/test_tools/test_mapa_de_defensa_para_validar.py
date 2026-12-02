@@ -98,7 +98,7 @@ class TestElDeCoClYFa:
         assert "# TA — Tarifas" not in texto
 
     def test_solo_las_preguntas_de_la_p_289(self, texto):
-        propias = [p["texto"] for p in M.PREGUNTAS if p["registro"] == "P-289"]
+        propias = [p["texto"] for p in M.PREGUNTAS if p["registro"] == "P-290"]
         for i, pregunta in enumerate(propias, 1):
             assert f"{i}. {pregunta}" in texto
         for pregunta in (p["texto"] for p in M.PREGUNTAS if p["registro"] == "P-288"):
@@ -106,6 +106,26 @@ class TestElDeCoClYFa:
 
     def test_la_correccion_del_art_57_va_con_su_fecha(self, texto):
         assert "Corregido el 02-12-2026, sin preguntar, por la regla «No inventar»" in texto
+
+
+class TestNoSacaUnDocumentoVacio:
+    """02-12-2026: en el PC, con el código de antes del mapa de CO, CL y FA, «--familias CO CL
+    FA» sacó un documento sin mapas y con el asunto cortado. Ahora avisa y no saca nada."""
+
+    def test_una_familia_que_no_existe(self, tmp_path, capsys):
+        salida = tmp_path / "mapa.docx"
+        assert T.main(["--salida", str(salida), "--familias", "CO", "XX"]) == 2
+        assert not salida.exists()
+        assert "No hay mapa de XX" in capsys.readouterr().err
+
+    def test_contenido_no_arma_un_documento_sin_mapas(self):
+        with pytest.raises(ValueError):
+            T.contenido(["XX"], hoy=HOY)
+
+    def test_las_minusculas_sirven(self, tmp_path):
+        salida = tmp_path / "mapa.docx"
+        assert T.main(["--salida", str(salida), "--familias", "plazos"]) == 0
+        assert salida.exists()
 
 
 class TestLosNombres:
