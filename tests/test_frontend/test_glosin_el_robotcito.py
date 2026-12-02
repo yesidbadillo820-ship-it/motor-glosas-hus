@@ -383,6 +383,28 @@ let nav;
   await angosta.waitForTimeout(2500);
   salida.glosa_abierta_angosta = await enLaCaja(abiertaAngosta);
   await angosta.context().close();
+  // 4d. Con el aviso «Borrador no enviado» encima de la caja (captura de Yesid del
+  // 02-12-2026, 3:21 p. m.): D.A.N.Y le tapaba la letra. Ahora se sienta al lado, y
+  // vuelve encima cuando el aviso se va («Descartar»).
+  await g.evaluate(() => localStorage.setItem('hus_draft_glosa_nueva',
+    JSON.stringify({ 'f-glosa': 'Glosa de prueba para el aviso del borrador', _ts: Date.now() - 120000 })));
+  await g.goto(BASE + '/?festivo=navidad&p=borrador#/analizar');
+  const borrador = await marco(g, '#pa-caja #glosin .gl-boton');
+  await borrador.waitForSelector('#draft-restore-banner', { timeout: 15000 });
+  await g.waitForTimeout(800);
+  salida.borrador = {
+    con_aviso: await enLaCaja(borrador),
+    tapa: await borrador.evaluate(() => {
+      const d = document.querySelector('#pa-caja #glosin .gl-boton').getBoundingClientRect();
+      const a = document.getElementById('draft-restore-banner').getBoundingClientRect();
+      const w = Math.min(d.right, a.right) - Math.max(d.left, a.left), h = Math.min(d.bottom, a.bottom) - Math.max(d.top, a.top);
+      return w > 0 && h > 0 ? Math.round(w * h) : 0;
+    }),
+  };
+  await borrador.click('#draft-restore-banner .btn-ghost');
+  await g.waitForTimeout(800);
+  salida.borrador.sin_aviso = await enLaCaja(borrador);
+  await g.evaluate(() => localStorage.removeItem('hus_draft_glosa_nueva'));
   await g.goto(BASE + '/?festivo=navidad&p=otra#/analizar');
   // La página de siempre se volvió a cargar: su marco es otro.
   analizar = await marco(g, '#pa-caja #glosin .gl-boton');
@@ -558,6 +580,15 @@ def test_con_una_glosa_abierta_se_sienta_al_lado_y_entero(salida):
     """Yesid, 20-11-2026, con capturas del PC: «no sale glosin cuando estan
     leyendo una glosa». Solo se le veían los pies."""
     assert salida["glosa_abierta"] == {"donde": "al lado", "margen": "0", "entero": True}
+
+
+def test_no_tapa_el_aviso_del_borrador(salida):
+    """Captura de Yesid del 02-12-2026 (3:21 p. m.): D.A.N.Y le tapaba la letra al aviso
+    «Borrador no enviado». Ahora se sienta al lado y vuelve encima cuando el aviso se va."""
+    b = salida["borrador"]
+    assert b["tapa"] == 0, b
+    assert b["con_aviso"] == {"donde": "al lado", "margen": "0", "entero": True}, b
+    assert b["sin_aviso"]["donde"] == "encima" and b["sin_aviso"]["entero"], b
 
 
 def test_en_pantalla_angosta_la_caja_baja_y_queda_entero(salida):

@@ -347,7 +347,7 @@ const PAGINA = (op) => `<!doctype html><html${op.navidad === false ? '' : ' data
 <style>body{margin:0}#host{position:relative;margin:0 0 0 ${op.izquierda == null ? 160 : op.izquierda}px;width:420px;height:120px;border:1px solid #ccc}
 #barra{display:flex;align-items:center;height:52px;padding:0 16px}</style>
 <script src="/static/glosin.js"></script><script src="/static/dany3d.js"></script></head>
-<body><div style="height:${op.arriba == null ? 170 : op.arriba}px"></div><div id="host"></div><div id="barra"></div>
+<body><div style="height:${op.arriba == null ? 170 : op.arriba}px"></div>${op.saludo ? '<h1 style="margin:0;text-align:center;font:600 34px Georgia,serif">Buenas tardes, Yesid</h1>' : ''}<div id="host"></div><div id="barra"></div>
 <script>Glosin.montar(document.getElementById('${op.modo === 'barra' ? 'barra' : 'host'}'), { modo: '${op.modo || 'caja'}' });</script></body></html>`;
 
 async function abrir(nav, op) {
@@ -471,6 +471,35 @@ const ponerEstado = (page, e) => page.evaluate((x) => Glosin.estado(x), e);
       });
       await ctx.close();
     }
+    // A4. Que no tape lo que está pintado encima de la caja (captura de Yesid del 02-12,
+    // 3:21 p. m.: tapaba el aviso «Borrador no enviado»). El saludo va centrado, a todo
+    // lo ancho: su blanco no cuenta y el muñeco sigue encima.
+    {
+      const { ctx, page } = await abrir(nav, { nombre: 'encima_de_la_caja', saludo: true });
+      const donde = () => page.evaluate(() => {
+        const g = document.getElementById('glosin'), c = g.querySelector('canvas.gl-3d').getBoundingClientRect();
+        const a = document.getElementById('aviso');
+        let tapa = 0;
+        if (a) {
+          const r = a.getBoundingClientRect();
+          const w = Math.min(c.right, r.right) - Math.max(c.left, r.left), h = Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top);
+          tapa = w > 0 && h > 0 ? Math.round(w * h) : 0;
+        }
+        return { activo: Dany3D.activo(), al_lado: g.classList.contains('gl-al-lado'), tapa, margen: document.getElementById('host').style.marginTop || '0' };
+      });
+      const e = { con_saludo: await donde() };
+      // Llega el aviso del borrador justo encima de la caja, como en «Analizar».
+      await page.evaluate(() => document.getElementById('host').insertAdjacentHTML('beforebegin',
+        '<div id="aviso" style="background:rgba(2,132,199,.06);border-left:3px solid #0891b2;padding:12px 16px;margin:0 0 12px 160px;width:390px">' +
+        '<b>Borrador no enviado</b><div>Hay un dictamen en progreso de hace 2 min. ¿Quiere restaurarlo?</div></div>'));
+      await page.waitForTimeout(400);
+      e.con_aviso = await donde();
+      await page.evaluate(() => document.getElementById('aviso').remove());
+      await page.waitForTimeout(400);
+      e.sin_aviso = await donde();
+      salida.encima_de_la_caja = e;
+      await ctx.close();
+    }
     // B. En la barra de arriba.
     {
       const { ctx, page } = await abrir(nav, { nombre: 'barra', modo: 'barra' });
@@ -574,6 +603,17 @@ def test_sin_sitio_encima_la_caja_baja_o_se_sienta_al_lado_y_queda_entero(salida
     assert baja["activo"] and lado["activo"]
     assert baja["al_lado"] is False and baja["margen"] == "108px" and baja["entero"], baja
     assert lado["al_lado"] is True and lado["entero"], lado
+
+
+def test_no_tapa_lo_que_esta_pintado_encima_de_la_caja(salida):
+    """Captura de Yesid del 02-12-2026 (3:21 p. m.): el muñeco de 130 le tapaba la letra al
+    aviso «Borrador no enviado». Con el aviso se sienta al lado; sin él vuelve encima. El
+    blanco del saludo, que va centrado a todo lo ancho, no cuenta."""
+    e = salida["encima_de_la_caja"]
+    assert e["con_saludo"]["activo"], e
+    assert e["con_saludo"]["al_lado"] is False and e["con_saludo"]["margen"] == "0", e
+    assert e["con_aviso"]["al_lado"] is True and e["con_aviso"]["tapa"] == 0, e
+    assert e["sin_aviso"]["al_lado"] is False and e["sin_aviso"]["margen"] == "0", e
 
 
 def test_en_la_barra_tambien_y_del_tamano_del_plano(salida):
