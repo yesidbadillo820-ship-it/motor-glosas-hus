@@ -1,0 +1,173 @@
+"""El mapa de la estrategia «Oro PRO» (02-12-2026): el cono de la próxima hora y las líneas de lo que viene.
+
+El cono se prueba con un camino al azar armado a propósito, cuya volatilidad sigue el perfil de las medias horas:
+si las cuentas están bien, el precio termina dentro del cono de 68 % y de 95 % más o menos esas veces. El script
+de TradingView no se puede correr aquí: se comprueba que use el mismo perfil, las mismas cuentas de la estrategia
+y de la regla Ruptura, y que el mapa no ponga ni quite operaciones.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import re
+from pathlib import Path
+
+import pytest
+
+from mercados.oro import ruptura as RUP
+from mercados.oro.tradingview import cono as C
+
+CARPETA = Path(__file__).resolve().parents[2] / "mercados" / "oro" / "tradingview"
+ESTRATEGIA = CARPETA / "oro_pro_estrategia.pine"
+
+
+def _camino(
+    dias: int, semilla: int, base: float = 2e-4, empieza: int = 0
+) -> tuple[list[int], list[float]]:
+    """Minutos seguidos (hora de Nueva York contada como UTC) con un movimiento normal que sigue el perfil."""
+    azar = random.Random(semilla)
+    ny, c = [], []
+    precio = 2000.0
+    for i in range(dias * 1440):
+        t = empieza + i * 60
+        minuto = (t % 86400) // 60
+        sigma = base * C.factor(minuto) * C.RAIZ_PI_MEDIOS
+        precio *= math.exp(azar.gauss(0.0, sigma))
+        ny.append(t)
+        c.append(precio)
+    return ny, c
+
+
+def test_el_perfil_tiene_48_medias_horas_su_fuente_y_promedia_uno():
+    datos = json.loads((CARPETA / "perfil_volatilidad.json").read_text(encoding="utf-8"))
+    assert len(C.PERFIL) == 48 and len(datos["medias_horas"]) == 48
+    assert "HistData" in datos["fuente"] and datos["parecido_entre_mitades"] > 0.9
+    assert sum(C.PERFIL) / 48 == pytest.approx(1.0, abs=0.01)
+    # Lo más movido es la mañana de Nueva York (8:30 a 10:30) y lo más quieto, la tarde.
+    assert C.factor(9 * 60 + 30) == max(C.PERFIL)
+    assert C.factor(9 * 60 + 30) > 1.5 > C.factor(16 * 60 + 30)
+
+
+def test_el_factor_de_un_minuto_es_el_de_su_media_hora_y_da_la_vuelta_al_dia():
+    assert (
+        C.factor(0) == C.PERFIL[0] and C.factor(29) == C.PERFIL[0] and C.factor(30) == C.PERFIL[1]
+    )
+    assert C.factor(1439) == C.PERFIL[47]
+    assert C.factor(1440 + 31) == C.PERFIL[1]  # el minuto 31 del día siguiente
+
+
+def test_la_base_quita_el_efecto_de_la_hora():
+    # El mismo movimiento cuenta menos en la hora más movida que en la más quieta.
+    m_movido, m_quieto = 9 * 60 + 30, 17 * 60 + 30
+    assert C.base([2.0], [m_movido]) == pytest.approx(2.0 / C.factor(m_movido))
+    assert C.base([2.0], [m_movido]) < C.base([2.0], [m_quieto])
+    assert C.base([], []) == 0.0
+
+
+def test_las_desviaciones_suman_varianzas_y_el_cono_de_95_es_el_doble():
+    d = C.desviaciones(1e-4, 9 * 60, 60)
+    assert d[0] == pytest.approx(1e-4 * C.factor(9 * 60 + 1) * C.RAIZ_PI_MEDIOS)
+    assert all(b > a for a, b in zip(d, d[1:]))
+    con = C.cono(2000.0, 1e-4, 9 * 60)
+    assert sorted(con) == [15, 30, 45, 60]
+    assert con[60][1] == pytest.approx(2 * con[60][0])
+    assert con[60][0] == pytest.approx(2000.0 * d[59])
+    # Sin movimiento, no hay cono.
+    assert C.cono(2000.0, 0.0, 600)[60] == (0.0, 0.0)
+
+
+def test_en_un_camino_al_azar_que_sigue_el_perfil_el_cono_acierta_lo_que_promete():
+    ny, c = _camino(dias=40, semilla=7)
+    r = C.calibrar(ny, c)
+    assert r["n"] > 3000
+    assert r["dentro_68"] == pytest.approx(68.3, abs=4)
+    assert r["dentro_95"] == pytest.approx(95.4, abs=3)
+
+
+def test_sin_el_perfil_el_cono_se_queda_corto_en_la_manana():
+    ny, c = _camino(dias=40, semilla=11)
+    manana = (8 * 60, 10 * 60)
+    con = C.calibrar(ny, c, franja=manana)
+    plano = C.calibrar(ny, c, franja=manana, con_perfil=False)
+    assert con["dentro_68"] > plano["dentro_68"] + 5
+    assert con["dentro_68"] == pytest.approx(68.3, abs=6)
+
+
+def test_sin_datos_o_con_huecos_no_mide_ni_se_cae():
+    assert C.calibrar([], []) == {"n": 0}
+    ny, c = _camino(dias=1, semilla=3)
+    # Un hueco de una hora cada 90 minutos: nunca hay 120 minutos seguidos.
+    ny_huecos = [t + (i // 90) * 3600 for i, t in enumerate(ny)]
+    assert C.calibrar(ny_huecos, c) == {"n": 0}
+
+
+# ───────────── El script de TradingView ─────────────
+
+
+def _pine() -> str:
+    return ESTRATEGIA.read_text(encoding="utf-8")
+
+
+def test_el_script_usa_el_mismo_perfil_que_el_json():
+    m = re.search(r"var array<float> PERFIL = array\.from\(([^)]*)\)", _pine())
+    assert m, "no está el perfil en el script"
+    numeros = [float(x) for x in m.group(1).split(",")]
+    assert numeros == pytest.approx(list(C.PERFIL), abs=1e-9)
+
+
+def test_el_mapa_no_pone_ni_quita_operaciones():
+    texto = _pine()
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    for orden in (
+        "strategy.entry(",
+        "strategy.exit(",
+        "strategy.close(",
+        "strategy.close_all(",
+        "strategy.cancel(",
+    ):
+        assert orden not in mapa, orden
+    # Las órdenes de la estrategia siguen siendo las mismas: una entrada, tres salidas y el cierre del horario.
+    assert antes.count("strategy.entry(") == 1 and antes.count("strategy.exit(") == 3
+    assert antes.count("strategy.close_all(") == 1
+
+
+def test_el_mapa_usa_el_mismo_stop_de_la_estrategia_y_la_misma_regla_ruptura():
+    texto = _pine()
+    assert "distancia := math.max(distancia, stopMinAtr * atr)" in texto  # el de la estrategia
+    assert "distPlan = math.max(distPlanBase, stopMinAtr * atr)" in texto  # el del mapa
+    assert 'tipoStop == "ATR" ? atrMult * atr' in texto
+    p = RUP.Parametros()
+    assert f"ta.sma(hlc3, {p.vwap_velas})" in texto
+    assert f"ta.highest(high, {p.maximo_velas})" in texto
+    assert f"ta.atr({p.atr_largo})" in texto
+    assert f"edad >= {p.validez_velas}" in texto and f"{p.atr_mult} * rupAtr" in texto
+    assert "vw < vw[1] and vw[1] < vw[2]" in texto and p.velas_cayendo == 2
+    # La Ruptura se lee de la última vela de 1 hora cerrada (no repinta).
+    assert (
+        'request.security(syminfo.tickerid, "60", rupturaH1(), lookahead = barmerge.lookahead_on)'
+        in texto
+    )
+    assert "[nivel[1], atrO[1], edad[1], enCurso[1], precioEnt[1], atrCorto[1]]" in texto
+
+
+def test_el_mapa_trae_sus_capas_encendidas_y_dice_que_no_son_ordenes():
+    texto = _pine()
+    capas = dict(re.findall(r"^(ver\w+) = input\.bool\((true|false),", texto, re.M))
+    for capa in (
+        "verPlanPro",
+        "verPlanRup",
+        "verNoche",
+        "verDia",
+        "verCono",
+        "verFrenadas",
+        "verAhora",
+    ):
+        assert capas.get(capa) == "true", capa
+    assert "no son órdenes" in texto.lower() or "no órdenes" in texto.lower()
+    assert "no es una recomendación" in texto.lower()
+    assert "max_polylines_count" in texto and "max_labels_count = 500" in texto
+    assert 'str.tostring(x, "#' not in texto
+    # El cono dice lo que acertó en 17 años.
+    assert "70 %" in texto and "93 %" in texto

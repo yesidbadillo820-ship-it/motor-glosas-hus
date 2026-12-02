@@ -203,7 +203,15 @@ def test_la_estrategia_cobra_el_spread_entra_al_cierre_y_no_repinta():
     assert "initial_capital = 100" in cabecera
     for linea in texto.splitlines():
         if "request.security(" in linea:
+            if "rupturaH1()" in linea:
+                continue  # el mapa de la Ruptura: la función ya devuelve lo de la vela anterior (abajo)
             assert re.search(r"\[1\]\s*,\s*lookahead = barmerge\.lookahead_on", linea), linea
+    # La Ruptura del mapa (02-12-2026) devuelve solo valores de la última vela de 1 hora cerrada.
+    cuerpo = texto.split("rupturaH1() =>", 1)[1].split("\n\n", 1)[0]
+    retorno = cuerpo.strip().splitlines()[-1].strip()
+    assert retorno.startswith("[") and all(
+        v.strip().endswith("[1]") for v in retorno[1:-1].split(", ")
+    )
     assert "barstate.isconfirmed" in texto
     assert "no lo que va a pasar" in texto and "ni da órdenes" in texto
 
