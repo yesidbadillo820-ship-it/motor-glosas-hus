@@ -4108,8 +4108,11 @@ def auditar_glosa(
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
     from app.services.auditor_dictamen import auditar_dictamen
+    from app.services.respuesta_del_concepto import para_auditar
 
-    return auditar_dictamen(glosa, db)
+    # 02-12-2026 (HUS0000577354): en la glosa del libro se audita el escrito de sus
+    # conceptos, con su código de respuesta, no el escrito propio vacío.
+    return auditar_dictamen(para_auditar(db, glosa), db)
 
 
 class AntesDeEliminar(BaseModel):

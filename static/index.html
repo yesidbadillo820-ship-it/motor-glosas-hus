@@ -14216,7 +14216,11 @@ function _bloqueosEstadoFinal(aud, ap){
   // bloquea (los hallazgos graves y la zona roja, sí).
   // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
   // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
-  if(ap && !ap.corregido_a_mano_y_listo){
+  // 02-12-2026 (HUS0000577354, FAMISANAR): el texto fijo del motor, LISTO, tampoco
+  // depende de esa confianza, y en la glosa del libro se miran los escritos de sus
+  // conceptos (`listo_sin_la_ia`). Los 7 eran texto fijo, y el piloto, que miraba la
+  // glosa del libro sin escrito propio, decía «intervenir».
+  if(ap && !ap.corregido_a_mano_y_listo && !ap.listo_sin_la_ia){
     if(ap.estado_autopilot === 'INTERVENIR'){
       motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
     } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
