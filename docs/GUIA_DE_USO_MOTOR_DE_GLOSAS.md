@@ -65,6 +65,7 @@ pantalla; aquí va el resumen.
 | **Subir Excel e Informes** | Desde el 20-11-2026 el gestor no los tiene, ni en el menú ni llamándolos por la dirección. Coordinación, administración y consulta los conservan como estaban. | 1.2, 4.1 y 3.12 |
 | **Radicar respuestas a glosas** | Desde el 20-11-2026 empieza por la pestaña «Qué hacer»: el estado del robot en palabras y lo pendiente, en el orden en que conviene hacerlo. Cada gestor ve solo las facturas que le asignó el libro de recepción y puede mandar al libro las suyas. «✔ La radiqué a mano» y «Volver a enviar» una que falló ya funcionan. | 4.25, 4.13 y 4.14 |
 | **Importar recepción (asignaciones)** | Desde el 20-11-2026 el resumen dice qué renglones no traen gestor, qué gestor se parece a varios usuarios y qué factura llega con dos gestores. Ninguna glosa se asigna a ciegas, y cada cambio de gestor queda en «Auditoría». | 3.10 |
+| **Importar recepción (conceptos aparte)** | Desde el 02-12-2026, la exportación del DGH de una sola factura le pone sus conceptos a la glosa que ya está, y subirla otra vez no los repite. El resultado dice «conceptos del DGH», con la factura, en vez de «0 glosas detectadas». | 3.10 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -1259,6 +1260,27 @@ no trae **no se borra**: la fecha en que se radicó la factura, el radicado, el 
 glosa, el médico y los días que tardó la entidad en glosar. Lo que sí cambia (la
 recepción, quién la tiene, el vencimiento) queda anotado en el historial de la glosa,
 junto con el escrito de la primera respuesta y lo que se aceptó en ella.
+
+**Cuando los conceptos llegan aparte** (desde el 02-12-2026). A veces la lista de
+Cartera llega sola, con la factura, el valor y las fechas, y los conceptos de cada
+factura vienen en otro archivo: la exportación del DGH de esa factura (hoja
+«CRRPRECEPCIONOBJECION»). Primero se sube la lista y después cada exportación, por esta
+misma pantalla.
+- El resultado dice **«conceptos del DGH»**: cuántos entraron y de qué factura. Ya no
+  dice «0 glosas detectadas»: el archivo no trae glosas nuevas, y eso está bien.
+- **Subirla otra vez no repite los conceptos.** Esa exportación no trae el número (Oid)
+  de cada concepto, así que el motor reconoce cada uno por su causal, su servicio, su
+  centro de costo y su valor. Si después llega el libro de siempre, con el Oid, el
+  concepto lo recibe y tampoco se repite.
+- Si la exportación se sube antes que la lista, los conceptos no encuentran su glosa, y
+  el resultado lo dice en ámbar. Se sube la lista y después, otra vez, la exportación.
+- **Lo que no se adivina:** si el DGH cambió el valor de un concepto, el renglón con el
+  valor nuevo entra como otro concepto, porque sin el Oid no hay cómo saber que es el
+  mismo. Revise la suma en la ficha de la glosa.
+
+Así llegaron la HUS0000577354 y la HUS0000576726 de FAMISANAR el 02-12-2026: la lista
+creó las glosas sin causal, sin motivo y sin servicio, y la exportación de cada
+factura les puso sus 7 y 6 conceptos.
 
 ### 3.11 Tarifas y normas
 
