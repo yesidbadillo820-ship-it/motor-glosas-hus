@@ -332,7 +332,7 @@ verificada, salvo donde se dice: nada de eso entra al motor sin pasar por las fa
 |---|---|---|---|
 | **0 · Verificar y corregir** | Verificar contra la fuente oficial las 17 del nivel A que faltan y lo de la sección 3. Agregar el «estado» al catálogo y enseñárselo a NORMA_DEROGADA. Corregir la Circular 030, el Decreto 4747, la nota de la Res. 1885 y la Res. 5269 de IN y ME. Verificar las cuatro que la IA recibe en tarifa | Unas horas de trabajo de Claude y consultas web; **no gasta IA del motor** | **Hecha el 01-12-2026** (ver «Resultado de la Fase 0») |
 | **1 · Fichas del nivel A** | Artículos literales, estado y para qué glosa sirve. Conectarlas a `normas_relevantes_para_codigo` | Igual que la 0 | **Hecha el 01-12-2026** (ver «Resultado de la Fase 1») |
-| **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada) |
+| **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada). **En curso desde el 02-12-2026** (ver «La Fase 2, primera parte») |
 | **3 · Lo clínico** | Defensas por especialidad, guías y rutas, coherencia CIE-10/CIE-11 | Igual que la 2 | Validado por la médica |
 | **4 · Niveles B y C** | Fichas cortas: vigencia y para qué sirve, o «no se cita en glosas» | Bajo | Catálogo completo |
 | **5 · Vigilancia** | La revisión mensual de vigencias | Bajo | Primer aviso real |
@@ -369,6 +369,9 @@ Cada fase lleva:
    - las plantillas SO-G03 y CO-G02, que citan el art. 2.5.3.2.6 del 780 para la urgencia
      sin autorización;
    - la plantilla FA-G09, que le pone al Decreto 441 de 2022 un número del 780.
+8. **P-288, para Jurídica:** lo que la Fase 2 encontró en lo que el motor le dice a la IA en
+   TA, SO, AU y los plazos (sección 14). Son seis preguntas; la primera, la aceptación tácita
+   de la factura, toca a todas las familias.
 ---
 
 ## 11. Resultado de la Fase 0 (01-12-2026)
@@ -468,3 +471,36 @@ pendientes de la Fase 1. El detalle está en la bitácora del día.
   - en los 282 escritos y plantillas salen 2 avisos nuevos en «baja», los dos ciertos;
   - en 12 glosas de muestra, la IA recibe lo mismo, salvo el 177 y el 178.
 - **Lo que va a Jurídica:** sección 10, punto 7.
+
+---
+
+## 14. La Fase 2, primera parte (02-12-2026)
+
+Yesid, 02-12-2026: «dale, arranca la fase 2». El detalle está en la bitácora del día.
+
+- **El orden.** Por la plata (sección 9). Sale de la medición del 30-09-2026 con
+  `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`: entre las glosas con código, TA ($314M), SO ($251M)
+  y AU ($173M) son el 90 % de la plata. Va también el mapa de los plazos, que es de todas las
+  familias.
+- **Los mapas** son dato (`app/services/mapa_de_defensa.py`), con las seis piezas de la
+  sección 6 y dos más:
+  - lo que el motor le dice hoy a la IA en esa familia, revisado contra el texto verificado;
+  - los artículos que faltaría cargar para comprobar el resto.
+
+  Tienen 39 citas literales, y una prueba comprueba que cada una esté en su artículo y que
+  la norma rija.
+- **Lo que encontró en el motor:** 27 hallazgos. Los de fondo van a Jurídica (P-288):
+  - la regla 8.undecies prohíbe hablar de aceptación tácita, y el art. 2.5.3.4.4.3 del
+    Decreto 780 la establece para la factura;
+  - el módulo AU defiende la falta de respuesta como «silencio administrativo positivo» con
+    la Res. 2284, cuando lo que dice la Res. 2335 es que la entidad «no podrá formular
+    glosa»;
+  - el módulo TA dice que el manual SOAT «opera en ausencia de pacto», y el decreto solo lo
+    hace obligatorio en urgencias, tránsito y eventos catastróficos;
+  - el módulo SO pide citar el art. 177 de la Ley 100, que dice qué es una EPS;
+  - y tres plantillas SO citan la Res. 3047 de 2008, derogada.
+- **El documento para validar** sale de los mismos datos, con el membrete de SINAC:
+  `python tools/mapa_de_defensa_para_validar.py --salida <ruta.docx>`.
+- **Lo que no se hizo:** conectar los mapas a la IA. Se hace con el primer mapa validado
+  (P-284) y probado con un caso real, que cuesta una llamada a la IA.
+- **Lo que sigue en la Fase 2:** CO, CL y FA, en ese orden de plata.
