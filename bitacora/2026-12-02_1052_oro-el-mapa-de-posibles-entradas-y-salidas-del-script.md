@@ -124,10 +124,66 @@ sin comprar.
 
 La verificación de lo fusionado en el #1380 salió VERDE: 36.189 pruebas.
 
+**Sexta captura (12:00 m.):** las cuentas cuadran:
+
+- el lote: 1 % de 7.102,93 entre 2,26 da 31 onzas, 0,31 lote;
+- el stop (3.644,00) y los objetivos van a 2,26 USD uno de otro (TP2 3.637,20
+  y TP3 3.634,94, que se alcanzan a leer debajo del tablero);
+- 7 h 0 min para la Noche;
+- el factor 1,30 es el de 11:30 a 12:00 en el perfil.
+
+Hacia las 11:56, una vela cerró encima de la línea roja del Supertrend (unos
+3.645,5) y el Supertrend se volvió verde. La estrategia no compró: quedó la cruz
+gris debajo de esa vela, y siguió con 51 operaciones. Esa vela cerró casi pegada
+a la EMA (unos 3.646,0). **Lo más probable, sin comprobar:** la frenó la EMA o
+el RSI, que venía de una subida seguida de 3.640 a 3.646. Se sabe pasando el
+mouse por la cruz gris.
+
+Se vio un detalle:
+
+- el tablero de resultados (abajo a la derecha) tapaba los números de TP1, TP2
+  y TP3 de la venta posible;
+- el tablero «Ahora» (arriba a la derecha) tapaba la etiqueta del máximo de
+  ayer.
+
+Las etiquetas iban al final de las líneas, 40 velas a la derecha, justo donde
+están los tableros. Ahora van junto a la última vela, y las líneas siguen hacia
+la derecha.
+
+Desde las 12:00 la estrategia no entra hasta las 8:00 del otro día, porque su
+horario es de 8:00 a 12:00. Desde esa vela, el tablero suma «fuera del horario»
+a los filtros.
+
+La verificación de lo fusionado en el #1382 salió VERDE: 36.190 pruebas.
+
+**Séptima captura (12:28 p. m.):** ya tenía la versión del #1383. Las etiquetas
+de la venta posible salen junto a la última vela y se leen enteras: el tablero
+de resultados ya no las tapa. Las cuentas cuadran:
+
+- el stop (3.642,86) y los objetivos (3.639,06, 3.637,16 y 3.635,27) van a
+  1,90 USD uno de otro;
+- el lote: 1 % de 7.102,93 entre 1,90 da 37 onzas, 0,37 lote;
+- 6 h 32 min para la Noche, y el factor 1,19, el de 12:00 a 12:30;
+- el tablero ya suma «fuera del horario» a los filtros.
+
+Lo que el mapa dijo a las 12:00 se cumplió. Hacia las 12:02 una vela cerró en
+unos 3.641,5, debajo de 3.641,73, y el Supertrend se volvió rojo. La estrategia
+no vendió: quedó la cruz gris encima de esa vela, y siguió con 51 operaciones.
+Hacia las 12:26 el Supertrend volvió a verde, también sin entrar (otra cruz
+gris). Las dos vueltas fueron después de las 12:00, fuera del horario de la
+estrategia.
+
+El máximo de ayer quedó fuera de la pantalla, así que la etiqueta de los
+niveles del día todavía no se ha visto en su sitio nuevo.
+
+La verificación del #1383 salió VERDE: 36.191 pruebas.
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión con la entrada en la EMA y confirme. Se reconoce
-  porque, cuando la EMA queda más allá de la línea, la etiqueta dice «(EMA)».
+- Pasar el mouse por la cruz gris de las 11:56 para saber qué filtro frenó esa
+  compra.
+- Ver en una captura una etiqueta de los niveles del día (por ejemplo, el
+  máximo de ayer) junto a la última vela.
 
 #### LO QUE SIGUE
 
@@ -142,17 +198,21 @@ La verificación de lo fusionado en el #1380 salió VERDE: 36.189 pruebas.
   declaración. Las órdenes de la estrategia no cambian.
 - Nuevo `mercados/oro/tradingview/cono.py`: el cono y su calibración. Nuevo
   `perfil_volatilidad.json`: el perfil de 48 medias horas, con su fuente.
-- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (13). Las dos últimas
-  vigilan que no vuelva lo que se vio en las capturas de las 11:01, 11:20, 11:33
-  y 11:42.
+- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (14). Las tres
+  últimas vigilan que no vuelva lo que se vio en las capturas de las 11:01,
+  11:20, 11:33, 11:42 y 12:00.
 - Después de las capturas:
   - las etiquetas del cono usan `label.style_label_right` y la cuenta de la Noche
     usa `nyMinCierre` (PR #1379);
   - los textos de los filtros dicen «ahora» (PR #1380);
   - la salida de la Ruptura ya no se dibuja a la derecha (PR #1381);
   - la entrada posible pasa a la EMA cuando la EMA queda más allá de la línea
-    del Supertrend: `emaPide`, `nivelEnt` y `frenosPlan()` (PR siguiente al
-    #1381). Prueba nueva: `test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla`.
+    del Supertrend: `emaPide`, `nivelEnt` y `frenosPlan()` (PR #1382). Prueba
+    nueva: `test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla`;
+  - las etiquetas van junto a la última vela (`ETQ_VELAS = 3`, `xEtq`), también
+    las de los niveles del día; las líneas siguen hasta `largoMapa` (PR
+    #1383). Prueba nueva:
+    `test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros`.
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
 - `docs/GUIA_BOT_ORO.md`: sección 19.

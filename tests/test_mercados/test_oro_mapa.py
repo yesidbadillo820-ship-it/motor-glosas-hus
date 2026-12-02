@@ -195,7 +195,7 @@ def test_lo_que_mostraron_las_capturas_del_02_12_no_vuelve():
     assert "frenada ahora" in texto and "Filtros ahora" in texto
     # 11:33: «Ruptura: salió en el stop…» (algo que ya pasó) se dibujaba a la derecha, encima del TP2 de
     # la próxima entrada, a 0,63 USD. Va solo en el tablero «Ahora».
-    assert "nuevaEtiqueta(xFin, rupSalida" not in texto
+    assert not any("nuevaEtiqueta(" in r and "rupSalida" in r for r in texto.splitlines())
     assert '"salió " + rupMotivo' in texto
 
 
@@ -223,8 +223,32 @@ def test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla():
     antes, mapa = texto.split("7 · EL MAPA", 1)
     assert "frenos(ladoPlan, nivelPlan)" not in mapa and "frenos(ladoPlan, ent)" not in mapa
     # La entrada posible, la contraria y el tablero usan ese nivel, y dicen cuándo es la EMA.
-    assert "float ent = nivelEnt" in mapa and "nuevaEtiqueta(xFin, nivelEnt" in mapa
+    assert "float ent = nivelEnt" in mapa and "nuevaEtiqueta(xEtq, nivelEnt" in mapa
     assert "numero(nivelEnt, 2) + (emaPide ? " in mapa
     assert (
         "nivelPlan - (minimoReciente" not in mapa
     )  # el stop de swing se mide desde la entrada posible
+
+
+def test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros():
+    """12:00 del 02-12: el tablero de resultados (abajo a la derecha) tapaba los números de TP1, TP2 y
+    TP3 de la venta posible, y el tablero «Ahora» (arriba a la derecha) tapaba «Máx. de ayer 3.677,41».
+
+    Las etiquetas iban al final de las líneas, 40 velas a la derecha, donde están los tableros. Ahora
+    van junto a la última vela, y las líneas siguen yendo hacia la derecha.
+    """
+    texto = _pine()
+    assert re.search(r"^ETQ_VELAS = [1-5]$", texto, re.M)
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    assert "int xEtq = bar_index + ETQ_VELAS" in mapa and "xFin" not in mapa
+    llamadas = [
+        r for r in mapa.splitlines() if "nuevaEtiqueta(" in r and "=>" not in r and "//" not in r
+    ]
+    assert len(llamadas) >= 10
+    assert all("nuevaEtiqueta(xEtq, " in r for r in llamadas)
+    # Los niveles del día: la etiqueta también va junto a la última vela.
+    renglon = next(r for r in mapa.splitlines() if 'nombre + " " + numero(y, 2)' in r)
+    assert "label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, " in renglon
+    assert "largoMapa" not in renglon
+    # Las líneas siguen yendo hasta largoMapa velas a la derecha.
+    assert "line.new(bar_index, y, bar_index + largoMapa, y" in mapa
