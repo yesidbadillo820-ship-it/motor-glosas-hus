@@ -10000,6 +10000,20 @@ mensaje de Yesid del 01-12-2026.
       recepción (TEXTO_SUELTO), y todas tienen escrito. Las que más: Dispensario, 638;
       FAMISANAR, 212.
 
+- **PU-33 · Un solo PR con todo lo pendiente, sin parar entre frentes.** «sigue con todo
+  lo pendiente no pares nome hagas mil PR por cada cosa ojala empaqueta todo en uno sale y
+  listo» *(02-12-2026 · Yesid, después de fusionar el #1387 a la 1:16 p. m.)*
+  - **Cambia dos reglas del plan:**
+    - «Un PR por frente» (PU-02, plan §2): ahora va un solo PR, con todos los frentes y
+      arreglos de la tanda, cada uno con su parte en la descripción, su bitácora y sus
+      pruebas;
+    - esperar el despliegue entre frente y frente (PU-16): no se para. El despliegue y la
+      confirmación de que el motor abre se hacen una vez, con el PR del paquete.
+  - **Sigue igual:** la batería local en VERDE antes del PR (ahora una sola, sobre todo el
+    paquete), el PR en borrador, la rama `opencode/<tema>`, nada directo a
+    `motor-glosas`, y las preguntas nuevas a Yesid antes de decidirlas (PU-14).
+  - El primer paquete es la rama `opencode/paquete-del-02-12`.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:

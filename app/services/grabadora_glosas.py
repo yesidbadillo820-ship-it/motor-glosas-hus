@@ -56,6 +56,7 @@ from __future__ import annotations
 import base64
 import concurrent.futures
 import contextlib
+import copy
 import contextvars
 import functools
 import hashlib
@@ -293,10 +294,30 @@ def grabar_analisis(fn: Callable) -> Callable:
             resultado = await fn(servicio, *args, **kwargs)
         finally:
             _SESION.reset(token)
-        _encolar(entradas, sesion.llamadas, resultado, time.monotonic() - inicio)
+        _encolar(
+            entradas, sesion.llamadas, foto_del_resultado(resultado), time.monotonic() - inicio
+        )
         return resultado
 
     return envoltura
+
+
+def foto_del_resultado(resultado: Any) -> Any:
+    """El resultado tal como lo devolvió el análisis, aparte del que sigue su camino.
+
+    02-12-2026. La grabación se escribe en un hilo aparte, y mientras tanto la pantalla
+    de «Analizar glosa» le pone al mismo resultado sus avisos de los soportes («no se
+    leyeron los folios de los soportes», lo que no se pudo leer del servidor…). Unas
+    veces la grabación los alcanzaba y otras no, y la repetición, que corre solo el
+    análisis, los daba por «ya no sale el aviso»: 7 de las 10 glosas del 02-12 salieron
+    «CAMBIÓ» con el mismo escrito. La copia se toma aquí, al terminar el análisis."""
+    try:
+        if hasattr(resultado, "model_copy"):
+            return resultado.model_copy(deep=True)
+        return copy.deepcopy(resultado)
+    except Exception as e:  # noqa: BLE001 - la grabación nunca tumba el análisis
+        logger.warning(f"[GRABADORA] no se pudo copiar el resultado: {type(e).__name__}: {e}")
+        return resultado
 
 
 # La grabación se escribe en un hilo aparte y el análisis no la espera. Si la

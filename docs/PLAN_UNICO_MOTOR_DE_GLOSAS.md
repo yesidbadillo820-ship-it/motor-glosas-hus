@@ -37,6 +37,8 @@ cuenta. No esperes checks de GitHub para fusionar y no los uses como excusa.
 - Una rama por frente: opencode/<tema>, sacada de origin/motor-glosas. Nunca push
   --force. Nada directo a motor-glosas.
 - Un PR por frente, en borrador y grande: que se vea en pantalla al fusionar (G-42).
+  *Desde el 02-12-2026 va un solo PR con todo lo pendiente, sin parar entre frentes
+  (PU-33 de `docs/DECISIONES_DEL_AUDITOR.md`).*
 - Cierre de rama: tools\VERIFICAR.cmd en VERDE (unos 20 minutos de consola). Para el
   día a día, tools\PRUEBA_RAPIDA.cmd. Si el gate sale ROJO y no se pudo arreglar: se
   sube la rama, el mensaje dice «EN ROJO — no fusionar» y la bitácora explica qué
