@@ -28,6 +28,8 @@ razón de esa regla. Adentro van como sus vecinos:
 
 En la página sola, la cabecera de Navidad sigue igual.
 
+Yesid fusionó el PR #1388 el mismo 02-12. El autodespliegue lo lleva al PC de cartera.
+
 #### PENDIENTE
 
 - Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, después

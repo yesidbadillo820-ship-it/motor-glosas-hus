@@ -46,12 +46,12 @@ STATIC = RAIZ / "static"
 DANY3D = (STATIC / "dany3d.js").read_text(encoding="utf-8")
 GLOSIN = (STATIC / "glosin.js").read_text(encoding="utf-8")
 TRES = STATIC / "vendor" / "three.module.min-0.160.0.js"
-MODELO = STATIC / "dany" / "dany-navidad-20261202.glb"
+MODELO = STATIC / "dany" / "dany-navidad-dos-ramas-20261202.glb"
 
 # La huella de Three.js 0.160.0 (build/three.module.min.js del paquete de npm, cuya
 # integridad coincide con la del registro) y la del muñeco preparado para el motor.
 HUELLA_TRES = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
-HUELLA_MODELO = "3c14cdbdb38806ba9baf205f79138734f5b5b21200d28a8cff241113cef86f2b"
+HUELLA_MODELO = "6306dc91ca345684b5421ae72bd111848e016d83d49a9ee8ec34e09549c78f64"
 
 sys.path.insert(0, str(RAIZ / "tools"))
 import preparar_modelo_dany as prep  # noqa: E402
@@ -90,7 +90,7 @@ def test_three_esta_en_el_motor_tal_cual_salio_del_registro():
 
 def test_pide_lo_suyo_al_motor_y_nada_a_internet():
     assert "var TRES = '/static/vendor/three.module.min-0.160.0.js';" in DANY3D
-    assert "var MODELO = '/static/dany/dany-navidad-20261202.glb';" in DANY3D
+    assert "var MODELO = '/static/dany/dany-navidad-dos-ramas-20261202.glb';" in DANY3D
     assert TRES.exists() and MODELO.exists()
     assert not re.search(r"https?://", DANY3D)
 
@@ -121,14 +121,51 @@ def test_el_muneco_del_motor_es_el_de_yesid_y_el_motor_lo_sabe_leer():
     assert HUELLA_MODELO in (STATIC / "dany" / "LEEME.md").read_text(encoding="utf-8")
     assert prep.revisar(datos) == []
     d, _ = prep.leer_glb(datos)
-    # La malla que mandó Yesid: 14.798 vértices y 23.757 triángulos, con la foto en JPG.
+    # La malla que mandó Yesid (14.798 vértices y 23.757 triángulos), más la rama copiada
+    # (574 vértices y 685 triángulos), con la foto en JPG.
     acc = d["accessors"]
     prim = d["meshes"][0]["primitives"][0]
-    assert acc[prim["attributes"]["POSITION"]]["count"] == 14798
-    assert acc[prim["indices"]]["count"] == 23757 * 3
+    assert acc[prim["attributes"]["POSITION"]]["count"] == 14798 + 574
+    assert acc[prim["indices"]]["count"] == (23757 + 685) * 3
     assert d["images"][0]["mimeType"] == "image/jpeg"
     # Menos de 500 KB, el tope de .pre-commit-config.yaml.
     assert len(datos) < 500 * 1024
+
+
+def test_tiene_los_dos_brazos():
+    """Yesid: «es que solo salio con un solo brazo». Con la rama copiada, el muñeco abre
+    los brazos casi igual a cada lado del centro del cuerpo."""
+    d, b = prep.leer_glb(MODELO.read_bytes())
+    a = d["accessors"][d["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
+    v = d["bufferViews"][a["bufferView"]]
+    pos = struct.unpack_from(f"<{a['count'] * 3}f", b, v.get("byteOffset", 0))
+    xs, ys = pos[0::3], pos[1::3]
+    ymin, alto = min(ys), max(ys) - min(ys)
+    abajo = [x for x, y in zip(xs, ys) if y < ymin + alto * 0.3]
+    centro = (min(abajo) + max(abajo)) / 2
+    izquierda, derecha = centro - min(xs), max(xs) - centro
+    assert abs(izquierda - derecha) / max(izquierda, derecha) < 0.1, (izquierda, derecha)
+
+
+def test_la_nieve_es_mate_y_se_ve_nitida_y_grande():
+    """«me gusta la propuesta» (02-12-2026): mate (la nieve salía gris con el metálico
+    que el formato pone cuando el archivo no dice nada), con el doble de puntos y de
+    130 sobre la caja de «Analizar»."""
+    assert "metalness: 0," in DANY3D and "metalness: 1" not in DANY3D
+    assert "var dpr = 2;" in DANY3D
+    assert "var LADO_EN_LA_CAJA = 130;" in DANY3D
+    assert "'.gl.gl-caja.gl-con-3d{--gl-lado:' + LADO_EN_LA_CAJA + 'px}'" in DANY3D
+
+
+def test_el_plano_se_acomoda_con_lo_que_mide_el_muneco():
+    """El sitio que pide sobre la caja sale de --gl-lado (80 el plano), y se vuelve a
+    medir cuando el botón cambia de tamaño."""
+    assert (
+        "'.gl-caja{--gl-lado:80px;position:absolute;left:18px;top:calc(4px - var(--gl-lado));z-index:6}'"
+        in GLOSIN
+    )
+    assert "var ALTO = lado - 2;" in GLOSIN and "var ANCHO = lado + 16;" in GLOSIN
+    assert "mirar.observe(boton);" in GLOSIN
 
 
 def _foto(lado: int, formato: str = "PNG") -> bytes:
@@ -141,9 +178,11 @@ def _foto(lado: int, formato: str = "PNG") -> bytes:
 
 def _glb_de_prueba(lado_foto: int = 8, **cambios) -> bytes:
     """Un triángulo con su foto de color, como los que saca TRELLIS."""
-    pos = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
-    uv = struct.pack("<6f", 0, 0, 1, 0, 0, 1)
-    tri = struct.pack("<3I", *cambios.pop("triangulo", (0, 1, 2)))
+    xyz = cambios.pop("posiciones", (0, 0, 0, 1, 0, 0, 0, 1, 0))
+    pos = struct.pack(f"<{len(xyz)}f", *xyz)
+    uv = struct.pack(f"<{len(xyz) // 3 * 2}f", *([0.5] * (len(xyz) // 3 * 2)))
+    ids = cambios.pop("triangulo", (0, 1, 2))
+    tri = struct.pack(f"<{len(ids)}I", *ids)
     foto = _foto(lado_foto)
     partes = [tri, pos, uv, foto]
     binario = bytearray()
@@ -209,6 +248,30 @@ def test_la_herramienta_deja_la_misma_forma():
     assert d1["images"][0]["mimeType"] == "image/jpeg"
 
 
+def test_la_herramienta_copia_la_rama_en_espejo():
+    pos = (-0.2, -0.4, 0, 0.2, -0.4, 0, 0, -0.3, 0, 0.2, 0.0, 0.1, 0.3, 0.1, 0.1, 0.25, 0.2, 0.1)
+
+    def puntos(d):
+        d["accessors"][1]["count"] = 6
+        d["accessors"][0]["count"] = 6
+        d["accessors"][0]["max"] = [5]
+        d["accessors"][2]["count"] = 6
+
+    original = _glb_de_prueba(posiciones=pos, triangulo=(0, 1, 2, 3, 4, 5), puntos=puntos)
+    assert prep.revisar(original) == []
+    nuevo = prep.espejar_rama(original)
+    assert prep.revisar(nuevo) == []
+    d, b = prep.leer_glb(nuevo)
+    a = d["accessors"][1]
+    assert a["count"] == 9 and d["accessors"][0]["count"] == 9
+    v = d["bufferViews"][a["bufferView"]]
+    copia = struct.unpack_from("<9f", b, v["byteOffset"] + 6 * 12)
+    # El centro del cuerpo es 0: la copia queda en -x, corrida 0,02 hacia adentro.
+    assert [round(x, 4) for x in copia[0::3]] == [-0.18, -0.28, -0.23]
+    assert [round(y, 4) for y in copia[1::3]] == [0.0, 0.1, 0.2]
+    assert [round(z, 4) for z in copia[2::3]] == [0.1, 0.1, 0.1]
+
+
 def test_la_foto_grande_se_achica_a_512():
     from PIL import Image
 
@@ -262,7 +325,7 @@ def test_el_motor_sirve_el_muneco_y_three_como_codigo():
     from app.main import app
 
     with TestClient(app) as c:
-        r = c.get("/static/dany/dany-navidad-20261202.glb")
+        r = c.get("/static/dany/dany-navidad-dos-ramas-20261202.glb")
         assert r.status_code == 200 and r.content == MODELO.read_bytes()
         r = c.get("/static/vendor/three.module.min-0.160.0.js")
         assert r.status_code == 200
@@ -281,10 +344,10 @@ const STATIC = process.argv[2];
 const salida = { errores: [] };
 
 const PAGINA = (op) => `<!doctype html><html${op.navidad === false ? '' : ' data-skin="navidad"'}><head><meta charset="utf-8">
-<style>body{margin:0}#host{position:relative;margin:120px 0 0 140px;width:420px;height:120px;border:1px solid #ccc}
+<style>body{margin:0}#host{position:relative;margin:0 0 0 ${op.izquierda == null ? 160 : op.izquierda}px;width:420px;height:120px;border:1px solid #ccc}
 #barra{display:flex;align-items:center;height:52px;padding:0 16px}</style>
 <script src="/static/glosin.js"></script><script src="/static/dany3d.js"></script></head>
-<body><div id="host"></div><div id="barra"></div>
+<body><div style="height:${op.arriba == null ? 170 : op.arriba}px"></div><div id="host"></div><div id="barra"></div>
 <script>Glosin.montar(document.getElementById('${op.modo === 'barra' ? 'barra' : 'host'}'), { modo: '${op.modo || 'caja'}' });</script></body></html>`;
 
 async function abrir(nav, op) {
@@ -325,11 +388,16 @@ const foto = (page) => page.evaluate(() => new Promise((ok) => {
     const x = c.getContext('2d'); x.drawImage(img, 0, 0);
     const d = x.getImageData(0, 0, c.width, c.height).data;
     let n = 0, base = -1;
+    const nieve = [];
     for (let i = 3; i < d.length; i += 4) {
       if (d[i] > 0) n++;
       if (d[i] > 200) base = Math.max(base, Math.floor((i - 3) / 4 / c.width));
+      // La nieve: lo opaco y sin color de la mitad de abajo (las bolas del cuerpo).
+      const r = d[i - 3], g = d[i - 2], b = d[i - 1];
+      if (d[i] > 250 && (i - 3) / 4 / c.width > c.height * 0.55 && Math.max(r, g, b) - Math.min(r, g, b) < 30 && r + g + b > 240) nieve.push(r + g + b);
     }
-    ok({ pintado: n / (c.width * c.height), base });
+    nieve.sort((p, q) => p - q);
+    ok({ pintado: n / (c.width * c.height), base, nieve: nieve.length ? Math.round(nieve[Math.floor(nieve.length / 2)] / 3) : 0 });
   };
   img.src = url;
 }));
@@ -388,6 +456,19 @@ const ponerEstado = (page, e) => page.evaluate((x) => Glosin.estado(x), e);
         for (let i = 0; i < 14; i++) { bases[e].push((await foto(page)).base); await page.waitForTimeout(110); }
       }
       salida.bases = bases;
+      await ctx.close();
+    }
+    // A3. Sin sitio encima de la caja: con 130 de alto, la caja baja lo justo (poco
+    // espacio a la izquierda) o D.A.N.Y se sienta al lado (con espacio); siempre entero.
+    for (const [nombre, izquierda] of [['sin_sitio_baja', 100], ['sin_sitio_al_lado', 220]]) {
+      const { ctx, page } = await abrir(nav, { nombre, arriba: 20, izquierda });
+      await page.waitForTimeout(400);
+      salida[nombre] = await page.evaluate(() => {
+        const g = document.getElementById('glosin'), r = g.getBoundingClientRect();
+        return { activo: Dany3D.activo(), al_lado: g.classList.contains('gl-al-lado'),
+          margen: document.getElementById('host').style.marginTop || '0',
+          entero: r.top >= 0 && r.left >= 0, alto: Math.round(r.height) };
+      });
       await ctx.close();
     }
     // B. En la barra de arriba.
@@ -478,9 +559,21 @@ def test_en_la_caja_sale_el_muneco_3d_en_lugar_del_plano(salida):
     a = salida["caja"]["al_entrar"]
     assert a["activo"], a["motivo"]
     assert a["plano"]["visible"] is False
-    assert a["lienzo"] == {"w": 80, "h": 80, "visible": True}
+    assert a["lienzo"] == {"w": 130, "h": 130, "visible": True}
     # El muñeco ocupa buena parte del cuadro (el resto es transparente).
     assert salida["caja"]["foto"]["pintado"] > 0.15
+
+
+def test_la_nieve_se_ve_blanca(salida):
+    """Metálica salía en 156 de 255 (gris); mate sale en 200, como la imagen de Yesid."""
+    assert salida["caja"]["foto"]["nieve"] >= 185, salida["caja"]["foto"]
+
+
+def test_sin_sitio_encima_la_caja_baja_o_se_sienta_al_lado_y_queda_entero(salida):
+    baja, lado = salida["sin_sitio_baja"], salida["sin_sitio_al_lado"]
+    assert baja["activo"] and lado["activo"]
+    assert baja["al_lado"] is False and baja["margen"] == "108px" and baja["entero"], baja
+    assert lado["al_lado"] is True and lado["entero"], lado
 
 
 def test_en_la_barra_tambien_y_del_tamano_del_plano(salida):

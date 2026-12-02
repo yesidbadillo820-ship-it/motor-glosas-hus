@@ -18,8 +18,18 @@ QUÉ ES
     sola pieza, con su foto de color. Lo mismo comprueba la prueba
     `tests/test_frontend/test_dany_en_3d.py` sobre el archivo del motor.
 
+EL BRAZO QUE FALTABA (--espejar-rama, 02-12-2026)
+    El primer modelo de TRELLIS salió con un solo brazo. En la imagen de Yesid,
+    la rama izquierda pasa por encima del menú del visor y es café oscura sobre
+    fondo gris oscuro: TRELLIS la borró casi toda al quitar el fondo. Yesid:
+    «es que solo salio con un solo brazo». Con --espejar-rama se copia la rama
+    derecha al otro lado, en espejo respecto del centro del cuerpo y un poco
+    metida en él para que no se vea el corte. Yesid vio el resultado: «me gusta
+    la propuesta». La rama son los triángulos con todos sus vértices más allá de
+    X_CORTE y a la altura de los brazos (las medidas de ese modelo).
+
 CÓMO SE USA (si Yesid manda otro muñeco)
-    python -I tools/preparar_modelo_dany.py <entrada.glb> static/dany/<nombre>.glb
+    python -I tools/preparar_modelo_dany.py <entrada.glb> static/dany/<nombre>.glb [--espejar-rama]
 
     Después se cambia el nombre en `static/dany3d.js` (MODELO) y en
     `static/dany/LEEME.md`. Un nombre nuevo hace que ningún navegador se quede
@@ -136,6 +146,77 @@ def aligerar(datos: bytes, lado_maximo: int = 512, calidad: int = 88) -> bytes:
     return escribir_glb(descripcion, _rearmar(descripcion, vistas))
 
 
+# La rama derecha del modelo del 02-12 (medidas del archivo de TRELLIS, sin escalar): sale
+# del cuerpo en x = 0,15 y sube hasta x = 0,42, entre y = -0,04 y 0,28.
+X_CORTE = 0.155
+Y_BRAZOS = (-0.04, 0.28)
+HUNDIR = 0.02
+
+
+def espejar_rama(datos: bytes, x_corte: float = X_CORTE, hundir: float = HUNDIR) -> bytes:
+    """Le pone a la pieza la rama que le falta: copia en espejo la de la derecha (ver arriba)."""
+    d, binario = leer_glb(datos)
+    if revisar(datos):
+        raise ValueError("el modelo no es el de una sola pieza que esta herramienta sabe leer")
+    prim = d["meshes"][0]["primitives"][0]
+    acc = d["accessors"]
+
+    def leer(i: int) -> list:
+        a = acc[i]
+        v = d["bufferViews"][a["bufferView"]]
+        n = a["count"] * _COMPONENTES[a["type"]]
+        desde = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        return list(struct.unpack_from(f"<{n}{_FORMATO[a['componentType']]}", binario, desde))
+
+    pos = leer(prim["attributes"]["POSITION"])
+    uv = leer(prim["attributes"]["TEXCOORD_0"])
+    tri = leer(prim["indices"])
+    n_vert = len(pos) // 3
+    xs, ys = pos[0::3], pos[1::3]
+    # El centro del cuerpo: el mismo con el que el motor lo para (el 30 % de abajo).
+    ymin = min(ys)
+    alto = max(ys) - ymin
+    abajo = [x for x, y in zip(xs, ys) if y < ymin + alto * 0.3]
+    cx = (min(abajo) + max(abajo)) / 2
+    en_rama = [xs[k] > x_corte and Y_BRAZOS[0] < ys[k] < Y_BRAZOS[1] for k in range(n_vert)]
+    rama = [
+        tri[i : i + 3] for i in range(0, len(tri), 3) if all(en_rama[k] for k in tri[i : i + 3])
+    ]
+    if not rama:
+        raise ValueError("no se encontró la rama de la derecha")
+    usados = sorted({k for t in rama for k in t})
+    nuevo = {k: n_vert + j for j, k in enumerate(usados)}
+    for k in usados:
+        pos += [2 * cx - xs[k] + hundir, ys[k], pos[3 * k + 2]]
+        uv += uv[2 * k : 2 * k + 2]
+    for a, b, c in rama:  # el espejo voltea las caras: se invierte el orden
+        tri += [nuevo[c], nuevo[b], nuevo[a]]
+    n_total = len(pos) // 3
+    corto = n_total < 65535
+    fmt_tri = "H" if corto else "I"
+    vistas = _vistas(d, binario)
+    i_tri = acc[prim["indices"]]["bufferView"]
+    i_pos = acc[prim["attributes"]["POSITION"]]["bufferView"]
+    i_uv = acc[prim["attributes"]["TEXCOORD_0"]]["bufferView"]
+    vistas[i_tri] = struct.pack(f"<{len(tri)}{fmt_tri}", *tri)
+    vistas[i_pos] = struct.pack(f"<{len(pos)}f", *pos)
+    vistas[i_uv] = struct.pack(f"<{len(uv)}f", *uv)
+    a_tri = acc[prim["indices"]]
+    a_tri.update(count=len(tri), componentType=5123 if corto else 5125, max=[n_total - 1], min=[0])
+    a_tri.pop("byteOffset", None)
+    a_pos = acc[prim["attributes"]["POSITION"]]
+    a_pos.update(
+        count=n_total,
+        max=[max(pos[i::3]) for i in range(3)],
+        min=[min(pos[i::3]) for i in range(3)],
+    )
+    a_pos.pop("byteOffset", None)
+    a_uv = acc[prim["attributes"]["TEXCOORD_0"]]
+    a_uv["count"] = n_total
+    a_uv.pop("byteOffset", None)
+    return escribir_glb(d, _rearmar(d, vistas))
+
+
 def revisar(datos: bytes) -> list[str]:
     """Lo que el lector del motor (static/dany3d.js) no sabría leer. Vacía = sirve."""
     try:
@@ -217,12 +298,16 @@ def revisar(datos: bytes) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    espejo = "--espejar-rama" in argv
+    argv = [a for a in argv if a != "--espejar-rama"]
     if len(argv) != 3:
         print(__doc__)
         return 2
     entrada, salida = Path(argv[1]), Path(argv[2])
     datos = entrada.read_bytes()
     nuevo = aligerar(datos)
+    if espejo:
+        nuevo = espejar_rama(nuevo)
     problemas = revisar(nuevo)
     if problemas:
         print("El modelo no sirve para el motor:")
