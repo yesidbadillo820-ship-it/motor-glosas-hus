@@ -156,12 +156,34 @@ a los filtros.
 
 La verificación de lo fusionado en el #1382 salió VERDE: 36.190 pruebas.
 
+**Séptima captura (12:28 p. m.):** ya tenía la versión del #1383. Las etiquetas
+de la venta posible salen junto a la última vela y se leen enteras: el tablero
+de resultados ya no las tapa. Las cuentas cuadran:
+
+- el stop (3.642,86) y los objetivos (3.639,06, 3.637,16 y 3.635,27) van a
+  1,90 USD uno de otro;
+- el lote: 1 % de 7.102,93 entre 1,90 da 37 onzas, 0,37 lote;
+- 6 h 32 min para la Noche, y el factor 1,19, el de 12:00 a 12:30;
+- el tablero ya suma «fuera del horario» a los filtros.
+
+Lo que el mapa dijo a las 12:00 se cumplió. Hacia las 12:02 una vela cerró en
+unos 3.641,5, debajo de 3.641,73, y el Supertrend se volvió rojo. La estrategia
+no vendió: quedó la cruz gris encima de esa vela, y siguió con 51 operaciones.
+Hacia las 12:26 el Supertrend volvió a verde, también sin entrar (otra cruz
+gris). Las dos vueltas fueron después de las 12:00, fuera del horario de la
+estrategia.
+
+El máximo de ayer quedó fuera de la pantalla, así que la etiqueta de los
+niveles del día todavía no se ha visto en su sitio nuevo.
+
+La verificación del #1383 salió VERDE: 36.191 pruebas.
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión con las etiquetas junto a la última vela y
-  confirme que los tableros ya no las tapan.
 - Pasar el mouse por la cruz gris de las 11:56 para saber qué filtro frenó esa
   compra.
+- Ver en una captura una etiqueta de los niveles del día (por ejemplo, el
+  máximo de ayer) junto a la última vela.
 
 #### LO QUE SIGUE
 
@@ -189,7 +211,7 @@ La verificación de lo fusionado en el #1382 salió VERDE: 36.190 pruebas.
     nueva: `test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla`;
   - las etiquetas van junto a la última vela (`ETQ_VELAS = 3`, `xEtq`), también
     las de los niveles del día; las líneas siguen hasta `largoMapa` (PR
-    siguiente al #1382). Prueba nueva:
+    #1383). Prueba nueva:
     `test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros`.
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
