@@ -1069,3 +1069,83 @@ class TestLoQueRechazoDgh02_12:
         para_verificar = bot.lineas_para_verificar(reclamos, servicios)
         assert cd.verificar_reglas(revision, para_verificar) == []
         assert cd.avisos_de_valor(revision, para_verificar) == []
+
+
+# ─── El tope de cada variante (Yesid, 02-12-2026: «arregla lo del catéter
+# FMQ0112 en el bot») ───────────────────────────────────────────────────────
+
+_CATETERES = [
+    (F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 2, 11600),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+]
+_NO_PERTINENTE = ["6062 >> Los cargos por materiales >>", "Se objeta insumo no pertinente."]
+
+
+def _cateter(cantidad: int, valor: int):
+    return ("IC2920", ["Cateter insyte 18,20,22 unidad"], cantidad, valor, 0, valor, _NO_PERTINENTE)
+
+
+class TestElTopeDeCadaVariante:
+    def test_el_segundo_cateter_no_pasa_lo_cobrado_del_fmq0112(self, tmp_path):
+        """HUS0000554611 (lote del 26-11): los dos catéteres de $11.600 iban al
+        FMQ0112, que se cobró una sola vez ($11.600). DGH lo rechaza por tope.
+        El segundo va a otro calibre del mismo precio que tenga cupo, y entre
+        ésos, al que ya usan los demás catéteres del lote."""
+        renglones = [_cateter(1, 5800)] * 5 + [_cateter(2, 11600), _cateter(1, 4361),
+                                               _cateter(2, 11600)]  # fmt: skip
+        reclamos, _, filas, trazas = _armar(tmp_path, renglones, _CATETERES)
+        codigos = [f["SLNSERPRO"] for f in filas]
+        assert codigos[5] == "FMQ0112"
+        assert codigos[7] == "FMQ0114", "el FMQ0112 ya no tiene cupo"
+        assert "no tenía cupo" in trazas[7]["motivos"]
+        servicios = _dgh(_CATETERES)
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        assert cd.avisos_de_valor(revision, bot.lineas_para_verificar(reclamos, servicios)) == []
+
+    def test_sin_otra_variante_con_cupo_se_queda_y_lo_avisa_el_lote(self, tmp_path):
+        """Si ningún otro calibre del mismo precio tiene cupo, no se inventa:
+        se queda el que cruzó, y el aviso del lote dice que pasa el tope."""
+        lineas = [(F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600)]
+        renglones = [_cateter(2, 11600), _cateter(2, 11600)]
+        reclamos, _, filas, _ = _armar(tmp_path, renglones, lineas)
+        assert [f["SLNSERPRO"] for f in filas] == ["FMQ0112", "FMQ0112"]
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        servicios = _dgh(lineas)
+        assert cd.avisos_de_valor(revision, bot.lineas_para_verificar(reclamos, servicios))
+
+    def test_otro_producto_del_mismo_precio_no_es_variante(self, tmp_path):
+        """La JERINGA vale lo mismo por unidad que el catéter ($5.800), pero no
+        comparte el nombre: no es otro calibre. Solo cuenta la variante que
+        comparte el nombre y vale lo mismo por unidad."""
+        lineas = [
+            (F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600),
+            (F, "FMQ0177", "JERINGA DESECHABLES 5ML", 2, 11600),
+        ]
+        renglones = [_cateter(2, 11600), _cateter(2, 11600)]
+        _, _, filas, _ = _armar(tmp_path, renglones, lineas)
+        assert filas[1]["SLNSERPRO"] != "FMQ0177"
+
+
+class TestElAvisoDelSoat:
+    def test_ya_no_dice_que_es_el_primer_cargue(self, tmp_path):
+        """Yesid, 02-12-2026: «arregla el aviso de primer cargue de MUNDIAL».
+        DGH aceptó el SOAT en 96 renglones del cargue del 26-11 (ERRORES_1.xlsx):
+        el aviso lo dice, y dice que el verificador los marca en ROJO."""
+        reclamos, objeciones, _, _ = _armar(tmp_path, [_TAC])
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
+        soat = [a for a in avisos if "código SOAT que nombra MUNDIAL" in a]
+        assert len(soat) == 1
+        assert "primer cargue de MUNDIAL: si DGH" not in soat[0]
+        assert "DGH lo aceptó así" in soat[0]
+        assert "ROJO" in soat[0]

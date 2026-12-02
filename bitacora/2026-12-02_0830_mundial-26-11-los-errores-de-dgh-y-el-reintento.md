@@ -57,6 +57,21 @@ se arma otra vez el archivo completo (DGH-01).
   Con los tres lotes reales de MUNDIAL, el 11-11 y el 19-11 salen iguales, y
   en el 26-11 cambian solo esas 4 celdas, a lo mismo que se puso a mano en el
   reintento.
+- **El tope de cada variante, arreglado** (Yesid, 02-12-2026: «arregla lo del
+  catéter FMQ0112 en el bot»). El bot le daba el catéter FMQ0112 a dos
+  renglones de la HUS0000554611, y eso pasaba lo cobrado ($23.200 contra
+  $11.600).
+  - Ahora, si la variante que cruzó ya no tiene cupo, pasa a otra del mismo
+    nombre y precio que sí tenga, primero la que ya usa el lote, y el renglón
+    va a REVISAR.
+  - Con los tres lotes reales, solo cambia la fila 122 del 26-11, al FMQ0114,
+    que es lo que DGH aceptó. El aviso de tope del lote ya no sale.
+- **El aviso del SOAT, al día** (Yesid, 02-12-2026: «arregla el aviso de
+  primer cargue de MUNDIAL»). Ya no dice que es el primer cargue ni que se
+  corra otra vez si DGH lo rechaza. Ahora dice que DGH aceptó el SOAT en el
+  cargue del 26-11 (96 renglones), y que el verificador de OBJECIONES marca
+  esos renglones en ROJO porque el export trae el CUPS, y que eso es lo
+  normal.
 
 #### PENDIENTE
 
@@ -64,11 +79,6 @@ se arma otra vez el archivo completo (DGH-01).
   una cuenta de MUNDIAL. Si DGH dice que la 584292 no lo tiene asociado, esos
   25 renglones se pasan a la habitación 38134, que DGH ya aceptó en esa factura
   y tiene $1.507.600 libres.
-- El bot todavía le da el catéter FMQ0112 a dos renglones de la HUS0000554611,
-  y eso pasa lo cobrado ($23.200 contra $11.600). En la entrega se corrigió a
-  mano (fila 122). Hay que enseñarle a respetar el tope al escoger la variante.
-- El aviso del bot «Es el primer cargue de MUNDIAL» sobre el SOAT quedó viejo:
-  DGH ya lo aceptó (P-124).
 - El bot sigue poniendo MED en las facturas «MED» (P-124). No se le enseña a
   homologarlas con otras facturas: el cargue mostró que la variante no se
   adivina.
@@ -92,7 +102,17 @@ se arma otra vez el archivo completo (DGH-01).
     no la cuenta como SOAT;
   - `lineas_para_verificar` y `topes_del_lote` no miden la glucometría como un
     SOAT: su tope es el del export.
+  - `_variante_con_cupo` y el registro de lo objetado por código en
+    `construir_filas`: lo objetado a un medicamento o insumo no pasa lo que se
+    cobró por él (DGH-09).
+  - `avisos_del_lote`: el aviso del SOAT dice que DGH lo aceptó y que el
+    verificador los marca en ROJO por el CUPS del export.
 - `tests/test_tools/test_organizar_objeciones_mundial.py`:
   `TestLoQueRechazoDgh02_12`: una prueba por defecto, otra que confirma que
   la glucosa de laboratorio sigue con el SOAT, y otra del tope de la
   glucometría. Con el código de antes fallan las 4 primeras.
+  `TestElTopeDeCadaVariante`, 3 pruebas: el segundo catéter (con el código de
+  antes falla), la que no tiene otra variante con cupo, y otro producto del
+  mismo precio que no es variante.
+  `TestElAvisoDelSoat`: el aviso ya no dice que es el primer cargue (con el
+  código de antes falla).

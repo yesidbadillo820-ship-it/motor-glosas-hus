@@ -10437,6 +10437,15 @@ aquí y pasa a su frente.
 
         Con los tres lotes reales, el 11-11 y el 19-11 salen iguales, y en el
         26-11 cambian solo esas 4 celdas.
+      - El mismo día pidió «arregla lo del catéter FMQ0112 en el bot». En la
+        HUS0000554611 el bot daba el FMQ0112 a los dos catéteres de $11.600, y
+        ese catéter se cobró una sola vez, por $11.600 (DGH-09). *Lo propuso
+        Claude como forma de cumplir DGH-09:* si la variante que cruzó ya no
+        tiene cupo, el bot pasa a otra del mismo nombre y precio que sí tenga.
+        Entre ellas escoge primero la que ya usan otros renglones del lote, y
+        el renglón va a REVISAR. Si ninguna tiene cupo, no inventa: lo dice el
+        aviso del lote. En el 26-11 eso cambia solo la fila 122, al FMQ0114, que
+        es lo que DGH aceptó.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·

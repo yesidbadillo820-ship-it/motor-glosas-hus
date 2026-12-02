@@ -737,6 +737,13 @@ def objeciones_de(reclamos: list[dict]) -> list[dict]:
 
 MOTIVO_SOAT = "va con el código SOAT que nombra MUNDIAL (P-80)"
 MOTIVO_CIRUGIA = "parte de la cirugía {soat}: va con el código de la cirugía (P-80)"
+MOTIVO_SIN_CUPO = (
+    "el {codigo} ya no tenía cupo (lo que se cobró por él ya está objetado): va con "
+    "{otro}, la variante del mismo nombre y precio"
+)
+AVISO_OTRA_VARIANTE = (
+    "va con otra variante del mismo producto, porque la que cruzó ya no tenía cupo: confirmar"
+)
 MOTIVO_GLUCOMETRIA = (
     "la glucometría va con su CUPS 903883: no tiene código SOAT (se cobra por el "
     "Art. 87), y así la aceptó DGH el 02-12-2026"
@@ -835,6 +842,56 @@ def es_suministro(linea: LineaDgh) -> bool:
 def _es_glucometria(linea: LineaDgh) -> bool:
     """La glucometría del DGH (903883H, CUPS 903883): va con su CUPS."""
     return GLUCOMETRIA in linea.codigos and not es_suministro(linea)
+
+
+def _variante_con_cupo(
+    o: dict,
+    elegida: LineaDgh,
+    lineas: list[LineaDgh],
+    objetado: dict[tuple[str, str], int],
+) -> LineaDgh | None:
+    """Otra variante del mismo producto, si la que cruzó ya no tiene cupo.
+
+    DGH rechaza el archivo si lo objetado a un código pasa lo que se cobró por
+    él (DGH-09). En la HUS0000554611 (lote del 26-11) dos catéteres de $11.600
+    iban al FMQ0112, que se cobró una sola vez, por $11.600. Yesid, 02-12-2026:
+    «arregla lo del catéter FMQ0112 en el bot».
+
+    Variante es otro código de la factura que comparte el nombre con el que
+    cruzó y vale lo mismo por unidad: el CATETER INTRAVENOSO 18, 20 o 22, a
+    $5.800. Entre las que tienen cupo, primero la que tiene una línea igual al
+    renglón (valor y cantidad), después la que ya usan otros renglones del lote,
+    y después la de más cupo. `None` si la que cruzó alcanza, o si ninguna otra
+    tiene cupo: no se inventa, y el aviso del lote dice que pasa el tope.
+    """
+    cxc = o["cxc"]
+
+    def cupo(codigo: str) -> float:
+        cobrado = sum(x.valor for x in lineas if x.codigo == codigo)
+        return cobrado - objetado.get((cxc, codigo), 0)
+
+    if cupo(elegida.codigo) >= o["valor"]:
+        return None
+    nombre = palabras_del_nombre(elegida.descripcion)
+    candidatas = [
+        x
+        for x in lineas
+        if x.codigo != elegida.codigo
+        and es_suministro(x)
+        and abs(x.unitario - elegida.unitario) < 1
+        and nombre & palabras_del_nombre(x.descripcion)
+        and cupo(x.codigo) >= o["valor"]
+    ]
+    if not candidatas:
+        return None
+    return max(
+        candidatas,
+        key=lambda x: (
+            abs(x.valor - o["reclamado"]) < 1 and x.cantidad == o["cantidad"],
+            objetado.get((cxc, x.codigo), 0) > 0,
+            cupo(x.codigo),
+        ),
+    )
 
 
 def _para_cruzar(texto: str) -> str:
@@ -999,6 +1056,8 @@ def construir_filas(
     filas: list[dict] = []
     por_el_valor = 0
     sin_codigo_aca: dict[str, int] = defaultdict(int)
+    # Lo objetado a cada código hasta ahora, para no pasar lo cobrado (DGH-09).
+    objetado: dict[tuple[str, str], int] = defaultdict(int)
     for o in objeciones:
         consec.setdefault(o["cxc"], len(consec) + 1)
         lineas = servicios_dgh.get(o["cxc"], [])
@@ -1062,6 +1121,14 @@ def construir_filas(
                 cruce.linea = elegido
                 slnserpro, confianza = elegido.codigo, "BAJA"
                 aviso = AVISO_COMPLETADO.format(porque=por_que)
+            if cruce.linea is not None and es_suministro(cruce.linea):
+                otra = _variante_con_cupo(o, cruce.linea, lineas, objetado)
+                if otra is not None:
+                    cambio = MOTIVO_SIN_CUPO.format(codigo=cruce.linea.codigo, otro=otra.codigo)
+                    motivo = "; ".join(m for m in (motivo, cambio) if m)
+                    aviso = "; ".join(a for a in (aviso, AVISO_OTRA_VARIANTE) if a)
+                    otra.usos += 1
+                    cruce.linea, slnserpro = otra, otra.codigo
             if cruce.linea is not None and _es_glucometria(cruce.linea):
                 slnserpro = GLUCOMETRIA
                 motivo = "; ".join(m for m in (motivo, MOTIVO_GLUCOMETRIA) if m)
@@ -1109,6 +1176,7 @@ def construir_filas(
             if o["codigo_mundial"] in CODIGOS_GENERICOS
             else o["descripcion"] or o["nombre"]
         )
+        objetado[(o["cxc"], str(slnserpro))] += int(o["valor"] or 0)
         filas.append(
             {
                 "CDCONSEC": str(consec[o["cxc"]]),
@@ -1252,9 +1320,9 @@ def avisos_del_lote(
     if con_soat:
         avisos.append(
             f"{len(con_soat)} renglón(es), por {a_texto(sum(o['valor'] for o in con_soat))}, van "
-            "con el código SOAT que nombra MUNDIAL, como en AXA (P-80). Es el primer cargue de "
-            "MUNDIAL: si DGH dice «la cuenta por cobrar no tiene asociado el servicio», se corre "
-            "otra vez con ese archivo de errores (P-124)."
+            "con el código SOAT que nombra MUNDIAL, como en AXA (P-80). DGH lo aceptó así en el "
+            "primer cargue de MUNDIAL (lote del 26-11, 02-12-2026: 96 renglones). El verificador "
+            "de OBJECIONES los marca en ROJO porque el export trae el CUPS: es lo normal."
         )
     dudosas = sorted({o["causal"] for o in objeciones if o["causal"] in CAUSALES_DUDOSAS})
     if dudosas:
