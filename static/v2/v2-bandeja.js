@@ -1114,6 +1114,8 @@
       '<span class="v2-tenue">Glosa #' + f.id + (c.etapa ? ' · ' + esc(c.etapa.toLowerCase()) : '') + (c.estado ? ' · ' + esc(c.estado.toLowerCase()) : '') + '</span></div></div>' +
       '<div class="fx-vence">' + plazo(c.dias) + (c.fecha_vencimiento ? '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>' : '') + '</div></header>' +
       // Banda del veredicto
+      // F1 (02-12-2026): los cinco plazos de la factura. Vacío si el reloj está apagado.
+      '<div id="fx-reloj"></div>' +
       '<section class="fx-banda fx-banda-' + verd.tono + '" aria-label="Lo que dice el motor del escrito">' +
       '<div class="fx-banda-cab">' + icono(verd.ico) + '<h2>' + esc(verd.texto) + '</h2>' +
       (ver.confianza !== null && ver.confianza !== undefined
@@ -1260,6 +1262,7 @@
     if (botonEnv) botonEnv.onclick = function () { buscarEnviadas(caja, f); };
     pintarCitasQueFaltan(caja, f);
     cargarSoportes(caja, f);
+    cargarReloj(caja, f);
   }
 
   function buscarPaciente(caja, f) {
@@ -2919,6 +2922,59 @@
     return d && d.sin_servidor
       ? '<div class="v2-estado v2-estado-aviso" role="status">' + esc(d.sin_servidor) + '</div>'
       : '';
+  }
+
+  // ── El reloj de los cinco hitos (F1 del plan único, 02-12-2026, PU-30) ──
+  // Radicar, formular, responder, decidir y pagar, con el estado único: el plazo
+  // del HUS más urgente que siga abierto. Los de la entidad se ven, pero no
+  // prenden la alarma (PU-30.3), así que su chapa va siempre en gris. Con la
+  // bandera RELOJ_CINCO_HITOS apagada la ruta dice «encendido: false» y aquí no
+  // se pinta nada (PU-30.5). Los colores son los del plazo de siempre.
+  var ESTADO_DEL_HITO = {
+    corriendo: 'Corriendo',
+    vencido: 'Vencido',
+    a_tiempo: 'A tiempo',
+    tarde: 'Tarde',
+    sin_dato: 'Sin dato',
+    no_aplica: 'No aplica',
+    cerrado_sin_fecha: 'Cerrado sin fecha',
+    sin_fecha_de_pago: 'Sin fecha de pago'
+  };
+
+  function chapaDelHito(h) {
+    if (h.de_quien === 'HUS' && (h.estado === 'corriendo' || h.estado === 'vencido')) return plazo(h.dias_restantes);
+    var tono = h.de_quien === 'HUS' && h.estado === 'tarde' ? 'ambar' : h.estado === 'a_tiempo' ? 'azul' : 'gris';
+    return '<span class="v2-plazo v2-plazo-' + tono + '">' + esc(ESTADO_DEL_HITO[h.estado] || h.estado) + '</span>';
+  }
+
+  function pintarReloj(r) {
+    var manda = null;
+    (r.hitos || []).forEach(function (h) { if (h.clave === r.manda) manda = h; });
+    var cabeza = manda
+      ? plazo(manda.dias_restantes) + ' <b>' + esc(r.texto) + '</b>'
+      : '<span class="v2-plazo v2-plazo-gris">Al día</span> <span class="v2-tenue">' + esc(r.texto) + '</span>';
+    var filas = (r.hitos || []).map(function (h) {
+      return '<li class="fx-hito">' + chapaDelHito(h) + '<div><b>' + h.numero + '. ' + esc(h.nombre) + '</b>' +
+        '<span class="v2-tenue"> · ' + (h.de_quien === 'HUS' ? 'el HUS' : 'la entidad') + ' · ' + h.dias_habiles +
+        ' días hábiles desde ' + esc(h.desde) + ' · ' + esc(h.fuente) + '</span>' +
+        '<p>' + esc(h.texto) + '</p></div></li>';
+    }).join('');
+    return '<section class="fx-sec fx-reloj" aria-label="Los cinco plazos de la factura">' +
+      '<h3>Los cinco plazos de la factura' + (r.glosas > 1 ? ' (' + r.glosas + ' glosas)' : '') + '</h3>' +
+      '<p class="fx-reloj-manda">' + cabeza + '</p><ol class="fx-hitos">' + filas + '</ol></section>';
+  }
+
+  function cargarReloj(caja, f) {
+    var sitio = caja.querySelector('#fx-reloj');
+    if (!sitio) return;
+    api('/bandeja-glosas/' + f.id + '/reloj')
+      .then(function (r) {
+        sitio.innerHTML = r && r.encendido ? pintarReloj(r) : '';
+      })
+      .catch(function (e) {
+        sitio.innerHTML = '<section class="fx-sec fx-reloj"><h3>Los cinco plazos de la factura</h3>' +
+          '<p class="v2-tenue">No se pudo leer el reloj de la factura: ' + esc((e && e.message) || 'sin respuesta del motor') + '.</p></section>';
+      });
   }
 
   function cargarSoportes(caja, f) {
