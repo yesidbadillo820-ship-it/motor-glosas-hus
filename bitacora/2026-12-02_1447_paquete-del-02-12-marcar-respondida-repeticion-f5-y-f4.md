@@ -92,18 +92,9 @@ que cada mes sume su total. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
   - el contrato del Dispensario en la malla.
 
 #### LO QUE SIGUE
-- **F6 · quality gate encendido, con red.** Va una semana solo en el PC con la bandera,
-  midiendo el costo (PU-10). Primero se prepara el encendido y la medición.
-  - Lo primero que hay que arreglar (lo vio Claude el 02-12, leyendo el código): el plan
-    pide que, «si el refinamiento falla, sale NO LISTO con el motivo». Hoy, cuando el
-    quality gate agota sus tres intentos (ESCALAR_HUMANO), el «mejor intento» sale como
-    un escrito normal. El estado queda en `_qg_estado_actual`
-    (`app/services/glosa_service.py`), pero nadie lo lee. En varios códigos solo sale
-    una nota de revisión (`multi_codigo.py`). Va como dato en los bloqueos del veredicto,
-    no como una red más.
-  - La bandera se enciende como la de F1: una línea al final del `.env`, sin leer el
-    resto. Antes de dar la reversa hay que comprobar cómo lee el motor un renglón
-    repetido.
+- **F6 · quality gate encendido, con red:** se preparó el mismo día y va en este mismo
+  PR (PU-33). Lo que se hizo y lo que falta (la semana en el PC y P-295) está en
+  `bitacora/2026-12-02_1520_f6-el-quality-gate-encendido-con-red.md`.
 - **F7 · datos cifrados.** Se prepara y se documenta, sin ejecutar, hasta que acompañe
   Sistemas (PU-09).
 - Después siguen F8 (el mapa de uso de las rutas), F9 (el gate rápido) y F10 (el aging

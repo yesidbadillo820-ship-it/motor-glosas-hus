@@ -68,6 +68,9 @@ como pide el plan:
   Se agregaron los dos casos.
 - La guardia de los errores mudos atrapó una grabación con la fecha ilegible que se
   saltaba sin decirlo. Ahora se cuenta y se dice en pantalla.
+- La guardia del lector único de pesos tomó por lector de pesos la función que da
+  formato a los números de la medición en pantalla. No lee pesos de ningún archivo:
+  quedó en su lista de funciones que solo dan formato, con el motivo.
 - Las 283 pruebas vecinas siguen pasando: el gate, sus conexiones, varios códigos, el
   papel, la grabadora y la repetición.
 - La batería completa: se anota en el PR.
