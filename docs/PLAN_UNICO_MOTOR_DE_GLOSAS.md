@@ -439,12 +439,15 @@ de que decida nada por su cuenta.
 
 ---
 
-## Las respuestas a P-283 y a P-284 a P-287 (01-12-2026)
+## Las respuestas a P-283 y a las cuatro preguntas de la revisión (01-12-2026)
 
 Yesid, el mismo día: «Confirmado, y gracias por el aviso: la Consulta E estaba mal escrita
 en el plan. Las cuatro preguntas quedan contestadas abajo, y con eso puede reescribir,
 probar y congelar.» Lo que decidió está en el registro, de PU-23 a PU-29. Aquí van las
 consultas que escribió, tal cual.
+
+Mientras esperaban, las cuatro preguntas se llamaron P-284 a P-287. P-284 y P-285 son hoy
+pendientes del plan de normativa (nota de numeración en PU-23).
 
 **La consulta E corregida.**
 

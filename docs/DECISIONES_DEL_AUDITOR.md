@@ -9389,8 +9389,12 @@ mensaje de Yesid del 01-12-2026.
   - *Lo propuso Claude:*
     - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
       deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
-    - no se congela hasta que Yesid conteste P-284 a P-287: congelada, no se vuelve a
-      correr, y una cifra mal contada se quedaría sin su «antes».
+    - no se congela hasta que Yesid conteste las cuatro preguntas que salieron al comparar
+      el plan con el motor de hoy (hoy PU-23 a PU-26): congelada, no se vuelve a correr, y
+      una cifra mal contada se quedaría sin su «antes». Las contestó el mismo 01-12, así
+      que la congelación ya no espera ninguna pregunta. Mientras esperaban se llamaron
+      P-284 a P-287; P-284 y P-285 son hoy pendientes del plan de normativa y no frenan F0
+      (nota de numeración en PU-23).
   - Las siete cifras son las del plan (PU-12); las cinco consultas, las de la Parte V
     (PU-17); los tres cuadres, los de PU-20.
   - *Ya no se hace (01-12-2026):* contar con las cuentas del informe de «Gestión» (lo
@@ -9453,9 +9457,11 @@ mensaje de Yesid del 01-12-2026.
   → *El mismo día Yesid corrigió «A a D más la de casos»: son cinco consultas, A, B, C, D
   y E; no hay consulta de casos (PU-19). Las consultas, literales, están en PU-17.*
   - *Nota de numeración:* mientras esperaban, las cinco preguntas y esta se llamaron de
-    P-277 a P-282. Ese mismo día otro chat tomó P-277 y P-278 para el plan de normativa
-    (MG-36): esos dos números son de allá. La bitácora del plan único
-    (`bitacora/2026-12-01_1459_…`) todavía los nombra con los números viejos.
+    P-277 a P-282. Ese mismo día el chat del plan de normativa (MG-36) anotó también
+    P-277 y P-278, y al ver el choque pasó sus dos pendientes a P-284 y P-285. Por eso hoy
+    ninguna entrada se llama P-277 a P-282. La bitácora del plan único
+    (`bitacora/2026-12-01_1459_…`) nombra estas seis con los números viejos. El segundo
+    choque, el de P-284 y P-285, está en la nota de PU-23.
 - **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
   siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
   al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
@@ -9590,6 +9596,13 @@ mensaje de Yesid del 01-12-2026.
   - *Cómo quedó:* las dos funciones existen hoy. `tools/linea_base_glosas.py` escribe
     `informe_gestion.cuentan()` en SQL de SQLite y la pone en cada consulta. En la E, la
     condición va sobre la glosa de cada corrida.
+  - *Nota de numeración:* PU-23 a PU-26 se llamaron P-284 a P-287 mientras esperaban, en
+    la rama del #1368 (commit a566170b, 01-12, 4:17 p. m.). En otra rama, cinco minutos
+    antes, el chat del plan de normativa había pasado sus dos pendientes a P-284 y P-285
+    (commit cbe3537a), y ninguno de los dos chats lo podía ver. Las dos ramas se
+    fusionaron esa tarde. P-284 y P-285 son de allá (sección 7): aquí, «antes P-284» y
+    «antes P-285» son solo el nombre viejo. La bitácora
+    `bitacora/2026-12-01_1613_…` nombra las cuatro con los números viejos.
 - **PU-24 · La hora se cuenta como Gestión (antes P-285).** «Aquí el plan estaba mal, y
   su observación es la correcta. La regla del motor (informe_gestion._dia_de_llegada) es:
   la fecha de recepción es un día de calendario y se lee tal cual; el momento de carga se
