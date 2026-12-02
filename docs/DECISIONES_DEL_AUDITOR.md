@@ -339,6 +339,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
     «respuestas en español» y «en puto español». → *Sin preguntar:* también va en
     español todo lo que se ve mientras se trabaja: lo que Claude va pensando y la
     descripción de cada paso. *(02-12-2026 · chat de D.A.N.Y en 3D)*
+  - *El mismo día*, con los pasos de una página que está en inglés: «en español y ya
+    deja de darme cosas en ingles». → *Sin preguntar:* los botones y avisos de páginas
+    en inglés se dicen en español, con su sitio y su color, y se le indica cómo traducir
+    la página con Chrome. El texto en inglés va solo si no hay otra forma de ubicarlo.
 - **G-17 · Todo es para ya: soluciones, no problemas.** «todos mis trabajos son
   para ya mismo, no para mañana»; «soluciones, no problemas». Una corrida que va
   bien se deja terminar: no se le pide probar otro bot en plena urgencia. → *Sin
