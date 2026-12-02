@@ -10014,6 +10014,36 @@ mensaje de Yesid del 01-12-2026.
       recepción (TEXTO_SUELTO), y todas tienen escrito. Las que más: Dispensario, 638;
       FAMISANAR, 212.
 
+- **PU-33 · Un solo PR con todo lo pendiente, sin parar entre frentes.** «sigue con todo
+  lo pendiente no pares nome hagas mil PR por cada cosa ojala empaqueta todo en uno sale y
+  listo» *(02-12-2026 · Yesid, después de fusionar el #1387 a la 1:16 p. m.)*
+  - **Cambia dos reglas del plan:**
+    - «Un PR por frente» (PU-02, plan §2): ahora va un solo PR, con todos los frentes y
+      arreglos de la tanda, cada uno con su parte en la descripción, su bitácora y sus
+      pruebas;
+    - esperar el despliegue entre frente y frente (PU-16): no se para. El despliegue y la
+      confirmación de que el motor abre se hacen una vez, con el PR del paquete.
+  - **Sigue igual:** la batería local en VERDE antes del PR (ahora una sola, sobre todo el
+    paquete), el PR en borrador, la rama `opencode/<tema>`, nada directo a
+    `motor-glosas`, y las preguntas nuevas a Yesid antes de decidirlas (PU-14).
+  - El primer paquete es la rama `opencode/paquete-del-02-12`.
+
+- **PU-34 · El área que corrige cada causa de glosa (F4): la de la propuesta.** «sí a las
+  áreas, sigue con F6» *(02-12-2026 · Yesid, al leer la propuesta de P-294)*. Cada familia
+  de causa va a esta área:
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  `app/data/area_por_causal.json` queda con «confirmada»: true, y el informe de causa raíz
+  ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
+  línea en «por_codigo», que manda sobre la de su familia.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -14497,6 +14527,46 @@ Claude; nada está aprobado.
     *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
     uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
     4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+- **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
+  (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
+  corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
+  registro dicen cuál es la de cada causa. *Lo propone Claude*, por la familia del código
+  (`app/data/area_por_causal.json`; guía `docs/CAUSA_RAIZ_GLOSAS.md`):
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  Las preguntas: ¿son esas las áreas? ¿Alguna causa va a un área distinta de la de su
+  familia? La tabla admite un área por código, que manda sobre la de su familia.
+
+  *Mientras tanto:* el informe sale con estas áreas, y cada corrida dice «Las áreas son
+  una propuesta de Claude: falta que Yesid las confirme (P-294)». *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+  → *Resuelta el 02-12-2026: PU-34. Yesid: «sí a las áreas».*
+- **P-295 · Con qué números se deja fija la bandera del quality gate (F6).** PU-10 dice
+  que «se miran los números antes de dejarlo fijo», pero no dice cuáles deciden.
+  `tools\MEDIR_QUALITY_GATE.cmd` pone la semana con la bandera al lado de la de antes:
+  - los análisis NO LISTO, y cuántos los frenó el gate;
+  - las llamadas a la IA y los dólares por análisis;
+  - los segundos por análisis;
+  - las corridas del gate y lo que más falla.
+
+  Guía: `docs/QUALITY_GATE_F6.md`.
+
+  *Lo propone Claude*, sin cifras inventadas:
+  - la bandera se queda si los NO LISTO que puso el gate, revisados a mano, tenían razón
+    (ninguno era un escrito bueno frenado sin motivo), y si el costo por análisis queda
+    dentro de lo que Yesid quiera pagar (la medición da la cifra; el tope lo pone él);
+  - se apaga y se anota si frena escritos buenos o si algo se pone rojo sin motivo
+    (PU-10).
+
+  *Mientras tanto:* Yesid enciende la bandera cuando quiera empezar la semana, y al
+  cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

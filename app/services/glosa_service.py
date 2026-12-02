@@ -20050,6 +20050,7 @@ class GlosaService:
                                 # Anthropic al primer intento del QG.
                                 modelo_override_forzado=_modelo_override,
                                 contexto_pdf=contexto_pdf or "",
+                                origen="analizar",
                             )
                             registrar_estadistica_qg(_qg_resultado)
                     except Exception as _qg_err:
@@ -23184,6 +23185,32 @@ class GlosaService:
                     )
                 except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
                     logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
+
+            # ── F6 (02-12-2026): el quality gate no aprobó el escrito ──
+            # Con QUALITY_GATE_ENABLED, si ninguna versión pasó las revisiones del
+            # gate (ESCALAR_HUMANO), el «mejor intento» salía como un escrito más. El
+            # plan: «si el refinamiento falla, sale NO LISTO con el motivo». El
+            # recuadro lleva la marca de `marcas_de_bloqueo` y no toca el escrito.
+            _qg_final = locals().get("_qg_resultado")
+            if (
+                locals().get("_dictamen_via_qg")
+                and _qg_final is not None
+                and _qg_final.estado != "APROBADO"
+            ):
+                try:
+                    from app.services.quality_gate_adapter import recuadro_no_aprobado
+
+                    dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
+                    _correcciones.append(
+                        "OJO: el quality gate no aprobó el escrito (ninguna versión pasó sus "
+                        "revisiones). El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(
+                        f"[QG] escrito no aprobado ({_qg_final.estado}, "
+                        f"{_qg_final.score_final}/100): NO LISTO"
+                    )
+                except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
+                    logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
