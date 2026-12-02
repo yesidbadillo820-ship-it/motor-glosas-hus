@@ -67,9 +67,10 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
   - Sus dos pendientes, hechos el 01-12, quedaron fusionados el 02-12 (#1369): el revisor
     lee el número con puntos del Decreto 780, y de la Ley 100 a la IA solo le llega el art.
     168. En el PC: una glosa AU sin urgencia ya no trae el art. 177.
-- [ ] Fase 2 · mapa de defensa por familia de glosa. Arrancó el 02-12 con TA, SO, AU y los
-  plazos, en borrador. El documento para validar está listo; falta saber a quién se entrega
-  (P-284). Lo que encontró en lo que el motor le dice a la IA espera a Jurídica (P-288).
+- [ ] Fase 2 · mapa de defensa por familia de glosa. Las seis familias (TA, SO, AU, CO, CL y
+  FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
+  documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
+  encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-289).
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias

@@ -1,16 +1,17 @@
 """Arma el documento para validar el mapa de defensa (Fase 2 del plan de normativa, MG-36).
 
-Yesid, 02-12-2026: «dale, arranca la fase 2». Los mapas viven como dato en
-`app/services/mapa_de_defensa.py` y no le llegan a la IA hasta que alguien los valide:
-Jurídica en lo legal y la médica auditora en lo clínico (P-284). Esta herramienta saca
-de esos datos el documento que ellas revisan, con el membrete de SINAC (la plantilla y
-el script de `.claude/skills/oficios-sinac`). Así el documento dice siempre lo mismo
-que el motor.
+Yesid, 02-12-2026: «dale, arranca la fase 2», y luego «dale, sigue con CO, CL y FA».
+Los mapas viven como dato en `app/services/mapa_de_defensa.py` y no le llegan a la IA
+hasta que alguien los valide: Jurídica en lo legal y la médica auditora en lo clínico
+(P-284). Esta herramienta saca de esos datos el documento que ellas revisan, con el
+membrete de SINAC (la plantilla y el script de `.claude/skills/oficios-sinac`). Así el
+documento dice siempre lo mismo que el motor. Lleva solo las preguntas de los mapas que
+trae.
 
 Uso (en la nube o en el PC, sesión normal, sin administrador):
 
     python tools/mapa_de_defensa_para_validar.py --salida "D:\\…\\MAPA_DE_DEFENSA_02122026.docx"
-    python tools/mapa_de_defensa_para_validar.py --salida mapa.docx --md mapa.md --familias TA AU
+    python tools/mapa_de_defensa_para_validar.py --salida mapa.docx --md mapa.md --familias CO CL FA
 
 En el PC, la salida va fuera de `C:\\motor-glosas\\repo`: el autodespliegue deja la copia
 igual a GitHub.
@@ -41,7 +42,11 @@ _DONDE = {
     "SYSTEM_TA": "Prompt del módulo de tarifas (TA)",
     "SYSTEM_SO": "Prompt del módulo de soportes (SO)",
     "SYSTEM_AU": "Prompt del módulo de autorizaciones (AU)",
+    "SYSTEM_CO": "Prompt del módulo de cobertura (CO)",
+    "SYSTEM_CL": "Prompt del módulo de pertinencia clínica (CL)",
+    "SYSTEM_FA": "Prompt del módulo de facturación (FA)",
 }
+_CUANTAS = {2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis"}
 _ESTADO = {
     "SOSTENIDA": "Sostenida",
     "A_MEDIAS": "A medias",
@@ -167,9 +172,11 @@ def contenido(familias: list[str] | None = None, hoy: date | None = None) -> str
         "la defensa jurídica, la administrativa, la clínica, la respuesta a lo que alega la "
         "entidad y a su ratificación, y cuándo conviene aceptar.",
         "",
-        "Cada artículo va con su texto literal, tomado del normograma de la Superintendencia "
-        "Nacional de Salud y cotejado. Cada mapa trae, además, lo que el motor le dice hoy a "
-        "la inteligencia artificial en esa familia, revisado contra ese texto.",
+        "Cada artículo va con su texto literal, tal como está en el catálogo del motor y "
+        "cotejado con su fuente: la mayoría con el normograma de la Superintendencia Nacional "
+        "de Salud, y las demás con el normograma de la Cancillería, el PDF del Ministerio de "
+        "Salud o el escaneo del acto firmado. Cada mapa trae, además, lo que el motor le dice "
+        "hoy a la inteligencia artificial en esa familia, revisado contra ese texto.",
         "",
         "**Ningún mapa se usa en el motor hasta que ustedes lo validen**: Jurídica en lo legal "
         "y la médica auditora en lo clínico. Al final de cada mapa hay un espacio para dejar "
@@ -178,7 +185,13 @@ def contenido(familias: list[str] | None = None, hoy: date | None = None) -> str
         "",
     ]
     if con_plata:
-        r += ["## Por qué estas familias primero", ""]
+        parte = sum(p["valor"] for _, p in con_plata) / M.PLATA_CON_CODIGO_30_09["valor"]
+        cuantas = (
+            "esta familia es"
+            if len(con_plata) == 1
+            else f"estas {_CUANTAS.get(len(con_plata), len(con_plata))} son"
+        )
+        r += ["## La plata de estas familias", ""]
         r += ["| Familia | Conceptos glosados | Valor glosado |", "|---|---|---|"]
         r += [
             f"| {f} — {M.MAPAS[f]['nombre']} | {p['conceptos']:,} | {_pesos(p['valor'])} |".replace(
@@ -189,9 +202,10 @@ def contenido(familias: list[str] | None = None, hoy: date | None = None) -> str
         r += [
             "",
             "Fuente: el conteo de las glosas guardadas en el motor en los últimos 90 días, "
-            "corrido el 30-09-2026 (tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd). Entre las glosas "
-            "con código de causal, estas tres son el 90 % de la plata. El mapa de los plazos "
-            "es de todas las familias.",
+            "corrido el 30-09-2026 (tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd). Las familias van en "
+            f"el orden de la plata. Entre las glosas con código de causal, {cuantas} el "
+            f"{round(100 * parte)} % de la plata."
+            + (" El mapa de los plazos es de todas las familias." if "PLAZOS" in claves else ""),
             "",
         ]
     r += ["## Cómo leer la revisión de lo que dice el motor", ""]
@@ -199,11 +213,12 @@ def contenido(familias: list[str] | None = None, hoy: date | None = None) -> str
     r += [f"| {_ESTADO[k]} | {v} |" for k, v in M.ESTADOS.items()] + [""]
     for f in claves:
         r += ["---", ""] + _mapa(f, M.MAPAS[f])
-    r += ["---", "", "## Lo que se les pide decidir", ""]
-    r += [f"{i}. {p}" for i, p in enumerate(M.PREGUNTAS, 1)] + [""]
+    preguntas = M.preguntas_de(claves)
+    if preguntas:
+        r += ["---", "", "## Lo que se les pide decidir", ""]
+        r += [f"{i}. {p}" for i, p in enumerate(preguntas, 1)] + [""]
+        r += ["Mientras no haya respuesta, el motor sigue como está.", ""]
     r += [
-        "Mientras no haya respuesta, el motor sigue como está.",
-        "",
         "Atentamente,",
         "",
         "<espacio>",
@@ -227,7 +242,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Documento para validar el mapa de defensa.")
     p.add_argument("--salida", type=Path, required=True, help="El .docx (fuera del repositorio).")
     p.add_argument("--md", type=Path, help="Además, el texto en Markdown.")
-    p.add_argument("--familias", nargs="*", help="Solo estas familias (TA SO AU PLAZOS).")
+    p.add_argument("--familias", nargs="*", help="Solo estas familias (TA SO AU CO CL FA PLAZOS).")
     args = p.parse_args(argv)
     texto = contenido(args.familias)
     if args.md:

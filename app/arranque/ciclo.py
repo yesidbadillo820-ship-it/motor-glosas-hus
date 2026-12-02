@@ -1525,7 +1525,8 @@ async def lifespan(app: FastAPI):
                         # trae. La SO-G09, que se funda en la sentencia, se queda
                         # como está: no se sirve (`FRASES_RETIRADAS_DEL_BANCO`).
                         # 29-10-2026 (P-140): también la CO-G05 con la cita vieja
-                        # del art. 8 de la Ley 1751.
+                        # del art. 8 de la Ley 1751. 02-12-2026 (MG-36): y la FA-G05
+                        # y la FA-G06, con el plazo del art. 57 de la Ley 1438 errado.
                         elif any(f in _arg_bd.upper() for f in _FRASES_RETIRADAS) and not any(
                             f in arg.upper() for f in _FRASES_RETIRADAS
                         ):

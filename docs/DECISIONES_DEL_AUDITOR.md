@@ -4823,6 +4823,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       (`tools/mapa_de_defensa_para_validar.py`).
 
     Ningún mapa le llega a la IA hasta que lo validen (P-284).
+  - *Fase 2, segunda parte.* Yesid, 02-12-2026: «dale, sigue con CO, CL y FA». Hecha el
+    mismo día, en la rama, con la batería VERDE:
+    - los mapas de CO, CL y FA, con 36 citas literales más. Con los de la primera parte,
+      las seis familias son toda la plata con código de la medición del 30-09;
+    - 33 hallazgos más. Los que piden una decisión de Jurídica están en P-289;
+    - el documento para validar sale ahora con las familias que se pidan, y lleva solo
+      sus preguntas.
+  - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* el art. 57 de la Ley 1438
+    da veinte (20) días hábiles para glosar, quince (15) para responder y diez (10) para
+    decidir. La plantilla FA-G05 decía 30, 15 y 30, y la FA-G06 lo citaba entre comillas
+    con «TREINTA (30)», el número del art. 23 del Decreto 4747. Se corrigieron el
+    02-12-2026. Al arrancar, el motor cambia las dos viejas de la base del PC, y un escrito
+    que repita el plazo errado ya no se sirve de ejemplo (`FRASES_RETIRADAS_DEL_BANCO`).
+    Se corrigió igual la respuesta rápida del chat sobre el art. 57, que además prometía
+    el silencio positivo, contra MG-07, y el resumen de la Ley 1438 en
+    `app/services/normativa.py`.
   - *Lo deduce Claude:* el orden (TA, SO y AU) sale de la medición del 30-09-2026 con
     `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`, que está en `BITACORA.md`: entre las glosas con
     código son el 90 % de la plata. Es el criterio del plan («empezando por las que más
@@ -4833,7 +4849,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
-  la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2)*
+  la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2 · la de su segunda parte)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -11481,6 +11497,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - *02-12-2026:* la Fase 2 arrancó, por orden de Yesid («dale, arranca la fase 2»), con
     TA, SO, AU y los plazos en borrador. La plata salió de la medición del 30-09 (MG-36).
     El documento para validar ya está: falta saber a quién se le entrega.
+  - *02-12-2026, segunda parte:* está también el documento de CO, CL y FA, con sus siete
+    preguntas (P-289). Falta lo mismo: a quién se le entregan los dos.
 
   *Mientras tanto:* el motor sigue con el catálogo de hoy, y ningún mapa le llega a la IA.
   *(01-12-2026 ·
@@ -11570,6 +11588,48 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
   `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
   de la Fase 2 · decide Jurídica)*
+- **P-289 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
+  MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
+  pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
+  cambiar el fundamento de los escritos, así que lo decide Jurídica. Las preguntas tienen
+  el mismo orden que en el documento para validar.
+  1. **Cobertura, accidentes de tránsito.** ¿Se corrige el orden del módulo CO («la póliza
+     SOAT responde PRIMERO hasta su tope; agotado el tope, el ADRES; y solo después la
+     EPS»)? Según el art. 2.6.1.4.2.3 del Decreto 780, el ADRES entra después de la
+     aseguradora solo en las categorías del rango diferencial (motos, taxis, buses…), y
+     desde el principio si el vehículo no está asegurado o no se identificó. En lo demás,
+     pasado el tope de la aseguradora paga la EPS.
+  2. **Cobertura.** ¿Con qué norma se sostiene que las exclusiones son «taxativas»? El
+     módulo CO lo apoya en el art. 15 de la Ley 1751, y el artículo trae los criterios
+     para no financiar un servicio con recursos públicos, sin esa palabra.
+  3. **Pertinencia.** ¿Con qué fuente se sostiene que las guías de práctica clínica son
+     recomendativas? El módulo CL lo apoya en la Sentencia T-121 de 2015, y la ficha
+     verificada de esa sentencia dice que no trata de las guías.
+  4. **Pertinencia.** El módulo CL cierra pidiendo «conciliación de auditoría médica
+     conjunta» con el art. 23 del Decreto 4747, que no habla de eso y no se compiló en el
+     Decreto 780. ¿Pasa al art. 57 de la Ley 1438, que dice que se acude a la
+     Superintendencia «en uso de la facultad de conciliación o jurisdiccional»?
+  5. **Pertinencia.** ¿Se sostiene que el acto médico «SOLO PUEDE SER REVISADO Y
+     CONTRADICHO POR OTRO MÉDICO» (plantilla CL-G10)? Ninguna norma cargada lo dice; el
+     art. 5 de la Res. 2284 le da la auditoría de cuentas a la entidad, sin decir quién la
+     hace.
+  6. **Facturación, intereses de mora.** ¿Con qué tasa se cobran? La plantilla FA-G09 usa
+     el art. 884 del Código de Comercio (una y media veces el bancario corriente), y el
+     art. 2.5.3.4.5.7 del Decreto 780 remite al art. 56 de la Ley 1438: la tasa de los
+     impuestos de la DIAN.
+  7. **Facturación.** ¿Las plantillas FA-G01, FA-G02 y FA-G03 pasan de la Res. 2275 de
+     2023, derogada desde el 14-05-2026, a la Res. 948 de 2026? ¿Y se les quita la Res.
+     2335 de 2023, que citan para el RIPS? Su objeto, cotejado, es la ejecución de los
+     acuerdos de voluntades.
+
+  *Ya se corrigió, sin preguntar (MG-36):* el plazo del art. 57 de la Ley 1438 en las
+  plantillas FA-G05 y FA-G06, en la respuesta rápida del chat y en el resumen de la Ley
+  1438.
+
+  *Mientras tanto:* el motor sigue como está. El detalle de cada hallazgo, con el texto
+  literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
+  `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
+  de la Fase 2, segunda parte · decide Jurídica)*
 
 ### Mesa de conciliación
 

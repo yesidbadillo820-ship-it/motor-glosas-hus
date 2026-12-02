@@ -27,8 +27,9 @@ NORMAS_VIGENTES: dict[str, dict] = {
         "resumen": (
             "Reforma al Sistema de Salud. Art. 56: trámite de pagos (anticipo 50%, "
             "facturación dentro de 22 días). "
-            "Art. 57: TRÁMITE DE GLOSAS — 30 días hábiles para que la EPS formule "
-            "glosas, 15 días hábiles para que la IPS responda. "
+            "Art. 57: TRÁMITE DE GLOSAS — 20 días hábiles para que la EPS formule "
+            "glosas, 15 días hábiles para que la IPS responda y 10 para que la EPS "
+            "decida. "
             "Art. 126: conflictos ante SuperSalud."
         ),
         "tipo": "LEY",
