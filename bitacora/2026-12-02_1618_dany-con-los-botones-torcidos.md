@@ -39,10 +39,12 @@ la superficie. No son botones y no se tocaron.
 - Con el archivo de Yesid, la herramienta da siempre el mismo muñeco, igual byte a byte.
 - Se dibujó en grande (600 puntos) y al tamaño de «Analizar», antes y después.
 
+Yesid fusionó el PR #1393 el mismo 02-12 (4:36 p. m.). El autodespliegue lo lleva al PC de
+cartera.
+
 #### PENDIENTE
 
-- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, después de
-  fusionar el PR.
+- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio.
 
 #### LO QUE SIGUE
 
