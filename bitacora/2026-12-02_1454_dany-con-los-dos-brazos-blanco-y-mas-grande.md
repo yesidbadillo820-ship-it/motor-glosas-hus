@@ -41,10 +41,12 @@ propuesta».
 Fuera de Navidad, o en un equipo sin tarjeta de video, se sigue viendo el D.A.N.Y plano,
 del mismo tamaño y en el mismo sitio de siempre.
 
+Yesid fusionó el PR #1390 el mismo 02-12 (3:16 p. m.). El autodespliegue lo lleva al PC de
+cartera.
+
 #### PENDIENTE
 
-- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, después de
-  fusionar el PR.
+- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio.
 - *Lo propuso Claude (falta que lo confirme):* para tener el brazo exacto de su imagen, y no
   la copia, repetir TRELLIS con la imagen limpia, sin el menú del visor y con fondo claro.
   Si manda el archivo nuevo, se cambia con los pasos de `static/dany/LEEME.md`.
