@@ -1361,6 +1361,14 @@ pueden diferir unos centavos. En la captura de las 14:19:
 - el tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60;
 - el eje iba en 3.663,08.
 
+A las 15:08 se comprobó con el encabezado de TradingView, que muestra la vela en
+curso:
+
+- el tablero decía «a 8,80 USD» de 3.655,92, o sea, un cierre de 3.664,72;
+- el encabezado decía C 3.664,56, igual que el eje, y «−0,16» frente al cierre
+  anterior;
+- ese cierre anterior es 3.664,56 + 0,16 = 3.664,72, el mismo del tablero.
+
 **El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
 cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
 en `mercados/oro/tradingview/perfil_volatilidad.json`.
