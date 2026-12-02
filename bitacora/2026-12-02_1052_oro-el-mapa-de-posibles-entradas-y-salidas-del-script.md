@@ -44,9 +44,24 @@ el mapa. Con la captura se corrigieron tres cosas:
   venta posible, que se confundían con los de la compra abierta. Ahora solo
   muestra la línea de la señal contraria.
 
+**Segunda captura (11:01 a. m.):** las tres correcciones funcionaron.
+
+- La Ruptura del mapa dijo «salió en el stop a 3.656,39 (−1,00 R)».
+- La señal contraria salió corta y fuera del tablero.
+- Con la compra abierta ya no apareció el stop de la venta posible.
+
+Quedaron dos detalles, que se arreglaron enseguida:
+
+- la etiqueta del cono de 95 % se cortaba debajo del tablero «Ahora». Las del
+  cono ahora van a la izquierda de su punto;
+- la cuenta regresiva de la Noche contaba desde la apertura de la vela y daba
+  un minuto de más.
+
+La verificación de lo fusionado en el PR #1377 salió VERDE: 36.149 pruebas.
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión corregida y mande otra captura.
+- Que Yesid pegue la versión con los dos detalles y confirme.
 
 #### LO QUE SIGUE
 
