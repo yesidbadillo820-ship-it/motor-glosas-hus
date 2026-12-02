@@ -612,6 +612,10 @@
       window.addEventListener('resize', acomodar);
       setTimeout(acomodar, 0);
     }
+    // En Navidad, static/dany3d.js le pone encima el muñeco 3D de Yesid (P-291).
+    try {
+      document.dispatchEvent(new CustomEvent('glosin:montado', { detail: caja }));
+    } catch (e) {}
     return caja;
   }
 
