@@ -30,10 +30,12 @@ rodea el saludo, que va centrado, ni lo escondido. Cuando el aviso se va («Rest
 Las dos pruebas nuevas fallan con el código de antes: el D.A.N.Y plano tapaba 3.920 puntos del
 aviso, y el muñeco 3D, 10.140.
 
+Yesid fusionó el PR #1391 el mismo 02-12 (4:09 p. m.). El autodespliegue lo lleva al PC de
+cartera.
+
 #### PENDIENTE
 
-- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, después de
-  fusionar el PR.
+- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio.
 
 #### LO QUE SIGUE
 

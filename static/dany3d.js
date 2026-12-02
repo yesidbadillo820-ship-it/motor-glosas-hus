@@ -41,6 +41,9 @@
    · más grande sobre la caja de «Analizar»: 130 puntos en lugar de 80
      (--gl-lado, que static/glosin.js usa para acomodarlo). En la barra de
      arriba sigue del tamaño del plano.
+   · los 3 botones en línea, como en su imagen (Yesid: «los botones salieron
+     torcidos»; TRELLIS le había puesto 4 en zigzag): tools/preparar_modelo_dany.py
+     --enderezar-botones, ver static/dany/LEEME.md.
 
    Cuida el equipo: dibuja 30 cuadros por segundo como mucho y se para cuando
    D.A.N.Y no se ve (escondido, en otra pantalla o en otra pestaña). Si el
@@ -56,7 +59,7 @@
   var TRES = '/static/vendor/three.module.min-0.160.0.js';
   // Con la fecha en el nombre: si llega otro muñeco, cambia el nombre y ningún
   // navegador se queda con el viejo (el service worker guarda las imágenes).
-  var MODELO = '/static/dany/dany-navidad-dos-ramas-20261202.glb';
+  var MODELO = '/static/dany/dany-navidad-botones-en-linea-20261202.glb';
   var CUADROS_POR_SEGUNDO = 30;
   // El muñeco mide 3,35 de alto (las medidas de la vista previa, donde se
   // ajustaron la luz y los movimientos).
