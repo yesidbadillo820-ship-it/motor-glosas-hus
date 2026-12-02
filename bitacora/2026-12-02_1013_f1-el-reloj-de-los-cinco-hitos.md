@@ -50,16 +50,19 @@ auditor está en `docs/RELOJ_CINCO_HITOS.md`.
   bandera encendida.
 
 #### PENDIENTE
-- **Yesid:** fusionar el PR y desplegar. Para verlo, encender la bandera en el PC, en
-  PowerShell normal y sin administrador, sin leer el resto del `.env`:
+- **Yesid:** para verlo, encender la bandera en el PC **antes de fusionar**, porque el
+  autodespliegue solo reinicia el motor cuando hay código nuevo. Se hace en PowerShell
+  normal y sin administrador, sin leer el resto del `.env`:
 
   ```
   cd C:\motor-glosas\repo
   Add-Content -Path .\.env -Value "`r`nRELOJ_CINCO_HITOS=1"
   ```
 
-  Después se despliega con `tools\autodeploy_motor_local.cmd YA` y se abre una glosa en la
-  Bandeja de la página nueva.
+  Después:
+  - fusionar el PR;
+  - desplegar con `tools\autodeploy_motor_local.cmd YA`;
+  - abrir una glosa en la Bandeja de la página nueva.
 - **Claude:** con el pantallazo de una factura real, revisar que las fechas cuadren y cerrar
   F1 en `PROYECTO.md`.
 

@@ -57,9 +57,12 @@ da 0, y el día siguiente da −1. Es la misma cuenta del plazo de siempre
    ```
 
 2. El motor la lee al arrancar (`servidor_motor_local.cmd` carga el `.env` como variables
-   de entorno). Hay que reiniciarlo: lo hace `tools\autodeploy_motor_local.cmd YA` cuando
-   hay código nuevo.
-3. Para apagarlo se cambia el `1` por `0` y se vuelve a arrancar el motor.
+   de entorno). El autodespliegue solo lo reinicia cuando hay código nuevo. Por eso la
+   línea se agrega **antes de fusionar** el PR que trae el reloj: el despliegue de ese PR
+   (`tools\autodeploy_motor_local.cmd YA`) arranca el motor ya con la bandera.
+3. Para apagarlo se cambia el `1` por `0`, y queda apagado desde el siguiente despliegue.
+   `REINICIAR_MOTOR.cmd` no se usa para esto: todavía habla del puerto 8000, y el motor de
+   hoy está en el 8080.
 
 ## Lo que no hace
 
