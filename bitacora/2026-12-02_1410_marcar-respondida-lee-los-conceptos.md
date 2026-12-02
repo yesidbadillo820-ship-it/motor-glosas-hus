@@ -43,11 +43,13 @@ porque mira el veredicto de los escritos, no la confianza del piloto.
   siguen pasando.
 
 #### PENDIENTE
-- **Yesid:** fusionar y desplegar. Después, en «Analizar glosa», «Marcar factura como
-  RESPONDIDA» de la HUS0000577354 debe abrirse sin el candado.
+- **Yesid:** fusionar y desplegar. Va en el PR único del paquete del 02-12 (PU-33), no en
+  uno propio. Después, en «Analizar glosa», «Marcar factura como RESPONDIDA» de la
+  HUS0000577354 debe abrirse sin el candado.
 
 #### LO QUE SIGUE
-- F5, los límites por función, cuando Yesid confirme que el motor abre (PU-16).
+- F5 y F4, en el mismo paquete
+  (`bitacora/2026-12-02_1447_paquete-del-02-12-marcar-respondida-repeticion-f5-y-f4.md`).
 
 #### CHANGELOG
 - `app/services/respuesta_del_concepto.py`:

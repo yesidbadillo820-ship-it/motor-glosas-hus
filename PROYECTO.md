@@ -62,8 +62,18 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     9 → 9; no verificado, 1 → 1 (el escrito N/A de la HUS0000576726); refutado, 0;
     peores, 0; cero llamadas de más a la IA. Glosas sin ningún ítem: 1.036, todas
     entradas por «Analizar» (PU-32).
-- [ ] F5 · límites por función
-- [ ] F4 · causa raíz de las glosas
+- [ ] F5 · límites por función (paquete del 02-12, `opencode/paquete-del-02-12`, PU-33).
+  - La tabla de las seis acciones (se hace sola, pregunta antes, nunca), con lo que el
+    motor hace hoy, y la prueba que falla con una acción o una tarea automática nueva sin
+    límite. Guía: `docs/LIMITES_POR_FUNCION.md`.
+  - Falta verlo en el PC después del despliegue: que el lote de la próxima recepción
+    escriba como siempre. Con eso se marca.
+- [ ] F4 · causa raíz de las glosas (mismo paquete).
+  - Mes a mes, las tres causas que más plata cuestan, con su área y la fila «Las demás».
+    La plata se reparte por los ítems. Contra la línea base, cuenta lo cargado hasta el
+    corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
+  - Falta correrlo en el PC con la línea base: tiene que cuadrar con 7.600 glosas y
+    $19.681.236.105,59. Las áreas son una propuesta de Claude hasta P-294.
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
 - [ ] F8 · mapa de uso de las rutas

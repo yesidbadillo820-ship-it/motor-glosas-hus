@@ -14497,6 +14497,26 @@ Claude; nada está aprobado.
     *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
     uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
     4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+- **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
+  (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
+  corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
+  registro dicen cuál es la de cada causa. *Lo propone Claude*, por la familia del código
+  (`app/data/area_por_causal.json`; guía `docs/CAUSA_RAIZ_GLOSAS.md`):
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  Las preguntas: ¿son esas las áreas? ¿Alguna causa va a un área distinta de la de su
+  familia? La tabla admite un área por código, que manda sobre la de su familia.
+
+  *Mientras tanto:* el informe sale con estas áreas, y cada corrida dice «Las áreas son
+  una propuesta de Claude: falta que Yesid las confirme (P-294)». *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

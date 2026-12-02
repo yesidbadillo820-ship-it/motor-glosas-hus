@@ -1,0 +1,16 @@
+{
+  "que_es": "El área del HUS que debe corregir cada causa de glosa (F4 del plan único). PROPUESTA DE CLAUDE, por confirmar con Yesid (P-294): mientras no la confirme, el informe la rotula «propuesta». Se toma por la familia del código (las dos letras) y, si un código tiene su propia línea en «por_codigo», manda esa.",
+  "confirmada": false,
+  "por_familia": {
+    "FA": "Facturación",
+    "TA": "Facturación y Contratación (tarifas pactadas)",
+    "SO": "Facturación y Archivo clínico (soportes de la cuenta)",
+    "AU": "Autorizaciones (referencia y contrarreferencia)",
+    "CO": "Contratación (plan de beneficios y contrato)",
+    "CL": "Auditoría médica y servicios asistenciales",
+    "SA": "Contratación (seguimiento de acuerdos)",
+    "DE": "Facturación y Radicación"
+  },
+  "por_codigo": {},
+  "sin_area": "Sin área: por definir"
+}
