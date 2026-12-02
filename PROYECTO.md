@@ -1,9 +1,201 @@
 # PROYECTO — Tablero maestro
 
-**Última actualización:** 13-08-2026
+> **Desde el 27-11-2026 este es el único tablero** (E1 del plan del fin de semana). Los
+> planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
+> `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
+
+**Última actualización:** 01-12-2026, la sección «El plan único». La de «Qué falta y
+qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
 documentación: es un tablero de trabajo.
+
+---
+
+## EL PLAN ÚNICO (desde el 01-12-2026)
+
+Manda el orden de trabajo del motor: un frente por rama, uno a la vez (PU-01 del
+registro). El plan completo, como lo escribió Yesid, está en
+`docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. Una casilla se marca solo cuando el frente está
+hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
+
+**Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
+partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
+bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
+Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
+motor arranca.
+
+**La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
+versión del #1368. Sus tres archivos van en `data/linea_base/`, con la huella revisada.
+Las cifras 1 y 2 se leen con la nota de P-289.
+
+**Los frentes:**
+- [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
+  la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
+  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Los tres archivos van
+  en `data/linea_base/`, en el PR de la congelación.
+- [ ] F1 · reloj de los cinco hitos
+- [ ] F3 · ficha del pagador
+- [ ] F2 · evidencia por ítem
+- [ ] F5 · límites por función
+- [ ] F4 · causa raíz de las glosas
+- [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+- [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
+- [ ] F8 · mapa de uso de las rutas
+- [ ] F9 · gate rápido
+- [ ] F10 · aging por pagador
+- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas
+- [ ] F12 · temas animados 2: seis temas
+- [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+- [ ] F14 · medición de cierre
+
+---
+
+## EL PLAN DE NORMATIVA (MG-36, desde el 01-12-2026)
+
+Lo pidió Yesid el 01-12, en otro chat: «QUIERO QUE HAGAS UN PLAN COMPLETO Y QUE EL MOTOR
+DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA». El plan está en
+`docs/PLAN_NORMATIVA_DEL_MOTOR.md`. No está en la fila del plan único: si va aparte o
+entra en esa fila, y en qué puesto, lo decide Yesid.
+
+- [ ] Fase 0 · verificar y corregir el catálogo de normas. Hecha y fusionada el 01-12
+  (#1365), con la batería VERDE. Falta verla en pantalla en el PC: en la biblioteca de
+  normas, la Circular 030 de 2013 sale en ámbar, «Suspendida».
+- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha y fusionada el 01-12
+  (#1367), con la batería VERDE. Para verla en el PC: una glosa AU de 2026 trae los arts.
+  8 y 9 de la Res. 2335 de 2023, con el «no podrá formular glosa».
+  - Sus dos pendientes, hechos el 01-12, quedaron fusionados el 02-12 (#1369): el revisor
+    lee el número con puntos del Decreto 780, y de la Ley 100 a la IA solo le llega el art.
+    168. En el PC: una glosa AU sin urgencia ya no trae el art. 177.
+- [ ] Fase 2 · mapa de defensa por familia de glosa. Las seis familias (TA, SO, AU, CO, CL y
+  FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
+  documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
+  encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
+- [ ] Fase 3 · lo clínico
+- [ ] Fase 4 · fichas cortas de los niveles B y C
+- [ ] Fase 5 · la revisión mensual de vigencias
+
+---
+
+## QUÉ FALTA Y QUÉ ESTÁ BLOQUEADO (27-11-2026)
+
+**La lista completa** sale de dos sitios:
+- `python tools/juntar_pendientes.py` junta en un solo archivo los PENDIENTE de toda la
+  bitácora, del más nuevo al más viejo. El 27-11 eran 478 archivos con pendiente.
+- La sección 7 de `docs/DECISIONES_DEL_AUDITOR.md` tiene lo que espera una decisión de
+  Yesid: 250 entradas el 27-11.
+
+Lo de esta semana, con su fuente:
+
+**Bloqueado: espera una decisión de Yesid**
+- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
+  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
+  direcciones de la ficha de Cartera para el correo de la respuesta.
+- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
+- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
+  antes de subir, como los de $0 (PN-59).
+- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
+  motor (bitácora del plan del fin de semana, 27-11).
+- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
+  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
+  «CONFLICTO»).
+- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
+  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
+  no nombra, y la nota de la carátula arriba de la tabla.
+- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
+  día se llaman igual.
+- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
+  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
+  (antes P-272: ese número quedó para la pregunta del membrete del oro).
+- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
+  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
+  entera.
+- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
+  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
+  sin respuesta y el archivo sale con el mismo nombre.
+- PN-92 · lo que propuso Claude para el correo de SANITAS: el Excel se llena otra vez
+  al enviar y no sale a medias, el paquete de SANITAS no sale por el motor, la prueba
+  también pide el Excel, y el escrito NO LISTO no va en el Excel ni en el archivo de
+  Salud Total.
+
+**Hecho el 30-11, ya fusionado (#1315)**
+- La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
+  SALUD MÍA y el PPL ya no salen vencidos, y entran los contratos nuevos de la Policía,
+  COLMENA, EVOLUZION y CLÍNICA REVIVIR. COOSALUD sale por el régimen del nombre.
+- El TXT de Salud Total con un registro partido en dos renglones ya no deja una glosa
+  sin respuesta ni un renglón dañado en el archivo.
+
+**Hecho el 30-11, ya fusionado (#1318)**
+- Salud Total desde la Bandeja (PN-90): «Marcar radicada» de SALUD TOTAL arma el
+  archivo RTAGLOSA con lo contestado en la Bandeja, con la versión corta de 500 letras
+  de cada grupo, y dice qué falta. Se sube con FileZilla.
+- SANITAS desde la Bandeja (PN-91): «Marcar radicada» de SANITAS llena su Excel
+  (`900006037.xlsx`) con ACEPTA, NO_ACEPTA y el escrito entero de cada grupo. Comprobado
+  con el respondido de la HUS557819: 0 celdas distintas.
+
+**Hecho el 30-11, en el PR de la rama `opencode/sanitas-correo-con-el-excel`** (falta fusionarlo)
+- El correo de SANITAS es el del 03-11 (PN-92): las tres direcciones, su asunto y su
+  texto. El motor pega el Excel lleno con lo de la Bandeja y el PDF con el GI por
+  nombre, y guarda el Excel en la carpeta del GI.
+- El Excel de SANITAS y el archivo de Salud Total no se llenan con un escrito NO LISTO
+  (lo mostró la HUS0000570465).
+
+**Falta hacer, sin bloqueo (30-11)**
+- El robot de Salud Total desde la ventana: sube el archivo a `RESPUESTA_GLOSA`,
+  comprueba que quedó y arma la evidencia y la carpeta del GI (PN-90; piloto y con la
+  orden de Yesid).
+- Probar el archivo de Salud Total con una notificación real y su factura contestada en
+  la Bandeja.
+- SANITAS: probar el correo con el Excel en el PC (primero «Enviar una prueba al
+  buzón»), y el paquete de varias facturas del mismo GI con su Excel.
+- El control del escrito: grabar en el juego dorado la HUS0000570465 (un párrafo de otra
+  causal y un registro anestésico que no está en los soportes) y arreglar el freno.
+- Los vencimientos que no cuadran (Bandeja «vence 30/11», Asistente «9 días»).
+
+**Bloqueado: espera algo fuera del motor**
+- Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
+- Mirar en el PC (el plan del fin de semana ya está fusionado, #1308) que no salgan el
+  aviso de la clave de IA, el de dos motores al reiniciar ni el del vigía con trabadas
+  viejas.
+
+**Hecho el 28-11, ya fusionado (#1309)**
+- Los botones «Sí quedó» y «No quedó» en la ventana de «Marcar radicada» (G-63).
+- 52 errores callados más revisados: los de los robots de la ventana, el estado de las
+  glosas, la plata y lo que se radica.
+- La guía de uso 1.4, en texto y en Word.
+- DAN azul noche con los ojos ámbar y 17 temas de color en «Mi cuenta» (PN-88).
+
+**Hecho el 28-11, ya fusionado (#1310)**
+- Los 87 errores callados de `tools/` que tocaban radicación, estado o plata: 20 avisan
+  y 67 llevan su razón. Ya no queda ninguno de esas tres clases sin revisar.
+- La auditoría del 27-11 (#1307), que chocaba con lo fusionado: viene en este PR.
+- F1: `app/main.py` partido en `app/arranque/`, sin cambiar lo que hace (de 2.438 a 164
+  renglones; comprobado contra el motor de antes).
+- El contador de las copias viejas de la caja de conceptos, solo leyendo
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+- Los 253 errores callados que quedaban: 40 avisan y 213 llevan su razón. La guardia
+  queda en cero: su lista de los conocidos está vacía, y un error callado nuevo sin su
+  razón hace fallar la batería.
+
+**Hecho el 28-11, ya fusionado (#1312)**
+- «Corregir a mano» también corrige el fundamento normativo, que va al PDF; «Por qué
+  este veredicto» dice que el escrito cambió; y dos ayudas (el escrito pegado en
+  «Refinar» y el aviso rojo que se borra al escribir).
+- El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
+  quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
+
+**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+- P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
+  también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
+  (`tools/copias_de_la_caja_de_conceptos.py`).
+
+**Falta hacer, sin bloqueo**
+- El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
+- En el PC, cuando se fusione el PR de P-267 (sesión normal):
+  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
+  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 
@@ -155,13 +347,13 @@ documentación: es un tablero de trabajo.
 
 ---
 
-## OBJETIVO ACTUAL DEL PROYECTO
+## OBJETIVO ACTUAL DEL PROYECTO (13-08-2026, sin revisar)
 
 ✔ **Validar en el motor del hospital las 33 correcciones (OT-001 a OT-033) con la tanda de glosas de prueba y con la notificación real de Salud Total.**
 
 ---
 
-## PRÓXIMAS TAREAS
+## PRÓXIMAS TAREAS (13-08-2026, sin revisar)
 
 1. **Reiniciar el motor y repetir las glosas de prueba** — confirmar que en el arranque aparece `[SEED-CLAUSULAS]` y que los dictámenes salen sin los hechos inventados.
 2. **Regenerar la respuesta de Salud Total desde el portal** con la fecha de recepción de la factura, y comprobar radicado completo, valor glosado real y sigla del motivo. El `RTAGLOSA_..._13082026.csv` viejo no se radica.
@@ -169,7 +361,7 @@ documentación: es un tablero de trabajo.
 4. **Probar en el motor del hospital todo lo de OT-023 a OT-037** — está probado en el repositorio, pero solo la pantalla de Salud Total se ha visto correr allá.
 5. **Cargar el PDF de los contratos que no tienen cláusulas** — hoy solo 11 pagadores tienen cláusulas base.
 
-## BLOQUEANTES
+## BLOQUEANTES (13-08-2026, sin revisar)
 
 1. **Cuenta contable del acta** — es el único campo del acta de las 147 facturas que no existe en ninguna base disponible. Depende de contabilidad/DGH.
 2. **Discrepancia del aceptado** — el lote dice $0 y cartera registra $1.758.956 en 8 facturas. Sin resolverlo no se firma el acta.

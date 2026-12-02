@@ -18,10 +18,21 @@ CÓMO VIENE EL ARCHIVO DE AXA (lote del 19-10-2026):
   dentro de un solo renglón de la hoja GLOSA (77705 medicamentos, 77702
   materiales), con el precio al que AXA dice que los reconoce.
 
+CÓMO VIENE LA LIQUIDACIÓN EN PDF (lote del 25-11-2026):
+
+  La «LIQUIDACIÓN DE RECLAMACIÓN SOAT», una por reclamación, con el No. de
+  factura y una tabla con TODOS los servicios de la cuenta: Cant., Código
+  (SOAT), Procedimiento, Observaciones, Cobrado, Objetado, Liquidado y
+  Aceptado. Entran los renglones con Objetado, iguales a los de la hoja
+  GLOSA y sin causal de trabajo: el código de glosa sale del texto de AXA. El
+  DETALLE de un grupo (los materiales de osteosíntesis, «MAOS») trae cada ítem
+  con el código del hospital. Si los renglones no suman al peso los totales
+  del PDF, el bot se para (`leer_axa_pdf`).
+
 LO QUE AXA NO MANDA, Y CÓMO SE RESUELVE:
 
 1. **El código de glosa (TA, SO, CL…).** AXA escribe la causal en palabras.
-   El código sale de la clasificación que aprobó Yesid el 19-10-2026 (registro
+   El código sale de la clasificación que aprobó Yesid el 19-10 y el 25-11-2026 (registro
    OT-05; las constantes de abajo). Una causal que no esté en esa lista no se
    inventa: el renglón sale sin código y el bot lo avisa.
 
@@ -101,7 +112,7 @@ que Yesid lo confirme (registro P-80 y P-82).
 
 USO:
     py tools\\organizar_objeciones_axa.py ^
-        --entrada       "D:\\...\\GLOSA_AXA.xlsx" ^
+        --entrada       "D:\\...\\GLOSA_AXA.xlsx" ^   (o una o varias liquidaciones .pdf)
         --servicios-dgh "D:\\...\\SERVICIOS_FACTURADOS_DGH.xlsx" ^
         --salida        "D:\\...\\OBJECIONES_AXA_19102026.xlsx" ^
         --reporte-cruce "D:\\...\\CRUCE_AXA_19102026.xlsx" ^
@@ -208,7 +219,7 @@ GENUSUARIO4_CONST = "999"
 GRUPO_CLINICO = "CL"
 
 
-# ─── Los códigos de glosa que aprobó Yesid (19-10-2026, registro OT-05) ──────
+# ─── Los códigos de glosa que aprobó Yesid (19-10 y 25-11-2026, OT-05) ──────
 #
 # AXA no manda el código del Manual Único: escribe la causal en palabras. Esta
 # es la clasificación que se le propuso y que aprobó, por causal. Una causal
@@ -225,6 +236,14 @@ PERTINENCIA_MEDICAMENTO = "CL0701"  # medicamento no pertinente (paracetamol)
 MEDICAMENTO_INCLUIDO = "FA0705"  # medicamento incluido en el procedimiento (bupivacaína)
 PERTINENCIA_DISPOSITIVO = "CL0601"  # dispositivo no pertinente (prótesis vascular)
 INCLUIDO_EN_SALA = "FA0502"  # incluido en los derechos de sala (Art. 49 Dec. 2423)
+# Las dos que agregó Yesid el 25-11-2026, con la liquidación en PDF:
+INTERCONSULTA_QUE_DERIVO = "FA0206"  # interconsulta que originó el procedimiento
+TARIFA_CONSULTA = "TA0201"  # consulta con diferencia de tarifa (MVC), como en MUNDIAL
+# Las que escogió Yesid el 28-11-2026, con la Liquidacion_23274873.pdf. El
+# apoyo terapéutico son las terapias y la sangre.
+PERTINENCIA_APOYO_TERAPEUTICO = "CL5701"  # terapia en simultáneo con otra; sangre no pertinente
+TARIFA_APOYO_TERAPEUTICO = "TA5701"  # MVC de la aplicación de glóbulos rojos
+SOPORTE_APOYO_DX = "SO0801"  # laboratorio sin el soporte de que se hizo (el Coombs sin el RAI)
 
 # Grupos de AXA para los renglones que juntan varios ítems.
 GRUPO_MEDICAMENTOS = "MEDICAMENTOS"
@@ -267,8 +286,12 @@ _ART_75 = re.compile(
     r"\bART(ICULO)?\s*75\b|\bINCLUID[OA]S?\s+EN\s+(LOS\s+)?HONORARIOS\b"
     r"|\bINCLUIDOS\s+EN\s+LAS\s+TARIFAS\s+DE\s+SERVICIOS\s+PROFESIONALES\b"
 )
+# «HACE PARTE INTEGRAL DE LA CIRUGÍA MAYOR» es lo mismo, dicho de otra manera
+# (lote del 25-11-2026: la ligamentorrafia y la sutura, y AXA escribió
+# «PROCEDIMIMIENTO»).
 _INCLUIDO_EN_PRINCIPAL = re.compile(
     r"\bINCLUID[OA]S?\s+(EN|DENTRO\s+DEL?)\s+(EL\s+)?PROCEDIMIENTO\s+(QUIRURGICO\s+)?PRINCIPAL\b"
+    r"|\bHACEN?\s+PARTE\s+INTEGRAL\s+DEL?\s+(LA\s+|EL\s+)?(CIRUGIA|PROCEDIM\w*)\s+(MAYOR|PRINCIPAL)\b"
 )
 _TARIFA = re.compile(r"\b(SOBRECOSTO|MVC|MAYOR\s+VALOR\s+COBRADO|TARIFA\w*)\b")
 # «OSTEOSÍNTESIS» sola es la cirugía; el material va con MATERIAL u OPF.
@@ -279,12 +302,58 @@ _DISPOSITIVO = re.compile(
 # dispositivo ni la de un medicamento: queda sin código (OT-05).
 _OTRA_TARIFA = re.compile(r"\b(HONORARIO\w*|SALAS?|ESTANCIA\w*)\b")
 _MEDICAMENTO = re.compile(r"\bMEDICAMENTO\w*\b")
+_CONSULTA = re.compile(r"\b(INTER)?CONSULTA\w*\b")
+# «SE TRATÓ DE UNA INTERCONSULTA, QUE DERIVÓ EN PROCEDIMIENTO» (FA0206).
+_INTERCONSULTA_QUE_DERIVO = re.compile(
+    r"\bINTERCONSULTA\w*\b.*\b(DERIV|ORIGIN)\w*\s+(EN\s+|A\s+)?(UN\s+|EL\s+|LA\s+)?"
+    r"(PROCEDIM\w*|CIRUGIA|INTERVENCION)"
+)
 _PERTINENCIA = re.compile(r"\bPERTINEN\w*\b")
+# La pertinencia dicha en el porqué, con otras palabras (lote del 25-11-2026):
+# «…YA QUE NO SON PERTINENTES», «TODA VEZ QUE SE EVIDENCIA EN EL EXAMEN
+# FÍSICO… SIN DÉFICIT», «NO SE CUMPLEN CRITERIOS DE COSTO EFICIENCIA Y
+# RACIONALIDAD». Si el porqué es que falta un soporte, es otra causal.
+_SIN_JUSTIFICACION = re.compile(
+    r"\b(PERTINEN\w*|JUSTIFI\w*|CRITERIOS|RACIONALIDAD|COSTO\s+EFICIEN\w*|EXAMEN\s+FISICO"
+    r"|SIN\s+INDICACION\s+CLINICA)\b"
+)
+_FALTA_SOPORTE = re.compile(
+    r"\b(SIN|FALTA\s+DE|NO\s+SE\s+(APORTA|ANEXA|ADJUNTA|ENCUENTRA)N?)\s+(EL\s+|LA\s+|LOS\s+|LAS\s+)?"
+    r"(SOPORTE|LECTURA|RESULTADO|INFORME|REPORTE)\w*"
+)
 # Hasta dónde llega «lo que se objeta» en el texto de AXA: lo que sigue es la
 # justificación («…NEUROLISIS, YA QUE NO SE APORTAN IMÁGENES DIAGNÓSTICAS»).
 _FIN_DEL_OBJETO = re.compile(
     r"\s(YA\s+QUE|DADO\s+QUE|PORQUE|PUES|POR\s+(FALTA|INSUFICIENCIA|NO)|SIN\s|AL\s+ESTAR)\b|[,.;:]"
 )
+# Lo del lote del 28-11-2026 (Liquidacion_23274873.pdf). AXA nombra por su
+# código la cirugía que sí pagó: «NO SE RECONOCE COD 13766, HACE PARTE INTEGRAL
+# DE 13581».
+_PARTE_INTEGRAL_DE_OTRO = re.compile(r"\bHACEN?\s+PARTE\s+INTEGRAL\s+DEL?\s+(COD\w*\s+)?\d{4,6}\b")
+# «HACE PARTE DE DERECHOS DE SALA PARA COLOCACION DE CATETER» (FA0502).
+_EN_LA_SALA = re.compile(
+    r"\b(HACEN?\s+PARTE|INCLUID[OA]S?)\s+(DE|EN)\s+(LOS\s+)?DERECHOS\s+DE\s+SALA\b"
+)
+# «SIN HALLAZGOS EN RAI QUE SOPORTE SU REALIZACION» (SO0801).
+_SOPORTE_DE_LA_REALIZACION = re.compile(r"\bSOPORTEN?\s+(DE\s+)?SU\s+REALIZACION\b")
+# «NO SE RECONOCE EN SIMULTANEO CON TERAPIAS FISICAS» (CL5701).
+_SIMULTANEO = re.compile(r"\bSIMULTANE\w*\b")
+_TERAPIA = re.compile(r"\bTERAPI\w*\b")
+_SANGRE = re.compile(
+    r"\b(GLOBULOS\s+ROJOS|SANGRE|PLAQUETAS?|PLASMA|CRIO\s*PRECIPITADOS?|HEMOCOMPONENTES?)\b"
+)
+
+# Qué es el renglón, por el capítulo del manual SOAT de su código
+# (app/data/soat_uvb_2026.json.gz): 19 laboratorio clínico, 20 patología, 21
+# imágenes, 22 medicina nuclear, 31 ecografía y doppler, y 32 genética son apoyo
+# diagnóstico; el 30 es el banco de sangre. El 29 no se toma por el código: junta
+# las terapias con la electromiografía. Los códigos por debajo del 19000 son las
+# cirugías: el manual no les da tarifa propia (se pagan por grupo quirúrgico).
+APOYO_DX = "APOYO_DX"
+TERAPIA = "TERAPIA"
+SANGRE = "SANGRE"
+_CAPITULOS_APOYO_DX = frozenset({"19", "20", "21", "22", "31", "32"})
+_CAPITULO_SANGRE = "30"
 
 
 def _grande(texto: object) -> str:
@@ -314,13 +383,67 @@ def codigo_limpio(valor: object) -> str:
     return f"{m.group(1)}{m.group(2)}{m.group(3)}" if m else ""
 
 
-def _causa_de_la_pertinencia(objeto: str) -> tuple[str, str]:
+def clase_del_renglon(o: dict) -> str:
+    """APOYO_DX, TERAPIA, SANGRE o «»: qué es el renglón de AXA, por el capítulo
+    del manual SOAT de su código o, si no, por su nombre."""
+    soat = str(o.get("soat") or "").strip()
+    capitulo = soat[:2] if len(soat) == 5 and soat.isdigit() else ""
+    if capitulo == _CAPITULO_SANGRE:
+        return SANGRE
+    if capitulo in _CAPITULOS_APOYO_DX:
+        return APOYO_DX
+    nombre = _grande(f"{o.get('descripcion') or ''} {nombre_soat().get(soat, '')}")
+    if _TERAPIA.search(nombre):
+        return TERAPIA
+    if _SANGRE.search(nombre):
+        return SANGRE
+    return ""
+
+
+def es_procedimiento_quirurgico(soat: object) -> bool:
+    """¿El código SOAT es el de una cirugía (del 1000 al 18999)?"""
+    s = str(soat or "").strip()
+    return s.isdigit() and 1000 <= int(s) < 19000
+
+
+def _es_de_la_cirugia(o: dict) -> bool:
+    """¿El renglón es la cirugía, o una de sus tarifas por grupo (los honorarios,
+    la sala, los materiales)?"""
+    soat = o.get("soat")
+    return (
+        es_procedimiento_quirurgico(soat)
+        or es_tarifa_por_grupo(soat)
+        or bool(_CIRUGIA.search(_grande(o.get("descripcion"))))
+    )
+
+
+def _habla_del_renglon(o: dict, texto: str) -> bool:
+    """¿AXA nombra el renglón por su código («NO SE RECONOCE COD 19911, 19332,
+    19169…»)? Entonces lo que se objeta es ese servicio, y lo que es lo dice el
+    manual SOAT aunque el texto no diga «laboratorio». Si el texto nombra otra
+    cosa («SE OBJETA ESTANCIA…»), el renglón no cuenta."""
+    codigos = {str(o.get(k) or "").strip() for k in ("soat", "soat_axa")} - {""}
+    return any(re.search(rf"\b{re.escape(c)}\b", texto) for c in codigos)
+
+
+def _causa_de_la_pertinencia(
+    objeto: str, o: dict | None = None, texto: str = ""
+) -> tuple[str, str]:
     if _URGENCIAS.search(objeto):
         return PERTINENCIA_URGENCIAS, "consulta de urgencias no pertinente"
     if _APOYO_DX.search(objeto):
         return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
     if _CIRUGIA.search(objeto) and not _NO_ES_LA_CIRUGIA.search(objeto):
         return PERTINENCIA_CIRUGIA, "procedimiento quirúrgico no pertinente"
+    # El texto no dice qué es, pero nombra el renglón por su código (lote del
+    # 28-11-2026: cuatro laboratorios «SIN INDICACION CLINICA RELACIONADA CON EL
+    # AT» y la unidad de glóbulos rojos «NO PERTINENTE»).
+    if o is not None and _habla_del_renglon(o, texto):
+        clase = clase_del_renglon(o)
+        if clase == APOYO_DX:
+            return PERTINENCIA_APOYO_DX, "apoyo diagnóstico no pertinente"
+        if clase in (TERAPIA, SANGRE):
+            return PERTINENCIA_APOYO_TERAPEUTICO, "apoyo terapéutico no pertinente"
     return "", ""
 
 
@@ -329,7 +452,7 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
 
     Manda la causal de trabajo («Tipo de objeción»); si viene vacía, lo que
     AXA dice que objeta (la primera parte de su texto, sin el porqué). Sólo da
-    los códigos que aprobó Yesid el 19-10-2026, cada uno para su causal: si la
+    los códigos que aprobó Yesid (19-10 y 25-11-2026), cada uno para su causal: si la
     causal es otra (una estancia, un traslado, una tarifa de honorarios),
     devuelve («», «») y el bot avisa. El orden importa: la capsulorrafia dice
     «NO PERTINENCIA» y también «INCLUIDOS DENTRO DEL PROCEDIMIENTO QUIRÚRGICO
@@ -349,21 +472,58 @@ def codigo_de_glosa(o: dict) -> tuple[str, str]:
     # «incluida en el procedimiento principal» de un TAC que es de pertinencia
     # (revisión del 19-10-2026).
     completo = _grande(o.get("tipo")) or _grande(o.get("observacion"))
+    if _INTERCONSULTA_QUE_DERIVO.search(completo):
+        return INTERCONSULTA_QUE_DERIVO, "interconsulta que originó el procedimiento"
     if _ART_75.search(completo):
         return INCLUIDO_EN_HONORARIOS, "incluido en los honorarios (Art. 75)"
     if _INCLUIDO_EN_PRINCIPAL.search(completo):
         return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
+    # Lo del lote del 28-11-2026: la cirugía que hace parte de otra que AXA nombra
+    # por su código, y lo que va en los derechos de sala (Yesid: FA0502).
+    if _PARTE_INTEGRAL_DE_OTRO.search(completo) and _es_de_la_cirugia(o):
+        return INCLUIDO_EN_CIRUGIA, "incluido en el procedimiento principal"
+    if _EN_LA_SALA.search(completo):
+        return INCLUIDO_EN_SALA, "incluido en los derechos de sala"
+    clase = clase_del_renglon(o) if _habla_del_renglon(o, completo) else ""
+    if clase == APOYO_DX and _SOPORTE_DE_LA_REALIZACION.search(completo):
+        # Yesid, 28-11-2026: el Coombs «SIN HALLAZGOS EN RAI QUE SOPORTE SU
+        # REALIZACION» es falta de soporte (SO0801), no pertinencia.
+        return SOPORTE_APOYO_DX, "apoyo diagnóstico sin el soporte de su realización"
+    if clase == TERAPIA and _SIMULTANEO.search(completo):
+        # Yesid, 28-11-2026: la terapia ocupacional que AXA no reconoce «EN
+        # SIMULTANEO CON TERAPIAS FISICAS» (CL5701).
+        return PERTINENCIA_APOYO_TERAPEUTICO, "apoyo terapéutico no pertinente"
     objeto = _grande(o.get("tipo")) or _objeto(o.get("observacion"))
     if _PERTINENCIA.search(objeto):
-        return _causa_de_la_pertinencia(objeto)
+        return _causa_de_la_pertinencia(objeto, o, completo)
     if _TARIFA.search(objeto):
         cosa = f"{objeto} {_grande(o.get('descripcion'))}"
         if _OTRA_TARIFA.search(cosa):
             return "", ""
+        if _CONSULTA.search(cosa):
+            # La consulta de urgencias que AXA reliquida porque no era urgencia
+            # es pertinencia (CL5301); el MVC de la consulta, tarifa.
+            if _SIN_JUSTIFICACION.search(completo):
+                return _causa_de_la_pertinencia(cosa)
+            return TARIFA_CONSULTA, "tarifa de consultas"
         if _MEDICAMENTO.search(cosa):
             return TARIFA_MEDICAMENTO, "tarifa de medicamentos"
         if _DISPOSITIVO.search(cosa):
             return TARIFA_DISPOSITIVO, "tarifa de dispositivos (OPF, materiales)"
+        if clase_del_renglon(o) == SANGRE:
+            # Yesid, 28-11-2026: el MVC de la aplicación de glóbulos rojos (TA5701).
+            return TARIFA_APOYO_TERAPEUTICO, "tarifa del apoyo terapéutico (la sangre)"
+        return "", ""
+    # Sin causal de trabajo (el PDF no la trae), AXA dice QUÉ objeta y el porqué
+    # clínico va después: «SE OBJETAN RX DE COMPARATIVAS YA QUE NO SON
+    # PERTINENTES». Es la misma causal aprobada, y el código sale de lo que
+    # objeta (el RX, el TAC).
+    if (
+        not _grande(o.get("tipo"))
+        and _SIN_JUSTIFICACION.search(completo)
+        and not _FALTA_SOPORTE.search(completo)
+    ):
+        return _causa_de_la_pertinencia(objeto, o, completo)
     return "", ""
 
 
@@ -446,7 +606,9 @@ def construir_crdobserv(codigo: str, nombre: str, texto: str, valor: int) -> str
     Si el texto de AXA termina en una cifra («…MINSALUD $ 90.000»), va un
     espacio antes del valor: «$ 90.000$566800» se leía como una sola cifra.
     """
-    partes = [p for p in (_texto(nombre), _texto(texto)) if p]
+    # «…AL VALOR DE LA REGIÓN AGREGAR:» (el nombre SOAT del PDF) no lleva dos
+    # puntos dobles antes del texto.
+    partes = [p for p in (_texto(nombre).rstrip(" :;,"), _texto(texto)) if p]
     cuerpo = ": ".join(partes)
     prefijo = f"{codigo} " if codigo else ""
     separa = " " if cuerpo[-1:].isdigit() else ""
@@ -1367,6 +1529,440 @@ def _pegar_items(objeciones: list[dict], detalle: list[dict]) -> None:
             o["items"] = items_del_texto(o["observacion"])
 
 
+# ─── La liquidación de AXA en PDF (lote del 25-11-2026) ─────────────────────
+#
+# AXA también llega como la manda: la «LIQUIDACIÓN DE RECLAMACIÓN SOAT» en PDF,
+# una por reclamación (Liquidacion_23191148.pdf). Trae el encabezado (No.
+# Reclamación, No. Factura, Fecha Liquidación) y una tabla con TODOS los
+# servicios de la cuenta, objetados o no:
+#     Cant. · Código (SOAT) · Procedimiento · Observaciones · Cobrado ·
+#     Objetado · Liquidado · Aceptado
+# Debajo, los totales y, si hay, el DETALLE de un grupo ítem por ítem (los
+# materiales de osteosíntesis: «VISUALIZAR DETALLE LIQUIDACION MAOS»), con el
+# código del hospital (FMO…) y la referencia de su renglón (MAOS). La tabla es
+# una cuadrícula dibujada y el bot la lee por sus rayas: un texto en seis
+# líneas sigue siendo un solo renglón. Sólo entran los renglones con Objetado;
+# lo demás AXA lo pagó. Si los renglones no suman al peso los totales del PDF,
+# el bot se para: no se leyó bien y no se entrega nada.
+
+COLUMNAS_PDF = (
+    "cantidad",
+    "soat",
+    "descripcion",
+    "observacion",
+    "cobrado",
+    "objetado",
+    "liquidado",
+    "aceptado",
+)
+COLUMNAS_DETALLE_PDF = (
+    "cantidad",
+    "codigo",
+    "descripcion",
+    "observacion",
+    "cobrado",
+    "objetado",
+    "liquidado",
+    "aceptado",
+    "referencia",
+)
+_PLATA_PDF = ("cobrado", "objetado", "liquidado", "aceptado")
+# Las cifras de AXA van con punto de miles («1.130.700»).
+_RE_PLATA_PDF = re.compile(r"^-?\$?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$")
+_RE_RECLAMACION = re.compile(r"NO\s+RECLAMACION\s+(\d+)")
+_RE_FACTURA_PDF = re.compile(r"NO\s+FACTURA\s+([A-Z]{2,4})\s*(\d+)")
+_RE_FECHA_LIQUIDACION = re.compile(r"FECHA\s+LIQUIDACION\s+(\d{4})\s+(\d{2})\s+(\d{2})")
+_RE_TOTAL_PDF = re.compile(r"^(COBRADO|OBJETADO|LIQUIDADO|ACEPTADO)\s+(-?[\d.,]+)$")
+
+
+def _exigir_pymupdf():
+    try:
+        import pymupdf
+    except ImportError:  # pragma: no cover - depende de la instalación
+        sys.stderr.write("ERROR: falta pymupdf.\n    py -m pip install pymupdf\n")
+        raise
+    return pymupdf
+
+
+def es_liquidacion_axa(datos: bytes) -> bool:
+    """¿Este PDF es la liquidación de reclamación SOAT de AXA COLPATRIA?"""
+    pymupdf = _exigir_pymupdf()
+    try:
+        with pymupdf.open(stream=datos, filetype="pdf") as doc:
+            texto = doc[0].get_text() if len(doc) else ""
+    except Exception:  # un PDF dañado no es de nadie: lo dice el lector que toque
+        return False
+    t = _grande(texto)
+    return "LIQUIDACION DE RECLAMACION SOAT" in t and "AXA" in t and "COLPATRIA" in t
+
+
+def _rayas_pdf(pagina) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]]:
+    """(verticales, horizontales) de la cuadrícula de una página: (x, y0, y1) y
+    (y, x0, x1). Las líneas sueltas y los lados de cada rectángulo."""
+    verticales: list[tuple[float, float, float]] = []
+    horizontales: list[tuple[float, float, float]] = []
+
+    def raya(x0: float, y0: float, x1: float, y1: float) -> None:
+        if abs(x0 - x1) < 0.6 and abs(y1 - y0) >= 0.6:
+            verticales.append(((x0 + x1) / 2, min(y0, y1), max(y0, y1)))
+        elif abs(y0 - y1) < 0.6 and abs(x1 - x0) >= 0.6:
+            horizontales.append(((y0 + y1) / 2, min(x0, x1), max(x0, x1)))
+
+    for dibujo in pagina.get_drawings():
+        for item in dibujo.get("items", ()):
+            if item[0] == "l":
+                raya(item[1].x, item[1].y, item[2].x, item[2].y)
+            elif item[0] == "re":
+                r = item[1]
+                if r.width <= 1.5:
+                    raya((r.x0 + r.x1) / 2, r.y0, (r.x0 + r.x1) / 2, r.y1)
+                elif r.height <= 1.5:
+                    raya(r.x0, (r.y0 + r.y1) / 2, r.x1, (r.y0 + r.y1) / 2)
+                else:
+                    raya(r.x0, r.y0, r.x0, r.y1)
+                    raya(r.x1, r.y0, r.x1, r.y1)
+                    raya(r.x0, r.y0, r.x1, r.y0)
+                    raya(r.x0, r.y1, r.x1, r.y1)
+    return verticales, horizontales
+
+
+def _renglones_visuales(palabras: list[tuple]) -> list[list[tuple]]:
+    """Las palabras (x del centro, y del centro, texto) por renglón a la vista."""
+    renglones: list[list[tuple]] = []
+    for p in sorted(palabras, key=lambda p: (p[1], p[0])):
+        if renglones and abs(renglones[-1][0][1] - p[1]) <= 2.0:
+            renglones[-1].append(p)
+        else:
+            renglones.append([p])
+    return [sorted(r, key=lambda p: p[0]) for r in renglones]
+
+
+def _bordes_en(verticales, y: float) -> list[float]:
+    """Dónde empieza cada columna: las rayas verticales que cruzan la altura `y`."""
+    bordes: list[float] = []
+    for x in sorted(x for x, y0, y1 in verticales if y0 - 0.5 <= y <= y1 + 0.5):
+        if not bordes or x - bordes[-1] > 1.5:
+            bordes.append(x)
+    return bordes
+
+
+def _franjas(horizontales, verticales, bordes: list[float], desde: float):
+    """Los renglones de una tabla, de raya a raya, desde su encabezado hasta
+    donde se acaba la cuadrícula (la raya entre las dos primeras columnas).
+
+    El último renglón de una página, si sigue en la otra, puede venir sin la raya
+    de abajo. Entonces llega hasta donde baja esa raya vertical. En la
+    `Liquidacion_23274873.pdf` (28-11-2026) así venía el 29113 de la página 1, y
+    se perdía."""
+    altos: list[float] = []
+    for y, x0, x1 in sorted(horizontales):
+        if y > desde and x0 <= bordes[0] + 3 and x1 >= bordes[1] - 3:
+            if not altos or y - altos[-1] > 0.8:
+                altos.append(y)
+    franjas: list[tuple[float, float]] = []
+    for arriba, abajo in zip(altos, altos[1:]):
+        medio = (arriba + abajo) / 2
+        if not any(
+            abs(x - bordes[1]) <= 1.5 and y0 - 0.5 <= medio <= y1 + 0.5 for x, y0, y1 in verticales
+        ):
+            return franjas
+        franjas.append((arriba, abajo))
+    if altos:
+        ultimo = altos[-1]
+        fondo = max(
+            (
+                y1
+                for x, y0, y1 in verticales
+                if abs(x - bordes[1]) <= 1.5 and y0 - 0.5 <= ultimo + 0.5 and y1 > ultimo + 3
+            ),
+            default=None,
+        )
+        if fondo is not None:
+            franjas.append((ultimo, fondo))
+    return franjas
+
+
+def _celdas_pdf(palabras, bordes: list[float], columnas: tuple[str, ...], franja) -> dict[str, str]:
+    """El texto de cada columna en un renglón de la tabla, línea por línea."""
+    arriba, abajo = franja
+    por_columna: dict[str, list[tuple]] = {c: [] for c in columnas}
+    for p in palabras:
+        if not arriba < p[1] < abajo:
+            continue
+        for k, columna in enumerate(columnas):
+            if bordes[k] <= p[0] < bordes[k + 1]:
+                por_columna[columna].append(p)
+                break
+    return {
+        c: " ".join(w[2] for r in _renglones_visuales(ps) for w in r)
+        for c, ps in por_columna.items()
+    }
+
+
+def _plata_pdf(texto: str, donde: str) -> int:
+    if not texto:
+        return 0
+    if not _RE_PLATA_PDF.match(texto):
+        raise ValueError(f"{donde}: «{texto}» no es una cifra. No se leyó bien el PDF de AXA.")
+    return a_entero(texto)
+
+
+def _renglon_pdf(celdas: dict[str, str], donde: str) -> dict:
+    cantidad = celdas["cantidad"].replace(" ", "")
+    renglon = {
+        "cantidad": int(cantidad) if cantidad.isdigit() else 0,
+        "descripcion": _texto(celdas["descripcion"]),
+        "observacion": _texto(celdas["observacion"]),
+    }
+    for campo in _PLATA_PDF:
+        renglon[campo] = _plata_pdf(celdas[campo].replace(" ", ""), donde)
+    return renglon
+
+
+def leer_liquidacion_axa(ruta: Path) -> list[dict]:
+    """Las reclamaciones de un PDF de liquidación de AXA, con todos sus renglones.
+
+    Cada una: {"archivo", "reclamacion", "factura", "fecha", "renglones",
+    "detalle", "totales"}. Un renglón: {"fila", "pagina", "cantidad", "soat",
+    "descripcion", "observacion", "cobrado", "objetado", "liquidado",
+    "aceptado"}; los del DETALLE llevan "codigo" y "referencia" en vez de
+    "soat". El nombre del accidentado no se lee.
+    """
+    pymupdf = _exigir_pymupdf()
+    reclamos: list[dict] = []
+    actual: dict | None = None
+    with pymupdf.open(str(ruta)) as doc:
+        for npag, pagina in enumerate(doc, start=1):
+            palabras = [
+                ((w[0] + w[2]) / 2, (w[1] + w[3]) / 2, w[4]) for w in pagina.get_text("words")
+            ]
+            renglones = _renglones_visuales(palabras)
+            lineas = [" ".join(p[2] for p in r) for r in renglones]
+            texto = _grande(" ".join(lineas))
+            m = _RE_RECLAMACION.search(texto)
+            if m and (actual is None or actual["reclamacion"] != m.group(1)):
+                fac = _RE_FACTURA_PDF.search(texto)
+                fecha = _RE_FECHA_LIQUIDACION.search(texto)
+                actual = {
+                    "archivo": ruta.name,
+                    "reclamacion": m.group(1),
+                    "factura": factura_larga(f"{fac.group(1)}{fac.group(2)}") if fac else "",
+                    "fecha": "-".join(fecha.groups()) if fecha else "",
+                    "renglones": [],
+                    "detalle": [],
+                    "totales": {},
+                }
+                reclamos.append(actual)
+            if actual is None:
+                continue
+            verticales, horizontales = _rayas_pdf(pagina)
+            for r in renglones:
+                cabeza = {_grande(p[2]) for p in r}
+                if not {"CODIGO", "COBRADO", "OBJETADO", "LIQUIDADO"} <= cabeza:
+                    continue
+                if "PROCEDIMIENTO" in cabeza:
+                    columnas, destino = COLUMNAS_PDF, actual["renglones"]
+                elif "REFERENCIA" in cabeza:
+                    columnas, destino = COLUMNAS_DETALLE_PDF, actual["detalle"]
+                else:
+                    continue
+                y = r[0][1]
+                bordes = _bordes_en(verticales, y)
+                if len(bordes) != len(columnas) + 1:
+                    raise ValueError(
+                        f"{ruta.name}, página {npag}: la tabla de AXA no tiene las "
+                        f"{len(columnas)} columnas de siempre (se ven {max(len(bordes) - 1, 0)}). "
+                        "No se leyó: pásele el PDF a Claude."
+                    )
+                for franja in _franjas(horizontales, verticales, bordes, y):
+                    celdas = _celdas_pdf(palabras, bordes, columnas, franja)
+                    llave = "soat" if columnas is COLUMNAS_PDF else "codigo"
+                    codigo = celdas[llave].replace(" ", "")
+                    if not codigo and not any(celdas[c] for c in ("cantidad", *_PLATA_PDF)):
+                        # El renglón siguió en la página de abajo: es el mismo.
+                        if destino and any(celdas.values()):
+                            previo = destino[-1]
+                            for campo in ("descripcion", "observacion"):
+                                previo[campo] = _texto(f"{previo[campo]} {celdas[campo]}")
+                        continue
+                    donde = f"{ruta.name}, página {npag}, código {codigo or '(sin código)'}"
+                    renglon = _renglon_pdf(celdas, donde)
+                    renglon.update({"fila": len(destino) + 1, "pagina": npag, llave: codigo})
+                    if llave == "codigo":
+                        renglon["referencia"] = _texto(celdas["referencia"])
+                    destino.append(renglon)
+            for linea in lineas:
+                mt = _RE_TOTAL_PDF.match(_grande(linea.replace(".", "")))
+                if mt:
+                    actual["totales"][mt.group(1).lower()] = a_entero(mt.group(2))
+    return reclamos
+
+
+def comprobar_liquidacion_axa(r: dict) -> list[str]:
+    """Lo que no cuadra entre los renglones leídos y los totales del PDF."""
+    fallas = []
+    if not r["factura"]:
+        fallas.append("no se encontró el número de factura")
+    for campo in ("cobrado", "objetado", "liquidado"):
+        total = r["totales"].get(campo)
+        if total is None:
+            fallas.append(f"no se encontró el total «{campo.capitalize()}»")
+            continue
+        suma = sum(x[campo] for x in r["renglones"])
+        if suma != total:
+            fallas.append(
+                f"los renglones suman {a_texto(suma)} de {campo} y el PDF dice {a_texto(total)}"
+            )
+    return fallas
+
+
+def _items_del_detalle(r: dict, objeciones: list[dict]) -> None:
+    """Los ítems objetados del DETALLE van con su renglón de grupo: el que dice
+    «VISUALIZAR DETALLE LIQUIDACION <referencia>». El código del ítem es el del
+    hospital (FMO01729): si la factura lo tiene en el DGH, manda ése."""
+    for x in r["detalle"]:
+        if not x["objetado"]:
+            continue
+        ref = _grande(x["referencia"])
+        padres = [
+            o
+            for o in objeciones
+            if ref and re.search(rf"\bDETALLE\b.*\b{re.escape(ref)}\b", _grande(o["observacion"]))
+        ]
+        item = {
+            "fila_detalle": x["fila"],
+            "linea": padres[0]["linea"] if len(padres) == 1 else None,
+            "soat": padres[0]["soat"] if len(padres) == 1 else "",
+            "grupo": "",
+            "item": x["descripcion"],
+            "que": x["observacion"],
+            "referencia": "",
+            # Lo que AXA reconoce por unidad: lo liquidado entre las unidades.
+            "reconocido": x["liquidado"] // x["cantidad"] if x["cantidad"] else None,
+            "texto": x["observacion"],
+            "nota": "",
+            "de": "PDF",
+            "codigo_dgh": x["codigo"],
+            "objetado": x["objetado"],
+        }
+        if len(padres) != 1:
+            if objeciones:
+                objeciones[0].setdefault("huerfanos", []).append(item)
+            continue
+        padre = padres[0]
+        item["grupo"] = (
+            CODIGOS_GRUPO.get(padre["soat"]) or _grupo_de_texto(padre["descripcion"]) or ""
+        )
+        padre["items"].append(item)
+    for o in objeciones:
+        del_pdf = [i for i in o["items"] if i.get("de") == "PDF"]
+        if del_pdf and sum(i["objetado"] for i in del_pdf) != o["valor"]:
+            o["avisos_lectura"].append(
+                f"los ítems del DETALLE suman {a_texto(sum(i['objetado'] for i in del_pdf))} "
+                f"objetados y el renglón {a_texto(o['valor'])}"
+            )
+
+
+# «NO SE RECONOCE COD 30105 … SE RECONOCE 30104»: AXA liquidó con otro código lo
+# que el hospital cobró, y en su tabla pone el que reconoce. La cuenta por cobrar
+# tiene el que se cobró. En el lote del 28-11-2026, el 911107 del DGH (glóbulos
+# rojos leucorreducidos) es el SOAT 30105 en la homologación oficial.
+_RE_RELIQUIDADO = re.compile(
+    r"\bNO\s+SE\s+RECONOCE\s+(EL\s+)?COD\w*\s+(\d{4,6})\b"
+    r".*\bSE\s+RECONOCE\s+(EL\s+)?(COD\w*\s+)?(\d{4,6})\b"
+)
+
+
+def codigo_cobrado(renglon: dict) -> str:
+    """El código SOAT con que el hospital cobró un renglón que AXA liquidó con
+    otro, o «» si AXA no dice eso."""
+    m = _RE_RELIQUIDADO.search(_grande(renglon.get("observacion")))
+    if not m:
+        return ""
+    cobrado, reconocido = m.group(2), m.group(5)
+    if reconocido != str(renglon.get("soat") or "") or cobrado == reconocido:
+        return ""
+    return cobrado if cobrado in nombre_soat() or cobrado in soat_a_cups() else ""
+
+
+def objeciones_de_la_liquidacion(r: dict) -> list[dict]:
+    """Los renglones objetados de una reclamación, como los de la hoja GLOSA
+    (`leer_axa`): lo que AXA no objetó no es glosa y no entra."""
+    objeciones: list[dict] = []
+    for x in r["renglones"]:
+        if not x["objetado"]:
+            continue
+        o = {
+            "fila_excel": x["fila"],
+            "linea": x["fila"],
+            "cxc": r["factura"],
+            "valor_factura": r["totales"].get("cobrado", 0),
+            "soat": x["soat"],
+            "descripcion": x["descripcion"],
+            "observacion": x["observacion"],
+            "cobrado": x["cobrado"],
+            "liquidado": x["liquidado"],
+            "tipo": "",
+            "valor": x["objetado"],
+            "codigo": "",
+            "items": [],
+            "avisos_lectura": [],
+            "reclamacion": r["reclamacion"],
+            "pagina": x["pagina"],
+        }
+        if x["aceptado"]:
+            o["avisos_lectura"].append(
+                f"AXA dice que de este renglón se aceptaron {a_texto(x['aceptado'])}: confirmar"
+            )
+        cobrado_con = codigo_cobrado(x)
+        if cobrado_con:
+            o["soat_axa"], o["soat"] = x["soat"], cobrado_con
+            o["avisos_lectura"].append(
+                f"AXA lo liquidó como {x['soat']}, pero su texto dice que se cobró el "
+                f"{cobrado_con}: va con el {cobrado_con}, que es el de la cuenta por cobrar"
+            )
+        objeciones.append(o)
+    _items_del_detalle(r, objeciones)
+    for o in objeciones:
+        if CODIGOS_GRUPO.get(o["soat"]) and not o["items"]:
+            o["items"] = items_del_texto(o["observacion"])
+    return objeciones
+
+
+def leer_axa_pdf(rutas: list[Path], avisos: list[str] | None = None) -> list[dict]:
+    """Los renglones objetados de una o varias liquidaciones de AXA en PDF.
+
+    Cada reclamación se comprueba contra sus propios totales: si no cuadra al
+    peso, se para sin entregar nada. La misma reclamación subida dos veces
+    entra una sola vez."""
+    objeciones: list[dict] = []
+    vistas: set[str] = set()
+    for ruta in rutas:
+        reclamos = leer_liquidacion_axa(ruta)
+        if not reclamos:
+            raise ValueError(
+                f"«{ruta.name}» no parece una liquidación de reclamación SOAT de AXA: no trae "
+                "«No. Reclamación»."
+            )
+        for r in reclamos:
+            fallas = comprobar_liquidacion_axa(r)
+            if fallas:
+                raise ValueError(
+                    f"La reclamación {r['reclamacion']} de AXA ({ruta.name}) no cuadra: "
+                    + "; ".join(fallas)
+                    + ". No se leyó bien y no se entrega nada: pásele el PDF a Claude."
+                )
+            if r["reclamacion"] in vistas:
+                if avisos is not None:
+                    avisos.append(
+                        f"La reclamación {r['reclamacion']} de AXA venía dos veces: entró una."
+                    )
+                continue
+            vistas.add(r["reclamacion"])
+            objeciones.extend(objeciones_de_la_liquidacion(r))
+    return objeciones
+
+
 # ─── El DGH de la factura, por servicio ──────────────────────────────────────
 
 
@@ -1750,7 +2346,7 @@ AVISO_GLOSA_NEGATIVA = (
 )
 AVISO_SIN_FACTURA_DGH = "NO VA EN EL ARCHIVO DE OBJECIONES: la factura no está en el export del DGH"
 AVISO_SIN_CODIGO = (
-    "la causal de AXA no está en la clasificación aprobada el 19-10-2026: falta el "
+    "la causal de AXA no está en la clasificación aprobada (OT-05): falta el "
     "código de glosa (no se inventa)"
 )
 AVISO_NOTA = "nota de la transcripción: {nota}"
@@ -2082,7 +2678,13 @@ def _planear_grupo(o: dict, servicios: dict[str, Servicio]) -> tuple[list[dict],
             item.get("aviso_lectura", ""),
             "" if codigo else AVISO_SIN_CODIGO,
         )
-        suyos, firme, empatados = servicios_del_item(item["item"], servicios, grupo)
+        # El DETALLE del PDF trae el código del hospital (FMO00515): si la
+        # factura lo tiene, es ése, sin buscar por el nombre.
+        propio = servicios.get(item.get("codigo_dgh") or "")
+        if propio is not None:
+            suyos, firme, empatados = [propio], True, []
+        else:
+            suyos, firme, empatados = servicios_del_item(item["item"], servicios, grupo)
         if empatados:
             cuales = ", ".join(f"{s.codigo} {s.descripcion[:40]}" for s in empatados[:6])
             molde = AVISO_ITEM_DUDOSO if len(empatados) == 1 else AVISO_ITEM_EMPATE
@@ -2744,7 +3346,15 @@ def avisos_del_lote(
                 )
             for a in o.get("avisos_lectura") or []:
                 avisos.append(f"{cxc} fila {o['fila_excel']}: {a}.")
-    huerfanos = [i for o in objeciones for i in o.get("huerfanos", [])]
+    del_pdf = [i for o in objeciones for i in o.get("huerfanos", []) if i.get("de") == "PDF"]
+    if del_pdf:
+        avisos.append(
+            f"{len(del_pdf)} ítem(s) objetado(s) del DETALLE del PDF no tienen un renglón "
+            "objetado de AXA que diga «VISUALIZAR DETALLE …» con su referencia: "
+            + ", ".join(f"«{i['item']}» ({i['codigo_dgh']})" for i in del_pdf[:6])
+            + ". No se cargaron: mirar el PDF."
+        )
+    huerfanos = [i for o in objeciones for i in o.get("huerfanos", []) if i.get("de") != "PDF"]
     if huerfanos:
         avisos.append(
             f"{len(huerfanos)} ítem(s) de la hoja DETALLE no se pudieron pegar a un renglón de "
@@ -2756,12 +3366,12 @@ def avisos_del_lote(
     if sin_codigo:
         avisos.append(
             f"{sin_codigo} renglón(es) sin código de glosa: la causal de AXA no está en la "
-            "clasificación aprobada el 19-10-2026. DGH los rechaza así: falta el código."
+            "clasificación aprobada (OT-05). DGH los rechaza así: falta el código."
         )
     if filas:
         avisos.append(
             "Los códigos de glosa no los manda AXA: salen de la clasificación por causal que "
-            "aprobó Yesid el 19-10-2026 (ver la hoja CRUCE)."
+            "aprobó Yesid (OT-05: 19-10, 25-11 y 28-11-2026; ver la hoja CRUCE)."
         )
         avisos.append(
             "SLNSERPRO: los procedimientos van con el código SOAT que nombra AXA (los "
@@ -2852,7 +3462,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--entrada", type=Path, required=True, help="Glosa de AXA (Excel)")
+    ap.add_argument(
+        "--entrada",
+        type=Path,
+        nargs="+",
+        required=True,
+        help="Glosa de AXA: la(s) liquidación(es) en PDF o el Excel de la hoja GLOSA",
+    )
     ap.add_argument("--hoja", default=None, help="Hoja de la glosa (por defecto la hoja GLOSA)")
     ap.add_argument("--salida", type=Path, required=True, help="Archivo OBJECIONES .xlsx")
     ap.add_argument(
@@ -2917,10 +3533,17 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", handlers=handlers
     )
 
-    for ruta, que in ((args.entrada, "la glosa de AXA"), (args.servicios_dgh, "el export del DGH")):
+    for ruta, que in (
+        *((r, "la glosa de AXA") for r in args.entrada),
+        (args.servicios_dgh, "el export del DGH"),
+    ):
         if not ruta.is_file():
             logger.error("No existe %s: %s", que, ruta)
             return 1
+    pdfs = [r for r in args.entrada if r.suffix.lower() == ".pdf"]
+    if (pdfs and len(pdfs) != len(args.entrada)) or (not pdfs and len(args.entrada) > 1):
+        logger.error("Pase las liquidaciones de AXA en PDF o UN Excel de la hoja GLOSA.")
+        return 1
 
     logger.info("Leyendo servicios facturados del DGH: %s", args.servicios_dgh.name)
     try:
@@ -2929,16 +3552,23 @@ def main(argv: list[str] | None = None) -> int:
         logger.error(str(e))
         return 1
 
-    logger.info("Leyendo la glosa de AXA: %s", args.entrada.name)
+    nombres = ", ".join(r.name for r in args.entrada)
+    logger.info("Leyendo la glosa de AXA: %s", nombres)
     omitidos: list[dict] = []
+    lectura: list[str] = []
     try:
-        objeciones = leer_axa(args.entrada, args.hoja, omitidos)
+        if pdfs:
+            objeciones = leer_axa_pdf(pdfs, lectura)
+        else:
+            objeciones = leer_axa(args.entrada[0], args.hoja, omitidos)
     except ValueError as e:
         logger.error(str(e))
         return 1
     if not objeciones:
-        logger.error("No se encontró ninguna glosa en %s", args.entrada.name)
+        logger.error("No se encontró ninguna glosa en %s", nombres)
         return 1
+    for aviso in lectura:
+        logger.warning("  ⚠ %s", aviso)
     for aviso in avisos_de_omitidos(omitidos, sum(o["valor"] for o in objeciones)):
         logger.warning("  ⚠ %s", aviso)
 

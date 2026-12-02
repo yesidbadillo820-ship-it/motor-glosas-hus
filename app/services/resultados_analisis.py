@@ -35,6 +35,7 @@ glosa) y una nota de lo que el motor está haciendo mientras tanto.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -87,8 +88,12 @@ def _guardar_en_disco(trace_id: str, entrada: dict[str, Any]) -> None:
         temporal = archivo.with_suffix(".tmp")
         temporal.write_text(json.dumps(entrada, ensure_ascii=False, default=str), encoding="utf-8")
         temporal.replace(archivo)
-    except Exception:  # noqa: BLE001 — sin disco, queda en memoria como antes
-        pass
+    except Exception as e:  # noqa: BLE001 — sin disco, queda en memoria como antes
+        # Antes se callaba (28-11-2026): el resultado sigue en memoria, pero se pierde si
+        # el motor se reinicia. Ahora se sabe.
+        logging.getLogger("motor_glosas.resultados_analisis").warning(
+            f"[ANALISIS] No pude guardar en disco el resultado del análisis: {e}"
+        )
     _purgar_disco()
 
 
@@ -108,7 +113,7 @@ def _purgar_disco() -> None:
             if ahora - viejo.stat().st_mtime > _TTL_SEGUNDOS:
                 viejo.unlink()
         except OSError:
-            pass
+            pass  # adorno: limpiar resultados viejos: si uno no se deja borrar, se intenta la próxima vez
 
 
 def _leer_de_disco(trace_id: str) -> Optional[dict[str, Any]]:

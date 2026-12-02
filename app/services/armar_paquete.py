@@ -141,8 +141,10 @@ def carpeta_paquetes() -> Path:
                 valor = linea.strip().strip('"')
                 if valor and not valor.startswith("#"):
                     return Path(valor)
-    except OSError:
-        pass
+    except OSError as e:
+        # Antes se callaba (28-11-2026): los paquetes se armaban en la carpeta de siempre
+        # sin decir que la configurada no se pudo leer.
+        logger.warning(f"[PAQUETE] no se pudo leer {ruta.name} ({e}): se usa {RUTA_DEFECTO}")
     return Path(RUTA_DEFECTO)
 
 
@@ -178,14 +180,15 @@ def _raices_de_origen(raiz_net22: str) -> list[str]:
         from app.services.soportes_autodiscovery_service import get_indexer
 
         raices.append(str(get_indexer().stats().get("raiz") or ""))
-    except Exception:  # noqa: BLE001 — sin índice, quedan las de siempre
-        pass
+    except Exception as e:  # noqa: BLE001 — sin índice, quedan las de siempre
+        # Se dice (28-11-2026): sin esa raíz, la guarda de «solo se lee» no la cuida.
+        logger.warning(f"[PAQUETE] no se supo la raíz del índice de soportes: {e}")
     try:
         from app.services.informe_radicacion_y import carpeta_notificaciones
 
         raices.append(str(carpeta_notificaciones() or ""))
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[PAQUETE] no se supo la carpeta de notificaciones (Y:): {e}")
     return [r for r in raices if r]
 
 
@@ -225,10 +228,14 @@ def _indice_mes(raiz: str, anio: int, mes: int, cache: dict) -> dict[str, Path]:
                             m = n22._RE_CARPETA_FACTURA.match(e.name)
                             if m and e.is_dir(follow_symlinks=False):
                                 salida.setdefault(m.group(1), Path(e.path))
-                except OSError:
+                except OSError as err:
+                    # Antes se callaba (28-11-2026) y sus facturas salían «sin carpeta».
+                    logger.warning(f"[PAQUETE] no se pudo leer {d.path}: {err}")
                     continue
-    except OSError:
-        pass
+    except FileNotFoundError:
+        pass  # adorno: el mes sin carpeta no tiene facturas
+    except OSError as err:
+        logger.warning(f"[PAQUETE] no se pudo leer {base}: {err}")
     cache[k] = salida
     return salida
 
@@ -351,7 +358,7 @@ def _listar_armados(dia: Path) -> list[str]:
         with os.scandir(dia / CARPETA_DEL_MOTOR) as it:
             nuevos = {e.name[:-5] for e in it if e.name.endswith(".json")}
     except OSError:
-        pass
+        pass  # adorno: si la carpeta del motor de ese día no existe, no hay armados nuevos
     viejos = {n for n in carpetas - nuevos if (dia / n / MANIFIESTO).is_file()}
     return sorted((carpetas & nuevos) | viejos)
 
@@ -436,7 +443,11 @@ class Paquetes:
             try:
                 with os.scandir(carpeta) as it:
                     dias += [carpeta / e.name for e in it if _RE_DIA.match(e.name) and e.is_dir()]
-            except OSError:
+            except FileNotFoundError:
+                continue  # adorno: la carpeta de la entidad todavía no existe
+            except OSError as err:
+                # Antes se callaba (28-11-2026) y sus días no salían.
+                logger.warning(f"[PAQUETE] no se pudo leer {carpeta}: {err}")
                 continue
         return sorted(dias, key=lambda d: (d.name, str(d)))
 
@@ -485,7 +496,11 @@ class Paquetes:
                     for p in dia.glob(f"{PREFIJO_LISTA}*.xlsx")
                     if p.is_file() and not p.name.endswith(".tmp.xlsx")
                 )
-            except OSError:
+            except OSError as err:
+                # Se dice (28-11-2026): si no, salía callada la lista de un día anterior.
+                logger.warning(
+                    f"[PAQUETE] no se pudo leer {dia}: {err}; se busca en el día anterior"
+                )
                 continue
             if listas:
                 return listas[-1]

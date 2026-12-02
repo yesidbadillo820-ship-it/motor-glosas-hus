@@ -24,6 +24,7 @@ integridad): este es el documento que se RADICA ante la entidad.
 
 import re
 from io import BytesIO
+from typing import Any
 from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
@@ -275,6 +276,42 @@ def _filas_del_detalle(
     ], None
 
 
+def _con_su_cierre(
+    story: list, cierre: list, ancho: float, alto: float, titulos: tuple[str, ...] = ()
+) -> None:
+    """Pone `cierre` al final de `story` sin que quede solo en una hoja.
+
+    POR QUÉ (28-11-2026). El PDF de FAMISANAR HUS0000576192 que se envió el 27-11 tenía
+    seis hojas casi en blanco, con solo el renglón de los correos. Se midió con 60
+    escritos de largo distinto: 12 terminaban en una hoja sin nada del escrito, con
+    solo los correos o con la firma y los correos.
+
+    El cierre va junto, y con lo último de arriba: la última sección entera con su
+    título (un `Paragraph` con un estilo de `titulos`) si cabe en un tercio de hoja, o
+    los últimos bloques de ella que quepan. Así la última hoja trae algo del escrito, la
+    firma queda con lo que firma y el título no se queda solo al pie de la hoja de
+    antes. Un bloque más largo que un tercio de hoja no se arrastra, porque dejaría ese
+    hueco atrás; partirlo tampoco, porque el renglón partido se estira y queda un
+    espacio de más en medio del párrafo (se probó). En ese caso, que es el del escrito
+    largo sin fundamento ni soportes después, la firma y los correos van juntos: el
+    renglón de los correos nunca queda solo.
+    """
+    from reportlab.platypus import KeepTogether
+
+    cola: list = []
+    alto_cola = 0.0
+    while story:
+        _, alto_bloque = story[-1].wrap(ancho, alto)
+        if alto_cola + alto_bloque > alto / 3:
+            break
+        bloque = story.pop()
+        cola.insert(0, bloque)
+        alto_cola += alto_bloque
+        if getattr(getattr(bloque, "style", None), "name", None) in titulos:
+            break  # la sección con su título: lo de más arriba se queda
+    story.append(KeepTogether(cola + list(cierre)))
+
+
 def generar_pdf_dictamen(glosa) -> bytes:
     """Genera el PDF radicable de la respuesta de UNA glosa.
 
@@ -445,8 +482,11 @@ def generar_pdf_dictamen(glosa) -> bytes:
         entidad = getattr(glosa, "eps", None) or "—"
     entidad = entidad_para_el_papel(entidad)
 
+    # 26-11-2026 (HUS0000577566): el corte a 90 caracteres dejaba «…BAJO LA MEDIDA
+    # DE TOMA DE POSESIO» en todas las hojas que recibe FAMISANAR. La celda es un
+    # Paragraph y el nombre largo baja de renglón; el tope solo frena un dato roto.
     datos = [
-        ["Entidad", entidad[:90]],
+        ["Entidad", entidad[:200]],
         ["Factura", factura],
     ]
     paciente = getattr(glosa, "paciente", None)
@@ -575,7 +615,6 @@ def generar_pdf_dictamen(glosa) -> bytes:
         story.append(t_sop)
 
     # ── Espacio de firma y sello ────────────────────────────────────
-    story.append(Spacer(1, 34))
     t_firma = Table(
         [
             ["", ""],
@@ -597,26 +636,27 @@ def generar_pdf_dictamen(glosa) -> bytes:
             ]
         )
     )
-    story.append(t_firma)
-
     # ── Pie ─────────────────────────────────────────────────────────
     # 24-11-2026 — sin «Generado por IA… verificar antes de radicar» ni
     # «Glosa interna #… Documento generado el…»: son para el gestor, y el papel
     # es de la entidad (`_contenido_del_papel`). El consecutivo va en la ficha.
-    story.append(Spacer(1, 16))
-    story.append(linea)
-    story.append(Spacer(1, 5))
     # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
     # Único campo que el papel del navegador traía y este no. Se comparó campo
     # por campo contra los 22 escritos reales que el motor ya había producido,
     # y salió éste: sin los correos, la entidad no sabe a dónde responder la
     # glosa ni a dónde mandar el soporte que falte.
-    story.append(
-        Paragraph(
-            "Cualquier información sobre esta respuesta a los correos "
-            "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
-            st_pie,
-        )
+    correos = Paragraph(
+        "Cualquier información sobre esta respuesta a los correos "
+        "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+        st_pie,
+    )
+    # 28-11-2026: la firma y los correos no quedan solos en la última hoja.
+    _con_su_cierre(
+        story,
+        [Spacer(1, 34), t_firma, Spacer(1, 16), linea, Spacer(1, 5), correos],
+        doc.width,
+        doc.height,
+        titulos=(st_seccion.name,),
     )
 
     doc.build(story)
@@ -658,6 +698,33 @@ def nombre_archivo_pdf(glosa) -> str:
 # antes de radicar.
 
 
+# Hasta este número de conceptos, la carátula los lista uno por uno; con más, los
+# agrupa por código de glosa (MG-27: «una factura con 1000 items»).
+LIMITE_DEL_INDICE = 25
+
+
+def _aceptado(g: Any) -> float:
+    return float(getattr(g, "valor_aceptado", 0) or 0)
+
+
+def _renglones(g: Any) -> int:
+    """Cuántos renglones de la factura responde esa hoja (MG-24 los suma)."""
+    return int(getattr(g, "renglones", 1) or 1)
+
+
+def _miles(n: int) -> str:
+    """1328 → «1.328»."""
+    return f"{n:,}".replace(",", ".")
+
+
+def _por_codigo(incluidos: list) -> list[tuple[str, list]]:
+    """Los conceptos agrupados por código de glosa, en el orden en que aparecen."""
+    grupos: dict[str, list] = {}
+    for g in incluidos:
+        grupos.setdefault((getattr(g, "codigo_glosa", "") or "—").strip() or "—", []).append(g)
+    return list(grupos.items())
+
+
 def _portada_del_consolidado(
     factura: str,
     entidad: str,
@@ -672,7 +739,14 @@ def _portada_del_consolidado(
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import (
+        CondPageBreak,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
 
     NAVY = HexColor("#0b3d91")
     INK = HexColor("#0b1220")
@@ -748,13 +822,30 @@ def _portada_del_consolidado(
 
     total_contestado = sum(float(getattr(g, "valor_objetado", 0) or 0) for g in incluidos)
     total_sin = sum(float(f.get("valor_objetado") or 0) for f in faltantes)
+    # MG-27 (25-11-2026): «al principio de la respuesta llevar como una caratula con
+    # los valores aceptados y no». Lo aceptado sale de cada concepto; lo no aceptado
+    # es lo que queda en discusión.
+    total_aceptado = sum(_aceptado(g) for g in incluidos)
+    total_no_aceptado = max(total_contestado - total_aceptado, 0.0)
+    renglones = sum(_renglones(g) for g in incluidos)
 
+    # 26-11-2026 (HUS0000577566): el nombre de la entidad iba como texto suelto y
+    # el de FAMISANAR («… EN INTERVENCION BAJO LA MEDIDA DE TOMA DE POSESION») se
+    # salía del cuadro de la carátula. Como Paragraph, baja de renglón.
+    st_ficha = ParagraphStyle("cf", parent=st_b, fontSize=9, leading=11.5)
     ficha = [
         ["N° Factura", _esc(factura or "—")],
-        ["Entidad pagadora", _esc(entidad or "—")],
-        ["Conceptos de la factura", str(len(incluidos) + len(faltantes))],
-        ["Conceptos en este documento", str(len(incluidos))],
+        ["Entidad pagadora", Paragraph(_esc(entidad or "—"), st_ficha)],
+        ["Conceptos de la factura", _miles(len(incluidos) + len(faltantes))],
+        ["Conceptos en este documento", _miles(len(incluidos))],
+    ]
+    if renglones != len(incluidos):
+        # MG-24: los renglones con la misma respuesta van en una sola hoja.
+        ficha.append(["Renglones que responde", _miles(renglones)])
+    ficha += [
         ["Valor que este documento responde", formatear_cop(total_contestado)],
+        ["Valor aceptado", formatear_cop(total_aceptado)],
+        ["Valor no aceptado", formatear_cop(total_no_aceptado)],
     ]
     if faltantes:
         ficha.append(["Valor SIN responder", formatear_cop(total_sin)])
@@ -821,49 +912,117 @@ def _portada_del_consolidado(
         )
         story.append(tf)
 
-    # ── El índice de lo que sí trae
+    # ── El resumen contable de lo que sí trae (MG-27). Con pocos conceptos, uno
+    # por renglón; con muchos («una factura con 1000 items»), agrupado por código
+    # de glosa, para que quepa en la carátula.
+    st_celda = ParagraphStyle(
+        "cc", parent=st_b, fontSize=7.5, leading=9, textColor=GRAY, spaceBefore=0
+    )
+    totales = [
+        formatear_cop(total_contestado),
+        formatear_cop(total_aceptado),
+        formatear_cop(total_no_aceptado),
+    ]
     story.append(Spacer(1, 14))
-    story.append(Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h))
-    filas = [["#", "Código", "Valor objetado", "Respuesta", "Consecutivo"]]
-    for i, g in enumerate(incluidos, 1):
-        filas.append(
-            [
-                str(i),
-                _esc(getattr(g, "codigo_glosa", "") or "—"),
-                formatear_cop(getattr(g, "valor_objetado", 0)),
-                _esc(getattr(g, "codigo_respuesta", "") or "—"),
-                f"GL-{getattr(g, 'id', '—')}",
-            ]
+    if len(incluidos) <= LIMITE_DEL_INDICE:
+        titulo = Paragraph("CONCEPTOS RESPONDIDOS EN ESTE DOCUMENTO", st_h)
+        filas = [["#", "Código", "Objetado", "Aceptado", "No aceptado", "Respuesta", "Consecutivo"]]
+        for i, g in enumerate(incluidos, 1):
+            objetado = float(getattr(g, "valor_objetado", 0) or 0)
+            filas.append(
+                [
+                    str(i),
+                    getattr(g, "codigo_glosa", "") or "—",
+                    formatear_cop(objetado),
+                    formatear_cop(_aceptado(g)),
+                    formatear_cop(max(objetado - _aceptado(g), 0.0)),
+                    getattr(g, "codigo_respuesta", "") or "—",
+                    f"GL-{getattr(g, 'id', '—')}",
+                ]
+            )
+        filas.append(["TOTAL", "", *totales, "", ""])
+        anchos = [0.8, 2.0, 2.9, 2.9, 2.9, 1.9, 2.4]
+        estilo_extra = [("SPAN", (0, -1), (1, -1))]
+        nota = (
+            "Cada concepto va en su propia página, con su respuesta, su fundamento "
+            "normativo y los soportes aportados."
         )
-    ti = Table(filas, colWidths=[1.1 * cm, 2.8 * cm, 4.0 * cm, 3.0 * cm, 5.1 * cm])
+    else:
+        titulo = Paragraph("RESUMEN POR CÓDIGO DE GLOSA", st_h)
+        filas = [["Código", "Renglones", "Objetado", "Aceptado", "No aceptado", "Respuesta"]]
+        for codigo, grupo in _por_codigo(incluidos):
+            objetado = sum(float(getattr(g, "valor_objetado", 0) or 0) for g in grupo)
+            aceptado = sum(_aceptado(g) for g in grupo)
+            respuestas = sorted({(getattr(g, "codigo_respuesta", "") or "—") for g in grupo})
+            filas.append(
+                [
+                    codigo,
+                    _miles(sum(_renglones(g) for g in grupo)),
+                    formatear_cop(objetado),
+                    formatear_cop(aceptado),
+                    formatear_cop(max(objetado - aceptado, 0.0)),
+                    # Varias respuestas en un código: el renglón crece, no se sale.
+                    Paragraph(_esc(", ".join(respuestas)), st_celda),
+                ]
+            )
+        filas.append(["TOTAL", _miles(renglones), *totales, ""])
+        anchos = [2.2, 2.0, 3.0, 3.0, 3.0, 2.6]
+        estilo_extra = [("ALIGN", (1, 1), (1, -1), "RIGHT")]
+        nota = f"Son {_miles(len(incluidos))} hojas de respuesta, en las páginas siguientes."
+        if renglones != len(incluidos):
+            nota += (
+                " Los renglones con la misma respuesta van en una sola hoja, con su valor sumado."
+            )
+    # Las columnas 2 a 4 son plata en las dos tablas: van a la derecha.
+    numeros_desde = 2
+    ti = Table(filas, colWidths=[a * cm for a in anchos], repeatRows=1)
     ti.setStyle(
         TableStyle(
             [
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8.5),
+                ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
                 ("BACKGROUND", (0, 0), (-1, 0), BG),
+                ("BACKGROUND", (0, -1), (-1, -1), BG),
                 ("TEXTCOLOR", (0, 0), (-1, -1), GRAY),
                 ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-                ("ALIGN", (2, 1), (2, -1), "RIGHT"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("ALIGN", (numeros_desde, 1), (4, -1), "RIGHT"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                # 28-11-2026: si la tabla se parte, el TOTAL no pasa solo a la otra
+                # hoja: van con él los dos últimos renglones.
+                ("NOSPLIT", (0, -3), (-1, -1)),
+                *estilo_extra,
             ]
         )
     )
-    story.append(ti)
-    story.append(Spacer(1, 14))
-    story.append(
-        Paragraph(
-            # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
-            # radicar», que es para el gestor (`_contenido_del_papel`).
-            "Cada concepto va en su propia página, con su respuesta, su "
-            "fundamento normativo y los soportes aportados. "
-            "Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
-            st_b,
-        )
+    # 28-11-2026 (FAMISANAR HUS0000576192, 26 y 27-11): la nota con los correos iba
+    # debajo de la tabla, y cuando la tabla llegaba al final de la hoja, la nota se
+    # pasaba sola a una segunda hoja. Va arriba de la tabla: así la carátula termina en
+    # la tabla, que se parte por renglones y con su encabezado.
+    nota_p = Paragraph(
+        # 24-11-2026: sin «Generado por IA… verificar y firmar antes de
+        # radicar», que es para el gestor (`_contenido_del_papel`).
+        f"{nota} Información: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+        st_b,
     )
+    # El título y la nota no se quedan solos al pie de la hoja: si con ellos no caben
+    # el encabezado de la tabla y sus tres primeros renglones, empiezan en la siguiente.
+    ti.wrap(doc.width, doc.height)
+    alto_del_comienzo = (
+        st_h.spaceBefore
+        + titulo.wrap(doc.width, doc.height)[1]
+        + st_h.spaceAfter
+        + nota_p.wrap(doc.width, doc.height)[1]
+        + 6
+        + sum(ti._rowHeights[:4])
+    )
+    story.append(CondPageBreak(alto_del_comienzo))
+    story += [titulo, nota_p, Spacer(1, 6), ti]
     doc.build(story)
     return buf.getvalue()
 
@@ -920,5 +1079,12 @@ def generar_pdf_consolidado(
 
 
 def nombre_archivo_consolidado(factura: str) -> str:
-    limpio = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or "")) or "sin-factura"
-    return f"respuesta-consolidada-{limpio}.pdf"
+    """El nombre del PDF de la factura: su número (`HUS0000577566.pdf`).
+
+    25-11-2026: decía `respuesta-consolidada-HUS…pdf`, y había que cambiarlo a mano
+    antes de mandarlo. FAMISANAR lo recibe con el número de la factura (P-160, el
+    correo del 06-11-2026 que mostró Yesid), y así va también en la carpeta del GI
+    (OT-10, `HUS<n>.pdf`).
+    """
+    limpio = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or ""))
+    return f"{limpio}.pdf" if limpio else "respuesta-consolidada-sin-factura.pdf"

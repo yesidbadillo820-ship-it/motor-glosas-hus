@@ -317,6 +317,111 @@ class TestRadicar:
         assert page.evaluate("estado.guardado")["glosa"] == "FD-1141-68001"
         assert res.estado in {"RADICADA", "POR_VERIFICAR"}
 
+    def test_contesta_continuar_y_el_ok_como_el_portal_de_verdad(self, genesis, archivos, tmp_path):
+        """25-11-2026, NG-454-68001: al guardar, GENESIS pidió «Confirmar ¿Guardar gestion
+        realizada?» y, ya guardada, dijo «No existen glosas para mostrar». El robot no
+        conocía esas dos ventanas: se quedó esperando, el Continuar lo dio Yesid a mano y
+        no quedó la foto de la lista. Ahora el robot las contesta y termina RADICADA."""
+        page = genesis()
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA", res
+        assert page.evaluate("estado.confirmado") is True
+        assert page.evaluate("estado.guardado")["ng"] == "NG-454-68001"
+        assert any("Continuar" in m for m in res.mensajes)
+        assert any("ya no tiene glosas" in m for m in res.mensajes)
+        assert [Path(f).name.rsplit("_", 1)[1] for f in res.fotos] == [
+            "lleno.png",
+            "guardado.png",
+            "lista.png",
+        ]
+
+    def test_sin_la_pregunta_del_correo_tambien(self, genesis, archivos, tmp_path):
+        page = genesis(sincorreo=1)
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA"
+        assert page.evaluate("estado.correo") is None
+        assert page.evaluate("estado.confirmado") is True
+
+    def test_si_la_casilla_borra_un_signo_para_sin_guardar(self, genesis, archivos, tmp_path):
+        """25-11-2026, piloto de la NG-454-68001: GENESIS borró el «$» del escrito. El
+        robot para sin guardar, dice qué borró, que no se oprima GUARDAR, y deja la foto."""
+        page = genesis(sinpesos=1)
+        con_signo = _respuesta(archivos, observaciones="POR VALOR OBJETADO DE $ 1.012.500.")
+        with pytest.raises(gen.PortalNoAcepto, match=r"GENESIS borró «\$»") as e:
+            gen.radicar_en_pagina(page, con_signo, tmp_path / "ev", lambda _: "GUARDAR")
+        assert "No oprima GUARDAR" in str(e.value) and "_sin_guardar.png" in str(e.value)
+        assert page.evaluate("estado.guardado") is None
+
+    def test_con_los_signos_en_letras_queda_igual_y_guarda(self, genesis, archivos, tmp_path):
+        page = genesis(sinpesos=1)
+        texto = gen.texto_para_genesis("POR VALOR OBJETADO DE $ 1.012.500, MÁS EL 15 %.")
+        res = gen.radicar_en_pagina(
+            page, _respuesta(archivos, observaciones=texto), tmp_path / "ev", lambda _: "GUARDAR"
+        )
+        assert res.estado == "RADICADA"
+        assert page.evaluate("estado.guardado")["observaciones"] == (
+            "POR VALOR OBJETADO DE 1.012.500 PESOS, MÁS EL 15 POR CIENTO."
+        )
+
+
+class TestElEscritoParaGenesis:
+    """La casilla de GENESIS borra el «$» (25-11-2026): los signos van en letras."""
+
+    @pytest.mark.parametrize(
+        "antes,despues",
+        [
+            ("DE $ 1.012.500.", "DE 1.012.500 PESOS."),
+            ("($ 1.750.905; $ 58.363,50 DIARIOS)", "(1.750.905 PESOS; 58.363,50 PESOS DIARIOS)"),
+            ("$1.553.800 POR DÍA", "1.553.800 PESOS POR DÍA"),
+            ("DE $ 5 Y", "DE 5 PESOS Y"),
+            ("MÁS EL 15 %.", "MÁS EL 15 POR CIENTO."),
+            ("EL 15% ADICIONAL", "EL 15 POR CIENTO ADICIONAL"),
+            (
+                "ART. 23 DEC. 4747/2007; CARTERA@HUS.GOV.CO",
+                "ART. 23 DEC. 4747/2007; CARTERA@HUS.GOV.CO",
+            ),
+        ],
+    )
+    def test_los_signos_van_en_letras(self, antes, despues):
+        assert gen.texto_para_genesis(antes) == despues
+
+    def test_lo_que_cambio_se_dice_en_palabras(self):
+        assert gen.lo_que_cambio("DE $ 1.012.500", "DE  1.012.500") == "GENESIS borró «$»."
+        assert gen.lo_que_cambio("ABAB", "AB") == "GENESIS lo cortó: quedaron 2 de 4 letras."
+
+    def test_el_robot_avisa_que_los_pone_en_letras(self, capsys, tmp_path, archivos):
+        pytest.importorskip("playwright.sync_api")
+        txt = tmp_path / "escrito.txt"
+        txt.write_text("POR VALOR OBJETADO DE $ 1.012.500.", encoding="utf-8")
+        zip_, json_ = archivos
+        codigo = gen.main(
+            [
+                "--radicar",
+                "--ng",
+                "NG-454-68001",
+                "--factura",
+                "HUS0000574344",
+                "--observaciones-archivo",
+                str(txt),
+                "--cuv",
+                "CUV-DE-PRUEBA-123",
+                "--zip",
+                str(zip_),
+                "--json",
+                str(json_),
+                "--evidencias",
+                str(tmp_path / "fotos"),
+                "--cdp",
+                "http://127.0.0.1:9",
+            ]
+        )
+        assert codigo == 2  # nadie escucha en ese puerto: no hay Chrome de GENESIS
+        assert "la casilla borra el «$»" in capsys.readouterr().out
+
 
 class TestLosDatos:
     def test_lo_que_esta_bien_pasa(self, archivos):
@@ -379,3 +484,215 @@ class TestLosDatos:
         assert codigo == 2
         err = capsys.readouterr().err
         assert "No se radica" in err and "no tiene la forma" in err and "Falta el CUV" in err
+
+
+class TestLoQueFaltaSeDiceEnUnaLinea:
+    """25-11-2026: el robot recibió una ruta de ejemplo, con corchetes, y soltó un error
+    largo de Python. Lo que falta se dice en una línea, y el portal no se abre."""
+
+    def _radicar(self, tmp_path, archivos, escrito, cdp="http://127.0.0.1:9"):
+        zip_, json_ = archivos
+        return gen.main(
+            [
+                "--radicar",
+                "--ng",
+                "NG-454-68001",
+                "--factura",
+                "HUS0000574344",
+                "--observaciones-archivo",
+                str(escrito),
+                "--cuv",
+                "CUV-DE-PRUEBA-123",
+                "--zip",
+                str(zip_),
+                "--json",
+                str(json_),
+                "--evidencias",
+                str(tmp_path / "fotos"),
+                "--cdp",
+                cdp,
+            ]
+        )
+
+    def test_sin_el_txt(self, capsys, tmp_path, archivos):
+        codigo = self._radicar(tmp_path, archivos, tmp_path / "no_esta.txt")
+        assert codigo == 2
+        err = capsys.readouterr().err
+        assert "No encuentro el escrito (--observaciones-archivo)" in err
+        assert "Traceback" not in err and "corchetes" not in err
+
+    def test_con_la_ruta_de_ejemplo(self, capsys, tmp_path, archivos):
+        ejemplo = tmp_path / "[ruta del .txt que guardó en el paso 2]"
+        assert self._radicar(tmp_path, archivos, ejemplo) == 2
+        assert "Esa ruta trae corchetes: es un ejemplo" in capsys.readouterr().err
+
+    def test_un_txt_que_no_esta_en_utf8(self, capsys, tmp_path, archivos):
+        ansi = tmp_path / "escrito.txt"
+        ansi.write_bytes("ESE HUS NO ACEPTA LA GLOSA. CÓDIGO SOAT 38625.".encode("cp1252"))
+        assert self._radicar(tmp_path, archivos, ansi) == 2
+        assert "no está en UTF-8" in capsys.readouterr().err
+
+    def test_el_txt_de_powershell_se_lee_sin_la_marca_del_principio(self, tmp_path):
+        """Set-Content -Encoding UTF8 (Windows PowerShell) escribe la marca BOM."""
+        txt = tmp_path / "escrito.txt"
+        txt.write_bytes("﻿ESE HUS NO ACEPTA LA GLOSA.\r\n".encode("utf-8"))
+        assert gen.leer_escrito(txt).strip() == "ESE HUS NO ACEPTA LA GLOSA."
+
+    def test_sin_el_chrome_de_genesis(self, capsys, tmp_path, archivos):
+        """Nadie escucha en el puerto: el robot dice cómo abrir el Chrome de GENESIS, no
+        el puerto 9222 ni la carpeta de Zona Ser del mensaje común."""
+        pytest.importorskip("playwright.sync_api")
+        txt = tmp_path / "escrito.txt"
+        txt.write_text(ESCRITO, encoding="utf-8")
+        assert self._radicar(tmp_path, archivos, txt) == 2
+        err = capsys.readouterr().err
+        assert "No encuentro el Chrome de GENESIS en http://127.0.0.1:9" in err
+        assert "ABRIR_CHROME_GENESIS.cmd" in err
+        assert "9222" not in err and "zonaser" not in err and "Traceback" not in err
+
+
+class TestElShareDeRadicacion:
+    """25-11-2026: en la sesión de Yesid, el CUV de la HUS0000574344 no abrió por
+    \\\\Prime ([Errno 22]), y la misma carpeta por Y: sí. El índice de soportes del motor
+    guarda las rutas con \\\\Prime. El robot prueba la otra vía solo."""
+
+    @pytest.fixture(autouse=True)
+    def sin_unidades_del_pc(self, monkeypatch):
+        """Las letras mapeadas del PC donde corre la prueba no se meten en el resultado."""
+        import radicador_comun as rc
+
+        monkeypatch.setattr(rc, "unidades_de_red", lambda: {})
+
+    PRIME = r"\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION\PROTEGER\x.json"
+    EN_Z = r"Z:\10. OCTUBRE 2026 - SOPORTES RADICACION\PROTEGER\x.json"
+
+    @pytest.mark.parametrize(
+        "unidades,esperada",
+        [
+            # El PC de cartera (25-11-2026): el share de radicación es Z:.
+            ({"Z:": r"\\Prime\radicacion_2026"}, EN_Z),
+            # La letra mapeada con el número del servidor, no con su nombre (uno de ejemplo).
+            ({"Z:": r"\\192.0.2.10\radicacion_2026"}, EN_Z),
+            # Una letra mapeada a una carpeta de adentro.
+            (
+                {"W:": r"\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION"},
+                r"W:\PROTEGER\x.json",
+            ),
+        ],
+    )
+    def test_la_letra_que_windows_tiene_mapeada(self, monkeypatch, unidades, esperada):
+        import radicador_comun as rc
+
+        monkeypatch.setattr(rc, "unidades_de_red", lambda: unidades)
+        rutas = rc.rutas_equivalentes(self.PRIME)
+        assert rutas[:2] == [self.PRIME, esperada]
+        assert rutas[-1].startswith("Y:")  # la tabla, de respaldo y al final
+
+    def test_otra_carpeta_de_red_no_es_la_del_share(self, monkeypatch):
+        import radicador_comun as rc
+
+        monkeypatch.setattr(rc, "unidades_de_red", lambda: {"Q:": r"\\Prime\otra_carpeta"})
+        assert not any(r.startswith("Q:") for r in rc.rutas_equivalentes(self.PRIME))
+
+    def test_de_la_letra_a_la_carpeta_de_red(self, monkeypatch):
+        import radicador_comun as rc
+
+        monkeypatch.setattr(rc, "unidades_de_red", lambda: {"Z:": r"\\Prime\radicacion_2026"})
+        assert rc.rutas_equivalentes(self.EN_Z)[:2] == [self.EN_Z, self.PRIME]
+
+    def test_las_dos_vias_del_share(self):
+        import radicador_comun as rc
+
+        prime = r"\\Prime\radicacion_2026\10. OCTUBRE 2026 - SOPORTES RADICACION\PROTEGER\x.json"
+        letra = r"Y:\10. OCTUBRE 2026 - SOPORTES RADICACION\PROTEGER\x.json"
+        assert rc.rutas_equivalentes(prime) == [prime, letra]
+        assert rc.rutas_equivalentes(letra) == [letra, prime]
+        assert rc.rutas_equivalentes(r"\\PRIME\RADICACION_2026\x")[1] == r"Y:\x"
+        assert rc.rutas_equivalentes("\\\\Prime\\servidor_radicación\\a.pdf")[1] == r"X:\a.pdf"
+        # Otra carpeta que empieza igual no es la del share; una de D: no tiene otra vía.
+        assert rc.rutas_equivalentes(r"\\Prime\radicacion_2026_vieja\x") == [
+            r"\\Prime\radicacion_2026_vieja\x"
+        ]
+        assert rc.rutas_equivalentes(r"D:\USUARIO CARTERA\x.txt") == [r"D:\USUARIO CARTERA\x.txt"]
+
+    def test_la_misma_tabla_que_el_bot_de_coosalud(self):
+        """clasificar_regimen_coosalud.py se copia solo junto al Excel y no puede importar
+        radicador_comun: las dos copias de la tabla tienen que decir lo mismo."""
+        import clasificar_regimen_coosalud as cr
+        import radicador_comun as rc
+
+        assert cr._EQUIV_RADICACION == rc.EQUIVALENCIAS_DE_RADICACION
+
+    @pytest.fixture
+    def share(self, tmp_path, monkeypatch):
+        """Un «\\\\Prime» que no abre y su «Y:» con los archivos."""
+        import radicador_comun as rc
+
+        prime, letra = tmp_path / "prime", tmp_path / "Y"
+        envio = letra / "HUS574344"
+        envio.mkdir(parents=True)
+        (envio / "ResultadosDoker_HUS574344_1.json").write_text(
+            '{"CodigoUnicoValidacion": "abc123"}', encoding="utf-8"
+        )
+        (envio / "Rips_HUS574344.json").write_text('{"numFactura": "x"}', encoding="utf-8")
+        (envio / "respuesta.pdf").write_bytes(b"%PDF")
+        monkeypatch.setattr(rc, "EQUIVALENCIAS_DE_RADICACION", ((str(prime), str(letra)),))
+        return prime / "HUS574344", envio
+
+    def test_si_no_abre_por_prime_usa_la_letra(self, share, capsys):
+        prime, letra = share
+        assert gen.ruta_que_abre(prime / "Rips_HUS574344.json") == letra / "Rips_HUS574344.json"
+        assert "no abrió; uso" in capsys.readouterr().out
+
+    def test_si_no_abre_por_ninguna_lo_dice(self, share, capsys):
+        prime, _ = share
+        assert gen.ruta_que_abre(prime / "no_esta.json") == prime / "no_esta.json"
+        assert "no abre, ni por" in capsys.readouterr().err
+
+    def test_de_punta_a_punta_con_las_rutas_del_indice(self, share, tmp_path, capsys):
+        """Con las rutas de \\\\Prime, el robot lee el CUV, el RIPS y el adjunto por la
+        letra, arma el .zip y llega hasta el Chrome."""
+        pytest.importorskip("playwright.sync_api")
+        prime, _ = share
+        txt = tmp_path / "escrito.txt"
+        txt.write_text(ESCRITO, encoding="utf-8")
+        codigo = gen.main(
+            [
+                "--radicar",
+                "--ng",
+                "NG-454-68001",
+                "--factura",
+                "HUS0000574344",
+                "--observaciones-archivo",
+                str(txt),
+                "--cuv-de",
+                str(prime / "ResultadosDoker_HUS574344_1.json"),
+                "--json",
+                str(prime / "Rips_HUS574344.json"),
+                "--adjuntos",
+                str(prime / "respuesta.pdf"),
+                "--evidencias",
+                str(tmp_path / "fotos"),
+                "--cdp",
+                "http://127.0.0.1:9",
+            ]
+        )
+        assert codigo == 2
+        salida = capsys.readouterr()
+        assert salida.out.count("no abrió; uso") == 3
+        assert "Armé el .zip con 1 archivo(s)" in salida.out
+        assert "No encuentro el Chrome de GENESIS" in salida.err
+
+
+def test_las_letras_de_windows():
+    """En Windows, las letras mapeadas con su carpeta de red; fuera de Windows, nada."""
+    import os
+    import re
+
+    import radicador_comun as rc
+
+    unidades = rc.unidades_de_red()
+    if os.name != "nt":
+        assert unidades == {}
+    else:
+        assert all(re.fullmatch(r"[A-Z]:", k) and v for k, v in unidades.items())

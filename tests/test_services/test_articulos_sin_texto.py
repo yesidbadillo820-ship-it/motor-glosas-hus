@@ -58,10 +58,11 @@ class TestElVerificadorLeeLosDosOrdenes:
             (
                 "EN VIRTUD DE LO DISPUESTO EN LA LEY 100 DE 1993, ARTÍCULO 48, EL DECRETO 1795 "
                 "DE 2000, ARTÍCULO 5, Y LA RESOLUCIÓN 2284 DE 2023, ARTÍCULO 12, SE REAFIRMA.",
+                # 01-12-2026 (Fase 1, MG-36): el art. 12 de la Res. 2284 ya está cargado y
+                # la oración no le atribuye nada («SE REAFIRMA» lo dice el escrito).
                 [
                     "Art. 48 LEY 100/1993",
                     "Art. 5 DECRETO 1795/2000",
-                    "Art. 12 RESOLUCIÓN 2284/2023",
                 ],
             ),
         ],
@@ -127,7 +128,12 @@ class TestElVerificadorLeeLosDosOrdenes:
         assert falso not in _no_verificables(texto)
 
     def test_sin_aviso_falso_el_recordatorio_sigue_saliendo(self):
-        texto = "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LA FACTURACIÓN."
+        # 01-12-2026 (MG-36): decía «REGULA LA FACTURACIÓN», que el art. 2.5.3.4.1.1
+        # no dice (es el objeto del capítulo de los acuerdos de voluntades). Pasaba
+        # porque el número con puntos no se leía; ahora se lee, el artículo está
+        # cargado y esa atribución saca el aviso BAJA de la Fase 1, que es cierto
+        # (`test_la_fase_1_de_la_normativa.py`, el Decreto 780). Aquí va lo que sí dice.
+        texto = "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LOS ACUERDOS DE VOLUNTADES."
         assert verificar_citas(texto)["issues"] == []
 
     @pytest.mark.parametrize(

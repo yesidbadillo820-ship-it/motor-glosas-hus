@@ -5,6 +5,16 @@ GET  /entrada-unica/procesos                 — los procesos (los propios; coor
 GET  /entrada-unica/procesos/{id}            — cómo va, el resultado y el historial
 POST /entrada-unica/procesos/{id}/decisiones — anotar una autorización (quién y cuándo)
 GET  /entrada-unica/procesos/{id}/reporte    — el reporte en Excel
+GET  /entrada-unica/procesos/{id}/avance     — cómo va cada entidad del libro, contado ahora
+GET  /entrada-unica/control-de-envios.xlsx   — lo enviado a las entidades, en un Excel
+
+Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
+lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
+
+El MASIVO para el Ing. Nelson (01-12-2026, `app/services/masivo_del_ing.py`):
+POST /entrada-unica/procesos/{id}/masivo-del-ing — el ZIP con lo listo de ese libro
+POST /entrada-unica/masivo-del-ing               — lo mismo, con un export de SEGUIMIENTO
+                                                    que se sube aparte
 
 El robot de la entidad desde el proceso (06-11-2026, entrega 2):
 GET  /entrada-unica/procesos/{id}/envios          — cada factura con su estado en el portal
@@ -26,19 +36,29 @@ La lógica está en `app/services/entrada_unica.py` (la revisión),
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_coordinador_o_admin_no_gestor
 from app.api.routers.lotes import verificar_token_agente
+from app.core.tz import TZ_BOGOTA, ahora_utc
 from app.database import get_db
 from app.models.db import EnvioFacturaRecord, ProcesoEntradaRecord, UsuarioRecord
-from app.services import envios_factura, procesos_entrada
+from app.models.schemas import AvanceDelLibroOut
+from app.services import (
+    avance_del_libro,
+    control_de_envios,
+    envios_factura,
+    masivo_del_ing,
+    procesos_entrada,
+)
+from app.services.entrada_unica import TIPO_LIBRO_CARTERA
 
 router = APIRouter(prefix="/entrada-unica", tags=["entrada-unica"])
 
@@ -201,6 +221,186 @@ def bajar_reporte(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="REPORTE {p.codigo}.xlsx"'},
     )
+
+
+# ── Cómo va cada entidad y lo enviado (01-12-2026) ─────────────────────────
+
+
+@router.get("/procesos/{proceso_id}/avance", response_model=AvanceDelLibroOut)
+def como_va_cada_entidad(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Cuántas glosas de cada entidad del libro van sin importar, sin analizar, sin
+    calificar, NO LISTO, LISTO, respondidas, radicadas y cerradas, contado en la base en
+    el momento. No cambia ninguna glosa."""
+    p = _proceso(db, proceso_id, usuario)
+    if p.estado != procesos_entrada.TERMINADO or p.tipo_archivo != TIPO_LIBRO_CARTERA:
+        raise HTTPException(
+            409, "Cómo va cada entidad sale cuando el motor termina de revisar un libro de Cartera."
+        )
+    return avance_del_libro.avance(db, p)
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/control-de-envios.xlsx")
+def bajar_control_de_envios(
+    desde: Optional[date] = None,
+    hasta: Optional[date] = None,
+    entidad: str = Query("", max_length=120),
+    proceso: Optional[int] = None,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Lo enviado a las entidades en un solo Excel: entidad, factura, valor, GI, canal,
+    fecha, radicado de la entidad y la evidencia. `proceso`: solo las facturas de ese
+    libro de «Subir Excel». La descarga queda en la auditoría."""
+    from app.repositories.audit_repository import AuditRepository
+
+    facturas: Optional[list[str]] = None
+    origen = ""
+    p: Optional[ProcesoEntradaRecord] = None
+    if proceso is not None:
+        p = _proceso(db, proceso, usuario)
+        try:
+            por_entidad = avance_del_libro.glosas_del_proceso(db, p)
+        except avance_del_libro.SinElLibro as e:
+            raise HTTPException(409, str(e)) from e
+        facturas = [str(f) for lista in por_entidad.values() for f, _c, _v in lista]
+        origen = f"el libro del proceso {p.codigo}"
+    try:
+        control = control_de_envios.armar(
+            db, desde=desde, hasta=hasta, entidad=entidad, facturas=facturas
+        )
+    except control_de_envios.FechasAlReves as e:
+        raise HTTPException(400, str(e)) from e
+    quien = getattr(usuario, "nombre", None) or usuario.email
+    contenido = control_de_envios.a_excel(
+        control, generado_por=f"{quien} <{usuario.email}>", origen=origen
+    )
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion="CONTROL_DE_ENVIOS_EXCEL",
+        tabla="historial",
+        detalle=(
+            f"Control de envíos: {len(control.envios)} envío(s)"
+            + (f", {origen}" if origen else "")
+            + (f", desde {desde:%d/%m/%Y}" if desde else "")
+            + (f", hasta {hasta:%d/%m/%Y}" if hasta else "")
+            + (f", entidad «{entidad.strip()}»" if entidad.strip() else "")
+        ),
+    )
+    dia = ahora_utc().astimezone(TZ_BOGOTA).strftime("%d%m%Y")
+    nombre = f"CONTROL_DE_ENVIOS_{p.codigo}_{dia}.xlsx" if p else f"CONTROL_DE_ENVIOS_{dia}.xlsx"
+    return Response(
+        content=contenido,
+        media_type=XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
+# ── El MASIVO para el Ing. Nelson (01-12-2026) ─────────────────────────────
+
+
+class MasivoIn(BaseModel):
+    #: La FECHA DE CARGUE. Sin ella, hoy en Bogotá.
+    fecha_cargue: Optional[date] = None
+    #: True: van otra vez las facturas que ya salieron en un MASIVO de este libro.
+    incluir_ya_salieron: bool = False
+
+
+def _hoy() -> date:
+    return ahora_utc().astimezone(TZ_BOGOTA).date()
+
+
+def _el_zip_del_masivo(masivo: masivo_del_ing.Masivo, nombre: str) -> Response:
+    """El ZIP, con lo que trae en las cabeceras: la pantalla lo dice al bajarlo."""
+    return Response(
+        content=masivo.zip,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "X-Masivo-Facturas": str(len(masivo.facturas)),
+            "X-Masivo-Renglones": str(masivo.renglones),
+            "X-Masivo-Archivos": str(len(masivo.archivos)),
+            "X-Masivo-Entidades": str(len(masivo.entidades)),
+            "X-Masivo-Por-Revisar": str(len(masivo.revisar)),
+            "X-Masivo-Facturas-Por-Revisar": str(len({r.renglon.factura for r in masivo.revisar})),
+            "X-Masivo-Ya-Salieron": str(masivo.ya_salieron),
+            "X-Masivo-Quejas": str(len(masivo.quejas)),
+        },
+    )
+
+
+@router.post("/procesos/{proceso_id}/masivo-del-ing")
+def bajar_masivo_del_ing(
+    proceso_id: int,
+    body: Optional[MasivoIn] = None,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """El MASIVO para el Ing. Nelson con lo que el motor tiene listo de este libro (CO-26 a
+    CO-30): un MASIVO por entidad, su correo, el REVISAR y el LEAME, en un ZIP. No envía
+    nada; queda anotado en el proceso qué facturas salieron, para no repetirlas."""
+    body = body or MasivoIn()
+    p = _proceso(db, proceso_id, usuario)
+    if p.estado != procesos_entrada.TERMINADO or p.tipo_archivo != TIPO_LIBRO_CARTERA:
+        raise HTTPException(
+            409, "El MASIVO sale cuando el motor termina de revisar un libro de Cartera."
+        )
+    try:
+        masivo = masivo_del_ing.del_proceso(
+            db,
+            p,
+            fecha_cargue=body.fecha_cargue or _hoy(),
+            incluir_ya_salieron=body.incluir_ya_salieron,
+            usuario=usuario,
+        )
+    except (avance_del_libro.SinElLibro, masivo_del_ing.SinElExport) as e:
+        raise HTTPException(409, str(e)) from e
+    return _el_zip_del_masivo(masivo, f"MASIVO ING {p.codigo} {masivo.fecha_cargue:%d%m%Y}.zip")
+
+
+@router.post("/masivo-del-ing")
+async def masivo_con_un_export(
+    archivo: UploadFile = File(...),
+    fecha_cargue: Optional[date] = Form(None),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """El MASIVO con un export de SEGUIMIENTO de DGH que se sube aparte, para las glosas que
+    no entraron por «Subir Excel». La respuesta de cada renglón es la del motor para su Oid.
+    La descarga queda en la auditoría."""
+    from app.repositories.audit_repository import AuditRepository
+
+    nombre = archivo.filename or "export.xlsx"
+    if not nombre.lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(
+            400, "Suba el export de SEGUIMIENTO de DGH en Excel (.xlsx), con ListadoConceptos.Oid."
+        )
+    contenido = await archivo.read()
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío. Vuelva a escogerlo.")
+    if len(contenido) > MAX_BYTES:
+        raise HTTPException(413, "El archivo pasa de 40 MB: revise que sea el export de DGH.")
+    try:
+        masivo = masivo_del_ing.de_un_export(
+            db, contenido, nombre=nombre, fecha_cargue=fecha_cargue or _hoy(), usuario=usuario
+        )
+    except masivo_del_ing.SinElExport as e:
+        raise HTTPException(400, f"«{nombre}»: {e}") from e
+    AuditRepository(db).registrar(
+        usuario_email=usuario.email,
+        usuario_rol=usuario.rol,
+        accion=masivo_del_ing.ACCION,
+        tabla="historial",
+        detalle=f"{masivo_del_ing.resumen(masivo)} · con el export «{nombre}»"[:1000],
+    )
+    return _el_zip_del_masivo(masivo, f"MASIVO ING {masivo.fecha_cargue:%d%m%Y}.zip")
 
 
 # ── El robot de la entidad, desde el proceso (entrega 2) ───────────────────

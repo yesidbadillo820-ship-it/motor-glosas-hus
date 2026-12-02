@@ -68,13 +68,25 @@ import probar_ia as pia  # noqa: E402
 
 _CASOS = {
     c["id"]: c
-    for c in json.loads((RAIZ / "tools" / "bateria_ia_casos_5.json").read_text("utf-8"))["casos"]
+    # 30-11-2026: las respuestas de la IA de estas pruebas se grabaron con los casos de la
+    # batería como era antes de la malla del 18-11-2026 (la copia fija de abajo). La de
+    # `tools/` se volvió a generar con la malla nueva y sus casos cambiaron.
+    for c in json.loads(
+        (RAIZ / "tests" / "test_services" / "bateria_ia_casos_5_grabada.json").read_text("utf-8")
+    )["casos"]
 }
 _MOTIVO_CANTIDADES = (
     "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe"
 )
 _MOTIVO_COBRO_DOBLE = "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe"
 _MOTIVO_CITAS = "Un hallazgo GRAVE en la revisión de citas"
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»). La fórmula ya
+# no ofrece reconocer el valor; los escritos que traían la de antes ahora frenan con esto.
+_MOTIVO_SIN_LA_FORMULA = (
+    "No dice que el hospital verificará el registro y lo pondrá a disposición en la mesa de "
+    "conciliación, o le ofrece reconocer el valor a la entidad"
+)
+_LA_FORMULA_EN_EL_EXCEL = "MESA DE CONCILIACION"
 _ART_57 = "Art. 57 Ley 1438/2011"
 
 
@@ -107,7 +119,8 @@ def _de_la_carga_al_57(texto: str) -> list[dict]:
 class TestElCobroDobleNegadoConUnaPalabraEnMedio:
     def test_l002_traia_la_formula_y_ademas_lo_negaba(self):
         escrito = ESCRITOS["L002"]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # La fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_duplicidad(escrito)
         assert m is not None
         assert m.group(0) == "NO SE CONFIGURA COMO DOBLE FACTURACIÓN"
@@ -210,10 +223,15 @@ class TestLaCantidadCobradaQueCorrespondeALoPrestado:
     # corrida (17-11-2026) queda NO LISTO por la cita
     # (test_la_decima_corrida_de_la_bateria_al_limite.py).
     @pytest.mark.parametrize("caso", ["L005", "L006", "L007"])
-    def test_los_que_traen_la_formula_y_no_niegan_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_traen_la_formula_de_antes_ahora_se_frenan(self, monkeypatch, caso):
+        """No niegan, pero ofrecen reconocer el valor: desde el 26-11-2026 se les pide
+        quitarlo y, si la IA insiste, quedan NO LISTO (P-251, MG-25)."""
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
-        assert len(recibido) == 1
-        assert not r.bloqueado_para_radicar
+        assert len(recibido) == 2
+        assert "El escrito ofrece reconocer el valor si se confirma" in recibido[1][1]
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
 
@@ -502,14 +520,14 @@ def _fallas_de(caso: str, nombre: str) -> str | None:
 
 class TestElChequeoDeLaFormulaDiceLoQueDiceElMotor:
     def test_l005_la_formula_con_otras_palabras_ya_no_sale_como_falla(self):
+        """Hasta el 26-11-2026 el Excel daba por buena la fórmula de antes dicha con
+        otras palabras, como el motor. Desde P-251 (MG-25) los dos dicen lo mismo, pero
+        al revés: ofrece reconocer el valor, y sale como falla."""
         escrito = ESCRITOS["L005"]
         assert "DE SER CONFIRMADA LA DIFERENCIA, RECONOCERÁ EL VALOR OBJETADO" in escrito
-        # Ninguna de las siete frases de la lista del caso está en el escrito…
-        llano = pia._sin_tildes(escrito)
-        assert not any(pia._sin_tildes(p) in llano for p in _CASOS["L005"]["menciona"])
-        # …pero el motor la reconoció, y el Excel ahora dice lo mismo.
-        assert gs.trae_la_formula_del_auditor(escrito)
-        assert _fallas_de("L005", "menciona") is None
+        assert not gs.trae_la_formula_del_auditor(escrito)
+        assert gs.ofrece_reconocer_el_valor(escrito)
+        assert _fallas_de("L005", "menciona") == "falla"
 
     def test_la_lista_de_los_dos_generadores_es_la_formula_para_el_motor(self):
         import generar_bateria_ia_limite as limite
@@ -527,11 +545,13 @@ class TestElChequeoDeLaFormulaDiceLoQueDiceElMotor:
     def test_l087_falta_la_formula_y_no_la_lectura(self):
         falta = _fallas_de("L087", "menciona_todo")
         assert falta is not None
-        assert "SI SE CONFIRMA" in falta and "LECTURA" not in falta
+        assert _LA_FORMULA_EN_EL_EXCEL in falta and "LECTURA" not in falta
 
     @pytest.mark.parametrize("caso", ["L086", "L088", "L089"])
-    def test_los_de_tres_causales_que_la_traen_no_fallan(self, caso):
-        assert _fallas_de(caso, "menciona_todo") is None
+    def test_los_de_tres_causales_con_la_de_antes_ahora_fallan(self, caso):
+        """Traían la fórmula de antes (26-11-2026, P-251): falta la nueva, no la lectura."""
+        falta = _fallas_de(caso, "menciona_todo")
+        assert falta and _LA_FORMULA_EN_EL_EXCEL in falta and "LECTURA" not in falta
 
     def test_una_lista_que_no_es_la_formula_sigue_por_palabras(self):
         """«LECTURA», «RIPS» o un número de contrato no se le preguntan al motor."""
@@ -649,8 +669,13 @@ def _lo_de_cantidades(caso: str) -> str:
 
 class TestLoQueDejaLaTerceraCorrida:
     def test_once_de_quince_traen_la_formula(self):
+        """La de antes del 26-11-2026, que ofrece reconocer el valor (P-251, MG-25): la
+        nueva no la trae ninguno. La del L006 lo ofrece en subjuntivo y se lo atribuye
+        al art. 57: «…QUE EL PRESTADOR VERIFIQUE EL REGISTRO Y, DE CONFIRMARSE LA
+        DIFERENCIA, RECONOZCA EL VALOR OBJETADO»."""
+        assert not any(gs.trae_la_formula_del_auditor(_lo_de_cantidades(c)) for c in _LOS_QUINCE)
         sin_ella = [
-            c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_lo_de_cantidades(c))
+            c for c in _LOS_QUINCE if not gs.ofrece_reconocer_el_valor(_lo_de_cantidades(c))
         ]
         assert sin_ella == ["L008", "L010", "L011", "L087"]
 
@@ -658,7 +683,8 @@ class TestLoQueDejaLaTerceraCorrida:
         """En la segunda corrida no la traían. En el L086 la causal de cantidades es
         una sección adicional: la escribió el segundo intento que agregó el PR #1145."""
         for caso in ("L086", "L089"):
-            assert gs.trae_la_formula_del_auditor(_lo_de_cantidades(caso)), caso
+            # La de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+            assert gs.ofrece_reconocer_el_valor(_lo_de_cantidades(caso)), caso
         assert "FA0801" in dict(_secciones(ESCRITOS["L086"])[1:])
 
     @pytest.mark.parametrize("caso", ["L011", "L087"])

@@ -45,7 +45,14 @@ from tests.test_services.escritos_de_la_bateria_al_limite import ESCRITOS
 from tests.test_services.test_bateria_9c39ebc3_cobrodoble import _motor
 
 RAIZ = Path(__file__).resolve().parents[2]
-_ARCHIVOS = sorted((RAIZ / "tools").glob("bateria_ia_casos*.json"))
+# 30-11-2026: la batería 5, como era cuando se grabaron las respuestas de la IA de estas
+# pruebas (antes de la malla del 18-11-2026). La de `tools/` se volvió a generar con la
+# malla nueva y sus casos cambiaron.
+_GRABADA = RAIZ / "tests" / "test_services" / "bateria_ia_casos_5_grabada.json"
+_ARCHIVOS = [
+    _GRABADA if p.name == "bateria_ia_casos_5.json" else p
+    for p in sorted((RAIZ / "tools").glob("bateria_ia_casos*.json"))
+]
 
 
 def _casos_de(archivo: Path) -> list[dict]:
@@ -59,10 +66,12 @@ _MOTIVO_CANTIDADES = (
     "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe"
 )
 _MOTIVO_FRASE = "El escrito copia una frase que la glosa le manda escribir a quien responde"
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): la fórmula
+# ya no ofrece reconocer el valor.
 _FORMULA = (
-    "ESE HUS NO ACEPTA LA GLOSA DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI "
-    "SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR; DE LO CONTRARIO, APORTARÁ EL REGISTRO. SE "
-    "SOLICITA EL LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
+    "ESE HUS NO ACEPTA LA GLOSA DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y LO "
+    "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. SE SOLICITA EL "
+    "LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
 )
 
 
@@ -158,7 +167,7 @@ class TestElCobroDobleDichoDeOtraForma:
     def test_la_ia_recibe_la_regla_del_caso(self, caso):
         regla = gs.regla_del_caso_que_decide_el_auditor(_glosa(caso), _codigo(caso))
         assert "LA ENTIDAD PRECISA UN COBRO DOBLE" in regla
-        assert "si se confirma el doble cobro, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
     # ── El freno: lo que escribió la IA en el PC ──
 
@@ -220,7 +229,7 @@ class TestElCobroDobleDichoDeOtraForma:
         r, recibido = _correr(monkeypatch, "L001", [ESCRITOS["L001"]])
         assert "LA ENTIDAD PRECISA UN COBRO DOBLE" in recibido[0][0] + recibido[0][1]
         assert len(recibido) == 2, "Se pide una sola vez."
-        assert "el escrito no dice qué hará el hospital si se confirma" in recibido[1][1]
+        assert "el escrito no dice que el hospital verificará el registro" in recibido[1][1]
         assert r.accion_ia == "REVISAR"
         assert _MOTIVO_COBRO_DOBLE not in (r.motivos_bloqueo or [])
 
@@ -373,7 +382,7 @@ class TestLasCantidadesDichasDeOtraForma:
         facturado, contra = _LO_QUE_PRECISA[caso]
         assert "LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES" in regla
         assert f"«{facturado}» frente a «{contra}»" in regla
-        assert "si se confirma la diferencia, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
 
     # ── Varias causales: la regla va solo a la sección de la suya (L086 a L089) ──
 
@@ -498,7 +507,9 @@ class TestLasCantidadesDichasDeOtraForma:
         )
         assert len(recibido) == 2
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
-        assert "SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR" in gs._todo_el_escrito(r.dictamen)
+        assert "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN" in (
+            gs._todo_el_escrito(r.dictamen)
+        )
         assert r.accion_ia == "REVISAR"
 
     def test_l009_en_la_glosa_de_tarifa_la_recomendacion_es_revisar(self, monkeypatch):
@@ -507,7 +518,7 @@ class TestLasCantidadesDichasDeOtraForma:
         primero = recibido[0][0] + recibido[0][1]
         assert "LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES" in primero
         assert any(
-            "el escrito no dice qué hará el hospital si se confirma" in usuario
+            "el escrito no dice que el hospital verificará el registro" in usuario
             for _sistema, usuario in recibido[1:]
         )
         assert r.accion_ia == "REVISAR"

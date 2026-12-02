@@ -35,3 +35,11 @@
 # archivo de `bitacora/` (ver bitacora/README.md y tools/juntar_bitacora.py).
 BITACORA.md merge=union
 CHANGELOG.md merge=union
+
+# 02-12-2026 — La línea base congelada (data/linea_base/) se guarda byte a byte. Su
+# huella (.sha256) se sacó sobre los archivos tal como salieron del PC: el JSON va con
+# finales LF y el CSV con CRLF. Si git les cambiara los finales de línea al bajarlos en
+# Windows, `sha256sum -c` dejaría de dar OK.
+data/linea_base/*.csv -text
+data/linea_base/*.json -text
+data/linea_base/*.sha256 -text

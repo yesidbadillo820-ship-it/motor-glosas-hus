@@ -703,9 +703,10 @@ class TestAvisosDeValor:
     def test_sin_export_del_dgh_no_inventa_avisos(self):
         assert cd.avisos_de_valor([{"factura": "HUS1", "slnserpro": "X", "valor": 1}], None) == []
 
-    def test_con_codigos_de_glosa_distintos_dice_que_caben(self):
-        """Lote FAMISANAR_19_NOV (23-11-2026): el estudio glosado por CL0801 y por
-        SO0801. El aviso sigue, pero dice que cada glosa cabe sola."""
+    def test_con_codigos_de_glosa_distintos_dice_que_dgh_los_suma(self):
+        """Lote FAMISANAR_19_NOV: el estudio glosado por CL0801 y por SO0801. El
+        23-11 el aviso decía que cada glosa cabía sola. DGH devolvió el lote del
+        20-NOV con «El TOTAL de conceptos objetados al servicio…»: los suma."""
         dgh = {"HUS1": _factura([("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)])}
         renglones = [
             {"factura": "HUS1", "slnserpro": "954601H", "valor": 131500, "codigo_glosa": c}
@@ -714,6 +715,8 @@ class TestAvisosDeValor:
         avisos = cd.avisos_de_valor(renglones, dgh)
         assert len(avisos) == 1
         assert "códigos de glosa distintos (CL0801 y SO0801)" in avisos[0]
+        assert "DGH suma los códigos de un servicio" in avisos[0]
+        assert "cabe solo" not in avisos[0]
 
     def test_con_la_misma_glosa_no_dice_que_caben(self):
         dgh = {"HUS1": _factura([("954601H", "EMISIONES OTOACUSTICAS", 1, 131500)])}

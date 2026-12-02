@@ -156,7 +156,7 @@ def _decodificar(crudo: bytes) -> str:
         try:
             return crudo.decode(cod)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; latin-1 lee cualquier byte
     return crudo.decode("utf-8", errors="ignore")
 
 
@@ -212,7 +212,9 @@ def indexar_share(base: Path, meses: list[str] | None = None) -> dict[str, list[
         for cont in contenedores:
             try:
                 hijos = list(cont.iterdir())
-            except OSError:
+            except OSError as exc:
+                # Sin este aviso, sus facturas salían «no aparece en el share».
+                logger.warning(f"No pude leer la carpeta {cont} ({exc}): sus facturas no entran.")
                 continue
             for carpeta in hijos:
                 if not carpeta.is_dir():
@@ -257,7 +259,9 @@ def leer_rips_carpeta(carpeta: Path) -> DatosRips:
     for ruta in sorted(carpeta.rglob("*.json")):
         try:
             raw = json.loads(_decodificar(ruta.read_bytes()))
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            # Antes se saltaba callado: la factura salía «sin RIPS legible» sin decir cuál.
+            datos.obs.append(f"no se pudo leer {ruta.name}: {exc}")
             continue
         if not _es_rips_json(raw):
             continue  # p.ej. ResultadosDoker_*.json (CUV), no es un RIPS
@@ -295,7 +299,8 @@ def leer_rips_carpeta(carpeta: Path) -> DatosRips:
                 continue
             try:
                 texto = _decodificar(ruta.read_bytes())
-            except OSError:
+            except OSError as exc:
+                datos.obs.append(f"no se pudo leer {ruta.name}: {exc}")
                 continue
             tipo_archivo = ruta.name[:2].upper()
             datos.fuente = "TXT (RIPS Res. 3374/2000)"
@@ -452,7 +457,7 @@ def _fechas_desde_texto_pdf(texto: str) -> dict[str, date]:
         try:
             f = date(int(anio), mes, int(dia))
         except ValueError:
-            continue
+            continue  # adorno: una fecha que no existe (31 de febrero) no se toma
         clave = etiqueta.lower()
         if clave not in fechas:
             fechas[clave] = f
@@ -829,7 +834,9 @@ def armar_radicacion(
         for ruta in sorted(carpeta_fe.rglob("*.json")):
             try:
                 raw = json.loads(_decodificar(ruta.read_bytes()))
-            except (OSError, ValueError):
+            except (OSError, ValueError) as exc:
+                # Antes se saltaba callado y la carpeta del cargue quedaba sin su RIPS.
+                obs.append(f"NO se pudo leer {ruta.name} (no se copió): {exc}")
                 continue
             if _es_rips_json(raw):
                 destino_json = rips_dir / f"{fac}.json"

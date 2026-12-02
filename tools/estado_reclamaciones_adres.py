@@ -71,6 +71,19 @@ def decir(mensaje: str) -> None:
     print(f"[{datetime.now():%H:%M:%S}] {mensaje}", flush=True)
 
 
+def borrar_avance(ruta: Path) -> None:
+    """Completo: la próxima vez se empieza de cero. Si no se deja borrar, se dice,
+    porque otra corrida del mismo día seguiría desde este avance (antes se callaba,
+    28-11-2026)."""
+    try:
+        ruta.unlink(missing_ok=True)
+    except OSError as e:
+        decir(
+            f"Ojo: no pude borrar {ruta.name} ({e}). Si lo vuelve a correr hoy, use "
+            "--empezar-de-cero para que no siga desde este avance."
+        )
+
+
 # ─── El avance (para seguir donde quedó) ───────────────────────────────
 
 
@@ -164,7 +177,7 @@ def leer_fecha(texto: str) -> datetime | None:
         try:
             return datetime.strptime(t, f)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, devuelve None
     return None
 
 
@@ -672,10 +685,7 @@ def main(argv=None) -> int:
             f"({len(avance.paginas)} página(s) ya leídas)."
         )
         return 1
-    try:
-        ruta_avance.unlink()  # completo: la próxima vez se empieza de cero
-    except OSError:
-        pass
+    borrar_avance(ruta_avance)
     filas, _ = consolidar(avance)
     print(f"LISTO: {len(avance.paginas)} páginas, {len(filas)} reclamaciones. {ruta_excel}")
     return 0

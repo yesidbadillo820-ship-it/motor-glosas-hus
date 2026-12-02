@@ -45,9 +45,10 @@ from __future__ import annotations
 import html as _html
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from io import BytesIO
-from typing import Optional
+from types import SimpleNamespace
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -281,8 +282,12 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
             from app.services.glosa_service import TEXTO_RATIFICADA
 
             return TEXTO_RATIFICADA
-        except Exception:
-            pass
+        except Exception as e_fijo:
+            # Antes se callaba (28-11-2026): a DGH iba el escrito convertido, sin decirlo.
+            logger.warning(
+                f"[DGH] Glosa {getattr(glosa, 'id', '?')}: no pude usar el texto fijo de "
+                f"ratificada ({e_fijo}); va el escrito convertido."
+            )
     if "texto_fijo/extemporanea" in modelo:
         try:
             from app.services.glosa_service import generar_texto_extemporanea
@@ -291,8 +296,12 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
             if dias <= 0:
                 dias = 21
             return generar_texto_extemporanea(dias)
-        except Exception:
-            pass
+        except Exception as e_fijo:
+            # Antes se callaba (28-11-2026).
+            logger.warning(
+                f"[DGH] Glosa {getattr(glosa, 'id', '?')}: no pude usar el texto fijo de "
+                f"extemporánea ({e_fijo}); va el escrito convertido."
+            )
 
     # Caso general: HTML → texto + quitar emojis + quitar headers de debug.
     # 13-10-2026: primero se quitan los recuadros que son para el auditor, como
@@ -320,6 +329,27 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
     # Algunas respuestas tienen un pipe delimiter · residual
     txt = re.sub(r"^\s*[·\|]\s*", "", txt).strip()
     return txt
+
+
+def glosa_para_limpiar(escrito: Any, libro: Any) -> Any:
+    """La glosa con que se limpia el escrito de un renglón (`limpiar_dictamen_para_dgh`).
+
+    01-12-2026. El escrito de un concepto contestado en «Analizar» (PN-82) se limpia con la
+    glosa que lo contestó, no con la del libro: si la del libro entró como ratificada, su
+    texto fijo tapaba la respuesta del concepto. `escrito` es un
+    `respuesta_del_concepto.EscritoDelRenglon`.
+
+    El texto fijo de la extemporánea se vuelve a escribir con los días de la glosa: si la
+    que contesta no los tiene, van los del libro; si tampoco, se limpia el escrito tal
+    cual, para no poner unos días de relleno."""
+    g = getattr(escrito, "glosa", None) or libro
+    modelo = str(getattr(g, "modelo_ia", "") or "")
+    dias = int(
+        getattr(g, "dias_radicacion_dgh", 0) or getattr(libro, "dias_radicacion_dgh", 0) or 0
+    )
+    if "texto_fijo/extemporanea" in modelo.lower() and dias <= 0:
+        modelo = ""
+    return SimpleNamespace(id=getattr(g, "id", None), modelo_ia=modelo, dias_radicacion_dgh=dias)
 
 
 # ─── Resolución del tercero (EPS) ─────────────────────────────────────────
@@ -474,17 +504,56 @@ def _fmt_fecha_hora(dt) -> str:
 # ─── Generación del Excel ─────────────────────────────────────────────────
 
 
+def respondidas_entre(desde: date, hasta: date):
+    """Condición de la consulta: la glosa se respondió entre esos días de Bogotá, los
+    dos incluidos. Cuenta que su escrito se haya guardado ese día
+    (`dictamen_generado_en`) o que uno de sus conceptos haya recibido su respuesta
+    ese día (`ConceptoGlosaRecord.respondido_en`, PN-82).
+
+    01-12-2026: el «Formato DGH» sin fechas bajaba todo lo respondido desde siempre,
+    y Yesid lo necesitaba «con la respuesta al día de hoy» para el masivo del Ing.
+    Las fechas de «Historial» son las del día en que la glosa entró al motor; esta es
+    la del día en que se respondió."""
+    from sqlalchemy import and_, or_, select
+
+    from app.repositories.glosa_repository import _inicio_del_dia_en_utc
+
+    if desde > hasta:
+        desde, hasta = hasta, desde
+    a = _inicio_del_dia_en_utc(desde)
+    b = _inicio_del_dia_en_utc(hasta + timedelta(days=1))
+    return or_(
+        and_(GlosaRecord.dictamen_generado_en >= a, GlosaRecord.dictamen_generado_en < b),
+        GlosaRecord.id.in_(
+            select(ConceptoGlosaRecord.glosa_id).where(
+                ConceptoGlosaRecord.respondido_en >= a, ConceptoGlosaRecord.respondido_en < b
+            )
+        ),
+    )
+
+
 def generar_filas_dgh(
     db: Session,
     glosas: list[GlosaRecord],
     fecha_cargue: Optional[datetime] = None,
     fuera: Optional[list[dict]] = None,
+    sin_oid: Optional[list[dict]] = None,
 ) -> list[dict]:
     """Arma las filas (una por concepto) listas para escribir al Excel.
 
     Una glosa cuyo texto trae instrucciones del motor no va (19-11-2026): si se
     pasa `fuera`, ahí se anota `{"factura", "glosa_id", "marcas"}` de cada una.
+
+    01-12-2026 (el Excel del 01-12, HUS0000577180): cada concepto contestado en
+    «Analizar» (PN-82) lleva su escrito, su código y lo aceptado, como el PDF radicable
+    y el robot de los portales (`respuesta_del_concepto.escritos_de_los_renglones`).
+    Antes llevaba el código y lo aceptado de la glosa entera: el CL0701 decía «ESE HUS
+    ACEPTA GLOSA $ 12.940» con RE9901 y $ 0. Si se pasa `sin_oid`, ahí se anota
+    `{"factura", "glosa_id"}` de cada glosa que va con un renglón sin el Oid de DGH, que
+    DGH no puede cargar (CO-26). Ese renglón sigue en el archivo.
     """
+    from app.services.respuesta_del_concepto import escritos_de_los_renglones
+
     if fecha_cargue is None:
         fecha_cargue = datetime.now()
     fcargue = _fmt_fecha(fecha_cargue)
@@ -493,15 +562,50 @@ def generar_filas_dgh(
     ids = [g.id for g in glosas if g.id]
     conceptos_por_glosa: dict[int, list[ConceptoGlosaRecord]] = {}
     if ids:
-        todos = db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id.in_(ids)).all()
+        todos = (
+            db.query(ConceptoGlosaRecord)
+            .filter(ConceptoGlosaRecord.glosa_id.in_(ids))
+            .order_by(ConceptoGlosaRecord.id)
+            .all()
+        )
         for c in todos:
             conceptos_por_glosa.setdefault(c.glosa_id, []).append(c)
+    # La glosa que contestó cada concepto en «Analizar» (PN-82), la más nueva, como
+    # `respuesta_del_concepto.copias_de`: de a 500, en pocas consultas.
+    ids_conceptos = [c.id for lista in conceptos_por_glosa.values() for c in lista]
+    copias: dict[int, GlosaRecord] = {}
+    for i in range(0, len(ids_conceptos), 500):
+        for copia in (
+            db.query(GlosaRecord)
+            .filter(GlosaRecord.responde_concepto_id.in_(ids_conceptos[i : i + 500]))
+            .order_by(GlosaRecord.id.asc())
+        ):
+            copias[copia.responde_concepto_id] = copia
 
     filas = []
     for g in glosas:
         nombre_an, nombre_na, nit = resolver_tercero(g)
         estado_cxc = estado_cxc_objecion(g)
-        observacion_limpia = limpiar_dictamen_para_dgh(g.dictamen or "", g)
+        # 01-12-2026: el «Formato DGH» se quedaba pensando y no sacaba nada. Cada
+        # concepto sin escrito propio usa el de la glosa, y se limpiaba una vez por
+        # concepto: en una factura de 1.328 conceptos (la HUS0000566818), el mismo
+        # texto 1.328 veces. Ahora cada texto se limpia una vez por glosa. La
+        # limpieza solo depende del texto y de la glosa con que se limpia.
+        limpios: dict[tuple, str] = {}
+
+        def _limpio(html: str, con: Any = None) -> str:
+            glosa_de = con if con is not None else g
+            llave = (
+                getattr(glosa_de, "id", None),
+                getattr(glosa_de, "modelo_ia", None),
+                getattr(glosa_de, "dias_radicacion_dgh", None),
+                html,
+            )
+            if llave not in limpios:
+                limpios[llave] = limpiar_dictamen_para_dgh(html, glosa_de)
+            return limpios[llave]
+
+        observacion_limpia = _limpio(g.dictamen or "")
         codigo_resp = codigo_respuesta_efectivo(g)
         valor_aceptado = float(g.valor_aceptado or 0.0)
         fecha_doc = _fmt_fecha(g.fecha_documento_dgh or g.creado_en)
@@ -512,16 +616,34 @@ def generar_filas_dgh(
         valor_factura = float(g.valor_factura or 0.0)
 
         conceptos = conceptos_por_glosa.get(g.id, [])
+        escrito_de = (
+            {e.concepto.id: e for e in escritos_de_los_renglones(g, conceptos, copias)}
+            if conceptos
+            else {}
+        )
+
+        def _del_concepto(c: ConceptoGlosaRecord) -> tuple[str, str, float]:
+            """(OBSERVACION, CODIGO RESPUESTA, VALOR ACEPTADO) del renglón del concepto."""
+            e = escrito_de.get(c.id)
+            if e is not None and not e.de_la_factura:
+                if e.html:
+                    obs = _limpio(e.html, glosa_para_limpiar(e, g))
+                else:  # sin respuesta propia: como antes, el escrito de la glosa
+                    obs = _limpio(c.dictamen_html or g.dictamen or "")
+                return obs, (e.codigo or codigo_resp), float(e.aceptado or 0.0)
+            html = (e.html if e is not None else "") or c.dictamen_html or g.dictamen or ""
+            return _limpio(html), codigo_resp, valor_aceptado
+
+        renglones = [_del_concepto(c) for c in conceptos]
         # Lo que irá en OBSERVACION, renglón por renglón, y si trae instrucciones.
-        obs_conceptos = [
-            limpiar_dictamen_para_dgh(c.dictamen_html or g.dictamen or "", g) for c in conceptos
-        ]
+        obs_conceptos = [obs for obs, _, _ in renglones]
         textos_del_caso = "\n".join(
             [g.texto_glosa_original or "", g.observacion_eps or ""]
             + [c.observacion_eps or "" for c in conceptos]
         )
         marcas: list[str] = []
-        for obs in obs_conceptos or [observacion_limpia]:
+        # Cada texto distinto se revisa una vez: el mismo texto da las mismas marcas.
+        for obs in dict.fromkeys(obs_conceptos or [observacion_limpia]):
             for m in instrucciones_del_motor(obs, textos_del_caso):
                 if m not in marcas:
                     marcas.append(m)
@@ -533,6 +655,10 @@ def generar_filas_dgh(
             if fuera is not None:
                 fuera.append({"factura": factura, "glosa_id": g.id, "marcas": marcas})
             continue
+        if sin_oid is not None and (
+            not conceptos or any(not str(c.oid_dgh or "").strip() for c in conceptos)
+        ):
+            sin_oid.append({"factura": factura, "glosa_id": g.id})
 
         if not conceptos:
             # Fallback: 1 fila con los datos de la glosa misma
@@ -573,7 +699,7 @@ def generar_filas_dgh(
             continue
 
         # Una fila por concepto (formato canónico DGH)
-        for c, obs_c in zip(conceptos, obs_conceptos):
+        for c, (obs_c, codigo_c, aceptado_c) in zip(conceptos, renglones):
             # Ronda 39: fallback para descripción del servicio
             desc_servicio = (c.cups_descripcion or "").strip()
             if not desc_servicio:
@@ -610,8 +736,8 @@ def generar_filas_dgh(
                 or "",
                 "ListadoConceptos.Observaciones": c.observacion_eps or "",
                 "FECHA DE CARGUE": fcargue,
-                "CODIGO RESPUESTA": codigo_resp,
-                "VALOR ACEPTADO": valor_aceptado,
+                "CODIGO RESPUESTA": codigo_c,
+                "VALOR ACEPTADO": aceptado_c,
                 "OBSERVACION": obs_c,
             }
             filas.append(fila)
@@ -624,11 +750,13 @@ def generar_excel_dgh(
     glosas: list[GlosaRecord],
     fecha_cargue: Optional[datetime] = None,
     fuera: Optional[list[dict]] = None,
+    sin_oid: Optional[list[dict]] = None,
 ) -> BytesIO:
     """Construye el Excel con exactamente las 26 columnas DGH.
 
     `fuera` recibe las glosas que no van porque su texto trae instrucciones del
-    motor (ver `generar_filas_dgh`).
+    motor, y `sin_oid` las que van con un renglón sin el Oid de DGH (ver
+    `generar_filas_dgh`).
     """
     if not EXCEL_OK:
         raise ImportError("openpyxl no instalado")
@@ -646,7 +774,7 @@ def generar_excel_dgh(
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
-    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera)
+    filas = generar_filas_dgh(db, glosas, fecha_cargue=fecha_cargue, fuera=fuera, sin_oid=sin_oid)
     for i, fila in enumerate(filas, start=2):
         for col_idx, col in enumerate(COLUMNAS_DGH, start=1):
             # Ronda 30: sanear — un carácter de control en cualquier

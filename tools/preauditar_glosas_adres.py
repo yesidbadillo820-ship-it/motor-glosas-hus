@@ -688,6 +688,35 @@ def rta_glosa_completa(f: FilaMacro) -> str:
 # ─── Lectura ─────────────────────────────────────────────────────────────────
 
 
+def _hoja_del_reporte(ruta: Path, alias: dict[str, tuple[str, ...]]) -> tuple[list[list], int]:
+    """Las filas de la hoja que trae el encabezado del ADRES, y en qué fila está.
+
+    25-11-2026, paquete 31142. El libro que arma el equipo trae, además de la
+    hoja del ADRES, sus copias de trabajo: «GLOSA» (las mismas filas, corridas
+    una columna), «Hoja3» y «ASIGNACION». Antes se leían todas las hojas
+    pegadas una debajo de otra, con las columnas de la primera. Las filas de
+    «Hoja3» entraban con la cantidad aprobada como número de factura y el
+    código del servicio como valor glosado: 1.090 renglones de facturas «0»,
+    «1», «2», «4», «5» y «10» que no existen.
+
+    Ahora se usa una sola hoja: la primera donde aparece el encabezado.
+    """
+    if ruta.suffix.lower() in (".csv", ".txt"):
+        filas = _leer_filas(ruta)
+        return filas, _fila_encabezado(filas, alias, minimo=4)
+    wb = _abrir_libro(ruta, solo_lectura=True)
+    try:
+        nombres = list(wb.sheetnames)
+    finally:
+        wb.close()
+    for nombre in nombres:
+        filas = _leer_filas(ruta, hoja=nombre)
+        idx = _fila_encabezado(filas, alias, minimo=4)
+        if idx >= 0:
+            return filas, idx
+    return [], -1
+
+
 def leer_reporte(
     ruta: Path, paquete: str | None = None, minimo_glosado: float = 1.0
 ) -> list[FilaMacro]:
@@ -700,8 +729,7 @@ def leer_reporte(
     from ajustar_detallado_glosas import _ALIAS_COL_GLOSA
 
     alias = {**_ALIAS_COL_GLOSA, **_ALIAS_EXTRA}
-    filas = _leer_filas(ruta)
-    idx = _fila_encabezado(filas, alias, minimo=4)
+    filas, idx = _hoja_del_reporte(ruta, alias)
     if idx < 0:
         raise SystemExit(f"No reconocí el encabezado del reporte en {ruta.name}.")
     cols = _mapear_columnas(filas[idx], alias)

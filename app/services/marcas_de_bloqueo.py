@@ -27,12 +27,30 @@ misma lista que el freno, sin cargar el motor entero.
 
 from __future__ import annotations
 
+from app.services.frenos_del_escrito import (
+    MARCA_CODIGO_DE_LA_ENTIDAD,
+    MARCA_CODIGO_SIN_FUENTE,
+    MARCA_DESCUENTO_DE_FOMAG,
+    MARCA_DOCUMENTO_QUE_NADIE_PIDIO,
+    MARCA_FILA_QUE_NO_NOMBRA,
+    MOTIVO_CODIGO_DE_LA_ENTIDAD,
+    MOTIVO_CODIGO_SIN_FUENTE,
+    MOTIVO_DESCUENTO_DE_FOMAG,
+    MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO,
+    MOTIVO_FILA_QUE_NO_NOMBRA,
+)
+
 # 20-10-2026 (novena revisión en contra). La partición por dosis
 # (`glosa_service._particion_por_dosis`) acepta una parte con RE9801 y la base
 # quedaba con $0 aceptados. Si la partición guarda sola esa plata no lo ha
 # decidido Yesid: mientras tanto, NO LISTO hasta que el gestor la confirme en
 # «Valor aceptado» y vuelva a analizar. En la respuesta, el motor cambia este
-# motivo por el que trae la cifra (`glosa_service.motivo_dosis_sin_confirmar`).
+# motivo por el que trae la cifra.
+# 26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). La partición
+# ya no acepta: el escrito dice que el hospital verificará las dosis restantes y lo
+# llevará a la mesa de conciliación (`glosa_service.recuadro_dosis_por_verificar`).
+# La marca se queda para que un escrito guardado antes, con la parte aceptada, siga
+# frenado y su recuadro no llegue al papel.
 MARCA_DOSIS_SIN_CONFIRMAR = "LA PARTICIÓN POR DOSIS ACEPTA UNA PARTE QUE EL GESTOR NO HA CONFIRMADO"
 MOTIVO_DOSIS_SIN_CONFIRMAR = (
     "La partición por dosis acepta una parte que el gestor no ha confirmado"
@@ -48,7 +66,8 @@ MOTIVO_DOSIS_SIN_CONFIRMAR = (
 # (`glosa_service.motivo_dosis_en_duda`).
 MARCA_DOSIS_EN_DUDA = "LAS DOSIS QUE PRUEBA EL ESCRITO NO SE PUEDEN LEER SIN ADIVINAR"
 MOTIVO_DOSIS_EN_DUDA = (
-    "El escrito nombra menos dosis que las facturadas y no se sabe si acepta una parte"
+    "El escrito nombra menos dosis que las facturadas y no se sabe si son todas las que "
+    "prueba el kardex"
 )
 
 # 20-10-2026 (décima revisión, frente «soat-pct»). En una glosa de tarifa con el
@@ -129,6 +148,16 @@ MARCAS_DE_BLOQUEO = (
         "EL ESCRITO AFIRMA UN CONTRATO QUE EL MOTOR NO CONOCE CON ESTA ENTIDAD",
         "Afirma un contrato que el motor no conoce con esta entidad",
     ),
+    # 25-11-2026 (HUS0000577566, FAMISANAR; tarea 55). Los frenos del escrito de la
+    # IA en `frenos_del_escrito`: el código que no sale de ninguna parte, el que se le
+    # atribuye a la entidad sin estar en su glosa, el documento que la glosa no pide
+    # y la fila del plan que el escrito no nombra. Son defectos del texto.
+    (MARCA_CODIGO_SIN_FUENTE, MOTIVO_CODIGO_SIN_FUENTE),
+    (MARCA_CODIGO_DE_LA_ENTIDAD, MOTIVO_CODIGO_DE_LA_ENTIDAD),
+    (MARCA_DOCUMENTO_QUE_NADIE_PIDIO, MOTIVO_DOCUMENTO_QUE_NADIE_PIDIO),
+    (MARCA_FILA_QUE_NO_NOMBRA, MOTIVO_FILA_QUE_NO_NOMBRA),
+    # 27-11-2026 (FOMAG HUS0000580849, P-44): el descuento de FOMAG no está decidido.
+    (MARCA_DESCUENTO_DE_FOMAG, MOTIVO_DESCUENTO_DE_FOMAG),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
@@ -146,6 +175,23 @@ MARCAS_DE_BLOQUEO = (
     # 23-11-2026 (P-186, PN-77; Yesid: «NO LISTO (Recomendado)»). La entidad precisa
     # un cobro doble o una diferencia de cantidades, no se leyó ningún registro, y el
     # escrito no dice qué hará el hospital si se confirma (la fórmula del 30-09).
+    # 26-11-2026 (P-251, MG-25): el escrito dice que el hospital acepta, reconoce o
+    # asume una parte, y nadie escribió nada en «Valor aceptado»
+    # (`glosa_service.escrito_que_acepta`). Yesid: «el motor nunca va aceptar nada».
+    (
+        "EL ESCRITO ACEPTA, Y DESDE EL MOTOR NO SE ACEPTA NADA",
+        "El escrito acepta una parte y nadie escribió nada en «Valor aceptado»: desde el "
+        "motor no se acepta nada",
+    ),
+    # 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): la
+    # fórmula ya no ofrece reconocer el valor, y el recuadro cambió de título. El de
+    # antes se queda en la lista: los escritos guardados lo traen, siguen frenados
+    # y el papel que se radica no lo lleva.
+    (
+        "EL ESCRITO NO DICE QUE EL HOSPITAL VERIFICARÁ EL REGISTRO",
+        "No dice que el hospital verificará el registro y lo pondrá a disposición en la "
+        "mesa de conciliación, o le ofrece reconocer el valor a la entidad",
+    ),
     (
         "EL ESCRITO NO DICE QUÉ HARÁ EL HOSPITAL SI SE CONFIRMA",
         "No dice qué hará el hospital si se confirma lo que precisa la entidad "
@@ -306,12 +352,14 @@ MARCAS_DE_BLOQUEO = (
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
     ),
     # 24-11-2026 — decisión de Yesid (UISALUD, HUS0000550157): con la entidad sin
-    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato: el
-    # gestor decide si acepta la diferencia antes de radicar
-    # (`soat_sin_contrato.MARCA` y `.MOTIVO`, que una prueba compara con estos).
+    # contrato, el aviso con la norma y la cuenta del SOAT en UVB. Es un dato que
+    # revisa el gestor antes de radicar (`soat_sin_contrato.MARCA` y `.MOTIVO`, que
+    # una prueba compara con estos). Desde el 26-11-2026 (MG-25, P-251) ya no pide
+    # decidir si se acepta: el escrito defiende toda la glosa.
     (
-        "DECIDA SI ACEPTA LA DIFERENCIA CON EL SOAT EN UVB",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        "REVISE CON QUÉ SE SUSTENTA LO FACTURADO FRENTE AL SOAT EN UVB",
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     ),
     # 14-10-2026 (batería b5dd0fd1, L04): el escrito nombra el plan de
     # beneficios y el motor no tiene el año de la atención (sin el RIPS).
@@ -349,9 +397,26 @@ MOTIVOS_QUE_SON_DATOS = frozenset(
         "Falta la fecha del servicio para saber qué contrato y tarifa rigen",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
         "Falta el año de la atención para saber qué plan de beneficios rige",
-        "Falta decidir si se acepta la diferencia con el SOAT en UVB (entidad sin contrato)",
+        # MG-23; desde el 26-11-2026 (MG-25, P-251) ya no se decide si se acepta.
+        "Falta revisar con qué se sustenta lo facturado frente al SOAT en UVB (entidad sin "
+        "contrato)",
     }
 )
+
+
+def motivo_revision_fallida(revisiones) -> str:
+    """El motivo de NO LISTO cuando una revisión del motor se cayó a mitad del análisis.
+
+    27-11-2026 (A3 del plan del fin de semana). Si la revisión de citas fallaba, el
+    motor lo anotaba donde nadie lo ve y el escrito podía salir LISTO sin que se
+    hubiera revisado una cita. No es un dato que completa el auditor: es un escrito
+    sin comprobar, y se vuelve a analizar.
+    """
+    cuales = ", ".join(dict.fromkeys(str(r) for r in revisiones if r))
+    return (
+        f"Una revisión del motor no se pudo hacer ({cuales}): el escrito no está "
+        "comprobado. Vuelva a analizarla."
+    )
 
 
 def separar_datos_y_defectos(motivos) -> tuple[list[str], list[str]]:

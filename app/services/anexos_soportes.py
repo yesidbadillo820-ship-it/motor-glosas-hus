@@ -1324,14 +1324,15 @@ def aviso_de_expediente_vacio(
             if indice.stats().get("construyendo"):
                 return ""
         except Exception:  # noqa: BLE001 — sin estado, lo mismo que la relación de soportes
-            pass
+            pass  # adorno: sin el estado del índice, lo mismo que la relación de soportes
     except Exception:  # noqa: BLE001 — sin índice no se sabe, y no se afirma nada
         return ""
     ofrecer = "ofrecer el documento y exigirle a la entidad que precise cuál echa de menos"
     if regla_del_caso:
+        # 26-11-2026 (P-251, MG-25): ya no «y que, si se confirma, reconoce ese valor».
         ofrecer = (
-            "escribir que el hospital verificará el registro y que, si se confirma, "
-            "reconoce ese valor"
+            "escribir que el hospital verificará el registro y lo pondrá a disposición de "
+            "la entidad en la mesa de conciliación"
         )
     elif documento_que_precisa:
         from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion, oracion_que_lo_ofrece

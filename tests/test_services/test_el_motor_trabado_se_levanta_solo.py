@@ -130,7 +130,9 @@ def test_solo_cuida_al_servidor_de_verdad(monkeypatch):
 
 
 def test_el_arranque_del_motor_lo_enciende_y_el_cierre_lo_apaga():
-    texto = (RAIZ / "app" / "main.py").read_text(encoding="utf-8")
+    from tests.codigo_del_arranque import codigo_del_arranque
+
+    texto = codigo_del_arranque()
     cuerpo = texto[texto.index("async def lifespan") :]
     antes, despues = cuerpo.split("\n    yield\n", 1)
     assert "vigia_del_bucle.arrancar()" in antes

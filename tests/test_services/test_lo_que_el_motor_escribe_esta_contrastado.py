@@ -61,6 +61,11 @@ CONTRASTADAS = [
     "RESOLUCION 416 DE 2009",
     "RESOLUCION 4331 DE 2012",
     "RESOLUCION 5269 DE 2017",
+    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): las de tarifa que la IA
+    # recibe en toda glosa TA, cotejadas letra por letra.
+    "CIRCULAR 047 DE 2025",
+    "CODIGO CIVIL - ARTICULO 1602",
+    "CODIGO DE COMERCIO - ARTICULO 871",
 ]
 
 # Las que el motor escribe y siguen SIN contrastar, con el motivo. El

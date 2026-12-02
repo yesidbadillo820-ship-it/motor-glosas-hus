@@ -10,6 +10,11 @@
   se arma con las dos formas posibles (una ventana del navegador o una de la
   página), y se escoge con ?pregunta=nativa.
   Otras variantes: ?servicios=2, ?nolee=1, ?nosequita=1, ?dos=1.
+  ?sinpesos=1: la casilla de Observaciones borra el «$», como hizo GENESIS en el
+  piloto de la NG-454-68001 (25-11-2026): «VALOR OBJETADO DE  1.012.500».
+  Al guardar, como lo mostró ese piloto: la pregunta del correo, después «Confirmar
+  ¿Guardar gestion realizada?» (Continuar / Cancelar) y, ya guardada, el detalle vacío
+  con «No existen glosas para mostrar» (OK). Con ?sincorreo=1 no sale la del correo.
 -->
 <html><head><meta charset="utf-8"><title>Portal Genesis - Notificacion Glosa</title></head>
 <body>
@@ -42,6 +47,14 @@
 <div id="pregunta" class="swal2-popup" style="display:none">
   <p>¿Desea actualizar su correo de Notificación de Glosa? glosasydevoluciones@hus.gov.co</p>
   <button onclick="contestar(true)">Aceptar</button><button onclick="contestar(false)">Cancelar</button>
+</div>
+<div id="confirmar" class="swal2-popup" style="display:none">
+  <h2>Confirmar</h2><p>¿Guardar gestion realizada?</p>
+  <button onclick="confirmado(true)">Continuar</button><button onclick="confirmado(false)">Cancelar</button>
+</div>
+<div id="mensaje" class="swal2-popup" style="display:none">
+  <h2>Mensaje</h2><p>No existen glosas para mostrar</p>
+  <button onclick="document.getElementById('mensaje').style.display = 'none'">OK</button>
 </div>
 <div id="toast-container"></div>
 <script>
@@ -86,7 +99,9 @@
     for (var i = 0; i < n; i++) {
       html += '<tr ng-repeat="x in modalGestion.listadoServicios"><th>999 - INDEFINIDO</th><td>$1.012.500,00</td>' +
         '<td>$<input type="text" id="Valor_Glosar_IPS_' + i + '" maxlength="16" ng-model="x.VALOR_ACEPTADO" value=""></td>' +
-        '<td><textarea id="glosa_textarea" ng-model="x.COMENTARIO" maxlength="4000"></textarea></td>' +
+        '<td><textarea id="glosa_textarea" ng-model="x.COMENTARIO" maxlength="4000"' +
+        (q.get('sinpesos') ? ' oninput="this.value = this.value.replace(/\\$/g, \'\')"' : '') +
+        '></textarea></td>' +
         '<td><textarea ng-model="x.GLOSA" readonly>TA0101 SE OBJETA MAYOR VALOR</textarea></td></tr>';
     }
     document.getElementById('servicios').innerHTML = html;
@@ -95,13 +110,7 @@
   function leido(id) { if (!q.get('nolee')) document.getElementById(id).style.display = ''; }
   function nombre(id) { var f = document.getElementById(id).files[0]; return f ? f.name : null; }
   function guardar() {
-    estado.guardado = {
-      ng: estado.actual, glosa: estado.glosa,
-      valor: document.getElementById('Valor_Glosar_IPS_0').value,
-      observaciones: document.querySelector('textarea[ng-model="x.COMENTARIO"]').value,
-      cuv: document.querySelector('input[ng-model="modalGestion.cuv"]').value,
-      zip: nombre('fileSoporte'), json: nombre('fileSoporte_JSON')
-    };
+    if (q.get('sincorreo')) return pedirConfirmacion();
     if (q.get('pregunta') === 'nativa') {
       contestar(confirm('¿Desea actualizar su correo de Notificación de Glosa?'));
     } else {
@@ -111,10 +120,30 @@
   function contestar(si) {
     estado.correo = si;
     document.getElementById('pregunta').style.display = 'none';
+    pedirConfirmacion();
+  }
+  function pedirConfirmacion() {
+    if (q.get('pregunta') === 'nativa') confirmado(confirm('¿Guardar gestion realizada?'));
+    else document.getElementById('confirmar').style.display = '';
+  }
+  function confirmado(si) {
+    document.getElementById('confirmar').style.display = 'none';
+    estado.confirmado = si;
+    if (!si) return;  // Cancelar: no guarda y el formulario sigue abierto
+    estado.guardado = {
+      ng: estado.actual, glosa: estado.glosa,
+      valor: document.getElementById('Valor_Glosar_IPS_0').value,
+      observaciones: document.querySelector('textarea[ng-model="x.COMENTARIO"]').value,
+      cuv: document.querySelector('input[ng-model="modalGestion.cuv"]').value,
+      zip: nombre('fileSoporte'), json: nombre('fileSoporte_JSON')
+    };
     document.getElementById('modalGestion').style.display = 'none';
-    if (!q.get('nosequita')) pendientes = pendientes.filter(function (p) { return p.ng !== estado.actual; });
     document.getElementById('toast-container').innerHTML = '<div class="toast">Glosa gestionada correctamente</div>';
-    atras();
+    if (q.get('nosequita')) return atras();
+    pendientes = pendientes.filter(function (p) { return p.ng !== estado.actual; });
+    // Como el portal: vuelve al detalle de la NG, ya vacío, y lo dice.
+    document.getElementById('detalle').innerHTML = '<tr><th>No hay notificaciones para mostrar</th></tr>';
+    document.getElementById('mensaje').style.display = '';
   }
   pintarLista('');
 </script>

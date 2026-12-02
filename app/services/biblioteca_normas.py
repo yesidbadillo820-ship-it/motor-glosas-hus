@@ -233,6 +233,26 @@ def estado_de(norma: dict) -> dict[str, Any]:
         }
     if "vigente" not in norma:
         return {"vigente": None, "estado": "", "derogada": ""}
+    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la suspendida y la
+    # compilada en otra norma, leídas de la ficha con `estado_de_la_norma`.
+    est = _nc.estado_de_la_norma(norma)
+    if est["estado"] == "suspendida":
+        hasta = f" hasta el {est['hasta'].strftime('%d-%m-%Y')}" if est["hasta"] else ""
+        por = str(est["por"] or "").strip()
+        return {
+            "vigente": None,
+            "estado": "Suspendida",
+            "derogada": f"Suspendida{hasta}" + (f": la suspendió {por}" if por else "") + ".",
+        }
+    if est["estado"] == "compilada" and norma.get("vigente"):
+        # «None» y no «True»: la pantalla la pinta en ámbar (es-revisar), no en verde.
+        en = str(est["en"] or "").strip()
+        return {
+            "vigente": None,
+            "estado": "Compilada en otra norma",
+            "derogada": (f"Quedó compilada en {en}" if en else "Quedó compilada en otra norma")
+            + ". Antes de citarla, vea con qué número rige hoy.",
+        }
     if norma.get("vigente"):
         return {"vigente": True, "estado": "Vigente", "derogada": ""}
     partes = []

@@ -538,21 +538,33 @@ def _contar_servicios(data: dict) -> dict[str, int]:
 
 def _valor_total(data: dict) -> float:
     if _ADRES_OK:
-        total = 0.0
-        for ln in extraer_lineas_servicios(data):
-            try:
-                total += float(ln.get("vr_total") or 0)
-            except (TypeError, ValueError):
-                continue
-        return round(total, 2)
+        valores = [ln.get("vr_total") for ln in extraer_lineas_servicios(data)]
+    else:
+        valores = [
+            it.get("vrServicio")
+            for u in data.get("usuarios") or []
+            for items in (u.get("servicios") or {}).values()
+            for it in items or []
+        ]
+    return _sumar_valores(valores, str(data.get("numFactura") or "la factura"))
+
+
+def _sumar_valores(valores: list, factura: str) -> float:
+    """La suma de los valores del RIPS. El que no es un número no se suma, y se avisa:
+    antes se saltaba callado y el total del informe salía más bajo (28-11-2026)."""
     total = 0.0
-    for u in data.get("usuarios") or []:
-        for items in (u.get("servicios") or {}).values():
-            for it in items or []:
-                try:
-                    total += float(it.get("vrServicio") or 0)
-                except (TypeError, ValueError):
-                    continue
+    raros: list = []
+    for v in valores:
+        try:
+            total += float(v or 0)
+        except (TypeError, ValueError):
+            raros.append(v)
+    if raros:
+        muestra = ", ".join(repr(r) for r in raros[:3])
+        logger.warning(
+            f"  [VALOR] El RIPS de {factura} trae {len(raros)} valor(es) que no son un número"
+            f" ({muestra}): no se sumaron al total. Revise el RIPS."
+        )
     return round(total, 2)
 
 

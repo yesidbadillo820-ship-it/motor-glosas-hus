@@ -110,7 +110,10 @@ def cargar_json(ruta: str | Path) -> tuple[Optional[dict], str]:
     for codificacion in ("utf-8-sig", "utf-8", "latin-1"):
         try:
             datos = json.loads(crudo.decode(codificacion))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+        ):  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice
             continue
         if not isinstance(datos, dict):
             return None, f"{p.name} no tiene la forma de un RIPS (no es un objeto JSON)"

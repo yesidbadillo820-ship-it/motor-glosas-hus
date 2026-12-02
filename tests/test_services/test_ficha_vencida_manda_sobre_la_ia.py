@@ -17,6 +17,11 @@ El arreglo del prompt (e23a886) ya ponía «TARIFA NO DETERMINADA» en la ficha
 que entra al modelo. El modelo lo limpió: se quedó con el número bonito y
 con «SOAT PLENO» —que el propio esquema le ofrecía como valor válido—. De
 ahí estas pruebas: la ficha se impone después, no se le pide permiso.
+
+30-11-2026: la malla del 18-11-2026 prorrogó el contrato de NUEVA EPS hasta el
+31-03-2027, y sin la fecha su ficha ya no es la de un contrato terminado. Las pruebas
+de la ficha usan ahora a SUMIMEDICAL: el FPS23-050 pactaba SOAT −15 % (0.85) y terminó
+el 31-07-2026. Lo que cuidan no cambia.
 """
 
 import io
@@ -33,24 +38,24 @@ class TestLaFichaDiceLaVerdad:
     """Lo que ya funcionaba y no se puede perder."""
 
     def test_sin_fecha_la_tarifa_queda_indeterminada(self):
-        ficha = get_contrato("NUEVA EPS", None)
+        ficha = get_contrato("SUMIMEDICAL", None)
         assert ficha.get("_vigencia_vencida") is True
         assert ficha.get("_tarifa_indeterminada") is True
         assert ficha["tarifa"].startswith("TARIFA NO DETERMINADA")
 
     def test_nombra_el_factor_que_estaba_en_juego(self):
-        """Sin el 0.80 a la vista el gestor no sabe qué se está regalando."""
-        ficha = get_contrato("NUEVA EPS", None)
-        assert "0.80" in ficha["tarifa"]
+        """Sin el factor a la vista el gestor no sabe qué se está regalando."""
+        ficha = get_contrato("SUMIMEDICAL", None)
+        assert "0.85" in ficha["tarifa"]
 
     def test_el_numero_lleva_la_advertencia_y_no_solo_el_numero(self):
-        ficha = get_contrato("NUEVA EPS", None)
+        ficha = get_contrato("SUMIMEDICAL", None)
         assert "VIGENCIA TERMINADA" in ficha["numero"]
-        assert "02-01-06-00077-2017" in ficha["numero"]
+        assert "FPS23-050" in ficha["numero"]
 
     def test_no_dice_que_no_habia_contrato(self):
         """Negar un contrato que sí existió también es mentir."""
-        ficha = get_contrato("NUEVA EPS", None)
+        ficha = get_contrato("SUMIMEDICAL", None)
         assert "SIN CONTRATO PACTADO" not in ficha["numero"].upper()
 
 

@@ -88,7 +88,8 @@ def _revisar_cupo(dueno: str) -> None:
         raise Ocupado(
             503,
             f"El motor ya está haciendo {MAX_EN_CURSO} trabajos pesados (hojas de trabajo "
-            "grandes). Espere a que termine uno y vuelva a intentar.",
+            "grandes, actas o cruces de objeciones). Espere a que termine uno y vuelva a "
+            "intentar.",
         )
 
 

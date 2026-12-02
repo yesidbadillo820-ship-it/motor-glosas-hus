@@ -28,13 +28,19 @@ el detalle por factura.
 | **VCO** (COOSALUD, Fiduprevisora, SAVIA…) | Consolidado del acta del portal VCO, 10 columnas, con el acta en la primera. |
 | **EMSSANAR** | No manda Excel: son los **PDF** de ripslink («Objeción a Factura N° HUS…»), uno por factura. Se marcan varios de una vez (hasta 300, que es el tope del DGH). |
 | **POSITIVA** (ARL) | Tampoco manda Excel: es el **PDF** de la «Notificación de glosa» («ESTADO_DE_GLOSA_INICIAL…»), con un cuadro por cada glosa: código de glosa, servicio con su código, observación y valor. Se pueden marcar varios. El servicio va con el código que nombra POSITIVA si la factura lo tiene en DGH; si no, por el nombre y el valor. Si la glosa trae el código viejo de tres cifras («208 - Tarifas - 08 Ayudas diagnósticas»), el botón lo pasa al de seis del Manual (TA0801) y avisa cuáles hay que confirmar. |
-| **SEGUROS MUNDIAL** (SOAT) | El **PDF** de la liquidación de siniestros SOAT («LIQ-…»), con varias reclamaciones por PDF y todos los renglones de cada cuenta. Los procedimientos van con el código SOAT que nombra MUNDIAL (P-80). Los medicamentos e insumos que MUNDIAL trae con un código genérico («00000 MEDICAMENTO», «00010 INSUMOS MEDICOS») se ubican por el valor: el de la factura que vale lo que MUNDIAL dice que se cobró. |
+| **SEGUROS MUNDIAL** (SOAT) | El **PDF** de la liquidación de siniestros SOAT («LIQ-…»), con varias reclamaciones por PDF y todos los renglones de cada cuenta. Los procedimientos van con el código SOAT que nombra MUNDIAL (P-80). Los medicamentos e insumos que MUNDIAL trae con un código genérico («00000 MEDICAMENTO», «00010 INSUMOS MEDICOS») se ubican por el valor: el de la factura que vale lo que MUNDIAL dice que se cobró. Las **ratificaciones** («Valor Objetado Anterior» y «Actual», causal 9991) no van en el archivo: salen en el aviso y en «Para revisar» (OT-07, 25-11-2026). |
+| **AXA COLPATRIA** (SOAT) | El **PDF** de la «Liquidación de reclamación SOAT», uno o varios (desde el 25-11-2026), o el Excel de la hoja GLOSA. Del PDF entran los renglones con Objetado, y el lector se para si no suman los totales del PDF. AXA no manda el código de glosa: sale de la causal, con la lista que aprobó Yesid (OT-05). Los procedimientos van con el código SOAT que nombra AXA, y los honorarios por grupo quirúrgico con el de su cirugía (P-80). |
 | **ADRES** | Excel de glosas del ADRES. Tiene motor propio: homologa los códigos SOAT a los CUPS del hospital, aplica el tope de valor de cada servicio y decide el tipo por la columna `CLASIFICACION` (sus causales son de cuatro dígitos y no dicen el grupo). Se le puede agregar el **Homologador Gold Standard CUPS↔SOAT** como segundo archivo. |
 | **MUTUAL SER** | Consolidado de 7 columnas. Ojo: su columna «SERVICIO» trae el **código**, no el nombre; el nombre del servicio viaja dentro del texto de la observación («La tecnología 903883 - GLUCOSA SEMIAUTOMATIZADA…») y de ahí se rescata para el cruce. |
 | **CAPITAL SALUD** | Export de 6 columnas. No manda código de servicio —sólo el nombre, con guiones en vez de espacios— ni columna de código de glosa: ese va dentro de «DescripcionGlosa». |
 
 Si el formato cambió y no la reconoce, se elige a mano en el selector; si no la
 reconoce **no procesa a ciegas**, avisa qué encabezados leyó.
+
+El export del DGH tiene que traer la columna del código del DGH («SERVICIOS DGH»,
+«SERVICIOS SGH»…). Si no la trae, **la pantalla se para** y dice qué encabezados
+leyó (DGH-13, 26-11-2026): con el CUPS, DGH rechaza los procedimientos con «la
+cuenta por cobrar no tiene asociado el servicio» (897011 por 897011S1).
 
 Con esto la pantalla sirve para **todas** las entidades que el motor sabe
 trabajar. Si un lote pasa de **300 facturas** —el tope que recibe el DGH en un
@@ -62,11 +68,15 @@ idéntico a lo que sale por línea de comandos**:
 - `SLNSERPRO` sin códigos inventados: sin cruce confiable, celda vacía;
 - el archivo lleva **el 100% de los renglones**, para que los totales cuadren
   con lo que reportó la entidad. La excepción es el servicio glosado más veces
-  de las que está facturado **con la misma glosa** (DGH-19, en FAMISANAR desde
-  el 23-11-2026): queda una vez por línea facturada, con la nota en la
-  observación, y el que sobra sale y va a la tabla de revisión como «NO VA EN
-  EL OBJECIONES». Con glosas de códigos distintos (CL0801 y SO0801 sobre el
-  mismo estudio) van todas: DGH mide cada glosa por separado.
+  de las que está facturado (DGH-19, en FAMISANAR desde el 23-11-2026): con la
+  misma glosa, queda una vez por línea facturada; con otro código por el mismo
+  valor (CL2301 y SO2301 sobre la misma rizotomía), queda la primera si entre
+  las dos pasan lo facturado, porque DGH suma los códigos de un servicio
+  (25-11-2026). La que queda lleva la nota en la observación, y la que sobra
+  sale y va a la tabla de revisión como «NO VA EN EL OBJECIONES». Lo de la que
+  sale con otro código se completa en la misma factura, para que el archivo dé
+  lo que glosó la entidad: primero en el mismo servicio, hasta lo que vale, y
+  después en los demás («COMPLETADO POR LA GLOSA REPETIDA», en BAJA).
 
 La pantalla muestra el veredicto de esa verificación en verde o en rojo. Si sale
 en rojo, **no se sube**: se avisa qué regla se incumplió.
@@ -76,7 +86,14 @@ en rojo, **no se sube**: se avisa qué regla se incumplió.
 1. Barra lateral → **Objeciones DGH**.
 2. Arrastrar el Excel de la entidad y el export del DGH.
 3. Dejar la entidad en «Reconocerla sola» (o elegirla) y confirmar la fecha.
-4. **Armar el archivo**. En lotes grandes tarda hasta medio minuto.
+4. **Armar el archivo**. Corre por detrás, como la mesa de conciliación: la
+   pantalla dice cuánto lleva y el túnel ya no lo corta a los 100 segundos.
+   Con un export grande puede tardar unos minutos: no cierre la página.
+   - Si algo falla, lo dice con palabras. Por ejemplo: que el motor se estaba
+     reiniciando (error 502) o que tardó más de lo que aguanta la conexión
+     (error 524).
+   - Antes del 30-11-2026 esos casos salían como «Unexpected token '<',
+     "<!DOCTYPE "… is not valid JSON» (lote del Dispensario del 26-11).
 5. Mirar el resumen y la tabla de revisión, y descargar.
 
 Lo que quede en la tabla de revisión se completa a mano en el Excel antes de

@@ -92,12 +92,18 @@ def _respuesta_rapida(texto: str, glosa: GlosaRecord) -> str:
                 "contratantes'. Se invoca para reforzar que el contrato "
                 "firmado con la EPS obliga a ambas partes."
             )
+        # 02-12-2026 (Fase 2 de la normativa, MG-36): decía «30 días hábiles para que la
+        # EPS responda» y «opera el silencio positivo». El art. 57 dice diez (10), y lo
+        # del silencio va contra MG-07: es la frase de la conciliación y la
+        # Superintendencia, la misma de la respuesta de «plazo» y la de «silencio».
         if "57" in t and ("1438" in t or "ley" in t):
             return (
                 "El Art. 57 de la Ley 1438/2011 fija los plazos de la controversia "
-                "de glosa: 30 días hábiles para que la EPS responda tras la "
-                "respuesta de la IPS. Si no responde, opera el silencio "
-                "positivo a favor del prestador."
+                "de glosa: la EPS tiene 20 días hábiles para formular la glosa, la "
+                "IPS 15 días hábiles para responder, y la EPS 10 días hábiles para "
+                "decidir si levanta la glosa o la deja como definitiva. Si la EPS no "
+                "responde en ese plazo, se acude a la conciliación y, de ser "
+                "necesario, a la Superintendencia Nacional de Salud."
             )
         if "2284" in t:
             return (

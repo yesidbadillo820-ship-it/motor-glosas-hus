@@ -268,6 +268,9 @@ def _pintar_tabla(datos: dict | None = None) -> dict:
             # ADRES y cuánto es de glosa total. Mismo cuento: hay que traerlas.
             "gaValorGlosadoAdres",
             "gaNotaValorGlosado",
+            # 25-11-2026: la tarjeta escribe la glosa con centavos si los hay
+            # (HUS314460: $ 1.126.808,50). Sin traerla: «_paPesos is not defined».
+            "_paPesos",
             "gaPintar",
         )
     )

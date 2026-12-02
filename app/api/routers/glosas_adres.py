@@ -10,6 +10,7 @@ texto consolidado para el ADRES.
 Rutas:
     POST /glosas-adres/importar            carga el reporte (coordinador/admin)
     POST /glosas-adres/importar-bitacora   agrega el detallado cruzado
+    POST /glosas-adres/importar-cifra-oficial  la glosa del ADRES por factura
     GET  /glosas-adres/paquetes            qué paquetes hay cargados
     GET  /glosas-adres/informe.xlsx        el paquete completo, como informe
     GET  /glosas-adres/facturas            la lista de facturas a auditar
@@ -193,6 +194,45 @@ async def importar_reparto(
         # 24-10-2026: un reparto con contraseña o en .xls no lo atajaba nadie:
         # salía «Internal Server Error» pelado y la pantalla decía «Error:
         # Unexpected token…». Cualquier otro error sigue como hoy.
+        if not no_abre_como_excel(e):
+            raise
+        raise HTTPException(400, mensaje_al_leer_excel(e, archivo.filename, str(e))) from e
+    return {"ok": True, **resumen}
+
+
+@router.post("/importar-cifra-oficial")
+async def importar_cifra_oficial(
+    paquete_id: int = Form(...),
+    archivo: UploadFile = File(
+        ...,
+        description=(
+            "Reporte detalle reclamaciones del ADRES (Reclamaciones → Reportes Lupa al giro) "
+            "o el archivo de facturas del paquete: la glosa del ADRES por factura"
+        ),
+    ),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin),
+):
+    """Pone la cifra oficial del ADRES en un paquete ya cargado, sin recargarlo.
+
+    25-11-2026, paquete 31142: la cifra que entró con el paquete era la suma del
+    mismo reporte, con los renglones repetidos. Recargar el paquete para
+    cambiarla borra el detallado y le cambia el número al paquete; esto solo
+    toca la cifra. La lógica vive en el servicio.
+    """
+    if db.get(PaqueteAdresRecord, paquete_id) is None:
+        raise HTTPException(404, f"No existe el paquete {paquete_id}")
+    contenido = await archivo.read()
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío.")
+    if len(contenido) > MAX_BYTES:
+        raise HTTPException(413, "El archivo supera el tamaño máximo permitido.")
+    try:
+        resumen = svc.importar_cifras_oficiales(db, contenido, paquete_id=paquete_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+    except Exception as e:
+        # Un Excel con contraseña o en .xls: lo arregla el auditor, no es un 500.
         if not no_abre_como_excel(e):
             raise
         raise HTTPException(400, mensaje_al_leer_excel(e, archivo.filename, str(e))) from e

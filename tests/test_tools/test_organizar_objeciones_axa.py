@@ -1108,7 +1108,9 @@ class TestNingunaCausalNuevaRecibeCodigo:
             ("", "NO ES PERTINENTE LA INTERCONSULTA POR PSIQUIATRIA"),
             ("", "NO ES PERTINENTE EL TRASLADO EN AMBULANCIA"),
             ("Sobrecosto – honorarios de anestesiología", ""),
-            ("", "SE AJUSTA A TARIFA SOAT EL VALOR DE LA CONSULTA"),
+            # La de la consulta («…EL VALOR DE LA CONSULTA») ya tiene código:
+            # TA0201, Yesid 25-11-2026 (test_axa_la_liquidacion_en_pdf.py).
+            ("", "SE AJUSTA A TARIFA SOAT EL VALOR DEL TRASLADO"),
         ],
     )
     def test_queda_sin_codigo(self, tipo, obs):

@@ -33,13 +33,19 @@
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="theme-color" content="#0B3D91"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<!-- 01-12-2026: con Dancing Script, la letra manuscrita del saludo de Navidad
+     (static/tema-navidad.css y las fotos de la entrada). Sin ella, el saludo
+     salía en la letra que el navegador tuviera a mano: en Windows, Comic Sans. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Dancing+Script:wght@700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/static/sinac-ds.css"/>
 <link rel="stylesheet" href="/static/v2/v2.css"/>
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta». Las festividades van encima. -->
+<link rel="stylesheet" href="/static/temas-color.css"/>
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css"/>
 <link rel="stylesheet" href="/static/tema-halloween.css"/>
 <link rel="stylesheet" href="/static/tema-navidad.css"/>
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
 <script src="/static/version-nueva.js"></script>
 </head>
 <body class="pagina-v2">
@@ -97,6 +103,23 @@
         </label>
         <div id="login-error" class="v2-error oculto" role="alert"></div>
         <button type="submit" class="btn-primary btn-login v2-login-btn" id="btn-login">Ingresar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <!-- 01-12-2026 (PN-96): como el «¿Olvidó su contraseña?» de Medifolios. -->
+        <button type="button" class="v2-lb-enlace" id="login-olvide">¿Olvidó su clave?</button>
+      </form>
+      <!-- «¿Olvidó su clave?» (01-12-2026, PN-96). Las claves las pone
+           administración con «Clave», en Usuarios (PN-33): aquí se pide una.
+           El motor contesta lo mismo exista o no el correo
+           (app/services/clave_olvidada.py). -->
+      <form id="login-olvide-form" class="v2-lb-olvide oculto" aria-labelledby="login-olvide-titulo" novalidate>
+        <h3 class="v2-lb-olvide-titulo" id="login-olvide-titulo">Pedir una clave nueva</h3>
+        <p class="v2-lb-sub">Escriba su correo del motor. Administración recibe el aviso y le pone una clave nueva; al entrar con ella, la página le pide cambiarla por una suya.</p>
+        <label class="v2-campo v2-lb-campo">Correo
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="login-olvide-correo" type="email" autocomplete="username" placeholder="usuario@hus.gov.co" required/></span>
+        </label>
+        <div id="login-olvide-msj" class="oculto" role="status" aria-live="polite"></div>
+        <button type="submit" class="btn-primary btn-login v2-login-btn" id="login-olvide-btn">Pedir clave nueva</button>
+        <button type="button" class="v2-lb-enlace" id="login-olvide-volver">Volver a ingresar</button>
       </form>
       <div class="v2-login-pie"><img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/></div>
     </div>
@@ -198,6 +221,8 @@
 <script src="/static/sinac-ux.js"></script>
 <script src="/static/glosin.js"></script>
 <script src="/static/v2/v2-base.js"></script>
+<!-- 01-12-2026: las fotos de la temporada en la entrada (PN-95). -->
+<script src="/static/v2/v2-ingreso-fotos.js"></script>
 <script src="/static/v2/v2-inicio.js"></script>
 <script src="/static/v2/v2-bandeja.js"></script>
 <script src="/static/v2/v2-asistente-radicacion.js"></script>

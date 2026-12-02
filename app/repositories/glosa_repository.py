@@ -117,6 +117,16 @@ def _inicio_del_dia_en_utc(dia):
     )
 
 
+def _aviso_de_fecha(cual: str, valor: object) -> None:
+    """Una fecha del filtro que no se deja leer: la lista sale sin ese filtro, y se dice.
+    Antes se callaba (28-11-2026), también en el Excel que va a radicación."""
+    from app.core.logging_utils import logger
+
+    logger.warning(
+        f"[HISTORIAL] la fecha «{cual}» ({valor!r}) no es una fecha: la lista sale sin ese filtro"
+    )
+
+
 class GlosaRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -274,6 +284,13 @@ class GlosaRepository:
         from datetime import datetime as _dt, timedelta as _td
 
         q = self.db.query(GlosaRecord).order_by(GlosaRecord.creado_en.desc())
+        # 01-12-2026 (Yesid, con la foto de «Historial» del Dispensario): las copias
+        # que «Analizar» deja ocultas cuando contesta un concepto (PN-82,
+        # DUPLICADA_OCULTA) salían de primeras, sin factura, en «Historial» y en el
+        # Excel radicable. La que cuenta es la glosa del libro, como en la Bandeja.
+        # Solo salen si se piden por su estado.
+        if (estado or "").strip().upper() != "DUPLICADA_OCULTA":
+            q = q.filter(_NO_OCULTA_POR_DUPLICADA)
 
         if eps:
             # Soporta múltiples EPS separadas por coma
@@ -304,14 +321,14 @@ class GlosaRepository:
                 d = _dt.fromisoformat(fecha_desde)
                 q = q.filter(GlosaRecord.creado_en >= _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("desde", fecha_desde)
         if fecha_hasta:
             try:
                 # Ronda 30: inclusive del día completo (antes excluía 'hasta').
                 d = _dt.strptime(fecha_hasta, "%Y-%m-%d") + _td(days=1)
                 q = q.filter(GlosaRecord.creado_en < _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("hasta", fecha_hasta)
         if search:
             # R66 P1: búsqueda full-text amplia. Match en cualquiera de:
             # paciente, eps, código de glosa/respuesta, factura, radicado,

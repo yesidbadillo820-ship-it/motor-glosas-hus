@@ -390,7 +390,9 @@ class TestLaSiembraDelArranque:
         assert una != otra and len(una) >= 24
 
     def test_el_arranque_usa_esas_dos_reglas(self):
-        arranque = (RAIZ / "app" / "main.py").read_text(encoding="utf-8")
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        arranque = codigo_del_arranque()
         siembra = arranque[arranque.index("for email, rol, nombre in USUARIOS_CORPORATIVOS:") :][
             :2600
         ]

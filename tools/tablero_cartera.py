@@ -287,7 +287,7 @@ def _parse_fecha(v) -> date | None:
         try:
             return datetime.strptime(s, fmt).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     return None
 
 

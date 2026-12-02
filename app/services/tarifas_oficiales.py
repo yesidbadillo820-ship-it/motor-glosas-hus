@@ -21,6 +21,7 @@ Donde:
 
 from __future__ import annotations
 
+import logging
 import gzip
 import json
 import os
@@ -1151,8 +1152,11 @@ def contexto_tarifa_oficial(cups: str, para_el_auditor: bool = False) -> str:
                             "la liquidación."
                         )
                     )
-        except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
-            pass
+        except Exception as e:  # noqa: BLE001 — sin liquidación el bloque no va
+            # Antes se callaba (28-11-2026): la IA no recibía la liquidación y nadie lo sabía.
+            logging.getLogger("motor_glosas.tarifas_oficiales").warning(
+                f"[TARIFA-OFICIAL] {cups}: no pude armar la liquidación de la cirugía: {e}"
+            )
 
     return "\n\n".join(bloques)
 

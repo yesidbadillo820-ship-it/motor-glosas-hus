@@ -197,6 +197,20 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; }
   box-shadow: 0 8px 18px -6px rgba(30, 58, 138, .55);
 }
 .v2-login-btn svg { width: 18px; height: 18px; }
+/* «¿Olvidó su clave?» (01-12-2026, PN-96): el enlace debajo de «Ingresar»,
+   como el de Medifolios, y el formulario para pedir una clave nueva. */
+.v2-lb-enlace {
+  display: block; margin: 14px auto 0; padding: 6px 8px; min-height: 32px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: calc(.86rem * var(--letra, 1)); font-weight: 600; color: var(--st-azul-vivo);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.v2-lb-enlace:hover { color: var(--st-azul); }
+.v2-lb-enlace:focus-visible { outline: 2px solid var(--st-azul-vivo); outline-offset: 2px; border-radius: 6px; }
+.v2-lb-olvide-titulo { margin: 0 0 4px; font-size: calc(1.08rem * var(--letra, 1)); font-weight: 700; color: var(--text); }
+.v2-lb-olvide-ok {
+  margin: 4px 0 12px; padding: 10px 12px; border-radius: 10px; font-size: calc(.84rem * var(--letra, 1)); line-height: 1.45;
+  background: var(--st-verde-fondo); color: var(--st-verde);
+}
 .v2-login-pie { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: center; }
 .v2-login-logo { width: 100%; max-height: 42px; object-fit: contain; display: block; }
 body.dark .v2-login-pie { background: #fff; border-radius: 10px; border: 0; padding: 6px 10px; }
@@ -209,6 +223,85 @@ body.dark .v2-login .login-hero { background: radial-gradient(60% 50% at 18% 18%
   .v2-login .login-hero-subclaim { margin-bottom: 0; font-size: calc(.9rem * var(--letra, 1)); }
   .v2-lh-marca { margin-bottom: 18px; }
   .v2-login .login-form-pane { padding: 20px 16px 32px; }
+}
+
+/* ── Las fotos de la entrada (01-12-2026) ─────────────────────────────
+   Yesid: «SE PODRIAN COLOCAR ESAS FOTOS AL INICIO DEL MOTOR DE GLOSAS» y, con
+   la captura del ingreso de Medifolios, «QUE QUEDE ALGO ASI COMO ESTA».
+   static/v2/v2-ingreso-fotos.js le pone la clase lh-con-fotos al panel cuando
+   la temporada trae fotos. Arriba, la marca y el nombre del motor; abajo, un
+   texto por foto, las rayitas y la pausa. Las fotos van detrás de un velo
+   azul, más oscuro donde va la letra (a la izquierda y abajo): aun con una
+   foto blanca debajo, la letra blanca queda a 4,5 a 1 o más. Lo oscuro se
+   mide en píxeles (los primeros 620, donde cabe el texto más largo) y no en
+   porcentaje: en una pantalla angosta, un 50 % caía en la mitad del texto.
+   Los adornos del panel (la retícula, y en Navidad la corona y los pinos)
+   se quitan: con fotos sobran. */
+.v2-login .login-hero.lh-con-fotos { justify-content: flex-start; padding: 48px 64px 34px; background: #0b1a3d; }
+.v2-login .login-hero.lh-con-fotos::before,
+.v2-login .login-hero.lh-con-fotos::after { display: none; }
+.v2-login .login-hero > .lh-fotos { position: absolute; inset: 0; z-index: 0; max-width: none; overflow: hidden; }
+.lh-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.lh-foto.activa { opacity: 1; }
+.lh-fotos::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(0deg, rgba(8, 18, 44, .8) 0%, rgba(8, 18, 44, 0) 40%),
+    linear-gradient(90deg, rgba(8, 18, 44, .88) 0, rgba(8, 18, 44, .74) 620px, rgba(8, 18, 44, .26) 100%);
+}
+.v2-login .lh-con-fotos .v2-lh-marca { margin-bottom: 16px; }
+.v2-login .lh-con-fotos .login-hero-claim { margin: 0; font-size: clamp(1.45rem, 2.1vw, 1.95rem); letter-spacing: -.015em; text-shadow: 0 2px 12px rgba(0, 0, 0, .3); }
+/* El saludo manuscrito del tema va en la primera foto, no encima del nombre. */
+.v2-login .lh-con-fotos .login-hero-claim::before { content: none; display: none; }
+.v2-login .lh-con-fotos .login-hero-subclaim,
+.v2-login .lh-con-fotos .login-hero-bullets { display: none; }
+.lh-carrusel { margin-top: auto; }
+/* Todos los textos en la misma celda: el bloque mide lo del más largo y no
+   salta al cambiar de foto. */
+.lh-mensajes { display: grid; }
+.lh-mensaje { grid-area: 1 / 1; opacity: 0; visibility: hidden; }
+.lh-mensaje.activo { opacity: 1; visibility: visible; }
+.lh-titulo {
+  margin: 0 0 12px; max-width: 20ch; font-weight: 800; font-size: clamp(1.9rem, 3vw, 2.7rem); line-height: 1.1;
+  letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0, 0, 0, .35);
+}
+.lh-saludo .lh-titulo { max-width: none; font-family: "Dancing Script", cursive; font-weight: 700; font-size: clamp(2.5rem, 4.2vw, 3.6rem); letter-spacing: 0; }
+.lh-texto { margin: 0; max-width: 52ch; font-size: calc(1.02rem * var(--letra, 1)); line-height: 1.55; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.lh-controles { display: flex; align-items: center; gap: 12px; margin-top: 26px; }
+.lh-rayas { display: flex; gap: 8px; }
+/* Cada rayita es un botón de 44 × 24 px: se alcanza con el dedo. */
+.lh-raya { width: 44px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; }
+.lh-raya span { display: block; width: 100%; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .38); }
+.lh-raya.vista span { background: #fff; }
+.lh-raya:hover span { background: rgba(255, 255, 255, .8); }
+.lh-raya:focus-visible, .lh-pausa:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 6px; }
+.lh-pausa {
+  width: 42px; height: 42px; margin-left: 6px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .06); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+.lh-pausa:hover { background: rgba(255, 255, 255, .18); }
+.lh-pausa:focus-visible { border-radius: 50%; }
+.lh-pausa svg { width: 16px; height: 16px; }
+.lh-pausa .lh-ico-seguir, .lh-pausa.lh-pausado .lh-ico-pausa { display: none; }
+.lh-pausa.lh-pausado .lh-ico-seguir { display: block; }
+.v2-login .lh-con-fotos .login-hero-foot { margin-top: clamp(28px, 9vh, 110px); border-top-color: rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .8); }
+@media (prefers-reduced-motion: no-preference) {
+  .lh-foto { transition: opacity 1.2s ease; }
+  .lh-mensaje { transition: opacity .6s ease, visibility .6s; }
+}
+/* En el celular el panel es una franja arriba del formulario: el título de
+   cada foto, sin el texto de debajo, para que la caja de entrar no baje. */
+@media (max-width: 960px) {
+  .v2-login .login-hero.lh-con-fotos { padding: 22px 20px 18px; }
+  .lh-fotos::after { background: linear-gradient(90deg, rgba(8, 18, 44, .86) 0%, rgba(8, 18, 44, .66) 100%); }
+  .v2-login .lh-con-fotos .v2-lh-marca { margin-bottom: 10px; }
+  .lh-carrusel { margin-top: 14px; }
+  .lh-titulo { margin: 0; font-size: calc(1.3rem * var(--letra, 1)); }
+  .lh-saludo .lh-titulo { font-size: calc(1.9rem * var(--letra, 1)); }
+  .lh-texto { display: none; }
+  .lh-controles { margin-top: 10px; }
+  .lh-raya { width: 28px; }
+  .lh-pausa { width: 36px; height: 36px; }
 }
 
 /* ── Campos ─────────────────────────────────────────────────────────── */
@@ -837,6 +930,28 @@ body.dark .fx-norma { background: rgba(139, 92, 246, .16); color: #c4b5fd; borde
    por una flecha, del total radicado a lo que terminó en glosa,
    ratificación o devolución. */
 .rd { margin-bottom: 8px; }
+/* 25-11-2026 (FAMISANAR, P-160): cómo se manda el correo de la respuesta. */
+.rd-correo-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 0; }
+.rd-correo-datos dt { font-weight: 600; }
+.rd-correo-datos dd { margin: 0; word-break: break-word; }
+.rd-correo-texto { white-space: pre-wrap; margin: 0 0 6px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); border: 1px solid var(--border); font: inherit; }
+.rd-correo-aviso { color: var(--st-rojo, #b91c1c); }
+/* 26-11-2026 (P-160): el correo dentro de «Marcar radicada» de la Bandeja. */
+.fx-correo .rd-correo-texto { max-height: 220px; overflow: auto; }
+.fx-casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: calc(.9rem * var(--letra, 1)); }
+/* 26-11-2026 (P-258): el motor envía el correo desde el buzón del hospital. */
+.fx-envio-motor { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--r); background: var(--st-verde-fondo, #dcfce7); border: 1px solid var(--st-verde-borde, #86efac); color: var(--text); }
+.fx-envio-motor p { margin: 0 0 6px; }
+.fx-envio-botones { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+/* 27-11-2026: «Marcar radicada» por el canal de cada entidad. Las direcciones de la
+   ficha con su casilla, el canal cuando el motor no lo envía solo, y el robot. */
+.fx-para { display: flex; flex-direction: column; gap: 2px; }
+.fx-para .fx-casilla { margin: 2px 0; word-break: break-all; }
+.fx-canal { background: var(--bg-subtle); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--st-azul); border-radius: var(--r); padding: 8px 10px; margin: 0 0 10px; font-size: calc(.88rem * var(--letra, 1)); }
+.fx-robot-estado { margin: 6px 0 0; padding: 6px 10px; border-radius: var(--r); background: var(--bg-subtle); min-height: 1.4em; font-size: calc(.88rem * var(--letra, 1)); }
+.fx-robot-estado:empty { display: none; }
+.fx-a-mano { margin: 10px 0; }
+.fx-a-mano summary { cursor: pointer; font-weight: 600; }
 .rd-avance { display: flex; align-items: center; gap: 8px; margin: 0 12px 12px; padding: 8px 10px; border-radius: var(--r); background: var(--bg-subtle); font-size: calc(.88rem * var(--letra, 1)); }
 .rd-camino { list-style: none; margin: 0; padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .rd-paso {
@@ -1330,6 +1445,8 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .rd-donde { font-size: calc(.78rem * var(--letra, 1)); margin-top: 2px; word-break: break-word; }
 .rd-chequeo { list-style: none; padding: 0; margin: 10px 0; font-size: calc(.9rem * var(--letra, 1)); }
 .rd-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+/* 01-12-2026, «la 3»: las facturas de «Marcar radicadas con un GI», cada una con su casilla. */
+.rd-marcar-lista { max-height: 260px; overflow: auto; margin: 8px 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--r); display: flex; flex-direction: column; }
 
 /* ── Subir Excel (la entrada única) y el Buzón — 06-11-2026 ─────────────
    static/v2/v2-entrada.js. Con las mismas variables de la página: el modo
@@ -1371,6 +1488,13 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-historial summary { cursor: pointer; font-weight: 600; color: var(--text2); }
 .eu-historial ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.5; }
 .eu-check { display: inline-flex; align-items: center; gap: 6px; font-size: calc(.88rem * var(--letra, 1)); color: var(--text2); }
+/* «Cómo va cada entidad» (01-12-2026): la cuenta de hoy, con el total abajo. */
+.eu-comova-pie {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 0;
+  font-size: calc(.86rem * var(--letra, 1)); color: var(--text2); line-height: 1.45;
+}
+.eu-total td { font-weight: 600; border-top: 2px solid var(--border); }
+.eu-cero { color: var(--text4); }
 .bz-lista { display: grid; gap: 10px; }
 .bz-item {
   padding: 12px 14px; border: 1px solid var(--border); border-left: 4px solid var(--text4);

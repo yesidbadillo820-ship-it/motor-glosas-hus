@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import logging
 import os
+import re
 import socket
 import sys
 from contextlib import ExitStack
@@ -48,6 +49,13 @@ class SesionNoDisponible(RuntimeError):
     No es un fallo del bot: es un portal que no se puede automatizar en frío.
     Las glosas de esa corrida se marcan HUMANO_REQUERIDO con su motivo.
     """
+
+
+class RequierePersona(RuntimeError):
+    """Lo que el robot vio en el portal no le deja seguir solo, y todavía no
+    tocó nada que guarde (27-11-2026, FOMAG): la factura no está en la pestaña,
+    o los renglones del portal no cuadran con los del motor. La glosa pasa a
+    HUMANO_REQUERIDO con este motivo, que una persona puede leer y resolver."""
 
 
 def limite_efectivo(limite: int, piloto_ok: bool) -> int:
@@ -132,6 +140,28 @@ class ColaMotor:
             f"{self.base}/radicacion/{rid}/humano-requerido", json={"error": motivo[:4000]}
         )
 
+    def pdf(self, glosa_id: int) -> tuple[bytes, str]:
+        """El PDF radicable de la glosa, y su nombre (el robot de FOMAG lo sube)."""
+        r = self._c.get(f"{self.base}/radicacion/portal/{int(glosa_id)}/pdf")
+        r.raise_for_status()
+        nombre = ""
+        m = re.search(r'filename="?([^";]+)"?', r.headers.get("content-disposition", ""))
+        if m:
+            nombre = Path(m.group(1)).name
+        return r.content, nombre
+
+    def ensayo(self, factura: str) -> Optional[dict]:
+        """Lo que el robot escribiría para esa factura, sin tocar el libro.
+        None si el motor no tiene esa factura en este portal."""
+        r = self._c.get(
+            f"{self.base}/radicacion/portal/ensayo",
+            params={"factura": factura, "portal": self.portal},
+        )
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.json()
+
     def rescatar(self, rid: int, error: str) -> None:
         """«Me caí con esta fila en la mano»: que vuelva a la cola.
 
@@ -148,10 +178,88 @@ class ColaMotor:
         try:
             self._c.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar la conexión con el motor al final; lo de cada fila ya se dijo arriba
 
 
 # ─── Engancharse al Chrome del auditor (CDP) ────────────────────────────
+
+
+# Una ruta \\Prime que la sesión del auditor no abre, sí abre por la letra mapeada con la
+# clave guardada, y al revés. El 25-11-2026, el CUV de la HUS0000574344 no abrió por
+# \\Prime ([Errno 22]); el índice de soportes del motor guarda las rutas así. La letra
+# cambia de un PC a otro: en el de cartera, \\Prime\radicacion_2026 es Z: (lo mostró
+# Yesid ese día), y en el que corrió el bot de COOSALUD era Y:. Por eso primero se le
+# pregunta a Windows (unidades_de_red) y la tabla queda de respaldo.
+# La misma tabla vive en clasificar_regimen_coosalud.py, que se copia solo junto al Excel
+# y no puede importar este módulo: si cambia una, se cambia la otra.
+EQUIVALENCIAS_DE_RADICACION: tuple[tuple[str, str], ...] = (
+    (r"\\Prime\radicacion_2026", "Y:"),
+    ("\\\\Prime\\servidor_radicación", "X:"),
+)
+
+
+def unidades_de_red() -> dict[str, str]:
+    """Las letras mapeadas de este PC y su carpeta de red: {"Z:": "\\\\Prime\\radicacion_2026"}.
+
+    Fuera de Windows, o si Windows no responde, vacío.
+    """
+    if os.name != "nt":
+        return {}
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        conexion = ctypes.WinDLL("mpr").WNetGetConnectionW
+        conexion.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+        conexion.restype = wintypes.DWORD
+    except (OSError, AttributeError):
+        return {}
+    unidades = {}
+    for letra in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        buf = ctypes.create_unicode_buffer(1024)
+        largo = wintypes.DWORD(len(buf))
+        # 0: conectada; 1201: recordada pero desconectada (abrirla la vuelve a conectar).
+        if conexion(f"{letra}:", buf, ctypes.byref(largo)) in (0, 1201) and buf.value:
+            unidades[f"{letra}:"] = buf.value
+    return unidades
+
+
+def _empieza(ruta: str, raiz: str) -> bool:
+    """La ruta está dentro de esa raíz (sin mirar mayúsculas)."""
+    n = len(raiz.rstrip("\\/"))
+    return n > 0 and ruta[:n].lower() == raiz[:n].lower() and (len(ruta) == n or ruta[n] in "\\/")
+
+
+def _sin_servidor(ruta: str) -> str | None:
+    """\\\\servidor\\share\\resto → \\share\\resto. None si no es una ruta de red."""
+    if not ruta.startswith("\\\\"):
+        return None
+    i = ruta.find("\\", 2)
+    return ruta[i:] if i > 2 else None
+
+
+def rutas_equivalentes(ruta: str | Path) -> list[str]:
+    """La ruta tal cual y la misma por las otras vías de este PC.
+
+    Primero, las letras que Windows tiene mapeadas: la que apunta a esa carpeta de red,
+    aunque el servidor se escriba distinto (\\\\Prime o su número), y la carpeta de red
+    de la letra. Después, la tabla de arriba.
+    """
+    s = str(ruta)
+    rutas = [s]
+    resto = _sin_servidor(s)
+    for letra, red in unidades_de_red().items():
+        raiz = _sin_servidor(red)
+        if resto is not None and raiz is not None and _empieza(resto, raiz):
+            rutas.append(letra + resto[len(raiz.rstrip("\\/")) :])
+        elif _empieza(s, letra):
+            rutas.append(red.rstrip("\\/") + s[len(letra) :])
+    for red, letra in EQUIVALENCIAS_DE_RADICACION:
+        if _empieza(s, red):
+            rutas.append(letra + s[len(red) :])
+        elif _empieza(s, letra):
+            rutas.append(red + s[len(letra) :])
+    return list(dict.fromkeys(rutas))
 
 
 def conectar_cdp(pw, url: str):
@@ -260,13 +368,23 @@ def correr(
     portal: str,
     args: Any,
     abrir_sesion: Callable[[Any, Any], tuple],
-    radicar: Callable[[Any, dict], tuple[str, str]],
+    radicar: Callable[..., tuple[str, str]],
+    *,
+    avisa_el_bot: bool = False,
 ) -> int:
     """El ciclo completo. `abrir_sesion` y `radicar` los pone cada portal.
 
     El orden de las dos llamadas del medio no es casual: se avisa al motor
     ANTES de pulsar. Si el PC se apaga en ese instante, la fila ya quedó
     marcada como dudosa y nadie la va a reintentar a ciegas.
+
+    Con `avisa_el_bot` (FOMAG, 27-11-2026), el aviso lo da el propio bot,
+    justo antes del primer clic que guarda: `radicar(page, fila, avisar)`.
+    En Horus el robot escribe la respuesta antes de guardarla, y casi todo lo
+    que puede fallar pasa antes de ese clic (la factura que no está, el
+    renglón que no cuadra). Si falla ahí, no se envió nada: la fila queda
+    FALLIDA (se puede volver a mandar) o, si lo pide `RequierePersona`, para
+    una persona. Lo que falle después del aviso queda dudoso, como siempre.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -339,19 +457,45 @@ def correr(
                     rid = int(fila["radicacion_id"])
                     factura = str(fila.get("factura") or "")
                     logger.info(f"→ Factura {factura} (radicación {rid})")
+                    avisada = {"si": False}
+
+                    def avisar(rid: int = rid, avisada: dict = avisada) -> None:
+                        if not avisada["si"]:
+                            cola.en_portal(rid)
+                            avisada["si"] = True
+
                     try:
-                        cola.en_portal(rid)
-                        radicado, comprobante = radicar(page, fila)
+                        if avisa_el_bot:
+                            radicado, comprobante = radicar(page, fila, avisar)
+                        else:
+                            avisar()
+                            radicado, comprobante = radicar(page, fila)
                     except Exception as e:  # noqa: BLE001
-                        # Se pulsó y no sabemos si quedó: el motor la manda a
-                        # verificación humana, NO de vuelta a la cola.
-                        cola.fallida(rid, f"Se envió y no se pudo confirmar: {e}")
-                        logger.warning(f"  ⚠ quedó DUDOSA, la revisa una persona: {e}")
-                        parte["dudosas"] += 1
+                        if not avisada["si"]:
+                            # No se alcanzó a pulsar nada que guarde.
+                            if isinstance(e, (RequierePersona, SesionNoDisponible)):
+                                cola.humano_requerido(rid, str(e))
+                                logger.warning(f"  ✋ la radica una persona: {e}")
+                                parte["humano"] += 1
+                            else:
+                                cola.fallida(rid, f"No se envió nada: {e}")
+                                logger.warning(
+                                    f"  ✗ no se envió nada (se puede volver a mandar): {e}"
+                                )
+                                parte["fallidas"] += 1
+                        else:
+                            # Se pulsó y no sabemos si quedó: el motor la manda a
+                            # verificación humana, NO de vuelta a la cola.
+                            cola.fallida(rid, f"Se envió y no se pudo confirmar: {e}")
+                            logger.warning(f"  ⚠ quedó DUDOSA, la revisa una persona: {e}")
+                            parte["dudosas"] += 1
                     else:
                         ruta, sha = "", ""
                         if comprobante and Path(comprobante).is_file():
-                            ruta = str(comprobante)
+                            # 27-11-2026: la ruta completa. Con la del robot desde la
+                            # ventana, el motor guarda el pantallazo en la carpeta del
+                            # GI (`robot_desde_la_ventana`), y puede correr en otra carpeta.
+                            ruta = str(Path(comprobante).resolve())
                             sha = sha256_de(Path(comprobante))
                         cola.radicada(rid, radicado=radicado, ruta=ruta, sha=sha)
                         logger.info(f"  ✓ radicada · {radicado}")
@@ -367,6 +511,7 @@ def correr(
     logger.info(
         f"\nListo. Radicadas: {parte['ok']} · dudosas (las mira una persona): "
         f"{parte['dudosas']} · fallidas: {parte['fallidas']}"
+        + (f" · para una persona: {parte['humano']}" if parte["humano"] else "")
     )
     if tope == 1 and parte["ok"] == 1:
         logger.info(

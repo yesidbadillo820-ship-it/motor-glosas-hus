@@ -30,6 +30,7 @@ en glosa real, qué códigos salieron, cuánto se objetó en promedio.
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Optional
 
@@ -59,8 +60,11 @@ def _buscar_tarifa_pactada(db: Session, eps: str, cups: str) -> Optional[dict]:
         )
         if info.get("encontrada"):
             return info.get("tarifa")
-    except Exception:
-        pass
+    except Exception as e:
+        # Antes se callaba (28-11-2026): la pista salía como si no hubiera tarifa pactada.
+        logging.getLogger("motor_glosas.predictor_glosas").warning(
+            f"[TARIFA] No pude consultar la tarifa pactada de {eps} / {cups}: {e}"
+        )
     return None
 
 
@@ -132,7 +136,7 @@ def predecir_glosa(
             if cod
         ]
     except Exception:
-        pass
+        pass  # adorno: la predicción sale sin los códigos más comunes
 
     # 4) Cálculo del score base (0.0 - 1.0)
     score = 0.0

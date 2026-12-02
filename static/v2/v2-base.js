@@ -102,6 +102,16 @@
   V2.num = function (v) {
     return window.SDS_FMT ? SDS_FMT.num(v) : String(Math.round(Number(v) || 0));
   };
+  // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
+  // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
+  // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
+    return String(plantilla || '')
+      .split('{gi}').join(gi || 'GI-__-____-2026')
+      .split('{facturas}').join(facturas || '[sin facturas]')
+      .split('{glosado}').join('$ ' + V2.num(glosado || 0))
+      .split('{aceptado}').join('$ ' + V2.num(aceptado || 0));
+  };
   // Una fecha «AAAA-MM-DD» (o el comienzo de una fecha con hora) como
   // «DD/MM/AAAA», sin pasar por la zona horaria: new Date('2026-11-03') es la
   // medianoche de Greenwich, que en Bogotá todavía es el 2 de noviembre.
@@ -263,6 +273,13 @@
     if (estado === 429) return 'Demasiadas consultas seguidas: espere un minuto y vuelva a intentar.';
     if (estado >= 500) {
       var hora = new Date().toTimeString().slice(0, 5);
+      // 25-11-2026, HUS0000574344: el motor sí decía qué pasó con la carpeta del GI
+      // y la pantalla lo tapaba con el letrero de siempre. Si el motor lo dijo, se
+      // muestra, con la hora para buscarlo en el registro.
+      if (det) return det.slice(0, 400) + ' (' + hora + ')';
+      if (estado === 502 || estado === 503 || estado === 504 || estado === 524) {
+        return 'El motor no contestó a tiempo (' + hora + '): puede que se esté reiniciando. Espere un minuto y vuelva a intentar.';
+      }
       return 'El motor tuvo un problema al responder (' + hora + '). Intente de nuevo; si se repite, avise con esa hora.';
     }
     return det || 'El motor no aceptó la consulta (' + estado + ').';
@@ -604,6 +621,73 @@
     }
     var correo = document.getElementById('login-email');
     if (correo) correo.focus();
+    // 01-12-2026 (PN-95): las fotos de la temporada, si las hay.
+    if (window.FotosDelIngreso) FotosDelIngreso.mostrar();
+  }
+
+  // ── «¿Olvidó su clave?» (01-12-2026, PN-96) ──────────────────────────
+  // Las claves las pone administración con «Clave», en Usuarios (PN-33): aquí
+  // se pide una. El motor contesta lo mismo exista o no el correo, y
+  // administración ve el pedido con la cifra roja de «Configuración».
+  function verPedirClave(ver) {
+    var panel = document.getElementById('login-olvide-form');
+    if (!panel) return;
+    var form = document.getElementById('login-form');
+    var info = document.querySelector('#login-screen .v2-lb-info');
+    [form, info].forEach(function (el) {
+      if (el) el.classList.toggle('oculto', ver);
+    });
+    panel.classList.toggle('oculto', !ver);
+    var msj = document.getElementById('login-olvide-msj');
+    msj.className = 'oculto';
+    msj.textContent = '';
+    if (ver) {
+      var correo = document.getElementById('login-olvide-correo');
+      correo.value = document.getElementById('login-email').value.trim();
+      correo.focus();
+    } else {
+      document.getElementById('login-email').focus();
+    }
+  }
+  V2.verPedirClave = verPedirClave;
+
+  function pedirClaveNueva(e) {
+    e.preventDefault();
+    var correo = document.getElementById('login-olvide-correo').value.trim();
+    var msj = document.getElementById('login-olvide-msj');
+    var boton = document.getElementById('login-olvide-btn');
+    function decir(texto, esError) {
+      msj.textContent = texto;
+      msj.className = esError ? 'v2-error' : 'v2-lb-olvide-ok';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      decir('Escriba su correo completo, como usuario@hus.gov.co.', true);
+      return;
+    }
+    boton.disabled = true;
+    boton.textContent = 'Enviando el pedido…';
+    fetch('/auth/olvide-mi-clave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ correo: correo }),
+    })
+      .then(function (r) {
+        if (r.status === 429) {
+          throw new ErrorV2('Ya hizo varios pedidos seguidos. Espere un minuto: el primero ya llegó.');
+        }
+        if (!r.ok) throw new ErrorV2('El motor no recibió el pedido. Intente otra vez en un momento.');
+        return r.json();
+      })
+      .then(function (d) {
+        decir(d.mensaje || 'Listo. Administración ya tiene el aviso.', false);
+      })
+      .catch(function (ex) {
+        decir(ex instanceof ErrorV2 ? ex.message : 'No hay conexión con el motor. Intente otra vez en un momento.', true);
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.textContent = 'Pedir clave nueva';
+      });
   }
 
   function salir(mensaje) {
@@ -767,6 +851,8 @@
     paso('ingreso', function () {
       document.getElementById('login-screen').classList.add('oculto');
       document.getElementById('app').classList.remove('oculto');
+      // Las fotos de la entrada dejan de pasar (PN-95).
+      if (window.FotosDelIngreso) FotosDelIngreso.parar();
     });
     ponerTexto('v2-usuario', sesion.nombre);
     ponerTexto('v2-iniciales', iniciales(sesion.nombre));
@@ -1029,7 +1115,14 @@
     caja.classList.remove('oculto');
   }
   // Las cifras del menú: el número rojo de la bandeja y el azul de las mesas.
-  var INSIGNIAS = { bandeja: ['sn-badge-bandeja', 'rojo'], conciliacion: ['sn-badge-conciliaciones', 'azul'] };
+  // 01-12-2026 (PN-96): y, para administración, las claves pedidas desde la
+  // entrada, en «Configuración» (la familia sale en el menú con su primera
+  // pantalla, «Mi cuenta»; «Usuarios» es su segunda pestaña).
+  var INSIGNIAS = {
+    bandeja: ['sn-badge-bandeja', 'rojo'],
+    conciliacion: ['sn-badge-conciliaciones', 'azul'],
+    'mi-cuenta': ['sn-badge-claves', 'rojo'],
+  };
   function etiquetaDe(h) {
     if (h.experimental) {
       return '<span class="sn-etiqueta sn-etiqueta-experimental" title="Todavía no es para el trabajo diario">Experimental</span>';
@@ -1292,6 +1385,16 @@
         V2.insigniasDe(null, (d && d.mesas) || []);
       })
       .catch(function () {});
+    // Las claves pedidas con «¿Olvidó su clave?» (PN-96): solo administración
+    // las pone, así que solo a ella le sale la cifra.
+    if (sesion.rol === 'SUPER_ADMIN') {
+      api('/usuarios/pedidos-de-clave')
+        .then(function (d) {
+          var n = ((d && d.pendientes) || []).length;
+          V2.insignia('sn-badge-claves', n ? n + (n === 1 ? ' pide clave' : ' piden clave') : '');
+        })
+        .catch(function () {});
+    }
   };
 
   // ── El tema de temporada (MP-12) ────────────────────────────────────
@@ -1439,6 +1542,17 @@
         ojo.title = ojo.getAttribute('aria-label');
         clave.focus();
       });
+    }
+    // 01-12-2026 (PN-96): «¿Olvidó su clave?».
+    var olvide = document.getElementById('login-olvide');
+    if (olvide) {
+      olvide.addEventListener('click', function () {
+        verPedirClave(true);
+      });
+      document.getElementById('login-olvide-volver').addEventListener('click', function () {
+        verPedirClave(false);
+      });
+      document.getElementById('login-olvide-form').addEventListener('submit', pedirClaveNueva);
     }
     window.addEventListener('hashchange', mostrarLaDeLaDireccion);
     try {

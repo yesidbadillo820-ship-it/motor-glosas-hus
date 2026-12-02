@@ -163,22 +163,59 @@ class TestElMedicamento:
         )
         assert h and h.fila.nombre == "MORFINA"
 
-    def test_una_fila_con_condiciones_no_se_afirma(self):
-        h = C.fila_del_medicamento(
-            "20004032-4", "BICARBONATO DE SODIO AMP X 10 MEQ/10 ML", "BICARBONATO DE SODIO (PRC)"
-        )
+    @pytest.mark.parametrize(
+        "descripcion,nombre",
+        [
+            # Una tableta: nada en la factura dice que no sea efervescente.
+            ("BICARBONATO DE SODIO TAB X 500 MG", "BICARBONATO DE SODIO (PRC) TABLETA"),
+            # Dice «efervescente»: la fila no lo financia.
+            ("BICARBONATO DE SODIO SOBRE", "BICARBONATO DE SODIO (PRC) GRANULADO EFERVESCENTE"),
+        ],
+        ids=["tableta", "efervescente"],
+    )
+    def test_una_fila_con_condiciones_no_se_afirma(self, descripcion, nombre):
+        """Sin una prueba de la factura de que la condición se cumple, no se afirma."""
+        h = C.fila_del_medicamento("20004032-4", descripcion, nombre)
         assert h and h.fila.n == 974 and not h.fila.sin_condiciones
-        assert (
-            C.escrito(
-                glosa_med(
-                    "20004032-4",
-                    "BICARBONATO DE SODIO AMP X 10 MEQ/10 ML",
-                    "BICARBONATO DE SODIO (PRC)",
-                ),
-                "FAMISANAR EPS",
-            )
-            is None
+        assert C.escrito(glosa_med("20004032-4", descripcion, nombre), "FAMISANAR EPS") is None
+
+    def test_la_ampolla_cumple_la_fila_de_las_formas_no_efervescentes(self):
+        """HUS0000577566 (FAMISANAR, 25-11-2026): el bicarbonato en ampolla lo escribió
+        la IA, genérico y sin la fila. La fila 974 financia «… FORMAS FARMACÉUTICAS NO
+        EFERVESCENTES», y una presentación inyectable no es efervescente."""
+        r = C.escrito(
+            glosa_med(
+                "20004032-4",
+                "BICARBONATO DE SODIO AMP X 10 MEQ/10 ML",
+                "BICARBONATO DE SODIO (PRC) SOLUCION INYECTABLE AMPOLLA POR 10 MEQ/10ML",
+            ),
+            "FAMISANAR EPS",
         )
+        assert r is not None
+        assert (
+            "N.° 974: SODIO BICARBONATO, EN TODAS LAS CONCENTRACIONES Y FORMAS FARMACÉUTICAS "
+            "NO EFERVESCENTES" in r["argumento"]
+        )
+        assert (
+            "UNA PRESENTACIÓN INYECTABLE, QUE NO ES UNA FORMA FARMACÉUTICA EFERVESCENTE"
+            in (r["argumento"])
+        )
+        assert r["filas_del_anexo"] == "Anexo 1, A1, n.° 974 (p. 64)"
+
+    @pytest.mark.parametrize(
+        "texto,es",
+        [
+            ("BICARBONATO DE SODIO AMP X 10 MEQ/10 ML", True),
+            ("SOLUCION INYECTABLE AMPOLLA POR 10 MEQ/10ML", True),
+            ("CEFTRIAXONA VIAL X 1 G", True),
+            ("BICARBONATO DE SODIO TAB X 500 MG", False),
+            ("TABLETA EFERVESCENTE", False),
+            ("AMPOLLA EFERVESCENTE", False),
+            ("CHAMPU X 120 ML", False),
+        ],
+    )
+    def test_presentacion_inyectable(self, texto, es):
+        assert C.presentacion_inyectable(texto) is es
 
     def test_un_nombre_que_no_coincide_no_se_adivina(self):
         assert C.fila_del_medicamento("", "PRODUCTO RARO TAB", "PRODUCTO RARO (XX)") is None

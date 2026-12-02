@@ -88,7 +88,9 @@ def _parsear_fecha(raw: str) -> Optional[str]:
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y/%m/%d"):
         try:
             return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
-        except ValueError:
+        except (
+            ValueError
+        ):  # adorno: se prueba el formato de fecha siguiente; si ninguno sirve, devuelve None
             continue
     return None
 

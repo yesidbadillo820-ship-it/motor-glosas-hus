@@ -261,6 +261,46 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
     ),
     _b(
+        # 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el formulario de
+        # respuesta ES la radicación: el robot escribe cada renglón y lo guarda.
+        id="fomag-radicar",
+        nombre="Radicar respuestas en FOMAG (Horus)",
+        sistema="FOMAG",
+        que_hace=(
+            "Contesta en Horus (pestaña PENDIENTES) las glosas de FOMAG que ya están "
+            "listas en el motor: en cada renglón pone el código de respuesta, el escrito, "
+            "lo aceptado y lo no aceptado, y sube el PDF radicable. Guarda, toma el "
+            "pantallazo y deja la glosa radicada en el motor."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radicar_glosas_fomag.py",
+        comando_pc="py tools/radicar_glosas_fomag.py",
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar el formulario SIN guardar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y cierra sin guardar. No toca el "
+                "libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000580849. Solo para el ensayo.",
+            ),
+        ),
+        riesgo=(
+            "HORUS PIDE reCAPTCHA. El robot abre la ventana de Horus con el usuario y la "
+            "clave de FOMAG ya escritos (las variables FOMAG_USER y FOMAG_PASSWORD del "
+            "PC); si Horus pide «No soy un robot», márquelo usted y oprima INGRESAR: el "
+            "robot espera 4 minutos y sigue solo. Sin eso, las glosas quedan en «La "
+            "radica una persona». PRIMERO el ensayo, después el PILOTO de 1 factura."
+        ),
+    ),
+    _b(
         id="coosalud-verificar",
         nombre="Verificar radicación COOSALUD",
         sistema="COOSALUD",
@@ -1480,7 +1520,7 @@ def _fecha(campo: CampoBot, valor: str) -> str:
         try:
             return datetime.strptime(valor, formato).strftime(campo.formato_fecha)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice que no es una fecha
     raise ParametrosInvalidos(f"«{campo.etiqueta}»: «{valor}» no es una fecha (use DD/MM/AAAA).")
 
 

@@ -153,7 +153,7 @@ def construir_plan(
                     "la notificación de la glosa. Ese número va en la respuesta."
                 )
         except (TypeError, ValueError):
-            pass
+            pass  # adorno: un número de días que no es número no da aviso
 
     plan.con_medico = _es_medica(tipo_glosa, fam)
     if plan.con_medico:
@@ -172,7 +172,7 @@ def construir_plan(
             plan.prioridad = min(plan.prioridad, 1)
             plan.avisos.append("Más de $5.000.000 en juego.")
     except (TypeError, ValueError):
-        pass
+        pass  # adorno: un valor que no es número no da el aviso de los cinco millones
 
     partes = [nombre_fam if fam else "Causal por clasificar"]
     if ratificada:

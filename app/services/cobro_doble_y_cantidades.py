@@ -5,8 +5,9 @@ que lo arme el motor» y «Sí, una fija» (la oración de normas). Era P-212.
 
 Por qué. Cuando la entidad precisa un cobro doble o una diferencia de cantidades
 con sus cifras, el hospital no tiene con qué negarlo sin el registro del servicio
-(MG-01, 30-09 y 09-10-2026): el escrito dice que lo va a verificar y que, si se
-confirma, reconoce ese valor, y la recomendación es REVISAR. La IA lo redactaba con
+(MG-01, 30-09 y 09-10-2026): el escrito dice que lo va a verificar y lo pondrá a
+disposición de la entidad en la mesa de conciliación (hasta el 26-11-2026 decía «y,
+si se confirma, reconoce ese valor»: P-251, MG-25), y la recomendación es REVISAR. La IA lo redactaba con
 la oración dictada, pero en nueve corridas de la batería «al límite» siguió
 escribiendo al lado, cada vez con otras palabras, que la entidad no probó, que la
 glosa no tiene fundamento o que el soporte está. Los frenos la mandaban a corregir

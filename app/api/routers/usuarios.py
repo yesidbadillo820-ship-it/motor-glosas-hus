@@ -8,7 +8,8 @@ from app.models.db import UsuarioRecord, ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_A
 from app.auth import get_password_hash
 from app.api.deps import get_usuario_actual, get_admin, get_coordinador_o_admin
 from app.repositories.audit_repository import AuditRepository
-from app.services import cuentas
+from app.models.schemas import PedidosDeClave
+from app.services import clave_olvidada, cuentas
 
 router = APIRouter(prefix="/usuarios", tags=["usuarios"])
 
@@ -247,7 +248,7 @@ def configurar_vacaciones_propias(
                 registro_id=current_user.id,
             )
         except Exception:
-            pass
+            pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
         return {"ok": True, "vacaciones": None}
 
     # 12-11-2026: las reglas están en `cuentas.vacaciones_en_regla` (quien
@@ -284,7 +285,7 @@ def configurar_vacaciones_propias(
             valor_nuevo=f"{desde.date()} -> {hasta.date()} (delega: {delega or 'ninguno'})",
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
     return {
         "ok": True,
         "vacaciones": {
@@ -419,7 +420,7 @@ def obtener_link_rustdesk(
             detalle=f"a {user.email} (rid={rid})",
         )
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
     return {
         "ok": True,
@@ -3484,8 +3485,24 @@ def listar_usuarios(
         if incluir_rustdesk:
             d["rustdesk_id"] = getattr(u, "rustdesk_id", None)
             d["rustdesk_etiqueta"] = getattr(u, "rustdesk_etiqueta", None)
+            # 01-12-2026 (PN-96): si pidió una clave nueva desde la entrada.
+            d["clave_pedida_en"] = clave_olvidada.fecha_del_pedido(u)
         out.append(d)
     return out
+
+
+@router.get("/pedidos-de-clave", response_model=PedidosDeClave)
+def pedidos_de_clave(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_admin),
+):
+    """Los pedidos de clave nueva sin atender (01-12-2026, PN-96).
+
+    Las cuentas que pidieron una clave con «¿Olvidó su clave?» de la entrada.
+    La cifra roja de «Configuración» en el menú sale de aquí. Solo
+    administración, que es quien pone las claves (PATCH /usuarios/{id}/password).
+    """
+    return {"pendientes": clave_olvidada.pendientes(db)}
 
 
 @router.get("/sin-2fa")
@@ -3774,6 +3791,8 @@ def cambiar_password(
     # afectado (coherente con /auth/cambiar-password, que lo limpia).
     if hasattr(usuario, "must_change_password"):
         usuario.must_change_password = 1
+    # Si la había pedido desde la entrada (PN-96), el pedido queda atendido.
+    clave_olvidada.atendido(usuario)
     db.commit()
 
     AuditRepository(db).registrar(

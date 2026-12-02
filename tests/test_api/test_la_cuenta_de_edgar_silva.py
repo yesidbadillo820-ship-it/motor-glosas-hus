@@ -14,14 +14,13 @@ Esta prueba fija la decision del area donde de verdad vive.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2]
-MAIN = RAIZ / "app" / "main.py"
+from tests.codigo_del_arranque import codigo_del_arranque
 
 
 def _siembra() -> str:
-    return MAIN.read_text(encoding="utf-8")
+    """La siembra de cuentas vive en el arranque (desde el 28-11-2026, en app/arranque/)."""
+    return codigo_del_arranque()
 
 
 class TestLaSiembraDeUsuarios:

@@ -888,7 +888,7 @@ def _primer_visible(loc: Any) -> Any:
             if el.is_visible():
                 return el
         except PlaywrightError:
-            continue
+            continue  # adorno: un elemento que cambia mientras se mira se salta; si ninguno se ve, devuelve None
     return None
 
 
