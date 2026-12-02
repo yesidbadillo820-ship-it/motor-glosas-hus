@@ -592,8 +592,8 @@ if barstate.islast
             nuevaLinea(rupStop, color.new(C_ROJO, 20), line.style_dashed, 2)
             nuevaEtiqueta(xFin, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8) o en la apertura de la 5.ª vela de 1 hora.")
             nuevaEtiqueta(xFin, rupStop, "SL Ruptura " + numero(rupStop, 2), color.new(C_ROJO, 20), "El stop de la compra de la Ruptura, como va a esta hora.")
-        else if rupHace >= 0 and rupHace <= 3 and not na(rupSalida)
-            nuevaEtiqueta(xFin, rupSalida, "Ruptura: salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)", color.new(rupR >= 0 ? C_VERDE : C_ROJO, 30), "La última compra de la Ruptura, calculada en velas de 1 hora.")
+        // Cómo salió la última compra va solo en el tablero «Ahora»: ya pasó, y a la derecha (lo que
+        // viene) se montaba encima de los objetivos de la próxima entrada (captura de las 11:33 del 02-12).
 
     // Noche: la próxima compra de las 19:00
     if verNoche and nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday and nyMinDia < 19 * 60 and nyMinDia >= 3 * 60
