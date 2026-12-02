@@ -332,7 +332,7 @@ verificada, salvo donde se dice: nada de eso entra al motor sin pasar por las fa
 |---|---|---|---|
 | **0 · Verificar y corregir** | Verificar contra la fuente oficial las 17 del nivel A que faltan y lo de la sección 3. Agregar el «estado» al catálogo y enseñárselo a NORMA_DEROGADA. Corregir la Circular 030, el Decreto 4747, la nota de la Res. 1885 y la Res. 5269 de IN y ME. Verificar las cuatro que la IA recibe en tarifa | Unas horas de trabajo de Claude y consultas web; **no gasta IA del motor** | **Hecha el 01-12-2026** (ver «Resultado de la Fase 0») |
 | **1 · Fichas del nivel A** | Artículos literales, estado y para qué glosa sirve. Conectarlas a `normas_relevantes_para_codigo` | Igual que la 0 | **Hecha el 01-12-2026** (ver «Resultado de la Fase 1») |
-| **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada). **En curso desde el 02-12-2026** (ver «La Fase 2, primera parte») |
+| **2 · Mapa de defensa** | Las seis piezas de la sección 6 por familia, empezando por las que más plata mueven | Trabajo de Claude, más la revisión de Jurídica y de la médica | Validado por ellas y probado con un caso real por familia (con IA: cada caso real cuesta una llamada). **En curso desde el 02-12-2026**: las seis familias en borrador (ver «La Fase 2, primera parte» y «segunda parte») |
 | **3 · Lo clínico** | Defensas por especialidad, guías y rutas, coherencia CIE-10/CIE-11 | Igual que la 2 | Validado por la médica |
 | **4 · Niveles B y C** | Fichas cortas: vigencia y para qué sirve, o «no se cita en glosas» | Bajo | Catálogo completo |
 | **5 · Vigilancia** | La revisión mensual de vigencias | Bajo | Primer aviso real |
@@ -372,6 +372,8 @@ Cada fase lleva:
 8. **P-288, para Jurídica:** lo que la Fase 2 encontró en lo que el motor le dice a la IA en
    TA, SO, AU y los plazos (sección 14). Son seis preguntas; la primera, la aceptación tácita
    de la factura, toca a todas las familias.
+9. **P-290, para Jurídica:** lo mismo en CO, CL y FA (sección 15). Son siete preguntas; la
+   que más pesa en plata es la del orden de cobertura en los accidentes de tránsito (CO4601).
 ---
 
 ## 11. Resultado de la Fase 0 (01-12-2026)
@@ -503,4 +505,39 @@ Yesid, 02-12-2026: «dale, arranca la fase 2». El detalle está en la bitácora
   `python tools/mapa_de_defensa_para_validar.py --salida <ruta.docx>`.
 - **Lo que no se hizo:** conectar los mapas a la IA. Se hace con el primer mapa validado
   (P-284) y probado con un caso real, que cuesta una llamada a la IA.
-- **Lo que sigue en la Fase 2:** CO, CL y FA, en ese orden de plata.
+- **Lo que sigue en la Fase 2:** CO, CL y FA, en ese orden de plata. Se hizo el mismo día
+  (sección 15).
+
+---
+
+## 15. La Fase 2, segunda parte (02-12-2026)
+
+Yesid, 02-12-2026: «dale, sigue con CO, CL y FA». El detalle está en la bitácora del día.
+
+- **La plata.** CO ($40,9M), CL ($22,3M) y FA ($19,6M) son el 10 % de la plata con código.
+  Con TA, SO y AU, las seis familias suman toda la plata con código de la medición del
+  30-09 ($821.362.965), y una prueba lo comprueba.
+- **Los mapas** tienen 36 citas literales más, del catálogo: la Res. 2765 de 2025 (el plan
+  de beneficios de 2026), la Ley 1751 (arts. 8, 15 y 17), la Ley 1438 (arts. 56, 57 y 105),
+  la Ley 1164 (art. 26), la Res. 1995 de 1999 y el Decreto 780 (los topes del SOAT, la
+  urgencia, los intereses de mora).
+- **Lo que encontró en el motor:** 33 hallazgos más. Los de fondo van a Jurídica (P-290):
+  - el módulo CO pone el ADRES después del SOAT en todo accidente de tránsito, y el art.
+    2.6.1.4.2.3 del 780 solo lo hace así en el rango diferencial (motos, taxis, buses…);
+  - el módulo CL dice que las guías de práctica clínica son recomendativas con la Sentencia
+    T-121 de 2015, y la ficha verificada de esa sentencia dice que no trata de las guías;
+  - el módulo CL cierra con el art. 23 del Decreto 4747 para una «auditoría médica
+    conjunta», que el artículo no menciona; la conciliación está en el art. 57 de la Ley
+    1438;
+  - la plantilla FA-G09 cobra los intereses con el art. 884 del Código de Comercio, y el
+    780 remite a la tasa de los impuestos de la DIAN (art. 56 de la Ley 1438);
+  - las plantillas FA-G01 a FA-G03 citan la Res. 2275 de 2023, derogada, y la Res. 2335
+    para el RIPS, que no es de eso.
+- **Lo que se corrigió sin preguntar** (regla «No inventar»): el plazo del art. 57 en las
+  plantillas FA-G05 y FA-G06 (decían 30 días; son 20, 15 y 10), en el chat y en el resumen
+  de la Ley 1438.
+- **El documento para validar** sale con las familias que se pidan y solo con sus
+  preguntas: `python tools/mapa_de_defensa_para_validar.py --salida <ruta.docx> --familias
+  CO CL FA`.
+- **Lo que sigue en la Fase 2:** que Jurídica y la médica auditora validen (P-284), y
+  probar cada mapa validado con un caso real.
