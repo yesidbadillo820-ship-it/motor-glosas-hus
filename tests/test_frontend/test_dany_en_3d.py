@@ -22,7 +22,7 @@ Se prueba:
 El contenedor no tiene tarjeta de video: el 3D lo dibuja el procesador (SwiftShader).
 El motor, en ese caso, deja el plano (gastaba el 363 % de un núcleo, medido el
 02-12-2026). La prueba pone `window.DANY3D_ACEPTAR_SIN_TARJETA_DE_VIDEO` para verlo
-de todos modos, y entonces dibuja despacio (6 cuadros por segundo).
+de todos modos, y entonces dibuja despacio (4 cuadros por segundo).
 """
 
 from __future__ import annotations
@@ -288,7 +288,7 @@ const PAGINA = (op) => `<!doctype html><html${op.navidad === false ? '' : ' data
 <script>Glosin.montar(document.getElementById('${op.modo === 'barra' ? 'barra' : 'host'}'), { modo: '${op.modo || 'caja'}' });</script></body></html>`;
 
 async function abrir(nav, op) {
-  const ctx = await nav.newContext({ viewport: { width: op.ancho || 1000, height: 420 }, deviceScaleFactor: 2, reducedMotion: op.quieto ? 'reduce' : 'no-preference' });
+  const ctx = await nav.newContext({ viewport: { width: op.ancho || 1000, height: 420 }, deviceScaleFactor: op.escala || 1, reducedMotion: op.quieto ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const pedidos = [];
   page.on('pageerror', (e) => salida.errores.push(op.nombre + ': ' + String(e.message)));
@@ -347,23 +347,18 @@ const ponerEstado = (page, e) => page.evaluate((x) => Glosin.estado(x), e);
     // A. En la caja, en Navidad.
     {
       const { ctx, page, pedidos } = await abrir(nav, { nombre: 'caja' });
-      const a = { al_entrar: await queSeVe(page), foto: await foto(page), estados: {}, bases: {} };
+      const a = { al_entrar: await queSeVe(page), foto: await foto(page), estados: {} };
       for (const e of ['reposo', 'saluda', 'pensando', 'celebra', 'preocupada', 'duerme']) {
         await ponerEstado(page, e);
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(600);
         a.estados[e] = (await queSeVe(page)).adornos;
-        if (e === 'reposo' || e === 'celebra') {
-          const bases = [];
-          for (let i = 0; i < 8; i++) { bases.push((await foto(page)).base); await page.waitForTimeout(110); }
-          a.bases[e] = bases;
-        }
       }
       await ponerEstado(page, 'reposo');
       // Se para cuando D.A.N.Y se esconde, y sigue cuando vuelve.
       await page.evaluate(() => Glosin.esconder());
       await page.waitForTimeout(400);
       const c0 = (await queSeVe(page)).cuadros;
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1200);
       a.escondido = { cuadros_mientras: (await queSeVe(page)).cuadros - c0 };
       await page.evaluate(() => Glosin.mostrar());
       await page.waitForTimeout(400);
@@ -379,6 +374,20 @@ const ponerEstado = (page, e) => page.evaluate((x) => Glosin.estado(x), e);
       a.otra_vez_navidad = await queSeVe(page);
       a.pedidos_3d = cosas3D(pedidos).length;
       salida.caja = a;
+      await ctx.close();
+    }
+    // A2. El salto de celebrar, con dos puntos por pixel para verlo con detalle: la fila
+    // de abajo del muñeco no se mueve en reposo y sube al celebrar.
+    {
+      const { ctx, page } = await abrir(nav, { nombre: 'salto', escala: 2 });
+      const bases = {};
+      for (const e of ['reposo', 'celebra']) {
+        await ponerEstado(page, e);
+        await page.waitForTimeout(400);
+        bases[e] = [];
+        for (let i = 0; i < 14; i++) { bases[e].push((await foto(page)).base); await page.waitForTimeout(110); }
+      }
+      salida.bases = bases;
       await ctx.close();
     }
     // B. En la barra de arriba.
@@ -494,7 +503,7 @@ def test_cada_estado_trae_sus_adornos(salida):
 
 
 def test_al_celebrar_salta(salida):
-    reposo, celebra = salida["caja"]["bases"]["reposo"], salida["caja"]["bases"]["celebra"]
+    reposo, celebra = salida["bases"]["reposo"], salida["bases"]["celebra"]
     assert max(reposo) - min(reposo) <= 2, reposo
     assert max(celebra) - min(celebra) >= 4, celebra
 
@@ -503,8 +512,8 @@ def test_se_para_cuando_se_esconde_y_sigue_al_volver(salida):
     assert salida["caja"]["escondido"]["cuadros_mientras"] == 0
     vuelta = salida["caja"]["de_vuelta"]
     assert vuelta["activo"] and vuelta["cuadros_en_2s"] > 0
-    # Sin tarjeta de video dibuja 6 por segundo como mucho.
-    assert vuelta["cuadros_en_2s"] <= 2 * 6 + 3
+    # Sin tarjeta de video dibuja 4 por segundo como mucho.
+    assert vuelta["cuadros_en_2s"] <= 2 * 4 + 3
 
 
 def test_fuera_de_navidad_vuelve_el_plano_y_en_navidad_el_3d(salida):

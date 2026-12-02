@@ -223,7 +223,7 @@
         throw new Error('el 3D lo dibujaría el procesador (' + quien + ') y pondría lento el equipo');
       }
       // En las pruebas, despacio, para no cargar el equipo que las corre.
-      cuadrosPorSegundo = 6;
+      cuadrosPorSegundo = 4;
     }
     return g;
   }

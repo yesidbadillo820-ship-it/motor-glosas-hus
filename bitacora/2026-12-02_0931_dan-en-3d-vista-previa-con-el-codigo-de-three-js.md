@@ -219,3 +219,7 @@ D.A.N.Y es su muñeco en 3D en el motor:
   - `tests/test_frontend/test_dany_en_3d.py` (nuevo, 30 pruebas): la huella de Three.js
     y del muñeco, la herramienta, el motor sirviendo los dos archivos, y en el navegador
     cada caso de arriba.
+- `tests/test_tools/test_radiografia_errores.py`: la prueba de los 10 segundos mide el
+  tiempo de procesador de la radiografía y no el reloj. En la batería completa se caía
+  por lo ocupado del equipo (dos veces el 02-12: 12,4 s y más de 10 s), y sola tarda de
+  5 a 6,5 s de procesador.
