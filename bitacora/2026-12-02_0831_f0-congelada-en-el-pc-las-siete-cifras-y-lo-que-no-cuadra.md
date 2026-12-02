@@ -72,6 +72,13 @@ OK.
   aviso se queda como nota pero no explica las 32: ese comentario es de cuando el motor arma
   una glosa desde el DGH, y la fecha de recepción se copia del Excel tal cual
   (`recepcion_service._a_fecha`). No hay nada que corregir por eso.
+- **La prueba de la hora (después de congelar).** Va en la rama corta
+  `opencode/linea-base-hora-recepcion`, con el PR #1373 en borrador. Es una sola prueba en
+  el archivo de pruebas de la herramienta, y la herramienta no se tocó.
+  - Las recepciones del 30-11 a la 01:00 y a las 12:00 cuentan el 30, no el 29.
+  - Si a la fecha de recepción se le restaran 5 horas, la prueba falla. Se comprobó
+    metiendo ese error a propósito, sin guardarlo.
+  - La batería completa salió VERDE: pasan 35.729, se saltan 59 y no falla ninguna.
 
 **Lo que no cuadra:**
 - **Las cifras 1 y 2 miden la fecha del dictamen, no la respuesta.** Al menos 4.894 de las
@@ -97,7 +104,7 @@ cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
 - **Yesid:** contestar P-289. Su respuesta va textual, con la fecha, debajo de P-289, y se
   quita el «mientras tanto».
 - **Fusionar** el PR de la congelación (los tres archivos y el arreglo de la numeración del
-  registro) y el de la prueba de la hora.
+  registro) y el de la prueba de la hora (#1373).
 
 #### LO QUE SIGUE
 - F1 (el reloj de los cinco hitos) y F3 (la ficha del pagador, con los cinco servicios que ya
@@ -115,6 +122,8 @@ cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
   - ya dice que la línea base está congelada, con qué programa y cuándo;
   - la línea de PU-24, y que se comprobó en modo lectura.
 - `PROYECTO.md`: F0, congelada en el PC.
+- En otra rama, `opencode/linea-base-hora-recepcion` (PR #1373): la prueba de la hora, en
+  `tests/test_tools/test_linea_base_glosas.py`.
 - La consulta del primer conteo de PU-24, de solo lectura, tal como la corrió Yesid (con
   `.\venv\Scripts\python.exe` y la base abierta con `?mode=ro`):
 
