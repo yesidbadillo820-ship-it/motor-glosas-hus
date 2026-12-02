@@ -205,7 +205,10 @@ def test_mide_el_sitio_para_no_quedar_cortado():
     assert "margen = Math.ceil(ALTO - arriba);" in f
     assert "- margenPuesto;" in f  # sin contar su propio margen: no se mece
     assert "new ResizeObserver(" in GLOSIN
-    assert "'.gl-caja.gl-al-lado{left:-92px;top:-2px}'" in GLOSIN
+    # Al lado, a la izquierda: 92 px con los 80 del plano (02-12-2026: sale de --gl-lado,
+    # que el muñeco 3D de Navidad sube).
+    assert "'.gl-caja.gl-al-lado{left:calc(-12px - var(--gl-lado));top:-2px}'" in GLOSIN
+    assert "'.gl-caja{--gl-lado:80px;" in GLOSIN
 
 
 def test_no_llama_a_la_ia_ni_a_nada_de_afuera():

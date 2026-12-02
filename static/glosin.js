@@ -160,10 +160,12 @@
     '.gl-boton{border:none;background:none;padding:0;cursor:pointer;display:block;border-radius:16px}' +
     '.gl-boton:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}' +
     '.gl-boton svg{display:block;overflow:visible}' +
-    '.gl-caja{position:absolute;left:18px;top:-76px;z-index:6}' +
+    // --gl-lado: lo que mide D.A.N.Y sobre la caja. El plano, 80; el muñeco 3D de
+    // Navidad (static/dany3d.js) lo sube a 130 (02-12-2026). Con 80 todo queda igual.
+    '.gl-caja{--gl-lado:80px;position:absolute;left:18px;top:calc(4px - var(--gl-lado));z-index:6}' +
     // Sin sitio encima (una glosa abierta esconde el saludo y la caja queda
     // pegada al borde): se sienta al lado, a la izquierda (acomodar).
-    '.gl-caja.gl-al-lado{left:-92px;top:-2px}' +
+    '.gl-caja.gl-al-lado{left:calc(-12px - var(--gl-lado));top:-2px}' +
     '.gl-caja .gl-boton svg{width:80px;height:80px}' +
     '.gl-barra{position:relative;display:inline-flex;align-items:center}' +
     // 26-11-2026 (PN-83): en la barra, de cuerpo completo y del alto de la barra.
@@ -234,7 +236,7 @@
     // El globo, en el azul noche de DAN (PN-88).
     '.gl-globo{position:absolute;z-index:3100;width:min(340px,calc(100vw - 32px));background:#fff;color:#0f172a;border:1px solid #c7d4ea;' +
     'border-radius:16px;padding:12px 14px;box-shadow:0 10px 28px rgba(19,41,75,.18);font-size:.9rem;text-align:left;line-height:1.45}' +
-    '.gl-caja .gl-globo{left:94px;top:-26px}' +
+    '.gl-caja .gl-globo{left:calc(var(--gl-lado) + 14px);top:-26px}' +
     '.gl-barra .gl-globo{right:-6px;top:calc(100% + 10px)}' +
     '.gl-globo::before{content:"";position:absolute;width:14px;height:14px;background:inherit;border:1px solid #c7d4ea;transform:rotate(45deg)}' +
     '.gl-caja .gl-globo::before{left:-8px;top:40px;border-top:none;border-right:none}' +
@@ -504,8 +506,11 @@
   //  · encima de la caja, si cabe (lo de siempre);
   //  · si no, al lado, a la izquierda, si cabe;
   //  · si tampoco, la caja baja lo justo para que quepa encima.
-  var ALTO = 78;
-  var ANCHO = 96;
+  // El sitio que necesita sale de lo que mide sobre la caja (--gl-lado): 80 el plano
+  // (78 de alto encima y 96 de ancho al lado) y más el muñeco 3D de Navidad.
+  function ladoEnLaCaja() {
+    return parseFloat(getComputedStyle(caja).getPropertyValue('--gl-lado')) || 80;
+  }
   function recortador(el) {
     for (var x = el.parentElement; x && x !== document.body; x = x.parentElement) {
       var cs = getComputedStyle(x);
@@ -523,6 +528,9 @@
     // El sitio encima, sin contar el margen que Glosín mismo puso.
     var arriba = rh.top - rm.top + (marco.scrollTop || 0) - margenPuesto;
     var izquierda = rh.left - rm.left;
+    var lado = ladoEnLaCaja();
+    var ALTO = lado - 2;
+    var ANCHO = lado + 16;
     var margen = 0;
     if (arriba >= ALTO) {
       caja.classList.remove('gl-al-lado');
@@ -608,6 +616,8 @@
         });
         mirar.observe(donde.parentElement || donde);
         mirar.observe(donde);
+        // Y cuando cambia lo que mide él (en Navidad, el muñeco 3D es más grande).
+        mirar.observe(boton);
       }
       window.addEventListener('resize', acomodar);
       setTimeout(acomodar, 0);
