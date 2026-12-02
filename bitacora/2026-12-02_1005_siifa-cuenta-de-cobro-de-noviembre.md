@@ -92,8 +92,14 @@ en una hoja.
   - las cifras suman, y el valor en letras sale igual con otro código.
 
   Cabe en una hoja, como el modelo.
-- La firma sigue diciendo «ORTERA» y el encabezado «ORTEGA», como en el
-  modelo. Se le avisó en el chat; no se cambió.
+- **La firma decía «ORTERA» y el encabezado «ORTEGA».** Se le avisó, y el
+  auditor pidió «si es ORTEGA corrígela» (02-12). Se corrigió: ahora la firma
+  es igual al encabezado.
+  - Con eso cambian 4 de los 27 párrafos del modelo.
+  - Se volvió a comprobar que las demás partes siguen idénticas y que cabe en
+    una hoja.
+- **El registro:** quedó como OT-16 en `docs/DECISIONES_DEL_AUDITOR.md`, con
+  el modelo, los $20 por ítem, la firma y el corte de octubre.
 
 #### PENDIENTE
 - Las 4 de Salud Mía de Guane: si se confirma que entraron, van en la próxima

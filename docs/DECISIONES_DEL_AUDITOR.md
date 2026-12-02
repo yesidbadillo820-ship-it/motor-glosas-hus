@@ -3564,6 +3564,33 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   *(01-12-2026 · chat, preguntas con opciones ·
   `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
+- **OT-16 · SIIFA: la cuenta de cobro del cargue de las clínicas (Socorro,
+  Girón y Guane).**
+  - **El modelo es el Word del auditor.** El 02-12-2026 subió la cuenta de
+    octubre y pidió: «ASI EN ESTE MODELO».
+    - Es la cuenta de una persona natural a ADMINISTRATIVO ELITE, en Calibri de
+      14 puntos y sin tabla. El concepto dice cuántos ítems son y de qué
+      clínica.
+    - No lleva el membrete de SINAC: G-36 no aplica.
+
+    → *Sin preguntar:* la cuenta nueva se arma sobre la última que él mandó.
+    Solo cambian la suma, el concepto y la fecha. Los datos de quien cobra no
+    se copian a este registro ni a la bitácora.
+  - **Cada ítem cargado se cobra a $20:** «sabiendo que el item se cobra a 20
+    pesos» (03-11-2026, `bitacora/2026-11-03_1129_siifa-socorro-cargue-03-11.md`).
+  - **La firma dice ORTEGA, como el encabezado.** El modelo traía «ORTERA», y
+    Yesid pidió el 02-12-2026: «si es ORTEGA corrígela». → *Sin preguntar:* si
+    un modelo vuelve a traer «ORTERA», se corrige.
+  - **Lo que ya se cobró.** Se le preguntó si de octubre solo se había cobrado
+    la cuenta del 23-10, que cortaba ese día, y respondió: «Si de octubre solo
+    cobró la del 23-10, NO MAS» (02-12-2026).
+    - La de noviembre, con fecha 02-12, cobra lo subido después de ese corte:
+      1.372 ítems y $27.440, hasta el cargue del 23-11.
+    - *Lo propuso Claude:* cada cuenta cobra lo subido después de lo que cobró
+      la anterior, y no repite nada.
+
+  *(02-12-2026 · chat de ese día ·
+  `bitacora/2026-12-02_1005_siifa-cuenta-de-cobro-de-noviembre.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
