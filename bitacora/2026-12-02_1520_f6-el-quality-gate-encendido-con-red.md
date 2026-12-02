@@ -57,10 +57,17 @@ como pide el plan:
   - el papel no lleva el recuadro, aunque lo que diga el gate traiga las palabras con que
     el papel reconoce el escrito;
   - la corrida se guarda, la repetición no, y sin base el análisis sigue.
-- 7 pruebas de la medición. Revisan los bordes de la medianoche en hora de Bogotá, el
-  NO LISTO por el gate, que sin grabaciones lo dice, y que la base quede igual y sin datos
-  personales.
-- Se dañó F6 a propósito de 9 maneras, y cada daño hizo fallar alguna prueba.
+- 8 pruebas de la medición. Revisan:
+  - los bordes de la medianoche en hora de Bogotá;
+  - el NO LISTO por el gate (y que un dato que falta no cuenta como NO LISTO);
+  - que sin grabaciones lo diga, y que diga también las grabaciones con la fecha ilegible;
+  - que la base quede igual y sin datos personales.
+- Se dañó F6 a propósito de 9 maneras, y la medición de 6. Cada daño hizo fallar alguna
+  prueba. Dos daños de la medición no los atrapaba nadie al principio: el inicio del tramo
+  en UTC y no en hora de Bogotá, y contar como NO LISTO lo que solo es un dato que falta.
+  Se agregaron los dos casos.
+- La guardia de los errores mudos atrapó una grabación con la fecha ilegible que se
+  saltaba sin decirlo. Ahora se cuenta y se dice en pantalla.
 - Las 283 pruebas vecinas siguen pasando: el gate, sus conexiones, varios códigos, el
   papel, la grabadora y la repetición.
 - La batería completa: se anota en el PR.
@@ -103,4 +110,4 @@ como pide el plan:
 - Guía `docs/QUALITY_GATE_F6.md`; P-295 en `docs/DECISIONES_DEL_AUDITOR.md`;
   `PROYECTO.md`.
 - Pruebas: `tests/test_services/test_quality_gate_f6.py` (16) y
-  `tests/test_tools/test_medir_quality_gate.py` (7).
+  `tests/test_tools/test_medir_quality_gate.py` (8).

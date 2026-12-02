@@ -93,6 +93,7 @@ class Medicion:
     llamadas_grabadas: int = 0
     segundos_promedio: Optional[float] = None
     grabaciones: bool = True
+    grabaciones_sin_fecha: int = 0  # de todo el archivo: no se sabe de qué tramo son
 
     @property
     def dolares_por_analisis(self) -> Optional[float]:
@@ -165,17 +166,19 @@ def _grabadas_del_tramo(ruta: Path, tramo: Tramo) -> list[tuple[int, float]]:
         ).fetchall()
     finally:
         con.close()
-    del_tramo = []
+    del_tramo, ilegibles = [], 0
     for gid, creado, segundos in filas:
         try:
             cuando = datetime.fromisoformat(str(creado))
         except ValueError:
+            # Sin fecha legible no se sabe de qué tramo es: se cuenta y se dice en pantalla.
+            ilegibles += 1
             continue
         if cuando.tzinfo is None:
             cuando = cuando.replace(tzinfo=timezone.utc)
         if ini <= cuando < fin:
             del_tramo.append((int(gid), float(segundos or 0.0)))
-    return del_tramo
+    return del_tramo, ilegibles
 
 
 def analisis_grabados(ruta: Path, tramo: Tramo, m: Medicion) -> None:
@@ -191,7 +194,8 @@ def analisis_grabados(ruta: Path, tramo: Tramo, m: Medicion) -> None:
         m.grabaciones = False
         return
     segundos: list[float] = []
-    for gid, seg in _grabadas_del_tramo(ruta, tramo):
+    del_tramo, m.grabaciones_sin_fecha = _grabadas_del_tramo(ruta, tramo)
+    for gid, seg in del_tramo:
         g = grab.cargar(gid, ruta)  # una a la vez: cada grabación pesa cientos de KB
         if g is None:
             continue
@@ -291,6 +295,16 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
                 f"\nSin grabaciones de los análisis ({titulo}): no se puede contar el NO LISTO "
                 "ni el costo por análisis."
             )
+    sin_fecha = max(antes.grabaciones_sin_fecha, durante.grabaciones_sin_fecha)
+    if sin_fecha == 1:
+        lineas.append(
+            "\n1 grabación del archivo no tiene una fecha legible y no se contó en ningún tramo."
+        )
+    elif sin_fecha:
+        lineas.append(
+            f"\n{sin_fecha} grabaciones del archivo no tienen una fecha legible y no se "
+            "contaron en ningún tramo."
+        )
     lineas.append(
         "\nNo se decide nada aquí: si la bandera se queda lo decide Yesid con estos números "
         "(P-295). Si algo se pone rojo sin motivo, se apaga con el archivo de la reversa "

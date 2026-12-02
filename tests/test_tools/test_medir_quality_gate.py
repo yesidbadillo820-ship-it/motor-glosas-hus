@@ -238,3 +238,17 @@ def test_las_fechas_al_reves_no_se_aceptan(base, capsys):
     )
     assert codigo == mqg.lb.SALE_SIN_BASE
     assert "va antes de" in capsys.readouterr().out
+
+
+def test_una_grabacion_sin_fecha_legible_se_cuenta_y_se_dice(base, grabaciones):
+    _grabar(grabaciones, _utc(2026, 12, 2, 15), True, "<p>x</p>")
+    con = sqlite3.connect(str(grabaciones))
+    con.execute(
+        "UPDATE glosa_grabada SET creado_en = 'no es una fecha' WHERE id = (SELECT MAX(id) FROM glosa_grabada)"
+    )
+    con.commit()
+    con.close()
+    antes, durante = _medir(base, grabaciones, ANTES), _medir(base, grabaciones, DURANTE)
+    assert durante.analisis == 4  # la de la fecha ilegible no entra en ningún tramo
+    assert durante.grabaciones_sin_fecha == 1
+    assert "1 grabación del archivo no tiene una fecha legible" in mqg.en_pantalla(antes, durante)
