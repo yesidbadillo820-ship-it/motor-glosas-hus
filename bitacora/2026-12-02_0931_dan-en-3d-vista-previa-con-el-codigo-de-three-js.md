@@ -175,10 +175,10 @@ D.A.N.Y es su muñeco en 3D en el motor:
 - Se probó en el motor de prueba completo: sale en la barra y en «Analizar», al tocarlo
   saluda con el globo y los corazones, y el de la barra se aparta sin gastar nada
   mientras «Analizar» muestra el suyo.
+- Yesid fusionó el PR #1386 el mismo 02-12. El autodespliegue lo lleva al PC de cartera.
 
 #### PENDIENTE
 
-- Que se fusione el PR del muñeco 3D en el motor.
 - Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, y diga si
   el PC sigue normal. Si no sale, en la consola (F12) `Dany3D.motivo()` dice por qué.
 - Que Yesid confirme lo que propuso Claude en PN-97: el plano en los PC sin tarjeta de
