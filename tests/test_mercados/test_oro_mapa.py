@@ -144,12 +144,18 @@ def test_el_mapa_usa_el_mismo_stop_de_la_estrategia_y_la_misma_regla_ruptura():
     assert f"ta.atr({p.atr_largo})" in texto
     assert f"edad >= {p.validez_velas}" in texto and f"{p.atr_mult} * rupAtr" in texto
     assert "vw < vw[1] and vw[1] < vw[2]" in texto and p.velas_cayendo == 2
+    # Lleva la compra como la referencia: el stop sube con la apertura y sale a las 5 velas.
+    assert f"open - {p.trailing_usd}" in texto and f"enCurso >= {p.velas_maximas}" in texto
+    assert f"{p.atr_mult} * atrO" in texto
     # La Ruptura se lee de la última vela de 1 hora cerrada (no repinta).
     assert (
         'request.security(syminfo.tickerid, "60", rupturaH1(), lookahead = barmerge.lookahead_on)'
         in texto
     )
-    assert "[nivel[1], atrO[1], edad[1], enCurso[1], precioEnt[1], atrCorto[1]]" in texto
+    assert (
+        "[nivel[1], atrO[1], edad[1], enCurso[1], precioEnt[1], atrCorto[1], stopR[1], salida[1], motivo[1], haceSalida[1], resultadoR[1]]"
+        in texto
+    )
 
 
 def test_el_mapa_trae_sus_capas_encendidas_y_dice_que_no_son_ordenes():

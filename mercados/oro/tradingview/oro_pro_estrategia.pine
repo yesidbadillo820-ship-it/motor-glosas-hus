@@ -370,7 +370,7 @@ frenos(int d, float p) =>
         s := s + "ADX bajo el mínimo; "
     if usarHorario and not enHorario
         s := s + "fuera del horario; "
-    s
+    str.length(s) > 2 ? str.substring(s, 0, str.length(s) - 2) : s
 
 // 7.1 Las vueltas frenadas: el Supertrend dio la vuelta y la estrategia no entró por un filtro.
 if verFrenadas and barstate.isconfirmed and disparador == "Supertrend"
@@ -387,8 +387,10 @@ nivelPlan = stLinea
 distPlanBase = tipoStop == "ATR" ? atrMult * atr : ladoPlan == 1 ? nivelPlan - (minimoReciente - swingColchon * atr) : maximoReciente + swingColchon * atr - nivelPlan
 distPlan = math.max(distPlanBase, stopMinAtr * atr)
 
-// 7.3 Ruptura (guía, sección 17), en velas de 1 hora aunque el gráfico sea de 1 minuto. Devuelve lo que
-// se sabía al cierre de la última vela de 1 hora (no repinta).
+// 7.3 Ruptura (guía, sección 17), en velas de 1 hora aunque el gráfico sea de 1 minuto: la orden, la
+// compra y la salida, con las mismas reglas de mercados/oro/ruptura.py. Devuelve lo que se sabía al
+// cierre de la última vela de 1 hora (no repinta). Sin velas de 1 minuto, en la vela de la compra solo
+// cuenta el stop si cerró debajo de él (ahí es seguro que bajó después de comprar).
 rupturaH1() =>
     float vw = ta.sma(hlc3, 11)
     bool cae = vw < vw[1] and vw[1] < vw[2]
@@ -401,28 +403,66 @@ rupturaH1() =>
     var int edad = 0
     var int enCurso = -1
     var float precioEnt = na
-    // 1) La orden que venía: ¿la tocó en esta vela o se venció? Si ya entró, cuenta las velas.
-    if not na(nivel)
+    var float stopIni = na
+    var float stopR = na
+    var float salida = na
+    var string motivo = ""
+    var int haceSalida = -1
+    var float resultadoR = na
+    if haceSalida >= 0
+        haceSalida += 1
+    bool sale = false
+    float precioSal = na
+    string porQue = ""
+    // 1) La compra que venía: en la apertura sube el stop (apertura menos 0,8 si va ganando); sale si
+    //    toca el stop o en la apertura de la 5.ª vela.
+    if enCurso >= 0
+        enCurso += 1
+        if enCurso >= 5
+            sale := true
+            precioSal := open
+            porQue := "a las 5 velas"
+        else
+            if open > precioEnt and open - 0.8 > stopR
+                stopR := open - 0.8
+            if open <= stopR
+                sale := true
+                precioSal := open
+                porQue := "en el stop"
+            else if low <= stopR
+                sale := true
+                precioSal := stopR
+                porQue := "en el stop"
+    // 2) La orden que venía: ¿la tocó en esta vela o se venció?
+    else if not na(nivel)
         edad += 1
         if high >= nivel
             enCurso := 0
             precioEnt := math.max(nivel, open)
+            stopIni := precioEnt - 1.1 * atrO
+            stopR := stopIni
             nivel := na
+            if close <= stopR
+                sale := true
+                precioSal := stopR
+                porQue := "en el stop, en la misma hora"
         else if edad >= 8
             nivel := na
-    else if enCurso >= 0
-        enCurso += 1
-        if enCurso >= 5
-            enCurso := -1
-    // 2) La señal de esta vela (mientras no esté comprada).
+    if sale
+        enCurso := -1
+        salida := precioSal
+        motivo := porQue
+        haceSalida := 0
+        resultadoR := (precioSal - precioEnt) / (precioEnt - stopIni)
+    // 3) La señal de esta vela (mientras no esté comprada).
     if enCurso < 0 and cae and (a200 > 0 or a50 > 0)
         nivel := maxi
         atrO := a200 > 0 ? a200 : a50
         atrCorto := not (a200 > 0)
         edad := 0
-    [nivel[1], atrO[1], edad[1], enCurso[1], precioEnt[1], atrCorto[1]]
+    [nivel[1], atrO[1], edad[1], enCurso[1], precioEnt[1], atrCorto[1], stopR[1], salida[1], motivo[1], haceSalida[1], resultadoR[1]]
 
-[rupNivel, rupAtr, rupEdad, rupEnCurso, rupEntrada, rupAtrCorto] = request.security(syminfo.tickerid, "60", rupturaH1(), lookahead = barmerge.lookahead_on)
+[rupNivel, rupAtr, rupEdad, rupEnCurso, rupEntrada, rupAtrCorto, rupStop, rupSalida, rupMotivo, rupHace, rupR] = request.security(syminfo.tickerid, "60", rupturaH1(), lookahead = barmerge.lookahead_on)
 
 // 7.4 Los niveles del día: ayer (máximo, mínimo y cierre), la apertura de hoy y el rango de la noche.
 ayerMax = request.security(syminfo.tickerid, "D", high[1], lookahead = barmerge.lookahead_on)
@@ -507,7 +547,12 @@ if barstate.islast
             nivelDelDia(nocheInicio, nocheMin, "Mín. de la noche", color.new(#a78bfa, 10))
 
     // Oro PRO: la próxima vuelta
-    if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0
+    if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == -ladoPlan and senalContraria
+        string frC = frenos(ladoPlan, nivelPlan)
+        color cC = frC == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
+        nuevaLinea(nivelPlan, cC, line.style_dashed, 2)
+        nuevaEtiqueta(xFin, nivelPlan, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelPlan, 2) + (frC == "" ? "" : " · frenada"), cC, "Si cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta." + (frC == "" ? "" : "\nHoy la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
+    if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == 0
         float ent = nivelPlan
         float sl = ent - ladoPlan * distPlan
         float t1 = ent + ladoPlan * r1 * distPlan
@@ -516,8 +561,7 @@ if barstate.islast
         string fr = frenos(ladoPlan, ent)
         float riesgoUsd = strategy.equity * riesgoPct / 100
         float onzas = math.max(pasoOnzas, math.floor(riesgoUsd / distPlan / pasoOnzas) * pasoOnzas)
-        string quien = lado == -ladoPlan ? "Señal contraria: cierra y " + (ladoPlan == 1 ? "compra" : "vende") : (ladoPlan == 1 ? "Compra posible" : "Venta posible")
-        string titulo = quien + (ladoPlan == 1 ? " si cierra arriba de " : " si cierra abajo de ") + numero(ent, 2) + " · " + numero(onzas / onzasPorLote, 2) + " lote"
+        string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2) + " · " + numero(onzas / onzasPorLote, 2) + " lote"
         string tip = (fr == "" ? "Hoy pasarían los filtros." : "Hoy la frenaría: " + fr) + "\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
         color cPlan = fr == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(ent, cPlan, line.style_dashed, 2)
@@ -541,7 +585,12 @@ if barstate.islast
             nuevaEtiqueta(xFin, rupNivel, "Ruptura: compra si toca " + numero(rupNivel, 2) + " · vale " + str.tostring(quedan) + (quedan == 1 ? " vela" : " velas") + " de 1 h", color.new(#0369a1, 0), "La regla del video 1 (guía, sección 17): la VWAP de 11 velas de 1 hora lleva 2 velas cayendo y la orden va en el máximo de las últimas 30. Sale con el stop que sube (apertura menos 0,8) o a las 5 velas." + (rupAtrCorto ? "\nOjo: el gráfico no trae 200 velas de 1 hora; el stop usa el ATR de 50." : ""))
             nuevaEtiqueta(xFin, slR, "SL Ruptura " + numero(slR, 2), color.new(C_ROJO, 30), "1,1 ATR de 200 velas de 1 hora debajo de la orden.")
         else if rupEnCurso >= 0 and not na(rupEntrada)
-            nuevaEtiqueta(xFin, rupEntrada, "Ruptura: compró cerca de " + numero(rupEntrada, 2) + " · sale con el stop que sube o a las 5 velas", color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca.")
+            nuevaLinea(rupEntrada, color.new(#38bdf8, 0), line.style_solid, 1)
+            nuevaLinea(rupStop, color.new(C_ROJO, 20), line.style_dashed, 2)
+            nuevaEtiqueta(xFin, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8) o en la apertura de la 5.ª vela de 1 hora.")
+            nuevaEtiqueta(xFin, rupStop, "SL Ruptura " + numero(rupStop, 2), color.new(C_ROJO, 20), "El stop de la compra de la Ruptura, como va a esta hora.")
+        else if rupHace >= 0 and rupHace <= 3 and not na(rupSalida)
+            nuevaEtiqueta(xFin, rupSalida, "Ruptura: salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)", color.new(rupR >= 0 ? C_VERDE : C_ROJO, 30), "La última compra de la Ruptura, calculada en velas de 1 hora.")
 
     // Noche: la próxima compra de las 19:00
     if verNoche and nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday and nyMinDia < 19 * 60 and nyMinDia >= 3 * 60
@@ -609,7 +658,7 @@ if verAhora and barstate.islast
         fila(ahora, 3, "Filtros hoy", "—", C_GRIS)
         fila(ahora, 4, "Lote", "—", C_GRIS)
     fila(ahora, 5, "Operación", lado == 1 ? "Comprado desde " + numero(entrada, 2) : lado == -1 ? "Vendido desde " + numero(entrada, 2) : "Por fuera", lado == 0 ? C_GRIS : lado == 1 ? C_VERDE : C_ROJO)
-    string rupTexto = not na(rupNivel) ? "orden en " + numero(rupNivel, 2) + " · vale " + str.tostring(8 - rupEdad) + " h" : rupEnCurso >= 0 ? "compró cerca de " + numero(rupEntrada, 2) : "espera que la VWAP caiga 2 velas"
+    string rupTexto = not na(rupNivel) ? "orden en " + numero(rupNivel, 2) + " · vale " + str.tostring(8 - rupEdad) + " h" : rupEnCurso >= 0 ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStop, 2) : rupHace >= 0 and rupHace <= 3 and not na(rupSalida) ? "salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)" : "espera que la VWAP caiga 2 velas"
     fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) ? #38bdf8 : C_GRIS)
     bool diaNoche = nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday
     string nocheTexto = enNocheRegla ? "comprada hasta las 3:00" : diaNoche and nyMinDia < 19 * 60 ? "compra a las 19:00 (en " + horasYMinutos(19 * 60 - nyMinDia) + ")" : "hoy no: solo de lunes a jueves"

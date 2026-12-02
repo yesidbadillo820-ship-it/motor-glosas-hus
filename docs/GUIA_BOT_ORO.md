@@ -1312,9 +1312,9 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 
 | Capa | Qué dibuja | Qué tanto creerle |
 |---|---|---|
-| Oro PRO | Dónde daría la vuelta el Supertrend, con el stop, los tres objetivos y el lote de esa entrada. Dice qué filtro la frenaría hoy | La regla no tiene ventaja medida en 17 años (sección 14) |
+| Oro PRO | Por fuera: dónde daría la vuelta el Supertrend, con el stop, los tres objetivos y el lote de esa entrada, y qué filtro la frenaría hoy. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
-| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan | La regla con más respaldo (sección 17) |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora, y después cómo salió y cuántos R dio | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |

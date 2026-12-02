@@ -30,13 +30,23 @@ cambia las operaciones de la estrategia: una prueba lo vigila.
   veces lo normal.
 - **El tablero «Ahora»,** que dice todo lo anterior en palabras.
 
+**Primera prueba en TradingView (10:54 a. m.):** compiló a la primera y se vio
+el mapa. Con la captura se corrigieron tres cosas:
+
+- **La Ruptura decía «compró cerca de 3.677,41»** varias horas después. Esa
+  orden se tocó hacia las 8:45 y el precio cayó a 3.646, así que el stop
+  seguramente ya había saltado. Ahora el mapa lleva esa compra hora por hora:
+  el stop que sube, el stop y la salida a las 5 velas. Dice «salió en el stop a
+  X (−1 R)» o «comprada desde X · stop Y».
+- **La etiqueta de la señal contraria** era muy larga y quedaba debajo del
+  tablero de resultados. Ahora son cortas («Venta posible < X · 0,20 lote»).
+- **Con una operación abierta,** el mapa mostraba el stop y los objetivos de la
+  venta posible, que se confundían con los de la compra abierta. Ahora solo
+  muestra la línea de la señal contraria.
+
 #### PENDIENTE
 
-- Que Yesid pegue el script nuevo en TradingView y diga si compila. Aquí no se
-  pudo: se revisó con un lector de Pine (pynescript) y con las pruebas. Si sale
-  un error, se copia el mensaje y se corrige.
-- Que mande una captura del gráfico con el mapa, para revisar que las líneas
-  y las etiquetas no se monten unas sobre otras.
+- Que Yesid pegue la versión corregida y mande otra captura.
 
 #### LO QUE SIGUE
 
