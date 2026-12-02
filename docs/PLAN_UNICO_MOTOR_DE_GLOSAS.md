@@ -528,3 +528,9 @@ dentro de ese mismo conjunto.»
 **El reporte:** «las siete cifras con número, los tres cuadres con sus conteos, cuántas
 copias ocultas y anuladas quedaron por fuera, cuántas marcadas S/Y y cuántas de causal DE
 (aparte), y las dos listas del cuadre 2 (glosas descuadradas y glosas sin ítems)».
+
+---
+
+## La regla de los temas (02-12-2026)
+
+La regla de los temas vive en PU-31 de `docs/DECISIONES_DEL_AUDITOR.md`.

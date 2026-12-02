@@ -177,3 +177,78 @@ def test_el_mapa_trae_sus_capas_encendidas_y_dice_que_no_son_ordenes():
     assert 'str.tostring(x, "#' not in texto
     # El cono dice lo que acertó en 17 años.
     assert "70 %" in texto and "93 %" in texto
+
+
+def test_lo_que_mostraron_las_capturas_del_02_12_no_vuelve():
+    texto = _pine()
+    # 11:01: la cuenta regresiva de la Noche contaba desde la apertura de la vela (un minuto de más).
+    assert "horasYMinutos(math.max(0, 19 * 60 - nyMinCierre))" in texto
+    # 11:01: la etiqueta del cono de 95 % se metía debajo del tablero «Ahora»; van a la izquierda del punto.
+    for rotulo in ('"En 1 h, 95 %: ±"', '"68 %: ±"'):
+        renglon = next(r for r in texto.splitlines() if rotulo in r)
+        assert "style = label.style_label_right" in renglon, rotulo
+    # 11:20: «frenada hoy» hacía creer que la señal quedaba frenada todo el día. Los filtros (EMA,
+    # temporalidad mayor, RSI, ADX, horario) cambian en el día: el mapa dice «ahora».
+    assert (
+        "frenada hoy" not in texto and "Filtros hoy" not in texto and "Hoy la frenar" not in texto
+    )
+    assert "frenada ahora" in texto and "Filtros ahora" in texto
+    # 11:33: «Ruptura: salió en el stop…» (algo que ya pasó) se dibujaba a la derecha, encima del TP2 de
+    # la próxima entrada, a 0,63 USD. Va solo en el tablero «Ahora».
+    assert not any("nuevaEtiqueta(" in r and "rupSalida" in r for r in texto.splitlines())
+    assert '"salió " + rupMotivo' in texto
+
+
+def test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla():
+    """11:42 del 02-12: decía «Compra posible > 3.645,58 · frenada ahora (precio bajo la EMA)».
+
+    La estrategia entra en la vela que hace dar la vuelta al Supertrend solo si esa misma vela cierra
+    también del otro lado de la EMA. Una vela que cerrara arriba de la EMA (3.646,8) sí compraba: la
+    EMA no frena, sube el nivel. Si la estrategia cambia esa regla, esta prueba avisa que el mapa
+    también tiene que cambiar.
+    """
+    texto = _pine()
+    # La regla de la estrategia: el filtro de la EMA mira el cierre de la vela de la vuelta.
+    assert "okCompra = (not usarTendencia or close > emaTendencia)" in texto
+    assert "okVenta = (not usarTendencia or close < emaTendencia)" in texto
+    assert '"Supertrend" => stGiroArriba' in texto and '"Supertrend" => stGiroAbajo' in texto
+    # El mapa: si la EMA queda más allá de la línea del Supertrend, la entrada posible pasa a la EMA.
+    assert (
+        "emaPide = usarTendencia and not na(emaTendencia) and (ladoPlan == 1 ? emaTendencia > nivelPlan : emaTendencia < nivelPlan)"
+        in texto
+    )
+    assert "nivelEnt = emaPide ? emaTendencia : nivelPlan" in texto
+    # Los demás filtros se miran con un cierre un centavo más allá de esa entrada: la EMA ya no frena.
+    assert "frenos(ladoPlan, nivelEnt + ladoPlan * syminfo.mintick)" in texto
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    assert "frenos(ladoPlan, nivelPlan)" not in mapa and "frenos(ladoPlan, ent)" not in mapa
+    # La entrada posible, la contraria y el tablero usan ese nivel, y dicen cuándo es la EMA.
+    assert "float ent = nivelEnt" in mapa and "nuevaEtiqueta(xEtq, nivelEnt" in mapa
+    assert "numero(nivelEnt, 2) + (emaPide ? " in mapa
+    assert (
+        "nivelPlan - (minimoReciente" not in mapa
+    )  # el stop de swing se mide desde la entrada posible
+
+
+def test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros():
+    """12:00 del 02-12: el tablero de resultados (abajo a la derecha) tapaba los números de TP1, TP2 y
+    TP3 de la venta posible, y el tablero «Ahora» (arriba a la derecha) tapaba «Máx. de ayer 3.677,41».
+
+    Las etiquetas iban al final de las líneas, 40 velas a la derecha, donde están los tableros. Ahora
+    van junto a la última vela, y las líneas siguen yendo hacia la derecha.
+    """
+    texto = _pine()
+    assert re.search(r"^ETQ_VELAS = [1-5]$", texto, re.M)
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    assert "int xEtq = bar_index + ETQ_VELAS" in mapa and "xFin" not in mapa
+    llamadas = [
+        r for r in mapa.splitlines() if "nuevaEtiqueta(" in r and "=>" not in r and "//" not in r
+    ]
+    assert len(llamadas) >= 10
+    assert all("nuevaEtiqueta(xEtq, " in r for r in llamadas)
+    # Los niveles del día: la etiqueta también va junto a la última vela.
+    renglon = next(r for r in mapa.splitlines() if 'nombre + " " + numero(y, 2)' in r)
+    assert "label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, " in renglon
+    assert "largoMapa" not in renglon
+    # Las líneas siguen yendo hasta largoMapa velas a la derecha.
+    assert "line.new(bar_index, y, bar_index + largoMapa, y" in mapa

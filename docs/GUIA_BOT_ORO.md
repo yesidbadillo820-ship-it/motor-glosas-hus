@@ -1312,14 +1312,39 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 
 | Capa | Qué dibuja | Qué tanto creerle |
 |---|---|---|
-| Oro PRO | Por fuera: dónde daría la vuelta el Supertrend, con el stop, los tres objetivos y el lote de esa entrada, y qué filtro la frenaría hoy. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
+| Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
-| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora, y después cómo salió y cuántos R dio | La regla con más respaldo (sección 17) |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
 | 8:30 del primer viernes | La línea del dato de empleo de EE. UU. | Ese rato se mueve 2,7 veces lo normal (sección 18) |
 | Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha | — |
+
+**Cuando la entrada dice «(EMA)».** La estrategia entra en la vela que hace dar
+la vuelta al Supertrend, y solo si esa misma vela cierra también del lado bueno
+de la EMA de la tendencia. Si la EMA queda más allá de la línea del Supertrend,
+la entrada posible es la EMA, no la línea. Ejemplo del 02-12 a las 11:42:
+
+- el Supertrend daba la vuelta con un cierre arriba de 3.645,58 y la EMA iba en
+  unos 3.646,8;
+- una vela que cerrara en 3.646,00 hacía dar la vuelta al Supertrend sin comprar,
+  y quedaba la cruz gris;
+- una que cerrara en 3.647,00 sí compraba.
+
+Antes el mapa ponía «frenada ahora (precio bajo la EMA)», y no era cierto del
+todo: la EMA no frenaba la compra, subía el nivel.
+
+**Dónde van las etiquetas.** Junto a la última vela. Las líneas siguen hacia la
+derecha: 40 velas, que se cambian en «Largo de las líneas». Antes las etiquetas
+iban al final de las líneas, y los dos tableros, que van pegados a la derecha,
+las tapaban. Captura del 02-12 a las 12:00:
+
+- el tablero de resultados tapaba los números de TP1, TP2 y TP3 de la venta
+  posible;
+- el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
+
+Las etiquetas del cono siguen en la punta del cono, a 1 hora.
 
 **El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
 cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
@@ -1359,6 +1384,13 @@ en total):
 - **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
   Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
   error, se copia el mensaje y se corrige.
+- **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
+  cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
+  la distancia a la próxima señal se cuenta desde el cierre de la última vela,
+  no desde el precio de ese segundo. Ejemplo, 02-12 a las 11:20:54:
+  - el tablero decía «11:20» y «a 2,39 USD», contados desde el cierre de la
+    vela de las 11:19 (3.645,95);
+  - el precio en pantalla ya iba en 3.645,52.
 - **La Ruptura necesita 200 velas de 1 hora** para el ATR del stop. Si el
   gráfico de 1 minuto no las trae, usa el ATR de 50 velas y lo dice en la
   etiqueta.

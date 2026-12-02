@@ -1184,6 +1184,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(01-12-2026 · chat del oro ·
   `bitacora/2026-12-01_1504_oro-estrategias-de-internet-medidas-y-el-bot-automatizador.md`)*
+- **G-67 · Los temas animados, bien programados y no con cara de IA.** Yesid,
+  02-12-2026: «esos temas los quiero bien programados como de página hecha con mucha
+  programación y dedicación, no que suene a pura página web hecha con IA». → Cada tema se
+  dibuja y se programa a mano, con su propia idea; ninguno sale de copiar el anterior y
+  cambiarle el color. No adelanta los temas: siguen en la semana 4 (PU-08) y F3 va
+  primero. La regla de aceptación, medible punto por punto, está en PU-31. *(02-12-2026 ·
+  Yesid)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9834,6 +9841,104 @@ mensaje de Yesid del 01-12-2026.
      iguales: solo el plazo de responder, con sus umbrales.
   - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
     `docs/RELOJ_CINCO_HITOS.md`.
+- **PU-31 · Los temas animados (F11, F12 y F13): la regla de aceptación.** «esos temas los
+  quiero bien programados como de página hecha con mucha programación y dedicación, no que
+  suene a pura página web hecha con IA» *(02-12-2026 · Yesid)*
+  - **Qué quiere decir.** Cada tema se dibuja y se programa a mano, con su propia idea.
+    Ninguno sale de copiar el anterior y cambiarle el color.
+  - **No adelanta los temas.** Siguen en la semana 4 (PU-08), en el orden F11 → F12 → F13,
+    y F3 va primero.
+  - **De dónde sale cada cosa:** «el dónde y el reparto, del plan §6; el 30 KB total y el
+    fondo detrás del contenido, del presupuesto y de las siete reglas del plan §6». Lo
+    demás viene del bloque «la regla de los temas» que mandó Yesid el 02-12-2026. Ese
+    mismo día se corrigió donde chocaba con el plan (P-292: manda el plan). El punto 6
+    del plan está resumido en PU-06.
+  - **La regla de aceptación.** Cada punto se puede medir, y el que no se pueda medir no
+    entra:
+    - a) **Dónde vive cada tema.** No son disfraces nuevos ni viven en
+      `static/temas-festivos.js`: son la capa de movimiento de los 16 temas de color que
+      ya existen, con el mismo identificador y una sola lista. Esa lista es el catálogo
+      `tools/temas_de_color.py`, que se importa y no se copia. Un generador nuevo,
+      `tools/temas_animados.py`, escribe `static/temas-animados.css` y
+      `static/temas-animados.js`. No hay estilos del tema sueltos en las páginas, y ningún
+      tema edita `static/index.html` a mano: se engancha por JavaScript, como
+      `temas-color.js`;
+    - b) tres piezas dibujadas a mano por tema, ni una más: el fondo que se mueve (el
+      ambiente, una sola capa), el adorno de la cabecera (la firma, en SVG escrito a mano y
+      con nombre) y un micro-movimiento;
+    - c) **el JavaScript:** un solo JS compartido que engancha las capas, cero JS por cuadro
+      y nada de `requestAnimationFrame` para mover. El movimiento es CSS;
+    - d) lo que se mueve va en `transform` y `opacity`. Nada de animar `top`, `left`,
+      `width`, `height`, `box-shadow` ni `filter` en bucle;
+    - e) `prefers-reduced-motion` se respeta de verdad. «Pausar el movimiento» detiene el
+      movimiento, así no queda gastando el computador, y se recuerda en el navegador;
+    - f) con la pestaña oculta se para, y al volver sigue;
+    - g) **el fondo que se mueve** va fijo detrás del contenido, y se ve. El papel no se
+      disfraza: dentro de `#p-analizar .result-area` y de `#f-factura-conceptos` no entra
+      nada del tema;
+    - h) el contraste se mide y va en el PR: texto ≥ 4,5:1 y títulos grandes ≥ 3:1, sobre el
+      tono más claro y el más oscuro del movimiento, con el par de colores y el número;
+    - i) cero internet: `grep -nE "https?://|@import"` sobre los dos archivos generados da
+      0;
+    - j) sin fotos ni archivos de imagen nuevos. Si Yesid las quisiera, es otra decisión;
+    - k) **el peso:** ≤ 30 KB entre los dos archivos generados, con los 16 temas dentro,
+      medido con `wc -c` sobre los dos, y el número en el PR. No son 30 KB por tema;
+    - l) el brief de una línea, escrito antes de programar: material, movimiento y
+      geometría. Va en la entrada del tema en el generador, y el que no se pueda describir
+      así no está listo;
+    - m) claro y oscuro (`body.dark`), cada uno con sus colores;
+    - n) «Quieto / Suave / Festivo» se nota:
+      - Quieto: ninguna capa en movimiento;
+      - Suave: una capa, a media velocidad;
+      - Festivo: todas.
+
+      Quieto no es lo mismo que la pausa, y la ayuda de la pantalla lo dice. El control
+      queda en «Mi cuenta», debajo del selector de temas;
+    - ñ) **los 16** son los temas de color, con sus identificadores de `TEMAS`: azul-noche,
+      oceano, turquesa, pino, cielo, cobalto, indigo, lavanda, uva, orquidea, rosa, cafe,
+      arena, grafito, pizarra y acero. Es `cafe`, no `cafe_santander`, y `azul-noche`, no
+      `azul_noche`. El de alto contraste va aparte y no se anima. El disfraz de temporada
+      se sigue poniendo encima: «Un tema animado no reemplaza el disfraz».
+  - **Prohibido, porque suena a página hecha con IA:**
+    - el mismo degradado de tres colores en los 16;
+    - tarjetas redondeadas idénticas, sombras grandes y difusas, o vidrio esmerilado;
+    - emojis de adorno (solo en la lluvia del aviso, como hoy);
+    - float, pulse, spin o fadeIn copiados en cada tema;
+    - manchas y olas de banco de imágenes;
+    - texto de relleno, en inglés o lorem;
+    - CSS armado pegando pedazos, con nombres como `.tema-1-capa-2`.
+  - **Sobre lo que ya hay.**
+    - Sin página nueva, sin framework, sin bundler y sin dependencia nueva.
+    - Lo que sirva para los 16 va una sola vez, en los dos archivos generados.
+    - Siguen en verde las pruebas de Halloween, Navidad, los festivos, la Pre-auditoría
+      disfrazada y el menú con nieve.
+    - Las capas no salen al imprimir (`@media print`), no reciben clics
+      (`pointer-events: none`) y el lector de pantalla no las lee (`aria-hidden`).
+  - **Las pruebas nuevas,** sin navegador y una por regla:
+    - los 16 temas de color tienen su capa de movimiento, con el mismo identificador, y
+      ninguno de más;
+    - los dos archivos generados no pasan de 30 KB juntos, no traen `http`, `@import` ni
+      `url()` de afuera, y son iguales a lo que se commitea;
+    - cada tema trae su brief;
+    - ninguna animación mueve `top`, `left`, `width`, `height`, `box-shadow` ni `filter`;
+    - todo respeta reduced-motion y no sale al imprimir;
+    - la pausa tiene `aria-pressed` y se guarda;
+    - el control cambia las capas en movimiento, contándolas.
+  - **El orden en la semana 4, con el reparto del plan:**
+    1. F11: el motor, el control «Quieto / Suave / Festivo» y, primero, el piloto completo:
+       Azul noche;
+    2. Yesid lo mira en el PC, en claro y en oscuro, con Azul noche escogido en «Mi
+       cuenta». Las capturas van fuera del repositorio;
+    3. solo si lo aprueba, F11 se completa con Océano, Índigo y Grafito;
+    4. F12: Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva;
+    5. F13: Orquídea, Rosa, Café de Santander, Arena, Pizarra y Acero, más «Pausar el
+       movimiento» en la cabecera, la pausa con la pestaña escondida y
+       `static/temas-animados.html`.
+
+    «Un piloto rechazado no se corrige 16 veces, se corrige una.»
+  - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
+    bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
+    (d). Están en P-292, sin decidir.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11836,6 +11941,33 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
   siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
   nombran P-288.
+- **P-293 · La fecha de recepción de HUS0000569913: el 19/11/2026.** *Contestada el
+  02-12-2026.* En la ficha de esa glosa (pantallazo de Yesid de las 10:42 a. m.) salían dos
+  fechas para el mismo plazo: arriba, «vence 09/12/2026», que es el VENCE del libro de
+  Cartera (PN-23); en el reloj de F1, «hasta el 11/12/2026».
+  - **La fila del libro de Cartera.** Yesid la mandó en un pantallazo, y dice tal cual:
+    GESTOR: Equipo Aseguradora · FECHA DE ENTREGA: 30/11/2026 · FECHA RADICACION:
+    15/10/2026 · FECHA DOCUMENTO DGH: 19/11/2026 · FECHA RECEPCION: 19/11/2026 · ENTIDAD:
+    U220154 - COMPAÑÍA MUNDIAL DE SEGUROS S.A. SC · FACTURA: HUS0000569913 · CONSECUTIVO
+    DGH: 198918 · VALOR GLOSA: $4.497.092 · VENCE: 9/12/2026. El documento DGH y la
+    recepción son del mismo día, así que la fila es coherente.
+  - **Yesid:** «asi se ve y para lo demas decide tu» *(02-12-2026 · Yesid)*
+  - **El vencimiento:** «el 9/12 del libro es el mismo plazo contado desde el 17/11; el
+    motor usa el 19/11 del DGH y da 11/12. Manda el DGH. El 9/12 queda como margen: la
+    respuesta se radica antes de esa fecha».
+    - Contado con los festivos del 2 y el 16 de noviembre y el 8 de diciembre: el 19/11 más
+      15 días hábiles da el 11/12/2026, que es lo que ya da el reloj; el 17/11 más 15 da el
+      9/12/2026, que es el VENCE del libro.
+    - El libro no cuenta mal los días hábiles: parte del 17/11. Manda el 19/11, porque es
+      la fecha del propio documento de la glosa en el DGH.
+  - **No se cambia nada:** ni la consulta del reloj, ni la regla de la fecha de recepción,
+    ni ninguna cifra del libro.
+  - **Dos datos, como evidencia para F1 y F2:** de la radicación (15/10) a la recepción
+    (19/11) hay 23 días hábiles, y de la recepción (19/11) a la entrega al equipo (30/11),
+    7.
+
+  *(02-12-2026 · Yesid, y lo demás con su «decide tú» · bloque «cierra P-293 y corrige
+  PU-31»)*
 - **P-290 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
   MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
   pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
@@ -14265,6 +14397,32 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
   decide Yesid ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+- **P-292 · Las cinco diferencias entre la regla de los temas y el plan: manda el plan, §6.**
+  *Resuelta el 02-12-2026.* La regla del 02-12 (PU-31) chocaba con el punto 6 del plan en
+  cinco cosas, y el plan ya las resuelve con su texto. PU-31 quedó corregida así:
+  1. **Dónde vive cada tema.** No son 16 disfraces nuevos en `static/temas-festivos.js`.
+     Son la capa de movimiento de los 16 temas de color de `tools/temas_de_color.py`, con
+     el mismo identificador (azul-noche… cafe), y el disfraz de temporada sigue encima
+     (MP-12).
+  2. **El peso.** 30 KB en total entre los dos archivos generados, no 30 KB por tema.
+  3. **El fondo que se mueve.** Va fijo detrás del contenido, y se ve. Solo el papel
+     (`#p-analizar .result-area` y `#f-factura-conceptos`) queda sin tema.
+  4. **Cuántos temas por PR.** El reparto del plan, F11, F12 y F13, no «de dos en dos».
+  5. **El JavaScript.** No había choque: un solo JS compartido que engancha las capas, cero
+     JS por cuadro y nada de `requestAnimationFrame` para mover.
+
+  «si Yesid quiere lo contrario del plan, se cambia el plan primero, no solo la regla».
+  *(02-12-2026 · bloque «cierra P-293 y corrige PU-31» que mandó Yesid)*
+  - *Lo vio Claude al corregir, y no está decidido:* en dos límites más, la regla y el plan
+    no ponen lo mismo, y el bloque no los nombra:
+    - **el contraste de los títulos:** la regla pide ≥ 3:1 en los títulos grandes (PU-31,
+      h); el plan, ≥ 7:1, y que la animación no lo baje;
+    - **qué se puede animar:** la regla, solo `transform` y `opacity` (PU-31, d); el
+      plan, también `background-position`, y su prueba admite además `filter`.
+
+    *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
+    uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
+    4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
