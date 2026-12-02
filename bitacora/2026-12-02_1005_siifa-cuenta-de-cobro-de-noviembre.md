@@ -28,9 +28,11 @@ con corte el 23-10. Las del 06-11 (3.852 cargados y 6.960 revisados) no se
 presentaron. Por eso lo subido después del 23-10 nunca se había cobrado, y las
 dos cuentas de antes quedaron descartadas.
 
-**La cuenta que vale:** `CUENTA_DE_COBRO_NOVIEMBRE_2026_1372_ITEMS.docx`, de
-una hoja, con fecha 2 de diciembre de 2026. No va al repositorio; queda en la
-carpeta de trabajo del chat. Cobra todo lo subido después del corte del 23-10:
+**La cuenta corregida:** `CUENTA_DE_COBRO_NOVIEMBRE_2026_1372_ITEMS.docx`, de
+una hoja, con fecha 2 de diciembre de 2026 y los datos entre corchetes.
+Después se pasó al modelo del auditor (ver «En su modelo», abajo). No va al
+repositorio; queda en la carpeta de trabajo del chat. Cobra todo lo subido
+después del corte del 23-10:
 
 | Clínica | Cargue | Glosas subidas | Ítems | A $20 |
 |---|---|---|---|---|
@@ -68,10 +70,36 @@ carpeta de trabajo del chat. Cobra todo lo subido después del corte del 23-10:
 Todo cuadró. Se abrió con una letra más ancha que la Bookman, y aun así cabe
 en una hoja.
 
+**En su modelo (02-12).** El auditor subió
+`CUENTA_DE_COBRO_OCTUBRE_2026_6960_.docx` y pidió «ASI EN ESTE MODELO».
+- **El modelo:** no tiene tabla. Va en Calibri de 14 puntos, no en Bookman, y
+  trae los datos de quien cobra: nombre, cédula, cuenta, dirección y celular.
+  Esos datos no van al repositorio ni a esta nota.
+- **Lo que se cambió:** se editó el mismo Word, y solo cambiaron tres
+  párrafos:
+  - la suma: «VEINTISIETE MIL CUATROCIENTOS CUARENTA PESOS ($27.440,oo)
+    M/CTE»;
+  - el concepto, con el estilo del modelo: las respuestas de noviembre (1.361)
+    y las 11 de Girón del 27-10, después del corte de octubre, que dan 1.372
+    ítem cargados. Por clínica: Socorro 1.321, Girón 22 y Guane 29. Ya no va
+    la frase «Reemplaza la cuenta… del 23 de octubre»;
+  - la fecha: «a los dos (2) días del mes de diciembre de 2026».
+- **El archivo:** `CUENTA_DE_COBRO_NOVIEMBRE_2026_1372.docx`, que reemplaza el
+  de los corchetes.
+- **Se comprobó con otro script:**
+  - las otras 11 partes del Word son idénticas al modelo, byte por byte;
+  - de los 27 párrafos, solo cambiaron esos 3, y los márgenes son los mismos;
+  - las cifras suman, y el valor en letras sale igual con otro código.
+
+  Cabe en una hoja, como el modelo.
+- La firma sigue diciendo «ORTERA» y el encabezado «ORTEGA», como en el
+  modelo. Se le avisó en el chat; no se cambió.
+
 #### PENDIENTE
-- Que el auditor llene los corchetes con los datos de la cuenta de octubre.
 - Las 4 de Salud Mía de Guane: si se confirma que entraron, van en la próxima
   cuenta ($80).
+- El modelo vive en el PC del auditor, no aquí. Para la cuenta de diciembre,
+  que suba la de noviembre como modelo.
 
 #### LO QUE SIGUE
 - La cuenta de diciembre: cobrar lo que se suba desde el 24-11. Por ejemplo,
