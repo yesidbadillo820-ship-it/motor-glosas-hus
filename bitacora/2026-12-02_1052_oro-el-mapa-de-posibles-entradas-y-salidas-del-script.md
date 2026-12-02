@@ -207,6 +207,28 @@ explicado en la guía.
 
 El máximo de ayer (3.677,41) seguía fuera de la pantalla.
 
+**Novena captura (3:02 p. m.):** las cuentas cuadran:
+
+- la venta posible es la EMA (3.655,40). El stop (3.656,96) y los objetivos
+  (3.653,85, 3.652,29 y 3.650,73) cuadran con un stop de 1,556 USD y la EMA en
+  unos 3.655,402;
+- el lote: 1 % de 7.102,93 entre 1,556 da 45 onzas, 0,45 lote;
+- 3 h 58 min para la Noche, y el factor 0,89, el de 15:00 a 15:30;
+- el cono de 95 % (±10,52) es el doble del de 68 % (±5,26);
+- «a 9,47 USD» de 3.655,40 da un cierre de 3.664,87, y el eje iba en
+  3.664,78: es el cierre de la vela contra el precio en vivo;
+- siguen 51 operaciones y 7.102,93 de saldo.
+
+En TradingView seguía la versión anterior: la etiqueta «68 %: ±5,26» salía
+cortada en el borde de arriba. Con la del #1389 y el tablero a la vista, esa
+etiqueta ya no se dibuja.
+
+En el gráfico salen unos círculos azules huecos, cada uno sobre una vela,
+hacia las 10:38, 11:08, 12:38, 13:08, 13:38, 14:08 y 14:38 de Nueva York (leído
+en la escala de tiempo de la captura). No los dibuja ninguno
+de los tres scripts del oro: ninguno tiene una orden que dibuje círculos. No se
+sabe de dónde salen.
+
 #### PENDIENTE
 
 - Pasar el mouse por la cruz gris de las 11:56 para saber qué filtro frenó esa
@@ -214,7 +236,9 @@ El máximo de ayer (3.677,41) seguía fuera de la pantalla.
 - Ver en una captura una etiqueta de los niveles del día (por ejemplo, el
   máximo de ayer) junto a la última vela.
 - Ver en una captura con la versión nueva que no quede nada detrás del tablero
-  «Ahora», y que el renglón «Próxima hora» muestre la ayuda con el mouse.
+  «Ahora», y que el renglón «Próxima hora» muestre la ayuda con el mouse. A las
+  3:02 p. m. TradingView todavía tenía la versión anterior.
+- Saber qué son los círculos azules: pasarles el mouse encima.
 
 #### LO QUE SIGUE
 
