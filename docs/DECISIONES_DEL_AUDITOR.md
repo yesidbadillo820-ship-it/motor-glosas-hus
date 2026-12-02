@@ -3586,6 +3586,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
     cobró la del 23-10, NO MAS» (02-12-2026).
     - La de noviembre, con fecha 02-12, cobra lo subido después de ese corte:
       1.372 ítems y $27.440, hasta el cargue del 23-11.
+    - Ese mismo día pidió «sumar estos valores mas los de la cuenta de cobro
+      de octubre». Salió una sola cuenta de octubre y noviembre: 4.847 ítems
+      y $96.940, que reemplaza la del 23-10. Se suma la del 23-10 porque la
+      de 6.960 y la de 3.852 repiten lo que ya va en noviembre.
     - *Lo propuso Claude:* cada cuenta cobra lo subido después de lo que cobró
       la anterior, y no repite nada.
 

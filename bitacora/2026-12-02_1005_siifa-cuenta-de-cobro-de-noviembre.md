@@ -101,6 +101,26 @@ en una hoja.
 - **El registro:** quedó como OT-16 en `docs/DECISIONES_DEL_AUDITOR.md`, con
   el modelo, los $20 por ítem, la firma y el corte de octubre.
 
+**Octubre y noviembre en una sola cuenta (02-12).** El auditor pidió «sumar
+estos valores mas los de la cuenta de cobro de octubre».
+- Se sumó la del 23-10, que es la única que cobró de octubre: 3.475 ítems y
+  $69.500, con Socorro 3.382 y Guane 93. Su corte termina donde empieza la de
+  noviembre, así que no se repite ningún ítem.
+- No se usaron la de 6.960 ni la de 3.852: repiten 373 ítems que ya van en
+  noviembre (las 303 de Socorro y las 29 de Guane del 03-11, las 11 de Girón
+  del 27-10 y las 30 de EPS SURA).
+- **El archivo:** `CUENTA_DE_COBRO_OCTUBRE_Y_NOVIEMBRE_2026_4847.docx`, en su
+  modelo y firmado ORTEGA.
+  - 4.847 ítem cargados, por $96.940 («NOVENTA Y SEIS MIL NOVECIENTOS CUARENTA
+    PESOS»): Socorro 4.703, Girón 22 y Guane 122.
+  - El concepto dice que reemplaza la del 23-10, como decía el modelo de
+    octubre.
+  - Cambian 4 de los 27 párrafos del modelo, y cabe en una hoja.
+  - Se comprobó con otro script: las cifras de octubre salen de la nota del
+    23-10, y suman bien.
+- **Se le avisó:** si la del 23-10 ya se pagó, esta cobra otra vez los
+  $69.500. En ese caso va solo la de noviembre ($27.440).
+
 #### PENDIENTE
 - Las 4 de Salud Mía de Guane: si se confirma que entraron, van en la próxima
   cuenta ($80).
