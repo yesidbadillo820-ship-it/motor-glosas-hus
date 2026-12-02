@@ -184,13 +184,13 @@ D.A.N.Y es su muñeco en 3D en el motor:
 - En esa captura se notó otra cosa, que no es del muñeco: la campana y el robot de la
   barra de la página de siempre se ven casi negros, con el dibujo apenas visible. El
   disfraz de Navidad les pone fondo azul noche (`static/tema-navidad.css`, desde el
-  28-10). Por qué el dibujo se ve tan oscuro no se comprobó.
+  28-10). Yesid pidió revisarlo: se arregló en su propio frente
+  (`bitacora/2026-12-02_1411_la-campana-y-el-robot-casi-negros-en-navidad.md`).
 
 #### PENDIENTE
 
 - Que Yesid diga si el PC de cartera sigue normal con el muñeco 3D (ya lo ve: captura de
   la 1:52 p. m. del 02-12).
-- Que Yesid diga si se revisa la campana y el robot casi negros de la barra en Navidad.
 - Que Yesid confirme lo que propuso Claude en PN-97: el plano en los PC sin tarjeta de
   video, y la foto del color a 512 puntos.
 
