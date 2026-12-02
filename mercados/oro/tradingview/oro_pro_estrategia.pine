@@ -339,6 +339,8 @@ if verTablero and barstate.islast
 // lo que harían las reglas, no órdenes ni pronósticos. No es una recomendación (G-47).
 NY = "America/New_York"
 nyMinDia = hour(time, NY) * 60 + minute(time, NY)
+// El minuto en que cierra la vela (el de «ahora» en la última vela), para las cuentas regresivas.
+nyMinCierre = hour(time_close, NY) * 60 + minute(time_close, NY)
 nyDia = dayofweek(time, NY)
 RAIZ_PI_2 = math.sqrt(math.pi / 2)
 
@@ -633,8 +635,8 @@ if barstate.islast
         array.push(polisMapa, polyline.new(a2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
         array.push(polisMapa, polyline.new(b2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
         int t60 = t0 + 60 * 60000
-        array.push(etiquetasMapa, label.new(t60, close * math.exp(2 * d60), "En 1 h, 95 %: ±" + numero(close * 2 * d60, 2), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
-        array.push(etiquetasMapa, label.new(t60, close * math.exp(d60), "68 %: ±" + numero(close * d60, 2), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
+        array.push(etiquetasMapa, label.new(t60, close * math.exp(2 * d60), "En 1 h, 95 %: ±" + numero(close * 2 * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
+        array.push(etiquetasMapa, label.new(t60, close * math.exp(d60), "68 %: ±" + numero(close * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
 
 // 7.7 El tablero «Ahora»
 posAhora = switch dondeAhora
@@ -661,7 +663,7 @@ if verAhora and barstate.islast
     string rupTexto = not na(rupNivel) ? "orden en " + numero(rupNivel, 2) + " · vale " + str.tostring(8 - rupEdad) + " h" : rupEnCurso >= 0 ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStop, 2) : rupHace >= 0 and rupHace <= 3 and not na(rupSalida) ? "salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)" : "espera que la VWAP caiga 2 velas"
     fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) ? #38bdf8 : C_GRIS)
     bool diaNoche = nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday
-    string nocheTexto = enNocheRegla ? "comprada hasta las 3:00" : diaNoche and nyMinDia < 19 * 60 ? "compra a las 19:00 (en " + horasYMinutos(19 * 60 - nyMinDia) + ")" : "hoy no: solo de lunes a jueves"
+    string nocheTexto = enNocheRegla ? "comprada hasta las 3:00" : diaNoche and nyMinDia < 19 * 60 ? "compra a las 19:00 (en " + horasYMinutos(math.max(0, 19 * 60 - nyMinCierre)) + ")" : "hoy no: solo de lunes a jueves"
     fila(ahora, 7, "Noche", nocheTexto, enNocheRegla ? #a78bfa : C_GRIS)
     fila(ahora, 8, "Esta media hora", "se mueve " + numero(fac(nyMinDia), 2) + " veces el promedio del día", fac(nyMinDia) >= 1.5 ? C_AMBAR : C_TINTA)
     if conoValido and not na(baseCono)
