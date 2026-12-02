@@ -594,18 +594,20 @@ def numero_nota_xml(ruta: Path | None, nota: str) -> str | None:
 
 
 def numero_para_el_portal(info: dict, pantalla: str) -> str:
-    """Lo que se escribe en el campo de la nota.
+    """Lo que se escribe en el campo de la nota: el número completo del XML
+    («NCDGH336292»), en todas las páginas.
 
-    En «Facturas Conciliadas» va el número solo (336292), como siempre: así se
-    cargaron las actas 858 y 869. En «Nota Credito Rta Glosa» el portal lo
-    valida contra el Ministerio al subir el CUV, y el 14-10-2026 rechazó
-    «336292» con «3690 – El Numero de la NC no corresponde con el reportado
-    ante el Ministerio – HUS552402». Ahí va el número completo del XML
-    («NCDGH336292»).
+    El portal lo compara con el que tiene el Ministerio al subir el CUV, y con el
+    número solo contesta «El Numero de la NC no corresponde con el reportado ante
+    el Ministerio»:
+    - en «Nota Credito Rta Glosa», el 14-10-2026 («3690 – … – HUS552402»);
+    - en la tabla de «Facturas Conciliadas», el 09-11-2026 (HUS523897);
+    - en la página de un solo campo de «Facturas Conciliadas», la que sigue
+      teniendo el portal de la Armada, el 26-11-2026 a las 11:40 («… - HUS551353»,
+      la nota 338135; pantallazo `114053_soporte_rechazado_al_confirmar_338135.png`).
+    Las actas 858 y 869 se cargaron con el número solo, antes de que el portal lo
+    comparara. `pantalla` queda para que se vea a qué página va.
     """
-    nota = str(info["nota"])
-    if pantalla != "rta-glosa":
-        return solo_digitos(nota) or nota
     return numero_completo(info)
 
 

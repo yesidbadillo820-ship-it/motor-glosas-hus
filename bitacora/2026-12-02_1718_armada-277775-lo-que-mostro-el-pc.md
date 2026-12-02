@@ -27,21 +27,48 @@ Los pantallazos `objetado_no_cuadra_1.png` (26-11, 12:16 y 13:24; 01-12, 15:30 y
 de otro robot, el de las respuestas de glosa del Dispensario (`responder_glosas_simed.py`):
 no son de la Armada.
 
+**El pantallazo de las 11:40 (Yesid lo mandó el 02-12).** El «RESULTADO DE ERRORES» dice:
+«El Numero de la NC no corresponde con el reportado ante el Ministerio - HUS551353». Esa
+página de la Armada también compara el número con el del Ministerio, como la tabla del SIMED
+(09-11) y la respuesta de glosa (14-10). El robot escribía 338135.
+
+**El arreglo.** El robot escribe ahora en todas las páginas el número completo del XML
+(NCDGH338135), y sube los soportes con ese mismo número. Las actas 858 y 869 del SIMED se
+cargaron con el número solo, pero eso fue antes de que el portal lo comparara.
+
+Las pruebas:
+
+- con el código de antes, las 6 pruebas nuevas o cambiadas fallan; con el arreglo, pasan las
+  271 del robot de notas;
+- no está probado contra el portal (mandamiento 12). Lo prueba el piloto de esta misma nota,
+  si sigue a medias, o la próxima de la Armada.
+
 #### PENDIENTE
 
-- Ver el pantallazo de las 11:40 (`114053_soporte_rechazado_al_confirmar_338135.png`): qué
-  dice el «RESULTADO DE ERRORES».
 - Ver en el portal de la Armada si la HUS0000551353 sigue en «Facturas Conciliadas». Si ya no
-  está, se envió; si sigue, quedó a medias.
-- Si el error es del número: que en la página de un solo campo de la Armada el robot escriba
-  el número completo (`numero_para_el_portal()`), con su prueba.
-- Si hay que volver a correr el robot para esta nota, rearmar la carpeta NCDGH338135, que ya
-  no está donde quedó el 26-11.
+  está, se envió (y queda saber cómo, porque el último rastro del robot es el rechazo); si
+  sigue, quedó a medias y se termina con el robot arreglado.
+- Para correr el robot con esta nota, rearmar la carpeta NCDGH338135, que ya no está donde
+  quedó el 26-11.
+- Si en la ventanita quedaron «Activo» los soportes del 26-11 con el número solo
+  (`NC_338135_HUS551353.pdf` y los otros dos), ver si el portal los deja ahí o hay que
+  quitarlos.
 
 #### LO QUE SIGUE
 
-- Con el pantallazo y lo que muestre el portal, cerrar el piloto o arreglar el número.
+- Con lo que muestre el portal, el piloto de la 338135 con el robot arreglado, o cerrarla.
 
 #### CHANGELOG
 
 - `docs/DECISIONES_DEL_AUDITOR.md`: AR-02 en la sección 5.16.
+- `tools/cargar_soportes_simed.py`: `numero_para_el_portal()` devuelve el número completo
+  (`numero_completo()`) en todas las páginas; antes, en «Facturas Conciliadas», el número
+  solo. En la tabla ya se usaba el completo, así que el cambio llega a la página de un solo
+  campo (la de la Armada) y al nombre de sus soportes.
+- `tests/test_tools/test_simed_pagina_vieja_sube_con_iniciar.py`: el caso del 26-11 a las
+  11:40 en el comentario de arriba; el campo dice NCDGH338135 y los soportes van con ese
+  número.
+- `tests/test_tools/test_simed_tabla_de_notas.py` y `tests/test_tools/test_simed_nota_rta_glosa.py`:
+  en «conciliadas» también va el número completo.
+- `tools/README_cargar_soportes_simed.md`: la sección de la Armada, con la respuesta a la duda
+  del número.
