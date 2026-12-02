@@ -555,6 +555,23 @@ def test_los_repartos_suman_exacto_el_total(base):
     assert sum(Decimal(r["valor_objetado"]) for r in lb.consultas["A"]) == lb.glosado
 
 
+def test_si_el_motor_y_la_consulta_no_leen_igual_el_dia_no_culpa_a_la_hora(base, monkeypatch):
+    """02-12-2026: el aviso decía «fecha de recepción con hora», pero el motor y la
+    consulta leen esa fecha igual, el día tal cual. La hora se contó aparte (PU-24)."""
+    original = lbg._montones
+
+    def una_de_menos(filas, desde, hasta):
+        montones = original(filas, desde, hasta)
+        montones["en la línea base"].glosas -= 1
+        return montones
+
+    monkeypatch.setattr(lbg, "_montones", una_de_menos)
+    k1 = _contar(base[0]).comprobaciones[0]
+    assert not k1.cuadra
+    assert "no leen igual el día de llegada" in k1.nota
+    assert "con hora" not in k1.nota
+
+
 def test_si_una_comprobacion_no_da_no_se_congela(base, tmp_path, monkeypatch):
     ruta, _ = base
     original = lbg._montones

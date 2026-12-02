@@ -9622,6 +9622,13 @@ mensaje de Yesid del 01-12-2026.
   hours') END`, y «para «hoy» se usa date('now','-5 hours'), no date('now')». «Si
   aparece alguna [glosa que cambie de día], dígame cuántas: sería un dato de recepción
   cargado a mano con hora y no con fecha.» *(01-12-2026 · Yesid)*
+  - *Cuántas (02-12-2026):* en la línea base, **41 glosas** tienen la fecha de recepción
+    con hora. **32** de ellas traen una hora antes de las 5 a. m.: si esa hora es
+    universal, en Bogotá son de la noche anterior y quedaron contadas un día después. Lo
+    contó una consulta de solo lectura que Yesid corrió en el PC después del corte. El SQL
+    está en la bitácora de la congelación de F0. Las siete cifras no usan el día de cada
+    glosa, solo el rango, así que no cambian, salvo que alguna caiga justo el 01-01 (eso
+    no se miró).
 - **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
   el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
   SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`

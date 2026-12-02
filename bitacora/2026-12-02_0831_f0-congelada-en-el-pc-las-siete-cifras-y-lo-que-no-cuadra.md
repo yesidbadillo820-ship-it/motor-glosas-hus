@@ -42,9 +42,19 @@ OK.
 - **Las cifras 1 y 2 miden la fecha del dictamen, no la respuesta.** Al menos 4.894 de las
   6.133 «vencidas sin dictamen» ya están respondidas: les falta `dictamen_generado_en`. Se le
   preguntó a Yesid (P-288).
-- **PU-24 («dígame cuántas» glosas cambian de día).** La herramienta no las cuenta: solo
-  avisa si alguna se sale del rango por la hora, y no salió ninguna. Se le mandó a Yesid una
-  consulta de solo lectura para contarlas.
+- **PU-24 («dígame cuántas» glosas cambian de día).** La herramienta no las cuenta. Yesid
+  corrió en el PC una consulta de solo lectura, después del corte, y dio esto:
+  - 41 glosas de la línea base tienen la fecha de recepción con hora;
+  - 32 de ellas traen una hora antes de las 5 a. m. Si esa hora es universal, en Bogotá son
+    de la noche anterior y quedaron contadas un día después.
+
+  Las siete cifras no usan el día de cada glosa, solo el rango, así que no cambian, salvo
+  que alguna caiga justo el 01-01 (eso no se miró). En F1, el reloj, hay que tenerlas en
+  cuenta.
+- **Una corrección.** El 02-12 se le dijo a Yesid que la comprobación 1 vigila que ninguna
+  glosa se salga del rango por la hora. No es así: el motor y la consulta leen la fecha de
+  recepción igual, el día tal cual. Lo que comprueba es que los dos cuentan las mismas
+  glosas en el rango. Su aviso decía «fecha de recepción con hora», y se cambió.
 - **La cifra 6 arranca en cero:** con la meta «bajar», no puede mejorar. Solo avisaría si
   aparecen devoluciones.
 - **Las 1.035 glosas sin ítems y las 1.035 sin fecha de vencimiento parecen las mismas.**
@@ -57,8 +67,7 @@ OK.
 - **Yesid:**
   - subir al chat los tres archivos de `D:\USUARIO CARTERA\Documents\LINEA BASE GLOSAS`;
   - confirmar que el motor arranca (la página `http://127.0.0.1:8080`);
-  - contestar P-288;
-  - correr la consulta de PU-24.
+  - contestar P-288.
 - **Claude:** revisar los tres archivos (que no traigan datos personales y que la huella
   coincida) y dejarlos en `data/linea_base/`. Van en un PR en borrador, junto con el arreglo
   de la numeración del registro.
@@ -68,5 +77,21 @@ OK.
   existen), cuando Yesid confirme que el motor arranca (PU-16).
 
 #### CHANGELOG
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-288, nueva.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-288, nueva, y en PU-24 cuántas glosas traen la fecha
+  de recepción con hora.
+- `tools/linea_base_glosas.py`: el aviso de la comprobación 1 ya no dice «fecha de recepción
+  con hora».
 - `PROYECTO.md`: F0, congelada en el PC.
+- La consulta de PU-24, de solo lectura, tal como la corrió Yesid (con
+  `.\venv\Scripts\python.exe` y la base abierta con `?mode=ro`):
+
+  ```sql
+  SELECT COUNT(*),
+         COALESCE(SUM(time(fecha_recepcion) < '05:00:00'), 0)
+  FROM historial
+  WHERE fecha_recepcion IS NOT NULL
+    AND time(fecha_recepcion) <> '00:00:00'
+    AND date(fecha_recepcion) BETWEEN '2026-01-01' AND '2026-12-02'
+    AND (estado IS NULL OR estado != 'DUPLICADA_OCULTA')
+    AND (estado IS NULL OR upper(trim(estado)) != 'ANULADA')
+  ```

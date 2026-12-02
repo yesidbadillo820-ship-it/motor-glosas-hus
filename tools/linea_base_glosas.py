@@ -801,8 +801,12 @@ def contar(
         nota=(
             ""
             if en_la_base.glosas == glosas
+            # La fecha de recepción la leen igual los dos (el día, tal cual): si no
+            # cuadra, es otra cosa, como una fecha guardada en otro formato. La hora
+            # de la recepción se cuenta aparte (PU-24).
             else f"El montón «en la línea base» tiene {en_la_base.glosas} y la consulta A "
-            f"trae {glosas}: alguna glosa cambia de día (fecha de recepción con hora)."
+            f"trae {glosas}: el motor y la consulta no leen igual el día de llegada de "
+            "alguna glosa."
         ),
     )
 
