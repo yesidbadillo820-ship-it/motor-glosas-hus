@@ -8328,6 +8328,20 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
         gastar el 363 % (medido el 02-12);
       - la foto del color del muñeco va a 512 puntos y no a 1024: en el botón se ve
         igual (se comparó foto a foto) y el archivo pesa menos de 500 KB.
+  - *Más tarde, el mismo 02-12*, viendo a D.A.N.Y en el PC de cartera: «no me convence
+    como podriamos mejorarlo ese robot?» y «es que solo salio con un solo brazo». Se le
+    mostró la propuesta (los dos brazos, la nieve blanca, más nítido y más grande en
+    «Analizar») y dijo: «me gusta la propuesta». Desde ese día:
+    - el brazo que faltaba es la copia en espejo del otro. TRELLIS lo había borrado: en
+      su imagen pasa por encima del menú del visor, café oscuro sobre fondo gris oscuro;
+    - la nieve es mate y sale blanca, como en su imagen (metálica salía gris: 156 de 255
+      contra 200);
+    - se dibuja con el doble de puntos: se ve nítido en una pantalla normal;
+    - sobre la caja de «Analizar» mide 130 puntos (antes 80). En la barra de arriba sigue
+      del tamaño del plano.
+    - *Lo propuso Claude (falta que lo confirme):* para tener el brazo exacto de su
+      imagen, y no la copia, repetir TRELLIS con la imagen limpia (sin el menú y con
+      fondo claro).
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
