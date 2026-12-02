@@ -335,6 +335,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   de Cartera, y de usted (lo aprobó el 06-10). No se copia el «vos» de
   `docs/CONTEXTO_COOSALUD.md`. → *Sin preguntar:* responder y documentar así.
   *(06-10-2026 · `CLAUDE.md:31-32`; `bitacora/2026-10-06_0925_…:1-5`)*
+  - *El 02-12-2026* lo repitió dos veces, mirando el chat mientras se trabajaba:
+    «respuestas en español» y «en puto español». → *Sin preguntar:* también va en
+    español todo lo que se ve mientras se trabaja: lo que Claude va pensando y la
+    descripción de cada paso. *(02-12-2026 · chat de D.A.N.Y en 3D)*
+  - *El mismo día*, con los pasos de una página que está en inglés: «en español y ya
+    deja de darme cosas en ingles». → *Sin preguntar:* los botones y avisos de páginas
+    en inglés se dicen en español, con su sitio y su color, y se le indica cómo traducir
+    la página con Chrome. El texto en inglés va solo si no hay otra forma de ubicarlo.
 - **G-17 · Todo es para ya: soluciones, no problemas.** «todos mis trabajos son
   para ya mismo, no para mañana»; «soluciones, no problemas». Una corrida que va
   bien se deja terminar: no se le pide probar otro bot en plena urgencia. → *Sin
@@ -8294,6 +8302,32 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - el visor muestra las tres vistas a la vez, como su imagen, y no una a la vez como su
       código. En el celular va una a la vez.
   - Si va en 3D o con el dibujo plano: P-291.
+  - *Más tarde, el mismo 02-12*, con la imagen de la «Guía interactiva: muñeco de nieve
+    3D», pidió primero: «quiero que se vea como este muñeco no como un muñeco echo en
+    paint de circulos y palos». Después: «quiero este muñeco tal cual literal osea el
+    mismo no quiero otro». El muñeco es el de su imagen, no uno parecido.
+    - *Lo propuso Claude (falta que lo confirme):* sacarlo con una IA que convierte la
+      imagen en 3D (Hunyuan3D o TRELLIS, en Hugging Face). Para eso hacen falta la
+      imagen como archivo y su sí para subirla.
+    - Él dijo «sí, súbala a Hugging Face». Como desde aquí no se pudo, él mismo lo pasó a
+      3D con TRELLIS desde el celular y mandó el modelo. La vista previa ya usa su
+      muñeco.
+  - *Más tarde, el mismo 02-12*, a «¿lo meto así al motor de verdad, en lugar del D.A.N.Y
+    plano de hoy (P-291)? Si dice que sí, el muñeco 3D va en la esquina del motor, y en
+    los PC que no puedan mostrar 3D se queda el D.A.N.Y plano», contestó: «si». Desde
+    ese día, en el motor, D.A.N.Y es su muñeco en 3D (`static/dany3d.js`, con el modelo
+    en `static/dany/`). Como pidió el diseño «por esta fecha de navidad», sale con el
+    tema de Navidad (del 1 de noviembre al 31 de diciembre); el resto del año, el robot
+    plano.
+    - *Lo propuso Claude (falta que lo confirme):*
+      - va en el mismo botón y del mismo tamaño que el plano: sobre la caja de
+        «Analizar» y en la barra de arriba. El globo, los corazones y «Esconder a
+        D.A.N.Y» son los de siempre;
+      - en un PC sin tarjeta de video también queda el plano. Ahí el 3D lo dibuja el
+        procesador: en el contenedor, el navegador pasó de gastar el 5 % de un núcleo a
+        gastar el 363 % (medido el 02-12);
+      - la foto del color del muñeco va a 512 puntos y no a 1024: en el botón se ve
+        igual (se comparó foto a foto) y el archivo pesa menos de 500 KB.
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
@@ -12035,6 +12069,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* el motor sigue con el DAN plano de PN-88. *(02-12-2026 · la bitácora
   de D.A.N.Y en 3D · decide Yesid)*
+  → *Resuelta el 02-12-2026.* Yesid: «si» (PN-97). En Navidad, el motor muestra su
+  muñeco en 3D; en los PC que no pueden con el 3D, el D.A.N.Y plano.
 
 ### Mesa de conciliación
 
