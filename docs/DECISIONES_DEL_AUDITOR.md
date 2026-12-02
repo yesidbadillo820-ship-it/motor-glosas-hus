@@ -1685,6 +1685,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
+  - **02-12-2026, MUNDIAL del 26-11 (lo repitió).** El reintento después de
+    los errores de DGH salió con 28 SLNSERPRO vacíos, los de las facturas «MED»,
+    para que él pusiera el código. Su respuesta: «dejo todo vacio e hizo todo mal
+    revisa bien lo que ya antes se a manejado porque este archivo esta muy mal».
+    → *Sin preguntar:* tampoco en una factura «MED» se entrega una celda vacía.
+    Lo que no se ubica se completa como dice OT-06, sin pasar el tope y marcado en
+    REVISAR, con un servicio de la misma factura en este orden:
+    1. el código que DGH ya aceptó en esa factura para el mismo producto;
+    2. otro medicamento o material que DGH ya aceptó o que está en el export de
+       esa factura;
+    3. si no, lo que mejor sirva.
+
+    Es lo mismo que hizo él en ese lote: puso la glucometría 903883 en tres
+    catéteres, y DGH la aceptó. *(02-12-2026 · chat ·
+    `bitacora/2026-12-02_0830_mundial-26-11-los-errores-de-dgh-y-el-reintento.md`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
   `BITACORA.md:11532-11540`)*
@@ -10392,7 +10407,22 @@ aquí y pasa a su frente.
         - los «OTROS CONCEPTOS» de $5.800 iban con 903895, una creatinina, y
           son una glucometría 903883.
 
-        Son defectos del bot al completar, y quedan pendientes de arreglar.
+        Eran defectos del bot al completar. Yesid autorizó arreglarlos el
+        02-12-2026 («dale, arregla los 4 defectos del bot»), y quedaron así en
+        `tools/organizar_objeciones_mundial.py`:
+        - un código ATC (V03AN01, el oxígeno) es un medicamento, aunque el
+          export no traiga su código de medicamento;
+        - para buscar, las siglas con puntos se juntan («p/e.c.g» es «ECG»),
+          porque las letras sueltas hacían cruzar con la bupivacaína «C/ E»;
+        - «00014 OTROS CONCEPTOS» se busca por el valor primero entre los
+          servicios, y no cruza por las palabras «OTROS CONCEPTOS»;
+        - *lo dedujo Claude de lo que contestó DGH:* la glucometría va con su
+          CUPS 903883, porque no tiene SOAT (se cobra por el Art. 87, como la
+          liquida LA PREVISORA, «ART8703»). Si la factura tiene también la
+          glucosa de laboratorio, la 19490 sigue con el SOAT.
+
+        Con los tres lotes reales, el 11-11 y el 19-11 salen iguales, y en el
+        26-11 cambian solo esas 4 celdas.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·

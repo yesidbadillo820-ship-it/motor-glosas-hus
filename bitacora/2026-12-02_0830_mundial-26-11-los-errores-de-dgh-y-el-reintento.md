@@ -26,31 +26,73 @@ se arma otra vez el archivo completo (DGH-01).
   - el oxígeno, V03AN01;
   - los electrodos, FMQ0952;
   - la glucosa y unos «otros conceptos» de $5.800, la glucometría 903883.
-- **Se entregó el reintento:** `OBJECIONES_SEGUROS MUNDIAL_26112026.xlsx`
-  sobre el `OBJECIONES_2` de Yesid. Tiene 240 renglones y $25.949.602, y solo
-  cambian esas 32 celdas de SLNSERPRO: 4 corregidas y 28 vacías y en
-  amarillo.
-  - El CRUCE trae la hoja FALTAN, con los 11 productos, sus filas y el código
-    que DGH rechazó, y la hoja LO QUE SE CAMBIO.
+- **El primer reintento salió mal:** dejaba 28 celdas vacías y en amarillo,
+  para que Yesid pusiera el código. Él lo devolvió: «dejo todo vacio e hizo todo
+  mal revisa bien lo que ya antes se a manejado porque este archivo esta muy
+  mal». Tenía razón: DGH-06 no deja ninguna vacía, y OT-06 dice cómo se
+  completa. Quedó anotado en DGH-06.
+- **Se entregó el reintento completo:** `OBJECIONES_SEGUROS MUNDIAL_26112026.xlsx`
+  sobre el `OBJECIONES_2` de Yesid. Tiene 240 renglones y $25.949.602, ninguna
+  celda vacía, y solo cambian esas 32 celdas de SLNSERPRO.
+  - El paracetamol de $25.900 de las filas 156 y 180 va con el 20025495-3,
+    que DGH aceptó en la fila 174. Queda con $290.800 de los $336.700 que trae
+    la factura.
+  - Los otros 25 de la HUS0000584292 van con el oxígeno V03AN01, un
+    medicamento de esa factura que vale $349.800 y no tenía nada objetado.
+    Queda con $338.256.
+  - El clavo de la HUS0000576100 va con la placa FMO00976, que DGH aceptó.
+    Queda con $2.027.459 de $3.754.600.
+  - Todo va en REVISAR (hoja REVISAR del CRUCE), y ningún código pasa su tope.
+  - Que se pueda completar así lo mostró el mismo cargue: en la 584292, DGH
+    aceptó $17.400 en la glucometría, aunque MUNDIAL reclamó una sola de
+    $5.800. El tope de cada servicio es el de la factura.
   - Las fechas siguen en 26/11/2026, como en su archivo.
+- **Los 4 defectos del bot, arreglados** (Yesid, 02-12-2026: «dale, arregla
+  los 4 defectos del bot»). El próximo lote de MUNDIAL ya no los repite:
+  - el oxígeno (V03AN01) cuenta como medicamento;
+  - «p/e.c.g» se busca como «ECG», sin letras sueltas;
+  - «OTROS CONCEPTOS» se busca primero entre los servicios, por el valor;
+  - la glucometría va con su CUPS 903883, y no con el SOAT 19490.
+
+  Con los tres lotes reales de MUNDIAL, el 11-11 y el 19-11 salen iguales, y
+  en el 26-11 cambian solo esas 4 celdas, a lo mismo que se puso a mano en el
+  reintento.
 
 #### PENDIENTE
 
-- Los 11 productos de las celdas amarillas necesitan el código que tiene DGH
-  en esa cuenta. Yesid los llena en el archivo, o los manda y se le arma el
-  archivo final.
-- El paracetamol: el 20025495-3 que pasó en la fila 174 es el mismo producto,
-  pero la factura trae 13 unidades ($336.700). Con la fila 174 ($187.200) y
-  los 5 renglones de la 584292 ($310.800) se pasaría del tope. Hay que mirar
-  en DGH cuánto tiene ese código en esa cuenta.
-- Los 4 defectos del bot al completar (oxígeno, electrodos, glucosa SOAT y
-  «otros conceptos») quedan por arreglar en `organizar_objeciones_mundial.py`,
-  con prueba, cuando Yesid lo autorice.
+- Subir el reintento completo. El oxígeno V03AN01 todavía no ha pasado en
+  una cuenta de MUNDIAL. Si DGH dice que la 584292 no lo tiene asociado, esos
+  25 renglones se pasan a la habitación 38134, que DGH ya aceptó en esa factura
+  y tiene $1.507.600 libres.
+- El bot todavía le da el catéter FMQ0112 a dos renglones de la HUS0000554611,
+  y eso pasa lo cobrado ($23.200 contra $11.600). En la entrega se corrigió a
+  mano (fila 122). Hay que enseñarle a respetar el tope al escoger la variante.
+- El aviso del bot «Es el primer cargue de MUNDIAL» sobre el SOAT quedó viejo:
+  DGH ya lo aceptó (P-124).
 - El bot sigue poniendo MED en las facturas «MED» (P-124). No se le enseña a
   homologarlas con otras facturas: el cargue mostró que la variante no se
   adivina.
 
 #### LO QUE SIGUE
 
-- Con los códigos de Yesid, llenar las 28 celdas y entregar el archivo
-  completo para subir.
+- Con la respuesta de DGH al reintento: confirmar el V03AN01 y cerrar el lote.
+
+#### CHANGELOG
+
+- `tools/organizar_objeciones_mundial.py`:
+  - `es_suministro`: un código ATC (`_RE_ATC`) es un medicamento;
+  - `_para_cruzar`: junta las siglas con puntos y quita «p/» y «c/» antes de
+    buscar el nombre (lo usan `_cruzar_suministro` y `_completar`);
+  - `_completar`: «00014 OTROS CONCEPTOS» no puntúa por sus palabras;
+  - `construir_filas`: «00014» busca por el valor primero entre los servicios;
+    la glucometría (`_es_glucometria`) va con `GLUCOMETRIA` (903883), sin el
+    aviso de «procedimiento con el código del DGH»;
+  - `codigo_soat`: si lo único homologado al SOAT en la factura es la
+    glucometría, devuelve 903883 con `MOTIVO_GLUCOMETRIA`; `avisos_del_lote`
+    no la cuenta como SOAT;
+  - `lineas_para_verificar` y `topes_del_lote` no miden la glucometría como un
+    SOAT: su tope es el del export.
+- `tests/test_tools/test_organizar_objeciones_mundial.py`:
+  `TestLoQueRechazoDgh02_12`: una prueba por defecto, otra que confirma que
+  la glucosa de laboratorio sigue con el SOAT, y otra del tope de la
+  glucometría. Con el código de antes fallan las 4 primeras.
