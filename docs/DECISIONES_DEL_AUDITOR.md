@@ -335,6 +335,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
   de Cartera, y de usted (lo aprobó el 06-10). No se copia el «vos» de
   `docs/CONTEXTO_COOSALUD.md`. → *Sin preguntar:* responder y documentar así.
   *(06-10-2026 · `CLAUDE.md:31-32`; `bitacora/2026-10-06_0925_…:1-5`)*
+  - *El 02-12-2026* lo repitió dos veces, mirando el chat mientras se trabajaba:
+    «respuestas en español» y «en puto español». → *Sin preguntar:* también va en
+    español todo lo que se ve mientras se trabaja: lo que Claude va pensando y la
+    descripción de cada paso. *(02-12-2026 · chat de D.A.N.Y en 3D)*
 - **G-17 · Todo es para ya: soluciones, no problemas.** «todos mis trabajos son
   para ya mismo, no para mañana»; «soluciones, no problemas». Una corrida que va
   bien se deja terminar: no se le pide probar otro bot en plena urgencia. → *Sin
