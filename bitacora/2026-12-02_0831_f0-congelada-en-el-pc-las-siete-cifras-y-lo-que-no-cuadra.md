@@ -9,6 +9,17 @@ OK.
   El motor arranca.
 - **8:49 a. m.:** Yesid volvió a correr `--congelar` y la herramienta no lo dejó: «Ya hay
   una línea base congelada». Se congela una sola vez, y en el PC de verdad también frena.
+- **Los tres archivos llegaron al chat y se revisaron:**
+  - la huella coincide: `sha256sum -c` da OK con el CSV y con el JSON;
+  - no traen datos personales. La revisión de la herramienta no encontró nada, y tampoco
+    aparecen números de factura, correos, números de cédula ni rutas Y:/Z:. La base sale
+    solo por su nombre corto, «motorglosas.db (SQLite)»;
+  - el JSON dice que los sacó el programa del commit 1dc9fefe, que trae el mismo
+    `tools/linea_base_glosas.py` del #1368, y no trae avisos.
+
+  Quedaron en `data/linea_base/`, guardados byte a byte: `.gitattributes` les quita el
+  cambio de finales de línea, porque el JSON va con LF y en Windows git lo podría pasar a
+  CRLF, y entonces la huella ya no daría OK.
 
 **La línea base:**
 - rango del 01-01-2026 al 02-12-2026, por el día de llegada (el del informe de Gestión);
@@ -83,14 +94,10 @@ el rango. Su aviso dice «fecha de recepción con hora», y así se queda: Claud
 cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
 
 #### PENDIENTE
-- **Yesid:**
-  - subir al chat el `.json` y el `.sha256` de `D:\USUARIO CARTERA\Documents\LINEA BASE
-    GLOSAS`. El CSV ya llegó: su huella empieza por `f4ff6fad` y se compara con el
-    `.sha256`;
-  - contestar P-289.
-- **Claude:** revisar los tres archivos (que no traigan datos personales y que la huella
-  coincida) y dejarlos en `data/linea_base/`. Van en un PR en borrador, junto con el arreglo
-  de la numeración del registro.
+- **Yesid:** contestar P-289. Su respuesta va textual, con la fecha, debajo de P-289, y se
+  quita el «mientras tanto».
+- **Fusionar** el PR de la congelación (los tres archivos y el arreglo de la numeración del
+  registro) y el de la prueba de la hora.
 
 #### LO QUE SIGUE
 - F1 (el reloj de los cinco hitos) y F3 (la ficha del pagador, con los cinco servicios que ya
@@ -101,7 +108,12 @@ cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
 - `docs/DECISIONES_DEL_AUDITOR.md`:
   - P-289, nueva (primero se llamó P-288);
   - en PU-24, la línea de Yesid sobre la hora y el aviso del T00:01:00.
-- `data/linea_base/LEAME.md`: la línea de PU-24 y que se comprobó en modo lectura.
+- `data/linea_base/`: los tres archivos congelados, `linea_base_glosas_2026-01-01_a_2026-12-02`
+  `.csv`, `.json` y `.sha256`, byte a byte como salieron del PC.
+- `.gitattributes`: `-text` para los `.csv`, `.json` y `.sha256` de `data/linea_base/`.
+- `data/linea_base/LEAME.md`:
+  - ya dice que la línea base está congelada, con qué programa y cuándo;
+  - la línea de PU-24, y que se comprobó en modo lectura.
 - `PROYECTO.md`: F0, congelada en el PC.
 - La consulta del primer conteo de PU-24, de solo lectura, tal como la corrió Yesid (con
   `.\venv\Scripts\python.exe` y la base abierta con `?mode=ro`):

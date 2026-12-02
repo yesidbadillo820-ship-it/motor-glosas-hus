@@ -9,17 +9,22 @@ Lo pidió Yesid: «Se congela una vez y no se vuelve a correr hasta la fecha de
 comparación; si hay que medir antes, se guarda con otro nombre y se dice que es medición
 intermedia».
 
-## Qué hay (cuando se congele)
+## Qué hay
+
+La línea base **está congelada**. Yesid la congeló en el PC del motor el 02-12-2026, con
+corte a las 8:21 a. m. (hora de Bogotá). La sacó el programa del commit 1dc9fefe, que trae
+el mismo `tools/linea_base_glosas.py` del #1368. Son estos tres archivos:
 
 | Archivo | Qué es |
 |---|---|
-| `linea_base_glosas_<desde>_a_<hasta>.csv` | Las cifras. Lleva un renglón por indicador, por renglón de las consultas, por cuadre, por glosa de las listas y por comprobación. Va separado por «;». |
-| `linea_base_glosas_<desde>_a_<hasta>.json` | Lo mismo. Además trae la fecha de corte, el rango, el total de registros, las consultas tal como se corrieron, las diferencias con el plan y la huella del CSV. |
-| `linea_base_glosas_<desde>_a_<hasta>.sha256` | La huella de los dos archivos. `sha256sum -c` comprueba que nadie los tocó. |
+| `linea_base_glosas_2026-01-01_a_2026-12-02.csv` | Las cifras. Lleva un renglón por indicador, por renglón de las consultas, por cuadre, por glosa de las listas y por comprobación. Va separado por «;». |
+| `linea_base_glosas_2026-01-01_a_2026-12-02.json` | Lo mismo. Además trae la fecha de corte, el rango, el total de registros, las consultas tal como se corrieron, las diferencias con el plan y la huella del CSV. |
+| `linea_base_glosas_2026-01-01_a_2026-12-02.sha256` | La huella de los dos archivos. `sha256sum -c` comprueba que nadie los tocó. |
 
-Mientras no estén esos tres archivos, la línea base **no está congelada**. Una medición
-intermedia se llama `medicion_intermedia_glosas_…` y lleva la hora del corte en el
-nombre. Su JSON dice «intermedia».
+Se guardan byte a byte: `.gitattributes` les quita el cambio de finales de línea, para que
+la huella siga dando OK al bajarlos en Windows. Una medición intermedia se llama
+`medicion_intermedia_glosas_…` y lleva la hora del corte en el nombre. Su JSON dice
+«intermedia».
 
 ## De dónde salen las cifras
 
@@ -72,6 +77,10 @@ La comprobación se hizo el 02-12-2026 sobre la base del PC (`data\motorglosas.d
 en modo lectura.
 
 ## Cómo se congela (una sola vez)
+
+*Ya se hizo, el 02-12-2026. Esto queda para saber cómo se hizo. A las 8:49 a. m. Yesid
+volvió a correr `--congelar`, y la herramienta no lo dejó: «Ya hay una línea base
+congelada».*
 
 1. Fusionar el PR y correr el autodespliegue (lo hace Yesid). **No se congela con la
    versión del #1364**, que es la vieja.

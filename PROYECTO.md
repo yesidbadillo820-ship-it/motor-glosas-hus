@@ -28,14 +28,14 @@ Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirm
 motor arranca.
 
 **La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
-versión del #1368. Faltan sus tres archivos en el repositorio. Las cifras 1 y 2 se leen con
-la nota de P-289.
+versión del #1368. Sus tres archivos van en `data/linea_base/`, con la huella revisada.
+Las cifras 1 y 2 se leen con la nota de P-289.
 
 **Los frentes:**
 - [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
   la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
-  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Faltan los tres archivos
-  en `data/linea_base/`.
+  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Los tres archivos van
+  en `data/linea_base/`, en el PR de la congelación.
 - [ ] F1 · reloj de los cinco hitos
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
