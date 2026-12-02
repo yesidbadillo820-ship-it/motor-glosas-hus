@@ -601,6 +601,20 @@ async def procesar_lote(glosa_ids: list[int], rehacer: bool = False) -> dict:
     """
     if not glosa_ids:
         return {"total": 0, "respondidas": 0, "requieren_soportes": 0, "errores": 0}
+    # F5 (02-12-2026): escribir el escrito sin preguntar tiene su límite en la tabla.
+    from app.services import limites_por_funcion
+
+    if not limites_por_funcion.puede_hacerse_sola("dictar"):
+        motivo = limites_por_funcion.por_que_no("dictar")
+        logger.warning(f"[AUTO-RESPONDER] {len(glosa_ids)} glosas sin escribir. {motivo}")
+        return {
+            "total": len(glosa_ids),
+            "respondidas": 0,
+            "requieren_soportes": 0,
+            "errores": 0,
+            "sin_escribir_por_el_limite": len(glosa_ids),
+            "motivo": motivo,
+        }
 
     async def _con_semaforo(gid):
         async with _SEMAFORO:
