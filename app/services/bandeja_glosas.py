@@ -1462,6 +1462,40 @@ def reloj_de_la_factura(db: Session, glosa_id: int, hoy=None) -> dict:
     return {"encendido": True, **linea.como_dict()}
 
 
+def ficha_del_pagador(db: Session, glosa_id: int, hoy=None) -> dict:
+    """Lo que exige la entidad de esta glosa (F3 del plan único): formato,
+    soportes, canal, plazo y cláusula, cada renglón con el archivo de donde
+    salió. La arma `perfil_pagador.ficha`, que solo lee.
+
+    Los nombres son los de la ventana de «Marcar radicada»: el que muestra la
+    ficha, el de la glosa y el del tercero, con su NIT. El contrato se busca con
+    el `eps` de la glosa y en la fecha que usa el expediente: la radicación de la
+    factura, si no la recepción, si no hoy. Ninguna es la del servicio (P-45), y
+    la ficha lo dice."""
+    from datetime import date
+
+    from app.services import perfil_pagador
+
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    if g.fecha_radicacion_factura:
+        dia, dia_es = g.fecha_radicacion_factura.date(), "radicacion"
+    elif g.fecha_recepcion:
+        dia, dia_es = g.fecha_recepcion.date(), "recepcion"
+    else:
+        dia, dia_es = hoy or date.today(), "hoy"
+    return perfil_pagador.ficha(
+        _entidad(g) or g.eps or "",
+        g.tercero_nit or "",
+        [g.eps, g.tercero_nombre],
+        db=db,
+        pagador_de_la_malla=g.eps or "",
+        dia=dia,
+        dia_es=dia_es,
+    )
+
+
 def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     """Todo lo de una glosa para el panel de la derecha."""
     g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()

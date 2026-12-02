@@ -4,7 +4,7 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 01-12-2026, la sección «El plan único». La de «Qué falta y
+**Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
 qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
@@ -38,10 +38,18 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     PU-29), se fusionó el 01-12 (#1368).
   - Se congeló en el PC el 02-12, y sus tres archivos se fusionaron ese día (#1374) y se
     desplegaron a las 9:53 a. m. En el PC, las huellas coinciden con el `.sha256`.
-- [ ] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
-  - Está en su PR. Yesid contestó las cinco dudas (PU-30).
-  - Falta verlo en la pantalla del PC, con la bandera RELOJ_CINCO_HITOS encendida.
-- [ ] F3 · ficha del pagador
+- [x] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
+  - Se fusionó el 02-12 (#1376), con las cinco dudas contestadas por Yesid (PU-30).
+  - Se vio en el PC con la bandera encendida: pantallazo de Yesid de las 10:42 a. m., con
+    la factura HUS0000569913. Sus fechas se volvieron a contar y cuadran.
+  - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
+    y el 11/12, del reloj. P-293 quedó contestada: la recepción es el 19/11 y manda el
+    DGH. El 9/12 del libro es el mismo plazo contado desde el 17/11, y queda como margen.
+- [ ] F3 · ficha del pagador (`opencode/ficha-del-pagador`), en su PR en borrador.
+  - La tarjeta «Lo que exige la entidad» en la ficha de la glosa: formato, soportes,
+    canal, plazo y cláusula, cada dato con el archivo de donde salió. Guía:
+    `docs/FICHA_DEL_PAGADOR.md`.
+  - Falta verla en el PC con una glosa real; con eso se marca.
 - [ ] F2 · evidencia por ítem
 - [ ] F5 · límites por función
 - [ ] F4 · causa raíz de las glosas
@@ -50,7 +58,12 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
 - [ ] F8 · mapa de uso de las rutas
 - [ ] F9 · gate rápido
 - [ ] F10 · aging por pagador
-- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas
+- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+  Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
+  con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
+  temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
+  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
+  títulos y qué se puede animar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
 - [ ] F14 · medición de cierre
