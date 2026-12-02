@@ -387,8 +387,21 @@ if verFrenadas and barstate.isconfirmed and disparador == "Supertrend"
 // mismo cálculo de la estrategia (sección 4).
 ladoPlan = stSube ? -1 : 1
 nivelPlan = stLinea
-distPlanBase = tipoStop == "ATR" ? atrMult * atr : ladoPlan == 1 ? nivelPlan - (minimoReciente - swingColchon * atr) : maximoReciente + swingColchon * atr - nivelPlan
+// La EMA de la tendencia no frena del todo: la estrategia entra en la vela de la vuelta solo si esa
+// misma vela cierra también del otro lado de la EMA (okCompra / okVenta, arriba). Si la EMA queda más
+// allá de la línea del Supertrend, la entrada posible pasa a la EMA, y la vela que cierre entre las
+// dos da la vuelta sin entrar (captura de las 11:42 del 02-12).
+emaPide = usarTendencia and not na(emaTendencia) and (ladoPlan == 1 ? emaTendencia > nivelPlan : emaTendencia < nivelPlan)
+nivelEnt = emaPide ? emaTendencia : nivelPlan
+distPlanBase = tipoStop == "ATR" ? atrMult * atr : ladoPlan == 1 ? nivelEnt - (minimoReciente - swingColchon * atr) : maximoReciente + swingColchon * atr - nivelEnt
 distPlan = math.max(distPlanBase, stopMinAtr * atr)
+// Los demás filtros, para una vela que cierre un centavo más allá de la entrada posible.
+frenosPlan() =>
+    frenos(ladoPlan, nivelEnt + ladoPlan * syminfo.mintick)
+ladoTexto(int d) =>
+    d == 1 ? "arriba" : "abajo"
+notaEma() =>
+    emaPide ? "El Supertrend da la vuelta con un cierre " + ladoTexto(ladoPlan) + " de " + numero(nivelPlan, 2) + ", pero la estrategia solo entra si esa misma vela cierra también " + ladoTexto(ladoPlan) + " de la EMA (" + numero(emaTendencia, 2) + "). Si cierra entre las dos, da la vuelta sin entrar y queda una cruz gris.\n" : ""
 
 // 7.3 Ruptura (guía, sección 17), en velas de 1 hora aunque el gráfico sea de 1 minuto: la orden, la
 // compra y la salida, con las mismas reglas de mercados/oro/ruptura.py. Devuelve lo que se sabía al
@@ -551,21 +564,21 @@ if barstate.islast
 
     // Oro PRO: la próxima vuelta
     if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == -ladoPlan and senalContraria
-        string frC = frenos(ladoPlan, nivelPlan)
+        string frC = frenosPlan()
         color cC = frC == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
-        nuevaLinea(nivelPlan, cC, line.style_dashed, 2)
-        nuevaEtiqueta(xFin, nivelPlan, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelPlan, 2) + (frC == "" ? "" : " · frenada"), cC, "Si cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta." + (frC == "" ? "" : "\nAhora la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
+        nuevaLinea(nivelEnt, cC, line.style_dashed, 2)
+        nuevaEtiqueta(xFin, nivelEnt, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelEnt, 2) + (emaPide ? " (EMA)" : "") + (frC == "" ? "" : " · frenada"), cC, notaEma() + "Si la vela de la vuelta cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta; si no, la operación sigue con su stop y sus objetivos." + (frC == "" ? "" : "\nAhora la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
     if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == 0
-        float ent = nivelPlan
+        float ent = nivelEnt
         float sl = ent - ladoPlan * distPlan
         float t1 = ent + ladoPlan * r1 * distPlan
         float t2 = ent + ladoPlan * r2 * distPlan
         float t3 = ent + ladoPlan * r3 * distPlan
-        string fr = frenos(ladoPlan, ent)
+        string fr = frenosPlan()
         float riesgoUsd = strategy.equity * riesgoPct / 100
         float onzas = math.max(pasoOnzas, math.floor(riesgoUsd / distPlan / pasoOnzas) * pasoOnzas)
-        string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2) + " · " + numero(onzas / onzasPorLote, 2) + " lote"
-        string tip = (fr == "" ? "Ahora pasarían los filtros." : "Ahora la frenaría: " + fr + " (los filtros cambian en el día)") +"\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
+        string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2) + (emaPide ? " (EMA)" : "") + " · " + numero(onzas / onzasPorLote, 2) + " lote"
+        string tip = notaEma() + (fr == "" ? "Ahora pasarían los filtros." : "Ahora la frenaría: " + fr + " (los filtros cambian en el día)") + "\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
         color cPlan = fr == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(ent, cPlan, line.style_dashed, 2)
         nuevaLinea(sl, color.new(C_ROJO, 30), line.style_dashed, 1)
@@ -651,8 +664,9 @@ if verAhora and barstate.islast
     table.merge_cells(ahora, 0, 0, 1, 0)
     fila(ahora, 1, "Oro PRO", stSube ? "Supertrend al alza (verde)" : "Supertrend a la baja (rojo)", stSube ? C_VERDE : C_ROJO)
     if disparador == "Supertrend" and not na(nivelPlan)
-        string frA = frenos(ladoPlan, nivelPlan)
-        fila(ahora, 2, "Próxima señal", (ladoPlan == 1 ? "Compra si cierra arriba de " : "Venta si cierra abajo de ") + numero(nivelPlan, 2) + " (a " + numero(math.abs(close - nivelPlan), 2) + " USD)", C_TINTA)
+        string frA = frenosPlan()
+        // Con la EMA más allá del Supertrend, la señal pide cerrar del otro lado de la EMA (sección 7.2).
+        fila(ahora, 2, "Próxima señal", (ladoPlan == 1 ? "Compra si cierra arriba de " : "Venta si cierra abajo de ") + numero(nivelEnt, 2) + (emaPide ? " (la EMA; a " : " (a ") + numero(math.abs(close - nivelEnt), 2) + " USD)", C_TINTA)
         fila(ahora, 3, "Filtros ahora", frA == "" ? "pasan" : "la frenan: " + frA, frA == "" ? C_VERDE : C_AMBAR)
         float onzasA = math.max(pasoOnzas, math.floor(strategy.equity * riesgoPct / 100 / distPlan / pasoOnzas) * pasoOnzas)
         fila(ahora, 4, "Lote al " + numero(riesgoPct, 1) + " %", numero(onzasA / onzasPorLote, 2) + " lote · stop a " + numero(distPlan, 2) + " USD", C_TINTA)

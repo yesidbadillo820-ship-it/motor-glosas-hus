@@ -101,10 +101,33 @@ sin comprobar:** al pegar la versión, TradingView recalculó desde otra primera
 vela del gráfico de 1 minuto, y la primera operación de la lista cambió un poco.
 Se mira en el Probador de estrategias, en la lista de operaciones (la n.º 1).
 
+**Quinta captura (11:42 a. m.):** ya tenía la versión del #1381. La salida de la
+Ruptura ya no tapaba los objetivos, y las cuentas cuadraban:
+
+- el lote: 1 % de 7.102,93 entre 2,62 da 27 onzas;
+- stop y objetivos de 2,62 USD;
+- 7 h 18 min para la Noche.
+
+Se vio algo de fondo: decía «Compra posible > 3.645,58 · frenada ahora», y la
+razón era «precio bajo la EMA». Se revisó la regla en el código:
+
+- la estrategia compra en la vela que hace dar la vuelta al Supertrend, y solo
+  si esa misma vela cierra arriba de la EMA (unos 3.646,8);
+- o sea que una vela que cerrara en 3.647 sí compraba;
+- la EMA no frenaba la compra, subía el nivel.
+
+Ahora el mapa pone la entrada posible en la EMA cuando la EMA queda más allá de
+la línea del Supertrend, y lo dice: «Compra posible > 3.646,80 (EMA)». El
+tablero dice «Compra si cierra arriba de … (la EMA; a … USD)». Con el mouse
+encima, la etiqueta explica que la vela que cierre entre las dos da la vuelta
+sin comprar.
+
+La verificación de lo fusionado en el #1380 salió VERDE: 36.189 pruebas.
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión sin la etiqueta de la salida de la Ruptura y
-  confirme.
+- Que Yesid pegue la versión con la entrada en la EMA y confirme. Se reconoce
+  porque, cuando la EMA queda más allá de la línea, la etiqueta dice «(EMA)».
 
 #### LO QUE SIGUE
 
@@ -119,14 +142,17 @@ Se mira en el Probador de estrategias, en la lista de operaciones (la n.º 1).
   declaración. Las órdenes de la estrategia no cambian.
 - Nuevo `mercados/oro/tradingview/cono.py`: el cono y su calibración. Nuevo
   `perfil_volatilidad.json`: el perfil de 48 medias horas, con su fuente.
-- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (12). La última
-  vigila que no vuelva lo que se vio en las capturas de las 11:01, las 11:20 y
-  las 11:33.
+- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (13). Las dos últimas
+  vigilan que no vuelva lo que se vio en las capturas de las 11:01, 11:20, 11:33
+  y 11:42.
 - Después de las capturas:
   - las etiquetas del cono usan `label.style_label_right` y la cuenta de la Noche
     usa `nyMinCierre` (PR #1379);
   - los textos de los filtros dicen «ahora» (PR #1380);
-  - la salida de la Ruptura ya no se dibuja a la derecha (PR siguiente).
+  - la salida de la Ruptura ya no se dibuja a la derecha (PR #1381);
+  - la entrada posible pasa a la EMA cuando la EMA queda más allá de la línea
+    del Supertrend: `emaPide`, `nivelEnt` y `frenosPlan()` (PR siguiente al
+    #1381). Prueba nueva: `test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla`.
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
 - `docs/GUIA_BOT_ORO.md`: sección 19.

@@ -197,3 +197,34 @@ def test_lo_que_mostraron_las_capturas_del_02_12_no_vuelve():
     # la próxima entrada, a 0,63 USD. Va solo en el tablero «Ahora».
     assert "nuevaEtiqueta(xFin, rupSalida" not in texto
     assert '"salió " + rupMotivo' in texto
+
+
+def test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla():
+    """11:42 del 02-12: decía «Compra posible > 3.645,58 · frenada ahora (precio bajo la EMA)».
+
+    La estrategia entra en la vela que hace dar la vuelta al Supertrend solo si esa misma vela cierra
+    también del otro lado de la EMA. Una vela que cerrara arriba de la EMA (3.646,8) sí compraba: la
+    EMA no frena, sube el nivel. Si la estrategia cambia esa regla, esta prueba avisa que el mapa
+    también tiene que cambiar.
+    """
+    texto = _pine()
+    # La regla de la estrategia: el filtro de la EMA mira el cierre de la vela de la vuelta.
+    assert "okCompra = (not usarTendencia or close > emaTendencia)" in texto
+    assert "okVenta = (not usarTendencia or close < emaTendencia)" in texto
+    assert '"Supertrend" => stGiroArriba' in texto and '"Supertrend" => stGiroAbajo' in texto
+    # El mapa: si la EMA queda más allá de la línea del Supertrend, la entrada posible pasa a la EMA.
+    assert (
+        "emaPide = usarTendencia and not na(emaTendencia) and (ladoPlan == 1 ? emaTendencia > nivelPlan : emaTendencia < nivelPlan)"
+        in texto
+    )
+    assert "nivelEnt = emaPide ? emaTendencia : nivelPlan" in texto
+    # Los demás filtros se miran con un cierre un centavo más allá de esa entrada: la EMA ya no frena.
+    assert "frenos(ladoPlan, nivelEnt + ladoPlan * syminfo.mintick)" in texto
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    assert "frenos(ladoPlan, nivelPlan)" not in mapa and "frenos(ladoPlan, ent)" not in mapa
+    # La entrada posible, la contraria y el tablero usan ese nivel, y dicen cuándo es la EMA.
+    assert "float ent = nivelEnt" in mapa and "nuevaEtiqueta(xFin, nivelEnt" in mapa
+    assert "numero(nivelEnt, 2) + (emaPide ? " in mapa
+    assert (
+        "nivelPlan - (minimoReciente" not in mapa
+    )  # el stop de swing se mide desde la entrada posible
