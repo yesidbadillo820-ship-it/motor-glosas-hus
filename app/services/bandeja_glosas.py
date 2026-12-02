@@ -1580,6 +1580,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         normas = []
     # 26-11-2026 (P-160) y 27-11-2026: el correo listo, y por dónde se contesta.
     correo = correo_de_la_glosa(g, db)
+    from app.services.vencimiento_dinamico import vence_para_mostrar
+
+    vence, vence_cartera = vence_para_mostrar(g)
     return {
         "id": g.id,
         "caso": {
@@ -1601,7 +1604,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fuente_fecha_glosa": fuente_fecha,
             "fecha_recepcion": _iso(g.fecha_recepcion),
             "fecha_radicacion_factura": _iso(g.fecha_radicacion_factura),
-            "fecha_vencimiento": _iso(g.fecha_vencimiento),
+            # 02-12-2026: «vence» sale de la misma cuenta que los días (antes, el
+            # VENCE del libro: «vence 30/11» junto a «2 días»). El del libro va aparte.
+            "fecha_vencimiento": vence,
+            "vence_cartera": vence_cartera,
             "dias": _dias(g),
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).

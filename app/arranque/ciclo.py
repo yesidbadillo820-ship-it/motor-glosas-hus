@@ -1846,6 +1846,16 @@ async def lifespan(app: FastAPI):
     except Exception as _e:
         logger.warning(f"No se pudo encender el vigía del bucle: {_e}")
 
+    # 02-12-2026 (F8 del plan único) — cuántas veces se usa cada ruta: el cronómetro
+    # de las peticiones las suma en memoria y este hilo las escribe cada 5 minutos en
+    # `uso_rutas`. Ver app/services/uso_rutas.py.
+    try:
+        from app.services import uso_rutas
+
+        uso_rutas.arrancar()
+    except Exception as _e:
+        logger.warning(f"No se pudo encender el contador de uso de las rutas: {_e}")
+
     yield
 
     try:
@@ -1854,6 +1864,14 @@ async def lifespan(app: FastAPI):
         _vigia.detener()
     except Exception:
         pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
+
+    # F8: lo contado desde la última escritura se guarda antes de cerrar.
+    try:
+        from app.services import uso_rutas as _uso_rutas
+
+        _uso_rutas.detener()
+    except Exception as _e:
+        logger.warning(f"No se pudo guardar el uso de las rutas al cerrar: {_e}")
 
     # Shutdown: detener schedulers limpiamente
     try:

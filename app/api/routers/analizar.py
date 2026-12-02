@@ -44,6 +44,7 @@ from app.services.glosa_service import (
     IANoDisponibleError,
     codigos_de_glosa,
     paciente_a_guardar,
+    paciente_de_la_ficha,
     texto_con_error_de_proveedor,
 )
 from app.services.pdf_service import (
@@ -2389,6 +2390,11 @@ async def _persistir_y_responder(
         # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
         # nombre que traía la glosa (glosa_service.paciente_a_guardar).
         existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
+        # 02-12-2026: la cabecera dice el paciente de la ficha cuando los soportes no
+        # lo nombran (antes decía «no identificado» con el nombre en la ficha).
+        resultado.paciente_de_la_ficha = paciente_de_la_ficha(
+            resultado.paciente, existente, current_user
+        )
         # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
         # fila no tenía ninguna: no pisa la suya.
         if data and getattr(data, "fecha_recepcion", None):

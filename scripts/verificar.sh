@@ -2,13 +2,16 @@
 # El Quality Gate local del Motor de Glosas HUS.
 #
 # Un solo comando que deja el entorno listo y corre TODO lo que hay que correr
-# antes de dar un cambio por bueno: formato, errores, las 13.800 pruebas y el
-# juego dorado con los papeles reales. Termina diciendo VERDE o ROJO.
+# antes de dar un cambio por bueno: formato, errores, las más de 36.000 pruebas
+# y el juego dorado con los papeles reales. Termina diciendo VERDE o ROJO.
 #
 # Por qué existe (21-09-2026, Fase 0). El CI de GitHub lleva una semana caído y
-# los minutos de la cuenta se agotaron. Pero además, el local es MÁS RÁPIDO: la
-# batería entera corre en menos de cuatro minutos repartida entre los núcleos.
-# El CI nunca fue el gate real — este sí.
+# los minutos de la cuenta se agotaron. El CI nunca fue el gate real — este sí.
+#
+# Cuánto tarda (F9, medido el 02-12-2026). La batería se reparte entre los
+# núcleos (-n auto): con 4 núcleos, unos 16 minutos. Con más trabajadores que
+# núcleos no baja: el procesador ya va lleno, y cada trabajador usa cerca de
+# 1,6 GB de memoria (con 8 en un equipo de 16 GB se acabó la memoria).
 #
 #   bash scripts/verificar.sh            todo
 #   bash scripts/verificar.sh --rapido   sin la batería completa (~15 s)

@@ -297,12 +297,13 @@ tools\VERIFICAR.cmd          (Windows, doble clic, sesión normal)
 bash scripts/verificar.sh    (contenedor o Linux)
 ```
 
-Corre formato, errores, el juego dorado y las más de 13.800 pruebas, y termina
+Corre formato, errores, el juego dorado y las más de 36.000 pruebas, y termina
 diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
 
-**No se espera al CI de GitHub.** Está caído y sin minutos, pero además el local
-es más rápido: la batería entera corre en menos de cuatro minutos repartida
-entre los núcleos. El semáforo de GitHub nunca fue el gate real.
+**No se espera al CI de GitHub.** Está caído y sin minutos. La batería se reparte
+entre los núcleos: con 4 núcleos tarda unos 16 minutos (medido el 02-12-2026,
+F9). Cada núcleo que corre pruebas usa cerca de 1,6 GB de memoria, así que no
+caben más trabajadores que núcleos. El semáforo de GitHub nunca fue el gate real.
 
 ### Cada caso real se graba. Una vez. Para siempre.
 

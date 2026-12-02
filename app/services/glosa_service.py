@@ -3953,6 +3953,28 @@ def paciente_a_guardar(del_analisis, de_la_glosa):
     return del_analisis
 
 
+def paciente_de_la_ficha(del_analisis, glosa, usuario) -> Optional[str]:
+    """El paciente de la glosa guardada, para la cabecera de Analizar, cuando los
+    soportes no lo nombran.
+
+    02-12-2026: la cabecera decía «Paciente: no identificado en los soportes» aunque la
+    ficha de la glosa tenía el nombre. Ahora dice los dos datos. None si el análisis sí
+    trajo un nombre, si la glosa no tiene uno de verdad, o si quien analiza no puede ver
+    al paciente de esa glosa (la regla de la Bandeja, E00 y Ley 1581 de 2012). Una cédula
+    dentro del nombre sale tapada, como en la Bandeja.
+    """
+    if not es_paciente_de_relleno(del_analisis):
+        return None
+    nombre = " ".join(str(getattr(glosa, "paciente", "") or "").split())
+    if not nombre or es_paciente_de_relleno(nombre) or usuario is None:
+        return None
+    from app.services.bandeja_glosas import ocultar_documento, puede_ver_paciente
+
+    if not puede_ver_paciente(usuario, glosa):
+        return None
+    return ocultar_documento(nombre)
+
+
 # Las marcas que el propio motor deja en el texto cuando decide que el
 # dictamen NO está listo para radicar, y el motivo en una línea. La pantalla
 # las usa para no estampar el sello verde encima.

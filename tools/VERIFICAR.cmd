@@ -8,13 +8,14 @@ REM     1. Deja el entorno listo (instala lo que falte, una sola vez).
 REM     2. Formato y errores del codigo (ruff).
 REM     3. El JUEGO DORADO: los papeles REALES que el motor produjo para
 REM        facturas de verdad. Corre SIN llamar a la IA y SIN costo.
-REM     4. La bateria completa (mas de 13.800 pruebas).
+REM     4. La bateria completa (mas de 36.000 pruebas).
 REM  Termina diciendo VERDE o ROJO. Si dice ROJO, no se radica.
 REM
 REM  POR QUE EXISTE (21-09-2026, Fase 0). El CI de GitHub esta caido y los
-REM  minutos de la cuenta se agotaron. Pero ademas el local es MAS RAPIDO:
-REM  la bateria entera corre en menos de cuatro minutos repartida entre los
-REM  nucleos del equipo. El CI nunca fue el gate real - este si.
+REM  minutos de la cuenta se agotaron. El CI nunca fue el gate real - este si.
+REM  CUANTO TARDA (F9, medido el 02-12-2026): la bateria se reparte entre
+REM  los nucleos del equipo. Con 4 nucleos, unos 16 minutos. Cada nucleo
+REM  que corre pruebas usa cerca de 1,6 GB de memoria.
 REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
 REM  USO: doble clic sobre este archivo.

@@ -163,6 +163,37 @@ def fecha_limite_de(glosa: Any) -> Optional[date]:
     return fecha_limite(base)
 
 
+def vence_para_mostrar(glosa: Any) -> tuple[Optional[str], Optional[str]]:
+    """La fecha «vence» de una pantalla y, aparte, el VENCE del libro de Cartera (PN-23).
+
+    La de la pantalla es la del plazo que cuenta el motor, la misma de los días
+    (`fecha_limite_de`): así «vence» y «quedan N días» no se contradicen. Solo sin
+    fecha de recepción ni de radicación queda la de Cartera, que en ese caso es con
+    la que se cuentan los días. El VENCE de Cartera se devuelve aparte, como dato.
+
+    02-12-2026: la ficha de la Bandeja decía «vence 30/11/2026», el VENCE del libro,
+    junto a «2 días», la cuenta del motor, que daba el 2-12 (la HUS0000577180,
+    recibida el 10-11, con los festivos del 2 y el 16 de noviembre). Vencimientos ya
+    mostraba la del motor desde el 10-11; ahora las dos pantallas salen de aquí.
+    """
+    cartera = getattr(glosa, "fecha_vencimiento", None)
+    try:
+        limite = fecha_limite_de(glosa)
+    except Exception:  # noqa: BLE001 — sin cálculo vivo, queda el guardado
+        limite = None
+    if limite is not None:
+        vence = limite.isoformat()
+    else:
+        vence = cartera.isoformat() if cartera else None
+    if not cartera:
+        de_cartera = None
+    elif hasattr(cartera, "date"):
+        de_cartera = cartera.date().isoformat()
+    else:
+        de_cartera = cartera.isoformat()
+    return vence, de_cartera
+
+
 def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     """El plazo vivo de una glosa: recepción de la glosa contra hoy.
 

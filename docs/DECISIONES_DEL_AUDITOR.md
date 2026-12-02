@@ -14573,6 +14573,52 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* Yesid enciende la bandera cuando quiera empezar la semana, y al
   cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
+  la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+- **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
+  la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
+  guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía
+  `docs/AGING_POR_PAGADOR.md`) ya saca la plata de cada pagador por tramo (0-30, 31-60,
+  61-90, más de 90) y por etapa:
+  - sin contestar;
+  - contestada, esperando a la entidad;
+  - con decisión de la entidad o cerrada.
+
+  Los días hasta el pago salen «sin fecha». Faltan dos respuestas:
+  1. ¿Qué cuenta como pendiente de pago? *Lo propone Claude:* todo lo que no está en «con
+     decisión de la entidad o cerrada», más lo LEVANTADO, que la entidad todavía tiene que
+     pagar.
+  2. ¿De dónde sale la fecha de pago? Puede ser el Excel de los correos de pagos de la
+     Suite Cartera (botón 📧), el DGH o el libro de Cartera.
+
+  *Mientras tanto:* el informe sale con las tres etapas y el «sin fecha», sin estimar.
+  *(02-12-2026 · lo propuso Claude · decide Yesid)*
+- **P-297 · Datos cifrados (F7): al cifrar el nombre del paciente, cómo se sigue buscando
+  por él.** No es para ahora (PU-09: F7 no se ejecuta hasta que acompañe Sistemas), pero
+  se decide antes de abrir su rama. El cifrado del motor da un resultado distinto cada
+  vez, y hoy hay 8 consultas que buscan o comparan por el nombre: la búsqueda de la
+  Bandeja, los filtros y «las otras glosas del mismo paciente». La lista está en
+  `docs/DATOS_CIFRADOS_F7.md`, sección 3.
+
+  *Lo propone Claude:* guardar al lado una «huella» del nombre, que sale igual para el
+  mismo nombre y no deja leerlo. Con ella siguen la búsqueda por el nombre completo y «las
+  otras glosas del mismo paciente». Se pierde la búsqueda por un pedazo del nombre: para
+  eso quedan la factura y la entidad.
+
+  *Mientras tanto:* nada se toca. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+- **P-298 · El «Fundamento normativo» del escrito fijo de cobertura (CO) es el mismo para
+  todos los casos.** El escrito fijo de CO0701/CO0601 (`app/services/cobertura_pbs.py`,
+  `NORMAS`) cita siempre las mismas cinco normas de la Res. 2765 de 2025. Un caso que
+  solo trae medicamentos cita también los arts. 53 y 40 (dispositivos), y uno que solo
+  trae dispositivos cita los arts. 33 y 50 y el Anexo 1 (medicamentos). Se anotó el 02-12
+  como hallazgo, sin arreglar: es texto legal que va a la entidad.
+
+  *Lo propone Claude:* que cite siempre el art. 113 (vigencia) y el art. 14, y además solo
+  los del caso: con medicamentos, los arts. 33 y 50 y el Anexo 1; con dispositivos, el
+  art. 53 y el parágrafo del art. 40.
+
+  *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
