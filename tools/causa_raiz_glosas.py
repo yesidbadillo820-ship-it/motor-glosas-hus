@@ -22,8 +22,9 @@ CÓMO SE CUENTA.
   si no da, se dice y no se guarda nada.
 - Aparte, lo que pide el plan de las devoluciones: la plata de la causal DE (repartida
   por los ítems) frente a la de la hoja DEVOLUCIONES.
-- El área sale de `app/data/area_por_causal.json`. Es una propuesta de Claude hasta
-  que Yesid la confirme (P-294), y el informe lo dice.
+- El área sale de `app/data/area_por_causal.json`, que confirmó Yesid el 02-12-2026
+  («sí a las áreas», PU-34). Si la tabla vuelve a «confirmada»: false (una propuesta
+  nueva), el informe lo dice en cada corrida.
 
 Solo lee: abre la base en modo de solo lectura, como la línea base. No lleva nombres,
 cédulas ni facturas.
@@ -314,7 +315,8 @@ def en_pantalla(info: dict, desde: date, hasta: date) -> str:
     ]
     if not info["areas_confirmadas"]:
         renglones.append(
-            "Las áreas son una propuesta de Claude: falta que Yesid las confirme (P-294)."
+            "Las áreas de la tabla son una propuesta: falta que Yesid las confirme "
+            "(app/data/area_por_causal.json)."
         )
     mes_actual = None
     for f in info["filas"]:

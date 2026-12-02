@@ -73,7 +73,7 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     La plata se reparte por los ítems. Contra la línea base, cuenta lo cargado hasta el
     corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
   - Falta correrlo en el PC con la línea base: tiene que cuadrar con 7.600 glosas y
-    $19.681.236.105,59. Las áreas son una propuesta de Claude hasta P-294.
+    $19.681.236.105,59. Las áreas las confirmó Yesid: «sí a las áreas» (PU-34).
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
 - [ ] F8 · mapa de uso de las rutas

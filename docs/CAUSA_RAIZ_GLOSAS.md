@@ -79,12 +79,12 @@ en dos filas «aparte», después del TOTAL: no entran en la suma de los meses.
 ## El área
 
 Sale de `app/data/area_por_causal.json`: un área por familia de causa (las dos letras del
-código) y, si hace falta, una por código, que manda sobre la de su familia. **Es una
-propuesta de Claude**, y el informe lo dice en cada corrida hasta que Yesid la confirme
-(P-294). Para confirmarla o corregirla, se cambia el área en esa tabla y «confirmada» pasa
-a `true`.
+código) y, si hace falta, una por código, que manda sobre la de su familia. **La confirmó
+Yesid el 02-12-2026: «sí a las áreas» (PU-34).** Si una causa debe ir a otra área, se le
+pone su línea en «por_codigo». Si algún día la tabla vuelve a ser una propuesta
+(«confirmada»: false), el informe lo dice en cada corrida.
 
-| Familia | Área propuesta |
+| Familia | Área |
 |---|---|
 | FA | Facturación |
 | TA | Facturación y Contratación (tarifas pactadas) |
@@ -113,7 +113,7 @@ Lo que no tiene familia conocida sale «Sin área: por definir».
 - con la línea base, se cuenta lo cargado después del corte, o no se dice que no cuadra;
 - se guarda algo cuando no cuadra;
 - faltan las devoluciones o su hallazgo;
-- el área deja de decir que es una propuesta;
+- el área no sale de la tabla confirmada, o una tabla sin confirmar no lo dice;
 - la base cambia o sale un dato personal en los archivos.
 
 Una de las pruebas lee el CSV congelado de verdad (`data/linea_base/`): sus 7.600 glosas,

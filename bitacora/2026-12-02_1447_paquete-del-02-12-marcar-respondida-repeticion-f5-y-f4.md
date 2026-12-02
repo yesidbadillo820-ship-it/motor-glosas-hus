@@ -50,17 +50,21 @@ que cada mes sume su total. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
 - **Las devoluciones,** como pide el plan: la plata de la causal DE (repartida por los
   ítems) frente a la de la hoja DEVOLUCIONES. En la línea base, ninguna glosa trae DE como
   código propio ni viene de esa hoja; lo que digan los ítems se verá en el PC.
-- **El área es una propuesta de Claude** (P-294), y el informe lo dice en cada corrida.
+- **El área de cada familia de causa** la propuso Claude (P-294), y Yesid la confirmó:
+  «sí a las áreas, sigue con F6» (PU-34). La tabla quedó «confirmada».
 - Un código escrito con espacio («TA08 01») salía «SIN CODIGO». La prueba lo atrapó antes
   de entregar, y ya se lee igual que en los bots de OBJECIONES.
 
 **Probado:**
-- Pruebas nuevas: 9 de la repetición, 14 de F5 y 18 de F4. Una de F4 lee el CSV congelado
+- Pruebas nuevas: 9 de la repetición, 14 de F5 y 19 de F4. Una de F4 lee el CSV congelado
   de verdad: sus 7.600 glosas, su total, su rango y la hora del corte.
 - Se dañó F4 a propósito de 11 maneras (sin reparto, sin corte, el corte en la hora que
   no es, contando ocultas, sin «Las demás», sin el hallazgo de DE…), y cada daño hizo
   fallar alguna prueba.
-- La batería completa sobre el paquete: se anota al final de esta nota.
+- La batería completa (`scripts/verificar.sh`), VERDE dos veces:
+  - sobre `aa25ce041`, antes de la confirmación de las áreas: 36.240 pruebas pasan, 59
+    se saltan, el juego dorado da 347 de 347, en 16 minutos;
+  - sobre el paquete final, con PU-34: se anota en el PR.
 
 #### PENDIENTE
 - **Yesid:** fusionar y desplegar el paquete
@@ -72,7 +76,6 @@ que cada mes sume su total. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
   Tiene que decir «Cuadra con la línea base congelada: 7600 glosas, $19.681.236.106».
   Si no cuadra, el programa dice cuánto falta y por qué puede ser. F4 no se marca en
   `PROYECTO.md` hasta verlo cuadrar.
-- **Yesid:** P-294, el área de cada familia de causa.
 - **Después del despliegue:**
   - «Marcar factura como RESPONDIDA» de la HUS0000577354 tiene que abrirse sin el
     candado;
@@ -91,6 +94,16 @@ que cada mes sume su total. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
 #### LO QUE SIGUE
 - **F6 · quality gate encendido, con red.** Va una semana solo en el PC con la bandera,
   midiendo el costo (PU-10). Primero se prepara el encendido y la medición.
+  - Lo primero que hay que arreglar (lo vio Claude el 02-12, leyendo el código): el plan
+    pide que, «si el refinamiento falla, sale NO LISTO con el motivo». Hoy, cuando el
+    quality gate agota sus tres intentos (ESCALAR_HUMANO), el «mejor intento» sale como
+    un escrito normal. El estado queda en `_qg_estado_actual`
+    (`app/services/glosa_service.py`), pero nadie lo lee. En varios códigos solo sale
+    una nota de revisión (`multi_codigo.py`). Va como dato en los bloqueos del veredicto,
+    no como una red más.
+  - La bandera se enciende como la de F1: una línea al final del `.env`, sin leer el
+    resto. Antes de dar la reversa hay que comprobar cómo lee el motor un renglón
+    repetido.
 - **F7 · datos cifrados.** Se prepara y se documenta, sin ejecutar, hasta que acompañe
   Sistemas (PU-09).
 - Después siguen F8 (el mapa de uso de las rutas), F9 (el gate rápido) y F10 (el aging
@@ -116,8 +129,8 @@ que cada mes sume su total. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
   - prueba: `tests/test_services/test_limites_por_funcion.py` (14).
 - **F4:**
   - `tools/causa_raiz_glosas.py` y `tools/CAUSA_RAIZ_GLOSAS.cmd` (CRLF);
-  - `app/data/area_por_causal.json`: la propuesta de áreas, con «confirmada»: false;
+  - `app/data/area_por_causal.json`: el área de cada familia, «confirmada» (PU-34);
   - guía: `docs/CAUSA_RAIZ_GLOSAS.md`;
-  - P-294 en `docs/DECISIONES_DEL_AUDITOR.md`, sección 7;
-  - prueba: `tests/test_tools/test_causa_raiz_glosas.py` (18).
+  - P-294 (sección 7, resuelta) y PU-34 en `docs/DECISIONES_DEL_AUDITOR.md`;
+  - prueba: `tests/test_tools/test_causa_raiz_glosas.py` (19).
 - `PROYECTO.md`: F5 y F4 con lo que falta para marcarlos.

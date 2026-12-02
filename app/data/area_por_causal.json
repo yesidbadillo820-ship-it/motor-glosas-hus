@@ -1,6 +1,6 @@
 {
-  "que_es": "El área del HUS que debe corregir cada causa de glosa (F4 del plan único). PROPUESTA DE CLAUDE, por confirmar con Yesid (P-294): mientras no la confirme, el informe la rotula «propuesta». Se toma por la familia del código (las dos letras) y, si un código tiene su propia línea en «por_codigo», manda esa.",
-  "confirmada": false,
+  "que_es": "El área del HUS que debe corregir cada causa de glosa (F4 del plan único). La confirmó Yesid el 02-12-2026: «sí a las áreas» (PU-34). Se toma por la familia del código (las dos letras) y, si un código tiene su propia línea en «por_codigo», manda esa. Si «confirmada» pasa a false (una propuesta nueva), el informe dice que las áreas son una propuesta.",
+  "confirmada": true,
   "por_familia": {
     "FA": "Facturación",
     "TA": "Facturación y Contratación (tarifas pactadas)",

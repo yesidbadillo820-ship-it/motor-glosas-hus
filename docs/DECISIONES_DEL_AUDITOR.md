@@ -10014,6 +10014,22 @@ mensaje de Yesid del 01-12-2026.
     `motor-glosas`, y las preguntas nuevas a Yesid antes de decidirlas (PU-14).
   - El primer paquete es la rama `opencode/paquete-del-02-12`.
 
+- **PU-34 · El área que corrige cada causa de glosa (F4): la de la propuesta.** «sí a las
+  áreas, sigue con F6» *(02-12-2026 · Yesid, al leer la propuesta de P-294)*. Cada familia
+  de causa va a esta área:
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  `app/data/area_por_causal.json` queda con «confirmada»: true, y el informe de causa raíz
+  ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
+  línea en «por_codigo», que manda sobre la de su familia.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -14517,6 +14533,7 @@ Claude; nada está aprobado.
   *Mientras tanto:* el informe sale con estas áreas, y cada corrida dice «Las áreas son
   una propuesta de Claude: falta que Yesid las confirme (P-294)». *(02-12-2026 · lo
   propuso Claude · decide Yesid)*
+  → *Resuelta el 02-12-2026: PU-34. Yesid: «sí a las áreas».*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

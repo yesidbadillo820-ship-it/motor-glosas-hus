@@ -11,7 +11,8 @@ Lo que se cuida:
   · contra el CSV congelado: su rango, solo lo cargado hasta su corte, y cuadra o lo
     dice, y entonces no guarda nada;
   · las devoluciones: la causal DE frente a la hoja DEVOLUCIONES, como pide el plan;
-  · el área sale de la tabla y se rotula «propuesta» mientras Yesid no la confirme;
+  · el área sale de la tabla que confirmó Yesid (PU-34); una tabla sin confirmar se
+    rotula «propuesta»;
   · la base se abre en solo lectura y no sale ningún dato personal.
 
 Las facturas, los nombres y los valores son de juguete, salvo la prueba que lee el CSV
@@ -107,16 +108,18 @@ def base(tmp_path) -> Path:
     return ruta
 
 
-def _informe(ruta: Path, corte=None) -> dict:
+def _leer(ruta: Path, corte=None):
+    """(glosas, ítems) de la base de la prueba, abierta en solo lectura."""
     motor = crg.lb.abrir_en_lectura(f"sqlite:///{ruta.as_posix()}")
     try:
         with Session(motor) as db:
-            glosas, items = crg.leer(
-                db, date.fromisoformat(DESDE), date.fromisoformat(HASTA), corte
-            )
+            return crg.leer(db, date.fromisoformat(DESDE), date.fromisoformat(HASTA), corte)
     finally:
         motor.dispose()
-    return crg.informe(glosas, items, crg.areas())
+
+
+def _informe(ruta: Path, corte=None) -> dict:
+    return crg.informe(*_leer(ruta, corte), crg.areas())
 
 
 def _linea_base(tmp_path: Path, glosas: int, glosado: str) -> Path:
@@ -186,13 +189,22 @@ def test_el_reparto_siempre_suma_la_glosa():
 # ── El área ──────────────────────────────────────────────────────────────
 
 
-def test_el_area_sale_de_la_tabla_y_se_rotula_propuesta(base):
+def test_el_area_sale_de_la_tabla_que_confirmo_yesid(base):
+    """PU-34, 02-12-2026: «sí a las áreas». El informe ya no dice que es una propuesta."""
     info = _informe(base)
     co = next(f for f in info["filas"] if f.causa == "CO0701")
     assert co.area == "Contratación (plan de beneficios y contrato)"
+    assert info["areas_confirmadas"] is True
+    texto = crg.en_pantalla(info, date(2026, 1, 1), date(2026, 11, 30))
+    assert "propuesta" not in texto
+
+
+def test_una_tabla_sin_confirmar_se_rotula_propuesta(base):
+    tabla = {**crg.areas(), "confirmada": False}
+    info = crg.informe(*_leer(base), tabla)
     assert info["areas_confirmadas"] is False
     texto = crg.en_pantalla(info, date(2026, 1, 1), date(2026, 11, 30))
-    assert "propuesta de Claude" in texto and "P-294" in texto
+    assert "Las áreas de la tabla son una propuesta" in texto
 
 
 def test_un_codigo_con_su_propia_area_manda_sobre_la_familia():
@@ -201,7 +213,7 @@ def test_un_codigo_con_su_propia_area_manda_sobre_la_familia():
     assert crg.area_de("CO0601", tabla) == "Contratación"
 
 
-def test_cada_familia_del_motor_tiene_area_propuesta():
+def test_cada_familia_del_motor_tiene_area():
     """Las familias que el motor reconoce en una glosa (y las de la línea base) tienen área."""
     tabla = crg.areas()
     for familia in ("FA", "TA", "SO", "AU", "CO", "CL", "SA", "DE"):
