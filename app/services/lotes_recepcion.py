@@ -238,6 +238,9 @@ def estado_ia_de_importaciones(db, regs) -> dict[int, dict[str, Any]]:
       lote_en_curso         si ahora mismo corre un lote de esa importación.
       motivo_sin_glosas     si el Excel no trajo glosas, el primer error que
                             dejó la lectura (para que la pantalla diga por qué).
+      conceptos_del_dgh     si el Excel no trajo glosas pero sí conceptos del
+                            DGH de glosas que ya estaban (02-12-2026), cuántos
+                            entraron y de qué facturas; si no, None.
     """
     ids_por_rec = {r.id: ids_de_la_importacion(r) for r in regs}
     todas: set[int] = set()
@@ -265,6 +268,10 @@ def estado_ia_de_importaciones(db, regs) -> dict[int, dict[str, Any]]:
             elif est in ESTADOS_QUE_SE_RETOMAN and ocupadas.get(gid, r.id) == r.id:
                 retomar += 1
         lote = en_curso(r.id)
+        # Sin glosas, el resumen dice por qué, o qué conceptos del DGH trajo. Se
+        # lee una sola vez, y solo para las importaciones que no trajeron glosas.
+        sin_glosas = not ids and r.estado in (SIN_GLOSAS, "LISTO") and lote is None
+        leido = _leer_resumen(r.id) if sin_glosas else {}
         out[r.id] = {
             "dictamenes_listos": listos,
             "dictamenes_pendientes": max(0, len(ids) - listos),
@@ -276,13 +283,47 @@ def estado_ia_de_importaciones(db, regs) -> dict[int, dict[str, Any]]:
             "lote_en_curso": lote is not None,
             "lote_glosas": lote["glosas"] if lote else None,
             "lote_desde": lote["desde"] if lote else None,
-            "motivo_sin_glosas": (
-                motivo_sin_glosas(r.id)
-                if not ids and r.estado in (SIN_GLOSAS, "LISTO") and lote is None
-                else None
-            ),
+            "motivo_sin_glosas": _motivo_del_resumen(leido) if sin_glosas else None,
+            "conceptos_del_dgh": conceptos_del_dgh(leido) if sin_glosas else None,
         }
     return out
+
+
+def conceptos_del_dgh(resumen: dict) -> Optional[dict[str, Any]]:
+    """Los conceptos del DGH que trajo una importación sin glosas (02-12-2026).
+
+    La exportación del DGH de una sola factura (hoja «CRRPRECEPCIONOBJECION»)
+    trae los conceptos de una glosa que ya está en el motor, y ninguna glosa
+    nueva. La lista la pintaba «✗ sin glosas: revise el archivo… vuelva a
+    subirlo», y subirlo otra vez repetía los conceptos (HUS0000577354, FAMISANAR).
+    None si el resumen no trae conceptos.
+    """
+    if not isinstance(resumen, dict):
+        return None
+
+    def _entero(clave: str) -> int:
+        try:
+            return max(0, int(resumen.get(clave) or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    huerfanos = resumen.get("conceptos_huerfanos")
+    sin_glosa = _entero("conceptos_huerfanos_total") or (
+        len(huerfanos) if isinstance(huerfanos, list) else 0
+    )
+    nuevos = _entero("conceptos_creados")
+    ya_estaban = _entero("conceptos_actualizados")
+    if not (nuevos or ya_estaban or sin_glosa):
+        return None
+    facturas = resumen.get("conceptos_facturas")
+    facturas = [str(f) for f in facturas][:20] if isinstance(facturas, list) else []
+    return {
+        "nuevos": nuevos,
+        "ya_estaban": ya_estaban,
+        "sin_glosa": sin_glosa,
+        "facturas": facturas,
+        "facturas_total": _entero("conceptos_facturas_total") or len(facturas),
+    }
 
 
 def motivo_sin_glosas(rec_id: int) -> Optional[str]:
@@ -291,7 +332,13 @@ def motivo_sin_glosas(rec_id: int) -> Optional[str]:
     Sólo se lee para las importaciones que no trajeron ninguna glosa, así que
     son pocos archivos chicos aunque la página pida el historial cada minuto.
     """
-    resumen = _leer_resumen(rec_id)
+    return _motivo_del_resumen(_leer_resumen(rec_id))
+
+
+def _motivo_del_resumen(resumen: dict) -> Optional[str]:
+    """El primer error (o aviso) de un resumen ya leído."""
+    if not isinstance(resumen, dict):
+        return None
     for clave in ("errores", "advertencias"):
         lista = resumen.get(clave)
         if isinstance(lista, list) and lista:

@@ -9982,6 +9982,23 @@ mensaje de Yesid del 01-12-2026.
     - dejan sin verificar los hallazgos de un soporte que no se leyó;
     - en tarifas y cobertura, el escrito tiene que citar al menos una norma, una
       sentencia o una cláusula.
+  - *El antes y el después, medido el 02-12-2026* (F2 fusionado en el #1385 y
+    desplegado; Yesid corrió las dos herramientas en el PC y pegó su salida en el chat):
+    - **La repetición de las 10 últimas glosas grabadas**
+      (`REPETIR_GLOSAS_GRABADAS.cmd --ultimas 10`, código a2f683de0):
+      - el sello, con la misma regla sobre los dos escritos: verificado con soporte,
+        9 → 9; no verificado, 1 → 1; refutado, 0 → 0;
+      - la no verificada es la #3903, el escrito con código N/A de la HUS0000576726: «El
+        escrito no dice en qué documento y en qué página está la prueba»;
+      - el costo: cero llamadas de más a la IA;
+      - peores, 0. Las 7 que salen «cambió» tienen el mismo escrito; solo les falta el
+        aviso «no se leyeron los folios de los soportes», que pone la pantalla de
+        «Analizar glosa» (`app/api/routers/analizar.py`) y que la repetición no corre.
+        Lo vio Claude; el arreglo de la repetición va con F5.
+    - **Las glosas sin ningún ítem** (`GLOSAS_SIN_ITEMS.cmd`): 1.036 (la línea base contó
+      1.035). Las 1.036 entraron por «Analizar» o por un Excel sin las columnas de la
+      recepción (TEXTO_SUELTO), y todas tienen escrito. Las que más: Dispensario, 638;
+      FAMISANAR, 212.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
