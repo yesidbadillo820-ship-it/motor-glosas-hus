@@ -45,12 +45,23 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
     y el 11/12, del reloj. P-293 quedó contestada: la recepción es el 19/11 y manda el
     DGH. El 9/12 del libro es el mismo plazo contado desde el 17/11, y queda como margen.
-- [ ] F3 · ficha del pagador (`opencode/ficha-del-pagador`), en su PR en borrador.
+- [ ] F3 · ficha del pagador (`opencode/ficha-del-pagador`).
   - La tarjeta «Lo que exige la entidad» en la ficha de la glosa: formato, soportes,
     canal, plazo y cláusula, cada dato con el archivo de donde salió. Guía:
     `docs/FICHA_DEL_PAGADOR.md`.
-  - Falta verla en el PC con una glosa real; con eso se marca.
-- [ ] F2 · evidencia por ítem
+  - Se fusionó el 02-12 (#1384), y Yesid lo desplegó: «ya desplegué y abre» (PU-32).
+  - Falta el pantallazo de la tarjeta con una glosa real; con eso se marca.
+- [ ] F2 · evidencia por ítem (`opencode/evidencia-por-item`). Se fusionó el 02-12
+  (#1385) y Yesid lo desplegó. Falta ver la chapa del sello en la ficha de una glosa
+  analizada después del despliegue; con eso se marca.
+  - El sello de cada ítem: verificado con soporte, no verificado o refutado, sin IA, con
+    la huella del escrito; la chapa en la ficha de la Bandeja; la repetición de glosas
+    grabadas lo cuenta; y la herramienta de solo lectura de las glosas sin ítems.
+    Las seis respuestas de Yesid: PU-32. Guía: `docs/EVIDENCIA_POR_ITEM.md`.
+  - El antes y el después, con las 10 últimas glosas grabadas: verificado con soporte,
+    9 → 9; no verificado, 1 → 1 (el escrito N/A de la HUS0000576726); refutado, 0;
+    peores, 0; cero llamadas de más a la IA. Glosas sin ningún ítem: 1.036, todas
+    entradas por «Analizar» (PU-32).
 - [ ] F5 · límites por función
 - [ ] F4 · causa raíz de las glosas
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
