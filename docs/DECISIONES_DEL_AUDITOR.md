@@ -9462,8 +9462,12 @@ mensaje de Yesid del 01-12-2026.
   - *Lo propuso Claude:*
     - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
       deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
-    - no se congela hasta que Yesid conteste P-284 a P-287: congelada, no se vuelve a
-      correr, y una cifra mal contada se quedaría sin su «antes».
+    - no se congela hasta que Yesid conteste las cuatro preguntas que salieron al comparar
+      el plan con el motor de hoy (hoy PU-23 a PU-26): congelada, no se vuelve a correr, y
+      una cifra mal contada se quedaría sin su «antes». Las contestó el mismo 01-12, así
+      que la congelación ya no espera ninguna pregunta. Mientras esperaban se llamaron
+      P-284 a P-287; P-284 y P-285 son hoy pendientes del plan de normativa y no frenan F0
+      (nota de numeración en PU-23).
   - Las siete cifras son las del plan (PU-12); las cinco consultas, las de la Parte V
     (PU-17); los tres cuadres, los de PU-20.
   - *Ya no se hace (01-12-2026):* contar con las cuentas del informe de «Gestión» (lo
@@ -9526,9 +9530,11 @@ mensaje de Yesid del 01-12-2026.
   → *El mismo día Yesid corrigió «A a D más la de casos»: son cinco consultas, A, B, C, D
   y E; no hay consulta de casos (PU-19). Las consultas, literales, están en PU-17.*
   - *Nota de numeración:* mientras esperaban, las cinco preguntas y esta se llamaron de
-    P-277 a P-282. Ese mismo día otro chat tomó P-277 y P-278 para el plan de normativa
-    (MG-36): esos dos números son de allá. La bitácora del plan único
-    (`bitacora/2026-12-01_1459_…`) todavía los nombra con los números viejos.
+    P-277 a P-282. Ese mismo día el chat del plan de normativa (MG-36) anotó también
+    P-277 y P-278, y al ver el choque pasó sus dos pendientes a P-284 y P-285. Por eso hoy
+    ninguna entrada se llama P-277 a P-282. La bitácora del plan único
+    (`bitacora/2026-12-01_1459_…`) nombra estas seis con los números viejos. El segundo
+    choque, el de P-284 y P-285, está en la nota de PU-23.
 - **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
   siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
   al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
@@ -9663,6 +9669,13 @@ mensaje de Yesid del 01-12-2026.
   - *Cómo quedó:* las dos funciones existen hoy. `tools/linea_base_glosas.py` escribe
     `informe_gestion.cuentan()` en SQL de SQLite y la pone en cada consulta. En la E, la
     condición va sobre la glosa de cada corrida.
+  - *Nota de numeración:* PU-23 a PU-26 se llamaron P-284 a P-287 mientras esperaban, en
+    la rama del #1368 (commit a566170b, 01-12, 4:17 p. m.). En otra rama, cinco minutos
+    antes, el chat del plan de normativa había pasado sus dos pendientes a P-284 y P-285
+    (commit cbe3537a), y ninguno de los dos chats lo podía ver. Las dos ramas se
+    fusionaron esa tarde. P-284 y P-285 son de allá (sección 7): aquí, «antes P-284» y
+    «antes P-285» son solo el nombre viejo. La bitácora
+    `bitacora/2026-12-01_1613_…` nombra las cuatro con los números viejos.
 - **PU-24 · La hora se cuenta como Gestión (antes P-285).** «Aquí el plan estaba mal, y
   su observación es la correcta. La regla del motor (informe_gestion._dia_de_llegada) es:
   la fecha de recepción es un día de calendario y se lee tal cual; el momento de carga se
@@ -9672,6 +9685,19 @@ mensaje de Yesid del 01-12-2026.
   hours') END`, y «para «hoy» se usa date('now','-5 hours'), no date('now')». «Si
   aparece alguna [glosa que cambie de día], dígame cuántas: sería un dato de recepción
   cargado a mano con hora y no con fecha.» *(01-12-2026 · Yesid)*
+  - *Cuántas (02-12-2026):* «De 7.600 glosas de la línea base (01-01-2026 a 02-12-2026),
+    41 traen hora en fecha_recepcion (0,54 %): 32 a la 01:00:00, 7 a las 12:00:00, 1 a las
+    14:00:00 y 1 a las 05:00:00. Son horas de relleno, no momentos de recepción; se leen
+    por el día del calendario, como el informe de Gestión, y a ninguna se le restan 5
+    horas.» La comprobación se hizo sobre la base del PC abierta en modo lectura. La regla
+    del día no cambia. *(02-12-2026 · Yesid)*
+  - *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después
+    de la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí,
+    serían las 00:01:00 y no la 01:00:00. La frase de arriba va tal cual la dio Yesid.
+    → *Yesid, el mismo día:* «El aviso del T00:01:00 se queda como nota, pero no explica
+    las 32: ese comentario es de cuando el motor arma una glosa desde el DGH, y la fecha de
+    recepción se copia del Excel tal cual (recepcion_service._a_fecha). No hay nada que
+    corregir por eso.»
 - **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
   el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
   SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`
@@ -11676,6 +11702,36 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
   `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
   de la Fase 2 · decide Jurídica)*
+- **P-289 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
+  respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
+  (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
+  del motor. En la consulta C, solo 209 tienen `dictamen_generado_en` y fecha de
+  vencimiento: 181 en plazo y 28 tarde.
+  - **La cuenta, con los cinco montones de la C:** a lo sumo 1.244 glosas tienen esa
+    fecha (181 + 28 + las 1.035 sin vencimiento). Por eso al menos 5.117 de las
+    respondidas no la tienen.
+  - **Al menos 4.894 de las 6.133 «vencidas sin dictamen» (la cifra 2) ya están
+    respondidas:** les falta la fecha, no la respuesta. Por eso la cifra 1 da 2,9 %.
+  - **La causa no está comprobada.** El campo ya estaba en el motor el 04-06-2026. Lo
+    escriben Analizar, el texto fijo, «Corregir a mano» y la respuesta automática. Falta
+    ver por qué ruta entraron las respondidas que no lo tienen.
+
+  ¿Las cifras 1 y 2 se quedan como las escribió la Parte V, con la fecha del dictamen, o
+  la respuesta se cuenta con otra fecha?
+
+  *Lo propone Claude:*
+  - el archivo congelado no se toca, y las cifras 1 y 2 se leen con esta nota al lado;
+  - en F1, el reloj de los cinco hitos, se decide qué fecha marca la respuesta;
+  - al comparar (F14) se dice cuánto de la subida de la cifra 1 viene de que las rutas
+    empezaron a anotar la fecha, y no de contestar más rápido.
+
+  *Mientras tanto:* la línea base queda como se congeló. *(02-12-2026 · lo vio Claude en
+  el ensayo y la congelación del PC · la bitácora de la congelación de F0 · decide Yesid)*
+
+  *Antes se llamaba P-288.* El mismo 02-12, el #1370 le dio ese número a lo que encontró
+  el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
+  siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
+  nombran P-288.
 
 ### Mesa de conciliación
 
