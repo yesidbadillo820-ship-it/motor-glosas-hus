@@ -9974,7 +9974,11 @@ aquí y pasa a su frente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
-    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+    el código de la cirugía. El primer cargue de MUNDIAL lo confirmó (lote del
+    26-11, `ERRORES_1.xlsx` del 02-12-2026): DGH aceptó el SOAT en 96
+    renglones, con 38 códigos distintos, y rechazó uno solo, la glucosa 19490
+    de la HUS0000576100. En esa cuenta, la glucosa es la glucometría 903883,
+    que DGH sí aceptó en la HUS0000584292.
   - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
@@ -10005,6 +10009,35 @@ aquí y pasa a su frente.
       esto, y se corre otra vez con ese archivo de errores.
     - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
       Lo prudente es esperar a ver qué contesta DGH con este cargue.
+    - **Lo que contestó DGH (02-12-2026, `ERRORES_1.xlsx`).** Hubo 32
+      rechazos, todos «la cuenta por cobrar no tiene asociado el servicio».
+      DGH no guarda nada si el cargue trae errores, así que se arma otra vez el
+      archivo completo (DGH-01).
+      - En la HUS0000584292, la cuenta sí tiene los códigos reales, aunque el
+        export diga MED. DGH aceptó los 15 que Yesid llenó a mano y 13 de los
+        que Claude tomó de otras facturas, entre ellos la pregabalina
+        20091820-6, el omeprazol 20200408-1 y la morfina 20013906-1.
+      - Rechazó 27 de los de Claude, porque la variante no era la de esa
+        cuenta. Por ejemplo: la dipirona 19993029-4, el diclofenaco 32375-3,
+        las SSN 29523-5 y 29523-4 y las jeringas FMQ0178-1 y FMQ0179. El
+        paracetamol 20099563-3 también, mientras que el 20025495-3 de Yesid sí
+        pasó. En la HUS0000576100 rechazó el FMO00404.
+      - *Lo dedujo Claude:* en una factura «MED», el export no dice qué
+        variante tiene la cuenta. Tampoco lo dice el número de factura más
+        cercano: el 19993029-4 está en la 584155 y fue rechazado. El código sale
+        de DGH, y lo pone o lo manda Yesid. Mientras él no decida otra cosa, el
+        bot no homologa los MED con códigos de otras facturas.
+      - Los otros 4 rechazos eran celdas que había puesto el bot, no Yesid, y
+        se corrigieron con el servicio de esa misma factura que tiene el mismo
+        nombre y el mismo valor en el export:
+        - el OXIGENO iba con FMQ0924, una placa bipolar, y es V03AN01;
+        - los electrodos iban con 2B10250610001100, una bupivacaína, y son
+          FMQ0952;
+        - la glucosa iba con el SOAT 19490, y es la glucometría 903883;
+        - los «OTROS CONCEPTOS» de $5.800 iban con 903895, una creatinina, y
+          son una glucometría 903883.
+
+        Son defectos del bot al completar, y quedan pendientes de arreglar.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
