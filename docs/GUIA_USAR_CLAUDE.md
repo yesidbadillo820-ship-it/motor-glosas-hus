@@ -28,7 +28,7 @@ están en el consejo 8.
 | 5. Pedir archivos de Word, Excel y PowerPoint | Pedirlos con hojas, columnas, fórmulas y formato |
 | 6. No creerle todo | Exigir la fuente de cada dato |
 | 7. Proyectos | Crear uno para el oro; el trabajo del hospital ya viaja en la habilidad |
-| 8. Instrucciones personales y memoria | Pegar el texto propuesto en Ajustes |
+| 8. Instrucciones personales y memoria | Pegar el texto propuesto en Configuración → Tu Claude → Instrucciones |
 
 ## 1. Pedir con cuatro partes
 
@@ -272,21 +272,29 @@ La última línea queda entre corchetes porque todavía no lo ha decidido
 
 ## 8. Instrucciones personales y memoria
 
-**El video.** En Ajustes → General están:
+**El video.** En los ajustes están el nombre, cómo quiere que Claude lo llame,
+la descripción de su trabajo y las «Instrucciones para Claude». En las
+instrucciones se escriben tres cosas, una sola vez: a qué se dedica, cómo quiere
+que le respondan y qué no quiere que Claude haga.
 
-- el nombre;
-- cómo quiere que Claude lo llame;
-- la descripción de su trabajo;
-- las «Instrucciones para Claude».
+**Dónde está en su claude.ai** (captura de Yesid del 02-12-2026: su pantalla no
+tiene «General», como la del video):
 
-Ahí se escriben tres cosas, una sola vez: a qué se dedica, cómo quiere que le
-respondan y qué no quiere que Claude haga.
+| Qué | Dónde |
+|---|---|
+| El nombre, cómo quiere que lo llame y su trabajo | Configuración → Cuenta → Perfil |
+| Las instrucciones para Claude | Configuración → Tu Claude → Instrucciones (lo dice la ayuda de Anthropic) |
+| La memoria | Configuración → Capacidades → Memoria (lo dicen guías de otras páginas: hay que verlo en su pantalla) |
 
-Además, **Ajustes → Memoria** guarda lo que va saliendo en las conversaciones:
+**La memoria** guarda lo que va saliendo en las conversaciones:
 
 - para guardar algo, escriba «recuerde que …»;
 - para borrarlo, escriba «borre de su memoria que …»;
-- en Ajustes → Memoria se ve qué quedó guardado.
+- en la memoria se ve qué quedó guardado, y ahí mismo se borra.
+
+En su perfil, el 02-12, Claude lo llamaba «AUD SINAC SC» y su trabajo decía
+«Ingeniero de software». Si la cuenta es solo suya, cambie el nombre por el suyo
+y el trabajo por la opción que más se le parezca.
 
 **Lo que ya tiene:** «Todo oficio, carta, respuesta, informe o acta que me
 entregues va en Word con el membrete de SINAC (habilidad oficios-sinac). Lo que

@@ -45,8 +45,14 @@ México) enseña a usar Claude en ocho pasos:
 
 #### PENDIENTE
 
-- Que Yesid pegue sus instrucciones personales en claude.ai (Ajustes →
-  General → Instrucciones para Claude) y diga si les cambia algo.
+- Que Yesid pegue sus instrucciones personales en claude.ai, en Configuración →
+  Tu Claude → Instrucciones, y diga si les cambia algo. El 02-12 mandó la
+  captura de su Configuración: no tiene «General» como la del video. La ruta la
+  da la ayuda de Anthropic.
+- Que confirme dónde le aparece la memoria. Guías de otras páginas la ponen en
+  Configuración → Capacidades → Memoria.
+- En su perfil, Claude lo llama «AUD SINAC SC» y el trabajo dice «Ingeniero de
+  software». Si la cuenta es solo suya, conviene cambiarlos.
 - Que cree el proyecto «Oro (personal)» y suba `GUIA_BOT_ORO.md`. En la última
   línea de sus instrucciones escoge si los informes del oro van con o sin
   membrete: es la P-272, que sigue sin decidir.
