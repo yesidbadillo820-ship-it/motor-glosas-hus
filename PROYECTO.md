@@ -4,7 +4,7 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 01-12-2026, la sección «El plan único». La de «Qué falta y
+**Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
 qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
@@ -45,7 +45,11 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
     y el 11/12, del reloj. P-293 quedó contestada: la recepción es el 19/11 y manda el
     DGH. El 9/12 del libro es el mismo plazo contado desde el 17/11, y queda como margen.
-- [ ] F3 · ficha del pagador
+- [ ] F3 · ficha del pagador (`opencode/ficha-del-pagador`), en su PR en borrador.
+  - La tarjeta «Lo que exige la entidad» en la ficha de la glosa: formato, soportes,
+    canal, plazo y cláusula, cada dato con el archivo de donde salió. Guía:
+    `docs/FICHA_DEL_PAGADOR.md`.
+  - Falta verla en el PC con una glosa real; con eso se marca.
 - [ ] F2 · evidencia por ítem
 - [ ] F5 · límites por función
 - [ ] F4 · causa raíz de las glosas

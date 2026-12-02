@@ -530,6 +530,52 @@ def reloj(
         raise HTTPException(404, str(exc)) from exc
 
 
+class RenglonDeLaFichaOut(BaseModel):
+    """Un dato de la ficha del pagador, con el archivo de donde salió."""
+
+    texto: str
+    archivo: str
+    detalle: str = ""
+
+
+class CampoDeLaFichaOut(BaseModel):
+    """Uno de los cinco campos: formato, soportes, canal, plazo o cláusula.
+    Sin renglones, `sin_dato` dice por qué."""
+
+    clave: str
+    titulo: str
+    renglones: list[RenglonDeLaFichaOut] = Field(default_factory=list)
+    sin_dato: Optional[str] = None
+
+
+class FichaDelPagadorOut(BaseModel):
+    """Lo que exige la entidad de la glosa (F3 del plan único). Si ningún
+    registro la conoce, `con_ficha` es False y `sin_ficha` lo dice."""
+
+    entidad: str
+    nit: Optional[str] = None
+    con_ficha: bool
+    sin_ficha: Optional[str] = None
+    campos: list[CampoDeLaFichaOut] = Field(default_factory=list)
+    avisos: list[str] = Field(default_factory=list)
+    revisados: list[str] = Field(default_factory=list)
+
+
+@router.get("/{glosa_id:int}/ficha-del-pagador", response_model=FichaDelPagadorOut)
+def ficha_del_pagador(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lo que exige la entidad de la glosa: formato, soportes, canal, plazo y
+    cláusula, cada dato con el archivo de donde salió (F3 del plan único). Solo
+    lee; nunca muestra usuarios ni claves."""
+    try:
+        return svc.ficha_del_pagador(db, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
 class GiDelDiaOut(BaseModel):
     """El GI con que el mismo usuario ya radicó hoy otra glosa de la misma entidad
     (PN-87). Vacío si no hay."""

@@ -1165,6 +1165,9 @@
           : 'Lo pone el motor al escribir la respuesta en Analizar glosa («Abrir en Analizar»), según lo que se responda.'
       ) +
       '</dl></section>' +
+      // F3 (02-12-2026): lo que exige la entidad, con el archivo de cada dato.
+      '<section class="fx-sec fx-pagador" id="fx-pagador" aria-label="Lo que exige la entidad">' +
+      '<h3>Lo que exige la entidad</h3>' + V2.cargando('Leyendo la ficha de la entidad…') + '</section>' +
       // Los valores
       '<section class="fx-sec"><h3>Los valores</h3><div class="fx-tiles">' +
       '<div class="fx-tile"><span>Facturado</span><b class="v2-plata">' + (v.facturado !== null && v.facturado !== undefined ? V2.cop(v.facturado) : 'Sin dato') + '</b>' +
@@ -1263,6 +1266,7 @@
     pintarCitasQueFaltan(caja, f);
     cargarSoportes(caja, f);
     cargarReloj(caja, f);
+    cargarFichaDelPagador(caja, f);
   }
 
   function buscarPaciente(caja, f) {
@@ -2974,6 +2978,53 @@
       .catch(function (e) {
         sitio.innerHTML = '<section class="fx-sec fx-reloj"><h3>Los cinco plazos de la factura</h3>' +
           '<p class="v2-tenue">No se pudo leer el reloj de la factura: ' + esc((e && e.message) || 'sin respuesta del motor') + '.</p></section>';
+      });
+  }
+
+  // ── La ficha del pagador (F3 del plan único, 02-12-2026) ──
+  // Qué exige la entidad de la glosa: formato, soportes, canal, plazo y
+  // cláusula, y debajo de cada dato el archivo de donde salió. La ruta solo
+  // lee y nunca trae usuarios ni claves. Si el motor no tiene a la entidad en
+  // ningún registro, dice «Sin ficha» y dónde la buscó: ni tarjeta vacía ni error.
+  var TITULO_FICHA_DEL_PAGADOR = '<h3>Lo que exige la entidad</h3>';
+
+  function renglonDeLaFicha(r) {
+    return '<p class="fx-pagador-dato">' + esc(r.texto) +
+      '<small class="v2-tenue fx-pagador-fuente">De ' + esc(r.archivo) + (r.detalle ? ' · ' + esc(r.detalle) : '') + '</small></p>';
+  }
+
+  function pintarFichaDelPagador(d) {
+    if (!d.con_ficha) {
+      return TITULO_FICHA_DEL_PAGADOR +
+        '<div class="v2-estado v2-estado-aviso" role="status">' + esc(d.sin_ficha || 'Sin ficha.') + '</div>' +
+        ((d.revisados || []).length
+          ? '<p class="v2-tenue">Se buscó en: ' + d.revisados.map(esc).join(' · ') + '.</p>'
+          : '');
+    }
+    var avisos = (d.avisos || []).map(function (a) {
+      return '<div class="v2-estado v2-estado-aviso" role="note">' + esc(a) + '</div>';
+    }).join('');
+    var campos = (d.campos || []).map(function (c) {
+      var cuerpo = (c.renglones || []).length
+        ? c.renglones.map(renglonDeLaFicha).join('')
+        : '<p class="fx-pagador-dato v2-tenue">' + esc(c.sin_dato || 'Sin dato.') + '</p>';
+      return '<div class="fx-pagador-campo"><dt>' + esc(c.titulo) + '</dt><dd>' + cuerpo + '</dd></div>';
+    }).join('');
+    return TITULO_FICHA_DEL_PAGADOR + avisos + '<dl class="fx-pagador-campos">' + campos + '</dl>';
+  }
+
+  function cargarFichaDelPagador(caja, f) {
+    var sitio = caja.querySelector('#fx-pagador');
+    if (!sitio) return;
+    api('/bandeja-glosas/' + f.id + '/ficha-del-pagador')
+      .then(function (d) {
+        if (!sitio.isConnected) return;
+        sitio.innerHTML = pintarFichaDelPagador(d || {});
+      })
+      .catch(function (e) {
+        if (!sitio.isConnected) return;
+        sitio.innerHTML = TITULO_FICHA_DEL_PAGADOR +
+          '<p class="v2-tenue">No se pudo leer la ficha de la entidad: ' + esc((e && e.message) || 'sin respuesta del motor') + '.</p>';
       });
   }
 
