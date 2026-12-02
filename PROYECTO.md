@@ -43,7 +43,8 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - Se vio en el PC con la bandera encendida: pantallazo de Yesid de las 10:42 a. m., con
     la factura HUS0000569913. Sus fechas se volvieron a contar y cuadran.
   - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
-    y el 11/12, del reloj. Queda en P-293.
+    y el 11/12, del reloj. P-293 quedó contestada: la recepción es el 19/11 y manda el
+    DGH. El 9/12 del libro es el mismo plazo contado desde el 17/11, y queda como margen.
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
 - [ ] F5 · límites por función
@@ -54,9 +55,11 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
 - [ ] F9 · gate rápido
 - [ ] F10 · aging por pagador
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
-  Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31): primero el piloto,
-  Azul noche, y nada más hasta que Yesid lo apruebe. Antes de la semana 4 hay que
-  decidir P-292, donde la regla y el plan no dicen lo mismo.
+  Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
+  con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
+  temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
+  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
+  títulos y qué se puede animar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
 - [ ] F14 · medición de cierre

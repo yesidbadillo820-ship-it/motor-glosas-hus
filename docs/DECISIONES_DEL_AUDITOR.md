@@ -9786,43 +9786,57 @@ mensaje de Yesid del 01-12-2026.
     Ninguno sale de copiar el anterior y cambiarle el color.
   - **No adelanta los temas.** Siguen en la semana 4 (PU-08), en el orden F11 → F12 → F13,
     y F3 va primero.
-  - **La regla de aceptación.** Viene del bloque «la regla de los temas» que mandó Yesid el
-    02-12-2026; el texto completo está en `docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. Cada punto
-    se puede medir, y el que no se pueda medir no entra:
-    - a) un tema se define en un solo lugar: su entrada en el catálogo
-      (`static/temas-festivos.js`) con su `skin`, y su hoja `static/tema-<skin>.css`. Nada
-      de estilos del tema sueltos en `index.html`, `v2.html` o `glosas-a-tiempo.html`;
-    - b) tres piezas dibujadas a mano por tema, ni una más: el fondo que se mueve (una sola
-      capa), el adorno de la cabecera (SVG escrito a mano y con nombre) y un
-      micro-movimiento;
-    - c) un solo reloj: una animación de CSS por capa, o un `requestAnimationFrame`
-      compartido si hace falta física. Nunca un `setInterval` por elemento;
+  - **De dónde sale cada cosa:** «el dónde y el reparto, del plan §6; el 30 KB total y el
+    fondo detrás del contenido, del presupuesto y de las siete reglas del plan §6». Lo
+    demás viene del bloque «la regla de los temas» que mandó Yesid el 02-12-2026. Ese
+    mismo día se corrigió donde chocaba con el plan (P-292: manda el plan). El punto 6
+    del plan está resumido en PU-06.
+  - **La regla de aceptación.** Cada punto se puede medir, y el que no se pueda medir no
+    entra:
+    - a) **Dónde vive cada tema.** No son disfraces nuevos ni viven en
+      `static/temas-festivos.js`: son la capa de movimiento de los 16 temas de color que
+      ya existen, con el mismo identificador y una sola lista. Esa lista es el catálogo
+      `tools/temas_de_color.py`, que se importa y no se copia. Un generador nuevo,
+      `tools/temas_animados.py`, escribe `static/temas-animados.css` y
+      `static/temas-animados.js`. No hay estilos del tema sueltos en las páginas, y ningún
+      tema edita `static/index.html` a mano: se engancha por JavaScript, como
+      `temas-color.js`;
+    - b) tres piezas dibujadas a mano por tema, ni una más: el fondo que se mueve (el
+      ambiente, una sola capa), el adorno de la cabecera (la firma, en SVG escrito a mano y
+      con nombre) y un micro-movimiento;
+    - c) **el JavaScript:** un solo JS compartido que engancha las capas, cero JS por cuadro
+      y nada de `requestAnimationFrame` para mover. El movimiento es CSS;
     - d) lo que se mueve va en `transform` y `opacity`. Nada de animar `top`, `left`,
       `width`, `height`, `box-shadow` ni `filter` en bucle;
-    - e) `prefers-reduced-motion` se respeta de verdad, y «Pausar el movimiento» detiene el
-      reloj (no queda gastando el computador) y se recuerda en el navegador;
+    - e) `prefers-reduced-motion` se respeta de verdad. «Pausar el movimiento» detiene el
+      movimiento, así no queda gastando el computador, y se recuerda en el navegador;
     - f) con la pestaña oculta se para, y al volver sigue;
-    - g) la letra nunca queda encima del fondo que se mueve: el adorno vive en la franja de
-      la cabecera;
+    - g) **el fondo que se mueve** va fijo detrás del contenido, y se ve. El papel no se
+      disfraza: dentro de `#p-analizar .result-area` y de `#f-factura-conceptos` no entra
+      nada del tema;
     - h) el contraste se mide y va en el PR: texto ≥ 4,5:1 y títulos grandes ≥ 3:1, sobre el
       tono más claro y el más oscuro del movimiento, con el par de colores y el número;
-    - i) cero internet: `grep -nE "https?://|@import"` sobre la hoja y lo que el tema sume
-      al JS da 0;
+    - i) cero internet: `grep -nE "https?://|@import"` sobre los dos archivos generados da
+      0;
     - j) sin fotos ni archivos de imagen nuevos. Si Yesid las quisiera, es otra decisión;
-    - k) ≤ 30 KB por tema (su hoja más su entrada en el catálogo), medido con `wc -c`, con
-      el número en el PR. Hoy `tema-halloween.css` pesa 47.896 bytes y `tema-navidad.css`
-      98.092: lo pesado va una sola vez en `tema-disfraz-comun.css`;
-    - l) el brief de una línea, escrito antes de programar, en la cabecera de su hoja:
-      material, movimiento y geometría. El que no se pueda describir así no está listo;
+    - k) **el peso:** ≤ 30 KB entre los dos archivos generados, con los 16 temas dentro,
+      medido con `wc -c` sobre los dos, y el número en el PR. No son 30 KB por tema;
+    - l) el brief de una línea, escrito antes de programar: material, movimiento y
+      geometría. Va en la entrada del tema en el generador, y el que no se pueda describir
+      así no está listo;
     - m) claro y oscuro (`body.dark`), cada uno con sus colores;
-    - n) «Quieto / Suave / Festivo» se nota: Quieto, ninguna capa en movimiento; Suave, una
-      capa a media velocidad; Festivo, todas. Quieto no es lo mismo que la pausa, y la
-      ayuda de la pantalla lo dice;
-    - ñ) los 16 nombres y su reparto se copian del plan: F11, Azul noche, Océano, Índigo y
-      Grafito; F12, Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva; F13, Orquídea, Rosa,
-      Café de Santander, Arena, Pizarra y Acero. Las claves: azul_noche, oceano, indigo,
-      grafito, turquesa, pino, cielo, cobalto, lavanda, uva, orquidea, rosa,
-      cafe_santander, arena, pizarra y acero. «Alto contraste» no se toca.
+    - n) «Quieto / Suave / Festivo» se nota:
+      - Quieto: ninguna capa en movimiento;
+      - Suave: una capa, a media velocidad;
+      - Festivo: todas.
+
+      Quieto no es lo mismo que la pausa, y la ayuda de la pantalla lo dice. El control
+      queda en «Mi cuenta», debajo del selector de temas;
+    - ñ) **los 16** son los temas de color, con sus identificadores de `TEMAS`: azul-noche,
+      oceano, turquesa, pino, cielo, cobalto, indigo, lavanda, uva, orquidea, rosa, cafe,
+      arena, grafito, pizarra y acero. Es `cafe`, no `cafe_santander`, y `azul-noche`, no
+      `azul_noche`. El de alto contraste va aparte y no se anima. El disfraz de temporada
+      se sigue poniendo encima: «Un tema animado no reemplaza el disfraz».
   - **Prohibido, porque suena a página hecha con IA:**
     - el mismo degradado de tres colores en los 16;
     - tarjetas redondeadas idénticas, sombras grandes y difusas, o vidrio esmerilado;
@@ -9831,29 +9845,38 @@ mensaje de Yesid del 01-12-2026.
     - manchas y olas de banco de imágenes;
     - texto de relleno, en inglés o lorem;
     - CSS armado pegando pedazos, con nombres como `.tema-1-capa-2`.
-  - **Sobre lo que ya hay.** Sin página nueva, sin framework, sin bundler y sin dependencia
-    nueva. Lo que sirva para los 16 va una sola vez en `static/tema-disfraz-comun.css`.
-    Siguen en verde las pruebas de Halloween, Navidad, los festivos, la Pre-auditoría
-    disfrazada y el menú con nieve. El papel (el resultado de Analizar) no se disfraza.
+  - **Sobre lo que ya hay.**
+    - Sin página nueva, sin framework, sin bundler y sin dependencia nueva.
+    - Lo que sirva para los 16 va una sola vez, en los dos archivos generados.
+    - Siguen en verde las pruebas de Halloween, Navidad, los festivos, la Pre-auditoría
+      disfrazada y el menú con nieve.
+    - Las capas no salen al imprimir (`@media print`), no reciben clics
+      (`pointer-events: none`) y el lector de pantalla no las lee (`aria-hidden`).
   - **Las pruebas nuevas,** sin navegador y una por regla:
-    - los 16 están en el catálogo con su `skin`, y ninguno de más;
-    - ninguna hoja pasa de 30 KB ni trae `http`, `@import` o `url()` de afuera;
-    - cada hoja abre con su brief;
-    - ninguna anima `top`, `left`, `width`, `height`, `box-shadow` ni `filter`;
-    - todas respetan reduced-motion;
+    - los 16 temas de color tienen su capa de movimiento, con el mismo identificador, y
+      ninguno de más;
+    - los dos archivos generados no pasan de 30 KB juntos, no traen `http`, `@import` ni
+      `url()` de afuera, y son iguales a lo que se commitea;
+    - cada tema trae su brief;
+    - ninguna animación mueve `top`, `left`, `width`, `height`, `box-shadow` ni `filter`;
+    - todo respeta reduced-motion y no sale al imprimir;
     - la pausa tiene `aria-pressed` y se guarda;
     - el control cambia las capas en movimiento, contándolas.
-  - **El orden en la semana 4:**
-    1. un piloto completo, Azul noche;
-    2. Yesid lo mira en el PC, en claro y en oscuro, con `?festivo=azul_noche`. Las
-       capturas van fuera del repositorio;
-    3. solo si lo aprueba, los otros 15, de dos en dos como máximo por PR;
-    4. F13 cierra con «Pausar el movimiento» y un repaso de los 16 juntos.
+  - **El orden en la semana 4, con el reparto del plan:**
+    1. F11: el motor, el control «Quieto / Suave / Festivo» y, primero, el piloto completo:
+       Azul noche;
+    2. Yesid lo mira en el PC, en claro y en oscuro, con Azul noche escogido en «Mi
+       cuenta». Las capturas van fuera del repositorio;
+    3. solo si lo aprueba, F11 se completa con Océano, Índigo y Grafito;
+    4. F12: Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva;
+    5. F13: Orquídea, Rosa, Café de Santander, Arena, Pizarra y Acero, más «Pausar el
+       movimiento» en la cabecera, la pausa con la pestaña escondida y
+       `static/temas-animados.html`.
 
     «Un piloto rechazado no se corrige 16 veces, se corrige una.»
-  - *Aviso de Claude:* en cinco puntos esta regla no dice lo mismo que el plan (punto 6):
-    dónde vive cada tema, el peso, el fondo detrás de la letra, cuántos temas por PR y el
-    JavaScript. Va en P-292, para decidirlo antes de la semana 4.
+  - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
+    bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
+    (d). Están en P-292, sin decidir.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11856,20 +11879,33 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
   siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
   nombran P-288.
-- **P-293 · La fecha de recepción de HUS0000569913: ¿17 o 19 de noviembre?** En la ficha de
-  esa glosa (pantallazo de Yesid, 02-12-2026, 10:42 a. m.) hay dos fechas para el mismo
-  plazo:
-  - arriba dice «vence 09/12/2026»: es el VENCE que trajo el libro de Cartera (PN-23);
-  - el reloj de F1 dice «hasta el 11/12/2026»: 15 días hábiles desde el 19/11, la fecha de
-    la objeción de la hoja I/R, saltando el festivo del 8 de diciembre.
+- **P-293 · La fecha de recepción de HUS0000569913: el 19/11/2026.** *Contestada el
+  02-12-2026.* En la ficha de esa glosa (pantallazo de Yesid de las 10:42 a. m.) salían dos
+  fechas para el mismo plazo: arriba, «vence 09/12/2026», que es el VENCE del libro de
+  Cartera (PN-23); en el reloj de F1, «hasta el 11/12/2026».
+  - **La fila del libro de Cartera.** Yesid la mandó en un pantallazo, y dice tal cual:
+    GESTOR: Equipo Aseguradora · FECHA DE ENTREGA: 30/11/2026 · FECHA RADICACION:
+    15/10/2026 · FECHA DOCUMENTO DGH: 19/11/2026 · FECHA RECEPCION: 19/11/2026 · ENTIDAD:
+    U220154 - COMPAÑÍA MUNDIAL DE SEGUROS S.A. SC · FACTURA: HUS0000569913 · CONSECUTIVO
+    DGH: 198918 · VALOR GLOSA: $4.497.092 · VENCE: 9/12/2026. El documento DGH y la
+    recepción son del mismo día, así que la fila es coherente.
+  - **Yesid:** «asi se ve y para lo demas decide tu» *(02-12-2026 · Yesid)*
+  - **El vencimiento:** «el 9/12 del libro es el mismo plazo contado desde el 17/11; el
+    motor usa el 19/11 del DGH y da 11/12. Manda el DGH. El 9/12 queda como margen: la
+    respuesta se radica antes de esa fecha».
+    - Contado con los festivos del 2 y el 16 de noviembre y el 8 de diciembre: el 19/11 más
+      15 días hábiles da el 11/12/2026, que es lo que ya da el reloj; el 17/11 más 15 da el
+      9/12/2026, que es el VENCE del libro.
+    - El libro no cuenta mal los días hábiles: parte del 17/11. Manda el 19/11, porque es
+      la fecha del propio documento de la glosa en el DGH.
+  - **No se cambia nada:** ni la consulta del reloj, ni la regla de la fecha de recepción,
+    ni ninguna cifra del libro.
+  - **Dos datos, como evidencia para F1 y F2:** de la radicación (15/10) a la recepción
+    (19/11) hay 23 días hábiles, y de la recepción (19/11) a la entrega al equipo (30/11),
+    7.
 
-  El 9 de diciembre da si se cuenta desde el 17/11. ¿Cuál es la fecha real de recepción?
-  Si es el 17, el motor le da dos días hábiles de más a esa glosa, y puede que a otras con
-  la misma diferencia; eso se mira cuando llegue la respuesta.
-
-  *Mientras tanto:* el reloj y la consulta no cambian (bloque del 02-12-2026), y lo seguro
-  es responderla antes del 9 de diciembre. *(02-12-2026 · lo vio Claude en el pantallazo ·
-  decide Yesid)*
+  *(02-12-2026 · Yesid, y lo demás con su «decide tú» · bloque «cierra P-293 y corrige
+  PU-31»)*
 - **P-290 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
   MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
   pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
@@ -14285,44 +14321,32 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
   decide Yesid ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
-- **P-292 · Los temas animados: la regla del 02-12 y el plan no dicen lo mismo en cinco
-  cosas.** Hay que decidirlo antes de la semana 4, porque cambia cómo se arma todo:
-  1. **Dónde vive cada tema.**
-     - El plan (punto 6, PU-06) dice: «Lo que hay que hacer NO es un sistema nuevo al
-       lado: es extender el que existe. Un catálogo (el de tools/temas_de_color.py, que se
-       importa, no se copia), un generador nuevo (tools/temas_animados.py) que escribe
-       static/temas-animados.css y static/temas-animados.js».
-     - La regla (PU-31, a y ñ) dice: una entrada en `static/temas-festivos.js` con su
-       `skin`, y su hoja `static/tema-<skin>.css`, como Navidad y Halloween.
-     - Los 16 nombres ya son temas de color en `tools/temas_de_color.py`, con otras claves
-       (`azul-noche`, `oceano`… `cafe`). Ese archivo dice que los festivos «siguen aparte
-       (`static/temas-festivos.js`) y se ponen encima, como siempre (MP-12)».
-     - Con la regla, cada tema quedaría en los dos catálogos con claves distintas
-       (`azul-noche` y `azul_noche`; `cafe` y `cafe_santander`). Además, el disfraz de
-       diciembre ya no podría ponerse encima del tema animado, como pide el plan.
-  2. **El peso.** El plan: ≤ 30 KB entre los dos archivos que salen del generador, para los
-     16. La regla: ≤ 30 KB por tema.
-  3. **El fondo detrás de la letra.** El plan pone el fondo vivo «fijo detrás del
-     contenido». La regla dice: «Si algo se mueve detrás de texto, no va». Solo cuadran si
-     el fondo se mueve donde no hay letra, o detrás de tarjetas que lo tapan.
-  4. **Cuántos temas por PR.** El plan: un PR por frente (F11 con cuatro temas, F12 con
-     seis y F13 con seis). La regla: el piloto primero y después «de dos en dos como máximo
-     por PR».
-  5. **El JavaScript.** El plan: «Cero JavaScript por cuadro: todo CSS». La regla admite
-     «un requestAnimationFrame compartido si hace falta física».
+- **P-292 · Las cinco diferencias entre la regla de los temas y el plan: manda el plan, §6.**
+  *Resuelta el 02-12-2026.* La regla del 02-12 (PU-31) chocaba con el punto 6 del plan en
+  cinco cosas, y el plan ya las resuelve con su texto. PU-31 quedó corregida así:
+  1. **Dónde vive cada tema.** No son 16 disfraces nuevos en `static/temas-festivos.js`.
+     Son la capa de movimiento de los 16 temas de color de `tools/temas_de_color.py`, con
+     el mismo identificador (azul-noche… cafe), y el disfraz de temporada sigue encima
+     (MP-12).
+  2. **El peso.** 30 KB en total entre los dos archivos generados, no 30 KB por tema.
+  3. **El fondo que se mueve.** Va fijo detrás del contenido, y se ve. Solo el papel
+     (`#p-analizar .result-area` y `#f-factura-conceptos`) queda sin tema.
+  4. **Cuántos temas por PR.** El reparto del plan, F11, F12 y F13, no «de dos en dos».
+  5. **El JavaScript.** No había choque: un solo JS compartido que engancha las capas, cero
+     JS por cuadro y nada de `requestAnimationFrame` para mover.
 
-  *Lo propone Claude:*
-  - que la regla del 02-12 mande en todo lo que es calidad: el brief, las tres piezas,
-    transform y opacity, la pausa de verdad, el contraste medido, cero internet, claro y
-    oscuro, y el piloto primero;
-  - que el plan mande en dónde vive cada tema: los temas animados se montan sobre los temas
-    de color que ya existen, sin un segundo catálogo, y el disfraz de temporada sigue
-    encima (MP-12);
-  - el peso, el fondo detrás de la letra y cuántos temas por PR los dice Yesid.
+  «si Yesid quiere lo contrario del plan, se cambia el plan primero, no solo la regla».
+  *(02-12-2026 · bloque «cierra P-293 y corrige PU-31» que mandó Yesid)*
+  - *Lo vio Claude al corregir, y no está decidido:* en dos límites más, la regla y el plan
+    no ponen lo mismo, y el bloque no los nombra:
+    - **el contraste de los títulos:** la regla pide ≥ 3:1 en los títulos grandes (PU-31,
+      h); el plan, ≥ 7:1, y que la animación no lo baje;
+    - **qué se puede animar:** la regla, solo `transform` y `opacity` (PU-31, d); el
+      plan, también `background-position`, y su prueba admite además `filter`.
 
-  *Mientras tanto:* nada cambia. Los temas siguen en la semana 4 (PU-08) y F3 va primero.
-  *(02-12-2026 · lo vio Claude al comparar la regla con el plan y con el código · decide
-  Yesid)*
+    *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
+    uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
+    4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
