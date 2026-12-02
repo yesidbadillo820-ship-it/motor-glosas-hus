@@ -1685,6 +1685,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
+  - **02-12-2026, MUNDIAL del 26-11 (lo repitió).** El reintento después de
+    los errores de DGH salió con 28 SLNSERPRO vacíos, los de las facturas «MED»,
+    para que él pusiera el código. Su respuesta: «dejo todo vacio e hizo todo mal
+    revisa bien lo que ya antes se a manejado porque este archivo esta muy mal».
+    → *Sin preguntar:* tampoco en una factura «MED» se entrega una celda vacía.
+    Lo que no se ubica se completa como dice OT-06, sin pasar el tope y marcado en
+    REVISAR, con un servicio de la misma factura en este orden:
+    1. el código que DGH ya aceptó en esa factura para el mismo producto;
+    2. otro medicamento o material que DGH ya aceptó o que está en el export de
+       esa factura;
+    3. si no, lo que mejor sirva.
+
+    Es lo mismo que hizo él en ese lote: puso la glucometría 903883 en tres
+    catéteres, y DGH la aceptó. *(02-12-2026 · chat ·
+    `bitacora/2026-12-02_0830_mundial-26-11-los-errores-de-dgh-y-el-reintento.md`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
   `BITACORA.md:11532-11540`)*
@@ -3515,6 +3530,40 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
   estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
   23-11-2026; ese día el chat precisó quién la había anotado.)*
+- **OT-15 · LA PREVISORA (SOAT): la liquidación en PDF, con la causal vieja.** El
+  01-12-2026 Yesid mandó la liquidación de LA PREVISORA (egreso 10463056, factura
+  HUS576819, liquidada el 16-11-2026) y el export del DGH, y pidió: «LOS CODIGOS
+  DE GLOSA VIENEN EN LA OBSERVACION CON LA RESOLUCION ANTIGUA (NUMEROS)
+  HOMOLOGARLOS A LOS NUEVOS Y ARMAR EL ARCHIVO DE OBAJECIONES CON TODOS LOS
+  SERVICIOS QUE SEAN DE LA PREVISORA». La observación de cada renglón dice
+  «… correspondiente a Pertinencia en función a 6.08 …», con el número de la
+  Res. 3047. Se le preguntó con opciones, y escogió las tres que Claude marcó
+  «(Recomendado)»:
+
+  | Causal | Sobre qué | Código | Lo que escogió |
+  |---|---|---|---|
+  | 6.23 | terapias (29117 respiratoria, 29113 ocupacional) | CL5701 | «CL5701 (Recomendado)» |
+  | 6.23 | honorarios por grupo de una cirugía (39003, del 15160) | CL5801 | «CL5801 (Recomendado)» |
+  | «Glosa Automatica Por Superacion de Tope» | la sala especial (38525, la UCI) | CO0101 | «CO0101 (Recomendado)» |
+
+  - La 6.08 (apoyo diagnóstico no pertinente) va con CL0801. No se le preguntó:
+    es el código que aprobó en AXA (OT-05) y en MUNDIAL, y lo aplicó Claude por
+    esos precedentes.
+  - → *Sin preguntar:* así van en este lote y en los que vengan de LA PREVISORA.
+    Una causal vieja distinta, o la 6.23 sobre otro servicio, se pregunta.
+  - *Lo propuso Claude, como en AXA y MUNDIAL (P-80, P-124):* SLNSERPRO lleva
+    el código SOAT que nombra LA PREVISORA. Un honorario por grupo quirúrgico va
+    con el código de su cirugía (el 15160). El verificador independiente marca
+    ROJO esos renglones porque el export trae el CUPS; con los SOAT de la cuenta
+    da VERDE. Falta un cargue de LA PREVISORA que lo confirme. Si DGH contesta
+    «la cuenta por cobrar no tiene asociado el servicio», se arma otra vez el
+    archivo completo con el código del DGH, que va en el CRUCE.
+  - La fecha del cargue es 01/12/2026 (G-01), y los nombres llevan la de la
+    liquidación: `OBJECIONES_LA PREVISORA_16112026.xlsx` y
+    `CRUCE_LA PREVISORA_16112026.xlsx` (DGH-11).
+
+  *(01-12-2026 · chat, preguntas con opciones ·
+  `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -10309,7 +10358,11 @@ aquí y pasa a su frente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
-    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+    el código de la cirugía. El primer cargue de MUNDIAL lo confirmó (lote del
+    26-11, `ERRORES_1.xlsx` del 02-12-2026): DGH aceptó el SOAT en 96
+    renglones, con 38 códigos distintos, y rechazó uno solo, la glucosa 19490
+    de la HUS0000576100. En esa cuenta, la glucosa es la glucometría 903883,
+    que DGH sí aceptó en la HUS0000584292.
   - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
@@ -10340,6 +10393,59 @@ aquí y pasa a su frente.
       esto, y se corre otra vez con ese archivo de errores.
     - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
       Lo prudente es esperar a ver qué contesta DGH con este cargue.
+    - **Lo que contestó DGH (02-12-2026, `ERRORES_1.xlsx`).** Hubo 32
+      rechazos, todos «la cuenta por cobrar no tiene asociado el servicio».
+      DGH no guarda nada si el cargue trae errores, así que se arma otra vez el
+      archivo completo (DGH-01).
+      - En la HUS0000584292, la cuenta sí tiene los códigos reales, aunque el
+        export diga MED. DGH aceptó los 15 que Yesid llenó a mano y 13 de los
+        que Claude tomó de otras facturas, entre ellos la pregabalina
+        20091820-6, el omeprazol 20200408-1 y la morfina 20013906-1.
+      - Rechazó 27 de los de Claude, porque la variante no era la de esa
+        cuenta. Por ejemplo: la dipirona 19993029-4, el diclofenaco 32375-3,
+        las SSN 29523-5 y 29523-4 y las jeringas FMQ0178-1 y FMQ0179. El
+        paracetamol 20099563-3 también, mientras que el 20025495-3 de Yesid sí
+        pasó. En la HUS0000576100 rechazó el FMO00404.
+      - *Lo dedujo Claude:* en una factura «MED», el export no dice qué
+        variante tiene la cuenta. Tampoco lo dice el número de factura más
+        cercano: el 19993029-4 está en la 584155 y fue rechazado. El código sale
+        de DGH, y lo pone o lo manda Yesid. Mientras él no decida otra cosa, el
+        bot no homologa los MED con códigos de otras facturas.
+      - Los otros 4 rechazos eran celdas que había puesto el bot, no Yesid, y
+        se corrigieron con el servicio de esa misma factura que tiene el mismo
+        nombre y el mismo valor en el export:
+        - el OXIGENO iba con FMQ0924, una placa bipolar, y es V03AN01;
+        - los electrodos iban con 2B10250610001100, una bupivacaína, y son
+          FMQ0952;
+        - la glucosa iba con el SOAT 19490, y es la glucometría 903883;
+        - los «OTROS CONCEPTOS» de $5.800 iban con 903895, una creatinina, y
+          son una glucometría 903883.
+
+        Eran defectos del bot al completar. Yesid autorizó arreglarlos el
+        02-12-2026 («dale, arregla los 4 defectos del bot»), y quedaron así en
+        `tools/organizar_objeciones_mundial.py`:
+        - un código ATC (V03AN01, el oxígeno) es un medicamento, aunque el
+          export no traiga su código de medicamento;
+        - para buscar, las siglas con puntos se juntan («p/e.c.g» es «ECG»),
+          porque las letras sueltas hacían cruzar con la bupivacaína «C/ E»;
+        - «00014 OTROS CONCEPTOS» se busca por el valor primero entre los
+          servicios, y no cruza por las palabras «OTROS CONCEPTOS»;
+        - *lo dedujo Claude de lo que contestó DGH:* la glucometría va con su
+          CUPS 903883, porque no tiene SOAT (se cobra por el Art. 87, como la
+          liquida LA PREVISORA, «ART8703»). Si la factura tiene también la
+          glucosa de laboratorio, la 19490 sigue con el SOAT.
+
+        Con los tres lotes reales, el 11-11 y el 19-11 salen iguales, y en el
+        26-11 cambian solo esas 4 celdas.
+      - El mismo día pidió «arregla lo del catéter FMQ0112 en el bot». En la
+        HUS0000554611 el bot daba el FMQ0112 a los dos catéteres de $11.600, y
+        ese catéter se cobró una sola vez, por $11.600 (DGH-09). *Lo propuso
+        Claude como forma de cumplir DGH-09:* si la variante que cruzó ya no
+        tiene cupo, el bot pasa a otra del mismo nombre y precio que sí tenga.
+        Entre ellas escoge primero la que ya usan otros renglones del lote, y
+        el renglón va a REVISAR. Si ninguna tiene cupo, no inventa: lo dice el
+        aviso del lote. En el 26-11 eso cambia solo la fila 122, al FMQ0114, que
+        es lo que DGH aceptó.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
