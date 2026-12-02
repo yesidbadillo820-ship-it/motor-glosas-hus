@@ -8342,6 +8342,12 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - *Lo propuso Claude (falta que lo confirme):* para tener el brazo exacto de su
       imagen, y no la copia, repetir TRELLIS con la imagen limpia (sin el menú y con
       fondo claro).
+  - *El mismo 02-12, por la tarde*, con el muñeco ya en el PC: «los botones salieron
+    torcidos». En su imagen son 3, en línea, en el centro del pecho; TRELLIS le puso 4, en
+    zigzag. Desde ese día el muñeco del motor tiene los 3 en línea, como en su imagen.
+    *Lo hizo Claude, siguiendo la imagen:* se quitó el cuarto botón y el de abajo se corrió
+    a la línea de los otros dos, con el relieve y la pintura del del medio
+    (`tools/preparar_modelo_dany.py --enderezar-botones`, ver `static/dany/LEEME.md`).
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*

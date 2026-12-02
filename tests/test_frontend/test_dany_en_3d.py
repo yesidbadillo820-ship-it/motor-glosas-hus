@@ -10,7 +10,8 @@ Se prueba:
   salió del registro de npm; el muñeco es el de Yesid y el motor sabe leerlo; nada
   sale a internet;
 - la herramienta que prepara el muñeco (`tools/preparar_modelo_dany.py`): deja la
-  misma forma en menos bytes y avisa lo que el motor no sabría leer;
+  misma forma en menos bytes y avisa lo que el motor no sabría leer; le copia la rama
+  que le faltaba; y el muñeco del motor tiene los 3 botones en línea;
 - el motor sirve los dos archivos (Three.js como código, para que el navegador lo
   pueda importar);
 - en el navegador, con los archivos de verdad de `static/`: en Navidad sale el 3D en
@@ -46,12 +47,12 @@ STATIC = RAIZ / "static"
 DANY3D = (STATIC / "dany3d.js").read_text(encoding="utf-8")
 GLOSIN = (STATIC / "glosin.js").read_text(encoding="utf-8")
 TRES = STATIC / "vendor" / "three.module.min-0.160.0.js"
-MODELO = STATIC / "dany" / "dany-navidad-dos-ramas-20261202.glb"
+MODELO = STATIC / "dany" / "dany-navidad-botones-en-linea-20261202.glb"
 
 # La huella de Three.js 0.160.0 (build/three.module.min.js del paquete de npm, cuya
 # integridad coincide con la del registro) y la del muñeco preparado para el motor.
 HUELLA_TRES = "3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6"
-HUELLA_MODELO = "6306dc91ca345684b5421ae72bd111848e016d83d49a9ee8ec34e09549c78f64"
+HUELLA_MODELO = "68c907f8d6b0f945130a36c9e454fcc7e2785e8c434e92e555da04fc6ef9549f"
 
 sys.path.insert(0, str(RAIZ / "tools"))
 import preparar_modelo_dany as prep  # noqa: E402
@@ -90,7 +91,7 @@ def test_three_esta_en_el_motor_tal_cual_salio_del_registro():
 
 def test_pide_lo_suyo_al_motor_y_nada_a_internet():
     assert "var TRES = '/static/vendor/three.module.min-0.160.0.js';" in DANY3D
-    assert "var MODELO = '/static/dany/dany-navidad-dos-ramas-20261202.glb';" in DANY3D
+    assert "var MODELO = '/static/dany/dany-navidad-botones-en-linea-20261202.glb';" in DANY3D
     assert TRES.exists() and MODELO.exists()
     assert not re.search(r"https?://", DANY3D)
 
@@ -145,6 +146,25 @@ def test_tiene_los_dos_brazos():
     centro = (min(abajo) + max(abajo)) / 2
     izquierda, derecha = centro - min(xs), max(xs) - centro
     assert abs(izquierda - derecha) / max(izquierda, derecha) < 0.1, (izquierda, derecha)
+
+
+def test_los_botones_van_en_linea():
+    """Yesid: «los botones salieron torcidos» (02-12-2026). TRELLIS le puso 4 en zigzag; en
+    su imagen son 3 en línea, en el centro del pecho. El muñeco del motor tiene 3, uno
+    debajo del otro y a la misma distancia."""
+    b = prep.botones(MODELO.read_bytes())
+    assert len(b) == 3, b
+    xs = [c[0] for c in b]
+    assert max(xs) - min(xs) < 0.006, xs
+    arriba, abajo = b[0][1] - b[1][1], b[1][1] - b[2][1]
+    assert abs(arriba - abajo) / max(arriba, abajo) < 0.15, (arriba, abajo)
+
+
+def test_la_herramienta_no_toca_un_muneco_que_no_tenga_los_4_botones_torcidos():
+    """Las medidas de --enderezar-botones son las del modelo del 02-12: con otro muñeco (o
+    con este, que ya está derecho) no toca nada y lo dice."""
+    with pytest.raises(ValueError, match="no están los 4 botones torcidos"):
+        prep.enderezar_botones(MODELO.read_bytes())
 
 
 def test_la_nieve_es_mate_y_se_ve_nitida_y_grande():
@@ -325,7 +345,7 @@ def test_el_motor_sirve_el_muneco_y_three_como_codigo():
     from app.main import app
 
     with TestClient(app) as c:
-        r = c.get("/static/dany/dany-navidad-dos-ramas-20261202.glb")
+        r = c.get("/static/dany/dany-navidad-botones-en-linea-20261202.glb")
         assert r.status_code == 200 and r.content == MODELO.read_bytes()
         r = c.get("/static/vendor/three.module.min-0.160.0.js")
         assert r.status_code == 200
