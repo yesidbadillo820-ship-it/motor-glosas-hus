@@ -36,16 +36,32 @@ PowerShell 5.1). Resultado:
   hospital. Solo se comprobó con 1.1.1.1.
   - Por eso no se pudo medir si el internet se atasca cuando está ocupado.
   - Ojo si algún bot usa ping o 1.1.1.1 para saber si hay internet: en el hospital fallaría.
-- **Posible tope de 100 Mbps**: 89 y 87, casi iguales y por debajo de 94, es el techo típico de un cable
-  o un puerto que trabaja a 100 Mbps. Muy probable, sin comprobar.
+- **Tope de 100 Mbps**: 89 y 87, casi iguales y por debajo de 94, es el techo típico de un cable
+  o un puerto que trabaja a 100 Mbps. Se comprobó a las 14:56 (abajo).
+
+A las 14:56 Yesid corrió `Get-NetAdapter -Physical | Format-Table Name, InterfaceDescription, Status,
+LinkSpeed -AutoSize`. La tarjeta de red, una Intel I219-V que da hasta 1.000 Mbps, está conectada a
+**100 Mbps**.
+
+- La columna salió cortada («100...») porque la ventana era angosta. En esa tarjeta solo puede ser
+  100 Mbps: si fuera de 1.000, Windows escribe «1 Gbps», que sí cabía.
+- Eso explica los 89 y 87 Mbps: es el techo del cable, no del internet.
+- Por el mismo cable pasan las carpetas del hospital (`Y:`, `Z:`, `\\Prime`). Copiar un archivo grande
+  de ahí tampoco pasa de unos 11 MB por segundo.
+
+En ese mismo rato corrió `tools\autodeploy_motor_local.cmd YA` para traer el #1389 (el arreglo del cono
+del oro). No mostró nada en pantalla, y es lo normal: ese bot escribe solo en `data\autodeploy.log`.
 
 #### PENDIENTE
 
 - Que Yesid diga de qué Wi-Fi hablaba: el internet de ese PC, el Wi-Fi de su casa o el del hospital.
-- Comprobar la velocidad del cable con
-  `Get-NetAdapter -Physical | Format-Table Name, InterfaceDescription, Status, LinkSpeed -AutoSize`.
-  Si dice 100 Mbps, el tope está en el cable, en la toma de la pared o en el puerto del switch, y lo
-  arregla Sistemas.
+- Saber si el tope de 100 Mbps viene de un ajuste de la tarjeta o del cableado. Se mira con
+  `Get-NetAdapterAdvancedProperty -Name Ethernet -RegistryKeyword '*SpeedDuplex' | Format-List DisplayName, DisplayValue`.
+  - Si dice «Auto Negotiation» (o «Negociación automática»), el tope está en el cable, en la toma de
+    la pared o en el puerto del switch, y lo arregla Sistemas.
+  - El gigabit usa los 8 hilos del cable; los 100 Mbps, solo 4. Con un hilo malo en el cable, en la
+    toma o en el puerto, la conexión baja sola a 100. Es lo más común, sin comprobar.
+  - Si dice «100 Mbps Full Duplex», alguien lo dejó fijo en la tarjeta.
 
 #### LO QUE SIGUE
 
@@ -55,3 +71,5 @@ PowerShell 5.1). Resultado:
   Wi-Fi les sirve de soporte.
 - El guion del diagnóstico solo quedó en el chat. Si se va a volver a usar, guardarlo como bot de doble
   clic en `tools/`, con su prueba.
+- Si Yesid lo pide, la solicitud a Sistemas para revisar el cable, la toma y el puerto del PC de
+  cartera, en Word con el membrete de SINAC (habilidad oficios-sinac).
