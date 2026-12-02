@@ -521,6 +521,46 @@ def test_la_carga_despues_de_las_7_pm_cuenta_el_dia_de_bogota(base):
     assert k1["en la línea base"] == "14", "la de las 00:00 del 01-01 sí entra"
 
 
+def test_la_hora_de_relleno_en_la_fecha_de_recepcion_no_corre_el_dia(tmp_path):
+    """02-12-2026 (PU-24): en la base del PC, 41 glosas traen hora en fecha_recepcion
+    (32 a la 01:00:00 y 7 a las 12:00:00, entre otras). Son horas de relleno: la glosa
+    cuenta el día del calendario, como en el informe de Gestión, y a la fecha de
+    recepción no se le restan 5 horas. La de la 01:00 cuenta el 30 de noviembre, no el 29."""
+    ruta = tmp_path / "motorglosas.db"
+    motor = create_engine(_url(ruta))
+    Base.metadata.create_all(motor)
+    motor.dispose()
+    recepciones = (datetime(2026, 11, 30, 1, 0), datetime(2026, 11, 30, 12, 0))
+    _escribir(
+        ruta,
+        [
+            _glosa(
+                factura=f"HUS000099010{i}",
+                codigo_glosa="TA0801",
+                valor_objetado=1000.0,
+                estado="PENDIENTE",
+                fecha_recepcion=recepcion,
+                creado_en=_utc(2026, 11, 30, 20),  # 3 p. m. del 30 en Bogotá
+            )
+            for i, recepcion in enumerate(recepciones, start=1)
+        ],
+    )
+    con = sqlite3.connect(ruta)
+    try:
+        dias = [
+            d for (d,) in con.execute(f"SELECT {lbg.DIA_DE_LLEGADA} FROM historial ORDER BY id")
+        ]
+    finally:
+        con.close()
+    assert dias == ["2026-11-30", "2026-11-30"], "la consulta no las corre al 29"
+    assert _contar(ruta, "2026-11-30", "2026-11-30").glosas == 2
+
+    from app.services import informe_gestion as ig
+
+    for recepcion in recepciones:
+        assert ig._dia_de_llegada(recepcion, None) == date(2026, 11, 30), "Gestión, igual"
+
+
 def test_la_comprobacion_contra_select_count(base):
     k1 = _contar(base[0]).comprobaciones[0]
     assert k1.cuadra and "20 renglones" in k1.nombre
