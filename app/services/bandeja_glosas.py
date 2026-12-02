@@ -1425,6 +1425,43 @@ def _texto_plano(html: str) -> str:
     return re.sub(r"\s+", " ", unescape(t)).strip()
 
 
+def reloj_de_la_factura(db: Session, glosa_id: int, hoy=None) -> dict:
+    """El reloj de los cinco hitos de la factura de esta glosa (F1, PU-30).
+
+    Con la bandera RELOJ_CINCO_HITOS apagada no se calcula nada, y se dice
+    (PU-30.5). Encendida, toma todas las glosas de la factura que cuentan (sin
+    las copias ocultas) y la fecha de la factura de la radicación de cuentas
+    (CxC.Fecha, PU-30.1). Son dos consultas, una para las glosas y otra para la
+    fecha; la cuenta la hace `motor_vencimientos.linea_de_tiempo`."""
+    from app.models.db import RadicacionCuentaRecord
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import motor_vencimientos as mv
+
+    if not mv.reloj_cinco_hitos_encendido():
+        return {"encendido": False}
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    factura = (g.factura or "").strip()
+    glosas = [g]
+    fecha_factura = None
+    if factura:
+        glosas = (
+            db.query(GlosaRecord)
+            .filter(GlosaRecord.factura == g.factura, _NO_OCULTA_POR_DUPLICADA)
+            .order_by(GlosaRecord.id)
+            .all()
+        ) or [g]
+        fila = (
+            db.query(RadicacionCuentaRecord.f_factura)
+            .filter(RadicacionCuentaRecord.factura == factura)
+            .first()
+        )
+        fecha_factura = fila[0] if fila else None
+    linea = mv.linea_de_tiempo(glosas, factura=factura, fecha_factura=fecha_factura, hoy=hoy)
+    return {"encendido": True, **linea.como_dict()}
+
+
 def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     """Todo lo de una glosa para el panel de la derecha."""
     g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()

@@ -9789,6 +9789,24 @@ mensaje de Yesid del 01-12-2026.
     Congelar lo corre Yesid en `C:\motor-glosas\repo`, con la versión nueva ya
     fusionada y desplegada. Claude revisa los tres archivos y los deja en
     `data/linea_base/`.
+- **PU-30 · F1: las cinco respuestas del reloj de los cinco hitos.** Antes de arrancar F1,
+  Claude le mandó a Yesid cinco propuestas juntas, por la regla de la sexta pregunta.
+  Yesid contestó: «sí a las cinco, arranque F1». *(02-12-2026 · Yesid)* Quedó así:
+  1. **La fecha de la factura** (hito 1, radicar) sale de la radicación de cuentas
+     (CxC.Fecha). Si la factura no está ahí, «sin fecha de la factura», sin estimar.
+  2. **La respuesta** (hito 3) cuenta con la fecha en que se radicó ante la entidad
+     (`radicado_en`). La del dictamen (`dictamen_generado_en`) queda como paso interno. Es
+     la misma duda de P-289.
+  3. **El estado único** toma el plazo del HUS más urgente que siga abierto (radicar o
+     responder). Los de la entidad (formular, decidir y pagar) se ven en la línea de
+     tiempo, pero no prenden la alarma del HUS.
+  4. **El pago** (hito 5): el motor no guarda la fecha de pago. Se dice «sin fecha de
+     pago», sin estimar, como pide el plan para F10.
+  5. **La bandera RELOJ_CINCO_HITOS** arranca apagada. Encendida, la ficha de la factura
+     en la Bandeja muestra la línea de tiempo y el estado único. Los correos siguen
+     iguales: solo el plazo de responder, con sus umbrales.
+  - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
+    `docs/RELOJ_CINCO_HITOS.md`.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11778,8 +11796,14 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - al comparar (F14) se dice cuánto de la subida de la cifra 1 viene de que las rutas
     empezaron a anotar la fecha, y no de contestar más rápido.
 
-  *Mientras tanto:* la línea base queda como se congeló. *(02-12-2026 · lo vio Claude en
-  el ensayo y la congelación del PC · la bitácora de la congelación de F0 · decide Yesid)*
+  *(02-12-2026 · lo vio Claude en el ensayo y la congelación del PC · la bitácora de la
+  congelación de F0 · decide Yesid)*
+
+  → *Resuelta el 02-12-2026.* Yesid: «sí a las cinco, arranque F1». Antes de F1, Claude
+  le preguntó esta misma duda como la pregunta 2 del reloj, y le avisó: «Si me contesta
+  la 2, esa misma respuesta la dejo anotada debajo de P-289». La propuesta era esta: la
+  respuesta se cuenta con la fecha en que se radicó ante la entidad (`radicado_en`), y
+  `dictamen_generado_en` queda como paso interno (PU-30). *(02-12-2026 · Yesid)*
 
   *Antes se llamaba P-288.* El mismo 02-12, el #1370 le dio ese número a lo que encontró
   el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al

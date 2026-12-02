@@ -24,7 +24,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
@@ -478,6 +478,54 @@ def ficha(
 ):
     try:
         return svc.ficha(db, current_user, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+class HitoOut(BaseModel):
+    """Uno de los cinco hitos del reloj de la factura (F1, PU-30)."""
+
+    numero: int
+    clave: str
+    nombre: str
+    de_quien: str
+    dias_habiles: int
+    desde: str
+    hasta: str
+    fuente: str
+    estado: str
+    inicio: Optional[str] = None
+    limite: Optional[str] = None
+    cumplido_en: Optional[str] = None
+    dias_restantes: Optional[int] = None
+    dias_usados: Optional[int] = None
+    urgencia: str
+    texto: str
+    cuantas: dict[str, int] = Field(default_factory=dict)
+
+
+class RelojOut(BaseModel):
+    """El reloj de los cinco hitos de la factura de la glosa. Con la bandera
+    RELOJ_CINCO_HITOS apagada (PU-30.5) solo dice `encendido: false`."""
+
+    encendido: bool
+    factura: Optional[str] = None
+    glosas: int = 0
+    urgencia: Optional[str] = None
+    texto: Optional[str] = None
+    manda: Optional[str] = None
+    hitos: list[HitoOut] = Field(default_factory=list)
+
+
+@router.get("/{glosa_id:int}/reloj", response_model=RelojOut)
+def reloj(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Los cinco plazos de la factura y su estado único (F1 del plan único)."""
+    try:
+        return svc.reloj_de_la_factura(db, glosa_id)
     except svc.GlosaNoEncontrada as exc:
         raise HTTPException(404, str(exc)) from exc
 

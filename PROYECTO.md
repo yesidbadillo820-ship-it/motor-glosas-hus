@@ -27,16 +27,20 @@ bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
 motor arranca.
 
-**La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
-versión del #1368. Sus tres archivos van en `data/linea_base/`, con la huella revisada.
-Las cifras 1 y 2 se leen con la nota de P-289.
+**La línea base está congelada** desde el 02-12, con corte a las 8:21 a. m. y la versión
+del #1368. Sus tres archivos están en `data/linea_base/` (#1374), y en el PC dan la misma
+huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU-30).
 
 **Los frentes:**
-- [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
-  la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
-  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Los tres archivos van
-  en `data/linea_base/`, en el PR de la congelación.
-- [ ] F1 · reloj de los cinco hitos
+- [x] F0 · línea base (`opencode/linea-base-glosas`).
+  - La primera versión se fusionó en el #1364.
+  - La segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
+    PU-29), se fusionó el 01-12 (#1368).
+  - Se congeló en el PC el 02-12, y sus tres archivos se fusionaron ese día (#1374) y se
+    desplegaron a las 9:53 a. m. En el PC, las huellas coinciden con el `.sha256`.
+- [ ] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
+  - Está en su PR. Yesid contestó las cinco dudas (PU-30).
+  - Falta verlo en la pantalla del PC, con la bandera RELOJ_CINCO_HITOS encendida.
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
 - [ ] F5 · límites por función
