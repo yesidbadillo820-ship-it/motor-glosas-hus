@@ -62,29 +62,61 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     9 → 9; no verificado, 1 → 1 (el escrito N/A de la HUS0000576726); refutado, 0;
     peores, 0; cero llamadas de más a la IA. Glosas sin ningún ítem: 1.036, todas
     entradas por «Analizar» (PU-32).
+  - Después del #1392 (02-12, en el PC), la repetición de las 10 últimas glosas grabadas
+    (las de FAMISANAR) dio 10 iguales, 0 cambiadas y 0 peores. Los «cambió» falsos por los
+    avisos de pantalla ya no salen. Sello: verificado con soporte, 10 → 10.
 - [ ] F5 · límites por función (paquete del 02-12, `opencode/paquete-del-02-12`, PU-33).
   - La tabla de las seis acciones (se hace sola, pregunta antes, nunca), con lo que el
     motor hace hoy, y la prueba que falla con una acción o una tarea automática nueva sin
     límite. Guía: `docs/LIMITES_POR_FUNCION.md`.
   - Falta verlo en el PC después del despliegue: que el lote de la próxima recepción
     escriba como siempre. Con eso se marca.
-- [ ] F4 · causa raíz de las glosas (mismo paquete).
+- [x] F4 · causa raíz de las glosas (paquete del 02-12, #1392).
   - Mes a mes, las tres causas que más plata cuestan, con su área y la fila «Las demás».
     La plata se reparte por los ítems. Contra la línea base, cuenta lo cargado hasta el
-    corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`.
-  - Falta correrlo en el PC con la línea base: tiene que cuadrar con 7.600 glosas y
-    $19.681.236.105,59. Las áreas las confirmó Yesid: «sí a las áreas» (PU-34).
+    corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`. Las áreas las confirmó Yesid: «sí a las
+    áreas» (PU-34).
+  - Corrido en el PC el 02-12 con la línea base: «Cuadra con la línea base congelada:
+    7600 glosas, $19.681.236.106». Las glosas van de julio a diciembre de 2026.
+  - Lo que mostró: TA2901 («Recargos no pactados», Facturación y Contratación) es la
+    primera causa de agosto a noviembre: $10.136.463.663 de los $19.681.236.106 (51 %).
+    Por la causal DE y por la hoja DEVOLUCIONES, $0.
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
   - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
     que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
     guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
     sin reiniciar, y la semana se mide con `tools\MEDIR_QUALITY_GATE.cmd`. Guía:
     `docs/QUALITY_GATE_F6.md`.
-  - Falta la semana en el PC con la bandera, la medición y la decisión de Yesid (P-295).
+  - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
+    el #1392 con `autodeploy_motor_local.cmd YA`.
+  - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
+    P-295.
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
+  - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
+    `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
+    que buscan por el nombre del paciente (P-297), el respaldo probado, la migración con
+    `--piloto` y `--deshacer`, y quién hace qué. `tools\PROBAR_RESPALDO.cmd` prueba una
+    copia de la base sin escribir nada.
+  - Para cerrarlo falta correr `PROBAR_RESPALDO` en el PC con una copia de verdad.
+    `CAMPOS_CIFRADOS` y la base no se tocan.
 - [ ] F8 · mapa de uso de las rutas
+  - Hecho el 02-12 (paquete F7 a F10). El motor cuenta cada ruta por día en `uso_rutas`,
+    sin números de glosa ni quién. `tools\MAPA_DE_USO.cmd` saca el mapa de 30 días, con
+    la columna «decision» vacía. Guía: `docs/MAPA_DE_USO.md`.
+  - Falta que cuente 30 días en el PC desde el despliegue, y marcar «se queda» o «se apaga».
 - [ ] F9 · gate rápido
+  - Medido el 02-12, sin cambiar nada: 963 s (16 minutos) con 4 núcleos y 36.273 pruebas.
+  - Con 8 trabajadores no baja: el procesador va al 98 %, y cada trabajador usa cerca de
+    1,6 GB, así que con 8 se acabó la memoria.
+  - La cifra vieja quedó corregida en `CLAUDE.md`, `scripts/verificar.sh` y
+    `tools/VERIFICAR.cmd`. Las dos corridas en el mismo commit están en la bitácora del
+    paquete.
 - [ ] F10 · aging por pagador
+  - Hecho el 02-12 (paquete F7 a F10). `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada
+    pagador por tramo (0-30, 31-60, 61-90, más de 90) y por etapa. Los días hasta el pago
+    dicen «sin fecha» (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
+  - Falta correrlo en el PC y que Yesid decida P-296: qué es pendiente de pago, y de dónde
+    sale la fecha de pago.
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
@@ -197,6 +229,9 @@ Lo de esta semana, con su fuente:
 - El control del escrito: grabar en el juego dorado la HUS0000570465 (un párrafo de otra
   causal y un registro anestésico que no está en los soportes) y arreglar el freno.
 - Los vencimientos que no cuadran (Bandeja «vence 30/11», Asistente «9 días»).
+  → Arreglado el 02-12 (paquete F7 a F10). La ficha de la Bandeja dice «vence» con la
+  misma cuenta de los días, como Vencimientos (PN-23); el VENCE del libro sale aparte,
+  «Cartera: …». Falta verlo en el PC.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).

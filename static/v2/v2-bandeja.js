@@ -111,6 +111,19 @@
     var t = d === 1 ? '1 día' : d + ' días';
     return '<span class="v2-plazo v2-plazo-' + (d <= 3 ? 'ambar' : 'azul') + '" title="' + t + ' hábiles">' + t + '</span>';
   }
+  // 02-12-2026: «vence» es la fecha de la misma cuenta que los días (el motor la manda
+  // en fecha_vencimiento). Antes salía el VENCE del libro de Cartera: «vence 30/11/2026»
+  // junto a «2 días» (HUS0000577180). Si el libro dice otra fecha, se muestra aparte,
+  // como en Vencimientos (PN-23).
+  function venceDeLaFicha(c) {
+    if (!c.fecha_vencimiento) return '';
+    var html = '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>';
+    var cartera = String(c.vence_cartera || '').slice(0, 10);
+    if (cartera && cartera !== String(c.fecha_vencimiento).slice(0, 10)) {
+      html += '<span class="v2-tenue" title="El VENCE que traía el libro de Cartera. La fecha de arriba es la del plazo que cuenta el motor: 15 días hábiles desde la recepción, sin festivos.">Cartera: ' + V2.fechaDia(cartera) + '</span>';
+    }
+    return html;
+  }
   function etiquetaEscrito(v) {
     var x = VEREDICTO[v] || VEREDICTO.SIN_CALIFICAR;
     return '<span class="v2-tag v2-tag-' + x.tono + ' v2-estado-escrito">' + icono(x.ico) + esc(x.corto) + '</span>';
@@ -1114,7 +1127,7 @@
       '<div class="fx-chips">' + (c.radicado ? '<span class="v2-codigo">Rad. ' + esc(c.radicado) + '</span>' : '') +
       (c.consecutivo_dgh ? '<span class="v2-codigo">DGH ' + esc(c.consecutivo_dgh) + '</span>' : '') +
       '<span class="v2-tenue">Glosa #' + f.id + (c.etapa ? ' · ' + esc(c.etapa.toLowerCase()) : '') + (c.estado ? ' · ' + esc(c.estado.toLowerCase()) : '') + '</span></div></div>' +
-      '<div class="fx-vence">' + plazo(c.dias) + (c.fecha_vencimiento ? '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>' : '') + '</div></header>' +
+      '<div class="fx-vence">' + plazo(c.dias) + venceDeLaFicha(c) + '</div></header>' +
       // Banda del veredicto
       // F1 (02-12-2026): los cinco plazos de la factura. Vacío si el reloj está apagado.
       '<div id="fx-reloj"></div>' +

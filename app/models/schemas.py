@@ -401,6 +401,11 @@ class GlosaResult(BaseModel):
     # 23-11-2026 (PN-82): si este análisis contestó un concepto de la glosa del
     # libro, cuál glosa y cuál concepto. La pantalla lo dice. None si no.
     glosa_del_libro: Optional[GlosaDelLibro] = None
+    # 02-12-2026: el paciente que ya tenía la glosa guardada (la ficha), cuando los
+    # soportes no lo nombran. La cabecera decía «Paciente: no identificado en los
+    # soportes» con el nombre en la ficha. Solo si quien analiza puede ver al paciente
+    # (`bandeja_glosas.puede_ver_paciente`). None si no.
+    paciente_de_la_ficha: Optional[str] = None
 
 
 class GlosaHistorialItem(BaseModel):

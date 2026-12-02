@@ -91,3 +91,13 @@ def test_la_familia_del_codigo_sigue_dando_su_color():
     )
     i = js.index("function transformarChips(")
     assert "C[ÓO]DIGO" in js[i : i + 600]
+
+
+def test_sin_paciente_en_los_soportes_dice_el_de_la_ficha():
+    """02-12-2026: decía «no identificado en los soportes» con el nombre en la ficha."""
+    h = _cabecera({**GL_6763, "paciente_de_la_ficha": "<b>JUAN</b> FICTICIO"})
+    assert "&lt;b&gt;JUAN&lt;/b&gt; FICTICIO (de la ficha; no aparece en los soportes)" in h
+    # Si los soportes sí lo nombran, manda ese, y sin la ficha queda como antes.
+    h = _cabecera({**GL_6763, "paciente": "ANA", "paciente_de_la_ficha": "JUAN"})
+    assert "Paciente: ANA<" in h and "JUAN" not in h
+    assert "Paciente: no identificado en los soportes" in _cabecera(GL_6763)
