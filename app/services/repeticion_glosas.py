@@ -59,6 +59,29 @@ _APAGADO_EN_LA_REPETICION = {
     "GLOSA_GRABAR_GLOSAS": "0",
 }
 
+#: Cómo empiezan los avisos que pone la pantalla de «Analizar glosa»
+#: (`app/api/routers/analizar.py`) antes y después del análisis: los de los soportes
+#: del servidor y del auditor forense, y el de lo que subió el gestor y no se leyó.
+#: La repetición corre solo el análisis, así que nunca salen. Hasta el 02-12-2026 la
+#: grabadora a veces los alcanzaba a guardar (`grabadora_glosas.foto_del_resultado`), y
+#: la repetición los daba por «ya no sale el aviso». Una prueba comprueba que cada uno
+#: sigue escrito así en la pantalla.
+AVISOS_DE_LA_PANTALLA = (
+    r"Glosa de tarifas o de cobertura: no se leyeron los folios de los soportes",
+    r"El mapa de folios lo armó Groq con el texto de los PDF",
+    r"El auditor forense no pudo leer los folios de los soportes",
+    r"Del servidor de radicación no se pudo leer «",
+    r"El motor no pudo abrir .+ en el servidor de radicación: no lo alcanza",
+    r"No se leyó «.+», que usted subió",
+)
+_DE_LA_PANTALLA = re.compile("|".join(f"(?:{a})" for a in AVISOS_DE_LA_PANTALLA))
+
+
+def es_de_la_pantalla(aviso: Any) -> bool:
+    """¿Este aviso lo pone la pantalla de «Analizar» y no el análisis?"""
+    return bool(_DE_LA_PANTALLA.match(str(aviso or "")))
+
+
 IGUAL = "IGUAL"
 CAMBIO = "CAMBIÓ"
 PEOR = "PEOR"
@@ -270,8 +293,10 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
             )
         if antes != ahora:
             r.decisiones.append(limpiar(f"{campo}: {antes or '—'} → {ahora or '—'}"))
-    corr_antes = [str(c) for c in (viejo.get("correcciones") or [])]
-    corr_ahora = [str(c) for c in (nuevo.get("correcciones") or [])]
+    # 02-12-2026: los avisos que pone la pantalla de «Analizar» no los produce el
+    # análisis que se repite: no se comparan (ver `AVISOS_DE_LA_PANTALLA`).
+    corr_antes = [str(c) for c in (viejo.get("correcciones") or []) if not es_de_la_pantalla(c)]
+    corr_ahora = [str(c) for c in (nuevo.get("correcciones") or []) if not es_de_la_pantalla(c)]
     r.correcciones_nuevas = [limpiar(c) for c in corr_ahora if c not in corr_antes]
     r.correcciones_que_ya_no = [limpiar(c) for c in corr_antes if c not in corr_ahora]
     frases_antes = _frases(viejo.get("dictamen") or "")

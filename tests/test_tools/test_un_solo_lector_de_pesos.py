@@ -83,6 +83,10 @@ _PERMITIDAS: dict[str, str] = {
     "tools/masivo_tramites_dgh.py::pesos": (
         "formatea el valor del MASIVO como '$93.622.499,98' para el correo al Ing.; no lee"
     ),
+    "tools/medir_quality_gate.py::_num": (
+        "formatea conteos, promedios y dólares de la medición del quality gate (F6) para "
+        "la pantalla; no lee pesos de ningún archivo"
+    ),
     # ── Rangos de páginas de PDF: no son pesos ───────────────────────────
     "tools/suite_cartera_hus/nucleo/pdf_tools.py::parse_paginas": (
         "parsea rangos de páginas ('1-3,7'), no valores monetarios"
