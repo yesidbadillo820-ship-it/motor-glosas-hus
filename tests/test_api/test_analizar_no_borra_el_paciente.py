@@ -25,6 +25,7 @@ from app.services.glosa_service import (
     PACIENTE_SIN_IDENTIFICAR,
     es_paciente_de_relleno,
     paciente_a_guardar,
+    paciente_de_la_ficha,
 )
 
 FACTURA = "HUS0009200001"
@@ -60,6 +61,29 @@ class TestLaRegla:
         assert paciente_a_guardar("N/A", None) == "N/A"
         assert paciente_a_guardar("N/A", "") == "N/A"
         assert paciente_a_guardar(PACIENTE_SIN_IDENTIFICAR, "N/A") == PACIENTE_SIN_IDENTIFICAR
+
+    def test_el_de_la_ficha_solo_lo_ve_quien_puede_ver_al_paciente(self):
+        """02-12-2026: la cabecera de Analizar dice el paciente de la ficha cuando los
+        soportes no lo nombran, con la regla de la Bandeja (E00, Ley 1581 de 2012)."""
+        from types import SimpleNamespace
+
+        g = SimpleNamespace(
+            paciente=NOMBRE + " CC 1098765432", auditor_email="duena@ejemplo.test", gestor_nombre=""
+        )
+        coordinacion = SimpleNamespace(rol="COORDINADOR", email="c@ejemplo.test", nombre="C")
+        duena = SimpleNamespace(rol="AUDITOR", email="duena@ejemplo.test", nombre="D")
+        consulta = SimpleNamespace(rol="VIEWER", email="v@ejemplo.test", nombre="V")
+        otro_gestor = SimpleNamespace(rol="AUDITOR", email="otro@ejemplo.test", nombre="O")
+
+        visto = paciente_de_la_ficha(PACIENTE_SIN_IDENTIFICAR, g, coordinacion)
+        assert visto.startswith(NOMBRE) and "1098765432" not in visto  # la cédula, tapada
+        assert paciente_de_la_ficha("N/A", g, duena) == visto
+        assert paciente_de_la_ficha(PACIENTE_SIN_IDENTIFICAR, g, consulta) is None
+        assert paciente_de_la_ficha(PACIENTE_SIN_IDENTIFICAR, g, otro_gestor) is None
+        # Si el análisis trajo un nombre, o la ficha no tiene uno de verdad, no hace falta.
+        assert paciente_de_la_ficha("MARIA FICTICIA", g, coordinacion) is None
+        sin_nombre = SimpleNamespace(paciente="N/A", auditor_email="", gestor_nombre="")
+        assert paciente_de_la_ficha(PACIENTE_SIN_IDENTIFICAR, sin_nombre, coordinacion) is None
 
 
 # ─── La ruta de verdad ──────────────────────────────────────────────────────
@@ -187,3 +211,18 @@ class TestLaRutaDeVerdad:
         _guardada(db_session, paciente="N/A")
         _analizar(client)
         assert _la_unica(db_session).paciente == "MARIA FICTICIA"
+
+    def test_la_cabecera_recibe_el_paciente_de_la_ficha(self, client, db_session):
+        """02-12-2026: la cabecera decía «Paciente: no identificado en los soportes»
+        con el nombre en la ficha. La respuesta trae ahora el de la ficha."""
+        _guardada(db_session)
+        d = _analizar(client).json()
+        assert es_paciente_de_relleno(d["paciente"])
+        assert d["paciente_de_la_ficha"] == NOMBRE
+
+    def test_con_el_nombre_de_la_ia_no_va_el_de_la_ficha(
+        self, client, db_session, paciente_de_la_ia
+    ):
+        paciente_de_la_ia["nombre"] = "MARIA FICTICIA"
+        _guardada(db_session)
+        assert _analizar(client).json()["paciente_de_la_ficha"] is None

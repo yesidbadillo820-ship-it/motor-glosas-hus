@@ -145,6 +145,14 @@ async def _cronometro_middleware(request, call_next):
                 )
         except Exception as e:  # noqa: BLE001 — medir no puede tumbar una petición
             _avisar_una_vez("el cronómetro de las peticiones", e)
+        # F8 (02-12-2026): cuántas veces se usa cada ruta, por su plantilla y por día.
+        # Solo suma en memoria; la base la escribe un hilo aparte (app/services/uso_rutas.py).
+        try:
+            from app.services.uso_rutas import anotar_peticion
+
+            anotar_peticion(request)
+        except Exception as e:  # noqa: BLE001 — contar no puede tumbar una petición
+            _avisar_una_vez("el contador de uso de las rutas (F8)", e)
         peticion_actual.reset(_marca)
 
 

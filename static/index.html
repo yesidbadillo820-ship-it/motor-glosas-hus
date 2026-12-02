@@ -26131,6 +26131,9 @@ function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
   var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
+  // 02-12-2026: si los soportes no nombran al paciente pero la ficha sí, se dicen
+  // los dos datos (antes, «no identificado» con el nombre en la ficha).
+  var deFicha = String(d.paciente_de_la_ficha || '').trim();
   var msg = String(d.mensaje_tiempo || '');
   var tono = d.color_tiempo
     ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
@@ -26146,7 +26149,7 @@ function pintarCabeceraResultado(d){
         : '')
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
-    +'<span class="pill pill-gray">Paciente: '+escHtml(sinPac ? 'no identificado en los soportes' : pac)+'</span>'
+    +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
     // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
     // dictamen lo ve el administrador; al gestor no le dice nada.
     +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')

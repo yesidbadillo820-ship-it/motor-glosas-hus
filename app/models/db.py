@@ -2484,3 +2484,24 @@ class UsoPantallaRecord(Base):
 
     # Un renglón por día, pantalla y rol: abrir otra vez solo suma.
     __table_args__ = (Index("ux_uso_pantalla_dia_rol", "fecha", "pantalla", "rol", unique=True),)
+
+
+class UsoRutaRecord(Base):
+    """Cuántas veces se llamó cada ruta del motor, por día (F8 del plan único, 02-12-2026).
+
+    El plan: «las rutas ordenadas por uso real: cuántas veces se llamó en 30 días y cuáles
+    nunca». Hasta hoy nada lo guardaba: el cronómetro de las peticiones vive en memoria y se
+    borra al reiniciar. Lleva la plantilla de la ruta (`/glosas/{glosa_id}`), nunca el número
+    ni un dato de la glosa, y no lleva quién. Lo llena `app/services/uso_rutas.py`.
+    """
+
+    __tablename__ = "uso_rutas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fecha = Column(Date, nullable=False)  # el día, en hora de Bogotá
+    metodo = Column(String(10), nullable=False)  # GET, POST…
+    ruta = Column(String(250), nullable=False)  # la plantilla, sin datos
+    veces = Column(Integer, nullable=False, default=0)
+
+    # Un renglón por día y ruta: llamarla otra vez solo suma.
+    __table_args__ = (Index("ux_uso_ruta_dia", "fecha", "metodo", "ruta", unique=True),)
