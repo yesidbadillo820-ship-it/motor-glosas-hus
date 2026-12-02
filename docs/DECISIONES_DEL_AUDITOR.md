@@ -9631,6 +9631,10 @@ mensaje de Yesid del 01-12-2026.
   - *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después
     de la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí,
     serían las 00:01:00 y no la 01:00:00. La frase de arriba va tal cual la dio Yesid.
+    → *Yesid, el mismo día:* «El aviso del T00:01:00 se queda como nota, pero no explica
+    las 32: ese comentario es de cuando el motor arma una glosa desde el DGH, y la fecha de
+    recepción se copia del Excel tal cual (recepcion_service._a_fecha). No hay nada que
+    corregir por eso.»
 - **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
   el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
   SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`
@@ -11545,7 +11549,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
   · la bitácora de la Fase 1 · la del Decreto 780 y la Ley 100 · decide Yesid o
   Jurídica)*
-- **P-288 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
+- **P-289 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
   respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
   (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
   del motor. En la consulta C, solo 209 tienen `dictamen_generado_en` y fecha de
@@ -11570,6 +11574,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* la línea base queda como se congeló. *(02-12-2026 · lo vio Claude en
   el ensayo y la congelación del PC · la bitácora de la congelación de F0 · decide Yesid)*
+
+  *Antes se llamaba P-288.* El mismo 02-12, el #1370 le dio ese número a lo que encontró
+  el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
+  siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
+  nombran P-288.
 
 ### Mesa de conciliación
 

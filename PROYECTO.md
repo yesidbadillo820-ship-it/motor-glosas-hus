@@ -29,7 +29,7 @@ motor arranca.
 
 **La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
 versión del #1368. Faltan sus tres archivos en el repositorio. Las cifras 1 y 2 se leen con
-la nota de P-288.
+la nota de P-289.
 
 **Los frentes:**
 - [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);

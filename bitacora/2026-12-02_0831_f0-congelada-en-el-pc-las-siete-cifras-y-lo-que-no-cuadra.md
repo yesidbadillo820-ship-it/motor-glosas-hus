@@ -57,12 +57,16 @@ OK.
   No es así: son horas de relleno.
 - *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después de
   la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí, serían
-  las 00:01:00 y no la 01:00:00. La línea va tal cual la dio Yesid.
+  las 00:01:00 y no la 01:00:00. La línea va tal cual la dio Yesid. Yesid aclaró que el
+  aviso se queda como nota pero no explica las 32: ese comentario es de cuando el motor arma
+  una glosa desde el DGH, y la fecha de recepción se copia del Excel tal cual
+  (`recepcion_service._a_fecha`). No hay nada que corregir por eso.
 
 **Lo que no cuadra:**
 - **Las cifras 1 y 2 miden la fecha del dictamen, no la respuesta.** Al menos 4.894 de las
   6.133 «vencidas sin dictamen» ya están respondidas: les falta `dictamen_generado_en`. Se le
-  preguntó a Yesid (P-288).
+  preguntó a Yesid (P-289). Se anotó primero como P-288, pero ese número lo tomó el #1370
+  (el mapa de defensa de la normativa), que llegó primero a `motor-glosas`.
 - **La cifra 6 arranca en cero:** con la meta «bajar», no puede mejorar. Solo avisaría si
   aparecen devoluciones.
 - **Las 1.035 glosas sin ítems son las mismas 1.035 sin fecha de vencimiento.** Se
@@ -83,7 +87,7 @@ cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
   - subir al chat el `.json` y el `.sha256` de `D:\USUARIO CARTERA\Documents\LINEA BASE
     GLOSAS`. El CSV ya llegó: su huella empieza por `f4ff6fad` y se compara con el
     `.sha256`;
-  - contestar P-288.
+  - contestar P-289.
 - **Claude:** revisar los tres archivos (que no traigan datos personales y que la huella
   coincida) y dejarlos en `data/linea_base/`. Van en un PR en borrador, junto con el arreglo
   de la numeración del registro.
@@ -95,7 +99,7 @@ cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
 
 #### CHANGELOG
 - `docs/DECISIONES_DEL_AUDITOR.md`:
-  - P-288, nueva;
+  - P-289, nueva (primero se llamó P-288);
   - en PU-24, la línea de Yesid sobre la hora y el aviso del T00:01:00.
 - `data/linea_base/LEAME.md`: la línea de PU-24 y que se comprobó en modo lectura.
 - `PROYECTO.md`: F0, congelada en el PC.
