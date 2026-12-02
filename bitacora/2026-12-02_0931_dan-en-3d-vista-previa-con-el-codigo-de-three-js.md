@@ -175,12 +175,22 @@ D.A.N.Y es su muñeco en 3D en el motor:
 - Se probó en el motor de prueba completo: sale en la barra y en «Analizar», al tocarlo
   saluda con el globo y los corazones, y el de la barra se aparta sin gastar nada
   mientras «Analizar» muestra el suyo.
+- Yesid fusionó el PR #1386 el mismo 02-12. El autodespliegue lo llevó al PC de cartera.
+- **Comprobado en el caso real:** a la 1:52 p. m. del mismo día, Yesid mandó la captura
+  del motor en el PC de cartera (iaglosassinac.help, «Analizar» con la glosa 12029
+  abierta). Sale su muñeco en 3D, al lado de la caja, porque con la glosa abierta no hay
+  sitio encima (así se acomoda D.A.N.Y desde el 20-11). El PC de cartera sí tiene
+  tarjeta de video.
+- En esa captura se notó otra cosa, que no es del muñeco: la campana y el robot de la
+  barra de la página de siempre se ven casi negros, con el dibujo apenas visible. El
+  disfraz de Navidad les pone fondo azul noche (`static/tema-navidad.css`, desde el
+  28-10). Yesid pidió revisarlo: se arregló en su propio frente
+  (`bitacora/2026-12-02_1411_la-campana-y-el-robot-casi-negros-en-navidad.md`).
 
 #### PENDIENTE
 
-- Que se fusione el PR del muñeco 3D en el motor.
-- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, y diga si
-  el PC sigue normal. Si no sale, en la consola (F12) `Dany3D.motivo()` dice por qué.
+- Que Yesid diga si el PC de cartera sigue normal con el muñeco 3D (ya lo ve: captura de
+  la 1:52 p. m. del 02-12).
 - Que Yesid confirme lo que propuso Claude en PN-97: el plano en los PC sin tarjeta de
   video, y la foto del color a 512 puntos.
 
