@@ -1335,6 +1335,17 @@ la entrada posible es la EMA, no la línea. Ejemplo del 02-12 a las 11:42:
 Antes el mapa ponía «frenada ahora (precio bajo la EMA)», y no era cierto del
 todo: la EMA no frenaba la compra, subía el nivel.
 
+**Dónde van las etiquetas.** Junto a la última vela. Las líneas siguen hacia la
+derecha: 40 velas, que se cambian en «Largo de las líneas». Antes las etiquetas
+iban al final de las líneas, y los dos tableros, que van pegados a la derecha,
+las tapaban. Captura del 02-12 a las 12:00:
+
+- el tablero de resultados tapaba los números de TP1, TP2 y TP3 de la venta
+  posible;
+- el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
+
+Las etiquetas del cono siguen en la punta del cono, a 1 hora.
+
 **El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
 cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
 en `mercados/oro/tradingview/perfil_volatilidad.json`.
