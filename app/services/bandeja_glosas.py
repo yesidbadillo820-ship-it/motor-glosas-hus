@@ -1522,6 +1522,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 "motivo_entidad": observacion_propia(
                     c.observacion_eps, c.codigo_glosa, c.valor_objetado
                 ),
+                # F2 (02-12-2026, PU-32): el sello de la evidencia de su escrito.
+                "sello": veredicto_guardado.leer_sello(c),
             }
             for c in cs
         ]

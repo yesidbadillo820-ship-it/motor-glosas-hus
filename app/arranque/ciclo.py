@@ -323,6 +323,9 @@ async def lifespan(app: FastAPI):
         # El concepto de la glosa del libro que contesta (23-11-2026, PN-82).
         # Las glosas viejas quedan vacías.
         ("responde_concepto_id", "INTEGER"),
+        # El sello de la evidencia del escrito calificado (02-12-2026, F2, PU-32).
+        # Las glosas viejas quedan vacías: no se adivina.
+        ("veredicto_sello", "TEXT"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:
@@ -936,6 +939,13 @@ async def lifespan(app: FastAPI):
     # importar si viene, y se usa al exportar para DGH.
     _CONCEPTOS_GLOSA_MISSING = [
         ("codigo_syscafe", "VARCHAR(20)"),
+        # El sello de la evidencia de cada ítem (02-12-2026, F2, PU-32). Los ítems
+        # viejos quedan vacíos, «sin sello».
+        ("sello_evidencia", "VARCHAR(16)"),
+        ("sello_motivo", "TEXT"),
+        ("sello_soportes", "TEXT"),
+        ("sello_huella", "VARCHAR(64)"),
+        ("sello_en", "TIMESTAMP WITH TIME ZONE"),
     ]
     for col_name, col_ddl in _CONCEPTOS_GLOSA_MISSING:
         try:

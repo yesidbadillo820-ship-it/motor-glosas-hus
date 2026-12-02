@@ -47,6 +47,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Iterator, Optional
 
+from app.core.logging_utils import logger
 from app.services import grabadora_glosas as grab
 
 # En la repetición nada sale del PC: ni la IA de verdad ni la analítica. El
@@ -106,6 +107,11 @@ class Repeticion:
     sobraron: list[str] = field(default_factory=list)
     prompts_distintos: int = 0
     segundos: float = 0.0
+    # F2 (02-12-2026, PU-32): el sello de la evidencia del escrito grabado y el del
+    # escrito de hoy, con la misma regla (`veredicto_guardado.sello_de_la_evidencia`).
+    sello_antes: str = ""
+    sello_ahora: str = ""
+    motivo_del_sello: str = ""
 
 
 class _ClienteBloqueado:
@@ -217,6 +223,7 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
     """Lo que cambió entre el escrito grabado y el de hoy."""
     nombres = [viejo.get("paciente"), nuevo.get("paciente")]
     limpiar = lambda t: sin_paciente(str(t), nombres)  # noqa: E731
+    _poner_los_sellos(viejo, nuevo, r, limpiar)
 
     b_antes, b_ahora = _bloqueos(viejo), _bloqueos(nuevo)
     r.bloqueos_nuevos = [b for b in b_ahora if b not in b_antes]
@@ -296,6 +303,33 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
     else:
         r.estado = IGUAL
     return r
+
+
+def sello_del_resultado(resultado: dict, codigo: str) -> dict:
+    """El sello de la evidencia (F2, PU-32) de un resultado del análisis, grabado
+    o de hoy, con la misma regla con que lo guarda el motor."""
+    from app.services.veredicto_guardado import sello_de_la_evidencia
+
+    return sello_de_la_evidencia(
+        str(resultado.get("dictamen") or ""),
+        [codigo],
+        resultado.get("verificacion_citas"),
+        resultado.get("soportes_citados"),
+    )
+
+
+def _poner_los_sellos(viejo: dict, nuevo: dict, r: Repeticion, limpiar) -> None:
+    """El sello del escrito grabado y el del de hoy. No cambia el IGUAL, el CAMBIÓ
+    ni el PEOR: se cuenta aparte, en el resumen."""
+    try:
+        antes = sello_del_resultado(viejo, r.codigo)
+        ahora = sello_del_resultado(nuevo, r.codigo)
+    except Exception:
+        logger.exception(f"[REPETICION] glosa {r.glosa_id}: no se pudo armar el sello")
+        r.sello_antes = r.sello_ahora = ""
+        return
+    r.sello_antes, r.sello_ahora = antes["estado"], ahora["estado"]
+    r.motivo_del_sello = limpiar(ahora.get("motivo") or "")
 
 
 # El bloqueo de las citas lleva la cuenta en el texto («2 hallazgo(s)
@@ -505,6 +539,7 @@ def resumen(repeticiones: list[Repeticion], version_hoy: str) -> str:
             f"  En {prompts} el prompt de hoy ya no es el grabado: esas usan la respuesta vieja "
             "de la IA, y lo que contestaría hoy solo lo dice una corrida real."
         )
+    renglones += _los_sellos(repeticiones)
     renglones.append(
         "  Se quitó el nombre del paciente que reconoció el motor y los números de documento; "
         "revise el texto antes de pegarlo en el chat."
@@ -517,6 +552,40 @@ def resumen(repeticiones: list[Repeticion], version_hoy: str) -> str:
         for r in grupo:
             renglones += _detalle(r)
     return "\n".join(renglones)
+
+
+_NOMBRE_DEL_SELLO = {
+    "VERIFICADO": "verificado con soporte",
+    "NO_VERIFICADO": "no verificado",
+    "REFUTADO": "refutado",
+}
+
+
+def _los_sellos(repeticiones: list[Repeticion]) -> list[str]:
+    """El antes y el después del sello de la evidencia (F2): el del escrito grabado
+    y el del escrito de hoy, con la misma regla. Antes del 02-12-2026 el motor no
+    guardaba ningún sello."""
+    con_sello = [r for r in repeticiones if r.sello_ahora]
+    if not con_sello:
+        return []
+    renglones = ["", "Sello de la evidencia (F2), con la misma regla sobre los dos escritos:"]
+    for clave, nombre in _NOMBRE_DEL_SELLO.items():
+        antes = sum(1 for r in con_sello if r.sello_antes == clave)
+        ahora = sum(1 for r in con_sello if r.sello_ahora == clave)
+        renglones.append(f"  · {nombre}: grabado {antes} → hoy {ahora}")
+    renglones.append(
+        "  El sello no llama a la IA ni cambia el escrito: se arma con la revisión de citas y "
+        "los soportes hallados que ya trae el análisis."
+    )
+    for r in con_sello:
+        if r.sello_ahora != "VERIFICADO" or r.sello_antes != r.sello_ahora:
+            renglones.append(
+                f"  #{r.glosa_id} · {r.codigo or 's/código'}: "
+                f"{_NOMBRE_DEL_SELLO.get(r.sello_antes, 'sin sello')} → "
+                f"{_NOMBRE_DEL_SELLO.get(r.sello_ahora, 'sin sello')}"
+                + (f" · {' '.join(r.motivo_del_sello.split())[:300]}" if r.motivo_del_sello else "")
+            )
+    return renglones
 
 
 def _detalle(r: Repeticion) -> list[str]:

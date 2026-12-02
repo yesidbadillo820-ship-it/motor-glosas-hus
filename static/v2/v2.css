@@ -863,6 +863,10 @@ body.dark .bj-fila.bj-elegida { background: #172554; }
 .fx-hito { display: flex; gap: 10px; align-items: flex-start; }
 .fx-hito .v2-plazo { flex-shrink: 0; min-width: 7.5em; text-align: center; }
 .fx-hito p { margin: 2px 0 0; }
+/* F2 (02-12-2026): el sello de la evidencia de cada ítem. Solo acomoda; los colores son los del plazo. */
+.fx-sello { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 6px 0; }
+.fx-sello .v2-plazo { flex-shrink: 0; }
+.fx-sello-soportes { margin: 2px 0 0; padding-left: 18px; width: 100%; }
 /* F3 (02-12-2026): la ficha del pagador. Solo acomoda; sin colores nuevos. */
 .fx-pagador-campos { display: grid; gap: 10px; margin: 0; }
 .fx-pagador-campo { display: grid; grid-template-columns: 7.5em 1fr; gap: 4px 14px; align-items: start; }

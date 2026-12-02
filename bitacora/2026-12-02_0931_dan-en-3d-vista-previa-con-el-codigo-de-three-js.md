@@ -98,6 +98,47 @@ arranca en ese visor:
 - La escala empieza diciendo 1.0x, y con su propia cuenta es 0,8.
 - Como el anterior, trae Three.js de internet.
 
+**El muñeco «de verdad».** Yesid pidió: «quiero que se vea como este muñeco no como un
+muñeco echo en paint de circulos y palos». Se rehízo con código:
+
+- bolas de nieve con grumos y grano, con luz de estudio y sombras;
+- sombrero de fieltro con la copa hundida y bufanda tejida;
+- ramas con nudos y ojos con iris.
+
+Mejoró, pero no quedó igual a su imagen. De los primeros ojos dijo «parece drogado»: el
+iris se hundía en la curva del ojo y reflejaba la luz. Ya se corrigió. Después insistió:
+«quiero este muñeco tal cual literal osea el mismo no quiero otro». Esa versión no se
+publicó.
+
+- Con figuras de código nunca va a quedar el mismo, porque su imagen es una ilustración
+  hecha con IA.
+- Para tener el mismo hay que convertir su imagen en un modelo 3D, con una IA que pasa de
+  imagen a 3D: Hunyuan3D o TRELLIS, gratis en Hugging Face, o Meshy y Tripo, de pago.
+- Lo que la imagen no muestra (la espalda) lo inventa la IA. El modelo trae una sola
+  cara: las de cada estado no salen solas.
+- Faltan dos cosas:
+  - la imagen como archivo, porque pegada en el chat no llega como archivo;
+  - el visto bueno de Yesid para subirla a Hugging Face.
+
+**Su muñeco, en 3D.** Mandó la imagen con las cuatro vistas (frente, derecha, atrás,
+izquierda) y dijo «sí, súbala a Hugging Face». Desde aquí no se pudo: sin cuenta, este
+servidor ya no tenía cupo de GPU, y el formulario del token no abrió en este chat. Desde el
+PC del hospital tampoco, porque la red bloquea Hugging Face. Lo hizo él desde el celular:
+subió a TRELLIS la vista de frente (recortada y limpia) y mandó el modelo (`sample.glb`).
+
+- Es su muñeco: el sombrero, la bufanda con su cola, la cara, los botones y las ramas.
+- Es una sola pieza de 23.757 triángulos, con su textura. Se mueve entero:
+  - respira y se mece;
+  - salta al celebrar;
+  - se inclina al pensar y al dormir;
+  - tiembla si está preocupado;
+  - gira hacia el cursor.
+- «Malla» muestra sus triángulos de verdad.
+- El modelo va dentro de la página publicada, en texto, porque las páginas de Claude no
+  sirven archivos `.glb`. Si se pierde, se saca de ahí o se vuelve a generar con la imagen.
+- La rama del lado derecho salió oscura y la del otro lado corta. Así lo hizo TRELLIS, con
+  una sola vista.
+
 **Los temas animados.** Yesid preguntó «que paso con los temas animados para el MOTOR DE
 GLOSAS?». Respuesta:
 
@@ -109,26 +150,45 @@ GLOSAS?». Respuesta:
   - los disfraces de temporada: Navidad, del 1 de noviembre al 31 de diciembre, y
     Halloween. Cada uno trae 4 animaciones.
 
+**Su muñeco, en el motor de verdad (P-291).** A «¿lo meto así al motor de verdad, en
+lugar del D.A.N.Y plano de hoy?», Yesid contestó «si». Desde este cambio, en Navidad,
+D.A.N.Y es su muñeco en 3D en el motor:
+
+- Va en el mismo botón y del mismo tamaño que el D.A.N.Y plano: sentado sobre la caja de
+  «Analizar» y en la barra de arriba de la página nueva. El globo, los corazones, el
+  teclado y «Esconder a D.A.N.Y» son los de siempre.
+- Hace lo de cada estado: respira, se mece al saludar, piensa con tres puntos, salta al
+  celebrar con chispas, tiembla con una gota si está preocupado y duerme con las «z».
+  Gira un poco hacia el cursor.
+- Solo en Navidad (del 1 de noviembre al 31 de diciembre, con el tema). El resto del año
+  vuelve el robot plano.
+- **Se queda el plano** en un PC que no puede mostrar 3D y también en uno sin tarjeta de
+  video, donde el 3D lo dibujaría el procesador. Se midió: así, el navegador pasó de
+  gastar el 5 % de un núcleo del procesador a gastar el 363 %. En esos PC no se baja
+  nada.
+- Nada sale a internet: la librería 3D (Three.js, 655 KB) y el muñeco (487 KB) están
+  dentro del motor, y se bajan solo en Navidad, cuando D.A.N.Y está a la vista.
+- Para cuidar el equipo, dibuja 30 cuadros por segundo como mucho y se para cuando no se
+  ve: escondido, en otra pantalla o en otra pestaña.
+- El archivo del muñeco es el que mandó Yesid, más liviano: la foto de su color pasó a
+  JPG de 512 puntos. Se comparó foto a foto con el de 1024 y en el botón se ve igual.
+- Se probó en el motor de prueba completo: sale en la barra y en «Analizar», al tocarlo
+  saluda con el globo y los corazones, y el de la barra se aparta sin gastar nada
+  mientras «Analizar» muestra el suyo.
+
 #### PENDIENTE
 
-- Que Yesid diga si D.A.N.Y va al motor en 3D o con el dibujo plano de hoy vestido de
-  muñeco de nieve (P-291).
-- Que se fusione el PR del nombre D.A.N.Y en el motor (PN-97).
-- D.A.N.Y con el aspecto de la imagen y no de círculos y palos (lo pidió Yesid el mismo
-  día): en eso se está trabajando.
+- Que se fusione el PR del muñeco 3D en el motor.
+- Que Yesid lo vea en el PC de cartera cuando el autodespliegue baje el cambio, y diga si
+  el PC sigue normal. Si no sale, en la consola (F12) `Dany3D.motivo()` dice por qué.
+- Que Yesid confirme lo que propuso Claude en PN-97: el plano en los PC sin tarjeta de
+  video, y la foto del color a 512 puntos.
 
 #### LO QUE SIGUE
 
-- Terminar a D.A.N.Y con el aspecto de la imagen: nieve con volumen y textura, sombrero
-  de fieltro, bufanda tejida, ramas de verdad, luz de estudio y sombras.
-- Según lo que escoja en la P-291:
-  - **en 3D:**
-    - Three.js copiado dentro del motor, para no depender de internet;
-    - D.A.N.Y en el lugar del de hoy, con los mismos estados y el mismo «Esconder»;
-    - el dibujo plano, donde el PC no tenga aceleración de video;
-    - su prueba, y verlo primero en el PC de cartera;
-  - **en plano:** el traje de muñeco de nieve en `static/glosin.js`, para la temporada de
-    Navidad.
+- Si las ramas molestan: repetir en TRELLIS con la vista de frente sin el menú encima,
+  o con las cuatro vistas, y pasar el archivo nuevo con `tools/preparar_modelo_dany.py`
+  (ver `static/dany/LEEME.md`).
 
 #### CHANGELOG
 
@@ -140,3 +200,26 @@ GLOSAS?». Respuesta:
   El código sigue diciendo Glosin.
 - `tests/test_frontend/test_glosin_el_robotcito.py`: comprueba el nombre nuevo, en el
   código y en el navegador, y que el viejo no quede en nada de lo que se ve.
+- **El muñeco 3D en el motor (P-291):**
+  - `static/dany3d.js` (nuevo): en Navidad pone el muñeco 3D dentro del botón de
+    D.A.N.Y (`.gl-boton`) y esconde el dibujo plano. Lee el estado de `data-estado` y si
+    está escondido de `hidden`. Pide el contexto 3D antes de bajar nada: sin WebGL, o con
+    WebGL por software (SwiftShader, llvmpipe…), se queda el plano. Lee el `.glb` con su
+    propio lector (una pieza con su foto de color). Expone `window.Dany3D` (`activo`,
+    `motivo`, `cuadros`, `adornos`, `foto`) para las pruebas y para revisar con F12;
+  - `static/glosin.js`: al montar avisa con el evento `glosin:montado`;
+  - `static/index.html` y `static/v2.html`: cargan `static/dany3d.js` después de
+    `glosin.js`;
+  - `static/vendor/three.module.min-0.160.0.js` (nuevo): Three.js tal cual salió de
+    `npm pack three@0.160.0`, con su huella en `static/vendor/LEEME.md`;
+  - `static/dany/dany-navidad-20261202.glb` y `static/dany/LEEME.md` (nuevos): el
+    muñeco de Yesid y de dónde salió;
+  - `tools/preparar_modelo_dany.py` (nuevo): deja un `.glb` de TRELLIS listo para el
+    motor y dice si trae algo que el lector no sabe leer;
+  - `tests/test_frontend/test_dany_en_3d.py` (nuevo, 30 pruebas): la huella de Three.js
+    y del muñeco, la herramienta, el motor sirviendo los dos archivos, y en el navegador
+    cada caso de arriba.
+- `tests/test_tools/test_radiografia_errores.py`: la prueba de los 10 segundos mide el
+  tiempo de procesador de la radiografía y no el reloj. En la batería completa se caía
+  por lo ocupado del equipo (dos veces el 02-12: 12,4 s y más de 10 s), y sola tarda de
+  5 a 6,5 s de procesador.
