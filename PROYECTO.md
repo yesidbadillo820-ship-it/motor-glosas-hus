@@ -27,13 +27,15 @@ bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
 motor arranca.
 
-**La línea base ya no espera ninguna pregunta** (PU-23 a PU-29). La segunda parte se
-fusionó el 01-12 (#1368): falta que Yesid despliegue y la congele en el PC.
+**La línea base está congelada en el PC** desde el 02-12, con corte a las 8:21 a. m. y la
+versión del #1368. Faltan sus tres archivos en el repositorio. Las cifras 1 y 2 se leen con
+la nota de P-288.
 
 **Los frentes:**
 - [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
   la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
-  PU-29), fusionada el 01-12 (#1368). Faltan el despliegue y congelar en el PC.
+  PU-29), fusionada el 01-12 (#1368) y congelada en el PC el 02-12. Faltan los tres archivos
+  en `data/linea_base/`.
 - [ ] F1 · reloj de los cinco hitos
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem

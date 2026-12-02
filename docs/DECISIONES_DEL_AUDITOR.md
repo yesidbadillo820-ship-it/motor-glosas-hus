@@ -11536,6 +11536,31 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
   · la bitácora de la Fase 1 · la del Decreto 780 y la Ley 100 · decide Yesid o
   Jurídica)*
+- **P-288 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
+  respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
+  (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
+  del motor. En la consulta C, solo 209 tienen `dictamen_generado_en` y fecha de
+  vencimiento: 181 en plazo y 28 tarde.
+  - **La cuenta, con los cinco montones de la C:** a lo sumo 1.244 glosas tienen esa
+    fecha (181 + 28 + las 1.035 sin vencimiento). Por eso al menos 5.117 de las
+    respondidas no la tienen.
+  - **Al menos 4.894 de las 6.133 «vencidas sin dictamen» (la cifra 2) ya están
+    respondidas:** les falta la fecha, no la respuesta. Por eso la cifra 1 da 2,9 %.
+  - **La causa no está comprobada.** El campo ya estaba en el motor el 04-06-2026. Lo
+    escriben Analizar, el texto fijo, «Corregir a mano» y la respuesta automática. Falta
+    ver por qué ruta entraron las respondidas que no lo tienen.
+
+  ¿Las cifras 1 y 2 se quedan como las escribió la Parte V, con la fecha del dictamen, o
+  la respuesta se cuenta con otra fecha?
+
+  *Lo propone Claude:*
+  - el archivo congelado no se toca, y las cifras 1 y 2 se leen con esta nota al lado;
+  - en F1, el reloj de los cinco hitos, se decide qué fecha marca la respuesta;
+  - al comparar (F14) se dice cuánto de la subida de la cifra 1 viene de que las rutas
+    empezaron a anotar la fecha, y no de contestar más rápido.
+
+  *Mientras tanto:* la línea base queda como se congeló. *(02-12-2026 · lo vio Claude en
+  el ensayo y la congelación del PC · la bitácora de la congelación de F0 · decide Yesid)*
 
 ### Mesa de conciliación
 
