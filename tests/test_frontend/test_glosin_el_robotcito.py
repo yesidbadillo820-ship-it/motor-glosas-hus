@@ -1,7 +1,8 @@
-"""DAN, el robotcito del motor (20-11-2026, PN-68; el nombre, PN-72).
+"""D.A.N.Y, el robotcito del motor (20-11-2026, PN-68; el nombre, PN-72 y PN-97).
 
 Se llamó Glosín hasta que Yesid, el mismo 20-11-2026, pidió: «quiero que glosin
-se llame DAN». El código y este archivo siguen diciendo Glosin.
+se llame DAN». El 02-12-2026, viendo la vista previa en 3D, pidió: «el robot se
+llame D.A.N.Y». El código y este archivo siguen diciendo Glosin.
 
 Yesid, 20-11-2026: «como haria para tener una mascota interactiva en la pagina de
 motor de glosas». Del prototipo escogió el robot: «me gusta esa mascota sobre todo
@@ -152,26 +153,30 @@ def test_mi_cuenta_tiene_su_casilla():
     assert "pintarToggleGlosin();" in CLASICA
 
 
-def test_se_llama_dan_en_todo_lo_que_se_ve():
-    """PN-72. Yesid, 20-11-2026: «quiero que glosin se llame DAN». El código
-    sigue diciendo Glosin, y la preferencia «hus_glosin_escondido» no cambia:
-    quien ya lo escondió no lo ve volver."""
-    for texto in (
-        "Esconder a DAN",
-        "Soy DAN.",
-        'aria-label="DAN, el robotcito del motor: tóquelo para ver lo de hoy"',
-        'title="DAN"',
-        "«Mi cuenta» → «DAN, el robotcito»",
-        "window.toast('DAN', texto, 'info')",
-    ):
-        assert texto in GLOSIN, texto
-    for texto in (
-        "<span>🤖 DAN, el robotcito</span>",
-        "toast('DAN volvió', ",
-        "toast('DAN se fue a descansar', ",
-        "toast('DAN', texto, 'info');",
-    ):
-        assert texto in CLASICA, texto
+def test_se_llama_dany_en_todo_lo_que_se_ve():
+    """PN-97. Yesid, 02-12-2026: «el robot se llame D.A.N.Y» (antes, PN-72: «quiero
+    que glosin se llame DAN»). Cambia lo mismo que con DAN. El código sigue diciendo
+    Glosin, y la preferencia «hus_glosin_escondido» no cambia: quien ya lo escondió
+    no lo ve volver."""
+    en_glosin = (
+        "Esconder a {}",
+        "Soy {}.",
+        'aria-label="{}, el robotcito del motor: tóquelo para ver lo de hoy"',
+        'title="{}"',
+        "«Mi cuenta» → «{}, el robotcito»",
+        "window.toast('{}', texto, 'info')",
+    )
+    en_clasica = (
+        "<span>🤖 {}, el robotcito</span>",
+        "toast('{} volvió', ",
+        "toast('{} se fue a descansar', ",
+        "toast('{}', texto, 'info');",
+    )
+    for codigo, textos in ((GLOSIN, en_glosin), (CLASICA, en_clasica)):
+        for texto in textos:
+            assert texto.format("D.A.N.Y") in codigo, texto
+            # El nombre de antes no queda en nada de lo que se ve.
+            assert texto.format("DAN") not in codigo, texto
     assert "'hus_glosin_escondido'" in GLOSIN
 
 
@@ -491,18 +496,18 @@ def test_cada_estado_se_ve_con_su_postura_y_su_boca(salida):
     assert salida["posturas"] == POSTURAS
 
 
-def test_su_nombre_es_dan_tambien_en_el_navegador(salida):
+def test_su_nombre_es_dany_tambien_en_el_navegador(salida):
     assert salida["nombre"] == {
-        "aria": "DAN, el robotcito del motor: tóquelo para ver lo de hoy",
-        "titulo": "DAN",
+        "aria": "D.A.N.Y, el robotcito del motor: tóquelo para ver lo de hoy",
+        "titulo": "D.A.N.Y",
     }
 
 
 def test_tocarlo_da_corazones_y_lo_de_hoy(salida):
     assert salida["mimos"] == 4
     # El globo empieza con su nombre (el 23-11 todavía decía «GLOSÍN»).
-    assert salida["globo"].startswith("DAN¡") and "glosín" not in salida["globo"].lower()
-    assert "Esconder a DAN" in salida["globo"]
+    assert salida["globo"].startswith("D.A.N.Y¡") and "glosín" not in salida["globo"].lower()
+    assert "Esconder a D.A.N.Y" in salida["globo"]
     # El saludo depende de la hora: «¡Buenos días», «¡Buenas tardes» o «¡Buenas
     # noches» (23-11: antes solo aceptaba «¡Buenas» y en la mañana fallaba).
     assert re.search(r"¡Buen(os días|as tardes|as noches), ", salida["globo"])
@@ -520,7 +525,7 @@ def test_piensa_mientras_se_analiza_aunque_no_toquen_la_flecha(salida):
     assert a["pensando"] is True and a["con_la_espera"] is True
     # Al terminar con un error, se preocupa y dice qué pasó: no se queda pensando.
     assert a["despues"] == "preocupada"
-    assert a["globo"].startswith("DANUy, no se pudo analizar")
+    assert a["globo"].startswith("D.A.N.YUy, no se pudo analizar")
 
 
 def test_escape_cierra_el_globo(salida):

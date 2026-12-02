@@ -8262,6 +8262,34 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(01-12-2026 · chat de ese día · `app/services/clave_olvidada.py` ·
   `tests/test_api/test_olvide_mi_clave.py` ·
   `bitacora/2026-12-01_1315_olvido-su-clave-en-la-entrada-del-motor.md`)*
+- **PN-97 · El robotcito se llama D.A.N.Y, y en Navidad es un muñeco de nieve como el de
+  la foto.** Yesid, el 02-12-2026, viendo a DAN en 3D (la vista previa del código de
+  Three.js que él mandó): «el robot se llame D.A.N.Y y me gustaria que tenga un diseño asi
+  como el de la foto por esta fecha de navidad». Mandó la foto de un muñeco de nieve
+  clásico:
+  - sombrero café de fieltro con nieve;
+  - bufanda tejida de rayas rojas y verdes, con flecos;
+  - ojos grandes con cejas, nariz de zanahoria, sonrisa y cachetes rosados;
+  - tres botones de carbón y brazos de rama.
+
+  El mismo día mandó, sin texto, el código de un visor 3D de un muñeco de nieve y la
+  imagen de cómo debía verse: tres vistas, malla, ejes, rotar y acercar. Cambia el nombre
+  de PN-72.
+  - → *Sin preguntar:*
+    - en el motor, el nombre cambió como con PN-72: en el globo, en «Esconder a
+      D.A.N.Y», en los avisos, en «Mi cuenta» y en lo que lee el lector de pantalla. El
+      código sigue diciendo Glosin, y quien ya lo escondió no lo ve volver;
+    - la vista previa también se llama D.A.N.Y, con su traje de Navidad igual al muñeco
+      de la foto. Arranca en el visor de su código, y con «Verlo en el motor» se ve en la
+      esquina de la pantalla.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en voz alta se dice «Dani», porque la voz del navegador deletrea «D.A.N.Y»;
+    - el visor muestra las tres vistas a la vez, como su imagen, y no una a la vez como su
+      código. En el celular va una a la vez.
+  - Si va en 3D o con el dibujo plano: P-291.
+
+  *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
+  `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -11796,6 +11824,18 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Se anotó primero como P-289.* El mismo 02-12, la P-289 de la línea base (arriba) llegó
   primero a la rama principal, y esta pasó al siguiente libre. El documento para validar se
   volvió a sacar con el número nuevo.
+- **P-291 · D.A.N.Y en el motor: ¿en 3D o con el dibujo plano vestido de muñeco de
+  nieve?** El 02-12-2026 Yesid vio a D.A.N.Y en 3D (la vista previa) y pidió un diseño
+  como el de la foto para Navidad (PN-97). Hay dos caminos:
+  1. **En 3D, como la vista previa.** Es el que se parece a la foto y a su imagen. Pero:
+     - Three.js se copia dentro del motor, unos 600 KB, para no depender de internet;
+     - necesita aceleración de video (WebGL). En el PC que no la tenga se queda el dibujo
+       plano de hoy.
+  2. **El dibujo plano de hoy (`static/glosin.js`), vestido de muñeco de nieve en
+     Navidad.** Es liviano y se ve en cualquier PC, pero no tiene volumen.
+
+  *Mientras tanto:* el motor sigue con el DAN plano de PN-88. *(02-12-2026 · la bitácora
+  de D.A.N.Y en 3D · decide Yesid)*
 
 ### Mesa de conciliación
 
