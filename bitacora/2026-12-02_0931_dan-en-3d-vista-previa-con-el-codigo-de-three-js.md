@@ -120,6 +120,25 @@ publicó.
   - la imagen como archivo, porque pegada en el chat no llega como archivo;
   - el visto bueno de Yesid para subirla a Hugging Face.
 
+**Su muñeco, en 3D.** Mandó la imagen con las cuatro vistas (frente, derecha, atrás,
+izquierda) y dijo «sí, súbala a Hugging Face». Desde aquí no se pudo: sin cuenta, este
+servidor ya no tenía cupo de GPU, y el formulario del token no abrió en este chat. Desde el
+PC del hospital tampoco, porque la red bloquea Hugging Face. Lo hizo él desde el celular:
+subió a TRELLIS la vista de frente (recortada y limpia) y mandó el modelo (`sample.glb`).
+
+- Es su muñeco: el sombrero, la bufanda con su cola, la cara, los botones y las ramas.
+- Es una sola pieza de 23.757 triángulos, con su textura. Se mueve entero:
+  - respira y se mece;
+  - salta al celebrar;
+  - se inclina al pensar y al dormir;
+  - tiembla si está preocupado;
+  - gira hacia el cursor.
+- «Malla» muestra sus triángulos de verdad.
+- El modelo va dentro de la página publicada, en texto, porque las páginas de Claude no
+  sirven archivos `.glb`. Si se pierde, se saca de ahí o se vuelve a generar con la imagen.
+- La rama del lado derecho salió oscura y la del otro lado corta. Así lo hizo TRELLIS, con
+  una sola vista.
+
 **Los temas animados.** Yesid preguntó «que paso con los temas animados para el MOTOR DE
 GLOSAS?». Respuesta:
 
@@ -136,15 +155,12 @@ GLOSAS?». Respuesta:
 - Que Yesid diga si D.A.N.Y va al motor en 3D o con el dibujo plano de hoy vestido de
   muñeco de nieve (P-291).
 - Que se fusione el PR del nombre D.A.N.Y en el motor (PN-97).
-- D.A.N.Y igual al de su imagen («tal cual literal»): falta que Yesid mande la imagen
-  como archivo y diga si se sube a Hugging Face para sacarle el 3D.
+- Que Yesid vea su muñeco en 3D en la vista previa y diga si así entra al motor (P-291).
 
 #### LO QUE SIGUE
 
-- Con la imagen y el sí de Yesid:
-  - sacar el modelo 3D de su muñeco (Hunyuan3D o TRELLIS);
-  - ponerlo en el visor y en la esquina del motor;
-  - revisarlo en imagen.
+- Si las ramas molestan: repetir en TRELLIS con la vista de frente sin el menú encima,
+  o con las cuatro vistas.
 - Según lo que escoja en la P-291:
   - **en 3D:**
     - Three.js copiado dentro del motor, para no depender de internet;

@@ -8302,6 +8302,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - *Lo propuso Claude (falta que lo confirme):* sacarlo con una IA que convierte la
       imagen en 3D (Hunyuan3D o TRELLIS, en Hugging Face). Para eso hacen falta la
       imagen como archivo y su sí para subirla.
+    - Él dijo «sí, súbala a Hugging Face». Como desde aquí no se pudo, él mismo lo pasó a
+      3D con TRELLIS desde el celular y mandó el modelo. La vista previa ya usa su
+      muñeco.
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
