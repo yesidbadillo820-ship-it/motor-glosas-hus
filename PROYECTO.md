@@ -38,9 +38,12 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     PU-29), se fusionó el 01-12 (#1368).
   - Se congeló en el PC el 02-12, y sus tres archivos se fusionaron ese día (#1374) y se
     desplegaron a las 9:53 a. m. En el PC, las huellas coinciden con el `.sha256`.
-- [ ] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
-  - Está en su PR. Yesid contestó las cinco dudas (PU-30).
-  - Falta verlo en la pantalla del PC, con la bandera RELOJ_CINCO_HITOS encendida.
+- [x] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
+  - Se fusionó el 02-12 (#1376), con las cinco dudas contestadas por Yesid (PU-30).
+  - Se vio en el PC con la bandera encendida: pantallazo de Yesid de las 10:42 a. m., con
+    la factura HUS0000569913. Sus fechas se volvieron a contar y cuadran.
+  - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
+    y el 11/12, del reloj. Queda en P-293.
 - [ ] F3 · ficha del pagador
 - [ ] F2 · evidencia por ítem
 - [ ] F5 · límites por función
@@ -50,7 +53,10 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
 - [ ] F8 · mapa de uso de las rutas
 - [ ] F9 · gate rápido
 - [ ] F10 · aging por pagador
-- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas
+- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+  Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31): primero el piloto,
+  Azul noche, y nada más hasta que Yesid lo apruebe. Antes de la semana 4 hay que
+  decidir P-292, donde la regla y el plan no dicen lo mismo.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
 - [ ] F14 · medición de cierre
