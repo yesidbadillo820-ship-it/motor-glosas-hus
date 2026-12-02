@@ -65,9 +65,10 @@ todas las demas pendientes». Todo va en un solo PR nuevo, en la rama
 - **F9 · el gate más rápido: medido, y la cifra corregida.**
   - **La medición, sin cambiar nada:** en el contenedor (4 núcleos), la batería entera
     tardó 963 segundos (16 minutos), con 36.273 pruebas.
-  - **Con 8 trabajadores no baja:** el procesador ya iba al 98 %. Además, cada trabajador
-    usa cerca de 1,6 GB de memoria, y con 8 se acabó la memoria del contenedor (16 GB): el
-    sistema mató un proceso, y la corrida se detuvo.
+  - **Con 8 trabajadores no se pudo medir:** el procesador iba al 98 %, y cada trabajador
+    usa cerca de 1,6 GB de memoria. Con 8 se acabó la memoria del contenedor (16 GB): el
+    sistema mató un proceso, y la corrida se detuvo antes de terminar. (Corregido el
+    02-12 a las 5:30 p. m.: antes decía «no baja», y eso no quedó comprobado.)
   - **La cifra vieja quedó corregida** en `CLAUDE.md`, `scripts/verificar.sh` y
     `tools/VERIFICAR.cmd`. Decían «13.800 pruebas» y «menos de cuatro minutos»; ahora dicen
     «más de 36.000» y «unos 16 minutos con 4 núcleos».

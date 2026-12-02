@@ -9,9 +9,11 @@
 # los minutos de la cuenta se agotaron. El CI nunca fue el gate real — este sí.
 #
 # Cuánto tarda (F9, medido el 02-12-2026). La batería se reparte entre los
-# núcleos (-n auto): con 4 núcleos, unos 16 minutos. Con más trabajadores que
-# núcleos no baja: el procesador ya va lleno, y cada trabajador usa cerca de
-# 1,6 GB de memoria (con 8 en un equipo de 16 GB se acabó la memoria).
+# núcleos (-n auto), y un trabajador que termina le quita pruebas al que va
+# atrasado (--dist worksteal). Con 4 núcleos, en el mismo commit y con el mismo
+# VERDE: 929 s con el reparto de antes y 877 s con worksteal. No caben más
+# trabajadores que núcleos: cada uno usa cerca de 1,6 GB de memoria, y con 8 en
+# un equipo de 16 GB se acabó la memoria antes de terminar.
 #
 #   bash scripts/verificar.sh            todo
 #   bash scripts/verificar.sh --rapido   sin la batería completa (~15 s)
@@ -148,7 +150,7 @@ paso "Juego dorado (papeles reales, sin costo)" \
 
 # ── 4. La batería completa ─────────────────────────────────────────────────
 if [ "$RAPIDO" -eq 0 ]; then
-  paso "Batería completa" python3 -m pytest -q -n auto --no-header
+  paso "Batería completa" python3 -m pytest -q -n auto --dist worksteal --no-header
 else
   echo
   azul "── Batería completa: SALTADA (--rapido)"

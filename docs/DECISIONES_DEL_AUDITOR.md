@@ -14619,6 +14619,23 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
   decide Yesid)*
+- **P-299 · Dos entidades salen partidas en dos nombres en los informes.** Lo mostró el
+  aging corrido en el PC el 02-12. Los informes cuentan por el nombre guardado de la
+  entidad, el de la línea base (F0), y estos salen separados:
+  - «ADRES-ACCIDENTES DE TRANSITO» (85 glosas, $297.873.247) y «ADRES ACCIDENTES DE
+    TRANSITO» (9 glosas, $138.759.641). Solo cambia el guion: es la misma.
+  - «DISPENSARIO MEDICO» (638 glosas, $295.921.192) y «DIRECCION DE SANIDAD EJERCITO -
+    DISPENSARIO MEDICO BUCARAMANGA» (1.062 glosas, $543.508.659). Muy probablemente es la
+    misma: el motor ya trata «DISPENSARIO MEDICO» como un nombre cortado
+    (`app/services/resolver_entidad.py`). Sin comprobar.
+
+  *Lo propone Claude:* que los informes (el aging, la causa raíz y la línea base cuando se
+  vuelva a congelar) cuenten por el mismo nombre que muestra la Bandeja, sin fijarse en
+  guiones ni espacios. No se hizo solo porque cambia cómo se compara contra la línea base
+  congelada.
+
+  *Mientras tanto:* los informes siguen con los nombres guardados. *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

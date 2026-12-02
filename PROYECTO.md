@@ -104,19 +104,27 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     sin números de glosa ni quién. `tools\MAPA_DE_USO.cmd` saca el mapa de 30 días, con
     la columna «decision» vacía. Guía: `docs/MAPA_DE_USO.md`.
   - Falta que cuente 30 días en el PC desde el despliegue, y marcar «se queda» o «se apaga».
-- [ ] F9 · gate rápido
+- [x] F9 · gate rápido (02-12; el reparto entra con la rama `opencode/f9-cierre-y-aging-en-el-pc`)
   - Medido el 02-12, sin cambiar nada: 963 s (16 minutos) con 4 núcleos y 36.273 pruebas.
-  - Con 8 trabajadores no baja: el procesador va al 98 %, y cada trabajador usa cerca de
-    1,6 GB, así que con 8 se acabó la memoria.
+  - Con 8 trabajadores no se pudo medir: cada trabajador usa cerca de 1,6 GB, y con 8 se
+    acabó la memoria del contenedor antes de terminar. Con 4, el procesador va en promedio
+    al 68 %.
+  - Las dos corridas, en el mismo commit (`842587da4`) y con el mismo VERDE (36.326
+    pasaron, 59 se saltaron): 929 s con el reparto de siempre y 877 s con `--dist
+    worksteal`, 52 s menos. `scripts/verificar.sh` usa desde ahora ese reparto;
+    `tools/VERIFICAR.cmd` sigue igual, porque en el PC no se midió.
   - La cifra vieja quedó corregida en `CLAUDE.md`, `scripts/verificar.sh` y
-    `tools/VERIFICAR.cmd`. Las dos corridas en el mismo commit están en la bitácora del
-    paquete.
-- [ ] F10 · aging por pagador
-  - Hecho el 02-12 (paquete F7 a F10). `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada
-    pagador por tramo (0-30, 31-60, 61-90, más de 90) y por etapa. Los días hasta el pago
-    dicen «sin fecha» (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
-  - Falta correrlo en el PC y que Yesid decida P-296: qué es pendiente de pago, y de dónde
-    sale la fecha de pago.
+    `tools/VERIFICAR.cmd`.
+- [x] F10 · aging por pagador (#1394, corrido en el PC el 02-12)
+  - `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada pagador por tramo (0-30, 31-60,
+    61-90, más de 90) y por etapa. Los días hasta el pago dicen «sin fecha», como pide el
+    plan cuando no hay fecha de pago (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
+  - En el PC, con corte al 02-12: 7.603 glosas y $19.681.480.006. Las 15 entidades más
+    «Las demás» suman exacto el total. «Contestada, esperando a la entidad» tiene
+    $13.835.865.749, el 70 %; 1.832 de esas glosas llevan más de 90 días.
+  - Queda abierta P-296 (qué es pendiente de pago, y de dónde sale la fecha de pago),
+    para el promedio de días hasta el pago. Y P-299: dos entidades salen partidas en dos
+    nombres.
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
