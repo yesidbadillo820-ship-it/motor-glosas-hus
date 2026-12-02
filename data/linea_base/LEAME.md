@@ -61,6 +61,16 @@ Salen de las cinco consultas del plan (Parte V), con lo que Yesid decidió el 01
 Las comprobaciones son las de F0: contra `SELECT COUNT(*)` de toda la tabla y contra
 `CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365`.
 
+## La hora en la fecha de recepción (PU-24)
+
+«De 7.600 glosas de la línea base (01-01-2026 a 02-12-2026), 41 traen hora en
+fecha_recepcion (0,54 %): 32 a la 01:00:00, 7 a las 12:00:00, 1 a las 14:00:00 y 1 a las
+05:00:00. Son horas de relleno, no momentos de recepción; se leen por el día del
+calendario, como el informe de Gestión, y a ninguna se le restan 5 horas.»
+
+La comprobación se hizo el 02-12-2026 sobre la base del PC (`data\motorglosas.db`), abierta
+en modo lectura.
+
 ## Cómo se congela (una sola vez)
 
 1. Fusionar el PR y correr el autodespliegue (lo hace Yesid). **No se congela con la

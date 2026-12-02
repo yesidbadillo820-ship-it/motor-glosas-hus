@@ -5,6 +5,10 @@ CONTAR con `--dias 365` y la congelación. Los textos que salieron en pantalla (
 Y (son glosas, P-227)», «Causal DE (control cruzado)») solo existen en la versión del #1368:
 se congeló con la buena, no con la del #1364. En el PC, las huellas del CSV y del JSON dieron
 OK.
+- **8:44 a. m.:** la página del motor abrió (`http://127.0.0.1:8080`, pantallazo de Yesid).
+  El motor arranca.
+- **8:49 a. m.:** Yesid volvió a correr `--congelar` y la herramienta no lo dejó: «Ya hay
+  una línea base congelada». Se congela una sola vez, y en el PC de verdad también frena.
 
 **La línea base:**
 - rango del 01-01-2026 al 02-12-2026, por el día de llegada (el del informe de Gestión);
@@ -38,35 +42,47 @@ OK.
 - por causal DE, ninguna;
 - el gate no ha corrido ninguna vez.
 
+**La hora en la fecha de recepción (PU-24).** Con los números reales, Yesid dejó esta línea:
+
+> «De 7.600 glosas de la línea base (01-01-2026 a 02-12-2026), 41 traen hora en
+> fecha_recepcion (0,54 %): 32 a la 01:00:00, 7 a las 12:00:00, 1 a las 14:00:00 y 1 a las
+> 05:00:00. Son horas de relleno, no momentos de recepción; se leen por el día del
+> calendario, como el informe de Gestión, y a ninguna se le restan 5 horas.»
+
+- La comprobación se hizo sobre la base del PC abierta en modo lectura. El primer conteo, 41
+  con hora y 32 antes de las 5 a. m., salió de la consulta que está en el CHANGELOG. El
+  reparto por hora lo trajo Yesid.
+- La regla del día no cambia, y no se cambió código por esto.
+- Claude había dicho que, si la hora era universal, las 32 quedaban contadas un día después.
+  No es así: son horas de relleno.
+- *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después de
+  la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí, serían
+  las 00:01:00 y no la 01:00:00. La línea va tal cual la dio Yesid.
+
 **Lo que no cuadra:**
 - **Las cifras 1 y 2 miden la fecha del dictamen, no la respuesta.** Al menos 4.894 de las
   6.133 «vencidas sin dictamen» ya están respondidas: les falta `dictamen_generado_en`. Se le
   preguntó a Yesid (P-288).
-- **PU-24 («dígame cuántas» glosas cambian de día).** La herramienta no las cuenta. Yesid
-  corrió en el PC una consulta de solo lectura, después del corte, y dio esto:
-  - 41 glosas de la línea base tienen la fecha de recepción con hora;
-  - 32 de ellas traen una hora antes de las 5 a. m. Si esa hora es universal, en Bogotá son
-    de la noche anterior y quedaron contadas un día después.
-
-  Las siete cifras no usan el día de cada glosa, solo el rango, así que no cambian, salvo
-  que alguna caiga justo el 01-01 (eso no se miró). En F1, el reloj, hay que tenerlas en
-  cuenta.
-- **Una corrección.** El 02-12 se le dijo a Yesid que la comprobación 1 vigila que ninguna
-  glosa se salga del rango por la hora. No es así: el motor y la consulta leen la fecha de
-  recepción igual, el día tal cual. Lo que comprueba es que los dos cuentan las mismas
-  glosas en el rango. Su aviso decía «fecha de recepción con hora», y se cambió.
 - **La cifra 6 arranca en cero:** con la meta «bajar», no puede mejorar. Solo avisaría si
   aparecen devoluciones.
-- **Las 1.035 glosas sin ítems y las 1.035 sin fecha de vencimiento parecen las mismas.**
-  Tienen el mismo número y las 30 primeras coinciden. Se comprueba con el JSON.
+- **Las 1.035 glosas sin ítems son las mismas 1.035 sin fecha de vencimiento.** Se
+  comprobó con el CSV congelado: la lista del cuadre 2 y la del cuadre 3 tienen los mismos
+  números, sin una de diferencia.
 - **Al menos el 90,6 % de la plata objetada no tiene código de glosa.** CONTAR da
   $18.795.165.270 «SIN CÓDIGO». Aunque todas las copias ocultas fueran de ahí, en la línea
   base quedarían $17.840.500.030. Eso pesa en la cifra 5 y en F4.
 
+**Una corrección.** El 02-12 se le dijo a Yesid que la comprobación 1 vigila que ninguna
+glosa se salga del rango por la hora. No es así: el motor y la consulta leen la fecha de
+recepción igual, el día tal cual. Lo que comprueba es que los dos cuentan las mismas glosas en
+el rango. Su aviso dice «fecha de recepción con hora», y así se queda: Claude lo había
+cambiado y lo devolvió, porque Yesid pidió no tocar la herramienta por esto.
+
 #### PENDIENTE
 - **Yesid:**
-  - subir al chat los tres archivos de `D:\USUARIO CARTERA\Documents\LINEA BASE GLOSAS`;
-  - confirmar que el motor arranca (la página `http://127.0.0.1:8080`);
+  - subir al chat el `.json` y el `.sha256` de `D:\USUARIO CARTERA\Documents\LINEA BASE
+    GLOSAS`. El CSV ya llegó: su huella empieza por `f4ff6fad` y se compara con el
+    `.sha256`;
   - contestar P-288.
 - **Claude:** revisar los tres archivos (que no traigan datos personales y que la huella
   coincida) y dejarlos en `data/linea_base/`. Van en un PR en borrador, junto con el arreglo
@@ -74,15 +90,16 @@ OK.
 
 #### LO QUE SIGUE
 - F1 (el reloj de los cinco hitos) y F3 (la ficha del pagador, con los cinco servicios que ya
-  existen), cuando Yesid confirme que el motor arranca (PU-16).
+  existen). El motor ya arranca, que era la condición de PU-16. Se empiezan después del PR de
+  los tres archivos.
 
 #### CHANGELOG
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-288, nueva, y en PU-24 cuántas glosas traen la fecha
-  de recepción con hora.
-- `tools/linea_base_glosas.py`: el aviso de la comprobación 1 ya no dice «fecha de recepción
-  con hora».
+- `docs/DECISIONES_DEL_AUDITOR.md`:
+  - P-288, nueva;
+  - en PU-24, la línea de Yesid sobre la hora y el aviso del T00:01:00.
+- `data/linea_base/LEAME.md`: la línea de PU-24 y que se comprobó en modo lectura.
 - `PROYECTO.md`: F0, congelada en el PC.
-- La consulta de PU-24, de solo lectura, tal como la corrió Yesid (con
+- La consulta del primer conteo de PU-24, de solo lectura, tal como la corrió Yesid (con
   `.\venv\Scripts\python.exe` y la base abierta con `?mode=ro`):
 
   ```sql
