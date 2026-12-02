@@ -1344,7 +1344,22 @@ las tapaban. Captura del 02-12 a las 12:00:
   posible;
 - el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
 
-Las etiquetas del cono siguen en la punta del cono, a 1 hora.
+**Los números del cono.** Van en el renglón «Próxima hora» del tablero
+«Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
+En la punta del cono solo salen si el tablero «Ahora» está apagado. La punta
+queda una hora a la derecha de la última vela y arriba, justo donde va el
+tablero. Captura del 02-12 a las 14:19: «68 %: ±5,74» se veía borrosa detrás
+de «Filtros ahora». Pasar el texto a la izquierda de la punta, como se hizo a
+las 11:01, no alcanzó.
+
+**Por qué el tablero no da el precio de este segundo.** La estrategia calcula
+al cierre de cada vela (`calc_on_every_tick = false`), para que lo que muestra
+sea lo mismo que haría en el Probador. El tablero y las etiquetas usan el cierre
+de la última vela; el eje de la derecha va en vivo. Mientras la vela no cierre,
+pueden diferir unos centavos. En la captura de las 14:19:
+
+- el tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60;
+- el eje iba en 3.663,08.
 
 **El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
 cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está

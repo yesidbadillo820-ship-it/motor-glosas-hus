@@ -178,12 +178,43 @@ niveles del día todavía no se ha visto en su sitio nuevo.
 
 La verificación del #1383 salió VERDE: 36.191 pruebas.
 
+**Octava captura (2:19 p. m.):** las cuentas cuadran:
+
+- la venta posible es la EMA (3.651,47), que queda más abajo que la línea verde
+  del Supertrend (unos 3.659): una vela que cierre entre las dos da la vuelta
+  sin vender;
+- el stop (3.653,39) y los objetivos (3.649,56, 3.647,64 y 3.645,73) van a
+  1,915 USD uno de otro;
+- el lote: 1 % de 7.102,93 entre 1,915 da 37 onzas, 0,37 lote;
+- 4 h 41 min para la Noche, y el factor 1,06, el de 14:00 a 14:30;
+- el cono de 95 % (±11,48) es el doble del de 68 % (±5,74);
+- siguen 51 operaciones y 7.102,93 de saldo: desde las 12:00 la estrategia no
+  entra.
+
+Se vio un detalle: la etiqueta «68 %: ±5,74» del cono quedaba detrás del
+tablero «Ahora», borrosa, encima de «Filtros ahora». La de 95 % quedaba fuera de
+la pantalla. La punta del cono va una hora a la derecha y arriba, donde está el
+tablero, y pasar el texto a la izquierda de la punta (11:01) no alcanzó. Ahora,
+con el tablero a la vista, los números del cono van solo en su renglón «Próxima
+hora», que ya los traía, y con el mouse encima dice lo que acertó el cono en 17
+años. En la punta salen solo si el tablero está apagado.
+
+El tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60, y el
+eje iba en 3.663,08. No es un error: la estrategia calcula al cierre de cada
+vela (`calc_on_every_tick = false`) y el eje va en vivo. Que la última vela
+cerrara en 3.662,60 sale de la cuenta; no se pudo ver en la captura. Quedó
+explicado en la guía.
+
+El máximo de ayer (3.677,41) seguía fuera de la pantalla.
+
 #### PENDIENTE
 
 - Pasar el mouse por la cruz gris de las 11:56 para saber qué filtro frenó esa
   compra.
 - Ver en una captura una etiqueta de los niveles del día (por ejemplo, el
   máximo de ayer) junto a la última vela.
+- Ver en una captura con la versión nueva que no quede nada detrás del tablero
+  «Ahora», y que el renglón «Próxima hora» muestre la ayuda con el mouse.
 
 #### LO QUE SIGUE
 
@@ -212,7 +243,12 @@ La verificación del #1383 salió VERDE: 36.191 pruebas.
   - las etiquetas van junto a la última vela (`ETQ_VELAS = 3`, `xEtq`), también
     las de los niveles del día; las líneas siguen hasta `largoMapa` (PR
     #1383). Prueba nueva:
-    `test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros`.
+    `test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros`;
+  - con el tablero «Ahora» a la vista, las etiquetas del cono no se dibujan
+    (`if not verAhora`). El renglón «Próxima hora» trae la ayuda
+    (`table.cell_set_tooltip`) y el ajuste del tablero lo dice (captura de las
+    14:19). Prueba nueva:
+    `test_los_numeros_del_cono_no_quedan_debajo_del_tablero_ahora`.
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
 - `docs/GUIA_BOT_ORO.md`: sección 19.

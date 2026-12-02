@@ -117,7 +117,7 @@ verNoche = input.bool(true, "Noche: la compra de 19:00 a 3:00 (lunes a jueves)",
 verDia = input.bool(true, "Niveles: ayer (máximo, mínimo y cierre), la noche y la apertura de hoy", group = G6, display = display.none)
 verCono = input.bool(true, "Cono: hasta dónde suele llegar el oro en la próxima hora", group = G6, display = display.none, tooltip = "No dice hacia dónde. Sale de cuánto se mueve el oro en cada media hora del día (17 años; guía del bot, secciones 18 y 19) y de lo que se movió en las últimas 2 horas. Va en gráficos de 1 a 5 minutos.")
 verFrenadas = input.bool(true, "Marcar las vueltas que frenaron los filtros", group = G6, display = display.none, tooltip = "Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Pase el mouse por la cruz para ver qué filtro la frenó.")
-verAhora = input.bool(true, "Tablero «Ahora»", inline = "ahora", group = G6, display = display.none)
+verAhora = input.bool(true, "Tablero «Ahora»", inline = "ahora", group = G6, display = display.none, tooltip = "Con el tablero a la vista, los números del cono van en su renglón «Próxima hora». Si lo apaga, salen en la punta del cono.")
 dondeAhora = input.string("Arriba a la derecha", "", options = ["Arriba a la derecha", "Arriba a la izquierda", "Abajo a la izquierda"], inline = "ahora", group = G6, display = display.none)
 largoMapa = input.int(40, "Largo de las líneas hacia la derecha (velas)", minval = 5, maxval = 300, group = G6, display = display.none, tooltip = "Las etiquetas van junto a la última vela y no al final de las líneas: los tableros van pegados a la derecha y las tapaban.")
 
@@ -654,8 +654,11 @@ if barstate.islast
         array.push(polisMapa, polyline.new(a2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
         array.push(polisMapa, polyline.new(b2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
         int t60 = t0 + 60 * 60000
-        array.push(etiquetasMapa, label.new(t60, close * math.exp(2 * d60), "En 1 h, 95 %: ±" + numero(close * 2 * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
-        array.push(etiquetasMapa, label.new(t60, close * math.exp(d60), "68 %: ±" + numero(close * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
+        // La punta del cono queda una hora a la derecha y arriba, donde va el tablero «Ahora», que la tapaba
+        // (captura de las 14:19 del 02-12). Con el tablero a la vista, los números van en su renglón «Próxima hora».
+        if not verAhora
+            array.push(etiquetasMapa, label.new(t60, close * math.exp(2 * d60), "En 1 h, 95 %: ±" + numero(close * 2 * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
+            array.push(etiquetasMapa, label.new(t60, close * math.exp(d60), "68 %: ±" + numero(close * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
 
 // 7.7 El tablero «Ahora»
 posAhora = switch dondeAhora
@@ -693,6 +696,7 @@ if verAhora and barstate.islast
             sumaA += sA * sA
         float dA = math.sqrt(sumaA)
         fila(ahora, 9, "Próxima hora", "±" + numero(close * dA, 2) + " USD (68 %) · ±" + numero(close * 2 * dA, 2) + " (95 %)", C_AMBAR)
+        table.cell_set_tooltip(ahora, 1, 9, "Los dos bordes del cono, en 1 hora. En 17 años, el precio terminó dentro del de 68 % el 70 % de las veces, y dentro del de 95 %, el 93 %. Dice cuánto suele moverse, no hacia dónde.")
     else
         fila(ahora, 9, "Próxima hora", "el cono va en gráficos de 1 a 5 minutos", C_GRIS)
     fila(ahora, 10, "Ayer", na(ayerMax) ? "—" : "máx " + numero(ayerMax, 2) + " · mín " + numero(ayerMin, 2), C_TINTA)
