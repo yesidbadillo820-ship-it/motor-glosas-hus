@@ -193,3 +193,7 @@ def test_lo_que_mostraron_las_capturas_del_02_12_no_vuelve():
         "frenada hoy" not in texto and "Filtros hoy" not in texto and "Hoy la frenar" not in texto
     )
     assert "frenada ahora" in texto and "Filtros ahora" in texto
+    # 11:33: «Ruptura: salió en el stop…» (algo que ya pasó) se dibujaba a la derecha, encima del TP2 de
+    # la próxima entrada, a 0,63 USD. Va solo en el tablero «Ahora».
+    assert "nuevaEtiqueta(xFin, rupSalida" not in texto
+    assert '"salió " + rupMotivo' in texto

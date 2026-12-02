@@ -81,10 +81,30 @@ Se arregló una palabra:
 En la guía (sección 19) quedó explicado que el mapa cambia al cerrar cada vela
 de 1 minuto, no con cada movimiento del precio.
 
+**Cuarta captura (11:33 a. m.):** ya tenía la versión nueva.
+
+- El tablero decía «Filtros ahora».
+- La cuenta de la Noche cuadraba: 7 h 27 min a las 11:33.
+- Las etiquetas del cono iban a la izquierda de su punto.
+- Lo que el mapa dijo a las 11:20 se cumplió. A las 11:27 el precio cerró debajo
+  de 3.643,56 y el Supertrend se volvió rojo. La estrategia no vendió: seguía
+  con 51 operaciones, por fuera, y quedó la cruz gris de la vuelta frenada.
+
+Se vio un detalle: la etiqueta «Ruptura: salió en el stop a 3.656,39 (−1,00 R)»
+tapaba la del TP2 de la próxima compra (3.655,76). Las dos van en la misma
+columna, a 0,63 USD una de otra. Esa salida ya pasó, así que ahora va solo en el
+tablero «Ahora», durante 4 horas, y no se dibuja a la derecha.
+
+La ganancia neta pasó de 98,90 a 102,93 sin operaciones nuevas. Lo que cambió en
+el script no toca las operaciones, y una prueba lo vigila. **Lo más probable,
+sin comprobar:** al pegar la versión, TradingView recalculó desde otra primera
+vela del gráfico de 1 minuto, y la primera operación de la lista cambió un poco.
+Se mira en el Probador de estrategias, en la lista de operaciones (la n.º 1).
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión nueva y confirme. Se reconoce porque el tablero
-  dice «Filtros ahora».
+- Que Yesid pegue la versión sin la etiqueta de la salida de la Ruptura y
+  confirme.
 
 #### LO QUE SIGUE
 
@@ -99,11 +119,14 @@ de 1 minuto, no con cada movimiento del precio.
   declaración. Las órdenes de la estrategia no cambian.
 - Nuevo `mercados/oro/tradingview/cono.py`: el cono y su calibración. Nuevo
   `perfil_volatilidad.json`: el perfil de 48 medias horas, con su fuente.
-- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (12; la última
-  vigila que no vuelva lo que se vio en las capturas de las 11:01 y las 11:20).
-- Después de las capturas: las etiquetas del cono usan `label.style_label_right`,
-  la cuenta de la Noche usa `nyMinCierre`, y los textos de los filtros dicen
-  «ahora» (PR #1379).
+- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (12). La última
+  vigila que no vuelva lo que se vio en las capturas de las 11:01, las 11:20 y
+  las 11:33.
+- Después de las capturas:
+  - las etiquetas del cono usan `label.style_label_right` y la cuenta de la Noche
+    usa `nyMinCierre` (PR #1379);
+  - los textos de los filtros dicen «ahora» (PR #1380);
+  - la salida de la Ruptura ya no se dibuja a la derecha (PR siguiente).
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
 - `docs/GUIA_BOT_ORO.md`: sección 19.
