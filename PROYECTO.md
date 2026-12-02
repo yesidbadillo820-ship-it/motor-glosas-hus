@@ -61,9 +61,12 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 - [ ] Fase 0 · verificar y corregir el catálogo de normas. Hecha y fusionada el 01-12
   (#1365), con la batería VERDE. Falta verla en pantalla en el PC: en la biblioteca de
   normas, la Circular 030 de 2013 sale en ámbar, «Suspendida».
-- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha el 01-12, por
-  fusionar. Para verla en el PC: una glosa AU de 2026 trae los arts. 8 y 9 de la Res.
-  2335 de 2023, con el «no podrá formular glosa».
+- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha y fusionada el 01-12
+  (#1367), con la batería VERDE. Para verla en el PC: una glosa AU de 2026 trae los arts.
+  8 y 9 de la Res. 2335 de 2023, con el «no podrá formular glosa».
+  - Sus dos pendientes, hechos el 01-12, van en el PR #1369, por fusionar: el revisor lee
+    el número con puntos del Decreto 780, y de la Ley 100 a la IA solo le llega el art. 168.
+    En el PC: una glosa AU sin urgencia ya no trae el art. 177.
 - [ ] Fase 2 · mapa de defensa por familia de glosa. Espera P-284: quién valida y en qué
   orden.
 - [ ] Fase 3 · lo clínico

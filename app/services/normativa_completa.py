@@ -116,6 +116,14 @@ LEYES = {
                     "atención inicial",
                     "obligatoria",
                 ],
+                # 01-12-2026 (MG-36): el 168 es el único artículo de la Ley 100 que le
+                # llega a la IA, y a cualquier familia, siempre que la urgencia venga
+                # al caso (eso lo sigue decidiendo `el_art_168_viene_al_caso`). El 177 y
+                # el 178 no llevan familia, así que no llegan: el 177 (qué es una EPS)
+                # le llegaba a toda glosa AU, a toda devolución y a la SA solo por ser
+                # el segundo del catálogo, y el 178 a la AU que no habla de
+                # autorización. Siguen en la biblioteca y el revisor los sigue usando.
+                "familias": ["FA", "TA", "SO", "AU", "CO", "CL", "SA", "DE", "PE", "IN", "ME"],
             },
             # 25-08-2026 — CORREGIDO. Decía «Obligaciones de las Entidades
             # Promotoras de Salud» y le atribuía un texto sobre «movilizar los
@@ -821,8 +829,36 @@ LEYES = {
                 ),
                 "keywords": [],
             },
+            "2.2.1.2.1.4.8": {
+                "titulo": "Contratación directa cuando no exista pluralidad de oferentes",
+                "texto": (
+                    "Se considera que no existe pluralidad de oferentes cuando existe solamente "
+                    "una persona que puede proveer el bien o el servicio por ser titular de los "
+                    "derechos de propiedad industrial o de los derechos de autor, o por ser "
+                    "proveedor exclusivo en el territorio nacional. Estas circunstancias deben "
+                    "constar en el estudio previo que soporta la contratación. (Decreto 1510 de "
+                    "2013, artículo 80)"
+                ),
+                "aplicacion": (
+                    "No hay pluralidad de oferentes cuando una sola persona puede proveer el bien "
+                    "o servicio, por ser titular de los derechos o proveedor exclusivo en el país. "
+                    "OJO: las ESE contratan por el derecho privado (Ley 100, art. 195, num. 6); si "
+                    "este decreto le aplica al HUS lo dice Jurídica (P-285)."
+                ),
+                "keywords": [
+                    "proveedor exclusivo",
+                    "pluralidad de oferentes",
+                    "contratación directa",
+                    "cotizaciones",
+                ],
+            },
         },
-        "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
+        "verificada": (
+            "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se "
+            "corrigió · 01-12-2026 (MG-36, el Decreto 780 de la Fase 1): arts. "
+            "2.2.1.2.1.4.8, texto literal del normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/decreto_1082_2015.htm)"
+        ),
         "keywords": ["contratación estatal", "DUR", "servicios de salud", "Decreto 1082"],
     },
     "LEY 599 DE 2000": {
@@ -1523,6 +1559,243 @@ DECRETOS = {
         # de la Resolución 2284 de 2023, que está más abajo en este archivo con
         # su texto literal. Es la que hay que citar.
         "articulos": {
+            "2.1.7.1": {
+                "titulo": "Derecho a la libre escogencia de EPS",
+                "texto": (
+                    "En el Sistema General de Seguridad Social en Salud la elección de EPS se hará "
+                    "directamente por el afiliado de manera libre y voluntaria. Se exceptúan de "
+                    "esta regla, las circunstancias de afiliación reguladas en los artículos "
+                    "2.1.11.1 a 2.1.11.12 del presente decreto y en los casos de afiliación "
+                    "previstos en los artículos 2.1.5.1 parágrafo 3, 2.1.5.3, 2.1.6.2 y 2.1.6.4 "
+                    "del presente decreto o cuando la realice la Unidad Administrativa Especial de "
+                    "Gestión Pensional y Contribuciones Parafiscales de la Protección Social "
+                    "(UGPP) de acuerdo con el artículo 2.12.1.6 del Título 1 de la Parte 12 del "
+                    "Libro 2 del Decreto 1068 de 2015. (Artículo 49 del Decreto 2353 de 2015)"
+                ),
+                "aplicacion": (
+                    "El afiliado escoge su EPS libremente, salvo las afiliaciones de oficio y las "
+                    "demás excepciones que el artículo enumera."
+                ),
+                "keywords": ["libre escogencia", "EPS", "afiliación"],
+            },
+            "2.5.3.1.1": {
+                "titulo": "Verificación de derechos de los usuarios",
+                "texto": (
+                    "La verificación de derechos de los usuarios es el procedimiento por medio del "
+                    "cual se identifica la entidad responsable del pago de los servicios de salud "
+                    "que demanda el usuario y el derecho del mismo a ser cubierto por dicha "
+                    "entidad. Para el efecto, el prestador de servicios de salud deberá verificar "
+                    "la identificación del usuario en la base de datos provista hasta que el "
+                    "Sistema de Afiliación Transaccional inicie su operación. Dicha verificación, "
+                    "podrá hacerse a través del documento de identidad o cualquier otro mecanismo "
+                    "tecnológico que permita demostrarla. No podrán exigirse al usuario copias, "
+                    "fotocopias o autenticaciones de ningún documento. En el caso de afiliados al "
+                    "régimen contributivo a los que se les haya realizado el descuento de la "
+                    "cotización, y el empleador no haya efectuado el pago a la entidad promotora "
+                    "de salud del régimen contributivo, el afiliado acreditará su derecho mediante "
+                    "la presentación del comprobante del descuento por parte del empleador, así "
+                    "como la fotocopia de ser necesaria. PARÁGRAFO 1o. El procedimiento de "
+                    "verificación de derechos será posterior a la selección y clasificación del "
+                    'paciente, "triage" y no podrá ser causa bajo ninguna circunstancia para '
+                    "posponer la atención inicial de urgencias. PARÁGRAFO 2o. El Ministerio de "
+                    "Salud y Protección Social establecerá el procedimiento y formato para que los "
+                    "prestadores de servicios de salud informen las posibles inconsistencias que "
+                    "detecten en las bases de datos, al momento de verificar los derechos de los "
+                    "usuarios que demandan sus servicios, sin que su diligenciamiento y trámite "
+                    "afecte la prestación y el pago de los servicios. (Artículo 11 del Decreto "
+                    "4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "Cómo se identifica la entidad responsable de pago y el derecho del usuario. "
+                    "Es el art. 11 del Decreto 4747 de 2007, compilado (P-285): su parágrafo dice "
+                    "que la verificación no puede posponer la atención inicial de urgencias."
+                ),
+                "keywords": [
+                    "verificación de derechos",
+                    "base de datos",
+                    "urgencias",
+                    "Decreto 4747",
+                ],
+            },
+            "2.5.3.1.3": {
+                "titulo": "Solicitud de servicios electivos",
+                "texto": (
+                    "Sin perjuicio del artículo 14 de la Ley 1751 de 2015, si para la realización "
+                    "de servicios de carácter electivo, ambulatorios u hospitalarios, las "
+                    "entidades responsables del pago de servicios de salud tienen establecido como "
+                    "requisito la autorización, esta será diligenciada por el prestador de "
+                    "servicios de salud con destino a la entidad responsable del pago, en el "
+                    "formato de solicitud y con los mecanismos definidos por el Ministerio de "
+                    "Salud y Protección Social. (Artículo 15 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "Si la entidad exige autorización para lo electivo, la diligencia el prestador "
+                    "en el formato del Ministerio, sin perjuicio del art. 14 de la Ley 1751."
+                ),
+                "keywords": ["autorización", "servicios electivos", "formato"],
+            },
+            "2.5.3.1.4": {
+                "titulo": "Respuesta de autorización de servicios electivos",
+                "texto": (
+                    "Las entidades responsables del pago de servicios de salud deben dar respuesta "
+                    "a los usuarios de las solicitudes de autorización de servicios electivos "
+                    "tanto ambulatorios como hospitalarios, dentro de los términos, por las vías y "
+                    "en el formato que determine el Ministerio de Salud y Protección Social, sin "
+                    "que el trámite de la autorización pueda ser trasladado al usuario o su "
+                    "acudiente. Este trámite es de responsabilidad exclusiva de la entidad "
+                    "responsable del pago, así como la garantía al usuario de la integralidad de "
+                    "la atención, en función del modelo de atención establecido en los acuerdos de "
+                    "voluntades suscritos con los prestadores de servicios de salud. El Ministerio "
+                    "de Salud y Protección Social determinará los términos y procedimientos de "
+                    "seguimiento que permitan garantizar la oportunidad en la asignación de citas "
+                    "para la prestación de servicios electivos. (Artículo 16 del Decreto 4747 de "
+                    "2007)"
+                ),
+                "aplicacion": (
+                    "La entidad responde la autorización de lo electivo en los términos del "
+                    "Ministerio, y el trámite no se le traslada al usuario: es responsabilidad "
+                    "exclusiva de la entidad."
+                ),
+                "keywords": ["autorización", "electivos", "no trasladar al usuario"],
+            },
+            "2.5.3.1.6": {
+                "titulo": "Registro Individual de Prestaciones de Salud (RIPS)",
+                "texto": (
+                    "El Ministerio de Salud y Protección Social revisará y ajustará el formato, "
+                    "codificaciones, procedimientos y malla de validación de obligatoria adopción "
+                    "por todas las entidades del Sistema General de Seguridad Social en Salud, "
+                    "para el reporte del registro individual de prestaciones de salud (RIPS). "
+                    "(Artículo 20 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "El Ministerio ajusta el formato y la malla de validación del RIPS. Es el art. "
+                    "20 del Decreto 4747 de 2007, compilado."
+                ),
+                "keywords": ["RIPS", "malla de validación", "Decreto 4747"],
+            },
+            "2.5.3.2.2": {
+                "titulo": "De la obligatoriedad de la atención inicial de las urgencias",
+                "texto": (
+                    "Todas las instituciones que ofrezcan servicios de salud están obligadas a "
+                    "prestar atención inicial de urgencia independientemente de la capacidad "
+                    "socioeconómica de los solicitantes de este servicio. (Artículo 2o del Decreto "
+                    "412 de 1992)"
+                ),
+                "aplicacion": (
+                    "Toda institución que ofrezca servicios de salud debe prestar la atención "
+                    "inicial de urgencia, sin importar la capacidad de pago (el art. 168 de la Ley "
+                    "100 lo dice con «no requiere contrato ni orden previa»). Es el art. 2 del "
+                    "Decreto 412 de 1992, compilado."
+                ),
+                "keywords": ["urgencias", "atención inicial", "obligatoriedad", "Decreto 412"],
+            },
+            "2.5.3.2.3": {
+                "titulo": "Definiciones",
+                "texto": (
+                    "Para los efectos del presente Título, adóptanse las siguientes definiciones: "
+                    "1. Urgencia. Es la alteración de la integridad física y/o mental de una "
+                    "persona, causada por un trauma o por una enfermedad de cualquier etiología "
+                    "que genere una demanda de atención médica inmediata y efectiva tendiente a "
+                    "disminuir los riesgos de invalidez y muerte. 2. Atención inicial de urgencia. "
+                    "Denomínase como tal a todas las acciones realizadas a una persona con "
+                    "patología de urgencia y que tiendan a estabilizarla en sus signos vitales, "
+                    "realizar un diagnóstico de impresión y definirle el destino inmediato, "
+                    "tomando como base el nivel de atención y el grado de complejidad de la "
+                    "entidad que realiza la atención inicial de urgencia, al tenor de los "
+                    "principios éticos y las normas que determinan las acciones y el "
+                    "comportamiento del personal de salud. 3. Atención de urgencias. Es el "
+                    "conjunto de acciones realizadas por un equipo de salud debidamente capacitado "
+                    "y con los recursos materiales necesarios para satisfacer la demanda de "
+                    "atención generada por las urgencias. 4. Servicio de urgencia. Es la unidad "
+                    "que en forma independiente o dentro de una entidad que preste servicios de "
+                    "salud, cuenta con los recursos adecuados tanto humanos como físicos y de "
+                    "dotación que permitan la atención de personas con patología de urgencia, "
+                    "acorde con el nivel de atención y grado de complejidad previamente definidos "
+                    "por el Ministerio de Salud y Protección Social para esa unidad. 5. Red de "
+                    "urgencias. Es un conjunto articulado de unidades prestatarias de atención de "
+                    "urgencias, según niveles de atención y grados de complejidad, ubicado cada "
+                    "uno en un espacio poblacional concreto, con capacidad de resolución para la "
+                    "atención de las personas con patologías de urgencia, apoyado en normas "
+                    "operativas, técnicas y administrativas expedidas por el Ministerio de Salud y "
+                    "Protección Social. La red actuará coordinadamente bajo una estructura "
+                    "conformada por subsistemas de información comunicaciones, transporte, "
+                    "insumos, educación, capacitación y de laboratorios. (Artículo 3o del Decreto "
+                    "412 de 1992)"
+                ),
+                "aplicacion": (
+                    "Qué es urgencia, atención inicial de urgencia, atención de urgencias, "
+                    "servicio de urgencia y red de urgencias. Sirve para mostrar que lo atendido "
+                    "era atención inicial de urgencia. Es el art. 3 del Decreto 412 de 1992, "
+                    "compilado."
+                ),
+                "keywords": [
+                    "urgencia",
+                    "atención inicial de urgencia",
+                    "definiciones",
+                    "Decreto 412",
+                ],
+            },
+            "2.5.3.2.6": {
+                "titulo": "Informe de la atención inicial de urgencias",
+                "texto": (
+                    "Todo prestador de servicios de salud deberá informar obligatoriamente a la "
+                    "entidad responsable del pago, el ingreso de los pacientes al servicio de "
+                    "urgencias dentro de las veinticuatro (24) horas siguientes al inicio de la "
+                    "atención. El informe de atención inicial de urgencias se realizará mediante "
+                    "el diligenciamiento y envío del formato correspondiente, el cual será "
+                    "definido por el Ministerio de Salud y Protección Social. (Artículo 12 del "
+                    "Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "El prestador informa a la entidad el ingreso a urgencias dentro de las 24 "
+                    "horas siguientes al inicio de la atención, en el formato del Ministerio."
+                ),
+                "keywords": ["urgencias", "informe", "24 horas"],
+            },
+            "2.5.3.2.7": {
+                "titulo": (
+                    "Respuesta de autorización de servicios posteriores a la atención inicial de "
+                    "urgencias"
+                ),
+                "texto": (
+                    "Las entidades responsables del pago de servicios de salud deben dar respuesta "
+                    "a las solicitudes de autorización de servicios siguiendo los procedimientos, "
+                    "mecanismos y en el formato que determine el Ministerio de Salud y Protección "
+                    "Social. Este proceso no podrá ser trasladado al paciente o su acudiente y es "
+                    "de responsabilidad exclusiva de la entidad responsable del pago. La respuesta "
+                    "a la solicitud de autorización de servicios posteriores a la atención de "
+                    "urgencias, deberá darse por parte de la entidad responsable del pago, dentro "
+                    "de los siguientes términos: 1. Para atención subsiguiente a la atención de "
+                    "urgencias: Dentro de las dos (2) horas siguientes al recibo de la solicitud. "
+                    "2. Para atención de servicios adicionales: Dentro de las seis (6) horas "
+                    "siguientes al recibo de la solicitud. Atendiendo el procedimiento señalado "
+                    "por el Ministerio de Salud y Protección Social, de no obtenerse respuesta por "
+                    "parte de la entidad responsable del pago dentro de los términos aquí "
+                    "establecidos, se entenderá como autorizado el servicio y no será causal de "
+                    "glosa, devolución y/o no pago de la factura. PARÁGRAFO 1o. Cuando las "
+                    "entidades responsables del pago de servicios de salud, consideren que no "
+                    "procede la autorización de los servicios, insumos y/o medicamentos "
+                    "solicitados, deberán diligenciar el Formato de negación de servicios de salud "
+                    "y/o medicamentos que establezca la Superintendencia Nacional de Salud. "
+                    "PARÁGRAFO 2o. Si el prestador de servicios de salud que brindó la atención "
+                    "inicial de urgencias hace parte de la red de prestadores de servicios de "
+                    "salud de la entidad responsable del pago, la atención posterior deberá "
+                    "continuarse prestando en la institución que realizó la atención inicial de "
+                    "urgencias, si el servicio requerido está contratado por la entidad "
+                    "responsable del pago, sin que la institución prestadora de servicios de salud "
+                    "pueda negarse a prestar el servicio, salvo en los casos en que por "
+                    "requerimientos del servicio se justifique que deba prestarse en mejores "
+                    "condiciones por parte de otro prestador de servicios de salud, no exista "
+                    "disponibilidad para la prestación de servicio, o exista solicitud expresa del "
+                    "usuario de escoger otro prestador de la red definida por la entidad "
+                    "responsable del pago. (Artículo 14 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "La entidad responde la autorización de lo posterior a la urgencia por los "
+                    "medios del Ministerio, sin trasladarle el trámite al paciente."
+                ),
+                "keywords": ["autorización", "posterior a urgencias", "no trasladar al usuario"],
+            },
             "2.5.3.4.1.1": {
                 "titulo": "Objeto",
                 "texto": (
@@ -1540,6 +1813,7 @@ DECRETOS = {
                     "previa: para eso es el artículo 5 de la Resolución 2284 de 2023."
                 ),
                 "keywords": ["acuerdos de voluntades", "objeto", "capítulo"],
+                "familias": ["IN"],
             },
             "2.5.3.4.3.3": {
                 "titulo": "Auditoría de cuentas médicas",
@@ -1565,10 +1839,586 @@ DECRETOS = {
                     "manual único",
                     "plazos",
                 ],
+                "familias": ["IN"],
+            },
+            "2.5.3.4.4.1": {
+                "titulo": "Soportes de cobro",
+                "texto": (
+                    "Los prestadores de servicios de salud y proveedores de tecnologías en salud "
+                    "deberán presentar a las entidades responsables de pago las facturas de venta "
+                    "con los soportes definidos por el Ministerio de Salud y Protección Social, "
+                    "sin que haya lugar a exigir soportes adicionales. El Registro Individual de "
+                    "Prestación de Servicios de Salud es soporte obligatorio para la presentación "
+                    "y pago de la factura de venta, el cual será validado de conformidad con lo "
+                    "establecido por dicho Ministerio."
+                ),
+                "aplicacion": (
+                    "La factura va con los soportes que define el Ministerio, sin que se puedan "
+                    "exigir soportes adicionales. El RIPS es soporte obligatorio."
+                ),
+                "keywords": ["soportes de cobro", "soportes adicionales", "RIPS"],
+            },
+            "2.5.3.4.4.2": {
+                "titulo": "Aceptación de las glosas",
+                "texto": (
+                    "La aceptación de las glosas por parte del prestador de servicios de salud "
+                    "ocurre de forma expresa cuando dicha entidad informa de ello a la entidad "
+                    "responsable de pago, o de forma tácita, si transcurridos los plazos previstos "
+                    "en el artículo 57 de la Ley 1438 de 2011, el prestador de servicios de salud "
+                    "no se pronuncia respecto de las glosas formuladas."
+                ),
+                "aplicacion": (
+                    "El prestador acepta la glosa expresamente, o tácitamente si no se pronuncia "
+                    "dentro de los plazos del art. 57 de la Ley 1438."
+                ),
+                "keywords": ["aceptación de glosas", "aceptación tácita", "Ley 1438"],
+            },
+            "2.5.3.4.4.3": {
+                "titulo": "Aceptación de la factura de venta",
+                "texto": (
+                    "La aceptación de la factura de venta por parte de la entidad responsable de "
+                    "pago es expresa cuando dicha entidad informa de ello al prestador o "
+                    "proveedor, o tácita, si vencidos los plazos establecidos en el artículo 57 de "
+                    "la Ley 1438 de 2011, la entidad no formula y comunica al prestador o "
+                    "proveedor las glosas o no se pronuncia sobre el levantamiento total o parcial "
+                    "de estas."
+                ),
+                "aplicacion": (
+                    "La factura queda aceptada tácitamente si la entidad no glosa dentro de los "
+                    "plazos del art. 57 de la Ley 1438, o no se pronuncia sobre el levantamiento. "
+                    "Sirve contra la glosa extemporánea."
+                ),
+                "keywords": ["aceptación tácita", "factura", "glosa extemporánea", "Ley 1438"],
+            },
+            "2.5.3.4.4.4": {
+                "titulo": "Factura de venta como título valor",
+                "texto": (
+                    "A partir del momento en que la factura de venta sea aceptada expresa o "
+                    "tácitamente, se genera la obligación de pago contenida en ella y constituirá "
+                    "un título valor exigible por los valores aceptados, previo cumplimiento de "
+                    "los demás requisitos establecidos en el Código de Comercio, el Estatuto "
+                    "Tributario y la demás normativa aplicable."
+                ),
+                "aplicacion": (
+                    "La factura aceptada, expresa o tácitamente, genera la obligación de pago y es "
+                    "título valor exigible por lo aceptado."
+                ),
+                "keywords": ["título valor", "factura aceptada", "obligación de pago"],
+            },
+            "2.5.3.4.4.5": {
+                "titulo": "Acuerdos de voluntades suscritos con proveedores de tecnologías de salud",
+                "texto": (
+                    "En los acuerdos de voluntades que se suscriban con proveedores de tecnologías "
+                    "en salud, en los que se haya pactado el trámite de glosas definido en el "
+                    "artículo 57 de la Ley 1438 de 2011, las facturas emitidas se regirán por lo "
+                    "establecido en esta Sección. En los demás casos, serán aplicables las normas "
+                    "establecidas en el Código de Comercio, el Estatuto Tributario y demás "
+                    "normativa aplicable."
+                ),
+                "aplicacion": (
+                    "Con los proveedores de tecnologías, las facturas siguen esta sección solo si "
+                    "se pactó el trámite del art. 57 de la Ley 1438; si no, el Código de Comercio."
+                ),
+                "keywords": ["proveedores", "tecnologías en salud", "Código de Comercio"],
+            },
+            "2.5.3.4.4.6": {
+                "titulo": "Manual Único de Devoluciones, Glosas y Respuestas",
+                "texto": (
+                    "La denominación y codificación de las causas de devolución y glosa de las "
+                    "facturas, se realizará conforme al Manual Único de Devoluciones, Glosas y "
+                    "Respuestas expedido por el Ministerio de Salud y Protección Social, el cual "
+                    "es de obligatoria adopción en los acuerdos de voluntades sujetos a lo "
+                    "establecido en el artículo 51 de la Ley 1438 de 2011, así como en aquellos en "
+                    "los que se haya pactado su aplicación."
+                ),
+                "aplicacion": (
+                    "Las causas de devolución y de glosa se nombran y codifican con el Manual "
+                    "Único del Ministerio, de adopción obligatoria en los acuerdos del art. 51 de "
+                    "la Ley 1438."
+                ),
+                "keywords": ["manual único", "codificación de glosas", "obligatorio"],
+            },
+            "2.5.3.4.5.1": {
+                "titulo": "Detalle de pagos posteriores a la radicación de las facturas",
+                "texto": (
+                    "Dentro de los tres (3) días hábiles siguientes a la fecha en que se efectúe "
+                    "el giro de los recursos por parte de la entidad responsable de pago o a "
+                    "través de la ADRES, la entidad responsable de pago deberá informar al "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud el "
+                    "detalle de las facturas de venta a las cuales les será aplicado este valor. "
+                    "El detalle del pago realizado no puede ser objeto de modificación posterior, "
+                    "con excepción de aquellas facturas que cuenten con glosa aceptada expresa o "
+                    "tácitamente y sobre las cuales se hubiere realizado un pago previo a la "
+                    "aceptación de la glosa. En los casos en que la entidad responsable de pago no "
+                    "atienda esta obligación en el término establecido en el inciso anterior, el "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud podrá "
+                    "aplicar los valores del giro a las facturas aceptadas expresa o tácitamente "
+                    "que no se encuentren pagadas por la entidad responsable de pago; la "
+                    "información de la aplicación de estos pagos deberá ser suministrada por el "
+                    "prestador o proveedor a la entidad responsable de pago dentro de los quince "
+                    "(15) días hábiles siguientes al vencimiento del término previsto en el inciso "
+                    "anterior, con el fin de que se efectúen los ajustes presupuestales y "
+                    "contables correspondientes."
+                ),
+                "aplicacion": (
+                    "Dentro de los 3 días hábiles siguientes al giro, la entidad informa a qué "
+                    "facturas aplica el pago, y ese detalle no se puede cambiar después. Es de "
+                    "cartera."
+                ),
+                "keywords": ["detalle de pagos", "tres días hábiles", "giro", "cartera"],
+            },
+            "2.5.3.4.5.2": {
+                "titulo": "Detalle de pagos previos a la radicación de las facturas",
+                "texto": (
+                    "En los acuerdos de voluntades en los que se pacten pagos anticipados la "
+                    "entidad responsable de pago, dentro de los tres (3) días hábiles siguientes a "
+                    "la radicación de la factura de venta, deberá informar al prestador de "
+                    "servicios de salud o proveedor de tecnologías en salud el detalle del pago "
+                    "aplicado sobre esta. Este detalle de pago no puede ser objeto de modificación "
+                    "posterior, con excepción de aquellas facturas que cuenten con glosa aceptada "
+                    "expresa o tácitamente y sobre las cuales se hubiere aplicado el pago "
+                    "anticipado. En los casos que la entidad responsable de pago no atienda esta "
+                    "obligación en el término establecido, el prestador de servicios de salud o "
+                    "proveedores de tecnologías en salud podrá aplicar los valores girados "
+                    "anticipadamente a las facturas aceptadas expresa o tácitamente y no pagadas "
+                    "por la entidad responsable de pago; la información de la aplicación de estos "
+                    "pagos deberá ser suministrada por el prestador o proveedor a la entidad "
+                    "responsable de pago dentro de los quince (15) días hábiles siguientes al "
+                    "vencimiento del término previsto en el inciso anterior, con el fin de que se "
+                    "efectúen los ajustes presupuestales y contables correspondientes."
+                ),
+                "aplicacion": (
+                    "Con pagos anticipados, la entidad informa el detalle dentro de los 3 días "
+                    "hábiles siguientes a la radicación. Es de cartera."
+                ),
+                "keywords": ["pagos anticipados", "detalle de pagos", "cartera"],
+            },
+            "2.5.3.4.5.4": {
+                "titulo": "Devoluciones y descuentos",
+                "texto": (
+                    "En los acuerdos de voluntades que incluyan modalidades de pago prospectivas y "
+                    "en los casos que se describen a continuación, se deberán realizar "
+                    "devoluciones y descuentos de los recursos: 1. Cuando la Administradora de los "
+                    "Recursos del Sistema General de Seguridad Social en Salud (ADRES) ordene el "
+                    "reintegro de recursos por parte de la entidad promotora de salud o entidad "
+                    "adaptada por afiliados fallecidos, el prestador de servicios de salud o "
+                    "proveedor de tecnologías en salud deberá devolver proporcionalmente, a la EPS "
+                    "o a las entidades adaptadas, los recursos que por cuenta de tales afiliados "
+                    "recibió desde su fallecimiento. 2. Cuando los servicios y tecnologías en "
+                    "salud que deben ser prestados directamente por el prestador de servicios de "
+                    "salud, sean prestados por otro prestador por procesos de referencia de la "
+                    "entidad responsable de pago o en casos de urgencias. La entidad responsable "
+                    "de pago pagará su importe al prestador que haya prestado el servicio y podrá, "
+                    "previa información, descontar el valor de la atención al prestador de "
+                    "servicios de salud contratado, conforme al valor establecido en la nota "
+                    "técnica. PARÁGRAFO. El cobro de los servicios y tecnologías en salud que "
+                    "hayan sido prestados o provistos a la población acorde con la base de datos "
+                    "suministrada por la entidad responsable de pago, no podrá ser objeto de "
+                    "devolución o glosa, teniendo como fundamento que el usuario al momento de la "
+                    "atención no está incluido en la BDUA."
+                ),
+                "aplicacion": (
+                    "En las modalidades prospectivas, cuándo hay devoluciones y descuentos de "
+                    "recursos (afiliados fallecidos, entre otros)."
+                ),
+                "keywords": ["devoluciones", "descuentos", "modalidades prospectivas"],
+            },
+            "2.5.3.4.5.5": {
+                "titulo": "Reintegro de recursos por incumplimiento",
+                "texto": (
+                    "En los acuerdos de voluntades que incluyan modalidades de pago prospectivas, "
+                    "en los que, producto de su seguimiento se determine que el prestador o "
+                    "proveedor incumplió de forma injustificada las disposiciones normativas o "
+                    "contractuales que se describen a continuación, la entidad responsable de pago "
+                    "podrá realizar los descuentos, para garantizar su cumplimiento a través de "
+                    "otro prestador o proveedor de su red: 1. Servicios y tecnologías en salud que "
+                    "requieren un mínimo de frecuencias o periodicidad per cápita, destinadas a la "
+                    "valoración integral, la detección temprana, la protección específica y la "
+                    "educación para la salud, como parte de las intervenciones para la población "
+                    "general o materno perinatal incluidas en la Ruta Integral de Atención para la "
+                    "Promoción y Mantenimiento de la Salud y la Ruta Integral de Atención en Salud "
+                    "para la población Materno Perinatal. 2. Servicios y tecnologías en salud que "
+                    "requieren un mínimo de frecuencias o periodicidad per cápita, destinados a "
+                    "determinar el nivel de control o la aparición de complicaciones de una "
+                    "condición en salud ya establecida. La suma que la entidad responsable de pago "
+                    "podrá descontar al prestador o proveedor corresponderá al valor establecido "
+                    "en la nota técnica para los servicios y tecnologías en salud que fueron "
+                    "prestados por otro prestador o proveedor de su red. La entidad responsable de "
+                    "pago deberá informar al prestador o proveedor del descuento a realizar. "
+                    "Cuando la Superintendencia Nacional de Salud, en ejercicio de sus funciones "
+                    "de inspección, vigilancia y control, advierta que la entidad responsable de "
+                    "pago realizó descuentos y no garantizó la prestación o provisión de estos "
+                    "servicios y tecnologías en salud a través de otro prestador de servicios de "
+                    "salud o proveedor de tecnología en salud de su red, deberá informar a la "
+                    "ADRES para que esta realice el procedimiento de reintegro de recursos del "
+                    "Sistema General de Seguridad Social en Salud, apropiados o reconocidos sin "
+                    "justa causa, que ha establecido el Ministerio de Salud y Protección Social."
+                ),
+                "aplicacion": (
+                    "En las modalidades prospectivas, los descuentos que puede hacer la entidad "
+                    "cuando el prestador incumple de forma injustificada."
+                ),
+                "keywords": ["reintegro", "incumplimiento", "modalidades prospectivas"],
+            },
+            "2.5.3.4.5.6": {
+                "titulo": "Aplicación de pagos por glosas aceptadas",
+                "texto": (
+                    "Cuando la glosa formulada haya sido aceptada y se ha pagado previamente un "
+                    "valor por los servicios glosados, dicha suma será descontada de las facturas "
+                    "de venta aceptadas que se encuentren pendientes de pago. Dentro de los cinco "
+                    "(5) días hábiles siguientes a la aceptación expresa o tácita de la glosa, la "
+                    "entidad responsable de pago deberá informar al prestador de servicios de "
+                    "salud o proveedor de tecnología en salud las facturas sobre las cuales se "
+                    "aplicó el pago; si vencido este término la entidad responsable de pago no lo "
+                    "ha informado, el prestador o proveedor dentro de los quince (15) días hábiles "
+                    "siguientes, podrá aplicar el pago a las facturas aceptadas tácita o "
+                    "expresamente, e informará a la entidad responsable de pago la aplicación de "
+                    "los pagos, con el fin de que se efectúen los ajustes presupuestales y "
+                    "contables correspondientes. De no presentarse facturas de venta pendientes de "
+                    "pago, la entidad responsable de pago tendrá derecho a la devolución del valor "
+                    "pagado correspondiente a la glosa aceptada y al reconocimiento de intereses "
+                    "moratorias, liquidados de conformidad con lo establecido en el artículo 4o "
+                    "del Decreto ley 1281 de 2002, desde la fecha en que se realizó el giro al "
+                    "prestador o proveedor."
+                ),
+                "aplicacion": (
+                    "Si se aceptó una glosa ya pagada, se descuenta de facturas aceptadas "
+                    "pendientes, y la entidad lo informa dentro de los 5 días hábiles siguientes."
+                ),
+                "keywords": ["glosa aceptada", "descuento", "cinco días hábiles"],
+            },
+            "2.5.3.4.5.7": {
+                "titulo": "Reconocimiento de intereses moratorios",
+                "texto": (
+                    "La entidad responsable de pago que no cumpla con los plazos de pago "
+                    "establecidos en los artículos 13 de la Ley 1122 de 2007, 56 y 57 de la Ley "
+                    "1438 de 2011 y 3o de la Ley 2024 de 2020 o formule glosas infundadas o "
+                    "inexistentes, estará obligada a reconocer intereses moratorios al prestador "
+                    "de servicios de salud o proveedor de tecnologías en salud desde el "
+                    "vencimiento de los plazos, liquidados de conformidad con lo establecido en "
+                    "los artículos 4o del Decreto ley 1281 de 2002 y el inciso 2 del artículo 56 "
+                    "de la Ley 1438 de 2011. El pago de los intereses de mora no podrá ser "
+                    "realizado con cargo a los recursos destinados para la atención en salud, en "
+                    "los términos del inciso 2 del artículo 23 de la Ley 1438 de 2011."
+                ),
+                "aplicacion": (
+                    "Intereses moratorios a cargo de la entidad que no paga a tiempo (Ley 1122, "
+                    "art. 13; Ley 1438, arts. 56 y 57) o que glosa sin fundamento o por causas "
+                    "inexistentes: corren desde que vence el término para pagar."
+                ),
+                "keywords": ["intereses moratorios", "glosas infundadas", "mora en el pago"],
+            },
+            "2.5.3.4.5.8": {
+                "titulo": (
+                    "Reconocimientos económicos ante acciones dilatorias frente al flujo de "
+                    "recursos"
+                ),
+                "texto": (
+                    "En los acuerdos de voluntades se podrán incluir cláusulas que permitan "
+                    "efectuar reconocimientos económicos ante acciones dilatorias frente al flujo "
+                    "de recursos, en los casos que ocurra cualquiera de los eventos enunciados a "
+                    "continuación, mediante las cuales la entidad responsable de pago reconozca y "
+                    "pague al prestador o proveedor un valor, de conformidad con los siguientes "
+                    "criterios: 1. Cuando se evidencien devoluciones o glosas injustificadas o "
+                    "inexistentes, formuladas por la entidad responsable de pago en aplicación del "
+                    "artículo 57 de la Ley 1438 de 2011, el reconocimiento económico se liquidará "
+                    "con base en el valor devuelto o glosado sobre el cual se presentó dicha "
+                    "situación, desde el momento en que se comunicó la devolución o glosa hasta el "
+                    "día en que se haga efectivo el pago del valor glosado. 2. Cuando la entidad "
+                    "responsable de pago modifique la relación de facturas que fueron objeto de "
+                    "giro, a la que se refiere el artículo 2.5.3.4.5.1 del presente decreto, el "
+                    "reconocimiento económico se liquidará con base en el valor pagado de las "
+                    "facturas que presentaron dicha modificación, desde el momento en que se "
+                    "efectuó el cambio hasta el día en que se corrija la relación de la factura y "
+                    "quede tal y como fue informada inicialmente. Lo anterior no obsta para que, "
+                    "en ejercicio de la autonomía de la voluntad, las partes incluyan otros "
+                    "eventos que conlleven a reconocimientos económicos o a la constitución de "
+                    "cláusulas penales. En todo caso, el pago de este tipo de reconocimientos "
+                    "económicos o de las cláusulas penales no podrá ser realizado con cargo a los "
+                    "recursos destinados para la atención en salud, en los términos del artículo "
+                    "23 de la Ley 1438 de 2011."
+                ),
+                "aplicacion": (
+                    "En el acuerdo se pueden pactar reconocimientos económicos por devoluciones o "
+                    "glosas injustificadas o inexistentes, y por cambiar la relación de facturas "
+                    "giradas."
+                ),
+                "keywords": [
+                    "reconocimientos económicos",
+                    "glosas injustificadas",
+                    "acciones dilatorias",
+                ],
+            },
+            "2.5.3.4.7.3": {
+                "titulo": "Atención integral",
+                "texto": (
+                    "La entidad responsable de pago debe garantizar la integralidad y continuidad "
+                    "del proceso de atención, estableciendo acciones dirigidas a la promoción de "
+                    "la salud, la prevención de la enfermedad, el diagnóstico, el tratamiento, la "
+                    "rehabilitación y la paliación, con uno o varios prestadores de servicios de "
+                    "salud o proveedores de tecnologías en salud, de acuerdo con los siguientes "
+                    "parámetros: 1. En la red integral de prestadores y proveedores debe existir "
+                    "complementariedad de servicios y tecnologías en salud ofertados entre estos. "
+                    "2. En la atención de las RIAS de obligatorio cumplimiento y aquellas "
+                    "priorizadas por las entidades responsables de pago, las consultas, toma de "
+                    "muestras y dispensación de medicamentos que hagan parte de la misma fase de "
+                    "prestación, deben garantizarse en el mismo lugar de atención o en el lugar de "
+                    "residencia del afiliado. Las entidades responsables de pago deberán "
+                    "garantizar la prestación continua de todos los servicios y tecnologías en "
+                    "salud requeridos para la promoción y el mantenimiento de la salud, la "
+                    "atención de condiciones crónicas y de alto costo y la atención de eventos en "
+                    "salud, manteniendo su prestación ininterrumpida, aunque existan cambios de "
+                    "prestadores de servicios de salud o proveedores de tecnologías en salud."
+                ),
+                "aplicacion": (
+                    "La entidad garantiza la integralidad y la continuidad de la atención, con su "
+                    "red de prestadores."
+                ),
+                "keywords": ["atención integral", "continuidad", "red de prestadores"],
+            },
+            "2.5.3.4.7.4": {
+                "titulo": "Acceso a la atención integral sin mediación de la autorización",
+                "texto": (
+                    "Para la prestación o provisión de un conjunto de servicios y tecnologías de "
+                    "salud relacionados con la atención de un evento, condición en salud o "
+                    "conjunto de condiciones en salud no será necesaria la solicitud de "
+                    "autorización, para lo cual en el acuerdo de voluntades se deben incluir las "
+                    "precisiones técnicas y de pertinencia de cada una de estas, con el fin de "
+                    "realizar la atención integral. No habrá lugar a la solicitud de autorización "
+                    "para la atención integral del cáncer infantil, en cumplimiento de lo "
+                    "dispuesto por el artículo 4o de la Ley 2026 de 2020; del VIH/SIDA de acuerdo "
+                    "con el artículo 1o de la Ley 972 de 2005; del cáncer de adultos de "
+                    "conformidad con la Ley 1384 de 2010; la prestación o provisión de servicios y "
+                    "tecnologías de salud relacionados con la implementación de las RIAS que el "
+                    "Ministerio de Salud y Protección Social haya definido como de obligatorio "
+                    "cumplimiento; las priorizadas por la entidad responsable de pago de acuerdo "
+                    "con la caracterización poblacional o el análisis de la situación en salud que "
+                    "esta realice; la gestión de eventos y condiciones en salud priorizados a "
+                    "través de la política pública, y todos aquellos que así se haya previsto por "
+                    "la normatividad. Cuando se requiera autorización, en los acuerdos de "
+                    "voluntades deberá incluirse un mecanismo expedito que facilite su expedición. "
+                    "El prestador o el proveedor realizará el trámite ante la entidad responsable "
+                    "de pago, quien atenderá la solicitud en los términos que establezca el "
+                    "Ministerio de Salud y Protección Social y el artículo 105 del Decreto ley "
+                    "2106 de 2019 o la norma que lo modifique o sustituya, sin que el usuario "
+                    "intervenga."
+                ),
+                "aplicacion": (
+                    "Para un conjunto de servicios de un evento o condición no se pide "
+                    "autorización, si el acuerdo trae las precisiones técnicas. El artículo dice "
+                    "además cuándo no hay lugar a pedirla."
+                ),
+                "keywords": ["sin autorización", "atención integral", "acuerdo de voluntades"],
+            },
+            "2.5.3.6.1": {
+                "titulo": "Campo de aplicación",
+                "texto": (
+                    "El Anexo Técnico 1 del presente decreto será de obligatorio cumplimiento en "
+                    "los casos originados por accidente de tránsito, desastres naturales, "
+                    "atentados terroristas y los demás eventos catastróficos definidos por el "
+                    "Ministerio de Salud y Protección Social; también en la atención inicial de "
+                    "urgencias de otra naturaleza, si no hay acuerdo entre las partes. PARÁGRAFO. "
+                    "Los contratos para la prestación de otros servicios de salud, por parte de "
+                    "las instituciones prestadoras de servicios de salud, públicas o privadas, se "
+                    "pagarán de acuerdo con las tarifas acordadas, para lo cual se tendrán como "
+                    "referencia las establecidas en el Anexo Técnico 1 del presente decreto. "
+                    "(Artículo 1o del Decreto 2423 de 1996, modificado por el artículo 1o del "
+                    "Decreto 887 de 2001)"
+                ),
+                "aplicacion": (
+                    "El Anexo Técnico 1 (las tarifas del Decreto 2423 de 1996) es obligatorio en "
+                    "accidentes de tránsito, eventos catastróficos y terroristas, y en la atención "
+                    "inicial de urgencias si no hay acuerdo. Es el art. 1 del Decreto 887 de 2001, "
+                    "compilado (P-285)."
+                ),
+                "keywords": ["tarifas", "SOAT", "urgencias", "Decreto 887", "Decreto 2423"],
+            },
+            "2.5.3.8.4.2.7": {
+                "titulo": "Funciones de la junta directiva",
+                "texto": (
+                    "Sin perjuicio de las funciones asignadas a las Juntas Directivas por ley, "
+                    "Decreto, Ordenanza o Acuerdo u otras disposiciones legales, esta tendrá las "
+                    "siguientes: 1. Expedir, adicionar y reformar el Estatuto Interno. 2. Discutir "
+                    "y aprobar los Planes de Desarrollo de la Empresa Social. 3. Aprobar los "
+                    "Planes Operativos Anuales. 4. Analizar y aprobar el proyecto de presupuesto "
+                    "anual, de acuerdo con el Plan de Desarrollo y el Plan Operativo para la "
+                    "vigencia. 5. Aprobar las modificaciones de tarifas y cuotas de recuperación "
+                    "que proponga el Director o Gerente, para ajustarse a las políticas tarifarias "
+                    "establecidas por las autoridades competentes en el Sistema General de "
+                    "Seguridad Social en Salud, en sus distintos órdenes. 6. Aprobar la planta de "
+                    "personal y las modificaciones a la misma, para su posterior adopción por la "
+                    "autoridad competente. 7. Aprobar los Manuales de Funciones y Procedimientos, "
+                    "para su posterior adopción por la autoridad competente. 8. Establecer y "
+                    "modificar el Reglamento Interno de la Empresa Social. 9. Analizar los "
+                    "Informes Financieros y los informes de ejecución presupuestal presentados por "
+                    "el Gerente y emitir concepto sobre los mismos y sugerencias para mejorar el "
+                    "desempeño institucional. 10. Supervisar el cumplimiento de los planes y "
+                    "programas definidos para la Empresa Social. 11. Servir de voceros de la "
+                    "Empresa Social ante las instancias político-administrativas correspondientes "
+                    "y ante los diferentes niveles de Dirección del Sistema de Salud, apoyando la "
+                    "labor del Gerente en este sentido. 12. Asesorar al Gerente en los aspectos "
+                    "que este considere pertinente o en los asuntos que a juicio de la Junta lo "
+                    "ameriten. 13. Diseñar la política, de conformidad con las disposiciones "
+                    "legales, para la suscripción de los Contratos de Integración Docente "
+                    "Asistencial por el Gerente de la Empresa Social. 14. Elaborar terna para la "
+                    "designación del responsable de la Unidad de Control Interno. 15. Fijar "
+                    "honorarios para el Revisor Fiscal. 16. Determinar la estructura "
+                    "orgánica-funcional de la entidad, y someterla para su aprobación ante la "
+                    "autoridad competente. 17. Elaborar terna de candidatos para presentar al Jefe "
+                    "de la respectiva Entidad Territorial para la designación del Director o "
+                    "Gerente. (Artículo 11 del Decreto 1876 de 1994)"
+                ),
+                "aplicacion": (
+                    "Las funciones de la junta directiva de una ESE. Su numeral 5: aprobar las "
+                    "modificaciones de tarifas que proponga el gerente. Lo citan las plantillas de "
+                    "tarifa del banco."
+                ),
+                "keywords": ["junta directiva", "ESE", "tarifas", "numeral 5"],
+            },
+            "2.6.1.4.2.3": {
+                "titulo": "Cobertura",
+                "texto": (
+                    "Las cuantías correspondientes a los servicios de salud prestados a las "
+                    "víctimas de accidente de tránsito, de evento catastrófico de origen natural, "
+                    "de evento terrorista o de otro evento aprobado, serán cubiertas por la "
+                    "compañía aseguradora del Seguro Obligatorio de Accidentes de Tránsito -SOAT o "
+                    "por la Administradora de los recursos del Sistema General de Seguridad Social "
+                    "en Salud -ADRES, según corresponda, así: 1. Por la compañía aseguradora, "
+                    "cuando tales servicios se presten como consecuencia de un accidente de "
+                    "tránsito en el que el vehículo involucrado se encuentre amparado con la "
+                    "póliza del Seguro Obligatorio de Accidentes de Tránsito -SOAT, en un valor "
+                    "máximo de setecientos uno coma sesenta y ocho (701,68) Unidades de Valor "
+                    "Tributario -UVT, al momento de la ocurrencia del accidente de tránsito. "
+                    "También estarán a cargo de la compañía aseguradora los servicios que se "
+                    "presten como consecuencia de un accidente de tránsito en el que el vehículo "
+                    "involucrado se encuentre amparado con la póliza del SOAT, de las categorías "
+                    "ciclomotor, motos de menos de 100 cc, motos de 100 cc y hasta 200 cc, "
+                    "motocarros tricimotos y cuadriciclos, motocarros 5 Pasajeros, autos de "
+                    "negocios, taxis y microbuses urbanos, servicio público urbano, buses y "
+                    "busetas y vehículos de servicio público intermunicipal establecidas en el "
+                    "Anexo I del Título IV de la Parte 11 de la Circular Externa 029 de 2014 de la "
+                    "Superintendencia Financiera de Colombia, en un valor máximo de doscientos "
+                    "sesenta y tres coma trece (263,13) Unidades de Valor Tributario -UVT, al "
+                    "momento de la ocurrencia del accidente de tránsito. En los casos de "
+                    "accidentes de tránsito en que hayan participado dos o más vehículos "
+                    "automotores asegurados, cada entidad aseguradora correrá con el importe de "
+                    "las indemnizaciones a los ocupantes de aquel que tenga asegurado. En el caso "
+                    "de los terceros no ocupantes se podrá formular la reclamación a cualquiera de "
+                    "las aseguradoras; aquella a quien se dirija la reclamación estará obligada al "
+                    "pago de la totalidad de la indemnización, sin perjuicio del derecho de "
+                    "repetición, a prorrata, de las compañías entre sí. Cuando en los accidentes "
+                    "de tránsito hayan participado dos o más vehículos automotores y entre ellos "
+                    "haya asegurados y no asegurados o no identificados, se procederá según Jo "
+                    "previsto en el inciso anterior para el caso de vehículos asegurados, pero el "
+                    "reconocimiento y pago de los servicios de salud, indemnizaciones y gastos de "
+                    "los ocupantes del vehículo o vehículos no asegurados o no identificados y el "
+                    "pago a los terceros, estará a cargo de la Administradora de Recursos del "
+                    "Sistema General de Seguridad Social en Salud -ADRES. 2. Por la Administradora "
+                    "de Recursos del Sistema General de Seguridad Social en Salud - ADRES, cuando "
+                    "los servicios se presten como consecuencia de un accidente de tránsito en el "
+                    "que el vehículo involucrado no se encuentre identificado o no esté asegurado "
+                    "con la póliza del Seguro Obligatorio de Accidentes de Tránsito -SOAT, en un "
+                    "valor máximo de setecientos uno coma sesenta y ocho (701,68) Unidades de "
+                    "Valor Tributario -UVT, al momento de la ocurrencia del accidente de tránsito. "
+                    "3. Por la Administradora de Recursos del Sistema General de Seguridad Social "
+                    "en Salud - ADRES, cuando los servicios que se presten superen las doscientos "
+                    "sesenta y tres coma trece (263,13) Unidades de Valor Tributario -UVT y hasta "
+                    "setecientos uno coma sesenta y ocho (701,68) Unidades de Valor Tributario "
+                    "-UVT, como consecuencia de un accidente de tránsito en el que el vehículo "
+                    "involucrado se encuentre amparado con la póliza del Seguro Obligatorio de "
+                    "Accidentes de Tránsito -SOAT y haga parte del rango diferencial por riesgo de "
+                    "que trata el inciso segundo del numeral primero de este artículo. 4. Por la "
+                    "Administradora de Recursos del Sistema General de Seguridad Social en Salud - "
+                    "ADRES, cuando tales servicios se presten como consecuencia de un evento "
+                    "terrorista, en un valor máximo de setecientos uno coma sesenta y ocho "
+                    "(701,68) Unidades de Valor Tributario - UVT, al momento de la ocurrencia del "
+                    "evento. El Ministerio de Salud y Protección Social podrá constituir una "
+                    "reserva especial para cubrir los servicios de salud de las víctimas que "
+                    "requieran asistencia por encima de dicho tope. 5. Por la Administradora de "
+                    "Recursos del Sistema General de Seguridad Social en Salud - ADRES, cuando "
+                    "tales servicios se presten como consecuencia de un evento catastrófico de "
+                    "origen natural o de otros eventos declarados por el Ministerio de Salud y "
+                    "Protección Social, en un valor máximo de setecientos uno coma sesenta y ocho "
+                    "(701,68) Unidades de Valor Tributario -UVT, al momento de la ocurrencia del "
+                    "evento. El Ministerio de Salud y Protección Social podrá constituir una "
+                    "reserva especial para cubrir los servicios de salud de las víctimas que "
+                    "requieran asistencia por encima de dicho tope. PARÁGRAFO 1o. Los pagos por "
+                    "los servicios de salud que excedan los topes de coberturas establecidos en el "
+                    "presente artículo serán asumidos por la entidad promotora de salud a la que "
+                    "se encuentra afiliada la víctima, por las administradoras de los regímenes "
+                    "Especial y de Excepción cuando la víctima pertenezca a estos, o por la "
+                    "Administradora de Riesgos Laborales - ARL, a la que se encuentra afiliada, "
+                    "cuando se trate de un accidente laboral. PARÁGRAFO 2o. La población no "
+                    "afiliada al Sistema General de Seguridad Social en Salud, una vez superados "
+                    "los topes, tendrá derecho a la atención en salud en instituciones prestadoras "
+                    "de servicios de salud públicas o privadas. En estos casos, el prestador de "
+                    "servicios de salud informará de tal situación a la secretaria de salud o la "
+                    "entidad que haga sus veces para que adelante los trámites de afiliación en "
+                    "los términos del artículo 2.1.5.1.4 del presente decreto. PARÁGRAFO 3o. Si la "
+                    "víctima cuenta con uno de los planes voluntarios de salud, podrá elegir ser "
+                    "atendido por la red de prestación de esos planes; en este caso, las primeras "
+                    "setecientos uno coma sesenta y ocho (701,68) Unidades de Valor Tributario "
+                    "-UVT, que se requieran para su atención, serán cubiertos por la compañía de "
+                    "seguros autorizada para expedir el Seguro Obligatorio de Accidentes de "
+                    "Tránsito -SOA T, o por la Administradora de Recursos del Sistema General de "
+                    "Seguridad Social en Salud -ADRES, según quien asuma la cobertura, conforme "
+                    "con lo previsto en el presente artículo. Superada dicha cobertura, se asumirá "
+                    "la prestación con cargo al plan voluntario de salud. Aquellos servicios que "
+                    "se requieran y que no estén amparados o cubiertos por dicho plan serán "
+                    "asumidos por el plan de beneficios. En cualquier caso, las empresas que "
+                    "ofrecen planes voluntarios de salud no podrán limitar la cobertura a sus "
+                    "usuarios respecto de los servicios médicos que estos requieran por el solo "
+                    "hecho de tener origen en accidentes de tránsito, eventos terroristas, eventos "
+                    "catastróficos de origen natural o los que sean aprobados por el Ministerio de "
+                    "Salud y Protección Social. PARÁGRAFO 4o. El Ministerio de Salud y Protección "
+                    "Social definirá el procedimiento de cobro y pago de los servicios de salud de "
+                    "que trata el numeral 3 de este artículo, a más tardar el 28 de febrero de "
+                    "2023, y en ningún caso se entenderá que el presente decreto afecta las "
+                    'coberturas, las garantías y el derecho a la salud de los beneficiarios.". '
+                    "PARÁGRAFO 5o. El presente decreto no afectará la cobertura ni las garantías "
+                    "que en el derecho a la salud tienen los beneficiarios del SOAT y cualquier "
+                    "menoscabo a las mismas será cubierto en los términos del artículo 2 del "
+                    "decreto 2497 de 2022."
+                ),
+                "aplicacion": (
+                    "Quién cubre los servicios a víctimas de accidente de tránsito y eventos "
+                    "catastróficos o terroristas: la aseguradora del SOAT o la ADRES, y hasta qué "
+                    "cuantía."
+                ),
+                "keywords": ["SOAT", "ADRES", "accidente de tránsito", "cobertura"],
+            },
+            "2.6.1.4.2.19": {
+                "titulo": "Tarifa",
+                "texto": (
+                    "De conformidad con lo establecido en el literal d) del artículo 112 del "
+                    "Decreto-ley 019 de 2012, los gastos de transporte y movilización de las "
+                    "víctimas a los establecimientos hospitalarios o clínicos y las entidades de "
+                    "seguridad y previsión social de los subsectores oficial y privado del sector "
+                    "salud, se pagarán por una sola vez en cuantía equivalente a ocho coma setenta "
+                    "y siete (8,77) Unidades de Valor Tributario -UVT al momento de la ocurrencia "
+                    "del accidente de tránsito, del evento catastrófico de origen natural, del "
+                    "evento terrorista o de los que sean aprobados por el Ministerio de Salud y "
+                    "Protección Social."
+                ),
+                "aplicacion": (
+                    "El transporte y la movilización de la víctima al hospital se pagan por una "
+                    "sola vez: 8,77 UVT."
+                ),
+                "keywords": ["transporte de víctimas", "UVT", "SOAT"],
             },
         },
         "articulos_completos": False,
-        "verificada": "25-08-2026 contra el Decreto 441 de 2022 (norma que lo adicionó)",
+        "verificada": (
+            "25-08-2026 contra el Decreto 441 de 2022 (norma que lo adicionó) · 01-12-2026 "
+            "(MG-36, el Decreto 780 de la Fase 1): arts. 2.1.7.1, 2.5.3.1.1, 2.5.3.1.3, "
+            "2.5.3.1.4, 2.5.3.1.6, 2.5.3.2.2, 2.5.3.2.3, 2.5.3.2.6, 2.5.3.2.7, "
+            "2.5.3.4.1.1, 2.5.3.4.3.3, 2.5.3.4.4.1, 2.5.3.4.4.2, 2.5.3.4.4.3, 2.5.3.4.4.4, "
+            "2.5.3.4.4.5, 2.5.3.4.4.6, 2.5.3.4.5.1, 2.5.3.4.5.2, 2.5.3.4.5.4, 2.5.3.4.5.5, "
+            "2.5.3.4.5.6, 2.5.3.4.5.7, 2.5.3.4.5.8, 2.5.3.4.7.3, 2.5.3.4.7.4, 2.5.3.6.1, "
+            "2.5.3.8.4.2.7, 2.6.1.4.2.3, 2.6.1.4.2.19, texto literal del normograma de la "
+            "Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/decreto_0780_2016.htm)"
+        ),
         "keywords": ["decreto único", "reglamentario", "780"],
     },
     "DECRETO 441 DE 2022": {
