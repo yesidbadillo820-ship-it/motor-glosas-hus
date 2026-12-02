@@ -4804,12 +4804,22 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - la IA recibe, de cada norma, los artículos de la familia de la glosa, y no recibe
       una norma que no regía el primer día de la atención;
     - el revisor de citas mira lo que la cita le atribuye a un artículo cargado.
+  - *El Decreto 780 y la Ley 100.* Yesid, 01-12-2026: «dale, arranca lo del decreto 780 y
+    la ley 100». Eran los dos pendientes de la Fase 1. Hecho el mismo día, en la rama, con
+    la batería VERDE:
+    - el revisor de citas lee el número con puntos del 780 («2.5.3.4.10»), que antes leía
+      como «artículo 2», sin la norma;
+    - 30 artículos literales del 780, y el 2.2.1.2.1.4.8 del Decreto 1082 en lugar del
+      2.2.1.2.1.5.7, que no existe (ver P-285);
+    - de la Ley 100, a la IA solo le llega el art. 168, cuando la urgencia viene al caso.
+      El 177 y el 178 ya no.
   - *Lo deduce Claude:* que la Fase 1 arrancara el mismo día del plan único quiere decir
     que la normativa corre aparte de la fila de sus frentes. Si debe entrar en esa fila,
     lo dice Yesid.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
-  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`)*
+  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
+  la bitácora del Decreto 780 y la Ley 100)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -11488,6 +11498,22 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     días desde que se expide la factura. Por eso la Fase 1 la cargó en el catálogo y no
     se la da todavía a la IA. *Lo propone Claude:* dársela cuando la factura se expidió
     desde el 14-05-2026; antes, la Res. 2275 de 2023.
+  - **Decreto 1082 de 2015, art. 2.2.1.2.1.5.7.** No existe: la subsección de la mínima
+    cuantía termina en el 2.2.1.2.1.5.6. El motor lo citaba para el proveedor exclusivo,
+    en el prompt del sistema y en la defensa del implante coclear.
+    - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* el 01-12-2026 se
+      cambió por el 2.2.1.2.1.4.8, «Contratación directa cuando no exista pluralidad de
+      oferentes», cotejado en el normograma.
+    - Lo que falta es de Jurídica: si el Decreto 1082 le aplica al HUS. Las ESE contratan
+      por el derecho privado (Ley 100, art. 195, num. 6).
+  - **Las plantillas SO-G03 y CO-G02 del banco** citan el art. 2.5.3.2.6 del Decreto 780
+    para decir que la atención inicial de urgencias no requiere autorización. Ese
+    artículo obliga a informar el ingreso a urgencias dentro de las 24 horas. La
+    obligatoriedad está en el 2.5.3.2.2 y la definición en el 2.5.3.2.3; los dos ya están
+    cargados con su texto. Las plantillas no se tocaron.
+  - **La plantilla FA-G09** cita «el art. 2.5.3.4.5.8 del Decreto 441 de 2022». Ese
+    número es del Decreto 780, en el capítulo que sustituyó el 441, y así lo dice su
+    primera cita. El revisor la avisa en «baja».
 
   ¿El motor pasa a citar el número que rige hoy? *Lo propone Claude:* sí, en un
   cambio aparte, con lo que diga Jurídica, porque toca los textos fijos.
@@ -11495,7 +11521,8 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Mientras tanto:* los textos siguen como están. El catálogo ya dice dónde quedó
   compilado cada uno, y el escrito no lleva aviso nuevo. *(01-12-2026 ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
-  · la bitácora de la Fase 1 · decide Yesid o Jurídica)*
+  · la bitácora de la Fase 1 · la del Decreto 780 y la Ley 100 · decide Yesid o
+  Jurídica)*
 
 ### Mesa de conciliación
 

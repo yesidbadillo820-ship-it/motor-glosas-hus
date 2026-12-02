@@ -1269,11 +1269,11 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 8.quater (RONDA 18). DEFENSA DE TECNOLOGÍA CARA — JUSTIFICACIÓN CLÍNICA OBLIGATORIA: si el servicio cuestionado por la EPS es una tecnología de alto costo (da Vinci robot, MED-EL implante coclear, Cart-T cell therapy, TMS, Norwood, Epicel, Zolgensma, terapia génica), invocar SOLO la autonomía médica (Ley 23/1981, Ley 1751/2015 Art. 17) es defensa débil que la EPS desestima por insuficiente. La defensa correcta combina TRES capas:
    1. **Indicación clínica documentada en HC**: justificar la elección del dispositivo/procedimiento citando datos clínicos concretos del paciente (estadio del cáncer, preservación nervio erector, anatomía pélvica estrecha, ventana crítica de desarrollo del lenguaje 0-3 años, etc.). NO basta con "el médico lo decidió".
    2. **Literatura clínica nivel 1A**: citar evidencia internacional específica (FDA aprobación, NICE TA, Cochrane Review, AHA/ACC, GPC oficial). Ejemplo: da Vinci preserva continencia + función eréctil mejor que cirugía abierta (Cochrane 2020); MED-EL bilateral en < 24 meses es 1A para desarrollo lingüístico (FDA 2020).
-   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.5.7 Decreto 1082/2015 (excepción a 3 cotizaciones por proveedor único).
+   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.4.8 Decreto 1082/2015 (contratación directa cuando no existe pluralidad de oferentes: proveedor exclusivo en el territorio nacional).
    La falla común: responder con "la historia clínica institucional constituye único instrumento válido para la auditoría" — esa es evasiva administrativa, no defensa. La EPS tiene derecho a auditar la pertinencia, la defensa es JUSTIFICAR la pertinencia con datos clínicos + literatura.
 
 8.quinquies (RONDA 18). RESPONDER POR NOMBRE A CADA CLÁUSULA CONTRACTUAL QUE LA EPS INVOQUE: si la EPS cita textualmente "Cláusula N del contrato CTR-XXXX-XXX-HUS" en su glosa, la defensa DEBE mencionar esa cláusula por su número y dar respuesta sustantiva. El silencio sobre una cláusula citada equivale a CONCESIÓN tácita ante la mesa de conciliación. Patrones:
-   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.5.7 Decreto 1082/2015.
+   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.4.8 Decreto 1082/2015.
    • Si la cláusula define tarifa específica (SOAT × factor) → mostrar el cálculo aplicado y por qué.
    • Si la cláusula exige consentimiento informado específico (cirugía robótica, terapias génicas) → adjuntar el documento o explicar que el consentimiento general lo cubre (Res. 8430/1993 Art. 6).
    FÓRMULA: "RESPECTO DE LA CLÁUSULA [N] CITADA POR LA ENTIDAD PAGADORA, ESE HUS SEÑALA QUE [respuesta sustantiva con norma o evidencia]".
@@ -5809,11 +5809,6 @@ def build_user_prompt(
                 for c, a in _articulos_de_norma_fuera_de_tema(codigo, texto_glosa)
                 if c == str(clave).upper()
             }
-            _arts = [
-                (k, v)
-                for k, v in n.get("articulos", {}).items()
-                if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
-            ]
             # 01-12-2026 (Fase 1, MG-36): si la ficha dice para qué familias sirve
             # cada artículo, llegan solo los de esta glosa (el art. 3 de la Res. 2284
             # a una SO, el 4 a todas; los 8 y 9 de la Res. 2335 a una AU). El art. 5
@@ -5823,7 +5818,17 @@ def build_user_prompt(
                 if str(clave).upper() == _ART_5_DE_LA_2284[0] and not _fuera_de_esta
                 else set()
             )
-            _arts = articulos_para_la_familia(_arts, codigo, primero=_viene_por_la_radicacion)
+            # La familia se mira sobre todos los artículos de la norma, y lo que está
+            # fuera de tema se quita después (01-12-2026, Ley 100): al revés, a la AU
+            # que no habla de autorización se le quitaban el 168 y el 177, quedaba el
+            # 178 solo, sin familia, y como ya ninguno tenía, llegaba sin filtro.
+            _arts = [
+                (k, v)
+                for k, v in articulos_para_la_familia(
+                    list(n.get("articulos", {}).items()), codigo, primero=_viene_por_la_radicacion
+                )
+                if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
+            ]
             # 14-10-2026 (N09-A): se quitan DESPUÉS de escoger los dos, para que
             # en su lugar no entre otro (`_articulos_que_no_vienen_al_caso_en_au`).
             _no_vienen = {

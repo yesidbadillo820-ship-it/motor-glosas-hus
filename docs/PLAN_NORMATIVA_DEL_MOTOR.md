@@ -363,6 +363,12 @@ Cada fase lleva:
 6. **También en P-285:** la plantilla FA-G02 del banco cita el art. 14 de la Res. 2275 de
    2023, derogada desde el 14-05-2026; y desde qué fecha se le da a la IA la Res. 948 de
    2026, que cuenta los plazos desde que se expide la factura.
+7. **Y en P-285, desde el Decreto 780 (sección 13):**
+   - si el Decreto 1082 de 2015 le aplica al HUS, que como ESE contrata por el derecho
+     privado;
+   - las plantillas SO-G03 y CO-G02, que citan el art. 2.5.3.2.6 del 780 para la urgencia
+     sin autorización;
+   - la plantilla FA-G09, que le pone al Decreto 441 de 2022 un número del 780.
 ---
 
 ## 11. Resultado de la Fase 0 (01-12-2026)
@@ -431,3 +437,34 @@ Yesid, 01-12-2026: «dale, arranca la fase 1». El detalle está en la bitácora
 - **Lo que no se conectó:** la Res. 948 de 2026 (P-285) y las del nivel A que no son de
   una familia de glosa (RDA, SIIFA, presupuestos máximos, CIE-11). Están en la
   biblioteca y en el revisor de citas.
+
+---
+
+## 13. El Decreto 780 y la Ley 100 (01-12-2026)
+
+Yesid, 01-12-2026: «dale, arranca lo del decreto 780 y la ley 100». Eran los dos
+pendientes de la Fase 1. El detalle está en la bitácora del día.
+
+- **El número con puntos.** El revisor de citas leía «EL ARTÍCULO 2.5.3.4.10 DEL DECRETO
+  780 DE 2016» como «artículo 2», sin la norma, y la cita no se revisaba. Ahora lee el
+  número entero, de cuatro a siete partes. «6.1» o «9.1.3» siguen siendo numerales.
+- **Los artículos del 780, literales.** 30 artículos, del normograma de la Supersalud,
+  entre ellos:
+  - los de soportes, aceptación tácita, título valor e intereses de mora (2.5.3.4.4.x y
+    2.5.3.4.5.x);
+  - la verificación de derechos (2.5.3.1.1);
+  - la urgencia (2.5.3.2.2, 2.5.3.2.3, 2.5.3.2.6 y 2.5.3.2.7);
+  - las tarifas SOAT (2.5.3.6.1).
+
+  El 2.5.3.4.10 y el 2.5.3.4.12 no existen hoy: son de la numeración de antes del Decreto
+  441 de 2022. Ninguna familia recibe un artículo nuevo del 780; eso es de la Fase 2.
+- **El Decreto 1082.** El motor citaba el art. 2.2.1.2.1.5.7 para el proveedor exclusivo,
+  y no existe. Se cambió por el 2.2.1.2.1.4.8, cotejado.
+- **La Ley 100.** A la IA solo le llega el art. 168, cuando la urgencia viene al caso. El
+  177 (qué es una EPS) le llegaba a toda AU, devolución y SA, y el 178 a la AU que no
+  habla de autorización.
+- **Medido:**
+  - en el juego dorado y en los 11 dictámenes con defectos, nada cambia;
+  - en los 282 escritos y plantillas salen 2 avisos nuevos en «baja», los dos ciertos;
+  - en 12 glosas de muestra, la IA recibe lo mismo, salvo el 177 y el 178.
+- **Lo que va a Jurídica:** sección 10, punto 7.

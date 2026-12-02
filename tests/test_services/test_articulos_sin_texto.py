@@ -128,7 +128,12 @@ class TestElVerificadorLeeLosDosOrdenes:
         assert falso not in _no_verificables(texto)
 
     def test_sin_aviso_falso_el_recordatorio_sigue_saliendo(self):
-        texto = "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LA FACTURACIÓN."
+        # 01-12-2026 (MG-36): decía «REGULA LA FACTURACIÓN», que el art. 2.5.3.4.1.1
+        # no dice (es el objeto del capítulo de los acuerdos de voluntades). Pasaba
+        # porque el número con puntos no se leía; ahora se lee, el artículo está
+        # cargado y esa atribución saca el aviso BAJA de la Fase 1, que es cierto
+        # (`test_la_fase_1_de_la_normativa.py`, el Decreto 780). Aquí va lo que sí dice.
+        texto = "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LOS ACUERDOS DE VOLUNTADES."
         assert verificar_citas(texto)["issues"] == []
 
     @pytest.mark.parametrize(
