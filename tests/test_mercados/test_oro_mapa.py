@@ -177,3 +177,19 @@ def test_el_mapa_trae_sus_capas_encendidas_y_dice_que_no_son_ordenes():
     assert 'str.tostring(x, "#' not in texto
     # El cono dice lo que acertó en 17 años.
     assert "70 %" in texto and "93 %" in texto
+
+
+def test_lo_que_mostraron_las_capturas_del_02_12_no_vuelve():
+    texto = _pine()
+    # 11:01: la cuenta regresiva de la Noche contaba desde la apertura de la vela (un minuto de más).
+    assert "horasYMinutos(math.max(0, 19 * 60 - nyMinCierre))" in texto
+    # 11:01: la etiqueta del cono de 95 % se metía debajo del tablero «Ahora»; van a la izquierda del punto.
+    for rotulo in ('"En 1 h, 95 %: ±"', '"68 %: ±"'):
+        renglon = next(r for r in texto.splitlines() if rotulo in r)
+        assert "style = label.style_label_right" in renglon, rotulo
+    # 11:20: «frenada hoy» hacía creer que la señal quedaba frenada todo el día. Los filtros (EMA,
+    # temporalidad mayor, RSI, ADX, horario) cambian en el día: el mapa dice «ahora».
+    assert (
+        "frenada hoy" not in texto and "Filtros hoy" not in texto and "Hoy la frenar" not in texto
+    )
+    assert "frenada ahora" in texto and "Filtros ahora" in texto

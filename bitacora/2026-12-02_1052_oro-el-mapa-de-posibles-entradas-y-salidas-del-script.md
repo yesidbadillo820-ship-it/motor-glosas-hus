@@ -59,9 +59,32 @@ Quedaron dos detalles, que se arreglaron enseguida:
 
 La verificación de lo fusionado en el PR #1377 salió VERDE: 36.149 pruebas.
 
+**Tercera captura (11:20 a. m.):** se revisaron las cuentas que salen en
+pantalla y todas cuadran:
+
+- stop y objetivos (1, 2 y 3 R de 2,95 USD);
+- el lote: 1 % de 7.098,90 entre 2,95 da 24 onzas, 0,24 lote;
+- el factor de esa media hora (1,50);
+- el cono: el de 95 % es el doble del de 68 %.
+
+Ese gráfico todavía tenía la versión anterior a los dos detalles: decía «en 7 h
+41 min» con la vela de las 11:19, y la nueva dice 7 h 40 min. Además, las
+etiquetas del cono seguían a la derecha de su punto.
+
+Se arregló una palabra:
+
+- «Venta posible … · frenada hoy» hacía creer que la venta quedaba frenada todo
+  el día;
+- el filtro que la frenaba era la temporalidad mayor, que cambia en el día;
+- ahora dice «frenada ahora», y el tablero dice «Filtros ahora».
+
+En la guía (sección 19) quedó explicado que el mapa cambia al cerrar cada vela
+de 1 minuto, no con cada movimiento del precio.
+
 #### PENDIENTE
 
-- Que Yesid pegue la versión con los dos detalles y confirme.
+- Que Yesid pegue la versión nueva y confirme. Se reconoce porque el tablero
+  dice «Filtros ahora».
 
 #### LO QUE SIGUE
 
@@ -76,7 +99,11 @@ La verificación de lo fusionado en el PR #1377 salió VERDE: 36.149 pruebas.
   declaración. Las órdenes de la estrategia no cambian.
 - Nuevo `mercados/oro/tradingview/cono.py`: el cono y su calibración. Nuevo
   `perfil_volatilidad.json`: el perfil de 48 medias horas, con su fuente.
-- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (11).
+- Nuevas pruebas en `tests/test_mercados/test_oro_mapa.py` (12; la última
+  vigila que no vuelva lo que se vio en las capturas de las 11:01 y las 11:20).
+- Después de las capturas: las etiquetas del cono usan `label.style_label_right`,
+  la cuenta de la Noche usa `nyMinCierre`, y los textos de los filtros dicen
+  «ahora» (PR #1379).
 - `test_oro_tradingview.py`: la regla anti-repintado también revisa la función
   de la Ruptura del mapa, que devuelve solo valores de la vela anterior.
 - `docs/GUIA_BOT_ORO.md`: sección 19.

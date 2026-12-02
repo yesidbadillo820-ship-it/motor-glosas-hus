@@ -351,7 +351,8 @@ fac(int m) =>
     int m2 = ((m % 1440) + 1440) % 1440
     array.get(PERFIL, int(math.floor(m2 / 30.0)))
 
-// Qué filtros frenarían hoy una entrada hacia «d» (1 compra, -1 venta) que cierre en «p».
+// Qué filtros frenarían ahora una entrada hacia «d» (1 compra, -1 venta) que cierre en «p». Dice
+// «ahora» y no «hoy»: los filtros (EMA, temporalidad mayor, RSI, ADX, horario) cambian en el día.
 frenos(int d, float p) =>
     string s = ""
     if d == 1
@@ -553,7 +554,7 @@ if barstate.islast
         string frC = frenos(ladoPlan, nivelPlan)
         color cC = frC == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(nivelPlan, cC, line.style_dashed, 2)
-        nuevaEtiqueta(xFin, nivelPlan, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelPlan, 2) + (frC == "" ? "" : " · frenada"), cC, "Si cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta." + (frC == "" ? "" : "\nHoy la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
+        nuevaEtiqueta(xFin, nivelPlan, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelPlan, 2) + (frC == "" ? "" : " · frenada"), cC, "Si cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta." + (frC == "" ? "" : "\nAhora la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
     if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == 0
         float ent = nivelPlan
         float sl = ent - ladoPlan * distPlan
@@ -564,14 +565,14 @@ if barstate.islast
         float riesgoUsd = strategy.equity * riesgoPct / 100
         float onzas = math.max(pasoOnzas, math.floor(riesgoUsd / distPlan / pasoOnzas) * pasoOnzas)
         string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2) + " · " + numero(onzas / onzasPorLote, 2) + " lote"
-        string tip = (fr == "" ? "Hoy pasarían los filtros." : "Hoy la frenaría: " + fr) + "\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
+        string tip = (fr == "" ? "Ahora pasarían los filtros." : "Ahora la frenaría: " + fr + " (los filtros cambian en el día)") +"\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
         color cPlan = fr == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(ent, cPlan, line.style_dashed, 2)
         nuevaLinea(sl, color.new(C_ROJO, 30), line.style_dashed, 1)
         nuevaLinea(t1, color.new(C_VERDE, 50), line.style_dotted, 1)
         nuevaLinea(t2, color.new(C_VERDE, 35), line.style_dotted, 1)
         nuevaLinea(t3, color.new(C_VERDE, 20), line.style_dotted, 1)
-        nuevaEtiqueta(xFin, ent, titulo + (fr == "" ? "" : " · frenada hoy"), cPlan, tip)
+        nuevaEtiqueta(xFin, ent, titulo + (fr == "" ? "" : " · frenada ahora"), cPlan, tip)
         nuevaEtiqueta(xFin, sl, "SL " + numero(sl, 2), color.new(C_ROJO, 30), "El stop de esa entrada posible.")
         nuevaEtiqueta(xFin, t1, "TP1 " + numero(t1, 2), color.new(C_VERDE, 50), "Primer objetivo (" + numero(r1, 1) + " R).")
         nuevaEtiqueta(xFin, t2, "TP2 " + numero(t2, 2), color.new(C_VERDE, 35), "Segundo objetivo (" + numero(r2, 1) + " R).")
@@ -652,12 +653,12 @@ if verAhora and barstate.islast
     if disparador == "Supertrend" and not na(nivelPlan)
         string frA = frenos(ladoPlan, nivelPlan)
         fila(ahora, 2, "Próxima señal", (ladoPlan == 1 ? "Compra si cierra arriba de " : "Venta si cierra abajo de ") + numero(nivelPlan, 2) + " (a " + numero(math.abs(close - nivelPlan), 2) + " USD)", C_TINTA)
-        fila(ahora, 3, "Filtros hoy", frA == "" ? "pasan" : "la frenan: " + frA, frA == "" ? C_VERDE : C_AMBAR)
+        fila(ahora, 3, "Filtros ahora", frA == "" ? "pasan" : "la frenan: " + frA, frA == "" ? C_VERDE : C_AMBAR)
         float onzasA = math.max(pasoOnzas, math.floor(strategy.equity * riesgoPct / 100 / distPlan / pasoOnzas) * pasoOnzas)
         fila(ahora, 4, "Lote al " + numero(riesgoPct, 1) + " %", numero(onzasA / onzasPorLote, 2) + " lote · stop a " + numero(distPlan, 2) + " USD", C_TINTA)
     else
         fila(ahora, 2, "Próxima señal", "el mapa se dibuja con el disparador Supertrend", C_GRIS)
-        fila(ahora, 3, "Filtros hoy", "—", C_GRIS)
+        fila(ahora, 3, "Filtros ahora", "—", C_GRIS)
         fila(ahora, 4, "Lote", "—", C_GRIS)
     fila(ahora, 5, "Operación", lado == 1 ? "Comprado desde " + numero(entrada, 2) : lado == -1 ? "Vendido desde " + numero(entrada, 2) : "Por fuera", lado == 0 ? C_GRIS : lado == 1 ? C_VERDE : C_ROJO)
     string rupTexto = not na(rupNivel) ? "orden en " + numero(rupNivel, 2) + " · vale " + str.tostring(8 - rupEdad) + " h" : rupEnCurso >= 0 ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStop, 2) : rupHace >= 0 and rupHace <= 3 and not na(rupSalida) ? "salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)" : "espera que la VWAP caiga 2 velas"
