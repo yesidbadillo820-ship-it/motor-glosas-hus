@@ -4813,13 +4813,27 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       2.2.1.2.1.5.7, que no existe (ver P-285);
     - de la Ley 100, a la IA solo le llega el art. 168, cuando la urgencia viene al caso.
       El 177 y el 178 ya no.
+  - *Fase 2.* Yesid, 02-12-2026: «dale, arranca la fase 2». Arrancó el mismo día:
+    - los mapas de defensa de TA, SO y AU, y el de los plazos, que es de todas las
+      familias, como dato (`app/services/mapa_de_defensa.py`), con 39 citas literales
+      cotejadas contra el catálogo;
+    - cada mapa revisa lo que el motor le dice hoy a la IA en esa familia: 27 hallazgos.
+      Los que piden una decisión de Jurídica están en P-288;
+    - el documento para validar, con el membrete de SINAC
+      (`tools/mapa_de_defensa_para_validar.py`).
+
+    Ningún mapa le llega a la IA hasta que lo validen (P-284).
+  - *Lo deduce Claude:* el orden (TA, SO y AU) sale de la medición del 30-09-2026 con
+    `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`, que está en `BITACORA.md`: entre las glosas con
+    código son el 90 % de la plata. Es el criterio del plan («empezando por las que más
+    plata mueven»). Si Yesid quiere otro orden, lo dice en P-284.
   - *Lo deduce Claude:* que la Fase 1 arrancara el mismo día del plan único quiere decir
     que la normativa corre aparte de la fila de sus frentes. Si debe entrar en esa fila,
     lo dice Yesid.
   *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
-  la bitácora del Decreto 780 y la Ley 100)*
+  la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -11490,8 +11504,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     en el motor.
   - ¿En qué orden van las familias de glosa en la fase 2? *Lo propone Claude:* por la
     plata glosada de cada familia, que sale del PC con una consulta de solo lectura.
+  - *02-12-2026:* la Fase 2 arrancó, por orden de Yesid («dale, arranca la fase 2»), con
+    TA, SO, AU y los plazos en borrador. La plata salió de la medición del 30-09 (MG-36).
+    El documento para validar ya está: falta saber a quién se le entrega.
 
-  *Mientras tanto:* el motor sigue con el catálogo de hoy. *(01-12-2026 ·
+  *Mientras tanto:* el motor sigue con el catálogo de hoy, y ningún mapa le llega a la IA.
+  *(01-12-2026 ·
   `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, sección 10 ·
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` · decide
   Yesid)*
@@ -11549,6 +11567,35 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
   · la bitácora de la Fase 1 · la del Decreto 780 y la Ley 100 · decide Yesid o
   Jurídica)*
+- **P-288 · Lo que el mapa de defensa encontró en lo que el motor le dice a la IA (Fase
+  2, MG-36).** La Fase 2 cotejó el 02-12-2026 lo que el motor le dice hoy a la IA en TA,
+  SO, AU y los plazos contra el texto verificado de cada norma. Cambiarlo es cambiar el
+  fundamento de los escritos, así que lo decide Jurídica. P-286 y P-287 no se usan: son
+  los nombres viejos de PU-25 y PU-26.
+  1. **Plazos.** ¿El motor apoya la aceptación tácita de la factura en el art. 2.5.3.4.4.3
+     del Decreto 780 y quita la regla 8.undecies, que hoy le prohíbe a la IA mencionarla?
+     El texto fijo de la glosa extemporánea (RE9502) ya la afirma, solo con el art. 57 de
+     la Ley 1438.
+  2. **Autorizaciones.** ¿El «silencio administrativo positivo» del módulo AU, que lo
+     apoya en la Res. 2284, pasa a ser lo que dicen la Res. 2335 de 2023 (arts. 8.4, 9.1.3
+     y 9.2.2: la entidad «no podrá formular glosa») y el art. 2.5.3.2.7 del Decreto 780 («se
+     entenderá como autorizado»)? Además, ese módulo choca con la regla 8.undecies.
+  3. **Tarifas.** Cuando no hay contrato y la atención no fue de urgencias, de tránsito ni
+     de un evento catastrófico, ¿qué tarifa defiende el HUS? El art. 2.5.3.6.1 del Decreto
+     780 hace obligatorio el manual SOAT solo en esos casos, y el módulo TA dice que «opera
+     en ausencia de pacto».
+  4. **Tarifas.** ¿La Ley 80 de 1993 (art. 27, «en los contratos estatales») le aplica al
+     contrato del HUS con una EPS, si las ESE contratan por el derecho privado?
+  5. **Tarifas.** ¿La UVB de 2026 sale de la Res. 3488 de 2025 de MinHacienda, que es la
+     que verificó la Fase 0, o del art. 89 de la Ley 2277 de 2022? El motor dice las dos.
+  6. **Soportes.** ¿Se quita del módulo SO la orden de citar el art. 177 de la Ley 100
+     (qué es una EPS)? ¿Y las plantillas SO-G01, SO-G02 y SO-G04 dejan la Res. 3047 de
+     2008, derogada, por la Res. 2284 de 2023?
+
+  *Mientras tanto:* el motor sigue como está. El detalle de cada hallazgo, con el texto
+  literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
+  `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
+  de la Fase 2 · decide Jurídica)*
 - **P-289 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
   respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
   (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
