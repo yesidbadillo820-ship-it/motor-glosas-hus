@@ -121,14 +121,50 @@ estos valores mas los de la cuenta de cobro de octubre».
 - **Se le avisó:** si la del 23-10 ya se pagó, esta cobra otra vez los
   $69.500. En ese caso va solo la de noviembre ($27.440).
 
+**Octubre con los 6.960 (02-12), la cuenta que vale.** El auditor corrigió:
+«arreglala porque la de octubre se cargaron 6.960 items pero esa cuenta de
+cobro me habia quedado mal solo era el ejemplo de como tenia que salir».
+- Octubre se cuenta como en su cuenta de 6.960: los seis archivos de octubre,
+  archivo por archivo, con Socorro 6.804, Girón 30 y Guane 126. Sale de la
+  nota del 06-11, y lo mismo dice el modelo que mandó.
+- **Noviembre baja de 1.372 a 1.029.** Las 343 subidas el 27-10 y el 03-11
+  vienen de archivos de octubre, y ya están en los 6.960:
+  - las 303 de Socorro, del archivo del 27-10;
+  - las 29 de Guane, dentro de sus 126;
+  - las 11 de Girón, dentro de sus 30.
+
+  Quedan los archivos de noviembre, cargados el 17 y el 23-11: Socorro 1.018 y
+  Girón 11. Entre esos 1.029 hay 252 que ya venían en archivos de octubre: las
+  222 de SANITAS apartadas y las 30 de EPS SURA de marzo. Se cuentan otra vez
+  porque llegaron en el archivo de noviembre, igual que en octubre se contó
+  cada archivo (los 2.007 repetidos de Socorro).
+- **El archivo:** `CUENTA_DE_COBRO_OCTUBRE_Y_NOVIEMBRE_2026_7989.docx`, en su
+  modelo y firmado ORTEGA. Reemplaza el de 4.847, que queda descartado.
+  - 7.989 ítems por $159.780 («CIENTO CINCUENTA Y NUEVE MIL SETECIENTOS
+    OCHENTA PESOS»): Socorro 7.822, Girón 41 y Guane 126.
+  - El concepto dice «6.960 ítem revisados, de los cuales 3.852 se cargaron
+    en SIIFA», como su modelo de octubre. Se le avisó que cargados son 3.852
+    y no 6.960; el cobro va por los 6.960.
+  - El concepto dice también que reemplaza la del 23-10. Si esa ya se pagó,
+    se cobra la diferencia: $90.280.
+- **Se comprobó con otro script:**
+  - las cifras de octubre salen de la nota del 06-11 y del modelo;
+  - las 343 están dentro de los 6.960;
+  - noviembre sale de las notas de cada cargue;
+  - solo cambian 4 de los 27 párrafos del modelo.
+
+  Todo cuadró, y cabe en una hoja.
+
 #### PENDIENTE
-- Las 4 de Salud Mía de Guane: si se confirma que entraron, van en la próxima
-  cuenta ($80).
+- Que el auditor diga si la cuenta del 23-10 ($69.500) ya se pagó. Si se
+  pagó, la de octubre y noviembre va por la diferencia: $90.280.
+- Las 4 de Salud Mía de Guane ya van dentro de los 126 de Guane de octubre.
+  Falta saber si de verdad entraron a SIIFA.
 - El modelo vive en el PC del auditor, no aquí. Para la cuenta de diciembre,
-  que suba la de noviembre como modelo.
+  que suba la de octubre y noviembre como modelo.
 
 #### LO QUE SIGUE
-- La cuenta de diciembre: cobrar lo que se suba desde el 24-11. Por ejemplo,
-  las devoluciones de SANITAS de las tres clínicas, cuando las devuelvan
-  llenas. La bitácora no muestra nada subido entre el 24 y el 30-11; si se
-  subió algo, va en esa cuenta.
+- La cuenta de diciembre: los archivos que lleguen desde el 24-11, contados
+  archivo por archivo. Por ejemplo, las devoluciones de SANITAS de las tres
+  clínicas, cuando las devuelvan llenas. La bitácora no muestra nada subido
+  entre el 24 y el 30-11; si se subió algo, va en esa cuenta.

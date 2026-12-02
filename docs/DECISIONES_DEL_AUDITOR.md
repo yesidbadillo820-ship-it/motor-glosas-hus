@@ -3581,17 +3581,29 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - **La firma dice ORTEGA, como el encabezado.** El modelo traía «ORTERA», y
     Yesid pidió el 02-12-2026: «si es ORTEGA corrígela». → *Sin preguntar:* si
     un modelo vuelve a traer «ORTERA», se corrige.
-  - **Lo que ya se cobró.** Se le preguntó si de octubre solo se había cobrado
-    la cuenta del 23-10, que cortaba ese día, y respondió: «Si de octubre solo
-    cobró la del 23-10, NO MAS» (02-12-2026).
-    - La de noviembre, con fecha 02-12, cobra lo subido después de ese corte:
-      1.372 ítems y $27.440, hasta el cargue del 23-11.
-    - Ese mismo día pidió «sumar estos valores mas los de la cuenta de cobro
-      de octubre». Salió una sola cuenta de octubre y noviembre: 4.847 ítems
-      y $96.940, que reemplaza la del 23-10. Se suma la del 23-10 porque la
-      de 6.960 y la de 3.852 repiten lo que ya va en noviembre.
-    - *Lo propuso Claude:* cada cuenta cobra lo subido después de lo que cobró
-      la anterior, y no repite nada.
+  - **Octubre son los 6.960 ítems.** El 02-12-2026 dijo: «la de octubre se
+    cargaron 6.960 items pero esa cuenta de cobro me habia quedado mal solo
+    era el ejemplo de como tenia que salir». Antes había dicho que de octubre
+    solo cobró la cuenta del 23-10 (3.475 ítems, $69.500): «Si de octubre solo
+    cobró la del 23-10, NO MAS».
+    - Octubre se cuenta como en su cuenta de 6.960: los seis archivos de
+      octubre, archivo por archivo. Son 6.960 revisados, de los cuales 3.852
+      se cargaron en SIIFA.
+    - Se le avisó que cargados son 3.852 y no 6.960. El cobro va por los
+      6.960, como él lo pidió.
+  - **La cuenta que vale es la de octubre y noviembre:** 7.989 ítems y
+    $159.780, del 02-12-2026. Reemplaza la del 23-10.
+    - Son los 6.960 de octubre y 1.029 de los archivos de noviembre, que se
+      cargaron el 17 y el 23-11.
+    - Lo subido el 27-10 y el 03-11 (343 ítems) no se repite: viene de los
+      archivos de octubre.
+    - Si la del 23-10 ya se pagó, se cobra la diferencia: $90.280.
+    - *Ya no valen*, porque contaban octubre con 3.475 ítems: la de noviembre
+      sola (1.372 ítems, $27.440) y la de octubre y noviembre de 4.847 ítems
+      ($96.940). Las dos son del mismo 02-12.
+    - *Lo propuso Claude:* cada cuenta cobra los ítems de los archivos que
+      llegaron ese mes, contados archivo por archivo, y no repite los de un
+      archivo ya cobrado.
 
   *(02-12-2026 · chat de ese día ·
   `bitacora/2026-12-02_1005_siifa-cuenta-de-cobro-de-noviembre.md`)*
