@@ -252,3 +252,36 @@ def test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros():
     assert "largoMapa" not in renglon
     # Las líneas siguen yendo hasta largoMapa velas a la derecha.
     assert "line.new(bar_index, y, bar_index + largoMapa, y" in mapa
+
+
+def _bloque_que_la_contiene(renglones: list[str], i: int) -> str:
+    """El primer renglón de código, hacia arriba, con menos sangría que el renglón i."""
+    sangria = len(renglones[i]) - len(renglones[i].lstrip())
+    for r in reversed(renglones[:i]):
+        codigo = r.strip()
+        if codigo and not codigo.startswith("//") and len(r) - len(r.lstrip()) < sangria:
+            return codigo
+    return ""
+
+
+def test_los_numeros_del_cono_no_quedan_debajo_del_tablero_ahora():
+    """14:19 del 02-12: «68 %: ±5,74» se veía borrosa detrás del tablero «Ahora», encima de «Filtros ahora».
+
+    La punta del cono queda una hora a la derecha de la última vela y arriba, que es donde va el tablero.
+    Pasar el texto a la izquierda de la punta (11:01) no alcanzó. Con el tablero a la vista, los números del
+    cono van en su renglón «Próxima hora», y al pasar el mouse dice lo que acertó el cono en 17 años. En la
+    punta solo salen si el tablero está apagado.
+    """
+    texto = _pine()
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    renglones = mapa.splitlines()
+    for rotulo in ('"En 1 h, 95 %: ±"', '"68 %: ±"'):
+        i = next(n for n, r in enumerate(renglones) if rotulo in r)
+        assert _bloque_que_la_contiene(renglones, i) == "if not verAhora", rotulo
+    i = next(n for n, r in enumerate(renglones) if 'fila(ahora, 9, "Próxima hora", "±"' in r)
+    ayuda = renglones[i + 1]
+    assert "table.cell_set_tooltip(ahora, 1, 9, " in ayuda
+    assert "70 %" in ayuda and "93 %" in ayuda and "no hacia dónde" in ayuda
+    # El ajuste del tablero lo dice, para que nadie busque las etiquetas en la punta.
+    renglon = next(r for r in texto.splitlines() if r.startswith("verAhora = input.bool("))
+    assert "Próxima hora" in renglon and "punta del cono" in renglon
