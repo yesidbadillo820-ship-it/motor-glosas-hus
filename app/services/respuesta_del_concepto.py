@@ -670,14 +670,19 @@ def _tiene_nota(db: Session, glosa_id: int) -> bool:
 def pasar_al_concepto(
     glosa: GlosaRecord, concepto: ConceptoGlosaRecord, *, quien: str = ""
 ) -> bool:
-    """El escrito de la glosa queda en su concepto. True si cambió algo."""
-    if not _es_escrito(glosa.dictamen) or concepto.dictamen_html == glosa.dictamen:
+    """El escrito de la glosa queda en su concepto, con su sello de evidencia (F2,
+    PU-32). True si cambió algo."""
+    if not _es_escrito(glosa.dictamen):
         return False
+    if concepto.dictamen_html == glosa.dictamen:
+        # El mismo escrito, calificado otra vez (un re-análisis que no lo cambió).
+        return veredicto_guardado.sellar_el_concepto(concepto, glosa)
     concepto.dictamen_html = glosa.dictamen
     concepto.score = glosa.score
     concepto.respondido_en = glosa.dictamen_generado_en or ahora_utc()
     por = quien or glosa.responsable or glosa.auditor_email or concepto.respondido_por or ""
     concepto.respondido_por = por[:200] or None
+    veredicto_guardado.sellar_el_concepto(concepto, glosa)
     return True
 
 
@@ -1413,9 +1418,14 @@ def _antes_de_guardar(session: Session, flush_context, instances) -> None:
                 if concepto is not None:
                     pasar_al_concepto(obj, concepto)
                     libros.add(concepto.glosa_id)
-            elif any(_cambio(obj, c) for c in ("veredicto_radicar", "veredicto_huella")):
+            elif any(
+                _cambio(obj, c)
+                for c in ("veredicto_radicar", "veredicto_huella", "veredicto_sello")
+            ):
                 concepto = session.get(ConceptoGlosaRecord, cid)
                 if concepto is not None:
+                    # F2 (PU-32): el sello nuevo de la glosa pasa también a su concepto.
+                    veredicto_guardado.sellar_el_concepto(concepto, obj)
                     libros.add(concepto.glosa_id)
 
 

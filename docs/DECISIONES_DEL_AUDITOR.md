@@ -9906,6 +9906,49 @@ mensaje de Yesid del 01-12-2026.
     bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
     (d). Están en P-292, sin decidir.
 
+- **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
+  Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
+  ya desplegué y abre». *(02-12-2026 · Yesid)* Con eso también confirmó que F3 quedó
+  desplegado y que el motor abre (PU-16). Quedó así:
+  1. **El sello sale sin IA.** Lo arma el motor al analizar, con lo que ya calcula:
+     - qué soportes pide la glosa, y en qué PDF radicado y en qué página los halló;
+     - la revisión de citas contra esos PDF.
+
+     No hace llamadas de más a la IA; el número exacto sale de ai_calls.
+  2. **Las tres marcas:**
+     - **Verificado:** cada soporte que pide la causal se halló en un PDF radicado, con
+       archivo y página; el escrito lo cita, y la revisión no encuentra folios ni frases
+       inventadas. En tarifas y cobertura, la prueba es lo que cita: la norma o la
+       cláusula tiene que existir.
+     - **Refutado:** el escrito cita un folio o una frase que no está en lo que se leyó.
+     - **No verificado:** todo lo demás, con el motivo: un soporte no se halló, los PDF no
+       se pudieron leer, o el escrito no dice dónde está la prueba.
+  3. **Se guarda por ítem**, junto con la huella del escrito, igual que el veredicto de la
+     glosa. Si el escrito cambia después, el sello dice «el escrito cambió».
+  4. **Los ítems viejos no se adivinan.** Sin el análisis no se pueden mirar los folios
+     contra los PDF. Quedan «sin sello», se cuentan aparte, y el indicador 3 se mide sobre
+     lo analizado desde F2.
+  5. **Las 1.035 glosas sin ningún ítem** (el cuadre 2 de F0): primero, una herramienta de
+     solo lectura que diga por qué cada una no tiene ítems. No se les crea ni se les
+     inventa ninguno.
+  6. **Dónde se ve y qué frena:**
+     - va una chapa por concepto en la ficha de la Bandeja, nunca en el papel que se
+       radica;
+     - el sello no frena nada por sí solo, porque no se agrega una red sin quitar otra; los
+       frenos de hoy siguen igual;
+     - el antes y el después con 10 glosas grabadas lo corre Yesid en el PC, con la
+       repetición de glosas grabadas.
+  - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
+    `docs/EVIDENCIA_POR_ITEM.md`.
+  - *Lo que Claude precisó al programarlo (lo propuso Claude):*
+    - refutan cinco hallazgos de la revisión de citas, cuando son graves (severidad ALTA):
+      el folio inventado, la frase que no es literal, lo atribuido a un artículo que no
+      trata de eso, la norma que no existe y el artículo que no existe usado como
+      fundamento;
+    - dejan sin verificar los hallazgos de un soporte que no se leyó;
+    - en tarifas y cobertura, el escrito tiene que citar al menos una norma, una
+      sentencia o una cláusula.
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:

@@ -1095,6 +1095,8 @@
         return (
           '<div class="fx-concepto"><div class="fx-concepto-cab">' + (k.codigo ? '<span class="v2-codigo">' + esc(k.codigo) + '</span>' : '') +
           '<b>' + esc(k.nombre || 'Causal sin nombre en el catálogo') + '</b><span class="v2-plata">' + V2.cop(k.valor_objetado) + '</span></div>' +
+          // F2 (02-12-2026): el sello de la evidencia de su escrito. No va en el papel.
+          selloDelConcepto(k.sello) +
           ((k.cups || k.servicio) ? '<div class="fx-cups">' + icono('preauditoria') + '<span><b class="v2-mono">' + esc(k.cups || '') + '</b>' + (k.cups && k.servicio ? ' · ' : '') + esc(k.servicio || '') + '</span></div>' : '') +
           (k.motivo_entidad ? '<blockquote class="fx-cita">«' + esc(k.motivo_entidad) + '»</blockquote>' : '<p class="v2-tenue">La entidad no escribió un motivo para este concepto.</p>') +
           '</div>'
@@ -2926,6 +2928,32 @@
     return d && d.sin_servidor
       ? '<div class="v2-estado v2-estado-aviso" role="status">' + esc(d.sin_servidor) + '</div>'
       : '';
+  }
+
+  // ── El sello de la evidencia de cada ítem (F2 del plan único, 02-12-2026, PU-32) ──
+  // Verificado con soporte, no verificado o refutado, con su motivo; lo arma el
+  // motor sin IA al analizar. Es de trabajo interno: nunca va en el papel que se
+  // radica, y no frena nada. Si el escrito cambió después, el sello ya no vale y
+  // se dice. Los ítems de antes de F2 dicen «Sin sello»: no se adivinan.
+  var SELLO_DEL_ITEM = {
+    VERIFICADO: { texto: 'Verificado con soporte', tono: 'azul' },
+    NO_VERIFICADO: { texto: 'No verificado', tono: 'gris' },
+    REFUTADO: { texto: 'Refutado', tono: 'rojo' },
+    ESCRITO_CAMBIO: { texto: 'El escrito cambió', tono: 'ambar' },
+    SIN_SELLO: { texto: 'Sin sello', tono: 'gris' }
+  };
+
+  function selloDelConcepto(s) {
+    if (!s || !s.estado) return '';
+    var t = SELLO_DEL_ITEM[s.estado] || SELLO_DEL_ITEM.SIN_SELLO;
+    var hallados = (s.soportes || []).map(function (h) {
+      return esc(h.documento || 'Soporte') + ': ' + esc(h.archivo || '') + (h.pagina ? ', página ' + esc(String(h.pagina)) : '');
+    });
+    return '<div class="fx-sello" aria-label="Sello de la evidencia">' +
+      '<span class="v2-plazo v2-plazo-' + t.tono + '">' + esc(t.texto) + '</span>' +
+      (s.motivo ? '<span class="v2-tenue">' + esc(s.motivo) + '</span>' : '') +
+      (hallados.length ? '<ul class="fx-sello-soportes">' + hallados.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '') +
+      '</div>';
   }
 
   // ── El reloj de los cinco hitos (F1 del plan único, 02-12-2026, PU-30) ──
