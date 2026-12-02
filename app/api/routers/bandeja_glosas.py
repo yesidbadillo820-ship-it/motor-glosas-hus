@@ -154,6 +154,25 @@ class ValoresOut(BaseModel):
     recuperado: float = 0
 
 
+class SoporteDelSelloOut(BaseModel):
+    """Un soporte que el sello halló: el documento, el archivo y la página."""
+
+    documento: str = ""
+    archivo: str = ""
+    pagina: Optional[int] = None
+
+
+class SelloOut(BaseModel):
+    """El sello de la evidencia del escrito de un ítem (F2, PU-32): VERIFICADO,
+    NO_VERIFICADO, REFUTADO, ESCRITO_CAMBIO o SIN_SELLO, con su motivo."""
+
+    estado: str
+    motivo: str = ""
+    soportes: list[SoporteDelSelloOut] = Field(default_factory=list)
+    sellado_en: Optional[str] = None
+    sello_anterior: Optional[str] = None
+
+
 class ConceptoOut(BaseModel):
     codigo: Optional[str] = None
     nombre: Optional[str] = None
@@ -161,6 +180,9 @@ class ConceptoOut(BaseModel):
     servicio: Optional[str] = None
     valor_objetado: float = 0
     motivo_entidad: Optional[str] = None
+    # F2 (02-12-2026): solo en los ítems de verdad (los de `conceptos_glosa`). La
+    # glosa sin ítems no lleva sello: no entra en el indicador 3.
+    sello: Optional[SelloOut] = None
 
 
 class PruebaOut(BaseModel):
