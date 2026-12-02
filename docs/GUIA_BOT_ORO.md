@@ -1312,7 +1312,7 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 
 | Capa | Qué dibuja | Qué tanto creerle |
 |---|---|---|
-| Oro PRO | Por fuera: dónde daría la vuelta el Supertrend, con el stop, los tres objetivos y el lote de esa entrada, y qué filtro la frenaría hoy. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
+| Oro PRO | Por fuera: dónde daría la vuelta el Supertrend, con el stop, los tres objetivos y el lote de esa entrada, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
 | Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora, y después cómo salió y cuántos R dio | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
@@ -1359,6 +1359,13 @@ en total):
 - **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
   Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
   error, se copia el mensaje y se corrige.
+- **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
+  cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
+  la distancia a la próxima señal se cuenta desde el cierre de la última vela,
+  no desde el precio de ese segundo. Ejemplo, 02-12 a las 11:20:54:
+  - el tablero decía «11:20» y «a 2,39 USD», contados desde el cierre de la
+    vela de las 11:19 (3.645,95);
+  - el precio en pantalla ya iba en 3.645,52.
 - **La Ruptura necesita 200 velas de 1 hora** para el ATR del stop. Si el
   gráfico de 1 minuto no las trae, usa el ATR de 50 velas y lo dice en la
   etiqueta.
