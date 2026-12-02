@@ -8287,6 +8287,13 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - el visor muestra las tres vistas a la vez, como su imagen, y no una a la vez como su
       código. En el celular va una a la vez.
   - Si va en 3D o con el dibujo plano: P-291.
+  - *Más tarde, el mismo 02-12*, con la imagen de la «Guía interactiva: muñeco de nieve
+    3D», pidió primero: «quiero que se vea como este muñeco no como un muñeco echo en
+    paint de circulos y palos». Después: «quiero este muñeco tal cual literal osea el
+    mismo no quiero otro». El muñeco es el de su imagen, no uno parecido.
+    - *Lo propuso Claude (falta que lo confirme):* sacarlo con una IA que convierte la
+      imagen en 3D (Hunyuan3D o TRELLIS, en Hugging Face). Para eso hacen falta la
+      imagen como archivo y su sí para subirla.
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*

@@ -98,6 +98,28 @@ arranca en ese visor:
 - La escala empieza diciendo 1.0x, y con su propia cuenta es 0,8.
 - Como el anterior, trae Three.js de internet.
 
+**El muñeco «de verdad».** Yesid pidió: «quiero que se vea como este muñeco no como un
+muñeco echo en paint de circulos y palos». Se rehízo con código:
+
+- bolas de nieve con grumos y grano, con luz de estudio y sombras;
+- sombrero de fieltro con la copa hundida y bufanda tejida;
+- ramas con nudos y ojos con iris.
+
+Mejoró, pero no quedó igual a su imagen. De los primeros ojos dijo «parece drogado»: el
+iris se hundía en la curva del ojo y reflejaba la luz. Ya se corrigió. Después insistió:
+«quiero este muñeco tal cual literal osea el mismo no quiero otro». Esa versión no se
+publicó.
+
+- Con figuras de código nunca va a quedar el mismo, porque su imagen es una ilustración
+  hecha con IA.
+- Para tener el mismo hay que convertir su imagen en un modelo 3D, con una IA que pasa de
+  imagen a 3D: Hunyuan3D o TRELLIS, gratis en Hugging Face, o Meshy y Tripo, de pago.
+- Lo que la imagen no muestra (la espalda) lo inventa la IA. El modelo trae una sola
+  cara: las de cada estado no salen solas.
+- Faltan dos cosas:
+  - la imagen como archivo, porque pegada en el chat no llega como archivo;
+  - el visto bueno de Yesid para subirla a Hugging Face.
+
 **Los temas animados.** Yesid preguntó «que paso con los temas animados para el MOTOR DE
 GLOSAS?». Respuesta:
 
@@ -114,13 +136,15 @@ GLOSAS?». Respuesta:
 - Que Yesid diga si D.A.N.Y va al motor en 3D o con el dibujo plano de hoy vestido de
   muñeco de nieve (P-291).
 - Que se fusione el PR del nombre D.A.N.Y en el motor (PN-97).
-- D.A.N.Y con el aspecto de la imagen y no de círculos y palos (lo pidió Yesid el mismo
-  día): en eso se está trabajando.
+- D.A.N.Y igual al de su imagen («tal cual literal»): falta que Yesid mande la imagen
+  como archivo y diga si se sube a Hugging Face para sacarle el 3D.
 
 #### LO QUE SIGUE
 
-- Terminar a D.A.N.Y con el aspecto de la imagen: nieve con volumen y textura, sombrero
-  de fieltro, bufanda tejida, ramas de verdad, luz de estudio y sombras.
+- Con la imagen y el sí de Yesid:
+  - sacar el modelo 3D de su muñeco (Hunyuan3D o TRELLIS);
+  - ponerlo en el visor y en la esquina del motor;
+  - revisarlo en imagen.
 - Según lo que escoja en la P-291:
   - **en 3D:**
     - Three.js copiado dentro del motor, para no depender de internet;
