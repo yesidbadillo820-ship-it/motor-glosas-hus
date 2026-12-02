@@ -4,12 +4,74 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 30-11-2026, solo la sección «Qué falta y qué está
-bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
-puesto al día.
+**Última actualización:** 01-12-2026, la sección «El plan único». La de «Qué falta y
+qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
 documentación: es un tablero de trabajo.
+
+---
+
+## EL PLAN ÚNICO (desde el 01-12-2026)
+
+Manda el orden de trabajo del motor: un frente por rama, uno a la vez (PU-01 del
+registro). El plan completo, como lo escribió Yesid, está en
+`docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. Una casilla se marca solo cuando el frente está
+hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
+
+**Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
+partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
+bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
+Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
+motor arranca.
+
+**La línea base ya no espera ninguna pregunta** (PU-23 a PU-29). Falta que Yesid fusione el
+PR de la segunda parte, despliegue y la congele en el PC.
+
+**Los frentes:**
+- [ ] F0 · línea base (`opencode/linea-base-glosas`). Primera versión fusionada (#1364);
+  la segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
+  PU-29), en su propio PR. Faltan la fusión, el despliegue y congelar en el PC.
+- [ ] F1 · reloj de los cinco hitos
+- [ ] F3 · ficha del pagador
+- [ ] F2 · evidencia por ítem
+- [ ] F5 · límites por función
+- [ ] F4 · causa raíz de las glosas
+- [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+- [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
+- [ ] F8 · mapa de uso de las rutas
+- [ ] F9 · gate rápido
+- [ ] F10 · aging por pagador
+- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas
+- [ ] F12 · temas animados 2: seis temas
+- [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+- [ ] F14 · medición de cierre
+
+---
+
+## EL PLAN DE NORMATIVA (MG-36, desde el 01-12-2026)
+
+Lo pidió Yesid el 01-12, en otro chat: «QUIERO QUE HAGAS UN PLAN COMPLETO Y QUE EL MOTOR
+DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA». El plan está en
+`docs/PLAN_NORMATIVA_DEL_MOTOR.md`. No está en la fila del plan único: si va aparte o
+entra en esa fila, y en qué puesto, lo decide Yesid.
+
+- [ ] Fase 0 · verificar y corregir el catálogo de normas. Hecha y fusionada el 01-12
+  (#1365), con la batería VERDE. Falta verla en pantalla en el PC: en la biblioteca de
+  normas, la Circular 030 de 2013 sale en ámbar, «Suspendida».
+- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha y fusionada el 01-12
+  (#1367), con la batería VERDE. Para verla en el PC: una glosa AU de 2026 trae los arts.
+  8 y 9 de la Res. 2335 de 2023, con el «no podrá formular glosa».
+  - Sus dos pendientes, hechos el 01-12, van en el PR #1369, por fusionar: el revisor lee
+    el número con puntos del Decreto 780, y de la Ley 100 a la IA solo le llega el art. 168.
+    En el PC: una glosa AU sin urgencia ya no trae el art. 177.
+- [ ] Fase 2 · mapa de defensa por familia de glosa. Espera P-284: quién valida y en qué
+  orden.
+- [ ] Fase 3 · lo clínico
+- [ ] Fase 4 · fichas cortas de los niveles B y C
+- [ ] Fase 5 · la revisión mensual de vigencias
 
 ---
 
