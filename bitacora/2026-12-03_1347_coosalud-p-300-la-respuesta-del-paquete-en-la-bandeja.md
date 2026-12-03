@@ -61,14 +61,20 @@ La página también se probó: en node (los estados y la pregunta antes de anota
 navegador de punta a punta. **Falta el caso real** (mandamiento 12): un paquete de verdad,
 con su MASIVO, contra la bandeja del PC.
 
+**Fusionado el 03-12 en el PR #1403**, con la batería en VERDE (36.649 pruebas bien). La
+primera vuelta se cortó en el 13 % porque se reinició el contenedor, sin ninguna falla
+hasta ahí; la segunda salió completa. Los chequeos de GitHub no corrieron, por la
+facturación de la cuenta.
+
 #### PENDIENTE
 
 - **Probarlo con el primer paquete real**, en el PC: oprimir «Anotar en la bandeja»
   después del MASIVO, mirar en la Bandeja unas cuantas glosas de COOSALUD y, cuando llegue
   el GI, oprimir otra vez y ver que salen de Vencimientos.
-- **Lo que propuse y él no ha visto** (anotado en P-300): que la glosa quede radicada con
-  el GI y la fecha del pantallazo sin pasar por los frenos de «Marcar radicada», porque la
-  respuesta ya salió en VCO y aquí solo se anota.
+- **Lo que propuse y él no ha decidido** (anotado en P-300): que la glosa quede radicada
+  con el GI y la fecha del pantallazo sin pasar por los frenos de «Marcar radicada», porque
+  la respuesta ya salió en VCO y aquí solo se anota. Se le preguntó en el chat el 03-12;
+  fusionó el PR, pero no ha dicho nada de eso. Mientras no lo diga, sigue como propuesta.
 
 #### LO QUE SIGUE
 
