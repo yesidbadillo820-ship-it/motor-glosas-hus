@@ -80,9 +80,9 @@ dia que se hizp ni nada donde quedo todo».
   - unos Excel de COOTRASMAR de 2021.
 - Lo que Yesid quería, dicho por él el 03-12: «lo unico que necesito es que tengo yo en mi pc
   respecto a eso». Se le dio esta lista.
-- **La «CUENTA» del acta parece ser el número de la factura del HUS.** El NAC 32868 dice
-  «Dcto Proveedor: FE-00183127», o sea, en DGH sería la HUS0000183127. Es muy probable pero
-  no está comprobado, y Yesid lo puede ver en DGH.
+- Aquí se creyó que la «CUENTA» del acta era el número de la factura, por el «Dcto Proveedor:
+  FE-00183127» del NAC 32868. **No lo es:** el segundo comando mostró que casi siempre es el
+  número de radicación del HUS (ver más abajo).
 
 **Lo que encontró la búsqueda por contenido, con el índice de Windows (03-12).** Se buscó
 CUAICHAR, 32868, 364162, 183127, 388032 y 406135. Salieron 22 archivos y ningún correo.
@@ -113,14 +113,76 @@ CUAICHAR, 32868, 364162, 183127, 388032 y 406135. Salieron 22 archivos y ningún
 - Se probó aquí con archivos inventados, con señuelos, y con una base de 200.000 renglones
   (29 segundos). El PowerShell se revisó con su propio lector: no tiene errores.
 
+**Lo que mostró el segundo comando (03-12, 9:49 a. m.).** Salieron 1.448 renglones en unos 80
+archivos. Casi todos son el mismo número por casualidad: un valor en pesos, o una cuenta de
+COOSALUD, de la ADRES o de otra entidad. Lo que sí sirve:
+- **La «CUENTA» del acta es el número de radicación del HUS (el «ENV»), no la factura,** en 8
+  de las 10.
+  - Lo dice la hoja ACUM RADICACION de `BD RADICACION Y GLOSAS A JUN 2026.xlsx` (columna
+    «Radicacion.Consecutivo», EMSSANAR, NIT 901021565).
+  - Lo confirman las carpetas de radicación de X:, por ejemplo `ENV-183127 OK\HUS198344` y
+    `ENV-184245 OK\HUS205164`.
+- **En 2 (161504 y 162011) el número sí es la factura.**
+  - EMSSANAR las glosó en junio de 2023 porque aparecían anuladas: lo dice `GLOSAS 30 JUNIO
+    (1).xlsx`, con «NO RESPONDER EN DGH… APARECE COMO ANULADA».
+  - En `C:\Users\cartera\informes\indice_notas.csv` están las notas 42457 y 42458 del
+    30-01-2023, por el valor total: $ 5.047.988 y $ 6.125.172, lo mismo que dice el acta.
+- **Cada cuenta, y cómo estaba en el estado de cartera a 30-06-2026**
+  (`Copia de Estado_Cartera_JUN_2026_Con_Cruces.xlsx`):
+
+  | Cuenta | Factura | Radicada | A favor EPS | A favor HUS | Cartera a 30-06-2026 |
+  |---|---|---|---:|---:|---|
+  | 194986 | HUS0000269372 | 10-05-2024 | $ 2.095.000 | $ 166.000 | saldo $ 2.106.500: la glosa, sin aplicar |
+  | 188941 | HUS0000240216 | 04-12-2023 | $ 4.568.276 | $ 144.992 | saldo $ 4.568.276: justo lo de EMSSANAR |
+  | 183127 | HUS0000198344 | 10-06-2023 | $ 4.860.000 | $ 276.086 | saldo $ 493.928: no cuadra con el acta |
+  | 184245 | HUS0000205164 | 03-08-2023 | $ 349.538 | $ 102.513 | saldo $ 2.785.740: más que la glosa |
+  | 200747 | HUS0000301710 | 11-09-2024 | $ 638.440 | $ 81.670 | saldo $ 704.110: la glosa, sin aplicar |
+  | 186184 | HUS0000222126 | 08-09-2023 | $ 0 | $ 65.300 | no aparece |
+  | 187516 | HUS0000230241 | 07-11-2023 | $ 0 | $ 4.422.600 | no aparece |
+  | 172935 | HUS159764 (por la carpeta) | dic-2022 o ene-2023 | $ 1.677.182 | $ 0 | no aparece |
+  | 161504 | HUS0000161504 | dic-2022 o ene-2023 | $ 5.047.988 | $ 0 | no aparece; nota 42457 |
+  | 162011 | HUS0000162011 | dic-2022 o ene-2023 | $ 6.125.172 | $ 0 | no aparece; nota 42458 |
+
+  - «La glosa, sin aplicar» quiere decir que el saldo es la glosa menos lo que el HUS ya había
+    aceptado antes del acta: $ 2.261.000 − $ 154.500 en la 194986, y $ 720.110 − $ 16.000 en
+    la 200747.
+  - **Lo que esto sugiere, sin comprobar:** siete meses después del acta, la conciliación
+    todavía no se veía aplicada en cartera. En la 188941 ya no está lo del HUS, pero falta la
+    nota crédito de lo de EMSSANAR.
+  - Hay que confirmarlo en DGH. Qué hacer con cada factura lo decide Yesid: es plata del
+    hospital.
+
+**El tercer comando (03-12): buscar la palabra «conciliación».** Yesid preguntó: «en
+docuemtnos no hay nada que diga conciliacion o algo?».
+- **Las dos búsquedas anteriores no buscaron esa palabra.** Buscaron EMSSANAR y los números en
+  el nombre del archivo, no en el de sus carpetas. Un «ACTA.pdf» guardado en una carpeta
+  `CONCILIACIONES\EMSSANAR` se habría escapado.
+- **En lo que ya salió, con «conciliación» en la ruta hay:**
+  - carpetas de otras entidades: COOSALUD y LA PREVISORA en `1. ASIGNACION 2025\CONCILIACIONES`,
+    y NUEVA EPS y el Dispensario en 2023;
+  - de EMSSANAR, solo los 3 «ReporteConciliacionGlosas» de junio de 2023.
+- **El comando nuevo, de solo lectura,** recorre su carpeta de usuario y D:.
+  - Busca «conciliación» y EMSSANAR en el nombre del archivo y en el de sus carpetas. Cuenta
+    también EMSSANAR mal escrito: EMSANAR, ENSANAR.
+  - Con el índice de Windows, busca por dentro lo que hable de las dos cosas.
+  - Muestra primero lo que tiene fecha de octubre de 2025 a marzo de 2026, y después las
+    carpetas de conciliación que hay.
+  - Se salta las copias del programa (motor-glosas, temp-notas) y dice cuántos archivos saltó.
+  - Deja la lista en `D:\USUARIO CARTERA\Documents\CONCILIACIONES_EN_EL_PC_<fecha>.csv`.
+  - Se probó aquí con carpetas inventadas. La parte del índice de Windows solo se puede probar
+    en su PC.
+
 #### PENDIENTE
-- **La salida del segundo comando:** dónde aparece cada una de las 10 facturas.
+- **La salida del tercer comando:** qué papeles de la conciliación hay en el PC.
 - **Buscar en Google Drive la carpeta de donde salió el ZIP** y ver si están las otras 9
   cuentas. Y en Gmail, el correo con el acta (CUAICHAR, EMSSANAR, diciembre de 2025).
-- **Comprobar en DGH dónde quedó cada cuenta:**
-  - las notas crédito del HUS por los $ 25.361.596 a favor de EMSSANAR;
-  - el cobro o el pago de los $ 5.259.161 a favor del HUS.
+- **Comprobar en DGH, factura por factura, lo que dice la tabla de arriba:**
+  - la 188941 (HUS0000240216): si falta la nota crédito de $ 4.568.276;
+  - la 194986 y la 200747: si la glosa sigue sin aplicar;
+  - la 183127 y la 184245: por qué el saldo no cuadra con el acta;
+  - la 186184 y la 187516: si EMSSANAR pagó los $ 65.300 y los $ 4.422.600 a favor del HUS;
+  - en total: las notas crédito por los $ 25.361.596 a favor de EMSSANAR y el cobro de los
+    $ 5.259.161 a favor del HUS.
 
 #### LO QUE SIGUE
-- Con la salida del segundo comando: decirle, factura por factura, si ya tiene nota crédito
-  y si quedó saldo.
+- Con la salida del tercer comando: decirle qué papeles de la conciliación tiene en el PC.
