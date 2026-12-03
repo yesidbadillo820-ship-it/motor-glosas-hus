@@ -195,6 +195,15 @@ Lo de esta semana, con su fuente:
 - El censo de botones sin sus tres puntos ciegos: 888 botones, ninguno roto.
 - Falta verlo en el PC después de fusionar.
 
+**Hecho el 03-12, en la rama `opencode/el-plazo-vivo`** (P-305)
+- Los días que quedan se cuentan hoy en «Analizar», el panel de alertas, la cifra
+  «pendientes», la campana y el correo de alertas. Antes salían de un número guardado:
+  la misma factura decía «2 DÍAS» en la Bandeja y «Vence en 10 días» en «Analizar».
+- El aviso de lo que está contra el reloj ya incluye la glosa vencida que tenía guardado
+  un número alto.
+- Quedan 152 sitios de tableros viejos, con un candado. Se revisan con el mapa de uso (F8).
+- Falta verlo en el PC después de fusionar.
+
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
