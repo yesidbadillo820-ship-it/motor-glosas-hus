@@ -10090,6 +10090,58 @@ mensaje de Yesid del 01-12-2026.
   ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
   línea en «por_codigo», que manda sobre la de su familia.
 
+### 5.19 NUEVA EPS: certificados de radicación de FACTRAMED (desde el 03-12-2026)
+
+Yesid lo pidió el 03-12-2026, con los pantallazos del camino en el portal
+(`neps.auditoriavco.com/cuentas/`) y el certificado del lote 657906. Los robots son
+`tools/descargar_certificados_nueva_eps.py` y `tools/consolidar_certificados_nueva_eps.py`,
+con el lanzador `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` y la guía
+`tools/LEEME_certificados_nueva_eps.txt`. Los usuarios de las tres cuentas los dio en el
+chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
+
+- **NE-08 · Se bajan los certificados de todos los lotes de 2025 a la fecha, de las tres
+  cuentas, cada uno en una carpeta con el número del lote.** Yesid, 03-12-2026: «esta
+  esta dividida por tres usuarios […] necesitamos entrar a la pagina a descargar unos
+  radicados todos lo que se tengan de 2025 a la fecha, en radicacion buscamos - mis
+  radicaciones - lote a lote vamos a ir donde dice resumen - luego acciones y descargar
+  certificado y vamos armando los pdf por carpetas con el numero del lote». → *Sin
+  preguntar:* desde el 01-01-2025 hasta hoy, `<carpeta>\<lote>\` con el PDF que entrega el
+  portal, con el nombre que trae (`Certificado_Radicacion_<lote>_<guid>.pdf`).
+  - *Lo propuso Claude:*
+    - la carpeta es `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`,
+      sin fecha en el nombre, para que una corrida de otro día siga donde iba (en un PC
+      sin esa carpeta, `Documentos\…`, como NE-07);
+    - cada persona entra a mano en la ventana del robot, como en el robot de respuestas
+      (NE-05): el robot no escribe, no lee y no guarda usuarios ni claves;
+    - Mis Radicaciones se filtra mes por mes. Si el portal no deja un mes entero, o la
+      tabla llega a 1.000 lotes, el mes se parte en dos;
+    - después de dos lotes bajados con el botón, si la dirección de la descarga lleva el
+      código del lote, se pide directo para los demás (el «atajo»), y cada PDF se
+      comprueba igual: que sea PDF y que sea de ese lote.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_0959_nueva-eps-certificados-de-radicacion-por-lote-y-consolidado.md`)*
+- **NE-09 · El consolidado en Excel lleva el lote, el número de radicado, el número de
+  factura y el valor radicado.** Yesid, 03-12-2026: «luego de tener todo estos
+  certificados vamos hacer un consolidado en excel donde me traiga el numero del lote -
+  numero de radicado - numero de factura - valor radicado». → *Sin preguntar:* esas
+  cuatro columnas, en ese orden, primero, en la hoja FACTURAS RADICADAS, una fila por
+  factura, con los datos tal como los trae el certificado.
+  - *Lo propuso Claude:*
+    - para rastrear cada fila (mandamiento 10), van además la fecha de radicación, la
+      factura como en Dinámica (HUS y diez dígitos) y el certificado de donde salió, con
+      enlace al PDF;
+    - la hoja RESUMEN POR LOTE compara lo que dice cada certificado (cantidad de
+      facturas y «Total Radicado») con lo leído. Lo que no cuadra va en amarillo y en
+      REVISAR, igual que una factura que sale en dos lotes;
+    - las «FACTURAS NO RADICADAS» del certificado van en su propia hoja.
+  - *Lo verificó Claude con el certificado real:* el del lote 657906 trae las fechas y los
+    valores en formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00») y Mis
+    Radicaciones dice 5/11/2026 para ese mismo lote. En el Excel van como fecha (5 de
+    noviembre) y como número. Las 18 facturas suman lo que dice el certificado.
+
+  *(03-12-2026 · chat de ese día · la misma bitácora)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
