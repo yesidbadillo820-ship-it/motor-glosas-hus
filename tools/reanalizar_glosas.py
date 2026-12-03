@@ -125,7 +125,7 @@ def leer_desde(texto: str) -> datetime:
         try:
             local = datetime.strptime((texto or "").strip(), formato)
         except ValueError:
-            continue
+            continue  # adorno: no es esta forma; se prueba la siguiente, y si ninguna sirve, avisa abajo
         return local.astimezone(timezone.utc)  # sin zona, Python la toma como la del PC
     raise ValueError(f"No entiendo la fecha «{texto}». Escríbala así: 03-12-2026 14:30")
 
