@@ -2895,22 +2895,26 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def armar_el_resumen(ruta: Path) -> Path | None:
+def _decir(texto: str) -> None:
+    print(texto, flush=True)
+
+
+def armar_el_resumen(ruta: Path, decir: Callable[[str], object] = _decir) -> Path | None:
     """El Excel resumido, al lado del consolidado: cinco hojas y una tabla dinámica
-    (resumen_certificados_nueva_eps.py). Lo pidió Yesid el 03-12-2026. Si no se puede
-    armar, se avisa: el consolidado ya quedó guardado y no se toca."""
-    print("\n   … armando el resumen (menos de un minuto)", flush=True)
+    (resumen_certificados_nueva_eps.py). Lo pidió Yesid el 03-12-2026. Lo llaman este
+    programa y el robot, cada uno con su forma de decir las cosas (`decir`). Si no se
+    puede armar, se avisa: el consolidado ya quedó guardado y no se toca."""
+    decir("   … armando el resumen (menos de un minuto)")
     try:
         import resumen_certificados_nueva_eps as resumen  # noqa: PLC0415
 
         destino, datos = resumen.armar_resumen(ruta)
     except Exception as e:
-        print(f"AVISO: no se pudo armar el resumen ({e}). El consolidado sí quedó.")
+        decir(f"AVISO: no se pudo armar el resumen ({e}). El consolidado sí quedó.")
         return None
-    if datos.avisos:
-        for aviso in datos.avisos:
-            print("   OJO: " + aviso)
-    print(f"El resumen, de cinco hojas y con tabla dinámica, quedó en:\n   {destino}")
+    for aviso in datos.avisos:
+        decir("   OJO: " + aviso)
+    decir(f"   El resumen, de cinco hojas y con tabla dinámica: {destino}")
     return destino
 
 

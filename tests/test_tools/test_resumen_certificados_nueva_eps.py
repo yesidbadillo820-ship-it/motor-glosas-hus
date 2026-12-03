@@ -30,6 +30,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "tools"))
 
 import consolidar_certificados_nueva_eps as cons  # noqa: E402
+import descargar_certificados_nueva_eps as bot  # noqa: E402
 import resumen_certificados_nueva_eps as resumen  # noqa: E402
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -914,3 +915,29 @@ def test_el_consolidado_arma_el_resumen_al_terminar_de_correr(tmp_path, monkeypa
     assert dicho.index("Listo. El Excel quedó en:") < dicho.index("armando el resumen")
     assert str(el_resumen) in dicho
     assert openpyxl.load_workbook(el_resumen, data_only=True)["RESUMEN"]["A5"].value == 29
+
+
+def test_el_robot_tambien_arma_el_resumen_al_terminar(tmp_path, monkeypatch):
+    """El robot arma el consolidado por su lado (al final de cada corrida y con la opción
+    4 del lanzador). Por ahí también tiene que salir el resumen: el 03-12-2026 solo salía
+    al correr el consolidado a mano."""
+    certificados, listado = _los_certificados()
+    monkeypatch.setattr(
+        cons,
+        "consolidar",
+        lambda base: cons.Consolidado(
+            base=base, certificados=certificados, no_son=[], listado=listado
+        ),
+    )
+    dicho: list[str] = []
+    monkeypatch.setattr(bot.logger, "info", lambda texto, *a, **k: dicho.append(str(texto)))
+    excel = bot.consolidar_al_final(tmp_path)
+    hoy = f"{datetime.now():%d%m%Y}"
+    assert excel == tmp_path / f"CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_{hoy}.xlsx"
+    el_resumen = tmp_path / f"RESUMEN_CERTIFICADOS_NUEVA_EPS_{hoy}.xlsx"
+    assert el_resumen.is_file()
+    assert any("armando el resumen" in t for t in dicho)
+    assert any(str(el_resumen) in t for t in dicho)
+    # Y la guía que el robot deja en la carpeta lo nombra.
+    guia = bot.escribir_leeme(tmp_path, "cuenta-de-prueba", None, excel).read_text(encoding="utf-8")
+    assert "RESUMEN_CERTIFICADOS_NUEVA_EPS_<fecha>.xlsx" in guia

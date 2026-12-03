@@ -67,8 +67,14 @@ tabla dinámica es de Excel, y las hojas LOTES, FACTURAS y PENDIENTES van como t
 nombre (Lotes, Facturas y Pendientes), que es lo que Power BI busca al cargar un Excel.
 
 **Quedó fijo en el bot.** Cada vez que se arme el consolidado sale también el resumen,
-en la misma carpeta y sin correr nada aparte. Si el resumen falla, el consolidado queda
-como estaba y la pantalla lo avisa.
+en la misma carpeta y sin correr nada aparte: al final de cada corrida del robot y con
+la opción 4 del lanzador. Si el resumen falla, el consolidado queda como estaba y la
+pantalla lo avisa.
+
+**Un descuido que se alcanzó a corregir antes del PR.** Primero se conectó el resumen
+solo al programa del consolidado. El robot arma el consolidado por su lado, y por ahí
+(que es por donde lo usa Yesid) el resumen no salía. Se vio al revisar quién más llama
+al consolidado; ahora lo arman los dos, y hay una prueba de cada camino.
 
 #### PENDIENTE
 
@@ -96,7 +102,9 @@ como estaba y la pantalla lo avisa.
 - `tools/consolidar_certificados_nueva_eps.py` (versión 03-12-2026-J): `armar_el_resumen`
   al terminar, y `_guardar_libro` acepta un retoque del archivo antes de dejarlo con su
   nombre.
+- `tools/descargar_certificados_nueva_eps.py` (versión 03-12-2026-G): `consolidar_al_final`
+  también arma el resumen, y la guía que deja en la carpeta lo nombra.
 - `tools/LEEME_certificados_nueva_eps.txt`: la sección «EL RESUMEN».
-- `tests/test_tools/test_resumen_certificados_nueva_eps.py`: 50 pruebas. El consolidado
+- `tests/test_tools/test_resumen_certificados_nueva_eps.py`: 51 pruebas. El consolidado
   de prueba lo escribe el consolidado de verdad, con los lotes reales 23852, 23866,
   23897 y 24293. Una de ellas le pide a LibreOffice las cuentas de las fórmulas.
