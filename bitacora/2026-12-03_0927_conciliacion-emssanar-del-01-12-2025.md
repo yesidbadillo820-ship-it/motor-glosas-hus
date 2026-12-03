@@ -172,8 +172,44 @@ docuemtnos no hay nada que diga conciliacion o algo?».
   - Se probó aquí con carpetas inventadas. La parte del índice de Windows solo se puede probar
     en su PC.
 
+**Lo que mostró el tercer comando (03-12, 10:20 a. m.).** Salieron 4.807 archivos.
+- **En `1. ASIGNACION 2025\CONCILIACIONES` no hay carpeta de EMSSANAR.** Hay de 18 entidades
+  (COOSALUD, el Dispensario, COMPENSAR, POSITIVA, CAPRESOCA, MALLAMAS y otras). Lo último que
+  se guardó ahí es del 12-12-2025.
+- **Lo último de EMSSANAR trabajado en el PC es de mayo de 2024**
+  (`NUEVA ASIGNACION ERP 01-06-2023\EMSSANAR\2024\MAYO`). Entre octubre de 2025 y marzo de
+  2026 ningún archivo nombra a EMSSANAR.
+- **Por dentro no salió ningún papel de esta conciliación.** El índice de Windows sí incluye el
+  correo de Outlook de glosas. Solo salieron el ZIP del 03-12 y `PLATAFORMAS.docx`
+  (21-11-2025), que nombra EMSSANAR y la conciliación.
+- **Lo que Windows no lee por dentro: lo del celular,** copiado el 21-07-2026 a
+  `D:\BackupCelular`.
+  - Son unos 50 documentos de conciliaciones, más `EMSANAR.PDF`, `Respuesta Emssanar.pdf` y
+    el derecho de petición a EMSSANAR.
+  - Su fecha es la de la copia, no la real.
+
+**El cuarto comando (03-12): las carpetas del servidor y lo del celular, por dentro.** Yesid
+pidió buscar también en su carpeta de gestor y en las carpetas de actas del servidor.
+- Busca en:
+  - `\\Prime\...\1. ACTA DE CONCILIACION\ACTAS DE CONCILIACION GLOSAS\2025` y `\2026`;
+  - `\\Prime\...\1-INFORMACION GESTORES\21. YESID PEREZ`;
+  - `D:\BackupCelular` y `PLATAFORMAS.docx`.
+- Mira el nombre y lee por dentro los PDF, Word, Excel, CSV, textos, correos .msg y lo que
+  haya en los ZIP.
+- Busca EMSSANAR, conciliación, CUAICHAR, el NAC 32868, las 10 cuentas, los 10 radicados y
+  las facturas.
+- En las carpetas de actas, además, lista todo lo del 15-11-2025 al 15-02-2026 y avisa cuáles
+  PDF son escaneados, sin texto: esos hay que abrirlos.
+- En la carpeta del gestor solo lee por dentro lo de octubre de 2025 a marzo de 2026, o lo que
+  por el nombre tenga que ver, para no leer todo el servidor.
+- En los pedazos de texto que muestra, tapa lo que viene después de «usuario», «clave» o
+  «contraseña».
+- Se probó aquí con archivos inventados: un PDF con texto, uno escaneado y uno dañado, un
+  Word partido en pedazos, un Excel, un .msg y un ZIP.
+
 #### PENDIENTE
-- **La salida del tercer comando:** qué papeles de la conciliación hay en el PC.
+- **La salida del cuarto comando:** si en el servidor o en el celular están los papeles de la
+  conciliación.
 - **Buscar en Google Drive la carpeta de donde salió el ZIP** y ver si están las otras 9
   cuentas. Y en Gmail, el correo con el acta (CUAICHAR, EMSSANAR, diciembre de 2025).
 - **Comprobar en DGH, factura por factura, lo que dice la tabla de arriba:**
@@ -185,4 +221,4 @@ docuemtnos no hay nada que diga conciliacion o algo?».
     $ 5.259.161 a favor del HUS.
 
 #### LO QUE SIGUE
-- Con la salida del tercer comando: decirle qué papeles de la conciliación tiene en el PC.
+- Con la salida del cuarto comando: decirle dónde están los papeles de la conciliación.
