@@ -62,12 +62,24 @@ dia que se hizp ni nada donde quedo todo».
   - los radicados 364606 y 364612, en `…\2023\JUNIO\JUNIO 30\Correo reporte glosas junio 30\`.
   - Son justo 3 de las cuentas que en el acta quedaron con la glosa por todo lo radicado y
     todo a favor de EMSSANAR.
-- **Otros archivos de EMSSANAR de esas fechas:**
-  - correos guardados (`…\EMSSANAR\2023\JUNIO\…\CORREOS\`, `…\2023\AGOSTO\CORREOS\`);
+- **Otros archivos de EMSSANAR que pueden ser de estas cuentas.** Por el nombre no se sabe:
+  hay que abrirlos.
+  - correos guardados de 2023 (`…\EMSSANAR\2023\JUNIO\…\CORREOS\`, `…\2023\AGOSTO\CORREOS\`)
+    y de mayo de 2024 (`…\EMSSANAR\2024\MAYO\CORREOS\EMSSANAR 9.20` y `EMSSANAR 4.48`);
   - el ZIP de la radicación de junio de 2023
-    (`…\RADICACION DIGITAL\RADICACIÓN 2023\06 - JUNIO\EMSSANAR\CUENTAS EMSSANAR.zip`).
-- **Lo demás no tiene que ver:** DLL de Dinámica, la caché de Windows Update, una constancia
-  de GUANE, un pantallazo del celular, la devolución HUS328683 y el código del motor.
+    (`…\RADICACION DIGITAL\RADICACIÓN 2023\06 - JUNIO\EMSSANAR\CUENTAS EMSSANAR.zip`);
+  - dos documentos del celular, copiados al PC el 21-07-2026:
+    `D:\BackupCelular\WhatsApp\WhatsApp\Media\WhatsApp Documents\Private\Respuesta Emssanar.pdf`
+    y `…\WhatsApp Documents\Sent\CORREO NOTIFICACION DERECHO DE PETICION EMSSANAR.pdf`.
+- **Lo demás no tiene que ver:**
+  - DLL de Dinámica, la caché de Windows Update y un pantallazo del celular;
+  - una constancia de GUANE y la devolución HUS328683;
+  - el código del motor y las objeciones de la HUS0000515948;
+  - las cuentas de cobro de febrero de 2024 y el correo del radicado 394313, que no es de los 10;
+  - una circular y un aviso de desabastecimiento de EMSSANAR;
+  - unos Excel de COOTRASMAR de 2021.
+- Lo que Yesid quería, dicho por él el 03-12: «lo unico que necesito es que tengo yo en mi pc
+  respecto a eso». Se le dio esta lista.
 - **La «CUENTA» del acta parece ser el número de la factura del HUS.** El NAC 32868 dice
   «Dcto Proveedor: FE-00183127», o sea, en DGH sería la HUS0000183127. Es muy probable pero
   no está comprobado, y Yesid lo puede ver en DGH.
