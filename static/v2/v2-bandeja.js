@@ -2012,7 +2012,8 @@
 
   // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
   // mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados».
-  // Donde el robot escribe la respuesta en el portal (hoy FOMAG, en Horus), la ventana
+  // Donde el robot escribe la respuesta en el portal (FOMAG en Horus y, desde el 03-12-2026,
+  // SIMED en el Dispensario), la ventana
   // lo lanza para esta glosa (POST /glosas/{id}/radicar-con-el-robot) y dice cómo va
   // (GET /glosas/{id}/robot). Cuando el portal confirma, el motor la deja radicada con
   // el GI y arma la carpeta del GI con el pantallazo y el PDF

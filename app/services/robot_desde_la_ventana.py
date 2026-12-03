@@ -6,8 +6,9 @@ respuesta sin entrar a otros lados», y enseguida: «no solo fomag quiere que to
 entidades quden como proteger».
 
 Donde el robot ESCRIBE la respuesta en el portal
-(`radicacion_eps.PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`; hoy FOMAG, en Horus), la ventana
-de «Marcar radicada» lo lanza para ESA glosa, sin pasar por «Radicar respuestas»:
+(`radicacion_eps.PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`: FOMAG, en Horus, y desde el
+03-12-2026 SIMED, el del Dispensario), la ventana de «Marcar radicada» lo lanza para ESA
+glosa, sin pasar por «Radicar respuestas»:
 
 1. `pedir_al_robot` la manda al libro de radicación, con los escudos de siempre
    (`radicacion_eps.encolar`), y le pide al PC el robot con la glosa y el GI en los
@@ -48,13 +49,18 @@ from app.models.db import (
 SEGUNDOS_SIN_LATIDO = 90
 
 #: Cómo se llama el portal en la ventana.
-NOMBRE_DEL_PORTAL = {"FOMAG": "Horus (FOMAG)"}
+NOMBRE_DEL_PORTAL = {"FOMAG": "Horus (FOMAG)", "SIMED": "SIMED (Dispensario)"}
 
 #: Lo que la persona tiene que hacer mientras corre el robot, por portal.
 LO_QUE_HACE_LA_PERSONA = {
     "FOMAG": (
         "Si Horus pide «No soy un robot», el robot abre su ventana en el PC con el usuario "
         "y la clave puestos: márquelo ahí. Espera 4 minutos."
+    ),
+    "SIMED": (
+        "El robot entra al SIMED con el usuario y la clave guardados en el PC (SIMED_USER y "
+        "SIMED_PASSWORD): no hay que hacer nada en la ventana. Si una objeción acepta plata, "
+        "no la radica: en el SIMED eso pide la nota crédito."
     ),
 }
 
@@ -104,9 +110,9 @@ def portal_de_la_glosa(glosa: Any) -> str:
 def robot_de_la_glosa(db: Any, glosa: Any, *, con_como_va: bool = True) -> Optional[dict]:
     """El robot que puede radicar esta glosa desde la ventana, o None.
 
-    Solo donde el robot escribe la respuesta. En COOSALUD, SIMED y Mutual Ser el robot
-    cierra la respuesta que ya cargó el bot de respuestas, en paquete: desde la ventana
-    no tendría qué cerrar."""
+    Solo donde el robot escribe la respuesta: FOMAG y, desde el 03-12-2026, SIMED. En
+    COOSALUD y Mutual Ser el robot cierra la respuesta que ya cargó el bot de
+    respuestas, en paquete: desde la ventana no tendría qué cerrar."""
     from app.services.radicacion_eps import BOT_DEL_PORTAL, PORTALES_QUE_ESCRIBEN_LA_RESPUESTA
 
     portal = portal_de_la_glosa(glosa)

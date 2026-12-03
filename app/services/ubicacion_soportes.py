@@ -1206,6 +1206,23 @@ def _no_halladas(ubicacion: dict | None) -> list[dict]:
     return [c for c in (ubicacion or {}).get("citas") or [] if not c.get("hallado")]
 
 
+def sin_ofrecer(ubicacion: dict | None, documento: str) -> dict | None:
+    """La ubicación sin la cita de `documento` si no se halló: el escrito no lo ofrece.
+
+    01-12-2026 (Caso P, HUS0000570942): el certificado de agotamiento lo expide la
+    aseguradora del SOAT. Cuando ella misma glosa diciendo que agotó la póliza, la oración
+    de MG-02 («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD EL CERTIFICADO…») le ofrecía su
+    propio documento: a ella se le pide. Si se halló en los PDF radicados, se nombra igual."""
+    if not ubicacion:
+        return ubicacion
+    citas = [
+        c
+        for c in ubicacion.get("citas") or []
+        if c.get("hallado") or c.get("documento") != documento
+    ]
+    return {**ubicacion, "citas": citas}
+
+
 def instruccion_para_la_ia(ubicacion: dict) -> str:
     """El dato para la IA: la oración exacta de cada documento (la de P-117 si se
     halló y la de MG-02 si no). Sin esto, la IA ofrecería un documento que Python

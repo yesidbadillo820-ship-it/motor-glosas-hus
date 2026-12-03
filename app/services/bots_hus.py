@@ -206,22 +206,42 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
     ),
     _b(
+        # 03-12-2026 (G-59): «no me mande a subir nada a mano o desde otra parte que no
+        # sea en la bandeja del motor». Como FOMAG: el robot escribe cada objeción.
         id="simed-radicar",
-        nombre="Radicar respuestas en SIMED (autónomo)",
+        nombre="Radicar respuestas en SIMED (Dispensario)",
         sistema="SIMED",
         que_hace=(
-            "Toma del libro de radicación las glosas del Dispensario que un humano "
-            "ya aprobó y cierra su respuesta en el portal, guardando el comprobante."
+            "Contesta en el SIMED las glosas del Dispensario que ya están listas en el "
+            "motor: en cada objeción pone el escrito del motor con aceptado 0 y sube el PDF "
+            "radicable; después oprime el botón verde, toma el pantallazo y deja la glosa "
+            "radicada en el motor."
         ),
         donde_corre="pc_hus",
         disparo="cola",
         archivo="tools/radicar_glosas_simed.py",
         comando_pc="py tools/radicar_glosas_simed.py",
-        campos=_radicador(),
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar la primera objeción SIN guardar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y cierra sin «Confirmar». No toca "
+                "el libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000568991. Solo para el ensayo.",
+            ),
+        ),
         riesgo=(
-            "PILOTO OBLIGATORIO: radica 1 factura y se detiene. Revísela en el "
-            "portal antes de pedir el masivo (casilla «Ya revisé en el portal la "
-            "factura piloto»)."
+            "Usa el usuario y la clave del SIMED guardados en el PC (SIMED_USER y "
+            "SIMED_PASSWORD). Si una objeción acepta plata, o el SIMED y el motor no tienen "
+            "las mismas objeciones, no la radica: queda para una persona. PRIMERO el "
+            "ensayo, después el PILOTO de 1 factura."
         ),
     ),
     _b(
