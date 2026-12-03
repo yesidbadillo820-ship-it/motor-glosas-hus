@@ -268,3 +268,79 @@ class TestElOcrQueYaSePagoNoSeRepite:
         monkeypatch.setattr(PdfService, "_ocr_gemini", _corte)
         with pytest.raises(pdf_service.ErrorOCR):
             asyncio.run(PdfService().extraer_con_ocr(self._escaneado(), gemini_api_key="k"))
+
+
+class TestDosGlosasDeLaMismaFactura:
+    """Lo que pasa en «Analizar todos»: cada glosa de la factura pide los mismos soportes
+    del servidor. La segunda ya no los vuelve a leer."""
+
+    FACTURA = "HUS0000990077"
+
+    @pytest.fixture
+    def servidor(self, monkeypatch, tmp_path):
+        import app.services.soportes_autodiscovery_service as sas
+
+        soportes = []
+        for nombre, tipo, hojas in (("HEV_990077.pdf", "HEV", 30), ("EPI_990077.pdf", "EPI", 6)):
+            ruta = tmp_path / nombre
+            ruta.write_bytes(_pdf(hojas, renglones=30, sello=nombre))
+            soportes.append(
+                {
+                    "nombre_archivo": nombre,
+                    "ruta": str(ruta),
+                    "tipo_codigo": tipo,
+                    "tipo": "historia_clinica" if tipo == "HEV" else "epicrisis",
+                }
+            )
+
+        class _Indice:
+            def lookup(self_, factura, auto_rebuild=True):
+                return soportes if factura == self.FACTURA else []
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        return soportes
+
+    def test_la_segunda_glosa_no_vuelve_a_leer_los_soportes(self, servidor, monkeypatch):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        lecturas: list[int] = []
+        original = PdfService._procesar_pdf_sync
+
+        def _procesar(self_, file_content):
+            lecturas.append(len(file_content))
+            return original(self_, file_content)
+
+        monkeypatch.setattr(PdfService, "_procesar_pdf_sync", _procesar)
+
+        async def _dos_glosas():
+            una = await _extraer_soportes_del_servidor(
+                self.FACTURA, "", "r1", codigo_glosa="CL0101"
+            )
+            otra = await _extraer_soportes_del_servidor(
+                self.FACTURA, "", "r2", codigo_glosa="SO0101"
+            )
+            return una, otra
+
+        una, otra = asyncio.run(_dos_glosas())
+        assert "SOPORTE AUTO (HEV): HEV_990077.pdf" in una and "SOPORTE AUTO (EPI)" in una
+        # Los dos archivos, una vez cada uno: antes eran cuatro lecturas.
+        assert len(lecturas) == 2
+        # Y a la segunda glosa le llega el mismo texto de cada soporte.
+        for nombre in ("HEV_990077.pdf", "EPI_990077.pdf"):
+            trozo = f"EVOLUCION MEDICA HOJA 1 {nombre}"
+            assert trozo in una and trozo in otra
+
+    def test_si_el_archivo_cambia_en_el_servidor_se_lee_el_nuevo(self, servidor, monkeypatch):
+        from pathlib import Path
+
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        async def _leer():
+            return await _extraer_soportes_del_servidor(
+                self.FACTURA, "", "r", codigo_glosa="CL0101"
+            )
+
+        antes = asyncio.run(_leer())
+        Path(servidor[0]["ruta"]).write_bytes(_pdf(30, renglones=30, sello="CORREGIDA"))
+        despues = asyncio.run(_leer())
+        assert "CORREGIDA" not in antes and "CORREGIDA" in despues
