@@ -65,6 +65,11 @@ anexos 2 y 3.
 - Con un caso real grabado, un escrito fijo del motor para CO0801 y CO0201, como el de
   medicamentos y dispositivos (G-60), cuando todo lo objetado está financiado sin
   condición.
+- El freno de la fila que el escrito no nombra (tarea 55) hoy mira solo las filas del
+  Anexo 1. Con el mismo caso real se ve si debe pedir también el código o la categoría de
+  los anexos 2 y 3.
+- La batería completa salió VERDE el 03-12 en el commit de este trabajo: 36.404 pruebas,
+  59 omitidas y 347 casos del juego dorado.
 
 #### CHANGELOG
 - `tools/leer_anexos_res2765.py` (nuevo):
@@ -80,7 +85,7 @@ anexos 2 y 3.
 - `app/services/glosa_service.py`: el dato también con CO02 y CO08.
 - `app/services/glosa_ia_prompts.py`: el argumento central nombra los anexos 1, 2 y 3.
 - `app/services/normativa_completa.py`: el art. 6 de la Res. 2765 de 2025.
-- `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, `docs/DECISIONES_DEL_AUDITOR.md` (P-300) y
+- `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, `docs/DECISIONES_DEL_AUDITOR.md` (P-301) y
   `PROYECTO.md`.
 - Pruebas:
   - `tests/test_tools/test_leer_anexos_res2765.py` (14);

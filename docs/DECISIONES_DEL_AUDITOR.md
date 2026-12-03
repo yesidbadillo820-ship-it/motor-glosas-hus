@@ -13300,7 +13300,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
     (hace falta la observación completa, del PC), el singular del texto del correo
     cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
-    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-300).
+    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
@@ -14692,7 +14692,7 @@ Claude; nada está aprobado.
 
   La causa raíz cuenta por causa, no por entidad, así que no cambia. La línea base
   congelada (F0) sigue con sus nombres hasta que se vuelva a congelar.
-- **P-300 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
+- **P-301 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
   2025, tarea 54): dos casos que el documento no resuelve solo.** Los anexos ya son datos
   del motor (`app/data/pbs_res2765_2025_anexo2.json` y `…anexo3.json`). La IA recibe lo
   que el motor encontró en las glosas CO02 y CO08 (P-253). Dos cosas se tuvieron que
