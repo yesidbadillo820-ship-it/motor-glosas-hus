@@ -1628,7 +1628,7 @@ decida (mandamiento 9 de `CLAUDE.md`).
 ### 2.6 COOSALUD en el motor (desde el 03-12-2026)
 
 - **CO-32 · Todo COOSALUD en el motor, en seis partes y sin nada aparte.** Yesid,
-  03-12-2026, sobre la propuesta de P-299 (`docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  03-12-2026, sobre la propuesta de P-302 (`docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
   «lo aprueba y que todo esto no sea aparte que se integre bien con lo que ya tenemos
   hoy en el motor». → *Sin preguntar:*
   - las seis partes, en su orden: el paquete nuevo; contestar en VCO; los OBJECIONES
@@ -10506,7 +10506,7 @@ aquí y pasa a su frente.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.
-- **P-299 · COOSALUD en el motor: las seis partes.** Yesid, 03-12-2026: «quiero que
+- **P-302 · COOSALUD en el motor: las seis partes.** Yesid, 03-12-2026: «quiero que
   todo eso que hacemos por fuera el motor lo haga directamente». *Lo propuso Claude*,
   en una página como pide PRI-08 (copia en `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
   1. el paquete nuevo: ZIP y hoja de Cartera → consolidados, plazos, planilla de VCO,
@@ -10522,6 +10522,9 @@ aquí y pasa a su frente.
   *(03-12-2026 · `bitacora/2026-12-03_0847_coosalud-en-el-motor-…` · decide Yesid)*
   → *Respondida el mismo 03-12: «lo aprueba y que todo esto no sea aparte que se
   integre bien con lo que ya tenemos hoy en el motor» (CO-32).*
+  - *03-12-2026:* se anotó primero como P-299, el mismo número de «Dos entidades salen
+    partidas en dos nombres en los informes», que otro chat anotó antes (el 02-12). Se
+    renumeró a P-302 sin cambiarle el texto. El commit 2f011c9f todavía la nombra P-299.
 - **P-300 · Las glosas de COOSALUD de la bandeja cuando se contesta el paquete.** Unas
   500 de las 707 glosas que listó `recomponer_texto_de_conceptos.py` el 03-12 son de
   COOSALUD: están en la bandeja, traídas de DGH, y se contestan en VCO con la planilla

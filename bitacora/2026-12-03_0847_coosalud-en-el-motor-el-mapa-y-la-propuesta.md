@@ -184,7 +184,8 @@ y su base de DGH, en el PC.
 #### CHANGELOG
 
 - `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`: la propuesta, copia de la página.
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-299, P-300, CO-32 y G-68; y cómo quedaron las
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-302 (se anotó como P-299, que otro chat ya había
+  tomado el 02-12; la batería lo marcó en ROJO), P-300, CO-32 y G-68; y cómo quedaron las
   partes, marcado «lo propuso Claude» (P-300 a medias, el GI, CO-02 y lo suelto).
 - `docs/CONTEXTO_COOSALUD.md`: la sección 3.0, el paquete en el motor paso a paso.
 - `PROYECTO.md` (11, Bot COOSALUD) y `tools/README_indice_soportes_coosalud.md`: el
