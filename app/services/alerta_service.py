@@ -19,6 +19,20 @@ except ImportError:
     SMTP_DISPONIBLE = False
 
 
+def _con_los_dias_de_hoy(glosas: list) -> list[tuple[int, object]]:
+    """Cada glosa con los días de HOY, de la más urgente a la menos (03-12-2026).
+
+    El correo escribía el número guardado, que se pone al analizar o al importar y no se
+    vuelve a contar: una glosa ya vencida salía con «10 días». Ahora es la cuenta de la
+    Bandeja y de Vencimientos (`vencimiento_dinamico.dias_para_mostrar`). Sin ningún
+    plazo, va de última y con 0, como antes."""
+    from app.services.vencimiento_dinamico import dias_para_mostrar
+
+    con_dias = [(dias_para_mostrar(g), g) for g in glosas]
+    con_dias.sort(key=lambda x: 999 if x[0] is None else x[0])
+    return [(0 if d is None else d, g) for d, g in con_dias]
+
+
 class EmailService:
     """Servicio de envío de correos electrónicos."""
 
@@ -93,8 +107,8 @@ class EmailService:
     def _generar_html_alerta(self, glosas: list, dias_limite: int) -> str:
         """Genera contenido HTML para el correo."""
         filas = ""
-        for g in sorted(glosas, key=lambda x: x.dias_restantes or 999):
-            color_urgencia = "#ef4444" if (g.dias_restantes or 0) <= 2 else "#f59e0b"
+        for dias, g in _con_los_dias_de_hoy(glosas):
+            color_urgencia = "#ef4444" if dias <= 2 else "#f59e0b"
             filas += f"""
             <tr style="border-bottom: 1px solid #e5e7eb;">
                 <td style="padding: 12px;">{g.id}</td>
@@ -102,7 +116,7 @@ class EmailService:
                 <td style="padding: 12px;">{g.codigo_glosa or "N/A"}</td>
                 <td style="padding: 12px; text-align: right;">${(g.valor_objetado or 0):,.0f}</td>
                 <td style="padding: 12px; text-align: center; color: {color_urgencia}; font-weight: bold;">
-                    {g.dias_restantes or 0} días
+                    {dias} días
                 </td>
                 <td style="padding: 12px;">{g.estado}</td>
             </tr>"""
@@ -172,11 +186,11 @@ SISTEMA DE GESTIÓN DE GLOSAS - ALERTA
 Glosas próximas a vencer ({dias_limite} días): {len(glosas)} casos
 
 """
-        for i, g in enumerate(sorted(glosas, key=lambda x: x.dias_restantes or 999), 1):
+        for i, (dias, g) in enumerate(_con_los_dias_de_hoy(glosas), 1):
             texto += f"""
 {i}. ID: {g.id} | EPS: {g.eps}
    Código: {g.codigo_glosa or "N/A"} | Valor: ${(g.valor_objetado or 0):,.0f}
-   Días restantes: {g.dias_restantes or 0} | Estado: {g.estado}
+   Días restantes: {dias} | Estado: {g.estado}
 """
 
         texto += f"""

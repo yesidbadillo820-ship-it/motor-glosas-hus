@@ -441,6 +441,7 @@ def de_la_factura(db: Session, numero: str) -> dict[str, Any]:
     sumaba como una sola varias facturas distintas.
     """
     from app.services.motor_vencimientos import ESTADOS_CERRADOS
+    from app.services.vencimiento_dinamico import dias_para_mostrar
 
     buscado = " ".join(str(numero or "").split()).upper()
     glosas = (
@@ -464,7 +465,8 @@ def de_la_factura(db: Session, numero: str) -> dict[str, Any]:
             "eps": g.eps,
             "valor_objetado": float(g.valor_objetado or 0),
             "valor_aceptado": float(g.valor_aceptado or 0),
-            "dias_restantes": g.dias_restantes,
+            # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+            "dias_restantes": dias_para_mostrar(g),
             "auditor": g.auditor_email,
             "responsable": (
                 (getattr(g, "gestor_nombre", None) or "").strip()
