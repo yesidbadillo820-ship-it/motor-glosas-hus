@@ -43,20 +43,37 @@ Las pruebas:
 - no está probado contra el portal (mandamiento 12). Lo prueba el piloto de esta misma nota,
   si sigue a medias, o la próxima de la Armada.
 
+Los 3 soportes que Yesid mandó al chat (el PDF, el XML y el CUV de la carpeta) cuadran entre sí:
+NE 338135 (crédito N° 277775), Hospital Naval (901541021), $215.700, HUS0000551353, acta 920.
+Del XML, el robot saca «NCDGH338135», y el CUV es válido y no trae errores. La carpeta está ahora
+en `D:\USUARIO CARTERA\Documents\_AGRUPADO\10_FACTURACION_SOPORTES\ARMADA NOTAS 24-11-2026\NOTAS\NCDGH338135`.
+
+Yesid fusionó el PR #1395 el 03-12 (8:13 a. m.).
+
+**El piloto en el PC (03-12, 8:20 a 8:21).** Con el robot arreglado, `--portal armada --solo
+338135 --con-cabeza`:
+
+- entró al portal («Login OK», usuario 900006037);
+- buscó la HUS551353 en «Facturas Conciliadas», recargó y volvió a filtrar para confirmar:
+  no aparece;
+- terminó en `YA_PROCESADA`, sin tocar nada. El reporte quedó en
+  `...\ARMADA NOTAS 24-11-2026\rep_nc_338135_03-12.csv`.
+
+La factura ya no está pendiente en el portal: la nota 277775 se envió el 26-11, como dijo
+Yesid. Cómo se terminó después del rechazo de las 11:40 no quedó en ninguna parte del PC; la
+carpeta se tocó a las 11:44. El frente queda cerrado.
+
 #### PENDIENTE
 
-- Ver en el portal de la Armada si la HUS0000551353 sigue en «Facturas Conciliadas». Si ya no
-  está, se envió (y queda saber cómo, porque el último rastro del robot es el rechazo); si
-  sigue, quedó a medias y se termina con el robot arreglado.
-- Para correr el robot con esta nota, rearmar la carpeta NCDGH338135, que ya no está donde
-  quedó el 26-11.
-- Si en la ventanita quedaron «Activo» los soportes del 26-11 con el número solo
-  (`NC_338135_HUS551353.pdf` y los otros dos), ver si el portal los deja ahí o hay que
-  quitarlos.
+- La próxima nota de la Armada es la primera prueba de verdad del número completo
+  (mandamiento 12): el robot escribe NCDGH… y sube los soportes con ese número.
+- Si se quiere la prueba del envío de la 277775 (DS-19), sacarla del portal: la factura ya
+  no está en «Facturas Conciliadas».
 
 #### LO QUE SIGUE
 
-- Con lo que muestre el portal, el piloto de la 338135 con el robot arreglado, o cerrarla.
+- Las próximas notas de la Armada, con `--portal armada` y una lista (`--lista`) cuando sean
+  varias, con piloto de una primero (G-31).
 
 #### CHANGELOG
 

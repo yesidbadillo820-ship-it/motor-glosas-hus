@@ -560,3 +560,94 @@ def test_si_una_base_no_se_puede_releer_las_demas_igual_salen(fb, tmp_path, monk
 
     assert _leer(tmp_path / "salida.xlsx")[1:] == [["HUS365100", "890201", 1000, 5000]]
     assert "no salieron porque su base no se pudo abrir" in capsys.readouterr().out
+
+
+# ── Desde el motor: --proceso (03-12-2026, CO-32, Parte 3) ──────────────────
+
+
+def test_con_proceso_baja_la_lista_del_motor_y_le_sube_la_base(fb, tmp_path, monkeypatch):
+    """El paquete de COOSALUD pide la base con «Buscar la base en el PC»: el robot baja
+    la lista de facturas del motor, busca la base como siempre y se la sube al motor."""
+    import http.server
+    import threading
+
+    recibido: dict = {}
+
+    class Motor(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):  # silencio
+            pass
+
+        def do_GET(self):
+            recibido["llave_get"] = self.headers.get("X-Agente-Token")
+            recibido["ua"] = self.headers.get("User-Agent", "")
+            assert self.path == "/entrada-unica/agente/procesos/5/facturas"
+            cuerpo = b"HUS0000560001\r\nHUS0000560002\r\n"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def do_POST(self):
+            recibido["ruta_post"] = self.path
+            recibido["llave_post"] = self.headers.get("X-Agente-Token")
+            n = int(self.headers.get("Content-Length", "0"))
+            recibido["cuerpo"] = self.rfile.read(n)
+            recibido["tipo"] = self.headers.get("Content-Type", "")
+            self.send_response(202)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+    servidor = http.server.HTTPServer(("127.0.0.1", 0), Motor)
+    hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+    hilo.start()
+    try:
+        _base(
+            tmp_path / "PC" / "Downloads" / "DGReport.xlsx",
+            [
+                ["HUS0000560001", "S1", 1000, 5000],
+                ["HUS0000560002", "S3", 2000, 5000],
+                ["HUS0000999999", "X9", 10, 10],
+            ],
+        )
+        monkeypatch.setenv("MOTOR_URL", f"http://127.0.0.1:{servidor.server_port}")
+        monkeypatch.setenv("AGENTE_LOTES_TOKEN", "llave")
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LOCAL"))
+        codigo = fb.main(
+            [
+                "--buscar",
+                "--proceso",
+                "5",
+                "--raiz",
+                str(tmp_path / "PC"),
+                "--catalogo",
+                str(tmp_path / "memoria.json"),
+            ]
+        )
+    finally:
+        servidor.shutdown()
+    assert codigo == 0
+    assert recibido["llave_get"] == "llave" and recibido["llave_post"] == "llave"
+    # Se presenta como navegador: Cloudflare corta a «Python-urllib».
+    assert recibido["ua"].startswith("Mozilla/5.0")
+    assert recibido["ruta_post"] == "/entrada-unica/agente/procesos/5/base-dgh"
+    assert recibido["tipo"].startswith("multipart/form-data; boundary=")
+    # Lo que subió es la base recortada a las dos facturas del paquete.
+    local = tmp_path / "LOCAL" / "MotorGlosas" / "paquetes" / "proceso 5"
+    base = local / "BASE DGH DEL PROCESO 5.xlsx"
+    assert base.read_bytes() in recibido["cuerpo"]
+    assert [f[0] for f in _leer(base)[1:]] == ["HUS0000560001", "HUS0000560002"]
+
+
+def test_proceso_va_solo_con_buscar(fb, tmp_path, capsys):
+    assert fb.main(["--proceso", "5"]) == 2
+    assert fb.main(["--buscar", "--proceso", "5", "--facturas", "HUS1"]) == 2
+    assert "--proceso va solo con --buscar" in capsys.readouterr().err
+
+
+def test_sin_el_agente_no_hay_motor_y_lo_dice(fb, monkeypatch, capsys):
+    monkeypatch.delenv("MOTOR_URL", raising=False)
+    monkeypatch.delenv("MOTOR_GLOSAS_URL", raising=False)
+    monkeypatch.delenv("AGENTE_LOTES_TOKEN", raising=False)
+    assert fb.main(["--buscar", "--proceso", "5"]) == 2
+    assert "Desde la consola, use --lista" in capsys.readouterr().err

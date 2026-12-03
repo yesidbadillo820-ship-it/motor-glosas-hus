@@ -1200,6 +1200,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
   cambiarle el color. No adelanta los temas: siguen en la semana 4 (PU-08) y F3 va
   primero. La regla de aceptación, medible punto por punto, está en PU-31. *(02-12-2026 ·
   Yesid)*
+- **G-68 · Aprobado de antemano: el PR solo cuando todo esté listo.** Yesid, 03-12-2026,
+  mientras se construía la Parte 1 de COOSALUD (CO-32): «de aca en adelante te apruebo
+  todo solo saqueme el pr cuando ya tengas todo listo». → *Sin preguntar:* lo que Claude
+  proponga para construir sigue sin esperar su visto bueno (se anota «lo propuso Claude»
+  y se le cuenta al entregar), y el PR sale una sola vez, con todo terminado y probado: la
+  batería en VERDE y la prueba que falla con el código de antes. *Lo que no cambia:* lo
+  clínico, lo legal y la plata que compromete al hospital se le entregan para que él
+  decida (mandamiento 9), y los robots de portal y de DGH corren solo con su piloto y su
+  orden (G-31). *(03-12-2026 · chat)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1615,6 +1624,42 @@ decida (mandamiento 9 de `CLAUDE.md`).
         al de Documentos.
 
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
+
+### 2.6 COOSALUD en el motor (desde el 03-12-2026)
+
+- **CO-32 · Todo COOSALUD en el motor, en seis partes y sin nada aparte.** Yesid,
+  03-12-2026, sobre la propuesta de P-302 (`docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  «lo aprueba y que todo esto no sea aparte que se integre bien con lo que ya tenemos
+  hoy en el motor». → *Sin preguntar:*
+  - las seis partes, en su orden: el paquete nuevo; contestar en VCO; los OBJECIONES
+    para DGH; el MASIVO y el correo para el Ing.; el GI y la carpeta; lo suelto;
+  - cada parte se cuelga de lo que el motor ya tiene: «Subir Excel» y su historial de
+    procesos, el libro de Cartera que se sube ahí, la bandeja, Lotes, Robots, el MASIVO
+    del Ing. y la carpeta del GI. No se abre una pantalla aparte para COOSALUD.
+  - *P-300, con la misma frase («que todo esto no sea aparte»).* *Lo entendió Claude
+    como la primera opción:* las glosas de COOSALUD de la bandeja llevan el mismo código
+    y el mismo texto que fueron a VCO. Va con la Parte 4, que es donde el MASIVO del Ing.
+    las lee de la bandeja.
+  - *Lo propuso Claude para la Parte 1:* el ZIP de VCO entra por «Subir Excel», como un
+    proceso más; la radicación del hospital (CO-04) sale del libro de Cartera que ya está
+    en el motor, o del que se suba con el ZIP; la factura que no esté en ningún libro va
+    sin respuesta y en la lista de «falta la radicación» (nunca con la radicación de VCO).
+  - *Cómo quedaron las otras partes (03-12-2026, lo propuso Claude; él no lo ha visto):*
+    - P-300 quedó a medias: el MASIVO cuenta cuántos de sus conceptos están en la
+      bandeja y cómo van, pero no escribe en ellos. La bandeja guarda un escrito por
+      glosa, y en COOSALUD la respuesta cambia según el tipo de cada concepto. Sigue
+      pendiente (P-300).
+    - El Excel del GI lleva solo las facturas con la radicación de Cartera, porque las
+      demás no se contestaron en VCO. La copia de la carpeta a Z: sigue a mano (P-12).
+    - CO-02: «Guardar en el PC» le pide al robot del PC que deje todo el paquete en
+      `Documents\COOSALUD <fecha del cargue>`. El motor no tiene «Ajustes» para
+      carpetas: la carpeta se cambia en la ficha «Paquete COOSALUD a Documentos» del
+      Centro de robots.
+    - Lo suelto quedó en cuatro fichas del Centro de robots: régimen, «¿Se subió, y en
+      qué GI?» e índice de soportes (agregar meses y revisar). Desde la ficha, el índice
+      siempre conserva lo que ya tenía.
+
+  *(03-12-2026 · chat; `bitacora/2026-12-03_0847_coosalud-en-el-motor-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10461,6 +10506,37 @@ aquí y pasa a su frente.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.
+- **P-302 · COOSALUD en el motor: las seis partes.** Yesid, 03-12-2026: «quiero que
+  todo eso que hacemos por fuera el motor lo haga directamente». *Lo propuso Claude*,
+  en una página como pide PRI-08 (copia en `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  1. el paquete nuevo: ZIP y hoja de Cartera → consolidados, plazos, planilla de VCO,
+     CALIDAD, listas, piloto y SOPORTES;
+  2. contestar en VCO desde el paquete, por la cola de Lotes;
+  3. OBJECIONES para DGH, con la base buscada por el agente del PC;
+  4. el MASIVO y el correo para el Ing.;
+  5. el GI y la carpeta;
+  6. lo suelto, como fichas de Robots.
+
+  Va por fuera del orden del plan único (PU-01, PU-05). *Mientras tanto:* no se
+  construye nada (PRI-08: «No empieces a construir sobre suposiciones»).
+  *(03-12-2026 · `bitacora/2026-12-03_0847_coosalud-en-el-motor-…` · decide Yesid)*
+  → *Respondida el mismo 03-12: «lo aprueba y que todo esto no sea aparte que se
+  integre bien con lo que ya tenemos hoy en el motor» (CO-32).*
+  - *03-12-2026:* se anotó primero como P-299, el mismo número de «Dos entidades salen
+    partidas en dos nombres en los informes», que otro chat anotó antes (el 02-12). Se
+    renumeró a P-302 sin cambiarle el texto. El commit 2f011c9f todavía la nombra P-299.
+- **P-300 · Las glosas de COOSALUD de la bandeja cuando se contesta el paquete.** Unas
+  500 de las 707 glosas que listó `recomponer_texto_de_conceptos.py` el 03-12 son de
+  COOSALUD: están en la bandeja, traídas de DGH, y se contestan en VCO con la planilla
+  del paquete. *Lo propuso Claude:* que el motor las marque respondidas con el mismo
+  código y el mismo texto que fueron a VCO. La otra opción es dejarlas aparte, como hoy.
+  Sin comprobar: cómo cuentan hoy en Vencimientos y en la línea base. *(03-12-2026 ·
+  ídem · decide Yesid)*
+  → *Respondida el mismo 03-12 con «que todo esto no sea aparte» (CO-32). Claude la
+  entendió como la primera opción; va con la Parte 4.*
+  - *Estado (03-12-2026):* a medias. El MASIVO dice cuántos de sus conceptos están en la
+    bandeja y cómo van, pero no escribe la respuesta en ellos. Falta diseñar cómo guarda
+    la bandeja una respuesta distinta para cada concepto de la misma glosa.
 
 ### OBJECIONES para DGH
 

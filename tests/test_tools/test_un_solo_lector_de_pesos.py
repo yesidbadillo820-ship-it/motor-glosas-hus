@@ -112,7 +112,6 @@ _PERMITIDAS: dict[str, str] = {
     ),
     "tools/verificar_catalogos_soat.py::_pesos": ("formatea para mostrar en pantalla; no lee"),
     # ── main(): arman la salida, el valor ya viene leído ─────────────────
-    "tools/consolidar_coosalud.py::main": "arma la salida; el valor ya viene leído",
     "tools/responder_glosas_coosalud.py::main": "arma la salida; el valor ya viene leído",
     "tools/responder_glosas_fomag.py::main": "arma la salida; el valor ya viene leído",
 }

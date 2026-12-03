@@ -191,7 +191,11 @@ ENTIDADES: tuple[Entidad, ...] = (
         modulo="organizar_objeciones_vco",
         senas=("NUMERO FACTURA", "VALOR GLOSA", "CODIGO GLOSA ESPECIFICA", "DESCRIPCION SERVICIO"),
         columnas=10,
-        ayuda="Consolidado del acta del portal VCO (COOSALUD, FIDUPREVISORA, SAVIA…).",
+        ayuda=(
+            "Consolidado del acta del portal VCO (COOSALUD, FIDUPREVISORA, SAVIA…). El paquete "
+            "de COOSALUD que se baja del portal (el ZIP) se sube en «Subir Excel»: allí salen sus "
+            "OBJECIONES, con la base de DGH (CO-32)."
+        ),
     ),
     Entidad(
         id="emssanar",

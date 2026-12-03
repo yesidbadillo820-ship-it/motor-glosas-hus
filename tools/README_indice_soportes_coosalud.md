@@ -5,6 +5,12 @@ soporte, pero necesita que alguien le diga **en qué carpeta del share está
 cada factura**. Eso es el índice. Esta herramienta lo arma y —más importante—
 lo **revisa antes** de correr el portal.
 
+> **Sin consola, desde el 03-12-2026 (CO-32):** en el Centro de robots del motor están
+> las fichas «Índice de soportes COOSALUD: agregar meses» y «… revisar antes del
+> portal». Desde la ficha, el índice siempre conserva lo que ya tenía (`--actualizar`);
+> lo que encuentra la revisión sale en «Ver registros». Rehacer el índice desde cero
+> sigue siendo cosa de la consola.
+
 ## Por qué importa
 
 Cuando el índice está viejo, el bot no halla el soporte, deja la factura en

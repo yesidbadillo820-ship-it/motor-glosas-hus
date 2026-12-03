@@ -97,17 +97,27 @@ pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no cor
 - Antes de fusionar: el semáforo completo (`bash scripts/verificar.sh`) en VERDE, con
   34.793 pruebas, y los 8 chequeos de GitHub en verde.
 
+**La lectura en el PC (03-12).** Yesid actualizó el motor y corrió
+`recomponer_texto_de_conceptos.py` solo para leer:
+- la **GL-9455** de SALUD TOTAL (HUS0000566818) ya no queda vacía: sus 1.328 conceptos
+  van en 7 bloques y el texto queda entero, en 25.408 letras;
+- se rehacen **707 de 707** glosas, y **365** siguen cortadas después;
+- unas 500 de las 707 son de COOSALUD (contadas a mano en la lista). Eso abrió el frente
+  `bitacora/2026-12-03_0847_coosalud-en-el-motor-…` (P-300).
+
+**El piloto en el PC (03-12).** Yesid corrió el paso 3, `--glosa 9455 --aplicar`, y pegó la
+salida: «Se rehacen 1 de 1 … Listo: 1 glosa(s) con el texto nuevo.» Salió bien.
+
 #### PENDIENTE
 
-- Actualizar el motor del PC: el arreglo ya está fusionado (#1350). En PowerShell, desde
-  `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin bots corriendo:
-  1. `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`;
-  2. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, otra vez solo
-     lectura, para ver cómo quedan la GL-9455 y las demás;
-  3. el piloto con `--glosa 9455 --aplicar`, y mirar su texto en el motor;
-  4. `--aplicar` con las demás.
+- Los pasos 1, 2 y 3 (el piloto de la GL-9455) ya se hicieron el 03-12 (arriba). Falta,
+  en PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin
+  bots corriendo, el paso 4: `--aplicar` con las demás. Solo cambia el texto importado:
+  no toca el escrito, el código ni el veredicto, y no llama a la IA.
 - Volver a analizar las que se rehagan, empezando por las de Mundial. Cada una es una
-  llamada a la IA.
+  llamada a la IA. **Las de COOSALUD (unas 500) no:** se contestan en VCO con la planilla
+  del paquete, y analizarlas otra vez sería gastar IA para nada (P-300). Quedan unas 200;
+  con «IA de pago», la guía cuenta entre US$ 0,30 y US$ 1 por glosa.
 
 #### LO QUE SIGUE
 
