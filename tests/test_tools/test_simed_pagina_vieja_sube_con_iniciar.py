@@ -19,6 +19,16 @@ de un solo campo:
   («NC_NCDGH338135_HUS551353.pdf»);
 - y confirmaba sin pulsar «Iniciar subida».
 
+Ya con ese arreglo, a las 11:40 del mismo día, el portal abrió su «RESULTADO DE
+ERRORES» al confirmar los soportes (pantallazo
+`114053_soporte_rechazado_al_confirmar_338135.png`, que Yesid mandó el 02-12):
+
+    El Numero de la NC no corresponde con el reportado ante el Ministerio - HUS551353
+
+El robot escribía el número solo (338135). Esta página también lo compara con el
+Ministerio, como la tabla (09-11) y la respuesta de glosa (14-10): va el completo,
+NCDGH338135, y los soportes con ese mismo número.
+
 Aquí no hay navegador: la página y la ventanita se imitan. La ventanita es como
 la de verdad: lo agregado se queda en cola hasta «Iniciar subida».
 """
@@ -178,7 +188,9 @@ def armada(monkeypatch, tmp_path):
 def test_pulsa_iniciar_subida_y_confirma_con_los_tres_activo(armada):
     pagina, ventanita, info, eventos = armada
     assert bot.ingresar_nota_y_subir(pagina, info, "conciliadas") == "soportes_subidos"
-    assert pagina.campo.valor == "338135"  # el número solo, como siempre en esta página
+    # El completo: con «338135» el portal dijo «El Numero de la NC no corresponde con el
+    # reportado ante el Ministerio - HUS551353» (26-11-2026, 11:40).
+    assert pagina.campo.valor == "NCDGH338135"
     assert eventos == [
         "Soportes NC",
         "iniciar subida",
@@ -202,7 +214,11 @@ def test_los_soportes_van_con_el_numero_del_campo_sin_tocar_los_originales(armad
     pagina, ventanita, info, _ = armada
     bot.ingresar_nota_y_subir(pagina, info, "conciliadas")
     assert ventanita.agregados == [
-        ["NC_338135_HUS551353.pdf", "XML_338135_HUS551353.xml", "CUV_338135_HUS551353.json"]
+        [
+            "NC_NCDGH338135_HUS551353.pdf",
+            "XML_NCDGH338135_HUS551353.xml",
+            "CUV_NCDGH338135_HUS551353.json",
+        ]
     ]
     assert sorted(p.name for p in info["carpeta"].iterdir()) == [
         "CUV_NCDGH338135_HUS551353.json",
@@ -230,9 +246,9 @@ def test_al_volver_a_correr_no_sube_otra_vez_lo_que_ya_esta_activo(armada):
     ventanita.filas = [
         _activo(n)
         for n in (
-            "NC_338135_HUS551353.pdf",
-            "XML_338135_HUS551353.xml",
-            "CUV_338135_HUS551353.json",
+            "NC_NCDGH338135_HUS551353.pdf",
+            "XML_NCDGH338135_HUS551353.xml",
+            "CUV_NCDGH338135_HUS551353.json",
         )
     ]
     bot.ingresar_nota_y_subir(pagina, info, "conciliadas")
