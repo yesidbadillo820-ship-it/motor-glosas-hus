@@ -596,12 +596,18 @@ class PortalDeMentiras:
         formulario: bool = False,
         cerrar_sesion_tras: int | None = None,
         por_pagina: int = 10,
+        cerrar_sesion_al_filtrar: int | None = None,
+        aviso_raro_en: str = "",
     ) -> None:
         self.lotes = lotes
         self.limite_dias = limite_dias
         self.formulario = formulario
         self.cerrar_sesion_tras = cerrar_sesion_tras
         self.por_pagina = por_pagina
+        # Con el formulario (la página se recarga): al filtrar por N.a vez, la sesión se cae.
+        self.cerrar_sesion_al_filtrar = cerrar_sesion_al_filtrar
+        # Con el formulario: al filtrar ese mes (AAAA-MM), el portal saca un aviso raro.
+        self.aviso_raro_en = aviso_raro_en
         self.sesiones: set[str] = set()
         self.descargas: list[str] = []
         self.filtrados: list[str] = []
@@ -669,6 +675,12 @@ class PortalDeMentiras:
         if ruta == "/cuentas/Home/Index":
             self._enviar(h, TABLERO)
         elif ruta == "/cuentas/Radicacion/Index":
+            if "desde" in query and self.cerrar_sesion_al_filtrar:
+                if len(self.filtrados) + 1 == self.cerrar_sesion_al_filtrar:
+                    self.filtrados.append("sesión cerrada")
+                    self.sesiones.clear()
+                    self._a(h, "/cuentas/")
+                    return
             self._enviar(h, self.mis_radicaciones(query))
         elif ruta.startswith("/cuentas//Radicacion/ResumenRadicadoMasivo/"):
             guid = ruta.rsplit("/", 1)[-1]
@@ -717,8 +729,12 @@ class PortalDeMentiras:
         hasta = query.get("hasta", [f"{HOY:%d/%m/%Y}"])[0]
         if self.formulario and "desde" in query:
             self.filtrados.append(f"{desde}|{hasta}")
+        aviso = ""
+        if self.formulario and self.aviso_raro_en and desde.startswith(self.aviso_raro_en):
+            aviso = '<div class="alert alert-danger">Error consultando la información, intente de nuevo</div>'
         pagina = (
-            MIS_RADICACIONES.replace("__DATOS__", json.dumps(datos))
+            MIS_RADICACIONES.replace("__AVISO__", aviso)
+            .replace("__DATOS__", json.dumps(datos))
             .replace("__DESDE__", desde)
             .replace("__HASTA__", hasta)
             .replace("__LIMITE__", json.dumps(self.limite_dias))
@@ -775,7 +791,7 @@ MIS_RADICACIONES = """<!doctype html><html><body>
   <button type="submit" id="filtrar">Filtrar</button>
 </form>
 <button>Exportar a Excel</button>
-<div id="avisos"></div>
+<div id="avisos">__AVISO__</div>
 <label>Buscar: <input type="search"></label>
 <table id="t"><thead><tr><th>Número de Lote</th><th>Fecha Radicación</th><th>Cantidad de Facturas</th><th>Total Facturado</th><th></th></tr></thead>
 <tbody></tbody></table>
@@ -1007,3 +1023,22 @@ def test_si_el_portal_cierra_la_sesion_espera_que_vuelvan_a_entrar(portal, corre
     falso = portal(cerrar_sesion_tras=4)
     assert correr(falso, "--todos", "--sin-atajo") == 1
     assert len(set(falso.descargas)) == 11 and falso.entradas == 2
+
+
+def test_si_la_sesion_se_cae_mientras_filtra_vuelve_a_filtrar_ese_mes(portal, correr):
+    falso = portal(formulario=True, cerrar_sesion_al_filtrar=3)
+    assert correr(falso, "--todos", "--sin-atajo") == 1
+    assert len(set(falso.descargas)) == 11 and falso.entradas == 2
+    # El tercer filtro se cayó y se repitió: ningún mes quedó sin revisar.
+    assert "sesión cerrada" in falso.filtrados
+    assert len(falso.filtrados) == len(bot.meses(date(2025, 9, 1), HOY)) + 1
+
+
+def test_el_mes_con_un_aviso_raro_se_vuelve_a_revisar(portal, correr):
+    falso = portal(formulario=True, aviso_raro_en="2025-10")
+    assert correr(falso, "--todos", "--max-lotes", "1") == 0
+    antes = len(falso.filtrados)
+    assert correr(falso, "--todos", "--max-lotes", "1") == 0
+    # La segunda vez: el mes en curso y octubre de 2025, que dejó la duda.
+    segunda = falso.filtrados[antes:]
+    assert len(segunda) == 2 and any(f.startswith("2025-10") for f in segunda)

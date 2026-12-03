@@ -84,7 +84,7 @@ import consolidar_certificados_nueva_eps as cons
 import responder_glosas_nueva_eps as nep
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError
 
-VERSION = "03-12-2026-A"
+VERSION = "03-12-2026-B"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -132,6 +132,10 @@ HAY_LECTOR_DE_PDF = importlib.util.find_spec("pdfplumber") is not None
 
 class Parar(Exception):
     """Se detiene la corrida. Lo ya bajado queda; el mismo comando sigue después."""
+
+
+class SesionCerrada(Exception):
+    """El portal volvió a la página de entrada en medio de un paso."""
 
 
 def url_portal(ruta: str) -> str:
@@ -678,16 +682,21 @@ def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
         ESPERA_TABLA_S,
         f"esperando los lotes de {inicio:%d-%m-%Y} a {fin:%d-%m-%Y}",
     )
+    if pide_clave(page):
+        raise SesionCerrada()
     nep._esperar(page, lambda: _tabla_lista(page), ESPERA_TABLA_S, "esperando la tabla")
     nep._esperar_quieta(page)
     aviso = " | ".join(avisos_nuevos(page))
     filas, info = leer_lotes(page)
+    if pide_clave(page):
+        raise SesionCerrada()
     return Filtrado(inicio, fin, filas, info, aviso)
 
 
-def listar_periodo(page: Any, inicio: date, fin: date) -> list[dict]:
+def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list[dict]:
     """Los lotes del periodo. Si el portal no deja un periodo tan largo, o la tabla llega
-    al tope (puede que no los muestre todos), lo parte en dos."""
+    al tope (puede que no los muestre todos), lo parte en dos. Lo que deje dudas (un
+    aviso que no se esperaba, o una tabla que no cuadra) se anota en `dudas`."""
     filtrado = filtrar(page, inicio, fin)
     largo = (fin - inicio).days + 1
     if largo > DIAS_MINIMOS and (filtrado.portal_no_deja or len(filtrado.filas) >= TOPE_SOSPECHOSO):
@@ -699,12 +708,15 @@ def listar_periodo(page: Any, inicio: date, fin: date) -> list[dict]:
         logger.info(f"   Del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} {razon}: lo parto en dos.")
         filas: list[dict] = []
         for a, b in partir(inicio, fin):
-            filas.extend(listar_periodo(page, a, b))
+            filas.extend(listar_periodo(page, a, b, dudas))
         return filas
-    if filtrado.aviso:
-        logger.info(f"   El portal dijo: «{filtrado.aviso}»")
     if filtrado.portal_no_deja:
         raise ErrorPortal(f"El portal no deja filtrar el {inicio:%d-%m-%Y}: «{filtrado.aviso}»")
+    if filtrado.aviso:
+        logger.warning(f"   El portal dijo: «{filtrado.aviso}»")
+        dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} el portal dijo «{filtrado.aviso}»")
+    if filtrado.info.get("no_cuadra"):
+        dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} la tabla no cuadró")
     return filtrado.filas
 
 
@@ -734,10 +746,24 @@ def listar(
     for inicio, fin in periodos:
         if not relistar and not avance.falta_listar(inicio, fin):
             continue
-        if pide_clave(page):
-            volver_a_entrar(page)
-            ir_a_mis_radicaciones(page)
-        filas = [completar_href(f) for f in listar_periodo(page, inicio, fin)]
+        dudas: list[str] = []
+        for intento in (1, 2):
+            if pide_clave(page):
+                volver_a_entrar(page)
+                ir_a_mis_radicaciones(page)
+            try:
+                filas = [completar_href(f) for f in listar_periodo(page, inicio, fin, dudas)]
+                break
+            except SesionCerrada:
+                if intento == 2:
+                    raise Parar(
+                        "El portal cerró la sesión dos veces seguidas mientras filtraba "
+                        f"{inicio:%m-%Y}. Lo ya bajado quedó guardado: corra el mismo comando."
+                    ) from None
+                logger.warning(f"   Se cerró la sesión mientras filtraba {inicio:%m-%Y}.")
+                volver_a_entrar(page)
+                ir_a_mis_radicaciones(page)
+                dudas.clear()
         sin_resumen = [f["lote"] for f in filas if not f.get("href")]
         if sin_resumen:
             logger.warning(
@@ -745,7 +771,13 @@ def listar(
                 + ", ".join(sin_resumen[:10])
             )
         avance.anotar_listado(filas)
-        avance.mes_listado(inicio, fin, len(filas))
+        if dudas:
+            # No se da por revisado: la próxima corrida lo vuelve a filtrar.
+            logger.warning(
+                f"   {inicio:%m-%Y} se volverá a revisar en la próxima corrida: " + "; ".join(dudas)
+            )
+        else:
+            avance.mes_listado(inicio, fin, len(filas))
         avance.guardar()
         encontrados.extend(filas)
         logger.info(f"   {inicio:%m-%Y}: {_miles(len(filas))} lote(s).")

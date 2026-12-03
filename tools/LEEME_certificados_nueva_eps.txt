@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-A. Guía armada el 03-12-2026.
+Versión del robot: 03-12-2026-B. Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES

@@ -28,6 +28,8 @@ pantallazo.
   - si se corta, el mismo comando sigue donde iba. Si el portal cierra la sesión, espera a
     que vuelvan a entrar. Si el portal no contesta (mantenimiento de 12:00 a 12:30 y de
     5:00 a 5:30), hace pausas de 10 minutos;
+  - un mes en que se cayó la sesión, o en que el portal dijo algo que no se esperaba, no
+    queda como revisado: se vuelve a filtrar (versión B, la del segundo ZIP);
   - las tres cuentas pueden correr al mismo tiempo, cada una en su ventana.
 
   Todo queda en `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`.
@@ -68,11 +70,12 @@ portal de verdad no se ha corrido todavía.
   hasta la sección SOPORTES y guarda cada lectura en `_robot\lecturas\` para no releer.
 - `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` (CRLF) y
   `tools/LEEME_certificados_nueva_eps.txt`: nuevos.
-- `tests/test_tools/test_certificados_nueva_eps.py`: 57 pruebas.
+- `tests/test_tools/test_certificados_nueva_eps.py`: 59 pruebas.
   - el certificado real del lote 657906, sin el nombre de quien radicó;
   - certificados armados con reportlab;
-  - seis corridas del robot completo con un Chromium de verdad contra un portal de
+  - ocho corridas del robot completo con un Chromium de verdad contra un portal de
     mentiras en 127.0.0.1: todos los lotes y el consolidado, seguir donde iba, el piloto,
-    el mes que el portal no deja, el tope de la tabla y la sesión que se cierra. Estas seis
-    se saltan si no está instalado playwright.
+    el mes que el portal no deja, el tope de la tabla, la sesión que se cierra al bajar y
+    al filtrar, y el mes con un aviso raro. Estas ocho se saltan si no está instalado
+    playwright.
 - `docs/DECISIONES_DEL_AUDITOR.md`: sección 5.19, NE-08 y NE-09.
