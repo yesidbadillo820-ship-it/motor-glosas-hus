@@ -10276,10 +10276,21 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
     vacíos vienen sin facturas en el portal. Esa pestaña se titula «Facturas radicadas» y
     solo lista lo radicado: el «Resumen» no dice qué facturas traían. En las tres cuentas
     el lote de comparación trajo las mismas facturas de su certificado (10, 10 y 15).
-  - *Falta mirar:* lo que baja «Acciones → Descargar registro de información
-    transaccional», que nunca se ha abierto.
+  - *Lo que baja «Acciones» (03-12-2026, lo subió Yesid, del lote 657906, que es
+    normal):* el «registro de información transaccional» trae por factura el radicado, la
+    factura, el valor y las fechas; la «liquidación», lo aprobado y lo glosado. Las 18
+    facturas del registro son las mismas 18 del certificado. *Falta mirar* qué baja en un
+    lote vacío.
+  - *Lo propuso Claude (03-12-2026), no es decisión de Yesid:* como el portal no dice qué
+    facturas traían, el consolidado cruza cada lote vacío con los lotes que sí quedaron
+    radicados, por la cantidad de facturas y el total que Mis Radicaciones dice de él
+    (hojas CRUCE DE LOTES VACÍOS y FACTURAS DEL CRUCE). El caso que lo mostró: el vacío
+    23866 (24 facturas, $ 6.840.642) y el 23852, radicado ese día con las mismas dos
+    cifras. Es una coincidencia de dos números, no algo que diga el portal; el Excel lo
+    dice así. *Sin comprobar:* cuántos de los 204 coinciden.
 
-  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`)*
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`
+  y `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11310,9 +11321,13 @@ aquí y pasa a su frente.
   aparecen radicadas en ningún certificado ($ 24.123.605,00). Las cuentas están en
   `bitacora/2026-12-03_1333_nueva-eps-el-consolidado-nuevo-con-todos-los-certificados.md`.
   Qué facturas tenían los lotes vacíos sí se averigua: lo dijo Yesid el 03-12-2026
-  (NE-10). Falta que diga:
-  - qué se hace con esos lotes y con esas facturas, cuando el robot diga cuáles eran;
-  - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas.
+  (NE-10). El portal no lo dice (los 204 vienen sin facturas en su «Resumen»); el
+  consolidado los cruza con los lotes radicados por cantidad y total. Falta que diga:
+  - qué se hace con los lotes vacíos que no coincidan con ningún lote radicado, y con
+    los que coincidan con varios;
+  - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas;
+  - si quiere que el robot baje la «liquidación» de todos los lotes (lo aprobado y lo
+    glosado por factura): son 7.671 descargas más, horas de robot por cuenta.
 
   *Mientras tanto:* el consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas
   en NOTAS DE AJUSTE (NE-09). Al portal solo se le mira el «Resumen» de los lotes vacíos.
