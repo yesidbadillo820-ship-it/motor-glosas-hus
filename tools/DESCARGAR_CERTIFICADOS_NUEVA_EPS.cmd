@@ -18,8 +18,8 @@ REM      factura y valor radicado).
 REM  El robot NO GUARDA NADA en el portal: solo consulta y descarga.
 REM
 REM  Tienen que estar en la misma carpeta que este archivo:
-REM    descargar_certificados_nueva_eps.py, consolidar_certificados_nueva_eps.py
-REM    y responder_glosas_nueva_eps.py.
+REM    descargar_certificados_nueva_eps.py, consolidar_certificados_nueva_eps.py,
+REM    responder_glosas_nueva_eps.py y _dinero.py.
 REM  El paso a paso esta en LEEME_certificados_nueva_eps.txt.
 REM ====================================================================
 chcp 65001 >nul 2>&1
@@ -39,6 +39,7 @@ echo.
 if not exist "%ROBOT%" goto sinrobot
 if not exist "%~dp0consolidar_certificados_nueva_eps.py" goto sinrobot
 if not exist "%~dp0responder_glosas_nueva_eps.py" goto sinrobot
+if not exist "%~dp0_dinero.py" goto sinrobot
 
 REM --- 1) Buscar Python (validando que de verdad corra) ---------------
 set "PYEXE="
@@ -148,7 +149,8 @@ goto :eof
 :sinrobot
 echo [ERROR] Faltan archivos del robot al lado de este archivo. Tienen que
 echo         estar juntos: descargar_certificados_nueva_eps.py,
-echo         consolidar_certificados_nueva_eps.py y responder_glosas_nueva_eps.py.
+echo         consolidar_certificados_nueva_eps.py, responder_glosas_nueva_eps.py
+echo         y _dinero.py.
 goto finerror
 
 :sinnavegador

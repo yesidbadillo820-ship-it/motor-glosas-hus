@@ -553,6 +553,7 @@ def test_el_lanzador_va_en_crlf_y_sin_administrador():
         "descargar_certificados_nueva_eps.py",
         "consolidar_certificados_nueva_eps.py",
         "responder_glosas_nueva_eps.py",
+        "_dinero.py",
     ):
         assert archivo in texto
     assert "pdfplumber" in texto and "-m playwright install chromium" in texto

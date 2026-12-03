@@ -858,6 +858,17 @@ def comprobar_y_leer(ruta: Path, lote: str, base: Path) -> dict:
     return datos
 
 
+def apartar_el_de_otro_lote(ruta: Path, salida: Path, lote: str, otro: str) -> Path:
+    """El PDF que el portal entregó para un lote pero es de otro: va a _robot\\revisar,
+    para que la carpeta del lote no tenga un certificado ajeno."""
+    revisar = salida / cons.CARPETA_ROBOT / "revisar"
+    revisar.mkdir(parents=True, exist_ok=True)
+    destino = revisar / f"lote_{lote}_trajo_{otro}.pdf"
+    destino.unlink(missing_ok=True)
+    ruta.rename(destino)
+    return destino
+
+
 def _guardar_bytes(datos: bytes, carpeta: Path, nombre: str) -> Path:
     carpeta.mkdir(parents=True, exist_ok=True)
     destino = carpeta / nombre
@@ -1305,9 +1316,7 @@ def descargar(
             ruta: Path = resultado["ruta"]
             lectura = comprobar_y_leer(ruta, lote, salida)
             if lectura.get("otro_lote"):
-                revisar = salida / cons.CARPETA_ROBOT / "revisar"
-                revisar.mkdir(parents=True, exist_ok=True)
-                ruta.replace(revisar / f"lote_{lote}_trajo_{lectura['otro_lote']}.pdf")
+                apartar_el_de_otro_lote(ruta, salida, lote, lectura["otro_lote"])
                 avance.marcar(
                     lote,
                     ERROR,

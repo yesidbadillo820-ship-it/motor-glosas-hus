@@ -65,10 +65,16 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
-VERSION = "03-12-2026-A"
+_AQUI = Path(__file__).resolve().parent
+if str(_AQUI) not in sys.path:
+    sys.path.insert(0, str(_AQUI))
+
+from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
+
+VERSION = "03-12-2026-B"
 
 NOMBRE_CARPETA = "NUEVA EPS CERTIFICADOS DE RADICACION"
 RAIZ_CARTERA = Path(r"D:\USUARIO CARTERA\Documents")
@@ -114,31 +120,13 @@ RE_NOMBRE_ARCHIVO = re.compile(r"Certificado_Radicacion_(\d+)", re.I)
 def a_pesos(texto: str | None) -> Decimal | None:
     """«$254,500.00» (Estados Unidos) o «$ 254.500,00» (Colombia) → 254500.00.
 
-    El separador decimal es el último de los dos que aparezca; si solo hay uno y lo
-    siguen exactamente tres dígitos en cada grupo, es de miles."""
-    if not texto:
+    Lo lee el lector único de pesos del repositorio (`_dinero.a_numero`): en `tools/`
+    la regla vive en un solo sitio (`tests/test_tools/test_un_solo_lector_de_pesos.py`).
+    Aquí solo se agrega que un texto sin cifras es «sin valor» (None) y no cero, y se
+    deja en Decimal con dos decimales para que las sumas cuadren al centavo."""
+    if not texto or not re.search(r"\d", texto):
         return None
-    limpio = re.sub(r"[^\d.,-]", "", texto)
-    if not re.search(r"\d", limpio):
-        return None
-    negativo = limpio.startswith("-")
-    limpio = limpio.lstrip("-")
-    coma, punto = limpio.rfind(","), limpio.rfind(".")
-    if coma >= 0 and punto >= 0:
-        decimal = "." if punto > coma else ","
-        miles = "," if decimal == "." else "."
-        limpio = limpio.replace(miles, "").replace(decimal, ".")
-    elif coma >= 0 or punto >= 0:
-        sep = "," if coma >= 0 else "."
-        if re.fullmatch(rf"\d{{1,3}}(?:\{sep}\d{{3}})+", limpio):
-            limpio = limpio.replace(sep, "")
-        else:
-            limpio = limpio.replace(sep, ".")
-    try:
-        valor = Decimal(limpio)
-    except InvalidOperation:
-        return None
-    return -valor if negativo else valor
+    return Decimal(str(a_numero(texto))).quantize(Decimal("0.01"))
 
 
 def factura_dgh(factura: str) -> str:

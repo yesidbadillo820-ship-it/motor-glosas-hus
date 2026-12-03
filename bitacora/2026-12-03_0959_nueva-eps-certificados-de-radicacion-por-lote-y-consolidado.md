@@ -68,6 +68,8 @@ portal de verdad no se ha corrido todavía.
   lectura» y los avisos.
 - `tools/consolidar_certificados_nueva_eps.py`: nuevo. Lee el certificado con pdfplumber
   hasta la sección SOPORTES y guarda cada lectura en `_robot\lecturas\` para no releer.
+  La plata la lee el lector único de pesos (`tools/_dinero.py`), que por eso va también en
+  el ZIP (lo exige `tests/test_tools/test_un_solo_lector_de_pesos.py`).
 - `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` (CRLF) y
   `tools/LEEME_certificados_nueva_eps.txt`: nuevos.
 - `tests/test_tools/test_certificados_nueva_eps.py`: 59 pruebas.

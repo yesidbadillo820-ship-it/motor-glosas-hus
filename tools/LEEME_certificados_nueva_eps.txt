@@ -32,6 +32,8 @@ LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
   responder_glosas_nueva_eps.py            del robot de respuestas de
                                            NUEVA EPS: la entrada al portal
                                            y las esperas
+  _dinero.py                               el lector de pesos del motor: el
+                                           mismo para todos los robots
   LEEME_certificados_nueva_eps.txt         esta guía
 
 Están en el repositorio, carpeta tools\, y en el ZIP que se entregó en el
