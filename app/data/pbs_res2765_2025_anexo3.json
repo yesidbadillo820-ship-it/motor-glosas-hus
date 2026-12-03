@@ -1,0 +1,5113 @@
+{
+ "norma": "Resolución 2765 del 30 de diciembre de 2025 del Ministerio de Salud y Protección Social",
+ "anexo": "Anexo 3: Listado de procedimientos de laboratorio clínico financiados con recursos de la UPC",
+ "rige": "2026-01-01",
+ "fuente": "Copia escaneada y firmada de la resolución, con sus cuatro anexos (151 páginas), publicada en https://normograma.com/documentospdf/PDF/R_MSPS_2765_2025.pdf. Texto del reconocimiento de caracteres que trae el PDF, páginas 122 a 149.",
+ "leido": "2026-12-03",
+ "advertencia": "Los códigos se limpiaron (comas por puntos, espacios sobrantes). Las descripciones se dejaron como se leyeron y pueden traer errores del reconocimiento de caracteres: para afirmar una cobertura manda el código. Cada código es un procedimiento de laboratorio financiado con recursos de la UPC; si trae «condicion», solo con esa condición (la nota del anexo).",
+ "correcciones": [],
+ "para_revisar": [],
+ "procedimientos": {
+  "90.1.0.01": {
+   "descripcion": "ANTIBIOGRAMA (DISCO)",
+   "pagina": 122
+  },
+  "90.1.0.02": {
+   "descripcion": "ANTIBIOGRAMA CONCENTRACIÓN MÍNIMA INHIBITORIA METODO AUTOMATIZADO",
+   "pagina": 122
+  },
+  "90.1.0.03": {
+   "descripcion": "ANTIBIOGRAMA CONCENTRACIÓN MÍNIMA INHIBITORIA METODO MANUAL",
+   "pagina": 122
+  },
+  "90.1.0.04": {
+   "descripcion": "HONGOS PRUEBAS DE SENSIBILIDAD",
+   "pagina": 122
+  },
+  "90.1.0.05": {
+   "descripcion": "LEVADURAS PRUEBA DE SENSIBILIDAD POR DILUCIÓN",
+   "pagina": 122
+  },
+  "90.1.0.06": {
+   "descripcion": "LEVADURAS PRUEBA DE SENSIBILIDAD POR E-TEST",
+   "pagina": 122
+  },
+  "90.1.0.07": {
+   "descripcion": "Mycobacterium PRUEBAS DE SENSIBILIDAD",
+   "pagina": 122
+  },
+  "90.1.0.08": {
+   "descripcion": "Neisseria gonorrhoeae PRUEBA DE SENSIBILIDAD",
+   "pagina": 122
+  },
+  "90.1.0.09": {
+   "descripcion": "DETECCIÓN DE CARBAPENEMASAS (EDTA, TEST DE HODGE MODIFICADO, ÁCIDO BORÓNICO)",
+   "pagina": 122
+  },
+  "90.1.1.01": {
+   "descripcion": "BACILOSCOPIA COLORACIÓN ÁCIDO ALCOHOL-RESISTENTE [ZIEHL-NEELSEN]",
+   "pagina": 122
+  },
+  "90.1.1.02": {
+   "descripcion": "COLORACIÓN ÁCIDO ALCOHOL RESISTENTE MODIFICADA Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.03": {
+   "descripcion": "COLORACIÓN ALBERT [LOEFFLER] Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.04": {
+   "descripcion": "COLORACIÓN AZUL DE METILENO Y LECTURA PARA CUALQUIER MUESTRA",
+   "pagina": 122
+  },
+  "90.1.1.05": {
+   "descripcion": "COLORACIÓN FLUORESCENTE NARANJA DE ACRIDINA Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.06": {
+   "descripcion": "COLORACIÓN GIEMSA Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.07": {
+   "descripcion": "COLORACIÓN GRAM Y LECTURA PARA CUALQUIER MUESTRA",
+   "pagina": 122
+  },
+  "90.1.1.08": {
+   "descripcion": "COLORACIÓN ROMANOWSKY Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.09": {
+   "descripcion": "COLORACIÓN TINTA CHINA Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.10": {
+   "descripcion": "COLORACIÓN TRICROMICA MODIFICADA Y LECTURA",
+   "pagina": 122
+  },
+  "90.1.1.11": {
+   "descripcion": "BACILOSCOPIA COLORACIÓN ÁCIDO ALCOHOL RESISTENTE [ZIELH-NEELSEN] LECTURA SERIADA TRES MUESTRAS",
+   "pagina": 122
+  },
+  "90.1.2.01": {
+   "descripcion": "Actinomyces CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.02": {
+   "descripcion": "Bordetella pertussis CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.03": {
+   "descripcion": "Brucella CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.04": {
+   "descripcion": "Clostridium botulinum CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.05": {
+   "descripcion": "Clostridium difficile CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.06": {
+   "descripcion": "COPROCULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.07": {
+   "descripcion": "Corynebacterium difteriae CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.08": {
+   "descripcion": "Cryptococcus neoformans CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.09": {
+   "descripcion": "CULTIVO DE LÍQUIDOS CORPORALES (BILIS L.C R PERITONEAL PLEURAL ASCITICO SINOVIAL OTROS DIFERENTE A ORINA)",
+   "pagina": 122
+  },
+  "90.1.2.10": {
+   "descripcion": "CULTIVO ESPECIAL PARA OTROS MICROORGANISMOS EN CUALQUIER MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.11": {
+   "descripcion": "CULTIVO PARA HONGOS EN MÉDULA ÓSEA",
+   "pagina": 122
+  },
+  "90.1.2.12": {
+   "descripcion": "CULTIVO PARA HONGOS MICOSIS PROFUNDA",
+   "pagina": 122
+  },
+  "90.1.2.13": {
+   "descripcion": "CULTIVO PARA HONGOS MICOSIS SUPERFICIAL",
+   "pagina": 122
+  },
+  "90.1.2.14": {
+   "descripcion": "CULTIVO PARA MICOBACTERIAS EN MÉDULA ÓSEA",
+   "pagina": 122
+  },
+  "90.1.2.15": {
+   "descripcion": "CULTIVO PARA MICROORGANISMOS AEROBIOS EN MÉDULA ÓSEA",
+   "pagina": 122
+  },
+  "90.1.2.16": {
+   "descripcion": "CULTIVO PARA MICROORGANISMOS ANAEROBIOS EN MÉDULA ÓSEA",
+   "pagina": 122
+  },
+  "90.1.2.17": {
+   "descripcion": "CULTIVO PARA MICROORGANISMOS EN CUALQUIER MUESTRA DIFERENTE A MÉDULA ÓSEA ORINA Y HECES",
+   "pagina": 122
+  },
+  "90.1.2.18": {
+   "descripcion": "CULTIVO PARA MICROORGANISMOS ANAEROBIOS DE CUALQUIER MUESTRA DIFERENTE A MÉDULAÓSEA",
+   "pagina": 122
+  },
+  "90.1.2.19": {
+   "descripcion": "CULTIVO PARA VIRUS",
+   "pagina": 122
+  },
+  "90.1.2.20": {
+   "descripcion": "Helicobacter pylori CULTIVO",
+   "pagina": 122
+  },
+  "90.1.2.21": {
+   "descripcion": "HEMOCULTIVO AEROBIO AUTOMATIZADO CADA MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.22": {
+   "descripcion": "HEMOCULTIVO AEROBIO MANUAL CADA MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.23": {
+   "descripcion": "HEMOCULTIVO ANAEROBIO AUTOMATIZADO CADA MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.24": {
+   "descripcion": "HEMOCULTIVO ANAEROBIO MANUAL CADA MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.25": {
+   "descripcion": "HEMOCULTIVO PARA HONGOS CADA MUESTRA",
+   "pagina": 122
+  },
+  "90.1.2.26": {
+   "descripcion": "HEMOCULTIVO LISIS CENTRIFUGACIÓN",
+   "pagina": 123
+  },
+  "90.1.2.27": {
+   "descripcion": "HEMOCULTIVO CON RESINA CADA MUESTRA",
+   "pagina": 123
+  },
+  "90.1.2.28": {
+   "descripcion": "Legionella CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.29": {
+   "descripcion": "MICOBACTERIAS NO TUBERCULOSAS CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.30": {
+   "descripcion": "Mycobacterium tuberculosis CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.31": {
+   "descripcion": "Mycoplasma CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.32": {
+   "descripcion": "Neisseria gonorrhoeae CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.33": {
+   "descripcion": "Neisseria meningitidis CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.34": {
+   "descripcion": "Nocardia spp CULTIVO HONGOS",
+   "pagina": 123
+  },
+  "90.1.2.35": {
+   "descripcion": "UROCULTIVO (ANTIBIOGRAMA DE DISCO)",
+   "pagina": 123
+  },
+  "90.1.2.36": {
+   "descripcion": "UROCULTIVO (ANTIBIOGRAMA CONCENTRACIÓN MÍNIMA INHIBITORIA AUTOMATIZADO)",
+   "pagina": 123
+  },
+  "90.1.2.37": {
+   "descripcion": "UROCULTIVO (ANTIBIOGRAMA CONCENTRACIÓN MÍNIMA INHIBITORIA MANUAL)",
+   "pagina": 123
+  },
+  "90.1.2.38": {
+   "descripcion": "Yersinia enterocolítica CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.40": {
+   "descripcion": "IDENTIFICACIÓN DE CULTIVO AISLADO",
+   "pagina": 123
+  },
+  "90.1.2.41": {
+   "descripcion": "Campylobacter spp CULTIVO",
+   "pagina": 123
+  },
+  "90.1.2.43": {
+   "descripcion": "HEMOCULTIVO PARA MICOBACTERIAS CADA MUESTRA",
+   "pagina": 123
+  },
+  "90.1.3.01": {
+   "descripcion": "BETA LACTAMASA PRUEBA DE PENICILINASA",
+   "pagina": 123
+  },
+  "90.1.3.02": {
+   "descripcion": "Demodex EXAMEN DIRECTO",
+   "pagina": 123
+  },
+  "90.1.3.03": {
+   "descripcion": "Escherichia coli ENTEROPATOGENA EN MATERIA FECAL POR SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.04": {
+   "descripcion": "EXAMEN DIRECTO FRESCO DE CUALQUIER MUESTRA",
+   "pagina": 123
+  },
+  "90.1.3.05": {
+   "descripcion": "EXAMEN DIRECTO PARA HONGOS (KOH)",
+   "pagina": 123
+  },
+  "90.1.3.06": {
+   "descripcion": "EXAMEN DIRECTO PARA HONGOS CON CALCOFLÚOR",
+   "pagina": 123
+  },
+  "90.1.3.07": {
+   "descripcion": "HONGOS PRUEBA DE VIABILIDAD",
+   "pagina": 123
+  },
+  "90.1.3.09": {
+   "descripcion": "Leishmania ANTICUERPOS AUTOMATIZADO",
+   "pagina": 123
+  },
+  "90.1.3.10": {
+   "descripcion": "Leishmania TIPIFICACIÓN POR SONDAS DE DNA",
+   "pagina": 123
+  },
+  "90.1.3.11": {
+   "descripcion": "Leptospira SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.12": {
+   "descripcion": "Listeria SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.13": {
+   "descripcion": "Mycobacterium IDENTIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.15": {
+   "descripcion": "Mycobacterium leprae DETECCIÓN DE GLICOLÍPIDO FENÓLICO AUTOMATIZADO",
+   "pagina": 123
+  },
+  "90.1.3.17": {
+   "descripcion": "Neisseria meningitidis SEROTIPIFICACIÓN POR LÁTEX",
+   "pagina": 123
+  },
+  "90.1.3.18": {
+   "descripcion": "Sarcoptes EXAMEN DIRECTO",
+   "pagina": 123
+  },
+  "90.1.3.19": {
+   "descripcion": "Shiguella SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.20": {
+   "descripcion": "Staphylococcus aureus SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.21": {
+   "descripcion": "Streptococcus BETA HEMOLÍTICO GRUPO A (PRUEBA DIRECTA)",
+   "pagina": 123
+  },
+  "90.1.3.22": {
+   "descripcion": "Streptococcus pneumoniae [Pneumococcus] SEROTIPIFICACIÓN",
+   "pagina": 123
+  },
+  "90.1.3.23": {
+   "descripcion": "Mycobacterium leprae PRUEBA DE VÍABILIDAD",
+   "pagina": 123
+  },
+  "90.1.3.24": {
+   "descripcion": "Filaria EXAMEN DIRECTO",
+   "pagina": 123
+  },
+  "90.1.3.25": {
+   "descripcion": "EXAMEN DIRECTO DE CUALQUIER MUESTRA",
+   "pagina": 123
+  },
+  "90.1.3.26": {
+   "descripcion": "Leishmania EXAMEN DIRECTO",
+   "pagina": 123
+  },
+  "90.1.5.01": {
+   "descripcion": "PRUEBA DE CONCENTRACIÓN BACTERICIDA EN SUERO O LCR U OTROS",
+   "pagina": 123
+  },
+  "90.1.5.02": {
+   "descripcion": "Clostridium TOXINA",
+   "pagina": 123
+  },
+  "90.2.0.01": {
+   "descripcion": "ADHESIVIDAD PLAQUETARIA",
+   "pagina": 123
+  },
+  "90.2.0.02": {
+   "descripcion": "AGREGACIÓN PLAQUETARIA CON RISTOCETINA 2 DILUCIONES [RIPA]",
+   "pagina": 123
+  },
+  "90.2.0.03": {
+   "descripcion": "AGREGACIÓN PLAQUETARIA CURVA",
+   "pagina": 123
+  },
+  "90.2.0.06": {
+   "descripcion": "ANTÍGENO ANTITROMBINA III (CONCENTRACIÓN) AUTOMATIZADA",
+   "pagina": 123
+  },
+  "90.2.0.07": {
+   "descripcion": "ANTITROMBINA III FUNCIONAL AUTOMATIZADA",
+   "pagina": 123
+  },
+  "90.2.0.08": {
+   "descripcion": "ANTÍGENO ANTITROMBINA III (CONCENTRACIÓN) MANUAL",
+   "pagina": 123
+  },
+  "90.2.0.09": {
+   "descripcion": "ANTITROMBINA III FUNCIONAL MANUAL",
+   "pagina": 123
+  },
+  "90.2.0.10": {
+   "descripcion": "PRUEBA DE MEZCLAS DEL TIEMPO DE PROTOMBINA",
+   "pagina": 123
+  },
+  "90.2.0.11": {
+   "descripcion": "PRUEBA DE MEZCLAS DEL TIEMPO DE TROMBOPLASTINA PARCIAL",
+   "pagina": 123
+  },
+  "90.2.0.12": {
+   "descripcion": "FACTOR II DE LA COAGULACIÓN CUANTIFICACIÓN [PROTROMBINA]",
+   "pagina": 124
+  },
+  "90.2.0.14": {
+   "descripcion": "FACTOR IX DE LA COAGULACIÓN [CHRISTMAS O PTC]",
+   "pagina": 124
+  },
+  "90.2.0.15": {
+   "descripcion": "FACTOR III PLAQUETARIO",
+   "pagina": 124
+  },
+  "90.2.0.16": {
+   "descripcion": "FACTOR V DE LA COAGULACIÓN [LÁBIL O PROACELERINA]",
+   "pagina": 124
+  },
+  "90.2.0.17": {
+   "descripcion": "FACTOR Vil DE LA COAGULACIÓN [ESTABLE O PROCONVERTINA]",
+   "pagina": 124
+  },
+  "90.2.0.18": {
+   "descripcion": "FACTOR VIII DE LA COAGULACIÓN",
+   "pagina": 124
+  },
+  "90.2.0.19": {
+   "descripcion": "ANTÍGENO DEL FACTOR VON WILLEBRAND",
+   "pagina": 124
+  },
+  "90.2.0.20": {
+   "descripcion": "FACTOR X [STUART PROWER]",
+   "pagina": 124
+  },
+  "90.2.0.21": {
+   "descripcion": "FACTOR XI [PTA]",
+   "pagina": 124
+  },
+  "90.2.0.22": {
+   "descripcion": "FACTOR XII [FACTOR DE HAGEMAN]",
+   "pagina": 124
+  },
+  "90.2.0.23": {
+   "descripcion": "FACTOR XIII [FSF FACTOR ESTABILIZANTE DE LA FIBRINA O TIEMPO DE LISIS COÁGULO]",
+   "pagina": 124
+  },
+  "90.2.0.24": {
+   "descripcion": "FIBRINÓGENO",
+   "pagina": 124
+  },
+  "90.2.0.27": {
+   "descripcion": "INHIBIDOR DEL ACTIVADOR DE PLASMINÓGENO [PA11]",
+   "pagina": 124
+  },
+  "90.2.0.29": {
+   "descripcion": "PLASMINÓGENO",
+   "pagina": 124
+  },
+  "90.2.0.30": {
+   "descripcion": "PRECALICREÍNA",
+   "pagina": 124
+  },
+  "90.2.0.31": {
+   "descripcion": "PRODUCTOS DE DEGRADACIÓN DE FIBRINÓGENO",
+   "pagina": 124
+  },
+  "90.2.0.32": {
+   "descripcion": "PROPERDINA FACTOR B",
+   "pagina": 124
+  },
+  "90.2.0.33": {
+   "descripcion": "PROTEÍNA C DE LA COAGULACIÓN ACTIVIDAD",
+   "pagina": 124
+  },
+  "90.2.0.34": {
+   "descripcion": "PROTEÍNA C DE LA COAGULACIÓN ANTÍGENO",
+   "pagina": 124
+  },
+  "90.2.0.35": {
+   "descripcion": "PROTEÍNA S DE LA COAGULACIÓN ACTIVIDAD",
+   "pagina": 124
+  },
+  "90.2.0.36": {
+   "descripcion": "PROTEÍNA S DE LA COAGULACIÓN ANTÍGENO TOTAL",
+   "pagina": 124
+  },
+  "90.2.0.37": {
+   "descripcion": "PROTEÍNA S DE LA COAGULACIÓN ANTÍGENO LIBRE",
+   "pagina": 124
+  },
+  "90.2.0.39": {
+   "descripcion": "RESISTENCIA A LA PROTEÍNA C ACTIVADA (ASOCIADA A FACTOR V)",
+   "pagina": 124
+  },
+  "90.2.0.41": {
+   "descripcion": "RETRACCIÓN DE COÁGULO",
+   "pagina": 124
+  },
+  "90.2.0.42": {
+   "descripcion": "TIEMPO ACTIVADO DE COAGULACIÓN",
+   "pagina": 124
+  },
+  "90.2.0.44": {
+   "descripcion": "EUGLOBULINA TIEMPO DE LISIS",
+   "pagina": 124
+  },
+  "90.2.0.45": {
+   "descripcion": "TIEMPO DE PROTROMBINA [TP]",
+   "pagina": 124
+  },
+  "90.2.0.47": {
+   "descripcion": "TIEMPO DE SANGRÍA ESTANDARIZADO",
+   "pagina": 124
+  },
+  "90.2.0.48": {
+   "descripcion": "TIEMPO DETROMBINA",
+   "pagina": 124
+  },
+  "90.2.0.49": {
+   "descripcion": "TIEMPO DE TROMBOPLASTINA PARCIAL [TTP]",
+   "pagina": 124
+  },
+  "90.2.0.50": {
+   "descripcion": "HEPARINA COFACTOR II",
+   "pagina": 124
+  },
+  "90.2.0.52": {
+   "descripcion": "CRIOFIBRINÓGENO",
+   "pagina": 124
+  },
+  "90.2.0.53": {
+   "descripcion": "AGREGACIÓN PLAQUETARIA CON RISTOCETINA 3 DILUCIONES",
+   "pagina": 124
+  },
+  "90.2.0.54": {
+   "descripcion": "INHIBIDOR DE TROMBOPLASTINA TISULAR",
+   "pagina": 124
+  },
+  "90.2.0.55": {
+   "descripcion": "INHIBIDOR DE FACTOR II",
+   "pagina": 124
+  },
+  "90.2.0.56": {
+   "descripcion": "INHIBIDOR DE FACTOR IX",
+   "pagina": 124
+  },
+  "90.2.0.57": {
+   "descripcion": "INHIBIDOR DE FACTOR V",
+   "pagina": 124
+  },
+  "90.2.0.58": {
+   "descripcion": "INHIBIDOR DE FACTOR Vil",
+   "pagina": 124
+  },
+  "90.2.0.59": {
+   "descripcion": "INHIBIDOR DE FACTOR VIII",
+   "pagina": 124
+  },
+  "90.2.0.60": {
+   "descripcion": "INHIBIDOR DE FACTOR X",
+   "pagina": 124
+  },
+  "90.2.0.61": {
+   "descripcion": "INHIBIDOR DE FACTOR XI",
+   "pagina": 124
+  },
+  "90.2.0.62": {
+   "descripcion": "INHIBIDOR DE FACTOR XII",
+   "pagina": 124
+  },
+  "90.2.0.63": {
+   "descripcion": "PROTROMBINA FRAGMENTOS 1.2",
+   "pagina": 124
+  },
+  "90.2.0.67": {
+   "descripcion": "UNIÓN DE VON WILLEBRAND A COLÁGENO: (VWF:CB)",
+   "pagina": 124
+  },
+  "90.2.0.68": {
+   "descripcion": "UNIÓN DE VON WILLEBRAND A FACTOR VIII: (VWF:FVIIIB)",
+   "pagina": 124
+  },
+  "90.2.0.69": {
+   "descripcion": "MULTÍMEROS DEL FACTOR DE VON WILLEBRAND: (VWF:MA)",
+   "pagina": 124
+  },
+  "90.2.0.71": {
+   "descripcion": "FACTOR VON WILLEBRAND PROTEASA DE CLIVAJE",
+   "pagina": 124
+  },
+  "90.2.0.72": {
+   "descripcion": "ACTIVIDAD DEL FACTOR VON WILLEBAND",
+   "pagina": 124
+  },
+  "90.2.0.73": {
+   "descripcion": "VISCOELASTICIDAD DE LA SANGRE",
+   "pagina": 124
+  },
+  "90.2.0.74": {
+   "descripcion": "ANTÍGENO DE FACTOR VON WILLEBRAND PRE Y POST ESTÍMULO (ESPECÍFICO) HASTA 6 MUESTRAS",
+   "pagina": 125
+  },
+  "90.2.0.75": {
+   "descripcion": "ACTIVIDAD DÉ’FACTOR VON WILLEBRAND PRE Y POST ESTÍMULO (ESPECÍFICO) HASTA 6 MUESTRAS",
+   "pagina": 125
+  },
+  "90.2.0.76": {
+   "descripcion": "MEDICIÓN DE ANTIAGREGACIÓN PLAQUETARIA (ESPECÍFICO)",
+   "pagina": 125
+  },
+  "90.2.0.77": {
+   "descripcion": "INHIBIDOR DE FACTOR VON WILLEBRAND",
+   "pagina": 125
+  },
+  "90.2.0.78": {
+   "descripcion": "INHIBIDOR DE FACTOR XIII",
+   "pagina": 125
+  },
+  "90.2.0.79": {
+   "descripcion": "ESTUDIO DE ANTICOAGULANTE LÚPICO",
+   "pagina": 125
+  },
+  "90.2.1.01": {
+   "descripcion": "CÉLULAS LE.",
+   "pagina": 125
+  },
+  "90.2.1.02": {
+   "descripcion": "CUERPOS DE HEINZ PRUEBA DIRECTA",
+   "pagina": 125
+  },
+  "90.2.1.03": {
+   "descripcion": "CUERPOS DE HEINZ PRUEBA INDUCIDA POR FENILHIDRAZINA",
+   "pagina": 125
+  },
+  "90.2.1.04": {
+   "descripcion": "DIMERO D AUTOMATIZADO",
+   "pagina": 125
+  },
+  "90.2.1.05": {
+   "descripcion": "DIMERO D MANUAL",
+   "pagina": 125
+  },
+  "90.2.1.06": {
+   "descripcion": "ERITROPOYETINA",
+   "pagina": 125
+  },
+  "90.2.1.07": {
+   "descripcion": "FRAGILIDAD OSMÓTICA DE ERITROCITOS",
+   "pagina": 125
+  },
+  "90.2.1.08": {
+   "descripcion": "GLUCOSA 6 FOSFATO DESHIDROGENASA CUALITATIVA",
+   "pagina": 125
+  },
+  "90.2.1.09": {
+   "descripcion": "GLUCOSA 6 FOSFATO DESHIDROGENASA CUANTITATIVA",
+   "pagina": 125
+  },
+  "90.2.1.10": {
+   "descripcion": "HEMOGLOBINA A 2",
+   "pagina": 125
+  },
+  "90.2.1.11": {
+   "descripcion": "HEMOGLOBINA FETAL SEMIAUTOMATIZADA",
+   "pagina": 125
+  },
+  "90.2.1.12": {
+   "descripcion": "HEMOGLOBINA FETAL AUTOMATIZADA",
+   "pagina": 125
+  },
+  "90.2.1.13": {
+   "descripcion": "HEMOGLOBINA PLASMÁTICA",
+   "pagina": 125
+  },
+  "90.2.1.14": {
+   "descripcion": "HEMOGLOBINA MATERNA Y FETAL",
+   "pagina": 125
+  },
+  "90.2.1.15": {
+   "descripcion": "HEMÓLISIS ACIDA [PRUEBA DE HAM]",
+   "pagina": 125
+  },
+  "90.2.1.16": {
+   "descripcion": "HIERRO MEDULAR",
+   "pagina": 125
+  },
+  "90.2.1.18": {
+   "descripcion": "METAHEMOGLOBINA CUANTITATIVA",
+   "pagina": 125
+  },
+  "90.2.1.19": {
+   "descripcion": "PRUEBA DE NEUTRALIZACIÓN PLAQUETARIA",
+   "pagina": 125
+  },
+  "90.2.1.20": {
+   "descripcion": "PLASMINÓGENO ACTIVADOR TISULAR",
+   "pagina": 125
+  },
+  "90.2.1.21": {
+   "descripcion": "PRUEBA DE CICLAJE [CÉLULAS FALCIFORMES O DREPANOCITOS]",
+   "pagina": 125
+  },
+  "90.2.1.23": {
+   "descripcion": "VISCOCIDAD RELATIVA DEL SUERO",
+   "pagina": 125
+  },
+  "90.2.1.24": {
+   "descripcion": "MICROSCOPIA ELECTRONICA PLAQUETARIA",
+   "pagina": 125
+  },
+  "90.2.2.04": {
+   "descripcion": "ERITROSEDIMENTACIÓN [VELOCIDAD SEDIMENTACIÓN GLOBULAR - VSG] MANUAL",
+   "pagina": 125
+  },
+  "90.2.2.05": {
+   "descripcion": "ERITROSEDIMENTACIÓN [VELOCIDAD SEDIMENTACIÓN GLOBULAR - VSG] AUTOMATIZADA",
+   "pagina": 125
+  },
+  "90.2.2.06": {
+   "descripcion": "EXTENDIDO DE SANGRE PERIFÉRICA ESTUDIO DE MORFOLOGÍA",
+   "pagina": 125
+  },
+  "90.2.2.07": {
+   "descripcion": "HEMOGRAMA I (HEMOGLOBINA HEMATOCRITO Y LEUCOGRAMA) MANUAL HEMOGRAMA II (HEMOGLOBINA HEMATOCRITO RECUENTO DE ERITROCITOS ÍNDICES",
+   "pagina": 125
+  },
+  "90.2.2.08": {
+   "descripcion": "ERITROCITARIOS LEUCOGRAMA RECUENTO DE PLAQUETAS E ÍNDICES PLAQUETARIOS) SEMIAUTOMATIZADO HEMOGRAMA III (HEMOGLOBINA HEMATOCRITO RECUENTO DE ERITROCITOS INDICES",
+   "pagina": 125
+  },
+  "90.2.2.09": {
+   "descripcion": "ERITROCITARIOS LEUCOGRAMA RECUENTO DE PLAQUETAS ÍNDICES PLAQUETARIOS Y  HEMOGRAMA IV (HEMOGLOBINA HEMATOCRITO RECUENTO DE ERITROCITOS INDICES",
+   "pagina": 125
+  },
+  "90.2.2.10": {
+   "descripcion": "ERITROCITARIOS LEUCOGRAMA RECUENTO DE PLAQUETAS ÍNDICES PLAQUETARIOS Y MORFOLOGÍA ELECTRÓNICA E HISTOGRAMA) AUTOMATIZADO",
+   "pagina": 125
+  },
+  "90.2.2.11": {
+   "descripcion": "HEMATOCRITO",
+   "pagina": 125
+  },
+  "90.2.2.13": {
+   "descripcion": "HEMOGLOBINA",
+   "pagina": 125
+  },
+  "90.2.2.14": {
+   "descripcion": "HEMOPARÁSITOS EXTENDIDO DE GOTA GRUESA",
+   "pagina": 125
+  },
+  "90.2.2.15": {
+   "descripcion": "HEMOPARÁSITOS EXTENDIDO DE SANGRE PERIFÉRICA",
+   "pagina": 125
+  },
+  "90.2.2.16": {
+   "descripcion": "LEUCOGRAMA (RECUENTO TOTAL Y DIFERENCIAL)",
+   "pagina": 125
+  },
+  "90.2.2.17": {
+   "descripcion": "PRUEBA DE TORNIQUETE [FRAGILIDAD CAPILAR]",
+   "pagina": 125
+  },
+  "90.2.2.18": {
+   "descripcion": "RECUENTO DE EOSINÓFILO EN CUALQUIER MUESTRA",
+   "pagina": 125
+  },
+  "90.2.2.19": {
+   "descripcion": "EOSINÓFILOS EN MOCO NASAL",
+   "pagina": 125
+  },
+  "90.2.2.20": {
+   "descripcion": "RECUENTO DE PLAQUETAS AUTOMATIZADO",
+   "pagina": 125
+  },
+  "90.2.2.21": {
+   "descripcion": "RECUENTO DE PLAQUETAS MANUAL",
+   "pagina": 125
+  },
+  "90.2.2.23": {
+   "descripcion": "RECUENTO DE RETICULOCITOS METODO MANUAL",
+   "pagina": 125
+  },
+  "90.2.2.24": {
+   "descripcion": "RECUENTO DE RETICULOCITOS AUTOMATIZADO",
+   "pagina": 125
+  },
+  "90.2.2.25": {
+   "descripcion": "TÍTULO ANTI D",
+   "pagina": 126
+  },
+  "90.2.2.26": {
+   "descripcion": "PRUEBA DE SUCROSA EN ERITROCITOS [TEST DE HARTMAN] HEMOGRAMA V (HEMOGLOBINA, HEMATOCRITO, RECUENTO DE ERITROCITOS ÍNDICE",
+   "pagina": 126
+  },
+  "90.2.2.27": {
+   "descripcion": "ERITROCITARIO, LEUCOGRAMA, RECUENTO DE PLAQUETAS E INDICES PLAQUETARIO MORFOLOGIA ELECTRÓNICA, RECUENTO AUTOMATIZADO DE CÉLULAS MADURAS E INMADURAS, DISPERSOGRAMAS 2D Y 3D E HISTOGRAMAS).",
+   "pagina": 126
+  },
+  "90.3.0.01": {
+   "descripcion": "ALFA 2 MACROGLOBULINA",
+   "pagina": 126
+  },
+  "90.3.0.02": {
+   "descripcion": "ALFA FETOPROTEÍNA [AFP] EN LÍQUIDO AMNIÓTICO",
+   "pagina": 126
+  },
+  "90.3.0.03": {
+   "descripcion": "BICARBONATO",
+   "pagina": 126
+  },
+  "90.3.0.04": {
+   "descripcion": "CÁLCULO BILIAR ANÁLISIS FÍSICO-QUÍMICO CUANTITATIVO",
+   "pagina": 126
+  },
+  "90.3.0.05": {
+   "descripcion": "CÁLCULO RENAL ANÁLISIS FÍSICO-QUÍMICO CUANTITATIVO",
+   "pagina": 126
+  },
+  "90.3.0.06": {
+   "descripcion": "CAROTENOS",
+   "pagina": 126
+  },
+  "90.3.0.07": {
+   "descripcion": "CATECOLAMINAS FRACCIONADAS O DIFERENCIADAS (ADRENALINA [EPINEFRINA1 Y NORADRENALINA [NOREPINEFRINA]) EN ORINA DE 24 H",
+   "pagina": 126
+  },
+  "90.3.0.08": {
+   "descripcion": "CATECOLAMINAS FRACCIONADAS O DIFERENCIADAS (ADRENALINA [EPINEFRINA] Y NORADRENALINA [NOREPINEFRINA]) EN PLASMA",
+   "pagina": 126
+  },
+  "90.3.0.09": {
+   "descripcion": "CATECOLAMINAS TOTALES EN ORINA DE 24 H",
+   "pagina": 126
+  },
+  "90.3.0.10": {
+   "descripcion": "CATECOLAMINAS TOTALES EN PLASMA",
+   "pagina": 126
+  },
+  "90.3.0.11": {
+   "descripcion": "DEOXIPIRIDINOLINA",
+   "pagina": 126
+  },
+  "90.3.0.13": {
+   "descripcion": "ESPERMOGRAMA COMPLETO",
+   "pagina": 126
+  },
+  "90.3.0.14": {
+   "descripcion": "ESTERASA PANCREÁTICA ENZIMA ALFA NAFTIL-BUTIRATO",
+   "pagina": 126
+  },
+  "90.3.0.15": {
+   "descripcion": "ESTERASA PANCREÁTICA ENZIMA ALFA NAFTIL-CLORACETATO",
+   "pagina": 126
+  },
+  "90.3.0.16": {
+   "descripcion": "FERRITINA",
+   "pagina": 126
+  },
+  "90.3.0.17": {
+   "descripcion": "FOSFATASA ALCALINA ISOENZIMA",
+   "pagina": 126
+  },
+  "90.3.0.18": {
+   "descripcion": "FOSFATASA ALCALINA TERMOESTABLE",
+   "pagina": 126
+  },
+  "90.3.0.19": {
+   "descripcion": "FRACCIÓN EXCRETADA DE BICARBONATO",
+   "pagina": 126
+  },
+  "90.3.0.20": {
+   "descripcion": "HAPTOGLOBINA SEMIAUTOMATIZADA",
+   "pagina": 126
+  },
+  "90.3.0.21": {
+   "descripcion": "HAPTOGLOBINA AUTOMATIZADA",
+   "pagina": 126
+  },
+  "90.3.0.22": {
+   "descripcion": "HOMOCISTEÍNA",
+   "pagina": 126
+  },
+  "90.3.0.23": {
+   "descripcion": "HIDROXIPROLINA EN ORINA",
+   "pagina": 126
+  },
+  "90.3.0.24": {
+   "descripcion": "LACTÓGENO PLACENTAR1O",
+   "pagina": 126
+  },
+  "90.3.0.25": {
+   "descripcion": "METANEFRINAS TOTALES EN ORINA DE 24 HORAS",
+   "pagina": 126
+  },
+  "90.3.0.26": {
+   "descripcion": "MICROALBUMINURIA AUTOMATIZADA EN ORINA PARCIAL",
+   "pagina": 126
+  },
+  "90.3.0.27": {
+   "descripcion": "MICROALBUMINURIA AUTOMATIZADA EN ORINA DE 24 HORAS",
+   "pagina": 126
+  },
+  "90.3.0.28": {
+   "descripcion": "MICROALBUMINURIA SEMIAUTOMATIZADA",
+   "pagina": 126
+  },
+  "90.3.0.30": {
+   "descripcion": "MIOGLOBINA CARDÍACA",
+   "pagina": 126
+  },
+  "90.3.0.31": {
+   "descripcion": "MIOGLOBINA EN ORINA O EN SUERO",
+   "pagina": 126
+  },
+  "90.3.0.32": {
+   "descripcion": "N-TELOPÉPTIDO",
+   "pagina": 126
+  },
+  "90.3.0.33": {
+   "descripcion": "OSMOLARIDAD EN ORINA",
+   "pagina": 126
+  },
+  "90.3.0.34": {
+   "descripcion": "OSMOLARIDAD EN SUERO",
+   "pagina": 126
+  },
+  "90.3.0.35": {
+   "descripcion": "OSTEOCALCINA",
+   "pagina": 126
+  },
+  "90.3.0.36": {
+   "descripcion": "OXALATOS EN ORINA O EN SANGRE",
+   "pagina": 126
+  },
+  "90.3.0.37": {
+   "descripcion": "PIRIDINOLINA EN ORINA",
+   "pagina": 126
+  },
+  "90.3.0.38": {
+   "descripcion": "PORFIRINAS CUANTITATIVAS EN ORINA 24 HORAS",
+   "pagina": 126
+  },
+  "90.3.0.39": {
+   "descripcion": "PORFIRINAS TOTALES EN SANGRE",
+   "pagina": 126
+  },
+  "90.3.0.40": {
+   "descripcion": "PORFOBILINÓGENO CUALITATIVO EN ORINA PARCIAL",
+   "pagina": 126
+  },
+  "90.3.0.41": {
+   "descripcion": "PORFOBILINÓGENO CUANTITATIVO EN ORINA DE 24 HORAS",
+   "pagina": 126
+  },
+  "90.3.0.42": {
+   "descripcion": "PROTEÍNA TRANSPORTADORA DE HORMONAS SEXUALES [PTHS]",
+   "pagina": 126
+  },
+  "90.3.0.43": {
+   "descripcion": "PRUEBA DE ALIENTO [13 C UREA] PARA Helicobacter pilory",
+   "pagina": 126
+  },
+  "90.3.0.44": {
+   "descripcion": "SATURACIÓN DE TRANSFERRINA",
+   "pagina": 126
+  },
+  "90.3.0.45": {
+   "descripcion": "TRANSFERRINA SEMIAUTOMATIZADA",
+   "pagina": 126
+  },
+  "90.3.0.46": {
+   "descripcion": "TRANSFERRINA AUTOMATIZADA",
+   "pagina": 126
+  },
+  "90.3.0.47": {
+   "descripcion": "TRIPSINA EN SUERO O EN MATERIA FECAL",
+   "pagina": 126
+  },
+  "90.3.0.48": {
+   "descripcion": "PROTEÍNA PLASMÁTICA ASOCIADA AL EMBARAZO [PAPPA-A]",
+   "pagina": 127
+  },
+  "90.3.0.49": {
+   "descripcion": "PROTEÍNA PLASMÁTICA ASOCIADA AL EMBARAZO [PAPPA-A] Y BETAGONADOTROPINA CORIÓNICA LIBRE [BHCG LIBRE] DOBLE MARCADOR",
+   "pagina": 127
+  },
+  "90.3.0.50": {
+   "descripcion": "ALFAFETOPROTEÍNA [AFP] BETAGONADOTROPINA CORIÓNICA LIBRE [BHCG LIBRE] Y ESTRIOL TRIPLE MARCADOR",
+   "pagina": 127
+  },
+  "90.3.0.51": {
+   "descripcion": "UROPORFIRINAS CUALITATIVAS",
+   "pagina": 127
+  },
+  "90.3.0.52": {
+   "descripcion": "CITRATOS EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.0.53": {
+   "descripcion": "CITRATOS EN ORINA PARCIAL",
+   "pagina": 127
+  },
+  "90.3.0.54": {
+   "descripcion": "C-TELOPÉPTIDO",
+   "pagina": 127
+  },
+  "90.3.0.55": {
+   "descripcion": "ESPERMATOZOIDES PEROXIDACIÓN LIPÍDICA",
+   "pagina": 127
+  },
+  "90.3.0.56": {
+   "descripcion": "PORFIRINAS CUANTITATIVAS EN ORINA PARCIAL",
+   "pagina": 127
+  },
+  "90.3.0.57": {
+   "descripcion": "PORFIRINAS DIFERENCIADAS EN SANGRE",
+   "pagina": 127
+  },
+  "90.3.0.58": {
+   "descripcion": "METANEFRINAS EN ORINA PARCIAL",
+   "pagina": 127
+  },
+  "90.3.0.59": {
+   "descripcion": "METANEFRINAS FRACCIONADAS EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.0.60": {
+   "descripcion": "ANTIOXIDANTES TOTALES",
+   "pagina": 127
+  },
+  "90.3.0.61": {
+   "descripcion": "DELTA DE PCO2 EN ORINA",
+   "pagina": 127
+  },
+  "90.3.0.62": {
+   "descripcion": "MEDICIÓN DE GASES EN SANGRE VENOSA",
+   "pagina": 127
+  },
+  "90.3.0.63": {
+   "descripcion": "GLICOPROTEÍNA P",
+   "pagina": 127
+  },
+  "90.3.0.64": {
+   "descripcion": "HEMOPEXINA",
+   "pagina": 127
+  },
+  "90.3.0.65": {
+   "descripcion": "PRO PÉPTIDO ATRIAL NATRIURÉTICO [PRO-BNP] (PÉPTIDO CEREBRAL NATRIURÉTICO)",
+   "pagina": 127
+  },
+  "90.3.0.66": {
+   "descripcion": "PÉPTIDO ATRIAL NATRIURÉTICO [BNP] [PÉPTIDO CEREBRAL NATRIURÉTICO]",
+   "pagina": 127
+  },
+  "90.3.0.67": {
+   "descripcion": "METANEFRINAS LIBRES EN PLASMA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.0.68": {
+   "descripcion": "METANEFRINAS FRACCIONADAS EN PLASMA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.0.69": {
+   "descripcion": "NORMETANEFRINAS EN PLASMA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.1.01": {
+   "descripcion": "ÁCIDOS BILIARES TOTALES",
+   "pagina": 127
+  },
+  "90.3.1.02": {
+   "descripcion": "ÁCIDO CÍTRICO EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.1.03": {
+   "descripcion": "ÁCIDO 5 HIDROXI INDOLACÉTICO EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.1.04": {
+   "descripcion": "ÁCIDO DELTA AMINOLEVULÍNICO [ALA] EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.1.05": {
+   "descripcion": "ÁCIDO FÓLICO [FOLATOS] EN SUERO",
+   "pagina": 127
+  },
+  "90.3.1.06": {
+   "descripcion": "ÁCIDO FÓLICO EN ERITROCITOS",
+   "pagina": 127
+  },
+  "90.3.1.07": {
+   "descripcion": "ÁCIDO FÓRMICO EN ORINA",
+   "pagina": 127
+  },
+  "90.3.1.08": {
+   "descripcion": "ÁCIDO HOMOGENTÉSICO EN ORINA",
+   "pagina": 127
+  },
+  "90.3.1.09": {
+   "descripcion": "ÁCIDO HOMOVALÍNICO EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.1.10": {
+   "descripcion": "ÁCIDO LÁCTICO [L-LACTATO] SEMIAUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.1.11": {
+   "descripcion": "ÁCIDO LÁCTICO [L-LACTATO] AUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.1.12": {
+   "descripcion": "ÁCIDO PIRÚVICO [PIRUVATO]",
+   "pagina": 127
+  },
+  "90.3.1.13": {
+   "descripcion": "ÁCIDO VANILMANDÉLICO [VMA] EN ORINA DE 24 HORAS",
+   "pagina": 127
+  },
+  "90.3.1.14": {
+   "descripcion": "ÁCIDOS BILIARES FRACCIONADOS",
+   "pagina": 127
+  },
+  "90.3.2.02": {
+   "descripcion": "FENILALANINA CUALITATIVA",
+   "pagina": 127
+  },
+  "90.3.3.01": {
+   "descripcion": "GALACTOSA CUANTITATIVA",
+   "pagina": 127
+  },
+  "90.3.3.02": {
+   "descripcion": "CURVA DE LACTOSA",
+   "pagina": 127
+  },
+  "90.3.4.01": {
+   "descripcion": "ADENOSIN DEAMINASA [ADA]",
+   "pagina": 127
+  },
+  "90.3.4.02": {
+   "descripcion": "ALDOLASA",
+   "pagina": 127
+  },
+  "90.3.4.03": {
+   "descripcion": "ALFA 1 ANTIQUIMIOTRIPSINA SEMIAUTOMATIZADA",
+   "pagina": 127
+  },
+  "90.3.4.04": {
+   "descripcion": "ALFA 1 ANTIQUIMIOTRIPSINA AUTOMATIZADA",
+   "pagina": 127
+  },
+  "90.3.4.05": {
+   "descripcion": "ALFA 1 ANTITRIPSINA SEMIAUTOMATIZADO",
+   "pagina": 127
+  },
+  "90.3.4.06": {
+   "descripcion": "ALFA 1 ANTITRIPSINA AUTOMATIZADA",
+   "pagina": 127
+  },
+  "90.3.4.07": {
+   "descripcion": "ALFA 1 GLICOPROTEÍNA ÁCIDA U OROMUCOIDE",
+   "pagina": 127
+  },
+  "90.3.4.08": {
+   "descripcion": "ALFA 2 ANTIPLASMINA FUNCIONAL",
+   "pagina": 127
+  },
+  "90.3.4.09": {
+   "descripcion": "APOLIPOPROTEÍNAS A1 SEMIAUTOMATIZADA",
+   "pagina": 127
+  },
+  "90.3.4.10": {
+   "descripcion": "APOLIPOPROTEÍNAS B SEMIAUTOMATIZADA",
+   "pagina": 127
+  },
+  "90.3.4.11": {
+   "descripcion": "APOLIPOPROTEÍNAS A1 AUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.12": {
+   "descripcion": "APOLIPOPROTEÍNAS B AUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.16": {
+   "descripcion": "CERULOPLASMINA SEMIAUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.17": {
+   "descripcion": "CERULOPLASMINA AUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.19": {
+   "descripcion": "COLINESTERASA EN ERITROCITOS [ACETILCOLINESTERASA]",
+   "pagina": 128
+  },
+  "90.3.4.20": {
+   "descripcion": "COLINESTERASA SERICA",
+   "pagina": 128
+  },
+  "90.3.4.21": {
+   "descripcion": "COPROPORFIRINAS EN ORINA DE 24 HORAS",
+   "pagina": 128
+  },
+  "90.3.4.22": {
+   "descripcion": "COPROPORFIRINAS EN ORINA DE 24 HORAS AUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.23": {
+   "descripcion": "D- XILOSA PRUEBA DE ABSORCIÓN",
+   "pagina": 128
+  },
+  "90.3.4.24": {
+   "descripcion": "DESHIDROGENASA HIDROXIBUTÍRICA",
+   "pagina": 128
+  },
+  "90.3.4.25": {
+   "descripcion": "FRUCTOSAMINA",
+   "pagina": 128
+  },
+  "90.3.4.26": {
+   "descripcion": "HEMOGLOBINA GLICOSILADA AUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.27": {
+   "descripcion": "HEMOGLOBINA GLICOSILADA MANUAL O SEMIAUTOMATIZADA",
+   "pagina": 128
+  },
+  "90.3.4.28": {
+   "descripcion": "HEMOSIDERINA EN ORINA",
+   "pagina": 128
+  },
+  "90.3.4.29": {
+   "descripcion": "ISOCITRATO DESHIDROGENABA",
+   "pagina": 128
+  },
+  "90.3.4.30": {
+   "descripcion": "LEUCINA AMINOPEPTIDASA",
+   "pagina": 128
+  },
+  "90.3.4.31": {
+   "descripcion": "LIPOPROTEÍNA A",
+   "pagina": 128
+  },
+  "90.3.4.32": {
+   "descripcion": "NUCLEOTIDASA 5",
+   "pagina": 128
+  },
+  "90.3.4.33": {
+   "descripcion": "PROTOPORFIRINA ZINC ERITROCITARIA",
+   "pagina": 128
+  },
+  "90.3.4.34": {
+   "descripcion": "SEROTONINA-5 HIDROXI-TRIPTAMINA",
+   "pagina": 128
+  },
+  "90.3.4.35": {
+   "descripcion": "SEROTONINA-5 HIDROXI-TRIPTAMINA EN ORINA DE 24HORAS",
+   "pagina": 128
+  },
+  "90.3.4.36": {
+   "descripcion": "TROPONINA I CUALITATIVA",
+   "pagina": 128
+  },
+  "90.3.4.37": {
+   "descripcion": "TROPONINA I CUANTITATIVA",
+   "pagina": 128
+  },
+  "90.3.4.38": {
+   "descripcion": "TROPONINA T CUALITATIVA",
+   "pagina": 128
+  },
+  "90.3.4.39": {
+   "descripcion": "TROPONINA T CUANTITATIVA",
+   "pagina": 128
+  },
+  "90.3.4.40": {
+   "descripcion": "TRIPTASA NIVELES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 128
+  },
+  "90.3.4.42": {
+   "descripcion": "CUANTIFICACIÓN DE OTRA ENZIMA (ESPECÍFICA)",
+   "pagina": 128
+  },
+  "90.3.5.01": {
+   "descripcion": "LÍQUIDO AMNIÓTICO CURVA ESPECTRAL O DE LILEY LÍQUIDO AMNIÓTICO ÍNDICE DE MADUREZ FETAL PULMONAR (LECITINA-ESFINGOMIELINA O",
+   "pagina": 128
+  },
+  "90.3.5.02": {
+   "descripcion": "SULFACTANTE-ALBUMINA FOSFATIDIL GLICEROL RECUENTO DE CÉLULAS LAMELARES O ESPECTROFOTOMETRÍA 650 nm)",
+   "pagina": 128
+  },
+  "90.3.5.03": {
+   "descripcion": "LÍQUIDO PERICÁRDICO (EXAMEN FÍSICO Y CITOQUÍMICO CON DENSIDAD Y PROTEÍNAS) LÍQUIDO SINOVIAL (EXAMEN FÍSICO Y CITOQUÍMICO CON RECUENTO Y MORFOLOGÍA DE",
+   "pagina": 128
+  },
+  "90.3.5.04": {
+   "descripcion": "ERITROCITOS Y LEUCOCITOS GLUCOSA PROTEÍNAS FACTOR R.A. COMPLEMENTO TEST DE MUCINA Y ANÁLISIS CON LUZ POLARIZADA)",
+   "pagina": 128
+  },
+  "90.3.5.05": {
+   "descripcion": "LÍQUIDO SINOVIAL CRISTALES",
+   "pagina": 128
+  },
+  "90.3.5.06": {
+   "descripcion": "OTROS LÍQUIDOS (EXAMEN FÍSICO Y CITOQUÍMICO CON RECUENTO Y MORFOLOGÍA DE ERITROCITOS Y LEUCOCITOS GLUCOSA PROTEÍNAS)",
+   "pagina": 128
+  },
+  "90.3.6.01": {
+   "descripcion": "ALUMINIO EN ORINA DE 24 HORAS",
+   "pagina": 128
+  },
+  "90.3.6.02": {
+   "descripcion": "AMONIO",
+   "pagina": 128
+  },
+  "90.3.6.03": {
+   "descripcion": "CALCIO AUTOMATIZADO",
+   "pagina": 128
+  },
+  "90.3.6.04": {
+   "descripcion": "CALCIO IÓNICO",
+   "pagina": 128
+  },
+  "90.3.6.05": {
+   "descripcion": "IONOGRAMA [CLORO SODIO POTASIO Y BICARBONATO O CALCIO]",
+   "pagina": 128
+  },
+  "90.3.6.08": {
+   "descripcion": "ZINC",
+   "pagina": 128
+  },
+  "90.3.6.09": {
+   "descripcion": "ZINC EN ORINA DE 24 HORAS",
+   "pagina": 128
+  },
+  "90.3.6.10": {
+   "descripcion": "ALUMINIO EN ORINA PARCIAL",
+   "pagina": 128
+  },
+  "90.3.6.11": {
+   "descripcion": "ALUMINIO EN SUERO",
+   "pagina": 128
+  },
+  "90.3.6.12": {
+   "descripcion": "ELECTROLITOS EN SUDOR [IONTOFORESIS] MEDICIÓN DIRECTA",
+   "pagina": 128
+  },
+  "90.3.6.13": {
+   "descripcion": "ELECTROLITOS EN SUDOR [IONTOFORESIS] MEDICIÓN INDIRECTA",
+   "pagina": 128
+  },
+  "90.3.6.14": {
+   "descripcion": "MAGNESIO IÓNICO",
+   "pagina": 128
+  },
+  "90.3.7.01": {
+   "descripcion": "VITAMINA A [RETINOL]",
+   "pagina": 128
+  },
+  "90.3.7.02": {
+   "descripcion": "VITAMINA B1 [TIAMINA]",
+   "pagina": 128
+  },
+  "90.3.7.03": {
+   "descripcion": "VITAMINA B12 [CIANOCOBALAMINA]",
+   "pagina": 128
+  },
+  "90.3.7.04": {
+   "descripcion": "VITAMINA B2 [RIBOFLAVINA]",
+   "pagina": 129
+  },
+  "90.3.7.05": {
+   "descripcion": "VITAMINA B6 [PIRIDOXINA]",
+   "pagina": 129
+  },
+  "90.3.7.06": {
+   "descripcion": "VITAMINA D 25 HIDROXI TOTAL [D2-D3] [CALCIFEROL]",
+   "pagina": 129
+  },
+  "90.3.7.07": {
+   "descripcion": "VITAMINA D 125 DIHIDROXI [D2-D3] [CALCIFIDOL]",
+   "pagina": 129
+  },
+  "90.3.7.08": {
+   "descripcion": "VITAMINA E [TOCOFEROL]",
+   "pagina": 129
+  },
+  "90.3.7.09": {
+   "descripcion": "VITAMINA C [ÁCIDO ASCÓRBICO]",
+   "pagina": 129
+  },
+  "90.3.7.11": {
+   "descripcion": "VITAMINA K",
+   "pagina": 129
+  },
+  "90.3.8.01": {
+   "descripcion": "ÁCIDO ÚRICO EN SUERO U OTROS FLUIDOS",
+   "pagina": 129
+  },
+  "90.3.8.02": {
+   "descripcion": "ÁCIDO ÚRICO EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.03": {
+   "descripcion": "ALBUMINA EN SUERO U OTROS FLUIDOS",
+   "pagina": 129
+  },
+  "90.3.8.04": {
+   "descripcion": "ALBUMINA EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.05": {
+   "descripcion": "AMILASA EN SUERO U OTROS FLUIDOS",
+   "pagina": 129
+  },
+  "90.3.8.06": {
+   "descripcion": "AMILASA EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.07": {
+   "descripcion": "ASPIRADO GÁSTRICO (EXAMEN FÍSICO Y CITOQUÍMICO CON RECUENTO DE POLIMORFONUCLEARES)",
+   "pagina": 129
+  },
+  "90.3.8.08": {
+   "descripcion": "BALANCE NITROGENADO [ÍNDICE CATABÓLICO]",
+   "pagina": 129
+  },
+  "90.3.8.09": {
+   "descripcion": "BILIRRUBINAS TOTAL Y DIRECTA",
+   "pagina": 129
+  },
+  "90.3.8.10": {
+   "descripcion": "CALCIO SEMIAUTOMATIZADO",
+   "pagina": 129
+  },
+  "90.3.8.11": {
+   "descripcion": "CALCIO AUTOMATIZADO EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.12": {
+   "descripcion": "CAPACIDAD DE COMBINACIÓN DEL HIERRO",
+   "pagina": 129
+  },
+  "90.3.8.13": {
+   "descripcion": "CLORO",
+   "pagina": 129
+  },
+  "90.3.8.14": {
+   "descripcion": "CLORO EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.15": {
+   "descripcion": "COLESTEROL DE ALTA DENSIDAD",
+   "pagina": 129
+  },
+  "90.3.8.16": {
+   "descripcion": "COLESTEROL DE BAJA DENSIDAD SEMIAUTOMATIZADO",
+   "pagina": 129
+  },
+  "90.3.8.17": {
+   "descripcion": "COLESTEROL DE BAJA DENSIDAD [LDL] AUTOMATIZADO",
+   "pagina": 129
+  },
+  "90.3.8.18": {
+   "descripcion": "COLESTEROL TOTAL",
+   "pagina": 129
+  },
+  "90.3.8.19": {
+   "descripcion": "CREATIN QUINASA (FRACCIÓN MB) SEMIAUTOMATIZADA",
+   "pagina": 129
+  },
+  "90.3.8.20": {
+   "descripcion": "CREATIN QUINASA (FRACCIÓN MB) AUTOMATIZADA",
+   "pagina": 129
+  },
+  "90.3.8.21": {
+   "descripcion": "CREATIN QUINASA TOTAL [CK-CPK]",
+   "pagina": 129
+  },
+  "90.3.8.22": {
+   "descripcion": "CREATINA",
+   "pagina": 129
+  },
+  "90.3.8.23": {
+   "descripcion": "CREATININA DEPURACIÓN",
+   "pagina": 129
+  },
+  "90.3.8.24": {
+   "descripcion": "CREATININA EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.26": {
+   "descripcion": "CUERPOS CETÓNICOS O CETONAS EN ORINA",
+   "pagina": 129
+  },
+  "90.3.8.27": {
+   "descripcion": "CUERPOS CETÓNICOS O CETONAS EN SANGRE",
+   "pagina": 129
+  },
+  "90.3.8.28": {
+   "descripcion": "DESHIDROGENASA LÁCTICA",
+   "pagina": 129
+  },
+  "90.3.8.29": {
+   "descripcion": "DESHIDROGENASA LÁCTICA ISOENZIMAS",
+   "pagina": 129
+  },
+  "90.3.8.30": {
+   "descripcion": "FOSFATABA ÁCIDA",
+   "pagina": 129
+  },
+  "90.3.8.31": {
+   "descripcion": "FOSFATASA ÁCIDA FRACCIÓN PROSTÁTICA SEMIAUTOMATIZADA",
+   "pagina": 129
+  },
+  "90.3.8.32": {
+   "descripcion": "FOSFATASA ÁCIDA FRACCIÓN PROSTÁTICA AUTOMATIZADA",
+   "pagina": 129
+  },
+  "90.3.8.33": {
+   "descripcion": "FOSFATASA ALCALINA",
+   "pagina": 129
+  },
+  "90.3.8.34": {
+   "descripcion": "FOSFATASA ALCALINA ESPECÍFICA DE HUESO",
+   "pagina": 129
+  },
+  "90.3.8.35": {
+   "descripcion": "FÓSFORO EN SUERO U OTROS FLUIDOS",
+   "pagina": 129
+  },
+  "90.3.8.36": {
+   "descripcion": "FÓSFORO EN ORINA DE 24 HORAS",
+   "pagina": 129
+  },
+  "90.3.8.37": {
+   "descripcion": "FRACCIÓN EXCRETADA DE SODIO",
+   "pagina": 129
+  },
+  "90.3.8.38": {
+   "descripcion": "GAMMA GLUTAMILTRANSFERASA",
+   "pagina": 129
+  },
+  "90.3.8.39": {
+   "descripcion": "GASES ARTERIALES (EN REPOSO O EN EJERCICIO)",
+   "pagina": 129
+  },
+  "90.3.8.40": {
+   "descripcion": "GLUCOSA EN ORINA",
+   "pagina": 129
+  },
+  "90.3.8.41": {
+   "descripcion": "GLUCOSA EN SUERO U OTRO FLUIDO DIFERENTE A ORINA",
+   "pagina": 129
+  },
+  "90.3.8.42": {
+   "descripcion": "GLUCOSA PRE Y POST CARGA DE GLUCOSA",
+   "pagina": 129
+  },
+  "90.3.8.43": {
+   "descripcion": "GLUCOSA PRE Y POST PRANDIAL ’ integralmente los servicios y tecnologías de salud",
+   "pagina": 129
+  },
+  "90.3.8.44": {
+   "descripcion": "GLUCOSA CURVA DE TOLERANCIA",
+   "pagina": 130
+  },
+  "90.3.8.45": {
+   "descripcion": "GLUCOSA TEST O’ SULLIVAN",
+   "pagina": 130
+  },
+  "90.3.8.46": {
+   "descripcion": "HIERRO TOTAL",
+   "pagina": 130
+  },
+  "90.3.8.47": {
+   "descripcion": "LIPASA",
+   "pagina": 130
+  },
+  "90.3.8.48": {
+   "descripcion": "UQUIDO AMNIÓTICO (EXAMEN FÍSICO Y CITOQUÍMICO: CÉLULAS ANARANJADAS TEST DE CLEMENS Y CREATININA)",
+   "pagina": 130
+  },
+  "90.3.8.49": {
+   "descripcion": "LÍQUIDO ASCITICO (EXAMEN FÍSICO Y CITOQUÍMICO)",
+   "pagina": 130
+  },
+  "90.3.8.50": {
+   "descripcion": "Líquido cefalorraquídeo (lcr examen físico y citoquímico con glucosa proteínas MORFOLOGIA DE ERITROCITOS Y DIFERENCIAL DE LEUCOCITOS)",
+   "pagina": 130
+  },
+  "90.3.8.51": {
+   "descripcion": "LÍQUIDO PERITONEAL (EXAMEN FÍSICO Y CITOQUIMICO CON DETECCIÓN DE ERITROCITOS RECUENTO Y MORFOLOGÍA DE LEUCOCITOS GLUCOSA PROTEÍNAS Y AMILASA)",
+   "pagina": 130
+  },
+  "90.3.8.52": {
+   "descripcion": "LÍQUIDO PLEURAL (EXAMEN FÍSICO Y CITOQUÍMICO CON RECUENTO Y MORFOLOGÍA DE LEUCOCITOS GLUCOSA Y DESHIDROGENASA LÁCTICA)",
+   "pagina": 130
+  },
+  "90.3.8.53": {
+   "descripcion": "LÍQUIDO SINOVIAL (EXAMEN FÍSICO Y CITOQUÍMICO CON RECUENTO Y MORFOLOGÍA DE ERITROCITOS Y LEUCOCITOS GLUCOSA PROTEÍNAS Y TEST DE MUCINA)",
+   "pagina": 130
+  },
+  "90.3.8.54": {
+   "descripcion": "MAGNESIO EN SUERO U OTROS FLUIDOS",
+   "pagina": 130
+  },
+  "90.3.8.55": {
+   "descripcion": "MAGNESIO EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.56": {
+   "descripcion": "NITRÓGENO UREICO",
+   "pagina": 130
+  },
+  "90.3.8.57": {
+   "descripcion": "NITRÓGENO UREICO EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.58": {
+   "descripcion": "OSMOLARIDAD CALCULADA",
+   "pagina": 130
+  },
+  "90.3.8.59": {
+   "descripcion": "POTASIO EN SUERO U OTROS FLUIDOS",
+   "pagina": 130
+  },
+  "90.3.8.60": {
+   "descripcion": "POTASIO EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.61": {
+   "descripcion": "PROTEÍNAS DIFERENCIADAS [ALBUMINA-GLOBULINA]",
+   "pagina": 130
+  },
+  "90.3.8.62": {
+   "descripcion": "PROTEÍNAS EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.63": {
+   "descripcion": "PROTEÍNAS TOTALES EN SUERO Y OTROS FLUIDOS",
+   "pagina": 130
+  },
+  "90.3.8.64": {
+   "descripcion": "SODIO EN SUERO U OTROS FLUIDOS",
+   "pagina": 130
+  },
+  "90.3.8.65": {
+   "descripcion": "SODIO EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.66": {
+   "descripcion": "TRANSAMINASA GLUTÁMICO-PIRÚVICA [ALANINO AMINO TRANSFERASA]",
+   "pagina": 130
+  },
+  "90.3.8.67": {
+   "descripcion": "TRANSAMINASA GLUTÁMICO OXALACÉTICA [ASPARTATO AMINO TRANSFERASA]",
+   "pagina": 130
+  },
+  "90.3.8.68": {
+   "descripcion": "TRIGLICERIDOS",
+   "pagina": 130
+  },
+  "90.3.8.69": {
+   "descripcion": "UREA EN SANGRE U OTROS FLUIDOS",
+   "pagina": 130
+  },
+  "90.3.8.70": {
+   "descripcion": "UREA EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.71": {
+   "descripcion": "AMILASA EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.72": {
+   "descripcion": "SODIO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.73": {
+   "descripcion": "CALCIO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.74": {
+   "descripcion": "PROTEÍNAS TOTALES EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.75": {
+   "descripcion": "FÓSFORO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.76": {
+   "descripcion": "CREATININA EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.77": {
+   "descripcion": "ÁCIDO ÚRICO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.78": {
+   "descripcion": "POTASIO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.79": {
+   "descripcion": "MAGNESIO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.80": {
+   "descripcion": "CLORO EN ORINA PARCIAL",
+   "pagina": 130
+  },
+  "90.3.8.81": {
+   "descripcion": "CREATINA EN ORINA DE 24 HORAS",
+   "pagina": 130
+  },
+  "90.3.8.83": {
+   "descripcion": "GLUCOSA SEMIAUTOMATIZADA [GLUCOMETRÍA]",
+   "pagina": 130
+  },
+  "90.3.8.84": {
+   "descripcion": "TEST DE O'SULLIVAN CONFIRMATORIO (CUATRO MUESTRAS)",
+   "pagina": 130
+  },
+  "90.3.8.85": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 3 HORAS (6 MUESTRAS: 0 30 60 90 120 Y 180 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.86": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 2 HORAS (3 MUESTRAS: 0 60 Y 120 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.87": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 2 HORAS (4 MUESTRAS: 0 30 60 Y 120 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.88": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 2 HORAS (5 MUESTRAS: 0 30 60 90 Y 120 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.89": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 3 HORAS (5 MUESTRAS: 0 30 60 120 Y 180 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.90": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 4 HORAS (6 MUESTRAS: 0 30 60 120 180 Y 240 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.91": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 4 HORAS (7 MUESTRAS: 0 30 60 90 120 180 Y 240 MINUTOS)",
+   "pagina": 130
+  },
+  "90.3.8.92": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 5 HORAS (7 MUESTRAS: 0 30 60 120 180 240 Y 300 MINUTOS)",
+   "pagina": 131
+  },
+  "90.3.8.93": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 5 HORAS (8 MUESTRAS: 0 30 60 90 120 180 240 Y 300 MINUTOS)",
+   "pagina": 131
+  },
+  "90.3.8.94": {
+   "descripcion": "PRUEBA DE TOLERANCIA A LA GLUCOSA POR 6 HORAS (8 MUESTRAS: 0 30 60 120 180 240 300 Y 360)",
+   "pagina": 131
+  },
+  "90.3.8.95": {
+   "descripcion": "CREATININA EN SUERO U OTROS FLUIDOS",
+   "pagina": 131
+  },
+  "90.4.0.01": {
+   "descripcion": "ANGIOTENSINA II",
+   "pagina": 131
+  },
+  "90.4.0.02": {
+   "descripcion": "ENZIMA CONVERTIDORA DE ANGIOTENSINA",
+   "pagina": 131
+  },
+  "90.4.0.04": {
+   "descripcion": "RENINA TOTAL",
+   "pagina": 131
+  },
+  "90.4.0.05": {
+   "descripcion": "RENINA ACTIVIDAD PLASMÁTICA",
+   "pagina": 131
+  },
+  "90.4.0.06": {
+   "descripcion": "LEPTINA",
+   "pagina": 131
+  },
+  "90.4.1.01": {
+   "descripcion": "SOMATOMEDINA C [FACTOR I DE CRECIMIENTO SIMILAR A LA INSULINA O IGF-1]",
+   "pagina": 131
+  },
+  "90.4.1.02": {
+   "descripcion": "HORMONA ANTIDIURÉTICA",
+   "pagina": 131
+  },
+  "90.4.1.03": {
+   "descripcion": "HORMONA ADRENOCORTICOTRÓPICA",
+   "pagina": 131
+  },
+  "90.4.1.04": {
+   "descripcion": "HORMONA DE CRECIMIENTO [SOMATOTRÓPICA]",
+   "pagina": 131
+  },
+  "90.4.1.05": {
+   "descripcion": "HORMONA FOLÍCULO ESTIMULANTE",
+   "pagina": 131
+  },
+  "90.4.1.06": {
+   "descripcion": "HORMONA FOLÍCULO ESTIMULANTE Y HORMONA LUTEINIZANTE PRE Y POST HORMONA LIBERADORA DE GONADOTROPINA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.1.07": {
+   "descripcion": "HORMONA LUTEINIZANTE",
+   "pagina": 131
+  },
+  "90.4.1.08": {
+   "descripcion": "PROLACTINA",
+   "pagina": 131
+  },
+  "90.4.1.09": {
+   "descripcion": "PROLACTINA (MEZCLA DE TRES MUESTRAS)",
+   "pagina": 131
+  },
+  "90.4.1.11": {
+   "descripcion": "HORMONA ADRENOCORTICOTRÓPICA PRE Y POST CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.01": {
+   "descripcion": "HORMONA DE CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST ESTIMULACIÓN CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.02": {
+   "descripcion": "HORMONA DEL CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST EJERCICIO CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.03": {
+   "descripcion": "HORMONA FOLÍCULO ESTIMULANTE Y HORMONA LUTEINIZANTE PRE Y POST OTRO ESTÍMULO CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.04": {
+   "descripcion": "PROLACTINA PRE Y POST ESTIMULACIÓN",
+   "pagina": 131
+  },
+  "90.4.2.05": {
+   "descripcion": "HORMONA DEL CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST ESTÍMULO CLONIDINA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.06": {
+   "descripcion": "HORMONÁ~DEL CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST ESTÍMULO GLUCAGÓN CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.07": {
+   "descripcion": "HORMONA DEL CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST ESTIMULO GLUCOSA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.08": {
+   "descripcion": "HORMONA DEL CRECIMIENTO [SOMATOTRÓPICA] PRE Y POST ESTÍMULO INSULINA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.2.10": {
+   "descripcion": "PROLACTINA PRE Y POST TRH CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.3.01": {
+   "descripcion": "CORTISOL PRE Y POST ESTIMULACIÓN 2 MUESTRAS",
+   "pagina": 131
+  },
+  "90.4.3.02": {
+   "descripcion": "CORTISOL PRE Y POSTSUPRESIÓN CON DEXAMETASONA",
+   "pagina": 131
+  },
+  "90.4.3.03": {
+   "descripcion": "CORTISOL Y GLUCOSA PRE Y POST INSULINA HASTA 4 MUESTRAS",
+   "pagina": 131
+  },
+  "90.4.4.01": {
+   "descripcion": "ESTRADIOL PRE Y POST GONADOTROPINA CORIÓNICA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.4.02": {
+   "descripcion": "HIDROXIPROGESTERONA 17 ALFA PRE Y POST HORMONA ADRENOCORTICOTRÓPICA CADA MUESTRA",
+   "pagina": 131
+  },
+  "90.4.4.03": {
+   "descripcion": "INHIBINA A",
+   "pagina": 131
+  },
+  "90.4.4.04": {
+   "descripcion": "INHIBINA B",
+   "pagina": 131
+  },
+  "90.4.4.05": {
+   "descripcion": "MACROPROLACTINA",
+   "pagina": 131
+  },
+  "90.4.5.01": {
+   "descripcion": "ANDROSTENEDIONA",
+   "pagina": 131
+  },
+  "90.4.5.03": {
+   "descripcion": "ESTRADIOL",
+   "pagina": 131
+  },
+  "90.4.5.04": {
+   "descripcion": "ESTRIOL",
+   "pagina": 131
+  },
+  "90.4.5.05": {
+   "descripcion": "ESTRIOL LIBRE",
+   "pagina": 131
+  },
+  "90.4.5.06": {
+   "descripcion": "ESTRÓGENOS (ESTRADIOL 17 BETA)",
+   "pagina": 131
+  },
+  "90.4.5.07": {
+   "descripcion": "ESTRONA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 131
+  },
+  "90.4.5.08": {
+   "descripcion": "GONADOTROPINA CORIÓNICA SUBUNIDAD BETA CUALITATIVA PRUEBA DE EMBARAZO EN ORINA O SUERO",
+   "pagina": 131
+  },
+  "90.4.5.09": {
+   "descripcion": "HIDROXIPROGESTERONA 17 ALFA",
+   "pagina": 131
+  },
+  "90.4.5.10": {
+   "descripcion": "PROGESTERONA",
+   "pagina": 131
+  },
+  "90.4.5.11": {
+   "descripcion": "HORMONA ANTIMULLERIANA",
+   "pagina": 131
+  },
+  "90.4.5.12": {
+   "descripcion": "ANDROSTERONA ■■■■■■ integralmente los servicios y tecnologías de salud",
+   "pagina": 131
+  },
+  "90.4.6.01": {
+   "descripcion": "TESTOSTERONA LIBRE",
+   "pagina": 132
+  },
+  "90.4.6.02": {
+   "descripcion": "TESTOSTERONA TOTAL",
+   "pagina": 132
+  },
+  "90.4.6.03": {
+   "descripcion": "TESTOSTERONA TOTAL PRE Y POST HORMONA ADRENOCORTICOTRÓPICA CADA MUESTRA",
+   "pagina": 132
+  },
+  "90.4.6.05": {
+   "descripcion": "DIHIDROTESTOSTERONA",
+   "pagina": 132
+  },
+  "90.4.7.01": {
+   "descripcion": "GLUCAGÓN",
+   "pagina": 132
+  },
+  "90.4.7.02": {
+   "descripcion": "INSULINA PRE Y POST GLUCOSA",
+   "pagina": 132
+  },
+  "90.4.7.03": {
+   "descripcion": "INSULINA CURVA (CINCO MUESTRAS)",
+   "pagina": 132
+  },
+  "90.4.7.04": {
+   "descripcion": "INSULINA (CADA MUESTRA)",
+   "pagina": 132
+  },
+  "90.4.7.05": {
+   "descripcion": "INSULINA LIBRE",
+   "pagina": 132
+  },
+  "90.4.7.06": {
+   "descripcion": "PÉPTICO C",
+   "pagina": 132
+  },
+  "90.4.7.07": {
+   "descripcion": "PROINSULINA",
+   "pagina": 132
+  },
+  "90.4.7.08": {
+   "descripcion": "SOMATOSTATINA",
+   "pagina": 132
+  },
+  "90.4.7.09": {
+   "descripcion": "ADIPONECTINA",
+   "pagina": 132
+  },
+  "90.4.7.10": {
+   "descripcion": "PROTEÍNA TRANSPORTADORA DE LA SOMATOMEDINA C",
+   "pagina": 132
+  },
+  "90.4.7.11": {
+   "descripcion": "INSULINA CURVA DE 2 HORAS (3 MUESTRAS: 0 60 Y 120 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.12": {
+   "descripcion": "INSULINA CURVA DE 2 HORAS (4 MUESTRAS: 0 30 60 Y 120 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.13": {
+   "descripcion": "INSULINA CURVA DE 3 HORAS (6 MUESTRAS: 0 30 60 90 120 Y 180 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.14": {
+   "descripcion": "INSULINA CURVA DE 4 HORAS (6 MUESTRAS: 0 30 60 120 180 Y 240 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.15": {
+   "descripcion": "INSULINA CURVA DE 4 HORAS (7 MUESTRAS: 0 30 60 90 120 180 Y 240 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.16": {
+   "descripcion": "INSULINA CURVA DE 5 HORAS (7 MUESTRAS: 0 30 60 120 180 240 Y 300 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.17": {
+   "descripcion": "INSULINA CURVA DE 5 HORAS (8 MUESTRAS: 0 30 60 90 120 180 240 Y 300 MINUTOS)",
+   "pagina": 132
+  },
+  "90.4.7.18": {
+   "descripcion": "INSULINA CURVA DE 6 HORAS (8 MUESTRAS: 0 30 60 120 180 240 300 Y 360)",
+   "pagina": 132
+  },
+  "90.4.7.19": {
+   "descripcion": "PÉPTIDO C PRE Y POST GLUCAGÓN",
+   "pagina": 132
+  },
+  "90.4.7.20": {
+   "descripcion": "ELASTASA PANCREÁTICA",
+   "pagina": 132
+  },
+  "90.4.7.21": {
+   "descripcion": "PÉPTIDO INTESTINAL VASOACTIVO",
+   "pagina": 132
+  },
+  "90.4.8.01": {
+   "descripcion": "ALDOSTERONA",
+   "pagina": 132
+  },
+  "90.4.8.02": {
+   "descripcion": "ALDOSTERONA EN ORINA",
+   "pagina": 132
+  },
+  "90.4.8.03": {
+   "descripcion": "ANDROSTENEDIOL GLUCURONIDO 3 ALFA",
+   "pagina": 132
+  },
+  "90.4.8.04": {
+   "descripcion": "CETOESTEROIDES 17",
+   "pagina": 132
+  },
+  "90.4.8.05": {
+   "descripcion": "CORTISOL DIFERENTES MUESTRAS",
+   "pagina": 132
+  },
+  "90.4.8.06": {
+   "descripcion": "CORTISOL (DOS MUESTRAS AM-PM)",
+   "pagina": 132
+  },
+  "90.4.8.07": {
+   "descripcion": "CORTISOL LIBRE EN ORINA DE 24 HORAS",
+   "pagina": 132
+  },
+  "90.4.8.08": {
+   "descripcion": "DEHIDROEPINANDROSTERONA",
+   "pagina": 132
+  },
+  "90.4.8.09": {
+   "descripcion": "DEHIDROEPINANDROSTERONA SULFATO [EPINANDROSTERONA - DHEA-SO4] CADA MUESTRA",
+   "pagina": 132
+  },
+  "90.4.8.10": {
+   "descripcion": "DEOXICORTISOL 11",
+   "pagina": 132
+  },
+  "90.4.8.11": {
+   "descripcion": "HIDROXICORTICOSTEROIDES 17",
+   "pagina": 132
+  },
+  "90.4.8.12": {
+   "descripcion": "CORTISOL AM",
+   "pagina": 132
+  },
+  "90.4.8.13": {
+   "descripcion": "CORTISOL PM",
+   "pagina": 132
+  },
+  "90.4.8.14": {
+   "descripcion": "HIDROXICORTICOESTEROIDES EN ORINA PARCIAL",
+   "pagina": 132
+  },
+  "90.4.8.15": {
+   "descripcion": "ALDOSTERONA PRE Y POST ESTÍMULO (ESPECIFICO)",
+   "pagina": 132
+  },
+  "90.4.9.01": {
+   "descripcion": "GLOBULINA TRANSPORTADORA DE TIROXINA",
+   "pagina": 132
+  },
+  "90.4.9.02": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES",
+   "pagina": 132
+  },
+  "90.4.9.04": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES ULTRASENSIBLE",
+   "pagina": 132
+  },
+  "90.4.9.05": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST ESTIMULACIÓN",
+   "pagina": 132
+  },
+  "90.4.9.06": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST ESTIMULACIÓN ULTRA SENSIBLE",
+   "pagina": 132
+  },
+  "90.4.9.07": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST HORMONA LIBERADORA DE TIROTROPINA 1 HORA TRES MUESTRAS",
+   "pagina": 132
+  },
+  "90.4.9.08": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST HORMONA LIBERADORA DE TIROTROPINA 2 HORAS CUATRO MUESTRAS",
+   "pagina": 132
+  },
+  "90.4.9.09": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST DOS MUESTRAS ULTRA SENSIBLE",
+   "pagina": 132
+  },
+  "90.4.9.10": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST HORMONA LIBERADORA DE TIROTROPINA 1 HORA TRES MUESTRAS ULTRASENSIBLE",
+   "pagina": 132
+  },
+  "90.4.9.11": {
+   "descripcion": "HORMONA PARATIROIDEA C TERMINAL",
+   "pagina": 133
+  },
+  "90.4.9.12": {
+   "descripcion": "HORMONA PARATIROIDEA MOLÉCULA INTACTA",
+   "pagina": 133
+  },
+  "90.4.9.13": {
+   "descripcion": "HORMONA PARATIROIDEA MOLÉCULA MEDIA",
+   "pagina": 133
+  },
+  "90.4.9.14": {
+   "descripcion": "HORMONA PARATIROIDEA N TERMINAL",
+   "pagina": 133
+  },
+  "90.4.9.15": {
+   "descripcion": "HORMONA ESTIMULANTE DEL TIROIDES PRE Y POST HORMONA LIBERADORA DE TIROTROPINA 2 HORAS CUATRO MUESTRAS ULTRASENSIBLE",
+   "pagina": 133
+  },
+  "90.4.9.16": {
+   "descripcion": "TIROXINA LIBRE PRE Y POST LEVOTIROXINA",
+   "pagina": 133
+  },
+  "90.4.9.20": {
+   "descripcion": "TIROGLOBULINA",
+   "pagina": 133
+  },
+  "90.4.9.21": {
+   "descripcion": "TIROXINA LIBRE",
+   "pagina": 133
+  },
+  "90.4.9.22": {
+   "descripcion": "TIROXINA TOTAL",
+   "pagina": 133
+  },
+  "90.4.9.23": {
+   "descripcion": "TRIYODOTIRONINA (CAPTACIÓN)",
+   "pagina": 133
+  },
+  "90.4.9.24": {
+   "descripcion": "TRIYODOTIRONINA LIBRE",
+   "pagina": 133
+  },
+  "90.4.9.25": {
+   "descripcion": "TRIYODOTIRONINA TOTAL",
+   "pagina": 133
+  },
+  "90.4.9.26": {
+   "descripcion": "TIROXINA NORMALIZADA",
+   "pagina": 133
+  },
+  "90.4.9.27": {
+   "descripcion": "TRIYODOTIRONINA REVERSA",
+   "pagina": 133
+  },
+  "90.5.0.01": {
+   "descripcion": "NIVEL DE LIDOCAÍNA [MONOETILGLICINEXILIDIDA-MEGX] EN SUERO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.0.02": {
+   "descripcion": "NIVEL DE LIDOCAINA [MONOETILGLICINEXILIDIDA-MEGX] EN ORINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.0.03": {
+   "descripcion": "NIVEL DE PROCAINAMIDA METABOLITOS N-ACETIL PROCAINAMIDA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.1.01": {
+   "descripcion": "CUMARÍNICOS",
+   "pagina": 133
+  },
+  "90.5.1.02": {
+   "descripcion": "WARFARINA CUALITATIVA SEMIAUTOMATIZADA O AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.1.03": {
+   "descripcion": "WARFARINA CUANTITATIVA SEMIAUTOMATIZADA O AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.1.04": {
+   "descripcion": "NIVEL DE INHIBIDORES DIRECTOS DEL FACTOR Xa",
+   "pagina": 133
+  },
+  "90.5.1.05": {
+   "descripcion": "NIVEL DE INHIBIDORES DIRECTOS DE LA TROMBINA",
+   "pagina": 133
+  },
+  "90.5.1.06": {
+   "descripcion": "NIVEL DE INHIBIDORES INDIRECTOS DEL FACTOR Xa (HEPARINA DE BAJO PESO MOLECULAR)",
+   "pagina": 133
+  },
+  "90.5.1.07": {
+   "descripcion": "HEPARINA NO FRACCIONADA DOSIFICACIÓN",
+   "pagina": 133
+  },
+  "90.5.2.01": {
+   "descripcion": "ÁCIDO VALPROICO AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.2.02": {
+   "descripcion": "ÁCIDO VALPROICO LIBRE AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.2.03": {
+   "descripcion": "BARBITÚRICOS CUANTITATIVO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.2.04": {
+   "descripcion": "BARBITÚRICOS SEMICUANTITATIVO MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.2.05": {
+   "descripcion": "CARBAMAZEPINA CUANTITATIVA SEMIAUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.2.06": {
+   "descripcion": "CARBAMAZEPINA CUANTITATIVA AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.2.08": {
+   "descripcion": "ETOSUXIMIDA CUANTITATIVA AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.2.10": {
+   "descripcion": "FENITOÍNA LIBRE AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.2.13": {
+   "descripcion": "FENITOÍNA TOTAL AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.2.14": {
+   "descripcion": "FENOBARBITAL NIVELES SÉRICOS AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.01": {
+   "descripcion": "ANFETAMINAS Y METANFETAMINAS CUANTITATIVAS AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.02": {
+   "descripcion": "ANFETAMINAS Y METANFETAMINAS SEMICUANTITATIVA MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.03": {
+   "descripcion": "ANTIDEPRESIVOS TRICÍCLICOS CUANTITATIVO AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.04": {
+   "descripcion": "ANTIDEPRESIVOS TRICÍCLICOS SEMICUANTITATIVO MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.05": {
+   "descripcion": "BENZODIACEPINAS CUANTITATIVAS AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.06": {
+   "descripcion": "BENZODIACEPINAS SEMICUANTITATIVO MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.07": {
+   "descripcion": "CLORPROMAZINA",
+   "pagina": 133
+  },
+  "90.5.3.08": {
+   "descripcion": "FENCICLIDINA",
+   "pagina": 133
+  },
+  "90.5.3.09": {
+   "descripcion": "FENOTIAZINAS AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.10": {
+   "descripcion": "FENOTIAZINAS MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.12": {
+   "descripcion": "LITIO AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.3.13": {
+   "descripcion": "LITIO SEMIAUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.4.01": {
+   "descripcion": "AMIKACINA AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.4.04": {
+   "descripcion": "GENTAMICINA AUTOMATIZADA",
+   "pagina": 133
+  },
+  "90.5.4.06": {
+   "descripcion": "KANAMICINA AUTOMATIZADO",
+   "pagina": 133
+  },
+  "90.5.4.07": {
+   "descripcion": "NETILMICINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.4.09": {
+   "descripcion": "TOBRAMICINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.4.10": {
+   "descripcion": "VANCOMICINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.4.16": {
+   "descripcion": "ITRACONAZOLE AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.5.01": {
+   "descripcion": "CICLOSERINA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.5.02": {
+   "descripcion": "CICLOSPORINA A O METABOLITOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.5.03": {
+   "descripcion": "TACROLIMUS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.5.04": {
+   "descripcion": "METOTREXATO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.5.05": {
+   "descripcion": "EVEROLIMUS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.01": {
+   "descripcion": "DIGITOXINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.02": {
+   "descripcion": "DIGITOXINA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.03": {
+   "descripcion": "DIGOXINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.04": {
+   "descripcion": "DIGOXINA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.06": {
+   "descripcion": "NITROPRUSIATO DE SODIO",
+   "pagina": 134
+  },
+  "90.5.6.07": {
+   "descripcion": "TEOFILINA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.6.08": {
+   "descripcion": "TEOFILINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.01": {
+   "descripcion": "ACETAMINOFEN AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.02": {
+   "descripcion": "ACETAMINOFEN SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.03": {
+   "descripcion": "ALCALOIDES AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.04": {
+   "descripcion": "ALCALOIDES SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.05": {
+   "descripcion": "ALCOHOL ETÍLICO AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.06": {
+   "descripcion": "ALCOHOL ETÍLICO SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.07": {
+   "descripcion": "ALCOHOL METÍLICO [FORMALDEHÍDO] MANUAL",
+   "pagina": 134
+  },
+  "90.5.7.08": {
+   "descripcion": "ALCOHOL METÍLICO [FORMALDEHÍDO] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.09": {
+   "descripcion": "ARSÉNICO SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.10": {
+   "descripcion": "ATROPÍNICOS AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.11": {
+   "descripcion": "ATROPÍNICOS SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.13": {
+   "descripcion": "BIPIRIDILO AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.14": {
+   "descripcion": "CAFEÍNA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.15": {
+   "descripcion": "CAFEÍNA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.16": {
+   "descripcion": "CANNABINOIDES AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.17": {
+   "descripcion": "CANNABINOIDES MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.18": {
+   "descripcion": "CARBAMATOS O METABOLITOS AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.19": {
+   "descripcion": "CARBAMATOS O METABOLITOS SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.20": {
+   "descripcion": "CIANUROS SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.21": {
+   "descripcion": "CIANUROS AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.22": {
+   "descripcion": "HIDROCARBUROS AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.23": {
+   "descripcion": "HIDROCARBUROS SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.24": {
+   "descripcion": "COCAÍNA O METABOLITOS MANUAL",
+   "pagina": 134
+  },
+  "90.5.7.25": {
+   "descripcion": "COCAÍNA O METABOLITOS SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.26": {
+   "descripcion": "COCAÍNA O METABOLITOS AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.27": {
+   "descripcion": "DROGAS DE ABUSO",
+   "pagina": 134
+  },
+  "90.5.7.28": {
+   "descripcion": "ESTRICNINA SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.29": {
+   "descripcion": "ESTRICNINA AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.30": {
+   "descripcion": "MERCURIO SEMIAUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.31": {
+   "descripcion": "MERCURIO AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.32": {
+   "descripcion": "METACUALONA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.33": {
+   "descripcion": "METACUALONA MANUAL",
+   "pagina": 134
+  },
+  "90.5.7.34": {
+   "descripcion": "METADONA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 134
+  },
+  "90.5.7.35": {
+   "descripcion": "METADONA MANUAL",
+   "pagina": 134
+  },
+  "90.5.7.36": {
+   "descripcion": "METALES PESADOS CADA UNO SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.37": {
+   "descripcion": "MONÓXIDO DE CARBONO [CARBOXIHEMOGLOBINA] SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.38": {
+   "descripcion": "MONÓXIDO DE CARBONO [CARBOXIHEMOGLOBINA] AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.39": {
+   "descripcion": "OPIÁCEOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.40": {
+   "descripcion": "OPIÁCEOS MANUAL",
+   "pagina": 135
+  },
+  "90.5.7.41": {
+   "descripcion": "ORGANOCLORADOS SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.42": {
+   "descripcion": "ORGANOFOSFORADOS SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.43": {
+   "descripcion": "ORGANOFOSFORADOS MANUAL",
+   "pagina": 135
+  },
+  "90.5.7.44": {
+   "descripcion": "PARANITROFENOL SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.45": {
+   "descripcion": "PIRETRINAS MANUAL",
+   "pagina": 135
+  },
+  "90.5.7.46": {
+   "descripcion": "PIRETRINAS SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.48": {
+   "descripcion": "PIRETROIDES MANUAL",
+   "pagina": 135
+  },
+  "90.5.7.49": {
+   "descripcion": "PRIMIDONA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.50": {
+   "descripcion": "PRIMIDONA MANUAL",
+   "pagina": 135
+  },
+  "90.5.7.51": {
+   "descripcion": "PROPOXIFENO AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.52": {
+   "descripcion": "PROPOXIFENO MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.53": {
+   "descripcion": "QUININA SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.55": {
+   "descripcion": "SALICILATOS AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.56": {
+   "descripcion": "SALICILATOS SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.58": {
+   "descripcion": "SOLVENTES O METABOLITOS AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.59": {
+   "descripcion": "SUSTANCIAS ALUCINOGENAS",
+   "pagina": 135
+  },
+  "90.5.7.60": {
+   "descripcion": "TALIO SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.61": {
+   "descripcion": "FENOL SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.7.62": {
+   "descripcion": "ÁCIDO HIPÚRICO SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.5.8.01": {
+   "descripcion": "NIVEL DE SUSTANCIA TERAPÉUTICA (ESPECÍFICA)",
+   "pagina": 135
+  },
+  "90.6.0.01": {
+   "descripcion": "ANT1ESTREPTOLISINA AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.02": {
+   "descripcion": "ANTIESTREPTOLISINA MANUAL",
+   "pagina": 135
+  },
+  "90.6.0.03": {
+   "descripcion": "Bordetella pertussi ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.04": {
+   "descripcion": "Bordetella pertussi ANTICUERPOS Ig G SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.05": {
+   "descripcion": "Bordetella pertussi ANTICUERPOS Ig G AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.06": {
+   "descripcion": "Bordetella pertussi ANTICUERPOS Ig M SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.07": {
+   "descripcion": "Bordetella pertussi ANTICUERPOS Ig M AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.08": {
+   "descripcion": "Borrelia burgdorferi ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.09": {
+   "descripcion": "Borrelia burgdorferi ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.10": {
+   "descripcion": "Brucella abortus ANTICUERPOS Ig G SEMIAUTOMATIZADA O AUTOMATIZADA",
+   "pagina": 135
+  },
+  "90.6.0.11": {
+   "descripcion": "Brucella abortus ANTICUERPOS Ig M SEMIAUTOMATIZADA O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.12": {
+   "descripcion": "Brucella spp ANTICUERPOS SEMIAUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.13": {
+   "descripcion": "Brucella spp ANTICUERPOS MANUAL",
+   "pagina": 135
+  },
+  "90.6.0.14": {
+   "descripcion": "Campylobacter jejuni ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.15": {
+   "descripcion": "Campylobacter jejuni ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.16": {
+   "descripcion": "Chlamydia pneumoniae ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.17": {
+   "descripcion": "Chlamydia psittaci ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.18": {
+   "descripcion": "Chlamydia trachomatis ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.19": {
+   "descripcion": "Chlamydia trachomatis ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.20": {
+   "descripcion": "Chlamydia trachomatis ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.21": {
+   "descripcion": "Chlamydia trachomatis ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.22": {
+   "descripcion": "Helicobacter pylori ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.23": {
+   "descripcion": "Helicobacter pylori ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.24": {
+   "descripcion": "Helicobacter pylori ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.25": {
+   "descripcion": "Helicobacter pylori ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 135
+  },
+  "90.6.0.26": {
+   "descripcion": "Legionella spp ANTICUERPOS Ig G SEROTIPOS 1-14 SEMIAUTOMATIZADO O A UTOMATIZA DO",
+   "pagina": 136
+  },
+  "90.6.0.27": {
+   "descripcion": "Legionella pneumoniae ANTICUERPOS SEMIAUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.28": {
+   "descripcion": "Legionella pneumoniae ANTICUERPOS AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.29": {
+   "descripcion": "Leptospira ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.30": {
+   "descripcion": "Leptospira ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.31": {
+   "descripcion": "Mycobacterium leprae ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.32": {
+   "descripcion": "Mycobacterium tuberculosis ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.33": {
+   "descripcion": "Mycoplasma pneumoniae ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.34": {
+   "descripcion": "Mycoplasma pneumoniae ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.35": {
+   "descripcion": "Mycoplasma pneumoniae ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.36": {
+   "descripcion": "Mycoplasma pneumoniae ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.37": {
+   "descripcion": "Shiguella ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.38": {
+   "descripcion": "Streptococcus B hemolítico, ANTICUERPOS DESOXIRIBONUCLEASA B",
+   "pagina": 136
+  },
+  "90.6.0.39": {
+   "descripcion": "Treponema pallidum ANTICUERPOS (PRUEBA TREPONEMICA) MANUAL O SEMIAUTOMATIZADA O AUTOMATIZADA",
+   "pagina": 136
+  },
+  "90.6.0.40": {
+   "descripcion": "Treponema pallidum ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.41": {
+   "descripcion": "Treponema pallidum ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.45": {
+   "descripcion": "Bartonella henselae ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.46": {
+   "descripcion": "Bartonella henselae ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.47": {
+   "descripcion": "Bartonella quintana ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.48": {
+   "descripcion": "Coxiella burnetii ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.49": {
+   "descripcion": "Coxiella burnetii ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.0.50": {
+   "descripcion": "Actynomices ANTICUERPOS",
+   "pagina": 136
+  },
+  "90.6.0.51": {
+   "descripcion": "Neisseria gonorrhoeae ANTICUERPOS",
+   "pagina": 136
+  },
+  "90.6.0.52": {
+   "descripcion": "Streptococcus pneumoniae (SEROTIPOS ESPECÍFICOS) ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.02": {
+   "descripcion": "Aspergillus ANTICUERPOS MANUAL",
+   "pagina": 136
+  },
+  "90.6.1.03": {
+   "descripcion": "Blastomyces ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.04": {
+   "descripcion": "Cándida albicans ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.05": {
+   "descripcion": "Cándida albicans ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.06": {
+   "descripcion": "Cándida albicans ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.07": {
+   "descripcion": "Cisticerco ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.08": {
+   "descripcion": "Cisticerco ANTICUERPOS Ig G CONFIRMATORIO MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.09": {
+   "descripcion": "Cisticerco ANTICUERPOS TOTALES",
+   "pagina": 136
+  },
+  "90.6.1.10": {
+   "descripcion": "Echinococcus ANTICUERPOS",
+   "pagina": 136
+  },
+  "90.6.1.11": {
+   "descripcion": "Coccidioides ANTICUERPOS",
+   "pagina": 136
+  },
+  "90.6.1.12": {
+   "descripcion": "Cryptococcus neoformans ANTICUERPOS MANUAL",
+   "pagina": 136
+  },
+  "90.6.1.13": {
+   "descripcion": "Entamoeba histolítica ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.14": {
+   "descripcion": "Entamoeba histolítica ANTICUERPOS MANUAL",
+   "pagina": 136
+  },
+  "90.6.1.15": {
+   "descripcion": "Giardia lamblia ANTICUERPO Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.16": {
+   "descripcion": "Glardia lambí la ANTICUERPO Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.17": {
+   "descripcion": "Giardia lamblia ANTICUERPO Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.18": {
+   "descripcion": "Histoplasma capsulatum ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.19": {
+   "descripcion": "HONGOS ANTICUERPOS TOTALES MANUAL",
+   "pagina": 136
+  },
+  "90.6.1.20": {
+   "descripcion": "HONGOS ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.21": {
+   "descripcion": "Leishmanla ANTICUERPOS MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.22": {
+   "descripcion": "Plasmodium ANTICUERPOS MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.23": {
+   "descripcion": "Paracoccidiodes ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.25": {
+   "descripcion": "Toxocara canis ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.26": {
+   "descripcion": "Toxoplasma gondii ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.27": {
+   "descripcion": "Toxoplasma gondii ANTICUERPOS Ig G AUTOMATIZADO",
+   "pagina": 136
+  },
+  "90.6.1.28": {
+   "descripcion": "Toxoplasma gondii ANTICUERPOS Ig G MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.29": {
+   "descripcion": "Toxoplasma gondii ANTICUERPOS Ig M AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.30": {
+   "descripcion": "Toxoplasma gondii ANTICUERPOS Ig M MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.31": {
+   "descripcion": "Trypanosoma cruzi ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.32": {
+   "descripcion": "Trypanosoma cruzi ANTICUERPOS MANUAL",
+   "pagina": 137
+  },
+  "90.6.1.33": {
+   "descripcion": "Trypanosoma cruzi ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.34": {
+   "descripcion": "TEST DE AVIDEZ ANTICUERPOS Ig G Toxoplasma SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.35": {
+   "descripcion": "Aspergillus ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.36": {
+   "descripcion": "Aspergillus ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.37": {
+   "descripcion": "Trichenella ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.38": {
+   "descripcion": "Saccharomyces cerevisiae ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.39": {
+   "descripcion": "Saccharomyces cerevisiae ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.40": {
+   "descripcion": "Rickettsia spp ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.1.41": {
+   "descripcion": "Rickettsia spp ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.01": {
+   "descripcion": "Adenovirus ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.02": {
+   "descripcion": "Adenovirus ANTICUERPOS Ig G MANUAL",
+   "pagina": 137
+  },
+  "90.6.2.03": {
+   "descripcion": "Adenovirus ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.04": {
+   "descripcion": "Adenovirus ANTICUERPOS Ig M MANUAL",
+   "pagina": 137
+  },
+  "90.6.2.05": {
+   "descripcion": "Citomegalovirus ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.06": {
+   "descripcion": "Citomegalovirus ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.07": {
+   "descripcion": "Dengue ANTICUERPOS Ig G",
+   "pagina": 137
+  },
+  "90.6.2.08": {
+   "descripcion": "Dengue ANTICUERPOS Ig M",
+   "pagina": 137
+  },
+  "90.6.2.09": {
+   "descripcion": "Dengue ANTICUERPOS TOTALES",
+   "pagina": 137
+  },
+  "90.6.2.10": {
+   "descripcion": "Enterovirus ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.11": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig A (CÁPSULA EB-VCA-A) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.12": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig G (CÁPSULA EB-VCA-G) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.13": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig G (NUCLEARES EBNA-G) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.14": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig G (TEMPRANOS G) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.15": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig M (CÁPSULA EB-VCA-M) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.16": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig M (NUCLEARES EBNA-M) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.17": {
+   "descripcion": "Epstein-Barr ANTICUERPOS Ig A (TEMPRANOS A) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.18": {
+   "descripcion": "Hepatitis A ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.19": {
+   "descripcion": "Hepatitis A ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.20": {
+   "descripcion": "Hepatitis B ANTICUERPOS CENTRAL lg M [ANTI-CORE HBC-Mf SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.21": {
+   "descripcion": "Hepatitis B ANTICUERPOS CENTRAL TOTALES [ANTI-CORE HBc] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.22": {
+   "descripcion": "Hepatitis B ANTICUERPOS E [ANTI-HBe] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.23": {
+   "descripcion": "Hepatitis B ANTICUERPOS S [ANTI-HBs] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.24": {
+   "descripcion": "Hepatitis B ANTICUERPOS DNA POLIMERASA AUTOMATIZADA",
+   "pagina": 137
+  },
+  "90.6.2.25": {
+   "descripcion": "Hepatitis C ANTICUERPO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.26": {
+   "descripcion": "Hepatitis delta ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.27": {
+   "descripcion": "Hepatitis delta ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.28": {
+   "descripcion": "Herpes I ANTICUERPOS Ig G MANUAL, SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.29": {
+   "descripcion": "Herpes I ANTICUERPOS Ig M MANUAL, SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.30": {
+   "descripcion": "Herpes II ANTICUERPOS Ig G MANUAL, SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.31": {
+   "descripcion": "Herpes II ANTICUERPOS Ig M MANUAL, SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.32": {
+   "descripcion": "HTLV-I Y II ANTICUERPOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.33": {
+   "descripcion": "HTLV-I Y II ANTICUERPOS TOTALES CONFIRMATORIO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 137
+  },
+  "90.6.2.34": {
+   "descripcion": "Influenza TIPO A ANTICUERPOS Ig G",
+   "pagina": 137
+  },
+  "90.6.2.35": {
+   "descripcion": "Influenza TIPO A ANTICUERPOS Ig M ■ - integralmente los servicios y tecnologías de salud",
+   "pagina": 137
+  },
+  "90.6.2.36": {
+   "descripcion": "Influenza TIPO B ANTICUERPOS Ig G",
+   "pagina": 138
+  },
+  "90.6.2.37": {
+   "descripcion": "Influenza TIPO B ANTICUERPOS Ig M",
+   "pagina": 138
+  },
+  "90.6.2.38": {
+   "descripcion": "Parotiditis ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.39": {
+   "descripcion": "Poliovirus ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.40": {
+   "descripcion": "Poliovirus ANTICUERPOS SEROTIPOS 1-3 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.41": {
+   "descripcion": "Rubeola ANTICUERPOS Ig G AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.42": {
+   "descripcion": "Rubeola ANTICUERPOS Ig G SEMIAUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.43": {
+   "descripcion": "Rubeola ANTICUERPOS ig M AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.44": {
+   "descripcion": "Rubeola ANTICUERPOS Ig M SEMIAUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.45": {
+   "descripcion": "Sarampión ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.46": {
+   "descripcion": "Sarampión ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.47": {
+   "descripcion": "Varicela zoster ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.48": {
+   "descripcion": "Varicela zoster ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.49": {
+   "descripcion": "Virus de Inmunodeficiencia Humana 1 Y 2 ANTICUERPOS",
+   "pagina": 138
+  },
+  "90.6.2.50": {
+   "descripcion": "Virus de Inmunodeficiencia Humana PRUEBA CONFIRMATORIA",
+   "pagina": 138
+  },
+  "90.6.2.51": {
+   "descripcion": "Virus de Encefalitis ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.52": {
+   "descripcion": "Virus de Fiebre Amarilla ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.53": {
+   "descripcion": "Virus Sincitial Respiratorio ANTICUERPOS Ig G",
+   "pagina": 138
+  },
+  "90.6.2.54": {
+   "descripcion": "Virus Sincitial Respiratorio ANTICUERPOS Ig M",
+   "pagina": 138
+  },
+  "90.6.2.55": {
+   "descripcion": "Toxocara spp ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.56": {
+   "descripcion": "Helicobacter pylori ANTÍGENO",
+   "pagina": 138
+  },
+  "90.6.2.57": {
+   "descripcion": "Pneumocystis carinü ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.58": {
+   "descripcion": "Parotiditis ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.59": {
+   "descripcion": "Parvovirus B19 ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.60": {
+   "descripcion": "Citomegalovirus ANTICUERPOS Ig G MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.61": {
+   "descripcion": "Citomegalovirus ANTICUERPOS Ig M MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.62": {
+   "descripcion": "Hepatitis B ANTICUERPOS S [ANTI-HBs] MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.63": {
+   "descripcion": "Hepatitis C ANTICUERPOS MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.64": {
+   "descripcion": "Rubeola ANTICUERPOS MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.65": {
+   "descripcion": "Sarampión ANTICUERPOS MANUAL",
+   "pagina": 138
+  },
+  "90.6.2.66": {
+   "descripcion": "Hepatitis E ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.67": {
+   "descripcion": "Hepatitis E ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.68": {
+   "descripcion": "TEST DE AVIDEZ ANTICUERPOS Ig G Rubeola SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.69": {
+   "descripcion": "TEST DE AVIDEZ ANTICUERPOS Ig G Citomegalovirus SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.2.70": {
+   "descripcion": "SARS CoV2 [COVID-19] ANTICUERPOS Ig G",
+   "pagina": 138
+  },
+  "90.6.2.71": {
+   "descripcion": "SARS CoV2 [COVID-19] ANTICUERPOS Ig M",
+   "pagina": 138
+  },
+  "90.6.3.01": {
+   "descripcion": "Adenovirus ANTÍGENO",
+   "pagina": 138
+  },
+  "90.6.3.02": {
+   "descripcion": "ANTÍGENO P 24 Virus de Inmunodeficiencia Humana 1",
+   "pagina": 138
+  },
+  "90.6.3.03": {
+   "descripcion": "ANTÍGENOS BACTERIANOS MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.04": {
+   "descripcion": "ANTÍGENOS FEBRILES MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.05": {
+   "descripcion": "Arbovirus ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.06": {
+   "descripcion": "Bordetella pertussi ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.07": {
+   "descripcion": "Chlamydia trachomatis ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.08": {
+   "descripcion": "Chlamydia trachomatis ANTÍGENO MANUAL",
+   "pagina": 138
+  },
+  "90.6.3.10": {
+   "descripcion": "Coxsackie A ANTÍGENO POR NEUTRALIZACIÓN SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.12": {
+   "descripcion": "Coxsackie B ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.14": {
+   "descripcion": "Cryptococcus neoformans ANTÍGENO",
+   "pagina": 138
+  },
+  "90.6.3.15": {
+   "descripcion": "Entamoeba histolitica ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 138
+  },
+  "90.6.3.16": {
+   "descripcion": "Giardia lamblia MANUAL",
+   "pagina": 138
+  },
+  "90.6.3.17": {
+   "descripcion": "Hepatitis B ANTÍGENO DE SUPERFICIE [Ag HBs]",
+   "pagina": 138
+  },
+  "90.6.3.18": {
+   "descripcion": "Hepatitis B ANTÍGENO e [Ag HBe] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.19": {
+   "descripcion": "Hepatitis delta ANTÍGENO [Ag HVD] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.20": {
+   "descripcion": "Herpes simplex ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.21": {
+   "descripcion": "Influenza ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.22": {
+   "descripcion": "Legionella spp ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.23": {
+   "descripcion": "Neisseria gonorrhoeae ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.24": {
+   "descripcion": "Parainfluenza TIPO 1 3 ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.25": {
+   "descripcion": "Pneumocystis carinii ANTÍGENO MANUAL O SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.26": {
+   "descripcion": "Rotavirus ANTÍGENOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.27": {
+   "descripcion": "Rotavirus ANTÍGENOS MANUAL",
+   "pagina": 139
+  },
+  "90.6.3.28": {
+   "descripcion": "Salmonella spp IDENTIFICACIÓN MANUAL",
+   "pagina": 139
+  },
+  "90.6.3.29": {
+   "descripcion": "Virus Sincitial Respiratorio ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.31": {
+   "descripcion": "Streptococcus pneumoniae ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.32": {
+   "descripcion": "Hepatitis B [HBsAg] ANTÍGENO DE SUPERFICIE PRUEBA DE NEUTRALIZACIÓN AUTOMATIZADA",
+   "pagina": 139
+  },
+  "90.6.3.33": {
+   "descripcion": "Aspergillus spp ANTÍGENO (GALACTOMANAN) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.34": {
+   "descripcion": "Cándida spp ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.35": {
+   "descripcion": "Cryptosporidium spp ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.36": {
+   "descripcion": "Giardia lamblia ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.37": {
+   "descripcion": "Histoplasma capsulatum ANTÍGENO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.38": {
+   "descripcion": "Plasmodium spp ANTÍGENO MANUAL O SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.3.39": {
+   "descripcion": "Clostridium difficile ANTÍGENO A Y B",
+   "pagina": 139
+  },
+  "90.6.3.40": {
+   "descripcion": "SARS CoV 2 [COVID-19] ANTÍGENO",
+   "pagina": 139
+  },
+  "90.6.3.41": {
+   "descripcion": "Dengue ANTIGENO MANUAL",
+   "pagina": 139
+  },
+  "90.6.4.01": {
+   "descripcion": "ACETILCOLINA RECEPTORES ANTICUERPOS BLOQUEADORES AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.04": {
+   "descripcion": "ADN CADENA SENCILLA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.05": {
+   "descripcion": "ADRENAL AUTOANTICUERPOS SEMIAUTOMATIZADA O AUTOMATIZADA",
+   "pagina": 139
+  },
+  "90.6.4.06": {
+   "descripcion": "ANTICUERPOS NUCLEARES EXTRACTABLES TOTALES [ENA] SS-A [Ro] SS-B [La] RNP y Sm SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.07": {
+   "descripcion": "CARDIOLIPINA ANTICUERPOS lg A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.08": {
+   "descripcion": "CARDIOLIPINA ANTICUERPOS lg G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.09": {
+   "descripcion": "CARDIOLIPINA ANTICUERPOS lg M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.10": {
+   "descripcion": "CÉLULAS DE PURKINGE ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.11": {
+   "descripcion": "CÉLULAS PARIETALES ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.13": {
+   "descripcion": "CENTROMERO ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.14": {
+   "descripcion": "CITOPLASMA DE NEUTRÓFILOS ANTICUERPOS TOTALES [C-ANCA O P-ANCA] MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.15": {
+   "descripcion": "CITOPLASMA DE NEUTRÓFILOS ANTICUERPOS TOTALES [C ANCA O P ANCA] AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.16": {
+   "descripcion": "DEOXIRRIBONUCLEASA B AUTOANTICUERPOS [ANTI ADN B] AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.17": {
+   "descripcion": "DNA n ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.18": {
+   "descripcion": "DNA n ANTICUERPOS MANUAL",
+   "pagina": 139
+  },
+  "90.6.4.19": {
+   "descripcion": "ESPERMATOZOIDES ANTICUERPOS AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.20": {
+   "descripcion": "ESPERMATOZOIDES ANTICUERPOS MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.21": {
+   "descripcion": "FACTOR ANTINÚCLEO ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.22": {
+   "descripcion": "FOSFOLÍPIDOS ANTICUERPOS lg G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.23": {
+   "descripcion": "FOSFOLÍPIDOS ANTICUERPOS lg M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.24": {
+   "descripcion": "HISTONA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.25": {
+   "descripcion": "INSULINA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.26": {
+   "descripcion": "INSULINA ANTICUERPOS ISLOTES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.28": {
+   "descripcion": "ISOLEUCOAGLUTININAS",
+   "pagina": 139
+  },
+  "90.6.4.29": {
+   "descripcion": "Jol ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 139
+  },
+  "90.6.4.30": {
+   "descripcion": "SSB [La] ANTICUERPOS lg G SEMIAUTOMATIZADO O AUTOMATIZADO integralmente los servicios y tecnologías de salud",
+   "pagina": 139
+  },
+  "90.6.4.31": {
+   "descripcion": "MEMBRANA BASAL DEL GLOMERULO ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.32": {
+   "descripcion": "MITOCONDRIA ANTICUERPOS AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.33": {
+   "descripcion": "MITOCONDRIA ANTICUERPOS MANUAL",
+   "pagina": 140
+  },
+  "90.6.4.34": {
+   "descripcion": "MITOCONDRIA ANTICUERPOS SEMIAUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.35": {
+   "descripcion": "MÚSCULO ESTRIADO ANTICUERPOS",
+   "pagina": 140
+  },
+  "90.6.4.36": {
+   "descripcion": "MÚSCULO LISO ANTICUERPOS AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.37": {
+   "descripcion": "MÚSCULO LISO ANTICUERPOS MANUAL",
+   "pagina": 140
+  },
+  "90.6.4.38": {
+   "descripcion": "MÚSCULO LISO ANTICUERPOS SEMIAUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.40": {
+   "descripcion": "ANTICUERPOS ANTINUCLEARES AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.41": {
+   "descripcion": "ANTICUERPOS ANTINUCLEARES MANUAL",
+   "pagina": 140
+  },
+  "90.6.4.42": {
+   "descripcion": "ANTICUERPOS ANTINUCLEARES SEMIAUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.43": {
+   "descripcion": "ANTICUERPOS PLAQUETARIOS DETECCIÓN MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.44": {
+   "descripcion": "ANTICUERPOS PLAQUETARIOS DETECCIÓN AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.45": {
+   "descripcion": "PLAQUETAS ANTICUERPOS CIRCULANTES Ig G Ig M e Ig A SEMIAUTOMATIZADO O------------------ AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.46": {
+   "descripcion": "PLAQUETAS ANTÍGENOS ASOCIADOS A ANTICUERPOS Ig G Ig M e Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.47": {
+   "descripcion": "PM/SCL ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.48": {
+   "descripcion": "PM1 ANTICUERPOS ASOCIADOS A POLIMIOSITIS AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.49": {
+   "descripcion": "PM2 ANTICUERPOS AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.50": {
+   "descripcion": "PROTEÍNA RIBOSOMAL P ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.51": {
+   "descripcion": "QUERATINA ANTICUERPOS",
+   "pagina": 140
+  },
+  "90.6.4.52": {
+   "descripcion": "RECEPTORES BETA-2 ADRENERGICOS ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.53": {
+   "descripcion": "RNP ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.54": {
+   "descripcion": "SSA [Ro] ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.55": {
+   "descripcion": "SCL-70 ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.56": {
+   "descripcion": "Sm ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.57": {
+   "descripcion": "TIROIDEOS COLOIDALES ANTICUERPOS",
+   "pagina": 140
+  },
+  "90.6.4.58": {
+   "descripcion": "AUTOMArfzADO °S0MALES ANT!CUERP0S (TIROIDEOS PEROXIDASA ANTICUERPOS}--------------",
+   "pagina": 140
+  },
+  "90.6.4.59": {
+   "descripcion": "TIROIDEOS MICROSOMALES ANTICUERPOS (TIROIDEOS PEROXIDASA ANTICUERPOS) MANUAL",
+   "pagina": 140
+  },
+  "90.6.4.60": {
+   "descripcion": "SElÍAUTOMATIZADOMALES ANTICUERP0S Í^O'DEOS PEROXIDASA ANTICUERPOS)--------------",
+   "pagina": 140
+  },
+  "90.6.4.62": {
+   "descripcion": "TIROIDEOS PEROXIDASA ANTICUERPOS",
+   "pagina": 140
+  },
+  "90.6.4.63": {
+   "descripcion": "TIROIDEOS TIROGLOBULÍNICOS ANTICUERPOS AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.64": {
+   "descripcion": "TIROIDEOS TIROGLOBULÍNICOS ANTICUERPOS MANUAL",
+   "pagina": 140
+  },
+  "90.6.4.65": {
+   "descripcion": "TIROIDEOS TIROGLOBULÍNICOS ANTICUERPOS SEMIAUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.66": {
+   "descripcion": "CITRULINA ANTICUERPOS [ANTI PÉPTIDO CÍCLICO CITRULINADO] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.67": {
+   "descripcion": "HORMONA PARATIROIDEA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.68": {
+   "descripcion": "ACETILCOLINA RECEPTORES ANTICUERPOS FIJADORES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.69": {
+   "descripcion": "ACETILCOLINA RECEPTORES ANTICUERPOS MODULADORES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.70": {
+   "descripcion": "ANTICUERPOS ACUAPORINA 4 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.71": {
+   "descripcion": "ENDOMISIO ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.72": {
+   "descripcion": "ENDOMISIO ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.73": {
+   "descripcion": "ENDOMISIO ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.74": {
+   "descripcion": "GLIADINA ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.75": {
+   "descripcion": "GLIADINA ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.76": {
+   "descripcion": "GLIADINA ANTICUERPOS Ig M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.77": {
+   "descripcion": "TRANSGLUTAMINASA ANTICUERPOS Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.78": {
+   "descripcion": "TRANSGLUTAMINASA ANTICUERPOS Ig G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.79": {
+   "descripcion": "TRANSGLUTAMINASA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.80": {
+   "descripcion": "BETA 2 GLICOPROTEÍNA I Ig A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 140
+  },
+  "90.6.4.81": {
+   "descripcion": "BETA 2 GLICOPROTEÍNA I lg G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.82": {
+   "descripcion": "BETA 2 GLICOPROTEÍNA I lg M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.83": {
+   "descripcion": "ÁCIDO GLUTÁMICO DECARBOXILASA ANTICUERPO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.84": {
+   "descripcion": "MICROSOMALES HÍGADO Y RIÑÓN ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.85": {
+   "descripcion": "MIELOPEROXIDASA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.86": {
+   "descripcion": "PROTEINASA 3 ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.87": {
+   "descripcion": "NEURONALES ANTICUERPOS (ANTI-Hu Yo R¡ Fifisina CV2 Ma2) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.88": {
+   "descripcion": "GANGLIOSIDOS ANTICUERPOS lg G SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.89": {
+   "descripcion": "GANGLIOSIDOS ANTICUERPOS lg M SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.90": {
+   "descripcion": "ANTÍGENO SOLUBLE DE HÍGADO ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.91": {
+   "descripcion": "TIROSINASA MÚSCULO ESPECÍFICA [MUSK] ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.92": {
+   "descripcion": "ANTICUERPOS ANTI RECEPTOR DE TSH SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.93": {
+   "descripcion": "N-METIL ASPARTATO RECEPTOR ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.94": {
+   "descripcion": "21 HIDROXILASA ANTICUERPOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.96": {
+   "descripcion": "OTRO ANTICUERPO (ESPECÍFICO) PARA LA UNIÓN NEUROMUSCULAR SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.4.97": {
+   "descripcion": "ANTICUERPOS ANTIFOSFOLIPASA A2",
+   "pagina": 141
+  },
+  "90.6.4.98": {
+   "descripcion": "IDENTIFICACIÓN DE OTROS ANTICUERPOS (ESPECÍFICO) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.5.01": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO CLASE I (A B C)",
+   "pagina": 141
+  },
+  "90.6.5.02": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO CLASE I Y II (A B C DR DQ DP)",
+   "pagina": 141
+  },
+  "90.6.5.03": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO LOCUS B",
+   "pagina": 141
+  },
+  "90.6.5.04": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO LOCUS DR",
+   "pagina": 141
+  },
+  "90.6.5.06": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO CLASE II (DR DQ DP)",
+   "pagina": 141
+  },
+  "90.6.5.09": {
+   "descripcion": "ANTICUERPOS CITOTÓXICOS ANTI HLA",
+   "pagina": 141
+  },
+  "90.6.5.12": {
+   "descripcion": "TIPIFICACIÓN DE ANTÍGENO LEUCOCITARIO HUMANO LOCUS A",
+   "pagina": 141
+  },
+  "90.6.5.13": {
+   "descripcion": "TIPIFICACIÓN DE ANTÍGENO LEUCOCITARIO HUMANO LOCUS DR ALTA RESOLUCIÓN",
+   "pagina": 141
+  },
+  "90.6.5.14": {
+   "descripcion": "TIPIFICACIÓN DE ANTÍGENO LEUCOCITARIO HUMANO LOCUS DQ",
+   "pagina": 141
+  },
+  "90.6.5.17": {
+   "descripcion": "TIPIFICACIÓN ANTÍGENO LEUCOCITARIO HUMANO LOCUS B27",
+   "pagina": 141
+  },
+  "90.6.5.18": {
+   "descripcion": "TIPIFICACIÓN DE ANTÍGENO LEUCOCITARIO HUMANO LOCUS C",
+   "pagina": 141
+  },
+  "90.6.5.19": {
+   "descripcion": "TIPIFICACIÓN DE ANTÍGENO LEUCOCITARIO HUMANO LOCUS DP",
+   "pagina": 141
+  },
+  "90.6.5.20": {
+   "descripcion": "ANTICUERPOS DONANTE ESPECÍFICO {DONANTE - RECEPTOR TRASPLANTE)",
+   "pagina": 141
+  },
+  "90.6.5.21": {
+   "descripcion": "ANTICUERPOS ANTI HLA CLASE I {P.R.A) CUALITATIVO",
+   "pagina": 141
+  },
+  "90.6.5.22": {
+   "descripcion": "ANTICUERPOS ANTI HLA CLASE II (P.R.A) CUALITATIVO",
+   "pagina": 141
+  },
+  "90.6.5.23": {
+   "descripcion": "ANTICUERPOS ANTI HLA CLASE I (P.R.A) CUANTITATIVO",
+   "pagina": 141
+  },
+  "90.6.5.24": {
+   "descripcion": "ANTICUERPOS ANTI HLA CLASE II (P.R.A) CUANTITATIVO",
+   "pagina": 141
+  },
+  "90.6.5.25": {
+   "descripcion": "ANTICUERPOS ANTI HLA ANTÍGENO AISLADO CLASE I",
+   "pagina": 141
+  },
+  "90.6.5.26": {
+   "descripcion": "ANTICUERPOS ANTI HLA ANTÍGENO AISLADO CLASE II",
+   "pagina": 141
+  },
+  "90.6.5.27": {
+   "descripcion": "PRUEBA DE QUIMERISMO",
+   "pagina": 141
+  },
+  "90.6.6.01": {
+   "descripcion": "ÁCIDO SIÁLICO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.02": {
+   "descripcion": "ALFA FETOPROTEÍNA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.03": {
+   "descripcion": "ANTÍGENO CARCINOEMBRIONARIO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.04": {
+   "descripcion": "ANTÍGENO DE CÁNCER DE MAMA [CA 15-3] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.05": {
+   "descripcion": "ANTÍGENO DE CÁNCER DE OVARIO [CA 125] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.06": {
+   "descripcion": "ANTÍGENO DE CÁNCER DE TUBO DIGESTIVO [CA 19-9] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.10": {
+   "descripcion": "ANTÍGENO ESPECÍFICO DE PRÓSTATA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.11": {
+   "descripcion": "ANTÍGENO ESPECÍFICO DE PRÓSTATA FRACCIÓN LIBRE SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.12": {
+   "descripcion": "ANTÍGENO ESPECÍFICO DE PRÓSTATA VELOCIDAD DE CAMBIO 2 MUESTRAS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.13": {
+   "descripcion": "ANTÍGENO POLIPÉPTIDO DE TEJIDO O ANTÍGENO DE PROLIFERACIÓN CELULAR AUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.14": {
+   "descripcion": "ANTÍGENO POLIPÉPTIDO DE TEJIDO O ANTÍGENO DE PROLIFERACIÓN CELULAR SEMIAUTOMATIZADO",
+   "pagina": 141
+  },
+  "90.6.6.18": {
+   "descripcion": "ANTÍGENO TUMORAL DE VEJIGA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.20": {
+   "descripcion": "BETA 2 MICROGLOBULINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.21": {
+   "descripcion": "CALCITONINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.22": {
+   "descripcion": "ENOLASA NEURONAL ESPECÍFICA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.23": {
+   "descripcion": "FACTOR ALFA DE NECROSIS TUMORAL SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.24": {
+   "descripcion": "GASTRINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.25": {
+   "descripcion": "GONADOTROPINA CORIÓNICA SUBUNIDAD BETA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.26": {
+   "descripcion": "GONADOTROPINA CORIÓNICA SUBUNIDAD BETA FRACCIÓN LIBRE SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.27": {
+   "descripcion": "CROMOGRANINA A SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.6.28": {
+   "descripcion": "PROTEÍNA EPIDIDIMAL HUMANA 4 (HE-4) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.01": {
+   "descripcion": "CULTIVO MIXTO DE LINFOCITOS",
+   "pagina": 142
+  },
+  "90.6.7.02": {
+   "descripcion": "LEUCOCITOS CD14 MONOCITOS GRANULOCITOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.04": {
+   "descripcion": "LEUCOCITOS CD33 MONOCITOS GRANULOCITOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.06": {
+   "descripcion": "LEUCOCITOS CD34 CÉLULAS PROGENITORAS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.07": {
+   "descripcion": "LEUCOCITOS CD34 CÉLULAS PROGENITORAS POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.08": {
+   "descripcion": "LEUCOCITOS CD45 LEUCOCITOS TOTALES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.09": {
+   "descripcion": "LEUCOCITOS CD45 LEUCOCITOS TOTALES POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.10": {
+   "descripcion": "LEUCOCITOS MPO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.11": {
+   "descripcion": "LINFOCITOS B (CD19 Y CD20) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.12": {
+   "descripcion": "LINFOCITOS T CD3 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.13": {
+   "descripcion": "LINFOCITOS T CD3 POR INMUNOFLUORESCENCIA",
+   "pagina": 142
+  },
+  "90.6.7.14": {
+   "descripcion": "LINFOCITOS T CD4 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.15": {
+   "descripcion": "LINFOCITOS T CD4 POR INMUNOFLUORESCENCIA",
+   "pagina": 142
+  },
+  "90.6.7.16": {
+   "descripcion": "LINFOCITOS CD5 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.17": {
+   "descripcion": "LINFOCITOS CD5 POR INMUNOFLUORESCENCIA",
+   "pagina": 142
+  },
+  "90.6.7.18": {
+   "descripcion": "LINFOCITOS CD7 LINFOCITOS T Y NK SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.19": {
+   "descripcion": "LINFOCITOS CD7 LINFOCITOS T Y NK POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.20": {
+   "descripcion": "LINFOCITOS T CD8 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.21": {
+   "descripcion": "LINFOCITOS T CD8 POR INMUNOFLUORESCENCIA",
+   "pagina": 142
+  },
+  "90.6.7.22": {
+   "descripcion": "LINFOCITOS CD10 LINFOCITOS PRE-B [CALLA] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.23": {
+   "descripcion": "LINFOCITOS CD10 LINFOCITOS PRE-B [CALLA] POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.24": {
+   "descripcion": "LINFOCITOS CD11 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.25": {
+   "descripcion": "LINFOCITOS CD11 POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.26": {
+   "descripcion": "LINFOCITOS CD13 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.28": {
+   "descripcion": "LINFOCITOS CD15 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.29": {
+   "descripcion": "LINFOCITOS CD15 POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.30": {
+   "descripcion": "LINFOCITOS CD16 LINFOCITOS NK SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.31": {
+   "descripcion": "LINFOCITOS CD16 LINFOCITOS NK POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.32": {
+   "descripcion": "LINFOCITOS CD22 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.35": {
+   "descripcion": "LINFOCITOS CD23 POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.36": {
+   "descripcion": "Automatizado8 l,nfocitos t act|Vados y b linfocitos nk semiautomatizado o",
+   "pagina": 142
+  },
+  "90.6.7.37": {
+   "descripcion": "LINFOCITOS CD38 LINFOCITOS T ACTIVADOS Y B, LINFOCITOS NK POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.38": {
+   "descripcion": "LINFOCITOS CD56 LINFOCITOS NK SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.39": {
+   "descripcion": "LINFOCITOS CD56 LINFOCITOS NK POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.40": {
+   "descripcion": "LINFOCITOS CD79a SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.41": {
+   "descripcion": "LINFOCITOS CD79a POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.43": {
+   "descripcion": "LINFOCITOS CD79b POR INMUNOHISTOQUÍMICA",
+   "pagina": 142
+  },
+  "90.6.7.44": {
+   "descripcion": "LINFOCITOS T CUANTIFICACIÓN CD3 CD4 CD8 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.46": {
+   "descripcion": "MONOCITOS CD45 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 142
+  },
+  "90.6.7.48": {
+   "descripcion": "MONOCITOS CD64 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.49": {
+   "descripcion": "MONOCITOS CD64 POR INMUNOHISTOQUÍMICA",
+   "pagina": 143
+  },
+  "90.6.7.51": {
+   "descripcion": "PLAQUETAS CD41 POR INMUNOHISTOQUÍMICA",
+   "pagina": 143
+  },
+  "90.6.7.54": {
+   "descripcion": "LINFOCITOS B DE MEMORIA SUBPOBLACIONES IgD CD27 CD19 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.55": {
+   "descripcion": "EXPRESIÓN DE PERFORINAS EN CÉLULAS NK SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.56": {
+   "descripcion": "PLASMOBLASTOS CD38: CD19 IgD CD38 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.57": {
+   "descripcion": "LINFOCITOS ALFA BETA (CD4 CDS): TC Rab CD4 CD8 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.58": {
+   "descripcion": "LINFOCITOS B TOTALES MÁS EXPRESIÓN DEL RECEPTOR DEL COMPLEMENTO CR2: CD45 CD19 CD21 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.59": {
+   "descripcion": "LINFOCITOS B TRANSICIONALES: CD24 CD19 CD38 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.60": {
+   "descripcion": "LINFOCITOS NK: EXPRESIÓN DE CD107a SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.61": {
+   "descripcion": "LINFOCITOS NK: ENSAYO DE CITOTOXICIDAD SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.62": {
+   "descripcion": "LINFOCITOS T (CD3 CD4 CD8 DOBLEMENTE NEGATIVOS) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.63": {
+   "descripcion": "LINFOCITOS T (CD3 CD4 CD8 RELACIÓN CD4/CD8) Y LINFOCITOS B (CD19 CD20) RECUENTO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.64": {
+   "descripcion": "LINFOCITOS T SUBPOBLACIONES PRINCIPALES: CD45 CD3 CD4 CD8 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.65": {
+   "descripcion": "MARCADOR TCR ALFA BETA (TCRab) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.66": {
+   "descripcion": "MONOCITOS CD14",
+   "pagina": 143
+  },
+  "90.6.7.68": {
+   "descripcion": "SUBPOBLACIONES DE LINFOCITOS T B NK Y MONOCITOS EN LEUCOCITOS CD45 SEMIAUTOMATIZADO O AUTOMATIZADO SUBPOBLACIONES EXTENDIDAS DE LINFOCITOS B (VIRGENES Y DE MEMORIA CON O SIN",
+   "pagina": 143
+  },
+  "90.6.7.69": {
+   "descripcion": "CAMBIO DE ISOTIPO PLASMOBLASTOS Y TRANSICIONALES) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.70": {
+   "descripcion": "SUBPOBLACIONES EXTENDIDAS DE LINFOCITOS T (AYUDADORES Y CITOTÓXICOS VIRGENES Y DE MEMORIA CENTRAL Y EFECTORA) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.7.71": {
+   "descripcion": "EXPRESIÓN DE CD40 EN LINFOCITOS B",
+   "pagina": 143
+  },
+  "90.6.7.72": {
+   "descripcion": "EXPRESIÓN DE CD40L EN LINFOCITOS T",
+   "pagina": 143
+  },
+  "90.6.7.73": {
+   "descripcion": "EXPRESIÓN DE HLA CLASE II EN LINFOCITOS T Y B A PARTIR DE LEUCOCITOS CD45+",
+   "pagina": 143
+  },
+  "90.6.7.74": {
+   "descripcion": "EXPRESIÓN DE IFNGR1 E IL12RB1 EN LINFOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.75": {
+   "descripcion": "EXPRESIÓN INTRACELULAR DE SAP EN LINFOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.76": {
+   "descripcion": "LINFOPROLIFERACIÓN A ANTI-CD3+ ANTI-CD28",
+   "pagina": 143
+  },
+  "90.6.7.77": {
+   "descripcion": "LINFOPROLIFERACIÓN A MITÓGENO",
+   "pagina": 143
+  },
+  "90.6.7.78": {
+   "descripcion": "APOPTOSIS DE LINFOCITOS T",
+   "pagina": 143
+  },
+  "90.6.7.79": {
+   "descripcion": "EXPRESIÓN DE CD18 A PARTIR DE LEUCOCITOS CD45+",
+   "pagina": 143
+  },
+  "90.6.7.80": {
+   "descripcion": "DOCKS INTRACELULAR EN LINFOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.82": {
+   "descripcion": "LINFOCITOS T NK INVARIANTES",
+   "pagina": 143
+  },
+  "90.6.7.83": {
+   "descripcion": "LINFOCITOS T DOBLEMENTE NEGATIVOS TCR ALFA-BETA",
+   "pagina": 143
+  },
+  "90.6.7.84": {
+   "descripcion": "LINFOCITOS T REGULADORES",
+   "pagina": 143
+  },
+  "90.6.7.85": {
+   "descripcion": "LINFOCITOS T EMIGRANTES TÍMICOS",
+   "pagina": 143
+  },
+  "90.6.7.86": {
+   "descripcion": "XIAP INTRACELULAR EN LEUCOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.87": {
+   "descripcion": "WASp INTRACELULAR EN LEUCOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.88": {
+   "descripcion": "PRUEBA FUNCIONAL PARA XIAP EN MONOCITOS",
+   "pagina": 143
+  },
+  "90.6.7.89": {
+   "descripcion": "IDENTIFICACIÓN ANTIGENOS PLAQUETARIOS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.01": {
+   "descripcion": "BETA 2 GLICOPROTEÍNA I SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.02": {
+   "descripcion": "CAMPO OSCURO PARA CUALQUIER MUESTRA",
+   "pagina": 143
+  },
+  "90.6.8.03": {
+   "descripcion": "CÉLULAS ROJAS GLICOFORINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.05": {
+   "descripcion": "COMPLEJOS INMUNES CIRCULANTES SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.06": {
+   "descripcion": "COMPLEMENTO C1Q SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.07": {
+   "descripcion": "ELECTROFORESIS DE AMINOÁCIDOS EN ORINA",
+   "pagina": 143
+  },
+  "90.6.8.10": {
+   "descripcion": "ELECTROFORESIS DE LIPOPROTEÍNAS SEMIAUTOMATIZADO Y AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.11": {
+   "descripcion": "ELECTROFORESIS DE PROTEÍNAS DE LÍQUIDO CEFALORRAQUÍDEO [DETECCIÓN DE BANDAS OLIGOCLONALES] SEMIAUTOMATIZADO Y AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.12": {
+   "descripcion": "ELECTROFORESIS DE PROTEÍNAS SEMIAUTOMATIZADO Y AUTOMATIZADO",
+   "pagina": 143
+  },
+  "90.6.8.13": {
+   "descripcion": "FACTOR INTRÍNSECO ANTICUERPOS SEMIAUTOMATIZADO Y AUTOMATIZADO ■ - integralmente los servicios y tecnologías de salud",
+   "pagina": 143
+  },
+  "90.6.8.14": {
+   "descripcion": "FAGOCITOSIS ESTUDIO",
+   "pagina": 144
+  },
+  "90.6.8.18": {
+   "descripcion": "Hepatitis C PRUEBA CONFIRMATORIA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.22": {
+   "descripcion": "HISTAMINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.23": {
+   "descripcion": "INHIBIDOR C1 ESTERABA CONCENTRACIÓN O FUNCIONAL SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.24": {
+   "descripcion": "INMUNOFIJACIÓN SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.25": {
+   "descripcion": "INMUNOFIJACIÓN AUTOMATIZADA",
+   "pagina": 144
+  },
+  "90.6.8.26": {
+   "descripcion": "INMUNOGLOBULINA A [Ig A] SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.27": {
+   "descripcion": "INMUNOGLOBULINA A [Ig A] AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.28": {
+   "descripcion": "INMUNOGLOBULINA G [Ig G] SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.29": {
+   "descripcion": "INMUNOGLOBULINA G [Ig G] AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.30": {
+   "descripcion": "INMUNOGLOBULINA G [Ig G] SUBCLASES 1 2 3 4 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.31": {
+   "descripcion": "INMUNOGLOBULINA M [Ig M] SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.32": {
+   "descripcion": "INMUNOGLOBULINA M [Ig M] AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.33": {
+   "descripcion": "INMUNOGLOBULINA D [Ig D] SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.34": {
+   "descripcion": "INMUNOGLOBULINA E [Ig E] ESPECÍFICA (DOSIFICACIÓN CADA ALERGENO) SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.35": {
+   "descripcion": "INMUNOGLOBULINA E [Ig E] SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.36": {
+   "descripcion": "INMUNOGLOBULINA E [Ig E] AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.37": {
+   "descripcion": "INMUNOGLOBULINAS CADENAS LIVIANAS KAPPA Y LAMBDA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.38": {
+   "descripcion": "PLAQUETAS FACTOR 4 SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.39": {
+   "descripcion": "RECEPTORES DE INTERLEUQUINA 2 CD25 POR INMUNOHISTOQUÍMICA",
+   "pagina": 144
+  },
+  "90.6.8.41": {
+   "descripcion": "PROCALCITONINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.42": {
+   "descripcion": "INMUNOGLOBULINAS CADENAS LIVIANAS LIBRES KAPPA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.43": {
+   "descripcion": "TnMUNOGLOBULINAS CADENAS LIVIANAS LIBRES LAMBDA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.44": {
+   "descripcion": "DETERMINACIÓN DE LA EXPLOSIÓN RESPIRATORIA DE LOS GRANULOCITOS",
+   "pagina": 144
+  },
+  "90.6.8.45": {
+   "descripcion": "TOXOIDE DIFTÉRICO ANTICUERPOS Ig G",
+   "pagina": 144
+  },
+  "90.6.8.46": {
+   "descripcion": "TOXOIDE TETÁNICO ANTICUERPOS Ig G",
+   "pagina": 144
+  },
+  "90.6.8.47": {
+   "descripcion": "PROCALCITONINA MANUAL",
+   "pagina": 144
+  },
+  "90.6.8.48": {
+   "descripcion": "INTERFERON GAMMA [GAMMAINTERFERÓN]",
+   "pagina": 144
+  },
+  "90.6.8.50": {
+   "descripcion": "PRESEPSINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.51": {
+   "descripcion": "CALPROTECTINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.52": {
+   "descripcion": "INTERLEUQUINA 1",
+   "pagina": 144
+  },
+  "90.6.8.53": {
+   "descripcion": "INTERLEUQUINA 6",
+   "pagina": 144
+  },
+  "90.6.8.54": {
+   "descripcion": "FACTOR DE CRECIMIENTO PLACENTARIO (PGIF)",
+   "pagina": 144
+  },
+  "90.6.8.55": {
+   "descripcion": "TIROSINQUINASA SOLUBLE (Sfltl)",
+   "pagina": 144
+  },
+  "90.6.8.56": {
+   "descripcion": "INMUNOGLOBULINAS CADENAS PESADAS SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.8.58": {
+   "descripcion": "HEMOGLOBINAS (ESPECÍFICO) CUALITATIVA O CUANTITATIVA",
+   "pagina": 144
+  },
+  "90.6.9.01": {
+   "descripcion": "AGLUTININAS AL FRÍO",
+   "pagina": 144
+  },
+  "90.6.9.02": {
+   "descripcion": "AGLUTININAS AL CALOR",
+   "pagina": 144
+  },
+  "90.6.9.03": {
+   "descripcion": "ANTICUERPOS HETEROFILOS MANUAL SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.04": {
+   "descripcion": "COMPLEMENTO HEMOLÍTICO AL 50% [CH 50] MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.05": {
+   "descripcion": "COMPLEMENTO SÉRICO C3 SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.06": {
+   "descripcion": "COMPLEMENTO SÉRICO C3 AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.07": {
+   "descripcion": "COMPLEMENTO SÉRICO C4 SEMIAUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.08": {
+   "descripcion": "COMPLEMENTO SÉRICO C4 AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.10": {
+   "descripcion": "FACTOR REUMATOIDEO SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.11": {
+   "descripcion": "FACTOR REUMATOIDEO MANUAL",
+   "pagina": 144
+  },
+  "90.6.9.12": {
+   "descripcion": "PREALBÚMINA SEMIAUTOMATIZADO O AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.13": {
+   "descripcion": "PROTEÍNA C REACTIVA ALTA PRECISIÓN AUTOMATIZADO",
+   "pagina": 144
+  },
+  "90.6.9.14": {
+   "descripcion": "PROTEÍNA C REACTIVA MANUAL O SEMIAUTOMATIZADO",
+   "pagina": 145
+  },
+  "90.6.9.15": {
+   "descripcion": "PRUEBA NO TREPONÉMICA MANUAL",
+   "pagina": 145
+  },
+  "90.6.9.17": {
+   "descripcion": "CRIOGLOBULINAS",
+   "pagina": 145
+  },
+  "90.7.0.01": {
+   "descripcion": "AZUCARES REDUCTORES EN HECES",
+   "pagina": 145
+  },
+  "90.7.0.02": {
+   "descripcion": "COPROLÓGICO",
+   "pagina": 145
+  },
+  "90.7.0.03": {
+   "descripcion": "COPROLÓGICO POR CONCENTRACIÓN",
+   "pagina": 145
+  },
+  "90.7.0.04": {
+   "descripcion": "COPROSCÓPICO",
+   "pagina": 145
+  },
+  "90.7.0.05": {
+   "descripcion": "FROTIS RECTAL (IDENTIFICACIÓN DE TROFOZOITOS)",
+   "pagina": 145
+  },
+  "90.7.0.06": {
+   "descripcion": "GRASAS NEUTRAS EN HECES [SUDÁN 111]",
+   "pagina": 145
+  },
+  "90.7.0.07": {
+   "descripcion": "OXIUROS IDENTIFICACIÓN PERIANAL [CINTA ADHESIVA O PRUEBA DE GRAHAM]",
+   "pagina": 145
+  },
+  "90.7.0.08": {
+   "descripcion": "SANGRE OCULTA EN MATERIA FECAL [GUAYACO O EQUIVALENTE]",
+   "pagina": 145
+  },
+  "90.7.0.09": {
+   "descripcion": "SANGRE OCULTA EN MATERIA FECAL (DETERMINACIÓN DE HEMOGLOBINA HUMANA ESPECÍFICA)",
+   "pagina": 145
+  },
+  "90.7.0.10": {
+   "descripcion": "UROBILINÓGENO EN MATERIA FECAL CUALITATIVO",
+   "pagina": 145
+  },
+  "90.7.0.11": {
+   "descripcion": "UROBILINÓGENO EN MATERIA FECAL CUANTITATIVO",
+   "pagina": 145
+  },
+  "90.7.0.12": {
+   "descripcion": "SANGRE OCULTA EN MATERIA FECAL [GUAYACO O EQUIVALENTE] SERIADO TRES MUESTRAS",
+   "pagina": 145
+  },
+  "90.7.0.13": {
+   "descripcion": "COPROLÓGICO SERIADO TRES MUESTRAS",
+   "pagina": 145
+  },
+  "90.7.0.14": {
+   "descripcion": "COPROSCÓPICO SERIADO TRES MUESTRAS",
+   "pagina": 145
+  },
+  "90.7.0.15": {
+   "descripcion": "ESTEATOCRITO ÁCIDO",
+   "pagina": 145
+  },
+  "90.7.0.16": {
+   "descripcion": "SANGRE OCULTA EN MATERIA FECAL CUANTITATIVA",
+   "pagina": 145
+  },
+  "90.7.1.01": {
+   "descripcion": "AZUCARES REDUCTORES EN ORINA",
+   "pagina": 145
+  },
+  "90.7.1.02": {
+   "descripcion": "HEMOGLOBINURIA",
+   "pagina": 145
+  },
+  "90.7.1.03": {
+   "descripcion": "PROTEÍNAS DE BENCE JONES MANUAL",
+   "pagina": 145
+  },
+  "90.7.1.04": {
+   "descripcion": "RECUENTO DE ADDIS",
+   "pagina": 145
+  },
+  "90.7.1.05": {
+   "descripcion": "RECUENTO HAMBURGUER",
+   "pagina": 145
+  },
+  "90.7.1.06": {
+   "descripcion": "UROANÁLISIS",
+   "pagina": 145
+  },
+  "90.7.1.07": {
+   "descripcion": "UROBILINÓGENO EN ORINA PARCIAL",
+   "pagina": 145
+  },
+  "90.7.1.08": {
+   "descripcion": "GLÓBULOS ROJOS MORFOLOGÍA EN ORINA",
+   "pagina": 145
+  },
+  "90.7.1.09": {
+   "descripcion": "DENSIDAD URINARIA",
+   "pagina": 145
+  },
+  "90.7.2.01": {
+   "descripcion": "ESPERMOGRAMA BÁSICO",
+   "pagina": 145
+  },
+  "90.7.2.02": {
+   "descripcion": "MOCO CERVICAL ANÁLISIS",
+   "pagina": 145
+  },
+  "90.7.2.03": {
+   "descripcion": "LÍQUIDO PROSTÁTICO (EXAMEN MICROSCÓPICO)",
+   "pagina": 145
+  },
+  "90.7.2.04": {
+   "descripcion": "PARÁSITOS EN BILIS JUGO DUODENAL EXPECTORACIONES U OTRAS SECRECIONES",
+   "pagina": 145
+  },
+  "90.8.3.02": {
+   "descripcion": "GALACTOSA CURVA DE TOLERANCIA",
+   "pagina": 145
+  },
+  "90.8.3.03": {
+   "descripcion": "GANGLIÓSIDOS CUALITATIVOS",
+   "pagina": 145
+  },
+  "90.8.3.05": {
+   "descripcion": "PIRUVATOCINASA ACTIVIDAD",
+   "pagina": 145
+  },
+  "90.8.3.08": {
+   "descripcion": "ÁCIDO ORÓTICO",
+   "pagina": 145
+  },
+  "90.8.3.09": {
+   "descripcion": "AMINOÁCIDOS CUALITATIVOS",
+   "pagina": 145
+  },
+  "90.8.3.10": {
+   "descripcion": "AMINOÁCIDOS POR CLORURO FÉRRICO",
+   "pagina": 145
+  },
+  "90.8.3.11": {
+   "descripcion": "AMINOÁCIDOS POR DINITROFENILHIDRACINA",
+   "pagina": 145
+  },
+  "90.8.3.12": {
+   "descripcion": "AMINOÁCIDOS POR NITROPRUSIATO",
+   "pagina": 145
+  },
+  "90.8.3.13": {
+   "descripcion": "AMINOÁCIDOS POR NITROSONAFTOL",
+   "pagina": 145
+  },
+  "90.8.3.14": {
+   "descripcion": "CISTINA CUANTITATIVA",
+   "pagina": 145
+  },
+  "90.8.3.16": {
+   "descripcion": "FENILALANINA CUANTITATIVA",
+   "pagina": 145
+  },
+  "90.8.3.17": {
+   "descripcion": "TIROSINASA TEST CON RAÍZ DE CABELLO",
+   "pagina": 145
+  },
+  "90.8.3.18": {
+   "descripcion": "CARBOHIDRATOS CUALITATIVOS",
+   "pagina": 145
+  },
+  "90.8.3.20": {
+   "descripcion": "GALACTOSA 1 - FOSFATO URIDIL TRANSFERASA ACTIVIDAD",
+   "pagina": 145
+  },
+  "90.8.3.24": {
+   "descripcion": "ARILSULFATASA B ACTIVIDAD",
+   "pagina": 145
+  },
+  "90.8.3.25": {
+   "descripcion": "ALFA L IDURONIDASA ACTIVIDAD",
+   "pagina": 145
+  },
+  "90.8.3.26": {
+   "descripcion": "BETA GALACTOCIDASA ACTIVIDAD",
+   "pagina": 145
+  },
+  "90.8.3.27": {
+   "descripcion": "GALACTOSA 6 SULFATO SULFATASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.28": {
+   "descripcion": "GLICOSAMINOGLICANOS [MUCOPOLISACÁRIDOS] CUALITATIVOS",
+   "pagina": 146
+  },
+  "90.8.3.29": {
+   "descripcion": "ÁCIDOS GRASOS DE CADENA MUY LARGA CUANTITATIVO",
+   "pagina": 146
+  },
+  "90.8.3.30": {
+   "descripcion": "ARILSULFATASA A ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.31": {
+   "descripcion": "BETA GLUCORONIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.32": {
+   "descripcion": "HEXOSAMINIDASA A Y B ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.33": {
+   "descripcion": "OLIGOSACÁRIDOS CUALITATIVOS",
+   "pagina": 146
+  },
+  "90.8.3.34": {
+   "descripcion": "ALFA GALACTOSIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.35": {
+   "descripcion": "ALFA GLUCOSIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.36": {
+   "descripcion": "ALFA N ACETIL NEURAMINIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.37": {
+   "descripcion": "RELACIÓN LACTATO/PIRUVATO",
+   "pagina": 146
+  },
+  "90.8.3.38": {
+   "descripcion": "AMINOÁCIDOS CUANTITATIVOS",
+   "pagina": 146
+  },
+  "90.8.3.40": {
+   "descripcion": "CARBOHIDRATOS CUANTITATIVOS",
+   "pagina": 146
+  },
+  "90.8.3.41": {
+   "descripcion": "ÁCIDO SIÁLICO CUANTITATIVO",
+   "pagina": 146
+  },
+  "90.8.3.42": {
+   "descripcion": "GLICOSAMINOGLICANOS [MUCOPOLISACÁRIDOS] CUANTITATIVOS",
+   "pagina": 146
+  },
+  "90.8.3.43": {
+   "descripcion": "ÁCIDOS ORGÁNICOS DE CADENA CORTA Y MEDIA CUALITATIVO O CUANTITATIVO",
+   "pagina": 146
+  },
+  "90.8.3.44": {
+   "descripcion": "IDURONATO 2 SULFATO SULFATASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.45": {
+   "descripcion": "GALACTOSILCEREBROSIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.46": {
+   "descripcion": "BETA GLUCOCEREBROSIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.47": {
+   "descripcion": "ÁCIDO LÁCTICO CURVA POST GLUCOSA",
+   "pagina": 146
+  },
+  "90.8.3.48": {
+   "descripcion": "ÁCIDO LÁCTICO CURVA POST EJERCICIO ISQUÉMICO",
+   "pagina": 146
+  },
+  "90.8.3.49": {
+   "descripcion": "OTRAS ENZIMAS ACTIVIDAD (ESPECÍFICO)",
+   "pagina": 146
+  },
+  "90.8.3.50": {
+   "descripcion": "OTROS METABOLITOS DETERMINACIÓN (ESPECÍFICO)",
+   "pagina": 146
+  },
+  "90.8.3.51": {
+   "descripcion": "PTERINAS CUANTITATIVAS",
+   "pagina": 146
+  },
+  "90.8.3.52": {
+   "descripcion": "GALACTOSA EPIMERASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.53": {
+   "descripcion": "GALACTOSA 1 FOSFATO",
+   "pagina": 146
+  },
+  "90.8.3.54": {
+   "descripcion": "TRIPSINÓGENO INMUNOREACTIVO",
+   "pagina": 146
+  },
+  "90.8.3.55": {
+   "descripcion": "BIOTINIDASA ACTIVIDAD",
+   "pagina": 146
+  },
+  "90.8.3.56": {
+   "descripcion": "ÁCIDOS ORGÁNICOS DE CADENA CORTA Y MEDIA CUALITATIVO",
+   "pagina": 146
+  },
+  "90.8.3.57": {
+   "descripcion": "ÁCIDOS ORGÁNICOS DE CADENA CORTA Y MEDIA CUANTITATIVO",
+   "pagina": 146
+  },
+  "90.8.4.08": {
+   "descripcion": "CARIOTIPO DE INTERCAMBIO DE CROMÁTIDES HERMANAS [SCE]",
+   "pagina": 146
+  },
+  "90.8.4.09": {
+   "descripcion": "CARIOTIPO PARA CROMOSOMA X FRÁGIL",
+   "pagina": 146
+  },
+  "90.8.4.11": {
+   "descripcion": "CARIOTIPO PARA ESTADOS LEUCÉMICOS",
+   "pagina": 146
+  },
+  "90.8.4.13": {
+   "descripcion": "ERBB2 [HER-2/neu] (ONCOGEN) HIBRIDACIÓN \"IN SITU",
+   "pagina": 146
+  },
+  "90.8.4.14": {
+   "descripcion": "PRUEBA DE CROMATINA",
+   "pagina": 146
+  },
+  "90.8.4.18": {
+   "descripcion": "ESTUDIOS GENÉTICOS DE CROMOSOMAS (ESPECÍFICOS)",
+   "pagina": 146
+  },
+  "90.8.4.19": {
+   "descripcion": "ESTUDIOS GENÉTICOS DE ADN MITOCONDRIAL (ESPECÍFICO)",
+   "pagina": 146
+  },
+  "90.8.4.20": {
+   "descripcion": "ESTUDIOS MOLECULARES DE GENES (ESPECÍFICOS)",
+   "pagina": 146
+  },
+  "90.8.4.21": {
+   "descripcion": "ESTUDIO MOLECULAR DE REARREGLOS (ESPECÍFICOS)",
+   "pagina": 146
+  },
+  "90.8.4.22": {
+   "descripcion": "ESTUDIO MOLECULAR DE EXONES (ESPECÍFICOS)",
+   "pagina": 146
+  },
+  "90.8.4.23": {
+   "descripcion": "ESTUDIO MOLECULAR DE DELECIONES Y DUPLICACIONES (ESPECÍFICAS)",
+   "pagina": 146
+  },
+  "90.8.4.24": {
+   "descripcion": "ESTUDIO MOLECULAR DE MUTACIONES (ESPECÍFICAS)",
+   "pagina": 146
+  },
+  "90.8.4.26": {
+   "descripcion": "METILENTETRAHIDROFOLATO REDUCTASA [MTHFR] MUTACIÓN",
+   "pagina": 146
+  },
+  "90.8.4.27": {
+   "descripcion": "F2 (FACTOR II O PROTROMBINA) MUTACIÓN G20210A",
+   "pagina": 146
+  },
+  "90.8.4.28": {
+   "descripcion": "HFE (HEMOCROMATOSIS)",
+   "pagina": 146
+  },
+  "90.8.4.33": {
+   "descripcion": "BRCA1 Y BRCA2 SECUENCIACIÓN COMPLETA",
+   "pagina": 146
+  },
+  "90.8.4.34": {
+   "descripcion": "BRCA1 Y BRCA2 MUTACIÓN FAMILIAR CONOCIDA",
+   "pagina": 146
+  },
+  "90.8.4.35": {
+   "descripcion": "PCA3 PARA CÁNCER DE PROSTATA",
+   "pagina": 146
+  },
+  "90.8.4.38": {
+   "descripcion": "EXTRACCIÓN DE ÁCIDOS NUCLÉICOS",
+   "pagina": 146
+  },
+  "90.8.4.39": {
+   "descripcion": "CARIOTIPO CON FRAGILIDAD CROMOSÓMICA",
+   "pagina": 146
+  },
+  "90.8.4.40": {
+   "descripcion": "PATERNIDAD O FILIACIÓN PRUEBA",
+   "pagina": 147
+  },
+  "90.8.4.41": {
+   "descripcion": "FACTOR DE LEIDEN MUTACIÓN",
+   "pagina": 147
+  },
+  "90.8.4.42": {
+   "descripcion": "ESTUDIO MOLECULAR DE SECUENCIA DE GENOMA COMPLETO",
+   "pagina": 147
+  },
+  "90.8.4.43": {
+   "descripcion": "ESTUDIO MOLECULAR DE ADN LIBRE CIRCULANTE (ESPECIFICO)",
+   "pagina": 147
+  },
+  "90.8.4.44": {
+   "descripcion": "ESTUDIO MOLECULAR DE EXPANSIÓN DE MUTACIONES DINÁMICAS (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.4.45": {
+   "descripcion": "ESTUDIO MOLECULAR DE ARN O MICRO ARN (ESPECIFICO)",
+   "pagina": 147
+  },
+  "90.8.4.46": {
+   "descripcion": "ESTUDIO MOLECULAR DE METILACIÓN O IMPRONTA [IMPRINTING] EN GENES (ESPECIFICO)",
+   "pagina": 147
+  },
+  "90.8.4.47": {
+   "descripcion": "ESTUDIO MOLECULAR DE SECUENCIA DE EXOMA (ESPECIFICO)",
+   "pagina": 147
+  },
+  "90.8.4.48": {
+   "descripcion": "CARIOTIPO CON BANDEO (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.6.01": {
+   "descripcion": "ENZIMAS RELACIONADAS CON ENFERMEDADES DE LA SUSTANCIA BLANCA, MEDICIÓN DE CADA UNA",
+   "pagina": 147
+  },
+  "90.8.6.04": {
+   "descripcion": "ENZIMAS LISOSOMALES, MEDICIÓN DE CADA UNA",
+   "pagina": 147
+  },
+  "90.8.6.09": {
+   "descripcion": "ACILCARNITINAS CUANTITATIVAS",
+   "pagina": 147
+  },
+  "90.8.6.10": {
+   "descripcion": "CARNITINA TOTAL Y LIBRE CUANTITATIVA",
+   "pagina": 147
+  },
+  "90.8.8.02": {
+   "descripcion": "Virus de Inmunodeficiencia Humana GENOTIPO",
+   "pagina": 147
+  },
+  "90.8.8.03": {
+   "descripcion": "Hepatitis B GENOTIPO",
+   "pagina": 147
+  },
+  "90.8.8.04": {
+   "descripcion": "Citomegalovirus GENOTIPO",
+   "pagina": 147
+  },
+  "90.8.8.05": {
+   "descripcion": "Citomegalovirus CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.06": {
+   "descripcion": "Hepatitis B CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.07": {
+   "descripcion": "Hepatitis C CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.08": {
+   "descripcion": "Herpes simplex CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.09": {
+   "descripcion": "BK POLIOMAVIRUS CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.10": {
+   "descripcion": "JC POLIOMAVIRUS CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.11": {
+   "descripcion": "Epstein-Barr CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.12": {
+   "descripcion": "Adenovirus CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.13": {
+   "descripcion": "Parvovirus CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.32": {
+   "descripcion": "Virus de Inmunodeficiencia Humana CARGA VIRAL",
+   "pagina": 147
+  },
+  "90.8.8.33": {
+   "descripcion": "Hepatitis C GENOTIPO",
+   "pagina": 147
+  },
+  "90.8.8.55": {
+   "descripcion": "IDENTIFICACIÓN DE OTRA BACTERIA (ESPECÍFICA) POR PRUEBAS MOLECULARES",
+   "pagina": 147
+  },
+  "90.8.8.56": {
+   "descripcion": "IDENTIFICACIÓN DE OTRO VIRUS (ESPECÍFICA) POR PRUEBAS MOLECULARES",
+   "pagina": 147,
+   "condicion": "Está financiado con recursos de la UPC exclusivamente para SARS Cov2."
+  },
+  "90.8.8.57": {
+   "descripcion": "IDENTIFICACIÓN DE OTRO PARÁSITO (ESPECÍFICO) POR PRUEBAS MOLECULARES",
+   "pagina": 147
+  },
+  "90.8.8.58": {
+   "descripcion": "IDENTIFICACIÓN DE OTRO HONGO (ESPECÍFICO) POR PRUEBAS MOLECULARES",
+   "pagina": 147
+  },
+  "90.8.8.59": {
+   "descripcion": "IDENTIFICACIÓN SIMULTÁNEA DE MÚLTIPLES PATÓGENOS POR PRUEBAS MOLECULARES",
+   "pagina": 147
+  },
+  "90.8.8.61": {
+   "descripcion": "Virus de Inmunodeficiencia Humana DETECCIÓN DEL PROVIRUS POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.62": {
+   "descripcion": "Citomegalovirus IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.63": {
+   "descripcion": "Coxsackie A IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.64": {
+   "descripcion": "Coxsackie B IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.65": {
+   "descripcion": "Virus de Inmunodeficiencia Humana 1 IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.66": {
+   "descripcion": "Hepatitis B IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.67": {
+   "descripcion": "Toxocara spp IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.68": {
+   "descripcion": "Toxoplasma gondii IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.69": {
+   "descripcion": "Varicela zoster IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.70": {
+   "descripcion": "Epstein Barr IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.71": {
+   "descripcion": "Hepatitis C IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.72": {
+   "descripcion": "Herpes simplex I y II IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.73": {
+   "descripcion": "Mycobacterium tuberculosis IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.74": {
+   "descripcion": "Mycobacterium no tuberculoso IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.75": {
+   "descripcion": "Mycobacterium leprae IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 147
+  },
+  "90.8.8.76": {
+   "descripcion": "Leishmania IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.77": {
+   "descripcion": "Clostridium difficile IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.78": {
+   "descripcion": "Streptococcus pneumoniae IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.79": {
+   "descripcion": "Bordetella pertussis IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.80": {
+   "descripcion": "Bordetella parapertussis IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.81": {
+   "descripcion": "Haemophilus influenzae IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.82": {
+   "descripcion": "Neisseria meningitidis IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.83": {
+   "descripcion": "Hepatitis E IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.85": {
+   "descripcion": "Mycobacterium tuberculosis PRUEBAS DE SENSIBILIDAD POR PRUEBAS MOLECULARES (ESPECIFICO)",
+   "pagina": 148
+  },
+  "90.8.8.86": {
+   "descripcion": "Adenovirus IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.87": {
+   "descripcion": "Histoplasma IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.88": {
+   "descripcion": "Chlamydia IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.89": {
+   "descripcion": "Neisseria gonorrhoeas IDENTIFICACIÓN POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.90": {
+   "descripcion": "DETECCIÓN Virus del Papiloma Humano POR PRUEBAS MOLECULARES (ESPECÍFICO)",
+   "pagina": 148
+  },
+  "90.8.8.91": {
+   "descripcion": "IDENTIFICACIÓN DE GENES DE RESISTENCIA PARA MÚLTIPLES PATÓGENOS POR PRUEBAS MOLECULARES",
+   "pagina": 148
+  }
+ }
+}

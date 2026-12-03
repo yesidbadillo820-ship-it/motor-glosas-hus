@@ -6,7 +6,9 @@ REM
 REM  Las glosas de la linea base (el mismo dia de llegada y las mismas que
 REM  cuentan), por pagador, por tramo y por etapa: sin contestar,
 REM  contestada esperando a la entidad, y con decision o cerrada.
-REM  Los dias hasta el pago dicen "sin fecha": el motor no guarda el pago.
+REM  El pendiente de pago: lo objetado menos lo que el HUS acepto.
+REM  Los dias hasta el pago salen de la relacion de pagos de la Suite
+REM  Cartera (boton de correos de pagos) con --pagos; sin ella, "sin fecha".
 REM  La base se abre en SOLO LECTURA. Sin nombres, cedulas ni facturas.
 REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
@@ -16,6 +18,8 @@ REM    .\tools\AGING_POR_PAGADOR.cmd
 REM        El aging con corte a hoy. No guarda.
 REM    .\tools\AGING_POR_PAGADOR.cmd --corte 2026-12-31 --guardar --salida "D:\...\AGING"
 REM        Con otro corte, y deja el CSV y el JSON en esa carpeta.
+REM    .\tools\AGING_POR_PAGADOR.cmd --pagos "D:\...\CONSOLIDADO_PAGOS.xlsx"
+REM        Con los dias hasta el pago, desde la relacion de pagos.
 REM ====================================================================
 chcp 65001 >nul 2>&1
 setlocal EnableExtensions DisableDelayedExpansion

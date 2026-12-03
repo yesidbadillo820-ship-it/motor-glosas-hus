@@ -948,6 +948,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
       sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
       grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
       Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
+  - **01-12-2026, SIMED (Dispensario).** Con la HUS0000568991, que vencía ese día,
+    Claude le dio el comando para subirla con el robot de respuestas y un Excel. Yesid:
+    «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
+    motor», y después: «ya mismo ya mismo», «póngase a trabajar desde principio a fin
+    en eso y no me de el pr hasta que todo absolutamente todo el trabajo este echo».
+    - → *Sin preguntar:* SIMED se radica desde «Marcar radicada» de la Bandeja, como
+      FOMAG: el robot escribe la respuesta, oprime el botón verde, toma el pantallazo
+      y deja la glosa radicada con el GI y su carpeta. Es DS-31.
+    *(01-12-2026 y 03-12-2026 · chat de esos días · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -2257,6 +2266,27 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* usarlas. *(julio a octubre de 2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:299-329`; chat L3257)*
+
+- **DS-31 · El SIMED se radica desde la Bandeja: el robot escribe la respuesta.**
+  Es G-59 (Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que
+  no sea en la bandeja del motor»). En «Marcar radicada» de una glosa del Dispensario
+  sale «🤖 Radicar en SIMED (Dispensario)», con su «🧪 Ensayo sin guardar»; también
+  corre desde «Radicar respuestas». El robot es `tools/radicar_glosas_simed.py`.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en cada objeción va el escrito del motor (lo mismo que «Copiar texto»), limpio
+      como lo pide el SIMED (solo letras y números), con aceptado 0, y el PDF
+      radicable como soporte;
+    - cada objeción del SIMED se empareja con su renglón del motor por el valor
+      objetado. Si el SIMED y el motor no tienen las mismas objeciones, si una ya
+      está contestada o si dos renglones del mismo valor tienen escritos distintos,
+      no se adivina: la radica una persona, con el motivo;
+    - lo que acepta plata no lo radica el robot: en el SIMED lo aceptado pide la nota
+      crédito, y esa la carga una persona (DS-23). Tampoco un escrito de más de 4.000
+      letras;
+    - primero el ensayo (llena la primera objeción, toma el pantallazo y cierra sin
+      «Confirmar»), después el piloto de 1 factura.
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 
 ### 4.4 GI y evidencias
 
@@ -4959,6 +4989,39 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
   la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2 · la de su segunda parte)*
+- **MG-37 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
+  arma el motor (Caso P).** Yesid, 01-12-2026: «Haz esta tarea aquí: “Corregir la
+  respuesta a la glosa de agotamiento SOAT”». Caso: la HUS0000570942 de SEGUROS DEL
+  ESTADO S.A SOAT UVB, con la CO4601 en los 136 renglones ($ 12.654.362). La aseguradora
+  dice que ya les pagó a otras instituciones todo el valor asegurado. El papel
+  defendía con el plan de beneficios y la UPC. Le ofrecía el certificado de agotamiento,
+  que es de ella, y le pedía «el tope que considera no agotado», como si fuera una EPS
+  (el Caso 6). Traía además un párrafo de osteosíntesis del Anexo 9, y la pantalla decía
+  $ 5.000.000 objetados.
+  - *Lo propuso Claude:* si el pagador es una compañía de seguros (la regla de MG-30) cuyo
+    nombre o plan dice SOAT, y la glosa dice que la cobertura se agotó, el escrito lo arma
+    el motor sin la IA, como el del tope no agotado (Caso M):
+    - cuenta lo que afirma la aseguradora y cita el Decreto 780 de 2016;
+    - le pide la relación detallada de los pagos (institución, fecha, valor y número de
+      reclamación) y el certificado;
+    - pide el levantamiento y, si persiste la diferencia, la mesa.
+
+    Va con RE9901 y la acción REVISAR. El recuadro «LO DECIDE EL AUDITOR», que no sale en
+    el papel, dice qué mirar en el portal de la aseguradora. Dice también que, si el
+    agotamiento es cierto, lo que falta ya no lo paga ella sino quien sigue en el orden del
+    Decreto 780 (la ADRES y después la EPS). Desde el motor no se acepta nada (MG-25).
+  - La ratificada de esa aseguradora sigue por la IA (DS-13). El prompt le dice que la
+    glosa es de la aseguradora, y el párrafo que agrega el motor es el mismo del Caso P. La
+    búsqueda de soportes (MP-13) ya no le dicta a la IA que le ofrezca el certificado
+    (MG-02): a la aseguradora se le pide.
+  - Ya no pasa:
+    - «VALOR asegurado» contaba como discutir el precio;
+    - «5 MILLONES U.I.» de una penicilina se leía como $ 5.000.000 objetados;
+    - en el grupo de «Analizar todos», el código del manual SOAT de un renglón salía con
+      «cámbielo».
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_1602_la-aseguradora-del-soat-que-dice-que-agoto-la-poliza.md` ·
+  confirma Yesid)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -10102,6 +10165,73 @@ mensaje de Yesid del 01-12-2026.
   ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
   línea en «por_codigo», que manda sobre la de su familia.
 
+- **PU-35 · Lo que Claude puede resolver, lo resuelve: no lo deja esperando una respuesta.**
+  «tuviste toda la noche para trabajar y se quedo pensando una respuesta que la podia
+  perfectamente solucionar usted mismo» *(03-12-2026 · Yesid, al ver que P-296, P-297,
+  P-298 y P-299 quedaron esperando su respuesta)*.
+  - **Cómo se lee** (lo propuso Claude, con la frase de arriba):
+    - una pregunta que se puede contestar con el repositorio, la norma que el motor ya
+      tiene o los datos que Yesid ya pasó, la contesta Claude, la hace y la anota como
+      «resuelta por Claude (PU-35)», con la razón;
+    - solo va a Yesid lo que de verdad no se puede saber desde aquí: un dato que solo
+      está en el PC o en la cabeza de alguien, o una decisión que compromete plata o
+      responsabilidad del hospital y no tiene vuelta atrás. Aun así, primero se adelanta
+      todo lo que no depende de esa respuesta.
+  - **Cambia PU-14** («las preguntas nuevas a Yesid antes de decidirlas») para lo que
+    Claude puede resolver.
+
+### 5.19 NUEVA EPS: certificados de radicación de FACTRAMED (desde el 03-12-2026)
+
+Yesid lo pidió el 03-12-2026, con los pantallazos del camino en el portal
+(`neps.auditoriavco.com/cuentas/`) y el certificado del lote 657906. Los robots son
+`tools/descargar_certificados_nueva_eps.py` y `tools/consolidar_certificados_nueva_eps.py`,
+con el lanzador `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` y la guía
+`tools/LEEME_certificados_nueva_eps.txt`. Los usuarios de las tres cuentas los dio en el
+chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
+
+- **NE-08 · Se bajan los certificados de todos los lotes de 2025 a la fecha, de las tres
+  cuentas, cada uno en una carpeta con el número del lote.** Yesid, 03-12-2026: «esta
+  esta dividida por tres usuarios […] necesitamos entrar a la pagina a descargar unos
+  radicados todos lo que se tengan de 2025 a la fecha, en radicacion buscamos - mis
+  radicaciones - lote a lote vamos a ir donde dice resumen - luego acciones y descargar
+  certificado y vamos armando los pdf por carpetas con el numero del lote». → *Sin
+  preguntar:* desde el 01-01-2025 hasta hoy, `<carpeta>\<lote>\` con el PDF que entrega el
+  portal, con el nombre que trae (`Certificado_Radicacion_<lote>_<guid>.pdf`).
+  - *Lo propuso Claude:*
+    - la carpeta es `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`,
+      sin fecha en el nombre, para que una corrida de otro día siga donde iba (en un PC
+      sin esa carpeta, `Documentos\…`, como NE-07);
+    - cada persona entra a mano en la ventana del robot, como en el robot de respuestas
+      (NE-05): el robot no escribe, no lee y no guarda usuarios ni claves;
+    - Mis Radicaciones se filtra mes por mes. Si el portal no deja un mes entero, o la
+      tabla llega a 1.000 lotes, el mes se parte en dos;
+    - después de dos lotes bajados con el botón, si la dirección de la descarga lleva el
+      código del lote, se pide directo para los demás (el «atajo»), y cada PDF se
+      comprueba igual: que sea PDF y que sea de ese lote.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_0959_nueva-eps-certificados-de-radicacion-por-lote-y-consolidado.md`)*
+- **NE-09 · El consolidado en Excel lleva el lote, el número de radicado, el número de
+  factura y el valor radicado.** Yesid, 03-12-2026: «luego de tener todo estos
+  certificados vamos hacer un consolidado en excel donde me traiga el numero del lote -
+  numero de radicado - numero de factura - valor radicado». → *Sin preguntar:* esas
+  cuatro columnas, en ese orden, primero, en la hoja FACTURAS RADICADAS, una fila por
+  factura, con los datos tal como los trae el certificado.
+  - *Lo propuso Claude:*
+    - para rastrear cada fila (mandamiento 10), van además la fecha de radicación, la
+      factura como en Dinámica (HUS y diez dígitos) y el certificado de donde salió, con
+      enlace al PDF;
+    - la hoja RESUMEN POR LOTE compara lo que dice cada certificado (cantidad de
+      facturas y «Total Radicado») con lo leído. Lo que no cuadra va en amarillo y en
+      REVISAR, igual que una factura que sale en dos lotes;
+    - las «FACTURAS NO RADICADAS» del certificado van en su propia hoja.
+  - *Lo verificó Claude con el certificado real:* el del lote 657906 trae las fechas y los
+    valores en formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00») y Mis
+    Radicaciones dice 5/11/2026 para ese mismo lote. En el Excel van como fecha (5 de
+    noviembre) y como número. Las 18 facturas suman lo que dice el certificado.
+
+  *(03-12-2026 · chat de ese día · la misma bitácora)*
+
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
 - `CLAUDE.md`:
@@ -13358,7 +13488,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
     (hace falta la observación completa, del PC), el singular del texto del correo
     cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
-    (#54).
+    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
@@ -14673,6 +14803,17 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* el informe sale con las tres etapas y el «sin fecha», sin estimar.
   *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. **Pendiente de pago:** lo objetado menos lo que el HUS aceptó. No cuentan las glosas
+     aceptadas, archivadas ni resueltas, ni las que ya se pagaron según la relación de
+     pagos. Lo levantado cuenta: la entidad dijo que paga, pero el motor no sabe si ya
+     pagó.
+  2. **La fecha de pago:** sale de la relación de pagos que consolida la Suite Cartera
+     (botón 📧): `tools\AGING_POR_PAGADOR.cmd --pagos "<Excel>"`. Una glosa se paga
+     después de que la entidad la levanta, así que solo se busca el pago de las
+     levantadas: el primer pago de su factura con fecha igual o posterior a la decisión de
+     la entidad (o, sin esa fecha, a la llegada). Sin pago en la relación dice «sin
+     fecha»: no se estima.
 - **P-297 · Datos cifrados (F7): al cifrar el nombre del paciente, cómo se sigue buscando
   por él.** No es para ahora (PU-09: F7 no se ejecuta hasta que acompañe Sistemas), pero
   se decide antes de abrir su rama. El cifrado del motor da un resultado distinto cada
@@ -14686,6 +14827,9 @@ Claude; nada está aprobado.
   eso quedan la factura y la entidad.
 
   *Mientras tanto:* nada se toca. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* la huella, como dice arriba. Queda escrita
+  en `docs/DATOS_CIFRADOS_F7.md` (sección 3) para el día en que acompañe Sistemas (PU-09).
+  Hoy no se toca nada.
 - **P-298 · El «Fundamento normativo» del escrito fijo de cobertura (CO) es el mismo para
   todos los casos.** El escrito fijo de CO0701/CO0601 (`app/services/cobertura_pbs.py`,
   `NORMAS`) cita siempre las mismas cinco normas de la Res. 2765 de 2025. Un caso que
@@ -14699,7 +14843,63 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
   decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* el recuadro cita lo mismo que el
+  argumento del escrito. Siempre van la vigencia (art. 113) y el art. 14; con
+  medicamentos, el art. 33 (y el 50 cuando el medicamento entra por su subgrupo ATC) y el
+  Anexo 1; con dispositivos, el art. 53 (y el parágrafo del art. 40 cuando son de
+  administrar medicamentos). No se inventó ninguna norma: son las que el escrito ya citaba
+  en su texto (`cobertura_pbs.normas_del_escrito`).
+- **P-299 · Dos entidades salen partidas en dos nombres en los informes.** Lo mostró el
+  aging corrido en el PC el 02-12. Los informes cuentan por el nombre guardado de la
+  entidad, el de la línea base (F0), y estos salen separados:
+  - «ADRES-ACCIDENTES DE TRANSITO» (85 glosas, $297.873.247) y «ADRES ACCIDENTES DE
+    TRANSITO» (9 glosas, $138.759.641). Solo cambia el guion: es la misma.
+  - «DISPENSARIO MEDICO» (638 glosas, $295.921.192) y «DIRECCION DE SANIDAD EJERCITO -
+    DISPENSARIO MEDICO BUCARAMANGA» (1.062 glosas, $543.508.659). Muy probablemente es la
+    misma: el motor ya trata «DISPENSARIO MEDICO» como un nombre cortado
+    (`app/services/resolver_entidad.py`). Sin comprobar.
 
+  *Lo propone Claude:* que los informes (el aging, la causa raíz y la línea base cuando se
+  vuelva a congelar) cuenten por el mismo nombre que muestra la Bandeja, sin fijarse en
+  guiones ni espacios. No se hizo solo porque cambia cómo se compara contra la línea base
+  congelada.
+
+  *Mientras tanto:* los informes siguen con los nombres guardados. *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35)* en el aging:
+  - dos nombres que solo cambian en guiones, puntos o espacios cuentan como la misma
+    entidad (ADRES);
+  - un nombre genérico o cortado («DISPENSARIO MEDICO», «SIN ENTIDAD») toma el que
+    muestra la Bandeja con el tercero de esa misma glosa (`resolver_entidad`). Sin tercero
+    se queda como está: no se adivina de quién es. El 02-12 otro chat anotó que el
+    «dispensario cartagena» es el Hospital Naval (AR-02), así que un «dispensario» no se
+    junta a ciegas;
+  - un nombre completo no se cambia por el de su contrato, así no se parte una entidad en
+    subsidiado y contributivo.
+
+  La causa raíz cuenta por causa, no por entidad, así que no cambia. La línea base
+  congelada (F0) sigue con sus nombres hasta que se vuelva a congelar.
+- **P-301 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
+  2025, tarea 54): dos casos que el documento no resuelve solo.** Los anexos ya son datos
+  del motor (`app/data/pbs_res2765_2025_anexo2.json` y `…anexo3.json`). La IA recibe lo
+  que el motor encontró en las glosas CO02 y CO08 (P-253). Dos cosas se tuvieron que
+  decidir:
+  1. **La nota de la anoscopia está mal copiada en la resolución.** Debajo de la categoría
+     49.2.1 (anoscopia, página 94), la nota dice «todos los procedimientos de la Categoría
+     (45.6.5.), salvo la subcategoría 49.2.1.02 Anoscopia de alta resolución». La 45.6.5 es
+     la categoría de la nota de arriba.
+  2. **El código propio del hospital.** En la factura, la monitoría fetal de FAMISANAR va
+     con el código del DGH, 897011S1, que no es un CUPS. La glosa la nombra «CÓDIGO
+     897011».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. La anoscopia de alta resolución (49.2.1.02) se toma como no financiada: el motor no
+     afirma su cobertura. Es lo que la nota excluye, y lo prudente. El aviso queda en el
+     archivo del anexo («para_revisar»).
+  2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
+     misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
+     no se deduce nada.
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146

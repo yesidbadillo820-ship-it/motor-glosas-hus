@@ -104,19 +104,30 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     sin números de glosa ni quién. `tools\MAPA_DE_USO.cmd` saca el mapa de 30 días, con
     la columna «decision» vacía. Guía: `docs/MAPA_DE_USO.md`.
   - Falta que cuente 30 días en el PC desde el despliegue, y marcar «se queda» o «se apaga».
-- [ ] F9 · gate rápido
+- [x] F9 · gate rápido (02-12; el reparto entra con la rama `opencode/f9-cierre-y-aging-en-el-pc`)
   - Medido el 02-12, sin cambiar nada: 963 s (16 minutos) con 4 núcleos y 36.273 pruebas.
-  - Con 8 trabajadores no baja: el procesador va al 98 %, y cada trabajador usa cerca de
-    1,6 GB, así que con 8 se acabó la memoria.
+  - Con 8 trabajadores no se pudo medir: cada trabajador usa cerca de 1,6 GB, y con 8 se
+    acabó la memoria del contenedor antes de terminar. Con 4, el procesador va en promedio
+    al 68 %.
+  - Las dos corridas, en el mismo commit (`842587da4`) y con el mismo VERDE (36.326
+    pasaron, 59 se saltaron): 929 s con el reparto de siempre y 877 s con `--dist
+    worksteal`, 52 s menos. `scripts/verificar.sh` usa desde ahora ese reparto;
+    `tools/VERIFICAR.cmd` sigue igual, porque en el PC no se midió.
   - La cifra vieja quedó corregida en `CLAUDE.md`, `scripts/verificar.sh` y
-    `tools/VERIFICAR.cmd`. Las dos corridas en el mismo commit están en la bitácora del
-    paquete.
-- [ ] F10 · aging por pagador
-  - Hecho el 02-12 (paquete F7 a F10). `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada
-    pagador por tramo (0-30, 31-60, 61-90, más de 90) y por etapa. Los días hasta el pago
-    dicen «sin fecha» (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
-  - Falta correrlo en el PC y que Yesid decida P-296: qué es pendiente de pago, y de dónde
-    sale la fecha de pago.
+    `tools/VERIFICAR.cmd`.
+- [x] F10 · aging por pagador (#1394, corrido en el PC el 02-12)
+  - `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada pagador por tramo (0-30, 31-60,
+    61-90, más de 90) y por etapa. Los días hasta el pago dicen «sin fecha», como pide el
+    plan cuando no hay fecha de pago (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
+  - En el PC, con corte al 02-12: 7.603 glosas y $19.681.480.006. Las 15 entidades más
+    «Las demás» suman exacto el total. «Contestada, esperando a la entidad» tiene
+    $13.835.865.749, el 70 %; 1.832 de esas glosas llevan más de 90 días.
+  - El 03-12, resueltas por Claude con PU-35:
+    - P-296: el aging dice el pendiente de pago (lo objetado menos lo aceptado, sin las
+      cerradas) y, con `--pagos`, los días hasta el pago, sacados de la relación de pagos
+      de la Suite (botón 📧). Solo se busca el pago de las levantadas;
+    - P-299: la misma entidad ya no sale con dos nombres.
+  - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
@@ -149,6 +160,9 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
   FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
   documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
   encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
+  - CO: los anexos 2 y 3 de la Res. 2765 de 2025 (procedimientos y laboratorio), como datos
+    del motor. Se hicieron el 03-12 (tarea 54, P-301), con la batería VERDE, en el paquete
+    del 03-12. Falta en el PC: una glosa CO0801 real, grabada en el juego dorado.
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias
@@ -265,16 +279,14 @@ Lo de esta semana, con su fuente:
 - El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
   quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
 
-**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+**Hecho el 30-11, ya fusionado (#1313) y corrido en el PC**
 - P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
   también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
-  (`tools/copias_de_la_caja_de_conceptos.py`).
+  (`tools/copias_de_la_caja_de_conceptos.py`). En el PC dejaron de contarse aparte 168
+  copias ($ 158.955.515) de 84 conceptos, y quedan a la vista 56 ($ 107.453.236).
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- En el PC, cuando se fusione el PR de P-267 (sesión normal):
-  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
-  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 

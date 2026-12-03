@@ -1,0 +1,161 @@
+LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
+Versión del robot: 03-12-2026-C. Guía armada el 03-12-2026.
+
+=====================================================================
+QUÉ ES
+=====================================================================
+Dos programas:
+  - descargar_certificados_nueva_eps.py entra a FACTRAMED
+    (https://neps.auditoriavco.com/cuentas/) y, lote por lote, hace lo
+    mismo que una persona: Radicación → Mis Radicaciones → «Resumen» →
+    «Acciones» → «Descargar certificado». Guarda cada PDF en una carpeta
+    con el número del lote.
+  - consolidar_certificados_nueva_eps.py lee esos certificados y arma un
+    Excel con una fila por factura: lote, número de radicado, número de
+    factura y valor radicado.
+
+Lo pidió Yesid el 03-12-2026: todos los lotes de 2025 a la fecha, de las
+tres cuentas de radicación, con los PDF «por carpetas con el numero del
+lote», y después el consolidado en Excel.
+
+El robot NO GUARDA NADA en el portal: solo consulta y descarga.
+El robot no escribe, no lee y no guarda usuarios ni claves: cada persona
+entra a mano en la ventana del robot.
+
+=====================================================================
+LO QUE VA EN LA CARPETA DEL ROBOT (todos juntos)
+=====================================================================
+  DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd     el lanzador de doble clic:
+                                           instala y muestra el menú
+  descargar_certificados_nueva_eps.py      el robot
+  consolidar_certificados_nueva_eps.py     el consolidado en Excel
+  responder_glosas_nueva_eps.py            del robot de respuestas de
+                                           NUEVA EPS: la entrada al portal
+                                           y las esperas
+  _dinero.py                               el lector de pesos del motor: el
+                                           mismo para todos los robots
+  LEEME_certificados_nueva_eps.txt         esta guía
+
+Están en el repositorio, carpeta tools\, y en el ZIP que se entregó en el
+chat.
+
+=====================================================================
+PASO A PASO
+=====================================================================
+Todo se hace con la sesión normal de Windows. Nada pide «Ejecutar como
+administrador».
+
+Paso 1. Descomprima el ZIP en una carpeta propia, por ejemplo
+        C:\ROBOT NUEVA EPS CERTIFICADOS\
+
+Paso 2. Doble clic en DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd. La primera
+        vez instala lo que falte (Python, los paquetes y el navegador del
+        robot); puede tardar de 5 a 15 minutos. No cierre la ventana.
+
+Paso 3. Opción 1, PILOTO. Se abre una ventana del navegador en la página
+        de entrada: escriba ahí el usuario y la clave de la cuenta y
+        oprima «Ingresar». El robot busca el lote más reciente y baja su
+        certificado. Mire que el PDF quedó en su carpeta y que abre bien.
+
+Paso 4. Opción 2, TODOS. Entre otra vez con la misma cuenta. El robot:
+          - filtra Mis Radicaciones mes por mes, desde el 01-01-2025 hasta
+            hoy, y anota todos los lotes;
+          - dice cuántos lotes hay y cuánto va a tardar, más o menos;
+          - baja los certificados uno por uno y va diciendo cuántos lleva
+            y cuánto falta.
+        Si se corta, se vuelve a escoger la opción 2: sigue donde iba y no
+        vuelve a bajar lo que ya está.
+
+Paso 5. Las otras dos cuentas: se repite el paso 4 entrando con cada una.
+        Se pueden correr las tres al mismo tiempo: abra el lanzador tres
+        veces y entre con una cuenta distinta en cada ventana.
+
+Paso 6. Opción 4, CONSOLIDADO. Arma el Excel con todo lo bajado. El robot
+        también lo arma solo al final de cada corrida.
+
+=====================================================================
+DÓNDE QUEDA TODO
+=====================================================================
+    D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\
+En un PC sin esa carpeta:
+    Documentos\NUEVA EPS CERTIFICADOS DE RADICACION\
+
+Adentro:
+  657906\Certificado_Radicacion_657906_<código>.pdf
+                         una carpeta por lote, con su certificado
+  CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx
+                         el consolidado. Hojas:
+                         - FACTURAS RADICADAS: LOTE, N. RADICADO,
+                           N. FACTURA, VALOR RADICADO, y para rastrear la
+                           fecha de radicación, la factura como en Dinámica
+                           (HUS y diez dígitos) y el certificado de donde
+                           salió (con enlace al PDF);
+                         - RESUMEN POR LOTE: cada certificado con su cuadre
+                           (facturas y total del certificado contra lo
+                           leído). En amarillo, lo que no cuadra;
+                         - NO RADICADAS, REVISAR y LEEME.
+  LEEME - CERTIFICADOS NUEVA EPS.txt
+                         qué hay en la carpeta y cómo terminó la última
+                         corrida
+  _robot\                el avance de cada cuenta (para seguir donde iba),
+                         el registro de cada corrida y los pantallazos de
+                         los lotes que fallaron. No se borra.
+
+Los certificados traen las fechas y los valores en formato de Estados
+Unidos: «11/5/2026 7:45:53 AM» es el 5 de noviembre de 2026 (Mis
+Radicaciones dice 5/11/2026 para ese lote) y «$ 6,516,200.00» son seis
+millones quinientos dieciséis mil doscientos pesos. El Excel los trae como
+fecha y como número.
+
+=====================================================================
+COMANDOS (PowerShell, sesión normal), parado en la carpeta del robot
+=====================================================================
+    py descargar_certificados_nueva_eps.py --piloto
+    py descargar_certificados_nueva_eps.py --todos
+    py descargar_certificados_nueva_eps.py --lotes 657906,657921
+    py descargar_certificados_nueva_eps.py --consolidar
+    py consolidar_certificados_nueva_eps.py "D:\otra carpeta con certificados"
+
+Opciones que sirven a veces:
+    --desde 01-09-2025      otro primer día (por defecto 01-01-2025)
+    --hasta 30-11-2026      otro último día (por defecto hoy)
+    --salida "D:\..."       otra carpeta
+    --sin-atajo             siempre con el botón (ver abajo)
+    --canal chrome          con el Chrome del PC en vez del navegador del
+                            robot
+
+=====================================================================
+LO QUE HACE SOLO
+=====================================================================
+- Si el portal no deja filtrar un mes entero, o la tabla llega a 1.000
+  lotes, parte el mes en dos y vuelve a filtrar.
+- Comprueba que cada PDF sea un PDF y que sea del lote de su carpeta. Si
+  el portal entrega el de otro lote, lo deja aparte en _robot\revisar.
+- El atajo: después de dos lotes bajados con el botón, si la dirección de
+  la descarga lleva el código del lote, la pide directo para los demás,
+  sin abrir cada «Resumen». Es la misma dirección que pide el botón y cada
+  PDF se comprueba igual. Si falla tres veces seguidas, vuelve al botón.
+- Si el portal cierra la sesión, espera hasta 5 minutos a que alguien
+  vuelva a entrar en la ventana del robot.
+- Si cinco lotes seguidos fallan (el portal tiene ventanas de
+  mantenimiento de 12:00 a 12:30 y de 5:00 a 5:30), hace una pausa de 10
+  minutos y vuelve con esos mismos lotes. Hasta cuatro pausas seguidas.
+- Un lote sin certificado en el portal queda como SIN_CERTIFICADO, con lo
+  que dijo el portal, y el robot sigue.
+
+=====================================================================
+SI ALGO FALLA
+=====================================================================
+- «No se entró al portal a tiempo»: el robot espera 5 minutos a que entre
+  en SU ventana. Vuelva a correrlo.
+- Si la clave la llena el Chrome y no la sabe de memoria: en Chrome, ⋮ →
+  Contraseñas y autocompletar → Administrador de contraseñas →
+  neps.auditoriavco.com.
+- Si el navegador del robot no abre el portal, pero el Chrome sí: corra
+  con --canal chrome (PowerShell, arriba).
+- Si un lote sale con ERROR, al volver a correr se intenta otra vez.
+- Si pip o el navegador no se instalan por el proxy del hospital, pida los
+  datos del proxy a Sistemas y use, antes del lanzador:
+    set HTTPS_PROXY=http://<servidor>:<puerto>
+- Lo que hay que mandar si algo sale raro: la carpeta _robot (sobre todo
+  registro_*.log y diagnostico\).

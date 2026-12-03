@@ -301,7 +301,7 @@ Corre formato, errores, el juego dorado y las más de 36.000 pruebas, y termina
 diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
 
 **No se espera al CI de GitHub.** Está caído y sin minutos. La batería se reparte
-entre los núcleos: con 4 núcleos tarda unos 16 minutos (medido el 02-12-2026,
+entre los núcleos: con 4 núcleos tarda unos 15 minutos (medido el 02-12-2026,
 F9). Cada núcleo que corre pruebas usa cerca de 1,6 GB de memoria, así que no
 caben más trabajadores que núcleos. El semáforo de GitHub nunca fue el gate real.
 

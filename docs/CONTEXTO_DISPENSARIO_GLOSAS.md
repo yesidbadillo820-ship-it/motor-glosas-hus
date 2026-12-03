@@ -43,6 +43,37 @@ setx SIMED_PASSWORD <password>
 
 Cerrar y reabrir PowerShell para que las tome.
 
+## 4b) Desde el 03-12-2026: se radica desde la Bandeja del motor (DS-31)
+
+Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que no sea en
+la bandeja del motor» (G-59). Una glosa del Dispensario ya respondida en el motor se
+radica en el SIMED desde su ficha de la Bandeja:
+
+1. «Marcar radicada» → escriba el GI → **🧪 Ensayo sin guardar** la primera vez. El
+   robot entra al SIMED, empareja cada objeción con su renglón del motor, llena la
+   primera, toma el pantallazo y cierra sin «Confirmar». En el PC deja
+   `ENSAYO_SIMED_<factura>_lo_que_va.txt` con el escrito de cada objeción.
+2. **🤖 Radicar en SIMED (Dispensario)**. En cada objeción escribe el escrito del motor
+   (solo letras y números, como lo pide el SIMED), aceptado 0, sube el PDF radicable
+   y confirma. Después oprime el botón verde y espera el «Registro completado». La
+   glosa queda radicada con el GI, el pantallazo y su carpeta.
+
+Corre en el PC del HUS que tenga abierto el agente de bots (`AGENTE_BOTS.cmd`), con
+`SIMED_USER` y `SIMED_PASSWORD` del punto 4. El robot es
+`tools/radicar_glosas_simed.py`; también lo lanza «Radicar respuestas» (piloto de 1
+factura, después el masivo).
+
+No la radica el robot, y queda para una persona con el motivo, cuando:
+- una objeción acepta plata: en el SIMED eso pide la nota crédito (DS-23);
+- el SIMED y el motor no tienen las mismas objeciones (el Dispensario pudo juntarlas,
+  punto 12 de la sección 10), o dos del mismo valor tienen escritos distintos;
+- una objeción ya está contestada en el SIMED;
+- el escrito, limpio, pasa de 4.000 letras;
+- la factura no está pendiente en el SIMED.
+
+El camino de abajo (Excel + `responder_glosas_simed.py`) sigue sirviendo para un lote
+que no está en el motor.
+
 ## 5) Pipeline de respuesta de glosas (2 pasos)
 
 ```
