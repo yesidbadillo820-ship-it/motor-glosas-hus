@@ -72,11 +72,43 @@ dia que se hizp ni nada donde quedo todo».
   «Dcto Proveedor: FE-00183127», o sea, en DGH sería la HUS0000183127. Es muy probable pero
   no está comprobado, y Yesid lo puede ver en DGH.
 
+**Lo que encontró la búsqueda por contenido, con el índice de Windows (03-12).** Se buscó
+CUAICHAR, 32868, 364162, 183127, 388032 y 406135. Salieron 22 archivos y ningún correo.
+- **Ninguno es un papel de la conciliación.** Está el ZIP de hoy, y lo demás son bases
+  grandes en las que el número buscado puede ser un valor en pesos o un código.
+- **Cinco podrían mostrar en qué quedó.** Son la base de notas de enero a agosto de 2026
+  (`NOTAS_ENE_A_AGOST_2026.xls.xlsx`), `C:\Users\cartera\informes\indice_notas.csv` (se
+  actualizó el 03-12 a las 7:32 a. m. y en el repositorio nada lo nombra), el estado de
+  cartera a junio de 2026, la base de radicación y glosas a junio de 2026 y un reporte de DGH.
+- **Lo demás no tiene que ver:** bases de COOSALUD, ADRES, el Dispensario y ASMET, los precios
+  de medicamentos y un radicado de 2017.
+- **Dos cosas del índice de Windows que confunden.** Muestra las carpetas con el nombre en
+  español (Escritorio, Descargas, Usuarios), pero en el disco se llaman Desktop, Downloads y
+  Users. Y la hora sale 5 horas adelantada: el ZIP dice 14:23 y se bajó a las 9:23 a. m.
+- **Google Drive y Gmail no se pudieron mirar desde la nube:** la conexión no respondió.
+  Yesid tiene que buscar ahí él mismo.
+
+**El segundo comando que se le dio (solo lectura).**
+- Busca las 10 facturas en el índice de Windows, de cuatro formas: HUS0000183127, HUS183127,
+  00183127 (como en FE-00183127) y 183127.
+- Saca los renglones de cada una de los índices de soportes y de notas, y de esas cinco
+  bases.
+- Los deja en `D:\USUARIO CARTERA\Documents\FACTURAS_CONCILIACION_EMSSANAR_<fecha>.csv`.
+- Usa el Python del motor (`C:\motor-glosas\repo\venv`), pero el programa se escribe en la
+  carpeta temporal de Windows y corre desde Documents: no toca el repositorio.
+- No cuenta un valor con decimales (183127,50), con puntos de miles (1.183127) ni un número
+  más largo.
+- Se probó aquí con archivos inventados, con señuelos, y con una base de 200.000 renglones
+  (29 segundos). El PowerShell se revisó con su propio lector: no tiene errores.
+
 #### PENDIENTE
-- **La salida de la búsqueda en el PC de Yesid.**
+- **La salida del segundo comando:** dónde aparece cada una de las 10 facturas.
+- **Buscar en Google Drive la carpeta de donde salió el ZIP** y ver si están las otras 9
+  cuentas. Y en Gmail, el correo con el acta (CUAICHAR, EMSSANAR, diciembre de 2025).
 - **Comprobar en DGH dónde quedó cada cuenta:**
   - las notas crédito del HUS por los $ 25.361.596 a favor de EMSSANAR;
   - el cobro o el pago de los $ 5.259.161 a favor del HUS.
 
 #### LO QUE SIGUE
-- Con la salida de la búsqueda: decirle dónde quedó cada cuenta y qué falta.
+- Con la salida del segundo comando: decirle, factura por factura, si ya tiene nota crédito
+  y si quedó saldo.
