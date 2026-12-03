@@ -147,6 +147,30 @@ que subió Yesid el 03-12):
   total parecido): entre lotes radicados distintos pasa por casualidad en 12 a 39 de cada
   100 lotes de 10 facturas o más.
 
+**La versión I, corrida en el PC (Excel de las 4:09 p. m.; lo subió Yesid y se revisó
+hoja por hoja).** Es el archivo final:
+- 7.671 certificados, 77.785 facturas radicadas por $ 339.421.754.551,25. Ningún
+  radicado ni ninguna factura se repite, todos los lotes cuadran y REVISAR está vacía.
+- **El examen del cruce, con todos los datos: de 25 lotes, halló el lote correcto en 23,
+  no se equivocó en ninguno y no dejó ninguno sin hallar.** Los otros 2 son los del 2 de
+  diciembre, que no están radicados en ningún lote.
+- **Los dos totales, en todos los lotes: de 7.464 comparados, en 238 el certificado no
+  suma el «Total Facturado» de Mis Radicaciones.** En 172 suma de más ($ 896.985.671,25)
+  y en 66 de menos ($ 17.213.575,00). En los 238 la cantidad de facturas es la misma.
+  - Los de más son casi todos de octubre de 2025 a mayo de 2026 (166 de 172), y la
+    diferencia va casi siempre del 1 % al 5 % del total (102 lotes). El mayor es el lote
+    316682: el certificado suma $ 566.996.917 y Mis Radicaciones dice $ 539.856.551.
+  - Los de menos son casi todos de pesos o centavos (57 de 66 no llegan al 0,1 %). El
+    mayor es el lote 523266: $ 32.796.928 contra $ 45.080.460.
+  - Por qué pasa, no lo dice el portal. Están en RESUMEN POR LOTE, columna «LO DEL
+    CERTIFICADO MENOS EL TOTAL FACTURADO».
+- Yesid subió además un archivo `…03122026.13512.tmp.xlsx`: es el mismo Excel a medio
+  escribir (solo trae las dos primeras hojas), de una corrida que no había terminado o que
+  se cortó. No sirve y se puede borrar.
+- La batería completa dio VERDE sobre la versión I (96806554): 36.822 pruebas pasaron,
+  218 se saltaron y ninguna falló, en 13 min 39 s. Yesid fusionó el PR #1406 cuando la
+  batería iba en 33 %; el veredicto llegó después.
+
 **Lo que dijo Yesid al final del día (03-12-2026):** «rapido que llevo ya todo el dia en
 esto llevo puros zip con todo el abcedario y aun no tenemos a el archivo final». Tenía
 razón: se le mandaron los ZIP G y H en menos de una hora, y los comandos iban en mensajes
@@ -155,15 +179,14 @@ versión I no se le mandó en ZIP: va en el PR y llega sola al PC al fusionarlo.
 
 #### PENDIENTE
 
-- **Fusionar el PR #1406** cuando la batería de la versión I diga VERDE. Con eso el
-  autodespliegue deja la versión I en `C:\motor-glosas\repo` y el consolidado se corre
-  desde ahí, sin ZIP:
+- El PR #1406 ya está fusionado y la versión I ya corrió en el PC. El consolidado se
+  corre desde el motor, sin ZIP:
   `venv\Scripts\python.exe tools\consolidar_certificados_nueva_eps.py`.
 - **Para que decida Yesid (P-304):**
   - las 43 facturas «no radicadas» que no están en ningún lote ($ 24.123.605): las 39
     de los lotes 718245 y 718393, del 2 de diciembre, y 4 sueltas;
-  - los 11 lotes donde el certificado suma distinto del «Total Facturado», y los que
-    salgan cuando se corra la versión I: es para preguntarle a NUEVA EPS;
+  - los 238 lotes donde el certificado no suma el «Total Facturado» ($ 896.985.671,25
+    de más en 172 y $ 17.213.575,00 de menos en 66): es para preguntarle a NUEVA EPS;
   - si quiere la liquidación (lo aprobado y lo glosado por factura) de todos los lotes:
     son 7.671 descargas más, horas de robot por cuenta. No se hace sin su orden.
 - Sigue pendiente la carpeta `MAPA_RESUMEN_NUEVA_EPS.zip` (ya armada en Descargas), para
@@ -171,8 +194,8 @@ versión I no se le mandó en ZIP: va en el PR y llega sola al PC al fusionarlo.
 
 #### LO QUE SIGUE
 
-- Cuando se corra la versión I en el PC: mirar la línea «El cruce, puesto a prueba…» y la
-  de los lotes donde el certificado no suma el «Total Facturado».
+- Lo que decida Yesid sobre las 43 facturas sin radicar y los 238 lotes de los dos
+  totales (P-304).
 - **Una regla para los próximos trabajos, sacada de este día:** los comandos para el PC
   van en el mensaje final, nunca solo en uno intermedio; y no se manda un ZIP por cada
   mejora: se junta lo que falte y se entrega una sola vez, o por el PR.

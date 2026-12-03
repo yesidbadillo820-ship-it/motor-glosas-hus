@@ -11366,9 +11366,13 @@ aquí y pasa a su frente.
   03-12-2026, corrido en el PC:
   - los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios (lotes de
     una factura de precio fijo). Son el mismo cargue subido varias veces;
-  - en 11 lotes radicados, el certificado suma $ 2.284.634.593 y el «Total Facturado» de
-    Mis Radicaciones es $ 2.247.983.356: $ 36.651.237 de diferencia. Por qué, no lo dice
-    el portal. La versión I del consolidado lo dice de todos los lotes;
+  - en 238 lotes de 7.464 comparados, el certificado no suma el «Total Facturado» de Mis
+    Radicaciones: en 172 suma de más ($ 896.985.671,25) y en 66 de menos
+    ($ 17.213.575,00). Los de más son casi todos de octubre de 2025 a mayo de 2026. Por
+    qué, no lo dice el portal. Están en la hoja RESUMEN POR LOTE (versión I, Excel de
+    las 4:09 p. m.);
+  - el cruce, examinado en el PC en los 25 lotes de los que se saben las facturas: halló
+    el lote correcto en 23, no se equivocó en ninguno y no dejó ninguno sin hallar;
   - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
     lote que sí quedó radicado. Los otros 2 (718245 y 718393, subidos el 2 de diciembre
     de 2026: 39 facturas, $ 9.392.711) no están radicados en ningún lote de los que se
@@ -11379,7 +11383,7 @@ aquí y pasa a su frente.
   Falta que diga:
   - qué se hace con las 43 facturas sin radicar en ningún lote;
   - si se le pregunta a NUEVA EPS por qué el certificado suma distinto del «Total
-    Facturado» en esos lotes;
+    Facturado» en esos 238 lotes;
   - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas;
   - si quiere que el robot baje la «liquidación» de todos los lotes (lo aprobado y lo
     glosado por factura): son 7.671 descargas más, horas de robot por cuenta.
