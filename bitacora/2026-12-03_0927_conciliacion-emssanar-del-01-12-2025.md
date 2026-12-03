@@ -242,9 +242,17 @@ pidió buscar también en su carpeta de gestor y en las carpetas de actas del se
 - Los números sueltos del acta que salieron en otros Excel son coincidencias. Por ejemplo,
   HUS364162 es una factura de COOSALUD, no el radicado 364162.
 
+**El quinto comando (03-12): leer el aval de los abogados.** Lo pidió Yesid.
+- Saca el texto de `AVAL ABOGADOS LEYES Y NEGOCIOS.pdf`, de la carpeta del acta 494, y lo
+  muestra renglón por renglón, como se ve en la hoja.
+- Al final dice cuáles de las 10 facturas del acta de diciembre aparecen y en qué renglón.
+- Avisa si alguna página es una imagen y no se pudo leer.
+- Guarda el texto en
+  `D:\USUARIO CARTERA\Documents\AVAL_ABOGADOS_EMSSANAR_ACTA494_<fecha y hora>.txt`.
+- Se probó aquí con un PDF inventado, no con el aval de verdad.
+
 #### PENDIENTE
-- **Abrir `AVAL ABOGADOS LEYES Y NEGOCIOS.pdf` del acta 494** y ver qué dijeron los abogados
-  de las 6 facturas.
+- **La salida del quinto comando:** qué dijeron los abogados de las 6 facturas.
 - **Buscar en el correo de SINAC** lo de EMSSANAR del 15-11-2025 al 31-01-2026
   (`emssanareps.co`, 32868, CUAICHAR). El acta no está en el PC ni en el servidor.
 - **Buscar en Google Drive la carpeta de donde salió el ZIP** y ver si están las otras 9
