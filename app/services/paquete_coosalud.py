@@ -1135,6 +1135,10 @@ def correr(
                 avisar=avisar,
             )
             proceso.tipo_archivo = TIPO
+            antes = resumen_de(proceso)
+            if antes.get("lotes_vco"):
+                # Lo que ya salió a VCO no se olvida al volver a armar.
+                resumen["lotes_vco"] = antes["lotes_vco"]
             proceso.resumen_json = json.dumps(resumen, ensure_ascii=False, default=str)
             proceso.estado = pe.TERMINADO
             proceso.paso_actual = None
@@ -1204,3 +1208,189 @@ def lanzar(proceso_id: int, *, fecha_cargue: date, hojas: list[tuple[str, bytes]
         daemon=True,
         name=f"paquete-coosalud-{proceso_id}",
     ).start()
+
+
+# ── Parte 2: contestar en VCO desde el paquete (CO-32) ─────────────────────
+#
+# Con la cola de Lotes que ya existe (`lotes_service`): el piloto sale de la
+# planilla guardada del paquete, con la factura piloto que escogió el paquete
+# (pequeña, sin calidad ni soportes, CO-10); el resto se manda con «Subir el
+# resto» de siempre, después de mirar el piloto en el portal. El robot del PC
+# (`responder_glosas_coosalud.py`) lo corre con `--incluir-calidad`, para que la
+# calidad extemporánea salga con RE9502 y la de a tiempo quede para las médicas.
+
+
+class NoSePuedeMandar(ValueError):
+    """El paquete no está para mandarse a VCO. El mensaje va a la pantalla."""
+
+
+def resumen_de(proceso: Any) -> dict[str, Any]:
+    try:
+        return json.loads(proceso.resumen_json or "{}")
+    except ValueError:
+        return {}
+
+
+def ruta_de_la_planilla(proceso: Any, r: Optional[dict[str, Any]] = None) -> Optional[Path]:
+    r = r if r is not None else resumen_de(proceso)
+    for a in r.get("archivos") or []:
+        if str(a.get("nombre", "")).startswith("RESPUESTAS GLOSAS COOSALUD ") and "/" not in a.get(
+            "ruta", ""
+        ):
+            return archivo_de_la_entrega(proceso.codigo, a["ruta"])
+    return None
+
+
+def _ids_de_los_lotes(r: dict[str, Any]) -> list[int]:
+    return [int(x["id"]) for x in r.get("lotes_vco") or [] if str(x.get("id", "")).isdigit()]
+
+
+def lotes_vivos(db: Any, proceso: Any, r: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+    """Cómo va cada lote de VCO que salió de este paquete, contado ahora: los que se
+    mandaron desde el paquete y el resto que se haya mandado desde la cola de Lotes
+    con la misma planilla."""
+    from sqlalchemy import func
+    from sqlalchemy.orm import defer
+
+    from app.models.db import (
+        FACTURA_LOTE_ESTADO_PENDIENTE,
+        FACTURA_LOTE_ESTADOS_EXITO,
+        FacturaLoteRecord,
+        LoteRecord,
+    )
+
+    r = r if r is not None else resumen_de(proceso)
+    ids = _ids_de_los_lotes(r)
+    if not ids:
+        return []
+    lotes = {
+        lo.id: lo
+        for lo in db.query(LoteRecord)
+        .options(defer(LoteRecord.excel_archivo))
+        .filter(LoteRecord.id.in_(ids))
+        .all()
+    }
+    nombres = {lo.nombre_archivo for lo in lotes.values() if lo.nombre_archivo}
+    if nombres:
+        for lo in (
+            db.query(LoteRecord)
+            .options(defer(LoteRecord.excel_archivo))
+            .filter(
+                LoteRecord.pagador == "COOSALUD",
+                LoteRecord.nombre_archivo.in_(nombres),
+                LoteRecord.id > min(ids),
+                LoteRecord.solo_factura.is_(None),
+            )
+            .all()
+        ):
+            lotes.setdefault(lo.id, lo)
+    conteo: dict[int, Counter] = defaultdict(Counter)
+    for lote_id, estado, n in (
+        db.query(FacturaLoteRecord.lote_id, FacturaLoteRecord.estado, func.count())
+        .filter(FacturaLoteRecord.lote_id.in_(list(lotes)))
+        .group_by(FacturaLoteRecord.lote_id, FacturaLoteRecord.estado)
+        .all()
+    ):
+        conteo[lote_id][estado or ""] += n
+    salida = []
+    for lote_id in sorted(lotes):
+        lo = lotes[lote_id]
+        c = conteo[lote_id]
+        listas = sum(n for e, n in c.items() if e in FACTURA_LOTE_ESTADOS_EXITO)
+        pendientes = c.get(FACTURA_LOTE_ESTADO_PENDIENTE, 0)
+        salida.append(
+            {
+                "id": lo.id,
+                "piloto": lo.solo_factura,
+                "estado": lo.estado,
+                "facturas": lo.total_facturas,
+                "glosas": lo.total_glosas,
+                "listas": listas,
+                "pendientes": pendientes,
+                "con_novedad": max(0, (lo.total_facturas or 0) - listas - pendientes),
+            }
+        )
+    return salida
+
+
+def mandar_a_vco(db: Any, proceso: Any, usuario: Any, *, resto: bool = False) -> Any:
+    """El piloto (o, ya revisado el piloto en el portal, el resto) a la cola de VCO.
+
+    Lanza `NoSePuedeMandar` con lo que la pantalla debe decir."""
+    from app.models.db import LOTE_ESTADO_EN_COLA, LOTE_ESTADO_EN_PROCESO, LoteRecord
+    from app.services import lotes_service
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeMandar("El paquete todavía no está armado.")
+    r = resumen_de(proceso)
+    if not (r.get("radicacion") or {}).get("planilla"):
+        raise NoSePuedeMandar(
+            "No salió la planilla de VCO: falta la radicación de Cartera (CO-04). Suba la hoja "
+            "con «Volver a armar»."
+        )
+    if not (r.get("verificacion") or {}).get("verde"):
+        raise NoSePuedeMandar(
+            "La planilla de VCO dio ROJO en la verificación: no se manda al portal así (CO-06)."
+        )
+    planilla = ruta_de_la_planilla(proceso, r)
+    if planilla is None:
+        raise NoSePuedeMandar(
+            "La planilla ya no está guardada en el motor: vuelva a armar el paquete."
+        )
+    vivos = lotes_vivos(db, proceso, r)
+    activo = next(
+        (x for x in vivos if x["estado"] in (LOTE_ESTADO_EN_COLA, LOTE_ESTADO_EN_PROCESO)), None
+    )
+    if activo:
+        raise NoSePuedeMandar(
+            f"El lote #{activo['id']} de este paquete todavía está en la cola: espere a que termine."
+        )
+    try:
+        if resto:
+            pilotos = [x for x in vivos if x["piloto"]]
+            if not pilotos:
+                raise NoSePuedeMandar("Primero va el piloto de una factura (CO-10).")
+            piloto = db.get(LoteRecord, pilotos[-1]["id"])
+            lote = lotes_service.crear_resto(db, piloto, usuario.email)
+        else:
+            lote = lotes_service.crear_lote(
+                db,
+                contenido=planilla.read_bytes(),
+                nombre_archivo=planilla.name,
+                pagador="COOSALUD",
+                hoja="BASE",
+                incluir_calidad=True,
+                creado_por=usuario.email,
+                piloto=True,
+                usuario=usuario,
+                factura_piloto=(r.get("piloto") or {}).get("factura"),
+            )
+    except NoSePuedeMandar:
+        raise
+    except ValueError as e:
+        raise NoSePuedeMandar(str(e)) from e
+    r.setdefault("lotes_vco", []).append(
+        {
+            "id": lote.id,
+            "piloto": lote.solo_factura,
+            "creado_en": ahora_utc().isoformat(),
+            "por": usuario.email,
+        }
+    )
+    proceso.resumen_json = json.dumps(r, ensure_ascii=False, default=str)
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        (
+            f"Mandó a VCO el piloto {lote.solo_factura}"
+            if lote.solo_factura
+            else "Mandó a VCO el resto"
+        )
+        + f" (lote #{lote.id}: {lote.total_facturas} facturas, {lote.total_glosas} glosas).",
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+    return lote

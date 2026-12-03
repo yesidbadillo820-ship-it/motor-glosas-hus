@@ -983,6 +983,57 @@
     );
   }
 
+  var NOMBRE_LOTE = {
+    EN_COLA: 'En la cola',
+    EN_PROCESO: 'El robot está en él',
+    COMPLETADO: 'Terminado',
+    COMPLETADO_CON_PENDIENTES: 'Terminado con pendientes',
+    ERROR: 'Con error',
+  };
+  var TONO_LOTE = { EN_COLA: 'azul', EN_PROCESO: 'azul', COMPLETADO: 'verde', COMPLETADO_CON_PENDIENTES: 'ambar', ERROR: 'rojo' };
+
+  function loteActivo(r) {
+    return (r.lotes_vco_vivos || []).filter(function (l) { return l.estado === 'EN_COLA' || l.estado === 'EN_PROCESO'; })[0] || null;
+  }
+
+  // Puro: «Contestar en VCO» (Parte 2 de CO-32). Por la cola de Lotes de siempre:
+  // primero el piloto de una factura (CO-10) y, revisado en el portal, el resto.
+  function vcoHtml(r) {
+    var rad = r.radicacion || {};
+    var ver = r.verificacion || {};
+    var lotes = r.lotes_vco_vivos || [];
+    var activo = loteActivo(r);
+    var piloto = lotes.filter(function (l) { return l.piloto; }).slice(-1)[0];
+    var resto = lotes.filter(function (l) { return !l.piloto; }).slice(-1)[0];
+    var accion;
+    if (!rad.planilla || !ver.verde) {
+      accion = '<p class="v2-tenue">Se manda cuando la planilla de VCO esté en VERDE.</p>';
+    } else if (activo) {
+      accion = '<p role="status">El robot del PC tiene el lote <b>#' + esc(activo.id) + '</b> (' + esc(NOMBRE_LOTE[activo.estado] || activo.estado) +
+        '). Esta parte se actualiza sola; puede seguir trabajando.</p>';
+    } else if (!piloto || (piloto.estado === 'ERROR' && !resto)) {
+      accion = '<button type="button" class="btn-primary" id="eu-paq-vco">' + V2.icono('enviar') + ' Mandar el piloto a VCO' +
+        (r.piloto ? ' (' + esc(r.piloto.factura) + ')' : '') + '</button>' +
+        '<p class="v2-tenue">El robot del PC contesta solo esa factura y toma el pantallazo del cierre. Mírela en el portal antes de mandar el resto (CO-10).</p>';
+    } else if (!resto) {
+      accion = '<label class="eu-check"><input type="checkbox" id="eu-paq-vco-revise"/> Ya revisé en el portal la factura piloto ' + esc(piloto.piloto) + '</label> ' +
+        '<button type="button" class="btn-primary" id="eu-paq-vco-resto" disabled>' + V2.icono('enviar') + ' Mandar el resto a VCO</button>';
+    } else {
+      accion = '<p class="v2-tenue">El resto ya salió (lote #' + esc(resto.id) + '). Lo que quede pendiente se ve, factura por factura, en ' +
+        '<a href="#/radicar">Radicar respuestas en portales</a>.</p>';
+    }
+    var filas = lotes.map(function (l) {
+      return '<tr><td>#' + esc(l.id) + '</td><td>' + (l.piloto ? 'Piloto: ' + esc(l.piloto) : 'El resto') + '</td><td>' +
+        tag(NOMBRE_LOTE[l.estado] || l.estado, TONO_LOTE[l.estado]) + '</td><td class="num">' + V2.num(l.listas) + ' de ' + V2.num(l.facturas) +
+        '</td><td class="num">' + V2.num(l.con_novedad) + '</td></tr>';
+    });
+    return (
+      '<section aria-labelledby="eu-paq-vco-t"><h3 class="eu-sub" id="eu-paq-vco-t">Contestar en VCO <small class="v2-tenue">por la cola de Lotes, con el robot del PC</small></h3>' +
+      (filas.length ? filasHtml('<th>Lote</th><th>Qué lleva</th><th>Cómo va</th><th class="num">Contestadas</th><th class="num">Con novedad</th>', filas) : '') +
+      '<div class="eu-acciones">' + accion + '</div></section>'
+    );
+  }
+
   // Puro: el cuerpo de un paquete armado (sin la cabecera ni el historial).
   function paqueteHtml(d) {
     var r = d.resultado || {};
@@ -1043,7 +1094,7 @@
       (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
       (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
       (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
-      '</p></section></div>' +
+      '</p></section></div>' + vcoHtml(r) +
       '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
       (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
       '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
@@ -1087,6 +1138,23 @@
     };
     var rearmar = caja.querySelector('#eu-paq-rearmar');
     if (rearmar) rearmar.onclick = function () { volverAArmar(cont, d); };
+    var vco = caja.querySelector('#eu-paq-vco');
+    if (vco) vco.onclick = function () { mandarAVco(cont, d, vco, false); };
+    var resto = caja.querySelector('#eu-paq-vco-resto');
+    var revise = caja.querySelector('#eu-paq-vco-revise');
+    if (resto && revise) {
+      revise.onchange = function () { resto.disabled = !revise.checked; };
+      resto.onclick = function () { if (revise.checked) mandarAVco(cont, d, resto, true); };
+    }
+    // Mientras el robot del PC tiene un lote del paquete, se vuelve a preguntar cómo
+    // va (mandamiento 6: lo que tarda dice que sigue vivo).
+    if (loteActivo(r)) {
+      if (sondeo) clearTimeout(sondeo);
+      sondeo = setTimeout(function () {
+        if (!document.body.contains(caja)) return;
+        api('/entrada-unica/procesos/' + d.id).then(function (nd) { if (document.body.contains(caja)) pintarPaquete(cont, nd); }).catch(function () {});
+      }, 10000);
+    }
     caja.querySelectorAll('[data-paq-archivo]').forEach(function (b) {
       b.onclick = function () {
         bajarDelPaquete(
@@ -1096,6 +1164,25 @@
         );
       };
     });
+  }
+
+  function mandarAVco(cont, d, boton, resto) {
+    boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/vco', { method: 'POST', body: { resto: !!resto } })
+      .then(function (x) {
+        V2.aviso(
+          (x.piloto ? 'El piloto ' + x.piloto + ' quedó' : 'El resto (' + x.facturas + ' facturas) quedó') +
+            ' en la cola de VCO (lote #' + x.lote + '). El robot del PC lo toma solo.',
+          'ok',
+          8000
+        );
+        return api('/entrada-unica/procesos/' + d.id);
+      })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
   }
 
   function bajarDelPaquete(boton, ruta, nombre) {

@@ -170,3 +170,61 @@ def test_un_zip_que_no_es_de_vco_se_dice_al_subirlo(cliente):
     )
     assert r.status_code == 400
     assert "ZIP de COOSALUD" in r.json()["detail"]
+
+
+# ── Parte 2: contestar en VCO desde el paquete, por la cola de Lotes ─────────
+
+
+def test_el_piloto_y_el_resto_salen_a_la_cola_de_vco(cliente, base, tmp_path):
+    from app.models.db import LOTE_ESTADO_COMPLETADO, FacturaLoteRecord, LoteRecord
+
+    pid = _subir(cliente, tmp_path).json()["id"]
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/vco", json={})
+    assert r.status_code == 201, r.text
+    # El piloto es el del paquete: pequeño, sin calidad ni soportes (CO-10).
+    assert r.json()["piloto"] == "HUS560001" and r.json()["facturas"] == 1
+    lote = base.get(LoteRecord, r.json()["lote"])
+    assert lote.pagador == "COOSALUD" and lote.hoja == "BASE"
+    # Con la calidad incluida: la extemporánea va con RE9502 y la de a tiempo queda
+    # para las médicas (así se corrieron los paquetes del 09-10 y del 09-11).
+    assert lote.incluir_calidad == 1
+    assert lote.nombre_archivo == "RESPUESTAS GLOSAS COOSALUD 26-11-2026.xlsx"
+    # Mientras está en la cola, no sale otro.
+    otra = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/vco", json={})
+    assert otra.status_code == 409 and "todavía está en la cola" in otra.json()["detail"]
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    vivos = d["resultado"]["lotes_vco_vivos"]
+    assert [(x["id"], x["piloto"], x["estado"], x["pendientes"]) for x in vivos] == [
+        (lote.id, "HUS560001", "EN_COLA", 1)
+    ]
+    assert any("Mandó a VCO el piloto HUS560001" in e["detalle"] for e in d["historial"])
+    # El robot termina el piloto; se revisa en el portal y sale el resto.
+    lote.estado = LOTE_ESTADO_COMPLETADO
+    base.query(FacturaLoteRecord).filter(FacturaLoteRecord.lote_id == lote.id).update(
+        {"estado": "OK"}
+    )
+    base.commit()
+    resto = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/vco", json={"resto": True})
+    assert resto.status_code == 201, resto.text
+    assert resto.json()["piloto"] is None
+    # La sin radicación no va: el robot ignora la glosa sin respuesta.
+    assert resto.json()["facturas"] == 3
+    vivos = cliente.get(f"/entrada-unica/procesos/{pid}").json()["resultado"]["lotes_vco_vivos"]
+    assert [x["piloto"] for x in vivos] == ["HUS560001", None]
+    assert vivos[0]["listas"] == 1
+
+
+def test_sin_planilla_no_se_manda_a_vco(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path, con_hoja=False).json()["id"]
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/vco", json={})
+    assert r.status_code == 409
+    assert "No salió la planilla de VCO" in r.json()["detail"]
+
+
+def test_volver_a_armar_no_olvida_lo_que_salio_a_vco(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    lote = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/vco", json={}).json()["lote"]
+    assert cliente.post(f"/entrada-unica/procesos/{pid}/paquete", data={}).status_code == 202
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    assert d["estado"] == "TERMINADO"
+    assert [x["id"] for x in d["resultado"]["lotes_vco_vivos"]] == [lote]

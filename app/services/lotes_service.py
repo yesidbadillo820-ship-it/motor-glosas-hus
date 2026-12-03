@@ -159,12 +159,15 @@ def crear_lote(
     creado_por: str,
     piloto: bool = False,
     usuario: Any = None,
+    factura_piloto: str | None = None,
 ) -> LoteRecord:
     """Parsea el Excel, crea el lote con sus facturas y encola la tarea.
 
     Con `piloto`, el lote lleva una sola factura —la más chica con glosas por
     responder— y el robot sube solo esa (`--solo`). El Excel se guarda entero,
-    para que «Subir el resto» no pida volver a subirlo.
+    para que «Subir el resto» no pida volver a subirlo. `factura_piloto` escoge
+    esa factura cuando ya se sabe cuál es: la del paquete de COOSALUD, pequeña y
+    sin calidad ni soportes (CO-10). Si no está en el Excel, se escoge como siempre.
 
     Con `usuario` gestor (PN-65, 20-11-2026), cada factura del Excel tiene que
     estar asignada a él: si trae alguna ajena no se sube nada y se dice cuáles
@@ -186,7 +189,9 @@ def crear_lote(
         _, ajenas = asignacion.facturas_suyas(db, usuario, facturas.keys())
         if ajenas:
             raise asignacion.FacturasAjenas(ajenas)
-    solo = factura_del_piloto(facturas) if piloto else None
+    solo = None
+    if piloto:
+        solo = factura_piloto if factura_piloto in facturas else factura_del_piloto(facturas)
     if solo is not None:
         facturas = {solo: facturas[solo]}
 

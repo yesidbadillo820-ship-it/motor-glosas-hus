@@ -33,7 +33,7 @@ def _funcion(nombre: str) -> str:
 def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
     assert 'accept=".xlsx,.xlsm,.zip"' in JS
     assert "/\\.(xlsx|xlsm|zip)$/i.test(archivo.name)" in JS
-    for ruta in ("'/paquete/zip'", "'/paquete/archivo?ruta='", "'/paquete'"):
+    for ruta in ("'/paquete/zip'", "'/paquete/archivo?ruta='", "'/paquete'", "'/paquete/vco'"):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
     assert "if (esPaquete(d)) return pintarPaquete(cont, d);" in JS
@@ -59,8 +59,19 @@ def _node(guion: str):
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     piezas = "".join(
-        _funcion(n) for n in ("tamano", "filasHtml", "pasosPaqueteHtml", "paqueteHtml")
+        _funcion(n)
+        for n in (
+            "tamano",
+            "tag",
+            "filasHtml",
+            "loteActivo",
+            "vcoHtml",
+            "pasosPaqueteHtml",
+            "paqueteHtml",
+        )
     )
+    i = JS.index("  var NOMBRE_LOTE = {")
+    piezas = JS[i : JS.index("\n  function loteActivo(", i)] + piezas
     r = subprocess.run(
         ["node", "-e", _ENTORNO + piezas + guion],
         capture_output=True,
@@ -207,7 +218,11 @@ const salida = { errores: [] };
   salida.listas = await page.$$eval('#eu-paq-listas + .tbl-wrap tbody tr', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
   salida.archivos = await page.$$eval('[data-paq-archivo]', (xs) => xs.map((x) => x.getAttribute('data-paq-archivo')));
   salida.en_la_lista = (await page.textContent('#eu-procesos')).replace(/\s+/g, ' ');
-  // 3. «Bajar todo» baja el ZIP de la entrega.
+  // 3. «Mandar el piloto a VCO»: queda en la cola de Lotes (el robot del PC no corre aquí).
+  await page.click('#eu-paq-vco');
+  await page.waitForFunction(() => /El robot del PC tiene el lote/.test(document.querySelector('#eu-resultado').textContent), null, { timeout: 30000 });
+  salida.vco = (await page.textContent('#eu-paq-vco-t + .tbl-wrap')).replace(/\s+/g, ' ');
+  // 4. «Bajar todo» baja el ZIP de la entrega.
   const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#eu-paq-zip')]);
   salida.descarga = descarga.suggestedFilename();
   if (process.argv[6]) await page.screenshot({ path: process.argv[6], fullPage: true });
@@ -249,3 +264,54 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     assert any(a.startswith("RESPUESTAS GLOSAS COOSALUD ") for a in s["archivos"])
     assert "Paquete COOSALUD" in s["en_la_lista"]
     assert s["descarga"].startswith("COOSALUD ") and s["descarga"].endswith(".zip")
+    assert "Piloto: HUS560001" in s["vco"] and "En la cola" in s["vco"]
+
+
+def _vco(**cambios):
+    return _node(
+        f"var D = {json.dumps(_paquete(**cambios))};"
+        "process.stdout.write(JSON.stringify({html: vcoHtml(D.resultado)}));"
+    )["html"]
+
+
+def test_contestar_en_vco_va_por_partes_piloto_revision_y_resto():
+    # Sin lotes: el botón del piloto, con su factura (CO-10).
+    html = _vco()
+    assert 'id="eu-paq-vco"' in html and "Mandar el piloto a VCO (HUS560001)" in html
+    # Con el piloto en la cola: no hay botones, dice que el robot lo tiene.
+    piloto = {
+        "id": 7,
+        "piloto": "HUS560001",
+        "estado": "EN_COLA",
+        "facturas": 1,
+        "glosas": 2,
+        "listas": 0,
+        "pendientes": 1,
+        "con_novedad": 0,
+    }
+    html = _vco(lotes_vco_vivos=[piloto])
+    assert "El robot del PC tiene el lote <b>#7</b>" in html and "<button" not in html
+    # Terminado el piloto: la casilla de revisión y el resto, apagado hasta marcarla.
+    hecho = dict(piloto, estado="COMPLETADO", listas=1, pendientes=0)
+    html = _vco(lotes_vco_vivos=[hecho])
+    assert (
+        'id="eu-paq-vco-revise"' in html
+        and "Ya revisé en el portal la factura piloto HUS560001" in html
+    )
+    assert 'id="eu-paq-vco-resto" disabled' in html
+    # Con el resto afuera: lo pendiente se ve en la cola de siempre.
+    resto = {
+        "id": 8,
+        "piloto": None,
+        "estado": "COMPLETADO_CON_PENDIENTES",
+        "facturas": 3,
+        "glosas": 5,
+        "listas": 2,
+        "pendientes": 0,
+        "con_novedad": 1,
+    }
+    html = _vco(lotes_vco_vivos=[hecho, resto])
+    assert 'href="#/radicar"' in html and "Terminado con pendientes" in html
+    # Sin planilla en VERDE no se ofrece.
+    html = _vco(verificacion={"verde": False})
+    assert "Se manda cuando la planilla de VCO esté en VERDE." in html and "<button" not in html

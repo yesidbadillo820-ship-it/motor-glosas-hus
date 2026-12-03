@@ -14,6 +14,8 @@ detrás (consolidados, planilla de VCO, plazos, listas, calidad y LEEME).
 POST /entrada-unica/procesos/{id}/paquete            — volver a armarlo (otra hoja o fecha)
 GET  /entrada-unica/procesos/{id}/paquete/zip        — la entrega completa, en un ZIP
 GET  /entrada-unica/procesos/{id}/paquete/archivo    — un archivo de la entrega (?ruta=…)
+POST /entrada-unica/procesos/{id}/paquete/vco        — el piloto a la cola de VCO (Lotes),
+                                                        o el resto con {"resto": true}
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -261,6 +263,28 @@ async def volver_a_armar_el_paquete(
     return procesos_entrada.detalle(db, p)
 
 
+class VcoIn(BaseModel):
+    resto: bool = False
+
+
+@router.post("/procesos/{proceso_id}/paquete/vco", status_code=201)
+def mandar_el_paquete_a_vco(
+    proceso_id: int,
+    body: Optional[VcoIn] = None,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """El piloto del paquete a la cola de VCO (Lotes), o, ya revisado el piloto en el
+    portal, el resto. El robot corre en el PC con su piloto (G-31, CO-10)."""
+    body = body or VcoIn()
+    p = _proceso(db, proceso_id, usuario)
+    try:
+        lote = paquete_coosalud.mandar_a_vco(db, p, usuario, resto=body.resto)
+    except paquete_coosalud.NoSePuedeMandar as e:
+        raise HTTPException(409, str(e)) from e
+    return {"lote": lote.id, "piloto": lote.solo_factura, "facturas": lote.total_facturas}
+
+
 def _paquete_terminado(p: ProcesoEntradaRecord) -> dict[str, Any]:
     if not _es_paquete(p) or p.estado != procesos_entrada.TERMINADO:
         raise HTTPException(409, "Los archivos salen cuando el paquete de COOSALUD está armado.")
@@ -330,7 +354,12 @@ def ver_proceso(
     db: Session = Depends(get_db),
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
-    return procesos_entrada.detalle(db, _proceso(db, proceso_id, usuario))
+    p = _proceso(db, proceso_id, usuario)
+    d = procesos_entrada.detalle(db, p)
+    if p.tipo_archivo == paquete_coosalud.TIPO and d.get("resultado"):
+        # Cómo va en VCO cada lote que salió del paquete, contado ahora (CO-32).
+        d["resultado"]["lotes_vco_vivos"] = paquete_coosalud.lotes_vivos(db, p, d["resultado"])
+    return d
 
 
 @router.post("/procesos/{proceso_id}/quitar")
