@@ -10272,7 +10272,12 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
     mismas 10 facturas de su certificado. El primer lote vacío, el 23866, también viene
     sin facturas en el portal: «Detalle» y «Facturas» traen su tabla sin renglones, aunque
     Mis Radicaciones dice 24 facturas.
-  - *Sin comprobar:* si los otros lotes vacíos también vienen sin facturas en el portal.
+  - *Lo verificó Claude con las tres cuentas (03-12-2026, las corrió Yesid):* los 204 lotes
+    vacíos vienen sin facturas en el portal. Esa pestaña se titula «Facturas radicadas» y
+    solo lista lo radicado: el «Resumen» no dice qué facturas traían. En las tres cuentas
+    el lote de comparación trajo las mismas facturas de su certificado (10, 10 y 15).
+  - *Falta mirar:* lo que baja «Acciones → Descargar registro de información
+    transaccional», que nunca se ha abierto.
 
   *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`)*
 
