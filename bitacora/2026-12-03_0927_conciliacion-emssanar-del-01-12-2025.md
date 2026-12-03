@@ -207,11 +207,50 @@ pidió buscar también en su carpeta de gestor y en las carpetas de actas del se
 - Se probó aquí con archivos inventados: un PDF con texto, uno escaneado y uno dañado, un
   Word partido en pedazos, un Excel, un .msg y un ZIP.
 
+**Lo que mostró el cuarto comando (03-12, 10:45 a. m.).** Anotó 6.420 archivos.
+- **Los papeles de la conciliación del 01-12-2025 no están** en las carpetas de actas del
+  servidor, ni en la carpeta de gestor, ni en lo del celular.
+  - Ningún archivo nombra a CUAICHAR ni el NAC 32868.
+  - En las carpetas de actas de noviembre y diciembre de 2025 y de enero de 2026, nada nombra
+    a EMSSANAR.
+  - De esas fechas quedaron 222 PDF escaneados sin leer por dentro. Todos están en carpetas
+    de otras entidades; 177 son de la Secretaría de Salud de Santander.
+- **De EMSSANAR hay otras tres conciliaciones en el servidor,** en
+  `ACTAS DE CONCILIACION GLOSAS`:
+  - `2025\5 MAYO\EMSSANAR\ACTA Nº494`: del 22-05-2025, por $ 9.115.190, con 15 facturas.
+  - `2025\8 AGOSTO\EMSSANAR`: acta SINAC 520 y acta de EMSSANAR Nº381396. El valor no salió
+    en la búsqueda.
+  - `2026\02 FEBRERO\EMSSANAR EPS\ACTA N° 724`: del 16-02-2026, por $ 2.258.300.
+- **Un solo archivo del servidor nombra facturas del acta de diciembre:**
+  `AVAL ABOGADOS LEYES Y NEGOCIOS.pdf`, de la carpeta del acta 494 (29-05-2025).
+  - Es la respuesta de los abogados a la solicitud de aval para conciliar con EMSSANAR.
+  - Nombra 6 de las 10: HUS0000198344, 205164, 230241, 240216, 269372 y 301710.
+  - Esas 6 no aparecen en el acta 494.
+  - Qué dijeron los abogados de ellas no se sabe sin abrir el PDF.
+- **En el celular hay dos cuadros de Excel con facturas del acta,** que no son la
+  conciliación:
+  - `GLOSA INICIAL Y RATIFICADA AÑO 2024.xlsx`: la 269372 y la 301710;
+  - `Estado_Cartera_FEB_2025_Con_Cruces.xlsx`: la 198344, 205164, 222126, 230241, 240216 y
+    269372.
+- **Las bitácoras diarias de Yesid que hay en el celular no nombran a EMSSANAR.** Son las del
+  16, 22, 29 y 31 de diciembre de 2025 y las del 6 al 8 de enero. La del 01-12-2025, que no
+  dice de quién es, tampoco.
+- En el cronograma de conciliaciones de febrero de 2026, EMSSANAR estaba a cargo de Sebastián
+  Sánchez.
+- En la carpeta de gestor solo hay una glosa ratificada de EMSSANAR de marzo de 2026
+  (GR-33-1896-2026), de otra factura.
+- Los números sueltos del acta que salieron en otros Excel son coincidencias. Por ejemplo,
+  HUS364162 es una factura de COOSALUD, no el radicado 364162.
+
 #### PENDIENTE
-- **La salida del cuarto comando:** si en el servidor o en el celular están los papeles de la
-  conciliación.
+- **Abrir `AVAL ABOGADOS LEYES Y NEGOCIOS.pdf` del acta 494** y ver qué dijeron los abogados
+  de las 6 facturas.
+- **Buscar en el correo de SINAC** lo de EMSSANAR del 15-11-2025 al 31-01-2026
+  (`emssanareps.co`, 32868, CUAICHAR). El acta no está en el PC ni en el servidor.
 - **Buscar en Google Drive la carpeta de donde salió el ZIP** y ver si están las otras 9
-  cuentas. Y en Gmail, el correo con el acta (CUAICHAR, EMSSANAR, diciembre de 2025).
+  cuentas.
+- La conciliación de diciembre no tiene carpeta en el servidor, como sí la tienen las otras
+  tres. Si se archiva, lo decide Yesid.
 - **Comprobar en DGH, factura por factura, lo que dice la tabla de arriba:**
   - la 188941 (HUS0000240216): si falta la nota crédito de $ 4.568.276;
   - la 194986 y la 200747: si la glosa sigue sin aplicar;
@@ -221,4 +260,5 @@ pidió buscar también en su carpeta de gestor y en las carpetas de actas del se
     $ 5.259.161 a favor del HUS.
 
 #### LO QUE SIGUE
-- Con la salida del cuarto comando: decirle dónde están los papeles de la conciliación.
+- Con lo que salga del correo y del aval de los abogados: armar el cuadro de qué pasó con cada
+  factura.
