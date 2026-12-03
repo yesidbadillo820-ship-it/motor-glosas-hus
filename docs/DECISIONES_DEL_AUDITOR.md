@@ -4907,6 +4907,17 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
     que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
     glosa se vuelve a analizar.
+  - *Lo propuso Claude el 03-12-2026, con la lista del `--aplicar` en el PC (706 rehechas,
+    365 siguen cortadas):*
+    - El bloque que no cabe entero va resumido: un servicio, cuántos renglones más hay y
+      por cuánto, el total y el comienzo de la observación (1.500 letras), que termina
+      con «… (la observación sigue: no cabe entera en el texto)».
+    - El que ni así cabe se salta, y la marca cuenta solo esos conceptos. Los de después
+      siguen.
+    - Antes, el primer bloque que no cabía se llevaba todos los de después: la GL-1734
+      del ADRES quedó con 4.133 letras de 30.000.
+    - Para volver a analizar las que se rehicieron, `tools/reanalizar_glosas.py` hace lo
+      del botón «Re-analizar con IA» con una lista de glosas.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 - **MG-36 · Que el motor domine la normativa del sector: el plan está en
@@ -12393,6 +12404,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   de D.A.N.Y en 3D · decide Yesid)*
   → *Resuelta el 02-12-2026.* Yesid: «si» (PN-97). En Navidad, el motor muestra su
   muñeco en 3D; en los PC que no pueden con el 3D, el D.A.N.Y plano.
+- **P-306 · El tope de 30.000 letras del texto de la glosa importada.** El 03-12 el
+  `--aplicar` de `recomponer_texto_de_conceptos.py` rehízo 706 glosas, y 365 siguieron
+  cortadas: 279 de COOSALUD, que se contestan en VCO, y 86 de las demás entidades. El
+  campo que lee la IA admite hasta 50.000 letras. ¿Se sube el tope? Con más letras quedan
+  enteras más glosas, pero cada análisis de esas le manda más texto a la IA, y eso cuesta
+  más.
+  - *Mientras tanto:* el tope sigue en 30.000. Desde el 03-12, el bloque que no cabe entero
+    va resumido (MG-35), así que ninguna causal queda por fuera.
+  - *Antes de decidir:* volver a correr la lectura en el PC (`recomponer_texto_de_conceptos.py`,
+    sin `--aplicar`) para ver cuántas siguen cortadas con el arreglo.
+  *(03-12-2026 · `bitacora/2026-12-01_0944_los-conceptos-repetidos-…` · decide Yesid)*
 
 ### Mesa de conciliación
 

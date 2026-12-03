@@ -108,22 +108,80 @@ pasaba del tope por la línea de la marca (30.033 letras). Se le dijo que no cor
 **El piloto en el PC (03-12).** Yesid corrió el paso 3, `--glosa 9455 --aplicar`, y pegó la
 salida: «Se rehacen 1 de 1 … Listo: 1 glosa(s) con el texto nuevo.» Salió bien.
 
+**El `--aplicar` en el PC (03-12, tarde).** Yesid lo corrió con todas y pegó la lista:
+«Se rehacen 706 de 706. Siguen cortadas después: 365». La lista se pasó a un archivo y se
+contó por entidad. La copia cuadró con los dos totales del comando.
+
+| | Glosas | Quedaron enteras | Siguen cortadas |
+|---|---|---|---|
+| COOSALUD | 500 | 221 | 279 |
+| Las demás entidades | 206 | 120 | 86 |
+| **Total** | **706** | **341** | **365** |
+
+Las demás son: FAMISANAR 76, MUTUAL SER 34, ADRES 28, AXA 18, MUNDIAL 10, «DIRECCION DE
+SANIDAD E…» 8 (así sale, cortado, en la lista) y 32 de otras entidades. En 13 la marca de corte salía con mucho sitio libre. La
+peor fue la **GL-1734** del ADRES: 62 conceptos en 5 bloques y solo 4.133 letras de
+30.000.
+
+**Lo que se arregló (03-12, tarde).** Dos cosas:
+
+- **La causa de las 13.** El primer bloque que no cabía se llevaba por delante todos los
+  de después. Con un bloque gigante de primero, la IA no habría visto ninguna otra
+  causal. Ahora el bloque que no cabe entero va resumido: un servicio, cuántos renglones
+  más hay y por cuánto, el total y el comienzo de la observación (1.500 letras), que
+  avisa que sigue. El que ni así cabe se salta, y la marca cuenta solo esos conceptos.
+  Los demás siguen, en su orden. Cuatro pruebas nuevas lo comprueban, y las cuatro
+  fallaban con el código de antes.
+- **El robot para volver a analizar** (`tools/reanalizar_glosas.py`). El motor solo tenía
+  el botón, de una en una. Este robot hace lo del botón con una lista de glosas, con las
+  piezas del robot de las aseguradoras (MG-30).
+  - Sin `--piloto` ni `--aplicar`, solo lee.
+  - No toca:
+    - las radicadas, con decisión o con nota crédito;
+    - las que tienen el escrito cambiado por una persona («Corregir a mano» o
+      «Refinar»);
+    - las que no tienen escrito;
+    - las copias ocultas;
+    - las que ya tienen un escrito de después de `--desde`. Así, si se corta, no repite.
+  - Deja la lista en Excel en Documentos.
+  - Para solo si la IA falla 3 veces seguidas.
+
 #### PENDIENTE
 
-- Los pasos 1, 2 y 3 (el piloto de la GL-9455) ya se hicieron el 03-12 (arriba). Falta,
-  en PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin
-  bots corriendo, el paso 4: `--aplicar` con las demás. Solo cambia el texto importado:
-  no toca el escrito, el código ni el veredicto, y no llama a la IA.
-- Volver a analizar las que se rehagan, empezando por las de Mundial. Cada una es una
-  llamada a la IA. **Las de COOSALUD (unas 500) no:** se contestan en VCO con la planilla
-  del paquete, y analizarlas otra vez sería gastar IA para nada (P-300). Quedan unas 200;
-  con «IA de pago», la guía cuenta entre US$ 0,30 y US$ 1 por glosa.
+- **En el PC, después de fusionar el PR de este arreglo.** PowerShell, desde
+  `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin bots corriendo:
+  1. `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`;
+  2. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, que solo lee, para
+     ver cuántas siguen cortadas con el arreglo. Si está bien, otra vez con `--aplicar`:
+     no llama a la IA;
+  3. el robot con la lista de las 206 que no son de COOSALUD, primero solo para leer:
+     `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas $glosas --desde "03-12-2026 14:30"`.
+     La hora es la del primer `--aplicar` (14:20 a 14:30). Pegar la salida antes del piloto;
+  4. el piloto, con `--piloto --glosa 7071` (MUNDIAL, una de las tres que destaparon el
+     caso), y mirarla en el motor;
+  5. `--aplicar`. **Cuesta:** una llamada a la IA por cada pendiente. Con «IA de pago», la
+     guía cuenta entre US$ 0,30 y US$ 1 por glosa: hasta US$ 62 a 206 si fueran las 206.
+     Se cobran solo las que el robot deje pendientes.
+
+  La lista de las 206 (la salida del 03-12, sin las de COOSALUD), para `$glosas = "…"`:
+
+  ```
+  1724,1729,1734,1744,1750,1755,1758,1760,1767,1778,1793,1795,1797,1802,1803,1804,1809,1811,1855,1857,1860,1868,1874,1882,1885,1887,1892,1895,1896,1897,1900,1903,2034,5120,5121,5135,5157,5159,5546,5547,5548,5550,5554,5570,5572,5573,5574,5576,5577,5578,5584,5585,5670,5673,5675,5676,5814,5837,5839,5850,5879,5881,5886,5887,5888,5912,5913,5917,5919,5923,5925,5926,5950,6215,6219,6285,6287,6294,6297,6298,6308,6317,6327,6329,6333,6339,6344,6348,6853,6860,6861,6924,6930,6946,6947,6949,6997,7004,7005,7045,7046,7063,7071,7167,7171,7172,7173,7174,7175,7178,7179,7180,7181,7185,7186,7187,7188,7193,7196,7204,7207,7209,7210,7211,7215,7216,7263,7396,7400,7401,7404,7407,7408,7553,7608,7611,7612,7615,7618,7632,7634,7635,7637,7641,7642,7710,8039,8040,8043,8044,8045,8046,8047,8051,8052,8053,8056,8076,8080,8083,8095,9012,9014,9019,9020,9034,9308,9447,9448,9450,9456,9460,9461,9462,9463,9465,9466,9471,9893,9905,9911,9921,9922,9923,9984,10018,10025,10026,10027,10046,10060,10062,10074,10085,10086,10093,10113,10115,10121,10124,10130,10131,10132,10133,10141,10144
+  ```
+- **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO con la planilla
+  del paquete (P-300).
+- **P-306, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan cortadas
+  después del paso 2. Conviene decidirlo antes de volver a analizar esas, para no pagarlas
+  dos veces.
+- **Lo que no cuadra, sin comprobar:** entre las 206, al menos 22 facturas aparecen dos
+  veces, con dos glosas cada una (contadas a mano en la lista; por ejemplo la
+  HUS0000544255 de MUTUAL SER, en la GL-5546 y la GL-5913). Pueden ser la glosa inicial y
+  la ratificada. Si alguna está repetida por error, volver a analizar las dos sería pagar
+  doble.
 
 #### LO QUE SIGUE
 
-- Las que sigan cortadas después del arreglo: decidir si se sube el tope de 30.000 letras.
-  El campo admite 50.000, pero cada análisis de esas glosas grandes le manda más texto a
-  la IA, y eso cuesta más. Lo decide Yesid.
+- Los pasos 1 a 5 de arriba, en ese orden, con la salida de cada uno pegada en el chat.
 
 #### CHANGELOG
 
@@ -145,3 +203,16 @@ salida: «Se rehacen 1 de 1 … Listo: 1 glosa(s) con el texto nuevo.» Salió b
   `tests/test_tools/test_recomponer_texto_de_conceptos.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md`: MG-35. Se escribió como MG-34 y chocó con el MG-34 de
   «Analizar todos» (#1342), que se fusionó antes.
+- 03-12-2026, el bloque resumido:
+  - `app/services/recepcion_service.py`: `_con_el_tope` recibe `resumidos`. El bloque que
+    no cabe entero va resumido; el que ni así cabe se salta, y los demás siguen.
+  - `_bloque_del_texto` recibe `letras_obs`. Nuevos: `_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE`
+    y `OBSERVACION_RECORTADA`.
+  - Pruebas: `TestElBloqueQueNoCabe`, con cuatro casos, en
+    `tests/test_services/test_los_conceptos_repetidos_van_juntos.py`.
+- 03-12-2026, el robot:
+  - Nuevo `tools/reanalizar_glosas.py`, que usa las piezas de
+    `reanalizar_aseguradoras_extemporaneas.py`.
+  - Pruebas: `tests/test_tools/test_reanalizar_glosas.py`, con 15.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo propuesto el 03-12 en MG-35 y la pregunta P-306.
+- `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: la fila de novedades y el párrafo en la 3.10.
