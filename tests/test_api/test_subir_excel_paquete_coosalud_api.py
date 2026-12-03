@@ -703,3 +703,153 @@ def test_dice_como_estan_esos_conceptos_en_la_bandeja_sin_tocarlos(cliente, base
     assert m["bandeja"]["grupos"] == {"sin_analizar": 1, "respondida": 1}
     base.refresh(sin_responder)
     assert (sin_responder.workflow_state, sin_responder.dictamen, sin_responder.estado) == antes
+
+
+# ── Parte 5: el GI y su carpeta (CO-31) ────────────────────────────────────
+
+GI = "GI-33-5701-2026"
+
+
+def _hoja(contenido: bytes, nombre: str = "INICIAL"):
+    import openpyxl
+
+    ws = openpyxl.load_workbook(io.BytesIO(contenido))[nombre]
+    filas = [list(f) for f in ws.iter_rows(values_only=True)]
+    return [dict(zip(filas[0], f)) for f in filas[1:]], filas[0]
+
+
+def test_el_gi_arma_el_excel_y_se_lo_pide_al_robot(cliente, base, tmp_path):
+    from app.models.db import TrabajoBotRecord
+
+    pid = _subir(cliente, tmp_path).json()["id"]
+    # G-19: el GI se usa como lo da el auditor; uno sin la forma de un GI no pasa.
+    mal = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": "33-5701"})
+    assert mal.status_code == 409 and "no tiene la forma" in mal.json()["detail"]
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": "gi 33 5701 2026"})
+    assert r.status_code == 201, r.text
+    g = r.json()["resultado"]["gi"]
+    assert g["gi"] == GI and g["facturas"] == 3 and g["sin_radicacion"] == 1
+    t = base.get(TrabajoBotRecord, g["trabajo"]["id"])
+    assert t.bot_id == "coosalud-gi" and f'"gi": "{GI}"' in t.parametros
+    assert g["trabajo"]["estado"] == "PENDIENTE"
+    otra = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": GI})
+    assert otra.status_code == 409 and "ya tiene la carpeta del GI" in otra.json()["detail"]
+    x = cliente.get(
+        f"/entrada-unica/procesos/{pid}/paquete/gi/archivo", params={"ruta": g["excel"]}
+    )
+    assert x.status_code == 200 and g["excel"] == "3 FACTURAS COOSALUD 26-11-2026.xlsx"
+    filas, enc = _hoja(x.content)
+    assert enc == paquete_coosalud.COLS_GI
+    por = {f["NUMERO DE FACTURA"]: f for f in filas}
+    # La HUS560004 no tiene radicación de Cartera: no se contestó y no lleva GI.
+    assert sorted(por) == ["HUS0000560001", "HUS0000560002", "HUS0000560003"]
+    f1 = por["HUS0000560001"]
+    assert f1["RESPONSABLE"] == "PAQUETE COOSALUD" and f1["EMPRESA"] == "COOSALUD EPS"
+    assert f1["FECHA DE RADICACION"] == datetime(2026, 10, 20)  # la de Cartera (CO-04)
+    assert f1["FECHA NOTIFICACION OBJECION"] == datetime(2026, 11, 18)
+    assert f1["VALOR"] == 1500 and f1["CODIGO RESPUESTA"] == "RE9502" and f1["GLOSAS"] == 2
+    assert por["HUS0000560002"]["CODIGO RESPUESTA"] == "RE9901"
+    assert f1["CONSECUTIVO GI"] is None and f1["CONSECUTIVO DGH"] is None  # sin export aún
+    import openpyxl
+
+    leeme = openpyxl.load_workbook(io.BytesIO(x.content))["LEEME"]
+    texto = " ".join(str(c) for (c,) in leeme.iter_rows(max_col=1, values_only=True) if c)
+    assert "NO VAN (1)" in texto and "HUS0000560004" in texto
+
+
+def test_con_el_export_del_masivo_lleva_el_consecutivo_de_dgh(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _masivo(cliente, pid)
+    g = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": GI}).json()
+    g = g["resultado"]["gi"]
+    assert g["con_consecutivo"] == 3
+    x = cliente.get(
+        f"/entrada-unica/procesos/{pid}/paquete/gi/archivo", params={"ruta": g["excel"]}
+    )
+    filas, _enc = _hoja(x.content)
+    assert {f["NUMERO DE FACTURA"]: f["CONSECUTIVO DGH"] for f in filas} == {
+        "HUS0000560001": "1",
+        "HUS0000560002": "2",
+        "HUS0000560003": "3",
+    }
+
+
+def test_el_excel_del_motor_le_sirve_al_robot_del_gi_y_el_control_vuelve(
+    cliente, tmp_path, monkeypatch
+):
+    """El contrato entre el motor y `armar_gi_notificacion.py`: el robot lee el Excel que
+    arma el motor, pone el GI y la fecha del pantallazo, y el control vuelve al motor."""
+    pytest.importorskip("PIL", reason="hace falta Pillow para fabricar los pantallazos")
+    import os
+
+    from PIL import Image
+
+    from app.core.config import get_settings
+    from app.services.perfiles_lote import _importar
+
+    monkeypatch.setattr(get_settings(), "agente_lotes_token", TOKEN, raising=False)
+    llave = {"X-Agente-Token": TOKEN}
+    pid = _subir(cliente, tmp_path).json()["id"]
+    assert (
+        cliente.get(f"/entrada-unica/agente/procesos/{pid}/excel-gi", headers=llave).status_code
+        == 404
+    )
+    cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": GI})
+    x = cliente.get(f"/entrada-unica/agente/procesos/{pid}/excel-gi", headers=llave)
+    assert x.status_code == 200
+    excel = tmp_path / "PC" / "FACTURAS DEL PROCESO.xlsx"
+    excel.parent.mkdir(parents=True)
+    excel.write_bytes(x.content)
+    # Los pantallazos de cierre de VCO de dos facturas; la HUS560003 no tiene.
+    for fac in ("HUS0000560001", "HUS0000560002"):
+        png = tmp_path / "PC" / "EVIDENCIA" / f"{fac}_cierre.png"
+        png.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (300, 200), (240, 240, 250)).save(png)
+        ts = datetime(2026, 12, 5, 10).timestamp()
+        os.utime(png, (ts, ts))
+    ag = _importar("armar_gi_notificacion")
+    assert ag.RESPONSABLE_DEL_MOTOR == paquete_coosalud.RESPONSABLE_GI
+    codigo = ag.main(
+        [
+            "--excel",
+            str(excel),
+            "--gi-coosalud",
+            GI,
+            "--responsable",
+            ag.RESPONSABLE_DEL_MOTOR,
+            "--raiz",
+            str(tmp_path / "PC"),
+        ]
+    )
+    assert codigo == 0
+    assert (tmp_path / "PC" / GI / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    control = excel.with_name(f"{excel.stem}_GI_CONTROL.xlsx")
+    con_gi = excel.with_name(f"{excel.stem}_GI.xlsx")
+    filas, _enc = _hoja(con_gi.read_bytes())
+    assert {f["CONSECUTIVO GI"] for f in filas} == {GI}
+    r = cliente.post(
+        f"/entrada-unica/agente/procesos/{pid}/gi",
+        headers=llave,
+        files={
+            "control": (control.name, control.read_bytes(), XLSX),
+            "excel": (con_gi.name, con_gi.read_bytes(), XLSX),
+        },
+        data={"gi": GI, "carpeta": rf"D:\USUARIO CARTERA\Documents\{GI}", "pdf": f"{GI}.pdf"},
+    )
+    assert r.status_code == 200, r.text
+    assert (r.json()["con"], r.json()["sin"]) == (2, 1)
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    res = d["resultado"]["gi"]["resultado"]
+    assert res["sin_lista"] == ["HUS0000560003"] and res["pdf"] == f"{GI}.pdf"
+    assert res["carpeta_pc"].endswith(GI)
+    assert any(
+        "2 factura(s) con pantallazo de cierre y 1 sin él" in e["detalle"] for e in d["historial"]
+    )
+    # Otro GI no se anota en este paquete.
+    otro = cliente.post(
+        f"/entrada-unica/agente/procesos/{pid}/gi",
+        headers=llave,
+        files={"control": (control.name, control.read_bytes(), XLSX)},
+        data={"gi": "GI-33-9999-2026"},
+    )
+    assert otro.status_code == 422

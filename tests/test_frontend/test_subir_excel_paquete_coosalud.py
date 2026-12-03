@@ -45,6 +45,8 @@ def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
         "'/paquete/masivo'",
         "'/paquete/masivo/zip'",
         "'/paquete/masivo/archivo?ruta='",
+        "'/paquete/gi'",
+        "'/paquete/gi/archivo?ruta='",
     ):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
@@ -60,6 +62,7 @@ var V2 = {
   num: function(n){ return String(n); },
   cop: function(v){ return '$ ' + v; },
   fechaDia: function(v){ return v ? 'DIA(' + v + ')' : '—'; },
+  fechaHora: function(v){ return 'FH(' + v + ')'; },
   vacio: function(t, p){ return '<div class="vacio">' + t + ' · ' + p + '</div>'; },
   icono: function(n){ return '[' + n + ']'; },
   hoyISO: function(){ return '2026-12-03'; },
@@ -74,6 +77,7 @@ def _node(guion: str):
     piezas = "".join(
         _funcion(n)
         for n in (
+            "fechaHora",
             "tamano",
             "tag",
             "filasHtml",
@@ -90,6 +94,10 @@ def _node(guion: str):
             "masivoEnCurso",
             "bajarMas",
             "masivoHtml",
+            "giEnCurso",
+            "pasoGi",
+            "bajarGi",
+            "giHtml",
             "pasosPaqueteHtml",
             "paqueteHtml",
         )
@@ -280,10 +288,20 @@ const salida = { errores: [] };
   ]);
   salida.descarga_masivo = mas.suggestedFilename();
   salida.pasos_al_final = (await page.textContent('.eu-pasos')).replace(/\s+/g, ' ');
+  // 7. El GI y su carpeta (CO-31): se escribe el GI y queda en la cola de Robots del PC.
+  await page.fill('#eu-gi-form input[name="gi"]', 'gi 33 5701 2026');
+  await page.click('#eu-gi-form button[type="submit"]');
+  await page.waitForFunction(() => /En la cola del PC/.test(document.querySelector('#eu-paq-gi-t').parentElement.textContent), null, { timeout: 30000 });
+  salida.gi = (await page.$eval('#eu-paq-gi-t', (h) => h.parentElement.textContent)).replace(/\s+/g, ' ');
+  salida.gi_valor = await page.inputValue('#eu-gi-form input[name="gi"]');
+  salida.gi_apagado = await page.$eval('#eu-gi-form button[type="submit"]', (b) => b.disabled);
+  const [gi] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-gi-archivo]')]);
+  salida.descarga_gi = gi.suggestedFilename();
+  salida.pasos_con_gi = (await page.textContent('.eu-pasos')).replace(/\s+/g, ' ');
   if (process.argv[8]) {
     // Las fotos (FOTO_PAQUETE): las secciones de OBJECIONES y del MASIVO (la página tiene
     // su propio scroll, así que una foto de la página entera no las muestra).
-    for (const [id, sufijo] of [['#eu-paq-obj-t', ''], ['#eu-paq-mas-t', '-masivo']]) {
+    for (const [id, sufijo] of [['#eu-paq-obj-t', ''], ['#eu-paq-mas-t', '-masivo'], ['#eu-paq-gi-t', '-gi']]) {
       const sec = await page.evaluateHandle((s) => document.querySelector(s).parentElement, id);
       await sec.screenshot({ path: process.argv[8].replace(/\.png$/, sufijo + '.png') });
     }
@@ -353,6 +371,14 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     assert "Buen día Ing. Nelson" in s["correo"]
     assert s["descarga_masivo"] == "MASIVO COOSALUD 10122026.xlsx"
     assert "✓ MASIVO para el Ing." in s["pasos_al_final"]
+    # El GI: se usa como lo escribió (G-19), queda en la cola del PC y el Excel se baja.
+    assert "GI GI-33-5701-2026 para 3 factura(s)" in s["gi"]
+    assert "CONSECUTIVO DGH: 3 de 3, del export de SEGUIMIENTO del MASIVO." in s["gi"]
+    assert "Robot del PC, trabajo #" in s["gi"] and "En la cola del PC" in s["gi"]
+    assert s["gi_valor"] == "GI-33-5701-2026" and s["gi_apagado"] is True
+    # El Excel de entrada lleva la fecha del cargue, la de la ventana (G-01).
+    assert s["descarga_gi"] == f"3 FACTURAS COOSALUD {d}-{m}-{a}.xlsx"
+    assert "GI y su carpetaEn el PC…" in s["pasos_con_gi"]
 
 
 def _vco(**cambios):
@@ -587,3 +613,98 @@ def test_el_masivo_listo_con_su_correo_y_lo_que_no_va():
     assert 'data-mas-archivo="MASIVO COOSALUD 10122026.xlsx"' not in r["html"]
     assert "salió en ROJO: no se manda." in r["html"] and "2 Oid repetidos" in r["html"]
     assert 'id="eu-mas-correo"' not in r["html"] and "ROJO" in r["pasos"]
+
+
+def _gi(**gi):
+    return _node(
+        f"var D = {json.dumps(_paquete(gi=gi))};"
+        "process.stdout.write(JSON.stringify({html: giHtml(D.resultado), "
+        "pasos: pasosPaqueteHtml(D), sigue: giEnCurso(D.resultado)}));"
+    )
+
+
+_PEDIDO = {
+    "gi": "GI-33-5701-2026",
+    "excel": "3 FACTURAS COOSALUD 26-11-2026.xlsx",
+    "facturas": 3,
+    "sin_radicacion": 1,
+    "con_consecutivo": 0,
+    "pedido_por": "coord@hus.test",
+    "pedido_en": "2026-12-03T15:00:00",
+    "con_facturas": True,
+    "resultado": None,
+}
+
+
+def test_el_gi_y_su_carpeta_segun_como_va():
+    # Sin GI: el campo vacío y el botón; el paso dice qué falta.
+    r = _gi(con_facturas=True)
+    assert 'id="eu-gi-form"' in r["html"] and 'value=""' in r["html"]
+    assert "Armar la carpeta del GI en el PC" in r["html"] and "se usa tal cual (G-19)" in r["html"]
+    assert "GI y su carpeta" in r["pasos"] and "Falta el GI" in r["pasos"] and r["sigue"] is False
+    # Un paquete armado antes de guardar lo de cada factura: lo dice y no deja pedirlo.
+    r = _gi(con_facturas=False)
+    assert "no tiene guardado lo de cada factura" in r["html"]
+    assert '<button type="submit" class="btn-primary" disabled>' in r["html"]
+    # En la cola del PC: el campo y el botón se apagan, y la página pregunta sola.
+    r = _gi(**_PEDIDO, trabajo={"id": 12, "estado": "PENDIENTE", "progreso": "En cola"})
+    html = r["html"]
+    assert (
+        "GI <b>GI-33-5701-2026</b> para <b>3</b> factura(s) (lo dio coord@hus.test el FH(2026-12-03T15:00:00)). "
+        in html
+    )
+    assert "Va sin CONSECUTIVO DGH: no se ha subido el export de SEGUIMIENTO" in html
+    assert "1 factura(s) sin la radicación de Cartera no llevan GI" in html
+    assert (
+        "trabajo #12: <b>En la cola del PC</b>" in html and "Esta parte se actualiza sola." in html
+    )
+    assert 'name="gi"' in html and "required disabled/>" in html
+    assert 'data-gi-archivo="3 FACTURAS COOSALUD 26-11-2026.xlsx"' in html
+    assert "En el PC…" in r["pasos"] and r["sigue"] is True
+    r = _gi(**_PEDIDO, trabajo={"id": 12, "estado": "RECLAMADO", "progreso": "[1 min] 2 de 3"})
+    assert "<b>El robot la está armando</b> · [1 min] 2 de 3" in r["html"] and r["sigue"] is True
+    # Con error: lo dice, y deja volver a pedirlo.
+    r = _gi(**_PEDIDO, trabajo={"id": 12, "estado": "ERROR", "error": "No encontré la carpeta"})
+    assert "<b>Con error</b> · No encontré la carpeta" in r["html"]
+    assert "No salió la carpeta" in r["pasos"] and r["sigue"] is False
+    assert "required/>" in r["html"]
+
+
+def test_el_gi_con_la_carpeta_hecha_dice_lo_que_quedo_sin_pantallazo():
+    hecho = dict(
+        _PEDIDO,
+        con_consecutivo=3,
+        resultado={
+            "con": 2,
+            "sin": 1,
+            "sin_lista": ["HUS0000560003"],
+            "revisar": 0,
+            "carpeta_pc": "D:\\USUARIO CARTERA\\Documents\\GI-33-5701-2026",
+            "pdf": "GI-33-5701-2026.pdf",
+            "control": "FACTURAS DEL PROCESO 7_GI_CONTROL.xlsx",
+            "excel_gi": "FACTURAS DEL PROCESO 7_GI.xlsx",
+        },
+    )
+    r = _gi(**hecho, trabajo={"id": 12, "estado": "TERMINADO"})
+    html = r["html"]
+    assert "CONSECUTIVO DGH: 3 de 3" in html
+    assert (
+        "La carpeta quedó en el PC: <b>D:\\USUARIO CARTERA\\Documents\\GI-33-5701-2026</b>, con <b>GI-33-5701-2026.pdf</b>"
+        in html
+    )
+    assert "Con pantallazo de cierre: <b>2</b> · sin él: <b>1</b>" in html
+    # La que no tiene pantallazo se nombra, y se dice que el robot no inventa la fecha.
+    assert "1 factura(s) sin pantallazo de cierre de VCO." in html and "HUS0000560003" in html
+    assert "el robot no los inventa" in html
+    assert 'data-gi-archivo="FACTURAS DEL PROCESO 7_GI_CONTROL.xlsx"' in html
+    assert 'data-gi-archivo="FACTURAS DEL PROCESO 7_GI.xlsx"' in html
+    assert "Volver a armar la carpeta del GI en el PC" in html
+    assert "no copia la carpeta a Z: (P-12)" in html
+    assert "✓ GI y su carpeta" in r["pasos"] and "GI-33-5701-2026 · 1 sin pantallazo" in r["pasos"]
+    assert r["sigue"] is False
+    # El cuerpo del paquete la incluye, y la nota de lo que sigue ya no la nombra.
+    cuerpo = _node(
+        f"var D = {json.dumps(_paquete(gi=hecho))};"
+        "process.stdout.write(JSON.stringify({html: paqueteHtml(D)}));"
+    )["html"]
+    assert 'id="eu-paq-gi-t"' in cuerpo and "el GI y la carpeta." not in cuerpo

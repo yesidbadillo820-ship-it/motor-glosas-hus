@@ -85,13 +85,14 @@ import re
 import statistics
 import sys
 import urllib.error
-import urllib.request
-import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from fnmatch import fnmatch
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import al_motor  # noqa: E402 — el que le habla al motor, junto a este robot
 
 try:
     import openpyxl
@@ -1051,63 +1052,19 @@ def main_a_mano(args: argparse.Namespace) -> int:
     return 0
 
 
-# El robot se presenta como navegador: Cloudflare corta con 403 a «Python-urllib»
-# (lo mismo que el agente del PC, tools/agente_bots_hus.py).
-UA_ROBOT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) FiltrarBaseDGH/1"
-
-
-def _motor_y_llave() -> tuple[str, str]:
-    """La dirección del motor y la llave del agente: se las da el agente del PC."""
-    url = (os.environ.get("MOTOR_URL") or os.environ.get("MOTOR_GLOSAS_URL") or "").rstrip("/")
-    return url, (os.environ.get("AGENTE_LOTES_TOKEN") or "").strip()
-
-
-def _al_motor(ruta: str, datos: bytes | None = None, tipo: str = "") -> bytes:
-    url, llave = _motor_y_llave()
-    if not url or not llave:
-        raise RuntimeError(
-            "con --proceso el robot corre desde la página del motor (el agente del PC le da "
-            "la dirección y la llave). Desde la consola, use --lista."
-        )
-    cabeceras = {"X-Agente-Token": llave, "User-Agent": UA_ROBOT}
-    if tipo:
-        cabeceras["Content-Type"] = tipo
-    peticion = urllib.request.Request(
-        url + ruta, data=datos, method="POST" if datos is not None else "GET", headers=cabeceras
-    )
-    with urllib.request.urlopen(peticion, timeout=300) as r:
-        return r.read()
-
-
 def carpeta_del_paquete(proceso: int) -> Path:
     """Dónde deja el robot, en el PC, la lista y la base de un paquete."""
     return ruta_catalogo_defecto().parent / "paquetes" / f"proceso {int(proceso)}"
 
 
-def subir_base_al_motor(proceso: int, base: Path) -> None:
-    frontera = uuid.uuid4().hex
-    cuerpo = (
-        (
-            f'--{frontera}\r\nContent-Disposition: form-data; name="archivo"; '
-            f'filename="{base.name}"\r\n'
-            "Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            "\r\n\r\n"
-        ).encode("utf-8")
-        + base.read_bytes()
-        + f"\r\n--{frontera}--\r\n".encode("utf-8")
-    )
-    _al_motor(
-        f"/entrada-unica/agente/procesos/{int(proceso)}/base-dgh",
-        cuerpo,
-        f"multipart/form-data; boundary={frontera}",
-    )
-
-
 def main_proceso(args: argparse.Namespace) -> int:
     """--buscar --proceso N: la lista sale del motor y la base vuelve al motor."""
     try:
-        texto = _al_motor(f"/entrada-unica/agente/procesos/{int(args.proceso)}/facturas")
-    except (RuntimeError, urllib.error.URLError, OSError) as e:
+        texto = al_motor.pedir(f"/entrada-unica/agente/procesos/{int(args.proceso)}/facturas")
+    except al_motor.SinMotor as e:
+        sys.stderr.write(f"{e}. Desde la consola, use --lista.\n")
+        return 2
+    except (urllib.error.URLError, OSError) as e:
         sys.stderr.write(
             f"No pude bajar del motor la lista de facturas del proceso {args.proceso}: {e}\n"
         )
@@ -1125,8 +1082,10 @@ def main_proceso(args: argparse.Namespace) -> int:
     if codigo != 0:
         return codigo
     try:
-        subir_base_al_motor(args.proceso, salida)
-    except (RuntimeError, urllib.error.URLError, OSError) as e:
+        al_motor.subir(
+            f"/entrada-unica/agente/procesos/{int(args.proceso)}/base-dgh", {"archivo": salida}
+        )
+    except (al_motor.SinMotor, urllib.error.URLError, OSError) as e:
         sys.stderr.write(
             f"La base quedó en {salida}, pero no pude subirla al motor ({e}). Súbala en la "
             "página del paquete.\n"

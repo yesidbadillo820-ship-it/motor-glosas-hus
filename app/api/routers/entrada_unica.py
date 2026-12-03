@@ -26,6 +26,9 @@ El MASIVO para el Ing. desde el paquete (CO-32, Parte 4; CO-25 a CO-30):
 POST /entrada-unica/procesos/{id}/paquete/masivo          — armarlo, con el export de SEGUIMIENTO
 GET  /entrada-unica/procesos/{id}/paquete/masivo/zip      — todo, sin un MASIVO en ROJO
 GET  /entrada-unica/procesos/{id}/paquete/masivo/archivo  — uno (?ruta=…)
+El GI y su carpeta (CO-32, Parte 5; CO-31):
+POST /entrada-unica/procesos/{id}/paquete/gi              — el GI: Excel de entrada y robot del PC
+GET  /entrada-unica/procesos/{id}/paquete/gi/archivo      — el Excel, el control (?ruta=…)
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -48,6 +51,8 @@ POST /entrada-unica/agente/evidencias          — el PDF del aviso de un envío
 POST /entrada-unica/agente/resultados          — cómo quedó cada factura de la corrida
 GET  /entrada-unica/agente/procesos/{id}/facturas — las facturas de un paquete de COOSALUD
 POST /entrada-unica/agente/procesos/{id}/base-dgh — la base de DGH que armó el robot
+GET  /entrada-unica/agente/procesos/{id}/excel-gi — el Excel de entrada del robot del GI
+POST /entrada-unica/agente/procesos/{id}/gi       — el control que devolvió el robot del GI
 
 La lógica está en `app/services/entrada_unica.py` (la revisión),
 `app/services/procesos_entrada.py` (el proceso y su historial) y
@@ -140,7 +145,7 @@ def _fecha_del_cargue(texto: Optional[str]) -> date:
         try:
             return _dt.strptime(texto, formato).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, sale el 400
     raise HTTPException(400, f"La fecha del cargue «{texto}» no se entiende: escríbala DD/MM/AAAA.")
 
 
@@ -513,6 +518,47 @@ def bajar_un_archivo_del_masivo(
     return FileResponse(destino, filename=destino.name)
 
 
+class GiIn(BaseModel):
+    gi: str = Field(..., min_length=4, max_length=40)
+
+
+@router.post("/procesos/{proceso_id}/paquete/gi", status_code=201)
+def pedir_la_carpeta_del_gi(
+    proceso_id: int,
+    body: GiIn,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """El GI del paquete (CO-31, G-19: el que da el auditor). El motor arma el Excel de
+    entrada y le pide al robot del PC la carpeta: SOPORTES con los pantallazos de cierre de
+    VCO y el PDF, en Documentos."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        paquete_coosalud.pedir_gi(db, p, usuario, body.gi)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return ver_proceso(proceso_id, db, usuario)
+
+
+@router.get("/procesos/{proceso_id}/paquete/gi/archivo")
+def bajar_un_archivo_del_gi(
+    proceso_id: int,
+    ruta: str = Query(..., min_length=1, max_length=400),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        destino = paquete_coosalud.archivo_del_gi(p, ruta)
+    except LookupError:
+        raise HTTPException(404, "Ese archivo no es del GI de este paquete.")
+    return FileResponse(destino, filename=destino.name)
+
+
 @router.get("/procesos")
 def listar_procesos(
     limite: int = 20,
@@ -548,6 +594,8 @@ def ver_proceso(
         d["resultado"]["objeciones"] = paquete_coosalud.vista_de_objeciones(db, p, d["resultado"])
         # El MASIVO para el Ing. (CO-25 a CO-30).
         d["resultado"]["masivo"] = paquete_coosalud.vista_del_masivo(p, d["resultado"])
+        # El GI y su carpeta (CO-31).
+        d["resultado"]["gi"] = paquete_coosalud.vista_del_gi(db, p, d["resultado"])
     return d
 
 
@@ -976,6 +1024,51 @@ async def base_del_robot(
     except paquete_coosalud.NoSePuedeObjetar as ex:
         raise HTTPException(422, str(ex)) from ex
     return {"ok": True, **hecho}
+
+
+@router.get("/agente/procesos/{proceso_id}/excel-gi")
+def excel_del_gi_para_el_robot(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """El Excel de entrada del robot del GI de un paquete (`armar_gi_notificacion.py
+    --proceso`)."""
+    p = db.get(ProcesoEntradaRecord, proceso_id)
+    ruta = paquete_coosalud.ruta_del_excel_del_gi(p) if p is not None and _es_paquete(p) else None
+    if ruta is None:
+        raise HTTPException(404, "Ese paquete no tiene el Excel del GI: pídalo en su página.")
+    return FileResponse(
+        ruta,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        filename=ruta.name,
+    )
+
+
+@router.post("/agente/procesos/{proceso_id}/gi")
+async def gi_del_robot(
+    proceso_id: int,
+    control: UploadFile = File(...),
+    excel: Optional[UploadFile] = File(None),
+    gi: str = Form(..., max_length=40),
+    carpeta: str = Form("", max_length=400),
+    pdf: str = Form("", max_length=200),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """Lo que devolvió el robot del GI: el control (con y sin pantallazo) y el Excel con
+    el GI puesto. La carpeta queda en el PC; aquí solo se anota dónde."""
+    c = await _subido(control, 15 * 1024 * 1024)
+    e = await _subido(excel, 40 * 1024 * 1024)
+    try:
+        hecho = paquete_coosalud.recibir_gi_del_robot(
+            db, proceso_id, gi=gi, carpeta_pc=carpeta, pdf=pdf, control=c, excel=e
+        )
+    except LookupError as ex:
+        raise HTTPException(404, str(ex)) from ex
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(422, str(ex)) from ex
+    return {"ok": True, "con": hecho["con"], "sin": hecho["sin"]}
 
 
 @router.post("/agente/resultados")

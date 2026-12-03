@@ -967,6 +967,7 @@
     var rad = r.radicacion || {};
     var obj = r.objeciones || {};
     var mas = r.masivo || {};
+    var gi = r.gi || {};
     var hecho = d.estado === 'TERMINADO';
     var pasos = [
       { t: 'Recibido', ok: true, d: tamano(d.archivo_bytes) },
@@ -976,6 +977,7 @@
       { t: 'Entrega', ok: hecho, d: hecho ? V2.num((r.archivos || []).length) + ' archivos' : '' },
       { t: 'OBJECIONES para DGH', ok: hecho && obj.estado === 'LISTO' && !!obj.verde, d: hecho ? pasoObjeciones(obj) : '' },
       { t: 'MASIVO para el Ing.', ok: hecho && mas.estado === 'LISTO' && !!mas.verde, d: hecho ? pasoMasivo(mas) : '' },
+      { t: 'GI y su carpeta', ok: hecho && !!gi.resultado && !giEnCurso(r), d: hecho ? pasoGi(gi) : '' },
     ];
     return (
       '<ol class="rd-camino eu-pasos" aria-label="Lo que hizo el motor con el paquete">' +
@@ -1297,6 +1299,90 @@
     );
   }
 
+  // ── El GI y su carpeta desde el paquete (Parte 5 de CO-32) ─────────
+  //
+  // El GI lo da el auditor y se usa tal cual (G-19). El motor arma el Excel de entrada
+  // con las facturas que se contestaron en VCO (las que tienen la radicación de Cartera)
+  // y el robot del PC arma, como siempre, la carpeta del GI: SOPORTES con los
+  // pantallazos de cierre de VCO y el PDF (CO-31). Al terminar le devuelve al motor el
+  // control: qué factura quedó con pantallazo y cuál sin él.
+  function giEnCurso(r) {
+    var t = (r.gi || {}).trabajo;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  function pasoGi(g) {
+    var t = g.trabajo || {};
+    if (!g.gi) return 'Falta el GI';
+    if (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO') return 'En el PC…';
+    if (g.resultado) return g.gi + (g.resultado.sin ? ' · ' + V2.num(g.resultado.sin) + ' sin pantallazo' : '');
+    if (t.estado === 'ERROR' || t.estado === 'CANCELADO') return 'No salió la carpeta';
+    return 'Falta la carpeta';
+  }
+
+  function bajarGi(ruta, texto) {
+    return '<button type="button" class="v2-btn-fila" data-gi-archivo="' + esc(ruta) + '">' + V2.icono('descargar') + ' ' + esc(texto) + '</button>';
+  }
+
+  // Puro: «El GI y su carpeta» del paquete.
+  function giHtml(r) {
+    var g = r.gi || {};
+    var t = g.trabajo;
+    var enCurso = giEnCurso(r);
+    var res = g.resultado;
+    var cabeza =
+      '<p>Cuando terminen las ventanas de VCO, escriba el GI que le dieron para este paquete: se usa tal cual (G-19). El motor arma ' +
+      'el Excel de entrada con las facturas que se contestaron en VCO, y el robot del PC arma la carpeta del GI, con SOPORTES (los ' +
+      'pantallazos de cierre de VCO) y el PDF (CO-31).</p>';
+    if (g.con_facturas === false) {
+      cabeza += '<div class="eu-falta" role="alert"><b>Este paquete no tiene guardado lo de cada factura.</b> Oprima «Volver a armar» ' +
+        'y después pida la carpeta del GI.</div>';
+    }
+    var lineas = '';
+    if (g.gi) {
+      lineas += '<p>GI <b>' + esc(g.gi) + '</b> para <b>' + V2.num(g.facturas || 0) + '</b> factura(s)' +
+        (g.pedido_por ? ' (lo dio ' + esc(g.pedido_por) + (g.pedido_en ? ' el ' + esc(fechaHora(g.pedido_en)) : '') + ')' : '') + '. ' +
+        (g.con_consecutivo
+          ? 'CONSECUTIVO DGH: ' + V2.num(g.con_consecutivo) + ' de ' + V2.num(g.facturas || 0) + ', del export de SEGUIMIENTO del MASIVO.'
+          : 'Va sin CONSECUTIVO DGH: no se ha subido el export de SEGUIMIENTO (se sube en el MASIVO).') + '</p>';
+      if (g.sin_radicacion) {
+        lineas += '<p class="v2-tenue">' + V2.num(g.sin_radicacion) + ' factura(s) sin la radicación de Cartera no llevan GI: no se contestaron en VCO.</p>';
+      }
+    }
+    if (t) {
+      var nombre = t.estado === 'RECLAMADO' ? 'El robot la está armando' : NOMBRE_TRABAJO[t.estado] || t.estado;
+      lineas += '<p role="status" class="v2-tenue">Robot del PC, trabajo #' + esc(t.id) + ': <b>' + esc(nombre) + '</b>' +
+        (t.progreso && enCurso ? ' · ' + esc(t.progreso) : '') +
+        (t.estado === 'ERROR' && t.error ? ' · ' + esc(t.error) : '') +
+        (enCurso ? '. Esta parte se actualiza sola.' : '') + '</p>';
+    }
+    var form =
+      '<form id="eu-gi-form" class="eu-form">' +
+      '<label>GI del paquete <input type="text" name="gi" maxlength="40" autocomplete="off" placeholder="GI-33-5701-2026" value="' +
+      esc(g.gi || '') + '" required' + (enCurso ? ' disabled' : '') + '/></label>' +
+      '<div class="eu-botones"><button type="submit" class="btn-primary"' + (enCurso || g.con_facturas === false ? ' disabled' : '') + '>' +
+      V2.icono('archivo') + (res ? ' Volver a armar la carpeta del GI en el PC' : ' Armar la carpeta del GI en el PC') + '</button>' +
+      (g.excel ? ' ' + bajarGi(g.excel, 'Excel de entrada') : '') + '</div></form>';
+    var cuerpo = '';
+    if (res) {
+      cuerpo += '<p>La carpeta quedó en el PC: <b>' + esc(res.carpeta_pc || '') + '</b>' + (res.pdf ? ', con <b>' + esc(res.pdf) + '</b>' : ', sin PDF') +
+        '. Con pantallazo de cierre: <b>' + V2.num(res.con || 0) + '</b> · sin él: <b>' + V2.num(res.sin || 0) + '</b>' +
+        (res.revisar ? ' · para revisar en el control: <b>' + V2.num(res.revisar) + '</b>' : '') + '.</p>';
+      if (res.sin) {
+        var lista = res.sin_lista || [];
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(res.sin) + ' factura(s) sin pantallazo de cierre de VCO.</b> Van con el GI, ' +
+          'pero sin la fecha ni el medio de notificación: el robot no los inventa. ' + esc(lista.join(', ')) + (res.sin > lista.length ? ' …' : '') + '</div>';
+      }
+      cuerpo += '<div class="eu-botones">' + (res.control ? bajarGi(res.control, 'Control del GI') + ' ' : '') +
+        (res.excel_gi ? bajarGi(res.excel_gi, 'Excel con el GI') : '') + '</div>' +
+        '<p class="v2-tenue fx-nota">El robot no copia la carpeta a Z: (P-12): esa copia, en la carpeta del mes, se hace a mano.</p>';
+    }
+    return (
+      '<section aria-labelledby="eu-paq-gi-t"><h3 class="eu-sub" id="eu-paq-gi-t">El GI y su carpeta <small class="v2-tenue">' +
+      'SOPORTES y el PDF, armados por el robot del PC (CO-31)</small></h3>' + cabeza + lineas + form + cuerpo + '</section>'
+    );
+  }
+
   // Puro: el cuerpo de un paquete armado (sin la cabecera ni el historial).
   function paqueteHtml(d) {
     var r = d.resultado || {};
@@ -1357,13 +1443,14 @@
       (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
       (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
       (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
-      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) +
+      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) + giHtml(r) +
       '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
       (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
       '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
       filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + '</section>' +
       (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
-      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> el GI y la carpeta.</p>'
+      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> lo suelto (el régimen, buscar el GI de una factura y el índice de ' +
+      'soportes) como fichas de Robots.</p>'
     );
   }
 
@@ -1469,9 +1556,31 @@
         bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/masivo/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
       };
     });
+    var formGi = caja.querySelector('#eu-gi-form');
+    if (formGi) formGi.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = formGi.querySelector('[type="submit"]');
+      b.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/gi', { method: 'POST', body: { gi: formGi.gi.value } })
+        .then(function (nd) {
+          var g = (nd.resultado || {}).gi || {};
+          V2.aviso('El robot del PC arma la carpeta del ' + (g.gi || 'GI') + ' (trabajo #' + ((g.trabajo || {}).id || '') + '). Esta parte se actualiza sola.', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    });
+    caja.querySelectorAll('[data-gi-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var ruta = b.getAttribute('data-gi-archivo');
+        bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/gi/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
+      };
+    });
     var copiar = caja.querySelector('#eu-mas-copiar');
     if (copiar) copiar.onclick = function () { copiarCorreo(caja.querySelector('#eu-mas-correo')); };
-    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r)) {
+    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r)) {
       if (sondeo) clearTimeout(sondeo);
       sondeo = setTimeout(function () {
         if (!document.body.contains(caja)) return;

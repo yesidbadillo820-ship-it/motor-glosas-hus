@@ -110,21 +110,38 @@ seis partes van en un solo PR, cuando estén todas y la batería dé VERDE.
     por glosa, y en COOSALUD la respuesta cambia según el tipo de cada concepto (TA, SO,
     CO, CL). Escribirla bien es otro trabajo, concepto por concepto, y no se hizo a
     ciegas.
+- **Parte 5, el GI y su carpeta (CO-31).** Cuando terminan las ventanas de VCO, se
+  escribe en el paquete el GI que dio Cartera, y se usa tal cual (G-19).
+  - El motor arma el Excel de entrada del robot del GI, como el de las 808 facturas del
+    09-11: una fila por factura contestada en VCO, con la radicación de Cartera (CO-04),
+    la fecha de la última glosa, el valor, el código que fue a VCO y, si ya se subió el
+    export de SEGUIMIENTO, el CONSECUTIVO DGH. La factura sin radicación no va: no se
+    contestó.
+  - «Armar la carpeta del GI en el PC» le pide al robot de siempre
+    (`armar_gi_notificacion.py`), por la cola de Robots, que baje ese Excel, ponga el GI
+    y arme la carpeta: SOPORTES con los pantallazos de cierre de VCO, y el PDF.
+  - Al terminar, el robot le sube al motor el control. La página dice dónde quedó la
+    carpeta, cuántas facturas tienen pantallazo y cuáles no. A las que no lo tienen no
+    se les inventa la fecha.
+  - La copia a Z: (P-12) sigue a mano: el robot no escribe en Z:.
 - Todo usa el código de los robots de `tools/`, llamado desde el motor: no hay reglas
   copiadas ni nuevas, y no se gasta IA.
 
 **Cómo se probó.** Con un paquete armado a propósito, de 4 facturas en 2 zips: los
 servicios del motor, sus rutas y la página, esta última también en un navegador de
 verdad (se sube el ZIP, se arma con la hoja, se manda el piloto, se sube la base y se baja
-el OBJECIONES). El robot de la base se probó con un motor de mentiras que le da la lista y
-recibe la base. Siguen pasando las 367 pruebas del consolidado de COOSALUD.
+el OBJECIONES, se arma el MASIVO y se pide el GI). El robot de la base y el del GI se
+probaron con un motor de mentiras que les da lo suyo y recibe lo que suben. Además, el
+robot del GI de verdad leyó el Excel que arma el motor y el control volvió al motor. Siguen pasando las 367 pruebas del consolidado de COOSALUD.
 **Falta el caso real** (mandamiento 12): un ZIP de VCO de verdad, con su hoja de Cartera
 y su base de DGH, en el PC.
 
 #### PENDIENTE
 
-- **Partes 5 y 6, en este mismo PR (G-68):** el GI y la carpeta, y las fichas de Robots
-  de lo suelto.
+- **Parte 6, en este mismo PR (G-68):** las fichas de Robots de lo suelto (el régimen,
+  buscar el GI de una factura y el índice de soportes).
+- **La copia de la carpeta del GI a Z: (P-12):** sigue a mano. La ruta del mes no está
+  confirmada como regla.
 - **P-300, escribir en la bandeja:** que las glosas de COOSALUD de la bandeja queden
   respondidas con la respuesta de VCO, concepto por concepto. Hoy el MASIVO solo las
   cuenta. Falta diseñar cómo guarda la bandeja una respuesta distinta para cada concepto
@@ -140,7 +157,7 @@ y su base de DGH, en el PC.
 
 #### LO QUE SIGUE
 
-- La Parte 5: el GI y la carpeta desde el paquete.
+- La Parte 6: lo suelto como fichas de Robots.
 
 #### CHANGELOG
 
@@ -149,26 +166,35 @@ y su base de DGH, en el PC.
 - `app/services/paquete_coosalud.py` (nuevo): el paquete (Parte 1), `mandar_a_vco`
   (Parte 2), `armar_objeciones`, `pedir_objeciones`, `pedir_base_al_pc`,
   `recibir_base_del_robot` y `vista_de_objeciones` (Parte 3), y `armar_masivo`,
-  `pedir_masivo` y `vista_del_masivo` (Parte 4). Los trabajos largos corren por detrás
-  con `_por_detras`, y la radicación del paquete queda en `RADICACION.json`.
+  `pedir_masivo` y `vista_del_masivo` (Parte 4), y `excel_del_gi`, `pedir_gi`,
+  `recibir_gi_del_robot` y `vista_del_gi` (Parte 5). Los trabajos largos corren por
+  detrás con `_por_detras`; la radicación del paquete queda en `RADICACION.json` y lo de
+  cada factura en `FACTURAS.json`.
 - `tools/respuesta_tramites_dgh.py`: `armar_masivo`, sacada de `procesar` sin cambiar lo
   que hace (`procesar` sigue diciendo lo mismo en la consola).
 - `app/api/routers/entrada_unica.py`: las rutas del paquete
   (`/procesos/{id}/paquete…`, con `…/objeciones` y `…/masivo`) y, con la llave del agente,
-  `/agente/procesos/{id}/facturas` y `/agente/procesos/{id}/base-dgh`.
+  `/agente/procesos/{id}/facturas`, `/agente/procesos/{id}/base-dgh`,
+  `/agente/procesos/{id}/excel-gi` y `/agente/procesos/{id}/gi`.
 - `app/services/lotes_service.py`: `crear_lote(..., factura_piloto=)`.
 - `app/services/procesos_entrada.py`: `crear(..., tipo_archivo=)`.
-- `app/services/bots_hus.py`: la ficha «coosalud-base-dgh».
+- `app/services/bots_hus.py`: las fichas «coosalud-base-dgh» y «coosalud-gi».
 - `app/services/objeciones_dgh_service.py`: la ficha «VCO (acta del portal)» dice que el
   paquete se sube en «Subir Excel».
 - `tools/consolidar_coosalud.py`: `consolidar_lote`, `escribir_consolidados`,
   `escribir_respuestas`, `filas_de_la_hoja_control` y `armar_lote`, sacadas de `main` sin
   cambiar lo que hace.
+- `tools/al_motor.py` (nuevo): cómo habla un robot del PC con el motor (la llave del
+  agente, presentarse como navegador ante Cloudflare, bajar y subir archivos).
 - `tools/filtrar_base_dgh.py`: `--proceso N` (la lista sale del motor y la base vuelve al
   motor).
-- `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO, OBJECIONES
-  y el MASIVO con su correo.
+- `tools/armar_gi_notificacion.py`: `--proceso N` (el Excel sale del motor y el control
+  vuelve al motor; lo de siempre, sin `--proceso`, no cambia).
+- `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO, OBJECIONES,
+  el MASIVO con su correo y el GI con su carpeta.
 - Pruebas: `tests/test_services/test_paquete_coosalud.py`,
   `tests/test_api/test_subir_excel_paquete_coosalud_api.py`,
   `tests/test_frontend/test_subir_excel_paquete_coosalud.py`, y las del robot de la base,
-  del catálogo de robots y del lector de pesos.
+  del robot del GI, del catálogo de robots y del lector de pesos.
+- `tests/test_frontend/test_subir_excel_quitar_un_proceso.py`: lleva a node la marca del
+  paquete (`esPaquete`), que la tabla de procesos usa desde la Parte 1.

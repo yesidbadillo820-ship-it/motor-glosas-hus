@@ -545,8 +545,34 @@ def armar(
         ruta.write_text(_texto_lista(coo.factura_dgh(f) for f in facturas), encoding="utf-8")
         anotar(
             ruta,
-            "Las facturas del paquete con el número largo, para buscar la base de DGH "
-            "(filtrar_base_dgh.py --buscar) mientras llega la Parte 3.",
+            "Las facturas del paquete con el número largo: con ellas el robot del PC busca la "
+            "base de DGH («Buscar la base en el PC», filtrar_base_dgh.py --buscar).",
+        )
+        # Lo de cada factura queda guardado: con eso sale el Excel del GI (CO-31), con lo
+        # mismo que fue a VCO.
+        lista_de = {f: numero for numero, _nombre, facts in listas for f in facts}
+        _guardar_facturas(
+            salida.parent / ARCHIVO_FACTURAS,
+            {
+                f: {
+                    "valor": round(info[f]["valor"], 2),
+                    "glosas": info[f]["glosas"],
+                    "ultima_glosa": ultima_glosa[f].isoformat()
+                    if ultima_glosa.get(f) and ultima_glosa[f] != date.min
+                    else None,
+                    "codigo": " Y ".join(
+                        c
+                        for c, n in (
+                            (coo.COD_RTA_EXTEMPORANEA, info[f]["re9502"]),
+                            (coo.COD_RTA_NORMAL, info[f]["re9901"]),
+                        )
+                        if n
+                    ),
+                    "lista": lista_de.get(f),
+                    "sin_radicacion": f in sin_rad_set,
+                }
+                for f in facturas
+            },
         )
         plazos = _escribir_plazos(salida, etiqueta_fecha, facturas, info, grupos, sin_rad, origen)
         anotar(plazos, "Los plazos de cada factura (CO-03) y de dónde salió su radicación.")
@@ -680,6 +706,13 @@ def _verificar(
                 i_f = hdr.index("NUMERO_FACTURA")
                 i_v = hdr.index("VALOR_TOTAL_GLOSA")
             except ValueError:
+                # Sus glosas no entran a la cuenta del portal: la verificación lo nota (faltan
+                # o sobran glosas) y aquí queda por qué.
+                logger.warning(
+                    "Verificación del paquete: «%s» no trae ID_GLOSA, NUMERO_FACTURA y "
+                    "VALOR_TOTAL_GLOSA; no se cuenta como archivo de glosas del portal.",
+                    arch.name,
+                )
                 continue
             for r in filas:
                 if not r or i_id >= len(r) or r[i_id] in (None, ""):
@@ -1490,6 +1523,8 @@ CLAVES_QUE_SE_CONSERVAN = (
     "errores_dgh",
     "orden_sacar_no_seleccionables",
     "trabajo_base_dgh",
+    "gi",
+    "trabajo_gi",
 )
 
 _cerrojo_resumen = threading.Lock()
@@ -3060,3 +3095,337 @@ def zip_del_masivo(proceso: Any) -> Path:
     if not nombre.endswith(".zip") or "/" in nombre or not ruta.is_file():
         raise LookupError(nombre)
     return ruta
+
+
+# ── Parte 5: el GI y su carpeta (CO-31) ────────────────────────────────────
+#
+# Cuando el robot de VCO terminó, el gestor escribe el GI (G-19: el que él da). El motor
+# arma el Excel de entrada del robot del GI con lo del paquete, como el de las 808 del
+# 09-11 (hoja INICIAL y hoja LEEME), y le pide al robot del PC
+# (`tools/armar_gi_notificacion.py --proceso N --gi-coosalud GI`) que ponga el GI, arme
+# `<GI>\SOPORTES\` con los pantallazos de cierre de VCO y el `<GI>.pdf` en Documentos, y le
+# devuelva el control: qué facturas quedaron con pantallazo y cuáles sin él. La copia en Z:
+# espera la ruta del mes (P-12).
+
+BOT_GI = "coosalud-gi"
+CARPETA_GI = "GI"
+ARCHIVO_FACTURAS = "FACTURAS.json"
+#: El RESPONSABLE de las filas del Excel: el robot trabaja solo las de ese responsable
+#: (`armar_gi_notificacion.RESPONSABLE_DEL_MOTOR`).
+RESPONSABLE_GI = "PAQUETE COOSALUD"
+COLS_GI = [
+    "RESPONSABLE",
+    "EMPRESA",
+    "NUMERO DE FACTURA",
+    "FECHA DE RADICACION",
+    "FECHA NOTIFICACION OBJECION",
+    "CONSECUTIVO DGH",
+    "VALOR",
+    "CONSECUTIVO GI",
+    "FECHA NOTIFICACION ENTIDAD",
+    "MEDIO DE NOTIFICACION",
+    "CODIGO RESPUESTA",
+    "GLOSAS",
+    "LISTA VCO",
+]
+
+
+def _guardar_facturas(ruta: Path, datos: dict[str, dict[str, Any]]) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+
+
+def _leer_facturas(codigo: str) -> Optional[dict[str, dict[str, Any]]]:
+    ruta = carpeta_del_proceso(codigo) / ARCHIVO_FACTURAS
+    return json.loads(ruta.read_text(encoding="utf-8")) if ruta.is_file() else None
+
+
+def _consecutivos_dgh(codigo: str) -> dict[str, str]:
+    """El consecutivo del trámite de cada factura, del export de SEGUIMIENTO de DGH que se
+    subió para el MASIVO (si se subió)."""
+    from app.services import masivo_del_ing as mdi
+
+    export = ruta_del_export(codigo)
+    if export is None:
+        return {}
+    coo = _importar("consolidar_coosalud")
+    try:
+        leido = mdi.leer_export(export.read_bytes())
+    except mdi.SinElExport:
+        return {}
+    salida: dict[str, str] = {}
+    for r in leido.renglones:
+        if r.consecutivo and not r.anulada:
+            salida.setdefault(coo.norm_factura(r.factura), r.consecutivo)
+    return salida
+
+
+def excel_del_gi(proceso: Any) -> tuple[Path, dict[str, int]]:
+    """El Excel de entrada del robot del GI (CO-31), con las facturas del paquete que se
+    contestaron en VCO. Las que no tienen radicación de Cartera no van: no se contestaron."""
+    coo = _importar("consolidar_coosalud")
+    facturas = _leer_facturas(proceso.codigo)
+    control = _leer_control(proceso.codigo)
+    if facturas is None or control is None:
+        raise NoSePuedeObjetar(
+            "Este paquete se armó antes de que el motor guardara lo de cada factura: oprima "
+            "«Volver a armar» y después pida la carpeta del GI."
+        )
+    r = resumen_de(proceso)
+    fecha = date.fromisoformat(str(r.get("fecha_cargue")))
+    consecutivos = _consecutivos_dgh(proceso.codigo)
+    orden = _orden_de_factura(coo)
+    van = sorted((f for f, x in facturas.items() if not x.get("sin_radicacion")), key=orden)
+    fuera = sorted((f for f, x in facturas.items() if x.get("sin_radicacion")), key=orden)
+    if not van:
+        raise NoSePuedeObjetar(
+            "Ninguna factura del paquete tiene la radicación de Cartera: no se contestó "
+            "ninguna en VCO, y no hay a qué ponerle GI."
+        )
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    ws.append(COLS_GI)
+    for f in van:
+        x = facturas[f]
+        rad = (control.get(f) or (None, None))[0]
+        glosa = date.fromisoformat(x["ultima_glosa"]) if x.get("ultima_glosa") else None
+        ws.append(
+            [
+                RESPONSABLE_GI,
+                "COOSALUD EPS",
+                coo.factura_dgh(f),
+                datetime.combine(rad, datetime.min.time()) if rad else None,
+                datetime.combine(glosa, datetime.min.time()) if glosa else None,
+                consecutivos.get(f),
+                x.get("valor"),
+                None,
+                None,
+                None,
+                x.get("codigo") or None,
+                x.get("glosas"),
+                f"LISTA {x['lista']}" if x.get("lista") else None,
+            ]
+        )
+    for fila in ws.iter_rows(min_row=2):
+        for i in (3, 4):
+            fila[i].number_format = "dd/mm/yyyy"
+        fila[6].number_format = "#,##0"
+    _ancho(ws, COLS_GI)
+    ws.freeze_panes = "A2"
+    leeme = wb.create_sheet("LEEME")
+    for linea in [
+        f"EXCEL DE ENTRADA DEL GI — PAQUETE COOSALUD {fecha:%d-%m-%Y} ({proceso.codigo})",
+        "",
+        "Lo armó el motor con lo del paquete, para el robot del GI (armar_gi_notificacion.py),",
+        "como el de las 808 facturas del 09-11 (CO-31). La hoja INICIAL trae una fila por factura",
+        "contestada en VCO; el robot pone el GI, la fecha del pantallazo de cierre y PLATAFORMA.",
+        "",
+        f"FACTURAS: {_miles(len(van))}. VALOR: el glosado de cada factura, la suma de su DETALLE",
+        "de VCO (no glosa por glosa, que cuenta dos veces el servicio con dos glosas).",
+        "FECHA DE RADICACION: la del hospital, de la hoja de Cartera con que salió la planilla",
+        "(CO-04). FECHA NOTIFICACION OBJECION: la de la última glosa de la factura; el robot",
+        "toma el primer pantallazo de cierre desde esa fecha.",
+        "CONSECUTIVO DGH: del export de SEGUIMIENTO de DGH, si se subió para el MASIVO"
+        + (f" ({_miles(len(consecutivos))} facturas)." if consecutivos else ": no se subió."),
+        "CODIGO RESPUESTA y LISTA VCO: lo que fue a VCO y en qué lista del robot iba.",
+    ] + (
+        [
+            "",
+            f"NO VAN ({_miles(len(fuera))}): no tienen la radicación de Cartera y no se "
+            "contestaron en VCO:",
+            ", ".join(coo.factura_dgh(f) for f in fuera[:40]) + (" …" if len(fuera) > 40 else ""),
+        ]
+        if fuera
+        else []
+    ):
+        leeme.append([linea])
+    leeme.column_dimensions["A"].width = 100
+    carpeta = carpeta_del_proceso(proceso.codigo) / CARPETA_GI
+    shutil.rmtree(carpeta, ignore_errors=True)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / f"{len(van)} FACTURAS COOSALUD {fecha:%d-%m-%Y}.xlsx"
+    wb.save(ruta)
+    return ruta, {
+        "facturas": len(van),
+        "sin_radicacion": len(fuera),
+        "con_consecutivo": sum(1 for f in van if f in consecutivos),
+    }
+
+
+def pedir_gi(db: Any, proceso: Any, usuario: Any, gi_texto: str) -> Any:
+    """Arma el Excel del GI y le pide al robot del PC la carpeta (cola de Robots, ficha
+    «coosalud-gi»). Lanza `NoSePuedeObjetar` con lo que la pantalla debe decir."""
+    from app.models.db import TrabajoBotRecord
+    from app.services import bots_hus, carpeta_del_gi, cola_bots
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    try:
+        gi = carpeta_del_gi.consecutivo_valido(gi_texto)
+    except carpeta_del_gi.DatoMalo as e:
+        raise NoSePuedeObjetar(str(e)) from e
+    r = resumen_de(proceso)
+    if r.get("trabajo_gi"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_gi"]))
+        if t is not None and t.estado in ("PENDIENTE", "RECLAMADO"):
+            raise NoSePuedeObjetar(
+                f"El robot del PC ya tiene la carpeta del GI (trabajo #{t.id}): espere a que "
+                "termine."
+            )
+    ruta, cifras = excel_del_gi(proceso)
+    bot = bots_hus.obtener(BOT_GI)
+    try:
+        trabajo = cola_bots.encolar(
+            db,
+            bot,
+            {"proceso": str(proceso.id), "gi": gi},
+            usuario,
+            progreso=f"En cola (la carpeta del {gi}, paquete {proceso.codigo})",
+        )
+    except bots_hus.ParametrosInvalidos as e:
+        raise NoSePuedeObjetar(str(e)) from e
+
+    def marcar(x: dict[str, Any]) -> None:
+        x["gi"] = {
+            "gi": gi,
+            "excel": ruta.name,
+            **cifras,
+            "pedido_por": usuario.email,
+            "pedido_en": ahora_utc().isoformat(),
+            "resultado": None,
+        }
+        x["trabajo_gi"] = trabajo.id
+
+    _cambiar_resumen(db, proceso, marcar)
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"{pe._quien(usuario)} dio el {gi} para {_miles(cifras['facturas'])} facturas del paquete "
+        f"y le pidió al robot del PC su carpeta (trabajo #{trabajo.id}).",
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+    return trabajo
+
+
+def ruta_del_excel_del_gi(proceso: Any) -> Optional[Path]:
+    g = resumen_de(proceso).get("gi") or {}
+    ruta = carpeta_del_proceso(proceso.codigo) / CARPETA_GI / str(g.get("excel") or "")
+    return ruta if g.get("excel") and ruta.is_file() else None
+
+
+def _leer_control_del_gi(ruta: Path) -> dict[str, Any]:
+    """Lo que dice el control del robot del GI: con y sin pantallazo, y qué revisar."""
+    wb = load_workbook(ruta, read_only=True, data_only=True)
+    con = sin = revisar = 0
+    sin_lista: list[str] = []
+    try:
+        for ws in wb.worksheets:
+            filas = ws.iter_rows(values_only=True)
+            enc = [str(c or "").strip().upper() for c in next(filas, ())]
+            if "ESTADO" not in enc or "FACTURA" not in enc:
+                continue
+            i_e, i_f = enc.index("ESTADO"), enc.index("FACTURA")
+            i_o = enc.index("OBSERVACION") if "OBSERVACION" in enc else None
+            for f in filas:
+                if not f or len(f) <= max(i_e, i_f):
+                    continue
+                estado = str(f[i_e] or "").strip().upper()
+                if estado == "CON EVIDENCIA":
+                    con += 1
+                elif estado == "SIN EVIDENCIA":
+                    sin += 1
+                    sin_lista.append(str(f[i_f] or "").strip())
+                if i_o is not None and i_o < len(f) and str(f[i_o] or "").strip():
+                    revisar += 1
+    finally:
+        wb.close()
+    return {"con": con, "sin": sin, "sin_lista": sin_lista[:60], "revisar": revisar}
+
+
+def recibir_gi_del_robot(
+    db: Any,
+    proceso_id: int,
+    *,
+    gi: str,
+    carpeta_pc: str,
+    pdf: str,
+    control: Optional[tuple[str, bytes]],
+    excel: Optional[tuple[str, bytes]] = None,
+) -> dict[str, Any]:
+    """Lo que devolvió el robot del GI: el control y el Excel con el GI puesto."""
+    from app.models.db import ProcesoEntradaRecord
+    from app.services import procesos_entrada as pe
+
+    if control is None:
+        raise NoSePuedeObjetar("Falta el control del GI que arma el robot.")
+    proceso = db.get(ProcesoEntradaRecord, proceso_id)
+    if proceso is None or proceso.tipo_archivo != TIPO:
+        raise LookupError("Ese proceso no es un paquete de COOSALUD.")
+    g = resumen_de(proceso).get("gi") or {}
+    if str(g.get("gi") or "") != gi:
+        raise NoSePuedeObjetar(f"El {gi} no es el que se pidió para este paquete.")
+    carpeta = carpeta_del_proceso(proceso.codigo) / CARPETA_GI
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destinos: dict[str, str] = {}
+    for clave, archivo in (("control", control), ("excel_gi", excel)):
+        if archivo is None:
+            continue
+        nombre, contenido = archivo
+        if not contenido.startswith(b"PK"):
+            raise NoSePuedeObjetar(f"«{nombre}» no es un Excel.")
+        destino = carpeta / _nombre_seguro(nombre, f"{clave}.xlsx")
+        destino.write_bytes(contenido)
+        destinos[clave] = destino.name
+    leido = _leer_control_del_gi(carpeta / destinos["control"])
+    resultado = {
+        **leido,
+        "carpeta_pc": carpeta_pc[:400],
+        "pdf": pdf[:200],
+        **destinos,
+        "recibido_en": ahora_utc().isoformat(),
+    }
+    _cambiar_resumen(db, proceso, lambda x: x.setdefault("gi", {}).update(resultado=resultado))
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"El robot del PC armó la carpeta del {gi}: {_miles(leido['con'])} factura(s) con "
+        f"pantallazo de cierre y {_miles(leido['sin'])} sin él"
+        + (f"; {_miles(leido['revisar'])} para revisar" if leido["revisar"] else "")
+        + f". Quedó en {carpeta_pc[:200]}.",
+    )
+    db.commit()
+    return resultado
+
+
+def vista_del_gi(db: Any, proceso: Any, r: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    from app.models.db import TrabajoBotRecord
+
+    r = r if r is not None else resumen_de(proceso)
+    g = dict(r.get("gi") or {})
+    if r.get("trabajo_gi"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_gi"]))
+        if t is not None:
+            g["trabajo"] = {
+                "id": t.id,
+                "estado": t.estado,
+                "progreso": t.progreso,
+                "error": t.error,
+            }
+    g["con_facturas"] = (carpeta_del_proceso(proceso.codigo) / ARCHIVO_FACTURAS).is_file()
+    return g
+
+
+def archivo_del_gi(proceso: Any, ruta_relativa: str) -> Path:
+    """Un archivo del GI en el motor (el Excel de entrada, el control o el Excel con el
+    GI), sin salirse de su carpeta. Lanza `LookupError` si no está."""
+    raiz = (carpeta_del_proceso(proceso.codigo) / CARPETA_GI).resolve()
+    destino = (raiz / ruta_relativa).resolve()
+    if raiz not in destino.parents or not destino.is_file():
+        raise LookupError(ruta_relativa)
+    return destino

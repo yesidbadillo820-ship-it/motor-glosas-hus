@@ -1076,6 +1076,47 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="Archivos",
     ),
+    # 03-12-2026 (CO-31, CO-32, Parte 5): la carpeta del GI de un paquete de COOSALUD. La
+    # encola la página del paquete («Armar la carpeta del GI»): el robot baja del motor
+    # el Excel de entrada, pone el GI, arma SOPORTES y el PDF en Documentos con los
+    # pantallazos de cierre de VCO, y le devuelve al motor el control.
+    _b(
+        id="coosalud-gi",
+        nombre="Carpeta del GI de un paquete COOSALUD",
+        sistema="COOSALUD",
+        que_hace=(
+            "Pone el GI a las facturas de un paquete de COOSALUD y arma su carpeta en "
+            "Documentos: SOPORTES con los pantallazos de cierre de VCO y el PDF. Le cuenta "
+            "al motor cuáles quedaron sin pantallazo."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/armar_gi_notificacion.py",
+        comando_pc="py tools/armar_gi_notificacion.py",
+        parametros_ayuda="El proceso del paquete y el GI (los pone la página del paquete).",
+        riesgo=(
+            "Escribe solo en Documentos (la carpeta del GI). No sube nada a VCO ni a DGH, y "
+            "no toca Z: (la copia en Z: espera la ruta del mes, P-12)."
+        ),
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete al pedir la carpeta.",
+            ),
+            _c(
+                "gi",
+                "El GI (GI-33-5701-2026)",
+                "texto",
+                "--gi-coosalud",
+                obligatorio=True,
+            ),
+        ),
+        grupo="Archivos",
+    ),
     _b(
         id="carpeta-gi-gr",
         nombre="Carpeta del GI o del GR, a su ruta de Z:",
