@@ -212,6 +212,15 @@ Lo de esta semana, con su fuente:
 - Del número guardado quedan 140 sitios, y ninguna pantalla los llama.
 - Falta verlo en el PC después de fusionar.
 
+**Hecho el 03-12, en la rama `opencode/pendientes-del-motor-del-03-12`** (P-308)
+- Cinco defectos anotados entre el 24-11 y el 01-12, cada uno con su prueba:
+  - el acta de SINAC ya no dice «$ 14» facturas;
+  - el revisor de citas lee «del 2008», «No. 3047» y las normas en plural;
+  - la versión corta de Salud Total no deja «FACTURADA POR.» ni pierde la petición;
+  - «Mis glosas» no cuenta como pendiente lo ya radicado;
+  - «Servicio objetado» no lleva el código que le cuelga la IA.
+- Probado con casos armados a propósito. Falta verlo en el PC con un caso real.
+
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
