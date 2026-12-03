@@ -47,6 +47,7 @@ def base(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(paquete_coosalud, "lanzar_objeciones", paquete_coosalud.correr_objeciones)
     monkeypatch.setattr(paquete_coosalud, "lanzar_masivo", paquete_coosalud.correr_masivo)
+    monkeypatch.setattr(paquete_coosalud, "lanzar_bandeja", paquete_coosalud.correr_bandeja)
     s = fabrica()
     try:
         yield s
@@ -970,3 +971,268 @@ def test_el_robot_al_pc_sin_el_agente_lo_dice(monkeypatch, capsys):
         monkeypatch.delenv(var, raising=False)
     assert _robot_al_pc().main(["--proceso", "7"]) == 2
     assert "baje el paquete con «Bajar todo»" in capsys.readouterr().out
+
+
+# ── P-300: la respuesta del paquete en la bandeja del motor ────────────────
+
+ESCRITO_DE_LA_AUDITORA = (
+    "<p>Respuesta escrita en la bandeja por la auditora, antes del paquete: no se toca.</p>"
+)
+
+
+def _bandeja_coosalud(base):
+    """Tres glosas del libro de COOSALUD en la bandeja, con los Oid del export (9001-9006):
+    la HUS560001 extemporánea (9001, 9002); la HUS560002 con el 9004 ya escrito a mano; y
+    la HUS560003 con la calidad a tiempo (9005), que es de las médicas."""
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+
+    libros = {}
+    for n, (fac, valor) in enumerate(
+        [("HUS0000560001", 1500.0), ("HUS0000560002", 2300.0), ("HUS0000560003", 1100.0)], 1
+    ):
+        libros[fac] = GlosaRecord(
+            eps="COOSALUD EPS",
+            paciente="",
+            factura=fac,
+            consecutivo_dgh=str(n),
+            codigo_glosa="TA2901",
+            valor_objetado=valor,
+            etapa="INICIAL",
+            estado="RADICADA",
+        )
+    base.add_all(libros.values())
+    base.commit()
+    conceptos = {}
+    for oid, fac, codigo, valor in [
+        ("9001", "HUS0000560001", "TA2901", 1000.0),
+        ("9002", "HUS0000560001", "TA0701", 500.0),
+        ("9003", "HUS0000560002", "TA2901", 2000.0),
+        ("9004", "HUS0000560002", "SO3601", 300.0),
+        ("9005", "HUS0000560003", "CL0101", 700.0),
+        ("9006", "HUS0000560003", "TA2901", 400.0),
+    ]:
+        conceptos[oid] = ConceptoGlosaRecord(
+            glosa_id=libros[fac].id,
+            factura=fac,
+            codigo_glosa=codigo,
+            oid_dgh=oid,
+            valor_objetado=valor,
+            dictamen_html=ESCRITO_DE_LA_AUDITORA if oid == "9004" else None,
+        )
+    base.add_all(conceptos.values())
+    base.commit()
+    return libros, conceptos
+
+
+def test_la_bandeja_recibe_la_respuesta_de_vco_concepto_por_concepto(cliente, base, tmp_path):
+    from app.models.db import GlosaRecord
+    from app.services import motor_vencimientos, veredicto_guardado
+    from app.services.perfiles_lote import _importar
+
+    coo = _importar("consolidar_coosalud")
+    libros, conceptos = _bandeja_coosalud(base)
+    pid = _subir(cliente, tmp_path).json()["id"]
+    # Sin el MASIVO no hay de dónde sacar la respuesta de cada concepto (CO-25).
+    sin = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/bandeja")
+    assert sin.status_code == 409 and "Primero el MASIVO en VERDE" in sin.json()["detail"]
+    assert _masivo(cliente, pid).json()["resultado"]["masivo"]["verde"] is True
+    # Lo que haría, sin cambiar nada.
+    plan = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/bandeja").json()
+    assert {k: plan[k] for k in ("conceptos", "en_la_bandeja", "a_escribir", "ya_escritos")} == {
+        "conceptos": 6,
+        "en_la_bandeja": 6,
+        "a_escribir": 4,
+        "ya_escritos": 1,
+    }
+    assert plan["para_las_medicas"] == 1 and plan["completas"] == 2 and plan["a_radicar"] == 0
+    base.refresh(conceptos["9001"])
+    assert conceptos["9001"].dictamen_html is None
+    # Se anota.
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja")
+    assert r.status_code == 201, r.text
+    hecho = r.json()["resultado"]["anotar_bandeja"]["hecho"]
+    assert hecho["escritos"] == 4 and hecho["radicadas"] == 0
+    for c in conceptos.values():
+        base.refresh(c)
+    # La extemporánea lleva el texto y el código de VCO (RE9502), por el camino de la
+    # bandeja: la glosa que contesta el concepto, oculta, con su veredicto LISTO.
+    assert coo.OBS_EXTEMPORANEA[:40] in conceptos["9001"].dictamen_html
+    copia = (
+        base.query(GlosaRecord)
+        .filter(GlosaRecord.responde_concepto_id == conceptos["9001"].id)
+        .one()
+    )
+    assert copia.estado == "DUPLICADA_OCULTA" and copia.codigo_respuesta == "RE9502"
+    assert copia.modelo_ia == paquete_coosalud.MODELO_VCO and copia.valor_aceptado == 0
+    leido = veredicto_guardado.leer(copia)
+    assert leido["estado"] == veredicto_guardado.LISTO and leido["origen"] == "VCO_PAQUETE"
+    copia3 = (
+        base.query(GlosaRecord)
+        .filter(GlosaRecord.responde_concepto_id == conceptos["9003"].id)
+        .one()
+    )
+    assert copia3.codigo_respuesta == "RE9901"
+    assert coo.OBS_POR_TIPO["TARIFAS"][:40] in conceptos["9003"].dictamen_html
+    # Lo escrito a mano no se toca, y la calidad a tiempo queda para las médicas.
+    assert conceptos["9004"].dictamen_html == ESCRITO_DE_LA_AUDITORA
+    assert conceptos["9005"].dictamen_html is None
+    # La glosa del libro queda RESPONDIDA cuando todos sus conceptos tienen respuesta.
+    for libro in libros.values():
+        base.refresh(libro)
+    assert libros["HUS0000560001"].estado == "RESPONDIDA"
+    assert libros["HUS0000560001"].veredicto_radicar == veredicto_guardado.LISTO
+    assert libros["HUS0000560002"].estado == "RESPONDIDA"
+    assert libros["HUS0000560003"].estado == "RADICADA"  # le falta la calidad a tiempo
+    # Sin el GI no se radica: siguen en el reloj de Vencimientos.
+    assert all(motor_vencimientos.esta_en_juego(libro) for libro in libros.values())
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    assert any(
+        "4 concepto(s) con el código y el texto de VCO" in e["detalle"] for e in d["historial"]
+    )
+    assert r.json()["resultado"]["anotar_bandeja"]["hecho"]["estado"] == "LISTO"
+    # Otra vez: no hay nada que anotar, y no repite nada.
+    otra = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja")
+    assert otra.status_code == 409 and "No hay nada que anotar" in otra.json()["detail"]
+    assert (
+        base.query(GlosaRecord)
+        .filter(GlosaRecord.responde_concepto_id == conceptos["9001"].id)
+        .count()
+        == 1
+    )
+
+
+def _gi_devuelto(cliente, pid, monkeypatch, fechas):
+    """El GI pedido y lo que devuelve el robot: el control y el Excel con el GI, con la
+    fecha del pantallazo de cierre de las facturas que lo tienen (CO-31)."""
+    import openpyxl
+
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "agente_lotes_token", TOKEN, raising=False)
+    assert (
+        cliente.post(f"/entrada-unica/procesos/{pid}/paquete/gi", json={"gi": GI}).status_code
+        == 201
+    )
+    control, con_gi = openpyxl.Workbook(), openpyxl.Workbook()
+    hc = control.active
+    hc.append(["FACTURA", "ESTADO", "OBSERVACION"])
+    hg = con_gi.active
+    hg.title = "INICIAL"
+    hg.append(paquete_coosalud.COLS_GI)
+    for fac in ("HUS0000560001", "HUS0000560002", "HUS0000560003"):
+        hc.append([fac, "CON EVIDENCIA" if fac in fechas else "SIN EVIDENCIA", None])
+        fila = dict.fromkeys(paquete_coosalud.COLS_GI)
+        fila.update(
+            {
+                "NUMERO DE FACTURA": fac,
+                "CONSECUTIVO GI": GI,
+                "FECHA NOTIFICACION ENTIDAD": fechas.get(fac),
+            }
+        )
+        hg.append([fila[c] for c in paquete_coosalud.COLS_GI])
+    archivos = {}
+    for nombre, wb in (("control", control), ("excel", con_gi)):
+        b = io.BytesIO()
+        wb.save(b)
+        archivos[nombre] = (f"{nombre}.xlsx", b.getvalue(), XLSX)
+    r = cliente.post(
+        f"/entrada-unica/agente/procesos/{pid}/gi",
+        headers={"X-Agente-Token": TOKEN},
+        files=archivos,
+        data={"gi": GI, "carpeta": rf"D:\USUARIO CARTERA\Documents\{GI}", "pdf": ""},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_con_el_gi_y_el_pantallazo_de_cierre_la_glosa_queda_radicada(
+    cliente, base, tmp_path, monkeypatch
+):
+    from datetime import date
+
+    from app.services import motor_vencimientos
+
+    libros, _conceptos = _bandeja_coosalud(base)
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _masivo(cliente, pid)
+    assert cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja").status_code == 201
+    # Llega el GI: la HUS560001 tiene pantallazo de cierre; la HUS560002 no.
+    _gi_devuelto(cliente, pid, monkeypatch, {"HUS0000560001": datetime(2026, 12, 5)})
+    plan = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/bandeja").json()
+    assert plan["gi"] == GI and plan["a_escribir"] == 0
+    assert plan["a_radicar"] == 1 and plan["sin_cierre"] == ["HUS0000560002"]
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja")
+    assert r.status_code == 201, r.text
+    assert r.json()["resultado"]["anotar_bandeja"]["hecho"]["radicadas"] == 1
+    for libro in libros.values():
+        base.refresh(libro)
+    radicada = libros["HUS0000560001"]
+    assert radicada.workflow_state == "RADICADA_EN_EPS" and radicada.numero_radicado == GI
+    assert radicada.radicado_en.date() == date(2026, 12, 5)
+    assert f"paquete {_proceso_codigo(base, pid)}" in radicada.radicado_observacion
+    assert not motor_vencimientos.esta_en_juego(radicada)
+    # Sin pantallazo de cierre no se inventa la fecha: sigue respondida, en el reloj.
+    assert libros["HUS0000560002"].workflow_state != "RADICADA_EN_EPS"
+    assert motor_vencimientos.esta_en_juego(libros["HUS0000560002"])
+    assert libros["HUS0000560003"].workflow_state != "RADICADA_EN_EPS"
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    assert any(f"1 glosa(s) radicada(s) con el {GI}" in e["detalle"] for e in d["historial"])
+
+
+def _proceso_codigo(base, pid):
+    from app.models.db import ProcesoEntradaRecord
+
+    return base.get(ProcesoEntradaRecord, pid).codigo
+
+
+def test_una_glosa_ya_decidida_no_se_toca(cliente, base, tmp_path):
+    libros, conceptos = _bandeja_coosalud(base)
+    libros["HUS0000560001"].decision_eps = "LEVANTADA"
+    base.commit()
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _masivo(cliente, pid)
+    plan = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/bandeja").json()
+    assert plan["cerradas"] == 2 and plan["a_escribir"] == 2
+    cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja")
+    base.refresh(conceptos["9001"])
+    assert conceptos["9001"].dictamen_html is None
+
+
+def test_si_anotar_la_bandeja_falla_no_se_borra_nada_del_paquete(
+    cliente, base, tmp_path, monkeypatch
+):
+    """El trabajo de la bandeja no deja archivos: si falla, `_fallo` no borra nada (con la
+    carpeta vacía se iría la del paquete entero, y con el prefijo vacío todos sus ZIP)."""
+    from app.repositories import glosa_repository
+
+    _bandeja_coosalud(base)
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _masivo(cliente, pid)
+    carpeta = paquete_coosalud.carpeta_del_proceso(_proceso_codigo(base, pid))
+    antes = sorted(p.relative_to(carpeta).as_posix() for p in carpeta.rglob("*") if p.is_file())
+    assert "PAQUETE VCO.zip" in antes and any(a.startswith("MASIVO/") for a in antes)
+
+    def revienta(*_a, **_k):
+        raise RuntimeError("se cayó la base")
+
+    monkeypatch.setattr(glosa_repository.GlosaRepository, "crear", revienta)
+    assert cliente.post(f"/entrada-unica/procesos/{pid}/paquete/bandeja").status_code == 201
+    despues = sorted(p.relative_to(carpeta).as_posix() for p in carpeta.rglob("*") if p.is_file())
+    assert despues == antes
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    hecho = d["resultado"]["anotar_bandeja"]["hecho"]
+    assert hecho["estado"] == "ERROR" and "lo de la bandeja" in hecho["error"]
+    assert any("No se anotó la bandeja" in e["detalle"] for e in d["historial"])
+
+
+def test_si_el_motor_se_reinicia_mientras_anota_la_pagina_lo_dice(cliente, base, tmp_path):
+    from app.models.db import ProcesoEntradaRecord
+
+    pid = _subir(cliente, tmp_path).json()["id"]
+    p = base.get(ProcesoEntradaRecord, pid)
+    paquete_coosalud._cambiar_resumen(
+        base, p, lambda x: x.__setitem__("bandeja_vco", {"estado": "ARMANDO", "paso": "…"})
+    )
+    hecho = cliente.get(f"/entrada-unica/procesos/{pid}").json()["resultado"]["anotar_bandeja"][
+        "hecho"
+    ]
+    assert hecho["estado"] == "ERROR" and "Se cortó mientras se anotaba" in hecho["error"]

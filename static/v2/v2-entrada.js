@@ -1282,7 +1282,7 @@
       if (ban.conceptos) {
         var grupos = Object.keys(ban.grupos || {}).map(function (k) { return V2.num(ban.grupos[k]) + ' ' + (NOMBRE_GRUPO[k] || k); }).join(', ');
         cuerpo += '<p class="v2-tenue">En la bandeja del motor están ' + V2.num(ban.en_la_bandeja || 0) + ' de ' + V2.num(ban.conceptos) +
-          ' conceptos' + (grupos ? ': ' + esc(grupos) : '') + '. Solo se cuenta: el MASIVO no cambia nada en la bandeja (P-300).</p>';
+          ' conceptos' + (grupos ? ': ' + esc(grupos) : '') + '. El MASIVO no los cambia: eso se hace en «La bandeja del motor», abajo (P-300).</p>';
       }
       if (m.verde && m.correo) {
         cuerpo += '<label class="eu-form">El correo para el Ing. (CO-30) <textarea id="eu-mas-correo" rows="9" readonly>' + esc(m.correo) + '</textarea></label>';
@@ -1386,6 +1386,77 @@
     );
   }
 
+  // ── La respuesta del paquete en la bandeja del motor (P-300) ─────────
+  //
+  // Cada concepto del MASIVO que está en la bandeja recibe el código y el texto que
+  // fueron a VCO (CO-25), por el camino de la bandeja (PN-82). Lo ya escrito no se toca,
+  // ni la calidad a tiempo sin texto (de las médicas). Con el GI y el pantallazo de
+  // cierre de VCO (CO-31), la glosa completa queda radicada ante la entidad con esa
+  // fecha, y sale del reloj de Vencimientos. Sin pantallazo no se inventa la fecha.
+  function bandejaEnCurso(r) {
+    return (((r.anotar_bandeja || {}).hecho) || {}).estado === 'ARMANDO';
+  }
+
+  function bandejaHtml(r) {
+    var v = r.anotar_bandeja || {};
+    var b = v.bandeja || {};
+    var h = v.hecho;
+    var enCurso = !!h && h.estado === 'ARMANDO';
+    var listo = !!h && h.estado === 'LISTO';
+    var cuerpo;
+    if (!v.puede) {
+      cuerpo = '<p class="v2-tenue">Se anota cuando el MASIVO esté en VERDE: la respuesta de cada concepto sale de él (CO-25).</p>';
+    } else {
+      cuerpo =
+        '<p>Cada concepto del MASIVO que está en la bandeja recibe el mismo código y el mismo texto que fueron a VCO. No se toca lo ' +
+        'que ya tiene escrito, ni la calidad a tiempo sin texto, que es de las médicas.' +
+        (b.conceptos ? ' En la bandeja están <b>' + V2.num(b.en_la_bandeja || 0) + '</b> de ' + V2.num(b.conceptos) + ' conceptos del MASIVO.' : '') + '</p>' +
+        (v.gi
+          ? '<p>Con el <b>' + esc(v.gi) + '</b>: la glosa que quede con todos sus conceptos contestados, y cuya factura tenga el pantallazo de ' +
+            'cierre de VCO, queda radicada ante la entidad con la fecha del pantallazo, y sale del reloj de Vencimientos.</p>'
+          : v.gi_pedido
+            ? '<p class="v2-tenue">El <b>' + esc(v.gi_pedido) + '</b> todavía no tiene su carpeta: las glosas quedan respondidas. Cuando el ' +
+              'robot la devuelva, oprima otra vez para dejarlas radicadas.</p>'
+            : '<p class="v2-tenue">Todavía sin GI: las glosas quedan respondidas. Cuando el robot devuelva la carpeta del GI, oprima otra vez ' +
+              'para dejarlas radicadas.</p>') +
+        (enCurso
+          ? '<p role="status"><b>Anotando en la bandeja…</b> ' + esc(h.paso || '') + ' Esta parte se actualiza sola.</p>'
+          : '<div class="eu-botones"><button type="button" class="btn-primary" id="eu-ban-anotar">' + V2.icono('bandeja') +
+            (h ? ' Volver a anotar en la bandeja' : ' Anotar en la bandeja') + '</button></div>');
+    }
+    if (h && h.estado === 'ERROR') {
+      cuerpo += '<div class="eu-falta" role="alert"><b>No se terminó de anotar la bandeja.</b> ' + esc(h.error || '') +
+        ' Lo que alcanzó a quedar no se repite: vuelva a oprimir.</div>';
+    }
+    if (listo) {
+      cuerpo += '<p role="status">Anotado el ' + esc(fechaHora(h.hecho_en)) + ' por ' + esc(h.hecho_por || '') + ': <b>' + V2.num(h.escritos || 0) +
+        '</b> concepto(s) con la respuesta de VCO' + (h.gi ? ' · <b>' + V2.num(h.radicadas || 0) + '</b> glosa(s) radicada(s) con el ' + esc(h.gi) : '') +
+        (h.ya_escritos ? ' · ' + V2.num(h.ya_escritos) + ' ya tenían escrito y no se tocaron' : '') +
+        (h.para_las_medicas ? ' · ' + V2.num(h.para_las_medicas) + ' de calidad a tiempo, para las médicas' : '') +
+        (h.cerradas ? ' · ' + V2.num(h.cerradas) + ' de glosas ya decididas o radicadas' : '') + '.</p>';
+      if (h.sin_cierre_total) {
+        var lista = h.sin_cierre || [];
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(h.sin_cierre_total) + ' factura(s) sin pantallazo de cierre de VCO:</b> ' +
+          'quedan respondidas, pero no radicadas, porque no se inventa la fecha. ' + esc(lista.join(', ')) + (h.sin_cierre_total > lista.length ? ' …' : '') + '</div>';
+      }
+    }
+    return (
+      '<section aria-labelledby="eu-paq-ban-t"><h3 class="eu-sub" id="eu-paq-ban-t">La bandeja del motor <small class="v2-tenue">' +
+      'la respuesta del paquete en cada concepto, y radicadas con el GI (P-300)</small></h3>' + cuerpo + '</section>'
+    );
+  }
+
+  // Puro: lo que dice la ventana antes de anotar (con el plan que devuelve el motor).
+  function preguntaDeLaBandeja(p) {
+    if (!p.a_escribir && !p.a_radicar) return null;
+    return 'Se escribe la respuesta de VCO en ' + p.a_escribir + ' concepto(s) de la bandeja' +
+      (p.gi ? ', y quedan radicadas con el ' + p.gi + ' ' + p.a_radicar + ' glosa(s)' : '') + '.' +
+      (p.ya_escritos ? ' ' + p.ya_escritos + ' ya tienen escrito y no se tocan.' : '') +
+      (p.para_las_medicas ? ' ' + p.para_las_medicas + ' de calidad a tiempo quedan para las médicas.' : '') +
+      (p.sin_cierre_total ? ' ' + p.sin_cierre_total + ' factura(s) sin pantallazo de cierre no se radican.' : '') +
+      ' ¿Seguir?';
+  }
+
   // ── La copia del paquete en el PC (CO-02) ────────────────────────────
   //
   // «Guardar en el PC» le pide al robot del PC que deje todo el paquete junto en
@@ -1474,7 +1545,7 @@
       (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
       (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
       (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
-      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) + giHtml(r) +
+      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) + giHtml(r) + bandejaHtml(r) +
       '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
       (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
       '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo» o «Guardar en el PC»</small></h3>' +
@@ -1628,14 +1699,41 @@
         bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/gi/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
       };
     });
+    var anotar = caja.querySelector('#eu-ban-anotar');
+    if (anotar) anotar.onclick = function () {
+      anotar.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/bandeja')
+        .then(function (p) {
+          var pregunta = preguntaDeLaBandeja(p);
+          if (!pregunta) {
+            V2.aviso('No hay nada que anotar: los conceptos ya tienen su respuesta, o no están en la bandeja.', 'info', 8000);
+            anotar.disabled = false;
+            return null;
+          }
+          if (!window.confirm(pregunta)) {
+            anotar.disabled = false;
+            return null;
+          }
+          return api('/entrada-unica/procesos/' + d.id + '/paquete/bandeja', { method: 'POST', body: {} });
+        })
+        .then(function (nd) {
+          if (!nd) return;
+          V2.aviso('El motor está anotando la bandeja. Esta parte se actualiza sola.', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          anotar.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    };
     var copiar = caja.querySelector('#eu-mas-copiar');
     if (copiar) copiar.onclick = function () { copiarCorreo(caja.querySelector('#eu-mas-correo')); };
-    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r) || alPcEnCurso(r)) {
+    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r) || alPcEnCurso(r) || bandejaEnCurso(r)) {
       if (sondeo) clearTimeout(sondeo);
       sondeo = setTimeout(function () {
         if (!document.body.contains(caja)) return;
         api('/entrada-unica/procesos/' + d.id).then(function (nd) { if (document.body.contains(caja)) pintarPaquete(cont, nd); }).catch(function () {});
-      }, (r.objeciones || {}).estado === 'ARMANDO' || masivoEnCurso(r) ? 3000 : 10000);
+      }, (r.objeciones || {}).estado === 'ARMANDO' || masivoEnCurso(r) || bandejaEnCurso(r) ? 3000 : 10000);
     }
     caja.querySelectorAll('[data-paq-archivo]').forEach(function (b) {
       b.onclick = function () {

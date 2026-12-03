@@ -1645,10 +1645,8 @@ decida (mandamiento 9 de `CLAUDE.md`).
     en el motor, o del que se suba con el ZIP; la factura que no esté en ningún libro va
     sin respuesta y en la lista de «falta la radicación» (nunca con la radicación de VCO).
   - *Cómo quedaron las otras partes (03-12-2026, lo propuso Claude; él no lo ha visto):*
-    - P-300 quedó a medias: el MASIVO cuenta cuántos de sus conceptos están en la
-      bandeja y cómo van, pero no escribe en ellos. La bandeja guarda un escrito por
-      glosa, y en COOSALUD la respuesta cambia según el tipo de cada concepto. Sigue
-      pendiente (P-300).
+    - P-300 quedó primero a medias (el MASIVO solo contaba), y se completó el mismo
+      03-12 con «Anotar en la bandeja» (ver P-300).
     - El Excel del GI lleva solo las facturas con la radicación de Cartera, porque las
       demás no se contestaron en VCO. La copia de la carpeta a Z: sigue a mano (P-12).
     - CO-02: «Guardar en el PC» le pide al robot del PC que deje todo el paquete en
@@ -10555,9 +10553,18 @@ aquí y pasa a su frente.
   ídem · decide Yesid)*
   → *Respondida el mismo 03-12 con «que todo esto no sea aparte» (CO-32). Claude la
   entendió como la primera opción; va con la Parte 4.*
-  - *Estado (03-12-2026):* a medias. El MASIVO dice cuántos de sus conceptos están en la
-    bandeja y cómo van, pero no escribe la respuesta en ellos. Falta diseñar cómo guarda
-    la bandeja una respuesta distinta para cada concepto de la misma glosa.
+  - *Estado (03-12-2026):* hecho, con «Anotar en la bandeja» en la página del paquete.
+    *Lo propuso Claude* (él no lo ha visto):
+    - cada concepto del MASIVO que está en la bandeja recibe el código y el texto del
+      MASIVO, que son los de VCO (CO-25), por el camino de la bandeja: la glosa que
+      contesta el concepto (PN-82), con veredicto LISTO de origen «VCO_PAQUETE»;
+    - no se toca un concepto ya escrito, ni la calidad a tiempo sin texto, ni una glosa
+      decidida, con nota crédito o ya radicada;
+    - con el GI del paquete y el pantallazo de cierre de VCO de la factura (CO-31), la
+      glosa con todos sus conceptos contestados queda radicada ante la entidad, con el GI y
+      la fecha del pantallazo. No pasa por los frenos de «Marcar radicada»: la respuesta ya
+      salió en VCO, y esto solo lo anota. Sin pantallazo no se radica;
+    - se hace con el botón, después de que la página muestra qué va a tocar; no solo.
 
 ### OBJECIONES para DGH
 
