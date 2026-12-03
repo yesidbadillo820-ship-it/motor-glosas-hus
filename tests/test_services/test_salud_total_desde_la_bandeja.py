@@ -20,6 +20,7 @@ Con una factura y una notificación inventadas, del mismo formato de la del 30-1
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 import pytest
@@ -122,6 +123,169 @@ def test_una_posicion_mas_larga_que_la_casilla_se_corta_en_una_coma():
     corta = st.version_corta(_html(larga + "."))
     assert 0 < len(corta) <= 500
     assert corta.startswith("ESE HUS NO ACEPTA LA GLOSA SO0101") and corta.endswith(".")
+
+
+# ── Lo facturado no es la plata del grupo, y la petición no se pierde (03-12-2026) ──
+#
+# Visto el 30-11-2026 con la HUS0000566818 y la HUS0000568783: la versión corta de 7
+# grupos se escribió a mano, porque la del motor dejaba «FACTURADA POR.» y «CO0601 POR.»,
+# sacaba la razón principal y, en el SO3601, se cortaba sin la petición. Los escritos de
+# aquí son inventados con esa misma forma: los de verdad están en la base del PC.
+
+ESCRITO_GLOSA_TOTAL = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0601 POR $ 72.900, INTERPUESTA POR SALUD TOTAL EPS. LA "
+    "CONSULTA DE URGENCIAS POR MEDICINA GENERAL FUE FACTURADA POR $ 72.900, QUE ES LA TARIFA "
+    "DEL MANUAL TARIFARIO INSTITUCIONAL DEL HUS VIGENTE EN LA FECHA DE LA ATENCIÓN. LA ENTIDAD "
+    "NO APORTA CONTRATO NI ACUERDO DE TARIFAS QUE PERMITA RECONOCER UN VALOR MENOR. CONFORME "
+    "AL ARTÍCULO 57 DE LA LEY 1438 DE 2011, LA GLOSA DEBE ESTAR DEBIDAMENTE SUSTENTADA. POR LO "
+    "EXPUESTO, SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA."
+)
+# Una preposición, o «la suma de», pegada a un punto o a una coma: la frase coja.
+_COJA = re.compile(r"\b(?:POR|DE|EN|CON|A|LA\s+SUMA\s+DE|VALOR\s+DE)\s*[.,;]")
+
+
+def test_lo_facturado_se_queda_aunque_sea_igual_a_lo_objetado():
+    """Glosa total: se objetó todo lo facturado, y las dos cifras son la misma."""
+    corta = st.version_corta(_html(ESCRITO_GLOSA_TOTAL), valores_del_grupo=[72900, 72900])
+    assert len(corta) <= 500
+    # La plata de la glosa sale, con su «POR»; la coma se queda.
+    assert corta.startswith("ESE HUS NO ACEPTA LA GLOSA CO0601, INTERPUESTA POR SALUD TOTAL EPS.")
+    # La razón principal —por cuánto se facturó y por qué— va entera, con su cifra.
+    assert "FUE FACTURADA POR $ 72.900, QUE ES LA TARIFA DEL MANUAL TARIFARIO" in corta
+    assert corta.endswith("SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA.")
+    assert not _COJA.search(corta), corta
+
+
+@pytest.mark.parametrize(
+    "posicion, queda",
+    [
+        (
+            "ESE HUS NO ACEPTA LA GLOSA TA2301 INTERPUESTA POR SALUD TOTAL EPS SOBRE LA "
+            "RADIOGRAFÍA DE TÓRAX, FACTURADA POR $ 62.200.",
+            "RADIOGRAFÍA DE TÓRAX, FACTURADA POR $ 62.200.",
+        ),
+        (
+            "ESE HUS NO ACEPTA LA GLOSA TA2301 SOBRE LA RADIOGRAFÍA DE TÓRAX, QUE SE FACTURÓ EN "
+            "$ 62.200.",
+            "QUE SE FACTURÓ EN $ 62.200.",
+        ),
+        (
+            "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES, POR LA SUMA DE $ 62.200.",
+            "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES.",
+        ),
+        (
+            "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES EN CUANTÍA DE $ 62.200, INTERPUESTA "
+            "POR SALUD TOTAL EPS.",
+            "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES, INTERPUESTA POR SALUD TOTAL EPS.",
+        ),
+        (
+            "ESE HUS NO ACEPTA LA GLOSA DE $ 62.200 INTERPUESTA POR SALUD TOTAL EPS.",
+            "ESE HUS NO ACEPTA LA GLOSA INTERPUESTA POR SALUD TOTAL EPS.",
+        ),
+    ],
+)
+def test_la_posicion_no_queda_coja(posicion, queda):
+    escrito = (
+        f"{posicion} EL VALOR ES EL DEL MANUAL DEL HUS. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    corta = st.version_corta(_html(escrito), valores_del_grupo=[62200])
+    assert queda in corta, corta
+    assert not _COJA.search(corta), corta
+
+
+def test_en_un_grupo_de_varios_renglones_lo_objetado_sigue_saliendo():
+    """La cifra del grupo, pegada a cada registro, diría otra cosa: esa no cambia."""
+    escrito = (
+        "ESE HUS NO ACEPTA LA GLOSA TA2301 POR TARIFAS, INTERPUESTA POR SALUD TOTAL EPS, POR "
+        "VALOR OBJETADO DE $ 143.400. CADA CONSULTA FUE FACTURADA POR $ 47.800, CONFORME AL "
+        "MANUAL TARIFARIO DEL HUS. LA ENTIDAD OBJETA $ 47.800 EN CADA UNA SIN DECIR QUÉ TARIFA "
+        "APLICA. LOS $ 143.400 GLOSADOS CORRESPONDEN A SERVICIOS PRESTADOS. SE SOLICITA EL "
+        "LEVANTAMIENTO DE LA GLOSA."
+    )
+    corta = st.version_corta(_html(escrito), valores_del_grupo=[143400, 47800, 47800, 47800])
+    assert corta == (
+        "ESE HUS NO ACEPTA LA GLOSA TA2301 POR TARIFAS, INTERPUESTA POR SALUD TOTAL EPS. CADA "
+        "CONSULTA FUE FACTURADA POR $ 47.800, CONFORME AL MANUAL TARIFARIO DEL HUS. SE SOLICITA "
+        "EL LEVANTAMIENTO DE LA GLOSA."
+    )
+
+
+def test_el_concepto_de_la_glosa_no_hace_de_la_cifra_lo_facturado():
+    """«GLOSA POR FACTURACIÓN» y «POR TARIFAS» nombran la causal: la cifra es la objetada."""
+    escrito = (
+        "ESE HUS NO ACEPTA LA GLOSA FA0201 POR FACTURACIÓN POR $ 62.200. EL SERVICIO SE PRESTÓ. "
+        "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    corta = st.version_corta(_html(escrito), valores_del_grupo=[62200])
+    assert corta.startswith("ESE HUS NO ACEPTA LA GLOSA FA0201 POR FACTURACIÓN.")
+    assert "62.200" not in corta
+
+
+RAZON_LARGA = (
+    "LA ENTIDAD SOLICITA UNA FACTURA TOPE SOAT QUE NINGUNA NORMA EXIGE COMO SOPORTE DE LA "
+    "CUENTA, PUES LA FACTURA ELECTRÓNICA DE VENTA RADICADA CON SUS ANEXOS CONTIENE TODOS LOS "
+    "DATOS DEL SERVICIO PRESTADO Y DEL COBRO."
+)
+NORMA = "CONFORME A LA RESOLUCIÓN 2284 DE 2023, LOS SOPORTES DE LA CUENTA SON LOS ALLÍ SEÑALADOS."
+PETICION = (
+    "POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA Y EL PAGO DE LOS SERVICIOS."
+)
+PETICION_CORTA = "SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA."
+
+
+def test_la_peticion_tiene_su_lugar_aunque_el_escrito_sea_largo():
+    """Antes entraban la posición, la razón y la norma entera, y la petición no cabía."""
+    posicion = (
+        "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES, INTERPUESTA POR SALUD TOTAL EPS, RESPECTO "
+        "DE LA FACTURA HUS0000990001 Y DE LOS SERVICIOS DE URGENCIAS PRESTADOS AL PACIENTE EN EL "
+        "MES DE OCTUBRE."
+    )
+    # Lo que pasaba: las tres primeras caben justas, y con ellas ya no cabe ni la corta.
+    las_tres = len(posicion) + 1 + len(RAZON_LARGA) + 1 + len(NORMA)
+    assert las_tres <= 500 < las_tres + 1 + len(PETICION_CORTA)
+    corta = st.version_corta(
+        _html(" ".join([posicion, RAZON_LARGA, NORMA, PETICION])), valores_del_grupo=[47800]
+    )
+    assert len(corta) <= 500
+    assert corta.startswith(posicion) and RAZON_LARGA in corta
+    assert "NORMA: RESOLUCIÓN 2284 DE 2023." in corta  # la norma, en su forma corta
+    assert corta.endswith(PETICION_CORTA)
+
+
+def test_una_posicion_mas_larga_que_la_casilla_deja_lugar_a_la_peticion():
+    posicion = (
+        "ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES, INTERPUESTA POR SALUD TOTAL EPS, "
+        + ", ".join(["PORQUE LA FACTURA ELECTRÓNICA RADICADA CUMPLE LOS REQUISITOS DE LEY"] * 9)
+        + "."
+    )
+    assert len(posicion) > 500
+    corta = st.version_corta(_html(f"{posicion} {RAZON_LARGA} {PETICION}"))
+    assert len(corta) <= 500
+    assert corta.startswith("ESE HUS NO ACEPTA LA GLOSA SO3601 POR SOPORTES, INTERPUESTA POR")
+    # La posición, cortada en una coma, y detrás la petición (entera si alcanza).
+    assert "REQUISITOS DE LEY. SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA" in corta
+    assert corta.endswith(".")
+
+
+def test_la_posicion_va_siempre_aunque_no_quepa_entera():
+    """Sin petición: antes, si la posición no cabía, salían las demás oraciones sin ella."""
+    posicion = (
+        "ESE HUS NO ACEPTA LA GLOSA SO3601, "
+        + ", ".join(["PORQUE LA FACTURA ELECTRÓNICA RADICADA CUMPLE LOS REQUISITOS DE LEY"] * 9)
+        + "."
+    )
+    corta = st.version_corta(_html(f"{posicion} LA ENTIDAD NO DICE QUÉ REQUISITO FALTA."))
+    assert 0 < len(corta) <= 500
+    assert corta.startswith("ESE HUS NO ACEPTA LA GLOSA SO3601, PORQUE")
+
+
+def test_con_el_arreglo_sigue_sin_inventar():
+    corta = st.version_corta(_html(ESCRITO_GLOSA_TOTAL), valores_del_grupo=[72900, 72900])
+    sin_la_plata = ESCRITO_GLOSA_TOTAL.replace("CO0601 POR $ 72.900,", "CO0601,").replace(
+        "POR LO EXPUESTO, ", ""
+    )
+    for oracion in corta.split(". "):
+        assert oracion.strip().rstrip(".") in sin_la_plata, oracion
 
 
 # ── La notificación contra la Bandeja ────────────────────────────────────

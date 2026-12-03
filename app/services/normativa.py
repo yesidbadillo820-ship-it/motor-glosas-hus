@@ -343,11 +343,12 @@ NORMAS_DEROGADAS: dict[str, dict] = {
 
 import re as _re
 
+# 03-12-2026: «DEL 2008» también, como el revisor de citas (`citation_verifier`).
 _PATRONES = [
-    (_re.compile(r"\bLEY\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "LEY"),
-    (_re.compile(r"\bDECRETO\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "DECRETO"),
-    (_re.compile(r"\bRESOLUCI[ÓO]N\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "RESOLUCION"),
-    (_re.compile(r"\bCIRCULAR\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "CIRCULAR"),
+    (_re.compile(r"\bLEY\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "LEY"),
+    (_re.compile(r"\bDECRETO\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "DECRETO"),
+    (_re.compile(r"\bRESOLUCI[ÓO]N\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "RESOLUCION"),
+    (_re.compile(r"\bCIRCULAR\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "CIRCULAR"),
     (
         _re.compile(r"\bSENTENCIA\s+(T|C|SU)[\s-]?(\d{1,4})\s+DE\s+(\d{4})", _re.IGNORECASE),
         "SENTENCIA",

@@ -1712,6 +1712,10 @@ def escribir_en_modelo(
         # deja una o dos columnas de separación según la casilla.
         for salto in range(1, 6):
             if _escribir(ws, fila, col + salto, valor):
+                if campo == "cantidad_facturas":
+                    # La casilla del modelo trae formato de plata, y el acta decía «$ 14»
+                    # facturas (FAMISANAR, 27-11-2026) o «$ 10» (EMSSANAR, 03-12-2026).
+                    _celda_de(ws, fila, col + salto).number_format = "0"
                 break
 
     fila_enc, columnas = _fila_encabezado_tabla(ws)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
 from app.models.schemas import AnalyticsResult
+from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
 # Los cuatro estados en que la EPS ya dijo su última palabra. Son los mismos
 # que ya usan `diagnostico_calidad.py` y `scripts/diagnostico_calidad_ia.py`.
@@ -84,8 +85,8 @@ def orden_abiertas_primero() -> tuple:
     cerrada = case(
         (
             or_(
-                GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
             ),
             1,
         ),
@@ -114,9 +115,23 @@ def _textos_largos() -> list:
     ]
 
 
-# Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
-# deduplicado de app/api/routers/glosas.py usan los mismos tres).
+# Lo que «Mis glosas» cuenta como ya respondido.
 ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
+# 03-12-2026 (visto el 25-11-2026 y dejado sin tocar): y lo que ya no compite contra el
+# reloj del hospital (`motor_vencimientos.ESTADOS_CERRADOS`: radicada en la entidad,
+# aceptada, anulada, archivada…). Con solo los tres de arriba, una glosa ya radicada
+# seguía en la pestaña «Pendientes», salía de primera con «VENCIDA» y, con el tope de la
+# lista, le quitaba el cupo a una sin contestar. La pestaña, el orden, el deduplicado
+# de app/api/routers/glosas.py y el letrero de urgencia usan esta misma lista.
+ESTADOS_YA_NO_PENDIENTES = tuple(sorted(set(ESTADOS_RESPONDIDOS) | set(ESTADOS_CERRADOS)))
+
+
+def le_falta_contestar(glosa) -> bool:
+    """«Pendiente» en «Mis glosas»: ni respondida ni cerrada para el reloj, se mire el
+    estado o el flujo de trabajo."""
+    estado = (getattr(glosa, "estado", None) or "").strip().upper()
+    flujo = (getattr(glosa, "workflow_state", None) or "").strip().upper()
+    return estado not in ESTADOS_YA_NO_PENDIENTES and flujo not in ESTADOS_YA_NO_PENDIENTES
 
 
 def _inicio_del_dia_en_utc(dia):
@@ -578,12 +593,7 @@ class GlosaRepository:
                 (g.etapa or "").strip().upper(),
             )
 
-        def es_cerrada(g: GlosaRecord) -> bool:
-            return (g.estado or "").upper() in ESTADOS_RESPONDIDOS or (
-                g.workflow_state or ""
-            ).upper() in ESTADOS_RESPONDIDOS
-
-        abiertas = [g for g in glosas if not es_cerrada(g) and g.factura]
+        abiertas = [g for g in glosas if le_falta_contestar(g) and g.factura]
         if not abiertas:
             return []
         claves = {clave(g) for g in abiertas}
@@ -594,8 +604,8 @@ class GlosaRepository:
             q = self.db.query(GlosaRecord).filter(
                 GlosaRecord.factura.in_(facturas[i : i + 500]),
                 or_(
-                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                    GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
                 ),
                 *filtros,
             )

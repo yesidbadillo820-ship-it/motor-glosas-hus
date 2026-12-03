@@ -18508,27 +18508,26 @@ function setMisFiltro(filtro){
   }
 }
 
+// 03-12-2026: qué está pendiente lo dice el motor en cada renglón (`pendiente`), con la
+// regla del reloj. Antes la página hacía la cuenta por su lado, con tres estados
+// (respondida, conciliada, levantada), y una glosa ya radicada en la entidad seguía en
+// «Pendientes». Sin el dato (una respuesta de antes), la cuenta de siempre.
+function _misPendiente(g){
+  if(typeof g.pendiente === 'boolean') return g.pendiente;
+  var cerrados = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+  return cerrados.indexOf((g.estado || '').toUpperCase()) === -1
+      && cerrados.indexOf((g.workflow_state || '').toUpperCase()) === -1;
+}
+
 function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
+  // Las mismas que cuenta el número de cada pestaña (24-10-2026: decía 86 y
+  // mostraba 54).
   if(filtro === 'respondidas'){
-    // Las mismas tres que cuenta el número de la pestaña: antes el número
-    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
-    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
-    return data.filter(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
-    });
+    return data.filter(function(g){ return !_misPendiente(g); });
   }
-  // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
-  return data.filter(function(g){
-    var e = (g.estado || '').toUpperCase();
-    var wf = (g.workflow_state || '').toUpperCase();
-    var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-    return terminales.indexOf(e) === -1 && terminales.indexOf(wf) === -1;
-  });
+  return data.filter(_misPendiente);
 }
 
 async function _cargarMapaAutopilot(){
@@ -18829,11 +18828,8 @@ async function loadMisGlosas(){
     // Contadores por estado para los tabs
     var countPend = 0, countResp = 0;
     data.forEach(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      if(terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1) countResp++;
-      else countPend++;
+      if(_misPendiente(g)) countPend++;
+      else countResp++;
     });
     var setCount = function(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; };
     setCount('mis-count-pendientes', countPend);
@@ -18864,10 +18860,8 @@ async function loadMisGlosas(){
       var statsAsist = {
         pendientes: countPend,
         urgentes24h: data.filter(function(g){
-          var e = (g.estado||'').toUpperCase(), wf = (g.workflow_state||'').toUpperCase();
-          var t = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
           // 04-11-2026: «||999» volvía 999 el 0 (vence hoy) y lo dejaba por fuera.
-          return t.indexOf(e) === -1 && t.indexOf(wf) === -1 && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
+          return _misPendiente(g) && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
         }).length,
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,

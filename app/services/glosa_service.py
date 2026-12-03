@@ -9582,6 +9582,15 @@ def _es_descripcion_rota(descripcion: str) -> bool:
 # importa arriba.
 
 
+# «… – código 1065», «(CUPS 999999)», «, CÓD. 1065», «REF. 2230»: el rótulo y, detrás,
+# algo con cifras. «CÓDIGO PROPIO DEL HOSPITAL» no lleva cifras y se queda.
+_CODIGO_QUE_LE_COLGO_EL_MODELO = re.compile(
+    r"\s*[(\[]?\s*[–—\-,]?\s*\b(?:c[óo]digo|c[óo]d\.?|cups|ref\.?)\s*(?:n[oº°]\.?\s*)?[:\-]?\s*"
+    r"(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{2,}\s*[)\]]?",
+    re.IGNORECASE,
+)
+
+
 def _linea_servicio_determinista(
     cups: str, servicio_del_modelo: str, texto_glosa: str, codigo_glosa: str = ""
 ) -> str:
@@ -9652,6 +9661,13 @@ def _linea_servicio_determinista(
             _quitar_causal_del_servicio((servicio_del_modelo or "").strip(), codigo_glosa),
             codigo_glosa,
         )
+        # 03-12-2026 (HUS0000566818 de SALUD TOTAL, concepto 189; visto el 30-11). Salió
+        # «Servicio objetado: QUIRÚRGICA (DQX) – código 1065», y 1065 era la cantidad de
+        # renglones del grupo («LA MISMA GLOSA EN 1065 RENGLONES DE LA FACTURA»): la IA
+        # la tomó por un código y la escribió en el nombre. Es la regla de arriba, que
+        # faltaba cumplir: de la IA sale el nombre; el código, nunca. No es una red
+        # sobre el escrito: limpia solo este campo, el nombre del servicio.
+        descripcion = _CODIGO_QUE_LE_COLGO_EL_MODELO.sub("", descripcion)
     # Último cepillado sobre la DESCRIPCIÓN (no sobre el dictamen): acá sí se
     # puede barrer el código en cualquier forma —«[CL4506]», «ref. CL4506»—
     # porque este string es solo el nombre del servicio, y ahí la causal de la

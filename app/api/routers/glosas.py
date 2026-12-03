@@ -2850,6 +2850,7 @@ def mis_asignaciones(
     # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
     # del tope; si no, una glosa ya contestada salía en Pendientes.
     glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
+    from app.repositories.glosa_repository import ESTADOS_YA_NO_PENDIENTES, le_falta_contestar
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
@@ -2868,15 +2869,10 @@ def mis_asignaciones(
         if prev is None:
             visto[clave] = g
             continue
-        # Si una versión está cerrada (RESPONDIDA/CONCILIADA/LEVANTADA),
-        # esa gana sobre la abierta. Caso contrario gana la más reciente.
-        prev_estado = (prev.estado or "").upper()
-        prev_wf = (getattr(prev, "workflow_state", None) or "").upper()
-        cur_estado = (g.estado or "").upper()
-        cur_wf = (getattr(g, "workflow_state", None) or "").upper()
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-        prev_es_terminal = (prev_estado in terminales) or (prev_wf in terminales)
-        cur_es_terminal = (cur_estado in terminales) or (cur_wf in terminales)
+        # Si una versión ya no está pendiente (respondida, radicada en la entidad,
+        # conciliada…), esa gana sobre la abierta. Caso contrario gana la más reciente.
+        prev_es_terminal = not le_falta_contestar(prev)
+        cur_es_terminal = not le_falta_contestar(g)
         if cur_es_terminal and not prev_es_terminal:
             visto[clave] = g
         elif (cur_es_terminal == prev_es_terminal) and (
@@ -2903,7 +2899,9 @@ def mis_asignaciones(
         wf = (getattr(g, "workflow_state", None) or "").upper()
         valor = float(g.valor_objetado or 0)
         dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+        # 03-12-2026: también lo que ya no compite contra el reloj. Una glosa ya
+        # radicada en la entidad salía de primera, con «VENCIDA».
+        terminales = set(ESTADOS_YA_NO_PENDIENTES)
 
         # Aprobada pero no radicada → prioridad alta
         if wf == "APROBADA":
@@ -2994,9 +2992,9 @@ def mis_asignaciones(
             if vista_norm == "ta_sin_contrato":
                 return cod.startswith("TA") and eps_norm not in contratos_db
             if vista_norm == "alta_cuantia":
-                return valor >= 5_000_000 and estado not in terminales
+                return valor >= 5_000_000 and estado not in terminales and esta_en_juego(g)
             if vista_norm == "respondidas":
-                return estado in terminales or wf in terminales
+                return estado in terminales or wf in terminales or not le_falta_contestar(g)
             if vista_norm == "dictamen_obsoleto":
                 return g.id in ids_obsoletos
             return True
@@ -3055,12 +3053,12 @@ def mis_asignaciones(
                 # importar, el plazo guardado se topa en 0.
                 "prioridad": (
                     ("ROJO" if dias_de[g.id] == 0 else _semaforo(dias_de[g.id]))
-                    if dias_de.get(g.id) is not None
-                    and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-                    and (getattr(g, "workflow_state", None) or "").upper()
-                    not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    if dias_de.get(g.id) is not None and le_falta_contestar(g)
                     else g.prioridad
                 ),
+                # 03-12-2026: lo que va en la pestaña «Pendientes». Lo dice el motor,
+                # con la regla del reloj, y la página no hace la cuenta por su lado.
+                "pendiente": le_falta_contestar(g),
                 "dias_restantes": dias_de.get(g.id),
                 "dias_radicacion_dgh": getattr(g, "dias_radicacion_dgh", None),
                 "fecha_vencimiento": g.fecha_vencimiento.isoformat()
