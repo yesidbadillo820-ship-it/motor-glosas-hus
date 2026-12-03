@@ -39,7 +39,7 @@ Aquí se arregló, y cada cosa se probó en un Chromium de verdad.
   - no veía los botones que el código crea.
 
   Contaba 787, y ahora cuenta 888: todos con quién los atienda, ninguno roto.
-- **Lo que no se hizo, y por qué** (P-302): el `defer` en los tres scripts de la
+- **Lo que no se hizo, y por qué** (P-303): el `defer` en los tres scripts de la
   cabecera. Los tres tienen que correr antes de pintar:
   - `version-nueva.js`: la recarga sola (MP-14) tiene que contar desde el principio lo
     que se le manda al motor;
@@ -78,8 +78,8 @@ una decisión de Yesid:
   - en Navidad, que el disfraz se vea como siempre;
   - que las letras sean las de siempre;
   - en el celular, el botón «Diagnóstico» de la landing.
-- El chat de COOSALUD (`claude/bot-multifunctional-improvements-zhj4nw`) tiene dos P-299
-  desde que trajo `motor-glosas`: el suyo y el del aging. Le toca renumerar el suyo.
+- Los números del registro, entre chats: el de COOSALUD pasó su P-299 a P-302 a las
+  16:07 (el aging ya tenía la P-299). Esta entrada se llamaba P-302 y pasó a P-303.
 
 #### LO QUE SIGUE
 - Con la próxima glosa CO0801 real: el escrito fijo de procedimientos, y si el freno de
@@ -104,7 +104,7 @@ una decisión de Yesid:
 - `static/glosas-a-tiempo.html`: lo de la landing, sin `version-nueva.js`.
 - `tools/radiografia_botones.py`: sin lista fija de páginas; lee los botones con dibujo,
   `role="button"` y `createElement('button')`.
-- `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, `docs/DECISIONES_DEL_AUDITOR.md` (P-302) y
+- `docs/PLAN_NUEVO_ESQUEMA_PAGINA.md`, `docs/DECISIONES_DEL_AUDITOR.md` (P-303) y
   `PROYECTO.md`.
 - Pruebas nuevas:
   - `tests/test_frontend/test_las_letras_son_del_motor.py` (13);

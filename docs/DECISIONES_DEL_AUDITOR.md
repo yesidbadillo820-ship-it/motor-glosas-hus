@@ -14827,7 +14827,7 @@ Claude; nada está aprobado.
   2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
      misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
      no se deduce nada.
-- **P-302 · Lo que pesa y lo que se ve en la página nueva y en la landing (03-12-2026).**
+- **P-303 · Lo que pesa y lo que se ve en la página nueva y en la landing (03-12-2026).**
   Yesid pasó el 03-12 una lista de problemas encontrados en la página nueva (v2.html) y
   en la landing (glosas-a-tiempo.html): «sigue con todo lo que tenemos pendiente y aparte
   encontre estos problemas». Se arregló todo lo de la lista, con sus pruebas, en

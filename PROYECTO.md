@@ -179,7 +179,7 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 
 Lo de esta semana, con su fuente:
 
-**Hecho el 03-12, en el PR de la rama `opencode/paquete-del-03-12-tarde`** (P-302)
+**Hecho el 03-12, en el PR de la rama `opencode/paquete-del-03-12-tarde`** (P-303)
 - La página más liviana:
   - solo se baja el disfraz de la temporada;
   - las letras las sirve el motor, no Google Fonts.
