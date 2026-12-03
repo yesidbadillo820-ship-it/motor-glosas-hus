@@ -160,6 +160,11 @@ robot del GI de verdad leyó el Excel que arma el motor y el control volvió al 
 **Falta el caso real** (mandamiento 12): un ZIP de VCO de verdad, con su hoja de Cartera
 y su base de DGH, en el PC.
 
+**Fusionado el 03-12 en el PR #1398**, con la batería en VERDE (36.463 pruebas bien). La
+primera vuelta salió en ROJO por un solo número: la P-299, que otro chat ya había tomado
+el 02-12; la de esta propuesta pasó a P-302. Los chequeos de GitHub no corrieron, por la
+facturación de la cuenta.
+
 #### PENDIENTE
 
 - **La copia de la carpeta del GI a Z: (P-12):** sigue a mano. La ruta del mes no está
@@ -179,7 +184,9 @@ y su base de DGH, en el PC.
 
 #### LO QUE SIGUE
 
-- El cierre: la documentación, la batería en VERDE y el PR.
+- El primer paquete real por «Subir Excel», en el PC (mandamiento 12): el próximo ZIP de
+  VCO con su hoja de Cartera. Mirar la planilla y su verificación, el piloto, la base de
+  DGH y «Guardar en el PC».
 
 #### CHANGELOG
 

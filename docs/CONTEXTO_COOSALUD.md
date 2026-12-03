@@ -56,12 +56,18 @@ consola:
    mano (P-12).
 6. **Guardar en el PC.** Deja todo junto en `Documents\COOSALUD <fecha del cargue>`
    (CO-02). El motor guarda solo los últimos 30 paquetes: la copia del PC es la que queda.
+6.1. **La bandeja del motor (P-300).** «Anotar en la bandeja» le pone a cada concepto del
+   MASIVO que está en la bandeja el mismo código y el mismo texto que fueron a VCO. No toca
+   lo que ya tiene escrito, ni la calidad a tiempo sin texto (de las médicas). La glosa del
+   libro queda RESPONDIDA cuando todos sus conceptos tienen respuesta. Con el GI y el
+   pantallazo de cierre de VCO de la factura, queda radicada ante la entidad con esa fecha
+   y sale del reloj de Vencimientos. Sin pantallazo no se inventa la fecha.
 7. **Lo suelto** está en el Centro de robots: facturas por régimen, «¿Se subió, y en qué
    GI?», el índice de soportes (agregar meses y revisar antes del portal) y el MASIVO de
    facturas sueltas («Trámites masivos en DGH»).
 
-Lo que todavía no hace: escribir la respuesta en la bandeja del motor (P-300; el MASIVO
-solo cuenta), y no hay «Ajustes» para la carpeta del PC (se cambia en la ficha del robot).
+Lo que todavía no hace: no hay «Ajustes» para la carpeta del PC (se cambia en la ficha del
+robot), y la copia de la carpeta del GI a Z: sigue a mano (P-12).
 Falta el primer paquete real (mandamiento 12). El detalle está en
 `bitacora/2026-12-03_0847_coosalud-en-el-motor-el-mapa-y-la-propuesta.md`.
 

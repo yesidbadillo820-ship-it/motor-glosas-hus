@@ -48,6 +48,7 @@ def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
         "'/paquete/gi'",
         "'/paquete/gi/archivo?ruta='",
         "'/paquete/al-pc'",
+        "'/paquete/bandeja'",
     ):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
@@ -99,6 +100,9 @@ def _node(guion: str):
             "pasoGi",
             "bajarGi",
             "giHtml",
+            "bandejaEnCurso",
+            "bandejaHtml",
+            "preguntaDeLaBandeja",
             "alPcEnCurso",
             "alPcHtml",
             "pasosPaqueteHtml",
@@ -309,7 +313,7 @@ const salida = { errores: [] };
   if (process.argv[8]) {
     // Las fotos (FOTO_PAQUETE): las secciones de OBJECIONES y del MASIVO (la página tiene
     // su propio scroll, así que una foto de la página entera no las muestra).
-    for (const [id, sufijo] of [['#eu-paq-obj-t', ''], ['#eu-paq-mas-t', '-masivo'], ['#eu-paq-gi-t', '-gi']]) {
+    for (const [id, sufijo] of [['#eu-paq-obj-t', ''], ['#eu-paq-mas-t', '-masivo'], ['#eu-paq-gi-t', '-gi'], ['#eu-paq-ban-t', '-bandeja']]) {
       const sec = await page.evaluateHandle((s) => document.querySelector(s).parentElement, id);
       await sec.screenshot({ path: process.argv[8].replace(/\.png$/, sufijo + '.png') });
     }
@@ -615,7 +619,7 @@ def test_el_masivo_listo_con_su_correo_y_lo_que_no_va():
     assert "RE9502 (extemporáneas): <b>2</b>" in html and "(CO-29): <b>1</b>" in html
     assert "Sin fecha de radicación de la factura: 1" in html
     assert "están 2 de 6 conceptos: 1 sin analizar, 1 respondidas" in html
-    assert "no cambia nada en la bandeja (P-300)" in html
+    assert "El MASIVO no los cambia: eso se hace en «La bandeja del motor», abajo (P-300)." in html
     assert 'id="eu-mas-correo"' in html and 'id="eu-mas-copiar"' in html
     assert "Volver a armar el MASIVO" in html and "✓ MASIVO para el Ing." in r["pasos"]
     # Un archivo en ROJO no se ofrece, se dice por qué y no hay correo.
@@ -762,3 +766,104 @@ def test_guardar_en_el_pc_segun_como_va():
     assert r["sigue"] is False
     r = _al_pc(trabajo={"id": 21, "estado": "ERROR", "error": "El bot terminó con código 2"})
     assert "<b>Con error</b> · El bot terminó con código 2" in r["html"]
+
+
+def _ban(**v):
+    return _node(
+        f"var D = {json.dumps(_paquete(anotar_bandeja=v))};"
+        "process.stdout.write(JSON.stringify({html: bandejaHtml(D.resultado)}));"
+    )["html"]
+
+
+def test_la_bandeja_del_motor_segun_como_va():
+    # Sin el MASIVO en VERDE no se ofrece: la respuesta sale de él (CO-25).
+    html = _ban(puede=False)
+    assert "Se anota cuando el MASIVO esté en VERDE" in html and "<button" not in html
+    # Con el MASIVO y sin GI: quedan respondidas; con el GI, radicadas.
+    html = _ban(puede=True, bandeja={"conceptos": 6, "en_la_bandeja": 6}, gi="")
+    assert "En la bandeja están <b>6</b> de 6 conceptos del MASIVO." in html
+    assert "Todavía sin GI: las glosas quedan respondidas." in html
+    assert 'id="eu-ban-anotar"' in html and "Anotar en la bandeja" in html
+    html = _ban(puede=True, bandeja={}, gi="", gi_pedido="GI-33-5701-2026")
+    assert "El <b>GI-33-5701-2026</b> todavía no tiene su carpeta" in html
+    html = _ban(puede=True, bandeja={}, gi="GI-33-5701-2026")
+    assert "Con el <b>GI-33-5701-2026</b>" in html and "sale del reloj de Vencimientos" in html
+    # Ya anotado: lo que hizo, y las facturas que no se radicaron por falta del pantallazo.
+    # Anotando: sin botón, dice en qué va, y la página pregunta sola.
+    html = _ban(
+        puede=True,
+        bandeja={},
+        gi="",
+        hecho={
+            "estado": "ARMANDO",
+            "paso": "Escribiendo la respuesta de VCO: 25 de 480 conceptos…",
+        },
+    )
+    assert (
+        "<b>Anotando en la bandeja…</b> Escribiendo la respuesta de VCO: 25 de 480 conceptos…"
+        in html
+    )
+    assert "<button" not in html
+    sigue = _node(
+        f"var D = {json.dumps(_paquete(anotar_bandeja={'hecho': {'estado': 'ARMANDO'}}))};"
+        "process.stdout.write(JSON.stringify(bandejaEnCurso(D.resultado)));"
+    )
+    assert sigue is True
+    # Se cortó: lo dice, y deja volver a oprimir sin repetir lo ya anotado.
+    html = _ban(
+        puede=True,
+        bandeja={},
+        gi="",
+        hecho={"estado": "ERROR", "error": "Se cortó mientras se anotaba (el motor se reinició)."},
+    )
+    assert (
+        "No se terminó de anotar la bandeja." in html
+        and "Lo que alcanzó a quedar no se repite" in html
+    )
+    assert "Volver a anotar en la bandeja" in html
+    hecho = {
+        "estado": "LISTO",
+        "hecho_en": "2026-12-03T17:00:00",
+        "hecho_por": "coord@hus.test",
+        "escritos": 4,
+        "radicadas": 1,
+        "gi": "GI-33-5701-2026",
+        "ya_escritos": 1,
+        "para_las_medicas": 1,
+        "sin_cierre": ["HUS0000560002"],
+        "sin_cierre_total": 1,
+    }
+    html = _ban(puede=True, bandeja={}, gi="GI-33-5701-2026", hecho=hecho)
+    assert (
+        "<b>4</b> concepto(s) con la respuesta de VCO · <b>1</b> glosa(s) radicada(s) con el GI-33-5701-2026"
+        in html
+    )
+    assert (
+        "1 ya tenían escrito y no se tocaron" in html
+        and "1 de calidad a tiempo, para las médicas" in html
+    )
+    assert "1 factura(s) sin pantallazo de cierre de VCO:" in html and "HUS0000560002" in html
+    assert "no se inventa la fecha" in html and "Volver a anotar en la bandeja" in html
+
+
+def test_la_ventana_dice_lo_que_va_a_hacer_antes_de_anotar():
+    def pregunta(plan):
+        return _node(
+            f"process.stdout.write(JSON.stringify(preguntaDeLaBandeja({json.dumps(plan)})));"
+        )
+
+    assert pregunta({"a_escribir": 0, "a_radicar": 0}) is None
+    texto = pregunta(
+        {
+            "a_escribir": 4,
+            "a_radicar": 1,
+            "gi": "GI-33-5701-2026",
+            "ya_escritos": 1,
+            "para_las_medicas": 1,
+            "sin_cierre_total": 1,
+        }
+    )
+    assert texto.startswith(
+        "Se escribe la respuesta de VCO en 4 concepto(s) de la bandeja, y quedan radicadas con el GI-33-5701-2026 1 glosa(s)."
+    )
+    assert "1 ya tienen escrito y no se tocan." in texto and texto.endswith("¿Seguir?")
