@@ -44,7 +44,8 @@ def test_la_pestana_respondidas_muestra_lo_que_cuenta():
         {"estado": "RADICADA"},
     ]
     guion = (
-        _funcion("_filtrarPorEstado")
+        _funcion("_misPendiente")
+        + _funcion("_filtrarPorEstado")
         + f"var datos = {json.dumps(datos)};"
         + "window = {_mis_filtro: 'respondidas'}; var resp = _filtrarPorEstado(datos).length;"
         + "window._mis_filtro = 'pendientes'; var pend = _filtrarPorEstado(datos).length;"
@@ -56,6 +57,33 @@ def test_la_pestana_respondidas_muestra_lo_que_cuenta():
     # El número de la pestaña cuenta las tres; la lista ahora muestra las tres.
     assert (respondidas, pendientes) == (4, 1)
     assert respondidas + pendientes == len(datos)
+
+
+def test_la_pestana_le_cree_al_motor_sobre_lo_que_esta_pendiente():
+    """03-12-2026. El motor dice en cada renglón si está pendiente (`pendiente`), con la
+    regla del reloj: una glosa ya radicada en la entidad no lo está, aunque su estado
+    siga diciendo «RADICADA» (recibida) o «REQUIERE_SOPORTES»."""
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    datos = [
+        {"estado": "RADICADA", "workflow_state": "RADICADA_EN_EPS", "pendiente": False},
+        {"estado": "REQUIERE_SOPORTES", "workflow_state": "RADICADA_EN_EPS", "pendiente": False},
+        {"estado": "ANULADA", "pendiente": False},
+        {"estado": "RADICADA", "pendiente": True},
+        {"estado": "RATIFICADA", "workflow_state": "RESPONDIDA", "pendiente": True},
+    ]
+    guion = (
+        _funcion("_misPendiente")
+        + _funcion("_filtrarPorEstado")
+        + f"var datos = {json.dumps(datos)};"
+        + "window = {_mis_filtro: 'respondidas'}; var resp = _filtrarPorEstado(datos).length;"
+        + "window._mis_filtro = 'pendientes'; var pend = _filtrarPorEstado(datos).length;"
+        + "window._mis_filtro = 'todas'; var todas = _filtrarPorEstado(datos).length;"
+        + "console.log(JSON.stringify([resp, pend, todas]));"
+    )
+    r = subprocess.run(["node", "-e", guion], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [3, 2, 5]
 
 
 def test_el_saludo_no_dice_hoy():
@@ -82,6 +110,7 @@ def _pintar_con_vista(datos: list[dict], pestana: str) -> str:
         "window = {_mis_filtro: " + json.dumps(pestana) + ", _mis_vista: 'dictamen_obsoleto'};"
         "var USER_ROL = 'AUDITOR';"
         "function escHtml(s){ return String(s); }"
+        + _funcion("_misPendiente")
         + _funcion("_filtrarPorEstado")
         + _funcion("_renderMisGlosas")
         + f"_renderMisGlosas({json.dumps(datos)});"

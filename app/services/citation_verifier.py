@@ -23,7 +23,7 @@ import re
 import unicodedata
 import logging
 from functools import lru_cache
-from typing import NamedTuple, Optional
+from typing import Any, NamedTuple, Optional
 
 from app.core.tz import ahora_utc
 
@@ -42,15 +42,34 @@ logger = logging.getLogger("motor_glosas")
 # rutas que pierden la tilde: escrito "RESOLUCION 9999 DE 2030", el
 # verificador ni siquiera lo contaba como cita, así que una resolución
 # inventada salía con el sello «citas verificadas · 0 hallazgos».
+# «RESOLUCIÓN 3047 DEL 2008» Y «RESOLUCIÓN No. 3047 DE 2008» (03-12-2026; lo primero se vio
+# el 25-11-2026 y se dejó sin tocar). Con «del» en vez de «de», o con «No.» delante del
+# número —que es como más se escribe—, ninguna de las cinco se contaba como cita: una norma
+# inventada escrita así («Resolución No. 9999 del 2031») salía con «0 hallazgos», y un
+# artículo que no existe («artículo 999 de la Ley 1438 del 2011») también.
+#
+# Los dos pedazos de abajo los comparten TODOS los patrones de este archivo que leen
+# «tipo, número y año», para que ninguna comprobación lea menos que otra: lo que se revisa
+# escrito con «de» se revisa igual escrito con «del»
+# (`tests/test_services/test_el_revisor_lee_del_y_los_plurales.py`).
+#
+# Entre el nombre y el número: «No.», «N°», «Nº», «N.º», «N.», «Nro.», «Núm.», «Número».
+_ANTES_DEL_NUMERO = r"(?:(?:N[úu]m(?:ero)?\.?|Nro\.?|N\.?[oº°]?\.?)\s*)?"
+# «del» solo con el año entero detrás: «Resolución 3488 del 31-12-2025» (así nombra el
+# motor la del Ministerio de Hacienda, `uvb.FUENTE_UVB_POR_VIGENCIA`) trae el día en que se
+# expidió, y no es una resolución del año 31.
+_DEL_ANIO = r"DEL\s+(?=\d{4}\b)"
 PAT_RESOLUCION = re.compile(
-    r"\bResoluci[óo]n\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})"
+    r"\bResoluci[óo]n\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s+del?\s+(\d{4})"
     r"|\bRes(?:oluci[óo]n)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
     re.IGNORECASE,
 )
 # La 2.ª alternativa acepta la abreviatura "Dec. 4747/2007" (antes solo
 # "Decreto NNN/YYYY" — la forma abreviada ni se contaba como cita).
 PAT_DECRETO = re.compile(
-    r"\bDecreto\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bDec(?:reto)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
+    r"\bDecreto\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bDec(?:reto)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
     re.IGNORECASE,
 )
 # El lookbehind excluye "DECRETO-LEY 1795 DE 2000" / "DECRETO LEY ...":
@@ -66,18 +85,22 @@ PAT_LEY = re.compile(
     # guiones Unicode (U+002D, U+2010-U+2015) y espacios (regular, NBSP).
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\-‐‑‒–—―])"
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\s ])"
-    r"\bLey\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})"
+    r"\bLey\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s+del?\s+(\d{4})"
     r"|(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\-‐‑‒–—―])"
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\s ])"
     r"\bLey\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 PAT_ACUERDO = re.compile(
-    r"\bAcuerdo\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bAcuerdo\s+(\d{1,5})[/\-](\d{2,4})",
+    r"\bAcuerdo\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bAcuerdo\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 PAT_CIRCULAR = re.compile(
-    r"\bCircular\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bCircular\s+(\d{1,5})[/\-](\d{2,4})",
+    r"\bCircular\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bCircular\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 # 06-08-2026 — solo se reconocía la forma con barra o guion ("T-760/2008").
@@ -113,8 +136,8 @@ _NUMERO_DEL_ARTICULO_CITADO = r"(?:\d{1,2}(?:\.\d{1,3}){3,6}|\d{1,4})"
 PAT_ARTICULO = re.compile(
     r"(?:art(?:ículo|iculo|\.)\s*)(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?:(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+|[ \t]+)"
-    r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
-    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
+    r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"(?:\s+del?\s+|\s*[/\-]\s*)(\d{4}))?",
     re.IGNORECASE,
 )
 # LA NORMA ANTES QUE EL ARTÍCULO TAMPOCO SE RECONOCÍA (25-09-2026, GL-4645 de
@@ -141,8 +164,8 @@ PAT_ARTICULO = re.compile(
 # Ahora la norma y el artículo van en el mismo renglón, y el artículo no se le
 # atribuye a esta norma cuando trae pegada otra («ART. 5 RESOLUCIÓN…»).
 PAT_ARTICULO_DESPUES = re.compile(
-    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
-    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
+    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"(?:\s+del?\s+|\s*[/\-]\s*)(\d{4})"
     r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
     # Entre la norma y el artículo: espacios del mismo renglón, o una coma y
     # entonces sí el salto («LEY 1438 DE 2011,<br>ARTÍCULO 57»: la coma dice
@@ -3303,8 +3326,8 @@ _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
     r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\s*"
     r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
@@ -3313,8 +3336,8 @@ PAT_ATRIBUCION_ART_PRIMERO = re.compile(
 
 # Forma 2: «La Ley 1438 de 2011, en su artículo 57, establece que ...»
 PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
     r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
@@ -3334,8 +3357,8 @@ PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
 # LISTO. Medido contra los 809 escritos guardados, solo cambia ese. Si el artículo
 # es de otra norma («…, EL ARTÍCULO 22 DEL DECRETO 4747…»), no se le atribuye a esta.
 PAT_ATRIBUCION_NORMA_ART_PEGADO = re.compile(
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
     r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?!\s*,?\s*(?:DE|DEL)\s+(?:LA\s+|EL\s+)?(?:" + _NORMAS_CITABLES + r")\b)"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
@@ -3611,7 +3634,7 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
 # limpiador de citas no le borra oraciones (`dictamen_postprocesor`).
 PAT_NORMA_ENTERA = re.compile(
     r"\b(RESOLUCI[ÓO]N|RES\.?|DECRETO|DEC\.?|LEY|CIRCULAR(?:\s+CONJUNTA|\s+EXTERNA)?|ACUERDO)"
-    r"\s*(?:N[oº°.]?\s*)?(\d{1,5})\s*(?:DE\s+|[/\-]\s*)(\d{2,4})\b",
+    r"\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s*(?:DE\s+|" + _DEL_ANIO + r"|[/\-]\s*)(\d{2,4})\b",
     re.IGNORECASE,
 )
 # Detrás de la norma: quién la expidió, si va, y el verbo con lo que se le atribuye.
@@ -4093,12 +4116,71 @@ def _con_articulo(normas: dict, clave: str) -> str:
     return "la " + nombre
 
 
-_PATRONES_DE_NORMA: tuple[tuple["re.Pattern[str]", str], ...] = (
+class _NormaDeUnaLista:
+    """Una norma de una enumeración en plural. Se deja leer como el `re.Match` de la
+    forma en singular: `start()`, `end()` y `groups()` (número y año)."""
+
+    __slots__ = ("_inicio", "_fin", "_numero", "_anio")
+
+    def __init__(self, inicio: int, fin: int, numero: str, anio: str):
+        self._inicio, self._fin, self._numero, self._anio = inicio, fin, numero, anio
+
+    def start(self) -> int:
+        return self._inicio
+
+    def end(self) -> int:
+        return self._fin
+
+    def groups(self) -> tuple[str, str]:
+        return (self._numero, self._anio)
+
+
+class _NormasEnPlural:
+    """«LAS RESOLUCIONES 4331 DE 2012 Y 3047 DE 2008»: cada norma de la lista.
+
+    03-12-2026 (visto el 25-11-2026 y dejado sin tocar). El patrón en singular exige
+    «Resolución», y en una enumeración la palabra va una sola vez y en plural: ninguna
+    de las normas de la lista se contaba como cita, y una inventada pasaba sin revisar.
+    Tiene `finditer` y `search`, como un patrón, para ir en `_PATRONES_DE_NORMA`.
+
+    La lista llega hasta donde siga «número de año» detrás de una coma o de «y»: en
+    «…Y 3047 DE 2008 Y EL DECRETO 4747 DE 2007» el decreto lo lee su propio patrón."""
+
+    _UNA = _ANTES_DEL_NUMERO + r"\d{1,5}\s+del?\s+\d{4}"
+    # «LAS RESOLUCIONES Nos. 4331 DE 2012 Y 3047 DE 2008»: el «Nos.» va una sola vez.
+    _NUMEROS = r"(?:(?:N[úu]meros|N[úu]ms\.?|Nros\.?|Nos\.?)\s*)?"
+    _NUMERO_Y_ANIO = re.compile(r"(\d{1,5})\s+del?\s+(\d{4})", re.IGNORECASE)
+
+    def __init__(self, plural: str):
+        self._lista = re.compile(
+            rf"\b{plural}\s+{self._NUMEROS}({self._UNA}(?:\s*(?:[,;]|\b[ye]\b)\s*{self._UNA})*)",
+            re.IGNORECASE,
+        )
+
+    def finditer(self, texto: str):
+        for lista in self._lista.finditer(texto):
+            desde = lista.start(1)
+            for una in self._NUMERO_Y_ANIO.finditer(lista.group(1)):
+                yield _NormaDeUnaLista(
+                    desde + una.start(), desde + una.end(), una.group(1), una.group(2)
+                )
+
+    def search(self, texto: str):
+        return next(self.finditer(texto), None)
+
+
+_PATRONES_DE_NORMA: tuple[tuple[Any, str], ...] = (
     (PAT_RESOLUCION, "Resolución"),
     (PAT_DECRETO, "Decreto"),
     (PAT_LEY, "Ley"),
     (PAT_ACUERDO, "Acuerdo"),
     (PAT_CIRCULAR, "Circular"),
+    (_NormasEnPlural("Resoluciones"), "Resolución"),
+    (_NormasEnPlural("Decretos"), "Decreto"),
+    # Como `PAT_LEY`: «DECRETOS LEYES 1295 DE 1994» son decretos con fuerza de ley.
+    (_NormasEnPlural(r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][Ss][\-\s])Leyes"), "Ley"),
+    (_NormasEnPlural("Acuerdos"), "Acuerdo"),
+    (_NormasEnPlural("Circulares"), "Circular"),
 )
 
 
@@ -4233,13 +4315,7 @@ def verificar_citas(
     )
 
     # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
-    for pat, tipo_label in (
-        (PAT_RESOLUCION, "Resolución"),
-        (PAT_DECRETO, "Decreto"),
-        (PAT_LEY, "Ley"),
-        (PAT_ACUERDO, "Acuerdo"),
-        (PAT_CIRCULAR, "Circular"),
-    ):
+    for pat, tipo_label in _PATRONES_DE_NORMA:
         for m in pat.finditer(texto):
             total_citas += 1
             grupos = [g for g in m.groups() if g]

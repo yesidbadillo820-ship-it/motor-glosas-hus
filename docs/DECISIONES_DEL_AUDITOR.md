@@ -13714,6 +13714,42 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *(03-12-2026 · `bitacora/2026-12-03_1355_validar-y-mi-dia-con-las-cuentas-del-motor.md`
   · `tests/test_api/test_validar_con_los_dias_de_la_entidad.py` ·
   `tests/test_api/test_mi_dia_con_los_dias_de_hoy.py`)*
+- **P-308 · Cinco pendientes del motor que no esperaban a nadie (03-12-2026).** Yesid
+  desplegó el #1405 y dijo «ya desplegué, sigue con lo pendiente». (El P-307 es de otro
+  chat: el tope de 30.000 letras de la glosa importada.)
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* se comprobaron uno por uno los defectos
+  del motor anotados entre el 24-11 y el 01-12 que no pedían el PC ni una decisión. Los
+  que seguían vivos se arreglaron con su prueba:
+  1. **Acta de SINAC:** «CANTIDAD FACTURAS» ya no sale en pesos («$ 14», «$ 10»).
+  2. **Revisor de citas:** lee «del 2008», «No. 3047» (y «Nro.», «Núm.», «Número») y las
+     normas en plural, igual que «de 2008». Así escritos, una norma inventada o un
+     artículo que no existe pasaban con «0 hallazgos».
+  3. **Salud Total, versión corta:** no deja «FACTURADA POR.» ni pierde la petición.
+  4. **«Mis glosas» de la página de siempre:** lo ya radicado en la entidad no cuenta
+     como pendiente, con la regla del reloj (PN-22 a PN-24).
+  5. **«Servicio objetado»:** sin el código que le cuelga la IA («código 1065» era la
+     cantidad de renglones del grupo).
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Circular Externa 048 de 2025» sigue sin leerse como cita hasta que tenga su ficha
+      en el catálogo; leerla hoy pondría un aviso en cada escrito de tarifa SOAT;
+    - en la versión corta se queda la cifra que el escrito presenta como facturada, y la
+      objetada sigue saliendo: cada registro lleva la suya en su columna;
+    - en «Mis glosas», lo que no está pendiente va en «Respondidas», también lo anulado y
+      lo archivado; la ratificada sigue pendiente;
+    - el código que la IA escribe en el nombre del servicio se quita siempre, aunque
+      pudiera ser un CUPS de verdad: en ese renglón solo sale el que el motor comprueba.
+  - Probado con casos armados a propósito. Los escritos reales de la HUS0000566818 y la
+    cláusula de FAMISANAR están en la base del PC: falta verlo allá.
+  - No se tocaron, porque piden el caso real: la red de los códigos (24-11), los 8 grupos
+    de «Analizar todos», el control del escrito de la HUS0000570465, el letrero «CUPS»
+    con el consecutivo del DGH y la línea del manual del HUS que se cita.
+
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1556_cinco-pendientes-del-motor-que-no-esperaban-a-nadie.md` ·
+  `tests/test_services/test_el_revisor_lee_del_y_los_plurales.py` ·
+  `tests/test_api/test_mis_glosas_no_cuenta_las_radicadas.py`)*
+
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**

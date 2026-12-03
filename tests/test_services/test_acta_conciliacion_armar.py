@@ -406,6 +406,24 @@ class TestElArchivoQueSaleAlaMesa:
         pertinencia = next(x for x in acta.lineas if x.cod_glosa == "CL0301")
         assert armador._MARCA_FALTA_HUMANO in pertinencia.tipo_glosa
 
+    def test_la_cantidad_de_facturas_no_sale_en_pesos(self):
+        """El acta 14 de FAMISANAR (27-11-2026) decía «CANTIDAD FACTURAS: $ 14», y la de
+        EMSSANAR del 03-12-2026, «$ 10»: la casilla del modelo trae formato de plata."""
+        libro, _ = self._acta()
+        ws = openpyxl.load_workbook(BytesIO(libro))["ACTA"]
+        rotulo = next(
+            c for fila in ws.iter_rows(max_row=12) for c in fila if c.value == "CANTIDAD FACTURAS"
+        )
+        casilla = next(
+            ws.cell(rotulo.row, col)
+            for col in range(rotulo.column + 1, rotulo.column + 6)
+            if ws.cell(rotulo.row, col).value not in (None, "")
+        )
+        assert casilla.value == 3
+        assert "$" not in casilla.number_format, casilla.number_format
+        # Las de plata siguen en pesos: solo cambia la cuenta de facturas.
+        assert "$" in ws.cell(rotulo.row, casilla.column + 2).number_format
+
     def test_el_encabezado_se_escribe_pese_a_las_celdas_combinadas(self):
         """El formato trae casi todo el encabezado combinado, y openpyxl solo
         deja escribir en la celda de arriba a la izquierda del grupo."""
