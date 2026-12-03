@@ -170,7 +170,7 @@ peor fue la **GL-1734** del ADRES: 62 conceptos en 5 bloques y solo 4.133 letras
   ```
 - **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO con la planilla
   del paquete (P-300).
-- **P-306, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan cortadas
+- **P-307, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan cortadas
   después del paso 2. Conviene decidirlo antes de volver a analizar esas, para no pagarlas
   dos veces.
 - **Lo que no cuadra, sin comprobar:** entre las 206, al menos 22 facturas aparecen dos
@@ -214,5 +214,6 @@ peor fue la **GL-1734** del ADRES: 62 conceptos en 5 bloques y solo 4.133 letras
   - Nuevo `tools/reanalizar_glosas.py`, que usa las piezas de
     `reanalizar_aseguradoras_extemporaneas.py`.
   - Pruebas: `tests/test_tools/test_reanalizar_glosas.py`, con 15.
-- `docs/DECISIONES_DEL_AUDITOR.md`: lo propuesto el 03-12 en MG-35 y la pregunta P-306.
+- `docs/DECISIONES_DEL_AUDITOR.md`: lo propuesto el 03-12 en MG-35 y la pregunta P-307.
+  Se anotó primero como P-306, que OpenCode tomó antes en el #1405.
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: la fila de novedades y el párrafo en la 3.10.

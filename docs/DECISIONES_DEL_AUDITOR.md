@@ -12434,7 +12434,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   de D.A.N.Y en 3D · decide Yesid)*
   → *Resuelta el 02-12-2026.* Yesid: «si» (PN-97). En Navidad, el motor muestra su
   muñeco en 3D; en los PC que no pueden con el 3D, el D.A.N.Y plano.
-- **P-306 · El tope de 30.000 letras del texto de la glosa importada.** El 03-12 el
+- **P-307 · El tope de 30.000 letras del texto de la glosa importada.** El 03-12 el
   `--aplicar` de `recomponer_texto_de_conceptos.py` rehízo 706 glosas, y 365 siguieron
   cortadas: 279 de COOSALUD, que se contestan en VCO, y 86 de las demás entidades. El
   campo que lee la IA admite hasta 50.000 letras. ¿Se sube el tope? Con más letras quedan
@@ -12445,6 +12445,9 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - *Antes de decidir:* volver a correr la lectura en el PC (`recomponer_texto_de_conceptos.py`,
     sin `--aplicar`) para ver cuántas siguen cortadas con el arreglo.
   *(03-12-2026 · `bitacora/2026-12-01_0944_los-conceptos-repetidos-…` · decide Yesid)*
+  - *03-12-2026:* se anotó primero como P-306, el mismo número de «Validar» y «Mi día»,
+    que OpenCode fusionó antes (#1405). Se renumeró a P-307 sin cambiarle el texto. Los
+    commits 535e753c y ff0ff140 todavía la nombran P-306.
 
 ### Mesa de conciliación
 
