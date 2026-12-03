@@ -948,6 +948,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
       sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
       grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
       Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
+  - **01-12-2026, SIMED (Dispensario).** Con la HUS0000568991, que vencía ese día,
+    Claude le dio el comando para subirla con el robot de respuestas y un Excel. Yesid:
+    «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
+    motor», y después: «ya mismo ya mismo», «póngase a trabajar desde principio a fin
+    en eso y no me de el pr hasta que todo absolutamente todo el trabajo este echo».
+    - → *Sin preguntar:* SIMED se radica desde «Marcar radicada» de la Bandeja, como
+      FOMAG: el robot escribe la respuesta, oprime el botón verde, toma el pantallazo
+      y deja la glosa radicada con el GI y su carpeta. Es DS-31.
+    *(01-12-2026 y 03-12-2026 · chat de esos días · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -2212,6 +2221,27 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* usarlas. *(julio a octubre de 2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:299-329`; chat L3257)*
+
+- **DS-31 · El SIMED se radica desde la Bandeja: el robot escribe la respuesta.**
+  Es G-59 (Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que
+  no sea en la bandeja del motor»). En «Marcar radicada» de una glosa del Dispensario
+  sale «🤖 Radicar en SIMED (Dispensario)», con su «🧪 Ensayo sin guardar»; también
+  corre desde «Radicar respuestas». El robot es `tools/radicar_glosas_simed.py`.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en cada objeción va el escrito del motor (lo mismo que «Copiar texto»), limpio
+      como lo pide el SIMED (solo letras y números), con aceptado 0, y el PDF
+      radicable como soporte;
+    - cada objeción del SIMED se empareja con su renglón del motor por el valor
+      objetado. Si el SIMED y el motor no tienen las mismas objeciones, si una ya
+      está contestada o si dos renglones del mismo valor tienen escritos distintos,
+      no se adivina: la radica una persona, con el motivo;
+    - lo que acepta plata no lo radica el robot: en el SIMED lo aceptado pide la nota
+      crédito, y esa la carga una persona (DS-23). Tampoco un escrito de más de 4.000
+      letras;
+    - primero el ensayo (llena la primera objeción, toma el pantallazo y cierra sin
+      «Confirmar»), después el piloto de 1 factura.
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 
 ### 4.4 GI y evidencias
 

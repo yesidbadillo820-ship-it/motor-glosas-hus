@@ -34,9 +34,10 @@ hecho.
 
 - **Dispensario:** en la Bandeja, ficha HUS0000568991, «Marcar radicada» con el
   pantallazo de arriba.
-- **Conectar SIMED a la Bandeja** (radicar y marcar desde el motor). Es lo que pidió
-  Yesid el 01-12; no se ha empezado. Va en la rama `claude/invoice-audit-bot-qa2koy`, con
-  el Caso P.
+- **Conectar SIMED a la Bandeja** (radicar y marcar desde el motor): hecho el 03-12 en la
+  rama `claude/invoice-audit-bot-qa2koy`, con el Caso P
+  (`bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`). Falta el
+  ensayo y el piloto en el PC, después de fusionar.
 - **POSITIVA y SEGUROS DEL ESTADO:** confirmar con Yesid si se radicaron y con qué. Grabar
   en el juego dorado los papeles que se hayan radicado (`tools/grabar_caso_real.py`).
 - **La lentitud de «⚡ Analizar todos»** (unas 12 horas para 15 facturas, a ese ritmo). Se
@@ -49,4 +50,4 @@ hecho.
 
 #### LO QUE SIGUE
 
-- Conectar SIMED a «Marcar radicada», de punta a punta, con su piloto.
+- El ensayo y el piloto de SIMED desde «Marcar radicada».
