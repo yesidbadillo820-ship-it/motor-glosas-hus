@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-D. Guía armada el 03-12-2026.
+Versión del robot: 03-12-2026-E. Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES
@@ -165,6 +165,12 @@ LO QUE HACE SOLO
 =====================================================================
 - Si el portal no deja filtrar un mes entero, o la tabla llega a 1.000
   lotes, parte el mes en dos y vuelve a filtrar.
+- Filtra cada mes hasta el día SIGUIENTE a su último día. Si el «Hasta»
+  del portal no incluye ese día, sin eso se perderían los lotes del
+  último día de cada mes. Al final dice si el portal lo incluye o no. Un
+  mes listado por una versión anterior se vuelve a filtrar solo.
+- Si el portal contesta un filtro con una página de error, ese mes no
+  queda como «0 lotes»: se vuelve a revisar en la próxima corrida.
 - Comprueba que cada PDF sea un PDF y que sea del lote de su carpeta. Si
   el portal entrega el de otro lote, lo deja aparte en _robot\revisar.
 - El atajo: después de dos lotes bajados con el botón, si la dirección de
