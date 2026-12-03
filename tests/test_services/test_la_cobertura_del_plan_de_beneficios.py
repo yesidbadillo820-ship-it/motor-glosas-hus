@@ -305,6 +305,46 @@ class TestElEscrito:
         assert r.get("issues") in (None, []), r.get("issues")
         assert r["ok"] == r["total_citas"] > 0
 
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            OMEPRAZOL,
+            JERINGA,
+            glosa_disp("FMQ0054-1", "VENDA ELASTICA 5 X 5 YARDAS"),
+        ],
+    )
+    def test_el_recuadro_cita_lo_mismo_que_el_escrito(self, texto):
+        """P-298 (03-12-2026): el recuadro «FUNDAMENTO NORMATIVO» citaba siempre las cinco
+        normas, también las de dispositivos en un caso de medicamentos y al revés."""
+        e = C.escrito(texto, "FAMISANAR EPS")
+        assert e
+        t, normas = e["argumento"], e["normas"].split("|")
+        assert normas[:2] == [C.NORMA_VIGENCIA, C.NORMA_ART_14]
+        recuadro = " ".join(normas)
+        for articulo in ("33", "50", "53", "40"):
+            en_el_escrito = f"ARTÍCULO {articulo}" in t
+            en_el_recuadro = f"art. {articulo}" in recuadro
+            assert en_el_escrito == en_el_recuadro, (articulo, normas)
+        assert (C.NORMA_ANEXO_1 in normas) == (e["medicamentos"] > 0)
+
+    def test_con_medicamentos_y_dispositivos_van_los_dos(self):
+        por_nombre = type("Hallazgo", (), {"por": "nombre"})()
+        normas = C.normas_del_escrito([{"hallazgo": por_nombre}], [{"administracion": True}])
+        assert normas == [
+            C.NORMA_VIGENCIA,
+            C.NORMA_ART_14,
+            C.NORMA_ART_33,
+            C.NORMA_ANEXO_1,
+            C.NORMA_ART_53_Y_40,
+        ]
+
+    def test_un_caso_de_solo_dispositivos_no_cita_los_medicamentos(self):
+        normas = C.escrito(JERINGA, "FAMISANAR EPS")["normas"].split("|")
+        assert normas == [C.NORMA_VIGENCIA, C.NORMA_ART_14, C.NORMA_ART_53_Y_40]
+        venda = glosa_disp("FMQ0054-1", "VENDA ELASTICA 5 X 5 YARDAS")
+        normas = C.escrito(venda, "FAMISANAR EPS")["normas"].split("|")
+        assert normas == [C.NORMA_VIGENCIA, C.NORMA_ART_14, C.NORMA_ART_53]
+
     def test_los_articulos_citados_estan_en_la_biblioteca(self):
         from app.services.normativa_completa import _TODAS_LAS_NORMAS
 

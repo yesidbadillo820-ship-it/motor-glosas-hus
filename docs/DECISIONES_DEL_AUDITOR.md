@@ -10120,6 +10120,21 @@ mensaje de Yesid del 01-12-2026.
   ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
   línea en «por_codigo», que manda sobre la de su familia.
 
+- **PU-35 · Lo que Claude puede resolver, lo resuelve: no lo deja esperando una respuesta.**
+  «tuviste toda la noche para trabajar y se quedo pensando una respuesta que la podia
+  perfectamente solucionar usted mismo» *(03-12-2026 · Yesid, al ver que P-296, P-297,
+  P-298 y P-299 quedaron esperando su respuesta)*.
+  - **Cómo se lee** (lo propuso Claude, con la frase de arriba):
+    - una pregunta que se puede contestar con el repositorio, la norma que el motor ya
+      tiene o los datos que Yesid ya pasó, la contesta Claude, la hace y la anota como
+      «resuelta por Claude (PU-35)», con la razón;
+    - solo va a Yesid lo que de verdad no se puede saber desde aquí: un dato que solo
+      está en el PC o en la cabeza de alguien, o una decisión que compromete plata o
+      responsabilidad del hospital y no tiene vuelta atrás. Aun así, primero se adelanta
+      todo lo que no depende de esa respuesta.
+  - **Cambia PU-14** («las preguntas nuevas a Yesid antes de decidirlas») para lo que
+    Claude puede resolver.
+
 ### 5.19 NUEVA EPS: certificados de radicación de FACTRAMED (desde el 03-12-2026)
 
 Yesid lo pidió el 03-12-2026, con los pantallazos del camino en el portal
@@ -13400,7 +13415,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
     (hace falta la observación completa, del PC), el singular del texto del correo
     cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
-    (#54).
+    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
@@ -14715,6 +14730,17 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* el informe sale con las tres etapas y el «sin fecha», sin estimar.
   *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. **Pendiente de pago:** lo objetado menos lo que el HUS aceptó. No cuentan las glosas
+     aceptadas, archivadas ni resueltas, ni las que ya se pagaron según la relación de
+     pagos. Lo levantado cuenta: la entidad dijo que paga, pero el motor no sabe si ya
+     pagó.
+  2. **La fecha de pago:** sale de la relación de pagos que consolida la Suite Cartera
+     (botón 📧): `tools\AGING_POR_PAGADOR.cmd --pagos "<Excel>"`. Una glosa se paga
+     después de que la entidad la levanta, así que solo se busca el pago de las
+     levantadas: el primer pago de su factura con fecha igual o posterior a la decisión de
+     la entidad (o, sin esa fecha, a la llegada). Sin pago en la relación dice «sin
+     fecha»: no se estima.
 - **P-297 · Datos cifrados (F7): al cifrar el nombre del paciente, cómo se sigue buscando
   por él.** No es para ahora (PU-09: F7 no se ejecuta hasta que acompañe Sistemas), pero
   se decide antes de abrir su rama. El cifrado del motor da un resultado distinto cada
@@ -14728,6 +14754,9 @@ Claude; nada está aprobado.
   eso quedan la factura y la entidad.
 
   *Mientras tanto:* nada se toca. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* la huella, como dice arriba. Queda escrita
+  en `docs/DATOS_CIFRADOS_F7.md` (sección 3) para el día en que acompañe Sistemas (PU-09).
+  Hoy no se toca nada.
 - **P-298 · El «Fundamento normativo» del escrito fijo de cobertura (CO) es el mismo para
   todos los casos.** El escrito fijo de CO0701/CO0601 (`app/services/cobertura_pbs.py`,
   `NORMAS`) cita siempre las mismas cinco normas de la Res. 2765 de 2025. Un caso que
@@ -14741,7 +14770,63 @@ Claude; nada está aprobado.
 
   *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
   decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* el recuadro cita lo mismo que el
+  argumento del escrito. Siempre van la vigencia (art. 113) y el art. 14; con
+  medicamentos, el art. 33 (y el 50 cuando el medicamento entra por su subgrupo ATC) y el
+  Anexo 1; con dispositivos, el art. 53 (y el parágrafo del art. 40 cuando son de
+  administrar medicamentos). No se inventó ninguna norma: son las que el escrito ya citaba
+  en su texto (`cobertura_pbs.normas_del_escrito`).
+- **P-299 · Dos entidades salen partidas en dos nombres en los informes.** Lo mostró el
+  aging corrido en el PC el 02-12. Los informes cuentan por el nombre guardado de la
+  entidad, el de la línea base (F0), y estos salen separados:
+  - «ADRES-ACCIDENTES DE TRANSITO» (85 glosas, $297.873.247) y «ADRES ACCIDENTES DE
+    TRANSITO» (9 glosas, $138.759.641). Solo cambia el guion: es la misma.
+  - «DISPENSARIO MEDICO» (638 glosas, $295.921.192) y «DIRECCION DE SANIDAD EJERCITO -
+    DISPENSARIO MEDICO BUCARAMANGA» (1.062 glosas, $543.508.659). Muy probablemente es la
+    misma: el motor ya trata «DISPENSARIO MEDICO» como un nombre cortado
+    (`app/services/resolver_entidad.py`). Sin comprobar.
 
+  *Lo propone Claude:* que los informes (el aging, la causa raíz y la línea base cuando se
+  vuelva a congelar) cuenten por el mismo nombre que muestra la Bandeja, sin fijarse en
+  guiones ni espacios. No se hizo solo porque cambia cómo se compara contra la línea base
+  congelada.
+
+  *Mientras tanto:* los informes siguen con los nombres guardados. *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35)* en el aging:
+  - dos nombres que solo cambian en guiones, puntos o espacios cuentan como la misma
+    entidad (ADRES);
+  - un nombre genérico o cortado («DISPENSARIO MEDICO», «SIN ENTIDAD») toma el que
+    muestra la Bandeja con el tercero de esa misma glosa (`resolver_entidad`). Sin tercero
+    se queda como está: no se adivina de quién es. El 02-12 otro chat anotó que el
+    «dispensario cartagena» es el Hospital Naval (AR-02), así que un «dispensario» no se
+    junta a ciegas;
+  - un nombre completo no se cambia por el de su contrato, así no se parte una entidad en
+    subsidiado y contributivo.
+
+  La causa raíz cuenta por causa, no por entidad, así que no cambia. La línea base
+  congelada (F0) sigue con sus nombres hasta que se vuelva a congelar.
+- **P-301 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
+  2025, tarea 54): dos casos que el documento no resuelve solo.** Los anexos ya son datos
+  del motor (`app/data/pbs_res2765_2025_anexo2.json` y `…anexo3.json`). La IA recibe lo
+  que el motor encontró en las glosas CO02 y CO08 (P-253). Dos cosas se tuvieron que
+  decidir:
+  1. **La nota de la anoscopia está mal copiada en la resolución.** Debajo de la categoría
+     49.2.1 (anoscopia, página 94), la nota dice «todos los procedimientos de la Categoría
+     (45.6.5.), salvo la subcategoría 49.2.1.02 Anoscopia de alta resolución». La 45.6.5 es
+     la categoría de la nota de arriba.
+  2. **El código propio del hospital.** En la factura, la monitoría fetal de FAMISANAR va
+     con el código del DGH, 897011S1, que no es un CUPS. La glosa la nombra «CÓDIGO
+     897011».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. La anoscopia de alta resolución (49.2.1.02) se toma como no financiada: el motor no
+     afirma su cobertura. Es lo que la nota excluye, y lo prudente. El aviso queda en el
+     archivo del anexo («para_revisar»).
+  2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
+     misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
+     no se deduce nada.
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146

@@ -1888,17 +1888,19 @@ _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA = (
 # de la Res. 2765 de 2025 lo que la entidad objeta como «sin cobertura» y no pudo
 # escribir solo el escrito, la IA recibe lo que encontró (`cobertura_pbs.dato_para_la_ia`).
 # Este argumento reemplaza al del plan, que le ordenaba afirmar la inclusión sin mirarla.
+# 03-12-2026 (tarea 54): también con los procedimientos y el laboratorio (anexos 2 y 3).
 _CO_ARGUMENTO_CENTRAL_CON_EL_DATO = (
     "ARGUMENTO CENTRAL: la cobertura de cada servicio objetado se discute con lo que el "
-    "motor encontró en el Anexo 1 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR ENCONTRÓ "
+    "motor encontró en los anexos 1, 2 y 3 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR "
+    "ENCONTRÓ "
     "EN EL PLAN DE BENEFICIOS», al final): afirma la inclusión solo donde ese bloque lo "
     "permite. Las exclusiones son taxativas (Art. 15 Ley 1751/2015)."
 )
 
 
 def con_lo_que_encontro_el_motor(system_prompt: str, dato: str) -> str:
-    """El system prompt de una glosa de cobertura con lo que el motor encontró en el
-    Anexo 1 (P-253): el argumento central que manda afirmar la inclusión se cambia por
+    """El system prompt de una glosa de cobertura con lo que el motor encontró en los
+    anexos 1, 2 y 3 (P-253, tarea 54): el argumento central que manda afirmar la inclusión se cambia por
     el que manda leer el dato, y el dato va al final. Sin dato, no cambia nada."""
     if not dato:
         return system_prompt
