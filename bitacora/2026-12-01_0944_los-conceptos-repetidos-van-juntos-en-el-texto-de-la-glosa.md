@@ -201,6 +201,20 @@ lectura sobre las 55:
   era más viejo que esas respuestas. Se mira en sus versiones: el re-análisis guarda el
   escrito nuevo como versión «REANALIZAR», y el de antes queda debajo, con su fecha.
 
+**Las versiones de las dos (03-12, tarde).** Otra consulta de solo lectura en el PC. Las
+horas van en hora de Colombia:
+- **GL-7193:** su escrito anterior es una versión «REANALIZAR» del 12-11 a las 3:36 p. m.,
+  nueve minutos después de su última respuesta por concepto (3:27 p. m.). Ya mandaba su
+  escrito propio, así que el robot con el #1409 también la habría vuelto a analizar. El
+  escrito anterior sigue en sus versiones.
+- **GL-1855:** no tiene versión anterior a la del robot (4:19 p. m.). Su escrito de antes
+  nunca quedó como versión, así que no se sabe si mostraba lo de los conceptos.
+  - Sus 17 respuestas por concepto siguen en los conceptos.
+  - El escrito nuevo cubre los 33 conceptos, con el texto ya entero.
+  - Si Yesid prefiere lo de los conceptos, basta contestar en «Analizar» los que faltan:
+    lo más reciente vuelve a mandar (PN-82).
+- **Conclusión:** no se perdió nada que haya que restaurar.
+
 #### PENDIENTE
 
 - **En el PC.** PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin
