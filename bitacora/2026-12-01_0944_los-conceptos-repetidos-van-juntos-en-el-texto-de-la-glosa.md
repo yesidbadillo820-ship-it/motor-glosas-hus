@@ -155,42 +155,58 @@ sobre la rama ya unida con el #1404 y el #1405). Dos tropiezos en el camino:
 
 Los chequeos de GitHub no corrieron, por la facturación de la cuenta.
 
+**La lectura del robot en el PC (03-12, 16:06).** Yesid lo corrió solo para leer, con la
+lista de las 206, y mandó su Excel (`REANALIZAR_GLOSAS_03122026_1606.xlsx`):
+
+| Qué hace el robot | Glosas | Valor objetado |
+|---|---|---|
+| Las vuelve a analizar (pendientes) | 55 | $803.375.427 |
+| No las toca: sin escrito todavía | 117 | $1.682.566.933 |
+| No las toca: con decisión de la entidad | 32 | $742.335.114 |
+| No las toca: ya radicadas | 2 | $1.618.909 |
+
+- **Las 22 facturas que salían dos veces.** En todas, una de las dos glosas ya tiene la
+  decisión de la entidad: 14 con la otra sin escrito y 8 con la otra pendiente. Ninguna
+  tiene las dos pendientes, así que no se paga doble.
+- **Las cortadas.** De las 55, 26 seguían cortadas en el primer `--aplicar`, entre ellas
+  la GL-1734. Por eso el `--aplicar` del texto va antes del robot.
+- **El piloto.** La GL-7071 de MUNDIAL está pendiente y sirve de piloto.
+- **Lo que falta.** No llegó la salida de `recomponer_texto_de_conceptos.py` sin
+  `--aplicar`.
+
 #### PENDIENTE
 
-- **En el PC, ya con el #1407 fusionado.** PowerShell, desde
-  `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin bots corriendo:
-  1. `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`;
-  2. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, que solo lee, para
-     ver cuántas siguen cortadas con el arreglo. Si está bien, otra vez con `--aplicar`:
-     no llama a la IA;
-  3. el robot con la lista de las 206 que no son de COOSALUD, primero solo para leer:
-     `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas $glosas --desde "03-12-2026 14:30"`.
-     La hora es la del primer `--aplicar` (14:20 a 14:30). Pegar la salida antes del piloto;
-  4. el piloto, con `--piloto --glosa 7071` (MUNDIAL, una de las tres que destaparon el
-     caso), y mirarla en el motor;
-  5. `--aplicar`. **Cuesta:** una llamada a la IA por cada pendiente. Con «IA de pago», la
-     guía cuenta entre US$ 0,30 y US$ 1 por glosa: hasta US$ 62 a 206 si fueran las 206.
-     Se cobran solo las que el robot deje pendientes.
+- **En el PC.** PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin
+  administrador y sin bots corriendo:
+  1. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py --aplicar`.
+     - Rehace, con el arreglo del #1407, el texto de las que siguen cortadas, y no llama
+       a la IA.
+     - El texto sale siempre de los conceptos guardados, así que se puede volver a armar
+       cuando haga falta.
+     - Pegar el final de la salida y la línea de la GL-1734.
+  2. El piloto:
+     `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas 7071 --desde "03-12-2026 14:30" --piloto`.
+     Luego, mirar la GL-7071 en el motor.
+  3. Si se ve bien, las 55 con `--aplicar`, con la lista de abajo.
+     - **Cuesta** una llamada a la IA por glosa: con «IA de pago», entre US$ 0,30 y
+       US$ 1 cada una, es decir, de US$ 16,50 a 55 las 55.
+     - Tarda unos 66 minutos.
 
-  La lista de las 206 (la salida del 03-12, sin las de COOSALUD), para `$glosas = "…"`:
+  Las 55 pendientes de la lectura del 03-12 a las 16:06:
 
   ```
-  1724,1729,1734,1744,1750,1755,1758,1760,1767,1778,1793,1795,1797,1802,1803,1804,1809,1811,1855,1857,1860,1868,1874,1882,1885,1887,1892,1895,1896,1897,1900,1903,2034,5120,5121,5135,5157,5159,5546,5547,5548,5550,5554,5570,5572,5573,5574,5576,5577,5578,5584,5585,5670,5673,5675,5676,5814,5837,5839,5850,5879,5881,5886,5887,5888,5912,5913,5917,5919,5923,5925,5926,5950,6215,6219,6285,6287,6294,6297,6298,6308,6317,6327,6329,6333,6339,6344,6348,6853,6860,6861,6924,6930,6946,6947,6949,6997,7004,7005,7045,7046,7063,7071,7167,7171,7172,7173,7174,7175,7178,7179,7180,7181,7185,7186,7187,7188,7193,7196,7204,7207,7209,7210,7211,7215,7216,7263,7396,7400,7401,7404,7407,7408,7553,7608,7611,7612,7615,7618,7632,7634,7635,7637,7641,7642,7710,8039,8040,8043,8044,8045,8046,8047,8051,8052,8053,8056,8076,8080,8083,8095,9012,9014,9019,9020,9034,9308,9447,9448,9450,9456,9460,9461,9462,9463,9465,9466,9471,9893,9905,9911,9921,9922,9923,9984,10018,10025,10026,10027,10046,10060,10062,10074,10085,10086,10093,10113,10115,10121,10124,10130,10131,10132,10133,10141,10144
+  1724,1729,1734,1744,1750,1755,1758,1760,1767,1778,1793,1795,1797,1802,1803,1804,1809,1855,5120,5121,5548,5550,5570,5572,5573,5574,5576,5577,5578,5814,5850,5919,5925,5950,6215,6287,6297,6298,6327,6339,6348,6861,7063,7071,7193,7553,7641,8044,8045,8046,8047,8052,8053,9308,9905
   ```
-- **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO con la planilla
-  del paquete (P-300).
-- **P-307, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan cortadas
-  después del paso 2. Conviene decidirlo antes de volver a analizar esas, para no pagarlas
-  dos veces.
-- **Lo que no cuadra, sin comprobar:** entre las 206, al menos 22 facturas aparecen dos
-  veces, con dos glosas cada una (contadas a mano en la lista; por ejemplo la
-  HUS0000544255 de MUTUAL SER, en la GL-5546 y la GL-5913). Pueden ser la glosa inicial y
-  la ratificada. Si alguna está repetida por error, volver a analizar las dos sería pagar
-  doble.
+- **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO (P-300).
+- **Las 117 sin escrito no necesitan nada aparte:** cuando se analicen, ya salen con el
+  texto nuevo.
+- **P-307, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan
+  cortadas después del paso 1. Si se sube después del paso 3, esas habría que volver a
+  analizarlas y se pagarían dos veces.
 
 #### LO QUE SIGUE
 
-- Los pasos 1 a 5 de arriba, en ese orden, con la salida de cada uno pegada en el chat.
+- Los pasos 1 a 3 de arriba, en ese orden, con la salida de cada uno pegada en el chat.
 
 #### CHANGELOG
 
