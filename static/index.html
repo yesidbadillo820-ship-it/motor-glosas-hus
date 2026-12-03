@@ -10589,7 +10589,13 @@ function _renderDrawerNotif(data){
     return s;
   }
 
-  html += seccion('⏰ Críticas (<48h)', it.criticas_48h || {conteo: 0},
+  // 03-12-2026: el umbral es el del área (3 días hábiles, PN-24) y lo manda el motor.
+  // Decía «(<48h)» fijo, y contaba con el número guardado.
+  var umbralCriticas = Number((it.criticas_48h || {}).umbral_dias);
+  var rotuloCriticas = umbralCriticas > 0
+    ? '⏰ Críticas (vencen en ' + umbralCriticas + ' días hábiles o menos)'
+    : '⏰ Críticas (por vencer)';
+  html += seccion(rotuloCriticas, it.criticas_48h || {conteo: 0},
     function(){ return ''; });
   html += seccion('🚨 Vencidas', it.vencidas || {conteo: 0},
     function(){ return ''; });
@@ -17222,7 +17228,9 @@ async function cargarAsistenteFicha(glosaId){
     // Color de urgencia
     var ucol = {
       VENCIDA:'#b91c1c', HOY:'#dc2626', CRITICA:'#ea580c',
-      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b'
+      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b',
+      // 03-12-2026: radicada en la entidad, levantada, aceptada… El plazo ya no corre.
+      CERRADA:'#64748b'
     };
     var u = d.urgencia || {};
     var uc = ucol[u.nivel] || '#64748b';

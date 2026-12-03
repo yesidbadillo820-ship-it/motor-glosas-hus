@@ -10,6 +10,7 @@ from app.api.deps import (
     get_usuario_actual,
 )
 from app.models.db import ROL_COORDINADOR, ROL_SUPER_ADMIN, UsuarioRecord
+from app.services.vencimiento_dinamico import dias_para_mostrar
 
 router = APIRouter(prefix="/alertas", tags=["alertas"])
 
@@ -38,7 +39,8 @@ def obtener_alertas_proximas(
                 "paciente": a.paciente,
                 "codigo_glosa": a.codigo_glosa,
                 "valor_objetado": a.valor_objetado,
-                "dias_restantes": a.dias_restantes,
+                # 03-12-2026: los días de hoy, los mismos con que se escogió la glosa.
+                "dias_restantes": dias_para_mostrar(a),
                 "estado": a.estado,
                 "workflow_state": a.workflow_state,
                 "creado_en": a.creado_en.isoformat() if a.creado_en else None,

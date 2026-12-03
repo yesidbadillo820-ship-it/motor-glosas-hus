@@ -51,6 +51,7 @@ from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services import respuesta_del_concepto as _rdc
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
+from app.services.vencimiento_dinamico import dias_para_mostrar
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -427,7 +428,7 @@ def historial(
                 "etapa": g.etapa,
                 "estado": g.estado,
                 "dictamen": g.dictamen,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
             }
         )
@@ -498,7 +499,7 @@ def historial_paginado(
                 "observacion": obs_texto,
                 "etapa": g.etapa,
                 "estado": g.estado,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "fecha_recepcion": g.fecha_recepcion.isoformat() if g.fecha_recepcion else None,
                 "fecha_entrega": g.fecha_entrega.isoformat() if g.fecha_entrega else None,
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
@@ -806,7 +807,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
                 g.estado or "",
                 g.workflow_state or "",
                 g.prioridad or "",
-                g.dias_restantes if g.dias_restantes is not None else "",
+                _dias if (_dias := dias_para_mostrar(g)) is not None else "",
                 g.fecha_recepcion.strftime("%Y-%m-%d") if g.fecha_recepcion else "",
                 g.fecha_entrega.strftime("%Y-%m-%d") if g.fecha_entrega else "",
             ]
@@ -2102,7 +2103,8 @@ def alertas(
             "paciente": a.paciente,
             "codigo_glosa": a.codigo_glosa,
             "valor_objetado": a.valor_objetado,
-            "dias_restantes": a.dias_restantes,
+            # 03-12-2026: los días de hoy, los mismos con que se escogió la glosa.
+            "dias_restantes": dias_para_mostrar(a),
             "estado": a.estado,
         }
         for a in alertas
@@ -3979,7 +3981,8 @@ def obtener_glosa(
         # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
         "escrito_guardado": escrito if fuente_del_escrito else None,
         "escrito_fuente": fuente_del_escrito,
-        "dias_restantes": glosa.dias_restantes,
+        # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+        "dias_restantes": dias_para_mostrar(glosa),
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,
         "consecutivo_dgh": glosa.consecutivo_dgh,
@@ -11332,13 +11335,20 @@ def playbook_glosa(
         tono = "neutral"
         tono_motivo = "Sin patrón claro — defensa técnico-jurídica estándar."
 
-    # Próximo paso
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
+    # Próximo paso. 03-12-2026: con los días de hoy, como en la Bandeja. A la glosa que
+    # ya no compite contra el reloj (radicada en la entidad, anulada…) no se le dice
+    # «vencida» ni «crítica» por su número guardado.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
     estado_actual = (glosa.estado or "").upper()
     if estado_actual in ("LEVANTADA", "ACEPTADA", "RATIFICADA", "ARCHIVADA", "CONCILIADA"):
         proximo = "Glosa cerrada — solo lectura"
     elif estado_actual == "RESPONDIDA":
         proximo = "Esperando decisión de EPS — monitorear fecha_decision_eps"
+    elif not corre_el_plazo:
+        proximo = "El plazo del hospital ya no corre para esta glosa."
     elif dr is not None and dr < 0:
         proximo = "URGENTE: glosa vencida. Ejecutar respuesta definitiva HOY o se archiva."
     elif dr is not None and dr <= 3:
@@ -11558,7 +11568,8 @@ def asistente_ficha(
         en el par (eps, codigo_glosa)
       - alerta_dictamen: si está corto/vacío
       - factura_contexto: glosas hermanas en la factura
-      - urgencia: nivel según dias_restantes
+      - urgencia: nivel según los días que quedan HOY (los de la Bandeja);
+        CERRADA si el plazo del hospital ya no corre
       - acciones_sugeridas: lista priorizada
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
@@ -11680,8 +11691,17 @@ def asistente_ficha(
         }
 
     # ─── Urgencia ─────
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
-    if dr is None:
+    # 03-12-2026: los días de HOY, los mismos de la Bandeja. Aquí se leía el número
+    # guardado: con la HUS0000573099 de POSITIVA decía «Vence en 10 días» mientras la
+    # Bandeja decía «2 DÍAS». Lo que guarda «Analizar» es lo que le quedaba a la
+    # entidad de sus 20 días cuando glosó, no el plazo del hospital.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
+    if not corre_el_plazo:
+        urgencia = {"nivel": "CERRADA", "mensaje": "El plazo del hospital ya no corre"}
+    elif dr is None:
         urgencia = {"nivel": "DESCONOCIDA", "mensaje": "Sin SLA registrada"}
     elif dr < 0:
         urgencia = {
@@ -11714,6 +11734,22 @@ def asistente_ficha(
                 "prioridad": 1,
                 "tipo": "INFO",
                 "mensaje": "Esta glosa ya está cerrada — solo lectura",
+            }
+        )
+    elif not corre_el_plazo:
+        radicada = "RADICADA_EN_EPS" in {
+            (glosa.estado or "").strip().upper(),
+            (glosa.workflow_state or "").strip().upper(),
+        }
+        acciones.append(
+            {
+                "prioridad": 1,
+                "tipo": "INFO",
+                "mensaje": (
+                    "La respuesta ya está radicada en la entidad: se espera su decisión"
+                    if radicada
+                    else "El plazo del hospital ya no corre para esta glosa"
+                ),
             }
         )
     else:
@@ -12415,7 +12451,7 @@ def construir_expediente(glosa_id: int, db: Session, con_soportes: bool = True) 
             "estado": glosa.estado,
             "valor_objetado": float(glosa.valor_objetado or 0),
             "valor_aceptado": float(glosa.valor_aceptado or 0),
-            "dias_restantes": glosa.dias_restantes,
+            "dias_restantes": dias_para_mostrar(glosa),
             "auditor": glosa.auditor_email,
             # Como en la bandeja: el nombre del gestor antes que el correo.
             "responsable": glosa.gestor_nombre or glosa.responsable,

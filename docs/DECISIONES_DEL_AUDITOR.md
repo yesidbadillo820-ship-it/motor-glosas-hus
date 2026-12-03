@@ -13529,6 +13529,37 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
+- **P-305 · Los días que se le dicen a una persona se cuentan hoy (03-12-2026).** Estaba
+  anotado dos veces como pendiente (01-12 y 03-12): la misma factura de POSITIVA
+  (HUS0000573099) decía «2 DÍAS» en la Bandeja y «Vence en 10 días» en el asistente de
+  «Analizar». El 03-12 Yesid dijo «ya desplegué y abre, sigue con lo pendiente».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35), aplicando PN-22, PN-23 y PN-24:*
+  1. **La causa:** el asistente de «Analizar», el panel de alertas, la cifra «pendientes»,
+     la campana y el correo de alertas leían el número guardado, que se escribe al
+     analizar o al importar y no se vuelve a contar. Lo que guarda «Analizar» ahí es lo
+     que le quedaba a la entidad de sus 20 días, no el plazo del hospital.
+  2. **Una sola cuenta** para lo que lee una persona (`vencimiento_dinamico.dias_para_mostrar`)
+     y una sola condición para escoger glosas por sus días (`bandeja_glosas.con_plazo_hasta`,
+     la de «Vencidas» de la Bandeja).
+  3. **El aviso de lo que está contra el reloj** escoge con los días de hoy. Antes, una
+     glosa guardada con «10» no entraba nunca, aunque ya estuviera vencida.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - a la glosa que ya no corre (radicada en la entidad, levantada, aceptada,
+      conciliada, anulada…) el asistente le dice «CERRADA · El plazo del hospital ya no
+      corre», y en las listas queda con el número que tenía;
+    - en la campana, las críticas son de 0 a 3 días hábiles (el umbral de PN-24) y el
+      rótulo dice ese umbral; decía «(<48h)» fijo;
+    - el aviso ya no trae las copias ocultas por repetidas, como Vencimientos.
+  - **Falta que decida:** en la campana, «mías» sigue siendo lo de antes (el correo del
+    gestor y el estado PENDIENTE). La Bandeja usa «Las mías» de P-237. ¿La campana debe
+    usar la misma? *Mientras tanto:* como estaba.
+  - Quedan 152 sitios en 15 archivos que nombran el número guardado (tableros y
+    estadísticas de la página de siempre). Un candado los cuenta; se revisan con el mapa
+    de uso de las rutas (F8).
+
+  *(03-12-2026 · `bitacora/2026-12-03_1223_el-plazo-se-cuenta-hoy-en-analizar-alertas-y-campana.md`
+  · `tests/test_api/test_el_plazo_vivo.py`)*
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
