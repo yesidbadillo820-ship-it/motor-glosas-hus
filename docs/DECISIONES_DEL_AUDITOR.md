@@ -11266,8 +11266,13 @@ aquí y pasa a su frente.
 - **P-304 · NUEVA EPS: los lotes cuyo certificado no trae facturas radicadas.** En la
   muestra del 03-12-2026 eran 190: 170 con el certificado vacío (dice «Cantidad de
   facturas», pero no trae fecha, total ni facturas) y 20 con todas sus facturas en
-  «FACTURAS NO RADICADAS». El certificado no dice qué pasó con ellos. Falta que Yesid
-  diga:
+  «FACTURAS NO RADICADAS». El certificado no dice qué pasó con ellos. Con los 7.671 lotes
+  de las tres cuentas (Excel que subió Yesid el 03-12-2026, hecho a las 12:33) son 229:
+  204 vacíos, que dicen tener 2.342 facturas, y 25 con todas en «FACTURAS NO RADICADAS»
+  (295 facturas). Aparte, de las 340 facturas distintas que salen como no radicadas, 43 no
+  aparecen radicadas en ningún certificado ($ 24.123.605,00). Las cuentas están en
+  `bitacora/2026-12-03_1333_nueva-eps-el-consolidado-nuevo-con-todos-los-certificados.md`.
+  Falta que Yesid diga:
   - si hay que averiguar qué facturas tenían los lotes vacíos. El «Resumen» de cada lote
     en el portal tiene una pestaña «Facturas», que el robot todavía no lee;
   - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas.
