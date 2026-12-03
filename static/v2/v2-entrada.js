@@ -1365,7 +1365,10 @@
       (g.excel ? ' ' + bajarGi(g.excel, 'Excel de entrada') : '') + '</div></form>';
     var cuerpo = '';
     if (res) {
-      cuerpo += '<p>La carpeta quedó en el PC: <b>' + esc(res.carpeta_pc || '') + '</b>' + (res.pdf ? ', con <b>' + esc(res.pdf) + '</b>' : ', sin PDF') +
+      // PRI-02: el gestor no ve rutas; se nombra la carpeta y dónde quedó.
+      var partes = String(res.carpeta_pc || '').split(/[\\/]+/).filter(Boolean);
+      cuerpo += '<p>La carpeta <b>' + esc(partes[partes.length - 1] || g.gi || '') + '</b> quedó en el PC' +
+        (partes.length > 1 ? ', dentro de «' + esc(partes[partes.length - 2]) + '»' : '') + (res.pdf ? ', con <b>' + esc(res.pdf) + '</b>' : ', sin PDF') +
         '. Con pantallazo de cierre: <b>' + V2.num(res.con || 0) + '</b> · sin él: <b>' + V2.num(res.sin || 0) + '</b>' +
         (res.revisar ? ' · para revisar en el control: <b>' + V2.num(res.revisar) + '</b>' : '') + '.</p>';
       if (res.sin) {
@@ -1449,8 +1452,8 @@
       '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
       filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + '</section>' +
       (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
-      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> lo suelto (el régimen, buscar el GI de una factura y el índice de ' +
-      'soportes) como fichas de Robots.</p>'
+      '<p class="v2-tenue fx-nota"><b>Fuera del paquete (CO-32):</b> las facturas por régimen, buscar en qué GI quedó una factura y el ' +
+      'índice de soportes del robot de VCO están en el <a href="#/automatizacion">Centro de robots</a>, con sus casillas.</p>'
     );
   }
 

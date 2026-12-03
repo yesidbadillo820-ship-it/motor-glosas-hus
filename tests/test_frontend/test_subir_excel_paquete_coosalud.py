@@ -688,10 +688,12 @@ def test_el_gi_con_la_carpeta_hecha_dice_lo_que_quedo_sin_pantallazo():
     r = _gi(**hecho, trabajo={"id": 12, "estado": "TERMINADO"})
     html = r["html"]
     assert "CONSECUTIVO DGH: 3 de 3" in html
+    # PRI-02: el gestor no ve rutas: el nombre de la carpeta y dónde quedó.
     assert (
-        "La carpeta quedó en el PC: <b>D:\\USUARIO CARTERA\\Documents\\GI-33-5701-2026</b>, con <b>GI-33-5701-2026.pdf</b>"
-        in html
+        "La carpeta <b>GI-33-5701-2026</b> quedó en el PC, dentro de «Documents», con "
+        "<b>GI-33-5701-2026.pdf</b>" in html
     )
+    assert "USUARIO CARTERA" not in html
     assert "Con pantallazo de cierre: <b>2</b> · sin él: <b>1</b>" in html
     # La que no tiene pantallazo se nombra, y se dice que el robot no inventa la fecha.
     assert "1 factura(s) sin pantallazo de cierre de VCO." in html and "HUS0000560003" in html
@@ -708,3 +710,5 @@ def test_el_gi_con_la_carpeta_hecha_dice_lo_que_quedo_sin_pantallazo():
         "process.stdout.write(JSON.stringify({html: paqueteHtml(D)}));"
     )["html"]
     assert 'id="eu-paq-gi-t"' in cuerpo and "el GI y la carpeta." not in cuerpo
+    # Lo suelto (Parte 6) está en el Centro de robots, con sus fichas.
+    assert '<a href="#/automatizacion">Centro de robots</a>' in cuerpo

@@ -124,13 +124,25 @@ seis partes van en un solo PR, cuando estén todas y la batería dé VERDE.
     carpeta, cuántas facturas tienen pantallazo y cuáles no. A las que no lo tienen no
     se les inventa la fecha.
   - La copia a Z: (P-12) sigue a mano: el robot no escribe en Z:.
+  - La página nombra la carpeta y dónde quedó, sin la ruta completa (PRI-02).
+- **Parte 6, lo suelto.** Lo que se corría en la consola ahora tiene su ficha en el
+  Centro de robots, con sus casillas:
+  - «Facturas de COOSALUD por régimen» (`clasificar_regimen_coosalud.py`);
+  - «¿Se subió, y en qué GI?» (`buscar_gi_facturas.py`), que solo busca y muestra;
+  - «Índice de soportes COOSALUD: agregar meses» y «… revisar antes del portal»
+    (`indice_soportes_coosalud.py`). Desde la ficha, el índice siempre conserva lo que
+    ya tenía; rehacerlo desde cero sigue siendo cosa de la consola.
+  - El MASIVO de facturas sueltas ya tenía su ficha («Trámites masivos en DGH»).
+  - Lo que encuentran los que solo muestran sale en «Ver registros».
 - Todo usa el código de los robots de `tools/`, llamado desde el motor: no hay reglas
   copiadas ni nuevas, y no se gasta IA.
 
 **Cómo se probó.** Con un paquete armado a propósito, de 4 facturas en 2 zips: los
 servicios del motor, sus rutas y la página, esta última también en un navegador de
 verdad (se sube el ZIP, se arma con la hoja, se manda el piloto, se sube la base y se baja
-el OBJECIONES, se arma el MASIVO y se pide el GI). El robot de la base y el del GI se
+el OBJECIONES, se arma el MASIVO y se pide el GI). Las cuatro fichas de lo suelto se probaron con una
+factura cada una, corriendo el robot de verdad como lo corre el agente del PC. El robot
+de la base y el del GI se
 probaron con un motor de mentiras que les da lo suyo y recibe lo que suben. Además, el
 robot del GI de verdad leyó el Excel que arma el motor y el control volvió al motor. Siguen pasando las 367 pruebas del consolidado de COOSALUD.
 **Falta el caso real** (mandamiento 12): un ZIP de VCO de verdad, con su hoja de Cartera
@@ -138,8 +150,6 @@ y su base de DGH, en el PC.
 
 #### PENDIENTE
 
-- **Parte 6, en este mismo PR (G-68):** las fichas de Robots de lo suelto (el régimen,
-  buscar el GI de una factura y el índice de soportes).
 - **La copia de la carpeta del GI a Z: (P-12):** sigue a mano. La ruta del mes no está
   confirmada como regla.
 - **P-300, escribir en la bandeja:** que las glosas de COOSALUD de la bandeja queden
@@ -157,7 +167,8 @@ y su base de DGH, en el PC.
 
 #### LO QUE SIGUE
 
-- La Parte 6: lo suelto como fichas de Robots.
+- La copia del paquete a la carpeta del PC (CO-02) y el cierre: la documentación, la
+  batería en VERDE y el PR.
 
 #### CHANGELOG
 
@@ -178,7 +189,9 @@ y su base de DGH, en el PC.
   `/agente/procesos/{id}/excel-gi` y `/agente/procesos/{id}/gi`.
 - `app/services/lotes_service.py`: `crear_lote(..., factura_piloto=)`.
 - `app/services/procesos_entrada.py`: `crear(..., tipo_archivo=)`.
-- `app/services/bots_hus.py`: las fichas «coosalud-base-dgh» y «coosalud-gi».
+- `app/services/bots_hus.py`: las fichas «coosalud-base-dgh» y «coosalud-gi», y las de lo
+  suelto: «coosalud-regimen», «buscar-gi», «coosalud-indice-armar» y
+  «coosalud-indice-revisar».
 - `app/services/objeciones_dgh_service.py`: la ficha «VCO (acta del portal)» dice que el
   paquete se sube en «Subir Excel».
 - `tools/consolidar_coosalud.py`: `consolidar_lote`, `escribir_consolidados`,
@@ -196,5 +209,7 @@ y su base de DGH, en el PC.
   `tests/test_api/test_subir_excel_paquete_coosalud_api.py`,
   `tests/test_frontend/test_subir_excel_paquete_coosalud.py`, y las del robot de la base,
   del robot del GI, del catálogo de robots y del lector de pesos.
+- `tests/test_api/test_bots_coosalud_sueltos.py` (nuevo): una factura de cada ficha de lo
+  suelto, con el robot de verdad.
 - `tests/test_frontend/test_subir_excel_quitar_un_proceso.py`: lleva a node la marca del
   paquete (`esPaquete`), que la tabla de procesos usa desde la Parte 1.

@@ -1117,6 +1117,215 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="Archivos",
     ),
+    # 03-12-2026 (CO-32, Parte 6): lo suelto de COOSALUD, que se corría en la consola, ahora
+    # con sus casillas y sin consola. El MASIVO de facturas sueltas ya tenía la suya
+    # («dgh-tramites»). Los que solo muestran (buscar el GI, revisar el índice) dejan lo que
+    # encontraron en «Ver registros».
+    _b(
+        id="coosalud-regimen",
+        nombre="Facturas de COOSALUD por régimen",
+        sistema="COOSALUD",
+        que_hace=(
+            "Separa facturas de COOSALUD en Subsidiado y Contributivo (por el RIPS), copia la "
+            "carpeta de cada una desde el share de facturación electrónica con sus soportes de "
+            "radicación, y deja el Excel de auditoría con las fechas del RIPS contra las de la "
+            "factura."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/clasificar_regimen_coosalud.py",
+        comando_pc="py tools/clasificar_regimen_coosalud.py",
+        riesgo=(
+            "Solo copia: no mueve ni borra nada, y escribe solo en la carpeta de destino. "
+            "Córralo primero con una factura (G-31)."
+        ),
+        campos=(
+            _c(
+                "solo",
+                "Solo estas facturas (separadas por coma)",
+                bandera="--solo",
+                ayuda="Para el piloto: una sola, como HUS472660.",
+            ),
+            _c("lista", "…o una lista TXT (una factura por renglón)", "archivo", "--lista"),
+            _c("excel", "…o el Excel con la columna FACTURA", "archivo", "--excel"),
+            _c(
+                "destino",
+                "Carpeta donde quedan Subsidiado y Contributivo",
+                "carpeta",
+                "--destino",
+                sugerido=r"D:\USUARIO CARTERA\Documents\COOSALUD\CLASIFICADO_REGIMEN",
+            ),
+            _c(
+                "lote",
+                "Nombre del lote, para dejarlas con el formato del cargue de COOSALUD",
+                bandera="--lote",
+                ayuda="RIPS e IMG por régimen y lote. Vacío: cada factura en su carpeta.",
+            ),
+            _c(
+                "piloto",
+                "Cuántas procesar (las primeras)",
+                "numero",
+                "--piloto",
+                ayuda="Vacío: todas.",
+            ),
+            _c(
+                "meses",
+                "Solo estos meses del share (AAAAMM, separados por coma)",
+                bandera="--meses",
+            ),
+            _c(
+                "sin_copiar",
+                "Solo el Excel de auditoría: no copiar carpetas",
+                "casilla",
+                "--sin-copiar",
+            ),
+            _c(
+                "sin_soportes",
+                "Sin buscar los soportes de radicación (más rápido)",
+                "casilla",
+                "--sin-soportes",
+            ),
+            _c(
+                "share",
+                "Share de facturación electrónica",
+                "carpeta",
+                "--share",
+                ayuda=r"Vacío: el de siempre, \\172.16.32.83\factura_electronica_net22.",
+            ),
+        ),
+        al_menos_uno=(("solo", "lista", "excel"),),
+        excluyentes=(("solo", "lista", "excel"),),
+        grupo="Radicación",
+        limite_minutos=180,
+    ),
+    _b(
+        id="buscar-gi",
+        nombre="¿Se subió, y en qué GI?",
+        sistema="CARTERA",
+        que_hace=(
+            "Para las facturas con el GI en #N/D: busca en Documentos y en las carpetas de los "
+            "robots los pantallazos de cierre (VCO) o de respuesta (SIMED), los reportes del "
+            "robot y las carpetas de GI que la nombran, y dice si se subió y en qué GI."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/buscar_gi_facturas.py",
+        comando_pc="py tools/buscar_gi_facturas.py",
+        riesgo="Solo busca y muestra: no escribe nada. Lo que encontró sale en «Ver registros».",
+        campos=(
+            _c(
+                "facturas",
+                "Facturas (una por renglón)",
+                varios="juntos",
+                ayuda="HUS0000549713, HUS549713 o 549713.",
+            ),
+            _c(
+                "excel",
+                "…o el consolidado (toma las filas con el GI en #N/D)",
+                "archivo",
+                "--excel",
+            ),
+            _c(
+                "responsable",
+                "Responsable de las filas, en el consolidado",
+                bandera="--responsable",
+                ayuda="Vacío: el de siempre (YESID).",
+            ),
+            _c(
+                "raiz",
+                "Dónde buscar",
+                "carpeta",
+                "--raiz",
+                ayuda=r"Vacío: D:\USUARIO CARTERA\Documents.",
+            ),
+            _c(
+                "buscar_tambien",
+                "Otras carpetas donde buscar",
+                "carpeta",
+                "--buscar-tambien",
+                varios="repetir",
+                ayuda="Una por renglón.",
+            ),
+        ),
+        al_menos_uno=(("facturas", "excel"),),
+        grupo="Archivos",
+    ),
+    _b(
+        id="coosalud-indice-armar",
+        nombre="Índice de soportes COOSALUD: agregar meses",
+        sistema="COOSALUD",
+        que_hace=(
+            "Recorre las carpetas de soportes de Y: (uno o varios meses) y agrega al índice las "
+            "facturas nuevas, para que el robot de VCO halle el PDF que adjunta."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/indice_soportes_coosalud.py",
+        comando_pc="py tools/indice_soportes_coosalud.py armar --actualizar",
+        riesgo=(
+            "Conserva lo que ya está en el índice y solo agrega. Si no encuentra ninguna "
+            "carpeta de factura no escribe nada: un Y: desconectado no borra el índice. "
+            "Rehacerlo desde cero se hace en la consola."
+        ),
+        campos=(
+            _c(
+                "raiz",
+                "Carpeta(s) de soportes del mes",
+                "carpeta",
+                "--raiz",
+                obligatorio=True,
+                varios="repetir",
+                ayuda=(
+                    r"Una por renglón, como Y:\8. AGOSTO 2026 - SOPORTES RADICACION. Son los "
+                    "meses de radicación de las facturas, no los de la glosa."
+                ),
+            ),
+            _c(
+                "salida",
+                "El índice",
+                "archivo",
+                "--salida",
+                obligatorio=True,
+                sugerido=r"D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt",
+            ),
+        ),
+        limite_minutos=120,
+    ),
+    _b(
+        id="coosalud-indice-revisar",
+        nombre="Índice de soportes COOSALUD: revisar antes del portal",
+        sistema="COOSALUD",
+        que_hace=(
+            "Para una lista de facturas dice cuáles están en el índice, si su carpeta se "
+            "alcanza, qué PDF va a adjuntar el robot de VCO y cuánto pesa, y cuáles pasan del "
+            "límite del portal."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/indice_soportes_coosalud.py",
+        comando_pc="py tools/indice_soportes_coosalud.py revisar",
+        riesgo=(
+            "Solo mira: no toca nada. Si a alguna le falta el soporte, el trabajo termina con "
+            "error, y en «Ver registros» dice cuál y por qué."
+        ),
+        campos=(
+            _c(
+                "indice",
+                "El índice",
+                "archivo",
+                "--indice",
+                obligatorio=True,
+                sugerido=r"D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt",
+            ),
+            _c(
+                "lista",
+                "Las facturas (TXT, una por renglón)",
+                "archivo",
+                "--lista",
+                obligatorio=True,
+            ),
+        ),
+    ),
     _b(
         id="carpeta-gi-gr",
         nombre="Carpeta del GI o del GR, a su ruta de Z:",
