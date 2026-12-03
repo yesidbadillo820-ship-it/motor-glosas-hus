@@ -190,6 +190,17 @@ pendiente.
   - si alguna de las 55 tenía respuestas por concepto. Si las tenía, el escrito de antes
     está en sus versiones, y Yesid decide si lo restaura.
 
+**Las respuestas por concepto (03-12, tarde).** Yesid corrió en el PC una consulta de solo
+lectura sobre las 55:
+- **La corrida:** confirma que el `--aplicar` de las 55 sí corrió. La GL-1855 tiene escrito
+  nuevo de las 4:19 p. m. y la GL-7193 de las 4:45 p. m.
+- **Cuántas tenían respuestas por concepto: 2 de 55**, las dos de FAMISANAR y a medias:
+  - GL-1855: 17 de 33 conceptos, la última respuesta del 10-09;
+  - GL-7193: 6 de 43 conceptos, la última del 12-11.
+- **Lo que falta saber:** el robot solo les cambió lo de los conceptos si su escrito de antes
+  era más viejo que esas respuestas. Se mira en sus versiones: el re-análisis guarda el
+  escrito nuevo como versión «REANALIZAR», y el de antes queda debajo, con su fecha.
+
 #### PENDIENTE
 
 - **En el PC.** PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin
