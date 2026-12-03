@@ -10331,6 +10331,27 @@ aquí y pasa a su frente.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.
+- **P-299 · COOSALUD en el motor: las seis partes.** Yesid, 03-12-2026: «quiero que
+  todo eso que hacemos por fuera el motor lo haga directamente». *Lo propuso Claude*,
+  en una página como pide PRI-08 (copia en `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  1. el paquete nuevo: ZIP y hoja de Cartera → consolidados, plazos, planilla de VCO,
+     CALIDAD, listas, piloto y SOPORTES;
+  2. contestar en VCO desde el paquete, por la cola de Lotes;
+  3. OBJECIONES para DGH, con la base buscada por el agente del PC;
+  4. el MASIVO y el correo para el Ing.;
+  5. el GI y la carpeta;
+  6. lo suelto, como fichas de Robots.
+
+  Va por fuera del orden del plan único (PU-01, PU-05). *Mientras tanto:* no se
+  construye nada (PRI-08: «No empieces a construir sobre suposiciones»).
+  *(03-12-2026 · `bitacora/2026-12-03_0847_coosalud-en-el-motor-…` · decide Yesid)*
+- **P-300 · Las glosas de COOSALUD de la bandeja cuando se contesta el paquete.** Unas
+  500 de las 707 glosas que listó `recomponer_texto_de_conceptos.py` el 03-12 son de
+  COOSALUD: están en la bandeja, traídas de DGH, y se contestan en VCO con la planilla
+  del paquete. *Lo propuso Claude:* que el motor las marque respondidas con el mismo
+  código y el mismo texto que fueron a VCO. La otra opción es dejarlas aparte, como hoy.
+  Sin comprobar: cómo cuentan hoy en Vencimientos y en la línea base. *(03-12-2026 ·
+  ídem · decide Yesid)*
 
 ### OBJECIONES para DGH
 

@@ -1,0 +1,231 @@
+<title>COOSALUD en el motor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap">
+<style>
+/* VOICE trabajo: una propuesta para aprobar, que se lee de corrido
+   IDEA el ciclo de un paquete COOSALUD como una línea de metro: cada paso es una estación
+   PICTURE la línea de 12 estaciones, cada una con el color de quién la hace hoy
+   COLOUR blanco, tinta casi negra, azul de la línea; rojo = por fuera, ámbar = a medias, verde = en el motor
+   TYPE Figtree 800 para títulos y Figtree para el texto
+   LAYOUT título y hallazgo arriba, la línea a todo el ancho debajo; en el teléfono la línea va vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#10161f,#e8edf3);--muted:light-dark(#4a5563,#a7b1bf);--rule:light-dark(#dfe4ea,#2a313b);--panel:light-dark(#f4f7fb,#161b23);--line:light-dark(#0a5cff,#5a93ff);--fuera:light-dark(#e6261f,#ff6b63);--medio:light-dark(#b37800,#ffc233);--medio-dot:#ffb400;--ok:light-dark(#00a05a,#3ccf8a);--code:light-dark(#eef2f6,#1d2430)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(26px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,48px);max-width:22ch}
+h2{font-size:clamp(23px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:18px;letter-spacing:-.01em}
+p{margin:0}
+.borrador{display:inline-block;font-size:14px;font-weight:600;color:var(--muted);border:1px solid var(--rule);border-radius:999px;padding:3px 12px;margin-bottom:16px}
+.lead{font-size:18px;max-width:66ch;margin-top:16px}
+.cuentas{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.cuenta{display:flex;align-items:baseline;gap:8px;border:1px solid var(--rule);border-radius:10px;padding:8px 14px}
+.cuenta b{font-size:28px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.cuenta.fuera b{color:var(--fuera)}
+.cuenta.medio b{color:var(--medio)}
+.cuenta.ok b{color:var(--ok)}
+code{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-size:.86em;background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.ruta{list-style:none;margin:30px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:30px}
+.est{position:relative;padding:0 8px;text-align:center}
+.est::before{content:"";position:absolute;top:15px;left:0;right:0;height:7px;background:var(--line)}
+.est:nth-child(6n+1)::before{left:50%}
+.est:nth-child(6n)::before{right:50%}
+.dot{position:relative;display:grid;place-items:center;width:38px;height:38px;margin:0 auto;border-radius:50%;background:var(--bg);border:6px solid var(--fuera);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.est.medio .dot{border-color:var(--medio-dot)}
+.est.ok .dot{border-color:var(--ok)}
+.nom{display:block;font-weight:700;font-size:15px;line-height:1.25;margin-top:10px}
+.est small{display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.est .que{font-weight:600;color:var(--fuera)}
+.est.medio .que{color:var(--medio)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:14px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+td:first-child{font-weight:700}
+.no{color:var(--fuera);font-weight:700}
+.mm{color:var(--medio);font-weight:700}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px}
+ul.limpia{margin:0;padding-left:20px;display:grid;gap:8px}
+.partes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.parte{border:1px solid var(--rule);border-top:6px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;gap:10px;align-content:start;background:var(--bg)}
+.parte .pasos{font-size:14px;color:var(--muted);font-weight:600}
+.parte ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:15px}
+.parte .prueba{font-size:14px;border-top:1px dashed var(--rule);padding-top:8px}
+.propone{font-style:italic;color:var(--muted)}
+.alto{background:var(--panel)}
+.decide{border:2px solid var(--line);border-radius:12px;padding:18px 22px;background:var(--bg)}
+.decide ol{margin:0;padding-left:22px;display:grid;gap:12px;font-size:17px}
+.fuentes{font-size:14px;color:var(--muted);max-width:90ch}
+@media(max-width:760px){.ruta{grid-template-columns:minmax(0,1fr);row-gap:0}.est{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:14px;text-align:left;padding:0 0 18px}.est::before{top:0;bottom:0;left:16px;right:auto;width:7px;height:auto}.est:nth-child(6n+1)::before{left:16px}.est:nth-child(6n)::before{right:auto}.est:first-child::before{top:19px}.est:last-child::before{bottom:auto;height:19px}.dot{margin:0}.nom{margin-top:6px}.dos{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:14px;border:0;padding:4px 0}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:600;flex:0 0 auto}.stack td>span{text-align:right}}
+</style>
+
+<header class="band">
+ <div class="wrap">
+  <span class="borrador">Borrador para aprobar (PRI-08) · nada de esto está construido todavía</span>
+  <h1>De los 12 pasos de un paquete COOSALUD, el motor no hace ninguno completo</h1>
+  <p class="lead">Dos están a medias: contestar en VCO y el MASIVO para el Ing. Los otros diez se hacen en el chat, con scripts y en la consola del PC. La propuesta los pasa todos a /prime en seis partes, con el mismo código que armó los paquetes del 09-10 y del 09-11, y sin cambiar ninguna regla del área.</p>
+  <div class="cuentas" aria-label="Quién hace hoy cada paso">
+   <div class="cuenta ok"><b>0</b><span>los hace el motor</span></div>
+   <div class="cuenta medio"><b>2</b><span>a medias</span></div>
+   <div class="cuenta fuera"><b>10</b><span>por fuera del motor</span></div>
+  </div>
+  <ol class="ruta" aria-label="El ciclo de un paquete COOSALUD">
+   <li class="est fuera"><span class="dot">1</span><div><span class="nom">Organizar el ZIP</span><small>Parte 1 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">2</span><div><span class="nom">Consolidar</span><small>Parte 1 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">3</span><div><span class="nom">Radicación del hospital</span><small>Parte 1 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">4</span><div><span class="nom">Plazos</span><small>Parte 1 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">5</span><div><span class="nom">Planilla de VCO y CALIDAD</span><small>Parte 1 · <span class="que">por fuera</span></small></div></li>
+   <li class="est medio"><span class="dot">6</span><div><span class="nom">Contestar en VCO</span><small>Parte 2 · <span class="que">a medias</span></small></div></li>
+   <li class="est fuera"><span class="dot">7</span><div><span class="nom">Base de DGH</span><small>Parte 3 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">8</span><div><span class="nom">OBJECIONES en VERDE</span><small>Parte 3 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">9</span><div><span class="nom">Errores de DGH</span><small>Parte 3 · <span class="que">por fuera</span></small></div></li>
+   <li class="est medio"><span class="dot">10</span><div><span class="nom">MASIVO para el Ing.</span><small>Parte 4 · <span class="que">a medias</span></small></div></li>
+   <li class="est fuera"><span class="dot">11</span><div><span class="nom">Correo al Ing.</span><small>Parte 4 · <span class="que">por fuera</span></small></div></li>
+   <li class="est fuera"><span class="dot">12</span><div><span class="nom">GI y carpeta</span><small>Parte 5 · <span class="que">por fuera</span></small></div></li>
+  </ol>
+ </div>
+</header>
+
+<section class="band alto">
+ <div class="wrap">
+  <h2>Paso por paso: con qué se hace hoy y qué tiene el motor</h2>
+  <div class="scroll">
+   <table class="stack">
+    <thead><tr><th>Paso</th><th>Hoy se hace con</th><th>En el motor hoy</th><th>Regla</th></tr></thead>
+    <tbody>
+     <tr><td data-l="Paso">1. Organizar el ZIP de VCO en lotes de 300</td><td data-l="Hoy"><span><code>organizar_cargue_masivo_coosalud.py</code>, en el chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-01</span></td></tr>
+     <tr><td data-l="Paso">2. Consolidar glosas, detalle y facturas</td><td data-l="Hoy"><span><code>consolidar_coosalud.py</code>, en el chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-01</span></td></tr>
+     <tr><td data-l="Paso">3. Radicación del hospital, para la extemporaneidad</td><td data-l="Hoy"><span>La hoja GLOSAS_Y_DEVOLUCIONES, o <code>sacar_de_bd_radicacion.py</code> sobre la BD de Cartera</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-04</span></td></tr>
+     <tr><td data-l="Paso">4. Plazos: 15 días hábiles desde cada glosa</td><td data-l="Hoy"><span>Tabla armada en el chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-03</span></td></tr>
+     <tr><td data-l="Paso">5. Planilla de VCO, Excel de CALIDAD, listas, piloto y SOPORTES</td><td data-l="Hoy"><span>El consolidado y scripts del chat</span></td><td data-l="Motor"><span class="no">No: Lotes solo lee una planilla ya hecha</span></td><td data-l="Regla"><span>CO-06, CO-09 a CO-11</span></td></tr>
+     <tr><td data-l="Paso">6. Contestar en VCO</td><td data-l="Hoy"><span><code>responder_glosas_coosalud.py</code> en 4 ventanas de PowerShell (así fueron el 09-10 y el 09-11)</span></td><td data-l="Motor"><span class="mm">A medias: la cola de Lotes existe (piloto y resto), pero los paquetes no pasan por ella</span></td><td data-l="Regla"><span>CO-10, CO-14</span></td></tr>
+     <tr><td data-l="Paso">7. Base de DGH de las facturas del paquete</td><td data-l="Hoy"><span><code>filtrar_base_dgh.py --buscar</code> en el PC, y el archivo se sube al chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-16, CO-17</span></td></tr>
+     <tr><td data-l="Paso">8. OBJECIONES por lote de 300, en VERDE</td><td data-l="Hoy"><span><code>consolidar_coosalud.py --servicios</code> y el verificador</span></td><td data-l="Motor"><span class="no">No: la pantalla de OBJECIONES trae «VCO (acta del portal)», que sale del acta y no del ZIP</span></td><td data-l="Regla"><span>CO-16 a CO-24</span></td></tr>
+     <tr><td data-l="Paso">9. DGH devolvió errores: el lote completo otra vez</td><td data-l="Hoy"><span><code>--rechazados</code> con el Excel de errores</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-24, DGH-01</span></td></tr>
+     <tr><td data-l="Paso">10. MASIVO de trámites para el Ing.</td><td data-l="Hoy"><span><code>respuesta_tramites_dgh.py</code> con el export de SEGUIMIENTO</span></td><td data-l="Motor"><span class="mm">A medias: está en Robots, pero pide rutas del PC</span></td><td data-l="Regla"><span>CO-25 a CO-29</span></td></tr>
+     <tr><td data-l="Paso">11. Correo al Ing. Nelson</td><td data-l="Hoy"><span>Redactado en el chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-30</span></td></tr>
+     <tr><td data-l="Paso">12. GI: carpeta SOPORTES, PDF y control</td><td data-l="Hoy"><span><code>armar_gi_notificacion.py</code> con un Excel de entrada armado en el chat</span></td><td data-l="Motor"><span class="no">No</span></td><td data-l="Regla"><span>CO-31, P-12</span></td></tr>
+    </tbody>
+   </table>
+  </div>
+  <p style="margin-top:14px;max-width:80ch">Fuera del ciclo también se hace a mano: sacar facturas de radicación por régimen (<code>clasificar_regimen_coosalud.py</code>), buscar el GI o el pantallazo de facturas viejas (<code>buscar_gi_facturas.py</code>), el MASIVO de facturas sueltas, como las 25 del 19-11, y el índice de soportes. Verificar en VCO qué quedó radicado ya está en Robots.</p>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Cómo lo haría el motor</h2>
+  <div class="dos">
+   <ul class="limpia">
+    <li>Con el mismo código de <code>tools/</code>, llamado desde el motor y no copiado. Así ya trabaja Lotes con el lector del robot: si la página leyera distinto que el bot, las cifras no cuadrarían.</li>
+    <li>El motor corre en el PC de cartera. Lo largo (consolidar 800 facturas, cruzar la base) va por detrás, la pantalla dice en qué va, y si algo se corta el paquete sigue donde quedó.</li>
+    <li>Lo que solo está en el disco del auditor (las bases de DGH de Descargas, la BD de Cartera en <code>\\Prime</code>) lo busca el agente del PC, en la sesión del auditor, como los robots de la cola.</li>
+   </ul>
+   <ul class="limpia">
+    <li>Los archivos van a la carpeta del paquete, <code>D:\USUARIO CARTERA\Documents\COOSALUD &lt;DD-MM-AAAA&gt;\</code> (CO-02), que se cambia en Ajustes. El gestor ve «Descargar», no rutas (PRI-02).</li>
+    <li>No gasta IA: COOSALUD se contesta con los textos fijos del área (CO-07) y los códigos RE9502 y RE9901.</li>
+    <li>Los robots de portal siguen con su piloto y con la orden de usted (G-31, PRI-10).</li>
+   </ul>
+  </div>
+ </div>
+</section>
+
+<section class="band alto">
+ <div class="wrap">
+  <h2>Por partes: cada una es un PR con la batería en VERDE y su prueba de 2 minutos</h2>
+  <div class="partes">
+   <article class="parte">
+    <h3>Parte 1 · El paquete nuevo</h3>
+    <span class="pasos">Pasos 1 a 5</span>
+    <ul>
+     <li>El gestor sube el ZIP de VCO y la hoja de Cartera del día, o el motor saca la radicación de la BD.</li>
+     <li>En pantalla: facturas, glosas y valor por tipo, y los plazos, con las que vencen hoy de primeras.</li>
+     <li>Para descargar: los consolidados, la planilla de VCO verificada glosa por glosa, el Excel de CALIDAD, las listas por plazo, el piloto y la lista de SOPORTES.</li>
+     <li>Sin la hoja de Cartera no sale la planilla, y la pantalla lo dice en una frase (CO-04). Lo demás sale igual (CO-01).</li>
+    </ul>
+    <p class="prueba">Prueba: subir un ZIP chico y comparar la planilla con la que arma hoy el chat.</p>
+   </article>
+   <article class="parte">
+    <h3>Parte 2 · Contestar en VCO desde el paquete</h3>
+    <span class="pasos">Paso 6</span>
+    <ul>
+     <li>Botón «Mandar a VCO»: primero el piloto y, con su visto bueno, el resto. Usa la cola de Lotes que ya existe.</li>
+     <li>La pantalla dice «va en 120 de 808», y el pantallazo de cada cierre queda en el paquete.</li>
+     <li><span class="propone">Lo propone Claude:</span> hasta 4 facturas a la vez, como las 4 ventanas de hoy. El portal acepta varias sesiones del mismo usuario (comprobado el 22-07).</li>
+    </ul>
+    <p class="prueba">Prueba: el piloto de 1 factura en el portal.</p>
+   </article>
+   <article class="parte">
+    <h3>Parte 3 · OBJECIONES para DGH</h3>
+    <span class="pasos">Pasos 7 a 9</span>
+    <ul>
+     <li>El agente busca la base de DGH con la lista del paquete. Si falta, la pantalla dice qué rango bajar de DGH, y se puede subir.</li>
+     <li>Un OBJECIONES por lote de 300, con el verificador en VERDE o ROJO, y el REVISAR para confirmar: completados, reubicados y valor ajustado. Con ROJO no se descarga.</li>
+     <li>«DGH devolvió errores»: se sube el Excel de errores y sale otra vez el lote COMPLETO (CO-24).</li>
+    </ul>
+    <p class="prueba">Prueba: el verificador en VERDE con un paquete que ya entró a DGH.</p>
+   </article>
+   <article class="parte">
+    <h3>Parte 4 · MASIVO y correo para el Ing.</h3>
+    <span class="pasos">Pasos 10 y 11</span>
+    <ul>
+     <li>Se sube el export de SEGUIMIENTO. El motor arma el MASIVO de 400 facturas con la radicación del paquete y la fecha del cargue.</li>
+     <li>Lo revisa antes de entregarlo: Oid sin repetir, fecha, valor aceptado 0 y cifras por archivo.</li>
+     <li>El correo de CO-30 sale listo para copiar, con facturas, ítems y valor de cada archivo.</li>
+    </ul>
+    <p class="prueba">Prueba: compararlo con el MASIVO del 11-11, que ya tiene el Ing.</p>
+   </article>
+   <article class="parte">
+    <h3>Parte 5 · GI y carpeta</h3>
+    <span class="pasos">Paso 12</span>
+    <ul>
+     <li>Al terminar VCO, el gestor escribe el GI. El motor arma el Excel de entrada con lo del paquete, como el de las 808 del 09-11, y el agente arma SOPORTES y el PDF.</li>
+     <li>Las facturas sin pantallazo quedan marcadas.</li>
+     <li>La copia en Z: espera la ruta del mes (P-12).</li>
+    </ul>
+    <p class="prueba">Prueba: la carpeta de un paquete chico.</p>
+   </article>
+   <article class="parte">
+    <h3>Parte 6 · Lo suelto</h3>
+    <span class="pasos">Fuera del ciclo</span>
+    <ul>
+     <li>Fichas en Robots, con sus casillas y sin consola: facturas de radicación por régimen, buscar el GI de facturas, MASIVO de facturas sueltas e índice de soportes.</li>
+    </ul>
+    <p class="prueba">Prueba: una factura de cada una.</p>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap dos">
+  <div>
+   <h2>Lo que no cuadra</h2>
+   <ul class="limpia">
+    <li>Unas 500 de las 707 glosas de la lista que pegó hoy (<code>recomponer_texto_de_conceptos.py</code>) son de COOSALUD. Están en la bandeja del motor, traídas de DGH, pero se contestan en VCO con la planilla del paquete. En el motor podrían contar como sin respuesta, en Vencimientos y en la línea base. Sin comprobar en la base del PC.</li>
+    <li>El plan único pide un frente a la vez, en su orden, y ninguno nuevo (PU-01, PU-05). En /prime, COOSALUD iba después de PROTEGER (PRI-16). Hacerlo ya lo decide usted.</li>
+    <li>Dos supuestos que se comprueban en la Parte 1: que la cuenta del motor pueda escribir en <code>D:\USUARIO CARTERA\Documents</code>, y que el ZIP pase por Cloudflare, que en sus planes Free y Pro no deja subir archivos de más de 100 MB (según su documentación; no probado en este túnel). Si no pasa, el agente lo toma de Descargas.</li>
+   </ul>
+  </div>
+  <div class="decide">
+   <h2>Lo que decide usted</h2>
+   <ol>
+    <li>¿Aprueba las seis partes en ese orden, y arranco ya con la Parte 1?</li>
+    <li>Las glosas de COOSALUD que ya están en la bandeja: cuando se conteste el paquete, ¿el motor las marca respondidas con el mismo código y el mismo texto que fueron a VCO? <span class="propone">Lo propone Claude.</span> La otra opción es dejarlas aparte, como hoy.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<footer class="band alto">
+ <div class="wrap">
+  <p class="fuentes">De dónde sale: <code>docs/CONTEXTO_COOSALUD.md</code>, <code>docs/ENTREGA_MODULO_COOSALUD.md</code>, las secciones 2 (CO-01 a CO-31), 5.17 (PRI) y 5.18 (PU) de <code>docs/DECISIONES_DEL_AUDITOR.md</code>, las 13 bitácoras de COOSALUD de <code>bitacora/</code> (del 07-10 al 30-11) y el código del motor: <code>app/services/lotes_service.py</code>, <code>bots_hus.py</code> y <code>objeciones_dgh_service.py</code>. Revisado el 03-12-2026.</p>
+ </div>
+</footer>
