@@ -183,12 +183,9 @@ def _cita_norma_o_clausula(dictamen: Optional[str]) -> bool:
     from app.services import citation_verifier as cv
 
     texto = re.sub(r"(?s)<[^>]+>", " ", dictamen or "")
+    # Los de la revisión, con las enumeraciones en plural (03-12-2026).
     patrones = (
-        cv.PAT_RESOLUCION,
-        cv.PAT_DECRETO,
-        cv.PAT_LEY,
-        cv.PAT_ACUERDO,
-        cv.PAT_CIRCULAR,
+        *(patron for patron, _ in cv._PATRONES_DE_NORMA),
         cv.PAT_SENTENCIA,
         _RE_CLAUSULA,
     )
