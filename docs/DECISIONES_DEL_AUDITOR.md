@@ -9245,6 +9245,13 @@ detalle está en
       --desde-los-pdf --tercero 901541021`, con los mismos pasos de DS-23: el
       XML y el CUV del share, y el CUV validado;
     - el primer cargue es un piloto de esta nota con `--con-cabeza` (G-31).
+- **AR-02 · El «dispensario cartagena» es el Hospital Naval de Cartagena** (tercero
+  901541021). El 26-11 Yesid habló de la clave «para subir la nota a dispensario
+  cartagena». El 02-12-2026, a «¿El «dispensario cartagena» que mencionó el 26-11 es el
+  Hospital Naval de Cartagena?», contestó: «si». → *Sin preguntar:* sus notas van al portal
+  de la Armada con `--portal armada` (AR-01), y la clave es `ARMADA_PASSWORD`; no hay un
+  «SIMED Cartagena» aparte. *(02-12-2026 · chat de ese día ·
+  `bitacora/2026-12-02_1718_armada-277775-lo-que-mostro-el-pc.md`)*
 
 ### 5.17 /prime: todo el proceso desde la página, para el gestor (desde el 25-11-2026)
 
