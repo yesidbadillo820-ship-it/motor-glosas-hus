@@ -54,15 +54,18 @@ pantallazo.
 **El caso real.** El certificado del lote 657906 sale con sus 18 facturas, y suman
 $ 6.516.200, lo mismo que dice el certificado. El certificado trae la fecha y la plata en
 formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00»). Mis Radicaciones
-dice 5/11/2026 para ese lote, así que la fecha es el 5 de noviembre. El robot contra el
-portal de verdad no se ha corrido todavía.
+dice 5/11/2026 para ese lote, así que la fecha es el 5 de noviembre. **El portal de verdad (03-12, desde las 10 a. m.).** Yesid lo corrió con `--todos` en el
+PC, con la primera versión del ZIP. Una sola cuenta tenía 3.322 lotes. Después de los dos
+primeros lotes con el botón, el robot pasó a pedir cada certificado directo, a cerca de 1
+segundo por lote. Cada PDF salió leído, con sus facturas. A las 10:38 iba en el 1.626, y le
+faltaban unos 33 minutos para esa cuenta. Se le dijo que arrancara las otras dos cuentas en
+otras ventanas.
 
 #### PENDIENTE
 
-- Que Yesid corra el piloto (un lote) con una cuenta y después `--todos` con las tres. Lo
-  que el portal de verdad haga distinto del portal de mentiras de las pruebas (el botón
-  «Acciones», la descarga, las fechas de Mis Radicaciones) se arregla con lo que deje
-  `_robot\` (registro y pantallazos).
+- Que terminen las tres cuentas y revisar el resumen de cada ventana: lotes con error o sin
+  certificado. Si algo falla, se arregla con lo que deje `_robot\` (registro y
+  pantallazos).
 - Con el primer consolidado real: revisar la hoja REVISAR y las «FACTURAS NO RADICADAS».
 
 #### LO QUE SIGUE
