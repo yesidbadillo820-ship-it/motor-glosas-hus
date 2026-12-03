@@ -10205,10 +10205,12 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
       (NE-05): el robot no escribe, no lee y no guarda usuarios ni claves;
     - Mis Radicaciones se filtra mes por mes. Si el portal no deja un mes entero, o la
       tabla llega a 1.000 lotes, el mes se parte en dos;
-    - cada mes se filtra hasta el día siguiente a su último día (desde la versión E, del
-      mismo 03-12). Con las tres cuentas listadas (7.671 lotes), ningún lote caía en el
-      último día de ningún mes: es lo que pasa si el «Hasta» del portal no incluye ese
-      día. El robot dice cuál de las dos formas es, según lo que el portal devuelve
+    - después del filtro de cada mes se pide aparte su último día, con un filtro de dos
+      días (desde la versión E, del mismo 03-12). Con las tres cuentas listadas (7.671
+      lotes), ningún lote caía en el último día de ningún mes: es lo que pasa si el
+      «Hasta» del portal no incluye ese día. El filtro del mes no se alarga: un rango de
+      32 días nunca se le ha pedido al portal. El robot dice cuál de las dos formas es,
+      según lo que el portal devuelve
       (`bitacora/2026-12-03_1229_nueva-eps-el-ultimo-dia-de-cada-mes-en-el-listado.md`);
     - después de dos lotes bajados con el botón, si la dirección de la descarga lleva el
       código del lote, se pide directo para los demás (el «atajo»), y cada PDF se

@@ -16,24 +16,32 @@ ser que a fin de mes no se radique. Pero si es lo primero, a las tres cuentas le
 los lotes del último día de cada mes.
 
 **Qué se hizo (versión 03-12-2026-E del robot).**
-- **Cada mes se filtra hasta el día siguiente a su último día.** Así el mes sale completo
-  de las dos formas. Si el portal sí incluye el «Hasta», llegan además los lotes del día
-  1 del mes siguiente, que se anotan una sola vez y se cuentan con su mes.
+- **El último día de cada mes se pide aparte.** El filtro del mes queda como siempre
+  funcionó en el portal, y después va un filtro corto, de dos días: del último día al
+  siguiente. Así el mes sale completo de las dos formas. Si el portal sí incluye el
+  «Hasta», llegan otra vez los lotes de ese día y los del día 1 del mes siguiente, que se
+  anotan una sola vez y se cuentan con su mes.
+- **No se alarga el filtro del mes.** Lo primero que se hizo fue filtrar cada mes hasta
+  el día siguiente, y pasó todas las pruebas. Se cambió antes de entregarlo: en un mes de
+  31 días eso es un rango de 32, que nunca se le ha pedido al portal de verdad, y no se
+  sabe si lo acepta o si devuelve menos lotes sin avisar.
 - **El robot dice si el portal incluye o no ese día.** Lo deduce de lo que el portal
-  devuelve: si los lotes del día 1 de un mes solo salen al filtrar ese mes, y no al
-  filtrar el anterior hasta ese día, el «Hasta» no lo incluye. Queda en el registro y en
-  el avance (`hasta_incluye_el_dia`).
+  devuelve: si los lotes del día 1 de un mes solo salen al filtrar ese mes, y no llegan
+  con el filtro aparte del mes anterior, el «Hasta» no lo incluye. Queda en el registro y
+  en el avance (`hasta_incluye_el_dia`).
 - **Los meses listados por una versión anterior se vuelven a filtrar solos**, sin
-  `--relistar`: el avance marca cada mes listado con el día de más.
-- **El mes en curso se pide hasta mañana.** Si el portal no lo acepta (un cartel, el
-  campo que devuelve la fecha, una página de error), se filtra hasta hoy, como antes.
+  `--relistar`: el avance marca cada mes que ya tiene su último día pedido aparte.
+- **El día de hoy se pide hasta mañana.** Si el portal no lo acepta (un cartel, el campo
+  que devuelve la fecha, una página de error), no queda ninguna duda anotada y el robot
+  vuelve a Mis Radicaciones para seguir limpio.
 - **Una página de error no es «0 lotes».** Si al filtrar no aparece la tabla de lotes, el
   mes no se da por revisado y se vuelve a filtrar en la próxima corrida. Antes quedaba
-  anotado con cero.
+  anotado con cero. Y si la pantalla ya no es Mis Radicaciones, el robot vuelve a entrar
+  antes de filtrar.
 
 **Qué quedó comprobado y qué no.**
-- Comprobado aquí: con un portal de pruebas que no incluye el «Hasta», la versión
-  anterior pierde los lotes del último día y la nueva no. Con uno que sí lo incluye, nada
+- Comprobado aquí: con un portal de pruebas que no incluye el «Hasta», sin el filtro
+  aparte se pierden los lotes del último día y con él no. Con uno que sí lo incluye, nada
   se baja dos veces.
 - Sin comprobar: cuál de las dos formas es la del portal de verdad. Lo dirá el robot al
   volver a listar. Tampoco se sabe qué hace el portal con un «Hasta» de mañana.
@@ -41,8 +49,8 @@ los lotes del último día de cada mes.
 #### PENDIENTE
 
 - **En el PC:** volver a correr `--todos` en cada cuenta con la versión E. Vuelve a
-  filtrar todos los meses (unos 2 minutos por cuenta), dice si el «Hasta» incluye el día
-  y baja solo los lotes que falten. Después, el consolidado.
+  filtrar todos los meses (dos filtros por mes: unos 3 minutos por cuenta), dice si el
+  «Hasta» incluye el día y baja solo los lotes que falten. Después, el consolidado.
 - **Los lotes de hoy:** si el portal no incluye el «Hasta» y tampoco acepta la fecha de
   mañana, los lotes del día de la corrida salen al correr otro día.
 
@@ -54,14 +62,14 @@ los lotes del último día de cada mes.
 #### CHANGELOG
 
 - `tools/descargar_certificados_nueva_eps.py` (versión 03-12-2026-E):
-  - `filtrar(..., hasta=)` y `filtrar_con_un_dia_de_mas`; `Filtrado.hasta` y `tope`;
-    `dia_de`;
+  - `filtrar(..., hasta=)` y `filtrar_el_ultimo_dia`; `Filtrado.hasta` y `tope`; `dia_de`;
+  - `listar_periodo` = el filtro del mes más el del último día;
   - `PistaDelHasta` («si», «no», «a medias»);
   - `listar` cuenta en cada mes solo sus lotes, sin repetidos;
-  - `Avance.mes_listado` marca `dia_de_mas`, y `falta_listar` vuelve a listar el mes que
-    no la tiene;
+  - `Avance.mes_listado` marca `ultimo_dia_aparte`, y `falta_listar` vuelve a listar el
+    mes que no la tiene;
   - `filtrar` vuelve a Mis Radicaciones si la pantalla ya no es esa; `listar_periodo` deja
     con dudas el mes sin tabla de lotes.
-- `tools/LEEME_certificados_nueva_eps.txt`: versión E y lo del día de más.
+- `tools/LEEME_certificados_nueva_eps.txt`: versión E y el último día pedido aparte.
 - `tests/test_tools/test_certificados_nueva_eps.py`: el portal de pruebas con el «Hasta»
   que no incluye el día y con el que no acepta mañana; pruebas sin navegador del listado.

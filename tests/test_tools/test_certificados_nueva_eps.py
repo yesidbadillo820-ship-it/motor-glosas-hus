@@ -1829,8 +1829,8 @@ def test_si_se_corta_sigue_donde_iba_sin_volver_a_bajar(portal, correr):
     meses_filtrados = len(falso.filtrados)
     assert correr(falso, "--todos") == 1
     assert len(falso.descargas) == 11 and len(set(falso.descargas)) == 11
-    # La segunda vez solo se vuelve a filtrar el mes en curso.
-    assert len(falso.filtrados) - meses_filtrados == 1
+    # La segunda vez solo se vuelve a filtrar el mes en curso (el mes y su último día).
+    assert len(falso.filtrados) - meses_filtrados == 2
 
 
 def test_el_piloto_baja_solo_el_mas_reciente(portal, correr):
@@ -1860,13 +1860,17 @@ def test_si_el_portal_cierra_la_sesion_espera_que_vuelvan_a_entrar(portal, corre
     assert len(set(falso.descargas)) == 11 and falso.entradas == 2
 
 
-def test_si_la_sesion_se_cae_mientras_filtra_vuelve_a_filtrar_ese_mes(portal, correr):
-    falso = portal(formulario=True, cerrar_sesion_al_filtrar=3)
+@pytest.mark.parametrize("cual", [3, 2], ids=["en-el-filtro-del-mes", "en-el-del-ultimo-dia"])
+def test_si_la_sesion_se_cae_mientras_filtra_vuelve_a_filtrar_ese_mes(portal, correr, cual):
+    falso = portal(formulario=True, cerrar_sesion_al_filtrar=cual)
     assert correr(falso, "--todos", "--sin-atajo") == 1
     assert len(set(falso.descargas)) == 11 and falso.entradas == 2
-    # El tercer filtro se cayó y se repitió: ningún mes quedó sin revisar.
+    # Ese filtro se cayó y el mes se repitió entero: ninguno quedó sin revisar. Cada mes
+    # son dos filtros: el del mes y el de su último día.
     assert "sesión cerrada" in falso.filtrados
-    assert len(falso.filtrados) == len(bot.meses(date(2025, 9, 1), HOY)) + 1
+    de_mas = 1 if cual == 3 else 2  # el filtro caído, y el del mes si ya se había hecho
+    assert len(falso.filtrados) == 2 * len(bot.meses(date(2025, 9, 1), HOY)) + de_mas
+    assert all("ultimo_dia_aparte" in mes for mes in _avance(correr.salida)["meses"].values())
 
 
 def test_el_mes_con_un_aviso_raro_se_vuelve_a_revisar(portal, correr):
@@ -1874,9 +1878,10 @@ def test_el_mes_con_un_aviso_raro_se_vuelve_a_revisar(portal, correr):
     assert correr(falso, "--todos", "--max-lotes", "1") == 0
     antes = len(falso.filtrados)
     assert correr(falso, "--todos", "--max-lotes", "1") == 0
-    # La segunda vez: el mes en curso y octubre de 2025, que dejó la duda.
+    # La segunda vez: el mes en curso y octubre de 2025, que dejó la duda. Cada uno con
+    # sus dos filtros.
     segunda = falso.filtrados[antes:]
-    assert len(segunda) == 2 and any(f.startswith("2025-10") for f in segunda)
+    assert len(segunda) == 4 and sum(f.startswith("2025-10") for f in segunda) == 2
 
 
 def _todos_bajados(falso: PortalDeMentiras, salida: Path) -> dict:
@@ -1902,7 +1907,7 @@ def test_con_un_hasta_que_no_incluye_el_dia_no_se_pierde_ningun_lote(portal, cor
     assert len(avance["lotes"]) == 15
     assert avance["hasta_incluye_el_dia"] == "no"
     assert avance["meses"]["2025-09"]["lotes"] == 4 and avance["meses"]["2026-11"]["lotes"] == 8
-    assert avance["meses"][f"{HOY:%Y-%m}"]["dia_de_mas"] is True
+    assert avance["meses"][f"{HOY:%Y-%m}"]["ultimo_dia_aparte"] is True
     registro = max((correr.salida / "_robot").glob("registro_*.log")).read_text(encoding="utf-8")
     assert "El «Hasta» del portal NO incluye ese día" in registro
 
@@ -1913,11 +1918,12 @@ def test_con_un_hasta_que_si_incluye_el_dia_nada_se_baja_dos_veces(portal, corre
     avance = _todos_bajados(falso, correr.salida)
     assert avance["hasta_incluye_el_dia"] == "si"
     assert avance["meses"]["2025-09"]["lotes"] == 4 and avance["meses"]["2026-11"]["lotes"] == 8
-    # Un filtro por mes, cada uno hasta el día siguiente a su último día (el del mes en
-    # curso, hasta mañana).
-    hastas = [datetime.strptime(x.split("|")[1], "%d/%m/%Y").date() for x in falso.filtrados]
-    manana = HOY + timedelta(days=1)
-    assert len(hastas) == 16 and all(h.day == 1 or h == manana for h in hastas), falso.filtrados
+    # Dos filtros por mes: el del mes, como siempre, y el de su último día al siguiente.
+    esperados = []
+    for ini, fin in bot.meses(date(2025, 9, 1), HOY):
+        esperados.append(f"{ini.isoformat()}|{fin:%d/%m/%Y}")
+        esperados.append(f"{fin.isoformat()}|{fin + timedelta(days=1):%d/%m/%Y}")
+    assert falso.filtrados == esperados
 
 
 @pytest.mark.parametrize(
@@ -1934,13 +1940,13 @@ def test_si_el_portal_no_acepta_filtrar_hasta_manana_filtra_hasta_hoy(
     # El mes en curso quedó revisado: el cartel de «mañana» no lo deja con dudas.
     assert f"{HOY:%Y-%m}" in avance["meses"]
     registro = max((correr.salida / "_robot").glob("registro_*.log")).read_text(encoding="utf-8")
-    assert "filtro hasta hoy" in registro
+    assert "El portal no aceptó filtrar hasta mañana" in registro
     assert "se volverá a revisar en la próxima corrida" not in registro
 
 
 def test_el_avance_de_una_version_anterior_se_vuelve_a_listar_solo(portal, correr):
-    """Las cuentas del 03-12-2026 se listaron con las versiones A y D, que filtraban justo
-    hasta el último día. Con un «Hasta» que no lo incluye les faltan lotes: la versión
+    """Las cuentas del 03-12-2026 se listaron con las versiones A y D, que no pedían
+    aparte el último día. Con un «Hasta» que no lo incluye les faltan lotes: la versión
     nueva vuelve a filtrar esos meses sin que nadie le pida --relistar, y baja solo lo
     que faltaba."""
     falso = portal(
@@ -1951,7 +1957,7 @@ def test_el_avance_de_una_version_anterior_se_vuelve_a_listar_solo(portal, corre
     avance = json.loads(archivo.read_text(encoding="utf-8"))
     # Como lo dejó la versión anterior: sin la marca y sin los lotes del último día.
     for mes in avance["meses"].values():
-        mes.pop("dia_de_mas")
+        mes.pop("ultimo_dia_aparte")
     for x in falso.lotes[-3:]:
         avance["lotes"].pop(x["lote"])
         for pdf in (correr.salida / x["lote"]).glob("*.pdf"):
@@ -1960,7 +1966,7 @@ def test_el_avance_de_una_version_anterior_se_vuelve_a_listar_solo(portal, corre
     bajados_antes = len(falso.descargas)
     filtros_antes = len(falso.filtrados)
     assert correr(falso, "--todos") == 1
-    assert len(falso.filtrados) - filtros_antes >= 16  # todos los meses, otra vez
+    assert len(falso.filtrados) - filtros_antes == 32  # todos los meses, otra vez
     assert sorted(falso.descargas[bajados_antes:]) == sorted(x["lote"] for x in falso.lotes[-3:])
     assert len(_avance(correr.salida)["lotes"]) == 15
 
@@ -2028,18 +2034,22 @@ def test_el_filtro_que_no_se_aplico_deja_el_mes_por_revisar(monkeypatch):
     ini, fin = date(2026, 11, 1), date(2026, 11, 30)
     fuera = {"lote": "1", "fecha": "3/12/2026 9:00:00 a. m."}
     dentro = {"lote": "2", "fecha": "5/11/2026 7:45:15 a. m."}
-    # El del día de más (1 de diciembre) no es «de otra fecha»: se pidió hasta ese día.
-    de_mas = {"lote": "3", "fecha": "1/12/2026 9:00:00 a. m."}
-    monkeypatch.setattr(
-        bot,
-        "filtrar",
-        lambda page, a, b, hasta=None: bot.Filtrado(
-            a, b, [fuera, dentro, de_mas], {"hay_tabla": True}, "", respondio=False, hasta=hasta
-        ),
-    )
+    # Los del filtro aparte del último día (30 de noviembre y 1 de diciembre) sí son de
+    # lo que se pidió.
+    del_ultimo = {"lote": "3", "fecha": "30/11/2026 9:00:00 a. m."}
+    del_siguiente = {"lote": "4", "fecha": "1/12/2026 9:00:00 a. m."}
+
+    def filtrar(page, a, b, hasta=None):
+        if hasta is None:  # el filtro del mes: el portal no respondió y dejó otra tabla
+            return bot.Filtrado(a, b, [fuera, dentro], {"hay_tabla": True}, "", respondio=False)
+        return bot.Filtrado(a, b, [del_ultimo, del_siguiente], {"hay_tabla": True}, hasta=hasta)
+
+    monkeypatch.setattr(bot, "filtrar", filtrar)
     dudas: list[str] = []
     filas = bot.listar_periodo(object(), ini, fin, dudas)
-    assert filas == [fuera, dentro, de_mas]  # se anotan igual: son lotes de la cuenta
+    # Se anotan igual: son lotes de la cuenta.
+    assert filas == [fuera, dentro, del_ultimo, del_siguiente]
+    assert len(dudas) == 2
     assert any("no respondió a «Filtrar»" in d for d in dudas)
     assert any("lotes de otras fechas (1)" in d for d in dudas)
 
@@ -2048,8 +2058,9 @@ def test_el_filtro_que_no_se_aplico_deja_el_mes_por_revisar(monkeypatch):
 #
 # Con las tres cuentas listadas (7.671 lotes, 46 meses), ningún lote caía en el último
 # día de ningún mes, ni en ese mismo 3 de diciembre; el día 1 traía hasta 65. Es lo que
-# pasa si el «Hasta» del portal no incluye ese día. El robot filtra cada mes hasta el
-# día siguiente y deduce, de lo que el portal devuelve, si lo incluye o no.
+# pasa si el «Hasta» del portal no incluye ese día. El robot filtra cada mes como
+# siempre, pide aparte su último día (de ese día al siguiente) y deduce, de lo que el
+# portal devuelve, si el «Hasta» lo incluye o no.
 
 
 def _fila(lote: int, dia: date) -> dict:
@@ -2104,11 +2115,14 @@ def listar_sin_portal(monkeypatch, tmp_path):
 def test_el_ultimo_dia_de_cada_mes_queda_listado(listar_sin_portal, incluye):
     portal = _PortalDeFechas(LOTES_DE_FIN_DE_MES, incluye)
     avance, encontrados = listar_sin_portal(portal)
-    # Cada mes se pidió hasta su día siguiente.
+    # Cada mes como siempre, y aparte su último día: nunca un rango más largo que el mes.
     assert portal.pedidos == [
-        (date(2026, 9, 1), date(2026, 10, 1)),
-        (date(2026, 10, 1), date(2026, 11, 1)),
-        (date(2026, 11, 1), date(2026, 12, 1)),
+        (date(2026, 9, 1), date(2026, 9, 30)),
+        (date(2026, 9, 30), date(2026, 10, 1)),
+        (date(2026, 10, 1), date(2026, 10, 31)),
+        (date(2026, 10, 31), date(2026, 11, 1)),
+        (date(2026, 11, 1), date(2026, 11, 30)),
+        (date(2026, 11, 30), date(2026, 12, 1)),
     ]
     assert sorted(avance.lotes, key=int) == ["1", "2", "3", "4", "5", "6"]
     # Cada lote se cuenta una sola vez, en su mes.
@@ -2118,17 +2132,15 @@ def test_el_ultimo_dia_de_cada_mes_queda_listado(listar_sin_portal, incluye):
         "2026-10": 2,
         "2026-11": 1,
     }
-    assert all(v["dia_de_mas"] for v in avance.datos["meses"].values())
+    assert all(v["ultimo_dia_aparte"] for v in avance.datos["meses"].values())
     assert avance.datos["hasta_incluye_el_dia"] == ("si" if incluye else "no")
 
 
-def test_sin_el_dia_de_mas_se_perdia_el_ultimo_dia(listar_sin_portal, monkeypatch):
-    """La prueba de que el arreglo hace falta: filtrando justo hasta el último día, con un
-    «Hasta» que no lo incluye, los lotes 2, 3 y 5 no salen en ningún mes."""
+def test_sin_pedir_aparte_el_ultimo_dia_se_perdia(listar_sin_portal, monkeypatch):
+    """La prueba de que el arreglo hace falta: con un «Hasta» que no incluye su día, y sin
+    el filtro aparte, los lotes 2, 3 y 5 (los del último día) no salen en ningún mes."""
     portal = _PortalDeFechas(LOTES_DE_FIN_DE_MES, incluye=False)
-    monkeypatch.setattr(
-        bot, "filtrar_con_un_dia_de_mas", lambda page, a, b: portal.filtrar(page, a, b)
-    )
+    monkeypatch.setattr(bot, "filtrar_el_ultimo_dia", lambda page, fin, dudas: [])
     avance, _ = listar_sin_portal(portal)
     assert sorted(avance.lotes, key=int) == ["1", "4", "6"]
 
@@ -2148,7 +2160,7 @@ def test_el_robot_dice_si_el_hasta_incluye_el_dia(listar_sin_portal, caplog):
     caplog.set_level("INFO", logger="responder_nueva_eps")
     listar_sin_portal(_PortalDeFechas(LOTES_DE_FIN_DE_MES, incluye=False))
     assert "El «Hasta» del portal NO incluye ese día: en 1 día(s) de cambio de mes" in caplog.text
-    assert "Por eso se filtra con un día de más." in caplog.text
+    assert "Por eso el último día de cada mes se pide aparte." in caplog.text
     caplog.clear()
     listar_sin_portal(_PortalDeFechas(LOTES_DE_FIN_DE_MES, incluye=True), relistar=True)
     assert "El «Hasta» del portal SÍ incluye ese día (comprobado con 1 día(s)" in caplog.text
@@ -2182,7 +2194,7 @@ def test_la_pista_del_hasta():
     assert otra.veredicto() == ""
 
 
-def test_el_mes_listado_sin_el_dia_de_mas_se_vuelve_a_listar(tmp_path):
+def test_el_mes_listado_sin_su_ultimo_dia_aparte_se_vuelve_a_listar(tmp_path):
     """Los avances de las versiones A a D no traen la marca: al correr la versión nueva,
     todos sus meses se vuelven a filtrar solos, sin --relistar."""
     ruta = tmp_path / "avance_x.json"
@@ -2203,7 +2215,7 @@ def test_el_mes_listado_sin_el_dia_de_mas_se_vuelve_a_listar(tmp_path):
                         "hasta": "2025-11-30",
                         "lotes": 7,
                         "cuando": hace_un_ano,
-                        "dia_de_mas": True,
+                        "ultimo_dia_aparte": True,
                     },
                 },
             }
@@ -2214,88 +2226,100 @@ def test_el_mes_listado_sin_el_dia_de_mas_se_vuelve_a_listar(tmp_path):
     assert avance.falta_listar(date(2025, 10, 1), date(2025, 10, 31))
     assert not avance.falta_listar(date(2025, 11, 1), date(2025, 11, 30))
     avance.mes_listado(date(2025, 10, 1), date(2025, 10, 31), 6)
-    assert avance.datos["meses"]["2025-10"]["dia_de_mas"] is True
+    assert avance.datos["meses"]["2025-10"]["ultimo_dia_aparte"] is True
     assert not avance.falta_listar(date(2025, 10, 1), date(2025, 10, 31))
 
 
-class TestElDiaDeMasCuandoEsManana:
-    """El periodo en curso se pide hasta mañana. Si el portal no lo acepta, hasta hoy."""
+class TestElUltimoDiaPedidoAparte:
+    """`filtrar_el_ultimo_dia`: del último día del periodo al siguiente. Si ese siguiente
+    es mañana y el portal no lo acepta, no pasa nada; si es un día pasado, queda la duda."""
 
     HOY = date.today()
-    INICIO = date.today().replace(day=1)
+    PASADO = date(2026, 10, 31)
 
-    def _filtrado(self, hasta, aviso="", respondio=True, hay_tabla=True):
-        info = {"hay_tabla": hay_tabla}
-        return bot.Filtrado(
-            self.INICIO, self.HOY, [], info, aviso, respondio=respondio, hasta=hasta
-        )
+    @pytest.fixture
+    def vueltas(self, monkeypatch):
+        """Las veces que el robot volvió a entrar a Mis Radicaciones."""
+        veces = []
+        monkeypatch.setattr(bot, "ir_a_mis_radicaciones", lambda page: veces.append(1))
+        return veces
 
-    def test_si_el_portal_lo_acepta_se_queda_con_manana(self, monkeypatch):
+    def _portal(self, monkeypatch, **respuesta):
         pedidos = []
 
         def filtrar(page, a, b, hasta=None):
-            pedidos.append(hasta)
-            return self._filtrado(hasta)
+            pedidos.append((a, b, hasta))
+            if respuesta.get("error"):
+                raise bot.ErrorPortal(respuesta["error"])
+            info = {"hay_tabla": respuesta.get("hay_tabla", True)}
+            return bot.Filtrado(
+                a,
+                b,
+                respuesta.get("filas", []),
+                info,
+                respuesta.get("aviso", ""),
+                respondio=respuesta.get("respondio", True),
+                hasta=hasta,
+            )
 
         monkeypatch.setattr(bot, "filtrar", filtrar)
-        filtrado = bot.filtrar_con_un_dia_de_mas(object(), self.INICIO, self.HOY)
-        assert pedidos == [self.HOY + timedelta(days=1)]
-        assert filtrado.tope == self.HOY + timedelta(days=1)
+        return pedidos
+
+    def test_pide_del_ultimo_dia_al_siguiente_y_devuelve_lo_que_llega(self, monkeypatch, vueltas):
+        filas = [_fila(1, self.PASADO), _fila(2, self.PASADO + timedelta(days=1))]
+        pedidos = self._portal(monkeypatch, filas=filas)
+        dudas: list[str] = []
+        assert bot.filtrar_el_ultimo_dia(object(), self.PASADO, dudas) == filas
+        assert pedidos == [(self.PASADO, self.PASADO, date(2026, 11, 1))]
+        assert dudas == [] and vueltas == []
+
+    @pytest.mark.parametrize(
+        ("respuesta", "motivo"),
+        [
+            ({"aviso": "La fecha final no puede ser mayor a la fecha actual"}, "el portal dijo"),
+            ({"respondio": False}, "el portal no respondió a «Filtrar»"),
+            ({"hay_tabla": False}, "no apareció la tabla de lotes"),
+            (
+                {"error": "No pude poner las fechas en «Desde» y «Hasta»"},
+                "No pude poner las fechas",
+            ),
+        ],
+        ids=["cartel", "no-respondio", "pagina-de-error", "el-campo-no-deja"],
+    )
+    def test_si_el_portal_no_acepta_manana_no_queda_ninguna_duda(
+        self, monkeypatch, vueltas, caplog, respuesta, motivo
+    ):
+        caplog.set_level("INFO", logger="responder_nueva_eps")
+        self._portal(monkeypatch, **respuesta)
+        dudas: list[str] = []
+        assert bot.filtrar_el_ultimo_dia(object(), self.HOY, dudas) == []
+        assert dudas == []
+        assert "El portal no aceptó filtrar hasta mañana" in caplog.text and motivo in caplog.text
+        # Lo que ese filtro dejó en la pantalla no estorba el siguiente.
+        assert vueltas == [1]
 
     @pytest.mark.parametrize(
         "respuesta",
         [
-            {"aviso": "La fecha final no puede ser mayor a la fecha actual"},
-            {"aviso": "Fecha no válida"},
+            {"aviso": "Error consultando"},
             {"respondio": False},
             {"hay_tabla": False},
+            {"error": "x"},
         ],
-        ids=["aviso-que-parece-de-rango", "otro-aviso", "no-respondio", "pagina-de-error"],
+        ids=["cartel", "no-respondio", "pagina-de-error", "error"],
     )
-    def test_si_el_portal_no_lo_acepta_filtra_hasta_hoy(self, monkeypatch, respuesta):
-        pedidos = []
+    def test_si_falla_el_de_un_dia_pasado_el_mes_queda_por_revisar(
+        self, monkeypatch, vueltas, respuesta
+    ):
+        self._portal(monkeypatch, **respuesta)
+        dudas: list[str] = []
+        assert bot.filtrar_el_ultimo_dia(object(), self.PASADO, dudas) == []
+        assert len(dudas) == 1 and "no se pudo filtrar aparte el 31-10-2026" in dudas[0]
+        assert vueltas == [1]
 
-        def filtrar(page, a, b, hasta=None):
-            pedidos.append(hasta)
-            return self._filtrado(hasta, **(respuesta if hasta else {}))
-
-        monkeypatch.setattr(bot, "filtrar", filtrar)
-        filtrado = bot.filtrar_con_un_dia_de_mas(object(), self.INICIO, self.HOY)
-        assert pedidos == [self.HOY + timedelta(days=1), None]
-        assert filtrado.tope == self.HOY and not filtrado.aviso and filtrado.respondio
-
-    def test_si_el_campo_no_deja_poner_manana_filtra_hasta_hoy(self, monkeypatch):
-        pedidos = []
-
-        def filtrar(page, a, b, hasta=None):
-            pedidos.append(hasta)
-            if hasta:
-                raise bot.ErrorPortal("No pude poner las fechas en «Desde» y «Hasta»")
-            return self._filtrado(None)
-
-        monkeypatch.setattr(bot, "filtrar", filtrar)
-        assert bot.filtrar_con_un_dia_de_mas(object(), self.INICIO, self.HOY).tope == self.HOY
-        assert pedidos == [self.HOY + timedelta(days=1), None]
-
-    def test_en_un_mes_pasado_el_aviso_no_se_esconde(self, monkeypatch):
-        """El día de más de un mes pasado no es mañana: lo que diga el portal se respeta
-        (un aviso de rango parte el mes; otro deja el mes por revisar)."""
-        ini, fin = date(2026, 10, 1), date(2026, 10, 31)
-        pedidos = []
-
-        def filtrar(page, a, b, hasta=None):
-            pedidos.append(hasta)
-            return bot.Filtrado(
-                a, b, [], {"hay_tabla": True}, "El rango no puede ser mayor a 31 días", hasta=hasta
-            )
-
-        monkeypatch.setattr(bot, "filtrar", filtrar)
-        filtrado = bot.filtrar_con_un_dia_de_mas(object(), ini, fin)
-        assert pedidos == [date(2026, 11, 1)] and filtrado.portal_no_deja
-
-        def no_deja(page, a, b, hasta=None):
-            raise bot.ErrorPortal("No pude poner las fechas")
-
-        monkeypatch.setattr(bot, "filtrar", no_deja)
-        with pytest.raises(bot.ErrorPortal):
-            bot.filtrar_con_un_dia_de_mas(object(), ini, fin)
+    def test_los_lotes_de_otras_fechas_dejan_la_duda(self, monkeypatch, vueltas):
+        filas = [_fila(1, self.PASADO), _fila(2, date(2026, 10, 5))]
+        self._portal(monkeypatch, filas=filas)
+        dudas: list[str] = []
+        assert bot.filtrar_el_ultimo_dia(object(), self.PASADO, dudas) == filas
+        assert len(dudas) == 1 and "lotes de otras fechas (2)" in dudas[0]
