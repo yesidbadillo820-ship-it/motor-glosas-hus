@@ -13602,6 +13602,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *(03-12-2026 · `bitacora/2026-12-03_1223_el-plazo-se-cuenta-hoy-en-analizar-alertas-y-campana.md`
   · `tests/test_api/test_el_plazo_vivo.py`)*
+- **P-306 · «Validar» y «Mi día» de la página de siempre, con las cuentas del motor
+  (03-12-2026).** Yesid fusionó el #1402 (P-305) y dijo «sigue con lo de la página».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35), aplicando PN-22 a PN-24, MC-24 y MG-30:*
+  1. **«🛡️ Validar» (antes de radicar)** avisaba «La glosa tiene 25 días hábiles
+     (extemporánea)» de glosas que llegaron a tiempo: sacaba los días del número
+     guardado. Ahora usa los días que tardó la entidad, con la regla del motor
+     (`vencimiento_dinamico.dias_de_la_entidad`): lo que anotó la recepción o las dos
+     fechas de la glosa. Sin el dato, no avisa.
+  2. **«Mi día»:** el aviso rojo de críticas, la lista de chequeo, las sugerencias de
+     orden, los avances rápidos y las observaciones cuentan con los días de hoy.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Validar» no le pide el argumento de extemporánea a la glosa ratificada, a la de
+      una aseguradora o ARL ni a la que el técnico marcó, como el revisor del dictamen;
+    - las sugerencias de orden ya no traen la glosa que no corre contra el reloj
+      (radicada en la entidad, anulada…);
+    - el aviso rojo y la lista de chequeo usan el umbral del área y lo dicen; decían
+      «3 días» fijo.
+  - Quedan 140 sitios en 15 archivos que nombran el número guardado. Se cruzaron con
+    las páginas y ninguna pantalla los llama. Se confirman con el mapa de uso (F8).
+
+  *(03-12-2026 · `bitacora/2026-12-03_1355_validar-y-mi-dia-con-las-cuentas-del-motor.md`
+  · `tests/test_api/test_validar_con_los_dias_de_la_entidad.py` ·
+  `tests/test_api/test_mi_dia_con_los_dias_de_hoy.py`)*
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**

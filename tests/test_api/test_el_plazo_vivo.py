@@ -411,7 +411,7 @@ class TestLaCampana:
 # ─── 6. El candado: lo que falta solo puede bajar ──────────────────────────
 
 #: Cuántas veces aparece `.dias_restantes` en cada archivo de `app/`, el 03-12-2026,
-#: después de este arreglo (antes eran 190 en total). No todas son lecturas del número
+#: después de este arreglo y del de «Validar» y «Mi día» (antes eran 190 en total). No todas son lecturas del número
 #: guardado de una glosa —algunas son el número vivo de otro objeto, o el orden de una
 #: consulta—, pero casi todas sí: tableros y estadísticas de la página de siempre, y rutas
 #: que ninguna pantalla llama. Cada una se pasa a la cuenta de hoy, o se apaga, cuando el
@@ -423,11 +423,11 @@ APARECE_EL_NUMERO_GUARDADO: dict[str, int] = {
     "app/api/routers/admin.py": 29,
     "app/api/routers/alertas.py": 2,
     "app/api/routers/analizar.py": 3,
-    "app/api/routers/glosas.py": 34,
+    "app/api/routers/glosas.py": 32,
     "app/api/routers/glosas_stats.py": 36,
     "app/api/routers/mi_desempeno.py": 4,
     "app/api/routers/sistema.py": 8,
-    "app/api/routers/usuarios.py": 27,
+    "app/api/routers/usuarios.py": 17,
     "app/repositories/glosa_repository.py": 1,
     "app/services/autopilot_service.py": 1,
     "app/services/email_service.py": 2,

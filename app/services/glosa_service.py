@@ -27560,10 +27560,15 @@ class GlosaService:
                 "Marcas inconsistencias, citas jurídicas inventadas, montos que no cuadran, "
                 "redacciones ambiguas o conclusiones débiles. Sé breve y directo."
             )
+            # 03-12-2026: decía «Días hábiles: N» a secas, y con 0 (no se sabe) la IA leía
+            # un plazo que nadie contó.
+            dias_de_la_entidad = (
+                f"{dias_habiles} (más de 20 es extemporánea)" if dias_habiles > 0 else "sin dato"
+            )
             user_check = (
                 f"EPS: {eps}\nCódigo glosa: {codigo_glosa}\n"
                 f"Valor objetado: ${valor_objetado:,.0f}\nFactura: {numero_factura}\n"
-                f"Días hábiles: {dias_habiles}\n\n"
+                f"Días hábiles que tardó la entidad en glosar: {dias_de_la_entidad}\n\n"
                 f"ARGUMENTO A RADICAR:\n{txt[:4000]}\n\n"
                 "Responde SOLO con este formato (sin preámbulos):\n"
                 "PUEDE_RADICAR: SI|NO\n"
