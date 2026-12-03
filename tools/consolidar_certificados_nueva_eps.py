@@ -26,6 +26,9 @@ El Excel (CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx) lleva estas hojas:
                       los vacíos (sin fecha, sin total y sin facturas) y los que traen
                       todas sus facturas como NO RADICADAS. Con lo que Mis Radicaciones
                       muestra de ese lote, si el robot lo anotó.
+  CRUCE DE LOTES VACÍOS  cada lote vacío contra los lotes que sí quedaron radicados:
+                      cuáles tienen la misma cantidad de facturas y el mismo total.
+  FACTURAS DEL CRUCE  las facturas del lote que coincide, cuando coincide uno solo.
   NO RADICADAS        lo que el certificado trae en «FACTURAS NO RADICADAS», y si esa
                       factura sí quedó radicada en otro lote.
   REVISAR             lo que no cuadró o no se pudo leer, y las facturas que salen en
@@ -56,6 +59,25 @@ segunda cuenta no cuadraban 207 de 5.686, y los 192 de la muestra que mandó Yes
   - el de «RADICACIÓN NOTAS DE AJUSTE» (2): cada fila trae, debajo de la factura,
     «Número nota:» y el número, partido en dos renglones. El número se lee de las celdas
     de la tabla del PDF, donde viene entero.
+
+EL CRUCE DE LOS LOTES VACÍOS
+----------------------------
+Un certificado vacío no dice qué facturas traía el lote, y el «Resumen» del portal
+tampoco: el 03-12-2026 el robot leyó los 204 y todos vienen sin facturas en sus pestañas
+(la de «Facturas» se titula «Facturas radicadas» y solo lista lo radicado). Lo único que
+el portal muestra de ese lote es lo de Mis Radicaciones: la fecha, la cantidad de
+facturas y el «Total Facturado».
+
+Con esos dos números se busca el lote que sí quedó radicado con la misma cantidad y el
+mismo total. El caso que lo mostró: el lote vacío 23866 dice 24 facturas y $ 6.840.642,
+subido el 8/10/2025 a las 3:04 p. m.; el lote 23852 quedó radicado ese día a las 3:18
+p. m. con 24 facturas y $ 6.840.642. El portal no radica dos veces la misma factura (en
+77.785 facturas radicadas, ninguna sale en dos lotes), así que el segundo cargue de las
+mismas facturas queda vacío.
+
+Es una coincidencia de dos números, no algo que diga el portal. Facturas del mismo
+precio dan el mismo total: por eso el Excel dice cuántos lotes coinciden y a cuántos
+días quedó cada uno, y solo lista las facturas cuando coincide uno solo.
 
 Cada lectura queda guardada en _robot\lecturas\<versión>\. Si se vuelve a correr, solo
 se leen los certificados nuevos o cambiados. Cuando hay que leer muchos (la primera vez,
@@ -96,7 +118,7 @@ if str(_AQUI) not in sys.path:
 
 from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 
-VERSION = "03-12-2026-F"
+VERSION = "03-12-2026-G"
 # La versión del LECTOR de los PDF. Las lecturas guardadas van en una carpeta con este
 # nombre, y solo cambia cuando cambia la forma de leer un certificado. Si cambiara con
 # cada versión del programa, habría que releer todos los PDF (miles) sin necesidad.
@@ -1022,6 +1044,82 @@ class Consolidado:
             leidos.append(LoteLeido(cert, resumen, tabla, filas))
         return leidos
 
+    def lotes_por_cargue(self) -> dict[ClaveDeCargue, list[Certificado]]:
+        """(cantidad de facturas, total) → los lotes que sí quedaron radicados con esas
+        dos cifras. Un lote entra con todas las formas de contarlo: lo que Mis
+        Radicaciones dice de él, lo que radicó, y lo que radicó más lo que no radicó."""
+        indice: dict[ClaveDeCargue, list[Certificado]] = defaultdict(list)
+        vistos: set[str] = set()
+        for cert in self.certificados:
+            radicadas = [f for f in cert.radicadas if not es_nota(cert, f)]
+            if cert.error or not cert.lote or not radicadas or cert.lote in vistos:
+                continue
+            vistos.add(cert.lote)
+            portal = self.listado.get(cert.lote) or {}
+            suma = sum((f.valor or Decimal(0) for f in radicadas), Decimal(0))
+            claves = {
+                clave_de_cargue(portal.get("cantidad"), portal.get("total")),
+                clave_de_cargue(len(radicadas), suma),
+            }
+            if cert.no_radicadas and all(f.valor is not None for f in cert.no_radicadas):
+                todas = suma + sum((f.valor or Decimal(0) for f in cert.no_radicadas), Decimal(0))
+                claves.add(clave_de_cargue(len(radicadas) + len(cert.no_radicadas), todas))
+            for clave in claves:
+                if clave is not None:
+                    indice[clave].append(cert)
+        return indice
+
+    def cruce_de_vacios(self) -> list["CruceDelVacio"]:
+        """De cada lote con el certificado vacío: los lotes que sí quedaron radicados con
+        la misma cantidad de facturas y el mismo total que Mis Radicaciones dice de él,
+        del más cercano en fecha al más lejano."""
+        vacios: list[Certificado] = []
+        vistos: set[str] = set()
+        for cert in self.sin_radicadas():
+            if cert.vacio and cert.lote not in vistos:
+                vistos.add(cert.lote)
+                vacios.append(cert)
+        if not vacios:
+            return []
+        indice = self.lotes_por_cargue()
+        claves: dict[str, ClaveDeCargue | None] = {}
+        iguales: dict[ClaveDeCargue, list[str]] = defaultdict(list)
+        for cert in vacios:
+            portal = self.listado.get(cert.lote) or {}
+            clave = clave_de_cargue(portal.get("cantidad"), portal.get("total"))
+            claves[cert.lote] = clave
+            if clave is not None:
+                iguales[clave].append(cert.lote)
+        cruces = []
+        for cert in vacios:
+            portal = self.listado.get(cert.lote) or {}
+            clave = claves[cert.lote]
+            fecha = portal.get("fecha")
+            coinciden = []
+            for otro in indice.get(clave, []) if clave is not None else []:
+                cuando = otro.fecha or (self.listado.get(otro.lote) or {}).get("fecha")
+                dias = segundos = None
+                if fecha and cuando:
+                    dias = (cuando.date() - fecha.date()).days
+                    segundos = abs((cuando - fecha).total_seconds())
+                coinciden.append(LoteQueCoincide(otro, cuando, dias, segundos))
+            coinciden.sort(
+                key=lambda l: (l.segundos is None, l.segundos or 0.0, _orden_de_lote(l.cert.lote))
+            )
+            cruces.append(
+                CruceDelVacio(
+                    cert=cert,
+                    fecha=fecha,
+                    cantidad=portal.get("cantidad"),
+                    total=portal.get("total"),
+                    coinciden=coinciden,
+                    vacios_iguales=[l for l in iguales.get(clave, []) if l != cert.lote]
+                    if clave is not None
+                    else [],
+                )
+            )
+        return cruces
+
     def repetidas(self) -> dict[str, list[str]]:
         """Factura → lotes, para las que salen radicadas en más de un lote. Las notas de
         ajuste no cuentan: la nota de una factura va en otro lote que la factura."""
@@ -1070,6 +1168,79 @@ class LoteLeido:
         return None
 
 
+# ─── El mismo cargue en otro lote ───────────────────────────────────────────
+#
+# De un lote vacío el portal solo muestra lo de Mis Radicaciones: la fecha, la cantidad
+# de facturas y el «Total Facturado». Con la cantidad y el total se busca el lote que sí
+# quedó radicado con esas mismas dos cifras (el 23866 y el 23852, en el encabezado).
+
+ClaveDeCargue = tuple[int, Decimal]
+
+CRUCE_UNO = "Coincide un solo lote radicado"
+CRUCE_VARIOS = "Coinciden varios lotes radicados"
+CRUCE_NINGUNO = "Ningún lote radicado coincide"
+CRUCE_SIN_DATOS = "No se puede cruzar: falta lo de Mis Radicaciones"
+
+
+def clave_de_cargue(cantidad: object, total: object) -> ClaveDeCargue | None:
+    """(cantidad de facturas, total) de un lote, para comparar dos cargues. None si falta
+    alguna de las dos cifras o si no es mayor que cero: con eso no se compara nada."""
+    try:
+        n = int(cantidad)  # type: ignore[call-overload]
+        valor = Decimal(str(total))
+    except (TypeError, ValueError, ArithmeticError):
+        return None
+    if n <= 0 or not valor.is_finite() or valor <= 0:
+        return None
+    return n, valor
+
+
+@dataclass
+class LoteQueCoincide:
+    """Un lote que sí quedó radicado, con la cantidad y el total de un lote vacío."""
+
+    cert: Certificado
+    fecha: datetime | None  # cuándo quedó radicado; si falta, la de Mis Radicaciones
+    dias: int | None  # días de calendario desde la fecha del lote vacío (negativo: antes)
+    segundos: float | None  # la misma distancia, sin signo, para ordenar
+
+    @property
+    def facturas(self) -> list[FilaRadicada]:
+        return [f for f in self.cert.radicadas if not es_nota(self.cert, f)]
+
+    @property
+    def suma(self) -> Decimal:
+        return sum((f.valor or Decimal(0) for f in self.facturas), Decimal(0))
+
+
+@dataclass
+class CruceDelVacio:
+    """Un lote vacío y los lotes radicados que tienen su cantidad y su total."""
+
+    cert: Certificado
+    fecha: datetime | None  # lo que Mis Radicaciones dice del lote vacío
+    cantidad: int | None
+    total: Decimal | None
+    coinciden: list[LoteQueCoincide]  # del más cercano en fecha al más lejano
+    vacios_iguales: list[str]  # otros lotes vacíos con esa cantidad y ese total
+
+    @property
+    def se_pudo(self) -> bool:
+        return clave_de_cargue(self.cantidad, self.total) is not None
+
+    @property
+    def unico(self) -> LoteQueCoincide | None:
+        return self.coinciden[0] if len(self.coinciden) == 1 else None
+
+    @property
+    def que_salio(self) -> str:
+        if not self.se_pudo:
+            return CRUCE_SIN_DATOS
+        if not self.coinciden:
+            return CRUCE_NINGUNO
+        return CRUCE_UNO if len(self.coinciden) == 1 else CRUCE_VARIOS
+
+
 @dataclass
 class Cifras:
     """Los totales del consolidado, contados una sola vez."""
@@ -1088,10 +1259,25 @@ class Cifras:
     resumenes_leidos: int = 0
     facturas_de_resumenes: int = 0
     de_resumenes_radicadas: int = 0
+    # El cruce de los vacíos con los lotes que sí quedaron radicados.
+    cruce_uno: int = 0
+    cruce_varios: int = 0
+    cruce_ninguno: int = 0
+    cruce_sin_datos: int = 0
+    # De los que no coinciden con ninguno: cuántos cargues distintos son (por cantidad y
+    # total: el mismo cargue subido tres veces cuenta una vez) y cuánto dicen.
+    cargues_sin_lote: int = 0
+    facturas_sin_lote: int = 0
+    valor_sin_lote: Decimal = Decimal(0)
 
     @property
     def sin_radicadas(self) -> int:
         return self.vacios + self.solo_no_radicadas
+
+    @property
+    def cruzados(self) -> int:
+        """Los lotes vacíos que sí se pudieron cruzar."""
+        return self.cruce_uno + self.cruce_varios + self.cruce_ninguno
 
 
 def cifras_de(consolidado: Consolidado) -> Cifras:
@@ -1099,10 +1285,21 @@ def cifras_de(consolidado: Consolidado) -> Cifras:
     facturas = consolidado._pares(notas=False)
     notas = consolidado._pares(notas=True)
     leidos = consolidado.de_los_sin_radicar()
+    cruces = consolidado.cruce_de_vacios()
+    sin_lote = {
+        clave_de_cargue(c.cantidad, c.total) for c in cruces if c.que_salio == CRUCE_NINGUNO
+    }
     return Cifras(
         resumenes_leidos=len(leidos),
         facturas_de_resumenes=sum(len(l.facturas) for l in leidos),
         de_resumenes_radicadas=sum(1 for l in leidos for f in l.facturas if f.radicada_en),
+        cruce_uno=sum(1 for c in cruces if c.que_salio == CRUCE_UNO),
+        cruce_varios=sum(1 for c in cruces if c.que_salio == CRUCE_VARIOS),
+        cruce_ninguno=sum(1 for c in cruces if c.que_salio == CRUCE_NINGUNO),
+        cruce_sin_datos=sum(1 for c in cruces if c.que_salio == CRUCE_SIN_DATOS),
+        cargues_sin_lote=len(sin_lote),
+        facturas_sin_lote=sum(clave[0] for clave in sin_lote if clave),
+        valor_sin_lote=sum((clave[1] for clave in sin_lote if clave), Decimal(0)),
         certificados=len(certs),
         facturas=len(facturas),
         valor=sum((f.valor or Decimal(0) for _, f in facturas), Decimal(0)),
@@ -1222,6 +1419,11 @@ QUE_TRAE_NO_RADICADAS = "Todas sus facturas salen como NO RADICADAS"
 
 def _miles(n: int) -> str:
     return f"{n:,}".replace(",", ".")
+
+
+def _tantos(n: int, uno: str, varios: str) -> str:
+    """«1 factura», «2.342 facturas»."""
+    return f"{_miles(n)} {uno if n == 1 else varios}"
 
 
 def _hoja(libro, titulo: str, encabezados: list[str], anchos: list[int]):
@@ -1512,6 +1714,7 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
         hoja.append(["", "Todos los certificados traen facturas radicadas."])
     hoja.auto_filter.ref = hoja.dimensions
 
+    _hojas_del_cruce(libro, consolidado, amarillo)
     _hojas_del_resumen(libro, consolidado, sin_radicadas)
 
     no_radicadas = [(c, f) for c in consolidado.certificados for f in c.no_radicadas]
@@ -1602,6 +1805,150 @@ def _en_otro_lote_del_resumen(fila: FacturaLeida) -> str:
         return "No, en ningún certificado leído"
     como = "Sí, por el número (el portal la muestra sin prefijo): " if fila.por_numero else "Sí: "
     return como + "; ".join(f"lote {lote} (radicado {rad})" for lote, rad in fila.radicada_en[:5])
+
+
+def _a_cuantos_dias(dias: int | None) -> str:
+    """«el mismo día», «3 días después», «1 día antes»: cuándo quedó radicado el lote que
+    coincide, contado desde la fecha del lote vacío."""
+    if dias is None:
+        return ""
+    if dias == 0:
+        return "el mismo día"
+    n = abs(dias)
+    return f"{_miles(n)} día{'s' if n != 1 else ''} {'después' if dias > 0 else 'antes'}"
+
+
+MAX_LOTES_EN_UNA_CELDA = 10
+
+
+def _los_otros(lotes: list[LoteQueCoincide]) -> str:
+    """Los demás lotes que coinciden, en una celda: «lote 31 (radicado el 08/10/2025, 2
+    días después); lote 77 (…)»."""
+    partes = []
+    for lote in lotes[:MAX_LOTES_EN_UNA_CELDA]:
+        cuando = [f"radicado el {lote.fecha:%d/%m/%Y}"] if lote.fecha else []
+        cuando += [_a_cuantos_dias(lote.dias)] if lote.dias is not None else []
+        partes.append(f"lote {lote.cert.lote}" + (f" ({', '.join(cuando)})" if cuando else ""))
+    if len(lotes) > MAX_LOTES_EN_UNA_CELDA:
+        partes.append(f"y {_miles(len(lotes) - MAX_LOTES_EN_UNA_CELDA)} más")
+    return "; ".join(partes)
+
+
+def _hojas_del_cruce(libro, consolidado: Consolidado, amarillo: Any) -> None:
+    """CRUCE DE LOTES VACÍOS: cada lote vacío con los lotes que sí quedaron radicados y
+    tienen su cantidad de facturas y su total. Y FACTURAS DEL CRUCE, con las facturas del
+    lote que coincide cuando coincide uno solo."""
+    cruces = consolidado.cruce_de_vacios()
+    hoja = _hoja(
+        libro,
+        "CRUCE DE LOTES VACÍOS",
+        [
+            "LOTE VACÍO",
+            "FECHA EN MIS RADICACIONES",
+            "FACTURAS EN MIS RADICACIONES",
+            "TOTAL FACTURADO EN MIS RADICACIONES",
+            "QUÉ SALIÓ DEL CRUCE",
+            "LOTES RADICADOS CON ESA CANTIDAD Y ESE TOTAL",
+            "LOTE QUE COINCIDE (EL MÁS CERCANO EN FECHA)",
+            "RADICADO EL",
+            "DÍAS ENTRE LOS DOS",
+            "FACTURAS RADICADAS EN ESE LOTE",
+            "TOTAL RADICADO DE ESE LOTE",
+            "NO RADICADAS EN ESE LOTE",
+            "LOS OTROS LOTES QUE COINCIDEN",
+            "OTROS LOTES VACÍOS CON ESA CANTIDAD Y ESE TOTAL",
+            "CERTIFICADO DEL LOTE QUE COINCIDE",
+        ],
+        [10, 20, 14, 22, 44, 16, 16, 18, 10, 14, 20, 12, 60, 34, 70],
+    )
+
+    def _fila_del_cruce(cruce: CruceDelVacio) -> tuple[list, str]:
+        portal = consolidado.listado.get(cruce.cert.lote, {})
+        mejor = cruce.coinciden[0] if cruce.coinciden else None
+        del_mejor: list = [None] * 6
+        if mejor is not None:
+            del_mejor = [
+                _numero_de_lote(mejor.cert.lote),
+                mejor.fecha,
+                mejor.dias,
+                len(mejor.facturas),
+                float(mejor.suma),
+                len(mejor.cert.no_radicadas),
+            ]
+        return (
+            [
+                _numero_de_lote(cruce.cert.lote),
+                cruce.fecha or portal.get("fecha_texto") or None,
+                cruce.cantidad,
+                _numero(cruce.total),
+                cruce.que_salio,
+                len(cruce.coinciden) if cruce.se_pudo else None,
+                *del_mejor,
+                _los_otros(cruce.coinciden[1:]),
+                "; ".join(cruce.vacios_iguales),
+                None,
+            ],
+            mejor.cert.archivo if mejor is not None else "",
+        )
+
+    _llenar(
+        hoja,
+        (_fila_del_cruce(cruce) for cruce in cruces),
+        {2: FORMATO_FECHA, 4: FORMATO_PESOS, 8: FORMATO_FECHA, 11: FORMATO_PESOS},
+        col_enlace=15,
+        relleno=amarillo,
+        con_relleno=(cruce.que_salio != CRUCE_UNO for cruce in cruces),
+    )
+    if not cruces:
+        hoja.append(["", "", None, None, "Ningún certificado vino vacío: no hay nada que cruzar."])
+    hoja.auto_filter.ref = hoja.dimensions
+
+    facturas = [
+        (cruce, cruce.unico, fila)
+        for cruce in cruces
+        if cruce.unico is not None
+        for fila in cruce.unico.facturas
+    ]
+    if not facturas:
+        return
+    hoja = _hoja(
+        libro,
+        "FACTURAS DEL CRUCE",
+        [
+            "LOTE VACÍO",
+            "LOTE QUE COINCIDE",
+            "N. RADICADO",
+            "N. FACTURA",
+            "VALOR RADICADO",
+            "FECHA RADICACIÓN",
+            "FACTURA COMO EN DINÁMICA",
+            "CERTIFICADO DEL LOTE QUE COINCIDE",
+        ],
+        [10, 12, 16, 14, 18, 18, 20, 70],
+    )
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(cruce.cert.lote),
+                    _numero_de_lote(lote.cert.lote),
+                    fila.radicado,
+                    fila.factura,
+                    _numero(fila.valor),
+                    lote.cert.fecha,
+                    factura_dgh(fila.factura),
+                    None,
+                ],
+                lote.cert.archivo,
+            )
+            for cruce, lote, fila in facturas
+        ),
+        {5: FORMATO_PESOS, 6: FORMATO_FECHA},
+        col_enlace=8,
+        por_formula=len(facturas) > MAX_ENLACES_POR_HOJA,
+    )
+    hoja.auto_filter.ref = hoja.dimensions
 
 
 def _hojas_del_resumen(libro, consolidado: Consolidado, sin_radicadas: list[Certificado]) -> None:
@@ -1743,6 +2090,47 @@ def _hojas_del_resumen(libro, consolidado: Consolidado, sin_radicadas: list[Cert
     hoja.auto_filter.ref = hoja.dimensions
 
 
+def lineas_del_cruce(cifras: Cifras) -> list[str]:
+    """Lo que salió del cruce de los lotes vacíos, en una o dos frases. Nada si no hay
+    lotes vacíos."""
+    if not cifras.vacios:
+        return []
+    if not cifras.cruzados:
+        return [
+            f"Cruce de los lotes vacíos: no se pudo. De los {_miles(cifras.vacios)} falta lo que "
+            "Mis Radicaciones dice de cada uno (lo anota el robot al listar los lotes)"
+        ]
+    lineas = [
+        "Cruce de los lotes vacíos (cantidad de facturas y total, contra los lotes radicados): "
+        f"{_miles(cifras.cruce_uno)} con un solo lote que coincide, "
+        f"{_miles(cifras.cruce_varios)} con varios y {_miles(cifras.cruce_ninguno)} con ninguno"
+        + (
+            f"; de {_miles(cifras.cruce_sin_datos)} falta lo de Mis Radicaciones"
+            if cifras.cruce_sin_datos
+            else ""
+        )
+    ]
+    if cifras.cruce_ninguno:
+        dicen = (
+            f"{_tantos(cifras.facturas_sin_lote, 'factura', 'facturas')} por "
+            f"{_pesos(cifras.valor_sin_lote)}"
+        )
+        if cifras.cruce_ninguno == 1:
+            lineas.append(f"Sin lote que coincida: 1 lote vacío, que dice {dicen}")
+        else:
+            # El mismo cargue subido tres veces son tres lotes vacíos y un solo cargue.
+            cargues = (
+                "el mismo cargue"
+                if cifras.cargues_sin_lote == 1
+                else f"{_miles(cifras.cargues_sin_lote)} cargues distintos"
+            )
+            lineas.append(
+                f"Sin lote que coincida: {_miles(cifras.cruce_ninguno)} lotes vacíos, que son "
+                f"{cargues} y dicen {dicen}"
+            )
+    return lineas
+
+
 def _filas_revisar(consolidado: Consolidado) -> list[tuple[str, str, str, str]]:
     filas: list[tuple[str, str, str, str]] = []
     for cert in consolidado.certificados:
@@ -1766,10 +2154,35 @@ def _filas_revisar(consolidado: Consolidado) -> list[tuple[str, str, str, str]]:
     return filas
 
 
+def _lo_del_resumen(cifras: Cifras) -> str:
+    """Lo que el robot leyó en el «Resumen» de los lotes vacíos, en una frase."""
+    if not cifras.resumenes_leidos:
+        return (
+            f"De los {_miles(cifras.vacios)} vacíos, el robot todavía no ha leído el «Resumen» "
+            "en el portal (opciones 5 y 6 del robot)."
+        )
+    leyo = (
+        f"De los {_miles(cifras.vacios)} vacíos, el robot leyó en el portal el «Resumen» de "
+        f"{_miles(cifras.resumenes_leidos)}. "
+    )
+    if not cifras.facturas_de_resumenes:
+        return leyo + (
+            "Ninguno trae facturas: su pestaña «Facturas» solo lista las radicadas, y esos "
+            "lotes no radicaron ninguna."
+        )
+    return leyo + (
+        f"Su pestaña «Facturas» trae {_miles(cifras.facturas_de_resumenes)} facturas: "
+        f"{_miles(cifras.de_resumenes_radicadas)} quedaron radicadas en otro lote y "
+        f"{_miles(cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas)} no aparecen "
+        "radicadas en ningún certificado leído."
+    )
+
+
 def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
     from openpyxl.styles import Alignment, Font  # noqa: PLC0415
 
     cifras = cifras_de(consolidado)
+    del_cruce = lineas_del_cruce(cifras)
     fechas = [c.fecha for c in consolidado.certificados if c.fecha]
     rango = (
         f"del {min(fechas):%d-%m-%Y} al {max(fechas):%d-%m-%Y}" if fechas else "sin fechas leídas"
@@ -1809,20 +2222,9 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "facturas como NO RADICADAS). Están en la hoja SIN FACTURAS RADICADAS.",
             False,
         ),
-        (
-            (
-                f"De los {_miles(cifras.vacios)} vacíos, el robot leyó en el portal el «Resumen» "
-                f"de {_miles(cifras.resumenes_leidos)}. Su pestaña «Facturas» trae "
-                f"{_miles(cifras.facturas_de_resumenes)} facturas: "
-                f"{_miles(cifras.de_resumenes_radicadas)} quedaron radicadas en otro lote y "
-                f"{_miles(cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas)} no "
-                "aparecen radicadas en ningún certificado leído."
-            )
-            if cifras.resumenes_leidos
-            else f"De los {_miles(cifras.vacios)} vacíos, el robot todavía no ha leído el «Resumen» "
-            "en el portal (opciones 5 y 6 del robot).",
-            False,
-        ),
+        (_lo_del_resumen(cifras), False),
+        *((linea + ". Está en la hoja CRUCE DE LOTES VACÍOS.", False) for linea in del_cruce[:1]),
+        *((linea + ".", False) for linea in del_cruce[1:]),
         (f"Para revisar: {n_revisar} renglón(es) en la hoja REVISAR.", False),
         ("", False),
         ("LAS HOJAS", True),
@@ -1848,8 +2250,9 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
         (
             "SIN FACTURAS RADICADAS: los lotes cuyo certificado no trae ninguna factura "
             "radicada. «Vacío» es el que viene sin fecha de radicación, sin Total Radicado y "
-            "con las dos tablas en blanco, aunque diga cuántas facturas tenía: de esos no se "
-            "sabe qué facturas eran. Las tres columnas «EN MIS RADICACIONES» son lo que el "
+            "con las dos tablas en blanco, aunque diga cuántas facturas tenía: ni el "
+            "certificado ni el portal dicen qué facturas eran, y por eso se cruzan en la hoja "
+            "CRUCE DE LOTES VACÍOS. Las tres columnas «EN MIS RADICACIONES» son lo que el "
             "portal muestra de ese lote en la lista (fecha, cantidad y Total Facturado), como "
             "lo anotó el robot al bajarlo; van en blanco si el certificado se bajó a mano. Las "
             "cuatro columnas del «Resumen» van en blanco mientras el robot no lo haya leído; "
@@ -1858,12 +2261,33 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             False,
         ),
         (
+            "CRUCE DE LOTES VACÍOS: cada lote vacío contra los lotes que sí quedaron radicados. "
+            "Se busca el lote que tiene la misma cantidad de facturas y el mismo total que Mis "
+            "Radicaciones dice del lote vacío. La columna «LOTES RADICADOS CON ESA CANTIDAD Y "
+            "ESE TOTAL» dice cuántos coinciden; las siguientes son las del más cercano en fecha "
+            "(cuándo quedó radicado, a cuántos días del lote vacío y cuánto radicó), y después "
+            "van los demás que coinciden y los otros lotes vacíos con esas mismas dos cifras, "
+            "que son el mismo cargue subido varias veces. En amarillo, los que no coinciden con "
+            "un solo lote.",
+            False,
+        ),
+        (
+            "FACTURAS DEL CRUCE: las facturas radicadas del lote que coincide, para cada lote "
+            "vacío que coincide con uno solo. Son las del certificado de ese otro lote: que el "
+            "lote vacío traía esas mismas facturas sale de la coincidencia, no lo dice el "
+            "portal. Si ese lote dejó facturas sin radicar (columna «NO RADICADAS EN ESE "
+            "LOTE» del cruce), esas están en la hoja NO RADICADAS. Solo sale si algún lote "
+            "vacío coincidió con uno solo.",
+            False,
+        ),
+        (
             "FACTURAS DE LOTES SIN RADICAR: lo que el portal muestra en la pestaña «Facturas» "
             "del «Resumen» de cada uno de esos lotes, como lo leyó el robot (opción de LOTES "
             "VACÍOS). Las columnas «EN EL PORTAL» van tal cual las trae esa pestaña. «N. "
             "FACTURA» es la columna que el robot reconoció como el número de la factura, y "
             "«¿QUEDÓ RADICADA EN OTRO LOTE?» la busca entre las radicadas de todos los "
-            "certificados leídos.",
+            "certificados leídos. Esa pestaña se titula «Facturas radicadas» y solo lista lo "
+            "radicado: en un lote vacío viene sin facturas.",
             False,
         ),
         (
@@ -1900,6 +2324,20 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "Qué significa para el portal un certificado vacío o una factura «no radicada» no "
             "lo dice el certificado. Lo que el «Resumen» del lote muestra en el portal está en "
             "las hojas FACTURAS DE LOTES SIN RADICAR y DETALLE DE LOTES SIN RADICAR; lo demás "
+            "se le pregunta a NUEVA EPS.",
+            False,
+        ),
+        (
+            "El cruce de los lotes vacíos es una coincidencia de dos números (la cantidad de "
+            "facturas y el total), no algo que diga el portal. El caso que lo mostró: el lote "
+            "vacío 23866 dice 24 facturas y $ 6.840.642, subido el 8/10/2025 a las 3:04 p. m.; "
+            "el lote 23852 quedó radicado ese día a las 3:18 p. m. con 24 facturas y "
+            "$ 6.840.642. El portal no radica dos veces la misma factura, así que el segundo "
+            "cargue de las mismas facturas queda vacío. Con un solo lote que coincide y pocos "
+            "días entre los dos, lo más probable es que sea el mismo cargue. Si coinciden "
+            "varios, o la fecha queda lejos, puede ser casualidad: facturas del mismo precio "
+            "dan el mismo total. Y si no coincide ninguno, aquí no hay cómo saber qué facturas "
+            "eran ni si quedaron radicadas: se revisa con lo que el hospital subió ese día, o "
             "se le pregunta a NUEVA EPS.",
             False,
         ),
@@ -1962,12 +2400,21 @@ def resumen_en_texto(consolidado: Consolidado) -> list[str]:
         )
     if cifras.resumenes_leidos:
         sin_radicar = cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas
-        lineas.append(
+        leidos = (
             f"Lotes vacíos con el «Resumen» leído en el portal: {_miles(cifras.resumenes_leidos)} "
-            f"de {_miles(cifras.vacios)}. Traían {_miles(cifras.facturas_de_resumenes)} facturas: "
-            f"{_miles(cifras.de_resumenes_radicadas)} radicadas en otro lote y "
-            f"{_miles(sin_radicar)} sin radicar en ninguno"
+            f"de {_miles(cifras.vacios)}. "
         )
+        lineas.append(
+            leidos
+            + (
+                f"Traían {_miles(cifras.facturas_de_resumenes)} facturas: "
+                f"{_miles(cifras.de_resumenes_radicadas)} radicadas en otro lote y "
+                f"{_miles(sin_radicar)} sin radicar en ninguno"
+                if cifras.facturas_de_resumenes
+                else "Ninguno trae facturas en el portal (esa pestaña solo lista las radicadas)"
+            )
+        )
+    lineas += lineas_del_cruce(cifras)
     lineas += [
         f"Certificados que no cuadran o no se leyeron: {_miles(cifras.no_cuadran)}",
         f"Facturas que salen en más de un lote: {_miles(cifras.repetidas)}",

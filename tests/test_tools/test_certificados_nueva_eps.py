@@ -842,6 +842,7 @@ HOJAS = [
     "RESUMEN POR LOTE",
     "NOTAS DE AJUSTE",
     "SIN FACTURAS RADICADAS",
+    "CRUCE DE LOTES VACÍOS",
     "FACTURAS DE LOTES SIN RADICAR",
     "NO RADICADAS",
     "REVISAR",
@@ -1014,6 +1015,10 @@ class TestElExcelConLosTresTiposDeCertificado:
             "Notas de ajuste: 1, por $ 5.000,00 (en su hoja; no están en el valor radicado)",
             "Certificados sin facturas radicadas: 2 "
             "(1 vacíos y 1 con todas sus facturas como NO RADICADAS)",
+            # El vacío 600001 dice 12 facturas y $ 6.516.200: ningún lote radicó eso.
+            "Cruce de los lotes vacíos (cantidad de facturas y total, contra los lotes "
+            "radicados): 0 con un solo lote que coincide, 0 con varios y 1 con ninguno",
+            "Sin lote que coincida: 1 lote vacío, que dice 12 facturas por $ 6.516.200,00",
             "Certificados que no cuadran o no se leyeron: 0",
             "Facturas que salen en más de un lote: 0",
         ]
@@ -1402,9 +1407,13 @@ def test_la_guia_dice_los_pasos_y_no_trae_usuarios():
         "NUEVA EPS CERTIFICADOS DE RADICACION",
         "CONSOLIDADO_CERTIFICADOS_NUEVA_EPS",
         f"Versión del robot: {bot.VERSION}.",
+        f"Versión del consolidado: {cons.VERSION}.",
         "LOS LOTES VACÍOS (opciones 5 y 6)",
         "FACTURAS DE LOTES SIN RADICAR",
         "_robot\\mapa_resumen",
+        "EL CRUCE DE LOS LOTES VACÍOS (lo hace el consolidado, sin el portal)",
+        "CRUCE DE LOTES VACÍOS: un renglón por lote vacío",
+        "FACTURAS DEL CRUCE: las facturas radicadas del lote que coincide",
     ):
         assert frase in texto
     crudo = GUIA.read_bytes()
@@ -2686,6 +2695,7 @@ class TestElExcelConLosLotesVacios:
             "RESUMEN POR LOTE",
             "NOTAS DE AJUSTE",
             "SIN FACTURAS RADICADAS",
+            "CRUCE DE LOTES VACÍOS",
             "FACTURAS DE LOTES SIN RADICAR",
             "DETALLE DE LOTES SIN RADICAR",
             "NO RADICADAS",
@@ -2860,6 +2870,677 @@ class TestElExcelConLosLotesVacios:
             "Sí, por el número (el portal la muestra sin prefijo): lote 700010 (radicado "
             "FMED43200375)"
         )
+
+
+# ─── El cruce de los lotes vacíos con los que sí quedaron radicados ─────────
+#
+# Los 204 lotes vacíos vienen sin facturas también en el «Resumen» del portal (03-12-2026).
+# De cada uno solo se sabe lo de Mis Radicaciones: la fecha, la cantidad de facturas y el
+# total. Con la cantidad y el total se busca el lote que sí quedó radicado con esas dos
+# cifras. El caso real: el lote vacío 23866 («8/10/2025 3:04:52 p. m.», 24 facturas,
+# $ 6.840.642,00) y el 23852, radicado el «10/8/2025 3:18:39 PM» con 24 facturas y
+# $ 6,840,642.00. Esas cifras y esas fechas son las del portal; los números de las
+# facturas y de los radicados son de prueba.
+
+FECHA_23866 = "8/10/2025 3:04:52 p. m."
+FECHA_23852 = "10/8/2025 3:18:39 PM"
+TOTAL_23866 = Decimal("6840642.00")
+
+
+def _las_24_del_23852() -> list[tuple[str, str, Decimal]]:
+    valores = [Decimal("254500.00")] * 23 + [Decimal("987142.00")]
+    assert sum(valores) == TOTAL_23866
+    return [(f"FMED{172000 + i}", f"HUS{415000 + i * 7}", v) for i, v in enumerate(valores)]
+
+
+def _del_portal(fecha: str, cantidad: int | None, total: str | None) -> dict:
+    """Un lote como lo deja `listado_del_portal`."""
+    return {
+        "fecha_texto": fecha,
+        "fecha": cons.fecha_del_portal(fecha),
+        "cantidad": cantidad,
+        "total": Decimal(total) if total is not None else None,
+    }
+
+
+def _cert_de_prueba(
+    lote: str,
+    radicadas: tuple[str, ...] = (),
+    no_radicadas: tuple[str | None, ...] = (),
+    fecha: datetime | None = None,
+    **mas,
+) -> cons.Certificado:
+    """Un certificado ya leído. Sin facturas y sin fecha es uno vacío."""
+    filas = [
+        cons.FilaRadicada(f"FMED{lote}{i}", f"HUS{lote}{i}", Decimal(v))
+        for i, v in enumerate(radicadas)
+    ]
+    return cons.Certificado(
+        archivo=f"{lote}\\Certificado_Radicacion_{lote}_x.pdf",
+        lote=lote,
+        lote_del_nombre=lote,
+        fecha=fecha,
+        fecha_texto=f"{fecha:%m/%d/%Y}" if fecha else "",
+        cantidad=len(radicadas) + len(no_radicadas) or None,
+        total=sum((f.valor for f in filas), Decimal(0)) if filas else None,
+        radicadas=filas,
+        no_radicadas=[
+            cons.FilaNoRadicada(f"HUS9{lote}{i}", Decimal(v) if v is not None else None)
+            for i, v in enumerate(no_radicadas)
+        ],
+        **mas,
+    )
+
+
+def _consolidado_con(certificados: list, listado: dict | None = None) -> cons.Consolidado:
+    return cons.Consolidado(
+        base=Path("."), certificados=certificados, no_son=[], listado=listado or {}
+    )
+
+
+class TestLaClaveDeUnCargue:
+    def test_la_cantidad_y_el_total(self):
+        assert cons.clave_de_cargue(24, Decimal("6840642.00")) == (24, Decimal("6840642"))
+        assert cons.clave_de_cargue("24", "6840642") == (24, Decimal("6840642"))
+        # Las dos formas de escribir el mismo total son la misma clave en un diccionario.
+        assert {cons.clave_de_cargue(24, Decimal("6840642.00")): 1}[(24, Decimal("6840642"))] == 1
+
+    @pytest.mark.parametrize(
+        ("cantidad", "total"),
+        [
+            (None, Decimal("10")),
+            (24, None),
+            (0, Decimal("10")),
+            (-3, Decimal("10")),
+            (24, Decimal("0")),
+            (24, Decimal("-5")),
+            (24, "sin dato"),
+            ("", ""),
+            (24, Decimal("NaN")),
+            (24, Decimal("Infinity")),
+        ],
+    )
+    def test_sin_las_dos_cifras_no_hay_clave(self, cantidad, total):
+        assert cons.clave_de_cargue(cantidad, total) is None
+
+    def test_los_centavos_cuentan(self):
+        assert cons.clave_de_cargue(1, Decimal("10.25")) != cons.clave_de_cargue(1, Decimal("10"))
+
+
+class TestElCruceDeLosLotesVacios:
+    def test_el_caso_real_del_lote_23866(self):
+        radicado = _cert_de_prueba(
+            "23852",
+            tuple(str(v) for _, _, v in _las_24_del_23852()),
+            fecha=cons.leer_fecha(FECHA_23852),
+        )
+        consolidado = _consolidado_con(
+            [radicado, _cert_de_prueba("23866")],
+            {"23866": _del_portal(FECHA_23866, 24, "6840642.00")},
+        )
+        (cruce,) = consolidado.cruce_de_vacios()
+        assert cruce.que_salio == cons.CRUCE_UNO
+        assert (cruce.fecha, cruce.cantidad, cruce.total) == (
+            datetime(2025, 10, 8, 15, 4, 52),
+            24,
+            TOTAL_23866,
+        )
+        lote = cruce.unico
+        assert lote.cert.lote == "23852" and lote.fecha == datetime(2025, 10, 8, 15, 18, 39)
+        assert lote.dias == 0 and lote.segundos == 13 * 60 + 47
+        assert len(lote.facturas) == 24 and lote.suma == TOTAL_23866
+
+    def test_la_misma_cantidad_con_otro_total_no_coincide(self):
+        consolidado = _consolidado_con(
+            [_cert_de_prueba("1", ("100", "200")), _cert_de_prueba("2"), _cert_de_prueba("3")],
+            {
+                "2": _del_portal("1/1/2026 8:00:00 a. m.", 2, "301"),  # otro total
+                "3": _del_portal("1/1/2026 8:00:00 a. m.", 3, "300"),  # otra cantidad
+            },
+        )
+        assert [c.que_salio for c in consolidado.cruce_de_vacios()] == [cons.CRUCE_NINGUNO] * 2
+
+    def test_sin_lo_de_mis_radicaciones_no_se_cruza(self):
+        consolidado = _consolidado_con(
+            [
+                _cert_de_prueba("1", ("100",)),
+                _cert_de_prueba("2"),
+                _cert_de_prueba("3"),
+                _cert_de_prueba("4"),
+            ],
+            {
+                "3": _del_portal("1/1/2026 8:00:00 a. m.", 1, "0"),
+                "4": _del_portal("", None, "100"),
+            },
+        )
+        cruces = consolidado.cruce_de_vacios()
+        assert [c.que_salio for c in cruces] == [cons.CRUCE_SIN_DATOS] * 3
+        assert not any(c.se_pudo or c.coinciden or c.vacios_iguales for c in cruces)
+
+    def test_varios_lotes_el_mas_cercano_en_fecha_va_primero(self):
+        consolidado = _consolidado_con(
+            [
+                _cert_de_prueba("10", ("38300",), fecha=datetime(2025, 11, 20, 15, 15)),
+                _cert_de_prueba("11", ("38300",), fecha=datetime(2025, 12, 1, 8, 0)),
+                _cert_de_prueba("12", ("38300",)),  # sin ninguna fecha: al final
+                _cert_de_prueba("9"),
+            ],
+            {"9": _del_portal("30/11/2025 9:00:00 a. m.", 1, "38300")},
+        )
+        (cruce,) = consolidado.cruce_de_vacios()
+        assert cruce.que_salio == cons.CRUCE_VARIOS and cruce.unico is None
+        assert [(l.cert.lote, l.dias) for l in cruce.coinciden] == [
+            ("11", 1),
+            ("10", -10),
+            ("12", None),
+        ]
+        assert cons._los_otros(cruce.coinciden[1:]) == (
+            "lote 10 (radicado el 20/11/2025, 10 días antes); lote 12"
+        )
+
+    def test_el_lote_radicado_sin_fecha_en_el_certificado_usa_la_de_mis_radicaciones(self):
+        consolidado = _consolidado_con(
+            [_cert_de_prueba("10", ("38300",)), _cert_de_prueba("9")],
+            {
+                "9": _del_portal("30/11/2025 9:00:00 a. m.", 1, "38300"),
+                "10": _del_portal("2/12/2025 7:00:00 a. m.", 1, "38300"),
+            },
+        )
+        (cruce,) = consolidado.cruce_de_vacios()
+        assert cruce.unico.fecha == datetime(2025, 12, 2, 7, 0) and cruce.unico.dias == 2
+
+    def test_las_tres_formas_de_contar_un_lote_radicado(self):
+        """Un lote que radicó 2 facturas y dejó 1 sin radicar: es el cargue de 2 que
+        radicó, el de 3 que subió y lo que Mis Radicaciones diga de él."""
+        consolidado = _consolidado_con(
+            [
+                _cert_de_prueba("50", ("100", "200"), ("50",)),
+                _cert_de_prueba("60"),
+                _cert_de_prueba("61"),
+                _cert_de_prueba("62"),
+                _cert_de_prueba("63"),
+            ],
+            {
+                "50": _del_portal("1/1/2026 8:00:00 a. m.", 4, "999"),
+                "60": _del_portal("1/1/2026 9:00:00 a. m.", 2, "300"),  # lo que radicó
+                "61": _del_portal("1/1/2026 9:00:00 a. m.", 3, "350"),  # lo que subió
+                "62": _del_portal("1/1/2026 9:00:00 a. m.", 4, "999"),  # Mis Radicaciones
+                "63": _del_portal("1/1/2026 9:00:00 a. m.", 3, "300"),  # una mezcla: no
+            },
+        )
+        assert [(c.cert.lote, c.que_salio) for c in consolidado.cruce_de_vacios()] == [
+            ("60", cons.CRUCE_UNO),
+            ("61", cons.CRUCE_UNO),
+            ("62", cons.CRUCE_UNO),
+            ("63", cons.CRUCE_NINGUNO),
+        ]
+
+    def test_una_no_radicada_sin_valor_no_arma_el_cargue_completo(self):
+        consolidado = _consolidado_con(
+            [_cert_de_prueba("50", ("100", "200"), (None,)), _cert_de_prueba("61")],
+            {"61": _del_portal("1/1/2026 9:00:00 a. m.", 3, "300")},
+        )
+        assert [c.que_salio for c in consolidado.cruce_de_vacios()] == [cons.CRUCE_NINGUNO]
+
+    def test_las_notas_de_ajuste_y_los_que_no_radicaron_no_son_el_lote_que_coincide(self):
+        de_notas = _cert_de_prueba("20", ("38300",), tipo=cons.TIPO_NOTAS)
+        con_nota = _cert_de_prueba("21", ("38300",))
+        con_nota.radicadas[0].con_nota = True
+        sin_radicar = _cert_de_prueba("22", (), ("38300",))
+        no_se_leyo = _cert_de_prueba("23", ("38300",), error="no se pudo leer el PDF")
+        consolidado = _consolidado_con(
+            [de_notas, con_nota, sin_radicar, no_se_leyo, _cert_de_prueba("9")],
+            {"9": _del_portal("30/11/2025 9:00:00 a. m.", 1, "38300")},
+        )
+        assert sin_radicar.solo_no_radicadas
+        (cruce,) = consolidado.cruce_de_vacios()
+        assert cruce.cert.lote == "9" and cruce.que_salio == cons.CRUCE_NINGUNO
+
+    def test_el_lote_que_esta_en_dos_archivos_cuenta_una_vez(self):
+        consolidado = _consolidado_con(
+            [
+                _cert_de_prueba("10", ("38300",)),
+                _cert_de_prueba("10", ("38300",)),
+                _cert_de_prueba("9"),
+                _cert_de_prueba("9"),
+            ],
+            {"9": _del_portal("30/11/2025 9:00:00 a. m.", 1, "38300")},
+        )
+        (cruce,) = consolidado.cruce_de_vacios()
+        assert cruce.que_salio == cons.CRUCE_UNO and cruce.vacios_iguales == []
+
+    def test_los_lotes_vacios_iguales_son_el_mismo_cargue(self):
+        consolidado = _consolidado_con(
+            [_cert_de_prueba(lote) for lote in ("1", "2", "3", "4")],
+            {
+                "1": _del_portal("2/12/2025 10:00:00 a. m.", 5, "999999"),
+                "2": _del_portal("2/12/2025 10:05:00 a. m.", 5, "999999.00"),
+                "3": _del_portal("2/12/2025 10:09:00 a. m.", 5, "999999"),
+                "4": _del_portal("2/12/2025 11:00:00 a. m.", 2, "1000"),
+            },
+        )
+        cruces = {c.cert.lote: c for c in consolidado.cruce_de_vacios()}
+        assert cruces["1"].vacios_iguales == ["2", "3"]
+        assert cruces["2"].vacios_iguales == ["1", "3"]
+        assert cruces["4"].vacios_iguales == []
+        cifras = cons.cifras_de(consolidado)
+        assert (cifras.cruce_ninguno, cifras.cargues_sin_lote) == (4, 2)
+        # Tres lotes vacíos del mismo cargue se cuentan una sola vez.
+        assert (cifras.facturas_sin_lote, cifras.valor_sin_lote) == (7, Decimal("1000999"))
+        assert cons.lineas_del_cruce(cifras)[1] == (
+            "Sin lote que coincida: 4 lotes vacíos, que son 2 cargues distintos y dicen "
+            "7 facturas por $ 1.000.999,00"
+        )
+
+    def test_sin_lotes_vacios_no_hay_cruce(self):
+        consolidado = _consolidado_con([_cert_de_prueba("1", ("100",))])
+        assert consolidado.cruce_de_vacios() == []
+        assert cons.lineas_del_cruce(cons.cifras_de(consolidado)) == []
+
+    def test_lo_que_dice_el_cruce(self):
+        def frases(**cifras) -> list[str]:
+            base = dict(
+                certificados=10,
+                facturas=0,
+                valor=Decimal(0),
+                notas=0,
+                valor_notas=Decimal(0),
+                vacios=5,
+                solo_no_radicadas=0,
+                no_cuadran=0,
+                repetidas=0,
+                no_son=0,
+            )
+            return cons.lineas_del_cruce(cons.Cifras(**(base | cifras)))
+
+        assert frases(cruce_sin_datos=5) == [
+            "Cruce de los lotes vacíos: no se pudo. De los 5 falta lo que Mis Radicaciones "
+            "dice de cada uno (lo anota el robot al listar los lotes)"
+        ]
+        assert frases(cruce_uno=3, cruce_varios=1, cruce_sin_datos=1) == [
+            "Cruce de los lotes vacíos (cantidad de facturas y total, contra los lotes "
+            "radicados): 3 con un solo lote que coincide, 1 con varios y 0 con ninguno; de 1 "
+            "falta lo de Mis Radicaciones"
+        ]
+        assert frases(
+            cruce_uno=2,
+            cruce_ninguno=3,
+            cargues_sin_lote=1,
+            facturas_sin_lote=1,
+            valor_sin_lote=Decimal("38300"),
+        )[1] == (
+            "Sin lote que coincida: 3 lotes vacíos, que son el mismo cargue y dicen 1 factura "
+            "por $ 38.300,00"
+        )
+
+    def test_a_cuantos_dias(self):
+        assert [cons._a_cuantos_dias(d) for d in (None, 0, 1, -1, 12, -1200)] == [
+            "",
+            "el mismo día",
+            "1 día después",
+            "1 día antes",
+            "12 días después",
+            "1.200 días antes",
+        ]
+
+    def test_muchos_lotes_que_coinciden_caben_en_una_celda(self):
+        lotes = [
+            cons.LoteQueCoincide(_cert_de_prueba(str(n), ("1",)), None, None, None)
+            for n in range(1, 14)
+        ]
+        texto = cons._los_otros(lotes)
+        assert texto.startswith("lote 1; lote 2; ") and texto.endswith("lote 10; y 3 más")
+
+
+class TestElExcelConElCruceDeLosVacios:
+    """Del PDF al Excel: el caso del 23866, un lote con varios que coinciden, uno con
+    ninguno y uno del que el robot no anotó nada."""
+
+    @pytest.fixture(scope="class")
+    def carpeta(self, tmp_path_factory):
+        base = tmp_path_factory.mktemp("cruce")
+        _poner(
+            base,
+            "23852",
+            pdf_de_certificado("23852", str(uuid.uuid4()), _las_24_del_23852(), fecha=FECHA_23852),
+        )
+        for lote in ("23866", "23877", "23884"):
+            _poner(
+                base,
+                lote,
+                pdf_de_certificado(
+                    lote, str(uuid.uuid4()), [], cantidad=24, sin_fecha_ni_total=True
+                ),
+            )
+        # Dos lotes de una sola consulta de $ 38.300: el mismo total por casualidad.
+        _poner(
+            base,
+            "700030",
+            pdf_de_certificado(
+                "700030",
+                str(uuid.uuid4()),
+                [("FMED500001", "HUS600001", Decimal("38300.00"))],
+                fecha="11/20/2025 3:15:00 PM",
+            ),
+        )
+        _poner(
+            base,
+            "700031",
+            pdf_de_certificado(
+                "700031",
+                str(uuid.uuid4()),
+                [("FMED500002", "HUS600002", Decimal("38300.00"))],
+                fecha="12/1/2025 8:00:00 AM",
+            ),
+        )
+        # Radicó 2 y dejó 1 sin radicar: Mis Radicaciones dice las 3.
+        _poner(
+            base,
+            "700050",
+            pdf_de_certificado(
+                "700050",
+                str(uuid.uuid4()),
+                [
+                    ("FMED500010", "HUS600010", Decimal("254500.00")),
+                    ("FMED500011", "HUS600011", Decimal("38300.00")),
+                ],
+                fecha="11/5/2026 7:45:53 AM",
+                no_radicadas=(("HUS600012", Decimal("814500.00")),),
+            ),
+        )
+        for lote, cantidad in (
+            ("600010", 1),
+            ("600011", 5),
+            ("600013", 9),
+            ("600014", 7),
+            ("600015", 3),
+        ):
+            _poner(
+                base,
+                lote,
+                pdf_de_certificado(
+                    lote, str(uuid.uuid4()), [], cantidad=cantidad, sin_fecha_ni_total=True
+                ),
+            )
+        # Todas no radicadas: no es un lote vacío y no entra al cruce.
+        _poner(
+            base,
+            "600020",
+            pdf_de_certificado(
+                "600020",
+                str(uuid.uuid4()),
+                [],
+                no_radicadas=(("HUS600001", Decimal("38300.00")),),
+                sin_fecha_ni_total=True,
+            ),
+        )
+        robot = base / "_robot"
+        robot.mkdir()
+        total = "$ 6.840.642,00"
+        (robot / "avance_cuenta-de-prueba.json").write_text(
+            json.dumps(
+                {
+                    "lotes": {
+                        "23866": {"fecha": FECHA_23866, "cantidad": "24", "total": total},
+                        "23877": {
+                            "fecha": "8/10/2025 3:09:11 p. m.",
+                            "cantidad": "24",
+                            "total": total,
+                        },
+                        "23884": {
+                            "fecha": "8/10/2025 3:12:40 p. m.",
+                            "cantidad": "24",
+                            "total": total,
+                        },
+                        "600010": {
+                            "fecha": "30/11/2025 9:00:00 a. m.",
+                            "cantidad": "1",
+                            "total": "$ 38.300,00",
+                        },
+                        "600011": {
+                            "fecha": "2/12/2025 10:00:00 a. m.",
+                            "cantidad": "5",
+                            "total": "$ 999.999,00",
+                        },
+                        # 600013: el robot no lo listó. 600014: el portal dice $ 0.
+                        "600014": {
+                            "fecha": "3/12/2025 8:00:00 a. m.",
+                            "cantidad": "7",
+                            "total": "$ 0,00",
+                        },
+                        "600015": {
+                            "fecha": "5/11/2026 7:50:00 a. m.",
+                            "cantidad": "3",
+                            "total": "$ 1.107.300,00",
+                        },
+                        "700050": {
+                            "fecha": "5/11/2026 7:45:15 a. m.",
+                            "cantidad": "3",
+                            "total": "$ 1.107.300,00",
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        return base
+
+    @pytest.fixture(scope="class")
+    def armado(self, carpeta):
+        return cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+
+    @pytest.fixture(scope="class")
+    def libro(self, armado):
+        return openpyxl.load_workbook(armado[0])
+
+    def test_las_hojas(self, libro):
+        assert libro.sheetnames == [
+            "LEEME",
+            "FACTURAS RADICADAS",
+            "RESUMEN POR LOTE",
+            "NOTAS DE AJUSTE",
+            "SIN FACTURAS RADICADAS",
+            "CRUCE DE LOTES VACÍOS",
+            "FACTURAS DEL CRUCE",
+            "FACTURAS DE LOTES SIN RADICAR",
+            "NO RADICADAS",
+            "REVISAR",
+        ]
+        assert all(len(nombre) <= 31 for nombre in libro.sheetnames)  # el tope de Excel
+
+    def test_el_cruce_lote_por_lote(self, libro):
+        hoja = libro["CRUCE DE LOTES VACÍOS"]
+        assert [c.value for c in hoja[1]] == [
+            "LOTE VACÍO",
+            "FECHA EN MIS RADICACIONES",
+            "FACTURAS EN MIS RADICACIONES",
+            "TOTAL FACTURADO EN MIS RADICACIONES",
+            "QUÉ SALIÓ DEL CRUCE",
+            "LOTES RADICADOS CON ESA CANTIDAD Y ESE TOTAL",
+            "LOTE QUE COINCIDE (EL MÁS CERCANO EN FECHA)",
+            "RADICADO EL",
+            "DÍAS ENTRE LOS DOS",
+            "FACTURAS RADICADAS EN ESE LOTE",
+            "TOTAL RADICADO DE ESE LOTE",
+            "NO RADICADAS EN ESE LOTE",
+            "LOS OTROS LOTES QUE COINCIDEN",
+            "OTROS LOTES VACÍOS CON ESA CANTIDAD Y ESE TOTAL",
+            "CERTIFICADO DEL LOTE QUE COINCIDE",
+        ]
+        filas = {f[0]: f[1:14] for f in hoja.iter_rows(min_row=2, values_only=True)}
+        assert list(filas) == [23866, 23877, 23884, 600010, 600011, 600013, 600014, 600015]
+        radicado_el = datetime(2025, 10, 8, 15, 18, 39)
+        assert filas[23866] == (
+            datetime(2025, 10, 8, 15, 4, 52),
+            24,
+            6840642,
+            cons.CRUCE_UNO,
+            1,
+            23852,
+            radicado_el,
+            0,
+            24,
+            6840642,
+            0,
+            None,
+            "23877; 23884",
+        )
+        assert filas[23884][3:8] == (cons.CRUCE_UNO, 1, 23852, radicado_el, 0)
+        assert filas[23884][12] == "23866; 23877"
+        # Una consulta de $ 38.300: dos lotes radicaron eso. Primero el más cercano.
+        assert filas[600010][3:13] == (
+            cons.CRUCE_VARIOS,
+            2,
+            700031,
+            datetime(2025, 12, 1, 8, 0),
+            1,
+            1,
+            38300,
+            0,
+            "lote 700030 (radicado el 20/11/2025, 10 días antes)",
+            None,
+        )
+        assert filas[600011][3:13] == (cons.CRUCE_NINGUNO, 0) + (None,) * 8
+        # Del 600013 el robot no anotó nada, y del 600014 el portal dice $ 0.
+        assert filas[600013] == (None, None, None, cons.CRUCE_SIN_DATOS) + (None,) * 9
+        assert filas[600014][:5] == (datetime(2025, 12, 3, 8, 0), 7, 0, cons.CRUCE_SIN_DATOS, None)
+        # El 700050 radicó 2 de las 3 que dice Mis Radicaciones.
+        assert filas[600015][3:11] == (
+            cons.CRUCE_UNO,
+            1,
+            700050,
+            datetime(2026, 11, 5, 7, 45, 53),
+            0,
+            2,
+            292800,
+            1,
+        )
+
+    def test_los_formatos_el_enlace_y_el_amarillo(self, libro):
+        hoja = libro["CRUCE DE LOTES VACÍOS"]
+        assert hoja["B2"].number_format == cons.FORMATO_FECHA
+        assert hoja["H2"].number_format == cons.FORMATO_FECHA
+        assert hoja["D2"].number_format == cons.FORMATO_PESOS
+        assert hoja["K2"].number_format == cons.FORMATO_PESOS
+        assert hoja["O2"].hyperlink.target.startswith("23852/Certificado_Radicacion_23852_")
+        por_lote = {fila[0].value: fila for fila in hoja.iter_rows(min_row=2)}
+        # El que no coincide con ninguno no lleva enlace: no hay certificado que mostrar.
+        assert por_lote[600011][14].value is None and por_lote[600011][14].hyperlink is None
+        amarillos = {
+            lote for lote, fila in por_lote.items() if fila[4].fill.fgColor.rgb == "00FFF2CC"
+        }
+        assert amarillos == {600010, 600011, 600013, 600014}
+
+    def test_las_facturas_del_lote_que_coincide(self, libro):
+        hoja = libro["FACTURAS DEL CRUCE"]
+        assert [c.value for c in hoja[1]] == [
+            "LOTE VACÍO",
+            "LOTE QUE COINCIDE",
+            "N. RADICADO",
+            "N. FACTURA",
+            "VALOR RADICADO",
+            "FECHA RADICACIÓN",
+            "FACTURA COMO EN DINÁMICA",
+            "CERTIFICADO DEL LOTE QUE COINCIDE",
+        ]
+        filas = list(hoja.iter_rows(min_row=2, values_only=True))
+        # Las 24 del 23852, una vez por cada lote vacío de ese cargue, y las 2 del 700050.
+        # Del lote con varios que coinciden no se lista ninguna: no se sabe cuál es.
+        assert [(f[0], f[1]) for f in filas] == (
+            [(23866, 23852)] * 24
+            + [(23877, 23852)] * 24
+            + [(23884, 23852)] * 24
+            + [(600015, 700050)] * 2
+        )
+        assert filas[0][2:7] == (
+            "FMED172000",
+            "HUS415000",
+            254500,
+            datetime(2025, 10, 8, 15, 18, 39),
+            "HUS0000415000",
+        )
+        assert sum(f[4] for f in filas[:24]) == 6840642
+        assert [f[3] for f in filas[-2:]] == ["HUS600010", "HUS600011"]
+        assert hoja["E2"].number_format == cons.FORMATO_PESOS
+        assert hoja["H2"].hyperlink.target.startswith("23852/Certificado_Radicacion_23852_")
+
+    def test_las_cifras_y_las_frases(self, armado, libro):
+        cifras = cons.cifras_de(armado[1])
+        assert (cifras.vacios, cifras.solo_no_radicadas) == (8, 1)
+        assert (
+            cifras.cruce_uno,
+            cifras.cruce_varios,
+            cifras.cruce_ninguno,
+            cifras.cruce_sin_datos,
+        ) == (4, 1, 1, 2)
+        assert cifras.cruzados == 6
+        del_cruce = [
+            "Cruce de los lotes vacíos (cantidad de facturas y total, contra los lotes "
+            "radicados): 4 con un solo lote que coincide, 1 con varios y 1 con ninguno; de 2 "
+            "falta lo de Mis Radicaciones",
+            "Sin lote que coincida: 1 lote vacío, que dice 5 facturas por $ 999.999,00",
+        ]
+        consola = cons.resumen_en_texto(armado[1])
+        assert consola[4:6] == del_cruce
+        leeme = [str(f[0] or "") for f in libro["LEEME"].iter_rows(values_only=True)]
+        assert del_cruce[0] + ". Está en la hoja CRUCE DE LOTES VACÍOS." in leeme
+        assert del_cruce[1] + "." in leeme
+        junto = " ".join(leeme)
+        assert "CRUCE DE LOTES VACÍOS: cada lote vacío contra los lotes" in junto
+        assert "FACTURAS DEL CRUCE: las facturas radicadas del lote que coincide" in junto
+        assert "no lo dice el portal" in junto and "el lote vacío 23866 dice 24 facturas" in junto
+
+    def test_el_cruce_no_cambia_las_facturas_radicadas(self, armado, libro):
+        """Las facturas del cruce son una vista: no se suman al valor radicado."""
+        assert len(armado[1].filas()) == 24 + 1 + 1 + 2
+        assert libro["FACTURAS RADICADAS"].max_row == 1 + 28
+        assert armado[1].repetidas() == {}
+
+
+def test_el_cruce_sin_lotes_vacios_lo_dice_la_hoja(tmp_path):
+    _poner(tmp_path, "700010", pdf_de_certificado("700010", str(uuid.uuid4()), _filas(2)))
+    ruta, consolidado = cons.armar_consolidado(tmp_path, tmp_path / "c.xlsx")
+    libro = openpyxl.load_workbook(ruta)
+    assert libro["CRUCE DE LOTES VACÍOS"]["E2"].value == (
+        "Ningún certificado vino vacío: no hay nada que cruzar."
+    )
+    assert "FACTURAS DEL CRUCE" not in libro.sheetnames
+    assert not any("Cruce" in linea for linea in cons.resumen_en_texto(consolidado))
+
+
+def test_los_vacios_leidos_en_el_portal_sin_facturas_se_dicen_asi(tmp_path):
+    """Lo que pasó con los 204 de verdad: el «Resumen» de todos vino sin facturas."""
+    _poner(tmp_path, "700010", pdf_de_certificado("700010", str(uuid.uuid4()), _filas(2)))
+    for lote in ("600001", "600003"):
+        _poner(
+            tmp_path,
+            lote,
+            pdf_de_certificado(lote, str(uuid.uuid4()), [], cantidad=3, sin_fecha_ni_total=True),
+        )
+    resumenes = tmp_path / "_robot" / "resumenes"
+    resumenes.mkdir(parents=True)
+    for lote in ("600001", "600003"):
+        (resumenes / f"{lote}.json").write_text(
+            json.dumps(_resumen_leido(lote, [])), encoding="utf-8"
+        )
+    ruta, consolidado = cons.armar_consolidado(tmp_path, tmp_path / "c.xlsx")
+    consola = cons.resumen_en_texto(consolidado)
+    assert (
+        "Lotes vacíos con el «Resumen» leído en el portal: 2 de 2. Ninguno trae facturas en el "
+        "portal (esa pestaña solo lista las radicadas)" in consola
+    )
+    # Sin lo de Mis Radicaciones (aquí no hay avance del robot), el cruce no se puede.
+    assert (
+        "Cruce de los lotes vacíos: no se pudo. De los 2 falta lo que Mis Radicaciones dice de "
+        "cada uno (lo anota el robot al listar los lotes)" in consola
+    )
+    leeme = " ".join(
+        str(f[0] or "") for f in openpyxl.load_workbook(ruta)["LEEME"].iter_rows(values_only=True)
+    )
+    assert (
+        "De los 2 vacíos, el robot leyó en el portal el «Resumen» de 2. Ninguno trae facturas: "
+        "su pestaña «Facturas» solo lista las radicadas" in leeme
+    )
 
 
 class _AvanceDePrueba:
