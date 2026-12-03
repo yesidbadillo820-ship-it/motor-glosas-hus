@@ -8,6 +8,13 @@ GET  /entrada-unica/procesos/{id}/reporte    — el reporte en Excel
 GET  /entrada-unica/procesos/{id}/avance     — cómo va cada entidad del libro, contado ahora
 GET  /entrada-unica/control-de-envios.xlsx   — lo enviado a las entidades, en un Excel
 
+El paquete de COOSALUD (03-12-2026, CO-32, `app/services/paquete_coosalud.py`): el
+mismo POST /entrada-unica/procesos recibe el ZIP que se baja del portal VCO y lo arma por
+detrás (consolidados, planilla de VCO, plazos, listas, calidad y LEEME).
+POST /entrada-unica/procesos/{id}/paquete            — volver a armarlo (otra hoja o fecha)
+GET  /entrada-unica/procesos/{id}/paquete/zip        — la entrega completa, en un ZIP
+GET  /entrada-unica/procesos/{id}/paquete/archivo    — un archivo de la entrega (?ruta=…)
+
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
 
@@ -56,6 +63,7 @@ from app.services import (
     control_de_envios,
     envios_factura,
     masivo_del_ing,
+    paquete_coosalud,
     procesos_entrada,
 )
 from app.services.entrada_unica import TIPO_LIBRO_CARTERA
@@ -65,6 +73,9 @@ router = APIRouter(prefix="/entrada-unica", tags=["entrada-unica"])
 # El libro real del 20-10 pesa unos 2 MB; el tope deja margen sin dejar pasar
 # cualquier cosa.
 MAX_BYTES = 40 * 1024 * 1024
+# El ZIP de COOSALUD de 808 facturas (09-11-2026) se subió al chat, que no deja pasar
+# más de 30 MB. Cloudflare corta en 100 MB: el tope queda por debajo.
+MAX_BYTES_ZIP = 90 * 1024 * 1024
 
 
 class DecisionIn(BaseModel):
@@ -104,21 +115,86 @@ def _proceso(db: Session, proceso_id: int, usuario: UsuarioRecord) -> ProcesoEnt
     return p
 
 
+def _fecha_del_cargue(texto: Optional[str]) -> date:
+    """«03/12/2026», «2026-12-03» o vacío (hoy, en Bogotá)."""
+    from datetime import datetime as _dt
+
+    texto = (texto or "").strip()
+    if not texto:
+        return _hoy()
+    for formato in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return _dt.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    raise HTTPException(400, f"La fecha del cargue «{texto}» no se entiende: escríbala DD/MM/AAAA.")
+
+
+async def _hojas_de_radicacion(hojas: Optional[list[UploadFile]]) -> list[tuple[str, bytes]]:
+    """Las hojas de radicación que se suben con el paquete (el libro de Cartera del día
+    o la hoja de la BD de radicación, CO-04)."""
+    salida = []
+    for h in hojas or []:
+        if h is None or not (h.filename or "").strip():
+            continue
+        if not h.filename.lower().endswith((".xlsx", ".xlsm")):
+            raise HTTPException(
+                400,
+                f"«{h.filename}»: la hoja de radicación va en Excel (.xlsx), como la manda Cartera.",
+            )
+        contenido = await h.read()
+        if contenido:
+            if len(contenido) > MAX_BYTES:
+                raise HTTPException(413, f"«{h.filename}» pasa de 40 MB.")
+            salida.append((h.filename, contenido))
+    return salida
+
+
 @router.post("/procesos", status_code=202)
 async def subir_libro(
     archivo: UploadFile = File(...),
+    fecha_cargue: Optional[str] = Form(None),
+    hojas: Optional[list[UploadFile]] = File(None),
     db: Session = Depends(get_db),
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
+    """El libro de Cartera (.xlsx) o el ZIP de COOSALUD como sale del portal VCO (CO-32).
+
+    Con el ZIP van, si se quiere, la fecha del cargue (sin ella, hoy) y las hojas de
+    radicación del paquete (`hojas`); sin hojas, la radicación sale de los libros de
+    Cartera que ya se subieron aquí (CO-04)."""
     nombre = archivo.filename or "archivo.xlsx"
-    if not nombre.lower().endswith((".xlsx", ".xlsm")):
+    es_zip = nombre.lower().endswith(".zip")
+    if not es_zip and not nombre.lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(
             400,
-            "Suba el libro en Excel (.xlsx), como lo manda Cartera (GLOSAS_Y_DEVOLUCIONES).",
+            "Suba el libro en Excel (.xlsx), como lo manda Cartera (GLOSAS_Y_DEVOLUCIONES), o "
+            "el ZIP de COOSALUD tal como lo baja del portal VCO.",
         )
     contenido = await archivo.read()
     if not contenido:
         raise HTTPException(400, "El archivo llegó vacío. Vuelva a escogerlo.")
+    if es_zip:
+        if len(contenido) > MAX_BYTES_ZIP:
+            raise HTTPException(
+                413, "El ZIP pasa de 90 MB: súbalo por partes (cada ZIP de adentro por aparte)."
+            )
+        try:
+            paquete_coosalud.revisar_zip(contenido)
+        except paquete_coosalud.PaqueteInvalido as e:
+            raise HTTPException(400, f"«{nombre}»: {e}") from e
+        fecha = _fecha_del_cargue(fecha_cargue)
+        subidas = await _hojas_de_radicacion(hojas)
+        proceso = procesos_entrada.crear(
+            db,
+            usuario=usuario,
+            archivo_nombre=nombre,
+            contenido=contenido,
+            tipo_archivo=paquete_coosalud.TIPO,
+        )
+        paquete_coosalud.guardar_zip(proceso.codigo, contenido)
+        paquete_coosalud.lanzar(proceso.id, fecha_cargue=fecha, hojas=subidas)
+        return procesos_entrada.detalle(db, proceso)
     if len(contenido) > MAX_BYTES:
         raise HTTPException(413, "El archivo pasa de 40 MB: revise que sea el libro de Cartera.")
     proceso = procesos_entrada.crear(
@@ -126,6 +202,106 @@ async def subir_libro(
     )
     procesos_entrada.lanzar(proceso.id, contenido)
     return procesos_entrada.detalle(db, proceso)
+
+
+def _es_paquete(p: ProcesoEntradaRecord) -> bool:
+    return p.tipo_archivo == paquete_coosalud.TIPO
+
+
+def _solo_libros(p: ProcesoEntradaRecord) -> None:
+    if _es_paquete(p):
+        raise HTTPException(
+            409,
+            "Este proceso es un paquete de COOSALUD, no un libro de Cartera: lo suyo se baja "
+            "con «Bajar todo» y sus archivos.",
+        )
+
+
+@router.post("/procesos/{proceso_id}/paquete", status_code=202)
+async def volver_a_armar_el_paquete(
+    proceso_id: int,
+    fecha_cargue: Optional[str] = Form(None),
+    hojas: Optional[list[UploadFile]] = File(None),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Vuelve a armar el paquete con el ZIP guardado: con la hoja de Cartera que faltaba,
+    o con otra fecha de cargue. Lo anterior se reemplaza; el historial lo dice."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    if procesos_entrada._estado_visible(p) == procesos_entrada.EN_CURSO:
+        raise HTTPException(409, "El paquete todavía se está armando: espere a que termine.")
+    if paquete_coosalud.zip_guardado(p.codigo) is None:
+        raise HTTPException(
+            409, "El ZIP de este paquete ya no está guardado en el motor: súbalo otra vez."
+        )
+    fecha = _fecha_del_cargue(fecha_cargue)
+    subidas = await _hojas_de_radicacion(hojas)
+    p.estado = procesos_entrada.EN_CURSO
+    p.paso_actual = "Volviendo a armar el paquete…"
+    p.error = None
+    p.terminado_en = None
+    procesos_entrada._evento(
+        db,
+        p,
+        "PASO",
+        f"Se vuelve a armar, con fecha de cargue {fecha:%d/%m/%Y}"
+        + (
+            f" y {len(subidas)} hoja(s) de radicación nueva(s): " + ", ".join(n for n, _ in subidas)
+            if subidas
+            else ""
+        )
+        + ".",
+        email=usuario.email,
+        rol=usuario.rol,
+    )
+    db.commit()
+    paquete_coosalud.lanzar(p.id, fecha_cargue=fecha, hojas=subidas)
+    return procesos_entrada.detalle(db, p)
+
+
+def _paquete_terminado(p: ProcesoEntradaRecord) -> dict[str, Any]:
+    if not _es_paquete(p) or p.estado != procesos_entrada.TERMINADO:
+        raise HTTPException(409, "Los archivos salen cuando el paquete de COOSALUD está armado.")
+    import json as _json
+
+    return _json.loads(p.resumen_json or "{}")
+
+
+@router.get("/procesos/{proceso_id}/paquete/zip")
+def bajar_el_paquete(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    r = _paquete_terminado(p)
+    ruta = paquete_coosalud.zip_de_la_entrega(p.codigo, r.get("zip") or "")
+    if ruta is None:
+        raise HTTPException(
+            410, "La entrega ya no está guardada en el motor: vuelva a armar el paquete."
+        )
+    return FileResponse(ruta, media_type="application/zip", filename=ruta.name)
+
+
+@router.get("/procesos/{proceso_id}/paquete/archivo")
+def bajar_un_archivo_del_paquete(
+    proceso_id: int,
+    ruta: str = Query(..., min_length=1, max_length=400),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    r = _paquete_terminado(p)
+    if ruta not in {a.get("ruta") for a in r.get("archivos") or []}:
+        raise HTTPException(404, "Ese archivo no es de este paquete.")
+    destino = paquete_coosalud.archivo_de_la_entrega(p.codigo, ruta)
+    if destino is None:
+        raise HTTPException(
+            410, "El archivo ya no está guardado en el motor: vuelva a armar el paquete."
+        )
+    return FileResponse(destino, filename=destino.name)
 
 
 @router.get("/procesos")
@@ -198,6 +374,7 @@ def anotar_decision(
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
+    _solo_libros(p)
     try:
         procesos_entrada.registrar_decision(
             db, p, usuario, body.accion.upper(), body.nota or "", body.datos
@@ -214,6 +391,7 @@ def bajar_reporte(
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
+    _solo_libros(p)
     if p.estado != procesos_entrada.TERMINADO:
         raise HTTPException(409, "El reporte sale cuando el proceso termina.")
     return Response(
@@ -412,7 +590,9 @@ def envios_del_proceso(
     db: Session = Depends(get_db),
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
-    return procesos_entrada.envios(db, _proceso(db, proceso_id, usuario))
+    p = _proceso(db, proceso_id, usuario)
+    _solo_libros(p)
+    return procesos_entrada.envios(db, p)
 
 
 @router.post("/procesos/{proceso_id}/revision-previa", status_code=202)
@@ -423,6 +603,7 @@ def pedir_revision_previa(
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
+    _solo_libros(p)
     try:
         hecho = procesos_entrada.pedir_revision_previa(
             db, p, usuario, body.facturas, body.excel or ""
@@ -440,6 +621,7 @@ def autorizar_envio(
     usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
 ):
     p = _proceso(db, proceso_id, usuario)
+    _solo_libros(p)
     try:
         hecho = procesos_entrada.autorizar_envio(
             db,

@@ -960,9 +960,73 @@ def a_fecha(v):
         return None
 
 
+#: En cuántos renglones se busca el encabezado de la hoja de Cartera.
+_FILAS_PARA_ENCABEZADO = 20
+
+
 def _hdr_plano(valor: object) -> str:
     """'FECHA RADICACION' / 'DIAS \\nRADICACION VS RECEPCION' -> solo letras."""
     return re.sub(r"[^A-Z]", "", str(valor or "").upper())
+
+
+def filas_de_la_hoja_control(ruta: Path) -> list[tuple[str, object, int | None, object]]:
+    """Todos los renglones de la hoja de control de Cartera: (factura_norm, FECHA
+    RADICACION, DIAS RADICACION VS RECEPCION, FECHA RECEPCION), en su orden.
+
+    Una factura puede salir más de una vez (otra recepción de la misma factura):
+    aquí van todas. `leer_hoja_control` toma la primera; el motor (03-12-2026)
+    escoge la que corresponde a las glosas del paquete por su FECHA RECEPCION.
+    Los días se toman tal cual los trae la hoja; si no trae esa columna, se
+    cuentan hasta su FECHA RECEPCION; sin ninguna de las dos, van vacíos.
+    """
+    out: list[tuple[str, object, int | None, object]] = []
+    try:
+        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    except Exception:
+        return out
+    try:
+        # La hoja INICIAL primero (03-12-2026): el libro que se sube a «Subir
+        # Excel» trae también RATIFICADA, DEVOLUCIONES, I, R y D, y la primera
+        # que tuviera FACTURA y FECHA RADICACION no tiene por qué ser la buena.
+        hojas = sorted(wb.worksheets, key=lambda w: _hdr_plano(w.title) != "INICIAL")
+        for ws in hojas:
+            filas = ws.iter_rows(values_only=True)
+            # El encabezado, en los primeros renglones: el libro real de Cartera
+            # trae un título encima del de INICIAL (como lo lee «Importar
+            # recepción», `app/services/entrada_unica.py`). Antes solo se miraba
+            # el primero y ese libro no se leía.
+            i_f = i_r = i_d = i_rec = None
+            for _n, hdr in zip(range(_FILAS_PARA_ENCABEZADO), filas):
+                hs = [_hdr_plano(c) for c in (hdr or ())]
+                i_f = next((i for i, h in enumerate(hs) if h in ("NUMEROFACTURA", "FACTURA")), None)
+                i_r = next((i for i, h in enumerate(hs) if h == "FECHARADICACION"), None)
+                if i_f is not None and i_r is not None:
+                    i_d = next(
+                        (i for i, h in enumerate(hs) if h == "DIASRADICACIONVSRECEPCION"), None
+                    )
+                    i_rec = next((i for i, h in enumerate(hs) if h == "FECHARECEPCION"), None)
+                    break
+            if i_f is None or i_r is None:
+                continue
+            for r in filas:
+                if not r or i_f >= len(r) or i_r >= len(r):
+                    continue
+                f = norm_factura(r[i_f])
+                rad = a_fecha(r[i_r])
+                if not f or rad is None:
+                    continue
+                recepcion = a_fecha(r[i_rec]) if i_rec is not None and i_rec < len(r) else None
+                dias = None
+                if i_d is not None and i_d < len(r) and isinstance(r[i_d], (int, float)):
+                    dias = int(r[i_d])
+                elif recepcion is not None:
+                    dias = dias_habiles_entre(rad, recepcion)
+                out.append((f, rad, dias, recepcion))
+            if out:
+                break
+    finally:
+        wb.close()
+    return out
 
 
 def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
@@ -975,42 +1039,11 @@ def leer_hoja_control(ruta: Path) -> dict[str, tuple[object, int | None]]:
     glosa. Los días se toman tal cual los trae la hoja; si no trae esa columna,
     se cuentan hasta su FECHA RECEPCION. Sin ninguna de las dos, la factura
     queda con su radicación y sin días (se cuenta con la fecha de cada glosa).
+    Si la factura sale dos veces, vale el primer renglón.
     """
     out: dict[str, tuple[object, int | None]] = {}
-    try:
-        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
-    except Exception:
-        return out
-    try:
-        for ws in wb.worksheets:
-            filas = ws.iter_rows(values_only=True)
-            hdr = next(filas, None)
-            if not hdr:
-                continue
-            hs = [_hdr_plano(c) for c in hdr]
-            i_f = next((i for i, h in enumerate(hs) if h in ("NUMEROFACTURA", "FACTURA")), None)
-            i_r = next((i for i, h in enumerate(hs) if h == "FECHARADICACION"), None)
-            i_d = next((i for i, h in enumerate(hs) if h == "DIASRADICACIONVSRECEPCION"), None)
-            i_rec = next((i for i, h in enumerate(hs) if h == "FECHARECEPCION"), None)
-            if i_f is None or i_r is None:
-                continue
-            for r in filas:
-                if not r or i_f >= len(r) or i_r >= len(r):
-                    continue
-                f = norm_factura(r[i_f])
-                rad = a_fecha(r[i_r])
-                if not f or rad is None or f in out:
-                    continue
-                dias = None
-                if i_d is not None and i_d < len(r) and isinstance(r[i_d], (int, float)):
-                    dias = int(r[i_d])
-                elif i_rec is not None and i_rec < len(r) and a_fecha(r[i_rec]):
-                    dias = dias_habiles_entre(rad, a_fecha(r[i_rec]))
-                out[f] = (rad, dias)
-            if out:
-                break
-    finally:
-        wb.close()
+    for f, rad, dias, _recepcion in filas_de_la_hoja_control(ruta):
+        out.setdefault(f, (rad, dias))
     return out
 
 
@@ -1382,6 +1415,122 @@ def consolidar_facturas(archivos: list[Path]) -> tuple[list[str], list[list]]:
     if headers_base is None:
         raise ValueError("No se encontró ningún archivo de FACTURAS con datos.")
     return headers_base, filas
+
+
+def consolidar_lote(archivos: dict[str, list[Path]]) -> dict:
+    """GLOSAS, DETALLES y FACTURAS de un lote, consolidados, con sus avisos.
+
+    Es el paso de `main` que lo usan también el motor (Parte 1 de COOSALUD,
+    `app/services/paquete_coosalud.py`, 03-12-2026): una sola forma de leer el
+    paquete del portal. Devuelve el diccionario que `main` guarda por lote.
+    """
+    logger.info("[1/4] Consolidando GLOSAS...")
+    h_glosas, f_glosas, agrupado = consolidar_glosas(archivos[CARPETA_GLOSAS])
+    logger.info("  %d glosas · %d id_detalle distintos", len(f_glosas), len(agrupado))
+
+    logger.info("[2/4] Consolidando DETALLES (+ OBSERVACION FINAL)...")
+    h_det, f_det, glosados = consolidar_detalles(archivos[CARPETA_DETALLES], agrupado)
+    logger.info("  %d líneas de detalle · %d servicios glosados", len(f_det), len(glosados))
+
+    logger.info("[3/4] Consolidando FACTURAS...")
+    arch_fact = archivos.get(CARPETA_FACTURAS, [])
+    h_fact, f_fact = consolidar_facturas(arch_fact) if arch_fact else ([], [])
+    logger.info("  %d facturas", len(f_fact))
+
+    # Facturas con COPAGO/cuota moderadora: DGH les descuenta el copago
+    # al valor de los servicios, así que la objeción puede salir mayor
+    # y el cargue marcaría error de valor. Se avisa desde ya.
+    mapa_det = {norm_header(h): i for i, h in enumerate(h_det)}
+    idx_cm = mapa_det.get(norm_header("valor_cuota_moderadora"))
+    idx_fac_det = mapa_det.get(norm_header("numero_factura"))
+    if idx_cm is not None and idx_fac_det is not None:
+        copagos: dict[str, float] = {}
+        for fila_det in f_det:
+            cm = a_numero(fila_det[idx_cm])
+            if cm and cm > 0:
+                fkey = norm_factura(fila_det[idx_fac_det])
+                copagos[fkey] = copagos.get(fkey, 0.0) + cm
+        if copagos:
+            top = sorted(copagos.items(), key=lambda x: -x[1])
+            logger.warning(
+                "  OJO: %d factura(s) con COPAGO. Si DGH devuelve errores de "
+                "valor en este lote, casi seguro son estas (las de copago "
+                "grande suelen tocar A MANO en DGH): %s",
+                len(copagos),
+                " · ".join(f"{f} (${v:,.0f})" for f, v in top[:5]).replace(",", "."),
+            )
+
+    # Glosas cuyo id_detalle no apareció en ningún DETALLE (avisar, no perder).
+    ids_detalle = {g["id_detalle"] for g in glosados}
+    huerfanas = [k for k in agrupado if k not in ids_detalle]
+    if huerfanas:
+        logger.warning(
+            "OJO: %d id_detalle con glosas NO aparecen en los DETALLE (ej: %s)",
+            len(huerfanas),
+            ", ".join(huerfanas[:5]),
+        )
+    return {
+        "h_glosas": h_glosas,
+        "f_glosas": f_glosas,
+        "agrupado": agrupado,
+        "h_det": h_det,
+        "f_det": f_det,
+        "glosados": glosados,
+        "h_fact": h_fact,
+        "f_fact": f_fact,
+    }
+
+
+def escribir_consolidados(salida_lote: Path, sufijo: str, d: dict) -> None:
+    """CONSOLIDADO GLOSAS (con su hoja AGRUPADO), DETALLE y FACTURAS de un lote.
+
+    Los mismos tres archivos de siempre; los escribe `main` y el motor
+    (`paquete_coosalud`), para que salgan iguales por los dos caminos."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "GLOSAS"
+    escribir_hoja(ws, d["h_glosas"], d["f_glosas"])
+    ws2 = wb.create_sheet("AGRUPADO")
+    escribir_hoja(
+        ws2,
+        ["id_detalle", "OBSERVACION FINAL"],
+        [[k, v["observacion"]] for k, v in d["agrupado"].items()],
+    )
+    wb.save(salida_lote / f"CONSOLIDADO GLOSAS{sufijo}.xlsx")
+
+    wb = openpyxl.Workbook()
+    wb.active.title = "DETALLE"
+    escribir_hoja(wb.active, d["h_det"], d["f_det"])
+    wb.save(salida_lote / f"CONSOLIDADO DETALLE{sufijo}.xlsx")
+
+    if d["f_fact"]:
+        wb = openpyxl.Workbook()
+        wb.active.title = "FACTURAS"
+        escribir_hoja(wb.active, d["h_fact"], d["f_fact"])
+        wb.save(salida_lote / f"CONSOLIDADO FACTURAS{sufijo}.xlsx")
+
+
+def escribir_respuestas(ruta: Path, h_rta: list[str], f_rta: list[list]) -> None:
+    """El consolidado de RESPUESTAS (hoja BASE, la que lee el robot de VCO, más la
+    hoja FACTURAS con el número largo de cada factura, sin repetir).
+
+    Lo usan `main` (uno por lote) y el motor, que escribe la planilla única de
+    VCO con todos los lotes juntos (CO-06)."""
+    formatos_rta: list[str | None] = [None] * len(h_rta)
+    for col_fecha in ("FECHA RADICACION", "FECHA GLOSA", "FECHA DE VENCIMIENTO"):
+        formatos_rta[h_rta.index(col_fecha)] = "DD/MM/YYYY"
+    wb = openpyxl.Workbook()
+    wb.active.title = "BASE"
+    escribir_hoja(wb.active, h_rta, f_rta, formatos=formatos_rta)
+    pos_f2 = h_rta.index("numero_factura2")
+    vistas_f2: list[str] = []
+    for fila_rta in f_rta:
+        f2 = norm_texto(fila_rta[pos_f2])
+        if f2 and f2 not in vistas_f2:
+            vistas_f2.append(f2)
+    ws_fact2 = wb.create_sheet("FACTURAS")
+    escribir_hoja(ws_fact2, ["FACTURAS"], [[f2] for f2 in vistas_f2])
+    wb.save(ruta)
 
 
 def _iterar_base(path: Path) -> Iterator[list]:
@@ -2683,61 +2832,7 @@ def main(argv: list[str] | None = None) -> int:
         datos: dict[str, dict] = {}
         for nombre, archivos in lotes.items():
             logger.info("\n===== %s =====", nombre or "CONSOLIDANDO (sin lotes)")
-            logger.info("[1/4] Consolidando GLOSAS...")
-            h_glosas, f_glosas, agrupado = consolidar_glosas(archivos[CARPETA_GLOSAS])
-            logger.info("  %d glosas · %d id_detalle distintos", len(f_glosas), len(agrupado))
-
-            logger.info("[2/4] Consolidando DETALLES (+ OBSERVACION FINAL)...")
-            h_det, f_det, glosados = consolidar_detalles(archivos[CARPETA_DETALLES], agrupado)
-            logger.info("  %d líneas de detalle · %d servicios glosados", len(f_det), len(glosados))
-
-            logger.info("[3/4] Consolidando FACTURAS...")
-            arch_fact = archivos.get(CARPETA_FACTURAS, [])
-            h_fact, f_fact = consolidar_facturas(arch_fact) if arch_fact else ([], [])
-            logger.info("  %d facturas", len(f_fact))
-
-            # Facturas con COPAGO/cuota moderadora: DGH les descuenta el copago
-            # al valor de los servicios, así que la objeción puede salir mayor
-            # y el cargue marcaría error de valor. Se avisa desde ya.
-            mapa_det = {norm_header(h): i for i, h in enumerate(h_det)}
-            idx_cm = mapa_det.get(norm_header("valor_cuota_moderadora"))
-            idx_fac_det = mapa_det.get(norm_header("numero_factura"))
-            if idx_cm is not None and idx_fac_det is not None:
-                copagos: dict[str, float] = {}
-                for fila_det in f_det:
-                    cm = a_numero(fila_det[idx_cm])
-                    if cm and cm > 0:
-                        fkey = norm_factura(fila_det[idx_fac_det])
-                        copagos[fkey] = copagos.get(fkey, 0.0) + cm
-                if copagos:
-                    top = sorted(copagos.items(), key=lambda x: -x[1])
-                    logger.warning(
-                        "  OJO: %d factura(s) con COPAGO. Si DGH devuelve errores de "
-                        "valor en este lote, casi seguro son estas (las de copago "
-                        "grande suelen tocar A MANO en DGH): %s",
-                        len(copagos),
-                        " · ".join(f"{f} (${v:,.0f})" for f, v in top[:5]).replace(",", "."),
-                    )
-
-            # Glosas cuyo id_detalle no apareció en ningún DETALLE (avisar, no perder).
-            ids_detalle = {g["id_detalle"] for g in glosados}
-            huerfanas = [k for k in agrupado if k not in ids_detalle]
-            if huerfanas:
-                logger.warning(
-                    "OJO: %d id_detalle con glosas NO aparecen en los DETALLE (ej: %s)",
-                    len(huerfanas),
-                    ", ".join(huerfanas[:5]),
-                )
-            datos[nombre] = {
-                "h_glosas": h_glosas,
-                "f_glosas": f_glosas,
-                "agrupado": agrupado,
-                "h_det": h_det,
-                "f_det": f_det,
-                "glosados": glosados,
-                "h_fact": h_fact,
-                "f_fact": f_fact,
-            }
+            datos[nombre] = consolidar_lote(archivos)
 
         # --- Punto 4: base DGH filtrada y arreglada ----------------------------
         # Si la base falla (ruta mala, archivo abierto/corrupto) NO se aborta:
@@ -2942,29 +3037,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
             logger.info("  Escribiendo en %s ...", salida_lote)
-
-            wb = openpyxl.Workbook()
-            ws = wb.active
-            ws.title = "GLOSAS"
-            escribir_hoja(ws, d["h_glosas"], d["f_glosas"])
-            ws2 = wb.create_sheet("AGRUPADO")
-            escribir_hoja(
-                ws2,
-                ["id_detalle", "OBSERVACION FINAL"],
-                [[k, v["observacion"]] for k, v in d["agrupado"].items()],
-            )
-            wb.save(salida_lote / f"CONSOLIDADO GLOSAS{sufijo}.xlsx")
-
-            wb = openpyxl.Workbook()
-            wb.active.title = "DETALLE"
-            escribir_hoja(wb.active, d["h_det"], d["f_det"])
-            wb.save(salida_lote / f"CONSOLIDADO DETALLE{sufijo}.xlsx")
-
-            if d["f_fact"]:
-                wb = openpyxl.Workbook()
-                wb.active.title = "FACTURAS"
-                escribir_hoja(wb.active, d["h_fact"], d["f_fact"])
-                wb.save(salida_lote / f"CONSOLIDADO FACTURAS{sufijo}.xlsx")
+            escribir_consolidados(salida_lote, sufijo, d)
 
             # CONSOLIDADO RESPUESTAS GLOSAS: las respuestas predeterminadas del
             # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
@@ -2972,21 +3045,9 @@ def main(argv: list[str] | None = None) -> int:
             h_rta, f_rta, res_rta = generar_respuestas_glosas(
                 d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
             )
-            formatos_rta: list[str | None] = [None] * len(h_rta)
-            for col_fecha in ("FECHA RADICACION", "FECHA GLOSA", "FECHA DE VENCIMIENTO"):
-                formatos_rta[h_rta.index(col_fecha)] = "DD/MM/YYYY"
-            wb = openpyxl.Workbook()
-            wb.active.title = "BASE"
-            escribir_hoja(wb.active, h_rta, f_rta, formatos=formatos_rta)
-            pos_f2 = h_rta.index("numero_factura2")
-            vistas_f2: list[str] = []
-            for fila_rta in f_rta:
-                f2 = norm_texto(fila_rta[pos_f2])
-                if f2 and f2 not in vistas_f2:
-                    vistas_f2.append(f2)
-            ws_fact2 = wb.create_sheet("FACTURAS")
-            escribir_hoja(ws_fact2, ["FACTURAS"], [[f2] for f2 in vistas_f2])
-            wb.save(salida_lote / f"CONSOLIDADO RESPUESTAS GLOSAS{sufijo}.xlsx")
+            escribir_respuestas(
+                salida_lote / f"CONSOLIDADO RESPUESTAS GLOSAS{sufijo}.xlsx", h_rta, f_rta
+            )
             logger.info(
                 "  Respuestas a glosas: %d a tiempo (%s) · %d extemporáneas (%s).",
                 res_rta["a_tiempo"],

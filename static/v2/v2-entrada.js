@@ -29,6 +29,13 @@
                 objeciones que el Ing. Nelson sube a DGH, con lo listo de un libro
                 (POST …/masivo-del-ing) o con un export de SEGUIMIENTO que se sube
                 aparte (POST /entrada-unica/masivo-del-ing).
+                03-12-2026 (CO-32, Yesid: «que todo esto no sea aparte que se
+                integre bien con lo que ya tenemos hoy en el motor»): la misma
+                casilla recibe el ZIP de COOSALUD como sale del portal VCO. El
+                motor lo arma por detrás (app/services/paquete_coosalud.py) y la
+                pantalla muestra el paquete: cifras, la planilla de VCO
+                verificada, los plazos, las listas, la radicación de Cartera de
+                donde salió (CO-04), los archivos y «Volver a armar».
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
@@ -122,7 +129,8 @@
         'Subir Excel',
         'Suba el libro <b>GLOSAS_Y_DEVOLUCIONES</b> que manda Cartera. El motor lo revisa solo: reconoce las hojas, cruza la ' +
           'lista de Cartera con los conceptos de DGH, revisa los plazos y los valores, le dice qué encontró y qué sigue, y deja los ' +
-          'problemas en el buzón. <b>No envía nada ni carga nada sin su autorización.</b>',
+          'problemas en el buzón. También recibe el <b>ZIP de COOSALUD</b> como sale del portal VCO: lo organiza, lo consolida y ' +
+          'arma la planilla de VCO. <b>No envía nada ni carga nada sin su autorización.</b>',
         V2.esCoordinacion()
           ? '<button type="button" class="btn-secondary" id="eu-control" title="Todo lo enviado a las entidades: entidad, factura, valor, GI, canal, fecha, radicado y evidencia">' +
             V2.icono('descargar') + ' Control de envíos</button> ' +
@@ -131,12 +139,13 @@
           : '',
         'Entrada única'
       ) +
-      '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera</h2>' +
+      '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera o el paquete de COOSALUD</h2>' +
       '<label class="eu-zona" for="eu-archivo" id="eu-zona">' +
       '<span class="eu-zona-ico" data-icono="subir" aria-hidden="true"></span>' +
-      '<span class="eu-zona-t">Arrastre aquí el libro, o haga clic para escogerlo</span>' +
-      '<span class="eu-zona-p">Excel (.xlsx), como lo manda Cartera: hojas INICIAL, RATIFICADA, DEVOLUCIONES, I, R y D.</span>' +
-      '<input type="file" id="eu-archivo" accept=".xlsx,.xlsm" class="eu-oculto"/></label>' +
+      '<span class="eu-zona-t">Arrastre aquí el libro o el ZIP de COOSALUD, o haga clic para escogerlo</span>' +
+      '<span class="eu-zona-p">El libro en Excel (.xlsx), como lo manda Cartera: hojas INICIAL, RATIFICADA, DEVOLUCIONES, I, R y D. ' +
+      'O el ZIP de COOSALUD (.zip) tal como lo baja del portal VCO, con sus zips adentro.</span>' +
+      '<input type="file" id="eu-archivo" accept=".xlsx,.xlsm,.zip" class="eu-oculto"/></label>' +
       '<div id="eu-avance" aria-live="polite"></div></section>' +
       '<div id="eu-resultado"></div>' +
       '<section class="v2-caja eu-bloque" aria-labelledby="eu-hist-t"><h2 class="v2-seccion-titulo" id="eu-hist-t">Procesos anteriores</h2>' +
@@ -175,9 +184,9 @@
 
   function subir(cont, archivo) {
     var avance = cont.querySelector('#eu-avance');
-    if (!/\.(xlsx|xlsm)$/i.test(archivo.name)) {
+    if (!/\.(xlsx|xlsm|zip)$/i.test(archivo.name)) {
       avance.innerHTML = '<div class="v2-estado v2-estado-error" role="alert">«' + esc(archivo.name) +
-        '» no es un Excel (.xlsx). Suba el libro como lo manda Cartera.</div>';
+        '» no es un Excel (.xlsx) ni un ZIP. Suba el libro como lo manda Cartera, o el ZIP de COOSALUD como sale de VCO.</div>';
       return;
     }
     avance.innerHTML = V2.cargando('Subiendo «' + archivo.name + '» (' + tamano(archivo.size) + ')…');
@@ -214,7 +223,8 @@
           if (d.estado === 'EN_CURSO') {
             var s = Math.round((Date.now() - desde) / 1000);
             avance.innerHTML = V2.cargando(
-              'Revisando el libro (proceso ' + d.codigo + ', ' + s + ' s). ' + (d.paso_actual || '') + ' Puede seguir trabajando: el resultado queda guardado.'
+              (esPaquete(d) ? 'Armando el paquete de COOSALUD (proceso ' : 'Revisando el libro (proceso ') +
+                d.codigo + ', ' + s + ' s). ' + (d.paso_actual || '') + ' Puede seguir trabajando: el resultado queda guardado.'
             );
             sondeo = setTimeout(una, 1500);
             return;
@@ -253,7 +263,7 @@
       : '';
     var inicio =
       '<td><span class="v2-codigo">' + esc(p.codigo) + '</span></td>' +
-      '<td class="eu-archivo">' + esc(p.archivo_nombre) + repetido + '</td>' +
+      '<td class="eu-archivo">' + esc(p.archivo_nombre) + (esPaquete(p) ? ' ' + tag('Paquete COOSALUD', 'azul') : '') + repetido + '</td>' +
       '<td>' + esc(p.usuario_nombre || p.usuario_email) + '</td>' +
       '<td>' + esc(fechaHora(p.creado_en)) + '</td>';
     if (op.quitados) {
@@ -486,6 +496,7 @@
   }
 
   function pintarResultado(cont, d) {
+    if (esPaquete(d)) return pintarPaquete(cont, d);
     var caja = cont.querySelector('#eu-resultado');
     var r = d.resultado || {};
     var res = r.resumen || {};
@@ -926,6 +937,206 @@
         .join('') +
       '</ol></details>'
     );
+  }
+
+  // ── El paquete de COOSALUD (03-12-2026, CO-32) ─────────────────────
+  //
+  // Yesid: «quiero que todo eso que hacemos por fuera el motor lo haga
+  // directamente» y «que todo esto no sea aparte que se integre bien con lo que
+  // ya tenemos hoy en el motor». El ZIP de VCO entra por esta misma casilla y el
+  // motor lo arma por detrás (app/services/paquete_coosalud.py): consolidados,
+  // planilla de VCO verificada, plazos, listas, piloto, SOPORTES y el Excel de
+  // CALIDAD. La radicación sale de los libros de Cartera (CO-04), nunca de VCO.
+  var PAQUETE = 'PAQUETE_COOSALUD';
+
+  function esPaquete(d) {
+    return !!d && d.tipo_archivo === PAQUETE;
+  }
+
+  function filasHtml(cabeza, filas) {
+    return (
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      filas.join('') + '</tbody></table></div>'
+    );
+  }
+
+  // Puro: los pasos de un paquete.
+  function pasosPaqueteHtml(d) {
+    var r = d.resultado || {};
+    var ver = r.verificacion || {};
+    var rad = r.radicacion || {};
+    var hecho = d.estado === 'TERMINADO';
+    var pasos = [
+      { t: 'Recibido', ok: true, d: tamano(d.archivo_bytes) },
+      { t: 'Consolidado', ok: hecho, d: hecho ? V2.num((r.lotes || []).length) + ' lote(s) de 300' : '' },
+      { t: 'Radicación de Cartera', ok: hecho && !!rad.con, d: hecho ? V2.num(rad.con || 0) + ' de ' + V2.num(r.facturas || 0) + ' facturas' : '' },
+      { t: 'Planilla de VCO', ok: hecho && !!ver.verde, d: hecho ? (rad.planilla ? (ver.verde ? 'Verificada: VERDE' : 'ROJO') : 'No salió') : '' },
+      { t: 'Entrega', ok: hecho, d: hecho ? V2.num((r.archivos || []).length) + ' archivos' : '' },
+    ];
+    return (
+      '<ol class="rd-camino eu-pasos" aria-label="Lo que hizo el motor con el paquete">' +
+      pasos.map(function (p) {
+        return '<li class="rd-paso ' + (p.ok ? 'rd-azul' : 'rf-paso-luego') + '"><span class="rd-paso-k">' + (p.ok ? '✓ ' : '') + esc(p.t) +
+          '</span><small>' + esc(p.d || '') + '</small></li>';
+      }).join('') +
+      '</ol>'
+    );
+  }
+
+  // Puro: el cuerpo de un paquete armado (sin la cabecera ni el historial).
+  function paqueteHtml(d) {
+    var r = d.resultado || {};
+    var rta = r.respuestas || {};
+    var rad = r.radicacion || {};
+    var ver = r.verificacion || {};
+    var alertas = '';
+    if (!rad.planilla) {
+      alertas += '<div class="eu-falta" role="alert"><b>No salió la planilla de VCO.</b> Ninguna factura del paquete está en un libro de ' +
+        'Cartera del motor, y la extemporaneidad no se cuenta con la radicación de VCO (CO-04). Suba el libro GLOSAS_Y_DEVOLUCIONES ' +
+        'del día con «Volver a armar». Lo demás salió igual.</div>';
+    } else if (!ver.verde) {
+      alertas += '<div class="eu-falta" role="alert"><b>La planilla de VCO dio ROJO: no la use todavía.</b> Del portal salen ' +
+        V2.num(ver.glosas_portal || 0) + ' glosas y la planilla trae ' + V2.num(ver.glosas_planilla || 0) + ': faltan ' + V2.num(ver.faltan || 0) +
+        ', sobran ' + V2.num(ver.sobran || 0) + ' y ' + V2.num(ver.distintas || 0) + ' son distintas. El lector del robot lee ' +
+        V2.num(ver.lector_del_robot_glosas || 0) + ' de ' + V2.num(ver.contestadas || 0) + ' con respuesta.' +
+        (ver.lector_del_robot_error ? ' El lector dijo: ' + esc(ver.lector_del_robot_error) + '.' : '') + '</div>';
+    }
+    if (rad.sin) {
+      var lista = rad.sin_lista || [];
+      alertas += '<div class="eu-falta" role="alert"><b>' + V2.num(rad.sin) + ' factura(s) sin la radicación de Cartera.</b> Van sin ' +
+        'respuesta en la planilla hasta que suba la hoja que las trae (CO-04), y no están en ninguna lista: ' +
+        esc(lista.join(', ')) + (rad.sin > lista.length ? ' …' : '') + '</div>';
+    }
+    var tarjetas =
+      '<div class="stat-grid eu-cifras">' +
+      V2.tarjeta({ etiqueta: 'Facturas', valor: V2.num(r.facturas || 0), plata: r.valor_glosado || 0, nota: V2.num(r.glosas || 0) + ' glosas · ' + V2.num((r.lotes || []).length) + ' lote(s) de 300', icono: 'bandeja', tono: 'azul', fuente: 'los archivos del portal VCO; el valor, la suma del DETALLE de cada factura' }) +
+      V2.tarjeta({ etiqueta: 'Extemporáneas', valor: V2.num(rta.RE9502 || 0), nota: 'glosas con RE9502 · ' + V2.num(rta.facturas_extemporaneas || 0) + ' facturas', icono: 'reloj', tono: rta.RE9502 ? 'ambar' : 'gris', fuente: 'la radicación del hospital y los días de la hoja de Cartera (CO-04)' }) +
+      V2.tarjeta({ etiqueta: 'A tiempo', valor: V2.num(rta.RE9901 || 0), nota: 'glosas con RE9901 y el texto de su tipo (CO-07)', icono: 'lista', tono: 'azul', fuente: 'los textos fijos del área (OBS_POR_TIPO de consolidar_coosalud.py)' }) +
+      V2.tarjeta({ etiqueta: 'Calidad para las médicas', valor: V2.num(rta.calidad_medicas || 0), nota: 'glosas a tiempo, en blanco en la planilla (CO-09)', icono: 'analizar', tono: rta.calidad_medicas ? 'ambar' : 'gris', fuente: 'las glosas de CALIDAD que llegaron a tiempo' }) +
+      V2.tarjeta({ etiqueta: 'Planilla de VCO', valor: rad.planilla ? (ver.verde ? 'VERDE' : 'ROJO') : 'NO SALIÓ', nota: V2.num(ver.glosas_planilla || 0) + ' de ' + V2.num(ver.glosas_portal || 0) + ' glosas del portal · el robot lee ' + V2.num(ver.lector_del_robot_glosas || 0), icono: 'validador', tono: rad.planilla && ver.verde ? 'verde' : 'rojo', fuente: 'cada glosa de la planilla contra los archivos del portal, y el mismo lector del robot de VCO' }) +
+      '</div>';
+    var plazos = (r.plazos || []).map(function (g) {
+      return '<tr><td>' + esc(g.grupo) + '</td><td class="num">' + V2.num(g.facturas) + '</td><td class="num">' + V2.num(g.glosas) +
+        '</td><td class="num">' + V2.cop(g.valor) + '</td></tr>';
+    });
+    var listas = (r.listas || []).map(function (l) {
+      return '<tr><td><b>LISTA ' + esc(l.numero) + '</b></td><td>' + esc(l.nombre) + '</td><td class="num">' + V2.num(l.facturas) + '</td></tr>';
+    });
+    var fuentes = (rad.fuentes || []).map(function (f) {
+      return '<li>' + esc(f.etiqueta) + ': <b>' + V2.num(f.facturas) + '</b> factura(s)</li>';
+    }).join('');
+    var archivos = (r.archivos || []).map(function (a) {
+      return '<tr><td><button type="button" class="v2-btn-fila" data-paq-archivo="' + esc(a.ruta) + '" data-paq-nombre="' + esc(a.nombre) + '">' +
+        V2.icono('descargar') + ' ' + esc(a.ruta) + '</button></td><td class="eu-texto">' + esc(a.que_es) + '</td><td class="num">' + esc(tamano(a.bytes)) + '</td></tr>';
+    });
+    var avisos = (r.avisos || []).map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('');
+    var calidad = r.calidad || {};
+    return (
+      alertas + tarjetas +
+      '<div class="eu-paquete-col">' +
+      '<section aria-labelledby="eu-paq-plazos"><h3 class="eu-sub" id="eu-paq-plazos">Plazos <small class="v2-tenue">15 días hábiles desde cada glosa; la factura va por la que vence primero (CO-03)</small></h3>' +
+      (plazos.length ? filasHtml('<th>Vencen</th><th class="num">Facturas</th><th class="num">Glosas</th><th class="num">Valor</th>', plazos) : V2.vacio('Sin facturas con radicación', 'Las que no tienen radicación de Cartera no entran a los plazos.')) +
+      '</section>' +
+      '<section aria-labelledby="eu-paq-listas"><h3 class="eu-sub" id="eu-paq-listas">Listas para el robot de VCO <small class="v2-tenue">número corto, una ventana por lista (CO-10)</small></h3>' +
+      (listas.length ? filasHtml('<th>Lista</th><th>Facturas que</th><th class="num">Facturas</th>', listas) : V2.vacio('Sin listas', 'Sale una lista cuando hay facturas con su radicación.')) +
+      '<p class="v2-tenue fx-nota">' +
+      (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
+      (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
+      (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
+      '</p></section></div>' +
+      '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
+      (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
+      '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
+      filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + '</section>' +
+      (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
+      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> contestar en VCO desde el motor, los OBJECIONES para DGH con la base, el MASIVO ' +
+      'y el correo del Ing., y el GI. Mientras tanto, la planilla y las listas sirven con el robot de siempre.</p>'
+    );
+  }
+
+  function pintarPaquete(cont, d) {
+    var caja = cont.querySelector('#eu-resultado');
+    var r = d.resultado || {};
+    var terminado = d.estado === 'TERMINADO';
+    var cabeza =
+      '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="capas" aria-hidden="true"></span><div><h2>' +
+      esc(d.codigo) + ' ' + estadoTag(d.estado) + ' ' + tag('Paquete COOSALUD', 'azul') + '</h2><p>«' + esc(d.archivo_nombre) + '» · ' +
+      esc(tamano(d.archivo_bytes)) + ' · subido por ' + esc(d.usuario_nombre || d.usuario_email) + ' el ' + esc(fechaHora(d.creado_en)) +
+      (r.fecha_cargue ? ' · fecha del cargue ' + esc(V2.fechaDia(r.fecha_cargue)) : '') +
+      (d.duracion_s != null ? ' · armado en ' + String(d.duracion_s).replace('.', ',') + ' s' : '') + '</p></div></div>' +
+      '<div class="v2-caja-herr">' +
+      (terminado ? '<button type="button" class="btn-secondary" id="eu-paq-zip">' + V2.icono('descargar') + ' Bajar todo</button> ' : '') +
+      (d.estado !== 'EN_CURSO' ? '<button type="button" class="btn-secondary" id="eu-paq-rearmar" title="Con la hoja de Cartera que faltaba, o con otra fecha de cargue">' + V2.icono('regenerar') + ' Volver a armar</button>' : '') +
+      '</div></div>';
+    var cuerpo;
+    if (d.estado === 'ERROR' || d.estado === 'INTERRUMPIDO') {
+      cuerpo = '<div class="v2-estado v2-estado-error" role="alert">' +
+        esc(d.estado === 'INTERRUMPIDO'
+          ? 'El armado se interrumpió (el motor se reinició mientras trabajaba). Oprima «Volver a armar»: el ZIP sigue guardado.'
+          : d.error || 'El paquete no se terminó de armar.') + '</div>';
+    } else {
+      cuerpo = paqueteHtml(d);
+    }
+    caja.innerHTML =
+      '<section class="v2-caja eu-bloque" aria-label="El paquete de COOSALUD">' + cabeza +
+      '<div class="v2-caja-cuerpo">' + avisoQuitadoHtml(d) + pasosPaqueteHtml(d) + cuerpo + historialHtml(d) + '</div></section>';
+    V2.pintarIconos(caja);
+    var zip = caja.querySelector('#eu-paq-zip');
+    if (zip) zip.onclick = function () {
+      bajarDelPaquete(zip, '/entrada-unica/procesos/' + d.id + '/paquete/zip', r.zip || 'COOSALUD ' + d.codigo + '.zip');
+    };
+    var rearmar = caja.querySelector('#eu-paq-rearmar');
+    if (rearmar) rearmar.onclick = function () { volverAArmar(cont, d); };
+    caja.querySelectorAll('[data-paq-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        bajarDelPaquete(
+          b,
+          '/entrada-unica/procesos/' + d.id + '/paquete/archivo?ruta=' + encodeURIComponent(b.getAttribute('data-paq-archivo')),
+          b.getAttribute('data-paq-nombre')
+        );
+      };
+    });
+  }
+
+  function bajarDelPaquete(boton, ruta, nombre) {
+    boton.disabled = true;
+    api(ruta, { blob: true })
+      .then(function (b) { V2.bajar(b.blob, b.nombre || nombre); })
+      .catch(function (e) { V2.aviso(e.message, 'error'); })
+      .then(function () { boton.disabled = false; });
+  }
+
+  function volverAArmar(cont, d) {
+    var r = d.resultado || {};
+    var v = V2.ventana(
+      'Volver a armar ' + d.codigo,
+      '<form id="eu-rearmar" class="eu-form"><p>El motor vuelve a armar el paquete con el ZIP que ya tiene guardado. Lo de antes se ' +
+        'reemplaza, y el historial lo dice.</p>' +
+        '<label>Fecha del cargue <input type="date" name="fecha" value="' + esc(r.fecha_cargue || V2.hoyISO()) + '" required/></label>' +
+        '<label>Hoja de radicación de Cartera (opcional) <input type="file" name="hojas" accept=".xlsx,.xlsm" multiple/></label>' +
+        '<p class="v2-tenue">Es el libro GLOSAS_Y_DEVOLUCIONES del día, o la hoja de la BD de radicación (CO-04). Sin hoja, la ' +
+        'radicación sale de los libros que ya se subieron a «Subir Excel». La que suba aquí manda sobre ellos.</p>' +
+        '<div class="v2-ventana-pie"><button type="submit" class="btn-primary">Volver a armar</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('#eu-rearmar');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('button[type="submit"]');
+      b.disabled = true;
+      var fd = new FormData();
+      fd.append('fecha_cargue', form.fecha.value);
+      Array.prototype.forEach.call(form.hojas.files || [], function (f) { fd.append('hojas', f); });
+      api('/entrada-unica/procesos/' + d.id + '/paquete', { method: 'POST', body: fd })
+        .then(function () {
+          v.cerrar();
+          history.replaceState(null, '', '#/entrada?proceso=' + d.id);
+          seguir(cont, d.id);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 8000);
+        });
+    });
   }
 
   function importarABandeja(cont, d) {

@@ -1,0 +1,251 @@
+"""«Subir Excel» recibe el ZIP de COOSALUD y muestra el paquete (CO-32, Parte 1, 03-12-2026).
+
+Yesid: «que todo esto no sea aparte que se integre bien con lo que ya tenemos hoy en el
+motor». La misma casilla del libro de Cartera recibe el ZIP de VCO; el motor lo arma por
+detrás y la pantalla muestra el paquete: cifras, la planilla de VCO verificada, los
+plazos, las listas, de dónde salió la radicación, los archivos y «Volver a armar».
+
+Se prueba de tres formas: el cableado por el texto; las funciones puras de la vista en
+node; y de punta a punta en un navegador de verdad, con el motor de prueba: se sube el
+ZIP por la página, sale el aviso de que falta la hoja de Cartera, se sube la hoja con
+«Volver a armar» y la planilla queda en VERDE.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from test_la_pagina_se_recarga_sola import _guion_en_el_navegador, motor_de_prueba  # noqa: F401
+
+RAIZ = Path(__file__).resolve().parents[2]
+JS = (RAIZ / "static" / "v2" / "v2-entrada.js").read_text(encoding="utf-8")
+
+
+def _funcion(nombre: str) -> str:
+    i = JS.index(f"  function {nombre}(")
+    return JS[i : JS.index("\n  }\n", i) + 5]
+
+
+def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
+    assert 'accept=".xlsx,.xlsm,.zip"' in JS
+    assert "/\\.(xlsx|xlsm|zip)$/i.test(archivo.name)" in JS
+    for ruta in ("'/paquete/zip'", "'/paquete/archivo?ruta='", "'/paquete'"):
+        assert ruta.strip("'") in JS, ruta
+    # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
+    assert "if (esPaquete(d)) return pintarPaquete(cont, d);" in JS
+    assert "Armando el paquete de COOSALUD (proceso " in JS
+    assert "tag('Paquete COOSALUD', 'azul')" in JS
+
+
+_ENTORNO = """
+function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+var V2 = {
+  num: function(n){ return String(n); },
+  cop: function(v){ return '$ ' + v; },
+  fechaDia: function(v){ return v ? 'DIA(' + v + ')' : '—'; },
+  vacio: function(t, p){ return '<div class="vacio">' + t + ' · ' + p + '</div>'; },
+  icono: function(n){ return '[' + n + ']'; },
+  tarjeta: function(t){ return '<div class="tarjeta" data-tono="' + (t.tono||'') + '"><b>' + t.etiqueta + '</b>:' + t.valor + '</div>'; }
+};
+"""
+
+
+def _node(guion: str):
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+    piezas = "".join(
+        _funcion(n) for n in ("tamano", "filasHtml", "pasosPaqueteHtml", "paqueteHtml")
+    )
+    r = subprocess.run(
+        ["node", "-e", _ENTORNO + piezas + guion],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        encoding="utf-8",
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def _paquete(**cambios):
+    resultado = {
+        "fecha_cargue": "2026-11-26",
+        "facturas": 4,
+        "glosas": 7,
+        "valor_glosado": 5800,
+        "lotes": [{"nombre": "LOTE 01", "facturas": 4, "glosas": 7}],
+        "respuestas": {"RE9502": 2, "RE9901": 3, "calidad_medicas": 1, "facturas_extemporaneas": 1},
+        "radicacion": {
+            "fuentes": [{"etiqueta": "Libro de Cartera PRC-1", "facturas": 3}],
+            "con": 3,
+            "sin": 1,
+            "sin_lista": ["HUS560004"],
+            "planilla": True,
+        },
+        "verificacion": {
+            "verde": True,
+            "glosas_portal": 7,
+            "glosas_planilla": 7,
+            "faltan": 0,
+            "sobran": 0,
+            "distintas": 0,
+            "contestadas": 5,
+            "lector_del_robot_glosas": 5,
+        },
+        "plazos": [{"grupo": "VENCEN EL 10-12-2026", "facturas": 2, "glosas": 4, "valor": 3800}],
+        "listas": [
+            {"numero": "1", "nombre": "VENCEN EL 10-12-2026", "facturas": 2, "archivo": "x"}
+        ],
+        "piloto": {"factura": "HUS560001", "glosas": 2},
+        "soportes": 1,
+        "calidad": {"glosas": 1, "facturas": 1, "primera_vence": "2026-12-11"},
+        "archivos": [
+            {
+                "nombre": "LEEME.txt",
+                "ruta": "LEEME.txt",
+                "bytes": 2048,
+                "que_es": "Qué es cada archivo",
+            }
+        ],
+        "avisos": ["OJO: 1 factura con COPAGO"],
+    }
+    resultado.update(cambios)
+    return {"estado": "TERMINADO", "archivo_bytes": 3000, "resultado": resultado}
+
+
+def test_la_vista_dice_las_cifras_la_verificacion_y_lo_que_falta():
+    r = _node(
+        f"var D = {json.dumps(_paquete())};"
+        "process.stdout.write(JSON.stringify({html: paqueteHtml(D), pasos: pasosPaqueteHtml(D)}));"
+    )
+    html = r["html"]
+    assert "<b>Extemporáneas</b>:2" in html and "<b>A tiempo</b>:3" in html
+    assert "<b>Planilla de VCO</b>:VERDE" in html
+    # La factura sin radicación se nombra, y se dice por qué no va en ninguna lista.
+    assert "1 factura(s) sin la radicación de Cartera." in html and "HUS560004" in html
+    assert "Piloto: <b>HUS560001</b>" in html
+    assert "Libro de Cartera PRC-1: <b>3</b> factura(s)" in html
+    assert 'data-paq-archivo="LEEME.txt"' in html
+    assert "OJO: 1 factura con COPAGO" in html
+    assert "✓ Planilla de VCO" in r["pasos"] and "Verificada: VERDE" in r["pasos"]
+
+
+def test_sin_planilla_o_en_rojo_lo_dice_arriba():
+    sin = _node(
+        f"var D = {json.dumps(_paquete(radicacion={'fuentes': [], 'con': 0, 'sin': 4, 'sin_lista': [], 'planilla': False}))};"
+        "process.stdout.write(JSON.stringify({html: paqueteHtml(D)}));"
+    )["html"]
+    assert "No salió la planilla de VCO." in sin and "«Volver a armar»" in sin
+    assert "<b>Planilla de VCO</b>:NO SALIÓ" in sin
+    rojo = _node(
+        "var D = "
+        + json.dumps(
+            _paquete(
+                verificacion={
+                    "verde": False,
+                    "glosas_portal": 7,
+                    "glosas_planilla": 6,
+                    "faltan": 1,
+                    "sobran": 0,
+                    "distintas": 0,
+                    "contestadas": 5,
+                    "lector_del_robot_glosas": 4,
+                }
+            )
+        )
+        + ";process.stdout.write(JSON.stringify({html: paqueteHtml(D)}));"
+    )["html"]
+    assert "La planilla de VCO dio ROJO: no la use todavía." in rojo
+    assert "faltan 1" in rojo
+
+
+_GUION = r"""
+const { chromium } = require('playwright');
+const fs = require('fs');
+const BASE = process.argv[2];
+const clave = fs.readFileSync(process.argv[3], 'utf8').trim();
+const ZIP = process.argv[4];
+const HOJA = process.argv[5];
+const salida = { errores: [] };
+(async () => {
+  const nav = await chromium.launch();
+  const r = await fetch(BASE + '/token', { method: 'POST', body: new URLSearchParams({ username: 'coordinador@prueba.local', password: clave }) });
+  const s = await r.json();
+  const ctx = await nav.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => salida.errores.push(String(e.message)));
+  await page.goto(BASE + '/?festivo=off');
+  await page.evaluate(([t, n, rol]) => {
+    localStorage.setItem('hus_token', t); localStorage.setItem('hus_user', n); localStorage.setItem('hus_rol', rol);
+    localStorage.setItem('hus_onboarding_visto', '1');
+  }, [s.access_token, s.nombre, s.rol]);
+  await page.goto(BASE + '/?festivo=off&p=paq#/entrada');
+  await page.waitForSelector('#eu-archivo', { state: 'attached', timeout: 30000 });
+  salida.acepta = await page.getAttribute('#eu-archivo', 'accept');
+  // 1. El ZIP, por la misma casilla del libro. No hay libro de Cartera en el motor.
+  await page.setInputFiles('#eu-archivo', ZIP);
+  await page.waitForSelector('#eu-resultado [aria-label="El paquete de COOSALUD"]', { timeout: 120000 });
+  salida.primera = (await page.textContent('#eu-resultado')).replace(/\s+/g, ' ');
+  // 2. «Volver a armar» con la hoja de Cartera.
+  await page.click('#eu-paq-rearmar');
+  await page.waitForSelector('#eu-rearmar');
+  salida.fecha_en_la_ventana = await page.inputValue('#eu-rearmar input[name="fecha"]');
+  await page.setInputFiles('#eu-rearmar input[name="hojas"]', HOJA);
+  await page.click('#eu-rearmar button[type="submit"]');
+  await page.waitForFunction(
+    () => /Planilla de VCO\s*VERDE/.test((document.querySelector('#eu-resultado') || {}).textContent || ''),
+    null, { timeout: 120000 });
+  const caja = '#eu-resultado';
+  salida.segunda = (await page.textContent(caja)).replace(/\s+/g, ' ');
+  salida.tarjetas = await page.$$eval(caja + ' .stat-card-label', (xs) => xs.map((x) => x.textContent.trim()));
+  salida.plazos = await page.$$eval('#eu-paq-plazos + .tbl-wrap tbody tr', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  salida.listas = await page.$$eval('#eu-paq-listas + .tbl-wrap tbody tr', (xs) => xs.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  salida.archivos = await page.$$eval('[data-paq-archivo]', (xs) => xs.map((x) => x.getAttribute('data-paq-archivo')));
+  salida.en_la_lista = (await page.textContent('#eu-procesos')).replace(/\s+/g, ' ');
+  // 3. «Bajar todo» baja el ZIP de la entrega.
+  const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#eu-paq-zip')]);
+  salida.descarga = descarga.suggestedFilename();
+  if (process.argv[6]) await page.screenshot({ path: process.argv[6], fullPage: true });
+  await nav.close();
+  console.log(JSON.stringify(salida));
+})().catch((e) => { console.log(JSON.stringify({ fallo: String(e && e.stack || e) })); });
+"""
+
+
+def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
+    import os
+
+    from tests.test_services.test_paquete_coosalud import _libro_de_cartera, _zip_vco
+
+    carpeta = motor_de_prueba["carpeta"]
+    zip_vco = carpeta / "COOSALUD_25-11-2026.zip"
+    zip_vco.write_bytes(_zip_vco())
+    hoja = _libro_de_cartera(carpeta / "GLOSAS_Y_DEVOLUCIONES_25_NOV.xlsx")
+    s = _guion_en_el_navegador(
+        motor_de_prueba,
+        _GUION,
+        "paquete_coosalud.js",
+        str(zip_vco),
+        str(hoja),
+        os.environ.get("FOTO_PAQUETE", ""),
+    )
+    assert s["errores"] == [], s["errores"]
+    assert ".zip" in s["acepta"]
+    # Sin libro de Cartera en el motor: el paquete sale, pero sin planilla (CO-04).
+    assert "No salió la planilla de VCO." in s["primera"]
+    assert "Paquete COOSALUD" in s["primera"]
+    # Con la hoja: VERDE, con sus cifras, plazos, listas y archivos.
+    assert s["fecha_en_la_ventana"]
+    assert "Planilla de VCO" in s["tarjetas"]
+    assert "Hoja subida con el paquete: GLOSAS_Y_DEVOLUCIONES_25_NOV.xlsx" in s["segunda"]
+    assert "1 factura(s) sin la radicación de Cartera." in s["segunda"]
+    assert s["plazos"] and s["listas"]
+    assert "LEEME.txt" in s["archivos"]
+    assert any(a.startswith("RESPUESTAS GLOSAS COOSALUD ") for a in s["archivos"])
+    assert "Paquete COOSALUD" in s["en_la_lista"]
+    assert s["descarga"].startswith("COOSALUD ") and s["descarga"].endswith(".zip")
