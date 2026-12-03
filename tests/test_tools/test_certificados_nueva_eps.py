@@ -1446,7 +1446,8 @@ class PortalDeMentiras:
         self.lotes = lotes
         # Las pestañas del «Resumen» (Lote, Detalle, Facturas): "en-la-pagina" ya vienen
         # con su contenido; "se-piden" piden las facturas al oprimir la pestaña;
-        # "de-adorno" no hacen nada al oprimirlas (el robot no reconoce las facturas).
+        # "con-cuenta" dicen cuántas hay («Facturas (7)»); "de-adorno" no hacen nada al
+        # oprimirlas (el robot no reconoce las facturas).
         self.pestanas = pestanas
         # Al abrir el N.º «Resumen», la sesión se cae.
         self.cerrar_sesion_en_resumen = cerrar_sesion_en_resumen
@@ -1639,6 +1640,12 @@ class PortalDeMentiras:
             .replace("__DETALLE__", lote.get("detalle", "<p>Sin novedades en este lote.</p>"))
             .replace("__SE_PIDEN__", json.dumps(self.pestanas == "se-piden"))
             .replace(
+                "__ROTULO_FACTURAS__",
+                f"Facturas ({len(self.en_la_pestana(lote))})"
+                if self.pestanas == "con-cuenta"
+                else "Facturas",
+            )
+            .replace(
                 "__FACTURAS__",
                 json.dumps([] if self.pestanas == "se-piden" else self.en_la_pestana(lote)),
             )
@@ -1765,7 +1772,7 @@ RESUMEN = """<!doctype html><html><body>
 <ul class="nav nav-pills" id="pestanas">
   <li class="nav-item"><a class="nav-link active" href="#p-lote">Lote</a></li>
   <li class="nav-item"><a class="nav-link" href="#p-detalle">Detalle</a></li>
-  <li class="nav-item"><a class="nav-link" href="#p-facturas">Facturas</a></li>
+  <li class="nav-item"><a class="nav-link" href="#p-facturas">__ROTULO_FACTURAS__</a></li>
 </ul>
 <div class="tab-content">
 <div class="tab-pane active" id="p-lote">
@@ -2806,11 +2813,11 @@ class TestElExcelConLosLotesVacios:
         ) == (3, 2, 1)
         texto = "\n".join(cons.resumen_en_texto(consolidado))
         assert (
-            "De esos lotes, con el «Resumen» leído en el portal: 3. Traían 2 facturas: 1 "
+            "Lotes vacíos con el «Resumen» leído en el portal: 3 de 3. Traían 2 facturas: 1 "
             "radicadas en otro lote y 1 sin radicar en ninguno" in texto
         )
         leeme = " ".join(str(f[0] or "") for f in libro["LEEME"].iter_rows(values_only=True))
-        assert "el robot leyó en el portal el «Resumen» de 3" in leeme
+        assert "De los 3 vacíos, el robot leyó en el portal el «Resumen» de 3." in leeme
         assert "FACTURAS DE LOTES SIN RADICAR:" in leeme
 
     def test_mientras_el_robot_no_lea_nada_la_hoja_lo_dice(self, tmp_path):
@@ -2826,8 +2833,8 @@ class TestElExcelConLosLotesVacios:
         libro = openpyxl.load_workbook(ruta)
         assert "DETALLE DE LOTES SIN RADICAR" not in libro.sheetnames
         assert libro["FACTURAS DE LOTES SIN RADICAR"]["D2"].value == (
-            "El robot todavía no ha leído el «Resumen» de estos lotes en el portal (1): opción "
-            "de LOTES VACÍOS del robot."
+            "El robot todavía no ha leído en el portal el «Resumen» de los lotes vacíos (1): "
+            "opciones 5 y 6 del robot."
         )
         assert not any("«Resumen» leído" in x for x in cons.resumen_en_texto(consolidado))
 
@@ -3014,7 +3021,7 @@ def _resumen_en_disco(salida: Path, lote: str) -> dict:
     return json.loads((salida / "_robot" / "resumenes" / f"{lote}.json").read_text("utf-8"))
 
 
-@pytest.mark.parametrize("pestanas", ["en-la-pagina", "se-piden"])
+@pytest.mark.parametrize("pestanas", ["en-la-pagina", "se-piden", "con-cuenta"])
 def test_vacios_lee_las_pestanas_de_cada_lote_vacio(portal, correr, pestanas, caplog):
     falso = portal(_lotes_con_vacios(), pestanas=pestanas)
     assert correr(falso, "--todos") == 1  # 1: el 658040 no tiene certificado
@@ -3093,7 +3100,10 @@ def test_vacios_lee_las_pestanas_de_cada_lote_vacio(portal, correr, pestanas, ca
     ]
     assert len([f for f in filas if f[0] == 660003]) == 2
     assert len(list(libro["DETALLE DE LOTES SIN RADICAR"].iter_rows(min_row=2))) == 3
-    assert "con el «Resumen» leído en el portal: 3. Traían 9 facturas: 2 radicadas" in caplog.text
+    assert (
+        "Lotes vacíos con el «Resumen» leído en el portal: 3 de 3. Traían 9 facturas: 2 radicadas"
+        in caplog.text
+    )
     assert "Lotes vacíos de esta cuenta: 3" in caplog.text
     _sin_la_clave(salida)
 

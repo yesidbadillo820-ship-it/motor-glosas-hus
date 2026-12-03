@@ -1458,7 +1458,8 @@ JS_PESTANA = r"""(nombres) => {
   const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   const [quiero, ...hermanas] = nombres.map(norm);
   const SEL = '[role="tab"], a, button, li';
-  const texto = el => norm(el.innerText || el.textContent);
+  // «Facturas (18)» o «Facturas 18» es la pestaña «Facturas»: la cuenta no es del nombre.
+  const texto = el => norm(el.innerText || el.textContent).replace(/\s*\(?\d+\)?$/, '');
   // Cuántos elementos tiene la caja más pequeña que guarda a `el` con todas sus hermanas.
   // La tira de pestañas tiene unos pocos; la página entera, muchos.
   const caja = el => {

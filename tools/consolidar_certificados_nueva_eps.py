@@ -1662,18 +1662,18 @@ def _hojas_del_resumen(libro, consolidado: Consolidado, sin_radicadas: list[Cert
         por_formula=len(filas) > MAX_ENLACES_POR_HOJA,
     )
     if not filas:
-        pendientes = len(sin_radicadas)
+        vacios = sum(1 for c in sin_radicadas if c.vacio)
         hoja.append(
             [
                 "",
                 "",
                 "",
-                "El robot todavía no ha leído el «Resumen» de estos lotes en el portal"
-                + (
-                    f" ({_miles(pendientes)}): opción de LOTES VACÍOS del robot."
-                    if pendientes
-                    else "."
-                ),
+                (
+                    "El robot todavía no ha leído en el portal el «Resumen» de los lotes vacíos "
+                    f"({_miles(vacios)}): opciones 5 y 6 del robot."
+                )
+                if vacios
+                else "Ningún certificado vino vacío: no hay nada que leer en el portal.",
             ]
         )
     hoja.auto_filter.ref = hoja.dimensions
@@ -1811,15 +1811,16 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
         ),
         (
             (
-                f"De esos lotes, el robot leyó en el portal el «Resumen» de "
-                f"{_miles(cifras.resumenes_leidos)}. Su pestaña «Facturas» trae "
+                f"De los {_miles(cifras.vacios)} vacíos, el robot leyó en el portal el «Resumen» "
+                f"de {_miles(cifras.resumenes_leidos)}. Su pestaña «Facturas» trae "
                 f"{_miles(cifras.facturas_de_resumenes)} facturas: "
                 f"{_miles(cifras.de_resumenes_radicadas)} quedaron radicadas en otro lote y "
                 f"{_miles(cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas)} no "
                 "aparecen radicadas en ningún certificado leído."
             )
             if cifras.resumenes_leidos
-            else "De esos lotes, el robot todavía no ha leído el «Resumen» en el portal.",
+            else f"De los {_miles(cifras.vacios)} vacíos, el robot todavía no ha leído el «Resumen» "
+            "en el portal (opciones 5 y 6 del robot).",
             False,
         ),
         (f"Para revisar: {n_revisar} renglón(es) en la hoja REVISAR.", False),
@@ -1851,7 +1852,9 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "sabe qué facturas eran. Las tres columnas «EN MIS RADICACIONES» son lo que el "
             "portal muestra de ese lote en la lista (fecha, cantidad y Total Facturado), como "
             "lo anotó el robot al bajarlo; van en blanco si el certificado se bajó a mano. Las "
-            "cuatro columnas del «Resumen» van en blanco mientras el robot no lo haya leído.",
+            "cuatro columnas del «Resumen» van en blanco mientras el robot no lo haya leído; "
+            "el robot lee el de los vacíos, no el de los que traen las facturas como NO "
+            "RADICADAS (de esos el certificado ya dice cuáles son).",
             False,
         ),
         (
@@ -1960,8 +1963,8 @@ def resumen_en_texto(consolidado: Consolidado) -> list[str]:
     if cifras.resumenes_leidos:
         sin_radicar = cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas
         lineas.append(
-            f"De esos lotes, con el «Resumen» leído en el portal: {_miles(cifras.resumenes_leidos)}. "
-            f"Traían {_miles(cifras.facturas_de_resumenes)} facturas: "
+            f"Lotes vacíos con el «Resumen» leído en el portal: {_miles(cifras.resumenes_leidos)} "
+            f"de {_miles(cifras.vacios)}. Traían {_miles(cifras.facturas_de_resumenes)} facturas: "
             f"{_miles(cifras.de_resumenes_radicadas)} radicadas en otro lote y "
             f"{_miles(sin_radicar)} sin radicar en ninguno"
         )
