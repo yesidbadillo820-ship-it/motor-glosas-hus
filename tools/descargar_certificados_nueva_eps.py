@@ -80,9 +80,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
-import consolidar_certificados_nueva_eps as cons
-import responder_glosas_nueva_eps as nep
-from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError
+_AQUI = Path(__file__).resolve().parent
+if str(_AQUI) not in sys.path:  # corre suelto, desde cualquier carpeta
+    sys.path.insert(0, str(_AQUI))
+
+import consolidar_certificados_nueva_eps as cons  # noqa: E402
+import responder_glosas_nueva_eps as nep  # noqa: E402
+from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
 VERSION = "03-12-2026-B"
 
