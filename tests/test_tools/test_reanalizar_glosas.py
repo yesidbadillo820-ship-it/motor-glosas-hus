@@ -32,7 +32,7 @@ from sqlalchemy.pool import StaticPool
 
 import app.api.routers.glosas as glosas_mod
 from app.database import Base
-from app.models.db import GlosaRecord, UsuarioRecord
+from app.models.db import ConceptoGlosaRecord, GlosaRecord, UsuarioRecord
 from app.services.recepcion_service import MARCA_TEXTO_CONCEPTOS, dictamen_pendiente
 from tools import reanalizar_glosas as robot
 
@@ -98,10 +98,27 @@ def base(db_session):
             _glosa(9001, estado="DUPLICADA_OCULTA"),
             # Ya se volvió a analizar después del cambio de texto (la base la devuelve sin zona).
             _glosa(7396, dictamen_generado_en=datetime(2026, 12, 3, 23, 0)),
+            # Contestadas concepto por concepto en «Analizar» (PN-82): la 8046 después de su
+            # escrito propio (manda lo de los conceptos); la 8047 antes (manda el suyo).
+            _glosa(8046, eps="AXA COLPATRIA SEGUROS S.A. SOAT UVB"),
+            _glosa(8047, eps="AXA COLPATRIA SEGUROS S.A. SOAT UVB"),
+            _concepto(8046, respondido_en=datetime(2026, 11, 25, tzinfo=timezone.utc)),
+            _concepto(8047, respondido_en=datetime(2026, 11, 10, tzinfo=timezone.utc)),
         ]
     )
     db_session.commit()
     return db_session
+
+
+def _concepto(glosa_id, respondido_en):
+    return ConceptoGlosaRecord(
+        glosa_id=glosa_id,
+        factura=f"HUS00005{glosa_id:05d}",
+        codigo_glosa="TA0201",
+        valor_objetado=100_000.0,
+        dictamen_html="<p>ESE HUS NO ACEPTA LA GLOSA DE ESTE CONCEPTO, CON SU SOPORTE EN EL FOLIO 12.</p>",
+        respondido_en=respondido_en,
+    )
 
 
 LISTA = "7071,8045,1734,5546,5584,7063,10130,1855,1857,9001,7396,99999"
@@ -175,6 +192,8 @@ class TestQueHaceConCadaUna:
             1857: robot.SIN_ESCRITO,
             9001: robot.COPIA_OCULTA,
             7396: robot.YA_HECHA,
+            8046: robot.POR_CONCEPTO,
+            8047: robot.PENDIENTE,
         }
 
     def test_sin_desde_un_escrito_reciente_sigue_pendiente(self, base):
@@ -246,6 +265,15 @@ class TestLoQueHace:
         motor_falso.llamadas.clear()
         assert robot.main([*orden[:-1], str(tmp_path / "2.xlsx")]) == 0
         assert motor_falso.llamadas == []
+
+    def test_no_toca_la_que_se_contesto_concepto_por_concepto(self, con_la_base, motor_falso, tmp_path):  # fmt: skip
+        ruta = tmp_path / "l.xlsx"
+        orden = ["--glosas", "8046,8047", "--desde", DESDE, "--aplicar", "--lista", str(ruta)]
+        assert robot.main(orden) == 0
+        assert motor_falso.llamadas == [8047]
+        assert con_la_base.get(GlosaRecord, 8046).dictamen == ESCRITO_VIEJO
+        todas = {f[0]: f[6] for f in _filas(ruta, "TODAS")}
+        assert todas == {"GL-8046": robot.POR_CONCEPTO, "GL-8047": robot.PENDIENTE}
 
     def test_solo_una_entidad(self, con_la_base, motor_falso, tmp_path):
         ruta = tmp_path / "l.xlsx"
