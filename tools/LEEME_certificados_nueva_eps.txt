@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-C. Guía armada el 03-12-2026.
+Versión del robot: 03-12-2026-E. Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES
@@ -71,7 +71,10 @@ Paso 5. Las otras dos cuentas: se repite el paso 4 entrando con cada una.
         veces y entre con una cuenta distinta en cada ventana.
 
 Paso 6. Opción 4, CONSOLIDADO. Arma el Excel con todo lo bajado. El robot
-        también lo arma solo al final de cada corrida.
+        también lo arma solo al final de cada corrida. La primera vez con
+        una versión nueva vuelve a leer todos los certificados: con miles
+        de lotes tarda varios minutos y va diciendo cuántos lleva. Después
+        solo lee los nuevos.
 
 =====================================================================
 DÓNDE QUEDA TODO
@@ -92,8 +95,17 @@ Adentro:
                            salió (con enlace al PDF);
                          - RESUMEN POR LOTE: cada certificado con su cuadre
                            (facturas y total del certificado contra lo
-                           leído). En amarillo, lo que no cuadra;
-                         - NO RADICADAS, REVISAR y LEEME.
+                           leído) y qué es. En amarillo, lo que no cuadra;
+                         - NOTAS DE AJUSTE: las filas de los certificados
+                           de «RADICACIÓN NOTAS DE AJUSTE», con el número
+                           de la nota. No suman en el valor radicado;
+                         - SIN FACTURAS RADICADAS: los lotes cuyo
+                           certificado viene vacío o con todas sus
+                           facturas como NO RADICADAS, con lo que Mis
+                           Radicaciones muestra de ese lote;
+                         - NO RADICADAS: esas facturas, y si quedaron
+                           radicadas en otro lote;
+                         - REVISAR y LEEME.
   LEEME - CERTIFICADOS NUEVA EPS.txt
                          qué hay en la carpeta y cómo terminó la última
                          corrida
@@ -106,6 +118,30 @@ Unidos: «11/5/2026 7:45:53 AM» es el 5 de noviembre de 2026 (Mis
 Radicaciones dice 5/11/2026 para ese lote) y «$ 6,516,200.00» son seis
 millones quinientos dieciséis mil doscientos pesos. El Excel los trae como
 fecha y como número.
+
+=====================================================================
+LOS CERTIFICADOS QUE NO SON EL DE SIEMPRE
+=====================================================================
+Salieron el 03-12-2026: al terminar la segunda cuenta no cuadraban 207
+de 5.686 certificados. En la muestra que se revisó había 192, de tres
+clases. No son un error del robot ni del PDF; así los entrega el portal.
+
+- VACÍO (170 de los 192). No trae fecha de radicación, ni «Total
+  Radicado», ni una sola factura, aunque diga «Cantidad de facturas: 12».
+  De esos lotes el certificado no dice qué facturas eran. Van en la hoja
+  SIN FACTURAS RADICADAS, con la fecha, la cantidad y el «Total Facturado»
+  que muestra Mis Radicaciones.
+- TODAS NO RADICADAS (20). Trae sus facturas en la tabla «FACTURAS NO
+  RADICADAS» y ninguna en «FACTURAS RADICADAS». Van en SIN FACTURAS
+  RADICADAS y, factura por factura, en NO RADICADAS, donde se ve si esa
+  factura sí quedó radicada en otro lote.
+- NOTAS DE AJUSTE (2). El título dice «CERTIFICADO DE RADICACIÓN NOTAS DE
+  AJUSTE» y cada fila trae el número de la nota debajo de la factura. Van
+  en su hoja y no suman en el valor radicado.
+
+Qué significa para NUEVA EPS un lote vacío o una factura «no radicada» no
+lo dice el certificado. Se mira en el portal (Resumen del lote, pestaña
+«Facturas») o se le pregunta a NUEVA EPS.
 
 =====================================================================
 COMANDOS (PowerShell, sesión normal), parado en la carpeta del robot
@@ -129,6 +165,13 @@ LO QUE HACE SOLO
 =====================================================================
 - Si el portal no deja filtrar un mes entero, o la tabla llega a 1.000
   lotes, parte el mes en dos y vuelve a filtrar.
+- Después del filtro de cada mes pide aparte su último día, con un filtro
+  de dos días (del último día al siguiente). Si el «Hasta» del portal no
+  incluye ese día, sin eso se perderían los lotes del último día de cada
+  mes. Al final dice si el portal lo incluye o no. Un mes listado por una
+  versión anterior se vuelve a filtrar solo.
+- Si el portal contesta un filtro con una página de error, ese mes no
+  queda como «0 lotes»: se vuelve a revisar en la próxima corrida.
 - Comprueba que cada PDF sea un PDF y que sea del lote de su carpeta. Si
   el portal entrega el de otro lote, lo deja aparte en _robot\revisar.
 - El atajo: después de dos lotes bajados con el botón, si la dirección de

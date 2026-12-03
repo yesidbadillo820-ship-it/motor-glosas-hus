@@ -17,6 +17,10 @@ En el portal https://neps.auditoriavco.com/cuentas/ hace lo mismo que una person
   2. Radicación → Mis Radicaciones. Filtra mes por mes, desde el 01-01-2025 hasta hoy,
      y anota todos los lotes de la tabla, con todas sus páginas. Si el portal no deja
      un mes entero, o la tabla llega a 1.000 lotes, parte el mes en dos.
+     El último día de cada mes se pide además aparte, con un filtro de dos días: el
+     03-12-2026, con las tres cuentas listadas, ningún lote caía en el último día de
+     ningún mes, que es lo que pasa si el «Hasta» del portal no incluye ese día. El
+     robot dice al final si el portal lo incluye o no, según lo que el portal devolvió.
   3. Lote por lote: «Resumen» → «Acciones» → «Descargar certificado». Guarda el PDF en
      una carpeta con el número del lote:
          <carpeta>\657906\Certificado_Radicacion_657906_<guid>.pdf
@@ -88,7 +92,7 @@ import consolidar_certificados_nueva_eps as cons  # noqa: E402
 import responder_glosas_nueva_eps as nep  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "03-12-2026-C"
+VERSION = "03-12-2026-E"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -185,26 +189,9 @@ def partir(inicio: date, fin: date) -> list[tuple[date, date]]:
     return [(inicio, mitad), (mitad + timedelta(days=1), fin)]
 
 
-def fecha_del_portal(texto: str) -> datetime | None:
-    """«5/11/2026 7:45:15 a. m.» (Mis Radicaciones: día/mes/año) → datetime."""
-    m = re.match(
-        r"\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?)?",
-        texto or "",
-        re.I,
-    )
-    if not m:
-        return None
-    dia, mes, anio = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    hora, minuto, seg = int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0)
-    ampm = (m.group(7) or "").lower()
-    if ampm == "p" and hora < 12:
-        hora += 12
-    elif ampm == "a" and hora == 12:
-        hora = 0
-    try:
-        return datetime(anio, mes, dia, hora, minuto, seg)
-    except ValueError:
-        return None
+# «5/11/2026 7:45:15 a. m.» (Mis Radicaciones: día/mes/año) → datetime. Vive en el
+# consolidado, que también lee esa fecha para los lotes de certificado vacío.
+fecha_del_portal = cons.fecha_del_portal
 
 
 def leer_fecha_argumento(texto: str) -> date:
@@ -251,13 +238,18 @@ class Avance:
             "hasta": fin.isoformat(),
             "lotes": cuantos,
             "cuando": datetime.now().isoformat(timespec="seconds"),
+            "ultimo_dia_aparte": True,
         }
 
     def falta_listar(self, inicio: date, fin: date) -> bool:
-        """Un mes se vuelve a filtrar si no se ha revisado hasta `fin`, o si se revisó
-        antes de que terminara (el mes en curso: puede haber lotes nuevos)."""
+        """Un mes se vuelve a filtrar si no se ha revisado hasta `fin`, si se revisó antes
+        de que terminara (el mes en curso: puede haber lotes nuevos), o si lo revisó una
+        versión que no pedía aparte el último día: si el «Hasta» del portal no incluye
+        ese día, a ese mes le faltan los lotes de su último día."""
         visto = self.datos["meses"].get(f"{inicio:%Y-%m}")
         if not visto or visto.get("hasta", "") < fin.isoformat():
+            return True
+        if not visto.get("ultimo_dia_aparte"):
             return True
         return visto.get("cuando", "") < (fin + timedelta(days=1)).isoformat()
 
@@ -643,6 +635,12 @@ def avisos_nuevos(page: Any) -> list[str]:
     ]
 
 
+def dia_de(fila: dict) -> date | None:
+    """El día del lote, según la fecha que muestra Mis Radicaciones."""
+    cuando = fecha_del_portal(fila.get("fecha", ""))
+    return cuando.date() if cuando is not None else None
+
+
 @dataclass
 class Filtrado:
     inicio: date
@@ -651,25 +649,35 @@ class Filtrado:
     info: dict
     aviso: str = ""
     respondio: bool = True  # la tabla cambió (o salió un aviso) después de «Filtrar»
+    hasta: date | None = None  # lo que se escribió en «Hasta»: `fin` o el día siguiente
+
+    @property
+    def tope(self) -> date:
+        return self.hasta or self.fin
 
     def fuera_del_periodo(self) -> list[str]:
-        """Los lotes cuya fecha de Mis Radicaciones cae fuera del periodo filtrado: si los
+        """Los lotes cuya fecha de Mis Radicaciones cae fuera de lo que se filtró: si los
         hay, el portal no aplicó el filtro (por ejemplo, una fecha fuera de lo que deja
         el campo, que el navegador ataja sin decir nada en la página)."""
-        fuera = []
-        for fila in self.filas:
-            cuando = fecha_del_portal(fila.get("fecha", ""))
-            if cuando is not None and not (self.inicio <= cuando.date() <= self.fin):
-                fuera.append(fila["lote"])
-        return fuera
+        return [
+            fila["lote"]
+            for fila in self.filas
+            if dia_de(fila) is not None and not (self.inicio <= dia_de(fila) <= self.tope)
+        ]
 
     @property
     def portal_no_deja(self) -> bool:
         return bool(self.aviso and RE_AVISO_DE_RANGO.search(self.aviso))
 
 
-def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
-    puesto = nep._evaluar(page, JS_PONER_FECHAS, [inicio.isoformat(), fin.isoformat()]) or {}
+def filtrar(page: Any, inicio: date, fin: date, hasta: date | None = None) -> Filtrado:
+    """Filtra Mis Radicaciones y lee toda la tabla. `hasta` es lo que se escribe en el
+    campo «Hasta», si no es `fin` (ver `filtrar_el_ultimo_dia`)."""
+    hasta = hasta or fin
+    if not nep._evaluar(page, JS_HAY_FILTRO):
+        # El filtro anterior dejó otra pantalla (un error del portal): se vuelve a entrar.
+        ir_a_mis_radicaciones(page)
+    puesto = nep._evaluar(page, JS_PONER_FECHAS, [inicio.isoformat(), hasta.isoformat()]) or {}
     if not puesto.get("ok"):
         motivo = puesto.get("motivo") or (
             f"quedaron «{(puesto.get('desde') or {}).get('valor', '')}» y "
@@ -696,7 +704,7 @@ def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
         page,
         respondio,
         ESPERA_TABLA_S,
-        f"esperando los lotes de {inicio:%d-%m-%Y} a {fin:%d-%m-%Y}",
+        f"esperando los lotes de {inicio:%d-%m-%Y} a {hasta:%d-%m-%Y}",
     )
     if pide_clave(page):
         raise SesionCerrada()
@@ -706,13 +714,72 @@ def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
     filas, info = leer_lotes(page)
     if pide_clave(page):
         raise SesionCerrada()
-    return Filtrado(inicio, fin, filas, info, aviso, respondio=bool(respuesta))
+    return Filtrado(inicio, fin, filas, info, aviso, respondio=bool(respuesta), hasta=hasta)
+
+
+def filtrar_el_ultimo_dia(page: Any, fin: date, dudas: list[str]) -> list[dict]:
+    """Los lotes del último día del periodo, pedidos aparte: de `fin` al día siguiente.
+
+    El 03-12-2026, con las tres cuentas listadas (7.671 lotes en 46 meses), ningún lote
+    caía en el último día de ningún mes, ni en ese mismo día; el día 1 traía hasta 65. Es
+    lo que pasa si el «Hasta» del portal compara contra las 00:00 de ese día y lo deja
+    por fuera: filtrando del 1 al 31, los lotes del 31 no salen en ningún mes.
+
+    El filtro del mes se deja como siempre funcionó en el portal, y el último día se pide
+    con este filtro corto, de dos días. No se alarga el del mes: un rango de 32 días nunca
+    se le ha pedido al portal, y no se sabe si lo acepta o si devuelve menos sin avisar.
+    Si el «Hasta» sí incluye su día, aquí llegan otra vez los lotes de `fin` y los del día
+    siguiente; se anotan una sola vez.
+
+    Si el día siguiente es mañana y el portal no lo acepta, no hay cómo pedir los de hoy:
+    salen al correr otro día."""
+    de_mas = fin + timedelta(days=1)
+    motivo = ""
+    filtrado: Filtrado | None = None
+    try:
+        filtrado = filtrar(page, fin, fin, hasta=de_mas)
+    except ErrorPortal as e:
+        motivo = str(e)
+    if filtrado is not None:
+        if filtrado.aviso:
+            motivo = f"el portal dijo «{filtrado.aviso}»"
+        elif not filtrado.respondio:
+            motivo = "el portal no respondió a «Filtrar»"
+        elif not filtrado.info.get("hay_tabla"):
+            motivo = "no apareció la tabla de lotes"
+    if motivo:
+        if de_mas > date.today():
+            logger.info(
+                f"   El portal no aceptó filtrar hasta mañana ({motivo}). Si su «Hasta» no "
+                "incluye el día, los lotes de hoy salen al correr otro día."
+            )
+        else:
+            logger.warning(f"   No pude filtrar aparte el {fin:%d-%m-%Y} ({motivo}).")
+            dudas.append(f"no se pudo filtrar aparte el {fin:%d-%m-%Y}: {motivo}")
+        # Lo que haya dejado en la pantalla ese filtro (un cartel, otra página) no puede
+        # estorbar el filtro que sigue.
+        ir_a_mis_radicaciones(page)
+        return []
+    fuera = filtrado.fuera_del_periodo()
+    if fuera:
+        logger.warning(
+            f"   Al filtrar aparte el {fin:%d-%m-%Y}, la tabla trae {len(fuera)} lote(s) de "
+            "otras fechas. Se anotan igual, y el mes se vuelve a revisar."
+        )
+        dudas.append(
+            f"al filtrar aparte el {fin:%d-%m-%Y} la tabla trajo lotes de otras fechas "
+            f"({', '.join(fuera[:5])})"
+        )
+    if filtrado.info.get("no_cuadra"):
+        dudas.append(f"al filtrar aparte el {fin:%d-%m-%Y} la tabla no cuadró")
+    return filtrado.filas
 
 
 def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list[dict]:
-    """Los lotes del periodo. Si el portal no deja un periodo tan largo, o la tabla llega
-    al tope (puede que no los muestre todos), lo parte en dos. Lo que deje dudas (un
-    aviso que no se esperaba, o una tabla que no cuadra) se anota en `dudas`."""
+    """Los lotes del periodo, con su último día pedido aparte (`filtrar_el_ultimo_dia`).
+    Si el portal no deja un periodo tan largo, o la tabla llega al tope (puede que no los
+    muestre todos), lo parte en dos. Lo que deje dudas (un aviso que no se esperaba, o
+    una tabla que no cuadra) se anota en `dudas`."""
     filtrado = filtrar(page, inicio, fin)
     largo = (fin - inicio).days + 1
     if largo > DIAS_MINIMOS and (filtrado.portal_no_deja or len(filtrado.filas) >= TOPE_SOSPECHOSO):
@@ -733,6 +800,12 @@ def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list
         dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} el portal dijo «{filtrado.aviso}»")
     if filtrado.info.get("no_cuadra"):
         dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} la tabla no cuadró")
+    if not filtrado.info.get("hay_tabla"):
+        # El portal contestó con otra cosa (un error): cero lotes leídos no son cero lotes.
+        logger.warning(
+            f"   Al filtrar del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} no apareció la tabla de lotes."
+        )
+        dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} no apareció la tabla de lotes")
     if not filtrado.respondio:
         logger.warning(f"   La tabla no cambió al filtrar del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y}.")
         dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} el portal no respondió a «Filtrar»")
@@ -746,7 +819,67 @@ def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list
             f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} la tabla trajo lotes de otras fechas "
             f"({', '.join(fuera[:5])})"
         )
-    return filtrado.filas
+    return filtrado.filas + filtrar_el_ultimo_dia(page, fin, dudas)
+
+
+class PistaDelHasta:
+    """Si el «Hasta» del portal incluye ese día o no, deducido de lo que el mismo portal
+    devuelve. El último día de cada periodo se pide aparte, hasta el día siguiente, que
+    es el primer día del periodo que sigue. Si ese día tiene lotes (salen al filtrar su
+    propio periodo) y también llegaron con el filtro del periodo anterior, el «Hasta» lo
+    incluye. Si solo salen con su propio periodo, no lo incluye, y sin el filtro aparte
+    se perdería el último día de cada periodo."""
+
+    SI, NO, A_MEDIAS = "si", "no", "a medias"
+
+    def __init__(self) -> None:
+        self.propios: dict[date, int] = {}  # lotes del primer día de un periodo
+        self.de_mas: dict[date, int] = {}  # los de ese día que llegaron con el periodo anterior
+
+    def anotar(self, inicio: date, fin: date, filas: list[dict]) -> None:
+        siguiente = fin + timedelta(days=1)
+        self.propios[inicio] = sum(1 for f in filas if dia_de(f) == inicio)
+        self.de_mas[siguiente] = sum(1 for f in filas if dia_de(f) == siguiente)
+
+    def dias(self) -> list[date]:
+        """Los días con lotes que se pidieron de las dos formas. Hoy no cuenta: entre un
+        filtro y el otro puede entrar un lote nuevo, y parecería que llegó «a medias»."""
+        hoy = date.today()
+        return sorted(d for d, n in self.propios.items() if n and d in self.de_mas and d != hoy)
+
+    def veredicto(self) -> str:
+        """«si», «no», «a medias» (el portal trajo solo una parte de ese día, o contestó
+        distinto de un mes a otro) o «» (no hay con qué saberlo)."""
+        dias = self.dias()
+        if not dias:
+            return ""
+        if all(self.de_mas[d] == self.propios[d] for d in dias):
+            return self.SI
+        if not any(self.de_mas[d] for d in dias):
+            return self.NO
+        return self.A_MEDIAS
+
+    def en_palabras(self) -> str:
+        dias = self.dias()
+        lotes = sum(self.propios[d] for d in dias)
+        veredicto = self.veredicto()
+        if veredicto == self.SI:
+            return (
+                f"El «Hasta» del portal SÍ incluye ese día (comprobado con {len(dias)} día(s) de "
+                f"cambio de mes, {_miles(lotes)} lotes)."
+            )
+        if veredicto == self.NO:
+            return (
+                f"El «Hasta» del portal NO incluye ese día: en {len(dias)} día(s) de cambio de "
+                f"mes, sus {_miles(lotes)} lotes solo salieron al filtrar el mes siguiente. Por "
+                "eso el último día de cada mes se pide aparte."
+            )
+        llegaron = sum(self.de_mas[d] for d in dias)
+        return (
+            f"OJO: el «Hasta» del portal trajo solo una parte de ese día ({_miles(llegaron)} de "
+            f"{_miles(lotes)} lotes, en {len(dias)} día(s) de cambio de mes). Con el último día "
+            "pedido aparte no se pierde ninguno."
+        )
 
 
 def completar_href(fila: dict) -> dict:
@@ -772,6 +905,7 @@ def listar(
     if hacia_atras:
         periodos.reverse()
     encontrados: list[dict] = []
+    pista = PistaDelHasta()
     for inicio, fin in periodos:
         if not relistar and not avance.falta_listar(inicio, fin):
             continue
@@ -793,6 +927,8 @@ def listar(
                 volver_a_entrar(page)
                 ir_a_mis_radicaciones(page)
                 dudas.clear()
+        # Un lote puede venir dos veces: con su mes y con el filtro aparte del último día.
+        filas = list({f["lote"]: f for f in filas}.values())
         sin_resumen = [f["lote"] for f in filas if not f.get("href")]
         if sin_resumen:
             logger.warning(
@@ -800,18 +936,27 @@ def listar(
                 + ", ".join(sin_resumen[:10])
             )
         avance.anotar_listado(filas)
+        # Los del día siguiente son del otro periodo: se anotan, pero no se cuentan aquí.
+        del_periodo = [f for f in filas if dia_de(f) is None or inicio <= dia_de(f) <= fin]
+        pista.anotar(inicio, fin, filas)
         if dudas:
             # No se da por revisado: la próxima corrida lo vuelve a filtrar.
             logger.warning(
                 f"   {inicio:%m-%Y} se volverá a revisar en la próxima corrida: " + "; ".join(dudas)
             )
         else:
-            avance.mes_listado(inicio, fin, len(filas))
+            avance.mes_listado(inicio, fin, len(del_periodo))
         avance.guardar()
-        encontrados.extend(filas)
-        logger.info(f"   {inicio:%m-%Y}: {_miles(len(filas))} lote(s).")
+        encontrados.extend(del_periodo)
+        logger.info(f"   {inicio:%m-%Y}: {_miles(len(del_periodo))} lote(s).")
         if parar_si and parar_si(encontrados):
             break
+    veredicto = pista.veredicto()
+    if veredicto:
+        avance.datos["hasta_incluye_el_dia"] = veredicto
+        avance.guardar()
+        avisar = logger.warning if veredicto == pista.A_MEDIAS else logger.info
+        avisar("   " + pista.en_palabras())
     return encontrados
 
 
@@ -881,10 +1026,29 @@ def comprobar_y_leer(ruta: Path, lote: str, base: Path) -> dict:
         "facturas": len(cert.radicadas),
         "total": str(cert.total) if cert.total is not None else None,
         "cuadra": cert.cuadra,
+        "que_es": cert.que_es,
+        "no_radicadas": len(cert.no_radicadas),
     }
     if cert.lote and cert.lote != lote:
         datos["otro_lote"] = cert.lote
     return datos
+
+
+def lo_que_trae(lectura: dict) -> str:
+    """Lo que el registro dice del certificado recién bajado: «18 facturas», o que vino
+    vacío, o con todo sin radicar, o que es de notas de ajuste."""
+    if not lectura.get("leido"):
+        return "sin leer"
+    que_es = lectura.get("que_es", "")
+    if que_es == "Vacío":
+        detalle = "certificado VACÍO: sin facturas"
+    elif que_es == "Todas no radicadas":
+        detalle = f"{lectura.get('no_radicadas', 0)} facturas, todas NO RADICADAS"
+    elif que_es == "Notas de ajuste":
+        detalle = f"{lectura['facturas']} notas de ajuste"
+    else:
+        detalle = f"{lectura['facturas']} facturas"
+    return detalle + ("" if lectura.get("cuadra", True) else ", NO CUADRA (ver el consolidado)")
 
 
 def apartar_el_de_otro_lote(ruta: Path, salida: Path, lote: str, otro: str) -> Path:
@@ -1396,12 +1560,7 @@ def descargar(
             )
             cifras.bajados += 1
             tiempos.append(time.monotonic() - inicio)
-            detalle = (
-                f"{lectura['facturas']} facturas"
-                + ("" if lectura.get("cuadra", True) else ", NO CUADRA (ver el consolidado)")
-                if lectura.get("leido")
-                else "sin leer"
-            )
+            detalle = lo_que_trae(lectura)
             ultimos = tiempos[-20:]
             faltan = (len(pendientes) - i - 1) * (sum(ultimos) / len(ultimos))
             logger.info(
