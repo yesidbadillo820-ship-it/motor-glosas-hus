@@ -160,6 +160,9 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
   FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
   documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
   encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
+  - CO: los anexos 2 y 3 de la Res. 2765 de 2025 (procedimientos y laboratorio), como datos
+    del motor. Se hicieron el 03-12 (tarea 54, P-300), con la batería VERDE, en el paquete
+    del 03-12. Falta en el PC: una glosa CO0801 real, grabada en el juego dorado.
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias

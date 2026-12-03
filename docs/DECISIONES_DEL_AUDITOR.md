@@ -13300,7 +13300,7 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
     (hace falta la observación completa, del PC), el singular del texto del correo
     cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
-    (#54).
+    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-300).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
 
 ### Consulta Normativa y Liquidador de tarifas
@@ -14692,6 +14692,26 @@ Claude; nada está aprobado.
 
   La causa raíz cuenta por causa, no por entidad, así que no cambia. La línea base
   congelada (F0) sigue con sus nombres hasta que se vuelva a congelar.
+- **P-300 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
+  2025, tarea 54): dos casos que el documento no resuelve solo.** Los anexos ya son datos
+  del motor (`app/data/pbs_res2765_2025_anexo2.json` y `…anexo3.json`). La IA recibe lo
+  que el motor encontró en las glosas CO02 y CO08 (P-253). Dos cosas se tuvieron que
+  decidir:
+  1. **La nota de la anoscopia está mal copiada en la resolución.** Debajo de la categoría
+     49.2.1 (anoscopia, página 94), la nota dice «todos los procedimientos de la Categoría
+     (45.6.5.), salvo la subcategoría 49.2.1.02 Anoscopia de alta resolución». La 45.6.5 es
+     la categoría de la nota de arriba.
+  2. **El código propio del hospital.** En la factura, la monitoría fetal de FAMISANAR va
+     con el código del DGH, 897011S1, que no es un CUPS. La glosa la nombra «CÓDIGO
+     897011».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. La anoscopia de alta resolución (49.2.1.02) se toma como no financiada: el motor no
+     afirma su cobertura. Es lo que la nota excluye, y lo prudente. El aviso queda en el
+     archivo del anexo («para_revisar»).
+  2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
+     misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
+     no se deduce nada.
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146

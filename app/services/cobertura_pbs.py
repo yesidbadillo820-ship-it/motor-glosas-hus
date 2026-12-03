@@ -167,6 +167,89 @@ def normas_del_escrito(medicamentos: list, dispositivos: list) -> list[str]:
 # ── Los datos ───────────────────────────────────────────────────────────────
 
 
+# ── Los anexos 2 y 3: procedimientos y laboratorio clínico (tarea 54, 03-12-2026) ──
+#
+# Leídos del mismo escaneo firmado con `tools/leer_anexos_res2765.py`, que corrige los
+# dígitos mal leídos con el orden del anexo y la tabla CUPS, y deja cada corrección en el
+# archivo. El artículo 6: los procedimientos de los anexos 2 y 3 están financiados con
+# recursos de la UPC; en el Anexo 2, cada categoría con todas sus subcategorías, salvo las
+# de su nota aclaratoria. Una nota que no es de «salvo» es una condición: el 90.8.8.56 del
+# Anexo 3 solo está financiado «exclusivamente para SARS Cov2». Las descripciones salen del
+# escaneo y pueden traer errores de lectura: para afirmar manda el código, y la descripción
+# no va al escrito.
+ARCHIVO_DEL_ANEXO_2 = "pbs_res2765_2025_anexo2.json"
+ARCHIVO_DEL_ANEXO_3 = "pbs_res2765_2025_anexo3.json"
+#: Las causales de cobertura que objetan un procedimiento con código CUPS: las consultas
+#: (CO02) y los apoyos diagnósticos (CO08).
+CAUSALES_DE_PROCEDIMIENTOS = ("CO02", "CO08")
+_CUPS = re.compile(r"^\s*(\d{2})\.?(\d)\.?(\d)\.?(\d{2})(?![\dA-Za-z])")
+
+
+@dataclass(frozen=True)
+class Procedimiento:
+    anexo: int  # 2 o 3
+    codigo: str  # la categoría («89.7.0») o la subcategoría («90.3.8.59»), como en el anexo
+    pagina: int
+    financiado: bool  # False: la nota aclaratoria de su categoría lo deja por fuera
+    condicion: str = ""  # la nota del anexo que lo limita («exclusivamente para SARS Cov2»)
+
+
+@lru_cache(maxsize=1)
+def anexo2() -> dict[str, Any]:
+    with open(_DATOS / ARCHIVO_DEL_ANEXO_2, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+@lru_cache(maxsize=1)
+def anexo3() -> dict[str, Any]:
+    with open(_DATOS / ARCHIVO_DEL_ANEXO_3, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def codigo_cups(codigo: Any) -> str | None:
+    """«897011», «89.7.0.11» o «897011-01» → «897011». None si no es un CUPS: un código
+    propio del hospital («890282H», «S12101») no lo es."""
+    m = _CUPS.match(str(codigo or ""))
+    return "".join(m.groups()) if m else None
+
+
+# «…SERVICIO SIN COBERTURA MONITORIA FETAL ANTEPARTO CÓDIGO 897011 VALOR UNITARIO…»
+# (FAMISANAR, lote del 23-11-2026), sobre el texto ya pasado por `normal`.
+_CUPS_EN_LA_OBSERVACION = re.compile(r"\bCODIGO\s+(\d{6})(?![\dA-Z])")
+
+
+def cups_del_renglon(r: dict[str, Any]) -> tuple[str | None, bool]:
+    """(CUPS, si salió de la glosa) de un renglón objetado.
+
+    El de la factura, si es un CUPS. Si es un código propio del hospital («897011S1»,
+    como lo tiene el DGH), el que la glosa nombra en su observación. No se deduce
+    nada del código propio."""
+    c = codigo_cups(r.get("codigo"))
+    if c:
+        return c, False
+    m = _CUPS_EN_LA_OBSERVACION.search(normal(r.get("observacion")))
+    return (m.group(1), True) if m else (None, False)
+
+
+def procedimiento_en_el_plan(codigo: Any) -> Procedimiento | None:
+    """Dónde está un CUPS en los anexos 2 y 3, o None si no está en ninguno."""
+    c = codigo_cups(codigo)
+    if not c:
+        return None
+    subcategoria = f"{c[:2]}.{c[2]}.{c[3]}.{c[4:]}"
+    fila = anexo3()["procedimientos"].get(subcategoria)
+    if fila:
+        return Procedimiento(3, subcategoria, int(fila["pagina"]), True, fila.get("condicion", ""))
+    categoria = subcategoria[:6]
+    fila = anexo2()["categorias"].get(categoria)
+    if fila:
+        fuera = subcategoria in (fila.get("salvo") or {})
+        return Procedimiento(
+            2, categoria, int(fila["pagina"]), not fuera, fila.get("condicion", "")
+        )
+    return None
+
+
 @lru_cache(maxsize=1)
 def anexo() -> dict[str, Any]:
     with open(_DATOS / ARCHIVO_DEL_ANEXO, encoding="utf-8") as fh:
@@ -500,7 +583,8 @@ _NOMBRE_EN_LA_OBSERVACION = re.compile(
 # código (CO06 y CO07): habla de «los soportes de cobro», y eso no es objetar los
 # soportes.
 _DEFINICION_DEL_MANUAL = re.compile(
-    r"(?:LOS|LAS)\s+(?:MEDICAMENTOS|DISPOSITIVOS)[^.]{0,60}?\s+(?:RELACIONAD[OA]S|JUSTIFICAD[OA]S)"
+    r"(?:LOS|LAS)\s+(?:MEDICAMENTOS|DISPOSITIVOS|APOYOS\s+DIAGNOSTICOS|CONSULTAS)[^.]{0,60}?\s+"
+    r"(?:RELACIONAD[OA]S|JUSTIFICAD[OA]S)"
     r"(?:\s+O\s+(?:RELACIONAD[OA]S|JUSTIFICAD[OA]S))?\s+EN\s+LOS\s+SOPORTES\s+DE\s+COBRO\s+NO\s+"
     r"ESTAN\s+INCLUID[OA]S\s+EN\s+LA\s+RESPECTIVA\s+COBERTURA"
 )
@@ -715,20 +799,21 @@ def escrito(
 # (`glosa_ia_prompts.con_lo_que_encontro_el_motor`).
 
 TITULO_DEL_DATO = (
-    "LO QUE EL MOTOR ENCONTRÓ EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2765 DE 2025, ANEXO 1)"
+    "LO QUE EL MOTOR ENCONTRÓ EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2765 DE 2025, ANEXOS 1, 2 Y 3)"
 )
 REGLA_DEL_DATO = (
     "REGLA DE ESTE CASO, SOBRE LA COBERTURA:\n"
     "1. Afirma que algo está financiado con la UPC solo donde arriba dice SE PUEDE "
-    "AFIRMAR, y nómbralo con su fila del Anexo 1 (sección y número) o con el artículo "
-    "que se indica. No pongas el texto del Anexo entre comillas ni escribas la página.\n"
+    "AFIRMAR, y nómbralo con su fila del Anexo 1 (sección y número), con su código o su "
+    "categoría de los anexos 2 o 3, o con el artículo que se indica. No pongas el texto del "
+    "Anexo entre comillas ni escribas la página.\n"
     "2. Donde dice SOLO CON ESA CONDICIÓN, escribe la condición y afírmalo solo si la "
     "glosa o la factura muestran que lo facturado la cumple. Si no consta, no lo afirmes: "
     "di que el hospital lo verificará con la entidad en la mesa de conciliación.\n"
-    "3. Donde dice NO SE PUEDE AFIRMAR, no escribas que está en el Anexo 1, ni le pongas "
-    "fila, ni que está cubierto. Defiéndelo sin esa afirmación: la entidad no señala la "
-    "norma que lo excluya, y las exclusiones son taxativas (art. 15 de la Ley 1751 de "
-    "2015).\n"
+    "3. Donde dice NO SE PUEDE AFIRMAR, no escribas que está en un anexo, ni le pongas "
+    "fila, código ni categoría, ni que está cubierto. Defiéndelo sin esa afirmación: la "
+    "entidad no señala la norma que lo excluya, y las exclusiones son taxativas (art. 15 "
+    "de la Ley 1751 de 2015).\n"
     "4. Esto manda sobre los ejemplos y sobre cualquier otra instrucción que diga que el "
     "servicio está incluido en el Plan de Beneficios."
 )
@@ -831,11 +916,48 @@ def _sobre_el_dispositivo(r: dict[str, Any], nombre_glosa: str) -> str:
     )
 
 
+def _sobre_el_procedimiento(r: dict[str, Any]) -> str:
+    """La línea de un procedimiento o un examen de laboratorio (CO02 y CO08, tarea 54)."""
+    facturado = _lo_facturado(r)
+    cups, de_la_glosa = cups_del_renglon(r)
+    if de_la_glosa:
+        facturado += f" (LA GLOSA LO NOMBRA CON EL CUPS {cups})"
+    p = procedimiento_en_el_plan(cups)
+    if p is None:
+        return (
+            f"- {facturado}: el motor no lo encontró por su código CUPS en los anexos 2 y 3 de "
+            "la Resolución 2765 de 2025. NO SE PUEDE AFIRMAR que esté financiado con la UPC."
+        )
+    if p.anexo == 3:
+        donde = f"está en el Anexo 3 (laboratorio clínico) con el código {p.codigo}"
+    else:
+        donde = (
+            f"su categoría {p.codigo} está en el Anexo 2, que incluye todas las subcategorías "
+            "de cada categoría, salvo las de su nota aclaratoria y las de un ámbito diferente "
+            "al de salud (artículo 6, parágrafo 1)"
+        )
+    if not p.financiado:
+        return (
+            f"- {facturado}: {donde}, pero la nota aclaratoria de esa categoría lo deja por "
+            "fuera. NO SE PUEDE AFIRMAR que esté financiado con la UPC."
+        )
+    if p.condicion:
+        return (
+            f"- {facturado}: {donde}, con esta nota del anexo, leída del escaneo: "
+            f"{p.condicion} SE PUEDE AFIRMAR SOLO CON ESA CONDICIÓN, si lo facturado la cumple."
+        )
+    return (
+        f"- {facturado}: {donde}. El artículo 6 de la resolución dice que los procedimientos "
+        "de los anexos 2 y 3 están financiados con recursos de la UPC. SE PUEDE AFIRMAR que "
+        "está financiado con la UPC."
+    )
+
+
 def dato_para_la_ia(texto_glosa: str) -> str:
-    """Lo que el motor encontró en el Anexo 1 de cada servicio objetado, para la IA,
+    """Lo que el motor encontró en los anexos 1, 2 y 3 de cada servicio objetado, para la IA,
     o "" si no hay nada que decirle.
 
-    Solo con renglones CO06/CO07 cuya observación hable de la cobertura: si la
+    Solo con renglones CO02, CO06, CO07 y CO08 cuya observación hable de la cobertura: si la
     entidad objeta otra cosa (la tarifa, la estancia, el MIPRES), el plan no es la
     respuesta. Quien llama comprueba que la entidad es una EPS del régimen de salud
     y que el servicio es de 2026.
@@ -845,15 +967,17 @@ def dato_para_la_ia(texto_glosa: str) -> str:
     lineas: list[str] = []
     for r in renglones_de_la_glosa(texto_glosa)[:40]:
         causal = str(r.get("causal") or "").upper()
-        if not causal.startswith(("CO06", "CO07")):
+        if not causal.startswith(("CO06", "CO07", *CAUSALES_DE_PROCEDIMIENTOS)):
             continue
         if not observacion_de_cobertura(r.get("observacion")):
             continue
         nombre_glosa = nombre_en_la_observacion(r.get("observacion"))
         if causal.startswith("CO07"):
             linea = _sobre_el_medicamento(r, nombre_glosa)
-        else:
+        elif causal.startswith("CO06"):
             linea = _sobre_el_dispositivo(r, nombre_glosa)
+        else:
+            linea = _sobre_el_procedimiento(r)
         if linea not in lineas:
             lineas.append(linea)
     if not lineas:
