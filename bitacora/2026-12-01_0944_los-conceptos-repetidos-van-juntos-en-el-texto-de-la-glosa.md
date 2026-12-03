@@ -140,6 +140,10 @@ peor fue la **GL-1734** del ADRES: 62 conceptos en 5 bloques y solo 4.133 letras
     - las radicadas, con decisión o con nota crédito;
     - las que tienen el escrito cambiado por una persona («Corregir a mano» o
       «Refinar»);
+    - las que se contestaron concepto por concepto en «Analizar» (PN-82). Se agregó el
+      03-12 por la tarde, antes del `--aplicar` de las 55: su escrito es el de sus
+      conceptos, que no salieron del texto cortado, y volver a analizar la glosa entera se
+      lo cambiaría. La regla es la del motor (`manda_lo_de_los_conceptos`);
     - las que no tienen escrito;
     - las copias ocultas;
     - las que ya tienen un escrito de después de `--desde`. Así, si se corta, no repite.
@@ -187,7 +191,10 @@ lista de las 206, y mandó su Excel (`REANALIZAR_GLOSAS_03122026_1606.xlsx`):
   2. El piloto:
      `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas 7071 --desde "03-12-2026 14:30" --piloto`.
      Luego, mirar la GL-7071 en el motor.
-  3. Si se ve bien, las 55 con `--aplicar`, con la lista de abajo.
+  3. **Esperar el PR del 03-12 por la tarde**, que no deja tocar las glosas contestadas
+     concepto por concepto. Después, volver a correr el robot solo para leer, con la lista
+     de las 55, y ver cuántas salen «SE CONTESTÓ CONCEPTO POR CONCEPTO».
+     Si el piloto se vio bien, las demás van con `--aplicar`, con la lista de abajo.
      - **Cuesta** una llamada a la IA por glosa: con «IA de pago», entre US$ 0,30 y
        US$ 1 cada una, es decir, de US$ 16,50 a 55 las 55.
      - Tarda unos 66 minutos.
@@ -242,3 +249,7 @@ lista de las 206, y mandó su Excel (`REANALIZAR_GLOSAS_03122026_1606.xlsx`):
 - `docs/DECISIONES_DEL_AUDITOR.md`: lo propuesto el 03-12 en MG-35 y la pregunta P-307.
   Se anotó primero como P-306, que OpenCode tomó antes en el #1405.
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: la fila de novedades y el párrafo en la 3.10.
+- 03-12-2026, tarde: `tools/reanalizar_glosas.py` no toca la glosa contestada concepto por
+  concepto (`POR_CONCEPTO`, con `respuesta_del_concepto.manda_lo_de_los_conceptos`); los
+  conceptos de la lista se leen en una sola consulta (`conceptos_de`). Dos pruebas nuevas
+  en `tests/test_tools/test_reanalizar_glosas.py`, que fallaban sin el arreglo.

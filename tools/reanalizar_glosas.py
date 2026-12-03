@@ -25,6 +25,9 @@ No toca (salen en la lista, para que el auditor decida):
 - las que ya se radicaron, o tienen la decisión de la entidad o nota crédito;
 - las que tienen el escrito cambiado por una persona («✍ Corregir a mano» o «Refinar»):
   volver a analizarlas se lo cambiaría;
+- las que se contestaron concepto por concepto en «Analizar» (PN-82): su escrito es el de
+  sus conceptos, que no salieron del texto cortado, y volver a analizar la glosa entera
+  se lo cambiaría (03-12-2026, con la regla del motor `manda_lo_de_los_conceptos`);
 - las que todavía no tienen escrito: cuando se analicen, ya usan el texto nuevo;
 - las copias ocultas (la respuesta de un concepto, PN-82);
 - las que ya tienen un escrito de después de --desde. Así, si se corta, se vuelve a
@@ -79,6 +82,7 @@ from tools import reanalizar_aseguradoras_extemporaneas as robot  # noqa: E402
 PENDIENTE = robot.PENDIENTE
 SIN_ESCRITO = "SIN ESCRITO TODAVÍA"
 DE_UNA_PERSONA = "ESCRITO CAMBIADO POR UNA PERSONA"
+POR_CONCEPTO = "SE CONTESTÓ CONCEPTO POR CONCEPTO"
 YA_HECHA = "YA TIENE UN ESCRITO NUEVO"
 COPIA_OCULTA = "ES UNA COPIA OCULTA"
 NO_EXISTE = "NO EXISTE EN EL MOTOR"
@@ -90,6 +94,7 @@ CLASES = (
     robot.CON_DECISION,
     robot.CON_NOTA,
     DE_UNA_PERSONA,
+    POR_CONCEPTO,
     SIN_ESCRITO,
     COPIA_OCULTA,
     NO_EXISTE,
@@ -140,11 +145,26 @@ def _en_utc(momento: Optional[datetime]) -> Optional[datetime]:
     return momento.astimezone(timezone.utc)
 
 
-def clasificar(glosa, desde: Optional[datetime] = None) -> str:
-    """PENDIENTE, o por qué el robot no la toca."""
+def conceptos_de(db, ids: list[int]) -> dict[int, list]:
+    """Los conceptos de cada glosa de la lista, en una sola consulta."""
+    from app.models.db import ConceptoGlosaRecord
+
+    por_glosa: dict[int, list] = {}
+    if not ids:
+        return por_glosa
+    consulta = db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.glosa_id.in_(ids))
+    for c in consulta.order_by(ConceptoGlosaRecord.id):
+        por_glosa.setdefault(c.glosa_id, []).append(c)
+    return por_glosa
+
+
+def clasificar(glosa, desde: Optional[datetime] = None, conceptos: Optional[list] = None) -> str:
+    """PENDIENTE, o por qué el robot no la toca.
+
+    `conceptos`: los de la glosa (`conceptos_de`); sin ellos se buscan aquí."""
     from app.services.detector_requiere_soportes import sin_dictamen_real
     from app.services.escrito_cambiado import ORIGEN_A_MANO, ORIGEN_REFINAR
-    from app.services.respuesta_del_concepto import OCULTA
+    from app.services.respuesta_del_concepto import OCULTA, manda_lo_de_los_conceptos
 
     if (glosa.estado or "") == OCULTA:
         return COPIA_OCULTA
@@ -153,6 +173,16 @@ def clasificar(glosa, desde: Optional[datetime] = None) -> str:
         return clase
     if (getattr(glosa, "veredicto_origen", None) or "") in (ORIGEN_A_MANO, ORIGEN_REFINAR):
         return DE_UNA_PERSONA
+    if conceptos is None:
+        from sqlalchemy.orm import object_session
+
+        db = object_session(glosa)
+        conceptos = conceptos_de(db, [glosa.id]).get(glosa.id, []) if db else []
+    # 03-12-2026: la glosa contestada concepto por concepto en «Analizar» (PN-82) tiene
+    # el escrito de sus conceptos, y esos no salieron del texto cortado. Volver a analizar
+    # la glosa entera se lo cambiaría. La regla es la del motor.
+    if manda_lo_de_los_conceptos(glosa, conceptos):
+        return POR_CONCEPTO
     if sin_dictamen_real(glosa.dictamen):
         return SIN_ESCRITO
     escrito = _en_utc(glosa.dictamen_generado_en)
@@ -272,6 +302,7 @@ def main(argv: list[str] | None = None) -> int:
         print("  Volver a analizar las glosas de la lista, como el botón «Re-analizar con IA»")
         print("=" * robot.ANCHO, flush=True)
         por_id = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids))}
+        sus_conceptos = conceptos_de(db, list(por_id))
         filtro = args.entidad.strip().upper()
         pares: list[tuple] = []  # (glosa, su renglón de la lista)
         faltan: list[int] = []
@@ -280,7 +311,8 @@ def main(argv: list[str] | None = None) -> int:
             if g is None:
                 faltan.append(gid)
             elif not filtro or filtro in (g.eps or "").upper():
-                pares.append((g, dict(robot._base(g), clase=clasificar(g, desde))))
+                clase = clasificar(g, desde, sus_conceptos.get(g.id, []))
+                pares.append((g, dict(robot._base(g), clase=clase)))
         if filtro:
             faltan = []  # con --entidad, la que no está en el motor no es de esa entidad
         todas = [f for _, f in pares] + [_fila_que_no_existe(gid) for gid in faltan]
