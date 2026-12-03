@@ -1386,6 +1386,34 @@
     );
   }
 
+  // ── La copia del paquete en el PC (CO-02) ────────────────────────────
+  //
+  // «Guardar en el PC» le pide al robot del PC que deje todo el paquete junto en
+  // Documentos, en «COOSALUD <fecha del cargue>». El motor guarda solo los últimos
+  // paquetes: la copia del PC es la que queda. Sin rutas en pantalla (PRI-02).
+  function alPcEnCurso(r) {
+    var t = (r.al_pc || {}).trabajo;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  // Puro: cómo va la copia en el PC.
+  function alPcHtml(r) {
+    var v = r.al_pc || {};
+    var t = v.trabajo;
+    var carpeta = v.carpeta || 'COOSALUD <fecha>';
+    if (!t) {
+      return '<p class="v2-tenue fx-nota">«Guardar en el PC» deja todo junto en Documentos, en «' + esc(carpeta) + '» (CO-02). ' +
+        'El motor guarda solo los últimos paquetes: la copia del PC es la que queda.</p>';
+    }
+    var enCurso = alPcEnCurso(r);
+    var nombre = t.estado === 'RECLAMADO' ? 'El robot lo está guardando' : NOMBRE_TRABAJO[t.estado] || t.estado;
+    return '<p role="status" class="v2-tenue">En el PC (CO-02), trabajo #' + esc(t.id) + ': <b>' + esc(nombre) + '</b>' +
+      (enCurso && t.progreso ? ' · ' + esc(t.progreso) : '') +
+      (t.estado === 'TERMINADO' && t.dijo ? ' · ' + esc(t.dijo) : '') +
+      (t.estado === 'ERROR' && (t.error || t.dijo) ? ' · ' + esc(t.error || t.dijo) : '') +
+      (enCurso ? '. Esta parte se actualiza sola.' : '') + '</p>';
+  }
+
   // Puro: el cuerpo de un paquete armado (sin la cabecera ni el historial).
   function paqueteHtml(d) {
     var r = d.resultado || {};
@@ -1449,8 +1477,8 @@
       '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) + giHtml(r) +
       '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
       (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
-      '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
-      filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + '</section>' +
+      '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo» o «Guardar en el PC»</small></h3>' +
+      filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + alPcHtml(r) + '</section>' +
       (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
       '<p class="v2-tenue fx-nota"><b>Fuera del paquete (CO-32):</b> las facturas por régimen, buscar en qué GI quedó una factura y el ' +
       'índice de soportes del robot de VCO están en el <a href="#/automatizacion">Centro de robots</a>, con sus casillas.</p>'
@@ -1469,6 +1497,11 @@
       (d.duracion_s != null ? ' · armado en ' + String(d.duracion_s).replace('.', ',') + ' s' : '') + '</p></div></div>' +
       '<div class="v2-caja-herr">' +
       (terminado ? '<button type="button" class="btn-secondary" id="eu-paq-zip">' + V2.icono('descargar') + ' Bajar todo</button> ' : '') +
+      (terminado
+        ? '<button type="button" class="btn-secondary" id="eu-paq-al-pc"' + (alPcEnCurso(r) ? ' disabled' : '') +
+          ' title="Todo junto en Documentos, en «' + esc((r.al_pc || {}).carpeta || 'COOSALUD <fecha>') + '» (CO-02)">' +
+          V2.icono('archivo') + ' Guardar en el PC</button> '
+        : '') +
       (d.estado !== 'EN_CURSO' ? '<button type="button" class="btn-secondary" id="eu-paq-rearmar" title="Con la hoja de Cartera que faltaba, o con otra fecha de cargue">' + V2.icono('regenerar') + ' Volver a armar</button>' : '') +
       '</div></div>';
     var cuerpo;
@@ -1490,6 +1523,20 @@
     };
     var rearmar = caja.querySelector('#eu-paq-rearmar');
     if (rearmar) rearmar.onclick = function () { volverAArmar(cont, d); };
+    var alPc = caja.querySelector('#eu-paq-al-pc');
+    if (alPc) alPc.onclick = function () {
+      alPc.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/al-pc', { method: 'POST', body: {} })
+        .then(function (nd) {
+          var v = (nd.resultado || {}).al_pc || {};
+          V2.aviso('El robot del PC guarda el paquete en Documentos, en «' + (v.carpeta || '') + '» (trabajo #' + ((v.trabajo || {}).id || '') + ').', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          alPc.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    };
     var vco = caja.querySelector('#eu-paq-vco');
     if (vco) vco.onclick = function () { mandarAVco(cont, d, vco, false); };
     var resto = caja.querySelector('#eu-paq-vco-resto');
@@ -1583,7 +1630,7 @@
     });
     var copiar = caja.querySelector('#eu-mas-copiar');
     if (copiar) copiar.onclick = function () { copiarCorreo(caja.querySelector('#eu-mas-correo')); };
-    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r)) {
+    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r) || alPcEnCurso(r)) {
       if (sondeo) clearTimeout(sondeo);
       sondeo = setTimeout(function () {
         if (!document.body.contains(caja)) return;

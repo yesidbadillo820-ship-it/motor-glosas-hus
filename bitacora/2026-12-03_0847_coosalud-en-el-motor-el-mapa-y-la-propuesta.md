@@ -134,6 +134,18 @@ seis partes van en un solo PR, cuando estén todas y la batería dé VERDE.
     ya tenía; rehacerlo desde cero sigue siendo cosa de la consola.
   - El MASIVO de facturas sueltas ya tenía su ficha («Trámites masivos en DGH»).
   - Lo que encuentran los que solo muestran sale en «Ver registros».
+- **La copia en el PC (CO-02).** «Guardar en el PC», arriba en el paquete, le pide al
+  robot del PC que deje todo junto en Documentos, en «COOSALUD <fecha del cargue>»: el ZIP
+  de VCO, lo que se entrega (en la carpeta del paquete, no en una subcarpeta), la base de
+  DGH, los OBJECIONES, el MASIVO y el Excel del GI.
+  - Se puede pedir otra vez cuando el motor arme algo más. Lo que está igual no se toca;
+    si un archivo cambió, el de antes queda con «(anterior …)» en el nombre. No borra
+    nada.
+  - Si la carpeta de esa fecha es de otro paquete, o se armó a mano, usa
+    «COOSALUD <fecha> (2)».
+  - Hace falta: el motor guarda solo los últimos 30 paquetes y borra los más viejos.
+  - El motor no tiene «Ajustes» para carpetas. La carpeta se cambia en la ficha
+    «Paquete COOSALUD a Documentos» del Centro de robots.
 - Todo usa el código de los robots de `tools/`, llamado desde el motor: no hay reglas
   copiadas ni nuevas, y no se gasta IA.
 
@@ -156,9 +168,9 @@ y su base de DGH, en el PC.
   respondidas con la respuesta de VCO, concepto por concepto. Hoy el MASIVO solo las
   cuenta. Falta diseñar cómo guarda la bandeja una respuesta distinta para cada concepto
   de la misma glosa.
-- **La copia a la carpeta del PC (CO-02):** la propuesta dice que los archivos van a
-  `D:\USUARIO CARTERA\Documents\COOSALUD <DD-MM-AAAA>\`, configurable en Ajustes. Hoy
-  el motor los guarda en su propia carpeta y se bajan con «Bajar todo».
+- **«Ajustes» para la carpeta del PC (CO-02):** la propuesta decía que la carpeta se
+  cambia en Ajustes, y el motor no tiene esa sección. Por ahora se cambia en la ficha del
+  Centro de robots; desde el paquete, «Guardar en el PC» usa la de CO-02.
 - **Sin comprobar en el PC:**
   - si un ZIP de 800 facturas pasa por Cloudflare (100 MB de tope);
   - si la cuenta del motor puede escribir en `D:`;
@@ -167,18 +179,22 @@ y su base de DGH, en el PC.
 
 #### LO QUE SIGUE
 
-- La copia del paquete a la carpeta del PC (CO-02) y el cierre: la documentación, la
-  batería en VERDE y el PR.
+- El cierre: la documentación, la batería en VERDE y el PR.
 
 #### CHANGELOG
 
 - `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`: la propuesta, copia de la página.
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-299, P-300, CO-32 y G-68.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-299, P-300, CO-32 y G-68; y cómo quedaron las
+  partes, marcado «lo propuso Claude» (P-300 a medias, el GI, CO-02 y lo suelto).
+- `docs/CONTEXTO_COOSALUD.md`: la sección 3.0, el paquete en el motor paso a paso.
+- `PROYECTO.md` (11, Bot COOSALUD) y `tools/README_indice_soportes_coosalud.md`: el
+  paquete en el motor y las fichas del índice.
 - `app/services/paquete_coosalud.py` (nuevo): el paquete (Parte 1), `mandar_a_vco`
   (Parte 2), `armar_objeciones`, `pedir_objeciones`, `pedir_base_al_pc`,
   `recibir_base_del_robot` y `vista_de_objeciones` (Parte 3), y `armar_masivo`,
   `pedir_masivo` y `vista_del_masivo` (Parte 4), y `excel_del_gi`, `pedir_gi`,
-  `recibir_gi_del_robot` y `vista_del_gi` (Parte 5). Los trabajos largos corren por
+  `recibir_gi_del_robot` y `vista_del_gi` (Parte 5), y `zip_para_el_pc`,
+  `pedir_copia_al_pc` y `vista_al_pc` (la copia en el PC, CO-02). Los trabajos largos corren por
   detrás con `_por_detras`; la radicación del paquete queda en `RADICACION.json` y lo de
   cada factura en `FACTURAS.json`.
 - `tools/respuesta_tramites_dgh.py`: `armar_masivo`, sacada de `procesar` sin cambiar lo
@@ -186,12 +202,13 @@ y su base de DGH, en el PC.
 - `app/api/routers/entrada_unica.py`: las rutas del paquete
   (`/procesos/{id}/paquete…`, con `…/objeciones` y `…/masivo`) y, con la llave del agente,
   `/agente/procesos/{id}/facturas`, `/agente/procesos/{id}/base-dgh`,
-  `/agente/procesos/{id}/excel-gi` y `/agente/procesos/{id}/gi`.
+  `/agente/procesos/{id}/excel-gi`, `/agente/procesos/{id}/gi` y
+  `/agente/procesos/{id}/al-pc`; y la del gestor `/procesos/{id}/paquete/al-pc`.
 - `app/services/lotes_service.py`: `crear_lote(..., factura_piloto=)`.
 - `app/services/procesos_entrada.py`: `crear(..., tipo_archivo=)`.
 - `app/services/bots_hus.py`: las fichas «coosalud-base-dgh» y «coosalud-gi», y las de lo
   suelto: «coosalud-regimen», «buscar-gi», «coosalud-indice-armar» y
-  «coosalud-indice-revisar».
+  «coosalud-indice-revisar»; y «coosalud-paquete-al-pc» (CO-02).
 - `app/services/objeciones_dgh_service.py`: la ficha «VCO (acta del portal)» dice que el
   paquete se sube en «Subir Excel».
 - `tools/consolidar_coosalud.py`: `consolidar_lote`, `escribir_consolidados`,
@@ -201,6 +218,8 @@ y su base de DGH, en el PC.
   agente, presentarse como navegador ante Cloudflare, bajar y subir archivos).
 - `tools/filtrar_base_dgh.py`: `--proceso N` (la lista sale del motor y la base vuelve al
   motor).
+- `tools/paquete_coosalud_al_pc.py` (nuevo): baja del motor el paquete y lo deja en
+  Documentos (CO-02), sin borrar nada.
 - `tools/armar_gi_notificacion.py`: `--proceso N` (el Excel sale del motor y el control
   vuelve al motor; lo de siempre, sin `--proceso`, no cambia).
 - `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO, OBJECIONES,

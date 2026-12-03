@@ -47,6 +47,7 @@ def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
         "'/paquete/masivo/archivo?ruta='",
         "'/paquete/gi'",
         "'/paquete/gi/archivo?ruta='",
+        "'/paquete/al-pc'",
     ):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
@@ -98,6 +99,8 @@ def _node(guion: str):
             "pasoGi",
             "bajarGi",
             "giHtml",
+            "alPcEnCurso",
+            "alPcHtml",
             "pasosPaqueteHtml",
             "paqueteHtml",
         )
@@ -298,6 +301,11 @@ const salida = { errores: [] };
   const [gi] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('[data-gi-archivo]')]);
   salida.descarga_gi = gi.suggestedFilename();
   salida.pasos_con_gi = (await page.textContent('.eu-pasos')).replace(/\s+/g, ' ');
+  // 8. «Guardar en el PC» (CO-02): queda en la cola del robot del PC.
+  await page.click('#eu-paq-al-pc');
+  await page.waitForFunction(() => /En el PC \(CO-02\), trabajo #/.test(document.querySelector('#eu-paq-arch').parentElement.textContent), null, { timeout: 30000 });
+  salida.al_pc = (await page.$eval('#eu-paq-arch', (h) => h.parentElement.textContent)).replace(/\s+/g, ' ');
+  salida.al_pc_apagado = await page.$eval('#eu-paq-al-pc', (b) => b.disabled);
   if (process.argv[8]) {
     // Las fotos (FOTO_PAQUETE): las secciones de OBJECIONES y del MASIVO (la página tiene
     // su propio scroll, así que una foto de la página entera no las muestra).
@@ -379,6 +387,9 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     # El Excel de entrada lleva la fecha del cargue, la de la ventana (G-01).
     assert s["descarga_gi"] == f"3 FACTURAS COOSALUD {d}-{m}-{a}.xlsx"
     assert "GI y su carpetaEn el PC…" in s["pasos_con_gi"]
+    # «Guardar en el PC»: en la cola del robot, y el botón se apaga mientras tanto.
+    assert "En el PC (CO-02), trabajo #" in s["al_pc"] and "En la cola del PC" in s["al_pc"]
+    assert s["al_pc_apagado"] is True
 
 
 def _vco(**cambios):
@@ -712,3 +723,42 @@ def test_el_gi_con_la_carpeta_hecha_dice_lo_que_quedo_sin_pantallazo():
     assert 'id="eu-paq-gi-t"' in cuerpo and "el GI y la carpeta." not in cuerpo
     # Lo suelto (Parte 6) está en el Centro de robots, con sus fichas.
     assert '<a href="#/automatizacion">Centro de robots</a>' in cuerpo
+
+
+def _al_pc(**al_pc):
+    return _node(
+        f"var D = {json.dumps(_paquete(al_pc=al_pc))};"
+        "process.stdout.write(JSON.stringify({html: alPcHtml(D.resultado), "
+        "sigue: alPcEnCurso(D.resultado)}));"
+    )
+
+
+def test_guardar_en_el_pc_segun_como_va():
+    # Sin pedirla: dice qué hace y dónde queda, sin la ruta (PRI-02).
+    r = _al_pc(carpeta="COOSALUD 26-11-2026")
+    assert (
+        "en «COOSALUD 26-11-2026» (CO-02)" in r["html"]
+        and "la copia del PC es la que queda" in r["html"]
+    )
+    assert "USUARIO CARTERA" not in r["html"] and r["sigue"] is False
+    # En la cola, y el robot guardándolo: la página pregunta sola.
+    r = _al_pc(
+        carpeta="COOSALUD 26-11-2026",
+        trabajo={"id": 21, "estado": "PENDIENTE", "progreso": "En cola"},
+    )
+    assert (
+        "trabajo #21: <b>En la cola del PC</b> · En cola. Esta parte se actualiza sola."
+        in r["html"]
+    )
+    assert r["sigue"] is True
+    r = _al_pc(carpeta="COOSALUD 26-11-2026", trabajo={"id": 21, "estado": "RECLAMADO"})
+    assert "<b>El robot lo está guardando</b>" in r["html"] and r["sigue"] is True
+    # Terminó: lo que dijo el robot (la carpeta y cuántos archivos, sin la ruta).
+    dijo = "Quedó en «COOSALUD 26-11-2026», dentro de «Documents»: 12 archivo(s) nuevo(s), 0 igual(es) y 0 cambiado(s)."
+    r = _al_pc(
+        carpeta="COOSALUD 26-11-2026", trabajo={"id": 21, "estado": "TERMINADO", "dijo": dijo}
+    )
+    assert "<b>Terminó</b> · Quedó en «COOSALUD 26-11-2026», dentro de «Documents»" in r["html"]
+    assert r["sigue"] is False
+    r = _al_pc(trabajo={"id": 21, "estado": "ERROR", "error": "El bot terminó con código 2"})
+    assert "<b>Con error</b> · El bot terminó con código 2" in r["html"]

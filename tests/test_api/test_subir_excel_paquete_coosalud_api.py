@@ -853,3 +853,120 @@ def test_el_excel_del_motor_le_sirve_al_robot_del_gi_y_el_control_vuelve(
         data={"gi": "GI-33-9999-2026"},
     )
     assert otro.status_code == 422
+
+
+# ── La copia del paquete en el PC (CO-02) ──────────────────────────────────
+
+
+def _robot_al_pc():
+    from app.services.perfiles_lote import _importar
+
+    return _importar("paquete_coosalud_al_pc")
+
+
+def test_guardar_en_el_pc_encola_el_robot_y_le_da_todo_el_paquete(
+    cliente, base, tmp_path, monkeypatch
+):
+    """CO-02: todo junto en Documentos, en «COOSALUD <fecha>»: el ZIP de VCO, lo que se
+    entrega en la carpeta del paquete (no en una subcarpeta), la base de DGH y los
+    OBJECIONES. El motor no escribe en el disco del auditor: se lo pide al robot del PC."""
+    import zipfile
+
+    from app.core.config import get_settings
+    from app.models.db import TrabajoBotRecord
+
+    monkeypatch.setattr(get_settings(), "agente_lotes_token", TOKEN, raising=False)
+    llave = {"X-Agente-Token": TOKEN}
+    pid = _subir(cliente, tmp_path).json()["id"]
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    assert d["resultado"]["al_pc"] == {"carpeta": "COOSALUD 26-11-2026"}
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/al-pc")
+    assert r.status_code == 201, r.text
+    v = r.json()["resultado"]["al_pc"]
+    assert v["carpeta"] == "COOSALUD 26-11-2026" and v["trabajo"]["estado"] == "PENDIENTE"
+    t = base.get(TrabajoBotRecord, v["trabajo"]["id"])
+    assert t.bot_id == "coosalud-paquete-al-pc" and t.parametros == f'{{"proceso": "{pid}"}}'
+    otra = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/al-pc")
+    assert otra.status_code == 409 and "ya está guardando el paquete" in otra.json()["detail"]
+    # Con la base de DGH, los OBJECIONES también van.
+    assert _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX)).status_code in (
+        200,
+        201,
+        202,
+    )
+    assert cliente.get(f"/entrada-unica/agente/procesos/{pid}/al-pc").status_code in (401, 403)
+    z = cliente.get(f"/entrada-unica/agente/procesos/{pid}/al-pc", headers=llave)
+    assert z.status_code == 200
+    nombres = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    assert all(n.startswith("COOSALUD 26-11-2026/") for n in nombres)
+    cortos = {n.split("/", 1)[1] for n in nombres}
+    # Lo que se entrega va en la carpeta del paquete; el ZIP de VCO con su nombre.
+    assert {"LEEME.txt", "COOSALUD_25-11-2026.zip", "PAQUETE DEL MOTOR.txt"} <= cortos
+    assert any(c.startswith("RESPUESTAS GLOSAS COOSALUD ") for c in cortos)
+    assert any(c.startswith("BASE DGH/") for c in cortos)
+    assert any(c.startswith("OBJECIONES/") and c.endswith(".xlsx") for c in cortos)
+    # Ni la subcarpeta de la entrega, ni lo que es solo del motor, ni los ZIP para bajar.
+    assert not any(c.startswith("ENTREGA/") for c in cortos)
+    assert not cortos & {"RADICACION.json", "FACTURAS.json"}
+    assert [c for c in cortos if c.endswith(".zip")] == ["COOSALUD_25-11-2026.zip"]
+
+    # El robot de verdad lo abre en Documentos; otra vez, no toca lo que está igual.
+    robot = _robot_al_pc()
+    docs = tmp_path / "Documents"
+    hecho = robot.copiar(z.content, docs)
+    assert hecho["carpeta"] == docs / "COOSALUD 26-11-2026" and hecho["nuevos"] == len(nombres)
+    assert (docs / "COOSALUD 26-11-2026" / "LEEME.txt").is_file()
+    otra_vez = robot.copiar(z.content, docs)
+    assert (otra_vez["nuevos"], otra_vez["cambiados"]) == (0, 0)
+    assert otra_vez["iguales"] == len(nombres)
+
+
+def test_el_robot_al_pc_no_borra_ni_mezcla_paquetes(tmp_path):
+    import zipfile
+    from datetime import datetime
+
+    robot = _robot_al_pc()
+
+    def zip_de(codigo, leeme):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as zf:
+            zf.writestr("COOSALUD 26-11-2026/PAQUETE DEL MOTOR.txt", f"PAQUETE {codigo}\r\n")
+            zf.writestr("COOSALUD 26-11-2026/LEEME.txt", leeme)
+            zf.writestr("COOSALUD 26-11-2026/OBJECIONES/LOTE 01/x.xlsx", "x")
+        return b.getvalue()
+
+    docs = tmp_path / "Documents"
+    robot.copiar(zip_de("PRC-1", "uno"), docs)
+    leeme = docs / "COOSALUD 26-11-2026" / "LEEME.txt"
+    leeme.write_text("con lo que anotó el auditor", encoding="utf-8")
+    # Cambió en el motor: el del auditor queda con «(anterior …)».
+    h = robot.copiar(zip_de("PRC-1", "dos"), docs, ahora=datetime(2026, 12, 3, 10, 5))
+    assert (h["cambiados"], h["iguales"]) == (1, 2)
+    assert leeme.read_text(encoding="utf-8") == "dos"
+    anterior = docs / "COOSALUD 26-11-2026" / "LEEME (anterior 03-12-2026 10-05).txt"
+    assert anterior.read_text(encoding="utf-8") == "con lo que anotó el auditor"
+    # Otro paquete de la misma fecha no se mezcla: «(2)».
+    h = robot.copiar(zip_de("PRC-2", "otro"), docs)
+    assert h["carpeta"] == docs / "COOSALUD 26-11-2026 (2)"
+    # Una carpeta armada a mano, sin la marca, tampoco se toca.
+    a_mano = tmp_path / "Otra" / "COOSALUD 26-11-2026"
+    a_mano.mkdir(parents=True)
+    (a_mano / "LEEME.txt").write_text("a mano", encoding="utf-8")
+    h = robot.copiar(zip_de("PRC-1", "uno"), a_mano.parent)
+    assert h["carpeta"].name == "COOSALUD 26-11-2026 (2)"
+    assert (a_mano / "LEEME.txt").read_text(encoding="utf-8") == "a mano"
+    # Una ruta que se sale de la carpeta no se abre (ni «..» ni «\\»).
+    for malo in ("COOSALUD x/../../fuera.txt", "COOSALUD x/..\\..\\fuera.txt"):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as zf:
+            zf.writestr(malo, "x")
+        with pytest.raises(ValueError):
+            robot.copiar(b.getvalue(), docs)
+    assert not (tmp_path / "fuera.txt").exists()
+
+
+def test_el_robot_al_pc_sin_el_agente_lo_dice(monkeypatch, capsys):
+    for var in ("MOTOR_URL", "MOTOR_GLOSAS_URL", "AGENTE_LOTES_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    assert _robot_al_pc().main(["--proceso", "7"]) == 2
+    assert "baje el paquete con «Bajar todo»" in capsys.readouterr().out

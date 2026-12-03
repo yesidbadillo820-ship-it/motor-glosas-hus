@@ -1635,6 +1635,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
     proceso más; la radicación del hospital (CO-04) sale del libro de Cartera que ya está
     en el motor, o del que se suba con el ZIP; la factura que no esté en ningún libro va
     sin respuesta y en la lista de «falta la radicación» (nunca con la radicación de VCO).
+  - *Cómo quedaron las otras partes (03-12-2026, lo propuso Claude; él no lo ha visto):*
+    - P-300 quedó a medias: el MASIVO cuenta cuántos de sus conceptos están en la
+      bandeja y cómo van, pero no escribe en ellos. La bandeja guarda un escrito por
+      glosa, y en COOSALUD la respuesta cambia según el tipo de cada concepto. Sigue
+      pendiente (P-300).
+    - El Excel del GI lleva solo las facturas con la radicación de Cartera, porque las
+      demás no se contestaron en VCO. La copia de la carpeta a Z: sigue a mano (P-12).
+    - CO-02: «Guardar en el PC» le pide al robot del PC que deje todo el paquete en
+      `Documents\COOSALUD <fecha del cargue>`. El motor no tiene «Ajustes» para
+      carpetas: la carpeta se cambia en la ficha «Paquete COOSALUD a Documentos» del
+      Centro de robots.
+    - Lo suelto quedó en cuatro fichas del Centro de robots: régimen, «¿Se subió, y en
+      qué GI?» e índice de soportes (agregar meses y revisar). Desde la ficha, el índice
+      siempre conserva lo que ya tenía.
 
   *(03-12-2026 · chat; `bitacora/2026-12-03_0847_coosalud-en-el-motor-…`)*
 
@@ -10387,6 +10401,9 @@ aquí y pasa a su frente.
   ídem · decide Yesid)*
   → *Respondida el mismo 03-12 con «que todo esto no sea aparte» (CO-32). Claude la
   entendió como la primera opción; va con la Parte 4.*
+  - *Estado (03-12-2026):* a medias. El MASIVO dice cuántos de sus conceptos están en la
+    bandeja y cómo van, pero no escribe la respuesta en ellos. Falta diseñar cómo guarda
+    la bandeja una respuesta distinta para cada concepto de la misma glosa.
 
 ### OBJECIONES para DGH
 

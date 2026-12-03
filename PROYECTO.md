@@ -366,6 +366,7 @@ Lo de esta semana, con su fuente:
 - **Responsable:** Yesid (dueño)
 - **Dependencias:** Playwright · credenciales vco.ctamedicas.com · Excel consolidado
 - **Próximo objetivo:** correr la pertinencia fusionada (37 facturas / 5.736 glosas) y cerrar los lotes 06, 07 y 08
+- **En el motor (CO-32, 03-12-2026):** el paquete se sube en «Subir Excel» y de ahí salen VCO, los OBJECIONES, el MASIVO, el GI y la copia en el PC (`app/services/paquete_coosalud.py`). Falta el primer paquete real (mandamiento 12).
 - **Riesgo:** quedan lotes sin confirmar resultado (02, 06, 07, 08)
 
 ### 12. Bot SIIFA — Ministerio de Salud

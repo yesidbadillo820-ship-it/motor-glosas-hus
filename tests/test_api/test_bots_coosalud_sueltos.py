@@ -35,21 +35,24 @@ def _agente():
         sys.path.remove(str(RAIZ / "tools"))
 
 
-def _correr(bot_id: str, datos: dict) -> tuple[bool, str, str]:
+def _correr(bot_id: str, datos: dict, url: str = "", token: str = "") -> tuple[bool, str, str]:
     """La ficha llena → la orden del catálogo → el robot, como lo corre el agente."""
     bot = bots_hus.obtener(bot_id)
     assert bot is not None and bot.disparo == "cola"
     argumentos = bots_hus.armar_argumentos(bot, datos)
-    return _agente()._correr_bot(bot.comando_pc, {}, argumentos, limite_segundos=180)
+    return _agente()._correr_bot(
+        bot.comando_pc, {}, argumentos, limite_segundos=180, url=url, token=token
+    )
 
 
-def test_las_cuatro_fichas_estan_y_el_masivo_suelto_ya_tenia_la_suya():
+def test_las_fichas_estan_y_el_masivo_suelto_ya_tenia_la_suya():
     ids = {b.id for b in bots_hus.CATALOGO_BOTS}
     for nuevo in (
         "coosalud-regimen",
         "buscar-gi",
         "coosalud-indice-armar",
         "coosalud-indice-revisar",
+        "coosalud-paquete-al-pc",  # «Guardar en el PC», CO-02
     ):
         assert nuevo in ids
     assert "dgh-tramites" in ids
@@ -135,3 +138,55 @@ def test_el_indice_de_una_factura_se_arma_y_se_revisa(tmp_path):
     )
     assert not ok and "código 1" in error
     assert "LE FALTA ALGO (1)" in registro and "HUS569999" in registro
+
+
+def test_guardar_el_paquete_en_el_pc_como_lo_corre_el_agente(tmp_path):
+    """«Guardar en el PC» (CO-02): el agente corre el robot con la dirección y la llave del
+    motor; el robot baja el paquete y lo deja en «COOSALUD <fecha>», dentro del destino."""
+    import http.server
+    import io
+    import threading
+    import zipfile
+
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as zf:
+        zf.writestr("COOSALUD 26-11-2026/PAQUETE DEL MOTOR.txt", "PAQUETE PRC-7\r\n")
+        zf.writestr("COOSALUD 26-11-2026/LEEME.txt", "lo que se entrega")
+        zf.writestr("COOSALUD 26-11-2026/BASE DGH/DGReport.xlsx", "base")
+    paquete = b.getvalue()
+    pedido: dict = {}
+
+    class Motor(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):  # silencio
+            pass
+
+        def do_GET(self):
+            pedido["ruta"] = self.path
+            pedido["llave"] = self.headers.get("X-Agente-Token")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(paquete)))
+            self.end_headers()
+            self.wfile.write(paquete)
+
+    servidor = http.server.HTTPServer(("127.0.0.1", 0), Motor)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        ok, registro, error = _correr(
+            "coosalud-paquete-al-pc",
+            {"proceso": "7", "destino": str(tmp_path / "Documents")},
+            url=f"http://127.0.0.1:{servidor.server_port}",
+            token="llave",
+        )
+    finally:
+        servidor.shutdown()
+    assert ok, f"{error}\n{registro[-3000:]}"
+    assert pedido == {"ruta": "/entrada-unica/agente/procesos/7/al-pc", "llave": "llave"}
+    carpeta = tmp_path / "Documents" / "COOSALUD 26-11-2026"
+    assert (carpeta / "LEEME.txt").read_text(encoding="utf-8") == "lo que se entrega"
+    assert (carpeta / "BASE DGH" / "DGReport.xlsx").is_file()
+    # La última línea es lo que muestra la página: la carpeta, sin la ruta (PRI-02).
+    ultima = [x for x in registro.splitlines() if x.strip()][-1]
+    assert ultima == (
+        "Quedó en «COOSALUD 26-11-2026», dentro de «Documents»: 3 archivo(s) nuevo(s), "
+        "0 igual(es) y 0 cambiado(s)."
+    )

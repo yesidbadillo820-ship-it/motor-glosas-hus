@@ -29,6 +29,8 @@ GET  /entrada-unica/procesos/{id}/paquete/masivo/archivo  — uno (?ruta=…)
 El GI y su carpeta (CO-32, Parte 5; CO-31):
 POST /entrada-unica/procesos/{id}/paquete/gi              — el GI: Excel de entrada y robot del PC
 GET  /entrada-unica/procesos/{id}/paquete/gi/archivo      — el Excel, el control (?ruta=…)
+La copia del paquete en el PC (CO-02):
+POST /entrada-unica/procesos/{id}/paquete/al-pc           — «Guardar en el PC» (robot del PC)
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -53,6 +55,7 @@ GET  /entrada-unica/agente/procesos/{id}/facturas — las facturas de un paquete
 POST /entrada-unica/agente/procesos/{id}/base-dgh — la base de DGH que armó el robot
 GET  /entrada-unica/agente/procesos/{id}/excel-gi — el Excel de entrada del robot del GI
 POST /entrada-unica/agente/procesos/{id}/gi       — el control que devolvió el robot del GI
+GET  /entrada-unica/agente/procesos/{id}/al-pc    — todo el paquete, para dejarlo en el PC
 
 La lógica está en `app/services/entrada_unica.py` (la revisión),
 `app/services/procesos_entrada.py` (el proceso y su historial) y
@@ -542,6 +545,24 @@ def pedir_la_carpeta_del_gi(
     return ver_proceso(proceso_id, db, usuario)
 
 
+@router.post("/procesos/{proceso_id}/paquete/al-pc", status_code=201)
+def guardar_el_paquete_en_el_pc(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """«Guardar en el PC» (CO-02): el robot del PC deja todo el paquete junto en
+    Documentos, en «COOSALUD <fecha del cargue>»."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        paquete_coosalud.pedir_copia_al_pc(db, p, usuario)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return ver_proceso(proceso_id, db, usuario)
+
+
 @router.get("/procesos/{proceso_id}/paquete/gi/archivo")
 def bajar_un_archivo_del_gi(
     proceso_id: int,
@@ -596,6 +617,8 @@ def ver_proceso(
         d["resultado"]["masivo"] = paquete_coosalud.vista_del_masivo(p, d["resultado"])
         # El GI y su carpeta (CO-31).
         d["resultado"]["gi"] = paquete_coosalud.vista_del_gi(db, p, d["resultado"])
+        # La copia en Documentos del PC (CO-02).
+        d["resultado"]["al_pc"] = paquete_coosalud.vista_al_pc(db, p, d["resultado"])
     return d
 
 
@@ -1042,6 +1065,30 @@ def excel_del_gi_para_el_robot(
         ruta,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         filename=ruta.name,
+    )
+
+
+@router.get("/agente/procesos/{proceso_id}/al-pc")
+def paquete_para_el_pc(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """Todo el paquete, como queda en Documentos del PC (`paquete_coosalud_al_pc.py`)."""
+    from starlette.background import BackgroundTask
+
+    p = db.get(ProcesoEntradaRecord, proceso_id)
+    if p is None or not _es_paquete(p):
+        raise HTTPException(404, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        ruta = paquete_coosalud.zip_para_el_pc(p)
+    except LookupError:
+        raise HTTPException(404, "El motor ya no tiene los archivos de ese paquete.")
+    return FileResponse(
+        ruta,
+        media_type="application/zip",
+        filename=f"{paquete_coosalud.carpeta_en_el_pc(p)}.zip",
+        background=BackgroundTask(ruta.unlink, missing_ok=True),
     )
 
 

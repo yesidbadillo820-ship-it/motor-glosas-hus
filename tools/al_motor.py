@@ -10,8 +10,9 @@ compartida. Desde la consola no hay ni dirección ni llave, y el robot lo dice.
 Se presenta como navegador: Cloudflare corta con 403 a «Python-urllib» (el agente del PC
 lo aprendió el 07-10-2026).
 
-Lo usan `filtrar_base_dgh.py --proceso` (la base de DGH del paquete de COOSALUD) y
-`armar_gi_notificacion.py --proceso` (el GI del paquete, CO-31).
+Lo usan `filtrar_base_dgh.py --proceso` (la base de DGH del paquete de COOSALUD),
+`armar_gi_notificacion.py --proceso` (el GI del paquete, CO-31) y
+`paquete_coosalud_al_pc.py` (el paquete entero en Documentos, CO-02).
 """
 
 from __future__ import annotations

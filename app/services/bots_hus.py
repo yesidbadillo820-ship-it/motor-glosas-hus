@@ -1117,6 +1117,47 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="Archivos",
     ),
+    # 03-12-2026 (CO-02, CO-32): «Guardar en el PC», en la página del paquete. El robot
+    # baja del motor todo el paquete y lo deja junto en Documentos, en «COOSALUD <fecha del
+    # cargue>». El motor guarda solo los últimos 30 paquetes: la copia del PC es la que queda.
+    _b(
+        id="coosalud-paquete-al-pc",
+        nombre="Paquete COOSALUD a Documentos",
+        sistema="COOSALUD",
+        que_hace=(
+            "Deja todo un paquete de COOSALUD junto en Documentos, en «COOSALUD <fecha del "
+            "cargue>» (CO-02): el ZIP de VCO, lo que se entrega, la base de DGH, los OBJECIONES, "
+            "el MASIVO y el Excel del GI."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/paquete_coosalud_al_pc.py",
+        comando_pc="py tools/paquete_coosalud_al_pc.py",
+        parametros_ayuda="El número del proceso del paquete (lo pone la página del paquete).",
+        riesgo=(
+            "No borra nada: si un archivo ya estaba y cambió, el de antes queda con «(anterior "
+            "…)» en el nombre. Si la carpeta de esa fecha es de otro paquete o se armó a mano, "
+            "usa «COOSALUD <fecha> (2)»."
+        ),
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete con «Guardar en el PC».",
+            ),
+            _c(
+                "destino",
+                "Dónde se crea la carpeta COOSALUD <fecha>",
+                "carpeta",
+                "--destino",
+                ayuda=r"Vacío: D:\USUARIO CARTERA\Documents (CO-02).",
+            ),
+        ),
+        grupo="Archivos",
+    ),
     # 03-12-2026 (CO-32, Parte 6): lo suelto de COOSALUD, que se corría en la consola, ahora
     # con sus casillas y sin consola. El MASIVO de facturas sueltas ya tenía la suya
     # («dgh-tramites»). Los que solo muestran (buscar el GI, revisar el índice) dejan lo que

@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import tempfile
 import threading
@@ -3429,3 +3430,147 @@ def archivo_del_gi(proceso: Any, ruta_relativa: str) -> Path:
     if raiz not in destino.parents or not destino.is_file():
         raise LookupError(ruta_relativa)
     return destino
+
+
+# ── La copia del paquete en el PC (CO-02) ──────────────────────────────────
+#
+# CO-02: «LA RUTA DONDE QUIERO QUE ME QUEDE TODO ES: D:\USUARIO CARTERA\Documents\COOSALUD
+# 22-09-2026\…»: el ZIP, el CARGUE, la base de DGH, los consolidados y lo que se entrega, y
+# lo que se entrega en la carpeta del paquete, no en una subcarpeta. El motor no escribe en
+# el disco del auditor: «Guardar en el PC» le pide al robot del PC
+# (`paquete_coosalud_al_pc.py`) que baje este ZIP y lo deje allá. El motor guarda solo los
+# últimos MAX_PAQUETES_GUARDADOS paquetes: la copia del PC es la que queda.
+
+BOT_AL_PC = "coosalud-paquete-al-pc"
+#: El primer renglón dice de qué paquete es la carpeta del PC: con él, el robot no mezcla
+#: dos paquetes de la misma fecha ni una carpeta armada a mano.
+MARCA_AL_PC = "PAQUETE DEL MOTOR.txt"
+#: Lo que es del motor y no del auditor.
+_SOLO_DEL_MOTOR = {ARCHIVO_RADICACION, ARCHIVO_FACTURAS}
+
+
+def carpeta_en_el_pc(proceso: Any, r: Optional[dict[str, Any]] = None) -> str:
+    """«COOSALUD <DD-MM-AAAA>», con la fecha del cargue (CO-02)."""
+    r = r if r is not None else resumen_de(proceso)
+    try:
+        fecha = date.fromisoformat(str(r.get("fecha_cargue")))
+    except ValueError:
+        fecha = ahora_bogota().date()
+    return f"COOSALUD {fecha:%d-%m-%Y}"
+
+
+def zip_para_el_pc(proceso: Any) -> Path:
+    """Todo lo del paquete, como queda en el PC: un ZIP temporal (quien lo pide lo borra).
+
+    Lo que se entrega va en la raíz de la carpeta; lo demás (la base de DGH, los
+    OBJECIONES, el MASIVO, el GI, las hojas de Cartera) en su subcarpeta. No van los ZIP
+    que arma el motor para bajar (lo mismo, empacado) ni lo que es solo del motor."""
+    carpeta = carpeta_del_proceso(proceso.codigo)
+    if not carpeta.is_dir():
+        raise LookupError(proceso.codigo)
+    r = resumen_de(proceso)
+    raiz = carpeta_en_el_pc(proceso, r)
+    original = _nombre_seguro(Path(proceso.archivo_nombre or "").name, "PAQUETE VCO.zip")
+    if not original.lower().endswith(".zip"):
+        original = "PAQUETE VCO.zip"
+    fd, nombre = tempfile.mkstemp(prefix="al-pc-", suffix=".zip")
+    os.close(fd)
+    destino = Path(nombre)
+    with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(
+            f"{raiz}/{MARCA_AL_PC}",
+            f"PAQUETE {proceso.codigo}\r\n\r\nCarpeta del paquete de COOSALUD {proceso.codigo} "
+            f"del motor (proceso {proceso.id}), con la fecha del cargue en el nombre (CO-02).\r\n"
+            "La deja el robot «Guardar en el PC»: si se corre otra vez, lo que cambió deja el "
+            "archivo de antes con «(anterior …)» en el nombre.\r\n",
+        )
+        for p in sorted(carpeta.rglob("*")):
+            if not p.is_file():
+                continue
+            partes = p.relative_to(carpeta).parts
+            if len(partes) == 1:
+                if p.name in _SOLO_DEL_MOTOR:
+                    continue
+                if p.suffix.lower() == ".zip" and p.name != "PAQUETE VCO.zip":
+                    continue
+                dentro = original if p.name == "PAQUETE VCO.zip" else p.name
+            elif partes[0] == "ENTREGA":
+                dentro = "/".join(partes[1:])
+            else:
+                dentro = "/".join(partes)
+            zf.write(p, f"{raiz}/{dentro}")
+    return destino
+
+
+def pedir_copia_al_pc(db: Any, proceso: Any, usuario: Any) -> Any:
+    """Le pide al robot del PC que deje el paquete en Documentos (CO-02)."""
+    from app.models.db import TrabajoBotRecord
+    from app.services import bots_hus, cola_bots
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    r = resumen_de(proceso)
+    if r.get("trabajo_al_pc"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_al_pc"]))
+        if t is not None and t.estado in ("PENDIENTE", "RECLAMADO"):
+            raise NoSePuedeObjetar(
+                f"El robot del PC ya está guardando el paquete (trabajo #{t.id}): espere a que "
+                "termine."
+            )
+    carpeta = carpeta_en_el_pc(proceso, r)
+    try:
+        trabajo = cola_bots.encolar(
+            db,
+            bots_hus.obtener(BOT_AL_PC),
+            {"proceso": str(proceso.id)},
+            usuario,
+            progreso=f"En cola (el paquete {proceso.codigo} a «{carpeta}»)",
+        )
+    except bots_hus.ParametrosInvalidos as e:
+        raise NoSePuedeObjetar(str(e)) from e
+
+    def marcar(x: dict[str, Any]) -> None:
+        x["trabajo_al_pc"] = trabajo.id
+        x["al_pc"] = {
+            "carpeta": carpeta,
+            "pedido_por": usuario.email,
+            "pedido_en": ahora_utc().isoformat(),
+        }
+
+    _cambiar_resumen(db, proceso, marcar)
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"{pe._quien(usuario)} le pidió al robot del PC guardar el paquete en Documentos, "
+        f"en «{carpeta}» (trabajo #{trabajo.id}).",
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+    return trabajo
+
+
+def vista_al_pc(db: Any, proceso: Any, r: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    from app.models.db import TrabajoBotRecord
+
+    r = r if r is not None else resumen_de(proceso)
+    v = dict(r.get("al_pc") or {})
+    v.setdefault("carpeta", carpeta_en_el_pc(proceso, r))
+    if r.get("trabajo_al_pc"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_al_pc"]))
+        if t is not None:
+            # Lo último que dijo el robot: dónde quedó y cuántos archivos (sin la ruta
+            # completa, PRI-02).
+            dijo = next(
+                (x.strip() for x in reversed((t.registro or "").splitlines()) if x.strip()), ""
+            )
+            v["trabajo"] = {
+                "id": t.id,
+                "estado": t.estado,
+                "progreso": t.progreso,
+                "error": t.error,
+                "dijo": dijo[:400],
+            }
+    return v

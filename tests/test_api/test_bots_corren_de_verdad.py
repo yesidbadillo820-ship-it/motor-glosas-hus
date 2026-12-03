@@ -125,8 +125,9 @@ class TestElFormularioCuadraConElBot:
         # 34 desde el 27-11 (el robot que radica en Horus, FOMAG, G-59);
         # 35 y 36 desde el 03-12 (la base de DGH y la carpeta del GI de un paquete de
         # COOSALUD, CO-32); 37 a 40 el mismo día, lo suelto de COOSALUD (el régimen, buscar
-        # el GI y el índice de soportes, armar y revisar; CO-32, Parte 6).
-        assert len(BOTS_DE_COLA) == 40
+        # el GI y el índice de soportes, armar y revisar; CO-32, Parte 6), y 41 la copia
+        # del paquete en Documentos (CO-02).
+        assert len(BOTS_DE_COLA) == 41
         sin = [b.id for b in BOTS_DE_COLA if not b.campos]
         assert not sin, f"bots de cola sin formulario: {sin}"
 
