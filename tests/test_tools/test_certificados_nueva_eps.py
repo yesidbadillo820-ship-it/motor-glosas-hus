@@ -1913,12 +1913,11 @@ def test_con_un_hasta_que_si_incluye_el_dia_nada_se_baja_dos_veces(portal, corre
     avance = _todos_bajados(falso, correr.salida)
     assert avance["hasta_incluye_el_dia"] == "si"
     assert avance["meses"]["2025-09"]["lotes"] == 4 and avance["meses"]["2026-11"]["lotes"] == 8
-    # Un filtro por mes, cada uno hasta el día siguiente a su último día.
-    assert all(
-        hasta.endswith(("/01/" + hasta[-4:], "-01"))
-        or hasta.startswith(f"{HOY + timedelta(days=1):%d/%m}")
-        for hasta in (pedido.split("|")[1] for pedido in falso.filtrados)
-    ), falso.filtrados
+    # Un filtro por mes, cada uno hasta el día siguiente a su último día (el del mes en
+    # curso, hasta mañana).
+    hastas = [datetime.strptime(x.split("|")[1], "%d/%m/%Y").date() for x in falso.filtrados]
+    manana = HOY + timedelta(days=1)
+    assert len(hastas) == 16 and all(h.day == 1 or h == manana for h in hastas), falso.filtrados
 
 
 @pytest.mark.parametrize(
