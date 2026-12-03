@@ -3720,7 +3720,7 @@ def anotar_en_la_bandeja(
     from app.services import masivo_del_ing as mdi
     from app.services import procesos_entrada as pe
     from app.services import respuesta_del_concepto as rdc
-    from app.services import veredicto_guardado
+    from app.services import vencimiento_dinamico, veredicto_guardado
     from app.services.radicacion_eps import dejar_radicada, esta_radicada_ante_la_entidad
 
     coo = _importar("consolidar_coosalud")
@@ -3825,7 +3825,7 @@ def anotar_en_la_bandeja(
             etapa=libro.etapa or "INICIAL",
             estado=rdc.OCULTA,
             dictamen=_a_html(texto),
-            dias_restantes=int(libro.dias_restantes or 0),
+            dias_restantes=int(vencimiento_dinamico.dias_para_mostrar(libro) or 0),
             modelo_ia=MODELO_VCO,
             factura=libro.factura or c.factura,
             texto_glosa_original=c.observacion_eps,

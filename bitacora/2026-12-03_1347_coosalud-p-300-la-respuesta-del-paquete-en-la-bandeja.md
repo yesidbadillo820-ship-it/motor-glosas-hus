@@ -42,6 +42,9 @@ del paquete, después del GI):
 - Un trabajo del paquete que falla borra lo que dejó a medias. Para uno sin carpeta ni
   ZIP propios, como este, habría borrado la carpeta entera del paquete y todos sus ZIP,
   incluido el de VCO. Ahora no borra nada, y hay una prueba que lo comprueba.
+- La glosa que contesta cada concepto lleva el plazo vivo de la glosa del libro
+  (`vencimiento_dinamico.dias_para_mostrar`), no la columna congelada: lo pide la prueba
+  de «el plazo vivo», que entró el mismo día.
 
 **Cómo se probó.** Con una bandeja armada a propósito, con los Oid del export de prueba:
 - la extemporánea queda con RE9502 y el texto de VCO;
