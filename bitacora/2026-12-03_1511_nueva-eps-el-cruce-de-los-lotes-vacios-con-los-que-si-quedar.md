@@ -54,8 +54,9 @@ facturas como NO RADICADAS. De esos se saben las facturas, así que se sabe dón
 quedaron de verdad:
 - **23 son el cargue completo de otro lote que sí quedó radicado** ese mismo día (por
   ejemplo, las 24 del lote 23897 son las 24 que radicó el 23852).
-- Los otros 2 son del 1 al 3 de diciembre de 2026 (lotes 718245 y 718393): sus 39
-  facturas, por $ 9.392.711, no están radicadas en ningún lote.
+- Los otros 2 se subieron el 2 de diciembre de 2026, a las 7:33 y a las 8:22 a. m.
+  (lotes 718245 y 718393): sus 39 facturas, por $ 9.392.711, no están radicadas en ningún
+  lote de los que se bajaron el 3 de diciembre. Puede que se hayan vuelto a subir después.
 - **El cruce por cantidad y total, sin mirar las facturas, halló el lote correcto en 20,
   no se equivocó en ninguno y en 3 no halló nada**, porque el total había cambiado entre
   un cargue y otro (la misma factura con otro valor: 2,00 % y 7,75 % de diferencia).

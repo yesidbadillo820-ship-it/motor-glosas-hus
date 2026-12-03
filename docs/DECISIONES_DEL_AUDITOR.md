@@ -11336,8 +11336,9 @@ aquí y pasa a su frente.
     $ 2.247.983.356. Los 11 tienen un lote radicado ese mismo día con la misma cantidad
     de facturas y un total entre $ 1.861 y 5,53 % distinto; solo uno está comprobado;
   - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
-    lote que sí quedó radicado. Los otros 2 (718245 y 718393, del 1 al 3 de diciembre:
-    39 facturas, $ 9.392.711) no están radicados en ningún lote;
+    lote que sí quedó radicado. Los otros 2 (718245 y 718393, subidos el 2 de diciembre
+    de 2026: 39 facturas, $ 9.392.711) no están radicados en ningún lote de los que se
+    bajaron el 3 de diciembre;
   - las 43 facturas sin radicar en ningún lote ($ 24.123.605) son esas 39 y 4 más, de
     los lotes 250151, 256458, 668465 y 718562.
 
