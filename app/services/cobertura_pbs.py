@@ -126,13 +126,42 @@ ART_50 = (
     "LA CLASIFICACIÓN INTERNACIONAL ATC, EN LAS CONCENTRACIONES, FORMAS FARMACÉUTICAS Y USOS "
     "QUE SE DEFINEN PARA ELLOS EN EL ANEXO 1"
 )
-NORMAS = (
-    "Resolución 2765 de 2025 del Ministerio de Salud (rige desde el 1-1-2026, art. 113)",
-    "Res. 2765 de 2025, art. 14 (las EPS garantizan lo financiado con la UPC)",
-    "Res. 2765 de 2025, art. 33 (medicamentos del Anexo 1) y art. 50 (subgrupos ATC)",
-    "Res. 2765 de 2025, art. 53 (dispositivos médicos) y art. 40, parágrafo (dispositivos de administración)",
-    "Res. 2765 de 2025, Anexo 1 (medicamentos financiados con recursos de la UPC)",
+NORMA_VIGENCIA = (
+    "Resolución 2765 de 2025 del Ministerio de Salud (rige desde el 1-1-2026, art. 113)"
 )
+NORMA_ART_14 = "Res. 2765 de 2025, art. 14 (las EPS garantizan lo financiado con la UPC)"
+NORMA_ART_33 = "Res. 2765 de 2025, art. 33 (medicamentos del Anexo 1)"
+NORMA_ART_33_Y_50 = (
+    "Res. 2765 de 2025, art. 33 (medicamentos del Anexo 1) y art. 50 (subgrupos ATC)"
+)
+NORMA_ART_53 = "Res. 2765 de 2025, art. 53 (dispositivos médicos)"
+NORMA_ART_53_Y_40 = (
+    "Res. 2765 de 2025, art. 53 (dispositivos médicos) y art. 40, parágrafo (dispositivos de "
+    "administración)"
+)
+NORMA_ANEXO_1 = "Res. 2765 de 2025, Anexo 1 (medicamentos financiados con recursos de la UPC)"
+#: Todas las que puede citar el escrito de cobertura. El recuadro de cada escrito lleva
+#: solo las suyas (`normas_del_escrito`, P-298).
+NORMAS = (NORMA_VIGENCIA, NORMA_ART_14, NORMA_ART_33_Y_50, NORMA_ART_53_Y_40, NORMA_ANEXO_1)
+
+
+def normas_del_escrito(medicamentos: list, dispositivos: list) -> list[str]:
+    """El recuadro «FUNDAMENTO NORMATIVO» cita lo mismo que el argumento (P-298, 03-12-2026).
+
+    Antes citaba siempre las cinco normas: un caso de solo medicamentos citaba también los
+    arts. 53 y 40 (dispositivos), y uno de solo dispositivos, los arts. 33 y 50 y el Anexo 1.
+    Ahora van la vigencia (art. 113) y el art. 14, que el argumento cita siempre, y después
+    solo los artículos que el argumento cita para este caso.
+    """
+    normas = [NORMA_VIGENCIA, NORMA_ART_14]
+    if medicamentos:
+        por_atc = any(p["hallazgo"].por == "atc" for p in medicamentos)
+        normas.append(NORMA_ART_33_Y_50 if por_atc else NORMA_ART_33)
+        normas.append(NORMA_ANEXO_1)
+    if dispositivos:
+        de_administracion = any(p["administracion"] for p in dispositivos)
+        normas.append(NORMA_ART_53_Y_40 if de_administracion else NORMA_ART_53)
+    return normas
 
 
 # ── Los datos ───────────────────────────────────────────────────────────────
@@ -668,7 +697,7 @@ def escrito(
     return {
         "argumento": "".join(texto),
         "servicio": servicios,
-        "normas": "|".join(NORMAS),
+        "normas": "|".join(normas_del_escrito(medicamentos, dispositivos)),
         "filas_del_anexo": filas,
         "medicamentos": len(medicamentos),
         "dispositivos": len(dispositivos),

@@ -122,9 +122,12 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - En el PC, con corte al 02-12: 7.603 glosas y $19.681.480.006. Las 15 entidades más
     «Las demás» suman exacto el total. «Contestada, esperando a la entidad» tiene
     $13.835.865.749, el 70 %; 1.832 de esas glosas llevan más de 90 días.
-  - Queda abierta P-296 (qué es pendiente de pago, y de dónde sale la fecha de pago),
-    para el promedio de días hasta el pago. Y P-299: dos entidades salen partidas en dos
-    nombres.
+  - El 03-12, resueltas por Claude con PU-35:
+    - P-296: el aging dice el pendiente de pago (lo objetado menos lo aceptado, sin las
+      cerradas) y, con `--pagos`, los días hasta el pago, sacados de la relación de pagos
+      de la Suite (botón 📧). Solo se busca el pago de las levantadas;
+    - P-299: la misma entidad ya no sale con dos nombres.
+  - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
