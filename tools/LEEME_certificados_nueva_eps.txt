@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-H.
+Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-I.
 Guía armada el 03-12-2026.
 
 =====================================================================
@@ -104,7 +104,10 @@ Adentro:
                            salió (con enlace al PDF);
                          - RESUMEN POR LOTE: cada certificado con su cuadre
                            (facturas y total del certificado contra lo
-                           leído) y qué es. En amarillo, lo que no cuadra;
+                           leído) y qué es. En amarillo, lo que no cuadra.
+                           Compara además con Mis Radicaciones: cuánto
+                           suma el certificado de más o de menos que el
+                           «Total Facturado» de ese lote;
                          - NOTAS DE AJUSTE: las filas de los certificados
                            de «RADICACIÓN NOTAS DE AJUSTE», con el número
                            de la nota. No suman en el valor radicado;
@@ -246,22 +249,34 @@ En el Excel:
 
 LO QUE SALIÓ EL 03-12-2026, con los 204 lotes vacíos (las cifras de hoy
 están en la hoja LEEME del Excel):
-  - 169 coinciden con un solo lote radicado. De esos, 122 quedaron
-    radicados el mismo día (la mitad, a menos de 8 minutos) y 47 entre 1 y
-    5 días después. Ninguno antes.
+  - 193 coinciden con un solo lote radicado. De esos, 146 quedaron
+    radicados el mismo día (la mitad, a menos de 9 minutos) y 47 entre 1 y
+    5 días después. Ninguno antes. Son 126 lotes radicados distintos.
   - 11 coinciden con varios. Son lotes de una sola factura de precio fijo.
-  - 24 no coinciden con ninguno. Son 11 cargues: 75 facturas por
-    $ 2.247.983.356. Los 24 tienen pista (sigue).
+  - Ninguno quedó sin lote que coincida.
 
 QUÉ TAN CONFIABLE ES. Es una coincidencia de dos números, no algo que diga
-el portal. Se probó donde sí hay respuesta: los 25 lotes que traen todas
-sus facturas como NO RADICADAS. De esos se saben las facturas, y 23 son el
-cargue completo de otro lote que sí quedó radicado. El cruce por cantidad
-y total, sin mirar las facturas:
-  - halló el lote correcto en 20;
-  - no se equivocó en ninguno;
-  - en 3 no halló nada: el total había cambiado entre un cargue y otro (la
-    misma factura con otro valor).
+el portal. Por eso el consolidado lo pone a prueba en cada corrida, donde
+sí hay respuesta: los lotes que traen todas sus facturas como NO
+RADICADAS. De esos se saben las facturas, y se mira si el cruce, con solo
+la cantidad y el total, llega al lote donde de verdad quedaron. Cómo le
+fue lo dice la pantalla y la hoja LEEME: «El cruce, puesto a prueba…».
+El 03-12-2026 eran 25 lotes: 23 son el cargue completo de otro lote que sí
+quedó radicado y 2 (718245 y 718393, del 2 de diciembre) no están
+radicados en ninguno.
+
+LOS DOS TOTALES DE UN LOTE. Un lote se busca por lo que Mis Radicaciones
+dice de él (cantidad y «Total Facturado») y por lo que suma su
+certificado, porque no siempre son iguales. El 03-12-2026 se vio en 11
+lotes radicados: su certificado suma $ 2.284.634.593 y su «Total
+Facturado» es $ 2.247.983.356, $ 36.651.237 menos. Y de 340 facturas que
+salen como NO RADICADAS en un lote y como radicadas en otro, 12 traen otro
+valor. Por qué, no lo dice el portal: se le pregunta a NUEVA EPS.
+  - En CRUCE DE LOTES VACÍOS, las columnas «ESE LOTE EN MIS RADICACIONES»
+    muestran las dos cifras por las que coincide, aunque el «TOTAL
+    RADICADO DE ESE LOTE» sea otro.
+  - En RESUMEN POR LOTE, la columna «LO DEL CERTIFICADO MENOS EL TOTAL
+    FACTURADO» lo dice de cada lote. En cero, cuadran.
 
 CÓMO LEERLO:
   - Un solo lote que coincide y pocos días entre los dos: lo más probable
@@ -271,12 +286,14 @@ CÓMO LEERLO:
     radicados, 95 tienen una cantidad y un total que ningún otro lote
     tiene; entre los de una sola factura son 72 de cada 100 (medido el
     03-12-2026, con 7.442 lotes).
-  - Ninguno coincide: mire la columna «PISTA». Trae los lotes radicados a
-    menos de 24 horas del lote vacío, con la misma cantidad de facturas y
-    un total que no se aleja más de 10 %. Es solo una pista: en la prueba
-    de los 25 lotes señaló el correcto en los 3 que faltaban, pero también
-    señaló un lote en 1 de los 2 que no estaban radicados en ninguno. Se
-    comprueba factura por factura, con lo que el hospital subió ese día.
+  - Ninguno coincide: pasa si falta lo que Mis Radicaciones dice de los
+    lotes radicados (certificados bajados a mano). Mire la columna
+    «PISTA»: trae los lotes radicados a menos de 24 horas del lote vacío,
+    con la misma cantidad de facturas y un total que no se aleja más de
+    10 %. Es solo una pista. Medida el 03-12-2026 sin esos datos, de 11
+    cargues el lote correcto fue el primero de la pista en 10 y el segundo
+    en 1, y señaló un lote en 1 de 2 lotes que no estaban radicados en
+    ninguno. Se comprueba factura por factura.
   - Ninguno coincide y no hay pista: aquí no hay cómo saber qué facturas
     eran ni si quedaron radicadas. Se le pregunta a NUEVA EPS.
 

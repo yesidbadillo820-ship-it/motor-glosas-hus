@@ -79,15 +79,26 @@ Es una coincidencia de dos números, no algo que diga el portal. Facturas del mi
 precio dan el mismo total: por eso el Excel dice cuántos lotes coinciden y a cuántos
 días quedó cada uno, y solo lista las facturas cuando coincide uno solo.
 
-Se probó el 03-12-2026 donde sí hay respuesta: los 25 lotes que traen todas sus facturas
-como NO RADICADAS. De esos se saben las facturas, y 23 son el cargue completo de otro
-lote que sí quedó radicado. El cruce por cantidad y total, sin mirar las facturas, halló
-el lote correcto en 20, no se equivocó en ninguno y en 3 no halló nada: el total había
-cambiado entre un cargue y otro (la misma factura con otro valor).
+EL EXAMEN. Hay lotes de los que sí se saben las facturas: los que las traen todas
+como NO RADICADAS. Con ellos el cruce se pone a prueba en cada corrida, sin mirar las
+facturas, y el Excel dice cómo le fue («El cruce, puesto a prueba…»). El 03-12-2026 eran
+25 lotes: 23 son el cargue completo de otro lote que sí quedó radicado y 2 no están
+radicados en ninguno.
 
-Para esos, cuando ningún lote coincide, el Excel deja una PISTA: los lotes radicados a
-menos de 24 horas con la misma cantidad de facturas y un total que no se aleja más de
-10 %. Es solo una pista: en esa misma prueba acertó en los 3, pero también señaló un
+LOS DOS TOTALES DE UN LOTE. Un lote se cruza por lo que Mis Radicaciones dice de él
+(cantidad y «Total Facturado») y por lo que suma su certificado, porque no siempre son
+iguales. El 03-12-2026, con el programa corrido en el PC, los 204 vacíos coincidieron:
+193 con un solo lote y 11 con varios. De esos, 24 coinciden solo por lo de Mis
+Radicaciones: son 11 lotes radicados cuyo certificado suma $ 2.284.634.593 y cuyo
+«Total Facturado» es $ 2.247.983.356, $ 36.651.237 menos. Y de 340 facturas que salen
+como NO RADICADAS en un lote y como radicadas en otro, 12 traen otro valor. Por qué, no
+lo dice el portal. El Excel lo muestra lote por lote en RESUMEN POR LOTE.
+
+LA PISTA. Cuando ningún lote coincide, el Excel deja los lotes radicados a menos de 24
+horas con la misma cantidad de facturas y un total que no se aleja más de 10 %. Pasa
+cuando falta lo que Mis Radicaciones dice de los lotes radicados (certificados bajados a
+mano). Es solo una pista. Medida el 03-12-2026 sin esos datos: de 11 cargues, el lote
+correcto fue el primero de la pista en 10 y el segundo en 1; y en el examen señaló un
 lote en 1 de los 2 que no estaban radicados en ninguno.
 
 Cada lectura queda guardada en _robot\lecturas\<versión>\. Si se vuelve a correr, solo
@@ -129,7 +140,7 @@ if str(_AQUI) not in sys.path:
 
 from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 
-VERSION = "03-12-2026-H"
+VERSION = "03-12-2026-I"
 # La versión del LECTOR de los PDF. Las lecturas guardadas van en una carpeta con este
 # nombre, y solo cambia cuando cambia la forma de leer un certificado. Si cambiara con
 # cada versión del programa, habría que releer todos los PDF (miles) sin necesidad.
@@ -1071,6 +1082,57 @@ class Consolidado:
                 lotes[lote] += 1
         return radicadas, sorted(lotes.items(), key=lambda p: (-p[1], _orden_de_lote(p[0])))
 
+    def diferencia_con_lo_facturado(self, cert: Certificado) -> Decimal | None:
+        """Lo que suma el certificado (radicadas y no radicadas) menos el «Total
+        Facturado» que Mis Radicaciones dice de ese lote. Cero si cuadran. None si no se
+        puede comparar: el robot no listó el lote, el certificado es de notas, vino vacío
+        o no se leyó, o a alguna factura le falta el valor."""
+        total = (self.listado.get(cert.lote) or {}).get("total")
+        if total is None or total <= 0 or cert.error or cert.de_notas:
+            return None
+        valores = [f.valor for f in cert.radicadas if not es_nota(cert, f)]
+        valores += [f.valor for f in cert.no_radicadas]
+        if not valores or any(v is None for v in valores):
+            return None
+        return sum(valores, Decimal(0)) - Decimal(total)
+
+    def examen_del_cruce(self, donde: dict[str, list[tuple[str, str]]] | None = None) -> "Examen":
+        """El cruce por cantidad y total, puesto a prueba donde sí hay respuesta: los
+        lotes que traen todas sus facturas como NO RADICADAS. De esos se sabe, por el
+        número de cada factura, en qué lote quedaron; se mira si el cruce, con solo las
+        dos cifras de Mis Radicaciones, llega a ese mismo lote."""
+        examen = Examen()
+        indice = self.lotes_por_cargue()
+        donde = self.donde_se_radico() if donde is None else donde
+        vistos: set[str] = set()
+        for cert in self.sin_radicadas():
+            if not cert.solo_no_radicadas or cert.lote in vistos:
+                continue
+            vistos.add(cert.lote)
+            portal = self.listado.get(cert.lote) or {}
+            clave = clave_de_cargue(portal.get("cantidad"), portal.get("total"))
+            if clave is None:
+                continue
+            examen.lotes += 1
+            _, lotes = self.donde_quedaron(cert, donde)
+            # La respuesta: el lote donde quedaron TODAS sus facturas, si lo hay.
+            verdad = lotes[0][0] if lotes and lotes[0][1] == len(cert.no_radicadas) else None
+            hallados = [c.lote for c in indice.get(clave, [])]
+            if verdad is None:
+                if hallados:
+                    examen.falla += 1
+                else:
+                    examen.sin_lote += 1
+            elif not hallados:
+                examen.no_halla += 1
+            elif verdad not in hallados:
+                examen.falla += 1
+            elif len(hallados) == 1:
+                examen.acierta += 1
+            else:
+                examen.entre_varios += 1
+        return examen
+
     def sin_radicar_por_cargue(self) -> dict[ClaveDeCargue, list[str]]:
         """(cantidad de facturas, total) → los lotes que traen todas sus facturas como NO
         RADICADAS con esas dos cifras. De esos el certificado sí dice cuáles eran."""
@@ -1340,6 +1402,18 @@ class CruceDelVacio:
 
 
 @dataclass
+class Examen:
+    """Cómo le fue al cruce en los lotes de los que sí se saben las facturas."""
+
+    lotes: int = 0  # los que se pudieron examinar
+    acierta: int = 0  # halló un solo lote, y es donde quedaron sus facturas
+    entre_varios: int = 0  # el lote correcto está entre varios que coinciden
+    falla: int = 0  # halló un lote que no es, o halló uno y no quedaron en ninguno
+    no_halla: int = 0  # sus facturas quedaron en un lote y el cruce no halló ninguno
+    sin_lote: int = 0  # no quedaron todas en un lote, y el cruce tampoco halló ninguno
+
+
+@dataclass
 class Cifras:
     """Los totales del consolidado, contados una sola vez."""
 
@@ -1377,6 +1451,14 @@ class Cifras:
     no_radicadas_en_ninguno: int = 0
     valor_no_radicadas_en_ninguno: Decimal = Decimal(0)
     hay_no_radicadas: bool = False
+    # El cruce, puesto a prueba en los lotes de los que sí se saben las facturas.
+    examen: Examen = field(default_factory=Examen)
+    # Lo que suma cada certificado contra el «Total Facturado» de Mis Radicaciones.
+    lotes_comparados: int = 0
+    lotes_de_mas: int = 0
+    valor_de_mas: Decimal = Decimal(0)
+    lotes_de_menos: int = 0
+    valor_de_menos: Decimal = Decimal(0)
 
     @property
     def sin_radicadas(self) -> int:
@@ -1410,7 +1492,14 @@ def cifras_de(consolidado: Consolidado) -> Cifras:
         for fila in cert.no_radicadas:
             if not donde.get(factura_dgh(fila.factura)):
                 en_ninguno[factura_dgh(fila.factura)] = fila.valor or Decimal(0)
+    diferencias = [d for d in map(consolidado.diferencia_con_lo_facturado, certs) if d is not None]
     return Cifras(
+        examen=consolidado.examen_del_cruce(donde),
+        lotes_comparados=len(diferencias),
+        lotes_de_mas=sum(1 for d in diferencias if d > 0),
+        valor_de_mas=sum((d for d in diferencias if d > 0), Decimal(0)),
+        lotes_de_menos=sum(1 for d in diferencias if d < 0),
+        valor_de_menos=-sum((d for d in diferencias if d < 0), Decimal(0)),
         cruce_con_no_radicadas=sum(1 for c in cruces if c.sin_radicar_iguales),
         cruce_ninguno_con_pista=sum(1 for c in cruces if c.pistas),
         solo_no_radicadas_en_otro_lote=en_otro_lote,
@@ -1686,9 +1775,12 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
             "LO QUE NO CUADRA",
             "CÓDIGO DE HABILITACIÓN",
             "USUARIO QUE RADICÓ",
+            "FACTURAS EN MIS RADICACIONES",
+            "TOTAL FACTURADO EN MIS RADICACIONES",
+            "LO DEL CERTIFICADO MENOS EL TOTAL FACTURADO",
             "CERTIFICADO",
         ],
-        [10, 18, 18, 24, 14, 12, 12, 20, 20, 10, 60, 16, 18, 70],
+        [10, 18, 18, 24, 14, 12, 12, 20, 20, 10, 60, 16, 18, 14, 22, 22, 70],
     )
     ordenados = sorted(
         consolidado.certificados,
@@ -1713,14 +1805,23 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
                     "; ".join(malos),
                     cert.codigo_habilitacion,
                     cert.usuario,
+                    consolidado.listado.get(cert.lote, {}).get("cantidad"),
+                    _numero(consolidado.listado.get(cert.lote, {}).get("total")),
+                    _numero(consolidado.diferencia_con_lo_facturado(cert)),
                     None,
                 ],
                 cert.archivo,
             )
             for cert, malos in zip(ordenados, problemas)
         ),
-        {3: FORMATO_FECHA, 8: FORMATO_PESOS, 9: FORMATO_PESOS},
-        col_enlace=14,
+        {
+            3: FORMATO_FECHA,
+            8: FORMATO_PESOS,
+            9: FORMATO_PESOS,
+            15: FORMATO_PESOS,
+            16: FORMATO_PESOS,
+        },
+        col_enlace=17,
         por_formula=len(ordenados) > MAX_ENLACES_POR_HOJA,
         relleno=amarillo,
         con_relleno=(bool(malos) for malos in problemas),
@@ -2023,13 +2124,15 @@ def _hojas_del_cruce(libro, consolidado: Consolidado, amarillo: Any) -> None:
             "FACTURAS RADICADAS EN ESE LOTE",
             "TOTAL RADICADO DE ESE LOTE",
             "NO RADICADAS EN ESE LOTE",
+            "ESE LOTE EN MIS RADICACIONES: FACTURAS",
+            "ESE LOTE EN MIS RADICACIONES: TOTAL FACTURADO",
             "LOS OTROS LOTES QUE COINCIDEN",
             "OTROS LOTES VACÍOS CON ESA CANTIDAD Y ESE TOTAL",
             "LOTES CON TODAS NO RADICADAS, CON ESA CANTIDAD Y ESE TOTAL",
             "PISTA: RADICADOS A MENOS DE 24 HORAS, CON LA MISMA CANTIDAD Y UN TOTAL PARECIDO",
             "CERTIFICADO DEL LOTE QUE COINCIDE",
         ],
-        [10, 20, 14, 22, 44, 16, 16, 18, 10, 14, 20, 12, 60, 34, 60, 80, 70],
+        [10, 20, 14, 22, 44, 16, 16, 18, 10, 14, 20, 12, 14, 22, 60, 34, 60, 80, 70],
     )
     donde = consolidado.donde_se_radico() if any(c.sin_radicar_iguales for c in cruces) else {}
     sin_radicar = {c.lote: c for c in consolidado.certificados if c.solo_no_radicadas}
@@ -2051,8 +2154,9 @@ def _hojas_del_cruce(libro, consolidado: Consolidado, amarillo: Any) -> None:
     def _fila_del_cruce(cruce: CruceDelVacio) -> tuple[list, str]:
         portal = consolidado.listado.get(cruce.cert.lote, {})
         mejor = cruce.coinciden[0] if cruce.coinciden else None
-        del_mejor: list = [None] * 6
+        del_mejor: list = [None] * 8
         if mejor is not None:
+            en_el_portal = consolidado.listado.get(mejor.cert.lote, {})
             del_mejor = [
                 _numero_de_lote(mejor.cert.lote),
                 mejor.fecha,
@@ -2060,6 +2164,8 @@ def _hojas_del_cruce(libro, consolidado: Consolidado, amarillo: Any) -> None:
                 len(mejor.facturas),
                 float(mejor.suma),
                 len(mejor.cert.no_radicadas),
+                en_el_portal.get("cantidad"),
+                _numero(en_el_portal.get("total")),
             ]
         return (
             [
@@ -2082,8 +2188,14 @@ def _hojas_del_cruce(libro, consolidado: Consolidado, amarillo: Any) -> None:
     _llenar(
         hoja,
         (_fila_del_cruce(cruce) for cruce in cruces),
-        {2: FORMATO_FECHA, 4: FORMATO_PESOS, 8: FORMATO_FECHA, 11: FORMATO_PESOS},
-        col_enlace=17,
+        {
+            2: FORMATO_FECHA,
+            4: FORMATO_PESOS,
+            8: FORMATO_FECHA,
+            11: FORMATO_PESOS,
+            14: FORMATO_PESOS,
+        },
+        col_enlace=19,
         relleno=amarillo,
         con_relleno=(cruce.que_salio != CRUCE_UNO for cruce in cruces),
     )
@@ -2330,6 +2442,45 @@ def lineas_del_cruce(cifras: Cifras) -> list[str]:
     return lineas
 
 
+def lineas_del_examen(cifras: Cifras) -> list[str]:
+    """Cómo le fue al cruce donde sí hay respuesta. Nada si no hubo con qué examinarlo."""
+    examen = cifras.examen
+    if not examen.lotes:
+        return []
+    linea = (
+        f"El cruce, puesto a prueba en {_tantos(examen.lotes, 'lote', 'lotes')} donde sí se "
+        "conocen las facturas (los que las traen como NO RADICADAS): halló el lote correcto "
+        f"en {_miles(examen.acierta)}, se equivocó en {_miles(examen.falla)} y no halló nada "
+        f"en {_miles(examen.no_halla)}"
+    )
+    if examen.entre_varios:
+        linea += f"; en {_miles(examen.entre_varios)} el correcto está entre varios que coinciden"
+    if examen.sin_lote:
+        linea += (
+            f". En {_miles(examen.sin_lote)} las facturas no quedaron todas en un lote, y el "
+            "cruce tampoco halló ninguno"
+        )
+    return [linea]
+
+
+def lineas_de_los_dos_totales(cifras: Cifras) -> list[str]:
+    """Los lotes donde lo que suma el certificado no es el «Total Facturado» de Mis
+    Radicaciones. Nada si el robot no anotó lo de Mis Radicaciones."""
+    if not cifras.lotes_comparados:
+        return []
+    distintos = cifras.lotes_de_mas + cifras.lotes_de_menos
+    linea = (
+        "Lotes donde el certificado no suma el Total Facturado de Mis Radicaciones: "
+        f"{_miles(distintos)} de {_miles(cifras.lotes_comparados)} comparados"
+    )
+    if distintos:
+        linea += (
+            f". En {_miles(cifras.lotes_de_mas)} suma de más ({_pesos(cifras.valor_de_mas)}) y "
+            f"en {_miles(cifras.lotes_de_menos)} de menos ({_pesos(cifras.valor_de_menos)})"
+        )
+    return [linea]
+
+
 def lineas_de_no_radicadas(cifras: Cifras) -> list[str]:
     """Qué pasó con las facturas que los certificados traen como NO RADICADAS. Va por el
     número de la factura, no por totales."""
@@ -2444,6 +2595,11 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
         (_lo_del_resumen(cifras), False),
         *((linea + ". Está en la hoja CRUCE DE LOTES VACÍOS.", False) for linea in del_cruce[:1]),
         *((linea + ".", False) for linea in del_cruce[1:]),
+        *((linea + ".", False) for linea in lineas_del_examen(cifras)),
+        *(
+            (linea + ". Están en la hoja RESUMEN POR LOTE.", False)
+            for linea in lineas_de_los_dos_totales(cifras)
+        ),
         (f"Para revisar: {n_revisar} renglón(es) en la hoja REVISAR.", False),
         ("", False),
         ("LAS HOJAS", True),
@@ -2457,7 +2613,12 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
         (
             "RESUMEN POR LOTE: lo que dice cada certificado (cantidad de facturas y Total "
             "Radicado) contra lo que se leyó, y qué es: de facturas, de notas de ajuste, vacío "
-            "o con todas las facturas no radicadas. En amarillo, lo que no cuadra.",
+            "o con todas las facturas no radicadas. En amarillo, lo que no cuadra. Las tres "
+            "columnas antes del certificado comparan con Mis Radicaciones: las facturas y el "
+            "Total Facturado que el portal muestra de ese lote, y cuánto suma el certificado "
+            "(radicadas y no radicadas) de más o de menos que ese Total Facturado. En cero, "
+            "cuadran. Van en blanco si el robot no listó el lote, y en los vacíos y los de "
+            "notas, donde no hay qué comparar.",
             False,
         ),
         (
@@ -2487,7 +2648,8 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "Se busca el lote que tiene la misma cantidad de facturas y el mismo total que Mis "
             "Radicaciones dice del lote vacío. La columna «LOTES RADICADOS CON ESA CANTIDAD Y "
             "ESE TOTAL» dice cuántos coinciden; las siguientes son las del más cercano en fecha "
-            "(cuándo quedó radicado, a cuántos días del lote vacío y cuánto radicó), y después "
+            "(cuándo quedó radicado, a cuántos días del lote vacío, cuánto radicó y lo que Mis "
+            "Radicaciones dice de él), y después "
             "van los demás que coinciden y los otros lotes vacíos con esas mismas dos cifras, "
             "que son el mismo cargue subido varias veces. La columna «LOTES CON TODAS NO "
             "RADICADAS…» trae los lotes que tienen esas dos cifras y cuyo certificado sí lista "
@@ -2567,21 +2729,35 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             False,
         ),
         (
-            "Qué tan confiable es. Se probó el 03-12-2026 donde sí hay respuesta: los 25 lotes "
-            "que traen todas sus facturas como NO RADICADAS. De esos se saben las facturas, y "
-            "23 son el cargue completo de otro lote que sí quedó radicado. El cruce por "
-            "cantidad y total, sin mirar las facturas, halló el lote correcto en 20, no se "
-            "equivocó en ninguno y en 3 no halló nada, porque el total había cambiado entre un "
-            "cargue y otro (la misma factura con otro valor).",
+            "Qué tan confiable es. Hay lotes de los que sí se saben las facturas: los que las "
+            "traen todas como NO RADICADAS. Con ellos el cruce se pone a prueba cada vez que se "
+            "arma este Excel, sin mirar las facturas: se mira si, con solo la cantidad y el "
+            "total, llega al lote donde de verdad quedaron. Cómo le fue está arriba, en LAS "
+            "CIFRAS («El cruce, puesto a prueba…»).",
             False,
         ),
         (
-            "La PISTA es para esos casos, y es solo una pista. En esa misma prueba señaló el "
-            "lote correcto en los 3, pero también señaló un lote en 1 de los 2 que no estaban "
-            "radicados en ninguno: misma cantidad de facturas y mismo día pasa mucho por "
-            "casualidad. Se comprueba factura por factura, con lo que el hospital subió ese "
-            "día. Si un lote vacío no coincide con ninguno y tampoco tiene pista, aquí no hay "
-            "cómo saber qué facturas eran ni si quedaron radicadas: se le pregunta a NUEVA EPS.",
+            "Los dos totales de un lote. El lote que coincide se busca por lo que Mis "
+            "Radicaciones dice de él y por lo que suma su certificado, porque no siempre son "
+            "iguales: por eso un lote puede coincidir con el vacío y traer otro «TOTAL RADICADO "
+            "DE ESE LOTE» (ahí están las dos columnas «ESE LOTE EN MIS RADICACIONES»). El "
+            "03-12-2026 se vio en 11 lotes radicados: su certificado suma $ 2.284.634.593 y su "
+            "Total Facturado es $ 2.247.983.356. Y de 340 facturas que salen como NO RADICADAS "
+            "en un lote y como radicadas en otro, 12 traen otro valor. Por qué, no lo dice el "
+            "portal: se le pregunta a NUEVA EPS. En RESUMEN POR LOTE está la diferencia de "
+            "cada lote.",
+            False,
+        ),
+        (
+            "La PISTA solo sale cuando ningún lote coincide, que pasa si falta lo que Mis "
+            "Radicaciones dice de los lotes radicados (certificados bajados a mano). Es solo "
+            "una pista: misma cantidad de facturas y mismo día pasa mucho por casualidad. "
+            "Medida el 03-12-2026 sin esos datos, de 11 cargues el lote correcto fue el primero "
+            "de la pista en 10 y el segundo en 1, y señaló un lote en 1 de 2 lotes que no "
+            "estaban radicados en ninguno. Se comprueba factura por factura, con lo que el "
+            "hospital subió ese día. Si un lote vacío no coincide con ninguno y tampoco tiene "
+            "pista, aquí no hay cómo saber qué facturas eran ni si quedaron radicadas: se le "
+            "pregunta a NUEVA EPS.",
             False,
         ),
     ]
@@ -2659,6 +2835,8 @@ def resumen_en_texto(consolidado: Consolidado) -> list[str]:
             )
         )
     lineas += lineas_del_cruce(cifras)
+    lineas += lineas_del_examen(cifras)
+    lineas += lineas_de_los_dos_totales(cifras)
     lineas += [
         f"Certificados que no cuadran o no se leyeron: {_miles(cifras.no_cuadran)}",
         f"Facturas que salen en más de un lote: {_miles(cifras.repetidas)}",
