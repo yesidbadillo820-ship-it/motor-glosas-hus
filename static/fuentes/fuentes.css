@@ -1,0 +1,107 @@
+/* ═══════════════════════════════════════════════════════════════════
+   LAS LETRAS DEL MOTOR, SERVIDAS POR EL MISMO MOTOR (03-12-2026)
+
+   Antes cada página las pedía a Google Fonts (fonts.googleapis.com y
+   fonts.gstatic.com):
+   · eran dos servidores de afuera que había que esperar antes de pintar;
+   · y cada visita le mandaba a Google la IP de quien la abría. La landing
+     (glosas-a-tiempo.html) dice en su propio texto que los datos se tratan
+     según la Ley 1581 de 2012.
+   Ahora salen de aquí. Son las mismas letras. Las cinco primeras van en su
+   versión «variable»: un solo archivo trae todos los gruesos. Source Serif
+   Pro va en tres archivos, uno por grueso (400, 600 y 700), los que pedía
+   sinac-ds.css. Van solo con los caracteres latinos, que son todos los del
+   español (á, ñ, ü, ¿, ¡, «», —).
+
+   El navegador baja un archivo solo si la página usa esa letra.
+
+   De dónde salen: los paquetes @fontsource-variable/<letra> 5.3.0 de npm (y
+   @fontsource/source-serif-pro 5.3.0), que copian las de Google Fonts. Todas tienen la licencia SIL Open Font License
+   1.1, que deja usarlas y servirlas: está en LICENCIA.txt, en esta carpeta.
+
+   Si alguna vez se cambia un archivo de letra, se le cambia también el
+   nombre: el service worker (static/sw.js) guarda las letras sin volver a
+   preguntar.
+
+   Lo comprueba tests/test_frontend/test_las_letras_son_del_motor.py.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Inter: v2.html, index.html, la landing, importar-recepcion.html y presentacion-ia.html. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("inter-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* JetBrains Mono: los códigos y las cifras (v2.html, index.html, importar-recepcion.html, presentacion-ia.html). */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("jetbrains-mono-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Manrope: los títulos de index.html. */
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("manrope-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Plus Jakarta Sans: los títulos de la landing (glosas-a-tiempo.html). */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("plus-jakarta-sans-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Dancing Script: el saludo manuscrito de Navidad (tema-navidad.css y las fotos de la entrada). */
+@font-face {
+  font-family: 'Dancing Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url("dancing-script-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Source Serif Pro 400: el cuerpo del dictamen (sinac-ds.css, sinac-analizar-pro.css). */
+@font-face {
+  font-family: 'Source Serif Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("source-serif-pro-latin-400.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Source Serif Pro 600: el cuerpo del dictamen (sinac-ds.css, sinac-analizar-pro.css). */
+@font-face {
+  font-family: 'Source Serif Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("source-serif-pro-latin-600.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Source Serif Pro 700: el cuerpo del dictamen (sinac-ds.css, sinac-analizar-pro.css). */
+@font-face {
+  font-family: 'Source Serif Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("source-serif-pro-latin-700.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}

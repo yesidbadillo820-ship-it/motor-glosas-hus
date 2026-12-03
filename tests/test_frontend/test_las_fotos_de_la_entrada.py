@@ -117,9 +117,13 @@ def test_la_entrada_muestra_y_para_las_fotos():
 def test_la_pagina_carga_la_letra_manuscrita_del_saludo():
     """tema-navidad.css y el saludo de las fotos piden Dancing Script. La
     página nueva no la cargaba: el saludo salía en la letra de reemplazo del
-    navegador («cursive», que en Windows es Comic Sans)."""
-    fuentes = re.search(r'href="(https://fonts\.googleapis\.com/css2\?[^"]+)"', HTML).group(1)
-    assert "family=Dancing+Script:wght@700" in fuentes
+    navegador («cursive», que en Windows es Comic Sans).
+
+    03-12-2026: la sirve el motor (static/fuentes/), no Google Fonts."""
+    assert '<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>' in HTML
+    letras = (RAIZ / "static" / "fuentes" / "fuentes.css").read_text(encoding="utf-8")
+    assert "font-family: 'Dancing Script';" in letras and "font-weight: 400 700;" in letras
+    assert (RAIZ / "static" / "fuentes" / "dancing-script-latin.woff2").exists()
     assert '"Dancing Script", cursive' in CSS
 
 

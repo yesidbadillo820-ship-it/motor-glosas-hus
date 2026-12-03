@@ -14903,6 +14903,42 @@ Claude; nada está aprobado.
   2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
      misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
      no se deduce nada.
+- **P-303 · Lo que pesa y lo que se ve en la página nueva y en la landing (03-12-2026).**
+  Yesid pasó el 03-12 una lista de problemas encontrados en la página nueva (v2.html) y
+  en la landing (glosas-a-tiempo.html): «sigue con todo lo que tenemos pendiente y aparte
+  encontre estos problemas». Se arregló todo lo de la lista, con sus pruebas, en
+  Chromium. La lista dejaba seis cosas abiertas.
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. **El `defer` en los tres scripts de la cabecera de v2.html no se puso.** Cada uno
+     tiene que correr antes de pintar:
+     - `version-nueva.js`: MP-14 exige que cuente desde el principio lo que se le manda
+       al motor; su prueba lo pide sin `defer`. Con `defer`, una subida que empezara
+       antes se podía cortar con la recarga;
+     - `temas-festivos.js`: las pantallas lo usan al arrancar, y ahora decide qué hoja de
+       disfraz se baja;
+     - `temas-color.js`: pone el color de «Mi cuenta» antes del primer dibujo, para que
+       la página no parpadee en azul.
+
+     En v2 la pantalla está escondida hasta que corre todo el JavaScript, así que el
+     `defer` no habría mostrado nada antes. Lo que sí se notaba era la página en blanco:
+     ahora sale el esqueleto.
+  2. **Las letras propias, no `system-ui`.** Son las mismas de Google Fonts, servidas por
+     el motor (static/fuentes/, licencia SIL Open Font License 1.1): la página se ve igual.
+     También el `@import` de sinac-ds.css, que traía Source Serif Pro: la lista no lo
+     nombraba, y por ahí Google seguía recibiendo las visitas.
+  3. **La calculadora:** «Alcanza con holgura» con 5 días hábiles de margen o más (una
+     semana hábil, de los 15 del plazo); con menos, «Alcanza, pero justo». *Lo propuso
+     Claude.* Con los números de ejemplo de la página (120 glosas, 20 por día) sale
+     «con holgura»: 6 días de trabajo.
+  4. **El rótulo:** «Valor a responder por día hábil», que es lo que calcula (el total
+     entre los días). No se inventó una cuenta de lo que vence cada día.
+  5. **El contacto en un solo sitio:** son los datos para buscadores de la landing (el
+     ld+json); los botones, el número y el correo que se ven los arma el script. Sin
+     JavaScript, los botones llevan a la sección de contacto.
+  6. **El tiempo límite de `api()`:** 30 segundos, solo en las consultas de lectura. Los
+     envíos y las descargas no tienen tope: un análisis con la IA, un lote o un Excel de
+     miles de renglones pueden tardar más.
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146

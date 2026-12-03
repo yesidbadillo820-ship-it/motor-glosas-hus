@@ -119,10 +119,13 @@ def _cuerpo(selector: str) -> str:
 
 
 def test_la_hoja_existe_y_va_despues_de_las_otras():
+    """03-12-2026: en el molde de los disfraces, como la de Halloween."""
     assert HOJA.exists(), "falta static/tema-navidad.css"
     cabeza = HTML[: HTML.index("</head>")]
-    enlace = '<link rel="stylesheet" href="/static/tema-navidad.css">'
-    assert enlace in cabeza
+    enlace = '<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">'
+    molde = cabeza[cabeza.index('<template id="hojas-de-disfraz">') : cabeza.index("</template>")]
+    assert enlace in molde
+    assert cabeza.count("/static/tema-navidad.css") == 1, "solo en el molde, no enlazada aparte"
     for otra in ("sinac-ds.css", "healthtech.css", "sinac-analizar-pro.css"):
         assert cabeza.index(f'href="/static/{otra}"') < cabeza.index(enlace), otra
 
@@ -1503,7 +1506,7 @@ def _svg_de(valor: str) -> str:
 
 
 def test_la_v2_trae_la_hoja_y_el_menu_que_se_disfraza():
-    assert '<link rel="stylesheet" href="/static/tema-navidad.css"/>' in V2_HTML
+    assert '<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css"/>' in V2_HTML
     assert '<body class="pagina-v2">' in V2_HTML
     for clase in ("sidebar-nav", "sn-norma", "sn-lista", "sn-mas", "sn-pie", "sn-pie-caja"):
         assert re.search(rf'class="(?:[^"]* )?{clase}(?: [^"]*)?"', V2_HTML), clase

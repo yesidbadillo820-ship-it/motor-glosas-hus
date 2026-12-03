@@ -67,10 +67,12 @@ def _hoja(skin: str):
 def test_la_preauditoria_carga_el_archivo_compartido_y_las_hojas():
     cabeza = TEXTO[: TEXTO.index("</head>")]
     estilos = cabeza.index("</style>")
+    # 03-12-2026: las de cada disfraz van en el molde (<template
+    # id="hojas-de-disfraz">); temas-festivos.js pone solo la de la temporada.
     enlaces = [
         '<link rel="stylesheet" href="/static/tema-disfraz-comun.css">',
-        '<link rel="stylesheet" href="/static/tema-halloween.css">',
-        '<link rel="stylesheet" href="/static/tema-navidad.css">',
+        '<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css">',
+        '<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">',
     ]
     posiciones = [cabeza.index(e) for e in enlaces]
     assert posiciones == sorted(posiciones), "la común va antes de la de cada disfraz"

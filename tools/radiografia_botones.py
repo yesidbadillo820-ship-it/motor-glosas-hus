@@ -5,17 +5,29 @@ diagnóstico de ese día: 17 botones sin manejador y 34 marcados ROTO, en un
 `artifacts/diagnostico/botones.csv` que no quedó en el repositorio. Esta herramienta
 lo rehace con lo que se puede leer sin abrir un navegador.
 
-QUÉ MIRA. Cada página (`static/*.html`) con los scripts que de verdad carga
-(`<script src>`), y los botones que hay en ella o que sus scripts pintan
-(`<button` dentro de un texto). De cada botón dice cómo funciona:
+QUÉ MIRA. Cada página (`static/*.html` y `static/v2/*.html`, sin lista: la que se
+agregue mañana entra sola) con los scripts que de verdad carga (`<script src>`), y
+los botones que hay en ella o que sus scripts pintan: `<button` dentro de un texto,
+lo que tiene `role="button"` y los que el código crea con
+`document.createElement('button')`. De cada botón dice cómo funciona:
   - en línea: trae su `onclick` (o `onchange`…), y la función existe en esa página;
   - ROTO: su `onclick` llama a una función que esa página no carga;
   - por su id: un script lo busca por su id (`getElementById`, `#id`);
   - por delegación: un script escucha por su clase o su `data-…`;
   - formulario: es `type="submit"` y envía el formulario;
+  - por el código que lo crea: `createElement('button')`, y unas líneas después
+    `.onclick =` o `.addEventListener('click', …)`;
   - sin manejador: nada de lo anterior. Puede ser decorativo, o puede estar muerto:
     lo dice una persona, botón por botón.
 Lo que se lee aquí es una pista: un botón «sin manejador» se mira en la página.
+
+LOS TRES PUNTOS CIEGOS QUE TENÍA (03-12-2026). Contaba 787 botones, y había más:
+  - los 89 que llevan un dibujo adentro (un `<svg>`): solo veía el botón si su
+    `</button>` estaba a menos de 120 letras, y esos se saltaban sin decir nada;
+  - las páginas que no estaban en su lista de seis (`presentacion-ia.html`,
+    `terapia-fisica-paciente-encamado.html`), y la que se agregara después;
+  - los botones que el código crea con `createElement('button')` (9) y lo que se
+    porta como botón con `role="button"` (2).
 
 USO
     python tools/radiografia_botones.py
@@ -35,14 +47,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-PAGINAS = (
-    "static/index.html",
-    "static/v2.html",
-    "static/preauditoria.html",
-    "static/importar-masiva.html",
-    "static/importar-recepcion.html",
-    "static/glosas-a-tiempo.html",
-)
+#: Dónde están las páginas. Sin lista fija (03-12-2026): la que se agregue entra sola.
+PATRONES_DE_PAGINAS = ("static/*.html", "static/v2/*.html")
 #: Lo que el navegador ya trae: no es una función del motor que pueda faltar.
 NATIVAS = {
     "alert",
@@ -69,7 +75,15 @@ NATIVAS = {
     "event",
 }
 _RE_SCRIPT = re.compile(r'<script[^>]*\bsrc="(/static/[^"]+)"')
-_RE_BOTON = re.compile(r"<button\b([^>]*)>(.{0,120}?)</button>", re.S | re.I)
+#: La etiqueta de apertura de un botón, o de lo que se porta como botón. Lo de adentro
+#: se lee aparte, sin límite de largo: un botón con su dibujo pasa de 120 letras.
+_RE_BOTON = re.compile(r"<button\b([^>]*)>", re.I)
+_RE_ROL_BOTON = re.compile(
+    r"<(?!button\b)([a-z][\w-]*)\b([^>]*\brole=\\?[\"']button\\?[\"'][^>]*)>", re.I
+)
+_RE_CREADO = re.compile(
+    r"\b([A-Za-z_$][\w$]*)\s*=\s*document\.createElement\(\s*['\"]button['\"]\s*\)"
+)
 _RE_ATRIB = re.compile(r"([\w:-]+)\s*=\s*\\?[\"']([^\"'\\]*)")
 #: Un `data-…` sin valor (`<button data-cancelar>`): el motor los usa como marca.
 _RE_DATA_SUELTO = re.compile(r"(?:^|\s)(data-[\w-]+)(?=[\s'\"+/]|$)")
@@ -95,6 +109,17 @@ def _definidas(texto: str) -> set[str]:
     d |= set(re.findall(r"\bwindow\.([A-Za-z_$][\w$]*)\s*=", texto))
     d |= set(re.findall(r"\bwindow\[['\"]([A-Za-z_$][\w$]*)['\"]\]\s*=", texto))
     return d
+
+
+def paginas(raiz: Path = RAIZ) -> list[str]:
+    """Las páginas del motor, sin lista fija."""
+    salida: list[str] = []
+    for patron in PATRONES_DE_PAGINAS:
+        for p in sorted(raiz.glob(patron)):
+            rel = p.relative_to(raiz).as_posix()
+            if "/vendor/" not in rel and rel not in salida:
+                salida.append(rel)
+    return salida
 
 
 def _scripts_de(pagina: Path) -> list[Path]:
@@ -153,9 +178,54 @@ def _como_funciona(
     return "sin manejador", ""
 
 
+def _hasta(texto: str, desde: int, lineas: int) -> str:
+    """El texto desde `desde` hasta `lineas` renglones después."""
+    fin = desde
+    for _ in range(lineas):
+        sig = texto.find("\n", fin + 1)
+        fin = len(texto) if sig < 0 else sig
+    return texto[desde:fin]
+
+
+def _adentro(texto: str, desde: int, etiqueta: str = "button") -> str:
+    """Lo que hay entre la apertura de un botón y su cierre (o el botón siguiente)."""
+    cierre = texto.lower().find(f"</{etiqueta.lower()}>", desde)
+    otro = _RE_BOTON.search(texto, desde)
+    tope = min(x for x in (cierre, otro.start() if otro else -1, desde + 2000) if x >= 0)
+    return texto[desde:tope]
+
+
+def _creados(texto: str) -> list[tuple[int, str, str, str]]:
+    """Los botones que el código crea: (posición, variable, cómo funciona, detalle)."""
+    salida = []
+    for m in _RE_CREADO.finditer(texto):
+        var = re.escape(m.group(1))
+        luego = _hasta(texto, m.end(), 25)
+        conecta = re.search(
+            rf"\b{var}\.(?:onclick\s*=|addEventListener\(\s*['\"]click['\"])", luego
+        )
+        if conecta:
+            salida.append((m.start(), m.group(1), "por el código que lo crea", conecta.group(0)))
+        elif re.search(rf"\b{var}\.type\s*=\s*['\"]submit['\"]", luego):
+            salida.append((m.start(), m.group(1), "formulario", "envía el formulario"))
+        else:
+            salida.append((m.start(), m.group(1), "sin manejador", ""))
+    return salida
+
+
+def _rotulo_creado(texto: str, desde: int, var: str) -> str:
+    luego = _hasta(texto, desde, 25)
+    m = re.search(
+        rf"\b{re.escape(var)}\.(?:textContent|title)\s*=\s*['\"]([^'\"]+)|"
+        rf"\b{re.escape(var)}\.setAttribute\(\s*['\"]aria-label['\"]\s*,\s*['\"]([^'\"]+)",
+        luego,
+    )
+    return _limpio(next((g for g in m.groups() if g), "")) if m else ""
+
+
 def radiografia(raiz: Path = RAIZ) -> list[Boton]:
     botones: list[Boton] = []
-    for rel in PAGINAS:
+    for rel in paginas(raiz):
         pagina = raiz / rel
         if not pagina.is_file():
             continue
@@ -164,22 +234,33 @@ def radiografia(raiz: Path = RAIZ) -> list[Boton]:
         js = "\n".join(textos.values())
         defs = _definidas(js)
         for archivo, texto in textos.items():
-            for m in _RE_BOTON.finditer(texto):
-                crudo = m.group(1)
+            nombre = archivo.relative_to(raiz).as_posix()
+            etiquetas = [(m, "button", m.group(1)) for m in _RE_BOTON.finditer(texto)]
+            etiquetas += [(m, m.group(1), m.group(2)) for m in _RE_ROL_BOTON.finditer(texto)]
+            for m, etiqueta, crudo in etiquetas:
                 attrs = {k.lower(): v for k, v in _RE_ATRIB.findall(crudo)}
-                fin = m.end()
-                for _ in range(_LINEAS_DESPUES):
-                    sig = texto.find("\n", fin + 1)
-                    fin = len(texto) if sig < 0 else sig
-                como, detalle = _como_funciona(attrs, crudo, js, defs, texto[m.end() : fin])
+                adentro = _adentro(texto, m.end(), etiqueta)
+                despues = _hasta(texto, m.end() + len(adentro), _LINEAS_DESPUES)
+                como, detalle = _como_funciona(attrs, crudo, js, defs, despues)
                 botones.append(
                     Boton(
                         pagina=rel,
-                        archivo=archivo.relative_to(raiz).as_posix(),
+                        archivo=nombre,
                         linea=texto.count("\n", 0, m.start()) + 1,
-                        texto=_limpio(m.group(2))
+                        texto=_limpio(adentro)
                         or attrs.get("title", "")
                         or attrs.get("aria-label", ""),
+                        como=como,
+                        detalle=detalle,
+                    )
+                )
+            for pos, var, como, detalle in _creados(texto):
+                botones.append(
+                    Boton(
+                        pagina=rel,
+                        archivo=nombre,
+                        linea=texto.count("\n", 0, pos) + 1,
+                        texto=_rotulo_creado(texto, pos, var) or var,
                         como=como,
                         detalle=detalle,
                     )

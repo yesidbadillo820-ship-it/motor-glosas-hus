@@ -21,9 +21,11 @@
 <meta property="og:image:alt" content="Glosas a tiempo: su glosa no se pierde por falta de razón, se pierde por falta de tiempo">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://iaglosassinac.help/static/og-glosas-a-tiempo.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<!-- 03-12-2026: las letras (Inter y Plus Jakarta Sans) las sirve el motor, no
+     Google Fonts: la página dice que trata los datos según la Ley 1581 de 2012,
+     y con Google Fonts cada visita le mandaba a Google la IP del visitante. -->
+<link rel="preload" href="/static/fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/fuentes/fuentes.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A2540'/%3E%3Cpath d='M20 40a14 14 0 0 1 24-10' stroke='%2310B981' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23F59E0B'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -80,12 +82,24 @@ section{padding:72px 0}
 .nav-cta{display:flex;align-items:center;gap:12px}
 .nav-toggle{display:none;background:none;border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer}
 .nav-toggle svg{width:22px;height:22px;display:block;stroke:var(--navy)}
+/* 03-12-2026: el icono dice si el menú está abierto (una X) o cerrado (las tres rayas). */
+.nav-toggle .ico-cerrar{display:none}
+.nav-toggle[aria-expanded="true"] .ico-abrir{display:none}
+.nav-toggle[aria-expanded="true"] .ico-cerrar{display:block}
 @media (max-width:900px){
   .nav-links{display:none;position:absolute;top:72px;left:0;right:0;background:#fff;flex-direction:column;align-items:flex-start;gap:0;padding:8px 6vw 18px;border-bottom:1px solid var(--line)}
   .nav-links.open{display:flex}
   .nav-links a{padding:12px 0;width:100%;border-bottom:1px solid #F1F5F9}
   .nav-toggle{display:block}
-  .nav-cta .btn{display:none}
+  /* 03-12-2026: el «Diagnóstico sin costo» de la cabecera ya no desaparece en el
+     celular (había que bajar hasta el final para encontrarlo): queda compacto. */
+  .nav-cta{gap:8px}
+  .nav-cta .btn{padding:9px 14px;font-size:.86rem;box-shadow:none}
+}
+@media (max-width:420px){
+  .nav-cta .cta-largo{display:none}
+  .brand{font-size:1rem;gap:8px}
+  .brand svg{width:30px;height:30px}
 }
 
 /* hero */
@@ -215,6 +229,7 @@ input[type=number]:focus{outline:none;border-color:var(--royal);box-shadow:0 0 0
 .calc-verdict b{color:#fff}
 .calc-verdict.bad{border-color:rgba(248,113,113,.5);background:rgba(220,38,38,.16)}
 .calc-verdict.good{border-color:rgba(16,185,129,.5);background:rgba(16,185,129,.14)}
+.calc-verdict.justo{border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.14)}
 .calc-cta{font-size:.8rem;color:#9FB3CC;margin-top:6px}
 @media (max-width:820px){.calc-box{grid-template-columns:1fr}}
 
@@ -342,13 +357,21 @@ footer a{color:#B9CADD}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}}
 .skip{position:absolute;left:-9999px}
 .skip:focus{left:12px;top:12px;background:#fff;padding:10px 16px;border-radius:8px;z-index:100}
+/* 03-12-2026: quien navega con el teclado ve dónde está. Antes los botones, el
+   menú, las preguntas y los planes no tenían foco visible. Sobre lo oscuro
+   (calculadora, caso, contacto, pie) el anillo va blanco. */
+a:focus-visible,.btn:focus-visible,.nav-toggle:focus-visible,summary:focus-visible{outline:3px solid var(--royal);outline-offset:3px;border-radius:8px}
+.btn:focus-visible{border-radius:999px}
+summary:focus-visible{outline-offset:-4px;border-radius:var(--radius-sm)}
+.calc-out :focus-visible,.caso :focus-visible,.contact-box :focus-visible,footer :focus-visible{outline-color:#fff}
+.plan:focus-within{border-color:var(--royal);box-shadow:var(--shadow)}
 </style>
-<!-- 25-11-2026: las dos piezas que cargan todas las páginas de static/, como
-     presentacion-ia.html. La plata de la calculadora sale con el formato único
-     (window.SDS_FMT, de sinac-ux.js), y al llegar una versión nueva del motor
-     la página se recarga sola (MP-14). Sin esto, el semáforo daba ROJO. -->
+<!-- 25-11-2026: la plata de la calculadora sale con el formato único
+     (window.SDS_FMT, de sinac-ux.js).
+     03-12-2026: esta página ya no carga static/version-nueva.js. Esa recarga sola
+     (MP-14) es para los PC donde se trabaja en el motor; aquí recargaba la página
+     de un visitante que estaba leyendo, cada vez que se desplegaba el motor. -->
 <script src="/static/sinac-ux.js" defer></script>
-<script src="/static/version-nueva.js"></script>
 </head>
 <body>
 <a class="skip" href="#oferta">Ir a la oferta</a>
@@ -367,9 +390,10 @@ footer a{color:#B9CADD}
       <a href="#preguntas">Preguntas</a>
     </nav>
     <div class="nav-cta">
-      <a class="btn btn-primary" href="#contacto">Diagnóstico sin costo</a>
-      <button class="nav-toggle" id="navToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <a class="btn btn-primary" href="#contacto"><span>Diagnóstico<span class="cta-largo"> sin costo</span></span></a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menú" aria-expanded="false" aria-controls="menu">
+        <svg class="ico-abrir" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="ico-cerrar" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </div>
   </div>
@@ -580,7 +604,7 @@ footer a{color:#B9CADD}
         <div>
           <div class="calc-line"><span>Días hábiles que le tomaría responderlas</span><b id="outDias">0</b></div>
           <div class="calc-line"><span>Plazo legal para la primera respuesta</span><b>15 días hábiles</b></div>
-          <div class="calc-line"><span>Valor que vence cada día hábil</span><b id="outDia">$0</b></div>
+          <div class="calc-line"><span>Valor a responder por día hábil</span><b id="outDia">$0</b></div>
         </div>
         <div class="calc-verdict" id="verdict">Con los datos de arriba, esto es lo que está en juego.</div>
         <div class="cta-row">
@@ -882,17 +906,17 @@ footer a{color:#B9CADD}
           <h2>Empiece por saber cuánto tiene por vencer</h2>
           <p style="margin-top:14px">Media hora con el informe del SIIFA en la pantalla. Sale con el número de glosas pendientes, el valor en riesgo y una recomendación honesta. Sin costo y sin compromiso.</p>
           <div class="contact-actions" style="margin-top:26px">
-            <a class="btn btn-wa btn-lg" href="https://wa.me/573102944180?text=Hola%2C%20quiero%20el%20diagn%C3%B3stico%20sin%20costo%20de%20Glosas%20a%20tiempo%20para%20mi%20IPS." target="_blank" rel="noopener">
+            <a class="btn btn-wa btn-lg" href="#contacto" data-wa="Hola, quiero el diagnóstico sin costo de Glosas a tiempo para mi IPS.">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20Zm4.5-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.6-.7c.1-.2.1-.3 0-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-.8.8-.8 1.9 0 1.1.8 2.2 1 2.4.1.2 1.6 2.5 3.9 3.4 1.4.6 2 .6 2.7.5.4-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1 0-.1-.2-.2-.4-.3Z"/></svg>
               Escribir por WhatsApp
             </a>
-            <a class="btn btn-ghost btn-lg" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff" href="https://wa.me/573102944180?text=Hola%2C%20quiero%20agendar%2015%20minutos%20para%20ver%20el%20diagn%C3%B3stico%20de%20Glosas%20a%20tiempo." target="_blank" rel="noopener">
+            <a class="btn btn-ghost btn-lg" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff" href="#contacto" data-wa="Hola, quiero agendar 15 minutos para ver el diagnóstico de Glosas a tiempo.">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>
               Agendar 15 minutos
             </a>
-            <a class="contact-mail" href="mailto:mercadeo@iaglosassinac.help?subject=Diagn%C3%B3stico%20Glosas%20a%20tiempo">
+            <a class="contact-mail" href="#contacto" data-correo="Diagnóstico Glosas a tiempo">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-              mercadeo@iaglosassinac.help
+              <span data-correo-visible></span>
             </a>
           </div>
         </div>
@@ -906,7 +930,7 @@ footer a{color:#B9CADD}
             <h3>Horario de atención</h3>
             <div class="hours"><span>Lunes a viernes</span><span>7:00 a. m. – 6:00 p. m.</span></div>
             <div class="hours"><span>Sábados</span><span>8:00 a. m. – 1:00 p. m.</span></div>
-            <div class="hours"><span>WhatsApp</span><span>310 294 4180</span></div>
+            <div class="hours"><span>WhatsApp</span><span data-whatsapp-visible></span></div>
           </div>
         </div>
       </div>
@@ -940,7 +964,64 @@ footer a{color:#B9CADD}
   </div>
 </footer>
 
+<!-- CONTACTO (03-12-2026): el WhatsApp («telephone») y el correo («email») de toda
+     la página salen de aquí, de los datos para los buscadores. Si cambian, se
+     cambian solo aquí: los botones, el número y el correo que se ven los arma
+     el script de abajo. Antes el número estaba escrito cinco veces y el correo
+     tres, y había que acordarse de cambiarlos todos. -->
+<script type="application/ld+json" id="datos-del-servicio">
+{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "name": "Glosas a tiempo",
+  "description": "Auditoría y automatización para IPS que responden glosas y devoluciones en el SIIFA: respuesta dentro del plazo, cargue por volumen y constancia de lo radicado.",
+  "url": "https://iaglosassinac.help/static/glosas-a-tiempo.html",
+  "areaServed": { "@type": "Country", "name": "Colombia" },
+  "email": "mercadeo@iaglosassinac.help",
+  "telephone": "+57 310 294 4180",
+  "knowsAbout": ["SIIFA", "Glosas y devoluciones en salud", "Auditoría de cuentas médicas", "Resolución 1962 de 2025"]
+}
+</script>
+
 <script>
+/* ============================================================
+   CONTACTO — se lee de los datos de arriba (id="datos-del-servicio").
+   ============================================================ */
+const CONTACTO = (function () {
+  try {
+    const d = JSON.parse(document.getElementById('datos-del-servicio').textContent);
+    return { whatsapp: String(d.telephone || '').replace(/\D/g, ''), correo: String(d.email || '') };
+  } catch (e) {
+    return { whatsapp: '', correo: '' };  // adorno: sin los datos, los enlaces se quedan en #contacto
+  }
+})();
+function enlaceWhatsapp(texto) {
+  return 'https://wa.me/' + CONTACTO.whatsapp + '?text=' + encodeURIComponent(texto);
+}
+// «573001234567» → «300 123 4567» (un ejemplo): el número como se dice en Colombia.
+function numeroVisible(digitos) {
+  const n = digitos.length === 12 && digitos.indexOf('57') === 0 ? digitos.slice(2) : digitos;
+  return n.length === 10 ? n.slice(0, 3) + ' ' + n.slice(3, 6) + ' ' + n.slice(6) : n;
+}
+if (CONTACTO.whatsapp) {
+  document.querySelectorAll('[data-wa]').forEach(function (a) {
+    a.href = enlaceWhatsapp(a.getAttribute('data-wa'));
+    a.target = '_blank';
+    a.rel = 'noopener';
+  });
+  document.querySelectorAll('[data-whatsapp-visible]').forEach(function (el) {
+    el.textContent = numeroVisible(CONTACTO.whatsapp);
+  });
+}
+if (CONTACTO.correo) {
+  document.querySelectorAll('[data-correo]').forEach(function (a) {
+    a.href = 'mailto:' + CONTACTO.correo + '?subject=' + encodeURIComponent(a.getAttribute('data-correo'));
+  });
+  document.querySelectorAll('[data-correo-visible]').forEach(function (el) {
+    el.textContent = CONTACTO.correo;
+  });
+}
+
 /* ============================================================
    PRECIOS — decida aquí, sin tocar el resto de la página.
    Deje el texto vacío ("") para que se muestre
@@ -993,17 +1074,29 @@ function calcular() {
     ? n.toLocaleString('es-CO') + ' glosas × ' + fmt.format(v) + ' de promedio.'
     : 'Escriba cuántas glosas tiene pendientes.';
 
-  verdict.classList.remove('bad', 'good');
+  // 03-12-2026: tres veredictos. Antes decía «Alcanza, pero justo» siempre que
+  // alcanzaba, aun con 5 glosas y 20 por día (un día de trabajo). Ahora, con una
+  // semana hábil de margen o más (5 de los 15 días), alcanza con holgura.
+  const margen = 15 - dias;
+  const habiles = function (k) { return k + (k === 1 ? ' día hábil' : ' días hábiles'); };
+  verdict.classList.remove('bad', 'justo', 'good');
   if (!n) {
     verdict.innerHTML = 'Con los datos de arriba, esto es lo que está en juego.';
   } else if (dias > 15) {
     verdict.classList.add('bad');
     verdict.innerHTML = '<b>No alcanza.</b> A ' + c + ' glosas por día necesita ' + dias +
       ' días hábiles, y el plazo para la primera respuesta es de 15. Lo que quede por fuera del plazo queda en firme.';
+  } else if (margen < 5) {
+    verdict.classList.add('justo');
+    verdict.innerHTML = '<b>Alcanza, pero justo.</b> ' + habiles(dias) +
+      ' de trabajo solo para responder, sin contar reiteraciones ni las 48 horas de SIIFA. ' +
+      (margen ? (margen === 1 ? 'Le queda ' : 'Le quedan ') + habiles(margen) + ' de margen: un par de días perdidos se lo llevan.'
+              : 'No le queda ni un día de margen.');
   } else {
     verdict.classList.add('good');
-    verdict.innerHTML = '<b>Alcanza, pero justo.</b> ' + dias +
-      ' días hábiles de trabajo solo para responder, sin contar reiteraciones ni las 48 horas de SIIFA. Un día perdido se lleva el margen.';
+    verdict.innerHTML = '<b>Alcanza con holgura.</b> ' + habiles(dias) +
+      ' de trabajo para responderlas, y le quedan ' + margen +
+      ' de los 15 para las reiteraciones y el registro en SIIFA.';
   }
 }
 [nGlosas, valor, capacidad].forEach(function (el) {
@@ -1011,18 +1104,33 @@ function calcular() {
 });
 calcular();
 
-/* Menú móvil */
+/* Menú móvil. 03-12-2026: también se cierra con Escape (y el foco vuelve al
+   botón) y al tocar fuera; el icono pasa a una X mientras está abierto. */
 const toggle = document.getElementById('navToggle');
 const menu = document.getElementById('menu');
-toggle.addEventListener('click', function () {
-  const abierto = menu.classList.toggle('open');
+function ponerMenu(abierto) {
+  menu.classList.toggle('open', abierto);
   toggle.setAttribute('aria-expanded', String(abierto));
+  toggle.setAttribute('aria-label', abierto ? 'Cerrar menú' : 'Abrir menú');
+}
+toggle.addEventListener('click', function () {
+  ponerMenu(!menu.classList.contains('open'));
 });
 menu.querySelectorAll('a').forEach(function (a) {
   a.addEventListener('click', function () {
-    menu.classList.remove('open');
-    toggle.setAttribute('aria-expanded', 'false');
+    ponerMenu(false);
   });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && menu.classList.contains('open')) {
+    ponerMenu(false);
+    toggle.focus();
+  }
+});
+document.addEventListener('click', function (e) {
+  if (menu.classList.contains('open') && !menu.contains(e.target) && !toggle.contains(e.target)) {
+    ponerMenu(false);
+  }
 });
 
 /* Planes: preselecciona el motivo en el mensaje de WhatsApp */
@@ -1030,8 +1138,8 @@ document.querySelectorAll('[data-plan]').forEach(function (el) {
   el.addEventListener('click', function () {
     const plan = el.getAttribute('data-plan');
     const wa = document.querySelector('.contacto .btn-wa');
-    if (wa) {
-      wa.href = 'https://wa.me/573102944180?text=' + encodeURIComponent('Hola, me interesa el plan "' + plan + '" de Glosas a tiempo para mi IPS.');
+    if (wa && CONTACTO.whatsapp) {
+      wa.href = enlaceWhatsapp('Hola, me interesa el plan "' + plan + '" de Glosas a tiempo para mi IPS.');
     }
   });
 });
@@ -1050,20 +1158,6 @@ if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-mot
     el.classList.add('reveal');
     obs.observe(el);
   });
-}
-</script>
-
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "ProfessionalService",
-  "name": "Glosas a tiempo",
-  "description": "Auditoría y automatización para IPS que responden glosas y devoluciones en el SIIFA: respuesta dentro del plazo, cargue por volumen y constancia de lo radicado.",
-  "url": "https://iaglosassinac.help/static/glosas-a-tiempo.html",
-  "areaServed": { "@type": "Country", "name": "Colombia" },
-  "email": "mercadeo@iaglosassinac.help",
-  "telephone": "+57 310 294 4180",
-  "knowsAbout": ["SIIFA", "Glosas y devoluciones en salud", "Auditoría de cuentas médicas", "Resolución 1962 de 2025"]
 }
 </script>
 </body>
