@@ -10229,8 +10229,22 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
     valores en formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00») y Mis
     Radicaciones dice 5/11/2026 para ese mismo lote. En el Excel van como fecha (5 de
     noviembre) y como número. Las 18 facturas suman lo que dice el certificado.
+  - *Lo propuso Claude (falta que lo confirme), con la muestra real del mismo 03-12:* al
+    terminar la segunda cuenta no cuadraban 207 de 5.686 certificados. Los 192 de la
+    muestra que mandó Yesid eran de tres clases, y así los entrega el portal:
+    - los vacíos (170), sin fecha de radicación, sin «Total Radicado» y sin facturas, y
+      los que traen todas sus facturas en «FACTURAS NO RADICADAS» (20), van en la hoja
+      SIN FACTURAS RADICADAS, con lo que Mis Radicaciones muestra de ese lote. No van en
+      REVISAR: no son un error de lectura;
+    - los de «RADICACIÓN NOTAS DE AJUSTE» (2) van en la hoja NOTAS DE AJUSTE, con el
+      número de la nota. No van en FACTURAS RADICADAS, no suman en el valor radicado y
+      no cuentan como factura en varios lotes;
+    - en NO RADICADAS se dice si esa factura sí quedó radicada en otro lote.
 
-  *(03-12-2026 · chat de ese día · la misma bitácora)*
+    Qué se hace con esos lotes es P-304.
+
+  *(03-12-2026 · chat de ese día · la misma bitácora y
+  `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11242,6 +11256,20 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
+- **P-304 · NUEVA EPS: los lotes cuyo certificado no trae facturas radicadas.** En la
+  muestra del 03-12-2026 eran 190: 170 con el certificado vacío (dice «Cantidad de
+  facturas», pero no trae fecha, total ni facturas) y 20 con todas sus facturas en
+  «FACTURAS NO RADICADAS». El certificado no dice qué pasó con ellos. Falta que Yesid
+  diga:
+  - si hay que averiguar qué facturas tenían los lotes vacíos. El «Resumen» de cada lote
+    en el portal tiene una pestaña «Facturas», que el robot todavía no lee;
+  - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas.
+
+  *Mientras tanto:* el consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas
+  en NOTAS DE AJUSTE (NE-09), y no se le pregunta nada al portal por esos lotes.
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`
+  · decide Yesid)*
 - **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
   dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
   - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
