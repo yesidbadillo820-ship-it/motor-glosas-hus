@@ -412,3 +412,19 @@ def test_el_ensayo_avisa_si_el_simed_guardo_algo(monkeypatch, tmp_path):
 def test_el_ensayo_necesita_la_factura(capsys):
     assert rad.main(["--ensayo"]) == 2
     assert "--factura" in capsys.readouterr().err
+
+
+def test_el_texto_que_el_portal_corta_va_a_una_persona_sin_guardar(monkeypatch, tmp_path):
+    imitado = PortalImitado(monkeypatch, tmp_path, [_ob(1, 117300)])
+
+    def corta(ctx, page, aceptado, detalle):
+        imitado.pasos.append("llenar")
+        raise simed.TextoCortado("el portal dejó 3.000 de 3.500 letras")
+
+    monkeypatch.setattr(simed, "llenar_informacion_glosa", corta)
+    avisos = []
+    with pytest.raises(rc.RequierePersona, match="Objeción #1: el portal dejó"):
+        rad.radicar(object(), _fila(_renglon()), lambda: avisos.append(1))
+    assert avisos == []  # no se avisó: no se guardó nada
+    assert "cerrar_sin_confirmar" in imitado.pasos
+    assert not any(p.startswith(("subir", "confirmar", "boton")) for p in imitado.pasos)

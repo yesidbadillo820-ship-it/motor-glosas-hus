@@ -88,7 +88,7 @@ import consolidar_certificados_nueva_eps as cons  # noqa: E402
 import responder_glosas_nueva_eps as nep  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "03-12-2026-B"
+VERSION = "03-12-2026-C"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -650,6 +650,18 @@ class Filtrado:
     filas: list[dict]
     info: dict
     aviso: str = ""
+    respondio: bool = True  # la tabla cambió (o salió un aviso) después de «Filtrar»
+
+    def fuera_del_periodo(self) -> list[str]:
+        """Los lotes cuya fecha de Mis Radicaciones cae fuera del periodo filtrado: si los
+        hay, el portal no aplicó el filtro (por ejemplo, una fecha fuera de lo que deja
+        el campo, que el navegador ataja sin decir nada en la página)."""
+        fuera = []
+        for fila in self.filas:
+            cuando = fecha_del_portal(fila.get("fecha", ""))
+            if cuando is not None and not (self.inicio <= cuando.date() <= self.fin):
+                fuera.append(fila["lote"])
+        return fuera
 
     @property
     def portal_no_deja(self) -> bool:
@@ -680,7 +692,7 @@ def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
     def respondio() -> bool:
         return nep._tabla_cambio(antes, nep._estado_tabla(page)) or bool(avisos_nuevos(page))
 
-    nep._esperar(
+    respuesta = nep._esperar(
         page,
         respondio,
         ESPERA_TABLA_S,
@@ -694,7 +706,7 @@ def filtrar(page: Any, inicio: date, fin: date) -> Filtrado:
     filas, info = leer_lotes(page)
     if pide_clave(page):
         raise SesionCerrada()
-    return Filtrado(inicio, fin, filas, info, aviso)
+    return Filtrado(inicio, fin, filas, info, aviso, respondio=bool(respuesta))
 
 
 def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list[dict]:
@@ -721,6 +733,19 @@ def listar_periodo(page: Any, inicio: date, fin: date, dudas: list[str]) -> list
         dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} el portal dijo «{filtrado.aviso}»")
     if filtrado.info.get("no_cuadra"):
         dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} la tabla no cuadró")
+    if not filtrado.respondio:
+        logger.warning(f"   La tabla no cambió al filtrar del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y}.")
+        dudas.append(f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} el portal no respondió a «Filtrar»")
+    fuera = filtrado.fuera_del_periodo()
+    if fuera:
+        logger.warning(
+            f"   La tabla trae {len(fuera)} lote(s) de otras fechas: parece que el portal no "
+            "aplicó el filtro. Se anotan igual, y el mes se vuelve a revisar."
+        )
+        dudas.append(
+            f"del {inicio:%d-%m-%Y} al {fin:%d-%m-%Y} la tabla trajo lotes de otras fechas "
+            f"({', '.join(fuera[:5])})"
+        )
     return filtrado.filas
 
 
@@ -987,7 +1012,16 @@ def _guardar_lo_capturado(
         nombre = nombre_del_pdf(
             nombre_de_la_descarga(resp.headers.get("content-disposition", "")), lote
         )
-        return {"datos": resp.body(), "nombre": nombre, "url": resp.url}
+        try:
+            datos = resp.body()
+        except PlaywrightError as e:
+            # El PDF que se abre en el visor del navegador no siempre deja leer su
+            # cuerpo: si fue un GET, se pide otra vez con la misma sesión.
+            if nep._cerrada(e) or resp.request.method.upper() != "GET":
+                raise
+            otra = contexto.request.get(resp.url, timeout=ESPERA_DESCARGA_S * 1000)
+            datos = otra.body()
+        return {"datos": datos, "nombre": nombre, "url": resp.url}
     if como == "pestana":
         pestana = captura.pestanas[0]
         url = pestana.url
@@ -1192,6 +1226,9 @@ def bajar_con_clic(
         guardado = _guardar_lo_capturado(captura, como, carpeta, lote, contexto)
     finally:
         captura.soltar()
+        for pestana in captura.pestanas:
+            with contextlib.suppress(Exception):
+                pestana.close()
     if not _es_pdf(guardado["datos"]):
         nombre = diagnostico.guardar(
             page,
@@ -1288,11 +1325,23 @@ def descargar(
                             "   La dirección del certificado lleva el código del lote: desde "
                             "aquí la pido directo (atajo)."
                         )
-        except ErrorPortal as e:
+        except Parar:
+            raise
+        except Exception as e:  # noqa: BLE001 — un lote que falla no tumba la corrida
+            if isinstance(e, PlaywrightError) and nep._cerrada(e):
+                raise Parar(
+                    "Se cerró la ventana del navegador. Lo ya bajado quedó guardado: corra el "
+                    "mismo comando y sigue donde iba."
+                ) from e
+            que = (
+                str(e)
+                if isinstance(e, ErrorPortal)
+                else f"{type(e).__name__}: {nep._primera_linea(e)}"
+            )
             fallas_seguidas += 1
-            avance.marcar(lote, ERROR, nota=str(e)[:300])
+            avance.marcar(lote, ERROR, nota=que[:300])
             avance.guardar()
-            logger.warning(f"[{i + 1}/{_miles(len(pendientes))}] Lote {lote}: ERROR. {e}")
+            logger.warning(f"[{i + 1}/{_miles(len(pendientes))}] Lote {lote}: ERROR. {que}")
             if fallas_seguidas >= MAX_FALLAS_SEGUIDAS:
                 if pausas >= MAX_PAUSAS:
                     raise Parar(
@@ -1633,6 +1682,16 @@ def main(argv: list[str] | None = None) -> int:
         codigo = 1
     except KeyboardInterrupt:
         logger.warning("Detenido a mano. Lo ya bajado quedó guardado; el mismo comando sigue.")
+        codigo = 1
+    except Exception as e:  # noqa: BLE001 — la corrida va sola: siempre termina diciendo qué pasó
+        if isinstance(e, PlaywrightError) and nep._cerrada(e):
+            logger.warning("Se cerró la ventana del navegador. Lo ya bajado quedó guardado.")
+        else:
+            logger.exception(f"El robot se detuvo por un error inesperado: {nep._primera_linea(e)}")
+            logger.error(
+                "Lo ya bajado quedó guardado. Corra el mismo comando; si se repite, mande la "
+                "carpeta _robot (el registro trae el detalle)."
+            )
         codigo = 1
     finally:
         if cifras:

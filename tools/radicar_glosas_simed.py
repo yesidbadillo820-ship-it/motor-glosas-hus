@@ -42,6 +42,7 @@ de respuestas. **El motor nunca las ve.**
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import socket
@@ -291,15 +292,40 @@ def _abrir_la_factura(page, corta: str) -> None:
         ) from e
 
 
+def _abrir_y_llenar(page, objecion: ObjecionDelSimed, escrito: Escrito):
+    """Abre la ventana de la objeción y escribe la respuesta, sin confirmar. Lo que el
+    SIMED muestra distinto de lo esperado (otro valor, la objeción que no está, el texto
+    que el portal corta) no se reintenta: la mira una persona, con el motivo."""
+    from responder_glosas_simed import (
+        ObjecionNoCuadra,
+        ObjecionNoEnGrilla,
+        TextoCortado,
+        _cerrar_popup_forzado,
+        abrir_modal_objecion,
+        llenar_informacion_glosa,
+    )
+
+    try:
+        ctx = abrir_modal_objecion(page, objecion.num, False, objetado=objecion.objetado)
+        if ctx == "YA_CONTESTADA":
+            raise RequierePersona(
+                f"La objeción #{objecion.num} apareció contestada mientras el robot trabajaba."
+            )
+        llenar_informacion_glosa(ctx, page, 0, escrito.detalle)
+    except (ObjecionNoCuadra, ObjecionNoEnGrilla, TextoCortado) as e:
+        with contextlib.suppress(Exception):
+            _cerrar_popup_forzado(page)  # sin «Confirmar»: lo escrito no queda
+        raise RequierePersona(f"Objeción #{objecion.num}: {e}") from e
+    return ctx
+
+
 def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tuple[str, str]:
     """Escribe y envía la respuesta de UNA glosa en el SIMED. Devuelve (radicado,
     pantallazo). Lo que puede fallar por los datos pasa antes de `avisar()`."""
     from responder_glosas_simed import (
         abrir_factura,
-        abrir_modal_objecion,
         confirmar_form_principal,
         confirmar_modal,
-        llenar_informacion_glosa,
         normalizar_factura,
         subir_soportes_modal,
     )
@@ -331,12 +357,7 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     logger.info(f"  {len(pares)} objeción(es) del SIMED, todas con su respuesta en el motor.")
 
     for n, (objecion, escrito) in enumerate(pares, start=1):
-        ctx = abrir_modal_objecion(page, objecion.num, False, objetado=objecion.objetado)
-        if ctx == "YA_CONTESTADA":
-            raise RuntimeError(
-                f"La objeción #{objecion.num} apareció contestada mientras el robot trabajaba."
-            )
-        llenar_informacion_glosa(ctx, page, 0, escrito.detalle)
+        ctx = _abrir_y_llenar(page, objecion, escrito)
         avisar()  # ← lo siguiente ya queda en el SIMED
         motivo = subir_soportes_modal(ctx, page, [pdf])
         confirmar_modal(ctx, page)
@@ -371,8 +392,6 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     from responder_glosas_simed import (
         _cerrar_popup_forzado,
         _screenshot_evidencia,
-        abrir_modal_objecion,
-        llenar_informacion_glosa,
         normalizar_factura,
     )
 
@@ -396,10 +415,7 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
             "",
         ]
     primera, escrito = pares[0]
-    ctx = abrir_modal_objecion(page, primera.num, False, objetado=primera.objetado)
-    if ctx == "YA_CONTESTADA":
-        raise RequierePersona(f"La objeción #{primera.num} ya está contestada en el SIMED.")
-    llenar_informacion_glosa(ctx, page, 0, escrito.detalle)
+    _abrir_y_llenar(page, primera, escrito)
     lleno = _screenshot_evidencia(page, corta, evidencias, "ENSAYO")
     _cerrar_popup_forzado(page)  # sin «Confirmar»: no se guarda
     page.wait_for_timeout(800)

@@ -1043,3 +1043,78 @@ def test_el_mes_con_un_aviso_raro_se_vuelve_a_revisar(portal, correr):
     # La segunda vez: el mes en curso y octubre de 2025, que dejó la duda.
     segunda = falso.filtrados[antes:]
     assert len(segunda) == 2 and any(f.startswith("2025-10") for f in segunda)
+
+
+# ─── Lo que el portal de mentiras no alcanza a imitar ───────────────────────
+
+
+class _PaginaQuieta:
+    def wait_for_timeout(self, ms):
+        pass
+
+
+def test_un_lote_que_falla_con_un_error_del_navegador_no_tumba_la_corrida(tmp_path, monkeypatch):
+    """Un error de Playwright en un lote (un tiempo de espera, un clic que no entra) se
+    anota en ese lote y la corrida sigue con los demás."""
+
+    def bajar(page, contexto, registro, carpeta, diagnostico):
+        if registro["lote"] == "2":
+            raise nep.PlaywrightError("Timeout 30000ms exceeded.\n=== logs ===\n- waiting")
+        ruta = _poner(carpeta.parent, registro["lote"], _pdf_cualquiera(), GUID_657906)
+        return {"estado": bot.BAJADO, "ruta": ruta, "url": "", "como": "boton", "bytes": 1}
+
+    monkeypatch.setattr(bot, "bajar_con_clic", bajar)
+    monkeypatch.setattr(bot, "HAY_LECTOR_DE_PDF", False)
+    avance = bot.Avance(tmp_path / "_robot" / "avance_x.json", "x")
+    registros = [{"lote": n, "href": f"h{n}", "estado": ""} for n in ("1", "2", "3")]
+    for r in registros:
+        avance.lotes[r["lote"]] = r
+    cifras = bot.descargar(
+        _PaginaQuieta(),
+        None,
+        avance,
+        registros,
+        tmp_path,
+        bot.Atajo(activo=False),
+        bot.Diagnostico(tmp_path / "diag"),
+    )
+    assert cifras.bajados == 2 and cifras.errores == 1
+    assert avance.lotes["2"]["estado"] == bot.ERROR
+    # Solo el primer renglón del error: sin el registro de Playwright.
+    assert "Timeout 30000ms exceeded." in avance.lotes["2"]["nota"]
+    assert "=== logs ===" not in avance.lotes["2"]["nota"]
+
+
+def test_si_se_cierra_el_navegador_se_detiene_y_lo_dice(tmp_path, monkeypatch):
+    def bajar(*a, **k):
+        raise nep.PlaywrightError("Target page, context or browser has been closed")
+
+    monkeypatch.setattr(bot, "bajar_con_clic", bajar)
+    avance = bot.Avance(tmp_path / "a.json", "x")
+    registros = [{"lote": "1", "href": "h1", "estado": ""}]
+    with pytest.raises(bot.Parar, match="Se cerró la ventana del navegador"):
+        bot.descargar(
+            _PaginaQuieta(),
+            None,
+            avance,
+            registros,
+            tmp_path,
+            bot.Atajo(activo=False),
+            bot.Diagnostico(tmp_path / "diag"),
+        )
+
+
+def test_el_filtro_que_no_se_aplico_deja_el_mes_por_revisar(monkeypatch):
+    ini, fin = date(2026, 11, 1), date(2026, 11, 30)
+    fuera = {"lote": "1", "fecha": "3/12/2026 9:00:00 a. m."}
+    dentro = {"lote": "2", "fecha": "5/11/2026 7:45:15 a. m."}
+    monkeypatch.setattr(
+        bot,
+        "filtrar",
+        lambda page, a, b: bot.Filtrado(a, b, [fuera, dentro], {}, "", respondio=False),
+    )
+    dudas: list[str] = []
+    filas = bot.listar_periodo(object(), ini, fin, dudas)
+    assert filas == [fuera, dentro]  # se anotan igual: son lotes de la cuenta
+    assert any("no respondió a «Filtrar»" in d for d in dudas)
+    assert any("lotes de otras fechas (1)" in d for d in dudas)

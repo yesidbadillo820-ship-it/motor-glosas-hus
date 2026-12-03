@@ -31,6 +31,15 @@ pantallazo.
   - un mes en que se cayó la sesión, o en que el portal dijo algo que no se esperaba, no
     queda como revisado: se vuelve a filtrar (versión B, la del segundo ZIP);
   - las tres cuentas pueden correr al mismo tiempo, cada una en su ventana.
+  - en la revisión antes de cerrar el PR se le agregó:
+    - un error del navegador en un lote (un tiempo de espera, un clic que no entra) se
+      anota en ese lote y la corrida sigue;
+    - si el portal no responde a «Filtrar», o la tabla trae lotes de otras fechas, el mes
+      queda por revisar en la próxima corrida;
+    - si el certificado se abre en una pestaña en vez de bajarse, se pide otra vez con la
+      misma sesión;
+    - las pestañas que abre el portal se cierran;
+    - la corrida siempre termina diciendo qué pasó.
 
   Todo queda en `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`.
 - **El consolidado** (`tools/consolidar_certificados_nueva_eps.py`). El robot lo arma solo
@@ -72,7 +81,7 @@ portal de verdad no se ha corrido todavía.
   el ZIP (lo exige `tests/test_tools/test_un_solo_lector_de_pesos.py`).
 - `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` (CRLF) y
   `tools/LEEME_certificados_nueva_eps.txt`: nuevos.
-- `tests/test_tools/test_certificados_nueva_eps.py`: 59 pruebas.
+- `tests/test_tools/test_certificados_nueva_eps.py`: 62 pruebas.
   - el certificado real del lote 657906, sin el nombre de quien radicó;
   - certificados armados con reportlab;
   - ocho corridas del robot completo con un Chromium de verdad contra un portal de

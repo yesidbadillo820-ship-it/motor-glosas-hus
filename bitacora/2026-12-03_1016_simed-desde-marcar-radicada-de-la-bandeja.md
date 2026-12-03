@@ -35,6 +35,9 @@ a mano o desde otra parte que no sea en la bandeja del motor». Pidió conectar 
   - una factura que ya no está pendiente.
 - **El ensayo** llena la primera objeción, toma el pantallazo, cierra sin «Confirmar» y
   vuelve a mirar la grilla para comprobar que no quedó nada guardado.
+- **Revisión antes de cerrar el PR (03-12).** Una objeción con otro valor en el SIMED, que
+  no está en la grilla, o cuyo texto corta el portal, se cierra sin «Confirmar» y va
+  directo a una persona con el motivo, sin reintentos.
 - El PDF radicable se baja con una pieza que ahora comparten FOMAG y SIMED
   (`radicador_comun.bajar_pdf_radicable`).
 
@@ -65,6 +68,7 @@ Todo esto lo propuso Claude siguiendo lo que Yesid dijo; falta que confirme DS-3
   `radicar` que escribe, `ensayar` y `correr_el_ensayo`; corre con `avisa_el_bot=True`.
 - `tools/radicador_comun.py`: `bajar_pdf_radicable`. `tools/radicar_glosas_fomag.py` la usa.
 - `static/v2/v2-bandeja.js`: el comentario de la ventana nombra a SIMED.
+- `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`: lo que hace `simed-radicar` ahora.
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`: sección 4b.
-- `tests/test_tools/test_radicar_glosas_simed_escribe.py`: 30 pruebas, con las pantallas
+- `tests/test_tools/test_radicar_glosas_simed_escribe.py`: 31 pruebas, con las pantallas
   del SIMED imitadas.

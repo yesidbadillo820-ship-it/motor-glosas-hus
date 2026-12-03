@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import re
 import sys
 import time
@@ -812,7 +813,8 @@ def _hoja_leeme(libro, consolidado: Consolidado, destino: Path, n_revisar: int) 
 
 def _guardar_libro(libro, destino: Path) -> Path:
     destino.parent.mkdir(parents=True, exist_ok=True)
-    temporal = destino.with_name(destino.stem + ".tmp.xlsx")
+    # Con el número del proceso: dos ventanas que terminan a la vez no pisan el mismo.
+    temporal = destino.with_name(f"{destino.stem}.{os.getpid()}.tmp.xlsx")
     libro.save(temporal)
     try:
         temporal.replace(destino)
