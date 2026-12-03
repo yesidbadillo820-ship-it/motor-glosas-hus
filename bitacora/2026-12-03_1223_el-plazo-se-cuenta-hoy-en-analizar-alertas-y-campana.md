@@ -64,9 +64,11 @@ tableros y estadísticas de la página de siempre, y rutas que ninguna pantalla 
 candado los cuenta por archivo: pueden bajar, no subir.
 
 #### PENDIENTE
-- **El PR de esta rama no se ha abierto.** La rama principal está en rojo por el #1400, y
-  la regla es que el enlace sale con la batería en VERDE. Cuando Yesid fusione el #1401,
-  se trae la rama principal, se repite la batería y se abre el PR en borrador.
+- **El PR se abrió después de fusionado el #1401.** Yesid lo fusionó el 03-12 y dijo
+  «sigue con lo de la página». Se trajo la rama principal: lo que quedó es igual a lo
+  que ya había pasado la batería en VERDE, salvo tres notas de bitácora (.md). Por eso
+  no se repitió la batería entera: se corrieron las pruebas que leen las notas, la
+  guardia de los errores callados y las del plazo.
 - **En el PC, después de fusionar:** abrir «Analizar» con una glosa de la Bandeja y ver
   que los dos dicen los mismos días. Y mirar la campana.
 - **Lo decide Yesid (P-305):** en la campana, «mías» sigue siendo lo de antes: las

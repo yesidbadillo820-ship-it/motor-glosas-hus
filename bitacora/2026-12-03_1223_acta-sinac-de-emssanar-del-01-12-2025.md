@@ -52,8 +52,12 @@ aceptadas», «que todo concuerde con los valores que están en el acta de EMSSA
 - El porqué de la UCI y el de los derechos de sala los redactó Claude sobre sus
   soportes: los lee él antes de firmar.
 
+**Cómo cerró.** Después de recibir el acta y el soporte, Yesid contestó: «listo ya
+quedó todo bien gracias». No dijo cómo completó las cuatro casillas marcadas, ni mandó
+los trámites de objeción; lo de abajo queda anotado por si el acta vuelve.
+
 #### PENDIENTE
-- **Cuatro casillas del acta, marcadas con «◄»:**
+- **Cuatro casillas del acta, marcadas con «◄»** (en la versión que se entregó):
   - HUS269372: de los $2.095.000 aceptados solo aparece la PCR ($154.500). Falta el
     concepto de $1.940.500.
   - HUS198344: el concepto de los $486.900 de servicios de evento.
@@ -71,4 +75,4 @@ aceptadas», «que todo concuerde con los valores que están en el acta de EMSSA
   `acta_conciliacion_armar.escribir_en_modelo`.
 
 #### LO QUE SIGUE
-- Completar las cuatro casillas apenas Yesid mande los trámites de objeción.
+- Nada, salvo que Yesid vuelva con el acta: él la dio por buena el 03-12.
