@@ -204,6 +204,14 @@ Lo de esta semana, con su fuente:
 - Quedan 152 sitios de tableros viejos, con un candado. Se revisan con el mapa de uso (F8).
 - Falta verlo en el PC después de fusionar.
 
+**Hecho el 03-12, en la rama `opencode/validar-con-los-dias-de-la-entidad`** (P-306)
+- «🛡️ Validar» ya no avisa «extemporánea» de una glosa que llegó a tiempo: usa los días
+  que tardó la entidad, con la regla del motor.
+- «Mi día» de la página de siempre (el aviso rojo de críticas, la lista de chequeo, las
+  sugerencias de orden, los avances rápidos y las observaciones) cuenta con los días de hoy.
+- Del número guardado quedan 140 sitios, y ninguna pantalla los llama.
+- Falta verlo en el PC después de fusionar.
+
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las

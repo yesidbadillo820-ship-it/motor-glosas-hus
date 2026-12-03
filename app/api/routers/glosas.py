@@ -2062,11 +2062,20 @@ async def validar_pre_radicacion(
         gemini_model=cfg.gemini_model,
     )
 
-    # Calcular días hábiles si hay fechas
-    dias = glosa.dias_restantes if glosa.dias_restantes is not None else 0
-    # dias_restantes es lo que queda; para el validador queremos días transcurridos
-    # cuando no es extemporánea. Si es 0 o negativo asumimos vencida.
-    dias_transcurridos = max(0, 20 - dias) if dias > 0 else 25
+    # Los días que tardó la ENTIDAD en glosar (la extemporaneidad), con la regla del
+    # motor. 03-12-2026: se sacaban de la columna guardada `dias_restantes` (20 menos ese
+    # número, o 25 si estaba en cero). Una glosa importada con el VENCE del libro ya
+    # pasado, o una analizada justo el día 20, salía «extemporánea» habiendo llegado a
+    # tiempo. Sin el dato va 0, que es «no se sabe»: no se avisa lo que no se puede probar.
+    # Tampoco se le pide ese argumento a la que la entidad ratificó (MC-24), a la de una
+    # aseguradora o ARL ni a la que el técnico marcó (MG-30), como el revisor del dictamen.
+    from app.services.glosa_ratificada import es_ratificada
+    from app.services.texto_fijo_detector import no_se_le_alega_extemporaneidad
+    from app.services.vencimiento_dinamico import dias_de_la_entidad
+
+    dias_entidad = dias_de_la_entidad(glosa)
+    se_le_alega = not es_ratificada(glosa) and not no_se_le_alega_extemporaneidad(glosa)
+    dias_transcurridos = dias_entidad if (dias_entidad is not None and se_le_alega) else 0
 
     resultado = await service.validar_pre_radicacion(
         dictamen_html=glosa.dictamen,
