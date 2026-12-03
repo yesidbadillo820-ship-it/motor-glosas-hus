@@ -10252,6 +10252,28 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
 
   *(03-12-2026 · chat de ese día · la misma bitácora y
   `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`)*
+- **NE-10 · De los lotes con el certificado vacío sí se averigua qué facturas tenían: el
+  robot lee su «Resumen» en el portal.** Yesid, 03-12-2026, cuando se le ofreció que el
+  robot leyera la pestaña «Facturas» de esos lotes: «si arregla el bot apara los lotes
+  vacios». → *Sin preguntar:* el robot lee el «Resumen» de cada lote vacío (opciones 5 y 6
+  del lanzador, `--vacios`) y el consolidado lo muestra.
+  - *Lo propuso Claude:*
+    - se leen los campos de «Lote» y las pestañas «Detalle» y «Facturas», con todas las
+      páginas de cada tabla. El robot solo mira: no abre «Acciones» ni oprime nada que
+      guarde;
+    - van en las hojas FACTURAS DE LOTES SIN RADICAR y DETALLE DE LOTES SIN RADICAR, con
+      las columnas como las trae el portal, y de cada factura se dice si quedó radicada
+      en otro lote;
+    - antes se lee un lote de comparación, uno con certificado normal. Si las facturas de
+      su pestaña no son las de su certificado, el robot lee un solo lote vacío, deja las
+      pantallas en `_robot\mapa_resumen` y para;
+    - se leen solo los vacíos (204). Los 25 con todas sus facturas en «FACTURAS NO
+      RADICADAS» no: de esos el certificado ya dice cuáles son.
+  - *Sin comprobar:* las pestañas «Detalle» y «Facturas» no se habían visto por dentro al
+    escribir el robot; por eso las lee como vengan. Falta el piloto en el portal de
+    verdad (opción 5).
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11272,13 +11294,13 @@ aquí y pasa a su frente.
   (295 facturas). Aparte, de las 340 facturas distintas que salen como no radicadas, 43 no
   aparecen radicadas en ningún certificado ($ 24.123.605,00). Las cuentas están en
   `bitacora/2026-12-03_1333_nueva-eps-el-consolidado-nuevo-con-todos-los-certificados.md`.
-  Falta que Yesid diga:
-  - si hay que averiguar qué facturas tenían los lotes vacíos. El «Resumen» de cada lote
-    en el portal tiene una pestaña «Facturas», que el robot todavía no lee;
+  Qué facturas tenían los lotes vacíos sí se averigua: lo dijo Yesid el 03-12-2026
+  (NE-10). Falta que diga:
+  - qué se hace con esos lotes y con esas facturas, cuando el robot diga cuáles eran;
   - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas.
 
   *Mientras tanto:* el consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas
-  en NOTAS DE AJUSTE (NE-09), y no se le pregunta nada al portal por esos lotes.
+  en NOTAS DE AJUSTE (NE-09). Al portal solo se le mira el «Resumen» de los lotes vacíos.
   *(03-12-2026 ·
   `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`
   · decide Yesid)*

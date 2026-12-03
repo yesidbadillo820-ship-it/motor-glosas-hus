@@ -83,7 +83,7 @@ import re
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -96,12 +96,20 @@ if str(_AQUI) not in sys.path:
 
 from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 
-VERSION = "03-12-2026-D"
+VERSION = "03-12-2026-F"
+# La versión del LECTOR de los PDF. Las lecturas guardadas van en una carpeta con este
+# nombre, y solo cambia cuando cambia la forma de leer un certificado. Si cambiara con
+# cada versión del programa, habría que releer todos los PDF (miles) sin necesidad.
+VERSION_DEL_LECTOR = "03-12-2026-D"
 
 NOMBRE_CARPETA = "NUEVA EPS CERTIFICADOS DE RADICACION"
 RAIZ_CARTERA = Path(r"D:\USUARIO CARTERA\Documents")
 CARPETA_ROBOT = "_robot"
 CARPETA_LECTURAS = "lecturas"
+# Lo que el robot lee en el «Resumen» de cada lote sin facturas radicadas.
+CARPETA_RESUMENES = "resumenes"
+PESTANA_FACTURAS = "Facturas"
+PESTANA_DETALLE = "Detalle"
 PREFIJO_EXCEL = "CONSOLIDADO_CERTIFICADOS_NUEVA_EPS"
 
 TIPO_FACTURAS = "FACTURAS"
@@ -149,6 +157,14 @@ RE_FILA_RADICADA = re.compile(
 RE_FILA_NO_RADICADA = re.compile(r"^(?P<factura>[A-Z]{1,6}-?\s?\d{3,})\b\s*(?P<resto>.*)$")
 RE_SOLO_PLATA = re.compile(r"^\$\s?-?\d[\d.,]*$")
 RE_NOMBRE_ARCHIVO = re.compile(r"Certificado_Radicacion_(\d+)", re.I)
+# Una tabla del portal: cuál de sus columnas trae el número de la factura.
+RE_FACTURA_SUELTA = re.compile(r"^([A-Z]{1,6})?0*(\d{3,})$")
+RE_ENCABEZADO_FACTURA = re.compile(r"factura", re.I)
+RE_ENCABEZADO_NO_ES_FACTURA = re.compile(
+    r"fecha|valor|total|cantidad|estado|tipo|radicad|cuv|lote|c[oó]digo|nota", re.I
+)
+RE_ENCABEZADO_PREFIJO = re.compile(r"prefijo", re.I)
+RE_VALOR_TOTAL_RADICADO = re.compile(r"valor\s+total\s+radicado", re.I)
 
 
 def a_pesos(texto: str | None) -> Decimal | None:
@@ -639,12 +655,12 @@ def _huella(ruta: Path) -> str:
 
 
 def _ruta_lectura(base: Path, ruta: Path) -> Path:
-    """Una carpeta por versión del lector. Así una ventana que sigue bajando con la
-    versión anterior y el consolidado nuevo no se pisan las lecturas una a la otra (cada
-    pisada obligaba a releer todos los PDF)."""
+    """Una carpeta por versión del lector (`VERSION_DEL_LECTOR`). Así una ventana que
+    sigue bajando con un lector anterior y el consolidado nuevo no se pisan las lecturas
+    una a la otra (cada pisada obligaba a releer todos los PDF)."""
     relativo = ruta.relative_to(base) if ruta.is_relative_to(base) else Path(ruta.name)
     nombre = "__".join(relativo.with_suffix("").parts) + ".json"
-    return base / CARPETA_ROBOT / CARPETA_LECTURAS / VERSION / nombre
+    return base / CARPETA_ROBOT / CARPETA_LECTURAS / VERSION_DEL_LECTOR / nombre
 
 
 def lectura_guardada(ruta: Path, base: Path) -> Certificado | None:
@@ -652,7 +668,10 @@ def lectura_guardada(ruta: Path, base: Path) -> Certificado | None:
     cambió desde entonces."""
     with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
         guardado = json.loads(_ruta_lectura(base, ruta).read_text(encoding="utf-8"))
-        if guardado.get("huella") == _huella(ruta) and guardado.get("version") == VERSION:
+        if (
+            guardado.get("huella") == _huella(ruta)
+            and guardado.get("version") == VERSION_DEL_LECTOR
+        ):
             return _de_json(guardado["certificado"])
     return None
 
@@ -672,7 +691,11 @@ def leer_con_memoria(ruta: Path, base: Path) -> Certificado:
             temporal = destino.with_name(destino.name + ".tmp")
             temporal.write_text(
                 json.dumps(
-                    {"version": VERSION, "huella": huella, "certificado": _a_json(cert)},
+                    {
+                        "version": VERSION_DEL_LECTOR,
+                        "huella": huella,
+                        "certificado": _a_json(cert),
+                    },
                     ensure_ascii=False,
                 ),
                 encoding="utf-8",
@@ -726,6 +749,187 @@ def listado_del_portal(base: Path) -> dict[str, dict]:
     return listado
 
 
+# ─── El «Resumen» de los lotes sin facturas radicadas ───────────────────────
+
+
+def resumenes_del_portal(base: Path) -> dict[str, dict]:
+    """Lo que el robot leyó en el «Resumen» de cada lote (los campos de «Lote» y las
+    pestañas «Detalle» y «Facturas»), como quedó en _robot\\resumenes\\<lote>.json. De un
+    lote con el certificado vacío, es lo único que dice qué facturas tenía."""
+    resumenes: dict[str, dict] = {}
+    for ruta in sorted((base / CARPETA_ROBOT / CARPETA_RESUMENES).glob("*.json")):
+        try:
+            datos = json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(
+                f"   (no pude leer {ruta.name}: {str(e)[:120] or type(e).__name__}. Ese lote va "
+                "sin lo de su «Resumen».)",
+                flush=True,
+            )
+            continue
+        if isinstance(datos, dict) and datos.get("lote"):
+            resumenes[str(datos["lote"])] = datos
+    return resumenes
+
+
+def clave_de_factura(texto: str) -> tuple[str, str] | None:
+    """«HUS578845», «HUS0000578845» o «HUS-578845» → ("HUS", "578845"). Un número suelto,
+    «578845», → ("", "578845"). None si no parece el número de una factura."""
+    limpio = re.sub(r"[\s\-_]", "", str(texto or "").upper())
+    m = RE_FACTURA_SUELTA.fullmatch(limpio)
+    return (m.group(1) or "", m.group(2)) if m else None
+
+
+@dataclass
+class TablaDelResumen:
+    """La tabla de la pestaña «Facturas» de un lote, como la leyó el robot, y cuál de sus
+    columnas trae el número de la factura."""
+
+    encabezados: list[str]
+    filas: list[list[str]]
+    columna: int
+    columna_prefijo: int | None = None
+    vacia: str = ""  # lo que dice el renglón de «no hay datos», si lo trae
+
+    def factura_de(self, fila: list[str]) -> str:
+        """El número de la factura de ese renglón: «HUS578845». Si el portal la muestra
+        sin el prefijo, va el número solo, o con el prefijo de su columna si viene
+        aparte. «» si el renglón no trae una factura (un renglón de totales)."""
+        if self.columna >= len(fila):
+            return ""
+        clave = clave_de_factura(fila[self.columna])
+        if clave is None:
+            return ""
+        prefijo = clave[0]
+        if not prefijo and self.columna_prefijo is not None and self.columna_prefijo < len(fila):
+            prefijo = re.sub(r"[^A-Z]", "", str(fila[self.columna_prefijo] or "").upper())[:6]
+        return prefijo + clave[1]
+
+    @property
+    def facturas(self) -> list[str]:
+        """Las facturas de la tabla. Con el prefijo HUS, como las escribe Dinámica."""
+        return [factura_dgh(f) for f in map(self.factura_de, self.filas) if f]
+
+
+def _columna_de_factura(
+    encabezados: list[str], filas: list[list[str]], prefijos: Iterable[str] | None = None
+) -> int | None:
+    """Cuál columna de una tabla del portal trae el número de la factura. `prefijos` son
+    los de las facturas que ya se conocen (HUS): una columna con «FMED172621» (el
+    radicado) no se confunde con la de la factura."""
+    conocidos = {p.upper() for p in prefijos or [] if p}
+    ancho = max([len(encabezados), *(len(f) for f in filas)], default=0)
+
+    def es_otra_cosa(i: int) -> bool:
+        return bool(
+            RE_ENCABEZADO_NO_ES_FACTURA.search(encabezados[i] if i < len(encabezados) else "")
+        )
+
+    def dice_factura(i: int) -> bool:
+        h = encabezados[i] if i < len(encabezados) else ""
+        return bool(RE_ENCABEZADO_FACTURA.search(h)) and not es_otra_cosa(i)
+
+    def parte(i: int, que: str) -> float:
+        celdas = [str(f[i]).strip() for f in filas if i < len(f) and str(f[i] or "").strip()]
+        buenas = 0
+        for celda in celdas:
+            clave = clave_de_factura(celda)
+            if clave is None:
+                continue
+            if que == "conocido":
+                buenas += clave[0] in conocidos
+            elif que == "con prefijo":
+                buenas += bool(clave[0])
+            else:
+                buenas += 1
+        return buenas / len(celdas) if celdas else 0.0
+
+    if not filas:
+        return next((i for i in range(ancho) if dice_factura(i)), None)
+
+    def la_mejor(que: str, vale: Callable[[int], bool]) -> int | None:
+        orden = sorted(
+            (i for i in range(ancho) if vale(i)),
+            key=lambda i: (-parte(i, que), not dice_factura(i), i),
+        )
+        return orden[0] if orden and parte(orden[0], que) >= 0.6 else None
+
+    # Del más seguro al menos seguro:
+    #   1. la columna con facturas de un prefijo que ya se conoce (HUS);
+    #   2. la que el encabezado llama factura y trae letras y números;
+    #   3. la que el encabezado llama factura y trae el número solo;
+    #   4. una con letras y números, si el encabezado no dice que es otra cosa.
+    pasos: list[tuple[str, Callable[[int], bool]]] = [
+        ("conocido", lambda i: bool(conocidos)),
+        ("con prefijo", dice_factura),
+        ("numero", dice_factura),
+        ("con prefijo", lambda i: not es_otra_cosa(i)),
+    ]
+    for que, vale in pasos:
+        columna = la_mejor(que, vale)
+        if columna is not None:
+            return columna
+    return None
+
+
+def facturas_del_resumen(
+    resumen: dict | None, prefijos: Iterable[str] | None = None
+) -> TablaDelResumen | None:
+    """La tabla de facturas de la pestaña «Facturas» de ese «Resumen»: la que tenga una
+    columna con números de factura. None si la pestaña no trae una tabla así."""
+    pestana = next(
+        (p for p in (resumen or {}).get("pestanas") or [] if p.get("nombre") == PESTANA_FACTURAS),
+        None,
+    )
+    mejor: TablaDelResumen | None = None
+    for tabla in (pestana or {}).get("tablas") or []:
+        encabezados = [str(h or "") for h in tabla.get("encabezados") or []]
+        filas = [[str(c or "") for c in fila] for fila in tabla.get("filas") or []]
+        columna = _columna_de_factura(encabezados, filas, prefijos)
+        if columna is None:
+            continue
+        candidata = TablaDelResumen(
+            encabezados,
+            filas,
+            columna,
+            next((i for i, h in enumerate(encabezados) if RE_ENCABEZADO_PREFIJO.search(h)), None),
+            str(tabla.get("vacia") or ""),
+        )
+        if mejor is None or len(candidata.facturas) > len(mejor.facturas):
+            mejor = candidata
+    return mejor
+
+
+def campo_del_resumen(resumen: dict | None, patron: re.Pattern) -> str:
+    """El valor del campo de la pestaña «Lote» cuyo rótulo cumple `patron`."""
+    for par in (resumen or {}).get("campos") or []:
+        if len(par) == 2 and patron.search(str(par[0])):
+            return str(par[1] or "")
+    return ""
+
+
+def texto_de_la_pestana(resumen: dict | None, nombre: str) -> str:
+    """Lo que dice esa pestaña cuando no trae tablas, en un renglón."""
+    for pestana in (resumen or {}).get("pestanas") or []:
+        if pestana.get("nombre") == nombre:
+            vacias = [str(t.get("vacia") or "") for t in pestana.get("tablas") or []]
+            texto = " | ".join(v for v in vacias if v) or str(pestana.get("texto") or "")
+            return re.sub(r"\s+", " ", texto).strip()[:500]
+    return ""
+
+
+def nombres_de_columnas(encabezados: list[str], ancho: int) -> list[str]:
+    """Un nombre distinto para cada columna de una tabla del portal: la que no trae
+    encabezado se llama «(columna N)», y la que lo repite lleva «(2)»."""
+    vistos: dict[str, int] = {}
+    nombres = []
+    for i in range(ancho):
+        nombre = (encabezados[i] if i < len(encabezados) else "").strip() or f"(columna {i + 1})"
+        vistos[nombre] = vistos.get(nombre, 0) + 1
+        nombres.append(nombre if vistos[nombre] == 1 else f"{nombre} ({vistos[nombre]})")
+    return nombres
+
+
 # ─── El Excel ───────────────────────────────────────────────────────────────
 
 
@@ -740,6 +944,8 @@ class Consolidado:
     no_son: list[Certificado]
     # Lo que Mis Radicaciones muestra de cada lote, si el robot lo anotó.
     listado: dict[str, dict] = field(default_factory=dict)
+    # Lo que el robot leyó en el «Resumen» de cada lote, si lo leyó.
+    resumenes: dict[str, dict] = field(default_factory=dict)
 
     def _pares(self, notas: bool) -> list[tuple[Certificado, FilaRadicada]]:
         return [(c, f) for c in self.certificados for f in c.radicadas if es_nota(c, f) == notas]
@@ -773,6 +979,49 @@ class Consolidado:
             donde[factura_dgh(f.factura)].append((c.lote, f.radicado))
         return donde
 
+    def prefijos(self) -> set[str]:
+        """Los prefijos de las facturas radicadas (HUS). Con ellos se reconoce, en una
+        tabla del portal, cuál columna trae el número de la factura."""
+        prefijos = set()
+        for _, f in self._pares(notas=False):
+            clave = clave_de_factura(f.factura)
+            if clave and clave[0]:
+                prefijos.add(clave[0])
+        return prefijos
+
+    def de_los_sin_radicar(self) -> list["LoteLeido"]:
+        """De cada lote sin facturas radicadas cuyo «Resumen» ya leyó el robot: la tabla
+        de su pestaña «Facturas» y dónde quedó radicada cada una de esas facturas."""
+        if not self.resumenes:
+            return []
+        prefijos = self.prefijos()
+        donde = self.donde_se_radico()
+        por_numero: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        for factura, lugares in donde.items():
+            clave = clave_de_factura(factura)
+            if clave:
+                por_numero[clave[1]].extend(lugares)
+        leidos = []
+        for cert in self.sin_radicadas():
+            resumen = self.resumenes.get(cert.lote)
+            if resumen is None:
+                continue
+            tabla = facturas_del_resumen(resumen, prefijos)
+            filas = []
+            for fila in tabla.filas if tabla else []:
+                factura = tabla.factura_de(fila)
+                clave = clave_de_factura(factura) if factura else None
+                if clave is None:
+                    filas.append(FacturaLeida(fila, "", [], False))
+                elif clave[0]:
+                    filas.append(
+                        FacturaLeida(fila, factura, donde.get(factura_dgh(factura), []), False)
+                    )
+                else:
+                    filas.append(FacturaLeida(fila, factura, por_numero.get(clave[1], []), True))
+            leidos.append(LoteLeido(cert, resumen, tabla, filas))
+        return leidos
+
     def repetidas(self) -> dict[str, list[str]]:
         """Factura → lotes, para las que salen radicadas en más de un lote. Las notas de
         ajuste no cuentan: la nota de una factura va en otro lote que la factura."""
@@ -792,6 +1041,36 @@ class Consolidado:
 
 
 @dataclass
+class FacturaLeida:
+    """Un renglón de la pestaña «Facturas» de un lote sin facturas radicadas."""
+
+    celdas: list[str]
+    factura: str  # «» si el renglón no trae una factura
+    radicada_en: list[tuple[str, str]]  # (lote, radicado) de los certificados leídos
+    por_numero: bool  # se buscó solo por el número: el portal la muestra sin prefijo
+
+
+@dataclass
+class LoteLeido:
+    """Un lote sin facturas radicadas y lo que el robot leyó en su «Resumen»."""
+
+    cert: Certificado
+    resumen: dict
+    tabla: TablaDelResumen | None
+    filas: list[FacturaLeida]
+
+    @property
+    def facturas(self) -> list[FacturaLeida]:
+        return [f for f in self.filas if f.factura]
+
+    @property
+    def leido_el(self) -> datetime | None:
+        with contextlib.suppress(ValueError, TypeError):
+            return datetime.fromisoformat(str(self.resumen.get("cuando") or ""))
+        return None
+
+
+@dataclass
 class Cifras:
     """Los totales del consolidado, contados una sola vez."""
 
@@ -805,6 +1084,10 @@ class Cifras:
     no_cuadran: int
     repetidas: int
     no_son: int
+    # De los lotes sin facturas radicadas, lo que el robot leyó en su «Resumen».
+    resumenes_leidos: int = 0
+    facturas_de_resumenes: int = 0
+    de_resumenes_radicadas: int = 0
 
     @property
     def sin_radicadas(self) -> int:
@@ -815,7 +1098,11 @@ def cifras_de(consolidado: Consolidado) -> Cifras:
     certs = consolidado.certificados
     facturas = consolidado._pares(notas=False)
     notas = consolidado._pares(notas=True)
+    leidos = consolidado.de_los_sin_radicar()
     return Cifras(
+        resumenes_leidos=len(leidos),
+        facturas_de_resumenes=sum(len(l.facturas) for l in leidos),
+        de_resumenes_radicadas=sum(1 for l in leidos for f in l.facturas if f.radicada_en),
         certificados=len(certs),
         facturas=len(facturas),
         valor=sum((f.valor or Decimal(0) for _, f in facturas), Decimal(0)),
@@ -918,7 +1205,11 @@ def consolidar(base: Path, avisar_cada_s: float = 10.0) -> Consolidado:
         cert = leidos[ruta]
         (no_son if cert.error.startswith("no es un certificado") else certificados).append(cert)
     return Consolidado(
-        base=base, certificados=certificados, no_son=no_son, listado=listado_del_portal(base)
+        base=base,
+        certificados=certificados,
+        no_son=no_son,
+        listado=listado_del_portal(base),
+        resumenes=resumenes_del_portal(base),
     )
 
 
@@ -1163,14 +1454,30 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
             "FACTURAS EN MIS RADICACIONES",
             "TOTAL FACTURADO EN MIS RADICACIONES",
             "USUARIO QUE RADICÓ",
+            "EN EL RESUMEN DEL PORTAL: VALOR TOTAL RADICADO",
+            "FACTURAS EN LA PESTAÑA «FACTURAS»",
+            "DE ESAS, RADICADAS EN OTRO LOTE",
+            "RESUMEN LEÍDO EL",
             "CERTIFICADO",
         ],
-        [10, 62, 14, 12, 20, 20, 14, 22, 18, 70],
+        [10, 62, 14, 12, 20, 20, 14, 22, 18, 22, 16, 16, 18, 70],
     )
+    leidos = {l.cert.lote: l for l in consolidado.de_los_sin_radicar()}
 
     def _fila_sin_radicadas(cert: Certificado) -> tuple[list, str]:
         portal = consolidado.listado.get(cert.lote, {})
         valor = sum((f.valor or Decimal(0) for f in cert.no_radicadas), Decimal(0))
+        leido = leidos.get(cert.lote)
+        del_resumen: list = [None, None, None, None]
+        if leido is not None:
+            del_resumen = [
+                _numero(a_pesos(campo_del_resumen(leido.resumen, RE_VALOR_TOTAL_RADICADO))),
+                len(leido.facturas) if leido.tabla is not None else None,
+                sum(1 for f in leido.facturas if f.radicada_en)
+                if leido.tabla is not None
+                else None,
+                leido.leido_el,
+            ]
         return (
             [
                 _numero_de_lote(cert.lote),
@@ -1182,6 +1489,7 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
                 portal.get("cantidad"),
                 _numero(portal.get("total")),
                 cert.usuario,
+                *del_resumen,
                 None,
             ],
             cert.archivo,
@@ -1190,13 +1498,21 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
     _llenar(
         hoja,
         (_fila_sin_radicadas(cert) for cert in sin_radicadas),
-        {5: FORMATO_PESOS, 6: FORMATO_FECHA, 8: FORMATO_PESOS},
-        col_enlace=10,
+        {
+            5: FORMATO_PESOS,
+            6: FORMATO_FECHA,
+            8: FORMATO_PESOS,
+            10: FORMATO_PESOS,
+            13: FORMATO_FECHA,
+        },
+        col_enlace=14,
         por_formula=len(sin_radicadas) > MAX_ENLACES_POR_HOJA,
     )
     if not sin_radicadas:
         hoja.append(["", "Todos los certificados traen facturas radicadas."])
     hoja.auto_filter.ref = hoja.dimensions
+
+    _hojas_del_resumen(libro, consolidado, sin_radicadas)
 
     no_radicadas = [(c, f) for c in consolidado.certificados for f in c.no_radicadas]
     donde = consolidado.donde_se_radico() if no_radicadas else {}
@@ -1266,6 +1582,167 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
     return _guardar_libro(libro, destino)
 
 
+def _para_celda(texto: object) -> str:
+    """Un texto del portal, listo para una celda: sin los caracteres que Excel no admite
+    y sin que un «=» al comienzo lo vuelva una fórmula."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE  # noqa: PLC0415
+
+    limpio = ILLEGAL_CHARACTERS_RE.sub("", str(texto if texto is not None else ""))
+    return " " + limpio if limpio.startswith("=") else limpio
+
+
+def _que_trae(cert: Certificado) -> str:
+    return "Vacío" if cert.vacio else "Todas no radicadas"
+
+
+def _en_otro_lote_del_resumen(fila: FacturaLeida) -> str:
+    if not fila.factura:
+        return "Este renglón no trae el número de una factura"
+    if not fila.radicada_en:
+        return "No, en ningún certificado leído"
+    como = "Sí, por el número (el portal la muestra sin prefijo): " if fila.por_numero else "Sí: "
+    return como + "; ".join(f"lote {lote} (radicado {rad})" for lote, rad in fila.radicada_en[:5])
+
+
+def _hojas_del_resumen(libro, consolidado: Consolidado, sin_radicadas: list[Certificado]) -> None:
+    """FACTURAS DE LOTES SIN RADICAR: lo que el robot leyó en la pestaña «Facturas» del
+    «Resumen» de cada lote sin facturas radicadas, con las columnas como las trae el
+    portal. Y DETALLE DE LOTES SIN RADICAR, si la pestaña «Detalle» trajo algo."""
+    leidos = consolidado.de_los_sin_radicar()
+
+    # — Facturas —
+    columnas: list[str] = []
+    filas: list[tuple[list, str]] = []
+    partes: list[tuple[LoteLeido, list[str] | None, FacturaLeida | None]] = []
+    for leido in leidos:
+        if leido.tabla is None or not leido.tabla.filas:
+            partes.append((leido, None, None))
+            continue
+        ancho = max(len(leido.tabla.encabezados), *(len(f.celdas) for f in leido.filas))
+        nombres = nombres_de_columnas(leido.tabla.encabezados, ancho)
+        columnas += [n for n in nombres if n not in columnas]
+        partes += [(leido, nombres, fila) for fila in leido.filas]
+    for leido, nombres, fila in partes:
+        cert = leido.cert
+        fijo = [_numero_de_lote(cert.lote), _que_trae(cert)]
+        if fila is None or nombres is None:
+            dice = texto_de_la_pestana(leido.resumen, PESTANA_FACTURAS)
+            motivo = (
+                "La pestaña «Facturas» no trae facturas"
+                if leido.tabla is not None
+                else "No se reconoció una tabla de facturas en la pestaña «Facturas»"
+            )
+            valores = [*fijo, "", _para_celda(motivo + (f": {dice}" if dice else ""))]
+            valores += [""] * len(columnas)
+        else:
+            celdas = dict(zip(nombres, fila.celdas, strict=False))
+            valores = [*fijo, fila.factura, _en_otro_lote_del_resumen(fila)]
+            valores += [_para_celda(celdas.get(nombre, "")) for nombre in columnas]
+        filas.append(([*valores, leido.leido_el, None], cert.archivo))
+    n_fijas = 4
+    hoja = _hoja(
+        libro,
+        "FACTURAS DE LOTES SIN RADICAR",
+        [
+            "LOTE",
+            "QUÉ TRAE EL CERTIFICADO",
+            "N. FACTURA",
+            "¿QUEDÓ RADICADA EN OTRO LOTE?",
+            *[_para_celda(f"EN EL PORTAL: {nombre}") for nombre in columnas],
+            "LEÍDO EN EL PORTAL EL",
+            "CERTIFICADO",
+        ],
+        [10, 22, 16, 50, *[20] * len(columnas), 18, 70],
+    )
+    _llenar(
+        hoja,
+        filas,
+        {n_fijas + len(columnas) + 1: FORMATO_FECHA},
+        col_enlace=n_fijas + len(columnas) + 2,
+        por_formula=len(filas) > MAX_ENLACES_POR_HOJA,
+    )
+    if not filas:
+        pendientes = len(sin_radicadas)
+        hoja.append(
+            [
+                "",
+                "",
+                "",
+                "El robot todavía no ha leído el «Resumen» de estos lotes en el portal"
+                + (
+                    f" ({_miles(pendientes)}): opción de LOTES VACÍOS del robot."
+                    if pendientes
+                    else "."
+                ),
+            ]
+        )
+    hoja.auto_filter.ref = hoja.dimensions
+
+    # — Detalle —
+    columnas = []
+    crudas: list[tuple[LoteLeido, int, list[str] | None, list[str], str]] = []
+    for leido in leidos:
+        pestana = next(
+            (p for p in leido.resumen.get("pestanas") or [] if p.get("nombre") == PESTANA_DETALLE),
+            None,
+        )
+        tablas = [t for t in (pestana or {}).get("tablas") or [] if t.get("filas")]
+        if not tablas:
+            dice = texto_de_la_pestana(leido.resumen, PESTANA_DETALLE)
+            if dice:
+                crudas.append((leido, 0, None, [], dice))
+            continue
+        for n, tabla in enumerate(tablas, start=1):
+            renglones = [[str(c or "") for c in fila] for fila in tabla["filas"]]
+            encabezados = [str(h or "") for h in tabla.get("encabezados") or []]
+            nombres = nombres_de_columnas(
+                encabezados, max(len(encabezados), *(len(r) for r in renglones))
+            )
+            columnas += [x for x in nombres if x not in columnas]
+            crudas += [(leido, n, nombres, renglon, "") for renglon in renglones]
+    if not crudas:
+        return
+    hoja = _hoja(
+        libro,
+        "DETALLE DE LOTES SIN RADICAR",
+        [
+            "LOTE",
+            "QUÉ TRAE EL CERTIFICADO",
+            "TABLA",
+            "LO QUE DICE LA PESTAÑA, SI NO TRAE TABLAS",
+            *[_para_celda(f"EN EL PORTAL: {nombre}") for nombre in columnas],
+            "LEÍDO EN EL PORTAL EL",
+            "CERTIFICADO",
+        ],
+        [10, 22, 8, 60, *[20] * len(columnas), 18, 70],
+    )
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(leido.cert.lote),
+                    _que_trae(leido.cert),
+                    n or None,
+                    _para_celda(dice),
+                    *[
+                        _para_celda(dict(zip(nombres or [], renglon, strict=False)).get(c, ""))
+                        for c in columnas
+                    ],
+                    leido.leido_el,
+                    None,
+                ],
+                leido.cert.archivo,
+            )
+            for leido, n, nombres, renglon, dice in crudas
+        ),
+        {n_fijas + len(columnas) + 1: FORMATO_FECHA},
+        col_enlace=n_fijas + len(columnas) + 2,
+        por_formula=len(crudas) > MAX_ENLACES_POR_HOJA,
+    )
+    hoja.auto_filter.ref = hoja.dimensions
+
+
 def _filas_revisar(consolidado: Consolidado) -> list[tuple[str, str, str, str]]:
     filas: list[tuple[str, str, str, str]] = []
     for cert in consolidado.certificados:
@@ -1332,6 +1809,19 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "facturas como NO RADICADAS). Están en la hoja SIN FACTURAS RADICADAS.",
             False,
         ),
+        (
+            (
+                f"De esos lotes, el robot leyó en el portal el «Resumen» de "
+                f"{_miles(cifras.resumenes_leidos)}. Su pestaña «Facturas» trae "
+                f"{_miles(cifras.facturas_de_resumenes)} facturas: "
+                f"{_miles(cifras.de_resumenes_radicadas)} quedaron radicadas en otro lote y "
+                f"{_miles(cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas)} no "
+                "aparecen radicadas en ningún certificado leído."
+            )
+            if cifras.resumenes_leidos
+            else "De esos lotes, el robot todavía no ha leído el «Resumen» en el portal.",
+            False,
+        ),
         (f"Para revisar: {n_revisar} renglón(es) en la hoja REVISAR.", False),
         ("", False),
         ("LAS HOJAS", True),
@@ -1360,7 +1850,22 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             "con las dos tablas en blanco, aunque diga cuántas facturas tenía: de esos no se "
             "sabe qué facturas eran. Las tres columnas «EN MIS RADICACIONES» son lo que el "
             "portal muestra de ese lote en la lista (fecha, cantidad y Total Facturado), como "
-            "lo anotó el robot al bajarlo; van en blanco si el certificado se bajó a mano.",
+            "lo anotó el robot al bajarlo; van en blanco si el certificado se bajó a mano. Las "
+            "cuatro columnas del «Resumen» van en blanco mientras el robot no lo haya leído.",
+            False,
+        ),
+        (
+            "FACTURAS DE LOTES SIN RADICAR: lo que el portal muestra en la pestaña «Facturas» "
+            "del «Resumen» de cada uno de esos lotes, como lo leyó el robot (opción de LOTES "
+            "VACÍOS). Las columnas «EN EL PORTAL» van tal cual las trae esa pestaña. «N. "
+            "FACTURA» es la columna que el robot reconoció como el número de la factura, y "
+            "«¿QUEDÓ RADICADA EN OTRO LOTE?» la busca entre las radicadas de todos los "
+            "certificados leídos.",
+            False,
+        ),
+        (
+            "DETALLE DE LOTES SIN RADICAR: lo que trae la pestaña «Detalle» de esos mismos "
+            "lotes, tal cual. Solo sale si esa pestaña trajo algo.",
             False,
         ),
         (
@@ -1390,8 +1895,9 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
         ),
         (
             "Qué significa para el portal un certificado vacío o una factura «no radicada» no "
-            "lo dice el certificado: eso se le pregunta a NUEVA EPS o se mira en el Resumen "
-            "del lote, en el portal.",
+            "lo dice el certificado. Lo que el «Resumen» del lote muestra en el portal está en "
+            "las hojas FACTURAS DE LOTES SIN RADICAR y DETALLE DE LOTES SIN RADICAR; lo demás "
+            "se le pregunta a NUEVA EPS.",
             False,
         ),
     ]
@@ -1450,6 +1956,14 @@ def resumen_en_texto(consolidado: Consolidado) -> list[str]:
             f"Certificados sin facturas radicadas: {_miles(cifras.sin_radicadas)} "
             f"({_miles(cifras.vacios)} vacíos y {_miles(cifras.solo_no_radicadas)} con todas "
             "sus facturas como NO RADICADAS)"
+        )
+    if cifras.resumenes_leidos:
+        sin_radicar = cifras.facturas_de_resumenes - cifras.de_resumenes_radicadas
+        lineas.append(
+            f"De esos lotes, con el «Resumen» leído en el portal: {_miles(cifras.resumenes_leidos)}. "
+            f"Traían {_miles(cifras.facturas_de_resumenes)} facturas: "
+            f"{_miles(cifras.de_resumenes_radicadas)} radicadas en otro lote y "
+            f"{_miles(sin_radicar)} sin radicar en ninguno"
         )
     lineas += [
         f"Certificados que no cuadran o no se leyeron: {_miles(cifras.no_cuadran)}",

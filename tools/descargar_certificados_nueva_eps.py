@@ -27,6 +27,24 @@ En el portal https://neps.auditoriavco.com/cuentas/ hace lo mismo que una person
      Comprueba que el PDF sea un PDF y que sea de ese lote.
   4. Al final arma el consolidado en Excel en la misma carpeta.
 
+LOS LOTES CON EL CERTIFICADO VACÍO (--vacios)
+---------------------------------------------
+De 7.671 lotes, 204 tienen el certificado vacío: dice «Cantidad de facturas: 12», pero
+no trae fecha, total ni facturas. Yesid pidió el 03-12-2026 que el robot averiguara qué
+facturas tenían («si arregla el bot para los lotes vacios»). Con --vacios, el robot abre
+el «Resumen» de cada uno de esos lotes y anota lo que muestran sus pestañas «Detalle» y
+«Facturas», con todas las páginas de cada tabla. Lo deja en
+<carpeta>\_robot\resumenes\<lote>.json, y el consolidado lo pasa a las hojas FACTURAS
+DE LOTES SIN RADICAR y DETALLE DE LOTES SIN RADICAR.
+
+Antes lee el «Resumen» de un lote con certificado normal y compara las facturas de su
+pestaña con las de su certificado. Si son las mismas, el robot está leyendo bien. Si no
+las reconoce, lee un solo lote vacío, deja las pantallas en <carpeta>\_robot\mapa_resumen
+y para: con esa carpeta se ajusta el robot a como es la pestaña de verdad.
+
+Solo se puede abrir el «Resumen» de los lotes de la cuenta con la que se entró: se corre
+una vez con cada cuenta.
+
 NO GUARDA NADA EN EL PORTAL: solo consulta y descarga.
 
 Lo más lento es el paso 3. Después de dos lotes bajados con el botón, si la dirección
@@ -59,6 +77,8 @@ la carpeta del robot:
     py descargar_certificados_nueva_eps.py --todos
     py descargar_certificados_nueva_eps.py --lotes 657906,657921
     py descargar_certificados_nueva_eps.py --consolidar
+    py descargar_certificados_nueva_eps.py --vacios --max-lotes 1     (el piloto)
+    py descargar_certificados_nueva_eps.py --vacios
 
 Necesita, en la misma carpeta: consolidar_certificados_nueva_eps.py y
 responder_glosas_nueva_eps.py (del que usa la entrada al portal y las esperas).
@@ -77,7 +97,7 @@ import logging
 import re
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -92,7 +112,7 @@ import consolidar_certificados_nueva_eps as cons  # noqa: E402
 import responder_glosas_nueva_eps as nep  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "03-12-2026-E"
+VERSION = "03-12-2026-F"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -1411,6 +1431,772 @@ def bajar_con_clic(
     }
 
 
+# ─── El «Resumen» de un lote: sus campos y sus pestañas ─────────────────────
+#
+# Lo pidió Yesid el 03-12-2026 («si arregla el bot para los lotes vacios»): de 7.671
+# lotes, 204 tienen el certificado vacío. Dice «Cantidad de facturas: 12», pero no trae
+# fecha, total ni facturas. El «Resumen» de cada lote tiene tres pestañas (Lote, Detalle,
+# Facturas; pantallazo del 03-12-2026) y aquí se leen las dos últimas.
+#
+# Esas dos pestañas no se habían visto por dentro al escribir esto. Por eso se leen
+# como vengan: todas las tablas que se ven, con todas sus páginas, y el texto. Y por
+# eso lo primero que se lee es un lote «de comparación», uno con certificado normal:
+# si las facturas de su pestaña son las de su certificado, el robot está leyendo bien.
+
+PESTANA_LOTE = "Lote"
+PESTANAS_A_LEER = ("Detalle", "Facturas")
+CARPETA_MAPA = "mapa_resumen"
+ESPERA_PESTANA_S = 20.0
+MIN_ESPERA_PESTANA_S = 0.8
+MAX_FILAS_POR_TABLA = 5000
+RE_TITULO_RESUMEN = re.compile(r"Resumen\s+lote\s+de\s+radicaci[oó]n\s*(\d+)", re.I)
+
+JS_PESTANA = r"""(nombres) => {
+  // La pestaña que se llama como nombres[0]. Las demás son sus hermanas: una pestaña es
+  // la que está junto a ellas, y así no se confunde con un renglón del menú.
+  const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const [quiero, ...hermanas] = nombres.map(norm);
+  const SEL = '[role="tab"], a, button, li';
+  const texto = el => norm(el.innerText || el.textContent);
+  // Cuántos elementos tiene la caja más pequeña que guarda a `el` con todas sus hermanas.
+  // La tira de pestañas tiene unos pocos; la página entera, muchos.
+  const caja = el => {
+    let c = el.parentElement;
+    for (let i = 0; c && i < 6; i++, c = c.parentElement) {
+      const dentro = [...c.querySelectorAll(SEL)].filter(vis);
+      const textos = new Set(dentro.map(texto));
+      if (hermanas.length && hermanas.every(h => textos.has(h))) return dentro.length;
+    }
+    return 0;
+  };
+  const peso = el => el.getAttribute('role') === 'tab' ? 0 : el.tagName === 'A' ? 1 : el.tagName === 'BUTTON' ? 2 : 3;
+  const cands = [...document.querySelectorAll(SEL)].filter(el => vis(el) && texto(el) === quiero)
+    .map(el => ({el, n: caja(el)})).filter(x => x.n > 0)
+    .sort((a, b) => a.n - b.n || peso(a.el) - peso(b.el)).map(x => x.el);
+  document.querySelectorAll('[data-robot-pestana]').forEach(e => e.removeAttribute('data-robot-pestana'));
+  if (!cands.length) return {hay: false};
+  const el = cands[0];
+  el.setAttribute('data-robot-pestana', quiero);
+  const href = el.getAttribute('href') || '';
+  let destino = el.getAttribute('data-bs-target') || el.getAttribute('data-target') || '';
+  if (!destino && href.startsWith('#') && href.length > 1) destino = href;
+  if (!destino && el.getAttribute('aria-controls')) destino = '#' + el.getAttribute('aria-controls');
+  const clases = (el.className || '') + ' ' + ((el.parentElement && el.parentElement.className) || '');
+  return {hay: true, marca: quiero, etiqueta: el.tagName, destino,
+          activa: /\bactive\b/.test(clases) || el.getAttribute('aria-selected') === 'true',
+          navega: !!href && !href.startsWith('#') && !/^javascript:/i.test(href)};
+}"""
+
+JS_LO_QUE_SE_VE = r"""() => {
+  // Una firma de lo que se ve: cuántas tablas, cuántos renglones y cuánto texto.
+  const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const tablas = [...document.querySelectorAll('table')].filter(vis);
+  const renglones = tablas.reduce((n, t) => n + t.rows.length, 0);
+  return tablas.length + '|' + renglones + '|' + ((document.body && document.body.innerText) || '').length;
+}"""
+
+JS_CLIC_PESTANA = r"""(marca) => {
+  const el = document.querySelector('[data-robot-pestana="' + marca + '"]');
+  if (!el) return false;
+  el.click();
+  return true;
+}"""
+
+JS_TEXTO_DE_PESTANA = r"""([destino, tope]) => {
+  const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  let caja = null;
+  if (destino && destino.startsWith('#')) { try { caja = document.querySelector(destino); } catch (e) { caja = null; } }
+  if (!caja || !vis(caja)) caja = [...document.querySelectorAll('.tab-pane.active, .tab-pane.show, [role="tabpanel"]')].find(vis) || null;
+  if (!caja) return '';
+  return (caja.innerText || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, tope);
+}"""
+
+JS_CAMPOS_DEL_LOTE = r"""() => {
+  // Los campos que se ven, cada uno con su rótulo: «N. Lote», «Cantidad facturas», …
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+  const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const CAMPO = 'input:not([type=hidden]), textarea, select';
+  const out = []; const vistos = new Set();
+  for (const l of document.querySelectorAll('label, .form-label, .col-form-label')) {
+    if (!vis(l)) continue;
+    const rotulo = norm(l.textContent).replace(/[:\s]+$/, '');
+    if (!rotulo || rotulo.length > 60) continue;
+    let campo = l.htmlFor ? document.getElementById(l.htmlFor) : null;
+    if (!campo) campo = l.querySelector(CAMPO);
+    if (!campo && l.nextElementSibling) {
+      const sig = l.nextElementSibling;
+      campo = sig.matches(CAMPO) ? sig : sig.querySelector(CAMPO);
+    }
+    if (!campo && l.parentElement) campo = l.parentElement.querySelector(CAMPO);
+    if (!campo || vistos.has(campo)) continue;
+    if (/^(password|checkbox|radio|file|search|button|submit)$/i.test(campo.type || '')) continue;
+    vistos.add(campo);
+    const valor = campo.tagName === 'SELECT'
+      ? (campo.selectedIndex >= 0 ? norm(campo.options[campo.selectedIndex].text) : '')
+      : norm(campo.value);
+    out.push([rotulo, valor]);
+  }
+  const m = ((document.body && document.body.innerText) || '').match(/Resumen\s+lote\s+de\s+radicaci[oó]n\s*(\d+)/i);
+  return {campos: out, lote: m ? m[1] : ''};
+}"""
+
+_JS_DE_TABLAS = r"""
+  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+  const vis = el => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const $ = window.jQuery;
+  const esDT = t => { try { return !!($ && $.fn && $.fn.dataTable && $.fn.dataTable.isDataTable(t)); } catch (e) { return false; } };
+  const porId = id => document.querySelector('table[data-robot-tabla="' + id + '"]');
+  const apagado = el => !!el.disabled || /\bdisabled\b/.test(el.className || '') ||
+    (el.parentElement && /\bdisabled\b/.test(el.parentElement.className || '')) ||
+    el.getAttribute('aria-disabled') === 'true';
+  // El «Siguiente» de una tabla que no es DataTable: el de la caja que solo la tiene a ella.
+  const siguienteDe = t => {
+    let caja = t.parentElement;
+    for (let i = 0; caja && i < 4; i++, caja = caja.parentElement) {
+      if (caja.querySelectorAll('table').length > 1) return null;
+      const boton = [...caja.querySelectorAll('a, button, [role="button"]')].find(el => vis(el) && !el.closest('table') && (
+        /(^|\s)next(\s|$)/i.test(el.className || '') ||
+        (el.parentElement && /(^|\s)next(\s|$)/i.test(el.parentElement.className || '')) ||
+        /^(siguiente|next|›|»|>)$/i.test(norm(el.innerText || el.textContent)) ||
+        /^(next|siguiente)$/i.test(el.getAttribute('aria-label') || '') || el.getAttribute('rel') === 'next'));
+      if (boton) return boton;
+    }
+    return null;
+  };
+"""
+
+JS_TABLAS_VISIBLES = (
+    "() => {"
+    + _JS_DE_TABLAS
+    + r"""
+  const out = [];
+  for (const t of document.querySelectorAll('table')) {
+    if (!vis(t) || t.querySelector('table')) continue;  // la que solo acomoda otras no es una tabla de datos
+    if (t.closest('.dataTables_scrollHead, .dataTables_scrollFoot, .dt-scroll-head, .dt-scroll-foot')) continue;
+    if (!t.dataset.robotTabla) { window.__robotTablas = (window.__robotTablas || 0) + 1; t.dataset.robotTabla = String(window.__robotTablas); }
+    const info = {id: t.dataset.robotTabla, es_dt: esDT(t), server_side: null, total: null, hay_paginador: false};
+    if (info.es_dt) {
+      try { const pi = $(t).DataTable().page.info(); info.server_side = !!pi.serverSide; info.total = pi.recordsDisplay; }
+      catch (e) { info.error = String(e); }
+    } else {
+      info.hay_paginador = !!siguienteDe(t);
+    }
+    out.push(info);
+  }
+  return out;
+}"""
+)
+
+JS_FILAS_DE_TABLA = (
+    "(id) => {"
+    + _JS_DE_TABLAS
+    + r"""
+  const t = porId(id);
+  if (!t) return null;
+  const celda = c => {
+    let s = norm(c.innerText || c.textContent);
+    if (!s) { const campo = c.querySelector('input:not([type=hidden]), textarea, select'); if (campo) s = norm(campo.value); }
+    return s;
+  };
+  let cab = [];
+  const deCabeza = t.tHead ? [...t.tHead.rows] : [];
+  if (deCabeza.length) cab = [...deCabeza[deCabeza.length - 1].cells].map(c => norm(c.textContent));
+  let filas = [...t.tBodies].flatMap(b => [...b.rows]);
+  if (!cab.length && filas.length && [...filas[0].cells].every(c => c.tagName === 'TH')) {
+    cab = [...filas[0].cells].map(c => norm(c.textContent));
+    filas = filas.slice(1);
+  }
+  const out = []; let vacia = '';
+  for (const tr of filas) {
+    const celdas = [...tr.cells];
+    if (!celdas.length) continue;
+    if (celdas.length === 1 && (celdas[0].colSpan > 1 || /dataTables_empty|dt-empty/.test(celdas[0].className || ''))) {
+      vacia = norm(celdas[0].innerText || celdas[0].textContent);
+      continue;
+    }
+    out.push(celdas.map(celda));
+  }
+  return {encabezados: cab, filas: out, vacia};
+}"""
+)
+
+JS_TABLA_LARGO = (
+    "([id, largo]) => {"
+    + _JS_DE_TABLAS
+    + r"""
+  const t = porId(id);
+  if (!t || !esDT(t)) return false;
+  $(t).DataTable().page.len(largo).draw(false);
+  return true;
+}"""
+)
+
+JS_TABLA_SIGUIENTE = (
+    "(id) => {"
+    + _JS_DE_TABLAS
+    + r"""
+  const t = porId(id);
+  if (!t) return false;
+  if (esDT(t)) {
+    const dt = $(t).DataTable(); const pi = dt.page.info();
+    if (pi.page >= pi.pages - 1) return false;
+    dt.page('next').draw('page');
+    return true;
+  }
+  const boton = siguienteDe(t);
+  if (!boton || apagado(boton)) return false;
+  boton.click();
+  return true;
+}"""
+)
+
+
+class Trafico:
+    """Lo que el navegador le pide al portal desde que se oprime una pestaña, y todavía
+    no vuelve. Lo que el portal pide solo (avisos, campana) no cuenta."""
+
+    def __init__(self, page: Any) -> None:
+        self.page = page
+        self.en_camino: set[Any] = set()
+        self._enganchado = [
+            ("request", self._al_pedir),
+            ("requestfinished", self._al_terminar),
+            ("requestfailed", self._al_terminar),
+        ]
+        for evento, funcion in self._enganchado:
+            page.on(evento, funcion)
+
+    def _al_pedir(self, req: Any) -> None:
+        with contextlib.suppress(Exception):
+            if req.resource_type in ("document", "xhr", "fetch") and not (
+                RE_PETICION_DE_FONDO.search(req.url)
+            ):
+                self.en_camino.add(req)
+
+    def _al_terminar(self, req: Any) -> None:
+        self.en_camino.discard(req)
+
+    def soltar(self) -> None:
+        for evento, funcion in self._enganchado:
+            with contextlib.suppress(Exception):
+                self.page.remove_listener(evento, funcion)
+
+
+def _estado_callado(page: Any) -> dict:
+    """Como nep._estado_tabla, sin el aviso «no pude leer la pantalla»: mientras una
+    pestaña carga, la página puede estar cambiando y eso no es una falla."""
+    try:
+        estado = page.evaluate(nep.JS_CAMBIOS_TABLA)
+    except PlaywrightError as e:
+        if nep._cerrada(e):
+            raise
+        estado = None
+    return estado or {"cambios": 0, "procesando": False, "marca": ""}
+
+
+def esperar_la_pestana(page: Any, trafico: Trafico, segundos: float | None = None) -> bool:
+    """Hasta que haya vuelto lo que pidió la pestaña y la pantalla deje de cambiar (tres
+    miradas iguales). Devuelve False si se acabó el tiempo esperando."""
+    segundos = ESPERA_PESTANA_S if segundos is None else segundos
+    inicio = time.monotonic()
+    anterior: tuple | None = None
+    quietas = 0
+    while True:
+        estado = _estado_callado(page)
+        firma = (estado.get("marca"), estado.get("cambios"))
+        ocupado = bool(trafico.en_camino) or bool(estado.get("procesando")) or not firma[0]
+        quietas = quietas + 1 if (firma == anterior and not ocupado) else 0
+        anterior = firma
+        pasado = time.monotonic() - inicio
+        if quietas >= 3 and pasado >= MIN_ESPERA_PESTANA_S:
+            return True
+        if pasado >= segundos:
+            return False
+        page.wait_for_timeout(200)
+
+
+def abrir_pestana(page: Any, nombre: str) -> dict:
+    """Oprime la pestaña `nombre` del «Resumen» y espera a que cargue. Devuelve lo que
+    encontró: {"hay": False} si esa pestaña no está junto a las otras."""
+    hermanas = [p for p in (PESTANA_LOTE, *PESTANAS_A_LEER) if p != nombre]
+    info = nep._evaluar(page, JS_PESTANA, [nombre, *hermanas]) or {}
+    if not info.get("hay"):
+        return {"hay": False}
+    antes = nep._evaluar(page, JS_LO_QUE_SE_VE)
+    trafico = Trafico(page)
+    try:
+        try:
+            page.locator(f'[data-robot-pestana="{info["marca"]}"]').first.click(
+                no_wait_after=True, timeout=5000
+            )
+        except PlaywrightError as e:
+            if nep._cerrada(e):
+                raise
+            if not nep._evaluar(page, JS_CLIC_PESTANA, info["marca"]):
+                return {"hay": False, "motivo": "la pestaña no se dejó oprimir"}
+        info["cargo"] = esperar_la_pestana(page, trafico)
+    finally:
+        trafico.soltar()
+    # ¿De verdad abrió? Quedó marcada como la activa, o la pantalla cambió. Si no, lo que
+    # se ve sigue siendo lo de la pestaña anterior, y no se puede anotar como de esta.
+    ahora = nep._evaluar(page, JS_PESTANA, [nombre, *hermanas]) or {}
+    info["abrio"] = bool(ahora.get("activa")) or nep._evaluar(page, JS_LO_QUE_SE_VE) != antes
+    return info
+
+
+def leer_tabla(page: Any, info: dict) -> dict:
+    """Una tabla de la pantalla, con todas sus páginas: {"encabezados", "filas", "vacia",
+    "modo", "total", "cuadra"}. `vacia` es lo que dice el renglón de «no hay datos»."""
+    idt = info["id"]
+    tabla: dict[str, Any] = {
+        "encabezados": [],
+        "filas": [],
+        "vacia": "",
+        "modo": "una sola página",
+        "total": info.get("total"),
+    }
+
+    def pagina() -> list[list[str]]:
+        leido = nep._evaluar(page, JS_FILAS_DE_TABLA, idt) or {}
+        tabla["encabezados"] = leido.get("encabezados") or tabla["encabezados"]
+        tabla["vacia"] = leido.get("vacia") or tabla["vacia"]
+        return leido.get("filas") or []
+
+    if info.get("es_dt") and not info.get("server_side"):
+        tabla["modo"] = "la tabla trae todo: se mostró en una sola página"
+        nep._evaluar(page, JS_TABLA_LARGO, [idt, -1])
+        nep._esperar_quieta(page)
+        tabla["filas"] = pagina()
+    else:
+        if info.get("es_dt"):
+            tabla["modo"] = "el servidor pagina: página por página, de a 100"
+            antes, avisos = nep._estado_tabla(page), nep.avisos_visibles(page)
+            nep._evaluar(page, JS_TABLA_LARGO, [idt, 100])
+            nep._esperar_cambio(page, antes, avisos, ESPERA_PESTANA_S, "esperando la tabla")
+            nep._esperar_quieta(page)
+        elif info.get("hay_paginador"):
+            tabla["modo"] = "página por página, con el botón «Siguiente»"
+        anterior: list[list[str]] | None = None
+        for _ in range(MAX_PAGINAS):
+            filas = pagina()
+            if filas and filas == anterior:
+                break  # el «Siguiente» no pasó de página
+            tabla["filas"].extend(filas)
+            anterior = filas
+            if len(tabla["filas"]) >= MAX_FILAS_POR_TABLA:
+                tabla["modo"] += f" (se paró en {_miles(MAX_FILAS_POR_TABLA)} filas)"
+                break
+            if not (info.get("es_dt") or info.get("hay_paginador")):
+                break
+            antes, avisos = nep._estado_tabla(page), nep.avisos_visibles(page)
+            if not nep._evaluar(page, JS_TABLA_SIGUIENTE, idt):
+                break
+            if not nep._esperar_cambio(
+                page, antes, avisos, ESPERA_PESTANA_S, "esperando la página"
+            ):
+                break
+            nep._esperar_quieta(page)
+    total = tabla["total"]
+    tabla["cuadra"] = not isinstance(total, int) or total == len(tabla["filas"])
+    return tabla
+
+
+def leer_tablas_visibles(page: Any) -> list[dict]:
+    """Todas las tablas que se ven en la pantalla, cada una con todas sus páginas."""
+    tablas = []
+    for info in nep._evaluar(page, JS_TABLAS_VISIBLES) or []:
+        tabla = leer_tabla(page, info)
+        if tabla["encabezados"] or tabla["filas"] or tabla["vacia"]:
+            tablas.append(tabla)
+    return tablas
+
+
+def _resumen_a_la_vista(page: Any) -> bool:
+    """El «Resumen» ya cargó: están sus pestañas o, al menos, el botón «Acciones»."""
+    hermanas = [PESTANA_LOTE, *PESTANAS_A_LEER[:-1]]
+    if (nep._evaluar(page, JS_PESTANA, [PESTANAS_A_LEER[-1], *hermanas]) or {}).get("hay"):
+        return True
+    return (
+        nep._primer_visible(
+            page.locator(f"button:has-text('{TEXTO_ACCIONES}'), a:has-text('{TEXTO_ACCIONES}')")
+        )
+        is not None
+    )
+
+
+def _ir_al_resumen(page: Any, registro: dict) -> None:
+    nep._ir(page, registro["href"])
+    if pide_clave(page):
+        volver_a_entrar(page)
+        nep._ir(page, registro["href"])
+    nep.atender_aviso(page, 0)
+    if not nep._esperar(
+        page, lambda: _resumen_a_la_vista(page), ESPERA_PANTALLA_S, "esperando el «Resumen»"
+    ):
+        if pide_clave(page):
+            raise SesionCerrada()
+        raise ErrorPortal("no abrió el «Resumen» del lote: no aparecen sus pestañas")
+
+
+def leer_resumen(page: Any, registro: dict, mapa: Path | None = None) -> dict:
+    """Abre el «Resumen» de un lote y anota lo que muestra: los campos de «Lote» y, de
+    «Detalle» y «Facturas», las tablas con todas sus páginas y el texto.
+
+    Solo mira: oprime las pestañas y el «Siguiente» de las tablas, nada más. No abre
+    «Acciones» ni oprime ningún botón que guarde. Con `mapa`, deja además en esa carpeta
+    el pantallazo y el esqueleto de cada pestaña (el esqueleto lleva el texto tapado)."""
+    lote = registro["lote"]
+    if not registro.get("href"):
+        raise ErrorPortal("el lote no trae el enlace «Resumen» en Mis Radicaciones")
+    _ir_al_resumen(page, registro)
+    visto = nep._evaluar(page, JS_CAMPOS_DEL_LOTE) or {}
+    if visto.get("lote") and visto["lote"] != lote:
+        raise ErrorPortal(f"el «Resumen» que abrió es del lote {visto['lote']}")
+    datos: dict[str, Any] = {
+        "lote": lote,
+        "version": VERSION,
+        "cuando": datetime.now().isoformat(timespec="seconds"),
+        "campos": [list(par) for par in visto.get("campos") or []],
+        "pestanas": [],
+        "notas": [],  # lo que deja el lote por volver a leer
+        "avisos": [],  # lo que se anota, pero no impide darlo por leído
+    }
+    if mapa is not None:
+        nep.volcar_pantalla(page, mapa, f"lote_{lote}_1_lote")
+    for n, nombre in enumerate(PESTANAS_A_LEER, start=2):
+        info = abrir_pestana(page, nombre)
+        if not info.get("hay") and n > 2:
+            # La pestaña anterior pudo llevar a otra página: se vuelve a abrir el Resumen.
+            _ir_al_resumen(page, registro)
+            info = abrir_pestana(page, nombre)
+        if pide_clave(page):
+            raise SesionCerrada()
+        pestana: dict[str, Any] = {
+            "nombre": nombre,
+            "hallada": bool(info.get("hay")),
+            "tablas": [],
+            "texto": "",
+        }
+        if not info.get("hay"):
+            datos["notas"].append(f"no encontré la pestaña «{nombre}»")
+        elif not info.get("abrio", True):
+            datos["notas"].append(f"oprimí la pestaña «{nombre}» y la pantalla no cambió")
+            if mapa is not None:
+                nep.volcar_pantalla(page, mapa, f"lote_{lote}_{n}_{nombre.lower()}")
+        else:
+            if not info.get("cargo", True):
+                datos["avisos"].append(
+                    f"la pestaña «{nombre}» seguía cargando a los {ESPERA_PESTANA_S:.0f} s"
+                )
+            pestana["tablas"] = leer_tablas_visibles(page)
+            pestana["texto"] = (
+                nep._evaluar(page, JS_TEXTO_DE_PESTANA, [info.get("destino") or "", 3000]) or ""
+            )
+            for tabla in pestana["tablas"]:
+                if not tabla["cuadra"]:
+                    datos["notas"].append(
+                        f"en «{nombre}» una tabla dice {tabla['total']} filas y se leyeron "
+                        f"{len(tabla['filas'])}"
+                    )
+            if mapa is not None:
+                nep.volcar_pantalla(page, mapa, f"lote_{lote}_{n}_{nombre.lower()}")
+        datos["pestanas"].append(pestana)
+    datos["ok"] = not datos["notas"]
+    return datos
+
+
+# ─── Los lotes vacíos ───────────────────────────────────────────────────────
+
+
+def ruta_del_resumen(salida: Path, lote: str) -> Path:
+    return salida / cons.CARPETA_ROBOT / cons.CARPETA_RESUMENES / f"{lote}.json"
+
+
+def guardar_resumen(salida: Path, datos: dict) -> Path:
+    destino = ruta_del_resumen(salida, datos["lote"])
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    temporal = destino.with_name(destino.name + ".tmp")
+    temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+    temporal.replace(destino)
+    return destino
+
+
+def resumen_guardado(salida: Path, lote: str) -> dict | None:
+    """Lo que ya se leyó del «Resumen» de ese lote, si quedó completo."""
+    with contextlib.suppress(OSError, ValueError):
+        datos = json.loads(ruta_del_resumen(salida, lote).read_text(encoding="utf-8"))
+        if isinstance(datos, dict) and datos.get("ok"):
+            return datos
+    return None
+
+
+def lotes_vacios_de_la_cuenta(consolidado: Any, avance: Avance) -> list[dict]:
+    """Los lotes de esta cuenta cuyo certificado vino vacío, del más viejo al más nuevo.
+    Solo se puede abrir el «Resumen» de los lotes de la cuenta con la que se entró."""
+    vacios = {c.lote for c in consolidado.certificados if c.vacio}
+    return orden_de_lotes([completar_href(dict(r)) for l, r in avance.lotes.items() if l in vacios])
+
+
+def lote_de_comparacion(consolidado: Any, avance: Avance) -> tuple[dict, Any] | None:
+    """El lote más nuevo de esta cuenta con un certificado normal: trae facturas
+    radicadas y cuadra. Su pestaña «Facturas» se compara con ese certificado."""
+    normales = {
+        c.lote: c
+        for c in consolidado.certificados
+        if c.radicadas and c.cuadra and not c.de_notas and c.lote
+    }
+    de_la_cuenta = [
+        l for l, r in avance.lotes.items() if l in normales and (r.get("href") or r.get("guid"))
+    ]
+    if not de_la_cuenta:
+        return None
+    lote = max(de_la_cuenta, key=int)
+    return completar_href(dict(avance.lotes[lote])), normales[lote]
+
+
+def comparar_con_el_certificado(
+    resumen: dict, cert: Any, prefijos: Iterable[str] | None = None
+) -> dict:
+    """Las facturas que el robot leyó en la pestaña «Facturas» contra las del certificado
+    de ese mismo lote. Si son las mismas, el robot está leyendo bien esa pestaña. Se da
+    por reconocida solo si al menos una coincide: una columna de radicados o de códigos
+    no pasa por la de las facturas."""
+    del_certificado = {cons.factura_dgh(f.factura) for f in (*cert.radicadas, *cert.no_radicadas)}
+    tabla = cons.facturas_del_resumen(resumen, prefijos)
+    de_la_pestana = set(tabla.facturas) if tabla else set()
+    if any(not (cons.clave_de_factura(f) or ("?", ""))[0] for f in de_la_pestana):
+        # El portal las muestra sin el prefijo: se comparan por el número.
+        def solo_numero(facturas: set[str]) -> set[str]:
+            return {(cons.clave_de_factura(f) or ("", f))[1] for f in facturas}
+
+        del_certificado, de_la_pestana = solo_numero(del_certificado), solo_numero(de_la_pestana)
+    return {
+        "reconocio": bool(de_la_pestana & del_certificado),
+        "en_pestana": len(de_la_pestana),
+        "en_certificado": len(del_certificado),
+        "iguales": len(de_la_pestana & del_certificado),
+        "solo_en_pestana": sorted(de_la_pestana - del_certificado)[:5],
+        "solo_en_certificado": sorted(del_certificado - de_la_pestana)[:5],
+    }
+
+
+def lo_que_trajo_el_resumen(datos: dict, prefijos: Iterable[str] | None = None) -> str:
+    """Una línea para el registro: qué se encontró en cada pestaña."""
+    partes = []
+    for pestana in datos.get("pestanas") or []:
+        if not pestana.get("hallada"):
+            partes.append(f"«{pestana['nombre']}»: no está")
+            continue
+        filas = sum(len(t["filas"]) for t in pestana["tablas"])
+        tablas = len(pestana["tablas"])
+        if tablas:
+            partes.append(f"«{pestana['nombre']}»: {_miles(filas)} fila(s) en {tablas} tabla(s)")
+        else:
+            partes.append(f"«{pestana['nombre']}»: sin tablas")
+    tabla = cons.facturas_del_resumen(datos, prefijos)
+    if tabla is not None:
+        partes.append(f"{_miles(len(tabla.facturas))} factura(s) reconocida(s)")
+    return "; ".join(partes) or "nada"
+
+
+def _ya_volcados(mapa: Path) -> set[str]:
+    """Los lotes cuya pantalla ya quedó en _robot\\mapa_resumen."""
+    return {
+        m.group(1)
+        for p in mapa.glob("lote_*_1_lote.png")
+        if (m := re.match(r"lote_(\d+)_", p.name))
+    }
+
+
+@dataclass
+class CifrasVacios:
+    vacios: int = 0  # los lotes vacíos de esta cuenta
+    leidos: int = 0
+    ya_estaban: int = 0
+    errores: int = 0
+    facturas: int = 0
+    comparacion: str = ""
+
+    def texto(self) -> list[str]:
+        lineas = [
+            f"Lotes vacíos de esta cuenta: {_miles(self.vacios)}",
+            f"Leídos ahora: {_miles(self.leidos)}",
+            f"Ya estaban leídos: {_miles(self.ya_estaban)}",
+            f"Con error: {_miles(self.errores)}",
+            f"Facturas que traían, según la pestaña «Facturas»: {_miles(self.facturas)}",
+        ]
+        if self.comparacion:
+            lineas.append(f"Lote de comparación: {self.comparacion}")
+        return lineas
+
+
+def _leer_con_reintento(page: Any, registro: dict, mapa: Path | None) -> dict:
+    """Si la sesión se cae mientras se lee un «Resumen», se vuelve a entrar una vez."""
+    try:
+        return leer_resumen(page, registro, mapa)
+    except SesionCerrada:
+        logger.warning(f"   Se cerró la sesión leyendo el lote {registro['lote']}.")
+        volver_a_entrar(page)
+        try:
+            return leer_resumen(page, registro, mapa)
+        except SesionCerrada:
+            raise Parar(
+                "El portal cerró la sesión dos veces seguidas. Lo ya leído quedó guardado: "
+                "corra el mismo comando y sigue donde iba."
+            ) from None
+
+
+def leer_vacios(
+    page: Any, avance: Avance, salida: Path, consolidado: Any, max_lotes: int = 0
+) -> CifrasVacios:
+    """Lee en el portal el «Resumen» de los lotes de esta cuenta cuyo certificado vino
+    vacío y deja cada uno en _robot\\resumenes\\<lote>.json. Antes lee el de un lote con
+    certificado normal y lo compara con ese certificado."""
+    mapa = salida / cons.CARPETA_ROBOT / CARPETA_MAPA
+    prefijos = consolidado.prefijos()
+    todos = lotes_vacios_de_la_cuenta(consolidado, avance)
+    en_la_carpeta = sum(1 for c in consolidado.certificados if c.vacio)
+    cifras = CifrasVacios(vacios=len(todos))
+    logger.info(
+        f"Certificados vacíos en la carpeta: {_miles(en_la_carpeta)}. De esta cuenta: "
+        f"{_miles(len(todos))}."
+    )
+    pendientes = []
+    for registro in todos:
+        guardado = resumen_guardado(salida, registro["lote"])
+        if guardado is None:
+            pendientes.append(registro)
+        else:
+            cifras.ya_estaban += 1
+            tabla = cons.facturas_del_resumen(guardado, prefijos)
+            cifras.facturas += len(tabla.facturas) if tabla else 0
+    if not todos:
+        logger.info("Esta cuenta no tiene lotes con el certificado vacío.")
+        return cifras
+    if not pendientes:
+        logger.info("Los lotes vacíos de esta cuenta ya estaban leídos.")
+        return cifras
+    if max_lotes:
+        pendientes = pendientes[:max_lotes]
+
+    # 1) El lote de comparación: ¿el robot lee bien la pestaña «Facturas»?
+    reconocio = True
+    volcados = _ya_volcados(mapa)
+    referencia = lote_de_comparacion(consolidado, avance)
+    if referencia is None:
+        logger.warning(
+            "   Esta cuenta no tiene un lote con certificado normal para comparar: sigo sin "
+            "esa comprobación."
+        )
+    else:
+        registro, cert = referencia
+        logger.info(
+            f"Lote de comparación: {registro['lote']}, con {len(cert.radicadas)} factura(s) en "
+            "su certificado. Leo su «Resumen» para ver si el robot lee bien las pestañas."
+        )
+        datos = _leer_con_reintento(page, registro, None if registro["lote"] in volcados else mapa)
+        comparacion = comparar_con_el_certificado(datos, cert, prefijos)
+        datos["comparacion"] = comparacion
+        guardar_resumen(salida, datos)
+        volcados.add(registro["lote"])
+        reconocio = comparacion["reconocio"]
+        logger.info(f"   {lo_que_trajo_el_resumen(datos, prefijos)}.")
+        if datos["notas"] or datos["avisos"]:
+            logger.warning(f"   OJO: {'; '.join([*datos['notas'], *datos['avisos']])}.")
+        if not reconocio:
+            cifras.comparacion = f"{registro['lote']}: NO reconocí las facturas de la pestaña"
+            logger.warning(
+                "   OJO: no reconocí las facturas en la pestaña «Facturas» del lote de "
+                "comparación. Leo un solo lote vacío, dejo las pantallas y paro."
+            )
+            pendientes = pendientes[:1]
+        elif comparacion["iguales"] == comparacion["en_certificado"] == comparacion["en_pestana"]:
+            cifras.comparacion = (
+                f"{registro['lote']}: la pestaña «Facturas» trae las mismas "
+                f"{comparacion['en_certificado']} facturas del certificado"
+            )
+            logger.info(f"   BIEN: {cifras.comparacion.split(': ', 1)[1]}.")
+        else:
+            cifras.comparacion = (
+                f"{registro['lote']}: la pestaña trae {comparacion['en_pestana']} facturas y el "
+                f"certificado {comparacion['en_certificado']}; coinciden {comparacion['iguales']}"
+            )
+            logger.warning(
+                f"   OJO: {cifras.comparacion.split(': ', 1)[1]}. Sigo: lo leído queda "
+                "guardado como viene."
+            )
+
+    # 2) Los lotes vacíos.
+    logger.info(
+        f"Por leer: {_miles(len(pendientes))} lote(s) vacío(s). Tarda unos 5 a 10 segundos "
+        f"por lote: unos {duracion(len(pendientes) * 5)} a {duracion(len(pendientes) * 10)}. Si "
+        "se corta, el mismo comando sigue donde iba."
+    )
+    tiempos: list[float] = []
+    fallas_seguidas = 0
+    # La pantalla del primer lote vacío se guarda una vez (o siempre que no se reconozca).
+    falta_volcar = not reconocio or not (
+        volcados - ({referencia[0]["lote"]} if referencia else set())
+    )
+    for i, registro in enumerate(pendientes, start=1):
+        lote = registro["lote"]
+        inicio = time.monotonic()
+        try:
+            datos = _leer_con_reintento(page, registro, mapa if falta_volcar else None)
+            falta_volcar = False
+        except Parar:
+            raise
+        except Exception as e:  # noqa: BLE001 — un lote que falla no tumba la corrida
+            if isinstance(e, PlaywrightError) and nep._cerrada(e):
+                raise Parar(
+                    "Se cerró la ventana del navegador. Lo ya leído quedó guardado: corra el "
+                    "mismo comando y sigue donde iba."
+                ) from e
+            que = (
+                str(e)
+                if isinstance(e, ErrorPortal)
+                else f"{type(e).__name__}: {nep._primera_linea(e)}"
+            )
+            cifras.errores += 1
+            fallas_seguidas += 1
+            logger.warning(f"[{i}/{_miles(len(pendientes))}] Lote {lote}: ERROR. {que}")
+            if fallas_seguidas >= MAX_FALLAS_SEGUIDAS:
+                raise Parar(
+                    f"{MAX_FALLAS_SEGUIDAS} lotes seguidos fallaron: el portal no está "
+                    "respondiendo (tiene ventanas de mantenimiento de 12:00 a 12:30 y de 5:00 a "
+                    "5:30). Lo ya leído quedó guardado: corra el mismo comando más tarde."
+                ) from e
+            continue
+        fallas_seguidas = 0
+        tabla = cons.facturas_del_resumen(datos, prefijos)
+        dichas = re.sub(r"\D", "", str(registro.get("cantidad") or ""))
+        if tabla is not None and dichas and int(dichas) != len(tabla.facturas):
+            datos["avisos"].append(
+                f"Mis Radicaciones dice {int(dichas)} facturas y la pestaña «Facturas» trae "
+                f"{len(tabla.facturas)}"
+            )
+        guardar_resumen(salida, datos)
+        cifras.leidos += 1
+        cifras.facturas += len(tabla.facturas) if tabla else 0
+        tiempos.append(time.monotonic() - inicio)
+        ultimos = tiempos[-20:]
+        faltan = (len(pendientes) - i) * (sum(ultimos) / len(ultimos))
+        ojo = [*datos["notas"], *datos["avisos"]]
+        notas = f" OJO: {'; '.join(ojo)}." if ojo else ""
+        logger.info(
+            f"[{i}/{_miles(len(pendientes))}] Lote {lote}: "
+            f"{lo_que_trajo_el_resumen(datos, prefijos)} ({tiempos[-1]:.1f} s).{notas} Faltan "
+            f"unos {duracion(faltan)}."
+        )
+    if not reconocio:
+        raise Parar(
+            "No reconocí las facturas en la pestaña «Facturas». Dejé las pantallas de los dos "
+            f"lotes en {mapa}: mande esa carpeta para ajustar el robot a como es esa pestaña."
+        )
+    return cifras
+
+
 # ─── La corrida ─────────────────────────────────────────────────────────────
 
 
@@ -1633,7 +2419,8 @@ def escribir_leeme(salida: Path, cuenta: str, cifras: Cifras | None, excel: Path
         "    LEEME dice cómo se armó.",
         "  - _robot: el avance de cada cuenta (para seguir donde iba), el registro de cada",
         "    corrida y los pantallazos de los lotes que fallaron. No se borra mientras falte",
-        "    algo por bajar.",
+        "    algo por bajar. En _robot\\resumenes va lo que el robot leyó en el «Resumen» de",
+        "    cada lote con el certificado vacío (un archivo por lote).",
         "",
         "SI FALTA ALGO",
         "  Se vuelve a correr el robot con la misma cuenta: baja solo lo que falta.",
@@ -1678,6 +2465,11 @@ def construir_parser() -> argparse.ArgumentParser:
     modo.add_argument("--lotes", help="solo estos lotes, separados por coma: 657906,657921")
     modo.add_argument(
         "--consolidar", action="store_true", help="solo arma el Excel con lo ya bajado"
+    )
+    modo.add_argument(
+        "--vacios",
+        action="store_true",
+        help="lee en el portal el «Resumen» de los lotes cuyo certificado vino vacío",
     )
     ap.add_argument(
         "--desde",
@@ -1725,6 +2517,19 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.consolidar:
         return cons.main([str(salida)])
+    consolidado = None
+    if args.vacios:
+        # Antes de abrir el navegador: si hay certificados sin leer, leerlos tarda, y la
+        # sesión del portal no espera.
+        print(f"\nRobot de certificados de NUEVA EPS, versión {VERSION}: lotes vacíos.")
+        print(f"Carpeta: {salida}")
+        if not salida.is_dir() or not cons.buscar_certificados(salida):
+            print("ERROR: en esa carpeta no hay certificados. Primero se bajan (opción 2).")
+            return 2
+        consolidado = cons.consolidar(salida)
+        if not any(c.vacio for c in consolidado.certificados):
+            print("Ningún certificado de la carpeta está vacío: no hay nada que leer.")
+            return 0
     pedidos: list[str] = []
     if args.lotes:
         pedidos = [re.sub(r"\D", "", x) for x in args.lotes.split(",") if re.sub(r"\D", "", x)]
@@ -1737,7 +2542,7 @@ def main(argv: list[str] | None = None) -> int:
     registro_log = robot / f"registro_{datetime.now():%Y%m%d_%H%M%S}.log"
     manejadores = nep._preparar_registro(registro_log)
     cuenta = nombre_seguro(args.cuenta or "")
-    cifras: Cifras | None = None
+    cifras: Cifras | CifrasVacios | None = None
     excel: Path | None = None
     codigo = 0
     try:
@@ -1759,7 +2564,18 @@ def main(argv: list[str] | None = None) -> int:
                 avance = Avance(robot / f"avance_{cuenta}.json", cuenta)
                 atajo = Atajo(activo=not args.sin_atajo)
                 diagnostico = Diagnostico(robot / "diagnostico")
-                if args.piloto:
+                registros: list[dict] = []
+                if args.vacios:
+                    if not avance.lotes:
+                        logger.info(
+                            "Esta cuenta no tiene lotes anotados: primero reviso Mis "
+                            "Radicaciones, mes por mes …"
+                        )
+                        listar(page, avance, args.desde, hasta)
+                    cifras = leer_vacios(page, avance, salida, consolidado, args.max_lotes)
+                    if cifras.errores:
+                        codigo = 1
+                elif args.piloto:
                     logger.info("PILOTO: busco el lote más reciente, de mes en mes hacia atrás.")
                     desde_piloto = max(args.desde, hasta - timedelta(days=31 * MESES_ATRAS_PILOTO))
                     encontrados = listar(
@@ -1817,17 +2633,20 @@ def main(argv: list[str] | None = None) -> int:
                             f"{duracion(len(pendientes) * 10)}. Sigue solo; si se corta, el mismo "
                             "comando sigue donde iba."
                         )
-                if args.max_lotes:
-                    sin_hacer = [r for r in registros if r.get("estado") not in HECHOS]
-                    registros = sin_hacer[: args.max_lotes]
-                cifras = descargar(page, contexto, avance, registros, salida, atajo, diagnostico)
-                if args.piloto and cifras.bajados:
-                    logger.info(
-                        "PILOTO BIEN: el certificado quedó en su carpeta. Siga con la opción 2 "
-                        "(todos los lotes)."
+                if not args.vacios:
+                    if args.max_lotes:
+                        sin_hacer = [r for r in registros if r.get("estado") not in HECHOS]
+                        registros = sin_hacer[: args.max_lotes]
+                    cifras = descargar(
+                        page, contexto, avance, registros, salida, atajo, diagnostico
                     )
-                if cifras.errores or cifras.sin_certificado:
-                    codigo = 1
+                    if args.piloto and cifras.bajados:
+                        logger.info(
+                            "PILOTO BIEN: el certificado quedó en su carpeta. Siga con la "
+                            "opción 2 (todos los lotes)."
+                        )
+                    if cifras.errores or cifras.sin_certificado:
+                        codigo = 1
             finally:
                 if not es_del_auditor:
                     with contextlib.suppress(Exception):

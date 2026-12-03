@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-E. Guía armada el 03-12-2026.
+Versión del robot: 03-12-2026-F. Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES
@@ -71,10 +71,18 @@ Paso 5. Las otras dos cuentas: se repite el paso 4 entrando con cada una.
         veces y entre con una cuenta distinta en cada ventana.
 
 Paso 6. Opción 4, CONSOLIDADO. Arma el Excel con todo lo bajado. El robot
-        también lo arma solo al final de cada corrida. La primera vez con
-        una versión nueva vuelve a leer todos los certificados: con miles
-        de lotes tarda varios minutos y va diciendo cuántos lleva. Después
-        solo lee los nuevos.
+        también lo arma solo al final de cada corrida. Si cambia la forma
+        de leer los certificados, la primera vez los vuelve a leer todos:
+        con miles de lotes tarda varios minutos y va diciendo cuántos
+        lleva. Después solo lee los nuevos.
+
+Paso 7. LOS LOTES CON EL CERTIFICADO VACÍO. Cuando ya estén bajados los
+        certificados, con cada cuenta:
+          - Opción 5, PILOTO: lee UN lote vacío. Mire lo que dice la
+            pantalla (abajo, «LOS LOTES VACÍOS»).
+          - Opción 6, TODOS: lee todos los lotes vacíos de esa cuenta.
+            Tarda de 5 a 10 segundos por lote. Si se corta, sigue donde
+            iba.
 
 =====================================================================
 DÓNDE QUEDA TODO
@@ -103,6 +111,14 @@ Adentro:
                            certificado viene vacío o con todas sus
                            facturas como NO RADICADAS, con lo que Mis
                            Radicaciones muestra de ese lote;
+                         - FACTURAS DE LOTES SIN RADICAR: lo que la
+                           pestaña «Facturas» del «Resumen» muestra de
+                           cada lote vacío, como lo leyó el robot (paso
+                           7), y si cada factura quedó radicada en otro
+                           lote. Mientras no se lea, lo dice;
+                         - DETALLE DE LOTES SIN RADICAR: lo que trae la
+                           pestaña «Detalle» de esos lotes. Solo sale si
+                           trajo algo;
                          - NO RADICADAS: esas facturas, y si quedaron
                            radicadas en otro lote;
                          - REVISAR y LEEME.
@@ -112,6 +128,10 @@ Adentro:
   _robot\                el avance de cada cuenta (para seguir donde iba),
                          el registro de cada corrida y los pantallazos de
                          los lotes que fallaron. No se borra.
+  _robot\resumenes\      lo que el robot leyó en el «Resumen» de cada lote
+                         vacío, un archivo por lote
+  _robot\mapa_resumen\   la pantalla del lote de comparación y la del
+                         primer lote vacío (ver «LOS LOTES VACÍOS»)
 
 Los certificados traen las fechas y los valores en formato de Estados
 Unidos: «11/5/2026 7:45:53 AM» es el 5 de noviembre de 2026 (Mis
@@ -140,8 +160,43 @@ clases. No son un error del robot ni del PDF; así los entrega el portal.
   en su hoja y no suman en el valor radicado.
 
 Qué significa para NUEVA EPS un lote vacío o una factura «no radicada» no
-lo dice el certificado. Se mira en el portal (Resumen del lote, pestaña
-«Facturas») o se le pregunta a NUEVA EPS.
+lo dice el certificado. Lo que el portal muestra de cada lote vacío lo lee
+el robot (sigue). Lo demás se le pregunta a NUEVA EPS.
+
+=====================================================================
+LOS LOTES VACÍOS (opciones 5 y 6)
+=====================================================================
+Lo pidió Yesid el 03-12-2026. Con los 7.671 lotes de las tres cuentas,
+204 traen el certificado vacío, y dicen tener 2.342 facturas.
+
+El «Resumen» de cada lote tiene tres pestañas: Lote, Detalle y Facturas.
+El robot abre el «Resumen» de cada lote vacío y anota lo que muestran
+«Detalle» y «Facturas», con todas las páginas de cada tabla. Solo mira:
+oprime las pestañas y el «Siguiente» de las tablas, nada más. El
+consolidado lo pasa a las hojas FACTURAS DE LOTES SIN RADICAR y DETALLE DE
+LOTES SIN RADICAR, y dice de cada factura si quedó radicada en otro lote.
+
+Solo se puede abrir el «Resumen» de los lotes de la cuenta con la que se
+entró: se corre una vez con cada cuenta.
+
+Antes de los vacíos lee un LOTE DE COMPARACIÓN: el lote más nuevo de esa
+cuenta con un certificado normal. Compara las facturas de su pestaña
+«Facturas» con las de su certificado, y lo dice:
+  - «BIEN: la pestaña «Facturas» trae las mismas 18 facturas del
+    certificado»: el robot está leyendo bien. Siga con la opción 6.
+  - «OJO: no reconocí las facturas…»: el robot lee un solo lote vacío,
+    deja las pantallas en _robot\mapa_resumen y para. Mande esa carpeta:
+    con ella se ajusta el robot. Los archivos esqueleto_*.html llevan la
+    forma de la pantalla con el texto tapado; los .png son la pantalla tal
+    cual.
+
+Ojo: cuando se escribió el robot, las pestañas «Detalle» y «Facturas» no
+se habían visto por dentro. Por eso las lee como vengan, y por eso el lote
+de comparación. Hasta el primer piloto no se sabe si las reconoce.
+
+Si la pestaña trae menos facturas de las que dice Mis Radicaciones, el
+robot lo anota en la pantalla («Mis Radicaciones dice 12 facturas y la
+pestaña «Facturas» trae 10») y sigue.
 
 =====================================================================
 COMANDOS (PowerShell, sesión normal), parado en la carpeta del robot
@@ -150,6 +205,8 @@ COMANDOS (PowerShell, sesión normal), parado en la carpeta del robot
     py descargar_certificados_nueva_eps.py --todos
     py descargar_certificados_nueva_eps.py --lotes 657906,657921
     py descargar_certificados_nueva_eps.py --consolidar
+    py descargar_certificados_nueva_eps.py --vacios --max-lotes 1
+    py descargar_certificados_nueva_eps.py --vacios
     py consolidar_certificados_nueva_eps.py "D:\otra carpeta con certificados"
 
 Opciones que sirven a veces:
@@ -201,4 +258,5 @@ SI ALGO FALLA
   datos del proxy a Sistemas y use, antes del lanzador:
     set HTTPS_PROXY=http://<servidor>:<puerto>
 - Lo que hay que mandar si algo sale raro: la carpeta _robot (sobre todo
-  registro_*.log y diagnostico\).
+  registro_*.log y diagnostico\). Si es con los lotes vacíos, también
+  _robot\mapa_resumen\.
