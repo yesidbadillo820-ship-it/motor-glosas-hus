@@ -190,10 +190,15 @@ def _normal(valor: str) -> str:
 
 
 def test_la_hoja_existe_y_va_despues_de_las_otras():
+    """03-12-2026: la hoja va en el molde de los disfraces (<template
+    id="hojas-de-disfraz">), que el navegador no baja: temas-festivos.js pone solo
+    la de la temporada. El molde sigue después de las otras hojas, para ganarles."""
     assert HOJA.exists(), "falta static/tema-halloween.css"
     cabeza = HTML[: HTML.index("</head>")]
-    enlace = '<link rel="stylesheet" href="/static/tema-halloween.css">'
-    assert enlace in cabeza
+    enlace = '<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css">'
+    molde = cabeza[cabeza.index('<template id="hojas-de-disfraz">') : cabeza.index("</template>")]
+    assert enlace in molde
+    assert cabeza.count("/static/tema-halloween.css") == 1, "solo en el molde, no enlazada aparte"
     for otra in ("sinac-ds.css", "healthtech.css", "sinac-analizar-pro.css"):
         assert cabeza.index(f'href="/static/{otra}"') < cabeza.index(enlace), otra
 
@@ -571,7 +576,10 @@ def test_halloween_trae_disfraz_y_cada_disfraz_su_hoja():
     cabeza = HTML[: HTML.index("</head>")]
     for skin in salida["skins"]:
         assert (STATIC / f"tema-{skin}.css").exists(), skin
-        assert f'<link rel="stylesheet" href="/static/tema-{skin}.css">' in cabeza, skin
+        # 03-12-2026: en el molde de los disfraces (temas-festivos.js pone la de la temporada).
+        assert (
+            f'<link rel="stylesheet" data-skin="{skin}" href="/static/tema-{skin}.css">' in cabeza
+        ), skin
     assert '<option value="halloween">🎃 Halloween / Día de los Niños</option>' in HTML
 
 
@@ -1034,6 +1042,12 @@ const SKIN = process.argv[3] || 'halloween';
     };
   });
   const salida = {};
+  // 03-12-2026: la hoja del disfraz ya no viene enlazada en la página: la pone
+  // temas-festivos.js cuando va ese disfraz, y aquí el tema está apagado ('off').
+  // Se pone como la pone el motor al escoger un tema, y se espera a que llegue.
+  await page.evaluate((skin) => _asegurarHojaDelDisfraz(skin), SKIN);
+  await page.waitForFunction((skin) => Array.from(document.styleSheets)
+    .some((s) => (s.href || '').endsWith('/tema-' + skin + '.css')), SKIN, { timeout: 20000 });
   // Cuántas reglas leyó el navegador de la hoja: una regla con un selector
   // que no entiende se pierde entera, sin avisar.
   salida.reglas_leidas = await page.evaluate((skin) => {

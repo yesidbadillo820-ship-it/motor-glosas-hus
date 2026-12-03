@@ -179,6 +179,22 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 
 Lo de esta semana, con su fuente:
 
+**Hecho el 03-12, en el PR de la rama `opencode/paquete-del-03-12-tarde`** (P-302)
+- La página más liviana:
+  - solo se baja el disfraz de la temporada;
+  - las letras las sirve el motor, no Google Fonts.
+- La espera tiene fin: las consultas de lectura se cortan a los 30 s, con «Reintentar».
+  Mientras carga, sale el esqueleto de la bandeja.
+- La landing:
+  - se ve el foco del teclado;
+  - el botón «Diagnóstico» sigue en la cabecera del celular;
+  - la calculadora tiene tres veredictos, y el rótulo dice lo que calcula;
+  - el menú del celular se cierra con Escape y al tocar fuera;
+  - no se recarga sola;
+  - el contacto se escribe en un solo sitio.
+- El censo de botones sin sus tres puntos ciegos: 888 botones, ninguno roto.
+- Falta verlo en el PC después de fusionar.
+
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las

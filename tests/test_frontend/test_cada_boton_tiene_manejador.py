@@ -16,6 +16,16 @@ que la lectura no veía:
 Con eso, ninguno quedó sin manejador ni ROTO (ninguna función que la página no cargue).
 Esta prueba cuida que siga así: un botón nuevo sin manejador, o uno que llame a una
 función que su página no carga, la hace fallar.
+
+03-12-2026: la lectura tenía tres puntos ciegos, y contaba 787 botones. Ahora cuenta
+888, todos con manejador:
+- 89 botones con su dibujo adentro (un `<svg>`) no se leían: el `</button>` quedaba a
+  más de 120 letras. Casi todos son de la cabecera de `index.html`;
+- miraba una lista fija de seis páginas: `presentacion-ia.html` y
+  `terapia-fisica-paciente-encamado.html` no entraban, ni la que se agregue mañana;
+- no veía los botones que el código crea (`createElement('button')`, 9) ni lo que se
+  porta como botón (`role="button"`, 2).
+Abajo, una prueba de cada uno.
 """
 
 from __future__ import annotations
@@ -41,7 +51,9 @@ def test_ningun_boton_roto_ni_sin_manejador():
     assert not malos, (
         "Botones que no hacen nada o que llaman a lo que su página no carga: " + "; ".join(malos)
     )
-    assert len(botones) > 500, "la lectura no encontró los botones: revise radiografia_botones"
+    # 888 el 03-12-2026. Sin los 89 que llevan dibujo serían 799: si la lectura vuelve a
+    # saltárselos, esto lo dice.
+    assert len(botones) >= 800, "la lectura no encontró los botones: revise radiografia_botones"
     assert time.perf_counter() - inicio < 20
 
 
@@ -57,3 +69,58 @@ def test_un_boton_sin_manejador_se_ve(tmp_path):
     )
     como = {b.texto: b.como for b in rb.radiografia(tmp_path)}
     assert como == {"Muerto": "sin manejador", "Roto": "ROTO", "Cancelar": "por delegación"}
+
+
+def _pagina(tmp_path, nombre: str, html: str):
+    (tmp_path / "static").mkdir(exist_ok=True)
+    (tmp_path / "static" / nombre).write_text(html, encoding="utf-8")
+
+
+def test_un_boton_con_su_dibujo_se_lee(tmp_path):
+    """El `</button>` a más de 120 letras: antes no se leía, y no lo decía."""
+    dibujo = "<svg viewBox='0 0 24 24'>" + "<path d='M4 7h16M4 12h16'/>" * 12 + "</svg>"
+    _pagina(
+        tmp_path,
+        "index.html",
+        f"<button type='button' onclick='noExiste()'>{dibujo}Menú</button>",
+    )
+    (boton,) = rb.radiografia(tmp_path)
+    assert (boton.como, boton.texto) == ("ROTO", "Menú")
+
+
+def test_una_pagina_nueva_entra_sola(tmp_path):
+    _pagina(tmp_path, "pagina-nueva.html", "<button type='button'>Muerto</button>")
+    (tmp_path / "static" / "v2").mkdir()
+    (tmp_path / "static" / "v2" / "otra.html").write_text(
+        "<button type='button'>Otro</button>", encoding="utf-8"
+    )
+    como = {(b.pagina, b.texto): b.como for b in rb.radiografia(tmp_path)}
+    assert como == {
+        ("static/pagina-nueva.html", "Muerto"): "sin manejador",
+        ("static/v2/otra.html", "Otro"): "sin manejador",
+    }
+
+
+def test_los_botones_que_crea_el_codigo_y_los_de_rol_boton(tmp_path):
+    _pagina(
+        tmp_path,
+        "index.html",
+        "<div role='button' tabindex='0' onclick='noExiste()' title='Vencidas'>3</div>"
+        "<script>\n"
+        "var b = document.createElement('button');\n"
+        "b.textContent = 'Reintentar';\n"
+        "b.onclick = function () {};\n"
+        "var x = document.createElement('button');\n"
+        "x.setAttribute('aria-label', 'Cerrar');\n"
+        "var y = document.createElement('button');\n"
+        "y.textContent = 'Seguir';\n"
+        "y.addEventListener('click', function () {});\n"
+        "</script>",
+    )
+    como = {b.texto: b.como for b in rb.radiografia(tmp_path)}
+    assert como == {
+        "3": "ROTO",
+        "Reintentar": "por el código que lo crea",
+        "Cerrar": "sin manejador",
+        "Seguir": "por el código que lo crea",
+    }
