@@ -35,6 +35,10 @@ El Excel (CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx) lleva estas hojas:
                       más de un lote.
   LEEME               qué es, de dónde salió y cómo leerlo.
 
+Al terminar arma además el RESUMEN (resumen_certificados_nueva_eps.py): el mismo
+contenido en cinco hojas y con una tabla dinámica, al lado del consolidado. Lo pidió
+Yesid el 03-12-2026: «que sea mas entendible y sin tantas hojas».
+
 CÓMO LEE EL CERTIFICADO
 -----------------------
 El certificado lo genera el portal con Reporting Services. La página 1 trae el lote,
@@ -140,7 +144,7 @@ if str(_AQUI) not in sys.path:
 
 from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 
-VERSION = "03-12-2026-I"
+VERSION = "03-12-2026-J"
 # La versión del LECTOR de los PDF. Las lecturas guardadas van en una carpeta con este
 # nombre, y solo cambia cuando cambia la forma de leer un certificado. Si cambiara con
 # cada versión del programa, habría que releer todos los PDF (miles) sin necesidad.
@@ -2771,11 +2775,15 @@ def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
             celda.font = Font(bold=True)
 
 
-def _guardar_libro(libro, destino: Path) -> Path:
+def _guardar_libro(libro, destino: Path, retoque: Callable[[Path], object] | None = None) -> Path:
+    """Guarda el libro. Con `retoque`, lo que haya que hacerle al archivo ya escrito
+    antes de dejarlo con su nombre (el resumen le pone el valor a sus fórmulas)."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     # Con el número del proceso: dos ventanas que terminan a la vez no pisan el mismo.
     temporal = destino.with_name(f"{destino.stem}.{os.getpid()}.tmp.xlsx")
     libro.save(temporal)
+    if retoque is not None:
+        retoque(temporal)
     try:
         temporal.replace(destino)
         return destino
@@ -2883,7 +2891,27 @@ def main(argv: list[str] | None = None) -> int:
     for linea in resumen_en_texto(consolidado):
         print("   " + linea)
     print(f"\nListo. El Excel quedó en:\n   {ruta}")
+    armar_el_resumen(ruta)
     return 0
+
+
+def armar_el_resumen(ruta: Path) -> Path | None:
+    """El Excel resumido, al lado del consolidado: cinco hojas y una tabla dinámica
+    (resumen_certificados_nueva_eps.py). Lo pidió Yesid el 03-12-2026. Si no se puede
+    armar, se avisa: el consolidado ya quedó guardado y no se toca."""
+    print("\n   … armando el resumen (menos de un minuto)", flush=True)
+    try:
+        import resumen_certificados_nueva_eps as resumen  # noqa: PLC0415
+
+        destino, datos = resumen.armar_resumen(ruta)
+    except Exception as e:
+        print(f"AVISO: no se pudo armar el resumen ({e}). El consolidado sí quedó.")
+        return None
+    if datos.avisos:
+        for aviso in datos.avisos:
+            print("   OJO: " + aviso)
+    print(f"El resumen, de cinco hojas y con tabla dinámica, quedó en:\n   {destino}")
+    return destino
 
 
 if __name__ == "__main__":
