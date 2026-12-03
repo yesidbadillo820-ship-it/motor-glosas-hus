@@ -233,6 +233,29 @@ def dias_vivos(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     return dias
 
 
+def dias_para_mostrar(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
+    """Los días que se le dicen a una persona de UNA glosa, o que escogen un aviso.
+
+    - La glosa sigue en juego (`motor_vencimientos.esta_en_juego`): el plazo vivo
+      (`dias_vivos`), el mismo número de la Bandeja y de Vencimientos.
+    - Ya no compite contra el reloj (levantada, aceptada, radicada en la entidad…): el
+      número guardado, como antes. A una glosa cerrada no se le pone a correr un plazo.
+
+    03-12-2026. La misma factura de POSITIVA (HUS0000573099) decía «2 DÍAS» en la
+    Bandeja y «Vence en 10 días» en el asistente de «Analizar». El asistente leía la
+    columna guardada, y lo que guarda «Analizar» en ella no es el plazo del hospital:
+    es lo que le quedaba a la ENTIDAD de sus 20 días cuando glosó
+    (`glosa_service`: `max(0, 20 - dias)`). La importación guarda otra cosa (los días
+    hasta el VENCE del libro, el día en que se importó). Ninguna de las dos se vuelve a
+    contar. Lo que una persona lee, y lo que decide a quién se le avisa, sale de aquí.
+    """
+    from app.services.motor_vencimientos import esta_en_juego
+
+    if not esta_en_juego(glosa):
+        return getattr(glosa, "dias_restantes", None)
+    return dias_vivos(glosa, hoy)
+
+
 def es_critica(dias: Optional[int], umbral: Optional[int] = None) -> bool:
     """¿Va en rojo? A `umbral` días hábiles o menos del vencimiento."""
     if dias is None:

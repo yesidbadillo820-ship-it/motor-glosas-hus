@@ -31,6 +31,9 @@ POST /entrada-unica/procesos/{id}/paquete/gi              — el GI: Excel de en
 GET  /entrada-unica/procesos/{id}/paquete/gi/archivo      — el Excel, el control (?ruta=…)
 La copia del paquete en el PC (CO-02):
 POST /entrada-unica/procesos/{id}/paquete/al-pc           — «Guardar en el PC» (robot del PC)
+La respuesta del paquete en la bandeja (P-300):
+GET  /entrada-unica/procesos/{id}/paquete/bandeja         — qué se anotaría (no cambia nada)
+POST /entrada-unica/procesos/{id}/paquete/bandeja         — anotarlo, y radicar con el GI
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -563,6 +566,45 @@ def guardar_el_paquete_en_el_pc(
     return ver_proceso(proceso_id, db, usuario)
 
 
+@router.get("/procesos/{proceso_id}/paquete/bandeja")
+def lo_que_se_anotaria_en_la_bandeja(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """P-300: cuántos conceptos de la bandeja recibirían la respuesta del paquete, cuántos
+    no se tocan y cuántas glosas quedarían radicadas con el GI. No cambia nada."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        return paquete_coosalud.anotar_en_la_bandeja(db, p, usuario, aplicar=False)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+
+
+@router.post("/procesos/{proceso_id}/paquete/bandeja", status_code=201)
+def anotar_en_la_bandeja(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """P-300: cada concepto del MASIVO que está en la bandeja recibe el código y el texto
+    que fueron a VCO, sin tocar lo ya escrito ni la calidad a tiempo; con el GI y el
+    pantallazo de cierre, la glosa queda radicada ante la entidad. Corre por detrás: la
+    página dice cómo va."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    if paquete_coosalud._armando(p.id):
+        raise HTTPException(409, "El motor está trabajando en este paquete: espere a que termine.")
+    try:
+        paquete_coosalud.pedir_anotar_en_la_bandeja(db, p, usuario)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return ver_proceso(proceso_id, db, usuario)
+
+
 @router.get("/procesos/{proceso_id}/paquete/gi/archivo")
 def bajar_un_archivo_del_gi(
     proceso_id: int,
@@ -619,6 +661,8 @@ def ver_proceso(
         d["resultado"]["gi"] = paquete_coosalud.vista_del_gi(db, p, d["resultado"])
         # La copia en Documentos del PC (CO-02).
         d["resultado"]["al_pc"] = paquete_coosalud.vista_al_pc(db, p, d["resultado"])
+        # La respuesta del paquete en la bandeja del motor (P-300).
+        d["resultado"]["anotar_bandeja"] = paquete_coosalud.vista_de_la_bandeja(p, d["resultado"])
     return d
 
 

@@ -49,7 +49,7 @@ pantalla; aquí va el resumen.
 | **Importar recepción** | Casilla «No enviar correos de esta importación». Desde el 19-11-2026, las glosas en $0 no van a la IA. | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
-| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» toma la fecha de recepción del libro cuando el lote no la trae, y por encima del tope de costo pide confirmarlo. Al subir un libro de recepción, las glosas sin fecha la reciben solas. | 4.1, 4.21 |
+| **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» toma la fecha de recepción del libro cuando el lote no la trae, y por encima del tope de costo pide confirmarlo. Al subir un libro de recepción, las glosas sin fecha la reciben solas. Desde el 03-12-2026 recibe también el ZIP de VCO de COOSALUD y arma el paquete completo. | 2.2, 4.1, 4.21 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
 | **Vencimientos** | Desde el 19-11-2026, las glosas sin fecha de recepción reciben la de su libro, sin inventar ninguna: al analizarlas, al subir un libro o con una herramienta del PC. | 4.8 |
 | **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
@@ -233,6 +233,29 @@ El detalle está en el capítulo 4.1.
 
 > Mientras se termina de probar «Subir Excel» en el PC, coordinación puede seguir
 > cargando la recepción como siempre, con **Importar recepción** (capítulo 3.10).
+
+#### El paquete de COOSALUD: el ZIP de VCO (desde el 03-12-2026)
+
+En la misma casilla se sube el ZIP que se baja del portal VCO de COOSALUD, con la hoja de
+Cartera del día y la fecha del cargue. El motor arma el paquete y lo muestra por pasos
+(CO-32):
+
+1. **El paquete.** La planilla de VCO revisada contra el portal (VERDE o ROJO), los
+   plazos, las listas, el piloto, los SOPORTES y la CALIDAD. Si falta la hoja de Cartera,
+   lo dice, y **«Volver a armar»** lo arma con ella sin subir otra vez el ZIP.
+2. **Contestar en VCO.** **«Mandar el piloto a VCO»** y, revisado el piloto en el portal,
+   **«Mandar el resto»**.
+3. **OBJECIONES para DGH.** **«Buscar la base en el PC»** o **«Subir la base»**. El lote
+   en ROJO no se deja bajar.
+4. **MASIVO para el Ing.** Con el export de SEGUIMIENTO de DGH, y el correo para copiar.
+5. **El GI y su carpeta.** Se escribe el GI, y el robot del PC arma SOPORTES y el PDF.
+6. **La bandeja del motor.** **«Anotar en la bandeja»** le pone a cada concepto el código
+   y el texto que fueron a VCO. Con el GI y el pantallazo de cierre de VCO, la glosa queda
+   radicada ante la entidad y sale del reloj de Vencimientos (P-300).
+7. **«Guardar en el PC».** Todo junto en Documentos, en «COOSALUD <fecha del cargue>».
+
+Lo suelto (facturas por régimen, en qué GI quedó una factura y el índice de soportes) está
+en el Centro de robots. El detalle, en `docs/CONTEXTO_COOSALUD.md` (sección 3.0).
 
 ### 2.3 Trabajar una glosa de la bandeja
 
