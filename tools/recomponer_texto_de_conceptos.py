@@ -28,6 +28,10 @@ USO  (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrado
 
     :: Unas en particular, cortadas o no:  --glosa 7063 --glosa 7071
     :: Todas las del texto de la importación que cambiarían, cortadas o no:  --todas
+
+La última línea dice cuántas se rehacen y cuántas siguen cortadas después, con las que ya
+estaban iguales, y cuántas de esas son de cada entidad (03-12-2026: es el dato para decidir
+si se sube el tope de 30.000 letras, P-307).
 """
 
 from __future__ import annotations
@@ -107,6 +111,20 @@ def como_quedaria(db, glosa) -> dict:
     return fila
 
 
+def por_entidad(filas: list[dict], cuantas: int = 8) -> str:
+    """«COOSALUD 270 · FAMISANAR EPS 31 · … · otras 12»: cuántas son de cada entidad, con el
+    nombre como sale en la lista (22 letras), las que más tienen primero."""
+    from collections import Counter
+
+    cuenta = Counter((f.get("eps") or "SIN ENTIDAD")[:22].strip() for f in filas)
+    primeras = cuenta.most_common(cuantas)
+    partes = [f"{eps} {n}" for eps, n in primeras]
+    resto = sum(cuenta.values()) - sum(n for _, n in primeras)
+    if resto:
+        partes.append(f"otras {resto}")
+    return " · ".join(partes)
+
+
 def _linea(f: dict) -> str:
     if "bloques" not in f:
         return f"  GL-{f['glosa_id']}  {f['factura']:<16} {f['que']}"
@@ -152,8 +170,15 @@ def main(argv: list[str] | None = None) -> int:
         cambian = [f for f in filas if f["que"] == "SE REHACE"]
         for f in filas:
             print(_linea(f), flush=True)
-        siguen = sum(1 for f in cambian if f["despues_cortado"])
-        print(f"  Se rehacen {len(cambian)} de {len(filas)}. Siguen cortadas después: {siguen}.")
+        # 03-12-2026: se cuentan todas las que quedan cortadas, también las que ya estaban
+        # iguales. Antes se contaban solo las que se rehacían, y después de un --aplicar la
+        # lectura decía «Siguen cortadas después: 0» con cientos todavía cortadas (P-307).
+        siguen = [f for f in filas if f.get("despues_cortado")]
+        print(
+            f"  Se rehacen {len(cambian)} de {len(filas)}. Siguen cortadas después: {len(siguen)}."
+        )
+        if siguen:
+            print(f"  Las que siguen cortadas, por entidad: {por_entidad(siguen)}.")
         if not args.aplicar:
             print("  Solo se leyó; no se cambió nada. Para guardarlo: --aplicar.")
             return 0

@@ -231,10 +231,12 @@ YA ESTÁ IGUAL».
   llegado.
 - **GL-1855, decide Yesid:** si se queda con el escrito nuevo, que cubre los 33 conceptos, o
   sigue por concepto contestando los 16 que faltan.
-- **P-307, decide Yesid:** si se sube el tope de 30.000 letras. Para tener el dato:
-  `recomponer_texto_de_conceptos.py` sin opciones, que solo lee, dice en la última línea
-  cuántas glosas siguen cortadas («Se rehacen 0 de N»). Si se sube, esas habría que volver
-  a analizarlas.
+- **P-307, decide Yesid:** si se sube el tope de 30.000 letras.
+  - El dato lo da `recomponer_texto_de_conceptos.py` sin opciones, que solo lee: dice
+    «Siguen cortadas después: N» y cuántas son de cada entidad.
+  - Arreglado el 03-12 por la tarde: antes contaba solo las que se rehacían, y después de un
+    `--aplicar` decía 0.
+  - Si se sube el tope, las que sigan cortadas habría que volver a analizarlas.
 - **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO (P-300).
 
 #### LO QUE SIGUE
@@ -279,3 +281,7 @@ YA ESTÁ IGUAL».
   concepto (`POR_CONCEPTO`, con `respuesta_del_concepto.manda_lo_de_los_conceptos`); los
   conceptos de la lista se leen en una sola consulta (`conceptos_de`). Dos pruebas nuevas
   en `tests/test_tools/test_reanalizar_glosas.py`, que fallaban sin el arreglo.
+- 03-12-2026, noche: `tools/recomponer_texto_de_conceptos.py` cuenta todas las que siguen
+  cortadas, también las que ya estaban iguales, y dice cuántas de cada entidad
+  (`por_entidad`). Dos pruebas nuevas en `tests/test_tools/test_recomponer_texto_de_conceptos.py`,
+  que fallaban sin el arreglo.
