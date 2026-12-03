@@ -1526,6 +1526,11 @@ CLAVES_QUE_SE_CONSERVAN = (
     "trabajo_base_dgh",
     "gi",
     "trabajo_gi",
+    # La copia en el PC (CO-02) y lo anotado en la bandeja (P-300) ya pasaron: se
+    # siguen viendo después de volver a armar.
+    "al_pc",
+    "trabajo_al_pc",
+    "bandeja_vco",
 )
 
 _cerrojo_resumen = threading.Lock()
@@ -2298,9 +2303,13 @@ def _fallo(db: Any, proceso_id: int, trabajo: _Trabajo, mensaje: str, detalle: s
     if proceso is None:
         return
     carpeta = carpeta_del_proceso(proceso.codigo)
-    shutil.rmtree(carpeta / trabajo.carpeta, ignore_errors=True)
-    for viejo in carpeta.glob(f"{trabajo.prefijo_zip}*.zip"):
-        viejo.unlink(missing_ok=True)
+    # Un trabajo sin carpeta ni ZIP propios (lo de la bandeja, P-300) no borra nada: con la
+    # carpeta vacía se iría la del paquete entero, y con el prefijo vacío todos sus ZIP.
+    if trabajo.carpeta:
+        shutil.rmtree(carpeta / trabajo.carpeta, ignore_errors=True)
+    if trabajo.prefijo_zip:
+        for viejo in carpeta.glob(f"{trabajo.prefijo_zip}*.zip"):
+            viejo.unlink(missing_ok=True)
 
     def fallo(x: dict[str, Any]) -> None:
         antes = x.get(trabajo.clave) or {}
@@ -3574,3 +3583,438 @@ def vista_al_pc(db: Any, proceso: Any, r: Optional[dict[str, Any]] = None) -> di
                 "dijo": dijo[:400],
             }
     return v
+
+
+# ── La respuesta del paquete en la bandeja del motor (P-300) ────────────────
+#
+# P-300, respondida con CO-32 («que todo esto no sea aparte»): las glosas de COOSALUD de
+# la bandeja, traídas de DGH, se contestan en VCO con la planilla del paquete. «Anotar en
+# la bandeja» le pone a cada concepto del MASIVO que está en la bandeja el mismo código y
+# el mismo texto que lleva el MASIVO, que son los de la planilla de VCO (CO-25). Va por el
+# camino de siempre de la bandeja: la glosa que contesta el concepto (PN-82,
+# `respuesta_del_concepto`), y la glosa del libro queda RESPONDIDA cuando todos sus
+# conceptos tienen respuesta. Si además el paquete ya tiene su GI y la factura su
+# pantallazo de cierre de VCO (CO-31), la glosa queda radicada ante la entidad con ese GI
+# y esa fecha (`radicacion_eps.dejar_radicada`), y sale del reloj de Vencimientos.
+#
+# Lo que nunca hace:
+#   - tocar un concepto que ya tiene escrito: lo escribió alguien;
+#   - escribir la calidad a tiempo sin texto: es de las médicas (CO-29, P-10);
+#   - tocar una glosa decidida, con nota crédito o ya radicada;
+#   - inventar la fecha de radicación: sin pantallazo de cierre no se deja radicada.
+
+#: La marca del escrito que viene del paquete: el piloto y la bandeja lo ven como texto
+#: fijo del motor (sin la IA), como la cobertura G-60 (`respuesta_del_concepto.es_texto_fijo`).
+MODELO_VCO = "texto_fijo/vco-paquete"
+#: Quién calificó ese escrito: salió así a VCO, con la planilla verificada (CO-24).
+ORIGEN_VCO = "VCO_PAQUETE"
+
+
+def _respuestas_del_masivo(proceso: Any) -> dict[str, tuple[str, str]]:
+    """Oid de DGH → (código, texto) de cada concepto de los MASIVO en VERDE del paquete."""
+    rtd = _importar("respuesta_tramites_dgh")
+    from app.services import masivo_del_ing as mdi
+
+    nuevas = [c.strip() for c in rtd.COLS_NUEVAS]
+    salida: dict[str, tuple[str, str]] = {}
+    # Sin `archivo_del_masivo`: ese se niega mientras el paquete está ocupado, y lo está
+    # justo por este trabajo. Solo los VERDE de la lista, y sin salirse de su carpeta.
+    raiz = (carpeta_del_proceso(proceso.codigo) / CARPETA_MASIVO).resolve()
+    for a in (resumen_de(proceso).get("masivo") or {}).get("archivos") or []:
+        if not a.get("verde"):
+            continue
+        ruta = (raiz / str(a.get("ruta") or "")).resolve()
+        if raiz not in ruta.parents or not ruta.is_file():
+            raise NoSePuedeObjetar(f"El motor ya no tiene el {a.get('nombre') or 'MASIVO'}.")
+        wb = load_workbook(ruta, read_only=True, data_only=True)
+        try:
+            ws = wb[mdi.HOJA] if mdi.HOJA in wb.sheetnames else wb.active
+            filas = ws.iter_rows(values_only=True)
+            enc = [str(h or "").strip() for h in next(filas, ())]
+            base = len(enc) - len(nuevas)
+            if base < 0 or enc[base:] != nuevas or mdi.COL_OID not in enc:
+                raise NoSePuedeObjetar(f"«{ruta.name}» no tiene las columnas del MASIVO.")
+            i_oid = enc.index(mdi.COL_OID)
+            i_cod = base + nuevas.index("CODIGO RESPUESTA")
+            i_obs = base + nuevas.index("OBSERVACION")
+            for f in filas:
+                f = list(f or ()) + [None] * len(enc)
+                oid = str(f[i_oid] or "").strip()
+                if oid:
+                    salida[oid] = (
+                        str(f[i_cod] or "").strip().upper(),
+                        str(f[i_obs] or "").strip(),
+                    )
+        finally:
+            wb.close()
+    return salida
+
+
+def _fechas_de_cierre(proceso: Any) -> dict[str, date]:
+    """La fecha del pantallazo de cierre de VCO de cada factura (CO-31): la que puso el
+    robot del GI en FECHA NOTIFICACION ENTIDAD. Sin pantallazo, la factura no está."""
+    coo = _importar("consolidar_coosalud")
+    g = resumen_de(proceso).get("gi") or {}
+    res = g.get("resultado") or {}
+    if not res.get("excel_gi"):
+        return {}
+    ruta = carpeta_del_proceso(proceso.codigo) / CARPETA_GI / str(res["excel_gi"])
+    if not ruta.is_file():
+        return {}
+    salida: dict[str, date] = {}
+    wb = load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        ws = wb["INICIAL"] if "INICIAL" in wb.sheetnames else wb.active
+        filas = ws.iter_rows(values_only=True)
+        enc = [str(h or "").strip().upper() for h in next(filas, ())]
+        if "NUMERO DE FACTURA" not in enc or "FECHA NOTIFICACION ENTIDAD" not in enc:
+            return {}
+        i_f, i_d = enc.index("NUMERO DE FACTURA"), enc.index("FECHA NOTIFICACION ENTIDAD")
+        for f in filas:
+            f = list(f or ()) + [None] * len(enc)
+            cuando = _a_date(f[i_d])
+            if f[i_f] and cuando:
+                salida[coo.norm_factura(f[i_f])] = cuando
+    finally:
+        wb.close()
+    return salida
+
+
+def _a_html(texto: str) -> str:
+    import html
+
+    return "".join(f"<p>{html.escape(p.strip())}</p>" for p in texto.splitlines() if p.strip())
+
+
+def _cerrada(libro: Any) -> bool:
+    from app.services.avance_del_libro import _YA_DECIDIDAS
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+    from app.services.respuesta_del_concepto import OCULTA
+
+    estado = (libro.estado or "").strip().upper()
+    return (
+        estado in _YA_DECIDIDAS
+        or estado == OCULTA
+        or bool((libro.decision_eps or "").strip())
+        or bool((libro.numero_nota_credito or "").strip())
+        or esta_radicada_ante_la_entidad(libro)
+    )
+
+
+def anotar_en_la_bandeja(
+    db: Any,
+    proceso: Any,
+    usuario: Any,
+    *,
+    aplicar: bool = False,
+    avisar: Callable[[str], None] = lambda _t: None,
+) -> dict[str, Any]:
+    """P-300: cuenta (y con `aplicar`, escribe) en la bandeja la respuesta del paquete,
+    concepto por concepto; y deja radicadas, con el GI y la fecha del pantallazo de
+    cierre, las glosas que quedan con todos sus conceptos contestados. Lanza
+    `NoSePuedeObjetar` con lo que la pantalla debe decir."""
+    from types import SimpleNamespace
+
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+    from app.repositories.glosa_repository import GlosaRepository
+    from app.services import masivo_del_ing as mdi
+    from app.services import procesos_entrada as pe
+    from app.services import respuesta_del_concepto as rdc
+    from app.services import veredicto_guardado
+    from app.services.radicacion_eps import dejar_radicada, esta_radicada_ante_la_entidad
+
+    coo = _importar("consolidar_coosalud")
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    r = resumen_de(proceso)
+    m = r.get("masivo") or {}
+    if m.get("estado") != LISTO or not m.get("verde"):
+        raise NoSePuedeObjetar(
+            "Primero el MASIVO en VERDE: la respuesta de cada concepto sale de él (CO-25)."
+        )
+    respuestas = _respuestas_del_masivo(proceso)
+    g = r.get("gi") or {}
+    gi = str(g.get("gi") or "") if g.get("resultado") else ""
+    cierres = _fechas_de_cierre(proceso) if gi else {}
+
+    # Los conceptos de la bandeja, por su Oid de DGH (como el conteo del MASIVO).
+    forma_de = {f: o for o in sorted(respuestas) for f in mdi._formas(o)}
+    concepto_de: dict[str, Any] = {}
+    for trozo in mdi._trozos(sorted(forma_de)):
+        for c in db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.oid_dgh.in_(trozo)):
+            oid = forma_de.get(str(c.oid_dgh or "").strip())
+            if oid:
+                concepto_de.setdefault(oid, c)
+    libros: dict[int, Any] = {}
+    ids = sorted({c.glosa_id for c in concepto_de.values()})
+    for trozo in mdi._trozos(ids):
+        for libro in db.query(GlosaRecord).filter(GlosaRecord.id.in_(trozo)):
+            libros[libro.id] = libro
+
+    cuenta: Counter = Counter(conceptos=len(respuestas), en_la_bandeja=len(concepto_de))
+    por_escribir: list[tuple[str, Any, Any]] = []
+    for oid in sorted(concepto_de):
+        c = concepto_de[oid]
+        libro = libros.get(c.glosa_id)
+        codigo, texto = respuestas[oid]
+        if libro is None or _cerrada(libro):
+            cuenta["cerradas"] += 1
+        elif rdc._es_escrito(c.dictamen_html):
+            cuenta["ya_escritos"] += 1
+        elif not codigo or not texto:
+            cuenta["para_las_medicas"] += 1
+        else:
+            por_escribir.append((oid, c, libro))
+    cuenta["a_escribir"] = len(por_escribir)
+
+    def _completa(libro: Any) -> bool:
+        conceptos = rdc._conceptos_de(db, libro.id)
+        return bool(conceptos) and all(rdc._es_escrito(x.dictamen_html) for x in conceptos)
+
+    # Las que quedarían con todos sus conceptos contestados, y cuáles se radican.
+    escritos_de = Counter(libro.id for _o, _c, libro in por_escribir)
+    tocadas = {libro.id: libro for _o, _c, libro in por_escribir}
+    for libro in libros.values():
+        if libro.id not in tocadas and not _cerrada(libro) and _completa(libro):
+            tocadas[libro.id] = libro  # ya completa de antes: puede faltarle solo el GI
+    completas: list[Any] = []
+    for libro in tocadas.values():
+        conceptos = rdc._conceptos_de(db, libro.id)
+        faltan = sum(1 for x in conceptos if not rdc._es_escrito(x.dictamen_html))
+        if conceptos and faltan <= escritos_de.get(libro.id, 0):
+            completas.append(libro)
+    sin_cierre = sorted(
+        {
+            coo.factura_dgh(coo.norm_factura(libro.factura or ""))
+            for libro in completas
+            if gi and coo.norm_factura(libro.factura or "") not in cierres
+        }
+    )
+    cuenta["completas"] = len(completas)
+    cuenta["a_radicar"] = (
+        sum(1 for libro in completas if coo.norm_factura(libro.factura or "") in cierres)
+        if gi
+        else 0
+    )
+    plan = {
+        **dict(cuenta),
+        "gi": gi,
+        "sin_cierre": sin_cierre[:60],
+        "sin_cierre_total": len(sin_cierre),
+    }
+    if not aplicar:
+        return plan
+    quien = usuario.email
+    nombre = getattr(usuario, "nombre", "") or ""
+    rol = getattr(usuario, "rol", "") or ""
+    repo = GlosaRepository(db)
+    escritos = 0
+    for oid, c, libro in por_escribir:
+        if escritos % 25 == 0:
+            avisar(
+                f"Escribiendo la respuesta de VCO: {_miles(escritos)} de "
+                f"{_miles(len(por_escribir))} conceptos…"
+            )
+        codigo, texto = respuestas[oid]
+        copia = repo.crear(
+            eps=libro.eps or "COOSALUD EPS",
+            paciente=libro.paciente or "",
+            codigo_glosa=c.codigo_glosa or libro.codigo_glosa or "",
+            valor_objetado=float(c.valor_objetado or 0),
+            valor_aceptado=0.0,
+            etapa=libro.etapa or "INICIAL",
+            estado=rdc.OCULTA,
+            dictamen=_a_html(texto),
+            dias_restantes=int(libro.dias_restantes or 0),
+            modelo_ia=MODELO_VCO,
+            factura=libro.factura or c.factura,
+            texto_glosa_original=c.observacion_eps,
+            codigo_respuesta=codigo,
+            cups_servicio=c.cups_codigo,
+            servicio_descripcion=c.cups_descripcion,
+            concepto_glosa=c.codigo_glosa,
+            fecha_recepcion=libro.fecha_recepcion,
+            fecha_radicacion_factura=libro.fecha_radicacion_factura,
+            prioridad=libro.prioridad or "BAJA",
+            responde_concepto_id=c.id,
+        )
+        # Salió así a VCO con la planilla verificada (CO-24): LISTO, con su huella.
+        veredicto_guardado.guardar(
+            copia,
+            SimpleNamespace(
+                bloqueado_para_radicar=False,
+                motivos_bloqueo=[],
+                faltan_datos=[],
+                soportes_citados=None,
+                verificacion_citas=None,
+            ),
+            copia.dictamen,
+        )
+        copia.veredicto_origen = ORIGEN_VCO
+        db.commit()
+        rdc.entregar(db, copia, c, quien=quien, rol=rol, nombre=nombre)
+        escritos += 1
+    radicadas: list[str] = []
+    no_radicadas: list[str] = []
+    if gi:
+        avisar(f"Dejando radicadas con el {gi} las glosas con su pantallazo de cierre…")
+        for libro in completas:
+            db.refresh(libro)
+            fac = coo.norm_factura(libro.factura or "")
+            if fac not in cierres or esta_radicada_ante_la_entidad(libro):
+                continue
+            if not _completa(libro):
+                no_radicadas.append(coo.factura_dgh(fac))
+                continue
+            dejar_radicada(
+                db,
+                libro,
+                usuario,
+                gi,
+                f"Contestada en VCO con el paquete {proceso.codigo} (CO-32); pantallazo de "
+                f"cierre del {cierres[fac]:%d-%m-%Y} (CO-31).",
+                fecha=cierres[fac],
+            )
+            radicadas.append(coo.factura_dgh(fac))
+    return {
+        **plan,
+        "escritos": escritos,
+        "radicadas": len(radicadas),
+        "no_radicadas": no_radicadas[:60],
+        "hecho_por": quien,
+        "hecho_en": ahora_utc().isoformat(),
+    }
+
+
+def pedir_anotar_en_la_bandeja(db: Any, proceso: Any, usuario: Any) -> dict[str, Any]:
+    """Pide anotar en la bandeja la respuesta del paquete (P-300). Corre por detrás, con su
+    avance; si se corta, se vuelve a pedir y lo ya anotado no se repite (mandamiento 6).
+    Devuelve lo que se va a hacer. Lanza `NoSePuedeObjetar` con lo que la pantalla debe
+    decir."""
+    from app.services import procesos_entrada as pe
+
+    plan = anotar_en_la_bandeja(db, proceso, usuario, aplicar=False)
+    if not plan.get("a_escribir") and not plan.get("a_radicar"):
+        raise NoSePuedeObjetar(
+            "No hay nada que anotar: los conceptos del MASIVO ya tienen su respuesta en la "
+            "bandeja, o no están en ella."
+        )
+    if not _reservar(proceso.id):
+        raise NoSePuedeObjetar("El motor está trabajando en este paquete: espere a que termine.")
+    try:
+        rol = getattr(usuario, "rol", "") or ""
+
+        def marcar(x: dict[str, Any]) -> None:
+            x["bandeja_vco"] = {
+                "estado": ARMANDO,
+                "paso": "En cola…",
+                "error": None,
+                "pedido_por": usuario.email,
+                "pedido_rol": rol,
+                "pedido_nombre": getattr(usuario, "nombre", "") or "",
+            }
+
+        _cambiar_resumen(db, proceso, marcar)
+        pe._evento(
+            db,
+            proceso,
+            "PASO",
+            f"{pe._quien(usuario)} pidió anotar en la bandeja la respuesta del paquete (P-300): "
+            f"{_miles(plan['a_escribir'])} concepto(s)"
+            + (
+                f" y {_miles(plan['a_radicar'])} glosa(s) para radicar con el {plan['gi']}"
+                if plan.get("gi")
+                else ""
+            )
+            + ".",
+            email=usuario.email,
+            rol=rol,
+        )
+        db.commit()
+    except BaseException:
+        _soltar(proceso.id)
+        raise
+    lanzar_bandeja(proceso.id)
+    return plan
+
+
+def _anotar_del_proceso(
+    db: Any, proceso: Any, r: dict[str, Any], avisar: Callable[[str], None]
+) -> dict[str, Any]:
+    from types import SimpleNamespace
+
+    b = r.get("bandeja_vco") or {}
+    usuario = SimpleNamespace(
+        email=b.get("pedido_por") or "motor",
+        rol=b.get("pedido_rol") or "",
+        nombre=b.get("pedido_nombre") or "",
+    )
+    return anotar_en_la_bandeja(db, proceso, usuario, aplicar=True, avisar=avisar)
+
+
+def _eventos_de_la_bandeja(db: Any, proceso: Any, o: dict[str, Any]) -> None:
+    from app.services import procesos_entrada as pe
+
+    gi = o.get("gi") or ""
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"Se anotó en la bandeja la respuesta del paquete (P-300): {_miles(o.get('escritos', 0))} "
+        "concepto(s) con el código y el texto de VCO"
+        + (f"; {_miles(o.get('radicadas', 0))} glosa(s) radicada(s) con el {gi}" if gi else "")
+        + (
+            f"; {_miles(o['ya_escritos'])} ya tenían escrito y no se tocaron"
+            if o.get("ya_escritos")
+            else ""
+        )
+        + (
+            f"; {_miles(o['para_las_medicas'])} de calidad a tiempo quedan para las médicas"
+            if o.get("para_las_medicas")
+            else ""
+        )
+        + ".",
+        email=o.get("hecho_por") or "",
+    )
+
+
+_BANDEJA = _Trabajo(
+    clave="bandeja_vco",
+    no_salio="No se anotó la bandeja",
+    que="lo de la bandeja",
+    carpeta="",  # no deja archivos: si falla, no se borra nada (`_fallo`)
+    prefijo_zip="",
+    armar=_anotar_del_proceso,
+    al_terminar=_eventos_de_la_bandeja,
+)
+
+
+def correr_bandeja(proceso_id: int) -> None:
+    """Anota en la bandeja la respuesta del paquete. Corre en un hilo, con su sesión."""
+    _por_detras(proceso_id, _BANDEJA)
+
+
+def lanzar_bandeja(proceso_id: int) -> None:
+    """Lo anota en un hilo aparte (la ruta contesta enseguida)."""
+    _lanzar(proceso_id, _BANDEJA)
+
+
+def vista_de_la_bandeja(proceso: Any, r: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    r = r if r is not None else resumen_de(proceso)
+    m = r.get("masivo") or {}
+    g = r.get("gi") or {}
+    hecho = dict(r.get("bandeja_vco") or {}) or None
+    if hecho and hecho.get("estado") == ARMANDO and not _armando(proceso.id):
+        hecho.update(
+            estado=FALLO,
+            paso=None,
+            error="Se cortó mientras se anotaba (el motor se reinició).",
+        )
+    return {
+        "puede": m.get("estado") == LISTO and bool(m.get("verde")),
+        "bandeja": m.get("bandeja") or {},
+        "gi": str(g.get("gi") or "") if g.get("resultado") else "",
+        # El GI ya está pedido, pero el robot todavía no devolvió la carpeta.
+        "gi_pedido": "" if g.get("resultado") else str(g.get("gi") or ""),
+        "hecho": hecho,
+    }
