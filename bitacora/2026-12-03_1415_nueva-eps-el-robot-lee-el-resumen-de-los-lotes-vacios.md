@@ -68,16 +68,36 @@ el bot apara los lotes vacios» (queda como NE-10 en el registro de decisiones).
 - Sin comprobar todavía: si los otros 203 lotes vacíos también vienen sin facturas en el
   portal. Con uno solo no se puede decir.
 
+**Lo que traen esas pestañas, visto en los dos lotes del piloto (2:40 p. m.).**
+- **La pestaña «Facturas» se titula «Facturas radicadas».** Lista solo lo que sí se
+  radicó, con estas columnas: N. radicación, N. factura, Total factura, Glosas y Detalle.
+  En el lote vacío dice «No hay datos disponibles en la tabla».
+- **La pestaña «Detalle» es un resumen por IPS:** Nit, razón social, cantidad de facturas,
+  soportes indexados, facturas glosadas y valor total. En el lote vacío no trae renglones.
+- **Por ese camino no se va a saber qué facturas traían los 204 lotes.** El certificado
+  vacío y esa pestaña vacía son la misma información vista dos veces. Leer esa pestaña lo
+  propuso Claude sin haberla visto por dentro.
+- **Un defecto del robot:** los campos de la pestaña «Lote» (Valor Total RIPS, Valor Total
+  Radicado…) salieron en blanco en los dos lotes. El robot no los reconoce en la página de
+  verdad. En el Excel, la columna del «Valor Total Radicado» del «Resumen» queda vacía.
+- **Lo que falta por mirar:** el menú «Acciones» del «Resumen» tiene «Descargar registro
+  de información transaccional» y «Descargar liquidaciones», que nunca se han abierto.
+
 #### PENDIENTE
 
-- **El piloto ya dijo BIEN.** Falta correr todos los lotes vacíos (opción 6, o `--vacios`)
-  con cada una de las tres cuentas: son 204 en total, a unos 10 segundos cada uno.
-- **Mirar qué trajo cada pestaña** en el lote de comparación y en el 23866 (los archivos
-  de `_robot\resumenes`): qué columnas tiene la tabla de «Facturas» y qué dice la tabla
-  vacía.
-- **Si los 204 vienen sin facturas en el portal**, esas pestañas no sirven para saber qué
-  traían. Quedaría por mirar lo que baja «Acciones → Descargar registro de información
-  transaccional», que no se ha abierto nunca; lo decide Yesid.
+- **La corrida de los 68 lotes vacíos de la primera cuenta** quedó en marcha (2:36 p. m.).
+  Falta su resumen: lo esperable es que los 68 salgan con 0 facturas. Las otras dos
+  cuentas no se corren mientras tanto.
+- **Se le pidió a Yesid** (falta que lo mande):
+  - la carpeta `_robot\mapa_resumen` en un ZIP, para ver cómo está armada la pantalla y
+    arreglar la lectura de los campos de «Lote»;
+  - lo que baja, a mano y en el lote 23866, «Acciones → Descargar registro de información
+    transaccional» (y «Descargar liquidaciones» si baja algo).
+- **Arreglar la lectura de los campos de la pestaña «Lote»**, cuando llegue esa carpeta.
+- **Si el registro transaccional trae las facturas del lote**, agregarle al robot que lo
+  baje para los 204 lotes y lo pase al Excel. Si tampoco las trae, se le pregunta a NUEVA
+  EPS, o se cruza con lo que el hospital subió ese día (la hoja SIN FACTURAS RADICADAS
+  tiene la fecha, la cantidad y el total de cada lote).
 - Sigue pendiente la versión E en el portal de verdad (el último día de cada mes) y
   rehacer el Excel con el consolidado nuevo: el del disco era el viejo.
 
