@@ -1101,9 +1101,19 @@ def yo_sugerencias_orden(
         if (h.estado or "").upper() == "LEVANTADA":
             b["lev"] += 1
 
+    # 03-12-2026: con los días de hoy (los de la Bandeja), no con el número guardado. La
+    # que ya no corre contra el reloj (radicada en la entidad, anulada…) no se sugiere:
+    # no hay nada que ordenar.
+    from app.services.motor_vencimientos import esta_en_juego
+    from app.services.vencimiento_dinamico import dias_vivos
+
     items = []
     for g in abiertas:
-        dr = g.dias_restantes if g.dias_restantes is not None else 999
+        if not esta_en_juego(g):
+            continue
+        dr = dias_vivos(g)
+        if dr is None:  # sin fechas ni plazo guardado
+            dr = 999
         if dr < 0:
             urg_w, urg_lbl = 3.0, f"vencida {abs(dr)}d"
         elif dr <= 3:
@@ -1595,7 +1605,10 @@ def yo_insights(
         .all()
     )
     n_abiertas = len(abiertas)
-    n_vencidas = sum(1 for g in abiertas if (g.dias_restantes or 0) < 0)
+    # 03-12-2026: vencida es la que sigue en juego y hoy está por debajo de 0 (PN-23).
+    from app.services.vencimiento_dinamico import dias_si_corre
+
+    n_vencidas = sum(1 for g in abiertas if (dias_si_corre(g) or 0) < 0)
 
     insights = []
 
@@ -1759,8 +1772,14 @@ def yo_checklist_personal(
     dict_corto = [g for g in abiertas if g.dictamen and 0 < len(g.dictamen.strip()) < 50]
     sin_cresp = [g for g in respondidas if not (g.codigo_respuesta or "").strip()]
     sin_aceptado = [g for g in ratificadas if not g.valor_aceptado or float(g.valor_aceptado) == 0]
-    vencidas = [g for g in abiertas if (g.dias_restantes or 0) < 0]
-    criticas = [g for g in abiertas if 0 <= (g.dias_restantes or 0) <= 3]
+    # 03-12-2026: con los días de hoy y el umbral del área (PN-23 y PN-24). La que ya no
+    # corre contra el reloj no es ni vencida ni crítica.
+    from app.services.vencimiento_dinamico import dias_si_corre, umbral_critico
+
+    dias_de = {g.id: dias_si_corre(g) for g in abiertas}
+    umbral = umbral_critico()
+    vencidas = [g for g in abiertas if dias_de[g.id] is not None and dias_de[g.id] < 0]
+    criticas = [g for g in abiertas if dias_de[g.id] is not None and 0 <= dias_de[g.id] <= umbral]
     alto_valor_sin_dict = [g for g in sin_dict if float(g.valor_objetado or 0) >= 5_000_000]
 
     def _ids(lst, n=5):
@@ -1804,7 +1823,7 @@ def yo_checklist_personal(
         },
         {
             "id": "criticas",
-            "titulo": "Glosas críticas (≤ 3 días)",
+            "titulo": f"Glosas críticas (≤ {umbral} días)",
             "count": len(criticas),
             "prioridad": 1,
             "glosa_ids": _ids(criticas),
@@ -2044,6 +2063,8 @@ def yo_quick_wins(
         .all()
     )
 
+    from app.services.vencimiento_dinamico import dias_para_mostrar
+
     # Pre-cache tasas (eps, codigo) para evitar N queries
     tasas_cache: dict[tuple, tuple[int, int]] = {}
 
@@ -2085,7 +2106,8 @@ def yo_quick_wins(
                 "tasa_par_pct": round(tasa, 2),
                 "n_muestras": n,
                 "score": round(score, 2),
-                "dias_restantes": g.dias_restantes,
+                # 03-12-2026: los días de hoy, como en la Bandeja.
+                "dias_restantes": dias_para_mostrar(g),
                 "tiene_dictamen": bool(g.dictamen and len(g.dictamen) > 50),
             }
         )
@@ -2878,25 +2900,34 @@ def yo_glosas_criticas(
     críticas con datos de identificación. Útil como
     morning briefing personal.
 
-    Ordena ASC por dias_restantes (vencidas primero).
+    Van de la más urgente a la menos (las vencidas primero).
+
+    03-12-2026: con los días de HOY y la condición de la Bandeja
+    (`bandeja_glosas.con_plazo_hasta`), y con el umbral del área (PN-24). Se escogía con
+    el número guardado, que no se vuelve a contar: una glosa vencida que tenía guardado
+    «10» no salía en este aviso rojo, y una ya radicada en la entidad sí.
     """
     from app.models.db import GlosaRecord
+    from app.services import bandeja_glosas
+    from app.services.vencimiento_dinamico import dias_vivos, umbral_critico
 
     ESTADOS_CERRADOS = {"ACEPTADA", "LEVANTADA", "ARCHIVADA", "CONCILIADA"}
 
     nombre = current_user.nombre or current_user.email
+    umbral = umbral_critico()
     glosas = (
         db.query(GlosaRecord)
         .filter(GlosaRecord.gestor_nombre == nombre)
         .filter(~GlosaRecord.estado.in_(ESTADOS_CERRADOS))
-        .filter(GlosaRecord.dias_restantes <= 3)
-        .order_by(GlosaRecord.dias_restantes.asc())
+        .filter(bandeja_glosas.con_plazo_hasta(umbral))
         .all()
     )
+    con_dias = [(dias_vivos(g), g) for g in glosas]
+    con_dias.sort(key=lambda x: (x[0] if x[0] is not None else 0, x[1].id or 0))
 
     items = []
-    for g in glosas:
-        dr = g.dias_restantes if g.dias_restantes is not None else 0
+    for dias, g in con_dias:
+        dr = dias if dias is not None else 0
         items.append(
             {
                 "glosa_id": g.id,
@@ -2914,6 +2945,8 @@ def yo_glosas_criticas(
         "usuario_email": current_user.email,
         "total_criticas": len(items),
         "vencidas": sum(1 for x in items if x["es_vencida"]),
+        # A cuántos días hábiles del vencimiento una glosa es crítica (lo dice la página).
+        "umbral_dias": umbral,
         "items": items,
     }
 
