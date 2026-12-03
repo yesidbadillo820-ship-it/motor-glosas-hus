@@ -24,6 +24,7 @@ import json
 import re
 import sys
 import threading
+import time
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -777,7 +778,7 @@ class TestElExcelConsolidado:
 
     def test_la_segunda_vez_no_relee_los_pdf(self, carpeta, monkeypatch):
         cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
-        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION
+        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION_DEL_LECTOR
         assert len(list(lecturas.glob("*.json"))) == 4
 
         def no_debia(*a, **k):
@@ -797,8 +798,22 @@ class TestElExcelConsolidado:
         assert len(consolidado.certificados) == 3
         assert vieja.read_text(encoding="utf-8") == '{"version": "03-12-2026-B", "huella": "x"}'
         assert [p.name for p in (carpeta / "_robot" / "lecturas").iterdir() if p.is_dir()] == [
-            cons.VERSION
+            cons.VERSION_DEL_LECTOR
         ]
+
+    def test_una_version_nueva_del_programa_no_obliga_a_releer_los_pdf(self, carpeta, monkeypatch):
+        """Las lecturas se guardan por la versión del LECTOR, no por la del programa. Si
+        fueran la misma, cada versión nueva obligaba a releer todos los certificados: con
+        7.671 lotes son de 5 a 10 minutos sin necesidad (03-12-2026)."""
+        cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        monkeypatch.setattr(cons, "VERSION", "99-99-9999-Z")
+
+        def no_debia(*a, **k):
+            raise AssertionError("releyó un PDF que no cambió")
+
+        monkeypatch.setattr(cons, "leer_pdf", no_debia)
+        _, consolidado = cons.armar_consolidado(carpeta, carpeta / "c2.xlsx")
+        assert len(consolidado.certificados) == 3
 
     def test_main_dice_las_cifras(self, carpeta, capsys):
         assert cons.main([str(carpeta)]) == 0
@@ -827,6 +842,7 @@ HOJAS = [
     "RESUMEN POR LOTE",
     "NOTAS DE AJUSTE",
     "SIN FACTURAS RADICADAS",
+    "FACTURAS DE LOTES SIN RADICAR",
     "NO RADICADAS",
     "REVISAR",
 ]
@@ -960,7 +976,9 @@ class TestElExcelConLosTresTiposDeCertificado:
         ]
         assert hoja["F2"].number_format == cons.FORMATO_FECHA
         assert hoja["H2"].number_format == cons.FORMATO_PESOS
-        assert hoja["J2"].hyperlink.target.startswith("600001/Certificado_Radicacion_600001_")
+        # Las cuatro columnas del «Resumen» van en blanco: el robot no lo ha leído.
+        assert [f[9:13] for f in filas] == [(None, None, None, None)] * 2
+        assert hoja["N2"].hyperlink.target.startswith("600001/Certificado_Radicacion_600001_")
 
     def test_no_radicadas_dice_si_la_factura_quedo_radicada_en_otro_lote(self, libro):
         hoja = libro["NO RADICADAS"]
@@ -1083,7 +1101,7 @@ class TestLaLecturaRepartidaEntreProcesos:
         assert [c.radicadas[0].nota for c in consolidado.certificados if c.de_notas] == [
             "DGNA_170426082829263"
         ]
-        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION
+        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION_DEL_LECTOR
         assert len(list(lecturas.glob("*.json"))) == 6
 
         # La segunda vez no hay nada por leer: ni procesos ni PDF.
@@ -1120,7 +1138,7 @@ class TestLaLecturaRepartidaEntreProcesos:
         assert len(cons.consolidar(carpeta).certificados) == 6
         monkeypatch.setattr(cons, "MIN_PARA_REPARTIR", 2)
         monkeypatch.setattr(cons, "_procesos", lambda: 1)
-        for lectura in (carpeta / "_robot" / "lecturas" / cons.VERSION).glob("*.json"):
+        for lectura in (carpeta / "_robot" / "lecturas" / cons.VERSION_DEL_LECTOR).glob("*.json"):
             lectura.unlink()
         assert len(cons.consolidar(carpeta).certificados) == 6
 
@@ -1360,8 +1378,21 @@ def test_el_lanzador_va_en_crlf_y_sin_administrador():
         assert archivo in texto
     assert "pdfplumber" in texto and "-m playwright install chromium" in texto
     assert "sin administrador" in texto.lower()
-    for opcion in ("--piloto", "--todos", "--lotes", "--consolidar"):
+    for opcion in ("--piloto", "--todos", "--lotes", "--consolidar", "--vacios --max-lotes 1"):
         assert opcion in texto
+    # Cada número del menú lleva a su parte, y cada parte existe.
+    destinos = dict(re.findall(r'if "%OPC%"=="(\d)" goto (\w+)', texto))
+    assert destinos == {
+        "1": "piloto",
+        "2": "todos",
+        "3": "lotes",
+        "4": "consolidado",
+        "5": "vacios_piloto",
+        "6": "vacios",
+        "7": "fin",
+    }
+    for numero, destino in destinos.items():
+        assert f"[{numero}]" in texto and f"\r\n:{destino}\r\n" in texto
 
 
 def test_la_guia_dice_los_pasos_y_no_trae_usuarios():
@@ -1370,8 +1401,14 @@ def test_la_guia_dice_los_pasos_y_no_trae_usuarios():
         "DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd",
         "NUEVA EPS CERTIFICADOS DE RADICACION",
         "CONSOLIDADO_CERTIFICADOS_NUEVA_EPS",
+        f"Versión del robot: {bot.VERSION}.",
+        "LOS LOTES VACÍOS (opciones 5 y 6)",
+        "FACTURAS DE LOTES SIN RADICAR",
+        "_robot\\mapa_resumen",
     ):
         assert frase in texto
+    crudo = GUIA.read_bytes()
+    assert b"\n" not in crudo.replace(b"\r\n", b"")  # la abre el Bloc de notas
     # Los usuarios de las cuentas no se escriben en el repositorio (CLAUDE.md).
     assert not re.search(r"Radica\d|GlosasyDevoluci", texto, re.I)
 
@@ -1403,8 +1440,19 @@ class PortalDeMentiras:
         aviso_raro_en: str = "",
         hasta_excluye_el_dia: bool = False,
         futuro: str = "",
+        pestanas: str = "en-la-pagina",
+        cerrar_sesion_en_resumen: int | None = None,
     ) -> None:
         self.lotes = lotes
+        # Las pestañas del «Resumen» (Lote, Detalle, Facturas): "en-la-pagina" ya vienen
+        # con su contenido; "se-piden" piden las facturas al oprimir la pestaña;
+        # "con-cuenta" dicen cuántas hay («Facturas (7)»); "de-adorno" no hacen nada al
+        # oprimirlas (el robot no reconoce las facturas).
+        self.pestanas = pestanas
+        # Al abrir el N.º «Resumen», la sesión se cae.
+        self.cerrar_sesion_en_resumen = cerrar_sesion_en_resumen
+        self.resumenes: list[str] = []
+        self.facturas_pedidas: list[str] = []
         # El «Hasta» compara contra las 00:00 de ese día: sus lotes quedan por fuera.
         self.hasta_excluye_el_dia = hasta_excluye_el_dia
         # Qué hace con un «Hasta» posterior a hoy: "" lo acepta, "aviso" saca un cartel y
@@ -1497,8 +1545,22 @@ class PortalDeMentiras:
             lote = next((x for x in self.lotes if x["guid"] == guid), None)
             if lote is None:
                 self._enviar(h, "no existe", estado=404)
-            else:
-                self._enviar(h, self.resumen(lote))
+                return
+            self.resumenes.append(lote["lote"])
+            if len(self.resumenes) == self.cerrar_sesion_en_resumen:
+                self.sesiones.clear()
+                self._a(h, "/cuentas/")
+                return
+            self._enviar(h, self.resumen(lote))
+        elif ruta == "/cuentas/Radicacion/FacturasDelLote":
+            guid = query.get("id", [""])[0]
+            lote = next((x for x in self.lotes if x["guid"] == guid), None)
+            if lote is None:
+                self._enviar(h, "no existe", estado=404)
+                return
+            self.facturas_pedidas.append(lote["lote"])
+            time.sleep(0.4)  # el portal tarda en contestar
+            self._enviar(h, json.dumps(self.en_la_pestana(lote)), tipo="application/json")
         elif ruta == "/cuentas/Radicacion/DescargarCertificado":
             guid = query.get("id", [""])[0]
             lote = next(
@@ -1527,7 +1589,7 @@ class PortalDeMentiras:
                 "guid": x["guid"],
                 "fecha": x["fecha"].isoformat(),
                 "texto": f"{x['fecha'].day}/{x['fecha'].month}/{x['fecha'].year} 7:45:15 a. m.",
-                "cantidad": len(x["filas"]),
+                "cantidad": x.get("cantidad", len(x["filas"])),
                 "total": "$ "
                 + f"{sum(v for *_, v in x['filas']):,.2f}".replace(",", "X")
                 .replace(".", ",")
@@ -1562,7 +1624,45 @@ class PortalDeMentiras:
             if lote.get("certificado", True)
             else ""
         )
-        return RESUMEN.replace("__LOTE__", lote["lote"]).replace("__OPCIONES__", opciones)
+        if self.pestanas == "de-adorno":
+            return RESUMEN_SIN_PESTANAS.replace("__LOTE__", lote["lote"]).replace(
+                "__OPCIONES__", opciones
+            )
+        total = _plata_del_portal(sum((v for *_, v in lote["filas"]), Decimal(0)))
+        return (
+            RESUMEN.replace("__LOTE__", lote["lote"])
+            .replace("__OPCIONES__", opciones)
+            .replace("__GUID__", lote["guid"])
+            .replace("__FECHA__", f"{lote['fecha']:%d/%m/%Y} 7:45:15 a. m.")
+            .replace("__CANTIDAD__", str(lote.get("cantidad", len(lote["filas"]))))
+            .replace("__TOTAL__", total)
+            .replace("__RADICADO__", total)
+            .replace("__DETALLE__", lote.get("detalle", "<p>Sin novedades en este lote.</p>"))
+            .replace("__SE_PIDEN__", json.dumps(self.pestanas == "se-piden"))
+            .replace(
+                "__ROTULO_FACTURAS__",
+                f"Facturas ({len(self.en_la_pestana(lote))})"
+                if self.pestanas == "con-cuenta"
+                else "Facturas",
+            )
+            .replace(
+                "__FACTURAS__",
+                json.dumps([] if self.pestanas == "se-piden" else self.en_la_pestana(lote)),
+            )
+        )
+
+    @staticmethod
+    def en_la_pestana(lote: dict) -> list[list[str]]:
+        """Lo que la pestaña «Facturas» muestra de ese lote: N. Factura, Valor, Estado y
+        N. Radicado. De un lote normal, las de su certificado."""
+        if "en_pestana" in lote:
+            return lote["en_pestana"]
+        return [[f, _plata_del_portal(v), "Radicada", r] for r, f, v in lote["filas"]]
+
+
+def _plata_del_portal(valor: Decimal) -> str:
+    """6516200 → «$6.516.200,00», como lo escribe el «Resumen» del portal."""
+    return "$" + f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 ENTRADA = f"""<!doctype html><html><body>
@@ -1661,7 +1761,82 @@ MIS_RADICACIONES = """<!doctype html><html><body>
   filtrarDatos(); pintar();
 </script></body></html>"""
 
+# El «Resumen» como el pantallazo del 03-12-2026: tres pestañas (Lote, Detalle, Facturas).
+# En «Lote», el botón «Acciones» y los campos. Lo de «Detalle» y «Facturas» es inventado:
+# esas dos pestañas no se habían visto por dentro al escribir estas pruebas. En el menú
+# hay un renglón que también se llama «Facturas»: el robot no puede confundirlo.
 RESUMEN = """<!doctype html><html><body>
+<div class="alert alert-warning">Recuerde que FACTRAMED solo recibirá facturas con fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025</div>
+<nav><a href="#">Radicación</a><a href="/cuentas/Radicacion/Index">Mis Radicaciones</a><a href="#" id="menu-facturas" onclick="window.__seOprimioElMenu = true">Facturas</a></nav>
+<h4>Resumen lote de radicación__LOTE__</h4>
+<ul class="nav nav-pills" id="pestanas">
+  <li class="nav-item"><a class="nav-link active" href="#p-lote">Lote</a></li>
+  <li class="nav-item"><a class="nav-link" href="#p-detalle">Detalle</a></li>
+  <li class="nav-item"><a class="nav-link" href="#p-facturas">__ROTULO_FACTURAS__</a></li>
+</ul>
+<div class="tab-content">
+<div class="tab-pane active" id="p-lote">
+  <h5>Lote</h5>
+  <div class="dropdown">
+    <button class="btn btn-success dropdown-toggle" id="acc">Acciones</button>
+    <div class="dropdown-menu" id="menu" style="display:none">
+      __OPCIONES__
+      <a class="dropdown-item" href="#">Descargar registro de información transaccional</a>
+      <a class="dropdown-item" href="#">Descargar liquidaciones</a>
+    </div>
+  </div>
+  <div><label>N. Lote</label><input readonly value="__LOTE__"></div>
+  <div><label>Fecha del lote</label><input readonly value="__FECHA__"></div>
+  <div><label>Cantidad facturas</label><input readonly value="__CANTIDAD__"></div>
+  <div><label>Valor Total RIPS</label><input readonly value="__TOTAL__"></div>
+  <div><label>Valor Servicios RIPS</label><input readonly value="__TOTAL__"></div>
+  <div><label>Valor Recaudo RIPS</label><input readonly value="$0,00"></div>
+  <div><label>Valor Total Radicado</label><input readonly value="__RADICADO__"></div>
+</div>
+<div class="tab-pane" id="p-detalle" style="display:none"><h5>Detalle</h5>__DETALLE__</div>
+<div class="tab-pane" id="p-facturas" style="display:none"><h5>Facturas</h5><div id="caja"></div></div>
+</div>
+<script>
+  const FACTURAS = __FACTURAS__, SE_PIDEN = __SE_PIDEN__, GUID = '__GUID__', POR_PAGINA = 5;
+  acc.onclick = () => { menu.style.display = menu.style.display === 'none' ? 'block' : 'none'; };
+  let filas = [], pagina = 0;
+  function pintar() {
+    const caja = document.getElementById('caja');
+    if (!caja.querySelector('table')) {
+      caja.innerHTML = '<table id="tf"><thead><tr><th>N. Factura</th><th>Valor</th><th>Estado</th><th>N. Radicado</th></tr></thead><tbody></tbody></table>' +
+        '<div class="dataTables_paginate"><a class="paginate_button previous">Anterior</a><a class="paginate_button next" id="sigf">Siguiente</a></div>';
+      document.getElementById('sigf').onclick = () => {
+        if ((pagina + 1) * POR_PAGINA < filas.length) { pagina++; setTimeout(pintar, 50); }
+      };
+    }
+    const ver = filas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
+    caja.querySelector('tbody').innerHTML = ver.length
+      ? ver.map(f => '<tr>' + f.map(c => `<td>${c}</td>`).join('') + '</tr>').join('')
+      : '<tr><td colspan="4" class="dataTables_empty">Ningún dato disponible en esta tabla</td></tr>';
+    const ultima = (pagina + 1) * POR_PAGINA >= filas.length;
+    document.getElementById('sigf').className = 'paginate_button next' + (ultima ? ' disabled' : '');
+  }
+  function abrir(id) {
+    document.querySelectorAll('.tab-pane').forEach(p => {
+      p.style.display = p.id === id ? 'block' : 'none';
+      p.classList.toggle('active', p.id === id);
+    });
+    document.querySelectorAll('#pestanas a').forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+    if (id !== 'p-facturas') return;
+    if (SE_PIDEN) {
+      document.getElementById('caja').innerHTML = 'Cargando…';
+      fetch('/cuentas/Radicacion/FacturasDelLote?id=' + GUID).then(r => r.json())
+        .then(d => { filas = d; pagina = 0; pintar(); });
+    } else { filas = FACTURAS; pagina = 0; pintar(); }
+  }
+  document.querySelectorAll('#pestanas a').forEach(a => {
+    a.onclick = e => { e.preventDefault(); abrir(a.getAttribute('href').slice(1)); };
+  });
+</script>
+</body></html>"""
+
+# Con las pestañas de adorno: se ven, pero al oprimirlas no pasa nada.
+RESUMEN_SIN_PESTANAS = """<!doctype html><html><body>
 <div class="alert alert-warning">Recuerde que FACTRAMED solo recibirá facturas con fecha de inicio de prestación igual o posterior al 1 de septiembre de 2025</div>
 <nav><a href="#">Radicación</a><a href="/cuentas/Radicacion/Index">Mis Radicaciones</a></nav>
 <h4>Resumen lote de radicación__LOTE__</h4>
@@ -2323,3 +2498,704 @@ class TestElUltimoDiaPedidoAparte:
         dudas: list[str] = []
         assert bot.filtrar_el_ultimo_dia(object(), self.PASADO, dudas) == filas
         assert len(dudas) == 1 and "lotes de otras fechas (2)" in dudas[0]
+
+
+# ─── Los lotes con el certificado vacío: el «Resumen» del portal ────────────
+#
+# Lo pidió Yesid el 03-12-2026 («si arregla el bot para los lotes vacios»). De 7.671
+# lotes, 204 traen el certificado vacío. El robot abre el «Resumen» de cada uno y anota
+# lo que muestran las pestañas «Detalle» y «Facturas».
+
+
+def _resumen_leido(lote: str, facturas: list[list[str]] | None, **mas) -> dict:
+    """Lo que el robot deja en _robot\\resumenes\\<lote>.json."""
+    tablas = []
+    if facturas is not None:
+        tablas = [
+            {
+                "encabezados": ["N. Factura", "Valor", "Estado", "N. Radicado"],
+                "filas": facturas,
+                "vacia": "" if facturas else "Ningún dato disponible en esta tabla",
+                "total": None,
+                "cuadra": True,
+            }
+        ]
+    return {
+        "lote": lote,
+        "version": bot.VERSION,
+        "cuando": "2026-12-03T14:05:11",
+        "campos": [["N. Lote", lote], ["Valor Total Radicado", "$0,00"]],
+        "pestanas": [
+            {
+                "nombre": "Detalle",
+                "hallada": True,
+                "tablas": mas.get("detalle", []),
+                "texto": mas.get("texto_detalle", ""),
+            },
+            {"nombre": "Facturas", "hallada": True, "tablas": tablas, "texto": "Facturas"},
+        ],
+        "notas": [],
+        "avisos": [],
+        "ok": True,
+    }
+
+
+class TestLaColumnaDeLaFactura:
+    def test_la_factura_con_su_prefijo(self):
+        assert cons.clave_de_factura("HUS578845") == ("HUS", "578845")
+        assert cons.clave_de_factura(" hus-0000578845 ") == ("HUS", "578845")
+        assert cons.clave_de_factura("578845") == ("", "578845")
+        for no_es in ("$ 178.682,00", "Rechazada", "12", "", None, "5/11/2026"):
+            assert cons.clave_de_factura(no_es) is None, no_es
+
+    def test_no_se_confunde_con_el_radicado(self):
+        """El radicado («FMED172621») también son letras y números: se distingue porque
+        las facturas ya conocidas son HUS."""
+        tabla = cons.facturas_del_resumen(
+            _resumen_leido("1", [["FMED172621", "HUS415697"], ["FMED172622", "HUS415960"]]) | {},
+            {"HUS"},
+        )
+        assert tabla is not None
+        # Los encabezados de _resumen_leido dicen «N. Factura» en la primera columna: aquí
+        # manda lo que traen las celdas, no el encabezado.
+        assert tabla.columna == 1
+        assert tabla.facturas == ["HUS0000415697", "HUS0000415960"]
+
+    def test_sin_prefijos_conocidos_manda_el_encabezado(self):
+        resumen = _resumen_leido("1", None)
+        resumen["pestanas"][1]["tablas"] = [
+            {
+                "encabezados": ["N. Radicado", "Número"],
+                "filas": [["FMED172621", "HUS415697"], ["FMED172622", "HUS415960"]],
+            }
+        ]
+        assert cons.facturas_del_resumen(resumen).columna == 1
+
+    def test_el_numero_sin_prefijo_solo_si_el_encabezado_dice_factura(self):
+        resumen = _resumen_leido("1", None)
+        resumen["pestanas"][1]["tablas"] = [
+            {
+                "encabezados": ["Prefijo", "Número factura", "Valor factura", "Cantidad"],
+                "filas": [["HUS", "415697", "736173", "100"], ["HUS", "415960", "721532", "200"]],
+            }
+        ]
+        tabla = cons.facturas_del_resumen(resumen, {"HUS"})
+        assert (tabla.columna, tabla.columna_prefijo) == (1, 0)
+        assert tabla.facturas == ["HUS0000415697", "HUS0000415960"]
+        # Sin un encabezado que lo diga, un número suelto puede ser cualquier cosa.
+        resumen["pestanas"][1]["tablas"][0]["encabezados"] = ["A", "B", "C", "D"]
+        assert cons.facturas_del_resumen(resumen, {"HUS"}) is None
+
+    def test_el_renglon_de_totales_no_es_una_factura(self):
+        tabla = cons.facturas_del_resumen(
+            _resumen_leido(
+                "1", [["HUS415697", "$ 1,00"], ["HUS415960", "$ 2,00"], ["Total", "$ 3"]]
+            ),
+            {"HUS"},
+        )
+        assert len(tabla.filas) == 3 and tabla.facturas == ["HUS0000415697", "HUS0000415960"]
+
+    def test_la_tabla_vacia_se_reconoce_por_el_encabezado(self):
+        tabla = cons.facturas_del_resumen(_resumen_leido("1", []), {"HUS"})
+        assert tabla is not None and tabla.facturas == []
+        assert tabla.vacia == "Ningún dato disponible en esta tabla"
+
+    def test_sin_tabla_de_facturas(self):
+        assert cons.facturas_del_resumen(_resumen_leido("1", None), {"HUS"}) is None
+        assert cons.facturas_del_resumen(None) is None
+        assert cons.facturas_del_resumen({"pestanas": []}) is None
+
+    def test_los_nombres_de_las_columnas(self):
+        assert cons.nombres_de_columnas(["A", "", "A"], 4) == [
+            "A",
+            "(columna 2)",
+            "A (2)",
+            "(columna 4)",
+        ]
+
+
+class TestElExcelConLosLotesVacios:
+    """El consolidado con lo que el robot leyó en el «Resumen» de los lotes vacíos."""
+
+    @pytest.fixture
+    def carpeta(self, tmp_path):
+        _poner(tmp_path, "700010", pdf_de_certificado("700010", str(uuid.uuid4()), _filas(4)))
+        for lote in ("600001", "600003", "600004"):
+            _poner(
+                tmp_path,
+                lote,
+                pdf_de_certificado(
+                    lote, str(uuid.uuid4()), [], cantidad=3, sin_fecha_ni_total=True
+                ),
+            )
+        _poner(
+            tmp_path,
+            "600002",
+            pdf_de_certificado(
+                "600002",
+                str(uuid.uuid4()),
+                [],
+                no_radicadas=(("HUS578845", Decimal("100.00")),),
+                sin_fecha_ni_total=True,
+            ),
+        )
+        resumenes = tmp_path / "_robot" / "resumenes"
+        resumenes.mkdir(parents=True)
+        # 600001: tres renglones. La HUS578845 quedó radicada en el 700010; la HUS990001
+        # no está en ningún certificado; el tercero es el de los totales.
+        leido = _resumen_leido(
+            "600001",
+            [
+                ["HUS578845", "$254.500,00", "Rechazada", ""],
+                ["HUS990001", "$38.300,00", "Rechazada", ""],
+                ["Total", "$292.800,00", "", ""],
+            ],
+            detalle=[
+                {
+                    "encabezados": ["Validación", "Resultado"],
+                    "filas": [["Estructura del RIPS", "=Rechazado: formato anterior"]],
+                }
+            ],
+        )
+        (resumenes / "600001.json").write_text(json.dumps(leido), encoding="utf-8")
+        # 600003: la pestaña no trae facturas. 600004: no se reconoció ninguna tabla.
+        (resumenes / "600003.json").write_text(
+            json.dumps(_resumen_leido("600003", [], texto_detalle="Lote anulado por el prestador")),
+            encoding="utf-8",
+        )
+        (resumenes / "600004.json").write_text(
+            json.dumps(_resumen_leido("600004", None)), encoding="utf-8"
+        )
+        # El lote de comparación (uno normal) no es un lote sin facturas radicadas.
+        (resumenes / "700010.json").write_text(
+            json.dumps(_resumen_leido("700010", [["HUS578845", "$1", "Radicada", "FMED1"]])),
+            encoding="utf-8",
+        )
+        (resumenes / "roto.json").write_text("esto no es json", encoding="utf-8")
+        return tmp_path
+
+    @pytest.fixture
+    def libro(self, carpeta):
+        ruta, _ = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        return openpyxl.load_workbook(ruta)
+
+    def test_las_hojas(self, libro):
+        assert libro.sheetnames == [
+            "LEEME",
+            "FACTURAS RADICADAS",
+            "RESUMEN POR LOTE",
+            "NOTAS DE AJUSTE",
+            "SIN FACTURAS RADICADAS",
+            "FACTURAS DE LOTES SIN RADICAR",
+            "DETALLE DE LOTES SIN RADICAR",
+            "NO RADICADAS",
+            "REVISAR",
+        ]
+
+    def test_el_resumen_que_no_se_puede_leer_se_dice(self, carpeta, capsys):
+        resumenes = cons.resumenes_del_portal(carpeta)
+        assert sorted(resumenes) == ["600001", "600003", "600004", "700010"]
+        assert "no pude leer roto.json" in capsys.readouterr().out
+
+    def test_las_facturas_de_cada_lote_y_donde_quedaron_radicadas(self, libro):
+        hoja = libro["FACTURAS DE LOTES SIN RADICAR"]
+        assert [c.value for c in hoja[1]] == [
+            "LOTE",
+            "QUÉ TRAE EL CERTIFICADO",
+            "N. FACTURA",
+            "¿QUEDÓ RADICADA EN OTRO LOTE?",
+            "EN EL PORTAL: N. Factura",
+            "EN EL PORTAL: Valor",
+            "EN EL PORTAL: Estado",
+            "EN EL PORTAL: N. Radicado",
+            "LEÍDO EN EL PORTAL EL",
+            "CERTIFICADO",
+        ]
+        filas = [f[:8] for f in hoja.iter_rows(min_row=2, values_only=True)]
+        assert filas == [
+            (
+                600001,
+                "Vacío",
+                "HUS578845",
+                "Sí: lote 700010 (radicado FMED43200375)",
+                "HUS578845",
+                "$254.500,00",
+                "Rechazada",
+                None,
+            ),
+            (
+                600001,
+                "Vacío",
+                "HUS990001",
+                "No, en ningún certificado leído",
+                "HUS990001",
+                "$38.300,00",
+                "Rechazada",
+                None,
+            ),
+            (
+                600001,
+                "Vacío",
+                None,
+                "Este renglón no trae el número de una factura",
+                "Total",
+                "$292.800,00",
+                None,
+                None,
+            ),
+            (
+                600003,
+                "Vacío",
+                None,
+                "La pestaña «Facturas» no trae facturas: Ningún dato disponible en esta tabla",
+                None,
+                None,
+                None,
+                None,
+            ),
+            (
+                600004,
+                "Vacío",
+                None,
+                "No se reconoció una tabla de facturas en la pestaña «Facturas»: Facturas",
+                None,
+                None,
+                None,
+                None,
+            ),
+        ]
+        assert hoja["I2"].value == datetime(2026, 12, 3, 14, 5, 11)
+        assert hoja["I2"].number_format == cons.FORMATO_FECHA
+        assert hoja["J2"].hyperlink.target.startswith("600001/Certificado_Radicacion_600001_")
+
+    def test_la_pestana_detalle_va_tal_cual(self, libro):
+        filas = list(libro["DETALLE DE LOTES SIN RADICAR"].iter_rows(values_only=True))
+        assert filas[0][:6] == (
+            "LOTE",
+            "QUÉ TRAE EL CERTIFICADO",
+            "TABLA",
+            "LO QUE DICE LA PESTAÑA, SI NO TRAE TABLAS",
+            "EN EL PORTAL: Validación",
+            "EN EL PORTAL: Resultado",
+        )
+        # Un texto del portal que empieza por «=» no puede volverse una fórmula.
+        assert filas[1][:6] == (
+            600001,
+            "Vacío",
+            1,
+            None,
+            "Estructura del RIPS",
+            " =Rechazado: formato anterior",
+        )
+        assert filas[2][:6] == (600003, "Vacío", None, "Lote anulado por el prestador", None, None)
+        assert len(filas) == 3
+
+    def test_sin_facturas_radicadas_trae_lo_del_resumen(self, libro):
+        filas = {
+            f[0]: f[9:13]
+            for f in libro["SIN FACTURAS RADICADAS"].iter_rows(min_row=2, values_only=True)
+        }
+        cuando = datetime(2026, 12, 3, 14, 5, 11)
+        assert filas == {
+            600001: (0, 2, 1, cuando),
+            600002: (None, None, None, None),  # el robot no ha leído su «Resumen»
+            600003: (0, 0, 0, cuando),
+            600004: (0, None, None, cuando),  # leído, pero sin una tabla de facturas
+        }
+
+    def test_las_cifras(self, carpeta, libro):
+        consolidado = cons.consolidar(carpeta)
+        cifras = cons.cifras_de(consolidado)
+        assert (
+            cifras.resumenes_leidos,
+            cifras.facturas_de_resumenes,
+            cifras.de_resumenes_radicadas,
+        ) == (3, 2, 1)
+        texto = "\n".join(cons.resumen_en_texto(consolidado))
+        assert (
+            "Lotes vacíos con el «Resumen» leído en el portal: 3 de 3. Traían 2 facturas: 1 "
+            "radicadas en otro lote y 1 sin radicar en ninguno" in texto
+        )
+        leeme = " ".join(str(f[0] or "") for f in libro["LEEME"].iter_rows(values_only=True))
+        assert "De los 3 vacíos, el robot leyó en el portal el «Resumen» de 3." in leeme
+        assert "FACTURAS DE LOTES SIN RADICAR:" in leeme
+
+    def test_mientras_el_robot_no_lea_nada_la_hoja_lo_dice(self, tmp_path):
+        _poner(tmp_path, "700010", pdf_de_certificado("700010", str(uuid.uuid4()), _filas(2)))
+        _poner(
+            tmp_path,
+            "600001",
+            pdf_de_certificado(
+                "600001", str(uuid.uuid4()), [], cantidad=3, sin_fecha_ni_total=True
+            ),
+        )
+        ruta, consolidado = cons.armar_consolidado(tmp_path, tmp_path / "c.xlsx")
+        libro = openpyxl.load_workbook(ruta)
+        assert "DETALLE DE LOTES SIN RADICAR" not in libro.sheetnames
+        assert libro["FACTURAS DE LOTES SIN RADICAR"]["D2"].value == (
+            "El robot todavía no ha leído en el portal el «Resumen» de los lotes vacíos (1): "
+            "opciones 5 y 6 del robot."
+        )
+        assert not any("«Resumen» leído" in x for x in cons.resumen_en_texto(consolidado))
+
+    def test_si_el_portal_muestra_la_factura_sin_prefijo_se_busca_por_el_numero(self, tmp_path):
+        _poner(tmp_path, "700010", pdf_de_certificado("700010", str(uuid.uuid4()), _filas(2)))
+        _poner(
+            tmp_path,
+            "600001",
+            pdf_de_certificado(
+                "600001", str(uuid.uuid4()), [], cantidad=2, sin_fecha_ni_total=True
+            ),
+        )
+        leido = _resumen_leido("600001", [["578845", "1"], ["990001", "2"]])
+        resumenes = tmp_path / "_robot" / "resumenes"
+        resumenes.mkdir(parents=True)
+        (resumenes / "600001.json").write_text(json.dumps(leido), encoding="utf-8")
+        (lote,) = cons.consolidar(tmp_path).de_los_sin_radicar()
+        assert [(f.factura, f.por_numero, bool(f.radicada_en)) for f in lote.filas] == [
+            ("578845", True, True),
+            ("990001", True, False),
+        ]
+        assert cons._en_otro_lote_del_resumen(lote.filas[0]) == (
+            "Sí, por el número (el portal la muestra sin prefijo): lote 700010 (radicado "
+            "FMED43200375)"
+        )
+
+
+class _AvanceDePrueba:
+    def __init__(self, lotes: dict[str, dict]) -> None:
+        self.lotes = lotes
+
+
+class TestCualesLotesSeLeen:
+    @pytest.fixture
+    def consolidado(self, tmp_path):
+        _poner(tmp_path, "700010", pdf_de_certificado("700010", GUID_657906, _filas(3)))
+        _poner(
+            tmp_path,
+            "700030",
+            pdf_de_certificado("700030", str(uuid.uuid4()), _filas(2, 43300000, 600100)),
+        )
+        for lote in ("600001", "600005"):
+            _poner(
+                tmp_path,
+                lote,
+                pdf_de_certificado(
+                    lote, str(uuid.uuid4()), [], cantidad=3, sin_fecha_ni_total=True
+                ),
+            )
+        return cons.consolidar(tmp_path)
+
+    def test_solo_los_vacios_de_la_cuenta_con_la_que_se_entro(self, consolidado):
+        avance = _AvanceDePrueba(
+            {
+                "600001": {"lote": "600001", "fecha": "5/11/2026 7:45:15 a. m.", "guid": "g-1"},
+                "700010": {"lote": "700010", "fecha": "4/11/2026 7:45:15 a. m.", "href": "x"},
+            }
+        )
+        (registro,) = bot.lotes_vacios_de_la_cuenta(consolidado, avance)
+        assert registro["lote"] == "600001"  # el 600005 es de otra cuenta
+        assert registro["href"].endswith("/Radicacion/ResumenRadicadoMasivo/g-1")
+        assert "href" not in avance.lotes["600001"]  # no se toca el avance
+
+    def test_el_lote_de_comparacion_es_el_mas_nuevo_con_certificado_normal(self, consolidado):
+        avance = _AvanceDePrueba(
+            {
+                "600001": {"lote": "600001", "href": "v"},
+                "700010": {"lote": "700010", "href": "a"},
+                "700030": {"lote": "700030", "href": "b"},
+            }
+        )
+        registro, cert = bot.lote_de_comparacion(consolidado, avance)
+        assert (registro["lote"], cert.lote, len(cert.radicadas)) == ("700030", "700030", 2)
+        assert bot.lote_de_comparacion(consolidado, _AvanceDePrueba({"600001": {}})) is None
+
+    def test_la_comparacion_con_el_certificado(self, consolidado):
+        cert = next(c for c in consolidado.certificados if c.lote == "700010")
+        facturas = [[f.factura, "$1", "Radicada", f.radicado] for f in cert.radicadas]
+        igual = bot.comparar_con_el_certificado(_resumen_leido("700010", facturas), cert, {"HUS"})
+        assert (
+            igual["reconocio"],
+            igual["en_pestana"],
+            igual["en_certificado"],
+            igual["iguales"],
+        ) == (
+            True,
+            3,
+            3,
+            3,
+        )
+        # El portal las muestra sin el prefijo: se comparan por el número.
+        sin_prefijo = [[f.factura[3:], "$1", "Radicada", f.radicado] for f in cert.radicadas]
+        por_numero = bot.comparar_con_el_certificado(
+            _resumen_leido("700010", sin_prefijo), cert, {"HUS"}
+        )
+        assert (por_numero["reconocio"], por_numero["iguales"]) == (True, 3)
+        # Si falta una, se dice cuál.
+        falta = bot.comparar_con_el_certificado(
+            _resumen_leido("700010", facturas[:2]), cert, {"HUS"}
+        )
+        assert falta["reconocio"] and falta["iguales"] == 2
+        assert falta["solo_en_certificado"] == [cons.factura_dgh(cert.radicadas[2].factura)]
+        # Ninguna coincide: esa columna no es la de las facturas.
+        otras = bot.comparar_con_el_certificado(
+            _resumen_leido("700010", [["HUS111111", "$1"], ["HUS222222", "$2"]]), cert, {"HUS"}
+        )
+        assert not otras["reconocio"] and otras["solo_en_pestana"] == [
+            "HUS0000111111",
+            "HUS0000222222",
+        ]
+        nada = bot.comparar_con_el_certificado(_resumen_leido("700010", None), cert, {"HUS"})
+        assert not nada["reconocio"] and nada["en_pestana"] == 0
+
+    def test_lo_que_trajo_el_resumen_en_una_linea(self):
+        leido = _resumen_leido("1", [["HUS1001", "$1"], ["HUS1002", "$2"]])
+        assert bot.lo_que_trajo_el_resumen(leido, {"HUS"}) == (
+            "«Detalle»: sin tablas; «Facturas»: 2 fila(s) en 1 tabla(s); 2 factura(s) reconocida(s)"
+        )
+        leido["pestanas"][0]["hallada"] = False
+        assert bot.lo_que_trajo_el_resumen(leido, {"HUS"}).startswith("«Detalle»: no está; ")
+
+    def test_el_resumen_que_quedo_a_medias_se_vuelve_a_leer(self, tmp_path):
+        leido = _resumen_leido("600001", [])
+        bot.guardar_resumen(tmp_path, leido)
+        assert bot.resumen_guardado(tmp_path, "600001") == leido
+        bot.guardar_resumen(tmp_path, leido | {"ok": False, "notas": ["no encontré la pestaña"]})
+        assert bot.resumen_guardado(tmp_path, "600001") is None
+        assert bot.resumen_guardado(tmp_path, "999") is None
+        assert not list((tmp_path / "_robot" / "resumenes").glob("*.tmp"))
+
+    def test_las_cifras_de_la_corrida(self):
+        cifras = bot.CifrasVacios(vacios=5, leidos=3, ya_estaban=2, facturas=40, comparacion="x")
+        assert cifras.texto() == [
+            "Lotes vacíos de esta cuenta: 5",
+            "Leídos ahora: 3",
+            "Ya estaban leídos: 2",
+            "Con error: 0",
+            "Facturas que traían, según la pestaña «Facturas»: 40",
+            "Lote de comparación: x",
+        ]
+
+
+def _lotes_con_vacios() -> list[dict]:
+    """Los doce lotes de siempre y tres con el certificado vacío. La pestaña «Facturas»
+    del 660001 trae siete facturas (dos páginas): dos quedaron radicadas en otro lote.
+    La del 660002 no trae ninguna. La del 660003 trae dos, y Mis Radicaciones dice 3."""
+    lotes = _lotes_de_prueba()
+    radicadas = [(r, f) for r, f, _ in lotes[3]["filas"]][:2]
+    en_pestana = {
+        "660001": [[f, "$254.500,00", "Rechazada", ""] for _, f in radicadas]
+        + [[f"HUS99000{i}", "$38.300,00", "Rechazada", ""] for i in range(1, 6)],
+        "660002": [],
+        "660003": [
+            ["HUS990010", "$1.000,00", "Devuelta", ""],
+            ["HUS990011", "$2.000,00", "Devuelta", ""],
+        ],
+    }
+    cantidades = {"660001": 7, "660002": 12, "660003": 3}
+    detalle = (
+        "<table><thead><tr><th>Validación</th><th>Resultado</th></tr></thead><tbody>"
+        "<tr><td>Estructura del RIPS</td><td>Rechazado</td></tr></tbody></table>"
+    )
+    for i, numero in enumerate(en_pestana):
+        guid = str(uuid.uuid4())
+        lotes.append(
+            {
+                "lote": numero,
+                "guid": guid,
+                "fecha": datetime(2026, 11, 6, 9, i),
+                "filas": [],
+                "pdf": pdf_de_certificado(
+                    numero, guid, [], cantidad=cantidades[numero], sin_fecha_ni_total=True
+                ),
+                "certificado": True,
+                "cantidad": cantidades[numero],
+                "en_pestana": en_pestana[numero],
+                "detalle": detalle,
+            }
+        )
+    return lotes
+
+
+def _resumen_en_disco(salida: Path, lote: str) -> dict:
+    return json.loads((salida / "_robot" / "resumenes" / f"{lote}.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("pestanas", ["en-la-pagina", "se-piden", "con-cuenta"])
+def test_vacios_lee_las_pestanas_de_cada_lote_vacio(portal, correr, pestanas, caplog):
+    falso = portal(_lotes_con_vacios(), pestanas=pestanas)
+    assert correr(falso, "--todos") == 1  # 1: el 658040 no tiene certificado
+    salida = correr.salida
+    abiertos_antes = len(falso.resumenes)
+    caplog.clear()
+    assert correr(falso, "--vacios") == 0
+    # Abrió cuatro «Resumen»: el de comparación (el lote normal más nuevo) y los tres vacíos.
+    assert falso.resumenes[abiertos_antes:] == ["658120", "660001", "660002", "660003"]
+    assert sorted(p.stem for p in (salida / "_robot" / "resumenes").glob("*.json")) == [
+        "658120",
+        "660001",
+        "660002",
+        "660003",
+    ]
+    lotes = {x["lote"]: x for x in falso.lotes}
+
+    # El lote de comparación: la pestaña trae las mismas facturas de su certificado.
+    comparacion = _resumen_en_disco(salida, "658120")
+    assert comparacion["comparacion"]["reconocio"]
+    assert comparacion["comparacion"]["iguales"] == len(lotes["658120"]["filas"])
+    assert "BIEN: la pestaña «Facturas» trae las mismas" in caplog.text
+
+    # 660001: las siete facturas, con las dos páginas de la tabla.
+    leido = _resumen_en_disco(salida, "660001")
+    assert leido["ok"] and leido["notas"] == [] and leido["avisos"] == []
+    assert dict(leido["campos"])["N. Lote"] == "660001"
+    assert dict(leido["campos"])["Cantidad facturas"] == "7"
+    assert dict(leido["campos"])["Valor Total Radicado"] == "$0,00"
+    detalle, facturas = leido["pestanas"]
+    assert (detalle["nombre"], facturas["nombre"]) == ("Detalle", "Facturas")
+    assert detalle["tablas"][0]["encabezados"] == ["Validación", "Resultado"]
+    assert detalle["tablas"][0]["filas"] == [["Estructura del RIPS", "Rechazado"]]
+    (tabla,) = facturas["tablas"]
+    assert tabla["encabezados"] == ["N. Factura", "Valor", "Estado", "N. Radicado"]
+    assert tabla["filas"] == lotes["660001"]["en_pestana"]
+    assert "Siguiente" in tabla["modo"]
+    # 660002: la pestaña no trae ninguna.
+    (vacia,) = _resumen_en_disco(salida, "660002")["pestanas"][1]["tablas"]
+    assert vacia["filas"] == [] and vacia["vacia"] == "Ningún dato disponible en esta tabla"
+    # 660003: trae dos y Mis Radicaciones dice tres. Se anota, y queda leído.
+    tercero = _resumen_en_disco(salida, "660003")
+    assert tercero["ok"] and tercero["avisos"] == [
+        "Mis Radicaciones dice 3 facturas y la pestaña «Facturas» trae 2"
+    ]
+    if pestanas == "se-piden":
+        assert falso.facturas_pedidas == ["658120", "660001", "660002", "660003"]
+
+    # La pantalla del lote de comparación y la del primer vacío quedan guardadas.
+    mapa = sorted(p.name for p in (salida / "_robot" / "mapa_resumen").iterdir())
+    for lote in ("658120", "660001"):
+        for parte in ("1_lote", "2_detalle", "3_facturas"):
+            assert f"lote_{lote}_{parte}.png" in mapa
+            assert f"esqueleto_lote_{lote}_{parte}.html" in mapa
+    assert not any("660002" in nombre or "660003" in nombre for nombre in mapa)
+    # El esqueleto guarda cómo está armada la pestaña, sin los datos: los encabezados
+    # quedan, y las facturas y los valores van tapados.
+    esqueleto = (
+        salida / "_robot" / "mapa_resumen" / "esqueleto_lote_660001_3_facturas.html"
+    ).read_text("utf-8")
+    assert '<table id="tf"' in esqueleto and "N. Factura" in esqueleto
+    assert "HUS990001" not in esqueleto and "38.300" not in esqueleto
+
+    # El consolidado lo pasa al Excel.
+    (excel,) = salida.glob("CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_*.xlsx")
+    libro = openpyxl.load_workbook(excel)
+    filas = list(libro["FACTURAS DE LOTES SIN RADICAR"].iter_rows(min_row=2, values_only=True))
+    del_660001 = [f for f in filas if f[0] == 660001]
+    assert [f[2] for f in del_660001] == [f[0] for f in lotes["660001"]["en_pestana"]]
+    radicado, factura, _ = lotes["657960"]["filas"][0]
+    assert del_660001[0][3] == f"Sí: lote 657960 (radicado {radicado})"
+    assert del_660001[0][2] == factura
+    assert [f[3] for f in del_660001[2:]] == ["No, en ningún certificado leído"] * 5
+    assert [f[3] for f in filas if f[0] == 660002] == [
+        "La pestaña «Facturas» no trae facturas: Ningún dato disponible en esta tabla"
+    ]
+    assert len([f for f in filas if f[0] == 660003]) == 2
+    assert len(list(libro["DETALLE DE LOTES SIN RADICAR"].iter_rows(min_row=2))) == 3
+    assert (
+        "Lotes vacíos con el «Resumen» leído en el portal: 3 de 3. Traían 9 facturas: 2 radicadas"
+        in caplog.text
+    )
+    assert "Lotes vacíos de esta cuenta: 3" in caplog.text
+    _sin_la_clave(salida)
+
+
+def test_vacios_no_oprime_el_renglon_del_menu_que_se_llama_igual(portal, correr, monkeypatch):
+    """En el menú hay un renglón «Facturas». La pestaña es la que está junto a «Lote» y
+    «Detalle»: el robot no puede oprimir el del menú."""
+    falso = portal(_lotes_con_vacios())
+    assert correr(falso, "--todos") == 1
+    oprimio: list[bool] = []
+    original = bot.leer_tablas_visibles
+
+    def mirar(page):
+        oprimio.append(bool(page.evaluate("() => !!window.__seOprimioElMenu")))
+        return original(page)
+
+    monkeypatch.setattr(bot, "leer_tablas_visibles", mirar)
+    assert correr(falso, "--vacios") == 0
+    assert oprimio and not any(oprimio)
+
+
+def test_vacios_sigue_donde_iba(portal, correr, caplog):
+    falso = portal(_lotes_con_vacios())
+    assert correr(falso, "--todos") == 1
+    salida = correr.salida
+    inicio = len(falso.resumenes)
+    # El piloto: el lote de comparación y un solo lote vacío.
+    assert correr(falso, "--vacios", "--max-lotes", "1") == 0
+    assert falso.resumenes[inicio:] == ["658120", "660001"]
+    # Después, los que faltan. El de comparación se lee otra vez; su pantalla no se
+    # guarda de nuevo, ni la de otro lote vacío.
+    mapa_antes = sorted(p.name for p in (salida / "_robot" / "mapa_resumen").iterdir())
+    assert correr(falso, "--vacios") == 0
+    assert falso.resumenes[inicio + 2 :] == ["658120", "660002", "660003"]
+    assert sorted(p.name for p in (salida / "_robot" / "mapa_resumen").iterdir()) == mapa_antes
+    # Con todo leído no vuelve a abrir ningún «Resumen».
+    caplog.clear()
+    hasta_aqui = len(falso.resumenes)
+    assert correr(falso, "--vacios") == 0
+    assert len(falso.resumenes) == hasta_aqui
+    assert "Los lotes vacíos de esta cuenta ya estaban leídos." in caplog.text
+    assert "Ya estaban leídos: 3" in caplog.text
+
+
+def test_vacios_si_no_reconoce_las_facturas_deja_las_pantallas_y_para(portal, correr, caplog):
+    """Las pestañas de «Detalle» y «Facturas» no se habían visto por dentro al escribir el
+    robot. Si no reconoce las facturas del lote de comparación, no recorre los 204: lee
+    uno, deja las pantallas y para."""
+    falso = portal(_lotes_con_vacios(), pestanas="de-adorno")
+    assert correr(falso, "--todos") == 1
+    salida = correr.salida
+    inicio = len(falso.resumenes)
+    caplog.clear()
+    assert correr(falso, "--vacios") == 1
+    assert falso.resumenes[inicio:] == ["658120", "660001"]
+    assert not _resumen_en_disco(salida, "658120")["comparacion"]["reconocio"]
+    assert (
+        "no reconocí las facturas en la pestaña «Facturas» del lote de comparación" in caplog.text
+    )
+    assert "mande esa carpeta para ajustar el robot" in caplog.text
+    mapa = sorted(p.name for p in (salida / "_robot" / "mapa_resumen").iterdir())
+    assert "lote_658120_1_lote.png" in mapa and "lote_660001_1_lote.png" in mapa
+    assert "esqueleto_lote_660001_3_facturas.html" in mapa
+    # El esqueleto guarda cómo está armada la pantalla, que es lo que hace falta para
+    # ajustar el robot.
+    esqueleto = (
+        salida / "_robot" / "mapa_resumen" / "esqueleto_lote_658120_3_facturas.html"
+    ).read_text("utf-8")
+    assert 'data-robot-pestana="FACTURAS"' in esqueleto
+    assert "oprimí la pestaña «Facturas» y la pantalla no cambió" in caplog.text
+
+
+def test_vacios_si_se_cae_la_sesion_vuelve_a_entrar(portal, correr):
+    falso = portal(_lotes_con_vacios())
+    assert correr(falso, "--todos") == 1
+    entradas = falso.entradas
+    falso.cerrar_sesion_en_resumen = len(falso.resumenes) + 3  # al abrir el segundo vacío
+    assert correr(falso, "--vacios") == 0
+    assert falso.entradas == entradas + 2  # la de la corrida y la de volver a entrar
+    assert _resumen_en_disco(correr.salida, "660002")["ok"]
+    assert _resumen_en_disco(correr.salida, "660003")["ok"]
+
+
+def test_vacios_sin_certificados_vacios_no_abre_el_navegador(portal, correr, capsys):
+    falso = portal()
+    assert correr(falso, "--todos") == 1
+    entradas = falso.entradas
+    assert correr(falso, "--vacios") == 0
+    assert falso.entradas == entradas
+    assert "Ningún certificado de la carpeta está vacío" in capsys.readouterr().out
+
+
+def test_vacios_sin_certificados_en_la_carpeta(portal, correr, capsys):
+    assert correr(portal(), "--vacios") == 2
+    assert "en esa carpeta no hay certificados" in capsys.readouterr().out

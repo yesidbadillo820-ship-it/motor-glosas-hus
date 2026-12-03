@@ -63,7 +63,11 @@ from app.models.db import (
     ROL_VIEWER,
 )
 from app.utils.moneda import parse_valor_cop
-from app.utils.html_a_texto import dictamen_a_texto_plano, quitar_cuadros_de_trabajo
+from app.utils.html_a_texto import (
+    dictamen_a_texto_plano,
+    extracto_del_dictamen,
+    quitar_cuadros_de_trabajo,
+)
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -11628,14 +11632,15 @@ def asistente_ficha(
         .all()
     )
     for c in casos_q:
-        d = c.dictamen or ""
         casos.append(
             {
                 "glosa_id": c.id,
                 "estado": c.estado,
                 "valor_objetado": int(float(c.valor_objetado or 0)),
                 "valor_recuperado": int(float(c.valor_recuperado or 0)),
-                "dictamen_extracto": (d[:160] + ("…" if len(d) > 160 else "")),
+                # El comienzo del TEXTO del dictamen. Antes eran los primeros 160
+                # caracteres del HTML, y en la tarjeta se leía «<div style=…».
+                "dictamen_extracto": extracto_del_dictamen(c.dictamen, 160),
             }
         )
 
@@ -11866,8 +11871,7 @@ def casos_similares_resueltos(
 
     items = []
     for g in rows:
-        d = g.dictamen or ""
-        extracto = d[:200] + ("..." if len(d) > 200 else "")
+        extracto = extracto_del_dictamen(g.dictamen, 200)
         items.append(
             {
                 "glosa_id": g.id,

@@ -17,6 +17,9 @@ Este módulo es la única fuente de verdad para esa conversión:
     PDF radicable para reconstruir la tabla de cabecera en reportlab).
   - `extraer_tabla_cabecera(html)` → (filas, html_sin_esa_tabla) para
     render estructurado de la primera tabla del dictamen.
+  - `extracto_del_dictamen(html, largo)` → el comienzo del escrito en un
+    renglón de texto, para mostrar un dictamen de muestra (los «Casos
+    similares» del asistente). Recorta el TEXTO, nunca el HTML.
 """
 
 import html as _html
@@ -28,6 +31,7 @@ __all__ = [
     "extraer_tabla_cabecera",
     "quitar_cuadros_de_trabajo",
     "escrito_para_la_entidad",
+    "extracto_del_dictamen",
 ]
 
 PAT_TABLE = re.compile(r"<table[^>]*>.*?</table>", re.IGNORECASE | re.DOTALL)
@@ -415,6 +419,32 @@ def dictamen_a_texto_plano(contenido) -> str:
     texto = re.sub(r" ?\n ?", "\n", texto)
     texto = re.sub(r"\n{3,}", "\n\n", texto)
     return texto.strip()
+
+
+def extracto_del_dictamen(html, largo: int = 160) -> str:
+    """El comienzo del escrito en un renglón de texto, para mostrar un dictamen de muestra.
+
+    03-12-2026. La tarjeta «Asistente IA» de «Analizar glosa» mostraba en «Casos
+    similares» los primeros 160 caracteres del campo `dictamen`, que es HTML. Lo que
+    se leía era «<div style="background:#ede9fe;border-left:4px solid…» y no el
+    dictamen (pantallazo de Yesid del 01-12-2026). Recortar el HTML deja etiquetas a
+    medias y casi nada de texto: aquí se saca primero el texto y después se recorta.
+
+    No lleva los recuadros de trabajo ni la tabla de cabecera (CÓDIGO GLOSA / VALOR
+    OBJETADO / CÓDIGO RESPUESTA): en un caso similar el código es el mismo, y lo que
+    se quiere ver es cómo se respondió. Si al quitarlos no queda nada, va el texto de
+    lo que haya: un extracto vacío diría «sin dictamen», y sí lo hay.
+    """
+    if not html:
+        return ""
+    crudo = str(html)
+    limpio = quitar_cuadros_de_trabajo(crudo) or crudo
+    _, resto = extraer_tabla_cabecera(limpio)
+    texto = dictamen_a_texto_plano(resto) or dictamen_a_texto_plano(limpio)
+    texto = re.sub(r"\s+", " ", texto or dictamen_a_texto_plano(crudo)).strip()
+    if len(texto) <= largo:
+        return texto
+    return texto[:largo].rstrip() + "…"
 
 
 def escrito_para_la_entidad(html: str) -> str:

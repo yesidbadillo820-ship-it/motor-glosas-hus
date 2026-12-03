@@ -79,7 +79,13 @@ echo         01-01-2025 hasta hoy. Si se corta, sigue donde iba.
 echo     [3] UNOS LOTES - solo los numeros de lote que usted escriba.
 echo     [4] CONSOLIDADO - arma el Excel con lo ya bajado: lote, numero
 echo         de radicado, numero de factura y valor radicado.
-echo     [5] Salir
+echo     [5] LOTES VACIOS, PILOTO - lee en el portal que facturas tenia
+echo         UNO de los lotes que traen el certificado vacio. Va antes
+echo         del 6.
+echo     [6] LOTES VACIOS, TODOS - lo mismo con todos los lotes vacios de
+echo         la cuenta con la que usted entre. Si se corta, sigue donde
+echo         iba. Se corre una vez con cada cuenta.
+echo     [7] Salir
 echo.
 echo   Para hacer las tres cuentas a la vez, abra este archivo tres veces
 echo   y entre con una cuenta distinta en cada ventana.
@@ -91,7 +97,9 @@ if "%OPC%"=="1" goto piloto
 if "%OPC%"=="2" goto todos
 if "%OPC%"=="3" goto lotes
 if "%OPC%"=="4" goto consolidado
-if "%OPC%"=="5" goto fin
+if "%OPC%"=="5" goto vacios_piloto
+if "%OPC%"=="6" goto vacios
+if "%OPC%"=="7" goto fin
 goto menu
 
 :piloto
@@ -121,6 +129,18 @@ goto despues
 
 :consolidado
 %PYEXE% "%ROBOT%" --consolidar
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:vacios_piloto
+call :como_entrar
+%PYEXE% "%ROBOT%" --vacios --max-lotes 1
+set "RC=%ERRORLEVEL%"
+goto despues
+
+:vacios
+call :como_entrar
+%PYEXE% "%ROBOT%" --vacios
 set "RC=%ERRORLEVEL%"
 goto despues
 
