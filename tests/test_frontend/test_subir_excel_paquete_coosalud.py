@@ -42,6 +42,9 @@ def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
         "'/paquete/base-dgh/buscar'",
         "'/paquete/objeciones/zip'",
         "'/paquete/objeciones/archivo?ruta='",
+        "'/paquete/masivo'",
+        "'/paquete/masivo/zip'",
+        "'/paquete/masivo/archivo?ruta='",
     ):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
@@ -59,6 +62,7 @@ var V2 = {
   fechaDia: function(v){ return v ? 'DIA(' + v + ')' : '—'; },
   vacio: function(t, p){ return '<div class="vacio">' + t + ' · ' + p + '</div>'; },
   icono: function(n){ return '[' + n + ']'; },
+  hoyISO: function(){ return '2026-12-03'; },
   tarjeta: function(t){ return '<div class="tarjeta" data-tono="' + (t.tono||'') + '"><b>' + t.etiqueta + '</b>:' + t.valor + '</div>'; }
 };
 """
@@ -82,6 +86,10 @@ def _node(guion: str):
             "bajarObj",
             "erroresDghHtml",
             "objecionesHtml",
+            "pasoMasivo",
+            "masivoEnCurso",
+            "bajarMas",
+            "masivoHtml",
             "pasosPaqueteHtml",
             "paqueteHtml",
         )
@@ -90,6 +98,8 @@ def _node(guion: str):
     piezas = JS[i : JS.index("\n  function loteActivo(", i)] + piezas
     j = JS.index("  var NOMBRE_TRABAJO = {")
     piezas = JS[j : JS.index("\n  function pasoObjeciones(", j)] + piezas
+    k = JS.index("  var NOMBRE_GRUPO = {")
+    piezas = JS[k : JS.index("\n  function pasoMasivo(", k)] + piezas
     r = subprocess.run(
         ["node", "-e", _ENTORNO + piezas + guion],
         capture_output=True,
@@ -257,10 +267,26 @@ const salida = { errores: [] };
     page.click('[data-obj-archivo*="OBJECIONES COOSALUD"]'),
   ]);
   salida.descarga_objeciones = obj.suggestedFilename();
-  if (process.argv[7]) {
-    // La foto (FOTO_PAQUETE) es de la sección de OBJECIONES: la página tiene su propio scroll.
-    const sec = await page.evaluateHandle(() => document.querySelector('#eu-paq-obj-t').parentElement);
-    await sec.screenshot({ path: process.argv[7] });
+  // 6. El MASIVO para el Ing., con el export de SEGUIMIENTO (CO-25 a CO-30).
+  await page.setInputFiles('#eu-mas-form input[name="export"]', process.argv[7]);
+  await page.fill('#eu-mas-form input[name="fecha"]', '2026-12-10');
+  await page.click('#eu-mas-form button[type="submit"]');
+  await page.waitForSelector('[data-mas-archivo*="MASIVO COOSALUD"]', { timeout: 120000 });
+  salida.masivo = (await page.$eval('#eu-paq-mas-t', (h) => h.parentElement.textContent)).replace(/\s+/g, ' ');
+  salida.correo = await page.inputValue('#eu-mas-correo');
+  const [mas] = await Promise.all([
+    page.waitForEvent('download', { timeout: 30000 }),
+    page.click('[data-mas-archivo*="MASIVO COOSALUD"]'),
+  ]);
+  salida.descarga_masivo = mas.suggestedFilename();
+  salida.pasos_al_final = (await page.textContent('.eu-pasos')).replace(/\s+/g, ' ');
+  if (process.argv[8]) {
+    // Las fotos (FOTO_PAQUETE): las secciones de OBJECIONES y del MASIVO (la página tiene
+    // su propio scroll, así que una foto de la página entera no las muestra).
+    for (const [id, sufijo] of [['#eu-paq-obj-t', ''], ['#eu-paq-mas-t', '-masivo']]) {
+      const sec = await page.evaluateHandle((s) => document.querySelector(s).parentElement, id);
+      await sec.screenshot({ path: process.argv[8].replace(/\.png$/, sufijo + '.png') });
+    }
   }
   await nav.close();
   console.log(JSON.stringify(salida));
@@ -281,6 +307,10 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
 
     base_dgh = carpeta / "DGReport.xlsx"
     base_dgh.write_bytes(_base_dgh())
+    from tests.test_api.test_subir_excel_paquete_coosalud_api import _export_seguimiento
+
+    export = carpeta / "SEGUIMIENTO.xlsx"
+    export.write_bytes(_export_seguimiento())
     s = _guion_en_el_navegador(
         motor_de_prueba,
         _GUION,
@@ -288,6 +318,7 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
         str(zip_vco),
         str(hoja),
         str(base_dgh),
+        str(export),
         os.environ.get("FOTO_PAQUETE", ""),
     )
     assert s["errores"] == [], s["errores"]
@@ -314,6 +345,14 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     # G-01: el nombre y el OBJECIONES llevan la fecha del cargue (la de la ventana).
     a, m, d = s["fecha_en_la_ventana"].split("-")
     assert s["descarga_objeciones"] == f"OBJECIONES COOSALUD {d}-{m}-{a} LOTE 01.xlsx"
+    # El MASIVO: VERDE, con su correo para copiar (CO-30) y el archivo para bajar.
+    assert (
+        "VERDE" in s["masivo"] and "Calidad a tiempo sin respuesta médica (CO-29): 1" in s["masivo"]
+    )
+    assert s["correo"].startswith("Asunto: Cargue masivo trámite de objeciones - COOSALUD")
+    assert "Buen día Ing. Nelson" in s["correo"]
+    assert s["descarga_masivo"] == "MASIVO COOSALUD 10122026.xlsx"
+    assert "✓ MASIVO para el Ing." in s["pasos_al_final"]
 
 
 def _vco(**cambios):
@@ -478,3 +517,73 @@ def test_objeciones_listos_con_verde_rojo_y_lo_que_falta():
     )
     assert 'name="sacar"' not in r["html"] and "la dio coord@hus.test" in r["html"]
     assert "✓ OBJECIONES para DGH" in r["pasos"] and "VERDE" in r["pasos"]
+
+
+def _mas(**masivo):
+    return _node(
+        f"var D = {json.dumps(_paquete(masivo=masivo))};"
+        "process.stdout.write(JSON.stringify({html: masivoHtml(D.resultado), "
+        "pasos: pasosPaqueteHtml(D), sigue: masivoEnCurso(D.resultado)}));"
+    )
+
+
+def test_el_masivo_para_el_ing_segun_como_va():
+    # Sin export: pide subirlo, y sin la radicación guardada, dice que vuelva a armar.
+    r = _mas(con_radicacion=False)
+    assert 'id="eu-mas-form"' in r["html"] and 'name="export" accept=".xlsx" required' in r["html"]
+    assert "no tiene guardada su radicación de Cartera" in r["html"]
+    assert "Falta el export de SEGUIMIENTO" in r["pasos"] and r["sigue"] is False
+    # Con el export guardado no se exige subirlo otra vez.
+    r = _mas(con_radicacion=True, export_actual={"nombre": "SEGUIMIENTO.xlsx", "bytes": 10})
+    assert "ya está «SEGUIMIENTO.xlsx»" in r["html"] and "required/>" in r["html"]
+    assert 'name="export" accept=".xlsx"/>' in r["html"]
+    # Armando: sin formulario, dice en qué va y la página pregunta sola.
+    r = _mas(estado="ARMANDO", paso="Leyendo el export…")
+    assert "Armando el MASIVO…" in r["html"] and "eu-mas-form" not in r["html"]
+    assert r["sigue"] is True
+    # No salió: el motivo.
+    r = _mas(estado="ERROR", error="Ningún concepto del export es de este paquete")
+    assert "No salió el MASIVO." in r["html"] and "Ningún concepto" in r["html"]
+
+
+def test_el_masivo_listo_con_su_correo_y_lo_que_no_va():
+    archivo = {
+        "nombre": "MASIVO COOSALUD 10122026.xlsx",
+        "ruta": "MASIVO COOSALUD 10122026.xlsx",
+        "facturas": 3,
+        "conceptos": 6,
+        "valor": 4900,
+        "verde": True,
+        "quejas": [],
+    }
+    r = _mas(
+        estado="LISTO",
+        verde=True,
+        archivos=[archivo],
+        extemporaneas=2,
+        a_tiempo=3,
+        calidad_sin_respuesta=1,
+        no_van={"Sin fecha de radicación de la factura": 1},
+        bandeja={
+            "conceptos": 6,
+            "en_la_bandeja": 2,
+            "grupos": {"sin_analizar": 1, "respondida": 1},
+        },
+        correo="Asunto: Cargue masivo trámite de objeciones - COOSALUD",
+        revisar_archivo="MASIVO COOSALUD 10122026 - REVISAR (no se sube).xlsx",
+        leame="LEAME MASIVO.txt",
+    )
+    html = r["html"]
+    assert 'data-mas-archivo="MASIVO COOSALUD 10122026.xlsx"' in html and ">VERDE<" in html
+    assert "RE9502 (extemporáneas): <b>2</b>" in html and "(CO-29): <b>1</b>" in html
+    assert "Sin fecha de radicación de la factura: 1" in html
+    assert "están 2 de 6 conceptos: 1 sin analizar, 1 respondidas" in html
+    assert "no cambia nada en la bandeja (P-300)" in html
+    assert 'id="eu-mas-correo"' in html and 'id="eu-mas-copiar"' in html
+    assert "Volver a armar el MASIVO" in html and "✓ MASIVO para el Ing." in r["pasos"]
+    # Un archivo en ROJO no se ofrece, se dice por qué y no hay correo.
+    rojo = dict(archivo, verde=False, quejas=["2 Oid repetidos"])
+    r = _mas(estado="LISTO", verde=False, archivos=[rojo], correo="Asunto: …")
+    assert 'data-mas-archivo="MASIVO COOSALUD 10122026.xlsx"' not in r["html"]
+    assert "salió en ROJO: no se manda." in r["html"] and "2 Oid repetidos" in r["html"]
+    assert 'id="eu-mas-correo"' not in r["html"] and "ROJO" in r["pasos"]

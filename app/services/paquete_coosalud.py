@@ -39,8 +39,15 @@ código del consolidado (`consolidar_coosalud.armar_lote`) y el verificador de
 `tools/verificar_objeciones_dgh.py`; con ROJO no se descarga. Si DGH devuelve errores,
 se sube su Excel y sale el lote COMPLETO otra vez (DGH-01). Ver `armar_objeciones`.
 
+EL MASIVO PARA EL ING. (Parte 4, CO-25 a CO-30). Con el export de SEGUIMIENTO de DGH, el
+MASIVO sale con el código del robot de trámites (`respuesta_tramites_dgh.armar_masivo`) y
+la misma radicación de Cartera con que salió la planilla de VCO (se guarda al armar el
+paquete). Cada archivo terminado se relee y el correo sale con el formato del MASIVO del
+Ing. del motor (`masivo_del_ing.correo`). Ver `armar_masivo`.
+
 LO QUE NO HACE. No sube nada a VCO ni a DGH por su cuenta (VCO va por la cola, con su
-piloto y la orden del auditor), no toca la bandeja y no llama a la IA.
+piloto y la orden del auditor), no escribe en la bandeja (del MASIVO solo cuenta cómo están
+esos conceptos allá, P-300) y no llama a la IA.
 """
 
 from __future__ import annotations
@@ -393,6 +400,7 @@ def armar(
         # 3. La radicación del hospital (CO-04) y la planilla única (CO-06).
         avisar("Buscando la radicación de cada factura en los libros de Cartera…")
         control, origen = radicacion(fuentes, {f: (d or date.min) for f, d in ultima_glosa.items()})
+        _guardar_control(salida.parent / ARCHIVO_RADICACION, control)
         sin_rad = [f for f in facturas if f not in control]
         avisar("Armando la planilla de VCO…")
         h_rta, f_rta, res_rta = coo.generar_respuestas_glosas(
@@ -1168,6 +1176,12 @@ def correr(
                     # G-01: el OBJECIONES lleva la fecha del cargue; con otra, se vuelve a armar.
                     resumen.pop("objeciones", None)
                     shutil.rmtree(carpeta / CARPETA_OBJECIONES, ignore_errors=True)
+                # El MASIVO sale con la radicación de Cartera del paquete (CO-25), que
+                # puede cambiar al volver a armar: el de antes ya no sirve.
+                habia_masivo = bool(antes.get("masivo"))
+                shutil.rmtree(carpeta / CARPETA_MASIVO, ignore_errors=True)
+                for viejo_zip in carpeta.glob("MASIVO COOSALUD *.zip"):
+                    viejo_zip.unlink(missing_ok=True)
                 proceso.resumen_json = json.dumps(resumen, ensure_ascii=False, default=str)
                 proceso.estado = pe.TERMINADO
                 proceso.paso_actual = None
@@ -1203,6 +1217,14 @@ def correr(
                         "PASO",
                         "Cambió la fecha del cargue: los OBJECIONES de antes se borraron. Vuelva a "
                         "armarlos, con la base de DGH que ya está (G-01).",
+                    )
+                if habia_masivo:
+                    pe._evento(
+                        db,
+                        proceso,
+                        "PASO",
+                        "El MASIVO de antes se borró: la radicación de Cartera pudo cambiar. Vuelva "
+                        "a armarlo con el export de SEGUIMIENTO que ya está (CO-25).",
                     )
                 pe._evento(db, proceso, "TERMINADO", f"Terminado en {proceso.duracion_s} s.")
                 db.commit()
@@ -2154,8 +2176,23 @@ def _pedir_objeciones(
     return {"estado": ARMANDO, "errores": registro}
 
 
-def correr_objeciones(proceso_id: int) -> None:
-    """Arma los OBJECIONES de un paquete. Corre en un hilo, con su propia sesión."""
+@dataclass(frozen=True)
+class _Trabajo:
+    """Un trabajo largo del paquete que corre por detrás (los OBJECIONES, el MASIVO)."""
+
+    clave: str  # dónde queda en el resumen del proceso
+    no_salio: str  # «No salieron los OBJECIONES», para el error
+    que: str  # «los OBJECIONES», para el error inesperado
+    carpeta: str  # la carpeta del proceso donde deja sus archivos
+    prefijo_zip: str  # el de su ZIP, en la carpeta del proceso
+    armar: Callable[[Any, Any, dict[str, Any], Callable[[str], None]], dict[str, Any]]
+    al_terminar: Callable[[Any, Any, dict[str, Any]], None]
+
+
+def _por_detras(proceso_id: int, trabajo: _Trabajo) -> None:
+    """Corre un trabajo del paquete en el hilo actual, con su propia sesión: mientras
+    avanza deja el paso en `resumen[clave]`, y al final su resultado (LISTO) o el error,
+    que se dice en la página y en el historial (mandamiento 6)."""
     from app.database import SessionLocal
     from app.models.db import ProcesoEntradaRecord
     from app.services import procesos_entrada as pe
@@ -2171,83 +2208,41 @@ def correr_objeciones(proceso_id: int) -> None:
             return
         try:
             r = resumen_de(proceso)
-            entrada = zip_guardado(proceso.codigo)
-            base = ruta_de_la_base(proceso.codigo)
-            if entrada is None:
-                raise PaqueteInvalido(
-                    "El ZIP de este paquete ya no está guardado: súbalo otra vez."
-                )
-            if base is None:
-                raise PaqueteInvalido("Falta la base de DGH de las facturas del paquete (CO-16).")
-            fecha = date.fromisoformat(str(r.get("fecha_cargue")))
-            carpeta = carpeta_del_proceso(proceso.codigo)
-            errores = (
-                sorted((carpeta / CARPETA_ERRORES).glob("*.xlsx"))
-                if (carpeta / CARPETA_ERRORES).is_dir()
-                else []
-            )
 
             def avisar(texto: str) -> None:
                 _cambiar_resumen(
-                    db, proceso, lambda x: x.setdefault("objeciones", {}).update(paso=texto[:200])
+                    db,
+                    proceso,
+                    lambda x: x.setdefault(trabajo.clave, {}).update(paso=texto[:200]),
                 )
 
-            o = armar_objeciones(
-                entrada,
-                base=base,
-                fecha_cargue=fecha,
-                salida=carpeta / CARPETA_OBJECIONES,
-                errores=errores,
-                ya_objetadas=_ya_objetadas(proceso.codigo),
-                sacar_no_seleccionables=bool(r.get("orden_sacar_no_seleccionables")),
-                codigo=proceso.codigo,
-                avisar=avisar,
-            )
+            o = trabajo.armar(db, proceso, r, avisar)
             o.update(
                 {
                     "estado": LISTO,
                     "paso": None,
                     "error": None,
-                    "fecha_cargue": fecha.isoformat(),
                     "armado_en": ahora_utc().isoformat(),
                     "segundos": round(time.monotonic() - inicio, 1),
-                    "base": {"nombre": base.name, "bytes": base.stat().st_size},
-                    "pedido_por": _objeciones_de(r).get("pedido_por"),
+                    "pedido_por": (r.get(trabajo.clave) or {}).get("pedido_por"),
                 }
             )
-            _cambiar_resumen(db, proceso, lambda x: x.__setitem__("objeciones", o))
-            con_archivo = [lo for lo in o["lotes"] if lo["objeciones"]]
-            pe._evento(
-                db,
-                proceso,
-                "PASO",
-                f"OBJECIONES para DGH: {len(con_archivo)} archivo(s), "
-                f"{_miles(sum(lo['filas'] for lo in con_archivo))} renglones, "
-                f"{_miles(sum(lo['facturas'] for lo in con_archivo))} facturas, por "
-                f"{_pesos(sum(lo['valor'] for lo in con_archivo))}, con la base «{base.name}». "
-                f"No están en la base: {o['faltan']['facturas']} factura(s).",
-            )
-            pe._evento(
-                db,
-                proceso,
-                "REGLAS",
-                "Verificador de OBJECIONES: "
-                + "; ".join(
-                    f"{lo['nombre']} {'VERDE' if lo['verde'] else 'ROJO'}" for lo in con_archivo
-                )
-                + ".",
-            )
+            _cambiar_resumen(db, proceso, lambda x: x.__setitem__(trabajo.clave, o))
+            trabajo.al_terminar(db, proceso, o)
             db.commit()
         except PaqueteInvalido as e:
             db.rollback()
-            _fallo_de_objeciones(db, proceso_id, str(e))
+            _fallo(db, proceso_id, trabajo, str(e))
         except Exception as e:  # noqa: BLE001 — se dice en el proceso, no se traga
             db.rollback()
-            logger.error(f"[OBJECIONES COOSALUD] proceso {proceso_id} falló: {e}", exc_info=True)
-            _fallo_de_objeciones(
+            logger.error(
+                f"[COOSALUD {trabajo.clave}] proceso {proceso_id} falló: {e}", exc_info=True
+            )
+            _fallo(
                 db,
                 proceso_id,
-                "El motor no pudo terminar los OBJECIONES. El error quedó en el historial del "
+                trabajo,
+                f"El motor no pudo terminar {trabajo.que}. El error quedó en el historial del "
                 f"proceso ({type(e).__name__}).",
                 f"{type(e).__name__}: {str(e)[:300]}",
             )
@@ -2257,7 +2252,9 @@ def correr_objeciones(proceso_id: int) -> None:
         db.close()
 
 
-def _fallo_de_objeciones(db: Any, proceso_id: int, mensaje: str, detalle: str = "") -> None:
+def _fallo(db: Any, proceso_id: int, trabajo: _Trabajo, mensaje: str, detalle: str = "") -> None:
+    """Lo que quedó a medias se borra (no se baja un archivo de un armado que falló) y el
+    error queda en el resumen y en el historial."""
     from app.models.db import ProcesoEntradaRecord
     from app.services import procesos_entrada as pe
 
@@ -2265,36 +2262,117 @@ def _fallo_de_objeciones(db: Any, proceso_id: int, mensaje: str, detalle: str = 
     if proceso is None:
         return
     carpeta = carpeta_del_proceso(proceso.codigo)
-    shutil.rmtree(carpeta / CARPETA_OBJECIONES, ignore_errors=True)
-    for viejo in carpeta.glob("OBJECIONES COOSALUD *.zip"):
+    shutil.rmtree(carpeta / trabajo.carpeta, ignore_errors=True)
+    for viejo in carpeta.glob(f"{trabajo.prefijo_zip}*.zip"):
         viejo.unlink(missing_ok=True)
 
     def fallo(x: dict[str, Any]) -> None:
-        antes = _objeciones_de(x)
-        x["objeciones"] = {
+        antes = x.get(trabajo.clave) or {}
+        x[trabajo.clave] = {
             "estado": FALLO,
             "paso": None,
             "error": mensaje,
             "pedido_por": antes.get("pedido_por"),
+            **{k: antes[k] for k in ("fecha_cargue", "texto_calidad") if k in antes},
         }
 
     _cambiar_resumen(db, proceso, fallo)
-    pe._evento(db, proceso, "ERROR", f"No salieron los OBJECIONES: {detalle or mensaje}"[:400])
+    pe._evento(db, proceso, "ERROR", f"{trabajo.no_salio}: {detalle or mensaje}"[:400])
     db.commit()
 
 
-def lanzar_objeciones(proceso_id: int) -> None:
-    """Arma los OBJECIONES en un hilo aparte (la ruta contesta enseguida)."""
+def _lanzar(proceso_id: int, trabajo: _Trabajo) -> None:
     from app.services import procesos_entrada as pe
 
     with pe._cerrojo:
         pe._corriendo.add(proceso_id)
     threading.Thread(
-        target=correr_objeciones,
-        args=(proceso_id,),
+        target=_por_detras,
+        args=(proceso_id, trabajo),
         daemon=True,
-        name=f"objeciones-coosalud-{proceso_id}",
+        name=f"coosalud-{trabajo.clave}-{proceso_id}",
     ).start()
+
+
+def _armar_objeciones_del_proceso(
+    db: Any, proceso: Any, r: dict[str, Any], avisar: Callable[[str], None]
+) -> dict[str, Any]:
+    entrada = zip_guardado(proceso.codigo)
+    base = ruta_de_la_base(proceso.codigo)
+    if entrada is None:
+        raise PaqueteInvalido("El ZIP de este paquete ya no está guardado: súbalo otra vez.")
+    if base is None:
+        raise PaqueteInvalido("Falta la base de DGH de las facturas del paquete (CO-16).")
+    fecha = date.fromisoformat(str(r.get("fecha_cargue")))
+    carpeta = carpeta_del_proceso(proceso.codigo)
+    errores = (
+        sorted((carpeta / CARPETA_ERRORES).glob("*.xlsx"))
+        if (carpeta / CARPETA_ERRORES).is_dir()
+        else []
+    )
+    o = armar_objeciones(
+        entrada,
+        base=base,
+        fecha_cargue=fecha,
+        salida=carpeta / CARPETA_OBJECIONES,
+        errores=errores,
+        ya_objetadas=_ya_objetadas(proceso.codigo),
+        sacar_no_seleccionables=bool(r.get("orden_sacar_no_seleccionables")),
+        codigo=proceso.codigo,
+        avisar=avisar,
+    )
+    o.update(
+        {
+            "fecha_cargue": fecha.isoformat(),
+            "base": {"nombre": base.name, "bytes": base.stat().st_size},
+        }
+    )
+    return o
+
+
+def _eventos_de_objeciones(db: Any, proceso: Any, o: dict[str, Any]) -> None:
+    from app.services import procesos_entrada as pe
+
+    con_archivo = [lo for lo in o["lotes"] if lo["objeciones"]]
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"OBJECIONES para DGH: {len(con_archivo)} archivo(s), "
+        f"{_miles(sum(lo['filas'] for lo in con_archivo))} renglones, "
+        f"{_miles(sum(lo['facturas'] for lo in con_archivo))} facturas, por "
+        f"{_pesos(sum(lo['valor'] for lo in con_archivo))}, con la base «{o['base']['nombre']}». "
+        f"No están en la base: {o['faltan']['facturas']} factura(s).",
+    )
+    pe._evento(
+        db,
+        proceso,
+        "REGLAS",
+        "Verificador de OBJECIONES: "
+        + "; ".join(f"{lo['nombre']} {'VERDE' if lo['verde'] else 'ROJO'}" for lo in con_archivo)
+        + ".",
+    )
+
+
+_OBJECIONES = _Trabajo(
+    clave="objeciones",
+    no_salio="No salieron los OBJECIONES",
+    que="los OBJECIONES",
+    carpeta=CARPETA_OBJECIONES,
+    prefijo_zip="OBJECIONES COOSALUD ",
+    armar=_armar_objeciones_del_proceso,
+    al_terminar=_eventos_de_objeciones,
+)
+
+
+def correr_objeciones(proceso_id: int) -> None:
+    """Arma los OBJECIONES de un paquete. Corre en un hilo, con su propia sesión."""
+    _por_detras(proceso_id, _OBJECIONES)
+
+
+def lanzar_objeciones(proceso_id: int) -> None:
+    """Arma los OBJECIONES en un hilo aparte (la ruta contesta enseguida)."""
+    _lanzar(proceso_id, _OBJECIONES)
 
 
 def vista_de_objeciones(
@@ -2435,6 +2513,549 @@ def zip_de_objeciones(proceso: Any) -> Path:
     if o.get("estado") != LISTO or _armando(proceso.id):
         raise NoSePuedeObjetar("Los OBJECIONES no están listos todavía.")
     nombre = str(o.get("zip") or "")
+    ruta = carpeta_del_proceso(proceso.codigo) / nombre
+    if not nombre.endswith(".zip") or "/" in nombre or not ruta.is_file():
+        raise LookupError(nombre)
+    return ruta
+
+
+# ── Parte 4: el MASIVO para el Ing. y su correo (CO-25 a CO-30) ────────────
+#
+# Cuando los OBJECIONES ya entraron a DGH, se baja de DGH el export de SEGUIMIENTO
+# (con ListadoConceptos.Oid) y se sube aquí. El motor arma el MASIVO con el código del
+# robot de trámites (`respuesta_tramites_dgh.armar_masivo`): la respuesta de cada
+# concepto sale de la misma función que armó la planilla de VCO y con la misma
+# radicación de Cartera del paquete (CO-04, CO-25); valor aceptado 0 (CO-28); la calidad
+# va dentro del lote y, a tiempo, sin respuesta médica (CO-29); de a 400 facturas, sin
+# partir ninguna (CO-27). Cada archivo terminado se relee (CO-26) y el correo sale con el
+# formato del MASIVO del Ing. del motor (CO-30, `masivo_del_ing.correo`).
+
+CARPETA_SEGUIMIENTO = "SEGUIMIENTO DGH"
+CARPETA_MASIVO = "MASIVO"
+ARCHIVO_RADICACION = "RADICACION.json"
+LEAME_MASIVO = "LEAME MASIVO.txt"
+CORREO_MASIVO = "CORREO PARA EL ING.txt"
+MAX_BYTES_EXPORT = 40 * 1024 * 1024
+MAX_FACTURAS_MASIVO = 400  # CO-27
+MAX_LETRAS_CALIDAD = 4000
+
+
+def _guardar_control(ruta: Path, control: dict[str, tuple[object, Optional[int]]]) -> None:
+    """La radicación de Cartera con que salió la planilla de VCO, para que el MASIVO use
+    la misma (CO-25)."""
+    datos = {
+        f: [_a_date(rad).isoformat() if _a_date(rad) else None, dias]
+        for f, (rad, dias) in control.items()
+    }
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+
+
+def _leer_control(codigo: str) -> Optional[dict[str, tuple[Optional[date], Optional[int]]]]:
+    ruta = carpeta_del_proceso(codigo) / ARCHIVO_RADICACION
+    if not ruta.is_file():
+        return None
+    datos = json.loads(ruta.read_text(encoding="utf-8"))
+    return {f: (date.fromisoformat(rad) if rad else None, dias) for f, (rad, dias) in datos.items()}
+
+
+def ruta_del_export(codigo: str) -> Optional[Path]:
+    carpeta = carpeta_del_proceso(codigo) / CARPETA_SEGUIMIENTO
+    archivos = sorted(p for p in carpeta.iterdir() if p.is_file()) if carpeta.is_dir() else []
+    return archivos[-1] if archivos else None
+
+
+def _comprobar_masivo(
+    ruta: Path,
+    encabezado: list,
+    fecha: date,
+    esperados: int,
+    oids: dict[str, str],
+    facturas_en: dict[str, str],
+) -> dict[str, Any]:
+    """Relee un MASIVO terminado (CO-26 a CO-29): la hoja, las 38 columnas con las cuatro
+    del cargue al final, cuántos renglones, el Oid lleno y sin repetir (tampoco entre
+    archivos), la fecha del cargue, valor aceptado 0, RE9901 o RE9502 (en blanco solo la
+    calidad a tiempo, CO-29), máximo 400 facturas y ninguna en dos archivos."""
+    from app.services import masivo_del_ing as mdi
+
+    coo = _importar("consolidar_coosalud")
+    wb = load_workbook(ruta, read_only=True, data_only=True)
+    try:
+        ws = wb[wb.sheetnames[0]]
+        hoja = ws.title
+        filas = [list(f) for f in ws.iter_rows(values_only=True)]
+    finally:
+        wb.close()
+    quejas: list[str] = []
+    if hoja != mdi.HOJA:
+        quejas.append(f"la hoja se llama «{hoja}» y no «{mdi.HOJA}»")
+    cabeza = [("" if h is None else h) for h in (filas[0] if filas else [])]
+    if cabeza != [("" if h is None else h) for h in encabezado] or cabeza[-4:] != list(
+        mdi.COLS_NUEVAS
+    ):
+        quejas.append("el encabezado no es el del export más las cuatro columnas del cargue")
+    if len(cabeza) != mdi.COLUMNAS_DEL_EXPORT + 4:
+        quejas.append(f"tiene {len(cabeza)} columnas y el MASIVO lleva 38 (CO-26)")
+    datos = filas[1:]
+    if len(datos) != esperados:
+        quejas.append(f"tiene {len(datos)} renglones y debían ser {esperados}")
+    enc = [str(h or "").strip() for h in encabezado]
+    i_oid, i_fac = enc.index(mdi.COL_OID), enc.index(mdi.COL_FACTURA)
+    i_con = enc.index(mdi.COL_CONCEPTO)
+    i_val = enc.index(mdi.COL_VALOR) if mdi.COL_VALOR in enc else None
+    base = len(encabezado) - 4
+    malos: Counter = Counter()
+    facturas: set[str] = set()
+    calidad_sin = 0
+    valor = 0.0
+    nombre = ruta.name
+    for f in datos:
+        f = (f + [None] * len(encabezado))[: len(encabezado)]
+        oid = str(f[i_oid] or "").strip()
+        factura = coo.norm_factura(f[i_fac])
+        facturas.add(factura)
+        if not oid:
+            malos["renglones sin ListadoConceptos.Oid"] += 1
+        elif oid in oids:
+            malos["Oid repetidos"] += 1
+        else:
+            oids[oid] = nombre
+        if facturas_en.setdefault(factura, nombre) != nombre:
+            malos["facturas que también van en otro MASIVO"] += 1
+        if coo.a_fecha(f[base]) != fecha:
+            malos["renglones con otra FECHA DE CARGUE"] += 1
+        if coo.a_numero(f[base + 2]) != 0:
+            malos["renglones con VALOR ACEPTADO distinto de 0 (CO-28)"] += 1
+        codigo = str(f[base + 1] or "").strip().upper()
+        observacion = str(f[base + 3] or "").strip()
+        if not codigo:
+            if str(f[i_con] or "").strip().upper().startswith("CL") and not observacion:
+                calidad_sin += 1
+            else:
+                malos["conceptos sin respuesta que no son de calidad"] += 1
+        elif codigo not in mdi.CODIGOS_SIN_ACEPTAR:
+            malos[f"renglones con el código {codigo}"] += 1
+        elif not observacion:
+            malos["renglones con código y sin OBSERVACION"] += 1
+        if i_val is not None:
+            valor += coo.a_numero(f[i_val]) or 0.0
+    if len(facturas) > MAX_FACTURAS_MASIVO:
+        quejas.append(f"lleva {len(facturas)} facturas y el tope es {MAX_FACTURAS_MASIVO} (CO-27)")
+    quejas += [f"{n} {que}" for que, n in malos.items()]
+    return {
+        "nombre": nombre,
+        "facturas": len(facturas),
+        "conceptos": len(datos),
+        "valor": round(valor, 2),
+        "calidad_sin_respuesta": calidad_sin,
+        "verde": not quejas,
+        "quejas": quejas[:20],
+    }
+
+
+def armar_masivo(
+    zip_path: Path,
+    *,
+    export: Path,
+    control: dict[str, tuple[object, Optional[int]]],
+    fecha_cargue: date,
+    salida: Path,
+    texto_calidad: Optional[str] = None,
+    codigo: str = "",
+    avisar: Callable[[str], None] = lambda _t: None,
+) -> dict[str, Any]:
+    """Arma en `salida` el MASIVO del paquete, lo relee y deja el correo. Devuelve el
+    resumen. Lanza `PaqueteInvalido` con un mensaje para la pantalla."""
+    from app.services import masivo_del_ing as mdi
+
+    coo = _importar("consolidar_coosalud")
+    org = _importar("organizar_cargue_masivo_coosalud")
+    rtd = _importar("respuesta_tramites_dgh")
+    trabajo = Path(tempfile.mkdtemp(prefix="masivo_coosalud_"))
+    try:
+        shutil.rmtree(salida, ignore_errors=True)
+        salida.mkdir(parents=True, exist_ok=True)
+        # El export, con el lector del MASIVO del Ing. del motor (CO-26): sin el Oid no sirve.
+        try:
+            leido = mdi.leer_export(export.read_bytes())
+        except mdi.SinElExport as e:
+            raise PaqueteInvalido(str(e)) from e
+        avisar("Organizando el ZIP del portal…")
+        lotes = _lotes_del_zip(coo, org, zip_path, trabajo, avisar)
+        filas: list[list] = []
+        for _n, d in lotes:
+            proyectadas = rtd._proyectar_glosas(d["h_glosas"], d["f_glosas"])
+            if proyectadas is None:
+                raise PaqueteInvalido(
+                    "Los archivos de GLOSAS del portal no traen la factura, el código, la "
+                    "justificación y el valor de cada glosa."
+                )
+            filas += proyectadas
+        # CO-04: solo la radicación del hospital; la factura sin ella no va en el MASIVO.
+        radicacion_h = {f: rad for f, (rad, _dias) in control.items() if rad is not None}
+        if not radicacion_h:
+            raise PaqueteInvalido(
+                "Sin la radicación de Cartera no sale el MASIVO (CO-04, CO-25): vuelva a armar "
+                "el paquete con la hoja GLOSAS_Y_DEVOLUCIONES."
+            )
+        glosas = rtd.respuestas_por_factura(filas, radicacion_h, control)
+        avisar("Armando el MASIVO con la respuesta de cada concepto…")
+        etiqueta = fecha_cargue.strftime("%d%m%Y")
+        try:
+            r = rtd.armar_masivo(
+                export,
+                radicacion_h,
+                fecha_cargue,
+                salida / f"MASIVO COOSALUD {etiqueta}.xlsx",
+                max_facturas=MAX_FACTURAS_MASIVO,
+                glosas=glosas,
+                texto_calidad=texto_calidad or None,
+            )
+        except ValueError as e:
+            raise PaqueteInvalido(str(e)) from e
+        fuera = Counter(str(x[6]) for x in r["fuera"])
+        if not r["archivos"]:
+            raise PaqueteInvalido(
+                "Ningún concepto del export es de este paquete: "
+                + "; ".join(f"{n} {m.lower()}" for m, n in fuera.most_common(4))
+                + ". ¿Es el export de SEGUIMIENTO de estas facturas, bajado después del cargue "
+                "de los OBJECIONES?"
+            )
+        avisar("Revisando cada MASIVO terminado…")
+        oids: dict[str, str] = {}
+        facturas_en: dict[str, str] = {}
+        archivos = [
+            {
+                **_comprobar_masivo(
+                    ruta, r["encabezado"], fecha_cargue, n_filas, oids, facturas_en
+                ),
+                "ruta": ruta.relative_to(salida).as_posix(),
+            }
+            for ruta, _n_fact, n_filas in r["archivos"]
+        ]
+        verde = all(a["verde"] for a in archivos)
+        correo = mdi.correo(
+            "COOSALUD",
+            [(a["nombre"], a["facturas"], a["conceptos"], a["valor"]) for a in archivos],
+        )
+        if verde:
+            (salida / CORREO_MASIVO).write_text(correo + "\n", encoding="utf-8")
+        o: dict[str, Any] = {
+            "archivos": archivos,
+            "verde": verde,
+            "facturas": sum(a["facturas"] for a in archivos),
+            "conceptos": sum(a["conceptos"] for a in archivos),
+            "valor": round(sum(a["valor"] for a in archivos), 2),
+            "extemporaneas": r["n_ext"],
+            "a_tiempo": r["n_ok"],
+            "calidad_sin_respuesta": sum(a["calidad_sin_respuesta"] for a in archivos),
+            "revisar": dict(Counter(str(x[6]) for x in r["revisar"]).most_common(8)),
+            "no_van": dict(fuera.most_common(8)),
+            "revisar_archivo": r["rev"].relative_to(salida).as_posix() if r["rev"] else None,
+            "correo": correo,
+            "avisos_del_export": list(leido.avisos)[:10],
+            "oids": sorted(oids),
+        }
+        o["leame"] = _escribir_leame_masivo(salida, codigo, fecha_cargue, o)
+        o["zip"] = _empacar_masivo(salida, codigo, fecha_cargue, archivos)
+        return o
+    finally:
+        shutil.rmtree(trabajo, ignore_errors=True)
+
+
+def _escribir_leame_masivo(salida: Path, codigo: str, fecha: date, o: dict[str, Any]) -> str:
+    lineas = [
+        f"MASIVO PARA EL ING. NELSON — PAQUETE COOSALUD ({codigo or 'sin código'})",
+        "",
+        "QUÉ ES. El cargue masivo del trámite de las objeciones de COOSALUD en DGH: el export de",
+        "SEGUIMIENTO tal cual, con las cuatro columnas del cargue (CO-26). La respuesta de cada",
+        "concepto sale de la misma regla que armó la planilla de VCO, con la radicación de Cartera",
+        "del paquete (CO-04, CO-25). Nada de esto se mandó: el correo va listo para copiar.",
+        "",
+        f"FECHA DE CARGUE: {fecha:%d/%m/%Y} · VALOR ACEPTADO: 0 en todos los renglones (CO-28).",
+        f"Extemporáneas (RE9502): {_miles(o['extemporaneas'])} · A tiempo (RE9901): "
+        f"{_miles(o['a_tiempo'])}.",
+        "",
+        "LOS ARCHIVOS (máximo 400 facturas cada uno, sin partir ninguna, CO-27):",
+    ]
+    for a in o["archivos"]:
+        lineas.append(
+            f"- {a['nombre']}: {_miles(a['facturas'])} facturas, {_miles(a['conceptos'])} ítems, "
+            f"{_pesos(a['valor'])}. "
+            + ("Revisado: VERDE." if a["verde"] else "ROJO: NO SE MANDA. " + "; ".join(a["quejas"]))
+        )
+    if o["calidad_sin_respuesta"]:
+        lineas += [
+            "",
+            f"CALIDAD A TIEMPO SIN RESPUESTA (CO-29): {_miles(o['calidad_sin_respuesta'])} "
+            "concepto(s). Van dentro del lote, sin",
+            "respuesta médica; las contestan las médicas (P-10).",
+        ]
+    if o["no_van"]:
+        lineas += ["", "LO QUE NO VA EN EL MASIVO (hoja NO_VAN_EN_EL_MASIVO del REVISAR):"]
+        lineas += [f"- {m}: {_miles(n)} concepto(s)" for m, n in o["no_van"].items()]
+    lineas += [
+        "",
+        "CÓMO SE COMPROBÓ. Cada archivo terminado se volvió a leer: la hoja, las 38 columnas, el",
+        "Oid lleno y sin repetir (tampoco entre archivos), la fecha del cargue, el valor aceptado",
+        "en 0 y RE9901 o RE9502 en cada renglón (en blanco solo la calidad a tiempo).",
+    ]
+    if o["verde"]:
+        lineas += ["", "===== EL CORREO (CO-30) =====", o["correo"]]
+    (salida / LEAME_MASIVO).write_text("\r\n".join(lineas) + "\r\n", encoding="utf-8")
+    return LEAME_MASIVO
+
+
+def _empacar_masivo(salida: Path, codigo: str, fecha: date, archivos: list[dict[str, Any]]) -> str:
+    """El ZIP del MASIVO: todo menos un archivo en ROJO."""
+    rojos = {a["ruta"] for a in archivos if not a["verde"]}
+    for viejo in salida.parent.glob("MASIVO COOSALUD *.zip"):
+        viejo.unlink(missing_ok=True)
+    nombre = f"MASIVO COOSALUD {fecha:%d-%m-%Y} {codigo}".strip() + ".zip"
+    with zipfile.ZipFile(salida.parent / nombre, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(salida.rglob("*")):
+            rel = p.relative_to(salida).as_posix()
+            if p.is_file() and rel not in rojos:
+                zf.write(p, rel)
+    return nombre
+
+
+def _en_la_bandeja(db: Any, oids: Iterable[str]) -> dict[str, Any]:
+    """Cómo están en la bandeja del motor los conceptos del MASIVO (P-300): solo se
+    cuenta, no se cambia nada."""
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+    from app.services import avance_del_libro
+    from app.services import masivo_del_ing as mdi
+
+    pedidos = sorted({o for o in oids if o})
+    forma_de = {f: o for o in pedidos for f in mdi._formas(o)}
+    glosa_de: dict[str, int] = {}
+    for trozo in mdi._trozos(sorted(forma_de)):
+        for c in db.query(ConceptoGlosaRecord).filter(ConceptoGlosaRecord.oid_dgh.in_(trozo)):
+            oid = forma_de.get(str(c.oid_dgh or "").strip())
+            if oid:
+                glosa_de.setdefault(oid, c.glosa_id)
+    grupos: Counter = Counter()
+    ids = sorted(set(glosa_de.values()))
+    estado_de: dict[int, str] = {}
+    for trozo in mdi._trozos(ids):
+        for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(trozo)):
+            estado_de[g.id] = avance_del_libro.grupo_de(
+                g.estado,
+                g.workflow_state,
+                getattr(g, "veredicto_radicar", None),
+                avance_del_libro.es_escrito(g.dictamen),
+            )
+    for oid, gid in glosa_de.items():
+        grupos[estado_de.get(gid, "cerrada")] += 1
+    return {"conceptos": len(pedidos), "en_la_bandeja": len(glosa_de), "grupos": dict(grupos)}
+
+
+def pedir_masivo(
+    db: Any,
+    proceso: Any,
+    usuario: Any,
+    *,
+    export: Optional[tuple[str, bytes]] = None,
+    fecha_cargue: date,
+    texto_calidad: Optional[str] = None,
+) -> dict[str, Any]:
+    """Arma (o vuelve a armar) el MASIVO del paquete por detrás, con el export de
+    SEGUIMIENTO que se suba o el que ya está. Lanza `NoSePuedeObjetar` con lo que la
+    pantalla debe decir."""
+    from app.services import masivo_del_ing as mdi
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    if not _reservar(proceso.id):
+        raise NoSePuedeObjetar("El motor está trabajando en este paquete: espere a que termine.")
+    try:
+        texto = " ".join((texto_calidad or "").split())
+        if len(texto) > MAX_LETRAS_CALIDAD:
+            raise NoSePuedeObjetar(
+                f"El texto para la calidad pasa de {_miles(MAX_LETRAS_CALIDAD)} letras."
+            )
+        if _leer_control(proceso.codigo) is None:
+            raise NoSePuedeObjetar(
+                "Este paquete se armó antes de que el motor guardara su radicación de Cartera: "
+                "oprima «Volver a armar» y después arme el MASIVO."
+            )
+        quien = pe._quien(usuario)
+        if export is not None:
+            nombre, contenido = export
+            if not str(nombre).lower().endswith(".xlsx") or not contenido.startswith(b"PK"):
+                raise NoSePuedeObjetar(
+                    "El export de SEGUIMIENTO es el Excel (.xlsx) que se baja de DGH, con "
+                    "ListadoConceptos.Oid."
+                )
+            if len(contenido) > MAX_BYTES_EXPORT:
+                raise NoSePuedeObjetar("Ese export pesa demasiado para ser el de un paquete.")
+            try:
+                mdi.leer_export(contenido)
+            except mdi.SinElExport as e:
+                raise NoSePuedeObjetar(str(e)) from e
+            carpeta = carpeta_del_proceso(proceso.codigo) / CARPETA_SEGUIMIENTO
+            shutil.rmtree(carpeta, ignore_errors=True)
+            carpeta.mkdir(parents=True, exist_ok=True)
+            (carpeta / _nombre_seguro(nombre, "SEGUIMIENTO.xlsx")).write_bytes(contenido)
+        if ruta_del_export(proceso.codigo) is None:
+            raise NoSePuedeObjetar(
+                "Suba el export de SEGUIMIENTO de DGH (con ListadoConceptos.Oid), bajado después "
+                "del cargue de los OBJECIONES (CO-26)."
+            )
+
+        def marcar(x: dict[str, Any]) -> None:
+            x["masivo"] = {
+                "estado": ARMANDO,
+                "paso": "En cola…",
+                "pedido_por": usuario.email,
+                "error": None,
+                "fecha_cargue": fecha_cargue.isoformat(),
+                "texto_calidad": texto or None,
+            }
+
+        _cambiar_resumen(db, proceso, marcar)
+        pe._evento(
+            db,
+            proceso,
+            "PASO",
+            f"{quien} pidió armar el MASIVO para el Ing., con fecha de cargue "
+            f"{fecha_cargue:%d/%m/%Y}"
+            + (f" y el export «{export[0]}»" if export else "")
+            + (" y un texto para la calidad a tiempo (P-10)" if texto else "")
+            + ".",
+            email=usuario.email,
+            rol=getattr(usuario, "rol", "") or "",
+        )
+        db.commit()
+    except BaseException:
+        _soltar(proceso.id)
+        raise
+    lanzar_masivo(proceso.id)
+    return {"estado": ARMANDO}
+
+
+def _armar_masivo_del_proceso(
+    db: Any, proceso: Any, r: dict[str, Any], avisar: Callable[[str], None]
+) -> dict[str, Any]:
+    entrada = zip_guardado(proceso.codigo)
+    export = ruta_del_export(proceso.codigo)
+    control = _leer_control(proceso.codigo)
+    if entrada is None:
+        raise PaqueteInvalido("El ZIP de este paquete ya no está guardado: súbalo otra vez.")
+    if export is None or control is None:
+        raise PaqueteInvalido("Falta el export de SEGUIMIENTO o la radicación del paquete.")
+    m = r.get("masivo") or {}
+    fecha = date.fromisoformat(str(m.get("fecha_cargue")))
+    o = armar_masivo(
+        entrada,
+        export=export,
+        control=control,
+        fecha_cargue=fecha,
+        salida=carpeta_del_proceso(proceso.codigo) / CARPETA_MASIVO,
+        texto_calidad=m.get("texto_calidad"),
+        codigo=proceso.codigo,
+        avisar=avisar,
+    )
+    avisar("Mirando cómo están esos conceptos en la bandeja…")
+    o["bandeja"] = _en_la_bandeja(db, o.pop("oids"))
+    o.update(
+        {
+            "fecha_cargue": fecha.isoformat(),
+            "texto_calidad": m.get("texto_calidad"),
+            "export": {"nombre": export.name, "bytes": export.stat().st_size},
+        }
+    )
+    return o
+
+
+def _eventos_del_masivo(db: Any, proceso: Any, o: dict[str, Any]) -> None:
+    from app.services import procesos_entrada as pe
+
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"MASIVO para el Ing.: {len(o['archivos'])} archivo(s), {_miles(o['facturas'])} facturas, "
+        f"{_miles(o['conceptos'])} ítems, por {_pesos(o['valor'])}. RE9502 "
+        f"{_miles(o['extemporaneas'])}, RE9901 {_miles(o['a_tiempo'])}, calidad a tiempo sin "
+        f"respuesta {_miles(o['calidad_sin_respuesta'])}.",
+    )
+    pe._evento(
+        db,
+        proceso,
+        "REGLAS",
+        "Revisión del MASIVO: "
+        + "; ".join(f"{a['nombre']} {'VERDE' if a['verde'] else 'ROJO'}" for a in o["archivos"])
+        + ".",
+    )
+
+
+_MASIVO = _Trabajo(
+    clave="masivo",
+    no_salio="No salió el MASIVO",
+    que="el MASIVO",
+    carpeta=CARPETA_MASIVO,
+    prefijo_zip="MASIVO COOSALUD ",
+    armar=_armar_masivo_del_proceso,
+    al_terminar=_eventos_del_masivo,
+)
+
+
+def correr_masivo(proceso_id: int) -> None:
+    """Arma el MASIVO de un paquete. Corre en un hilo, con su propia sesión."""
+    _por_detras(proceso_id, _MASIVO)
+
+
+def lanzar_masivo(proceso_id: int) -> None:
+    """Arma el MASIVO en un hilo aparte (la ruta contesta enseguida)."""
+    _lanzar(proceso_id, _MASIVO)
+
+
+def vista_del_masivo(proceso: Any, r: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """El MASIVO como lo muestra la pantalla. Si dice ARMANDO pero nadie lo está armando
+    (el motor se reinició), se dice que se cortó."""
+    r = r if r is not None else resumen_de(proceso)
+    m = dict(r.get("masivo") or {})
+    if m.get("estado") == ARMANDO and not _armando(proceso.id):
+        m.update(
+            estado=FALLO,
+            paso=None,
+            error="Se cortó mientras se armaba (el motor se reinició). Vuelva a armarlo.",
+        )
+    export = ruta_del_export(proceso.codigo)
+    m["export_actual"] = {"nombre": export.name, "bytes": export.stat().st_size} if export else None
+    m["con_radicacion"] = (carpeta_del_proceso(proceso.codigo) / ARCHIVO_RADICACION).is_file()
+    return m
+
+
+def archivo_del_masivo(proceso: Any, ruta_relativa: str) -> Path:
+    """Un archivo del MASIVO, sin salirse de su carpeta. Un MASIVO en ROJO no se entrega.
+    Lanza `LookupError` si no está."""
+    m = resumen_de(proceso).get("masivo") or {}
+    if m.get("estado") != LISTO or _armando(proceso.id):
+        raise NoSePuedeObjetar("El MASIVO no está listo todavía.")
+    raiz = (carpeta_del_proceso(proceso.codigo) / CARPETA_MASIVO).resolve()
+    destino = (raiz / ruta_relativa).resolve()
+    if raiz not in destino.parents or not destino.is_file():
+        raise LookupError(ruta_relativa)
+    rel = destino.relative_to(raiz).as_posix()
+    for a in m.get("archivos") or []:
+        if a.get("ruta") == rel and not a.get("verde"):
+            raise NoSePuedeObjetar(
+                f"El {a['nombre']} salió en ROJO en la revisión: no se manda. El detalle está "
+                "en la página."
+            )
+    return destino
+
+
+def zip_del_masivo(proceso: Any) -> Path:
+    m = resumen_de(proceso).get("masivo") or {}
+    if m.get("estado") != LISTO or _armando(proceso.id):
+        raise NoSePuedeObjetar("El MASIVO no está listo todavía.")
+    nombre = str(m.get("zip") or "")
     ruta = carpeta_del_proceso(proceso.codigo) / nombre
     if not nombre.endswith(".zip") or "/" in nombre or not ruta.is_file():
         raise LookupError(nombre)

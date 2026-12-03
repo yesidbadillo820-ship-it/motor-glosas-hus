@@ -46,6 +46,7 @@ def base(monkeypatch, tmp_path):
         ),
     )
     monkeypatch.setattr(paquete_coosalud, "lanzar_objeciones", paquete_coosalud.correr_objeciones)
+    monkeypatch.setattr(paquete_coosalud, "lanzar_masivo", paquete_coosalud.correr_masivo)
     s = fabrica()
     try:
         yield s
@@ -493,3 +494,212 @@ def test_otra_fecha_del_cargue_borra_los_objeciones_y_la_misma_no(cliente, tmp_p
     o = d["resultado"]["objeciones"]
     assert not o.get("lotes") and o["base_actual"]["nombre"] == "DGReport.xlsx"
     assert any("Cambió la fecha del cargue" in e["detalle"] for e in d["historial"])
+
+
+# ── Parte 4: el MASIVO para el Ing. y su correo (CO-25 a CO-30) ────────────
+
+
+def _export_seguimiento(facturas=FACTURAS, sin_oid=False) -> bytes:
+    """El export de SEGUIMIENTO de DGH (las 34 columnas, CO-26): un concepto por glosa,
+    con la línea de la glosa en ListadoConceptos.Observaciones, como lo deja DGH."""
+    import openpyxl
+
+    from app.services.perfiles_lote import _importar
+    from tests.test_services.test_masivo_del_ing import COLUMNAS, _fila
+
+    coo = _importar("consolidar_coosalud")
+    rtd = _importar("respuesta_tramites_dgh")
+    columnas = [c for c in COLUMNAS if not (sin_oid and c == "ListadoConceptos.Oid")]
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "CRRPSEGUIMIENTORECEPCIONOBJECIO"
+    ws.append(columnas)
+    oid = 9001
+    for consecutivo, (fac, _rad, glosas) in enumerate(facturas, start=1):
+        for g in glosas:
+            fila = _fila(
+                coo.factura_dgh(fac),
+                consecutivo,
+                oid,
+                codigo=g[1],
+                valor=g[3],
+                obs=rtd._linea_glosa(g[1], "MAYOR VALOR", g[3]) + "_x000d_\n",
+            )
+            if sin_oid:
+                del fila[COLUMNAS.index("ListadoConceptos.Oid")]
+            ws.append(fila)
+            oid += 1
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _masivo(cliente, pid, *, export=True, fecha="10/12/2026", **data):
+    files = {"export": ("SEGUIMIENTO.xlsx", _export_seguimiento(), XLSX)} if export else None
+    return cliente.post(
+        f"/entrada-unica/procesos/{pid}/paquete/masivo",
+        files=files,
+        data={"fecha_cargue": fecha, **data},
+    )
+
+
+def _filas_del_masivo(cliente, pid, ruta):
+    import openpyxl
+
+    r = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/masivo/archivo", params={"ruta": ruta})
+    assert r.status_code == 200, r.text
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    ws = wb.active
+    return ws.title, [list(f) for f in ws.iter_rows(values_only=True)]
+
+
+def test_el_masivo_sale_del_paquete_con_la_misma_regla_y_su_correo(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    r = _masivo(cliente, pid)
+    assert r.status_code == 202, r.text
+    m = r.json()["resultado"]["masivo"]
+    assert m["estado"] == "LISTO", m.get("error")
+    assert m["verde"] is True
+    [archivo] = m["archivos"]
+    assert archivo["nombre"] == "MASIVO COOSALUD 10122026.xlsx"
+    assert (archivo["facturas"], archivo["conceptos"]) == (3, 6)
+    # CO-04/CO-25: la HUS560001 (25 días en la hoja de Cartera) va con RE9502; la
+    # HUS560004 no tiene radicación de Cartera y no va.
+    assert (m["extemporaneas"], m["a_tiempo"], m["calidad_sin_respuesta"]) == (2, 3, 1)
+    assert m["no_van"] == {"Sin fecha de radicación de la factura": 1}
+    hoja, filas = _filas_del_masivo(cliente, pid, archivo["ruta"])
+    assert hoja == "CRRPSEGUIMIENTORECEPCIONOBJECIO"
+    assert len(filas[0]) == 38 and filas[0][-4:] == [
+        "FECHA DE CARGUE ",
+        "CODIGO RESPUESTA ",
+        "VALOR ACEPTADO",
+        "OBSERVACION",
+    ]
+    por_concepto = {(f[11], f[26]): f[34:] for f in filas[1:]}
+    assert por_concepto[("HUS0000560001", "TA2901")][1] == "RE9502"
+    assert por_concepto[("HUS0000560002", "SO3601")][1] == "RE9901"
+    # CO-29: la calidad a tiempo va dentro del lote, sin respuesta médica.
+    assert por_concepto[("HUS0000560003", "CL0101")][1:] == [None, 0, None]
+    assert all(f[34] == datetime(2026, 12, 10) and f[36] == 0 for f in filas[1:])  # CO-28
+    # CO-30: el correo, con cada archivo, sus facturas, ítems y valor.
+    assert "Asunto: Cargue masivo trámite de objeciones - COOSALUD" in m["correo"]
+    assert "MASIVO COOSALUD 10122026.xlsx: 3 facturas, 6 ítems, valor $4.900" in m["correo"]
+    assert "Todas las glosas van con valor aceptado en 0." in m["correo"]
+    z = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/masivo/zip")
+    with zipfile.ZipFile(io.BytesIO(z.content)) as zf:
+        assert {
+            "MASIVO COOSALUD 10122026.xlsx",
+            "CORREO PARA EL ING.txt",
+            "LEAME MASIVO.txt",
+        } <= set(zf.namelist())
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    assert any(
+        "Revisión del MASIVO: MASIVO COOSALUD 10122026.xlsx VERDE" in e["detalle"]
+        for e in d["historial"]
+    )
+    # Nada de la bandeja se toca: solo se cuenta (P-300).
+    assert m["bandeja"] == {"conceptos": 6, "en_la_bandeja": 0, "grupos": {}}
+
+
+def test_con_el_texto_de_las_medicas_la_calidad_lleva_respuesta(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    m = _masivo(cliente, pid, texto_calidad="  Se adjunta la historia   clínica.  ").json()
+    m = m["resultado"]["masivo"]
+    assert (
+        m["calidad_sin_respuesta"] == 0 and m["texto_calidad"] == "Se adjunta la historia clínica."
+    )
+    _hoja, filas = _filas_del_masivo(cliente, pid, m["archivos"][0]["ruta"])
+    calidad = next(f for f in filas[1:] if f[26] == "CL0101")
+    assert calidad[35:] == ["RE9901", 0, "Se adjunta la historia clínica."]
+
+
+def test_sin_export_o_sin_oid_no_sale(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    r = _masivo(cliente, pid, export=False)
+    assert r.status_code == 409 and "Suba el export de SEGUIMIENTO" in r.json()["detail"]
+    sin_oid = cliente.post(
+        f"/entrada-unica/procesos/{pid}/paquete/masivo",
+        files={"export": ("SEGUIMIENTO.xlsx", _export_seguimiento(sin_oid=True), XLSX)},
+        data={"fecha_cargue": "10/12/2026"},
+    )
+    assert sin_oid.status_code == 409 and "Oid" in sin_oid.json()["detail"]
+
+
+def test_un_export_de_otras_facturas_lo_dice(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    otras = [("HUS100001", "", [(1, "TA2901", "TARIFAS", 1000, "")])]
+    r = cliente.post(
+        f"/entrada-unica/procesos/{pid}/paquete/masivo",
+        files={"export": ("SEGUIMIENTO.xlsx", _export_seguimiento(otras), XLSX)},
+        data={"fecha_cargue": "10/12/2026"},
+    )
+    m = r.json()["resultado"]["masivo"]
+    assert m["estado"] == "ERROR" and "Ningún concepto del export es de este paquete" in m["error"]
+
+
+def test_volver_a_armar_borra_el_masivo_y_guarda_el_export(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _masivo(cliente, pid)
+    cliente.post(f"/entrada-unica/procesos/{pid}/paquete", data={"fecha_cargue": "26/11/2026"})
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    m = d["resultado"]["masivo"]
+    assert m.get("estado") is None and m["export_actual"]["nombre"] == "SEGUIMIENTO.xlsx"
+    assert any("El MASIVO de antes se borró" in e["detalle"] for e in d["historial"])
+    assert cliente.get(f"/entrada-unica/procesos/{pid}/paquete/masivo/zip").status_code == 409
+    # Se vuelve a armar sin subir el export otra vez.
+    m = _masivo(cliente, pid, export=False).json()["resultado"]["masivo"]
+    assert m["estado"] == "LISTO" and m["verde"] is True
+
+
+def test_dice_como_estan_esos_conceptos_en_la_bandeja_sin_tocarlos(cliente, base, tmp_path):
+    """P-300: el MASIVO cuenta cuántos de sus conceptos están en la bandeja y cómo van.
+    No escribe nada en ellos."""
+    from app.models.db import ConceptoGlosaRecord, GlosaRecord
+
+    sin_responder = GlosaRecord(
+        eps="COOSALUD EPS",
+        factura="HUS0000560002",
+        consecutivo_dgh="2",
+        codigo_glosa="TA2901",
+        valor_objetado=2000.0,
+        estado="RADICADA",
+    )
+    respondida = GlosaRecord(
+        eps="COOSALUD EPS",
+        factura="HUS0000560003",
+        consecutivo_dgh="3",
+        codigo_glosa="TA2901",
+        valor_objetado=400.0,
+        estado="RADICADA",
+        workflow_state="RESPONDIDA",
+        dictamen="<p>Respondida</p>",
+    )
+    base.add_all([sin_responder, respondida])
+    base.commit()
+    # Los Oid del export: 9001 a 9007, en el orden de las glosas del paquete.
+    base.add_all(
+        [
+            ConceptoGlosaRecord(
+                glosa_id=sin_responder.id,
+                factura=sin_responder.factura,
+                codigo_glosa="TA2901",
+                oid_dgh="9003",
+                valor_objetado=2000.0,
+            ),
+            ConceptoGlosaRecord(
+                glosa_id=respondida.id,
+                factura=respondida.factura,
+                codigo_glosa="TA2901",
+                oid_dgh="9006",
+                valor_objetado=400.0,
+            ),
+        ]
+    )
+    base.commit()
+    antes = (sin_responder.workflow_state, sin_responder.dictamen, sin_responder.estado)
+    pid = _subir(cliente, tmp_path).json()["id"]
+    m = _masivo(cliente, pid).json()["resultado"]["masivo"]
+    assert m["bandeja"]["conceptos"] == 6 and m["bandeja"]["en_la_bandeja"] == 2
+    assert m["bandeja"]["grupos"] == {"sin_analizar": 1, "respondida": 1}
+    base.refresh(sin_responder)
+    assert (sin_responder.workflow_state, sin_responder.dictamen, sin_responder.estado) == antes

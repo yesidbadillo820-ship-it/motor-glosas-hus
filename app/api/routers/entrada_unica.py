@@ -22,6 +22,10 @@ POST /entrada-unica/procesos/{id}/paquete/objeciones      — armarlos (con base
                                                             DGH, ya objetadas u orden DGH-01)
 GET  /entrada-unica/procesos/{id}/paquete/objeciones/zip     — todos, sin los de un lote ROJO
 GET  /entrada-unica/procesos/{id}/paquete/objeciones/archivo — uno (?ruta=…)
+El MASIVO para el Ing. desde el paquete (CO-32, Parte 4; CO-25 a CO-30):
+POST /entrada-unica/procesos/{id}/paquete/masivo          — armarlo, con el export de SEGUIMIENTO
+GET  /entrada-unica/procesos/{id}/paquete/masivo/zip      — todo, sin un MASIVO en ROJO
+GET  /entrada-unica/procesos/{id}/paquete/masivo/archivo  — uno (?ruta=…)
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -442,6 +446,73 @@ def bajar_un_archivo_de_los_objeciones(
     return FileResponse(destino, filename=destino.name)
 
 
+@router.post("/procesos/{proceso_id}/paquete/masivo", status_code=202)
+async def armar_el_masivo(
+    proceso_id: int,
+    export: Optional[UploadFile] = File(None),
+    fecha_cargue: Optional[str] = Form(None),
+    texto_calidad: Optional[str] = Form(None, max_length=20000),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Arma el MASIVO para el Ing. del paquete, por detrás (CO-25 a CO-30): con el export
+    de SEGUIMIENTO de DGH que se suba (o el que ya tiene), la fecha del cargue y, si el
+    auditor lo da, el texto para la calidad a tiempo (P-10)."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    x = await _subido(export, paquete_coosalud.MAX_BYTES_EXPORT)
+    try:
+        paquete_coosalud.pedir_masivo(
+            db,
+            p,
+            usuario,
+            export=x,
+            fecha_cargue=_fecha_del_cargue(fecha_cargue),
+            texto_calidad=texto_calidad,
+        )
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return ver_proceso(proceso_id, db, usuario)
+
+
+@router.get("/procesos/{proceso_id}/paquete/masivo/zip")
+def bajar_el_masivo(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        ruta = paquete_coosalud.zip_del_masivo(p)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    except LookupError:
+        raise HTTPException(410, "El MASIVO ya no está guardado: vuelva a armarlo.")
+    return FileResponse(ruta, media_type="application/zip", filename=ruta.name)
+
+
+@router.get("/procesos/{proceso_id}/paquete/masivo/archivo")
+def bajar_un_archivo_del_masivo(
+    proceso_id: int,
+    ruta: str = Query(..., min_length=1, max_length=400),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        destino = paquete_coosalud.archivo_del_masivo(p, ruta)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    except LookupError:
+        raise HTTPException(404, "Ese archivo no es del MASIVO de este paquete.")
+    return FileResponse(destino, filename=destino.name)
+
+
 @router.get("/procesos")
 def listar_procesos(
     limite: int = 20,
@@ -475,6 +546,8 @@ def ver_proceso(
         d["resultado"]["lotes_vco_vivos"] = paquete_coosalud.lotes_vivos(db, p, d["resultado"])
         # Los OBJECIONES para DGH, con la base, el robot del PC y los errores de DGH.
         d["resultado"]["objeciones"] = paquete_coosalud.vista_de_objeciones(db, p, d["resultado"])
+        # El MASIVO para el Ing. (CO-25 a CO-30).
+        d["resultado"]["masivo"] = paquete_coosalud.vista_del_masivo(p, d["resultado"])
     return d
 
 

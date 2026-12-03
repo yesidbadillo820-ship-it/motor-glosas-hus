@@ -93,6 +93,23 @@ seis partes van en un solo PR, cuando estén todas y la batería dé VERDE.
     sola. La que DGH «no deja seleccionar» sale solo si el auditor marca la casilla
     (DGH-01, DGH-14).
   - También se puede subir el TXT de facturas ya objetadas (CO-22).
+- **Parte 4, el MASIVO para el Ing.** Cuando los OBJECIONES ya entraron a DGH, se sube
+  en el paquete el export de SEGUIMIENTO de DGH (con el Oid de cada concepto).
+  - El motor arma el MASIVO con el robot de trámites de siempre. La respuesta de cada
+    concepto sale de la misma regla de la planilla de VCO y de la misma radicación de
+    Cartera (CO-25), que ahora se guarda al armar el paquete.
+  - Valor aceptado 0 (CO-28) y de a 400 facturas por archivo (CO-27). La calidad a
+    tiempo va dentro del lote sin respuesta médica (CO-29), salvo que el auditor escriba
+    el texto (P-10).
+  - Cada archivo terminado se vuelve a leer: las 38 columnas, el Oid lleno y sin
+    repetir, la fecha, el 0 y los códigos. El de un archivo en ROJO no se baja.
+  - El correo para el Ing. sale listo para copiar (CO-30), con el mismo formato del
+    MASIVO del Ing. que ya tenía el motor.
+  - **P-300 a medias:** el MASIVO dice cuántos de sus conceptos están en la bandeja del
+    motor y cómo van, pero no escribe la respuesta en ellas. La bandeja guarda un escrito
+    por glosa, y en COOSALUD la respuesta cambia según el tipo de cada concepto (TA, SO,
+    CO, CL). Escribirla bien es otro trabajo, concepto por concepto, y no se hizo a
+    ciegas.
 - Todo usa el código de los robots de `tools/`, llamado desde el motor: no hay reglas
   copiadas ni nuevas, y no se gasta IA.
 
@@ -106,9 +123,12 @@ y su base de DGH, en el PC.
 
 #### PENDIENTE
 
-- **Partes 4 a 6, en este mismo PR (G-68):** el MASIVO y el correo para el Ing. desde la
-  bandeja con la respuesta del paquete (P-300), el GI y la carpeta, y las fichas de
-  Robots de lo suelto.
+- **Partes 5 y 6, en este mismo PR (G-68):** el GI y la carpeta, y las fichas de Robots
+  de lo suelto.
+- **P-300, escribir en la bandeja:** que las glosas de COOSALUD de la bandeja queden
+  respondidas con la respuesta de VCO, concepto por concepto. Hoy el MASIVO solo las
+  cuenta. Falta diseñar cómo guarda la bandeja una respuesta distinta para cada concepto
+  de la misma glosa.
 - **La copia a la carpeta del PC (CO-02):** la propuesta dice que los archivos van a
   `D:\USUARIO CARTERA\Documents\COOSALUD <DD-MM-AAAA>\`, configurable en Ajustes. Hoy
   el motor los guarda en su propia carpeta y se bajan con «Bajar todo».
@@ -117,23 +137,24 @@ y su base de DGH, en el PC.
   - si la cuenta del motor puede escribir en `D:`;
   - cuánto tarda el robot de la base la primera vez con las bases grandes (lee cada base
     entera; la ficha le da 90 minutos).
-- **P-300 (respondida el 03-12 con CO-32):** las glosas de COOSALUD de la bandeja llevan
-  el código y el texto de VCO. Se construye en la Parte 4.
 
 #### LO QUE SIGUE
 
-- La Parte 4: el MASIVO para el Ing. y su correo, desde la bandeja, con la respuesta del
-  paquete.
+- La Parte 5: el GI y la carpeta desde el paquete.
 
 #### CHANGELOG
 
 - `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`: la propuesta, copia de la página.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-299, P-300, CO-32 y G-68.
 - `app/services/paquete_coosalud.py` (nuevo): el paquete (Parte 1), `mandar_a_vco`
-  (Parte 2), y `armar_objeciones`, `pedir_objeciones`, `pedir_base_al_pc`,
-  `recibir_base_del_robot` y `vista_de_objeciones` (Parte 3).
+  (Parte 2), `armar_objeciones`, `pedir_objeciones`, `pedir_base_al_pc`,
+  `recibir_base_del_robot` y `vista_de_objeciones` (Parte 3), y `armar_masivo`,
+  `pedir_masivo` y `vista_del_masivo` (Parte 4). Los trabajos largos corren por detrás
+  con `_por_detras`, y la radicación del paquete queda en `RADICACION.json`.
+- `tools/respuesta_tramites_dgh.py`: `armar_masivo`, sacada de `procesar` sin cambiar lo
+  que hace (`procesar` sigue diciendo lo mismo en la consola).
 - `app/api/routers/entrada_unica.py`: las rutas del paquete
-  (`/procesos/{id}/paquete…`) y, con la llave del agente,
+  (`/procesos/{id}/paquete…`, con `…/objeciones` y `…/masivo`) y, con la llave del agente,
   `/agente/procesos/{id}/facturas` y `/agente/procesos/{id}/base-dgh`.
 - `app/services/lotes_service.py`: `crear_lote(..., factura_piloto=)`.
 - `app/services/procesos_entrada.py`: `crear(..., tipo_archivo=)`.
@@ -145,8 +166,8 @@ y su base de DGH, en el PC.
   cambiar lo que hace.
 - `tools/filtrar_base_dgh.py`: `--proceso N` (la lista sale del motor y la base vuelve al
   motor).
-- `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO y
-  OBJECIONES.
+- `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO, OBJECIONES
+  y el MASIVO con su correo.
 - Pruebas: `tests/test_services/test_paquete_coosalud.py`,
   `tests/test_api/test_subir_excel_paquete_coosalud_api.py`,
   `tests/test_frontend/test_subir_excel_paquete_coosalud.py`, y las del robot de la base,
