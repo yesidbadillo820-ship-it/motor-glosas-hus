@@ -19,7 +19,15 @@ El Excel (CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx) lleva estas hojas:
   RESUMEN POR LOTE    cada certificado con su cuadre: las facturas que dice el
                       certificado contra las que se leyeron, y el «Total Radicado»
                       contra la suma de las filas.
-  NO RADICADAS        lo que el certificado trae en «FACTURAS NO RADICADAS».
+  NOTAS DE AJUSTE     las filas de los certificados de «RADICACIÓN NOTAS DE AJUSTE»,
+                      con el número de la nota. No van en FACTURAS RADICADAS ni en el
+                      valor radicado: son notas, no facturas.
+  SIN FACTURAS RADICADAS  los lotes cuyo certificado no trae ninguna factura radicada:
+                      los vacíos (sin fecha, sin total y sin facturas) y los que traen
+                      todas sus facturas como NO RADICADAS. Con lo que Mis Radicaciones
+                      muestra de ese lote, si el robot lo anotó.
+  NO RADICADAS        lo que el certificado trae en «FACTURAS NO RADICADAS», y si esa
+                      factura sí quedó radicada en otro lote.
   REVISAR             lo que no cuadró o no se pudo leer, y las facturas que salen en
                       más de un lote.
   LEEME               qué es, de dónde salió y cómo leerlo.
@@ -38,8 +46,20 @@ Las fechas y los valores vienen en formato de Estados Unidos. El certificado del
 «5/11/2026» para ese lote. Es decir, el 5 de noviembre de 2026 y seis millones
 quinientos dieciséis mil doscientos pesos. En el Excel van como fecha y como número.
 
-Cada lectura queda guardada en _robot\lecturas\. Si se vuelve a correr, solo se leen
-los certificados nuevos o cambiados.
+Hay tres certificados que no son el de siempre. Salieron el 03-12-2026: al terminar la
+segunda cuenta no cuadraban 207 de 5.686, y los 192 de la muestra que mandó Yesid eran:
+  - el VACÍO (170): sin fecha de radicación, sin «Total Radicado» y con las dos tablas
+    vacías, aunque diga «Cantidad de facturas: 12». Así lo entrega el portal;
+  - el que trae TODAS sus facturas en «FACTURAS NO RADICADAS» (20), sin fecha y sin
+    total. El «Total Radicado» se busca solo en los datos del lote, antes de las tablas:
+    más abajo, el primer valor en pesos es el de una factura NO radicada;
+  - el de «RADICACIÓN NOTAS DE AJUSTE» (2): cada fila trae, debajo de la factura,
+    «Número nota:» y el número, partido en dos renglones. El número se lee de las celdas
+    de la tabla del PDF, donde viene entero.
+
+Cada lectura queda guardada en _robot\lecturas\<versión>\. Si se vuelve a correr, solo
+se leen los certificados nuevos o cambiados. Cuando hay que leer muchos (la primera vez,
+o al cambiar de versión), la lectura se reparte entre varios procesos.
 
 CÓMO SE CORRE
 -------------
@@ -68,6 +88,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 _AQUI = Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
@@ -75,13 +96,19 @@ if str(_AQUI) not in sys.path:
 
 from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 
-VERSION = "03-12-2026-B"
+VERSION = "03-12-2026-D"
 
 NOMBRE_CARPETA = "NUEVA EPS CERTIFICADOS DE RADICACION"
 RAIZ_CARTERA = Path(r"D:\USUARIO CARTERA\Documents")
 CARPETA_ROBOT = "_robot"
 CARPETA_LECTURAS = "lecturas"
 PREFIJO_EXCEL = "CONSOLIDADO_CERTIFICADOS_NUEVA_EPS"
+
+TIPO_FACTURAS = "FACTURAS"
+TIPO_NOTAS = "NOTAS DE AJUSTE"
+# Excel admite 65.530 enlaces por hoja y pide «reparar» el libro que trae más. Con más
+# filas que esto, el enlace al certificado va como fórmula (=HYPERLINK), que no cuenta.
+MAX_ENLACES_POR_HOJA = 60_000
 
 # Los rótulos del certificado (Reporting Services, formato de Estados Unidos).
 RE_GUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
@@ -104,12 +131,18 @@ RE_ES_CERTIFICADO = re.compile(r"CERTIFICADO\s+DE[\s\S]{0,80}?RADICACI[OÓ]N", r
 RE_SECCION_RADICADAS = re.compile(r"^-?\s*FACTURAS\s+RADICADAS\b", re.I)
 RE_SECCION_NO_RADICADAS = re.compile(r"^-?\s*FACTURAS\s+NO\s+RADICADAS\b", re.I)
 RE_SECCION_SOPORTES = re.compile(r"^-?\s*SOPORTES\b", re.I)
+# El título del certificado de notas: «CERTIFICADO DE RADICACIÓN NOTAS DE AJUSTE».
+RE_TITULO_NOTAS = re.compile(r"^\s*NOTAS\s+DE\s+AJUSTE\s*$", re.I | re.M)
 # Encabezado y pie de cada página, y los títulos de las columnas: no son datos.
 RE_RENGLON_DE_ADORNO = re.compile(
-    r"^(?:CERTIFICADO\s+DE\b.*|LOTE:\s*\d+|ENTIDAD:\s*\d+.*|RADICACI[OÓ]N|Generado:.*"
-    r"|\d+\s+de\s+\d+|N\.\s*Radicado\b.*|N\.\s*Fact\w*\b.*|Valor\s+Radicado|Raz[oó]n\s+social)$",
+    r"^(?:CERTIFICADO\s+DE\b.*|LOTE:\s*\d+|ENTIDAD:\s*\d+.*|RADICACI[OÓ]N|NOTAS\s+DE\s+AJUSTE"
+    r"|Generado:.*|\d+\s+de\s+\d+|N\.\s*Radicado\b.*|N\.\s*Fact\w*\b.*|Valor\s+Radicado"
+    r"|Raz[oó]n\s+social)$",
     re.I,
 )
+# En el certificado de notas, debajo de la factura: «Número nota:» y el número.
+RE_NUMERO_NOTA = re.compile(r"^N[uú]mero\s+nota\s*:\s*(?P<resto>.*)$", re.I)
+RE_NOTA_EN_CELDA = re.compile(r"N[uú]mero\s+nota\s*:\s*([\s\S]*)$", re.I)
 RE_FILA_RADICADA = re.compile(
     r"^(?P<radicado>[A-Z]{2,}\d{4,})\s+(?P<factura>[A-Z]{1,6}-?\s?\d{3,})\b\s*(?P<resto>.*)$"
 )
@@ -177,12 +210,37 @@ def leer_fecha(texto: str, generado: tuple[int, int] | None = None) -> datetime 
         return None
 
 
+def fecha_del_portal(texto: str) -> datetime | None:
+    """«5/11/2026 7:45:15 a. m.» (Mis Radicaciones: día/mes/año) → datetime. Al revés que
+    el certificado, que trae mes/día/año."""
+    m = re.match(
+        r"\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?)?",
+        texto or "",
+        re.I,
+    )
+    if not m:
+        return None
+    dia, mes, anio = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    hora, minuto, seg = int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0)
+    ampm = (m.group(7) or "").lower()
+    if ampm == "p" and hora < 12:
+        hora += 12
+    elif ampm == "a" and hora == 12:
+        hora = 0
+    try:
+        return datetime(anio, mes, dia, hora, minuto, seg)
+    except ValueError:
+        return None
+
+
 @dataclass
 class FilaRadicada:
     radicado: str
     factura: str
     valor: Decimal | None
     razon_social: str = ""
+    con_nota: bool = False  # el certificado trae «Número nota:» debajo de la factura
+    nota: str = ""  # el número de la nota de ajuste, leído de la celda del PDF
 
 
 @dataclass
@@ -209,10 +267,49 @@ class Certificado:
     no_radicadas: list[FilaNoRadicada] = field(default_factory=list)
     sin_entender: list[str] = field(default_factory=list)
     error: str = ""
+    tipo: str = TIPO_FACTURAS
 
     @property
     def suma(self) -> Decimal:
         return sum((f.valor or Decimal(0) for f in self.radicadas), Decimal(0))
+
+    @property
+    def de_notas(self) -> bool:
+        """El certificado de «RADICACIÓN NOTAS DE AJUSTE»: sus filas son notas."""
+        return self.tipo == TIPO_NOTAS
+
+    @property
+    def vacio(self) -> bool:
+        """Sin fecha de radicación, sin «Total Radicado» y sin una sola factura en las dos
+        tablas. Así entrega el portal el certificado de algunos lotes (170 en la muestra
+        del 03-12-2026): no es un error de lectura, y va en SIN FACTURAS RADICADAS."""
+        return (
+            not self.error
+            and bool(self.lote)
+            and not self.radicadas
+            and not self.no_radicadas
+            and self.total is None
+            and not self.fecha_texto
+        )
+
+    @property
+    def solo_no_radicadas(self) -> bool:
+        """Todas sus facturas salen en «FACTURAS NO RADICADAS» y no trae «Total Radicado»."""
+        return not self.error and not self.radicadas and bool(self.no_radicadas) and not self.total
+
+    @property
+    def sin_radicadas(self) -> bool:
+        return self.vacio or self.solo_no_radicadas
+
+    @property
+    def que_es(self) -> str:
+        if self.error:
+            return "No se leyó"
+        if self.vacio:
+            return "Vacío"
+        if self.solo_no_radicadas:
+            return "Todas no radicadas"
+        return "Notas de ajuste" if self.de_notas else "Facturas"
 
     def problemas(self) -> list[str]:
         if self.error:
@@ -222,12 +319,12 @@ class Certificado:
             p.append("no se encontró el número del lote")
         if self.lote and self.lote_del_nombre and self.lote != self.lote_del_nombre:
             p.append(f"el archivo dice lote {self.lote_del_nombre} y el certificado {self.lote}")
-        if not self.radicadas and not self.no_radicadas:
+        if not self.radicadas and not self.no_radicadas and not self.vacio:
             p.append("no se leyó ninguna factura")
         sin_valor = [f.factura for f in self.radicadas if f.valor is None]
         if sin_valor:
             p.append("facturas sin valor: " + ", ".join(sin_valor[:10]))
-        if self.cantidad is not None:
+        if self.cantidad is not None and not self.vacio:
             n_rad, n_todas = len(self.radicadas), len(self.radicadas) + len(self.no_radicadas)
             if self.cantidad not in (n_rad, n_todas):
                 p.append(f"el certificado dice {self.cantidad} facturas y se leyeron {n_rad}")
@@ -242,11 +339,19 @@ class Certificado:
             )
         if self.sin_entender:
             p.append(f"{len(self.sin_entender)} renglón(es) sin entender")
+        sin_numero = [f.radicado for f in self.radicadas if es_nota(self, f) and not f.nota]
+        if sin_numero:
+            p.append("notas de ajuste sin el número de la nota: " + ", ".join(sin_numero[:10]))
         return p
 
     @property
     def cuadra(self) -> bool:
         return not self.problemas()
+
+
+def es_nota(cert: Certificado, fila: FilaRadicada) -> bool:
+    """La fila es una nota de ajuste y no una factura radicada."""
+    return cert.de_notas or fila.con_nota
 
 
 def _pesos(valor: Decimal | None) -> str:
@@ -264,56 +369,92 @@ def _plata_al_final(resto: str) -> tuple[str, Decimal | None]:
     return (resto[: ultimo.start()] + resto[ultimo.end() :]).strip(), a_pesos(ultimo.group())
 
 
-def leer_texto_certificado(texto: str, archivo: str = "") -> Certificado:
-    """El texto del certificado (como lo saca pdfplumber, página tras página) → los datos."""
+def _es_seccion(linea: str) -> bool:
+    return bool(
+        RE_SECCION_RADICADAS.match(linea)
+        or RE_SECCION_NO_RADICADAS.match(linea)
+        or RE_SECCION_SOPORTES.match(linea)
+    )
+
+
+def _datos_del_lote(texto: str) -> str:
+    """Lo que va antes de la primera tabla: lote, fecha, cantidad, «Total Radicado» y
+    usuario. La fecha y el total se buscan solo aquí. Un certificado sin «Total Radicado»
+    trae valores en pesos más abajo, en «FACTURAS NO RADICADAS», y no son el total (así
+    se leyeron mal 20 certificados el 03-12-2026)."""
+    lineas: list[str] = []
+    for crudo in (texto or "").splitlines():
+        if _es_seccion(crudo.strip()):
+            break
+        lineas.append(crudo)
+    return "\n".join(lineas)
+
+
+def leer_texto_certificado(
+    texto: str, archivo: str = "", notas: dict[str, str] | None = None
+) -> Certificado:
+    """El texto del certificado (como lo saca pdfplumber, página tras página) → los datos.
+    `notas` es N. Radicado → número de la nota de ajuste, leído de la tabla del PDF."""
     cert = Certificado(archivo=archivo)
     m = RE_NOMBRE_ARCHIVO.search(Path(archivo).name) if archivo else None
     cert.lote_del_nombre = m.group(1) if m else ""
     if not RE_ES_CERTIFICADO.search(texto or ""):
         cert.error = "no es un certificado de radicación de FACTRAMED"
         return cert
+    datos = _datos_del_lote(texto)
+    if RE_TITULO_NOTAS.search(datos):
+        cert.tipo = TIPO_NOTAS
     m = RE_LOTE.search(texto) or RE_LOTE_ENCABEZADO.search(texto)
     cert.lote = m.group(1) if m else ""
     m = RE_HABILITACION.search(texto) or RE_ENTIDAD.search(texto)
     cert.codigo_habilitacion = m.group(1) if m else ""
     m = RE_GENERADO.search(texto)
     generado = (int(m.group(1)), int(m.group(2))) if m else None
-    m = RE_FECHA.search(texto)
+    m = RE_FECHA.search(datos)
     if m:
         cert.fecha_texto = m.group(1).strip()
         cert.fecha = leer_fecha(cert.fecha_texto, generado)
-    m = RE_CANTIDAD.search(texto)
+    m = RE_CANTIDAD.search(datos)
     cert.cantidad = int(m.group(1)) if m else None
-    m = RE_TOTAL.search(texto)
+    m = RE_TOTAL.search(datos)
     cert.total = a_pesos(m.group(1)) if m else None
     m = RE_GUID.search(texto)
     cert.guid = m.group(0).lower() if m else ""
-    m = RE_USUARIO.search(texto)
+    m = RE_USUARIO.search(datos)
     cert.usuario = m.group(1).strip() if m else ""
 
     seccion = ""
+    en_nota = False  # los renglones que siguen son el número de la nota de la última fila
     for crudo in texto.splitlines():
         linea = re.sub(r"\s+", " ", crudo).strip()
         if not linea:
             continue
         if RE_SECCION_NO_RADICADAS.match(linea):
-            seccion = "no"
+            seccion, en_nota = "no", False
             continue
         if RE_SECCION_RADICADAS.match(linea):
-            seccion = "si"
+            seccion, en_nota = "si", False
             continue
         if RE_SECCION_SOPORTES.match(linea):
             break
         if not seccion or RE_RENGLON_DE_ADORNO.match(linea):
             continue
         if seccion == "si":
-            _renglon_radicadas(cert, linea)
+            en_nota = _renglon_radicadas(cert, linea, en_nota)
         else:
             _renglon_no_radicadas(cert, linea)
+    for fila in cert.radicadas:
+        if es_nota(cert, fila):
+            fila.nota = (notas or {}).get(fila.radicado, "")
     return cert
 
 
-def _renglon_radicadas(cert: Certificado, linea: str) -> None:
+def _renglon_radicadas(cert: Certificado, linea: str, en_nota: bool = False) -> bool:
+    """Un renglón de «FACTURAS RADICADAS». Devuelve si lo que sigue es todavía el número
+    de la nota de la última fila: en el certificado de notas de ajuste, la celda de la
+    factura trae debajo «Número nota:» y el número, partido en renglones («DGNA_» y
+    «170426082829263»). El número no se arma con esos pedazos: se lee entero de la celda
+    de la tabla del PDF (`notas_del_pdf`)."""
     fila = RE_FILA_RADICADA.match(linea)
     if fila:
         razon, valor = _plata_al_final(fila.group("resto"))
@@ -325,24 +466,35 @@ def _renglon_radicadas(cert: Certificado, linea: str) -> None:
                 razon_social=razon,
             )
         )
-        return
+        return False
     ultima = cert.radicadas[-1] if cert.radicadas else None
+    nota = RE_NUMERO_NOTA.match(linea)
+    if nota and ultima is not None:
+        ultima.con_nota = True
+        # En ese mismo renglón sigue la razón social, que no cupo arriba («SANTANDER»).
+        palabras = [x for x in nota.group("resto").split() if not re.search(r"[\d_]", x)]
+        if palabras:
+            ultima.razon_social = f"{ultima.razon_social} {' '.join(palabras)}".strip()
+        return True
     resto, valor = _plata_al_final(linea)
     if valor is None:
+        if en_nota:
+            return True  # un pedazo del número de la nota
         if ultima is not None:
             # La razón social que no cupo en un renglón («SANTANDER»).
             ultima.razon_social = f"{ultima.razon_social} {linea}".strip()
-            return
+            return False
     elif ultima is not None and ultima.valor is None:
         # El valor quedó en el renglón de abajo, solo o con el resto de la razón social.
         ultima.valor = valor
-        if resto:
+        if resto and not en_nota:
             ultima.razon_social = f"{ultima.razon_social} {resto}".strip()
-        return
+        return False
     elif not resto:
         cert.total_tabla = valor  # el total, debajo de la última factura
-        return
+        return False
     cert.sin_entender.append(linea)
+    return False
 
 
 def _renglon_no_radicadas(cert: Certificado, linea: str) -> None:
@@ -383,29 +535,57 @@ def _exigir_pdfplumber():
     return pdfplumber
 
 
-def texto_del_pdf(ruta: Path) -> str:
-    """El texto de las páginas, hasta la sección SOPORTES: lo de después no se usa y es
-    lo más largo del certificado (en el del lote 657906, cuatro de sus seis páginas)."""
+def _notas_de_las_tablas(tablas: list) -> dict[str, str]:
+    """N. Radicado → número de la nota, de las celdas de las tablas de una página. En la
+    celda de la factura viene «HUS484375 / Número nota: / DGNA_ / 170426082829263»: el
+    número es lo que sigue a «Número nota:», sin los saltos de renglón."""
+    notas: dict[str, str] = {}
+    for tabla in tablas or []:
+        for fila in tabla or []:
+            celdas = [str(c or "") for c in fila or []]
+            if len(celdas) < 2:
+                continue
+            radicado = re.sub(r"\s+", "", celdas[0])
+            m = RE_NOTA_EN_CELDA.search(celdas[1])
+            numero = re.sub(r"\s+", "", m.group(1)) if m else ""
+            if radicado and numero:
+                notas[radicado] = numero
+    return notas
+
+
+def leer_pdf(ruta: Path) -> tuple[str, dict[str, str]]:
+    """El texto de las páginas, hasta la sección SOPORTES (lo de después no se usa y es
+    lo más largo del certificado: en el del lote 657906, cuatro de sus seis páginas), y
+    los números de las notas de ajuste, si el certificado las trae."""
     pdfplumber = _exigir_pdfplumber()
     partes: list[str] = []
+    notas: dict[str, str] = {}
     with pdfplumber.open(str(ruta)) as pdf:
         for pagina in pdf.pages:
             texto = pagina.extract_text() or ""
             partes.append(texto)
+            if re.search(r"N[uú]mero\s+nota\s*:", texto, re.I):
+                # Solo en las páginas con notas: sacar las tablas es lo más lento.
+                with contextlib.suppress(Exception):  # sin tabla, la fila va a REVISAR
+                    notas.update(_notas_de_las_tablas(pagina.extract_tables()))
             if any(RE_SECCION_SOPORTES.match(r.strip()) for r in texto.splitlines()):
                 break
-    return "\n".join(partes)
+    return "\n".join(partes), notas
+
+
+def texto_del_pdf(ruta: Path) -> str:
+    return leer_pdf(ruta)[0]
 
 
 def leer_certificado(ruta: Path, base: Path | None = None) -> Certificado:
     nombre = str(ruta.relative_to(base)) if base and ruta.is_relative_to(base) else ruta.name
     try:
-        texto = texto_del_pdf(ruta)
+        texto, notas = leer_pdf(ruta)
     except SystemExit:
         raise
     except Exception as e:  # noqa: BLE001 — un PDF dañado no tumba el consolidado
         return Certificado(archivo=nombre, error=f"no se pudo leer el PDF: {e}"[:300])
-    return leer_texto_certificado(texto, nombre)
+    return leer_texto_certificado(texto, nombre, notas)
 
 
 def _a_json(cert: Certificado) -> dict:
@@ -433,7 +613,14 @@ def _de_json(datos: dict) -> Certificado:
         guid=datos.get("guid", ""),
         usuario=datos.get("usuario", ""),
         radicadas=[
-            FilaRadicada(f["radicado"], f["factura"], dec(f["valor"]), f.get("razon_social", ""))
+            FilaRadicada(
+                f["radicado"],
+                f["factura"],
+                dec(f["valor"]),
+                f.get("razon_social", ""),
+                bool(f.get("con_nota")),
+                f.get("nota", ""),
+            )
             for f in datos.get("radicadas", [])
         ],
         no_radicadas=[
@@ -442,6 +629,7 @@ def _de_json(datos: dict) -> Certificado:
         ],
         sin_entender=list(datos.get("sin_entender", [])),
         error=datos.get("error", ""),
+        tipo=datos.get("tipo", TIPO_FACTURAS),
     )
 
 
@@ -451,20 +639,32 @@ def _huella(ruta: Path) -> str:
 
 
 def _ruta_lectura(base: Path, ruta: Path) -> Path:
+    """Una carpeta por versión del lector. Así una ventana que sigue bajando con la
+    versión anterior y el consolidado nuevo no se pisan las lecturas una a la otra (cada
+    pisada obligaba a releer todos los PDF)."""
     relativo = ruta.relative_to(base) if ruta.is_relative_to(base) else Path(ruta.name)
     nombre = "__".join(relativo.with_suffix("").parts) + ".json"
-    return base / CARPETA_ROBOT / CARPETA_LECTURAS / nombre
+    return base / CARPETA_ROBOT / CARPETA_LECTURAS / VERSION / nombre
+
+
+def lectura_guardada(ruta: Path, base: Path) -> Certificado | None:
+    """La lectura de ese PDF que ya está en _robot\\lecturas\\<versión>\\, si el PDF no
+    cambió desde entonces."""
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+        guardado = json.loads(_ruta_lectura(base, ruta).read_text(encoding="utf-8"))
+        if guardado.get("huella") == _huella(ruta) and guardado.get("version") == VERSION:
+            return _de_json(guardado["certificado"])
+    return None
 
 
 def leer_con_memoria(ruta: Path, base: Path) -> Certificado:
-    """Como leer_certificado, pero guarda la lectura en _robot\\lecturas\\ y la reusa si
-    el PDF no cambió. Así el consolidado de miles de lotes no se relee entero."""
+    """Como leer_certificado, pero guarda la lectura en _robot\\lecturas\\<versión>\\ y la
+    reusa si el PDF no cambió. Así el consolidado de miles de lotes no se relee entero."""
+    guardada = lectura_guardada(ruta, base)
+    if guardada is not None:
+        return guardada
     destino = _ruta_lectura(base, ruta)
     huella = _huella(ruta)
-    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
-        guardado = json.loads(destino.read_text(encoding="utf-8"))
-        if guardado.get("huella") == huella and guardado.get("version") == VERSION:
-            return _de_json(guardado["certificado"])
     cert = leer_certificado(ruta, base)
     if not cert.error.startswith("no se pudo leer"):
         with contextlib.suppress(OSError):
@@ -493,7 +693,37 @@ def buscar_certificados(base: Path) -> list[Path]:
     return sorted(encontrados)
 
 
+def listado_del_portal(base: Path) -> dict[str, dict]:
+    """Lo que Mis Radicaciones muestra de cada lote: la fecha, la cantidad de facturas y
+    el «Total Facturado», como lo anotó el robot en _robot\\avance_<cuenta>.json. Es lo
+    único que se sabe de un lote cuyo certificado viene vacío. Sin esos archivos (los
+    certificados se bajaron a mano), no hay nada que agregar."""
+    listado: dict[str, dict] = {}
+    for ruta in sorted((base / CARPETA_ROBOT).glob("avance_*.json")):
+        try:
+            lotes = json.loads(ruta.read_text(encoding="utf-8")).get("lotes") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(lotes, dict):
+            continue
+        for lote, registro in lotes.items():
+            if not isinstance(registro, dict) or str(lote) in listado:
+                continue
+            cantidad = re.sub(r"\D", "", str(registro.get("cantidad") or ""))
+            listado[str(lote)] = {
+                "fecha_texto": str(registro.get("fecha") or ""),
+                "fecha": fecha_del_portal(str(registro.get("fecha") or "")),
+                "cantidad": int(cantidad) if cantidad else None,
+                "total": a_pesos(str(registro.get("total") or "")),
+            }
+    return listado
+
+
 # ─── El Excel ───────────────────────────────────────────────────────────────
+
+
+def _orden_de_lote(lote: str) -> int:
+    return int(lote) if lote.isdigit() else 0
 
 
 @dataclass
@@ -501,25 +731,48 @@ class Consolidado:
     base: Path
     certificados: list[Certificado]
     no_son: list[Certificado]
+    # Lo que Mis Radicaciones muestra de cada lote, si el robot lo anotó.
+    listado: dict[str, dict] = field(default_factory=dict)
 
-    def filas(self) -> list[tuple[Certificado, FilaRadicada]]:
-        pares = [(c, f) for c in self.certificados for f in c.radicadas]
+    def _pares(self, notas: bool) -> list[tuple[Certificado, FilaRadicada]]:
+        return [(c, f) for c in self.certificados for f in c.radicadas if es_nota(c, f) == notas]
+
+    @staticmethod
+    def _ordenar(pares: list[tuple[Certificado, FilaRadicada]]) -> list:
         pares.sort(
-            key=lambda p: (
-                p[0].fecha or datetime.max,
-                int(p[0].lote) if p[0].lote.isdigit() else 0,
-                p[1].radicado,
-            )
+            key=lambda p: (p[0].fecha or datetime.max, _orden_de_lote(p[0].lote), p[1].radicado)
         )
         return pares
 
+    def filas(self) -> list[tuple[Certificado, FilaRadicada]]:
+        """Las facturas radicadas. Las notas de ajuste van aparte (`notas`)."""
+        return self._ordenar(self._pares(notas=False))
+
+    def notas(self) -> list[tuple[Certificado, FilaRadicada]]:
+        return self._ordenar(self._pares(notas=True))
+
+    def sin_radicadas(self) -> list[Certificado]:
+        """Los certificados que no traen ninguna factura radicada: vacíos, o con todas
+        sus facturas en «FACTURAS NO RADICADAS»."""
+        return sorted(
+            (c for c in self.certificados if c.sin_radicadas),
+            key=lambda c: _orden_de_lote(c.lote),
+        )
+
+    def donde_se_radico(self) -> dict[str, list[tuple[str, str]]]:
+        """Factura (como en Dinámica) → los (lote, radicado) donde salió radicada."""
+        donde: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        for c, f in self._pares(notas=False):
+            donde[factura_dgh(f.factura)].append((c.lote, f.radicado))
+        return donde
+
     def repetidas(self) -> dict[str, list[str]]:
-        """Factura → lotes, para las que salen radicadas en más de un lote."""
+        """Factura → lotes, para las que salen radicadas en más de un lote. Las notas de
+        ajuste no cuentan: la nota de una factura va en otro lote que la factura."""
         lotes: dict[str, list[str]] = defaultdict(list)
-        for c in self.certificados:
-            for f in c.radicadas:
-                if c.lote not in lotes[factura_dgh(f.factura)]:
-                    lotes[factura_dgh(f.factura)].append(c.lote)
+        for c, f in self._pares(notas=False):
+            if c.lote not in lotes[factura_dgh(f.factura)]:
+                lotes[factura_dgh(f.factura)].append(c.lote)
         return {k: v for k, v in lotes.items() if len(v) > 1}
 
     def lotes_repetidos(self) -> dict[str, list[str]]:
@@ -531,22 +784,146 @@ class Consolidado:
         return {k: v for k, v in archivos.items() if len(v) > 1}
 
 
+@dataclass
+class Cifras:
+    """Los totales del consolidado, contados una sola vez."""
+
+    certificados: int
+    facturas: int
+    valor: Decimal
+    notas: int
+    valor_notas: Decimal
+    vacios: int
+    solo_no_radicadas: int
+    no_cuadran: int
+    repetidas: int
+    no_son: int
+
+    @property
+    def sin_radicadas(self) -> int:
+        return self.vacios + self.solo_no_radicadas
+
+
+def cifras_de(consolidado: Consolidado) -> Cifras:
+    certs = consolidado.certificados
+    facturas = consolidado._pares(notas=False)
+    notas = consolidado._pares(notas=True)
+    return Cifras(
+        certificados=len(certs),
+        facturas=len(facturas),
+        valor=sum((f.valor or Decimal(0) for _, f in facturas), Decimal(0)),
+        notas=len(notas),
+        valor_notas=sum((f.valor or Decimal(0) for _, f in notas), Decimal(0)),
+        vacios=sum(1 for c in certs if c.vacio),
+        solo_no_radicadas=sum(1 for c in certs if c.solo_no_radicadas),
+        no_cuadran=sum(1 for c in certs if not c.cuadra),
+        repetidas=len(consolidado.repetidas()),
+        no_son=len(consolidado.no_son),
+    )
+
+
+# Con tantos PDF por leer o más, la lectura se reparte entre varios procesos. Leer un
+# certificado tarda de 0,05 a 0,3 segundos; los 5.686 del 03-12-2026, de uno en uno,
+# serían unos veinte minutos cada vez que cambia el lector.
+MIN_PARA_REPARTIR = 200
+MAX_PROCESOS = 6
+
+
+def _procesos() -> int:
+    """Cuántos procesos leen a la vez: uno menos que los núcleos, para que el PC siga
+    respondiendo (ahí corren también el motor y los robots)."""
+    return max(1, min(MAX_PROCESOS, (os.cpu_count() or 2) - 1))
+
+
+def _leer_uno(tarea: tuple[str, str]) -> Certificado:
+    ruta, base = tarea
+    return leer_con_memoria(Path(ruta), Path(base))
+
+
+class _Avisador:
+    """Dice cada tantos segundos por dónde va: una pantalla muda parece colgada."""
+
+    def __init__(self, que: str, total: int, cada_s: float) -> None:
+        self.que, self.total, self.cada_s = que, total, cada_s
+        self.ultimo = time.monotonic()
+
+    def __call__(self, van: int) -> None:
+        if time.monotonic() - self.ultimo >= self.cada_s:
+            print(f"   … {self.que}: {_miles(van)} de {_miles(self.total)}", flush=True)
+            self.ultimo = time.monotonic()
+
+
+def _leer_repartido(
+    pendientes: list[Path], base: Path, procesos: int, avisar: _Avisador
+) -> dict[Path, Certificado]:
+    """Lee los PDF entre varios procesos. Cada proceso guarda su lectura, así que si esto
+    se corta, lo ya leído no se pierde. Devuelve lo que alcanzó a leer."""
+    import multiprocessing  # noqa: PLC0415
+    from concurrent.futures import ProcessPoolExecutor  # noqa: PLC0415
+
+    leidos: dict[Path, Certificado] = {}
+    try:
+        # «spawn» es como arranca Windows los procesos: aquí se usa siempre, para que en
+        # las pruebas pase lo mismo que en el PC de cartera.
+        contexto = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=procesos, mp_context=contexto) as grupo:
+            tareas = [(str(ruta), str(base)) for ruta in pendientes]
+            for ruta, cert in zip(pendientes, grupo.map(_leer_uno, tareas, chunksize=8)):
+                leidos[ruta] = cert
+                avisar(len(leidos))
+    except Exception as e:  # noqa: BLE001 — sin procesos (un antivirus, un PC viejo) se lee de a uno
+        print(
+            f"   (no pude repartir la lectura entre procesos: {str(e)[:150] or type(e).__name__}. "
+            "Sigo leyendo de a uno.)",
+            flush=True,
+        )
+    return leidos
+
+
 def consolidar(base: Path, avisar_cada_s: float = 10.0) -> Consolidado:
     rutas = buscar_certificados(base)
+    leidos: dict[Path, Certificado] = {}
+    avisar = _Avisador("mirando lo ya leído", len(rutas), avisar_cada_s)
+    for i, ruta in enumerate(rutas, 1):
+        guardada = lectura_guardada(ruta, base)
+        if guardada is not None:
+            leidos[ruta] = guardada
+        avisar(i)
+    pendientes = [ruta for ruta in rutas if ruta not in leidos]
+    if pendientes:
+        procesos = _procesos()
+        repartir = len(pendientes) >= MIN_PARA_REPARTIR and procesos > 1
+        print(
+            f"   Certificados por leer: {_miles(len(pendientes))} de {_miles(len(rutas))}"
+            + (f", entre {procesos} procesos a la vez." if repartir else "."),
+            flush=True,
+        )
+        avisar = _Avisador("leyendo certificados", len(pendientes), avisar_cada_s)
+        if repartir:
+            leidos.update(_leer_repartido(pendientes, base, procesos, avisar))
+        for ruta in pendientes:
+            if ruta not in leidos:
+                leidos[ruta] = leer_con_memoria(ruta, base)
+                avisar(len(leidos) - (len(rutas) - len(pendientes)))
     certificados: list[Certificado] = []
     no_son: list[Certificado] = []
-    ultimo = time.monotonic()
-    for i, ruta in enumerate(rutas, 1):
-        cert = leer_con_memoria(ruta, base)
+    for ruta in rutas:
+        cert = leidos[ruta]
         (no_son if cert.error.startswith("no es un certificado") else certificados).append(cert)
-        if time.monotonic() - ultimo >= avisar_cada_s:
-            print(f"   … leyendo certificados: {i:,} de {len(rutas):,}".replace(",", "."))
-            ultimo = time.monotonic()
-    return Consolidado(base=base, certificados=certificados, no_son=no_son)
+    return Consolidado(
+        base=base, certificados=certificados, no_son=no_son, listado=listado_del_portal(base)
+    )
 
 
 FORMATO_PESOS = '"$" #,##0.00'
 FORMATO_FECHA = "dd/mm/yyyy hh:mm"
+
+QUE_TRAE_VACIO = "Vacío: sin fecha de radicación, sin Total Radicado y sin facturas"
+QUE_TRAE_NO_RADICADAS = "Todas sus facturas salen como NO RADICADAS"
+
+
+def _miles(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
 
 
 def _hoja(libro, titulo: str, encabezados: list[str], anchos: list[int]):
@@ -568,10 +945,48 @@ def _numero_de_lote(lote: str) -> int | str:
     return int(lote) if lote.isdigit() else lote
 
 
-def _enlazar(celda, archivo: str) -> None:
-    celda.value = archivo
-    celda.hyperlink = archivo.replace("\\", "/")
+def _enlazar(celda, archivo: str, por_formula: bool = False) -> None:
+    """El enlace al PDF, relativo a la carpeta del Excel. Con `por_formula` va como
+    =HYPERLINK(...): Excel no cuenta esos entre los 65.530 enlaces que admite una hoja."""
+    if por_formula:
+        ruta = archivo.replace('"', '""')
+        celda.value = f'=HYPERLINK("{ruta}","{ruta}")'
+    else:
+        celda.value = archivo
+        celda.hyperlink = archivo.replace("\\", "/")
     celda.style = "Hyperlink"
+
+
+def _llenar(
+    hoja,
+    filas: Iterable[tuple[list, str]],
+    formatos: dict[int, str],
+    col_enlace: int,
+    por_formula: bool = False,
+    relleno: Any = None,
+    con_relleno: Iterable[bool] | None = None,
+) -> int:
+    """Escribe las filas (los valores y el archivo del certificado) debajo del encabezado.
+    Lleva la cuenta del renglón: `hoja.max_row` recorre todas las celdas cada vez que se
+    le pregunta, y preguntarle en cada fila volvía el Excel de 57.000 facturas un trabajo
+    de seis minutos (03-12-2026). Devuelve cuántas filas escribió."""
+    marcas = iter(con_relleno) if con_relleno is not None else None
+    n = 1
+    for valores, archivo in filas:
+        n += 1
+        hoja.append(valores)
+        for col, formato in formatos.items():
+            hoja.cell(row=n, column=col).number_format = formato
+        if archivo:
+            _enlazar(hoja.cell(row=n, column=col_enlace), archivo, por_formula)
+        if marcas is not None and next(marcas, False):
+            for col in range(1, col_enlace):
+                hoja.cell(row=n, column=col).fill = relleno
+    return n - 1
+
+
+def _numero(valor: Decimal | None) -> float | None:
+    return float(valor) if valor is not None else None
 
 
 def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
@@ -587,6 +1002,8 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
     libro = openpyxl.Workbook()
     libro.remove(libro.active)
     amarillo = PatternFill("solid", fgColor="FFF2CC")
+    facturas = consolidado.filas()
+    print(f"   … escribiendo el Excel: {_miles(len(facturas))} facturas", flush=True)
 
     hoja = _hoja(
         libro,
@@ -602,22 +1019,27 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
         ],
         [10, 16, 14, 18, 18, 20, 70],
     )
-    for cert, fila in consolidado.filas():
-        hoja.append(
-            [
-                _numero_de_lote(cert.lote),
-                fila.radicado,
-                fila.factura,
-                float(fila.valor) if fila.valor is not None else None,
-                cert.fecha,
-                factura_dgh(fila.factura),
-                None,
-            ]
-        )
-        n = hoja.max_row
-        hoja.cell(row=n, column=4).number_format = FORMATO_PESOS
-        hoja.cell(row=n, column=5).number_format = FORMATO_FECHA
-        _enlazar(hoja.cell(row=n, column=7), cert.archivo)
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(cert.lote),
+                    fila.radicado,
+                    fila.factura,
+                    _numero(fila.valor),
+                    cert.fecha,
+                    factura_dgh(fila.factura),
+                    None,
+                ],
+                cert.archivo,
+            )
+            for cert, fila in facturas
+        ),
+        {4: FORMATO_PESOS, 5: FORMATO_FECHA},
+        col_enlace=7,
+        por_formula=len(facturas) > MAX_ENLACES_POR_HOJA,
+    )
     hoja.auto_filter.ref = hoja.dimensions
 
     hoja = _hoja(
@@ -625,10 +1047,11 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
         "RESUMEN POR LOTE",
         [
             "LOTE",
+            "QUÉ ES",
             "FECHA RADICACIÓN",
             "FECHA COMO LA TRAE EL CERTIFICADO",
             "FACTURAS SEGÚN EL CERTIFICADO",
-            "FACTURAS RADICADAS LEÍDAS",
+            "RADICADAS LEÍDAS",
             "NO RADICADAS",
             "TOTAL RADICADO (CERTIFICADO)",
             "SUMA DE LAS FILAS",
@@ -638,74 +1061,201 @@ def escribir_excel(consolidado: Consolidado, destino: Path) -> Path:
             "USUARIO QUE RADICÓ",
             "CERTIFICADO",
         ],
-        [10, 18, 24, 14, 14, 12, 20, 20, 10, 60, 16, 18, 70],
+        [10, 18, 18, 24, 14, 12, 12, 20, 20, 10, 60, 16, 18, 70],
     )
-    for cert in sorted(
+    ordenados = sorted(
         consolidado.certificados,
-        key=lambda c: (c.fecha or datetime.max, _numero_de_lote(c.lote) if c.lote.isdigit() else 0),
-    ):
-        problemas = cert.problemas()
-        hoja.append(
+        key=lambda c: (c.fecha or datetime.max, _orden_de_lote(c.lote)),
+    )
+    problemas = [cert.problemas() for cert in ordenados]
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(cert.lote),
+                    cert.que_es,
+                    cert.fecha,
+                    cert.fecha_texto,
+                    cert.cantidad,
+                    len(cert.radicadas),
+                    len(cert.no_radicadas),
+                    _numero(cert.total),
+                    float(cert.suma),
+                    "SÍ" if not malos else "NO",
+                    "; ".join(malos),
+                    cert.codigo_habilitacion,
+                    cert.usuario,
+                    None,
+                ],
+                cert.archivo,
+            )
+            for cert, malos in zip(ordenados, problemas)
+        ),
+        {3: FORMATO_FECHA, 8: FORMATO_PESOS, 9: FORMATO_PESOS},
+        col_enlace=14,
+        por_formula=len(ordenados) > MAX_ENLACES_POR_HOJA,
+        relleno=amarillo,
+        con_relleno=(bool(malos) for malos in problemas),
+    )
+    hoja.auto_filter.ref = hoja.dimensions
+
+    notas = consolidado.notas()
+    hoja = _hoja(
+        libro,
+        "NOTAS DE AJUSTE",
+        [
+            "LOTE",
+            "N. RADICADO",
+            "N. FACTURA",
+            "VALOR RADICADO",
+            "N. NOTA",
+            "FECHA RADICACIÓN",
+            "FACTURA COMO EN DINÁMICA",
+            "CERTIFICADO (DE DONDE SALE LA FILA)",
+        ],
+        [10, 16, 14, 18, 26, 18, 20, 70],
+    )
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(cert.lote),
+                    fila.radicado,
+                    fila.factura,
+                    _numero(fila.valor),
+                    fila.nota,
+                    cert.fecha,
+                    factura_dgh(fila.factura),
+                    None,
+                ],
+                cert.archivo,
+            )
+            for cert, fila in notas
+        ),
+        {4: FORMATO_PESOS, 6: FORMATO_FECHA},
+        col_enlace=8,
+        por_formula=len(notas) > MAX_ENLACES_POR_HOJA,
+    )
+    if not notas:
+        hoja.append(["", "", "", None, "Ningún certificado es de notas de ajuste."])
+    hoja.auto_filter.ref = hoja.dimensions
+
+    sin_radicadas = consolidado.sin_radicadas()
+    hoja = _hoja(
+        libro,
+        "SIN FACTURAS RADICADAS",
+        [
+            "LOTE",
+            "QUÉ TRAE EL CERTIFICADO",
+            "FACTURAS SEGÚN EL CERTIFICADO",
+            "NO RADICADAS",
+            "VALOR DE LAS NO RADICADAS",
+            "FECHA EN MIS RADICACIONES",
+            "FACTURAS EN MIS RADICACIONES",
+            "TOTAL FACTURADO EN MIS RADICACIONES",
+            "USUARIO QUE RADICÓ",
+            "CERTIFICADO",
+        ],
+        [10, 62, 14, 12, 20, 20, 14, 22, 18, 70],
+    )
+
+    def _fila_sin_radicadas(cert: Certificado) -> tuple[list, str]:
+        portal = consolidado.listado.get(cert.lote, {})
+        valor = sum((f.valor or Decimal(0) for f in cert.no_radicadas), Decimal(0))
+        return (
             [
                 _numero_de_lote(cert.lote),
-                cert.fecha,
-                cert.fecha_texto,
+                QUE_TRAE_VACIO if cert.vacio else QUE_TRAE_NO_RADICADAS,
                 cert.cantidad,
-                len(cert.radicadas),
                 len(cert.no_radicadas),
-                float(cert.total) if cert.total is not None else None,
-                float(cert.suma),
-                "SÍ" if not problemas else "NO",
-                "; ".join(problemas),
-                cert.codigo_habilitacion,
+                float(valor) if cert.no_radicadas else None,
+                portal.get("fecha") or portal.get("fecha_texto") or None,
+                portal.get("cantidad"),
+                _numero(portal.get("total")),
                 cert.usuario,
                 None,
-            ]
+            ],
+            cert.archivo,
         )
-        n = hoja.max_row
-        hoja.cell(row=n, column=2).number_format = FORMATO_FECHA
-        for col in (7, 8):
-            hoja.cell(row=n, column=col).number_format = FORMATO_PESOS
-        _enlazar(hoja.cell(row=n, column=13), cert.archivo)
-        if problemas:
-            for col in range(1, 13):
-                hoja.cell(row=n, column=col).fill = amarillo
+
+    _llenar(
+        hoja,
+        (_fila_sin_radicadas(cert) for cert in sin_radicadas),
+        {5: FORMATO_PESOS, 6: FORMATO_FECHA, 8: FORMATO_PESOS},
+        col_enlace=10,
+        por_formula=len(sin_radicadas) > MAX_ENLACES_POR_HOJA,
+    )
+    if not sin_radicadas:
+        hoja.append(["", "Todos los certificados traen facturas radicadas."])
     hoja.auto_filter.ref = hoja.dimensions
 
     no_radicadas = [(c, f) for c in consolidado.certificados for f in c.no_radicadas]
+    donde = consolidado.donde_se_radico() if no_radicadas else {}
     hoja = _hoja(
         libro,
         "NO RADICADAS",
-        ["LOTE", "N. FACTURA", "VALOR", "LO QUE DICE EL CERTIFICADO", "CERTIFICADO"],
-        [10, 14, 18, 80, 70],
+        [
+            "LOTE",
+            "N. FACTURA",
+            "VALOR",
+            "¿QUEDÓ RADICADA EN OTRO LOTE?",
+            "LO QUE DICE EL CERTIFICADO",
+            "CERTIFICADO",
+        ],
+        [10, 14, 18, 44, 80, 70],
     )
-    for cert, fila in no_radicadas:
-        hoja.append(
-            [
-                _numero_de_lote(cert.lote),
-                fila.factura,
-                float(fila.valor) if fila.valor is not None else None,
-                fila.texto,
-                None,
-            ]
-        )
-        hoja.cell(row=hoja.max_row, column=3).number_format = FORMATO_PESOS
-        _enlazar(hoja.cell(row=hoja.max_row, column=5), cert.archivo)
+
+    def _en_otro_lote(factura: str) -> str:
+        lotes = donde.get(factura_dgh(factura), [])
+        if not lotes:
+            return "No, en ningún certificado leído"
+        return "Sí: " + "; ".join(f"lote {lote} (radicado {rad})" for lote, rad in lotes[:5])
+
+    _llenar(
+        hoja,
+        (
+            (
+                [
+                    _numero_de_lote(cert.lote),
+                    fila.factura,
+                    _numero(fila.valor),
+                    _en_otro_lote(fila.factura),
+                    fila.texto,
+                    None,
+                ],
+                cert.archivo,
+            )
+            for cert, fila in no_radicadas
+        ),
+        {3: FORMATO_PESOS},
+        col_enlace=6,
+        por_formula=len(no_radicadas) > MAX_ENLACES_POR_HOJA,
+    )
     if not no_radicadas:
-        hoja.append(["", "", None, "Ningún certificado trae facturas no radicadas.", ""])
+        hoja.append(["", "", None, "", "Ningún certificado trae facturas no radicadas.", ""])
+    hoja.auto_filter.ref = hoja.dimensions
 
     revisar = _filas_revisar(consolidado)
     hoja = _hoja(libro, "REVISAR", ["QUÉ", "LOTE", "DETALLE", "CERTIFICADO"], [28, 10, 90, 70])
-    for que, lote, detalle, archivo in revisar:
-        hoja.append([que, _numero_de_lote(lote) if lote else "", detalle, None])
-        if archivo:
-            _enlazar(hoja.cell(row=hoja.max_row, column=4), archivo)
+    _llenar(
+        hoja,
+        (
+            ([que, _numero_de_lote(lote) if lote else "", detalle, None], archivo)
+            for que, lote, detalle, archivo in revisar
+        ),
+        {},
+        col_enlace=4,
+        por_formula=len(revisar) > MAX_ENLACES_POR_HOJA,
+    )
     if not revisar:
         hoja.append(["Nada para revisar", "", "Todos los certificados cuadran.", None])
 
-    _hoja_leeme(libro, consolidado, destino, len(revisar))
+    _hoja_leeme(libro, consolidado, len(revisar))
     libro.move_sheet("LEEME", offset=-(len(libro.sheetnames) - 1))
     libro.active = 1  # abre en FACTURAS RADICADAS
+    print("   … guardando el Excel", flush=True)
     return _guardar_libro(libro, destino)
 
 
@@ -732,13 +1282,11 @@ def _filas_revisar(consolidado: Consolidado) -> list[tuple[str, str, str, str]]:
     return filas
 
 
-def _hoja_leeme(libro, consolidado: Consolidado, destino: Path, n_revisar: int) -> None:
+def _hoja_leeme(libro, consolidado: Consolidado, n_revisar: int) -> None:
     from openpyxl.styles import Alignment, Font  # noqa: PLC0415
 
-    certs = consolidado.certificados
-    n_facturas = sum(len(c.radicadas) for c in certs)
-    total = sum((c.suma for c in certs), Decimal(0))
-    fechas = [c.fecha for c in certs if c.fecha]
+    cifras = cifras_de(consolidado)
+    fechas = [c.fecha for c in consolidado.certificados if c.fecha]
     rango = (
         f"del {min(fechas):%d-%m-%Y} al {max(fechas):%d-%m-%Y}" if fechas else "sin fechas leídas"
     )
@@ -761,8 +1309,20 @@ def _hoja_leeme(libro, consolidado: Consolidado, destino: Path, n_revisar: int) 
         ("", False),
         ("LAS CIFRAS", True),
         (
-            f"Certificados leídos: {len(certs):,}. Facturas radicadas: {n_facturas:,}. "
-            f"Valor radicado: {_pesos(total)}. Fechas de radicación {rango}.".replace(",", "."),
+            f"Certificados leídos: {_miles(cifras.certificados)}. Facturas radicadas: "
+            f"{_miles(cifras.facturas)}. Valor radicado: {_pesos(cifras.valor)}. Fechas de "
+            f"radicación {rango}.",
+            False,
+        ),
+        (
+            f"Notas de ajuste: {_miles(cifras.notas)}, por {_pesos(cifras.valor_notas)}. Van en "
+            "su hoja y no están en el valor radicado.",
+            False,
+        ),
+        (
+            f"Certificados sin facturas radicadas: {_miles(cifras.sin_radicadas)} "
+            f"({_miles(cifras.vacios)} vacíos y {_miles(cifras.solo_no_radicadas)} con todas sus "
+            "facturas como NO RADICADAS). Están en la hoja SIN FACTURAS RADICADAS.",
             False,
         ),
         (f"Para revisar: {n_revisar} renglón(es) en la hoja REVISAR.", False),
@@ -777,13 +1337,34 @@ def _hoja_leeme(libro, consolidado: Consolidado, destino: Path, n_revisar: int) 
         ),
         (
             "RESUMEN POR LOTE: lo que dice cada certificado (cantidad de facturas y Total "
-            "Radicado) contra lo que se leyó. En amarillo, lo que no cuadra.",
+            "Radicado) contra lo que se leyó, y qué es: de facturas, de notas de ajuste, vacío "
+            "o con todas las facturas no radicadas. En amarillo, lo que no cuadra.",
             False,
         ),
-        ("NO RADICADAS: lo que el certificado trae en «FACTURAS NO RADICADAS».", False),
         (
-            "REVISAR: lo que no cuadró o no se pudo leer, y las facturas que salen en más de "
-            "un lote.",
+            "NOTAS DE AJUSTE: las filas de los certificados que dicen «RADICACIÓN NOTAS DE "
+            "AJUSTE», con el número de la nota. Son notas sobre una factura, no la radicación "
+            "de la factura: por eso no van en FACTURAS RADICADAS ni suman en el valor radicado.",
+            False,
+        ),
+        (
+            "SIN FACTURAS RADICADAS: los lotes cuyo certificado no trae ninguna factura "
+            "radicada. «Vacío» es el que viene sin fecha de radicación, sin Total Radicado y "
+            "con las dos tablas en blanco, aunque diga cuántas facturas tenía: de esos no se "
+            "sabe qué facturas eran. Las tres columnas «EN MIS RADICACIONES» son lo que el "
+            "portal muestra de ese lote en la lista (fecha, cantidad y Total Facturado), como "
+            "lo anotó el robot al bajarlo; van en blanco si el certificado se bajó a mano.",
+            False,
+        ),
+        (
+            "NO RADICADAS: lo que el certificado trae en «FACTURAS NO RADICADAS». La columna "
+            "«¿QUEDÓ RADICADA EN OTRO LOTE?» busca esa factura entre las radicadas de todos "
+            "los certificados leídos.",
+            False,
+        ),
+        (
+            "REVISAR: lo que no cuadró o no se pudo leer, y las facturas que salen radicadas "
+            "en más de un lote.",
             False,
         ),
         ("", False),
@@ -800,12 +1381,18 @@ def _hoja_leeme(libro, consolidado: Consolidado, destino: Path, n_revisar: int) 
             "certificado. La columna «FACTURA COMO EN DINÁMICA» solo agrega los ceros.",
             False,
         ),
+        (
+            "Qué significa para el portal un certificado vacío o una factura «no radicada» no "
+            "lo dice el certificado: eso se le pregunta a NUEVA EPS o se mira en el Resumen "
+            "del lote, en el portal.",
+            False,
+        ),
     ]
     hoja = libro.create_sheet("LEEME")
     hoja.column_dimensions["A"].width = 120
-    for texto, negrita in lineas:
+    for n, (texto, negrita) in enumerate(lineas, start=1):
         hoja.append([texto])
-        celda = hoja.cell(row=hoja.max_row, column=1)
+        celda = hoja.cell(row=n, column=1)
         celda.alignment = Alignment(wrap_text=True, vertical="top")
         if negrita:
             celda.font = Font(bold=True)
@@ -840,19 +1427,29 @@ def nombre_del_excel(base: Path, hoy: datetime | None = None) -> Path:
 
 
 def resumen_en_texto(consolidado: Consolidado) -> list[str]:
-    certs = consolidado.certificados
-    n_facturas = sum(len(c.radicadas) for c in certs)
-    total = sum((c.suma for c in certs), Decimal(0))
-    no_cuadran = [c for c in certs if not c.cuadra]
+    cifras = cifras_de(consolidado)
     lineas = [
-        f"Certificados leídos: {len(certs):,}".replace(",", "."),
-        f"Facturas radicadas: {n_facturas:,}".replace(",", "."),
-        f"Valor radicado: {_pesos(total)}",
-        f"Certificados que no cuadran o no se leyeron: {len(no_cuadran)}",
-        f"Facturas que salen en más de un lote: {len(consolidado.repetidas())}",
+        f"Certificados leídos: {_miles(cifras.certificados)}",
+        f"Facturas radicadas: {_miles(cifras.facturas)}",
+        f"Valor radicado: {_pesos(cifras.valor)}",
     ]
-    if consolidado.no_son:
-        lineas.append(f"PDF que no son certificados de radicación: {len(consolidado.no_son)}")
+    if cifras.notas:
+        lineas.append(
+            f"Notas de ajuste: {_miles(cifras.notas)}, por {_pesos(cifras.valor_notas)} "
+            "(en su hoja; no están en el valor radicado)"
+        )
+    if cifras.sin_radicadas:
+        lineas.append(
+            f"Certificados sin facturas radicadas: {_miles(cifras.sin_radicadas)} "
+            f"({_miles(cifras.vacios)} vacíos y {_miles(cifras.solo_no_radicadas)} con todas "
+            "sus facturas como NO RADICADAS)"
+        )
+    lineas += [
+        f"Certificados que no cuadran o no se leyeron: {_miles(cifras.no_cuadran)}",
+        f"Facturas que salen en más de un lote: {_miles(cifras.repetidas)}",
+    ]
+    if cifras.no_son:
+        lineas.append(f"PDF que no son certificados de radicación: {_miles(cifras.no_son)}")
     return lineas
 
 
