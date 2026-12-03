@@ -335,6 +335,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   de Cartera, y de usted (lo aprobó el 06-10). No se copia el «vos» de
   `docs/CONTEXTO_COOSALUD.md`. → *Sin preguntar:* responder y documentar así.
   *(06-10-2026 · `CLAUDE.md:31-32`; `bitacora/2026-10-06_0925_…:1-5`)*
+  - *El 02-12-2026* lo repitió dos veces, mirando el chat mientras se trabajaba:
+    «respuestas en español» y «en puto español». → *Sin preguntar:* también va en
+    español todo lo que se ve mientras se trabaja: lo que Claude va pensando y la
+    descripción de cada paso. *(02-12-2026 · chat de D.A.N.Y en 3D)*
+  - *El mismo día*, con los pasos de una página que está en inglés: «en español y ya
+    deja de darme cosas en ingles». → *Sin preguntar:* los botones y avisos de páginas
+    en inglés se dicen en español, con su sitio y su color, y se le indica cómo traducir
+    la página con Chrome. El texto en inglés va solo si no hay otra forma de ubicarlo.
 - **G-17 · Todo es para ya: soluciones, no problemas.** «todos mis trabajos son
   para ya mismo, no para mañana»; «soluciones, no problemas». Una corrida que va
   bien se deja terminar: no se le pide probar otro bot en plena urgencia. → *Sin
@@ -1176,6 +1184,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(01-12-2026 · chat del oro ·
   `bitacora/2026-12-01_1504_oro-estrategias-de-internet-medidas-y-el-bot-automatizador.md`)*
+- **G-67 · Los temas animados, bien programados y no con cara de IA.** Yesid,
+  02-12-2026: «esos temas los quiero bien programados como de página hecha con mucha
+  programación y dedicación, no que suene a pura página web hecha con IA». → Cada tema se
+  dibuja y se programa a mano, con su propia idea; ninguno sale de copiar el anterior y
+  cambiarle el color. No adelanta los temas: siguen en la semana 4 (PU-08) y F3 va
+  primero. La regla de aceptación, medible punto por punto, está en PU-31. *(02-12-2026 ·
+  Yesid)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1685,6 +1700,21 @@ fue precisando. Lo propio de cada entidad está en su frente.
   celda en blanco los de MUTUAL, SALUD
   TOTAL, CAPITAL, SANITAS, SAVIA, CAJACOPI, Dispensario, VCO y EMSSANAR. → *Sin preguntar:* ponerle la regla a cada bot cuando llegue su
   próximo lote real, y probarla con ese lote. *(17-09-2026 · `CLAUDE.md:211-224`)*
+  - **02-12-2026, MUNDIAL del 26-11 (lo repitió).** El reintento después de
+    los errores de DGH salió con 28 SLNSERPRO vacíos, los de las facturas «MED»,
+    para que él pusiera el código. Su respuesta: «dejo todo vacio e hizo todo mal
+    revisa bien lo que ya antes se a manejado porque este archivo esta muy mal».
+    → *Sin preguntar:* tampoco en una factura «MED» se entrega una celda vacía.
+    Lo que no se ubica se completa como dice OT-06, sin pasar el tope y marcado en
+    REVISAR, con un servicio de la misma factura en este orden:
+    1. el código que DGH ya aceptó en esa factura para el mismo producto;
+    2. otro medicamento o material que DGH ya aceptó o que está en el export de
+       esa factura;
+    3. si no, lo que mejor sirva.
+
+    Es lo mismo que hizo él en ese lote: puso la glucometría 903883 en tres
+    catéteres, y DGH la aceptó. *(02-12-2026 · chat ·
+    `bitacora/2026-12-02_0830_mundial-26-11-los-errores-de-dgh-y-el-reintento.md`)*
 - **DGH-07 · El código de glosa va limpio**: «TA08 01 TARIFAS-…» → `TA0801`. →
   *Sin preguntar:* que lo limpie el bot. *(08-09-2026 · `CLAUDE.md:225`;
   `BITACORA.md:11532-11540`)*
@@ -3515,6 +3545,40 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
   estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
   23-11-2026; ese día el chat precisó quién la había anotado.)*
+- **OT-15 · LA PREVISORA (SOAT): la liquidación en PDF, con la causal vieja.** El
+  01-12-2026 Yesid mandó la liquidación de LA PREVISORA (egreso 10463056, factura
+  HUS576819, liquidada el 16-11-2026) y el export del DGH, y pidió: «LOS CODIGOS
+  DE GLOSA VIENEN EN LA OBSERVACION CON LA RESOLUCION ANTIGUA (NUMEROS)
+  HOMOLOGARLOS A LOS NUEVOS Y ARMAR EL ARCHIVO DE OBAJECIONES CON TODOS LOS
+  SERVICIOS QUE SEAN DE LA PREVISORA». La observación de cada renglón dice
+  «… correspondiente a Pertinencia en función a 6.08 …», con el número de la
+  Res. 3047. Se le preguntó con opciones, y escogió las tres que Claude marcó
+  «(Recomendado)»:
+
+  | Causal | Sobre qué | Código | Lo que escogió |
+  |---|---|---|---|
+  | 6.23 | terapias (29117 respiratoria, 29113 ocupacional) | CL5701 | «CL5701 (Recomendado)» |
+  | 6.23 | honorarios por grupo de una cirugía (39003, del 15160) | CL5801 | «CL5801 (Recomendado)» |
+  | «Glosa Automatica Por Superacion de Tope» | la sala especial (38525, la UCI) | CO0101 | «CO0101 (Recomendado)» |
+
+  - La 6.08 (apoyo diagnóstico no pertinente) va con CL0801. No se le preguntó:
+    es el código que aprobó en AXA (OT-05) y en MUNDIAL, y lo aplicó Claude por
+    esos precedentes.
+  - → *Sin preguntar:* así van en este lote y en los que vengan de LA PREVISORA.
+    Una causal vieja distinta, o la 6.23 sobre otro servicio, se pregunta.
+  - *Lo propuso Claude, como en AXA y MUNDIAL (P-80, P-124):* SLNSERPRO lleva
+    el código SOAT que nombra LA PREVISORA. Un honorario por grupo quirúrgico va
+    con el código de su cirugía (el 15160). El verificador independiente marca
+    ROJO esos renglones porque el export trae el CUPS; con los SOAT de la cuenta
+    da VERDE. Falta un cargue de LA PREVISORA que lo confirme. Si DGH contesta
+    «la cuenta por cobrar no tiene asociado el servicio», se arma otra vez el
+    archivo completo con el código del DGH, que va en el CRUCE.
+  - La fecha del cargue es 01/12/2026 (G-01), y los nombres llevan la de la
+    liquidación: `OBJECIONES_LA PREVISORA_16112026.xlsx` y
+    `CRUCE_LA PREVISORA_16112026.xlsx` (DGH-11).
+
+  *(01-12-2026 · chat, preguntas con opciones ·
+  `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
@@ -4772,7 +4836,85 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     glosa se vuelve a analizar.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
-- **MG-36 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
+- **MG-36 · Que el motor domine la normativa del sector: el plan está en
+  `docs/PLAN_NORMATIVA_DEL_MOTOR.md`.** Yesid, 01-12-2026, con un inventario de 76
+  normas (las estructurales y las de 2024 a 2026) y 40 temas: «QUIERO QUE HAGAS UN PLAN
+  COMPLETO Y QUE EL MOTOR DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA SEPA COMO FUNCIONA
+  COMO CONTRADECILA JURIDICAMENTE Y ARGUMENTATIVAMENTE TENGA UN BUEN ENFOQUE TANTO CLINICO
+  COMO ADMINISTRATIVO».
+  - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* nada de la lista entra
+    a un escrito sin verificarlo antes en una fuente oficial. La lista trae marcas de
+    fuentes de un buscador con IA («Gestor Normativo+1», «minsalud.gov.co+2»): es un
+    punto de partida, no una fuente.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - las normas van en tres niveles: A para responder glosas, B de apoyo y C de
+      contexto, que no se cita en una glosa;
+    - cada norma del A y del B lleva una ficha con su estado (vigente, derogada,
+      suspendida, revocada o compilada en otra), sus artículos literales con la fuente,
+      para qué glosa sirve, cómo la usa la entidad, cómo se contradice, qué prueba hace
+      falta y quién la validó;
+    - cada familia de glosa lleva un mapa de defensa: jurídica, administrativa y clínica;
+    - se hace en seis fases. La primera, la Fase 0, verifica y corrige el catálogo y no
+      gasta IA del motor.
+  - Lo que espera su palabra está en P-284.
+  - *Fase 0.* Yesid, 01-12-2026: «dale, arranca la fase 0». Hecha el mismo día. El
+    catálogo quedó con 177 normas, 132 verificadas, y lleva el estado de cada norma:
+    suspendida, derogada, revocada o compilada. Se corrigieron los artículos que no
+    eran literales. Lo que es de Jurídica quedó en P-285.
+  - *Fase 1.* Yesid, 01-12-2026: «dale, arranca la fase 1». Hecha el mismo día, en la
+    rama, con la batería VERDE:
+    - 71 artículos literales de 20 normas del nivel A, cotejados con el normograma de la
+      Supersalud. Cada uno dice para qué sirve y, si va a la IA, para qué familias;
+    - la IA recibe, de cada norma, los artículos de la familia de la glosa, y no recibe
+      una norma que no regía el primer día de la atención;
+    - el revisor de citas mira lo que la cita le atribuye a un artículo cargado.
+  - *El Decreto 780 y la Ley 100.* Yesid, 01-12-2026: «dale, arranca lo del decreto 780 y
+    la ley 100». Eran los dos pendientes de la Fase 1. Hecho el mismo día, en la rama, con
+    la batería VERDE:
+    - el revisor de citas lee el número con puntos del 780 («2.5.3.4.10»), que antes leía
+      como «artículo 2», sin la norma;
+    - 30 artículos literales del 780, y el 2.2.1.2.1.4.8 del Decreto 1082 en lugar del
+      2.2.1.2.1.5.7, que no existe (ver P-285);
+    - de la Ley 100, a la IA solo le llega el art. 168, cuando la urgencia viene al caso.
+      El 177 y el 178 ya no.
+  - *Fase 2.* Yesid, 02-12-2026: «dale, arranca la fase 2». Arrancó el mismo día:
+    - los mapas de defensa de TA, SO y AU, y el de los plazos, que es de todas las
+      familias, como dato (`app/services/mapa_de_defensa.py`), con 39 citas literales
+      cotejadas contra el catálogo;
+    - cada mapa revisa lo que el motor le dice hoy a la IA en esa familia: 27 hallazgos.
+      Los que piden una decisión de Jurídica están en P-288;
+    - el documento para validar, con el membrete de SINAC
+      (`tools/mapa_de_defensa_para_validar.py`).
+
+    Ningún mapa le llega a la IA hasta que lo validen (P-284).
+  - *Fase 2, segunda parte.* Yesid, 02-12-2026: «dale, sigue con CO, CL y FA». Hecha el
+    mismo día, en la rama, con la batería VERDE:
+    - los mapas de CO, CL y FA, con 36 citas literales más. Con los de la primera parte,
+      las seis familias son toda la plata con código de la medición del 30-09;
+    - 33 hallazgos más. Los que piden una decisión de Jurídica están en P-290;
+    - el documento para validar sale ahora con las familias que se pidan, y lleva solo
+      sus preguntas.
+  - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* el art. 57 de la Ley 1438
+    da veinte (20) días hábiles para glosar, quince (15) para responder y diez (10) para
+    decidir. La plantilla FA-G05 decía 30, 15 y 30, y la FA-G06 lo citaba entre comillas
+    con «TREINTA (30)», el número del art. 23 del Decreto 4747. Se corrigieron el
+    02-12-2026. Al arrancar, el motor cambia las dos viejas de la base del PC, y un escrito
+    que repita el plazo errado ya no se sirve de ejemplo (`FRASES_RETIRADAS_DEL_BANCO`).
+    Se corrigió igual la respuesta rápida del chat sobre el art. 57, que además prometía
+    el silencio positivo, contra MG-07, y el resumen de la Ley 1438 en
+    `app/services/normativa.py`.
+  - *Lo deduce Claude:* el orden (TA, SO y AU) sale de la medición del 30-09-2026 con
+    `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`, que está en `BITACORA.md`: entre las glosas con
+    código son el 90 % de la plata. Es el criterio del plan («empezando por las que más
+    plata mueven»). Si Yesid quiere otro orden, lo dice en P-284.
+  - *Lo deduce Claude:* que la Fase 1 arrancara el mismo día del plan único quiere decir
+    que la normativa corre aparte de la fila de sus frentes. Si debe entrar en esa fila,
+    lo dice Yesid.
+  *(01-12-2026 · chat de ese día · `docs/PLAN_NORMATIVA_DEL_MOTOR.md` ·
+  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
+  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
+  la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2 · la de su segunda parte)*
+- **MG-37 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
   arma el motor (Caso P).** Yesid, 01-12-2026: «Haz esta tarea aquí: “Corregir la
   respuesta a la glosa de agotamiento SOAT”». Caso: la HUS0000570942 de SEGUROS DEL
   ESTADO S.A SOAT UVB, con la CO4601 en los 136 renglones ($ 12.654.362). La aseguradora
@@ -8168,6 +8310,80 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(01-12-2026 · chat de ese día · `app/services/clave_olvidada.py` ·
   `tests/test_api/test_olvide_mi_clave.py` ·
   `bitacora/2026-12-01_1315_olvido-su-clave-en-la-entrada-del-motor.md`)*
+- **PN-97 · El robotcito se llama D.A.N.Y, y en Navidad es un muñeco de nieve como el de
+  la foto.** Yesid, el 02-12-2026, viendo a DAN en 3D (la vista previa del código de
+  Three.js que él mandó): «el robot se llame D.A.N.Y y me gustaria que tenga un diseño asi
+  como el de la foto por esta fecha de navidad». Mandó la foto de un muñeco de nieve
+  clásico:
+  - sombrero café de fieltro con nieve;
+  - bufanda tejida de rayas rojas y verdes, con flecos;
+  - ojos grandes con cejas, nariz de zanahoria, sonrisa y cachetes rosados;
+  - tres botones de carbón y brazos de rama.
+
+  El mismo día mandó, sin texto, el código de un visor 3D de un muñeco de nieve y la
+  imagen de cómo debía verse: tres vistas, malla, ejes, rotar y acercar. Cambia el nombre
+  de PN-72.
+  - → *Sin preguntar:*
+    - en el motor, el nombre cambió como con PN-72: en el globo, en «Esconder a
+      D.A.N.Y», en los avisos, en «Mi cuenta» y en lo que lee el lector de pantalla. El
+      código sigue diciendo Glosin, y quien ya lo escondió no lo ve volver;
+    - la vista previa también se llama D.A.N.Y, con su traje de Navidad igual al muñeco
+      de la foto. Arranca en el visor de su código, y con «Verlo en el motor» se ve en la
+      esquina de la pantalla.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en voz alta se dice «Dani», porque la voz del navegador deletrea «D.A.N.Y»;
+    - el visor muestra las tres vistas a la vez, como su imagen, y no una a la vez como su
+      código. En el celular va una a la vez.
+  - Si va en 3D o con el dibujo plano: P-291.
+  - *Más tarde, el mismo 02-12*, con la imagen de la «Guía interactiva: muñeco de nieve
+    3D», pidió primero: «quiero que se vea como este muñeco no como un muñeco echo en
+    paint de circulos y palos». Después: «quiero este muñeco tal cual literal osea el
+    mismo no quiero otro». El muñeco es el de su imagen, no uno parecido.
+    - *Lo propuso Claude (falta que lo confirme):* sacarlo con una IA que convierte la
+      imagen en 3D (Hunyuan3D o TRELLIS, en Hugging Face). Para eso hacen falta la
+      imagen como archivo y su sí para subirla.
+    - Él dijo «sí, súbala a Hugging Face». Como desde aquí no se pudo, él mismo lo pasó a
+      3D con TRELLIS desde el celular y mandó el modelo. La vista previa ya usa su
+      muñeco.
+  - *Más tarde, el mismo 02-12*, a «¿lo meto así al motor de verdad, en lugar del D.A.N.Y
+    plano de hoy (P-291)? Si dice que sí, el muñeco 3D va en la esquina del motor, y en
+    los PC que no puedan mostrar 3D se queda el D.A.N.Y plano», contestó: «si». Desde
+    ese día, en el motor, D.A.N.Y es su muñeco en 3D (`static/dany3d.js`, con el modelo
+    en `static/dany/`). Como pidió el diseño «por esta fecha de navidad», sale con el
+    tema de Navidad (del 1 de noviembre al 31 de diciembre); el resto del año, el robot
+    plano.
+    - *Lo propuso Claude (falta que lo confirme):*
+      - va en el mismo botón y del mismo tamaño que el plano: sobre la caja de
+        «Analizar» y en la barra de arriba. El globo, los corazones y «Esconder a
+        D.A.N.Y» son los de siempre;
+      - en un PC sin tarjeta de video también queda el plano. Ahí el 3D lo dibuja el
+        procesador: en el contenedor, el navegador pasó de gastar el 5 % de un núcleo a
+        gastar el 363 % (medido el 02-12);
+      - la foto del color del muñeco va a 512 puntos y no a 1024: en el botón se ve
+        igual (se comparó foto a foto) y el archivo pesa menos de 500 KB.
+  - *Más tarde, el mismo 02-12*, viendo a D.A.N.Y en el PC de cartera: «no me convence
+    como podriamos mejorarlo ese robot?» y «es que solo salio con un solo brazo». Se le
+    mostró la propuesta (los dos brazos, la nieve blanca, más nítido y más grande en
+    «Analizar») y dijo: «me gusta la propuesta». Desde ese día:
+    - el brazo que faltaba es la copia en espejo del otro. TRELLIS lo había borrado: en
+      su imagen pasa por encima del menú del visor, café oscuro sobre fondo gris oscuro;
+    - la nieve es mate y sale blanca, como en su imagen (metálica salía gris: 156 de 255
+      contra 200);
+    - se dibuja con el doble de puntos: se ve nítido en una pantalla normal;
+    - sobre la caja de «Analizar» mide 130 puntos (antes 80). En la barra de arriba sigue
+      del tamaño del plano.
+    - *Lo propuso Claude (falta que lo confirme):* para tener el brazo exacto de su
+      imagen, y no la copia, repetir TRELLIS con la imagen limpia (sin el menú y con
+      fondo claro).
+  - *El mismo 02-12, por la tarde*, con el muñeco ya en el PC: «los botones salieron
+    torcidos». En su imagen son 3, en línea, en el centro del pecho; TRELLIS le puso 4, en
+    zigzag. Desde ese día el muñeco del motor tiene los 3 en línea, como en su imagen.
+    *Lo hizo Claude, siguiendo la imagen:* se quitó el cuarto botón y el de abajo se corrió
+    a la línea de los otros dos, con el relieve y la pintura del del medio
+    (`tools/preparar_modelo_dany.py --enderezar-botones`, ver `static/dany/LEEME.md`).
+
+  *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
+  `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9062,6 +9278,13 @@ detalle está en
       --desde-los-pdf --tercero 901541021`, con los mismos pasos de DS-23: el
       XML y el CUV del share, y el CUV validado;
     - el primer cargue es un piloto de esta nota con `--con-cabeza` (G-31).
+- **AR-02 · El «dispensario cartagena» es el Hospital Naval de Cartagena** (tercero
+  901541021). El 26-11 Yesid habló de la clave «para subir la nota a dispensario
+  cartagena». El 02-12-2026, a «¿El «dispensario cartagena» que mencionó el 26-11 es el
+  Hospital Naval de Cartagena?», contestó: «si». → *Sin preguntar:* sus notas van al portal
+  de la Armada con `--portal armada` (AR-01), y la clave es `ARMADA_PASSWORD`; no hay un
+  «SIMED Cartagena» aparte. *(02-12-2026 · chat de ese día ·
+  `bitacora/2026-12-02_1718_armada-277775-lo-que-mostro-el-pc.md`)*
 
 ### 5.17 /prime: todo el proceso desde la página, para el gestor (desde el 25-11-2026)
 
@@ -9337,6 +9560,535 @@ inventes ni lo des por hecho».
     - mandar la versión 2 a la entidad es un envío nuevo, con su confirmación.
 
     Es la regla de G-29.
+
+### 5.18 Plan único del motor de glosas (desde el 01-12-2026)
+
+El plan, copiado tal como lo escribió Yesid, está en `docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`;
+el estado de cada frente, en `PROYECTO.md`. Aquí van las reglas que salen de él, todas del
+mensaje de Yesid del 01-12-2026.
+
+- **PU-01 · Un frente por rama, uno a la vez, en el orden del plan.** «Una rama por frente:
+  opencode/<tema>, sacada de origin/motor-glosas. Nunca push --force. Nada directo a
+  motor-glosas.» «un frente por rama; no abras dos a la vez».
+  - El orden: F0 (la línea base) ese mismo día, «antes de tocar código»; después F1, F3,
+    F2, F5, F4, F6, F7, F8, F9, F10, F11 a F13 (los temas animados) y F14 (la medición de
+    cierre).
+  - Mientras se esperaban sus cinco preguntas, se trabajaba en F0, F3 y F5, «que no
+    dependen de ninguna». Las contestó el mismo día (PU-07 a PU-11).
+  - Lo de antes del plan (P-276, el Formato DGH, las 4 reglas de «Cómo va cada entidad»,
+    P-273, el GI de la PPL y las 4 glosas sin Oid) «sigue su curso aparte».
+  - *Dónde:* «Se trabaja en D:\motor-glosas\opencode. NUNCA en C:\motor-glosas\repo.»
+    Claude en la nube no ve el disco D: (`CLAUDE.md`): trabaja en su propia copia y sube
+    la rama igual.
+- **PU-02 · El PR, el cierre de cada frente y el reporte.** «Un PR por frente, en borrador
+  y grande: que se vea en pantalla al fusionar (G-42).» «Cierre de rama:
+  tools\VERIFICAR.cmd en VERDE (unos 20 minutos de consola). Para el día a día,
+  tools\PRUEBA_RAPIDA.cmd. Si el gate sale ROJO y no se pudo arreglar: se sube la rama, el
+  mensaje dice «EN ROJO — no fusionar» y la bitácora explica qué falla.» «GitHub no corre
+  las pruebas por el pago de la cuenta: la batería local es la única que cuenta. No
+  esperes checks de GitHub para fusionar y no los uses como excusa.»
+  - *Cómo se cierra un frente:* «1) La pantalla se ve y hace lo que dice la ficha. 2) La
+    prueba nueva falla con el código de antes y pasa con el arreglo. 3)
+    tools\VERIFICAR.cmd en VERDE. 4) Bitácora con lo hecho, PENDIENTE, LO QUE SIGUE y
+    CHANGELOG. 5) PR en borrador diciendo qué probaste y qué no. 6) Ningún dato de
+    paciente, clave ni cifra inventada en el commit.»
+  - *Cómo reporta Claude:* «Un mensaje por frente, corto y en mi idioma: qué se ve en
+    pantalla, qué probaste y con qué (VERDE o ROJO, con la cifra), el PR, y qué queda
+    pendiente de mí o del PC. Sin promesas de porcentaje y sin decir que algo está listo
+    si no lo viste.»
+- **PU-03 · La línea base (F0).** «La línea base es solo agregados (COUNT, SUM, AVG).»
+  «Tres reglas: solo agregados sin nombres ni cédulas ni facturas; abre la base en
+  lectura; el JSON lleva fecha de corte, rango, total y hash.» «Se comprueba contra SELECT
+  COUNT(*) y contra CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 365; si no cuadran, se resuelve
+  ANTES de congelar. Se congela una vez y no se vuelve a correr.» «No prometas porcentajes
+  antes de comparar contra la línea base.»
+  - *Cómo quedó (01-12):* `tools/linea_base_glosas.py` y `tools/LINEA_BASE_GLOSAS.cmd`. La
+    guía para congelarla está en `data/linea_base/LEAME.md`.
+  - *Lo propuso Claude:*
+    - en el PC se congela fuera del repositorio (`--salida`), porque el autodespliegue
+      deja la copia igual a GitHub, y Claude deja los tres archivos en `data/linea_base/`;
+    - no se congela hasta que Yesid conteste las cuatro preguntas que salieron al comparar
+      el plan con el motor de hoy (hoy PU-23 a PU-26): congelada, no se vuelve a correr, y
+      una cifra mal contada se quedaría sin su «antes». Las contestó el mismo 01-12, así
+      que la congelación ya no espera ninguna pregunta. Mientras esperaban se llamaron
+      P-284 a P-287; P-284 y P-285 son hoy pendientes del plan de normativa y no frenan F0
+      (nota de numeración en PU-23).
+  - Las siete cifras son las del plan (PU-12); las cinco consultas, las de la Parte V
+    (PU-17); los tres cuadres, los de PU-20.
+  - *Ya no se hace (01-12-2026):* contar con las cuentas del informe de «Gestión» (lo
+    había propuesto Claude). Desde la Parte V las cifras salen de las cinco consultas del
+    plan; el informe de Gestión queda para el cuadre 1.
+- **PU-04 · No se duplica lo que ya existe.** «No crees un módulo nuevo si ya hay un
+  servicio que hace eso. La auditoría encontró cinco servicios de pagador: la ficha los
+  usa, no crea el sexto.» «No reestructurar static/index.html (41.437 líneas): cada frente
+  agrega.»
+- **PU-05 · Lo que Claude no hace.** «Los bots de portal no los corres tú y el despliegue
+  lo hago yo con autodeploy_motor_local.cmd YA.» «No cambiar reglas de negocio ni
+  criterios legales sin decisión escrita.» «No tocar los colores que avisan ni el papel.»
+  «No encender el gate ni el cifrado en producción de un día para otro.» «No fusionar, no
+  desplegar, no correr robots de portal.» «No abrir frentes nuevos: 480 pendientes ya son
+  demasiados.»
+- **PU-06 · Los temas animados (F11 a F13).** «Lo que hay que hacer NO es un sistema nuevo
+  al lado: es extender el que existe.» El catálogo de `tools/temas_de_color.py` «se
+  importa, no se copia». Las siete reglas que ningún tema rompe, el presupuesto, los 16
+  temas con lo que mueve cada uno, la ficha de cada tema y las cinco pruebas están en el
+  punto 6 del plan. «Los disfraces de temporada siguen mandando: Navidad y Halloween se
+  ponen encima del tema animado, igual que hoy.» Van en la semana 4 (PU-08).
+
+- **PU-07 · Pregunta a: la meta del indicador 1.** «Meta del indicador 1:
+  se fija cuando exista la cifra de partida. No se inventa antes. Aprobado.»
+  *(01-12-2026 · respuesta de Yesid a las cinco preguntas)*
+- **PU-08 · Pregunta b: los temas animados van en la semana 4.** «Temas
+  animados: van en la semana 4, en el orden del plan (F11, F12, F13). No se adelantan a la
+  semana 1: primero el reloj y la ficha, que es donde está el dinero.» *(01-12-2026 · ídem)*
+- **PU-09 · Pregunta c: el cifrado no se enciende ahora.** «Cifrado (F7): no
+  se enciende ahora. CAMPOS_CIFRADOS se queda como está hasta que haya acompañamiento de
+  Sistemas y respaldo verificado, porque toca datos de pacientes en la base viva. F7 en
+  este plan cierra como frente preparado y documentado, no ejecutado; el día que Sistemas
+  acompañe, se abre su rama y se hace con Yesid mirando.» *(01-12-2026 · ídem)*
+- **PU-10 · Pregunta d: el quality gate, una semana solo en el PC.**
+  «Quality gate (F6): se enciende primero una semana solo en el PC, con la bandera y su
+  reversa a mano, y se miran los números antes de dejarlo fijo. Si algo se pone rojo sin
+  motivo, se apaga y se anota.» *(01-12-2026 · ídem)*
+- **PU-11 · Pregunta e: los 480 pendientes no se tocan en bloque.** «Los
+  480 pendientes: este plan no los toca en bloque. Cada frente cierra lo suyo y deja
+  anotado lo que encontró. No hay pasada de limpieza antes de empezar: una limpieza
+  masiva sin pruebas que la cubran es justo lo que no queremos.» *(01-12-2026 · ídem)*
+- **PU-12 · Los siete indicadores de la línea base.** «No hay que
+  buscarlos: están escritos en el plan, Parte V, sección 17»:
+
+  | # | Indicador | Fórmula | De dónde sale | Meta |
+  |---|---|---|---|---|
+  | 1 | Respondidas en plazo | en_plazo / (en_plazo + tarde + vencidas_sin_dictamen) | Consulta C | se fija cuando exista la cifra de partida; lo que no puede crecer es vencidas_sin_dictamen |
+  | 2 | Glosas vencidas sin dictamen | conteo absoluto | Consulta C | cero al cierre de cada mes |
+  | 3 | Ítems con evidencia citada | verificados / ítems del dictamen | F2 | ≥ 90 %, el resto en «no verificado» |
+  | 4 | Tasa de ratificación | decision_eps ratificada / respondidas | Consulta B | bajar; se compara, no se promete |
+  | 5 | Valor recuperado | recuperado / objetado | Consulta A | subir; se compara |
+  | 6 | Peso de las devoluciones | devoluciones / total | Consulta D | bajar |
+  | 7 | Causas raíz identificadas | top 3 con área responsable | F4 | tres, con nombre y área |
+
+  «Los indicadores 1 a 6 salen de la base con las cinco consultas (A a D más la de
+  casos). El 7 no sale de la base: sale del informe, y si el informe no nombra las tres
+  causas con su área, el indicador no cuenta y se reporta como «sin cifra todavía». En el
+  ensayo de F0 deben verse los seis de la base con su número; el 7 va rotulado como
+  pendiente del informe, no en cero.» *(01-12-2026 · ídem)*
+  → *El mismo día Yesid corrigió «A a D más la de casos»: son cinco consultas, A, B, C, D
+  y E; no hay consulta de casos (PU-19). Las consultas, literales, están en PU-17.*
+  - *Nota de numeración:* mientras esperaban, las cinco preguntas y esta se llamaron de
+    P-277 a P-282. Ese mismo día el chat del plan de normativa (MG-36) anotó también
+    P-277 y P-278, y al ver el choque pasó sus dos pendientes a P-284 y P-285. Por eso hoy
+    ninguna entrada se llama P-277 a P-282. La bitácora del plan único
+    (`bitacora/2026-12-01_1459_…`) nombra estas seis con los números viejos. El segundo
+    choque, el de P-284 y P-285, está en la nota de PU-23.
+- **PU-13 · Los tres cuadres y la medición única.** «Los tres cuadres del ensayo siguen
+  siendo los del plan: total por pagador igual al informe de Gestión; suma de ítems igual
+  al total de glosas; y el estado de cada glosa cerrando con su fecha.» «F0 se corre UNA
+  vez, con --desde 2026-01-01, y se congelan CSV, JSON y .sha256 (el JSON con fecha de
+  corte, rango, total de registros y hash). No se vuelve a correr hasta la fecha de
+  comparación; si hay que medir antes, se guarda con otro nombre y se dice que es
+  medición intermedia.»
+  - *Cómo quedó (01-12):* el ensayo muestra los tres cuadres, y aparte las dos
+    comprobaciones de F0 (contra SELECT COUNT(*) y contra CONTAR_GLOSAS_POR_FAMILIA con
+    `--dias 365`). La medición intermedia es `--intermedia`: el nombre empieza por
+    `medicion_intermedia_glosas_`, lleva la hora del corte, y el JSON dice que no es la
+    línea base. *(01-12-2026 · ídem)*
+  → *El mismo día Yesid corrigió los tres cuadres: «los redacté yo; en el plan no están
+  escritos», y el segundo («suma de ítems igual al total de glosas») «no sirve». Los de
+  verdad están en PU-20.*
+- **PU-14 · Una pregunta nueva se le manda antes de decidirla.** «Si aparece una sexta
+  pregunta que no esté en estas cinco, mándemela antes de decidirla usted solo.»
+  *(01-12-2026 · ídem)*
+- **PU-15 · Una falla que ya estaba no se toca en la rama de otro frente.** Sobre
+  `tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py`: «Es previa, no la causó
+  F0. Va en la bitácora del PR como «falla previa, reproducida sola, no relacionada», con
+  el mensaje exacto («no such table: usuarios»). No la salten, no la escondan y no la
+  arreglen dentro de esta rama: si se arregla, va en su propio frente con su propia
+  prueba.» *(01-12-2026 · ídem)*
+- **PU-16 · Después del PR de un frente se espera el despliegue.** «Cuando el PR quede en
+  borrador con la batería VERDE, no abra el siguiente frente hasta que Yesid despliegue
+  con autodeploy_motor_local.cmd YA y confirme que el motor arranca. El orden sigue siendo
+  el del plan: F1 (reloj de cinco hitos) y F3 (ficha del pagador) primero, y para F3 use
+  los cinco servicios de pagador que ya existen, sin crear un sexto.»
+  - *El reporte de F0:* «los seis indicadores con su número, el séptimo rotulado, los
+    tres cuadres, la huella del .sha256 comprobada, las 21 pruebas y la ruta exacta del
+    CSV y del JSON.» *(01-12-2026 · ídem)*
+
+- **PU-17 · La Parte V del plan: las cinco consultas, literales (antes P-283).** Yesid
+  mandó el texto de la Parte V el 01-12-2026: «son cinco: A, B, C, D y E».
+  - A, causal × pagador: «el corazón de la línea base»;
+  - B, estado y decisión del pagador: «de aquí sale la tasa de ratificación»;
+  - C, cumplimiento del plazo: «el indicador que la tanda 1 debe mover»;
+  - D, devoluciones: «se miden aparte porque el plazo es de 5 días, no de 15»;
+  - E, evidencia citada: «hoy debe dar cero, porque el gate está apagado. Ese cero ES
+    la línea base de F2 y F6».
+
+  El texto de las cinco, tal cual, está en `docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. «El rango
+  de las cuatro primeras se cambia por --desde y --hasta; no toque nada más de la
+  consulta. El rango usado va escrito en el JSON.»
+  - *Cómo quedó (01-12):* las cinco van literales en `tools/linea_base_glosas.py`, con
+    las diferencias de PU-21. Para sacar las anuladas sin tocar las consultas, cada una se
+    corre otra vez solo con ellas y se resta (lo propuso Claude). *(01-12-2026 · Yesid)*
+  → *Más tarde, el mismo día, Yesid contestó P-283: «La Parte V que le mandé es el texto
+  completo: son las cinco consultas A–E, los siete indicadores, los tres cuadres y cómo se
+  congela. No existe un plan más largo.»* También dio los campos de cada consulta. A:
+  `eps`, `codigo_glosa` y los tres valores. B: `estado`, `decision_eps` y
+  `workflow_state`. C: `fecha_vencimiento`, `dictamen_generado_en` y `fecha_recepcion`.
+  D: `es_devolucion`. E: `quality_gate_runs`, `estado` y `score_final`. Desde ese momento
+  las anuladas ya no se restan: quedan fuera con la condición del motor (PU-23).
+  - *Aviso de Claude:* en esa misma respuesta confirmó lo provisional de P-283 («C, el
+    plazo de Vencimientos con radicado_en»; «D, la causal DE»), pero las consultas que
+    mandó cuentan la C con `dictamen_generado_en` y la D con `es_devolucion = '1'`
+    (PU-25 y PU-28). Se aplican las consultas, que son lo explícito.
+- **PU-18 · Las definiciones que el plan no traía.** «Glosa: una fila de `historial`. Es
+  la unidad de los indicadores 1, 2, 4, 5 y 6.» «Ítem: una fila de `conceptos_glosa` (la
+  tabla que cuelga de `historial.id`): un concepto/CUPS que la EPS glosó dentro de esa
+  glosa. Una glosa agrupa N ítems. El indicador 3 se mide sobre ítems, no sobre glosas.»
+  «Pagador: la columna `eps`, en mayúsculas y sin espacios; si viene vacía, «SIN
+  ENTIDAD». No invente una tabla de pagadores.» «Causal: `codigo_glosa` en mayúsculas y
+  sin espacios; si viene vacía, «SIN CODIGO».» «Devolución: `es_devolucion` marcada con
+  '1', 'S' o 'Y'. No solo '1'.» «En plazo: `date(dictamen_generado_en) <=
+  date(fecha_vencimiento)`, por fecha, no por hora. Es la misma comparación de
+  Vencimientos.» «Fuera de todo: las glosas con estado ANULADA. Se cuentan aparte y se
+  dicen; no entran en los indicadores.» *(01-12-2026 · Yesid)*
+  - *Aviso de Claude:* la devolución por `es_devolucion` choca con P-227 y PN-73
+    (23-11-2026: la «S» ya no vuelve devolución una glosa, que se reconoce por su causal
+    DE). Para la línea base se aplica lo de hoy, y el ensayo muestra aparte cuántas son
+    por causal.
+  → *Resuelto el mismo día en PU-28: la «S» no vuelve devolución una glosa; la cifra 6
+  cuenta solo la marca '1'.*
+- **PU-19 · Corrección 1: las consultas son cinco.** «En mi mensaje de ayer dije «cinco
+  consultas (A a D más la de casos)». Está mal: son A, B, C, D y E, y la E es la del gate
+  (`quality_gate_runs`), que es la base del indicador 3 junto con los ítems. No hay una
+  sexta consulta de casos.» *(01-12-2026 · Yesid)*
+- **PU-20 · Corrección 2: los tres cuadres.** «Los «tres cuadres» de mi mensaje los
+  redacté yo; en el plan no están escritos.» Los que sí se comprueban:
+  1. «Contra el informe de Gestión: el total de glosas del rango y su valor objetado
+     tienen que coincidir con el informe de «Gestión» a la misma fecha de corte y el mismo
+     rango. Si no coinciden, se muestran las dos cifras y la diferencia, y no se sigue.»
+  2. «Dentro de la base, por glosa: la suma del valor objetado de los ítems de cada glosa
+     (`conceptos_glosa`) tiene que dar el valor objetado de la glosa (`historial`). Se
+     reportan tres cosas: cuántas glosas cuadran, cuántas no (con su número de glosa y la
+     diferencia en pesos) y cuántas no tienen ningún ítem. No se corrige nada: se informa.
+     Ese listado es la primera tarea real de F2.»
+  3. «Los plazos cierran: en cada glosa del rango, los ítems de la consulta C (en plazo +
+     tarde + vencidas sin dictamen) más las que no tienen `fecha_vencimiento` tienen que
+     sumar el total. Las que no tienen fecha de vencimiento se reportan aparte, con su
+     número, porque son justo las que el reloj de F1 no puede vigilar.»
+
+  *(01-12-2026 · Yesid)*
+- **PU-21 · Dos arreglos antes de congelar.** «La consulta D, tal como está en el plan, se
+  pierde devoluciones. `es_devolucion` no siempre es '1': el motor también usa 'S' y 'Y'
+  (ver app/api/routers/glosas_stats.py, donde se compara con ('1','S','Y')). Donde el plan
+  dice COALESCE(es_devolucion,0), use: CASE WHEN UPPER(TRIM(COALESCE(es_devolucion,'')))
+  IN ('1','S','Y') THEN 'SI' ELSE 'NO' END.» «Confirme contra el motor de hoy los nombres
+  de tabla y columna antes de congelar. […] si el motor de hoy cambió algo, manda el
+  código de hoy y se anota la diferencia.» *(01-12-2026 · Yesid)*
+  - *Cómo quedó (01-12):*
+    - la D va con el CASE; la línea que lo respalda es
+      `app/api/routers/glosas_stats.py:2249`;
+    - los nombres de las cinco consultas existen hoy igual;
+    - una diferencia: la E del plan cuenta `estado='rechazado'`, y el motor de hoy guarda
+      «RECHAZADO_PRE» y «RECHAZADO_POST»
+      (`app/services/quality_gate/orchestrator.py:64`). Se cuenta lo que empieza por
+      RECHAZADO.
+  → *El arreglo (a) lo cambió Yesid el mismo día (PU-28): las marcadas S o Y no son
+  devoluciones; la cifra 6 cuenta solo '1'. La E quedó como la escribió él (PU-27).*
+- **PU-22 · Cómo queda F0.** «Se corre una sola vez con --desde 2026-01-01, y el rango
+  queda escrito en el JSON.» «El ensayo muestra las seis cifras de la base y el 7
+  rotulado «pendiente del informe de causa raíz (F4)», no en cero.» «Los tres cuadres
+  salen en pantalla y en el JSON, con sus tres conteos cada uno.» «La medición intermedia
+  está bien como la hizo: otro nombre de archivo y el JSON diciendo «intermedia». La
+  línea base es la primera y no se repite.» «No congele hasta que estos dos arreglos estén
+  hechos y el ensayo muestre los tres cuadres.» «La prueba que falló (_miles) la resolvió
+  bien usando a_texto() de tools/_dinero.py, y la guardia de pesos no se debilita: se saca
+  el redondeo a su propia función. Así se hace.» *(01-12-2026 · Yesid)*
+
+- **PU-23 · Las copias ocultas quedan fuera, como las anuladas (antes P-284).** «Se
+  dejan por fuera, igual que las anuladas. No son glosas: guardan la respuesta de un
+  concepto. El motor ya lo hace así en las cuentas de plata (informe_gestion.cuentan(), y
+  glosa_repository._NO_OCULTA_POR_DUPLICADA), y la línea base tiene que contar como
+  Gestión para que el cuadre 1 sirva de algo. Si el motor de hoy ya tiene esas dos
+  funciones, úselas en vez de escribir la condición a mano.» «A todas las consultas A–E y
+  a los tres cuadres se les agrega la misma condición […] El cuadre 1 muestra aparte
+  cuántas copias ocultas y cuántas anuladas quedaron por fuera.» *(01-12-2026 · Yesid)*
+  - *Cómo quedó:* las dos funciones existen hoy. `tools/linea_base_glosas.py` escribe
+    `informe_gestion.cuentan()` en SQL de SQLite y la pone en cada consulta. En la E, la
+    condición va sobre la glosa de cada corrida.
+  - *Nota de numeración:* PU-23 a PU-26 se llamaron P-284 a P-287 mientras esperaban, en
+    la rama del #1368 (commit a566170b, 01-12, 4:17 p. m.). En otra rama, cinco minutos
+    antes, el chat del plan de normativa había pasado sus dos pendientes a P-284 y P-285
+    (commit cbe3537a), y ninguno de los dos chats lo podía ver. Las dos ramas se
+    fusionaron esa tarde. P-284 y P-285 son de allá (sección 7): aquí, «antes P-284» y
+    «antes P-285» son solo el nombre viejo. La bitácora
+    `bitacora/2026-12-01_1613_…` nombra las cuatro con los números viejos.
+- **PU-24 · La hora se cuenta como Gestión (antes P-285).** «Aquí el plan estaba mal, y
+  su observación es la correcta. La regla del motor (informe_gestion._dia_de_llegada) es:
+  la fecha de recepción es un día de calendario y se lee tal cual; el momento de carga se
+  guarda en hora universal y se pasa a Bogotá. […] a `fecha_recepcion` NO se le resta
+  nada, porque se corre un día hacia atrás.» El día de llegada: `CASE WHEN
+  fecha_recepcion IS NOT NULL THEN date(fecha_recepcion) ELSE date(creado_en, '-5
+  hours') END`, y «para «hoy» se usa date('now','-5 hours'), no date('now')». «Si
+  aparece alguna [glosa que cambie de día], dígame cuántas: sería un dato de recepción
+  cargado a mano con hora y no con fecha.» *(01-12-2026 · Yesid)*
+  - *Cuántas (02-12-2026):* «De 7.600 glosas de la línea base (01-01-2026 a 02-12-2026),
+    41 traen hora en fecha_recepcion (0,54 %): 32 a la 01:00:00, 7 a las 12:00:00, 1 a las
+    14:00:00 y 1 a las 05:00:00. Son horas de relleno, no momentos de recepción; se leen
+    por el día del calendario, como el informe de Gestión, y a ninguna se le restan 5
+    horas.» La comprobación se hizo sobre la base del PC abierta en modo lectura. La regla
+    del día no cambia. *(02-12-2026 · Yesid)*
+  - *Aviso de Claude:* según el código, el DGH trae la hora T00:01:00, un minuto después
+    de la medianoche (`app/api/routers/glosas.py`, línea 1571). Si las 32 vienen de ahí,
+    serían las 00:01:00 y no la 01:00:00. La frase de arriba va tal cual la dio Yesid.
+    → *Yesid, el mismo día:* «El aviso del T00:01:00 se queda como nota, pero no explica
+    las 32: ese comentario es de cuando el motor arma una glosa desde el DGH, y la fecha de
+    recepción se copia del Excel tal cual (recepcion_service._a_fecha). No hay nada que
+    corregir por eso.»
+- **PU-25 · El cuadre 3 con sus cinco montones (antes P-286).** «Son cinco montones más
+  el total, y con eso cierra siempre»: en plazo, tarde, vencidas sin dictamen, «EN PLAZO Y
+  SIN DICTAMEN (todavía se puede contestar)» y sin fecha de vencimiento. «`fecha_vencimiento`
+  y `fecha_recepcion` son días de calendario y se leen tal cual; `dictamen_generado_en` es
+  un momento de verdad y va con '-5 hours'.» Las columnas de la consulta C son las que él
+  escribió (`en_plazo`, `tarde`, `vencidas_sin_dictamen`, `en_plazo_sin_dictamen`,
+  `sin_vencimiento`, `total`). *(01-12-2026 · Yesid)*
+- **PU-26 · «Respondidas» es la regla completa del motor (antes P-287).** «Su lista es la
+  misma del motor (informe_gestion._CONTESTADAS) […] Pero el motor no mira solo
+  `estado`: cuenta como contestada también si `workflow_state` trae uno de esos seis, o si
+  `radicado_en` tiene valor. Use la regla completa, no la lista sola.» «El numerador de la
+  tasa de ratificación son las que tienen `decision_eps` RATIFICADA, dentro de ese mismo
+  conjunto.» *(01-12-2026 · Yesid)*
+- **PU-27 · La consulta E corregida.** «La Consulta E estaba mal escrita en el plan.»
+  `quality_gate_runs.estado` guarda APROBADO, RECHAZADO_PRE, RECHAZADO_POST,
+  ESCALAR_HUMANO y PENDIENTE. La E cuenta las corridas, el score promedio, los rechazados
+  (`UPPER(TRIM(estado)) LIKE 'RECHAZADO%'`), los aprobados y los escalados. «Si alguna
+  corrida apunta a una glosa que hoy es copia oculta o está anulada, va aparte y se dice
+  cuántas: esas corridas no se suman a los rechazados de la línea base.» La cifra 3: «0 %
+  hasta F2, porque el gate está apagado. Ese cero es la línea base, no un error.»
+  *(01-12-2026 · Yesid)*
+- **PU-28 · La consulta D: la «S» no vuelve devolución una glosa.** «Lo decidido el 23-11
+  (P-227) es que la fila marcada «S» en «DEVOLUCION S/N» de la hoja de glosas sigue
+  entrando como glosa, y el motor solo avisa cuántas son. Si la contamos como devolución,
+  la restamos dos veces.» La cifra 6 se cuenta con `es_devolucion = '1'`, «que es la marca
+  de la hoja DEVOLUCIONES». «Las marcadas 'S' y 'Y' se muestran en un renglón aparte,
+  informativo»; «las de causal DE (codigo_glosa que empieza por DE) van en otro renglón
+  aparte, como control cruzado, sin sumarlas». «Si por causal DE sale mucha más plata que
+  por la hoja, eso es un hallazgo para F4 y lo quiero en el reporte.» *(01-12-2026 ·
+  Yesid)*
+- **PU-29 · Con esto se congela.** «Con las pruebas en verde, congele UNA vez, con
+  --desde 2026-01-01, y deje el CSV, el JSON y el .sha256 con la fecha de corte.» «Y no
+  corra --congelar con la versión que ya está en motor-glosas: esa es la del #1364, la
+  vieja. La corrección va en el PR nuevo, sobre la misma rama.» «Si algún nombre de tabla
+  o columna está distinto en el motor de hoy, use el de hoy y anótelo en el reporte. No lo
+  adivine ni lo deje a medias.» *(01-12-2026 · Yesid)*
+  - *Aviso de Claude:* la base está en el PC, y desde la nube no se ve (`CLAUDE.md`).
+    Congelar lo corre Yesid en `C:\motor-glosas\repo`, con la versión nueva ya
+    fusionada y desplegada. Claude revisa los tres archivos y los deja en
+    `data/linea_base/`.
+- **PU-30 · F1: las cinco respuestas del reloj de los cinco hitos.** Antes de arrancar F1,
+  Claude le mandó a Yesid cinco propuestas juntas, por la regla de la sexta pregunta.
+  Yesid contestó: «sí a las cinco, arranque F1». *(02-12-2026 · Yesid)* Quedó así:
+  1. **La fecha de la factura** (hito 1, radicar) sale de la radicación de cuentas
+     (CxC.Fecha). Si la factura no está ahí, «sin fecha de la factura», sin estimar.
+  2. **La respuesta** (hito 3) cuenta con la fecha en que se radicó ante la entidad
+     (`radicado_en`). La del dictamen (`dictamen_generado_en`) queda como paso interno. Es
+     la misma duda de P-289.
+  3. **El estado único** toma el plazo del HUS más urgente que siga abierto (radicar o
+     responder). Los de la entidad (formular, decidir y pagar) se ven en la línea de
+     tiempo, pero no prenden la alarma del HUS.
+  4. **El pago** (hito 5): el motor no guarda la fecha de pago. Se dice «sin fecha de
+     pago», sin estimar, como pide el plan para F10.
+  5. **La bandera RELOJ_CINCO_HITOS** arranca apagada. Encendida, la ficha de la factura
+     en la Bandeja muestra la línea de tiempo y el estado único. Los correos siguen
+     iguales: solo el plazo de responder, con sus umbrales.
+  - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
+    `docs/RELOJ_CINCO_HITOS.md`.
+- **PU-31 · Los temas animados (F11, F12 y F13): la regla de aceptación.** «esos temas los
+  quiero bien programados como de página hecha con mucha programación y dedicación, no que
+  suene a pura página web hecha con IA» *(02-12-2026 · Yesid)*
+  - **Qué quiere decir.** Cada tema se dibuja y se programa a mano, con su propia idea.
+    Ninguno sale de copiar el anterior y cambiarle el color.
+  - **No adelanta los temas.** Siguen en la semana 4 (PU-08), en el orden F11 → F12 → F13,
+    y F3 va primero.
+  - **De dónde sale cada cosa:** «el dónde y el reparto, del plan §6; el 30 KB total y el
+    fondo detrás del contenido, del presupuesto y de las siete reglas del plan §6». Lo
+    demás viene del bloque «la regla de los temas» que mandó Yesid el 02-12-2026. Ese
+    mismo día se corrigió donde chocaba con el plan (P-292: manda el plan). El punto 6
+    del plan está resumido en PU-06.
+  - **La regla de aceptación.** Cada punto se puede medir, y el que no se pueda medir no
+    entra:
+    - a) **Dónde vive cada tema.** No son disfraces nuevos ni viven en
+      `static/temas-festivos.js`: son la capa de movimiento de los 16 temas de color que
+      ya existen, con el mismo identificador y una sola lista. Esa lista es el catálogo
+      `tools/temas_de_color.py`, que se importa y no se copia. Un generador nuevo,
+      `tools/temas_animados.py`, escribe `static/temas-animados.css` y
+      `static/temas-animados.js`. No hay estilos del tema sueltos en las páginas, y ningún
+      tema edita `static/index.html` a mano: se engancha por JavaScript, como
+      `temas-color.js`;
+    - b) tres piezas dibujadas a mano por tema, ni una más: el fondo que se mueve (el
+      ambiente, una sola capa), el adorno de la cabecera (la firma, en SVG escrito a mano y
+      con nombre) y un micro-movimiento;
+    - c) **el JavaScript:** un solo JS compartido que engancha las capas, cero JS por cuadro
+      y nada de `requestAnimationFrame` para mover. El movimiento es CSS;
+    - d) lo que se mueve va en `transform` y `opacity`. Nada de animar `top`, `left`,
+      `width`, `height`, `box-shadow` ni `filter` en bucle;
+    - e) `prefers-reduced-motion` se respeta de verdad. «Pausar el movimiento» detiene el
+      movimiento, así no queda gastando el computador, y se recuerda en el navegador;
+    - f) con la pestaña oculta se para, y al volver sigue;
+    - g) **el fondo que se mueve** va fijo detrás del contenido, y se ve. El papel no se
+      disfraza: dentro de `#p-analizar .result-area` y de `#f-factura-conceptos` no entra
+      nada del tema;
+    - h) el contraste se mide y va en el PR: texto ≥ 4,5:1 y títulos grandes ≥ 3:1, sobre el
+      tono más claro y el más oscuro del movimiento, con el par de colores y el número;
+    - i) cero internet: `grep -nE "https?://|@import"` sobre los dos archivos generados da
+      0;
+    - j) sin fotos ni archivos de imagen nuevos. Si Yesid las quisiera, es otra decisión;
+    - k) **el peso:** ≤ 30 KB entre los dos archivos generados, con los 16 temas dentro,
+      medido con `wc -c` sobre los dos, y el número en el PR. No son 30 KB por tema;
+    - l) el brief de una línea, escrito antes de programar: material, movimiento y
+      geometría. Va en la entrada del tema en el generador, y el que no se pueda describir
+      así no está listo;
+    - m) claro y oscuro (`body.dark`), cada uno con sus colores;
+    - n) «Quieto / Suave / Festivo» se nota:
+      - Quieto: ninguna capa en movimiento;
+      - Suave: una capa, a media velocidad;
+      - Festivo: todas.
+
+      Quieto no es lo mismo que la pausa, y la ayuda de la pantalla lo dice. El control
+      queda en «Mi cuenta», debajo del selector de temas;
+    - ñ) **los 16** son los temas de color, con sus identificadores de `TEMAS`: azul-noche,
+      oceano, turquesa, pino, cielo, cobalto, indigo, lavanda, uva, orquidea, rosa, cafe,
+      arena, grafito, pizarra y acero. Es `cafe`, no `cafe_santander`, y `azul-noche`, no
+      `azul_noche`. El de alto contraste va aparte y no se anima. El disfraz de temporada
+      se sigue poniendo encima: «Un tema animado no reemplaza el disfraz».
+  - **Prohibido, porque suena a página hecha con IA:**
+    - el mismo degradado de tres colores en los 16;
+    - tarjetas redondeadas idénticas, sombras grandes y difusas, o vidrio esmerilado;
+    - emojis de adorno (solo en la lluvia del aviso, como hoy);
+    - float, pulse, spin o fadeIn copiados en cada tema;
+    - manchas y olas de banco de imágenes;
+    - texto de relleno, en inglés o lorem;
+    - CSS armado pegando pedazos, con nombres como `.tema-1-capa-2`.
+  - **Sobre lo que ya hay.**
+    - Sin página nueva, sin framework, sin bundler y sin dependencia nueva.
+    - Lo que sirva para los 16 va una sola vez, en los dos archivos generados.
+    - Siguen en verde las pruebas de Halloween, Navidad, los festivos, la Pre-auditoría
+      disfrazada y el menú con nieve.
+    - Las capas no salen al imprimir (`@media print`), no reciben clics
+      (`pointer-events: none`) y el lector de pantalla no las lee (`aria-hidden`).
+  - **Las pruebas nuevas,** sin navegador y una por regla:
+    - los 16 temas de color tienen su capa de movimiento, con el mismo identificador, y
+      ninguno de más;
+    - los dos archivos generados no pasan de 30 KB juntos, no traen `http`, `@import` ni
+      `url()` de afuera, y son iguales a lo que se commitea;
+    - cada tema trae su brief;
+    - ninguna animación mueve `top`, `left`, `width`, `height`, `box-shadow` ni `filter`;
+    - todo respeta reduced-motion y no sale al imprimir;
+    - la pausa tiene `aria-pressed` y se guarda;
+    - el control cambia las capas en movimiento, contándolas.
+  - **El orden en la semana 4, con el reparto del plan:**
+    1. F11: el motor, el control «Quieto / Suave / Festivo» y, primero, el piloto completo:
+       Azul noche;
+    2. Yesid lo mira en el PC, en claro y en oscuro, con Azul noche escogido en «Mi
+       cuenta». Las capturas van fuera del repositorio;
+    3. solo si lo aprueba, F11 se completa con Océano, Índigo y Grafito;
+    4. F12: Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva;
+    5. F13: Orquídea, Rosa, Café de Santander, Arena, Pizarra y Acero, más «Pausar el
+       movimiento» en la cabecera, la pausa con la pestaña escondida y
+       `static/temas-animados.html`.
+
+    «Un piloto rechazado no se corrige 16 veces, se corrige una.»
+  - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
+    bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
+    (d). Están en P-292, sin decidir.
+
+- **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
+  Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
+  ya desplegué y abre». *(02-12-2026 · Yesid)* Con eso también confirmó que F3 quedó
+  desplegado y que el motor abre (PU-16). Quedó así:
+  1. **El sello sale sin IA.** Lo arma el motor al analizar, con lo que ya calcula:
+     - qué soportes pide la glosa, y en qué PDF radicado y en qué página los halló;
+     - la revisión de citas contra esos PDF.
+
+     No hace llamadas de más a la IA; el número exacto sale de ai_calls.
+  2. **Las tres marcas:**
+     - **Verificado:** cada soporte que pide la causal se halló en un PDF radicado, con
+       archivo y página; el escrito lo cita, y la revisión no encuentra folios ni frases
+       inventadas. En tarifas y cobertura, la prueba es lo que cita: la norma o la
+       cláusula tiene que existir.
+     - **Refutado:** el escrito cita un folio o una frase que no está en lo que se leyó.
+     - **No verificado:** todo lo demás, con el motivo: un soporte no se halló, los PDF no
+       se pudieron leer, o el escrito no dice dónde está la prueba.
+  3. **Se guarda por ítem**, junto con la huella del escrito, igual que el veredicto de la
+     glosa. Si el escrito cambia después, el sello dice «el escrito cambió».
+  4. **Los ítems viejos no se adivinan.** Sin el análisis no se pueden mirar los folios
+     contra los PDF. Quedan «sin sello», se cuentan aparte, y el indicador 3 se mide sobre
+     lo analizado desde F2.
+  5. **Las 1.035 glosas sin ningún ítem** (el cuadre 2 de F0): primero, una herramienta de
+     solo lectura que diga por qué cada una no tiene ítems. No se les crea ni se les
+     inventa ninguno.
+  6. **Dónde se ve y qué frena:**
+     - va una chapa por concepto en la ficha de la Bandeja, nunca en el papel que se
+       radica;
+     - el sello no frena nada por sí solo, porque no se agrega una red sin quitar otra; los
+       frenos de hoy siguen igual;
+     - el antes y el después con 10 glosas grabadas lo corre Yesid en el PC, con la
+       repetición de glosas grabadas.
+  - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
+    `docs/EVIDENCIA_POR_ITEM.md`.
+  - *Lo que Claude precisó al programarlo (lo propuso Claude):*
+    - refutan cinco hallazgos de la revisión de citas, cuando son graves (severidad ALTA):
+      el folio inventado, la frase que no es literal, lo atribuido a un artículo que no
+      trata de eso, la norma que no existe y el artículo que no existe usado como
+      fundamento;
+    - dejan sin verificar los hallazgos de un soporte que no se leyó;
+    - en tarifas y cobertura, el escrito tiene que citar al menos una norma, una
+      sentencia o una cláusula.
+  - *El antes y el después, medido el 02-12-2026* (F2 fusionado en el #1385 y
+    desplegado; Yesid corrió las dos herramientas en el PC y pegó su salida en el chat):
+    - **La repetición de las 10 últimas glosas grabadas**
+      (`REPETIR_GLOSAS_GRABADAS.cmd --ultimas 10`, código a2f683de0):
+      - el sello, con la misma regla sobre los dos escritos: verificado con soporte,
+        9 → 9; no verificado, 1 → 1; refutado, 0 → 0;
+      - la no verificada es la #3903, el escrito con código N/A de la HUS0000576726: «El
+        escrito no dice en qué documento y en qué página está la prueba»;
+      - el costo: cero llamadas de más a la IA;
+      - peores, 0. Las 7 que salen «cambió» tienen el mismo escrito; solo les falta el
+        aviso «no se leyeron los folios de los soportes», que pone la pantalla de
+        «Analizar glosa» (`app/api/routers/analizar.py`) y que la repetición no corre.
+        Lo vio Claude; el arreglo de la repetición va con F5.
+    - **Las glosas sin ningún ítem** (`GLOSAS_SIN_ITEMS.cmd`): 1.036 (la línea base contó
+      1.035). Las 1.036 entraron por «Analizar» o por un Excel sin las columnas de la
+      recepción (TEXTO_SUELTO), y todas tienen escrito. Las que más: Dispensario, 638;
+      FAMISANAR, 212.
+
+- **PU-33 · Un solo PR con todo lo pendiente, sin parar entre frentes.** «sigue con todo
+  lo pendiente no pares nome hagas mil PR por cada cosa ojala empaqueta todo en uno sale y
+  listo» *(02-12-2026 · Yesid, después de fusionar el #1387 a la 1:16 p. m.)*
+  - **Cambia dos reglas del plan:**
+    - «Un PR por frente» (PU-02, plan §2): ahora va un solo PR, con todos los frentes y
+      arreglos de la tanda, cada uno con su parte en la descripción, su bitácora y sus
+      pruebas;
+    - esperar el despliegue entre frente y frente (PU-16): no se para. El despliegue y la
+      confirmación de que el motor abre se hacen una vez, con el PR del paquete.
+  - **Sigue igual:** la batería local en VERDE antes del PR (ahora una sola, sobre todo el
+    paquete), el PR en borrador, la rama `opencode/<tema>`, nada directo a
+    `motor-glosas`, y las preguntas nuevas a Yesid antes de decidirlas (PU-14).
+  - El primer paquete es la rama `opencode/paquete-del-02-12`.
+
+- **PU-34 · El área que corrige cada causa de glosa (F4): la de la propuesta.** «sí a las
+  áreas, sigue con F6» *(02-12-2026 · Yesid, al leer la propuesta de P-294)*. Cada familia
+  de causa va a esta área:
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  `app/data/area_por_causal.json` queda con «confirmada»: true, y el informe de causa raíz
+  ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
+  línea en «por_codigo», que manda sobre la de su familia.
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -9983,7 +10735,11 @@ aquí y pasa a su frente.
   - **SOAT en los procedimientos.** Los procedimientos, las consultas, las
     estancias y los laboratorios van con el código SOAT que nombra MUNDIAL,
     como en AXA (P-80). Las partes de una cirugía (14165C, 14165AN…) van con
-    el código de la cirugía. Falta un cargue de MUNDIAL que lo confirme.
+    el código de la cirugía. El primer cargue de MUNDIAL lo confirmó (lote del
+    26-11, `ERRORES_1.xlsx` del 02-12-2026): DGH aceptó el SOAT en 96
+    renglones, con 38 códigos distintos, y rechazó uno solo, la glucosa 19490
+    de la HUS0000576100. En esa cuenta, la glucosa es la glucometría 903883,
+    que DGH sí aceptó en la HUS0000584292.
   - **La factura con el código MED.** La HUS0000551657 tiene en DGH los 92
     medicamentos e insumos con el código MED «MEDICAMENTO ANULAR», por
     $1.145.408. Van con ese código, que es el único que la factura tiene, y
@@ -10014,6 +10770,59 @@ aquí y pasa a su frente.
       esto, y se corre otra vez con ese archivo de errores.
     - **Falta que Yesid diga** si el bot hace esto solo en los próximos lotes.
       Lo prudente es esperar a ver qué contesta DGH con este cargue.
+    - **Lo que contestó DGH (02-12-2026, `ERRORES_1.xlsx`).** Hubo 32
+      rechazos, todos «la cuenta por cobrar no tiene asociado el servicio».
+      DGH no guarda nada si el cargue trae errores, así que se arma otra vez el
+      archivo completo (DGH-01).
+      - En la HUS0000584292, la cuenta sí tiene los códigos reales, aunque el
+        export diga MED. DGH aceptó los 15 que Yesid llenó a mano y 13 de los
+        que Claude tomó de otras facturas, entre ellos la pregabalina
+        20091820-6, el omeprazol 20200408-1 y la morfina 20013906-1.
+      - Rechazó 27 de los de Claude, porque la variante no era la de esa
+        cuenta. Por ejemplo: la dipirona 19993029-4, el diclofenaco 32375-3,
+        las SSN 29523-5 y 29523-4 y las jeringas FMQ0178-1 y FMQ0179. El
+        paracetamol 20099563-3 también, mientras que el 20025495-3 de Yesid sí
+        pasó. En la HUS0000576100 rechazó el FMO00404.
+      - *Lo dedujo Claude:* en una factura «MED», el export no dice qué
+        variante tiene la cuenta. Tampoco lo dice el número de factura más
+        cercano: el 19993029-4 está en la 584155 y fue rechazado. El código sale
+        de DGH, y lo pone o lo manda Yesid. Mientras él no decida otra cosa, el
+        bot no homologa los MED con códigos de otras facturas.
+      - Los otros 4 rechazos eran celdas que había puesto el bot, no Yesid, y
+        se corrigieron con el servicio de esa misma factura que tiene el mismo
+        nombre y el mismo valor en el export:
+        - el OXIGENO iba con FMQ0924, una placa bipolar, y es V03AN01;
+        - los electrodos iban con 2B10250610001100, una bupivacaína, y son
+          FMQ0952;
+        - la glucosa iba con el SOAT 19490, y es la glucometría 903883;
+        - los «OTROS CONCEPTOS» de $5.800 iban con 903895, una creatinina, y
+          son una glucometría 903883.
+
+        Eran defectos del bot al completar. Yesid autorizó arreglarlos el
+        02-12-2026 («dale, arregla los 4 defectos del bot»), y quedaron así en
+        `tools/organizar_objeciones_mundial.py`:
+        - un código ATC (V03AN01, el oxígeno) es un medicamento, aunque el
+          export no traiga su código de medicamento;
+        - para buscar, las siglas con puntos se juntan («p/e.c.g» es «ECG»),
+          porque las letras sueltas hacían cruzar con la bupivacaína «C/ E»;
+        - «00014 OTROS CONCEPTOS» se busca por el valor primero entre los
+          servicios, y no cruza por las palabras «OTROS CONCEPTOS»;
+        - *lo dedujo Claude de lo que contestó DGH:* la glucometría va con su
+          CUPS 903883, porque no tiene SOAT (se cobra por el Art. 87, como la
+          liquida LA PREVISORA, «ART8703»). Si la factura tiene también la
+          glucosa de laboratorio, la 19490 sigue con el SOAT.
+
+        Con los tres lotes reales, el 11-11 y el 19-11 salen iguales, y en el
+        26-11 cambian solo esas 4 celdas.
+      - El mismo día pidió «arregla lo del catéter FMQ0112 en el bot». En la
+        HUS0000554611 el bot daba el FMQ0112 a los dos catéteres de $11.600, y
+        ese catéter se cobró una sola vez, por $11.600 (DGH-09). *Lo propuso
+        Claude como forma de cumplir DGH-09:* si la variante que cruzó ya no
+        tiene cupo, el bot pasa a otra del mismo nombre y precio que sí tenga.
+        Entre ellas escoge primero la que ya usan otros renglones del lote, y
+        el renglón va a REVISAR. Si ninguna tiene cupo, no inventa: lo dice el
+        aviso del lote. En el 26-11 eso cambia solo la fila 122, al FMQ0114, que
+        es lo que DGH aceptó.
 
   *(28-10-2026 · `LIQ-20261023008200.pdf` y `LIQ-20261023007991.pdf`;
   17-11-2026 · `LIQ-20261111012689.pdf`; 01-12-2026 ·
@@ -10713,6 +11522,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   ¿Alguien tiene esos textos? ¿Se les quita la frase literal hasta verificarlos?
   *Mientras tanto:* siguen como están. *(13-10-2026 · batería 9c39ebc3 · decide
   Yesid o Jurídica)*
+  - *01-12-2026 (Fase 0, MG-36):* la Circular 030 ya se verificó el 28-10-2026. Las
+    otras dos se buscaron y no aparecen. La relatoría de la Corte responde «página no
+    encontrada» para la T-313 de 2007 (la T-609 del mismo año sí abre). La frase del
+    Consejo de Estado no sale en ninguna búsqueda pública. Siguen sin verificar.
 - **P-50 · El Formato DGH de una glosa con varios conceptos.** Cada fila lleva el
   escrito completo, con todas las causales; el Excel radicable, desde el 12-06, le
   da a cada concepto solo su sección. Y cada fila repite el valor aceptado de toda
@@ -11140,6 +11953,231 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
 
   *Mientras tanto:* así. *(01-12-2026 ·
   `bitacora/2026-12-01_1234_el-masivo-para-el-ing-sale-del-motor.md` · decide Yesid)*
+- **P-284 · El plan de normativa (MG-36): quién valida y en qué orden.** Se anotó
+  primero como P-277, el 01-12-2026, pero ese número ya lo había tomado el chat del
+  plan único para su pregunta a (hoy PU-07). Pasó al siguiente libre.
+  - ¿Quién valida lo legal: Jurídica del HUS o el abogado de SINAC? ¿Y lo clínico: la
+    médica auditora? Sin esa validación, los mapas de defensa de la fase 2 no se activan
+    en el motor.
+  - ¿En qué orden van las familias de glosa en la fase 2? *Lo propone Claude:* por la
+    plata glosada de cada familia, que sale del PC con una consulta de solo lectura.
+  - *02-12-2026:* la Fase 2 arrancó, por orden de Yesid («dale, arranca la fase 2»), con
+    TA, SO, AU y los plazos en borrador. La plata salió de la medición del 30-09 (MG-36).
+    El documento para validar ya está: falta saber a quién se le entrega.
+  - *02-12-2026, segunda parte:* está también el documento de CO, CL y FA, con sus siete
+    preguntas (P-290). Falta lo mismo: a quién se le entregan los dos.
+
+  *Mientras tanto:* el motor sigue con el catálogo de hoy, y ningún mapa le llega a la IA.
+  *(01-12-2026 ·
+  `docs/PLAN_NORMATIVA_DEL_MOTOR.md`, sección 10 ·
+  `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` · decide
+  Yesid)*
+- **P-285 · Las normas que el motor cita por un número que ya no rige.** La Fase 0
+  (MG-36) lo encontró en la fuente oficial, el 01-12-2026. Cambiarlo es cambiar el
+  fundamento de muchos escritos, así que lo decide Jurídica. Se anotó primero como
+  P-278, pero ese número ya era de la pregunta b del plan único (hoy PU-08).
+  - **Decreto 4747 de 2007.** Quedó compilado en el Decreto 780 de 2016. Su art. 4.1.1
+    dice: «quedan derogados todos los decretos de naturaleza reglamentaria relativos al
+    Sector Salud y Protección Social que versan sobre las mismas materias». El motor lo
+    cita en sus textos fijos y en lo que le da a la IA:
+    - el art. 11 hoy es el 2.5.3.1.1 del 780;
+    - los arts. 21 y 22 pasaron al Capítulo 4, que sustituyó el Decreto 441 de 2022.
+      Hoy son el 2.5.3.4.4.1 «Soportes de cobro» y el 2.5.3.4.4.6 «Manual Único»;
+    - el art. 23, el del trámite de glosas, no se compiló. El trámite está en el
+      art. 57 de la Ley 1438 de 2011.
+  - **Decreto 887 de 2001.** Hoy es el art. 2.5.3.6.1 del Decreto 780. Lo citan los
+    textos del material de osteosíntesis y de la factura de compra.
+  - **Ley 1438 de 2011, art. 126.** La competencia de la Supersalud sobre glosas quedó
+    en el art. 41, literal f), de la Ley 1122 de 2007, modificado por el art. 6 de la Ley
+    1949 de 2019.
+  - **La plantilla FA-G02 del banco** («Radicación oportuna», en
+    `data/plantillas_hus_base.json`). La encontró la Fase 1, el 01-12-2026: cita el
+    art. 14 de la Res. 2275 de 2023, que derogó la Res. 948 de 2026 desde el
+    14-05-2026. Lo que transcribe es el texto del art. 15 de la 948, cotejado; el de la
+    2275 no se cotejó. El revisor ya la avisa como norma derogada, en «media».
+  - **Desde qué fecha se le da a la IA la Res. 948 de 2026** en las glosas de soportes,
+    facturación y devoluciones. El motor decide qué norma regía con el primer día de la
+    atención, pero la 948 trata de la factura y su radicación: su art. 15 cuenta los 22
+    días desde que se expide la factura. Por eso la Fase 1 la cargó en el catálogo y no
+    se la da todavía a la IA. *Lo propone Claude:* dársela cuando la factura se expidió
+    desde el 14-05-2026; antes, la Res. 2275 de 2023.
+  - **Decreto 1082 de 2015, art. 2.2.1.2.1.5.7.** No existe: la subsección de la mínima
+    cuantía termina en el 2.2.1.2.1.5.6. El motor lo citaba para el proveedor exclusivo,
+    en el prompt del sistema y en la defensa del implante coclear.
+    - → *Sin preguntar, por la regla «No inventar» de `CLAUDE.md`:* el 01-12-2026 se
+      cambió por el 2.2.1.2.1.4.8, «Contratación directa cuando no exista pluralidad de
+      oferentes», cotejado en el normograma.
+    - Lo que falta es de Jurídica: si el Decreto 1082 le aplica al HUS. Las ESE contratan
+      por el derecho privado (Ley 100, art. 195, num. 6).
+  - **Las plantillas SO-G03 y CO-G02 del banco** citan el art. 2.5.3.2.6 del Decreto 780
+    para decir que la atención inicial de urgencias no requiere autorización. Ese
+    artículo obliga a informar el ingreso a urgencias dentro de las 24 horas. La
+    obligatoriedad está en el 2.5.3.2.2 y la definición en el 2.5.3.2.3; los dos ya están
+    cargados con su texto. Las plantillas no se tocaron.
+  - **La plantilla FA-G09** cita «el art. 2.5.3.4.5.8 del Decreto 441 de 2022». Ese
+    número es del Decreto 780, en el capítulo que sustituyó el 441, y así lo dice su
+    primera cita. El revisor la avisa en «baja».
+
+  ¿El motor pasa a citar el número que rige hoy? *Lo propone Claude:* sí, en un
+  cambio aparte, con lo que diga Jurídica, porque toca los textos fijos.
+
+  *Mientras tanto:* los textos siguen como están. El catálogo ya dice dónde quedó
+  compilado cada uno, y el escrito no lleva aviso nuevo. *(01-12-2026 ·
+  `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md`
+  · la bitácora de la Fase 1 · la del Decreto 780 y la Ley 100 · decide Yesid o
+  Jurídica)*
+- **P-288 · Lo que el mapa de defensa encontró en lo que el motor le dice a la IA (Fase
+  2, MG-36).** La Fase 2 cotejó el 02-12-2026 lo que el motor le dice hoy a la IA en TA,
+  SO, AU y los plazos contra el texto verificado de cada norma. Cambiarlo es cambiar el
+  fundamento de los escritos, así que lo decide Jurídica. P-286 y P-287 no se usan: son
+  los nombres viejos de PU-25 y PU-26.
+  1. **Plazos.** ¿El motor apoya la aceptación tácita de la factura en el art. 2.5.3.4.4.3
+     del Decreto 780 y quita la regla 8.undecies, que hoy le prohíbe a la IA mencionarla?
+     El texto fijo de la glosa extemporánea (RE9502) ya la afirma, solo con el art. 57 de
+     la Ley 1438.
+  2. **Autorizaciones.** ¿El «silencio administrativo positivo» del módulo AU, que lo
+     apoya en la Res. 2284, pasa a ser lo que dicen la Res. 2335 de 2023 (arts. 8.4, 9.1.3
+     y 9.2.2: la entidad «no podrá formular glosa») y el art. 2.5.3.2.7 del Decreto 780 («se
+     entenderá como autorizado»)? Además, ese módulo choca con la regla 8.undecies.
+  3. **Tarifas.** Cuando no hay contrato y la atención no fue de urgencias, de tránsito ni
+     de un evento catastrófico, ¿qué tarifa defiende el HUS? El art. 2.5.3.6.1 del Decreto
+     780 hace obligatorio el manual SOAT solo en esos casos, y el módulo TA dice que «opera
+     en ausencia de pacto».
+  4. **Tarifas.** ¿La Ley 80 de 1993 (art. 27, «en los contratos estatales») le aplica al
+     contrato del HUS con una EPS, si las ESE contratan por el derecho privado?
+  5. **Tarifas.** ¿La UVB de 2026 sale de la Res. 3488 de 2025 de MinHacienda, que es la
+     que verificó la Fase 0, o del art. 89 de la Ley 2277 de 2022? El motor dice las dos.
+  6. **Soportes.** ¿Se quita del módulo SO la orden de citar el art. 177 de la Ley 100
+     (qué es una EPS)? ¿Y las plantillas SO-G01, SO-G02 y SO-G04 dejan la Res. 3047 de
+     2008, derogada, por la Res. 2284 de 2023?
+
+  *Mientras tanto:* el motor sigue como está. El detalle de cada hallazgo, con el texto
+  literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
+  `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
+  de la Fase 2 · decide Jurídica)*
+- **P-289 · Las cifras 1 y 2 de la línea base miden la fecha del dictamen, no la
+  respuesta.** La línea base se congeló en el PC el 02-12-2026, con corte a las 8:21 a. m.
+  (PU-29), y tiene 7.600 glosas. La consulta B (PU-26) da 6.361 respondidas por la regla
+  del motor. En la consulta C, solo 209 tienen `dictamen_generado_en` y fecha de
+  vencimiento: 181 en plazo y 28 tarde.
+  - **La cuenta, con los cinco montones de la C:** a lo sumo 1.244 glosas tienen esa
+    fecha (181 + 28 + las 1.035 sin vencimiento). Por eso al menos 5.117 de las
+    respondidas no la tienen.
+  - **Al menos 4.894 de las 6.133 «vencidas sin dictamen» (la cifra 2) ya están
+    respondidas:** les falta la fecha, no la respuesta. Por eso la cifra 1 da 2,9 %.
+  - **La causa no está comprobada.** El campo ya estaba en el motor el 04-06-2026. Lo
+    escriben Analizar, el texto fijo, «Corregir a mano» y la respuesta automática. Falta
+    ver por qué ruta entraron las respondidas que no lo tienen.
+
+  ¿Las cifras 1 y 2 se quedan como las escribió la Parte V, con la fecha del dictamen, o
+  la respuesta se cuenta con otra fecha?
+
+  *Lo propone Claude:*
+  - el archivo congelado no se toca, y las cifras 1 y 2 se leen con esta nota al lado;
+  - en F1, el reloj de los cinco hitos, se decide qué fecha marca la respuesta;
+  - al comparar (F14) se dice cuánto de la subida de la cifra 1 viene de que las rutas
+    empezaron a anotar la fecha, y no de contestar más rápido.
+
+  *(02-12-2026 · lo vio Claude en el ensayo y la congelación del PC · la bitácora de la
+  congelación de F0 · decide Yesid)*
+
+  → *Resuelta el 02-12-2026.* Yesid: «sí a las cinco, arranque F1». Antes de F1, Claude
+  le preguntó esta misma duda como la pregunta 2 del reloj, y le avisó: «Si me contesta
+  la 2, esa misma respuesta la dejo anotada debajo de P-289». La propuesta era esta: la
+  respuesta se cuenta con la fecha en que se radicó ante la entidad (`radicado_en`), y
+  `dictamen_generado_en` queda como paso interno (PU-30). *(02-12-2026 · Yesid)*
+
+  *Antes se llamaba P-288.* El mismo 02-12, el #1370 le dio ese número a lo que encontró
+  el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
+  siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
+  nombran P-288.
+- **P-293 · La fecha de recepción de HUS0000569913: el 19/11/2026.** *Contestada el
+  02-12-2026.* En la ficha de esa glosa (pantallazo de Yesid de las 10:42 a. m.) salían dos
+  fechas para el mismo plazo: arriba, «vence 09/12/2026», que es el VENCE del libro de
+  Cartera (PN-23); en el reloj de F1, «hasta el 11/12/2026».
+  - **La fila del libro de Cartera.** Yesid la mandó en un pantallazo, y dice tal cual:
+    GESTOR: Equipo Aseguradora · FECHA DE ENTREGA: 30/11/2026 · FECHA RADICACION:
+    15/10/2026 · FECHA DOCUMENTO DGH: 19/11/2026 · FECHA RECEPCION: 19/11/2026 · ENTIDAD:
+    U220154 - COMPAÑÍA MUNDIAL DE SEGUROS S.A. SC · FACTURA: HUS0000569913 · CONSECUTIVO
+    DGH: 198918 · VALOR GLOSA: $4.497.092 · VENCE: 9/12/2026. El documento DGH y la
+    recepción son del mismo día, así que la fila es coherente.
+  - **Yesid:** «asi se ve y para lo demas decide tu» *(02-12-2026 · Yesid)*
+  - **El vencimiento:** «el 9/12 del libro es el mismo plazo contado desde el 17/11; el
+    motor usa el 19/11 del DGH y da 11/12. Manda el DGH. El 9/12 queda como margen: la
+    respuesta se radica antes de esa fecha».
+    - Contado con los festivos del 2 y el 16 de noviembre y el 8 de diciembre: el 19/11 más
+      15 días hábiles da el 11/12/2026, que es lo que ya da el reloj; el 17/11 más 15 da el
+      9/12/2026, que es el VENCE del libro.
+    - El libro no cuenta mal los días hábiles: parte del 17/11. Manda el 19/11, porque es
+      la fecha del propio documento de la glosa en el DGH.
+  - **No se cambia nada:** ni la consulta del reloj, ni la regla de la fecha de recepción,
+    ni ninguna cifra del libro.
+  - **Dos datos, como evidencia para F1 y F2:** de la radicación (15/10) a la recepción
+    (19/11) hay 23 días hábiles, y de la recepción (19/11) a la entrega al equipo (30/11),
+    7.
+
+  *(02-12-2026 · Yesid, y lo demás con su «decide tú» · bloque «cierra P-293 y corrige
+  PU-31»)*
+- **P-290 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
+  MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
+  pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
+  cambiar el fundamento de los escritos, así que lo decide Jurídica. Las preguntas tienen
+  el mismo orden que en el documento para validar.
+  1. **Cobertura, accidentes de tránsito.** ¿Se corrige el orden del módulo CO («la póliza
+     SOAT responde PRIMERO hasta su tope; agotado el tope, el ADRES; y solo después la
+     EPS»)? Según el art. 2.6.1.4.2.3 del Decreto 780, el ADRES entra después de la
+     aseguradora solo en las categorías del rango diferencial (motos, taxis, buses…), y
+     desde el principio si el vehículo no está asegurado o no se identificó. En lo demás,
+     pasado el tope de la aseguradora paga la EPS.
+  2. **Cobertura.** ¿Con qué norma se sostiene que las exclusiones son «taxativas»? El
+     módulo CO lo apoya en el art. 15 de la Ley 1751, y el artículo trae los criterios
+     para no financiar un servicio con recursos públicos, sin esa palabra.
+  3. **Pertinencia.** ¿Con qué fuente se sostiene que las guías de práctica clínica son
+     recomendativas? El módulo CL lo apoya en la Sentencia T-121 de 2015, y la ficha
+     verificada de esa sentencia dice que no trata de las guías.
+  4. **Pertinencia.** El módulo CL cierra pidiendo «conciliación de auditoría médica
+     conjunta» con el art. 23 del Decreto 4747, que no habla de eso y no se compiló en el
+     Decreto 780. ¿Pasa al art. 57 de la Ley 1438, que dice que se acude a la
+     Superintendencia «en uso de la facultad de conciliación o jurisdiccional»?
+  5. **Pertinencia.** ¿Se sostiene que el acto médico «SOLO PUEDE SER REVISADO Y
+     CONTRADICHO POR OTRO MÉDICO» (plantilla CL-G10)? Ninguna norma cargada lo dice; el
+     art. 5 de la Res. 2284 le da la auditoría de cuentas a la entidad, sin decir quién la
+     hace.
+  6. **Facturación, intereses de mora.** ¿Con qué tasa se cobran? La plantilla FA-G09 usa
+     el art. 884 del Código de Comercio (una y media veces el bancario corriente), y el
+     art. 2.5.3.4.5.7 del Decreto 780 remite al art. 56 de la Ley 1438: la tasa de los
+     impuestos de la DIAN.
+  7. **Facturación.** ¿Las plantillas FA-G01, FA-G02 y FA-G03 pasan de la Res. 2275 de
+     2023, derogada desde el 14-05-2026, a la Res. 948 de 2026? ¿Y se les quita la Res.
+     2335 de 2023, que citan para el RIPS? Su objeto, cotejado, es la ejecución de los
+     acuerdos de voluntades.
+
+  *Ya se corrigió, sin preguntar (MG-36):* el plazo del art. 57 de la Ley 1438 en las
+  plantillas FA-G05 y FA-G06, en la respuesta rápida del chat y en el resumen de la Ley
+  1438.
+
+  *Mientras tanto:* el motor sigue como está. El detalle de cada hallazgo, con el texto
+  literal del artículo, está en los mapas (`app/services/mapa_de_defensa.py`, campo
+  `lo_que_hoy_dice_el_motor`) y en el documento para validar. *(02-12-2026 · la bitácora
+  de la Fase 2, segunda parte · decide Jurídica)*
+
+  *Se anotó primero como P-289.* El mismo 02-12, la P-289 de la línea base (arriba) llegó
+  primero a la rama principal, y esta pasó al siguiente libre. El documento para validar se
+  volvió a sacar con el número nuevo.
+- **P-291 · D.A.N.Y en el motor: ¿en 3D o con el dibujo plano vestido de muñeco de
+  nieve?** El 02-12-2026 Yesid vio a D.A.N.Y en 3D (la vista previa) y pidió un diseño
+  como el de la foto para Navidad (PN-97). Hay dos caminos:
+  1. **En 3D, como la vista previa.** Es el que se parece a la foto y a su imagen. Pero:
+     - Three.js se copia dentro del motor, unos 600 KB, para no depender de internet;
+     - necesita aceleración de video (WebGL). En el PC que no la tenga se queda el dibujo
+       plano de hoy.
+  2. **El dibujo plano de hoy (`static/glosin.js`), vestido de muñeco de nieve en
+     Navidad.** Es liviano y se ve en cualquier PC, pero no tiene volumen.
+
+  *Mientras tanto:* el motor sigue con el DAN plano de PN-88. *(02-12-2026 · la bitácora
+  de D.A.N.Y en 3D · decide Yesid)*
+  → *Resuelta el 02-12-2026.* Yesid: «si» (PN-97). En Navidad, el motor muestra su
+  muñeco en 3D; en los PC que no pueden con el 3D, el D.A.N.Y plano.
 
 ### Mesa de conciliación
 
@@ -13509,6 +14547,118 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
   decide Yesid ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+- **P-292 · Las cinco diferencias entre la regla de los temas y el plan: manda el plan, §6.**
+  *Resuelta el 02-12-2026.* La regla del 02-12 (PU-31) chocaba con el punto 6 del plan en
+  cinco cosas, y el plan ya las resuelve con su texto. PU-31 quedó corregida así:
+  1. **Dónde vive cada tema.** No son 16 disfraces nuevos en `static/temas-festivos.js`.
+     Son la capa de movimiento de los 16 temas de color de `tools/temas_de_color.py`, con
+     el mismo identificador (azul-noche… cafe), y el disfraz de temporada sigue encima
+     (MP-12).
+  2. **El peso.** 30 KB en total entre los dos archivos generados, no 30 KB por tema.
+  3. **El fondo que se mueve.** Va fijo detrás del contenido, y se ve. Solo el papel
+     (`#p-analizar .result-area` y `#f-factura-conceptos`) queda sin tema.
+  4. **Cuántos temas por PR.** El reparto del plan, F11, F12 y F13, no «de dos en dos».
+  5. **El JavaScript.** No había choque: un solo JS compartido que engancha las capas, cero
+     JS por cuadro y nada de `requestAnimationFrame` para mover.
+
+  «si Yesid quiere lo contrario del plan, se cambia el plan primero, no solo la regla».
+  *(02-12-2026 · bloque «cierra P-293 y corrige PU-31» que mandó Yesid)*
+  - *Lo vio Claude al corregir, y no está decidido:* en dos límites más, la regla y el plan
+    no ponen lo mismo, y el bloque no los nombra:
+    - **el contraste de los títulos:** la regla pide ≥ 3:1 en los títulos grandes (PU-31,
+      h); el plan, ≥ 7:1, y que la animación no lo baje;
+    - **qué se puede animar:** la regla, solo `transform` y `opacity` (PU-31, d); el
+      plan, también `background-position`, y su prueba admite además `filter`.
+
+    *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
+    uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
+    4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+- **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
+  (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
+  corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
+  registro dicen cuál es la de cada causa. *Lo propone Claude*, por la familia del código
+  (`app/data/area_por_causal.json`; guía `docs/CAUSA_RAIZ_GLOSAS.md`):
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  Las preguntas: ¿son esas las áreas? ¿Alguna causa va a un área distinta de la de su
+  familia? La tabla admite un área por código, que manda sobre la de su familia.
+
+  *Mientras tanto:* el informe sale con estas áreas, y cada corrida dice «Las áreas son
+  una propuesta de Claude: falta que Yesid las confirme (P-294)». *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+  → *Resuelta el 02-12-2026: PU-34. Yesid: «sí a las áreas».*
+- **P-295 · Con qué números se deja fija la bandera del quality gate (F6).** PU-10 dice
+  que «se miran los números antes de dejarlo fijo», pero no dice cuáles deciden.
+  `tools\MEDIR_QUALITY_GATE.cmd` pone la semana con la bandera al lado de la de antes:
+  - los análisis NO LISTO, y cuántos los frenó el gate;
+  - las llamadas a la IA y los dólares por análisis;
+  - los segundos por análisis;
+  - las corridas del gate y lo que más falla.
+
+  Guía: `docs/QUALITY_GATE_F6.md`.
+
+  *Lo propone Claude*, sin cifras inventadas:
+  - la bandera se queda si los NO LISTO que puso el gate, revisados a mano, tenían razón
+    (ninguno era un escrito bueno frenado sin motivo), y si el costo por análisis queda
+    dentro de lo que Yesid quiera pagar (la medición da la cifra; el tope lo pone él);
+  - se apaga y se anota si frena escritos buenos o si algo se pone rojo sin motivo
+    (PU-10).
+
+  *Mientras tanto:* Yesid enciende la bandera cuando quiera empezar la semana, y al
+  cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
+  la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+- **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
+  la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
+  guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía
+  `docs/AGING_POR_PAGADOR.md`) ya saca la plata de cada pagador por tramo (0-30, 31-60,
+  61-90, más de 90) y por etapa:
+  - sin contestar;
+  - contestada, esperando a la entidad;
+  - con decisión de la entidad o cerrada.
+
+  Los días hasta el pago salen «sin fecha». Faltan dos respuestas:
+  1. ¿Qué cuenta como pendiente de pago? *Lo propone Claude:* todo lo que no está en «con
+     decisión de la entidad o cerrada», más lo LEVANTADO, que la entidad todavía tiene que
+     pagar.
+  2. ¿De dónde sale la fecha de pago? Puede ser el Excel de los correos de pagos de la
+     Suite Cartera (botón 📧), el DGH o el libro de Cartera.
+
+  *Mientras tanto:* el informe sale con las tres etapas y el «sin fecha», sin estimar.
+  *(02-12-2026 · lo propuso Claude · decide Yesid)*
+- **P-297 · Datos cifrados (F7): al cifrar el nombre del paciente, cómo se sigue buscando
+  por él.** No es para ahora (PU-09: F7 no se ejecuta hasta que acompañe Sistemas), pero
+  se decide antes de abrir su rama. El cifrado del motor da un resultado distinto cada
+  vez, y hoy hay 8 consultas que buscan o comparan por el nombre: la búsqueda de la
+  Bandeja, los filtros y «las otras glosas del mismo paciente». La lista está en
+  `docs/DATOS_CIFRADOS_F7.md`, sección 3.
+
+  *Lo propone Claude:* guardar al lado una «huella» del nombre, que sale igual para el
+  mismo nombre y no deja leerlo. Con ella siguen la búsqueda por el nombre completo y «las
+  otras glosas del mismo paciente». Se pierde la búsqueda por un pedazo del nombre: para
+  eso quedan la factura y la entidad.
+
+  *Mientras tanto:* nada se toca. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+- **P-298 · El «Fundamento normativo» del escrito fijo de cobertura (CO) es el mismo para
+  todos los casos.** El escrito fijo de CO0701/CO0601 (`app/services/cobertura_pbs.py`,
+  `NORMAS`) cita siempre las mismas cinco normas de la Res. 2765 de 2025. Un caso que
+  solo trae medicamentos cita también los arts. 53 y 40 (dispositivos), y uno que solo
+  trae dispositivos cita los arts. 33 y 50 y el Anexo 1 (medicamentos). Se anotó el 02-12
+  como hallazgo, sin arreglar: es texto legal que va a la entidad.
+
+  *Lo propone Claude:* que cite siempre el art. 113 (vigencia) y el art. 14, y además solo
+  los del caso: con medicamentos, los arts. 33 y 50 y el Anexo 1; con dispositivos, el
+  art. 53 y el parágrafo del art. 40.
+
+  *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
+  decide Yesid)*
 
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 

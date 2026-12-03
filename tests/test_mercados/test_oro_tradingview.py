@@ -203,9 +203,29 @@ def test_la_estrategia_cobra_el_spread_entra_al_cierre_y_no_repinta():
     assert "initial_capital = 100" in cabecera
     for linea in texto.splitlines():
         if "request.security(" in linea:
+            if "rupturaH1()" in linea:
+                continue  # el mapa de la Ruptura: la función ya devuelve lo de la vela anterior (abajo)
             assert re.search(r"\[1\]\s*,\s*lookahead = barmerge\.lookahead_on", linea), linea
+    # La Ruptura del mapa (02-12-2026) devuelve solo valores de la última vela de 1 hora cerrada.
+    cuerpo = texto.split("rupturaH1() =>", 1)[1].split("\n\n", 1)[0]
+    retorno = cuerpo.strip().splitlines()[-1].strip()
+    assert retorno.startswith("[") and all(
+        v.strip().endswith("[1]") for v in retorno[1:-1].split(", ")
+    )
     assert "barstate.isconfirmed" in texto
     assert "no lo que va a pasar" in texto and "ni da órdenes" in texto
+
+
+def test_la_estrategia_avisa_cada_entrada_y_salida_en_una_alerta_por_vela():
+    # «sí, arme las alertas en TradingView» (Yesid, 01-12-2026).
+    texto = ESTRATEGIA.read_text(encoding="utf-8")
+    llamadas = re.findall(r"^\s*alert\((.+)\)\s*$", texto, re.M)
+    assert len(llamadas) == 1  # una sola alerta por vela, con todo lo que pasó en ella
+    assert "alert.freq_once_per_bar_close" in llamadas[0]  # al cierre: no repinta
+    assert "no una orden" in llamadas[0]
+    for dato in ("· SL ", "· TP1 ", "· TP2 ", "· TP3 ", " lote, arriesga ", "· resultado "):
+        assert dato in texto, dato
+    assert "strategy.closedtrades.exit_comment(i)" in texto
 
 
 def test_los_numeros_salen_a_la_colombiana_y_el_cero_no_sale_como_punto_cero_cero():

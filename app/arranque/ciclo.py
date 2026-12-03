@@ -323,6 +323,9 @@ async def lifespan(app: FastAPI):
         # El concepto de la glosa del libro que contesta (23-11-2026, PN-82).
         # Las glosas viejas quedan vacías.
         ("responde_concepto_id", "INTEGER"),
+        # El sello de la evidencia del escrito calificado (02-12-2026, F2, PU-32).
+        # Las glosas viejas quedan vacías: no se adivina.
+        ("veredicto_sello", "TEXT"),
     ]
     for col_name, col_ddl in _HISTORIAL_MISSING_COLUMNS:
         try:
@@ -936,6 +939,13 @@ async def lifespan(app: FastAPI):
     # importar si viene, y se usa al exportar para DGH.
     _CONCEPTOS_GLOSA_MISSING = [
         ("codigo_syscafe", "VARCHAR(20)"),
+        # El sello de la evidencia de cada ítem (02-12-2026, F2, PU-32). Los ítems
+        # viejos quedan vacíos, «sin sello».
+        ("sello_evidencia", "VARCHAR(16)"),
+        ("sello_motivo", "TEXT"),
+        ("sello_soportes", "TEXT"),
+        ("sello_huella", "VARCHAR(64)"),
+        ("sello_en", "TIMESTAMP WITH TIME ZONE"),
     ]
     for col_name, col_ddl in _CONCEPTOS_GLOSA_MISSING:
         try:
@@ -1525,7 +1535,8 @@ async def lifespan(app: FastAPI):
                         # trae. La SO-G09, que se funda en la sentencia, se queda
                         # como está: no se sirve (`FRASES_RETIRADAS_DEL_BANCO`).
                         # 29-10-2026 (P-140): también la CO-G05 con la cita vieja
-                        # del art. 8 de la Ley 1751.
+                        # del art. 8 de la Ley 1751. 02-12-2026 (MG-36): y la FA-G05
+                        # y la FA-G06, con el plazo del art. 57 de la Ley 1438 errado.
                         elif any(f in _arg_bd.upper() for f in _FRASES_RETIRADAS) and not any(
                             f in arg.upper() for f in _FRASES_RETIRADAS
                         ):
@@ -1835,6 +1846,16 @@ async def lifespan(app: FastAPI):
     except Exception as _e:
         logger.warning(f"No se pudo encender el vigía del bucle: {_e}")
 
+    # 02-12-2026 (F8 del plan único) — cuántas veces se usa cada ruta: el cronómetro
+    # de las peticiones las suma en memoria y este hilo las escribe cada 5 minutos en
+    # `uso_rutas`. Ver app/services/uso_rutas.py.
+    try:
+        from app.services import uso_rutas
+
+        uso_rutas.arrancar()
+    except Exception as _e:
+        logger.warning(f"No se pudo encender el contador de uso de las rutas: {_e}")
+
     yield
 
     try:
@@ -1843,6 +1864,14 @@ async def lifespan(app: FastAPI):
         _vigia.detener()
     except Exception:
         pass  # adorno: si falla, no pasa nada (apagar al cerrar el motor)
+
+    # F8: lo contado desde la última escritura se guarda antes de cerrar.
+    try:
+        from app.services import uso_rutas as _uso_rutas
+
+        _uso_rutas.detener()
+    except Exception as _e:
+        logger.warning(f"No se pudo guardar el uso de las rutas al cerrar: {_e}")
 
     # Shutdown: detener schedulers limpiamente
     try:

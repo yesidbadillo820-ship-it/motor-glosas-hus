@@ -11,10 +11,19 @@ Dos cuidados que no son adorno:
     (`festivos_colombia`), el mismo del control de prescripción del ADRES: se
     cuenta desde el día siguiente a la factura y los festivos que caen en
     lunes por la Ley Emiliani están bien puestos.
-  · La cifra «22 días hábiles» es una regla operativa fijada por el área de
-    pre-auditoría, no una cita normativa: este repositorio ya tuvo el problema
-    de una cita legal inventada con ese mismo número, y por eso acá queda
-    escrito de dónde sale de verdad.
+  · De dónde sale la cifra. El 22-09-2026 se anotó como regla del área, no
+    como cita, porque este repositorio ya había tenido una cita legal
+    inventada con ese mismo número. El 02-12-2026 (F1 del plan único) se
+    comprobó contra el texto verificado del catálogo del motor: la Res. 948 de
+    2026, art. 15, dice «veintidós (22) días hábiles, contados a partir de la
+    fecha de expedición de la factura electrónica de venta». Rige desde el
+    14-05-2026; lo facturado antes se radicaba con la Res. 2275 de 2023, que
+    el motor no tiene en texto. La prueba
+    `test_reloj_cinco_hitos.test_la_res_948_dice_22_dias_habiles_desde_la_expedicion`
+    amarra la cita al catálogo.
+
+El reloj de los cinco hitos (`motor_vencimientos.hitos()`) toma este número
+para su hito 1: no hay dos.
 """
 
 from __future__ import annotations
@@ -24,8 +33,9 @@ from typing import Optional
 
 from app.services.festivos_colombia import dias_habiles_entre
 
-# Regla del área (Yesid, 22-09-2026): días hábiles desde la fecha de la
-# factura dentro de los cuales hay que radicarla.
+# Días hábiles desde la fecha de la factura dentro de los cuales hay que
+# radicarla: la regla del área (Yesid, 22-09-2026), que es la de la Res. 948 de
+# 2026, art. 15 (comprobado el 02-12-2026).
 PLAZO_DIAS_HABILES = 22
 
 

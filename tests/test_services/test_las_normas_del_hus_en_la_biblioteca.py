@@ -79,10 +79,15 @@ def test_los_textos_son_los_del_acto():
             "Acuerdo de Junta Directiva No. 003 de 2018"
             in _TODAS_LAS_NORMAS[clave]["articulos"][art]["texto"]
         )
+    # 01-12-2026 (Fase 0, MG-36): el art. 1 del Decreto 887 es ahora el del decreto,
+    # cotejado letra por letra; como lo transcribe el Acuerdo 003 de 2018 del HUS
+    # («sólo se utilizarán como tarifas de referencia») queda en las notas.
+    d887 = _TODAS_LAS_NORMAS["DECRETO 887 DE 2001"]
     assert (
-        "sólo se utilizarán como tarifas de referencia"
-        in (_TODAS_LAS_NORMAS["DECRETO 887 DE 2001"]["articulos"]["1"]["texto"])
+        "se tendrán como referencia las establecidas en el Decreto 2423 de 1996"
+        in d887["articulos"]["1"]["texto"]
     )
+    assert "sólo se utilizarán como tarifas de referencia" in d887["notas"]
 
 
 def test_cada_una_dice_de_donde_salio():

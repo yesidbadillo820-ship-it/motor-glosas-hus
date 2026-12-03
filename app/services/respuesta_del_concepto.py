@@ -670,14 +670,19 @@ def _tiene_nota(db: Session, glosa_id: int) -> bool:
 def pasar_al_concepto(
     glosa: GlosaRecord, concepto: ConceptoGlosaRecord, *, quien: str = ""
 ) -> bool:
-    """El escrito de la glosa queda en su concepto. True si cambió algo."""
-    if not _es_escrito(glosa.dictamen) or concepto.dictamen_html == glosa.dictamen:
+    """El escrito de la glosa queda en su concepto, con su sello de evidencia (F2,
+    PU-32). True si cambió algo."""
+    if not _es_escrito(glosa.dictamen):
         return False
+    if concepto.dictamen_html == glosa.dictamen:
+        # El mismo escrito, calificado otra vez (un re-análisis que no lo cambió).
+        return veredicto_guardado.sellar_el_concepto(concepto, glosa)
     concepto.dictamen_html = glosa.dictamen
     concepto.score = glosa.score
     concepto.respondido_en = glosa.dictamen_generado_en or ahora_utc()
     por = quien or glosa.responsable or glosa.auditor_email or concepto.respondido_por or ""
     concepto.respondido_por = por[:200] or None
+    veredicto_guardado.sellar_el_concepto(concepto, glosa)
     return True
 
 
@@ -924,6 +929,88 @@ def corregido_a_mano_y_listo(db: Session, glosa: GlosaRecord) -> bool:
         if copia is None or copia.dictamen != c.dictamen_html or not _de_la_mano(copia):
             return False
     return True
+
+
+def es_texto_fijo(glosa: Any) -> bool:
+    """¿El escrito lo armó el motor con su texto fijo, sin la IA?
+
+    Es la misma marca que mira el piloto automático para ponerlo «lista para enviar»
+    (`autopilot_service`, el atajo del texto fijo): el análisis guarda «texto_fijo» en
+    `modelo_ia` cuando el escrito no salió de la IA (cobertura G-60, extemporánea,
+    ratificada, MG-21, FOMAG…), y el pre-análisis, «pre-analisis/texto_fijo/…»."""
+    return "texto_fijo" in str(getattr(glosa, "modelo_ia", "") or "").lower()
+
+
+def listo_sin_la_ia(db: Session, glosa: GlosaRecord) -> bool:
+    """¿El escrito de hoy no depende de la confianza de la IA, y el motor lo dejó LISTO?
+
+    02-12-2026 (HUS0000577354, FAMISANAR, 7 conceptos CO0601 y CO0701). Los 7 escritos
+    eran el texto fijo de cobertura, sin IA, LISTOS y validados por el control de
+    calidad, y «Marcar factura como RESPONDIDA» salió bloqueado: «El piloto automático
+    pide intervenir antes de enviar». El piloto miraba la glosa del libro, que no tiene
+    escrito propio (los escritos quedaron en sus conceptos): leía un escrito vacío y
+    decía INTERVENIR.
+
+    Cuenta lo mismo que `corregido_a_mano_y_listo` y, además, el texto fijo del motor,
+    que el piloto mismo pone como «lista para enviar»:
+      - la glosa sola, o la que contesta un concepto: su veredicto es el del escrito de
+        hoy, LISTO, y el escrito es del gestor («Corregir a mano») o del texto fijo;
+      - la glosa del libro cuyo escrito es el de sus conceptos: todos tienen respuesta,
+        y la glosa que contesta cada uno cumple lo de arriba.
+    Con un solo escrito que dejó la IA sin que nadie lo corrigiera, no.
+    """
+    from app.services.escrito_cambiado import ORIGEN_A_MANO
+
+    def _sin_la_ia(g: GlosaRecord) -> bool:
+        leido = veredicto_guardado.leer(g)
+        if leido["estado"] != veredicto_guardado.LISTO:
+            return False
+        return leido["origen"] == ORIGEN_A_MANO or es_texto_fijo(g)
+
+    conceptos = _conceptos_de(db, glosa.id)
+    if not conceptos or not manda_lo_de_los_conceptos(glosa, conceptos):
+        return _sin_la_ia(glosa)
+    if not all(_es_escrito(c.dictamen_html) for c in conceptos):
+        return False
+    copias = copias_de(db, conceptos)
+    for c in conceptos:
+        copia = copias.get(c.id)
+        if copia is None or copia.dictamen != c.dictamen_html or not _sin_la_ia(copia):
+            return False
+    return True
+
+
+def para_auditar(db: Session, glosa: GlosaRecord) -> Any:
+    """La glosa con el escrito que de verdad se va a radicar, para el control de calidad.
+
+    02-12-2026 (HUS0000577354). En la glosa del libro cuyo escrito es el de sus
+    conceptos, el control de calidad leía el escrito propio de la glosa (vacío, o el
+    letrero de «requiere soportes») y decía «Falta código de respuesta», con el RE9901
+    puesto en cada concepto. Aquí lee los escritos de los conceptos, juntos, como los
+    muestra la Bandeja, y el código de respuesta de quien contesta cada uno: si todos
+    tienen uno, el más común; si alguno no tiene, ninguno (y el aviso sale, con razón).
+    Lo demás es de la glosa. Sin conceptos que manden, la glosa tal cual."""
+    conceptos = _conceptos_de(db, glosa.id)
+    if not conceptos or not manda_lo_de_los_conceptos(glosa, conceptos):
+        return glosa
+    contestados = [c for c in conceptos if _es_escrito(c.dictamen_html)]
+    copias = copias_de(db, conceptos)
+    codigos = [
+        str(getattr(copias.get(c.id), "codigo_respuesta", "") or "").strip().upper()
+        for c in conceptos
+    ]
+    codigo = max(sorted(set(codigos)), key=codigos.count) if all(codigos) else ""
+
+    class _Vista:
+        def __init__(self, base: GlosaRecord) -> None:
+            self._base = base
+            self.dictamen = "\n".join(c.dictamen_html for c in contestados)
+            self.codigo_respuesta = codigo
+
+        def __getattr__(self, nombre: str) -> Any:
+            return getattr(self._base, nombre)
+
+    return _Vista(glosa)
 
 
 # ── El papel de la glosa del libro ───────────────────────────────────────────
@@ -1413,9 +1500,14 @@ def _antes_de_guardar(session: Session, flush_context, instances) -> None:
                 if concepto is not None:
                     pasar_al_concepto(obj, concepto)
                     libros.add(concepto.glosa_id)
-            elif any(_cambio(obj, c) for c in ("veredicto_radicar", "veredicto_huella")):
+            elif any(
+                _cambio(obj, c)
+                for c in ("veredicto_radicar", "veredicto_huella", "veredicto_sello")
+            ):
                 concepto = session.get(ConceptoGlosaRecord, cid)
                 if concepto is not None:
+                    # F2 (PU-32): el sello nuevo de la glosa pasa también a su concepto.
+                    veredicto_guardado.sellar_el_concepto(concepto, obj)
                     libros.add(concepto.glosa_id)
 
 

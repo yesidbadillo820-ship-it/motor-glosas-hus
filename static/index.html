@@ -3488,6 +3488,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <script src="/static/temas-color.js"></script>
 <!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
 <script src="/static/glosin.js"></script>
+<!-- 02-12-2026 (P-291): en Navidad, D.A.N.Y es el muñeco 3D de Yesid. -->
+<script src="/static/dany3d.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
      recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
      todo lo demás, para contar desde el principio lo que se le manda al motor. -->
@@ -5742,7 +5744,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <!-- 20-11-2026 (PN-68): Glosín sale encendido para todos; aquí se esconde o se trae de vuelta. -->
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem;margin-top:.7rem">
               <input type="checkbox" id="toggle-glosin" onchange="toggleGlosin(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
-              <span>🤖 DAN, el robotcito</span>
+              <span>🤖 D.A.N.Y, el robotcito</span>
             </label>
             <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Lo acompaña en la barra de arriba y en «Analizar»: le cuenta lo de hoy y se alegra con lo que radica. Queda guardado en este navegador.</div>
           </div>
@@ -10673,10 +10675,10 @@ function toggleGlosin(activado){
   if(!window.Glosin) return;
   if(activado){
     Glosin.mostrar();
-    toast('DAN volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
+    toast('D.A.N.Y volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
   } else {
     Glosin.esconder();
-    toast('DAN se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
+    toast('D.A.N.Y se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
   }
 }
 // 23-11-2026 (Yesid: «esta analizando la glosa pero no sale DAN pensando ni
@@ -10699,7 +10701,7 @@ document.addEventListener('DOMContentLoaded', function(){
     modo: 'caja',
     // La página de siempre va en el marco de la nueva: la dirección es la de arriba.
     ir: function(hash){ try{ (window.top || window).location.hash = hash; }catch(e){ location.hash = hash; } },
-    avisar: function(texto){ if(typeof toast === 'function') toast('DAN', texto, 'info'); }
+    avisar: function(texto){ if(typeof toast === 'function') toast('D.A.N.Y', texto, 'info'); }
   });
 });
 
@@ -14214,7 +14216,11 @@ function _bloqueosEstadoFinal(aud, ap){
   // bloquea (los hallazgos graves y la zona roja, sí).
   // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
   // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
-  if(ap && !ap.corregido_a_mano_y_listo){
+  // 02-12-2026 (HUS0000577354, FAMISANAR): el texto fijo del motor, LISTO, tampoco
+  // depende de esa confianza, y en la glosa del libro se miran los escritos de sus
+  // conceptos (`listo_sin_la_ia`). Los 7 eran texto fijo, y el piloto, que miraba la
+  // glosa del libro sin escrito propio, decía «intervenir».
+  if(ap && !ap.corregido_a_mano_y_listo && !ap.listo_sin_la_ia){
     if(ap.estado_autopilot === 'INTERVENIR'){
       motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
     } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
@@ -26125,6 +26131,9 @@ function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
   var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
+  // 02-12-2026: si los soportes no nombran al paciente pero la ficha sí, se dicen
+  // los dos datos (antes, «no identificado» con el nombre en la ficha).
+  var deFicha = String(d.paciente_de_la_ficha || '').trim();
   var msg = String(d.mensaje_tiempo || '');
   var tono = d.color_tiempo
     ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
@@ -26140,7 +26149,7 @@ function pintarCabeceraResultado(d){
         : '')
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
-    +'<span class="pill pill-gray">Paciente: '+escHtml(sinPac ? 'no identificado en los soportes' : pac)+'</span>'
+    +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
     // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
     // dictamen lo ve el administrador; al gestor no le dice nada.
     +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')

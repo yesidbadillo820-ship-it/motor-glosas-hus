@@ -5,12 +5,20 @@
 //| VA EN CUENTA DEMO. En una cuenta real no abre nada, salvo que en |
 //| los ajustes se ponga «Permitir cuenta real» (decide Yesid, G-66).|
 //|                                                                  |
-//| DOS REGLAS (se escoge en «Regla»):                               |
+//| TRES REGLAS (cada una se enciende en «1 · Qué opera»):           |
 //|  · Noche: compra a las 19:00 de Nueva York y vende a las 3:00,   |
 //|    de lunes a jueves. Es la única pista que dejó la búsqueda de  |
 //|    estrategias del 01-12 (guía del bot, sección 15): +2 a +3 pb  |
 //|    por noche antes del spread, y solo si el spread de esa hora es|
 //|    bajo. El robot lo mide: deja el spread real en spread.csv.    |
+//|  · Ruptura: la regla del video 1 del 01-12, en velas de 1 hora.  |
+//|    Cuando la VWAP de 11 velas lleva 2 velas cayendo, compra si el|
+//|    precio rompe el máximo de las últimas 30 velas (orden válida 8|
+//|    velas). Stop a 1,1 ATR de 200; el stop sube con la apertura de|
+//|    cada vela (menos 0,8) y sale a las 5 velas. Es la que más     |
+//|    respaldo tiene: +0,18 R por operación en 2009-2017, años que  |
+//|    no se usaron para encontrarla, y +0,14 R con los precios reales|
+//|    de compra y venta de 2021 a 2026 (guía, sección 17).          |
 //|  · Oro PRO: la misma regla del script de TradingView (Supertrend |
 //|    con filtros, stop por ATR y tres objetivos), de 8:00 a 12:00. |
 //|    En 17 años no tiene ventaja medida (guía, sección 14).        |
@@ -23,19 +31,14 @@
 //|  · spread.csv: el precio de compra y venta cada 5 minutos.       |
 //|  · senales.csv: cada vuelta del Supertrend en el horario y por   |
 //|    qué entró o no (para compararlo con TradingView).             |
+//|  · ruptura.csv: cada orden de la Ruptura (nivel, ATR), cuándo    |
+//|    venció, cuándo entró y cuándo no entró por el spread.         |
 //+------------------------------------------------------------------+
 #property copyright "motor-glosas-hus · bot del oro"
-#property version   "1.00"
-#property description "Robot del oro (XAUUSD): «Noche» compra de 19:00 a 3:00 de Nueva York; «Oro PRO» es el Supertrend con filtros del script de TradingView. Va en cuenta demo: en una cuenta real no abre nada salvo que se autorice. No predice el precio: ejecuta una regla."
+#property version   "1.10"
+#property description "Robot del oro (XAUUSD): «Noche» compra de 19:00 a 3:00 de Nueva York; «Ruptura» es la regla del video 1 (velas de 1 hora); «Oro PRO» es el Supertrend con filtros del script de TradingView. Va en cuenta demo: en una cuenta real no abre nada salvo que se autorice. No predice el precio: ejecuta una regla."
 
 #include <Trade\Trade.mqh>
-
-enum ENUM_REGLA
-  {
-   REGLA_NOCHE   = 0, // Noche: compra de 19:00 a 3:00
-   REGLA_ORO_PRO = 1, // Oro PRO: Supertrend con filtros
-   REGLA_LAS_DOS = 2  // Las dos
-  };
 
 enum ENUM_LOTE
   {
@@ -51,9 +54,11 @@ enum ENUM_TP_UNICO
   };
 
 input group "1 · Qué opera"
-input ENUM_REGLA Regla              = REGLA_NOCHE; // Regla
-input bool       Activo             = true;        // Activo (falso: no abre nada nuevo)
-input bool       PermitirCuentaReal = false;       // Permitir cuenta real (solo con orden de Yesid)
+input bool UsarNoche          = true;  // Regla Noche: compra de 19:00 a 3:00
+input bool UsarRuptura        = true;  // Regla Ruptura: la del video 1, velas de 1 hora
+input bool UsarOroPro         = false; // Regla Oro PRO: Supertrend con filtros, de 8:00 a 12:00
+input bool Activo             = true;  // Activo (falso: no abre nada nuevo)
+input bool PermitirCuentaReal = false; // Permitir cuenta real (solo con orden de Yesid)
 
 input group "2 · Riesgo"
 input double PerdidaMaximaDiaUSD = 200.0; // Pérdida máxima del día, en USD (0 = sin límite)
@@ -102,17 +107,38 @@ input ENUM_LOTE       ProTipoLote       = LOTE_RIESGO; // Lote
 input double          ProRiesgoPct      = 1.0;         // Riesgo por operación (% del saldo)
 input double          ProLoteFijo       = 0.01;        // Lote fijo
 
-input group "5 · Hora"
+input group "5 · Ruptura (video 1 del 01-12): compra en la ruptura, velas de 1 hora"
+input int       RupVwapVelas      = 11;          // VWAP · velas
+input bool      RupVwapConVolumen = false;       // VWAP pesada por el volumen (falso: promedio del precio típico, el que se midió)
+input int       RupVelasCayendo   = 2;           // Velas seguidas con la VWAP cayendo
+input int       RupMaximoVelas    = 30;          // La orden va en el máximo de estas velas
+input int       RupValidezVelas   = 8;           // La orden vale estas velas
+input int       RupAtrLargo       = 200;         // ATR del stop · velas
+input double    RupAtrMult        = 1.1;         // ATR del stop · multiplicador
+input double    RupTrailingUSD    = 0.8;         // Stop que sube: apertura de cada vela menos esto (USD)
+input int       RupVelasMaximas   = 5;           // Sale en la apertura de esta vela después de la entrada
+input bool      RupCerrarViernes  = true;        // Sale el viernes a las 16:00 de Nueva York y esa hora no compra
+input double    RupSpreadMaximoUSD = 1.50;       // Spread máximo para entrar, en USD: solo frena el de la reapertura (con 0,30 la regla perdía)
+input ENUM_LOTE RupTipoLote       = LOTE_RIESGO; // Lote
+input double    RupRiesgoPct      = 1.0;         // Riesgo por operación (% del saldo)
+input double    RupLoteFijo       = 0.01;        // Lote fijo
+
+input group "6 · Hora"
 input int HorasServidorSobreNY = 7; // Solo en el Probador: horas del servidor sobre Nueva York (Tickmill: 7)
 
-#define MAGIA_NOCHE 26120101
-#define MAGIA_PRO   26120110   // un solo objetivo
-#define MAGIA_PRO1  26120111   // la parte del TP1
-#define MAGIA_PRO2  26120112   // la parte del TP2
-#define MAGIA_PRO3  26120113   // la parte del TP3
-#define BARRAS      1500
-#define CARPETA     "OroBot"
-#define ENC_OPER    "hora_ny;regla;tipo;lado;lote;precio;sl;tp;spread_usd;resultado_usd;motivo;ticket"
+input group "7 · Avisos al celular (app de MetaTrader 5, gratis)"
+input bool AvisarAlCelular = true; // Avisar al celular cada entrada y salida
+
+#define MAGIA_NOCHE   26120101
+#define MAGIA_PRO     26120110   // un solo objetivo
+#define MAGIA_PRO1    26120111   // la parte del TP1
+#define MAGIA_PRO2    26120112   // la parte del TP2
+#define MAGIA_PRO3    26120113   // la parte del TP3
+#define MAGIA_RUPTURA 26120120
+#define BARRAS        1500
+#define CARPETA       "OroBot"
+#define ENC_OPER      "hora_ny;regla;tipo;lado;lote;precio;sl;tp;spread_usd;resultado_usd;motivo;ticket"
+#define ENC_RUP       "hora_ny;evento;nivel;atr;ask;spread_usd"
 
 CTrade   trade;
 bool     g_puedeOperar     = false;
@@ -123,6 +149,24 @@ datetime g_ultimoSpreadLog = 0;
 datetime g_ultimoIntentoCierre = 0;
 datetime g_ultimaRevisionPerdida = 0;
 string   g_estado          = "";
+string   g_estadoRup       = "";
+datetime g_ultimaVelaRup   = 0;
+datetime g_ultimoSpreadRup = 0;
+bool     g_avisoInicial    = false;
+
+// Aviso al celular por la app de MetaTrader 5 (Herramientas → Opciones → Notificaciones, con el MetaQuotes ID
+// del celular). Es gratis. MetaTrader deja hasta 255 caracteres y no más de 10 avisos por minuto.
+void Avisar(string texto)
+  {
+   Print("OroBot: ", texto);
+   if(!AvisarAlCelular || MQLInfoInteger(MQL_TESTER) || !TerminalInfoInteger(TERMINAL_NOTIFICATIONS_ENABLED))
+      return;
+   string t = "OroBot · " + texto;
+   if(StringLen(t) > 255)
+      t = StringSubstr(t, 0, 255);
+   if(!SendNotification(t))
+      PrintFormat("OroBot: no se pudo mandar el aviso al celular (error %d).", GetLastError());
+  }
 
 //+------------------------------------------------------------------+
 //| La hora de Nueva York                                            |
@@ -251,7 +295,35 @@ bool EsMagiaPro(long m)
 
 bool EsMagiaNuestra(long m)
   {
-   return m == MAGIA_NOCHE || EsMagiaPro(m);
+   return m == MAGIA_NOCHE || EsMagiaPro(m) || m == MAGIA_RUPTURA;
+  }
+
+string ReglaDeMagia(long m)
+  {
+   if(m == MAGIA_NOCHE)
+      return "Noche";
+   if(EsMagiaPro(m))
+      return "Oro PRO";
+   if(m == MAGIA_RUPTURA)
+      return "Ruptura";
+   return "otra";
+  }
+
+// En una cuenta de neteo (una sola posición por símbolo) dos reglas quedarían mezcladas en la misma posición.
+// Ahí, una regla no entra mientras haya una posición de otra (o una puesta a mano). En cobertura no aplica.
+bool NeteoOcupado(string regla)
+  {
+   if(AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
+      return false;
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+     {
+      ulong tk = PositionGetTicket(i);
+      if(tk == 0 || PositionGetString(POSITION_SYMBOL) != _Symbol)
+         continue;
+      if(ReglaDeMagia(PositionGetInteger(POSITION_MAGIC)) != regla)
+         return true;
+     }
+   return false;
   }
 
 // Cuenta las posiciones de una magia (o de todo Oro PRO si magia = MAGIA_PRO y todasLasPro = true).
@@ -283,7 +355,8 @@ int LadoPro()
    return 0;
   }
 
-void Cerrar(bool soloNoche, bool soloPro, string motivo)
+// Cierra las posiciones de las reglas marcadas.
+void Cerrar(bool noche, bool pro, bool ruptura, string motivo)
   {
    g_motivoCierre = motivo;
    for(int i = PositionsTotal() - 1; i >= 0; i--)
@@ -292,7 +365,7 @@ void Cerrar(bool soloNoche, bool soloPro, string motivo)
       if(tk == 0 || PositionGetString(POSITION_SYMBOL) != _Symbol)
          continue;
       long m = PositionGetInteger(POSITION_MAGIC);
-      if(!((soloNoche && m == MAGIA_NOCHE) || (soloPro && EsMagiaPro(m))))
+      if(!((noche && m == MAGIA_NOCHE) || (pro && EsMagiaPro(m)) || (ruptura && m == MAGIA_RUPTURA)))
          continue;
       trade.SetExpertMagicNumber((ulong)m);
       if(trade.PositionClose(tk, (ulong)DeslizamientoPuntos))
@@ -404,8 +477,8 @@ void RevisarPerdidaDelDia()
    if(r > -PerdidaMaximaDiaUSD)
       return;
    GlobalVariableSet(GV("bloqueo"), DiaDeTrading(AhoraNY()));
-   Cerrar(true, true, "pérdida máxima del día");
-   PrintFormat("OroBot: el día va en %.2f USD y el límite es %.2f. No abre nada más hasta las 17:00 de Nueva York.", r, -PerdidaMaximaDiaUSD);
+   Cerrar(true, true, true, "pérdida máxima del día");
+   Avisar(StringFormat("el día va en %.2f USD y el límite es %.2f: cerró lo suyo y no abre nada más hasta las 17:00 de Nueva York.", r, -PerdidaMaximaDiaUSD));
   }
 
 bool PuedeAbrir()
@@ -449,7 +522,7 @@ void GestionarNoche()
       if((long)TimeTradeServer() - (long)g_ultimoIntentoCierre >= 30)
         {
          g_ultimoIntentoCierre = TimeTradeServer();
-         Cerrar(true, false, "salida de las " + IntegerToString(NocheHoraSalida) + ":00");
+         Cerrar(true, false, false, "salida de las " + IntegerToString(NocheHoraSalida) + ":00");
         }
       g_estado = "Noche: cerrando a la hora de salida";
       return;
@@ -488,12 +561,18 @@ void GestionarNoche()
         {
          GlobalVariableSet(GV("noche_sin_spread"), dia);
          Registrar("operaciones.csv", ENC_OPER, TextoNY(ny) + ";Noche;no entró;compra;" + N2(NocheLote) + ";;;;" + N2(SpreadUSD()) + ";;spread alto toda la espera;");
+         Avisar(StringFormat("Noche: hoy no entró, el spread estuvo por encima de %.2f toda la espera (va en %.2f).", SpreadMaximoUSD, SpreadUSD()));
         }
       return;
      }
    if(!PuedeAbrir())
      {
       g_estado = "Noche: no puede abrir (" + (g_puedeOperar ? (Bloqueado() ? "pérdida máxima del día" : "inactivo o sin trading algorítmico") : g_motivoNoOpera) + ")";
+      return;
+     }
+   if(NeteoOcupado("Noche"))
+     {
+      g_estado = "Noche: la cuenta es de neteo y otra regla tiene posición abierta";
       return;
      }
    double spread = SpreadUSD();
@@ -509,7 +588,7 @@ void GestionarNoche()
    if(trade.Buy(lote, _Symbol, 0, sl, 0, "Noche"))
      {
       GlobalVariableSet(GV("noche_dia"), dia);
-      PrintFormat("OroBot: Noche, compra de %.2f lote a %.2f con spread %.2f.", lote, ask, spread);
+      Avisar(StringFormat("Noche: compra de %.2f lote a %.2f (spread %.2f, stop %.2f). Vende a las %d:00 de Nueva York.", lote, ask, spread, sl, NocheHoraSalida));
      }
    else
       PrintFormat("OroBot: Noche, no se pudo comprar: %u %s", trade.ResultRetcode(), trade.ResultRetcodeDescription());
@@ -758,8 +837,8 @@ void AbrirPro(int lado, double distancia)
       double tp = (ProUnSoloObjetivo == TP_UNICO_1) ? tp1 : ((ProUnSoloObjetivo == TP_UNICO_3) ? tp3 : tp2);
       Abrir(lado, lote, sl, tp, MAGIA_PRO, "Oro PRO");
      }
-   PrintFormat("OroBot: Oro PRO, %s %.2f lote a %.2f · SL %.2f · TP1 %.2f · TP2 %.2f · TP3 %.2f.",
-               lado == 1 ? "compra" : "venta", lote, precio, sl, tp1, tp2, tp3);
+   Avisar(StringFormat("Oro PRO: %s de %.2f lote a %.2f · SL %.2f · TP1 %.2f · TP2 %.2f · TP3 %.2f.",
+                       lado == 1 ? "compra" : "venta", lote, precio, sl, tp1, tp2, tp3));
   }
 
 // Mueve el stop según los objetivos que ya salieron: a la entrada después del TP1 y al TP1 después del TP2.
@@ -843,7 +922,7 @@ void EvaluarVelaPro()
    // 1) Fin del horario: cierra al cierre de la primera vela fuera de él.
    if(enHorarioAnt && !enHorario && Contar(MAGIA_PRO, true) > 0)
      {
-      Cerrar(false, true, "fin del horario");
+      Cerrar(false, true, false, "fin del horario");
       return;
      }
    bool giroArriba = (dir[k] < 0 && dir[k - 1] > 0);
@@ -890,10 +969,15 @@ void EvaluarVelaPro()
      {
       if(!ProSenalContraria)
          return;
-      Cerrar(false, true, "señal contraria");
+      Cerrar(false, true, false, "señal contraria");
      }
    if(!PuedeAbrir())
       return;
+   if(NeteoOcupado("Oro PRO"))
+     {
+      Print("OroBot: Oro PRO no entra: la cuenta es de neteo y otra regla tiene posición abierta.");
+      return;
+     }
    double spread = SpreadUSD();
    if(spread > SpreadMaximoUSD)
      {
@@ -917,21 +1001,256 @@ void GestionarPro()
   }
 
 //+------------------------------------------------------------------+
+//| Regla 3 · Ruptura (video 1 del 01-12-2026), velas de 1 hora      |
+//| La referencia es mercados/oro/ruptura.py: las mismas cuentas.    |
+//+------------------------------------------------------------------+
+// La orden de compra NO queda en el bróker: el robot la vigila y compra a mercado cuando el precio de compra (ask)
+// llega al nivel. Así revisa el spread en ese momento y no tiene que mover la orden cada hora. Si el gráfico abre por
+// encima del nivel, compra en la apertura, igual que la referencia.
+// El estado queda en variables globales de MetaTrader (sobrevive a un reinicio del robot):
+//   rup_nivel (0 = sin orden) · rup_atr (el ATR de la vela de la señal) · rup_senal (la hora de esa vela).
+
+// La VWAP de las RupVwapVelas velas que terminan en la vela k (velas cerradas, de la más vieja a la más nueva).
+double VwapRuptura(const MqlRates &r[], int k)
+  {
+   double simple = 0, suma = 0, pesos = 0;
+   for(int i = k - RupVwapVelas + 1; i <= k; i++)
+     {
+      double tipico = (r[i].high + r[i].low + r[i].close) / 3.0;
+      simple += tipico;
+      suma += tipico * (double)r[i].tick_volume;
+      pesos += (double)r[i].tick_volume;
+     }
+   if(RupVwapConVolumen && pesos > 0)
+      return suma / pesos;
+   return simple / RupVwapVelas;
+  }
+
+// La última vela del viernes (de 16:00 a 17:00 de Nueva York): ahí sale y no compra, para no pasar el fin de semana.
+bool ViernesTarde(datetime ny)
+  {
+   MqlDateTime t;
+   TimeToStruct(ny, t);
+   int hora = t.hour;
+   return t.day_of_week == 5 && hora >= 16;
+  }
+
+ulong TicketRuptura()
+  {
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+     {
+      ulong tk = PositionGetTicket(i);
+      if(tk != 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetInteger(POSITION_MAGIC) == MAGIA_RUPTURA)
+         return tk;
+     }
+   return 0;
+  }
+
+void AnotarRuptura(string evento, double nivel)
+  {
+   Registrar("ruptura.csv", ENC_RUP, TextoNY(AhoraNY()) + ";" + evento + ";" + N2(nivel) + ";" + N2(LeerGV("rup_atr", 0)) + ";" +
+             N2(SymbolInfoDouble(_Symbol, SYMBOL_ASK)) + ";" + N2(SpreadUSD()));
+  }
+
+// En la apertura de cada vela de 1 hora: maneja la posición abierta o mira la señal de la vela que acaba de cerrar.
+void VelaNuevaRuptura()
+  {
+   datetime ny = AhoraNY();
+   ulong tk = TicketRuptura();
+   if(tk != 0)
+     {
+      // 1) Viernes desde las 16:00, o la vela máxima: sale a mercado.
+      int velas = iBarShift(_Symbol, PERIOD_H1, (datetime)PositionGetInteger(POSITION_TIME), false);
+      if(RupCerrarViernes && ViernesTarde(ny))
+        {
+         Cerrar(false, false, true, "viernes 16:00 (no pasa el fin de semana)");
+         return;
+        }
+      if(velas >= RupVelasMaximas)
+        {
+         Cerrar(false, false, true, StringFormat("salida por tiempo (%d velas)", RupVelasMaximas));
+         return;
+        }
+      // 2) El stop que sube: la apertura menos RupTrailingUSD, si va ganando (desde la vela siguiente a la entrada).
+      double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      double entrada = PositionGetDouble(POSITION_PRICE_OPEN);
+      double sl = PositionGetDouble(POSITION_SL);
+      double punto = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+      double minimo = (double)SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * punto;
+      double nuevo = Precio(bid - MathMax(RupTrailingUSD, minimo));
+      double slFinal = sl;
+      if(velas >= 1 && bid > entrada && nuevo > sl + punto / 2)
+        {
+         trade.SetExpertMagicNumber(MAGIA_RUPTURA);
+         if(trade.PositionModify(tk, nuevo, PositionGetDouble(POSITION_TP)))
+            slFinal = nuevo;
+         else
+            PrintFormat("OroBot: Ruptura, no se pudo subir el stop a %.2f: %u %s", nuevo, trade.ResultRetcode(), trade.ResultRetcodeDescription());
+        }
+      g_estadoRup = StringFormat("Ruptura: comprada desde %.2f · stop %.2f · vela %d de %d", entrada, slFinal, velas, RupVelasMaximas);
+      return;
+     }
+   // 3) Sin posición: la señal de la vela que acaba de cerrar.
+   MqlRates r[];
+   int n = CopyRates(_Symbol, PERIOD_H1, 1, BARRAS, r);   // velas cerradas, de la más vieja a la más nueva
+   int faltan = (int)MathMax(RupAtrLargo, MathMax(RupMaximoVelas, RupVwapVelas + RupVelasCayendo)) + 5;
+   if(n < faltan)
+     {
+      g_estadoRup = StringFormat("Ruptura: faltan velas de 1 hora (hay %d, necesita %d)", n, faltan);
+      g_ultimaVelaRup = 0;   // MetaTrader las está bajando: lo vuelve a intentar en el próximo tick
+      return;
+     }
+   int k = n - 1;
+   bool cae = true;
+   for(int i = 0; i < RupVelasCayendo; i++)
+      if(!(VwapRuptura(r, k - i) < VwapRuptura(r, k - i - 1)))
+        {
+         cae = false;
+         break;
+        }
+   double h[], l[], c[], a[];
+   ArrayResize(h, n);
+   ArrayResize(l, n);
+   ArrayResize(c, n);
+   for(int i = 0; i < n; i++)
+     {
+      h[i] = r[i].high;
+      l[i] = r[i].low;
+      c[i] = r[i].close;
+     }
+   Atr(h, l, c, n, RupAtrLargo, a);
+   if(cae && a[k] != EMPTY_VALUE && a[k] > 0)
+     {
+      double nivel = r[k].high;
+      for(int i = k - RupMaximoVelas + 1; i < k; i++)
+         nivel = MathMax(nivel, r[i].high);
+      bool cambia = MathAbs(LeerGV("rup_nivel", 0) - nivel) > SymbolInfoDouble(_Symbol, SYMBOL_POINT) / 2;
+      GlobalVariableSet(GV("rup_nivel"), nivel);
+      GlobalVariableSet(GV("rup_atr"), a[k]);
+      GlobalVariableSet(GV("rup_senal"), (double)r[k].time);
+      if(cambia)
+         AnotarRuptura("orden", nivel);
+      return;
+     }
+   // 4) La orden vence cuando la vela de la señal quedó más de RupValidezVelas velas atrás.
+   double pendiente = LeerGV("rup_nivel", 0);
+   if(pendiente > 0 && iBarShift(_Symbol, PERIOD_H1, (datetime)LeerGV("rup_senal", 0), false) > RupValidezVelas)
+     {
+      AnotarRuptura("vencida", pendiente);
+      GlobalVariableSet(GV("rup_nivel"), 0);
+     }
+  }
+
+// En cada tick: si hay orden y el precio de compra llega al nivel, compra.
+void VigilarOrdenRuptura()
+  {
+   if(TicketRuptura() != 0)
+      return;
+   double nivel = LeerGV("rup_nivel", 0);
+   if(nivel <= 0)
+     {
+      g_estadoRup = StringFormat("Ruptura: espera que la VWAP lleve %d velas cayendo", RupVelasCayendo);
+      return;
+     }
+   double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);   // la orden de compra se dispara con el precio de compra
+   if(ask <= 0 || !(ask >= nivel))
+     {
+      int quedan = RupValidezVelas - iBarShift(_Symbol, PERIOD_H1, (datetime)LeerGV("rup_senal", 0), false) + 1;
+      g_estadoRup = StringFormat("Ruptura: orden de compra en %.2f (le quedan %d velas)", nivel, quedan);
+      return;
+     }
+   if(RupCerrarViernes && ViernesTarde(AhoraNY()))
+     {
+      g_estadoRup = "Ruptura: viernes desde las 16:00, no compra";
+      return;
+     }
+   if(!PuedeAbrir())
+     {
+      g_estadoRup = "Ruptura: no puede abrir (" + (g_puedeOperar ? (Bloqueado() ? "pérdida máxima del día" : "inactivo o sin trading algorítmico") : g_motivoNoOpera) + ")";
+      return;
+     }
+   if(NeteoOcupado("Ruptura"))
+     {
+      g_estadoRup = "Ruptura: la cuenta es de neteo y otra regla tiene posición abierta";
+      return;
+     }
+   double spread = SpreadUSD();
+   if(spread > RupSpreadMaximoUSD)
+     {
+      g_estadoRup = StringFormat("Ruptura: tocó %.2f pero el spread va en %.2f (máximo %.2f)", nivel, spread, RupSpreadMaximoUSD);
+      datetime vela = iTime(_Symbol, PERIOD_H1, 0);
+      if(vela != g_ultimoSpreadRup)
+        {
+         g_ultimoSpreadRup = vela;
+         AnotarRuptura("no entra: spread alto", nivel);
+        }
+      return;
+     }
+   double distancia = RupAtrMult * LeerGV("rup_atr", 0);
+   if(distancia <= 0)
+      return;
+   double lote = RupLoteFijo;
+   if(RupTipoLote == LOTE_RIESGO)
+     {
+      double usd = AccountInfoDouble(ACCOUNT_EQUITY) * RupRiesgoPct / 100.0;
+      double porLote = distancia * DolaresPorUnidadDePrecio();
+      lote = porLote > 0 ? usd / porLote : 0;
+     }
+   lote = LoteValido(lote);
+   double sl = Precio(ask - distancia);
+   trade.SetExpertMagicNumber(MAGIA_RUPTURA);
+   if(trade.Buy(lote, _Symbol, 0, sl, 0, "Ruptura"))
+     {
+      GlobalVariableSet(GV("rup_nivel"), 0);
+      AnotarRuptura("entró", nivel);
+      Avisar(StringFormat("Ruptura: compra de %.2f lote a %.2f (orden en %.2f, spread %.2f) · SL %.2f · sale con el stop que sube o a las %d velas.",
+                          lote, ask, nivel, spread, sl, RupVelasMaximas));
+     }
+   else
+      PrintFormat("OroBot: Ruptura, no se pudo comprar: %u %s", trade.ResultRetcode(), trade.ResultRetcodeDescription());
+  }
+
+void GestionarRuptura()
+  {
+   datetime t0 = iTime(_Symbol, PERIOD_H1, 0);
+   if(t0 != 0 && t0 != g_ultimaVelaRup)
+     {
+      g_ultimaVelaRup = t0;
+      VelaNuevaRuptura();
+     }
+   VigilarOrdenRuptura();
+  }
+
+//+------------------------------------------------------------------+
 //| El panel                                                         |
 //+------------------------------------------------------------------+
+string ReglasEncendidas()
+  {
+   string s = "";
+   if(UsarNoche)
+      s += "Noche (19:00 a 3:00)";
+   if(UsarRuptura)
+      s += (s == "" ? "" : ", ") + "Ruptura (1 hora)";
+   if(UsarOroPro)
+      s += (s == "" ? "" : ", ") + "Oro PRO (8:00 a 12:00)";
+   return s == "" ? "ninguna" : s;
+  }
+
 void Panel()
   {
    bool demo = (AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO);
-   string regla = (Regla == REGLA_NOCHE) ? "Noche (19:00 a 3:00)" : ((Regla == REGLA_ORO_PRO) ? "Oro PRO (Supertrend, 8:00 a 12:00)" : "Las dos");
    string texto = "ORO BOT · cuenta " + (demo ? "DEMO" : "REAL") + " · " + _Symbol + "\n";
-   texto += "Regla: " + regla + " · " + (Activo ? "activo" : "INACTIVO") + "\n";
+   texto += "Reglas: " + ReglasEncendidas() + " · " + (Activo ? "activo" : "INACTIVO") + "\n";
    texto += "Hora de Nueva York: " + TextoNY(AhoraNY()) + StringFormat(" (servidor %+d h)", SegundosServidorSobreNY() / 3600) + "\n";
    texto += StringFormat("Spread: %.2f USD (máximo para entrar %.2f)\n", SpreadUSD(), SpreadMaximoUSD);
-   texto += StringFormat("Posiciones: Noche %d · Oro PRO %d\n", Contar(MAGIA_NOCHE), Contar(MAGIA_PRO, true));
+   texto += StringFormat("Posiciones: Noche %d · Ruptura %d · Oro PRO %d\n", Contar(MAGIA_NOCHE), Contar(MAGIA_RUPTURA), Contar(MAGIA_PRO, true));
    texto += StringFormat("Resultado del día de trading: %.2f USD (límite %.2f)%s\n", ResultadoDelDia(), -PerdidaMaximaDiaUSD, Bloqueado() ? " · BLOQUEADO" : "");
    if(!g_puedeOperar)
       texto += "NO OPERA: " + g_motivoNoOpera + "\n";
-   texto += g_estado + "\n";
+   if(g_estado != "")
+      texto += g_estado + "\n";
+   if(UsarRuptura)
+      texto += g_estadoRup + "\n";
    texto += "No predice el precio: ejecuta una regla. Archivos en MQL5\\Files\\OroBot.";
    Comment(texto);
   }
@@ -976,17 +1295,28 @@ void OnDeinit(const int reason)
 
 void OnTick()
   {
-   if(Regla == REGLA_ORO_PRO || Regla == REGLA_LAS_DOS)
+   if(UsarOroPro)
       GestionarPro();
+   if(UsarRuptura)
+      GestionarRuptura();
   }
 
 void OnTimer()
   {
+   if(!g_avisoInicial)
+     {
+      // El primer aviso sirve para comprobar que los avisos al celular llegan.
+      g_avisoInicial = true;
+      bool demo = (AccountInfoInteger(ACCOUNT_TRADE_MODE) == ACCOUNT_TRADE_MODE_DEMO);
+      Avisar("listo en la cuenta " + (demo ? "DEMO" : "REAL") + " con " + ReglasEncendidas() + (g_puedeOperar ? "." : ". NO OPERA: " + g_motivoNoOpera + "."));
+     }
    RegistrarSpread();
    RevisarPerdidaDelDia();
-   if(Regla == REGLA_NOCHE || Regla == REGLA_LAS_DOS)
+   if(UsarNoche)
       GestionarNoche();
-   if((Regla == REGLA_ORO_PRO || Regla == REGLA_LAS_DOS) && g_estado == "")
+   if(UsarRuptura)
+      GestionarRuptura();
+   if(UsarOroPro && !UsarNoche)
       g_estado = "Oro PRO: espera una vuelta del Supertrend en el horario";
    Panel();
   }
@@ -1018,7 +1348,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
             else
                motivo = "a mano";
    double resultado = HistoryDealGetDouble(trans.deal, DEAL_PROFIT) + HistoryDealGetDouble(trans.deal, DEAL_COMMISSION) + HistoryDealGetDouble(trans.deal, DEAL_SWAP);
-   string regla = (magia == MAGIA_NOCHE) ? "Noche" : "Oro PRO";
+   string regla = ReglaDeMagia(magia);
    double sl = 0, tp = 0;
    if(PositionSelectByTicket(trans.position))
      {
@@ -1029,5 +1359,8 @@ void OnTradeTransaction(const MqlTradeTransaction &trans, const MqlTradeRequest 
              TextoNY(AhoraNY()) + ";" + regla + ";" + queEs + ";" + lado + ";" + N2(HistoryDealGetDouble(trans.deal, DEAL_VOLUME)) + ";" +
              N2(HistoryDealGetDouble(trans.deal, DEAL_PRICE)) + ";" + N2(sl) + ";" + N2(tp) + ";" + N2(SpreadUSD()) + ";" +
              (entrada == DEAL_ENTRY_IN ? "" : N2(resultado)) + ";" + motivo + ";" + IntegerToString((long)trans.position));
+   if(entrada == DEAL_ENTRY_OUT)
+      Avisar(StringFormat("%s: salió %.2f lote en %s a %.2f · resultado %.2f USD.", regla, HistoryDealGetDouble(trans.deal, DEAL_VOLUME), motivo,
+                          HistoryDealGetDouble(trans.deal, DEAL_PRICE), resultado));
   }
 //+------------------------------------------------------------------+

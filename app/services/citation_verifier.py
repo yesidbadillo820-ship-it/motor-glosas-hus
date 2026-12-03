@@ -100,8 +100,18 @@ PAT_SENTENCIA = re.compile(
 # el «de la» la norma quedaba en blanco y el artículo terminaba colgado de la
 # norma del renglón de arriba (ver `PAT_ARTICULO_DESPUES`). Se admite la norma
 # pegada al artículo, separada solo por espacios en el mismo renglón.
+#
+# EL NÚMERO CON PUNTOS DEL DECRETO 780 (01-12-2026, Fase 1 del plan de normativa,
+# MG-36). «EL ARTÍCULO 2.5.3.4.10 DEL DECRETO 780 DE 2016» se leía como «artículo
+# 2», sin norma, y la cita no se revisaba contra nada. El número de un decreto
+# único (libro, parte, título, capítulo, sección y artículo) se lee entero, y sus
+# artículos se buscan por esa llave en el catálogo. Solo de cuatro a siete partes:
+# «6.1» o «9.1.3» son numerales de un artículo, y siguen como estaban.
+# No confundir con `_NUMERO_DE_ARTICULO`, más abajo: ese es el de la referencia con
+# que empieza una cita literal, y acepta cualquier número con puntos y una letra.
+_NUMERO_DEL_ARTICULO_CITADO = r"(?:\d{1,2}(?:\.\d{1,3}){3,6}|\d{1,4})"
 PAT_ARTICULO = re.compile(
-    r"(?:art(?:ículo|iculo|\.)\s*)(\d{1,4})"
+    r"(?:art(?:ículo|iculo|\.)\s*)(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?:(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+|[ \t]+)"
     r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
@@ -137,7 +147,9 @@ PAT_ARTICULO_DESPUES = re.compile(
     # Entre la norma y el artículo: espacios del mismo renglón, o una coma y
     # entonces sí el salto («LEY 1438 DE 2011,<br>ARTÍCULO 57»: la coma dice
     # que sigue la misma cita; revisión del 05-10).
-    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*("
+    + _NUMERO_DEL_ARTICULO_CITADO
+    + r")\b"
     r"(?!\.\d)"
     r"(?![ \t]*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
     r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
@@ -3289,7 +3301,7 @@ _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 # («EL ARTÍCULO 22 DEL DECRETO 4747 DE 2007, QUE PROHÍBE…»). Sin ella la
 # atribución a un decreto o a un acuerdo no se revisaba nunca. Solo marca.
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
-    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\s*"
+    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\s*"
     r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
@@ -3303,7 +3315,7 @@ PAT_ATRIBUCION_ART_PRIMERO = re.compile(
 PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(\d{1,4})"
+    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
@@ -3324,7 +3336,7 @@ PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
 PAT_ATRIBUCION_NORMA_ART_PEGADO = re.compile(
     r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
     r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})"
+    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?!\s*,?\s*(?:DE|DEL)\s+(?:LA\s+|EL\s+)?(?:" + _NORMAS_CITABLES + r")\b)"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
@@ -3410,8 +3422,14 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
 # y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
 # busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
 # comparar y no se acusa. Solo marca: no reescribe nada.
-_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
-_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+# 01-12-2026 (MG-36): con el número con puntos del Decreto 780 entero
+# (`_NUMERO_DEL_ARTICULO_CITADO`); antes «Y 2.5.3.4.4.3» se leía como «Y 2».
+_RE_LISTA_DE_ARTICULOS = re.compile(
+    r"^\s*((?:(?:,|\bY\b|\bE\b)\s*" + _NUMERO_DEL_ARTICULO_CITADO + r"\b\s*)+)", re.IGNORECASE
+)
+_RE_OTRO_ARTICULO = re.compile(
+    r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\b", re.IGNORECASE
+)
 _RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
 
 
@@ -3419,7 +3437,7 @@ def _otros_articulos_citados(entre: str) -> list[str]:
     """Los artículos que se citan junto con el primero, en lo que va de él (o de
     la norma, si el artículo va primero) al verbo."""
     lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
-    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    otros = re.findall(_NUMERO_DEL_ARTICULO_CITADO, lista.group(1)) if lista else []
     return otros + _RE_OTRO_ARTICULO.findall(entre or "")
 
 
@@ -3541,8 +3559,11 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
                     "severidad": "ALTA",
                     "cita": f"Art. {art} {tipo.title()} {numero}/{anio}",
                     "detalle": (
-                        f"El dictamen dice que el Art. {art} de la {tipo.lower()} "
-                        f"{numero} de {anio} trata sobre {nombre}, y el texto real de "
+                        # «del decreto», no «de la decreto» (01-12-2026: con el 780
+                        # cargado, este aviso sale más con decretos).
+                        f"El dictamen dice que el Art. {art} "
+                        f"{'del' if tipo.upper().startswith(('DEC', 'ACU')) else 'de la'} "
+                        f"{tipo.lower()} {numero} de {anio} trata sobre {nombre}, y el texto real de "
                         f"ese artículo no lo menciona. Lo atribuido: "
                         f"«{frase[:180]}{'...' if len(frase) > 180 else ''}»."
                     ),
@@ -3744,6 +3765,54 @@ def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset) -> bool:
         if len(w) >= 4 and w not in _PALABRAS_SIN_MATERIA and not _ES_VERBO_DE_ATRIBUCION.match(w)
     ]
     return bool(con_contenido) and not any(w[:6] in prefijos for w in con_contenido)
+
+
+# ── Lo que la cita le atribuye a un artículo que el motor SÍ tiene (01-12-2026) ──
+#
+# Fase 1 del plan de normativa (MG-36). La revisión de la norma entera (arriba) no
+# mira los artículos, y la de los artículos solo conoce las doctrinas con nombre y
+# los verbos de su lista. Lo que va detrás de la cita se mira cuando le atribuye
+# algo: empieza por «QUE» o por el verbo de lo que hace una norma («…, ART. 1,
+# DISPONE QUE…», «…, ARTÍCULO 1, QUE DELIMITA…»). Se compara con la regla de la
+# norma entera, contra el texto del artículo. No se mira la cláusula que nombra
+# otra norma u otro artículo: no se sabe a cuál le toca.
+_LA_CLAUSULA_DETRAS_DEL_ARTICULO = re.compile(r"\s*,?\s*(?P<contenido>[^.;]{6,400})")
+
+
+def _lo_que_no_trae_el_articulo(texto: str, art, tipo, numero, anio, articulos: dict) -> str:
+    """Lo que la cita le atribuye al artículo sin una sola palabra de su texto, o ""."""
+    articulo = articulos.get(str(art)) or articulos.get(art) or {}
+    real = str(articulo.get("texto") or "") if isinstance(articulo, dict) else ""
+    if not real:
+        return ""
+    llave = _llave_de_la_cita(art, tipo, numero, anio)
+    palabras_reales = _normalizar(re.sub(r"https?://\S+", " ", real)).split()
+    prefijos = frozenset(w[:k] for w in palabras_reales for k in (4, 5, 6) if len(w) >= k)
+    for patron, grupos in ((PAT_ARTICULO, (1, 2, 3, 4)), (PAT_ARTICULO_DESPUES, (4, 1, 2, 3))):
+        for m in patron.finditer(texto):
+            cita = tuple(m.group(g) for g in grupos)
+            if not cita[1] or _llave_de_la_cita(*cita) != llave:
+                continue
+            detras = _LA_CLAUSULA_DETRAS_DEL_ARTICULO.match(texto, m.end())
+            if not detras:
+                continue
+            clausula = detras.group("contenido")
+            palabras = _normalizar(clausula).split()
+            # Lo que sigue a una cita entre paréntesis, o lo que empieza por «SE» y el
+            # verbo, lo dice el escrito, no el artículo: «(ART. 2 LEY 1751/2015) SE
+            # REAFIRMA QUE LA COBERTURA ES INTEGRAL» (c01 de la 549506).
+            if not palabras or clausula.lstrip().startswith(")") or palabras[0] == "se":
+                continue
+            if not (palabras[0] == "que" or _verbo_al_comienzo(palabras)):
+                continue
+            atribuido = _lo_que_se_le_atribuye(re.sub(r"^\s*QUE\s+", "", clausula, flags=re.I))
+            if _CITA_OTRA_NORMA.search(atribuido):
+                continue
+            if re.search(r"[«»\"“”]", atribuido):
+                continue  # lo que va entre comillas lo revisa la cita literal (CITA_LITERAL_FALSA)
+            if _pedazo_ajeno_a_la_norma(atribuido, prefijos):
+                return atribuido.strip()
+    return ""
 
 
 # ── Lo que la norma NO dice (28-10-2026, segunda verificación) ──
@@ -4287,6 +4356,50 @@ def verificar_citas(
                             ),
                         }
                     )
+                else:
+                    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la norma
+                    # SUSPENDIDA. La Circular 030 de 2013 lo está hasta el 28-02-2027
+                    # (Circular Conjunta 34 de 2026) y la Res. 1563 de 2026 hasta el
+                    # 14-02-2027. Se avisa con el mismo hallazgo de la derogada y en
+                    # MEDIA: no deja el escrito NO LISTO (eso, para la derogada, lo
+                    # decidió Yesid el 05-10; para la suspendida no hay decisión) y
+                    # `dictamen_postprocesor` no le borra la oración, como a la
+                    # derogada. Si el escrito ya dice que está suspendida, no se avisa.
+                    from app.services.normativa_completa import estado_de_la_norma
+
+                    _est = estado_de_la_norma(normas[clave])
+                    if (
+                        _est["estado"] == "suspendida"
+                        and not any(a <= m.start() < b for a, b in _tabla_de_soportes)
+                        and not re.search(
+                            r"SUSPENDID|SUSPENSI[ÓO]N",
+                            _oracion_de(_escrito, m.start(), m.end()),
+                            re.IGNORECASE,
+                        )
+                    ):
+                        _hasta = (
+                            f" hasta el {_est['hasta'].strftime('%d-%m-%Y')}"
+                            if _est["hasta"]
+                            else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "MEDIA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La {tipo_label} {numero} de {anio} está suspendida"
+                                    f"{_hasta}"
+                                    + (f": la suspendió {_est['por']}" if _est["por"] else ".")
+                                    + " Mientras dure la suspensión, la entidad puede "
+                                    "contestar que no se aplica."
+                                ),
+                                "sugerencia": (
+                                    "Si el escrito la necesita, diga que está suspendida y "
+                                    "hasta cuándo; si no, quítela."
+                                ),
+                            }
+                        )
 
     # 2. Verificar Sentencias
     for m in PAT_SENTENCIA.finditer(texto):
@@ -4467,6 +4580,40 @@ def verificar_citas(
                             "sugerencia": (
                                 "Confirme el número contra el texto oficial de la norma, o "
                                 "cargue ese artículo al corpus para que quede verificado."
+                            ),
+                        }
+                    )
+            else:
+                # 01-12-2026 (Fase 1 del plan de normativa, MG-36): el artículo SÍ está
+                # cargado. Antes de la Fase 1 casi ninguno lo estaba y toda cita salía
+                # en el aviso de arriba; al cargar el texto, ese aviso se apagaba y la
+                # paráfrasis falsa pasaba callada («RESOLUCIÓN 2284/2023, ARTÍCULO 1,
+                # QUE DELIMITA LOS CRITERIOS DE EXCLUSIÓN», papel c08 de la 549506: el
+                # art. 1 es el objeto de la resolución). Se mira lo que la cláusula
+                # le atribuye contra el texto del artículo, con la regla estrecha de la
+                # norma entera (28-10): se avisa solo si no trae ni una palabra suya.
+                # Va en BAJA, como antes: no frena el escrito ni le borra nada.
+                _ajeno = _lo_que_no_trae_el_articulo(
+                    texto, art_num, norma_tipo, norma_num, norma_anio, arts
+                )
+                if _ajeno:
+                    _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    _corto = _ajeno[:160] + ("…" if len(_ajeno) > 160 else "")
+                    issues.append(
+                        {
+                            "tipo": "ARTICULO_NO_VERIFICABLE",
+                            "severidad": "BAJA",
+                            "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                            "detalle": (
+                                f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
+                                f"tiene el texto del art. {art_num}, y lo que el escrito le "
+                                f"atribuye («{_corto}») no trae ni una palabra de ese texto. "
+                                "Puede ser una paráfrasis: compárelo con el texto oficial "
+                                "antes de radicar."
+                            ),
+                            "sugerencia": (
+                                "Cite el artículo que de verdad dice eso, o use este para lo "
+                                "que sí dice: su texto está en la biblioteca de normas."
                             ),
                         }
                     )

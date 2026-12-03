@@ -74,7 +74,7 @@ def test_oro_pro_trae_los_mismos_valores_de_fabrica_que_la_replica():
 def test_las_magias_de_cada_regla_son_distintas_y_no_predice():
     texto = _texto()
     magias = dict(re.findall(r"#define (MAGIA_\w+)\s+(\d+)", texto))
-    assert len(magias) == 5 and len(set(magias.values())) == 5
+    assert len(magias) == 6 and len(set(magias.values())) == 6  # Noche, Oro PRO (4) y Ruptura
     assert "No predice el precio" in texto
 
 
@@ -101,3 +101,20 @@ def test_el_horario_de_verano_de_estados_unidos_coincide_con_zoneinfo():
                 esperado = t.astimezone(ny).utcoffset() == timedelta(hours=-4)
                 assert _verano_eeuu(t) == esperado, t
                 t += timedelta(hours=1)
+
+
+def test_avisa_al_celular_por_la_app_de_metatrader_que_es_gratis():
+    # En TradingView, el plan Basic no deja ninguna alerta técnica («límite de 0», 01-12-2026).
+    texto = _texto()
+    assert _entradas(texto)["AvisarAlCelular"] == "true"
+    assert "SendNotification(t)" in texto and "StringSubstr(t, 0, 255)" in texto
+    assert "TERMINAL_NOTIFICATIONS_ENABLED" in texto and "MQL_TESTER" in texto
+    for aviso in (
+        "Noche: compra de",
+        "Oro PRO: %s de",
+        "Ruptura: compra de",
+        "salió %.2f lote en %s",
+        "listo en la cuenta",
+        "no abre nada más",
+    ):
+        assert aviso in texto, aviso

@@ -202,6 +202,31 @@ def _normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
+def huella_del_concepto(codigo, cups, centro_costo, valor) -> tuple[str, str, str, int]:
+    """Lo que identifica un concepto dentro de su glosa cuando el DGH no da su Oid.
+
+    02-12-2026 (HUS0000577354 y HUS0000576726, FAMISANAR). La exportación del DGH
+    de una sola factura (hoja «CRRPRECEPCIONOBJECION») trae los conceptos sin
+    «ListadoConceptos.Oid», que es con lo que el motor sabía si un concepto ya
+    estaba. Subir dos veces el mismo archivo dejaba cada concepto dos veces: 14
+    conceptos y $ 139.400 en una glosa de 7 y $ 69.700.
+
+    Sin el Oid, un concepto es su causal, su servicio, su centro de costo y su
+    valor (al centavo). La observación no entra: el DGH la pega distinta de una
+    exportación a otra (con o sin «_x000D_», o con la de los otros renglones).
+    """
+    try:
+        centavos = int(round(float(valor or 0) * 100))
+    except (TypeError, ValueError):
+        centavos = 0
+    return (
+        _normalizar(str(codigo or "")).upper(),
+        _normalizar(str(cups or "")).upper(),
+        _normalizar(str(centro_costo or "")),
+        centavos,
+    )
+
+
 # ─── Texto de glosa compilado desde los conceptos (hojas I/R) ────────────────
 # La hoja INICIAL/RATIFICADA no trae el "por qué" de la glosa; ese texto vive
 # en las hojas I/R (ListadoConceptos.Observaciones + ConceptoObjecion.Nombre).
@@ -1370,6 +1395,10 @@ class ResumenImportacion:
         self.conceptos_creados = 0
         self.conceptos_actualizados = 0
         self.conceptos_huerfanos: list[dict] = []  # sin GlosaRecord que los ancle
+        # 02-12-2026: las facturas cuyos conceptos entraron (nuevos o que ya
+        # estaban). Con la exportación del DGH de una sola factura no hay glosas
+        # nuevas, y la pantalla dice cuáles facturas recibieron sus conceptos.
+        self.conceptos_facturas: set[str] = set()
         # IDs de glosas creadas/actualizadas para auto-procesamiento
         # post-importación (cerebro IA en background).
         self.glosas_ids_para_auto_responder: list[int] = []
@@ -1654,6 +1683,9 @@ class ResumenImportacion:
             "conceptos_creados": self.conceptos_creados,
             "conceptos_actualizados": self.conceptos_actualizados,
             "conceptos_huerfanos": self.conceptos_huerfanos[:50],
+            "conceptos_huerfanos_total": len(self.conceptos_huerfanos),
+            "conceptos_facturas": sorted(self.conceptos_facturas)[:50],
+            "conceptos_facturas_total": len(self.conceptos_facturas),
             "filas_omitidas": self.filas_omitidas,
             "filas_omitidas_detalle": self.filas_omitidas_detalle,
             "hojas_descartadas": self.hojas_descartadas,
@@ -2568,6 +2600,12 @@ class RecepcionService:
         upsert contra la tabla ``conceptos_glosa`` usando ``ListadoConceptos.Oid``
         como clave de idempotencia. La glosa padre debe existir (cargada antes
         desde INICIAL/RATIFICADA); si no, el concepto se reporta como huérfano.
+
+        Sin el Oid (la exportación del DGH de una sola factura no lo trae), el
+        concepto que ya está en la glosa se reconoce por su huella
+        (``huella_del_concepto``): se actualiza en vez de repetirlo. Cada concepto
+        guardado se toma una sola vez por hoja, así dos renglones iguales del mismo
+        archivo siguen siendo dos conceptos (02-12-2026).
         """
         # Cache de la glosa padre por (factura, consecutivo). Una hoja I/R
         # trae DECENAS de filas-concepto por glosa; sin cache se hacían
@@ -2577,6 +2615,45 @@ class RecepcionService:
         _MISS = object()
         _padre_cache: dict = {}
         _logged_facturas: set = set()
+
+        # 02-12-2026: los conceptos que ya están en cada glosa, por su huella. Se
+        # leen con una sola consulta por glosa (no una por renglón). Los que esta
+        # hoja ya tomó o creó no se vuelven a tomar; `_tomados` guarda los objetos
+        # para que su id() no lo reutilice otro mientras dura la hoja.
+        _por_glosa: dict[int, dict[tuple, list]] = {}
+        _tomados: list = []
+        _ids_tomados: set[int] = set()
+
+        def _tomar(concepto) -> None:
+            _tomados.append(concepto)
+            _ids_tomados.add(id(concepto))
+
+        def _el_que_ya_esta(glosa_id: int, huella: tuple, solo_sin_oid: bool):
+            """El concepto guardado de la glosa con esa huella, que la hoja no haya
+            tomado. Para un renglón CON Oid solo vale uno sin Oid: el que tiene
+            otro Oid es otro concepto del DGH."""
+            por_huella = _por_glosa.get(glosa_id)
+            if por_huella is None:
+                por_huella = {}
+                guardados = (
+                    self.db.query(ConceptoGlosaRecord)
+                    .filter(ConceptoGlosaRecord.glosa_id == glosa_id)
+                    .order_by(ConceptoGlosaRecord.id.asc())
+                    .all()
+                )
+                for c in guardados:
+                    clave = huella_del_concepto(
+                        c.codigo_glosa, c.cups_codigo, c.centro_costo, c.valor_objetado
+                    )
+                    por_huella.setdefault(clave, []).append(c)
+                _por_glosa[glosa_id] = por_huella
+            for c in por_huella.get(huella, ()):
+                if id(c) in _ids_tomados:
+                    continue
+                if solo_sin_oid and str(c.oid_dgh or "").strip():
+                    continue
+                return c
+            return None
 
         for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
@@ -2755,6 +2832,15 @@ class RecepcionService:
                         .filter(ConceptoGlosaRecord.oid_dgh == oid)
                         .first()
                     )
+                if concepto_existente is None:
+                    # 02-12-2026: sin el Oid, o con uno que el motor todavía no tiene
+                    # (llega el libro de siempre después de la exportación de una
+                    # factura), el concepto que ya está en la glosa con la misma huella.
+                    concepto_existente = _el_que_ya_esta(
+                        glosa_padre.id,
+                        huella_del_concepto(codigo_glosa, cups_codigo, centro_costo, valor_obj),
+                        solo_sin_oid=bool(oid),
+                    )
 
                 campos = dict(
                     glosa_id=glosa_padre.id,
@@ -2773,11 +2859,19 @@ class RecepcionService:
 
                 if concepto_existente:
                     for k, v in campos.items():
+                        # 02-12-2026: el renglón que no trae el Oid o el consecutivo
+                        # no le borra al concepto los que ya tiene.
+                        if k in ("oid_dgh", "consecutivo_dgh") and not v:
+                            continue
                         setattr(concepto_existente, k, v)
                     resumen.conceptos_actualizados += 1
+                    _tomar(concepto_existente)
                 else:
-                    self.db.add(ConceptoGlosaRecord(**campos))
+                    nuevo = ConceptoGlosaRecord(**campos)
+                    self.db.add(nuevo)
                     resumen.conceptos_creados += 1
+                    _tomar(nuevo)
+                resumen.conceptos_facturas.add(factura)
 
             except Exception as e:
                 resumen.errores.append(f"[Conceptos {nombre_hoja}] Fila {num_fila}: {e}")

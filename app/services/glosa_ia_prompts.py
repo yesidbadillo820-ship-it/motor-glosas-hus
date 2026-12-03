@@ -1269,11 +1269,11 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 8.quater (RONDA 18). DEFENSA DE TECNOLOGÍA CARA — JUSTIFICACIÓN CLÍNICA OBLIGATORIA: si el servicio cuestionado por la EPS es una tecnología de alto costo (da Vinci robot, MED-EL implante coclear, Cart-T cell therapy, TMS, Norwood, Epicel, Zolgensma, terapia génica), invocar SOLO la autonomía médica (Ley 23/1981, Ley 1751/2015 Art. 17) es defensa débil que la EPS desestima por insuficiente. La defensa correcta combina TRES capas:
    1. **Indicación clínica documentada en HC**: justificar la elección del dispositivo/procedimiento citando datos clínicos concretos del paciente (estadio del cáncer, preservación nervio erector, anatomía pélvica estrecha, ventana crítica de desarrollo del lenguaje 0-3 años, etc.). NO basta con "el médico lo decidió".
    2. **Literatura clínica nivel 1A**: citar evidencia internacional específica (FDA aprobación, NICE TA, Cochrane Review, AHA/ACC, GPC oficial). Ejemplo: da Vinci preserva continencia + función eréctil mejor que cirugía abierta (Cochrane 2020); MED-EL bilateral en < 24 meses es 1A para desarrollo lingüístico (FDA 2020).
-   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.5.7 Decreto 1082/2015 (excepción a 3 cotizaciones por proveedor único).
+   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.4.8 Decreto 1082/2015 (contratación directa cuando no existe pluralidad de oferentes: proveedor exclusivo en el territorio nacional).
    La falla común: responder con "la historia clínica institucional constituye único instrumento válido para la auditoría" — esa es evasiva administrativa, no defensa. La EPS tiene derecho a auditar la pertinencia, la defensa es JUSTIFICAR la pertinencia con datos clínicos + literatura.
 
 8.quinquies (RONDA 18). RESPONDER POR NOMBRE A CADA CLÁUSULA CONTRACTUAL QUE LA EPS INVOQUE: si la EPS cita textualmente "Cláusula N del contrato CTR-XXXX-XXX-HUS" en su glosa, la defensa DEBE mencionar esa cláusula por su número y dar respuesta sustantiva. El silencio sobre una cláusula citada equivale a CONCESIÓN tácita ante la mesa de conciliación. Patrones:
-   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.5.7 Decreto 1082/2015.
+   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.4.8 Decreto 1082/2015.
    • Si la cláusula define tarifa específica (SOAT × factor) → mostrar el cálculo aplicado y por qué.
    • Si la cláusula exige consentimiento informado específico (cirugía robótica, terapias génicas) → adjuntar el documento o explicar que el consentimiento general lo cubre (Res. 8430/1993 Art. 6).
    FÓRMULA: "RESPECTO DE LA CLÁUSULA [N] CITADA POR LA ENTIDAD PAGADORA, ESE HUS SEÑALA QUE [respuesta sustantiva con norma o evidencia]".
@@ -4392,11 +4392,22 @@ def _articulos_que_no_vienen_al_caso_en_au(codigo: str, texto_glosa: str) -> set
     return fuera
 
 
-def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
+#: Hasta dónde llega el pedazo que la ficha escoge para la IA (`pedazo_para_la_ia`).
+#: Es más largo que el recorte de 300 porque está escogido: lo que importa del art. 9
+#: de la Res. 2335 de 2023 es el final del numeral, donde dice que no se puede glosar.
+_LARGO_DEL_PEDAZO_DE_LA_FICHA = 700
+
+
+def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str, pedazo: str = "") -> str:
     """El texto literal que va al prompt: desde el pedazo que viene al caso, si lo hay.
 
     El art. 11 del Decreto 4747 se le da a una urgencia por su parágrafo 1, que
     empieza en la letra 358: con el recorte de 300 letras no llegaba nunca.
+
+    01-12-2026 (Fase 1 del plan de normativa, MG-36): la ficha del artículo
+    también puede decir qué pedazo literal le llega a la IA (`pedazo_para_la_ia`),
+    cuando lo que importa no está en las primeras letras. Es dato, no una regla
+    más: la prueba de la Fase 1 comprueba que cada pedazo es texto del artículo.
     """
     marca = _PEDAZO_QUE_VIENE_AL_CASO.get((str(clave).upper(), str(art_num).strip()))
     if marca and marca in (texto or ""):
@@ -4405,6 +4416,11 @@ def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
         # compara sin puntuación, así que la cita sigue siendo literal).
         pedazo = texto[texto.index(marca) :].replace("«", '"').replace("»", '"')
         return "[…] " + _recortado_en_palabra(pedazo, 300)
+    if pedazo:
+        recortado = _recortado_en_palabra(
+            pedazo.replace("«", '"').replace("»", '"'), _LARGO_DEL_PEDAZO_DE_LA_FICHA
+        )
+        return recortado if (texto or "").startswith(pedazo) else "[…] " + recortado
     return _recortado_en_palabra(texto or "", 300)
 
 
@@ -5744,11 +5760,22 @@ def build_user_prompt(
     bloque_normativa_str = ""
     try:
         from app.services.normativa_completa import (
+            articulos_para_la_familia,
             normas_relevantes_para_codigo,
+            rige_el_dia,
             _TODAS_LAS_NORMAS,
         )
 
         claves_relevantes = normas_relevantes_para_codigo(codigo)
+        # 01-12-2026 (Fase 1, MG-36): no se le da a la IA una norma que el primer
+        # día de la atención no regía (`rige_el_dia`; sin fecha, la de hoy). Así le
+        # llega el plan de beneficios de su año y no el trámite de autorización de
+        # una época que no era la suya.
+        claves_relevantes = [
+            c
+            for c in claves_relevantes
+            if rige_el_dia(_TODAS_LAS_NORMAS.get(c), primer_dia_del_servicio)
+        ]
         # A una ARL no se le sirven las normas del régimen de salud común.
         # 05-08-2026, segunda vuelta: se le habían quitado los ejemplos
         # malos (few-shots de EPS) y corregido el aviso de aseguradora, y
@@ -5809,9 +5836,24 @@ def build_user_prompt(
                 for c, a in _articulos_de_norma_fuera_de_tema(codigo, texto_glosa)
                 if c == str(clave).upper()
             }
+            # 01-12-2026 (Fase 1, MG-36): si la ficha dice para qué familias sirve
+            # cada artículo, llegan solo los de esta glosa (el art. 3 de la Res. 2284
+            # a una SO, el 4 a todas; los 8 y 9 de la Res. 2335 a una AU). El art. 5
+            # de la 2284 va primero cuando la glosa habla de radicación, como antes.
+            _viene_por_la_radicacion = (
+                {_ART_5_DE_LA_2284[1]}
+                if str(clave).upper() == _ART_5_DE_LA_2284[0] and not _fuera_de_esta
+                else set()
+            )
+            # La familia se mira sobre todos los artículos de la norma, y lo que está
+            # fuera de tema se quita después (01-12-2026, Ley 100): al revés, a la AU
+            # que no habla de autorización se le quitaban el 168 y el 177, quedaba el
+            # 178 solo, sin familia, y como ya ninguno tenía, llegaba sin filtro.
             _arts = [
                 (k, v)
-                for k, v in n.get("articulos", {}).items()
+                for k, v in articulos_para_la_familia(
+                    list(n.get("articulos", {}).items()), codigo, primero=_viene_por_la_radicacion
+                )
                 if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
             # 14-10-2026 (N09-A): se quitan DESPUÉS de escoger los dos, para que
@@ -5830,7 +5872,9 @@ def build_user_prompt(
                     continue
                 if str(art_num).strip() in _no_vienen:
                     continue
-                txt = _texto_del_articulo_para_el_prompt(clave, art_num, art.get("texto", ""))
+                txt = _texto_del_articulo_para_el_prompt(
+                    clave, art_num, art.get("texto", ""), art.get("pedazo_para_la_ia", "")
+                )
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (

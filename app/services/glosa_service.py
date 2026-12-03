@@ -3956,6 +3956,28 @@ def paciente_a_guardar(del_analisis, de_la_glosa):
     return del_analisis
 
 
+def paciente_de_la_ficha(del_analisis, glosa, usuario) -> Optional[str]:
+    """El paciente de la glosa guardada, para la cabecera de Analizar, cuando los
+    soportes no lo nombran.
+
+    02-12-2026: la cabecera decía «Paciente: no identificado en los soportes» aunque la
+    ficha de la glosa tenía el nombre. Ahora dice los dos datos. None si el análisis sí
+    trajo un nombre, si la glosa no tiene uno de verdad, o si quien analiza no puede ver
+    al paciente de esa glosa (la regla de la Bandeja, E00 y Ley 1581 de 2012). Una cédula
+    dentro del nombre sale tapada, como en la Bandeja.
+    """
+    if not es_paciente_de_relleno(del_analisis):
+        return None
+    nombre = " ".join(str(getattr(glosa, "paciente", "") or "").split())
+    if not nombre or es_paciente_de_relleno(nombre) or usuario is None:
+        return None
+    from app.services.bandeja_glosas import ocultar_documento, puede_ver_paciente
+
+    if not puede_ver_paciente(usuario, glosa):
+        return None
+    return ocultar_documento(nombre)
+
+
 # Las marcas que el propio motor deja en el texto cuando decide que el
 # dictamen NO está listo para radicar, y el motivo en una línea. La pantalla
 # las usa para no estampar el sello verde encima.
@@ -20088,6 +20110,7 @@ class GlosaService:
                                 # Anthropic al primer intento del QG.
                                 modelo_override_forzado=_modelo_override,
                                 contexto_pdf=contexto_pdf or "",
+                                origen="analizar",
                             )
                             registrar_estadistica_qg(_qg_resultado)
                     except Exception as _qg_err:
@@ -23232,6 +23255,32 @@ class GlosaService:
                     )
                 except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
                     logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
+
+            # ── F6 (02-12-2026): el quality gate no aprobó el escrito ──
+            # Con QUALITY_GATE_ENABLED, si ninguna versión pasó las revisiones del
+            # gate (ESCALAR_HUMANO), el «mejor intento» salía como un escrito más. El
+            # plan: «si el refinamiento falla, sale NO LISTO con el motivo». El
+            # recuadro lleva la marca de `marcas_de_bloqueo` y no toca el escrito.
+            _qg_final = locals().get("_qg_resultado")
+            if (
+                locals().get("_dictamen_via_qg")
+                and _qg_final is not None
+                and _qg_final.estado != "APROBADO"
+            ):
+                try:
+                    from app.services.quality_gate_adapter import recuadro_no_aprobado
+
+                    dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
+                    _correcciones.append(
+                        "OJO: el quality gate no aprobó el escrito (ninguna versión pasó sus "
+                        "revisiones). El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(
+                        f"[QG] escrito no aprobado ({_qg_final.estado}, "
+                        f"{_qg_final.score_final}/100): NO LISTO"
+                    )
+                except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
+                    logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
 
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y

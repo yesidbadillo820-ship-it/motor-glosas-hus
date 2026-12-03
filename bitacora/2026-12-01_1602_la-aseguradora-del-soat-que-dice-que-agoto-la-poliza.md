@@ -44,7 +44,7 @@ SOAT”».
   código SOAT del renglón. El 13170 (osteosíntesis de clavícula, manual SOAT) salía con
   «cámbielo».
 
-**Qué se hizo (lo propuso Claude; quedó como MG-36).**
+**Qué se hizo (lo propuso Claude; quedó como MG-37).**
 - **Caso P.** Cuando el pagador es la aseguradora del SOAT y la glosa dice que la póliza se
   agotó, el escrito lo arma el motor, sin la IA, como el caso del tope no agotado (M). Se
   reconoce con dos datos:
@@ -99,7 +99,7 @@ caso real como prueba sintética:
 
 #### LO QUE SIGUE
 
-- Que Yesid confirme MG-36. El texto y el recuadro los propuso Claude.
+- Que Yesid confirme MG-37. El texto y el recuadro los propuso Claude.
 - Revisar por qué la Bandeja y Analizar cuentan plazos distintos para POSITIVA.
 
 #### CHANGELOG
@@ -120,7 +120,7 @@ caso real como prueba sintética:
 - `app/services/glosa_ia_prompts.py`: el bloque del prompt para la aseguradora del SOAT.
 - `app/services/ubicacion_soportes.py`: `sin_ofrecer`; en `glosa_service`, la búsqueda de
   soportes de la ratificada no ofrece el certificado de agotamiento a la aseguradora.
-- `docs/DECISIONES_DEL_AUDITOR.md`: MG-36.
+- `docs/DECISIONES_DEL_AUDITOR.md`: MG-37.
 - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: el recuadro nuevo en la lista de «… LO DECIDE EL
   AUDITOR».
 - `tests/test_services/test_la_aseguradora_del_soat_dice_que_agoto_la_poliza.py`: nuevo.

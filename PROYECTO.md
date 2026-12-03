@@ -4,12 +4,154 @@
 > planes viejos (`MASTER_IMPROVEMENT_PLAN.md`, `PLAN_TRANSFORMACION_2026.md` y
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
-**Última actualización:** 30-11-2026, solo la sección «Qué falta y qué está
-bloqueado». Los módulos y las secciones de más abajo son del 13-08-2026 y no se han
-puesto al día.
+**Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
+qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
 documentación: es un tablero de trabajo.
+
+---
+
+## EL PLAN ÚNICO (desde el 01-12-2026)
+
+Manda el orden de trabajo del motor: un frente por rama, uno a la vez (PU-01 del
+registro). El plan completo, como lo escribió Yesid, está en
+`docs/PLAN_UNICO_MOTOR_DE_GLOSAS.md`. Una casilla se marca solo cuando el frente está
+hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
+
+**Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
+partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
+bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
+Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
+motor arranca.
+
+**La línea base está congelada** desde el 02-12, con corte a las 8:21 a. m. y la versión
+del #1368. Sus tres archivos están en `data/linea_base/` (#1374), y en el PC dan la misma
+huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU-30).
+
+**Los frentes:**
+- [x] F0 · línea base (`opencode/linea-base-glosas`).
+  - La primera versión se fusionó en el #1364.
+  - La segunda, con las cinco consultas de la Parte V y lo que Yesid decidió (PU-17 a
+    PU-29), se fusionó el 01-12 (#1368).
+  - Se congeló en el PC el 02-12, y sus tres archivos se fusionaron ese día (#1374) y se
+    desplegaron a las 9:53 a. m. En el PC, las huellas coinciden con el `.sha256`.
+- [x] F1 · reloj de los cinco hitos (`opencode/reloj-cinco-hitos`).
+  - Se fusionó el 02-12 (#1376), con las cinco dudas contestadas por Yesid (PU-30).
+  - Se vio en el PC con la bandera encendida: pantallazo de Yesid de las 10:42 a. m., con
+    la factura HUS0000569913. Sus fechas se volvieron a contar y cuadran.
+  - Esa ficha trae dos fechas para el plazo de responder: el 09/12, del libro de Cartera,
+    y el 11/12, del reloj. P-293 quedó contestada: la recepción es el 19/11 y manda el
+    DGH. El 9/12 del libro es el mismo plazo contado desde el 17/11, y queda como margen.
+- [ ] F3 · ficha del pagador (`opencode/ficha-del-pagador`).
+  - La tarjeta «Lo que exige la entidad» en la ficha de la glosa: formato, soportes,
+    canal, plazo y cláusula, cada dato con el archivo de donde salió. Guía:
+    `docs/FICHA_DEL_PAGADOR.md`.
+  - Se fusionó el 02-12 (#1384), y Yesid lo desplegó: «ya desplegué y abre» (PU-32).
+  - Falta el pantallazo de la tarjeta con una glosa real; con eso se marca.
+- [ ] F2 · evidencia por ítem (`opencode/evidencia-por-item`). Se fusionó el 02-12
+  (#1385) y Yesid lo desplegó. Falta ver la chapa del sello en la ficha de una glosa
+  analizada después del despliegue; con eso se marca.
+  - El sello de cada ítem: verificado con soporte, no verificado o refutado, sin IA, con
+    la huella del escrito; la chapa en la ficha de la Bandeja; la repetición de glosas
+    grabadas lo cuenta; y la herramienta de solo lectura de las glosas sin ítems.
+    Las seis respuestas de Yesid: PU-32. Guía: `docs/EVIDENCIA_POR_ITEM.md`.
+  - El antes y el después, con las 10 últimas glosas grabadas: verificado con soporte,
+    9 → 9; no verificado, 1 → 1 (el escrito N/A de la HUS0000576726); refutado, 0;
+    peores, 0; cero llamadas de más a la IA. Glosas sin ningún ítem: 1.036, todas
+    entradas por «Analizar» (PU-32).
+  - Después del #1392 (02-12, en el PC), la repetición de las 10 últimas glosas grabadas
+    (las de FAMISANAR) dio 10 iguales, 0 cambiadas y 0 peores. Los «cambió» falsos por los
+    avisos de pantalla ya no salen. Sello: verificado con soporte, 10 → 10.
+- [ ] F5 · límites por función (paquete del 02-12, `opencode/paquete-del-02-12`, PU-33).
+  - La tabla de las seis acciones (se hace sola, pregunta antes, nunca), con lo que el
+    motor hace hoy, y la prueba que falla con una acción o una tarea automática nueva sin
+    límite. Guía: `docs/LIMITES_POR_FUNCION.md`.
+  - Falta verlo en el PC después del despliegue: que el lote de la próxima recepción
+    escriba como siempre. Con eso se marca.
+- [x] F4 · causa raíz de las glosas (paquete del 02-12, #1392).
+  - Mes a mes, las tres causas que más plata cuestan, con su área y la fila «Las demás».
+    La plata se reparte por los ítems. Contra la línea base, cuenta lo cargado hasta el
+    corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`. Las áreas las confirmó Yesid: «sí a las
+    áreas» (PU-34).
+  - Corrido en el PC el 02-12 con la línea base: «Cuadra con la línea base congelada:
+    7600 glosas, $19.681.236.106». Las glosas van de julio a diciembre de 2026.
+  - Lo que mostró: TA2901 («Recargos no pactados», Facturación y Contratación) es la
+    primera causa de agosto a noviembre: $10.136.463.663 de los $19.681.236.106 (51 %).
+    Por la causal DE y por la hoja DEVOLUCIONES, $0.
+- [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+  - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
+    que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
+    guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
+    sin reiniciar, y la semana se mide con `tools\MEDIR_QUALITY_GATE.cmd`. Guía:
+    `docs/QUALITY_GATE_F6.md`.
+  - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
+    el #1392 con `autodeploy_motor_local.cmd YA`.
+  - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
+    P-295.
+- [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
+  - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
+    `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
+    que buscan por el nombre del paciente (P-297), el respaldo probado, la migración con
+    `--piloto` y `--deshacer`, y quién hace qué. `tools\PROBAR_RESPALDO.cmd` prueba una
+    copia de la base sin escribir nada.
+  - Para cerrarlo falta correr `PROBAR_RESPALDO` en el PC con una copia de verdad.
+    `CAMPOS_CIFRADOS` y la base no se tocan.
+- [ ] F8 · mapa de uso de las rutas
+  - Hecho el 02-12 (paquete F7 a F10). El motor cuenta cada ruta por día en `uso_rutas`,
+    sin números de glosa ni quién. `tools\MAPA_DE_USO.cmd` saca el mapa de 30 días, con
+    la columna «decision» vacía. Guía: `docs/MAPA_DE_USO.md`.
+  - Falta que cuente 30 días en el PC desde el despliegue, y marcar «se queda» o «se apaga».
+- [ ] F9 · gate rápido
+  - Medido el 02-12, sin cambiar nada: 963 s (16 minutos) con 4 núcleos y 36.273 pruebas.
+  - Con 8 trabajadores no baja: el procesador va al 98 %, y cada trabajador usa cerca de
+    1,6 GB, así que con 8 se acabó la memoria.
+  - La cifra vieja quedó corregida en `CLAUDE.md`, `scripts/verificar.sh` y
+    `tools/VERIFICAR.cmd`. Las dos corridas en el mismo commit están en la bitácora del
+    paquete.
+- [ ] F10 · aging por pagador
+  - Hecho el 02-12 (paquete F7 a F10). `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada
+    pagador por tramo (0-30, 31-60, 61-90, más de 90) y por etapa. Los días hasta el pago
+    dicen «sin fecha» (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
+  - Falta correrlo en el PC y que Yesid decida P-296: qué es pendiente de pago, y de dónde
+    sale la fecha de pago.
+- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+  Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
+  con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
+  temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
+  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
+  títulos y qué se puede animar.
+- [ ] F12 · temas animados 2: seis temas
+- [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+- [ ] F14 · medición de cierre
+
+---
+
+## EL PLAN DE NORMATIVA (MG-36, desde el 01-12-2026)
+
+Lo pidió Yesid el 01-12, en otro chat: «QUIERO QUE HAGAS UN PLAN COMPLETO Y QUE EL MOTOR
+DE GLOSAS TENGA MUY BIEN CLARO ESTA NORMATIVA». El plan está en
+`docs/PLAN_NORMATIVA_DEL_MOTOR.md`. No está en la fila del plan único: si va aparte o
+entra en esa fila, y en qué puesto, lo decide Yesid.
+
+- [ ] Fase 0 · verificar y corregir el catálogo de normas. Hecha y fusionada el 01-12
+  (#1365), con la batería VERDE. Falta verla en pantalla en el PC: en la biblioteca de
+  normas, la Circular 030 de 2013 sale en ámbar, «Suspendida».
+- [ ] Fase 1 · fichas del nivel A, con sus artículos literales. Hecha y fusionada el 01-12
+  (#1367), con la batería VERDE. Para verla en el PC: una glosa AU de 2026 trae los arts.
+  8 y 9 de la Res. 2335 de 2023, con el «no podrá formular glosa».
+  - Sus dos pendientes, hechos el 01-12, quedaron fusionados el 02-12 (#1369): el revisor
+    lee el número con puntos del Decreto 780, y de la Ley 100 a la IA solo le llega el art.
+    168. En el PC: una glosa AU sin urgencia ya no trae el art. 177.
+- [ ] Fase 2 · mapa de defensa por familia de glosa. Las seis familias (TA, SO, AU, CO, CL y
+  FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
+  documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
+  encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
+- [ ] Fase 3 · lo clínico
+- [ ] Fase 4 · fichas cortas de los niveles B y C
+- [ ] Fase 5 · la revisión mensual de vigencias
 
 ---
 
@@ -87,6 +229,9 @@ Lo de esta semana, con su fuente:
 - El control del escrito: grabar en el juego dorado la HUS0000570465 (un párrafo de otra
   causal y un registro anestésico que no está en los soportes) y arreglar el freno.
 - Los vencimientos que no cuadran (Bandeja «vence 30/11», Asistente «9 días»).
+  → Arreglado el 02-12 (paquete F7 a F10). La ficha de la Bandeja dice «vence» con la
+  misma cuenta de los días, como Vencimientos (PN-23); el VENCE del libro sale aparte,
+  «Cartera: …». Falta verlo en el PC.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).

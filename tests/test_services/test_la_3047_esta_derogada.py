@@ -67,7 +67,8 @@ class TestElCorpusSabeQueEstaDerogada:
     def test_el_articulo_que_la_deroga_esta_cargado_con_su_texto(self):
         """Sin el artículo cargado, el motor afirma la derogatoria sin poder probarla."""
         art = RESOLUCIONES["RESOLUCION 2335 DE 2023"]["articulos"]["20"]
-        assert "deroga la Resolucion numero 3047 de 2008" in art["texto"]
+        # 01-12-2026 (Fase 1, MG-36): el texto del normograma, con sus tildes.
+        assert "deroga la Resolución número 3047 de 2008" in art["texto"]
         assert "1 de abril de 2026" in art["texto"]
 
 
