@@ -33,7 +33,16 @@ def _funcion(nombre: str) -> str:
 def test_la_casilla_recibe_el_zip_y_usa_las_rutas_del_paquete():
     assert 'accept=".xlsx,.xlsm,.zip"' in JS
     assert "/\\.(xlsx|xlsm|zip)$/i.test(archivo.name)" in JS
-    for ruta in ("'/paquete/zip'", "'/paquete/archivo?ruta='", "'/paquete'", "'/paquete/vco'"):
+    for ruta in (
+        "'/paquete/zip'",
+        "'/paquete/archivo?ruta='",
+        "'/paquete'",
+        "'/paquete/vco'",
+        "'/paquete/objeciones'",
+        "'/paquete/base-dgh/buscar'",
+        "'/paquete/objeciones/zip'",
+        "'/paquete/objeciones/archivo?ruta='",
+    ):
         assert ruta.strip("'") in JS, ruta
     # El resultado de un paquete tiene su propia vista, y la del libro sigue igual.
     assert "if (esPaquete(d)) return pintarPaquete(cont, d);" in JS
@@ -66,12 +75,21 @@ def _node(guion: str):
             "filasHtml",
             "loteActivo",
             "vcoHtml",
+            "pasoObjeciones",
+            "buscandoBase",
+            "objecionesEnCurso",
+            "nombreDeRuta",
+            "bajarObj",
+            "erroresDghHtml",
+            "objecionesHtml",
             "pasosPaqueteHtml",
             "paqueteHtml",
         )
     )
     i = JS.index("  var NOMBRE_LOTE = {")
     piezas = JS[i : JS.index("\n  function loteActivo(", i)] + piezas
+    j = JS.index("  var NOMBRE_TRABAJO = {")
+    piezas = JS[j : JS.index("\n  function pasoObjeciones(", j)] + piezas
     r = subprocess.run(
         ["node", "-e", _ENTORNO + piezas + guion],
         capture_output=True,
@@ -225,7 +243,25 @@ const salida = { errores: [] };
   // 4. «Bajar todo» baja el ZIP de la entrega.
   const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#eu-paq-zip')]);
   salida.descarga = descarga.suggestedFilename();
-  if (process.argv[6]) await page.screenshot({ path: process.argv[6], fullPage: true });
+  // 5. OBJECIONES para DGH: sin base no salen (CO-16); se sube la base y salen en VERDE.
+  salida.sin_base = (await page.textContent('#eu-paq-obj-t')) + ' ' + (await page.$eval('#eu-paq-obj-t', (h) => h.parentElement.textContent)).replace(/\s+/g, ' ');
+  await page.click('#eu-obj-subir');
+  await page.waitForSelector('#eu-obj-base');
+  await page.setInputFiles('#eu-obj-base input[name="base"]', process.argv[6]);
+  await page.click('#eu-obj-base button[type="submit"]');
+  await page.waitForSelector('[data-obj-archivo*="OBJECIONES COOSALUD"]', { timeout: 120000 });
+  salida.objeciones = (await page.$eval('#eu-paq-obj-t', (h) => h.parentElement.textContent)).replace(/\s+/g, ' ');
+  salida.pasos = (await page.textContent('.eu-pasos')).replace(/\s+/g, ' ');
+  const [obj] = await Promise.all([
+    page.waitForEvent('download', { timeout: 30000 }),
+    page.click('[data-obj-archivo*="OBJECIONES COOSALUD"]'),
+  ]);
+  salida.descarga_objeciones = obj.suggestedFilename();
+  if (process.argv[7]) {
+    // La foto (FOTO_PAQUETE) es de la sección de OBJECIONES: la página tiene su propio scroll.
+    const sec = await page.evaluateHandle(() => document.querySelector('#eu-paq-obj-t').parentElement);
+    await sec.screenshot({ path: process.argv[7] });
+  }
   await nav.close();
   console.log(JSON.stringify(salida));
 })().catch((e) => { console.log(JSON.stringify({ fallo: String(e && e.stack || e) })); });
@@ -241,12 +277,17 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     zip_vco = carpeta / "COOSALUD_25-11-2026.zip"
     zip_vco.write_bytes(_zip_vco())
     hoja = _libro_de_cartera(carpeta / "GLOSAS_Y_DEVOLUCIONES_25_NOV.xlsx")
+    from tests.test_api.test_subir_excel_paquete_coosalud_api import _base_dgh
+
+    base_dgh = carpeta / "DGReport.xlsx"
+    base_dgh.write_bytes(_base_dgh())
     s = _guion_en_el_navegador(
         motor_de_prueba,
         _GUION,
         "paquete_coosalud.js",
         str(zip_vco),
         str(hoja),
+        str(base_dgh),
         os.environ.get("FOTO_PAQUETE", ""),
     )
     assert s["errores"] == [], s["errores"]
@@ -265,6 +306,14 @@ def test_en_el_navegador_de_punta_a_punta(motor_de_prueba):  # noqa: F811
     assert "Paquete COOSALUD" in s["en_la_lista"]
     assert s["descarga"].startswith("COOSALUD ") and s["descarga"].endswith(".zip")
     assert "Piloto: HUS560001" in s["vco"] and "En la cola" in s["vco"]
+    # OBJECIONES: sin base no salen (CO-16); con la base, VERDE y se bajan (CO-18, CO-24).
+    assert "sin base no se arma (CO-16)" in s["sin_base"]
+    assert "DGReport.xlsx" in s["objeciones"] and "VERDE" in s["objeciones"]
+    assert "1 factura(s) no están en la base de DGH" in s["objeciones"]
+    assert "✓ OBJECIONES para DGH" in s["pasos"]
+    # G-01: el nombre y el OBJECIONES llevan la fecha del cargue (la de la ventana).
+    a, m, d = s["fecha_en_la_ventana"].split("-")
+    assert s["descarga_objeciones"] == f"OBJECIONES COOSALUD {d}-{m}-{a} LOTE 01.xlsx"
 
 
 def _vco(**cambios):
@@ -315,3 +364,117 @@ def test_contestar_en_vco_va_por_partes_piloto_revision_y_resto():
     # Sin planilla en VERDE no se ofrece.
     html = _vco(verificacion={"verde": False})
     assert "Se manda cuando la planilla de VCO esté en VERDE." in html and "<button" not in html
+
+
+def _obj(**objeciones):
+    return _node(
+        f"var D = {json.dumps(_paquete(objeciones=objeciones))};"
+        "process.stdout.write(JSON.stringify({html: objecionesHtml(D.resultado), "
+        "pasos: pasosPaqueteHtml(D), sigue: objecionesEnCurso(D.resultado)}));"
+    )
+
+
+_LOTE = {
+    "nombre": "LOTE 01",
+    "objeciones": "LOTE 01/OBJECIONES COOSALUD 26-11-2026 LOTE 01.xlsx",
+    "revisar": "LOTE 01/REVISAR COOSALUD 26-11-2026 LOTE 01 (no se sube).xlsx",
+    "facturas": 3,
+    "facturas_lote": 4,
+    "filas": 6,
+    "valor": 4900,
+    "completados": 2,
+    "reubicados": 0,
+    "ajustados": 1,
+    "verde": True,
+    "lineas": ["VERIFICADO …: VERDE"],
+}
+
+
+def test_objeciones_para_dgh_segun_como_va():
+    # Sin base: lo dice (CO-16) y ofrece buscarla en el PC o subirla; no ofrece armar.
+    r = _obj()
+    assert "sin base no se arma (CO-16)" in r["html"]
+    assert 'id="eu-obj-buscar"' in r["html"] and 'id="eu-obj-subir"' in r["html"]
+    assert 'id="eu-obj-armar"' not in r["html"]
+    assert "Falta la base de DGH" in r["pasos"] and r["sigue"] is False
+    # El robot del PC la está buscando: el botón se apaga y la página pregunta sola.
+    r = _obj(
+        trabajo_base={"id": 9, "estado": "RECLAMADO", "progreso": "[2 min] Bases DGH halladas: 3"}
+    )
+    assert "trabajo #9: <b>El robot la está buscando</b>" in r["html"]
+    assert 'id="eu-obj-buscar" disabled' in r["html"] and r["sigue"] is True
+    # Armando: sin botones, dice en qué va.
+    r = _obj(estado="ARMANDO", paso="Leyendo la base de DGH (DGReport.xlsx)…")
+    assert "Armando los OBJECIONES…" in r["html"] and "<button" not in r["html"]
+    assert r["sigue"] is True
+    # No salieron: el motivo arriba.
+    r = _obj(
+        estado="ERROR",
+        error="La base de DGH no sirve",
+        base_actual={"nombre": "X.xlsx", "bytes": 10},
+    )
+    assert "No salieron los OBJECIONES." in r["html"] and "La base de DGH no sirve" in r["html"]
+    assert 'id="eu-obj-armar"' in r["html"]
+
+
+def test_objeciones_listos_con_verde_rojo_y_lo_que_falta():
+    base = {"nombre": "DGReport.xlsx", "bytes": 4096}
+    faltan = {
+        "facturas": 1,
+        "valor": 900,
+        "desde": "HUS0000560004",
+        "hasta": "HUS0000560004",
+        "txt": "FALTAN EN LA BASE DE DGH (1).txt",
+    }
+    rojo = dict(
+        _LOTE,
+        nombre="LOTE 02",
+        verde=False,
+        lineas=["VERIFICADO …: ROJO, 1 error(es)", "  - regla 3: …"],
+    )
+    r = _obj(
+        estado="LISTO",
+        verde=False,
+        base_actual=base,
+        lotes=[_LOTE, rojo],
+        faltan=faltan,
+        no_seleccionables=["HUS0000560001"],
+        sacar_no_seleccionables=False,
+        errores_dgh=[
+            {
+                "archivo": "01 LOTE 02 ERRORES.xlsx",
+                "lote": "LOTE 02",
+                "no_asociados": 1,
+                "no_seleccionables": 1,
+            }
+        ],
+        leeme="LEEME OBJECIONES.txt",
+    )
+    html = r["html"]
+    # El VERDE se baja; el ROJO no ofrece su OBJECIONES, solo el REVISAR, y dice por qué.
+    assert html.count('data-obj-archivo="LOTE 01/OBJECIONES COOSALUD 26-11-2026 LOTE 01.xlsx"') == 1
+    assert 'data-obj-archivo="LOTE 01/OBJECIONES' in html and ">ROJO<" in html
+    assert "El LOTE 02 dio ROJO: no se sube a DGH (CO-24)." in html and "regla 3" in html
+    assert "2 completados · 1 con valor ajustado" in html
+    # CO-21: cuántas no están en la base, cuánto suman y qué rango bajar, con su lista.
+    assert "1 factura(s) no están en la base de DGH</b> ($ 900)" in html
+    assert 'data-obj-archivo="FALTAN EN LA BASE DE DGH (1).txt"' in html
+    # DGH-01: las «no seleccionables» las saca el auditor, con la casilla.
+    assert "lo ordena usted (DGH-01, DGH-14)" in html and 'name="sacar"' in html
+    assert "<option>LOTE 01</option><option>LOTE 02</option>" in html
+    assert (
+        "01 LOTE 02 ERRORES.xlsx (LOTE 02): 1 servicio(s) que la cuenta no tiene · 1 no seleccionable(s)"
+        in html
+    )
+    assert 'id="eu-obj-zip"' in html and 'id="eu-obj-armar"' in html
+    assert "ROJO" in r["pasos"]
+    # Con la orden dada, ya no hay casilla: se dice quién la dio.
+    r = _obj(
+        estado="LISTO",
+        verde=True,
+        base_actual=base,
+        lotes=[_LOTE],
+        orden_sacar_no_seleccionables={"por": "coord@hus.test", "en": "2026-12-03"},
+    )
+    assert 'name="sacar"' not in r["html"] and "la dio coord@hus.test" in r["html"]
+    assert "✓ OBJECIONES para DGH" in r["pasos"] and "VERDE" in r["pasos"]

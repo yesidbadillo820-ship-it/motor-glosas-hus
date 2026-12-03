@@ -122,8 +122,9 @@ class TestElFormularioCuadraConElBot:
     def test_los_bots_de_cola_tienen_formulario(self):
         # 31 el 07-10-2026; 32 desde el 08-10 (estado de reclamaciones del SIA);
         # 33 desde el 13-11 (la carpeta del GI o del GR, pasos 7 y 9 del recorrido);
-        # 34 desde el 27-11 (el robot que radica en Horus, FOMAG, G-59).
-        assert len(BOTS_DE_COLA) == 34
+        # 34 desde el 27-11 (el robot que radica en Horus, FOMAG, G-59);
+        # 35 desde el 03-12 (la base de DGH de un paquete de COOSALUD, CO-32).
+        assert len(BOTS_DE_COLA) == 35
         sin = [b.id for b in BOTS_DE_COLA if not b.campos]
         assert not sin, f"bots de cola sin formulario: {sin}"
 

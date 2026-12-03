@@ -24,7 +24,7 @@ from app.database import Base, get_db
 from app.models.db import ProcesoEntradaRecord, UsuarioRecord
 from app.services import paquete_coosalud, procesos_entrada
 from app.services.entrada_unica import TIPO_LIBRO_CARTERA
-from tests.test_services.test_paquete_coosalud import _libro_de_cartera, _zip_vco
+from tests.test_services.test_paquete_coosalud import FACTURAS, _libro_de_cartera, _zip_vco
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -45,6 +45,7 @@ def base(monkeypatch, tmp_path):
             pid, fecha_cargue=fecha_cargue, hojas=hojas, hoy=date(2026, 12, 9)
         ),
     )
+    monkeypatch.setattr(paquete_coosalud, "lanzar_objeciones", paquete_coosalud.correr_objeciones)
     s = fabrica()
     try:
         yield s
@@ -228,3 +229,267 @@ def test_volver_a_armar_no_olvida_lo_que_salio_a_vco(cliente, tmp_path):
     d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
     assert d["estado"] == "TERMINADO"
     assert [x["id"] for x in d["resultado"]["lotes_vco_vivos"]] == [lote]
+
+
+# ── Parte 3: los OBJECIONES para DGH desde el paquete (CO-16 a CO-24) ───────
+
+TOKEN = "llave-del-agente-de-prueba"
+
+
+def _base_dgh(facturas=FACTURAS[:3]) -> bytes:
+    """La base de DGH de las facturas del paquete: cada servicio con su código y su
+    valor. La HUS560004 no viene (CO-21)."""
+    import openpyxl
+
+    from app.services.perfiles_lote import _importar
+
+    coo = _importar("consolidar_coosalud")
+    cols = list(coo.COLS_SERVICIOS)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(cols)
+    for fac, _rad, glosas in facturas:
+        for g in glosas:
+            fila = [None] * len(cols)
+            fila[cols.index("FACTURA")] = coo.factura_dgh(fac)
+            fila[cols.index("SLNSERPRO_SERVICIO")] = f"S{g[0]}"
+            fila[cols.index("SLNSERPRO_CUPS")] = f"S{g[0]}"
+            fila[cols.index("DESCRIPCION INSTITUCIONAL")] = "SERVICIO"
+            fila[cols.index("Vr_SERVICIO")] = g[3] * 2
+            fila[cols.index("SALDO_FACT")] = 100000
+            ws.append(fila)
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _errores_dgh(mensajes: list[tuple[int, str]]) -> bytes:
+    """El Excel que devuelve DGH al cargar el OBJECIONES: el consecutivo y el mensaje."""
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "VALIDACIONIMPORTACION"
+    ws.append(["Documento", "MensajeValidacion"])
+    for consec, mensaje in mensajes:
+        ws.append([str(consec), mensaje])
+    b = io.BytesIO()
+    wb.save(b)
+    return b.getvalue()
+
+
+def _objeciones(cliente, pid, **archivos):
+    files = {k: v for k, v in archivos.items() if k in ("base", "errores", "ya_objetadas")}
+    data = {k: v for k, v in archivos.items() if k not in files}
+    return cliente.post(f"/entrada-unica/procesos/{pid}/paquete/objeciones", files=files, data=data)
+
+
+def _filas_del_objeciones(cliente, pid, ruta):
+    import openpyxl
+
+    r = cliente.get(
+        f"/entrada-unica/procesos/{pid}/paquete/objeciones/archivo", params={"ruta": ruta}
+    )
+    assert r.status_code == 200, r.text
+    ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
+    enc = [c.value for c in ws[1]]
+    return [dict(zip(enc, f)) for f in ws.iter_rows(min_row=2, values_only=True)]
+
+
+def test_sin_base_no_salen_y_el_robot_del_pc_la_busca(cliente, base, tmp_path):
+    from app.models.db import TrabajoBotRecord
+
+    pid = _subir(cliente, tmp_path).json()["id"]
+    # CO-16: sin la base de DGH no se arma el OBJECIONES.
+    r = _objeciones(cliente, pid)
+    assert r.status_code == 409 and "Falta la base de DGH" in r.json()["detail"]
+    # «Buscar la base en el PC»: un trabajo de la cola de Robots, con el proceso.
+    r = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/base-dgh/buscar")
+    assert r.status_code == 201, r.text
+    t = base.get(TrabajoBotRecord, r.json()["trabajo"])
+    assert t.bot_id == "coosalud-base-dgh" and '"proceso": "%d"' % pid in t.parametros
+    # Mientras el robot lo tiene, no se pide otra vez.
+    otra = cliente.post(f"/entrada-unica/procesos/{pid}/paquete/base-dgh/buscar")
+    assert otra.status_code == 409 and "ya tiene ese trabajo" in otra.json()["detail"]
+    o = cliente.get(f"/entrada-unica/procesos/{pid}").json()["resultado"]["objeciones"]
+    assert o["trabajo_base"]["estado"] == "PENDIENTE" and o["base_actual"] is None
+
+
+def test_el_robot_baja_la_lista_sube_la_base_y_salen_en_verde(cliente, tmp_path, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "agente_lotes_token", TOKEN, raising=False)
+    pid = _subir(cliente, tmp_path).json()["id"]
+    llave = {"X-Agente-Token": TOKEN}
+    # Sin la llave del agente, nada.
+    assert cliente.get(f"/entrada-unica/agente/procesos/{pid}/facturas").status_code == 401
+    lista = cliente.get(f"/entrada-unica/agente/procesos/{pid}/facturas", headers=llave)
+    assert lista.status_code == 200
+    assert lista.text.split() == [
+        "HUS0000560001",
+        "HUS0000560002",
+        "HUS0000560003",
+        "HUS0000560004",
+    ]
+    r = cliente.post(
+        f"/entrada-unica/agente/procesos/{pid}/base-dgh",
+        headers=llave,
+        files={"archivo": ("BASE DGH DEL PROCESO.xlsx", _base_dgh(), XLSX)},
+    )
+    assert r.status_code == 202 and r.json()["armando"] is True
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    o = d["resultado"]["objeciones"]
+    assert o["estado"] == "LISTO", o.get("error")
+    assert o["verde"] is True
+    [lote] = o["lotes"]
+    # CO-18: los nombres de siempre; G-01: la fecha del cargue.
+    assert lote["objeciones"] == "LOTE 01/OBJECIONES COOSALUD 26-11-2026 LOTE 01.xlsx"
+    assert lote["facturas"] == 3 and lote["filas"] == 6 and lote["verde"] is True
+    # CO-21: la que no está en la base va aparte, con cuánto suma.
+    assert o["faltan"]["facturas"] == 1 and o["faltan"]["lista"] == ["HUS0000560004"]
+    assert o["faltan"]["valor"] == 900
+    filas = _filas_del_objeciones(cliente, pid, lote["objeciones"])
+    assert {f["CRNCXC"] for f in filas} == {"HUS0000560001", "HUS0000560002", "HUS0000560003"}
+    assert all(f["CDFECDOC"] == datetime(2026, 11, 26) for f in filas)
+    assert all(f["CTNCENCOS"] is None for f in filas)  # regla 1
+    assert {f["SLNSERPRO"] for f in filas} == {"S1", "S2", "S3", "S4", "S5", "S6"}
+    detalles = " ".join(e["detalle"] for e in d["historial"])
+    assert "la buscó el robot del PC" in detalles
+    assert "Verificador de OBJECIONES: LOTE 01 VERDE" in detalles
+
+
+def test_se_bajan_y_el_zip_lleva_lo_que_se_sube(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    r = _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX))
+    assert r.status_code == 202, r.text
+    z = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/objeciones/zip")
+    assert z.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(z.content)) as zf:
+        nombres = set(zf.namelist())
+        leeme = zf.read("LEEME OBJECIONES.txt").decode("utf-8")
+    assert "LOTE 01/OBJECIONES COOSALUD 26-11-2026 LOTE 01.xlsx" in nombres
+    assert "LOTE 01/REVISAR COOSALUD 26-11-2026 LOTE 01 (no se sube).xlsx" in nombres
+    assert "FALTAN EN LA BASE DE DGH (1).txt" in nombres
+    assert "VERDE en el verificador" in leeme and "HUS0000560004" in leeme
+    afuera = cliente.get(
+        f"/entrada-unica/procesos/{pid}/paquete/objeciones/archivo",
+        params={"ruta": "../PAQUETE VCO.zip"},
+    )
+    assert afuera.status_code == 404
+
+
+def test_no_seleccionables_dan_rojo_hasta_la_orden_del_auditor(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX))
+    errores = _errores_dgh(
+        [
+            (
+                1,
+                "Consecutivo (1), fila (2), cuenta por cobrar (HUS0000560001), servicio (S1): el "
+                "servicio existe en la cuenta por cobrar, pero no se encontraron servicios "
+                "seleccionables para la factura.",
+            )
+        ]
+    )
+    r = _objeciones(cliente, pid, errores=("ERRORES_1.xlsx", errores, XLSX), lote="LOTE 01")
+    assert r.status_code == 202, r.text
+    o = r.json()["resultado"]["objeciones"]
+    # DGH-01: sin la orden del auditor sigue en el archivo, y el verificador da ROJO.
+    assert o["verde"] is False and o["no_seleccionables"] == ["HUS0000560001"]
+    ruta = o["lotes"][0]["objeciones"]
+    rojo = cliente.get(
+        f"/entrada-unica/procesos/{pid}/paquete/objeciones/archivo", params={"ruta": ruta}
+    )
+    assert rojo.status_code == 409 and "ROJO" in rojo.json()["detail"]
+    z = cliente.get(f"/entrada-unica/procesos/{pid}/paquete/objeciones/zip")
+    with zipfile.ZipFile(io.BytesIO(z.content)) as zf:
+        assert ruta not in zf.namelist()
+    assert o["errores_dgh"][0]["lote"] == "LOTE 01"
+    assert o["errores_dgh"][0]["no_seleccionables"] == 1
+    # Con la orden (DGH-01, DGH-14): sale del archivo, va a A_MANO_EN_DGH y queda VERDE.
+    r = _objeciones(cliente, pid, sacar_no_seleccionables="true")
+    o = r.json()["resultado"]["objeciones"]
+    assert o["verde"] is True and o["orden_sacar_no_seleccionables"]["por"] == COORD.email
+    filas = _filas_del_objeciones(cliente, pid, o["lotes"][0]["objeciones"])
+    assert "HUS0000560001" not in {f["CRNCXC"] for f in filas}
+
+
+def test_lo_que_dgh_dice_que_la_cuenta_no_tiene_se_completa_y_sale_completo(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX))
+    errores = _errores_dgh(
+        [
+            (
+                2,
+                "Consecutivo (2), fila (3), cuenta por cobrar (HUS0000560002), servicio (S3): la "
+                "cuenta por cobrar no tiene asociado el servicio.",
+            )
+        ]
+    )
+    r = _objeciones(cliente, pid, errores=("ERRORES_2.xlsx", errores, XLSX), lote="LOTE 01")
+    o = r.json()["resultado"]["objeciones"]
+    assert o["estado"] == "LISTO" and o["verde"] is True
+    filas = _filas_del_objeciones(cliente, pid, o["lotes"][0]["objeciones"])
+    # DGH-01: el archivo COMPLETO, con el CDCONSEC corrido; S3 ya no va en la HUS560002.
+    assert {f["CRNCXC"] for f in filas} == {"HUS0000560001", "HUS0000560002", "HUS0000560003"}
+    assert ("HUS0000560002", "S3") not in {(f["CRNCXC"], f["SLNSERPRO"]) for f in filas}
+    # CO-24: el código que DGH no acepta queda anotado en NO_ACEPTADOS_DGH del REVISAR.
+    assert o["lotes"][0]["no_aceptados"] == 1
+    assert o["errores_dgh"][0]["no_asociados"] == 1
+
+
+def test_la_factura_ya_objetada_sale_del_reintento(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    o = _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX)).json()
+    ruta = o["resultado"]["objeciones"]["lotes"][0]["objeciones"]
+    filas = _filas_del_objeciones(cliente, pid, ruta)
+    consec = next(f["CDCONSEC"] for f in filas if f["CRNCXC"] == "HUS0000560003")
+    errores = _errores_dgh(
+        [(consec, "La FACTURA se encuentra (Objetada) y por lo tanto no puede ser OBJETADA")]
+    )
+    r = _objeciones(cliente, pid, errores=("ERRORES_3.xlsx", errores, XLSX), lote="LOTE 01")
+    o = r.json()["resultado"]["objeciones"]
+    # DGH-01: la que DGH dice que ya está objetada no se repite (DGH rechazaría todo).
+    assert o["ya_objetadas"] == 1 and o["verde"] is True
+    filas = _filas_del_objeciones(cliente, pid, o["lotes"][0]["objeciones"])
+    assert {f["CRNCXC"] for f in filas} == {"HUS0000560001", "HUS0000560002"}
+    assert sorted({f["CDCONSEC"] for f in filas}) == ["1", "2"]
+
+
+def test_las_ya_objetadas_de_un_txt_no_van(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    r = _objeciones(
+        cliente,
+        pid,
+        base=("DGReport.xlsx", _base_dgh(), XLSX),
+        ya_objetadas=("FACTURAS YA OBJETADAS.txt", b"HUS0000560002\r\n", "text/plain"),
+    )
+    o = r.json()["resultado"]["objeciones"]
+    assert o["ya_objetadas"] == 1 and o["ya_objetadas_total"] == 1
+    filas = _filas_del_objeciones(cliente, pid, o["lotes"][0]["objeciones"])
+    assert "HUS0000560002" not in {f["CRNCXC"] for f in filas}
+
+
+def test_una_base_que_no_trae_ninguna_factura_lo_dice(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    otra = [("HUS100001", "", [(1, "TA2901", "TARIFAS", 1000, "")])]
+    r = _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(otra), XLSX))
+    o = r.json()["resultado"]["objeciones"]
+    assert o["estado"] == "ERROR" and "NINGUNA" in o["error"]
+    assert "HUS0000560001" in o["error"] and "HUS0000560004" in o["error"]
+    assert not o.get("lotes")
+
+
+def test_otra_fecha_del_cargue_borra_los_objeciones_y_la_misma_no(cliente, tmp_path):
+    pid = _subir(cliente, tmp_path).json()["id"]
+    _objeciones(cliente, pid, base=("DGReport.xlsx", _base_dgh(), XLSX))
+    # Con la misma fecha, lo armado sigue.
+    cliente.post(f"/entrada-unica/procesos/{pid}/paquete", data={"fecha_cargue": "26/11/2026"})
+    o = cliente.get(f"/entrada-unica/procesos/{pid}").json()["resultado"]["objeciones"]
+    assert o["estado"] == "LISTO" and o["lotes"]
+    # G-01: con otra fecha, el OBJECIONES de antes ya no sirve; la base sí queda.
+    cliente.post(f"/entrada-unica/procesos/{pid}/paquete", data={"fecha_cargue": "27/11/2026"})
+    d = cliente.get(f"/entrada-unica/procesos/{pid}").json()
+    o = d["resultado"]["objeciones"]
+    assert not o.get("lotes") and o["base_actual"]["nombre"] == "DGReport.xlsx"
+    assert any("Cambió la fecha del cargue" in e["detalle"] for e in d["historial"])

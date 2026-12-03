@@ -707,6 +707,38 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="DGH",
     ),
+    # 03-12-2026 (CO-32, Parte 3): la base de DGH de un paquete de COOSALUD. Lo
+    # encola la página del paquete («Buscar la base en el PC»): el robot baja del
+    # motor la lista de facturas, busca los exports de DGH en Descargas, Escritorio
+    # y Documentos de la sesión del auditor (CO-17: cada factura de una sola base)
+    # y le sube al motor la base recortada. Con ella, el motor arma los OBJECIONES.
+    _b(
+        id="coosalud-base-dgh",
+        nombre="Base de DGH de un paquete COOSALUD",
+        sistema="DGH",
+        que_hace=(
+            "Busca en el PC las bases de DGH de las facturas de un paquete de COOSALUD, las "
+            "recorta y se la sube al motor, que arma los OBJECIONES."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/filtrar_base_dgh.py",
+        comando_pc="py tools/filtrar_base_dgh.py --buscar",
+        parametros_ayuda="El número del proceso del paquete (lo pone la página del paquete).",
+        riesgo="Solo lee las bases del PC: no escribe en DGH ni en ningún portal.",
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete al pedir la base.",
+            ),
+        ),
+        grupo="DGH",
+        limite_minutos=90,
+    ),
     # ── Radicación y facturación ─────────────────────────────────────────
     _b(
         id="radicador",

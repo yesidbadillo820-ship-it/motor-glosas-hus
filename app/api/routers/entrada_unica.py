@@ -16,6 +16,12 @@ GET  /entrada-unica/procesos/{id}/paquete/zip        — la entrega completa, en
 GET  /entrada-unica/procesos/{id}/paquete/archivo    — un archivo de la entrega (?ruta=…)
 POST /entrada-unica/procesos/{id}/paquete/vco        — el piloto a la cola de VCO (Lotes),
                                                         o el resto con {"resto": true}
+Los OBJECIONES para DGH del paquete (CO-32, Parte 3; CO-16 a CO-24):
+POST /entrada-unica/procesos/{id}/paquete/base-dgh/buscar — el robot del PC busca la base
+POST /entrada-unica/procesos/{id}/paquete/objeciones      — armarlos (con base, errores de
+                                                            DGH, ya objetadas u orden DGH-01)
+GET  /entrada-unica/procesos/{id}/paquete/objeciones/zip     — todos, sin los de un lote ROJO
+GET  /entrada-unica/procesos/{id}/paquete/objeciones/archivo — uno (?ruta=…)
 
 Las dos últimas son del 01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»). Su
 lógica está en `app/services/avance_del_libro.py` y `app/services/control_de_envios.py`.
@@ -36,6 +42,8 @@ Las del agente del PC (con su llave, `X-Agente-Token`), que usa el robot:
 GET  /entrada-unica/agente/procesos/{id}/libro — el libro del proceso
 POST /entrada-unica/agente/evidencias          — el PDF del aviso de un envío
 POST /entrada-unica/agente/resultados          — cómo quedó cada factura de la corrida
+GET  /entrada-unica/agente/procesos/{id}/facturas — las facturas de un paquete de COOSALUD
+POST /entrada-unica/agente/procesos/{id}/base-dgh — la base de DGH que armó el robot
 
 La lógica está en `app/services/entrada_unica.py` (la revisión),
 `app/services/procesos_entrada.py` (el proceso y su historial) y
@@ -50,7 +58,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -234,6 +242,10 @@ async def volver_a_armar_el_paquete(
         raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
     if procesos_entrada._estado_visible(p) == procesos_entrada.EN_CURSO:
         raise HTTPException(409, "El paquete todavía se está armando: espere a que termine.")
+    if paquete_coosalud._armando(p.id):
+        raise HTTPException(
+            409, "Se están armando los OBJECIONES de este paquete: espere a que terminen."
+        )
     if paquete_coosalud.zip_guardado(p.codigo) is None:
         raise HTTPException(
             409, "El ZIP de este paquete ya no está guardado en el motor: súbalo otra vez."
@@ -328,6 +340,108 @@ def bajar_un_archivo_del_paquete(
     return FileResponse(destino, filename=destino.name)
 
 
+# ── Parte 3: los OBJECIONES para DGH del paquete (CO-16 a CO-24) ───────────
+
+
+async def _subido(archivo: Optional[UploadFile], tope: int) -> Optional[tuple[str, bytes]]:
+    """(nombre, bytes) de un archivo opcional del formulario. Se lee hasta un byte más
+    del tope, para que el servicio diga que pesa demasiado."""
+    if archivo is None or not archivo.filename:
+        return None
+    return archivo.filename, await archivo.read(tope + 1)
+
+
+@router.post("/procesos/{proceso_id}/paquete/objeciones", status_code=202)
+async def armar_los_objeciones(
+    proceso_id: int,
+    base: Optional[UploadFile] = File(None),
+    errores: Optional[UploadFile] = File(None),
+    lote: Optional[str] = Form(None, max_length=40),
+    ya_objetadas: Optional[UploadFile] = File(None),
+    sacar_no_seleccionables: bool = Form(False),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Arma (o vuelve a armar) los OBJECIONES para DGH del paquete, por detrás: con la
+    base de DGH que ya tiene o con la que se suba (CO-16); con el Excel de errores que
+    devolvió DGH y el lote al que corresponde (CO-24, DGH-01); con las facturas ya
+    objetadas (CO-22), y con la orden de sacar las «no seleccionables» (DGH-01)."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    b = await _subido(base, paquete_coosalud.MAX_BYTES_BASE)
+    e = await _subido(errores, paquete_coosalud.MAX_BYTES_ERRORES)
+    y = await _subido(ya_objetadas, 1024 * 1024)
+    try:
+        paquete_coosalud.pedir_objeciones(
+            db,
+            p,
+            usuario,
+            base=b,
+            errores=(lote or "", e[0], e[1]) if e else None,
+            ya_objetadas=y[1] if y else None,
+            sacar_no_seleccionables=sacar_no_seleccionables,
+        )
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return ver_proceso(proceso_id, db, usuario)
+
+
+@router.post("/procesos/{proceso_id}/paquete/base-dgh/buscar", status_code=201)
+def buscar_la_base_en_el_pc(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    """Le pide al robot del PC la base de DGH de las facturas del paquete (cola de
+    Robots, ficha «coosalud-base-dgh»). Cuando la sube, los OBJECIONES se arman solos."""
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        t = paquete_coosalud.pedir_base_al_pc(db, p, usuario)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    return {"trabajo": t.id, "estado": t.estado}
+
+
+@router.get("/procesos/{proceso_id}/paquete/objeciones/zip")
+def bajar_los_objeciones(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        ruta = paquete_coosalud.zip_de_objeciones(p)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    except LookupError:
+        raise HTTPException(410, "Los OBJECIONES ya no están guardados: vuelva a armarlos.")
+    return FileResponse(ruta, media_type="application/zip", filename=ruta.name)
+
+
+@router.get("/procesos/{proceso_id}/paquete/objeciones/archivo")
+def bajar_un_archivo_de_los_objeciones(
+    proceso_id: int,
+    ruta: str = Query(..., min_length=1, max_length=400),
+    db: Session = Depends(get_db),
+    usuario: UsuarioRecord = Depends(get_coordinador_o_admin_no_gestor),
+):
+    p = _proceso(db, proceso_id, usuario)
+    if not _es_paquete(p):
+        raise HTTPException(409, "Ese proceso no es un paquete de COOSALUD.")
+    try:
+        destino = paquete_coosalud.archivo_de_objeciones(p, ruta)
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(409, str(ex)) from ex
+    except LookupError:
+        raise HTTPException(404, "Ese archivo no es de los OBJECIONES de este paquete.")
+    return FileResponse(destino, filename=destino.name)
+
+
 @router.get("/procesos")
 def listar_procesos(
     limite: int = 20,
@@ -359,6 +473,8 @@ def ver_proceso(
     if p.tipo_archivo == paquete_coosalud.TIPO and d.get("resultado"):
         # Cómo va en VCO cada lote que salió del paquete, contado ahora (CO-32).
         d["resultado"]["lotes_vco_vivos"] = paquete_coosalud.lotes_vivos(db, p, d["resultado"])
+        # Los OBJECIONES para DGH, con la base, el robot del PC y los errores de DGH.
+        d["resultado"]["objeciones"] = paquete_coosalud.vista_de_objeciones(db, p, d["resultado"])
     return d
 
 
@@ -749,6 +865,44 @@ async def evidencia_del_robot(
         raise HTTPException(422, str(e))
     db.commit()
     return {"ok": True, "factura": fila.factura}
+
+
+@router.get("/agente/procesos/{proceso_id}/facturas", response_class=PlainTextResponse)
+def facturas_para_el_robot(
+    proceso_id: int,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """Las facturas de un paquete de COOSALUD, una por renglón, con el número largo de
+    DGH: con ellas el robot del PC busca la base (`filtrar_base_dgh.py --proceso`)."""
+    p = db.get(ProcesoEntradaRecord, proceso_id)
+    if p is None or not _es_paquete(p):
+        raise HTTPException(404, "Ese proceso no es un paquete de COOSALUD.")
+    facturas = paquete_coosalud.facturas_del_paquete(p)
+    if not facturas:
+        raise HTTPException(404, "Ese paquete no tiene la lista de facturas: vuelva a armarlo.")
+    return PlainTextResponse("\r\n".join(facturas) + "\r\n")
+
+
+@router.post("/agente/procesos/{proceso_id}/base-dgh", status_code=202)
+async def base_del_robot(
+    proceso_id: int,
+    archivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """La base de DGH que armó el robot del PC para un paquete. Si el paquete está
+    quieto, los OBJECIONES se arman de una vez."""
+    contenido = await archivo.read(paquete_coosalud.MAX_BYTES_BASE + 1)
+    try:
+        hecho = paquete_coosalud.recibir_base_del_robot(
+            db, proceso_id, nombre=archivo.filename or "BASE DGH.xlsx", contenido=contenido
+        )
+    except LookupError as ex:
+        raise HTTPException(404, str(ex)) from ex
+    except paquete_coosalud.NoSePuedeObjetar as ex:
+        raise HTTPException(422, str(ex)) from ex
+    return {"ok": True, **hecho}
 
 
 @router.post("/agente/resultados")

@@ -965,6 +965,7 @@
     var r = d.resultado || {};
     var ver = r.verificacion || {};
     var rad = r.radicacion || {};
+    var obj = r.objeciones || {};
     var hecho = d.estado === 'TERMINADO';
     var pasos = [
       { t: 'Recibido', ok: true, d: tamano(d.archivo_bytes) },
@@ -972,6 +973,7 @@
       { t: 'Radicación de Cartera', ok: hecho && !!rad.con, d: hecho ? V2.num(rad.con || 0) + ' de ' + V2.num(r.facturas || 0) + ' facturas' : '' },
       { t: 'Planilla de VCO', ok: hecho && !!ver.verde, d: hecho ? (rad.planilla ? (ver.verde ? 'Verificada: VERDE' : 'ROJO') : 'No salió') : '' },
       { t: 'Entrega', ok: hecho, d: hecho ? V2.num((r.archivos || []).length) + ' archivos' : '' },
+      { t: 'OBJECIONES para DGH', ok: hecho && obj.estado === 'LISTO' && !!obj.verde, d: hecho ? pasoObjeciones(obj) : '' },
     ];
     return (
       '<ol class="rd-camino eu-pasos" aria-label="Lo que hizo el motor con el paquete">' +
@@ -1030,7 +1032,165 @@
     return (
       '<section aria-labelledby="eu-paq-vco-t"><h3 class="eu-sub" id="eu-paq-vco-t">Contestar en VCO <small class="v2-tenue">por la cola de Lotes, con el robot del PC</small></h3>' +
       (filas.length ? filasHtml('<th>Lote</th><th>Qué lleva</th><th>Cómo va</th><th class="num">Contestadas</th><th class="num">Con novedad</th>', filas) : '') +
-      '<div class="eu-acciones">' + accion + '</div></section>'
+      '<div class="eu-botones">' + accion + '</div></section>'
+    );
+  }
+
+  // ── OBJECIONES para DGH desde el paquete (Parte 3 de CO-32) ──────────
+  //
+  // Con la base de DGH de las facturas del paquete (CO-16: sin base no se sube),
+  // que busca el robot del PC o se sube aquí, un OBJECIONES por lote de 300 con el
+  // verificador (CO-24): el de un lote en ROJO no se descarga. Si DGH devuelve
+  // errores, se sube su Excel y sale otra vez el lote COMPLETO (DGH-01).
+  var NOMBRE_TRABAJO = {
+    PENDIENTE: 'En la cola del PC',
+    RECLAMADO: 'El robot la está buscando',
+    TERMINADO: 'Terminó',
+    ERROR: 'Con error',
+    CANCELADO: 'Cancelado',
+  };
+
+  function pasoObjeciones(o) {
+    if (o.estado === 'ARMANDO') return 'Armando…';
+    if (o.estado === 'ERROR') return 'No salieron';
+    if (o.estado === 'LISTO') return o.verde ? 'VERDE' : 'ROJO';
+    return o.base_actual ? 'Falta armarlos' : 'Falta la base de DGH';
+  }
+
+  function buscandoBase(o) {
+    var t = o.trabajo_base;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  function objecionesEnCurso(r) {
+    var o = r.objeciones || {};
+    return o.estado === 'ARMANDO' || buscandoBase(o);
+  }
+
+  function nombreDeRuta(ruta) {
+    return String(ruta || '').split('/').pop();
+  }
+
+  function bajarObj(ruta, texto) {
+    return '<button type="button" class="v2-btn-fila" data-obj-archivo="' + esc(ruta) + '">' + V2.icono('descargar') + ' ' + esc(texto) + '</button>';
+  }
+
+  // Puro: lo que se subió de DGH y la orden del auditor.
+  function erroresDghHtml(o) {
+    var lotes = (o.lotes || []).map(function (l) { return '<option>' + esc(l.nombre) + '</option>'; }).join('');
+    var orden = o.orden_sacar_no_seleccionables;
+    var previos = (o.errores_dgh || []).map(function (e) {
+      var partes = [];
+      if (e.no_asociados) partes.push(V2.num(e.no_asociados) + ' servicio(s) que la cuenta no tiene');
+      if (e.no_seleccionables) partes.push(V2.num(e.no_seleccionables) + ' no seleccionable(s)');
+      if (e.ya_objetadas) partes.push(V2.num(e.ya_objetadas) + ' ya objetada(s)');
+      if (e.de_valor) partes.push(V2.num(e.de_valor) + ' de valor');
+      if (e.otros) partes.push(V2.num(e.otros) + ' de otro tipo');
+      return '<li>' + esc(e.archivo) + ' (' + esc(e.lote) + '): ' + esc(partes.join(' · ') || 'sin errores reconocidos') + '</li>';
+    }).join('');
+    return (
+      '<details class="eu-historial" id="eu-obj-errores"><summary>DGH devolvió errores, o hay facturas ya objetadas</summary>' +
+      '<form id="eu-obj-errores-form" class="eu-form">' +
+      '<label>Lote que se cargó <select name="lote">' + lotes + '</select></label>' +
+      '<label>Excel de errores que devolvió DGH <input type="file" name="errores" accept=".xlsx" required/></label>' +
+      (orden
+        ? '<p class="v2-tenue">Orden de sacar las «no seleccionables»: la dio ' + esc(orden.por) + ' (DGH-01, DGH-14).</p>'
+        : '<label class="eu-check"><input type="checkbox" name="sacar"/> Sacar del archivo las facturas que DGH contestó «no se encontraron ' +
+          'servicios seleccionables», para digitarlas a mano en DGH (DGH-01, DGH-14)</label>') +
+      '<p class="v2-tenue">El motor arma otra vez el archivo COMPLETO, que se sube entero (DGH-01). El servicio que DGH dice que la ' +
+      'cuenta no tiene se completa en otro renglón de la factura (CO-24), y la factura que DGH dice que ya está objetada sale sola.</p>' +
+      '<button type="submit" class="btn-primary">' + V2.icono('regenerar') + ' Volver a armar con los errores</button></form>' +
+      '<form id="eu-obj-ya-form" class="eu-form">' +
+      '<label>Facturas que ya están objetadas en DGH (TXT, una por renglón) <input type="file" name="ya" accept=".txt" required/></label>' +
+      '<p class="v2-tenue">No se repiten: DGH rechaza el cargue entero si va una ya objetada (CO-22).' +
+      (o.ya_objetadas_total ? ' Este paquete ya tiene ' + V2.num(o.ya_objetadas_total) + '.' : '') + '</p>' +
+      '<button type="submit" class="btn-secondary">' + V2.icono('regenerar') + ' Volver a armar sin ellas</button></form>' +
+      (previos ? '<p class="v2-tenue">Errores de DGH que ya se subieron:</p><ul class="eu-avisos v2-tenue">' + previos + '</ul>' : '') +
+      '</details>'
+    );
+  }
+
+  // Puro: «OBJECIONES para DGH» del paquete.
+  function objecionesHtml(r) {
+    var o = r.objeciones || {};
+    var base = o.base_actual;
+    var t = o.trabajo_base;
+    var buscando = buscandoBase(o);
+    var lineas = [];
+    lineas.push(
+      base
+        ? '<p>Base de DGH: <b>' + esc(base.nombre) + '</b> (' + esc(tamano(base.bytes)) + ').</p>'
+        : '<p>Para los OBJECIONES hace falta la base de DGH de las ' + V2.num(r.facturas || 0) +
+          ' facturas del paquete: sin base no se arma (CO-16). El robot del PC la busca en Descargas, el Escritorio y Documentos, o se sube aquí.</p>'
+    );
+    if (t) {
+      lineas.push(
+        '<p role="status" class="v2-tenue">Robot del PC, trabajo #' + esc(t.id) + ': <b>' + esc(NOMBRE_TRABAJO[t.estado] || t.estado) + '</b>' +
+          (t.progreso && buscando ? ' · ' + esc(t.progreso) : '') +
+          (t.estado === 'ERROR' && t.error ? ' · ' + esc(t.error) : '') +
+          (buscando ? '. Cuando la suba, los OBJECIONES se arman solos.' : '') + '</p>'
+      );
+    }
+    var acciones;
+    if (o.estado === 'ARMANDO') {
+      acciones = '<p role="status"><b>Armando los OBJECIONES…</b> ' + esc(o.paso || '') + ' Esta parte se actualiza sola.</p>';
+    } else {
+      acciones =
+        '<button type="button" class="btn-secondary" id="eu-obj-buscar"' + (buscando ? ' disabled' : '') + '>' + V2.icono('buscar') + ' Buscar la base en el PC</button> ' +
+        '<button type="button" class="btn-secondary" id="eu-obj-subir">' + V2.icono('subir') + ' Subir la base</button>' +
+        (base
+          ? ' <button type="button" class="btn-primary" id="eu-obj-armar">' + V2.icono('regenerar') +
+            ((o.lotes || []).length ? ' Volver a armar los OBJECIONES' : ' Armar los OBJECIONES') + '</button>'
+          : '');
+    }
+    var cuerpo = '';
+    if (o.estado === 'ERROR') {
+      cuerpo += '<div class="eu-falta" role="alert"><b>No salieron los OBJECIONES.</b> ' + esc(o.error || '') + '</div>';
+    }
+    if (o.estado === 'LISTO' && (o.lotes || []).length) {
+      var filas = o.lotes.map(function (l) {
+        var confirmar = [
+          l.completados ? V2.num(l.completados) + ' completados' : '',
+          l.reubicados ? V2.num(l.reubicados) + ' reubicados' : '',
+          l.ajustados ? V2.num(l.ajustados) + ' con valor ajustado' : '',
+        ].filter(Boolean).join(' · ');
+        return '<tr><td><b>' + esc(l.nombre) + '</b></td><td class="num">' + V2.num(l.facturas) + ' de ' + V2.num(l.facturas_lote) +
+          '</td><td class="num">' + V2.num(l.filas) + '</td><td class="num">' + V2.cop(l.valor) + '</td><td>' +
+          (l.objeciones ? tag(l.verde ? 'VERDE' : 'ROJO', l.verde ? 'verde' : 'rojo') : tag('Sin archivo', 'gris')) +
+          '</td><td class="eu-texto">' + esc(confirmar || '—') + '</td><td>' +
+          (l.objeciones && l.verde ? bajarObj(l.objeciones, 'OBJECIONES') + ' ' : '') +
+          (l.revisar ? bajarObj(l.revisar, 'REVISAR') : '') + '</td></tr>';
+      });
+      cuerpo += filasHtml(
+        '<th>Lote</th><th class="num">Facturas</th><th class="num">Renglones</th><th class="num">Valor</th><th>Verificador</th>' +
+          '<th>Confirmar en el REVISAR (CO-19)</th><th>Bajar</th>',
+        filas
+      );
+      o.lotes.filter(function (l) { return l.objeciones && !l.verde; }).forEach(function (l) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>El ' + esc(l.nombre) + ' dio ROJO: no se sube a DGH (CO-24).</b><ul class="eu-avisos">' +
+          (l.lineas || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      });
+      var f = o.faltan || {};
+      if (f.facturas) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(f.facturas) + ' factura(s) no están en la base de DGH</b> (' + V2.cop(f.valor) +
+          '): quedan fuera del OBJECIONES (CO-21). Baje de DGH la base de la ' + esc(f.desde) + ' a la ' + esc(f.hasta) +
+          ' y vuelva a buscarla, o súbala. ' + (f.txt ? bajarObj(f.txt, 'La lista') : '') + '</div>';
+      }
+      if ((o.no_seleccionables || []).length && !o.sacar_no_seleccionables) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>DGH contestó «no se encontraron servicios seleccionables»</b> en ' +
+          esc(o.no_seleccionables.join(', ')) + '. Siguen en el archivo y el verificador da ROJO: sacarlas, para digitarlas a mano en DGH, ' +
+          'lo ordena usted (DGH-01, DGH-14), con la casilla de abajo.</div>';
+      }
+      cuerpo += '<div class="eu-botones"><button type="button" class="btn-secondary" id="eu-obj-zip">' + V2.icono('descargar') +
+        ' Bajar los OBJECIONES</button> ' + bajarObj(o.leeme || 'LEEME OBJECIONES.txt', 'LEEME') + '</div>' +
+        '<p class="v2-tenue fx-nota">Cada lote se sube a DGH por separado y completo (DGH-02). Antes de subir, confirme en el REVISAR ' +
+        'los renglones completados, reubicados y con valor ajustado: esos sí van en el archivo (CO-19).</p>' +
+        erroresDghHtml(o);
+    }
+    return (
+      '<section aria-labelledby="eu-paq-obj-t"><h3 class="eu-sub" id="eu-paq-obj-t">OBJECIONES para DGH <small class="v2-tenue">' +
+      'uno por lote de 300, cruzado con la base de DGH y revisado por el verificador</small></h3>' +
+      lineas.join('') + '<div class="eu-botones">' + acciones + '</div>' + cuerpo + '</section>'
     );
   }
 
@@ -1094,14 +1254,13 @@
       (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
       (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
       (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
-      '</p></section></div>' + vcoHtml(r) +
+      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) +
       '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
       (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
       '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo»</small></h3>' +
       filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + '</section>' +
       (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
-      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> contestar en VCO desde el motor, los OBJECIONES para DGH con la base, el MASIVO ' +
-      'y el correo del Ing., y el GI. Mientras tanto, la planilla y las listas sirven con el robot de siempre.</p>'
+      '<p class="v2-tenue fx-nota"><b>Lo que sigue (CO-32):</b> el MASIVO y el correo del Ing., y el GI.</p>'
     );
   }
 
@@ -1146,14 +1305,47 @@
       revise.onchange = function () { resto.disabled = !revise.checked; };
       resto.onclick = function () { if (revise.checked) mandarAVco(cont, d, resto, true); };
     }
-    // Mientras el robot del PC tiene un lote del paquete, se vuelve a preguntar cómo
-    // va (mandamiento 6: lo que tarda dice que sigue vivo).
-    if (loteActivo(r)) {
+    var buscar = caja.querySelector('#eu-obj-buscar');
+    if (buscar) buscar.onclick = function () { pedirBaseAlPc(cont, d, buscar); };
+    var subirBase = caja.querySelector('#eu-obj-subir');
+    if (subirBase) subirBase.onclick = function () { subirLaBase(cont, d); };
+    var armarObj = caja.querySelector('#eu-obj-armar');
+    if (armarObj) armarObj.onclick = function () { armarObjeciones(cont, d, new FormData(), armarObj); };
+    var zipObj = caja.querySelector('#eu-obj-zip');
+    if (zipObj) zipObj.onclick = function () {
+      bajarDelPaquete(zipObj, '/entrada-unica/procesos/' + d.id + '/paquete/objeciones/zip', (r.objeciones || {}).zip || 'OBJECIONES ' + d.codigo + '.zip');
+    };
+    caja.querySelectorAll('[data-obj-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var ruta = b.getAttribute('data-obj-archivo');
+        bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/objeciones/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
+      };
+    });
+    var formErr = caja.querySelector('#eu-obj-errores-form');
+    if (formErr) formErr.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData();
+      fd.append('lote', formErr.lote.value);
+      fd.append('errores', formErr.errores.files[0]);
+      if (formErr.sacar && formErr.sacar.checked) fd.append('sacar_no_seleccionables', 'true');
+      armarObjeciones(cont, d, fd, formErr.querySelector('[type="submit"]'));
+    });
+    var formYa = caja.querySelector('#eu-obj-ya-form');
+    if (formYa) formYa.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData();
+      fd.append('ya_objetadas', formYa.ya.files[0]);
+      armarObjeciones(cont, d, fd, formYa.querySelector('[type="submit"]'));
+    });
+    // Mientras el robot del PC tiene un lote del paquete o busca la base, o el motor
+    // arma los OBJECIONES, se vuelve a preguntar cómo va (mandamiento 6: lo que tarda
+    // dice que sigue vivo).
+    if (loteActivo(r) || objecionesEnCurso(r)) {
       if (sondeo) clearTimeout(sondeo);
       sondeo = setTimeout(function () {
         if (!document.body.contains(caja)) return;
         api('/entrada-unica/procesos/' + d.id).then(function (nd) { if (document.body.contains(caja)) pintarPaquete(cont, nd); }).catch(function () {});
-      }, 10000);
+      }, (r.objeciones || {}).estado === 'ARMANDO' ? 3000 : 10000);
     }
     caja.querySelectorAll('[data-paq-archivo]').forEach(function (b) {
       b.onclick = function () {
@@ -1183,6 +1375,57 @@
         boton.disabled = false;
         V2.aviso((e && e.message) || String(e), 'error', 10000);
       });
+  }
+
+  function pedirBaseAlPc(cont, d, boton) {
+    boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/base-dgh/buscar', { method: 'POST', body: {} })
+      .then(function (x) {
+        V2.aviso('El robot del PC busca la base (trabajo #' + x.trabajo + '). Cuando la suba, los OBJECIONES se arman solos.', 'ok', 8000);
+        return api('/entrada-unica/procesos/' + d.id);
+      })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
+  }
+
+  function armarObjeciones(cont, d, fd, boton) {
+    if (boton) boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/objeciones', { method: 'POST', body: fd })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        if (boton) boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
+  }
+
+  function subirLaBase(cont, d) {
+    var v = V2.ventana(
+      'Subir la base de DGH de ' + d.codigo,
+      '<form id="eu-obj-base" class="eu-form"><p>El export de servicios facturados de DGH (DGReport) con las facturas del paquete, ' +
+        'o la base recortada que armó el robot del PC. Reemplaza la que haya: cada factura sale de una sola base (CO-17).</p>' +
+        '<label>Base de DGH <input type="file" name="base" accept=".xlsx,.csv" required/></label>' +
+        '<div class="v2-ventana-pie"><button type="submit" class="btn-primary">Subir y armar los OBJECIONES</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('#eu-obj-base');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      b.disabled = true;
+      var fd = new FormData();
+      fd.append('base', form.base.files[0]);
+      api('/entrada-unica/procesos/' + d.id + '/paquete/objeciones', { method: 'POST', body: fd })
+        .then(function (nd) {
+          v.cerrar();
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    });
   }
 
   function bajarDelPaquete(boton, ruta, nombre) {

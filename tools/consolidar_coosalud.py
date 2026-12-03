@@ -2669,6 +2669,480 @@ def generar_objeciones(
 
 
 # --------------------------------------------------------------------------- main
+def armar_lote(
+    nombre: str,
+    d: dict,
+    *,
+    salida: Path,
+    fecha: datetime,
+    control: dict[str, tuple[object, int | None]],
+    cruces: dict | None,
+    base_ok: bool,
+    f_serv: list[list],
+    omitidas: set[str],
+    a_mano: set[str],
+    sacar_no_seleccionables: bool = False,
+    incluir_no_cruzados: bool = False,
+    con_consolidados: bool = True,
+    nombres: dict[str, str] | None = None,
+    verificar: bool = True,
+) -> dict:
+    """Los archivos de UN lote (punto 5 de `main`): consolidados, respuestas,
+    SERVICIOS FACTURADOS, OBJECIONES y REVISAR, y el verificador al final.
+
+    `d` es lo que devuelve `consolidar_lote`. Lo usa también el paquete de COOSALUD
+    del motor (`app/services/paquete_coosalud.py`, CO-32), que ya tiene los
+    consolidados y la planilla de VCO: lo llama con `con_consolidados=False`, con los
+    nombres de CO-18 (`nombres`: "objeciones", "revisar", "servicios") y con
+    `verificar=False`, porque verifica todos los lotes juntos al final
+    (`verificar_objeciones_dgh.verificar_varios`). Devuelve el resumen del lote.
+    """
+    nombres = nombres or {}
+    salida_lote = salida / nombre if nombre else salida
+    salida_lote.mkdir(parents=True, exist_ok=True)
+    sufijo = f" {nombre}" if nombre else ""
+
+    logger.info("\n[4/4] %s: generando OBJECIONES...", nombre or "FINAL")
+    glosados_lote = d["glosados"]
+    if omitidas:
+        antes = {norm_factura(s["factura"]) for s in glosados_lote}
+        glosados_lote = [s for s in glosados_lote if norm_factura(s["factura"]) not in omitidas]
+        quitadas = len(antes & omitidas)
+        if quitadas:
+            logger.info(
+                "  %d facturas omitidas (ya objetadas en DGH, no van al OBJECIONES).",
+                quitadas,
+            )
+    completados: list[list] = []
+    reubicados: list[list] = []
+    f_obj, no_cruzados, ajustados = generar_objeciones(
+        glosados_lote,
+        fecha,
+        cruces,
+        excluir_no_cruzados=not incluir_no_cruzados,
+        completados=completados,
+        reubicados=reubicados,
+        portal=servicios_del_portal(d["h_det"], d["f_det"]),
+    )
+    # Las facturas que DGH ya contestó «no se encontraron servicios
+    # seleccionables» salen del archivo solo si el auditor lo ordena
+    # (DGH-01): se digitan a mano (DGH-14).
+    f_obj, f_a_mano = apartar_a_mano(f_obj, a_mano if sacar_no_seleccionables else set())
+    facts_a_mano = {norm_factura(r_[2]) for r_ in f_a_mano}
+    n_fact_a_mano = len(facts_a_mano)
+    ojo_a_mano: dict[str, list[str]] = {}
+    if f_a_mano:
+        logger.warning(
+            "  %d renglones de %d factura(s) van A MANO en DGH (no se encontraron "
+            "servicios seleccionables): hoja A_MANO_EN_DGH del REVISAR. NO van en el "
+            "OBJECIONES.",
+            len(f_a_mano),
+            n_fact_a_mano,
+        )
+        # Lo completado, reubicado o ajustado de esas facturas ya no va
+        # en el cargue: sale de esas hojas y queda como nota en la guía.
+        for lista_, nota_ in (
+            (ajustados, lambda e: f"valor ajustado: {e[2]} de {e[4]} a {e[5]}"),
+            (completados, lambda e: f"completado: {e[2]} va en {e[6]}"),
+            (reubicados, lambda e: f"reubicado: {e[2]} va en {e[8]}"),
+        ):
+            quedan_ = []
+            for e_ in lista_:
+                if norm_factura(e_[0]) in facts_a_mano:
+                    ojo_a_mano.setdefault(norm_factura(e_[0]), []).append(nota_(e_))
+                else:
+                    quedan_.append(e_)
+            lista_[:] = quedan_
+    elif a_mano:
+        siguen_ = sorted({norm_factura(r_[2]) for r_ in f_obj} & a_mano)
+        if siguen_:
+            logger.warning(
+                "  OJO: %d factura(s) de este lote ya las rechazó DGH con «no se "
+                "encontraron servicios seleccionables» y siguen en el OBJECIONES "
+                "(%s): el verificador va a dar ROJO. Sacarlas lo ordena el auditor "
+                "(DGH-01); si lo ordena, corra otra vez con --sacar-no-seleccionables.",
+                len(siguen_),
+                ", ".join(siguen_[:10]) + (" …" if len(siguen_) > 10 else ""),
+            )
+    if completados:
+        logger.warning(
+            "  %d servicios que DGH no tiene en su factura se COMPLETARON con otro "
+            "renglón de DGH de esa misma factura (regla 3): van en el OBJECIONES y "
+            "en la hoja COMPLETADOS del archivo REVISAR, para confirmarlos.",
+            len(completados),
+        )
+    if reubicados:
+        logger.warning(
+            "  %d glosas pasaron ENTERAS a otro renglón del mismo servicio en su "
+            "factura (al renglón del cruce no le cabían, o no tenía ninguno de ese "
+            "valor y el otro sí): van en el OBJECIONES y en la hoja REUBICADOS del "
+            "archivo REVISAR, para confirmarlas.",
+            len(reubicados),
+        )
+    raros_lote = codigos_con_caracteres_raros(f_obj, cruces)
+    facturas_lote = {norm_factura(s_["factura"]) for s_ in glosados_lote}
+    no_aceptados_lote = [
+        [factura_dgh(f_), c_, porque_]
+        for (f_, c_), porque_ in sorted(((cruces or {}).get("no_aceptados") or {}).items())
+        if f_ in facturas_lote
+    ]
+    if raros_lote:
+        logger.warning(
+            "  OJO: %d código(s) del OBJECIONES vienen en la base DGH con espacios o "
+            "caracteres raros (%s). Se escribieron limpios: mírelos en DGH antes de "
+            "subir (hoja CODIGO_CON_ESPACIOS del REVISAR).",
+            len(raros_lote),
+            " · ".join(f"{r[0]} {r[1]}" for r in raros_lote[:5]),
+        )
+    n_facturas_obj = int(f_obj[-1][0]) if f_obj else 0
+    logger.info("  %d filas de objeciones · %d facturas", len(f_obj), n_facturas_obj)
+    n_no_esta = sum(1 for r in no_cruzados if es_motivo_no_esta(r[5]))
+    n_no_aceptados = sum(1 for r in no_cruzados if r[5] == MOTIVO_SOLO_NO_ACEPTADOS)
+    n_sin_cupo = len(no_cruzados) - n_no_esta - n_no_aceptados
+    if no_cruzados:
+        logger.warning(
+            "  %d servicios en la hoja NO_INCLUIDOS del archivo REVISAR: %d no están "
+            "en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto)%s%s",
+            len(no_cruzados),
+            n_no_esta,
+            n_sin_cupo,
+            f" · {n_no_aceptados} de facturas cuyos servicios DGH no acepta"
+            if n_no_aceptados
+            else "",
+            "" if incluir_no_cruzados else ". NO van en el OBJECIONES.",
+        )
+
+    logger.info("  Escribiendo en %s ...", salida_lote)
+    if con_consolidados:
+        escribir_consolidados(salida_lote, sufijo, d)
+
+        # CONSOLIDADO RESPUESTAS GLOSAS: las respuestas predeterminadas del
+        # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
+        # a tiempo con el texto según tipo de glosa).
+        h_rta, f_rta, res_rta = generar_respuestas_glosas(
+            d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
+        )
+        escribir_respuestas(
+            salida_lote / f"CONSOLIDADO RESPUESTAS GLOSAS{sufijo}.xlsx", h_rta, f_rta
+        )
+        logger.info(
+            "  Respuestas a glosas: %d a tiempo (%s) · %d extemporáneas (%s).",
+            res_rta["a_tiempo"],
+            COD_RTA_NORMAL,
+            res_rta["extemporaneas"],
+            COD_RTA_EXTEMPORANEA,
+        )
+        if res_rta["sin_fecha_glosa"]:
+            logger.warning(
+                "  OJO: los archivos de glosas no traen la columna fecha_glosa: para "
+                "%d glosa(s) se contó hasta el --fecha (%s). Revisar que esa sea la "
+                "fecha de la glosa.",
+                res_rta["sin_fecha_glosa"],
+                fecha.strftime("%d/%m/%Y") if hasattr(fecha, "strftime") else fecha,
+            )
+        if res_rta["fecha_glosa_ilegible"]:
+            ilegibles = res_rta["fecha_glosa_ilegible"]
+            facts_ileg = list(dict.fromkeys(f for f, _i, _c in ilegibles))
+            celdas = list(
+                dict.fromkeys(
+                    "(vacía)" if not norm_texto(c) else repr(c) for _f, _i, c in ilegibles
+                )
+            )
+            logger.warning(
+                "  OJO: %d glosa(s) con la fecha_glosa vacía o que no se pudo leer, en "
+                "%d factura(s): %s. Se contestaron de fondo (%s y el texto de su tipo), "
+                "NO como extemporáneas: sin fecha no se puede afirmar. En el consolidado "
+                "de respuestas van con EXTEMPORANEA = SIN FECHA. Revisar si alguna lo era. "
+                "Lo que traía la celda: %s",
+                len(ilegibles),
+                len(facts_ileg),
+                ", ".join(facts_ileg[:10]) + (" …" if len(facts_ileg) > 10 else ""),
+                COD_RTA_NORMAL,
+                ", ".join(celdas[:5]),
+            )
+        if res_rta["sin_radicacion"]:
+            logger.warning(
+                "  OJO: %d factura(s) sin fecha de radicación (la respuesta queda "
+                "sin código, revisar): %s",
+                len(res_rta["sin_radicacion"]),
+                ", ".join(sorted(res_rta["sin_radicacion"])[:5]),
+            )
+        if res_rta["sin_texto"]:
+            # Ojo con quién responde cada una: las doctoras solo contestan
+            # CALIDAD (pertinencia). COBERTURA la contesta CARTERA — sale
+            # aquí porque todavía no hay texto tipificado, no porque haya
+            # que esperar a auditoría médica.
+            medicas = {t: n for t, n in res_rta["sin_texto"].items() if t == "CALIDAD"}
+            cartera = {t: n for t, n in res_rta["sin_texto"].items() if t != "CALIDAD"}
+            if medicas:
+                # 09-11-2026: Yesid leyó este aviso como si la calidad quedara
+                # fuera del OBJECIONES de recepción. Es solo de la planilla de VCO.
+                logger.warning(
+                    "  Glosas de CALIDAD A TIEMPO: %s. En la planilla de VCO quedan "
+                    "sin código ni observación, porque las diligencian las doctoras. "
+                    "En el OBJECIONES de DGH SÍ van, con su concepto CL.",
+                    " · ".join(f"{t}: {n}" for t, n in medicas.items()),
+                )
+            if cartera:
+                logger.warning(
+                    "  Glosas A TIEMPO que responde CARTERA y quedaron sin texto "
+                    "tipificado (hay que definirlo, NO son de las doctoras): %s",
+                    " · ".join(f"{t}: {n}" for t, n in cartera.items()),
+                )
+
+    ruta_serv = None
+    if base_ok:
+        # Solo las filas DGH de las facturas de ESTE lote.
+        facts_lote = {norm_factura(s["factura"]) for s in d["glosados"]}
+        f_serv_lote = [r for r in f_serv if norm_factura(r[0]) in facts_lote]
+        wb = openpyxl.Workbook()
+        wb.active.title = "SERVICIOS"
+        escribir_hoja(wb.active, COLS_SERVICIOS, f_serv_lote)
+        ruta_serv = salida_lote / nombres.get(
+            "servicios", f"SERVICIOS FACTURADOS COOSALUD{sufijo}.xlsx"
+        )
+        wb.save(ruta_serv)
+
+    # OBJECIONES: una sola hoja (como la guía, lista para el cargue).
+    # Si todo el lote va a mano, no queda archivo para subir: tampoco
+    # se deja el de una corrida anterior con el mismo nombre.
+    ruta_obj = salida_lote / nombres.get("objeciones", f"OBJECIONES{sufijo}.xlsx")
+    sin_cargue = not f_obj and bool(f_a_mano)
+    if sin_cargue:
+        if ruta_obj.exists():
+            ruta_obj.unlink()
+        logger.warning(
+            "  NO HAY OBJECIONES PARA SUBIR en %s: %s",
+            nombre or "este cargue",
+            _sin_cargue_txt(n_fact_a_mano, len(facturas_lote)),
+        )
+    else:
+        wb = openpyxl.Workbook()
+        wb.active.title = "OBJECIONES"
+        escribir_hoja(
+            wb.active,
+            [c for c, _ in COLS_OBJECIONES],
+            f_obj,
+            formatos=[f for _, f in COLS_OBJECIONES],
+        )
+        wb.save(ruta_obj)
+
+    # Lo que quedó fuera / ajustado va a un archivo APARTE (no se sube
+    # a DGH), solo para tu control. El OBJECIONES no lo lleva. Si esta
+    # corrida no deja nada que revisar, tampoco se queda el REVISAR de
+    # una corrida anterior: su hoja A_MANO_EN_DGH mandaría digitar
+    # facturas que ahora sí van en el archivo (revisión del 19-10).
+    ruta_rev = salida_lote / nombres.get("revisar", f"REVISAR (no van en el cargue){sufijo}.xlsx")
+    if (
+        no_cruzados
+        or ajustados
+        or completados
+        or reubicados
+        or raros_lote
+        or no_aceptados_lote
+        or f_a_mano
+    ):
+        wb_rev = openpyxl.Workbook()
+        ws_nc = wb_rev.active
+        ws_nc.title = "NO_INCLUIDOS"
+        if f_a_mano:
+            pos_ = {c: i for i, (c, _) in enumerate(COLS_OBJECIONES)}
+            ws_am = wb_rev.create_sheet("A_MANO_EN_DGH", 0)
+            escribir_hoja(
+                ws_am,
+                [
+                    "factura (CRNCXC)",
+                    "servicio (SLNSERPRO)",
+                    "código de glosa (CRNCONOBJ)",
+                    "valor a objetar (CROVALOBJ)",
+                    "tipo de objeción (CROTIPOBJ)",
+                    "observación (CRDOBSERV)",
+                    "por qué va a mano",
+                    "ojo (de esta factura)",
+                ],
+                [
+                    [
+                        r_[pos_["CRNCXC"]],
+                        r_[pos_["SLNSERPRO"]],
+                        r_[pos_["CRNCONOBJ"]],
+                        r_[pos_["CROVALOBJ"]],
+                        r_[pos_["CROTIPOBJ"]],
+                        r_[pos_["CRDOBSERV"]],
+                        "DGH contestó «no se encontraron servicios seleccionables» "
+                        "al cargarla por archivo: se digita en su pantalla (DGH-14)",
+                        " · ".join(ojo_a_mano.get(norm_factura(r_[pos_["CRNCXC"]]), [])),
+                    ]
+                    for r_ in f_a_mano
+                ],
+            )
+        escribir_hoja(
+            ws_nc,
+            [
+                "factura",
+                "id_detalle",
+                "codigo_servicio",
+                "descripcion",
+                "valor_glosado",
+                "motivo",
+                "observacion (inicio)",
+            ],
+            no_cruzados,
+        )
+        if ajustados:
+            ws_aj = wb_rev.create_sheet("VALOR_AJUSTADO")
+            escribir_hoja(
+                ws_aj,
+                [
+                    "factura",
+                    "id_detalle",
+                    "SLNSERPRO",
+                    "descripcion",
+                    "valor_glosado_portal",
+                    "valor_objetado_capado",
+                    "observacion (inicio)",
+                ],
+                ajustados,
+            )
+        if completados:
+            ws_co = wb_rev.create_sheet("COMPLETADOS")
+            escribir_hoja(
+                ws_co,
+                [
+                    "factura",
+                    "id_detalle",
+                    "codigo_portal",
+                    "descripcion_portal",
+                    "valor_glosado_portal",
+                    "valor_objetado",
+                    "SLNSERPRO (renglón DGH elegido)",
+                    "descripcion DGH",
+                    "por qué ese renglón",
+                    "observacion (inicio)",
+                ],
+                completados,
+            )
+        if reubicados:
+            ws_re = wb_rev.create_sheet("REUBICADOS")
+            escribir_hoja(
+                ws_re,
+                [
+                    "factura",
+                    "id_detalle",
+                    "codigo_portal",
+                    "descripcion_portal",
+                    "valor_glosado_portal",
+                    "valor_objetado",
+                    "SLNSERPRO que dio el cruce",
+                    "cupo que le quedaba",
+                    "SLNSERPRO (renglón DGH donde va)",
+                    "descripcion DGH",
+                    "por qué ese renglón",
+                    "observacion (inicio)",
+                ],
+                reubicados,
+            )
+        if raros_lote:
+            ws_ra = wb_rev.create_sheet("CODIGO_CON_ESPACIOS")
+            escribir_hoja(
+                ws_ra,
+                [
+                    "factura",
+                    "SLNSERPRO escrito (limpio)",
+                    "cómo viene en la base DGH",
+                    "renglones del OBJECIONES",
+                    "valor objetado",
+                    "qué hacer",
+                ],
+                [
+                    r
+                    + [
+                        "Un espacio común al final no molesta a DGH. Si DGH contesta "
+                        "que la cuenta no tiene ese servicio, vuelva a correr con "
+                        "--rechazados y el archivo de errores."
+                    ]
+                    for r in raros_lote
+                ],
+            )
+        if no_aceptados_lote:
+            ws_na = wb_rev.create_sheet("NO_ACEPTADOS_DGH")
+            escribir_hoja(
+                ws_na,
+                ["factura", "código de la base que NO se usó", "por qué"],
+                no_aceptados_lote,
+            )
+        wb_rev.save(ruta_rev)
+    elif ruta_rev.exists():
+        ruta_rev.unlink()
+        logger.info("  Se borró el REVISAR de una corrida anterior: esta no dejó nada que revisar.")
+
+    # El OBJECIONES TERMINADO se revisa contra las reglas fijas (CLAUDE.md)
+    # y la base DGH, leyendo el archivo que quedó en disco.
+    verificacion = None
+    if verificar and base_ok and not sin_cargue:
+        # Import aquí: el verificador toma de este módulo el formato de
+        # las 16 columnas (una sola definición). Si no lo copiaron junto
+        # al bot, se avisa y se sigue: los archivos ya están escritos.
+        try:
+            import verificar_objeciones_dgh
+        except ImportError:
+            verificar_objeciones_dgh = None
+            logger.error(
+                "  NO SE VERIFICÓ el OBJECIONES: falta verificar_objeciones_dgh.py "
+                "en la misma carpeta que este bot. Cópielo y vuelva a correr antes "
+                "de subir."
+            )
+        if verificar_objeciones_dgh is not None:
+            indice_ = verificar_objeciones_dgh.indice_desde_cruces(cruces)
+            try:
+                verificacion = verificar_objeciones_dgh.verificar(
+                    ruta_obj,
+                    indice_,
+                    **(
+                        {"a_mano": {verificar_objeciones_dgh.clave_factura(f_) for f_ in a_mano}}
+                        if a_mano
+                        else {}
+                    ),
+                )
+            except TypeError:
+                # Un verificar_objeciones_dgh.py de antes, copiado al
+                # lado del bot: revisa todo menos lo «no seleccionable».
+                logger.error(
+                    "  OJO: el verificar_objeciones_dgh.py que está junto al bot es de "
+                    "otra versión y no revisa las facturas «no seleccionables». "
+                    "Cópielo de nuevo junto con este bot."
+                )
+                verificacion = verificar_objeciones_dgh.verificar(ruta_obj, indice_)
+            for linea in verificacion.lineas():
+                (logger.info if verificacion.verde else logger.error)("  %s", linea)
+
+    pos_val = [c for c, _ in COLS_OBJECIONES].index("CROVALOBJ")
+    return {
+        "nombre": nombre,
+        "filas": len(f_obj),
+        "facturas": n_facturas_obj,
+        "glosas": len(d["f_glosas"]),
+        "no_esta": n_no_esta,
+        "sin_cupo": n_sin_cupo,
+        "solo_no_aceptados": n_no_aceptados,
+        "completados": len(completados),
+        "reubicados": len(reubicados),
+        "ajustados": len(ajustados),
+        "raros": len(raros_lote),
+        "no_aceptados": len(no_aceptados_lote),
+        "a_mano_filas": len(f_a_mano),
+        "a_mano_facturas": n_fact_a_mano,
+        "facturas_lote": len(facturas_lote),
+        "sin_cargue": sin_cargue,
+        "verificacion": verificacion,
+        "ruta_obj": None if sin_cargue else ruta_obj,
+        "ruta_rev": ruta_rev if ruta_rev.exists() else None,
+        "ruta_serv": ruta_serv,
+        "facturas_del_lote": sorted(facturas_lote),
+        "valor_objetado": round(sum(a_numero(r_[pos_val]) or 0.0 for r_ in f_obj), 2),
+        "valor_no_incluido": round(sum(a_numero(r_[4]) or 0.0 for r_ in no_cruzados), 2),
+    }
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Consolida GLOSAS/DETALLES/FACTURAS de COOSALUD y genera el archivo de OBJECIONES (DGH).",
@@ -2918,448 +3392,21 @@ def main(argv: list[str] | None = None) -> int:
         # consecutivo CDCONSEC arranca en 1 dentro de cada archivo.
         resumen: list[dict] = []
         for nombre, d in datos.items():
-            salida_lote = salida / nombre if nombre else salida
-            salida_lote.mkdir(parents=True, exist_ok=True)
-            sufijo = f" {nombre}" if nombre else ""
-
-            logger.info("\n[4/4] %s: generando OBJECIONES...", nombre or "FINAL")
-            glosados_lote = d["glosados"]
-            if omitidas:
-                antes = {norm_factura(s["factura"]) for s in glosados_lote}
-                glosados_lote = [
-                    s for s in glosados_lote if norm_factura(s["factura"]) not in omitidas
-                ]
-                quitadas = len(antes & omitidas)
-                if quitadas:
-                    logger.info(
-                        "  %d facturas omitidas (ya objetadas en DGH, no van al OBJECIONES).",
-                        quitadas,
-                    )
-            completados: list[list] = []
-            reubicados: list[list] = []
-            f_obj, no_cruzados, ajustados = generar_objeciones(
-                glosados_lote,
-                fecha,
-                cruces,
-                excluir_no_cruzados=not args.incluir_no_cruzados,
-                completados=completados,
-                reubicados=reubicados,
-                portal=servicios_del_portal(d["h_det"], d["f_det"]),
-            )
-            # Las facturas que DGH ya contestó «no se encontraron servicios
-            # seleccionables» salen del archivo solo si el auditor lo ordena
-            # (DGH-01): se digitan a mano (DGH-14).
-            f_obj, f_a_mano = apartar_a_mano(
-                f_obj, a_mano if args.sacar_no_seleccionables else set()
-            )
-            facts_a_mano = {norm_factura(r_[2]) for r_ in f_a_mano}
-            n_fact_a_mano = len(facts_a_mano)
-            ojo_a_mano: dict[str, list[str]] = {}
-            if f_a_mano:
-                logger.warning(
-                    "  %d renglones de %d factura(s) van A MANO en DGH (no se encontraron "
-                    "servicios seleccionables): hoja A_MANO_EN_DGH del REVISAR. NO van en el "
-                    "OBJECIONES.",
-                    len(f_a_mano),
-                    n_fact_a_mano,
-                )
-                # Lo completado, reubicado o ajustado de esas facturas ya no va
-                # en el cargue: sale de esas hojas y queda como nota en la guía.
-                for lista_, nota_ in (
-                    (ajustados, lambda e: f"valor ajustado: {e[2]} de {e[4]} a {e[5]}"),
-                    (completados, lambda e: f"completado: {e[2]} va en {e[6]}"),
-                    (reubicados, lambda e: f"reubicado: {e[2]} va en {e[8]}"),
-                ):
-                    quedan_ = []
-                    for e_ in lista_:
-                        if norm_factura(e_[0]) in facts_a_mano:
-                            ojo_a_mano.setdefault(norm_factura(e_[0]), []).append(nota_(e_))
-                        else:
-                            quedan_.append(e_)
-                    lista_[:] = quedan_
-            elif a_mano:
-                siguen_ = sorted({norm_factura(r_[2]) for r_ in f_obj} & a_mano)
-                if siguen_:
-                    logger.warning(
-                        "  OJO: %d factura(s) de este lote ya las rechazó DGH con «no se "
-                        "encontraron servicios seleccionables» y siguen en el OBJECIONES "
-                        "(%s): el verificador va a dar ROJO. Sacarlas lo ordena el auditor "
-                        "(DGH-01); si lo ordena, corra otra vez con --sacar-no-seleccionables.",
-                        len(siguen_),
-                        ", ".join(siguen_[:10]) + (" …" if len(siguen_) > 10 else ""),
-                    )
-            if completados:
-                logger.warning(
-                    "  %d servicios que DGH no tiene en su factura se COMPLETARON con otro "
-                    "renglón de DGH de esa misma factura (regla 3): van en el OBJECIONES y "
-                    "en la hoja COMPLETADOS del archivo REVISAR, para confirmarlos.",
-                    len(completados),
-                )
-            if reubicados:
-                logger.warning(
-                    "  %d glosas pasaron ENTERAS a otro renglón del mismo servicio en su "
-                    "factura (al renglón del cruce no le cabían, o no tenía ninguno de ese "
-                    "valor y el otro sí): van en el OBJECIONES y en la hoja REUBICADOS del "
-                    "archivo REVISAR, para confirmarlas.",
-                    len(reubicados),
-                )
-            raros_lote = codigos_con_caracteres_raros(f_obj, cruces)
-            facturas_lote = {norm_factura(s_["factura"]) for s_ in glosados_lote}
-            no_aceptados_lote = [
-                [factura_dgh(f_), c_, porque_]
-                for (f_, c_), porque_ in sorted(((cruces or {}).get("no_aceptados") or {}).items())
-                if f_ in facturas_lote
-            ]
-            if raros_lote:
-                logger.warning(
-                    "  OJO: %d código(s) del OBJECIONES vienen en la base DGH con espacios o "
-                    "caracteres raros (%s). Se escribieron limpios: mírelos en DGH antes de "
-                    "subir (hoja CODIGO_CON_ESPACIOS del REVISAR).",
-                    len(raros_lote),
-                    " · ".join(f"{r[0]} {r[1]}" for r in raros_lote[:5]),
-                )
-            n_facturas_obj = int(f_obj[-1][0]) if f_obj else 0
-            logger.info("  %d filas de objeciones · %d facturas", len(f_obj), n_facturas_obj)
-            n_no_esta = sum(1 for r in no_cruzados if es_motivo_no_esta(r[5]))
-            n_no_aceptados = sum(1 for r in no_cruzados if r[5] == MOTIVO_SOLO_NO_ACEPTADOS)
-            n_sin_cupo = len(no_cruzados) - n_no_esta - n_no_aceptados
-            if no_cruzados:
-                logger.warning(
-                    "  %d servicios en la hoja NO_INCLUIDOS del archivo REVISAR: %d no están "
-                    "en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto)%s%s",
-                    len(no_cruzados),
-                    n_no_esta,
-                    n_sin_cupo,
-                    f" · {n_no_aceptados} de facturas cuyos servicios DGH no acepta"
-                    if n_no_aceptados
-                    else "",
-                    "" if args.incluir_no_cruzados else ". NO van en el OBJECIONES.",
-                )
-
-            logger.info("  Escribiendo en %s ...", salida_lote)
-            escribir_consolidados(salida_lote, sufijo, d)
-
-            # CONSOLIDADO RESPUESTAS GLOSAS: las respuestas predeterminadas del
-            # área para TODAS las glosas del lote (RE9502 extemporánea / RE9901
-            # a tiempo con el texto según tipo de glosa).
-            h_rta, f_rta, res_rta = generar_respuestas_glosas(
-                d["h_glosas"], d["f_glosas"], d["h_fact"], d["f_fact"], fecha, control
-            )
-            escribir_respuestas(
-                salida_lote / f"CONSOLIDADO RESPUESTAS GLOSAS{sufijo}.xlsx", h_rta, f_rta
-            )
-            logger.info(
-                "  Respuestas a glosas: %d a tiempo (%s) · %d extemporáneas (%s).",
-                res_rta["a_tiempo"],
-                COD_RTA_NORMAL,
-                res_rta["extemporaneas"],
-                COD_RTA_EXTEMPORANEA,
-            )
-            if res_rta["sin_fecha_glosa"]:
-                logger.warning(
-                    "  OJO: los archivos de glosas no traen la columna fecha_glosa: para "
-                    "%d glosa(s) se contó hasta el --fecha (%s). Revisar que esa sea la "
-                    "fecha de la glosa.",
-                    res_rta["sin_fecha_glosa"],
-                    fecha.strftime("%d/%m/%Y") if hasattr(fecha, "strftime") else fecha,
-                )
-            if res_rta["fecha_glosa_ilegible"]:
-                ilegibles = res_rta["fecha_glosa_ilegible"]
-                facts_ileg = list(dict.fromkeys(f for f, _i, _c in ilegibles))
-                celdas = list(
-                    dict.fromkeys(
-                        "(vacía)" if not norm_texto(c) else repr(c) for _f, _i, c in ilegibles
-                    )
-                )
-                logger.warning(
-                    "  OJO: %d glosa(s) con la fecha_glosa vacía o que no se pudo leer, en "
-                    "%d factura(s): %s. Se contestaron de fondo (%s y el texto de su tipo), "
-                    "NO como extemporáneas: sin fecha no se puede afirmar. En el consolidado "
-                    "de respuestas van con EXTEMPORANEA = SIN FECHA. Revisar si alguna lo era. "
-                    "Lo que traía la celda: %s",
-                    len(ilegibles),
-                    len(facts_ileg),
-                    ", ".join(facts_ileg[:10]) + (" …" if len(facts_ileg) > 10 else ""),
-                    COD_RTA_NORMAL,
-                    ", ".join(celdas[:5]),
-                )
-            if res_rta["sin_radicacion"]:
-                logger.warning(
-                    "  OJO: %d factura(s) sin fecha de radicación (la respuesta queda "
-                    "sin código, revisar): %s",
-                    len(res_rta["sin_radicacion"]),
-                    ", ".join(sorted(res_rta["sin_radicacion"])[:5]),
-                )
-            if res_rta["sin_texto"]:
-                # Ojo con quién responde cada una: las doctoras solo contestan
-                # CALIDAD (pertinencia). COBERTURA la contesta CARTERA — sale
-                # aquí porque todavía no hay texto tipificado, no porque haya
-                # que esperar a auditoría médica.
-                medicas = {t: n for t, n in res_rta["sin_texto"].items() if t == "CALIDAD"}
-                cartera = {t: n for t, n in res_rta["sin_texto"].items() if t != "CALIDAD"}
-                if medicas:
-                    # 09-11-2026: Yesid leyó este aviso como si la calidad quedara
-                    # fuera del OBJECIONES de recepción. Es solo de la planilla de VCO.
-                    logger.warning(
-                        "  Glosas de CALIDAD A TIEMPO: %s. En la planilla de VCO quedan "
-                        "sin código ni observación, porque las diligencian las doctoras. "
-                        "En el OBJECIONES de DGH SÍ van, con su concepto CL.",
-                        " · ".join(f"{t}: {n}" for t, n in medicas.items()),
-                    )
-                if cartera:
-                    logger.warning(
-                        "  Glosas A TIEMPO que responde CARTERA y quedaron sin texto "
-                        "tipificado (hay que definirlo, NO son de las doctoras): %s",
-                        " · ".join(f"{t}: {n}" for t, n in cartera.items()),
-                    )
-
-            if base_ok:
-                # Solo las filas DGH de las facturas de ESTE lote.
-                facts_lote = {norm_factura(s["factura"]) for s in d["glosados"]}
-                f_serv_lote = [r for r in f_serv if norm_factura(r[0]) in facts_lote]
-                wb = openpyxl.Workbook()
-                wb.active.title = "SERVICIOS"
-                escribir_hoja(wb.active, COLS_SERVICIOS, f_serv_lote)
-                wb.save(salida_lote / f"SERVICIOS FACTURADOS COOSALUD{sufijo}.xlsx")
-
-            # OBJECIONES: una sola hoja (como la guía, lista para el cargue).
-            # Si todo el lote va a mano, no queda archivo para subir: tampoco
-            # se deja el de una corrida anterior con el mismo nombre.
-            ruta_obj = salida_lote / f"OBJECIONES{sufijo}.xlsx"
-            sin_cargue = not f_obj and bool(f_a_mano)
-            if sin_cargue:
-                if ruta_obj.exists():
-                    ruta_obj.unlink()
-                logger.warning(
-                    "  NO HAY OBJECIONES PARA SUBIR en %s: %s",
-                    nombre or "este cargue",
-                    _sin_cargue_txt(n_fact_a_mano, len(facturas_lote)),
-                )
-            else:
-                wb = openpyxl.Workbook()
-                wb.active.title = "OBJECIONES"
-                escribir_hoja(
-                    wb.active,
-                    [c for c, _ in COLS_OBJECIONES],
-                    f_obj,
-                    formatos=[f for _, f in COLS_OBJECIONES],
-                )
-                wb.save(ruta_obj)
-
-            # Lo que quedó fuera / ajustado va a un archivo APARTE (no se sube
-            # a DGH), solo para tu control. El OBJECIONES no lo lleva. Si esta
-            # corrida no deja nada que revisar, tampoco se queda el REVISAR de
-            # una corrida anterior: su hoja A_MANO_EN_DGH mandaría digitar
-            # facturas que ahora sí van en el archivo (revisión del 19-10).
-            ruta_rev = salida_lote / f"REVISAR (no van en el cargue){sufijo}.xlsx"
-            if (
-                no_cruzados
-                or ajustados
-                or completados
-                or reubicados
-                or raros_lote
-                or no_aceptados_lote
-                or f_a_mano
-            ):
-                wb_rev = openpyxl.Workbook()
-                ws_nc = wb_rev.active
-                ws_nc.title = "NO_INCLUIDOS"
-                if f_a_mano:
-                    pos_ = {c: i for i, (c, _) in enumerate(COLS_OBJECIONES)}
-                    ws_am = wb_rev.create_sheet("A_MANO_EN_DGH", 0)
-                    escribir_hoja(
-                        ws_am,
-                        [
-                            "factura (CRNCXC)",
-                            "servicio (SLNSERPRO)",
-                            "código de glosa (CRNCONOBJ)",
-                            "valor a objetar (CROVALOBJ)",
-                            "tipo de objeción (CROTIPOBJ)",
-                            "observación (CRDOBSERV)",
-                            "por qué va a mano",
-                            "ojo (de esta factura)",
-                        ],
-                        [
-                            [
-                                r_[pos_["CRNCXC"]],
-                                r_[pos_["SLNSERPRO"]],
-                                r_[pos_["CRNCONOBJ"]],
-                                r_[pos_["CROVALOBJ"]],
-                                r_[pos_["CROTIPOBJ"]],
-                                r_[pos_["CRDOBSERV"]],
-                                "DGH contestó «no se encontraron servicios seleccionables» "
-                                "al cargarla por archivo: se digita en su pantalla (DGH-14)",
-                                " · ".join(ojo_a_mano.get(norm_factura(r_[pos_["CRNCXC"]]), [])),
-                            ]
-                            for r_ in f_a_mano
-                        ],
-                    )
-                escribir_hoja(
-                    ws_nc,
-                    [
-                        "factura",
-                        "id_detalle",
-                        "codigo_servicio",
-                        "descripcion",
-                        "valor_glosado",
-                        "motivo",
-                        "observacion (inicio)",
-                    ],
-                    no_cruzados,
-                )
-                if ajustados:
-                    ws_aj = wb_rev.create_sheet("VALOR_AJUSTADO")
-                    escribir_hoja(
-                        ws_aj,
-                        [
-                            "factura",
-                            "id_detalle",
-                            "SLNSERPRO",
-                            "descripcion",
-                            "valor_glosado_portal",
-                            "valor_objetado_capado",
-                            "observacion (inicio)",
-                        ],
-                        ajustados,
-                    )
-                if completados:
-                    ws_co = wb_rev.create_sheet("COMPLETADOS")
-                    escribir_hoja(
-                        ws_co,
-                        [
-                            "factura",
-                            "id_detalle",
-                            "codigo_portal",
-                            "descripcion_portal",
-                            "valor_glosado_portal",
-                            "valor_objetado",
-                            "SLNSERPRO (renglón DGH elegido)",
-                            "descripcion DGH",
-                            "por qué ese renglón",
-                            "observacion (inicio)",
-                        ],
-                        completados,
-                    )
-                if reubicados:
-                    ws_re = wb_rev.create_sheet("REUBICADOS")
-                    escribir_hoja(
-                        ws_re,
-                        [
-                            "factura",
-                            "id_detalle",
-                            "codigo_portal",
-                            "descripcion_portal",
-                            "valor_glosado_portal",
-                            "valor_objetado",
-                            "SLNSERPRO que dio el cruce",
-                            "cupo que le quedaba",
-                            "SLNSERPRO (renglón DGH donde va)",
-                            "descripcion DGH",
-                            "por qué ese renglón",
-                            "observacion (inicio)",
-                        ],
-                        reubicados,
-                    )
-                if raros_lote:
-                    ws_ra = wb_rev.create_sheet("CODIGO_CON_ESPACIOS")
-                    escribir_hoja(
-                        ws_ra,
-                        [
-                            "factura",
-                            "SLNSERPRO escrito (limpio)",
-                            "cómo viene en la base DGH",
-                            "renglones del OBJECIONES",
-                            "valor objetado",
-                            "qué hacer",
-                        ],
-                        [
-                            r
-                            + [
-                                "Un espacio común al final no molesta a DGH. Si DGH contesta "
-                                "que la cuenta no tiene ese servicio, vuelva a correr con "
-                                "--rechazados y el archivo de errores."
-                            ]
-                            for r in raros_lote
-                        ],
-                    )
-                if no_aceptados_lote:
-                    ws_na = wb_rev.create_sheet("NO_ACEPTADOS_DGH")
-                    escribir_hoja(
-                        ws_na,
-                        ["factura", "código de la base que NO se usó", "por qué"],
-                        no_aceptados_lote,
-                    )
-                wb_rev.save(ruta_rev)
-            elif ruta_rev.exists():
-                ruta_rev.unlink()
-                logger.info(
-                    "  Se borró el REVISAR de una corrida anterior: esta no dejó nada que revisar."
-                )
-
-            # El OBJECIONES TERMINADO se revisa contra las reglas fijas (CLAUDE.md)
-            # y la base DGH, leyendo el archivo que quedó en disco.
-            verificacion = None
-            if base_ok and not sin_cargue:
-                # Import aquí: el verificador toma de este módulo el formato de
-                # las 16 columnas (una sola definición). Si no lo copiaron junto
-                # al bot, se avisa y se sigue: los archivos ya están escritos.
-                try:
-                    import verificar_objeciones_dgh
-                except ImportError:
-                    verificar_objeciones_dgh = None
-                    logger.error(
-                        "  NO SE VERIFICÓ el OBJECIONES: falta verificar_objeciones_dgh.py "
-                        "en la misma carpeta que este bot. Cópielo y vuelva a correr antes "
-                        "de subir."
-                    )
-                if verificar_objeciones_dgh is not None:
-                    indice_ = verificar_objeciones_dgh.indice_desde_cruces(cruces)
-                    try:
-                        verificacion = verificar_objeciones_dgh.verificar(
-                            ruta_obj,
-                            indice_,
-                            **(
-                                {
-                                    "a_mano": {
-                                        verificar_objeciones_dgh.clave_factura(f_) for f_ in a_mano
-                                    }
-                                }
-                                if a_mano
-                                else {}
-                            ),
-                        )
-                    except TypeError:
-                        # Un verificar_objeciones_dgh.py de antes, copiado al
-                        # lado del bot: revisa todo menos lo «no seleccionable».
-                        logger.error(
-                            "  OJO: el verificar_objeciones_dgh.py que está junto al bot es de "
-                            "otra versión y no revisa las facturas «no seleccionables». "
-                            "Cópielo de nuevo junto con este bot."
-                        )
-                        verificacion = verificar_objeciones_dgh.verificar(ruta_obj, indice_)
-                    for linea in verificacion.lineas():
-                        (logger.info if verificacion.verde else logger.error)("  %s", linea)
-
             resumen.append(
-                {
-                    "nombre": nombre,
-                    "filas": len(f_obj),
-                    "facturas": n_facturas_obj,
-                    "glosas": len(d["f_glosas"]),
-                    "no_esta": n_no_esta,
-                    "sin_cupo": n_sin_cupo,
-                    "solo_no_aceptados": n_no_aceptados,
-                    "completados": len(completados),
-                    "reubicados": len(reubicados),
-                    "ajustados": len(ajustados),
-                    "raros": len(raros_lote),
-                    "no_aceptados": len(no_aceptados_lote),
-                    "a_mano_filas": len(f_a_mano),
-                    "a_mano_facturas": n_fact_a_mano,
-                    "facturas_lote": len(facturas_lote),
-                    "sin_cargue": sin_cargue,
-                    "verificacion": verificacion,
-                }
+                armar_lote(
+                    nombre,
+                    d,
+                    salida=salida,
+                    fecha=fecha,
+                    control=control,
+                    cruces=cruces,
+                    base_ok=base_ok,
+                    f_serv=f_serv,
+                    omitidas=omitidas,
+                    a_mano=a_mano,
+                    sacar_no_seleccionables=args.sacar_no_seleccionables,
+                    incluir_no_cruzados=args.incluir_no_cruzados,
+                )
             )
 
     except ValueError as exc:

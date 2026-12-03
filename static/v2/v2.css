@@ -1496,6 +1496,10 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-sub .v2-tenue { font-weight: 400; }
 .eu-texto { white-space: normal; min-width: 220px; line-height: 1.4; }
 .eu-acciones { display: grid; gap: 10px; }
+/* Los botones del paquete de COOSALUD (VCO y OBJECIONES), en una fila que se
+   acomoda sola en pantallas angostas (03-12-2026). */
+.eu-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.eu-botones > p { flex: 1 1 100%; margin: 4px 0 0; }
 .eu-accion {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
   padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-subtle);

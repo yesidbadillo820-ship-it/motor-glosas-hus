@@ -30,8 +30,17 @@ los días de la hoja de Cartera, nunca con la radicación de VCO. Sale, en este 
 La factura que no sale en ninguno va sin respuesta en la planilla y en la lista de
 «falta la radicación»: el robot de VCO la salta y la pantalla la nombra.
 
-LO QUE NO HACE. No sube nada a VCO ni a DGH, no toca la bandeja, no llama a la IA y
-no arma el OBJECIONES de recepción (eso es la Parte 3, con la base de DGH).
+CONTESTAR EN VCO (Parte 2). El piloto y el resto van por la cola de Lotes de siempre
+(`mandar_a_vco`); los corre el robot del PC.
+
+LOS OBJECIONES PARA DGH (Parte 3, CO-16 a CO-24). Con la base de DGH de las facturas
+del paquete (la busca el robot del PC o se sube), un OBJECIONES por lote de 300 con el
+código del consolidado (`consolidar_coosalud.armar_lote`) y el verificador de
+`tools/verificar_objeciones_dgh.py`; con ROJO no se descarga. Si DGH devuelve errores,
+se sube su Excel y sale el lote COMPLETO otra vez (DGH-01). Ver `armar_objeciones`.
+
+LO QUE NO HACE. No sube nada a VCO ni a DGH por su cuenta (VCO va por la cola, con su
+piloto y la orden del auditor), no toca la bandeja y no llama a la IA.
 """
 
 from __future__ import annotations
@@ -289,6 +298,28 @@ def _listas(grupos: list[tuple[str, list[str]]]) -> list[tuple[str, str, list[st
     return listas
 
 
+def _lotes_del_zip(
+    coo: Any, org: Any, zip_path: Path, trabajo: Path, avisar: Callable[[str], None]
+) -> list[tuple[str, dict[str, Any]]]:
+    """Organiza el ZIP del portal en lotes de 300 (CO-01) y consolida cada lote con
+    `consolidar_coosalud.consolidar_lote`. Lo usan el paquete y sus OBJECIONES."""
+    org.organizar_zip(zip_path, trabajo, NOMBRE_CARGUE, max_por_lote=MAX_POR_LOTE)
+    lotes = coo.descubrir_lotes(trabajo / NOMBRE_CARGUE)
+    salida: list[tuple[str, dict[str, Any]]] = []
+    for i, (nombre, archivos) in enumerate(lotes.items(), start=1):
+        avisar(f"Consolidando {nombre or 'el paquete'} ({i} de {len(lotes)})…")
+        if not archivos.get(coo.CARPETA_GLOSAS) or not archivos.get(coo.CARPETA_DETALLES):
+            raise PaqueteInvalido(
+                f"El {nombre or 'paquete'} no trae archivos de GLOSAS o de DETALLE: "
+                "el ZIP parece incompleto. Bájelo otra vez del portal."
+            )
+        try:
+            salida.append((nombre, coo.consolidar_lote(archivos)))
+        except ValueError as e:
+            raise PaqueteInvalido(f"No se pudo leer un archivo del portal: {e}") from e
+    return salida
+
+
 def armar(
     contenido: bytes,
     *,
@@ -325,23 +356,11 @@ def armar(
         )
         zip_path = trabajo / "paquete.zip"
         zip_path.write_bytes(contenido)
-        org.organizar_zip(zip_path, trabajo, NOMBRE_CARGUE, max_por_lote=MAX_POR_LOTE)
-        lotes = coo.descubrir_lotes(trabajo / NOMBRE_CARGUE)
 
         # 2. Consolidar por lote (los consolidados de siempre) y juntar todo.
         partes_glosas, partes_fact, partes_det = [], [], []
         por_lote: list[dict[str, Any]] = []
-        for i, (nombre, archivos) in enumerate(lotes.items(), start=1):
-            avisar(f"Consolidando {nombre or 'el paquete'} ({i} de {len(lotes)})…")
-            if not archivos.get(coo.CARPETA_GLOSAS) or not archivos.get(coo.CARPETA_DETALLES):
-                raise PaqueteInvalido(
-                    f"El {nombre or 'paquete'} no trae archivos de GLOSAS o de DETALLE: "
-                    "el ZIP parece incompleto. Bájelo otra vez del portal."
-                )
-            try:
-                d = coo.consolidar_lote(archivos)
-            except ValueError as e:
-                raise PaqueteInvalido(f"No se pudo leer un archivo del portal: {e}") from e
+        for nombre, d in _lotes_del_zip(coo, org, zip_path, trabajo, avisar):
             destino = salida / "CONSOLIDADOS" / nombre if nombre else salida / "CONSOLIDADOS"
             destino.mkdir(parents=True, exist_ok=True)
             coo.escribir_consolidados(destino, f" {nombre}" if nombre else "", d)
@@ -1134,41 +1153,59 @@ def correr(
                 codigo=proceso.codigo,
                 avisar=avisar,
             )
-            proceso.tipo_archivo = TIPO
-            antes = resumen_de(proceso)
-            if antes.get("lotes_vco"):
-                # Lo que ya salió a VCO no se olvida al volver a armar.
-                resumen["lotes_vco"] = antes["lotes_vco"]
-            proceso.resumen_json = json.dumps(resumen, ensure_ascii=False, default=str)
-            proceso.estado = pe.TERMINADO
-            proceso.paso_actual = None
-            proceso.error = None
-            proceso.terminado_en = ahora_utc()
-            proceso.duracion_s = round(time.monotonic() - inicio, 2)
-            rta = resumen["respuestas"]
-            pe._evento(
-                db,
-                proceso,
-                "PASO",
-                f"Paquete COOSALUD: {resumen['facturas']} facturas, {resumen['glosas']} glosas. "
-                f"RE9502 {rta['RE9502']}, RE9901 {rta['RE9901']}, calidad para las médicas "
-                f"{rta['calidad_medicas']}. Radicación de Cartera: {resumen['radicacion']['con']} "
-                f"facturas; sin ella, {resumen['radicacion']['sin']}.",
-            )
-            ver = resumen["verificacion"]
-            pe._evento(
-                db,
-                proceso,
-                "REGLAS",
-                "Planilla de VCO "
-                + ("VERDE" if ver["verde"] else "ROJO")
-                + f": portal {ver['glosas_portal']} glosas, planilla {ver['glosas_planilla']}, "
-                f"faltan {ver['faltan']}, sobran {ver['sobran']}, distintas {ver['distintas']}; "
-                f"el lector del robot lee {ver['lector_del_robot_glosas']} de {ver['contestadas']} "
-                "con respuesta.",
-            )
-            pe._evento(db, proceso, "TERMINADO", f"Terminado en {proceso.duracion_s} s.")
-            db.commit()
+            with _cerrojo_resumen:
+                db.refresh(proceso)
+                proceso.tipo_archivo = TIPO
+                antes = resumen_de(proceso)
+                # Lo que ya salió a VCO y lo de los OBJECIONES (la base, los errores de DGH,
+                # la orden del auditor) no se olvida al volver a armar.
+                for clave in CLAVES_QUE_SE_CONSERVAN:
+                    if antes.get(clave):
+                        resumen[clave] = antes[clave]
+                obj = resumen.get("objeciones") or {}
+                otra_fecha = obj.get("fecha_cargue") not in (None, resumen["fecha_cargue"])
+                if otra_fecha:
+                    # G-01: el OBJECIONES lleva la fecha del cargue; con otra, se vuelve a armar.
+                    resumen.pop("objeciones", None)
+                    shutil.rmtree(carpeta / CARPETA_OBJECIONES, ignore_errors=True)
+                proceso.resumen_json = json.dumps(resumen, ensure_ascii=False, default=str)
+                proceso.estado = pe.TERMINADO
+                proceso.paso_actual = None
+                proceso.error = None
+                proceso.terminado_en = ahora_utc()
+                proceso.duracion_s = round(time.monotonic() - inicio, 2)
+                rta = resumen["respuestas"]
+                pe._evento(
+                    db,
+                    proceso,
+                    "PASO",
+                    f"Paquete COOSALUD: {resumen['facturas']} facturas, {resumen['glosas']} glosas. "
+                    f"RE9502 {rta['RE9502']}, RE9901 {rta['RE9901']}, calidad para las médicas "
+                    f"{rta['calidad_medicas']}. Radicación de Cartera: {resumen['radicacion']['con']} "
+                    f"facturas; sin ella, {resumen['radicacion']['sin']}.",
+                )
+                ver = resumen["verificacion"]
+                pe._evento(
+                    db,
+                    proceso,
+                    "REGLAS",
+                    "Planilla de VCO "
+                    + ("VERDE" if ver["verde"] else "ROJO")
+                    + f": portal {ver['glosas_portal']} glosas, planilla {ver['glosas_planilla']}, "
+                    f"faltan {ver['faltan']}, sobran {ver['sobran']}, distintas {ver['distintas']}; "
+                    f"el lector del robot lee {ver['lector_del_robot_glosas']} de {ver['contestadas']} "
+                    "con respuesta.",
+                )
+                if otra_fecha:
+                    pe._evento(
+                        db,
+                        proceso,
+                        "PASO",
+                        "Cambió la fecha del cargue: los OBJECIONES de antes se borraron. Vuelva a "
+                        "armarlos, con la base de DGH que ya está (G-01).",
+                    )
+                pe._evento(db, proceso, "TERMINADO", f"Terminado en {proceso.duracion_s} s.")
+                db.commit()
         except PaqueteInvalido as e:
             db.rollback()
             proceso = db.get(ProcesoEntradaRecord, proceso_id)
@@ -1370,15 +1407,14 @@ def mandar_a_vco(db: Any, proceso: Any, usuario: Any, *, resto: bool = False) ->
         raise
     except ValueError as e:
         raise NoSePuedeMandar(str(e)) from e
-    r.setdefault("lotes_vco", []).append(
-        {
-            "id": lote.id,
-            "piloto": lote.solo_factura,
-            "creado_en": ahora_utc().isoformat(),
-            "por": usuario.email,
-        }
-    )
-    proceso.resumen_json = json.dumps(r, ensure_ascii=False, default=str)
+    salio = {
+        "id": lote.id,
+        "piloto": lote.solo_factura,
+        "creado_en": ahora_utc().isoformat(),
+        "por": usuario.email,
+    }
+    # Con el cerrojo y leído otra vez: los OBJECIONES se arman en un hilo y no se pisan.
+    _cambiar_resumen(db, proceso, lambda x: x.setdefault("lotes_vco", []).append(salio))
     pe._evento(
         db,
         proceso,
@@ -1394,3 +1430,1012 @@ def mandar_a_vco(db: Any, proceso: Any, usuario: Any, *, resto: bool = False) ->
     )
     db.commit()
     return lote
+
+
+# ── Parte 3: OBJECIONES para DGH desde el paquete (CO-16 a CO-24) ──────────
+#
+# Con la base de DGH de las facturas del paquete (CO-16: sin base no se sube), un
+# OBJECIONES por lote de 300 (DGH-02), armado con el código de siempre
+# (`consolidar_coosalud.armar_lote`), con los nombres de CO-18 y la fecha del cargue
+# (G-01), y revisado por `tools/verificar_objeciones_dgh.py` sobre los archivos ya
+# terminados, todos juntos (CO-24): el de un lote en ROJO no se descarga.
+#
+# La base la busca el robot del PC en la sesión del auditor (Descargas, Escritorio y
+# Documentos), con la ficha «coosalud-base-dgh» de Robots (`tools/filtrar_base_dgh.py
+# --buscar --proceso N`), y se la sube al motor. También se puede subir desde la
+# página.
+#
+# Si DGH devuelve errores, se sube su Excel y sale otra vez el archivo COMPLETO
+# (DGH-01). «La cuenta por cobrar no tiene asociado el servicio» se completa en otro
+# renglón de la factura (CO-24). La factura que DGH dice que ya está objetada sale del
+# reintento (DGH-01). La «no seleccionable» solo sale con la orden del auditor (DGH-01,
+# DGH-14).
+
+BOT_BASE_DGH = "coosalud-base-dgh"
+CARPETA_BASE = "BASE DGH"
+CARPETA_ERRORES = "ERRORES DGH"
+CARPETA_OBJECIONES = "OBJECIONES"
+ARCHIVO_YA_OBJETADAS = "FACTURAS YA OBJETADAS.txt"
+LEEME_OBJECIONES = "LEEME OBJECIONES.txt"
+MAX_BYTES_BASE = 90 * 1024 * 1024
+MAX_BYTES_ERRORES = 15 * 1024 * 1024
+MAX_ARCHIVOS_ERRORES = 30
+ARMANDO, LISTO, FALLO = "ARMANDO", "LISTO", "ERROR"
+#: Lo que no se olvida al volver a armar el paquete (`correr`).
+CLAVES_QUE_SE_CONSERVAN = (
+    "lotes_vco",
+    "objeciones",
+    "errores_dgh",
+    "orden_sacar_no_seleccionables",
+    "trabajo_base_dgh",
+)
+
+_cerrojo_resumen = threading.Lock()
+
+
+class NoSePuedeObjetar(ValueError):
+    """Los OBJECIONES no se pueden armar, o ese archivo no se entrega. El mensaje va a
+    la pantalla."""
+
+
+def _miles(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def _cambiar_resumen(
+    db: Any, proceso: Any, cambio: Callable[[dict[str, Any]], None]
+) -> dict[str, Any]:
+    """Cambia el resumen del proceso leyéndolo otra vez de la base, con el cerrojo: los
+    OBJECIONES se arman en un hilo y no pueden pisar, por ejemplo, un lote que salió a
+    VCO mientras tanto."""
+    with _cerrojo_resumen:
+        db.refresh(proceso)
+        r = resumen_de(proceso)
+        cambio(r)
+        proceso.resumen_json = json.dumps(r, ensure_ascii=False, default=str)
+        db.commit()
+    return r
+
+
+def _armando(proceso_id: int) -> bool:
+    from app.services import procesos_entrada as pe
+
+    with pe._cerrojo:
+        return proceso_id in pe._corriendo
+
+
+def _reservar(proceso_id: int) -> bool:
+    """Aparta el proceso para armar sus OBJECIONES, con el cerrojo (dos pedidos a la vez
+    no arman dos veces). False si ya hay algo corriendo en él."""
+    from app.services import procesos_entrada as pe
+
+    with pe._cerrojo:
+        if proceso_id in pe._corriendo:
+            return False
+        pe._corriendo.add(proceso_id)
+        return True
+
+
+def _soltar(proceso_id: int) -> None:
+    from app.services import procesos_entrada as pe
+
+    with pe._cerrojo:
+        pe._corriendo.discard(proceso_id)
+
+
+def facturas_del_paquete(proceso: Any) -> list[str]:
+    """Las facturas del paquete con el número largo de DGH, las mismas del
+    FACTURAS_n_PARA_BASE_DGH.txt de la entrega. Es la lista que usa el robot del PC."""
+    for a in resumen_de(proceso).get("archivos") or []:
+        nombre = str(a.get("nombre", ""))
+        if nombre.startswith("FACTURAS_") and nombre.endswith("_PARA_BASE_DGH.txt"):
+            ruta = archivo_de_la_entrega(proceso.codigo, str(a.get("ruta", "")))
+            if ruta is not None:
+                texto = ruta.read_text(encoding="utf-8")
+                return [x.strip() for x in texto.splitlines() if x.strip()]
+    return []
+
+
+def ruta_de_la_base(codigo: str) -> Optional[Path]:
+    carpeta = carpeta_del_proceso(codigo) / CARPETA_BASE
+    archivos = sorted(p for p in carpeta.iterdir() if p.is_file()) if carpeta.is_dir() else []
+    return archivos[-1] if archivos else None
+
+
+def _nombre_seguro(nombre: str, defecto: str) -> str:
+    limpio = "".join(
+        c for c in Path(nombre or "").name if c not in '<>:"/\\|?*' and ord(c) >= 32
+    ).strip(" .")
+    if not limpio:
+        return defecto
+    p = Path(limpio)
+    return f"{p.stem[:100]}{p.suffix[:10]}"
+
+
+def guardar_base(db: Any, proceso: Any, *, nombre: str, contenido: bytes, quien: str) -> Path:
+    """La base de DGH del paquete. Queda una sola: la nueva reemplaza a la anterior
+    (CO-17: cada factura de una sola base)."""
+    from app.services import procesos_entrada as pe
+
+    ext = Path(nombre or "").suffix.lower()
+    if ext not in (".xlsx", ".csv", ".txt"):
+        raise NoSePuedeObjetar(
+            "La base de DGH es el Excel (.xlsx) del export de servicios facturados de DGH, o "
+            "el que arma el robot del PC (también sirve un .csv)."
+        )
+    if not contenido:
+        raise NoSePuedeObjetar("El archivo de la base llegó vacío.")
+    if len(contenido) > MAX_BYTES_BASE:
+        raise NoSePuedeObjetar(
+            f"La base pesa más de {MAX_BYTES_BASE // (1024 * 1024)} MB. Use «Buscar la base en "
+            "el PC»: el robot la recorta a las facturas del paquete."
+        )
+    if ext == ".xlsx" and not contenido.startswith(b"PK"):
+        raise NoSePuedeObjetar("Ese archivo no es un Excel .xlsx: ábralo y guárdelo como .xlsx.")
+    carpeta = carpeta_del_proceso(proceso.codigo) / CARPETA_BASE
+    shutil.rmtree(carpeta, ignore_errors=True)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / _nombre_seguro(nombre, f"BASE DGH{ext}")
+    ruta.write_bytes(contenido)
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"Llegó la base de DGH «{ruta.name}» ({_miles(len(contenido))} bytes): {quien}.",
+    )
+    db.commit()
+    return ruta
+
+
+def _ya_objetadas(codigo: str) -> list[str]:
+    ruta = carpeta_del_proceso(codigo) / ARCHIVO_YA_OBJETADAS
+    if not ruta.is_file():
+        return []
+    return [x.strip() for x in ruta.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def _agregar_ya_objetadas(codigo: str, facturas: Iterable[str]) -> int:
+    """Suma facturas a FACTURAS YA OBJETADAS.txt del paquete (CO-22). Devuelve las nuevas."""
+    coo = _importar("consolidar_coosalud")
+    actuales = _ya_objetadas(codigo)
+    vistas = {coo.norm_factura(f) for f in actuales}
+    nuevas: list[str] = []
+    for f in facturas:
+        corta = coo.norm_factura(f)
+        if corta and corta not in vistas:
+            vistas.add(corta)
+            nuevas.append(coo.factura_dgh(corta))
+    if nuevas:
+        ruta = carpeta_del_proceso(codigo) / ARCHIVO_YA_OBJETADAS
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(_texto_lista(actuales + nuevas), encoding="utf-8")
+    return len(nuevas)
+
+
+def _facturas_del_texto(contenido: bytes) -> list[str]:
+    """Las facturas de un TXT (una por renglón, o separadas por comas o espacios)."""
+    coo = _importar("consolidar_coosalud")
+    try:
+        texto = contenido.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        texto = contenido.decode("latin-1")
+    salida: list[str] = []
+    for pieza in texto.replace(",", " ").replace(";", " ").split():
+        corta = coo.norm_factura(pieza)
+        if corta and any(ch.isdigit() for ch in corta) and corta not in salida:
+            salida.append(corta)
+    return salida
+
+
+def _consecutivos(ruta_obj: Optional[Path]) -> dict[str, str]:
+    """CDCONSEC → CRNCXC del OBJECIONES de un lote (el que se subió a DGH)."""
+    if ruta_obj is None or not ruta_obj.is_file():
+        return {}
+    wb = load_workbook(ruta_obj, read_only=True, data_only=True)
+    try:
+        filas = wb.active.iter_rows(values_only=True)
+        enc = [str(c or "").strip().upper() for c in next(filas, ())]
+        if "CDCONSEC" not in enc or "CRNCXC" not in enc:
+            return {}
+        i_c, i_f = enc.index("CDCONSEC"), enc.index("CRNCXC")
+        return {
+            str(f[i_c]).strip(): str(f[i_f]).strip()
+            for f in filas
+            if f and len(f) > max(i_c, i_f) and f[i_c] is not None and f[i_f]
+        }
+    finally:
+        wb.close()
+
+
+def leer_errores_de_dgh(ruta: Path, objeciones_del_lote: Optional[Path] = None) -> dict[str, Any]:
+    """Lo que trae un Excel de errores de DGH, leído con los lectores de siempre:
+    `consolidar_coosalud.leer_rechazados_dgh` (el servicio que la cuenta no tiene y la
+    factura no seleccionable) y `corregir_errores_dgh.leer_errores` (la factura ya
+    objetada y los errores de valor, por consecutivo, que se cruza con el OBJECIONES del
+    lote para saber de qué factura es cada uno)."""
+    coo = _importar("consolidar_coosalud")
+    corr = _importar("corregir_errores_dgh")
+    otros: list[str] = []
+    a_mano: set[str] = set()
+    try:
+        no_asociados = coo.leer_rechazados_dgh([ruta], otros, a_mano)
+    except ValueError as e:
+        raise NoSePuedeObjetar(str(e)) from e
+    try:
+        por_consecutivo = corr.leer_errores(ruta)
+    except Exception:  # noqa: BLE001 — otro formato: los mensajes ya se leyeron arriba
+        por_consecutivo = {}
+    mapa = _consecutivos(objeciones_del_lote)
+    ya: set[str] = set()
+    ya_sin_factura = 0
+    de_valor: list[str] = []
+    for consec, e in por_consecutivo.items():
+        factura = mapa.get(str(consec).strip())
+        if e.get("ya"):
+            if factura:
+                ya.add(coo.norm_factura(factura))
+            else:
+                ya_sin_factura += 1
+        elif e.get("valores") or e.get("totales"):
+            de_valor.append(factura or f"consecutivo {consec}")
+    conocidos = (corr.RE_YA, corr.RE_VALOR, corr.RE_TOTAL)
+    otros = [m for m in otros if not any(rx.search(m) for rx in conocidos)]
+    return {
+        "no_asociados": sorted(f"{f} {c}" for f, c in no_asociados),
+        "no_seleccionables": sorted(a_mano),
+        "ya_objetadas": sorted(ya),
+        "ya_sin_factura": ya_sin_factura,
+        "de_valor": de_valor[:30],
+        "otros": otros[:20],
+    }
+
+
+def _rango(coo: Any, facturas: list[str]) -> tuple[str, str]:
+    if not facturas:
+        return "", ""
+    return coo.factura_dgh(facturas[0]), coo.factura_dgh(facturas[-1])
+
+
+def _orden_de_factura(coo: Any) -> Callable[[str], tuple[int, str]]:
+    return lambda f: (coo._num_factura(f) or 0, f)
+
+
+def armar_objeciones(
+    zip_path: Path,
+    *,
+    base: Path,
+    fecha_cargue: date,
+    salida: Path,
+    errores: Iterable[Path] = (),
+    ya_objetadas: Iterable[str] = (),
+    sacar_no_seleccionables: bool = False,
+    codigo: str = "",
+    avisar: Callable[[str], None] = lambda _t: None,
+) -> dict[str, Any]:
+    """Arma en `salida` los OBJECIONES del paquete, uno por lote, y devuelve su resumen.
+
+    Lanza `PaqueteInvalido` con un mensaje para la pantalla si la base no sirve."""
+    coo = _importar("consolidar_coosalud")
+    org = _importar("organizar_cargue_masivo_coosalud")
+    ver = _importar("verificar_objeciones_dgh")
+    avisos = _Avisos()
+    registros = [logging.getLogger(n) for n in ("consolidar_coosalud", "cargue_coosalud")]
+    for reg in registros:
+        reg.addHandler(avisos)
+    errores = list(errores)
+    trabajo = Path(tempfile.mkdtemp(prefix="objeciones_coosalud_"))
+    try:
+        shutil.rmtree(salida, ignore_errors=True)
+        salida.mkdir(parents=True, exist_ok=True)
+        avisar("Organizando el ZIP del portal…")
+        lotes = _lotes_del_zip(coo, org, zip_path, trabajo, avisar)
+
+        # Los errores de DGH de cargues anteriores (CO-24, DGH-01).
+        rechazados: set[tuple[str, str]] = set()
+        a_mano: set[str] = set()
+        for ruta in errores:
+            try:
+                rechazados |= coo.leer_rechazados_dgh([ruta], [], a_mano)
+            except ValueError as e:
+                raise PaqueteInvalido(str(e)) from e
+        omitidas = {coo.norm_factura(f) for f in ya_objetadas} - {""}
+        orden = _orden_de_factura(coo)
+        trabajadas = {coo.norm_factura(s["factura"]) for _n, d in lotes for s in d["glosados"]}
+        pendientes = trabajadas - omitidas
+        if not pendientes:
+            raise PaqueteInvalido(
+                "Todas las facturas del paquete ya están objetadas en DGH: no hay OBJECIONES "
+                "que armar (CO-22)."
+            )
+        avisar(f"Leyendo la base de DGH ({base.name})…")
+        try:
+            f_serv, cruces = coo.cargar_base_dgh(base, pendientes, rechazados)
+        except ValueError as e:
+            desde, hasta = _rango(coo, sorted(pendientes, key=orden))
+            raise PaqueteInvalido(
+                f"La base de DGH no sirve para este paquete: {e} Las facturas del paquete van "
+                f"de la {desde} a la {hasta}."
+            ) from e
+
+        fecha = datetime.combine(fecha_cargue, datetime.min.time())
+        etiqueta = fecha_cargue.strftime("%d-%m-%Y")
+        hechos: list[tuple[str, dict[str, Any]]] = []
+        for i, (nombre, d) in enumerate(lotes, start=1):
+            lote = nombre or "LOTE 01"
+            avisar(f"Armando el OBJECIONES del {lote} ({i} de {len(lotes)})…")
+            hechos.append(
+                (
+                    lote,
+                    coo.armar_lote(
+                        nombre,
+                        d,
+                        salida=salida,
+                        fecha=fecha,
+                        control={},
+                        cruces=cruces,
+                        base_ok=True,
+                        f_serv=f_serv,
+                        omitidas=omitidas,
+                        a_mano=a_mano,
+                        sacar_no_seleccionables=sacar_no_seleccionables,
+                        con_consolidados=False,
+                        nombres={
+                            "objeciones": f"OBJECIONES COOSALUD {etiqueta} {lote}.xlsx",
+                            "revisar": f"REVISAR COOSALUD {etiqueta} {lote} (no se sube).xlsx",
+                            "servicios": f"SERVICIOS FACTURADOS COOSALUD {lote}.xlsx",
+                        },
+                        verificar=False,
+                    ),
+                )
+            )
+
+        # CO-24: el verificador sobre los archivos terminados, todos juntos (así revisa
+        # también que ninguna factura vaya en dos OBJECIONES).
+        avisar("Verificando los OBJECIONES con las reglas de DGH…")
+        rutas = [res["ruta_obj"] for _l, res in hechos if res["ruta_obj"]]
+        resultados = ver.verificar_varios(
+            rutas,
+            ver.indice_desde_cruces(cruces),
+            a_mano={ver.clave_factura(f) for f in a_mano},
+        )
+        por_ruta = {str(p): v for p, v in zip(rutas, resultados)}
+
+        def rel(p: Optional[Path]) -> Optional[str]:
+            return p.relative_to(salida).as_posix() if p else None
+
+        lotes_out: list[dict[str, Any]] = []
+        for lote, res in hechos:
+            v = por_ruta.get(str(res["ruta_obj"])) if res["ruta_obj"] else None
+            lotes_out.append(
+                {
+                    "nombre": lote,
+                    "objeciones": rel(res["ruta_obj"]),
+                    "revisar": rel(res["ruta_rev"]),
+                    "servicios": rel(res["ruta_serv"]),
+                    "filas": res["filas"],
+                    "facturas": res["facturas"],
+                    "facturas_lote": res["facturas_lote"],
+                    "glosas": res["glosas"],
+                    "valor": res["valor_objetado"],
+                    "valor_no_incluido": res["valor_no_incluido"],
+                    "completados": res["completados"],
+                    "reubicados": res["reubicados"],
+                    "ajustados": res["ajustados"],
+                    "no_incluidos": res["no_esta"] + res["sin_cupo"] + res["solo_no_aceptados"],
+                    "no_esta": res["no_esta"],
+                    "sin_cupo": res["sin_cupo"],
+                    "raros": res["raros"],
+                    "no_aceptados": res["no_aceptados"],
+                    "a_mano_facturas": res["a_mano_facturas"],
+                    "sin_cargue": res["sin_cargue"],
+                    "verde": bool(v is not None and v.verde),
+                    "veredicto": (
+                        v.veredicto()
+                        if v is not None
+                        else "No hay archivo para subir: todo el lote va a mano en DGH (DGH-14)."
+                    ),
+                    "lineas": v.lineas()[:40] if v is not None else [],
+                }
+            )
+
+        # CO-21: las facturas que no están en la base, con cuántas son, cuánto suman y
+        # qué rango bajar de DGH. Van en su TXT, fuera del OBJECIONES.
+        en_base = set(cruces.get("facturas") or ())
+        faltan = sorted(pendientes - en_base, key=orden)
+        sin_base = set(faltan)
+        valor_faltan = sum(
+            coo.a_numero(s.get("valor_glosado")) or 0.0
+            for _n, d in lotes
+            for s in d["glosados"]
+            if coo.norm_factura(s["factura"]) in sin_base
+        )
+        txt_faltan = None
+        if faltan:
+            txt_faltan = salida / f"FALTAN EN LA BASE DE DGH ({len(faltan)}).txt"
+            txt_faltan.write_text(
+                _texto_lista(coo.factura_dgh(f) for f in faltan), encoding="utf-8"
+            )
+        desde, hasta = _rango(coo, faltan)
+        o: dict[str, Any] = {
+            "facturas": len(trabajadas),
+            "en_base": len(pendientes & en_base),
+            "ya_objetadas": len(trabajadas & omitidas),
+            "faltan": {
+                "facturas": len(faltan),
+                "valor": round(valor_faltan, 2),
+                "lista": [coo.factura_dgh(f) for f in faltan[:60]],
+                "desde": desde,
+                "hasta": hasta,
+                "txt": rel(txt_faltan),
+            },
+            "lotes": lotes_out,
+            "verde": bool(rutas) and all(x["verde"] for x in lotes_out if x["objeciones"]),
+            "no_seleccionables": sorted(coo.factura_dgh(f) for f in a_mano)[:60],
+            "sacar_no_seleccionables": sacar_no_seleccionables,
+            "con_errores_dgh": len(errores),
+            "avisos": avisos.textos[:30],
+        }
+        o["leeme"] = _escribir_leeme_objeciones(salida, codigo, etiqueta, base.name, o)
+        o["zip"] = _empacar_objeciones(salida, codigo, etiqueta, lotes_out)
+        return o
+    finally:
+        for reg in registros:
+            reg.removeHandler(avisos)
+        shutil.rmtree(trabajo, ignore_errors=True)
+
+
+def _escribir_leeme_objeciones(
+    salida: Path, codigo: str, etiqueta: str, base: str, o: dict[str, Any]
+) -> str:
+    lineas = [
+        f"OBJECIONES PARA DGH — PAQUETE COOSALUD {etiqueta} ({codigo or 'sin código'})",
+        "",
+        "QUÉ ES. Los archivos de OBJECIONES de recepción para cargar en DGH, uno por lote de",
+        "300 facturas (DGH-02), armados por el motor con el mismo código del robot del PC",
+        "(consolidar_coosalud.py) y cruzados con la base de DGH de las facturas del paquete",
+        f"(«{base}», CO-16). CDFECDOC y CROFECOBJ llevan la fecha del cargue, {etiqueta} (G-01).",
+        "Nada de esto se subió a DGH.",
+        "",
+        "QUÉ SE SUBE A DGH (cada lote por separado, completo):",
+    ]
+    for lo in o["lotes"]:
+        if not lo["objeciones"]:
+            lineas.append(f"- {lo['nombre']}: no hay archivo para subir. {lo['veredicto']}")
+            continue
+        lineas.append(
+            f"- {lo['objeciones']}: {_miles(lo['filas'])} renglones, {_miles(lo['facturas'])} "
+            f"facturas, {_pesos(lo['valor'])}. "
+            + ("VERDE en el verificador." if lo["verde"] else "ROJO en el verificador: NO SE SUBE.")
+        )
+    confirmar = [
+        f"- {lo['nombre']}: {lo['completados']} COMPLETADOS, {lo['reubicados']} REUBICADOS y "
+        f"{lo['ajustados']} con VALOR_AJUSTADO."
+        for lo in o["lotes"]
+        if lo["completados"] or lo["reubicados"] or lo["ajustados"]
+    ]
+    if confirmar:
+        lineas += [
+            "",
+            "QUÉ CONFIRMAR ANTES DE SUBIR (CO-19), en el REVISAR de cada lote. Esos renglones SÍ",
+            "van en el OBJECIONES:",
+            *confirmar,
+        ]
+    fuera = [
+        f"- {lo['nombre']}: {lo['no_incluidos']} servicio(s) por {_pesos(lo['valor_no_incluido'])} "
+        f"(hoja NO_INCLUIDOS: {lo['no_esta']} no están en DGH, {lo['sin_cupo']} sin cupo)."
+        for lo in o["lotes"]
+        if lo["no_incluidos"]
+    ]
+    if fuera:
+        lineas += ["", "QUÉ QUEDÓ POR FUERA, con su motivo (CO-20):", *fuera]
+    f = o["faltan"]
+    if f["facturas"]:
+        lineas += [
+            "",
+            f"FACTURAS QUE NO ESTÁN EN LA BASE DE DGH (CO-21): {f['facturas']}, por "
+            f"{_pesos(f['valor'])}. Van en «{f['txt']}». Baje de DGH la base de la {f['desde']}",
+            f"a la {f['hasta']}, súbala al paquete y vuelva a armar los OBJECIONES.",
+        ]
+    if o["ya_objetadas"]:
+        lineas += [
+            "",
+            f"YA OBJETADAS EN DGH: {o['ya_objetadas']} factura(s) quedaron fuera, porque DGH",
+            "rechaza el cargue completo si una se repite (CO-22, DGH-01).",
+        ]
+    if o["no_seleccionables"]:
+        lineas += [
+            "",
+            "«NO SE ENCONTRARON SERVICIOS SELECCIONABLES» (DGH-14): "
+            + ", ".join(o["no_seleccionables"][:10])
+            + (" …" if len(o["no_seleccionables"]) > 10 else "")
+            + ".",
+            (
+                "Por la orden del auditor salen del OBJECIONES y van en la hoja A_MANO_EN_DGH del "
+                "REVISAR, para digitarlas en la pantalla de DGH."
+                if o["sacar_no_seleccionables"]
+                else "Siguen en el OBJECIONES y el verificador da ROJO: sacarlas lo ordena el "
+                "auditor (DGH-01), con la casilla de la página."
+            ),
+        ]
+    lineas += [
+        "",
+        "CÓMO SE COMPROBÓ. tools/verificar_objeciones_dgh.py revisó cada archivo terminado: las",
+        "16 columnas, el CDCONSEC, las reglas 1 a 4, los topes de valor y de saldo contra la",
+        "base, y que ninguna factura vaya en dos archivos (CO-24).",
+        "",
+        "SI DGH DEVUELVE ERRORES: en la página del paquete, «DGH devolvió errores», suba el Excel",
+        "que devolvió DGH y escoja el lote. El motor arma otra vez el archivo COMPLETO de ese lote",
+        "y se vuelve a subir entero (DGH-01).",
+    ]
+    if o["avisos"]:
+        lineas += ["", "AVISOS DEL ROBOT:", *[f"- {a}" for a in o["avisos"]]]
+    (salida / LEEME_OBJECIONES).write_text("\r\n".join(lineas) + "\r\n", encoding="utf-8")
+    return LEEME_OBJECIONES
+
+
+def _empacar_objeciones(
+    salida: Path, codigo: str, etiqueta: str, lotes: list[dict[str, Any]]
+) -> str:
+    """El ZIP de los OBJECIONES: todo menos el OBJECIONES de un lote en ROJO (CO-24)."""
+    rojos = {lo["objeciones"] for lo in lotes if lo["objeciones"] and not lo["verde"]}
+    for viejo in salida.parent.glob("OBJECIONES COOSALUD *.zip"):
+        viejo.unlink(missing_ok=True)
+    nombre = f"OBJECIONES COOSALUD {etiqueta} {codigo}".strip() + ".zip"
+    with zipfile.ZipFile(salida.parent / nombre, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(salida.rglob("*")):
+            rel = p.relative_to(salida).as_posix()
+            if p.is_file() and rel not in rojos:
+                zf.write(p, rel)
+    return nombre
+
+
+def _objeciones_de(r: dict[str, Any]) -> dict[str, Any]:
+    return r.get("objeciones") or {}
+
+
+def pedir_objeciones(
+    db: Any,
+    proceso: Any,
+    usuario: Any,
+    *,
+    base: Optional[tuple[str, bytes]] = None,
+    errores: Optional[tuple[str, str, bytes]] = None,
+    ya_objetadas: Optional[bytes] = None,
+    sacar_no_seleccionables: bool = False,
+) -> dict[str, Any]:
+    """Arma (o vuelve a armar) los OBJECIONES del paquete, por detrás.
+
+    Con `base` (nombre, bytes) guarda la base nueva; con `errores` (lote, nombre, bytes)
+    guarda el Excel de errores que devolvió DGH; con `ya_objetadas` (un TXT) suma esas
+    facturas a las que no van (CO-22); con `sacar_no_seleccionables` queda la orden del
+    auditor (DGH-01). Lanza `NoSePuedeObjetar` con lo que la pantalla debe decir."""
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    if not _reservar(proceso.id):
+        raise NoSePuedeObjetar(
+            "Ya se están armando los OBJECIONES de este paquete: espere a que terminen."
+        )
+    try:
+        return _pedir_objeciones(
+            db,
+            proceso,
+            usuario,
+            base=base,
+            errores=errores,
+            ya_objetadas=ya_objetadas,
+            sacar_no_seleccionables=sacar_no_seleccionables,
+        )
+    except BaseException:
+        _soltar(proceso.id)
+        raise
+
+
+def _pedir_objeciones(
+    db: Any,
+    proceso: Any,
+    usuario: Any,
+    *,
+    base: Optional[tuple[str, bytes]],
+    errores: Optional[tuple[str, str, bytes]],
+    ya_objetadas: Optional[bytes],
+    sacar_no_seleccionables: bool,
+) -> dict[str, Any]:
+    from app.services import procesos_entrada as pe
+
+    r = resumen_de(proceso)
+    quien = pe._quien(usuario)
+    rol = getattr(usuario, "rol", "") or ""
+    notas: list[str] = []
+    if base is not None:
+        guardar_base(db, proceso, nombre=base[0], contenido=base[1], quien=f"la subió {quien}")
+        notas.append("la base nueva")
+    if ruta_de_la_base(proceso.codigo) is None:
+        raise NoSePuedeObjetar(
+            "Falta la base de DGH de las facturas del paquete: búsquela con el robot del PC o "
+            "súbala. Sin base no se arma el OBJECIONES (CO-16)."
+        )
+    if ya_objetadas is not None:
+        facturas = _facturas_del_texto(ya_objetadas)
+        if not facturas:
+            raise NoSePuedeObjetar("El TXT de facturas ya objetadas no trae ninguna factura.")
+        n = _agregar_ya_objetadas(proceso.codigo, facturas)
+        notas.append(f"{n} factura(s) más ya objetadas en DGH (CO-22)")
+    registro: Optional[dict[str, Any]] = None
+    if errores is not None:
+        lote, nombre, contenido = errores
+        lotes = {x["nombre"]: x for x in _objeciones_de(r).get("lotes") or []}
+        if not lotes:
+            raise NoSePuedeObjetar(
+                "Primero se arman los OBJECIONES: los errores de DGH son de un lote que ya se "
+                "cargó."
+            )
+        if lote not in lotes:
+            raise NoSePuedeObjetar("Escoja de qué lote son los errores que devolvió DGH.")
+        if not str(nombre).lower().endswith(".xlsx") or not contenido.startswith(b"PK"):
+            raise NoSePuedeObjetar(
+                "El archivo de errores es el Excel (.xlsx) que devuelve DGH al cargar el "
+                "OBJECIONES."
+            )
+        if len(contenido) > MAX_BYTES_ERRORES:
+            raise NoSePuedeObjetar("Ese Excel de errores pesa demasiado para ser el de DGH.")
+        carpeta = carpeta_del_proceso(proceso.codigo) / CARPETA_ERRORES
+        previos = sorted(carpeta.glob("*.xlsx")) if carpeta.is_dir() else []
+        if len(previos) >= MAX_ARCHIVOS_ERRORES:
+            raise NoSePuedeObjetar(
+                f"Este paquete ya tiene {len(previos)} archivos de errores de DGH. Si siguen "
+                "saliendo errores, hay algo que revisar antes de volver a subir."
+            )
+        carpeta.mkdir(parents=True, exist_ok=True)
+        ruta = carpeta / f"{len(previos) + 1:02d} {lote} {_nombre_seguro(nombre, 'ERRORES.xlsx')}"
+        ruta.write_bytes(contenido)
+        rel_obj = lotes[lote].get("objeciones")
+        obj_lote = (
+            carpeta_del_proceso(proceso.codigo) / CARPETA_OBJECIONES / rel_obj if rel_obj else None
+        )
+        try:
+            leido = leer_errores_de_dgh(ruta, obj_lote)
+        except NoSePuedeObjetar:
+            ruta.unlink(missing_ok=True)
+            raise
+        if not any(leido[k] for k in leido):
+            ruta.unlink(missing_ok=True)
+            raise NoSePuedeObjetar(
+                "Ese Excel no trae errores de DGH: suba el que devolvió DGH al cargar el "
+                "OBJECIONES (hoja VALIDACIONIMPORTACION)."
+            )
+        if leido["ya_objetadas"]:
+            _agregar_ya_objetadas(proceso.codigo, leido["ya_objetadas"])
+        registro = {
+            "archivo": ruta.name,
+            "lote": lote,
+            "subido_en": ahora_utc().isoformat(),
+            "por": usuario.email,
+            "no_asociados": len(leido["no_asociados"]),
+            "no_seleccionables": len(leido["no_seleccionables"]),
+            "ya_objetadas": len(leido["ya_objetadas"]) + leido["ya_sin_factura"],
+            "de_valor": len(leido["de_valor"]),
+            "otros": len(leido["otros"]),
+            "ejemplos": (leido["no_asociados"][:3] + leido["otros"][:3])[:5],
+        }
+        notas.append(f"los errores de DGH del {lote} («{nombre}»)")
+    orden: Optional[dict[str, Any]] = None
+    if sacar_no_seleccionables and not r.get("orden_sacar_no_seleccionables"):
+        orden = {"por": usuario.email, "en": ahora_utc().isoformat()}
+        notas.append(
+            "la orden de sacar las facturas que DGH «no deja seleccionar» (DGH-01, DGH-14)"
+        )
+
+    def marcar(x: dict[str, Any]) -> None:
+        o = dict(_objeciones_de(x))
+        o.update(
+            {"estado": ARMANDO, "paso": "En cola…", "pedido_por": usuario.email, "error": None}
+        )
+        x["objeciones"] = o
+        if registro:
+            x.setdefault("errores_dgh", []).append(registro)
+        if orden:
+            x["orden_sacar_no_seleccionables"] = orden
+
+    _cambiar_resumen(db, proceso, marcar)
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"{quien} pidió armar los OBJECIONES para DGH"
+        + (f", con {', '.join(notas)}" if notas else "")
+        + ".",
+        email=usuario.email,
+        rol=rol,
+    )
+    db.commit()
+    lanzar_objeciones(proceso.id)
+    return {"estado": ARMANDO, "errores": registro}
+
+
+def correr_objeciones(proceso_id: int) -> None:
+    """Arma los OBJECIONES de un paquete. Corre en un hilo, con su propia sesión."""
+    from app.database import SessionLocal
+    from app.models.db import ProcesoEntradaRecord
+    from app.services import procesos_entrada as pe
+
+    fabrica = pe.fabrica_sesion or SessionLocal
+    db = fabrica()
+    inicio = time.monotonic()
+    with pe._cerrojo:
+        pe._corriendo.add(proceso_id)
+    try:
+        proceso = db.get(ProcesoEntradaRecord, proceso_id)
+        if proceso is None:
+            return
+        try:
+            r = resumen_de(proceso)
+            entrada = zip_guardado(proceso.codigo)
+            base = ruta_de_la_base(proceso.codigo)
+            if entrada is None:
+                raise PaqueteInvalido(
+                    "El ZIP de este paquete ya no está guardado: súbalo otra vez."
+                )
+            if base is None:
+                raise PaqueteInvalido("Falta la base de DGH de las facturas del paquete (CO-16).")
+            fecha = date.fromisoformat(str(r.get("fecha_cargue")))
+            carpeta = carpeta_del_proceso(proceso.codigo)
+            errores = (
+                sorted((carpeta / CARPETA_ERRORES).glob("*.xlsx"))
+                if (carpeta / CARPETA_ERRORES).is_dir()
+                else []
+            )
+
+            def avisar(texto: str) -> None:
+                _cambiar_resumen(
+                    db, proceso, lambda x: x.setdefault("objeciones", {}).update(paso=texto[:200])
+                )
+
+            o = armar_objeciones(
+                entrada,
+                base=base,
+                fecha_cargue=fecha,
+                salida=carpeta / CARPETA_OBJECIONES,
+                errores=errores,
+                ya_objetadas=_ya_objetadas(proceso.codigo),
+                sacar_no_seleccionables=bool(r.get("orden_sacar_no_seleccionables")),
+                codigo=proceso.codigo,
+                avisar=avisar,
+            )
+            o.update(
+                {
+                    "estado": LISTO,
+                    "paso": None,
+                    "error": None,
+                    "fecha_cargue": fecha.isoformat(),
+                    "armado_en": ahora_utc().isoformat(),
+                    "segundos": round(time.monotonic() - inicio, 1),
+                    "base": {"nombre": base.name, "bytes": base.stat().st_size},
+                    "pedido_por": _objeciones_de(r).get("pedido_por"),
+                }
+            )
+            _cambiar_resumen(db, proceso, lambda x: x.__setitem__("objeciones", o))
+            con_archivo = [lo for lo in o["lotes"] if lo["objeciones"]]
+            pe._evento(
+                db,
+                proceso,
+                "PASO",
+                f"OBJECIONES para DGH: {len(con_archivo)} archivo(s), "
+                f"{_miles(sum(lo['filas'] for lo in con_archivo))} renglones, "
+                f"{_miles(sum(lo['facturas'] for lo in con_archivo))} facturas, por "
+                f"{_pesos(sum(lo['valor'] for lo in con_archivo))}, con la base «{base.name}». "
+                f"No están en la base: {o['faltan']['facturas']} factura(s).",
+            )
+            pe._evento(
+                db,
+                proceso,
+                "REGLAS",
+                "Verificador de OBJECIONES: "
+                + "; ".join(
+                    f"{lo['nombre']} {'VERDE' if lo['verde'] else 'ROJO'}" for lo in con_archivo
+                )
+                + ".",
+            )
+            db.commit()
+        except PaqueteInvalido as e:
+            db.rollback()
+            _fallo_de_objeciones(db, proceso_id, str(e))
+        except Exception as e:  # noqa: BLE001 — se dice en el proceso, no se traga
+            db.rollback()
+            logger.error(f"[OBJECIONES COOSALUD] proceso {proceso_id} falló: {e}", exc_info=True)
+            _fallo_de_objeciones(
+                db,
+                proceso_id,
+                "El motor no pudo terminar los OBJECIONES. El error quedó en el historial del "
+                f"proceso ({type(e).__name__}).",
+                f"{type(e).__name__}: {str(e)[:300]}",
+            )
+    finally:
+        with pe._cerrojo:
+            pe._corriendo.discard(proceso_id)
+        db.close()
+
+
+def _fallo_de_objeciones(db: Any, proceso_id: int, mensaje: str, detalle: str = "") -> None:
+    from app.models.db import ProcesoEntradaRecord
+    from app.services import procesos_entrada as pe
+
+    proceso = db.get(ProcesoEntradaRecord, proceso_id)
+    if proceso is None:
+        return
+    carpeta = carpeta_del_proceso(proceso.codigo)
+    shutil.rmtree(carpeta / CARPETA_OBJECIONES, ignore_errors=True)
+    for viejo in carpeta.glob("OBJECIONES COOSALUD *.zip"):
+        viejo.unlink(missing_ok=True)
+
+    def fallo(x: dict[str, Any]) -> None:
+        antes = _objeciones_de(x)
+        x["objeciones"] = {
+            "estado": FALLO,
+            "paso": None,
+            "error": mensaje,
+            "pedido_por": antes.get("pedido_por"),
+        }
+
+    _cambiar_resumen(db, proceso, fallo)
+    pe._evento(db, proceso, "ERROR", f"No salieron los OBJECIONES: {detalle or mensaje}"[:400])
+    db.commit()
+
+
+def lanzar_objeciones(proceso_id: int) -> None:
+    """Arma los OBJECIONES en un hilo aparte (la ruta contesta enseguida)."""
+    from app.services import procesos_entrada as pe
+
+    with pe._cerrojo:
+        pe._corriendo.add(proceso_id)
+    threading.Thread(
+        target=correr_objeciones,
+        args=(proceso_id,),
+        daemon=True,
+        name=f"objeciones-coosalud-{proceso_id}",
+    ).start()
+
+
+def vista_de_objeciones(
+    db: Any, proceso: Any, r: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
+    """Lo de los OBJECIONES como lo muestra la pantalla: lo que hay, la base, el trabajo
+    del robot del PC y los errores de DGH que se han subido. Si dice ARMANDO pero nadie
+    lo está armando (el motor se reinició), se dice que se cortó."""
+    from app.models.db import TrabajoBotRecord
+
+    r = r if r is not None else resumen_de(proceso)
+    o = dict(_objeciones_de(r))
+    if o.get("estado") == ARMANDO and not _armando(proceso.id):
+        o.update(
+            estado=FALLO,
+            paso=None,
+            error="Se cortó mientras se armaba (el motor se reinició). Vuelva a armarlos.",
+        )
+    base = ruta_de_la_base(proceso.codigo)
+    trabajo = None
+    if r.get("trabajo_base_dgh"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_base_dgh"]))
+        if t is not None:
+            trabajo = {
+                "id": t.id,
+                "estado": t.estado,
+                "progreso": t.progreso,
+                "error": t.error,
+                "equipo": t.equipo,
+            }
+    return {
+        **o,
+        "base_actual": {"nombre": base.name, "bytes": base.stat().st_size} if base else None,
+        "trabajo_base": trabajo,
+        "errores_dgh": r.get("errores_dgh") or [],
+        "orden_sacar_no_seleccionables": r.get("orden_sacar_no_seleccionables"),
+        "ya_objetadas_total": len(_ya_objetadas(proceso.codigo)),
+    }
+
+
+def pedir_base_al_pc(db: Any, proceso: Any, usuario: Any) -> Any:
+    """Le pide al robot del PC la base de DGH de las facturas del paquete (la cola de
+    Robots). El robot la sube al motor y los OBJECIONES se arman solos."""
+    from app.models.db import TrabajoBotRecord
+    from app.services import bots_hus, cola_bots
+    from app.services import procesos_entrada as pe
+
+    if proceso.tipo_archivo != TIPO or proceso.estado != pe.TERMINADO:
+        raise NoSePuedeObjetar("El paquete todavía no está armado.")
+    facturas = facturas_del_paquete(proceso)
+    if not facturas:
+        raise NoSePuedeObjetar(
+            "Este paquete no tiene la lista de facturas para buscar la base: vuelva a armarlo."
+        )
+    r = resumen_de(proceso)
+    if r.get("trabajo_base_dgh"):
+        t = db.get(TrabajoBotRecord, int(r["trabajo_base_dgh"]))
+        if t is not None and t.estado in ("PENDIENTE", "RECLAMADO"):
+            raise NoSePuedeObjetar(
+                f"El robot del PC ya tiene ese trabajo (#{t.id}): espere a que termine."
+            )
+    bot = bots_hus.obtener(BOT_BASE_DGH)
+    try:
+        trabajo = cola_bots.encolar(
+            db,
+            bot,
+            {"proceso": str(proceso.id)},
+            usuario,
+            progreso=f"En cola (base de DGH del paquete {proceso.codigo})",
+        )
+    except bots_hus.ParametrosInvalidos as e:
+        raise NoSePuedeObjetar(str(e)) from e
+    _cambiar_resumen(db, proceso, lambda x: x.__setitem__("trabajo_base_dgh", trabajo.id))
+    pe._evento(
+        db,
+        proceso,
+        "PASO",
+        f"{pe._quien(usuario)} le pidió al robot del PC la base de DGH de las "
+        f"{_miles(len(facturas))} facturas del paquete (trabajo #{trabajo.id}).",
+        email=usuario.email,
+        rol=getattr(usuario, "rol", "") or "",
+    )
+    db.commit()
+    return trabajo
+
+
+def recibir_base_del_robot(db: Any, proceso_id: int, *, nombre: str, contenido: bytes) -> dict:
+    """La base que subió el robot del PC. Si el paquete está quieto, se arman los
+    OBJECIONES de una vez."""
+    from app.models.db import ProcesoEntradaRecord
+    from app.services import procesos_entrada as pe
+
+    proceso = db.get(ProcesoEntradaRecord, proceso_id)
+    if proceso is None or proceso.tipo_archivo != TIPO:
+        raise LookupError("Ese proceso no es un paquete de COOSALUD.")
+    guardar_base(db, proceso, nombre=nombre, contenido=contenido, quien="la buscó el robot del PC")
+    if proceso.estado != pe.TERMINADO or not _reservar(proceso.id):
+        return {"armando": False}
+
+    def marcar(x: dict[str, Any]) -> None:
+        o = dict(_objeciones_de(x))
+        o.update(
+            {"estado": ARMANDO, "paso": "En cola…", "pedido_por": "robot del PC", "error": None}
+        )
+        x["objeciones"] = o
+
+    try:
+        _cambiar_resumen(db, proceso, marcar)
+    except BaseException:
+        _soltar(proceso.id)
+        raise
+    lanzar_objeciones(proceso.id)
+    return {"armando": True}
+
+
+def archivo_de_objeciones(proceso: Any, ruta_relativa: str) -> Path:
+    """Un archivo de los OBJECIONES, sin salirse de su carpeta. El OBJECIONES de un lote
+    en ROJO no se entrega (CO-24). Lanza `LookupError` si no está."""
+    o = _objeciones_de(resumen_de(proceso))
+    if o.get("estado") != LISTO or _armando(proceso.id):
+        raise NoSePuedeObjetar("Los OBJECIONES no están listos todavía.")
+    raiz = (carpeta_del_proceso(proceso.codigo) / CARPETA_OBJECIONES).resolve()
+    destino = (raiz / ruta_relativa).resolve()
+    if raiz not in destino.parents or not destino.is_file():
+        raise LookupError(ruta_relativa)
+    rel = destino.relative_to(raiz).as_posix()
+    for lo in o.get("lotes") or []:
+        if lo.get("objeciones") == rel and not lo.get("verde"):
+            raise NoSePuedeObjetar(
+                f"El OBJECIONES del {lo['nombre']} dio ROJO en el verificador: no se descarga "
+                "(CO-24). El detalle está en la página."
+            )
+    return destino
+
+
+def zip_de_objeciones(proceso: Any) -> Path:
+    o = _objeciones_de(resumen_de(proceso))
+    if o.get("estado") != LISTO or _armando(proceso.id):
+        raise NoSePuedeObjetar("Los OBJECIONES no están listos todavía.")
+    nombre = str(o.get("zip") or "")
+    ruta = carpeta_del_proceso(proceso.codigo) / nombre
+    if not nombre.endswith(".zip") or "/" in nombre or not ruta.is_file():
+        raise LookupError(nombre)
+    return ruta

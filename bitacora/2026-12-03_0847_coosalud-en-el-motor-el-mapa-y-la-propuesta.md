@@ -57,21 +57,97 @@ COOSALUD se contesta con los textos fijos del área (CO-07).
   `D:\USUARIO CARTERA\Documents`, y que el ZIP pase por Cloudflare (100 MB como máximo en
   los planes Free y Pro, según su documentación; no probado en este túnel).
 
+**La respuesta de Yesid (03-12):** «lo aprueba y que todo esto no sea aparte que se
+integre bien con lo que ya tenemos hoy en el motor» (CO-32), y después «de aca en
+adelante te apruebo todo solo saqueme el pr cuando ya tengas todo listo» (G-68): las
+seis partes van en un solo PR, cuando estén todas y la batería dé VERDE.
+
+**Lo que se construyó (03-12), todo dentro de «Subir Excel», sin pantallas aparte:**
+
+- **Parte 1, el paquete.** La misma casilla del libro de Cartera recibe el ZIP que se
+  baja de VCO. El motor lo organiza en lotes de 300, lo consolida, arma la planilla de
+  VCO, la revisa glosa por glosa contra el portal y con el lector del robot, y saca los
+  plazos (CO-03), las listas, el piloto, la lista de SOPORTES, el Excel de CALIDAD y el
+  LEEME.
+  - La radicación (CO-04) sale de la hoja que se suba con el ZIP o de los libros de
+    Cartera que ya están en el motor; nunca de la de VCO.
+  - La factura sin radicación va sin respuesta y se nombra.
+  - «Volver a armar» rehace el paquete con otra hoja o con otra fecha, sin subir el ZIP
+    otra vez.
+- **Parte 2, contestar en VCO.** Desde el paquete, «Mandar el piloto a VCO» lo deja en
+  la cola de Lotes de siempre, con la factura piloto del paquete. Cuando se marca «Ya
+  revisé en el portal la factura piloto», sale el resto. La página dice cómo va cada
+  lote y se pone al día sola mientras el robot del PC trabaja.
+- **Parte 3, los OBJECIONES para DGH.**
+  - La base de DGH se consigue de dos formas: «Buscar la base en el PC» le pide al robot
+    del PC, por la cola de Robots, que la busque en Descargas, el Escritorio y
+    Documentos y se la suba al motor; o se sube a mano. Sin base no salen (CO-16).
+  - Con la base, el motor arma un OBJECIONES por lote de 300, con los nombres de CO-18 y
+    la fecha del cargue (G-01). El verificador de siempre revisa los archivos terminados.
+  - El de un lote en ROJO no se descarga (CO-24).
+  - Las facturas que no están en la base salen aparte, con cuántas son, cuánto suman,
+    qué rango bajar de DGH y su lista (CO-21).
+  - «DGH devolvió errores»: se sube el Excel de errores, se escoge el lote y sale otra
+    vez el archivo completo (DGH-01). El servicio que DGH dice que la cuenta no tiene se
+    completa en otro renglón (CO-24). La factura que DGH dice que ya está objetada sale
+    sola. La que DGH «no deja seleccionar» sale solo si el auditor marca la casilla
+    (DGH-01, DGH-14).
+  - También se puede subir el TXT de facturas ya objetadas (CO-22).
+- Todo usa el código de los robots de `tools/`, llamado desde el motor: no hay reglas
+  copiadas ni nuevas, y no se gasta IA.
+
+**Cómo se probó.** Con un paquete armado a propósito, de 4 facturas en 2 zips: los
+servicios del motor, sus rutas y la página, esta última también en un navegador de
+verdad (se sube el ZIP, se arma con la hoja, se manda el piloto, se sube la base y se baja
+el OBJECIONES). El robot de la base se probó con un motor de mentiras que le da la lista y
+recibe la base. Siguen pasando las 367 pruebas del consolidado de COOSALUD.
+**Falta el caso real** (mandamiento 12): un ZIP de VCO de verdad, con su hoja de Cartera
+y su base de DGH, en el PC.
+
 #### PENDIENTE
 
-- **Lo decide Yesid (P-299):** si aprueba las seis partes en ese orden y se arranca ya
-  con la Parte 1.
-- **Lo decide Yesid (P-300):** si las glosas de COOSALUD de la bandeja se marcan
-  respondidas con el código y el texto que fueron a VCO cuando se conteste el paquete
-  (lo propuso Claude), o siguen aparte.
+- **Partes 4 a 6, en este mismo PR (G-68):** el MASIVO y el correo para el Ing. desde la
+  bandeja con la respuesta del paquete (P-300), el GI y la carpeta, y las fichas de
+  Robots de lo suelto.
+- **La copia a la carpeta del PC (CO-02):** la propuesta dice que los archivos van a
+  `D:\USUARIO CARTERA\Documents\COOSALUD <DD-MM-AAAA>\`, configurable en Ajustes. Hoy
+  el motor los guarda en su propia carpeta y se bajan con «Bajar todo».
+- **Sin comprobar en el PC:**
+  - si un ZIP de 800 facturas pasa por Cloudflare (100 MB de tope);
+  - si la cuenta del motor puede escribir en `D:`;
+  - cuánto tarda el robot de la base la primera vez con las bases grandes (lee cada base
+    entera; la ficha le da 90 minutos).
+- **P-300 (respondida el 03-12 con CO-32):** las glosas de COOSALUD de la bandeja llevan
+  el código y el texto de VCO. Se construye en la Parte 4.
 
 #### LO QUE SIGUE
 
-- Con su OK, la Parte 1: la pantalla del paquete nuevo en /prime, con el ZIP y la hoja de
-  Cartera, y su prueba con un ZIP chico.
+- La Parte 4: el MASIVO para el Ing. y su correo, desde la bandeja, con la respuesta del
+  paquete.
 
 #### CHANGELOG
 
 - `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`: la propuesta, copia de la página.
-- `docs/DECISIONES_DEL_AUDITOR.md`: P-299 y P-300 en los pendientes de COOSALUD.
-- No se tocó código.
+- `docs/DECISIONES_DEL_AUDITOR.md`: P-299, P-300, CO-32 y G-68.
+- `app/services/paquete_coosalud.py` (nuevo): el paquete (Parte 1), `mandar_a_vco`
+  (Parte 2), y `armar_objeciones`, `pedir_objeciones`, `pedir_base_al_pc`,
+  `recibir_base_del_robot` y `vista_de_objeciones` (Parte 3).
+- `app/api/routers/entrada_unica.py`: las rutas del paquete
+  (`/procesos/{id}/paquete…`) y, con la llave del agente,
+  `/agente/procesos/{id}/facturas` y `/agente/procesos/{id}/base-dgh`.
+- `app/services/lotes_service.py`: `crear_lote(..., factura_piloto=)`.
+- `app/services/procesos_entrada.py`: `crear(..., tipo_archivo=)`.
+- `app/services/bots_hus.py`: la ficha «coosalud-base-dgh».
+- `app/services/objeciones_dgh_service.py`: la ficha «VCO (acta del portal)» dice que el
+  paquete se sube en «Subir Excel».
+- `tools/consolidar_coosalud.py`: `consolidar_lote`, `escribir_consolidados`,
+  `escribir_respuestas`, `filas_de_la_hoja_control` y `armar_lote`, sacadas de `main` sin
+  cambiar lo que hace.
+- `tools/filtrar_base_dgh.py`: `--proceso N` (la lista sale del motor y la base vuelve al
+  motor).
+- `static/v2/v2-entrada.js` y `static/v2/v2.css`: la vista del paquete, VCO y
+  OBJECIONES.
+- Pruebas: `tests/test_services/test_paquete_coosalud.py`,
+  `tests/test_api/test_subir_excel_paquete_coosalud_api.py`,
+  `tests/test_frontend/test_subir_excel_paquete_coosalud.py`, y las del robot de la base,
+  del catálogo de robots y del lector de pesos.
