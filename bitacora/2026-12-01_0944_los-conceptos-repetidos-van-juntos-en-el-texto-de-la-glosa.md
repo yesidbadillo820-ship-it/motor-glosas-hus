@@ -146,9 +146,18 @@ peor fue la **GL-1734** del ADRES: 62 conceptos en 5 bloques y solo 4.133 letras
   - Deja la lista en Excel en Documentos.
   - Para solo si la IA falla 3 veces seguidas.
 
+**Fusionado el 03-12 en el PR #1407**, con la batería en VERDE (36.741 pruebas bien,
+sobre la rama ya unida con el #1404 y el #1405). Dos tropiezos en el camino:
+- la primera vuelta salió ROJO por una sola regla de calidad: un `except` del robot no
+  decía por qué no avisa;
+- la pregunta del tope se anotó primero como P-306, que OpenCode tomó antes en el #1405;
+  quedó como P-307.
+
+Los chequeos de GitHub no corrieron, por la facturación de la cuenta.
+
 #### PENDIENTE
 
-- **En el PC, después de fusionar el PR de este arreglo.** PowerShell, desde
+- **En el PC, ya con el #1407 fusionado.** PowerShell, desde
   `C:\motor-glosas\repo`, en sesión normal, sin administrador y sin bots corriendo:
   1. `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`;
   2. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py`, que solo lee, para
