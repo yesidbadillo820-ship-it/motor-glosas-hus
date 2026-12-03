@@ -477,17 +477,35 @@ def _por_vencer():
     return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
+def con_plazo_hasta(dias: int):
+    """Condición de la consulta para «le quedan `dias` días hábiles o menos»: en juego
+    y con el plazo vivo (`vencimiento_dinamico.dias_vivos`) en `dias` o por debajo. Lo
+    ya vencido entra: tiene menos días que cualquiera.
+
+    Con fecha base, la cuenta de hoy; sin ella, el número guardado, que es su único
+    plazo. 03-12-2026: de aquí salen «Vencidas» (`dias` = −1) y lo que escoge el aviso
+    de lo que está contra el reloj (`GlosaRepository.alertas_proximas`), que hasta ese
+    día miraba solo el número guardado."""
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
+
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= dias)
+    if dias >= DIAS_HABILES_PARA_CONTESTAR:
+        # El plazo vivo nunca pasa del plazo completo: toda la que tiene fecha entra,
+        # también la que trae una fecha de recepción posterior a hoy.
+        return and_(en_juego(), or_(_fecha_base().isnot(None), sin_fecha))
+    limite = _fecha_limite_por_vencer(dias)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
+
+
 def _vencidas():
     """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
     cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos
     (`motor_vencimientos.clasificar`), con la misma fecha base que `dias_vivos`
     (04-11-2026)."""
-    limite = _fecha_limite_por_vencer(-1)
-    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes < 0)
-    if limite is None:
-        return and_(en_juego(), sin_fecha)
-    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
-    return and_(en_juego(), or_(con_fecha, sin_fecha))
+    return con_plazo_hasta(-1)
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):

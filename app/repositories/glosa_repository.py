@@ -100,6 +100,20 @@ _NO_OCULTA_POR_DUPLICADA = or_(
     GlosaRecord.estado.is_(None), GlosaRecord.estado != "DUPLICADA_OCULTA"
 )
 
+
+def _textos_largos() -> list:
+    """Las columnas de texto sin límite de la glosa (el dictamen, la glosa original, las
+    observaciones, los motivos del veredicto…). Una lista que solo cuenta días o plata
+    no las necesita, y son casi todo el peso de la fila."""
+    from sqlalchemy import Text
+
+    return [
+        getattr(GlosaRecord, columna.key)
+        for columna in GlosaRecord.__table__.columns
+        if isinstance(columna.type, Text)
+    ]
+
+
 # Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
 # deduplicado de app/api/routers/glosas.py usan los mismos tres).
 ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
@@ -383,24 +397,39 @@ class GlosaRepository:
         descubiertas 45 días tarde. El mismo arreglo ya se hizo en el saludo
         (`api/routers/vida.py`); este sitio quedó vivo.
 
-        Lo vencido va **primero**: `dias_restantes` ascendente pone los
+        Lo vencido va **primero**: los días, de menor a mayor, ponen los
         números negativos arriba, que es donde tienen que estar.
-        """
-        from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
-        return (
+        03-12-2026: los días son los de HOY, con la misma regla de la Bandeja y de
+        Vencimientos (`bandeja_glosas.con_plazo_hasta`): en juego, sin las duplicadas
+        ocultas, y con el plazo vivo. Antes se escogía con la columna guardada, que se
+        escribe al analizar o al importar y no se vuelve a contar: una glosa guardada
+        con «10» no entraba nunca a este aviso, aunque ya estuviera vencida, y una
+        guardada con «1» seguía saliendo con 12 días por delante. De aquí salen el
+        panel de alertas, la cifra «pendientes» de la cabecera y el correo de alertas.
+        Cada glosa se muestra con `vencimiento_dinamico.dias_para_mostrar`.
+
+        Los textos largos (el dictamen, la glosa original…) no se traen: aquí solo se
+        cuentan días, y la lista puede tener miles de glosas. Si alguien los lee, la
+        base los entrega en ese momento.
+        """
+        from sqlalchemy.orm import defer
+
+        from app.services import bandeja_glosas
+        from app.services.vencimiento_dinamico import dias_vivos
+
+        glosas = (
             self.db.query(GlosaRecord)
-            .filter(
-                GlosaRecord.dias_restantes.isnot(None),
-                GlosaRecord.dias_restantes <= dias_limite,
-                # Antes solo excluía LEVANTADA; una glosa ACEPTADA o
-                # CONCILIADA tampoco compite contra el reloj, y alertar
-                # sobre ella es el ruido que hace ignorar las que sí importan.
-                GlosaRecord.estado.notin_(ESTADOS_CERRADOS),
-            )
-            .order_by(GlosaRecord.dias_restantes.asc())
+            .options(*(defer(columna) for columna in _textos_largos()))
+            .filter(_NO_OCULTA_POR_DUPLICADA, bandeja_glosas.con_plazo_hasta(dias_limite))
             .all()
         )
+
+        def _orden(g: GlosaRecord) -> tuple:
+            dias = dias_vivos(g)
+            return (dias if dias is not None else 0, g.id or 0)
+
+        return sorted(glosas, key=_orden)
 
     def analytics(self) -> AnalyticsResult:
         """Las cifras del mes del encabezado y del Tablero.
