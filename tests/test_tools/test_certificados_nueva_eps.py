@@ -1008,7 +1008,7 @@ class TestElExcelConLosTresTiposDeCertificado:
             assert hoja + ":" in texto, hoja
 
 
-def test_el_listado_del_portal_se_lee_de_los_avances(tmp_path):
+def test_el_listado_del_portal_se_lee_de_los_avances(tmp_path, capsys):
     robot = tmp_path / "_robot"
     robot.mkdir()
     (robot / "avance_a.json").write_text(
@@ -1036,7 +1036,13 @@ def test_el_listado_del_portal_se_lee_de_los_avances(tmp_path):
     }
     assert listado["2"] == {"fecha_texto": "", "fecha": None, "cantidad": None, "total": None}
     assert set(listado) == {"1", "2", "4"} and listado["4"]["cantidad"] == 7
+    # El avance que no se pudo leer se dice: sus lotes salen sin lo de Mis Radicaciones.
+    salida = capsys.readouterr().out
+    assert "no pude leer avance_c.json" in salida
+    assert "van sin lo de Mis Radicaciones" in salida
+    assert "avance_a.json" not in salida and "avance_b.json" not in salida
     assert cons.listado_del_portal(tmp_path / "no-existe") == {}
+    assert capsys.readouterr().out == ""
 
 
 class TestLaLecturaRepartidaEntreProcesos:

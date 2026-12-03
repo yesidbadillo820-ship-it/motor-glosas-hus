@@ -702,7 +702,14 @@ def listado_del_portal(base: Path) -> dict[str, dict]:
     for ruta in sorted((base / CARPETA_ROBOT).glob("avance_*.json")):
         try:
             lotes = json.loads(ruta.read_text(encoding="utf-8")).get("lotes") or {}
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError) as e:
+            # Se dice: sin ese archivo, los lotes de esa cuenta salen en SIN FACTURAS
+            # RADICADAS con las tres columnas «EN MIS RADICACIONES» en blanco.
+            print(
+                f"   (no pude leer {ruta.name}: {str(e)[:120] or type(e).__name__}. Sus lotes "
+                "van sin lo de Mis Radicaciones en la hoja SIN FACTURAS RADICADAS.)",
+                flush=True,
+            )
             continue
         if not isinstance(lotes, dict):
             continue
