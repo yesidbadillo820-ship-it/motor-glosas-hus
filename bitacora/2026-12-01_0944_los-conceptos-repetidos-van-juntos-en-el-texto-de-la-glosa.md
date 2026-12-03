@@ -215,43 +215,31 @@ horas van en hora de Colombia:
     lo más reciente vuelve a mandar (PN-82).
 - **Conclusión:** no se perdió nada que haya que restaurar.
 
+**El caso real del texto (03-12, tarde).** En el PC, `recomponer_texto_de_conceptos.py
+--glosa 1734` dice: «62 conceptos en 10 bloques · 10.658 → 10.658 letras · entero → entero ·
+YA ESTÁ IGUAL».
+- **La GL-1734 quedó entera.** Antes del #1407 tenía 4.133 letras, solo 5 bloques y la marca
+  de corte. Es el caso real que pide el mandamiento 12.
+- **El orden se respetó.** El `--aplicar` del texto corrió antes que el de las 55, así que
+  las 26 que estaban cortadas se analizaron con el texto nuevo.
+
 #### PENDIENTE
 
-- **En el PC.** PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin
-  administrador y sin bots corriendo:
-  1. `.\venv\Scripts\python.exe tools\recomponer_texto_de_conceptos.py --aplicar`.
-     - Rehace, con el arreglo del #1407, el texto de las que siguen cortadas, y no llama
-       a la IA.
-     - El texto sale siempre de los conceptos guardados, así que se puede volver a armar
-       cuando haga falta.
-     - Pegar el final de la salida y la línea de la GL-1734.
-  2. El piloto:
-     `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas 7071 --desde "03-12-2026 14:30" --piloto`.
-     Luego, mirar la GL-7071 en el motor.
-  3. **Ya está el arreglo que no deja tocar las glosas contestadas concepto por concepto**
-     (PR #1409, fusionado el 03-12 a las 5:00 p. m.). Ahora hay que volver a correr el
-     robot solo para leer, con la lista de las 55, y ver cuántas salen «SE CONTESTÓ
-     CONCEPTO POR CONCEPTO».
-     Si el piloto se vio bien, las demás van con `--aplicar`, con la lista de abajo.
-     - **Cuesta** una llamada a la IA por glosa: con «IA de pago», entre US$ 0,30 y
-       US$ 1 cada una, es decir, de US$ 16,50 a 55 las 55.
-     - Tarda unos 66 minutos.
-
-  Las 55 pendientes de la lectura del 03-12 a las 16:06:
-
-  ```
-  1724,1729,1734,1744,1750,1755,1758,1760,1767,1778,1793,1795,1797,1802,1803,1804,1809,1855,5120,5121,5548,5550,5570,5572,5573,5574,5576,5577,5578,5814,5850,5919,5925,5950,6215,6287,6297,6298,6327,6339,6348,6861,7063,7071,7193,7553,7641,8044,8045,8046,8047,8052,8053,9308,9905
-  ```
+- **El Excel del `--aplicar` de las 55**, del 03-12 hacia las 4:15 p. m. Está en Documentos
+  del PC, con nombre `REANALIZAR_GLOSAS_03122026_16…`. Con él se ve cuáles quedaron LISTO y
+  cuáles NO LISTO, con su motivo, para seguir con las NO LISTO. Se le pidió a Yesid y no ha
+  llegado.
+- **GL-1855, decide Yesid:** si se queda con el escrito nuevo, que cubre los 33 conceptos, o
+  sigue por concepto contestando los 16 que faltan.
+- **P-307, decide Yesid:** si se sube el tope de 30.000 letras. Para tener el dato:
+  `recomponer_texto_de_conceptos.py` sin opciones, que solo lee, dice en la última línea
+  cuántas glosas siguen cortadas («Se rehacen 0 de N»). Si se sube, esas habría que volver
+  a analizarlas.
 - **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO (P-300).
-- **Las 117 sin escrito no necesitan nada aparte:** cuando se analicen, ya salen con el
-  texto nuevo.
-- **P-307, decide Yesid:** si se sube el tope de 30.000 letras para las que sigan
-  cortadas después del paso 1. Si se sube después del paso 3, esas habría que volver a
-  analizarlas y se pagarían dos veces.
 
 #### LO QUE SIGUE
 
-- Los pasos 1 a 3 de arriba, en ese orden, con la salida de cada uno pegada en el chat.
+- Con el Excel de las 55, revisar las NO LISTO y decirle a Yesid qué falta en cada una.
 
 #### CHANGELOG
 
