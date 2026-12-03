@@ -191,9 +191,10 @@ lista de las 206, y mandó su Excel (`REANALIZAR_GLOSAS_03122026_1606.xlsx`):
   2. El piloto:
      `.\venv\Scripts\python.exe tools\reanalizar_glosas.py --glosas 7071 --desde "03-12-2026 14:30" --piloto`.
      Luego, mirar la GL-7071 en el motor.
-  3. **Esperar el PR del 03-12 por la tarde**, que no deja tocar las glosas contestadas
-     concepto por concepto. Después, volver a correr el robot solo para leer, con la lista
-     de las 55, y ver cuántas salen «SE CONTESTÓ CONCEPTO POR CONCEPTO».
+  3. **Ya está el arreglo que no deja tocar las glosas contestadas concepto por concepto**
+     (PR #1409, fusionado el 03-12 a las 5:00 p. m.). Ahora hay que volver a correr el
+     robot solo para leer, con la lista de las 55, y ver cuántas salen «SE CONTESTÓ
+     CONCEPTO POR CONCEPTO».
      Si el piloto se vio bien, las demás van con `--aplicar`, con la lista de abajo.
      - **Cuesta** una llamada a la IA por glosa: con «IA de pago», entre US$ 0,30 y
        US$ 1 cada una, es decir, de US$ 16,50 a 55 las 55.
