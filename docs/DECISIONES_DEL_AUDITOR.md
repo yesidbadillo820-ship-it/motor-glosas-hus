@@ -10287,7 +10287,14 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
     (hojas CRUCE DE LOTES VACÍOS y FACTURAS DEL CRUCE). El caso que lo mostró: el vacío
     23866 (24 facturas, $ 6.840.642) y el 23852, radicado ese día con las mismas dos
     cifras. Es una coincidencia de dos números, no algo que diga el portal; el Excel lo
-    dice así. *Sin comprobar:* cuántos de los 204 coinciden.
+    dice así.
+  - *Lo midió Claude con los datos de Yesid (03-12-2026):* de los 204 vacíos, 169
+    coinciden con un solo lote radicado, 11 con varios y 24 con ninguno. Examinado en los
+    25 lotes con todas sus facturas como NO RADICADAS, donde se conocen las facturas: el
+    cruce halló el lote correcto en 20, no se equivocó en ninguno y en 3 no halló nada,
+    porque el total había cambiado. Para los que no coinciden, el Excel deja una pista
+    (el lote radicado a menos de 24 horas, con la misma cantidad y un total parecido),
+    que hay que comprobar: en el examen dio una falsa.
 
   *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`
   y `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
@@ -11322,9 +11329,21 @@ aquí y pasa a su frente.
   `bitacora/2026-12-03_1333_nueva-eps-el-consolidado-nuevo-con-todos-los-certificados.md`.
   Qué facturas tenían los lotes vacíos sí se averigua: lo dijo Yesid el 03-12-2026
   (NE-10). El portal no lo dice (los 204 vienen sin facturas en su «Resumen»); el
-  consolidado los cruza con los lotes radicados por cantidad y total. Falta que diga:
-  - qué se hace con los lotes vacíos que no coincidan con ningún lote radicado, y con
-    los que coincidan con varios;
+  consolidado los cruza con los lotes radicados por cantidad y total. Con los datos del
+  03-12-2026:
+  - de los 204 vacíos, 169 coinciden con un solo lote radicado y 11 con varios (lotes de
+    una factura de precio fijo). Quedan 24 sin lote igual: 11 cargues, 75 facturas,
+    $ 2.247.983.356. Los 11 tienen un lote radicado ese mismo día con la misma cantidad
+    de facturas y un total entre $ 1.861 y 5,53 % distinto; solo uno está comprobado;
+  - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
+    lote que sí quedó radicado. Los otros 2 (718245 y 718393, del 1 al 3 de diciembre:
+    39 facturas, $ 9.392.711) no están radicados en ningún lote;
+  - las 43 facturas sin radicar en ningún lote ($ 24.123.605) son esas 39 y 4 más, de
+    los lotes 250151, 256458, 668465 y 718562.
+
+  Falta que diga:
+  - qué se hace con los 24 lotes vacíos sin lote igual (comprobar la pista con las
+    facturas que el hospital subió esos días) y con las 43 facturas sin radicar;
   - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas;
   - si quiere que el robot baje la «liquidación» de todos los lotes (lo aprobado y lo
     glosado por factura): son 7.671 descargas más, horas de robot por cuenta.
