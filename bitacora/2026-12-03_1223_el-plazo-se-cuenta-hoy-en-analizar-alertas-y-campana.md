@@ -47,13 +47,26 @@ tarde).
 - Una de ellas compara, con 27 límites distintos, que la consulta de la base escoge las
   mismas glosas que la cuenta glosa por glosa.
 - Se deshizo el arreglo pedazo por pedazo (28 veces) y las pruebas lo notaron todas.
-- Pasan las 5.524 pruebas de los 215 archivos vecinos, y la batería completa al cierre.
+- Pasan las 5.524 pruebas de los 215 archivos vecinos.
+- **La batería completa, dos veces:**
+  - sobre esta rama con la rama principal al día (#1400): **ROJA por una sola prueba**,
+    y no es de este cambio. Es la guardia de los errores callados
+    (`test_no_hay_except_mudos_nuevos`), por un `except` de
+    `tools/consolidar_certificados_nueva_eps.py` que entró con el #1400 del chat de
+    NUEVA EPS. En la rama principal sola falla igual. Lo demás pasó: 36.758 pruebas, 67
+    omitidas y los 347 casos del juego dorado;
+  - sobre esta rama con el arreglo de ese chat encima (su PR #1401, en `dc6926d76`):
+    **VERDE**. Pasaron 36.776 pruebas, con 76 omitidas, y los 347 del juego dorado, en
+    19 min 2 s.
 
 **Lo que no se tocó.** Quedan 152 sitios en 15 archivos que nombran el número guardado:
 tableros y estadísticas de la página de siempre, y rutas que ninguna pantalla llama. Un
 candado los cuenta por archivo: pueden bajar, no subir.
 
 #### PENDIENTE
+- **El PR de esta rama no se ha abierto.** La rama principal está en rojo por el #1400, y
+  la regla es que el enlace sale con la batería en VERDE. Cuando Yesid fusione el #1401,
+  se trae la rama principal, se repite la batería y se abre el PR en borrador.
 - **En el PC, después de fusionar:** abrir «Analizar» con una glosa de la Bandeja y ver
   que los dos dicen los mismos días. Y mirar la campana.
 - **Lo decide Yesid (P-305):** en la campana, «mías» sigue siendo lo de antes: las
