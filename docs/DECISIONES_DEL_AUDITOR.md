@@ -948,6 +948,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
       sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
       grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
       Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
+  - **01-12-2026, SIMED (Dispensario).** Con la HUS0000568991, que vencía ese día,
+    Claude le dio el comando para subirla con el robot de respuestas y un Excel. Yesid:
+    «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
+    motor», y después: «ya mismo ya mismo», «póngase a trabajar desde principio a fin
+    en eso y no me de el pr hasta que todo absolutamente todo el trabajo este echo».
+    - → *Sin preguntar:* SIMED se radica desde «Marcar radicada» de la Bandeja, como
+      FOMAG: el robot escribe la respuesta, oprime el botón verde, toma el pantallazo
+      y deja la glosa radicada con el GI y su carpeta. Es DS-31.
+    *(01-12-2026 y 03-12-2026 · chat de esos días · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -2212,6 +2221,27 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* usarlas. *(julio a octubre de 2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:299-329`; chat L3257)*
+
+- **DS-31 · El SIMED se radica desde la Bandeja: el robot escribe la respuesta.**
+  Es G-59 (Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que
+  no sea en la bandeja del motor»). En «Marcar radicada» de una glosa del Dispensario
+  sale «🤖 Radicar en SIMED (Dispensario)», con su «🧪 Ensayo sin guardar»; también
+  corre desde «Radicar respuestas». El robot es `tools/radicar_glosas_simed.py`.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en cada objeción va el escrito del motor (lo mismo que «Copiar texto»), limpio
+      como lo pide el SIMED (solo letras y números), con aceptado 0, y el PDF
+      radicable como soporte;
+    - cada objeción del SIMED se empareja con su renglón del motor por el valor
+      objetado. Si el SIMED y el motor no tienen las mismas objeciones, si una ya
+      está contestada o si dos renglones del mismo valor tienen escritos distintos,
+      no se adivina: la radica una persona, con el motivo;
+    - lo que acepta plata no lo radica el robot: en el SIMED lo aceptado pide la nota
+      crédito, y esa la carga una persona (DS-23). Tampoco un escrito de más de 4.000
+      letras;
+    - primero el ensayo (llena la primera objeción, toma el pantallazo y cierra sin
+      «Confirmar»), después el piloto de 1 factura.
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 
 ### 4.4 GI y evidencias
 
@@ -4914,6 +4944,39 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
   la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2 · la de su segunda parte)*
+- **MG-37 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
+  arma el motor (Caso P).** Yesid, 01-12-2026: «Haz esta tarea aquí: “Corregir la
+  respuesta a la glosa de agotamiento SOAT”». Caso: la HUS0000570942 de SEGUROS DEL
+  ESTADO S.A SOAT UVB, con la CO4601 en los 136 renglones ($ 12.654.362). La aseguradora
+  dice que ya les pagó a otras instituciones todo el valor asegurado. El papel
+  defendía con el plan de beneficios y la UPC. Le ofrecía el certificado de agotamiento,
+  que es de ella, y le pedía «el tope que considera no agotado», como si fuera una EPS
+  (el Caso 6). Traía además un párrafo de osteosíntesis del Anexo 9, y la pantalla decía
+  $ 5.000.000 objetados.
+  - *Lo propuso Claude:* si el pagador es una compañía de seguros (la regla de MG-30) cuyo
+    nombre o plan dice SOAT, y la glosa dice que la cobertura se agotó, el escrito lo arma
+    el motor sin la IA, como el del tope no agotado (Caso M):
+    - cuenta lo que afirma la aseguradora y cita el Decreto 780 de 2016;
+    - le pide la relación detallada de los pagos (institución, fecha, valor y número de
+      reclamación) y el certificado;
+    - pide el levantamiento y, si persiste la diferencia, la mesa.
+
+    Va con RE9901 y la acción REVISAR. El recuadro «LO DECIDE EL AUDITOR», que no sale en
+    el papel, dice qué mirar en el portal de la aseguradora. Dice también que, si el
+    agotamiento es cierto, lo que falta ya no lo paga ella sino quien sigue en el orden del
+    Decreto 780 (la ADRES y después la EPS). Desde el motor no se acepta nada (MG-25).
+  - La ratificada de esa aseguradora sigue por la IA (DS-13). El prompt le dice que la
+    glosa es de la aseguradora, y el párrafo que agrega el motor es el mismo del Caso P. La
+    búsqueda de soportes (MP-13) ya no le dicta a la IA que le ofrezca el certificado
+    (MG-02): a la aseguradora se le pide.
+  - Ya no pasa:
+    - «VALOR asegurado» contaba como discutir el precio;
+    - «5 MILLONES U.I.» de una penicilina se leía como $ 5.000.000 objetados;
+    - en el grupo de «Analizar todos», el código del manual SOAT de un renglón salía con
+      «cámbielo».
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_1602_la-aseguradora-del-soat-que-dice-que-agoto-la-poliza.md` ·
+  confirma Yesid)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -10071,6 +10134,58 @@ mensaje de Yesid del 01-12-2026.
       todo lo que no depende de esa respuesta.
   - **Cambia PU-14** («las preguntas nuevas a Yesid antes de decidirlas») para lo que
     Claude puede resolver.
+
+### 5.19 NUEVA EPS: certificados de radicación de FACTRAMED (desde el 03-12-2026)
+
+Yesid lo pidió el 03-12-2026, con los pantallazos del camino en el portal
+(`neps.auditoriavco.com/cuentas/`) y el certificado del lote 657906. Los robots son
+`tools/descargar_certificados_nueva_eps.py` y `tools/consolidar_certificados_nueva_eps.py`,
+con el lanzador `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` y la guía
+`tools/LEEME_certificados_nueva_eps.txt`. Los usuarios de las tres cuentas los dio en el
+chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
+
+- **NE-08 · Se bajan los certificados de todos los lotes de 2025 a la fecha, de las tres
+  cuentas, cada uno en una carpeta con el número del lote.** Yesid, 03-12-2026: «esta
+  esta dividida por tres usuarios […] necesitamos entrar a la pagina a descargar unos
+  radicados todos lo que se tengan de 2025 a la fecha, en radicacion buscamos - mis
+  radicaciones - lote a lote vamos a ir donde dice resumen - luego acciones y descargar
+  certificado y vamos armando los pdf por carpetas con el numero del lote». → *Sin
+  preguntar:* desde el 01-01-2025 hasta hoy, `<carpeta>\<lote>\` con el PDF que entrega el
+  portal, con el nombre que trae (`Certificado_Radicacion_<lote>_<guid>.pdf`).
+  - *Lo propuso Claude:*
+    - la carpeta es `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`,
+      sin fecha en el nombre, para que una corrida de otro día siga donde iba (en un PC
+      sin esa carpeta, `Documentos\…`, como NE-07);
+    - cada persona entra a mano en la ventana del robot, como en el robot de respuestas
+      (NE-05): el robot no escribe, no lee y no guarda usuarios ni claves;
+    - Mis Radicaciones se filtra mes por mes. Si el portal no deja un mes entero, o la
+      tabla llega a 1.000 lotes, el mes se parte en dos;
+    - después de dos lotes bajados con el botón, si la dirección de la descarga lleva el
+      código del lote, se pide directo para los demás (el «atajo»), y cada PDF se
+      comprueba igual: que sea PDF y que sea de ese lote.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_0959_nueva-eps-certificados-de-radicacion-por-lote-y-consolidado.md`)*
+- **NE-09 · El consolidado en Excel lleva el lote, el número de radicado, el número de
+  factura y el valor radicado.** Yesid, 03-12-2026: «luego de tener todo estos
+  certificados vamos hacer un consolidado en excel donde me traiga el numero del lote -
+  numero de radicado - numero de factura - valor radicado». → *Sin preguntar:* esas
+  cuatro columnas, en ese orden, primero, en la hoja FACTURAS RADICADAS, una fila por
+  factura, con los datos tal como los trae el certificado.
+  - *Lo propuso Claude:*
+    - para rastrear cada fila (mandamiento 10), van además la fecha de radicación, la
+      factura como en Dinámica (HUS y diez dígitos) y el certificado de donde salió, con
+      enlace al PDF;
+    - la hoja RESUMEN POR LOTE compara lo que dice cada certificado (cantidad de
+      facturas y «Total Radicado») con lo leído. Lo que no cuadra va en amarillo y en
+      REVISAR, igual que una factura que sale en dos lotes;
+    - las «FACTURAS NO RADICADAS» del certificado van en su propia hoja.
+  - *Lo verificó Claude con el certificado real:* el del lote 657906 trae las fechas y los
+    valores en formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00») y Mis
+    Radicaciones dice 5/11/2026 para ese mismo lote. En el Excel van como fecha (5 de
+    noviembre) y como número. Las 18 facturas suman lo que dice el certificado.
+
+  *(03-12-2026 · chat de ese día · la misma bitácora)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 

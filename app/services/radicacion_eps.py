@@ -203,7 +203,11 @@ PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
 # Donde el robot ESCRIBE la respuesta, y no solo cierra una ya cargada (§11 de
 # docs/ARQUITECTURA_V3_PILAR1_RPA.md). En Horus el formulario de respuesta es la
 # radicación: cada renglón lleva su código, su texto, lo aceptado y el PDF.
-PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG"}
+# 03-12-2026 (G-59, SIMED): Yesid, 01-12-2026, con la HUS0000568991 del Dispensario:
+# «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
+# motor». En el SIMED el robot escribe cada objeción (el escrito, aceptado 0 y el PDF)
+# y oprime el botón verde (`tools/radicar_glosas_simed.py`).
+PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG", "SIMED"}
 
 # Cómo se reconoce el portal en el nombre que trae la glosa.
 _PISTAS_PORTAL = (

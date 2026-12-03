@@ -1494,7 +1494,7 @@ archivos. El robot que escribe dentro de DGH es todavía un piloto.
 | `notas-cuv` | Valida el CUV de cada nota crédito **antes** de cargarla: el portal acepta CUV inválidos, pero quedan mal radicadas | ✅ |
 | `notas-organizar` | Renombra y organiza las notas crédito por acta | ✅ |
 | BOT del paquete GI | El lote del Dispensario de punta a punta (`tools/glosas_dispensario/bot_lote_dispensario.py`) | ✅ desde el 04-09-2026 |
-| `simed-radicar` (autónomo) | Cierra la respuesta ya aprobada | 🧪 |
+| `simed-radicar` | Escribe la respuesta de cada objeción (el escrito del motor, aceptado 0 y el PDF radicable) y la envía; se lanza desde «Marcar radicada» de la Bandeja (DS-31) | 🧪 desde el 03-12-2026: falta el ensayo y el piloto en el PC |
 
 - **Directriz del auditor:** las glosas clínicas (CL) del Dispensario no las toca el
   bot (bitácora del 03-09-2026). La evidencia válida es la foto con fecha y hora
@@ -2816,7 +2816,7 @@ Fuente: `app/services/bots_hus.py` (`CATALOGO_BOTS`). «PC» = corre en el PC de
 |---|---|---|---|---|
 | COOSALUD | **Responder glosas en COOSALUD** (`coosalud-responder`) | PC | Lotes (subir Excel) | Carga las respuestas del lote al portal VCO de COOSALUD, factura por factura, con evidencia. |
 | COOSALUD | **Radicar respuestas en COOSALUD (autónomo)** (`coosalud-radicar`) | PC | Cola de bots | Toma del libro de radicación las glosas que un humano ya aprobó y las radica solo en el portal, guardando el comprobante. |
-| SIMED | **Radicar respuestas en SIMED (autónomo)** (`simed-radicar`) | PC | Cola de bots | Toma del libro de radicación las glosas del Dispensario que un humano ya aprobó y cierra su respuesta en el portal, guardando el comprobante. |
+| SIMED | **Radicar respuestas en SIMED (Dispensario)** (`simed-radicar`) | PC | Cola de bots | Contesta en el SIMED las glosas del Dispensario que ya están listas en el motor: en cada objeción pone el escrito del motor con aceptado 0 y sube el PDF radicable; después oprime el botón verde, toma el pantallazo y deja la glosa radicada en el motor (DS-31, 03-12-2026). |
 | MUTUAL SER | **Radicar respuestas en Mutual Ser (autónomo)** (`mutualser-radicar`) | PC | Cola de bots | Cierra en el portal de Mutual Ser las respuestas ya aprobadas, reusando una sesión sembrada a mano (el portal pide reCAPTCHA). |
 | COOSALUD | **Verificar radicación COOSALUD** (`coosalud-verificar`) | PC | Cola de bots | Recorre el portal y confirma qué facturas del lote quedaron radicadas de verdad. |
 | SIMED | **Responder glosas en SIMED (Dispensario)** (`simed-responder`) | PC | Lotes (subir Excel) | Carga las respuestas del lote al SIMED del Dispensario Médico. |
