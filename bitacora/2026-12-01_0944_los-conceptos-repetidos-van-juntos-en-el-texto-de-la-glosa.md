@@ -178,6 +178,18 @@ lista de las 206, y mandó su Excel (`REANALIZAR_GLOSAS_03122026_1606.xlsx`):
 - **Lo que falta.** No llegó la salida de `recomponer_texto_de_conceptos.py` sin
   `--aplicar`.
 
+**La lectura de las 17:02 (03-12).** Ya con el #1409 fusionado, Yesid volvió a correr el
+robot solo para leer, con las 55. Mandó el Excel (`REANALIZAR_GLOSAS_03122026_1702.xlsx`):
+las 55 salen «YA TIENE UN ESCRITO NUEVO», con un escrito de después de las 14:30, y ninguna
+pendiente.
+- **Lo más probable, sin confirmar:** corrió el `--aplicar` de las 55 que se le pasó a las
+  4:15 p. m., antes del aviso de no correrlo (4:35 p. m.). Ese `--aplicar` fue con el robot
+  de antes del #1409, que todavía no respetaba las glosas contestadas concepto por concepto.
+- **Lo que falta saber:**
+  - el Excel de esa corrida («LO QUE HIZO»: cuáles quedaron LISTO o NO LISTO);
+  - si alguna de las 55 tenía respuestas por concepto. Si las tenía, el escrito de antes
+    está en sus versiones, y Yesid decide si lo restaura.
+
 #### PENDIENTE
 
 - **En el PC.** PowerShell, desde `C:\motor-glosas\repo`, en sesión normal, sin
