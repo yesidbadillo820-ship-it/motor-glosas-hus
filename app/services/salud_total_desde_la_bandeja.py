@@ -87,6 +87,27 @@ _VALOR_OBJETADO = re.compile(
     r"(?:TOTAL\s+)?(?:OBJETADO|GLOSADO)\s*(?:DE|POR|:)?\s*\$\s?[\d.,]+"
 )
 _CIFRA = re.compile(r"\$\s?([\d.,]+)")
+# LO FACTURADO NO ES LA PLATA DEL GRUPO (03-12-2026; visto el 30-11-2026 con la
+# HUS0000566818 y la HUS0000568783). En una glosa total lo objetado es igual a lo
+# facturado, y la versión corta quitaba también «FACTURADA POR $ 62.200»: quedaba
+# «FACTURADA POR.» o «GLOSA CO0601 POR.», y la oración que decía por cuánto se facturó
+# —la razón principal— salía entera. Las de 7 grupos se escribieron a mano.
+# La cifra se queda cuando la palabra más cercana que tiene delante dice que es lo que
+# se facturó o se cobró; lo que se quita es lo que el escrito presenta como objetado.
+_FACTURADO_U_OBJETADO = re.compile(
+    r"\b(?:(?P<facturado>FACTURAD[OA]S?|FACTUR[ÓO]|COBRAD[OA]S?|COBR[ÓO]|LIQUIDAD[OA]S?|LIQUID[ÓO])"
+    r"|(?P<objetado>GLOS\w+|OBJET\w+|OBJECI[ÓO]N\w*|DESCONT\w+|DESCUENT\w+))\b"
+)
+# «LOS $ 59.800 OBJETADOS»: lo dice detrás.
+_OBJETADO_DETRAS = re.compile(r"\s*(?:OBJETAD|GLOSAD)")
+# Lo que trae la cifra de la mano y se va con ella: «POR $ X», «POR LA SUMA DE $ X»,
+# «EN CUANTÍA DE $ X», «DE $ X». Sin esto quedaba la preposición colgando.
+_DE_LA_MANO_DE_LA_CIFRA = re.compile(
+    r"(?:,\s*)?\b(?:POR|EN|CON|DE)\s+(?:(?:UN|UNA|EL|LA)\s+)?"
+    r"(?:(?:VALOR|SUMA|MONTO|CUANT[ÍI]A|IMPORTE|TOTAL)\s+(?:TOTAL\s+)?(?:DE\s+)?)?$"
+)
+# La petición sin forma corta se aparta entera solo si es así de breve.
+_PETICION_QUE_SE_APARTA = 120
 # La petición hasta «EL LEVANTAMIENTO DE LA GLOSA»: lo que va si la entera no cabe.
 _PETICION_CORTA = re.compile(
     r"^(.*?\bLEVANTAMIENTO\s+(?:TOTAL\s+)?DE\s+LA\s+(?:GLOSA|OBJECI[ÓO]N)(?:\s+[A-Z]{2}\d{4})?)\b"
@@ -126,21 +147,45 @@ def _pesos(texto: str) -> Optional[int]:
     return int(digitos) if digitos.isdigit() else None
 
 
+def _es_lo_facturado(oracion: str, cifra: "re.Match[str]") -> bool:
+    """¿La cifra va como lo que se facturó («FACTURADA POR $ X») y no como lo objetado?
+    Manda la palabra más cercana que tiene delante, en la misma oración."""
+    if _OBJETADO_DETRAS.match(oracion.upper(), cifra.end()):
+        return False
+    cercana = None
+    for cercana in _FACTURADO_U_OBJETADO.finditer(oracion[: cifra.start()].upper()):
+        pass
+    return bool(cercana and cercana.lastgroup == "facturado")
+
+
+def _las_del_grupo(oracion: str, totales: set[int]) -> list["re.Match[str]"]:
+    """Las cifras de la oración que son la plata objetada del grupo."""
+    return [
+        m
+        for m in _CIFRA.finditer(oracion)
+        if _pesos(m.group(1)) in totales and not _es_lo_facturado(oracion, m)
+    ]
+
+
 def _sin_la_cifra_del_grupo(oracion: str, totales: set[int]) -> str:
     """La oración sin «POR VALOR OBJETADO DE $ X» y sin otra mención de la plata del
-    grupo."""
+    grupo, con lo que la traía de la mano («POR», «POR LA SUMA DE»)."""
     oracion = _VALOR_OBJETADO.sub("", oracion)
-    if totales:
-        oracion = _CIFRA.sub(lambda m: "" if _pesos(m.group(1)) in totales else m.group(0), oracion)
+    for cifra in reversed(_las_del_grupo(oracion, totales) if totales else []):
+        de_la_mano = _DE_LA_MANO_DE_LA_CIFRA.search(oracion[: cifra.start()].upper())
+        desde = de_la_mano.start() if de_la_mano else cifra.start()
+        # `_CIFRA` se lleva la coma que sigue («$ 72.900, INTERPUESTA…»): esa se queda.
+        coma = "," if cifra.group(1).endswith(",") else ""
+        oracion = oracion[:desde] + coma + oracion[cifra.end() :]
     oracion = re.sub(r"\s+([,.;:])", r"\1", oracion)
     return _en_una_linea(oracion.replace(",,", ","))
 
 
 def _nombra_la_plata_del_grupo(oracion: str, totales: set[int]) -> bool:
     """¿La oración habla de la plata del grupo («LOS $ 160.869.440 OBJETADOS…»)? Sin
-    la cifra quedaría coja; en el archivo cada registro lleva la suya."""
-    sin_el_valor_objetado = _VALOR_OBJETADO.sub("", oracion)
-    return any(_pesos(m.group(1)) in totales for m in _CIFRA.finditer(sin_el_valor_objetado))
+    la cifra quedaría coja; en el archivo cada registro lleva la suya. La que dice por
+    cuánto se facturó no: esa se queda con su cifra."""
+    return bool(_las_del_grupo(_VALOR_OBJETADO.sub("", oracion), totales))
 
 
 def _oraciones(texto: str) -> list[str]:
@@ -188,6 +233,9 @@ def version_corta(
     orden del escrito. Si la oración de la norma no cabe, en su lugar va «NORMA: …» con
     las citas copiadas de ella. Quita los datos de contacto y la plata del grupo: cada
     registro lleva la suya en su columna, y la oración que habla de la del grupo sale.
+    Lo que el escrito presenta como facturado («FACTURADA POR $ X») se queda, aunque sea
+    igual a lo objetado. La posición va siempre, cortada en una coma si no cabe, y a la
+    petición se le aparta el espacio de su forma corta.
 
     `valores_del_grupo`: lo objetado del grupo (y de cada renglón), para quitar esas
     cifras. Vacío si el escrito no tiene texto."""
@@ -235,17 +283,30 @@ def version_corta(
         )
     orden += [(i, oraciones[i], "") for i in razones[1:] + con_norma[1:]]
 
-    escogidas: list[tuple[float, str]] = []
-    largo = 0
-    for donde, texto_entero, alternativa in orden:
+    # LA PETICIÓN TIENE SU LUGAR APARTADO (03-12-2026; visto el 30-11-2026 con el SO3601
+    # de la HUS0000566818, que salió cortado en las 500 letras y sin «SE SOLICITA EL
+    # LEVANTAMIENTO»). Antes entraban la posición, la razón y la norma, y la petición
+    # solo si sobraba espacio; y una posición más larga que la casilla salía sola. Ahora
+    # se le aparta el espacio de su forma corta, y lo demás se acomoda en lo que queda.
+    minima = ""
+    if i_pet is not None:
+        _entera, _corta = next((t, a) for d, t, a in orden if d == i_pet)
+        minima = _corta or (_entera if len(_entera) <= _PETICION_QUE_SE_APARTA else "")
+    apartado = len(minima) + 1 if minima else 0
+    posicion = oraciones[i_pos]
+    if len(posicion) > limite - apartado:  # la posición sola no cabe
+        posicion = _cortar(posicion, limite - apartado)
+    escogidas: list[tuple[float, str]] = [(i_pos, posicion)]
+    largo = len(posicion)
+    for donde, texto_entero, alternativa in orden[1:]:
+        cabe = limite if donde == i_pet or not apartado else limite - apartado
         for opcion in (texto_entero, alternativa):
-            extra = len(opcion) + (1 if escogidas else 0)
-            if opcion and largo + extra <= limite:
+            if opcion and largo + 1 + len(opcion) <= cabe:
                 escogidas.append((donde, opcion))
-                largo += extra
+                largo += 1 + len(opcion)
                 break
-    if not escogidas:  # la posición sola no cabe
-        return _cortar(oraciones[i_pos], limite)
+        if donde == i_pet:
+            apartado = 0  # ya entró (o no cabía ni la corta): lo que sobre es de las demás
     salida = " ".join(t for _, t in sorted(escogidas))
     if not _NORMA.search(salida.upper()) and citas.get(-1):
         sueltas = list(citas[-1])
