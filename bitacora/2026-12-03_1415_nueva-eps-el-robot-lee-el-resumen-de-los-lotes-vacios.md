@@ -53,14 +53,31 @@ el bot apara los lotes vacios» (queda como NE-10 en el registro de decisiones).
   pruebas es inventado. Hasta el piloto (opción 5) no se sabe si el robot las reconoce.
   Puede que la pestaña «Facturas» de un lote vacío tampoco traiga nada.
 
+**El piloto en el portal de verdad (03-12, 2:32 p. m.; lo corrió Yesid con el ZIP).**
+- **El robot sí lee las pestañas de verdad.** En el lote de comparación, el 720847, la
+  pestaña «Facturas» trajo una tabla con 10 renglones y el robot reconoció las mismas 10
+  facturas de su certificado («BIEN»). La pestaña «Detalle» trajo una tabla con 1 renglón.
+- **El primer lote vacío, el 23866, también está vacío en el portal.** «Detalle» y
+  «Facturas» traen su tabla sin renglones, aunque Mis Radicaciones dice que el lote tiene
+  24 facturas. El robot lo anotó como aviso y siguió. Tardó 10 segundos.
+- De los 204 lotes vacíos, 68 son de la cuenta con la que se corrió.
+- **El Excel del disco ya es el nuevo**, y dio lo que se había calculado: 7.671
+  certificados, 77.785 facturas, $ 339.421.754.551,25, 3 notas de ajuste por
+  $ 16.321.901,00 y 229 lotes sin facturas radicadas (204 vacíos y 25 con todas como NO
+  RADICADAS). Ninguno en REVISAR.
+- Sin comprobar todavía: si los otros 203 lotes vacíos también vienen sin facturas en el
+  portal. Con uno solo no se puede decir.
+
 #### PENDIENTE
 
-- **En el PC, el piloto:** opción 5 con una cuenta (o `--vacios --max-lotes 1`). Falta lo
-  que diga la pantalla: «BIEN: la pestaña «Facturas» trae las mismas … facturas del
-  certificado» u «OJO: no reconocí las facturas…».
-- **Si dice BIEN:** opción 6 con cada una de las tres cuentas. Son 204 lotes en total, a
-  unos 5 a 10 segundos cada uno.
-- **Si dice OJO:** que mande la carpeta `_robot\mapa_resumen` para ajustar el robot.
+- **El piloto ya dijo BIEN.** Falta correr todos los lotes vacíos (opción 6, o `--vacios`)
+  con cada una de las tres cuentas: son 204 en total, a unos 10 segundos cada uno.
+- **Mirar qué trajo cada pestaña** en el lote de comparación y en el 23866 (los archivos
+  de `_robot\resumenes`): qué columnas tiene la tabla de «Facturas» y qué dice la tabla
+  vacía.
+- **Si los 204 vienen sin facturas en el portal**, esas pestañas no sirven para saber qué
+  traían. Quedaría por mirar lo que baja «Acciones → Descargar registro de información
+  transaccional», que no se ha abierto nunca; lo decide Yesid.
 - Sigue pendiente la versión E en el portal de verdad (el último día de cada mes) y
   rehacer el Excel con el consolidado nuevo: el del disco era el viejo.
 

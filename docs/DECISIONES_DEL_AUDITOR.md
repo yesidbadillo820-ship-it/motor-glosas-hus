@@ -10267,9 +10267,12 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
       pantallas en `_robot\mapa_resumen` y para;
     - se leen solo los vacíos (204). Los 25 con todas sus facturas en «FACTURAS NO
       RADICADAS» no: de esos el certificado ya dice cuáles son.
-  - *Sin comprobar:* las pestañas «Detalle» y «Facturas» no se habían visto por dentro al
-    escribir el robot; por eso las lee como vengan. Falta el piloto en el portal de
-    verdad (opción 5).
+  - *Lo verificó Claude con el piloto en el portal de verdad (03-12-2026, lo corrió
+    Yesid):* en el lote de comparación 720847 el robot leyó en la pestaña «Facturas» las
+    mismas 10 facturas de su certificado. El primer lote vacío, el 23866, también viene
+    sin facturas en el portal: «Detalle» y «Facturas» traen su tabla sin renglones, aunque
+    Mis Radicaciones dice 24 facturas.
+  - *Sin comprobar:* si los otros lotes vacíos también vienen sin facturas en el portal.
 
   *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`)*
 
