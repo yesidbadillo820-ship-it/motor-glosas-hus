@@ -37,6 +37,19 @@ saber desde aquí.
   un HMAC del nombre con una clave aparte. Está escrita en `docs/DATOS_CIFRADOS_F7.md`
   para el día en que acompañe Sistemas (PU-09). Hoy no se tocó nada.
 
+**Lo que quedaba suelto y se metió en el paquete:**
+- **Dos ramas del 30-11 que nunca se fusionaron:**
+  - `opencode/candado-del-85-corregido-a-mano`: `test_reanalizar_por_detras.py` fallaba
+    con el equipo cargado. Leía un aviso que viene después («El motor está leyendo los
+    soportes…») sin que el motor hiciera nada mal. Ahora separa los dos avisos;
+  - `opencode/anexos-2-y-3-res2765`: solo traía la nota de P-267 corrida en el PC (168
+    copias ocultas). El nombre de la rama no corresponde a lo que trae: los anexos 2 y 3
+    de la Res. 2765 no están en el repositorio.
+- **La prueba de velocidad de la radiografía de errores** dejó la batería ROJA sin que el
+  código cambiara. Sola gasta de 4,7 a 5,6 s de procesador; con la batería entera en los
+  mismos 4 núcleos, 11,4 s, y su tope era 10. El tope quedó en 20 s, con la razón
+  escrita: sigue atrapando una radiografía el triple de lenta.
+
 **Cómo se probó:**
 - El aging tiene 8 pruebas nuevas, todas con datos de juguete:
   - las relaciones de pagos están armadas como las deja la Suite;
@@ -59,6 +72,8 @@ saber desde aquí.
 
 #### LO QUE SIGUE
 - La corrida de `--pagos` en el PC: es el caso real que prueba la regla del pago.
+- Los anexos 2 y 3 de la Res. 2765 de 2025 (procedimientos y laboratorio): bajar la
+  resolución oficial y extraerlos, como se hizo con el Anexo 1.
 - El 09-12, cerrar la semana del quality gate (P-295).
 
 #### CHANGELOG
@@ -74,6 +89,9 @@ saber desde aquí.
   - PU-35;
   - P-296, P-297, P-298 y P-299 resueltas por Claude.
 - `PROYECTO.md`: F10 con lo de hoy.
+- `tests/test_tools/test_radiografia_errores.py`: el tope de procesador pasa de 10 a 20 s.
+- Fusionadas las ramas `opencode/candado-del-85-corregido-a-mano` y
+  `opencode/anexos-2-y-3-res2765`.
 - Pruebas:
   - `tests/test_tools/test_aging_por_pagador.py` (24);
   - `tests/test_services/test_la_cobertura_del_plan_de_beneficios.py` (52).
