@@ -43,8 +43,16 @@ los lotes del último día de cada mes.
 - Comprobado aquí: con un portal de pruebas que no incluye el «Hasta», sin el filtro
   aparte se pierden los lotes del último día y con él no. Con uno que sí lo incluye, nada
   se baja dos veces.
+- Las pruebas del robot pasan todas: 133, y 17 de ellas manejan un navegador de verdad
+  contra el portal de pruebas. La batería completa del repositorio dio VERDE sobre el
+  commit dc6926d7: 36.611 pruebas pasaron, 209 se saltaron y ninguna falló, en 13 min 17 s.
+- Un dato del portal de verdad, sacado del registro que pegó Yesid el 03-12: en los meses
+  sin lotes (05 a 08 de 2025) el portal no mostró ningún cartel. Por eso no se espera que
+  un filtro de dos días que salga vacío deje el mes «por revisar». Es lo que se espera, no
+  algo ya visto: se sabrá en la primera corrida.
 - Sin comprobar: cuál de las dos formas es la del portal de verdad. Lo dirá el robot al
-  volver a listar. Tampoco se sabe qué hace el portal con un «Hasta» de mañana.
+  volver a listar. Tampoco se sabe qué hace el portal con un «Hasta» de mañana. La versión
+  E todavía no ha corrido contra el portal de verdad.
 
 #### PENDIENTE
 

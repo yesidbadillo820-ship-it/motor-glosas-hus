@@ -93,13 +93,13 @@ Ninguno es un PDF dañado; así los entrega el portal:
 
 #### PENDIENTE
 
-- **El último día de cada mes:** falta la salida del comando de revisión del listado. Si
-  ningún lote cae en el último día de ningún mes, hay que filtrar con un día de más y
-  volver a listar las tres cuentas.
-- **Volver a listar con la versión D** (`--todos --relistar`) en cada cuenta, cuando
-  ninguna esté bajando: aplica las comprobaciones que la versión A no tiene.
-
-- **En el PC:** poner la versión D y rehacer el consolidado. No hay que bajar nada otra
+- **El último día de cada mes:** ya llegó la salida del comando, y ningún lote cae en el
+  último día de ningún mes. Lo que se hizo con eso está en
+  `bitacora/2026-12-03_1229_nueva-eps-el-ultimo-dia-de-cada-mes-en-el-listado.md`.
+- **Volver a listar las tres cuentas:** ya no es con la versión D y `--relistar`. Con la
+  versión E basta `--todos` en cada cuenta, cuando ninguna esté bajando: vuelve a filtrar
+  sola todos los meses, con las comprobaciones que la versión A no tiene.
+- **En el PC:** poner la versión D del consolidado y rehacerlo. No hay que bajar nada otra
   vez. La primera vez relee todos los certificados.
 - **La tercera cuenta:** falta su resumen final.
 - **Los lotes sin facturas radicadas** (190 en la muestra): Yesid decide qué se hace con
