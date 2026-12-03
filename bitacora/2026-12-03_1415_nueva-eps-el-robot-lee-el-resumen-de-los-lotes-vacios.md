@@ -83,12 +83,24 @@ el bot apara los lotes vacios» (queda como NE-10 en el registro de decisiones).
 - **Lo que falta por mirar:** el menú «Acciones» del «Resumen» tiene «Descargar registro
   de información transaccional» y «Descargar liquidaciones», que nunca se han abierto.
 
+**Los 204 lotes vacíos, leídos (2:36 a 2:45 p. m.; Yesid corrió las tres cuentas a la vez).**
+- **Los 204 vienen sin facturas también en el portal.** Eran 43, 68 y 93 por cuenta. En
+  todos, «Detalle» y «Facturas» traen su tabla sin renglones. Ninguno dio error.
+- **El robot leyó bien en las tres cuentas:** los tres lotes de comparación (719485,
+  720847 y 720844) trajeron en la pestaña las mismas facturas de su certificado (10, 10 y
+  15). El de 15 tiene dos páginas en la tabla.
+- Tardó unos 4 segundos por lote: entre 4 y 7 minutos por cuenta.
+- **Ya no es una suposición:** el «Resumen» del portal no dice qué facturas traían los
+  lotes vacíos. El Excel lo deja escrito lote por lote en FACTURAS DE LOTES SIN RADICAR.
+- Yesid mandó un pantallazo de la pestaña en un lote normal (el 657906): se titula
+  «Facturas radicadas», muestra de a 10 y trae, por factura, el número de radicación, el
+  total, cuántas glosas tiene y si está «Abierta» o «Cerrada».
+- El lote 23866, el del piloto: Mis Radicaciones dice 8/10/2025 3:04 p. m., 24 facturas y
+  $ 6.840.642,00.
+
 #### PENDIENTE
 
-- **La corrida de los 68 lotes vacíos de la primera cuenta** quedó en marcha (2:36 p. m.).
-  Falta su resumen: lo esperable es que los 68 salgan con 0 facturas. Las otras dos
-  cuentas no se corren mientras tanto.
-- **Se le pidió a Yesid** (falta que lo mande):
+- **Se le pidió a Yesid** (falta que lo mande; el ZIP ya lo armó en Descargas):
   - la carpeta `_robot\mapa_resumen` en un ZIP, para ver cómo está armada la pantalla y
     arreglar la lectura de los campos de «Lote»;
   - lo que baja, a mano y en el lote 23866, «Acciones → Descargar registro de información

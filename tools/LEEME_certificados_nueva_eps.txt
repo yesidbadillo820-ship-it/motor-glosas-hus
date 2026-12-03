@@ -1,5 +1,6 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-F. Guía armada el 03-12-2026.
+Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-I.
+Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES
@@ -103,19 +104,31 @@ Adentro:
                            salió (con enlace al PDF);
                          - RESUMEN POR LOTE: cada certificado con su cuadre
                            (facturas y total del certificado contra lo
-                           leído) y qué es. En amarillo, lo que no cuadra;
+                           leído) y qué es. En amarillo, lo que no cuadra.
+                           Compara además con Mis Radicaciones: cuánto
+                           suma el certificado de más o de menos que el
+                           «Total Facturado» de ese lote;
                          - NOTAS DE AJUSTE: las filas de los certificados
                            de «RADICACIÓN NOTAS DE AJUSTE», con el número
                            de la nota. No suman en el valor radicado;
                          - SIN FACTURAS RADICADAS: los lotes cuyo
                            certificado viene vacío o con todas sus
                            facturas como NO RADICADAS, con lo que Mis
-                           Radicaciones muestra de ese lote;
+                           Radicaciones muestra de ese lote. De los que
+                           traen sus facturas como NO RADICADAS dice
+                           cuántas quedaron radicadas en otro lote, y en
+                           cuál;
+                         - CRUCE DE LOTES VACÍOS: cada lote vacío contra
+                           los lotes que sí quedaron radicados con la
+                           misma cantidad de facturas y el mismo total
+                           (abajo, «EL CRUCE DE LOS LOTES VACÍOS»);
+                         - FACTURAS DEL CRUCE: las facturas del lote que
+                           coincide, cuando coincide uno solo;
                          - FACTURAS DE LOTES SIN RADICAR: lo que la
                            pestaña «Facturas» del «Resumen» muestra de
                            cada lote vacío, como lo leyó el robot (paso
-                           7), y si cada factura quedó radicada en otro
-                           lote. Mientras no se lea, lo dice;
+                           7). En los 204 del 03-12-2026 vino sin
+                           facturas. Mientras no se lea, lo dice;
                          - DETALLE DE LOTES SIN RADICAR: lo que trae la
                            pestaña «Detalle» de esos lotes. Solo sale si
                            trajo algo;
@@ -148,9 +161,10 @@ clases. No son un error del robot ni del PDF; así los entrega el portal.
 
 - VACÍO (170 de los 192). No trae fecha de radicación, ni «Total
   Radicado», ni una sola factura, aunque diga «Cantidad de facturas: 12».
-  De esos lotes el certificado no dice qué facturas eran. Van en la hoja
-  SIN FACTURAS RADICADAS, con la fecha, la cantidad y el «Total Facturado»
-  que muestra Mis Radicaciones.
+  De esos lotes el certificado no dice qué facturas eran, y el portal
+  tampoco. Van en la hoja SIN FACTURAS RADICADAS, con la fecha, la cantidad
+  y el «Total Facturado» que muestra Mis Radicaciones, y se cruzan en la
+  hoja CRUCE DE LOTES VACÍOS.
 - TODAS NO RADICADAS (20). Trae sus facturas en la tabla «FACTURAS NO
   RADICADAS» y ninguna en «FACTURAS RADICADAS». Van en SIN FACTURAS
   RADICADAS y, factura por factura, en NO RADICADAS, donde se ve si esa
@@ -161,7 +175,8 @@ clases. No son un error del robot ni del PDF; así los entrega el portal.
 
 Qué significa para NUEVA EPS un lote vacío o una factura «no radicada» no
 lo dice el certificado. Lo que el portal muestra de cada lote vacío lo lee
-el robot (sigue). Lo demás se le pregunta a NUEVA EPS.
+el robot (sigue), y el consolidado busca dónde quedó radicado ese mismo
+cargue. Lo demás se le pregunta a NUEVA EPS.
 
 =====================================================================
 LOS LOTES VACÍOS (opciones 5 y 6)
@@ -190,13 +205,105 @@ cuenta con un certificado normal. Compara las facturas de su pestaña
     forma de la pantalla con el texto tapado; los .png son la pantalla tal
     cual.
 
-Ojo: cuando se escribió el robot, las pestañas «Detalle» y «Facturas» no
-se habían visto por dentro. Por eso las lee como vengan, y por eso el lote
-de comparación. Hasta el primer piloto no se sabe si las reconoce.
+LO QUE SE VIO EL 03-12-2026, con las tres cuentas (43, 68 y 93 lotes):
+  - La pestaña «Facturas» se titula «Facturas radicadas» y trae, por
+    factura: N. radicación, N. factura, Total factura, Glosas y Detalle
+    («Abierta» o «Cerrada»). Muestra de a 10. «Detalle» es un resumen por
+    IPS.
+  - En las tres cuentas el lote de comparación trajo las mismas facturas
+    de su certificado (10, 10 y 15): el robot lee bien.
+  - LOS 204 LOTES VACÍOS VIENEN SIN FACTURAS TAMBIÉN EN EL PORTAL. Esa
+    pestaña solo lista lo radicado: por ese camino no se sabe qué facturas
+    traían.
+  - Falta: el robot todavía no reconoce los campos de la pestaña «Lote».
+    Por eso la columna «EN EL RESUMEN DEL PORTAL: VALOR TOTAL RADICADO»
+    sale en blanco.
 
 Si la pestaña trae menos facturas de las que dice Mis Radicaciones, el
 robot lo anota en la pantalla («Mis Radicaciones dice 12 facturas y la
 pestaña «Facturas» trae 10») y sigue.
+
+=====================================================================
+EL CRUCE DE LOS LOTES VACÍOS (lo hace el consolidado, sin el portal)
+=====================================================================
+De un lote vacío el portal solo muestra lo de Mis Radicaciones: la fecha,
+la cantidad de facturas y el «Total Facturado». El consolidado busca, con
+la cantidad y el total, el lote que sí quedó radicado con esas mismas dos
+cifras.
+
+El caso que lo mostró: el lote vacío 23866 dice 24 facturas y
+$ 6.840.642, subido el 8/10/2025 a las 3:04 p. m. El lote 23852 quedó
+radicado ese día a las 3:18 p. m. con 24 facturas y $ 6.840.642. De 77.785
+facturas radicadas, ninguna sale en dos lotes: lo más probable es que el
+portal no radique dos veces la misma factura y que el cargue repetido
+quede vacío.
+
+En el Excel:
+  - CRUCE DE LOTES VACÍOS: un renglón por lote vacío. Dice cuántos lotes
+    radicados tienen esa cantidad y ese total, cuál es el más cercano en
+    fecha, cuándo quedó radicado y a cuántos días. En amarillo, los que no
+    coinciden con un solo lote.
+  - FACTURAS DEL CRUCE: las facturas radicadas del lote que coincide,
+    cuando coincide uno solo. Si ese lote dejó facturas sin radicar
+    (columna «NO RADICADAS EN ESE LOTE»), esas están en NO RADICADAS.
+
+LO QUE SALIÓ EL 03-12-2026, con los 204 lotes vacíos (las cifras de hoy
+están en la hoja LEEME del Excel):
+  - 193 coinciden con un solo lote radicado. De esos, 146 quedaron
+    radicados el mismo día (la mitad, a menos de 9 minutos) y 47 entre 1 y
+    5 días después. Ninguno antes. Son 126 lotes radicados distintos.
+  - 11 coinciden con varios. Son lotes de una sola factura de precio fijo.
+  - Ninguno quedó sin lote que coincida.
+
+QUÉ TAN CONFIABLE ES. Es una coincidencia de dos números, no algo que diga
+el portal. Por eso el consolidado lo pone a prueba en cada corrida, donde
+sí hay respuesta: los lotes que traen todas sus facturas como NO
+RADICADAS. De esos se saben las facturas, y se mira si el cruce, con solo
+la cantidad y el total, llega al lote donde de verdad quedaron. Cómo le
+fue lo dice la pantalla y la hoja LEEME: «El cruce, puesto a prueba…».
+El 03-12-2026 eran 25 lotes: 23 son el cargue completo de otro lote que sí
+quedó radicado y 2 (718245 y 718393, del 2 de diciembre) no están
+radicados en ninguno.
+
+LOS DOS TOTALES DE UN LOTE. Un lote se busca por lo que Mis Radicaciones
+dice de él (cantidad y «Total Facturado») y por lo que suma su
+certificado, porque no siempre son iguales. El 03-12-2026 se vio en 11
+lotes radicados: su certificado suma $ 2.284.634.593 y su «Total
+Facturado» es $ 2.247.983.356, $ 36.651.237 menos. Y de 340 facturas que
+salen como NO RADICADAS en un lote y como radicadas en otro, 12 traen otro
+valor. Por qué, no lo dice el portal: se le pregunta a NUEVA EPS.
+  - En CRUCE DE LOTES VACÍOS, las columnas «ESE LOTE EN MIS RADICACIONES»
+    muestran las dos cifras por las que coincide, aunque el «TOTAL
+    RADICADO DE ESE LOTE» sea otro.
+  - En RESUMEN POR LOTE, la columna «LO DEL CERTIFICADO MENOS EL TOTAL
+    FACTURADO» lo dice de cada lote. En cero, cuadran.
+
+CÓMO LEERLO:
+  - Un solo lote que coincide y pocos días entre los dos: lo más probable
+    es que sea el mismo cargue.
+  - Varios lotes que coinciden, o la fecha lejos: puede ser casualidad.
+    Facturas del mismo precio dan el mismo total. De cada 100 lotes
+    radicados, 95 tienen una cantidad y un total que ningún otro lote
+    tiene; entre los de una sola factura son 72 de cada 100 (medido el
+    03-12-2026, con 7.442 lotes).
+  - Ninguno coincide: pasa si falta lo que Mis Radicaciones dice de los
+    lotes radicados (certificados bajados a mano). Mire la columna
+    «PISTA»: trae los lotes radicados a menos de 24 horas del lote vacío,
+    con la misma cantidad de facturas y un total que no se aleja más de
+    10 %. Es solo una pista. Medida el 03-12-2026 sin esos datos, de 11
+    cargues el lote correcto fue el primero de la pista en 10 y el segundo
+    en 1, y señaló un lote en 1 de 2 lotes que no estaban radicados en
+    ninguno. Se comprueba factura por factura.
+  - Ninguno coincide y no hay pista: aquí no hay cómo saber qué facturas
+    eran ni si quedaron radicadas. Se le pregunta a NUEVA EPS.
+
+La columna «LOTES CON TODAS NO RADICADAS…» trae los lotes que tienen las
+dos cifras del lote vacío y cuyo certificado sí lista las facturas, y dice
+en qué lote quedaron radicadas.
+
+Para rehacer el cruce basta la opción 4, CONSOLIDADO: no entra al portal.
+Necesita lo que el robot anotó de Mis Radicaciones al listar los lotes
+(_robot\avance_<cuenta>.json).
 
 =====================================================================
 COMANDOS (PowerShell, sesión normal), parado en la carpeta del robot
