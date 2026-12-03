@@ -1,5 +1,5 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-G.
+Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-H.
 Guía armada el 03-12-2026.
 
 =====================================================================
@@ -111,7 +111,10 @@ Adentro:
                          - SIN FACTURAS RADICADAS: los lotes cuyo
                            certificado viene vacío o con todas sus
                            facturas como NO RADICADAS, con lo que Mis
-                           Radicaciones muestra de ese lote;
+                           Radicaciones muestra de ese lote. De los que
+                           traen sus facturas como NO RADICADAS dice
+                           cuántas quedaron radicadas en otro lote, y en
+                           cuál;
                          - CRUCE DE LOTES VACÍOS: cada lote vacío contra
                            los lotes que sí quedaron radicados con la
                            misma cantidad de facturas y el mismo total
@@ -227,10 +230,10 @@ cifras.
 
 El caso que lo mostró: el lote vacío 23866 dice 24 facturas y
 $ 6.840.642, subido el 8/10/2025 a las 3:04 p. m. El lote 23852 quedó
-radicado ese día a las 3:18 p. m. con 24 facturas y $ 6.840.642. El portal
-no radica dos veces la misma factura (de 77.785 facturas radicadas,
-ninguna sale en dos lotes), así que el segundo cargue de las mismas
-facturas queda vacío.
+radicado ese día a las 3:18 p. m. con 24 facturas y $ 6.840.642. De 77.785
+facturas radicadas, ninguna sale en dos lotes: lo más probable es que el
+portal no radique dos veces la misma factura y que el cargue repetido
+quede vacío.
 
 En el Excel:
   - CRUCE DE LOTES VACÍOS: un renglón por lote vacío. Dice cuántos lotes
@@ -241,8 +244,26 @@ En el Excel:
     cuando coincide uno solo. Si ese lote dejó facturas sin radicar
     (columna «NO RADICADAS EN ESE LOTE»), esas están en NO RADICADAS.
 
-CÓMO LEERLO. Es una coincidencia de dos números, no algo que diga el
-portal:
+LO QUE SALIÓ EL 03-12-2026, con los 204 lotes vacíos (las cifras de hoy
+están en la hoja LEEME del Excel):
+  - 169 coinciden con un solo lote radicado. De esos, 122 quedaron
+    radicados el mismo día (la mitad, a menos de 8 minutos) y 47 entre 1 y
+    5 días después. Ninguno antes.
+  - 11 coinciden con varios. Son lotes de una sola factura de precio fijo.
+  - 24 no coinciden con ninguno. Son 11 cargues: 75 facturas por
+    $ 2.247.983.356. Los 24 tienen pista (sigue).
+
+QUÉ TAN CONFIABLE ES. Es una coincidencia de dos números, no algo que diga
+el portal. Se probó donde sí hay respuesta: los 25 lotes que traen todas
+sus facturas como NO RADICADAS. De esos se saben las facturas, y 23 son el
+cargue completo de otro lote que sí quedó radicado. El cruce por cantidad
+y total, sin mirar las facturas:
+  - halló el lote correcto en 20;
+  - no se equivocó en ninguno;
+  - en 3 no halló nada: el total había cambiado entre un cargue y otro (la
+    misma factura con otro valor).
+
+CÓMO LEERLO:
   - Un solo lote que coincide y pocos días entre los dos: lo más probable
     es que sea el mismo cargue.
   - Varios lotes que coinciden, o la fecha lejos: puede ser casualidad.
@@ -250,9 +271,18 @@ portal:
     radicados, 95 tienen una cantidad y un total que ningún otro lote
     tiene; entre los de una sola factura son 72 de cada 100 (medido el
     03-12-2026, con 7.442 lotes).
-  - Ninguno coincide: aquí no hay cómo saber qué facturas eran ni si
-    quedaron radicadas. Se revisa con lo que el hospital subió ese día, o
-    se le pregunta a NUEVA EPS.
+  - Ninguno coincide: mire la columna «PISTA». Trae los lotes radicados a
+    menos de 24 horas del lote vacío, con la misma cantidad de facturas y
+    un total que no se aleja más de 10 %. Es solo una pista: en la prueba
+    de los 25 lotes señaló el correcto en los 3 que faltaban, pero también
+    señaló un lote en 1 de los 2 que no estaban radicados en ninguno. Se
+    comprueba factura por factura, con lo que el hospital subió ese día.
+  - Ninguno coincide y no hay pista: aquí no hay cómo saber qué facturas
+    eran ni si quedaron radicadas. Se le pregunta a NUEVA EPS.
+
+La columna «LOTES CON TODAS NO RADICADAS…» trae los lotes que tienen las
+dos cifras del lote vacío y cuyo certificado sí lista las facturas, y dice
+en qué lote quedaron radicadas.
 
 Para rehacer el cruce basta la opción 4, CONSOLIDADO: no entra al portal.
 Necesita lo que el robot anotó de Mis Radicaciones al listar los lotes
