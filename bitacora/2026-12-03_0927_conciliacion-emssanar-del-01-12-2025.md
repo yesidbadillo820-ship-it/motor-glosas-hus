@@ -51,6 +51,27 @@ dia que se hizp ni nada donde quedo todo».
 - **Una pista:** el ZIP salió de una carpeta de Google Drive, así que lo más probable es que
   haya una carpeta así por cada uno de los otros 9 radicados.
 
+**Lo que encontró la búsqueda por nombre en el PC (03-12, 9:29 a. m.).** Fueron 60 archivos.
+- **De la conciliación de diciembre de 2025 no hay nada guardado**, fuera del ZIP que Yesid
+  bajó de Drive ese día a `D:\USUARIO CARTERA\Downloads`. Lo más probable es que los papeles
+  solo estén en Google Drive o en el correo.
+- **Del origen de 3 de las 10 cuentas, sí.** Son los reportes de glosa de EMSSANAR de junio
+  de 2023:
+  - el radicado 363775, en `D:\USUARIO CARTERA\Desktop\1. SINAC SC SAS\NUEVA ASIGNACION ERP
+    01-06-2023\EMSSANAR\2023\JUNIO\JUNIO 21\GI-09-0567-2023\`;
+  - los radicados 364606 y 364612, en `…\2023\JUNIO\JUNIO 30\Correo reporte glosas junio 30\`.
+  - Son justo 3 de las cuentas que en el acta quedaron con la glosa por todo lo radicado y
+    todo a favor de EMSSANAR.
+- **Otros archivos de EMSSANAR de esas fechas:**
+  - correos guardados (`…\EMSSANAR\2023\JUNIO\…\CORREOS\`, `…\2023\AGOSTO\CORREOS\`);
+  - el ZIP de la radicación de junio de 2023
+    (`…\RADICACION DIGITAL\RADICACIÓN 2023\06 - JUNIO\EMSSANAR\CUENTAS EMSSANAR.zip`).
+- **Lo demás no tiene que ver:** DLL de Dinámica, la caché de Windows Update, una constancia
+  de GUANE, un pantallazo del celular, la devolución HUS328683 y el código del motor.
+- **La «CUENTA» del acta parece ser el número de la factura del HUS.** El NAC 32868 dice
+  «Dcto Proveedor: FE-00183127», o sea, en DGH sería la HUS0000183127. Es muy probable pero
+  no está comprobado, y Yesid lo puede ver en DGH.
+
 #### PENDIENTE
 - **La salida de la búsqueda en el PC de Yesid.**
 - **Comprobar en DGH dónde quedó cada cuenta:**
