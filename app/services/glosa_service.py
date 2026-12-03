@@ -18946,7 +18946,9 @@ class GlosaService:
                 modo_resp == "defender"
                 and _anio_del_plan == 2026
                 and any(
-                    str(c).upper()[:4] in ("CO06", "CO07")
+                    # 03-12-2026 (tarea 54): también las consultas (CO02) y los apoyos
+                    # diagnósticos (CO08), con los anexos 2 y 3 de la Res. 2765 de 2025.
+                    str(c).upper()[:4] in ("CO02", "CO06", "CO07", "CO08")
                     for c in (codigos_detectados or [codigo_det])
                 )
                 and _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base)
@@ -18960,7 +18962,7 @@ class GlosaService:
                         system_prompt = con_lo_que_encontro_el_motor(system_prompt, _dato_del_plan)
                         logger.info(
                             f"[COBERTURA-PBS] {codigo_det}: la IA recibe lo que el motor "
-                            "encontró en el Anexo 1 (P-253)"
+                            "encontró en el plan de beneficios (P-253, tarea 54)"
                         )
                 except Exception as _e_p253:  # noqa: BLE001 — sin el dato, como antes
                     logger.debug(f"[COBERTURA-PBS] dato no inyectado: {_e_p253}")

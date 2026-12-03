@@ -68,11 +68,17 @@ Además, todo lo que muestra el nombre tiene que descifrarlo antes: la Bandeja
 (`bandeja_glosas.py:68`), las estadísticas (`glosas_stats.py:4606`, `7601` y `10014`),
 los Excel y los PDF.
 
-**Propuesta de Claude (P-297, la decide Yesid).** Junto al nombre cifrado se guarda una
-«huella», un código que siempre sale igual para el mismo nombre y no deja leer el nombre.
-Con la huella siguen funcionando «las otras glosas del mismo paciente» y la búsqueda por
-el nombre completo. Lo que se pierde es la búsqueda por un pedazo del nombre: para eso
-quedan la factura y la entidad. Mientras Yesid no decida, nada de esto se toca.
+**Decidido (P-297, resuelta por Claude el 03-12-2026 con PU-35).** Junto al nombre cifrado
+se guarda una «huella»: un código que sale igual para el mismo nombre y no deja leerlo.
+- **Cómo se calcula:** HMAC-SHA256 del nombre normalizado (en mayúsculas, sin tildes y con
+  un solo espacio), con una clave aparte de la del cifrado (`GLOSAS_HUELLA_KEY`). Esa
+  clave también la guarda Sistemas.
+- **Lo que sigue funcionando:** «las otras glosas del mismo paciente» y la búsqueda por
+  el nombre completo.
+- **Lo que se pierde:** la búsqueda por un pedazo del nombre. Para eso quedan la factura
+  y la entidad.
+
+Hoy no se toca nada: se hace el día de la migración (PU-09).
 
 ## 4. El respaldo probado (antes de empezar)
 
@@ -111,8 +117,8 @@ rama, con sus pruebas:
 - **`--deshacer`**: descifra el campo y lo deja como estaba, por tandas. Necesita la
   misma clave. Se prueba en la copia antes de la corrida de verdad.
 - **Después de la corrida:** se agrega el campo a `CAMPOS_CIFRADOS`, el modelo cifra al
-  guardar y descifra al leer, y las 8 consultas de la sección 3 cambian según lo que se
-  decida en P-297. Todo con pruebas, y la batería VERDE.
+  guardar y descifra al leer, y las 8 consultas de la sección 3 pasan a buscar por la
+  huella (P-297). Todo con pruebas, y la batería VERDE.
 
 ## 6. Quién hace qué
 
@@ -121,7 +127,7 @@ rama, con sus pruebas:
   - detiene el motor, saca la copia y la prueba;
   - acompaña la corrida.
   Si la clave se pierde, los nombres cifrados no se recuperan nunca.
-- **Yesid:** mira la corrida, escoge el campo y decide P-297.
+- **Yesid:** mira la corrida y da la orden de empezar.
 - **Claude u OpenCode:** escriben `cifrar_campo.py` en su rama, con pruebas, y corren
   primero el piloto en la copia.
 
