@@ -68,9 +68,38 @@ Ninguno es un PDF dañado; así los entrega el portal:
   LibreOffice, que muestra bien el texto). Y qué significa para NUEVA EPS un lote vacío o
   una factura «no radicada»: el certificado no lo dice.
 
+**Lo que se supo después (el mismo 03-12, a mediodía).**
+- **En el PC corrió todo el día la versión A**, la del primer paquete. Se supo porque el
+  consolidado se presentó como «versión 03-12-2026-A». Los paquetes B y C no se
+  desempacaron: Yesid dejó corriendo «los primeros comandos». Lo que cambia:
+  - los certificados bajados están bien: la versión A ya comprobaba que cada archivo
+    fuera un PDF y que fuera de su lote;
+  - la versión A no tiene la comprobación de «lotes con fecha de otro mes» ni la de «el
+    portal no respondió a Filtrar». Son de la versión C. La explicación que se le dio del
+    aviso «no pude leer la pantalla» vale igual, pero esas dos garantías no;
+  - la versión D del robot todavía no ha corrido contra el portal de verdad.
+- **El paquete D no se desempacó a la primera:** el ZIP no estaba en Descargas y el
+  comando corrió otra vez el consolidado viejo. Como el PR #1400 ya estaba fusionado, se
+  le dijo que lo corriera desde `C:\motor-glosas\repo\tools\`, mirando antes que el
+  archivo diga `VERSION = "03-12-2026-D"`.
+- **La batería salió ROJA después de fusionado el #1400.** Yesid lo fusionó a los cinco
+  minutos de abierto, con la batería en 76 %. Falló una sola prueba, de 36.594: la guardia
+  de errores tragados (`test_no_hay_except_mudos_nuevos`). `listado_del_portal` se saltaba
+  callado un avance que no se podía leer. Ahora lo dice. Se arregló en un PR aparte.
+- **Falta comprobar el último día de cada mes.** El robot filtra cada mes desde el día 1
+  hasta el último. Si el «Hasta» del portal no incluyera ese día, esos lotes no saldrían
+  en ningún mes. No está comprobado con datos reales. Se le dio a Yesid un comando que
+  lo mira en los avances: cuántos lotes hay del último día de cada mes.
+
 #### PENDIENTE
 
-- **En el PC:** poner la versión D y rehacer el consolidado. No hay que bajar nada otra
+- **El último día de cada mes:** ya llegó la salida del comando, y ningún lote cae en el
+  último día de ningún mes. Lo que se hizo con eso está en
+  `bitacora/2026-12-03_1229_nueva-eps-el-ultimo-dia-de-cada-mes-en-el-listado.md`.
+- **Volver a listar las tres cuentas:** ya no es con la versión D y `--relistar`. Con la
+  versión E basta `--todos` en cada cuenta, cuando ninguna esté bajando: vuelve a filtrar
+  sola todos los meses, con las comprobaciones que la versión A no tiene.
+- **En el PC:** poner la versión D del consolidado y rehacerlo. No hay que bajar nada otra
   vez. La primera vez relee todos los certificados.
 - **La tercera cuenta:** falta su resumen final.
 - **Los lotes sin facturas radicadas** (190 en la muestra): Yesid decide qué se hace con
@@ -106,5 +135,7 @@ Ninguno es un PDF dañado; así los entrega el portal:
   - `fecha_del_portal` vive aquí y el robot la toma de aquí.
 - `tools/descargar_certificados_nueva_eps.py` (versión 03-12-2026-D): `lo_que_trae`.
 - `tools/LEEME_certificados_nueva_eps.txt`: las hojas nuevas y los tres certificados.
+- Arreglo de la guardia (PR aparte): `listado_del_portal` avisa el avance que no pudo
+  leer.
 - `tests/test_tools/test_certificados_nueva_eps.py`: de 62 a 107 pruebas. Los tres
   certificados reales quedaron grabados como texto, sin el nombre de quien radicó.
