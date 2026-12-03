@@ -1209,6 +1209,25 @@ decida (mandamiento 9 de `CLAUDE.md`).
   clínico, lo legal y la plata que compromete al hospital se le entregan para que él
   decida (mandamiento 9), y los robots de portal y de DGH corren solo con su piloto y su
   orden (G-31). *(03-12-2026 · chat)*
+- **G-69 · El archivo final primero, y no un ZIP por cada mejora.** Yesid, 03-12-2026,
+  después de recibir en una tarde los ZIP de las versiones E, F, G y H del robot de los
+  certificados de NUEVA EPS: «rapido que llevo ya todo el dia en esto llevo puros zip
+  con todo el abcedario y aun no tenemos a el archivo final». Y un rato antes, cuando se
+  le dijo que corriera «el bloque de arriba»: «no e corrido nada porqur no me a pasado
+  aun los comandos». Los comandos iban en mensajes intermedios, que no le llegaron.
+  - *Lo que entiende Claude (la regla no la dictó Yesid; sale de sus dos frases):*
+    - apenas el entregable sirve para lo que pidió, se le dice «este es el archivo
+      final» y no se le pide correr más versiones;
+    - las mejoras que salgan después van en el PR y llegan solas al PC con el
+      autodespliegue (G-09). No se manda un ZIP por cada una;
+    - los comandos para el PC van completos en el mensaje final de la respuesta, nunca
+      solo en un mensaje intermedio;
+    - una cifra se le da cuando está contada con todos los datos. El 03-12 se le dijo
+      «24 lotes sin coincidencia» con una cuenta hecha sin lo de Mis Radicaciones de los
+      lotes radicados, y hubo que corregirla.
+
+  *(03-12-2026 · chat de NUEVA EPS ·
+  `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -10288,13 +10307,16 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
     23866 (24 facturas, $ 6.840.642) y el 23852, radicado ese día con las mismas dos
     cifras. Es una coincidencia de dos números, no algo que diga el portal; el Excel lo
     dice así.
-  - *Lo midió Claude con los datos de Yesid (03-12-2026):* de los 204 vacíos, 169
-    coinciden con un solo lote radicado, 11 con varios y 24 con ninguno. Examinado en los
-    25 lotes con todas sus facturas como NO RADICADAS, donde se conocen las facturas: el
-    cruce halló el lote correcto en 20, no se equivocó en ninguno y en 3 no halló nada,
-    porque el total había cambiado. Para los que no coinciden, el Excel deja una pista
-    (el lote radicado a menos de 24 horas, con la misma cantidad y un total parecido),
-    que hay que comprobar: en el examen dio una falsa.
+  - *Lo que salió en el PC (03-12-2026, lo corrió Yesid con la versión H; Excel de las
+    3:46 p. m.):* los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios
+    (lotes de una factura de precio fijo). Ninguno quedó sin lote. Ese Excel es el
+    archivo final del pedido de Yesid.
+  - *Una cuenta de Claude que salió mal y se corrigió:* antes de esa corrida se dijo que
+    24 lotes no coincidían con ninguno. Se había contado sin lo que Mis Radicaciones dice
+    de los lotes radicados. En el PC sí está, y los 24 coinciden.
+  - *El cruce se examina solo en cada corrida* (versión I), con los lotes que traen todas
+    sus facturas como NO RADICADAS, de los que sí se saben las facturas. El Excel dice
+    cómo le fue.
 
   *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`
   y `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
@@ -11330,11 +11352,12 @@ aquí y pasa a su frente.
   Qué facturas tenían los lotes vacíos sí se averigua: lo dijo Yesid el 03-12-2026
   (NE-10). El portal no lo dice (los 204 vienen sin facturas en su «Resumen»); el
   consolidado los cruza con los lotes radicados por cantidad y total. Con los datos del
-  03-12-2026:
-  - de los 204 vacíos, 169 coinciden con un solo lote radicado y 11 con varios (lotes de
-    una factura de precio fijo). Quedan 24 sin lote igual: 11 cargues, 75 facturas,
-    $ 2.247.983.356. Los 11 tienen un lote radicado ese mismo día con la misma cantidad
-    de facturas y un total entre $ 1.861 y 5,53 % distinto; solo uno está comprobado;
+  03-12-2026, corrido en el PC:
+  - los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios (lotes de
+    una factura de precio fijo). Son el mismo cargue subido varias veces;
+  - en 11 lotes radicados, el certificado suma $ 2.284.634.593 y el «Total Facturado» de
+    Mis Radicaciones es $ 2.247.983.356: $ 36.651.237 de diferencia. Por qué, no lo dice
+    el portal. La versión I del consolidado lo dice de todos los lotes;
   - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
     lote que sí quedó radicado. Los otros 2 (718245 y 718393, subidos el 2 de diciembre
     de 2026: 39 facturas, $ 9.392.711) no están radicados en ningún lote de los que se
@@ -11343,8 +11366,9 @@ aquí y pasa a su frente.
     los lotes 250151, 256458, 668465 y 718562.
 
   Falta que diga:
-  - qué se hace con los 24 lotes vacíos sin lote igual (comprobar la pista con las
-    facturas que el hospital subió esos días) y con las 43 facturas sin radicar;
+  - qué se hace con las 43 facturas sin radicar en ningún lote;
+  - si se le pregunta a NUEVA EPS por qué el certificado suma distinto del «Total
+    Facturado» en esos lotes;
   - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas;
   - si quiere que el robot baje la «liquidación» de todos los lotes (lo aprobado y lo
     glosado por factura): son 7.671 descargas más, horas de robot por cuenta.

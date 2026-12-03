@@ -28,26 +28,43 @@ facturas y $ 6.840.642. El lote 23852 quedó radicado ese mismo día a las 3:18 
 portal no radica dos veces la misma factura (de 77.785 facturas radicadas, ninguna sale
 en dos lotes), y el segundo cargue queda vacío. No es una certeza: el portal no lo dice.
 
-**Lo que salió con los 204 lotes de verdad** (Excel de las 2:45 p. m. que subió Yesid;
-trae lo que Mis Radicaciones dice de cada lote vacío):
+**Lo que salió con los 204 lotes de verdad, en el PC de cartera** (versión H, Excel hecho
+a las 3:46 p. m.; allá el programa conoce lo de Mis Radicaciones de todos los lotes):
 
 | De los 204 lotes vacíos | |
 |---|---|
-| Coinciden con un solo lote que sí quedó radicado | 169 |
+| Coinciden con un solo lote que sí quedó radicado | 193 |
 | Coinciden con varios | 11 |
-| No coinciden con ninguno | 24 |
+| No coinciden con ninguno | 0 |
 
-- **Los 169:** 122 quedaron radicados el mismo día (la mitad, a menos de 8 minutos) y 47
-  entre 1 y 5 días después. Ninguno antes. Son 115 lotes radicados distintos: el mismo
+- **Los 193:** 146 quedaron radicados el mismo día (la mitad, a menos de 9 minutos) y 47
+  entre 1 y 5 días después. Ninguno antes. Son 126 lotes radicados distintos: el mismo
   cargue se subió varias veces. Por ejemplo, 21 facturas por $ 9.173.925 se subieron 11
   veces el 13-11-2025 y quedaron radicadas el 18-11-2025 en el lote 90188.
 - **Los 11 con varios** son lotes de una sola factura de precio fijo ($ 106.697,
-  $ 254.500, $ 12.168.807). En todos, el lote más cercano es del mismo día o del siguiente.
-- **Los 24 sin coincidencia** son 11 cargues: 75 facturas por $ 2.247.983.356. En los 11
-  hay un lote radicado ese mismo día, entre 5 y 46 minutos después, con la misma cantidad
-  de facturas y un total entre $ 1.861 y 5,53 % distinto. Parece el mismo cargue con un
-  valor corregido. **No está comprobado**, salvo uno: los lotes 121299 y 121332 son las 9
-  facturas que radicó el 121254 (se sabe por el lote 121277, que las lista).
+  $ 254.500, $ 12.168.807). El lote más cercano es del mismo día o del siguiente.
+- **Ese Excel es el archivo final que pidió Yesid:** 7.671 certificados, 77.785 facturas
+  radicadas por $ 339.421.754.551,25, ninguno en REVISAR, y los 204 vacíos cruzados.
+
+**Una cuenta que se dio mal y se corrigió.** Antes de que Yesid corriera la versión H, el
+cruce se corrió aquí con su Excel de las 2:45 p. m., que solo trae lo de Mis Radicaciones
+de los 229 lotes sin facturas radicadas. Así dio 169, 11 y 24, y se le dijo que 24 lotes
+(11 cargues, $ 2.247.983.356) no coincidían con ninguno y que «el total había cambiado
+entre un cargue y otro». No era eso: en el PC esos 24 coinciden con un solo lote. Lo que
+pasa está en el punto siguiente.
+
+**Los dos totales de un lote (hallazgo, sin explicar).** El «Total Facturado» de Mis
+Radicaciones y lo que suma el certificado de un mismo lote no siempre son iguales:
+- **En 11 lotes radicados el certificado suma $ 2.284.634.593 y el «Total Facturado» es
+  $ 2.247.983.356.** Son $ 36.651.237 de diferencia neta: en 9 lotes el certificado suma
+  de más ($ 36.753.737) y en 2 de menos ($ 102.500). Son los lotes 96026, 121254, 121474,
+  136629, 139621, 205937, 206110, 210147, 298598, 616485 y 622462.
+- **De 340 facturas que salen como NO RADICADAS en un lote y como radicadas en otro, 12
+  traen otro valor:** en 10 el valor radicado es mayor (entre 0,95 % y 7,75 %) y en 2,
+  un poco menor.
+- Cuántos lotes más tienen esa diferencia no se sabe todavía: esos 11 son solo los que
+  coincidieron con un lote vacío. La versión I lo dice de todos los lotes.
+- Por qué pasa, no lo dice el portal. Es para preguntarle a NUEVA EPS.
 
 **El examen del cruce, donde sí hay respuesta.** Hay 25 lotes que traen todas sus
 facturas como NO RADICADAS. De esos se saben las facturas, así que se sabe dónde
@@ -57,14 +74,15 @@ quedaron de verdad:
 - Los otros 2 se subieron el 2 de diciembre de 2026, a las 7:33 y a las 8:22 a. m.
   (lotes 718245 y 718393): sus 39 facturas, por $ 9.392.711, no están radicadas en ningún
   lote de los que se bajaron el 3 de diciembre. Puede que se hayan vuelto a subir después.
-- **El cruce por cantidad y total, sin mirar las facturas, halló el lote correcto en 20,
-  no se equivocó en ninguno y en 3 no halló nada**, porque el total había cambiado entre
-  un cargue y otro (la misma factura con otro valor: 2,00 % y 7,75 % de diferencia).
+- **Sin lo de Mis Radicaciones de los lotes radicados** (como se corrió aquí), el cruce
+  halló el lote correcto en 20, no se equivocó en ninguno y en 3 no halló nada, por los
+  dos totales. Con esos datos, en el PC, falta verlo: la versión I lo calcula sola en
+  cada corrida y lo escribe en el Excel.
 - **Las 43 facturas «no radicadas» que no están radicadas en ningún lote**
   ($ 24.123.605) son esas 39 y 4 más, de los lotes 250151, 256458, 668465 y 718562
   ($ 14.730.894).
 
-**Qué se hizo (versiones 03-12-2026-G y H del consolidado; el robot sigue en la F).**
+**Qué se hizo (versiones 03-12-2026-G, H e I del consolidado; el robot sigue en la F).**
 - **El consolidado cruza cada lote vacío con los lotes que sí quedaron radicados.** Busca
   el que tiene la misma cantidad de facturas y el mismo total que Mis Radicaciones dice
   del lote vacío. No entra al portal: usa lo que el robot ya anotó al listar los lotes.
@@ -89,6 +107,16 @@ quedaron de verdad:
   factura. La pantalla dice cuántas no están radicadas en ninguno y cuánto suman.
 - **(Versión H) El lote con todas no radicadas que tiene las dos cifras de un vacío**
   sale en el cruce, con el lote donde quedaron sus facturas: ahí sí se ve cuáles eran.
+- **(Versión I) Lo que Mis Radicaciones dice del lote que coincide** va en el cruce, al
+  lado de lo que radicó. Sin eso, 24 renglones decían «coincide» con otro total y no se
+  podía comprobar por qué.
+- **(Versión I) RESUMEN POR LOTE compara cada lote con Mis Radicaciones:** cuánto suma el
+  certificado (radicadas y no radicadas) de más o de menos que el «Total Facturado». La
+  pantalla y el LEEME dicen en cuántos lotes no cuadra y por cuánto.
+- **(Versión I) El cruce se examina solo en cada corrida,** con los lotes de los que sí se
+  saben las facturas, y el Excel dice cómo le fue. Así el dato no queda escrito a mano con
+  una fecha vieja, que fue lo que pasó con la versión H.
+- **(Versión I) Los textos del LEEME y de la guía** quedan con lo que se supo en el PC.
 - **Un arreglo de redacción:** cuando el «Resumen» de los vacíos viene sin facturas, la
   pantalla ya no dice «Traían 0 facturas: 0 radicadas en otro lote y 0 sin radicar», que
   sonaba a buena noticia. Dice que ninguno trae facturas y que esa pestaña solo lista lo
@@ -103,50 +131,59 @@ que subió Yesid el 03-12):
 - De los 204 vacíos, 24 dicen una sola factura. Ahí la coincidencia vale menos.
 
 **Qué quedó comprobado y qué no.**
-- Comprobado con los datos de verdad: el cruce se corrió sobre los 7.671 lotes y se
-  examinó en los 25 lotes donde se conocen las facturas (arriba).
-- Las pruebas del robot y del consolidado pasan: 189 sin navegador y, con Chromium, las
-  50 que arman el consolidado. El código se dañó a propósito de 30 formas y las pruebas
-  notaron las 30.
-- La batería completa dio VERDE sobre la versión G (8c89b9cb, ya unida con lo último de
-  la rama base): 36.792 pruebas pasaron, 218 se saltaron y ninguna falló, en 13 min 18 s.
-- **Sin comprobar: los 24 lotes de la pista.** Que sea el mismo cargue con el valor
-  corregido es lo que parece, no lo que se sabe. Se comprueba con las facturas que el
-  hospital subió esos días.
-- Sin comprobar: las cifras en el PC. Aquí el cruce no conocía lo de Mis Radicaciones de
-  los lotes normales (el Excel solo lo trae para los 229 sin facturas radicadas); en el
-  PC sí, y pueden variar en uno o dos lotes.
+- Comprobado en el PC, con todos los datos: los 204 lotes vacíos coinciden (193 y 11).
+- Comprobado: en 10 de los 11 cargues que aquí no coincidían, el lote correcto era el
+  primero de la pista; en 1, el segundo. Y en el examen la pista señaló un lote en 1 de
+  los 2 que no estaban radicados en ninguno. Por eso se queda en pista.
+- Las pruebas del robot y del consolidado pasan: 203 sin navegador. El código se dañó a
+  propósito de 48 formas y las pruebas las notaron todas.
+- La batería completa dio VERDE sobre la versión H (a338f15d): 36.808 pruebas pasaron,
+  218 se saltaron y ninguna falló, en 13 min 06 s.
+- **Sin comprobar: por qué el certificado suma distinto del «Total Facturado»,** y en
+  cuántos lotes pasa en total.
+- Sin comprobar: cómo le va al examen del cruce en el PC con la versión I.
 - Sin comprobar: qué baja el «registro de información transaccional» en un lote vacío.
 - Se midió y se descartó un segundo escalón sin tope de horas (misma cantidad, mismo día,
   total parecido): entre lotes radicados distintos pasa por casualidad en 12 a 39 de cada
-  100 lotes de 10 facturas o más. Por eso la pista se queda en pista.
+  100 lotes de 10 facturas o más.
+
+**Lo que dijo Yesid al final del día (03-12-2026):** «rapido que llevo ya todo el dia en
+esto llevo puros zip con todo el abcedario y aun no tenemos a el archivo final». Tenía
+razón: se le mandaron los ZIP G y H en menos de una hora, y los comandos iban en mensajes
+intermedios que no le llegaban. El archivo final ya lo tenía (el de la versión H). La
+versión I no se le mandó en ZIP: va en el PR y llega sola al PC al fusionarlo.
 
 #### PENDIENTE
 
-- **En el PC:** desempacar `ROBOT_CERTIFICADOS_NUEVA_EPS_H.zip` y correr el consolidado
-  (1 a 2 minutos, sin entrar al portal). Yesid ya tiene el ZIP y los comandos. El Excel
-  que subió a las 3:18 p. m. era todavía el de la versión F.
+- **Fusionar el PR #1406** cuando la batería de la versión I diga VERDE. Con eso el
+  autodespliegue deja la versión I en `C:\motor-glosas\repo` y el consolidado se corre
+  desde ahí, sin ZIP:
+  `venv\Scripts\python.exe tools\consolidar_certificados_nueva_eps.py`.
 - **Para que decida Yesid (P-304):**
-  - los 24 lotes vacíos sin lote igual (11 cargues, $ 2.247.983.356): comprobar la pista
-    con las facturas que el hospital subió esos días;
-  - los lotes 718245 y 718393 (39 facturas, $ 9.392.711), que no están radicados en
-    ningún lote, y las otras 4 facturas sueltas ($ 14.730.894).
+  - las 43 facturas «no radicadas» que no están en ningún lote ($ 24.123.605): las 39
+    de los lotes 718245 y 718393, del 2 de diciembre, y 4 sueltas;
+  - los 11 lotes donde el certificado suma distinto del «Total Facturado», y los que
+    salgan cuando se corra la versión I: es para preguntarle a NUEVA EPS;
+  - si quiere la liquidación (lo aprobado y lo glosado por factura) de todos los lotes:
+    son 7.671 descargas más, horas de robot por cuenta. No se hace sin su orden.
 - Sigue pendiente la carpeta `MAPA_RESUMEN_NUEVA_EPS.zip` (ya armada en Descargas), para
   que el robot reconozca los campos de la pestaña «Lote».
-- **Para que decida Yesid:** la liquidación trae, por factura, lo aprobado y lo glosado.
-  El robot podría bajarla de todos los lotes, pero son 7.671 descargas más: horas de
-  robot por cuenta. No se hace sin su orden.
 
 #### LO QUE SIGUE
 
-- Revisar el Excel de la versión H cuando Yesid lo suba: que las cifras del PC sean las
-  de aquí (169, 11 y 24) o decir por qué cambian.
-- Los 24 lotes de la pista y las 43 facturas sin radicar: lo que decida Yesid (P-304).
+- Cuando se corra la versión I en el PC: mirar la línea «El cruce, puesto a prueba…» y la
+  de los lotes donde el certificado no suma el «Total Facturado».
+- **Una regla para los próximos trabajos, sacada de este día:** los comandos para el PC
+  van en el mensaje final, nunca solo en uno intermedio; y no se manda un ZIP por cada
+  mejora: se junta lo que falte y se entrega una sola vez, o por el PR.
 
 #### CHANGELOG
 
-- `tools/consolidar_certificados_nueva_eps.py` (versión 03-12-2026-H; el lector de los
+- `tools/consolidar_certificados_nueva_eps.py` (versión 03-12-2026-I; el lector de los
   PDF sigue en la D, no se relee nada):
+  - `Consolidado.diferencia_con_lo_facturado` y `examen_del_cruce`; `Examen`;
+    `lineas_del_examen` y `lineas_de_los_dos_totales`; las columnas de Mis Radicaciones
+    en RESUMEN POR LOTE y en CRUCE DE LOTES VACÍOS;
   - `Consolidado.donde_quedaron`, `sin_radicar_por_cargue`, `_los_que_radicaron` y
     `_radicados_por_cantidad`; la pista (`SEGUNDOS_DE_LA_PISTA`, `MARGEN_DE_LA_PISTA`,
     `MAX_PISTAS`, `_las_pistas`, `_cuanto_mas`); `lineas_de_no_radicadas`;
@@ -162,4 +199,5 @@ que subió Yesid el 03-12):
   `TestElCruceDeLosLotesVacios` (con el caso real del 23866),
   `TestLasNoRadicadasDeUnLote` (el 23897), `TestLaPistaDeUnLoteVacioSinLoteIgual` (los
   casos reales del 121299, el 622479 y la pista falsa del 718393),
-  `TestElLoteDeNoRadicadasConLasCifrasDelVacio` y `TestElExcelConElCruceDeLosVacios`.
+  `TestElLoteDeNoRadicadasConLasCifrasDelVacio`, `TestLosDosTotalesDeUnLote` (el 121254
+  como salió en el PC), `TestElExamenDelCruce` y `TestElExcelConElCruceDeLosVacios`.
