@@ -2,11 +2,15 @@
 (tools/descargar_certificados_nueva_eps.py) y el consolidado en Excel
 (tools/consolidar_certificados_nueva_eps.py). Lo pidió Yesid el 03-12-2026.
 
-Tres clases de pruebas:
+Cuatro clases de pruebas:
 - el certificado real del lote 657906 (03-12-2026), como lo lee pdfplumber, sin el
   nombre de quien radicó. Es el caso real del mandamiento 12;
+- los tres certificados que no son el de siempre, también reales y del 03-12-2026: el
+  vacío (lote 114069), el que trae todas sus facturas como NO RADICADAS (115375) y el de
+  notas de ajuste (314755). Al terminar la segunda cuenta no cuadraban 207 de 5.686;
 - certificados armados a propósito con reportlab: varias páginas, el valor en el
-  renglón de abajo, facturas no radicadas, totales que no cuadran;
+  renglón de abajo, facturas no radicadas, totales que no cuadran, y la tabla de las
+  notas de ajuste con sus celdas;
 - el robot completo con un Chromium de verdad contra un portal de mentiras, servido
   en 127.0.0.1 como los pantallazos del 03-12-2026: la entrada a mano, «Confirmo
   lectura», Mis Radicaciones con sus fechas y su tabla por páginas, el «Resumen» con
@@ -78,6 +82,69 @@ TEXTO_REAL_657906 = (
 GUID_657906 = "da955a50-6dbe-4ee0-b3e4-92948cdf4037"
 NOMBRE_657906 = f"Certificado_Radicacion_657906_{GUID_657906}.pdf"
 
+# Los tres certificados reales que no cuadraban el 03-12-2026, enteros, como los saca
+# pdfplumber. Solo se cambió el nombre de quien radicó.
+#
+# El VACÍO: sin fecha de radicación, sin «Total Radicado» y con las dos tablas en blanco,
+# aunque dice «Cantidad de facturas: 12». Así venían 170 de los 192 de la muestra.
+TEXTO_REAL_VACIO_114069 = (
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 114069\nRADICACIÓN\nLote radicación 114069\n"
+    "Código de habilitación\n680010079201\nFecha radicación\nCantidad de facturas\n12\n"
+    "Total Radicado a23c04c5-c039-4c46-ba5f-50c7f5b8301a\nUsuario radica\n[USUARIO]\n"
+    "- FACTURAS RADICADAS\nN. Radicado N. Factrura Razón social Valor Radicado\n"
+    "Generado: 12/3/2026 11:20:48 AM\n1 de 3\n"
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 114069\nRADICACIÓN\n"
+    "- FACTURAS NO RADICADAS\nValor Radicado\nN. Factrura Razón social\n"
+    "Generado: 12/3/2026 11:20:48 AM\n2 de 3\n"
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 114069\nRADICACIÓN\n- SOPORTES\n"
+    "N. Factura Etiqueta Archivo Fecha Cargue\nGenerado: 12/3/2026 11:20:48 AM\n3 de 3"
+)
+# El de TODAS NO RADICADAS (20 de los 192): sin fecha y sin total, y su única factura en
+# la tabla de abajo. El primer valor en pesos del certificado es el de esa factura.
+TEXTO_REAL_NO_RADICADAS_115375 = (
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 115375\nRADICACIÓN\nLote radicación 115375\n"
+    "Código de habilitación\n680010079201\nFecha radicación\nCantidad de facturas\n1\n"
+    "Total Radicado 31ed90d4-dbe8-49a8-a24f-2d8c923a8398\nUsuario radica\n[USUARIO]\n"
+    "- FACTURAS RADICADAS\nN. Radicado N. Factrura Razón social Valor Radicado\n"
+    "Generado: 12/3/2026 11:21:27 AM\n1 de 3\n"
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 115375\nRADICACIÓN\n"
+    "- FACTURAS NO RADICADAS\nValor Radicado\nN. Factrura Razón social\n"
+    "HUS440620 E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER $11,192,771.00\n$11,192,771.00\n"
+    "Generado: 12/3/2026 11:21:27 AM\n2 de 3\n"
+    "CERTIFICADO DE ENTIDAD: 680010079201\nLOTE: 115375\nRADICACIÓN\n- SOPORTES\n"
+    "N. Factura Etiqueta Archivo Fecha Cargue\nGenerado: 12/3/2026 11:21:27 AM\n3 de 3"
+)
+# El de NOTAS DE AJUSTE (2 de los 192): otro título, y debajo de la factura, «Número
+# nota:» y el número, que en la hoja se parte en dos renglones.
+TEXTO_REAL_NOTA_314755 = (
+    "CERTIFICADO DE\nENTIDAD: 680010079201\nRADICACIÓN\nLOTE: 314755\nNOTAS DE AJUSTE\n"
+    "Lote radicación 314755\nCódigo de habilitación\n680010079201\nFecha radicación\n"
+    "4/20/2026 8:50:34 AM\nCantidad de facturas\n1\n"
+    "Total Radicado c85875c5-b3ab-4375-853f-99fc2b846d2b\n$ 15,575,701.00\n"
+    "Usuario radica\n[USUARIO]\n- FACTURAS RADICADAS\n"
+    "N. Radicado N. Factrura Razón social Valor Radicado\n"
+    "FMED17364227 HUS484375 E.S.E. HOSPITAL UNIVERSITARIO DE $15,575,701.00\n"
+    "Número nota: SANTANDER\nDGNA_\n170426082829263\n$15,575,701.00\n"
+    "Generado: 12/3/2026 11:11:35 AM\n1 de 3\n"
+    "CERTIFICADO DE\nENTIDAD: 680010079201\nRADICACIÓN\nLOTE: 314755\nNOTAS DE AJUSTE\n"
+    "- FACTURAS NO RADICADAS\nValor Radicado\nN. Factrura Razón social\n"
+    "Generado: 12/3/2026 11:11:35 AM\n2 de 3\n"
+    "CERTIFICADO DE\nENTIDAD: 680010079201\nRADICACIÓN\nLOTE: 314755\nNOTAS DE AJUSTE\n"
+    "- SOPORTES\nN. Factura Etiqueta Archivo Fecha Cargue\n"
+    "Generado: 12/3/2026 11:11:35 AM\n3 de 3"
+)
+# Las celdas de la tabla de ese certificado, como las saca pdfplumber (extract_tables).
+TABLA_REAL_NOTA_314755 = [
+    ["N. Radicado", "N. Factrura", "Razón social", "Valor Radicado"],
+    [
+        "FMED17364227",
+        "HUS484375\nNúmero nota:\nDGNA_\n170426082829263",
+        "E.S.E. HOSPITAL UNIVERSITARIO DE\nSANTANDER",
+        "$15,575,701.00",
+    ],
+    [None, None, None, "$15,575,701.00"],
+]
+
 
 # ─── El certificado real ────────────────────────────────────────────────────
 
@@ -122,6 +189,152 @@ class TestElCertificadoRealDelLote657906:
         cert = cons.leer_texto_certificado(TEXTO_REAL_657906, NOMBRE_657906)
         assert not any(f.factura == "HUS579872" and f.valor is None for f in cert.radicadas)
         assert all(f.radicado.startswith("FMED") for f in cert.radicadas)
+
+    def test_es_un_certificado_de_facturas(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_657906, NOMBRE_657906)
+        assert cert.que_es == "Facturas" and not cert.de_notas and not cert.sin_radicadas
+        assert not any(f.con_nota or f.nota for f in cert.radicadas)
+
+
+# ─── Los tres certificados reales que no son el de siempre (03-12-2026) ─────
+
+
+class TestElCertificadoVacio:
+    """Lote 114069: así lo entrega el portal. No es un error de lectura."""
+
+    def test_no_trae_fecha_ni_total_ni_facturas(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_VACIO_114069, "114069/c.pdf")
+        assert cert.lote == "114069" and cert.cantidad == 12
+        assert cert.fecha is None and cert.fecha_texto == "" and cert.total is None
+        assert cert.radicadas == [] and cert.no_radicadas == [] and cert.sin_entender == []
+        assert cert.usuario == "[USUARIO]"
+
+    def test_va_como_vacio_y_no_como_algo_que_no_cuadra(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_VACIO_114069, "114069/c.pdf")
+        assert cert.vacio and cert.sin_radicadas and cert.que_es == "Vacío"
+        assert cert.problemas() == [] and cert.cuadra
+
+    def test_con_fecha_y_total_pero_sin_filas_si_es_para_revisar(self):
+        """Si el certificado dice que radicó y no se le leyó ninguna factura, eso sí es
+        un problema de lectura: no se esconde como «vacío»."""
+        texto = TEXTO_REAL_VACIO_114069.replace(
+            "Fecha radicación\nCantidad", "Fecha radicación\n4/20/2026 8:50:34 AM\nCantidad"
+        ).replace("50c7f5b8301a\nUsuario", "50c7f5b8301a\n$ 5,000.00\nUsuario")
+        cert = cons.leer_texto_certificado(texto, "114069/c.pdf")
+        assert not cert.vacio and not cert.sin_radicadas
+        problemas = cert.problemas()
+        assert "no se leyó ninguna factura" in problemas
+        assert "el certificado dice 12 facturas y se leyeron 0" in problemas
+
+    def test_solo_con_la_fecha_tambien_es_para_revisar(self):
+        texto = TEXTO_REAL_VACIO_114069.replace(
+            "Fecha radicación\nCantidad", "Fecha radicación\n4/20/2026 8:50:34 AM\nCantidad"
+        )
+        cert = cons.leer_texto_certificado(texto, "114069/c.pdf")
+        assert not cert.vacio and "no se leyó ninguna factura" in cert.problemas()
+
+    def test_el_usuario_en_blanco_no_toma_el_renglon_de_abajo(self):
+        texto = TEXTO_REAL_VACIO_114069.replace("Usuario radica\n[USUARIO]\n", "Usuario radica\n")
+        assert cons.leer_texto_certificado(texto, "114069/c.pdf").usuario == ""
+
+
+class TestElCertificadoConTodasNoRadicadas:
+    """Lote 115375. El lector tomaba como «Total Radicado» los $ 11.192.771 de la factura
+    NO radicada, y lo marcaba como «el total no cuadra con las filas»."""
+
+    def test_el_total_radicado_no_es_el_valor_de_la_tabla_de_abajo(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NO_RADICADAS_115375, "115375/c.pdf")
+        assert cert.total is None and cert.fecha is None and cert.radicadas == []
+        assert [(f.factura, f.valor) for f in cert.no_radicadas] == [
+            ("HUS440620", Decimal("11192771.00"))
+        ]
+
+    def test_va_como_todas_no_radicadas_y_cuadra(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NO_RADICADAS_115375, "115375/c.pdf")
+        assert cert.solo_no_radicadas and cert.sin_radicadas and not cert.vacio
+        assert cert.que_es == "Todas no radicadas"
+        assert cert.cantidad == 1 and cert.problemas() == []
+
+    def test_si_faltan_facturas_en_la_tabla_se_dice(self):
+        texto = TEXTO_REAL_NO_RADICADAS_115375.replace(
+            "Cantidad de facturas\n1\n", "Cantidad de facturas\n3\n"
+        )
+        cert = cons.leer_texto_certificado(texto, "115375/c.pdf")
+        assert "el certificado dice 3 facturas y se leyeron 0" in cert.problemas()
+
+    def test_con_total_radicado_y_sin_radicadas_no_cuadra(self):
+        texto = TEXTO_REAL_NO_RADICADAS_115375.replace(
+            "2d8c923a8398\nUsuario", "2d8c923a8398\n$ 500.00\nUsuario"
+        )
+        cert = cons.leer_texto_certificado(texto, "115375/c.pdf")
+        assert cert.total == Decimal("500.00") and not cert.solo_no_radicadas
+        assert "el Total Radicado es $ 500,00 y las filas suman $ 0,00" in cert.problemas()
+
+
+class TestElCertificadoDeNotasDeAjuste:
+    """Lote 314755: «CERTIFICADO DE RADICACIÓN NOTAS DE AJUSTE»."""
+
+    NOTAS = {"FMED17364227": "DGNA_170426082829263"}
+
+    def test_se_reconoce_por_el_titulo(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NOTA_314755, "314755/c.pdf", self.NOTAS)
+        assert cert.de_notas and cert.que_es == "Notas de ajuste" and cert.lote == "314755"
+        assert cert.fecha == datetime(2026, 4, 20, 8, 50, 34)
+        assert cert.cantidad == 1 and cert.codigo_habilitacion == "680010079201"
+        assert cert.total == cert.total_tabla == cert.suma == Decimal("15575701.00")
+
+    def test_la_fila_trae_radicado_factura_valor_y_el_numero_de_la_nota(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NOTA_314755, "314755/c.pdf", self.NOTAS)
+        (fila,) = cert.radicadas
+        assert (fila.radicado, fila.factura, fila.valor) == (
+            "FMED17364227",
+            "HUS484375",
+            Decimal("15575701.00"),
+        )
+        assert fila.con_nota and fila.nota == "DGNA_170426082829263"
+        assert cons.es_nota(cert, fila)
+
+    def test_el_titulo_y_el_numero_de_la_nota_no_ensucian_nada(self):
+        """Antes «NOTAS DE AJUSTE» quedaba como renglón sin entender, y «Número nota:»,
+        «DGNA_» y el número se pegaban a la razón social."""
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NOTA_314755, "314755/c.pdf", self.NOTAS)
+        assert cert.sin_entender == [] and cert.no_radicadas == []
+        assert cert.radicadas[0].razon_social == "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER"
+        assert cert.problemas() == [] and cert.cuadra
+
+    def test_sin_el_numero_de_la_nota_va_a_revisar(self):
+        """El número no se arma con los pedazos del texto: o sale de la celda, o se dice."""
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NOTA_314755, "314755/c.pdf")
+        assert cert.radicadas[0].nota == ""
+        assert cert.problemas() == ["notas de ajuste sin el número de la nota: FMED17364227"]
+
+    def test_el_numero_sale_de_la_celda_de_la_tabla(self):
+        assert cons._notas_de_las_tablas([TABLA_REAL_NOTA_314755]) == self.NOTAS
+        assert cons._notas_de_las_tablas([]) == {}
+        assert cons._notas_de_las_tablas([[["FMED1", "HUS1", "X", "$1.00"], ["solo"], None]]) == {}
+
+    def test_dos_notas_seguidas(self):
+        """Armado con el mismo orden de renglones del real: la segunda fila corta el
+        número de la primera, y el total de la tabla sigue leyéndose."""
+        texto = TEXTO_REAL_NOTA_314755.replace(
+            "DGNA_\n170426082829263\n$15,575,701.00\n",
+            "DGNA_\n170426082829263\n"
+            "FMED17364228 HUS484376 E.S.E. HOSPITAL UNIVERSITARIO DE $1,000.00\n"
+            "Número nota: SANTANDER\nDGNA_\n170426082829264\n$15,576,701.00\n",
+        ).replace("Cantidad de facturas\n1\n", "Cantidad de facturas\n2\n")
+        texto = texto.replace("2b846d2b\n$ 15,575,701.00", "2b846d2b\n$ 15,576,701.00")
+        notas = {**self.NOTAS, "FMED17364228": "DGNA_170426082829264"}
+        cert = cons.leer_texto_certificado(texto, "314755/c.pdf", notas)
+        assert [(f.radicado, f.factura, f.valor, f.nota) for f in cert.radicadas] == [
+            ("FMED17364227", "HUS484375", Decimal("15575701.00"), "DGNA_170426082829263"),
+            ("FMED17364228", "HUS484376", Decimal("1000.00"), "DGNA_170426082829264"),
+        ]
+        assert cert.total_tabla == Decimal("15576701.00") and cert.problemas() == []
+
+    def test_la_lectura_guardada_conserva_la_nota(self):
+        cert = cons.leer_texto_certificado(TEXTO_REAL_NOTA_314755, "314755/c.pdf", self.NOTAS)
+        otra = cons._de_json(json.loads(json.dumps(cons._a_json(cert))))
+        assert otra == cert and otra.de_notas and otra.radicadas[0].nota == "DGNA_170426082829263"
 
 
 # ─── Piezas sueltas del consolidado ─────────────────────────────────────────
@@ -210,9 +423,11 @@ def pdf_de_certificado(
     valor_abajo: bool = False,
     cantidad: int | None = None,
     por_pagina: int = 12,
+    sin_fecha_ni_total: bool = False,
 ) -> bytes:
     """Un certificado como el de FACTRAMED: renglones en el mismo orden, con encabezado
-    y pie en cada página."""
+    y pie en cada página. Con `sin_fecha_ni_total` sale como los del 03-12-2026 que no
+    radicaron nada: sin la fecha, sin el «Total Radicado» y sin el total de la tabla."""
     from reportlab.lib.pagesizes import letter  # noqa: PLC0415
     from reportlab.pdfgen import canvas  # noqa: PLC0415
 
@@ -245,17 +460,18 @@ def pdf_de_certificado(
         "Código de habilitación",
         "680010079201",
         "Fecha radicación",
-        fecha,
+        "" if sin_fecha_ni_total else fecha,
         "Cantidad de facturas",
         str(cantidad if cantidad is not None else len(filas) + len(no_radicadas)),
         f"Total Radicado {guid}",
-        f"$ {total:,.2f}",
+        "" if sin_fecha_ni_total else f"$ {total:,.2f}",
         "Usuario radica",
         "[USUARIO]",
         "- FACTURAS RADICADAS",
         "N. Radicado N. Factrura Razón social Valor Radicado",
     ):
-        renglon(texto)
+        if texto:
+            renglon(texto)
     for i, (radicado, factura, valor) in enumerate(filas, 1):
         if valor_abajo:
             renglon(f"{radicado} {factura} E.S.E. HOSPITAL UNIVERSITARIO DE")
@@ -265,18 +481,108 @@ def pdf_de_certificado(
             renglon("SANTANDER")
         if i % por_pagina == 0:
             estado["y"] = 70  # fuerza el salto de página
-    renglon(_pesos_us(total))
+    if not sin_fecha_ni_total:
+        renglon(_pesos_us(total))
     renglon("- FACTURAS NO RADICADAS")
     renglon("Valor Radicado")
     renglon("N. Factrura Razón social")
     for factura, valor in no_radicadas:
         renglon(f"{factura} E.S.E. HOSPITAL UNIVERSITARIO DE {_pesos_us(valor)}")
         renglon("SANTANDER")
+    if no_radicadas:  # como en el real: el total de la tabla, debajo de la última
+        renglon(_pesos_us(sum((v for _, v in no_radicadas), Decimal(0))))
     renglon("- SOPORTES")
     renglon("N. Factura Etiqueta Archivo Fecha Cargue")
     for _, factura, _ in filas[:3]:
         renglon(f"{factura} FEV FEV_900006037_{factura}.pdf 11/5/2026 7:45 AM")
     pie()
+    lienzo.save()
+    return salida.getvalue()
+
+
+def pdf_de_notas(
+    lote: str,
+    guid: str,
+    notas: list[tuple[str, str, str, Decimal]],
+    fecha: str = "4/20/2026 8:50:34 AM",
+) -> bytes:
+    """Un certificado de «RADICACIÓN NOTAS DE AJUSTE» como el del lote 314755: la tabla
+    con sus rayas y, en la celda de la factura, «Número nota:» y el número partido en dos
+    renglones. `notas` es (radicado, factura, número de la nota, valor)."""
+    from reportlab.lib import colors  # noqa: PLC0415
+    from reportlab.lib.pagesizes import letter  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+    from reportlab.platypus import Table, TableStyle  # noqa: PLC0415
+
+    total = sum((v for *_, v in notas), Decimal(0))
+    salida = io.BytesIO()
+    lienzo = canvas.Canvas(salida, pagesize=letter)
+    lienzo.setFont("Helvetica", 9)
+    y = 740
+    for texto in (
+        "CERTIFICADO DE",
+        "ENTIDAD: 680010079201",
+        "RADICACIÓN",
+        f"LOTE: {lote}",
+        "NOTAS DE AJUSTE",
+        f"Lote radicación {lote}",
+        "Código de habilitación",
+        "680010079201",
+        "Fecha radicación",
+        fecha,
+        "Cantidad de facturas",
+        str(len(notas)),
+        f"Total Radicado {guid}",
+        f"$ {total:,.2f}",
+        "Usuario radica",
+        "[USUARIO]",
+        "- FACTURAS RADICADAS",
+    ):
+        lienzo.drawString(40, y, texto)
+        y -= 14
+    celdas = [["N. Radicado", "N. Factrura", "Razón social", "Valor Radicado"]]
+    for radicado, factura, numero, valor in notas:
+        medio = numero.index("_") + 1
+        celdas.append(
+            [
+                radicado,
+                f"{factura}\nNúmero nota:\n{numero[:medio]}\n{numero[medio:]}",
+                "E.S.E. HOSPITAL UNIVERSITARIO DE\nSANTANDER",
+                _pesos_us(valor),
+            ]
+        )
+    celdas.append(["", "", "", _pesos_us(total)])
+    tabla = Table(celdas, colWidths=[80, 110, 240, 100])
+    tabla.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -2), 0.5, colors.grey),
+                ("BOX", (3, -1), (3, -1), 0.5, colors.grey),
+                ("FONT", (0, 0), (-1, -1), "Helvetica", 9),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ]
+        )
+    )
+    _, alto = tabla.wrapOn(lienzo, 530, 400)
+    tabla.drawOn(lienzo, 40, y - alto)
+    lienzo.drawString(300, 40, "Generado: 12/3/2026 11:11:35 AM")
+    lienzo.drawString(500, 28, "1 de 3")
+    for pagina, seccion in ((2, "- FACTURAS NO RADICADAS"), (3, "- SOPORTES")):
+        lienzo.showPage()
+        lienzo.setFont("Helvetica", 9)
+        y = 740
+        for texto in (
+            "CERTIFICADO DE",
+            "ENTIDAD: 680010079201",
+            "RADICACIÓN",
+            f"LOTE: {lote}",
+            "NOTAS DE AJUSTE",
+            seccion,
+        ):
+            lienzo.drawString(40, y, texto)
+            y -= 14
+        lienzo.drawString(300, 40, "Generado: 12/3/2026 11:11:35 AM")
+        lienzo.drawString(500, 28, f"{pagina} de 3")
     lienzo.save()
     return salida.getvalue()
 
@@ -328,6 +634,71 @@ class TestCertificadosArmados:
         cert = cons.leer_certificado(ruta, tmp_path)
         assert cert.error.startswith("no se pudo leer el PDF")
 
+    def test_el_pdf_vacio(self, tmp_path):
+        pdf = pdf_de_certificado("700005", GUID_657906, [], cantidad=12, sin_fecha_ni_total=True)
+        cert = cons.leer_certificado(_poner(tmp_path, "700005", pdf), tmp_path)
+        assert cert.vacio and cert.cantidad == 12 and cert.problemas() == []
+
+    def test_el_pdf_con_todas_no_radicadas(self, tmp_path):
+        pdf = pdf_de_certificado(
+            "700006",
+            GUID_657906,
+            [],
+            no_radicadas=(("HUS590001", Decimal("100.00")), ("HUS590002", Decimal("250.50"))),
+            sin_fecha_ni_total=True,
+        )
+        cert = cons.leer_certificado(_poner(tmp_path, "700006", pdf), tmp_path)
+        assert cert.solo_no_radicadas and cert.total is None and cert.problemas() == []
+        assert [(f.factura, f.valor) for f in cert.no_radicadas] == [
+            ("HUS590001", Decimal("100.00")),
+            ("HUS590002", Decimal("250.50")),
+        ]
+
+    def test_el_pdf_de_notas_trae_el_numero_entero_de_la_celda(self, tmp_path):
+        """El número va partido en dos renglones dentro de la celda («DGNA_» y los
+        dígitos): se lee de la tabla del PDF, no de los renglones sueltos."""
+        notas = [
+            ("FMED17364227", "HUS484375", "DGNA_170426082829263", Decimal("15575701.00")),
+            ("FMED17364228", "HUS484376", "DGNA_170426082829264", Decimal("1000.00")),
+        ]
+        ruta = _poner(tmp_path, "700007", pdf_de_notas("700007", GUID_657906, notas))
+        texto, leidas = cons.leer_pdf(ruta)
+        assert "Número nota:" in texto
+        assert leidas == {
+            "FMED17364227": "DGNA_170426082829263",
+            "FMED17364228": "DGNA_170426082829264",
+        }
+        cert = cons.leer_certificado(ruta, tmp_path)
+        assert cert.de_notas and cert.problemas() == [], cert.problemas()
+        assert [(f.radicado, f.factura, f.nota, f.valor) for f in cert.radicadas] == notas
+
+    def test_las_tablas_solo_se_sacan_si_hay_notas(self, tmp_path, monkeypatch):
+        """Sacar las tablas es lo más lento de leer un PDF: en un certificado de facturas
+        no se hace."""
+        import pdfplumber.page  # noqa: PLC0415
+
+        def no_debia(self, *a, **k):
+            raise AssertionError("sacó las tablas de un certificado sin notas")
+
+        monkeypatch.setattr(pdfplumber.page.Page, "extract_tables", no_debia)
+        ruta = _poner(tmp_path, "700008", pdf_de_certificado("700008", GUID_657906, _filas(3)))
+        assert cons.leer_certificado(ruta, tmp_path).cuadra
+
+    def test_si_la_tabla_del_pdf_falla_la_nota_queda_para_revisar(self, tmp_path, monkeypatch):
+        import pdfplumber.page  # noqa: PLC0415
+
+        def falla(self, *a, **k):
+            raise RuntimeError("sin rayas")
+
+        monkeypatch.setattr(pdfplumber.page.Page, "extract_tables", falla)
+        notas = [("FMED17364227", "HUS484375", "DGNA_170426082829263", Decimal("500.00"))]
+        ruta = _poner(tmp_path, "700009", pdf_de_notas("700009", GUID_657906, notas))
+        cert = cons.leer_certificado(ruta, tmp_path)
+        assert [(f.radicado, f.factura, f.valor) for f in cert.radicadas] == [
+            ("FMED17364227", "HUS484375", Decimal("500.00"))
+        ]
+        assert cert.problemas() == ["notas de ajuste sin el número de la nota: FMED17364227"]
+
 
 class TestElExcelConsolidado:
     @pytest.fixture
@@ -369,13 +740,7 @@ class TestElExcelConsolidado:
     def test_las_cuatro_columnas_pedidas_y_las_de_rastreo(self, carpeta):
         ruta, consolidado = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
         libro = openpyxl.load_workbook(ruta)
-        assert libro.sheetnames == [
-            "LEEME",
-            "FACTURAS RADICADAS",
-            "RESUMEN POR LOTE",
-            "NO RADICADAS",
-            "REVISAR",
-        ]
+        assert libro.sheetnames == HOJAS
         hoja = libro["FACTURAS RADICADAS"]
         encabezados = [c.value for c in hoja[1]]
         assert encabezados[:4] == ["LOTE", "N. RADICADO", "N. FACTURA", "VALOR RADICADO"]
@@ -400,10 +765,10 @@ class TestElExcelConsolidado:
         ruta, _ = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
         libro = openpyxl.load_workbook(ruta)
         resumen = list(libro["RESUMEN POR LOTE"].iter_rows(min_row=2, values_only=True))
-        assert [(r[0], r[3], r[4], r[8]) for r in resumen] == [
-            (700010, 4, 4, "SÍ"),
-            (700011, 2, 2, "SÍ"),
-            (700012, 1, 1, "SÍ"),
+        assert [(r[0], r[1], r[4], r[5], r[9]) for r in resumen] == [
+            (700010, "Facturas", 4, 4, "SÍ"),
+            (700011, "Facturas", 2, 2, "SÍ"),
+            (700012, "Facturas", 1, 1, "SÍ"),
         ]
         revisar = list(libro["REVISAR"].iter_rows(min_row=2, values_only=True))
         assert revisar[0][0] == "FACTURA EN VARIOS LOTES"
@@ -412,14 +777,28 @@ class TestElExcelConsolidado:
 
     def test_la_segunda_vez_no_relee_los_pdf(self, carpeta, monkeypatch):
         cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
-        assert len(list((carpeta / "_robot" / "lecturas").glob("*.json"))) == 4
+        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION
+        assert len(list(lecturas.glob("*.json"))) == 4
 
         def no_debia(*a, **k):
             raise AssertionError("releyó un PDF que no cambió")
 
-        monkeypatch.setattr(cons, "texto_del_pdf", no_debia)
+        monkeypatch.setattr(cons, "leer_pdf", no_debia)
         _, consolidado = cons.armar_consolidado(carpeta, carpeta / "c2.xlsx")
         assert len(consolidado.certificados) == 3
+
+    def test_la_lectura_de_otra_version_no_se_usa_ni_se_pisa(self, carpeta):
+        """Mientras una ventana sigue bajando con la versión anterior, el consolidado
+        nuevo no le toca sus lecturas: cada versión guarda en su carpeta."""
+        vieja = carpeta / "_robot" / "lecturas" / "700010__de-otra-version.json"
+        vieja.parent.mkdir(parents=True)
+        vieja.write_text('{"version": "03-12-2026-B", "huella": "x"}', encoding="utf-8")
+        _, consolidado = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        assert len(consolidado.certificados) == 3
+        assert vieja.read_text(encoding="utf-8") == '{"version": "03-12-2026-B", "huella": "x"}'
+        assert [p.name for p in (carpeta / "_robot" / "lecturas").iterdir() if p.is_dir()] == [
+            cons.VERSION
+        ]
 
     def test_main_dice_las_cifras(self, carpeta, capsys):
         assert cons.main([str(carpeta)]) == 0
@@ -431,6 +810,390 @@ class TestElExcelConsolidado:
     def test_main_sin_certificados(self, tmp_path, capsys):
         assert cons.main([str(tmp_path)]) == 2
         assert "no hay ningún PDF" in capsys.readouterr().out
+
+    def test_las_hojas_nuevas_dicen_que_no_hay_nada(self, carpeta):
+        ruta, _ = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        libro = openpyxl.load_workbook(ruta)
+        assert libro["NOTAS DE AJUSTE"]["E2"].value == "Ningún certificado es de notas de ajuste."
+        assert (
+            libro["SIN FACTURAS RADICADAS"]["B2"].value
+            == "Todos los certificados traen facturas radicadas."
+        )
+
+
+HOJAS = [
+    "LEEME",
+    "FACTURAS RADICADAS",
+    "RESUMEN POR LOTE",
+    "NOTAS DE AJUSTE",
+    "SIN FACTURAS RADICADAS",
+    "NO RADICADAS",
+    "REVISAR",
+]
+
+
+class TestElExcelConLosTresTiposDeCertificado:
+    """Como quedó la carpeta el 03-12-2026: certificados de facturas, vacíos, con todas
+    las facturas no radicadas y de notas de ajuste."""
+
+    @pytest.fixture
+    def carpeta(self, tmp_path):
+        _poner(
+            tmp_path,
+            "700010",
+            pdf_de_certificado(
+                "700010", str(uuid.uuid4()), _filas(4), fecha="11/20/2025 3:15:00 PM"
+            ),
+        )
+        _poner(
+            tmp_path,
+            "600001",
+            pdf_de_certificado(
+                "600001", str(uuid.uuid4()), [], cantidad=12, sin_fecha_ni_total=True
+            ),
+        )
+        # HUS578845 sí quedó radicada en el lote 700010; HUS590002 no está en ninguno.
+        _poner(
+            tmp_path,
+            "600002",
+            pdf_de_certificado(
+                "600002",
+                str(uuid.uuid4()),
+                [],
+                no_radicadas=(("HUS578845", Decimal("100.00")), ("HUS590002", Decimal("250.50"))),
+                sin_fecha_ni_total=True,
+            ),
+        )
+        # La nota de ajuste de una factura que está radicada en otro lote.
+        _poner(
+            tmp_path,
+            "700020",
+            pdf_de_notas(
+                "700020",
+                str(uuid.uuid4()),
+                [("FMED17364227", "HUS578845", "DGNA_170426082829263", Decimal("5000.00"))],
+            ),
+        )
+        robot = tmp_path / "_robot"
+        robot.mkdir()
+        (robot / "avance_cuenta-de-prueba.json").write_text(
+            json.dumps(
+                {
+                    "lotes": {
+                        "600001": {
+                            "lote": "600001",
+                            "fecha": "5/11/2026 7:45:15 a. m.",
+                            "cantidad": "12",
+                            "total": "$ 6.516.200,00",
+                        },
+                        "700010": {"lote": "700010", "fecha": "20/11/2025 3:15:00 p. m."},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (robot / "avance_roto.json").write_text("esto no es json", encoding="utf-8")
+        return tmp_path
+
+    @pytest.fixture
+    def libro(self, carpeta):
+        ruta, _ = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        return openpyxl.load_workbook(ruta)
+
+    def test_las_hojas(self, libro):
+        assert libro.sheetnames == HOJAS
+        assert libro.active.title == "FACTURAS RADICADAS"
+
+    def test_facturas_radicadas_no_trae_las_notas_de_ajuste(self, libro):
+        filas = list(libro["FACTURAS RADICADAS"].iter_rows(min_row=2, values_only=True))
+        assert [f[0] for f in filas] == [700010] * 4
+        assert "FMED17364227" not in [f[1] for f in filas]
+
+    def test_las_notas_de_ajuste_van_en_su_hoja_con_el_numero(self, libro):
+        hoja = libro["NOTAS DE AJUSTE"]
+        assert [c.value for c in hoja[1]][:5] == [
+            "LOTE",
+            "N. RADICADO",
+            "N. FACTURA",
+            "VALOR RADICADO",
+            "N. NOTA",
+        ]
+        filas = list(hoja.iter_rows(min_row=2, values_only=True))
+        assert [f[:7] for f in filas] == [
+            (
+                700020,
+                "FMED17364227",
+                "HUS578845",
+                5000,
+                "DGNA_170426082829263",
+                datetime(2026, 4, 20, 8, 50, 34),
+                "HUS0000578845",
+            )
+        ]
+        assert hoja["D2"].number_format == cons.FORMATO_PESOS
+        assert hoja["H2"].hyperlink.target.startswith("700020/Certificado_Radicacion_700020_")
+
+    def test_la_nota_de_una_factura_no_cuenta_como_factura_en_dos_lotes(self, carpeta):
+        _, consolidado = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        assert consolidado.repetidas() == {}
+        assert [(c.lote, f.radicado) for c, f in consolidado.notas()] == [
+            ("700020", "FMED17364227")
+        ]
+        assert all(c.lote == "700010" for c, _ in consolidado.filas())
+
+    def test_sin_facturas_radicadas_con_lo_que_dice_mis_radicaciones(self, libro):
+        hoja = libro["SIN FACTURAS RADICADAS"]
+        filas = list(hoja.iter_rows(min_row=2, values_only=True))
+        assert [f[:9] for f in filas] == [
+            (
+                600001,
+                cons.QUE_TRAE_VACIO,
+                12,
+                0,
+                None,
+                datetime(2026, 11, 5, 7, 45, 15),  # Mis Radicaciones: día/mes
+                12,
+                6516200,
+                "[USUARIO]",
+            ),
+            (600002, cons.QUE_TRAE_NO_RADICADAS, 2, 2, 350.5, None, None, None, "[USUARIO]"),
+        ]
+        assert hoja["F2"].number_format == cons.FORMATO_FECHA
+        assert hoja["H2"].number_format == cons.FORMATO_PESOS
+        assert hoja["J2"].hyperlink.target.startswith("600001/Certificado_Radicacion_600001_")
+
+    def test_no_radicadas_dice_si_la_factura_quedo_radicada_en_otro_lote(self, libro):
+        hoja = libro["NO RADICADAS"]
+        assert [c.value for c in hoja[1]][:4] == [
+            "LOTE",
+            "N. FACTURA",
+            "VALOR",
+            "¿QUEDÓ RADICADA EN OTRO LOTE?",
+        ]
+        filas = [f[:4] for f in hoja.iter_rows(min_row=2, values_only=True)]
+        assert filas == [
+            (600002, "HUS578845", 100, "Sí: lote 700010 (radicado FMED43200375)"),
+            (600002, "HUS590002", 250.5, "No, en ningún certificado leído"),
+        ]
+
+    def test_el_resumen_dice_que_es_cada_certificado_y_ninguno_queda_en_revisar(self, libro):
+        resumen = list(libro["RESUMEN POR LOTE"].iter_rows(min_row=2, values_only=True))
+        assert sorted((r[0], r[1], r[9]) for r in resumen) == [
+            (600001, "Vacío", "SÍ"),
+            (600002, "Todas no radicadas", "SÍ"),
+            (700010, "Facturas", "SÍ"),
+            (700020, "Notas de ajuste", "SÍ"),
+        ]
+        revisar = list(libro["REVISAR"].iter_rows(min_row=2, values_only=True))
+        assert [r[0] for r in revisar] == ["Nada para revisar"]
+
+    def test_las_cifras_separan_las_notas_y_los_que_no_radicaron(self, carpeta):
+        _, consolidado = cons.armar_consolidado(carpeta, carpeta / "c.xlsx")
+        assert cons.resumen_en_texto(consolidado) == [
+            "Certificados leídos: 4",
+            "Facturas radicadas: 4",
+            "Valor radicado: $ 1.361.800,00",  # las 4 facturas del lote 700010, sin la nota
+            "Notas de ajuste: 1, por $ 5.000,00 (en su hoja; no están en el valor radicado)",
+            "Certificados sin facturas radicadas: 2 "
+            "(1 vacíos y 1 con todas sus facturas como NO RADICADAS)",
+            "Certificados que no cuadran o no se leyeron: 0",
+            "Facturas que salen en más de un lote: 0",
+        ]
+
+    def test_el_leeme_explica_las_hojas_nuevas(self, libro):
+        texto = "\n".join(str(c.value or "") for c in libro["LEEME"]["A"])
+        assert "Notas de ajuste: 1, por $ 5.000,00" in texto
+        assert "Certificados sin facturas radicadas: 2 (1 vacíos y 1 con todas" in texto
+        for hoja in HOJAS[1:]:
+            assert hoja + ":" in texto, hoja
+
+
+def test_el_listado_del_portal_se_lee_de_los_avances(tmp_path):
+    robot = tmp_path / "_robot"
+    robot.mkdir()
+    (robot / "avance_a.json").write_text(
+        json.dumps(
+            {
+                "lotes": {
+                    "1": {"fecha": "5/11/2026 7:45:15 a. m.", "cantidad": "18", "total": "$ 10,00"},
+                    "2": {"fecha": "", "cantidad": "", "total": ""},
+                    "3": "no es un registro",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    (robot / "avance_b.json").write_text(
+        json.dumps({"lotes": {"1": {"cantidad": "99"}, "4": {"cantidad": "7"}}}), encoding="utf-8"
+    )
+    (robot / "avance_c.json").write_text("[1, 2]", encoding="utf-8")
+    listado = cons.listado_del_portal(tmp_path)
+    assert listado["1"] == {
+        "fecha_texto": "5/11/2026 7:45:15 a. m.",
+        "fecha": datetime(2026, 11, 5, 7, 45, 15),
+        "cantidad": 18,
+        "total": Decimal("10.00"),
+    }
+    assert listado["2"] == {"fecha_texto": "", "fecha": None, "cantidad": None, "total": None}
+    assert set(listado) == {"1", "2", "4"} and listado["4"]["cantidad"] == 7
+    assert cons.listado_del_portal(tmp_path / "no-existe") == {}
+
+
+class TestLaLecturaRepartidaEntreProcesos:
+    """Cambiar el lector obliga a releer todos los PDF. De uno en uno, los 5.686 del
+    03-12-2026 serían unos veinte minutos; se reparten entre varios procesos."""
+
+    @pytest.fixture
+    def carpeta(self, tmp_path):
+        for i in range(5):
+            lote = str(700030 + i)
+            _poner(
+                tmp_path,
+                lote,
+                pdf_de_certificado(lote, str(uuid.uuid4()), _filas(2 + i, factura=600000 + 50 * i)),
+            )
+        _poner(
+            tmp_path,
+            "700040",
+            pdf_de_notas(
+                "700040",
+                str(uuid.uuid4()),
+                [("FMED17364227", "HUS484375", "DGNA_170426082829263", Decimal("900.00"))],
+            ),
+        )
+        return tmp_path
+
+    def test_lee_lo_mismo_que_de_a_uno_y_deja_las_lecturas_guardadas(
+        self, carpeta, monkeypatch, capsys
+    ):
+        de_a_uno = [cons.leer_certificado(r, carpeta) for r in cons.buscar_certificados(carpeta)]
+        monkeypatch.setattr(cons, "MIN_PARA_REPARTIR", 2)
+        monkeypatch.setattr(cons, "_procesos", lambda: 2)
+        consolidado = cons.consolidar(carpeta)
+        assert consolidado.certificados == de_a_uno
+        assert (
+            "Certificados por leer: 6 de 6, entre 2 procesos a la vez." in capsys.readouterr().out
+        )
+        assert [c.radicadas[0].nota for c in consolidado.certificados if c.de_notas] == [
+            "DGNA_170426082829263"
+        ]
+        lecturas = carpeta / "_robot" / "lecturas" / cons.VERSION
+        assert len(list(lecturas.glob("*.json"))) == 6
+
+        # La segunda vez no hay nada por leer: ni procesos ni PDF.
+        def no_debia(*a, **k):
+            raise AssertionError("volvió a leer lo que ya estaba leído")
+
+        monkeypatch.setattr(cons, "_leer_repartido", no_debia)
+        monkeypatch.setattr(cons, "leer_pdf", no_debia)
+        assert cons.consolidar(carpeta).certificados == de_a_uno
+        assert "por leer" not in capsys.readouterr().out
+
+    def test_si_no_se_pueden_abrir_procesos_se_lee_de_a_uno(self, carpeta, monkeypatch, capsys):
+        import multiprocessing  # noqa: PLC0415
+
+        def sin_procesos(_metodo):
+            raise OSError("el antivirus no dejó abrir procesos")
+
+        monkeypatch.setattr(multiprocessing, "get_context", sin_procesos)
+        monkeypatch.setattr(cons, "MIN_PARA_REPARTIR", 2)
+        monkeypatch.setattr(cons, "_procesos", lambda: 2)
+        consolidado = cons.consolidar(carpeta)
+        assert len(consolidado.certificados) == 6
+        assert all(c.cuadra for c in consolidado.certificados)
+        salida = capsys.readouterr().out
+        assert "no pude repartir la lectura entre procesos" in salida
+        assert "el antivirus no dejó abrir procesos" in salida
+
+    def test_con_pocos_pdf_o_un_solo_nucleo_no_se_reparte(self, carpeta, monkeypatch):
+        def no_debia(*a, **k):
+            raise AssertionError("repartió una lectura que no lo necesitaba")
+
+        monkeypatch.setattr(cons, "_leer_repartido", no_debia)
+        assert cons.MIN_PARA_REPARTIR > 6
+        assert len(cons.consolidar(carpeta).certificados) == 6
+        monkeypatch.setattr(cons, "MIN_PARA_REPARTIR", 2)
+        monkeypatch.setattr(cons, "_procesos", lambda: 1)
+        for lectura in (carpeta / "_robot" / "lecturas" / cons.VERSION).glob("*.json"):
+            lectura.unlink()
+        assert len(cons.consolidar(carpeta).certificados) == 6
+
+    def test_los_procesos_dejan_un_nucleo_libre(self, monkeypatch):
+        import os  # noqa: PLC0415
+
+        for nucleos, procesos in ((None, 1), (1, 1), (2, 1), (4, 3), (8, 6), (32, 6)):
+            monkeypatch.setattr(os, "cpu_count", lambda n=nucleos: n)
+            assert cons._procesos() == procesos, nucleos
+
+
+def _consolidado_de(n_certificados: int, por_certificado: int = 3) -> cons.Consolidado:
+    certificados = []
+    numero = 500000
+    for i in range(n_certificados):
+        lote = str(600000 + i)
+        filas = []
+        for _ in range(por_certificado):
+            numero += 1
+            filas.append(cons.FilaRadicada(f"FMED{numero}", f"HUS{numero}", Decimal("1000.00")))
+        certificados.append(
+            cons.Certificado(
+                archivo=f"{lote}\\Certificado_Radicacion_{lote}_x.pdf",
+                lote=lote,
+                lote_del_nombre=lote,
+                fecha_texto="11/5/2026 7:45:53 AM",
+                fecha=datetime(2026, 11, 5, 7, 45, 53),
+                cantidad=por_certificado,
+                total=Decimal(1000 * por_certificado),
+                radicadas=filas,
+            )
+        )
+    return cons.Consolidado(base=Path("x"), certificados=certificados, no_son=[])
+
+
+def test_el_excel_no_vuelve_a_contar_las_filas_en_cada_renglon(tmp_path, monkeypatch):
+    """`hoja.max_row` recorre todas las celdas cada vez que se le pregunta. Preguntarle
+    en cada fila hizo que el Excel de 57.188 facturas tardara seis minutos, callado
+    (03-12-2026). Las veces que se le pregunta no pueden crecer con las filas."""
+    from openpyxl.worksheet.worksheet import Worksheet  # noqa: PLC0415
+
+    original = Worksheet.max_row
+    veces = {"n": 0}
+
+    def contada(self):
+        veces["n"] += 1
+        return original.fget(self)
+
+    monkeypatch.setattr(Worksheet, "max_row", property(contada))
+    cuentas = []
+    for n in (2, 40):
+        veces["n"] = 0
+        cons.escribir_excel(_consolidado_de(n), tmp_path / f"c{n}.xlsx")
+        cuentas.append(veces["n"])
+    assert cuentas[0] == cuentas[1], cuentas
+
+
+def test_con_mas_filas_que_enlaces_admite_excel_el_enlace_va_por_formula(tmp_path, monkeypatch):
+    """Excel admite 65.530 enlaces por hoja y pide «reparar» el libro que trae más. Con
+    las tres cuentas, FACTURAS RADICADAS pasa de ahí."""
+    monkeypatch.setattr(cons, "MAX_ENLACES_POR_HOJA", 5)
+    ruta = cons.escribir_excel(_consolidado_de(2), tmp_path / "grande.xlsx")  # 6 facturas
+    libro = openpyxl.load_workbook(ruta)
+    hoja = libro["FACTURAS RADICADAS"]
+    archivo = "600000\\Certificado_Radicacion_600000_x.pdf"
+    assert hoja["G2"].value == f'=HYPERLINK("{archivo}","{archivo}")'
+    assert [fila[6].hyperlink for fila in hoja.iter_rows(min_row=2)] == [None] * 6
+    # La hoja de dos lotes sigue con el enlace de siempre.
+    assert libro["RESUMEN POR LOTE"]["N2"].hyperlink.target == archivo.replace("\\", "/")
+    assert libro["RESUMEN POR LOTE"]["N2"].value == archivo
+
+
+def test_con_pocas_filas_el_enlace_es_el_de_siempre(tmp_path):
+    ruta = cons.escribir_excel(_consolidado_de(2), tmp_path / "chico.xlsx")
+    hoja = openpyxl.load_workbook(ruta)["FACTURAS RADICADAS"]
+    assert hoja["G2"].hyperlink.target == "600000/Certificado_Radicacion_600000_x.pdf"
+    assert all(fila[6].hyperlink is not None for fila in hoja.iter_rows(min_row=2))
+    assert hoja["G2"].value == "600000\\Certificado_Radicacion_600000_x.pdf"
+    assert cons.MAX_ENLACES_POR_HOJA < 65530
 
 
 def _pdf_cualquiera() -> bytes:
@@ -461,7 +1224,40 @@ def test_meses_del_periodo():
 def test_fecha_de_mis_radicaciones_es_dia_mes():
     assert bot.fecha_del_portal("5/11/2026 7:45:15 a. m.") == datetime(2026, 11, 5, 7, 45, 15)
     assert bot.fecha_del_portal("5/11/2026 3:05:00 p. m.") == datetime(2026, 11, 5, 15, 5)
+    assert bot.fecha_del_portal("12/11/2026 12:05:00 a. m.") == datetime(2026, 11, 12, 0, 5)
+    assert bot.fecha_del_portal("31/2/2026") is None
     assert bot.fecha_del_portal("") is None
+    # Una sola regla para el robot y para el consolidado.
+    assert bot.fecha_del_portal is cons.fecha_del_portal
+
+
+@pytest.mark.parametrize(
+    ("texto", "dice"),
+    [
+        pytest.param(TEXTO_REAL_657906, "18 facturas", id="facturas"),
+        pytest.param(TEXTO_REAL_VACIO_114069, "certificado VACÍO: sin facturas", id="vacio"),
+        pytest.param(
+            TEXTO_REAL_NO_RADICADAS_115375, "1 facturas, todas NO RADICADAS", id="no-radicadas"
+        ),
+        pytest.param(
+            TEXTO_REAL_NOTA_314755,
+            "1 notas de ajuste, NO CUADRA (ver el consolidado)",
+            id="nota-sin-numero",
+        ),
+    ],
+)
+def test_el_registro_dice_que_trajo_cada_certificado(tmp_path, monkeypatch, texto, dice):
+    """Lo que sale en la pantalla al bajar cada lote. La nota sin su número (aquí no hay
+    PDF de donde leer la celda) se dice como lo que no cuadra."""
+    lote = re.search(r"LOTE: (\d+)", texto).group(1)
+    ruta = tmp_path / lote / f"Certificado_Radicacion_{lote}_x.pdf"
+    ruta.parent.mkdir()
+    ruta.write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(cons, "leer_pdf", lambda _ruta: (texto, {}))
+    monkeypatch.setattr(bot, "HAY_LECTOR_DE_PDF", True)
+    lectura = bot.comprobar_y_leer(ruta, lote, tmp_path)
+    assert bot.lo_que_trae(lectura) == dice
+    assert bot.lo_que_trae({"leido": False}) == "sin leer"
 
 
 def test_el_atajo_solo_se_usa_con_dos_confirmaciones():

@@ -88,7 +88,7 @@ import consolidar_certificados_nueva_eps as cons  # noqa: E402
 import responder_glosas_nueva_eps as nep  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "03-12-2026-C"
+VERSION = "03-12-2026-D"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -185,26 +185,9 @@ def partir(inicio: date, fin: date) -> list[tuple[date, date]]:
     return [(inicio, mitad), (mitad + timedelta(days=1), fin)]
 
 
-def fecha_del_portal(texto: str) -> datetime | None:
-    """«5/11/2026 7:45:15 a. m.» (Mis Radicaciones: día/mes/año) → datetime."""
-    m = re.match(
-        r"\s*(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?)?",
-        texto or "",
-        re.I,
-    )
-    if not m:
-        return None
-    dia, mes, anio = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    hora, minuto, seg = int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0)
-    ampm = (m.group(7) or "").lower()
-    if ampm == "p" and hora < 12:
-        hora += 12
-    elif ampm == "a" and hora == 12:
-        hora = 0
-    try:
-        return datetime(anio, mes, dia, hora, minuto, seg)
-    except ValueError:
-        return None
+# «5/11/2026 7:45:15 a. m.» (Mis Radicaciones: día/mes/año) → datetime. Vive en el
+# consolidado, que también lee esa fecha para los lotes de certificado vacío.
+fecha_del_portal = cons.fecha_del_portal
 
 
 def leer_fecha_argumento(texto: str) -> date:
@@ -881,10 +864,29 @@ def comprobar_y_leer(ruta: Path, lote: str, base: Path) -> dict:
         "facturas": len(cert.radicadas),
         "total": str(cert.total) if cert.total is not None else None,
         "cuadra": cert.cuadra,
+        "que_es": cert.que_es,
+        "no_radicadas": len(cert.no_radicadas),
     }
     if cert.lote and cert.lote != lote:
         datos["otro_lote"] = cert.lote
     return datos
+
+
+def lo_que_trae(lectura: dict) -> str:
+    """Lo que el registro dice del certificado recién bajado: «18 facturas», o que vino
+    vacío, o con todo sin radicar, o que es de notas de ajuste."""
+    if not lectura.get("leido"):
+        return "sin leer"
+    que_es = lectura.get("que_es", "")
+    if que_es == "Vacío":
+        detalle = "certificado VACÍO: sin facturas"
+    elif que_es == "Todas no radicadas":
+        detalle = f"{lectura.get('no_radicadas', 0)} facturas, todas NO RADICADAS"
+    elif que_es == "Notas de ajuste":
+        detalle = f"{lectura['facturas']} notas de ajuste"
+    else:
+        detalle = f"{lectura['facturas']} facturas"
+    return detalle + ("" if lectura.get("cuadra", True) else ", NO CUADRA (ver el consolidado)")
 
 
 def apartar_el_de_otro_lote(ruta: Path, salida: Path, lote: str, otro: str) -> Path:
@@ -1396,12 +1398,7 @@ def descargar(
             )
             cifras.bajados += 1
             tiempos.append(time.monotonic() - inicio)
-            detalle = (
-                f"{lectura['facturas']} facturas"
-                + ("" if lectura.get("cuadra", True) else ", NO CUADRA (ver el consolidado)")
-                if lectura.get("leido")
-                else "sin leer"
-            )
+            detalle = lo_que_trae(lectura)
             ultimos = tiempos[-20:]
             faltan = (len(pendientes) - i - 1) * (sum(ultimos) / len(ultimos))
             logger.info(
