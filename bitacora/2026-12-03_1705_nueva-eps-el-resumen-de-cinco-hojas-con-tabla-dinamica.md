@@ -47,6 +47,10 @@ lotes el certificado suma más que el «Total Facturado» de Mis Radicaciones
 - El resumen que arma el bot se comparó hoja por hoja con el que se le envió: es igual.
   Solo cambia la redacción de «cómo se sabe» en 59 lotes que dejaron una sola factura
   sin radicar («1 como NO RADICADA. Esa quedó radicada en el lote…»).
+- Las 280 pruebas del robot, el consolidado y el resumen pasan, 26 de ellas con un
+  navegador de verdad contra el portal de pruebas. La batería completa del repositorio
+  dio VERDE sobre el commit 37491106: 37.101 pruebas pasaron, 218 se saltaron y ninguna
+  falló, en 13 min 27 s.
 - **Sin comprobar:** aquí no hay Excel. Que Excel la abra sin ningún aviso lo dirá Yesid
   al abrirla.
 
