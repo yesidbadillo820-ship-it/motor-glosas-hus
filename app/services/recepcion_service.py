@@ -364,6 +364,7 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
         cabeza += f", en {len(grupos)} bloques: los renglones con la misma glosa van juntos"
     cabeza += ":"
     bloques = [_bloque_del_texto(i, g) for i, g in enumerate(grupos, start=1)]
+    resumidos = None
     if len(cabeza) + sum(2 + len(b) for b in bloques) > _MAX_TEXTO_CONCEPTOS:
         # 01-12-2026 (lista del PC: la HUS0000566818 de SALUD TOTAL, 1.328 conceptos con
         # la misma SO3601). Si no cabe entera, los bloques de muchos renglones llevan los
@@ -373,36 +374,68 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
             _bloque_del_texto(i, g, tope=_SERVICIOS_POR_BLOQUE_SI_NO_CABE)
             for i, g in enumerate(grupos, start=1)
         ]
-    return _con_el_tope(cabeza, bloques, grupos)
+        resumidos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE)
+            for i, g in enumerate(grupos, start=1)
+        ]
+    return _con_el_tope(cabeza, bloques, grupos, resumidos)
 
 
 #: Si la glosa no cabe entera, cuántos servicios se escriben uno por uno en un bloque
 #: que junta muchos renglones (01-12-2026).
 _SERVICIOS_POR_BLOQUE_SI_NO_CABE = 40
 
+#: El bloque que ni así cabe va resumido (03-12-2026): un servicio, cuántos renglones
+#: más hay y por cuánto, el total y el comienzo de la observación, con esta marca.
+_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE = 1_500
+OBSERVACION_RECORTADA = "… (la observación sigue: no cabe entera en el texto)"
 
-def _con_el_tope(cabeza: str, bloques: list[str], grupos: list[list]) -> str:
+
+def _con_el_tope(
+    cabeza: str,
+    bloques: list[str],
+    grupos: list[list],
+    resumidos: Optional[list[str]] = None,
+) -> str:
     """El texto con los bloques que caben en `_MAX_TEXTO_CONCEPTOS`, marca incluida.
 
     01-12-2026: se corta entre bloques, no a la mitad de una observación, y se dice
     cuántos conceptos quedaron por fuera. «[... truncado]» es la marca que leen
     `multi_codigo` y `factura_de_compra` para no contestar una parte como si fuera
-    todo. Si ni el primer bloque cabe, va cortado: la IA siempre lee algo."""
+    todo.
+
+    03-12-2026 (la lista del `--aplicar` en el PC: 365 siguen cortadas). Antes, el
+    primer bloque que no cabía se llevaba por delante todos los que venían después: la
+    GL-1734 del ADRES quedó con 4.133 letras de 30.000, y con un bloque gigante de
+    primero la IA no habría visto ninguna otra causal. Ahora el bloque que no cabe
+    entero va resumido (`resumidos`); el que ni así cabe se salta, y la marca cuenta
+    solo esos conceptos. Los demás siguen, en su orden. Si ninguno cabe, va el primero
+    cortado: la IA siempre lee algo."""
+    if len(cabeza) + sum(2 + len(b) for b in bloques) <= _MAX_TEXTO_CONCEPTOS:
+        return "\n\n".join([cabeza, *bloques])
+    resumidos = resumidos or bloques
+
+    def marca(faltan: int) -> str:
+        return f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
+
+    # El sitio de la marca se aparta desde el comienzo, con el número más largo posible.
+    reserva = 2 + len(marca(sum(len(g) for g in grupos)))
     partes = [cabeza]
     largo = len(cabeza)
-    for i, bloque in enumerate(bloques):
-        if largo + sum(2 + len(b) for b in bloques[i:]) <= _MAX_TEXTO_CONCEPTOS:
-            return "\n\n".join(partes + bloques[i:])
-        faltan = sum(len(g) for g in grupos[i:])
-        marca = f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
-        if largo + 2 + len(bloque) + 2 + len(marca) > _MAX_TEXTO_CONCEPTOS:
-            if i == 0:
-                sitio = max(_MAX_TEXTO_CONCEPTOS - largo - 4 - len(marca), 0)
-                partes.append(bloque[:sitio].rstrip())
-            partes.append(marca)
-            return "\n\n".join(partes)
-        partes.append(bloque)
-        largo += 2 + len(bloque)
+    faltan = 0
+    for entero, corto, grupo in zip(bloques, resumidos, grupos):
+        for bloque in (entero, corto):
+            if largo + 2 + len(bloque) + reserva <= _MAX_TEXTO_CONCEPTOS:
+                partes.append(bloque)
+                largo += 2 + len(bloque)
+                break
+        else:
+            faltan += len(grupo)
+    if len(partes) == 1:
+        sitio = max(_MAX_TEXTO_CONCEPTOS - largo - 2 - reserva, 0)
+        partes.append(resumidos[0][:sitio].rstrip())
+    if faltan:
+        partes.append(marca(faltan))
     return "\n\n".join(partes)
 
 
@@ -436,14 +469,20 @@ def _grupos_de_la_misma_glosa(conceptos: list) -> list[list]:
     return list(grupos.values())
 
 
-def _bloque_del_texto(i: int, grupo: list, tope: Optional[int] = None) -> str:
+def _bloque_del_texto(
+    i: int, grupo: list, tope: Optional[int] = None, letras_obs: Optional[int] = None
+) -> str:
     """El bloque de un concepto o de varios con la misma glosa. Uno solo queda como
     siempre. Varios: cuántos son, cada servicio con su valor, el total y la
     observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee).
 
     Con `tope`, van solo los primeros servicios y una línea con cuántos más hay y por
     cuánto. Ese bloque ya no se lee renglón por renglón (`renglones_del_bloque` da []:
-    no se adivina), pero el total, la causal y la observación siguen ahí."""
+    no se adivina), pero el total, la causal y la observación siguen ahí.
+
+    Con `letras_obs`, la observación va hasta ese largo y termina con
+    `OBSERVACION_RECORTADA` (el bloque resumido, 03-12-2026). La observación queda de
+    última: `factura_de_compra` la lee hasta el final del bloque."""
     from app.services.respuesta_del_concepto import observacion_sin_el_valor_del_renglon
     from app.utils.parsers_glosa import RENGLONES_CON_LA_MISMA_GLOSA
 
@@ -475,6 +514,8 @@ def _bloque_del_texto(i: int, grupo: list, tope: Optional[int] = None) -> str:
         obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
         if len(grupo) > 1:
             obs = observacion_sin_el_valor_del_renglon(obs, c.valor_objetado)
+        if letras_obs is not None and len(obs) > letras_obs:
+            obs = f"{obs[:letras_obs].rstrip()} {OBSERVACION_RECORTADA}"
         lineas.append(f"Observación EPS: {obs}")
     return "\n".join(lineas)
 
