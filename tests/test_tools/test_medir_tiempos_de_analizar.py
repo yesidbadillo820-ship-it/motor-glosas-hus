@@ -276,26 +276,37 @@ def _grabar(
     factura=FACTURA_GRABADA,
     eps="POSITIVA",
     codigo="SO3401",
+    pedido="",
+    contexto="",
 ):
-    """Una grabación escrita por la grabadora del motor, con la hora que se le diga."""
+    """Una grabación escrita por la grabadora del motor, con la hora que se le diga.
+    `pedido`: lo que el motor le agrega al reintento; con una lista, lo que le agrega a
+    cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA."""
     import sqlite3
 
     from app.services import grabadora_glosas as grab
 
+    if isinstance(pedido, str):
+        agregados = [pedido if rol == "reintento" else "" for rol, *_ in llamadas]
+    else:
+        agregados = list(pedido)
     numero = grab.guardar(
-        {"data": {"numero_factura": factura, "eps": eps, "tabla_excel": f"GLOSA DE {PACIENTE}"}},
+        {
+            "data": {"numero_factura": factura, "eps": eps, "tabla_excel": f"GLOSA DE {PACIENTE}"},
+            "contexto_pdf": contexto,
+        },
         [
             grab.Llamada(
                 rol,
                 "texto",
                 system="ERES UN AUDITOR",
-                user=f"LA HISTORIA CLINICA DE {PACIENTE}",
+                user=f"LA HISTORIA CLINICA DE {PACIENTE}" + agregado,
                 respuesta="" if error else f"ESCRITO PARA {PACIENTE}",
                 modelo=modelo,
                 error=error,
                 segundos=seg,
             )
-            for rol, modelo, seg, error in llamadas
+            for (rol, modelo, seg, error), agregado in zip(llamadas, agregados, strict=True)
         ],
         {
             "codigo_glosa": codigo,
@@ -953,3 +964,372 @@ class TestElMapaDeFolios:
             medir._FOLIOS_NO_HACIAN_FALTA,
         ):
             assert pedazo in analizar, pedazo
+
+
+# ─── Con lo grabado: por qué se escribió dos veces y cuánto pesa el mapa (04-12-2026) ───
+#
+# El 04-12-2026 Yesid corrió el comando con el lote de POSITIVA del 01-12 y salió que el
+# 85 % de los análisis le pidieron a la IA escribir otra vez, y que el 80 % del lote no fue
+# escribir. El registro de ese día ya no estaba, así que no se sabía por cuál regla ni
+# cuánto de ese 80 % era el mapa de folios. Las dos cosas están en las grabaciones.
+
+VALOR = "$ 1.700"
+MALO = (
+    "<argumento>SE RESPONDE LA GLOSA DE ACUERDO CON LO PACTADO ENTRE LAS PARTES, YA QUE EL "
+    "SERVICIO FUE PRESTADO Y FACTURADO CONFORME A LA TARIFA [VALOR] DEL MANUAL.</argumento>"
+)
+
+
+def _defectos_de_verdad() -> list[dict]:
+    """Lo que el validador del motor le encuentra a un escrito malo, hoy."""
+    from app.services.validador_dictamen import detectar_defectos_criticos
+
+    defectos = detectar_defectos_criticos(
+        MALO, codigo_glosa="TA0801", valor_objetado=VALOR, eps="ENTIDAD DE PRUEBA"
+    )
+    assert len({d["regla"] for d in defectos}) >= 4, defectos
+    return defectos
+
+
+def _pedido_de_verdad(defectos: list[dict]) -> str:
+    from app.services.validador_dictamen import construir_instruccion_retry
+
+    return construir_instruccion_retry(defectos)
+
+
+class TestLasReglasDelMotor:
+    def test_reconoce_lo_que_escribe_el_validador_de_verdad(self):
+        """Cada defecto que el validador arma hoy, con su mensaje de verdad, tiene que
+        salir con el nombre de su regla. Si alguien le cambia las palabras a un mensaje,
+        esto lo sigue: las palabras fijas salen del mismo código."""
+        reglas = medir.reglas_del_motor()
+        for d in _defectos_de_verdad():
+            assert medir.regla_de(d["mensaje"], reglas) == d["regla"], d
+
+    @pytest.mark.parametrize(
+        "vacio, regla", [("", "vacio"), ("<paciente>x</paciente>", "sin_argumento")]
+    )
+    def test_los_escritos_que_no_llegaron(self, vacio, regla):
+        from app.services.validador_dictamen import detectar_defectos_criticos
+
+        (d,) = detectar_defectos_criticos(vacio)
+        assert (d["regla"], medir.regla_de(d["mensaje"], medir.reglas_del_motor())) == (
+            regla,
+            regla,
+        )
+
+    def test_las_frases_que_arma_otra_funcion_del_motor(self):
+        """«No contesta la objeción» lo escribe `por_que_no_contesta`, en otro archivo."""
+        from app.services.lo_que_pide_la_entidad import por_que_no_contesta
+
+        frase = por_que_no_contesta("EL ESCRITO", {"objeto": "LA ESTANCIA", "origen": "glosa"})
+        assert (
+            frase and medir.regla_de(frase, medir.reglas_del_motor()) == "no_contesta_la_objecion"
+        )
+
+    def test_las_de_la_revision_de_citas_salen_con_su_familia(self):
+        reglas = medir.reglas_del_motor()
+        frase = "Pusiste entre comillas un texto que no está en ninguna norma ni cláusula"
+        assert medir.regla_de(frase + " que se te entregó: «X»", reglas) == "revision_de_citas_…"
+
+    def test_una_frase_que_no_es_del_motor_es_otro_motivo(self):
+        reglas = medir.reglas_del_motor()
+        assert medir.regla_de(f"El paciente {PACIENTE} no aparece", reglas) == medir.OTRO_MOTIVO
+        assert medir.regla_de("", reglas) == medir.OTRO_MOTIVO
+        assert medir.regla_de("cualquier cosa", ()) == medir.OTRO_MOTIVO
+
+    def test_casi_todas_las_reglas_del_motor_tienen_sus_palabras_fijas(self):
+        """Las que el comando no puede reconocer se quedan en «otro motivo». Hoy las
+        reconoce todas; si baja de nueve de cada diez, el informe dejó de servir."""
+        import re as _re
+
+        nombres = set()
+        for archivo in ("validador_dictamen.py", "glosa_service.py"):
+            texto = (RAIZ / "app" / "services" / archivo).read_text(encoding="utf-8")
+            nombres |= set(_re.findall(r'"regla": "([a-z0-9_]+)"', texto))
+        reconocidas = {regla for _, regla in medir.reglas_del_motor()}
+        assert len(nombres) >= 30
+        assert len(nombres & reconocidas) >= 0.9 * len(nombres), sorted(nombres - reconocidas)
+
+    def test_van_del_comienzo_mas_largo_al_mas_corto_y_ninguno_es_de_dos_reglas(self):
+        reglas = medir.reglas_del_motor()
+        largos = [len(comienzo) for comienzo, _ in reglas]
+        assert largos == sorted(largos, reverse=True) and min(largos) >= medir.COMIENZO_MINIMO
+        assert len({comienzo for comienzo, _ in reglas}) == len(reglas)
+
+    def test_una_carpeta_que_no_se_deja_leer_no_tumba_el_informe(self, tmp_path, capsys):
+        (tmp_path / "roto.py").write_text('x = {"regla": "a", "mensaje": (\n', encoding="utf-8")
+        assert medir.reglas_del_motor(tmp_path) == ()
+        assert "No se pudieron leer las reglas del motor" in capsys.readouterr().err
+
+    def test_sigue_las_variables_y_el_esto_o_aquello(self, tmp_path):
+        (tmp_path / "reglas.py").write_text(
+            "FIJA = 'La entidad pide una cosa fija.'\n"
+            "def revisar(x, tipo):\n"
+            "    if x:\n"
+            "        mensaje = f'Primera forma del mensaje: {x}'\n"
+            "    else:\n"
+            "        mensaje = 'Segunda forma del mensaje, sin datos.'\n"
+            "    return [\n"
+            "        {'regla': 'una', 'mensaje': mensaje},\n"
+            "        {'regla': f'familia_{tipo}', 'mensaje': 'Un aviso de la familia ' + x},\n"
+            "        {'regla': 'dos', 'mensaje': ('Con plural largo: ' if x else 'Con singular largo: ')},\n"
+            "        {'regla': 'tres', 'mensaje': FIJA},\n"
+            "        {'regla': 'corta', 'mensaje': f'{x} empieza con un dato'},\n"
+            "    ]\n".replace("'regla'", '"regla"').replace("'mensaje'", '"mensaje"'),
+            encoding="utf-8",
+        )
+        reglas = dict(medir.reglas_del_motor(tmp_path))
+        assert reglas == {
+            "Primera forma del mensaje: ": "una",
+            "Segunda forma del mensaje, sin datos.": "una",
+            "Un aviso de la familia ": "familia_…",
+            "Con plural largo: ": "dos",
+            "Con singular largo: ": "dos",
+            "La entidad pide una cosa fija.": "tres",
+        }
+
+    def test_un_comienzo_que_comparten_dos_reglas_no_entra(self, tmp_path):
+        (tmp_path / "reglas.py").write_text(
+            'A = [{"regla": "una", "mensaje": "El mismo comienzo de las dos."},\n'
+            '     {"regla": "otra", "mensaje": "El mismo comienzo de las dos."},\n'
+            '     {"regla": "sola", "mensaje": "Un comienzo que es solo suyo."}]\n',
+            encoding="utf-8",
+        )
+        assert medir.reglas_del_motor(tmp_path) == (("Un comienzo que es solo suyo.", "sola"),)
+
+
+class TestElPedidoDelReintento:
+    def test_saca_la_lista_del_pedido_de_verdad(self):
+        defectos = _defectos_de_verdad()
+        pedido = "LO QUE SE LE PIDE A LA IA\n1. ❌ esto no es del pedido" + _pedido_de_verdad(
+            defectos
+        )
+        assert medir.lo_que_se_pidio_corregir(pedido) == [d["mensaje"] for d in defectos]
+
+    def test_sin_la_marca_no_hay_lista(self):
+        assert medir.lo_que_se_pidio_corregir("1. ❌ algo que parece una lista") == []
+        assert medir.lo_que_se_pidio_corregir("") == []
+
+    def test_la_marca_es_la_que_escribe_el_motor(self):
+        assert medir.MARCA_DEL_REINTENTO in _pedido_de_verdad(_defectos_de_verdad())
+        from app.services import grabadora_glosas as grab
+
+        assert grab.ROL_REINTENTO == "reintento"
+
+    def test_la_marca_del_mapa_es_la_que_escribe_el_motor(self):
+        from app.services.auditor_forense import ENCABEZADO_MAPA_CON_TEXTO
+
+        assert ENCABEZADO_MAPA_CON_TEXTO.startswith(medir.MARCA_DEL_MAPA)
+        analizar = (RAIZ / "app" / "api" / "routers" / "analizar.py").read_text(encoding="utf-8")
+        assert f'"{medir.MARCA_DEL_MAPA} (folios auditados de los soportes) ═══"' in analizar
+
+
+MAPA = "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\nFOLIO 3: EPICRISIS\n"
+
+
+@pytest.fixture
+def lote_con_reintentos(tmp_path):
+    """Un lote de seis análisis de una factura: tres de tarifas, sin mapa de folios, y tres
+    de soportes, con el mapa. Las de soportes tardan más en empezar a escribirse."""
+    ruta = tmp_path / "grabaciones_glosas.db"
+    defectos = _defectos_de_verdad()
+    uno = [d for d in defectos if d["regla"] == "valor_no_textual"]
+    assert uno
+    cuando = T0
+    for n in range(6):
+        de_soportes = n % 2 == 1
+        cuando += timedelta(seconds=140 if de_soportes else 50)
+        llamadas = [("principal", GROQ, 9.0, "")]
+        pedido = ""
+        if n in (0, 1, 2, 4):
+            llamadas.append(("reintento", GROQ, 7.0, ""))
+            pedido = _pedido_de_verdad(uno if n in (2, 4) else defectos)
+        if n == 1:
+            # El segundo pedido repite la lista y le suma: no cuenta otra vez.
+            llamadas.append(("reintento", GROQ, 7.0, ""))
+        _grabar(
+            ruta,
+            cuando,
+            20.0,
+            llamadas,
+            codigo="SO3401" if de_soportes else "TA0801",
+            pedido=pedido,
+            contexto=(MAPA if de_soportes else "") + f"HISTORIA CLINICA DE {PACIENTE}",
+        )
+    return ruta
+
+
+class TestPorQueSeEscribioDosVecesSegunLoGrabado:
+    def test_cada_analisis_trae_las_reglas_de_su_primer_pedido(self, lote_con_reintentos):
+        grabados = medir.leer_grabaciones(lote_con_reintentos)
+        todas = tuple(sorted({d["regla"] for d in _defectos_de_verdad()}))
+        assert [g.reglas for g in grabados] == [
+            todas,
+            todas,
+            ("valor_no_textual",),
+            (),
+            ("valor_no_textual",),
+            (),
+        ]
+
+    def test_el_bloque_dice_la_regla_y_en_cuantos(self, lote_con_reintentos):
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(lote_con_reintentos)))
+        assert "Por qué se le pidió escribir otra vez, en 4 análisis" in texto
+        assert "valor_no_textual: 4" in texto
+        assert "codigo_glosa_no_mencionado: 2" in texto
+        assert "Por una sola regla, 2: valor_no_textual: 2" in texto
+        assert "otro motivo" not in texto
+
+    def test_no_saca_el_mensaje_ni_el_valor_ni_el_paciente(self, lote_con_reintentos):
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(lote_con_reintentos)))
+        for dato in (
+            PACIENTE,
+            VALOR,
+            "1.700",
+            "ENTIDAD DE PRUEBA",
+            "El valor objetado exacto",
+            "FOLIO 3",
+        ):
+            assert dato not in texto, dato
+        assert FACTURA_GRABADA not in texto
+
+    def test_una_frase_que_el_motor_de_hoy_no_escribe_va_como_otro_motivo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        pedido = (
+            f"\n═══ {medir.MARCA_DEL_REINTENTO} ═══\n\n1. ❌ Una frase vieja sobre {PACIENTE}.\n"
+            "   ✅ Corrígela.\n"
+        )
+        _grabar(
+            ruta,
+            T0,
+            20.0,
+            [("principal", GROQ, 9.0, ""), ("reintento", GROQ, 7.0, "")],
+            pedido=pedido,
+        )
+        (g,) = medir.leer_grabaciones(ruta)
+        assert g.reglas == (medir.OTRO_MOTIVO,)
+        texto = "\n".join(medir.bloque_de_grabaciones([g]))
+        assert "otro motivo: 1" in texto and "no escribe con esas palabras" in texto
+        assert PACIENTE not in texto
+
+    def test_cuentan_las_reglas_del_primer_pedido_no_las_del_segundo(self, tmp_path):
+        """El segundo pedido repite la lista del primero y le suma lo que salió nuevo. Lo
+        que no pasó el PRIMER escrito es lo del primer pedido."""
+        ruta = tmp_path / "g.db"
+        defectos = _defectos_de_verdad()
+        uno = [d for d in defectos if d["regla"] == "valor_no_textual"]
+        _grabar(
+            ruta,
+            T0,
+            30.0,
+            [
+                ("principal", GROQ, 9.0, ""),
+                ("reintento", GROQ, 7.0, ""),
+                ("reintento", GROQ, 7.0, ""),
+            ],
+            pedido=["", _pedido_de_verdad(uno), _pedido_de_verdad(defectos)],
+        )
+        (g,) = medir.leer_grabaciones(ruta)
+        assert g.reglas == ("valor_no_textual",)
+
+    def test_una_lista_en_otra_llamada_no_es_un_reintento(self, tmp_path):
+        """Solo cuenta el pedido del reintento por defectos. Si el refinamiento trae una
+        lista parecida, no es la razón de haber escrito otra vez."""
+        ruta = tmp_path / "g.db"
+        _grabar(
+            ruta,
+            T0,
+            30.0,
+            [("principal", GROQ, 9.0, ""), ("refinamiento", GROQ, 7.0, "")],
+            pedido=["", _pedido_de_verdad(_defectos_de_verdad())],
+        )
+        (g,) = medir.leer_grabaciones(ruta)
+        assert g.reglas == ()
+
+    def test_un_reintento_sin_lista_no_cuenta(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 20.0, [("principal", GROQ, 9.0, ""), ("reintento", GROQ, 7.0, "")])
+        (g,) = medir.leer_grabaciones(ruta)
+        assert g.reglas == ()
+        assert "Por qué se le pidió" not in "\n".join(medir.bloque_de_grabaciones([g]))
+
+
+class TestLoDemasDeCadaLote:
+    def test_dice_cuales_llevaron_el_mapa(self, lote_con_reintentos):
+        grabados = medir.leer_grabaciones(lote_con_reintentos)
+        assert [g.con_mapa for g in grabados] == [False, True, False, True, False, True]
+
+    def test_lo_demas_por_tipo_de_glosa_y_con_el_mapa(self, lote_con_reintentos):
+        """Entre el final de un escrito y el siguiente pasan 50 s o 140 s, y escribir
+        tarda 20: lo demás es 30 s en las de tarifas y 2 min en las de soportes."""
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(lote_con_reintentos)))
+        assert "lo demás, por tipo de glosa: SO: 2 min 0 s (3) · TA: 30,0 s (2)" in texto
+        assert "lo demás, con el mapa de folios: 2 min 0 s (3) · sin el mapa: 30,0 s (2)" in texto
+
+    def test_una_grabacion_sin_lo_que_recibio_la_ia_queda_sin_ese_dato(self, lote_con_reintentos):
+        import sqlite3
+
+        con = sqlite3.connect(str(lote_con_reintentos))
+        con.execute("UPDATE glosa_grabada SET entradas = ?", (b"no es zlib",))
+        con.commit()
+        con.close()
+        grabados = medir.leer_grabaciones(lote_con_reintentos)
+        assert {g.con_mapa for g in grabados} == {None}
+        texto = "\n".join(medir.bloque_de_grabaciones(grabados))
+        assert "lo demás, por tipo de glosa" in texto and "mapa de folios" not in texto
+
+
+class TestLosTramosSeguidos:
+    def _tramo(self, ruta, desde, cuantos, cada=30, eps="DISPENSARIO MEDICO"):
+        for n in range(cuantos):
+            _grabar(
+                ruta,
+                desde + timedelta(seconds=cada * n),
+                18.0,
+                [("principal", GROQ, 9.0, "")],
+                factura=f"HUS00009{desde.hour:02d}{n:03d}",
+                eps=eps,
+                codigo="TA0801",
+            )
+
+    def test_los_seguidos_de_varias_facturas_son_un_tramo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        self._tramo(ruta, T0, 12)
+        self._tramo(ruta, T0 + timedelta(hours=2), 4)
+        grabados = medir.leer_grabaciones(ruta)
+        assert [len(t) for t in medir.tramos_seguidos(grabados)] == [12, 4]
+        texto = "\n".join(medir.bloque_de_grabaciones(grabados))
+        assert "Los tramos seguidos más largos" in texto
+        assert (
+            "12 análisis el " in texto
+            and "(DISPENSARIO MEDICO: 12; 12 facturas): 5 min 30 s de reloj, 30,0 s por análisis"
+            " · escribir, 18,0 s · lo demás, 12,0 s"
+            in texto
+        )
+        # El de cuatro es muy corto para decir algo.
+        assert "4 análisis el " not in texto
+        assert "HUS00009" not in texto
+
+    def test_una_pausa_larga_parte_el_tramo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        self._tramo(ruta, T0, 6)
+        self._tramo(
+            ruta,
+            T0 + timedelta(seconds=30 * 5) + medir.PAUSA_QUE_PARTE_UN_TRAMO + timedelta(seconds=1),
+            6,
+        )
+        assert [len(t) for t in medir.tramos_seguidos(medir.leer_grabaciones(ruta))] == [6, 6]
+
+    def test_justo_en_la_pausa_sigue_el_tramo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        self._tramo(ruta, T0, 6)
+        self._tramo(ruta, T0 + timedelta(seconds=30 * 5) + medir.PAUSA_QUE_PARTE_UN_TRAMO, 6)
+        assert [len(t) for t in medir.tramos_seguidos(medir.leer_grabaciones(ruta))] == [12]
+
+    def test_el_lote_de_una_sola_factura_no_se_repite_como_tramo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n in range(12):
+            _grabar(ruta, T0 + timedelta(seconds=40 * n), 18.0, [("principal", GROQ, 9.0, "")])
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+        assert "Los lotes más grandes" in texto and "Los tramos seguidos" not in texto
