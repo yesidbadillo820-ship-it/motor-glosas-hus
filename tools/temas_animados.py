@@ -101,6 +101,14 @@ NO_ES_LETRA = 3.0
 HOLGURA = 0.05
 #: Para que la capa «se vea» (PU-31, g): lo que tiene que distinguirse de su fondo.
 SE_VE = 12.0
+#: Las capas que no llegan a `SE_VE` por la regla del contraste, con el porqué. No se
+#: arreglan solas: bajar el contraste es una decisión de Yesid (P-292). La prueba exige
+#: que la lista diga exactamente cuáles son, ni una de más ni una de menos.
+TENUES: dict[tuple[str, str, str], str] = {
+    ("grafito", "claro", "ambiente"): (
+        "un gris no puede ser más oscuro sin que la letra secundaria del tema baje de 4,5 a 1"
+    ),
+}
 
 
 def mezcla(encima: str, debajo: str, cuanto: float) -> str:
@@ -143,16 +151,19 @@ def se_lee(tono: str, letras: list[tuple[str, float]]) -> bool:
     return all(tc.contraste(color, tono) >= minimo + HOLGURA for color, minimo in letras)
 
 
-def el_mas_visible(tono: float, fondo: str, letras: list[tuple[str, float]]) -> str:
+def el_mas_visible(
+    tono: float, fondo: str, letras: list[tuple[str, float]], sat_max: float = 95
+) -> str:
     """El tono del color del tema que más se distingue de `fondo` sin dejar de leerse
     encima ninguna de `letras` (cada una con su contraste mínimo).
 
-    Se busca cerca del tono del tema (12 grados a cada lado), con toda la saturación y
-    toda la luz. La cuenta de contraste solo mira la luz del color: por eso un tono
-    saturado se ve más que uno gris con el mismo contraste."""
+    Se busca cerca del tono del tema (12 grados a cada lado), con toda la luz y hasta la
+    saturación `sat_max`. La cuenta de contraste solo mira la luz del color: por eso un
+    tono saturado se ve más que uno gris con el mismo contraste, y por eso cada tema
+    tiene su tope (`saturacion_maxima`): sin él, Grafito saldría azul vivo."""
     mejor, cuanto = fondo, 0.0
     for giro in (0, -6, 6, -12, 12):
-        for sat in range(20, 100, 5):
+        for sat in range(20, int(sat_max) + 1, 5):
             for medio in range(4, 196):
                 candidato = tc.hex_de(tono + giro, sat, medio / 2)
                 d = distancia(candidato, fondo)
@@ -161,13 +172,20 @@ def el_mas_visible(tono: float, fondo: str, letras: list[tuple[str, float]]) -> 
     return mejor
 
 
+def saturacion_maxima(sat_del_acento: float) -> float:
+    """Hasta dónde puede saturarse el tono de las capas: una vez y media la del acento
+    del tema, entre 30 y 95. Los temas grises (Grafito, Pizarra, Acero) se quedan
+    grises; los de color, como están."""
+    return min(95.0, max(30.0, 1.6 * sat_del_acento))
+
+
 def tonos(tema: dict) -> dict[str, dict[str, str]]:
     """Los tonos de las dos capas de un tema, en claro y en oscuro, con su fondo.
 
     `vivo` es el del ambiente, sobre el fondo de la página. `firma` es el de la
     cabecera de la página nueva, que es papel al 92 % sobre el fondo."""
     fila = next(t for t in tc.TEMAS if t[0] == tema["id"])
-    tono = fila[2]
+    tono, tope = fila[2], saturacion_maxima(fila[3])
     c, o = tema["claro"], tema["oscuro"]
     fondo_c, fondo_o = c["--st-fondo"], tc.FONDO_OSCURO
     cabecera_c = mezcla(c["--st-papel"], fondo_c, 0.92)
@@ -196,15 +214,15 @@ def tonos(tema: dict) -> dict[str, dict[str, str]]:
     return {
         "claro": {
             "fondo": fondo_c,
-            "vivo": el_mas_visible(tono, fondo_c, sobre_la_pagina_c),
+            "vivo": el_mas_visible(tono, fondo_c, sobre_la_pagina_c, tope),
             "cabecera": cabecera_c,
-            "firma": el_mas_visible(tono, cabecera_c, sobre_la_cabecera_c),
+            "firma": el_mas_visible(tono, cabecera_c, sobre_la_cabecera_c, tope),
         },
         "oscuro": {
             "fondo": fondo_o,
-            "vivo": el_mas_visible(tono, fondo_o, sobre_la_pagina_o),
+            "vivo": el_mas_visible(tono, fondo_o, sobre_la_pagina_o, tope),
             "cabecera": cabecera_o,
-            "firma": el_mas_visible(tono, cabecera_o, sobre_la_cabecera_o),
+            "firma": el_mas_visible(tono, cabecera_o, sobre_la_cabecera_o, tope),
         },
         "letras": {
             "pagina_claro": sobre_la_pagina_c,
@@ -230,10 +248,12 @@ class Animado:
     ambiente: str
     #: El adorno de la cabecera: lo que va dentro del SVG de la firma (lienzo `LIENZO_FIRMA`).
     firma: str
-    #: Sus animaciones y su micro. Las piezas se nombran por lo que son (`ta-estrella`),
-    #: y ese nombre es de un solo tema: por eso sus reglas no repiten el del tema. Donde
-    #: sí hace falta (la micro), `TEMA` se cambia por `html[data-tema="…"]`.
+    #: Sus animaciones. Las piezas se nombran por lo que son (`ta-estrella`), y ese
+    #: nombre es de un solo tema: por eso sus reglas no repiten el del tema.
     css: str
+    #: La micro: un movimiento pequeño de la página, solo en «festivo». Va sin la parte
+    #: de `html[data-tema="…"][data-movimiento=festivo]`, que la pone el programa.
+    micro: str
     #: Qué se mueve en cada capa, para la ficha y para la prueba que las cuenta.
     se_mueve: tuple[str, str, str]
 
@@ -324,7 +344,146 @@ _AZUL_NOCHE_CSS = """
 .ta-firma .ta-fugaz{--ta-de:980px,3px;--ta-a:920px,19px;stroke-width:.8;animation-delay:-9s}
 @keyframes ta-titilar{50%{opacity:.35}}
 @keyframes ta-fugaz{0%{opacity:0;transform:translate(var(--ta-de))}1.5%{opacity:1}7%,to{opacity:0;transform:translate(var(--ta-a))}}
-TEMA[data-movimiento=festivo] .btn-primary:not(:disabled):active{transform:translateY(1px)}
+"""
+
+
+def _anillos(anillos: list[tuple[int, int, int]]) -> str:
+    """Unos anillos (x, y, radio) en un solo trazo: dos medias vueltas cada uno."""
+    trazo, x0, y0 = "", 0, 0
+    for n, (x, y, r) in enumerate(anillos):
+        inicio = (x - r, y)
+        trazo += (f"M{inicio[0]} {y}" if n == 0 else f"m{inicio[0] - x0} {y - y0}") + (
+            f"a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0-{2 * r} 0"
+        )
+        x0, y0 = inicio
+    return trazo.replace(" -", "-")
+
+
+def _rayos(rayos: list[tuple[int, int, int]]) -> str:
+    """Unas rayas verticales (x, arriba, largo) en un solo trazo."""
+    trazo, x0, y0 = "", 0, 0
+    for n, (x, y, largo) in enumerate(rayos):
+        trazo += (f"M{x} {y}" if n == 0 else f"m{x - x0} {y - y0}") + f"v{largo}"
+        x0, y0 = x, y + largo
+    return trazo.replace(" -", "-")
+
+
+# OCÉANO. Un grabado en tinta de una ola que viaja hacia la izquierda y rompe donde
+# termina el título de la pantalla: la espalda sube desde la derecha, la cresta se
+# vuelca y se enrosca, y adelante queda el agua quieta con dos rayas de espuma. Las
+# rayas de adentro le dan el volumen, como en un grabado. Bajo la superficie suben
+# burbujas, en tres tandas.
+_OCEANO_AGUA = (
+    "M790 118C740 114 680 98 632 72C612 60 588 50 562 52"
+    "M776 128C730 124 676 110 634 88M760 138C716 134 668 122 630 104"
+    "M512 112C490 116 466 118 440 118"
+)
+#: La cresta y las garras de espuma: es lo que se vuelca.
+_OCEANO_LABIO = (
+    "M562 52C538 54 520 66 518 84C516 98 530 106 540 98C548 90 542 80 534 84"
+    "M566 50c-2-9-10-12-16-8M548 54c-3-7-10-8-14-3M532 62c-4-6-11-5-13 1"
+)
+_OCEANO_AMBIENTE = (
+    f'<path class="ta-agua" d="{_OCEANO_AGUA}"/>'
+    f'<path class="ta-labio" d="{_OCEANO_LABIO}"/>'
+    f'<path class="ta-burbuja" d="{_anillos([(642, 150, 3), (750, 146, 3)])}"/>'
+    f'<path class="ta-burbuja ta-burbuja-media" d="{_anillos([(704, 160, 2), (772, 156, 2)])}"/>'
+    f'<path class="ta-burbuja ta-burbuja-honda" d="{_anillos([(612, 158, 2), (690, 146, 3)])}"/>'
+)  # fmt: skip
+
+# En la barra: dos hileras de crestas chicas en el borde de abajo, que se mecen a
+# destiempo, y arriba suben burbujas.
+_CRESTAS = "q15-7 30 0" + " 15-7 30 0" * 7
+_OCEANO_FIRMA = (
+    f'<path class="ta-crestas" d="M444 28{_CRESTAS}"/>'
+    f'<path class="ta-crestas ta-crestas-otras" d="M916 28{_CRESTAS}"/>'
+    f'<path class="ta-burbuja" d="{_puntos([(476, 12), (612, 9), (906, 11), (1046, 8), (1150, 12)])}"/>'
+)  # fmt: skip
+
+_OCEANO_CSS = """
+.ta-agua{stroke-width:1.1;opacity:.7}
+.ta-labio{stroke-width:1.3;transform-origin:600px 60px;animation:ta-rizo calc(9s*var(--ta-paso)) ease-in-out infinite}
+.ta-burbuja{stroke-width:.9;--ta-sube:-46px;animation:ta-burbujear calc(7s*var(--ta-paso)) ease-in infinite}
+.ta-burbuja-media{animation-delay:-2.3s}
+.ta-burbuja-honda{animation-delay:-4.6s}
+.ta-firma .ta-burbuja{stroke-width:2.4;--ta-sube:-7px}
+.ta-crestas{stroke-width:1.1;animation:ta-mecer calc(5s*var(--ta-paso)) ease-in-out infinite}
+.ta-crestas-otras{animation-delay:-2.5s}
+@keyframes ta-rizo{50%{transform:rotate(-5deg)}}
+@keyframes ta-burbujear{0%{opacity:0;transform:none}20%{opacity:1}to{opacity:0;transform:translateY(var(--ta-sube))}}
+@keyframes ta-mecer{50%{transform:translateY(1.5px)}}
+"""
+
+# ÍNDIGO. Una aurora vista de lejos: tres cortinas de rayos verticales que cuelgan de
+# curvas distintas. La del frente es la más ancha y la más clara; la de arriba, rala;
+# la de abajo, corta y a la derecha. Cada una se ondula y se estira a su ritmo, desde
+# su borde de arriba, como una tela colgada. Cada rayo es entero arriba y se va rompiendo
+# hacia abajo (`stroke-dasharray`, quieto): así la luz se desvanece sin un degradado.
+_CORTINA = [(444, 74, 34), (462, 70, 40), (480, 66, 46), (498, 64, 42), (516, 66, 36),
+            (534, 70, 30), (552, 72, 34), (570, 70, 42), (588, 64, 48), (606, 58, 44),
+            (624, 56, 38), (642, 58, 32), (660, 62, 36), (678, 64, 44), (696, 62, 50),
+            (714, 58, 42), (732, 56, 36), (750, 58, 30), (768, 62, 26)]  # fmt: skip
+_CORTINA_ALTA = [(470, 48, 28), (500, 44, 32), (530, 42, 26), (560, 44, 30), (590, 40, 34),
+                 (620, 36, 28), (650, 34, 24), (680, 36, 30), (710, 34, 34), (740, 30, 26),
+                 (770, 32, 22)]  # fmt: skip
+_CORTINA_BAJA = [(600, 110, 18), (626, 106, 22), (652, 104, 26), (678, 106, 20), (704, 110, 24),
+                 (730, 108, 18), (756, 104, 22)]  # fmt: skip
+_INDIGO_AMBIENTE = (
+    f'<path class="ta-cortina ta-cortina-alta" d="{_rayos(_CORTINA_ALTA)}"/>'
+    f'<path class="ta-cortina" d="{_rayos(_CORTINA)}"/>'
+    f'<path class="ta-cortina ta-cortina-baja" d="{_rayos(_CORTINA_BAJA)}"/>'
+)
+
+# En la barra la aurora asoma por el borde de arriba: rayos cortos que brillan y se
+# apagan, en dos grupos que no van a la par.
+_VELO = [(444, 2, 9), (462, 2, 12), (480, 2, 8), (498, 2, 13), (516, 2, 10), (534, 2, 7),
+         (552, 2, 11), (570, 2, 9), (588, 2, 13), (606, 2, 8), (624, 2, 11), (642, 2, 9),
+         (660, 2, 12), (678, 2, 8)]  # fmt: skip
+_INDIGO_FIRMA = (
+    f'<path class="ta-velo" d="{_rayos(_VELO)}"/>'
+    f'<path class="ta-velo ta-velo-otro" d="{_rayos([(x + 476, y, l) for x, y, l in _VELO])}"/>'
+)
+
+_INDIGO_CSS = """
+.ta-cortina{stroke-width:3.2;opacity:.55;stroke-dasharray:16 2 9 3 5 4 3 5 1 60;transform-origin:600px 64px;animation:ta-aurora calc(11s*var(--ta-paso)) ease-in-out infinite}
+.ta-cortina-alta{stroke-width:2.4;opacity:.35;transform-origin:620px 38px;animation-duration:calc(13s*var(--ta-paso));animation-delay:-4s}
+.ta-cortina-baja{stroke-width:2;opacity:.3;transform-origin:680px 106px;animation-duration:calc(17s*var(--ta-paso));animation-delay:-9s}
+.ta-velo{stroke-width:1.6;opacity:.6;animation:ta-velar calc(8s*var(--ta-paso)) ease-in-out infinite}
+.ta-velo-otro{animation-delay:-4s}
+@keyframes ta-aurora{50%{transform:skewX(-7deg) scaleY(1.2)}}
+@keyframes ta-velar{50%{opacity:.15}}
+"""
+
+# GRAFITO. Papel milimetrado: una rejilla de 20 en 20 se traza sola, primero las
+# horizontales de izquierda a derecha y luego las verticales de arriba abajo. Cuando
+# está entera, la punta del lápiz la recorre a escuadra (por abajo, y sube) y la
+# rejilla se borra para volver a empezar.
+_HORIZONTALES = "M440 46h340" + "m-340 20h340" * 5
+_VERTICALES = "M440 46v100" + "m20-100v100" * 17
+_GRAFITO_AMBIENTE = (
+    f'<path class="ta-horizontales" d="{_HORIZONTALES}"/>'
+    f'<path class="ta-verticales" d="{_VERTICALES}"/>'
+    '<path class="ta-punta" d="M0 0h0"/>'
+)
+
+# En la barra, una regla de dibujo: rayas largas y cortas alternadas en el borde de
+# abajo, a los dos lados, y en el centro una escuadra. La punta corre por la regla.
+_MARCAS = "v-8" + "m42 8v-4m42 4v-8" * 3
+_GRAFITO_FIRMA = (
+    f'<path class="ta-regla" d="M444 28h256M444 28{_MARCAS}M900 28h256M900 28{_MARCAS}'
+    'M790 28h40l-40-22z"/>'
+    '<path class="ta-punta" d="M0 0h0"/>'
+)
+
+_GRAFITO_CSS = """
+.ta-horizontales,.ta-verticales{stroke-width:.5;transform-origin:440px 46px;animation:ta-trazar-horizontales calc(14s*var(--ta-paso)) ease-out infinite}
+.ta-verticales{animation-name:ta-trazar-verticales}
+.ta-regla{stroke-width:.8}
+.ta-punta{stroke-width:4;opacity:0;--ta-1:440px,146px;--ta-2:600px,146px;--ta-3:600px,66px;animation:ta-recorrer calc(14s*var(--ta-paso)) linear infinite}
+.ta-firma .ta-punta{stroke-width:2.4;--ta-1:452px,24px;--ta-2:572px,24px;--ta-3:690px,24px}
+@keyframes ta-trazar-horizontales{0%{transform:scaleX(0)}20%{transform:none}85%{opacity:1}to{opacity:0}}
+@keyframes ta-trazar-verticales{0%,20%{transform:scaleY(0)}40%{transform:none}85%{opacity:1}to{opacity:0}}
+@keyframes ta-recorrer{0%,40%{opacity:0;transform:translate(var(--ta-1))}44%{opacity:1}60%{transform:translate(var(--ta-2))}78%{opacity:1;transform:translate(var(--ta-3))}82%,to{opacity:0;transform:translate(var(--ta-3))}}
 """
 
 ANIMADOS: dict[str, Animado] = {
@@ -337,17 +496,66 @@ ANIMADOS: dict[str, Animado] = {
         ambiente=_AZUL_NOCHE_AMBIENTE,
         firma=_AZUL_NOCHE_FIRMA,
         css=_AZUL_NOCHE_CSS,
+        micro=".btn-primary:not(:disabled):active{transform:translateY(1px)}",
         se_mueve=(
             "las estrellas titilan en tres tandas, a destiempo, y cruza una estrella fugaz",
             "las estrellas de la franja titilan en dos tandas y la cruza una fugaz pequeña",
             "el botón principal se hunde un punto al oprimirlo",
         ),
     ),
+    "oceano": Animado(
+        brief=(
+            "Grabado en tinta de una ola: la cresta se riza y rompe despacio y suben "
+            "burbujas; curvas de pluma y anillos."
+        ),
+        firma_nombre="Dos hileras de crestas, como el borde de un grabado",
+        ambiente=_OCEANO_AMBIENTE,
+        firma=_OCEANO_FIRMA,
+        css=_OCEANO_CSS,
+        micro=".stat-card:hover{transform:translateY(-1px)}",
+        se_mueve=(
+            "la cresta de la ola se riza y rompe, y suben burbujas en tres tandas",
+            "las dos hileras de crestas se mecen a destiempo y suben burbujas",
+            "la tarjeta del tablero sube un punto al pasar el ratón",
+        ),
+    ),
+    "indigo": Animado(
+        brief=(
+            "Seda de luz polar: tres cortinas de aurora se ondulan y se estiran a destiempo; "
+            "rayos verticales colgados de curvas."
+        ),
+        firma_nombre="La aurora asomada en el borde de la barra",
+        ambiente=_INDIGO_AMBIENTE,
+        firma=_INDIGO_FIRMA,
+        css=_INDIGO_CSS,
+        micro=".sn-item:hover{transform:translateX(2px)}",
+        se_mueve=(
+            "tres cortinas de aurora se ondulan y se estiran, cada una a su ritmo",
+            "los rayos de la aurora del borde brillan y se apagan, en dos grupos",
+            "el renglón del menú se corre un punto al pasar el ratón",
+        ),
+    ),
+    "grafito": Animado(
+        brief=(
+            "Grafito sobre papel milimetrado: la rejilla se traza y la punta del lápiz la "
+            "recorre; rectas a escuadra."
+        ),
+        firma_nombre="Una regla de dibujo con su escuadra",
+        ambiente=_GRAFITO_AMBIENTE,
+        firma=_GRAFITO_FIRMA,
+        css=_GRAFITO_CSS,
+        micro=".v2-pestana:hover{transform:translateY(-1px)}",
+        se_mueve=(
+            "la rejilla se traza, primero las horizontales y luego las verticales, y la "
+            "punta del lápiz la recorre",
+            "la punta del lápiz corre por la regla",
+            "la pestaña sube un punto al pasar el ratón",
+        ),
+    ),
 }
 
-#: Los que faltan, en el orden del plan: F11 (los tres primeros), F12 y F13.
+#: Los que faltan, en el orden del plan: F12 y F13.
 POR_HACER = (
-    "oceano", "indigo", "grafito",
     "turquesa", "pino", "cielo", "cobalto", "lavanda", "uva",
     "orquidea", "rosa", "cafe", "arena", "pizarra", "acero",
 )  # fmt: skip
@@ -369,7 +577,7 @@ html{--ta-paso:1}
 html[data-movimiento=suave]{--ta-paso:2}
 html[data-movimiento=quieto] .ta-ambiente *,html[data-movimiento=quieto] .ta-firma *,html[data-movimiento=suave] .ta-firma *{animation:none!important}
 html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animation-play-state:paused!important}
-@media (prefers-reduced-motion:reduce){.ta-ambiente *,.ta-firma *{animation:none!important}html[data-tema] .btn-primary:active{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.ta-ambiente *,.ta-firma *{animation:none!important}}
 @media print{.ta-ambiente,.ta-firma{display:none!important}}
 .ta-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .ta-control b{font-size:.82rem}
@@ -395,6 +603,8 @@ html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animati
 #   Festivo: todo;
 # - con la pestaña escondida las animaciones quedan en pausa;
 # - con «menos movimiento» del sistema, nada se mueve; y al imprimir no sale ninguna capa.
+#   Las micros van al final, todas dentro de `@media (prefers-reduced-motion:
+#   no-preference)`: con «menos movimiento» ni siquiera existen.
 
 
 def _css_del_tema(tema_id: str, animado: Animado, t: dict) -> str:
@@ -412,6 +622,14 @@ def armar_css(temas: list[dict] | None = None) -> str:
     partes = [CABECERA_CSS]
     for tema_id, animado in ANIMADOS.items():
         partes.append(_css_del_tema(tema_id, animado, tonos(por_id[tema_id])))
+    partes.append(
+        "/* micro */\n@media (prefers-reduced-motion:no-preference){"
+        + "".join(
+            f'html[data-tema="{tema_id}"][data-movimiento=festivo] {animado.micro}'
+            for tema_id, animado in ANIMADOS.items()
+        )
+        + "}"
+    )
     return "\n".join(partes) + "\n"
 
 
@@ -512,10 +730,20 @@ AYUDA = (
 )
 
 
+def _sin_escapar(dibujo: str) -> str:
+    """El dibujo con comillas simples: dentro del JavaScript no hay que escaparlas."""
+    return dibujo.replace('"', "'")
+
+
 def armar_js() -> str:
-    temas = {tid: {"ambiente": a.ambiente, "firma": a.firma} for tid, a in ANIMADOS.items()}
+    temas = {
+        tid: {"ambiente": _sin_escapar(a.ambiente), "firma": _sin_escapar(a.firma)}
+        for tid, a in ANIMADOS.items()
+    }
+    # Sin las sangrías: el archivo tiene tope de peso, y el programa queda aquí, legible.
+    plantilla = "\n".join(renglon.strip() for renglon in PLANTILLA_JS.splitlines())
     return (
-        PLANTILLA_JS.replace("__CLAVE__", CLAVE)
+        plantilla.replace("__CLAVE__", CLAVE)
         .replace("__MODOS__", json.dumps(list(MODOS)))
         .replace("__ENTRADA__", MODO_DE_ENTRADA)
         .replace("__LIENZO_AMBIENTE__", LIENZO_AMBIENTE)

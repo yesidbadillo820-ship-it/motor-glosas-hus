@@ -41,6 +41,9 @@ FOTOGRAMAS = {
     m.group(1): m.group(2)
     for m in re.finditer(r"@keyframes ([\w-]+)\{((?:[^{}]*\{[^{}]*\})*)\}", CSS)
 }
+#: El bloque de las micros: solo existe si el sistema no pide menos movimiento.
+_MICROS = re.search(r"@media \(prefers-reduced-motion:no-preference\)\{(.*)\}\s*$", CSS, re.S)
+MICROS = _MICROS.group(1) if _MICROS else ""
 
 
 def _del_tema(tema_id: str) -> str:
@@ -112,8 +115,10 @@ def test_cada_tema_trae_su_brief_su_firma_y_sus_tres_piezas(tema_id):
     # Las dos capas son SVG escrito a mano: sin imágenes ni letras.
     for dibujo in (animado.ambiente, animado.firma):
         assert dibujo.startswith("<path") and "<image" not in dibujo and "<text" not in dibujo
-    # Y la micro va en la hoja, solo en «festivo».
-    assert "[data-movimiento=festivo]" in animado.css
+    # La micro: un movimiento de la página, solo con transform. El modo lo pone el
+    # programa, y en las animaciones no se cuela ninguna micro.
+    assert re.fullmatch(r"[.\w:()\-, ]+\{transform:[^;{}]+\}", animado.micro), animado.micro
+    assert "data-movimiento" not in animado.micro and "data-movimiento" not in animado.css
 
 
 def test_los_puntos_y_las_rayas_del_dibujo():
@@ -121,6 +126,12 @@ def test_los_puntos_y_las_rayas_del_dibujo():
     assert ta._puntos([(10, 20)]) == "M10 20h0"
     assert ta._puntos([(10, 20), (15, 12), (4, 30)]) == "M10 20h0m5-8h0m-11 18h0"
     assert ta._rayas([[(1, 2), (3, 4)], [(5, 6), (7, 8), (9, 1)]]) == "M1 2L3 4M5 6L7 8L9 1"
+    # Los anillos y los rayos: cada uno sale de donde terminó el anterior.
+    assert ta._anillos([(10, 20, 3)]) == "M7 20a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+    assert ta._anillos([(10, 20, 3), (30, 25, 2)]) == (
+        "M7 20a3 3 0 1 0 6 0a3 3 0 1 0-6 0m21 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+    )
+    assert ta._rayos([(10, 20, 5), (14, 22, 6), (12, 30, 2)]) == "M10 20v5m4-3v6m-2 2v2"
     # Y un punto con la punta redonda se dibuja como un círculo: lo dice la hoja común.
     assert (
         ".ta-ambiente path,.ta-firma path{fill:none;stroke:currentColor;stroke-linecap:round}"
@@ -150,6 +161,21 @@ def test_cada_pieza_es_de_un_solo_tema():
             assert vistas.setdefault("@" + nombre, tema_id) == tema_id, nombre
 
 
+def test_ningun_dibujo_usa_una_pieza_de_otro_tema():
+    """Las reglas no dicen de qué tema son: si un dibujo usara el nombre de una pieza de
+    otro tema, se le pegaría su grueso, su tono o su movimiento."""
+    de_quien = {
+        nombre: tema_id
+        for tema_id in HECHOS
+        for nombre in set(re.findall(r"\.(ta-[\w-]+)", ta.ANIMADOS[tema_id].css))
+    }
+    for tema_id in HECHOS:
+        animado = ta.ANIMADOS[tema_id]
+        clases = re.findall(r'class="([^"]+)"', animado.ambiente + animado.firma)
+        for nombre in {n for c in clases for n in c.split()}:
+            assert de_quien.get(nombre, tema_id) == tema_id, f"{tema_id} usa {nombre}"
+
+
 # ── c) El JavaScript: uno solo, y cero por cuadro ───────────────────────────
 
 
@@ -160,6 +186,15 @@ def test_el_javascript_compila():
     r = subprocess.run([node, "--check", str(RAIZ / "static" / "temas-animados.js")],
                        capture_output=True, text=True, timeout=60)  # fmt: skip
     assert r.returncode == 0, r.stderr
+
+
+def test_los_dibujos_van_sin_escapar_en_el_javascript():
+    """Con comillas simples dentro del JavaScript no hay que escaparlas: así caben los 16."""
+    assert '\\"' not in JS
+    for tema_id in HECHOS:
+        animado = ta.ANIMADOS[tema_id]
+        for dibujo in (animado.ambiente, animado.firma):
+            assert dibujo.replace('"', "'") in JS, tema_id
 
 
 def test_cero_javascript_por_cuadro():
@@ -199,8 +234,20 @@ def test_menos_movimiento_lo_apaga_todo():
     bloque = re.search(r"@media \(prefers-reduced-motion:reduce\)\{(.*?\})\}", CSS, re.S)
     assert bloque, "falta el bloque de prefers-reduced-motion"
     assert ".ta-ambiente *,.ta-firma *{animation:none!important}" in bloque.group(1)
-    # La micro también: nada se hunde.
-    assert "transform:none!important" in bloque.group(1)
+
+
+def test_las_micros_solo_existen_sin_menos_movimiento():
+    """Las micros van todas en un bloque que el sistema apaga con «menos movimiento»."""
+    assert (
+        CSS.rstrip().endswith("}")
+        and "/* micro */\n@media (prefers-reduced-motion:no-preference){" in CSS
+    )
+    for tema_id in HECHOS:
+        micro = f'html[data-tema="{tema_id}"][data-movimiento=festivo] {ta.ANIMADOS[tema_id].micro}'
+        assert micro in MICROS, tema_id
+    # Fuera de ese bloque no hay ninguna micro.
+    fuera = CSS[: CSS.index("/* micro */")]
+    assert "[data-movimiento=festivo]" not in fuera
 
 
 def test_con_la_pestana_escondida_se_para_y_al_volver_sigue():
@@ -294,11 +341,43 @@ def test_las_letras_medidas_son_las_del_tema(tema_id):
 
 @pytest.mark.parametrize("tema_id", HECHOS)
 def test_cada_capa_se_ve(tema_id):
-    """«Va fijo detrás del contenido, y se ve»: el tono se distingue de su fondo."""
+    """«Va fijo detrás del contenido, y se ve»: el tono se distingue de su fondo. Las que
+    no llegan por la regla del contraste están en `TENUES`, con su porqué, y la lista
+    dice exactamente cuáles son."""
     t = ta.tonos(DE_COLOR[tema_id])
     for modo in ("claro", "oscuro"):
-        assert ta.distancia(t[modo]["vivo"], t[modo]["fondo"]) >= ta.SE_VE, modo
-        assert ta.distancia(t[modo]["firma"], t[modo]["cabecera"]) >= ta.SE_VE, modo
+        for capa, tono, fondo in (("ambiente", "vivo", "fondo"), ("firma", "firma", "cabecera")):
+            se_distingue = ta.distancia(t[modo][tono], t[modo][fondo])
+            if (tema_id, modo, capa) in ta.TENUES:
+                assert se_distingue < ta.SE_VE, (
+                    f"{tema_id}, {modo}, {capa} ya se ve: sobra en TENUES"
+                )
+                assert se_distingue >= 5, "tenue, pero se distingue"
+            else:
+                assert se_distingue >= ta.SE_VE, (tema_id, modo, capa, se_distingue)
+
+
+def test_las_capas_tenues_dicen_por_que():
+    for (tema_id, modo, capa), porque in ta.TENUES.items():
+        assert tema_id in ta.ANIMADOS and modo in ("claro", "oscuro"), tema_id
+        assert capa in ("ambiente", "firma") and len(porque) > 30, porque
+
+
+def test_los_temas_grises_se_quedan_grises():
+    """El tono de las capas no se satura más que una vez y media el acento del tema."""
+    assert ta.saturacion_maxima(8) == 30 and ta.saturacion_maxima(60) == 95
+    assert ta.saturacion_maxima(45) == 72
+    import colorsys
+
+    for tema_id in HECHOS:
+        tope = ta.saturacion_maxima(next(f for f in tc.TEMAS if f[0] == tema_id)[3])
+        t = ta.tonos(DE_COLOR[tema_id])
+        for modo in ("claro", "oscuro"):
+            for capa in ("vivo", "firma"):
+                color = t[modo][capa].lstrip("#")
+                r, g, b = (int(color[i : i + 2], 16) / 255 for i in (0, 2, 4))
+                _h, _l, s = colorsys.rgb_to_hls(r, g, b)
+                assert s * 100 <= tope + 3, (tema_id, modo, capa, s)
 
 
 def test_la_cuenta_escoge_el_tono_que_mas_se_ve_sin_dejar_de_leerse():
@@ -379,7 +458,7 @@ def _capas_en_movimiento(modo: str, tema_id: str) -> list[str]:
             if m and m.group(1) == modo:
                 quietas.add(m.group(2))
     se_mueven = [c for c in ("ta-ambiente", "ta-firma") if c not in quietas]
-    if f"[data-movimiento={modo}] .btn-primary" in _del_tema(tema_id):
+    if f'html[data-tema="{tema_id}"][data-movimiento={modo}] ' in MICROS:
         se_mueven.append("micro")
     return se_mueven
 
@@ -439,7 +518,12 @@ def test_el_presupuesto_de_cada_tema(tema_id):
         float(s) for s in re.findall(r"animation:[\w-]+ (?:calc\()?(\d+(?:\.\d+)?)s", animado.css)
     ]
     assert vueltas and min(vueltas) >= 4, vueltas
-    animadas = set(re.findall(r"\.(ta-[\w-]+)\{[^}]*animation:", animado.css))
+    animadas = {
+        nombre
+        for selectores, cuerpo in re.findall(r"([^{}]+)\{([^{}]*)\}", animado.css)
+        if "animation:" in cuerpo
+        for nombre in re.findall(r"\.(ta-[\w-]+)(?=[,\s]*$|,)", selectores.strip())
+    }
     piezas = [
         clases
         for clases in re.findall(r'class="([^"]+)"', animado.ambiente + animado.firma)
