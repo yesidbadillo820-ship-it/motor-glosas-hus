@@ -219,9 +219,9 @@ def test_la_ema_sube_la_entrada_posible_en_vez_de_frenarla():
     )
     assert "nivelEnt = emaPide ? emaTendencia : nivelPlan" in texto
     # Los demás filtros se miran con un cierre un centavo más allá de esa entrada: la EMA ya no frena.
-    assert "frenos(ladoPlan, nivelEnt + ladoPlan * syminfo.mintick)" in texto
+    assert "frenos(ladoPlan, nivelEnt + ladoPlan * syminfo.mintick, corto)" in texto
     antes, mapa = texto.split("7 · EL MAPA", 1)
-    assert "frenos(ladoPlan, nivelPlan)" not in mapa and "frenos(ladoPlan, ent)" not in mapa
+    assert "frenos(ladoPlan, nivelPlan" not in mapa and "frenos(ladoPlan, ent" not in mapa
     # La entrada posible, la contraria y el tablero usan ese nivel, y dicen cuándo es la EMA.
     assert "float ent = nivelEnt" in mapa and "nuevaEtiqueta(xEtq, nivelEnt" in mapa
     assert "numero(nivelEnt, 2) + (emaPide ? " in mapa
@@ -248,10 +248,11 @@ def test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros():
     ]
     assert len(llamadas) >= 10
     assert all("nuevaEtiqueta(xEtq, " in r or "etiquetaRuptura(xEtq, " in r for r in llamadas)
-    # Los niveles del día: la etiqueta también va junto a la última vela.
-    renglon = next(r for r in mapa.splitlines() if "label.new(time + ETQ_VELAS * " in r)
-    assert "label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, y, t, " in renglon
-    assert "largoMapa" not in renglon
+    # Los niveles del día: la etiqueta también va junto a la última vela, en la misma columna (en velas, no en
+    # tiempo: contada en tiempo, en las últimas velas de la sesión caía después del cierre; banco, 04-12).
+    renglon = next(r for r in mapa.splitlines() if "enColumna(y, t, n, " in r)
+    assert "label.new(bar_index + ETQ_VELAS, y, t, " in renglon
+    assert "largoMapa" not in renglon and "xloc.bar_time" not in renglon
     # Las líneas siguen yendo hasta largoMapa velas a la derecha.
     assert "line.new(bar_index, y, bar_index + largoMapa, y" in mapa
 
@@ -337,14 +338,15 @@ def test_las_etiquetas_cercanas_no_se_montan():
     i = renglones.index("nuevaEtiqueta(int x, float y, string t, color fondo, string tip) =>")
     assert renglones[i + 1 : i + 2] == ["if not na(y)"]
     assert renglones[i + 2].startswith(
-        "enColumna(y, t, label.new(x, y, t, style = label.style_label_left,"
+        'enColumna(y, t, "", tip, label.new(x, y, t, style = label.style_label_left,'
     )
-    renglon = next(r for r in renglones if "label.new(time + ETQ_VELAS * " in r)
-    assert renglon.startswith("enColumna(y, t, label.new(time + ETQ_VELAS * ")
-    assert 'string t = nombre + " " + numero(y, 2)' in renglones
+    renglon = next(r for r in renglones if "label.new(bar_index + ETQ_VELAS, " in r)
+    assert renglon.startswith('enColumna(y, t, n, "", label.new(bar_index + ETQ_VELAS, y, t, ')
+    assert 'string t = n + " " + numero(y, 2)' in renglones
     assert "line.new(x1, y, time_close" in mapa  # la línea del nivel sigue en su precio
     # En cada vela se empieza de cero, y los niveles del día van después de la Ruptura.
     assert "array.clear(yEtiquetas)" in mapa and "array.clear(etiquetasColumna)" in mapa
+    assert "array.clear(tipsColumna)" in mapa
     assert mapa.index("// Ruptura: la orden pendiente") < mapa.index(
         'nivelDelDia(hoyInicio, ayerMax, "Máx. de ayer"'
     )
@@ -392,12 +394,15 @@ def test_la_etiqueta_que_no_cabe_a_un_renglon_se_junta_con_la_mas_cercana():
     renglones = [r.strip() for r in mapa.splitlines()]
     assert "for k = 0 to 4" in renglones and "for k = 0 to 60" not in renglones
     assert "float r = sepEtq > 0 ? na : y" in renglones  # sin separación, en su precio
-    i = renglones.index("enColumna(float y, string t, label nueva) =>")
-    funcion = renglones[i : i + 20]
-    # Si no cabe, se borra la nueva y su texto va al final del de la más cercana (en precio).
+    i = renglones.index("enColumna(float y, string t, string nombre, string tip, label nueva) =>")
+    funcion = renglones[i : i + 45]
+    # Si no cabe, se borra la nueva y su texto va al final del de la más cercana (en precio) donde quepa; con el
+    # tablero a la vista, ninguna pasa de LARGO_ETIQUETA (16:21 del 04-12; la prueba de mapa.py lo revisa en
+    # todos los minutos del banco).
     assert funcion[1:4] == ["float r = yLibre(y)", "if na(r)", "label.delete(nueva)"]
-    assert "if na(dMin) or math.abs(y0 - y) < dMin" in funcion
-    assert 'label.set_text(vecina, label.get_text(vecina) + " · " + t)' in funcion
+    assert "if na(dMin) or d < dMin" in funcion
+    assert "int largo = verAhora ? LARGO_ETIQUETA : 100000" in funcion
+    assert 'label.set_text(vecina, texto + " · " + t)' in funcion
     # Si cabe, se mueve a su lugar y queda anotada para las siguientes.
     assert "label.set_y(nueva, r)" in funcion and "array.push(etiquetasColumna, nueva)" in funcion
 
@@ -452,7 +457,7 @@ def _ruptura_al_cierre(hs: RUP.Horas) -> list[tuple]:
         if en_curso >= 0:
             en_curso += 1
             if viernes:
-                salida = (hs.o[k], "el viernes a las 16:00")
+                salida = (hs.o[k], "el viernes")
             elif en_curso >= p.velas_maximas:
                 salida = (hs.o[k], "a las 5 velas")
             else:
@@ -468,7 +473,7 @@ def _ruptura_al_cierre(hs: RUP.Horas) -> list[tuple]:
                 en_curso, entrada, nivel = 0, max(nivel, hs.o[k]), None
                 stop = entrada - p.atr_mult * atr_o
                 if hs.c[k] <= stop:
-                    salida = (stop, "en el stop, en la misma hora")
+                    salida = (stop, "en el stop")
             elif edad >= p.validez_velas:
                 nivel = None
         if salida is not None:
@@ -514,7 +519,7 @@ def _compra_en_la_hora(
     viernes = _viernes_tarde(hs.t[k])
     if viernes or en_curso + 1 >= p.velas_maximas or abre <= sube:
         motivo = (
-            "el viernes a las 16:00"
+            "el viernes"
             if viernes
             else "a las 5 velas"
             if en_curso + 1 >= p.velas_maximas
@@ -629,8 +634,10 @@ def test_la_ruptura_tocada_en_la_hora_que_corre_se_marca_al_momento():
     assert '" (tocó a las " + str.format_time(rupToque, "HH:mm", NY) + ")"' in mapa
     # El tablero dice lo mismo, y ya no en el azul de la orden pendiente.
     fila_rup = next(r for r in renglones if r.startswith("string rupTexto = "))
-    assert fila_rup.startswith('string rupTexto = rupTocada ? (rupFueraHora ? "tocó "')
-    assert '"comprada desde " + numero(rupEntHora, 2) + " a las " + rupHoraToque' in fila_rup
+    assert fila_rup.startswith(
+        'string rupTexto = rupTocada ? "compró " + numero(rupEntHora, 2) + " a las " + rupHoraToque + '
+        '(rupFueraHora ? " y salió en el stop" : " · stop " + numero(rupStopHora, 2))'
+    )
     assert (
         'fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)'
         in renglones
@@ -656,7 +663,7 @@ def test_la_ruptura_tocada_en_la_hora_que_corre_se_marca_al_momento():
         toques += 1
         a_mitad += toque > hs.desde[k]
         # Comprada (o fuera en el stop en esa misma hora, si cerró debajo), con la entrada que marcó el mapa.
-        assert al_cierre[k][1] == 0 or al_cierre[k][5][1] == "en el stop, en la misma hora", k
+        assert al_cierre[k][1] == 0 or al_cierre[k][5][1] == "en el stop", k
         assert al_cierre[k][2] == max(nivel, o[hs.desde[k]]), k
     assert toques > 5 and a_mitad > 0
 
@@ -689,15 +696,17 @@ def test_la_compra_de_la_ruptura_sube_el_stop_y_sale_en_la_hora_que_corre():
     assert renglones[i + 1 : i + 5] == [
         "sale := true",
         "precioSal := open",
-        'porQue := "el viernes a las 16:00"',
+        'porQue := "el viernes"',
         f"else if enCurso >= {p.velas_maximas}",
     ]
     assert "if high >= nivel and not viernes" in renglones
     # La hora que corre: el mismo stop que sube y las mismas salidas que la regla le da al cierre de la hora.
     for r in (
-        f"rupViernes = nyDia == dayofweek.friday and nyMinDia >= {p.hora_viernes} * 60",
+        # El viernes se mira en la vela de 1 hora, como en rupturaH1(), y no en el minuto (banco, 04-12).
+        f"rupViernes = dayofweek(horaRup, NY) == dayofweek.friday and hour(horaRup, NY) >= {p.hora_viernes}",
         "rupTocada = not na(rupNivel) and rupAtr > 0 and altoHoraRup >= rupNivel and not rupViernes",
-        "rupSigue = rupEnCurso >= 0 and not na(rupEntrada)",
+        "rupSigueRegla = rupEnCurso >= 0 and not na(rupEntrada)",
+        "rupSigue = rupSigueRegla and not rupYaSalio",
         f"rupStopSube = not rupSigue ? na : abreHoraRup > rupEntrada and abreHoraRup - {p.trailing_usd} > rupStop ? abreHoraRup - {p.trailing_usd} : rupStop",
         f"if rupViernes or rupEnCurso + 1 >= {p.velas_maximas} or abreHoraRup <= rupStopSube",
         "else if low <= rupStopSube",
@@ -715,12 +724,14 @@ def test_la_compra_de_la_ruptura_sube_el_stop_y_sale_en_la_hora_que_corre():
         in fila_rup
     )
     assert (
-        '"orden en " + numero(rupNivel, 2) + " · el viernes desde las 16:00 no compra"' in fila_rup
+        '"orden en " + numero(rupNivel, 2) + (rupViernes ? " · el viernes ya no compra" : " · vale "'
+        in fila_rup
     )
     salio = next(r for r in renglones if r.startswith("string rupSalioTexto = "))
     assert (
-        '(rupSalPor == "en el stop" ? " a las " + str.format_time(rupSalT, "HH:mm", NY) : "")'
-        in salio
+        '(rupSalPor == "en el stop" ? "salió en el stop " + numero(rupSalHora, 2) + " a las " + '
+        'str.format_time(rupSalT, "HH:mm", NY) : "salió " + rupSalPor + " a " + numero(rupSalHora, 2)) + '
+        "enR(rupRHora)" in salio
     )
 
     # En un camino al azar de 60 días: lo que el mapa dice en la hora que corre es lo que la regla da al
@@ -767,8 +778,8 @@ def test_la_compra_de_la_ruptura_sube_el_stop_y_sale_en_la_hora_que_corre():
                 continue
             en_la_hora = _compra_en_la_hora(hs, al_cierre, k, lo)
             if en_la_hora is not None:
-                assert en_la_hora[1] == (hs.desde[k], hs.o[k], "el viernes a las 16:00"), k
-                assert al_cierre[k][5] == (hs.o[k], "el viernes a las 16:00"), k
+                assert en_la_hora[1] == (hs.desde[k], hs.o[k], "el viernes"), k
+                assert al_cierre[k][5] == (hs.o[k], "el viernes"), k
                 viernes["sale"] += 1
             nivel = al_cierre[k - 1][0]
             if nivel is not None and hs.h[k] >= nivel:

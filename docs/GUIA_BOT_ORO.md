@@ -1413,10 +1413,10 @@ hora. El script, en cambio, sabía de la compra al cierre de la hora. Captura de
 
 Ahora el script mira el máximo de la hora que corre. Desde la vela que toca la
 orden, el mapa dice «Ruptura: comprada desde 3.777,98 (tocó a las 14:09)» con su
-SL, y el tablero, «comprada desde 3.777,98 a las 14:09 · stop 3.756,24». La
-entrada y el stop son los de la regla: la orden, o la apertura de la hora si
-abrió más arriba, y 1,1 ATR de 200 velas de 1 hora debajo. Si en esa misma hora
-toca el stop, el tablero dice «tocó … y salió en el stop …» y el mapa no la
+SL, y el tablero, «compró 3.777,98 a las 14:09 · stop 3.756,24». La entrada y el
+stop son los de la regla: la orden, o la apertura de la hora si abrió más
+arriba, y 1,1 ATR de 200 velas de 1 hora debajo. Si en esa misma hora toca el
+stop, el tablero dice «compró … a las … y salió en el stop» y el mapa no la
 dibuja. En 5 semanas de Dukascopy la orden se tocó a mitad de hora 8 veces: el
 mapa lo dijo entre 2 y 55 minutos tarde, y en ninguna se tocó el stop en esa
 misma hora.
@@ -1434,11 +1434,12 @@ script, en cambio, lo sabía al cierre. Captura del 04-12 a las 15:22:
   3.783,74, con +5,76 USD por onza (+0,26 R).
 
 Ahora el mapa dibuja el stop de la hora que corre. Si la compra sale, desde ese
-minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop a … a las
-…». En TradingView ese día dijo 3.784,96 a las 15:03 (+0,32 R), porque allí la
-hora empieza en el minuto 2: ver «Las horas de la Ruptura en TradingView no son
-las del robot», más abajo. Si sale en la apertura (a las 5 velas o el viernes),
-el tablero lo dice desde el primer minuto de la hora.
+minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop … a las …»
+con su resultado en R. En TradingView ese día dijo «salió en el stop 3.784,96 a
+las 15:03 (+0,32 R)», porque allí la hora empieza en el minuto 2: ver «Las horas
+de la Ruptura en TradingView no son las del robot», más abajo. Si sale en la
+apertura, el tablero lo dice desde el primer minuto de la hora: «salió a las 5
+velas a …» o «salió el viernes a …».
 
 En 5 semanas de Dukascopy (del 25-10 al 04-12), las 8 compras salieron en la
 hora siguiente a la de la entrada: con un stop tan pegado (0,8 USD), casi
@@ -1452,7 +1453,24 @@ compra que venía sale en su apertura, para no pasar el fin de semana abierta.
 El mapa no tenía esa regla: habría seguido mostrando la compra abierta durante
 el fin de semana. En esas 5 semanas no pasó ninguna vez, pero ahora el mapa la
 tiene. Ese rato, la orden pendiente dice «Ruptura: orden en … · el viernes
-desde las 16:00 no compra».
+desde las 16:00 no compra», y el tablero, «orden en … · el viernes ya no
+compra».
+
+En TradingView esa última vela es la de las 16:02 (ver «Las horas de la Ruptura
+en TradingView no son las del robot», más abajo). Hasta el 04-12, el mapa
+contaba el viernes desde el minuto de las 16:00, y la regla del script, desde
+esa vela: a las 16:00 y a las 16:01 el tablero decía que ya no compraba, y la
+regla todavía podía comprar. Lo encontró el banco de pruebas (más abajo) en
+semanas armadas. Ahora los dos cuentan desde la vela de 1 hora.
+
+**La compra que sale en el stop en la misma hora del toque.** La regla de 1 hora
+no ve los minutos. Si la hora del toque cierra arriba del stop, la sigue dando
+por comprada, aunque a mitad de hora el precio haya tocado el stop y el robot ya
+haya salido. Hasta el 04-12, desde la hora siguiente el tablero volvía a decir
+«comprada desde …». Ahora dice «salió en el stop 3.756,24 a las 14:15 (−1,00 R)»
+(ejemplo) mientras la regla la siga dando por comprada, y hasta 3 horas después
+de que la cierre. En las 5 semanas de Dukascopy no pasó; lo encontró el banco en
+semanas armadas con saltos de precio.
 
 **Las horas de la Ruptura en TradingView no son las del robot.** En Tickmill,
 TradingView arma las velas de 1 hora desde que abre la sesión, a las 18:02 de
@@ -1496,12 +1514,41 @@ Captura del 04-12 a las 16:21:
   leía hasta «frenad», y el resto quedaba detrás del tablero: entre la etiqueta y
   el tablero cabían unos 46 caracteres;
 - con el arreglo dice «Compra posible > 3.786,85 · frenada» (35), y el tablero
-  sigue diciendo «0,35 lote · stop a 2,18 USD» y «la frenan: fuera del
-  horario».
+  sigue diciendo «0,35 lote · stop a 2,18 USD» y, en «Filtros ahora», «no
+  pasan: horario».
 
 Con el tablero apagado, las etiquetas van completas. La de la Ruptura que va
 encima de su línea, a la izquierda de la última vela, también: ahí no hay
 tablero.
+
+Los niveles del día van con su nombre corto («Máx. ayer», «Cierre ayer»,
+«Apertura hoy», «Máx. noche»…): con los nombres completos, dos niveles juntos
+ya pasaban de los 46 caracteres. Si una etiqueta no cabe a un renglón de su
+línea, su texto va en la etiqueta más cercana donde quepa completo; si en
+ninguna cabe, en la más cercana va solo su nombre, y si tampoco, nada. Lo que no
+se lee sale al pasar el mouse: «Aquí también: …».
+
+**El tablero también va corto.** Cada renglón cabe en 48 caracteres, el más
+largo que se vio en la captura de las 16:21. Si un renglón se alarga, el
+tablero se ensancha y les quita a las etiquetas lo mismo que crece. Antes, con
+dos filtros, «la frenan: temporalidad mayor a la baja; fuera del horario»
+llegaba a 58. Ahora:
+
+| Renglón | Antes | Ahora |
+|---|---|---|
+| Próxima señal | «Venta si cierra abajo de 3.705,93 (la EMA; a 29,54 USD)» (55) | «Venta si cierra < 3.705,93 (la EMA; a 29,54)» (44) |
+| Filtros ahora | «la frenan: temporalidad mayor a la baja; fuera del horario» (58) | «no pasan: temporalidad mayor y horario» (38) |
+| Ruptura (1 h), tocada | «comprada desde 3.777,98 a las 14:09 · stop 3.756,24» (51) | «compró 3.777,98 a las 14:09 · stop 3.756,24» (43) |
+| Ruptura (1 h), el viernes | «orden en 3.777,98 · el viernes desde las 16:00 no compra» (56) | «orden en 3.777,98 · el viernes ya no compra» (43) |
+
+- El número del paréntesis de «Próxima señal» es cuántos USD le faltan al
+  precio para llegar a esa línea (lo dice al pasar el mouse).
+- En «Filtros ahora», con el mouse encima salen completos: «Ahora la frenaría:
+  temporalidad mayor a la baja; fuera del horario».
+- Lo más largo que puede decir «Filtros ahora» es «no pasan: temporalidad
+  mayor, RSI, ADX y horario»: justo 48. La EMA no entra en esa cuenta: si la EMA
+  pide más que el Supertrend, la entrada posible ya es la EMA, y si no, la EMA
+  queda detrás. Solo frenaría con un gráfico sin las 200 velas de la EMA.
 
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
@@ -1564,6 +1611,91 @@ en total):
 - Las cuentas están en `mercados/oro/tradingview/cono.py` y sus pruebas, en
   `tests/test_mercados/test_oro_mapa.py`.
 
+**El banco de pruebas: un solo script, probado antes de entregarlo
+(04-12-2026).** Yesid, 04-12: «si le subo mil fotos me va a abrir mil PR con
+mil SCRITP […] la idea es hacer algo que pase pruebas que con un solo scritp ya
+estemos seguros de que va a funcionar». Hasta ese día, cada captura traía un
+arreglo, y cada arreglo, un script nuevo. Ahora el script se prueba antes de
+entregarlo, y una foto se vuelve un caso del banco, no un script.
+
+| Qué revisa | Cómo |
+|---|---|
+| Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
+| Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
+| Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica y las mismas constantes del script |
+| Que nada se vea mal en ningún minuto | 5 semanas de velas reales de Dukascopy (37.971 minutos, del 25-10 al 04-12) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
+| Las fotos | Los números de las 5 capturas del 04-12 (10:58, 13:50, 14:30, 15:22 y 16:21) salen en el banco: el tablero, las etiquetas y su precio |
+
+Las semanas armadas están para lo que en 5 semanas reales no pasó: compras de la
+Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
+con una orden pendiente, y una compra que llega a las 5 velas (en las semanas
+reales todas salieron antes, en el stop).
+
+Las fotos no dan exacto: el banco usa velas de Dukascopy (el bid más 0,03) y
+TradingView, las de Tickmill. Los precios difieren unos centavos, y el ATR de
+200 velas de 1 hora y el cono, un poco más. Las tolerancias (0,40 USD en los
+precios, 0,15 en el stop, 0,025 en el lote, 0,02 R y el 6 % en el cono) salen de
+comparar las 5 fotos. Se probó que con lo que decía el script viejo a las 14:30
+y a las 15:22, con un precio corrido 1 USD o con un filtro de menos, el banco
+falla.
+
+Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
+
+1. Etiquetas que al juntarse pasaban de los 46 caracteres (los nombres cortos,
+   más arriba).
+2. Renglones del tablero de más de 48 («El tablero también va corto»).
+3. El viernes contado por minuto en el mapa y por vela de 1 hora en la regla
+   («La regla del viernes»).
+4. La compra que volvía a salir como «comprada» después de salir en el stop
+   («La compra que sale en el stop en la misma hora del toque»).
+5. Las etiquetas de los niveles del día se ponían contando tiempo. En las
+   últimas velas de la sesión caían después del cierre, donde TradingView las
+   habría corrido a la sesión siguiente, como pasaba con el cono. Ahora se
+   cuentan en velas, en la misma columna que las demás.
+6. Un aviso del compilador en `oro_ruptura_estrategia.pine`: la suma de la VWAP
+   se calculaba dentro de una condición, y TradingView pide calcularla en todas
+   las velas. El resultado es el mismo.
+
+Cómo se corre, en el contenedor o en el PC de cartera (sesión normal, sin
+permisos de administrador). El banco corre solo, en unos 30 segundos, y también
+dentro de la verificación completa (`tools\VERIFICAR.cmd`):
+
+```
+python -m pytest tests/test_mercados/test_oro_banco_script.py
+```
+
+Para compilar el script (necesita internet), y anotar su huella si sale limpio:
+
+```
+python -m mercados.oro.tradingview.compilar mercados/oro/tradingview/oro_pro_estrategia.pine --anotar
+```
+
+**Cuando llega una foto nueva.** No sale un script ni un PR por foto:
+
+1. Se leen de la foto la hora del título, el saldo del Probador, los renglones
+   del tablero «Ahora» y las etiquetas con su precio.
+2. Si es de un día que el banco no tiene, se bajan sus velas de Dukascopy (sin
+   fecha, hasta ese momento; con fecha, hasta el final de ese día en UTC):
+
+   ```
+   python -m mercados.oro.tradingview.bajar_velas
+   ```
+
+3. Se agrega como caso en `tests/golden/oro_capturas_tradingview.json`, con lo
+   que se leía mal en `se_leia`.
+4. Se corre el banco. Si no da lo mismo que la foto, se arreglan juntos
+   `mapa.py` y el script, hasta que todo pase y el script compile sin errores ni
+   avisos.
+5. Los arreglos van en el PR que esté abierto, y el script se entrega uno solo,
+   cuando todo pasa.
+
+El banco no ve píxeles. Que dos etiquetas no se monten depende del zoom: el
+banco usa la misma distancia mínima del script (el 3,5 % de la vista) y los 46
+caracteres medidos en la captura de las 16:21. Tampoco ve el Probador: el saldo
+de la estrategia sale de toda la historia del gráfico, y el banco usa el de la
+foto. Por eso las fotos siguen sirviendo, como casos.
+
 **Cómo se pone.** Igual que en la sección 14:
 
 1. Copie el `oro_pro_estrategia.pine` nuevo en el editor de Pine.
@@ -1573,9 +1705,9 @@ en total):
 
 **Límites:**
 
-- **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
-  Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
-  error, se copia el mensaje y se corrige.
+- **Se compila antes de entregarlo,** con el mismo compilador del editor de
+  TradingView (el banco de pruebas, más arriba). Si al guardarlo sale un error
+  de todos modos, se copia el mensaje y se corrige.
 - **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
   cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
   la distancia a la próxima señal se cuenta desde el cierre de la última vela,
