@@ -223,6 +223,50 @@ YA ESTÁ IGUAL».
 - **El orden se respetó.** El `--aplicar` del texto corrió antes que el de las 55, así que
   las 26 que estaban cortadas se analizaron con el texto nuevo.
 
+**La cuenta de las que siguen cortadas (PR #1411, fusionado el 04-12).**
+- **Qué cambió:** `recomponer_texto_de_conceptos.py` cuenta todas las glosas que siguen con
+  el texto cortado, también las que ya estaban iguales, y dice cuántas son de cada entidad.
+  Antes, después de un `--aplicar`, decía «Siguen cortadas después: 0» aunque quedaran
+  cortadas.
+- **Cómo se probó:** batería en VERDE, 37.016 pruebas sobre `f7c40184`. Las revisiones de
+  GitHub no arrancaron por la facturación de la cuenta, y así quedó dicho en el PR.
+
+**La lectura del PC para P-307 (04-12).** Yesid corrió `recomponer_texto_de_conceptos.py`
+sin opciones, ya con el #1411. Las últimas líneas:
+- «Se rehacen 0 de 362. Siguen cortadas después: 362.»
+- Por entidad: COOSALUD 277, FAMISANAR EPS 31, MUTUAL SER EPS 21,
+  «ADRES-ACCIDENTES DE TR» 9 y «ADRES ACCIDENTES DE TR» 7, DIRECCION DE SANIDAD 4,
+  POSITIVA 4, EPS FAMILIAR 2 y otras 7. Sin COOSALUD son 85.
+- **Lo que quiere decir:** en cada una de las 362 la IA no lee algunos conceptos: la marca
+  de corte solo sale cuando falta alguno. El registro decía, en P-307, que desde el 03-12
+  «ninguna causal queda por fuera». No era cierto, y se corrigió.
+- **Otras dos cosas, comprobadas en el código:**
+  - el escrito no le avisaba al auditor que faltaban conceptos;
+  - en el camino normal la IA lee el texto entero, y no hay otro corte después. El campo
+    que lo recibe admite hasta 50.000 letras.
+- **Se ve en la lista:** el ADRES sale con dos nombres en la base, con guion y sin él.
+
+**El reparto nuevo del texto (04-12, lo propuso Claude; se hizo por G-68).**
+- **Cada glosa distinta entra primero, con lo mínimo:** el código, cuántos renglones
+  trae, el total y 400 letras de la observación. Con lo que sobra, todas pasan a resumidas
+  (1.500 letras) y después a enteras (40 servicios), en su orden.
+  - Si ni con lo mínimo caben todas, entran primero las más cortas. Así la IA lee el mayor
+    número de glosas distintas, y no se saltan dos pequeñas por una grande.
+  - Antes, los primeros bloques entraban con sus 40 servicios y se gastaban el sitio, y
+    los de atrás se quedaban por fuera aunque cupieran resumidos.
+  - En un caso armado con 3.000 letras, el reparto de antes dejaba por fuera 3 de 6
+    causales, y el nuevo las mete todas.
+- **El aviso:** si aun así faltan conceptos, el análisis lo dice en «antes de radicar,
+  complete»: «Falta revisar N concepto(s) de la glosa que la IA no leyó…». Sale en la
+  pantalla y en el Excel de los robots, y el piloto no la radica solo. No toca el escrito
+  ni lo vuelve NO LISTO.
+- **La lectura en el PC:**
+  - `recomponer_texto_de_conceptos.py` dice cuántos conceptos le faltan a cada glosa
+    cortada y cuántos en total.
+  - Con `--tope 45000` muestra cómo quedarían con otro tope, sin guardar nada.
+  - Con `--aplicar` deja en Documentos la lista de las que cambiaron, sin las de COOSALUD,
+    y el comando del robot con `--archivo` y `--desde`.
+
 #### PENDIENTE
 
 - **El Excel del `--aplicar` de las 55**, del 03-12 hacia las 4:15 p. m. Está en Documentos
@@ -232,16 +276,21 @@ YA ESTÁ IGUAL».
 - **GL-1855, decide Yesid:** si se queda con el escrito nuevo, que cubre los 33 conceptos, o
   sigue por concepto contestando los 16 que faltan.
 - **P-307, decide Yesid:** si se sube el tope de 30.000 letras.
-  - El dato lo da `recomponer_texto_de_conceptos.py` sin opciones, que solo lee: dice
-    «Siguen cortadas después: N» y cuántas son de cada entidad.
-  - Arreglado el 03-12 por la tarde: antes contaba solo las que se rehacían, y después de un
-    `--aplicar` decía 0.
-  - Si se sube el tope, las que sigan cortadas habría que volver a analizarlas.
+  - El dato del 04-12: 362 siguen cortadas, 85 sin COOSALUD.
+  - Falta la lectura con el reparto nuevo, cuando el PC lo tenga: sin opciones y con
+    `--tope 45000`. Así se ve cuántas siguen cortadas y cuántas se arreglarían subiendo el
+    tope.
+  - Con más de 45.000 habría que subir también el límite de 50.000 del campo que lee la IA.
+- **El `--aplicar` del reparto nuevo y volver a analizar:** después de esa lectura.
+  - El `--aplicar` deja la lista sin COOSALUD y el comando del robot.
+  - Antes del robot, el piloto de 1 (G-31). Cada glosa es una llamada a la IA.
 - **Las de COOSALUD (500) no se vuelven a analizar:** se contestan en VCO (P-300).
 
 #### LO QUE SIGUE
 
 - Con el Excel de las 55, revisar las NO LISTO y decirle a Yesid qué falta en cada una.
+- Con la lectura del reparto nuevo (sin opciones y con `--tope 45000`), cerrar P-307 con
+  Yesid y pasar al `--aplicar` y al robot.
 
 #### CHANGELOG
 
@@ -285,3 +334,25 @@ YA ESTÁ IGUAL».
   cortadas, también las que ya estaban iguales, y dice cuántas de cada entidad
   (`por_entidad`). Dos pruebas nuevas en `tests/test_tools/test_recomponer_texto_de_conceptos.py`,
   que fallaban sin el arreglo.
+- 04-12-2026, el reparto nuevo (P-307):
+  - `app/services/recepcion_service.py`: `_con_el_tope` recibe `minimos` y reparte por
+    pasos: lo mínimo de cada bloque (las más cortas primero, si no caben todas), luego
+    resumidos y luego enteros, en su orden. Nuevos: `_LETRAS_DE_LA_OBSERVACION_LO_MINIMO`
+    (400), `conceptos_que_no_caben` y `motivo_conceptos_sin_leer`.
+  - `app/services/glosa_service.py`, en `analizar`: si el texto trae la marca de corte,
+    agrega el aviso a `faltan_datos`.
+  - `tools/recomponer_texto_de_conceptos.py`: «faltan N» en cada renglón cortado, el total
+    de conceptos sin leer, `--tope` (solo lee) y, con `--aplicar`, la lista sin COOSALUD y
+    el comando del robot (`es_de_coosalud`, `ruta_de_la_lista`, `hora_desde`).
+  - Pruebas:
+    - en `tests/test_services/test_los_conceptos_repetidos_van_juntos.py`, ocho nuevas.
+      Un caso de antes cambió de tope (de 800 a 600 letras), porque con 800 ya entra con
+      lo mínimo;
+    - nueva `tests/test_services/test_el_escrito_avisa_los_conceptos_sin_leer.py`, con dos;
+    - en `tests/test_tools/test_recomponer_texto_de_conceptos.py`, siete nuevas.
+    - Se corrieron con el código de antes y fallaron, salvo dos: la que comprueba que sin
+      marca no hay aviso y la que comprueba que el robot lee la lista.
+  - `docs/DECISIONES_DEL_AUDITOR.md`:
+    - MG-35, con lo propuesto el 04-12;
+    - P-307, con el dato y la corrección de «ninguna causal queda por fuera».
+  - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md`: la fila de novedades y el párrafo de la 3.10.

@@ -439,12 +439,28 @@ class TestLoQueMostroLaListaDelPC:
             assert "[... truncado]" in texto
 
     def test_si_ni_el_primer_bloque_cabe_va_cortado_y_no_vacio(self, db, monkeypatch):
+        # 04-12-2026: con 800 letras ya cabe con lo mínimo (la prueba de abajo); con 600,
+        # ni así, y va cortado.
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 600)
+        g = _glosa(db, [_concepto(observacion_eps="SE OBJETA " * 200)])
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 600
+        assert "CONCEPTO 1: CO0701" in texto and "Valor objetado: $10.000" in texto
+        assert texto.endswith("[... truncado] Faltan 1 concepto(s) que no caben en el texto.")
+
+    def test_el_bloque_solo_que_no_cabe_resumido_entra_con_lo_minimo(self, db, monkeypatch):
+        """04-12-2026 (P-307). Con 800 letras iba cortado y con la marca de que faltaba;
+        ahora entra con el comienzo de su observación, y no falta ningún concepto."""
         monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 800)
         g = _glosa(db, [_concepto(observacion_eps="SE OBJETA " * 200)])
         texto = componer_texto_desde_conceptos(db, g)
-        assert len(texto) <= 800
-        assert "CONCEPTO 1: CO0701" in texto and "Valor objetado: $10.000" in texto
-        assert texto.endswith("[... truncado] Faltan 1 concepto(s) que no caben en el texto.")
+        assert len(texto) <= 800 and "[... truncado]" not in texto
+        assert "Valor objetado: $10.000" in texto
+        assert texto.endswith(recepcion.OBSERVACION_RECORTADA)
+        obs = texto.split("Observación EPS: ")[1]
+        assert len(obs) - len(recepcion.OBSERVACION_RECORTADA) - 1 <= (
+            recepcion._LETRAS_DE_LA_OBSERVACION_LO_MINIMO
+        )
 
 
 # ─── 6. El bloque que no cabe ya no se lleva los demás (03-12-2026) ───────
@@ -499,6 +515,7 @@ class TestElBloqueQueNoCabe:
         assert recepcion.OBSERVACION_RECORTADA in texto.split("CONCEPTO 2:")[0]
 
     def test_el_que_ni_resumido_cabe_se_salta_y_la_marca_cuenta_solo_ese(self, db, monkeypatch):
+        # 04-12-2026: a 1.200 letras ni con lo mínimo cabe; a 1.500 sí (la prueba de abajo).
         monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 1_200)
         g = _glosa(db, _cinco_causales(2, "TA0601 SE OBJETA LA TARIFA " * 200))
         texto = componer_texto_desde_conceptos(db, g)
@@ -507,6 +524,26 @@ class TestElBloqueQueNoCabe:
         for n in (1, 3, 4, 5):
             assert f"CONCEPTO {n}:" in texto, n
         assert texto.endswith("[... truncado] Faltan 1 concepto(s) que no caben en el texto.")
+
+    def test_el_que_no_cabe_resumido_entra_con_lo_minimo(self, db, monkeypatch):
+        """04-12-2026 (P-307). Con 1.500 letras el bloque 2 se saltaba (su resumen lleva
+        1.500 letras de observación) y la IA no leía esa causal. Ahora entra con lo
+        mínimo y no falta ninguna."""
+        from app.services.multi_codigo import valores_por_codigo
+
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 1_500)
+        g = _glosa(db, _cinco_causales(2, "TA0601 SE OBJETA LA TARIFA " * 200))
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 1_500 and "[... truncado]" not in texto
+        for n in (1, 2, 3, 4, 5):
+            assert f"CONCEPTO {n}:" in texto, n
+        segundo = texto.split("CONCEPTO 2:")[1].split("\n\nCONCEPTO 3:")[0]
+        assert segundo.rstrip().endswith(recepcion.OBSERVACION_RECORTADA)
+        assert "Valor objetado: $20.000" in segundo
+        assert valores_por_codigo(texto.upper(), ["TA0601", "CO0701"]) == {
+            "TA0601": "$ 20.000",
+            "CO0701": "$ 50.000",
+        }
 
     def test_el_bloque_resumido_no_se_lee_renglon_por_renglon(self, db, monkeypatch):
         from app.services.factura_de_compra import renglones_del_lote
@@ -538,3 +575,106 @@ class TestElBloqueQueNoCabe:
             "SO3601": "$ 100.000",
             "CO0701": "$ 10.000",
         }
+
+
+# ─── 7. Cada glosa distinta entra primero (04-12-2026, P-307) ─────────────
+
+
+def _tres_grandes_y_tres_largas() -> list[dict]:
+    """Tres bloques de 40 renglones con la misma glosa y tres renglones solos con una
+    observación de unas 1.100 letras."""
+    conceptos = []
+    for b, codigo in enumerate(("SO3601", "CO0701", "CL0601"), start=1):
+        obs = f"{codigo} SE OBJETA EL SERVICIO DEL GRUPO {b} POR FALTA DE SOPORTE"
+        conceptos += [
+            _concepto(
+                codigo=codigo,
+                cups=f"{b}{i:05d}",
+                desc=f"SERVICIO {b}-{i}",
+                valor=1_000,
+                observacion_eps=obs,
+            )
+            for i in range(40)
+        ]
+    for b, codigo in enumerate(("FA0502", "CO0101", "AU0101"), start=4):
+        conceptos.append(
+            _concepto(
+                codigo=codigo,
+                cups=f"9{b}",
+                desc=f"OTRO {b}",
+                valor=10_000 * b,
+                observacion_eps=f"{codigo} SE OBJETA PORQUE " + "NO CUMPLE LO PACTADO " * 50,
+            )
+        )
+    return conceptos
+
+
+class TestCadaGlosaEntraPrimero:
+    """La lectura del PC del 04-12 (P-307): 362 glosas seguían cortadas, 85 sin contar
+    las de COOSALUD. Los primeros bloques entraban con sus 40 servicios y se gastaban el
+    sitio, y las causales de atrás se quedaban por fuera aunque cupieran resumidas: la IA
+    no las leía. Ahora entra primero cada glosa distinta con lo mínimo; con lo que sobra,
+    las observaciones, y por último los servicios."""
+
+    def test_las_de_atras_ya_no_se_quedan_por_fuera(self, db, monkeypatch):
+        from app.services.multi_codigo import valores_por_codigo
+
+        # Con el reparto de antes, a 3.000 letras entraban los tres bloques grandes y
+        # faltaban los otros tres conceptos (FA0502, CO0101 y AU0101).
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 3_000)
+        g = _glosa(db, _tres_grandes_y_tres_largas())
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 3_000 and "[... truncado]" not in texto
+        for n, codigo in enumerate(("SO3601", "CO0701", "CL0601", "FA0502", "CO0101", "AU0101"), 1):
+            assert f"CONCEPTO {n}: {codigo}" in texto, codigo
+        # Los tres largos van con el comienzo de su observación, y lo dicen.
+        assert texto.count(recepcion.OBSERVACION_RECORTADA) == 3
+        assert valores_por_codigo(texto.upper(), ["SO3601", "FA0502", "AU0101"]) == {
+            "SO3601": "$ 40.000",
+            "FA0502": "$ 40.000",
+            "AU0101": "$ 60.000",
+        }
+
+    def test_con_lo_que_sobra_van_primero_las_observaciones(self, db, monkeypatch):
+        # A 5.000 letras caben las tres observaciones enteras, pero no los 40 servicios de
+        # ningún bloque grande: cada uno lleva el primero y cuántos más hay.
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 5_000)
+        g = _glosa(db, _tres_grandes_y_tres_largas())
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 5_000 and "[... truncado]" not in texto
+        assert recepcion.OBSERVACION_RECORTADA not in texto
+        assert texto.count("Servicio/CUPS:") == 6
+        assert texto.count("… y 39 renglones más con esta misma glosa, por $39.000") == 3
+
+    def test_si_sobra_mas_los_primeros_van_enteros(self, db, monkeypatch):
+        # A 7.000 letras, además, el primer bloque grande lleva sus 40 servicios.
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 7_000)
+        g = _glosa(db, _tres_grandes_y_tres_largas())
+        texto = componer_texto_desde_conceptos(db, g)
+        assert len(texto) <= 7_000 and "[... truncado]" not in texto
+        assert recepcion.OBSERVACION_RECORTADA not in texto
+        primero = texto.split("CONCEPTO 1:")[1].split("\n\nCONCEPTO 2:")[0]
+        assert primero.count("Servicio/CUPS:") == 40 and "renglones más" not in primero
+        assert texto.count("Servicio/CUPS:") == 45
+
+    def test_el_texto_sale_en_su_orden(self, db, monkeypatch):
+        monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 3_000)
+        g = _glosa(db, _tres_grandes_y_tres_largas())
+        texto = componer_texto_desde_conceptos(db, g)
+        import re
+
+        assert [int(n) for n in re.findall(r"^CONCEPTO (\d+):", texto, re.M)] == [1, 2, 3, 4, 5, 6]
+
+
+class TestLaMarcaDeLoQueFalta:
+    def test_cuantos_conceptos_dejo_por_fuera(self):
+        marca = "[... truncado] Faltan 12 concepto(s) que no caben en el texto."
+        assert recepcion.conceptos_que_no_caben(f"CONCEPTO 1: CO0701\n\n{marca}") == 12
+        assert recepcion.conceptos_que_no_caben(marca.upper()) == 12  # así lo recibe el motor
+        assert recepcion.conceptos_que_no_caben("CONCEPTO 1: CO0701") == 0
+        assert recepcion.conceptos_que_no_caben(None) == 0
+
+    def test_lo_que_se_le_dice_al_auditor(self):
+        motivo = recepcion.motivo_conceptos_sin_leer(12)
+        assert motivo.startswith("Falta revisar 12 concepto(s) de la glosa que la IA no leyó")
+        assert "antes de radicar" in motivo

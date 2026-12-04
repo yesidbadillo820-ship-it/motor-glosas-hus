@@ -364,7 +364,6 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
         cabeza += f", en {len(grupos)} bloques: los renglones con la misma glosa van juntos"
     cabeza += ":"
     bloques = [_bloque_del_texto(i, g) for i, g in enumerate(grupos, start=1)]
-    resumidos = None
     if len(cabeza) + sum(2 + len(b) for b in bloques) > _MAX_TEXTO_CONCEPTOS:
         # 01-12-2026 (lista del PC: la HUS0000566818 de SALUD TOTAL, 1.328 conceptos con
         # la misma SO3601). Si no cabe entera, los bloques de muchos renglones llevan los
@@ -378,7 +377,13 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
             _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE)
             for i, g in enumerate(grupos, start=1)
         ]
-    return _con_el_tope(cabeza, bloques, grupos, resumidos)
+        # 04-12-2026 (P-307): y lo mínimo, que es lo primero que entra de cada una.
+        minimos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_LO_MINIMO)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        return _con_el_tope(cabeza, bloques, grupos, resumidos, minimos)
+    return _con_el_tope(cabeza, bloques, grupos)
 
 
 #: Si la glosa no cabe entera, cuántos servicios se escriben uno por uno en un bloque
@@ -390,12 +395,37 @@ _SERVICIOS_POR_BLOQUE_SI_NO_CABE = 40
 _LETRAS_DE_LA_OBSERVACION_SI_NO_CABE = 1_500
 OBSERVACION_RECORTADA = "… (la observación sigue: no cabe entera en el texto)"
 
+#: Lo mínimo de un bloque (04-12-2026, P-307): como el resumido, pero con menos de la
+#: observación. Es lo primero que entra de cada glosa distinta.
+_LETRAS_DE_LA_OBSERVACION_LO_MINIMO = 400
+
+_MARCA_DE_LO_QUE_FALTA = re.compile(
+    r"\[\.\.\. truncado\] Faltan (\d+) concepto\(s\) que no caben", re.IGNORECASE
+)
+
+
+def conceptos_que_no_caben(texto: Optional[str]) -> int:
+    """Cuántos conceptos dejó por fuera el texto de la importación: el número de la marca
+    de corte de `_con_el_tope`, o 0 si no la tiene. Lee el texto en MAYÚSCULAS también."""
+    m = _MARCA_DE_LO_QUE_FALTA.search(texto or "")
+    return int(m.group(1)) if m else 0
+
+
+def motivo_conceptos_sin_leer(cuantos: int) -> str:
+    """Lo que se le dice al auditor, antes de radicar, cuando la IA no leyó todos los
+    conceptos de la glosa (04-12-2026, P-307)."""
+    return (
+        f"Falta revisar {cuantos} concepto(s) de la glosa que la IA no leyó: no cupieron en "
+        "el texto de la glosa. Están en los conceptos de la glosa; revíselos antes de radicar."
+    )
+
 
 def _con_el_tope(
     cabeza: str,
     bloques: list[str],
     grupos: list[list],
     resumidos: Optional[list[str]] = None,
+    minimos: Optional[list[str]] = None,
 ) -> str:
     """El texto con los bloques que caben en `_MAX_TEXTO_CONCEPTOS`, marca incluida.
 
@@ -406,34 +436,63 @@ def _con_el_tope(
 
     03-12-2026 (la lista del `--aplicar` en el PC: 365 siguen cortadas). Antes, el
     primer bloque que no cabía se llevaba por delante todos los que venían después: la
-    GL-1734 del ADRES quedó con 4.133 letras de 30.000, y con un bloque gigante de
-    primero la IA no habría visto ninguna otra causal. Ahora el bloque que no cabe
-    entero va resumido (`resumidos`); el que ni así cabe se salta, y la marca cuenta
-    solo esos conceptos. Los demás siguen, en su orden. Si ninguno cabe, va el primero
-    cortado: la IA siempre lee algo."""
+    GL-1734 del ADRES quedó con 4.133 letras de 30.000. Desde ese día, el bloque que no
+    cabe entero va resumido (`resumidos`), y el que ni así cabe se salta.
+
+    04-12-2026 (P-307: la lectura del PC dio 362 todavía cortadas, 85 sin contar las de
+    COOSALUD). Los primeros bloques entraban enteros y se gastaban el sitio, y los de
+    atrás se quedaban por fuera aunque cupieran resumidos. Ahora entra primero cada glosa
+    distinta con lo mínimo (`minimos`: un servicio, cuántos renglones más hay y por
+    cuánto, el total y el comienzo de la observación). Si ni así caben todas, entran
+    las más cortas, y la que no cabe se salta: la marca cuenta solo esos conceptos. Con
+    lo que sobra, todas pasan a resumidas y después a enteras, en su orden. Si ninguna
+    cabe, va la primera cortada: la IA siempre lee algo."""
     if len(cabeza) + sum(2 + len(b) for b in bloques) <= _MAX_TEXTO_CONCEPTOS:
         return "\n\n".join([cabeza, *bloques])
     resumidos = resumidos or bloques
+    minimos = minimos or resumidos
+    # Las tres formas de cada bloque, de la que dice menos a la que dice más. Si una que
+    # dice más no es más larga (dos renglones cortos, por ejemplo), se usa esa.
+    formas = []
+    for entero, resumido, minimo in zip(bloques, resumidos, minimos):
+        resumido = resumido if len(resumido) < len(entero) else entero
+        minimo = minimo if len(minimo) < len(resumido) else resumido
+        formas.append((minimo, resumido, entero))
 
     def marca(faltan: int) -> str:
         return f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
 
     # El sitio de la marca se aparta desde el comienzo, con el número más largo posible.
     reserva = 2 + len(marca(sum(len(g) for g in grupos)))
+    sitio = _MAX_TEXTO_CONCEPTOS - len(cabeza) - reserva
+    escogida: list[Optional[int]] = [None] * len(formas)
+    usado = 0
+    # 1) Cada glosa distinta con lo mínimo. Si ni así caben todas, entran primero las más
+    #    cortas: así la IA lee el mayor número de glosas distintas, y no se salta dos
+    #    pequeñas por una grande. La que no cabe se salta. El texto sale en su orden.
+    for k in sorted(range(len(formas)), key=lambda k: (len(formas[k][0]), k)):
+        if usado + 2 + len(formas[k][0]) <= sitio:
+            escogida[k] = 0
+            usado += 2 + len(formas[k][0])
+    # 2) Con lo que sobra, todas pasan a resumidas, y después a enteras, en su orden.
+    for paso in (1, 2):
+        for k, forma in enumerate(formas):
+            if escogida[k] != paso - 1:
+                continue
+            de_mas = len(forma[paso]) - len(forma[paso - 1])
+            if usado + de_mas <= sitio:
+                escogida[k] = paso
+                usado += de_mas
     partes = [cabeza]
-    largo = len(cabeza)
     faltan = 0
-    for entero, corto, grupo in zip(bloques, resumidos, grupos):
-        for bloque in (entero, corto):
-            if largo + 2 + len(bloque) + reserva <= _MAX_TEXTO_CONCEPTOS:
-                partes.append(bloque)
-                largo += 2 + len(bloque)
-                break
-        else:
+    for forma, paso, grupo in zip(formas, escogida, grupos):
+        if paso is None:
             faltan += len(grupo)
+        else:
+            partes.append(forma[paso])
     if len(partes) == 1:
-        sitio = max(_MAX_TEXTO_CONCEPTOS - largo - 2 - reserva, 0)
-        partes.append(resumidos[0][:sitio].rstrip())
+        corte = max(_MAX_TEXTO_CONCEPTOS - len(cabeza) - 2 - reserva, 0)
+        partes.append(formas[0][0][:corte].rstrip())
     if faltan:
         partes.append(marca(faltan))
     return "\n\n".join(partes)

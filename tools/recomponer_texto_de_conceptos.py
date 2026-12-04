@@ -28,10 +28,17 @@ USO  (PowerShell, desde C:\\motor-glosas\\repo, sesión normal, sin administrado
 
     :: Unas en particular, cortadas o no:  --glosa 7063 --glosa 7071
     :: Todas las del texto de la importación que cambiarían, cortadas o no:  --todas
+    :: Cómo quedarían con otro tope de letras (solo lee; el motor usa 30.000):  --tope 45000
 
 La última línea dice cuántas se rehacen y cuántas siguen cortadas después, con las que ya
-estaban iguales, y cuántas de esas son de cada entidad (03-12-2026: es el dato para decidir
-si se sube el tope de 30.000 letras, P-307).
+estaban iguales, cuántas de esas son de cada entidad y cuántos conceptos no lee la IA en
+ellas (03-12 y 04-12-2026: es el dato para decidir si se sube el tope de 30.000 letras,
+P-307). Cada renglón cortado dice cuántos conceptos le faltan.
+
+Con --aplicar deja en Documentos la lista de las que cambiaron, sin las de COOSALUD (que se
+contestan en VCO), y dice el comando del robot que las vuelve a analizar
+(`reanalizar_glosas.py`, con --archivo y --desde): el escrito sigue siendo el de antes
+hasta que se vuelvan a analizar.
 """
 
 from __future__ import annotations
@@ -39,6 +46,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 _RAIZ = Path(__file__).resolve().parents[1]
@@ -78,6 +86,7 @@ def como_quedaria(db, glosa) -> dict:
     from app.services.recepcion_service import (
         MARCA_TEXTO_CONCEPTOS,
         componer_texto_desde_conceptos,
+        conceptos_que_no_caben,
     )
 
     actual = (glosa.texto_glosa_original or "").strip()
@@ -107,6 +116,7 @@ def como_quedaria(db, glosa) -> dict:
         bloques=len(_BLOQUE.findall(nuevo or actual)),
         despues=len(nuevo or actual),
         despues_cortado=_cortado(nuevo or actual),
+        faltan=conceptos_que_no_caben(nuevo or actual),
     )
     return fila
 
@@ -125,13 +135,33 @@ def por_entidad(filas: list[dict], cuantas: int = 8) -> str:
     return " · ".join(partes)
 
 
+def es_de_coosalud(fila: dict) -> bool:
+    """Las de COOSALUD se contestan en VCO con la planilla del paquete (P-300): no van a
+    la lista para volver a analizar."""
+    return "COOSALUD" in (fila.get("eps") or "").upper()
+
+
+def ruta_de_la_lista(momento: datetime) -> Path:
+    """En Documentos de quien lo corre (fuera del repositorio, que el autodespliegue
+    limpia), con la hora en el nombre."""
+    return Path.home() / "Documents" / f"RECOMPONER_TEXTO_{momento:%d%m%Y_%H%M}.txt"
+
+
+def hora_desde(momento: datetime) -> str:
+    """El --desde del robot: el minuto siguiente al --aplicar, en la hora del PC. Un
+    escrito de antes de esa hora se armó con el texto viejo y se vuelve a analizar."""
+    if momento.second or momento.microsecond:
+        momento = momento.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    return f"{momento:%d-%m-%Y %H:%M}"
+
+
 def _linea(f: dict) -> str:
     if "bloques" not in f:
         return f"  GL-{f['glosa_id']}  {f['factura']:<16} {f['que']}"
     cortes = (
         ("cortado" if f["antes_cortado"] else "entero")
         + " → "
-        + ("SIGUE CORTADO" if f["despues_cortado"] else "entero")
+        + (f"SIGUE CORTADO (faltan {f['faltan']})" if f["despues_cortado"] else "entero")
     )
     return (
         f"  GL-{f['glosa_id']}  {f['factura']:<16} {f['eps'][:22]:<22} "
@@ -147,7 +177,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--glosa", type=int, action="append", help="Una glosa (se puede repetir).")
     p.add_argument("--todas", action="store_true", help="Cortadas o no.")
     p.add_argument("--aplicar", action="store_true", help="Guarda el texto nuevo.")
+    p.add_argument(
+        "--tope",
+        type=int,
+        help="Cómo quedarían con otro tope de letras (solo lee; el motor usa 30.000).",
+    )
     args = p.parse_args(argv)
+    if args.tope is not None and args.aplicar:
+        print("  --tope solo lee: con otro tope no se guarda nada. Quite --aplicar.")
+        return 2
+    if args.tope is not None and not 1_000 <= args.tope <= 200_000:
+        print("  --tope va de 1.000 a 200.000 letras.")
+        return 2
 
     import logging
 
@@ -157,11 +198,25 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.database import SessionLocal
 
+    import app.services.recepcion_service as recepcion
+
+    tope_del_motor = recepcion._MAX_TEXTO_CONCEPTOS
     db = SessionLocal()
     try:
         print("=" * ANCHO)
         print("  El texto de las glosas importadas, con los conceptos repetidos juntos")
         print("=" * ANCHO, flush=True)
+        if args.tope is not None:
+            print(
+                f"  Con un tope de {args.tope:,} letras; el motor usa ".replace(",", ".")
+                + f"{tope_del_motor:,}. Solo se lee.".replace(",", ".")
+            )
+            if args.tope > 50_000:
+                print(
+                    "  Ojo: el campo que lee la IA admite hasta 50.000 letras. Con más, "
+                    "también habría que subir ese límite."
+                )
+            recepcion._MAX_TEXTO_CONCEPTOS = args.tope
         glosas = candidatas(db, ids=args.glosa, todas=args.todas)
         if not glosas:
             print("  No hay glosas con el texto cortado. No hay nada que hacer.")
@@ -179,11 +234,15 @@ def main(argv: list[str] | None = None) -> int:
         )
         if siguen:
             print(f"  Las que siguen cortadas, por entidad: {por_entidad(siguen)}.")
+            # 04-12-2026 (P-307): cuántos conceptos no le llegan a la IA en esas.
+            sin_leer = sum(f.get("faltan") or 0 for f in siguen)
+            print(f"  Conceptos que la IA no lee en ellas: {sin_leer:,}.".replace(",", "."))
         if not args.aplicar:
             print("  Solo se leyó; no se cambió nada. Para guardarlo: --aplicar.")
             return 0
         from app.models.db import GlosaRecord
 
+        momento = datetime.now()
         for f in cambian:
             g = db.get(GlosaRecord, f["glosa_id"])
             g.texto_glosa_original = f["nuevo"]
@@ -192,9 +251,42 @@ def main(argv: list[str] | None = None) -> int:
             f"  Listo: {len(cambian)} glosa(s) con el texto nuevo. El escrito no cambió: "
             "vuelva a analizarlas para que lo use."
         )
+        _dejar_la_lista(cambian, momento)
         return 0
     finally:
         db.close()
+        recepcion._MAX_TEXTO_CONCEPTOS = tope_del_motor  # --tope vale solo para esta lectura
+
+
+def _dejar_la_lista(cambian: list[dict], momento: datetime) -> None:
+    """La lista de las que cambiaron, sin las de COOSALUD, y el comando del robot."""
+    de_coosalud = [f for f in cambian if es_de_coosalud(f)]
+    para_el_robot = [f for f in cambian if not es_de_coosalud(f)]
+    if not para_el_robot:
+        if de_coosalud:
+            print(
+                f"  Las {len(de_coosalud)} que cambiaron son de COOSALUD: se contestan en "
+                "VCO y no se vuelven a analizar."
+            )
+        return
+    ruta = ruta_de_la_lista(momento)
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(
+            "\n".join(f"GL-{f['glosa_id']}" for f in para_el_robot) + "\n", encoding="utf-8"
+        )
+    except OSError as e:
+        print(f"  No se pudo dejar la lista en {ruta}: {e}")
+        return
+    print(
+        f"  La lista para volver a analizarlas ({len(para_el_robot)}, sin las "
+        f"{len(de_coosalud)} de COOSALUD, que se contestan en VCO): {ruta}"
+    )
+    print("  Para volver a analizarlas, primero mírelas (no cambia nada) y luego el piloto:")
+    print(
+        f'    venv\\Scripts\\python.exe tools\\reanalizar_glosas.py --archivo "{ruta}" '
+        f'--desde "{hora_desde(momento)}"'
+    )
 
 
 if __name__ == "__main__":
