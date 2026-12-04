@@ -506,6 +506,18 @@ def con_plazo_hasta(dias: int, hoy=None):
     return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
+def sin_plazo_que_contar():
+    """Condición de la consulta para la glosa a la que el motor no le puede contar el
+    plazo: no tiene fecha base ni número guardado. `con_plazo_hasta` no la trae nunca,
+    porque no hay con qué compararla. El informe de lo que está por vencer la deja entrar
+    con el VENCE del libro de Cartera, que es lo único que tiene (04-12-2026). Pasa solo
+    en glosas viejas, de antes de que el número se guardara siempre.
+
+    Va aquí, con la cuenta del plazo: fuera de estos archivos nadie nombra el número
+    guardado (el candado de `tests/test_api/test_el_plazo_vivo.py`)."""
+    return and_(_fecha_base().is_(None), GlosaRecord.dias_restantes.is_(None))
+
+
 def _vencidas():
     """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
     cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos

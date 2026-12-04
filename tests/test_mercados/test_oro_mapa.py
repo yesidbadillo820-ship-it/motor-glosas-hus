@@ -242,10 +242,12 @@ def test_las_etiquetas_del_mapa_no_quedan_debajo_de_los_tableros():
     antes, mapa = texto.split("7 · EL MAPA", 1)
     assert "int xEtq = bar_index + ETQ_VELAS" in mapa and "xFin" not in mapa
     llamadas = [
-        r for r in mapa.splitlines() if "nuevaEtiqueta(" in r and "=>" not in r and "//" not in r
+        r
+        for r in mapa.splitlines()
+        if ("nuevaEtiqueta(" in r or "etiquetaRuptura(" in r) and "=>" not in r and "//" not in r
     ]
     assert len(llamadas) >= 10
-    assert all("nuevaEtiqueta(xEtq, " in r for r in llamadas)
+    assert all("nuevaEtiqueta(xEtq, " in r or "etiquetaRuptura(xEtq, " in r for r in llamadas)
     # Los niveles del día: la etiqueta también va junto a la última vela.
     renglon = next(r for r in mapa.splitlines() if 'nombre + " " + numero(y, 2)' in r)
     assert "label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, " in renglon
@@ -285,3 +287,157 @@ def test_los_numeros_del_cono_no_quedan_debajo_del_tablero_ahora():
     # El ajuste del tablero lo dice, para que nadie busque las etiquetas en la punta.
     renglon = next(r for r in texto.splitlines() if r.startswith("verAhora = input.bool("))
     assert "Próxima hora" in renglon and "punta del cono" in renglon
+
+
+def _y_libre(puestas: list[float], y: float, sep: float) -> float:
+    """La cuenta de yLibre del script (el Pine no se puede correr aquí): la etiqueta se corre de a un
+    cuarto de la separación, mirando primero arriba y luego abajo, hasta quedar a esa distancia de todas
+    las que ya se pusieron."""
+    r = y
+    for k in range(61):
+        arriba, abajo = y + k * sep / 4, y - k * sep / 4
+        libre_arriba = all(abs(arriba - y0) >= sep for y0 in puestas)
+        libre_abajo = all(abs(abajo - y0) >= sep for y0 in puestas)
+        if libre_arriba or libre_abajo:
+            r = arriba if libre_arriba else abajo
+            break
+    puestas.append(r)
+    return r
+
+
+def test_las_etiquetas_cercanas_no_se_montan():
+    """10:58 del 04-12: «SL Ruptura 3.756,24» tapaba «Máx. de la noche 3.754,24», a 2 USD.
+
+    Las etiquetas de la columna junto a la última vela quedan al menos a sepEtq una de otra. Las de las
+    entradas se ponen primero y quedan en su precio; los niveles del día van al final y se corren lo justo.
+    La línea sigue en el precio y el número de la etiqueta no cambia.
+    """
+    texto = _pine()
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    # Las dos funciones que ponen etiquetas en esa columna pasan por yLibre; el texto lleva el precio real.
+    nueva = next(r for r in mapa.splitlines() if "array.push(etiquetasMapa, label.new(x, " in r)
+    assert "label.new(x, yLibre(y), t," in nueva
+    renglon = next(r for r in mapa.splitlines() if 'nombre + " " + numero(y, 2)' in r)
+    assert "* 1000, yLibre(y), nombre" in renglon
+    assert "line.new(x1, y, time_close" in mapa  # la línea del nivel sigue en su precio
+    # En cada vela se empieza de cero, y los niveles del día van después de la Ruptura.
+    assert "array.clear(yEtiquetas)" in mapa
+    assert mapa.index("// Ruptura: la orden pendiente") < mapa.index(
+        'nivelDelDia(hoyInicio, ayerMax, "Máx. de ayer"'
+    )
+    # La separación: el 3,5 % de lo que recorren las velas, la EMA y el Supertrend en 120 velas.
+    assert re.search(r"^VELAS_VISTA = 120$", mapa, re.M)
+    assert "sepEtq = 0.035 * (altoVista - bajoVista)" in mapa
+    assert "k * sepEtq / 4" in mapa
+
+    # Los precios de la captura, en el orden nuevo, con la separación que dio Dukascopy a las 10:57. La
+    # orden de la Ruptura (3.777,98) ya no va en esta columna: va encima de su línea, a la izquierda de la
+    # última vela, porque ninguna vela llegó ahí (la prueba siguiente).
+    sep = 2.82
+    puestas: list[float] = []
+    for nombre, y in {"Contraria": 3705.93, "SL Ruptura": 3756.24}.items():
+        assert _y_libre(puestas, y, sep) == y, nombre  # las de las entradas, en su precio exacto
+    dia = {
+        "Máx. de ayer": 3777.98,
+        "Mín. de ayer": 3637.81,
+        "Cierre de ayer": 3733.75,
+        "Apertura de hoy": 3730.13,
+        "Máx. de la noche": 3754.24,
+        "Mín. de la noche": 3630.92,
+    }
+    corrida = {nombre: _y_libre(puestas, y, sep) - y for nombre, y in dia.items()}
+    for i, a in enumerate(puestas):
+        assert all(abs(a - b) >= sep - 1e-9 for b in puestas[i + 1 :])
+    assert corrida["Máx. de la noche"] == pytest.approx(-1.41)  # baja lo justo
+    assert corrida["Máx. de ayer"] == 0  # el precio de la orden, pero ella ya no está en la columna
+    assert corrida["Cierre de ayer"] == corrida["Apertura de hoy"] == 0  # a 3,62 una de otra
+
+
+def _orden_que_ve_el_mapa(
+    t: list[int], o: list[float], h: list[float], lo: list[float], c: list[float]
+):
+    """La orden pendiente de la Ruptura que el mapa ve en cada minuto (None si no hay), como rupturaH1() del
+    script: el estado se arma al cierre de cada hora y el mapa lee el de la última hora cerrada. Sin los
+    stops de la compra: cambian cuándo sale, no dónde va la orden."""
+    hs = RUP.velas_de_una_hora(t, o, h, lo, c)
+    vw = RUP.vwap(hs, 11, False)
+    nivel, edad, en_curso, al_cierre = None, 0, -1, []
+    for k in range(len(hs.t)):
+        if en_curso >= 0:
+            en_curso = -1 if en_curso + 1 >= 5 else en_curso + 1
+        elif nivel is not None:
+            edad += 1
+            if hs.h[k] >= nivel:
+                en_curso, nivel = 0, None
+            elif edad >= 8:
+                nivel = None
+        if en_curso < 0 and RUP.vwap_cayendo(vw, k, 2):
+            nivel, edad = max(hs.h[max(0, k - 29) : k + 1]), 0
+        al_cierre.append(nivel)
+    hora = {th: k for k, th in enumerate(hs.t)}
+    return [al_cierre[hora[ti // 3600 * 3600] - 1] if hora[ti // 3600 * 3600] else None for ti in t]
+
+
+def test_la_etiqueta_de_la_ruptura_no_queda_debajo_del_tablero_ahora():
+    """13:50 del 04-12: de «Ruptura: compra si toca 3.777,98 · vale 4 velas de 1 h» solo se leía
+    «Ruptura: compra si»; lo demás quedaba detrás del tablero «Ahora».
+
+    La orden va en el máximo de las últimas 30 velas de 1 hora, arriba, que es donde está el tablero. Junto
+    a la última vela quedaban unos 84 píxeles antes del tablero, y la etiqueta medía unos 225. Mientras la
+    orden espera, ninguna vela pasó de ese precio (a las 13:49, la más alta de las últimas 120 fue 3.773,18,
+    a las 12:24), así que la etiqueta va encima de la línea y a la izquierda de la última vela. Si alguna
+    vela ya pasó, va en la columna, para no taparla. En 5 semanas de Dukascopy (26.779 minutos con la orden
+    en el mapa) eso solo pasó cuando la orden se tocó en la hora que corre: 8 horas, 228 minutos.
+    """
+    texto = _pine()
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    renglones = mapa.splitlines()
+    assert "altoVelas = ta.highest(high, VELAS_VISTA)" in mapa
+    assert "altoVista = math.max(altoVelas, " in mapa  # la misma cuenta, una sola vez
+    i = next(n for n, r in enumerate(renglones) if r.startswith("etiquetaRuptura("))
+    funcion = [r.strip() for r in renglones[i : i + 5]]
+    assert funcion[0] == "etiquetaRuptura(int xEtq, float y, string t, color fondo, string tip) =>"
+    # Si alguna vela pasó del precio, en la columna; si no, encima de la línea.
+    assert funcion[1:4] == ["if altoVelas > y", "nuevaEtiqueta(xEtq, y, t, fondo, tip)", "else"]
+    encima = funcion[4]
+    assert "label.new(bar_index, y, t, style = label.style_label_lower_right," in encima
+    assert "yLibre" not in encima  # no va en la columna: no corre a las demás
+    # Las dos etiquetas de la Ruptura que van arriba (la orden y la compra) pasan por ahí; los stops, no.
+    for rotulo, y in (
+        ('"Ruptura: compra si toca "', "rupNivel"),
+        ('"Ruptura: comprada desde "', "rupEntrada"),
+    ):
+        renglon = next(r for r in renglones if rotulo in r)
+        assert renglon.strip().startswith(f"etiquetaRuptura(xEtq, {y}, "), rotulo
+    for y in ("slR", "rupStop"):
+        assert any(
+            r.strip().startswith(f'nuevaEtiqueta(xEtq, {y}, "SL Ruptura "') for r in renglones
+        ), y
+
+    # La regla que lo permite, en un camino al azar de 20 días: mientras la orden espera, ninguna de las
+    # últimas 120 velas pasa de ella, salvo si la tocó en la hora que corre.
+    t, c = _camino(20, semilla=7)
+    o = [c[0]] + c[:-1]
+    h = [max(a, b) + 0.25 * abs(b - a) for a, b in zip(o, c)]
+    lo = [min(a, b) - 0.25 * abs(b - a) for a, b in zip(o, c)]
+    ordenes = _orden_que_ve_el_mapa(t, o, h, lo, c)
+    espera = encima_de_la_orden = 0
+    for i, nivel in enumerate(ordenes):
+        if nivel is None:
+            continue
+        espera += 1
+        if max(h[max(0, i - 119) : i + 1]) > nivel:
+            encima_de_la_orden += 1
+            inicio_hora = i - (t[i] % 3600) // 60
+            assert max(h[inicio_hora : i + 1]) >= nivel, i  # la tocó en esta hora
+    # Hubo órdenes (14.280 minutos), y alguna se tocó a mitad de hora (250 minutos).
+    assert espera > 5000 and encima_de_la_orden > 0
+
+
+def test_tres_etiquetas_en_el_mismo_precio_quedan_separadas_y_las_lejanas_no_se_mueven():
+    puestas: list[float] = []
+    ys = [_y_libre(puestas, 100.0, 2.0) for _ in range(3)]
+    assert ys[0] == 100.0
+    assert sorted(ys) == pytest.approx([98.0, 100.0, 102.0], abs=0.51)
+    assert min(abs(a - b) for i, a in enumerate(ys) for b in ys[i + 1 :]) >= 2.0 - 1e-9
+    assert _y_libre(puestas, 150.0, 2.0) == 150.0  # lejos de todas: en su precio

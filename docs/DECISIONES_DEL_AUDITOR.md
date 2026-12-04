@@ -10584,6 +10584,14 @@ aquí y pasa a su frente.
     O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
     INICIAL», con la subcarpeta SOPORTES.
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
+  - *Lo vio Claude en el PC el 26-11-2026:* escrita como
+    `\\Prime\servidor_cartera_glosas\…`, la ruta de un pantallazo dentro de
+    SOPORTES de un GI de octubre llega a 261 letras. Windows no pasa de 259, así
+    que el bot no lo ve ni lo puede copiar (`WinError 3`). La carpeta, de 240,
+    sí se ve, y por eso parece vacía. Con la letra Z: son 232.
+    *Lo propuso Claude:* un bot que escribe o mira archivos dentro de esas
+    carpetas entra por `Z:\…`, o por `\\?\UNC\Prime\…` si la letra no está.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
   - el 37915AV, que la base trae con un espacio especial pegado y que DGH no
@@ -13868,6 +13876,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        dice, de los análisis que estén en el registro, por qué se le pidió a la IA
        escribir otra vez (la regla del motor que no pasó el primer escrito) y qué pasó
        con el mapa de folios: quién lo hizo, si ya estaba guardado o por qué no salió.
+     - *04-12-2026, 10:44 a. m.:* Yesid corrió el comando con las grabaciones del 01-12.
+       Salieron 239 análisis. En el lote de POSITIVA, 85 análisis a 1 min 34 s cada uno:
+       19,3 s de escribir y 1 min 15 s de lo demás (el 80 %). La IA escribió dos veces
+       en el 85 % de los análisis del día, y no falló ninguna llamada. El 83 % eran
+       glosas de tarifas. Ese día el motor todavía leía enteros los soportes en cada
+       glosa, y el bloque C no separa ese 80 %.
+       - Para separarlo con lo ya grabado, el comando dice ahora por qué se pidió
+         escribir otra vez (el nombre de la regla, sacado del pedido de reintento que
+         quedó grabado), y cuánto de lo demás va con cada tipo de glosa y con el mapa de
+         folios. Falta volver a correrlo en el PC
+         (`bitacora/2026-12-04_1105_el-bloque-c-del-lote-de-positiva-y-por-que-la-ia-escribe-dos.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
       modelo siguiente de su lista, y con varios a la vez eso pasaría más;
@@ -13898,14 +13917,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - **cuáles salen:** las que siguen contra el reloj, con la regla de Vencimientos y de
       Inicio. La respondida que falta radicar sale; la vista «abiertas» de la Bandeja no
       la muestra;
-    - **los días:** los del motor y, cuando la glosa lo trae, el VENCE del libro de
-      Cartera. Manda el que venza primero, y el renglón trae las dos fechas;
+    - **los días:** manda la cuenta del motor, y el VENCE del libro de Cartera sale
+      como margen. No es una propuesta: es P-293 («Manda el DGH. El 9/12 queda como
+      margen»). La primera versión decía «manda el que venza primero», propuesto por
+      Claude sin mirar P-293, y el caso real lo destapó (ver abajo);
     - **«solo las mías»:** lo escrito en `--gestor` se busca en el GESTOR del libro, en
       el nombre del usuario del motor y en su correo, sin mayúsculas ni tildes. El dueño
       de cada factura es el de la regla del motor (PN-65): el correo asignado y, sin
       correo, el GESTOR. El informe dice a quiénes incluyó y avisa si coincide con dos;
-    - por defecto va a 10 días hábiles, y de lo ya vencido se listan las 15 que vencieron
-      hace menos.
+    - por defecto va a 10 días hábiles hacia adelante. De lo ya vencido salen en detalle
+      las de los últimos 10 días hábiles, y la entidad que tiene más de 6 va en un
+      renglón; todo lo vencido se cuenta, por entidad.
   - **La ventana de «Marcar radicada».** Yesid, con la captura de la HUS0000568991: «me
     salio asi pero no me sale para adjuntarle los archivos». Los campos estaban dentro
     del renglón «¿La radicó usted a mano en el portal?», que venía cerrado. Ahora se abre
@@ -13913,10 +13935,41 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     evidencia.
     - *Lo propuso Claude* (falta que lo confirme): el letrero «Si el portal no dio
       número, puede escribir el mismo GI».
-  - Sin comprobar: en el PC, con la base de verdad.
+  - **El primer caso real** (04-12-2026, 11:15 a. m., en el PC). Yesid corrió
+    `.\tools\POR_VENCER.cmd --gestor YESID`: «Entran las de: YESID PEREZ (4401)».
+    - Tiene 4.401 glosas contra el reloj a su nombre, casi todas de COOSALUD, que se
+      contesta en VCO y en el motor nunca se cierra (P-300). De las 388 vencidas que el
+      comando alcanzó a leer, 381 eran de COOSALUD y taparon a las demás.
+    - Sus 12 por vencer no están contestadas: 10 sin escrito y 2 con un escrito LISTO
+      y ningún renglón con respuesta.
+    - *Un error de Claude:* el comando llamó «ya vencida hace 2 días» a la FAMISANAR
+      HUS0000576726, a la que el motor le daba plazo hasta ese día, porque ordenaba por
+      la fecha de Cartera. Se corrigió con P-293.
+    - Se corrigió además: lo vencido se cuenta todo y sale por entidad; el aviso cuando
+      las dos fechas se llevan más de 3 días hábiles (MUTUAL SER HUS0000572027: 03/12 y
+      16/12); y el resumen, solo de lo que está por vencer.
+  - **Cómo está una factura (`--factura`).** El 04-12-2026 Yesid subió el plan de trabajo
+    que junta los informes de pendientes de los chats, y dijo: «quiero que sigas con todo
+    y de paso ejecuta todo lo del plan de trabajo». El plan nombra facturas «sin
+    constancia de radicación», y el informe solo trae las que siguen contra el reloj.
+    - *Lo propuso Claude* (falta que lo confirme): `.\tools\POR_VENCER.cmd --factura …`
+      dice de cada factura si sigue contra el reloj, si ya está radicada (la fecha, el
+      GI, por dónde salió y si el PDF del GI está en el disco, con la cuenta del control
+      de envíos), si quedó cerrada de otra manera o si no está en el motor. No filtra
+      por gestor. Si la factura tiene algo radicado y una glosa que sigue corriendo, lo
+      avisa con «OJO».
+    - De la parte 7 del plan, este chat tomó lo del motor y las guías que mandaban a
+      `C:\temp-notas` (G-09). Lo del ADRES no se tocó: ese día Yesid le dijo «no» al
+      chat del ADRES. Lo de COOSALUD y lo del bot de SIIFA quedó con sus chats, que
+      tienen los datos. El detalle está en la bitácora.
+  - Sin comprobar: la versión corregida y `--factura`, en el PC.
 
   *(04-12-2026 ·
   `bitacora/2026-12-04_1027_lo-que-esta-por-vencer-sacado-del-motor-y-el-informe-de-pend.md`
+  ·
+  `bitacora/2026-12-04_1151_por-vencer-con-el-caso-real-del-pc-lo-que-mostro-y-lo-que-se.md`
+  ·
+  `bitacora/2026-12-04_1223_plan-de-trabajo-del-04-12-lo-que-tomo-este-chat-y-la-consult.md`
   · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
   `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 

@@ -14,7 +14,7 @@ Dos motores, se elige solo:
 
 Por defecto (`--motor auto`) usa Excel si está disponible y si no LibreOffice.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     REM Todos los Excel de una carpeta → PDFs en otra carpeta:
     py tools\\excel_a_pdf.py ^

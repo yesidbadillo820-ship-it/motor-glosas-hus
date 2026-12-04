@@ -233,9 +233,16 @@ Lo de esta semana, con su fuente:
   escribir otra vez y qué pasó con el mapa de folios.
 - 04-12: la tarjeta «Dictamen ya generado» no ofrece «Marcar factura como RESPONDIDA» en
   una glosa ya radicada en la entidad. Falta verlo en el PC.
-- Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
-  bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
-  vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+- 04-12: Yesid corrió el comando en el PC con las grabaciones del 01-12. En el lote de
+  POSITIVA, cada análisis tardó 1 min 34 s: 19 s de escribir y 1 min 15 s de lo demás (el
+  80 %). La IA escribió dos veces en el 85 % de los análisis del día. La tabla está en
+  `docs/TIEMPOS_DE_ANALIZAR.md`.
+- 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
+  del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
+  (rama `opencode/por-que-se-escribe-dos-veces`).
+- Falta volver a correrlo en el PC con las mismas fechas, y medir un lote con la versión
+  de hoy. Con eso se escoge el arreglo: lo que se le pide a la IA, varios a la vez, el
+  mapa de folios por factura o las tarifas sin IA.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
@@ -245,7 +252,16 @@ Lo de esta semana, con su fuente:
 - La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
   (la captura de la HUS0000568991).
 - El mismo día se entregó el informe de pendientes, en Word con el membrete.
-- Falta correr el comando en el PC con la base de verdad.
+- 04-12, 11:15 a. m.: Yesid lo corrió en el PC. Tiene 4.401 glosas contra el reloj a su
+  nombre, casi todas de COOSALUD (P-300), y sus 12 por vencer están sin contestar.
+- 04-12: corregido con ese caso real (rama `opencode/plan-de-trabajo-04-12`): manda
+  la fecha del motor y la de Cartera sale como margen (P-293); lo vencido se cuenta todo y
+  sale por entidad; avisa cuando las dos fechas se llevan más de 3 días hábiles.
+- 04-12, en la misma rama: `--factura`, que dice cómo está en el motor cada
+  factura que se le escriba, aunque ya no corra. Sirve para las «sin constancia de
+  radicación» del plan de trabajo del 04-12. En la misma rama, 25 guías dejaron de mandar
+  a `C:\temp-notas`.
+- Falta correr la versión corregida y `--factura` en el PC.
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en

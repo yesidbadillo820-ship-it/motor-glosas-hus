@@ -121,7 +121,7 @@ carpeta correcta.
 
 ```bash
 # PRIMERO: pararse en la carpeta del repositorio (en el PC de cartera es esta)
-cd C:\temp-notas
+cd C:\motor-glosas\repo
 
 # Una sola vez: configurar
 python -m icfes iniciar --examen 2027-08-08 --meta 400 --horas 12

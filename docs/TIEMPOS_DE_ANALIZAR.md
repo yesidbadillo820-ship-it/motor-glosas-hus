@@ -80,8 +80,9 @@ dice con el error, y los bloques A y B salen igual.
 Desde el 28-09-2026 el motor guarda cada análisis que termina bien, para poder repetirlo
 sin pagar la IA (`app/services/grabadora_glosas.py`). Con cada uno guarda cuánto tardó
 escribir el escrito, y cada llamada a la IA con su papel, el modelo que contestó y lo que
-tardó. De cada grabación el comando lee solo esas cuentas: el texto de la glosa y lo que
-se le mandó a la IA no se imprimen. Del archivo se leen solo los días pedidos.
+tardó. De cada grabación el comando saca solo cuentas y nombres de reglas del motor: el
+texto de la glosa y lo que se le mandó a la IA no se imprimen. Del archivo se leen solo
+los días pedidos.
 
 Lo que dice:
 
@@ -91,6 +92,17 @@ Lo que dice:
   - el reintento por defectos: la IA escribe otra vez porque el primer escrito no pasó
     una regla del motor;
   - el refinamiento: una llamada más cuando el escrito sacó menos de 70 puntos.
+- **Por qué se le pidió a la IA escribir otra vez** (desde el 04-12-2026). El pedido de
+  reintento que quedó grabado trae la lista de lo que el motor mandó corregir. El comando
+  dice el nombre de la regla del motor de cada cosa, y en cuántos análisis salió; y aparte,
+  en cuántos el reintento se pidió por una sola regla. Si una regla sale en casi todos,
+  conviene arreglar lo que se le pide a la IA para que el primer escrito ya la cumpla: eso
+  ahorra una llamada por análisis.
+  - El mensaje del motor puede llevar datos de la glosa, y no se imprime. Se reconoce por
+    las palabras fijas con que empieza, que el comando saca del código del motor de esa
+    misma carpeta.
+  - «otro motivo» es una frase que el motor de hoy no escribe con esas palabras: una regla
+    que cambió de texto desde que se grabó.
 - **Las respuestas que el motor ya tenía guardadas.** El motor guarda la respuesta de la
   IA para una glosa idéntica, una hora en memoria y 30 días en la base. Esa llamada queda
   grabada igual, pero contesta al instante. El comando las reconoce porque tardaron menos
@@ -106,13 +118,54 @@ Lo que dice:
   analizado otra factura en medio. De cada lote, cuánto duró de reloj, cuánto fue
   escribir y cuánto fue lo demás: leer los soportes, el mapa de folios, guardar y la
   página.
+  - **Lo demás, por tipo de glosa y con el mapa de folios** (desde el 04-12-2026). De cada
+    análisis, lo que pasó desde que terminó el anterior hasta que este empezó a
+    escribirse. Las glosas de tarifas (TA) y de cobertura (CO) no llevan mapa de folios:
+    si las demás tardan mucho más en empezar, lo que pesa es el mapa; si todas tardan
+    parecido, pesan los soportes y guardar.
+- **Los tramos seguidos** (desde el 04-12-2026): diez o más análisis de varias facturas,
+  con menos de 3 minutos entre uno y el siguiente. Es el lote de una recepción, o un robot
+  que vuelve a analizar. Sirve para comparar: facturas pequeñas, una glosa cada una. Si
+  los analizó una persona de a uno, en «lo demás» va también lo que tardó en pasar al
+  siguiente.
 
 Lo que el bloque C no puede decir:
 
 - **Un análisis que falló no quedó grabado.** Si en un lote hubo glosas que no se
   pudieron escribir, aquí no salen.
-- **El mapa de folios no se ve por separado.** Es una llamada a la IA que se hace antes
-  de escribir: su tiempo queda dentro de «lo demás». Aparte solo sale en el bloque A.
+- **El mapa de folios no se ve con su reloj propio.** Es una llamada a la IA que se hace
+  antes de escribir, y su tiempo queda dentro de «lo demás». El bloque C dice cuánto
+  tardan en empezar a escribirse las que lo llevaron y las que no; el tiempo exacto del
+  mapa solo sale en el bloque A.
+- **Si el mapa se pidió y no salió,** el análisis cuenta como «sin el mapa», aunque sí
+  gastó ese tiempo. Por eso va también la cuenta por tipo de glosa.
+
+## La medida de partida: el 01-12-2026, en el PC
+
+Yesid corrió el comando el 04-12-2026 con las grabaciones del 01-12, el día del lote de
+POSITIVA. Ese día el motor todavía leía enteros todos los soportes en cada glosa.
+
+| Qué | Cuánto |
+|---|---|
+| Análisis grabados ese día | 239: 149 del Dispensario, 85 de POSITIVA y 5 de otras |
+| Escribir cada escrito | 18,1 s en promedio; el más largo, 1 min 50 s |
+| Llamadas a la IA | 2,1 por análisis: 499 en total |
+| La principal | 8,8 s cada una |
+| El reintento por defectos | En 203 de los 239 análisis (85 %); 246 llamadas de 7,3 s |
+| El refinamiento | En 17 análisis (7 %) |
+| Quién contestó | Groq, en las 499; 19 con el modelo de respaldo |
+| Glosas de tarifas (TA) | 199 de las 239 |
+| El lote de POSITIVA | 85 análisis en 2 h 12 min: 1 min 34 s cada uno |
+| De ese minuto y medio | Escribir, 19,3 s. Lo demás, 1 min 15 s: el 80 % |
+
+Lo que dice:
+
+- **El 80 % del lote no fue la IA escribiendo.** Fue lo de antes y lo de después: buscar
+  y leer los soportes, el mapa de folios y guardar. Ese día no se podía saber cuánto de
+  cada cosa.
+- **La IA casi siempre escribió dos veces.** De los 72 minutos de escritura del día, 30
+  fueron reintentos.
+- La IA no falló ni una vez, y contestó rápido.
 
 ## Lo que ya se arregló (03-12-2026)
 

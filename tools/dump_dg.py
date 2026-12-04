@@ -17,7 +17,7 @@ vuelca TODAS las ventanas top-level del proceso.
 
 USO
 ---
-    cd C:\\temp-notas
+    cd C:\\motor-glosas\\repo
 
     REM 1) Editor: abrí el Editor (AGREGAR), cargá una factura, y al frente esa pestaña.
     py tools\\dump_dg.py --espera 8 --salida dump_editor.txt
