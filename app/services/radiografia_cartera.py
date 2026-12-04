@@ -163,6 +163,9 @@ class Lectura:
     formular: Any  # mv.EstadoHito
     responder: Any
     decidir: Any
+    # Solo de los escritos por radicar: el plazo del HUS como lo dice la Bandeja.
+    vence_hus: Optional[date] = None
+    dias_hus: Optional[int] = None
 
     @property
     def ref(self) -> str:
@@ -207,6 +210,13 @@ def leer(glosa: Any, pagador: str, tiene_contrato: bool, hoy: date) -> Lectura:
         motivos = _lista_json(getattr(glosa, "veredicto_motivos", None))
         riesgo = elevar_por_bloqueo(riesgo, motivos or ["el veredicto guardado es NO LISTO"])
     veredicto = {"LISTO": "LISTO", "NO_LISTO": "NO LISTO"}.get(crudo, "Sin calificar")
+    vence_hus = dias_hus = None
+    if esta_por_radicar(glosa):
+        # La misma fecha y los mismos días de la Bandeja y de Vencimientos
+        # (`vencimiento_dinamico`): lo que se le dice a una persona sale de ahí.
+        from app.services.vencimiento_dinamico import dias_para_mostrar, fecha_limite_de
+
+        vence_hus, dias_hus = fecha_limite_de(glosa), dias_para_mostrar(glosa, hoy)
     linea = mv.linea_de_tiempo([glosa], factura=_texto(getattr(glosa, "factura", "")), hoy=hoy)
     _radicar, formular, responder, decidir, _pagar = linea.hitos
     return Lectura(
@@ -222,6 +232,8 @@ def leer(glosa: Any, pagador: str, tiene_contrato: bool, hoy: date) -> Lectura:
         formular=formular,
         responder=responder,
         decidir=decidir,
+        vence_hus=vence_hus,
+        dias_hus=dias_hus,
     )
 
 
@@ -334,7 +346,6 @@ def escritos_por_radicar(lecturas: Iterable[Lectura]) -> list[EscritoPorRadicar]
         if not esta_por_radicar(x.g):
             continue
         score = int(x.riesgo.get("score") or 0)
-        abierto = x.responder.estado in (mv.CORRIENDO, mv.VENCIDO)
         filas.append(
             EscritoPorRadicar(
                 glosa=x.ref,
@@ -348,8 +359,8 @@ def escritos_por_radicar(lecturas: Iterable[Lectura]) -> list[EscritoPorRadicar]
                 plata_en_riesgo=round(x.defendido * score / 100, 2),
                 por_donde=_por_donde(x.riesgo),
                 antes_de_radicar="; ".join(_lista_json(getattr(x.g, "veredicto_faltan", None))),
-                vence=x.responder.limite if abierto else None,
-                dias_que_quedan=x.responder.dias_restantes if abierto else None,
+                vence=x.vence_hus,
+                dias_que_quedan=x.dias_hus,
                 gestor=_gestor(x.g),
             )
         )

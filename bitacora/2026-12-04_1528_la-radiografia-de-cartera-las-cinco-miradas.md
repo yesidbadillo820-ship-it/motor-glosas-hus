@@ -92,6 +92,20 @@ Con `--desde 2026-01-01`, solo las glosas que llegaron desde esa fecha.
 
 Todavía no se ha corrido con la base de verdad del PC.
 
+**Lo que corrigió la batería.** La primera corrida salió en ROJO por dos guardias del
+repositorio, no por las reglas:
+
+- la hoja 1 tomaba los días del reloj de los plazos, y la guardia del «número congelado»
+  pide que lo que lee una persona salga de `vencimiento_dinamico`. Ahora la fecha y los
+  días que quedan son los mismos de la Bandeja y de Vencimientos;
+- el robot tenía un `except` sin su razón escrita. Ya la dice.
+
+Antes de eso, el ejemplo con datos inventados mostró dos cosas, y se arreglaron con su
+prueba:
+
+- una glosa aceptada en parte, con nota crédito, se contaba entera como aceptada;
+- las aseguradoras salían con «algo por resolver» en el contrato.
+
 #### PENDIENTE
 
 - Correr la Radiografía en el PC con la base de verdad y mirar el Resumen. Con eso se marca

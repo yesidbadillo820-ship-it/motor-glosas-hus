@@ -320,8 +320,8 @@ def carpeta_documentos() -> Path:
             # CSIDL_PERSONAL = 5: la carpeta «Documentos», con su redirección.
             if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buffer) == 0:
                 return Path(buffer.value)
-        except Exception:  # noqa: BLE001 — sin la API, la de siempre
-            pass
+        except Exception:  # noqa: BLE001
+            pass  # adorno: sin la API de Windows, queda Documentos en la carpeta del usuario
     return Path.home() / "Documents"
 
 
