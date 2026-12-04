@@ -91,7 +91,12 @@ _MODELO = re.compile(r"Análisis completado \| modelo=(.+?) \| ")
 _REGLAS = re.compile(r"Defectos detectados en primera respuesta: .*?'reglas': \[([^\]]*)\]")
 _UNA_REGLA = re.compile(r"'([^']+)'")
 # Lo que pasó con el mapa de folios (el «auditor forense»): quién lo hizo, si ya estaba
-# guardado, o por qué no salió. El motivo es el que el motor dice en pocas palabras.
+# guardado, o por qué no salió. El motivo solo se repite cuando es la lista de
+# proveedores que el motor arma con palabras fijas («Anthropic: sin conexión; Gemini: sin
+# saldo»): cualquier otro error podría traer texto de fuera, y queda en «otro motivo».
+_MOTIVO_CON_PALABRAS_FIJAS = re.compile(
+    r"^Anthropic: [a-záéíóúñ ,]+; Gemini: [a-záéíóúñ ,]+(?:; Groq: [a-záéíóúñ ,]+)?$"
+)
 _FOLIOS_OK = re.compile(r"Auditor forense pre-pass OK \(cache_hit=(\w+), \d+ chars, (.*)\)")
 _FOLIOS_SIN_MAPA = re.compile(r"Auditor forense pre-pass sin mapa: (.*?) \|")
 _FOLIOS_NO_HACIAN_FALTA = "Tarifa o cobertura: sin el mapa de folios del forense"
@@ -190,7 +195,10 @@ def leer_registro(
                 guardado = hecho.group(1) == "True"
                 a.folios = "ya estaba guardado" if guardado else f"lo hizo {hecho.group(2)}"
             elif sin_mapa:
-                a.folios = f"no salió ({sin_mapa.group(1).strip()})"
+                motivo = sin_mapa.group(1).strip()
+                if not _MOTIVO_CON_PALABRAS_FIJAS.match(motivo):
+                    motivo = "otro motivo"
+                a.folios = f"no salió ({motivo})"
             else:
                 a.folios = "no salió"
         elif _FOLIOS_NO_HACIAN_FALTA in mensaje:
@@ -388,8 +396,9 @@ def _fue_a_la_ia(llamada: LlamadaGrabada) -> bool:
 
 
 def _tipo_de_glosa(codigo: str) -> str:
-    """Las dos letras del código: «TA0801» es de tarifas (TA)."""
-    letras = re.match(r"[A-Z]{2}", codigo)
+    """Las dos letras del código: «TA0801» es de tarifas (TA). Lo que no tiene forma de
+    código («N/A», un texto suelto) no es un tipo."""
+    letras = re.match(r"[A-Z]{2}(?=\d)", codigo)
     return letras.group(0) if letras else "sin código"
 
 

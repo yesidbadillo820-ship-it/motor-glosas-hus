@@ -53,6 +53,10 @@ guardado, cuántas no salió y por qué, y cuántas no hacía falta (tarifas y c
 - Por lo que dice el código, sin comprobar en el PC: es lo que más puede pesar en un
   lote. El mapa se pide una vez por cada glosa distinta, y cada vez se le mandan a la IA
   los mismos PDF de la factura.
+- El motivo de un mapa que no salió solo se repite cuando es la lista de proveedores que
+  el motor arma con palabras fijas («Anthropic: sin conexión; Gemini: sin saldo»).
+  Cualquier otro error queda como «otro motivo», porque podría traer el nombre de un
+  archivo.
 
 **5. El comando ya no se cae si las grabaciones no se dejan leer.** Si el archivo está
 ocupado o dañado, el informe sale con lo del registro y dice el error. Y mientras lee
@@ -68,9 +72,9 @@ y pasa en los dos equipos. El programa del resumen no se tocó.
 
 **Cómo se probó:**
 
-- 53 pruebas nuevas: 15 del comando, 32 de la tarjeta y del expediente, 5 de
+- 65 pruebas nuevas: 27 del comando, 32 de la tarjeta y del expediente, 5 de
   «Re-analizar» y 1 del contrato del expediente.
-- Se deshizo cada arreglo, de diecisiete maneras, y las pruebas lo notaron las diecisiete
+- Se deshizo cada arreglo, de diecinueve maneras, y las pruebas lo notaron las diecinueve
   veces.
 - Dos pruebas vecinas se pusieron al día: la del contrato del expediente (ahora son 42
   campos) y la que abre la tarjeta en la página.

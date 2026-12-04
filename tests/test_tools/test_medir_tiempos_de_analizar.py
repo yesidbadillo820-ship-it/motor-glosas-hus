@@ -528,9 +528,11 @@ class TestElBloqueDeLasGrabaciones:
         assert so in texto and ta in texto
         assert texto.index(so) < texto.index(ta)  # primero, el que más tiempo se llevó
 
-    def test_sin_codigo_lo_dice(self, tmp_path):
+    @pytest.mark.parametrize("codigo", ["", "N/A", "MIXTO", "sin código", "0801"])
+    def test_sin_codigo_lo_dice(self, tmp_path, codigo):
+        """Lo que no tiene forma de código no se toma por un tipo de glosa («MI», «SI»)."""
         ruta = tmp_path / "g.db"
-        _grabar(ruta, T0, 3.0, [("principal", GROQ, 3.0, "")], codigo="")
+        _grabar(ruta, T0, 3.0, [("principal", GROQ, 3.0, "")], codigo=codigo)
         texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
         assert "sin código: 1 análisis" in texto
 
@@ -865,6 +867,17 @@ class TestElMapaDeFolios:
         aviso = _renglon(T0 + timedelta(hours=26, minutes=n, seconds=5), mensaje, f"ahora{n:03d}")
         return renglones[:1] + [aviso] + renglones[1:]
 
+    @staticmethod
+    def _motivo() -> str:
+        """El motivo como lo arma el motor de verdad (`auditor_forense.motivo_legible`)."""
+        from app.services.auditor_forense import motivo_legible
+
+        return motivo_legible(
+            "Todos los proveedores con vision/PDF fallaron. Anthropic: Error red Anthropic: "
+            "ConnectError: PACIENTE FICTICIO. Gemini-PDF: HTTP 402: prepayment credits. "
+            "Gemini-IMG: no intentado."
+        )
+
     def _texto(self) -> str:
         modelo = "anthropic/claude-sonnet-5/forense"
         renglones = (
@@ -877,9 +890,7 @@ class TestElMapaDeFolios:
             + self._analisis(
                 3, f"[r] Auditor forense pre-pass OK (cache_hit=True, 2100 chars, {modelo})"
             )
-            + self._analisis(
-                4, "[r] Auditor forense pre-pass sin mapa: sin conexión | ConnectError"
-            )
+            + self._analisis(4, f"[r] Auditor forense pre-pass sin mapa: {self._motivo()} | X")
             + self._analisis(5, "[r] Tarifa o cobertura: sin el mapa de folios del forense")
             + self._analisis(6, "[r] Auditor forense pre-pass falló: PACIENTE FICTICIO")
             + _de_ahora(7)
@@ -890,13 +901,44 @@ class TestElMapaDeFolios:
         texto = self._texto()
         assert (
             "El mapa de folios: lo hizo anthropic/claude-sonnet-5/forense: 2 · "
-            "ya estaba guardado: 1 · no salió (sin conexión): 1 · "
+            "ya estaba guardado: 1 · no salió (Anthropic: sin conexión; Gemini: sin saldo): 1 · "
             "no hacía falta (tarifa o cobertura): 1 · no salió: 1" in texto
         )
 
     def test_no_saca_el_texto_del_error(self):
         texto = self._texto()
         assert "FICTICIO" not in texto and "ConnectError" not in texto
+
+    @pytest.mark.parametrize(
+        "motivo",
+        [
+            "No such file: HUS0000990123_HC.pdf",
+            "Sin soportes disponibles para esta factura",
+            "Anthropic: sin conexión; Gemini: HUS0000990123",
+            "Anthropic: <b>x</b>; Gemini: sin saldo",
+        ],
+    )
+    def test_un_motivo_que_no_es_de_palabras_fijas_no_se_repite(self, motivo):
+        """Si el error no es la lista de proveedores, el motor lo escribe tal cual, y
+        podría traer el nombre de un archivo con el número de la factura."""
+        renglones = self._analisis(1, f"[r] Auditor forense pre-pass sin mapa: {motivo} | X")
+        texto = medir.informe(medir.leer_registro(renglones), "data\\servidor.log")
+        assert "El mapa de folios: no salió (otro motivo): 1" in texto
+        assert "990123" not in texto and "<b>" not in texto
+
+    @pytest.mark.parametrize(
+        "motivo",
+        [
+            "Anthropic: sin conexión; Gemini: sin saldo",
+            "Anthropic: sin clave; Gemini: no respondió",
+            "Anthropic: sin conexión, no se volvió a intentar; Gemini: límite de uso",
+            "Anthropic: clave rechazada; Gemini: sin saldo; Groq: sin texto extraído de los soportes",
+        ],
+    )
+    def test_los_motivos_que_arma_el_motor_si_se_repiten(self, motivo):
+        renglones = self._analisis(1, f"[r] Auditor forense pre-pass sin mapa: {motivo} | X")
+        texto = medir.informe(medir.leer_registro(renglones), "data\\servidor.log")
+        assert f"El mapa de folios: no salió ({motivo}): 1" in texto
 
     def test_sin_esos_renglones_no_dice_nada(self):
         texto = medir.informe(medir.leer_registro(_de_ahora(1)), "data\\servidor.log")

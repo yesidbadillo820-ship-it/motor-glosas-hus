@@ -63,6 +63,9 @@ en el PC solo quedaban 2 análisis. El informe dice de cuándo a cuándo va.
 En los bloques A y B el informe también dice:
 
 - **Cuántos son de «Re-analizar».**
+- **Qué pasó con el mapa de folios:** quién lo hizo, cuántas veces ya estaba guardado,
+  cuántas no salió y por qué, y cuántas no hacía falta (tarifas y cobertura). Leer los
+  folios es otra llamada a la IA, con los PDF de la factura, y tarda 1 o 2 minutos.
 - **Por qué se le pidió a la IA escribir otra vez.** El motor anota en el registro las
   reglas que el primer escrito no pasó. El informe cuenta en cuántos análisis salió cada
   una. Son nombres de reglas (`tarifa_sin_cifra`, por ejemplo), sin nada de la glosa. Si
