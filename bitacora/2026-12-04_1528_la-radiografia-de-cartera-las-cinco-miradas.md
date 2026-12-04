@@ -108,6 +108,11 @@ prueba:
 
 Con eso, la batería quedó en VERDE: 37.531 pruebas, en 12 minutos y 54 segundos.
 
+**Fusionado el 04-12 en el PR #1428.** Las revisiones de GitHub no arrancaron por el cobro
+de la cuenta; se dejó dicho en un solo comentario del PR. Para tenerla en el PC: 
+`tools\autodeploy_motor_local.cmd YA` (sesión normal, sin bots corriendo) y después 
+`.\tools\RADIOGRAFIA_DE_CARTERA.cmd`.
+
 #### PENDIENTE
 
 - Correr la Radiografía en el PC con la base de verdad y mirar el Resumen. Con eso se marca
