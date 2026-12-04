@@ -109,3 +109,27 @@ def test_si_ya_esta_igual_no_cambia(con_la_base, capsys):
     capsys.readouterr()
     assert comando.main(["--glosa", "1"]) == 0
     assert "YA ESTÁ IGUAL" in capsys.readouterr().out
+
+
+def test_las_que_siguen_cortadas_se_cuentan_aunque_ya_esten_iguales(
+    con_la_base, capsys, monkeypatch
+):
+    """03-12-2026 (P-307). Después del --aplicar en el PC, la lectura decía «Siguen
+    cortadas después: 0» con cientos todavía cortadas: solo contaba las que se rehacían."""
+    import app.services.recepcion_service as recepcion
+
+    monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 300)  # ni rehecha cabe
+    assert comando.main(["--aplicar"]) == 0
+    assert "[... truncado]" in _texto(con_la_base, 1)
+    capsys.readouterr()
+    assert comando.main([]) == 0
+    salida = capsys.readouterr().out
+    assert "YA ESTÁ IGUAL" in salida
+    assert "Se rehacen 0 de 1. Siguen cortadas después: 1." in salida
+    assert "Las que siguen cortadas, por entidad: MUNDIAL 1." in salida
+
+
+def test_cuantas_de_cada_entidad():
+    filas = [{"eps": "COOSALUD"}] * 3 + [{"eps": "FAMISANAR EPS"}] * 2 + [{"eps": None}]
+    assert comando.por_entidad(filas) == "COOSALUD 3 · FAMISANAR EPS 2 · SIN ENTIDAD 1"
+    assert comando.por_entidad(filas, cuantas=1) == "COOSALUD 3 · otras 3"
