@@ -13788,6 +13788,40 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-03_1556_cinco-pendientes-del-motor-que-no-esperaban-a-nadie.md` ·
   `tests/test_services/test_el_revisor_lee_del_y_los_plurales.py` ·
   `tests/test_api/test_mis_glosas_no_cuenta_las_radicadas.py`)*
+- **P-309 · La lentitud de «⚡ Analizar todos» (03-12-2026).** El 01-12 iba a 1,6 minutos
+  por análisis en la factura de POSITIVA (163 análisis) y no alcanzó a terminar antes de
+  las 5. Otro chat propuso dos arreglos —varios análisis a la vez, y escribir sin IA las
+  glosas de tarifa que traen sus cifras— y quedó esperando la respuesta de Yesid. Él
+  fusionó el #1408 y dijo «ya fusioné y desplegué, sigue con lo pendiente».
+
+  → *Resuelta en parte por Claude el 03-12-2026 (PU-35):* antes de escoger entre esos
+  dos arreglos se leyó el recorrido de un análisis, y salió una causa que no tiene que
+  ver con la IA.
+  1. **Los soportes se leían enteros en cada glosa.** De cada soporte del servidor (hasta
+     cinco por análisis) el motor sacaba el texto de todas las hojas para quedarse con
+     unas 7.000 letras, y lo repetía en cada glosa de la factura. Ahora lee solo las
+     hojas que usa y no vuelve a leer el mismo archivo. Con un PDF armado de 300 hojas:
+     de 24 segundos a 0,4, con el mismo texto letra por letra.
+  2. **El motor anota cuánto tarda cada parte de cada análisis**, y
+     `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee (`docs/TIEMPOS_DE_ANALIZAR.md`).
+  - **Siguen esperando, con los números del PC:**
+    - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
+      modelo siguiente de su lista, y con varios a la vez eso pasaría más;
+    - pedir el mapa de folios una sola vez por factura: cambia lo que recibe la IA;
+    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - lo leído se recuerda en la memoria del motor, hasta 256 archivos, y se borra al
+      reiniciarlo;
+    - el OCR que ya respondió no se vuelve a pedir para el mismo archivo hasta
+      reiniciar; el que no respondió sí;
+    - si el lector principal falla en una hoja que no se usa, ya no entra el lector de
+      respaldo, porque esa hoja no se lee.
+  - Sin comprobar: cuánto baja en el PC. Depende de los soportes de cada factura.
+
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1736_analizar-todos-mas-rapido-los-soportes-se-leen-una-sola-vez.md`
+  · `tests/test_services/test_los_soportes_se_leen_una_sola_vez.py` ·
+  `tests/test_tools/test_medir_tiempos_de_analizar.py`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

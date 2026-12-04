@@ -221,6 +221,14 @@ Lo de esta semana, con su fuente:
   - «Servicio objetado» no lleva el código que le cuelga la IA.
 - Probado con casos armados a propósito. Falta verlo en el PC con un caso real.
 
+**Hecho el 03-12, en la rama `opencode/analizar-todos-mas-rapido`** (P-309)
+- «⚡ Analizar todos»: los soportes de la factura se leen una sola vez, y solo las hojas
+  que se usan. Con un PDF armado de 300 hojas, de 24 segundos a 0,4, con el mismo texto.
+- Cada análisis deja en el registro cuánto tardó cada parte, y
+  `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee. Guía: `docs/TIEMPOS_DE_ANALIZAR.md`.
+- Falta correr ese comando en el PC: con sus números se escoge el siguiente arreglo de
+  velocidad (varios a la vez, el mapa de folios por factura o las tarifas sin IA).
+
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
   Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
