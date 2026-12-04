@@ -6,11 +6,21 @@ nube no se ve el motor del PC: `tools\\POR_VENCER.cmd` saca la lista allá.
 
 Lo que se cuida:
   · con --gestor salen solo las suyas, y el informe dice a quiénes incluyó;
-  · lo que vence hoy va primero y lo ya vencido al final, con tope y diciendo cuántas más hay;
-  · cada renglón dice los días que mandan y la fecha de cada cuenta (el motor y Cartera);
+  · manda la fecha del motor (P-293) y el VENCE de Cartera sale como margen. La factura
+    que vence hoy con el margen ya pasado sale en «vencen hoy», no en «ya vencidas»;
+  · si las dos fechas se llevan más de 3 días hábiles, lo avisa;
+  · lo que vence hoy va primero y lo ya vencido al final;
+  · lo vencido se cuenta todo, por entidad. En detalle salen las de los últimos días, y
+    la entidad que tiene muchas va en un renglón, para que no tape a las demás;
   · la base queda igual, y no sale el nombre del paciente ni su documento;
   · sin base, con otro tipo de base o con un gestor que no existe, lo dice en claro;
   · el lanzador es de doble clic, en ASCII y con CRLF, y dice con qué permisos se corre.
+
+EL CASO REAL (04-12-2026, 11:15 a. m., en el PC). La primera versión dijo «Entran las de:
+YESID PEREZ (4401)», leyó 400 y dejó 4.001 «vencidas hace más tiempo» sin leer. De las 388
+vencidas que leyó, 381 eran de COOSALUD, que se contesta en VCO: taparon a las demás. Y
+llamó «ya vencida hace 2 días» a una factura lista a la que el motor le daba plazo hasta
+ese día, porque ordenaba por la fecha de Cartera. De ahí salen estas pruebas.
 
 Los nombres, las facturas y los valores son de juguete. «Hoy» es el viernes 04-12-2026.
 """
@@ -19,7 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,8 +47,21 @@ from app.models.db import ConceptoGlosaRecord, GlosaRecord  # noqa: E402
 from app.services import veredicto_guardado  # noqa: E402
 
 HOY = "2026-12-04"
+EL_DIA = date(2026, 12, 4)
 PERSONALES = ("PACIENTE DE PRUEBA", "1098765432")
 ESCRITO = "<p>ESE HUS NO ACEPTA LA GLOSA: el servicio se prestó y está soportado.</p>"
+
+
+def _recibida_con(dias: int) -> date:
+    """Un día de recepción al que el 04-12 el motor le cuenta esos días."""
+    from app.services.vencimiento_dinamico import dias_restantes_hoy
+
+    d = EL_DIA
+    for _ in range(400):
+        if d.weekday() < 5 and dias_restantes_hoy(d, EL_DIA) == dias:
+            return d
+        d -= timedelta(days=1)
+    raise AssertionError(f"no hay recepción con {dias} días")
 
 
 def _glosa(factura: str, eps: str, recibida: date, gestor: str = "ANA PRUEBA", **campos):
@@ -60,6 +83,8 @@ def _glosa(factura: str, eps: str, recibida: date, gestor: str = "ANA PRUEBA", *
 
 @pytest.fixture
 def base(tmp_path) -> Path:
+    """La base de un gestor parecida a la del PC: una que vence hoy con el margen pasado,
+    unas por vencer, unas vencidas hace poco (ocho de una sola entidad) y unas viejas."""
     ruta = tmp_path / "motor_de_prueba.db"
     motor = create_engine(f"sqlite:///{ruta.as_posix()}")
     Base.metadata.create_all(motor)
@@ -67,7 +92,8 @@ def base(tmp_path) -> Path:
         lista = _glosa(
             "HUS0000990001",
             "FAMISANAR",
-            date(2026, 11, 12),  # vence hoy
+            date(2026, 11, 12),  # el motor: vence hoy
+            fecha_vencimiento=datetime(2026, 12, 2),  # el margen de Cartera pasó
             estado="RESPONDIDA",
             workflow_state="RESPONDIDA",
             valor_objetado=1_500_000.0,
@@ -79,7 +105,7 @@ def base(tmp_path) -> Path:
             [
                 lista,
                 _glosa("HUS0000990002", "FOMAG", date(2026, 11, 11)),  # venció ayer
-                _glosa(  # 4 días por el motor, 2 por Cartera
+                _glosa(  # 4 días por el motor; el margen de Cartera, en 2
                     "HUS0000990003",
                     "DISPENSARIO MEDICO BUCARAMANGA",
                     date(2026, 11, 19),
@@ -96,13 +122,36 @@ def base(tmp_path) -> Path:
                     date(2026, 11, 12),
                     workflow_state="RADICADA_EN_EPS",
                 ),
-                _glosa("HUS0000990010", "FAMISANAR", date(2026, 3, 2)),  # vencidas hace meses
-                _glosa("HUS0000990011", "FAMISANAR", date(2026, 3, 3)),
-                _glosa("HUS0000990012", "FAMISANAR", date(2026, 3, 4)),
+                _glosa(  # el motor: 16/12; Cartera: 03/12. Ocho días hábiles entre las dos
+                    "HUS0000990008",
+                    "MUTUAL SER EPS",
+                    date(2026, 11, 24),
+                    fecha_vencimiento=datetime(2026, 12, 3),
+                ),
             ]
         )
-        db.flush()
+        # Ocho de una entidad, vencidas hace 3 días hábiles; y tres vencidas hace meses.
+        for n in range(8):
+            db.add(
+                _glosa(
+                    f"HUS00009801{n:02d}",
+                    "COOSALUD EPS",
+                    _recibida_con(-3),
+                    valor_objetado=1000.0,
+                    dictamen=ESCRITO,
+                )
+            )
         for n in range(3):
+            db.add(
+                _glosa(
+                    f"HUS00009701{n:02d}",
+                    "COOSALUD EPS",
+                    date(2026, 3, 2 + n),
+                    valor_objetado=500.0,
+                )
+            )
+        db.flush()
+        for _ in range(3):
             db.add(
                 ConceptoGlosaRecord(
                     glosa_id=lista.id,
@@ -134,14 +183,13 @@ def test_con_el_gestor_salen_solo_las_suyas_y_dice_a_quien_incluyo(base, capsys)
     codigo, texto, _ = _correr(base, capsys, "--gestor", "ana")
     assert codigo == pvt.SALE_BIEN
     assert "LO QUE ESTÁ POR VENCER · gestor «ana» · hoy 04/12/2026" in texto
-    assert "Entran las de: ANA PRUEBA (8)." in texto
-    assert "Contra el reloj (sin radicar ni resolver): 8." in texto
-    assert "Vencidas o a 10 días hábiles o menos: 7 · $ 2.100.000." in texto
-    for suya in ("990001", "990002", "990003", "990004", "990010", "990011", "990012"):
+    assert "Entran las de: ANA PRUEBA (17)." in texto
+    assert "Contra el reloj (sin radicar ni resolver): 17." in texto
+    for suya in ("990001", "990002", "990003", "990004", "990008"):
         assert f"HUS0000{suya}" in texto
     for ajena in ("990005", "990006", "990007"):
         assert f"HUS0000{ajena}" not in texto
-    assert "OTRO GESTOR" not in texto and "OJO" not in texto
+    assert "OTRO GESTOR" not in texto and "OJO: «" not in texto
 
 
 def test_sin_gestor_salen_las_de_todos_con_el_nombre_en_cada_renglon(base, capsys):
@@ -149,113 +197,276 @@ def test_sin_gestor_salen_las_de_todos_con_el_nombre_en_cada_renglon(base, capsy
     assert codigo == pvt.SALE_BIEN
     assert "· todos los gestores ·" in texto and "Entran las de" not in texto
     assert "HUS0000990005 · FAMISANAR · $ 100.000 · OTRO GESTOR DE PRUEBA\n" in texto
-    assert "HUS0000990002 · FOMAG · $ 100.000 · ANA PRUEBA" in texto
+    assert "HUS0000990002 · FOMAG · $ 100.000 · ANA PRUEBA\n" in texto
 
 
 def test_un_gestor_que_no_esta_no_lista_nada_y_dice_quienes_hay(base, capsys):
     codigo, texto, _ = _correr(base, capsys, "--gestor", "NADIE")
     assert codigo == pvt.SALE_SIN_ESE_GESTOR
     assert "No hay facturas contra el reloj de un gestor que contenga «NADIE»" in texto
-    assert "   ANA PRUEBA: 8\n   OTRO GESTOR DE PRUEBA: 1" in texto
-    assert "HUS0000" not in texto and "RESUMEN" not in texto
+    assert "   ANA PRUEBA: 17\n   OTRO GESTOR DE PRUEBA: 1" in texto
+    assert "HUS0000" not in texto and "RESUMEN" not in texto and "Ya vencidas" not in texto
 
 
 def test_un_pedazo_de_nombre_que_coincide_con_dos_lo_avisa(base, capsys):
     codigo, texto, _ = _correr(base, capsys, "--gestor", "prueba")
     assert codigo == pvt.SALE_BIEN
-    assert "Entran las de: ANA PRUEBA (8) · OTRO GESTOR DE PRUEBA (1)." in texto
+    assert "Entran las de: ANA PRUEBA (17) · OTRO GESTOR DE PRUEBA (1)." in texto
     assert "OJO: «prueba» coincide con 2 gestores." in texto
     assert "HUS0000990005" in texto and "HUS0000990001" in texto
     # Con el nombre completo queda una sola.
     _, una, _ = _correr(base, capsys, "--gestor", "ana prueba")
-    assert "Entran las de: ANA PRUEBA (8)." in una and "OJO" not in una
+    assert "Entran las de: ANA PRUEBA (17)." in una and "OJO: «" not in una
+
+
+# ── Las cuentas de arriba ────────────────────────────────────────────────
+
+
+def test_arriba_van_las_cuentas_de_lo_que_vence_y_de_todo_lo_vencido(base, capsys):
+    _, texto, _ = _correr(base, capsys, "--gestor", "ana")
+    cabecera = texto[: texto.index("\nVENCEN HOY")]
+    assert "   Por vencer, a 10 días hábiles o menos: 4 · $ 1.800.000\n" in cabecera
+    assert (
+        "      Vencen hoy: 1 · $ 1.500.000\n"
+        "      En 1 a 3 días hábiles: 0\n"
+        "      En 4 días hábiles o más: 3 · $ 300.000\n"
+        "      Con el margen de Cartera ya pasado: 2 · $ 1.600.000\n"
+    ) in cabecera
+    # Todo lo vencido: la de FOMAG, las ocho de hace poco y las tres de hace meses.
+    assert "   Ya vencidas: 12 · $ 109.500\n" in cabecera
+    assert (
+        "      En los últimos 10 días hábiles: 9 · $ 108.000 (van abajo). "
+        "Hace más tiempo: 3 (solo se cuentan).\n"
+    ) in cabecera
+    assert "      Por entidad: COOSALUD EPS: 11 ($ 9.500) · FOMAG: 1 ($ 100.000)\n" in cabecera
+    assert "Manda la cuenta del motor: 15 desde la recepción del DGH." in cabecera
+    assert "El VENCE del libro de Cartera sale como margen" in cabecera
+
+
+def test_sin_nada_con_el_margen_pasado_no_lo_nombra(base, capsys):
+    _, texto, _ = _correr(base, capsys, "--gestor", "OTRO")
+    assert "Con el margen de Cartera ya pasado" not in texto
+    assert "   Ya vencidas: 0\n" in texto and "Por entidad" not in texto
+
+
+def test_las_entidades_que_no_caben_en_la_cuenta_se_suman():
+    info = {
+        "hoy": EL_DIA,
+        "dias": 10,
+        "atras": 10,
+        "gestor": "",
+        "entidad": "",
+        "entran": [],
+        "gestores": [],
+        "en_juego": 1234,
+        "sin_mirar": 0,
+        "filas": [],
+        "vencidas": {
+            "cuantas": 1234,
+            "valor": 9_999_000.0,
+            "por_entidad": [(f"ENTIDAD {n}", 200 - n, 1000.0) for n in range(10)],
+        },
+    }
+    texto = pvt.en_pantalla(info)
+    assert "Contra el reloj (sin radicar ni resolver): 1.234." in texto
+    assert "   Ya vencidas: 1.234 · $ 9.999.000" in texto
+    assert "ENTIDAD 7: 193 ($ 1.000)" in texto and "ENTIDAD 8" not in texto
+    assert "      Y 2 entidades más, con 383 facturas." in texto
+    assert "No hay nada por vencer ni vencido hace poco en ese plazo." in texto
 
 
 # ── Qué dice de cada una ─────────────────────────────────────────────────
 
 
-def test_cada_renglon_dice_los_dias_la_fecha_el_escrito_y_el_canal(base, capsys):
+def test_la_que_vence_hoy_con_el_margen_pasado_no_sale_como_vencida(base, capsys):
+    """El caso real: la primera versión la llamó «vencida hace 2 d»."""
     _, texto, _ = _correr(base, capsys, "--gestor", "ana")
     assert (
-        "  hoy · vence 04/12 · HUS0000990001 · FAMISANAR · $ 1.500.000\n"
-        "      escrito: LISTO · marcada respondida · 3 de 3 renglones contestados\n"
+        "\nVENCEN HOY: 1 · $ 1.500.000\n"
+        "  hoy · vence 04/12 · margen de Cartera 02/12, ya pasó · HUS0000990001 · FAMISANAR"
+        " · $ 1.500.000\n"
+        "      escrito: LISTO · marcada respondida · renglones con respuesta: 3 de 3\n"
         "      sale por: correo desde el motor"
     ) in texto
+    vencidas = texto[texto.index("\nYA VENCIDAS") :]
+    assert "HUS0000990001" not in vencidas
+
+
+def test_cada_renglon_dice_los_dias_la_fecha_el_margen_el_escrito_y_el_canal(base, capsys):
+    _, texto, _ = _correr(base, capsys, "--gestor", "ana")
+    # El motor: 11/12. El margen de Cartera: 09/12.
+    assert (
+        "  4 d · vence 11/12 · margen de Cartera 09/12 · HUS0000990003 · "
+        "DISPENSARIO MEDICO BUCARAMANGA · $ 100.000\n"
+        "      escrito: sin escrito · sin renglones del DGH\n"
+        "      sale por: robot de SIMED (Dispensario), desde «Marcar radicada»"
+    ) in texto
+    assert "  4 d · vence 11/12 · HUS0000990004 · NUEVA EPS · $ 100.000\n" in texto
+    assert "      sale por: a mano en NUEVA EPS: pide captcha o token" in texto
     assert (
         "  vencida hace 1 d · venció 03/12 · HUS0000990002 · FOMAG · $ 100.000\n"
         "      escrito: sin escrito · sin renglones del DGH\n"
         "      sale por: robot de Horus (FOMAG), desde «Marcar radicada»"
     ) in texto
-    # Cartera vence antes que el motor: manda Cartera, y salen las dos fechas.
-    assert "  2 d · vence 09/12 por Cartera, 11/12 por el motor · HUS0000990003" in texto
-    assert "  4 d · vence 11/12 · HUS0000990004 · NUEVA EPS" in texto
-    assert "      sale por: a mano en NUEVA EPS: pide captcha o token" in texto
-    # Lo vencido este mismo año va sin el año.
-    assert "venció 26/03 · HUS0000990012" in texto
+
+
+def test_dos_fechas_que_se_llevan_mucho_llevan_su_aviso(base, capsys):
+    """El caso real: Cartera decía 03/12 y el motor 16/12."""
+    _, texto, _ = _correr(base, capsys, "--gestor", "ana")
+    assert (
+        "  7 d · vence 16/12 · margen de Cartera 03/12, ya pasó · OJO: las dos fechas se llevan "
+        "8 días hábiles · HUS0000990008 · MUTUAL SER EPS · $ 100.000"
+    ) in texto
+    assert texto.count("OJO: las dos fechas") == 1
 
 
 def test_lo_que_vence_hoy_va_primero_y_lo_ya_vencido_al_final(base, capsys):
     _, texto, _ = _correr(base, capsys, "--gestor", "ana")
     orden = [
         texto.index("\nVENCEN HOY: 1 · $ 1.500.000"),
-        texto.index("\nEN 1 A 3 DÍAS HÁBILES: 1 · $ 100.000"),
-        texto.index("\nEN 4 DÍAS HÁBILES O MÁS: 1 · $ 100.000"),
-        texto.index("\nYA VENCIDAS: 4 · $ 400.000"),
-        texto.index("\nRESUMEN"),
+        texto.index("\nEN 4 DÍAS HÁBILES O MÁS: 3 · $ 300.000"),
+        texto.index("\nYA VENCIDAS, EN LOS ÚLTIMOS 10 DÍAS HÁBILES: 9 · $ 108.000"),
+        texto.index("\nRESUMEN DE LO QUE ESTÁ POR VENCER (4)"),
     ]
     assert orden == sorted(orden)
-    # Arriba, la cuenta de cada tramo, con lo vencido primero.
-    cabecera = texto[: texto.index("\nVENCEN HOY")]
-    assert "   Ya vencidas: 4 · $ 400.000\n   Vencen hoy: 1 · $ 1.500.000" in cabecera
+    assert "\nEN 1 A 3 DÍAS HÁBILES:" not in texto
+    # Con el mismo plazo, primero la que tiene el margen de Cartera más cerca.
+    assert texto.index("HUS0000990003") < texto.index("HUS0000990004")
 
 
-def test_de_lo_vencido_salen_primero_las_que_vencieron_hace_menos_y_con_tope(base, capsys):
-    _, texto, _ = _correr(base, capsys, "--gestor", "ana", "--vencidas", "2")
-    vencidas = texto[texto.index("\nYA VENCIDAS") : texto.index("\nRESUMEN")]
-    assert vencidas.index("HUS0000990002") < vencidas.index("HUS0000990012")
-    assert "HUS0000990011" not in vencidas and "HUS0000990010" not in vencidas
-    assert "  … y 2 más, vencidas hace más tiempo. Con --vencidas 4 salen todas." in vencidas
-    # El tope no cambia las cuentas.
-    assert "YA VENCIDAS: 4 · $ 400.000" in texto
-    _, todas, _ = _correr(base, capsys, "--gestor", "ana")
-    assert "más, vencidas hace más tiempo" not in todas
-    _, ninguna, _ = _correr(base, capsys, "--gestor", "ana", "--vencidas", "0")
-    assert "  … y 4 más, vencidas hace más tiempo." in ninguna
-
-
-def test_el_resumen_dice_cuantas_salen_con_un_boton(base, capsys):
+def test_el_resumen_es_de_lo_que_esta_por_vencer(base, capsys):
     _, texto, _ = _correr(base, capsys, "--gestor", "ana")
     resumen = texto[texto.index("\nRESUMEN") :]
-    # FAMISANAR (4 por correo), FOMAG y el Dispensario (con su robot); NUEVA EPS, a mano.
-    assert "  Salen con un botón de «Marcar radicada»: 6 · $ 2.000.000" in resumen
-    assert "  Se radican a mano o por fuera de la ventana: 1 · $ 100.000" in resumen
-    assert "  Cómo va el escrito: sin escrito: 6 · LISTO: 1" in resumen
-    assert "     4 · correo desde el motor" in resumen
+    # FAMISANAR por correo y el Dispensario con su robot; NUEVA EPS y MUTUAL SER, no.
+    assert "  Salen con un botón de «Marcar radicada»: 2 · $ 1.600.000" in resumen
+    assert "  Se radican a mano o por fuera de la ventana: 2 · $ 200.000" in resumen
+    assert "  Cómo va el escrito: sin escrito: 3 · LISTO: 1" in resumen
+    assert "  Renglones: 3; con respuesta, 3" in resumen
+    # Lo vencido no entra en el resumen.
+    assert "COOSALUD" not in resumen and "Horus" not in resumen
+
+
+# ── Lo vencido ───────────────────────────────────────────────────────────
+
+
+def test_la_entidad_con_muchas_vencidas_va_en_un_renglon(base, capsys):
+    """El caso real: 381 de las 388 vencidas leídas eran de COOSALUD, y taparon a las demás."""
+    _, texto, _ = _correr(base, capsys, "--gestor", "ana")
+    vencidas = texto[texto.index("\nYA VENCIDAS") : texto.index("\nRESUMEN")]
+    assert (
+        "  COOSALUD EPS: 8 facturas · $ 8.000 · vencieron el 01/12\n"
+        "      escrito: sin calificar: 8\n"
+        "      sale por: robot de COOSALUD con el Excel, desde «Radicar respuestas»\n"
+        "      Para verlas una por una: --entidad con parte de ese nombre."
+    ) in vencidas
+    assert "HUS00009801" not in vencidas
+    # La de la otra entidad sale con su renglón, y antes que el montón.
+    assert vencidas.index("HUS0000990002") < vencidas.index("COOSALUD EPS: 8 facturas")
+    # Las de hace meses no salen: solo se cuentan arriba.
+    assert "HUS00009701" not in texto
+
+
+def test_con_todas_o_con_la_entidad_salen_una_por_una(base, capsys):
+    _, todas, _ = _correr(base, capsys, "--gestor", "ana", "--todas")
+    assert todas.count("HUS00009801") == 8 and "COOSALUD EPS: 8 facturas" not in todas
+    assert "  vencida hace 3 d · venció 01/12 · HUS0000980100 · COOSALUD EPS · $ 1.000\n" in todas
+    codigo, suya, _ = _correr(base, capsys, "--gestor", "ana", "--entidad", "coosalud")
+    assert codigo == pvt.SALE_BIEN
+    assert "· gestor «ana» · entidad «coosalud» ·" in suya
+    assert suya.count("HUS00009801") == 8 and "HUS0000990002" not in suya
+    assert "Contra el reloj (sin radicar ni resolver): 11." in suya
+    assert "   Ya vencidas: 11 · $ 9.500\n" in suya
+
+
+def test_con_mas_dias_hacia_atras_salen_las_viejas(base, capsys):
+    _, texto, _ = _correr(base, capsys, "--gestor", "ana", "--atras", "400")
+    assert "\nYA VENCIDAS, EN LOS ÚLTIMOS 400 DÍAS HÁBILES: 12 · $ 109.500" in texto
+    assert "Hace más tiempo: 0 (solo se cuentan)." in texto
+    assert "COOSALUD EPS: 11 facturas · $ 9.500 · vencieron del 24/03 al 01/12" in texto
+    _, sin_detalle, _ = _correr(base, capsys, "--gestor", "ana", "--atras", "0")
+    assert "YA VENCIDAS, EN LOS" not in sin_detalle
+    assert "   Ya vencidas: 12 · $ 109.500\n" in sin_detalle
+    assert "En los últimos 0 días hábiles: 0 (van abajo). Hace más tiempo: 12" in sin_detalle
+
+
+def _vencida(entidad: str, n: int, hace: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        factura=f"F{n:03d}",
+        entidad=entidad,
+        gestor="ANA",
+        valor=10.0,
+        renglones=0,
+        contestados=0,
+        dias=-hace,
+        manda=-hace,
+        vence=EL_DIA - timedelta(days=hace + 2),
+        vence_cartera=None,
+        dias_cartera=None,
+        separacion=None,
+        margen_pasado=False,
+        fechas_lejos=False,
+        escrito="sin escrito",
+        respondida=False,
+        canal="a mano en su portal",
+        desde_la_bandeja=False,
+    )
+
+
+def test_seis_de_una_entidad_todavia_salen_una_por_una():
+    seis = [_vencida("ENTIDAD A", n, 1) for n in range(pvt.MUCHAS_DE_UNA_ENTIDAD)]
+    siete = [_vencida("ENTIDAD B", 100 + n, 2) for n in range(pvt.MUCHAS_DE_UNA_ENTIDAD + 1)]
+    salida = "\n".join(pvt._las_vencidas(seis + siete, False, 2026, False))
+    assert salida.count("· ENTIDAD A ·") == 6 and "ENTIDAD A:" not in salida
+    assert "  ENTIDAD B: 7 facturas · $ 70 · vencieron el 30/11" in salida
+    assert "· ENTIDAD B ·" not in salida
+    una_por_una = "\n".join(pvt._las_vencidas(seis + siete, False, 2026, True))
+    assert una_por_una.count("· ENTIDAD B ·") == 7 and "ENTIDAD B:" not in una_por_una
+
+
+def test_de_lo_vencido_van_primero_las_que_vencieron_hace_menos():
+    filas = [_vencida("ENTIDAD A", 1, 5), _vencida("ENTIDAD B", 2, 1), _vencida("ENTIDAD C", 3, 3)]
+    salida = "\n".join(pvt._las_vencidas(filas, False, 2026, False))
+    assert salida.index("F002") < salida.index("F003") < salida.index("F001")
+
+
+def test_la_entidad_con_muchas_dice_como_van_sus_escritos_y_por_donde_salen():
+    suyas = [_vencida("ENTIDAD B", n, 2 + n % 3) for n in range(9)]
+    suyas[0].escrito, suyas[1].escrito = "LISTO", "LISTO"
+    suyas[2].canal = "correo desde el motor"
+    renglon = pvt._de_una_entidad("ENTIDAD B", suyas, 2026)
+    assert "  ENTIDAD B: 9 facturas · $ 90 · vencieron del 28/11 al 30/11\n" in renglon
+    assert "      escrito: sin escrito: 7 · LISTO: 2\n" in renglon
+    assert "      sale por: a mano en su portal · correo desde el motor\n" in renglon
+
+
+# ── Los días pedidos y el tope ───────────────────────────────────────────
 
 
 def test_con_menos_dias_salen_menos(base, capsys):
     _, texto, _ = _correr(base, capsys, "--gestor", "ana", "--dias", "0")
-    assert "Vencidas o a 0 días hábiles o menos: 5 · $ 1.900.000." in texto
+    assert "   Por vencer, a 0 días hábiles o menos: 2 · $ 1.600.000\n" in texto
+    # La de MUTUAL SER entra por su margen de Cartera, que ya pasó; las de 4 días, no.
+    assert "HUS0000990008" in texto
     assert "HUS0000990003" not in texto and "HUS0000990004" not in texto
-    _, solo_vencidas, _ = _correr(base, capsys, "--gestor", "ana", "--dias", "-1")
-    assert "HUS0000990001" not in solo_vencidas and "HUS0000990002" in solo_vencidas
     _, mas, _ = _correr(base, capsys, "--gestor", "ana", "--dias", "12")
     assert "HUS0000990006" in mas
 
 
 def test_cuando_el_tope_deja_por_fuera_lo_dice(base, capsys):
     _, texto, _ = _correr(base, capsys, "--gestor", "ana", "--tope", "5")
-    assert "OJO: hay 2 más, vencidas hace más tiempo, que no se leyeron." in texto
+    assert "OJO: hay 8 más que no se leyeron, las vencidas hace más tiempo." in texto
     # Lo que queda por fuera es lo más viejo: lo que está por vencer sigue saliendo.
-    for viva in ("990001", "990002", "990003", "990004"):
+    for viva in ("990001", "990003", "990004", "990008"):
         assert f"HUS0000{viva}" in texto
+    # Y la cuenta de todo lo vencido no cambia.
+    assert "   Ya vencidas: 12 · $ 109.500\n" in texto
 
 
 def test_si_no_hay_nada_en_el_plazo_lo_dice(base, capsys):
     codigo, texto, _ = _correr(base, capsys, "--gestor", "OTRO", "--dias", "-5")
     assert codigo == pvt.SALE_BIEN
     assert "Entran las de: OTRO GESTOR DE PRUEBA (1)." in texto
-    assert "No hay nada vencido ni por vencer en ese plazo." in texto
+    assert "No hay nada por vencer ni vencido hace poco en ese plazo." in texto
     assert "RESUMEN" not in texto
 
 
@@ -269,7 +480,9 @@ def _fila(**campos):
         vence_cartera=None,
         dias_cartera=None,
         manda=4,
-        manda_cartera=False,
+        separacion=None,
+        margen_pasado=False,
+        fechas_lejos=False,
     )
     datos.update(campos)
     return SimpleNamespace(**datos)
@@ -277,25 +490,55 @@ def _fila(**campos):
 
 def test_la_fecha_de_cada_cuenta():
     assert pvt._cuando(_fila()) == "4 d · vence 11/12"
-    igual = _fila(vence_cartera=date(2026, 12, 11), dias_cartera=4)
+    igual = _fila(vence_cartera=date(2026, 12, 11), dias_cartera=4, separacion=0)
     assert pvt._cuando(igual) == "4 d · vence 11/12"
-    cartera_antes = _fila(
-        vence_cartera=date(2026, 12, 9), dias_cartera=2, manda=2, manda_cartera=True
+    con_margen = _fila(vence_cartera=date(2026, 12, 9), dias_cartera=2, separacion=2)
+    assert pvt._cuando(con_margen) == "4 d · vence 11/12 · margen de Cartera 09/12"
+    despues = _fila(vence_cartera=date(2026, 12, 15), dias_cartera=6, separacion=2)
+    assert pvt._cuando(despues) == "4 d · vence 11/12 · margen de Cartera 15/12"
+    pasado = _fila(
+        dias=0,
+        manda=0,
+        vence=date(2026, 12, 4),
+        vence_cartera=date(2026, 12, 2),
+        dias_cartera=-2,
+        separacion=2,
+        margen_pasado=True,
     )
-    assert pvt._cuando(cartera_antes) == "2 d · vence 09/12 por Cartera, 11/12 por el motor"
-    cartera_despues = _fila(vence_cartera=date(2026, 12, 15), dias_cartera=6)
-    assert pvt._cuando(cartera_despues) == "4 d · vence 11/12 por el motor, 15/12 por Cartera"
+    assert pvt._cuando(pasado) == "hoy · vence 04/12 · margen de Cartera 02/12, ya pasó"
+    lejos = _fila(
+        dias=7,
+        manda=7,
+        vence=date(2026, 12, 16),
+        vence_cartera=date(2026, 12, 3),
+        dias_cartera=-1,
+        separacion=8,
+        margen_pasado=True,
+        fechas_lejos=True,
+    )
+    assert pvt._cuando(lejos) == (
+        "7 d · vence 16/12 · margen de Cartera 03/12, ya pasó · "
+        "OJO: las dos fechas se llevan 8 días hábiles"
+    )
+    vencida = _fila(dias=-1, manda=-1, vence=date(2026, 12, 3), vence_cartera=date(2026, 12, 1))
+    assert pvt._cuando(vencida) == "vencida hace 1 d · venció 03/12 · margen de Cartera 01/12"
     solo_cartera = _fila(
         dias=None, vence=None, vence_cartera=date(2026, 12, 2), dias_cartera=-2, manda=-2
     )
-    assert pvt._cuando(solo_cartera) == "vencida hace 2 d · venció 02/12 (Cartera)"
+    assert pvt._cuando(solo_cartera) == (
+        "vencida hace 2 d · venció 02/12 por Cartera (el motor no tiene su fecha de recepción)"
+    )
     guardado = _fila(dias=3, vence=None, manda=3)
     assert pvt._cuando(guardado) == "3 d · sin fecha: es el plazo guardado"
-    assert pvt._cuando(_fila(dias=0, vence=date(2026, 12, 4), manda=0)) == "hoy · vence 04/12"
     # El año solo se escribe cuando no es el de hoy.
     vieja = _fila(dias=-200, vence=date(2025, 12, 30), manda=-200)
     assert pvt._cuando(vieja, 2026) == "vencida hace 200 d · venció 30/12/2025"
     assert pvt._cuando(_fila(), 2026) == "4 d · vence 11/12"
+
+
+def test_los_numeros_grandes_llevan_su_punto():
+    assert (pvt._miles(4401), pvt._miles(999), pvt._miles(1234567)) == ("4.401", "999", "1.234.567")
+    assert pvt._pesos(1183897286.4) == "$ 1.183.897.286"
 
 
 def test_el_dia_se_puede_escribir_de_tres_maneras(base, capsys):
@@ -314,12 +557,13 @@ def test_el_dia_se_puede_escribir_de_tres_maneras(base, capsys):
 
 
 def test_otro_dia_como_hoy(base, capsys):
-    """El miércoles 09-12: la que vencía hoy lleva dos días hábiles vencida (el 8 es festivo)."""
+    """El miércoles 09-12: la que vencía el 04 lleva dos días hábiles vencida (el 8 es
+    festivo), y la del Dispensario está en el día de su margen de Cartera."""
     pvt.main(["--gestor", "ana", "--hoy", "2026-12-09"], url=_url(base))
     texto = capsys.readouterr().out
     assert "hoy 09/12/2026" in texto
-    assert "  vencida hace 2 d · venció 04/12 · HUS0000990001" in texto
-    assert "  hoy · vence 09/12 por Cartera, 11/12 por el motor · HUS0000990003" in texto
+    assert "  vencida hace 2 d · venció 04/12 · margen de Cartera 02/12 · HUS0000990001" in texto
+    assert "  2 d · vence 11/12 · margen de Cartera 09/12 · HUS0000990003" in texto
 
 
 # ── Solo lee, y no saca datos personales ─────────────────────────────────
@@ -328,7 +572,7 @@ def test_otro_dia_como_hoy(base, capsys):
 def test_la_base_queda_igual_y_no_sale_ningun_dato_personal(base, tmp_path, capsys):
     huella = hashlib.sha256(base.read_bytes()).hexdigest()
     salida = tmp_path / "fuera del repo" / "POR VENCER.txt"
-    codigo = pvt.main(["--hoy", HOY, "--salida", str(salida)], url=_url(base))
+    codigo = pvt.main(["--hoy", HOY, "--todas", "--salida", str(salida)], url=_url(base))
     capturado = capsys.readouterr()
     assert codigo == pvt.SALE_BIEN
     assert hashlib.sha256(base.read_bytes()).hexdigest() == huella
@@ -394,11 +638,21 @@ def test_el_lanzador_es_de_doble_clic_y_dice_con_que_permisos():
     assert "tools\\por_vencer.py %*" in texto
     assert "SOLO LEE" in texto
     assert ".\\tools\\POR_VENCER.cmd --gestor YESID" in texto
+    # No ofrece una opción que el comando ya no tiene.
+    assert "--vencidas" not in texto
 
 
-def test_cada_opcion_del_comando_esta_en_la_guia():
+def test_cada_opcion_del_comando_esta_en_la_guia_y_ninguna_de_mas():
     guia = (RAIZ / "docs" / "POR_VENCER.md").read_text(encoding="utf-8")
-    for opcion in ("--gestor", "--dias", "--hoy", "--vencidas", "--tope", "--salida"):
+    for opcion in ("--gestor", "--entidad", "--dias", "--atras", "--hoy", "--todas", "--tope"):
         assert opcion in guia, opcion
+    assert "--salida" in guia and "--vencidas" not in guia
     assert "cd C:\\motor-glosas\\repo" in guia
     assert "sin administrador" in guia
+    assert "P-293" in guia
+
+
+def test_la_opcion_que_se_quito_ya_no_se_acepta(base, capsys):
+    with pytest.raises(SystemExit):
+        pvt.main(["--vencidas", "3", "--hoy", HOY], url=_url(base))
+    assert "--vencidas" in capsys.readouterr().err

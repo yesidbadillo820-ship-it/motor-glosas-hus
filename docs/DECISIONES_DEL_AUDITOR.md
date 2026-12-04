@@ -13898,14 +13898,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - **cuáles salen:** las que siguen contra el reloj, con la regla de Vencimientos y de
       Inicio. La respondida que falta radicar sale; la vista «abiertas» de la Bandeja no
       la muestra;
-    - **los días:** los del motor y, cuando la glosa lo trae, el VENCE del libro de
-      Cartera. Manda el que venza primero, y el renglón trae las dos fechas;
+    - **los días:** manda la cuenta del motor, y el VENCE del libro de Cartera sale
+      como margen. No es una propuesta: es P-293 («Manda el DGH. El 9/12 queda como
+      margen»). La primera versión decía «manda el que venza primero», propuesto por
+      Claude sin mirar P-293, y el caso real lo destapó (ver abajo);
     - **«solo las mías»:** lo escrito en `--gestor` se busca en el GESTOR del libro, en
       el nombre del usuario del motor y en su correo, sin mayúsculas ni tildes. El dueño
       de cada factura es el de la regla del motor (PN-65): el correo asignado y, sin
       correo, el GESTOR. El informe dice a quiénes incluyó y avisa si coincide con dos;
-    - por defecto va a 10 días hábiles, y de lo ya vencido se listan las 15 que vencieron
-      hace menos.
+    - por defecto va a 10 días hábiles hacia adelante. De lo ya vencido salen en detalle
+      las de los últimos 10 días hábiles, y la entidad que tiene más de 6 va en un
+      renglón; todo lo vencido se cuenta, por entidad.
   - **La ventana de «Marcar radicada».** Yesid, con la captura de la HUS0000568991: «me
     salio asi pero no me sale para adjuntarle los archivos». Los campos estaban dentro
     del renglón «¿La radicó usted a mano en el portal?», que venía cerrado. Ahora se abre
@@ -13913,10 +13916,25 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     evidencia.
     - *Lo propuso Claude* (falta que lo confirme): el letrero «Si el portal no dio
       número, puede escribir el mismo GI».
-  - Sin comprobar: en el PC, con la base de verdad.
+  - **El primer caso real** (04-12-2026, 11:15 a. m., en el PC). Yesid corrió
+    `.\tools\POR_VENCER.cmd --gestor YESID`: «Entran las de: YESID PEREZ (4401)».
+    - Tiene 4.401 glosas contra el reloj a su nombre, casi todas de COOSALUD, que se
+      contesta en VCO y en el motor nunca se cierra (P-300). De las 388 vencidas que el
+      comando alcanzó a leer, 381 eran de COOSALUD y taparon a las demás.
+    - Sus 12 por vencer no están contestadas: 10 sin escrito y 2 con un escrito LISTO
+      y ningún renglón con respuesta.
+    - *Un error de Claude:* el comando llamó «ya vencida hace 2 días» a la FAMISANAR
+      HUS0000576726, a la que el motor le daba plazo hasta ese día, porque ordenaba por
+      la fecha de Cartera. Se corrigió con P-293.
+    - Se corrigió además: lo vencido se cuenta todo y sale por entidad; el aviso cuando
+      las dos fechas se llevan más de 3 días hábiles (MUTUAL SER HUS0000572027: 03/12 y
+      16/12); y el resumen, solo de lo que está por vencer.
+  - Sin comprobar: la versión corregida, en el PC.
 
   *(04-12-2026 ·
   `bitacora/2026-12-04_1027_lo-que-esta-por-vencer-sacado-del-motor-y-el-informe-de-pend.md`
+  ·
+  `bitacora/2026-12-04_1151_por-vencer-con-el-caso-real-del-pc-lo-que-mostro-y-lo-que-se.md`
   · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
   `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 

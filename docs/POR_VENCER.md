@@ -1,8 +1,8 @@
 # Lo que está por vencer en el motor, y por dónde se radica
 
-**Qué es.** Un informe de solo lectura que dice qué facturas glosadas están vencidas o
-por vencer, cómo va el escrito de cada una y por dónde se radica desde «Marcar radicada».
-Lo saca `tools/por_vencer.py`; en el PC se corre con `tools\POR_VENCER.cmd`.
+**Qué es.** Un informe de solo lectura que dice qué facturas glosadas están por vencer o
+vencieron hace poco, cómo va el escrito de cada una y por dónde se radica desde «Marcar
+radicada». Lo saca `tools/por_vencer.py`; en el PC se corre con `tools\POR_VENCER.cmd`.
 
 **Por qué existe.** Yesid, 04-12-2026: «dígame cómo estamos de facturas próximas a vencer
 y cómo está en el motor para radicarlas desde allá», y «pero solo las mías, las de Yesid»
@@ -18,15 +18,18 @@ cd C:\motor-glosas\repo
 .\tools\POR_VENCER.cmd --gestor YESID
 ```
 
-Salen las de ese gestor: lo ya vencido y lo que vence en 10 días hábiles o menos.
+Salen las de ese gestor: lo que vence en 10 días hábiles o menos, y lo que venció en los
+últimos 10.
 
 | Opción | Para qué |
 |---|---|
 | `--gestor YESID` | Solo las de esa persona. Sin la opción salen las de todos, con el gestor en cada renglón. |
-| `--dias 5` | Hasta cuántos días hábiles. Por defecto, 10. Con `--dias -1`, solo lo ya vencido. |
+| `--entidad COOSALUD` | Solo las de las entidades que tengan eso en el nombre, una por una. |
+| `--dias 5` | Hasta cuántos días hábiles hacia adelante. Por defecto, 10. |
+| `--atras 3` | De lo ya vencido, cuántos días hábiles hacia atrás salen en detalle. Por defecto, 10. |
 | `--hoy 2026-12-09` | Cómo se vería ese día. También se puede escribir `09-12-2026`. |
-| `--vencidas 50` | Cuántas de las ya vencidas se listan. Por defecto, las 15 que vencieron hace menos. |
-| `--tope 1000` | Cuántas se leen como mucho. Por defecto, 400. |
+| `--todas` | Lo vencido, factura por factura, aunque una entidad tenga muchas. |
+| `--tope 5000` | Cuántas se leen como mucho. Por defecto, 3.000. |
 | `--salida "D:\USUARIO CARTERA\Documents\POR VENCER.txt"` | Además deja el informe en ese archivo. Va fuera del repositorio. |
 
 ## Cuáles salen
@@ -49,7 +52,7 @@ GESTOR guardado, el nombre del usuario del motor que tiene ese correo y el corre
 informe dice siempre a quiénes incluyó:
 
 ```
-Entran las de: YESID PEREZ (13).
+Entran las de: YESID PEREZ (4.401).
 ```
 
 Si un pedazo de nombre coincide con dos personas, salen las dos y el informe lo avisa con
@@ -61,20 +64,25 @@ Si no coincide nadie, no lista ninguna factura: dice quiénes sí tienen y cuán
 ## Cómo se cuentan los días
 
 - Son **días hábiles**, sin sábados, domingos ni festivos.
-- **La cuenta del motor:** 15 días hábiles desde la recepción (o desde la radicación de la
-  factura, si no tiene recepción). «hoy» quiere decir que hoy es el último día.
-- **El VENCE del libro de Cartera**, cuando la glosa lo trae. Cartera cuenta desde el día
-  en que llegó y no salta todos los festivos, así que su fecha suele ser uno o dos días
-  antes.
-- **Manda el que venza primero.** Cuando las dos fechas son distintas, el renglón trae las
-  dos: «2 d · vence 09/12 por Cartera, 11/12 por el motor».
-- Sin ninguna fecha, queda el plazo guardado en la glosa, y el renglón lo dice.
+- **Manda la cuenta del motor:** 15 días hábiles desde la recepción del DGH (o desde la
+  radicación de la factura, si no tiene recepción). «hoy» quiere decir que hoy es el
+  último día.
+- **El VENCE del libro de Cartera es el margen:** la fecha para radicar. Suele caer dos
+  días hábiles antes, porque el libro cuenta desde antes.
+- Lo decidió Yesid el 02-12-2026 (P-293): «Manda el DGH. El 9/12 [del libro] queda como
+  margen: la respuesta se radica antes de esa fecha».
+- **Una factura con el margen dentro de los días pedidos entra en el informe,** aunque al
+  motor le queden más. Si el margen ya pasó y el plazo del motor no, el renglón lo dice:
+  «hoy · vence 04/12 · margen de Cartera 02/12, ya pasó».
+- **Si las dos fechas se llevan más de 3 días hábiles, el renglón lleva un «OJO».** Una
+  de las dos fechas de recepción está mal, y hay que mirarla en el DGH.
+- Sin fecha de recepción, queda el plazo guardado en la glosa, y el renglón lo dice.
 
 ## Qué dice de cada factura
 
 ```
-  2 d · vence 09/12 por Cartera, 11/12 por el motor · HUS0000… · FAMISANAR · $ 13.576.765
-      escrito: LISTO · marcada respondida · 136 de 136 renglones contestados
+  6 d · vence 15/12 · margen de Cartera 11/12 · HUS0000… · FAMISANAR · $ 13.576.765
+      escrito: sin escrito · renglones con respuesta: 0 de 136
       sale por: correo desde el motor
 ```
 
@@ -87,6 +95,10 @@ Si no coincide nadie, no lista ninguna factura: dice quiénes sí tienen y cuán
 | LISTO | El motor lo calificó listo para radicar. |
 | NO LISTO | El motor encontró algo que arreglar antes de radicar. |
 | cambió después de calificarlo | El escrito de hoy no es el que se calificó. |
+
+«Renglones con respuesta» son los renglones del DGH que ya tienen su propia respuesta. Una
+factura puede tener un escrito LISTO y ningún renglón con respuesta: es un solo escrito
+para toda la factura, y hay que abrirla para ver si contesta todos los renglones.
 
 **Por dónde sale** es lo mismo que arma la ventana de «Marcar radicada»:
 
@@ -102,19 +114,31 @@ Si no coincide nadie, no lista ninguna factura: dice quiénes sí tienen y cuán
 
 ## El orden
 
-Arriba va la cuenta de cada tramo. Después, las facturas:
+Arriba van las cuentas: lo que está por vencer, por tramo, y **todo** lo vencido, por
+entidad. Después, las facturas:
 
 1. las que vencen hoy;
 2. las de 1 a 3 días hábiles;
 3. las de 4 días hábiles o más;
-4. las ya vencidas, empezando por las que vencieron hace menos.
+4. las que vencieron en los últimos días, empezando por las que vencieron hace menos.
 
-Al final, el resumen: cuántas salen con un botón de «Marcar radicada», cuántas se radican
-a mano, cómo van los escritos y por dónde salen.
+Con el mismo plazo, va primero la que tiene el margen de Cartera más cerca.
 
-Lo vencido hace mucho no tapa lo que está por vencer: de lo vencido se listan 15, y el
-informe dice cuántas más hay. Si hay más facturas que el tope, se quedan por fuera las
-vencidas hace más tiempo, y el informe también lo dice.
+Al final, el resumen de lo que está por vencer: cuántas salen con un botón de «Marcar
+radicada», cuántas se radican a mano, cómo van los escritos y cuántos renglones faltan.
+
+## Lo vencido
+
+- **Se cuenta todo,** por entidad, sin importar el tope ni los días hacia atrás.
+- **En detalle salen las de los últimos 10 días hábiles** (`--atras`). Las de más atrás
+  solo se cuentan.
+- **La entidad que tiene más de 6 vencidas sale en un renglón,** con cuántas son, cuánta
+  plata, entre qué fechas vencieron, cómo van sus escritos y por dónde salen. Así no tapa
+  a las demás. Con `--entidad` o con `--todas` salen una por una.
+
+Esto viene del primer caso real, el 04-12-2026: salieron 4.401 glosas contra el reloj a
+nombre de un solo gestor. De las 388 vencidas que alcanzó a leer la primera versión, 381
+eran de COOSALUD, que se contesta en VCO y en el motor nunca se cierra (P-300).
 
 ## Lo que no hace
 

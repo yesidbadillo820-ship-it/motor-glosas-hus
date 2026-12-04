@@ -11,8 +11,11 @@ ocultas. La respondida que todavía no se radica SÍ entra: su plazo sigue corri
 la que está lista para salir. La vista «abiertas» de la Bandeja la deja por fuera.
 
 De cada una dice:
-- cuántos días hábiles le quedan, con la cuenta del motor (`vencimiento_dinamico`), y el
-  VENCE del libro de Cartera cuando la glosa lo trae. Manda el que venza primero;
+- cuántos días hábiles le quedan. MANDA LA CUENTA DEL MOTOR, que parte de la recepción del
+  DGH (`vencimiento_dinamico`). El VENCE del libro de Cartera sale como MARGEN: es la
+  fecha para radicar. Lo decidió Yesid el 02-12-2026 (P-293): «Manda el DGH. El 9/12 [del
+  libro] queda como margen: la respuesta se radica antes de esa fecha». Una factura cuyo
+  margen cae en los días pedidos entra en el informe aunque al motor le queden más;
 - cómo va su escrito: sin escrito, LISTO, NO LISTO, sin calificar, o cambió después de
   calificarlo; y cuántos renglones tienen ya su respuesta;
 - por dónde se radica desde «Marcar radicada», con la misma regla de la ventana
@@ -24,6 +27,12 @@ escribe en `gestor` se busca en el GESTOR guardado, en el nombre del usuario del
 que tiene ese correo y en el correo. El informe dice siempre a quiénes incluyó: un
 pedazo de nombre puede coincidir con dos personas, y eso no se puede quedar callado.
 
+LO VENCIDO. Con el primer caso real (04-12-2026) salieron 4.401 glosas contra el reloj a
+nombre de un solo gestor, casi todas de COOSALUD: se contestan en VCO y en el motor nunca
+se cerraron (P-300). Por eso lo vencido se trata aparte:
+- se CUENTA todo, por entidad, en una consulta (`vencidas`);
+- en detalle salen solo las que vencieron en los últimos `atras` días hábiles.
+
 Solo lee. No trae el nombre del paciente ni su documento.
 """
 
@@ -32,16 +41,22 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from types import SimpleNamespace
 from typing import Any, Optional
 
-from sqlalchemy import and_, false, func, or_
+from sqlalchemy import and_, false, func, not_, or_
 from sqlalchemy.orm import Session
 
 from app.models.db import ConceptoGlosaRecord, GlosaRecord, UsuarioRecord
 from app.services import veredicto_guardado
 
 DIAS_POR_DEFECTO = 10
-TOPE_POR_DEFECTO = 400
+#: De lo ya vencido, cuántos días hábiles hacia atrás salen en detalle.
+ATRAS_POR_DEFECTO = 10
+TOPE_POR_DEFECTO = 3000
+#: Entre el VENCE de Cartera y el plazo del motor suele haber 2 días hábiles (P-293). Con
+#: más de estos, una de las dos fechas de recepción está mal, y el informe lo avisa.
+FECHAS_LEJOS = 3
 #: Entre cuántos días hábiles se deja pedir. Más allá no hay plazo que mirar.
 DIAS_MAXIMOS = 400
 #: De a cuántas facturas se piden sus renglones.
@@ -93,9 +108,11 @@ class PorVencer:
     #: Los días hábiles que le quedan según el motor. 0: hoy es el último. Menos de 0: vencida.
     dias: Optional[int]
     vence: Optional[date]
-    #: El VENCE del libro de Cartera, y los días hábiles hasta esa fecha.
+    #: El VENCE del libro de Cartera (el margen), y los días hábiles hasta esa fecha.
     vence_cartera: Optional[date]
     dias_cartera: Optional[int]
+    #: Los días hábiles que hay entre las dos fechas. None si falta alguna.
+    separacion: Optional[int]
     escrito: str
     respondida: bool
     estado: str
@@ -105,16 +122,30 @@ class PorVencer:
 
     @property
     def manda(self) -> Optional[int]:
-        """Los días que mandan: los del que venza primero entre el motor y Cartera."""
+        """Los días que mandan: los del motor (P-293). Si el motor no tiene plazo para
+        esta glosa, los del VENCE de Cartera, que es lo único que hay."""
+        return self.dias if self.dias is not None else self.dias_cartera
+
+    @property
+    def primero(self) -> Optional[int]:
+        """Los días del que venza primero entre el motor y el margen de Cartera. Con
+        estos se decide si la factura entra en el informe."""
         cuentas = [d for d in (self.dias, self.dias_cartera) if d is not None]
         return min(cuentas) if cuentas else None
 
     @property
-    def manda_cartera(self) -> bool:
-        """El VENCE de Cartera es antes que el del motor (o es el único que hay)."""
-        if self.dias_cartera is None:
-            return False
-        return self.dias is None or self.dias_cartera < self.dias
+    def margen_pasado(self) -> bool:
+        """El margen de Cartera ya pasó, y al plazo del motor todavía le quedan días."""
+        return (
+            self.dias is not None
+            and self.dias_cartera is not None
+            and self.dias_cartera < 0 <= self.dias
+        )
+
+    @property
+    def fechas_lejos(self) -> bool:
+        """Las dos fechas se llevan más de lo normal: una recepción está mal."""
+        return self.separacion is not None and self.separacion > FECHAS_LEJOS
 
 
 def _normal(texto: Optional[str]) -> str:
@@ -141,6 +172,15 @@ def dias_habiles_hasta(vence: Optional[date], hoy: date) -> Optional[int]:
     if vence >= hoy:
         return dias_habiles_entre(hoy, vence)
     return -dias_habiles_entre(vence, hoy)
+
+
+def dias_habiles_entre_fechas(una: Optional[date], otra: Optional[date]) -> Optional[int]:
+    """Los días hábiles que hay entre dos fechas, en cualquier orden."""
+    from app.services.vencimiento_dinamico import dias_habiles_entre
+
+    if una is None or otra is None:
+        return None
+    return dias_habiles_entre(min(una, otra), max(una, otra))
 
 
 def ultimo_dia_a(dias: int, hoy: date) -> date:
@@ -280,19 +320,64 @@ def _de_esos(duenos: list[Dueno]):
 # ── El informe ───────────────────────────────────────────────────────────
 
 
+def _nombre_de_la_entidad(eps: Any, tercero: Any, codigo: Any) -> str:
+    """El nombre de la entidad como lo muestra la Bandeja."""
+    from app.services import bandeja_glosas as bandeja
+
+    glosa = SimpleNamespace(eps=eps, tercero_nombre=tercero, eps_codigo=codigo)
+    return bandeja.entidad_corta(bandeja._entidad(glosa)) or str(eps or "") or "SIN ENTIDAD"
+
+
+def todo_lo_vencido(consulta, hoy: date) -> dict:
+    """Todo lo que ya venció por la cuenta del motor, contado por entidad en UNA consulta:
+    cuántas, cuánta plata, y de la entidad que más tiene a la que menos. No depende del
+    tope ni de cuántos días hacia atrás salgan en detalle."""
+    from app.services import bandeja_glosas as bandeja
+
+    G = GlosaRecord
+    grupos: dict[str, list] = {}
+    for eps, tercero, codigo, cuantas, valor in (
+        consulta.filter(bandeja.con_plazo_hasta(-1, hoy))
+        .with_entities(
+            G.eps,
+            G.tercero_nombre,
+            G.eps_codigo,
+            func.count(G.id),
+            func.coalesce(func.sum(G.valor_objetado), 0),
+        )
+        .group_by(G.eps, G.tercero_nombre, G.eps_codigo)
+    ):
+        grupo = grupos.setdefault(_nombre_de_la_entidad(eps, tercero, codigo), [0, 0.0])
+        grupo[0] += int(cuantas or 0)
+        grupo[1] += float(valor or 0)
+    por_entidad = sorted(
+        ((nombre, cuantas, valor) for nombre, (cuantas, valor) in grupos.items()),
+        key=lambda x: (-x[1], x[0]),
+    )
+    return {
+        "cuantas": sum(cuantas for _, cuantas, _ in por_entidad),
+        "valor": sum(valor for *_, valor in por_entidad),
+        "por_entidad": por_entidad,
+    }
+
+
 def lo_que_esta_por_vencer(
     db: Session,
     *,
     dias: int = DIAS_POR_DEFECTO,
+    atras: int = ATRAS_POR_DEFECTO,
     gestor: str = "",
+    entidad: str = "",
     tope: int = TOPE_POR_DEFECTO,
     hoy: Optional[date] = None,
 ) -> dict:
-    """Las facturas que siguen contra el reloj y a las que les quedan `dias` días hábiles
-    o menos, con lo ya vencido, de la que vence primero a la que vence después.
+    """Las facturas que siguen contra el reloj: las que vencen en `dias` días hábiles o
+    menos y las que vencieron en los últimos `atras`, de la que vence primero a la que
+    vence después. Lo vencido hace más tiempo solo se cuenta (`vencidas`).
 
     `gestor`: solo las de quien coincida con eso (`los_que_coinciden`). `entran` dice
     quiénes fueron; si no coincide nadie, `gestores` trae los que sí tienen facturas.
+    `entidad`: solo las de las entidades que tengan eso en el nombre.
 
     `tope`: cuántas se leen como mucho. Se leen primero las más nuevas, así que el tope
     solo deja por fuera lo vencido hace más tiempo; `sin_mirar` dice cuántas fueron."""
@@ -302,8 +387,9 @@ def lo_que_esta_por_vencer(
 
     hoy = hoy or ahora_bogota().date()
     dias = max(-DIAS_MAXIMOS, min(int(dias), DIAS_MAXIMOS))
+    atras = max(0, min(int(atras), DIAS_MAXIMOS))
     tope = max(1, int(tope))
-    consulta = contra_el_reloj(db)
+    consulta = bandeja._de_la_entidad(contra_el_reloj(db), entidad)
 
     entran: list[tuple[str, int]] = []
     gestores: list[tuple[str, int]] = []
@@ -314,24 +400,37 @@ def lo_que_esta_por_vencer(
         entran = por_nombre(suyos)
         if not suyos:
             gestores = por_nombre(duenos)
-        en_juego = sum(d.cuantas for d in suyos)
-    else:
-        en_juego = consulta.count()
+    # Con el gestor y con la entidad que se pidieron: no la suma de todo lo del gestor.
+    en_juego = consulta.count()
 
-    # Las que pueden estar vencidas o por vencer: por la cuenta del motor o por el VENCE
-    # de Cartera. La cuenta exacta se hace abajo, factura por factura, y es la que manda:
-    # si esta consulta trajera de más, lo que sobra no sale.
+    vencidas = todo_lo_vencido(consulta, hoy)
+
+    # Las candidatas: las que vencen pronto por la cuenta del motor o por el margen de
+    # Cartera, sin las que el motor da por vencidas hace más de `atras` días hábiles. La
+    # cuenta exacta se hace abajo, factura por factura, y es la que manda: si esta
+    # consulta trajera de más, lo que sobra no sale.
+    G = GlosaRecord
     limite = ultimo_dia_a(dias, hoy)
     por_cartera = and_(
-        GlosaRecord.fecha_vencimiento.isnot(None),
-        GlosaRecord.fecha_vencimiento < datetime.combine(limite + timedelta(days=1), time.min),
+        G.fecha_vencimiento.isnot(None),
+        G.fecha_vencimiento < datetime.combine(limite + timedelta(days=1), time.min),
     )
-    candidatas = consulta.filter(or_(bandeja.con_plazo_hasta(dias, hoy), por_cartera))
-    fecha = func.coalesce(
-        GlosaRecord.fecha_recepcion,
-        GlosaRecord.fecha_radicacion_factura,
-        GlosaRecord.fecha_vencimiento,
+    no_tan_vieja = not_(bandeja.con_plazo_hasta(-atras - 1, hoy))
+    # La que el motor no puede contar (sin recepción y sin plazo guardado) entra con su
+    # fecha de Cartera, que es la única que tiene.
+    solo_cartera = and_(
+        bandeja._fecha_base().is_(None),
+        G.dias_restantes.is_(None),
+        por_cartera,
+        G.fecha_vencimiento >= datetime.combine(ultimo_dia_a(-atras, hoy), time.min),
     )
+    candidatas = consulta.filter(
+        or_(
+            and_(or_(bandeja.con_plazo_hasta(dias, hoy), por_cartera), no_tan_vieja),
+            solo_cartera,
+        )
+    )
+    fecha = func.coalesce(G.fecha_recepcion, G.fecha_radicacion_factura, G.fecha_vencimiento)
     glosas = (
         candidatas.order_by(fecha.is_(None), fecha.desc(), GlosaRecord.id.desc()).limit(tope).all()
     )
@@ -358,6 +457,7 @@ def lo_que_esta_por_vencer(
     for g in glosas:
         total, contestados = cuentas.get(g.id, (0, 0))
         vence_cartera = _dia(g.fecha_vencimiento)
+        vence = fecha_limite_de(g)
         # El canal es de la entidad: se calcula una vez por cada una.
         llave = (g.eps or "", g.tercero_nombre or "", g.tercero_nit or "", g.eps_codigo or "")
         if llave not in canales:
@@ -368,7 +468,7 @@ def lo_que_esta_por_vencer(
         fila = PorVencer(
             glosa_id=g.id,
             factura=g.factura or "",
-            entidad=bandeja.entidad_corta(bandeja._entidad(g)) or (g.eps or ""),
+            entidad=_nombre_de_la_entidad(g.eps, g.tercero_nombre, g.eps_codigo),
             gestor=" ".join((g.gestor_nombre or "").split())
             or (g.auditor_email or "").strip()
             or SIN_GESTOR,
@@ -376,22 +476,27 @@ def lo_que_esta_por_vencer(
             renglones=total,
             contestados=contestados,
             dias=dias_vivos(g, hoy),
-            vence=fecha_limite_de(g),
+            vence=vence,
             vence_cartera=vence_cartera,
             dias_cartera=dias_habiles_hasta(vence_cartera, hoy),
+            separacion=dias_habiles_entre_fechas(vence_cartera, vence),
             escrito=_el_escrito(g, contestados),
             respondida=bandeja._marcada_respondida(g),
             estado=(g.workflow_state or g.estado or "").strip().upper(),
             canal=canal_dicho,
             desde_la_bandeja=con_boton,
         )
-        if fila.manda is not None and fila.manda <= dias:
+        if fila.primero is not None and fila.primero <= dias and fila.manda >= -atras:
             filas.append(fila)
-    filas.sort(key=lambda f: (f.manda, f.entidad, f.factura))
+    # Con el mismo plazo del motor, primero la que tiene el margen de Cartera más cerca.
+    filas.sort(key=lambda f: (f.manda, f.primero, f.entidad, f.factura))
     return {
         "hoy": hoy,
         "dias": dias,
+        "atras": atras,
         "gestor": gestor.strip(),
+        "entidad": entidad.strip(),
+        "vencidas": vencidas,
         "entran": entran,
         "gestores": gestores,
         "en_juego": en_juego,

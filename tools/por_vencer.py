@@ -8,15 +8,21 @@ CUÁLES SALEN: las que siguen contra el reloj, con la regla de Vencimientos: ni 
 la entidad ni resueltas. La respondida que todavía no se radica sí sale: su plazo corre.
 
 QUÉ DICE de cada una:
-- los días hábiles que le quedan según el motor (15 desde la recepción, con los
-  festivos), y el VENCE del libro de Cartera cuando la glosa lo trae. Manda el que venza
-  primero;
+- los días hábiles que le quedan. MANDA LA CUENTA DEL MOTOR: 15 desde la recepción del
+  DGH, con los festivos. El VENCE del libro de Cartera sale como MARGEN: es la fecha para
+  radicar (P-293, Yesid, 02-12-2026: «Manda el DGH. El 9/12 queda como margen»). Si las
+  dos fechas se llevan más de 3 días hábiles, lo avisa: una recepción está mal;
 - cómo va su escrito (sin escrito, LISTO, NO LISTO, sin calificar o cambió después de
   calificarlo) y cuántos renglones tienen ya su respuesta;
 - por dónde se radica desde «Marcar radicada»: con el correo del motor, con el robot, con
   el archivo de Salud Total, o a mano en el portal.
 
 Es la misma cuenta de la Bandeja y de Vencimientos (`app/services/por_vencer.py`).
+
+LO VENCIDO se cuenta todo, por entidad. En detalle salen las que vencieron en los últimos
+10 días hábiles; si una entidad tiene muchas, salen juntas en un renglón, para que no
+tapen a las demás. (El primer caso real, el 04-12-2026: 4.401 glosas contra el reloj de un
+gestor, casi todas de COOSALUD, que se contesta en VCO.)
 
 CON --gestor salen solo las de esa persona. Lo escrito se busca en el GESTOR del libro de
 Cartera, en el nombre del usuario del motor y en su correo, y el informe dice a quiénes
@@ -28,8 +34,11 @@ paciente ni su documento: facturas, entidades, valores y fechas.
 Uso, en el PC del motor, PowerShell normal, sin administrador:
     cd C:\\motor-glosas\\repo
     .\\tools\\POR_VENCER.cmd --gestor YESID
-        Las de ese gestor: lo vencido y lo que vence en 10 días hábiles o menos.
-    .\\tools\\POR_VENCER.cmd --gestor YESID --dias 5
+        Las de ese gestor: lo que vence en 10 días hábiles o menos, y lo que venció en
+        los últimos 10.
+    .\\tools\\POR_VENCER.cmd --gestor YESID --dias 5 --atras 3
+    .\\tools\\POR_VENCER.cmd --gestor YESID --entidad COOSALUD
+        Solo las de esa entidad, una por una.
     .\\tools\\POR_VENCER.cmd --gestor YESID --hoy 2026-12-09
         Cómo se vería ese día.
     .\\tools\\POR_VENCER.cmd
@@ -57,17 +66,19 @@ SALE_BIEN = 0
 SALE_SIN_BASE = 2
 SALE_SIN_ESE_GESTOR = 3
 
-#: Cuántas de las ya vencidas se listan, si no se pide otra cosa.
-VENCIDAS_POR_DEFECTO = 15
+#: Con más vencidas que estas, las de una entidad salen juntas en un renglón.
+MUCHAS_DE_UNA_ENTIDAD = 6
+#: Cuántas entidades salen en la cuenta de todo lo vencido.
+ENTIDADES_EN_LA_CUENTA = 8
 
-YA_VENCIDAS = "YA VENCIDAS"
-TRAMOS = (
-    ("VENCEN HOY", lambda d: d == 0),
-    ("EN 1 A 3 DÍAS HÁBILES", lambda d: 1 <= d <= 3),
-    ("EN 4 DÍAS HÁBILES O MÁS", lambda d: d >= 4),
-    (YA_VENCIDAS, lambda d: d < 0),
+VENCEN_HOY = "VENCEN HOY"
+DE_1_A_3 = "EN 1 A 3 DÍAS HÁBILES"
+DE_4_O_MAS = "EN 4 DÍAS HÁBILES O MÁS"
+POR_VENCER = (
+    (VENCEN_HOY, lambda d: d == 0),
+    (DE_1_A_3, lambda d: 1 <= d <= 3),
+    (DE_4_O_MAS, lambda d: d >= 4),
 )
-_SIN_VENCIDAS = tuple(t for t, _ in TRAMOS if t != YA_VENCIDAS)
 
 
 def _dia(texto: str) -> date:
@@ -85,8 +96,12 @@ def _dia(texto: str) -> date:
         ) from None
 
 
+def _miles(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
 def _pesos(valor: float) -> str:
-    return "$ " + f"{valor:,.0f}".replace(",", ".")
+    return "$ " + _miles(round(valor))
 
 
 def _fecha(d: Optional[date], anio: Optional[int] = None) -> str:
@@ -105,26 +120,28 @@ def _dias(n: Optional[int]) -> str:
 
 
 def _cuando(f, anio: Optional[int] = None) -> str:
-    """Los días que mandan y la fecha de cada cuenta, la del motor y la de Cartera."""
+    """Los días que mandan (los del motor) y su fecha; y aparte el margen de Cartera."""
     vence = "venció" if (f.manda or 0) < 0 else "vence"
-    del_motor, de_cartera = _fecha(f.vence, anio), _fecha(f.vence_cartera, anio)
-    if f.vence and f.vence_cartera and f.vence != f.vence_cartera:
-        primera, segunda = (
-            (f"{de_cartera} por Cartera", f"{del_motor} por el motor")
-            if f.manda_cartera
-            else (f"{del_motor} por el motor", f"{de_cartera} por Cartera")
+    if f.vence is None and f.vence_cartera is None:
+        return f"{_dias(f.manda)} · sin fecha: es el plazo guardado"
+    if f.vence is None:
+        return (
+            f"{_dias(f.manda)} · {vence} {_fecha(f.vence_cartera, anio)} por Cartera "
+            "(el motor no tiene su fecha de recepción)"
         )
-        return f"{_dias(f.manda)} · {vence} {primera}, {segunda}"
-    if f.vence:
-        return f"{_dias(f.manda)} · {vence} {del_motor}"
-    if f.vence_cartera:
-        return f"{_dias(f.manda)} · {vence} {de_cartera} (Cartera)"
-    return f"{_dias(f.manda)} · sin fecha: es el plazo guardado"
+    texto = f"{_dias(f.manda)} · {vence} {_fecha(f.vence, anio)}"
+    if f.vence_cartera and f.vence_cartera != f.vence:
+        texto += f" · margen de Cartera {_fecha(f.vence_cartera, anio)}"
+        if f.margen_pasado:
+            texto += ", ya pasó"
+    if f.fechas_lejos:
+        texto += f" · OJO: las dos fechas se llevan {f.separacion} días hábiles"
+    return texto
 
 
 def _renglon(f, con_gestor: bool, anio: Optional[int] = None) -> str:
     renglones = (
-        f"{f.contestados} de {f.renglones} renglones contestados"
+        f"renglones con respuesta: {f.contestados} de {f.renglones}"
         if f.renglones
         else "sin renglones del DGH"
     )
@@ -138,16 +155,64 @@ def _renglon(f, con_gestor: bool, anio: Optional[int] = None) -> str:
 
 
 def _cuenta(filas: list) -> str:
-    return f"{len(filas)} · {_pesos(sum(f.valor for f in filas))}" if filas else "0"
+    return f"{_miles(len(filas))} · {_pesos(sum(f.valor for f in filas))}" if filas else "0"
 
 
-def en_pantalla(info: dict, base: str = "", vencidas: int = VENCIDAS_POR_DEFECTO) -> str:
-    """El informe, en renglones para leer o pegar en el chat."""
-    filas = info["filas"]
+def _de_una_entidad(entidad: str, suyas: list, anio: Optional[int]) -> str:
+    """Las muchas vencidas de una entidad, juntas en un renglón."""
+    fechas = sorted(f.vence or f.vence_cartera for f in suyas if f.vence or f.vence_cartera)
+    if not fechas:
+        cuando = ""
+    elif fechas[0] == fechas[-1]:
+        cuando = f" · vencieron el {_fecha(fechas[0], anio)}"
+    else:
+        cuando = f" · vencieron del {_fecha(fechas[0], anio)} al {_fecha(fechas[-1], anio)}"
+    escritos = Counter(f.escrito for f in suyas)
+    canales = Counter(f.canal for f in suyas)
+    return (
+        f"  {entidad}: {_miles(len(suyas))} facturas · "
+        f"{_pesos(sum(f.valor for f in suyas))}{cuando}\n"
+        f"      escrito: " + " · ".join(f"{e}: {n}" for e, n in escritos.most_common()) + "\n"
+        "      sale por: " + " · ".join(c for c, _ in canales.most_common(2)) + "\n"
+        "      Para verlas una por una: --entidad con parte de ese nombre."
+    )
+
+
+def _las_vencidas(vencidas: list, con_gestor: bool, anio: int, todas: bool) -> list[str]:
+    """Las que vencieron hace poco: primero las entidades con pocas, factura por factura
+    (de la que venció hace menos a la que venció hace más); después, en un renglón cada
+    una, las entidades que tienen muchas."""
+    por_entidad: dict[str, list] = {}
+    for f in vencidas:
+        por_entidad.setdefault(f.entidad, []).append(f)
+    sueltas = [f for f in vencidas if todas or len(por_entidad[f.entidad]) <= MUCHAS_DE_UNA_ENTIDAD]
+    salida = [
+        _renglon(f, con_gestor, anio)
+        for f in sorted(sueltas, key=lambda f: (-f.manda, f.entidad, f.factura))
+    ]
+    if not todas:
+        salida += [
+            _de_una_entidad(entidad, suyas, anio)
+            for entidad, suyas in sorted(por_entidad.items(), key=lambda par: -len(par[1]))
+            if len(suyas) > MUCHAS_DE_UNA_ENTIDAD
+        ]
+    return salida
+
+
+def _el_encabezado(info: dict, base: str) -> list[str]:
     de_quien = f"gestor «{info['gestor']}»" if info["gestor"] else "todos los gestores"
+    if info.get("entidad"):
+        de_quien += f" · entidad «{info['entidad']}»"
     salida = [f"LO QUE ESTÁ POR VENCER · {de_quien} · hoy {info['hoy'].strftime('%d/%m/%Y')}"]
     if base:
         salida.append(f"Base (solo lectura): {base}")
+    return salida
+
+
+def en_pantalla(info: dict, base: str = "", todas: bool = False) -> str:
+    """El informe, en renglones para leer o pegar en el chat."""
+    filas = info["filas"]
+    salida = _el_encabezado(info, base)
     if info["gestor"] and not info["entran"]:
         salida.append(
             f"No hay facturas contra el reloj de un gestor que contenga «{info['gestor']}». "
@@ -155,64 +220,84 @@ def en_pantalla(info: dict, base: str = "", vencidas: int = VENCIDAS_POR_DEFECTO
         )
         if info["gestores"]:
             salida.append("Los que sí tienen:")
-            salida += [f"   {nombre}: {n}" for nombre, n in info["gestores"]]
+            salida += [f"   {nombre}: {_miles(n)}" for nombre, n in info["gestores"]]
         return "\n".join(salida)
     if info["entran"]:
-        salida.append("Entran las de: " + " · ".join(f"{n} ({c})" for n, c in info["entran"]) + ".")
+        salida.append(
+            "Entran las de: " + " · ".join(f"{n} ({_miles(c)})" for n, c in info["entran"]) + "."
+        )
         if len(info["entran"]) > 1:
             salida.append(
                 f"OJO: «{info['gestor']}» coincide con {len(info['entran'])} gestores. Si no "
                 "son la misma persona, escriba el nombre completo entre comillas."
             )
-    por_tramo = {t: [f for f in filas if es(f.manda)] for t, es in TRAMOS}
-    salida.append(
-        f"Contra el reloj (sin radicar ni resolver): {info['en_juego']}. Vencidas o a "
-        f"{info['dias']} días hábiles o menos: {_cuenta(filas)}."
-    )
+    por_vencer = [f for f in filas if f.manda >= 0]
+    recientes = [f for f in filas if f.manda < 0]
+    todo = info["vencidas"]
+    dias, atras = info["dias"], info["atras"]
+    salida.append(f"Contra el reloj (sin radicar ni resolver): {_miles(info['en_juego'])}.")
+    salida.append(f"   Por vencer, a {dias} días hábiles o menos: {_cuenta(por_vencer)}")
     salida += [
-        f"   {t.capitalize()}: {_cuenta(por_tramo[t])}" for t in (YA_VENCIDAS,) + _SIN_VENCIDAS
+        f"      {titulo.capitalize()}: {_cuenta([f for f in por_vencer if es(f.manda)])}"
+        for titulo, es in POR_VENCER
     ]
+    pasado = [f for f in por_vencer if f.margen_pasado]
+    if pasado:
+        salida.append(f"      Con el margen de Cartera ya pasado: {_cuenta(pasado)}")
+    if not todo["cuantas"]:
+        salida.append("   Ya vencidas: 0")
+    else:
+        salida.append(f"   Ya vencidas: {_miles(todo['cuantas'])} · {_pesos(todo['valor'])}")
+        viejas = max(todo["cuantas"] - len(recientes), 0)
+        salida.append(
+            f"      En los últimos {atras} días hábiles: {_cuenta(recientes)} (van abajo). "
+            f"Hace más tiempo: {_miles(viejas)} (solo se cuentan)."
+        )
+        primeras = todo["por_entidad"][:ENTIDADES_EN_LA_CUENTA]
+        salida.append(
+            "      Por entidad: "
+            + " · ".join(f"{e}: {_miles(n)} ({_pesos(v)})" for e, n, v in primeras)
+        )
+        resto = todo["por_entidad"][ENTIDADES_EN_LA_CUENTA:]
+        if resto:
+            salida.append(
+                f"      Y {len(resto)} entidades más, con "
+                f"{_miles(sum(n for _, n, _ in resto))} facturas."
+            )
     if info["sin_mirar"]:
         salida.append(
-            f"   OJO: hay {info['sin_mirar']} más, vencidas hace más tiempo, que no se leyeron. "
-            "Con --tope se leen más."
+            f"   OJO: hay {_miles(info['sin_mirar'])} más que no se leyeron, las vencidas hace "
+            "más tiempo. Con --tope se leen más."
         )
     salida.append(
-        "Los días son hábiles, con los festivos. Cuenta el motor (15 desde la recepción); "
-        "si el libro de Cartera trae su VENCE y es antes, manda ese."
+        "Los días son hábiles, con los festivos. Manda la cuenta del motor: 15 desde la "
+        "recepción del DGH. El VENCE del libro de Cartera sale como margen: es la fecha "
+        "para radicar."
     )
     if not filas:
-        salida.append("No hay nada vencido ni por vencer en ese plazo.")
+        salida.append("No hay nada por vencer ni vencido hace poco en ese plazo.")
     con_gestor, anio = not info["gestor"], info["hoy"].year
-    for titulo, _ in TRAMOS:
-        suyas = por_tramo[titulo]
-        if not suyas:
-            continue
-        salida += ["", f"{titulo}: {_cuenta(suyas)}"]
-        if titulo == YA_VENCIDAS:
-            # Las que vencieron hace menos, primero: son las que más se alcanzan a salvar.
-            suyas = sorted(suyas, key=lambda f: (-f.manda, f.entidad, f.factura))
-            sobran = len(suyas) - max(0, vencidas)
-            suyas = suyas[: max(0, vencidas)]
+    for titulo, es in POR_VENCER:
+        suyas = [f for f in por_vencer if es(f.manda)]
+        if suyas:
+            salida += ["", f"{titulo}: {_cuenta(suyas)}"]
             salida += [_renglon(f, con_gestor, anio) for f in suyas]
-            if sobran > 0:
-                salida.append(
-                    f"  … y {sobran} más, vencidas hace más tiempo. Con --vencidas "
-                    f"{len(por_tramo[titulo])} salen todas."
-                )
-        else:
-            salida += [_renglon(f, con_gestor, anio) for f in suyas]
-    if filas:
-        con_boton = [f for f in filas if f.desde_la_bandeja]
-        a_mano = [f for f in filas if not f.desde_la_bandeja]
-        escritos = Counter(f.escrito for f in filas)
-        canales = Counter(f.canal for f in filas)
+    if recientes:
+        salida += ["", f"YA VENCIDAS, EN LOS ÚLTIMOS {atras} DÍAS HÁBILES: {_cuenta(recientes)}"]
+        salida += _las_vencidas(recientes, con_gestor, anio, todas or bool(info.get("entidad")))
+    if por_vencer:
+        con_boton = [f for f in por_vencer if f.desde_la_bandeja]
+        a_mano = [f for f in por_vencer if not f.desde_la_bandeja]
+        escritos = Counter(f.escrito for f in por_vencer)
+        canales = Counter(f.canal for f in por_vencer)
         salida += [
             "",
-            "RESUMEN",
+            f"RESUMEN DE LO QUE ESTÁ POR VENCER ({_miles(len(por_vencer))})",
             f"  Salen con un botón de «Marcar radicada»: {_cuenta(con_boton)}",
             f"  Se radican a mano o por fuera de la ventana: {_cuenta(a_mano)}",
             "  Cómo va el escrito: " + " · ".join(f"{e}: {n}" for e, n in escritos.most_common()),
+            f"  Renglones: {_miles(sum(f.renglones for f in por_vencer))}; con respuesta, "
+            f"{_miles(sum(f.contestados for f in por_vencer))}",
             "  Por dónde salen:",
         ]
         salida += [f"     {n} · {canal}" for canal, n in canales.most_common()]
@@ -226,15 +311,21 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
 
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--gestor", default="", help="solo las de ese gestor (parte del nombre)")
+    parser.add_argument("--entidad", default="", help="solo las de esa entidad (parte del nombre)")
     parser.add_argument(
         "--dias", type=int, default=pv.DIAS_POR_DEFECTO, help="hasta cuántos días hábiles"
     )
+    parser.add_argument(
+        "--atras",
+        type=int,
+        default=pv.ATRAS_POR_DEFECTO,
+        help="de lo vencido, cuántos días hábiles hacia atrás salen en detalle",
+    )
     parser.add_argument("--hoy", type=_dia, help="otro día como «hoy», AAAA-MM-DD")
     parser.add_argument(
-        "--vencidas",
-        type=int,
-        default=VENCIDAS_POR_DEFECTO,
-        help="cuántas de las ya vencidas se listan",
+        "--todas",
+        action="store_true",
+        help="lo vencido, factura por factura, aunque una entidad tenga muchas",
     )
     parser.add_argument(
         "--tope", type=int, default=pv.TOPE_POR_DEFECTO, help="cuántas se leen como mucho"
@@ -252,7 +343,13 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
         try:
             with Session(motor) as db:
                 info = pv.lo_que_esta_por_vencer(
-                    db, dias=args.dias, gestor=args.gestor, tope=args.tope, hoy=args.hoy
+                    db,
+                    dias=args.dias,
+                    atras=args.atras,
+                    gestor=args.gestor,
+                    entidad=args.entidad,
+                    tope=args.tope,
+                    hoy=args.hoy,
                 )
         finally:
             motor.dispose()
@@ -262,7 +359,7 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
     except Exception as e:  # noqa: BLE001 — la base caída o ilegible se dice en claro
         print(f"\nNo se pudo leer la base: {type(e).__name__}: {e}")
         return SALE_SIN_BASE
-    texto = en_pantalla(info, base, args.vencidas)
+    texto = en_pantalla(info, base, args.todas)
     print(texto)
     if args.salida:
         args.salida.parent.mkdir(parents=True, exist_ok=True)
