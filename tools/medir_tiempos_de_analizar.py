@@ -16,7 +16,11 @@ bien hay que saber en qué se va ese tiempo. Eso está en dos sitios del PC del 
      (`reglas_del_motor`, sacadas del código de esta misma carpeta);
    - en cada lote, cuánto de lo que no es escribir va con cada tipo de glosa y con el mapa
      de folios (las de tarifas y de cobertura no lo llevan);
-   - los tramos de análisis seguidos de varias facturas, como el lote de una recepción.
+   - los tramos de análisis seguidos de varias facturas, como el lote de una recepción;
+   - cómo quedaron los que se escribieron otra vez (LISTO o NO LISTO), y en qué facturas
+     faltó la fecha del servicio, que es la del RIPS de la carpeta de la factura. Sin esa
+     fecha el escrito no puede afirmar el contrato ni su tarifa (P-45): el 01-12 esa fue
+     la regla por la que más se escribió dos veces (154 de 239 análisis).
 2. EL REGISTRO (`data\\servidor.log`):
    - los renglones `[TIEMPOS] …` que cada análisis deja desde el 03-12-2026
      (`app/services/tiempos_del_analisis.py`): lo que tardó cada parte, exacto;
@@ -25,16 +29,25 @@ bien hay que saber en qué se va ese tiempo. Eso está en dos sitios del PC del 
      «Análisis completado»), mientras el registro viejo siga ahí: el arranque del motor
      lo borra cuando pasa de 5 MB (04-12-2026: en el PC solo quedaban 2 análisis).
 
+3. CON `--rips`, EL RIPS DE LAS FACTURAS A LAS QUE LES FALTÓ LA FECHA (bloque «D)»). Busca
+   cada factura en el índice de soportes del motor (`data\\soportes_indice.json`) y abre
+   sus RIPS con el lector del motor, para decir por qué faltó la fecha: la factura no
+   tiene RIPS en la carpeta, el archivo no es un RIPS, no trae la fecha, es de otra
+   factura o el servidor tarda más de lo que el motor espera.
+
 Qué NO hace: no abre la base del motor, no llama a la IA, no cambia nada. Las grabaciones
-se abren en solo lectura, y solo se leen las de los días pedidos. No saca facturas,
-pacientes ni correos: segundos, cuentas, el nombre de la entidad, el tipo de glosa (TA,
-SO…) y el número de la glosa (GL-…) de las más lentas.
+se abren en solo lectura, y solo se leen las de los días pedidos. No saca pacientes ni
+correos: segundos, cuentas, el nombre de la entidad, el tipo de glosa (TA, SO…) y el
+número de la glosa (GL-…) de las más lentas. El número de la factura sale solo donde
+hace falta para ir a buscar su RIPS: en el renglón de la fecha del servicio y en el
+bloque «D)», con el nombre de sus archivos de RIPS.
 
 Uso, en el PC del motor, PowerShell normal, sin administrador:
     cd C:\\motor-glosas\\repo
     .\\tools\\MEDIR_TIEMPOS_DE_ANALIZAR.cmd
     .\\tools\\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-01
     .\\tools\\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --dias 2
+    .\\tools\\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-01 --rips
     .\\tools\\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --salida "D:\\USUARIO CARTERA\\Documents\\tiempos.txt"
 """
 
@@ -61,6 +74,8 @@ REGISTROS_POR_DEFECTO = (
     RAIZ / "data" / "servidor.alterno.log",
 )
 GRABACIONES_POR_DEFECTO = RAIZ / "data" / "grabaciones_glosas.db"
+#: El índice de soportes que el motor guarda en el disco (`soportes_autodiscovery_service`).
+INDICE_POR_DEFECTO = RAIZ / "data" / "soportes_indice.json"
 DIAS_POR_DEFECTO = 7
 BOGOTA = timezone(timedelta(hours=-5))
 # Dos análisis seguidos de la misma factura con menos de este rato entre uno y otro son
@@ -258,7 +273,7 @@ class Grabado:
 
     numero: int
     cuando: datetime
-    factura: str  # solo para juntar los lotes: no se imprime
+    factura: str  # sus dígitos: para juntar los lotes y los análisis de una factura
     entidad: str
     modelo: str
     segundos: float
@@ -269,6 +284,14 @@ class Grabado:
     reglas: tuple[str, ...] = ()
     #: El escrito se armó con el mapa de folios a la vista. None: no se pudo saber.
     con_mapa: Optional[bool] = None
+    #: El número de la factura como se escribió: solo sale en el renglón de la fecha.
+    como_se_escribio: str = ""
+    #: La fecha del servicio salió del RIPS de la carpeta. None: la grabación no lo dice.
+    con_fecha_del_rips: Optional[bool] = None
+    #: El escrito quedó NO LISTO. None: la grabación no lo dice.
+    no_listo: Optional[bool] = None
+    #: Quedó NO LISTO por afirmar el contrato o su tarifa sin la fecha del servicio.
+    por_el_contrato: bool = False
 
 
 _MOTIVOS = (
@@ -308,6 +331,22 @@ CARPETA_DE_LAS_REGLAS = RAIZ / "app" / "services"
 COMIENZO_MINIMO = 12
 #: Con esto empieza el mapa de folios dentro de lo que recibe la IA (`auditor_forense`).
 MARCA_DEL_MAPA = "═══ EVIDENCIA FORENSE"
+#: El campo del resultado con la fecha que el motor tomó del RIPS (`schemas.GlosaResult`):
+#: va vacío cuando la fecha no salió del RIPS.
+CAMPO_DE_LA_FECHA_DEL_RIPS = "fecha_servicio_rips"
+#: La regla que pide escribir otra vez cuando el escrito afirma el contrato sin esa fecha,
+#: y el motivo con que el escrito queda NO LISTO si insiste (`marcas_de_bloqueo`).
+REGLA_DEL_CONTRATO_SIN_FECHA = "afirma_el_contrato_sin_fecha"
+MOTIVO_DEL_CONTRATO_SIN_FECHA = (
+    "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio"
+)
+#: De cuántas facturas se dice el número en el renglón de la fecha, y de cuántas se abre
+#: el RIPS con `--rips`.
+FACTURAS_QUE_SE_NOMBRAN = 8
+#: Lo que el motor espera el RIPS antes de seguir sin la fecha
+#: (`rips_fechas_atencion.ESPERA_MAXIMA_S`), y lo que espera este comando, que no tiene afán.
+ESPERA_DEL_MOTOR_S = 3.0
+ESPERA_DE_ESTE_COMANDO_S = 30.0
 
 
 def lo_que_se_pidio_corregir(pedido: str) -> list[str]:
@@ -508,6 +547,8 @@ def leer_grabaciones(
     (puede pesar 2 GB). De cada una se toman las cuentas. De lo que se le mandó a la IA se
     miran dos cosas y se suelta el resto: el pedido del primer reintento, para decir el
     nombre de las reglas que el primer escrito no pasó, y si llevaba el mapa de folios.
+    Del resultado, tres: si la fecha del servicio salió del RIPS, si quedó NO LISTO y si
+    fue por afirmar el contrato sin esa fecha. El escrito no se lee.
     """
     condiciones, valores = [], []
     if desde:
@@ -523,10 +564,23 @@ def leer_grabaciones(
     try:
         filas = con.execute(
             "SELECT id, creado_en, factura_digitos, eps, modelo_ia, COALESCE(segundos, 0), "
-            f"codigo_glosa, llamadas, entradas FROM glosa_grabada {donde}ORDER BY creado_en, id",
+            "codigo_glosa, llamadas, entradas, factura, resultado "
+            f"FROM glosa_grabada {donde}ORDER BY creado_en, id",
             valores,
         )
-        for numero, creado, factura, entidad, modelo, segundos, codigo, llamadas, entradas in filas:
+        for (
+            numero,
+            creado,
+            factura,
+            entidad,
+            modelo,
+            segundos,
+            codigo,
+            llamadas,
+            entradas,
+            escrita,
+            resultado,
+        ) in filas:
             cuando = _momento(creado or "")
             if cuando is None or (desde and cuando < desde) or (hasta and cuando >= hasta):
                 continue
@@ -539,6 +593,7 @@ def leer_grabaciones(
             crudas = [
                 ll for ll in (crudas if isinstance(crudas, list) else []) if isinstance(ll, dict)
             ]
+            con_fecha, no_listo, por_el_contrato = _del_resultado(resultado)
             grabados.append(
                 Grabado(
                     numero=int(numero),
@@ -560,6 +615,10 @@ def leer_grabaciones(
                     ilegible=ilegible,
                     reglas=_reglas_del_primer_reintento(crudas),
                     con_mapa=_llevo_el_mapa(entradas),
+                    como_se_escribio=str(escrita or "").strip().upper(),
+                    con_fecha_del_rips=con_fecha,
+                    no_listo=no_listo,
+                    por_el_contrato=por_el_contrato,
                 )
             )
     finally:
@@ -587,6 +646,30 @@ def _llevo_el_mapa(entradas: Optional[bytes]) -> Optional[bool]:
     except (ValueError, zlib.error, TypeError, AttributeError):
         return None  # adorno: una grabación dañada queda sin ese dato, y no se cuenta
     return MARCA_DEL_MAPA in str(contexto or "")
+
+
+def _del_resultado(resultado: Optional[bytes]) -> tuple[Optional[bool], Optional[bool], bool]:
+    """(la fecha salió del RIPS, quedó NO LISTO, fue por afirmar el contrato sin la fecha).
+
+    Lo que la grabación no dice va en None: una grabación dañada o de antes de que el
+    motor guardara ese dato no cuenta ni para un lado ni para el otro."""
+    try:
+        leido = json.loads(zlib.decompress(resultado).decode("utf-8"))
+    except (ValueError, zlib.error, TypeError):
+        return None, None, False  # adorno: sin el resultado, esos datos quedan sin saberse
+    if not isinstance(leido, dict):
+        return None, None, False
+    con_fecha = (
+        bool(leido[CAMPO_DE_LA_FECHA_DEL_RIPS]) if CAMPO_DE_LA_FECHA_DEL_RIPS in leido else None
+    )
+    no_listo = bool(leido["bloqueado_para_radicar"]) if "bloqueado_para_radicar" in leido else None
+    motivos = leido.get("motivos_bloqueo")
+    por_el_contrato = any(
+        MOTIVO_DEL_CONTRATO_SIN_FECHA in m
+        for m in (motivos if isinstance(motivos, list) else [])
+        if isinstance(m, str)
+    )
+    return con_fecha, no_listo, por_el_contrato
 
 
 def lotes_de(grabados: list[Grabado]) -> list[list[Grabado]]:
@@ -725,6 +808,98 @@ def _por_tipo_de_glosa(grabados: list[Grabado]) -> list[str]:
     return salida
 
 
+def _como_quedaron(reescritos: list[Grabado]) -> list[str]:
+    """Cómo quedaron los análisis en que se pidió escribir otra vez: LISTO o NO LISTO. Y
+    de los que se reescribieron por afirmar el contrato sin la fecha, cuántos insistieron."""
+    sabidos = [g for g in reescritos if g.no_listo is not None]
+    if not sabidos:
+        return []
+    no_listos = sum(1 for g in sabidos if g.no_listo)
+    salida = [
+        f"     Cómo quedaron esos {len(sabidos)} después de escribirse otra vez: LISTO, "
+        f"{len(sabidos) - no_listos} · NO LISTO, {no_listos}."
+    ]
+    del_contrato = [g for g in sabidos if REGLA_DEL_CONTRATO_SIN_FECHA in g.reglas]
+    if del_contrato:
+        insistieron = sum(1 for g in del_contrato if g.por_el_contrato)
+        salida.append(
+            f"     De los {len(del_contrato)} de «{REGLA_DEL_CONTRATO_SIN_FECHA}», quedaron NO "
+            f"LISTO por lo mismo {insistieron}: ahí la IA volvió a afirmar el contrato."
+        )
+    return salida
+
+
+def facturas_sin_la_fecha(grabados: list[Grabado]) -> list[tuple[str, str, int, int]]:
+    """(factura, entidad, análisis sin la fecha del RIPS, análisis en total) de cada factura
+    en que a algún análisis le faltó la fecha, de la que más tiene a la que menos.
+
+    Solo cuentan los análisis en que la grabación dice si la fecha salió del RIPS."""
+    por_factura: dict[str, list[Grabado]] = {}
+    for g in grabados:
+        if g.factura and g.con_fecha_del_rips is not None:
+            por_factura.setdefault(g.factura, []).append(g)
+    filas = []
+    for suyos in por_factura.values():
+        sin_fecha = sum(1 for g in suyos if not g.con_fecha_del_rips)
+        if sin_fecha:
+            nombre = next(
+                (g.como_se_escribio for g in suyos if g.como_se_escribio), suyos[0].factura
+            )
+            filas.append((nombre, suyos[0].entidad, sin_fecha, len(suyos)))
+    return sorted(filas, key=lambda f: (-f[2], f[0]))
+
+
+def _nombradas(filas: list[tuple[str, str, int, int]], como) -> str:
+    """Las primeras facturas de la lista, y cuántas más hay."""
+    dichas = " · ".join(como(f) for f in filas[:FACTURAS_QUE_SE_NOMBRAN])
+    resto = len(filas) - FACTURAS_QUE_SE_NOMBRAN
+    return dichas + (f" · y {resto} más" if resto > 0 else "")
+
+
+def _la_fecha_del_servicio(grabados: list[Grabado]) -> list[str]:
+    """A cuántos análisis les faltó la fecha del servicio (la del RIPS), y de qué facturas."""
+    sabidos = [g for g in grabados if g.con_fecha_del_rips is not None]
+    if not sabidos:
+        return []
+    sin_fecha = [g for g in sabidos if not g.con_fecha_del_rips]
+    renglon = (
+        "   La fecha del servicio (sale del RIPS que está en la carpeta de la factura): la "
+        f"tuvieron {len(sabidos) - len(sin_fecha)} análisis"
+    )
+    if not sin_fecha:
+        return [renglon + ", y no le faltó a ninguno."]
+    filas = facturas_sin_la_fecha(grabados)
+    sueltos = sum(1 for g in sin_fecha if not g.factura)
+    salida = [
+        renglon
+        + f" · les faltó a {len(sin_fecha)}, de {len(filas)} facturas"
+        + (f" (y {sueltos} sin número de factura)" if sueltos else "")
+        + "."
+    ]
+    en_ninguno = [f for f in filas if f[2] == f[3]]
+    en_algunos = [f for f in filas if f[2] != f[3]]
+    if en_ninguno:
+        salida.append(
+            f"     Sin la fecha en ninguno de sus análisis, {len(en_ninguno)}: "
+            + _nombradas(en_ninguno, lambda f: f"{f[0]} ({f[1]}, {f[2]})")
+        )
+    if en_algunos:
+        salida.append(
+            f"     Con la fecha en unos análisis y en otros no, {len(en_algunos)}: "
+            + _nombradas(en_algunos, lambda f: f"{f[0]} ({f[1]}, sin la fecha {f[2]} de {f[3]})")
+        )
+    por_afirmar = sum(1 for g in sin_fecha if REGLA_DEL_CONTRATO_SIN_FECHA in g.reglas)
+    salida.append(
+        "     Sin esa fecha el escrito no puede afirmar el contrato ni su tarifa. De esos "
+        f"{len(sin_fecha)}, a {por_afirmar} se les pidió escribir otra vez por afirmarlo."
+    )
+    salida.append(
+        "     Para saber por qué faltó (si la factura tiene RIPS en la carpeta y qué dice), "
+        "corra este mismo comando con --rips al final."
+    )
+    return salida
+
+
 def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
     """El bloque «C)» del informe: lo que el motor grabó de cada análisis."""
     titulo = "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS"
@@ -800,6 +975,8 @@ def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
             salida.append(
                 f"     «{OTRO_MOTIVO}» es una frase que el motor de hoy no escribe con esas palabras."
             )
+        salida += _como_quedaron(con_reglas)
+    salida += _la_fecha_del_servicio(grabados)
     contesto = Counter(ll.modelo or "sin modelo anotado" for ll in llamadas if not ll.fallo)
     if contesto:
         salida.append(
@@ -842,6 +1019,245 @@ def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
             "     Si los analizó una persona de a uno, en «lo demás» va también lo que tardó "
             "en pasar al siguiente."
         )
+    return salida
+
+
+# ── Por qué faltó la fecha del RIPS (--rips) ──────────────────────────────
+# 04-12-2026. El 01-12 a 154 de 239 análisis les faltó la fecha del servicio, y por eso el
+# escrito se pidió dos veces. Las grabaciones dicen en qué facturas faltó, y no por qué.
+# Eso está en la carpeta de la factura: si tiene RIPS, cuál lee el motor y qué trae. El
+# motor guarda en el disco la lista de los archivos de cada factura (su índice de
+# soportes), así que no hay que recorrer el servidor: se abre solo el RIPS de esas
+# facturas, con el mismo lector del motor.
+
+
+def _llave_del_indice(factura: str) -> str:
+    """El número con que el índice guarda la factura (`normalizar_factura` del motor)."""
+    numero = re.search(r"\d+", factura or "")
+    return (numero.group(0).lstrip("0") or "0") if numero else ""
+
+
+def archivos_en_el_indice(
+    ruta: Path, facturas: Iterable[str]
+) -> tuple[dict[str, Optional[list[dict]]], Optional[datetime]]:
+    """(los archivos que el índice tiene de cada factura, cuándo se armó el índice).
+
+    De una factura que no está en el índice va None. El índice de verdad pesa más de
+    100 MB: no se arma entero en la memoria, se busca cada factura en el archivo y se
+    lee solo su lista."""
+    crudo = ruta.read_bytes()
+    comienzo = re.search(rb'"indice"\s*:\s*\{', crudo)
+    if not comienzo:
+        raise ValueError("el archivo no tiene la forma del índice de soportes del motor")
+    armado = re.search(rb'"construido_en"\s*:\s*(\d+(?:\.\d+)?)', crudo)
+    cuando = (
+        datetime.fromtimestamp(float(armado.group(1)), timezone.utc)
+        if armado and float(armado.group(1)) > 0
+        else None
+    )
+    salida: dict[str, Optional[list[dict]]] = {}
+    for factura in facturas:
+        llave = _llave_del_indice(factura)
+        donde = (
+            re.compile(rb'"' + llave.encode("ascii") + rb'"\s*:\s*\[').search(crudo, comienzo.end())
+            if llave
+            else None
+        )
+        salida[factura] = _la_lista(crudo, donde.end() - 1) if donde else None
+    return salida, cuando
+
+
+def _la_lista(crudo: bytes, desde: int) -> Optional[list[dict]]:
+    """La lista que empieza en ese corchete. Se lee por pedazos cada vez más grandes: la
+    de una factura ocupa pocos KB, y el archivo entero, más de 100 MB."""
+    tamano = 256 * 1024
+    while True:
+        pedazo = crudo[desde : desde + tamano].decode("utf-8", errors="ignore")
+        try:
+            filas, _ = json.JSONDecoder().raw_decode(pedazo)
+        except ValueError:
+            if desde + tamano >= len(crudo):
+                return None  # adorno: una lista cortada o dañada se da por no encontrada
+            tamano *= 8
+            continue
+        return [f for f in filas if isinstance(f, dict)] if isinstance(filas, list) else None
+
+
+def los_rips_que_lee_el_motor(archivos: list[dict]) -> list[dict]:
+    """Los archivos que el índice tiene como RIPS, en el orden en que los ve el motor
+    (por nombre). El motor abre solo el primero (`rips_fechas_atencion`)."""
+    return sorted(
+        (a for a in archivos if a.get("tipo") == "rips" and a.get("ruta")),
+        key=lambda a: str(a.get("nombre_archivo") or ""),
+    )
+
+
+def _lector_del_motor():
+    """El lector de RIPS del motor. Carga sus librerías: por eso solo con `--rips`."""
+    if str(RAIZ) not in sys.path:
+        sys.path.insert(0, str(RAIZ))
+    from app.services.rips_fechas_atencion import fechas_de_archivo
+
+    return fechas_de_archivo
+
+
+def leer_un_rips(ruta: str, lector, espera: float = ESPERA_DE_ESTE_COMANDO_S):
+    """(lo que leyó el lector, los segundos que tardó). Si el servidor no responde en
+    `espera` segundos, (None, espera): un servidor colgado no deja el comando esperando."""
+    import threading
+    import time as reloj
+
+    leido: list = []
+
+    def en_el_hilo() -> None:
+        try:
+            leido.append(lector(ruta))
+        except Exception as e:  # noqa: BLE001 - lo que falle se dice en el informe
+            leido.append(e)
+
+    inicio = reloj.monotonic()
+    hilo = threading.Thread(target=en_el_hilo, name="medir-rips", daemon=True)
+    hilo.start()
+    hilo.join(espera)
+    tardo = reloj.monotonic() - inicio
+    return (leido[0] if leido else None), tardo
+
+
+#: Los nombres de los campos de un RIPS (Res. 2275 de 2023). De un error de estructura se
+#: dice solo el campo: el resto del mensaje puede traer el valor, que es del paciente.
+_CAMPO_DEL_RIPS = re.compile(
+    r"\b(?:usuarios|servicios|consultas|procedimientos|urgencias|hospitalizacion|"
+    r"medicamentos|otrosServicios|recienNacidos)(?:\.\w+)*"
+)
+_PROBLEMA_DE_ESTRUCTURA = "el RIPS no cumple la estructura de la Resolución 2275"
+
+
+def que_dice_el_rips(leido, factura: str, tardo: float) -> tuple[str, bool]:
+    """(lo que se dice de ese archivo, si da la fecha del servicio de esa factura)."""
+    if leido is None:
+        return f"el servidor no respondió en {_duracion(tardo)}", False
+    if isinstance(leido, Exception):
+        return f"no se pudo leer ({type(leido).__name__})", False
+    espera = f" · se leyó en {_coma(f'{tardo:.1f}')} s"
+    if tardo > ESPERA_DEL_MOTOR_S:
+        espera += f": el motor espera {_coma(f'{ESPERA_DEL_MOTOR_S:.0f}')} s y sigue sin la fecha"
+    suya = _llave_del_indice(str(getattr(leido, "factura", "") or ""))
+    if suya and suya != _llave_del_indice(factura):
+        return f"es el RIPS de otra factura ({leido.factura}){espera}", False
+    ingreso = getattr(leido, "fecha_ingreso", None)
+    if ingreso is not None:
+        tipo = str(getattr(leido, "tipo_atencion", "") or "").lower()
+        return (
+            f"da la fecha: ingreso el {ingreso.strftime('%d/%m/%Y')}"
+            + (f" ({tipo})" if tipo else "")
+            + espera,
+            True,
+        )
+    problema = str(getattr(leido, "problema", "") or "no dice por qué")
+    if problema.startswith(_PROBLEMA_DE_ESTRUCTURA):
+        campo = _CAMPO_DEL_RIPS.search(problema)
+        problema = _PROBLEMA_DE_ESTRUCTURA + (f" (campo {campo.group(0)})" if campo else "")
+    return f"no da la fecha: {problema}{espera}", False
+
+
+def _de_mas_a_menos(par: tuple[str, int]) -> tuple[int, str]:
+    """Para ordenar una cuenta: primero lo que más hay, y lo empatado por nombre."""
+    return -par[1], par[0]
+
+
+def _fecha_del_archivo(archivo: dict) -> str:
+    try:
+        momento = datetime.fromtimestamp(float(archivo.get("fecha_mod") or 0), timezone.utc)
+    except (ValueError, OverflowError, OSError, TypeError):
+        return ""  # adorno: sin la fecha del archivo, el renglón sale sin ella
+    return f", del {_hora(momento)}" if momento.year > 2000 else ""
+
+
+def _de_una_factura(
+    factura: str, archivos: Optional[list[dict]], lector, espera: float
+) -> list[str]:
+    """Lo que hay hoy de esa factura en el índice, y qué dice cada uno de sus RIPS."""
+    if archivos is None:
+        return ["      El índice del motor no tiene ningún archivo de esa factura."]
+    candidatos = los_rips_que_lee_el_motor(archivos)
+    if not candidatos:
+        tipos = Counter(str(a.get("tipo_codigo") or "otro") for a in archivos)
+        return [
+            f"      El índice tiene {len(archivos)} archivos de esa factura y ninguno es un RIPS ("
+            + ", ".join(
+                f"{tipo}: {n}" for tipo, n in sorted(tipos.items(), key=_de_mas_a_menos)[:8]
+            )
+            + ")."
+        ]
+    salida = [f"      RIPS en el índice: {len(candidatos)}. El motor abre solo el primero."]
+    dan_fecha: list[int] = []
+    for n, archivo in enumerate(candidatos):
+        print(f"   …abriendo {archivo.get('nombre_archivo')}", file=sys.stderr, flush=True)
+        leido, tardo = leer_un_rips(str(archivo["ruta"]), lector, espera)
+        dicho, da_la_fecha = que_dice_el_rips(leido, factura, tardo)
+        if da_la_fecha:
+            dan_fecha.append(n)
+        salida.append(
+            f"        {n + 1}. {archivo.get('nombre_archivo')} "
+            f"({archivo.get('tamano_kb') or 0} KB{_fecha_del_archivo(archivo)}): {dicho}"
+        )
+    if dan_fecha and dan_fecha[0] == 0:
+        salida.append(
+            "      → Hoy el motor sí saca la fecha. El día del análisis no la tuvo: o el "
+            "archivo llegó después, o el servidor no respondió a tiempo."
+        )
+    elif dan_fecha:
+        salida.append(
+            f"      → El motor abre el primero, que no da la fecha, y el {dan_fecha[0] + 1} sí "
+            "la da: es un arreglo del motor (que pruebe con los demás)."
+        )
+    else:
+        salida.append("      → Ninguno da la fecha: el motor no tiene de dónde sacarla.")
+    return salida
+
+
+def bloque_de_los_rips(
+    grabados: list[Grabado],
+    indice: Path,
+    lector=None,
+    espera: float = ESPERA_DE_ESTE_COMANDO_S,
+) -> list[str]:
+    """El bloque «D)»: por qué faltó la fecha del RIPS en las facturas que más la echaron
+    de menos. `lector`: el del motor, si no se da otro (las pruebas dan el suyo)."""
+    titulo = "D) POR QUÉ FALTÓ LA FECHA DEL RIPS"
+    filas = facturas_sin_la_fecha(grabados)
+    if not filas:
+        return [f"{titulo}: en esos días no le faltó a ninguna factura."]
+    if not indice.exists():
+        return [
+            f"{titulo}: no se encontró el índice de soportes del motor ({indice}).",
+            '   Si está en otra parte:  --indice "D:\\...\\soportes_indice.json"',
+        ]
+    miradas = filas[:FACTURAS_QUE_SE_NOMBRAN]
+    try:
+        archivos, armado = archivos_en_el_indice(indice, [f[0] for f in miradas])
+    except (OSError, ValueError) as e:
+        return [f"{titulo}: el índice de soportes no se dejó leer ({type(e).__name__}: {e})."]
+    if lector is None:
+        try:
+            lector = _lector_del_motor()
+        except Exception as e:  # noqa: BLE001 - sin las librerías del motor se dice, y ya
+            return [
+                f"{titulo}: no se pudo cargar el lector de RIPS del motor "
+                f"({type(e).__name__}). Corra el comando en el PC del motor, desde "
+                "C:\\motor-glosas\\repo.",
+            ]
+    salida = [
+        f"{titulo} (lo que hay hoy en la carpeta de cada factura, según el índice del motor"
+        + (f", armado el {_hora(armado)}" if armado else "")
+        + ")",
+        f"   Las {len(miradas)} facturas con más análisis sin la fecha"
+        + (f", de {len(filas)}" if len(filas) > len(miradas) else "")
+        + ":",
+    ]
+    for factura, entidad, sin_fecha, total in miradas:
+        salida.append(f"   {factura} · {entidad} · sin la fecha en {sin_fecha} de {total} análisis")
+        salida += _de_una_factura(factura, archivos.get(factura), lector, espera)
     return salida
 
 
@@ -951,12 +1367,14 @@ def informe(
     de_las_grabaciones: str = "",
     visto: Optional[dict[str, datetime]] = None,
     no_se_leyeron: str = "",
+    de_los_rips: Optional[list[str]] = None,
 ) -> str:
     """El informe completo, en renglones para leer o pegar en el chat.
 
     `grabados`: los análisis de las grabaciones, o None si no se encontró el archivo.
     `visto`: la hora del primer renglón del registro y la del último (`leer_registro`).
-    `no_se_leyeron`: el error, si el archivo de grabaciones está pero no se dejó leer."""
+    `no_se_leyeron`: el error, si el archivo de grabaciones está pero no se dejó leer.
+    `de_los_rips`: el bloque «D)» ya armado (`bloque_de_los_rips`), si se pidió `--rips`."""
     exactos = [a for a in analisis if a.exactos]
     de_antes = [a for a in analisis if not a.exactos]
     salida = ["EN QUÉ SE VA EL TIEMPO DE «ANALIZAR» (horas de Bogotá)"]
@@ -1008,6 +1426,8 @@ def informe(
         ]
     else:
         salida += bloque_de_grabaciones(grabados)
+    if de_los_rips:
+        salida += ["", *de_los_rips]
     return "\n".join(salida)
 
 
@@ -1057,9 +1477,24 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--desde", type=_dia, help="desde qué día (2026-12-01); manda sobre --dias")
     p.add_argument("--hasta", type=_dia, help="hasta qué día, con ese día incluido")
     p.add_argument("--salida", type=Path, help="un archivo de texto donde dejar el informe")
+    p.add_argument(
+        "--rips",
+        action="store_true",
+        help="de las facturas a las que les faltó la fecha del servicio, abre su RIPS y dice "
+        "por qué (lee el índice de soportes del motor y los RIPS del servidor)",
+    )
+    p.add_argument(
+        "--indice",
+        type=Path,
+        help="el índice de soportes del motor (por defecto, data\\soportes_indice.json)",
+    )
     args = p.parse_args(argv)
 
-    for ruta in [*(args.registro or []), *([args.grabaciones] if args.grabaciones else [])]:
+    for ruta in [
+        *(args.registro or []),
+        *([args.grabaciones] if args.grabaciones else []),
+        *([args.indice] if args.indice else []),
+    ]:
         if not ruta.exists():
             print(f"No existe: {ruta}")
             return 2
@@ -1095,6 +1530,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             # El archivo ocupado, dañado o sin su tabla: el informe sale con lo del
             # registro y dice el error, en vez de caerse con un texto técnico.
             no_se_leyeron = f"{type(e).__name__}: {e}"
+    de_los_rips: Optional[list[str]] = None
+    if args.rips:
+        if grabados:
+            print(
+                "Buscando el RIPS de las facturas sin la fecha (se abre uno por uno)…",
+                file=sys.stderr,
+                flush=True,
+            )
+            de_los_rips = bloque_de_los_rips(grabados, args.indice or INDICE_POR_DEFECTO)
+        else:
+            de_los_rips = [
+                "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: sin las grabaciones de esos días no se "
+                "sabe a qué facturas les faltó."
+            ]
     texto = informe(
         analisis,
         " · ".join(str(r) for r in registros),
@@ -1102,6 +1551,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         str(grabaciones) if grabaciones else "",
         visto,
         no_se_leyeron,
+        de_los_rips,
     )
     print(texto)
     if args.salida:

@@ -13887,11 +13887,33 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
          quedó grabado), y cuánto de lo demás va con cada tipo de glosa y con el mapa de
          folios. Falta volver a correrlo en el PC
          (`bitacora/2026-12-04_1105_el-bloque-c-del-lote-de-positiva-y-por-que-la-ia-escribe-dos.md`).
+     - *04-12-2026, 1:15 p. m.:* Yesid lo corrió con esa versión. De los 203 análisis en
+       que se pidió escribir otra vez, en 154 fue por `afirma_el_contrato_sin_fecha` (en
+       79, por esa sola regla). Siguen las de la revisión de citas (68; solas, 23) y
+       `tarifa_sin_cifra` (28; sola, 3).
+       - Esa regla solo salta cuando a la factura le falta la fecha del servicio, que es
+         la del RIPS de su carpeta (P-45), y el escrito afirma el contrato o su tarifa.
+       - La IA lo afirma porque el primer pedido le sigue dando la ficha del contrato y el
+         molde del escrito trae esa frase. El aviso de no afirmarlo va solo en el segundo
+         pedido. Comprobado en el código y con el detector del motor. **Qué hacer con eso
+         es P-185**, que decide Yesid.
+       - El mapa de folios no pesa: en el lote de POSITIVA, lo demás tardó 1 min 14 s con
+         el mapa (28 análisis) y 1 min 16 s sin él (56).
+       - Dos facturas analizadas al tiempo fueron a 1 min 2 s por análisis, y una sola, a
+         1 min 10 s.
+       - *Sin comprobar:* por qué faltó la fecha. El comando dice ahora en qué facturas
+         faltó y cómo quedó cada escrito reescrito (LISTO o NO LISTO). Con `--rips` abre
+         el RIPS de esas facturas y dice si no está en la carpeta, si no es un RIPS, si
+         no trae la fecha o si el servidor tardó más de los 3 segundos que el motor
+         espera. Falta correrlo en el PC
+         (`bitacora/2026-12-04_1357_la-fecha-del-rips-por-que-la-ia-escribe-dos-veces.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
-      modelo siguiente de su lista, y con varios a la vez eso pasaría más;
-    - pedir el mapa de folios una sola vez por factura: cambia lo que recibe la IA;
-    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid.
+      modelo siguiente de su lista, y con varios a la vez eso pasaría más. El 01-12, dos
+      facturas al tiempo no trajeron ese problema;
+    - ~~pedir el mapa de folios una sola vez por factura~~: el mapa no pesa (04-12);
+    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid;
+    - el segundo escrito por afirmar el contrato sin la fecha: es P-185.
   - *Lo propuso Claude* (falta que lo confirme):
     - lo leído se recuerda en la memoria del motor, hasta 256 archivos, y se borra al
       reiniciarlo;
@@ -15640,6 +15662,23 @@ suyas. Lo de abajo está pendiente.
     LISTO, sin contrato ni tarifa, con el aviso de poner el RIPS), o se queda
     así (NO LISTO hasta que el RIPS esté en el expediente)? *Mientras tanto:*
     así.
+  - 04-12-2026 (lo anotó Claude; medición del PC, P-309): **en facturas de verdad sí
+    pasa.** El 01-12, de 239 análisis, a 154 se les pidió escribir otra vez por afirmar
+    el contrato sin la fecha del servicio; en 79, solo por eso. La nota de arriba decía
+    que con el RIPS en el expediente no pasaba: ese día a esos análisis les faltó la
+    fecha. *Sin comprobar:* por qué faltó, y cómo quedaron después del segundo escrito.
+    Las dos cosas las dice ahora `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` con `--rips`.
+    - Son tres caminos, y los tres siguen siendo de Yesid:
+      1. como está: el segundo escrito, y NO LISTO si la IA insiste;
+      2. sin el RIPS, el motor no le da el contrato a la IA (el de la pregunta de arriba);
+      3. *lo propuso Claude el 04-12:* la IA sigue recibiendo el contrato, y el **primer**
+         pedido ya le dice lo mismo que hoy le dice el segundo («no digas que un contrato
+         está vigente… ni cuál es su tarifa»), con el molde sin la frase del contrato. La
+         regla del 14-10 no cambia: si lo afirma, segundo escrito y NO LISTO.
+    - El camino 3 está escrito y con sus pruebas en la rama
+      `opencode/el-primer-pedido-avisa-la-fecha-que-falta`, **sin PR y sin fusionar**: se
+      empezó a escribir antes de leer esta pregunta, que era de Yesid. *Sin comprobar:*
+      cuánto baja el segundo escrito; eso solo se ve en el PC.
 
   *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
   `fecha_cierta` y el motor vuelve a frenarse solo.

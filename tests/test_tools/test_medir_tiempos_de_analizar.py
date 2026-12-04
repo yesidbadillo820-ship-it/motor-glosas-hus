@@ -278,10 +278,13 @@ def _grabar(
     codigo="SO3401",
     pedido="",
     contexto="",
+    resultado=None,
 ):
     """Una grabación escrita por la grabadora del motor, con la hora que se le diga.
     `pedido`: lo que el motor le agrega al reintento; con una lista, lo que le agrega a
-    cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA."""
+    cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA.
+    `resultado`: lo demás que trae el resultado del análisis (la fecha del RIPS, si quedó
+    NO LISTO y por qué)."""
     import sqlite3
 
     from app.services import grabadora_glosas as grab
@@ -311,6 +314,7 @@ def _grabar(
         {
             "codigo_glosa": codigo,
             "modelo_ia": llamadas[-1][1] if llamadas else "texto fijo del motor",
+            **(resultado or {}),
         },
         segundos,
         ruta,
@@ -718,6 +722,9 @@ class TestLeeLoQueGrabaElMotorDeVerdad:
             "segundos",
             "codigo_glosa",
             "llamadas",
+            "entradas",
+            "factura",
+            "resultado",
         ):
             assert columna in grab._ESQUEMA, columna
         campos = set(grab.Llamada.__dataclass_fields__)
@@ -1333,3 +1340,616 @@ class TestLosTramosSeguidos:
             _grabar(ruta, T0 + timedelta(seconds=40 * n), 18.0, [("principal", GROQ, 9.0, "")])
         texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
         assert "Los lotes más grandes" in texto and "Los tramos seguidos" not in texto
+
+
+# ── 04-12-2026 · La fecha del servicio (la del RIPS) y cómo quedó lo reescrito ──────────
+# Yesid corrió la medición en el PC con las grabaciones del 01-12: de 239 análisis, a 154
+# se les pidió escribir otra vez por «afirma_el_contrato_sin_fecha». Esa regla solo salta
+# cuando la fecha del servicio no salió del RIPS de la carpeta de la factura. Las
+# grabaciones dicen en qué facturas faltó y cómo quedó cada escrito; con `--rips` el
+# comando abre el RIPS de esas facturas y dice por qué no dio la fecha.
+
+CON_FECHA = {"fecha_servicio_rips": "2026-10-12", "bloqueado_para_radicar": False}
+SIN_FECHA = {"fecha_servicio_rips": None, "bloqueado_para_radicar": False}
+INSISTIO = {
+    "fecha_servicio_rips": None,
+    "bloqueado_para_radicar": True,
+    "motivos_bloqueo": [medir.MOTIVO_DEL_CONTRATO_SIN_FECHA],
+}
+POR_OTRA_COSA = {
+    "fecha_servicio_rips": None,
+    "bloqueado_para_radicar": True,
+    "motivos_bloqueo": ["Falta el soporte que la entidad pidió"],
+}
+SIN_RIPS = "HUS0000990555"
+CON_DOS_JSON = "HUS0000990777"
+SOLO_PDF = "HUS0000990999"
+NO_ESTA = "HUS0000990888"
+
+
+def _pedido_del_contrato() -> str:
+    """El pedido de reintento de verdad, con el mensaje de la regla del contrato sin fecha."""
+    mensaje = (
+        "Falta la fecha del servicio y sin ella no se sabe qué contrato ni qué tarifa "
+        "regían, pero el escrito afirma la vigencia o la tarifa del contrato: «X»."
+    )
+    return _pedido_de_verdad(
+        [{"regla": medir.REGLA_DEL_CONTRATO_SIN_FECHA, "mensaje": mensaje, "sugerencia": "Quita"}]
+    )
+
+
+@pytest.fixture
+def con_y_sin_fecha(tmp_path):
+    """Cuatro facturas: una con la fecha del RIPS en todos sus análisis, una sin ella en
+    ninguno, una con la fecha en unos sí y en otros no, y una grabada antes de ese dato."""
+    ruta = tmp_path / "grabaciones_glosas.db"
+    una = [("principal", GROQ, 9.0, "")]
+    dos = [*una, ("reintento", GROQ, 7.0, "")]
+    cuando = T0
+    for _ in range(3):
+        cuando += timedelta(seconds=40)
+        _grabar(ruta, cuando, 10.0, una, resultado=CON_FECHA)
+    # Sin la fecha en ninguno: cuatro se escribieron otra vez por afirmar el contrato; de
+    # esos, dos insistieron y quedaron NO LISTO, uno quedó NO LISTO por otra cosa y uno
+    # quedó LISTO. El quinto no afirmó nada.
+    for resultado in (INSISTIO, INSISTIO, POR_OTRA_COSA, SIN_FECHA):
+        cuando += timedelta(seconds=40)
+        _grabar(
+            ruta,
+            cuando,
+            20.0,
+            dos,
+            factura=SIN_RIPS,
+            codigo="TA0801",
+            pedido=_pedido_del_contrato(),
+            resultado=resultado,
+        )
+    cuando += timedelta(seconds=40)
+    _grabar(ruta, cuando, 10.0, una, factura=SIN_RIPS, codigo="TA0801", resultado=SIN_FECHA)
+    # Con la fecha en unos y en otros no.
+    for resultado in (CON_FECHA, SIN_FECHA, CON_FECHA):
+        cuando += timedelta(seconds=40)
+        _grabar(ruta, cuando, 10.0, una, factura=CON_DOS_JSON, eps="Sura", resultado=resultado)
+    # Una grabación de antes: el resultado no trae ese dato.
+    cuando += timedelta(seconds=40)
+    _grabar(ruta, cuando, 10.0, una, factura=NO_ESTA)
+    return ruta
+
+
+class TestLaFechaDelServicioSegunLoGrabado:
+    def _texto(self, ruta) -> str:
+        return "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+
+    def test_cada_analisis_dice_si_tuvo_la_fecha_y_como_quedo(self, con_y_sin_fecha):
+        grabados = medir.leer_grabaciones(con_y_sin_fecha)
+        assert [g.con_fecha_del_rips for g in grabados] == [
+            *[True] * 3,
+            *[False] * 5,
+            True,
+            False,
+            True,
+            None,
+        ]
+        assert [g.no_listo for g in grabados[3:8]] == [True, True, True, False, False]
+        assert [g.por_el_contrato for g in grabados[3:8]] == [True, True, False, False, False]
+        assert grabados[-1].no_listo is None and not grabados[-1].por_el_contrato
+        assert grabados[3].como_se_escribio == SIN_RIPS
+
+    def test_dice_a_cuantos_les_falto_y_de_que_facturas(self, con_y_sin_fecha):
+        texto = self._texto(con_y_sin_fecha)
+        assert (
+            "La fecha del servicio (sale del RIPS que está en la carpeta de la factura): la "
+            "tuvieron 5 análisis · les faltó a 6, de 2 facturas." in texto
+        )
+        assert f"Sin la fecha en ninguno de sus análisis, 1: {SIN_RIPS} (POSITIVA, 5)" in texto
+        assert (
+            f"Con la fecha en unos análisis y en otros no, 1: {CON_DOS_JSON} "
+            "(SURA, sin la fecha 1 de 3)" in texto
+        )
+        assert "De esos 6, a 4 se les pidió escribir otra vez por afirmarlo." in texto
+        assert "corra este mismo comando con --rips al final" in texto
+
+    def test_la_factura_que_tuvo_la_fecha_no_se_nombra(self, con_y_sin_fecha):
+        """Ni la grabada antes de ese dato: de esa no se sabe."""
+        texto = self._texto(con_y_sin_fecha)
+        assert FACTURA_GRABADA not in texto and NO_ESTA not in texto
+
+    def test_como_quedaron_los_que_se_escribieron_otra_vez(self, con_y_sin_fecha):
+        texto = self._texto(con_y_sin_fecha)
+        assert (
+            "Cómo quedaron esos 4 después de escribirse otra vez: LISTO, 1 · NO LISTO, 3." in texto
+        )
+        assert (
+            f"De los 4 de «{medir.REGLA_DEL_CONTRATO_SIN_FECHA}», quedaron NO LISTO por lo "
+            "mismo 2: ahí la IA volvió a afirmar el contrato." in texto
+        )
+
+    def test_lo_reescrito_sin_ese_dato_no_cuenta_como_listo(self, lote_con_reintentos):
+        """Las grabaciones de antes no dicen cómo quedó el escrito: no se da por LISTO."""
+        texto = self._texto(lote_con_reintentos)
+        assert "Por qué se le pidió escribir otra vez, en 4 análisis" in texto
+        assert "Cómo quedaron" not in texto
+
+    def test_los_del_contrato_son_solo_los_de_esa_regla(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        dos = [("principal", GROQ, 9.0, ""), ("reintento", GROQ, 7.0, "")]
+        otra = [d for d in _defectos_de_verdad() if d["regla"] == "valor_no_textual"]
+        _grabar(ruta, T0, 20.0, dos, pedido=_pedido_de_verdad(otra), resultado=POR_OTRA_COSA)
+        _grabar(
+            ruta,
+            T0 + timedelta(minutes=1),
+            20.0,
+            dos,
+            pedido=_pedido_del_contrato(),
+            resultado=INSISTIO,
+        )
+        # Y uno de antes, sin el dato: se reescribió, y no se sabe cómo quedó.
+        _grabar(ruta, T0 + timedelta(minutes=2), 20.0, dos, pedido=_pedido_del_contrato())
+        texto = self._texto(ruta)
+        assert "Por qué se le pidió escribir otra vez, en 3 análisis" in texto
+        assert (
+            "Cómo quedaron esos 2 después de escribirse otra vez: LISTO, 0 · NO LISTO, 2." in texto
+        )
+        assert (
+            f"De los 1 de «{medir.REGLA_DEL_CONTRATO_SIN_FECHA}», quedaron NO LISTO por lo mismo 1"
+            in texto
+        )
+
+    def test_si_a_ninguno_le_falto_lo_dice_en_un_renglon(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n in range(2):
+            _grabar(ruta, T0 + timedelta(minutes=n), 9.0, [], resultado=CON_FECHA)
+        texto = self._texto(ruta)
+        assert "la tuvieron 2 análisis, y no le faltó a ninguno." in texto
+        assert "--rips" not in texto and "Cómo quedaron" not in texto
+
+    def test_las_grabaciones_de_antes_no_dicen_nada_de_la_fecha(self, grabaciones):
+        """El resultado de esas no trae el dato: ni «la tuvieron» ni «les faltó»."""
+        texto = self._texto(grabaciones)
+        assert "La fecha del servicio" not in texto and "Cómo quedaron" not in texto
+
+    def test_un_resultado_danado_queda_sin_ese_dato(self, con_y_sin_fecha):
+        import sqlite3
+
+        con = sqlite3.connect(str(con_y_sin_fecha))
+        import zlib
+
+        con.execute("UPDATE glosa_grabada SET resultado = ? WHERE id = 1", (b"no es zlib",))
+        # Y uno que se deja abrir, pero no es el resultado de un análisis.
+        con.execute(
+            "UPDATE glosa_grabada SET resultado = ? WHERE id = 2", (zlib.compress(b"[1, 2]"),)
+        )
+        con.commit()
+        con.close()
+        grabados = medir.leer_grabaciones(con_y_sin_fecha)
+        assert [g.con_fecha_del_rips for g in grabados[:3]] == [None, None, True]
+        assert "la tuvieron 3 análisis" in self._texto(con_y_sin_fecha)
+
+    def test_son_muchas_facturas_se_nombran_las_primeras(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n in range(medir.FACTURAS_QUE_SE_NOMBRAN + 3):
+            for vez in range(n + 1):
+                _grabar(
+                    ruta,
+                    T0 + timedelta(minutes=30 * n, seconds=vez),
+                    9.0,
+                    [],
+                    factura=f"HUS00009901{n:02d}",
+                    resultado=SIN_FECHA,
+                )
+        texto = self._texto(ruta)
+        # La que más análisis tiene sin la fecha va primero, y la que menos no se nombra.
+        assert "ninguno de sus análisis, 11: HUS0000990110 (POSITIVA, 11) · " in texto
+        assert "HUS0000990103 (POSITIVA, 4) · y 3 más" in texto
+        assert "HUS0000990100" not in texto
+
+    def test_no_saca_nada_del_paciente(self, con_y_sin_fecha):
+        texto = self._texto(con_y_sin_fecha)
+        for dato in (PACIENTE, "FICTICIO", "HISTORIA CLINICA", "«X»"):
+            assert dato not in texto, dato
+
+    def test_lee_lo_que_escribe_el_motor_de_verdad(self):
+        """Si el motor cambia esos nombres, el comando del PC dejaría de contar y no se
+        vería aquí."""
+        from app.models.schemas import GlosaResult
+        from app.services import marcas_de_bloqueo, rips_fechas_atencion
+
+        for campo in (
+            medir.CAMPO_DE_LA_FECHA_DEL_RIPS,
+            "bloqueado_para_radicar",
+            "motivos_bloqueo",
+        ):
+            assert campo in GlosaResult.model_fields, campo
+        motivos = [motivo for _titulo, motivo in marcas_de_bloqueo.MARCAS_DE_BLOQUEO]
+        assert medir.MOTIVO_DEL_CONTRATO_SIN_FECHA in motivos
+        motor = (RAIZ / "app" / "services" / "glosa_service.py").read_text(encoding="utf-8")
+        assert f'"regla": "{medir.REGLA_DEL_CONTRATO_SIN_FECHA}"' in motor
+        assert medir.ESPERA_DEL_MOTOR_S == rips_fechas_atencion.ESPERA_MAXIMA_S
+        # La fecha va vacía cuando no salió del RIPS: así lo arma el análisis.
+        assert (
+            "fecha_servicio_rips=(_fecha_servicio if _rips_servicio is not None else None)" in motor
+        )
+
+
+def _un_rips(factura: str, fecha: str = "2026-10-12") -> dict:
+    """Un RIPS de juguete con la forma de la Res. 2275, con una hospitalización."""
+    return {
+        "numDocumentoIdObligado": "900006037",
+        "numFactura": factura,
+        "usuarios": [
+            {
+                "tipoDocumentoIdentificacion": "CC",
+                "numDocumentoIdentificacion": "1",
+                "codSexo": "F",
+                "fechaNacimiento": "1985-04-12",
+                "servicios": {
+                    "hospitalizacion": [
+                        {
+                            "fechaInicioAtencion": f"{fecha} 08:00",
+                            "fechaEgreso": f"{fecha} 18:00",
+                            "codDiagnosticoPrincipal": "S720",
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+
+
+@pytest.fixture
+def servidor(tmp_path, monkeypatch):
+    """El servidor de soportes de juguete, y su índice guardado por el indexador del motor.
+
+    · la factura sin la fecha en ningún análisis tiene un `.json` que no es un RIPS;
+    · la otra tiene dos: el primero por nombre no es un RIPS, y el segundo sí;
+    · la tercera solo tiene PDF, y la cuarta no tiene ningún archivo."""
+    from app.services import soportes_autodiscovery_service as sas
+
+    raiz = tmp_path / "radicacion_2026"
+    carpeta = raiz / "DICIEMBRE 2026 - SOPORTES RADICACION" / "POSITIVA" / "ENV-1"
+    carpeta.mkdir(parents=True)
+
+    def pdf(nombre: str) -> None:
+        (carpeta / nombre).write_bytes(b"%PDF-1.4\n" + b"x" * 300)
+
+    (carpeta / "HUS990555.json").write_text(json.dumps({"otra": "cosa"}), encoding="utf-8")
+    pdf("FEV_900006037_HUS990555.pdf")
+    (carpeta / "Anexo_HUS990777.json").write_text(json.dumps({"otra": "cosa"}), encoding="utf-8")
+    (carpeta / "Rips_HUS990777.json").write_text(
+        json.dumps(_un_rips(CON_DOS_JSON)), encoding="utf-8"
+    )
+    pdf("FEV_900006037_HUS990999.pdf")
+    pdf("HEV_900006037_HUS990999.pdf")
+    indice = tmp_path / "soportes_indice.json"
+    monkeypatch.setenv("SOPORTES_INDICE_RUTA", str(indice))
+    sas.SoportesIndexer(raiz=str(raiz)).rebuild()
+    assert indice.is_file()
+    return indice
+
+
+class TestElIndiceDeSoportesDelMotor:
+    def test_lee_la_lista_de_cada_factura_del_indice_de_verdad(self, servidor):
+        archivos, armado = medir.archivos_en_el_indice(
+            servidor, [SIN_RIPS, CON_DOS_JSON, SOLO_PDF, NO_ESTA]
+        )
+        assert sorted(a["nombre_archivo"] for a in archivos[SIN_RIPS]) == [
+            "FEV_900006037_HUS990555.pdf",
+            "HUS990555.json",
+        ]
+        assert [
+            a["nombre_archivo"] for a in medir.los_rips_que_lee_el_motor(archivos[CON_DOS_JSON])
+        ] == [
+            "Anexo_HUS990777.json",
+            "Rips_HUS990777.json",
+        ]
+        assert medir.los_rips_que_lee_el_motor(archivos[SOLO_PDF]) == []
+        assert archivos[NO_ESTA] is None
+        assert armado is not None and armado.year >= 2026
+
+    def test_el_orden_es_el_del_motor(self, servidor, monkeypatch):
+        """El motor abre el primer RIPS de `lookup`: el comando tiene que nombrar ese."""
+        from app.services import soportes_autodiscovery_service as sas
+
+        archivos, _ = medir.archivos_en_el_indice(servidor, [CON_DOS_JSON])
+        del_motor = [
+            s["nombre_archivo"]
+            for s in sas.SoportesIndexer(raiz=str(servidor.parent / "radicacion_2026")).lookup(
+                CON_DOS_JSON, auto_rebuild=False
+            )
+            if s["tipo"] == "rips"
+        ]
+        assert del_motor == [
+            a["nombre_archivo"] for a in medir.los_rips_que_lee_el_motor(archivos[CON_DOS_JSON])
+        ]
+        assert len(del_motor) == 2
+        # Por nombre, lleguen como lleguen.
+        sueltos = [
+            {"tipo": "rips", "ruta": "z", "nombre_archivo": "Rips_HUS1.json"},
+            {"tipo": "rips", "ruta": "a", "nombre_archivo": "HUS1.json"},
+            {"tipo": "rips", "ruta": "", "nombre_archivo": "AAA_sin_ruta.json"},
+            {"tipo": "cuv", "ruta": "c", "nombre_archivo": "AAA_HUS1_CUV.json"},
+        ]
+        assert [a["nombre_archivo"] for a in medir.los_rips_que_lee_el_motor(sueltos)] == [
+            "HUS1.json",
+            "Rips_HUS1.json",
+        ]
+
+    @pytest.mark.parametrize("escrita", ["HUS0000990777", "HUS990777", "990777", "hus0000990777"])
+    def test_la_factura_se_busca_como_la_guarda_el_motor(self, servidor, escrita):
+        from app.services.soportes_autodiscovery_service import normalizar_factura
+
+        assert medir._llave_del_indice(escrita) == normalizar_factura(escrita) == "990777"
+        archivos, _ = medir.archivos_en_el_indice(servidor, [escrita])
+        assert len(archivos[escrita]) == 2
+
+    def test_un_numero_parecido_no_es_la_misma_factura(self, servidor, tmp_path):
+        archivos, _ = medir.archivos_en_el_indice(servidor, ["HUS99077", "HUS1990777"])
+        assert archivos == {"HUS99077": None, "HUS1990777": None}
+        # Ni al revés: la 990777 no es el final de la 1990777.
+        larga = tmp_path / "larga.json"
+        larga.write_text(json.dumps({"indice": {"1990777": [{"tipo": "rips"}]}}), encoding="utf-8")
+        archivos, _ = medir.archivos_en_el_indice(larga, ["HUS990777", "HUS1990777"])
+        assert archivos["HUS990777"] is None and len(archivos["HUS1990777"]) == 1
+
+    def test_un_indice_grande_se_lee_por_pedazos(self, tmp_path):
+        """La lista de una factura con muchos archivos no cabe en el primer pedazo."""
+        filas = [
+            {
+                "tipo": "rips",
+                "ruta": f"Y:/x/{n}.json",
+                "nombre_archivo": f"{n:05d}.json" + "x" * 200,
+            }
+            for n in range(2000)
+        ]
+        indice = tmp_path / "i.json"
+        indice.write_text(
+            json.dumps({"raiz": "Y:/", "construido_en": 0, "indice": {"7": filas, "8": []}}),
+            encoding="utf-8",
+        )
+        archivos, armado = medir.archivos_en_el_indice(indice, ["HUS7", "HUS8"])
+        assert len(archivos["HUS7"]) == 2000 and archivos["HUS8"] == []
+        assert armado is None
+
+    def test_un_archivo_que_no_es_el_indice(self, tmp_path):
+        otro = tmp_path / "otro.json"
+        otro.write_text('{"cualquier": "cosa"}', encoding="utf-8")
+        with pytest.raises(ValueError, match="no tiene la forma del índice"):
+            medir.archivos_en_el_indice(otro, ["HUS1"])
+
+
+class TestPorQueFaltoLaFechaDelRips:
+    def _bloque(self, grabaciones, indice, **mas) -> str:
+        return "\n".join(
+            medir.bloque_de_los_rips(medir.leer_grabaciones(grabaciones), indice, **mas)
+        )
+
+    def test_dice_que_hay_en_la_carpeta_de_cada_factura(self, con_y_sin_fecha, servidor):
+        texto = self._bloque(con_y_sin_fecha, servidor)
+        assert texto.startswith("D) POR QUÉ FALTÓ LA FECHA DEL RIPS (lo que hay hoy en la carpeta")
+        assert f"{SIN_RIPS} · POSITIVA · sin la fecha en 5 de 5 análisis" in texto
+        assert "RIPS en el índice: 1. El motor abre solo el primero." in texto
+        assert "1. HUS990555.json (" in texto
+        assert "no da la fecha: el archivo no es un RIPS (no trae el arreglo `usuarios`)" in texto
+        assert "→ Ninguno da la fecha: el motor no tiene de dónde sacarla." in texto
+
+    def test_el_segundo_rips_si_da_la_fecha_y_el_motor_no_lo_abre(self, con_y_sin_fecha, servidor):
+        texto = self._bloque(con_y_sin_fecha, servidor)
+        assert f"{CON_DOS_JSON} · SURA · sin la fecha en 1 de 3 análisis" in texto
+        assert "1. Anexo_HUS990777.json" in texto
+        assert "2. Rips_HUS990777.json" in texto
+        assert "da la fecha: ingreso el 12/10/2026 (hospitalizacion)" in texto
+        assert (
+            "→ El motor abre el primero, que no da la fecha, y el 2 sí la da: es un arreglo "
+            "del motor" in texto
+        )
+
+    def test_el_primero_da_la_fecha_hoy(self, tmp_path, servidor):
+        """El RIPS está y se lee: el día del análisis no se tuvo."""
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], factura=CON_DOS_JSON, resultado=SIN_FECHA)
+        (servidor.parent / "radicacion_2026").joinpath(
+            "DICIEMBRE 2026 - SOPORTES RADICACION", "POSITIVA", "ENV-1", "Anexo_HUS990777.json"
+        ).write_text(json.dumps(_un_rips(CON_DOS_JSON, "2026-11-03")), encoding="utf-8")
+        texto = self._bloque(ruta, servidor)
+        assert "1. Anexo_HUS990777.json" in texto and "ingreso el 03/11/2026" in texto
+        assert "→ Hoy el motor sí saca la fecha. El día del análisis no la tuvo" in texto
+
+    def test_la_factura_sin_ningun_rips_y_la_que_no_esta(self, tmp_path, servidor):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], factura=SOLO_PDF, resultado=SIN_FECHA)
+        _grabar(ruta, T0 + timedelta(hours=1), 9.0, [], factura=NO_ESTA, resultado=SIN_FECHA)
+        texto = self._bloque(ruta, servidor)
+        assert (
+            "El índice tiene 2 archivos de esa factura y ninguno es un RIPS (FEV: 1, HEV: 1)."
+            in texto
+        )
+        assert "El índice del motor no tiene ningún archivo de esa factura." in texto
+
+    def test_el_rips_de_otra_factura_no_da_la_fecha(self, tmp_path, servidor):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], factura=SIN_RIPS, resultado=SIN_FECHA)
+        (servidor.parent / "radicacion_2026").joinpath(
+            "DICIEMBRE 2026 - SOPORTES RADICACION", "POSITIVA", "ENV-1", "HUS990555.json"
+        ).write_text(json.dumps(_un_rips("HUS0000111222")), encoding="utf-8")
+        texto = self._bloque(ruta, servidor)
+        assert "es el RIPS de otra factura (HUS0000111222)" in texto
+        assert "→ Ninguno da la fecha" in texto
+
+    def test_el_archivo_que_ya_no_esta_en_el_servidor(self, tmp_path, servidor):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], factura=SIN_RIPS, resultado=SIN_FECHA)
+        (servidor.parent / "radicacion_2026").joinpath(
+            "DICIEMBRE 2026 - SOPORTES RADICACION", "POSITIVA", "ENV-1", "HUS990555.json"
+        ).unlink()
+        assert "no da la fecha: no se encontró el archivo" in self._bloque(ruta, servidor)
+
+    def test_el_servidor_que_no_responde_no_deja_el_comando_esperando(
+        self, con_y_sin_fecha, servidor
+    ):
+        import threading
+
+        from types import SimpleNamespace
+
+        suelta = threading.Event()
+
+        def colgado(_ruta):
+            # Contesta bien, pero tarde: sin el tope, el comando se quedaría esperándolo.
+            suelta.wait(5)
+            return SimpleNamespace(
+                factura="", fecha_ingreso=datetime(2026, 10, 12), tipo_atencion="", problema=""
+            )
+
+        try:
+            texto = self._bloque(con_y_sin_fecha, servidor, lector=colgado, espera=0.05)
+        finally:
+            suelta.set()
+        assert texto.count("el servidor no respondió en ") == 3
+        assert "da la fecha: ingreso" not in texto and "→ Ninguno da la fecha" in texto
+
+    def test_dice_cuando_tarda_mas_de_lo_que_espera_el_motor(self):
+        from types import SimpleNamespace
+
+        leido = SimpleNamespace(
+            factura="HUS990555",
+            fecha_ingreso=datetime(2026, 10, 12, 8, 0),
+            tipo_atencion="URGENCIAS",
+            problema="",
+        )
+        dicho, da = medir.que_dice_el_rips(leido, "HUS0000990555", 4.2)
+        assert da and "se leyó en 4,2 s: el motor espera 3 s y sigue sin la fecha" in dicho
+        dicho, da = medir.que_dice_el_rips(leido, "HUS0000990555", 0.3)
+        assert da and dicho.endswith("(urgencias) · se leyó en 0,3 s")
+
+    def test_de_un_error_de_estructura_sale_el_campo_y_no_el_valor(self):
+        from types import SimpleNamespace
+
+        leido = SimpleNamespace(
+            factura="",
+            fecha_ingreso=None,
+            tipo_atencion="",
+            problema=(
+                "el RIPS no cumple la estructura de la Resolución 2275: 1 validation error for "
+                "RipsFactura usuarios.0.servicios.consultas.3.fechaInicioAtencion Input should "
+                f"be a valid datetime [type=x, input_value='{PACIENTE} 63510000']"
+            ),
+        )
+        dicho, da = medir.que_dice_el_rips(leido, "HUS1", 0.1)
+        assert not da
+        assert (
+            "no da la fecha: el RIPS no cumple la estructura de la Resolución 2275 (campo "
+            "usuarios.0.servicios.consultas.3.fechaInicioAtencion) · se leyó" in dicho
+        )
+        assert PACIENTE not in dicho and "63510000" not in dicho
+
+    def test_la_fecha_del_archivo_solo_si_el_indice_la_trae(self):
+        cuando = datetime(2026, 12, 2, 14, 15, tzinfo=timezone.utc).timestamp()
+        assert medir._fecha_del_archivo({"fecha_mod": cuando}) == ", del 02/12/2026 09:15"
+        for sin_fecha in ({}, {"fecha_mod": 0}, {"fecha_mod": None}, {"fecha_mod": "x"}):
+            assert medir._fecha_del_archivo(sin_fecha) == "", sin_fecha
+
+    def test_el_lector_que_revienta_se_dice_sin_su_texto(self, con_y_sin_fecha, servidor):
+        def revienta(_ruta):
+            raise RuntimeError(f"no pude con {PACIENTE}")
+
+        texto = self._bloque(con_y_sin_fecha, servidor, lector=revienta)
+        assert "no se pudo leer (RuntimeError)" in texto and PACIENTE not in texto
+
+    def test_el_lector_es_el_del_motor(self):
+        from app.services.rips_fechas_atencion import fechas_de_archivo
+
+        assert medir._lector_del_motor() is fechas_de_archivo
+
+    def test_sin_facturas_sin_fecha_lo_dice(self, grabaciones, servidor):
+        assert self._bloque(grabaciones, servidor) == (
+            "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: en esos días no le faltó a ninguna factura."
+        )
+
+    def test_sin_el_indice_dice_donde_buscarlo(self, con_y_sin_fecha, tmp_path):
+        texto = self._bloque(con_y_sin_fecha, tmp_path / "no_hay.json")
+        assert "no se encontró el índice de soportes del motor" in texto and "--indice" in texto
+
+    def test_un_indice_que_no_se_deja_leer(self, con_y_sin_fecha, tmp_path):
+        malo = tmp_path / "malo.json"
+        malo.write_text("{}", encoding="utf-8")
+        texto = self._bloque(con_y_sin_fecha, malo)
+        assert "el índice de soportes no se dejó leer (ValueError" in texto
+
+    def test_no_saca_nada_del_paciente(self, con_y_sin_fecha, servidor):
+        texto = self._bloque(con_y_sin_fecha, servidor)
+        for dato in (PACIENTE, "FICTICIO", "63510000", "1985"):
+            assert dato not in texto, dato
+
+    def test_no_cambia_ni_el_indice_ni_las_grabaciones_ni_los_rips(self, con_y_sin_fecha, servidor):
+        import hashlib
+
+        def huella() -> dict:
+            archivos = [con_y_sin_fecha, servidor, *servidor.parent.rglob("*.json")]
+            return {str(a): hashlib.sha256(a.read_bytes()).hexdigest() for a in archivos}
+
+        antes = huella()
+        self._bloque(con_y_sin_fecha, servidor)
+        assert huella() == antes
+
+
+class TestElComandoConRips:
+    def _correr(self, capsys, *argumentos) -> tuple[int, str, str]:
+        codigo = medir.main([str(a) for a in argumentos])
+        salida = capsys.readouterr()
+        return codigo, salida.out, salida.err
+
+    def test_con_rips_sale_el_bloque_d_despues_del_c(
+        self, con_y_sin_fecha, servidor, tmp_path, capsys
+    ):
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        codigo, dicho, avisos = self._correr(
+            capsys,
+            "--registro", registro,
+            "--grabaciones", con_y_sin_fecha,
+            "--desde", "2026-12-01",
+            "--hasta", "2026-12-01",
+            "--rips",
+            "--indice", servidor,
+        )  # fmt: skip
+        assert codigo == 0
+        assert dicho.index("C) LO QUE GRABÓ EL MOTOR") < dicho.index("D) POR QUÉ FALTÓ LA FECHA")
+        assert "2. Rips_HUS990777.json" in dicho
+        # Lo que tarda avisa que sigue vivo, y no se mezcla con el informe.
+        assert "Buscando el RIPS de las facturas sin la fecha" in avisos
+        assert "…abriendo HUS990555.json" in avisos and "abriendo" not in dicho
+
+    def test_sin_rips_no_abre_nada(self, con_y_sin_fecha, servidor, tmp_path, capsys, monkeypatch):
+        monkeypatch.setattr(medir, "bloque_de_los_rips", lambda *a, **k: pytest.fail("no se pidió"))
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        codigo, dicho, _ = self._correr(
+            capsys, "--registro", registro, "--grabaciones", con_y_sin_fecha, "--dias", 9999
+        )
+        assert codigo == 0 and "D) POR QUÉ" not in dicho
+
+    def test_el_indice_por_defecto_es_el_que_guarda_el_motor(self, monkeypatch):
+        from app.services import soportes_autodiscovery_service as sas
+
+        monkeypatch.delenv("SOPORTES_INDICE_RUTA", raising=False)
+        del_motor = sas.SoportesIndexer._ruta_cache(object.__new__(sas.SoportesIndexer))
+        assert medir.INDICE_POR_DEFECTO.name == del_motor.name == "soportes_indice.json"
+        assert medir.INDICE_POR_DEFECTO.parent.name == del_motor.parent.name == "data"
+
+    def test_un_indice_que_no_existe(self, con_y_sin_fecha, tmp_path, capsys):
+        codigo, dicho, _ = self._correr(
+            capsys, "--grabaciones", con_y_sin_fecha, "--rips", "--indice", tmp_path / "no.json"
+        )
+        assert codigo == 2 and "No existe:" in dicho
+
+    def test_con_rips_y_sin_grabaciones_lo_dice(self, tmp_path, capsys, monkeypatch):
+        monkeypatch.setattr(medir, "GRABACIONES_POR_DEFECTO", tmp_path / "no_hay.db")
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        codigo, dicho, _ = self._correr(capsys, "--registro", registro, "--rips")
+        assert codigo == 0
+        assert "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: sin las grabaciones de esos días" in dicho
+
+    def test_el_lanzador_y_la_guia_dicen_como_se_pide(self):
+        lanzador = (RAIZ / "tools" / "MEDIR_TIEMPOS_DE_ANALIZAR.cmd").read_text(encoding="utf-8")
+        guia = (RAIZ / "docs" / "TIEMPOS_DE_ANALIZAR.md").read_text(encoding="utf-8")
+        assert "--rips" in lanzador and "--rips" in guia

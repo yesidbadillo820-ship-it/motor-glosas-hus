@@ -14,10 +14,12 @@ REM  Con eso se sabe que arreglar para que "Analizar todos" corra mas
 REM  rapido.
 REM
 REM  SOLO LEE: no abre la base del motor, no llama a la IA y no cambia
-REM  nada. No saca facturas, pacientes ni correos: solo segundos,
-REM  cuentas, el nombre de la entidad, el tipo de glosa (TA, SO...),
-REM  el nombre de las reglas del motor que hicieron escribir otra vez
-REM  y el numero de la glosa (GL-...) de las mas lentas.
+REM  nada. No saca pacientes ni correos: solo segundos, cuentas, el
+REM  nombre de la entidad, el tipo de glosa (TA, SO...), el nombre de
+REM  las reglas del motor que hicieron escribir otra vez y el numero de
+REM  la glosa (GL-...) de las mas lentas. El numero de la factura sale
+REM  solo donde hace falta para ir a buscar su RIPS: las facturas a las
+REM  que les falto la fecha del servicio.
 REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
 REM  DONDE: en la carpeta donde corre el motor (C:\motor-glosas\repo).
@@ -28,6 +30,11 @@ REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-
 REM        Solo ese dia (el dia entero, hora de Bogota).
 REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --dias 2
 REM        Solo los ultimos 2 dias.
+REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-01 --rips
+REM        Ademas abre el RIPS de las facturas a las que les falto la
+REM        fecha del servicio y dice por que (bloque D). Lee el indice de
+REM        soportes del motor y esos RIPS del servidor; usa el lector de
+REM        RIPS del motor, asi que necesita el venv del motor.
 REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --salida "D:\USUARIO CARTERA\Documents\tiempos.txt"
 REM        Lo mismo, y lo deja en ese archivo (fuera del repositorio).
 REM ====================================================================
@@ -38,7 +45,8 @@ cd /d "%~dp0\.."
 set "PYTHONIOENCODING=utf-8"
 
 REM --- El mismo Python del motor. Este programa solo usa lo que trae
-REM     Python: no necesita las librerias del motor ni instala nada. ------
+REM     Python: no instala nada. Con --rips carga el lector de RIPS del
+REM     motor, que si necesita las librerias del venv. --------------------
 set "PYEXE="
 if exist "venv\Scripts\python.exe" set "PYEXE=venv\Scripts\python.exe"
 if not defined PYEXE ( py -3 -c "import sys" >nul 2>&1 && set "PYEXE=py -3" )

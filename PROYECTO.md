@@ -240,9 +240,16 @@ Lo de esta semana, con su fuente:
 - 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
   del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
   (rama `opencode/por-que-se-escribe-dos-veces`).
-- Falta volver a correrlo en el PC con las mismas fechas, y medir un lote con la versión
-  de hoy. Con eso se escoge el arreglo: lo que se le pide a la IA, varios a la vez, el
-  mapa de folios por factura o las tarifas sin IA.
+- 04-12, 1:15 p. m.: Yesid lo corrió. De 203 análisis reescritos, 154 fueron por
+  `afirma_el_contrato_sin_fecha`: a la factura le faltó la fecha del servicio (la del
+  RIPS) y el escrito afirmó el contrato. El mapa de folios no pesa. Qué hace el motor sin
+  el RIPS es la pregunta P-185, que decide Yesid.
+- 04-12: el comando dice a qué facturas les faltó la fecha y cómo quedaron los escritos
+  reescritos. Con `--rips` abre el RIPS de esas facturas y dice por qué no dio la fecha
+  (rama `opencode/siifa-centavos-del-resumen`, con los centavos del RESUMEN de SIIFA).
+- Falta correrlo en el PC con `--rips`, y medir un lote con la versión de hoy. Con eso
+  se sabe si el motor lee mal el RIPS o si no estaba. Siguen por escoger: varios a la vez
+  y las tarifas sin IA.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
