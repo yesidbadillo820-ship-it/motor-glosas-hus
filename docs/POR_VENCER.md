@@ -162,9 +162,11 @@ el orden en que se escribieron. De cada una dice una de cuatro cosas:
 | YA NO CORRE | Quedó cerrada de otra manera: levantada, aceptada, conciliada, archivada o anulada. Dice cuál. |
 | NO ESTÁ EN EL MOTOR | No hay ninguna glosa de esa factura. Si solo tiene copias ocultas de la caja de conceptos, lo dice. |
 
+Así se ve, con datos de ejemplo:
+
 ```
-HUS0000570465 · YA ESTÁ RADICADA
-  radicada el 30/11 · GI-33-5784-2026 · Correo, desde el motor · SANITAS EPS · $ 21.488.164
+HUS0000… · YA ESTÁ RADICADA
+  radicada el 30/11 · GI-33-…-2026 · Correo, desde el motor · SANITAS EPS · $ 2.000.000
       evidencia en el disco: SÍ
 ```
 

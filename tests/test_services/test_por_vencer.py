@@ -867,7 +867,7 @@ def _radicada(**campos) -> dict:
     datos = dict(
         estado="RESPONDIDA",
         workflow_state="RADICADA_EN_EPS",
-        numero_radicado="GI-33-5784-2026",
+        numero_radicado="GI-33-9784-2026",
         radicado_en=datetime(2026, 11, 30, 15, 0),
         radicado_por="ana@hus.test",
         radicado_observacion="Enviado por el motor desde glosas@hus.test a la entidad.",
@@ -882,25 +882,25 @@ def _fichas(db, *facturas: str) -> dict[str, pv.DeLaFactura]:
 
 def test_la_que_sigue_contra_el_reloj_trae_la_ficha_del_informe(db):
     """La misma ficha que saldría en el informe: los días, el escrito y el canal."""
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19), **_calificada("LISTO"))
-    (ficha,) = _fichas(db, "HUS0000570942").values()
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19), **_calificada("LISTO"))
+    (ficha,) = _fichas(db, "HUS0000970942").values()
     assert ficha.situacion == pv.CONTRA_EL_RELOJ
     (fila,) = ficha.corren
-    assert (fila.factura, fila.dias, fila.vence) == ("HUS0000570942", 4, date(2026, 12, 11))
+    assert (fila.factura, fila.dias, fila.vence) == ("HUS0000970942", 4, date(2026, 12, 11))
     assert (fila.escrito, fila.gestor) == (pv.LISTO, GESTORA)
-    assert fila == _por_factura(db)["HUS0000570942"]
+    assert fila == _por_factura(db)["HUS0000970942"]
     assert (ficha.radicadas, ficha.cerradas, ficha.ocultas) == ([], [], 0)
 
 
 def test_la_radicada_dice_cuando_con_que_gi_y_por_donde(db):
     """Ya no sale en el informe, y es la que el plan llama «sin constancia»: aquí se ve
     la fecha, el GI y el canal, con la cuenta del control de envíos."""
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
-    (ficha,) = _fichas(db, "HUS0000570465").values()
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
+    (ficha,) = _fichas(db, "HUS0000970465").values()
     assert ficha.situacion == pv.RADICADA
     assert (ficha.corren, ficha.cerradas) == ([], [])
     (envio,) = ficha.radicadas
-    assert (envio.fecha, envio.gi) == (date(2026, 11, 30), "GI-33-5784-2026")
+    assert (envio.fecha, envio.gi) == (date(2026, 11, 30), "GI-33-9784-2026")
     assert envio.canal == "Correo, desde el motor"
     assert envio.valor_glosado == 100_000.0
 
@@ -909,12 +909,12 @@ def test_la_radicada_a_mano_y_sin_gi_lo_dice_tal_cual(db):
     """Lo que no está escrito sale vacío: no se inventa un GI ni una fecha."""
     _glosa(
         db,
-        "HUS0000570786",
+        "HUS0000970786",
         "MUNDIAL DE SEGUROS",
         date(2026, 11, 10),
         **_radicada(numero_radicado="12345", radicado_en=None, radicado_observacion="en el portal"),
     )
-    (envio,) = _fichas(db, "HUS0000570786")["HUS0000570786"].radicadas
+    (envio,) = _fichas(db, "HUS0000970786")["HUS0000970786"].radicadas
     assert (envio.fecha, envio.gi, envio.radicado_de_la_entidad) == (None, "", "12345")
     assert envio.canal == "A mano, con «Marcar radicada»"
 
@@ -922,30 +922,30 @@ def test_la_radicada_a_mano_y_sin_gi_lo_dice_tal_cual(db):
 def test_la_que_envio_el_robot_de_subir_excel_sale_aunque_su_glosa_siga_corriendo(db):
     """El robot de «Subir Excel» (MUTUAL SER) no marca la glosa: en el motor sigue contra
     el reloj. La ficha trae las dos cosas, para que se vea que falta marcarla."""
-    _glosa(db, "HUS0000572027", "MUTUAL SER EPS", date(2026, 11, 24))
+    _glosa(db, "HUS0000972027", "MUTUAL SER EPS", date(2026, 11, 24))
     db.add(
         EnvioFacturaRecord(
             entidad="MUTUAL SER",
-            factura="HUS572027",
+            factura="HUS972027",
             estado="ENVIADA",
-            valor=3_986_934.0,
+            valor=398_600.0,
             enviada_en=datetime(2026, 12, 2, 16, 0),
         )
     )
     db.commit()
-    (ficha,) = _fichas(db, "HUS0000572027").values()
+    (ficha,) = _fichas(db, "HUS0000972027").values()
     assert ficha.situacion == pv.CONTRA_EL_RELOJ
-    assert [f.factura for f in ficha.corren] == ["HUS0000572027"]
+    assert [f.factura for f in ficha.corren] == ["HUS0000972027"]
     (envio,) = ficha.radicadas
     assert (envio.fecha, envio.glosa) == (date(2026, 12, 2), None)
     assert envio.canal == "Robot del portal, desde «Subir Excel»"
 
 
 def test_la_que_el_robot_dejo_a_medias_no_cuenta_como_enviada(db):
-    _glosa(db, "HUS0000572027", "MUTUAL SER EPS", date(2026, 11, 24))
-    db.add(EnvioFacturaRecord(entidad="MUTUAL SER", factura="HUS0000572027", estado="LLENADA"))
+    _glosa(db, "HUS0000972027", "MUTUAL SER EPS", date(2026, 11, 24))
+    db.add(EnvioFacturaRecord(entidad="MUTUAL SER", factura="HUS0000972027", estado="LLENADA"))
     db.commit()
-    assert _fichas(db, "HUS0000572027")["HUS0000572027"].radicadas == []
+    assert _fichas(db, "HUS0000972027")["HUS0000972027"].radicadas == []
 
 
 @pytest.mark.parametrize(
@@ -959,8 +959,8 @@ def test_la_que_el_robot_dejo_a_medias_no_cuenta_como_enviada(db):
     ],
 )
 def test_la_cerrada_de_otra_manera_dice_el_estado_que_la_cierra(db, campos, estado):
-    _glosa(db, "HUS0000560001", "FAMISANAR", date(2026, 10, 1), valor_objetado=55_000.0, **campos)
-    (ficha,) = _fichas(db, "HUS0000560001").values()
+    _glosa(db, "HUS0000960001", "FAMISANAR", date(2026, 10, 1), valor_objetado=55_000.0, **campos)
+    (ficha,) = _fichas(db, "HUS0000960001").values()
     assert ficha.situacion == pv.CERRADA
     (cerrada,) = ficha.cerradas
     assert (cerrada.estado, cerrada.valor) == (estado, 55_000.0)
@@ -969,82 +969,82 @@ def test_la_cerrada_de_otra_manera_dice_el_estado_que_la_cierra(db, campos, esta
 
 
 def test_la_que_no_esta_en_el_motor(db):
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
     (ficha,) = _fichas(db, "HUS0000999999").values()
     assert (ficha.factura, ficha.situacion, ficha.ocultas) == ("HUS0000999999", pv.NO_ESTA, 0)
 
 
 def test_las_copias_ocultas_no_cuentan_pero_se_dicen(db):
     """Las copias viejas de la caja de conceptos van ocultas (P-267): no son la glosa."""
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19), estado="DUPLICADA_OCULTA")
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19), estado="DUPLICADA_OCULTA")
-    (ficha,) = _fichas(db, "HUS0000570942").values()
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19), estado="DUPLICADA_OCULTA")
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19), estado="DUPLICADA_OCULTA")
+    (ficha,) = _fichas(db, "HUS0000970942").values()
     assert (ficha.situacion, ficha.ocultas) == (pv.NO_ESTA, 2)
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    (ficha,) = _fichas(db, "HUS0000570942").values()
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    (ficha,) = _fichas(db, "HUS0000970942").values()
     assert (ficha.situacion, len(ficha.corren), ficha.ocultas) == (pv.CONTRA_EL_RELOJ, 1, 2)
 
 
-@pytest.mark.parametrize("escrita", ["HUS0000570942", "HUS570942", "570942", " hus0000570942 "])
+@pytest.mark.parametrize("escrita", ["HUS0000970942", "HUS970942", "970942", " hus0000970942 "])
 def test_la_misma_factura_escrita_de_varias_maneras(db, escrita):
-    """Y sin confundirla con otra que termina igual: la 1570942 no es la 570942."""
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    _glosa(db, "HUS0001570942", "FAMISANAR", date(2026, 11, 19))
+    """Y sin confundirla con otra que termina igual: la 1970942 no es la 970942."""
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    _glosa(db, "HUS0001970942", "FAMISANAR", date(2026, 11, 19))
     (ficha,) = _fichas(db, escrita).values()
-    assert ficha.factura == "HUS0000570942"
-    assert [f.factura for f in ficha.corren] == ["HUS0000570942"]
+    assert ficha.factura == "HUS0000970942"
+    assert [f.factura for f in ficha.corren] == ["HUS0000970942"]
 
 
 def test_las_pedidas_van_como_las_guarda_el_motor_sin_repetir_y_en_su_orden():
-    escritas = ["HUS570942", "570942", " hus0000570942 ", "", "HUS0000570465", "  ", "abc"]
-    assert pv.las_pedidas(escritas) == ["HUS0000570942", "HUS0000570465", "ABC"]
+    escritas = ["HUS970942", "970942", " hus0000970942 ", "", "HUS0000970465", "  ", "abc"]
+    assert pv.las_pedidas(escritas) == ["HUS0000970942", "HUS0000970465", "ABC"]
 
 
 def test_la_consulta_por_factura_con_otro_dia_como_hoy(db):
     """Recibida el 19-11: el 04-12 le quedan 4 días hábiles; el 09-12, 2 (el 8 es festivo)."""
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    info = pv.como_estan(db, ["HUS0000570942"], hoy=date(2026, 12, 9))
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    info = pv.como_estan(db, ["HUS0000970942"], hoy=date(2026, 12, 9))
     assert (info["hoy"], info["facturas"][0].corren[0].dias) == (date(2026, 12, 9), 2)
 
 
 def test_la_guardada_sin_ceros_tambien_se_encuentra(db):
-    _glosa(db, "HUS570942", "FAMISANAR", date(2026, 11, 19))
-    (ficha,) = _fichas(db, "HUS0000570942").values()
-    assert [f.factura for f in ficha.corren] == ["HUS570942"]
+    _glosa(db, "HUS970942", "FAMISANAR", date(2026, 11, 19))
+    (ficha,) = _fichas(db, "HUS0000970942").values()
+    assert [f.factura for f in ficha.corren] == ["HUS970942"]
 
 
 def test_salen_en_el_orden_en_que_se_pidieron_y_sin_repetir(db):
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
     info = pv.como_estan(
-        db, ["HUS0000999999", "570465", "HUS0000570942", "HUS570465", "", "  "], hoy=HOY
+        db, ["HUS0000999999", "970465", "HUS0000970942", "HUS970465", "", "  "], hoy=HOY
     )
     assert [(f.factura, f.situacion) for f in info["facturas"]] == [
         ("HUS0000999999", pv.NO_ESTA),
-        ("HUS0000570465", pv.RADICADA),
-        ("HUS0000570942", pv.CONTRA_EL_RELOJ),
+        ("HUS0000970465", pv.RADICADA),
+        ("HUS0000970942", pv.CONTRA_EL_RELOJ),
     ]
     assert info["hoy"] == HOY
 
 
 def test_con_una_radicada_y_otra_corriendo_la_factura_sigue_contra_el_reloj(db):
     """La respuesta inicial ya salió y llegó la ratificación: manda la que corre."""
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 10, 10), **_radicada())
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 11, 19), etapa="RATIFICADA")
-    (ficha,) = _fichas(db, "HUS0000570465").values()
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 10, 10), **_radicada())
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 11, 19), etapa="RATIFICADA")
+    (ficha,) = _fichas(db, "HUS0000970465").values()
     assert ficha.situacion == pv.CONTRA_EL_RELOJ
     assert (len(ficha.corren), len(ficha.radicadas), ficha.cerradas) == (1, 1, [])
 
 
 def test_no_filtra_por_gestor_y_dice_de_quien_es_cada_una(db):
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    _glosa(db, "HUS0000570943", "FAMISANAR", date(2026, 11, 19), gestor_nombre="LUIS OTRO")
-    fichas = _fichas(db, "HUS0000570942", "HUS0000570943")
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    _glosa(db, "HUS0000970943", "FAMISANAR", date(2026, 11, 19), gestor_nombre="LUIS OTRO")
+    fichas = _fichas(db, "HUS0000970942", "HUS0000970943")
     assert [f.corren[0].gestor for f in fichas.values()] == [GESTORA, "LUIS OTRO"]
 
 
 def test_sin_facturas_no_consulta_nada(db):
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
     hechas = []
     motor = db.get_bind()
 
@@ -1063,7 +1063,7 @@ def test_sin_facturas_no_consulta_nada(db):
 def test_muchas_facturas_se_buscan_por_tandas(db, monkeypatch):
     monkeypatch.setattr(pv, "FACTURAS_POR_CONSULTA", 2)
     monkeypatch.setattr(pv, "TANDA", 2)
-    numeros = [f"HUS00005709{n:02d}" for n in range(7)]
+    numeros = [f"HUS00009709{n:02d}" for n in range(7)]
     for numero in numeros:
         _glosa(db, numero, "FAMISANAR", date(2026, 11, 19))
     fichas = _fichas(db, *numeros)
@@ -1096,8 +1096,8 @@ def test_la_consulta_por_factura_tampoco_hace_una_por_cada_una(db):
 
 
 def test_la_consulta_por_factura_no_trae_el_nombre_del_paciente(db):
-    _glosa(db, "HUS0000570942", "FAMISANAR", date(2026, 11, 19))
-    _glosa(db, "HUS0000570465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
-    _glosa(db, "HUS0000560001", "FAMISANAR", date(2026, 10, 1), estado="LEVANTADA")
-    info = pv.como_estan(db, ["HUS0000570942", "HUS0000570465", "HUS0000560001"], hoy=HOY)
+    _glosa(db, "HUS0000970942", "FAMISANAR", date(2026, 11, 19))
+    _glosa(db, "HUS0000970465", "SANITAS EPS", date(2026, 11, 10), **_radicada())
+    _glosa(db, "HUS0000960001", "FAMISANAR", date(2026, 10, 1), estado="LEVANTADA")
+    info = pv.como_estan(db, ["HUS0000970942", "HUS0000970465", "HUS0000960001"], hoy=HOY)
     assert "PACIENTE" not in repr(info) and "1098765432" not in repr(info)
