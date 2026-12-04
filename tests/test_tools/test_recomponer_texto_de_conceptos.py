@@ -133,3 +133,86 @@ def test_cuantas_de_cada_entidad():
     filas = [{"eps": "COOSALUD"}] * 3 + [{"eps": "FAMISANAR EPS"}] * 2 + [{"eps": None}]
     assert comando.por_entidad(filas) == "COOSALUD 3 · FAMISANAR EPS 2 · SIN ENTIDAD 1"
     assert comando.por_entidad(filas, cuantas=1) == "COOSALUD 3 · otras 3"
+
+
+# ─── 04-12-2026 (P-307): lo que falta, el tope de prueba y la lista para el robot ───
+
+
+def test_dice_cuantos_conceptos_le_faltan_a_cada_una(con_la_base, capsys, monkeypatch):
+    import app.services.recepcion_service as recepcion
+
+    monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 300)  # ni rehecha cabe
+    assert comando.main([]) == 0
+    salida = capsys.readouterr().out
+    faltan = recepcion.conceptos_que_no_caben(
+        recepcion.componer_texto_desde_conceptos(con_la_base, con_la_base.get(GlosaRecord, 1))
+    )
+    assert faltan > 0
+    assert f"SIGUE CORTADO (faltan {faltan})" in salida
+    assert f"Conceptos que la IA no lee en ellas: {faltan}." in salida
+
+
+def test_con_otro_tope_solo_lee(con_la_base, capsys, monkeypatch):
+    import app.services.recepcion_service as recepcion
+
+    monkeypatch.setattr(recepcion, "_MAX_TEXTO_CONCEPTOS", 300)
+    assert comando.main(["--tope", "45000"]) == 0
+    salida = capsys.readouterr().out
+    assert "Con un tope de 45.000 letras; el motor usa 300. Solo se lee." in salida
+    assert "cortado → entero" in salida and "Siguen cortadas después: 0." in salida
+    assert _texto(con_la_base, 1) == CORTADO  # no se guardó nada
+    assert recepcion._MAX_TEXTO_CONCEPTOS == 300  # el tope del motor no cambió
+
+
+def test_con_otro_tope_no_se_guarda(con_la_base, capsys):
+    assert comando.main(["--tope", "45000", "--aplicar"]) == 2
+    assert "--tope solo lee" in capsys.readouterr().out
+    assert _texto(con_la_base, 1) == CORTADO
+    assert comando.main(["--tope", "500"]) == 2
+
+
+def test_mas_de_50000_avisa_el_limite_del_campo(con_la_base, capsys):
+    assert comando.main(["--tope", "60000"]) == 0
+    assert "admite hasta 50.000 letras" in capsys.readouterr().out
+
+
+def test_aplicar_deja_la_lista_para_el_robot_sin_coosalud(
+    con_la_base, capsys, monkeypatch, tmp_path
+):
+    db = con_la_base
+    db.add(GlosaRecord(id=4, eps="COOSALUD EPS S.A.", factura="HUS0000000004",
+                       texto_glosa_original=CORTADO))  # fmt: skip
+    for i in range(3):
+        db.add(
+            ConceptoGlosaRecord(
+                glosa_id=4,
+                codigo_glosa="CO0701",
+                cups_codigo=f"A{i}",
+                cups_descripcion=f"MEDICAMENTO {i}",
+                valor_objetado=1_000 * (i + 1),
+                observacion_eps=OBS,
+            )
+        )
+    db.commit()
+    lista = tmp_path / "RECOMPONER_TEXTO.txt"
+    monkeypatch.setattr(comando, "ruta_de_la_lista", lambda momento: lista)
+    assert comando.main(["--aplicar"]) == 0
+    salida = capsys.readouterr().out
+    assert lista.read_text(encoding="utf-8").split() == ["GL-1"]  # sin la de COOSALUD
+    assert "(1, sin las 1 de COOSALUD, que se contestan en VCO)" in salida
+    assert f'reanalizar_glosas.py --archivo "{lista}" --desde "' in salida
+
+
+def test_la_hora_desde_es_el_minuto_siguiente():
+    from datetime import datetime
+
+    assert comando.hora_desde(datetime(2026, 12, 4, 9, 5, 30)) == "04-12-2026 09:06"
+    assert comando.hora_desde(datetime(2026, 12, 4, 9, 5)) == "04-12-2026 09:05"
+
+
+def test_la_lista_la_lee_el_robot(tmp_path):
+    """La lista sale en el formato que lee `reanalizar_glosas.py`."""
+    from tools.reanalizar_glosas import leer_glosas
+
+    ids, raros = leer_glosas("GL-1\nGL-25\n")
+    assert ids == [1, 25] and not raros

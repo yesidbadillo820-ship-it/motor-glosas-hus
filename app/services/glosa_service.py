@@ -26041,6 +26041,18 @@ class GlosaService:
             from app.services.marcas_de_bloqueo import motivo_revision_fallida
 
             _motivos_bloqueo = [*_motivos_bloqueo, motivo_revision_fallida(_revisiones_fallidas)]
+        # 04-12-2026 (P-307: la lectura del PC dio 362 glosas con el texto cortado). Si al
+        # texto de la importación no le cupieron todos los conceptos, la IA no leyó esos, y
+        # el escrito no lo decía. Va con lo que se completa antes de radicar, que se ve en
+        # la pantalla y en el Excel de los robots, y el piloto no lo radica solo. No es un
+        # defecto del escrito: volver a analizar no lo arregla, lo revisa el auditor. No
+        # toca el escrito.
+        from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+        _faltan_datos = [
+            *_faltan_datos,
+            *avisos_del_texto_de_la_glosa(str(getattr(data, "tabla_excel", "") or "")),
+        ]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello

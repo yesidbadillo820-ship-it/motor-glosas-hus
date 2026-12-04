@@ -4937,6 +4937,27 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
       del ADRES quedó con 4.133 letras de 30.000.
     - Para volver a analizar las que se rehicieron, `tools/reanalizar_glosas.py` hace lo
       del botón «Re-analizar con IA» con una lista de glosas.
+  - *Lo propuso Claude el 04-12-2026, con la lectura del PC (362 siguen cortadas, 85 sin
+    contar las de COOSALUD); se hizo sin preguntar por G-68:*
+    - Entra primero cada glosa distinta con lo mínimo: como el resumen, pero con 400
+      letras de la observación. Con lo que sobra, todas pasan a resumidas (1.500 letras)
+      y después a enteras (40 servicios), en su orden.
+    - Si ni con lo mínimo caben todas, entran primero las más cortas, para que la IA lea
+      el mayor número de glosas distintas. La marca cuenta los conceptos que quedaron
+      por fuera.
+    - Antes, los primeros bloques entraban con sus 40 servicios y se gastaban el sitio,
+      y las causales de atrás se quedaban por fuera aunque cupieran resumidas.
+    - Si aun así faltan conceptos, el análisis lo dice en «antes de radicar, complete»:
+      «Falta revisar N concepto(s) de la glosa que la IA no leyó…». Sale en la pantalla
+      y en el Excel de los robots, y el piloto no la radica solo. No toca el escrito ni
+      lo vuelve NO LISTO. Tampoco se pierde al corregir el escrito a mano, al refinarlo
+      o al calificarlo sin IA.
+    - `recomponer_texto_de_conceptos.py` dice cuántos conceptos le faltan a cada glosa
+      cortada y cuántos en total.
+      - Con `--tope 45000` muestra cómo quedarían con otro tope, sin guardar nada. Es el
+        dato de P-307.
+      - Con `--aplicar` deja en Documentos la lista de las que cambiaron, sin las de
+        COOSALUD, y el comando del robot que las vuelve a analizar.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 - **MG-36 · Que el motor domine la normativa del sector: el plan está en
@@ -12547,10 +12568,28 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   campo que lee la IA admite hasta 50.000 letras. ¿Se sube el tope? Con más letras quedan
   enteras más glosas, pero cada análisis de esas le manda más texto a la IA, y eso cuesta
   más.
-  - *Mientras tanto:* el tope sigue en 30.000. Desde el 03-12, el bloque que no cabe entero
-    va resumido (MG-35), así que ninguna causal queda por fuera.
-  - *Antes de decidir:* volver a correr la lectura en el PC (`recomponer_texto_de_conceptos.py`,
-    sin `--aplicar`) para ver cuántas siguen cortadas con el arreglo.
+  - *Mientras tanto:* el tope sigue en 30.000.
+  - *04-12-2026, la lectura del PC (con el #1411):* siguen cortadas 362, y no se rehace
+    ninguna.
+    - 277 son de COOSALUD.
+    - Las otras 85: FAMISANAR 31, MUTUAL SER 21, ADRES 16 (en la base sale con dos
+      nombres: «ADRES-ACCIDENTES…» 9 y «ADRES ACCIDENTES…» 7), DIRECCION DE SANIDAD 4,
+      POSITIVA 4, EPS FAMILIAR 2 y otras 7.
+    - En cada una de las 362, la IA no lee algunos conceptos: la marca solo sale cuando
+      falta alguno.
+  - *Corrección del 04-12-2026:* aquí decía que «ninguna causal queda por fuera» desde el
+    arreglo del 03-12. No era cierto: lo dijo Claude sin comprobarlo, y la lectura del
+    04-12 lo desmintió.
+  - *Lo hecho el 04-12-2026 (MG-35, lo propuso Claude):* cada glosa distinta entra primero
+    con lo mínimo, y si aun así faltan conceptos, el análisis lo dice antes de radicar.
+  - *Antes de decidir:*
+    - correr la lectura otra vez en el PC, cuando tenga el arreglo del 04-12;
+    - correrla también con `--tope 45000`, que muestra cuántas quedarían enteras con
+      45.000 letras sin guardar nada.
+
+    Así se sabe cuántas siguen cortadas con el reparto nuevo y cuántas se arreglarían
+    subiendo el tope. Con más de 45.000 habría que subir también el límite de 50.000 del
+    campo que lee la IA.
   *(03-12-2026 · `bitacora/2026-12-01_0944_los-conceptos-repetidos-…` · decide Yesid)*
   - *03-12-2026:* se anotó primero como P-306, el mismo número de «Validar» y «Mi día»,
     que OpenCode fusionó antes (#1405). Se renumeró a P-307 sin cambiarle el texto. Los

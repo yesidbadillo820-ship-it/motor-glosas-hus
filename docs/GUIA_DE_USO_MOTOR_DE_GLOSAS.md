@@ -46,7 +46,7 @@ pantalla; aquí va el resumen.
 | **Conciliaciones** | El renglón sin decidir se avisa igual en todas partes y el calendario no repite mesas. Desde el 17-11-2026, la mesa muestra la respuesta que se dio a la glosa inicial y avisa al cerrar si un renglón reparte de más. Desde el 19-11-2026, la mesa en pantalla se une sola con su mesa del calendario, al cerrarla las glosas quedan CONCILIADAS con el valor del acta, y la sugerencia sabe cuándo el motor ya defendió la glosa. | 3.7 |
 | **Objeciones DGH** | La celda del servicio vacía se marca como regla incumplida, y la fecha va con la hora de Bogotá. Desde el 19-11-2026, el archivo con renglones negativos o en $0 se baja solo después de aclararlos con la entidad. | 3.8 |
 | **Pre-auditoría** | Los arreglos de la prueba en vivo, y las reglas para volver a cargar un envío (el del ADRES no tiene tope). | 3.9 |
-| **Importar recepción** | Casilla «No enviar correos de esta importación». Desde el 19-11-2026, las glosas en $0 no van a la IA. Desde el 03-12-2026, en el texto de una glosa grande ninguna causal se queda por fuera. | 3.10 |
+| **Importar recepción** | Casilla «No enviar correos de esta importación». Desde el 19-11-2026, las glosas en $0 no van a la IA. Desde el 04-12-2026, en el texto de una glosa grande entra primero cada causal con lo mínimo, y si aun así falta algún concepto, el análisis lo avisa antes de radicar. | 3.10 |
 | **6 · Consultar** | «Tarifas y normas» (antes «Normatividad») ahora tiene dos pestañas: «Liquidador de tarifas» y «Normas». Los soportes que se suben a mano se guardan en la carpeta del motor, no en el servidor. La malla contractual dice de qué fecha es. | 3.11, 4.11 y 4.20 |
 | **Informes, Mando ejecutivo y Tablero** | Las tres pantallas sacan las cuentas de una sola fuente; «Export ERP» y «Auto-balancear» quedan apagados. | 3.12 y 4.15 |
 | **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» toma la fecha de recepción del libro cuando el lote no la trae, y por encima del tope de costo pide confirmarlo. Al subir un libro de recepción, las glosas sin fecha la reciben solas. Desde el 03-12-2026 recibe también el ZIP de VCO de COOSALUD y arma el paquete completo. | 2.2, 4.1, 4.21 |
@@ -1266,14 +1266,18 @@ rescate de las 6 a. m. la mandan a la IA hasta que tenga su valor: cada escrito
 cuesta.
 
 **El texto de las glosas grandes** (desde el 01-12-2026, MG-35). El texto que lee la IA
-junta en un bloque los renglones con la misma glosa, y no pasa de 30.000 letras. Si aun
-así no cabe, desde el 03-12-2026 el bloque que no cabe entero va resumido: su causal,
-cuántos renglones trae, el total y el comienzo de la observación, que avisa que sigue.
-Así ninguna causal se queda por fuera. Antes, el primer bloque que no cabía se llevaba
-todos los de después. En una glosa que ya estaba en la base, el texto se rehace en el PC
-con `tools/recomponer_texto_de_conceptos.py`. El escrito no cambia solo: se rehace con
-`tools/reanalizar_glosas.py`, que hace lo del botón «Re-analizar con IA» con una lista
-de glosas. Cada glosa es una llamada a la IA.
+junta en un bloque los renglones con la misma glosa, y no pasa de 30.000 letras.
+- Si aun así no cabe, desde el 04-12-2026 entra primero cada causal con lo mínimo: su
+  código, cuántos renglones trae, el total y el comienzo de la observación, que avisa que
+  sigue. Con lo que sobra se completan las observaciones, y después los servicios.
+- Si ni así caben todas, el análisis lo dice en «antes de radicar, complete»: cuántos
+  conceptos no leyó la IA, para que el auditor los revise en los conceptos de la glosa.
+  El aviso sigue aunque el escrito se corrija a mano.
+- En una glosa que ya estaba en la base, el texto se rehace en el PC con
+  `tools/recomponer_texto_de_conceptos.py`. Con `--aplicar` deja en Documentos la lista
+  para volver a analizarlas, sin las de COOSALUD.
+- El escrito no cambia solo: se rehace con `tools/reanalizar_glosas.py`, que hace lo del
+  botón «Re-analizar con IA» con una lista de glosas. Cada glosa es una llamada a la IA.
 
 **Las devoluciones no son glosas** (desde el 18-11-2026; así lo pidió Cartera). El
 libro trae sus hojas: INICIAL y RATIFICADA para las glosas, y DEVOLUCIONES (con la
