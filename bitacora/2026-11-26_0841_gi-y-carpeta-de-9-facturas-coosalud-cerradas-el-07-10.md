@@ -236,16 +236,52 @@ número nuevo o si entraban al 5595. Contestó: «metalas en el GI-33-5595-2026�
     - si Z: no se ve o le falta un pantallazo viejo, Documentos queda listo y en
       el PDF de Z: no se toca nada.
 
+**Lo que dio en el PC (26-11, 12:24).** Yesid corrió el bloque de las 3.
+- **Documentos quedó listo.**
+  - SOPORTES del 5595 tenía 395 pantallazos, no 387, y además un Word,
+    `EVIDENCIAS VCO COOSALUD 09-10-2026.docx`, que no se tocó.
+  - El PDF anterior tenía 395 páginas, sin carátula. Quedó guardado en el
+    RESPALDO.
+  - Se copiaron los 3, y el PDF nuevo tiene 399 páginas: la carátula y 398
+    pantallazos.
+- **En Z: no se pudo.** Dijo «SOPORTES de Z: tiene 0 pantallazos» y dio
+  `WinError 3` al copiar.
+  - La causa: escrita como `\\Prime\servidor_cartera_glosas\…`, la ruta de un
+    pantallazo dentro de SOPORTES llega a 261 letras, y Windows no pasa de 259.
+    Con la letra Z: son 232.
+  - La carpeta SOPORTES, de 240 letras, sí se veía. Por eso el bloque no dijo
+    «NO SE VE».
+  - En Z: no se escribió nada: las tres copias fallaron antes de crear el
+    archivo, y el PDF no se tocó.
+- **8 facturas del 5595 no son de las 390** (395 menos 387). Ya estaban en el
+  PDF anterior.
+- **Se le dio el bloque corregido.** Ahora:
+  - entra a Z: por la letra Z:, o por `\\?\UNC\…` si la letra no está;
+  - lee las carpetas por su listado;
+  - dice cuáles son las 8 y si están en las copias del control de septiembre y
+    octubre.
+- **Cómo se probó:** con el estado real (Documentos hecho, Z: sin tocar, las 8
+  de más y el Word).
+  - Z: quedó con 398 pantallazos y el PDF igual al de Documentos.
+  - Correrlo otra vez no cambió nada.
+  - Lo de la ruta larga no se puede probar aquí, porque no hay Windows. Lo
+    prueba la corrida en el PC.
+
 #### PENDIENTE
 
 - El paquete del 09-10 (390):
   - Yesid escribe GI-33-5595-2026 en el control de Z:, en T445:T823,
     T971:T972, T974 y T977:T981. Antes mira que la fila 445 sea la
     HUS0000347159 y la 823 la HUS0000558020.
-  - Las 3 (HUS366393, HUS366738 y HUS366960) van al 5595, por orden de él:
-    que corra el bloque `meter_3_en_5595.py` y pegue la pantalla. Después
+  - Las 3 (HUS366393, HUS366738 y HUS366960) van al 5595, por orden de él.
+    En Documentos ya están. Falta que corra el bloque corregido, que las
+    copia a Z: y cambia el PDF de allá, y que pegue la pantalla. Después
     escribe el GI-33-5595-2026 también en T973, T975 y T976. Con eso el 5595
     queda en T445:T823 y T971:T981, que son las 390.
+  - Las 8 facturas del 5595 que no son de las 390: ver en la pantalla del
+    bloque cuáles son y si les falta el GI en el control.
+  - El Word `EVIDENCIAS VCO COOSALUD 09-10-2026.docx` de SOPORTES no tiene las
+    3. Si debe tenerlas, lo dice él.
   - La fecha: el 29/10 se queda mientras él no diga otra cosa. Si quiere la
     del pantallazo, sale de la columna FECHA DEL PANTALLAZO de la hoja
     FACTURAS del libro:
