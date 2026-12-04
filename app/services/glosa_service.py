@@ -19126,6 +19126,9 @@ class GlosaService:
                 # 25-11-2026 (tarea 52): el primer día de la atención, el mismo con
                 # que el revisor de citas mira las normas derogadas.
                 primer_dia_del_servicio=_primera_del_rips,
+                # 04-12-2026 (P-309): sin la fecha del RIPS, el primer pedido ya
+                # avisa lo que el segundo intento pedía quitar (P-45, MG-12).
+                fecha_cierta=_fecha_servicio_cierta is not None,
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -20671,6 +20674,8 @@ class GlosaService:
                         # final (`contrato_sin_fecha.afirmaciones_del_contrato`).
                         try:
                             from app.services.contrato_sin_fecha import (
+                                DEFIENDE_CON_HECHOS_Y_NORMAS as _defiende_sf,
+                                NO_AFIRMES_EL_CONTRATO as _no_afirmes_sf,
                                 afirmaciones_del_contrato as _afirma_ctr_sf,
                                 es_ficha_sin_fecha as _es_ficha_sf,
                             )
@@ -20689,12 +20694,11 @@ class GlosaService:
                                                 "el escrito afirma la vigencia o la tarifa del "
                                                 "contrato: «" + " / ".join(_frases_sf)[:400] + "»."
                                             ),
+                                            # 04-12-2026 (P-309): las mismas palabras
+                                            # del primer pedido (`build_user_prompt`).
                                             "sugerencia": (
-                                                "Quita esas frases. No digas que un contrato "
-                                                "está vigente, que rige o rigió la atención, ni "
-                                                "que la cubre o la ampara, ni cuál es su tarifa "
-                                                "o su valor pactado. Defiende la glosa con los "
-                                                "hechos y las normas."
+                                                f"Quita esas frases. {_no_afirmes_sf} "
+                                                f"{_defiende_sf}"
                                             ),
                                         }
                                     )

@@ -5085,8 +5085,18 @@ def build_user_prompt(
     unidades: int = 0,
     hecho_sin_historia: bool = False,
     primer_dia_del_servicio=None,
+    fecha_cierta: bool = True,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `fecha_cierta` (04-12-2026, P-309): `fecha_hecho` es de verdad la del servicio,
+    la de ingreso del RIPS. Con `False` es la de radicación o la de recepción, o
+    no hay ninguna (P-45: «¿la fecha de radicación vale como fecha del servicio?
+    no»). En una glosa de contrato o de tarifa con un contrato en la ficha, el
+    BLOQUE 1 avisa entonces que falta la fecha del servicio y le quita al escrito
+    la frase de la tarifa y la del contrato, con las palabras del segundo intento
+    (`contrato_sin_fecha.NO_AFIRMES_EL_CONTRATO`). Antes solo lo avisaba cuando el
+    contrato de hoy ya había terminado.
 
     `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
     según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
@@ -6063,6 +6073,27 @@ def build_user_prompt(
     _la_causal_toca_el_contrato = _la_glosa_toca_contrato_o_tarifa(
         prefijo, codigos_completos, concepto_oficial, texto_glosa
     )
+    # 04-12-2026 (P-309) — SIN LA FECHA DEL RIPS, AUNQUE EL CONTRATO DE HOY RIJA.
+    #
+    # Es la ficha que `contrato_sin_fecha.con_la_fecha_que_falta` marca desde el
+    # 28-10-2026 (caso 6 de la prueba a mano; P-45 y P-135): hay contrato, la causal
+    # lo toca y la fecha no es la del servicio. Con esa marca, `analizar` pide el
+    # segundo intento si el escrito afirma la vigencia o la tarifa del contrato
+    # (`afirma_el_contrato_sin_fecha`) y, si insiste, lo deja NO LISTO.
+    #
+    # Hasta hoy el primer pedido no lo sabía: recibía la ficha entera y el molde
+    # del párrafo 1 («…CONFORME A LA TARIFA PACTADA DE [TARIFA] EN EL CONTRATO [Nº]
+    # VIGENTE ENTRE…»), escribía esa frase y el motor se la mandaba quitar. La
+    # medición del 01-12-2026 (239 análisis grabados en el PC) lo contó: de los 203
+    # con segundo intento, 154 fueron por esto, y 79 solo por esto. Se pregunta con
+    # la misma función del freno, para que los dos decidan igual.
+    _falta_la_fecha_del_rips = False
+    if not fecha_cierta and not _contrato_sin_fecha and _la_causal_toca_el_contrato:
+        from app.services.contrato_sin_fecha import con_la_fecha_que_falta, es_ficha_sin_fecha
+
+        _falta_la_fecha_del_rips = es_ficha_sin_fecha(
+            con_la_fecha_que_falta(contrato, None, codigo, texto_glosa)
+        )
     # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-03). La ALERTA DE
     # VIGENCIA (arriba) le dicta a la IA una frase sobre el contrato («…FUERA DE LA
     # VIGENCIA DEL CONTRATO CITADO POR LA EPS…») y salía también donde el BLOQUE 1
@@ -6948,6 +6979,29 @@ def build_user_prompt(
             "invoques principios del contrato (pacta sunt servanda). Si "
             "usas una cláusula del bloque de cláusulas literales, nómbrala por su número. "
             "Deja vacíos <contrato> y <tarifa>.\n" + _molde_sin_contrato
+        )
+    elif _falta_la_fecha_del_rips:
+        # 04-12-2026 (P-309). Los datos del contrato se quedan, como los recibía el
+        # segundo intento: lo que cambia es que la orden llega antes de escribir.
+        # Los renglones dejan de llamarse «vigente» y «pactada», para no darle a la
+        # IA un rótulo que dice lo que no puede afirmar (lección del 25-08-2026). Y
+        # va el molde sin la frase del contrato: el de las instrucciones fijas la
+        # dicta, y con ella no hay primer escrito que pase. Reemplaza la nota del
+        # contrato que no se ha leído (MG-13): esa manda llenar las dos casillas.
+        from app.services.contrato_sin_fecha import (
+            DEFIENDE_CON_HECHOS_Y_NORMAS,
+            NO_AFIRMES_EL_CONTRATO,
+        )
+
+        _etiqueta_contrato = "Contrato         "
+        _etiqueta_tarifa = "Tarifa            "
+        _nota_contrato = (
+            "\n  ⚠ FALTA LA FECHA DEL SERVICIO (la de radicación o la de recepción no lo "
+            "es): sin ella no se sabe si este contrato cubría la atención ni qué tarifa "
+            f"regía. En el <argumento>: {NO_AFIRMES_EL_CONTRATO} Tampoco que se facturó "
+            "conforme a él o a lo pactado, y no uses la cláusula anti-ratificación de las "
+            "glosas TA. Deja vacíos <contrato> y <tarifa>: el recuadro del papel dirá que "
+            "no están determinados.\n" + _molde_sin_contrato + " " + DEFIENDE_CON_HECHOS_Y_NORMAS
         )
 
     # Regla de oro para la IA: los datos del BLOQUE 1 son AUTORITATIVOS.

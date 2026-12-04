@@ -57,6 +57,20 @@ import re
 import unicodedata
 from functools import lru_cache
 
+# 04-12-2026 (P-309) — LO QUE NO SE AFIRMA, CON LAS MISMAS PALABRAS LAS DOS VECES.
+# La medición del 01-12-2026 (239 análisis grabados en el PC) mostró que en 154 de
+# los 203 que pidieron un segundo intento el motivo fue este freno: faltaba la fecha
+# del servicio y el primer escrito afirmó la vigencia o la tarifa del contrato. El
+# primer pedido no se lo decía a la IA cuando el contrato de hoy sigue vigente
+# (`con_la_fecha_que_falta`), y las instrucciones fijas le dictan esa frase. Ahora
+# el primer pedido (`glosa_ia_prompts.build_user_prompt`) y el segundo intento
+# (`glosa_service.analizar`) dicen lo mismo, y lo dicen de aquí.
+NO_AFIRMES_EL_CONTRATO = (
+    "No digas que un contrato está vigente, que rige o rigió la atención, ni que la cubre "
+    "o la ampara, ni cuál es su tarifa o su valor pactado."
+)
+DEFIENDE_CON_HECHOS_Y_NORMAS = "Defiende la glosa con los hechos y las normas."
+
 # El contrato y sus nombres. «CONTRACTUAL» va aparte (abajo): no es el contrato.
 # 11-11-2026 (batería masiva, tanda 3, M224): con el FOMAG lo pactado está en el
 # «Acta de Negociación Tarifaria No. 012» (así la nombra la ficha del motor), y «EL

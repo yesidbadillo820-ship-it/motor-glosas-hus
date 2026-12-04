@@ -100,6 +100,10 @@ _MOTIVO_COBRO_DOBLE = "Niega el cobro doble que precisa la entidad sin un regist
 _PEDIDO_COBRO_DOBLE = "El escrito niega el cobro doble que precisa la entidad"
 _MOTIVO_SIN_FECHA = "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio"
 _PEDIDO_SIN_FECHA = "Falta la fecha del servicio y sin ella no se sabe qué contrato"
+# 04-12-2026 (P-309): el aviso que ahora lleva el PRIMER pedido en ese mismo caso.
+_AVISO_EN_EL_PRIMER_PEDIDO = (
+    "⚠ FALTA LA FECHA DEL SERVICIO (la de radicación o la de recepción no lo es)"
+)
 
 
 # ── El motor completo, con la IA simulada ────────────────────────────────
@@ -348,6 +352,69 @@ class TestCaso6SinLaFechaDelServicio:
             fecha_recepcion=datetime.date(2026, 10, 15),
         )
         assert "días hábiles (DENTRO DE TÉRMINOS)" in recibido[0][1]
+
+    def test_sin_el_rips_el_primer_pedido_ya_lo_avisa(self, monkeypatch):
+        """04-12-2026 (P-309). La medición del 01-12 contó 154 segundos intentos por este
+        freno en 239 análisis: el primer pedido no decía nada. Ahora lo dice, con las
+        palabras del segundo intento, y el escrito que obedece no paga otra llamada."""
+        from app.services.contrato_sin_fecha import NO_AFIRMES_EL_CONTRATO
+
+        r, recibido = _motor(
+            monkeypatch,
+            GLOSA_6,
+            [ESCRITO_6_SIN_EL_CONTRATO],
+            contratos_db=_CONTRATOS_DB,
+            info_tarifa=_info_tarifa_6(),
+        )
+        primero = recibido[0][1]
+        assert _AVISO_EN_EL_PRIMER_PEDIDO in primero
+        assert NO_AFIRMES_EL_CONTRATO in primero
+        assert "sin la frase de la tarifa ni la del contrato" in primero
+        assert not any(_PEDIDO_SIN_FECHA in user for _system, user in recibido)
+        assert _MOTIVO_SIN_FECHA not in (r.motivos_bloqueo or [])
+
+    def test_con_solo_la_recepcion_tambien_lo_avisa(self, monkeypatch):
+        """P-45: la fecha de recepción no es la del servicio. Es el caso de casi todas las
+        glosas que entran por la Bandeja sin el RIPS en el expediente."""
+        _r, recibido = _motor(
+            monkeypatch,
+            GLOSA_6,
+            [ESCRITO_6_SIN_EL_CONTRATO],
+            contratos_db=_CONTRATOS_DB,
+            info_tarifa=_info_tarifa_6(),
+            fecha_recepcion=datetime.date(2026, 10, 15),
+        )
+        assert _AVISO_EN_EL_PRIMER_PEDIDO in recibido[0][1]
+        assert "S-13-1-03-1-04958" in recibido[0][1], "los datos del contrato se quedan"
+
+    def test_con_la_fecha_del_rips_el_primer_pedido_no_lo_avisa(self, monkeypatch):
+        _r, recibido = _motor(
+            monkeypatch,
+            GLOSA_6,
+            [ESCRITO_6_SIN_EL_CONTRATO],
+            contratos_db=_CONTRATOS_DB,
+            info_tarifa=_info_tarifa_6(),
+            fecha_radicacion=datetime.date(2026, 10, 1),
+            fecha_recepcion=datetime.date(2026, 10, 15),
+        )
+        assert _AVISO_EN_EL_PRIMER_PEDIDO not in recibido[0][1]
+        assert "Contrato vigente" in recibido[0][1]
+
+    def test_si_la_ia_no_obedece_el_aviso_el_freno_sigue_ahi(self, monkeypatch):
+        """El aviso no reemplaza al freno: si aun así afirma la tarifa del contrato, hay
+        segundo intento y, si insiste, NO LISTO (decisión de Yesid del 14-10)."""
+        r, recibido = _motor(
+            monkeypatch,
+            GLOSA_6,
+            [ESCRITO_6],
+            contratos_db=_CONTRATOS_DB,
+            info_tarifa=_info_tarifa_6(),
+            fecha_recepcion=datetime.date(2026, 10, 15),
+        )
+        assert _AVISO_EN_EL_PRIMER_PEDIDO in recibido[0][1]
+        assert any(_PEDIDO_SIN_FECHA in user for _system, user in recibido[1:])
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_FECHA in (r.motivos_bloqueo or [])
 
     def test_con_la_fecha_el_contrato_que_regia_si_se_nombra(self, monkeypatch):
         """Con la fecha se sabe qué contrato regía: nombrar su tarifa no es este defecto."""
