@@ -269,6 +269,8 @@ sin opciones, ya con el #1411. Las últimas líneas:
   - Con `--tope 45000` muestra cómo quedarían con otro tope, sin guardar nada.
   - Con `--aplicar` deja en Documentos la lista de las que cambiaron, sin las de COOSALUD,
     y el comando del robot con `--archivo` y `--desde`.
+- **Fusionado el 04-12 en el PR #1413**, con la batería en VERDE: 37.159 pruebas sobre
+  `5f2f0707`. Las revisiones de GitHub no arrancaron por la facturación de la cuenta.
 
 #### PENDIENTE
 
@@ -280,9 +282,10 @@ sin opciones, ya con el #1411. Las últimas líneas:
   sigue por concepto contestando los 16 que faltan.
 - **P-307, decide Yesid:** si se sube el tope de 30.000 letras.
   - El dato del 04-12: 362 siguen cortadas, 85 sin COOSALUD.
-  - Falta la lectura con el reparto nuevo, cuando el PC lo tenga: sin opciones y con
+  - Falta la lectura con el reparto nuevo (#1413, fusionado el 04-12): sin opciones y con
     `--tope 45000`. Así se ve cuántas siguen cortadas y cuántas se arreglarían subiendo el
-    tope.
+    tope. Se le pidió a Yesid que la corra y pegue las últimas 3 líneas de cada una; no ha
+    llegado.
   - Con más de 45.000 habría que subir también el límite de 50.000 del campo que lee la IA.
 - **El `--aplicar` del reparto nuevo y volver a analizar:** después de esa lectura.
   - El `--aplicar` deja la lista sin COOSALUD y el comando del robot.
