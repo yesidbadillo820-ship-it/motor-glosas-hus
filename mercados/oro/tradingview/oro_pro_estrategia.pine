@@ -536,7 +536,8 @@ var array<polyline> polisMapa = array.new<polyline>()
 // últimas VELAS_VISTA velas (el 04-12 a las 10:57, 2,82 USD; las dos etiquetas pedían unos 2,0).
 VELAS_VISTA = 120
 var array<float> yEtiquetas = array.new<float>()
-altoVista = math.max(ta.highest(high, VELAS_VISTA), nz(ta.highest(emaTendencia, VELAS_VISTA), high), nz(ta.highest(stLinea, VELAS_VISTA), high))
+altoVelas = ta.highest(high, VELAS_VISTA)
+altoVista = math.max(altoVelas, nz(ta.highest(emaTendencia, VELAS_VISTA), high), nz(ta.highest(stLinea, VELAS_VISTA), high))
 bajoVista = math.min(ta.lowest(low, VELAS_VISTA), nz(ta.lowest(emaTendencia, VELAS_VISTA), low), nz(ta.lowest(stLinea, VELAS_VISTA), low))
 sepEtq = 0.035 * (altoVista - bajoVista)
 
@@ -565,6 +566,20 @@ nuevaLinea(float y, color c, string estilo, int ancho) =>
 
 nuevaEtiqueta(int x, float y, string t, color fondo, string tip) =>
     array.push(etiquetasMapa, label.new(x, yLibre(y), t, style = label.style_label_left, color = fondo, textcolor = color.white, size = size.small, textalign = text.align_left, tooltip = tip))
+
+// La orden de la Ruptura va en el máximo de las últimas 30 velas de 1 hora: arriba, donde está el
+// tablero «Ahora», que la tapaba (captura de las 13:50 del 04-12: de «Ruptura: compra si toca 3.777,98
+// · vale 4 velas de 1 h» solo se leía «Ruptura: compra si»). Mientras la orden espera, ninguna vela pasó
+// de ese precio, así que su etiqueta va encima de la línea y a la izquierda de la última vela, donde no
+// hay velas. Lo mismo la de la compra, si el precio no ha vuelto a pasar de la entrada. Si alguna de las
+// últimas VELAS_VISTA velas pasó del precio, la etiqueta va en la columna, como las demás, para no tapar
+// esas velas: le pasa a la orden cuando se toca en la hora que corre, porque la compra se marca al
+// cerrar la hora (en 5 semanas de Dukascopy, 8 horas de 26.779 minutos con la orden en el mapa).
+etiquetaRuptura(int xEtq, float y, string t, color fondo, string tip) =>
+    if altoVelas > y
+        nuevaEtiqueta(xEtq, y, t, fondo, tip)
+    else
+        array.push(etiquetasMapa, label.new(bar_index, y, t, style = label.style_label_lower_right, color = fondo, textcolor = color.white, size = size.small, textalign = text.align_left, tooltip = tip))
 
 nivelDelDia(int x1, float y, string nombre, color c) =>
     array.push(lineasMapa, line.new(x1, y, time_close + largoMapa * timeframe.in_seconds() * 1000, y, xloc = xloc.bar_time, color = c, style = line.style_dotted, width = 1))
@@ -627,12 +642,12 @@ if barstate.islast
             int quedan = 8 - rupEdad
             nuevaLinea(rupNivel, color.new(#38bdf8, 0), line.style_solid, 2)
             nuevaLinea(slR, color.new(C_ROJO, 30), line.style_dashed, 1)
-            nuevaEtiqueta(xEtq, rupNivel, "Ruptura: compra si toca " + numero(rupNivel, 2) + " · vale " + str.tostring(quedan) + (quedan == 1 ? " vela" : " velas") + " de 1 h", color.new(#0369a1, 0), "La regla del video 1 (guía, sección 17): la VWAP de 11 velas de 1 hora lleva 2 velas cayendo y la orden va en el máximo de las últimas 30. Sale con el stop que sube (apertura menos 0,8) o a las 5 velas." + (rupAtrCorto ? "\nOjo: el gráfico no trae 200 velas de 1 hora; el stop usa el ATR de 50." : ""))
+            etiquetaRuptura(xEtq, rupNivel, "Ruptura: compra si toca " + numero(rupNivel, 2) + " · vale " + str.tostring(quedan) + (quedan == 1 ? " vela" : " velas") + " de 1 h", color.new(#0369a1, 0), "La regla del video 1 (guía, sección 17): la VWAP de 11 velas de 1 hora lleva 2 velas cayendo y la orden va en el máximo de las últimas 30. Sale con el stop que sube (apertura menos 0,8) o a las 5 velas." + (rupAtrCorto ? "\nOjo: el gráfico no trae 200 velas de 1 hora; el stop usa el ATR de 50." : ""))
             nuevaEtiqueta(xEtq, slR, "SL Ruptura " + numero(slR, 2), color.new(C_ROJO, 30), "1,1 ATR de 200 velas de 1 hora debajo de la orden.")
         else if rupEnCurso >= 0 and not na(rupEntrada)
             nuevaLinea(rupEntrada, color.new(#38bdf8, 0), line.style_solid, 1)
             nuevaLinea(rupStop, color.new(C_ROJO, 20), line.style_dashed, 2)
-            nuevaEtiqueta(xEtq, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8) o en la apertura de la 5.ª vela de 1 hora.")
+            etiquetaRuptura(xEtq, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8) o en la apertura de la 5.ª vela de 1 hora.")
             nuevaEtiqueta(xEtq, rupStop, "SL Ruptura " + numero(rupStop, 2), color.new(C_ROJO, 20), "El stop de la compra de la Ruptura, como va a esta hora.")
         // Cómo salió la última compra va solo en el tablero «Ahora»: ya pasó, y a la derecha (lo que
         // viene) se montaba encima de los objetivos de la próxima entrada (captura de las 11:33 del 02-12).
