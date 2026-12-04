@@ -1314,7 +1314,7 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 |---|---|---|
 | Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
-| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si el precio la toca, la compra se marca desde esa vela, con la hora del toque, porque ahí compra el robot. Si compró, su stop, que sube en la apertura de cada hora como lo sube el robot. Cómo salió y cuántos R dio lo dice el tablero «Ahora» desde el minuto de la salida y durante 4 horas más; no se dibuja, porque ya pasó. El viernes desde las 16:00 no compra, y la compra que venía sale en la apertura de esa hora | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
@@ -1363,6 +1363,26 @@ Pine no sabe cuánto mide una etiqueta en la pantalla. La distancia mínima es e
 velas: ese día, a las 10:57, 2,82 USD. Si en otra captura todavía se montan, se
 sube ese 3,5 %.
 
+**Si no cabe a un renglón de su línea, se junta con la etiqueta más cercana.**
+Una etiqueta se corre a lo sumo un renglón (esa distancia mínima). Si ahí
+tampoco cabe, su texto va en la etiqueta más cercana, separado con «·», y esa
+etiqueta queda a menos de un renglón de las dos líneas. Captura del 04-12 a las
+14:30:
+
+- «Venta posible < 3.759,82», su SL y sus tres objetivos iban a 3,27 USD uno de
+  otro, y la distancia mínima era de 1,76: entre dos de ellas no cabía otra;
+- «SL Ruptura 3.756,24» se corrió hasta 3.748, debajo de TP3, a 8 USD de su
+  línea, y «Máx. de la noche 3.754,24», hasta 3.746;
+- con el arreglo se leen «TP1 3.756,55 · SL Ruptura 3.756,24» y «TP2 3.753,28 ·
+  Máx. de la noche 3.754,24», cada una en el renglón de su TP.
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12), copiando lo que dibuja el
+script, 7.147 de 40.769 minutos tenían alguna etiqueta a más de un renglón de
+su línea. La peor fue «Apertura de hoy», a 20 USD (04-12, 9:24). Casi siempre
+eran niveles del día cerca de otros: la apertura de las 18:00, el cierre de las
+16:59 y el máximo de la noche. Con el arreglo, en esos minutos la etiqueta más
+cercana lleva un texto de más (6.798 minutos), dos (332) o tres (17).
+
 **La etiqueta de la orden de la Ruptura va encima de su línea, a la izquierda
 de la última vela.** La orden va en el máximo de las últimas 30 velas de 1 hora:
 arriba, donde está el tablero «Ahora». En la captura del 04-12 a las 13:50, de
@@ -1376,10 +1396,60 @@ quedaban 84 antes del tablero.
 - Lo mismo pasa con «Ruptura: comprada desde…», si el precio no ha vuelto a
   pasar de la entrada.
 - Si alguna de las últimas 120 velas pasó del precio, la etiqueta va en la
-  columna, como las demás, para no tapar esas velas. A la orden le pasa cuando se
-  toca en la hora que corre, porque la compra se marca al cerrar la hora. En 5
-  semanas de Dukascopy pasó en 8 horas: 228 de 26.779 minutos con la orden en el
-  mapa.
+  columna, como las demás, para no tapar esas velas. Antes le pasaba a la orden
+  cuando se tocaba en la hora que corre (en 5 semanas de Dukascopy, 8 horas: 228
+  de 26.779 minutos con la orden en el mapa). Desde el arreglo de las 14:30, la
+  vela que la toca ya marca la compra, así que la orden siempre va encima.
+
+**La Ruptura tocada en la hora que corre se marca al momento.** El robot de
+MetaTrader compra en cuanto el precio toca la orden, sin esperar a que cierre la
+hora. El script, en cambio, sabía de la compra al cierre de la hora. Captura del
+04-12 a las 14:30:
+
+- el mapa decía «Ruptura: compra si toca 3.777,98 · vale 3 velas de 1 h», y el
+  tablero, «orden en 3.777,98 · vale 3 h»;
+- el precio iba en 3.783,88: la orden se había tocado a las 14:09, en una vela
+  que subió de 3.773,72 a 3.783,40 (Dukascopy).
+
+Ahora el script mira el máximo de la hora que corre. Desde la vela que toca la
+orden, el mapa dice «Ruptura: comprada desde 3.777,98 (tocó a las 14:09)» con su
+SL, y el tablero, «comprada desde 3.777,98 a las 14:09 · stop 3.756,24». La
+entrada y el stop son los de la regla: la orden, o la apertura de la hora si
+abrió más arriba, y 1,1 ATR de 200 velas de 1 hora debajo. Si en esa misma hora
+toca el stop, el tablero dice «tocó … y salió en el stop …» y el mapa no la
+dibuja. En 5 semanas de Dukascopy la orden se tocó a mitad de hora 8 veces: el
+mapa lo dijo entre 2 y 55 minutos tarde, y en ninguna se tocó el stop en esa
+misma hora.
+
+**La compra de la Ruptura: el stop que sube y la salida, al momento.** En la
+apertura de cada hora, el robot sube el stop a esa apertura menos 0,8 USD, si
+va ganando. Con ese stop, la compra puede salir antes de que cierre la hora. El
+script, en cambio, lo sabía al cierre. Captura del 04-12 a las 15:22:
+
+- el mapa decía «Ruptura: comprada desde 3.777,98» y «SL Ruptura 3.756,24», y el
+  tablero, «comprada desde 3.777,98 · stop 3.756,24»;
+- la hora de las 15:00 abrió en 3.784,55, y el stop subió a 3.783,74;
+- en ese mismo minuto el precio bajó a 3.783,56 (Dukascopy): la compra salió en
+  3.783,74, con +5,76 USD por onza (+0,26 R).
+
+Ahora el mapa dibuja el stop de la hora que corre. Si la compra sale, desde ese
+minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop a 3.783,74
+a las 15:00 (+0,26 R)». Si sale en la apertura (a las 5 velas o el viernes),
+el tablero lo dice desde el primer minuto de la hora.
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12), las 8 compras salieron en la
+hora siguiente a la de la entrada: con un stop tan pegado (0,8 USD), casi
+siempre pasa. El mapa lo dijo entre 55 y 60 minutos tarde (59 en promedio; la
+del 04-12, a las 16:00). En 6 de ellas, el stop ya había subido, en promedio 29
+USD más arriba del que mostraba el mapa (el que más, 43,51).
+
+**La regla del viernes.** El robot y la regla en Python (`ruptura.py`) no
+compran en la última vela del viernes (de 16:00 a 17:00 de Nueva York), y la
+compra que venía sale en su apertura, para no pasar el fin de semana abierta.
+El mapa no tenía esa regla: habría seguido mostrando la compra abierta durante
+el fin de semana. En esas 5 semanas no pasó ninguna vez, pero ahora el mapa la
+tiene. Ese rato, la orden pendiente dice «Ruptura: orden en … · el viernes
+desde las 16:00 no compra».
 
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
