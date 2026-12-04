@@ -3598,6 +3598,11 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - Lo subido el 27-10 y el 03-11 (343 ítems) no se repite: viene de los
       archivos de octubre.
     - Si la del 23-10 ya se pagó, se cobra la diferencia: $90.280.
+    - El 04-12-2026 pidió «generame un word con esta informacion de lo que
+      hace falta». Se armó la cuenta por el saldo: 4.514 ítems y $90.280,
+      que descuenta la del 23-10 y no la reemplaza.
+      - Lo leyó así Claude: no dijo si la del 23-10 ya se pagó.
+      - Se presenta una sola, la del saldo o la completa.
     - *Ya no valen*, porque contaban octubre con 3.475 ítems: la de noviembre
       sola (1.372 ítems, $27.440) y la de octubre y noviembre de 4.847 ítems
       ($96.940). Las dos son del mismo 02-12.

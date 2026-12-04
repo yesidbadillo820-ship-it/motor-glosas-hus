@@ -155,9 +155,30 @@ cobro me habia quedado mal solo era el ejemplo de como tenia que salir».
 
   Todo cuadró, y cabe en una hoja.
 
+**El saldo, lo que hace falta (04-12).** El auditor pidió: «generame un word
+con esta informacion de lo que hace falta». Se entendió como el saldo que se
+le había ofrecido el 02-12: los $159.780 de octubre y noviembre, menos los
+$69.500 que ya cobró con la cuenta del 23-10. Lo leyó así Claude; él no dijo
+si esa cuenta ya se pagó.
+- **El archivo:** `CUENTA_DE_COBRO_OCTUBRE_Y_NOVIEMBRE_2026_SALDO_4514.docx`,
+  en su modelo y firmado ORTEGA, con fecha 4 de diciembre de 2026.
+  - Por $90.280 («NOVENTA MIL DOSCIENTOS OCHENTA PESOS»): 7.989 ítems por
+    $159.780, menos los 3.475 ($69.500) de la del 23-10, dan 4.514 ítems.
+  - Por clínica, el saldo es Socorro 4.440 (7.822 − 3.382), Girón 41 y Guane
+    33 (126 − 93).
+  - Ya no dice «Reemplaza»: la del 23-10 sigue valiendo.
+- **Se comprobó con otro script:**
+  - lo cobrado el 23-10 sale de su nota, y octubre de la del 06-11;
+  - el saldo por clínica cuadra;
+  - solo cambian 4 de los 27 párrafos del modelo.
+
+  Cabe en una hoja.
+- Si se presenta esta, no se presenta la de 7.989, y al revés.
+
 #### PENDIENTE
-- Que el auditor diga si la cuenta del 23-10 ($69.500) ya se pagó. Si se
-  pagó, la de octubre y noviembre va por la diferencia: $90.280.
+- Escoger cuál se presenta. Si la del 23-10 ya se cobró, va la del saldo,
+  $90.280. Si se retira la del 23-10, va la completa, $159.780, que la
+  reemplaza.
 - Las 4 de Salud Mía de Guane ya van dentro de los 126 de Guane de octubre.
   Falta saber si de verdad entraron a SIIFA.
 - El modelo vive en el PC del auditor, no aquí. Para la cuenta de diciembre,
