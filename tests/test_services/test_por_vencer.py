@@ -212,6 +212,25 @@ def test_la_que_el_motor_no_puede_contar_entra_con_la_fecha_de_cartera(db):
     assert filas["HUS6"].margen_pasado is False and filas["HUS6"].separacion is None
 
 
+def test_la_condicion_de_la_que_no_tiene_plazo_que_contar(db):
+    """Ni fecha base ni número guardado. La condición vive en `bandeja_glosas`, con la
+    cuenta del plazo: este informe no nombra el número guardado (el candado de P-305, que
+    la batería del 04-12-2026 hizo cumplir)."""
+    from sqlalchemy import update
+
+    from app.services import bandeja_glosas as bandeja
+
+    _glosa(db, "SIN-NADA", "FAMISANAR", None)
+    _glosa(db, "CON-NUMERO", "FAMISANAR", None, dias_restantes=3)
+    _glosa(db, "CON-FECHA", "FAMISANAR", date(2026, 11, 19))
+    db.execute(
+        update(GlosaRecord).where(GlosaRecord.factura != "CON-NUMERO").values(dias_restantes=None)
+    )
+    db.commit()
+    halladas = db.query(GlosaRecord.factura).filter(bandeja.sin_plazo_que_contar()).all()
+    assert [f for (f,) in halladas] == ["SIN-NADA"]
+
+
 def test_sin_fechas_queda_el_plazo_guardado(db):
     _glosa(db, "HUS9", "FAMISANAR", None, dias_restantes=2)
     _glosa(db, "HUS8", "FAMISANAR", None, dias_restantes=14)

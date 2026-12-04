@@ -95,7 +95,13 @@ este.
   en número y en plata.
 - Se deshizo cada regla corregida, de 28 maneras, y las pruebas lo notaron las 28.
 - Se armó una base de 1.600 glosas parecida a la del PC, y el informe salió en 3 segundos.
-- La batería completa, al cierre.
+- **La batería completa salió en ROJO la primera vez (12:15), por una sola prueba, y
+  tenía razón.** Es la guardia del plazo vivo (P-305): fuera de los tres archivos que
+  hacen la cuenta del plazo, nadie puede nombrar el número de días guardado, porque ese
+  número se queda quieto. El informe lo nombraba para dejar entrar la glosa vieja que no
+  tiene ni fecha ni número. Se arregló de raíz: esa condición pasó a `bandeja_glosas`,
+  junto a la cuenta (`sin_plazo_que_contar`), con su prueba. El informe hace lo mismo.
+- La batería completa se volvió a correr después del arreglo. El resultado va en el PR.
 - **Sin comprobar:** la versión corregida en el PC.
 
 #### PENDIENTE
@@ -128,6 +134,8 @@ este.
   y `entidad`; el tope por defecto pasa a 3.000.
 - `tools/por_vencer.py`: las cuentas de arriba, el margen de Cartera, el aviso de las dos
   fechas, lo vencido por entidad, `--atras`, `--entidad` y `--todas`. Se quitó `--vencidas`.
+- `app/services/bandeja_glosas.py`: `sin_plazo_que_contar()`, la condición de la glosa sin
+  fecha base ni número guardado.
 - `tools/POR_VENCER.cmd` y `docs/POR_VENCER.md`.
 - Pruebas: `tests/test_services/test_por_vencer.py` y `tests/test_tools/test_por_vencer.py`.
 - `docs/DECISIONES_DEL_AUDITOR.md` (P-310) y `PROYECTO.md`.

@@ -419,8 +419,7 @@ def lo_que_esta_por_vencer(
     # La que el motor no puede contar (sin recepción y sin plazo guardado) entra con su
     # fecha de Cartera, que es la única que tiene.
     solo_cartera = and_(
-        bandeja._fecha_base().is_(None),
-        G.dias_restantes.is_(None),
+        bandeja.sin_plazo_que_contar(),
         por_cartera,
         G.fecha_vencimiento >= datetime.combine(ultimo_dia_a(-atras, hoy), time.min),
     )
