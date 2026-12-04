@@ -1644,6 +1644,34 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         grupo="Informes",
     ),
     _b(
+        # 04-12-2026: las cinco miradas que Yesid pidió («arranca de una vez con todas
+        # estas 5»). Lee la base en solo lectura y deja un Excel en Documentos.
+        id="radiografia-cartera",
+        nombre="Radiografía de cartera",
+        sistema="CARTERA",
+        que_hace=(
+            "Mira todas las glosas a la vez y deja un Excel de cinco hojas: los escritos "
+            "por radicar con su riesgo, la plata escondida, los contratos, la mesa por "
+            "entidad y los tiempos. Solo lee la base."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radiografia_de_cartera.py",
+        comando_pc="py tools/radiografia_de_cartera.py",
+        campos=(
+            _c(
+                "salida",
+                "Dónde guardar el Excel",
+                "archivo",
+                "--salida",
+                ayuda="Una carpeta o un archivo .xlsx. Si se deja vacío: Documentos.",
+            ),
+            _c("hoy", "Fecha de corte (si no, hoy)", "fecha", "--hoy"),
+            _c("desde", "Solo las glosas que llegaron desde", "fecha", "--desde"),
+        ),
+        grupo="Informes",
+    ),
+    _b(
         id="auditar-dev-eps",
         nombre="Auditar devoluciones EPS",
         sistema="CARTERA",

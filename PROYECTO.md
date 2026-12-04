@@ -146,6 +146,17 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     porque la Navidad va encima.
 - [ ] F14 · medición de cierre
 
+**Fuera del plan, pedido por Yesid:**
+- [ ] Radiografía de cartera (04-12-2026, `claude/bot-multifunctional-improvements-zhj4nw`).
+  - Cinco miradas a todas las glosas en un Excel: los escritos por radicar con su riesgo,
+    la plata escondida, los contratos, la mesa por entidad y los tiempos. Cada una usa una
+    regla que el motor ya tiene. Solo lee la base.
+  - Yesid, 04-12: «arranca de una vez con todas estas 5 y para mañana ya entregame todo
+    listo».
+  - Se corre con `tools\RADIOGRAFIA_DE_CARTERA.cmd` o con la ficha del Centro de robots.
+  - Probada con datos de ensayo. Falta correrla en el PC con la base de verdad; con eso
+    se marca.
+
 ---
 
 ## EL PLAN DE NORMATIVA (MG-36, desde el 01-12-2026)
