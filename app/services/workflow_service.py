@@ -74,6 +74,13 @@ class WorkflowService:
         return any(t.desde == desde and t.hacia == hacia for t in TRANSICIONES_PERMITIDAS)
 
     @staticmethod
+    def estado_actual(glosa) -> str:
+        """Desde qué estado se mueve la glosa: el del flujo de trabajo, o su estado si
+        el flujo está vacío. Lo usan `transicionar` y el expediente (04-12-2026), para
+        que la pantalla no ofrezca un cambio que aquí se va a rechazar."""
+        return getattr(glosa, "workflow_state", None) or getattr(glosa, "estado", "RADICADA")
+
+    @staticmethod
     def transicionar(
         glosa,
         nuevo_estado: str,
@@ -87,9 +94,7 @@ class WorkflowService:
         Returns:
             tuple: (exito: bool, mensaje: str)
         """
-        estado_actual = getattr(glosa, "workflow_state", None) or getattr(
-            glosa, "estado", "RADICADA"
-        )
+        estado_actual = WorkflowService.estado_actual(glosa)
 
         if not WorkflowService.puede_transicionar(estado_actual, nuevo_estado):
             transiciones = WorkflowService.obtener_transiciones_validas(estado_actual)

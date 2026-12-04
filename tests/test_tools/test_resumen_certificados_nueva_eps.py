@@ -537,7 +537,16 @@ class TestLaTablaDinamica:
         assert 'refreshOnLoad="1"' in cache and 'saveData="0"' in cache
         assert not [n for n in nombres if "pivotCacheRecords" in n]
         assert re.findall(r'<cacheField name="([^"]+)"', cache) == resumen.COLUMNAS_LOTES[:14]
-        assert "<pivotCache xmlns:r=" in _parte(ruta, "xl/workbook.xml")
+        # El libro apunta a la caché de la tabla. Se lee como XML y no como texto: dónde
+        # queda escrito `xmlns:r` depende de si el equipo tiene lxml. Sin lxml, openpyxl
+        # lo deja en la raíz del libro, y buscando «<pivotCache xmlns:r=» la batería salía
+        # en ROJO en un equipo recién armado (04-12-2026).
+        from xml.etree import ElementTree as ET
+
+        libro = ET.fromstring(_parte(ruta, "xl/workbook.xml"))
+        (apunta,) = libro.findall("m:pivotCaches/m:pivotCache", NS)
+        relacion = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+        assert apunta.get("cacheId") == "1" and apunta.get(relacion, "").startswith("rId")
 
     def test_los_meses_en_las_filas_dos_filtros_y_cuatro_valores(self, ruta):
         from xml.etree import ElementTree as ET

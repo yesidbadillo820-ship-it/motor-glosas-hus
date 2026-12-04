@@ -2,8 +2,8 @@
 
 **Para qué sirve.** El 01-12-2026 «⚡ Analizar todos» iba a 1,6 minutos por análisis en la
 factura de POSITIVA (163 análisis para 330 renglones) y no alcanzó a terminar antes de las
-5. Para arreglarlo bien hay que saber en qué se va ese tiempo. Desde el 03-12-2026 el
-motor lo anota, y un comando lo lee.
+5. Para arreglarlo bien hay que saber en qué se va ese tiempo. Un comando lo lee de dos
+sitios del PC del motor: las grabaciones de cada análisis y el registro.
 
 ## Lo que el motor anota
 
@@ -14,6 +14,9 @@ Cada análisis deja un renglón en el registro del motor (`data\servidor.log`):
 ```
 
 Son solo segundos. No lleva la factura, el paciente ni el texto de la glosa.
+
+Desde el 04-12-2026 «Re-analizar» deja el suyo, que empieza por `Re-análisis [TIEMPOS]`.
+No trae `subidos`, porque ahí no se sube nada.
 
 | Parte | Qué es |
 |---|---|
@@ -36,22 +39,80 @@ cd C:\motor-glosas\repo
 ```
 
 - Sin nada más, mira los últimos 7 días. Con `--dias 2`, los últimos 2.
+- Con `--desde 2026-12-01 --hasta 2026-12-01`, solo ese día entero (hora de Bogotá).
 - Con `--salida "D:\USUARIO CARTERA\Documents\tiempos.txt"` deja el informe en ese
   archivo, fuera del repositorio.
-- **Solo lee el registro.** No abre la base, no llama a la IA y no cambia nada.
-- No saca facturas, pacientes ni correos: segundos, cuentas y el número de la glosa
-  (GL-…) de las más lentas.
+- **Solo lee.** No abre la base del motor, no llama a la IA y no cambia nada. Las
+  grabaciones se abren en solo lectura.
+- No saca facturas, pacientes ni correos: segundos, cuentas, el nombre de la entidad, el
+  tipo de glosa (TA, SO…) y el número de la glosa (GL-…) de las más lentas.
 
-El informe trae dos bloques:
+El informe trae tres bloques:
 
-- **A) Con el renglón de tiempos:** los análisis hechos desde este cambio, con cada parte
-  exacta.
-- **B) De antes:** los reconstruye con los renglones que el motor ya escribía. Les falta
+- **A) Con el renglón de tiempos:** los análisis hechos desde el 03-12-2026, con cada
+  parte exacta. Sale del registro.
+- **B) De antes:** los reconstruye con los renglones que el registro ya traía. Les falta
   lo que tarda guardar, que no dejaba renglón.
+- **C) Lo que grabó el motor de cada análisis:** sale de las grabaciones
+  (`data\grabaciones_glosas.db`), que guardan 120 días. Es el bloque que alcanza a los
+  lotes viejos, como el de POSITIVA del 01-12.
 
-Y al final, el antes y el después. Ojo: no son las mismas glosas, así que sirve de guía y
-no de prueba. El arranque del motor borra el registro cuando pasa de 5 MB: si el bloque B
-sale vacío, es por eso.
+El registro alcanza poco: el arranque del motor lo borra cuando pasa de 5 MB. El 04-12-2026
+en el PC solo quedaban 2 análisis. El informe dice de cuándo a cuándo va.
+
+En los bloques A y B el informe también dice:
+
+- **Cuántos son de «Re-analizar».**
+- **Qué pasó con el mapa de folios:** quién lo hizo, cuántas veces ya estaba guardado,
+  cuántas no salió y por qué, y cuántas no hacía falta (tarifas y cobertura). Leer los
+  folios es otra llamada a la IA, con los PDF de la factura, y tarda 1 o 2 minutos.
+- **Por qué se le pidió a la IA escribir otra vez.** El motor anota en el registro las
+  reglas que el primer escrito no pasó. El informe cuenta en cuántos análisis salió cada
+  una. Son nombres de reglas (`tarifa_sin_cifra`, por ejemplo), sin nada de la glosa. Si
+  una regla sale en casi todos, conviene arreglar lo que se le pide a la IA para que el
+  primer escrito ya la cumpla: eso ahorra una llamada por análisis.
+
+Si el archivo de grabaciones está pero no se deja leer (ocupado o dañado), el bloque C lo
+dice con el error, y los bloques A y B salen igual.
+
+## El bloque C: las grabaciones
+
+Desde el 28-09-2026 el motor guarda cada análisis que termina bien, para poder repetirlo
+sin pagar la IA (`app/services/grabadora_glosas.py`). Con cada uno guarda cuánto tardó
+escribir el escrito, y cada llamada a la IA con su papel, el modelo que contestó y lo que
+tardó. De cada grabación el comando lee solo esas cuentas: el texto de la glosa y lo que
+se le mandó a la IA no se imprimen. Del archivo se leen solo los días pedidos.
+
+Lo que dice:
+
+- **Cuánto tardó escribir cada escrito** (el promedio, la mitad y el más largo).
+- **Cuántas llamadas a la IA hizo cada análisis**, por papel:
+  - la principal;
+  - el reintento por defectos: la IA escribe otra vez porque el primer escrito no pasó
+    una regla del motor;
+  - el refinamiento: una llamada más cuando el escrito sacó menos de 70 puntos.
+- **Las respuestas que el motor ya tenía guardadas.** El motor guarda la respuesta de la
+  IA para una glosa idéntica, una hora en memoria y 30 días en la base. Esa llamada queda
+  grabada igual, pero contesta al instante. El comando las reconoce porque tardaron menos
+  de medio segundo, y no las mete en los promedios.
+- **Las que no contestaron**, con el motivo en pocas palabras (sin conexión, límite de
+  uso, sin saldo, clave rechazada) y cuánto se fue en esperarlas.
+- **Quién contestó cada llamada y quién escribió** (qué modelo). Si aparece un modelo que
+  no es el de siempre, el de siempre no contestó y el motor pasó al siguiente de su lista.
+- **Cuántos análisis hubo por entidad y por tipo de glosa** (las dos letras del código:
+  TA, SO, FA…), con lo que tardó cada tipo y cuántas llamadas hizo.
+- **Los lotes más grandes:** los análisis de una misma factura, uno tras otro, con menos
+  de 20 minutos entre uno y el siguiente. Cuentan como un lote aunque otro gestor haya
+  analizado otra factura en medio. De cada lote, cuánto duró de reloj, cuánto fue
+  escribir y cuánto fue lo demás: leer los soportes, el mapa de folios, guardar y la
+  página.
+
+Lo que el bloque C no puede decir:
+
+- **Un análisis que falló no quedó grabado.** Si en un lote hubo glosas que no se
+  pudieron escribir, aquí no salen.
+- **El mapa de folios no se ve por separado.** Es una llamada a la IA que se hace antes
+  de escribir: su tiempo queda dentro de «lo demás». Aparte solo sale en el bloque A.
 
 ## Lo que ya se arregló (03-12-2026)
 

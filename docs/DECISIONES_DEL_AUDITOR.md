@@ -1228,6 +1228,20 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(03-12-2026 · chat de NUEVA EPS ·
   `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
+- **G-70 · Del libro de Cartera, a Yesid se le contesta con las suyas.** Yesid,
+  04-12-2026. Mandó el libro `GLOSAS_Y_DEVOLUCIONES_30_NOVIEMBRE.xlsx` y preguntó «y de
+  estas?». Se le contestó con las 373 facturas de todos los gestores, y dijo: «PERO SOLO
+  LAS MIAS LAS DE YESID».
+  - → *Sin preguntar:* cuando mande el libro y pregunte cómo vamos, qué vence o por dónde
+    se radica, la respuesta trae solo las filas a su nombre. Lo de los demás gestores no
+    se le resume, salvo que lo pida.
+  - *Lo que entiende Claude (no lo dictó así Yesid; sale de su frase y del libro):* «las
+    de Yesid» son las filas que traen «YESID PEREZ» en la columna GESTOR de la hoja
+    INICIAL, y en RESPONSABLE de las hojas RATIFICADA y DEVOLUCIONES. En el libro del
+    30-11 son 13, todas en INICIAL, por $ 127.596.396.
+
+  *(04-12-2026 · este chat ·
+  `bitacora/2026-12-04_0915_la-hus0000568991-y-como-vamos-de-radicacion-desde-el-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -13843,6 +13857,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
      de 24 segundos a 0,4, con el mismo texto letra por letra.
   2. **El motor anota cuánto tarda cada parte de cada análisis**, y
      `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee (`docs/TIEMPOS_DE_ANALIZAR.md`).
+     - *04-12-2026:* Yesid corrió el comando en el PC. El registro solo traía 2
+       análisis: el motor lo borra al arrancar cuando pasa de 5 MB, y el lote de POSITIVA
+       ya no estaba. El comando lee ahora también las grabaciones del motor
+       (`data\grabaciones_glosas.db`, 120 días): cuántas llamadas a la IA hizo cada
+       análisis, de qué papel, cuánto tardó cada una y cuánto pesa lo demás en cada
+       lote. Falta correrlo en el PC con `--desde 2026-12-01 --hasta 2026-12-01`
+       (`bitacora/2026-12-04_0815_la-medicion-de-analizar-lee-las-grabaciones-del-motor.md`).
+     - *04-12-2026:* «Re-analizar» también deja su renglón de tiempos. Y el comando
+       dice, de los análisis que estén en el registro, por qué se le pidió a la IA
+       escribir otra vez (la regla del motor que no pasó el primer escrito) y qué pasó
+       con el mapa de folios: quién lo hizo, si ya estaba guardado o por qué no salió.
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
       modelo siguiente de su lista, y con varios a la vez eso pasaría más;
