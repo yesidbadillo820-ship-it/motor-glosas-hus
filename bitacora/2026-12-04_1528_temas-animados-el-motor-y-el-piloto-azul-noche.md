@@ -74,8 +74,9 @@ que va lo de los temas animados?», y cuando se le dijo que esperaban la semana 
 
 #### LO QUE SIGUE
 - F11, el resto: Océano, Índigo y Grafito. Después F12 y F13.
-- Con 7 a 1 estricto, en los temas verdes y arenas el fondo en claro casi no se va a ver:
-  se mide en cada uno y se le cuenta a Yesid con el número.
+- Con 7 a 1 estricto, la cuenta del programa dice que en claro el fondo de Cielo y el de
+  Café casi no se van a ver (8 y 10; se ve desde 12). Se le cuenta a Yesid con el número
+  cuando se hagan.
 
 #### CHANGELOG
 - `tools/temas_animados.py` (nuevo): el catálogo `ANIMADOS`, la cuenta del tono

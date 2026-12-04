@@ -10191,9 +10191,11 @@ mensaje de Yesid del 01-12-2026.
       fondo queda tenue** (el azul de las estrellas no puede ser más claro). Medido: el
       tono más vivo que cumple se distingue 42 del fondo; con ese azul medido como letra
       (4,5:1), 54; sin contar la letra tenue, 85. *Mientras tanto:* el estricto.
-    - *Por medir en cada tema que falta:* en los verdes y las arenas, con 7:1 el fondo en
-      claro casi no se distingue (cuenta del 04-12: entre 1,03 y 1,09 a 1 con un tono
-      gris; con un tono saturado mejora, y se mide tema por tema).
+    - *Para los temas que faltan* (cuenta de `tools/temas_animados.py`, 04-12): con 7:1,
+      en claro casi no se distinguen el fondo de Cielo y el de Café (8 y 10; se ve desde
+      12). Los demás pasan. *Corrección de Claude:* primero había anotado «los verdes y
+      las arenas», con una cuenta más burda que solo probaba tonos grises; la cuenta
+      exacta lo desmintió.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
