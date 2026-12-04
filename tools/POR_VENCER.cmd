@@ -5,12 +5,14 @@ REM  escrito y por donde se radica cada factura desde la Bandeja.
 REM
 REM  Salen las que siguen contra el reloj: ni radicadas en la entidad ni
 REM  resueltas. La respondida que falta radicar SI sale. De cada una:
-REM    - los dias habiles que le quedan (la cuenta del motor y el VENCE
-REM      del libro de Cartera; manda el que venza primero);
+REM    - los dias habiles que le quedan. MANDA LA CUENTA DEL MOTOR (15
+REM      desde la recepcion del DGH). El VENCE del libro de Cartera sale
+REM      como margen: es la fecha para radicar (P-293);
 REM    - como va su escrito: sin escrito, LISTO, NO LISTO, sin calificar;
 REM    - por donde sale desde "Marcar radicada": correo del motor, robot,
 REM      archivo de Salud Total, o a mano en el portal.
-REM  Es la misma cuenta de Vencimientos y de Inicio.
+REM  Lo vencido se cuenta todo, por entidad. En detalle salen las de los
+REM  ultimos 10 dias habiles; la entidad que tiene muchas va en un renglon.
 REM
 REM  SOLO LEE: la base se abre en solo lectura y no cambia nada. No saca
 REM  el nombre del paciente ni su documento.
@@ -19,16 +21,22 @@ REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
 REM  DONDE: en la carpeta donde corre el motor (C:\motor-glosas\repo).
 REM  USO (en PowerShell, con .\ delante):
 REM    .\tools\POR_VENCER.cmd --gestor YESID
-REM        Las de ese gestor: lo vencido y lo que vence en 10 dias
-REM        habiles o menos. Dice a quienes incluyo.
-REM    .\tools\POR_VENCER.cmd --gestor YESID --dias 5
-REM        Solo hasta 5 dias habiles.
+REM        Las de ese gestor: lo que vence en 10 dias habiles o menos y
+REM        lo que vencio en los ultimos 10. Dice a quienes incluyo.
+REM    .\tools\POR_VENCER.cmd --gestor YESID --dias 5 --atras 3
+REM        Hasta 5 dias habiles adelante y 3 atras.
+REM    .\tools\POR_VENCER.cmd --gestor YESID --entidad COOSALUD
+REM        Solo las de esa entidad, una por una.
 REM    .\tools\POR_VENCER.cmd --gestor YESID --hoy 2026-12-09
 REM        Como se veria ese dia.
 REM    .\tools\POR_VENCER.cmd
 REM        Las de todos los gestores.
 REM    .\tools\POR_VENCER.cmd --gestor YESID --salida "D:\USUARIO CARTERA\Documents\POR VENCER.txt"
 REM        Lo mismo, y lo deja en ese archivo (fuera del repositorio).
+REM    .\tools\POR_VENCER.cmd --factura HUS0000570942 HUS0000573099
+REM        Como esta en el motor cada una de esas facturas, aunque ya no
+REM        corra: contra el reloj, radicada (cuando, con que GI y por
+REM        donde), cerrada de otra manera, o que no esta en el motor.
 REM ====================================================================
 chcp 65001 >nul 2>&1
 setlocal EnableExtensions DisableDelayedExpansion

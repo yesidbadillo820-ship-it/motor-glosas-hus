@@ -26,7 +26,7 @@ observación y su valor aceptado— **las decide el auditor**. El bot solo
 mover de sitio nada de lo que usa la macro. La columna 19 solo se toca si se
 pide con `--aplicar-sugerencias`.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     REM Llenar lo mecánico y sugerir el resto:
     py tools\\preauditar_glosas_adres.py ^

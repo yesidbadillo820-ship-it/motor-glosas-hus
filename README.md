@@ -41,7 +41,7 @@ En Windows, doble clic en `tools\ICFES.cmd` (menú) o `tools\ICFES_APP.cmd`
 repositorio** o Python responde `No module named icfes`:
 
 ```bash
-cd C:\temp-notas                                   # la carpeta del repositorio
+cd C:\motor-glosas\repo                                # la carpeta del repositorio
 python -m icfes iniciar --examen 2027-08-08 --meta 400 --horas 12
 python -m icfes hoy
 python -m icfes exportar-web --salida ICFES.html   # app que funciona sin internet
@@ -60,7 +60,7 @@ Independiente de `app/` y sin librerías externas (solo Python 3.11 estándar).
 En Windows, doble clic en `tools\NORUEGO.cmd`. Desde la consola:
 
 ```bash
-cd C:\temp-notas
+cd C:\motor-glosas\repo
 python -m noruego revisar          # valida el contenido del curso
 python -m noruego exportar         # genera la app en static/noruego/
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000

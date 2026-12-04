@@ -104,8 +104,7 @@ respaldo del auditor (hojas `CRUCE`, `REVISAR` y `RESUMEN`) y necesita
 ## 3) Uso
 
 ```powershell
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 # Un PDF → un Excel por factura glosada, en la carpeta del PDF
 py tools\organizar_objeciones_dispensario.py --pdf "D:\...\AUDITORIA_GLOSA_...pdf"

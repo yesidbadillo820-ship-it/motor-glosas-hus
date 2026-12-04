@@ -25,7 +25,7 @@ bot no inventa una regla para taparlo: lo dice en el archivo y en el resumen,
 para que esas facturas se trabajen con el detalle bajado del portal
 (Reclamaciones → Reportes Lupa al giro).
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\glosas_adres_por_factura.py ^
         --reporte  "D:\\...\\ReporteGlosasReclamPAQUETE 31078.xlsx" ^

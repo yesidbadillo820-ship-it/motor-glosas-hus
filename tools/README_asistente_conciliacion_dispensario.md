@@ -46,8 +46,7 @@ Si tu convención usa otros nombres, se amplía el mapa `TIPOS_DOC` del script.
 ## 3. Uso
 
 ```powershell
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 # Piloto de UNA factura (recomendado antes del masivo)
 py tools\asistente_conciliacion_dispensario.py `

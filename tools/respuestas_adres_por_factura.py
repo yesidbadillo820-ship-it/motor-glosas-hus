@@ -12,7 +12,7 @@ documentos que se radican:
 El texto de cada respuesta sale **tal cual** de la columna «RTA GLOSA COMPLETA»
 de la macro: es lo que redactó el auditor y no se vuelve a armar ni se corrige.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\respuestas_adres_por_factura.py ^
         --macro  "D:\\...\\RTA GLOSA ADRES PAQ 31068.xlsx" ^

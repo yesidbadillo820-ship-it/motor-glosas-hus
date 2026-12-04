@@ -252,7 +252,16 @@ Lo de esta semana, con su fuente:
 - La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
   (la captura de la HUS0000568991).
 - El mismo día se entregó el informe de pendientes, en Word con el membrete.
-- Falta correr el comando en el PC con la base de verdad.
+- 04-12, 11:15 a. m.: Yesid lo corrió en el PC. Tiene 4.401 glosas contra el reloj a su
+  nombre, casi todas de COOSALUD (P-300), y sus 12 por vencer están sin contestar.
+- 04-12: corregido con ese caso real (rama `opencode/plan-de-trabajo-04-12`): manda
+  la fecha del motor y la de Cartera sale como margen (P-293); lo vencido se cuenta todo y
+  sale por entidad; avisa cuando las dos fechas se llevan más de 3 días hábiles.
+- 04-12, en la misma rama: `--factura`, que dice cómo está en el motor cada
+  factura que se le escriba, aunque ya no corra. Sirve para las «sin constancia de
+  radicación» del plan de trabajo del 04-12. En la misma rama, 25 guías dejaron de mandar
+  a `C:\temp-notas`.
+- Falta correr la versión corregida y `--factura` en el PC.
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en

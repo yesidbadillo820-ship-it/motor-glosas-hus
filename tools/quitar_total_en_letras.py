@@ -12,7 +12,7 @@ Con `--quitar-pie` saca además el **pie legal del archivo** —la autorización
 la DIAN, el aviso de la letra de cambio, «Nombre reporte» y «LICENCIADO A»—, de
 modo que la hoja termine en la firma del auditor.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\quitar_total_en_letras.py ^
         --origen "D:\\...\\POR_FACTURA_31068" ^
