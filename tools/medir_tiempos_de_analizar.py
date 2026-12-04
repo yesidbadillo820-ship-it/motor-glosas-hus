@@ -35,7 +35,9 @@ bien hay que saber en qué se va ese tiempo. Eso está en dos sitios del PC del 
    tiene RIPS en la carpeta, el archivo no es un RIPS, no trae la fecha, es de otra
    factura o el servidor tarda más de lo que el motor espera. Y la busca también en el
    servidor de facturación electrónica, donde vive el RIPS de cada factura
-   (`rips_localizador`): el análisis de glosas hoy no lo busca allá.
+   (`rips_localizador`). Hasta el 04-12-2026 el análisis de glosas no lo buscaba allá, y
+   del expediente de radicación abría solo el primer RIPS; el bloque dice si con la
+   versión de hoy esa factura ya tendría su fecha.
 
 Qué NO hace: no abre la base del motor, no llama a la IA, no cambia nada. Las grabaciones
 se abren en solo lectura, y solo se leen las de los días pedidos. No saca pacientes ni
@@ -294,9 +296,16 @@ class Grabado:
     no_listo: Optional[bool] = None
     #: Quedó NO LISTO por afirmar el contrato o su tarifa sin la fecha del servicio.
     por_el_contrato: bool = False
-    #: La fecha del formulario (radicación o, sin ella, recepción): con ella se busca la
-    #: carpeta de la factura en el servidor de facturación electrónica.
-    fecha_del_formulario: Optional[date] = None
+    #: Las fechas del formulario: la de radicación de la factura y la de recepción de la
+    #: glosa. Con ellas se busca la carpeta de la factura en el servidor de facturación
+    #: electrónica.
+    fecha_de_radicacion: Optional[date] = None
+    fecha_de_recepcion: Optional[date] = None
+
+    @property
+    def fecha_del_formulario(self) -> Optional[date]:
+        """La de radicación o, sin ella, la de recepción: como la toma el motor."""
+        return self.fecha_de_radicacion or self.fecha_de_recepcion
 
 
 _MOTIVOS = (
@@ -603,7 +612,7 @@ def leer_grabaciones(
                 ll for ll in (crudas if isinstance(crudas, list) else []) if isinstance(ll, dict)
             ]
             con_fecha, no_listo, por_el_contrato = _del_resultado(resultado)
-            con_mapa, del_formulario = _de_las_entradas(entradas)
+            con_mapa, de_radicacion, de_recepcion = _de_las_entradas(entradas)
             grabados.append(
                 Grabado(
                     numero=int(numero),
@@ -629,7 +638,8 @@ def leer_grabaciones(
                     con_fecha_del_rips=con_fecha,
                     no_listo=no_listo,
                     por_el_contrato=por_el_contrato,
-                    fecha_del_formulario=del_formulario,
+                    fecha_de_radicacion=de_radicacion,
+                    fecha_de_recepcion=de_recepcion,
                 )
             )
     finally:
@@ -650,26 +660,25 @@ def _reglas_del_primer_reintento(llamadas: list[dict]) -> tuple[str, ...]:
     return ()
 
 
-def _de_las_entradas(entradas: Optional[bytes]) -> tuple[Optional[bool], Optional[date]]:
-    """(si lo que recibió la IA traía el mapa de folios, la fecha del formulario).
-
-    La fecha es la de radicación o, sin ella, la de recepción: la misma que toma el motor
-    cuando no hay RIPS (`_fecha_del_servicio`). Lo que no se puede leer va en None."""
+def _de_las_entradas(
+    entradas: Optional[bytes],
+) -> tuple[Optional[bool], Optional[date], Optional[date]]:
+    """(si lo que recibió la IA traía el mapa de folios, la fecha de radicación de la
+    factura, la de recepción de la glosa). Lo que no se puede leer va en None."""
     try:
         leido = json.loads(zlib.decompress(entradas).decode("utf-8"))
         contexto = leido.get("contexto_pdf")
     except (ValueError, zlib.error, TypeError, AttributeError):
-        return None, None  # adorno: una grabación dañada queda sin esos datos, y no se cuenta
+        return None, None, None  # adorno: una grabación dañada queda sin esos datos
     data = leido.get("data")
     data = data if isinstance(data, dict) else {}
-    del_formulario = None
+    fechas: list[Optional[date]] = []
     for campo in ("fecha_radicacion", "fecha_recepcion"):
         try:
-            del_formulario = date.fromisoformat(str(data.get(campo) or "")[:10])
+            fechas.append(date.fromisoformat(str(data.get(campo) or "")[:10]))
         except ValueError:
-            continue  # adorno: sin esa fecha en el formulario se prueba con la otra
-        break
-    return MARCA_DEL_MAPA in str(contexto or ""), del_formulario
+            fechas.append(None)  # adorno: el formulario no traía esa fecha
+    return MARCA_DEL_MAPA in str(contexto or ""), fechas[0], fechas[1]
 
 
 def _llevo_el_mapa(entradas: Optional[bytes]) -> Optional[bool]:
@@ -860,10 +869,10 @@ def _como_quedaron(reescritos: list[Grabado]) -> list[str]:
 
 def facturas_sin_la_fecha(
     grabados: list[Grabado],
-) -> list[tuple[str, str, int, int, Optional[date]]]:
-    """(factura, entidad, análisis sin la fecha del RIPS, análisis en total, fecha del
-    formulario) de cada factura en que a algún análisis le faltó la fecha, de la que más
-    tiene a la que menos.
+) -> list[tuple[str, str, int, int, tuple[Optional[date], Optional[date]]]]:
+    """(factura, entidad, análisis sin la fecha del RIPS, análisis en total, las dos
+    fechas del formulario) de cada factura en que a algún análisis le faltó la fecha, de
+    la que más tiene a la que menos. Las fechas: (radicación, recepción).
 
     Solo cuentan los análisis en que la grabación dice si la fecha salió del RIPS."""
     por_factura: dict[str, list[Grabado]] = {}
@@ -877,9 +886,8 @@ def facturas_sin_la_fecha(
             nombre = next(
                 (g.como_se_escribio for g in suyos if g.como_se_escribio), suyos[0].factura
             )
-            del_formulario = next(
-                (g.fecha_del_formulario for g in suyos if g.fecha_del_formulario), None
-            )
+            con_fechas = next((g for g in suyos if g.fecha_del_formulario), suyos[0])
+            del_formulario = (con_fechas.fecha_de_radicacion, con_fechas.fecha_de_recepcion)
             filas.append((nombre, suyos[0].entidad, sin_fecha, len(suyos), del_formulario))
     return sorted(filas, key=lambda f: (-f[2], f[0]))
 
@@ -1230,7 +1238,9 @@ def _en_la_carpeta_de_radicacion(
             None,
             0,
         )
-    salida = [f"      RIPS en el índice: {len(candidatos)}. El motor abre solo el primero."]
+    salida = [
+        f"      RIPS en el índice: {len(candidatos)}, en el orden en que los prueba el motor."
+    ]
     primero_que_la_da: Optional[int] = None
     for n, archivo in enumerate(candidatos):
         print(f"   …abriendo {archivo.get('nombre_archivo')}", file=sys.stderr, flush=True)
@@ -1246,14 +1256,16 @@ def _en_la_carpeta_de_radicacion(
 
 
 def _localizador_del_motor():
-    """(dónde está el servidor de facturación electrónica, cómo se busca allá un RIPS),
-    los dos del motor (`rips_localizador`)."""
+    """(dónde está el servidor de facturación electrónica, cómo se busca allá un RIPS, en
+    qué meses lo busca el análisis de glosas), los tres del motor (`rips_localizador`)."""
     if str(RAIZ) not in sys.path:
         sys.path.insert(0, str(RAIZ))
     from app.services import rips_localizador
 
-    return rips_localizador.raiz_facturacion_electronica(), functools.partial(
-        rips_localizador.localizar, meses_alrededor=MESES_ALREDEDOR
+    return (
+        rips_localizador.raiz_facturacion_electronica(),
+        functools.partial(rips_localizador.localizar, meses_alrededor=MESES_ALREDEDOR),
+        rips_localizador.periodos_donde_buscar,
     )
 
 
@@ -1262,28 +1274,29 @@ _SERVIDOR_FE = "      En el servidor de facturación electrónica: "
 
 def _en_facturacion_electronica(
     factura: str, del_formulario: Optional[date], localizar, lector, espera: float
-) -> tuple[str, bool]:
+) -> tuple[str, bool, str]:
     """(lo que hay de esa factura en el servidor de facturación electrónica, si da la
-    fecha del servicio)."""
+    fecha del servicio, la carpeta del mes donde está)."""
     if del_formulario is None:
         return (
             _SERVIDOR_FE + "no se buscó: la grabación no trae la fecha de radicación ni la "
             "de recepción, y sin ella no se sabe en qué mes buscar.",
             False,
+            "",
         )
     print(f"   …buscando {factura} en facturación electrónica", file=sys.stderr, flush=True)
     ubicado, tardo = leer_un_rips(factura, lambda f: localizar(f, del_formulario), espera)
     if ubicado is None:
-        return _SERVIDOR_FE + f"no respondió en {_duracion(tardo)}.", False
+        return _SERVIDOR_FE + f"no respondió en {_duracion(tardo)}.", False, ""
     if isinstance(ubicado, Exception):
-        return _SERVIDOR_FE + f"no se pudo buscar ({type(ubicado).__name__}).", False
+        return _SERVIDOR_FE + f"no se pudo buscar ({type(ubicado).__name__}).", False, ""
     donde = str(getattr(ubicado, "ruta", "") or "")
     if not donde:
         problema = str(getattr(ubicado, "problema", "") or "")
         meses = sorted(set(re.findall(r"\b20\d{4}\b", problema)))
         if "No se encontró" in problema and meses:
-            return _SERVIDOR_FE + f"no está (se miró de {meses[0]} a {meses[-1]}).", False
-        return _SERVIDOR_FE + (problema or "no se encontró."), False
+            return _SERVIDOR_FE + f"no está (se miró de {meses[0]} a {meses[-1]}).", False, ""
+        return _SERVIDOR_FE + (problema or "no se encontró."), False, ""
     archivo = Path(donde)
     # La carpeta del mes: <servidor>/<AAAAMM>/FACTURAS_SALUD/<factura>/[RIPS/]Rips_….json
     mes = next((p for p in reversed(archivo.parts) if re.fullmatch(r"20\d{4}", p)), "")
@@ -1292,6 +1305,7 @@ def _en_facturacion_electronica(
     return (
         _SERVIDOR_FE + archivo.name + (f" (carpeta del mes {mes})" if mes else "") + f": {dicho}",
         da_la_fecha,
+        mes,
     )
 
 
@@ -1300,18 +1314,23 @@ def _de_una_factura(
     archivos: Optional[list[dict]],
     lector,
     espera: float,
-    del_formulario: Optional[date] = None,
+    del_formulario: tuple[Optional[date], Optional[date]] = (None, None),
     localizar=None,
+    meses_del_motor=None,
 ) -> list[str]:
     """Lo que hay hoy de esa factura en la carpeta de radicación (el índice del motor) y,
-    si se da `localizar`, en el servidor de facturación electrónica. Y qué se saca de ahí."""
+    si se da `localizar`, en el servidor de facturación electrónica. Y qué se saca de ahí:
+    si con la versión de hoy del motor esa factura ya tendría su fecha.
+
+    `del_formulario`: (radicación de la factura, recepción de la glosa).
+    `meses_del_motor`: en qué meses busca el análisis con esas dos fechas."""
     salida, da_en_radicacion, cuantos = _en_la_carpeta_de_radicacion(
         factura, archivos, lector, espera
     )
-    da_en_facturacion = False
+    da_en_facturacion, mes = False, ""
     if localizar is not None and da_en_radicacion != 0:
-        dicho, da_en_facturacion = _en_facturacion_electronica(
-            factura, del_formulario, localizar, lector, espera
+        dicho, da_en_facturacion, mes = _en_facturacion_electronica(
+            factura, del_formulario[0] or del_formulario[1], localizar, lector, espera
         )
         salida.append(dicho)
     if da_en_radicacion == 0:
@@ -1321,14 +1340,25 @@ def _de_una_factura(
         )
     elif da_en_radicacion is not None:
         salida.append(
-            f"      → El motor abre el primero, que no da la fecha, y el {da_en_radicacion + 1} "
-            "sí la da: es un arreglo del motor (que pruebe con los demás)."
+            f"      → El primero no da la fecha y el {da_en_radicacion + 1} sí. Hasta el "
+            "04-12-2026 el motor abría solo el primero; desde esa versión los prueba todos, y "
+            "saca la fecha."
         )
     elif da_en_facturacion:
-        salida.append(
-            "      → El RIPS que sirve está en el servidor de facturación electrónica, y el "
-            "análisis de glosas no lo busca allá: es un arreglo del motor."
-        )
+        donde_busca = list(meses_del_motor(*del_formulario)) if meses_del_motor else []
+        if mes and mes in donde_busca:
+            salida.append(
+                "      → El RIPS que sirve está en el servidor de facturación electrónica. "
+                "Hasta el 04-12-2026 el análisis no lo buscaba allá; desde esa versión sí, y "
+                "saca la fecha."
+            )
+        else:
+            salida.append(
+                "      → El RIPS que sirve está en el servidor de facturación electrónica, en un "
+                "mes donde el análisis no busca"
+                + (f" (busca en {', '.join(donde_busca)})" if donde_busca else "")
+                + ": hay que ampliar esos meses. Es un arreglo del motor."
+            )
     elif cuantos:
         salida.append("      → Ninguno da la fecha: el motor no tiene de dónde sacarla.")
     else:
@@ -1348,7 +1378,7 @@ def bloque_de_los_rips(
 
     `lector`: el de RIPS del motor, si no se da otro (las pruebas dan el suyo).
     `servidor_fe`: (dónde está el servidor de facturación electrónica, cómo se busca allá
-    un RIPS); si no se da, los del motor."""
+    un RIPS, en qué meses lo busca el análisis); si no se da, los del motor."""
     titulo = "D) POR QUÉ FALTÓ LA FECHA DEL RIPS"
     filas = facturas_sin_la_fecha(grabados)
     if not filas:
@@ -1365,7 +1395,7 @@ def bloque_de_los_rips(
         return [f"{titulo}: el índice de soportes no se dejó leer ({type(e).__name__}: {e})."]
     try:
         lector = lector or _lector_del_motor()
-        raiz_fe, localizar = servidor_fe or _localizador_del_motor()
+        raiz_fe, localizar, meses_del_motor = servidor_fe or _localizador_del_motor()
     except Exception as e:  # noqa: BLE001 - sin las librerías del motor se dice, y ya
         return [
             f"{titulo}: no se pudo cargar el lector de RIPS del motor "
@@ -1381,7 +1411,7 @@ def bloque_de_los_rips(
         salida.append(
             f"   Se busca también en el servidor de facturación electrónica ({raiz_fe}), "
             f"{MESES_ALREDEDOR} meses a cada lado de la fecha del formulario. El análisis de "
-            "glosas hoy no busca allá."
+            "glosas busca allá desde el 04-12-2026, en menos meses."
         )
     else:
         localizar = None
@@ -1397,7 +1427,13 @@ def bloque_de_los_rips(
     for factura, entidad, sin_fecha, total, del_formulario in miradas:
         salida.append(f"   {factura} · {entidad} · sin la fecha en {sin_fecha} de {total} análisis")
         salida += _de_una_factura(
-            factura, archivos.get(factura), lector, espera, del_formulario, localizar
+            factura,
+            archivos.get(factura),
+            lector,
+            espera,
+            del_formulario,
+            localizar,
+            meses_del_motor,
         )
     return salida
 

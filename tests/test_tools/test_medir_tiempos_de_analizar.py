@@ -1739,7 +1739,7 @@ class TestPorQueFaltoLaFechaDelRips:
             "de soportes del motor, armado el "
         )
         assert f"{SIN_RIPS} · POSITIVA · sin la fecha en 5 de 5 análisis" in texto
-        assert "RIPS en el índice: 1. El motor abre solo el primero." in texto
+        assert "RIPS en el índice: 1, en el orden en que los prueba el motor." in texto
         assert "1. HUS990555.json (" in texto
         assert "no da la fecha: el archivo no es un RIPS (no trae el arreglo `usuarios`)" in texto
         assert "→ Ninguno da la fecha: el motor no tiene de dónde sacarla." in texto
@@ -1751,8 +1751,8 @@ class TestPorQueFaltoLaFechaDelRips:
         assert "2. Rips_HUS990777.json" in texto
         assert "da la fecha: ingreso el 12/10/2026 (hospitalizacion)" in texto
         assert (
-            "→ El motor abre el primero, que no da la fecha, y el 2 sí la da: es un arreglo "
-            "del motor" in texto
+            "→ El primero no da la fecha y el 2 sí. Hasta el 04-12-2026 el motor abría solo el "
+            "primero; desde esa versión los prueba todos, y saca la fecha." in texto
         )
 
     def test_el_primero_da_la_fecha_hoy(self, tmp_path, servidor):
@@ -2024,6 +2024,19 @@ class TestElRipsEnFacturacionElectronica:
         (grabado,) = medir.leer_grabaciones(ruta)
         assert grabado.fecha_del_formulario == (date.fromisoformat(fecha) if fecha else None)
 
+    def test_las_dos_fechas_del_formulario_van_cada_una_en_su_sitio(self, tmp_path):
+        from datetime import date
+
+        (grabado,) = medir.leer_grabaciones(_una_sin_fecha(tmp_path / "g.db"))
+        assert grabado.fecha_de_radicacion == date(2026, 11, 20)
+        assert grabado.fecha_de_recepcion == date(2026, 12, 1)
+        ruta = _una_sin_fecha(tmp_path / "h.db", del_formulario={"fecha_recepcion": "2026-12-01"})
+        (grabado,) = medir.leer_grabaciones(ruta)
+        assert (grabado.fecha_de_radicacion, grabado.fecha_de_recepcion) == (
+            None,
+            date(2026, 12, 1),
+        )
+
     def test_son_los_campos_del_formulario_del_motor(self):
         from app.models.schemas import GlosaInput
 
@@ -2035,8 +2048,8 @@ class TestElRipsEnFacturacionElectronica:
         texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
         assert (
             f"Se busca también en el servidor de facturación electrónica ({facturacion}), 6 meses "
-            "a cada lado de la fecha del formulario. El análisis de glosas hoy no busca allá."
-            in texto
+            "a cada lado de la fecha del formulario. El análisis de glosas busca allá desde el "
+            "04-12-2026, en menos meses." in texto
         )
         assert (
             "1. HUS990555.json (" in texto and "no da la fecha: el archivo no es un RIPS" in texto
@@ -2046,8 +2059,9 @@ class TestElRipsEnFacturacionElectronica:
             "202610): da la fecha: ingreso el 12/10/2026 (hospitalizacion)" in texto
         )
         assert (
-            "→ El RIPS que sirve está en el servidor de facturación electrónica, y el análisis "
-            "de glosas no lo busca allá: es un arreglo del motor." in texto
+            "→ El RIPS que sirve está en el servidor de facturación electrónica. Hasta el "
+            "04-12-2026 el análisis no lo buscaba allá; desde esa versión sí, y saca la fecha."
+            in texto
         )
         assert "Ninguno da la fecha" not in texto
 
@@ -2062,7 +2076,7 @@ class TestElRipsEnFacturacionElectronica:
         )
         assert "→ No hay RIPS de esa factura: el motor no tiene de dónde sacarla." in texto
         # La que tiene dos .json sigue diciendo lo suyo: el arreglo es otro.
-        assert "→ El motor abre el primero, que no da la fecha, y el 2 sí la da" in texto
+        assert "→ El primero no da la fecha y el 2 sí. Hasta el 04-12-2026" in texto
 
     def test_si_la_carpeta_de_radicacion_ya_da_la_fecha_no_se_busca_alla(
         self, tmp_path, servidor, facturacion
@@ -2091,6 +2105,36 @@ class TestElRipsEnFacturacionElectronica:
         texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
         assert (f"(carpeta del mes {mes}): da la fecha" in texto) is esta
         assert ("no está (se miró de 202605 a 202705)" in texto) is not esta
+
+    @pytest.mark.parametrize("mes", ["202608", "202609", "202610", "202611", "202612"])
+    def test_en_un_mes_donde_el_analisis_busca_dice_que_ya_la_saca(
+        self, tmp_path, servidor, facturacion, mes
+    ):
+        (facturacion / "202610").rename(facturacion / f"_{mes}")
+        (facturacion / f"_{mes}").rename(facturacion / mes)
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert "desde esa versión sí, y saca la fecha." in texto
+        assert "hay que ampliar esos meses" not in texto
+
+    @pytest.mark.parametrize("mes", ["202605", "202607", "202701"])
+    def test_en_un_mes_donde_el_analisis_no_busca_dice_que_hay_que_ampliar(
+        self, tmp_path, servidor, facturacion, mes
+    ):
+        """El comando mira 6 meses a cada lado; el análisis, menos. Si el RIPS está en un
+        mes que el análisis no mira, el arreglo de hoy no alcanza para esa factura."""
+        (facturacion / "202610").rename(facturacion / mes)
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert (
+            "→ El RIPS que sirve está en el servidor de facturación electrónica, en un mes donde "
+            "el análisis no busca (busca en 202611, 202610, 202609, 202612, 202608): hay que "
+            "ampliar esos meses. Es un arreglo del motor." in texto
+        )
+        assert "saca la fecha." not in texto
+
+    def test_los_meses_del_analisis_son_los_del_motor(self):
+        from app.services import rips_localizador
+
+        assert medir._localizador_del_motor()[2] is rips_localizador.periodos_donde_buscar
 
     def test_el_rips_de_alla_que_no_sirve(self, tmp_path, servidor, facturacion):
         (
@@ -2130,7 +2174,7 @@ class TestElRipsEnFacturacionElectronica:
             texto = self._bloque(
                 _una_sin_fecha(tmp_path / "g.db"),
                 servidor,
-                servidor_fe=("Z:/fe", colgado),
+                servidor_fe=("Z:/fe", colgado, lambda *fechas: []),
                 espera=0.05,
             )
         finally:
@@ -2143,7 +2187,9 @@ class TestElRipsEnFacturacionElectronica:
             raise RuntimeError(f"no pude con {PACIENTE}")
 
         texto = self._bloque(
-            _una_sin_fecha(tmp_path / "g.db"), servidor, servidor_fe=("Z:/fe", revienta)
+            _una_sin_fecha(tmp_path / "g.db"),
+            servidor,
+            servidor_fe=("Z:/fe", revienta, lambda *fechas: []),
         )
         assert (
             "En el servidor de facturación electrónica: no se pudo buscar (RuntimeError)." in texto
@@ -2154,7 +2200,7 @@ class TestElRipsEnFacturacionElectronica:
         from app.services import rips_localizador
 
         monkeypatch.setenv("FACTURACION_ELECTRONICA_ROOT", "Z:/de_prueba")
-        raiz, localizar = medir._localizador_del_motor()
+        raiz, localizar, _meses = medir._localizador_del_motor()
         assert raiz == rips_localizador.raiz_facturacion_electronica() == "Z:/de_prueba"
         assert localizar.func is rips_localizador.localizar
         assert localizar.keywords == {"meses_alrededor": medir.MESES_ALREDEDOR}

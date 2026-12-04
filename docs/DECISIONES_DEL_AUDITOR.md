@@ -243,6 +243,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `\\Prime\radicacion_2026` dejarla y quitar la de Y:, de esta ruta si nos
     sirve para saber el soporte que se radico». *(03-11-2026, chat, al ver la
     bandeja con casi todos los pacientes en «Sin dato»)*
+    - *04-12-2026 (lo aplicó Claude; no es decisión nueva):* la ficha de la Bandeja leía
+      el RIPS de net22 desde el 03-11, pero el **análisis de la glosa** seguía buscándolo
+      solo en `\\Prime\radicacion_2026`. Sin RIPS no hay fecha del servicio (P-45), y el
+      01-12 eso hizo que la IA escribiera dos veces en 154 de 239 análisis (P-309). Ahora
+      el análisis busca primero en radicación y, si ahí no hay un RIPS que dé la fecha, en
+      net22, en la carpeta de la factura. *Cómo se aplica lo propuso Claude:* radicación
+      primero; los meses donde se busca son los de la ficha de la Bandeja; 3 segundos de
+      espera por servidor (`bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`).
 
   → *Sin preguntar:* usarlas tal cual. La carpeta de Y: de un mes nuevo se
   confirma con un listado. *(07-10 y 09-10-2026 · chat L1573, L1684, L2840 y
@@ -1242,6 +1250,27 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(04-12-2026 · este chat ·
   `bitacora/2026-12-04_0915_la-hus0000568991-y-como-vamos-de-radicacion-desde-el-motor.md`)*
+- **G-71 · Todos los pendientes, de una vez y sin parar.** Yesid, 04-12-2026. Preguntó
+  «en que va lo de los temas animados?». Se le contestó que no habían empezado porque él
+  los dejó para la semana 4 (PU-08), y dijo: «no haz todo de una vez todo el trabajo todos
+  los pendientes irlos desarrollando de una vez sin necesidad de parar».
+  - → *Sin preguntar:* los pendientes se desarrollan uno tras otro, sin esperar su visto
+    bueno entre uno y otro.
+  - → Los temas animados (F11 a F13) arrancan ya: **ya no esperan la semana 4**. Cambia
+    PU-08.
+  - *Lo que entiende Claude que no cambia (no lo dictó así Yesid):*
+    - lo clínico, lo legal y la plata que compromete al hospital siguen siendo suyos
+      (mandamiento 9). Por ejemplo, P-185;
+    - los robots de portal y de DGH, solo con su piloto y su orden (G-31);
+    - un PR por lote, con la batería en VERDE (PU-33, G-68), y sin fusionarlo;
+    - la regla con que se aceptan los temas (PU-31).
+  - *Lo propone Claude:* el piloto Azul noche sale primero, en su PR, para que lo vea. Los
+    demás temas se siguen programando sin esperar. Si el piloto no le gusta, se corrige ahí
+    y en los que ya estén.
+  - *Lo propone Claude (P-292):* en los dos límites que estaban sin decidir se aplica lo
+    más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
+
+  *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1254,6 +1283,8 @@ decida (mandamiento 9 de `CLAUDE.md`).
   avisa y se aplica (G-19).
 - Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
   24-09 vale G-09.
+- Esperar la semana 4 para los temas animados (PU-08, 01-12): desde el 04-12 arrancan ya
+  (G-71).
 
 ---
 
@@ -9779,6 +9810,9 @@ mensaje de Yesid del 01-12-2026.
 - **PU-08 · Pregunta b: los temas animados van en la semana 4.** «Temas
   animados: van en la semana 4, en el orden del plan (F11, F12, F13). No se adelantan a la
   semana 1: primero el reloj y la ficha, que es donde está el dinero.» *(01-12-2026 · ídem)*
+  → *Cambiada por Yesid el 04-12-2026 (G-71):* «haz todo de una vez… sin necesidad de
+  parar». Arrancan ya, en el mismo orden: F11, F12, F13. El reloj y la ficha (F1 y F3) ya
+  estaban entregados.
 - **PU-09 · Pregunta c: el cifrado no se enciende ahora.** «Cifrado (F7): no
   se enciende ahora. CAMPOS_CIFRADOS se queda como está hasta que haya acompañamiento de
   Sistemas y respaldo verificado, porque toca datos de pacientes en la base viva. F7 en
@@ -13912,6 +13946,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
          de los 3 segundos que el motor espera; y lo busca también en el servidor de
          facturación electrónica. Falta correrlo en el PC
          (`bitacora/2026-12-04_1357_la-fecha-del-rips-por-que-la-ia-escribe-dos-veces.md`).
+     - *04-12-2026, tarde — arreglado de raíz (lo aplicó Claude con G-10 y P-45):* el
+       análisis de la glosa lee ahora el RIPS también del servidor de facturación
+       electrónica, y de la carpeta de radicación prueba todos los `.json`. Con la fecha
+       del RIPS, el contrato y la tarifa se afirman con la fecha del servicio y la regla
+       `afirma_el_contrato_sin_fecha` no tiene por qué saltar. *Sin comprobar:* en el PC, y
+       cuánto baja el segundo escrito (`bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
       modelo siguiente de su lista, y con varios a la vez eso pasaría más. El 01-12, dos
@@ -15252,6 +15292,9 @@ Claude; nada está aprobado.
     *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
     uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
     4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+    → *04-12-2026:* Yesid mandó arrancar los temas sin parar (G-71), y ya había aprobado de
+    antemano lo que Claude proponga para construir (G-68). Se aplica esta propuesta. Sigue
+    siendo de Claude: si Yesid quiere 3:1 o animar el fondo, se cambia.
 - **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
   (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
   corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
@@ -15676,6 +15719,8 @@ suyas. Lo de abajo está pendiente.
     **Antes de escoger, conviene ver ese resultado:** si el RIPS estaba en el servidor de
     facturación electrónica, el motor lo puede leer de allá y esta pregunta queda solo
     para las facturas que no tienen RIPS en ninguna parte.
+    - *04-12-2026, tarde:* el análisis ya lee el RIPS también de ese servidor (G-10). Esta
+      pregunta sigue abierta para la factura que no tiene RIPS en ninguno de los dos.
     - Son tres caminos, y los tres siguen siendo de Yesid:
       1. como está: el segundo escrito, y NO LISTO si la IA insiste;
       2. sin el RIPS, el motor no le da el contrato a la IA (el de la pregunta de arriba);

@@ -163,18 +163,21 @@ Lo que el bloque C no puede decir:
 Las grabaciones dicen en qué facturas faltó la fecha, y no por qué. Eso está en los
 archivos de la factura. El RIPS puede estar en dos sitios:
 
-- **La carpeta de radicación** (el servidor de soportes). Es donde lo busca hoy el
-  análisis de glosas.
+- **La carpeta de radicación** (el servidor de soportes). Hasta el 04-12-2026 era el
+  único sitio donde lo buscaba el análisis de glosas, y abría solo el primer `.json`.
 - **El servidor de facturación electrónica**, en la carpeta del mes de la factura
-  (`app/services/rips_localizador.py`, del 08-09-2026). Allá lo busca el módulo del ADRES.
-  **El análisis de glosas no busca allá.**
+  (`app/services/rips_localizador.py`, del 08-09-2026). Allá lo buscaban el módulo del
+  ADRES y la ficha de la Bandeja. **Desde el 04-12-2026 el análisis de glosas también
+  busca allá** (más abajo, «Lo que se arregló el 04-12-2026»).
+
+El bloque dice además si, con la versión de hoy del motor, esa factura ya tendría su fecha.
 
 Con `--rips`, el comando toma las 8 facturas con más análisis sin la fecha y de cada una:
 
 1. La busca en el índice de soportes que el motor guarda en el disco
    (`data\soportes_indice.json`). No recorre el servidor.
-2. Lista los archivos que el índice tiene como RIPS, en el orden en que los ve el motor.
-   **El motor abre solo el primero.**
+2. Lista los archivos que el índice tiene como RIPS, en el orden en que los prueba el
+   motor.
 3. Abre cada uno con el mismo lector del motor y dice qué trae.
 4. Si ninguno da la fecha, la busca en el servidor de facturación electrónica, 6 meses a
    cada lado de la fecha del formulario (la de radicación o la de recepción, que es la
@@ -188,8 +191,9 @@ Con `--rips`, el comando toma las 8 facturas con más análisis sin la fecha y d
 | no da la fecha: … | El archivo está, y no sirve: no es un RIPS, no trae la fecha de ingreso o no cumple la Res. 2275 (dice el campo) |
 | es el RIPS de otra factura | El archivo tiene el número de esta factura en el nombre y el de otra por dentro |
 | se leyó en N s: el motor espera 3 s | El servidor tardó más de lo que el motor espera, y el análisis siguió sin la fecha |
-| El motor abre el primero, que no da la fecha, y el 2 sí | Es un arreglo del motor: que pruebe con los demás |
-| En el servidor de facturación electrónica: `Rips_….json` (carpeta del mes …): da la fecha | El RIPS que sirve está allá. Es un arreglo del motor: que el análisis lo busque también allá |
+| El primero no da la fecha y el 2 sí | Hasta el 04-12-2026 el motor abría solo el primero. Desde esa versión los prueba todos, y saca la fecha |
+| En el servidor de facturación electrónica: `Rips_….json` (carpeta del mes …): da la fecha | El RIPS que sirve está allá. Desde el 04-12-2026 el análisis lo busca allá, y saca la fecha |
+| … en un mes donde el análisis no busca (busca en …) | El RIPS está allá, pero en un mes que el análisis no mira: hay que ampliar esos meses. Es un arreglo del motor |
 | En el servidor de facturación electrónica: no está (se miró de … a …) | Tampoco está allá, en esos meses |
 | … no se buscó: este PC no lo tiene configurado | Falta `config\facturacion_electronica_root.txt` con la ruta del servidor |
 
@@ -254,13 +258,40 @@ En 109 de los 203 el pedido fue por una sola regla.
   PACTADA DE […] EN EL CONTRATO […] VIGENTE ENTRE…». El aviso de no afirmarlo llega solo
   en el segundo pedido. Comprobado en el código y con el detector del motor.
 - **Qué hacer con eso es la pregunta P-185**, que decide Yesid.
-- **Sin comprobar:** por qué faltó la fecha. Para eso es el bloque D. Lo que se sabe: el
-  análisis de glosas busca el RIPS solo en la carpeta de radicación, y el RIPS de cada
-  factura vive además en el servidor de facturación electrónica.
+- **Sin comprobar:** por qué faltó la fecha en esas facturas. Para eso es el bloque D. Lo
+  que se sabe: el análisis de glosas buscaba el RIPS solo en la carpeta de radicación, y
+  el RIPS de cada factura vive además en el servidor de facturación electrónica.
 - **El mapa de folios no pesa.** En el lote de POSITIVA, lo demás tardó 1 min 14 s con el
   mapa (28 análisis) y 1 min 16 s sin él (56).
 - **Varios a la vez sí ayuda.** Dos facturas analizadas al tiempo: 34 análisis en 34 min
   20 s, a 1 min 2 s cada uno; una sola, 47 análisis en 53 min 17 s, a 1 min 10 s.
+
+## Lo que se arregló el 04-12-2026: de dónde sale la fecha del servicio
+
+Yesid ya lo había dicho el 03-11-2026 (G-10 del registro): «serian que escaneara los rips
+de esta ruta», la del servidor de facturación electrónica. La ficha de la Bandeja leía el
+RIPS de allá desde ese día. El análisis de la glosa, no.
+
+- **Ahora el análisis busca el RIPS en los dos servidores.** Primero en la carpeta de
+  radicación, como siempre. Si ahí no hay uno que dé la fecha, en el servidor de
+  facturación electrónica.
+- **En la carpeta de radicación prueba todos los `.json`,** y no solo el primero por
+  nombre. Antes, un `.json` que no era el RIPS dejaba la factura sin fecha con el RIPS al
+  lado.
+- **En el otro servidor va directo a la carpeta de la factura,** sin recorrerlo. La busca
+  en los meses que dicen las fechas del formulario: el de la radicación, los dos de antes
+  y el siguiente; y desde la recepción de la glosa, hasta cuatro meses atrás. Es la misma
+  regla de la ficha de la Bandeja.
+- **Un servidor que no responde no deja el análisis esperando:** 3 segundos como mucho por
+  servidor, y durante dos minutos no se le vuelve a preguntar. Cada servidor tiene su
+  corte: si uno se cae, las facturas del otro siguen teniendo su fecha.
+- **El gestor ve de dónde salió.** En «Revisado»: «La fecha del servicio la tomé del RIPS
+  de la factura, en el servidor de facturación electrónica: … (`Rips_….json`, la fecha)».
+- **Lo que no cambia:** la fecha del servicio sigue siendo solo la del RIPS (P-45). Si la
+  factura no tiene RIPS en ninguno de los dos servidores, todo sigue como antes, y qué
+  hace el motor en ese caso es la pregunta P-185.
+- **Sin comprobar:** en el PC. Se comprueba con el bloque D y analizando una glosa de una
+  factura de esas.
 
 ## Lo que ya se arregló (03-12-2026)
 
