@@ -339,3 +339,18 @@ def test_las_lineas_de_una_celda():
     assert ofi.lineas("HUS0000572027", 3000) == 1
     texto = "palabra " * 100
     assert ofi.lineas(texto, 2000) > ofi.lineas(texto, 6000) > 1
+    # Catorce dígitos miden 1.736 twips: con la holgura (8 %) no caben en los 1.840 que
+    # deja una celda de 2.000 después de sus márgenes, y pasan a dos líneas.
+    assert ofi.medida("0" * 14) == 1736
+    assert ofi.lineas("0" * 14, 2000) == 2
+
+
+def test_el_encabezado_nunca_se_parte_aunque_sea_largo(tmp_path):
+    titulo = "Una columna con un encabezado larguísimo " * 20
+    contenido = f"| {titulo.strip()} | Valor |\n|---|---|\n| HUS0000000001 | $ 1.000 |\n"
+    (tabla,) = list(_documento(ofi.armar(contenido, tmp_path / "x.docx")).iter(f"{W}tbl"))
+    anchos = [int(g.get(f"{W}w")) for g in tabla.find(f"{W}tblGrid")]
+    assert ofi.lineas(titulo, anchos[0], negrita=True) > ofi.LINEAS_SIN_PARTIR
+    encabezado = tabla.find(f"{W}tr")
+    assert encabezado.find(f"{W}trPr/{W}cantSplit") is not None
+    assert encabezado.find(f"{W}trPr/{W}tblHeader") is not None
