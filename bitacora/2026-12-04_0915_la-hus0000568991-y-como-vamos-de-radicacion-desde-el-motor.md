@@ -46,6 +46,49 @@ SIMED, el motor del PC ni la hoja de Cartera, y así se le dijo.
 | COOSALUD y MUTUAL SER | Sus robots trabajan con el Excel de respuestas, no desde la ventana | Sin conectar |
 | NUEVA EPS, DGH, POSITIVA, SEGUROS DEL ESTADO, SURA ARL, MUNDIAL, BOLÍVAR y PPL | Se radica en el portal, y en la ventana se deja el número y la evidencia | A mano |
 
+**4. La ventana de «Marcar radicada» de la HUS0000568991.** Yesid mandó el pantallazo:
+«me salio asi pero no me sale para adjuntarle los archivos».
+
+- Había escrito el GI-33-5808-2026 y oprimido «Radicar en SIMED». El robot contestó «La
+  factura no está pendiente en el SIMED (Factura 568991 no está en pendientes)», y no
+  escribió nada. Eso confirma que ya estaba radicada.
+- Al oprimir «Marcar radicada» salió «Adjunte lo que se radicó». El campo para adjuntar
+  está dentro del renglón «¿La radicó usted a mano en el portal?», que viene cerrado.
+- Se le dijo que abriera ese renglón, pusiera el número (si el SIMED no dio, el mismo
+  GI), adjuntara el pantallazo del 01-12 y cambiara la fecha a 01/12/2026.
+
+**5. El libro del 30-11, solo las de Yesid (G-70).** Mandó
+`GLOSAS_Y_DEVOLUCIONES_30_NOVIEMBRE.xlsx` y preguntó «y de estas?». Primero se le resumió
+el libro entero (373 facturas), y corrigió: «PERO SOLO LAS MIAS LAS DE YESID». A nombre
+de YESID PEREZ hay 13, todas en la hoja INICIAL: $ 127.596.396 y 1.308 renglones del DGH.
+Hoy es 04-12; el 08-12 es festivo.
+
+| Vence | Factura | Entidad | Valor | Renglones | Por dónde sale desde la Bandeja |
+|---|---|---|---|---|---|
+| 03-12 | HUS0000572027 | MUTUAL SER | $ 3.986.934 | 32 | Su robot trabaja con el Excel, no desde la ventana |
+| 11-12 | HUS0000565486 | ASMET SALUD subsidiado | $ 166.600 | 5 | Correo desde el motor |
+| 11-12 | HUS0000566059 | Asociación de Cabildos Indígenas | $ 140.500 | 13 | A mano en su portal |
+| 11-12 | HUS0000580908 | CAPRESOCA contributivo | $ 3.418.907 | 42 | A mano en su portal |
+| 11-12 | HUS0000580254 | FAMISANAR | $ 13.576.765 | 136 | Correo desde el motor |
+| 11-12 | HUS0000585876 | FOMAG | $ 89.900 | 1 | Robot de Horus |
+| 14-12 | HUS0000582761 | Dispensario | $ 8.832.193 | 36 | Robot del SIMED |
+| 14-12 | HUS0000583503 | Dispensario | $ 8.879.920 | 13 | Robot del SIMED |
+| 14-12 | HUS0000585335 | FAMISANAR | $ 15.385.676 | 124 | Correo desde el motor |
+| 14-12 | HUS0000585496 | SANITAS contributivo | $ 18.992.698 | 22 | Correo desde el motor, con el Excel de SANITAS |
+| 15-12 | HUS0000578311 | FAMISANAR | $ 47.875.403 | 882 | Correo desde el motor |
+| 15-12 | HUS0000586304 | SALUD MIA contributivo | $ 3.397.900 | 1 | En su plataforma; por correo si no deja |
+| 15-12 | HUS0000586319 | SALUD MIA contributivo | $ 2.853.000 | 1 | En su plataforma; por correo si no deja |
+
+- El canal sale de la regla del propio motor (`radicacion_entidades.canal_de`), corrida
+  aquí con el nombre y el NIT de cada entidad. No se comprobó en el PC.
+- Del libro no se sabe si ya están contestadas o radicadas en el motor: eso solo se ve
+  allá.
+- La HUS0000572027 de MUTUAL SER ya pasó su fecha (03-12).
+- La HUS0000585876 de FOMAG (un renglón, $ 89.900) y las dos del Dispensario sirven de
+  piloto para los dos robots, que todavía no lo tienen.
+- La HUS0000578311 de FAMISANAR trae 882 renglones: es la que más tarda en «⚡ Analizar
+  todos».
+
 #### PENDIENTE
 - **Yesid:**
   - marcar radicada la HUS0000568991 en la Bandeja: «Marcar radicada» → «¿La radicó usted
@@ -54,6 +97,9 @@ SIMED, el motor del PC ni la hoja de Cartera, y así se le dijo.
   - decir si las cinco facturas sin constancia ya se radicaron, y con qué;
   - mandar un pantallazo de la Bandeja (salen primero las abiertas con menos días) o la
     hoja de Cartera de esta semana, para ver las que vencen.
+- **La ventana de «Marcar radicada» esconde dónde se adjunta.** Cuando el robot dice que
+  la factura no está pendiente, o cuando falta la evidencia, el renglón «¿La radicó usted
+  a mano en el portal?» debería abrirse solo. Va en el siguiente PR.
 - **No hay un comando que saque del motor las próximas a vencer.** Hoy solo están las
   pantallas (la Bandeja, «Mi día», Vencimientos). Lo propuso Claude: un comando de solo
   lectura que las liste con su estado y con el canal por el que se radican, para no
