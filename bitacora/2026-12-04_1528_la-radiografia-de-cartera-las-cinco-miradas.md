@@ -106,6 +106,8 @@ prueba:
 - una glosa aceptada en parte, con nota crédito, se contaba entera como aceptada;
 - las aseguradoras salían con «algo por resolver» en el contrato.
 
+Con eso, la batería quedó en VERDE: 37.531 pruebas, en 12 minutos y 54 segundos.
+
 #### PENDIENTE
 
 - Correr la Radiografía en el PC con la base de verdad y mirar el Resumen. Con eso se marca
