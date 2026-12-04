@@ -28,7 +28,7 @@ que va lo de los temas animados?», y cuando se le dijo que esperaban la semana 
 | Contraste medido, en oscuro | Fondo `#020f52`: el azul de los rótulos da 7,07 a 1. Barra `#0421ae`: 4,60 a 1 |
 | Cómo se ve en Quieto | Igual, con las estrellas fijas y sin la fugaz |
 | Costo | 1.875 letras de las 30.000 que pueden pesar los 16 temas. 8 piezas animadas, 2 tipos de animación |
-| Pruebas | 52: una por regla, y las mismas reglas medidas en un navegador de verdad |
+| Pruebas | 50: una por regla, y las mismas reglas medidas en un navegador de verdad |
 
 **Lo que no cambia con ningún tema:**
 
@@ -41,7 +41,7 @@ que va lo de los temas animados?», y cuando se le dijo que esperaban la semana 
 
 **Cómo se probó:**
 
-- 52 pruebas nuevas. Las del navegador abren el motor de prueba y miden los tres modos,
+- 50 pruebas nuevas. Las del navegador abren el motor de prueba y miden los tres modos,
   «menos movimiento», la impresión, el papel, el control de «Mi cuenta» y la Navidad
   encima.
 - Siguen en verde las de los temas de color, Navidad, Halloween y la Pre-auditoría.
