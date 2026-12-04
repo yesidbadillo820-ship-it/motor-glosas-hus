@@ -6437,6 +6437,20 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 04-12-2026 — ADRES/FURIPS: informe Word de pendientes del frente
+- El auditor pidió un Word con lo que falta de los pedidos de este frente.
+  Se entregó **INFORME_PENDIENTES_ADRES_FURIPS_04122026.docx** (membrete
+  SINAC, Bookman Old Style) con los 7 pendientes verificados contra esta
+  bitácora, qué los destraba y de quién depende: (1) cargar las mallas de
+  FURTRAN/FUCTAS/FURCEN cuando se vuelva a subir la Circular 022; (2)
+  confirmar la corrida v2.1 del bot DE4401; (3) corregir los 115 errores de
+  los FURIPS validados el 04-09 (empezar por la coma de más de la línea 3);
+  (4) las 27 facturas con errores de la corrida de 50 + RIPS/CUV de
+  HUS410606 y HUS472103; (5) las facturas de baja con NOTA DE REVISIÓN;
+  (6) confirmar el bot CMD_CONVERTIDOS en el servidor; (7) mejoras de la
+  app web solo si se piden. Ningún pendiente se resolvió hoy: siguen tal
+  cual en las secciones PENDIENTE de abajo.
+
 ### 14-10-2026 — Dispensario: 22 respuestas con 2 notas crédito de aceptación, listas para el SIMED
 
 **Lo que llegó.** Yesid mandó dos archivos para subirlos de una vez:

@@ -8,8 +8,15 @@ bien hay que saber en qué se va ese tiempo. Eso está en dos sitios del PC del 
    cada análisis, 120 días: cuánto tardó escribir el escrito y cada llamada a la IA, con
    su papel (la principal, el reintento por defectos o el refinamiento), el modelo que
    contestó y lo que tardó. De ahí sale el bloque «C)»: lo de los lotes de verdad, como
-   el de POSITIVA del 01-12. De cada grabación se leen solo esas cuentas: el texto de la
-   glosa, el del paciente y lo que se le mandó a la IA no se imprimen ni se guardan.
+   el de POSITIVA del 01-12. De cada grabación salen solo cuentas y nombres de reglas del
+   motor: el texto de la glosa, el del paciente y lo que se le mandó a la IA no se
+   imprimen ni se guardan. Desde el 04-12-2026 dice además:
+   - por qué se le pidió a la IA escribir otra vez: el pedido de reintento trae lo que el
+     motor mandó corregir, y cada frase se reconoce por la regla del motor que la escribe
+     (`reglas_del_motor`, sacadas del código de esta misma carpeta);
+   - en cada lote, cuánto de lo que no es escribir va con cada tipo de glosa y con el mapa
+     de folios (las de tarifas y de cobertura no lo llevan);
+   - los tramos de análisis seguidos de varias facturas, como el lote de una recepción.
 2. EL REGISTRO (`data\\servidor.log`):
    - los renglones `[TIEMPOS] …` que cada análisis deja desde el 03-12-2026
      (`app/services/tiempos_del_analisis.py`): lo que tardó cada parte, exacto;
@@ -34,6 +41,8 @@ Uso, en el PC del motor, PowerShell normal, sin administrador:
 from __future__ import annotations
 
 import argparse
+import ast
+import functools
 import json
 import re
 import sqlite3
@@ -57,6 +66,11 @@ BOGOTA = timezone(timedelta(hours=-5))
 # Dos análisis seguidos de la misma factura con menos de este rato entre uno y otro son
 # del mismo lote de «Analizar todos».
 PAUSA_QUE_PARTE_UN_LOTE = timedelta(minutes=20)
+#: Y esto, un tramo de análisis seguidos de varias facturas. Más corto: entre una factura
+#: y otra una persona se demora, y ese rato no es del motor.
+PAUSA_QUE_PARTE_UN_TRAMO = timedelta(minutes=3)
+#: Un tramo con menos análisis que estos no dice nada.
+TRAMO_MINIMO = 10
 # El motor guarda la respuesta de la IA para una glosa idéntica (una hora en memoria y 30
 # días en la base). Esa llamada queda grabada igual, pero contesta al instante: una que
 # tardó menos que esto no se le volvió a pedir a la IA.
@@ -251,6 +265,10 @@ class Grabado:
     llamadas: list[LlamadaGrabada] = field(default_factory=list)
     codigo: str = ""  # el código de la glosa (TA0801): de ahí sale el tipo
     ilegible: bool = False  # la grabación está dañada: cuenta, sin sus llamadas
+    #: Las reglas del motor que el primer escrito no pasó, por las que se pidió otro.
+    reglas: tuple[str, ...] = ()
+    #: El escrito se armó con el mapa de folios a la vista. None: no se pudo saber.
+    con_mapa: Optional[bool] = None
 
 
 _MOTIVOS = (
@@ -274,6 +292,208 @@ def motivo_del_fallo(error: str) -> str:
     return "otro error"
 
 
+# ── Por qué se pidió escribir otra vez ────────────────────────────────────
+#
+# El pedido de reintento que el motor le manda a la IA trae la lista de lo que hay que
+# corregir (`validador_dictamen.construir_instruccion_retry`): «1. ❌ <mensaje>». Ese
+# mensaje puede llevar datos de la glosa, así que no se imprime. Se reconoce por las
+# palabras fijas con que empieza, y se dice el NOMBRE de la regla que lo escribe. Las
+# palabras fijas de cada regla salen del código del motor que está en esta carpeta.
+
+MARCA_DEL_REINTENTO = "TU RESPUESTA ANTERIOR TUVO DEFECTOS CRÍTICOS"
+_LO_QUE_SE_PIDIO = re.compile(r"^\s*\d+\.\s*❌\s*(.+?)\s*$", re.M)
+OTRO_MOTIVO = "otro motivo"
+CARPETA_DE_LAS_REGLAS = RAIZ / "app" / "services"
+#: Un comienzo más corto que esto no distingue una regla de otra.
+COMIENZO_MINIMO = 12
+#: Con esto empieza el mapa de folios dentro de lo que recibe la IA (`auditor_forense`).
+MARCA_DEL_MAPA = "═══ EVIDENCIA FORENSE"
+
+
+def lo_que_se_pidio_corregir(pedido: str) -> list[str]:
+    """Los mensajes de la lista de un pedido de reintento. Sin la marca, ninguno."""
+    donde = (pedido or "").rfind(MARCA_DEL_REINTENTO)
+    return _LO_QUE_SE_PIDIO.findall(pedido[donde:]) if donde >= 0 else []
+
+
+class _Modulo:
+    """Un archivo del motor, leído como código: sus textos fijos y sus funciones."""
+
+    def __init__(self, ruta: Path):
+        self.arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+        self.constantes: dict[str, str] = {}
+        self.alias: dict[str, str] = {}
+        self.funciones: dict[str, list[ast.AST]] = {}
+        self._padre: dict[int, ast.AST] = {}
+        for nodo in ast.walk(self.arbol):
+            for hijo in ast.iter_child_nodes(nodo):
+                self._padre[id(hijo)] = nodo
+            if isinstance(nodo, ast.ImportFrom):
+                for a in nodo.names:
+                    self.alias[a.asname or a.name] = a.name
+            elif isinstance(nodo, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.funciones.setdefault(nodo.name, []).append(nodo)
+        for nodo in self.arbol.body:
+            if (
+                isinstance(nodo, ast.Assign)
+                and len(nodo.targets) == 1
+                and isinstance(nodo.targets[0], ast.Name)
+                and isinstance(nodo.value, ast.Constant)
+                and isinstance(nodo.value.value, str)
+            ):
+                self.constantes[nodo.targets[0].id] = nodo.value.value
+
+    def funcion_de(self, nodo: ast.AST) -> Optional[ast.AST]:
+        """La función dentro de la cual está escrito ese pedazo de código."""
+        actual = self._padre.get(id(nodo))
+        while actual is not None and not isinstance(
+            actual, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            actual = self._padre.get(id(actual))
+        return actual
+
+
+class _Codigo:
+    """Los archivos de una carpeta del motor, leídos a medida que hacen falta."""
+
+    def __init__(self, carpeta: Path):
+        self.carpeta = carpeta
+        self._modulos: dict[Path, _Modulo] = {}
+        self._textos: dict[Path, str] = {}
+
+    def archivos(self) -> list[Path]:
+        return sorted(self.carpeta.glob("*.py"))
+
+    def texto(self, ruta: Path) -> str:
+        if ruta not in self._textos:
+            self._textos[ruta] = ruta.read_text(encoding="utf-8")
+        return self._textos[ruta]
+
+    def modulo(self, ruta: Path) -> _Modulo:
+        if ruta not in self._modulos:
+            self._modulos[ruta] = _Modulo(ruta)
+        return self._modulos[ruta]
+
+    def _donde_esta(self, nombre: str) -> list[_Modulo]:
+        marca = f"def {nombre}("
+        return [
+            self.modulo(ruta)
+            for ruta in self.archivos()
+            if marca in self.texto(ruta) and nombre in self.modulo(ruta).funciones
+        ]
+
+    def comienzos(
+        self, nodo: ast.AST, m: _Modulo, parte: Optional[int] = None, hondo: int = 0
+    ) -> list[tuple[str, bool]]:
+        """Con qué palabras fijas puede empezar un texto, y si es fijo entero.
+
+        Sigue lo que el código hace para armarlo: un texto con datos adentro (se queda con
+        lo de antes del primer dato), dos textos pegados, un «esto o aquello», una variable
+        de la misma función y lo que devuelve una función del motor."""
+        if hondo > 4:
+            return []
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str):
+            return [(nodo.value, True)]
+        if isinstance(nodo, ast.JoinedStr):
+            fijo = []
+            for v in nodo.values:
+                if not (isinstance(v, ast.Constant) and isinstance(v.value, str)):
+                    return [("".join(fijo), False)]
+                fijo.append(v.value)
+            return [("".join(fijo), True)]
+        if isinstance(nodo, ast.BinOp) and isinstance(nodo.op, ast.Add):
+            salida = []
+            for izquierdo, entero in self.comienzos(nodo.left, m, parte, hondo):
+                if not entero:
+                    salida.append((izquierdo, False))
+                    continue
+                derechos = self.comienzos(nodo.right, m, parte, hondo) or [("", False)]
+                salida += [(izquierdo + derecho, e) for derecho, e in derechos]
+            return salida
+        if isinstance(nodo, ast.IfExp):
+            return self.comienzos(nodo.body, m, parte, hondo) + self.comienzos(
+                nodo.orelse, m, parte, hondo
+            )
+        if isinstance(nodo, ast.Tuple) and parte is not None and parte < len(nodo.elts):
+            return self.comienzos(nodo.elts[parte], m, None, hondo)
+        if isinstance(nodo, ast.Name):
+            if nodo.id in m.constantes:
+                return [(m.constantes[nodo.id], True)]
+            funcion = m.funcion_de(nodo)
+            salida = []
+            for otro in ast.walk(funcion) if funcion is not None else ():
+                if not isinstance(otro, ast.Assign):
+                    continue
+                for destino in otro.targets:
+                    if isinstance(destino, ast.Name) and destino.id == nodo.id:
+                        salida += self.comienzos(otro.value, m, None, hondo + 1)
+                    elif isinstance(destino, ast.Tuple):
+                        for i, d in enumerate(destino.elts):
+                            if isinstance(d, ast.Name) and d.id == nodo.id:
+                                salida += self.comienzos(otro.value, m, i, hondo + 1)
+            return salida
+        if isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Name):
+            nombre = m.alias.get(nodo.func.id, nodo.func.id)
+            salida = []
+            for otro in [m] if nombre in m.funciones else self._donde_esta(nombre):
+                for funcion in otro.funciones[nombre]:
+                    for r in ast.walk(funcion):
+                        if isinstance(r, ast.Return) and r.value is not None:
+                            salida += self.comienzos(r.value, otro, parte, hondo + 1)
+            return salida
+        return []
+
+
+@functools.lru_cache(maxsize=4)
+def reglas_del_motor(carpeta: Path = CARPETA_DE_LAS_REGLAS) -> tuple[tuple[str, str], ...]:
+    """(palabras fijas con que empieza el mensaje, nombre de la regla) de cada cosa que el
+    motor le sabe pedir corregir a la IA, del comienzo más largo al más corto.
+
+    Sale de los `{"regla": …, "mensaje": …}` del código de esa carpeta. Una regla cuyo
+    nombre lleva un dato («frase_prohibida_<frase>») sale con «…» en ese sitio. Si dos
+    reglas empiezan su mensaje igual, ese comienzo no sirve para distinguirlas y no entra.
+    Si el código no se deja leer, vuelve vacío: todo queda como «otro motivo»."""
+    de_cada_comienzo: dict[str, set[str]] = {}
+    try:
+        codigo = _Codigo(Path(carpeta))
+        for ruta in codigo.archivos():
+            texto = codigo.texto(ruta)
+            if '"regla"' not in texto or '"mensaje"' not in texto:
+                continue
+            m = codigo.modulo(ruta)
+            for nodo in ast.walk(m.arbol):
+                if not isinstance(nodo, ast.Dict):
+                    continue
+                claves = {
+                    k.value: v
+                    for k, v in zip(nodo.keys, nodo.values, strict=True)
+                    if isinstance(k, ast.Constant)
+                }
+                if "regla" not in claves or "mensaje" not in claves:
+                    continue
+                nombres = codigo.comienzos(claves["regla"], m)
+                if len(nombres) != 1 or not nombres[0][0]:
+                    continue
+                nombre = nombres[0][0] + ("" if nombres[0][1] else "…")
+                for comienzo, _ in codigo.comienzos(claves["mensaje"], m):
+                    if len(comienzo) >= COMIENZO_MINIMO:
+                        de_cada_comienzo.setdefault(comienzo, set()).add(nombre)
+    except (OSError, SyntaxError, ValueError, RecursionError) as e:
+        print(f"No se pudieron leer las reglas del motor: {type(e).__name__}", file=sys.stderr)
+        return ()
+    unicos = [(c, next(iter(n))) for c, n in de_cada_comienzo.items() if len(n) == 1]
+    return tuple(sorted(unicos, key=lambda par: (-len(par[0]), par[0])))
+
+
+def regla_de(mensaje: str, reglas: Iterable[tuple[str, str]]) -> str:
+    """El nombre de la regla del motor que escribe ese mensaje, o «otro motivo»."""
+    mensaje = (mensaje or "").strip()
+    for comienzo, regla in reglas:
+        if mensaje.startswith(comienzo):
+            return regla
+    return OTRO_MOTIVO
+
+
 def _como_la_escribe_el_motor(momento: datetime) -> str:
     """La hora como la guarda la grabadora en `creado_en`: en UTC y hasta el segundo."""
     return momento.astimezone(timezone.utc).isoformat(timespec="seconds")
@@ -285,8 +505,9 @@ def leer_grabaciones(
     """Los análisis grabados de ese tramo, del más viejo al más nuevo.
 
     El archivo se abre en SOLO LECTURA, y de él se leen solo las grabaciones de esos días
-    (puede pesar 2 GB). De cada una se toman las cuentas; lo que se le mandó a la IA y lo
-    que contestó se sueltan sin mirarlos.
+    (puede pesar 2 GB). De cada una se toman las cuentas. De lo que se le mandó a la IA se
+    miran dos cosas y se suelta el resto: el pedido del primer reintento, para decir el
+    nombre de las reglas que el primer escrito no pasó, y si llevaba el mapa de folios.
     """
     condiciones, valores = [], []
     if desde:
@@ -302,10 +523,10 @@ def leer_grabaciones(
     try:
         filas = con.execute(
             "SELECT id, creado_en, factura_digitos, eps, modelo_ia, COALESCE(segundos, 0), "
-            f"codigo_glosa, llamadas FROM glosa_grabada {donde}ORDER BY creado_en, id",
+            f"codigo_glosa, llamadas, entradas FROM glosa_grabada {donde}ORDER BY creado_en, id",
             valores,
         )
-        for numero, creado, factura, entidad, modelo, segundos, codigo, llamadas in filas:
+        for numero, creado, factura, entidad, modelo, segundos, codigo, llamadas, entradas in filas:
             cuando = _momento(creado or "")
             if cuando is None or (desde and cuando < desde) or (hasta and cuando >= hasta):
                 continue
@@ -315,6 +536,9 @@ def leer_grabaciones(
             except (ValueError, zlib.error, TypeError):
                 # adorno: una grabación dañada cuenta como análisis, y el informe dice cuántas
                 crudas, ilegible = [], True
+            crudas = [
+                ll for ll in (crudas if isinstance(crudas, list) else []) if isinstance(ll, dict)
+            ]
             grabados.append(
                 Grabado(
                     numero=int(numero),
@@ -330,16 +554,39 @@ def leer_grabaciones(
                             segundos=float(ll.get("segundos") or 0.0),
                             fallo=motivo_del_fallo(str(ll.get("error") or "")),
                         )
-                        for ll in (crudas if isinstance(crudas, list) else [])
-                        if isinstance(ll, dict)
+                        for ll in crudas
                     ],
                     codigo=str(codigo or "").strip().upper(),
                     ilegible=ilegible,
+                    reglas=_reglas_del_primer_reintento(crudas),
+                    con_mapa=_llevo_el_mapa(entradas),
                 )
             )
     finally:
         con.close()
     return grabados
+
+
+def _reglas_del_primer_reintento(llamadas: list[dict]) -> tuple[str, ...]:
+    """Las reglas que el primer escrito no pasó: las del primer pedido de reintento. Los
+    que siguen repiten esa lista y le suman lo nuevo."""
+    for ll in llamadas:
+        if ll.get("rol") != "reintento":
+            continue
+        pedido = lo_que_se_pidio_corregir(str(ll.get("user") or ""))
+        if pedido:
+            reglas = reglas_del_motor()
+            return tuple(sorted({regla_de(mensaje, reglas) for mensaje in pedido}))
+    return ()
+
+
+def _llevo_el_mapa(entradas: Optional[bytes]) -> Optional[bool]:
+    """Si lo que recibió la IA traía el mapa de folios. None si no se puede leer."""
+    try:
+        contexto = json.loads(zlib.decompress(entradas).decode("utf-8")).get("contexto_pdf")
+    except (ValueError, zlib.error, TypeError, AttributeError):
+        return None  # adorno: una grabación dañada queda sin ese dato, y no se cuenta
+    return MARCA_DEL_MAPA in str(contexto or "")
 
 
 def lotes_de(grabados: list[Grabado]) -> list[list[Grabado]]:
@@ -377,7 +624,7 @@ def _de_un_lote(lote: list[Grabado]) -> list[str]:
     def con(rol: str) -> int:
         return sum(1 for g in lote if any(ll.rol == rol for ll in g.llamadas))
 
-    return [
+    salida = [
         f"     {len(lote)} análisis de {lote[0].entidad} el {_hora(lote[0].cuando)}: "
         f"{_duracion(reloj)} de reloj, {_duracion(por_analisis)} por análisis.",
         f"        escribir el escrito: {_duracion(escribir / len(con_anterior))} por análisis"
@@ -388,6 +635,63 @@ def _de_un_lote(lote: list[Grabado]) -> list[str]:
         + f" por análisis · con reintento por defectos: {con('reintento')}"
         + f" · con refinamiento: {con('refinamiento')}",
     ]
+    # Lo que no fue escribir, de cada análisis: desde que terminó el anterior hasta que
+    # este empezó a escribirse. Ahí van sus soportes y su mapa de folios, y guardar el
+    # anterior.
+    fuera = [
+        (g, max((g.cuando - anterior.cuando).total_seconds() - g.segundos, 0.0))
+        for anterior, g in zip(lote, lote[1:], strict=False)
+    ]
+    por_tipo: dict[str, list[float]] = {}
+    for g, segundos in fuera:
+        por_tipo.setdefault(_tipo_de_glosa(g.codigo), []).append(segundos)
+    salida.append(
+        "        lo demás, por tipo de glosa: "
+        + " · ".join(
+            f"{tipo}: {_duracion(statistics.mean(suyos))} ({len(suyos)})"
+            for tipo, suyos in sorted(por_tipo.items(), key=lambda par: -len(par[1]))[:6]
+        )
+    )
+    con_mapa = [segundos for g, segundos in fuera if g.con_mapa]
+    sin_mapa = [segundos for g, segundos in fuera if g.con_mapa is False]
+    if con_mapa or sin_mapa:
+        partes = []
+        if con_mapa:
+            partes.append(
+                f"con el mapa de folios: {_duracion(statistics.mean(con_mapa))} ({len(con_mapa)})"
+            )
+        if sin_mapa:
+            partes.append(f"sin el mapa: {_duracion(statistics.mean(sin_mapa))} ({len(sin_mapa)})")
+        salida.append("        lo demás, " + " · ".join(partes))
+    return salida
+
+
+def tramos_seguidos(grabados: list[Grabado]) -> list[list[Grabado]]:
+    """Los análisis que van uno tras otro con poco rato entre ellos, de cualquier factura:
+    el lote de una recepción, un robot que vuelve a analizar, o una persona de a uno."""
+    tramos: list[list[Grabado]] = []
+    for g in grabados:
+        if tramos and g.cuando - tramos[-1][-1].cuando <= PAUSA_QUE_PARTE_UN_TRAMO:
+            tramos[-1].append(g)
+        else:
+            tramos.append([g])
+    return tramos
+
+
+def _de_un_tramo(tramo: list[Grabado]) -> str:
+    reloj = (tramo[-1].cuando - tramo[0].cuando).total_seconds()
+    con_anterior = tramo[1:]
+    escribir = sum(g.segundos for g in con_anterior)
+    entidades = Counter(g.entidad for g in tramo)
+    facturas = len({g.factura for g in tramo if g.factura})
+    return (
+        f"     {len(tramo)} análisis el {_hora(tramo[0].cuando)} ("
+        + ", ".join(f"{e}: {n}" for e, n in entidades.most_common(2))
+        + f"; {facturas} facturas): {_duracion(reloj)} de reloj, "
+        f"{_duracion(reloj / len(con_anterior))} por análisis · escribir, "
+        f"{_duracion(escribir / len(con_anterior))} · lo demás, "
+        f"{_duracion(max(reloj - escribir, 0.0) / len(con_anterior))}"
+    )
 
 
 def _fue_a_la_ia(llamada: LlamadaGrabada) -> bool:
@@ -478,6 +782,24 @@ def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
             + ", ".join(f"{motivo}: {n}" for motivo, n in fallos.most_common())
             + f"); en esperarlas se fueron {_duracion(perdido)}."
         )
+    con_reglas = [g for g in grabados if g.reglas]
+    if con_reglas:
+        reglas = Counter(regla for g in con_reglas for regla in g.reglas)
+        salida.append(
+            f"   Por qué se le pidió escribir otra vez, en {len(con_reglas)} análisis: la regla "
+            "del motor que no pasó el primer escrito, y en cuántos."
+        )
+        salida.append("     " + " · ".join(f"{r}: {n}" for r, n in reglas.most_common(12)))
+        solas = Counter(g.reglas[0] for g in con_reglas if len(g.reglas) == 1)
+        if solas:
+            salida.append(
+                f"     Por una sola regla, {sum(solas.values())}: "
+                + " · ".join(f"{r}: {n}" for r, n in solas.most_common(6))
+            )
+        if reglas.get(OTRO_MOTIVO):
+            salida.append(
+                f"     «{OTRO_MOTIVO}» es una frase que el motor de hoy no escribe con esas palabras."
+            )
     contesto = Counter(ll.modelo or "sin modelo anotado" for ll in llamadas if not ll.fallo)
     if contesto:
         salida.append(
@@ -500,6 +822,26 @@ def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
             salida += _de_un_lote(lote)
     else:
         salida.append("   No hay lotes de tres o más análisis de una misma factura.")
+    tramos = sorted(
+        (
+            t
+            for t in tramos_seguidos(grabados)
+            if len(t) >= TRAMO_MINIMO and len({g.factura for g in t}) > 1
+        ),
+        key=len,
+        reverse=True,
+    )
+    if tramos:
+        minutos = int(PAUSA_QUE_PARTE_UN_TRAMO.total_seconds() // 60)
+        salida.append(
+            "   Los tramos seguidos más largos (análisis de varias facturas, con menos de "
+            f"{minutos} min entre uno y el siguiente):"
+        )
+        salida += [_de_un_tramo(t) for t in tramos[:4]]
+        salida.append(
+            "     Si los analizó una persona de a uno, en «lo demás» va también lo que tardó "
+            "en pasar al siguiente."
+        )
     return salida
 
 

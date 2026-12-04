@@ -528,15 +528,47 @@ var array<line> lineasMapa = array.new<line>()
 var array<label> etiquetasMapa = array.new<label>()
 var array<polyline> polisMapa = array.new<polyline>()
 
+// Las etiquetas de esa columna no se montan (captura de las 10:58 del 04-12: «SL Ruptura 3.756,24»
+// tapaba «Máx. de la noche 3.754,24», a 2 USD). Cada una queda al menos a sepEtq de las que ya se
+// pusieron: la que llega después se corre lo justo hacia arriba o hacia abajo. Su línea sigue en el
+// precio y el número no cambia. Pine no sabe cuántos píxeles mide una etiqueta, así que sepEtq sale de
+// lo que suele verse en pantalla: el 3,5 % de lo que recorren las velas, la EMA y el Supertrend en las
+// últimas VELAS_VISTA velas (el 04-12 a las 10:57, 2,82 USD; las dos etiquetas pedían unos 2,0).
+VELAS_VISTA = 120
+var array<float> yEtiquetas = array.new<float>()
+altoVista = math.max(ta.highest(high, VELAS_VISTA), nz(ta.highest(emaTendencia, VELAS_VISTA), high), nz(ta.highest(stLinea, VELAS_VISTA), high))
+bajoVista = math.min(ta.lowest(low, VELAS_VISTA), nz(ta.lowest(emaTendencia, VELAS_VISTA), low), nz(ta.lowest(stLinea, VELAS_VISTA), low))
+sepEtq = 0.035 * (altoVista - bajoVista)
+
+yLibre(float y) =>
+    float r = y
+    if not na(y) and sepEtq > 0
+        for k = 0 to 60
+            float arriba = y + k * sepEtq / 4
+            float abajo = y - k * sepEtq / 4
+            bool libreArriba = true
+            bool libreAbajo = true
+            for y0 in yEtiquetas
+                if math.abs(arriba - y0) < sepEtq
+                    libreArriba := false
+                if math.abs(abajo - y0) < sepEtq
+                    libreAbajo := false
+            if libreArriba or libreAbajo
+                r := libreArriba ? arriba : abajo
+                break
+    if not na(r)
+        array.push(yEtiquetas, r)
+    r
+
 nuevaLinea(float y, color c, string estilo, int ancho) =>
     array.push(lineasMapa, line.new(bar_index, y, bar_index + largoMapa, y, color = c, style = estilo, width = ancho))
 
 nuevaEtiqueta(int x, float y, string t, color fondo, string tip) =>
-    array.push(etiquetasMapa, label.new(x, y, t, style = label.style_label_left, color = fondo, textcolor = color.white, size = size.small, textalign = text.align_left, tooltip = tip))
+    array.push(etiquetasMapa, label.new(x, yLibre(y), t, style = label.style_label_left, color = fondo, textcolor = color.white, size = size.small, textalign = text.align_left, tooltip = tip))
 
 nivelDelDia(int x1, float y, string nombre, color c) =>
     array.push(lineasMapa, line.new(x1, y, time_close + largoMapa * timeframe.in_seconds() * 1000, y, xloc = xloc.bar_time, color = c, style = line.style_dotted, width = 1))
-    array.push(etiquetasMapa, label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, y, nombre + " " + numero(y, 2), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 85), textcolor = C_TINTA, size = size.tiny))
+    array.push(etiquetasMapa, label.new(time + ETQ_VELAS * timeframe.in_seconds() * 1000, yLibre(y), nombre + " " + numero(y, 2), xloc = xloc.bar_time, style = label.style_label_left, color = color.new(c, 85), textcolor = C_TINTA, size = size.tiny))
 
 horasYMinutos(int minutos) =>
     int h = int(math.floor(minutos / 60.0))
@@ -553,19 +585,11 @@ if barstate.islast
     for p in polisMapa
         polyline.delete(p)
     array.clear(polisMapa)
+    array.clear(yEtiquetas)
     int xEtq = bar_index + ETQ_VELAS
 
-    // Niveles del día
-    if verDia and not na(hoyInicio)
-        if not na(ayerMax)
-            nivelDelDia(hoyInicio, ayerMax, "Máx. de ayer", C_GRIS)
-            nivelDelDia(hoyInicio, ayerMin, "Mín. de ayer", C_GRIS)
-            nivelDelDia(hoyInicio, ayerCierre, "Cierre de ayer", color.new(C_GRIS, 30))
-        if not na(hoyApertura)
-            nivelDelDia(hoyInicio, hoyApertura, "Apertura de hoy", color.new(#38bdf8, 20))
-        if not na(nocheMax) and not na(nocheInicio)
-            nivelDelDia(nocheInicio, nocheMax, "Máx. de la noche", color.new(#a78bfa, 10))
-            nivelDelDia(nocheInicio, nocheMin, "Mín. de la noche", color.new(#a78bfa, 10))
+    // Primero van las etiquetas de las entradas, que quedan en su precio exacto; los niveles del día
+    // van al final y son los que se corren si chocan (ver yLibre).
 
     // Oro PRO: la próxima vuelta
     if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == -ladoPlan and senalContraria
@@ -612,6 +636,18 @@ if barstate.islast
             nuevaEtiqueta(xEtq, rupStop, "SL Ruptura " + numero(rupStop, 2), color.new(C_ROJO, 20), "El stop de la compra de la Ruptura, como va a esta hora.")
         // Cómo salió la última compra va solo en el tablero «Ahora»: ya pasó, y a la derecha (lo que
         // viene) se montaba encima de los objetivos de la próxima entrada (captura de las 11:33 del 02-12).
+
+    // Niveles del día (después de las entradas: si chocan, se corren estos)
+    if verDia and not na(hoyInicio)
+        if not na(ayerMax)
+            nivelDelDia(hoyInicio, ayerMax, "Máx. de ayer", C_GRIS)
+            nivelDelDia(hoyInicio, ayerMin, "Mín. de ayer", C_GRIS)
+            nivelDelDia(hoyInicio, ayerCierre, "Cierre de ayer", color.new(C_GRIS, 30))
+        if not na(hoyApertura)
+            nivelDelDia(hoyInicio, hoyApertura, "Apertura de hoy", color.new(#38bdf8, 20))
+        if not na(nocheMax) and not na(nocheInicio)
+            nivelDelDia(nocheInicio, nocheMax, "Máx. de la noche", color.new(#a78bfa, 10))
+            nivelDelDia(nocheInicio, nocheMin, "Mín. de la noche", color.new(#a78bfa, 10))
 
     // Noche: la próxima compra de las 19:00
     if verNoche and nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday and nyMinDia < 19 * 60 and nyMinDia >= 3 * 60
