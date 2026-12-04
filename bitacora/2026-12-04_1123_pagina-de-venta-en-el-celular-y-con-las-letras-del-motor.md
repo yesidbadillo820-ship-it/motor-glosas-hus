@@ -54,9 +54,24 @@ calculadora, el simulador de plazos, las pestañas, el teclado y el celular.
 
 - Probar en un celular de verdad: el tacto, el teclado y la descarga del archivo
   de calendario. Aquí solo se midió con el ancho simulado en el navegador.
-- Correr el gate completo en el PC (`tools\VERIFICAR.cmd`): desde la nube no se
-  pudo. La prueba de la landing en Chromium se salta si no hay Playwright; las
-  comprobaciones de letras y de texto sí corrieron (14 pasaron).
+- Correr el gate completo en el PC (`tools\VERIFICAR.cmd`).
+
+#### LA PRUEBA CORRIÓ DE VERDAD (04-12, tarde)
+
+La prueba de la landing ya no se salta: se instaló Playwright con su Chromium en
+el espacio de trabajo y corre en Chromium de verdad. Las 24 comprobaciones pasan
+(nada de afuera, letras del motor, contacto, calculadora, simulador, pestañas,
+teclado y celular a 360, 390 y 768 px).
+
+Lo único que falló al principio fue la prueba misma: recorría 30 tabulaciones y
+esperaba llegar a las preguntas del final, que quedan más abajo. Ahora recorre
+60 y sí las alcanza.
+
+Para que Chromium abriera en este espacio (sin permisos de administrador) hubo
+que bajar aparte las bibliotecas del sistema y las letras de fontconfig, y
+apuntarle `LD_LIBRARY_PATH`, `FONTCONFIG_FILE` y `XDG_DATA_DIRS`. Sin las letras
+del sistema, el campo de fecha tumbaba la página en el navegador. Eso es de este
+espacio, no del repositorio: en el PC de cartera no hace falta.
 
 #### CHANGELOG
 
@@ -65,4 +80,4 @@ calculadora, el simulador de plazos, las pestañas, el teclado y el celular.
 - `static/img/escritorio-cartera.jpg`, `static/img/calendario-plazos.jpg`: fotos
   nuevas.
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: prueba reescrita para
-  la página nueva.
+  la página nueva; el recorrido del teclado pasa de 30 a 60 tabulaciones.

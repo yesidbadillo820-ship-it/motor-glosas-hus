@@ -135,7 +135,7 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
   // navega sin ratón. La página vuelve arriba para empezar el recorrido.
   await page.goto('http://motor.prueba/static/glosas-a-tiempo.html', { waitUntil: 'load' });
   const focos = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
     focos.push(await page.evaluate(() => {
       const e = document.activeElement; const s = getComputedStyle(e);
