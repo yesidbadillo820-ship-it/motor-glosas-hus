@@ -85,10 +85,9 @@ la IA. Cuánto en cada cosa lo dice el bloque C.
 - Con esos números se escoge el siguiente arreglo de velocidad (P-309): varios análisis a
   la vez, el mapa de folios una vez por factura, las glosas de tarifa sin IA o menos
   reintentos.
-- **Visto de paso, sin tocar:**
-  - la tarjeta de «Analizar» ofrece «✅ Marcar factura como RESPONDIDA» en una glosa que
-    ya está radicada. El motor no deja hacer ese cambio, así que el botón solo confunde;
-  - «Re-analizar» no deja el renglón de tiempos en el registro.
+- Lo que se vio de paso (el botón «Marcar factura como RESPONDIDA» en una glosa ya
+  radicada, y «Re-analizar» sin renglón de tiempos) se arregló el mismo día: nota de las
+  08:29.
 
 #### LO QUE SIGUE
 - Leer el bloque C del lote de POSITIVA y escoger el arreglo.

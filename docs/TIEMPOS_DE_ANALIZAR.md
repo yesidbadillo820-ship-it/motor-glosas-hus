@@ -15,6 +15,9 @@ Cada análisis deja un renglón en el registro del motor (`data\servidor.log`):
 
 Son solo segundos. No lleva la factura, el paciente ni el texto de la glosa.
 
+Desde el 04-12-2026 «Re-analizar» deja el suyo, que empieza por `Re-análisis [TIEMPOS]`.
+No trae `subidos`, porque ahí no se sube nada.
+
 | Parte | Qué es |
 |---|---|
 | `revisar` | Las comprobaciones de antes de leer nada |
@@ -56,6 +59,18 @@ El informe trae tres bloques:
 
 El registro alcanza poco: el arranque del motor lo borra cuando pasa de 5 MB. El 04-12-2026
 en el PC solo quedaban 2 análisis. El informe dice de cuándo a cuándo va.
+
+En los bloques A y B el informe también dice:
+
+- **Cuántos son de «Re-analizar».**
+- **Por qué se le pidió a la IA escribir otra vez.** El motor anota en el registro las
+  reglas que el primer escrito no pasó. El informe cuenta en cuántos análisis salió cada
+  una. Son nombres de reglas (`tarifa_sin_cifra`, por ejemplo), sin nada de la glosa. Si
+  una regla sale en casi todos, conviene arreglar lo que se le pide a la IA para que el
+  primer escrito ya la cumpla: eso ahorra una llamada por análisis.
+
+Si el archivo de grabaciones está pero no se deja leer (ocupado o dañado), el bloque C lo
+dice con el error, y los bloques A y B salen igual.
 
 ## El bloque C: las grabaciones
 
