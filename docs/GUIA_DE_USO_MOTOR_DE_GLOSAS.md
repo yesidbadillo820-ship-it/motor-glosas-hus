@@ -1144,7 +1144,9 @@ Desde el 19-11-2026:
   contestó solo.** Esa respuesta no guarda el código de respuesta. Ahora, si la glosa
   tiene su escrito, no aceptó nada y está respondida o ratificada, la mesa sugiere
   «No aceptar» y dice de qué día es el escrito (PN-54). A la glosa no se le escribe
-  ningún código.
+  ningún código. Desde el 04-12-2026 el escrito se reconoce por su texto: si el motor
+  no guardó su fecha, la razón lo dice, y el letrero de «pendiente de análisis» o
+  «requiere soportes» no cuenta como escrito.
 
 **El acta de la mesa (Excel):**
 
@@ -1912,7 +1914,10 @@ hora en el nombre. Las hojas:
 1. **La EPS lee primero.** Los escritos hechos que todavía no han salido, con su estado
    en el motor, el riesgo de que la entidad ratifique y por dónde la tumbaría. Si el
    veredicto es NO LISTO, el riesgo sube a ALTO, como en «Analizar glosa».
-2. **Plata escondida.** Nueve hallazgos, cada uno con la regla de donde sale:
+2. **Plata escondida.** Nueve hallazgos, cada uno con la regla de donde sale. El
+   letrero de «pendiente de análisis» o «requiere soportes» no cuenta como escrito, y
+   la glosa del libro se lee con el escrito de sus conceptos, como en el control de
+   calidad:
    - extemporáneas que el HUS aceptó, o que contestó sin alegarlo;
    - plazos del HUS vencidos, en tres: sin escrito; el escrito espera soportes; y el
      escrito hecho sin fecha de radicación en el motor. El plazo solo se da por cumplido

@@ -122,6 +122,7 @@ def radiografia(db, *, hoy: date, desde: Optional[date] = None, avisar=print):
     from app.models.db import GlosaRecord
     from app.services import informe_gestion as ig
     from app.services import radiografia_cartera as rc
+    from app.services import respuesta_del_concepto as rdc
     from app.services import sugerencia_mesa as sm
 
     consulta = db.query(GlosaRecord).filter(ig.cuentan())
@@ -142,8 +143,12 @@ def radiografia(db, *, hoy: date, desde: Optional[date] = None, avisar=print):
     def historial_de(pagador: str, nit: str, codigos: set) -> dict:
         return sm.historial_de_la_entidad(db, nit, pagador, codigos)
 
+    # La glosa del libro, con el escrito de sus conceptos y el código de quien los contesta,
+    # como la lee el control de calidad (04-12-2026: en el PC, 2.830 de las glosas que la
+    # mesa mandaba a revisar no tenían código propio, como la glosa del libro).
+    glosas = rdc.vistas_para_radicar(db, consulta.order_by(GlosaRecord.id).yield_per(500))
     return rc.armar(
-        consulta.order_by(GlosaRecord.id).yield_per(500),
+        glosas,
         hoy=hoy,
         pagador_de=pagador_de,
         tiene_contrato=tiene_contrato,
@@ -240,6 +245,11 @@ LEAME = (
     "veredicto guardado es NO LISTO, el riesgo sube a ALTO, como en la pantalla. «Plata en "
     "riesgo» es lo no aceptado por el riesgo: una estimación, no una promesa.",
     "",
+    "ESCRITO. Una glosa tiene escrito si su respuesta no está vacía ni es el letrero de "
+    "«pendiente de análisis» o «requiere soportes»: la regla del motor para todo lo que se "
+    "radica. La glosa del libro se lee con el escrito de sus conceptos y el código de "
+    "respuesta de quien los contesta, como la lee el control de calidad.",
+    "",
     "2 · PLATA ESCONDIDA. Nueve hallazgos, cada uno con su regla en la columna «De dónde sale»:",
     "  · Extemporánea y aceptada, o extemporánea y el escrito no lo alega: la regla con la que "
     "el motor contesta (más de 20 días hábiles, art. 57 de la Ley 1438 de 2011; no se les "
@@ -247,8 +257,8 @@ LEAME = (
     "Cartera o, sin ellos, la radicación contra el documento de DGH.",
     "  · Plazo del HUS vencido: el reloj de los plazos del motor (15 días hábiles desde la "
     "recepción). El plazo solo se da por cumplido con la fecha en que la respuesta se radicó "
-    "ante la entidad. Por eso van en tres: sin escrito; el escrito espera soportes; y el "
-    "escrito hecho sin fecha de radicación en el motor. Esta última casi siempre es una "
+    "ante la entidad. Por eso van en tres: espera soportes; sin escrito; y el escrito hecho "
+    "sin fecha de radicación en el motor. Esta última casi siempre es una "
     "respuesta que salió por fuera del motor: si ya se radicó, se anota con su fecha "
     "(«Marcar radicada» o «Radicar respuestas por entidad») y sale de aquí.",
     "  · Posible doble glosa: misma entidad, factura, código, servicio y valor, en dos "

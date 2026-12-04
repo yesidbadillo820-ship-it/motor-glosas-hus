@@ -7453,6 +7453,14 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - La glosa no se toca: no se le escribe ningún código.
     - La que pide soportes (sin escrito de verdad) sigue saliendo por el tipo
       de glosa, como antes.
+    - *04-12-2026 (lo propuso Claude, con el diagnóstico de la Radiografía de
+      cartera en el PC):* el escrito se reconoce por su texto, no por su fecha.
+      Las 5.314 glosas en disputa que la mesa mandaba a «Revisar antes de
+      decidir» ($15.131 millones) no tenían la fecha del escrito. Ahora cuenta
+      el escrito sin fecha, y la razón lo dice. El letrero de «pendiente de
+      análisis» o «requiere soportes» no cuenta, aunque tenga fecha
+      (`detector_requiere_soportes.sin_dictamen_real`). No es una decisión
+      nueva: es lo que ya dice la de arriba, «contestada por escrito».
 
   *(19-11-2026 · chat de ese día · `app/services/sugerencia_mesa.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
 - **PN-55 · La «Importación masiva» tampoco guarda glosas sin fecha de

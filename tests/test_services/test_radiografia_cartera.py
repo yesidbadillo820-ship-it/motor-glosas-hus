@@ -20,6 +20,10 @@ from app.services import radiografia_cartera as rc
 
 HOY = date(2026, 12, 4)
 
+#: Los letreros que el motor deja en el campo del escrito (`detector_requiere_soportes`).
+LETRERO_IMPORTADOR = "Glosa importada desde recepción. Pendiente de análisis."
+LETRERO_SOPORTES = "GLOSA REQUIERE SOPORTES — pendiente de análisis con IA"
+
 
 def _glosa(i: int, **campos) -> SimpleNamespace:
     datos = dict(
@@ -105,7 +109,11 @@ class TestLaEpsLeePrimero:
         respondida = _glosa(3, dictamen="x", estado="RESPONDIDA")
         cerrada = _glosa(4, dictamen="x", estado="LEVANTADA")
         lista = _glosa(5, dictamen="x", veredicto_radicar="LISTO")
-        r = _armar(sin_escrito, radicada, respondida, cerrada, lista)
+        # Los letreros que deja el motor no son escritos (primera corrida en el PC: 204
+        # glosas en «requiere soportes» y 168 recién importadas salían como escritos).
+        letrero = _glosa(6, dictamen=LETRERO_IMPORTADOR, estado="RADICADA")
+        soportes = _glosa(7, dictamen=LETRERO_SOPORTES, estado="REQUIERE_SOPORTES")
+        r = _armar(sin_escrito, radicada, respondida, cerrada, lista, letrero, soportes)
         assert [f.glosa for f in r.por_radicar] == ["GL-5"]
         assert r.por_radicar[0].veredicto == "LISTO"
         assert r.por_radicar[0].estado == "PENDIENTE"
@@ -171,21 +179,23 @@ class TestPlataEscondida:
         g = _glosa(1, fecha_recepcion=datetime(2026, 10, 1), valor_objetado=250_000.0)
         (h,) = [h for h in _armar(g).hallazgos if h.tipo == rc.VENCIDA]
         assert h.plata == 250_000
-        assert "Vencido hace" in h.que_se_ve and "No tiene escrito" in h.que_se_ve
+        assert "Vencido hace" in h.que_se_ve and "No tiene respuesta escrita" in h.que_se_ve
         assert "Ley 1438 de 2011, art. 57" in h.regla
         assert "hasta la radicación de la respuesta ante la entidad" in h.regla
 
     def test_las_vencidas_van_en_tres(self):
-        """Primera corrida en el PC (04-12-2026): de 6.330 vencidas, ninguna estaba sin
-        escrito; 6.138 tenían el escrito hecho y les faltaba la fecha de radicación. Cada
-        clase pide algo distinto."""
+        """Primera corrida en el PC (04-12-2026): de 6.330 vencidas, 192 estaban en
+        «requiere soportes» y casi todas las demás tenían respuesta, sin la fecha de
+        radicación. Cada clase pide algo distinto. El letrero de «pendiente» no es un
+        escrito."""
         llegada = dict(fecha_recepcion=datetime(2026, 10, 1))
         r = _armar(
             _glosa(1, **llegada),
-            _glosa(2, dictamen="x", estado="REQUIERE_SOPORTES", **llegada),
+            _glosa(2, dictamen=LETRERO_SOPORTES, estado="REQUIERE_SOPORTES", **llegada),
             _glosa(3, dictamen="x", workflow_state="REQUIERE_SOPORTES", **llegada),
             _glosa(4, dictamen="x", estado="RESPONDIDA", **llegada),
             _glosa(5, dictamen="x", estado="EXTEMPORANEA", **llegada),
+            _glosa(6, dictamen=LETRERO_IMPORTADOR, estado="RADICADA", **llegada),
         )
         vencidas = {
             h.glosa: h
@@ -198,7 +208,10 @@ class TestPlataEscondida:
             "GL-3": rc.VENCIDA_SIN_SOPORTES,
             "GL-4": rc.VENCIDA_SIN_RADICAR,
             "GL-5": rc.VENCIDA_SIN_RADICAR,
+            "GL-6": rc.VENCIDA,
         }
+        assert "«requiere soportes»" in vencidas["GL-2"].que_se_ve
+        assert "letrero" in vencidas["GL-6"].que_se_ve
         sin_radicar = vencidas["GL-4"]
         assert "estado RESPONDIDA" in sin_radicar.que_se_ve
         assert "Marcar radicada" in sin_radicar.que_hacer
@@ -371,6 +384,24 @@ class TestLaMesa:
         assert m.plata_defender + m.plata_aceptada + m.plata_medico + m.plata_revisar == m.plata
         assert 0 < m.recuperable < m.plata - m.plata_aceptada
 
+    def test_la_contestada_sin_fecha_del_escrito_se_defiende(self):
+        """El diagnóstico del PC (04-12-2026): las 5.314 glosas en «revisar» no tenían la
+        fecha del escrito. Con el escrito, la mesa ya sabe que el HUS las defendió; con el
+        letrero, no hay respuesta y salen por el tipo de glosa."""
+        r = _armar(
+            _glosa(1, dictamen="<p>La E.S.E. HUS no acepta la glosa.</p>", estado="RESPONDIDA"),
+            _glosa(2, dictamen=LETRERO_IMPORTADOR, estado="RESPONDIDA"),
+        )
+        (m,) = r.mesa
+        assert (m.defender, m.revisar) == (1, 1)
+        sugerencias = {d.glosa: d.sugerencia for d in r.glosas_mesa}
+        assert sugerencias == {
+            "GL-1": "No aceptar: pedir que la EPS levante",
+            "GL-2": "Revisar antes de decidir",
+        }
+        (d,) = [d for d in r.glosas_mesa if d.glosa == "GL-1"]
+        assert "el motor no guardó la fecha del escrito" in d.por_que
+
     def test_con_nota_por_menos_de_lo_objetado_el_resto_se_defiende(self):
         """La mesa sugiere «aceptar» porque hay nota crédito, pero el HUS aceptó 90.000
         de 150.000: los 60.000 restantes no se aceptaron."""
@@ -460,6 +491,15 @@ class TestLosTiempos:
         gestores = {g.nombre: g for g in r.tiempos_gestor}
         assert gestores["GESTOR DE PRUEBA"].glosas == 4
         assert gestores["OTRO GESTOR"].hus_porcentaje is None
+
+    def test_el_letrero_cuenta_como_sin_escrito(self):
+        llegada = dict(fecha_recepcion=datetime(2026, 10, 1))
+        r = _armar(
+            _glosa(1, dictamen=LETRERO_IMPORTADOR, **llegada),
+            _glosa(2, dictamen="<p>La E.S.E. HUS no acepta la glosa.</p>", **llegada),
+        )
+        (t,) = r.tiempos_pagador
+        assert (t.hus_vencidas, t.hus_vencidas_sin_escrito) == (2, 1)
 
     def test_glosada_tarde_por_el_reloj_y_por_los_dias_de_cartera(self):
         """Las dos cuentas de «glosó tarde»: la del reloj (fecha de radicación de la factura

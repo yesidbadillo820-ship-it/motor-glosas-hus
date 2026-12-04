@@ -159,22 +159,72 @@ pasó a Yesid un diagnóstico que solo lee la base y cuenta. Dio esto:
 - **Resumen:** de cuántas respuestas sale el 91,7 %. Solo cuentan las que tienen la fecha
   de radicación.
 
+**El ajuste se fusionó el 04-12 en el PR #1430.** Yesid volvió a correr la Radiografía a
+las 4:37 p. m. (7.705 glosas), pero el #1430 se fusionó a las 4:38. Esa corrida es del
+código de antes: todavía dice «Se venció el plazo del HUS para responder».
+
+**El diagnóstico de la mesa (04-12, 4:40 p. m.).** Yesid corrió el diagnóstico que solo
+lee la base. Así reparte la mesa lo que está en disputa:
+
+| Sugerencia | Glosas | Plata |
+|---|---|---|
+| Revisar antes de decidir | 5.314 | $15.131.966.088 |
+| No aceptar | 2.318 | $4.418.281.270 |
+| La decide el médico | 35 | $24.470.303 |
+| Aceptar | 3 | $127.639 |
+| Aceptar en parte | 2 | $989.000 |
+
+Ninguna de las 5.314 «por revisar» tiene la fecha del escrito, y ninguna tiene código de
+respuesta. La sospecha quedó confirmada. Por estado:
+
+- RESPONDIDA: 4.776 glosas ($12.442 millones), de ellas 2.313 sin código de glosa
+  ($12.085 millones);
+- RATIFICADA: 177, sin código de glosa ($1.054 millones);
+- REQUIERE_SOPORTES: 193 ($1.285 millones);
+- RADICADA, el estado con que nace la glosa: 168, sin código de glosa ($350 millones).
+
+**Dos causas, y las dos se arreglaron con reglas que el motor ya tenía (lo propuso
+Claude):**
+
+1. **La mesa reconocía el escrito solo por su fecha.** La regla de Yesid (PN-54) dice
+   «contestada por escrito». La fecha era solo la manera de saberlo, y muchas glosas no
+   la tienen: las que el motor contestó solo antes del 11-11-2026 (P-194) y las de los
+   caminos que no la anotan. Ahora manda el texto, con el criterio del motor para todo
+   lo que se radica (`detector_requiere_soportes.sin_dictamen_real`). El letrero de
+   «pendiente de análisis» o «requiere soportes» no cuenta como escrito. Si falta la
+   fecha, la razón lo dice. Esto vale también en la pantalla de la mesa.
+2. **2.830 de las «por revisar» no tienen código propio.** Lo más probable es que
+   sean glosas del libro, con la respuesta en sus conceptos (PN-82); no está comprobado
+   una por una. El control de calidad ya lee así la glosa del libro, con
+   `respuesta_del_concepto.para_auditar`. Se sacó de ahí una versión que lee muchas
+   glosas con dos consultas por tanda (`vistas_para_radicar`), y la Radiografía la usa.
+   Si alguna no tiene conceptos contestados, se queda como está.
+
+**Y un error de la Radiografía, que salió al buscar la causa.** Contaba como escrito
+cualquier cosa en el campo, también el letrero. En la hoja 1 había 204 glosas en
+«requiere soportes» y 168 recién importadas como «escritos por radicar». Ahora usa el
+mismo criterio del motor. Por eso las vencidas quedan en este orden: espera soportes,
+sin escrito (vacío o letrero) y escrito hecho sin fecha de radicación.
+
 #### PENDIENTE
 
-- Fusionar el ajuste y volver a correr la Radiografía en el PC. Si las tres clases de
-  vencidas cuadran con el diagnóstico (ninguna sin escrito, cerca de 192 esperando
-  soportes, el resto sin fecha de radicación), se marca la casilla en `PROYECTO.md`.
-- **Las 6.138 sin fecha de radicación (la mayor parte de los $18.235 millones).** Yesid
-  decide si se anotan radicadas y con qué fecha. Es lo único que vuelve reales el reloj,
-  la mesa y los tiempos. Una fecha inventada sería peor que ninguna (mandamiento 9).
-- **La hoja 4 tiene $15.131.966.088 «por revisar», el 77 % de lo que está en disputa.** No
-  cuadra: casi todo lo que está en disputa ya se contestó (solo entre las vencidas hay
-  5.120 RESPONDIDA), y a una glosa contestada sin nada aceptado la mesa le sugiere
-  defender. La sospecha de Claude: la mesa reconoce la glosa contestada solo si el motor
-  tiene la fecha del escrito (`dictamen_generado_en`, PN-54), y sin esa fecha la
-  sugerencia sale por el tipo (TA y SO: revisar). Sin comprobar. Se le pasó a Yesid un
-  diagnóstico que solo lee la base y cuenta. Si se confirma, el arreglo es de la mesa
-  (`sugerencia_mesa`), no de la Radiografía.
+- Fusionar este arreglo y correr la Radiografía en el PC (`autodeploy_motor_local.cmd YA`
+  primero). Lo que se espera, con el diagnóstico:
+  - en la hoja 4, «por revisar» baja a cerca de $1.635 millones, lo de REQUIERE_SOPORTES y
+    RADICADA;
+  - si el escrito de las glosas del libro está en sus conceptos, pasan a «no aceptar» o a
+    lo que diga su código de respuesta;
+  - en la hoja 1 salen los letreros.
+
+  Si cuadra, se marca la casilla en `PROYECTO.md`.
+- **Las cerca de 6.138 sin fecha de radicación (la mayor parte de los $18.235 millones).**
+  Yesid decide si se anotan radicadas y con qué fecha. Es lo único que vuelve reales el
+  reloj y los tiempos. Una fecha inventada sería peor que ninguna (mandamiento 9).
+- La pantalla de la mesa, renglón por renglón: el renglón de un concepto de la glosa del
+  libro sale por el tipo de glosa. Desde el 17-11-2026 la mesa usa el trámite solo si el
+  código es el de la glosa misma. Con PN-82 (23-11) cada concepto tiene su propia
+  respuesta, y la mesa podría usarla. No se tocó: es otro frente (lo propuso Claude; no
+  está pedido).
 - Revisar con Yesid las 5 posibles dobles glosas y las 6 glosadas por encima de la factura:
   si son casos reales o falsas alarmas. Si marcan de más, se ajusta esa regla; no se
   agrega otra.
@@ -184,8 +234,9 @@ pasó a Yesid un diagnóstico que solo lee la base y cuenta. Dio esto:
 
 #### LO QUE SIGUE
 
-- Las 5 extemporáneas que el escrito no alega ($48.784.713): es la plata más clara.
-- Los 27 escritos con riesgo ALTO, antes de radicarlos (hoja 1, Nivel = ALTO).
+- Las extemporáneas que el escrito no alega ($48.784.713 en la primera corrida): es la
+  plata más clara. Se vuelven a contar con este arreglo: si alguna era un letrero, sale.
+- Los escritos con riesgo ALTO de la hoja 1, antes de radicarlos (Nivel = ALTO).
 - Antes de cada mesa con una entidad: sus hojas 4 y 4b.
 
 #### CHANGELOG
@@ -216,3 +267,25 @@ pasó a Yesid un diagnóstico que solo lee la base y cuenta. Dio esto:
   - Pruebas: 5 nuevas y 3 ampliadas en `tests/test_services/test_radiografia_cartera.py`.
     Con el código de antes fallan 8.
   - La guía de uso, 4.12.
+- **El escrito de verdad y la glosa del libro (04-12):**
+  - `app/services/sugerencia_mesa.py`: `datos_de_la_glosa()` dice `con_escrito`
+    (`_hay_escrito`, con `sin_dictamen_real`), y la regla PN-54 lo usa. La fecha va en la
+    razón, si la hay.
+  - `app/services/respuesta_del_concepto.py`: de `para_auditar` salen
+    `VistaParaRadicar`, `vista_para_radicar()` y `vistas_para_radicar()`. Esta última lee
+    por tandas de 500, con dos consultas por tanda.
+  - `app/services/radiografia_cartera.py`: `tiene_escrito()`. La usan `aligerar`,
+    `esta_por_radicar`, «extemporánea sin alegar», las vencidas y los tiempos. Las
+    vencidas van en el orden soportes, sin escrito, sin radicar.
+  - `tools/radiografia_de_cartera.py`: lee las glosas con `vistas_para_radicar`; el
+    Léame lo explica.
+  - Pruebas:
+    - `tests/test_services/test_vistas_para_radicar.py` (5, nuevo);
+    - `test_la_mesa_sabe_lo_que_contesto_el_motor.py`: 8 nuevas;
+    - `test_radiografia_cartera.py`: 2 nuevas y 3 ampliadas;
+    - `test_radiografia_de_cartera.py`: 2 nuevas, con una glosa del libro y un letrero.
+
+    Con el código de antes fallan 8 de la mesa y 6 de la Radiografía.
+  - Documentación:
+    - la guía de uso: la mesa y la 4.12;
+    - `docs/DECISIONES_DEL_AUDITOR.md`: una nota en PN-54, marcada «lo propuso Claude».
