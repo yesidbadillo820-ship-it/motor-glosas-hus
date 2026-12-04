@@ -15,6 +15,10 @@ de WhatsApp en el celular. Lo que se cuida aquí es lo mismo que se cuidó el
 - **El celular.** No se corre de lado, las pestañas caben, el menú abre y cierra
   y la barra de WhatsApp aparece al bajar.
 - **Lo que calcula, lo dice.** La calculadora y el simulador de plazos.
+- **La sirve el motor.** La página y sus archivos los pide a la aplicación de
+  verdad, por un puerto de este equipo, no a un andamio de la propia prueba.
+  Así una ruta que ya no existe, una letra que no se sirve o un tipo de
+  contenido mal puesto no pueden pasar en verde (04-12-2026).
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ import json
 import os
 import re
 import subprocess
+import time
 
 import pytest
 
@@ -32,31 +37,42 @@ from tests.test_tools import _entorno
 HTML = (STATIC / "glosas-a-tiempo.html").read_text(encoding="utf-8")
 
 _GUION = r"""
-const path = require('path');
-const fs = require('fs');
 let playwright;
 try { playwright = require('playwright'); } catch (e) { console.log(JSON.stringify({sin: 'playwright'})); process.exit(0); }
-const STATIC = process.argv[2];
-function tipo(a) {
-  return a.endsWith('.css') ? 'text/css' : a.endsWith('.js') ? 'text/javascript'
-    : a.endsWith('.html') ? 'text/html; charset=utf-8' : a.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
-}
+// El motor de verdad, que la prueba levanta antes de llamar aquí. La página y
+// sus archivos NO los contesta este guion: los contesta la aplicación, con su
+// ruta, su tipo y sus cabeceras, como se los va a dar al visitante.
+const MOTOR = process.argv[2];
+const HOST = new URL(MOTOR).host;
+const PAGINA = MOTOR + '/static/glosas-a-tiempo.html';
 async function abrir(nav, ancho, alto) {
   const ctx = await nav.newContext({ viewport: { width: ancho, height: alto } });
-  const pedidos = []; const afuera = [];
+  const pedidos = []; const afuera = []; const respuestas = []; const fallidos = [];
+  // Aquí solo se cierra la puerta a lo de afuera; lo del motor pasa derecho.
   await ctx.route('**/*', (route) => {
     const u = new URL(route.request().url());
-    if (u.hostname !== 'motor.prueba') { afuera.push(u.hostname); return route.abort(); }
-    pedidos.push(u.pathname);
-    const a = path.join(STATIC, u.pathname.replace(/^\/static\//, ''));
-    if (!fs.existsSync(a)) return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ status: 200, contentType: tipo(a), body: fs.readFileSync(a) });
+    if (u.host !== HOST) { afuera.push(u.hostname); return route.abort(); }
+    return route.continue();
   });
   const page = await ctx.newPage();
   const errores = []; page.on('pageerror', (e) => errores.push(String(e)));
-  await page.goto('http://motor.prueba/static/glosas-a-tiempo.html', { waitUntil: 'load' });
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (u.host !== HOST) return;
+    pedidos.push(u.pathname);
+    const c = r.headers();
+    respuestas.push({
+      ruta: u.pathname + u.search,
+      estado: r.status(),
+      tipo: (c['content-type'] || '').split(';')[0].trim(),
+    });
+  });
+  page.on('requestfailed', (r) => {
+    fallidos.push({ ruta: new URL(r.url()).pathname, por: (r.failure() || {}).errorText || '?' });
+  });
+  await page.goto(PAGINA, { waitUntil: 'load' });
   await page.evaluate(() => document.fonts.ready);
-  return { ctx, page, pedidos, afuera, errores };
+  return { ctx, page, pedidos, afuera, errores, respuestas, fallidos };
 }
 // Los días hábiles, igual que los cuenta la página: de lunes a viernes.
 function habiles(iso, n) {
@@ -72,9 +88,11 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
   try { nav = await playwright.chromium.launch(); }
   catch (e) { console.log(JSON.stringify({sin: 'chromium'})); return; }
   const salida = {};
-  let { ctx, page, pedidos, afuera, errores } = await abrir(nav, 1280, 900);
+  let { ctx, page, pedidos, afuera, errores, respuestas, fallidos } = await abrir(nav, 1280, 900);
   salida.pedidos = pedidos.filter((p) => !p.endsWith('.html'));
   salida.afuera = [...new Set(afuera)];
+  salida.respuestas = respuestas;
+  salida.fallidos = fallidos;
   salida.letras = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family));
   salida.serif = await page.evaluate(() => getComputedStyle(document.querySelector('h1')).fontFamily.split(',')[0].replace(/["']/g, '').trim());
   salida.errores = errores;
@@ -134,7 +152,7 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
   // ── El teclado: lo que recibe el foco lo muestra ──
   // Se recorre con Tab de verdad (no con .focus()), que es como lo hace quien
   // navega sin ratón. La página vuelve arriba para empezar el recorrido.
-  await page.goto('http://motor.prueba/static/glosas-a-tiempo.html', { waitUntil: 'load' });
+  await page.goto(PAGINA, { waitUntil: 'load' });
   const focos = [];
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press('Tab');
@@ -205,14 +223,56 @@ def _sin_navegador(motivo: str):
 
 
 @pytest.fixture(scope="module")
-def en_chromium(tmp_path_factory):
+def la_aplicacion():
+    """El motor de verdad, escuchando en un puerto de este equipo.
+
+    04-12-2026: antes la prueba se contestaba sola cada pedido desde `static/`,
+    con el dominio inventado `motor.prueba`. Podía estar en verde mientras el
+    motor no servía la página, no servía una letra o la servía con otro tipo de
+    contenido. Ahora la levanta y le pide todo a él.
+
+    Es el motor completo: el mismo que arranca en el PC y en el servidor, con
+    sus capas y su montaje de /static (app/main.py), no una aplicación de
+    mentira armada para la prueba.
+    """
+    import socket
+    import threading
+
+    import uvicorn
+
+    from app.main import app
+
+    # Un puerto libre que el sistema da y se suelta enseguida. La carrera es de
+    # milisegundos y, si alguien lo toma primero, uvicorn no arranca y se ve.
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        puerto = s.getsockname()[1]
+    servidor = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning")
+    )
+    hilo = threading.Thread(target=servidor.run, name="motor-de-la-prueba", daemon=True)
+    hilo.start()
+    limite = time.monotonic() + 120
+    while not servidor.started and time.monotonic() < limite:
+        time.sleep(0.05)
+    if not servidor.started:
+        pytest.fail("el motor no alcanzó a arrancar para probar la landing")
+    yield f"http://127.0.0.1:{puerto}"
+    servidor.should_exit = True
+    # Se espera a que cierre del todo: si se apaga mientras la prueba termina,
+    # su último aviso sale cuando la sesión ya se cerró y ensucia el registro.
+    hilo.join(timeout=60)
+
+
+@pytest.fixture(scope="module")
+def en_chromium(tmp_path_factory, la_aplicacion):
     modulos = _modulos_de_node()
     if not modulos:
         _sin_navegador("no hay node con Playwright en este equipo")
     archivo = tmp_path_factory.mktemp("landing") / "landing.js"
     archivo.write_text(_GUION, encoding="utf-8")
     r = subprocess.run(
-        ["node", str(archivo), str(STATIC)],
+        ["node", str(archivo), la_aplicacion],
         capture_output=True,
         text=True,
         timeout=300,
@@ -237,6 +297,51 @@ class TestLoQuePide:
     def test_las_letras_son_las_del_motor(self, en_chromium):
         assert set(en_chromium["letras"]) == {"Inter", "Source Serif Pro", "JetBrains Mono"}
         assert en_chromium["serif"] == "Source Serif Pro"
+
+
+class TestLoQueSirveLaAplicacion:
+    """La página y sus archivos los sirve el motor, no esta prueba (04-12-2026).
+
+    Antes, la prueba contestaba ella misma cada pedido desde `static/`, con un
+    dominio inventado. Así podía estar en verde con el motor roto: una ruta que
+    ya no existe, una letra que no se sirve, o un .js que sale con otro tipo y
+    el navegador se niega a ejecutar (el motor manda `nosniff` en toda
+    respuesta).
+    """
+
+    def test_la_pagina_sale_del_motor_como_pagina(self, en_chromium):
+        pagina = [
+            r
+            for r in en_chromium["respuestas"]
+            if r["ruta"].startswith("/static/glosas-a-tiempo.html")
+        ]
+        assert pagina, "el motor no contestó la página"
+        for r in pagina:
+            assert r["estado"] == 200, f"el motor no sirve la página: {r}"
+            assert r["tipo"] == "text/html", f"la página sale con tipo {r['tipo']}"
+
+    def test_cada_archivo_que_pide_llega_completo(self, en_chromium):
+        pedidos = [r for r in en_chromium["respuestas"] if r["ruta"].startswith("/static/")]
+        assert pedidos, "la página no pidió ningún archivo del motor"
+        for r in pedidos:
+            assert r["estado"] == 200, f"el motor no sirve {r['ruta']} (contesta {r['estado']})"
+        fallidos = [f for f in en_chromium["fallidos"] if f["ruta"].startswith("/static/")]
+        assert not fallidos, f"pedidos que no llegaron: {fallidos}"
+
+    def test_cada_archivo_llega_con_su_tipo(self, en_chromium):
+        # El motor manda `X-Content-Type-Options: nosniff`: con el tipo
+        # equivocado, el navegador no ejecuta el .js ni aplica el .css y la
+        # página se ve armada con pedazos.
+        esperado = {".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript"}
+        revisados = 0
+        for r in en_chromium["respuestas"]:
+            ruta = r["ruta"].split("?")[0]
+            tipo = esperado.get(os.path.splitext(ruta)[1])
+            if tipo is None:
+                continue
+            revisados += 1
+            assert r["tipo"] == tipo, f"{ruta} sale como {r['tipo']} y no como {tipo}"
+        assert revisados >= 2, "no se revisó ni el CSS ni el JavaScript"
 
 
 class TestElContacto:

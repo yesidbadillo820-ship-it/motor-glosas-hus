@@ -141,6 +141,34 @@ increased»—. Eso es facturación de la cuenta, no el código: hay que revisar
 Settings → Billing & plans. Hasta que se arregle, ningún PR de este repositorio
 corre sus pruebas.
 
+#### LA PRUEBA LE PIDE LA PÁGINA AL MOTOR, NO A SÍ MISMA (04-12, noche)
+
+Yesid: «Haz que la prueba de la landing pida la página a la aplicación de
+verdad, no solo desde los archivos que ella misma sirve, para que no pueda estar
+en verde con la página rota por una ruta, una letra o un tipo de contenido mal
+puestos».
+
+Así estaba: la prueba levantaba Chromium y contestaba ELLA MISMA cada pedido,
+leyendo los archivos de `static/` y devolviéndolos desde un dominio inventado
+(`motor.prueba`). Nunca pasaba por el motor. Podía estar en verde con el motor
+devolviendo 404 en la página, sin servir una letra, o sirviendo un `.js` con otro
+tipo de contenido — y con `X-Content-Type-Options: nosniff`, que el motor manda en
+toda respuesta, un `.js` con el tipo equivocado ni siquiera se ejecuta.
+
+Ahora: la prueba levanta el motor de verdad (`app.main:app`) en un puerto libre
+de la máquina, con uvicorn y sus capas, y le pide todo por HTTP. El guion del
+navegador ya no sirve archivos: solo cierra la puerta a lo de afuera (lo que la
+prueba vigila desde el principio) y deja pasar lo del motor. La prueba nueva
+(`TestLoQueSirveLaAplicacion`) exige tres cosas: la página sale 200 y como
+`text/html`; cada archivo que pide sale 200 y sin pedidos fallidos; y el CSS y el
+JavaScript salen con su tipo.
+
+Comprobado aquí: la prueba pasa 27 de 27 (eran 24); arrancando el mismo motor a
+mano, la página sale `200 text/html`, `sinac-ux.js` sale `200 text/javascript` con
+`no-cache`, `fuentes.css` sale `200 text/css` y una ruta inventada sale 404 — o
+sea que si un archivo deja de servirse, la aserción de 200 lo ve. `ruff` de lint
+y de formato, en verde.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
@@ -152,3 +180,6 @@ corre sus pruebas.
   navegador se salta en un PC y falla en el CI.
 - `.github/workflows/ci.yml` y `scripts/preparar_entorno_pruebas.sh`: el CI
   instala Playwright con su Chromium.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: la prueba levanta el
+  motor de verdad y le pide la página y sus archivos; tres casos nuevos que
+  exigen 200, tipo de contenido correcto y ningún pedido fallido.
