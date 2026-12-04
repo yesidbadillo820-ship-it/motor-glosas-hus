@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!--
+  TEMAS ANIMADOS · PÁGINA DE PRUEBA (F13 del plan único, 04-12-2026). Solo para el equipo:
+  no está en el menú ni la enlaza ninguna pantalla. Se abre a mano en
+  /static/temas-animados.html.
+
+  Sirve para mirar los 16 temas de color con su movimiento, uno por uno, en claro y en
+  oscuro, con «Quieto / Suave / Festivo» y con la pausa. Usa las mismas hojas y el mismo
+  JavaScript que el motor (temas-color y temas-animados): lo que se ve aquí es lo que se
+  ve en la página nueva. No trae datos; lo único que le pregunta al servidor, como todas
+  las páginas del motor, es si hay una versión nueva para recargarse (version-nueva.js).
+
+  Lo que escoja aquí se guarda en este navegador, igual que en «Mi cuenta».
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="robots" content="noindex"/>
+<title>Temas animados · página de prueba</title>
+<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
+<link rel="stylesheet" href="/static/sinac-ds.css"/>
+<link rel="stylesheet" href="/static/v2/v2.css"/>
+<link rel="stylesheet" href="/static/temas-color.css"/>
+<link rel="stylesheet" href="/static/temas-animados.css"/>
+<script src="/static/temas-color.js"></script>
+<script src="/static/temas-animados.js"></script>
+<!-- Como todas las páginas del motor: si se despliega una versión nueva, se recarga sola (MP-14). -->
+<script src="/static/version-nueva.js"></script>
+<style>
+  /* Lo de esta página: sin el menú de la izquierda, la barra ocupa todo el ancho. */
+  #app { display: block; height: auto; overflow: visible; }
+  #app > header { height: 64px; }
+  .tp-cuerpo { padding: 28px 32px 60px; max-width: 1100px; }
+  .tp-cuerpo h1 { margin: 0 0 6px; font-size: 1.6rem; color: var(--text); }
+  .tp-nota { margin: 0 0 22px; color: var(--text2); max-width: 70ch; }
+  .tp-temas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+  .tp-tema { font: inherit; font-size: .85rem; padding: 6px 12px; cursor: pointer; border-radius: 8px;
+             border: 1px solid var(--border); background: var(--bg-card); color: var(--text); }
+  .tp-tema[aria-pressed="true"] { outline: 2px solid var(--border-focus, #1d4ed8); outline-offset: 1px; font-weight: 700; }
+  .tp-muestra { margin-top: 30px; }
+  .tp-muestra p { margin: 6px 0; }
+  .tp-tenue { color: var(--text3); }
+  .tp-rotulo { color: var(--st-azul); font-weight: 600; }
+</style>
+</head>
+<body class="pagina-v2">
+<div id="app">
+  <header>
+    <div class="hdr-left">
+      <span class="v2-wordmark" title="SINAC SC SAS">SINAC<i aria-hidden="true"></i></span>
+      <form class="v2-buscar" role="search" onsubmit="return false">
+        <input type="search" placeholder="Así se ve el buscador encima de la barra" aria-label="Buscador de muestra"/>
+      </form>
+    </div>
+    <div class="hdr-right">
+      <select class="v2-hdr-select" aria-label="Selector de muestra"><option>E.S.E. HUS · Todas las entidades</option></select>
+      <button class="hdr-btn" id="v2-oscuro" type="button" title="Modo claro u oscuro">Claro / oscuro</button>
+    </div>
+  </header>
+  <main class="tp-cuerpo">
+    <h1>Temas animados · página de prueba</h1>
+    <p class="tp-nota">
+      Solo para el equipo. Escoja un tema y, debajo, el movimiento. El botón «Claro /
+      oscuro» de arriba cambia el modo, y el de ❚❚, a su lado, pausa el movimiento. En diciembre la Navidad
+      no se pone aquí: esta página no carga los disfraces de temporada.
+    </p>
+    <div id="selector-tema-color" class="tp-temas" role="group" aria-label="Tema de colores"></div>
+    <section class="tp-muestra" aria-label="Letras de muestra encima del fondo">
+      <p><b>El título de una pantalla</b>, con el color de la letra del tema.</p>
+      <p>El subtítulo: <span style="color: var(--text2)">esto es lo primero de hoy en lo que tiene a su cargo.</span></p>
+      <p class="tp-tenue">La letra tenue: viernes 4 de diciembre de 2026.</p>
+      <p class="tp-rotulo">El rótulo de una pestaña, con el color del tema.</p>
+      <p><button class="btn-primary" type="button" id="tp-siguiente">Siguiente tema →</button>
+        <span class="tp-tenue">(un botón principal de muestra: pasa al tema que sigue)</span></p>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  'use strict';
+  var caja = document.getElementById('selector-tema-color');
+  var lista = (window.TemasColor && window.TemasColor.lista) || [];
+  var opciones = [{ id: '', nombre: 'El de siempre' }].concat(lista);
+  function pintar() {
+    var actual = window.TemasColor ? window.TemasColor.actual() : '';
+    caja.innerHTML = '';
+    opciones.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tp-tema';
+      b.textContent = t.nombre;
+      b.setAttribute('aria-pressed', String(t.id === actual));
+      b.addEventListener('click', function () { window.TemasColor.poner(t.id); pintar(); });
+      caja.appendChild(b);
+    });
+  }
+  pintar();
+  document.getElementById('tp-siguiente').addEventListener('click', function () {
+    var actual = window.TemasColor ? window.TemasColor.actual() : '';
+    var ids = opciones.map(function (t) { return t.id; });
+    window.TemasColor.poner(ids[(ids.indexOf(actual) + 1) % ids.length]);
+    pintar();
+  });
+  document.getElementById('v2-oscuro').addEventListener('click', function () {
+    document.body.classList.toggle('dark');
+  });
+})();
+</script>
+</body>
+</html>

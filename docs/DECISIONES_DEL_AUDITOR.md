@@ -10231,6 +10231,29 @@ mensaje de Yesid del 01-12-2026.
       bajaría de 4,5 a 1 el azul de los botones de Cielo. Están en `TENUES`. *Mientras
       tanto:* tenues (P-292).
     `bitacora/2026-12-04_1658_temas-animados-turquesa-pino-cielo-cobalto-lavanda-y-uva-f12.md`.
+  - **04-12-2026 — F13 hecho: están los 16** (*lo aplicó Claude*, con G-71; rama
+    `opencode/temas-animados-3`): **Orquídea** (la flor que respira), **Rosa** (late como
+    un corazón, con destellos y un pétalo que cae), **Café de Santander** (el vapor del
+    tinto y los granos que ruedan), **Arena** (dunas que se corren y arena que sopla),
+    **Pizarra** (tiza que aparece y se borra, y el polvo) y **Acero** (un brillo en
+    diagonal cada 12 segundos). Con el botón «Pausar el movimiento» junto al de claro y
+    oscuro, y la página de prueba del equipo (`/static/temas-animados.html`).
+    - *Lo propuso Claude al programarlos:* la pausa no se guarda (dura hasta volver a
+      oprimirla o cerrar la página); el botón no sale en «Quieto», con «menos
+      movimiento», al imprimir, ni en la página de siempre abierta dentro de la nueva.
+    - *Las dieciséis cabeceras, seguidas:* en la primera pasada se parecían Orquídea y
+      Uva, y Acero y Azul noche; se rehicieron las barras de Orquídea y de Acero. Después,
+      Claude no encontró dos que se confundan. Falta el ojo de Yesid.
+    - *Lo que mostró, y decide Yesid (P-292):* con la regla estricta, en claro, **Café,
+      Arena y Acero casi no se ven** (se distinguen 4); Grafito, Pino, Cielo y Pizarra
+      quedan tenues (7 a 9). Lo que manda es una letra del propio tema: el color de sus
+      botones o de sus rótulos. *Propuesta de Claude, con números:* no contar ese color al
+      medir el fondo que se mueve, porque va en las pestañas y en los botones, arriba del
+      dibujo; así se verían Café 22, Arena 24, Acero 14, Grafito 14, Pino 40, Cielo 30 y
+      Pizarra 14. Antes de aplicarla habría que medir en el navegador, pantalla por
+      pantalla, que ningún rótulo de ese color quede encima del dibujo. *Mientras tanto:*
+      la estricta, con las capas en `TENUES`.
+    `bitacora/2026-12-04_1806_temas-animados-orquidea-rosa-cafe-arena-pizarra-y-acero-la-p.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
@@ -15355,6 +15378,10 @@ Claude; nada está aprobado.
     → *04-12-2026:* Yesid mandó arrancar los temas sin parar (G-71), y ya había aprobado de
     antemano lo que Claude proponga para construir (G-68). Se aplica esta propuesta. Sigue
     siendo de Claude: si Yesid quiere 3:1 o animar el fondo, se cambia.
+    → *04-12-2026, con los 16 hechos:* lo más estricto deja casi sin verse, en claro, el
+    fondo de Café, Arena y Acero (se distinguen 4; «se ve» pide 12), y tenues los de
+    Grafito, Pino, Cielo y Pizarra. Los números de cada opción y una propuesta para
+    decidir están en PU-31 (nota «F13 hecho»). *(lo midió Claude · decide Yesid)*
 - **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
   (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
   corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
