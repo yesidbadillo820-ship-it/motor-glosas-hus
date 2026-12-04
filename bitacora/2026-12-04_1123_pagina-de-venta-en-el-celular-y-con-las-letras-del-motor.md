@@ -169,6 +169,27 @@ mano, la página sale `200 text/html`, `sinac-ux.js` sale `200 text/javascript` 
 sea que si un archivo deja de servirse, la aserción de 200 lo ve. `ruff` de lint
 y de formato, en verde.
 
+#### EL PUERTO SE LEE DEL MOTOR, NO SE APARTA ANTES (04-12, noche)
+
+Yesid: «En la prueba de la landing, levanta el motor con el puerto 0 y lee el
+puerto real cuando ya está arrancado, en vez de reservar uno y soltarlo antes,
+para que no quede una carrera que la pueda poner en rojo de vez en cuando en el
+CI».
+
+Así estaba: la prueba le pedía al sistema un puerto libre, lo soltaba y se lo
+entregaba a uvicorn. Entre soltarlo y que el motor lo tomara pasaban unos
+milisegundos; si otro programa se quedaba con ese puerto en ese hueco, uvicorn
+no arrancaba y la prueba caía sin que hubiera nada roto.
+
+Ahora: se le pide al motor el puerto 0, que quiere decir «escoge tú uno libre»;
+el sistema se lo da en el mismo instante en que lo abre, sin hueco. Cuando el
+motor avisa que ya arrancó, la prueba lee de él el puerto que le tocó
+(`servidor.servers[0].sockets[0].getsockname()`) y arma con ese la dirección.
+
+Comprobado: la prueba pasa 27 de 27 y `ruff` de lint y de formato, en verde. El
+CI sigue sin arrancar por la facturación de GitHub, así que allá no se ha
+corrido todavía.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
@@ -183,3 +204,6 @@ y de formato, en verde.
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: la prueba levanta el
   motor de verdad y le pide la página y sus archivos; tres casos nuevos que
   exigen 200, tipo de contenido correcto y ningún pedido fallido.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: el motor arranca con
+  el puerto 0 y la prueba lee el puerto real cuando ya está arriba, sin apartar
+  uno antes y dejar la carrera.

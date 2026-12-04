@@ -235,21 +235,17 @@ def la_aplicacion():
     sus capas y su montaje de /static (app/main.py), no una aplicación de
     mentira armada para la prueba.
     """
-    import socket
     import threading
 
     import uvicorn
 
     from app.main import app
 
-    # Un puerto libre que el sistema da y se suelta enseguida. La carrera es de
-    # milisegundos y, si alguien lo toma primero, uvicorn no arranca y se ve.
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        puerto = s.getsockname()[1]
-    servidor = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning")
-    )
+    # El puerto 0 lo escoge el sistema en el momento de abrir el motor, y el
+    # puerto real se lee de ahí mismo. Antes se reservaba uno y se soltaba antes
+    # de arrancar: entre soltarlo y que uvicorn lo tomara, otro programa podía
+    # quedarse con él y la prueba caía de vez en cuando sin tener nada roto.
+    servidor = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
     hilo = threading.Thread(target=servidor.run, name="motor-de-la-prueba", daemon=True)
     hilo.start()
     limite = time.monotonic() + 120
@@ -257,6 +253,9 @@ def la_aplicacion():
         time.sleep(0.05)
     if not servidor.started:
         pytest.fail("el motor no alcanzó a arrancar para probar la landing")
+    # Con `started` en verdadero, el motor ya tiene su puerto abierto: este es
+    # el que le dio el sistema.
+    puerto = servidor.servers[0].sockets[0].getsockname()[1]
     yield f"http://127.0.0.1:{puerto}"
     servidor.should_exit = True
     # Se espera a que cierre del todo: si se apaga mientras la prueba termina,
