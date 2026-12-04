@@ -290,6 +290,7 @@ class EscritoPorRadicar:
     codigo: str
     valor: float
     veredicto: str
+    estado: str
     riesgo: int
     nivel: str
     plata_en_riesgo: float
@@ -307,6 +308,7 @@ COLUMNAS_POR_RADICAR = (
     Columna("codigo", "Código", ancho=10),
     Columna("valor", "Valor objetado", "pesos"),
     Columna("veredicto", "Veredicto del motor", ancho=13),
+    Columna("estado", "Estado en el motor", ancho=16),
     Columna("riesgo", "Riesgo de ratificación (0 a 100)", "entero", 12),
     Columna("nivel", "Nivel", ancho=9),
     Columna("plata_en_riesgo", "Plata en riesgo (estimada)", "pesos", 16),
@@ -354,6 +356,7 @@ def escritos_por_radicar(lecturas: Iterable[Lectura]) -> list[EscritoPorRadicar]
                 codigo=x.codigo,
                 valor=x.valor,
                 veredicto=x.veredicto,
+                estado=_estado(x.g) or "sin estado",
                 riesgo=score,
                 nivel=str(x.riesgo.get("nivel") or ""),
                 plata_en_riesgo=round(x.defendido * score / 100, 2),
@@ -372,7 +375,12 @@ def escritos_por_radicar(lecturas: Iterable[Lectura]) -> list[EscritoPorRadicar]
 
 EXT_ACEPTADA = "Extemporánea, y el HUS aceptó plata"
 EXT_SIN_ALEGAR = "Extemporánea, y el escrito no lo alega"
-VENCIDA = "Se venció el plazo del HUS para responder"
+#: Las vencidas van en tres, porque piden cosas distintas (primera corrida en el PC,
+#: 04-12-2026: de 6.330 vencidas, 6.138 tenían el escrito hecho y les faltaba la fecha de
+#: radicación, y ninguna estaba sin escrito).
+VENCIDA = "Plazo del HUS vencido y sin escrito"
+VENCIDA_SIN_SOPORTES = "Plazo del HUS vencido: el escrito espera soportes"
+VENCIDA_SIN_RADICAR = "Plazo del HUS vencido: escrito hecho, sin fecha de radicación"
 DOBLE = "Posible doble glosa"
 POR_ENCIMA = "Glosado por encima del valor de la factura"
 SIN_NOTA = "Aceptada sin nota crédito en el motor"
@@ -383,6 +391,8 @@ TIPOS_DE_HALLAZGO = (
     EXT_ACEPTADA,
     EXT_SIN_ALEGAR,
     VENCIDA,
+    VENCIDA_SIN_SOPORTES,
+    VENCIDA_SIN_RADICAR,
     DOBLE,
     POR_ENCIMA,
     SIN_NOTA,
@@ -504,18 +514,7 @@ def _de_cada_glosa(x: Lectura) -> list[Hallazgo]:
             )
         )
     if x.responder.estado == mv.VENCIDO and mv.esta_en_juego(g):
-        hito = x.responder.hito
-        salida.append(
-            _hallazgo(
-                x,
-                VENCIDA,
-                x.defendido,
-                x.responder.texto,
-                "Responder ya y avisarle a jurídica: el plazo del HUS para contestar pasó.",
-                f"El reloj de los plazos del motor: {hito.dias_habiles} días hábiles desde "
-                f"{hito.desde} ({hito.fuente}).",
-            )
-        )
+        salida.append(_vencida(x))
     nota = _texto(getattr(g, "numero_nota_credito", ""))
     valor_nota = _pesos(getattr(g, "valor_nota_credito", 0))
     codigo_respuesta = _texto(getattr(g, "codigo_respuesta", "")).upper()
@@ -545,6 +544,45 @@ def _de_cada_glosa(x: Lectura) -> list[Hallazgo]:
             )
         )
     return salida
+
+
+def _vencida(x: Lectura) -> Hallazgo:
+    """El plazo del HUS se venció. El reloj lo da por cumplido solo con la fecha en que la
+    respuesta se radicó ante la entidad (PU-30.2), así que se dice cuál de las tres es."""
+    g, hito = x.g, x.responder.hito
+    regla = (
+        f"El reloj de los plazos del motor: {hito.dias_habiles} días hábiles desde "
+        f"{hito.desde} hasta {hito.hasta} ({hito.fuente})."
+    )
+    if not _texto(getattr(g, "dictamen", "")):
+        return _hallazgo(
+            x,
+            VENCIDA,
+            x.defendido,
+            f"{x.responder.texto} No tiene escrito en el motor.",
+            "Responder ya y avisarle a jurídica: el plazo del HUS para contestar pasó.",
+            regla,
+        )
+    if "REQUIERE_SOPORTES" in (_estado(g), _flujo(g)):
+        return _hallazgo(
+            x,
+            VENCIDA_SIN_SOPORTES,
+            x.defendido,
+            f"{x.responder.texto} El escrito está hecho, pero espera soportes.",
+            "Conseguir los soportes que pide el escrito y radicarlo ya: el plazo del HUS pasó.",
+            regla,
+        )
+    return _hallazgo(
+        x,
+        VENCIDA_SIN_RADICAR,
+        x.defendido,
+        f"{x.responder.texto} El escrito está hecho (estado {_estado(g) or 'sin estado'}), "
+        "pero el motor no tiene la fecha en que se radicó ante la entidad.",
+        "Si ya se radicó por fuera del motor, anotarla radicada con su fecha: «Marcar "
+        "radicada» una por una, o «Radicar respuestas por entidad» varias con el mismo GI. "
+        "Así sale de aquí y el plazo queda probado. Si no se ha radicado, radicarla ya.",
+        regla,
+    )
 
 
 def _clave_factura(factura: str) -> str:
@@ -1040,11 +1078,13 @@ class Tiempos:
     hus_a_tiempo: int = 0
     hus_tarde: int = 0
     hus_vencidas: int = 0
+    hus_vencidas_sin_escrito: int = 0
     hus_plata_vencida: float = 0.0
     hus_corriendo: int = 0
     hus_promedio: Optional[float] = None
     hus_porcentaje: Optional[float] = None
     eps_formulo_tarde: int = 0
+    eps_formulo_tarde_regla: int = 0
     eps_plata_formulo_tarde: float = 0.0
     eps_decidio_a_tiempo: int = 0
     eps_decidio_tarde: int = 0
@@ -1064,6 +1104,8 @@ class Tiempos:
         elif r.estado == mv.VENCIDO:
             self.hus_vencidas += 1
             self.hus_plata_vencida += x.defendido
+            if not _texto(getattr(x.g, "dictamen", "")):
+                self.hus_vencidas_sin_escrito += 1
         elif r.estado == mv.CORRIENDO:
             self.hus_corriendo += 1
         if r.dias_usados is not None:
@@ -1073,6 +1115,9 @@ class Tiempos:
         if x.formular.estado == mv.TARDE:
             self.eps_formulo_tarde += 1
             self.eps_plata_formulo_tarde += x.valor
+            # La que el motor contesta como extemporánea, con los días de Cartera (CO-04).
+            if x.extemporanea:
+                self.eps_formulo_tarde_regla += 1
         d = x.decidir
         if d.estado == mv.A_TIEMPO:
             self.eps_decidio_a_tiempo += 1
@@ -1104,11 +1149,18 @@ COLUMNAS_TIEMPOS_PAGADOR = (
     Columna("hus_a_tiempo", "HUS: respondidas a tiempo", "entero", 11),
     Columna("hus_tarde", "HUS: respondidas tarde", "entero", 11),
     Columna("hus_porcentaje", "HUS: % a tiempo", "porcentaje", 10),
-    Columna("hus_vencidas", "HUS: vencidas sin responder", "entero", 11),
-    Columna("hus_plata_vencida", "HUS: plata vencida", "pesos", 15),
+    Columna("hus_vencidas", "HUS: plazo vencido sin fecha de radicación", "entero", 12),
+    Columna("hus_vencidas_sin_escrito", "HUS: de esas, sin escrito", "entero", 11),
+    Columna("hus_plata_vencida", "HUS: plata con el plazo vencido", "pesos", 15),
     Columna("hus_corriendo", "HUS: con plazo corriendo", "entero", 11),
     Columna("hus_promedio", "HUS: días hábiles en responder (promedio)", "decimal", 13),
-    Columna("eps_formulo_tarde", "Entidad: glosó después de los 20 días", "entero", 13),
+    Columna("eps_formulo_tarde", "Entidad: glosó después de los 20 días (reloj)", "entero", 13),
+    Columna(
+        "eps_formulo_tarde_regla",
+        "Entidad: de esas, extemporáneas por los días de Cartera",
+        "entero",
+        14,
+    ),
     Columna("eps_plata_formulo_tarde", "Entidad: plata glosada tarde", "pesos", 15),
     Columna("eps_decidio_a_tiempo", "Entidad: decidió a tiempo", "entero", 11),
     Columna("eps_decidio_tarde", "Entidad: decidió tarde", "entero", 11),
@@ -1123,8 +1175,9 @@ COLUMNAS_TIEMPOS_GESTOR = (
     Columna("hus_a_tiempo", "Respondidas a tiempo", "entero", 11),
     Columna("hus_tarde", "Respondidas tarde", "entero", 11),
     Columna("hus_porcentaje", "% a tiempo", "porcentaje", 10),
-    Columna("hus_vencidas", "Vencidas sin responder", "entero", 11),
-    Columna("hus_plata_vencida", "Plata vencida", "pesos", 15),
+    Columna("hus_vencidas", "Plazo vencido sin fecha de radicación", "entero", 12),
+    Columna("hus_vencidas_sin_escrito", "De esas, sin escrito", "entero", 11),
+    Columna("hus_plata_vencida", "Plata con el plazo vencido", "pesos", 15),
     Columna("hus_corriendo", "Con plazo corriendo", "entero", 11),
     Columna("hus_promedio", "Días hábiles en responder (promedio)", "decimal", 13),
 )
@@ -1240,20 +1293,36 @@ class Radiografia:
                 "HUS: % de respuestas a tiempo",
                 round(a_tiempo / (a_tiempo + tarde) * 100, 1) if a_tiempo + tarde else "sin dato",
             ),
+            # El % sale solo de las que tienen la fecha de radicación: se dice de cuántas.
             (
                 "5 · Los tiempos",
-                "HUS: glosas vencidas sin responder",
+                "HUS: respuestas con fecha de radicación (la base del %)",
+                a_tiempo + tarde,
+            ),
+            (
+                "5 · Los tiempos",
+                "HUS: plazo vencido sin fecha de radicación",
                 sum(t.hus_vencidas for t in self.tiempos_pagador),
             ),
             (
                 "5 · Los tiempos",
-                "HUS: plata vencida sin responder",
+                "HUS: de esas, sin escrito",
+                sum(t.hus_vencidas_sin_escrito for t in self.tiempos_pagador),
+            ),
+            (
+                "5 · Los tiempos",
+                "HUS: plata con el plazo vencido",
                 round(sum(t.hus_plata_vencida for t in self.tiempos_pagador), 2),
             ),
             (
                 "5 · Los tiempos",
-                "Entidades: glosas formuladas después de los 20 días",
+                "Entidades: glosas formuladas después de los 20 días (reloj)",
                 sum(t.eps_formulo_tarde for t in self.tiempos_pagador),
+            ),
+            (
+                "5 · Los tiempos",
+                "Entidades: de esas, extemporáneas por los días de Cartera",
+                sum(t.eps_formulo_tarde_regla for t in self.tiempos_pagador),
             ),
             (
                 "5 · Los tiempos",

@@ -108,6 +108,21 @@ class TestLaEpsLeePrimero:
         r = _armar(sin_escrito, radicada, respondida, cerrada, lista)
         assert [f.glosa for f in r.por_radicar] == ["GL-5"]
         assert r.por_radicar[0].veredicto == "LISTO"
+        assert r.por_radicar[0].estado == "PENDIENTE"
+
+    def test_dice_el_estado_de_cada_escrito(self):
+        r = _armar(
+            _glosa(1, dictamen="x", estado="EXTEMPORANEA"),
+            _glosa(2, dictamen="x", estado="REQUIERE_SOPORTES"),
+            _glosa(3, dictamen="x", estado=None),
+        )
+        estados = {f.glosa: f.estado for f in r.por_radicar}
+        assert estados == {
+            "GL-1": "EXTEMPORANEA",
+            "GL-2": "REQUIERE_SOPORTES",
+            "GL-3": "sin estado",
+        }
+        assert "estado" in [c.campo for c in rc.COLUMNAS_POR_RADICAR]
 
     def test_los_pdf_leidos_y_el_contrato_bajan_el_riesgo(self):
         con_todo = _glosa(
@@ -156,8 +171,62 @@ class TestPlataEscondida:
         g = _glosa(1, fecha_recepcion=datetime(2026, 10, 1), valor_objetado=250_000.0)
         (h,) = [h for h in _armar(g).hallazgos if h.tipo == rc.VENCIDA]
         assert h.plata == 250_000
-        assert "Vencido hace" in h.que_se_ve
+        assert "Vencido hace" in h.que_se_ve and "No tiene escrito" in h.que_se_ve
         assert "Ley 1438 de 2011, art. 57" in h.regla
+        assert "hasta la radicación de la respuesta ante la entidad" in h.regla
+
+    def test_las_vencidas_van_en_tres(self):
+        """Primera corrida en el PC (04-12-2026): de 6.330 vencidas, ninguna estaba sin
+        escrito; 6.138 tenían el escrito hecho y les faltaba la fecha de radicación. Cada
+        clase pide algo distinto."""
+        llegada = dict(fecha_recepcion=datetime(2026, 10, 1))
+        r = _armar(
+            _glosa(1, **llegada),
+            _glosa(2, dictamen="x", estado="REQUIERE_SOPORTES", **llegada),
+            _glosa(3, dictamen="x", workflow_state="REQUIERE_SOPORTES", **llegada),
+            _glosa(4, dictamen="x", estado="RESPONDIDA", **llegada),
+            _glosa(5, dictamen="x", estado="EXTEMPORANEA", **llegada),
+        )
+        vencidas = {
+            h.glosa: h
+            for h in r.hallazgos
+            if h.tipo in (rc.VENCIDA, rc.VENCIDA_SIN_SOPORTES, rc.VENCIDA_SIN_RADICAR)
+        }
+        assert {ref: h.tipo for ref, h in vencidas.items()} == {
+            "GL-1": rc.VENCIDA,
+            "GL-2": rc.VENCIDA_SIN_SOPORTES,
+            "GL-3": rc.VENCIDA_SIN_SOPORTES,
+            "GL-4": rc.VENCIDA_SIN_RADICAR,
+            "GL-5": rc.VENCIDA_SIN_RADICAR,
+        }
+        sin_radicar = vencidas["GL-4"]
+        assert "estado RESPONDIDA" in sin_radicar.que_se_ve
+        assert "Marcar radicada" in sin_radicar.que_hacer
+        assert "Radicar respuestas por entidad" in sin_radicar.que_hacer
+        assert "soportes" in vencidas["GL-2"].que_hacer
+        resumen = {(m, q): c for m, q, c in r.resumen()}
+        assert resumen[("2 · Plata escondida", f"{rc.VENCIDA_SIN_RADICAR}: casos")] == 2
+
+    def test_con_la_fecha_de_radicacion_no_hay_vencida(self):
+        """El plazo del HUS se cumple con la fecha en que la respuesta se radicó ante la
+        entidad (PU-30.2): con ella la glosa sale de aquí, así se haya radicado tarde."""
+        g = _glosa(
+            1,
+            dictamen="x",
+            estado="RESPONDIDA",
+            fecha_recepcion=datetime(2026, 9, 1),
+            radicado_en=datetime(2026, 11, 20, 15),
+        )
+        tipos = _tipos(_armar(g), "GL-1")
+        assert not tipos & {rc.VENCIDA, rc.VENCIDA_SIN_SOPORTES, rc.VENCIDA_SIN_RADICAR}
+
+    def test_marcada_radicada_sale_de_las_vencidas(self):
+        """«Marcar radicada» deja la glosa en RADICADA_EN_EPS: ya no corre contra el reloj."""
+        g = _glosa(
+            1, dictamen="x", workflow_state="RADICADA_EN_EPS", fecha_recepcion=datetime(2026, 10, 1)
+        )
+        tipos = _tipos(_armar(g), "GL-1")
+        assert not tipos & {rc.VENCIDA, rc.VENCIDA_SIN_SOPORTES, rc.VENCIDA_SIN_RADICAR}
 
     def test_doble_glosa_en_dos_llegadas(self):
         comun = dict(factura="HUS0000560000", cups_servicio="890202")
@@ -376,15 +445,47 @@ class TestLosTiempos:
         )
         (t,) = r.tiempos_pagador
         assert (t.glosas, t.hus_a_tiempo, t.hus_tarde, t.hus_vencidas) == (5, 2, 1, 1)
+        assert t.hus_vencidas_sin_escrito == 1
+        resumen = {(m, q): c for m, q, c in r.resumen()}
+        base = ("5 · Los tiempos", "HUS: respuestas con fecha de radicación (la base del %)")
+        assert resumen[base] == 3
         assert t.hus_plata_vencida == 70_000
         assert t.hus_porcentaje == round(2 / 3 * 100, 1)
         assert t.eps_formulo_tarde == 1
+        # Sin los días de Cartera, el motor no la contesta como extemporánea.
+        assert t.eps_formulo_tarde_regla == 0
         # La de agosto pasó sus 10 días hábiles sin decisión. Las dos radicadas el 20-11
         # tienen hasta hoy, 04-12: su plazo sigue corriendo.
         assert (t.eps_sin_decidir, t.eps_plata_sin_decidir) == (1, 100_000)
         gestores = {g.nombre: g for g in r.tiempos_gestor}
         assert gestores["GESTOR DE PRUEBA"].glosas == 4
         assert gestores["OTRO GESTOR"].hus_porcentaje is None
+
+    def test_glosada_tarde_por_el_reloj_y_por_los_dias_de_cartera(self):
+        """Las dos cuentas de «glosó tarde»: la del reloj (fecha de radicación de la factura
+        y de recepción de la glosa) y la de la regla con que el motor contesta (los días de
+        Cartera, CO-04). La primera corrida en el PC dio 1.957 y 1.885."""
+        tarde = dict(
+            fecha_radicacion_factura=datetime(2026, 7, 1), fecha_recepcion=datetime(2026, 8, 12)
+        )
+        r = _armar(
+            _glosa(1, dias_radicacion_dgh=30, **tarde),
+            _glosa(2, **tarde),
+            # Una aseguradora: el reloj la cuenta, la regla nunca (MG-30).
+            _glosa(3, eps="SEGUROS BOLIVAR", dias_radicacion_dgh=30, **tarde),
+        )
+        por_entidad = {t.nombre: t for t in r.tiempos_pagador}
+        assert (
+            por_entidad["NUEVA EPS"].eps_formulo_tarde,
+            por_entidad["NUEVA EPS"].eps_formulo_tarde_regla,
+        ) == (2, 1)
+        assert (
+            por_entidad["SEGUROS BOLIVAR"].eps_formulo_tarde,
+            por_entidad["SEGUROS BOLIVAR"].eps_formulo_tarde_regla,
+        ) == (1, 0)
+        resumen = {(m, q): c for m, q, c in r.resumen()}
+        clave = ("5 · Los tiempos", "Entidades: de esas, extemporáneas por los días de Cartera")
+        assert resumen[clave] == 1
 
 
 # ── Casos borde y el resumen ──────────────────────────────────────────────

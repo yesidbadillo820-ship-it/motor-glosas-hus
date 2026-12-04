@@ -139,6 +139,11 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   contraste ≥ 7:1, y solo mover y transparentar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+  - 04-12: **el piloto de F11 está hecho** (rama `opencode/temas-animados-1`): el motor de
+    los temas, «Quieto / Suave / Festivo» en «Mi cuenta» y Azul noche, en claro y en
+    oscuro. Guía: `docs/TEMAS_ANIMADOS.md`. Falta que Yesid lo mire en el PC; con eso
+    siguen Océano, Índigo y Grafito. En diciembre hay que abrir con `?festivo=off`,
+    porque la Navidad va encima.
 - [ ] F14 · medición de cierre
 
 **Fuera del plan, pedido por Yesid:**

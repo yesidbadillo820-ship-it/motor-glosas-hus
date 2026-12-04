@@ -1909,12 +1909,16 @@ cartera», en el grupo «Informes». Mira todas las glosas del motor a la vez, c
 reglas que el motor usa glosa por glosa, y deja un Excel en Documentos, con la fecha y la
 hora en el nombre. Las hojas:
 
-1. **La EPS lee primero.** Los escritos hechos que todavía no han salido, con el riesgo
-   de que la entidad ratifique y por dónde la tumbaría. Si el veredicto es NO LISTO, el
-   riesgo sube a ALTO, como en «Analizar glosa».
-2. **Plata escondida.** Siete hallazgos, cada uno con la regla de donde sale:
+1. **La EPS lee primero.** Los escritos hechos que todavía no han salido, con su estado
+   en el motor, el riesgo de que la entidad ratifique y por dónde la tumbaría. Si el
+   veredicto es NO LISTO, el riesgo sube a ALTO, como en «Analizar glosa».
+2. **Plata escondida.** Nueve hallazgos, cada uno con la regla de donde sale:
    - extemporáneas que el HUS aceptó, o que contestó sin alegarlo;
-   - plazos del HUS vencidos;
+   - plazos del HUS vencidos, en tres: sin escrito; el escrito espera soportes; y el
+     escrito hecho sin fecha de radicación en el motor. El plazo solo se da por cumplido
+     con la fecha en que la respuesta se radicó ante la entidad. Si ya se radicó por
+     fuera del motor, se anota con su fecha («Marcar radicada», o «Radicar respuestas por
+     entidad» para varias con el mismo GI) y sale de la lista;
    - la misma glosa en dos documentos;
    - lo glosado por encima del valor de la factura;
    - notas crédito que no están o no cuadran con lo aceptado.
@@ -1925,7 +1929,9 @@ hora en el nombre. Las hojas:
    defender, ya aceptada, la decide el médico o revisar. Trae también lo que pasó en las
    mesas cerradas con esa entidad. La hoja 4b va glosa por glosa.
 5. **Los tiempos.** Los plazos del HUS y de la entidad, por entidad y por gestor (hoja
-   5b).
+   5b). «Glosó después de los 20 días» sale del reloj de los plazos; al lado va cuántas de
+   esas son extemporáneas también por los días de Cartera, que es la regla con que el
+   motor contesta.
 
 Solo lee la base: no cambia nada. No cuenta las anuladas ni las copias ocultas, igual que
 «Informes». No lleva nombres de pacientes, pero sí números de factura y nombres de
