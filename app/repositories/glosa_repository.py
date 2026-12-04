@@ -134,6 +134,18 @@ def le_falta_contestar(glosa) -> bool:
     return estado not in ESTADOS_YA_NO_PENDIENTES and flujo not in ESTADOS_YA_NO_PENDIENTES
 
 
+def por_que_ya_no_falta_contestar(glosa) -> str:
+    """El estado que la saca de pendientes («RADICADA_EN_EPS»), o "" si todavía le falta
+    contestar. Mira el estado y después el flujo de trabajo, como `le_falta_contestar`:
+    una glosa radicada en la entidad sigue con el estado «RADICADA» (recibida), y lo
+    que la cierra está en el flujo."""
+    for campo in ("estado", "workflow_state"):
+        valor = (getattr(glosa, campo, None) or "").strip().upper()
+        if valor in ESTADOS_YA_NO_PENDIENTES:
+            return valor
+    return ""
+
+
 def _inicio_del_dia_en_utc(dia):
     """Las 00:00 de ese día en Bogotá, en UTC y sin zona (como se guarda
     creado_en en SQLite). 00:00 de Bogotá son las 05:00 UTC."""

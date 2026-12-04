@@ -3969,9 +3969,15 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.repositories.glosa_repository import (
+        le_falta_contestar,
+        por_que_ya_no_falta_contestar,
+    )
     from app.services.bandeja_glosas import escrito_de_la_ficha
+    from app.services.mando_ejecutivo import nombre_del_estado
 
     escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
+    cerrada_por = por_que_ya_no_falta_contestar(glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3983,6 +3989,9 @@ def obtener_glosa(
         # Con cuál la rehace «Re-analizar» (P-221): la pantalla muestra esa.
         "etapa_al_reanalizar": etapa_para_rehacer(glosa),
         "estado": glosa.estado,
+        # La misma regla de «Mis glosas»: mira el estado y el flujo de trabajo.
+        "pendiente": le_falta_contestar(glosa),
+        "cerrada_como": nombre_del_estado(cerrada_por) if cerrada_por else None,
         "dictamen": glosa.dictamen,
         "dictamen_generado_en": glosa.dictamen_generado_en.isoformat()
         if getattr(glosa, "dictamen_generado_en", None)
@@ -7624,6 +7633,9 @@ async def _soportes_para_rehacer(
     )
 
     await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
+    from app.services import tiempos_del_analisis
+
+    tiempos_del_analisis.tramo("indice")
     try:
         en_el_indice: Optional[int] = len(get_indexer().lookup(factura, auto_rebuild=False) or [])
     except Exception:  # noqa: BLE001 — sin la cuenta, la pantalla dice lo general
@@ -7855,6 +7867,13 @@ async def _reanalizar_impl(
     quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
     los soportes de la factura, que con los folios tarda 1 o 2 minutos.
     """
+    # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
+    # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
+    # medir: `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` no lo veía.
+    from app.services import tiempos_del_analisis
+
+    req_id = set_request_id()
+    _cronometro = tiempos_del_analisis.empezar()
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
@@ -8035,6 +8054,7 @@ async def _reanalizar_impl(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
+    tiempos_del_analisis.tramo("revisar")
     (
         contexto_soportes,
         avisos_de_los_soportes,
@@ -8073,6 +8093,7 @@ async def _reanalizar_impl(
         hint_gestor = patron.get("hint_para_prompt", "") or ""
     except Exception:
         pass  # adorno: si falla, no pasa nada (sin el estilo del gestor, se analiza igual)
+    tiempos_del_analisis.tramo("tarifa")
     resultado = await service.analizar(
         glosa_input,
         contexto_soportes,
@@ -8080,6 +8101,7 @@ async def _reanalizar_impl(
         info_tarifa=info_tarifa_pre,
         hint_gestor=hint_gestor,
     )
+    tiempos_del_analisis.tramo("ia")
     # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
     # folios va en la respuesta (`avisos`), y la pantalla lo pinta en la
     # tarjeta «Los soportes de este re-análisis» (`paNotaDeSoportes`). El
@@ -8181,6 +8203,8 @@ async def _reanalizar_impl(
         ),
     )
 
+    tiempos_del_analisis.tramo("guardar")
+    logger.info(f"[{req_id}] Re-análisis {_cronometro.renglon()}")
     return {
         "message": "Glosa reanalizada",
         "glosa_id": glosa.id,

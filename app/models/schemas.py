@@ -719,6 +719,14 @@ class GlosaExpedienteOut(BaseModel):
     #: RATIFICACION si la entidad ya ratificó la glosa (P-221, 17-11-2026).
     etapa_al_reanalizar: Optional[str] = None
     estado: Optional[str] = None
+    #: Si todavía le falta contestar, con la misma regla de «Mis glosas»
+    #: (`le_falta_contestar`): ni respondida ni cerrada para el reloj. La tarjeta
+    #: de «Analizar» no ofrece «Marcar factura como RESPONDIDA» cuando es False
+    #: (04-12-2026: lo ofrecía en una glosa ya radicada en la entidad).
+    pendiente: Optional[bool] = None
+    #: Cuando ya no está pendiente, cómo quedó, escrito para leerlo («Radicada en la
+    #: entidad»). El estado solo no lo dice: una glosa radicada sigue en «RADICADA».
+    cerrada_como: Optional[str] = None
     factura: Optional[str] = None
     creado_en: Optional[str] = None
     dias_restantes: Optional[int] = None

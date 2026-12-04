@@ -313,6 +313,8 @@ def _abrir_la_glosa(tmp_path: Path, cambios: dict, luego: str = ""):
         + _si_hay("paRadicacionParaElPlazo")
         # 23-11-2026: y escoge la entidad con la regla de la caja de conceptos.
         + _si_hay("seleccionarEntidadEnDesplegable")
+        # 04-12-2026: y si la tarjeta ofrece «Marcar factura como RESPONDIDA».
+        + _si_hay("_yaNoSeMarcaRespondida")
         + _async("responderGlosa")
         + _async("reanalizarConIA")
         + "function _mostrarBannerAutopilot(){} function _cargarNotaPrivada(){}"
