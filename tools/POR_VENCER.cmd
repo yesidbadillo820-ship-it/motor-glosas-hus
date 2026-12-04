@@ -33,6 +33,10 @@ REM    .\tools\POR_VENCER.cmd
 REM        Las de todos los gestores.
 REM    .\tools\POR_VENCER.cmd --gestor YESID --salida "D:\USUARIO CARTERA\Documents\POR VENCER.txt"
 REM        Lo mismo, y lo deja en ese archivo (fuera del repositorio).
+REM    .\tools\POR_VENCER.cmd --factura HUS0000570942 HUS0000573099
+REM        Como esta en el motor cada una de esas facturas, aunque ya no
+REM        corra: contra el reloj, radicada (cuando, con que GI y por
+REM        donde), cerrada de otra manera, o que no esta en el motor.
 REM ====================================================================
 chcp 65001 >nul 2>&1
 setlocal EnableExtensions DisableDelayedExpansion

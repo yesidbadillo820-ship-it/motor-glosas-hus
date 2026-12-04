@@ -190,7 +190,7 @@ opcional: sin él, Python responde `No module named icfes`.
 
 ```bash
 # 0. Pararse en la carpeta del repositorio (sin esto, nada funciona)
-cd C:\temp-notas
+cd C:\motor-glosas\repo
 
 # 1. Configurar (una sola vez)
 python -m icfes iniciar --examen 2027-08-08 --meta 400 --horas 12 --nombre "Tu nombre"

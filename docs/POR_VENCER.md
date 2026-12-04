@@ -31,6 +31,7 @@ Salen las de ese gestor: lo que vence en 10 días hábiles o menos, y lo que ven
 | `--todas` | Lo vencido, factura por factura, aunque una entidad tenga muchas. |
 | `--tope 5000` | Cuántas se leen como mucho. Por defecto, 3.000. |
 | `--salida "D:\USUARIO CARTERA\Documents\POR VENCER.txt"` | Además deja el informe en ese archivo. Va fuera del repositorio. |
+| `--factura HUS0000570942 HUS0000573099` | Otra consulta: cómo está en el motor cada una de esas facturas, aunque ya no corra. Ver «Cómo está una factura». |
 
 ## Cuáles salen
 
@@ -139,6 +140,46 @@ radicada», cuántas se radican a mano, cómo van los escritos y cuántos renglo
 Esto viene del primer caso real, el 04-12-2026: salieron 4.401 glosas contra el reloj a
 nombre de un solo gestor. De las 388 vencidas que alcanzó a leer la primera versión, 381
 eran de COOSALUD, que se contesta en VCO y en el motor nunca se cierra (P-300).
+
+## Cómo está una factura (`--factura`)
+
+El informe de arriba solo trae las que siguen contra el reloj. De una factura que ya no
+sale no dice si quedó radicada, ni con qué. Para eso está esta consulta:
+
+```
+cd C:\motor-glosas\repo
+.\tools\POR_VENCER.cmd --factura HUS0000570942 HUS0000570465 HUS0000572027
+```
+
+Las facturas van separadas por un espacio o una coma, y se pueden escribir completas
+(`HUS0000570942`), sin los ceros (`HUS570942`) o solo con el número (`570942`). Salen en
+el orden en que se escribieron. De cada una dice una de cuatro cosas:
+
+| Dice | Qué quiere decir |
+|---|---|
+| SIGUE CONTRA EL RELOJ | Tiene una glosa sin radicar ni resolver. Sale con el mismo renglón del informe: los días, el margen, el escrito y por dónde se radica. |
+| YA ESTÁ RADICADA | Sale la fecha, el GI, por dónde salió y si el PDF del GI está en el disco. Es la misma cuenta del Excel de control de envíos. |
+| YA NO CORRE | Quedó cerrada de otra manera: levantada, aceptada, conciliada, archivada o anulada. Dice cuál. |
+| NO ESTÁ EN EL MOTOR | No hay ninguna glosa de esa factura. Si solo tiene copias ocultas de la caja de conceptos, lo dice. |
+
+```
+HUS0000570465 · YA ESTÁ RADICADA
+  radicada el 30/11 · GI-33-5784-2026 · Correo, desde el motor · SANITAS EPS · $ 21.488.164
+      evidencia en el disco: SÍ
+```
+
+- **Lo que no está escrito sale vacío.** Si la radicación no tiene GI o no tiene fecha,
+  dice «sin GI anotado» o «sin fecha guardada». No se inventa.
+- **Lo que envió el robot de «Subir Excel»** (MUTUAL SER) sale como «enviada». Ese robot
+  no marca la glosa, así que la factura puede salir a la vez como enviada y contra el
+  reloj. En ese caso el informe lo avisa con «OJO»: si es la misma respuesta, falta
+  «Marcar radicada» en la Bandeja.
+- **No filtra por gestor:** cada renglón dice de quién es la factura.
+- Lo radicado por fuera del motor que nadie marcó no aparece como radicado: el motor no
+  lo sabe.
+
+Sirve para las facturas que el plan de trabajo del 04-12-2026 llama «sin constancia de
+radicación» y para las que «ya se hicieron en el portal y falta dejar anotadas».
 
 ## Lo que no hace
 

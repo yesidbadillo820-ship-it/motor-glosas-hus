@@ -340,8 +340,7 @@ Después cerrar y reabrir PowerShell para que las tome.
 $excel  = "D:\USUARIO CARTERA\Downloads\CONSOLIDADO COOSALUD PERTINENCIA DIA 28 PERTINENCIA.xlsx"
 $indice = "D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt"
 
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 py tools\responder_glosas_coosalud.py `
   --excel $excel `

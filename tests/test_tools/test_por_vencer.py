@@ -14,7 +14,10 @@ Lo que se cuida:
     la entidad que tiene muchas va en un renglón, para que no tape a las demás;
   · la base queda igual, y no sale el nombre del paciente ni su documento;
   · sin base, con otro tipo de base o con un gestor que no existe, lo dice en claro;
-  · el lanzador es de doble clic, en ASCII y con CRLF, y dice con qué permisos se corre.
+  · el lanzador es de doble clic, en ASCII y con CRLF, y dice con qué permisos se corre;
+  · con --factura dice cómo está cada factura que se le escriba, aunque ya no corra: si
+    sigue contra el reloj, si ya está radicada (cuándo, con qué GI y por dónde), si quedó
+    cerrada de otra manera o si no está en el motor. No inventa un GI ni una fecha.
 
 EL CASO REAL (04-12-2026, 11:15 a. m., en el PC). La primera versión dijo «Entran las de:
 YESID PEREZ (4401)», leyó 400 y dejó 4.001 «vencidas hace más tiempo» sin leer. De las 388
@@ -43,7 +46,7 @@ sys.path.insert(0, str(RAIZ / "tools"))
 import por_vencer as pvt  # noqa: E402
 
 from app.database import Base  # noqa: E402
-from app.models.db import ConceptoGlosaRecord, GlosaRecord  # noqa: E402
+from app.models.db import ConceptoGlosaRecord, EnvioFacturaRecord, GlosaRecord  # noqa: E402
 from app.services import veredicto_guardado  # noqa: E402
 
 HOY = "2026-12-04"
@@ -627,6 +630,277 @@ def test_una_base_que_no_es_del_motor_no_revienta(tmp_path, capsys):
     assert "No se pudo leer la base" in capsys.readouterr().out
 
 
+# ── Cómo está cada factura que se pide por su número ─────────────────────
+
+
+@pytest.fixture
+def base_del_plan(tmp_path, monkeypatch) -> Path:
+    """Las clases de factura que nombra el plan de trabajo del 04-12-2026: una vencida que
+    sigue sin radicar, una ya radicada por correo, una que el robot de «Subir Excel» envió
+    y nadie marcó, una levantada y una que solo tiene copias ocultas."""
+    carpetas = tmp_path / "carpetas de los GI"
+    (carpetas / "GI-33-5784-2026").mkdir(parents=True)
+    (carpetas / "GI-33-5784-2026" / "GI-33-5784-2026.pdf").write_bytes(b"%PDF-1.4")
+    monkeypatch.setenv("CARPETA_DE_LOS_GI", str(carpetas))
+    ruta = tmp_path / "motor_del_plan.db"
+    motor = create_engine(f"sqlite:///{ruta.as_posix()}")
+    Base.metadata.create_all(motor)
+    with Session(motor) as db:
+        vencida = _glosa(
+            "HUS0000570942",
+            "SEGUROS DEL ESTADO S.A.",
+            date(2026, 11, 11),  # el motor: venció ayer
+            fecha_vencimiento=datetime(2026, 12, 1),
+            valor_objetado=12_654_362.0,
+            dictamen=ESCRITO,
+            veredicto_radicar=veredicto_guardado.LISTO,
+            veredicto_huella=veredicto_guardado.huella(ESCRITO),
+        )
+        db.add_all(
+            [
+                vencida,
+                _glosa(
+                    "HUS0000570465",
+                    "SANITAS EPS",
+                    date(2026, 11, 10),
+                    estado="RESPONDIDA",
+                    workflow_state="RADICADA_EN_EPS",
+                    valor_objetado=2_000_000.0,
+                    numero_radicado="GI-33-5784-2026",
+                    radicado_en=datetime(2026, 11, 30, 15, 0),
+                    radicado_por="ana@hus.test",
+                    radicado_observacion="Enviado por el motor desde glosas@hus.test a la entidad.",
+                ),
+                _glosa(
+                    "HUS0000570786",
+                    "MUNDIAL DE SEGUROS",
+                    date(2026, 11, 10),
+                    workflow_state="RADICADA_EN_EPS",
+                    numero_radicado="778899",
+                    radicado_en=datetime(2025, 12, 30, 15, 0),
+                    radicado_observacion="en el portal",
+                ),
+                _glosa(  # el motor: 16/12; el robot de «Subir Excel» ya la envió
+                    "HUS0000572027",
+                    "MUTUAL SER EPS",
+                    date(2026, 11, 24),
+                    fecha_vencimiento=datetime(2026, 12, 3),
+                    valor_objetado=3_986_934.0,
+                ),
+                EnvioFacturaRecord(
+                    entidad="MUTUAL SER",
+                    factura="HUS0000572027",
+                    estado="ENVIADA",
+                    valor=3_986_934.0,
+                    enviada_en=datetime(2026, 12, 2, 16, 0),
+                ),
+                _glosa(  # radicada a mano, sin fecha ni número: no se le inventan
+                    "HUS0000570787",
+                    "MUNDIAL DE SEGUROS",
+                    date(2026, 11, 10),
+                    workflow_state="RADICADA_EN_EPS",
+                ),
+                # Una copia oculta de la que sigue corriendo: no cuenta ni se nombra.
+                _glosa(
+                    "HUS0000570942",
+                    "SEGUROS DEL ESTADO S.A.",
+                    date(2026, 11, 11),
+                    estado="DUPLICADA_OCULTA",
+                ),
+                _glosa("HUS0000560001", "FAMISANAR", date(2026, 10, 1), estado="LEVANTADA"),
+                _glosa("HUS0000570943", "FAMISANAR", date(2026, 11, 19), estado="DUPLICADA_OCULTA"),
+                _glosa("HUS0001570942", "FAMISANAR", date(2026, 11, 19)),  # termina igual
+            ]
+        )
+        db.flush()
+        for _ in range(2):
+            db.add(
+                ConceptoGlosaRecord(
+                    glosa_id=vencida.id,
+                    factura=vencida.factura,
+                    codigo_glosa="SO3601",
+                    valor_objetado=6_327_181,
+                    respondido_en=datetime(2026, 12, 1),
+                )
+            )
+        db.commit()
+    motor.dispose()
+    return ruta
+
+
+LAS_DEL_PLAN = (
+    "HUS0000570942,HUS570465",
+    "572027;HUS0000560001",
+    "HUS0000570943",
+    "HUS0000999999",
+    "HUS0000570786",
+)
+
+
+def _bloques(texto: str) -> dict[str, str]:
+    """Lo que el informe dice de cada factura: su título y sus renglones."""
+    bloques = {}
+    for bloque in texto.rstrip("\n").split("\n\n")[1:]:
+        titulo, _, resto = bloque.partition("\n")
+        bloques[titulo] = resto
+    return bloques
+
+
+def test_con_factura_dice_como_esta_cada_una_en_el_orden_pedido(base_del_plan, capsys):
+    codigo, texto, _ = _correr(base_del_plan, capsys, "--factura", *LAS_DEL_PLAN)
+    assert codigo == pvt.SALE_BIEN
+    assert texto.startswith("CÓMO ESTÁ CADA FACTURA EN EL MOTOR · hoy 04/12/2026\n")
+    assert (
+        "Se pidieron 7: siguen contra el reloj, 2 · ya radicadas, 2 · cerradas de otra "
+        "manera, 1 · no están en el motor, 2." in texto
+    )
+    assert list(_bloques(texto)) == [
+        "HUS0000570942 · SIGUE CONTRA EL RELOJ",
+        "HUS0000570465 · YA ESTÁ RADICADA",
+        "HUS0000572027 · SIGUE CONTRA EL RELOJ",
+        "HUS0000560001 · YA NO CORRE",
+        "HUS0000570943 · NO ESTÁ EN EL MOTOR",
+        "HUS0000999999 · NO ESTÁ EN EL MOTOR",
+        "HUS0000570786 · YA ESTÁ RADICADA",
+    ]
+    # La que termina igual no se cuela, y no dice «por vencer»: es otra consulta.
+    assert "HUS0001570942" not in texto and "LO QUE ESTÁ POR VENCER" not in texto
+
+
+def test_la_que_sigue_corriendo_sale_con_el_renglon_del_informe(base_del_plan, capsys):
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570942")
+    assert _bloques(texto)["HUS0000570942 · SIGUE CONTRA EL RELOJ"] == (
+        "  vencida hace 1 d · venció 03/12 · margen de Cartera 01/12 · HUS0000570942 · "
+        "SEGUROS DEL ESTADO S.A. · $ 12.654.362 · ANA PRUEBA\n"
+        "      escrito: LISTO · renglones con respuesta: 2 de 2\n"
+        "      sale por: a mano en su portal"
+    )
+
+
+def test_la_radicada_dice_cuando_con_que_gi_por_donde_y_si_esta_la_evidencia(base_del_plan, capsys):
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570465")
+    assert _bloques(texto)["HUS0000570465 · YA ESTÁ RADICADA"] == (
+        "  radicada el 30/11 · GI-33-5784-2026 · Correo, desde el motor · SANITAS EPS · "
+        "$ 2.000.000\n"
+        "      evidencia en el disco: SÍ"
+    )
+
+
+def test_si_falta_el_pdf_del_gi_en_el_disco_lo_dice(base_del_plan, capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("CARPETA_DE_LOS_GI", str(tmp_path / "otra carpeta"))
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570465")
+    assert "      evidencia en el disco: NO: GI-33-5784-2026.pdf" in texto
+
+
+def test_la_radicada_sin_gi_no_se_le_inventa_y_la_de_otro_anio_lleva_el_anio(base_del_plan, capsys):
+    """Radicada a mano con el número del portal: no hay GI ni carpeta. Se dice así."""
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570786")
+    assert _bloques(texto)["HUS0000570786 · YA ESTÁ RADICADA"] == (
+        "  radicada el 30/12/2025 · sin GI anotado · A mano, con «Marcar radicada» · "
+        "MUNDIAL DE SEGUROS · $ 100.000\n"
+        "      sin evidencia anotada · radicado de la entidad: 778899"
+    )
+
+
+def test_la_radicada_sin_fecha_ni_numero_lo_dice(base_del_plan, capsys):
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570787")
+    assert _bloques(texto)["HUS0000570787 · YA ESTÁ RADICADA"] == (
+        "  radicada sin fecha guardada · sin GI anotado · A mano, con «Marcar radicada» · "
+        "MUNDIAL DE SEGUROS · $ 100.000\n"
+        "      sin evidencia anotada"
+    )
+
+
+def test_la_que_envio_el_robot_y_sigue_corriendo_lleva_su_aviso(base_del_plan, capsys):
+    """El robot de «Subir Excel» no marca la glosa: se ve el envío, la glosa que sigue
+    contra el reloj y el aviso de que falta «Marcar radicada»."""
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000572027")
+    bloque = _bloques(texto)["HUS0000572027 · SIGUE CONTRA EL RELOJ"]
+    assert "  7 d · vence 16/12 · margen de Cartera 03/12, ya pasó · OJO: las dos fechas" in bloque
+    assert (
+        "  enviada el 02/12 · sin GI anotado · Robot del portal, desde «Subir Excel» · "
+        "MUTUAL SER · $ 3.986.934" in bloque
+    )
+    assert bloque.endswith(
+        "  OJO: tiene algo radicado y una glosa que sigue contra el reloj. Mire si es la misma "
+        "respuesta: si lo es, falta «Marcar radicada» en la Bandeja."
+    )
+    # Las que no tienen las dos cosas no llevan ese aviso.
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000570942", "HUS0000570465")
+    assert "falta «Marcar radicada»" not in texto
+
+
+def test_la_cerrada_y_la_que_solo_tiene_copias_ocultas(base_del_plan, capsys):
+    _, texto, _ = _correr(base_del_plan, capsys, "--factura", "HUS0000560001", "570943", "999999")
+    bloques = _bloques(texto)
+    assert bloques["HUS0000560001 · YA NO CORRE"] == "  LEVANTADA · FAMISANAR · $ 100.000"
+    assert bloques["HUS0000570943 · NO ESTÁ EN EL MOTOR"] == (
+        "  Solo tiene copias ocultas de la caja de conceptos (1): no cuentan."
+    )
+    assert bloques["HUS0000999999 · NO ESTÁ EN EL MOTOR"] == ""
+
+
+@pytest.mark.parametrize(
+    "escrito, facturas",
+    [
+        (["HUS1,HUS2"], ["HUS1", "HUS2"]),
+        (["HUS1", "HUS2"], ["HUS1", "HUS2"]),
+        (["HUS1; HUS2 ,", " HUS3\tHUS4\n"], ["HUS1", "HUS2", "HUS3", "HUS4"]),
+        ([",", "  "], []),
+    ],
+)
+def test_las_facturas_van_separadas_por_espacio_coma_o_punto_y_coma(escrito, facturas):
+    assert pvt.facturas_escritas(escrito) == facturas
+
+
+def test_sin_ninguna_factura_escrita_lo_dice(base_del_plan, capsys):
+    with pytest.raises(SystemExit):
+        pvt.main(["--factura", "--hoy", HOY], url=_url(base_del_plan))
+    assert "--factura" in capsys.readouterr().err
+    assert "No se escribió ninguna factura" in pvt.de_las_facturas({"hoy": EL_DIA, "facturas": []})
+    # Solo comas: no hay factura que buscar, y sale el informe de siempre.
+    codigo, texto, _ = _correr(base_del_plan, capsys, "--factura", ",")
+    assert codigo == pvt.SALE_BIEN and texto.startswith("LO QUE ESTÁ POR VENCER")
+
+
+def test_la_consulta_por_factura_tampoco_cambia_la_base_ni_saca_datos_personales(
+    base_del_plan, tmp_path, capsys
+):
+    huella = hashlib.sha256(base_del_plan.read_bytes()).hexdigest()
+    salida = tmp_path / "fuera del repo" / "COMO ESTAN.txt"
+    codigo = pvt.main(
+        ["--hoy", HOY, "--factura", *LAS_DEL_PLAN, "--salida", str(salida)],
+        url=_url(base_del_plan),
+    )
+    capturado = capsys.readouterr()
+    assert codigo == pvt.SALE_BIEN
+    assert hashlib.sha256(base_del_plan.read_bytes()).hexdigest() == huella
+    escrito = salida.read_text(encoding="utf-8")
+    assert escrito.startswith("CÓMO ESTÁ CADA FACTURA EN EL MOTOR") and escrito.endswith("\n")
+    assert escrito.strip() in capturado.out
+    for dato in (*PERSONALES, "ana@hus.test"):
+        assert dato not in capturado.out and dato not in capturado.err and dato not in escrito
+
+
+def test_la_consulta_por_factura_con_otro_dia_como_hoy(base_del_plan, capsys):
+    """Venció el 03-12. Vista el 09-12 lleva 3 días hábiles vencida: el 8 es festivo."""
+    codigo = pvt.main(
+        ["--factura", "HUS0000570942", "--hoy", "2026-12-09"], url=_url(base_del_plan)
+    )
+    texto = capsys.readouterr().out
+    assert codigo == pvt.SALE_BIEN
+    assert texto.startswith("CÓMO ESTÁ CADA FACTURA EN EL MOTOR · hoy 09/12/2026\n")
+    assert "  vencida hace 3 d · venció 03/12 · margen de Cartera 01/12 · HUS0000570942" in texto
+
+
+def test_con_un_gestor_que_no_existe_la_consulta_por_factura_sale_bien(base_del_plan, capsys):
+    """No filtra por gestor: cada renglón dice de quién es."""
+    codigo, texto, _ = _correr(
+        base_del_plan, capsys, "--gestor", "NADIE", "--factura", "HUS0000570942"
+    )
+    assert codigo == pvt.SALE_BIEN and "· ANA PRUEBA\n" in texto
+
+
 # ── El lanzador y la guía ────────────────────────────────────────────────
 
 
@@ -638,13 +912,15 @@ def test_el_lanzador_es_de_doble_clic_y_dice_con_que_permisos():
     assert "tools\\por_vencer.py %*" in texto
     assert "SOLO LEE" in texto
     assert ".\\tools\\POR_VENCER.cmd --gestor YESID" in texto
+    assert ".\\tools\\POR_VENCER.cmd --factura HUS" in texto
     # No ofrece una opción que el comando ya no tiene.
     assert "--vencidas" not in texto
 
 
 def test_cada_opcion_del_comando_esta_en_la_guia_y_ninguna_de_mas():
     guia = (RAIZ / "docs" / "POR_VENCER.md").read_text(encoding="utf-8")
-    for opcion in ("--gestor", "--entidad", "--dias", "--atras", "--hoy", "--todas", "--tope"):
+    opciones = ("--gestor", "--entidad", "--dias", "--atras", "--hoy", "--todas", "--tope")
+    for opcion in (*opciones, "--factura"):
         assert opcion in guia, opcion
     assert "--salida" in guia and "--vencidas" not in guia
     assert "cd C:\\motor-glosas\\repo" in guia

@@ -23,8 +23,7 @@ con el formato intacto —celdas combinadas, anchos, fuentes, bordes, moneda— 
 de la página, para que el PDF no salga recortado por la derecha.
 
 ```bat
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 REM Todos los archivos ajustados de una vez:
 py tools\dividir_detallado_por_factura.py ^

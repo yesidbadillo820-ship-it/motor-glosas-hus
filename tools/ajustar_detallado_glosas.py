@@ -28,7 +28,7 @@ IMPORTANTE — el reporte de glosas trae el MISMO ítem repartido en varias fila
 las filas del ítem** antes de decidir. Revisar solo una fila subestima lo que
 sigue glosado, que es el error típico del proceso manual.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     REM 1) Ver qué encontró, sin escribir nada (recomendado la primera vez):
     py tools\\ajustar_detallado_glosas.py ^

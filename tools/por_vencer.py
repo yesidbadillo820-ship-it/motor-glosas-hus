@@ -28,6 +28,12 @@ CON --gestor salen solo las de esa persona. Lo escrito se busca en el GESTOR del
 Cartera, en el nombre del usuario del motor y en su correo, y el informe dice a quiénes
 incluyó. Si un pedazo de nombre coincide con dos personas, lo avisa.
 
+CON --factura dice cómo está en el motor cada factura que se le escriba, aunque ya no
+esté contra el reloj: si sigue corriendo, si ya está radicada (la fecha, el GI, por dónde
+salió y si la evidencia está en el disco, con la cuenta del control de envíos), si quedó
+cerrada de otra manera, o si no está en el motor. Sirve para las facturas «sin constancia
+de radicación» del plan de trabajo del 04-12-2026.
+
 QUÉ NO HACE: no cambia nada. La base se abre en solo lectura. No saca el nombre del
 paciente ni su documento: facturas, entidades, valores y fechas.
 
@@ -44,11 +50,14 @@ Uso, en el PC del motor, PowerShell normal, sin administrador:
     .\\tools\\POR_VENCER.cmd
         Las de todos los gestores.
     .\\tools\\POR_VENCER.cmd --gestor YESID --salida "D:\\USUARIO CARTERA\\Documents\\POR VENCER.txt"
+    .\\tools\\POR_VENCER.cmd --factura HUS0000570942 HUS0000573099
+        Cómo está cada una de esas en el motor. Van separadas por un espacio o una coma.
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter
 from datetime import date
@@ -304,6 +313,77 @@ def en_pantalla(info: dict, base: str = "", todas: bool = False) -> str:
     return "\n".join(salida)
 
 
+def facturas_escritas(textos: list[str]) -> list[str]:
+    """Las facturas de lo que se escribió después de --factura: van separadas por
+    espacios, comas o punto y coma, pegadas o en varios pedazos."""
+    return [f for texto in textos for f in re.split(r"[\s,;]+", texto or "") if f]
+
+
+def _la_radicada(e, anio: Optional[int]) -> str:
+    """Un renglón del control de envíos: cuándo salió, con qué GI y por dónde. El robot
+    de «Subir Excel» envía la factura sin marcar la glosa: de esa se dice «enviada»."""
+    verbo = "radicada" if e.glosa is not None else "enviada"
+    cuando = f"el {_fecha(e.fecha, anio)}" if e.fecha else "sin fecha guardada"
+    gi = e.gi or "sin GI anotado"
+    disco = e.esta_en_el_disco()
+    evidencia = "sin evidencia anotada" if disco == "—" else f"evidencia en el disco: {disco}"
+    del_portal = (
+        f" · radicado de la entidad: {e.radicado_de_la_entidad}" if e.radicado_de_la_entidad else ""
+    )
+    return (
+        f"  {verbo} {cuando} · {gi} · {e.canal} · {e.entidad} · {_pesos(e.valor_glosado)}\n"
+        f"      {evidencia}{del_portal}"
+    )
+
+
+def de_las_facturas(info: dict, base: str = "") -> str:
+    """Cómo está en el motor cada factura pedida, en renglones para leer o pegar en el chat."""
+    from app.services import por_vencer as pv
+
+    fichas, anio = info["facturas"], info["hoy"].year
+    salida = [f"CÓMO ESTÁ CADA FACTURA EN EL MOTOR · hoy {info['hoy'].strftime('%d/%m/%Y')}"]
+    if base:
+        salida.append(f"Base (solo lectura): {base}")
+    if not fichas:
+        salida.append("No se escribió ninguna factura después de --factura.")
+        return "\n".join(salida)
+    cuentas = Counter(f.situacion for f in fichas)
+    salida.append(
+        f"Se pidieron {_miles(len(fichas))}: siguen contra el reloj, {cuentas[pv.CONTRA_EL_RELOJ]} · "
+        f"ya radicadas, {cuentas[pv.RADICADA]} · cerradas de otra manera, {cuentas[pv.CERRADA]} · "
+        f"no están en el motor, {cuentas[pv.NO_ESTA]}."
+    )
+    salida.append(
+        "Los días son hábiles, con los festivos. Manda la cuenta del motor; el VENCE del "
+        "libro de Cartera sale como margen. Lo radicado sale del control de envíos."
+    )
+    titulos = {
+        pv.CONTRA_EL_RELOJ: "SIGUE CONTRA EL RELOJ",
+        pv.RADICADA: "YA ESTÁ RADICADA",
+        pv.CERRADA: "YA NO CORRE",
+        pv.NO_ESTA: "NO ESTÁ EN EL MOTOR",
+    }
+    for ficha in fichas:
+        salida += ["", f"{ficha.factura} · {titulos[ficha.situacion]}"]
+        salida += [_renglon(f, True, anio) for f in ficha.corren]
+        salida += [_la_radicada(e, anio) for e in ficha.radicadas]
+        salida += [
+            f"  {c.estado or 'sin estado'} · {c.entidad} · {_pesos(c.valor)}"
+            for c in ficha.cerradas
+        ]
+        if ficha.corren and ficha.radicadas:
+            salida.append(
+                "  OJO: tiene algo radicado y una glosa que sigue contra el reloj. Mire si es "
+                "la misma respuesta: si lo es, falta «Marcar radicada» en la Bandeja."
+            )
+        if ficha.situacion == pv.NO_ESTA and ficha.ocultas:
+            salida.append(
+                "  Solo tiene copias ocultas de la caja de conceptos "
+                f"({_miles(ficha.ocultas)}): no cuentan."
+            )
+    return "\n".join(salida)
+
+
 def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")
@@ -330,8 +410,16 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
     parser.add_argument(
         "--tope", type=int, default=pv.TOPE_POR_DEFECTO, help="cuántas se leen como mucho"
     )
+    parser.add_argument(
+        "--factura",
+        nargs="+",
+        default=[],
+        metavar="HUS…",
+        help="cómo está en el motor cada una de esas facturas, aunque ya no corra",
+    )
     parser.add_argument("--salida", type=Path, help="un archivo de texto donde dejar el informe")
     args = parser.parse_args(argv)
+    pedidas = facturas_escritas(args.factura)
 
     try:
         url = url or lb.url_de_la_base()
@@ -342,15 +430,18 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
 
         try:
             with Session(motor) as db:
-                info = pv.lo_que_esta_por_vencer(
-                    db,
-                    dias=args.dias,
-                    atras=args.atras,
-                    gestor=args.gestor,
-                    entidad=args.entidad,
-                    tope=args.tope,
-                    hoy=args.hoy,
-                )
+                if pedidas:
+                    info = pv.como_estan(db, pedidas, hoy=args.hoy)
+                else:
+                    info = pv.lo_que_esta_por_vencer(
+                        db,
+                        dias=args.dias,
+                        atras=args.atras,
+                        gestor=args.gestor,
+                        entidad=args.entidad,
+                        tope=args.tope,
+                        hoy=args.hoy,
+                    )
         finally:
             motor.dispose()
     except lb.SinBase as e:
@@ -359,12 +450,14 @@ def main(argv: Optional[list[str]] = None, *, url: Optional[str] = None) -> int:
     except Exception as e:  # noqa: BLE001 — la base caída o ilegible se dice en claro
         print(f"\nNo se pudo leer la base: {type(e).__name__}: {e}")
         return SALE_SIN_BASE
-    texto = en_pantalla(info, base, args.todas)
+    texto = de_las_facturas(info, base) if pedidas else en_pantalla(info, base, args.todas)
     print(texto)
     if args.salida:
         args.salida.parent.mkdir(parents=True, exist_ok=True)
         args.salida.write_text(texto + "\n", encoding="utf-8")
         print(f"\nQuedó en: {args.salida}")
+    if pedidas:
+        return SALE_BIEN
     return SALE_SIN_ESE_GESTOR if info["gestor"] and not info["entran"] else SALE_BIEN
 
 

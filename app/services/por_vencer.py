@@ -33,6 +33,14 @@ se cerraron (P-300). Por eso lo vencido se trata aparte:
 - se CUENTA todo, por entidad, en una consulta (`vencidas`);
 - en detalle salen solo las que vencieron en los últimos `atras` días hábiles.
 
+CÓMO ESTÁ UNA FACTURA (`como_estan`). El plan de trabajo del 04-12-2026 nombra facturas
+«sin constancia de radicación» y facturas que «ya se hicieron en el portal y falta dejar
+anotadas». El informe de arriba solo trae las que siguen contra el reloj: de una que ya no
+sale no dice si quedó radicada, ni con qué. Esta consulta sí: de cada factura que se le
+pida dice si sigue contra el reloj (con su plazo, su escrito y su canal), si ya está
+radicada (la fecha, el GI, por dónde salió y si la evidencia está en el disco, con la misma
+cuenta del control de envíos), si quedó cerrada de otra manera, o si no está en el motor.
+
 Solo lee. No trae el nombre del paciente ni su documento.
 """
 
@@ -63,6 +71,13 @@ DIAS_MAXIMOS = 400
 TANDA = 500
 
 SIN_GESTOR = "SIN GESTOR"
+
+CONTRA_EL_RELOJ = "contra el reloj"
+RADICADA = "radicada"
+CERRADA = "cerrada"
+NO_ESTA = "no está en el motor"
+#: De a cuántas facturas se buscan en una consulta.
+FACTURAS_POR_CONSULTA = 100
 
 SIN_ESCRITO = "sin escrito"
 LISTO = "LISTO"
@@ -146,6 +161,41 @@ class PorVencer:
     def fechas_lejos(self) -> bool:
         """Las dos fechas se llevan más de lo normal: una recepción está mal."""
         return self.separacion is not None and self.separacion > FECHAS_LEJOS
+
+
+@dataclass(frozen=True)
+class Cerrada:
+    """Una glosa que ya no corre y que tampoco está radicada ante la entidad: levantada,
+    aceptada, conciliada, archivada, anulada."""
+
+    entidad: str
+    estado: str
+    valor: float
+
+
+@dataclass
+class DeLaFactura:
+    """Cómo está hoy en el motor una factura que se pidió ver."""
+
+    factura: str
+    #: Sus glosas que siguen contra el reloj.
+    corren: list
+    #: Lo que ya salió para la entidad, como lo cuenta el control de envíos
+    #: (`control_de_envios.Envio`): la glosa radicada o el envío del robot de «Subir Excel».
+    radicadas: list
+    cerradas: list
+    #: Las copias ocultas de la caja de conceptos. No cuentan; se dicen si no hay más.
+    ocultas: int = 0
+
+    @property
+    def situacion(self) -> str:
+        """Lo que manda de la factura. Si una glosa suya todavía corre, la factura
+        sigue contra el reloj, aunque otra ya esté radicada."""
+        if self.corren:
+            return CONTRA_EL_RELOJ
+        if self.radicadas:
+            return RADICADA
+        return CERRADA if self.cerradas else NO_ESTA
 
 
 def _normal(texto: Optional[str]) -> str:
@@ -361,6 +411,66 @@ def todo_lo_vencido(consulta, hoy: date) -> dict:
     }
 
 
+def _las_filas(db: Session, glosas: list, hoy: date) -> list[PorVencer]:
+    """Cada glosa con su plazo, su escrito y su canal, en el orden en que llegan."""
+    from app.services import bandeja_glosas as bandeja
+    from app.services.vencimiento_dinamico import dias_vivos, fecha_limite_de
+
+    # Los renglones de cada factura y cuántos tienen ya su respuesta, en UNA consulta.
+    # Por tandas: un SQLite viejo no recibe más de 999 datos en una consulta.
+    cuentas: dict[int, tuple[int, int]] = {}
+    ids = [g.id for g in glosas]
+    for desde in range(0, len(ids), TANDA):
+        for glosa_id, total, contestados in (
+            db.query(
+                ConceptoGlosaRecord.glosa_id,
+                func.count(ConceptoGlosaRecord.id),
+                func.count(ConceptoGlosaRecord.respondido_en),
+            )
+            .filter(ConceptoGlosaRecord.glosa_id.in_(ids[desde : desde + TANDA]))
+            .group_by(ConceptoGlosaRecord.glosa_id)
+        ):
+            cuentas[glosa_id] = (int(total or 0), int(contestados or 0))
+
+    canales: dict[tuple, tuple[str, bool]] = {}
+    filas: list[PorVencer] = []
+    for g in glosas:
+        total, contestados = cuentas.get(g.id, (0, 0))
+        vence_cartera = _dia(g.fecha_vencimiento)
+        vence = fecha_limite_de(g)
+        # El canal es de la entidad: se calcula una vez por cada una.
+        llave = (g.eps or "", g.tercero_nombre or "", g.tercero_nit or "", g.eps_codigo or "")
+        if llave not in canales:
+            correo = bandeja.correo_de_la_glosa(g, None, con_el_motor=False)
+            canal = bandeja.canal_para_la_ventana(db, g, correo, con_como_va=False)
+            canales[llave] = como_sale(canal, correo)
+        canal_dicho, con_boton = canales[llave]
+        filas.append(
+            PorVencer(
+                glosa_id=g.id,
+                factura=g.factura or "",
+                entidad=_nombre_de_la_entidad(g.eps, g.tercero_nombre, g.eps_codigo),
+                gestor=" ".join((g.gestor_nombre or "").split())
+                or (g.auditor_email or "").strip()
+                or SIN_GESTOR,
+                valor=float(g.valor_objetado or 0),
+                renglones=total,
+                contestados=contestados,
+                dias=dias_vivos(g, hoy),
+                vence=vence,
+                vence_cartera=vence_cartera,
+                dias_cartera=dias_habiles_hasta(vence_cartera, hoy),
+                separacion=dias_habiles_entre_fechas(vence_cartera, vence),
+                escrito=_el_escrito(g, contestados),
+                respondida=bandeja._marcada_respondida(g),
+                estado=(g.workflow_state or g.estado or "").strip().upper(),
+                canal=canal_dicho,
+                desde_la_bandeja=con_boton,
+            )
+        )
+    return filas
+
+
 def lo_que_esta_por_vencer(
     db: Session,
     *,
@@ -383,7 +493,6 @@ def lo_que_esta_por_vencer(
     solo deja por fuera lo vencido hace más tiempo; `sin_mirar` dice cuántas fueron."""
     from app.core.tz import ahora_bogota
     from app.services import bandeja_glosas as bandeja
-    from app.services.vencimiento_dinamico import dias_vivos, fecha_limite_de
 
     hoy = hoy or ahora_bogota().date()
     dias = max(-DIAS_MAXIMOS, min(int(dias), DIAS_MAXIMOS))
@@ -435,58 +544,11 @@ def lo_que_esta_por_vencer(
     )
     sin_mirar = max(0, candidatas.count() - len(glosas)) if len(glosas) >= tope else 0
 
-    # Los renglones de cada factura y cuántos tienen ya su respuesta, en UNA consulta.
-    # Por tandas: un SQLite viejo no recibe más de 999 datos en una consulta.
-    cuentas: dict[int, tuple[int, int]] = {}
-    ids = [g.id for g in glosas]
-    for desde in range(0, len(ids), TANDA):
-        for glosa_id, total, contestados in (
-            db.query(
-                ConceptoGlosaRecord.glosa_id,
-                func.count(ConceptoGlosaRecord.id),
-                func.count(ConceptoGlosaRecord.respondido_en),
-            )
-            .filter(ConceptoGlosaRecord.glosa_id.in_(ids[desde : desde + TANDA]))
-            .group_by(ConceptoGlosaRecord.glosa_id)
-        ):
-            cuentas[glosa_id] = (int(total or 0), int(contestados or 0))
-
-    canales: dict[tuple, tuple[str, bool]] = {}
-    filas: list[PorVencer] = []
-    for g in glosas:
-        total, contestados = cuentas.get(g.id, (0, 0))
-        vence_cartera = _dia(g.fecha_vencimiento)
-        vence = fecha_limite_de(g)
-        # El canal es de la entidad: se calcula una vez por cada una.
-        llave = (g.eps or "", g.tercero_nombre or "", g.tercero_nit or "", g.eps_codigo or "")
-        if llave not in canales:
-            correo = bandeja.correo_de_la_glosa(g, None, con_el_motor=False)
-            canal = bandeja.canal_para_la_ventana(db, g, correo, con_como_va=False)
-            canales[llave] = como_sale(canal, correo)
-        canal_dicho, con_boton = canales[llave]
-        fila = PorVencer(
-            glosa_id=g.id,
-            factura=g.factura or "",
-            entidad=_nombre_de_la_entidad(g.eps, g.tercero_nombre, g.eps_codigo),
-            gestor=" ".join((g.gestor_nombre or "").split())
-            or (g.auditor_email or "").strip()
-            or SIN_GESTOR,
-            valor=float(g.valor_objetado or 0),
-            renglones=total,
-            contestados=contestados,
-            dias=dias_vivos(g, hoy),
-            vence=vence,
-            vence_cartera=vence_cartera,
-            dias_cartera=dias_habiles_hasta(vence_cartera, hoy),
-            separacion=dias_habiles_entre_fechas(vence_cartera, vence),
-            escrito=_el_escrito(g, contestados),
-            respondida=bandeja._marcada_respondida(g),
-            estado=(g.workflow_state or g.estado or "").strip().upper(),
-            canal=canal_dicho,
-            desde_la_bandeja=con_boton,
-        )
-        if fila.primero is not None and fila.primero <= dias and fila.manda >= -atras:
-            filas.append(fila)
+    filas = [
+        fila
+        for fila in _las_filas(db, glosas, hoy)
+        if fila.primero is not None and fila.primero <= dias and fila.manda >= -atras
+    ]
     # Con el mismo plazo del motor, primero la que tiene el margen de Cartera más cerca.
     filas.sort(key=lambda f: (f.manda, f.primero, f.entidad, f.factura))
     return {
@@ -502,3 +564,94 @@ def lo_que_esta_por_vencer(
         "sin_mirar": sin_mirar,
         "filas": filas,
     }
+
+
+# ── Cómo está una factura ────────────────────────────────────────────────
+
+
+def las_pedidas(facturas: list[str]) -> list[str]:
+    """Las facturas que se pidieron, escritas como las guarda el motor, sin repetir y en
+    el orden en que se pidieron: «HUS570942», «570942» y «HUS0000570942» son la misma."""
+    from app.services.envios_factura import factura_canonica
+
+    vistas: dict[str, None] = {}
+    for factura in facturas:
+        texto = (factura or "").strip()
+        if texto:
+            vistas.setdefault(factura_canonica(texto), None)
+    return list(vistas)
+
+
+def _lo_que_la_cierra(g: Any) -> str:
+    """El estado por el que la glosa ya no corre, como está guardado."""
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS
+
+    guardados = ((g.workflow_state or "").strip().upper(), (g.estado or "").strip().upper())
+    return next((e for e in guardados if e in ESTADOS_CERRADOS), "")
+
+
+def como_estan(db: Session, facturas: list[str], *, hoy: Optional[date] = None) -> dict:
+    """Cómo está hoy en el motor cada factura pedida, en el orden en que se pidieron.
+
+    De cada una: las glosas que siguen contra el reloj (con la misma ficha del informe),
+    lo que ya salió para la entidad (del control de envíos: la glosa radicada o el envío
+    del robot de «Subir Excel», que no marca la glosa) y las que quedaron cerradas de otra
+    manera. Las copias ocultas no cuentan. No filtra por gestor: la ficha dice de quién
+    es cada una."""
+    from app.core.tz import ahora_bogota
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import control_de_envios
+    from app.services.envios_factura import factura_canonica
+    from app.services.grabadora_glosas import digitos_de_factura
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    hoy = hoy or ahora_bogota().date()
+    fichas = {f: DeLaFactura(f, [], [], []) for f in las_pedidas(facturas)}
+    if not fichas:
+        return {"hoy": hoy, "facturas": []}
+    # Se busca por el número sin los ceros de adelante: así termina la factura guardada,
+    # se haya escrito con ceros o sin ellos.
+    finales = sorted({digitos_de_factura(f) for f in fichas})
+
+    G = GlosaRecord
+    suyas: list = []
+    for desde in range(0, len(finales), FACTURAS_POR_CONSULTA):
+        tanda = finales[desde : desde + FACTURAS_POR_CONSULTA]
+        suyas += [
+            g
+            for g in db.query(G)
+            .filter(or_(*[G.factura.like(f"%{final}") for final in tanda]))
+            .order_by(G.id.asc())
+            # «…1570942» también termina en «570942»: se compara la factura entera.
+            if factura_canonica(g.factura or "") in fichas
+        ]
+
+    ids = [g.id for g in suyas]
+    visibles: set[int] = set()
+    corren: set[int] = set()
+    for desde in range(0, len(ids), TANDA):
+        tanda = ids[desde : desde + TANDA]
+        visibles |= {i for (i,) in db.query(G.id).filter(G.id.in_(tanda), _NO_OCULTA_POR_DUPLICADA)}
+        # La misma regla del informe: sin las copias ocultas y sin lo radicado o resuelto.
+        corren |= {i for (i,) in contra_el_reloj(db).filter(G.id.in_(tanda)).with_entities(G.id)}
+
+    fila_de = {f.glosa_id: f for f in _las_filas(db, [g for g in suyas if g.id in corren], hoy)}
+    for g in suyas:
+        ficha = fichas[factura_canonica(g.factura or "")]
+        if g.id not in visibles:
+            ficha.ocultas += 1
+        elif g.id in corren:
+            ficha.corren.append(fila_de[g.id])
+        elif not esta_radicada_ante_la_entidad(g):
+            ficha.cerradas.append(
+                Cerrada(
+                    entidad=_nombre_de_la_entidad(g.eps, g.tercero_nombre, g.eps_codigo),
+                    estado=_lo_que_la_cierra(g),
+                    valor=float(g.valor_objetado or 0),
+                )
+            )
+    # Lo radicado, con la cuenta del control de envíos: la fecha, el GI, el canal y la
+    # evidencia. Trae también lo que envió el robot de «Subir Excel», que no marca la glosa.
+    for envio in control_de_envios.armar(db, facturas=list(fichas)).envios:
+        fichas[factura_canonica(envio.factura)].radicadas.append(envio)
+    return {"hoy": hoy, "facturas": list(fichas.values())}

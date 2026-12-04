@@ -25,8 +25,7 @@ mano**. De esas diez, **siete son mecánicas**:
 ## Uso
 
 ```bat
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 py tools\preauditar_glosas_adres.py ^
     --reporte-glosas "D:\...\ReporteGlosasReclamPAQUETE 31068.xlsx" ^

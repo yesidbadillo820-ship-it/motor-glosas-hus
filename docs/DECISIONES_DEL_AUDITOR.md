@@ -13929,12 +13929,28 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     - Se corrigió además: lo vencido se cuenta todo y sale por entidad; el aviso cuando
       las dos fechas se llevan más de 3 días hábiles (MUTUAL SER HUS0000572027: 03/12 y
       16/12); y el resumen, solo de lo que está por vencer.
-  - Sin comprobar: la versión corregida, en el PC.
+  - **Cómo está una factura (`--factura`).** El 04-12-2026 Yesid subió el plan de trabajo
+    que junta los informes de pendientes de los chats, y dijo: «quiero que sigas con todo
+    y de paso ejecuta todo lo del plan de trabajo». El plan nombra facturas «sin
+    constancia de radicación», y el informe solo trae las que siguen contra el reloj.
+    - *Lo propuso Claude* (falta que lo confirme): `.\tools\POR_VENCER.cmd --factura …`
+      dice de cada factura si sigue contra el reloj, si ya está radicada (la fecha, el
+      GI, por dónde salió y si el PDF del GI está en el disco, con la cuenta del control
+      de envíos), si quedó cerrada de otra manera o si no está en el motor. No filtra
+      por gestor. Si la factura tiene algo radicado y una glosa que sigue corriendo, lo
+      avisa con «OJO».
+    - De la parte 7 del plan, este chat tomó lo del motor y las guías que mandaban a
+      `C:\temp-notas` (G-09). Lo del ADRES no se tocó: ese día Yesid le dijo «no» al
+      chat del ADRES. Lo de COOSALUD y lo del bot de SIIFA quedó con sus chats, que
+      tienen los datos. El detalle está en la bitácora.
+  - Sin comprobar: la versión corregida y `--factura`, en el PC.
 
   *(04-12-2026 ·
   `bitacora/2026-12-04_1027_lo-que-esta-por-vencer-sacado-del-motor-y-el-informe-de-pend.md`
   ·
   `bitacora/2026-12-04_1151_por-vencer-con-el-caso-real-del-pc-lo-que-mostro-y-lo-que-se.md`
+  ·
+  `bitacora/2026-12-04_1223_plan-de-trabajo-del-04-12-lo-que-tomo-este-chat-y-la-consult.md`
   · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
   `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 
