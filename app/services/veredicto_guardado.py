@@ -370,6 +370,10 @@ def calificar_sin_ia(glosa) -> Optional[str]:
     if not isinstance(revision, dict) or not revision.get("verificado"):
         return None
     motivos, faltan = separar_datos_y_defectos(_bloqueos_para_radicar(dictamen, revision))
+    # 04-12-2026 (P-307): el aviso de los conceptos que no le cupieron al texto de la glosa.
+    from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+    faltan = [*faltan, *avisos_del_texto_de_la_glosa(getattr(glosa, "texto_glosa_original", None))]
     glosa.veredicto_radicar = NO_LISTO if motivos else LISTO
     glosa.veredicto_motivos = _a_json(list(motivos)[:30])
     glosa.veredicto_faltan = _a_json(list(faltan)[:30])

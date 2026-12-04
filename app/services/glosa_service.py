@@ -26047,14 +26047,12 @@ class GlosaService:
         # la pantalla y en el Excel de los robots, y el piloto no lo radica solo. No es un
         # defecto del escrito: volver a analizar no lo arregla, lo revisa el auditor. No
         # toca el escrito.
-        from app.services.recepcion_service import (
-            conceptos_que_no_caben,
-            motivo_conceptos_sin_leer,
-        )
+        from app.services.recepcion_service import avisos_del_texto_de_la_glosa
 
-        _sin_leer = conceptos_que_no_caben(str(getattr(data, "tabla_excel", "") or ""))
-        if _sin_leer:
-            _faltan_datos = [*_faltan_datos, motivo_conceptos_sin_leer(_sin_leer)]
+        _faltan_datos = [
+            *_faltan_datos,
+            *avisos_del_texto_de_la_glosa(str(getattr(data, "tabla_excel", "") or "")),
+        ]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello

@@ -1272,6 +1272,7 @@ junta en un bloque los renglones con la misma glosa, y no pasa de 30.000 letras.
   sigue. Con lo que sobra se completan las observaciones, y después los servicios.
 - Si ni así caben todas, el análisis lo dice en «antes de radicar, complete»: cuántos
   conceptos no leyó la IA, para que el auditor los revise en los conceptos de la glosa.
+  El aviso sigue aunque el escrito se corrija a mano.
 - En una glosa que ya estaba en la base, el texto se rehace en el PC con
   `tools/recomponer_texto_de_conceptos.py`. Con `--aplicar` deja en Documentos la lista
   para volver a analizarlas, sin las de COOSALUD.

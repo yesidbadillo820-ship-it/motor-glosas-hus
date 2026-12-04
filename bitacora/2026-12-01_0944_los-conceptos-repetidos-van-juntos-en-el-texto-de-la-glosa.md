@@ -260,6 +260,9 @@ sin opciones, ya con el #1411. Las últimas líneas:
   complete»: «Falta revisar N concepto(s) de la glosa que la IA no leyó…». Sale en la
   pantalla y en el Excel de los robots, y el piloto no la radica solo. No toca el escrito
   ni lo vuelve NO LISTO.
+  - Después de abrir el #1413 se vio un hueco: la corrección a mano, el «Refinar» y la
+    calificación sin IA vuelven a sacar esa lista desde el escrito, y el aviso se perdía.
+  - Ahora los tres caminos usan el mismo aviso (`avisos_del_texto_de_la_glosa`).
 - **La lectura en el PC:**
   - `recomponer_texto_de_conceptos.py` dice cuántos conceptos le faltan a cada glosa
     cortada y cuántos en total.
@@ -341,6 +344,9 @@ sin opciones, ya con el #1411. Las últimas líneas:
     (400), `conceptos_que_no_caben` y `motivo_conceptos_sin_leer`.
   - `app/services/glosa_service.py`, en `analizar`: si el texto trae la marca de corte,
     agrega el aviso a `faltan_datos`.
+  - El aviso, en un solo sitio: `recepcion_service.avisos_del_texto_de_la_glosa`. Lo
+    usan `glosa_service.analizar`, `escrito_cambiado.revisar` (corregir a mano y refinar)
+    y `veredicto_guardado.calificar_sin_ia`.
   - `tools/recomponer_texto_de_conceptos.py`: «faltan N» en cada renglón cortado, el total
     de conceptos sin leer, `--tope` (solo lee) y, con `--aplicar`, la lista sin COOSALUD y
     el comando del robot (`es_de_coosalud`, `ruta_de_la_lista`, `hora_desde`).
@@ -352,7 +358,8 @@ sin opciones, ya con el #1411. Las últimas líneas:
     - en `tests/test_services/test_los_conceptos_repetidos_van_juntos.py`, ocho nuevas.
       Un caso de antes cambió de tope (de 800 a 600 letras), porque con 800 ya entra con
       lo mínimo;
-    - nueva `tests/test_services/test_el_escrito_avisa_los_conceptos_sin_leer.py`, con dos;
+    - nueva `tests/test_services/test_el_escrito_avisa_los_conceptos_sin_leer.py`, con
+      cuatro: el análisis, sin marca, la corrección a mano y la calificación sin IA;
     - en `tests/test_tools/test_recomponer_texto_de_conceptos.py`, siete nuevas.
     - Se corrieron con el código de antes y fallaron, salvo dos: la que comprueba que sin
       marca no hay aviso y la que comprueba que el robot lee la lista.

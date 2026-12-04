@@ -420,6 +420,17 @@ def motivo_conceptos_sin_leer(cuantos: int) -> str:
     )
 
 
+def avisos_del_texto_de_la_glosa(texto: Optional[str]) -> list[str]:
+    """Lo que el texto de la glosa obliga a revisar antes de radicar: hoy, los conceptos
+    que no le cupieron (04-12-2026, P-307). Va con lo que se completa antes de radicar
+    (`faltan_datos`), no con los defectos del escrito.
+
+    Lo usan el análisis, la corrección a mano y la calificación sin IA: cada uno vuelve a
+    sacar esa lista, y sin esto el aviso se perdía apenas el auditor tocaba el escrito."""
+    cuantos = conceptos_que_no_caben(texto)
+    return [motivo_conceptos_sin_leer(cuantos)] if cuantos else []
+
+
 def _con_el_tope(
     cabeza: str,
     bloques: list[str],

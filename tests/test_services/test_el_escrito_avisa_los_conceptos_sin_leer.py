@@ -55,3 +55,36 @@ async def test_si_faltaron_conceptos_lo_dice_antes_de_radicar(monkeypatch):
 async def test_si_no_falto_ninguno_no_dice_nada(monkeypatch):
     r = await _analizar(monkeypatch, "NUEVA EPS", f"{CABEZA}\n\n{BLOQUE}", ESCRITO_SO)
     assert not any("que la IA no leyó" in f for f in (r.faltan_datos or []))
+
+
+# ── El aviso no se pierde cuando se vuelve a calificar el escrito ──────────
+# La corrección a mano («✍ Corregir a mano» y «Refinar») y la calificación sin IA vuelven
+# a sacar la lista de «antes de radicar» desde el escrito. Sin esto, el aviso se perdía
+# apenas el auditor tocaba el escrito, y la glosa seguía con conceptos sin leer.
+
+
+def test_al_corregir_a_mano_el_aviso_sigue():
+    from app.services import escrito_cambiado as ec
+    from tests.test_services.test_escrito_cambiado import LIMPIO, _dictamen, _glosa
+
+    r = ec.revisar(_glosa(texto_glosa_original=CORTADO), _dictamen(LIMPIO))
+    assert motivo_conceptos_sin_leer(12) in r.faltan
+    assert motivo_conceptos_sin_leer(12) not in r.motivos
+    sin_marca = ec.revisar(_glosa(texto_glosa_original=f"{CABEZA}\n\n{BLOQUE}"), _dictamen(LIMPIO))
+    assert not any("que la IA no leyó" in f for f in sin_marca.faltan)
+
+
+def test_al_calificar_sin_ia_el_aviso_sigue(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    import app.services.citation_verifier as cv
+    from app.services import veredicto_guardado as vg
+    from tests.test_services.test_escrito_cambiado import LIMPIO, _dictamen
+
+    monkeypatch.setattr(cv, "verificar_citas", lambda *a, **k: {"verificado": True})
+    glosa = SimpleNamespace(
+        dictamen=_dictamen(LIMPIO), eps="NUEVA EPS", texto_glosa_original=CORTADO
+    )
+    assert vg.calificar_sin_ia(glosa) == vg.LISTO
+    assert motivo_conceptos_sin_leer(12) in json.loads(glosa.veredicto_faltan)

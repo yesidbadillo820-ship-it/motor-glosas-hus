@@ -4950,7 +4950,8 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     - Si aun así faltan conceptos, el análisis lo dice en «antes de radicar, complete»:
       «Falta revisar N concepto(s) de la glosa que la IA no leyó…». Sale en la pantalla
       y en el Excel de los robots, y el piloto no la radica solo. No toca el escrito ni
-      lo vuelve NO LISTO.
+      lo vuelve NO LISTO. Tampoco se pierde al corregir el escrito a mano, al refinarlo
+      o al calificarlo sin IA.
     - `recomponer_texto_de_conceptos.py` dice cuántos conceptos le faltan a cada glosa
       cortada y cuántos en total.
       - Con `--tope 45000` muestra cómo quedarían con otro tope, sin guardar nada. Es el
