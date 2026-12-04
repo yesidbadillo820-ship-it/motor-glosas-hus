@@ -1428,13 +1428,16 @@ script, en cambio, lo sabía al cierre. Captura del 04-12 a las 15:22:
 
 - el mapa decía «Ruptura: comprada desde 3.777,98» y «SL Ruptura 3.756,24», y el
   tablero, «comprada desde 3.777,98 · stop 3.756,24»;
-- la hora de las 15:00 abrió en 3.784,55, y el stop subió a 3.783,74;
+- con horas en punto, como las del robot, la hora de las 15:00 abrió en
+  3.784,55, y el stop subió a 3.783,74;
 - en ese mismo minuto el precio bajó a 3.783,56 (Dukascopy): la compra salió en
   3.783,74, con +5,76 USD por onza (+0,26 R).
 
 Ahora el mapa dibuja el stop de la hora que corre. Si la compra sale, desde ese
-minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop a 3.783,74
-a las 15:00 (+0,26 R)». Si sale en la apertura (a las 5 velas o el viernes),
+minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop a … a las
+…». En TradingView ese día dijo 3.784,96 a las 15:03 (+0,32 R), porque allí la
+hora empieza en el minuto 2: ver «Las horas de la Ruptura en TradingView no son
+las del robot», más abajo. Si sale en la apertura (a las 5 velas o el viernes),
 el tablero lo dice desde el primer minuto de la hora.
 
 En 5 semanas de Dukascopy (del 25-10 al 04-12), las 8 compras salieron en la
@@ -1451,6 +1454,55 @@ el fin de semana. En esas 5 semanas no pasó ninguna vez, pero ahora el mapa la
 tiene. Ese rato, la orden pendiente dice «Ruptura: orden en … · el viernes
 desde las 16:00 no compra».
 
+**Las horas de la Ruptura en TradingView no son las del robot.** En Tickmill,
+TradingView arma las velas de 1 hora desde que abre la sesión, a las 18:02 de
+Nueva York: van del minuto 2 de una hora al minuto 2 de la siguiente. El robot
+de MetaTrader usa horas en punto. Captura del 04-12 a las 16:21 (precios de
+Dukascopy):
+
+- el tablero decía «salió en el stop a 3.784,96 (+0,32 R)»: la hora de las
+  15:02 abrió en 3.785,60, el stop subió a 3.784,80 (3.784,96 en TradingView) y
+  el precio lo tocó a las 15:03;
+- con horas en punto, la de las 15:00 abrió en 3.784,51, y el stop de 3.783,71
+  se tocó en ese mismo minuto: +0,26 R. Es lo que se dijo a las 15:22, y lo que
+  debió hacer el robot (lo dice Claude sin ver MetaTrader).
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12):
+
+| | Horas de TradingView (desde el minuto 2) | Horas en punto (las del robot) |
+|---|---|---|
+| Compras | 10 | 8 |
+| Resultado sumado | +1,86 R | +1,03 R |
+
+Las 8 compras de las horas en punto también salen con las de TradingView, con la
+misma entrada, pero todas salen a otro precio (el ATR, y con él el stop, también
+cambia un poco); 6, con otro resultado en R. Las 2 de más (domingo 08-11 a las
+20:02 y miércoles 02-12 a las 8:02) solo salen con las horas de TradingView. Con
+tan pocas compras, esa diferencia es suerte, no una ventaja.
+
+Con las velas de 1 hora de TradingView, el script no puede usar horas en punto.
+Tendría que armarlas con las velas de 1 minuto del gráfico, y el ATR de 200
+horas pide 12.000 velas de 1 minuto, que el gráfico no siempre trae. Por ahora
+el renglón «Ruptura (1 h)» lo dice al pasar el mouse. Lo que vale es lo que haga
+el robot.
+
+**Con el tablero «Ahora» a la vista, las etiquetas van cortas.** Las de la
+columna dicen qué son, su precio y si la señal está frenada. El lote, la EMA,
+las velas que le quedan a la orden de la Ruptura y la hora del toque van en sus
+renglones del tablero; el lote también sale al pasar el mouse por la etiqueta.
+Captura del 04-12 a las 16:21:
+
+- de «Compra posible > 3.786,85 · 0,35 lote · frenada ahora» (53 caracteres) se
+  leía hasta «frenad», y el resto quedaba detrás del tablero: entre la etiqueta y
+  el tablero cabían unos 46 caracteres;
+- con el arreglo dice «Compra posible > 3.786,85 · frenada» (35), y el tablero
+  sigue diciendo «0,35 lote · stop a 2,18 USD» y «la frenan: fuera del
+  horario».
+
+Con el tablero apagado, las etiquetas van completas. La de la Ruptura que va
+encima de su línea, a la izquierda de la última vela, también: ahí no hay
+tablero.
+
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
 En la punta del cono solo salen si el tablero «Ahora» está apagado. La punta
@@ -1458,6 +1510,16 @@ queda una hora a la derecha de la última vela y arriba, justo donde va el
 tablero. Captura del 02-12 a las 14:19: «68 %: ±5,74» se veía borrosa detrás
 de «Filtros ahora». Pasar el texto a la izquierda de la punta, como se hizo a
 las 11:01, no alcanzó.
+
+**El cono llega hasta el cierre de la sesión.** En Tickmill, la sesión de
+TradingView cierra a las 16:57 de Nueva York y abre a las 18:02. Un punto del
+cono que cae en ese hueco, TradingView lo pone en la primera vela de la sesión
+siguiente. En la captura del 04-12 a las 16:21, los 6 puntos de las 16:57 a las
+17:22 quedaron en la vela de las 18:02 del domingo, y el cono bajaba en rayas
+verticales. Pasaba todos los días, en la última hora de la sesión. Ahora el
+cono llega hasta la última vela de la sesión (la de las 16:56). Si el tablero
+está apagado, su punta dice «Al cierre» en vez de «En 1 h». En la última vela
+de la sesión, y con el mercado cerrado, no se dibuja.
 
 **Por qué el tablero no da el precio de este segundo.** La estrategia calcula
 al cierre de cada vela (`calc_on_every_tick = false`), para que lo que muestra
@@ -1526,6 +1588,10 @@ en total):
   etiqueta.
 - **La Ruptura del mapa** se calcula con el precio del gráfico. El robot compra
   con el precio de compra (ask), que va el spread más arriba.
+- **Las velas de 1 hora de TradingView van del minuto 2 al minuto 2** en
+  Tickmill, y las del robot, en punto: la orden, el stop y la salida de la
+  Ruptura pueden salir algo distintos (ver «Las horas de la Ruptura en
+  TradingView no son las del robot»).
 - **El dato de empleo** casi siempre es el primer viernes del mes, pero no
   siempre: por eso dice «probable».
 

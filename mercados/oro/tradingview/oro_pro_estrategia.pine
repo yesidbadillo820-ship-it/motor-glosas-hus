@@ -117,7 +117,7 @@ verNoche = input.bool(true, "Noche: la compra de 19:00 a 3:00 (lunes a jueves)",
 verDia = input.bool(true, "Niveles: ayer (máximo, mínimo y cierre), la noche y la apertura de hoy", group = G6, display = display.none)
 verCono = input.bool(true, "Cono: hasta dónde suele llegar el oro en la próxima hora", group = G6, display = display.none, tooltip = "No dice hacia dónde. Sale de cuánto se mueve el oro en cada media hora del día (17 años; guía del bot, secciones 18 y 19) y de lo que se movió en las últimas 2 horas. Va en gráficos de 1 a 5 minutos.")
 verFrenadas = input.bool(true, "Marcar las vueltas que frenaron los filtros", group = G6, display = display.none, tooltip = "Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Pase el mouse por la cruz para ver qué filtro la frenó.")
-verAhora = input.bool(true, "Tablero «Ahora»", inline = "ahora", group = G6, display = display.none, tooltip = "Con el tablero a la vista, los números del cono van en su renglón «Próxima hora». Si lo apaga, salen en la punta del cono.")
+verAhora = input.bool(true, "Tablero «Ahora»", inline = "ahora", group = G6, display = display.none, tooltip = "Con el tablero a la vista, los números del cono van en su renglón «Próxima hora», y las etiquetas de la derecha van cortas: el lote, la EMA y la hora del toque de la Ruptura se leen en el tablero. Si lo apaga, los números salen en la punta del cono y las etiquetas van completas.")
 dondeAhora = input.string("Arriba a la derecha", "", options = ["Arriba a la derecha", "Arriba a la izquierda", "Abajo a la izquierda"], inline = "ahora", group = G6, display = display.none)
 largoMapa = input.int(40, "Largo de las líneas hacia la derecha (velas)", minval = 5, maxval = 300, group = G6, display = display.none, tooltip = "Las etiquetas van junto a la última vela y no al final de las líneas: los tableros van pegados a la derecha y las tapaban.")
 
@@ -522,9 +522,10 @@ else if not rupFueraHora
 // La compra que venía, en la hora que corre. En la apertura de cada hora el robot sube el stop (la apertura
 // menos 0,8, si va ganando), y la compra puede salir antes del cierre: en ese stop, en la apertura de la 5.ª
 // vela o en la del viernes a las 16:00. Lo de arriba también se sabe al cierre: a las 15:22 del 04-12 el mapa
-// seguía con «comprada desde 3.777,98» y el SL en 3.756,24, y a las 15:00 el stop había subido a 3.783,74 y
-// se había tocado en ese mismo minuto (salió con +0,26 R). En 5 semanas de Dukascopy las 8 compras salieron
-// en la hora siguiente a la de la entrada, y el mapa lo dijo entre 55 y 60 minutos tarde (59 en promedio).
+// seguía con «comprada desde 3.777,98» y el SL en 3.756,24, cuando el stop ya había subido y la compra había
+// salido: en las horas de TradingView, que en Tickmill empiezan en el minuto 2, a 3.784,96 a las 15:03 (+0,32
+// R); con horas en punto, como las del robot, a 3.783,74 a las 15:00 (+0,26 R). En 5 semanas de Dukascopy las
+// 8 compras salieron en la hora siguiente a la de la entrada, y el mapa lo dijo entre 55 y 60 minutos tarde.
 rupSigue = rupEnCurso >= 0 and not na(rupEntrada)
 rupStopSube = not rupSigue ? na : abreHoraRup > rupEntrada and abreHoraRup - 0.8 > rupStop ? abreHoraRup - 0.8 : rupStop
 var float rupSalHora = na
@@ -583,6 +584,11 @@ movCrudo = close[1] > 0 ? math.abs(math.log(close / close[1])) / math.sqrt(minut
 var float movNormal = na
 movNormal := seguido and not na(movCrudo) ? movCrudo : movNormal
 baseCono = ta.sma(movNormal, velasCono)
+// Hasta dónde llega el cono: la última vela de la sesión de hoy. Un punto que cae después del cierre,
+// TradingView lo pone en la primera vela de la sesión siguiente, y el cono bajaba en rayas verticales
+// (captura de las 16:21 del 04-12: la sesión de Tickmill cierra a las 16:57 de Nueva York y abre a las
+// 18:02, y los 6 puntos de las 16:57 a las 17:22 quedaron en la vela de las 18:02 del domingo).
+finSesion = time_close("D")
 
 // 7.6 Lo que se dibuja a la derecha de la última vela (se borra y se vuelve a dibujar en cada vela).
 // Las líneas van hasta largoMapa velas a la derecha; las etiquetas, ETQ_VELAS velas después de la
@@ -665,10 +671,12 @@ nuevaEtiqueta(int x, float y, string t, color fondo, string tip) =>
 // de ese precio (la vela que lo toca ya es la compra), así que su etiqueta va encima de la línea y a la
 // izquierda de la última vela, donde no hay velas. Lo mismo la de la compra, si el precio no ha vuelto a
 // pasar de la entrada. Si alguna de las últimas VELAS_VISTA velas pasó del precio, la etiqueta va en la
-// columna, como las demás, para no tapar esas velas.
-etiquetaRuptura(int xEtq, float y, string t, color fondo, string tip) =>
+// columna, como las demás, para no tapar esas velas. En la columna, con el tablero «Ahora» a la vista, va el
+// texto corto, si lo hay: lo demás está en el renglón «Ruptura (1 h)» del tablero (captura de las 16:21 del
+// 04-12, la entrada posible de más abajo).
+etiquetaRuptura(int xEtq, float y, string t, string corto, color fondo, string tip) =>
     if altoVelas > y
-        nuevaEtiqueta(xEtq, y, t, fondo, tip)
+        nuevaEtiqueta(xEtq, y, verAhora and corto != "" ? corto : t, fondo, tip)
     else
         array.push(etiquetasMapa, label.new(bar_index, y, t, style = label.style_label_lower_right, color = fondo, textcolor = color.white, size = size.small, textalign = text.align_left, tooltip = tip))
 
@@ -705,7 +713,7 @@ if barstate.islast
         string frC = frenosPlan()
         color cC = frC == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(nivelEnt, cC, line.style_dashed, 2)
-        nuevaEtiqueta(xEtq, nivelEnt, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelEnt, 2) + (emaPide ? " (EMA)" : "") + (frC == "" ? "" : " · frenada"), cC, notaEma() + "Si la vela de la vuelta cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta; si no, la operación sigue con su stop y sus objetivos." + (frC == "" ? "" : "\nAhora la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
+        nuevaEtiqueta(xEtq, nivelEnt, (ladoPlan == 1 ? "Contraria: compra > " : "Contraria: vende < ") + numero(nivelEnt, 2) + (emaPide and not verAhora ? " (EMA)" : "") + (frC == "" ? "" : " · frenada"), cC, notaEma() + "Si la vela de la vuelta cierra más allá de esta línea, la estrategia cierra la operación abierta y da la vuelta; si no, la operación sigue con su stop y sus objetivos." + (frC == "" ? "" : "\nAhora la frenaría: " + frC + " (en ese caso solo cierra si toca el stop o los objetivos)."))
     if verPlanPro and disparador == "Supertrend" and not na(nivelPlan) and distPlan > 0 and lado == 0
         float ent = nivelEnt
         float sl = ent - ladoPlan * distPlan
@@ -715,15 +723,20 @@ if barstate.islast
         string fr = frenosPlan()
         float riesgoUsd = strategy.equity * riesgoPct / 100
         float onzas = math.max(pasoOnzas, math.floor(riesgoUsd / distPlan / pasoOnzas) * pasoOnzas)
-        string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2) + (emaPide ? " (EMA)" : "") + " · " + numero(onzas / onzasPorLote, 2) + " lote"
-        string tip = notaEma() + (fr == "" ? "Ahora pasarían los filtros." : "Ahora la frenaría: " + fr + " (los filtros cambian en el día)") + "\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR). Arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
+        // Con el tablero «Ahora» a la vista, la etiqueta dice qué es, su precio y si está frenada; el lote, la
+        // EMA y los filtros van en sus renglones del tablero. Captura de las 16:21 del 04-12: de «Compra
+        // posible > 3.786,85 · 0,35 lote · frenada ahora» (53 caracteres) se leía hasta «frenad», y el resto
+        // quedaba detrás del tablero: entre la etiqueta y el tablero cabían unos 46.
+        string titulo = (ladoPlan == 1 ? "Compra posible > " : "Venta posible < ") + numero(ent, 2)
+        string textoPlan = verAhora ? titulo + (fr == "" ? "" : " · frenada") : titulo + (emaPide ? " (EMA)" : "") + " · " + numero(onzas / onzasPorLote, 2) + " lote" + (fr == "" ? "" : " · frenada ahora")
+        string tip = notaEma() + (fr == "" ? "Ahora pasarían los filtros." : "Ahora la frenaría: " + fr + " (los filtros cambian en el día)") + "\nStop a " + numero(distPlan, 2) + " USD (" + numero(distPlan / atr, 1) + " ATR): " + numero(onzas / onzasPorLote, 2) + " lote, arriesga " + numero(onzas * distPlan, 2) + " USD.\nEs la línea de una regla, no una orden."
         color cPlan = fr == "" ? (ladoPlan == 1 ? color.new(C_VERDE, 10) : color.new(C_ROJO, 10)) : color.new(C_GRIS, 20)
         nuevaLinea(ent, cPlan, line.style_dashed, 2)
         nuevaLinea(sl, color.new(C_ROJO, 30), line.style_dashed, 1)
         nuevaLinea(t1, color.new(C_VERDE, 50), line.style_dotted, 1)
         nuevaLinea(t2, color.new(C_VERDE, 35), line.style_dotted, 1)
         nuevaLinea(t3, color.new(C_VERDE, 20), line.style_dotted, 1)
-        nuevaEtiqueta(xEtq, ent, titulo + (fr == "" ? "" : " · frenada ahora"), cPlan, tip)
+        nuevaEtiqueta(xEtq, ent, textoPlan, cPlan, tip)
         nuevaEtiqueta(xEtq, sl, "SL " + numero(sl, 2), color.new(C_ROJO, 30), "El stop de esa entrada posible.")
         nuevaEtiqueta(xEtq, t1, "TP1 " + numero(t1, 2), color.new(C_VERDE, 50), "Primer objetivo (" + numero(r1, 1) + " R).")
         nuevaEtiqueta(xEtq, t2, "TP2 " + numero(t2, 2), color.new(C_VERDE, 35), "Segundo objetivo (" + numero(r2, 1) + " R).")
@@ -736,20 +749,20 @@ if barstate.islast
             if not rupFueraHora
                 nuevaLinea(rupEntHora, color.new(#38bdf8, 0), line.style_solid, 1)
                 nuevaLinea(rupStopHora, color.new(C_ROJO, 20), line.style_dashed, 2)
-                etiquetaRuptura(xEtq, rupEntHora, "Ruptura: comprada desde " + numero(rupEntHora, 2) + " (tocó a las " + str.format_time(rupToque, "HH:mm", NY) + ")", color.new(#0369a1, 20), "Tocó la orden en esta hora: el robot de MetaTrader compra en ese momento, sin esperar el cierre de la hora. La entrada es la orden, o la apertura de la hora si abrió más arriba. Sale con el stop que sube (apertura menos 0,8), en la apertura de la 5.ª vela de 1 hora o el viernes a las 16:00.")
+                etiquetaRuptura(xEtq, rupEntHora, "Ruptura: comprada desde " + numero(rupEntHora, 2) + " (tocó a las " + str.format_time(rupToque, "HH:mm", NY) + ")", "Ruptura: comprada desde " + numero(rupEntHora, 2), color.new(#0369a1, 20), "Tocó la orden en esta hora: el robot de MetaTrader compra en ese momento, sin esperar el cierre de la hora. La entrada es la orden, o la apertura de la hora si abrió más arriba. Sale con el stop que sube (apertura menos 0,8), en la apertura de la 5.ª vela de 1 hora o el viernes a las 16:00.")
                 nuevaEtiqueta(xEtq, rupStopHora, "SL Ruptura " + numero(rupStopHora, 2), color.new(C_ROJO, 20), "1,1 ATR de 200 velas de 1 hora debajo de la entrada.")
         else if not na(rupNivel) and rupAtr > 0
             float slR = rupNivel - 1.1 * rupAtr
             int quedan = 8 - rupEdad
             nuevaLinea(rupNivel, color.new(#38bdf8, 0), line.style_solid, 2)
             nuevaLinea(slR, color.new(C_ROJO, 30), line.style_dashed, 1)
-            etiquetaRuptura(xEtq, rupNivel, rupViernes ? "Ruptura: orden en " + numero(rupNivel, 2) + " · el viernes desde las 16:00 no compra" : "Ruptura: compra si toca " + numero(rupNivel, 2) + " · vale " + str.tostring(quedan) + (quedan == 1 ? " vela" : " velas") + " de 1 h", color.new(#0369a1, 0), "La regla del video 1 (guía, sección 17): la VWAP de 11 velas de 1 hora lleva 2 velas cayendo y la orden va en el máximo de las últimas 30. Sale con el stop que sube (apertura menos 0,8), a las 5 velas o el viernes a las 16:00. El viernes desde las 16:00 no compra, para no pasar el fin de semana." + (rupAtrCorto ? "\nOjo: el gráfico no trae 200 velas de 1 hora; el stop usa el ATR de 50." : ""))
+            etiquetaRuptura(xEtq, rupNivel, rupViernes ? "Ruptura: orden en " + numero(rupNivel, 2) + " · el viernes desde las 16:00 no compra" : "Ruptura: compra si toca " + numero(rupNivel, 2) + " · vale " + str.tostring(quedan) + (quedan == 1 ? " vela" : " velas") + " de 1 h", rupViernes ? "Ruptura: orden en " + numero(rupNivel, 2) + " · hoy no compra" : "Ruptura: compra si toca " + numero(rupNivel, 2), color.new(#0369a1, 0), "La regla del video 1 (guía, sección 17): la VWAP de 11 velas de 1 hora lleva 2 velas cayendo y la orden va en el máximo de las últimas 30. Sale con el stop que sube (apertura menos 0,8), a las 5 velas o el viernes a las 16:00. El viernes desde las 16:00 no compra, para no pasar el fin de semana." + (rupAtrCorto ? "\nOjo: el gráfico no trae 200 velas de 1 hora; el stop usa el ATR de 50." : ""))
             nuevaEtiqueta(xEtq, slR, "SL Ruptura " + numero(slR, 2), color.new(C_ROJO, 30), "1,1 ATR de 200 velas de 1 hora debajo de la orden.")
         else if rupSigue and not rupSalioHora
             // La compra que venía, con el stop de esta hora. Si ya salió en esta hora, va solo en el tablero.
             nuevaLinea(rupEntrada, color.new(#38bdf8, 0), line.style_solid, 1)
             nuevaLinea(rupStopSube, color.new(C_ROJO, 20), line.style_dashed, 2)
-            etiquetaRuptura(xEtq, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8), en la apertura de la 5.ª vela de 1 hora o el viernes a las 16:00.")
+            etiquetaRuptura(xEtq, rupEntrada, "Ruptura: comprada desde " + numero(rupEntrada, 2), "", color.new(#0369a1, 20), "Lo lleva el robot de MetaTrader; aquí solo se marca. Sale con el stop que sube (apertura menos 0,8), en la apertura de la 5.ª vela de 1 hora o el viernes a las 16:00.")
             nuevaEtiqueta(xEtq, rupStopSube, "SL Ruptura " + numero(rupStopSube, 2), color.new(C_ROJO, 20), "El stop de la compra en esta hora: en la apertura de cada hora sube a la apertura menos 0,8, si va ganando, como lo sube el robot.")
         // Cómo salió la última compra va solo en el tablero «Ahora»: ya pasó, y a la derecha (lo que
         // viene) se montaba encima de los objetivos de la próxima entrada (captura de las 11:33 del 02-12).
@@ -778,40 +791,49 @@ if barstate.islast
         array.push(lineasMapa, line.new(t830, close, t830, close * 1.0001, xloc = xloc.bar_time, extend = extend.both, color = color.new(C_AMBAR, 20), style = line.style_dashed))
         array.push(etiquetasMapa, label.new(t830, close, "8:30 · empleo de EE. UU. (probable)", xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 10), textcolor = color.black, size = size.tiny, tooltip = "En 17 años, de 8:29 a 8:44 de esos viernes el oro se movió 2,7 veces lo de otros viernes. Se sabe cuándo se mueve, no hacia dónde."))
 
-    // El cono de la próxima hora
-    if verCono and conoValido and not na(baseCono) and baseCono > 0
+    // El cono de la próxima hora, hasta la última vela de la sesión (finSesion, en 7.5). En la última vela
+    // de la sesión, y con el mercado cerrado, no se dibuja: no queda ningún minuto.
+    int t0 = time_close
+    int ultimaVela = na(finSesion) ? na : finSesion - timeframe.in_seconds() * 1000
+    if verCono and conoValido and not na(baseCono) and baseCono > 0 and (na(ultimaVela) or t0 + 60000 <= ultimaVela)
         array<chart.point> a1 = array.new<chart.point>()
         array<chart.point> b1 = array.new<chart.point>()
         array<chart.point> a2 = array.new<chart.point>()
         array<chart.point> b2 = array.new<chart.point>()
-        int t0 = time_close
         a1.push(chart.point.from_time(t0, close))
         b1.push(chart.point.from_time(t0, close))
         a2.push(chart.point.from_time(t0, close))
         b2.push(chart.point.from_time(t0, close))
         float suma = 0.0
-        float d60 = 0.0
+        float dFin = 0.0
+        int tFin = t0
+        int hFin = 0
         for h = 1 to 60
+            int t = t0 + h * 60000
+            if not na(ultimaVela) and t > ultimaVela
+                break
             float s = baseCono * fac(nyMinDia + int(minutosVela) - 1 + h) * RAIZ_PI_2
             suma += s * s
-            if h % 5 == 0
+            // Un punto cada 5 minutos, y uno en la última vela de la sesión.
+            if h % 5 == 0 or (not na(ultimaVela) and t + 60000 > ultimaVela)
                 float d = math.sqrt(suma)
-                int t = t0 + h * 60000
                 a1.push(chart.point.from_time(t, close * math.exp(d)))
                 b1.push(chart.point.from_time(t, close * math.exp(-d)))
                 a2.push(chart.point.from_time(t, close * math.exp(2 * d)))
                 b2.push(chart.point.from_time(t, close * math.exp(-2 * d)))
-                d60 := d
+                dFin := d
+                tFin := t
+                hFin := h
         array.push(polisMapa, polyline.new(a1, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 10), line_style = line.style_dashed, line_width = 1))
         array.push(polisMapa, polyline.new(b1, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 10), line_style = line.style_dashed, line_width = 1))
         array.push(polisMapa, polyline.new(a2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
         array.push(polisMapa, polyline.new(b2, xloc = xloc.bar_time, line_color = color.new(C_AMBAR, 55), line_style = line.style_dotted, line_width = 1))
-        int t60 = t0 + 60 * 60000
         // La punta del cono queda una hora a la derecha y arriba, donde va el tablero «Ahora», que la tapaba
         // (captura de las 14:19 del 02-12). Con el tablero a la vista, los números van en su renglón «Próxima hora».
+        // Si la sesión cierra antes de la hora, la punta queda en la última vela y dice «Al cierre».
         if not verAhora
-            array.push(etiquetasMapa, label.new(t60, close * math.exp(2 * d60), "En 1 h, 95 %: ±" + numero(close * 2 * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
-            array.push(etiquetasMapa, label.new(t60, close * math.exp(d60), "68 %: ±" + numero(close * d60, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
+            array.push(etiquetasMapa, label.new(tFin, close * math.exp(2 * dFin), (hFin >= 60 ? "En 1 h, 95 %: ±" : "Al cierre, 95 %: ±") + numero(close * 2 * dFin, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 93 % de las veces."))
+            array.push(etiquetasMapa, label.new(tFin, close * math.exp(dFin), "68 %: ±" + numero(close * dFin, 2), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 70), textcolor = C_TINTA, size = size.tiny, tooltip = "En 17 años, el precio terminó dentro de este cono el 70 % de las veces. Dice cuánto suele moverse, no hacia dónde."))
 
 // 7.7 El tablero «Ahora»
 posAhora = switch dondeAhora
@@ -841,6 +863,8 @@ if verAhora and barstate.islast
     string rupSalioTexto = rupSalioHora ? "salió " + rupSalPor + " a " + numero(rupSalHora, 2) + (rupSalPor == "en el stop" ? " a las " + str.format_time(rupSalT, "HH:mm", NY) : "") + " (" + (rupRHora >= 0 ? "+" : "−") + numero(math.abs(rupRHora), 2) + " R)" : ""
     string rupTexto = rupTocada ? (rupFueraHora ? "tocó " + numero(rupNivel, 2) + " a las " + rupHoraToque + " y salió en el stop " + numero(rupStopHora, 2) : "comprada desde " + numero(rupEntHora, 2) + " a las " + rupHoraToque + " · stop " + numero(rupStopHora, 2)) : not na(rupNivel) ? (rupViernes ? "orden en " + numero(rupNivel, 2) + " · el viernes desde las 16:00 no compra" : "orden en " + numero(rupNivel, 2) + " · vale " + str.tostring(8 - rupEdad) + " h") : rupSalioHora ? rupSalioTexto : rupSigue ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStopSube, 2) : rupHace >= 0 and rupHace <= 3 and not na(rupSalida) ? "salió " + rupMotivo + " a " + numero(rupSalida, 2) + " (" + (rupR >= 0 ? "+" : "−") + numero(math.abs(rupR), 2) + " R)" : "espera que la VWAP caiga 2 velas"
     fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)
+    // Las horas de TradingView no son las del robot (captura de las 16:21 del 04-12; guía, sección 19).
+    table.cell_set_tooltip(ahora, 1, 6, "La regla Ruptura con las velas de 1 hora de TradingView. En Tickmill van del minuto 2 de una hora al minuto 2 de la siguiente, porque la sesión abre a las 18:02 de Nueva York; las del robot de MetaTrader van en punto. Por eso la orden, el stop que sube y la salida pueden salir algo distintos de los del robot. El 04-12, aquí salió a 3.784,96 a las 15:03; con horas en punto, la cuenta da 3.783,74 a las 15:00. Lo que vale es lo que haga el robot.")
     bool diaNoche = nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday
     string nocheTexto = enNocheRegla ? "comprada hasta las 3:00" : diaNoche and nyMinDia < 19 * 60 ? "compra a las 19:00 (en " + horasYMinutos(math.max(0, 19 * 60 - nyMinCierre)) + ")" : "hoy no: solo de lunes a jueves"
     fila(ahora, 7, "Noche", nocheTexto, enNocheRegla ? #a78bfa : C_GRIS)
