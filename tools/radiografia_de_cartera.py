@@ -3,8 +3,9 @@
 Cinco miradas sobre todas las glosas del motor, cada una en su hoja:
 
   1. La EPS lee primero: los escritos listos que no han salido, con su riesgo.
-  2. Plata escondida: extemporáneas aceptadas o sin alegar, plazos vencidos, dobles
-     glosas, glosas por encima de la factura y notas crédito que no cuadran.
+  2. Plata escondida: extemporáneas aceptadas o sin alegar, plazos vencidos (sin escrito,
+     esperando soportes o sin fecha de radicación), dobles glosas, glosas por encima de la
+     factura y notas crédito que no cuadran.
   3. Contratos: por entidad, qué dice la malla, qué tiene cargado el motor y qué falta.
   4. La mesa, por entidad: qué defender, qué ya se aceptó, qué decide el médico.
   5. Los tiempos: los plazos del HUS y de la entidad, por entidad y por gestor.
@@ -232,19 +233,24 @@ LEAME = (
     "nada: lo clínico, lo legal y la plata los decide el auditor.",
     "",
     "1 · LA EPS LEE PRIMERO. Los escritos hechos que todavía no han salido (sin radicar y sin "
-    "marcar como contestados), con el riesgo de que la entidad ratifique. El riesgo es el "
+    "marcar como contestados), con su estado en el motor y el riesgo de que la entidad "
+    "ratifique. El riesgo es el "
     "indicador del motor (0 a 100), calculado con lo que quedó guardado: código, entidad, "
     "contrato, PDF leídos, extemporaneidad, ratificación y el puntaje del análisis. Si el "
     "veredicto guardado es NO LISTO, el riesgo sube a ALTO, como en la pantalla. «Plata en "
     "riesgo» es lo no aceptado por el riesgo: una estimación, no una promesa.",
     "",
-    "2 · PLATA ESCONDIDA. Siete hallazgos, cada uno con su regla en la columna «De dónde sale»:",
+    "2 · PLATA ESCONDIDA. Nueve hallazgos, cada uno con su regla en la columna «De dónde sale»:",
     "  · Extemporánea y aceptada, o extemporánea y el escrito no lo alega: la regla con la que "
     "el motor contesta (más de 20 días hábiles, art. 57 de la Ley 1438 de 2011; no se les "
     "alega a las aseguradoras ni a las ARL). Los días son los guardados de la recepción de "
     "Cartera o, sin ellos, la radicación contra el documento de DGH.",
     "  · Plazo del HUS vencido: el reloj de los plazos del motor (15 días hábiles desde la "
-    "recepción).",
+    "recepción). El plazo solo se da por cumplido con la fecha en que la respuesta se radicó "
+    "ante la entidad. Por eso van en tres: sin escrito; el escrito espera soportes; y el "
+    "escrito hecho sin fecha de radicación en el motor. Esta última casi siempre es una "
+    "respuesta que salió por fuera del motor: si ya se radicó, se anota con su fecha "
+    "(«Marcar radicada» o «Radicar respuestas por entidad») y sale de aquí.",
     "  · Posible doble glosa: misma entidad, factura, código, servicio y valor, en dos "
     "documentos o llegadas distintas. Si a una le falta de dónde vino, no se marca.",
     "  · Glosado por encima de la factura: la suma de lo objetado (sin ratificaciones ni "
@@ -268,7 +274,10 @@ LEAME = (
     "5 · LOS TIEMPOS. El reloj de los cinco plazos del motor, glosa por glosa: cuánto tardó "
     "el HUS en responder (15 días hábiles), si la entidad glosó después de los 20 días "
     "hábiles y si decidió dentro de los 10. Por entidad (hoja 5) y por gestor (hoja 5b). Sin "
-    "la fecha que hace falta, la glosa no se cuenta en ese plazo.",
+    "la fecha que hace falta, la glosa no se cuenta en ese plazo. «Glosó después de los 20 "
+    "días» sale del reloj (fecha de radicación de la factura y de recepción de la glosa); la "
+    "columna de al lado dice cuántas de esas son extemporáneas también por la regla con que "
+    "el motor contesta (los días de Cartera, nunca a aseguradoras ni ARL).",
     "",
     "LO QUE NO LLEVA. Nombres de pacientes. Sí lleva números de factura y nombres de "
     "gestores: es para el área, no para reenviar.",
