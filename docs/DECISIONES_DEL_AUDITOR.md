@@ -13886,6 +13886,39 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-03_1736_analizar-todos-mas-rapido-los-soportes-se-leen-una-sola-vez.md`
   · `tests/test_services/test_los_soportes_se_leen_una_sola_vez.py` ·
   `tests/test_tools/test_medir_tiempos_de_analizar.py`)*
+- **P-310 · Lo que está por vencer, sacado del motor (04-12-2026).** Yesid preguntó
+  «digame como estamos de facturas a proximas a vencer y como esta en el motor para
+  radicarlas desde alla», y cuando se le contestó con el libro entero: «PERO SOLO LAS MIAS
+  LAS DE YESID» (G-70). Desde la nube no se ve el motor del PC.
+
+  → *Resuelta por Claude el 04-12-2026 (PU-35):* `tools\POR_VENCER.cmd`, de solo lectura
+  (`docs/POR_VENCER.md`). Lista lo vencido y lo que vence en los próximos días, con el
+  escrito de cada factura y por dónde se radica desde «Marcar radicada».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **cuáles salen:** las que siguen contra el reloj, con la regla de Vencimientos y de
+      Inicio. La respondida que falta radicar sale; la vista «abiertas» de la Bandeja no
+      la muestra;
+    - **los días:** los del motor y, cuando la glosa lo trae, el VENCE del libro de
+      Cartera. Manda el que venza primero, y el renglón trae las dos fechas;
+    - **«solo las mías»:** lo escrito en `--gestor` se busca en el GESTOR del libro, en
+      el nombre del usuario del motor y en su correo, sin mayúsculas ni tildes. El dueño
+      de cada factura es el de la regla del motor (PN-65): el correo asignado y, sin
+      correo, el GESTOR. El informe dice a quiénes incluyó y avisa si coincide con dos;
+    - por defecto va a 10 días hábiles, y de lo ya vencido se listan las 15 que vencieron
+      hace menos.
+  - **La ventana de «Marcar radicada».** Yesid, con la captura de la HUS0000568991: «me
+    salio asi pero no me sale para adjuntarle los archivos». Los campos estaban dentro
+    del renglón «¿La radicó usted a mano en el portal?», que venía cerrado. Ahora se abre
+    solo cuando el robot deja la factura para una persona, y cuando falta el número o la
+    evidencia.
+    - *Lo propuso Claude* (falta que lo confirme): el letrero «Si el portal no dio
+      número, puede escribir el mismo GI».
+  - Sin comprobar: en el PC, con la base de verdad.
+
+  *(04-12-2026 ·
+  `bitacora/2026-12-04_1027_lo-que-esta-por-vencer-sacado-del-motor-y-el-informe-de-pend.md`
+  · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
+  `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
