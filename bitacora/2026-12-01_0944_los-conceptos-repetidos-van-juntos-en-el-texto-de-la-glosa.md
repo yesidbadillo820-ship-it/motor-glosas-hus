@@ -344,6 +344,10 @@ sin opciones, ya con el #1411. Las últimas líneas:
   - `tools/recomponer_texto_de_conceptos.py`: «faltan N» en cada renglón cortado, el total
     de conceptos sin leer, `--tope` (solo lee) y, con `--aplicar`, la lista sin COOSALUD y
     el comando del robot (`es_de_coosalud`, `ruta_de_la_lista`, `hora_desde`).
+    - La primera corrida de la batería salió en ROJO por `test_no_hay_otro_lector_de_pesos`:
+      `main()` ponía el punto de los miles y además usaba `int`, y la prueba lo tomó por un
+      lector de pesos.
+    - El formato pasó a `_miles`, que solo muestra conteos.
   - Pruebas:
     - en `tests/test_services/test_los_conceptos_repetidos_van_juntos.py`, ocho nuevas.
       Un caso de antes cambió de tope (de 800 a 600 letras), porque con 800 ya entra con

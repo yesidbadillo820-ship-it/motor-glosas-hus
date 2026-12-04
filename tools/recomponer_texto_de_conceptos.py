@@ -155,6 +155,11 @@ def hora_desde(momento: datetime) -> str:
     return f"{momento:%d-%m-%Y %H:%M}"
 
 
+def _miles(n: int) -> str:
+    """Un conteo con el punto de los miles («30.000»), para mostrarlo. No lee pesos."""
+    return f"{n:,}".replace(",", ".")
+
+
 def _linea(f: dict) -> str:
     if "bloques" not in f:
         return f"  GL-{f['glosa_id']}  {f['factura']:<16} {f['que']}"
@@ -208,8 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         print("=" * ANCHO, flush=True)
         if args.tope is not None:
             print(
-                f"  Con un tope de {args.tope:,} letras; el motor usa ".replace(",", ".")
-                + f"{tope_del_motor:,}. Solo se lee.".replace(",", ".")
+                f"  Con un tope de {_miles(args.tope)} letras; el motor usa "
+                f"{_miles(tope_del_motor)}. Solo se lee."
             )
             if args.tope > 50_000:
                 print(
@@ -236,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  Las que siguen cortadas, por entidad: {por_entidad(siguen)}.")
             # 04-12-2026 (P-307): cuántos conceptos no le llegan a la IA en esas.
             sin_leer = sum(f.get("faltan") or 0 for f in siguen)
-            print(f"  Conceptos que la IA no lee en ellas: {sin_leer:,}.".replace(",", "."))
+            print(f"  Conceptos que la IA no lee en ellas: {_miles(sin_leer)}.")
         if not args.aplicar:
             print("  Solo se leyó; no se cambió nada. Para guardarlo: --aplicar.")
             return 0
