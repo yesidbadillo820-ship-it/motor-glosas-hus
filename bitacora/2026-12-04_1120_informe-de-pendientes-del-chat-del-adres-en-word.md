@@ -51,11 +51,12 @@ actualizar. Se devolvieron a como estaban y la rama se puso al día con un
 
 - **Las respuestas de Yesid** a las 7 decisiones del informe, y que confirme lo
   marcado «sin constancia» y «(23-11)». Lo que decida va al registro.
-- **Lo que Claude puede hacer sin esperar a nadie:**
+- **Lo que Claude podía hacer sin esperar a nadie:**
   - el arreglo del bot del trámite (punto 2);
   - corregir el LEEME y la hoja REVISAR del CUADRE del 31126 (punto 7).
 
-  Falta que Yesid diga que se haga.
+  Se le preguntó si se hacían y contestó «no» (04-12). Quedan sin hacer hasta
+  que él los pida.
 
 #### LO QUE SIGUE
 
