@@ -73,6 +73,102 @@ apuntarle `LD_LIBRARY_PATH`, `FONTCONFIG_FILE` y `XDG_DATA_DIRS`. Sin las letras
 del sistema, el campo de fecha tumbaba la página en el navegador. Eso es de este
 espacio, no del repositorio: en el PC de cartera no hace falta.
 
+#### EL CI YA INSTALA EL NAVEGADOR (04-12, tarde)
+
+Yesid: «En GitHub la prueba de la landing se va a seguir saltando porque el flujo
+de CI no instala Playwright ni Chromium. Revisa el workflow y haz que se instale».
+Tiene razón: el flujo no lo instalaba, así que allá la prueba se saltaba siempre y
+el verde del CI no decía nada de la página.
+
+Qué se hizo:
+
+- `.github/workflows/ci.yml`: un paso `actions/setup-node` (node 22) antes de
+  preparar las herramientas. Va en el flujo y no se deja a la imagen del runner,
+  porque esa cambia sola.
+- `scripts/preparar_entorno_pruebas.sh`: sección nueva «Playwright con su
+  Chromium». Si falta el paquete lo instala (`npm install -g`) y luego deja el
+  navegador con sus bibliotecas del sistema (`install --with-deps chromium`). Es
+  el mismo script del CI y del gate local, así que también sirve en el PC.
+- La «Comprobación» del final: en el CI (donde va
+  `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1`) que falte el navegador es un FALLO; en un PC
+  sin node es apenas un aviso y el gate no se pone rojo por eso.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: si no hay navegador,
+  la prueba se salta en un PC y FALLA en el CI, con la misma regla que ya usan
+  LibreOffice y extract-msg. Un `skip` pelado era justo lo que dejaba pasar el
+  verde sin haber mirado la página.
+
+Comprobado aquí: el script es sintaxis válida, la sección nueva corre y avisa sin
+romper cuando no puede instalar, `ci.yml` sigue siendo YAML válido y la prueba de
+la landing pasa 24 de 24.
+
+#### UNA SOLA VEZ SE PRUEBA EL NAVEGADOR (04-12, tarde)
+
+Yesid: «Simplifica la preparación del navegador en
+`scripts/preparar_entorno_pruebas.sh`: hoy Chromium se prueba dos veces, una para
+decidir qué instalar y otra al final. Deja una sola comprobación y vuelve a
+correr la prueba de la landing».
+
+Así estaba: `navegador_abre()` en la sección de instalación (para decidir si
+bajaba el navegador o las bibliotecas) y otra vez en la «Comprobación» del final,
+con el mismo guion escrito dos veces en dos lenguajes; si una de las dos veía algo
+distinto, el script se contradecía.
+
+Ahora: abre el navegador UNA sola vez, al final de la sección, y su resultado
+queda en `MOTIVO_NAVEGADOR`. La «Comprobación» lee ese motivo y no vuelve a abrir
+nada: en el CI sigue siendo FALLO y en un PC aviso, igual que antes.
+
+Las bibliotecas del sistema se piden SOLO cuando falta el navegador. Se le
+pregunta a Playwright por la ruta de su ejecutable y, si ya está en el disco, no
+se toca apt-get; si falta, se baja con todo y bibliotecas (`install --with-deps
+chromium`), y donde no hay permiso de administrador se baja solo el navegador.
+
+Esto último se corrigió el mismo día, a pedido de Yesid: la primera versión
+corría `install --with-deps chromium` en CADA corrida, así que apt-get trabajaba
+aunque el navegador ya estuviera — justo lo que el comentario del script decía
+que no pasaba. La comprobación única no se tocó.
+
+Comprobado: sintaxis válida; con el navegador bajado la sección dice «El
+navegador ya está bajado: no se toca apt-get» y luego «el navegador abre», sin
+usar apt; con un Playwright de mentira sin navegador sí llama a `install
+chromium`; con las bibliotecas del sistema el navegador abre de verdad y sin
+ellas dice el motivo y no rompe; la «Comprobación» sale en rojo con
+`EXIGIR_HERRAMIENTAS_DE_PRUEBA=1` y en aviso sin él; y la prueba de la landing
+pasa 24 de 24.
+
+OJO: los chequeos del PR #1418 salieron en ROJO porque GitHub no arrancó ningún
+trabajo —«recent account payments have failed or your spending limit needs to be
+increased»—. Eso es facturación de la cuenta, no el código: hay que revisar
+Settings → Billing & plans. Hasta que se arregle, ningún PR de este repositorio
+corre sus pruebas.
+
+#### LA PRUEBA LE PIDE LA PÁGINA AL MOTOR, NO A SÍ MISMA (04-12, noche)
+
+Yesid: «Haz que la prueba de la landing pida la página a la aplicación de
+verdad, no solo desde los archivos que ella misma sirve, para que no pueda estar
+en verde con la página rota por una ruta, una letra o un tipo de contenido mal
+puestos».
+
+Así estaba: la prueba levantaba Chromium y contestaba ELLA MISMA cada pedido,
+leyendo los archivos de `static/` y devolviéndolos desde un dominio inventado
+(`motor.prueba`). Nunca pasaba por el motor. Podía estar en verde con el motor
+devolviendo 404 en la página, sin servir una letra, o sirviendo un `.js` con otro
+tipo de contenido — y con `X-Content-Type-Options: nosniff`, que el motor manda en
+toda respuesta, un `.js` con el tipo equivocado ni siquiera se ejecuta.
+
+Ahora: la prueba levanta el motor de verdad (`app.main:app`) en un puerto libre
+de la máquina, con uvicorn y sus capas, y le pide todo por HTTP. El guion del
+navegador ya no sirve archivos: solo cierra la puerta a lo de afuera (lo que la
+prueba vigila desde el principio) y deja pasar lo del motor. La prueba nueva
+(`TestLoQueSirveLaAplicacion`) exige tres cosas: la página sale 200 y como
+`text/html`; cada archivo que pide sale 200 y sin pedidos fallidos; y el CSS y el
+JavaScript salen con su tipo.
+
+Comprobado aquí: la prueba pasa 27 de 27 (eran 24); arrancando el mismo motor a
+mano, la página sale `200 text/html`, `sinac-ux.js` sale `200 text/javascript` con
+`no-cache`, `fuentes.css` sale `200 text/css` y una ruta inventada sale 404 — o
+sea que si un archivo deja de servirse, la aserción de 200 lo ve. `ruff` de lint
+y de formato, en verde.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
@@ -80,4 +176,10 @@ espacio, no del repositorio: en el PC de cartera no hace falta.
 - `static/img/escritorio-cartera.jpg`, `static/img/calendario-plazos.jpg`: fotos
   nuevas.
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: prueba reescrita para
-  la página nueva; el recorrido del teclado pasa de 30 a 60 tabulaciones.
+  la página nueva; el recorrido del teclado pasa de 30 a 60 tabulaciones; sin
+  navegador se salta en un PC y falla en el CI.
+- `.github/workflows/ci.yml` y `scripts/preparar_entorno_pruebas.sh`: el CI
+  instala Playwright con su Chromium.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: la prueba levanta el
+  motor de verdad y le pide la página y sus archivos; tres casos nuevos que
+  exigen 200, tipo de contenido correcto y ningún pedido fallido.
