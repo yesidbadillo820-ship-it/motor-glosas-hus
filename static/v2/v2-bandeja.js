@@ -111,6 +111,19 @@
     var t = d === 1 ? '1 día' : d + ' días';
     return '<span class="v2-plazo v2-plazo-' + (d <= 3 ? 'ambar' : 'azul') + '" title="' + t + ' hábiles">' + t + '</span>';
   }
+  // 02-12-2026: «vence» es la fecha de la misma cuenta que los días (el motor la manda
+  // en fecha_vencimiento). Antes salía el VENCE del libro de Cartera: «vence 30/11/2026»
+  // junto a «2 días» (HUS0000577180). Si el libro dice otra fecha, se muestra aparte,
+  // como en Vencimientos (PN-23).
+  function venceDeLaFicha(c) {
+    if (!c.fecha_vencimiento) return '';
+    var html = '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>';
+    var cartera = String(c.vence_cartera || '').slice(0, 10);
+    if (cartera && cartera !== String(c.fecha_vencimiento).slice(0, 10)) {
+      html += '<span class="v2-tenue" title="El VENCE que traía el libro de Cartera. La fecha de arriba es la del plazo que cuenta el motor: 15 días hábiles desde la recepción, sin festivos.">Cartera: ' + V2.fechaDia(cartera) + '</span>';
+    }
+    return html;
+  }
   function etiquetaEscrito(v) {
     var x = VEREDICTO[v] || VEREDICTO.SIN_CALIFICAR;
     return '<span class="v2-tag v2-tag-' + x.tono + ' v2-estado-escrito">' + icono(x.ico) + esc(x.corto) + '</span>';
@@ -1095,6 +1108,8 @@
         return (
           '<div class="fx-concepto"><div class="fx-concepto-cab">' + (k.codigo ? '<span class="v2-codigo">' + esc(k.codigo) + '</span>' : '') +
           '<b>' + esc(k.nombre || 'Causal sin nombre en el catálogo') + '</b><span class="v2-plata">' + V2.cop(k.valor_objetado) + '</span></div>' +
+          // F2 (02-12-2026): el sello de la evidencia de su escrito. No va en el papel.
+          selloDelConcepto(k.sello) +
           ((k.cups || k.servicio) ? '<div class="fx-cups">' + icono('preauditoria') + '<span><b class="v2-mono">' + esc(k.cups || '') + '</b>' + (k.cups && k.servicio ? ' · ' : '') + esc(k.servicio || '') + '</span></div>' : '') +
           (k.motivo_entidad ? '<blockquote class="fx-cita">«' + esc(k.motivo_entidad) + '»</blockquote>' : '<p class="v2-tenue">La entidad no escribió un motivo para este concepto.</p>') +
           '</div>'
@@ -1112,7 +1127,7 @@
       '<div class="fx-chips">' + (c.radicado ? '<span class="v2-codigo">Rad. ' + esc(c.radicado) + '</span>' : '') +
       (c.consecutivo_dgh ? '<span class="v2-codigo">DGH ' + esc(c.consecutivo_dgh) + '</span>' : '') +
       '<span class="v2-tenue">Glosa #' + f.id + (c.etapa ? ' · ' + esc(c.etapa.toLowerCase()) : '') + (c.estado ? ' · ' + esc(c.estado.toLowerCase()) : '') + '</span></div></div>' +
-      '<div class="fx-vence">' + plazo(c.dias) + (c.fecha_vencimiento ? '<span class="v2-tenue">vence ' + V2.fechaDia(c.fecha_vencimiento) + '</span>' : '') + '</div></header>' +
+      '<div class="fx-vence">' + plazo(c.dias) + venceDeLaFicha(c) + '</div></header>' +
       // Banda del veredicto
       // F1 (02-12-2026): los cinco plazos de la factura. Vacío si el reloj está apagado.
       '<div id="fx-reloj"></div>' +
@@ -1165,6 +1180,9 @@
           : 'Lo pone el motor al escribir la respuesta en Analizar glosa («Abrir en Analizar»), según lo que se responda.'
       ) +
       '</dl></section>' +
+      // F3 (02-12-2026): lo que exige la entidad, con el archivo de cada dato.
+      '<section class="fx-sec fx-pagador" id="fx-pagador" aria-label="Lo que exige la entidad">' +
+      '<h3>Lo que exige la entidad</h3>' + V2.cargando('Leyendo la ficha de la entidad…') + '</section>' +
       // Los valores
       '<section class="fx-sec"><h3>Los valores</h3><div class="fx-tiles">' +
       '<div class="fx-tile"><span>Facturado</span><b class="v2-plata">' + (v.facturado !== null && v.facturado !== undefined ? V2.cop(v.facturado) : 'Sin dato') + '</b>' +
@@ -1263,6 +1281,7 @@
     pintarCitasQueFaltan(caja, f);
     cargarSoportes(caja, f);
     cargarReloj(caja, f);
+    cargarFichaDelPagador(caja, f);
   }
 
   function buscarPaciente(caja, f) {
@@ -1993,7 +2012,8 @@
 
   // 27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
   // mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados».
-  // Donde el robot escribe la respuesta en el portal (hoy FOMAG, en Horus), la ventana
+  // Donde el robot escribe la respuesta en el portal (FOMAG en Horus y, desde el 03-12-2026,
+  // SIMED en el Dispensario), la ventana
   // lo lanza para esta glosa (POST /glosas/{id}/radicar-con-el-robot) y dice cómo va
   // (GET /glosas/{id}/robot). Cuando el portal confirma, el motor la deja radicada con
   // el GI y arma la carpeta del GI con el pantallazo y el PDF
@@ -2924,6 +2944,32 @@
       : '';
   }
 
+  // ── El sello de la evidencia de cada ítem (F2 del plan único, 02-12-2026, PU-32) ──
+  // Verificado con soporte, no verificado o refutado, con su motivo; lo arma el
+  // motor sin IA al analizar. Es de trabajo interno: nunca va en el papel que se
+  // radica, y no frena nada. Si el escrito cambió después, el sello ya no vale y
+  // se dice. Los ítems de antes de F2 dicen «Sin sello»: no se adivinan.
+  var SELLO_DEL_ITEM = {
+    VERIFICADO: { texto: 'Verificado con soporte', tono: 'azul' },
+    NO_VERIFICADO: { texto: 'No verificado', tono: 'gris' },
+    REFUTADO: { texto: 'Refutado', tono: 'rojo' },
+    ESCRITO_CAMBIO: { texto: 'El escrito cambió', tono: 'ambar' },
+    SIN_SELLO: { texto: 'Sin sello', tono: 'gris' }
+  };
+
+  function selloDelConcepto(s) {
+    if (!s || !s.estado) return '';
+    var t = SELLO_DEL_ITEM[s.estado] || SELLO_DEL_ITEM.SIN_SELLO;
+    var hallados = (s.soportes || []).map(function (h) {
+      return esc(h.documento || 'Soporte') + ': ' + esc(h.archivo || '') + (h.pagina ? ', página ' + esc(String(h.pagina)) : '');
+    });
+    return '<div class="fx-sello" aria-label="Sello de la evidencia">' +
+      '<span class="v2-plazo v2-plazo-' + t.tono + '">' + esc(t.texto) + '</span>' +
+      (s.motivo ? '<span class="v2-tenue">' + esc(s.motivo) + '</span>' : '') +
+      (hallados.length ? '<ul class="fx-sello-soportes">' + hallados.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '') +
+      '</div>';
+  }
+
   // ── El reloj de los cinco hitos (F1 del plan único, 02-12-2026, PU-30) ──
   // Radicar, formular, responder, decidir y pagar, con el estado único: el plazo
   // del HUS más urgente que siga abierto. Los de la entidad se ven, pero no
@@ -2974,6 +3020,53 @@
       .catch(function (e) {
         sitio.innerHTML = '<section class="fx-sec fx-reloj"><h3>Los cinco plazos de la factura</h3>' +
           '<p class="v2-tenue">No se pudo leer el reloj de la factura: ' + esc((e && e.message) || 'sin respuesta del motor') + '.</p></section>';
+      });
+  }
+
+  // ── La ficha del pagador (F3 del plan único, 02-12-2026) ──
+  // Qué exige la entidad de la glosa: formato, soportes, canal, plazo y
+  // cláusula, y debajo de cada dato el archivo de donde salió. La ruta solo
+  // lee y nunca trae usuarios ni claves. Si el motor no tiene a la entidad en
+  // ningún registro, dice «Sin ficha» y dónde la buscó: ni tarjeta vacía ni error.
+  var TITULO_FICHA_DEL_PAGADOR = '<h3>Lo que exige la entidad</h3>';
+
+  function renglonDeLaFicha(r) {
+    return '<p class="fx-pagador-dato">' + esc(r.texto) +
+      '<small class="v2-tenue fx-pagador-fuente">De ' + esc(r.archivo) + (r.detalle ? ' · ' + esc(r.detalle) : '') + '</small></p>';
+  }
+
+  function pintarFichaDelPagador(d) {
+    if (!d.con_ficha) {
+      return TITULO_FICHA_DEL_PAGADOR +
+        '<div class="v2-estado v2-estado-aviso" role="status">' + esc(d.sin_ficha || 'Sin ficha.') + '</div>' +
+        ((d.revisados || []).length
+          ? '<p class="v2-tenue">Se buscó en: ' + d.revisados.map(esc).join(' · ') + '.</p>'
+          : '');
+    }
+    var avisos = (d.avisos || []).map(function (a) {
+      return '<div class="v2-estado v2-estado-aviso" role="note">' + esc(a) + '</div>';
+    }).join('');
+    var campos = (d.campos || []).map(function (c) {
+      var cuerpo = (c.renglones || []).length
+        ? c.renglones.map(renglonDeLaFicha).join('')
+        : '<p class="fx-pagador-dato v2-tenue">' + esc(c.sin_dato || 'Sin dato.') + '</p>';
+      return '<div class="fx-pagador-campo"><dt>' + esc(c.titulo) + '</dt><dd>' + cuerpo + '</dd></div>';
+    }).join('');
+    return TITULO_FICHA_DEL_PAGADOR + avisos + '<dl class="fx-pagador-campos">' + campos + '</dl>';
+  }
+
+  function cargarFichaDelPagador(caja, f) {
+    var sitio = caja.querySelector('#fx-pagador');
+    if (!sitio) return;
+    api('/bandeja-glosas/' + f.id + '/ficha-del-pagador')
+      .then(function (d) {
+        if (!sitio.isConnected) return;
+        sitio.innerHTML = pintarFichaDelPagador(d || {});
+      })
+      .catch(function (e) {
+        if (!sitio.isConnected) return;
+        sitio.innerHTML = TITULO_FICHA_DEL_PAGADOR +
+          '<p class="v2-tenue">No se pudo leer la ficha de la entidad: ' + esc((e && e.message) || 'sin respuesta del motor') + '.</p>';
       });
   }
 

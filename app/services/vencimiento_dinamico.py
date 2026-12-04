@@ -163,6 +163,37 @@ def fecha_limite_de(glosa: Any) -> Optional[date]:
     return fecha_limite(base)
 
 
+def vence_para_mostrar(glosa: Any) -> tuple[Optional[str], Optional[str]]:
+    """La fecha «vence» de una pantalla y, aparte, el VENCE del libro de Cartera (PN-23).
+
+    La de la pantalla es la del plazo que cuenta el motor, la misma de los días
+    (`fecha_limite_de`): así «vence» y «quedan N días» no se contradicen. Solo sin
+    fecha de recepción ni de radicación queda la de Cartera, que en ese caso es con
+    la que se cuentan los días. El VENCE de Cartera se devuelve aparte, como dato.
+
+    02-12-2026: la ficha de la Bandeja decía «vence 30/11/2026», el VENCE del libro,
+    junto a «2 días», la cuenta del motor, que daba el 2-12 (la HUS0000577180,
+    recibida el 10-11, con los festivos del 2 y el 16 de noviembre). Vencimientos ya
+    mostraba la del motor desde el 10-11; ahora las dos pantallas salen de aquí.
+    """
+    cartera = getattr(glosa, "fecha_vencimiento", None)
+    try:
+        limite = fecha_limite_de(glosa)
+    except Exception:  # noqa: BLE001 — sin cálculo vivo, queda el guardado
+        limite = None
+    if limite is not None:
+        vence = limite.isoformat()
+    else:
+        vence = cartera.isoformat() if cartera else None
+    if not cartera:
+        de_cartera = None
+    elif hasattr(cartera, "date"):
+        de_cartera = cartera.date().isoformat()
+    else:
+        de_cartera = cartera.isoformat()
+    return vence, de_cartera
+
+
 def dias_restantes_de(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     """El plazo vivo de una glosa: recepción de la glosa contra hoy.
 
@@ -200,6 +231,80 @@ def dias_vivos(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
     if dias is None:
         dias = getattr(glosa, "dias_restantes", None)
     return dias
+
+
+def dias_para_mostrar(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
+    """Los días que se le dicen a una persona de UNA glosa, o que escogen un aviso.
+
+    - La glosa sigue en juego (`motor_vencimientos.esta_en_juego`): el plazo vivo
+      (`dias_vivos`), el mismo número de la Bandeja y de Vencimientos.
+    - Ya no compite contra el reloj (levantada, aceptada, radicada en la entidad…): el
+      número guardado, como antes. A una glosa cerrada no se le pone a correr un plazo.
+
+    03-12-2026. La misma factura de POSITIVA (HUS0000573099) decía «2 DÍAS» en la
+    Bandeja y «Vence en 10 días» en el asistente de «Analizar». El asistente leía la
+    columna guardada, y lo que guarda «Analizar» en ella no es el plazo del hospital:
+    es lo que le quedaba a la ENTIDAD de sus 20 días cuando glosó
+    (`glosa_service`: `max(0, 20 - dias)`). La importación guarda otra cosa (los días
+    hasta el VENCE del libro, el día en que se importó). Ninguna de las dos se vuelve a
+    contar. Lo que una persona lee, y lo que decide a quién se le avisa, sale de aquí.
+    """
+    from app.services.motor_vencimientos import esta_en_juego
+
+    if not esta_en_juego(glosa):
+        return getattr(glosa, "dias_restantes", None)
+    return dias_vivos(glosa, hoy)
+
+
+def dias_si_corre(glosa: Any, hoy: Optional[date] = None) -> Optional[int]:
+    """Los días de hoy de una glosa que sigue en juego; None si ya no corre o no tiene plazo.
+
+    Para CONTAR o escoger (vencidas, críticas, el orden del trabajo): la glosa que ya no
+    compite contra el reloj (`motor_vencimientos.esta_en_juego`) no cuenta, tenga guardado
+    el número que tenga. Para decirle un número a la persona está `dias_para_mostrar`.
+
+    03-12-2026. «Mi día» de la página de siempre (las críticas, la lista de chequeo, las
+    sugerencias de orden) contaba con el número guardado: una glosa ya radicada en la
+    entidad salía «vencida», y una vencida de verdad, guardada con «10», no salía.
+    """
+    from app.services.motor_vencimientos import esta_en_juego
+
+    if not esta_en_juego(glosa):
+        return None
+    return dias_vivos(glosa, hoy)
+
+
+def dias_de_la_entidad(glosa: Any) -> Optional[int]:
+    """Los días hábiles que tardó la ENTIDAD en glosar, o None si no se sabe.
+
+    Es la otra cuenta, la de la extemporaneidad: los 20 días hábiles que tiene la entidad
+    para glosar desde que se radicó la factura (más de 20, glosó fuera de término). No es
+    el plazo del hospital para contestar, que es lo demás de este módulo.
+
+    De dónde sale, en este orden:
+    1. lo que anotó la recepción al importar el libro (`dias_radicacion_dgh`);
+    2. las dos fechas de la glosa: la radicación de la factura que mide su plazo
+       (`glosa_ratificada.radicacion_para_el_plazo`; la de una glosa que pasó por la hoja
+       de ratificadas se conserva, pero no cuenta: MC-24) y el día en que llegó la glosa
+       (el documento del DGH y, sin él, la recepción). Es la cuenta de «Analizar».
+    3. Sin nada de eso, None: no se inventa un número.
+
+    03-12-2026. «Validar» (antes de radicar) sacaba estos días de la columna guardada
+    `dias_restantes` (20 menos ese número, o 25 si estaba en cero). Con una glosa importada
+    esa columna trae otra cosa (los días hasta el VENCE del libro), y con una analizada
+    justo el día 20 queda en cero: en los dos casos avisaba «extemporánea» de una glosa que
+    llegó a tiempo.
+    """
+    try:
+        anotados = int(getattr(glosa, "dias_radicacion_dgh", None) or 0)
+    except (TypeError, ValueError):
+        anotados = 0
+    if anotados > 0:
+        return anotados
+    from app.services.glosa_ratificada import radicacion_para_el_plazo
+
+    llego = getattr(glosa, "fecha_documento_dgh", None) or getattr(glosa, "fecha_recepcion", None)
+    return dias_habiles_entre(radicacion_para_el_plazo(glosa), llego)
 
 
 def es_critica(dias: Optional[int], umbral: Optional[int] = None) -> bool:

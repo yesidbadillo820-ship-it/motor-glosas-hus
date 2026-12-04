@@ -1888,17 +1888,19 @@ _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA = (
 # de la Res. 2765 de 2025 lo que la entidad objeta como «sin cobertura» y no pudo
 # escribir solo el escrito, la IA recibe lo que encontró (`cobertura_pbs.dato_para_la_ia`).
 # Este argumento reemplaza al del plan, que le ordenaba afirmar la inclusión sin mirarla.
+# 03-12-2026 (tarea 54): también con los procedimientos y el laboratorio (anexos 2 y 3).
 _CO_ARGUMENTO_CENTRAL_CON_EL_DATO = (
     "ARGUMENTO CENTRAL: la cobertura de cada servicio objetado se discute con lo que el "
-    "motor encontró en el Anexo 1 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR ENCONTRÓ "
+    "motor encontró en los anexos 1, 2 y 3 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR "
+    "ENCONTRÓ "
     "EN EL PLAN DE BENEFICIOS», al final): afirma la inclusión solo donde ese bloque lo "
     "permite. Las exclusiones son taxativas (Art. 15 Ley 1751/2015)."
 )
 
 
 def con_lo_que_encontro_el_motor(system_prompt: str, dato: str) -> str:
-    """El system prompt de una glosa de cobertura con lo que el motor encontró en el
-    Anexo 1 (P-253): el argumento central que manda afirmar la inclusión se cambia por
+    """El system prompt de una glosa de cobertura con lo que el motor encontró en los
+    anexos 1, 2 y 3 (P-253, tarea 54): el argumento central que manda afirmar la inclusión se cambia por
     el que manda leer el dato, y el dato va al final. Sin dato, no cambia nada."""
     if not dato:
         return system_prompt
@@ -1935,6 +1937,10 @@ REGLAS:
   certificado de agotamiento SE APORTARÁ o de que se solicita a la entidad
   precisar el tope que considera no agotado. Sin Ley 1751 como argumento
   principal: aquí no se discute pertinencia, se discute quién paga primero.
+  EXCEPCIÓN (01-12-2026): si la glosa la pone la PROPIA ASEGURADORA DEL SOAT
+  diciendo que ya agotó la póliza, lo de arriba NO aplica: a ella no se le
+  ofrece el certificado ni se le pide el tope no agotado. Siga el bloque «LA
+  GLOSA LA PONE LA PROPIA ASEGURADORA DEL SOAT».
 """
 )
 
@@ -5389,7 +5395,30 @@ def build_user_prompt(
 
     # ─── COBERTURA SOAT/ADRES SIN CERTIFICADO DE AGOTAMIENTO (02-09-2026) ───
     bloque_soat_str = ""
-    if es_glosa_cobertura_soat(texto_glosa or "") and not hay_certificado_agotamiento(
+    # 01-12-2026 (Caso P, HUS0000570942): la glosa la pone la propia aseguradora del SOAT,
+    # que dice que ya agotó la póliza. El bloque de abajo es para una EPS que pide agotar
+    # el SOAT: con él la IA le ofrecía a la aseguradora su propio certificado, le pedía «el
+    # tope que considera no agotado» y defendía con el plan de beneficios y la UPC.
+    from app.services.reglas_casos_fno import la_aseguradora_del_soat_dice_que_lo_agoto
+
+    if es_glosa_cobertura_soat(texto_glosa or "") and la_aseguradora_del_soat_dice_que_lo_agoto(
+        texto_glosa or "", eps or ""
+    ):
+        bloque_soat_str = (
+            "\n[⚠ LA GLOSA LA PONE LA PROPIA ASEGURADORA DEL SOAT: DICE QUE YA AGOTÓ LA PÓLIZA]\n"
+            "La aseguradora que expidió el SOAT objeta porque, según ella, ya les pagó a otras "
+            "instituciones todo el valor asegurado. NO es una EPS que pide agotar el SOAT.\n"
+            "PROHIBIDO: (1) defender con el plan de beneficios, la UPC o la Ley 1751 (el SOAT no "
+            "se paga con la UPC); (2) ofrecerle el certificado de agotamiento como si lo tuviera "
+            "el hospital: lo expide ella; (3) pedirle que precise el tope que considera NO "
+            "agotado; (4) afirmar que el tope se agotó, o que no se agotó.\n"
+            "Lo que SI se escribe: que se le piden la relación detallada de los pagos que "
+            "afectaron la póliza y el certificado, para verificar que sean de este mismo "
+            "accidente y de esta misma póliza; el levantamiento y, si persiste la diferencia, la "
+            "mesa de conciliación. El motor agrega ese parrafo con los datos; no lo redactes "
+            "con cifras propias.\n"
+        )
+    elif es_glosa_cobertura_soat(texto_glosa or "") and not hay_certificado_agotamiento(
         contexto_pdf or ""
     ):
         bloque_soat_str = (

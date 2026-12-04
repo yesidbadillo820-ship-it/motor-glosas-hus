@@ -335,6 +335,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
   de Cartera, y de usted (lo aprobó el 06-10). No se copia el «vos» de
   `docs/CONTEXTO_COOSALUD.md`. → *Sin preguntar:* responder y documentar así.
   *(06-10-2026 · `CLAUDE.md:31-32`; `bitacora/2026-10-06_0925_…:1-5`)*
+  - *El 02-12-2026* lo repitió dos veces, mirando el chat mientras se trabajaba:
+    «respuestas en español» y «en puto español». → *Sin preguntar:* también va en
+    español todo lo que se ve mientras se trabaja: lo que Claude va pensando y la
+    descripción de cada paso. *(02-12-2026 · chat de D.A.N.Y en 3D)*
+  - *El mismo día*, con los pasos de una página que está en inglés: «en español y ya
+    deja de darme cosas en ingles». → *Sin preguntar:* los botones y avisos de páginas
+    en inglés se dicen en español, con su sitio y su color, y se le indica cómo traducir
+    la página con Chrome. El texto en inglés va solo si no hay otra forma de ubicarlo.
 - **G-17 · Todo es para ya: soluciones, no problemas.** «todos mis trabajos son
   para ya mismo, no para mañana»; «soluciones, no problemas». Una corrida que va
   bien se deja terminar: no se le pide probar otro bot en plena urgencia. → *Sin
@@ -940,6 +948,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
       sobre el perfil del robot (`py -m playwright codegen --user-data-dir …`). Lo
       grabado, con sus pantallazos de cada aviso, es el paso a paso que copia el robot.
       Esta vez lo pidió él: no cambia lo de «nunca se le propone subir a mano».
+  - **01-12-2026, SIMED (Dispensario).** Con la HUS0000568991, que vencía ese día,
+    Claude le dio el comando para subirla con el robot de respuestas y un Excel. Yesid:
+    «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
+    motor», y después: «ya mismo ya mismo», «póngase a trabajar desde principio a fin
+    en eso y no me de el pr hasta que todo absolutamente todo el trabajo este echo».
+    - → *Sin preguntar:* SIMED se radica desde «Marcar radicada» de la Bandeja, como
+      FOMAG: el robot escribe la respuesta, oprime el botón verde, toma el pantallazo
+      y deja la glosa radicada con el GI y su carpeta. Es DS-31.
+    *(01-12-2026 y 03-12-2026 · chat de esos días · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 - **G-60 · Las respuestas salen de lo que está en los soportes y en la norma.**
   Yesid, 24-11-2026, cuando se le preguntó cómo se defienden las causales que más
   piden la IA en la medición del libro del 17-11:
@@ -1176,6 +1193,55 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(01-12-2026 · chat del oro ·
   `bitacora/2026-12-01_1504_oro-estrategias-de-internet-medidas-y-el-bot-automatizador.md`)*
+- **G-67 · Los temas animados, bien programados y no con cara de IA.** Yesid,
+  02-12-2026: «esos temas los quiero bien programados como de página hecha con mucha
+  programación y dedicación, no que suene a pura página web hecha con IA». → Cada tema se
+  dibuja y se programa a mano, con su propia idea; ninguno sale de copiar el anterior y
+  cambiarle el color. No adelanta los temas: siguen en la semana 4 (PU-08) y F3 va
+  primero. La regla de aceptación, medible punto por punto, está en PU-31. *(02-12-2026 ·
+  Yesid)*
+- **G-68 · Aprobado de antemano: el PR solo cuando todo esté listo.** Yesid, 03-12-2026,
+  mientras se construía la Parte 1 de COOSALUD (CO-32): «de aca en adelante te apruebo
+  todo solo saqueme el pr cuando ya tengas todo listo». → *Sin preguntar:* lo que Claude
+  proponga para construir sigue sin esperar su visto bueno (se anota «lo propuso Claude»
+  y se le cuenta al entregar), y el PR sale una sola vez, con todo terminado y probado: la
+  batería en VERDE y la prueba que falla con el código de antes. *Lo que no cambia:* lo
+  clínico, lo legal y la plata que compromete al hospital se le entregan para que él
+  decida (mandamiento 9), y los robots de portal y de DGH corren solo con su piloto y su
+  orden (G-31). *(03-12-2026 · chat)*
+- **G-69 · El archivo final primero, y no un ZIP por cada mejora.** Yesid, 03-12-2026,
+  después de recibir en una tarde los ZIP de las versiones E, F, G y H del robot de los
+  certificados de NUEVA EPS: «rapido que llevo ya todo el dia en esto llevo puros zip
+  con todo el abcedario y aun no tenemos a el archivo final». Y un rato antes, cuando se
+  le dijo que corriera «el bloque de arriba»: «no e corrido nada porqur no me a pasado
+  aun los comandos». Los comandos iban en mensajes intermedios, que no le llegaron.
+  - *Lo que entiende Claude (la regla no la dictó Yesid; sale de sus dos frases):*
+    - apenas el entregable sirve para lo que pidió, se le dice «este es el archivo
+      final» y no se le pide correr más versiones;
+    - las mejoras que salgan después van en el PR y llegan solas al PC con el
+      autodespliegue (G-09). No se manda un ZIP por cada una;
+    - los comandos para el PC van completos en el mensaje final de la respuesta, nunca
+      solo en un mensaje intermedio;
+    - una cifra se le da cuando está contada con todos los datos. El 03-12 se le dijo
+      «24 lotes sin coincidencia» con una cuenta hecha sin lo de Mis Radicaciones de los
+      lotes radicados, y hubo que corregirla.
+
+  *(03-12-2026 · chat de NUEVA EPS ·
+  `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
+- **G-70 · Del libro de Cartera, a Yesid se le contesta con las suyas.** Yesid,
+  04-12-2026. Mandó el libro `GLOSAS_Y_DEVOLUCIONES_30_NOVIEMBRE.xlsx` y preguntó «y de
+  estas?». Se le contestó con las 373 facturas de todos los gestores, y dijo: «PERO SOLO
+  LAS MIAS LAS DE YESID».
+  - → *Sin preguntar:* cuando mande el libro y pregunte cómo vamos, qué vence o por dónde
+    se radica, la respuesta trae solo las filas a su nombre. Lo de los demás gestores no
+    se le resume, salvo que lo pida.
+  - *Lo que entiende Claude (no lo dictó así Yesid; sale de su frase y del libro):* «las
+    de Yesid» son las filas que traen «YESID PEREZ» en la columna GESTOR de la hoja
+    INICIAL, y en RESPONSABLE de las hojas RATIFICADA y DEVOLUCIONES. En el libro del
+    30-11 son 13, todas en INICIAL, por $ 127.596.396.
+
+  *(04-12-2026 · este chat ·
+  `bitacora/2026-12-04_0915_la-hus0000568991-y-como-vamos-de-radicacion-desde-el-motor.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1591,6 +1657,40 @@ decida (mandamiento 9 de `CLAUDE.md`).
         al de Documentos.
 
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
+
+### 2.6 COOSALUD en el motor (desde el 03-12-2026)
+
+- **CO-32 · Todo COOSALUD en el motor, en seis partes y sin nada aparte.** Yesid,
+  03-12-2026, sobre la propuesta de P-302 (`docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  «lo aprueba y que todo esto no sea aparte que se integre bien con lo que ya tenemos
+  hoy en el motor». → *Sin preguntar:*
+  - las seis partes, en su orden: el paquete nuevo; contestar en VCO; los OBJECIONES
+    para DGH; el MASIVO y el correo para el Ing.; el GI y la carpeta; lo suelto;
+  - cada parte se cuelga de lo que el motor ya tiene: «Subir Excel» y su historial de
+    procesos, el libro de Cartera que se sube ahí, la bandeja, Lotes, Robots, el MASIVO
+    del Ing. y la carpeta del GI. No se abre una pantalla aparte para COOSALUD.
+  - *P-300, con la misma frase («que todo esto no sea aparte»).* *Lo entendió Claude
+    como la primera opción:* las glosas de COOSALUD de la bandeja llevan el mismo código
+    y el mismo texto que fueron a VCO. Va con la Parte 4, que es donde el MASIVO del Ing.
+    las lee de la bandeja.
+  - *Lo propuso Claude para la Parte 1:* el ZIP de VCO entra por «Subir Excel», como un
+    proceso más; la radicación del hospital (CO-04) sale del libro de Cartera que ya está
+    en el motor, o del que se suba con el ZIP; la factura que no esté en ningún libro va
+    sin respuesta y en la lista de «falta la radicación» (nunca con la radicación de VCO).
+  - *Cómo quedaron las otras partes (03-12-2026, lo propuso Claude; él no lo ha visto):*
+    - P-300 quedó primero a medias (el MASIVO solo contaba), y se completó el mismo
+      03-12 con «Anotar en la bandeja» (ver P-300).
+    - El Excel del GI lleva solo las facturas con la radicación de Cartera, porque las
+      demás no se contestaron en VCO. La copia de la carpeta a Z: sigue a mano (P-12).
+    - CO-02: «Guardar en el PC» le pide al robot del PC que deje todo el paquete en
+      `Documents\COOSALUD <fecha del cargue>`. El motor no tiene «Ajustes» para
+      carpetas: la carpeta se cambia en la ficha «Paquete COOSALUD a Documentos» del
+      Centro de robots.
+    - Lo suelto quedó en cuatro fichas del Centro de robots: régimen, «¿Se subió, y en
+      qué GI?» e índice de soportes (agregar meses y revisar). Desde la ficha, el índice
+      siempre conserva lo que ya tenía.
+
+  *(03-12-2026 · chat; `bitacora/2026-12-03_0847_coosalud-en-el-motor-…`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -2197,6 +2297,27 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* usarlas. *(julio a octubre de 2026 ·
   `docs/CONTEXTO_DISPENSARIO_GLOSAS.md:299-329`; chat L3257)*
+
+- **DS-31 · El SIMED se radica desde la Bandeja: el robot escribe la respuesta.**
+  Es G-59 (Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que
+  no sea en la bandeja del motor»). En «Marcar radicada» de una glosa del Dispensario
+  sale «🤖 Radicar en SIMED (Dispensario)», con su «🧪 Ensayo sin guardar»; también
+  corre desde «Radicar respuestas». El robot es `tools/radicar_glosas_simed.py`.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en cada objeción va el escrito del motor (lo mismo que «Copiar texto»), limpio
+      como lo pide el SIMED (solo letras y números), con aceptado 0, y el PDF
+      radicable como soporte;
+    - cada objeción del SIMED se empareja con su renglón del motor por el valor
+      objetado. Si el SIMED y el motor no tienen las mismas objeciones, si una ya
+      está contestada o si dos renglones del mismo valor tienen escritos distintos,
+      no se adivina: la radica una persona, con el motivo;
+    - lo que acepta plata no lo radica el robot: en el SIMED lo aceptado pide la nota
+      crédito, y esa la carga una persona (DS-23). Tampoco un escrito de más de 4.000
+      letras;
+    - primero el ensayo (llena la primera objeción, toma el pantallazo y cierra sin
+      «Confirmar»), después el piloto de 1 factura.
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1016_simed-desde-marcar-radicada-de-la-bandeja.md`)*
 
 ### 4.4 GI y evidencias
 
@@ -4867,6 +4988,38 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
     `tools/recomponer_texto_de_conceptos.py`. Sin `--aplicar` solo lee. Solo toca el texto
     que armó la importación, nunca el escrito a mano, y no cambia el escrito: para eso la
     glosa se vuelve a analizar.
+  - *Lo propuso Claude el 03-12-2026, con la lista del `--aplicar` en el PC (706 rehechas,
+    365 siguen cortadas):*
+    - El bloque que no cabe entero va resumido: un servicio, cuántos renglones más hay y
+      por cuánto, el total y el comienzo de la observación (1.500 letras), que termina
+      con «… (la observación sigue: no cabe entera en el texto)».
+    - El que ni así cabe se salta, y la marca cuenta solo esos conceptos. Los de después
+      siguen.
+    - Antes, el primer bloque que no cabía se llevaba todos los de después: la GL-1734
+      del ADRES quedó con 4.133 letras de 30.000.
+    - Para volver a analizar las que se rehicieron, `tools/reanalizar_glosas.py` hace lo
+      del botón «Re-analizar con IA» con una lista de glosas.
+  - *Lo propuso Claude el 04-12-2026, con la lectura del PC (362 siguen cortadas, 85 sin
+    contar las de COOSALUD); se hizo sin preguntar por G-68:*
+    - Entra primero cada glosa distinta con lo mínimo: como el resumen, pero con 400
+      letras de la observación. Con lo que sobra, todas pasan a resumidas (1.500 letras)
+      y después a enteras (40 servicios), en su orden.
+    - Si ni con lo mínimo caben todas, entran primero las más cortas, para que la IA lea
+      el mayor número de glosas distintas. La marca cuenta los conceptos que quedaron
+      por fuera.
+    - Antes, los primeros bloques entraban con sus 40 servicios y se gastaban el sitio,
+      y las causales de atrás se quedaban por fuera aunque cupieran resumidas.
+    - Si aun así faltan conceptos, el análisis lo dice en «antes de radicar, complete»:
+      «Falta revisar N concepto(s) de la glosa que la IA no leyó…». Sale en la pantalla
+      y en el Excel de los robots, y el piloto no la radica solo. No toca el escrito ni
+      lo vuelve NO LISTO. Tampoco se pierde al corregir el escrito a mano, al refinarlo
+      o al calificarlo sin IA.
+    - `recomponer_texto_de_conceptos.py` dice cuántos conceptos le faltan a cada glosa
+      cortada y cuántos en total.
+      - Con `--tope 45000` muestra cómo quedarían con otro tope, sin guardar nada. Es el
+        dato de P-307.
+      - Con `--aplicar` deja en Documentos la lista de las que cambiaron, sin las de
+        COOSALUD, y el comando del robot que las vuelve a analizar.
   *(01-12-2026 · chat de ese día ·
   `bitacora/2026-12-01_0944_los-conceptos-repetidos-van-juntos-en-el-texto-de-la-glosa.md`)*
 - **MG-36 · Que el motor domine la normativa del sector: el plan está en
@@ -4947,6 +5100,39 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   `bitacora/2026-12-01_1503_plan-para-que-el-motor-domine-la-normativa.md` ·
   `bitacora/2026-12-01_1546_fase-0-de-la-normativa-el-catalogo-verificado-y-corregido.md` ·
   la bitácora del Decreto 780 y la Ley 100 · la de la Fase 2 · la de su segunda parte)*
+- **MG-37 · Cuando la aseguradora del SOAT dice que ya agotó la póliza, el escrito lo
+  arma el motor (Caso P).** Yesid, 01-12-2026: «Haz esta tarea aquí: “Corregir la
+  respuesta a la glosa de agotamiento SOAT”». Caso: la HUS0000570942 de SEGUROS DEL
+  ESTADO S.A SOAT UVB, con la CO4601 en los 136 renglones ($ 12.654.362). La aseguradora
+  dice que ya les pagó a otras instituciones todo el valor asegurado. El papel
+  defendía con el plan de beneficios y la UPC. Le ofrecía el certificado de agotamiento,
+  que es de ella, y le pedía «el tope que considera no agotado», como si fuera una EPS
+  (el Caso 6). Traía además un párrafo de osteosíntesis del Anexo 9, y la pantalla decía
+  $ 5.000.000 objetados.
+  - *Lo propuso Claude:* si el pagador es una compañía de seguros (la regla de MG-30) cuyo
+    nombre o plan dice SOAT, y la glosa dice que la cobertura se agotó, el escrito lo arma
+    el motor sin la IA, como el del tope no agotado (Caso M):
+    - cuenta lo que afirma la aseguradora y cita el Decreto 780 de 2016;
+    - le pide la relación detallada de los pagos (institución, fecha, valor y número de
+      reclamación) y el certificado;
+    - pide el levantamiento y, si persiste la diferencia, la mesa.
+
+    Va con RE9901 y la acción REVISAR. El recuadro «LO DECIDE EL AUDITOR», que no sale en
+    el papel, dice qué mirar en el portal de la aseguradora. Dice también que, si el
+    agotamiento es cierto, lo que falta ya no lo paga ella sino quien sigue en el orden del
+    Decreto 780 (la ADRES y después la EPS). Desde el motor no se acepta nada (MG-25).
+  - La ratificada de esa aseguradora sigue por la IA (DS-13). El prompt le dice que la
+    glosa es de la aseguradora, y el párrafo que agrega el motor es el mismo del Caso P. La
+    búsqueda de soportes (MP-13) ya no le dicta a la IA que le ofrezca el certificado
+    (MG-02): a la aseguradora se le pide.
+  - Ya no pasa:
+    - «VALOR asegurado» contaba como discutir el precio;
+    - «5 MILLONES U.I.» de una penicilina se leía como $ 5.000.000 objetados;
+    - en el grupo de «Analizar todos», el código del manual SOAT de un renglón salía con
+      «cámbielo».
+  *(01-12-2026 · chat de ese día ·
+  `bitacora/2026-12-01_1602_la-aseguradora-del-soat-que-dice-que-agoto-la-poliza.md` ·
+  confirma Yesid)*
 
 ### 5.7 Mesa de conciliación y acta (todas las entidades)
 
@@ -8310,6 +8496,80 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
   *(01-12-2026 · chat de ese día · `app/services/clave_olvidada.py` ·
   `tests/test_api/test_olvide_mi_clave.py` ·
   `bitacora/2026-12-01_1315_olvido-su-clave-en-la-entrada-del-motor.md`)*
+- **PN-97 · El robotcito se llama D.A.N.Y, y en Navidad es un muñeco de nieve como el de
+  la foto.** Yesid, el 02-12-2026, viendo a DAN en 3D (la vista previa del código de
+  Three.js que él mandó): «el robot se llame D.A.N.Y y me gustaria que tenga un diseño asi
+  como el de la foto por esta fecha de navidad». Mandó la foto de un muñeco de nieve
+  clásico:
+  - sombrero café de fieltro con nieve;
+  - bufanda tejida de rayas rojas y verdes, con flecos;
+  - ojos grandes con cejas, nariz de zanahoria, sonrisa y cachetes rosados;
+  - tres botones de carbón y brazos de rama.
+
+  El mismo día mandó, sin texto, el código de un visor 3D de un muñeco de nieve y la
+  imagen de cómo debía verse: tres vistas, malla, ejes, rotar y acercar. Cambia el nombre
+  de PN-72.
+  - → *Sin preguntar:*
+    - en el motor, el nombre cambió como con PN-72: en el globo, en «Esconder a
+      D.A.N.Y», en los avisos, en «Mi cuenta» y en lo que lee el lector de pantalla. El
+      código sigue diciendo Glosin, y quien ya lo escondió no lo ve volver;
+    - la vista previa también se llama D.A.N.Y, con su traje de Navidad igual al muñeco
+      de la foto. Arranca en el visor de su código, y con «Verlo en el motor» se ve en la
+      esquina de la pantalla.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - en voz alta se dice «Dani», porque la voz del navegador deletrea «D.A.N.Y»;
+    - el visor muestra las tres vistas a la vez, como su imagen, y no una a la vez como su
+      código. En el celular va una a la vez.
+  - Si va en 3D o con el dibujo plano: P-291.
+  - *Más tarde, el mismo 02-12*, con la imagen de la «Guía interactiva: muñeco de nieve
+    3D», pidió primero: «quiero que se vea como este muñeco no como un muñeco echo en
+    paint de circulos y palos». Después: «quiero este muñeco tal cual literal osea el
+    mismo no quiero otro». El muñeco es el de su imagen, no uno parecido.
+    - *Lo propuso Claude (falta que lo confirme):* sacarlo con una IA que convierte la
+      imagen en 3D (Hunyuan3D o TRELLIS, en Hugging Face). Para eso hacen falta la
+      imagen como archivo y su sí para subirla.
+    - Él dijo «sí, súbala a Hugging Face». Como desde aquí no se pudo, él mismo lo pasó a
+      3D con TRELLIS desde el celular y mandó el modelo. La vista previa ya usa su
+      muñeco.
+  - *Más tarde, el mismo 02-12*, a «¿lo meto así al motor de verdad, en lugar del D.A.N.Y
+    plano de hoy (P-291)? Si dice que sí, el muñeco 3D va en la esquina del motor, y en
+    los PC que no puedan mostrar 3D se queda el D.A.N.Y plano», contestó: «si». Desde
+    ese día, en el motor, D.A.N.Y es su muñeco en 3D (`static/dany3d.js`, con el modelo
+    en `static/dany/`). Como pidió el diseño «por esta fecha de navidad», sale con el
+    tema de Navidad (del 1 de noviembre al 31 de diciembre); el resto del año, el robot
+    plano.
+    - *Lo propuso Claude (falta que lo confirme):*
+      - va en el mismo botón y del mismo tamaño que el plano: sobre la caja de
+        «Analizar» y en la barra de arriba. El globo, los corazones y «Esconder a
+        D.A.N.Y» son los de siempre;
+      - en un PC sin tarjeta de video también queda el plano. Ahí el 3D lo dibuja el
+        procesador: en el contenedor, el navegador pasó de gastar el 5 % de un núcleo a
+        gastar el 363 % (medido el 02-12);
+      - la foto del color del muñeco va a 512 puntos y no a 1024: en el botón se ve
+        igual (se comparó foto a foto) y el archivo pesa menos de 500 KB.
+  - *Más tarde, el mismo 02-12*, viendo a D.A.N.Y en el PC de cartera: «no me convence
+    como podriamos mejorarlo ese robot?» y «es que solo salio con un solo brazo». Se le
+    mostró la propuesta (los dos brazos, la nieve blanca, más nítido y más grande en
+    «Analizar») y dijo: «me gusta la propuesta». Desde ese día:
+    - el brazo que faltaba es la copia en espejo del otro. TRELLIS lo había borrado: en
+      su imagen pasa por encima del menú del visor, café oscuro sobre fondo gris oscuro;
+    - la nieve es mate y sale blanca, como en su imagen (metálica salía gris: 156 de 255
+      contra 200);
+    - se dibuja con el doble de puntos: se ve nítido en una pantalla normal;
+    - sobre la caja de «Analizar» mide 130 puntos (antes 80). En la barra de arriba sigue
+      del tamaño del plano.
+    - *Lo propuso Claude (falta que lo confirme):* para tener el brazo exacto de su
+      imagen, y no la copia, repetir TRELLIS con la imagen limpia (sin el menú y con
+      fondo claro).
+  - *El mismo 02-12, por la tarde*, con el muñeco ya en el PC: «los botones salieron
+    torcidos». En su imagen son 3, en línea, en el centro del pecho; TRELLIS le puso 4, en
+    zigzag. Desde ese día el muñeco del motor tiene los 3 en línea, como en su imagen.
+    *Lo hizo Claude, siguiendo la imagen:* se quitó el cuarto botón y el de abajo se corrió
+    a la línea de los otros dos, con el relieve y la pintura del del medio
+    (`tools/preparar_modelo_dany.py --enderezar-botones`, ver `static/dany/LEEME.md`).
+
+  *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
+  `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -9204,6 +9464,13 @@ detalle está en
       --desde-los-pdf --tercero 901541021`, con los mismos pasos de DS-23: el
       XML y el CUV del share, y el CUV validado;
     - el primer cargue es un piloto de esta nota con `--con-cabeza` (G-31).
+- **AR-02 · El «dispensario cartagena» es el Hospital Naval de Cartagena** (tercero
+  901541021). El 26-11 Yesid habló de la clave «para subir la nota a dispensario
+  cartagena». El 02-12-2026, a «¿El «dispensario cartagena» que mencionó el 26-11 es el
+  Hospital Naval de Cartagena?», contestó: «si». → *Sin preguntar:* sus notas van al portal
+  de la Armada con `--portal armada` (AR-01), y la clave es `ARMADA_PASSWORD`; no hay un
+  «SIMED Cartagena» aparte. *(02-12-2026 · chat de ese día ·
+  `bitacora/2026-12-02_1718_armada-277775-lo-que-mostro-el-pc.md`)*
 
 ### 5.17 /prime: todo el proceso desde la página, para el gestor (desde el 25-11-2026)
 
@@ -9820,6 +10087,368 @@ mensaje de Yesid del 01-12-2026.
      iguales: solo el plazo de responder, con sus umbrales.
   - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
     `docs/RELOJ_CINCO_HITOS.md`.
+- **PU-31 · Los temas animados (F11, F12 y F13): la regla de aceptación.** «esos temas los
+  quiero bien programados como de página hecha con mucha programación y dedicación, no que
+  suene a pura página web hecha con IA» *(02-12-2026 · Yesid)*
+  - **Qué quiere decir.** Cada tema se dibuja y se programa a mano, con su propia idea.
+    Ninguno sale de copiar el anterior y cambiarle el color.
+  - **No adelanta los temas.** Siguen en la semana 4 (PU-08), en el orden F11 → F12 → F13,
+    y F3 va primero.
+  - **De dónde sale cada cosa:** «el dónde y el reparto, del plan §6; el 30 KB total y el
+    fondo detrás del contenido, del presupuesto y de las siete reglas del plan §6». Lo
+    demás viene del bloque «la regla de los temas» que mandó Yesid el 02-12-2026. Ese
+    mismo día se corrigió donde chocaba con el plan (P-292: manda el plan). El punto 6
+    del plan está resumido en PU-06.
+  - **La regla de aceptación.** Cada punto se puede medir, y el que no se pueda medir no
+    entra:
+    - a) **Dónde vive cada tema.** No son disfraces nuevos ni viven en
+      `static/temas-festivos.js`: son la capa de movimiento de los 16 temas de color que
+      ya existen, con el mismo identificador y una sola lista. Esa lista es el catálogo
+      `tools/temas_de_color.py`, que se importa y no se copia. Un generador nuevo,
+      `tools/temas_animados.py`, escribe `static/temas-animados.css` y
+      `static/temas-animados.js`. No hay estilos del tema sueltos en las páginas, y ningún
+      tema edita `static/index.html` a mano: se engancha por JavaScript, como
+      `temas-color.js`;
+    - b) tres piezas dibujadas a mano por tema, ni una más: el fondo que se mueve (el
+      ambiente, una sola capa), el adorno de la cabecera (la firma, en SVG escrito a mano y
+      con nombre) y un micro-movimiento;
+    - c) **el JavaScript:** un solo JS compartido que engancha las capas, cero JS por cuadro
+      y nada de `requestAnimationFrame` para mover. El movimiento es CSS;
+    - d) lo que se mueve va en `transform` y `opacity`. Nada de animar `top`, `left`,
+      `width`, `height`, `box-shadow` ni `filter` en bucle;
+    - e) `prefers-reduced-motion` se respeta de verdad. «Pausar el movimiento» detiene el
+      movimiento, así no queda gastando el computador, y se recuerda en el navegador;
+    - f) con la pestaña oculta se para, y al volver sigue;
+    - g) **el fondo que se mueve** va fijo detrás del contenido, y se ve. El papel no se
+      disfraza: dentro de `#p-analizar .result-area` y de `#f-factura-conceptos` no entra
+      nada del tema;
+    - h) el contraste se mide y va en el PR: texto ≥ 4,5:1 y títulos grandes ≥ 3:1, sobre el
+      tono más claro y el más oscuro del movimiento, con el par de colores y el número;
+    - i) cero internet: `grep -nE "https?://|@import"` sobre los dos archivos generados da
+      0;
+    - j) sin fotos ni archivos de imagen nuevos. Si Yesid las quisiera, es otra decisión;
+    - k) **el peso:** ≤ 30 KB entre los dos archivos generados, con los 16 temas dentro,
+      medido con `wc -c` sobre los dos, y el número en el PR. No son 30 KB por tema;
+    - l) el brief de una línea, escrito antes de programar: material, movimiento y
+      geometría. Va en la entrada del tema en el generador, y el que no se pueda describir
+      así no está listo;
+    - m) claro y oscuro (`body.dark`), cada uno con sus colores;
+    - n) «Quieto / Suave / Festivo» se nota:
+      - Quieto: ninguna capa en movimiento;
+      - Suave: una capa, a media velocidad;
+      - Festivo: todas.
+
+      Quieto no es lo mismo que la pausa, y la ayuda de la pantalla lo dice. El control
+      queda en «Mi cuenta», debajo del selector de temas;
+    - ñ) **los 16** son los temas de color, con sus identificadores de `TEMAS`: azul-noche,
+      oceano, turquesa, pino, cielo, cobalto, indigo, lavanda, uva, orquidea, rosa, cafe,
+      arena, grafito, pizarra y acero. Es `cafe`, no `cafe_santander`, y `azul-noche`, no
+      `azul_noche`. El de alto contraste va aparte y no se anima. El disfraz de temporada
+      se sigue poniendo encima: «Un tema animado no reemplaza el disfraz».
+  - **Prohibido, porque suena a página hecha con IA:**
+    - el mismo degradado de tres colores en los 16;
+    - tarjetas redondeadas idénticas, sombras grandes y difusas, o vidrio esmerilado;
+    - emojis de adorno (solo en la lluvia del aviso, como hoy);
+    - float, pulse, spin o fadeIn copiados en cada tema;
+    - manchas y olas de banco de imágenes;
+    - texto de relleno, en inglés o lorem;
+    - CSS armado pegando pedazos, con nombres como `.tema-1-capa-2`.
+  - **Sobre lo que ya hay.**
+    - Sin página nueva, sin framework, sin bundler y sin dependencia nueva.
+    - Lo que sirva para los 16 va una sola vez, en los dos archivos generados.
+    - Siguen en verde las pruebas de Halloween, Navidad, los festivos, la Pre-auditoría
+      disfrazada y el menú con nieve.
+    - Las capas no salen al imprimir (`@media print`), no reciben clics
+      (`pointer-events: none`) y el lector de pantalla no las lee (`aria-hidden`).
+  - **Las pruebas nuevas,** sin navegador y una por regla:
+    - los 16 temas de color tienen su capa de movimiento, con el mismo identificador, y
+      ninguno de más;
+    - los dos archivos generados no pasan de 30 KB juntos, no traen `http`, `@import` ni
+      `url()` de afuera, y son iguales a lo que se commitea;
+    - cada tema trae su brief;
+    - ninguna animación mueve `top`, `left`, `width`, `height`, `box-shadow` ni `filter`;
+    - todo respeta reduced-motion y no sale al imprimir;
+    - la pausa tiene `aria-pressed` y se guarda;
+    - el control cambia las capas en movimiento, contándolas.
+  - **El orden en la semana 4, con el reparto del plan:**
+    1. F11: el motor, el control «Quieto / Suave / Festivo» y, primero, el piloto completo:
+       Azul noche;
+    2. Yesid lo mira en el PC, en claro y en oscuro, con Azul noche escogido en «Mi
+       cuenta». Las capturas van fuera del repositorio;
+    3. solo si lo aprueba, F11 se completa con Océano, Índigo y Grafito;
+    4. F12: Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva;
+    5. F13: Orquídea, Rosa, Café de Santander, Arena, Pizarra y Acero, más «Pausar el
+       movimiento» en la cabecera, la pausa con la pestaña escondida y
+       `static/temas-animados.html`.
+
+    «Un piloto rechazado no se corrige 16 veces, se corrige una.»
+  - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
+    bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
+    (d). Están en P-292, sin decidir.
+
+- **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
+  Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
+  ya desplegué y abre». *(02-12-2026 · Yesid)* Con eso también confirmó que F3 quedó
+  desplegado y que el motor abre (PU-16). Quedó así:
+  1. **El sello sale sin IA.** Lo arma el motor al analizar, con lo que ya calcula:
+     - qué soportes pide la glosa, y en qué PDF radicado y en qué página los halló;
+     - la revisión de citas contra esos PDF.
+
+     No hace llamadas de más a la IA; el número exacto sale de ai_calls.
+  2. **Las tres marcas:**
+     - **Verificado:** cada soporte que pide la causal se halló en un PDF radicado, con
+       archivo y página; el escrito lo cita, y la revisión no encuentra folios ni frases
+       inventadas. En tarifas y cobertura, la prueba es lo que cita: la norma o la
+       cláusula tiene que existir.
+     - **Refutado:** el escrito cita un folio o una frase que no está en lo que se leyó.
+     - **No verificado:** todo lo demás, con el motivo: un soporte no se halló, los PDF no
+       se pudieron leer, o el escrito no dice dónde está la prueba.
+  3. **Se guarda por ítem**, junto con la huella del escrito, igual que el veredicto de la
+     glosa. Si el escrito cambia después, el sello dice «el escrito cambió».
+  4. **Los ítems viejos no se adivinan.** Sin el análisis no se pueden mirar los folios
+     contra los PDF. Quedan «sin sello», se cuentan aparte, y el indicador 3 se mide sobre
+     lo analizado desde F2.
+  5. **Las 1.035 glosas sin ningún ítem** (el cuadre 2 de F0): primero, una herramienta de
+     solo lectura que diga por qué cada una no tiene ítems. No se les crea ni se les
+     inventa ninguno.
+  6. **Dónde se ve y qué frena:**
+     - va una chapa por concepto en la ficha de la Bandeja, nunca en el papel que se
+       radica;
+     - el sello no frena nada por sí solo, porque no se agrega una red sin quitar otra; los
+       frenos de hoy siguen igual;
+     - el antes y el después con 10 glosas grabadas lo corre Yesid en el PC, con la
+       repetición de glosas grabadas.
+  - *Lo propuso Claude, y Yesid lo aprobó tal cual.* Cómo quedó:
+    `docs/EVIDENCIA_POR_ITEM.md`.
+  - *Lo que Claude precisó al programarlo (lo propuso Claude):*
+    - refutan cinco hallazgos de la revisión de citas, cuando son graves (severidad ALTA):
+      el folio inventado, la frase que no es literal, lo atribuido a un artículo que no
+      trata de eso, la norma que no existe y el artículo que no existe usado como
+      fundamento;
+    - dejan sin verificar los hallazgos de un soporte que no se leyó;
+    - en tarifas y cobertura, el escrito tiene que citar al menos una norma, una
+      sentencia o una cláusula.
+  - *El antes y el después, medido el 02-12-2026* (F2 fusionado en el #1385 y
+    desplegado; Yesid corrió las dos herramientas en el PC y pegó su salida en el chat):
+    - **La repetición de las 10 últimas glosas grabadas**
+      (`REPETIR_GLOSAS_GRABADAS.cmd --ultimas 10`, código a2f683de0):
+      - el sello, con la misma regla sobre los dos escritos: verificado con soporte,
+        9 → 9; no verificado, 1 → 1; refutado, 0 → 0;
+      - la no verificada es la #3903, el escrito con código N/A de la HUS0000576726: «El
+        escrito no dice en qué documento y en qué página está la prueba»;
+      - el costo: cero llamadas de más a la IA;
+      - peores, 0. Las 7 que salen «cambió» tienen el mismo escrito; solo les falta el
+        aviso «no se leyeron los folios de los soportes», que pone la pantalla de
+        «Analizar glosa» (`app/api/routers/analizar.py`) y que la repetición no corre.
+        Lo vio Claude; el arreglo de la repetición va con F5.
+    - **Las glosas sin ningún ítem** (`GLOSAS_SIN_ITEMS.cmd`): 1.036 (la línea base contó
+      1.035). Las 1.036 entraron por «Analizar» o por un Excel sin las columnas de la
+      recepción (TEXTO_SUELTO), y todas tienen escrito. Las que más: Dispensario, 638;
+      FAMISANAR, 212.
+
+- **PU-33 · Un solo PR con todo lo pendiente, sin parar entre frentes.** «sigue con todo
+  lo pendiente no pares nome hagas mil PR por cada cosa ojala empaqueta todo en uno sale y
+  listo» *(02-12-2026 · Yesid, después de fusionar el #1387 a la 1:16 p. m.)*
+  - **Cambia dos reglas del plan:**
+    - «Un PR por frente» (PU-02, plan §2): ahora va un solo PR, con todos los frentes y
+      arreglos de la tanda, cada uno con su parte en la descripción, su bitácora y sus
+      pruebas;
+    - esperar el despliegue entre frente y frente (PU-16): no se para. El despliegue y la
+      confirmación de que el motor abre se hacen una vez, con el PR del paquete.
+  - **Sigue igual:** la batería local en VERDE antes del PR (ahora una sola, sobre todo el
+    paquete), el PR en borrador, la rama `opencode/<tema>`, nada directo a
+    `motor-glosas`, y las preguntas nuevas a Yesid antes de decidirlas (PU-14).
+  - El primer paquete es la rama `opencode/paquete-del-02-12`.
+
+- **PU-34 · El área que corrige cada causa de glosa (F4): la de la propuesta.** «sí a las
+  áreas, sigue con F6» *(02-12-2026 · Yesid, al leer la propuesta de P-294)*. Cada familia
+  de causa va a esta área:
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  `app/data/area_por_causal.json` queda con «confirmada»: true, y el informe de causa raíz
+  ya no dice que es una propuesta. Si una causa debe ir a otra área, se le pone su propia
+  línea en «por_codigo», que manda sobre la de su familia.
+
+- **PU-35 · Lo que Claude puede resolver, lo resuelve: no lo deja esperando una respuesta.**
+  «tuviste toda la noche para trabajar y se quedo pensando una respuesta que la podia
+  perfectamente solucionar usted mismo» *(03-12-2026 · Yesid, al ver que P-296, P-297,
+  P-298 y P-299 quedaron esperando su respuesta)*.
+  - **Cómo se lee** (lo propuso Claude, con la frase de arriba):
+    - una pregunta que se puede contestar con el repositorio, la norma que el motor ya
+      tiene o los datos que Yesid ya pasó, la contesta Claude, la hace y la anota como
+      «resuelta por Claude (PU-35)», con la razón;
+    - solo va a Yesid lo que de verdad no se puede saber desde aquí: un dato que solo
+      está en el PC o en la cabeza de alguien, o una decisión que compromete plata o
+      responsabilidad del hospital y no tiene vuelta atrás. Aun así, primero se adelanta
+      todo lo que no depende de esa respuesta.
+  - **Cambia PU-14** («las preguntas nuevas a Yesid antes de decidirlas») para lo que
+    Claude puede resolver.
+
+### 5.19 NUEVA EPS: certificados de radicación de FACTRAMED (desde el 03-12-2026)
+
+Yesid lo pidió el 03-12-2026, con los pantallazos del camino en el portal
+(`neps.auditoriavco.com/cuentas/`) y el certificado del lote 657906. Los robots son
+`tools/descargar_certificados_nueva_eps.py` y `tools/consolidar_certificados_nueva_eps.py`,
+con el lanzador `tools/DESCARGAR_CERTIFICADOS_NUEVA_EPS.cmd` y la guía
+`tools/LEEME_certificados_nueva_eps.txt`. Los usuarios de las tres cuentas los dio en el
+chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
+
+- **NE-08 · Se bajan los certificados de todos los lotes de 2025 a la fecha, de las tres
+  cuentas, cada uno en una carpeta con el número del lote.** Yesid, 03-12-2026: «esta
+  esta dividida por tres usuarios […] necesitamos entrar a la pagina a descargar unos
+  radicados todos lo que se tengan de 2025 a la fecha, en radicacion buscamos - mis
+  radicaciones - lote a lote vamos a ir donde dice resumen - luego acciones y descargar
+  certificado y vamos armando los pdf por carpetas con el numero del lote». → *Sin
+  preguntar:* desde el 01-01-2025 hasta hoy, `<carpeta>\<lote>\` con el PDF que entrega el
+  portal, con el nombre que trae (`Certificado_Radicacion_<lote>_<guid>.pdf`).
+  - *Lo propuso Claude:*
+    - la carpeta es `D:\USUARIO CARTERA\Documents\NUEVA EPS CERTIFICADOS DE RADICACION\`,
+      sin fecha en el nombre, para que una corrida de otro día siga donde iba (en un PC
+      sin esa carpeta, `Documentos\…`, como NE-07);
+    - cada persona entra a mano en la ventana del robot, como en el robot de respuestas
+      (NE-05): el robot no escribe, no lee y no guarda usuarios ni claves;
+    - Mis Radicaciones se filtra mes por mes. Si el portal no deja un mes entero, o la
+      tabla llega a 1.000 lotes, el mes se parte en dos;
+    - después del filtro de cada mes se pide aparte su último día, con un filtro de dos
+      días (desde la versión E, del mismo 03-12). Con las tres cuentas listadas (7.671
+      lotes), ningún lote caía en el último día de ningún mes: es lo que pasa si el
+      «Hasta» del portal no incluye ese día. El filtro del mes no se alarga: un rango de
+      32 días nunca se le ha pedido al portal. El robot dice cuál de las dos formas es,
+      según lo que el portal devuelve
+      (`bitacora/2026-12-03_1229_nueva-eps-el-ultimo-dia-de-cada-mes-en-el-listado.md`);
+    - después de dos lotes bajados con el botón, si la dirección de la descarga lleva el
+      código del lote, se pide directo para los demás (el «atajo»), y cada PDF se
+      comprueba igual: que sea PDF y que sea de ese lote.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_0959_nueva-eps-certificados-de-radicacion-por-lote-y-consolidado.md`)*
+- **NE-09 · El consolidado en Excel lleva el lote, el número de radicado, el número de
+  factura y el valor radicado.** Yesid, 03-12-2026: «luego de tener todo estos
+  certificados vamos hacer un consolidado en excel donde me traiga el numero del lote -
+  numero de radicado - numero de factura - valor radicado». → *Sin preguntar:* esas
+  cuatro columnas, en ese orden, primero, en la hoja FACTURAS RADICADAS, una fila por
+  factura, con los datos tal como los trae el certificado.
+  - *Lo propuso Claude:*
+    - para rastrear cada fila (mandamiento 10), van además la fecha de radicación, la
+      factura como en Dinámica (HUS y diez dígitos) y el certificado de donde salió, con
+      enlace al PDF;
+    - la hoja RESUMEN POR LOTE compara lo que dice cada certificado (cantidad de
+      facturas y «Total Radicado») con lo leído. Lo que no cuadra va en amarillo y en
+      REVISAR, igual que una factura que sale en dos lotes;
+    - las «FACTURAS NO RADICADAS» del certificado van en su propia hoja.
+  - *Lo verificó Claude con el certificado real:* el del lote 657906 trae las fechas y los
+    valores en formato de Estados Unidos («11/5/2026 7:45:53 AM», «$ 6,516,200.00») y Mis
+    Radicaciones dice 5/11/2026 para ese mismo lote. En el Excel van como fecha (5 de
+    noviembre) y como número. Las 18 facturas suman lo que dice el certificado.
+  - *Lo propuso Claude (falta que lo confirme), con la muestra real del mismo 03-12:* al
+    terminar la segunda cuenta no cuadraban 207 de 5.686 certificados. Los 192 de la
+    muestra que mandó Yesid eran de tres clases, y así los entrega el portal:
+    - los vacíos (170), sin fecha de radicación, sin «Total Radicado» y sin facturas, y
+      los que traen todas sus facturas en «FACTURAS NO RADICADAS» (20), van en la hoja
+      SIN FACTURAS RADICADAS, con lo que Mis Radicaciones muestra de ese lote. No van en
+      REVISAR: no son un error de lectura;
+    - los de «RADICACIÓN NOTAS DE AJUSTE» (2) van en la hoja NOTAS DE AJUSTE, con el
+      número de la nota. No van en FACTURAS RADICADAS, no suman en el valor radicado y
+      no cuentan como factura en varios lotes;
+    - en NO RADICADAS se dice si esa factura sí quedó radicada en otro lote.
+
+    Qué se hace con esos lotes es P-304.
+
+  *(03-12-2026 · chat de ese día · la misma bitácora y
+  `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`)*
+- **NE-10 · De los lotes con el certificado vacío sí se averigua qué facturas tenían: el
+  robot lee su «Resumen» en el portal.** Yesid, 03-12-2026, cuando se le ofreció que el
+  robot leyera la pestaña «Facturas» de esos lotes: «si arregla el bot apara los lotes
+  vacios». → *Sin preguntar:* el robot lee el «Resumen» de cada lote vacío (opciones 5 y 6
+  del lanzador, `--vacios`) y el consolidado lo muestra.
+  - *Lo propuso Claude:*
+    - se leen los campos de «Lote» y las pestañas «Detalle» y «Facturas», con todas las
+      páginas de cada tabla. El robot solo mira: no abre «Acciones» ni oprime nada que
+      guarde;
+    - van en las hojas FACTURAS DE LOTES SIN RADICAR y DETALLE DE LOTES SIN RADICAR, con
+      las columnas como las trae el portal, y de cada factura se dice si quedó radicada
+      en otro lote;
+    - antes se lee un lote de comparación, uno con certificado normal. Si las facturas de
+      su pestaña no son las de su certificado, el robot lee un solo lote vacío, deja las
+      pantallas en `_robot\mapa_resumen` y para;
+    - se leen solo los vacíos (204). Los 25 con todas sus facturas en «FACTURAS NO
+      RADICADAS» no: de esos el certificado ya dice cuáles son.
+  - *Lo verificó Claude con el piloto en el portal de verdad (03-12-2026, lo corrió
+    Yesid):* en el lote de comparación 720847 el robot leyó en la pestaña «Facturas» las
+    mismas 10 facturas de su certificado. El primer lote vacío, el 23866, también viene
+    sin facturas en el portal: «Detalle» y «Facturas» traen su tabla sin renglones, aunque
+    Mis Radicaciones dice 24 facturas.
+  - *Lo verificó Claude con las tres cuentas (03-12-2026, las corrió Yesid):* los 204 lotes
+    vacíos vienen sin facturas en el portal. Esa pestaña se titula «Facturas radicadas» y
+    solo lista lo radicado: el «Resumen» no dice qué facturas traían. En las tres cuentas
+    el lote de comparación trajo las mismas facturas de su certificado (10, 10 y 15).
+  - *Lo que baja «Acciones» (03-12-2026, lo subió Yesid, del lote 657906, que es
+    normal):* el «registro de información transaccional» trae por factura el radicado, la
+    factura, el valor y las fechas; la «liquidación», lo aprobado y lo glosado. Las 18
+    facturas del registro son las mismas 18 del certificado. *Falta mirar* qué baja en un
+    lote vacío.
+  - *Lo propuso Claude (03-12-2026), no es decisión de Yesid:* como el portal no dice qué
+    facturas traían, el consolidado cruza cada lote vacío con los lotes que sí quedaron
+    radicados, por la cantidad de facturas y el total que Mis Radicaciones dice de él
+    (hojas CRUCE DE LOTES VACÍOS y FACTURAS DEL CRUCE). El caso que lo mostró: el vacío
+    23866 (24 facturas, $ 6.840.642) y el 23852, radicado ese día con las mismas dos
+    cifras. Es una coincidencia de dos números, no algo que diga el portal; el Excel lo
+    dice así.
+  - *Lo que salió en el PC (03-12-2026, lo corrió Yesid con la versión H; Excel de las
+    3:46 p. m.):* los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios
+    (lotes de una factura de precio fijo). Ninguno quedó sin lote. Ese Excel es el
+    archivo final del pedido de Yesid.
+  - *Una cuenta de Claude que salió mal y se corrigió:* antes de esa corrida se dijo que
+    24 lotes no coincidían con ninguno. Se había contado sin lo que Mis Radicaciones dice
+    de los lotes radicados. En el PC sí está, y los 24 coinciden.
+  - *El cruce se examina solo en cada corrida* (versión I), con los lotes que traen todas
+    sus facturas como NO RADICADAS, de los que sí se saben las facturas. El Excel dice
+    cómo le fue.
+
+  *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`
+  y `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
+- **NE-11 · Con el consolidado sale también un resumen: cinco hojas y una tabla
+  dinámica.** Yesid, 03-12-2026, con el consolidado final ya hecho: «ayudame a consolidar
+  la informacion de ese excel que sea mas entendible y sin tantas hojas ojala con una
+  buena tabla dinamica echa por power bi usa algun plugin o algo que tengas de excel para
+  hacerlo mucho mejor y a tus preguntas toma la mejor decision». → *Sin preguntar:* cada
+  vez que se arma el consolidado sale al lado `RESUMEN_CERTIFICADOS_NUEVA_EPS_<fecha>.xlsx`
+  (`tools/resumen_certificados_nueva_eps.py`). El consolidado de once hojas se sigue
+  armando igual: es el detalle.
+  - *Lo propuso Claude (cómo quedó el resumen):*
+    - cinco hojas: RESUMEN, TABLA DINÁMICA, LOTES, FACTURAS y PENDIENTES;
+    - cada lote lleva su estado en palabras: «Radicado», «Radicado en parte», «Notas de
+      ajuste», «Vacío: repetido de otro lote», «Vacío: coincide con varios lotes»,
+      «Vacío: no coincide con ninguno», «No radicado: quedó en otro lote», «Sin radicar»
+      y «Para revisar». El vacío repetido sale del cruce por cantidad y total, que es una
+      coincidencia de dos números: el Excel lo dice así;
+    - la tabla dinámica es de Excel y trae los meses en las filas, con filtro por el
+      estado del lote y por quien radicó;
+    - las cifras del RESUMEN son fórmulas sobre las otras hojas.
+  - *Lo que decidió Claude porque Yesid dijo «a tus preguntas toma la mejor decision».*
+    Eran las cuatro preguntas de P-304. Si él dice otra cosa, se cambia:
+    - las 43 facturas sin radicar en ningún lote van en la hoja PENDIENTES. Volver a
+      radicarlas le toca al hospital;
+    - en los 238 lotes con dos totales, el valor radicado es el que suma el certificado.
+      La diferencia queda por lote en la hoja LOTES. A NUEVA EPS no se le escribe nada
+      mientras él no lo pida;
+    - las notas de ajuste siguen aparte, sin sumar en el valor radicado;
+    - la «liquidación» de todos los lotes no se baja.
+  - *Power BI:* desde un chat no se puede armar un archivo de Power BI. Las hojas LOTES,
+    FACTURAS y PENDIENTES van como tablas con nombre (Lotes, Facturas y Pendientes), que
+    Power BI y Power Query cargan directo.
+  - *Sin comprobar:* el resumen se validó contra el formato oficial de Excel y se abrió
+    con LibreOffice. Con Excel de verdad lo abre Yesid.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_1705_nueva-eps-el-resumen-de-cinco-hojas-con-tabla-dinamica.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -10095,6 +10724,46 @@ aquí y pasa a su frente.
   - *05-11-2026:* se anotó primero como P-82, el mismo número de «AXA: el
     valor de cada servicio para AXA (VR ENT)», que se anotó antes. Se
     renumeró a P-172 sin cambiarle el texto.
+- **P-302 · COOSALUD en el motor: las seis partes.** Yesid, 03-12-2026: «quiero que
+  todo eso que hacemos por fuera el motor lo haga directamente». *Lo propuso Claude*,
+  en una página como pide PRI-08 (copia en `docs/ARQUITECTURA_COOSALUD_EN_EL_MOTOR.html`):
+  1. el paquete nuevo: ZIP y hoja de Cartera → consolidados, plazos, planilla de VCO,
+     CALIDAD, listas, piloto y SOPORTES;
+  2. contestar en VCO desde el paquete, por la cola de Lotes;
+  3. OBJECIONES para DGH, con la base buscada por el agente del PC;
+  4. el MASIVO y el correo para el Ing.;
+  5. el GI y la carpeta;
+  6. lo suelto, como fichas de Robots.
+
+  Va por fuera del orden del plan único (PU-01, PU-05). *Mientras tanto:* no se
+  construye nada (PRI-08: «No empieces a construir sobre suposiciones»).
+  *(03-12-2026 · `bitacora/2026-12-03_0847_coosalud-en-el-motor-…` · decide Yesid)*
+  → *Respondida el mismo 03-12: «lo aprueba y que todo esto no sea aparte que se
+  integre bien con lo que ya tenemos hoy en el motor» (CO-32).*
+  - *03-12-2026:* se anotó primero como P-299, el mismo número de «Dos entidades salen
+    partidas en dos nombres en los informes», que otro chat anotó antes (el 02-12). Se
+    renumeró a P-302 sin cambiarle el texto. El commit 2f011c9f todavía la nombra P-299.
+- **P-300 · Las glosas de COOSALUD de la bandeja cuando se contesta el paquete.** Unas
+  500 de las 707 glosas que listó `recomponer_texto_de_conceptos.py` el 03-12 son de
+  COOSALUD: están en la bandeja, traídas de DGH, y se contestan en VCO con la planilla
+  del paquete. *Lo propuso Claude:* que el motor las marque respondidas con el mismo
+  código y el mismo texto que fueron a VCO. La otra opción es dejarlas aparte, como hoy.
+  Sin comprobar: cómo cuentan hoy en Vencimientos y en la línea base. *(03-12-2026 ·
+  ídem · decide Yesid)*
+  → *Respondida el mismo 03-12 con «que todo esto no sea aparte» (CO-32). Claude la
+  entendió como la primera opción; va con la Parte 4.*
+  - *Estado (03-12-2026):* hecho, con «Anotar en la bandeja» en la página del paquete.
+    *Lo propuso Claude* (él no lo ha visto):
+    - cada concepto del MASIVO que está en la bandeja recibe el código y el texto del
+      MASIVO, que son los de VCO (CO-25), por el camino de la bandeja: la glosa que
+      contesta el concepto (PN-82), con veredicto LISTO de origen «VCO_PAQUETE»;
+    - no se toca un concepto ya escrito, ni la calidad a tiempo sin texto, ni una glosa
+      decidida, con nota crédito o ya radicada;
+    - con el GI del paquete y el pantallazo de cierre de VCO de la factura (CO-31), la
+      glosa con todos sus conceptos contestados queda radicada ante la entidad, con el GI y
+      la fecha del pantallazo. No pasa por los frenos de «Marcar radicada»: la respuesta ya
+      salió en VCO, y esto solo lo anota. Sin pantallazo no se radica;
+    - se hace con el botón, después de que la página muestra qué va a tocar; no solo.
 
 ### OBJECIONES para DGH
 
@@ -10800,6 +11469,52 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
+- **P-304 · NUEVA EPS: los lotes cuyo certificado no trae facturas radicadas.** En la
+  muestra del 03-12-2026 eran 190: 170 con el certificado vacío (dice «Cantidad de
+  facturas», pero no trae fecha, total ni facturas) y 20 con todas sus facturas en
+  «FACTURAS NO RADICADAS». El certificado no dice qué pasó con ellos. Con los 7.671 lotes
+  de las tres cuentas (Excel que subió Yesid el 03-12-2026, hecho a las 12:33) son 229:
+  204 vacíos, que dicen tener 2.342 facturas, y 25 con todas en «FACTURAS NO RADICADAS»
+  (295 facturas). Aparte, de las 340 facturas distintas que salen como no radicadas, 43 no
+  aparecen radicadas en ningún certificado ($ 24.123.605,00). Las cuentas están en
+  `bitacora/2026-12-03_1333_nueva-eps-el-consolidado-nuevo-con-todos-los-certificados.md`.
+  Qué facturas tenían los lotes vacíos sí se averigua: lo dijo Yesid el 03-12-2026
+  (NE-10). El portal no lo dice (los 204 vienen sin facturas en su «Resumen»); el
+  consolidado los cruza con los lotes radicados por cantidad y total. Con los datos del
+  03-12-2026, corrido en el PC:
+  - los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios (lotes de
+    una factura de precio fijo). Son el mismo cargue subido varias veces;
+  - en 238 lotes de 7.464 comparados, el certificado no suma el «Total Facturado» de Mis
+    Radicaciones: en 172 suma de más ($ 896.985.671,25) y en 66 de menos
+    ($ 17.213.575,00). Los de más son casi todos de octubre de 2025 a mayo de 2026. Por
+    qué, no lo dice el portal. Están en la hoja RESUMEN POR LOTE (versión I, Excel de
+    las 4:09 p. m.);
+  - el cruce, examinado en el PC en los 25 lotes de los que se saben las facturas: halló
+    el lote correcto en 23, no se equivocó en ninguno y no dejó ninguno sin hallar;
+  - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
+    lote que sí quedó radicado. Los otros 2 (718245 y 718393, subidos el 2 de diciembre
+    de 2026: 39 facturas, $ 9.392.711) no están radicados en ningún lote de los que se
+    bajaron el 3 de diciembre;
+  - las 43 facturas sin radicar en ningún lote ($ 24.123.605) son esas 39 y 4 más, de
+    los lotes 250151, 256458, 668465 y 718562.
+
+  Las cuatro preguntas que faltaban ya no se le hacen. Yesid dijo el 03-12-2026 «a tus
+  preguntas toma la mejor decision», y Claude decidió (NE-11):
+  - las 43 facturas sin radicar en ningún lote van en la hoja PENDIENTES del resumen;
+  - en los 238 lotes, el valor radicado es el del certificado. A NUEVA EPS no se le
+    escribe mientras Yesid no lo pida;
+  - las notas de ajuste se quedan aparte;
+  - la «liquidación» de todos los lotes no se baja (7.671 descargas más, horas de robot
+    por cuenta).
+
+  Queda por hacer, y no es una pregunta: que el hospital vuelva a radicar las 43
+  facturas.
+
+  El consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas en NOTAS DE
+  AJUSTE (NE-09). Al portal solo se le mira el «Resumen» de los lotes vacíos.
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`
+  · decide Yesid)*
 - **P-160 · Por dónde se contestan las glosas de SANITAS y de UISALUD.** No lo
   dijo Yesid: sale de los correos ya enviados, que él subió el 03-11-2026.
   - **SANITAS**, inicial y ratificada: por correo a `glosas@colsanitas.com`,
@@ -11822,6 +12537,33 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   el mapa de defensa de la normativa, y llegó primero a la rama principal; esta pasó al
   siguiente libre. Los commits de la rama `opencode/linea-base-glosas` y el chat todavía la
   nombran P-288.
+- **P-293 · La fecha de recepción de HUS0000569913: el 19/11/2026.** *Contestada el
+  02-12-2026.* En la ficha de esa glosa (pantallazo de Yesid de las 10:42 a. m.) salían dos
+  fechas para el mismo plazo: arriba, «vence 09/12/2026», que es el VENCE del libro de
+  Cartera (PN-23); en el reloj de F1, «hasta el 11/12/2026».
+  - **La fila del libro de Cartera.** Yesid la mandó en un pantallazo, y dice tal cual:
+    GESTOR: Equipo Aseguradora · FECHA DE ENTREGA: 30/11/2026 · FECHA RADICACION:
+    15/10/2026 · FECHA DOCUMENTO DGH: 19/11/2026 · FECHA RECEPCION: 19/11/2026 · ENTIDAD:
+    U220154 - COMPAÑÍA MUNDIAL DE SEGUROS S.A. SC · FACTURA: HUS0000569913 · CONSECUTIVO
+    DGH: 198918 · VALOR GLOSA: $4.497.092 · VENCE: 9/12/2026. El documento DGH y la
+    recepción son del mismo día, así que la fila es coherente.
+  - **Yesid:** «asi se ve y para lo demas decide tu» *(02-12-2026 · Yesid)*
+  - **El vencimiento:** «el 9/12 del libro es el mismo plazo contado desde el 17/11; el
+    motor usa el 19/11 del DGH y da 11/12. Manda el DGH. El 9/12 queda como margen: la
+    respuesta se radica antes de esa fecha».
+    - Contado con los festivos del 2 y el 16 de noviembre y el 8 de diciembre: el 19/11 más
+      15 días hábiles da el 11/12/2026, que es lo que ya da el reloj; el 17/11 más 15 da el
+      9/12/2026, que es el VENCE del libro.
+    - El libro no cuenta mal los días hábiles: parte del 17/11. Manda el 19/11, porque es
+      la fecha del propio documento de la glosa en el DGH.
+  - **No se cambia nada:** ni la consulta del reloj, ni la regla de la fecha de recepción,
+    ni ninguna cifra del libro.
+  - **Dos datos, como evidencia para F1 y F2:** de la radicación (15/10) a la recepción
+    (19/11) hay 23 días hábiles, y de la recepción (19/11) a la entrega al equipo (30/11),
+    7.
+
+  *(02-12-2026 · Yesid, y lo demás con su «decide tú» · bloque «cierra P-293 y corrige
+  PU-31»)*
 - **P-290 · Lo que el mapa de defensa encontró en CO, CL y FA (Fase 2, segunda parte,
   MG-36).** El 02-12-2026 se cotejó lo que el motor le dice hoy a la IA en cobertura,
   pertinencia clínica y facturación contra el texto verificado de cada norma. Cambiarlo es
@@ -11868,6 +12610,52 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Se anotó primero como P-289.* El mismo 02-12, la P-289 de la línea base (arriba) llegó
   primero a la rama principal, y esta pasó al siguiente libre. El documento para validar se
   volvió a sacar con el número nuevo.
+- **P-291 · D.A.N.Y en el motor: ¿en 3D o con el dibujo plano vestido de muñeco de
+  nieve?** El 02-12-2026 Yesid vio a D.A.N.Y en 3D (la vista previa) y pidió un diseño
+  como el de la foto para Navidad (PN-97). Hay dos caminos:
+  1. **En 3D, como la vista previa.** Es el que se parece a la foto y a su imagen. Pero:
+     - Three.js se copia dentro del motor, unos 600 KB, para no depender de internet;
+     - necesita aceleración de video (WebGL). En el PC que no la tenga se queda el dibujo
+       plano de hoy.
+  2. **El dibujo plano de hoy (`static/glosin.js`), vestido de muñeco de nieve en
+     Navidad.** Es liviano y se ve en cualquier PC, pero no tiene volumen.
+
+  *Mientras tanto:* el motor sigue con el DAN plano de PN-88. *(02-12-2026 · la bitácora
+  de D.A.N.Y en 3D · decide Yesid)*
+  → *Resuelta el 02-12-2026.* Yesid: «si» (PN-97). En Navidad, el motor muestra su
+  muñeco en 3D; en los PC que no pueden con el 3D, el D.A.N.Y plano.
+- **P-307 · El tope de 30.000 letras del texto de la glosa importada.** El 03-12 el
+  `--aplicar` de `recomponer_texto_de_conceptos.py` rehízo 706 glosas, y 365 siguieron
+  cortadas: 279 de COOSALUD, que se contestan en VCO, y 86 de las demás entidades. El
+  campo que lee la IA admite hasta 50.000 letras. ¿Se sube el tope? Con más letras quedan
+  enteras más glosas, pero cada análisis de esas le manda más texto a la IA, y eso cuesta
+  más.
+  - *Mientras tanto:* el tope sigue en 30.000.
+  - *04-12-2026, la lectura del PC (con el #1411):* siguen cortadas 362, y no se rehace
+    ninguna.
+    - 277 son de COOSALUD.
+    - Las otras 85: FAMISANAR 31, MUTUAL SER 21, ADRES 16 (en la base sale con dos
+      nombres: «ADRES-ACCIDENTES…» 9 y «ADRES ACCIDENTES…» 7), DIRECCION DE SANIDAD 4,
+      POSITIVA 4, EPS FAMILIAR 2 y otras 7.
+    - En cada una de las 362, la IA no lee algunos conceptos: la marca solo sale cuando
+      falta alguno.
+  - *Corrección del 04-12-2026:* aquí decía que «ninguna causal queda por fuera» desde el
+    arreglo del 03-12. No era cierto: lo dijo Claude sin comprobarlo, y la lectura del
+    04-12 lo desmintió.
+  - *Lo hecho el 04-12-2026 (MG-35, lo propuso Claude):* cada glosa distinta entra primero
+    con lo mínimo, y si aun así faltan conceptos, el análisis lo dice antes de radicar.
+  - *Antes de decidir:*
+    - correr la lectura otra vez en el PC, cuando tenga el arreglo del 04-12;
+    - correrla también con `--tope 45000`, que muestra cuántas quedarían enteras con
+      45.000 letras sin guardar nada.
+
+    Así se sabe cuántas siguen cortadas con el reparto nuevo y cuántas se arreglarían
+    subiendo el tope. Con más de 45.000 habría que subir también el límite de 50.000 del
+    campo que lee la IA.
+  *(03-12-2026 · `bitacora/2026-12-01_0944_los-conceptos-repetidos-…` · decide Yesid)*
+  - *03-12-2026:* se anotó primero como P-306, el mismo número de «Validar» y «Mi día»,
+    que OpenCode fusionó antes (#1405). Se renumeró a P-307 sin cambiarle el texto. Los
+    commits 535e753c y ff0ff140 todavía la nombran P-306.
 
 ### Mesa de conciliación
 
@@ -13008,8 +13796,144 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   - Sigue pendiente del 27-11: por qué seis renglones de cobertura se fueron a la IA
     (hace falta la observación completa, del PC), el singular del texto del correo
     cuando va una sola factura (lo decide Yesid) y los anexos 2 y 3 de la Res. 2765
-    (#54).
+    (#54). → *03-12-2026:* los anexos 2 y 3 ya son datos del motor (P-301).
   *(28-11-2026 · bitácora del 27-11, 09:08 · aplicó Claude · confirma Yesid)*
+
+- **P-305 · Los días que se le dicen a una persona se cuentan hoy (03-12-2026).** Estaba
+  anotado dos veces como pendiente (01-12 y 03-12): la misma factura de POSITIVA
+  (HUS0000573099) decía «2 DÍAS» en la Bandeja y «Vence en 10 días» en el asistente de
+  «Analizar». El 03-12 Yesid dijo «ya desplegué y abre, sigue con lo pendiente».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35), aplicando PN-22, PN-23 y PN-24:*
+  1. **La causa:** el asistente de «Analizar», el panel de alertas, la cifra «pendientes»,
+     la campana y el correo de alertas leían el número guardado, que se escribe al
+     analizar o al importar y no se vuelve a contar. Lo que guarda «Analizar» ahí es lo
+     que le quedaba a la entidad de sus 20 días, no el plazo del hospital.
+  2. **Una sola cuenta** para lo que lee una persona (`vencimiento_dinamico.dias_para_mostrar`)
+     y una sola condición para escoger glosas por sus días (`bandeja_glosas.con_plazo_hasta`,
+     la de «Vencidas» de la Bandeja).
+  3. **El aviso de lo que está contra el reloj** escoge con los días de hoy. Antes, una
+     glosa guardada con «10» no entraba nunca, aunque ya estuviera vencida.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - a la glosa que ya no corre (radicada en la entidad, levantada, aceptada,
+      conciliada, anulada…) el asistente le dice «CERRADA · El plazo del hospital ya no
+      corre», y en las listas queda con el número que tenía;
+    - en la campana, las críticas son de 0 a 3 días hábiles (el umbral de PN-24) y el
+      rótulo dice ese umbral; decía «(<48h)» fijo;
+    - el aviso ya no trae las copias ocultas por repetidas, como Vencimientos.
+  - **Falta que decida:** en la campana, «mías» sigue siendo lo de antes (el correo del
+    gestor y el estado PENDIENTE). La Bandeja usa «Las mías» de P-237. ¿La campana debe
+    usar la misma? *Mientras tanto:* como estaba.
+  - Quedan 152 sitios en 15 archivos que nombran el número guardado (tableros y
+    estadísticas de la página de siempre). Un candado los cuenta; se revisan con el mapa
+    de uso de las rutas (F8).
+
+  *(03-12-2026 · `bitacora/2026-12-03_1223_el-plazo-se-cuenta-hoy-en-analizar-alertas-y-campana.md`
+  · `tests/test_api/test_el_plazo_vivo.py`)*
+- **P-306 · «Validar» y «Mi día» de la página de siempre, con las cuentas del motor
+  (03-12-2026).** Yesid fusionó el #1402 (P-305) y dijo «sigue con lo de la página».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35), aplicando PN-22 a PN-24, MC-24 y MG-30:*
+  1. **«🛡️ Validar» (antes de radicar)** avisaba «La glosa tiene 25 días hábiles
+     (extemporánea)» de glosas que llegaron a tiempo: sacaba los días del número
+     guardado. Ahora usa los días que tardó la entidad, con la regla del motor
+     (`vencimiento_dinamico.dias_de_la_entidad`): lo que anotó la recepción o las dos
+     fechas de la glosa. Sin el dato, no avisa.
+  2. **«Mi día»:** el aviso rojo de críticas, la lista de chequeo, las sugerencias de
+     orden, los avances rápidos y las observaciones cuentan con los días de hoy.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Validar» no le pide el argumento de extemporánea a la glosa ratificada, a la de
+      una aseguradora o ARL ni a la que el técnico marcó, como el revisor del dictamen;
+    - las sugerencias de orden ya no traen la glosa que no corre contra el reloj
+      (radicada en la entidad, anulada…);
+    - el aviso rojo y la lista de chequeo usan el umbral del área y lo dicen; decían
+      «3 días» fijo.
+  - Quedan 140 sitios en 15 archivos que nombran el número guardado. Se cruzaron con
+    las páginas y ninguna pantalla los llama. Se confirman con el mapa de uso (F8).
+
+  *(03-12-2026 · `bitacora/2026-12-03_1355_validar-y-mi-dia-con-las-cuentas-del-motor.md`
+  · `tests/test_api/test_validar_con_los_dias_de_la_entidad.py` ·
+  `tests/test_api/test_mi_dia_con_los_dias_de_hoy.py`)*
+- **P-308 · Cinco pendientes del motor que no esperaban a nadie (03-12-2026).** Yesid
+  desplegó el #1405 y dijo «ya desplegué, sigue con lo pendiente». (El P-307 es de otro
+  chat: el tope de 30.000 letras de la glosa importada.)
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* se comprobaron uno por uno los defectos
+  del motor anotados entre el 24-11 y el 01-12 que no pedían el PC ni una decisión. Los
+  que seguían vivos se arreglaron con su prueba:
+  1. **Acta de SINAC:** «CANTIDAD FACTURAS» ya no sale en pesos («$ 14», «$ 10»).
+  2. **Revisor de citas:** lee «del 2008», «No. 3047» (y «Nro.», «Núm.», «Número») y las
+     normas en plural, igual que «de 2008». Así escritos, una norma inventada o un
+     artículo que no existe pasaban con «0 hallazgos».
+  3. **Salud Total, versión corta:** no deja «FACTURADA POR.» ni pierde la petición.
+  4. **«Mis glosas» de la página de siempre:** lo ya radicado en la entidad no cuenta
+     como pendiente, con la regla del reloj (PN-22 a PN-24).
+  5. **«Servicio objetado»:** sin el código que le cuelga la IA («código 1065» era la
+     cantidad de renglones del grupo).
+  - *Lo propuso Claude* (falta que lo confirme):
+    - «Circular Externa 048 de 2025» sigue sin leerse como cita hasta que tenga su ficha
+      en el catálogo; leerla hoy pondría un aviso en cada escrito de tarifa SOAT;
+    - en la versión corta se queda la cifra que el escrito presenta como facturada, y la
+      objetada sigue saliendo: cada registro lleva la suya en su columna;
+    - en «Mis glosas», lo que no está pendiente va en «Respondidas», también lo anulado y
+      lo archivado; la ratificada sigue pendiente;
+    - el código que la IA escribe en el nombre del servicio se quita siempre, aunque
+      pudiera ser un CUPS de verdad: en ese renglón solo sale el que el motor comprueba.
+  - Probado con casos armados a propósito. Los escritos reales de la HUS0000566818 y la
+    cláusula de FAMISANAR están en la base del PC: falta verlo allá.
+  - No se tocaron, porque piden el caso real: la red de los códigos (24-11), los 8 grupos
+    de «Analizar todos», el control del escrito de la HUS0000570465, el letrero «CUPS»
+    con el consecutivo del DGH y la línea del manual del HUS que se cita.
+
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1556_cinco-pendientes-del-motor-que-no-esperaban-a-nadie.md` ·
+  `tests/test_services/test_el_revisor_lee_del_y_los_plurales.py` ·
+  `tests/test_api/test_mis_glosas_no_cuenta_las_radicadas.py`)*
+- **P-309 · La lentitud de «⚡ Analizar todos» (03-12-2026).** El 01-12 iba a 1,6 minutos
+  por análisis en la factura de POSITIVA (163 análisis) y no alcanzó a terminar antes de
+  las 5. Otro chat propuso dos arreglos —varios análisis a la vez, y escribir sin IA las
+  glosas de tarifa que traen sus cifras— y quedó esperando la respuesta de Yesid. Él
+  fusionó el #1408 y dijo «ya fusioné y desplegué, sigue con lo pendiente».
+
+  → *Resuelta en parte por Claude el 03-12-2026 (PU-35):* antes de escoger entre esos
+  dos arreglos se leyó el recorrido de un análisis, y salió una causa que no tiene que
+  ver con la IA.
+  1. **Los soportes se leían enteros en cada glosa.** De cada soporte del servidor (hasta
+     cinco por análisis) el motor sacaba el texto de todas las hojas para quedarse con
+     unas 7.000 letras, y lo repetía en cada glosa de la factura. Ahora lee solo las
+     hojas que usa y no vuelve a leer el mismo archivo. Con un PDF armado de 300 hojas:
+     de 24 segundos a 0,4, con el mismo texto letra por letra.
+  2. **El motor anota cuánto tarda cada parte de cada análisis**, y
+     `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee (`docs/TIEMPOS_DE_ANALIZAR.md`).
+     - *04-12-2026:* Yesid corrió el comando en el PC. El registro solo traía 2
+       análisis: el motor lo borra al arrancar cuando pasa de 5 MB, y el lote de POSITIVA
+       ya no estaba. El comando lee ahora también las grabaciones del motor
+       (`data\grabaciones_glosas.db`, 120 días): cuántas llamadas a la IA hizo cada
+       análisis, de qué papel, cuánto tardó cada una y cuánto pesa lo demás en cada
+       lote. Falta correrlo en el PC con `--desde 2026-12-01 --hasta 2026-12-01`
+       (`bitacora/2026-12-04_0815_la-medicion-de-analizar-lee-las-grabaciones-del-motor.md`).
+     - *04-12-2026:* «Re-analizar» también deja su renglón de tiempos. Y el comando
+       dice, de los análisis que estén en el registro, por qué se le pidió a la IA
+       escribir otra vez (la regla del motor que no pasó el primer escrito) y qué pasó
+       con el mapa de folios: quién lo hizo, si ya estaba guardado o por qué no salió.
+  - **Siguen esperando, con los números del PC:**
+    - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
+      modelo siguiente de su lista, y con varios a la vez eso pasaría más;
+    - pedir el mapa de folios una sola vez por factura: cambia lo que recibe la IA;
+    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid.
+  - *Lo propuso Claude* (falta que lo confirme):
+    - lo leído se recuerda en la memoria del motor, hasta 256 archivos, y se borra al
+      reiniciarlo;
+    - el OCR que ya respondió no se vuelve a pedir para el mismo archivo hasta
+      reiniciar; el que no respondió sí;
+    - si el lector principal falla en una hoja que no se usa, ya no entra el lector de
+      respaldo, porque esa hoja no se lee.
+  - Sin comprobar: cuánto baja en el PC. Depende de los soportes de cada factura.
+
+  *(03-12-2026 ·
+  `bitacora/2026-12-03_1736_analizar-todos-mas-rapido-los-soportes-se-leen-una-sola-vez.md`
+  · `tests/test_services/test_los_soportes_se_leen_una_sola_vez.py` ·
+  `tests/test_tools/test_medir_tiempos_de_analizar.py`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -14237,7 +15161,225 @@ Claude; nada está aprobado.
   *Mientras tanto:* DAN y la pantalla como están. *(27-11-2026 · chat de ese día ·
   decide Yesid ·
   `bitacora/2026-11-27_1712_plan-del-fin-de-semana-errores-tragados-a1-y-a2-y-el-boceto-.md`)*
+- **P-292 · Las cinco diferencias entre la regla de los temas y el plan: manda el plan, §6.**
+  *Resuelta el 02-12-2026.* La regla del 02-12 (PU-31) chocaba con el punto 6 del plan en
+  cinco cosas, y el plan ya las resuelve con su texto. PU-31 quedó corregida así:
+  1. **Dónde vive cada tema.** No son 16 disfraces nuevos en `static/temas-festivos.js`.
+     Son la capa de movimiento de los 16 temas de color de `tools/temas_de_color.py`, con
+     el mismo identificador (azul-noche… cafe), y el disfraz de temporada sigue encima
+     (MP-12).
+  2. **El peso.** 30 KB en total entre los dos archivos generados, no 30 KB por tema.
+  3. **El fondo que se mueve.** Va fijo detrás del contenido, y se ve. Solo el papel
+     (`#p-analizar .result-area` y `#f-factura-conceptos`) queda sin tema.
+  4. **Cuántos temas por PR.** El reparto del plan, F11, F12 y F13, no «de dos en dos».
+  5. **El JavaScript.** No había choque: un solo JS compartido que engancha las capas, cero
+     JS por cuadro y nada de `requestAnimationFrame` para mover.
 
+  «si Yesid quiere lo contrario del plan, se cambia el plan primero, no solo la regla».
+  *(02-12-2026 · bloque «cierra P-293 y corrige PU-31» que mandó Yesid)*
+  - *Lo vio Claude al corregir, y no está decidido:* en dos límites más, la regla y el plan
+    no ponen lo mismo, y el bloque no los nombra:
+    - **el contraste de los títulos:** la regla pide ≥ 3:1 en los títulos grandes (PU-31,
+      h); el plan, ≥ 7:1, y que la animación no lo baje;
+    - **qué se puede animar:** la regla, solo `transform` y `opacity` (PU-31, d); el
+      plan, también `background-position`, y su prueba admite además `filter`.
+
+    *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
+    uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
+    4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+- **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
+  (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
+  corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
+  registro dicen cuál es la de cada causa. *Lo propone Claude*, por la familia del código
+  (`app/data/area_por_causal.json`; guía `docs/CAUSA_RAIZ_GLOSAS.md`):
+  - FA: Facturación;
+  - TA: Facturación y Contratación (tarifas pactadas);
+  - SO: Facturación y Archivo clínico (soportes de la cuenta);
+  - AU: Autorizaciones (referencia y contrarreferencia);
+  - CO: Contratación (plan de beneficios y contrato);
+  - CL: Auditoría médica y servicios asistenciales;
+  - SA: Contratación (seguimiento de acuerdos);
+  - DE: Facturación y Radicación.
+
+  Las preguntas: ¿son esas las áreas? ¿Alguna causa va a un área distinta de la de su
+  familia? La tabla admite un área por código, que manda sobre la de su familia.
+
+  *Mientras tanto:* el informe sale con estas áreas, y cada corrida dice «Las áreas son
+  una propuesta de Claude: falta que Yesid las confirme (P-294)». *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+  → *Resuelta el 02-12-2026: PU-34. Yesid: «sí a las áreas».*
+- **P-295 · Con qué números se deja fija la bandera del quality gate (F6).** PU-10 dice
+  que «se miran los números antes de dejarlo fijo», pero no dice cuáles deciden.
+  `tools\MEDIR_QUALITY_GATE.cmd` pone la semana con la bandera al lado de la de antes:
+  - los análisis NO LISTO, y cuántos los frenó el gate;
+  - las llamadas a la IA y los dólares por análisis;
+  - los segundos por análisis;
+  - las corridas del gate y lo que más falla.
+
+  Guía: `docs/QUALITY_GATE_F6.md`.
+
+  *Lo propone Claude*, sin cifras inventadas:
+  - la bandera se queda si los NO LISTO que puso el gate, revisados a mano, tenían razón
+    (ninguno era un escrito bueno frenado sin motivo), y si el costo por análisis queda
+    dentro de lo que Yesid quiera pagar (la medición da la cifra; el tope lo pone él);
+  - se apaga y se anota si frena escritos buenos o si algo se pone rojo sin motivo
+    (PU-10).
+
+  *Mientras tanto:* Yesid enciende la bandera cuando quiera empezar la semana, y al
+  cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
+  la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+- **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
+  la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
+  guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía
+  `docs/AGING_POR_PAGADOR.md`) ya saca la plata de cada pagador por tramo (0-30, 31-60,
+  61-90, más de 90) y por etapa:
+  - sin contestar;
+  - contestada, esperando a la entidad;
+  - con decisión de la entidad o cerrada.
+
+  Los días hasta el pago salen «sin fecha». Faltan dos respuestas:
+  1. ¿Qué cuenta como pendiente de pago? *Lo propone Claude:* todo lo que no está en «con
+     decisión de la entidad o cerrada», más lo LEVANTADO, que la entidad todavía tiene que
+     pagar.
+  2. ¿De dónde sale la fecha de pago? Puede ser el Excel de los correos de pagos de la
+     Suite Cartera (botón 📧), el DGH o el libro de Cartera.
+
+  *Mientras tanto:* el informe sale con las tres etapas y el «sin fecha», sin estimar.
+  *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. **Pendiente de pago:** lo objetado menos lo que el HUS aceptó. No cuentan las glosas
+     aceptadas, archivadas ni resueltas, ni las que ya se pagaron según la relación de
+     pagos. Lo levantado cuenta: la entidad dijo que paga, pero el motor no sabe si ya
+     pagó.
+  2. **La fecha de pago:** sale de la relación de pagos que consolida la Suite Cartera
+     (botón 📧): `tools\AGING_POR_PAGADOR.cmd --pagos "<Excel>"`. Una glosa se paga
+     después de que la entidad la levanta, así que solo se busca el pago de las
+     levantadas: el primer pago de su factura con fecha igual o posterior a la decisión de
+     la entidad (o, sin esa fecha, a la llegada). Sin pago en la relación dice «sin
+     fecha»: no se estima.
+- **P-297 · Datos cifrados (F7): al cifrar el nombre del paciente, cómo se sigue buscando
+  por él.** No es para ahora (PU-09: F7 no se ejecuta hasta que acompañe Sistemas), pero
+  se decide antes de abrir su rama. El cifrado del motor da un resultado distinto cada
+  vez, y hoy hay 8 consultas que buscan o comparan por el nombre: la búsqueda de la
+  Bandeja, los filtros y «las otras glosas del mismo paciente». La lista está en
+  `docs/DATOS_CIFRADOS_F7.md`, sección 3.
+
+  *Lo propone Claude:* guardar al lado una «huella» del nombre, que sale igual para el
+  mismo nombre y no deja leerlo. Con ella siguen la búsqueda por el nombre completo y «las
+  otras glosas del mismo paciente». Se pierde la búsqueda por un pedazo del nombre: para
+  eso quedan la factura y la entidad.
+
+  *Mientras tanto:* nada se toca. *(02-12-2026 · lo propuso Claude · decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* la huella, como dice arriba. Queda escrita
+  en `docs/DATOS_CIFRADOS_F7.md` (sección 3) para el día en que acompañe Sistemas (PU-09).
+  Hoy no se toca nada.
+- **P-298 · El «Fundamento normativo» del escrito fijo de cobertura (CO) es el mismo para
+  todos los casos.** El escrito fijo de CO0701/CO0601 (`app/services/cobertura_pbs.py`,
+  `NORMAS`) cita siempre las mismas cinco normas de la Res. 2765 de 2025. Un caso que
+  solo trae medicamentos cita también los arts. 53 y 40 (dispositivos), y uno que solo
+  trae dispositivos cita los arts. 33 y 50 y el Anexo 1 (medicamentos). Se anotó el 02-12
+  como hallazgo, sin arreglar: es texto legal que va a la entidad.
+
+  *Lo propone Claude:* que cite siempre el art. 113 (vigencia) y el art. 14, y además solo
+  los del caso: con medicamentos, los arts. 33 y 50 y el Anexo 1; con dispositivos, el
+  art. 53 y el parágrafo del art. 40.
+
+  *Mientras tanto:* el escrito sigue con las cinco. *(02-12-2026 · lo propuso Claude ·
+  decide Yesid)*
+  → *Resuelta por Claude el 03-12-2026 (PU-35):* el recuadro cita lo mismo que el
+  argumento del escrito. Siempre van la vigencia (art. 113) y el art. 14; con
+  medicamentos, el art. 33 (y el 50 cuando el medicamento entra por su subgrupo ATC) y el
+  Anexo 1; con dispositivos, el art. 53 (y el parágrafo del art. 40 cuando son de
+  administrar medicamentos). No se inventó ninguna norma: son las que el escrito ya citaba
+  en su texto (`cobertura_pbs.normas_del_escrito`).
+- **P-299 · Dos entidades salen partidas en dos nombres en los informes.** Lo mostró el
+  aging corrido en el PC el 02-12. Los informes cuentan por el nombre guardado de la
+  entidad, el de la línea base (F0), y estos salen separados:
+  - «ADRES-ACCIDENTES DE TRANSITO» (85 glosas, $297.873.247) y «ADRES ACCIDENTES DE
+    TRANSITO» (9 glosas, $138.759.641). Solo cambia el guion: es la misma.
+  - «DISPENSARIO MEDICO» (638 glosas, $295.921.192) y «DIRECCION DE SANIDAD EJERCITO -
+    DISPENSARIO MEDICO BUCARAMANGA» (1.062 glosas, $543.508.659). Muy probablemente es la
+    misma: el motor ya trata «DISPENSARIO MEDICO» como un nombre cortado
+    (`app/services/resolver_entidad.py`). Sin comprobar.
+
+  *Lo propone Claude:* que los informes (el aging, la causa raíz y la línea base cuando se
+  vuelva a congelar) cuenten por el mismo nombre que muestra la Bandeja, sin fijarse en
+  guiones ni espacios. No se hizo solo porque cambia cómo se compara contra la línea base
+  congelada.
+
+  *Mientras tanto:* los informes siguen con los nombres guardados. *(02-12-2026 · lo
+  propuso Claude · decide Yesid)*
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35)* en el aging:
+  - dos nombres que solo cambian en guiones, puntos o espacios cuentan como la misma
+    entidad (ADRES);
+  - un nombre genérico o cortado («DISPENSARIO MEDICO», «SIN ENTIDAD») toma el que
+    muestra la Bandeja con el tercero de esa misma glosa (`resolver_entidad`). Sin tercero
+    se queda como está: no se adivina de quién es. El 02-12 otro chat anotó que el
+    «dispensario cartagena» es el Hospital Naval (AR-02), así que un «dispensario» no se
+    junta a ciegas;
+  - un nombre completo no se cambia por el de su contrato, así no se parte una entidad en
+    subsidiado y contributivo.
+
+  La causa raíz cuenta por causa, no por entidad, así que no cambia. La línea base
+  congelada (F0) sigue con sus nombres hasta que se vuelva a congelar.
+- **P-301 · La cobertura de procedimientos y laboratorio (anexos 2 y 3 de la Res. 2765 de
+  2025, tarea 54): dos casos que el documento no resuelve solo.** Los anexos ya son datos
+  del motor (`app/data/pbs_res2765_2025_anexo2.json` y `…anexo3.json`). La IA recibe lo
+  que el motor encontró en las glosas CO02 y CO08 (P-253). Dos cosas se tuvieron que
+  decidir:
+  1. **La nota de la anoscopia está mal copiada en la resolución.** Debajo de la categoría
+     49.2.1 (anoscopia, página 94), la nota dice «todos los procedimientos de la Categoría
+     (45.6.5.), salvo la subcategoría 49.2.1.02 Anoscopia de alta resolución». La 45.6.5 es
+     la categoría de la nota de arriba.
+  2. **El código propio del hospital.** En la factura, la monitoría fetal de FAMISANAR va
+     con el código del DGH, 897011S1, que no es un CUPS. La glosa la nombra «CÓDIGO
+     897011».
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. La anoscopia de alta resolución (49.2.1.02) se toma como no financiada: el motor no
+     afirma su cobertura. Es lo que la nota excluye, y lo prudente. El aviso queda en el
+     archivo del anexo («para_revisar»).
+  2. Cuando el código de la factura no es un CUPS, el motor busca el CUPS que nombra la
+     misma glosa, y lo dice («LA GLOSA LO NOMBRA CON EL CUPS 897011»). Del código propio
+     no se deduce nada.
+- **P-303 · Lo que pesa y lo que se ve en la página nueva y en la landing (03-12-2026).**
+  Yesid pasó el 03-12 una lista de problemas encontrados en la página nueva (v2.html) y
+  en la landing (glosas-a-tiempo.html): «sigue con todo lo que tenemos pendiente y aparte
+  encontre estos problemas». Se arregló todo lo de la lista, con sus pruebas, en
+  Chromium. La lista dejaba seis cosas abiertas.
+
+  → *Resuelta por Claude el 03-12-2026 (PU-35):*
+  1. **El `defer` en los tres scripts de la cabecera de v2.html no se puso.** Cada uno
+     tiene que correr antes de pintar:
+     - `version-nueva.js`: MP-14 exige que cuente desde el principio lo que se le manda
+       al motor; su prueba lo pide sin `defer`. Con `defer`, una subida que empezara
+       antes se podía cortar con la recarga;
+     - `temas-festivos.js`: las pantallas lo usan al arrancar, y ahora decide qué hoja de
+       disfraz se baja;
+     - `temas-color.js`: pone el color de «Mi cuenta» antes del primer dibujo, para que
+       la página no parpadee en azul.
+
+     En v2 la pantalla está escondida hasta que corre todo el JavaScript, así que el
+     `defer` no habría mostrado nada antes. Lo que sí se notaba era la página en blanco:
+     ahora sale el esqueleto.
+  2. **Las letras propias, no `system-ui`.** Son las mismas de Google Fonts, servidas por
+     el motor (static/fuentes/, licencia SIL Open Font License 1.1): la página se ve igual.
+     También el `@import` de sinac-ds.css, que traía Source Serif Pro: la lista no lo
+     nombraba, y por ahí Google seguía recibiendo las visitas.
+  3. **La calculadora:** «Alcanza con holgura» con 5 días hábiles de margen o más (una
+     semana hábil, de los 15 del plazo); con menos, «Alcanza, pero justo». *Lo propuso
+     Claude.* Con los números de ejemplo de la página (120 glosas, 20 por día) sale
+     «con holgura»: 6 días de trabajo.
+  4. **El rótulo:** «Valor a responder por día hábil», que es lo que calcula (el total
+     entre los días). No se inventó una cuenta de lo que vence cada día.
+  5. **El contacto en un solo sitio:** son los datos para buscadores de la landing (el
+     ld+json); los botones, el número y el correo que se ven los arma el script. Sin
+     JavaScript, los botones llevan a la sección de contacto.
+  6. **El tiempo límite de `api()`:** 30 segundos, solo en las consultas de lectura. Los
+     envíos y las descargas no tienen tope: un análisis con la IA, un lote o un Excel de
+     miles de renglones pueden tardar más.
 ### Radicación de facturas: el ecosistema de las cuatro fases (04-11-2026)
 
 Yesid pidió el 04-11-2026, con el Excel `RADICAR FACTURAS ENTIDADES.xlsx` (146

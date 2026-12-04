@@ -338,10 +338,13 @@ def test_sin_el_numero_en_el_xml_avisa_y_deja_el_numero_solo(tmp_path, caplog):
     assert "No hallé en el XML el número completo" in caplog.text
 
 
-def test_en_el_campo_de_antes_sigue_el_numero_solo(tmp_path):
-    """La página vieja (actas 858 y 869) no cambia."""
+def test_en_el_campo_de_antes_tambien_va_el_numero_completo(tmp_path):
+    """La página de un solo campo (la que sigue teniendo la Armada) también lo compara
+    con el Ministerio: con «338135» dijo «El Numero de la NC no corresponde con el
+    reportado ante el Ministerio - HUS551353» (26-11-2026). Las actas 858 y 869 se
+    cargaron con el número solo, antes de que el portal lo comparara."""
     info = {"nota": "337442", "xml": _xml_de_la_nota(tmp_path)}
-    assert bot.numero_para_el_portal(info, "conciliadas") == "337442"
+    assert bot.numero_para_el_portal(info, "conciliadas") == "NCDGH337442"
 
 
 def test_la_pasada_1_escribe_en_la_tabla_el_numero_completo(monkeypatch, tmp_path):

@@ -477,17 +477,35 @@ def _por_vencer():
     return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
+def con_plazo_hasta(dias: int):
+    """Condición de la consulta para «le quedan `dias` días hábiles o menos»: en juego
+    y con el plazo vivo (`vencimiento_dinamico.dias_vivos`) en `dias` o por debajo. Lo
+    ya vencido entra: tiene menos días que cualquiera.
+
+    Con fecha base, la cuenta de hoy; sin ella, el número guardado, que es su único
+    plazo. 03-12-2026: de aquí salen «Vencidas» (`dias` = −1) y lo que escoge el aviso
+    de lo que está contra el reloj (`GlosaRepository.alertas_proximas`), que hasta ese
+    día miraba solo el número guardado."""
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
+
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= dias)
+    if dias >= DIAS_HABILES_PARA_CONTESTAR:
+        # El plazo vivo nunca pasa del plazo completo: toda la que tiene fecha entra,
+        # también la que trae una fecha de recepción posterior a hoy.
+        return and_(en_juego(), or_(_fecha_base().isnot(None), sin_fecha))
+    limite = _fecha_limite_por_vencer(dias)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
+
+
 def _vencidas():
     """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
     cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos
     (`motor_vencimientos.clasificar`), con la misma fecha base que `dias_vivos`
     (04-11-2026)."""
-    limite = _fecha_limite_por_vencer(-1)
-    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes < 0)
-    if limite is None:
-        return and_(en_juego(), sin_fecha)
-    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
-    return and_(en_juego(), or_(con_fecha, sin_fecha))
+    return con_plazo_hasta(-1)
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
@@ -1462,6 +1480,40 @@ def reloj_de_la_factura(db: Session, glosa_id: int, hoy=None) -> dict:
     return {"encendido": True, **linea.como_dict()}
 
 
+def ficha_del_pagador(db: Session, glosa_id: int, hoy=None) -> dict:
+    """Lo que exige la entidad de esta glosa (F3 del plan único): formato,
+    soportes, canal, plazo y cláusula, cada renglón con el archivo de donde
+    salió. La arma `perfil_pagador.ficha`, que solo lee.
+
+    Los nombres son los de la ventana de «Marcar radicada»: el que muestra la
+    ficha, el de la glosa y el del tercero, con su NIT. El contrato se busca con
+    el `eps` de la glosa y en la fecha que usa el expediente: la radicación de la
+    factura, si no la recepción, si no hoy. Ninguna es la del servicio (P-45), y
+    la ficha lo dice."""
+    from datetime import date
+
+    from app.services import perfil_pagador
+
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    if g.fecha_radicacion_factura:
+        dia, dia_es = g.fecha_radicacion_factura.date(), "radicacion"
+    elif g.fecha_recepcion:
+        dia, dia_es = g.fecha_recepcion.date(), "recepcion"
+    else:
+        dia, dia_es = hoy or date.today(), "hoy"
+    return perfil_pagador.ficha(
+        _entidad(g) or g.eps or "",
+        g.tercero_nit or "",
+        [g.eps, g.tercero_nombre],
+        db=db,
+        pagador_de_la_malla=g.eps or "",
+        dia=dia,
+        dia_es=dia_es,
+    )
+
+
 def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     """Todo lo de una glosa para el panel de la derecha."""
     g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
@@ -1488,6 +1540,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 "motivo_entidad": observacion_propia(
                     c.observacion_eps, c.codigo_glosa, c.valor_objetado
                 ),
+                # F2 (02-12-2026, PU-32): el sello de la evidencia de su escrito.
+                "sello": veredicto_guardado.leer_sello(c),
             }
             for c in cs
         ]
@@ -1544,6 +1598,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         normas = []
     # 26-11-2026 (P-160) y 27-11-2026: el correo listo, y por dónde se contesta.
     correo = correo_de_la_glosa(g, db)
+    from app.services.vencimiento_dinamico import vence_para_mostrar
+
+    vence, vence_cartera = vence_para_mostrar(g)
     return {
         "id": g.id,
         "caso": {
@@ -1565,7 +1622,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fuente_fecha_glosa": fuente_fecha,
             "fecha_recepcion": _iso(g.fecha_recepcion),
             "fecha_radicacion_factura": _iso(g.fecha_radicacion_factura),
-            "fecha_vencimiento": _iso(g.fecha_vencimiento),
+            # 02-12-2026: «vence» sale de la misma cuenta que los días (antes, el
+            # VENCE del libro: «vence 30/11» junto a «2 días»). El del libro va aparte.
+            "fecha_vencimiento": vence,
+            "vence_cartera": vence_cartera,
             "dias": _dias(g),
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).

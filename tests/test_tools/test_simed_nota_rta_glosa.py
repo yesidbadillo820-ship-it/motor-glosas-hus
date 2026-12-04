@@ -452,9 +452,11 @@ def test_en_rta_glosa_va_el_numero_completo_del_xml(tmp_path):
     assert bot.numero_para_el_portal(info, "rta-glosa") == "NCDGH336132"
 
 
-def test_en_conciliadas_sigue_el_numero_solo(tmp_path):
-    """Así se cargaron las actas 858 y 869: no se toca."""
-    assert bot.numero_para_el_portal(_info(tmp_path), "conciliadas") == "336132"
+def test_en_conciliadas_tambien_va_el_numero_completo(tmp_path):
+    """La página de un solo campo de «Facturas Conciliadas» también lo compara con el
+    Ministerio (la Armada, 26-11-2026, HUS551353). Ver
+    test_simed_pagina_vieja_sube_con_iniciar.py."""
+    assert bot.numero_para_el_portal(_info(tmp_path), "conciliadas") == "NCDGH336132"
 
 
 def test_un_id_que_no_es_el_de_la_nota_no_se_toma(tmp_path):
@@ -494,7 +496,7 @@ def test_la_carpeta_con_el_numero_completo_tambien_se_reconoce(tmp_path):
     (info,) = bot.buscar_carpetas(tmp_path, solo="336292")
     assert info["nota"] == "NCDGH336292" and info["xml"] and info["json"]
     assert bot.numero_para_el_portal(info, "rta-glosa") == "NCDGH336292"
-    assert bot.numero_para_el_portal(info, "conciliadas") == "336292"
+    assert bot.numero_para_el_portal(info, "conciliadas") == "NCDGH336292"
 
 
 def test_la_misma_nota_con_los_dos_nombres_se_carga_una_vez(tmp_path):

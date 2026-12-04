@@ -1091,6 +1091,7 @@ async def _generar_seccion_codigo(
         clausulas_contrato=clausulas,
         modelo_override_forzado=_modelo_forzado,
         contexto_pdf=contexto_pdf or "",
+        origen="varios códigos",
     )
     try:
         registrar_estadistica_qg(resultado)
@@ -1165,6 +1166,7 @@ async def _generar_seccion_codigo(
                     clausulas_contrato=clausulas,
                     modelo_override_forzado=_modelo_forzado,
                     contexto_pdf=contexto_pdf or "",
+                    origen="varios códigos",
                 )
                 if (
                     segundo.estado != "RECHAZADO_PRE"
@@ -1226,6 +1228,7 @@ async def _generar_seccion_codigo(
                     clausulas_contrato=clausulas,
                     modelo_override_forzado=_modelo_forzado,
                     contexto_pdf=contexto_pdf or "",
+                    origen="varios códigos",
                 )
                 _vale = (
                     segundo.estado != "RECHAZADO_PRE"
@@ -1301,6 +1304,7 @@ async def _generar_seccion_codigo(
                     clausulas_contrato=clausulas,
                     modelo_override_forzado=_modelo_forzado,
                     contexto_pdf=contexto_pdf or "",
+                    origen="varios códigos",
                 )
                 _vale = segundo.estado != "RECHAZADO_PRE" and bool(
                     (segundo.dictamen_final or "").strip()
@@ -1350,7 +1354,19 @@ async def _generar_seccion_codigo(
     if resultado.estado != "APROBADO":
         # Mejor intento del QG (ESCALAR_HUMANO): se entrega con banner de
         # revisión — preferible a perder el bloque, pero el gestor decide.
-        nota_qg = _nota_revision_qg_html(resultado.score_final)
+        # F6 (02-12-2026): con QUALITY_GATE_ENABLED encendido, el aviso lleva la
+        # marca del freno y todo el escrito queda NO LISTO, como en el código
+        # principal («si el refinamiento falla, sale NO LISTO con el motivo»).
+        # Apagada, el aviso de siempre, que no frena.
+        from app.services.quality_gate_adapter import (
+            es_quality_gate_activo,
+            nota_de_seccion_no_aprobada,
+        )
+
+        if es_quality_gate_activo():
+            nota_qg = nota_de_seccion_no_aprobada(codigo, resultado)
+        else:
+            nota_qg = _nota_revision_qg_html(resultado.score_final)
 
     logger.info(
         f"[MULTI-CODIGO] {codigo}: sección generada "

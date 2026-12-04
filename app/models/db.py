@@ -159,6 +159,11 @@ class GlosaRecord(Base):
     # al concepto. La glosa queda oculta: la que cuenta es la del libro
     # (`app/services/respuesta_del_concepto.py`). Las viejas quedan vacías.
     responde_concepto_id = Column(Integer, nullable=True)
+    # F2 (02-12-2026, PU-32). JSON: el sello de la evidencia del escrito
+    # calificado (`veredicto_guardado.sello_de_la_evidencia`): VERIFICADO,
+    # NO_VERIFICADO o REFUTADO, el motivo y los soportes hallados. Pasa a su
+    # concepto con la huella del veredicto. Las viejas quedan vacías.
+    veredicto_sello = Column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_historial_alertas", "dias_restantes", "estado"),
@@ -255,6 +260,15 @@ class ConceptoGlosaRecord(Base):
     score = Column(Float)
     respondido_en = Column(DateTime(timezone=True))
     respondido_por = Column(String(200))
+    # F2 (02-12-2026, PU-32): el sello de la evidencia del escrito de este ítem,
+    # sin IA (`veredicto_guardado.sellar_el_concepto`). Con la huella del escrito
+    # que se calificó: si el escrito cambia después, el sello ya no vale. Los
+    # ítems de antes de F2 quedan vacíos, «sin sello».
+    sello_evidencia = Column(String(16), nullable=True)  # VERIFICADO | NO_VERIFICADO | REFUTADO
+    sello_motivo = Column(Text, nullable=True)
+    sello_soportes = Column(Text, nullable=True)  # JSON: documento, archivo y página
+    sello_huella = Column(String(64), nullable=True)
+    sello_en = Column(DateTime(timezone=True), nullable=True)
 
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -2470,3 +2484,24 @@ class UsoPantallaRecord(Base):
 
     # Un renglón por día, pantalla y rol: abrir otra vez solo suma.
     __table_args__ = (Index("ux_uso_pantalla_dia_rol", "fecha", "pantalla", "rol", unique=True),)
+
+
+class UsoRutaRecord(Base):
+    """Cuántas veces se llamó cada ruta del motor, por día (F8 del plan único, 02-12-2026).
+
+    El plan: «las rutas ordenadas por uso real: cuántas veces se llamó en 30 días y cuáles
+    nunca». Hasta hoy nada lo guardaba: el cronómetro de las peticiones vive en memoria y se
+    borra al reiniciar. Lleva la plantilla de la ruta (`/glosas/{glosa_id}`), nunca el número
+    ni un dato de la glosa, y no lleva quién. Lo llena `app/services/uso_rutas.py`.
+    """
+
+    __tablename__ = "uso_rutas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fecha = Column(Date, nullable=False)  # el día, en hora de Bogotá
+    metodo = Column(String(10), nullable=False)  # GET, POST…
+    ruta = Column(String(250), nullable=False)  # la plantilla, sin datos
+    veces = Column(Integer, nullable=False, default=0)
+
+    # Un renglón por día y ruta: llamarla otra vez solo suma.
+    __table_args__ = (Index("ux_uso_ruta_dia", "fecha", "metodo", "ruta", unique=True),)

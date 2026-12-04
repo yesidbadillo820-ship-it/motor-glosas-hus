@@ -86,6 +86,20 @@ def sha256_de(ruta: Path) -> str:
     return h.hexdigest()
 
 
+def bajar_pdf_radicable(cola: "ColaMotor", glosa_id: int, factura: str, carpeta: Path) -> Path:
+    """El PDF radicable de la glosa, que el robot sube al portal, guardado con el nombre
+    de la factura (HUS0000580849.pdf). Lo usan los robots que escriben la respuesta:
+    FOMAG (27-11-2026) y SIMED (03-12-2026)."""
+    contenido, _ = cola.pdf(glosa_id)
+    if not contenido.startswith(b"%PDF"):
+        raise RuntimeError("El motor no devolvió un PDF para subir.")
+    carpeta.mkdir(parents=True, exist_ok=True)
+    nombre = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or "")) or f"glosa_{glosa_id}"
+    ruta = carpeta / f"{nombre}.pdf"
+    ruta.write_bytes(contenido)
+    return ruta
+
+
 # ─── La conversación con el motor ───────────────────────────────────────
 
 

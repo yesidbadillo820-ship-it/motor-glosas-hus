@@ -80,6 +80,13 @@ async def ejecutar_pre_analisis_background(limite: int = 20) -> dict:
     global _ULTIMA_EJECUCION, _EJECUCION_EN_CURSO
     if _EJECUCION_EN_CURSO:
         return {"skip": "ya hay ejecución en curso"}
+    # F5 (02-12-2026): escribir el escrito sin preguntar tiene su límite en la tabla.
+    from app.services import limites_por_funcion
+
+    if not limites_por_funcion.puede_hacerse_sola("dictar"):
+        motivo = limites_por_funcion.por_que_no("dictar")
+        logger.warning(f"[PRE-ANALISIS] {motivo}")
+        return {"skip": motivo}
     _EJECUCION_EN_CURSO = True
     try:
         stats = await _procesar_glosas_pendientes(limite=limite)

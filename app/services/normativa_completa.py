@@ -4542,6 +4542,31 @@ RESOLUCIONES = {
                 "aplicacion": "Lo necesario para el servicio va con él (insumos, dispositivos)",
                 "keywords": ["integralidad", "UPC", "lo necesario"],
             },
+            # 03-12-2026 (tarea 54): copiado del escaneo firmado, página 4 de 151. Lo usa
+            # la cobertura de procedimientos y laboratorio (`cobertura_pbs`, anexos 2 y 3).
+            "6": {
+                "titulo": "Descripción de procedimientos financiados con recursos de la UPC",
+                "texto": (
+                    "Los procedimientos incluidos en el presente acto administrativo, de "
+                    "conformidad con las normas vigentes, se describen en términos de la "
+                    "Clasificación Única de Procedimientos en Salud (CUPS) y se consideran "
+                    "financiados con recursos de la UPC los contenidos en los Anexos Nos. 2 y 3 "
+                    "del presente acto administrativo. Parágrafo 1. Para el Anexo 2 «LISTADO DE "
+                    "PROCEDIMIENTOS EN SALUD FINANCIADOS CON RECURSOS DE LA UPC», se consideran "
+                    "incluidas en esta financiación, todas las subcategorías que conforman cada "
+                    "una de las categorías contenidas en el mismo, salvo aquellas referidas como "
+                    "no financiadas en la nota aclaratoria y las que corresponden a un ámbito "
+                    "diferente al de salud. Parágrafo 2. El Anexo 3 «LISTADO DE PROCEDIMIENTOS "
+                    "DE LABORATORIO CLÍNICO FINANCIADOS CON RECURSOS DE LA UPC» se describe en "
+                    "términos de subcategorías de la Clasificación Única de Procedimientos en "
+                    "Salud (CUPS)."
+                ),
+                "aplicacion": (
+                    "Un procedimiento del Anexo 2 (con su categoría) o del Anexo 3 está "
+                    "financiado con la UPC, salvo las subcategorías de la nota aclaratoria"
+                ),
+                "keywords": ["procedimientos", "CUPS", "Anexo 2", "Anexo 3", "UPC"],
+            },
             "14": {
                 "titulo": "Servicios y tecnologías de salud",
                 "texto": (

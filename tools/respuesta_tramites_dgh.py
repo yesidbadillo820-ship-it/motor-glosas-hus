@@ -439,7 +439,7 @@ COLS_REVISAR = [
 ]
 
 
-def procesar(
+def armar_masivo(
     plantilla: Path,
     radicacion: dict[str, object],
     fecha_cargue,
@@ -448,13 +448,17 @@ def procesar(
     omitir: set[str] | None = None,
     glosas: dict[str, list[dict]] | None = None,
     texto_calidad: str | None = None,
-) -> int:
-    """`glosas` = `respuestas_por_factura(...)`: la respuesta de cada glosa del
+) -> dict:
+    """Lee el export, decide la respuesta de cada concepto y escribe los MASIVO (de a
+    `max_facturas` facturas, sin partir ninguna) y el REVISAR. No imprime nada: lo usan
+    `procesar` (la consola) y el paquete de COOSALUD del motor
+    (`app/services/paquete_coosalud.py`, CO-32). Devuelve lo que se hizo.
+
+    `glosas` = `respuestas_por_factura(...)`: la respuesta de cada glosa del
     portal, por factura. Lo que no tenga glosas ahí no es del paquete."""
     omitir = omitir or set()
     glosas = glosas or {}
 
-    print(f"Leyendo el export de trámites: {plantilla.name} ...")
     wb = openpyxl.load_workbook(plantilla, read_only=True, data_only=True)
     nombre_hoja = wb.sheetnames[0]
     ws = wb[nombre_hoja]
@@ -573,25 +577,7 @@ def procesar(
     n_ok = sum(1 for f in todas if f[n_base + 1] == COD_RTA_NORMAL)
     n_blanco = sum(1 for f in todas if not f[n_base + 1])
 
-    print("\n===== LISTO =====")
-    for ruta, n_fact, n_filas in archivos_salida:
-        print(f"  {ruta.name:46} {n_fact:>4} facturas · {n_filas:>6} conceptos")
-    print(
-        f"  TOTAL: {len(archivos_salida)} archivo(s) · {len(todas)} conceptos · "
-        f"{len(orden_facturas)} facturas · máx {max_facturas} facturas por archivo"
-    )
-    print(f"  Extemporáneas ({COD_RTA_EXTEMPORANEA}): {n_ext}")
-    print(f"  A tiempo ({COD_RTA_NORMAL}): {n_ok}")
-    if n_largas:
-        print(
-            f"  Aviso: {n_largas} conceptos traen Observaciones de más de "
-            f"{LIMITE_CELDA_EXCEL:,} caracteres (el tope de una celda de Excel); quedan "
-            "cortadas ahí. Es informativa: DGH pega la respuesta por ListadoConceptos.Oid."
-        )
-    if n_blanco:
-        print(
-            f"  OJO: {n_blanco} conceptos quedaron SIN RESPUESTA. No se sube así: ver el REVISAR."
-        )
+    rev = None
     if fuera or revisar:
         rev = base_nombre.with_name(base_nombre.stem + " - REVISAR (no se sube).xlsx")
         wb3 = openpyxl.Workbook()
@@ -604,7 +590,69 @@ def procesar(
             for d in datos:
                 ws3.append(d)
         wb3.save(rev)
-        print(f"  REVISAR: {rev.name}")
+    return {
+        "nombre_hoja": nombre_hoja,
+        "encabezado": hdr_base + COLS_NUEVAS,
+        "n_base": n_base,
+        "archivos": archivos_salida,
+        "lotes_facturas": lotes_facturas,
+        "filas_por_factura": filas_por_factura,
+        "todas": todas,
+        "n_largas": n_largas,
+        "n_ext": n_ext,
+        "n_ok": n_ok,
+        "n_blanco": n_blanco,
+        "revisar": revisar,
+        "fuera": fuera,
+        "rev": rev,
+    }
+
+
+def procesar(
+    plantilla: Path,
+    radicacion: dict[str, object],
+    fecha_cargue,
+    salida: Path | None,
+    max_facturas: int = MAX_FACTURAS_LOTE,
+    omitir: set[str] | None = None,
+    glosas: dict[str, list[dict]] | None = None,
+    texto_calidad: str | None = None,
+) -> int:
+    """La consola: arma el MASIVO con `armar_masivo` y dice cómo quedó."""
+    print(f"Leyendo el export de trámites: {plantilla.name} ...")
+    r = armar_masivo(
+        plantilla,
+        radicacion,
+        fecha_cargue,
+        salida,
+        max_facturas=max_facturas,
+        omitir=omitir,
+        glosas=glosas,
+        texto_calidad=texto_calidad,
+    )
+    n_largas, n_blanco = r["n_largas"], r["n_blanco"]
+    revisar, fuera = r["revisar"], r["fuera"]
+    print("\n===== LISTO =====")
+    for ruta, n_fact, n_filas in r["archivos"]:
+        print(f"  {ruta.name:46} {n_fact:>4} facturas · {n_filas:>6} conceptos")
+    print(
+        f"  TOTAL: {len(r['archivos'])} archivo(s) · {len(r['todas'])} conceptos · "
+        f"{sum(len(x) for x in r['lotes_facturas'])} facturas · máx {max_facturas} facturas por archivo"
+    )
+    print(f"  Extemporáneas ({COD_RTA_EXTEMPORANEA}): {r['n_ext']}")
+    print(f"  A tiempo ({COD_RTA_NORMAL}): {r['n_ok']}")
+    if n_largas:
+        print(
+            f"  Aviso: {n_largas} conceptos traen Observaciones de más de "
+            f"{LIMITE_CELDA_EXCEL:,} caracteres (el tope de una celda de Excel); quedan "
+            "cortadas ahí. Es informativa: DGH pega la respuesta por ListadoConceptos.Oid."
+        )
+    if n_blanco:
+        print(
+            f"  OJO: {n_blanco} conceptos quedaron SIN RESPUESTA. No se sube así: ver el REVISAR."
+        )
+    if r["rev"] is not None:
+        print(f"  REVISAR: {r['rev'].name}")
         if revisar:
             print(
                 f"    {len(revisar)} conceptos para mirar (calidad, o glosas que no se pudieron amarrar)."

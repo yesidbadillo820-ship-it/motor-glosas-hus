@@ -29,6 +29,48 @@
 - Para actualizar el PC: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
   (sesión normal, con ningún bot corriendo). Nunca `git pull` a mano.
 
+## 3.0) DESDE EL 03-12-2026, EL PAQUETE SE HACE EN EL MOTOR («Subir Excel»)
+
+Yesid aprobó que todo esto viva en el motor (CO-32): «lo aprueba y que todo esto no sea
+aparte que se integre bien con lo que ya tenemos hoy en el motor». Las reglas de la
+sección 3.1 siguen valiendo; ahora las aplica el motor, en la página del paquete, sin
+consola:
+
+1. **El paquete.** En «Subir Excel», en la misma casilla del libro de Cartera, se sube el
+   ZIP de VCO con la hoja de Cartera del día (CO-04) y la fecha del cargue (G-01). El
+   motor organiza en lotes de 300, consolida, arma la planilla de VCO y la revisa contra
+   el portal y con el lector del robot. También saca los plazos, las listas, el piloto,
+   los SOPORTES, la CALIDAD y el LEEME. Si falta la hoja, la planilla no sale y la página
+   lo dice. Con «Volver a armar» se arma de nuevo con la hoja, sin subir otra vez el ZIP.
+2. **Contestar en VCO.** «Mandar el piloto a VCO» lo deja en la cola de Lotes y el robot
+   del PC lo contesta. Revisado el piloto en el portal, «Mandar el resto» (CO-10).
+3. **OBJECIONES para DGH.** «Buscar la base en el PC» (el robot la busca en Descargas,
+   el Escritorio y Documentos) o «Subir la base». Sale un OBJECIONES por lote de 300 con
+   el verificador, y el de un lote en ROJO no se baja (CO-24). Si DGH devuelve errores,
+   se sube su Excel y sale otra vez el archivo completo (DGH-01).
+4. **MASIVO para el Ing.** Con el export de SEGUIMIENTO de DGH sale el MASIVO, de a 400
+   facturas, y el correo listo para copiar (CO-25 a CO-30).
+5. **El GI y su carpeta.** Se escribe el GI, que se usa tal cual (G-19), y se oprime
+   «Armar la carpeta del GI en el PC». El robot arma SOPORTES y el PDF en Documentos y le
+   cuenta al motor cuáles facturas quedaron sin pantallazo (CO-31). La copia a Z: sigue a
+   mano (P-12).
+6. **Guardar en el PC.** Deja todo junto en `Documents\COOSALUD <fecha del cargue>`
+   (CO-02). El motor guarda solo los últimos 30 paquetes: la copia del PC es la que queda.
+6.1. **La bandeja del motor (P-300).** «Anotar en la bandeja» le pone a cada concepto del
+   MASIVO que está en la bandeja el mismo código y el mismo texto que fueron a VCO. No toca
+   lo que ya tiene escrito, ni la calidad a tiempo sin texto (de las médicas). La glosa del
+   libro queda RESPONDIDA cuando todos sus conceptos tienen respuesta. Con el GI y el
+   pantallazo de cierre de VCO de la factura, queda radicada ante la entidad con esa fecha
+   y sale del reloj de Vencimientos. Sin pantallazo no se inventa la fecha.
+7. **Lo suelto** está en el Centro de robots: facturas por régimen, «¿Se subió, y en qué
+   GI?», el índice de soportes (agregar meses y revisar antes del portal) y el MASIVO de
+   facturas sueltas («Trámites masivos en DGH»).
+
+Lo que todavía no hace: no hay «Ajustes» para la carpeta del PC (se cambia en la ficha del
+robot), y la copia de la carpeta del GI a Z: sigue a mano (P-12).
+Falta el primer paquete real (mandamiento 12). El detalle está en
+`bitacora/2026-12-03_0847_coosalud-en-el-motor-el-mapa-y-la-propuesta.md`.
+
 ## 3.1) PAQUETE NUEVO: lo que se entrega SIEMPRE, sin volver a preguntar
 
 Fijado el 09-10-2026, a pedido de Yesid: «que lleves una línea de todo el

@@ -30,6 +30,9 @@ os.environ.update(
         "SECRET_KEY": secrets.token_hex(32),
         "GLOSA_GRABAR_GLOSAS": "0",
         "AUTO_PILOT_ENABLED": "0",
+        # 03-12-2026: lo que se suba a «Subir Excel» (libros y paquetes de COOSALUD)
+        # queda en la carpeta de la prueba, no en el data/ del repositorio.
+        "ENTRADA_UNICA_DIR": str(CARPETA / "entrada_unica"),
     }
 )
 for _clave in (

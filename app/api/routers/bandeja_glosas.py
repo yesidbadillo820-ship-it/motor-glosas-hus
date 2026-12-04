@@ -154,6 +154,25 @@ class ValoresOut(BaseModel):
     recuperado: float = 0
 
 
+class SoporteDelSelloOut(BaseModel):
+    """Un soporte que el sello halló: el documento, el archivo y la página."""
+
+    documento: str = ""
+    archivo: str = ""
+    pagina: Optional[int] = None
+
+
+class SelloOut(BaseModel):
+    """El sello de la evidencia del escrito de un ítem (F2, PU-32): VERIFICADO,
+    NO_VERIFICADO, REFUTADO, ESCRITO_CAMBIO o SIN_SELLO, con su motivo."""
+
+    estado: str
+    motivo: str = ""
+    soportes: list[SoporteDelSelloOut] = Field(default_factory=list)
+    sellado_en: Optional[str] = None
+    sello_anterior: Optional[str] = None
+
+
 class ConceptoOut(BaseModel):
     codigo: Optional[str] = None
     nombre: Optional[str] = None
@@ -161,6 +180,9 @@ class ConceptoOut(BaseModel):
     servicio: Optional[str] = None
     valor_objetado: float = 0
     motivo_entidad: Optional[str] = None
+    # F2 (02-12-2026): solo en los ítems de verdad (los de `conceptos_glosa`). La
+    # glosa sin ítems no lleva sello: no entra en el indicador 3.
+    sello: Optional[SelloOut] = None
 
 
 class PruebaOut(BaseModel):
@@ -526,6 +548,52 @@ def reloj(
     """Los cinco plazos de la factura y su estado único (F1 del plan único)."""
     try:
         return svc.reloj_de_la_factura(db, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+class RenglonDeLaFichaOut(BaseModel):
+    """Un dato de la ficha del pagador, con el archivo de donde salió."""
+
+    texto: str
+    archivo: str
+    detalle: str = ""
+
+
+class CampoDeLaFichaOut(BaseModel):
+    """Uno de los cinco campos: formato, soportes, canal, plazo o cláusula.
+    Sin renglones, `sin_dato` dice por qué."""
+
+    clave: str
+    titulo: str
+    renglones: list[RenglonDeLaFichaOut] = Field(default_factory=list)
+    sin_dato: Optional[str] = None
+
+
+class FichaDelPagadorOut(BaseModel):
+    """Lo que exige la entidad de la glosa (F3 del plan único). Si ningún
+    registro la conoce, `con_ficha` es False y `sin_ficha` lo dice."""
+
+    entidad: str
+    nit: Optional[str] = None
+    con_ficha: bool
+    sin_ficha: Optional[str] = None
+    campos: list[CampoDeLaFichaOut] = Field(default_factory=list)
+    avisos: list[str] = Field(default_factory=list)
+    revisados: list[str] = Field(default_factory=list)
+
+
+@router.get("/{glosa_id:int}/ficha-del-pagador", response_model=FichaDelPagadorOut)
+def ficha_del_pagador(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lo que exige la entidad de la glosa: formato, soportes, canal, plazo y
+    cláusula, cada dato con el archivo de donde salió (F3 del plan único). Solo
+    lee; nunca muestra usuarios ni claves."""
+    try:
+        return svc.ficha_del_pagador(db, glosa_id)
     except svc.GlosaNoEncontrada as exc:
         raise HTTPException(404, str(exc)) from exc
 

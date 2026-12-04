@@ -351,3 +351,162 @@ class TestQueExcelToma:
         assert bot.main(args) == 2
         salida = capsys.readouterr().out
         assert "09 SEPTIEMBRE.xlsx" in salida and "09_SEPTIEMBRE_COMPLETO.xlsx" in salida
+
+
+# ── Desde el motor: --proceso (03-12-2026, CO-31 y CO-32, Parte 5) ──────────
+
+GI_PAQ = "GI-33-5701-2026"
+
+
+def _excel_del_motor() -> bytes:
+    """El Excel de entrada como lo arma el motor para un paquete (excel_del_gi)."""
+    import io
+
+    from app.services.paquete_coosalud import COLS_GI, RESPONSABLE_GI
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    ws.append(COLS_GI)
+    for fac, valor, cod in (("HUS0000560001", 1500, "RE9502"), ("HUS0000560002", 700, "RE9901")):
+        fila = dict.fromkeys(COLS_GI)
+        fila.update(
+            {
+                "RESPONSABLE": RESPONSABLE_GI,
+                "EMPRESA": "COOSALUD EPS",
+                "NUMERO DE FACTURA": fac,
+                "FECHA DE RADICACION": d(20, 10),
+                "FECHA NOTIFICACION OBJECION": d(18, 11),
+                "VALOR": valor,
+                "CODIGO RESPUESTA": cod,
+                "GLOSAS": 1,
+                "LISTA VCO": "LISTA 1",
+            }
+        )
+        ws.append([fila[c] for c in COLS_GI])
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _motor_de_mentiras(recibido: dict, *, codigo_post: int = 200):
+    import http.server
+    import threading
+
+    excel = _excel_del_motor()
+
+    class Motor(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):  # silencio
+            pass
+
+        def do_GET(self):
+            recibido["ruta_get"] = self.path
+            recibido["llave_get"] = self.headers.get("X-Agente-Token")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(excel)))
+            self.end_headers()
+            self.wfile.write(excel)
+
+        def do_POST(self):
+            recibido["ruta_post"] = self.path
+            recibido["llave_post"] = self.headers.get("X-Agente-Token")
+            recibido["tipo"] = self.headers.get("Content-Type", "")
+            n = int(self.headers.get("Content-Length", "0"))
+            recibido["cuerpo"] = self.rfile.read(n)
+            self.send_response(codigo_post)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+    servidor = http.server.HTTPServer(("127.0.0.1", 0), Motor)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    return servidor
+
+
+def _con_motor(monkeypatch, tmp_path, servidor):
+    monkeypatch.setenv("MOTOR_URL", f"http://127.0.0.1:{servidor.server_port}")
+    monkeypatch.setenv("AGENTE_LOTES_TOKEN", "llave")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LOCAL"))
+
+
+def _campo(cuerpo: bytes, nombre: str) -> str:
+    m = re.search(rb'name="' + nombre.encode() + rb'"\r\n\r\n(.*?)\r\n--', cuerpo, re.S)
+    assert m, f"no vino el campo {nombre}"
+    return m.group(1).decode("utf-8")
+
+
+def test_con_proceso_baja_el_excel_del_motor_arma_la_carpeta_y_le_avisa(tmp_path, monkeypatch):
+    """«Armar la carpeta del GI en el PC» del paquete: el robot baja el Excel que armó
+    el motor, pone el GI tal cual (G-19), arma la carpeta como siempre y le sube al
+    motor el control, para que la página diga qué factura quedó sin pantallazo."""
+    raiz = tmp_path / "PC"
+    # Pantallazo de cierre de la HUS560001, después de la glosa; la HUS560002 no tiene.
+    _png(raiz / "EVIDENCIA" / "HUS0000560001_cierre.png", d(5, 12))
+    recibido: dict = {}
+    servidor = _motor_de_mentiras(recibido)
+    try:
+        _con_motor(monkeypatch, tmp_path, servidor)
+        codigo = bot.main(["--proceso", "7", "--gi-coosalud", GI_PAQ, "--raiz", str(raiz)])
+    finally:
+        servidor.shutdown()
+    assert codigo == 0
+    assert recibido["ruta_get"] == "/entrada-unica/agente/procesos/7/excel-gi"
+    assert recibido["ruta_post"] == "/entrada-unica/agente/procesos/7/gi"
+    assert recibido["llave_get"] == recibido["llave_post"] == "llave"
+    assert recibido["tipo"].startswith("multipart/form-data; boundary=")
+    # En el PC queda lo de siempre: la carpeta del GI, con el soporte y el PDF.
+    carpeta = raiz / GI_PAQ
+    assert (carpeta / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    assert (carpeta / f"{GI_PAQ}.pdf").is_file()
+    local = tmp_path / "LOCAL" / "MotorGlosas" / "paquetes" / "proceso 7"
+    con_gi = local / "FACTURAS DEL PROCESO 7_GI.xlsx"
+    control = local / "FACTURAS DEL PROCESO 7_GI_CONTROL.xlsx"
+    ws = openpyxl.load_workbook(con_gi)["INICIAL"]
+    enc = [c.value for c in ws[1]]
+    gis = {
+        f[enc.index("NUMERO DE FACTURA")]: f[enc.index("CONSECUTIVO GI")]
+        for f in ws.iter_rows(min_row=2, values_only=True)
+    }
+    assert gis == {"HUS0000560001": GI_PAQ, "HUS0000560002": GI_PAQ}
+    # Al motor sube el control y el Excel con el GI, y le dice dónde quedó la carpeta.
+    cuerpo = recibido["cuerpo"]
+    assert control.read_bytes() in cuerpo and con_gi.read_bytes() in cuerpo
+    assert _campo(cuerpo, "gi") == GI_PAQ
+    assert _campo(cuerpo, "carpeta") == str(carpeta)
+    assert _campo(cuerpo, "pdf") == f"{GI_PAQ}.pdf"
+
+
+def test_con_proceso_si_el_motor_no_recibe_la_carpeta_queda_y_lo_dice(
+    tmp_path, monkeypatch, capsys
+):
+    raiz = tmp_path / "PC"
+    _png(raiz / "EVIDENCIA" / "HUS0000560001_cierre.png", d(5, 12))
+    servidor = _motor_de_mentiras({}, codigo_post=500)
+    try:
+        _con_motor(monkeypatch, tmp_path, servidor)
+        codigo = bot.main(["--proceso", "7", "--gi-coosalud", GI_PAQ, "--raiz", str(raiz)])
+    finally:
+        servidor.shutdown()
+    assert codigo == 3
+    assert (raiz / GI_PAQ / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    assert "pero no pude avisarle al motor" in capsys.readouterr().out
+
+
+def test_con_proceso_va_con_el_gi_de_coosalud_y_sin_excel(tmp_path):
+    for malo in (
+        ["--proceso", "7"],
+        ["--proceso", "7", "--gi-coosalud", GI_PAQ, "--excel", str(tmp_path / "x.xlsx")],
+        ["--proceso", "7", "--gi-coosalud", GI_PAQ, "--gi-dispensario", GI_DISP],
+    ):
+        with pytest.raises(SystemExit) as e:
+            bot.main(malo)
+        assert e.value.code == 2
+
+
+def test_con_proceso_sin_el_agente_no_hay_motor_y_lo_dice(tmp_path, monkeypatch, capsys):
+    for var in ("MOTOR_URL", "MOTOR_GLOSAS_URL", "AGENTE_LOTES_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LOCAL"))
+    assert bot.main(["--proceso", "7", "--gi-coosalud", GI_PAQ, "--raiz", str(tmp_path)]) == 2
+    assert "Desde la consola, use --excel." in capsys.readouterr().out
+    assert not (tmp_path / GI_PAQ).exists()

@@ -325,6 +325,11 @@ def revisar(glosa, dictamen: str, *, dictamen_anterior: Optional[str] = None) ->
         logger.warning(f"[ESCRITO-CAMBIADO] revisión de citas no corrió: {e}")
         revision_citas = None
     motivos, faltan = separar_datos_y_defectos(gs._bloqueos_para_radicar(dictamen, revision_citas))
+    # 04-12-2026 (P-307): los conceptos que no le cupieron al texto de la glosa siguen sin
+    # leerse aunque el escrito cambie; el aviso no se pierde al corregirlo.
+    from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+    faltan = [*faltan, *avisos_del_texto_de_la_glosa(texto_glosa)]
 
     # Lo que queda del escrito de antes y esta revisión no puede volver a mirar. El aviso
     # de las ubicaciones ya se volvió a mirar: no cuenta como «sin revisar».

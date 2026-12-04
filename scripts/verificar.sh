@@ -2,13 +2,18 @@
 # El Quality Gate local del Motor de Glosas HUS.
 #
 # Un solo comando que deja el entorno listo y corre TODO lo que hay que correr
-# antes de dar un cambio por bueno: formato, errores, las 13.800 pruebas y el
-# juego dorado con los papeles reales. Termina diciendo VERDE o ROJO.
+# antes de dar un cambio por bueno: formato, errores, las más de 36.000 pruebas
+# y el juego dorado con los papeles reales. Termina diciendo VERDE o ROJO.
 #
 # Por qué existe (21-09-2026, Fase 0). El CI de GitHub lleva una semana caído y
-# los minutos de la cuenta se agotaron. Pero además, el local es MÁS RÁPIDO: la
-# batería entera corre en menos de cuatro minutos repartida entre los núcleos.
-# El CI nunca fue el gate real — este sí.
+# los minutos de la cuenta se agotaron. El CI nunca fue el gate real — este sí.
+#
+# Cuánto tarda (F9, medido el 02-12-2026). La batería se reparte entre los
+# núcleos (-n auto), y un trabajador que termina le quita pruebas al que va
+# atrasado (--dist worksteal). Con 4 núcleos, en el mismo commit y con el mismo
+# VERDE: 929 s con el reparto de antes y 877 s con worksteal. No caben más
+# trabajadores que núcleos: cada uno usa cerca de 1,6 GB de memoria, y con 8 en
+# un equipo de 16 GB se acabó la memoria antes de terminar.
 #
 #   bash scripts/verificar.sh            todo
 #   bash scripts/verificar.sh --rapido   sin la batería completa (~15 s)
@@ -145,7 +150,7 @@ paso "Juego dorado (papeles reales, sin costo)" \
 
 # ── 4. La batería completa ─────────────────────────────────────────────────
 if [ "$RAPIDO" -eq 0 ]; then
-  paso "Batería completa" python3 -m pytest -q -n auto --no-header
+  paso "Batería completa" python3 -m pytest -q -n auto --dist worksteal --no-header
 else
   echo
   azul "── Batería completa: SALTADA (--rapido)"

@@ -202,6 +202,31 @@ def _normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
+def huella_del_concepto(codigo, cups, centro_costo, valor) -> tuple[str, str, str, int]:
+    """Lo que identifica un concepto dentro de su glosa cuando el DGH no da su Oid.
+
+    02-12-2026 (HUS0000577354 y HUS0000576726, FAMISANAR). La exportación del DGH
+    de una sola factura (hoja «CRRPRECEPCIONOBJECION») trae los conceptos sin
+    «ListadoConceptos.Oid», que es con lo que el motor sabía si un concepto ya
+    estaba. Subir dos veces el mismo archivo dejaba cada concepto dos veces: 14
+    conceptos y $ 139.400 en una glosa de 7 y $ 69.700.
+
+    Sin el Oid, un concepto es su causal, su servicio, su centro de costo y su
+    valor (al centavo). La observación no entra: el DGH la pega distinta de una
+    exportación a otra (con o sin «_x000D_», o con la de los otros renglones).
+    """
+    try:
+        centavos = int(round(float(valor or 0) * 100))
+    except (TypeError, ValueError):
+        centavos = 0
+    return (
+        _normalizar(str(codigo or "")).upper(),
+        _normalizar(str(cups or "")).upper(),
+        _normalizar(str(centro_costo or "")),
+        centavos,
+    )
+
+
 # ─── Texto de glosa compilado desde los conceptos (hojas I/R) ────────────────
 # La hoja INICIAL/RATIFICADA no trae el "por qué" de la glosa; ese texto vive
 # en las hojas I/R (ListadoConceptos.Observaciones + ConceptoObjecion.Nombre).
@@ -348,6 +373,16 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
             _bloque_del_texto(i, g, tope=_SERVICIOS_POR_BLOQUE_SI_NO_CABE)
             for i, g in enumerate(grupos, start=1)
         ]
+        resumidos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        # 04-12-2026 (P-307): y lo mínimo, que es lo primero que entra de cada una.
+        minimos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_LO_MINIMO)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        return _con_el_tope(cabeza, bloques, grupos, resumidos, minimos)
     return _con_el_tope(cabeza, bloques, grupos)
 
 
@@ -355,29 +390,122 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
 #: que junta muchos renglones (01-12-2026).
 _SERVICIOS_POR_BLOQUE_SI_NO_CABE = 40
 
+#: El bloque que ni así cabe va resumido (03-12-2026): un servicio, cuántos renglones
+#: más hay y por cuánto, el total y el comienzo de la observación, con esta marca.
+_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE = 1_500
+OBSERVACION_RECORTADA = "… (la observación sigue: no cabe entera en el texto)"
 
-def _con_el_tope(cabeza: str, bloques: list[str], grupos: list[list]) -> str:
+#: Lo mínimo de un bloque (04-12-2026, P-307): como el resumido, pero con menos de la
+#: observación. Es lo primero que entra de cada glosa distinta.
+_LETRAS_DE_LA_OBSERVACION_LO_MINIMO = 400
+
+_MARCA_DE_LO_QUE_FALTA = re.compile(
+    r"\[\.\.\. truncado\] Faltan (\d+) concepto\(s\) que no caben", re.IGNORECASE
+)
+
+
+def conceptos_que_no_caben(texto: Optional[str]) -> int:
+    """Cuántos conceptos dejó por fuera el texto de la importación: el número de la marca
+    de corte de `_con_el_tope`, o 0 si no la tiene. Lee el texto en MAYÚSCULAS también."""
+    m = _MARCA_DE_LO_QUE_FALTA.search(texto or "")
+    return int(m.group(1)) if m else 0
+
+
+def motivo_conceptos_sin_leer(cuantos: int) -> str:
+    """Lo que se le dice al auditor, antes de radicar, cuando la IA no leyó todos los
+    conceptos de la glosa (04-12-2026, P-307)."""
+    return (
+        f"Falta revisar {cuantos} concepto(s) de la glosa que la IA no leyó: no cupieron en "
+        "el texto de la glosa. Están en los conceptos de la glosa; revíselos antes de radicar."
+    )
+
+
+def avisos_del_texto_de_la_glosa(texto: Optional[str]) -> list[str]:
+    """Lo que el texto de la glosa obliga a revisar antes de radicar: hoy, los conceptos
+    que no le cupieron (04-12-2026, P-307). Va con lo que se completa antes de radicar
+    (`faltan_datos`), no con los defectos del escrito.
+
+    Lo usan el análisis, la corrección a mano y la calificación sin IA: cada uno vuelve a
+    sacar esa lista, y sin esto el aviso se perdía apenas el auditor tocaba el escrito."""
+    cuantos = conceptos_que_no_caben(texto)
+    return [motivo_conceptos_sin_leer(cuantos)] if cuantos else []
+
+
+def _con_el_tope(
+    cabeza: str,
+    bloques: list[str],
+    grupos: list[list],
+    resumidos: Optional[list[str]] = None,
+    minimos: Optional[list[str]] = None,
+) -> str:
     """El texto con los bloques que caben en `_MAX_TEXTO_CONCEPTOS`, marca incluida.
 
     01-12-2026: se corta entre bloques, no a la mitad de una observación, y se dice
     cuántos conceptos quedaron por fuera. «[... truncado]» es la marca que leen
     `multi_codigo` y `factura_de_compra` para no contestar una parte como si fuera
-    todo. Si ni el primer bloque cabe, va cortado: la IA siempre lee algo."""
+    todo.
+
+    03-12-2026 (la lista del `--aplicar` en el PC: 365 siguen cortadas). Antes, el
+    primer bloque que no cabía se llevaba por delante todos los que venían después: la
+    GL-1734 del ADRES quedó con 4.133 letras de 30.000. Desde ese día, el bloque que no
+    cabe entero va resumido (`resumidos`), y el que ni así cabe se salta.
+
+    04-12-2026 (P-307: la lectura del PC dio 362 todavía cortadas, 85 sin contar las de
+    COOSALUD). Los primeros bloques entraban enteros y se gastaban el sitio, y los de
+    atrás se quedaban por fuera aunque cupieran resumidos. Ahora entra primero cada glosa
+    distinta con lo mínimo (`minimos`: un servicio, cuántos renglones más hay y por
+    cuánto, el total y el comienzo de la observación). Si ni así caben todas, entran
+    las más cortas, y la que no cabe se salta: la marca cuenta solo esos conceptos. Con
+    lo que sobra, todas pasan a resumidas y después a enteras, en su orden. Si ninguna
+    cabe, va la primera cortada: la IA siempre lee algo."""
+    if len(cabeza) + sum(2 + len(b) for b in bloques) <= _MAX_TEXTO_CONCEPTOS:
+        return "\n\n".join([cabeza, *bloques])
+    resumidos = resumidos or bloques
+    minimos = minimos or resumidos
+    # Las tres formas de cada bloque, de la que dice menos a la que dice más. Si una que
+    # dice más no es más larga (dos renglones cortos, por ejemplo), se usa esa.
+    formas = []
+    for entero, resumido, minimo in zip(bloques, resumidos, minimos):
+        resumido = resumido if len(resumido) < len(entero) else entero
+        minimo = minimo if len(minimo) < len(resumido) else resumido
+        formas.append((minimo, resumido, entero))
+
+    def marca(faltan: int) -> str:
+        return f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
+
+    # El sitio de la marca se aparta desde el comienzo, con el número más largo posible.
+    reserva = 2 + len(marca(sum(len(g) for g in grupos)))
+    sitio = _MAX_TEXTO_CONCEPTOS - len(cabeza) - reserva
+    escogida: list[Optional[int]] = [None] * len(formas)
+    usado = 0
+    # 1) Cada glosa distinta con lo mínimo. Si ni así caben todas, entran primero las más
+    #    cortas: así la IA lee el mayor número de glosas distintas, y no se salta dos
+    #    pequeñas por una grande. La que no cabe se salta. El texto sale en su orden.
+    for k in sorted(range(len(formas)), key=lambda k: (len(formas[k][0]), k)):
+        if usado + 2 + len(formas[k][0]) <= sitio:
+            escogida[k] = 0
+            usado += 2 + len(formas[k][0])
+    # 2) Con lo que sobra, todas pasan a resumidas, y después a enteras, en su orden.
+    for paso in (1, 2):
+        for k, forma in enumerate(formas):
+            if escogida[k] != paso - 1:
+                continue
+            de_mas = len(forma[paso]) - len(forma[paso - 1])
+            if usado + de_mas <= sitio:
+                escogida[k] = paso
+                usado += de_mas
     partes = [cabeza]
-    largo = len(cabeza)
-    for i, bloque in enumerate(bloques):
-        if largo + sum(2 + len(b) for b in bloques[i:]) <= _MAX_TEXTO_CONCEPTOS:
-            return "\n\n".join(partes + bloques[i:])
-        faltan = sum(len(g) for g in grupos[i:])
-        marca = f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
-        if largo + 2 + len(bloque) + 2 + len(marca) > _MAX_TEXTO_CONCEPTOS:
-            if i == 0:
-                sitio = max(_MAX_TEXTO_CONCEPTOS - largo - 4 - len(marca), 0)
-                partes.append(bloque[:sitio].rstrip())
-            partes.append(marca)
-            return "\n\n".join(partes)
-        partes.append(bloque)
-        largo += 2 + len(bloque)
+    faltan = 0
+    for forma, paso, grupo in zip(formas, escogida, grupos):
+        if paso is None:
+            faltan += len(grupo)
+        else:
+            partes.append(forma[paso])
+    if len(partes) == 1:
+        corte = max(_MAX_TEXTO_CONCEPTOS - len(cabeza) - 2 - reserva, 0)
+        partes.append(formas[0][0][:corte].rstrip())
+    if faltan:
+        partes.append(marca(faltan))
     return "\n\n".join(partes)
 
 
@@ -411,14 +539,20 @@ def _grupos_de_la_misma_glosa(conceptos: list) -> list[list]:
     return list(grupos.values())
 
 
-def _bloque_del_texto(i: int, grupo: list, tope: Optional[int] = None) -> str:
+def _bloque_del_texto(
+    i: int, grupo: list, tope: Optional[int] = None, letras_obs: Optional[int] = None
+) -> str:
     """El bloque de un concepto o de varios con la misma glosa. Uno solo queda como
     siempre. Varios: cuántos son, cada servicio con su valor, el total y la
     observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee).
 
     Con `tope`, van solo los primeros servicios y una línea con cuántos más hay y por
     cuánto. Ese bloque ya no se lee renglón por renglón (`renglones_del_bloque` da []:
-    no se adivina), pero el total, la causal y la observación siguen ahí."""
+    no se adivina), pero el total, la causal y la observación siguen ahí.
+
+    Con `letras_obs`, la observación va hasta ese largo y termina con
+    `OBSERVACION_RECORTADA` (el bloque resumido, 03-12-2026). La observación queda de
+    última: `factura_de_compra` la lee hasta el final del bloque."""
     from app.services.respuesta_del_concepto import observacion_sin_el_valor_del_renglon
     from app.utils.parsers_glosa import RENGLONES_CON_LA_MISMA_GLOSA
 
@@ -450,6 +584,8 @@ def _bloque_del_texto(i: int, grupo: list, tope: Optional[int] = None) -> str:
         obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
         if len(grupo) > 1:
             obs = observacion_sin_el_valor_del_renglon(obs, c.valor_objetado)
+        if letras_obs is not None and len(obs) > letras_obs:
+            obs = f"{obs[:letras_obs].rstrip()} {OBSERVACION_RECORTADA}"
         lineas.append(f"Observación EPS: {obs}")
     return "\n".join(lineas)
 
@@ -1370,6 +1506,10 @@ class ResumenImportacion:
         self.conceptos_creados = 0
         self.conceptos_actualizados = 0
         self.conceptos_huerfanos: list[dict] = []  # sin GlosaRecord que los ancle
+        # 02-12-2026: las facturas cuyos conceptos entraron (nuevos o que ya
+        # estaban). Con la exportación del DGH de una sola factura no hay glosas
+        # nuevas, y la pantalla dice cuáles facturas recibieron sus conceptos.
+        self.conceptos_facturas: set[str] = set()
         # IDs de glosas creadas/actualizadas para auto-procesamiento
         # post-importación (cerebro IA en background).
         self.glosas_ids_para_auto_responder: list[int] = []
@@ -1654,6 +1794,9 @@ class ResumenImportacion:
             "conceptos_creados": self.conceptos_creados,
             "conceptos_actualizados": self.conceptos_actualizados,
             "conceptos_huerfanos": self.conceptos_huerfanos[:50],
+            "conceptos_huerfanos_total": len(self.conceptos_huerfanos),
+            "conceptos_facturas": sorted(self.conceptos_facturas)[:50],
+            "conceptos_facturas_total": len(self.conceptos_facturas),
             "filas_omitidas": self.filas_omitidas,
             "filas_omitidas_detalle": self.filas_omitidas_detalle,
             "hojas_descartadas": self.hojas_descartadas,
@@ -2568,6 +2711,12 @@ class RecepcionService:
         upsert contra la tabla ``conceptos_glosa`` usando ``ListadoConceptos.Oid``
         como clave de idempotencia. La glosa padre debe existir (cargada antes
         desde INICIAL/RATIFICADA); si no, el concepto se reporta como huérfano.
+
+        Sin el Oid (la exportación del DGH de una sola factura no lo trae), el
+        concepto que ya está en la glosa se reconoce por su huella
+        (``huella_del_concepto``): se actualiza en vez de repetirlo. Cada concepto
+        guardado se toma una sola vez por hoja, así dos renglones iguales del mismo
+        archivo siguen siendo dos conceptos (02-12-2026).
         """
         # Cache de la glosa padre por (factura, consecutivo). Una hoja I/R
         # trae DECENAS de filas-concepto por glosa; sin cache se hacían
@@ -2577,6 +2726,45 @@ class RecepcionService:
         _MISS = object()
         _padre_cache: dict = {}
         _logged_facturas: set = set()
+
+        # 02-12-2026: los conceptos que ya están en cada glosa, por su huella. Se
+        # leen con una sola consulta por glosa (no una por renglón). Los que esta
+        # hoja ya tomó o creó no se vuelven a tomar; `_tomados` guarda los objetos
+        # para que su id() no lo reutilice otro mientras dura la hoja.
+        _por_glosa: dict[int, dict[tuple, list]] = {}
+        _tomados: list = []
+        _ids_tomados: set[int] = set()
+
+        def _tomar(concepto) -> None:
+            _tomados.append(concepto)
+            _ids_tomados.add(id(concepto))
+
+        def _el_que_ya_esta(glosa_id: int, huella: tuple, solo_sin_oid: bool):
+            """El concepto guardado de la glosa con esa huella, que la hoja no haya
+            tomado. Para un renglón CON Oid solo vale uno sin Oid: el que tiene
+            otro Oid es otro concepto del DGH."""
+            por_huella = _por_glosa.get(glosa_id)
+            if por_huella is None:
+                por_huella = {}
+                guardados = (
+                    self.db.query(ConceptoGlosaRecord)
+                    .filter(ConceptoGlosaRecord.glosa_id == glosa_id)
+                    .order_by(ConceptoGlosaRecord.id.asc())
+                    .all()
+                )
+                for c in guardados:
+                    clave = huella_del_concepto(
+                        c.codigo_glosa, c.cups_codigo, c.centro_costo, c.valor_objetado
+                    )
+                    por_huella.setdefault(clave, []).append(c)
+                _por_glosa[glosa_id] = por_huella
+            for c in por_huella.get(huella, ()):
+                if id(c) in _ids_tomados:
+                    continue
+                if solo_sin_oid and str(c.oid_dgh or "").strip():
+                    continue
+                return c
+            return None
 
         for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
@@ -2755,6 +2943,15 @@ class RecepcionService:
                         .filter(ConceptoGlosaRecord.oid_dgh == oid)
                         .first()
                     )
+                if concepto_existente is None:
+                    # 02-12-2026: sin el Oid, o con uno que el motor todavía no tiene
+                    # (llega el libro de siempre después de la exportación de una
+                    # factura), el concepto que ya está en la glosa con la misma huella.
+                    concepto_existente = _el_que_ya_esta(
+                        glosa_padre.id,
+                        huella_del_concepto(codigo_glosa, cups_codigo, centro_costo, valor_obj),
+                        solo_sin_oid=bool(oid),
+                    )
 
                 campos = dict(
                     glosa_id=glosa_padre.id,
@@ -2773,11 +2970,19 @@ class RecepcionService:
 
                 if concepto_existente:
                     for k, v in campos.items():
+                        # 02-12-2026: el renglón que no trae el Oid o el consecutivo
+                        # no le borra al concepto los que ya tiene.
+                        if k in ("oid_dgh", "consecutivo_dgh") and not v:
+                            continue
                         setattr(concepto_existente, k, v)
                     resumen.conceptos_actualizados += 1
+                    _tomar(concepto_existente)
                 else:
-                    self.db.add(ConceptoGlosaRecord(**campos))
+                    nuevo = ConceptoGlosaRecord(**campos)
+                    self.db.add(nuevo)
                     resumen.conceptos_creados += 1
+                    _tomar(nuevo)
+                resumen.conceptos_facturas.add(factura)
 
             except Exception as e:
                 resumen.errores.append(f"[Conceptos {nombre_hoja}] Fila {num_fila}: {e}")

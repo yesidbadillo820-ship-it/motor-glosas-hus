@@ -1299,6 +1299,121 @@ tiene el mismo signo en las dos; pb = 0,01 %, sin costos.
   - no poner un stop apretado a las 8:30;
   - no entrar justo antes de un dato.
 
+## 19. El mapa del script: las próximas entradas y salidas posibles (02-12-2026)
+
+Yesid, 02-12, con la captura de la estrategia en el gráfico de 1 minuto: «como
+podriamos mejorar este scritp que nos de movientos o lineas de posibles
+entrdas con salidas … no te limites».
+
+La estrategia `oro_pro_estrategia.pine` trae ahora un **mapa de lo que
+viene**. Va en la sección 6 de sus ajustes y cada capa se apaga sola. **El mapa
+no cambia ninguna operación de la estrategia**; una prueba lo vigila. Son las
+líneas de lo que harían las reglas, no órdenes ni pronósticos.
+
+| Capa | Qué dibuja | Qué tanto creerle |
+|---|---|---|
+| Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
+| Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
+| Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
+| Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
+| El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
+| 8:30 del primer viernes | La línea del dato de empleo de EE. UU. | Ese rato se mueve 2,7 veces lo normal (sección 18) |
+| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha | — |
+
+**Cuando la entrada dice «(EMA)».** La estrategia entra en la vela que hace dar
+la vuelta al Supertrend, y solo si esa misma vela cierra también del lado bueno
+de la EMA de la tendencia. Si la EMA queda más allá de la línea del Supertrend,
+la entrada posible es la EMA, no la línea. Ejemplo del 02-12 a las 11:42:
+
+- el Supertrend daba la vuelta con un cierre arriba de 3.645,58 y la EMA iba en
+  unos 3.646,8;
+- una vela que cerrara en 3.646,00 hacía dar la vuelta al Supertrend sin comprar,
+  y quedaba la cruz gris;
+- una que cerrara en 3.647,00 sí compraba.
+
+Antes el mapa ponía «frenada ahora (precio bajo la EMA)», y no era cierto del
+todo: la EMA no frenaba la compra, subía el nivel.
+
+**Dónde van las etiquetas.** Junto a la última vela. Las líneas siguen hacia la
+derecha: 40 velas, que se cambian en «Largo de las líneas». Antes las etiquetas
+iban al final de las líneas, y los dos tableros, que van pegados a la derecha,
+las tapaban. Captura del 02-12 a las 12:00:
+
+- el tablero de resultados tapaba los números de TP1, TP2 y TP3 de la venta
+  posible;
+- el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
+
+**Los números del cono.** Van en el renglón «Próxima hora» del tablero
+«Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
+En la punta del cono solo salen si el tablero «Ahora» está apagado. La punta
+queda una hora a la derecha de la última vela y arriba, justo donde va el
+tablero. Captura del 02-12 a las 14:19: «68 %: ±5,74» se veía borrosa detrás
+de «Filtros ahora». Pasar el texto a la izquierda de la punta, como se hizo a
+las 11:01, no alcanzó.
+
+**Por qué el tablero no da el precio de este segundo.** La estrategia calcula
+al cierre de cada vela (`calc_on_every_tick = false`), para que lo que muestra
+sea lo mismo que haría en el Probador. El tablero y las etiquetas usan el cierre
+de la última vela; el eje de la derecha va en vivo. Mientras la vela no cierre,
+pueden diferir unos centavos. En la captura de las 14:19:
+
+- el tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60;
+- el eje iba en 3.663,08.
+
+**El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
+cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
+en `mercados/oro/tradingview/perfil_volatilidad.json`.
+
+Cómo se calcula:
+
+1. Se toma lo que se movió cada minuto en las últimas 2 horas, descontando lo
+   que suele moverse esa media hora.
+2. Para la próxima hora se proyecta con el factor de cada media hora que viene.
+
+Se probó en HistData de 2009 a 2026, con una partida cada 15 minutos (285.856
+en total):
+
+| Partidas | Cono con el perfil: 68 % / 95 % | Cono plano: 68 % / 95 % |
+|---|---|---|
+| Todas | 70,5 % / 92,8 % | 70,2 % / 91,3 % |
+| De 8:00 a 10:00 | 69,4 % / 91,8 % | 55,2 % / 82,6 % |
+| De 19:00 a 3:00 | 70,1 % / 92,4 % | 73,5 % / 93,0 % |
+
+- **El perfil es lo que hace que sirva en la mañana.** Sin él, entre las 8:00 y
+  las 10:00 el cono se queda corto: el de 68 % solo acierta el 55 %.
+- **El de 95 % acierta un poco menos** (93 %): el oro da más saltos grandes de
+  los que supone una curva normal.
+- Las cuentas están en `mercados/oro/tradingview/cono.py` y sus pruebas, en
+  `tests/test_mercados/test_oro_mapa.py`.
+
+**Cómo se pone.** Igual que en la sección 14:
+
+1. Copie el `oro_pro_estrategia.pine` nuevo en el editor de Pine.
+2. Guárdelo encima del anterior y póngalo en el gráfico de 1 minuto.
+3. Las capas se prenden y se apagan en Configuración → Entradas → «6 · El
+   mapa».
+
+**Límites:**
+
+- **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
+  Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
+  error, se copia el mensaje y se corrige.
+- **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
+  cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
+  la distancia a la próxima señal se cuenta desde el cierre de la última vela,
+  no desde el precio de ese segundo. Ejemplo, 02-12 a las 11:20:54:
+  - el tablero decía «11:20» y «a 2,39 USD», contados desde el cierre de la
+    vela de las 11:19 (3.645,95);
+  - el precio en pantalla ya iba en 3.645,52.
+- **La Ruptura necesita 200 velas de 1 hora** para el ATR del stop. Si el
+  gráfico de 1 minuto no las trae, usa el ATR de 50 velas y lo dice en la
+  etiqueta.
+- **La Ruptura del mapa** se calcula con el precio del gráfico. El robot compra
+  con el precio de compra (ask), que va el spread más arriba.
+- **El dato de empleo** casi siempre es el primer viernes del mes, pero no
+  siempre: por eso dice «probable».
+
 ---
 
 ## Fuentes consultadas (19-11-2026)

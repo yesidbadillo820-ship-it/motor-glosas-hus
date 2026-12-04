@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="HUS Glosas"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&family=Dancing+Script:wght@700&display=swap" rel="stylesheet"/>
+<!-- 03-12-2026: las letras las sirve el motor (static/fuentes/), no Google Fonts. -->
+<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
 <!-- 06-10-2026 (plan de estética, etapa 8): Chart.js lo sirve el motor (static/vendor/LEEME.md), sin salir a internet. -->
 <script src="/static/vendor/chart.umd-4.4.0.js"></script>
 <style>
@@ -3477,17 +3477,25 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
 <!-- 27-10-2026: el disfraz de Halloween. Solo se aplica con
-     <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir. -->
-<link rel="stylesheet" href="/static/tema-halloween.css">
-<!-- 27-10-2026: el disfraz de Navidad (28-10-2026: del 1 de noviembre al
+     <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir.
+     27-10-2026: el disfraz de Navidad (28-10-2026: del 1 de noviembre al
      31 de diciembre). Igual que el de Halloween: solo con <html data-skin="navidad">. -->
-<link rel="stylesheet" href="/static/tema-navidad.css">
+<!-- 03-12-2026: las hojas de los disfraces ya no se bajan las dos en cada visita
+     (Halloween 46 KB, Navidad 96 KB): temas-festivos.js pone solo la de la
+     temporada que va, sacada de este molde, que el navegador no baja. Si se
+     escoge otro tema a mano, la pone en ese momento. -->
+<template id="hojas-de-disfraz">
+<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css">
+<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">
+</template>
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
 <script src="/static/temas-color.js"></script>
 <!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
 <script src="/static/glosin.js"></script>
+<!-- 02-12-2026 (P-291): en Navidad, D.A.N.Y es el muñeco 3D de Yesid. -->
+<script src="/static/dany3d.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
      recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
      todo lo demás, para contar desde el principio lo que se le manda al motor. -->
@@ -5742,7 +5750,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <!-- 20-11-2026 (PN-68): Glosín sale encendido para todos; aquí se esconde o se trae de vuelta. -->
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem;margin-top:.7rem">
               <input type="checkbox" id="toggle-glosin" onchange="toggleGlosin(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
-              <span>🤖 DAN, el robotcito</span>
+              <span>🤖 D.A.N.Y, el robotcito</span>
             </label>
             <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Lo acompaña en la barra de arriba y en «Analizar»: le cuenta lo de hoy y se alegra con lo que radica. Queda guardado en este navegador.</div>
           </div>
@@ -10581,7 +10589,13 @@ function _renderDrawerNotif(data){
     return s;
   }
 
-  html += seccion('⏰ Críticas (<48h)', it.criticas_48h || {conteo: 0},
+  // 03-12-2026: el umbral es el del área (3 días hábiles, PN-24) y lo manda el motor.
+  // Decía «(<48h)» fijo, y contaba con el número guardado.
+  var umbralCriticas = Number((it.criticas_48h || {}).umbral_dias);
+  var rotuloCriticas = umbralCriticas > 0
+    ? '⏰ Críticas (vencen en ' + umbralCriticas + ' días hábiles o menos)'
+    : '⏰ Críticas (por vencer)';
+  html += seccion(rotuloCriticas, it.criticas_48h || {conteo: 0},
     function(){ return ''; });
   html += seccion('🚨 Vencidas', it.vencidas || {conteo: 0},
     function(){ return ''; });
@@ -10673,10 +10687,10 @@ function toggleGlosin(activado){
   if(!window.Glosin) return;
   if(activado){
     Glosin.mostrar();
-    toast('DAN volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
+    toast('D.A.N.Y volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
   } else {
     Glosin.esconder();
-    toast('DAN se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
+    toast('D.A.N.Y se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
   }
 }
 // 23-11-2026 (Yesid: «esta analizando la glosa pero no sale DAN pensando ni
@@ -10699,7 +10713,7 @@ document.addEventListener('DOMContentLoaded', function(){
     modo: 'caja',
     // La página de siempre va en el marco de la nueva: la dirección es la de arriba.
     ir: function(hash){ try{ (window.top || window).location.hash = hash; }catch(e){ location.hash = hash; } },
-    avisar: function(texto){ if(typeof toast === 'function') toast('DAN', texto, 'info'); }
+    avisar: function(texto){ if(typeof toast === 'function') toast('D.A.N.Y', texto, 'info'); }
   });
 });
 
@@ -14214,7 +14228,11 @@ function _bloqueosEstadoFinal(aud, ap){
   // bloquea (los hallazgos graves y la zona roja, sí).
   // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
   // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
-  if(ap && !ap.corregido_a_mano_y_listo){
+  // 02-12-2026 (HUS0000577354, FAMISANAR): el texto fijo del motor, LISTO, tampoco
+  // depende de esa confianza, y en la glosa del libro se miran los escritos de sus
+  // conceptos (`listo_sin_la_ia`). Los 7 eran texto fijo, y el piloto, que miraba la
+  // glosa del libro sin escrito propio, decía «intervenir».
+  if(ap && !ap.corregido_a_mano_y_listo && !ap.listo_sin_la_ia){
     if(ap.estado_autopilot === 'INTERVENIR'){
       motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
     } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
@@ -17210,7 +17228,9 @@ async function cargarAsistenteFicha(glosaId){
     // Color de urgencia
     var ucol = {
       VENCIDA:'#b91c1c', HOY:'#dc2626', CRITICA:'#ea580c',
-      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b'
+      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b',
+      // 03-12-2026: radicada en la entidad, levantada, aceptada… El plazo ya no corre.
+      CERRADA:'#64748b'
     };
     var u = d.urgencia || {};
     var uc = ucol[u.nivel] || '#64748b';
@@ -17811,7 +17831,7 @@ async function cargarMiDesempenoPremium(){
             '<div style="flex:1">'+
               '<div style="font-weight:700;color:#991b1b">Tiene '+(d.total_criticas)+' glosa(s) críticas</div>'+
               '<div style="font-size:.78rem;color:#7f1d1d">'+
-                (d.vencidas||0)+' vencidas y '+((d.total_criticas-d.vencidas)||0)+' a 3 días o menos del vencimiento'+
+                (d.vencidas||0)+' vencidas y '+((d.total_criticas-d.vencidas)||0)+' a '+(d.umbral_dias||3)+' días hábiles o menos del vencimiento'+
               '</div>'+
             '</div>'+
           '</div>'+
@@ -18488,27 +18508,47 @@ function setMisFiltro(filtro){
   }
 }
 
+// 03-12-2026: qué está pendiente lo dice el motor en cada renglón (`pendiente`), con la
+// regla del reloj. Antes la página hacía la cuenta por su lado, con tres estados
+// (respondida, conciliada, levantada), y una glosa ya radicada en la entidad seguía en
+// «Pendientes». Sin el dato (una respuesta de antes), la cuenta de siempre.
+function _misPendiente(g){
+  if(typeof g.pendiente === 'boolean') return g.pendiente;
+  var cerrados = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+  return cerrados.indexOf((g.estado || '').toUpperCase()) === -1
+      && cerrados.indexOf((g.workflow_state || '').toUpperCase()) === -1;
+}
+
+// 04-12-2026: la tarjeta «Dictamen ya generado» ofrecía «Marcar factura como RESPONDIDA»
+// en una glosa ya radicada en la entidad. El motor no deja hacer ese cambio, y el clic
+// terminaba en «No se pudo marcar como respondida». Devuelve el aviso que va en vez del
+// botón, o '' si el botón se ofrece. Los estados de siempre siguen igual; a eso se suma
+// lo que el motor dice que va a rechazar (`puede_marcarse_respondida`, la misma regla
+// del botón), con el nombre de donde está la glosa (`estado_del_flujo`).
+function _avisoEnVezDeMarcarRespondida(g){
+  var estadoUp = (g.estado || '').toUpperCase();
+  var wfUp = (g.workflow_state || '').toUpperCase();
+  var yaCerrada = ['RESPONDIDA','CONCILIADA','LEVANTADA','RATIFICADA','ACEPTADA'].indexOf(estadoUp) !== -1
+               || ['RESPONDIDA','CONCILIADA','LEVANTADA'].indexOf(wfUp) !== -1;
+  if(yaCerrada){
+    return '✓ Esta glosa ya está marcada como ' + (estadoUp || wfUp) + '. No hace falta volver a marcarla.';
+  }
+  if(g.puede_marcarse_respondida === false){
+    return 'Esta glosa está en «' + escHtml(g.estado_del_flujo || estadoUp || 'otro estado')
+      + '». Desde ahí el motor no la pasa a RESPONDIDA.';
+  }
+  return '';
+}
+
 function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
+  // Las mismas que cuenta el número de cada pestaña (24-10-2026: decía 86 y
+  // mostraba 54).
   if(filtro === 'respondidas'){
-    // Las mismas tres que cuenta el número de la pestaña: antes el número
-    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
-    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
-    return data.filter(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
-    });
+    return data.filter(function(g){ return !_misPendiente(g); });
   }
-  // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
-  return data.filter(function(g){
-    var e = (g.estado || '').toUpperCase();
-    var wf = (g.workflow_state || '').toUpperCase();
-    var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-    return terminales.indexOf(e) === -1 && terminales.indexOf(wf) === -1;
-  });
+  return data.filter(_misPendiente);
 }
 
 async function _cargarMapaAutopilot(){
@@ -18809,11 +18849,8 @@ async function loadMisGlosas(){
     // Contadores por estado para los tabs
     var countPend = 0, countResp = 0;
     data.forEach(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      if(terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1) countResp++;
-      else countPend++;
+      if(_misPendiente(g)) countPend++;
+      else countResp++;
     });
     var setCount = function(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; };
     setCount('mis-count-pendientes', countPend);
@@ -18844,10 +18881,8 @@ async function loadMisGlosas(){
       var statsAsist = {
         pendientes: countPend,
         urgentes24h: data.filter(function(g){
-          var e = (g.estado||'').toUpperCase(), wf = (g.workflow_state||'').toUpperCase();
-          var t = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
           // 04-11-2026: «||999» volvía 999 el 0 (vence hoy) y lo dejaba por fuera.
-          return t.indexOf(e) === -1 && t.indexOf(wf) === -1 && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
+          return _misPendiente(g) && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
         }).length,
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,
@@ -20407,13 +20442,10 @@ async function responderGlosa(id){
             // Botón "Marcar factura como RESPONDIDA" — solo si NO está ya respondida
             // y NO requiere soportes. Permite cerrar la glosa sin re-analizar.
             + (function(){
-                var estadoUp = (g.estado || '').toUpperCase();
-                var wfUp = (g.workflow_state || '').toUpperCase();
-                var yaCerrada = ['RESPONDIDA','CONCILIADA','LEVANTADA','RATIFICADA','ACEPTADA'].indexOf(estadoUp) !== -1
-                             || ['RESPONDIDA','CONCILIADA','LEVANTADA'].indexOf(wfUp) !== -1;
+                var enVezDelBoton = _avisoEnVezDeMarcarRespondida(g);
                 if(_esRequiereSoportes) return '';
-                if(yaCerrada){
-                  return '<div style="margin-top:1rem;padding:.7rem 1rem;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;color:#065f46;font-size:.8rem;font-weight:600">✓ Esta glosa ya está marcada como ' + (estadoUp || wfUp) + '. No hace falta volver a marcarla.</div>';
+                if(enVezDelBoton){
+                  return '<div style="margin-top:1rem;padding:.7rem 1rem;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;color:#065f46;font-size:.8rem;font-weight:600">' + enVezDelBoton + '</div>';
                 }
                 var fact = (g.factura || '').replace(/'/g, "\\'");
                 return '<div style="margin-top:1rem;padding:14px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:10px;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">'
@@ -26125,6 +26157,9 @@ function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
   var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
+  // 02-12-2026: si los soportes no nombran al paciente pero la ficha sí, se dicen
+  // los dos datos (antes, «no identificado» con el nombre en la ficha).
+  var deFicha = String(d.paciente_de_la_ficha || '').trim();
   var msg = String(d.mensaje_tiempo || '');
   var tono = d.color_tiempo
     ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
@@ -26140,7 +26175,7 @@ function pintarCabeceraResultado(d){
         : '')
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
-    +'<span class="pill pill-gray">Paciente: '+escHtml(sinPac ? 'no identificado en los soportes' : pac)+'</span>'
+    +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
     // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
     // dictamen lo ve el administrador; al gestor no le dice nada.
     +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')

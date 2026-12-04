@@ -105,10 +105,18 @@ def test_deja_el_csv_con_archivo_linea_y_clase(tmp_path):
     assert filas[0]["linea"].isdigit() and filas[0]["revisado"] == ""
 
 
-def test_el_repositorio_entero_en_menos_de_10_segundos():
-    inicio = time.perf_counter()
+def test_el_repositorio_entero_en_menos_de_20_segundos_de_procesador():
+    # Se mide el tiempo de procesador de la radiografía, no el reloj (02-12-2026). Con el
+    # reloj, la prueba medía qué tan ocupado estaba el equipo: en la batería completa,
+    # con las demás pruebas y los navegadores en los mismos 4 núcleos, se cayó dos veces
+    # ese día (12,4 s y más de 10 s), y sola tardaba de 5 a 6,5 s de procesador.
+    # 03-12-2026: el tiempo de procesador también se estira con el equipo lleno (los
+    # procesos se pelean la memoria del procesador). Sola gastó de 4,7 a 5,6 s; en la
+    # batería completa, 11,4 s, y la batería salió ROJA sin que la radiografía cambiara.
+    # El tope de 20 s deja ese margen y sigue atrapando una radiografía el triple de lenta.
+    inicio = time.process_time()
     hallados = rx.radiografia(RAIZ)
-    assert time.perf_counter() - inicio < 10
+    assert time.process_time() - inicio < 20
     assert hallados, "el repositorio tiene errores tragados que medir"
     assert {t.clase for t in hallados} <= set(rx.CLASES)
 

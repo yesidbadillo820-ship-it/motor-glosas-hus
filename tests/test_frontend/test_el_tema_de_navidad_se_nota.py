@@ -119,10 +119,13 @@ def _cuerpo(selector: str) -> str:
 
 
 def test_la_hoja_existe_y_va_despues_de_las_otras():
+    """03-12-2026: en el molde de los disfraces, como la de Halloween."""
     assert HOJA.exists(), "falta static/tema-navidad.css"
     cabeza = HTML[: HTML.index("</head>")]
-    enlace = '<link rel="stylesheet" href="/static/tema-navidad.css">'
-    assert enlace in cabeza
+    enlace = '<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">'
+    molde = cabeza[cabeza.index('<template id="hojas-de-disfraz">') : cabeza.index("</template>")]
+    assert enlace in molde
+    assert cabeza.count("/static/tema-navidad.css") == 1, "solo en el molde, no enlazada aparte"
     for otra in ("sinac-ds.css", "healthtech.css", "sinac-analizar-pro.css"):
         assert cabeza.index(f'href="/static/{otra}"') < cabeza.index(enlace), otra
 
@@ -301,6 +304,24 @@ def test_los_botones_de_la_derecha_llevan_el_fondo_de_la_noche():
         and tuple(r["medios"]) == ("@media screen",)
     ]
     assert base and base[0]["decl"].get("display") == "none", "las ramas no salen"
+
+
+def test_adentro_la_campana_y_el_robot_no_llevan_el_fondo_de_la_noche():
+    """02-12-2026: dentro de la página nueva (html.embebida) la barra es clara.
+
+    Los emojis se dibujan de un solo color, el de la letra (gris adentro). Con el
+    fondo de noche, la campana y el robot quedaban grises sobre azul casi negro:
+    contraste de 2,49 a 1, en la captura de Yesid del PC de cartera.
+    """
+    pintan = [
+        s
+        for r in _reglas()
+        for s in r.get("selectores", [])
+        if "#hdr-notif-btn" in s or "#hdr-asistente-btn" in s
+    ]
+    assert pintan, "la hoja ya no pinta la campana ni el robot"
+    for s in pintan:
+        assert s.startswith(f"{DISFRAZ}:not(.embebida) "), s
 
 
 def test_los_titulos_de_pantalla_se_disfrazan():
@@ -1125,6 +1146,9 @@ async function servir(ctx) {
   await ctx.route('**/*', (route) => {
     const u = new URL(route.request().url());
     if (u.hostname !== 'motor.prueba') return route.abort();
+    // La página nueva pone la de siempre en un marco, con ?embebida=1 (02-12-2026).
+    if (u.pathname === '/contenedor') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><body style="margin:0"><iframe src="/?embebida=1" style="width:1440px;height:860px;border:0"></iframe></body>' });
     if (!u.pathname.startsWith('/static/') && u.pathname !== '/') return route.fulfill({ status: 404, body: '' });
     const archivo = u.pathname === '/' ? path.join(STATIC, 'index.html')
       : path.join(STATIC, u.pathname.replace(/^\/static\//, ''));
@@ -1311,6 +1335,31 @@ const sinDisfraz = `(() => {
     });
     await ce.close();
   }
+  // Dentro de la página nueva (02-12-2026): la barra va clara, y la campana y el
+  // robot tienen que llevar el fondo de sus vecinos, no el de la noche.
+  const cm = await nav.newContext({ viewport: { width: 1440, height: 900 } });
+  await servir(cm);
+  const pm = await cm.newPage();
+  await pm.goto('http://motor.prueba/contenedor', { waitUntil: 'load' });
+  const fm = await (await pm.waitForSelector('iframe')).contentFrame();
+  await fm.waitForFunction(() => document.documentElement.dataset.skin === 'navidad'
+    && document.documentElement.classList.contains('embebida'), null, { timeout: 20000 });
+  salida.adentro = await fm.evaluate(() => {
+    document.getElementById('login-screen').classList.add('hidden');
+    document.getElementById('app').classList.add('show');
+    for (const id of ['hdr-asistente-btn', 'fb-fab']) { const b = document.getElementById(id); if (b) b.style.display = 'flex'; }
+    const rgb = (c) => String(c).match(/[\d.]+/g).map(Number);
+    const luz = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const boton = (id) => {
+      const b = document.getElementById(id), icono = b.querySelector('span') || b;
+      const fondo = getComputedStyle(b).backgroundColor, l1 = luz(rgb(getComputedStyle(icono).color)), l2 = luz(rgb(fondo));
+      return { fondo, contraste: Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100 };
+    };
+    return { embebida: document.documentElement.classList.contains('embebida'),
+      campana: boton('hdr-notif-btn'), robot: boton('hdr-asistente-btn'), vecino: boton('fb-fab') };
+  });
+  await cm.close();
   // Con menos movimiento.
   const quieto = await nav.newContext({ viewport: { width: 1920, height: 900 }, reducedMotion: 'reduce' });
   await servir(quieto);
@@ -1346,6 +1395,15 @@ def test_en_el_navegador_no_hay_ramas_y_los_botones_son_de_noche(en_la_cabecera)
         assert not m["debajo_de_ramas"], f"a {ancho} px: {m['debajo_de_ramas']}"
         assert m["ramas"] == ["none", "none"], f"a {ancho} px salió una rama"
     assert en_la_cabecera["boton"] == "rgb(12, 22, 43)"
+
+
+def test_en_el_navegador_adentro_la_campana_y_el_robot_se_ven(en_la_cabecera):
+    """02-12-2026: dentro de la página nueva van como sus vecinos y se leen."""
+    a = en_la_cabecera["adentro"]
+    assert a["embebida"], "la página no quedó dentro del marco"
+    for nombre in ("campana", "robot"):
+        assert a[nombre]["fondo"] == a["vecino"]["fondo"], (nombre, a)
+        assert a[nombre]["contraste"] >= 4.5, (nombre, a)
 
 
 def test_en_el_navegador_la_guirnalda_no_tapa_nada(en_la_cabecera):
@@ -1448,7 +1506,7 @@ def _svg_de(valor: str) -> str:
 
 
 def test_la_v2_trae_la_hoja_y_el_menu_que_se_disfraza():
-    assert '<link rel="stylesheet" href="/static/tema-navidad.css"/>' in V2_HTML
+    assert '<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css"/>' in V2_HTML
     assert '<body class="pagina-v2">' in V2_HTML
     for clase in ("sidebar-nav", "sn-norma", "sn-lista", "sn-mas", "sn-pie", "sn-pie-caja"):
         assert re.search(rf'class="(?:[^"]* )?{clase}(?: [^"]*)?"', V2_HTML), clase
