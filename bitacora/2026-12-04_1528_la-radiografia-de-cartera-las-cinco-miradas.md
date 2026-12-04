@@ -113,20 +113,79 @@ de la cuenta; se dejó dicho en un solo comentario del PR. Para tenerla en el PC
 `tools\autodeploy_motor_local.cmd YA` (sesión normal, sin bots corriendo) y después 
 `.\tools\RADIOGRAFIA_DE_CARTERA.cmd`.
 
+**La primera corrida en el PC (04-12, 4:02 p. m.).** Yesid la corrió con la base de
+verdad: 7.694 glosas. El Excel quedó en
+`D:\USUARIO CARTERA\Documents\RADIOGRAFIA_DE_CARTERA_04122026_1602.xlsx`. El Resumen dijo:
+
+| Mirada | Lo que salió |
+|---|---|
+| 1 · La EPS lee primero | 1.238 escritos por radicar; 27 con riesgo ALTO; $1.260.208.150 en riesgo (estimado). |
+| 2 · Plata escondida | Extemporánea y aceptada: 0. Extemporánea sin alegar: 5, $48.784.713. Plazo del HUS vencido: 6.330, $18.235.067.937. Posible doble glosa: 5, $34.493.500. Por encima de la factura: 6, $560.580. Aceptada sin nota crédito: 6, $1.230.080. Nota distinta: 0. |
+| 3 · Contratos | 63 entidades con glosas en disputa; 41 con algo por resolver; 3 contratos por vencer o por confirmar. |
+| 4 · La mesa | $19.560.744.027 en disputa: $4.403.994.647 a defender, $312.989 ya aceptados, $24.470.303 para el médico y $15.131.966.088 por revisar. |
+| 5 · Los tiempos | 91,7 % a tiempo; 1.957 glosas formuladas después de los 20 días; 0 respuestas sin decidir con el plazo vencido. |
+
+**Lo que no cuadraba, y el diagnóstico.** Las 6.330 vencidas eran el 82 % de todo. Se le
+pasó a Yesid un diagnóstico que solo lee la base y cuenta. Dio esto:
+
+- **Las 6.330 tienen escrito, todas.** Por estado: RESPONDIDA 5.120, EXTEMPORANEA 860,
+  REQUIERE_SOPORTES 192, RATIFICADA 140 y RADICADA 18. Llegaron de julio (84) a
+  diciembre (1); la mayoría, de agosto a noviembre.
+- Les falta la fecha en que la respuesta se radicó ante la entidad. El reloj de los plazos
+  da el plazo por cumplido solo con esa fecha (PU-30.2). Casi todas salieron por fuera del
+  motor (portales, correo, DGH), o antes de que existiera «Marcar radicada».
+- **Los 1.238 por radicar:** EXTEMPORANEA 866, REQUIERE_SOPORTES 204 y RADICADA 168. De
+  noviembre, 1.028.
+- **Las 1.957 glosadas tarde** cuadran con la regla del motor: 1.885 son extemporáneas
+  también por los días de Cartera, 65 tienen días y la regla no las da por extemporáneas,
+  y 7 no tienen días.
+- **Un error de Claude, ya corregido ante Yesid:** había dicho que «la regla encontró
+  solo 5». La regla da 1.885; los 5 son los escritos que no alegan la extemporaneidad.
+
+**El ajuste (04-12, lo propuso Claude).** Para que el Excel diga eso y no asuste de más:
+
+- **Hoja 2:** las vencidas van en tres, cada una con qué hacer:
+  - «sin escrito»: responder ya y avisarle a jurídica;
+  - «el escrito espera soportes»: conseguirlos y radicar;
+  - «escrito hecho, sin fecha de radicación»: si ya se radicó por fuera, anotarla con su
+    fecha («Marcar radicada», o «Radicar respuestas por entidad» para varias con el mismo
+    GI); si no, radicarla ya.
+- **Hoja 1:** la columna «Estado en el motor».
+- **Hoja 5:**
+  - «plazo vencido sin fecha de radicación» en lugar de «vencidas sin responder»;
+  - «de esas, sin escrito»;
+  - al lado de «glosó después de los 20 días», cuántas son extemporáneas también por los
+    días de Cartera.
+- **Resumen:** de cuántas respuestas sale el 91,7 %. Solo cuentan las que tienen la fecha
+  de radicación.
+
 #### PENDIENTE
 
-- Correr la Radiografía en el PC con la base de verdad y mirar el Resumen. Con eso se marca
-  la casilla en `PROYECTO.md`.
-- Con el primer Excel de verdad, revisar si «posible doble glosa» y «glosado por encima de
-  la factura» marcan casos reales o falsas alarmas. Si marcan de más, se ajusta esa regla;
-  no se agrega otra.
+- Fusionar el ajuste y volver a correr la Radiografía en el PC. Si las tres clases de
+  vencidas cuadran con el diagnóstico (ninguna sin escrito, cerca de 192 esperando
+  soportes, el resto sin fecha de radicación), se marca la casilla en `PROYECTO.md`.
+- **Las 6.138 sin fecha de radicación (la mayor parte de los $18.235 millones).** Yesid
+  decide si se anotan radicadas y con qué fecha. Es lo único que vuelve reales el reloj,
+  la mesa y los tiempos. Una fecha inventada sería peor que ninguna (mandamiento 9).
+- **La hoja 4 tiene $15.131.966.088 «por revisar», el 77 % de lo que está en disputa.** No
+  cuadra: casi todo lo que está en disputa ya se contestó (solo entre las vencidas hay
+  5.120 RESPONDIDA), y a una glosa contestada sin nada aceptado la mesa le sugiere
+  defender. La sospecha de Claude: la mesa reconoce la glosa contestada solo si el motor
+  tiene la fecha del escrito (`dictamen_generado_en`, PN-54), y sin esa fecha la
+  sugerencia sale por el tipo (TA y SO: revisar). Sin comprobar. Se le pasó a Yesid un
+  diagnóstico que solo lee la base y cuenta. Si se confirma, el arreglo es de la mesa
+  (`sugerencia_mesa`), no de la Radiografía.
+- Revisar con Yesid las 5 posibles dobles glosas y las 6 glosadas por encima de la factura:
+  si son casos reales o falsas alarmas. Si marcan de más, se ajusta esa regla; no se
+  agrega otra.
 - El riesgo de ratificación es el indicador del motor, con pesos fijos. Con la base de
   verdad se puede medir si acierta, cruzándolo con lo que decidió la entidad (lo propuso
   Claude; no está pedido).
 
 #### LO QUE SIGUE
 
-- Con el Excel de verdad, Yesid escoge por cuál hallazgo empezar: primero los de más plata.
+- Las 5 extemporáneas que el escrito no alega ($48.784.713): es la plata más clara.
+- Los 27 escritos con riesgo ALTO, antes de radicarlos (hoja 1, Nivel = ALTO).
 - Antes de cada mesa con una entidad: sus hojas 4 y 4b.
 
 #### CHANGELOG
@@ -146,3 +205,14 @@ de la cuenta; se dejó dicho en un solo comentario del PR. Para tenerla en el PC
   - `tests/test_api/test_bots_corren_de_verdad.py`: ahora son 42 bots de cola.
 - Documentación: la guía de uso (4.12 y la tabla de novedades) y `PROYECTO.md` (la casilla,
   sin marcar).
+- **El ajuste de la primera corrida (04-12):**
+  - `app/services/radiografia_cartera.py`:
+    - `VENCIDA` se parte en tres: `VENCIDA`, `VENCIDA_SIN_SOPORTES` y `VENCIDA_SIN_RADICAR`
+      (`_vencida()`);
+    - `EscritoPorRadicar.estado`;
+    - `Tiempos.hus_vencidas_sin_escrito` y `Tiempos.eps_formulo_tarde_regla`;
+    - en el Resumen, la base del % a tiempo.
+  - `tools/radiografia_de_cartera.py`: el Léame.
+  - Pruebas: 5 nuevas y 3 ampliadas en `tests/test_services/test_radiografia_cartera.py`.
+    Con el código de antes fallan 8.
+  - La guía de uso, 4.12.
