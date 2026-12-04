@@ -355,11 +355,16 @@ XML»: no subió ningún soporte.
   - al confirmar, mira si sale el «RESULTADO DE ERRORES». Si sale, para con
     `SOPORTE_RECHAZADO`.
 
-Queda una duda que solo contesta el portal: en esa página, ¿basta el número solo
-(338135), como en las actas 858 y 869 del SIMED, o va el completo (NCDGH338135),
-como en la tabla y en la respuesta de glosa? El robot escribe el número solo.
-Si al subir el CUV el portal dice que el número «no corresponde con el
-reportado ante el Ministerio», hay que cambiarlo.
+**El número va completo también en esa página (desde el 02-12-2026).** Ya con el
+arreglo, a las 11:40 del 26-11, el robot pulsó «Iniciar subida» y, al confirmar, el
+portal abrió su «RESULTADO DE ERRORES»: «El Numero de la NC no corresponde con el
+reportado ante el Ministerio - HUS551353» (pantallazo
+`debug_screenshots\114053_soporte_rechazado_al_confirmar_338135.png`, que Yesid
+mandó el 02-12). El robot escribía el número solo, 338135. Ahora escribe el
+completo del XML, NCDGH338135, y sube los soportes con ese mismo número
+(`NC_NCDGH338135_HUS551353.pdf`, y el XML y el CUV igual), como en la tabla
+(09-11) y en la respuesta de glosa (14-10). Las actas 858 y 869 se cargaron con
+el número solo, antes de que el portal lo comparara con el Ministerio.
 
 **El aviso de la clave.** Si falta uno de los dos datos, el robot dice cuál: el
 usuario o la clave. El 26-11 decía «No encontré guardados el usuario y la

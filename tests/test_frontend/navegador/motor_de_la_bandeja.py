@@ -357,6 +357,35 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
         )
     db.commit()
 
+    # 04-12-2026 (HUS0000568991): una del Dispensario que el robot del SIMED encontró ya
+    # contestada y dejó para una persona, y una de FOMAG que nadie ha tocado.
+    _glosa(
+        "HUS0000970008",
+        "DISPENSARIO MEDICO BUCARAMANGA",
+        "TA0801",
+        hoy,
+        workflow_state="RESPONDIDA",
+        dictamen=_escrito,
+    )
+    _glosa("HUS0000970009", "FOMAG", "TA0201", hoy, workflow_state="RESPONDIDA", dictamen=_escrito)
+    db.commit()
+    db.add(
+        RadicacionEpsRecord(
+            glosa_id=_id("HUS0000970008"),
+            clave_idempotencia="prueba-ya-contestada-HUS0000970008",
+            eps="DISPENSARIO MEDICO BUCARAMANGA",
+            portal="SIMED",
+            estado="HUMANO_REQUERIDO",
+            intentos=1,
+            ultimo_error=(
+                "La factura no está pendiente en el SIMED (Factura 970008 no está en "
+                "pendientes (¿ya finalizada?).). Puede que ya se haya enviado: mírela en el "
+                "SIMED."
+            ),
+        )
+    )
+    db.commit()
+
     (CARPETA / "canales.json").write_text(
         json.dumps(
             {
@@ -366,6 +395,8 @@ if os.environ.get("BANDEJA_CON_CANALES") == "1":
                 "fomag_borrador": _id("HUS0000970004"),
                 "dudosa_no": _id("HUS0000970005"),
                 "dudosa_si": _id("HUS0000970006"),
+                "simed_ya_contestada": _id("HUS0000970008"),
+                "fomag_sin_tocar": _id("HUS0000970009"),
                 "sanitas": _id("HUS0000920001"),
                 "ficha": _id("HUS0000970007"),
             }

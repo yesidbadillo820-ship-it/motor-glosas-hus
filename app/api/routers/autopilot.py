@@ -109,6 +109,18 @@ def evaluar_glosa(
 
         logger.warning(f"[AUTOPILOT] GL-{glosa_id}: no se pudo mirar si se corrigió a mano: {e}")
         a_mano = False
+    # 02-12-2026 (HUS0000577354): el texto fijo del motor tampoco depende de esa
+    # confianza, y en la glosa del libro se miran los escritos de sus conceptos. Si no
+    # se puede mirar, False: el candado sigue como estaba.
+    try:
+        from app.services.respuesta_del_concepto import listo_sin_la_ia
+
+        sin_la_ia = listo_sin_la_ia(db, g)
+    except Exception as e:  # noqa: BLE001
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[AUTOPILOT] GL-{glosa_id}: no se pudo mirar si es texto fijo: {e}")
+        sin_la_ia = False
     return {
         "glosa_id": glosa_id,
         "estado_autopilot": res.estado,
@@ -121,6 +133,7 @@ def evaluar_glosa(
         "estado": estado_actual,
         "ya_cerrada": ya_cerrada,
         "corregido_a_mano_y_listo": a_mano,
+        "listo_sin_la_ia": sin_la_ia,
     }
 
 

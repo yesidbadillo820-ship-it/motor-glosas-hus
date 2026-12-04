@@ -160,7 +160,11 @@ un renglón por mesa, escrito a mano: «ENTIDAD - tipo - responsable».
   - Es el modelo para `/v2`.
 - **Los temas de temporada (MP-12) y la recarga sola (MP-14) valen para
   todas las páginas.** Una prueba exige que cada página cargue
-  `version-nueva.js` en la cabeza. Los disfraces se pegan a nombres fijos:
+  `version-nueva.js` en la cabeza (03-12-2026: menos la landing comercial,
+  `glosas-a-tiempo.html`, que la lee un visitante y no se recarga sola). Las
+  hojas de los disfraces van en un molde (`<template id="hojas-de-disfraz">`) y
+  `temas-festivos.js` pone solo la de la temporada (03-12-2026). Los disfraces
+  se pegan a nombres fijos:
   - la cabecera `#app > header`;
   - el menú `.sidebar-nav .sn-item`;
   - `.btn-primary`;
@@ -728,8 +732,10 @@ Todo esto lo propuso Claude. Mientras Yesid no diga otra cosa, se hace lo de
 - `static/index.html` — 37.189 renglones; menú `#sidebar-nav` :3242; pantallas `.panel`, cambio con `tab()` :10096; Mis glosas `#p-mis-glosas` :3985; Conciliación `#p-conciliacion` :5353.
 - `app/api/routers/pwa.py` — `/` :45-47; `/preauditoria` :135; encabezados sin copia :38-42.
 - `static/preauditoria.html` — segunda página con su armazón; sesión desde el navegador :365-368.
-- `tests/test_frontend/test_la_pagina_se_recarga_sola.py:59-71` — toda página carga `version-nueva.js` en la cabeza.
-- `static/temas-festivos.js` (`_ponerAdornosDelDisfraz` :275), `static/tema-halloween.css`, `static/tema-navidad.css`.
+- `tests/test_frontend/test_la_pagina_se_recarga_sola.py:59-71` — toda página carga `version-nueva.js` en la cabeza (la landing no, desde el 03-12-2026).
+- `static/temas-festivos.js` (`_ponerAdornosDelDisfraz` :275), `static/tema-halloween.css`, `static/tema-navidad.css`. Desde el 03-12-2026 solo se baja la hoja de la temporada (`tests/test_frontend/test_solo_el_disfraz_de_la_temporada.py`).
+- `static/fuentes/` — las letras, servidas por el motor desde el 03-12-2026 (`tests/test_frontend/test_las_letras_son_del_motor.py`). Ninguna página las pide a Google Fonts.
+- `static/v2/v2-base.js` — `api()`: las consultas de lectura se cortan a los 30 s y el aviso trae «Reintentar»; `v2.html`, el esqueleto mientras llega el JavaScript (`tests/test_frontend/test_la_pagina_no_espera_para_siempre.py`).
 - `tests/test_frontend/test_el_motor_no_depende_de_internet.py`; `static/vendor/LEEME.md`.
 - `tests/test_frontend/navegador/motor_de_prueba.py` — motor de prueba para las fotos.
 

@@ -286,8 +286,17 @@
   }
 
   // ── Consultas al motor ──────────────────────────────────────────────
-  // api(ruta, {method, body, blob}). body: un objeto (va como JSON) o un
+  // api(ruta, {method, body, blob, tiempo}). body: un objeto (va como JSON) o un
   // FormData. Con blob:true devuelve {blob, nombre, cabecera()} (un PDF, un Excel).
+  //
+  // 03-12-2026: una consulta de LECTURA (GET, sin descarga) que el motor no
+  // contesta en 30 segundos se corta y dice por qué. Antes no tenía tope: si el
+  // motor no contestaba, la pantalla se quedaba en «Cargando…» para siempre,
+  // sin decir nada. Lo que manda o baja algo (POST, un PDF, un Excel) sigue sin
+  // tope: un análisis con la IA, un lote o un Excel de miles de renglones
+  // pueden tardar más, y cortarlos dejaría el trabajo a medias. `tiempo`
+  // (milisegundos) pone otro tope a una consulta; 0, ninguno.
+  V2.TIEMPO_DE_ESPERA = 30000;
   function api(url, opts) {
     opts = opts || {};
     var cabeceras = {};
@@ -300,8 +309,24 @@
         init.body = JSON.stringify(opts.body);
       }
     }
+    var lectura = String(init.method).toUpperCase() === 'GET' && !opts.blob;
+    var tope = opts.tiempo !== undefined ? opts.tiempo : lectura ? V2.TIEMPO_DE_ESPERA : 0;
+    var reloj = null;
+    var vencio = false;
+    if (tope > 0 && typeof AbortController !== 'undefined') {
+      var control = new AbortController();
+      init.signal = control.signal;
+      reloj = setTimeout(function () {
+        vencio = true;
+        control.abort();
+      }, tope);
+    }
+    function soltar() {
+      if (reloj) clearTimeout(reloj);
+    }
     return fetch(url, init).then(
       function (r) {
+        soltar();
         if (r.status === 401) {
           salir('Su sesión terminó: vuelva a entrar.');
           throw new ErrorV2('Su sesión terminó: vuelva a entrar.', 401);
@@ -338,11 +363,40 @@
         return tipo.indexOf('json') > -1 ? r.json() : r.text();
       },
       function () {
+        soltar();
+        if (vencio) {
+          var err = new ErrorV2(
+            'El motor no contestó en ' + Math.max(1, Math.round(tope / 1000)) + ' segundos. Puede estar ocupado ' +
+              'o reiniciándose: vuelva a intentar en un momento.',
+            0
+          );
+          err.sinRespuesta = true;
+          throw err;
+        }
         throw new ErrorV2('No hay conexión con el motor. Revise la red y vuelva a intentar.', 0);
       }
     );
   }
   V2.api = api;
+
+  // 03-12-2026: si una pantalla no atiende el error de una consulta que no
+  // llegó (sin conexión, o sin respuesta en el tiempo de arriba), sale aquí un
+  // aviso con «Reintentar», que vuelve a pintar la pantalla. Así ninguna se
+  // queda en «Cargando…» sin decir nada. Uno solo a la vez: si el motor está
+  // caído, las consultas que se repiten solas no llenan la pantalla de avisos.
+  var avisoSinMotor = null;
+  window.addEventListener('unhandledrejection', function (ev) {
+    var e = ev && ev.reason;
+    if (!(e instanceof ErrorV2) || e.estado !== 0) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (avisoSinMotor && avisoSinMotor.isConnected) return;
+    avisoSinMotor = V2.aviso(e.message, 'error', 30000, {
+      texto: 'Reintentar',
+      hacer: function () {
+        if (V2.recargarPantalla) V2.recargarPantalla();
+      },
+    });
+  });
 
   function nombreDelArchivo(r) {
     var cd = r.headers.get('content-disposition') || '';
@@ -371,13 +425,26 @@
   };
 
   // ── Avisos ──────────────────────────────────────────────────────────
-  V2.aviso = function (texto, tipo, ms) {
+  // `accion` (03-12-2026): {texto, hacer} pone un botón en el aviso («Reintentar»).
+  // Devuelve el aviso, o nada si la página no tiene dónde ponerlo.
+  V2.aviso = function (texto, tipo, ms, accion) {
     var caja = document.getElementById('v2-avisos');
     if (!caja) return;
     var a = document.createElement('div');
     a.className = 'v2-aviso v2-aviso-' + (tipo || 'info');
     a.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
     a.textContent = texto;
+    if (accion && accion.texto && accion.hacer) {
+      var hacer = document.createElement('button');
+      hacer.type = 'button';
+      hacer.className = 'v2-aviso-accion';
+      hacer.textContent = accion.texto;
+      hacer.onclick = function () {
+        a.remove();
+        accion.hacer();
+      };
+      a.appendChild(hacer);
+    }
     var x = document.createElement('button');
     x.type = 'button';
     x.className = 'v2-aviso-x';
@@ -391,6 +458,7 @@
     setTimeout(function () {
       a.remove();
     }, ms || (tipo === 'error' ? 12000 : 5000));
+    return a;
   };
 
   // ── Piezas de pantalla ──────────────────────────────────────────────
@@ -612,6 +680,7 @@
 
   // ── El ingreso ──────────────────────────────────────────────────────
   function mostrarIngreso(mensaje) {
+    quitarEsqueleto();
     document.getElementById('app').classList.add('oculto');
     document.getElementById('login-screen').classList.remove('oculto');
     var err = document.getElementById('login-error');
@@ -847,7 +916,16 @@
     var el = document.getElementById(id);
     if (el) el.textContent = texto;
   }
+  // 03-12-2026: el esqueleto que la página muestra mientras llega el JavaScript
+  // (v2.html, #v2-esqueleto) se va cuando sale el ingreso o la aplicación.
+  function quitarEsqueleto() {
+    var e = document.getElementById('v2-esqueleto');
+    if (e) e.remove();
+  }
+  V2.quitarEsqueleto = quitarEsqueleto;
+
   function abrirLaAplicacion() {
+    quitarEsqueleto();
     paso('ingreso', function () {
       document.getElementById('login-screen').classList.add('oculto');
       document.getElementById('app').classList.remove('oculto');

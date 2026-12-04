@@ -183,12 +183,9 @@ def _cita_norma_o_clausula(dictamen: Optional[str]) -> bool:
     from app.services import citation_verifier as cv
 
     texto = re.sub(r"(?s)<[^>]+>", " ", dictamen or "")
+    # Los de la revisión, con las enumeraciones en plural (03-12-2026).
     patrones = (
-        cv.PAT_RESOLUCION,
-        cv.PAT_DECRETO,
-        cv.PAT_LEY,
-        cv.PAT_ACUERDO,
-        cv.PAT_CIRCULAR,
+        *(patron for patron, _ in cv._PATRONES_DE_NORMA),
         cv.PAT_SENTENCIA,
         _RE_CLAUSULA,
     )
@@ -373,6 +370,10 @@ def calificar_sin_ia(glosa) -> Optional[str]:
     if not isinstance(revision, dict) or not revision.get("verificado"):
         return None
     motivos, faltan = separar_datos_y_defectos(_bloqueos_para_radicar(dictamen, revision))
+    # 04-12-2026 (P-307): el aviso de los conceptos que no le cupieron al texto de la glosa.
+    from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+    faltan = [*faltan, *avisos_del_texto_de_la_glosa(getattr(glosa, "texto_glosa_original", None))]
     glosa.veredicto_radicar = NO_LISTO if motivos else LISTO
     glosa.veredicto_motivos = _a_json(list(motivos)[:30])
     glosa.veredicto_faltan = _a_json(list(faltan)[:30])

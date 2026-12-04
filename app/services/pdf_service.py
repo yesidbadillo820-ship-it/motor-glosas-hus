@@ -2,6 +2,10 @@ import io
 import os
 import base64
 import asyncio
+import hashlib
+import threading
+from collections import OrderedDict
+from typing import Callable, Optional
 from app.services.modelos_anthropic import temperatura_si_aplica, texto_de_la_respuesta
 from app.services.anthropic_endpoint import postear_async
 import logging
@@ -63,6 +67,93 @@ def _es_corte_de_red(exc: BaseException) -> bool:
     )
 
 
+# ── Lo que ya se leyó de un archivo no se vuelve a leer (03-12-2026) ────────────
+#
+# El 01-12-2026 «⚡ Analizar todos» iba a 1,6 minutos por análisis en la factura de
+# POSITIVA (163 análisis) y no alcanzó a terminar antes de las 5. Cada glosa de una
+# factura lee los mismos soportes del servidor, hasta cinco, y cada vez se sacaba el
+# texto de todas sus hojas para quedarse con unas 7.000 letras. Medido con un PDF armado
+# de 300 hojas: 24 segundos por archivo y por glosa.
+#
+# Los mismos bytes dan el mismo texto: se recuerda por la huella del archivo mientras el
+# motor esté prendido. También el OCR que ya respondió, que es una llamada de pago. No
+# se recuerda lo que salió vacío ni el OCR que no respondió: se vuelve a intentar.
+_LEIDOS_MAX = 256
+# Un texto más largo que esto no se guarda: ocuparía la memoria de muchos archivos.
+_LEIDO_MAS_LARGO = 400_000
+_LEIDOS: "OrderedDict[str, tuple[str, str]]" = OrderedDict()
+_LEIDOS_CANDADO = threading.Lock()
+
+
+def _huella_del_archivo(file_content: bytes) -> str:
+    return hashlib.sha256(file_content).hexdigest()
+
+
+def _ya_leido(clave: str) -> Optional[tuple[str, str]]:
+    with _LEIDOS_CANDADO:
+        leido = _LEIDOS.get(clave)
+        if leido is not None:
+            _LEIDOS.move_to_end(clave)
+        return leido
+
+
+def _recordar(clave: str, texto: str, metodo: str) -> None:
+    if not (texto or "").strip() or len(texto) > _LEIDO_MAS_LARGO:
+        return
+    with _LEIDOS_CANDADO:
+        _LEIDOS[clave] = (texto, metodo)
+        _LEIDOS.move_to_end(clave)
+        while len(_LEIDOS) > _LEIDOS_MAX:
+            _LEIDOS.popitem(last=False)
+
+
+def olvidar_lo_leido() -> None:
+    """Borra lo recordado (las pruebas, y quien cambie la forma de leer)."""
+    with _LEIDOS_CANDADO:
+        _LEIDOS.clear()
+
+
+# Lo que entra en el texto de un PDF de más de cuatro hojas: las dos primeras hojas
+# (hasta 3.000 letras), el comienzo de las del medio (2.000) y las dos últimas (2.000).
+_LETRAS_DEL_INICIO = 3000
+_LETRAS_DEL_MEDIO = 2000
+_LETRAS_DEL_FIN = 2000
+
+
+def _armar_el_texto(total: int, leer_hoja: Callable[[int], str]) -> str:
+    """El texto del PDF, pidiendo SOLO las hojas que entran en él.
+
+    03-12-2026: antes se sacaba el texto de todas las hojas y después se recortaba. El
+    resultado es el mismo, letra por letra
+    (`tests/test_services/test_los_soportes_se_leen_una_sola_vez.py`)."""
+
+    def hoja(i: int) -> str:
+        return f"\n--- PÁG {i + 1} ---\n{leer_hoja(i)}"
+
+    if total <= 0:
+        return ""
+    if total <= 4:
+        return "".join(hoja(i) for i in range(total))
+
+    inicio = hoja(0) + hoja(1)
+    # Del medio solo cuentan las primeras 2.000 letras: se lee hasta llenarlas.
+    medio = ""
+    for i in range(2, total - 2):
+        if len(medio) >= _LETRAS_DEL_MEDIO:
+            break
+        medio += hoja(i)
+    fin = hoja(total - 2) + hoja(total - 1)
+
+    # Presupuesto: 3000 caracteres al inicio + 2000 del medio + 2000 al final
+    return (
+        inicio[:_LETRAS_DEL_INICIO]
+        + "\n...[PÁGINAS INTERMEDIAS OMITIDAS PARA AHORRAR MEMORIA DE IA]...\n"
+        + medio[:_LETRAS_DEL_MEDIO]
+        + "\n...\n"
+        + fin[:_LETRAS_DEL_FIN]
+    )
+
+
 class PdfService:
     """
     Servicio dedicado exclusivamente a la extracción y procesamiento
@@ -74,67 +165,63 @@ class PdfService:
         Ejecuta la extracción de forma asíncrona.
         Al usar run_in_executor evitamos bloquear el event loop de FastAPI
         mientras el servidor lee PDFs pesados (evita que el servidor se "congele" para otros usuarios).
+
+        El mismo archivo (los mismos bytes) no se lee dos veces mientras el motor esté
+        prendido (03-12-2026).
         """
+        clave = "texto:" + _huella_del_archivo(file_content)
+        leido = _ya_leido(clave)
+        if leido is not None:
+            return leido[0]
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, self._procesar_pdf_sync, file_content)
+        texto = await loop.run_in_executor(None, self._procesar_pdf_sync, file_content)
+        _recordar(clave, texto, "nativo")
+        return texto
 
     def _procesar_pdf_sync(self, file_content: bytes) -> str:
         """
         Lógica síncrona real de extracción usando pdfplumber y PyPDF2 como respaldo.
+
+        Estrategia para no saturar el prompt de la IA: de un PDF de más de cuatro hojas
+        se priorizan las primeras 2 (encabezados/paciente) y las últimas 2
+        (firmas/totales), con el comienzo de las del medio (`_armar_el_texto`).
         """
-        paginas = []
         try:
             # Intento primario con pdfplumber (excelente para extraer tablas de facturas)
-            with pdfplumber.open(io.BytesIO(file_content)) as pdf:
-                for i, page in enumerate(pdf.pages):
-                    txt = page.extract_text() or ""
-                    # Extraer tablas si las hay
-                    for table in page.extract_tables() or []:
-                        for row in table:
-                            txt += (
-                                " | ".join([str(c).replace("\n", " ") if c else "" for c in row])
-                                + "\n"
-                            )
-                    paginas.append(f"\n--- PÁG {i + 1} ---\n{txt}")
-
+            return self._con_pdfplumber(file_content)
         except Exception as e:
             logger.warning(f"Fallo pdfplumber, usando PyPDF2 como respaldo: {e}")
             # Fallback con PyPDF2 (más rápido, útil si el PDF está corrupto para pdfplumber)
             try:
-                reader = PyPDF2.PdfReader(io.BytesIO(file_content))
-                for i in range(len(reader.pages)):
-                    txt = reader.pages[i].extract_text() or ""
-                    paginas.append(f"\n--- PÁG {i + 1} ---\n{txt}")
+                return self._con_pypdf2(file_content)
             except Exception as e2:
                 # Si ambos fallan (archivo corrupto o no-PDF) devolvemos texto
                 # vacío en vez de propagar. El caller decide si pedir OCR.
                 logger.error(f"Fallo también PyPDF2: {e2}. Retornando vacío.")
                 return ""
 
-        if not paginas:
-            return ""
+    @staticmethod
+    def _con_pdfplumber(file_content: bytes) -> str:
+        with pdfplumber.open(io.BytesIO(file_content)) as pdf:
+            hojas = pdf.pages
 
-        # ---------------------------------------------------------
-        # Estrategia inteligente para no saturar el prompt de la IA:
-        # Se priorizan las primeras 2 páginas (encabezados/paciente)
-        # y las últimas 2 (firmas/totales).
-        # ---------------------------------------------------------
-        if len(paginas) <= 4:
-            return "".join(paginas)
+            def leer_hoja(i: int) -> str:
+                page = hojas[i]
+                txt = page.extract_text() or ""
+                # Extraer tablas si las hay
+                for table in page.extract_tables() or []:
+                    for row in table:
+                        txt += (
+                            " | ".join([str(c).replace("\n", " ") if c else "" for c in row]) + "\n"
+                        )
+                return txt
 
-        inicio = "".join(paginas[:2])
-        fin = "".join(paginas[-2:])
-        medio = "".join(paginas[2:-2])
+            return _armar_el_texto(len(hojas), leer_hoja)
 
-        # Presupuesto: 3000 caracteres al inicio + 2000 del medio + 2000 al final
-        resultado = (
-            inicio[:3000]
-            + "\n...[PÁGINAS INTERMEDIAS OMITIDAS PARA AHORRAR MEMORIA DE IA]...\n"
-            + medio[:2000]
-            + "\n...\n"
-            + fin[:2000]
-        )
-        return resultado
+    @staticmethod
+    def _con_pypdf2(file_content: bytes) -> str:
+        reader = PyPDF2.PdfReader(io.BytesIO(file_content))
+        return _armar_el_texto(len(reader.pages), lambda i: reader.pages[i].extract_text() or "")
 
     async def extraer_con_ocr(
         self,
@@ -157,6 +244,12 @@ class PdfService:
         if len(texto_real) >= UMBRAL_TEXTO_MINIMO:
             return texto, "nativo"
 
+        # El OCR que ya respondió para este archivo no se vuelve a pagar (03-12-2026).
+        clave_ocr = "ocr:" + _huella_del_archivo(file_content)
+        leido = _ya_leido(clave_ocr)
+        if leido is not None:
+            return leido
+
         gemini_api_key = gemini_api_key or os.getenv("GEMINI_API_KEY", "")
 
         if anthropic_api_key:
@@ -169,6 +262,7 @@ class PdfService:
                     file_content, anthropic_api_key, anthropic_model
                 )
                 if texto_ocr and len(texto_ocr.strip()) > len(texto_real):
+                    _recordar(clave_ocr, texto_ocr, "anthropic-vision")
                     return texto_ocr, "anthropic-vision"
             except Exception as e:
                 logger.warning(f"OCR anthropic falló: {e}. Probando Gemini PDF nativo.")
@@ -181,6 +275,7 @@ class PdfService:
                     file_content, gemini_api_key, modelo_gemini_vigente(gemini_model)
                 )
                 if texto_ocr and len(texto_ocr.strip()) > len(texto_real):
+                    _recordar(clave_ocr, texto_ocr, "gemini-pdf")
                     return texto_ocr, "gemini-pdf"
             except Exception as e:
                 # Cortacircuito (03-09-2026): un corte de red NO se traga.

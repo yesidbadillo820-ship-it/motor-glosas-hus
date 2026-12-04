@@ -164,8 +164,13 @@ def correo_de_la_glosa(
     return cr
 
 
-def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optional[dict]:
+def canal_para_la_ventana(
+    db: Session, glosa, correo: Optional[dict], *, con_como_va: bool = True
+) -> Optional[dict]:
     """Por dónde se contesta la entidad de esta glosa, para «Marcar radicada».
+
+    `con_como_va=False`: sin preguntar cómo va el robot (tres consultas por glosa). Lo
+    usa el informe de lo que está por vencer, que recorre muchas (`por_vencer`).
 
     27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
     mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados», y
@@ -180,7 +185,7 @@ def canal_para_la_ventana(db: Session, glosa, correo: Optional[dict]) -> Optiona
         entidad = _entidad(glosa) or glosa.eps or ""
         otros = [x for x in (glosa.eps, glosa.tercero_nombre) if x]
         c = canal_de(entidad, glosa.tercero_nit or "", otros, con_el_correo=False)
-        robot = robot_de_la_glosa(db, glosa)
+        robot = robot_de_la_glosa(db, glosa, con_como_va=con_como_va)
     except Exception:  # noqa: BLE001 — sin el canal, la ventana de siempre
         logger.exception(f"Glosa {getattr(glosa, 'id', '?')}: el canal para la ventana")
         db.rollback()
@@ -477,17 +482,36 @@ def _por_vencer():
     return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
+def con_plazo_hasta(dias: int, hoy=None):
+    """Condición de la consulta para «le quedan `dias` días hábiles o menos»: en juego
+    y con el plazo vivo (`vencimiento_dinamico.dias_vivos`) en `dias` o por debajo. Lo
+    ya vencido entra: tiene menos días que cualquiera. `hoy`: contado contra ese día
+    (el informe de lo que está por vencer deja mirar otro); sin él, el de hoy.
+
+    Con fecha base, la cuenta de hoy; sin ella, el número guardado, que es su único
+    plazo. 03-12-2026: de aquí salen «Vencidas» (`dias` = −1) y lo que escoge el aviso
+    de lo que está contra el reloj (`GlosaRepository.alertas_proximas`), que hasta ese
+    día miraba solo el número guardado."""
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
+
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= dias)
+    if dias >= DIAS_HABILES_PARA_CONTESTAR:
+        # El plazo vivo nunca pasa del plazo completo: toda la que tiene fecha entra,
+        # también la que trae una fecha de recepción posterior a hoy.
+        return and_(en_juego(), or_(_fecha_base().isnot(None), sin_fecha))
+    limite = _fecha_limite_por_vencer(dias, hoy)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
+
+
 def _vencidas():
     """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
     cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos
     (`motor_vencimientos.clasificar`), con la misma fecha base que `dias_vivos`
     (04-11-2026)."""
-    limite = _fecha_limite_por_vencer(-1)
-    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes < 0)
-    if limite is None:
-        return and_(en_juego(), sin_fecha)
-    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
-    return and_(en_juego(), or_(con_fecha, sin_fecha))
+    return con_plazo_hasta(-1)
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
@@ -1580,6 +1604,9 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         normas = []
     # 26-11-2026 (P-160) y 27-11-2026: el correo listo, y por dónde se contesta.
     correo = correo_de_la_glosa(g, db)
+    from app.services.vencimiento_dinamico import vence_para_mostrar
+
+    vence, vence_cartera = vence_para_mostrar(g)
     return {
         "id": g.id,
         "caso": {
@@ -1601,7 +1628,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fuente_fecha_glosa": fuente_fecha,
             "fecha_recepcion": _iso(g.fecha_recepcion),
             "fecha_radicacion_factura": _iso(g.fecha_radicacion_factura),
-            "fecha_vencimiento": _iso(g.fecha_vencimiento),
+            # 02-12-2026: «vence» sale de la misma cuenta que los días (antes, el
+            # VENCE del libro: «vence 30/11» junto a «2 días»). El del libro va aparte.
+            "fecha_vencimiento": vence,
+            "vence_cartera": vence_cartera,
             "dias": _dias(g),
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).

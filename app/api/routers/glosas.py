@@ -51,6 +51,7 @@ from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services import respuesta_del_concepto as _rdc
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
+from app.services.vencimiento_dinamico import dias_para_mostrar
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -62,7 +63,11 @@ from app.models.db import (
     ROL_VIEWER,
 )
 from app.utils.moneda import parse_valor_cop
-from app.utils.html_a_texto import dictamen_a_texto_plano, quitar_cuadros_de_trabajo
+from app.utils.html_a_texto import (
+    dictamen_a_texto_plano,
+    extracto_del_dictamen,
+    quitar_cuadros_de_trabajo,
+)
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -427,7 +432,7 @@ def historial(
                 "etapa": g.etapa,
                 "estado": g.estado,
                 "dictamen": g.dictamen,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
             }
         )
@@ -498,7 +503,7 @@ def historial_paginado(
                 "observacion": obs_texto,
                 "etapa": g.etapa,
                 "estado": g.estado,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "fecha_recepcion": g.fecha_recepcion.isoformat() if g.fecha_recepcion else None,
                 "fecha_entrega": g.fecha_entrega.isoformat() if g.fecha_entrega else None,
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
@@ -806,7 +811,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
                 g.estado or "",
                 g.workflow_state or "",
                 g.prioridad or "",
-                g.dias_restantes if g.dias_restantes is not None else "",
+                _dias if (_dias := dias_para_mostrar(g)) is not None else "",
                 g.fecha_recepcion.strftime("%Y-%m-%d") if g.fecha_recepcion else "",
                 g.fecha_entrega.strftime("%Y-%m-%d") if g.fecha_entrega else "",
             ]
@@ -2061,11 +2066,20 @@ async def validar_pre_radicacion(
         gemini_model=cfg.gemini_model,
     )
 
-    # Calcular días hábiles si hay fechas
-    dias = glosa.dias_restantes if glosa.dias_restantes is not None else 0
-    # dias_restantes es lo que queda; para el validador queremos días transcurridos
-    # cuando no es extemporánea. Si es 0 o negativo asumimos vencida.
-    dias_transcurridos = max(0, 20 - dias) if dias > 0 else 25
+    # Los días que tardó la ENTIDAD en glosar (la extemporaneidad), con la regla del
+    # motor. 03-12-2026: se sacaban de la columna guardada `dias_restantes` (20 menos ese
+    # número, o 25 si estaba en cero). Una glosa importada con el VENCE del libro ya
+    # pasado, o una analizada justo el día 20, salía «extemporánea» habiendo llegado a
+    # tiempo. Sin el dato va 0, que es «no se sabe»: no se avisa lo que no se puede probar.
+    # Tampoco se le pide ese argumento a la que la entidad ratificó (MC-24), a la de una
+    # aseguradora o ARL ni a la que el técnico marcó (MG-30), como el revisor del dictamen.
+    from app.services.glosa_ratificada import es_ratificada
+    from app.services.texto_fijo_detector import no_se_le_alega_extemporaneidad
+    from app.services.vencimiento_dinamico import dias_de_la_entidad
+
+    dias_entidad = dias_de_la_entidad(glosa)
+    se_le_alega = not es_ratificada(glosa) and not no_se_le_alega_extemporaneidad(glosa)
+    dias_transcurridos = dias_entidad if (dias_entidad is not None and se_le_alega) else 0
 
     resultado = await service.validar_pre_radicacion(
         dictamen_html=glosa.dictamen,
@@ -2102,7 +2116,8 @@ def alertas(
             "paciente": a.paciente,
             "codigo_glosa": a.codigo_glosa,
             "valor_objetado": a.valor_objetado,
-            "dias_restantes": a.dias_restantes,
+            # 03-12-2026: los días de hoy, los mismos con que se escogió la glosa.
+            "dias_restantes": dias_para_mostrar(a),
             "estado": a.estado,
         }
         for a in alertas
@@ -2835,6 +2850,7 @@ def mis_asignaciones(
     # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
     # del tope; si no, una glosa ya contestada salía en Pendientes.
     glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
+    from app.repositories.glosa_repository import ESTADOS_YA_NO_PENDIENTES, le_falta_contestar
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
@@ -2853,15 +2869,10 @@ def mis_asignaciones(
         if prev is None:
             visto[clave] = g
             continue
-        # Si una versión está cerrada (RESPONDIDA/CONCILIADA/LEVANTADA),
-        # esa gana sobre la abierta. Caso contrario gana la más reciente.
-        prev_estado = (prev.estado or "").upper()
-        prev_wf = (getattr(prev, "workflow_state", None) or "").upper()
-        cur_estado = (g.estado or "").upper()
-        cur_wf = (getattr(g, "workflow_state", None) or "").upper()
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-        prev_es_terminal = (prev_estado in terminales) or (prev_wf in terminales)
-        cur_es_terminal = (cur_estado in terminales) or (cur_wf in terminales)
+        # Si una versión ya no está pendiente (respondida, radicada en la entidad,
+        # conciliada…), esa gana sobre la abierta. Caso contrario gana la más reciente.
+        prev_es_terminal = not le_falta_contestar(prev)
+        cur_es_terminal = not le_falta_contestar(g)
         if cur_es_terminal and not prev_es_terminal:
             visto[clave] = g
         elif (cur_es_terminal == prev_es_terminal) and (
@@ -2888,7 +2899,9 @@ def mis_asignaciones(
         wf = (getattr(g, "workflow_state", None) or "").upper()
         valor = float(g.valor_objetado or 0)
         dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+        # 03-12-2026: también lo que ya no compite contra el reloj. Una glosa ya
+        # radicada en la entidad salía de primera, con «VENCIDA».
+        terminales = set(ESTADOS_YA_NO_PENDIENTES)
 
         # Aprobada pero no radicada → prioridad alta
         if wf == "APROBADA":
@@ -2979,9 +2992,9 @@ def mis_asignaciones(
             if vista_norm == "ta_sin_contrato":
                 return cod.startswith("TA") and eps_norm not in contratos_db
             if vista_norm == "alta_cuantia":
-                return valor >= 5_000_000 and estado not in terminales
+                return valor >= 5_000_000 and estado not in terminales and esta_en_juego(g)
             if vista_norm == "respondidas":
-                return estado in terminales or wf in terminales
+                return estado in terminales or wf in terminales or not le_falta_contestar(g)
             if vista_norm == "dictamen_obsoleto":
                 return g.id in ids_obsoletos
             return True
@@ -3040,12 +3053,12 @@ def mis_asignaciones(
                 # importar, el plazo guardado se topa en 0.
                 "prioridad": (
                     ("ROJO" if dias_de[g.id] == 0 else _semaforo(dias_de[g.id]))
-                    if dias_de.get(g.id) is not None
-                    and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-                    and (getattr(g, "workflow_state", None) or "").upper()
-                    not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    if dias_de.get(g.id) is not None and le_falta_contestar(g)
                     else g.prioridad
                 ),
+                # 03-12-2026: lo que va en la pestaña «Pendientes». Lo dice el motor,
+                # con la regla del reloj, y la página no hace la cuenta por su lado.
+                "pendiente": le_falta_contestar(g),
                 "dias_restantes": dias_de.get(g.id),
                 "dias_radicacion_dgh": getattr(g, "dias_radicacion_dgh", None),
                 "fecha_vencimiento": g.fecha_vencimiento.isoformat()
@@ -3957,8 +3970,11 @@ def obtener_glosa(
 
     aviso_stale = motivo_stale(glosa, db)
     from app.services.bandeja_glosas import escrito_de_la_ficha
+    from app.services.mando_ejecutivo import nombre_del_estado
+    from app.services.workflow_service import WorkflowService
 
     escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
+    estado_del_flujo = WorkflowService.estado_actual(glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3970,6 +3986,12 @@ def obtener_glosa(
         # Con cuál la rehace «Re-analizar» (P-221): la pantalla muestra esa.
         "etapa_al_reanalizar": etapa_para_rehacer(glosa),
         "estado": glosa.estado,
+        # Lo mismo que contestaría «Marcar factura como RESPONDIDA» (/workflow/…/
+        # transicionar): la pantalla no ofrece el botón cuando el motor lo va a rechazar.
+        "puede_marcarse_respondida": WorkflowService.puede_transicionar(
+            estado_del_flujo, "RESPONDIDA"
+        ),
+        "estado_del_flujo": nombre_del_estado(estado_del_flujo),
         "dictamen": glosa.dictamen,
         "dictamen_generado_en": glosa.dictamen_generado_en.isoformat()
         if getattr(glosa, "dictamen_generado_en", None)
@@ -3979,7 +4001,8 @@ def obtener_glosa(
         # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
         "escrito_guardado": escrito if fuente_del_escrito else None,
         "escrito_fuente": fuente_del_escrito,
-        "dias_restantes": glosa.dias_restantes,
+        # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+        "dias_restantes": dias_para_mostrar(glosa),
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,
         "consecutivo_dgh": glosa.consecutivo_dgh,
@@ -4108,8 +4131,11 @@ def auditar_glosa(
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
     from app.services.auditor_dictamen import auditar_dictamen
+    from app.services.respuesta_del_concepto import para_auditar
 
-    return auditar_dictamen(glosa, db)
+    # 02-12-2026 (HUS0000577354): en la glosa del libro se audita el escrito de sus
+    # conceptos, con su código de respuesta, no el escrito propio vacío.
+    return auditar_dictamen(para_auditar(db, glosa), db)
 
 
 class AntesDeEliminar(BaseModel):
@@ -7607,6 +7633,9 @@ async def _soportes_para_rehacer(
     )
 
     await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
+    from app.services import tiempos_del_analisis
+
+    tiempos_del_analisis.tramo("indice")
     try:
         en_el_indice: Optional[int] = len(get_indexer().lookup(factura, auto_rebuild=False) or [])
     except Exception:  # noqa: BLE001 — sin la cuenta, la pantalla dice lo general
@@ -7838,6 +7867,13 @@ async def _reanalizar_impl(
     quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
     los soportes de la factura, que con los folios tarda 1 o 2 minutos.
     """
+    # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
+    # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
+    # medir: `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` no lo veía.
+    from app.services import tiempos_del_analisis
+
+    req_id = set_request_id()
+    _cronometro = tiempos_del_analisis.empezar()
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
@@ -8018,6 +8054,7 @@ async def _reanalizar_impl(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
+    tiempos_del_analisis.tramo("revisar")
     (
         contexto_soportes,
         avisos_de_los_soportes,
@@ -8056,6 +8093,7 @@ async def _reanalizar_impl(
         hint_gestor = patron.get("hint_para_prompt", "") or ""
     except Exception:
         pass  # adorno: si falla, no pasa nada (sin el estilo del gestor, se analiza igual)
+    tiempos_del_analisis.tramo("tarifa")
     resultado = await service.analizar(
         glosa_input,
         contexto_soportes,
@@ -8063,6 +8101,7 @@ async def _reanalizar_impl(
         info_tarifa=info_tarifa_pre,
         hint_gestor=hint_gestor,
     )
+    tiempos_del_analisis.tramo("ia")
     # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
     # folios va en la respuesta (`avisos`), y la pantalla lo pinta en la
     # tarjeta «Los soportes de este re-análisis» (`paNotaDeSoportes`). El
@@ -8164,6 +8203,8 @@ async def _reanalizar_impl(
         ),
     )
 
+    tiempos_del_analisis.tramo("guardar")
+    logger.info(f"[{req_id}] Re-análisis {_cronometro.renglon()}")
     return {
         "message": "Glosa reanalizada",
         "glosa_id": glosa.id,
@@ -11329,13 +11370,20 @@ def playbook_glosa(
         tono = "neutral"
         tono_motivo = "Sin patrón claro — defensa técnico-jurídica estándar."
 
-    # Próximo paso
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
+    # Próximo paso. 03-12-2026: con los días de hoy, como en la Bandeja. A la glosa que
+    # ya no compite contra el reloj (radicada en la entidad, anulada…) no se le dice
+    # «vencida» ni «crítica» por su número guardado.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
     estado_actual = (glosa.estado or "").upper()
     if estado_actual in ("LEVANTADA", "ACEPTADA", "RATIFICADA", "ARCHIVADA", "CONCILIADA"):
         proximo = "Glosa cerrada — solo lectura"
     elif estado_actual == "RESPONDIDA":
         proximo = "Esperando decisión de EPS — monitorear fecha_decision_eps"
+    elif not corre_el_plazo:
+        proximo = "El plazo del hospital ya no corre para esta glosa."
     elif dr is not None and dr < 0:
         proximo = "URGENTE: glosa vencida. Ejecutar respuesta definitiva HOY o se archiva."
     elif dr is not None and dr <= 3:
@@ -11555,7 +11603,8 @@ def asistente_ficha(
         en el par (eps, codigo_glosa)
       - alerta_dictamen: si está corto/vacío
       - factura_contexto: glosas hermanas en la factura
-      - urgencia: nivel según dias_restantes
+      - urgencia: nivel según los días que quedan HOY (los de la Bandeja);
+        CERRADA si el plazo del hospital ya no corre
       - acciones_sugeridas: lista priorizada
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
@@ -11614,14 +11663,15 @@ def asistente_ficha(
         .all()
     )
     for c in casos_q:
-        d = c.dictamen or ""
         casos.append(
             {
                 "glosa_id": c.id,
                 "estado": c.estado,
                 "valor_objetado": int(float(c.valor_objetado or 0)),
                 "valor_recuperado": int(float(c.valor_recuperado or 0)),
-                "dictamen_extracto": (d[:160] + ("…" if len(d) > 160 else "")),
+                # El comienzo del TEXTO del dictamen. Antes eran los primeros 160
+                # caracteres del HTML, y en la tarjeta se leía «<div style=…».
+                "dictamen_extracto": extracto_del_dictamen(c.dictamen, 160),
             }
         )
 
@@ -11677,8 +11727,17 @@ def asistente_ficha(
         }
 
     # ─── Urgencia ─────
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
-    if dr is None:
+    # 03-12-2026: los días de HOY, los mismos de la Bandeja. Aquí se leía el número
+    # guardado: con la HUS0000573099 de POSITIVA decía «Vence en 10 días» mientras la
+    # Bandeja decía «2 DÍAS». Lo que guarda «Analizar» es lo que le quedaba a la
+    # entidad de sus 20 días cuando glosó, no el plazo del hospital.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
+    if not corre_el_plazo:
+        urgencia = {"nivel": "CERRADA", "mensaje": "El plazo del hospital ya no corre"}
+    elif dr is None:
         urgencia = {"nivel": "DESCONOCIDA", "mensaje": "Sin SLA registrada"}
     elif dr < 0:
         urgencia = {
@@ -11711,6 +11770,22 @@ def asistente_ficha(
                 "prioridad": 1,
                 "tipo": "INFO",
                 "mensaje": "Esta glosa ya está cerrada — solo lectura",
+            }
+        )
+    elif not corre_el_plazo:
+        radicada = "RADICADA_EN_EPS" in {
+            (glosa.estado or "").strip().upper(),
+            (glosa.workflow_state or "").strip().upper(),
+        }
+        acciones.append(
+            {
+                "prioridad": 1,
+                "tipo": "INFO",
+                "mensaje": (
+                    "La respuesta ya está radicada en la entidad: se espera su decisión"
+                    if radicada
+                    else "El plazo del hospital ya no corre para esta glosa"
+                ),
             }
         )
     else:
@@ -11827,8 +11902,7 @@ def casos_similares_resueltos(
 
     items = []
     for g in rows:
-        d = g.dictamen or ""
-        extracto = d[:200] + ("..." if len(d) > 200 else "")
+        extracto = extracto_del_dictamen(g.dictamen, 200)
         items.append(
             {
                 "glosa_id": g.id,
@@ -12412,7 +12486,7 @@ def construir_expediente(glosa_id: int, db: Session, con_soportes: bool = True) 
             "estado": glosa.estado,
             "valor_objetado": float(glosa.valor_objetado or 0),
             "valor_aceptado": float(glosa.valor_aceptado or 0),
-            "dias_restantes": glosa.dias_restantes,
+            "dias_restantes": dias_para_mostrar(glosa),
             "auditor": glosa.auditor_email,
             # Como en la bandeja: el nombre del gestor antes que el correo.
             "responsable": glosa.gestor_nombre or glosa.responsable,

@@ -206,14 +206,11 @@ class GlosaEnRiesgo:
         g = self.glosa
         # El VENCE que guardó la recepción (el del libro de Cartera): se sigue
         # mostrando como dato (PN-23), pero la fecha de la tabla es la del
-        # plazo que cuenta el motor, la misma de `dias_restantes`.
-        cartera = getattr(g, "fecha_vencimiento", None)
-        try:
-            from app.services.vencimiento_dinamico import fecha_limite_de
+        # plazo que cuenta el motor, la misma de `dias_restantes`. La regla vive
+        # en `vence_para_mostrar` (02-12-2026: la usa también la Bandeja).
+        from app.services.vencimiento_dinamico import vence_para_mostrar
 
-            limite = fecha_limite_de(g)
-        except Exception:  # noqa: BLE001 — sin cálculo vivo, queda el guardado
-            limite = None
+        vence, vence_cartera = vence_para_mostrar(g)
         return {
             "id": self.id,
             "factura": getattr(g, "factura", None),
@@ -227,12 +224,8 @@ class GlosaEnRiesgo:
             "estado": (getattr(g, "estado", "") or "").strip() or None,
             # Hasta cuándo hay plazo. Sin fecha de recepción ni de radicación,
             # el plazo se cuenta con lo guardado, y la fecha es la de Cartera.
-            "fecha_vencimiento": limite.isoformat()
-            if limite
-            else (cartera.isoformat() if cartera else None),
-            "vence_cartera": cartera.date().isoformat()
-            if hasattr(cartera, "date")
-            else (cartera.isoformat() if cartera else None),
+            "fecha_vencimiento": vence,
+            "vence_cartera": vence_cartera,
             # El nombre del paciente NO viaja acá: este mismo diccionario
             # alimenta los correos, que se reenvían (Ley 1581/2012).
         }

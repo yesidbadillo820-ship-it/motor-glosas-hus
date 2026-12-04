@@ -5,7 +5,7 @@
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
 **Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
-qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+qué está bloqueado» es del 04-12-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
@@ -62,13 +62,72 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     9 → 9; no verificado, 1 → 1 (el escrito N/A de la HUS0000576726); refutado, 0;
     peores, 0; cero llamadas de más a la IA. Glosas sin ningún ítem: 1.036, todas
     entradas por «Analizar» (PU-32).
-- [ ] F5 · límites por función
-- [ ] F4 · causa raíz de las glosas
+  - Después del #1392 (02-12, en el PC), la repetición de las 10 últimas glosas grabadas
+    (las de FAMISANAR) dio 10 iguales, 0 cambiadas y 0 peores. Los «cambió» falsos por los
+    avisos de pantalla ya no salen. Sello: verificado con soporte, 10 → 10.
+- [ ] F5 · límites por función (paquete del 02-12, `opencode/paquete-del-02-12`, PU-33).
+  - La tabla de las seis acciones (se hace sola, pregunta antes, nunca), con lo que el
+    motor hace hoy, y la prueba que falla con una acción o una tarea automática nueva sin
+    límite. Guía: `docs/LIMITES_POR_FUNCION.md`.
+  - Falta verlo en el PC después del despliegue: que el lote de la próxima recepción
+    escriba como siempre. Con eso se marca.
+- [x] F4 · causa raíz de las glosas (paquete del 02-12, #1392).
+  - Mes a mes, las tres causas que más plata cuestan, con su área y la fila «Las demás».
+    La plata se reparte por los ítems. Contra la línea base, cuenta lo cargado hasta el
+    corte. Guía: `docs/CAUSA_RAIZ_GLOSAS.md`. Las áreas las confirmó Yesid: «sí a las
+    áreas» (PU-34).
+  - Corrido en el PC el 02-12 con la línea base: «Cuadra con la línea base congelada:
+    7600 glosas, $19.681.236.106». Las glosas van de julio a diciembre de 2026.
+  - Lo que mostró: TA2901 («Recargos no pactados», Facturación y Contratación) es la
+    primera causa de agosto a noviembre: $10.136.463.663 de los $19.681.236.106 (51 %).
+    Por la causal DE y por la hoja DEVOLUCIONES, $0.
 - [ ] F6 · quality gate encendido, con red: primero una semana solo en el PC (PU-10)
+  - Preparado el 02-12, en el paquete del 02-12 (PU-33). Con la bandera, el escrito
+    que el gate no aprueba sale NO LISTO con el motivo. Cada corrida del gate queda
+    guardada; antes no la guardaba nadie. La reversa a mano es un archivo que lo apaga
+    sin reiniciar, y la semana se mide con `tools\MEDIR_QUALITY_GATE.cmd`. Guía:
+    `docs/QUALITY_GATE_F6.md`.
+  - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
+    el #1392 con `autodeploy_motor_local.cmd YA`.
+  - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
+    P-295.
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
+  - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
+    `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
+    que buscan por el nombre del paciente (P-297), el respaldo probado, la migración con
+    `--piloto` y `--deshacer`, y quién hace qué. `tools\PROBAR_RESPALDO.cmd` prueba una
+    copia de la base sin escribir nada.
+  - Para cerrarlo falta correr `PROBAR_RESPALDO` en el PC con una copia de verdad.
+    `CAMPOS_CIFRADOS` y la base no se tocan.
 - [ ] F8 · mapa de uso de las rutas
-- [ ] F9 · gate rápido
-- [ ] F10 · aging por pagador
+  - Hecho el 02-12 (paquete F7 a F10). El motor cuenta cada ruta por día en `uso_rutas`,
+    sin números de glosa ni quién. `tools\MAPA_DE_USO.cmd` saca el mapa de 30 días, con
+    la columna «decision» vacía. Guía: `docs/MAPA_DE_USO.md`.
+  - Falta que cuente 30 días en el PC desde el despliegue, y marcar «se queda» o «se apaga».
+- [x] F9 · gate rápido (02-12; el reparto entra con la rama `opencode/f9-cierre-y-aging-en-el-pc`)
+  - Medido el 02-12, sin cambiar nada: 963 s (16 minutos) con 4 núcleos y 36.273 pruebas.
+  - Con 8 trabajadores no se pudo medir: cada trabajador usa cerca de 1,6 GB, y con 8 se
+    acabó la memoria del contenedor antes de terminar. Con 4, el procesador va en promedio
+    al 68 %.
+  - Las dos corridas, en el mismo commit (`842587da4`) y con el mismo VERDE (36.326
+    pasaron, 59 se saltaron): 929 s con el reparto de siempre y 877 s con `--dist
+    worksteal`, 52 s menos. `scripts/verificar.sh` usa desde ahora ese reparto;
+    `tools/VERIFICAR.cmd` sigue igual, porque en el PC no se midió.
+  - La cifra vieja quedó corregida en `CLAUDE.md`, `scripts/verificar.sh` y
+    `tools/VERIFICAR.cmd`.
+- [x] F10 · aging por pagador (#1394, corrido en el PC el 02-12)
+  - `tools\AGING_POR_PAGADOR.cmd` saca la plata de cada pagador por tramo (0-30, 31-60,
+    61-90, más de 90) y por etapa. Los días hasta el pago dicen «sin fecha», como pide el
+    plan cuando no hay fecha de pago (PU-30.4). Guía: `docs/AGING_POR_PAGADOR.md`.
+  - En el PC, con corte al 02-12: 7.603 glosas y $19.681.480.006. Las 15 entidades más
+    «Las demás» suman exacto el total. «Contestada, esperando a la entidad» tiene
+    $13.835.865.749, el 70 %; 1.832 de esas glosas llevan más de 90 días.
+  - El 03-12, resueltas por Claude con PU-35:
+    - P-296: el aging dice el pendiente de pago (lo objetado menos lo aceptado, sin las
+      cerradas) y, con `--pagos`, los días hasta el pago, sacados de la relación de pagos
+      de la Suite (botón 📧). Solo se busca el pago de las levantadas;
+    - P-299: la misma entidad ya no sale con dos nombres.
+  - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
 - [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
@@ -101,6 +160,9 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
   FA) y los plazos están en borrador desde el 02-12; la primera parte se fusionó (#1370). Los
   documentos para validar están listos; falta saber a quién se entregan (P-284). Lo que
   encontró en lo que el motor le dice a la IA espera a Jurídica (P-288 y P-290).
+  - CO: los anexos 2 y 3 de la Res. 2765 de 2025 (procedimientos y laboratorio), como datos
+    del motor. Se hicieron el 03-12 (tarea 54, P-301), con la batería VERDE, en el paquete
+    del 03-12. Falta en el PC: una glosa CO0801 real, grabada en el juego dorado.
 - [ ] Fase 3 · lo clínico
 - [ ] Fase 4 · fichas cortas de los niveles B y C
 - [ ] Fase 5 · la revisión mensual de vigencias
@@ -116,6 +178,74 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
   Yesid: 250 entradas el 27-11.
 
 Lo de esta semana, con su fuente:
+
+**Hecho el 03-12, en el PR de la rama `opencode/paquete-del-03-12-tarde`** (P-303)
+- La página más liviana:
+  - solo se baja el disfraz de la temporada;
+  - las letras las sirve el motor, no Google Fonts.
+- La espera tiene fin: las consultas de lectura se cortan a los 30 s, con «Reintentar».
+  Mientras carga, sale el esqueleto de la bandeja.
+- La landing:
+  - se ve el foco del teclado;
+  - el botón «Diagnóstico» sigue en la cabecera del celular;
+  - la calculadora tiene tres veredictos, y el rótulo dice lo que calcula;
+  - el menú del celular se cierra con Escape y al tocar fuera;
+  - no se recarga sola;
+  - el contacto se escribe en un solo sitio.
+- El censo de botones sin sus tres puntos ciegos: 888 botones, ninguno roto.
+- Falta verlo en el PC después de fusionar.
+
+**Hecho el 03-12, en la rama `opencode/el-plazo-vivo`** (P-305)
+- Los días que quedan se cuentan hoy en «Analizar», el panel de alertas, la cifra
+  «pendientes», la campana y el correo de alertas. Antes salían de un número guardado:
+  la misma factura decía «2 DÍAS» en la Bandeja y «Vence en 10 días» en «Analizar».
+- El aviso de lo que está contra el reloj ya incluye la glosa vencida que tenía guardado
+  un número alto.
+- Quedan 152 sitios de tableros viejos, con un candado. Se revisan con el mapa de uso (F8).
+- Falta verlo en el PC después de fusionar.
+
+**Hecho el 03-12, en la rama `opencode/validar-con-los-dias-de-la-entidad`** (P-306)
+- «🛡️ Validar» ya no avisa «extemporánea» de una glosa que llegó a tiempo: usa los días
+  que tardó la entidad, con la regla del motor.
+- «Mi día» de la página de siempre (el aviso rojo de críticas, la lista de chequeo, las
+  sugerencias de orden, los avances rápidos y las observaciones) cuenta con los días de hoy.
+- Del número guardado quedan 140 sitios, y ninguna pantalla los llama.
+- Falta verlo en el PC después de fusionar.
+
+**Hecho el 03-12, en la rama `opencode/pendientes-del-motor-del-03-12`** (P-308)
+- Cinco defectos anotados entre el 24-11 y el 01-12, cada uno con su prueba:
+  - el acta de SINAC ya no dice «$ 14» facturas;
+  - el revisor de citas lee «del 2008», «No. 3047» y las normas en plural;
+  - la versión corta de Salud Total no deja «FACTURADA POR.» ni pierde la petición;
+  - «Mis glosas» no cuenta como pendiente lo ya radicado;
+  - «Servicio objetado» no lleva el código que le cuelga la IA.
+- Probado con casos armados a propósito. Falta verlo en el PC con un caso real.
+
+**Hecho el 03-12, en la rama `opencode/analizar-todos-mas-rapido`** (P-309)
+- «⚡ Analizar todos»: los soportes de la factura se leen una sola vez, y solo las hojas
+  que se usan. Con un PDF armado de 300 hojas, de 24 segundos a 0,4, con el mismo texto.
+- Cada análisis deja en el registro cuánto tardó cada parte, y
+  `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee. Guía: `docs/TIEMPOS_DE_ANALIZAR.md`.
+- 04-12: en el PC el registro solo traía 2 análisis, porque el motor lo borra al
+  arrancar cuando pasa de 5 MB. El comando lee ahora también las grabaciones del motor,
+  que guardan 120 días (rama `opencode/medir-con-las-grabaciones`).
+- 04-12: «Re-analizar» deja su renglón de tiempos, y el comando dice por qué se pidió
+  escribir otra vez y qué pasó con el mapa de folios.
+- 04-12: la tarjeta «Dictamen ya generado» no ofrece «Marcar factura como RESPONDIDA» en
+  una glosa ya radicada en la entidad. Falta verlo en el PC.
+- Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
+  bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
+  vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+
+**Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
+- `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
+  solo lo del gestor que se le pida, con el escrito de cada factura (sin escrito, LISTO,
+  NO LISTO) y por dónde se radica desde «Marcar radicada». Guía: `docs/POR_VENCER.md`.
+- Cuenta lo mismo que Inicio y Vencimientos, y la respondida que falta radicar sale.
+- La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
+  (la captura de la HUS0000568991).
+- El mismo día se entregó el informe de pendientes, en Word con el membrete.
+- Falta correr el comando en el PC con la base de verdad.
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
@@ -181,6 +311,9 @@ Lo de esta semana, con su fuente:
 - El control del escrito: grabar en el juego dorado la HUS0000570465 (un párrafo de otra
   causal y un registro anestésico que no está en los soportes) y arreglar el freno.
 - Los vencimientos que no cuadran (Bandeja «vence 30/11», Asistente «9 días»).
+  → Arreglado el 02-12 (paquete F7 a F10). La ficha de la Bandeja dice «vence» con la
+  misma cuenta de los días, como Vencimientos (PN-23); el VENCE del libro sale aparte,
+  «Cartera: …». Falta verlo en el PC.
 
 **Bloqueado: espera algo fuera del motor**
 - Que Yesid cambie la clave de Horus (bitácora del 27-11, 15:42).
@@ -214,16 +347,14 @@ Lo de esta semana, con su fuente:
 - El PDF radicable sin hojas casi en blanco: ni el renglón de los correos ni la firma
   quedan solos, y la carátula no se pasa a otra hoja con un renglón (P-269).
 
-**Hecho el 30-11, en el PR de la rama `opencode/p267-ocultar-copias`** (falta fusionarlo)
+**Hecho el 30-11, ya fusionado (#1313) y corrido en el PC**
 - P-267 resuelta (PN-89): el contador de las copias viejas de la caja de conceptos
   también las oculta, sin volver a analizar, con `--piloto`, `--arreglar` y `--deshacer`
-  (`tools/copias_de_la_caja_de_conceptos.py`).
+  (`tools/copias_de_la_caja_de_conceptos.py`). En el PC dejaron de contarse aparte 168
+  copias ($ 158.955.515) de 84 conceptos, y quedan a la vista 56 ($ 107.453.236).
 
 **Falta hacer, sin bloqueo**
 - El próximo piloto del robot de FOMAG, con otra factura de PENDIENTES (P-262).
-- En el PC, cuando se fusione el PR de P-267 (sesión normal):
-  `venv\Scripts\python.exe tools\copias_de_la_caja_de_conceptos.py --piloto`, mirar la
-  factura que dice en la pantalla y, si está bien, el mismo comando con `--arreglar`.
 
 ---
 
@@ -315,6 +446,7 @@ Lo de esta semana, con su fuente:
 - **Responsable:** Yesid (dueño)
 - **Dependencias:** Playwright · credenciales vco.ctamedicas.com · Excel consolidado
 - **Próximo objetivo:** correr la pertinencia fusionada (37 facturas / 5.736 glosas) y cerrar los lotes 06, 07 y 08
+- **En el motor (CO-32, 03-12-2026):** el paquete se sube en «Subir Excel» y de ahí salen VCO, los OBJECIONES, el MASIVO, el GI y la copia en el PC (`app/services/paquete_coosalud.py`). Falta el primer paquete real (mandamiento 12).
 - **Riesgo:** quedan lotes sin confirmar resultado (02, 06, 07, 08)
 
 ### 12. Bot SIIFA — Ministerio de Salud

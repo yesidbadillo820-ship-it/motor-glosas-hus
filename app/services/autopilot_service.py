@@ -223,6 +223,8 @@ def evaluar_bandeja(
 ) -> dict:
     """Corre el autopilot sobre la bandeja de un auditor (o todas si no hay
     email). Retorna el conteo por estado y la lista paginada."""
+    from app.services.vencimiento_dinamico import dias_para_mostrar
+
     q = db.query(GlosaRecord).filter(GlosaRecord.estado == "PENDIENTE")
     if auditor_email:
         q = q.filter(GlosaRecord.auditor_email == auditor_email)
@@ -239,7 +241,8 @@ def evaluar_bandeja(
                 "codigo": g.codigo_glosa,
                 "eps": g.eps,
                 "valor": g.valor_objetado,
-                "dias_restantes": g.dias_restantes,
+                # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+                "dias_restantes": dias_para_mostrar(g),
                 "estado_autopilot": res.estado,
                 "confianza": res.confianza,
                 "razones_a_favor": res.razones_a_favor,

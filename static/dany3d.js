@@ -32,6 +32,19 @@
    static/vendor/three.module.min-0.160.0.js y static/dany/ (ver sus
    LEEME.md). Nada sale a internet.
 
+   Mejorado el mismo 02-12. Yesid: «es que solo salio con un solo brazo»; vio la
+   propuesta y dijo «me gusta la propuesta»:
+   · los dos brazos: el que faltaba es la copia en espejo del otro
+     (tools/preparar_modelo_dany.py --espejar-rama, ver static/dany/LEEME.md);
+   · la nieve blanca, como en su imagen: el material es mate (ver armar());
+   · más nítido: se dibuja con el doble de puntos aunque la pantalla sea normal;
+   · más grande sobre la caja de «Analizar»: 130 puntos en lugar de 80
+     (--gl-lado, que static/glosin.js usa para acomodarlo). En la barra de
+     arriba sigue del tamaño del plano.
+   · los 3 botones en línea, como en su imagen (Yesid: «los botones salieron
+     torcidos»; TRELLIS le había puesto 4 en zigzag): tools/preparar_modelo_dany.py
+     --enderezar-botones, ver static/dany/LEEME.md.
+
    Cuida el equipo: dibuja 30 cuadros por segundo como mucho y se para cuando
    D.A.N.Y no se ve (escondido, en otra pantalla o en otra pestaña). Si el
    equipo pide menos movimiento (prefers-reduced-motion), se queda quieto.
@@ -46,14 +59,17 @@
   var TRES = '/static/vendor/three.module.min-0.160.0.js';
   // Con la fecha en el nombre: si llega otro muñeco, cambia el nombre y ningún
   // navegador se queda con el viejo (el service worker guarda las imágenes).
-  var MODELO = '/static/dany/dany-navidad-20261202.glb';
+  var MODELO = '/static/dany/dany-navidad-botones-en-linea-20261202.glb';
   var CUADROS_POR_SEGUNDO = 30;
   // El muñeco mide 3,35 de alto (las medidas de la vista previa, donde se
   // ajustaron la luz y los movimientos).
   var ALTO = 3.35;
-  // Lo que se ve en el botón: el muñeco, el salto de celebrar y los adornos.
+  // Lo que se ve en el botón: el muñeco, el salto de celebrar y los adornos. Con los
+  // dos brazos abiertos mide 3,07 de ancho.
   var VISTA_ALTO = 3.85;
-  var VISTA_ANCHO = 2.95;
+  var VISTA_ANCHO = 3.2;
+  // El lado del muñeco sobre la caja de «Analizar» (el plano mide 80).
+  var LADO_EN_LA_CAJA = 130;
   var MARGEN_ABAJO = 0.16;
   // Los nombres de quien dibuja cuando no hay tarjeta de video.
   var POR_SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i;
@@ -99,7 +115,9 @@
     '.gl-boton .gl-3d{display:none}' +
     '.gl.gl-con-3d .gl-boton svg{display:none}' +
     '.gl.gl-con-3d .gl-boton .gl-3d{display:block}' +
-    '.gl-caja .gl-boton .gl-3d{width:80px;height:80px}' +
+    // Sobre la caja va más grande que el plano; glosin.js lo acomoda con --gl-lado.
+    '.gl.gl-caja.gl-con-3d{--gl-lado:' + LADO_EN_LA_CAJA + 'px}' +
+    '.gl-caja .gl-boton .gl-3d{width:var(--gl-lado,80px);height:var(--gl-lado,80px)}' +
     '.gl-barra .gl-boton .gl-3d{width:31px;height:40px}';
 
   function ponerEstilos() {
@@ -456,14 +474,15 @@
       // El archivo no trae normales: se calculan suaves, para que no se vea facetado.
       geo.computeVertexNormals();
       unirNormales(geo);
-      // El material de la vista previa. El archivo no dice qué tan metálico es, y el
-      // formato glTF dice que entonces lo es del todo (1): así lo leyó el cargador de
-      // Three.js en la vista previa, y así se deja para que se vea igual. Su propio
-      // color le da un poco de luz de relleno: la nieve blanca y la rama café.
+      // Mate, como la nieve (02-12-2026). El archivo no dice qué tan metálico es, y el
+      // formato glTF dice que entonces lo es del todo (1): así salía, y la nieve se
+      // veía gris. Se midió la mediana de la nieve en el dibujo: metálico, 156 de 255;
+      // mate, 200, como en la imagen de Yesid (191 a 202). Su propio color le da un
+      // poco de luz de relleno: la nieve blanca y la rama café.
       var mat = new T.MeshStandardMaterial({
         map: foto,
-        metalness: 1,
-        roughness: 0.88,
+        metalness: 0,
+        roughness: 0.9,
         emissive: 0xffffff,
         emissiveMap: foto,
         emissiveIntensity: 0.32,
@@ -568,7 +587,9 @@
     var cs = getComputedStyle(lienzo);
     var w = Math.round(parseFloat(cs.width)) || lienzo.clientWidth;
     var h = Math.round(parseFloat(cs.height)) || lienzo.clientHeight;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Con el doble de puntos aunque la pantalla sea normal (como la del PC de
+    // cartera): la cara y las ramas se ven nítidas. A la tarjeta de video le cuesta poco.
+    var dpr = 2;
     if (!w || !h) return false;
     if (w === puesto.w && h === puesto.h && dpr === puesto.dpr) return true;
     puesto = { w: w, h: h, dpr: dpr };

@@ -56,8 +56,21 @@ def _leer(ruta: Path) -> str:
 # ─── 0. Una sola lógica, cargada por todas las páginas ─────────────────────
 
 
+#: Las páginas que no son para trabajar en el motor. 03-12-2026: la landing
+#: comercial (glosas-a-tiempo.html) la lee un visitante: recargarla sola cada vez
+#: que se despliega el motor le cambiaba la página mientras leía. MP-14 es para
+#: «todos los pc donde esten trabajando».
+SIN_RECARGA = {"glosas-a-tiempo.html"}
+
+
 def _paginas() -> list[Path]:
-    return sorted(STATIC.glob("*.html"))
+    return sorted(p for p in STATIC.glob("*.html") if p.name not in SIN_RECARGA)
+
+
+def test_la_landing_no_se_recarga_sola():
+    for nombre in SIN_RECARGA:
+        assert '<script src="/static/version-nueva.js"' not in _leer(STATIC / nombre), nombre
+    assert len(SIN_RECARGA) == 1, "la lista de excepciones es corta y cada una dice por qué"
 
 
 @pytest.mark.parametrize("pagina", _paginas(), ids=lambda p: p.name)

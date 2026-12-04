@@ -1496,6 +1496,10 @@ html[data-skin] .sn-marca-nombre { color: var(--text); }
 .eu-sub .v2-tenue { font-weight: 400; }
 .eu-texto { white-space: normal; min-width: 220px; line-height: 1.4; }
 .eu-acciones { display: grid; gap: 10px; }
+/* Los botones del paquete de COOSALUD (VCO y OBJECIONES), en una fila que se
+   acomoda sola en pantallas angostas (03-12-2026). */
+.eu-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.eu-botones > p { flex: 1 1 100%; margin: 4px 0 0; }
 .eu-accion {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
   padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--bg-subtle);
@@ -1563,6 +1567,12 @@ body.v2-con-marco #v2-reportar { display: none; }
 /* Las cinco cifras del proceso caben en una fila en una pantalla ancha. */
 .eu-cifras { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 /* MUTUAL SER, factura por factura (entrega 2, 06-11-2026). */
+/* El paquete de COOSALUD en «Subir Excel» (03-12-2026, CO-32): plazos y listas lado a lado. */
+.eu-paquete-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 4px 24px; }
+.eu-paquete-col > section { min-width: 0; }
+.eu-form { display: grid; gap: 10px; }
+.eu-form label { display: grid; gap: 4px; font-weight: 600; font-size: calc(.9rem * var(--letra, 1)); color: var(--text); }
+.eu-form label input { font-weight: 400; }
 .eu-robot-nota { margin: 0 0 10px; font-size: calc(.86rem * var(--letra, 1)); color: var(--text2); line-height: 1.45; }
 .eu-robot-nota code { font-family: var(--font-mono); font-size: calc(.8rem * var(--letra, 1)); background: var(--bg-subtle); padding: 1px 4px; border-radius: var(--r-sm); }
 .eu-textos { max-width: 760px; }

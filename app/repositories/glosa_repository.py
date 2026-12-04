@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
 from app.models.schemas import AnalyticsResult
+from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
 # Los cuatro estados en que la EPS ya dijo su última palabra. Son los mismos
 # que ya usan `diagnostico_calidad.py` y `scripts/diagnostico_calidad_ia.py`.
@@ -84,8 +85,8 @@ def orden_abiertas_primero() -> tuple:
     cerrada = case(
         (
             or_(
-                GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
             ),
             1,
         ),
@@ -100,9 +101,37 @@ _NO_OCULTA_POR_DUPLICADA = or_(
     GlosaRecord.estado.is_(None), GlosaRecord.estado != "DUPLICADA_OCULTA"
 )
 
-# Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
-# deduplicado de app/api/routers/glosas.py usan los mismos tres).
+
+def _textos_largos() -> list:
+    """Las columnas de texto sin límite de la glosa (el dictamen, la glosa original, las
+    observaciones, los motivos del veredicto…). Una lista que solo cuenta días o plata
+    no las necesita, y son casi todo el peso de la fila."""
+    from sqlalchemy import Text
+
+    return [
+        getattr(GlosaRecord, columna.key)
+        for columna in GlosaRecord.__table__.columns
+        if isinstance(columna.type, Text)
+    ]
+
+
+# Lo que «Mis glosas» cuenta como ya respondido.
 ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
+# 03-12-2026 (visto el 25-11-2026 y dejado sin tocar): y lo que ya no compite contra el
+# reloj del hospital (`motor_vencimientos.ESTADOS_CERRADOS`: radicada en la entidad,
+# aceptada, anulada, archivada…). Con solo los tres de arriba, una glosa ya radicada
+# seguía en la pestaña «Pendientes», salía de primera con «VENCIDA» y, con el tope de la
+# lista, le quitaba el cupo a una sin contestar. La pestaña, el orden, el deduplicado
+# de app/api/routers/glosas.py y el letrero de urgencia usan esta misma lista.
+ESTADOS_YA_NO_PENDIENTES = tuple(sorted(set(ESTADOS_RESPONDIDOS) | set(ESTADOS_CERRADOS)))
+
+
+def le_falta_contestar(glosa) -> bool:
+    """«Pendiente» en «Mis glosas»: ni respondida ni cerrada para el reloj, se mire el
+    estado o el flujo de trabajo."""
+    estado = (getattr(glosa, "estado", None) or "").strip().upper()
+    flujo = (getattr(glosa, "workflow_state", None) or "").strip().upper()
+    return estado not in ESTADOS_YA_NO_PENDIENTES and flujo not in ESTADOS_YA_NO_PENDIENTES
 
 
 def _inicio_del_dia_en_utc(dia):
@@ -383,24 +412,39 @@ class GlosaRepository:
         descubiertas 45 días tarde. El mismo arreglo ya se hizo en el saludo
         (`api/routers/vida.py`); este sitio quedó vivo.
 
-        Lo vencido va **primero**: `dias_restantes` ascendente pone los
+        Lo vencido va **primero**: los días, de menor a mayor, ponen los
         números negativos arriba, que es donde tienen que estar.
-        """
-        from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
-        return (
+        03-12-2026: los días son los de HOY, con la misma regla de la Bandeja y de
+        Vencimientos (`bandeja_glosas.con_plazo_hasta`): en juego, sin las duplicadas
+        ocultas, y con el plazo vivo. Antes se escogía con la columna guardada, que se
+        escribe al analizar o al importar y no se vuelve a contar: una glosa guardada
+        con «10» no entraba nunca a este aviso, aunque ya estuviera vencida, y una
+        guardada con «1» seguía saliendo con 12 días por delante. De aquí salen el
+        panel de alertas, la cifra «pendientes» de la cabecera y el correo de alertas.
+        Cada glosa se muestra con `vencimiento_dinamico.dias_para_mostrar`.
+
+        Los textos largos (el dictamen, la glosa original…) no se traen: aquí solo se
+        cuentan días, y la lista puede tener miles de glosas. Si alguien los lee, la
+        base los entrega en ese momento.
+        """
+        from sqlalchemy.orm import defer
+
+        from app.services import bandeja_glosas
+        from app.services.vencimiento_dinamico import dias_vivos
+
+        glosas = (
             self.db.query(GlosaRecord)
-            .filter(
-                GlosaRecord.dias_restantes.isnot(None),
-                GlosaRecord.dias_restantes <= dias_limite,
-                # Antes solo excluía LEVANTADA; una glosa ACEPTADA o
-                # CONCILIADA tampoco compite contra el reloj, y alertar
-                # sobre ella es el ruido que hace ignorar las que sí importan.
-                GlosaRecord.estado.notin_(ESTADOS_CERRADOS),
-            )
-            .order_by(GlosaRecord.dias_restantes.asc())
+            .options(*(defer(columna) for columna in _textos_largos()))
+            .filter(_NO_OCULTA_POR_DUPLICADA, bandeja_glosas.con_plazo_hasta(dias_limite))
             .all()
         )
+
+        def _orden(g: GlosaRecord) -> tuple:
+            dias = dias_vivos(g)
+            return (dias if dias is not None else 0, g.id or 0)
+
+        return sorted(glosas, key=_orden)
 
     def analytics(self) -> AnalyticsResult:
         """Las cifras del mes del encabezado y del Tablero.
@@ -549,12 +593,7 @@ class GlosaRepository:
                 (g.etapa or "").strip().upper(),
             )
 
-        def es_cerrada(g: GlosaRecord) -> bool:
-            return (g.estado or "").upper() in ESTADOS_RESPONDIDOS or (
-                g.workflow_state or ""
-            ).upper() in ESTADOS_RESPONDIDOS
-
-        abiertas = [g for g in glosas if not es_cerrada(g) and g.factura]
+        abiertas = [g for g in glosas if le_falta_contestar(g) and g.factura]
         if not abiertas:
             return []
         claves = {clave(g) for g in abiertas}
@@ -565,8 +604,8 @@ class GlosaRepository:
             q = self.db.query(GlosaRecord).filter(
                 GlosaRecord.factura.in_(facturas[i : i + 500]),
                 or_(
-                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                    GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
                 ),
                 *filtros,
             )

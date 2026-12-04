@@ -36,6 +36,7 @@ from app.models.schemas import (
 )
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.glosa_repository import GlosaRepository
+from app.services import tiempos_del_analisis
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.glosa_service import (
     DictamenSinArgumentoError,
@@ -44,6 +45,7 @@ from app.services.glosa_service import (
     IANoDisponibleError,
     codigos_de_glosa,
     paciente_a_guardar,
+    paciente_de_la_ficha,
     texto_con_error_de_proveedor,
 )
 from app.services.pdf_service import (
@@ -2389,6 +2391,11 @@ async def _persistir_y_responder(
         # 10-11-2026: un relleno («N/A», «PACIENTE NO IDENTIFICADO…») no pisa el
         # nombre que traía la glosa (glosa_service.paciente_a_guardar).
         existente.paciente = paciente_a_guardar(resultado.paciente, existente.paciente)
+        # 02-12-2026: la cabecera dice el paciente de la ficha cuando los soportes no
+        # lo nombran (antes decía «no identificado» con el nombre en la ficha).
+        resultado.paciente_de_la_ficha = paciente_de_la_ficha(
+            resultado.paciente, existente, current_user
+        )
         # La escrita a mano se pone como siempre. La del libro (PN-60) solo si la
         # fila no tenía ninguna: no pisa la suya.
         if data and getattr(data, "fecha_recepcion", None):
@@ -3870,6 +3877,7 @@ async def _sumar_los_soportes_del_servidor(
         contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
     elif _notas_de_lo_no_leido:
         contexto_pdf = "\n".join(_notas_de_lo_no_leido) + "\n\n" + (contexto_pdf or "")
+    tiempos_del_analisis.tramo("soportes")
 
     # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
     # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
@@ -3980,6 +3988,7 @@ async def _sumar_los_soportes_del_servidor(
                 )
         except Exception as _e_af:
             logger.warning(f"[{req_id}] Auditor forense pre-pass falló: {_e_af}")
+    tiempos_del_analisis.tramo("folios")
     return contexto_pdf, archivos_procesados, _avisos_forense
 
 
@@ -4008,6 +4017,9 @@ async def _analizar_impl(
 
     _tid = (trace_id or "").strip()
     _publicar_progreso(_tid, "inicio", {"eps": eps, "etapa": etapa, "tono": tono})
+    # 03-12-2026: cuánto tarda cada parte, en un renglón del registro al terminar
+    # (`tiempos_del_analisis`). Antes nadie podía decir en qué se iba el tiempo.
+    _cronometro = tiempos_del_analisis.empezar()
 
     req_id = set_request_id()
     # R56 P1: trazar el call IA al usuario via ContextVar.
@@ -4172,6 +4184,7 @@ async def _analizar_impl(
         # nombre de PDF, un PDF vacío, el que pasa de 15 MB y el número 11 se
         # ignoraban sin decir nada. Ahora salen en «Revisado», con el motivo.
         _subidos_que_no_se_leyeron: list[tuple[str, str]] = []
+        tiempos_del_analisis.tramo("revisar")
         contexto_pdf, archivos_procesados, pdfs_raw = await _extraer_pdfs(
             archivos,
             req_id,
@@ -4179,6 +4192,7 @@ async def _analizar_impl(
             huellas=_huellas_de_lo_subido,
             no_leidos=_subidos_que_no_se_leyeron,
         )
+        tiempos_del_analisis.tramo("subidos")
         _publicar_progreso(
             _tid,
             "pdfs_extraidos",
@@ -4268,6 +4282,7 @@ async def _analizar_impl(
 
         # Los soportes del servidor: el texto, el inventario y el mapa de folios
         # (`_sumar_los_soportes_del_servidor`; también lo usa «Re-analizar»).
+        tiempos_del_analisis.tramo("indice")
         contexto_pdf, archivos_procesados, _avisos_forense = await _sumar_los_soportes_del_servidor(
             numero_factura=numero_factura,
             tabla_excel=tabla_excel,
@@ -4302,6 +4317,7 @@ async def _analizar_impl(
         )
 
         _publicar_progreso(_tid, "ia_iniciada", {"proveedor": cfg.primary_ai})
+        tiempos_del_analisis.tramo("tarifa")
         resultado = await service.analizar(
             data,
             contexto_pdf,
@@ -4310,6 +4326,7 @@ async def _analizar_impl(
             info_tarifa=info_tarifa_pre,
             pdfs_raw_para_multimodal=pdfs_raw,
         )
+        tiempos_del_analisis.tramo("ia")
         if _avisos_forense:
             resultado.correcciones = _avisos_forense + list(resultado.correcciones or [])
         if _subidos_que_no_se_leyeron:
@@ -4387,6 +4404,8 @@ async def _analizar_impl(
             "finalizado",
             {"ok": True, "glosa_id": getattr(respuesta, "id", None)},
         )
+        tiempos_del_analisis.tramo("guardar")
+        logger.info(f"[{req_id}] {_cronometro.renglon()}")
         return respuesta
     except HTTPException:
         raise

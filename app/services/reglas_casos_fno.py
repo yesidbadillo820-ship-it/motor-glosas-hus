@@ -21,6 +21,7 @@ Casos que cubre:
   M  Doble pagador: tope SOAT no agotado con matemática correcta en el texto.
   N  Alto costo sin MIPRES: se exige el formato como anexo obligatorio.
   O  Falso positivo financiero: glosado $0 → informativa, sin defensa.
+  P  La aseguradora del SOAT dice que ya agotó la póliza (01-12-2026): el espejo del M.
 
 26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar nada»). Los casos I,
 L y M aceptaban solos la glosa entera, con RE9702. Ya no: el escrito dice que el
@@ -384,6 +385,115 @@ def aviso_soat_remanente(datos: dict) -> str:
     )
 
 
+# ─────────────────────────── Caso P: la aseguradora del SOAT dice que agotó la póliza ───────────────────────────
+# 01-12-2026 (HUS0000570942, SEGUROS DEL ESTADO S.A SOAT UVB: CO4601 en los 136 renglones,
+# $ 12.654.362). Es el espejo del Caso 6 y del M: allá una EPS glosa porque el hospital no
+# agotó el SOAT; acá glosa la propia aseguradora del SOAT, que dice que ya les pagó a otras
+# instituciones todo el valor asegurado. Con lo que se escribe para la EPS (el orden de
+# cobertura, «el certificado de agotamiento se aportará» y «precise el tope que considera no
+# agotado»), el papel le pedía a la aseguradora lo contrario de lo que ella dice, le ofrecía
+# su propio certificado y le recordaba que, agotado el tope, paga la ADRES: le daba la razón.
+# La IA de ese día (Groq) escribió además que el servicio está en el plan de beneficios con
+# cargo a la UPC, que no es la plata del SOAT. El escrito lo arma el motor.
+_RE_SOAT_EN_EL_NOMBRE = re.compile(r"\bSOAT\b", re.IGNORECASE)
+_RE_LA_POLIZA_SE_AGOTO = re.compile(
+    r"\bAGOTAMIENTO\s+(?:DE\s+(?:LA\s+)?|DEL\s+)?"
+    r"(?:VALOR\s+ASEGURADO|COBERTURA|P[ÓO]LIZA|AMPARO|TOPE)"
+    r"|\bTOTALIDAD\s+DEL\s+VALOR\s+ASEGURADO",
+    re.IGNORECASE,
+)
+# «NO ACREDITA EL AGOTAMIENTO DE LA COBERTURA» es el reclamo de una EPS (Caso 6), al revés.
+_RE_LO_NIEGA_JUSTO_ANTES = re.compile(r"\b(?:NO|NI|SIN)\b[^.;:]{0,30}$", re.IGNORECASE)
+_RE_EL_VALOR_ASEGURADO = re.compile(
+    r"\bVALOR\s+ASEGURADO\b[^$.;]{0,160}?\$\s*([\d][\d.,]{4,})", re.IGNORECASE
+)
+_RE_EL_ANIO_DEL_TOPE = re.compile(r"\bPARA\s+EL\s+A[ÑN]O\s+(20\d{2})\b", re.IGNORECASE)
+
+
+def es_la_aseguradora_del_soat(eps: str) -> bool:
+    """¿El pagador es la compañía que expidió el SOAT? Una compañía de seguros (la misma
+    regla de MG-30, `glosa_service.es_aseguradora_o_arl`) cuyo nombre o plan dice SOAT.
+    Una EPS o una ARL no lo dicen: con ellas sigue el Caso 6."""
+    if not eps or not _RE_SOAT_EN_EL_NOMBRE.search(eps):
+        return False
+    try:
+        from app.services.glosa_service import es_aseguradora_o_arl
+    except Exception:  # pragma: no cover - sin el motor no se decide nada
+        return False
+    return bool(es_aseguradora_o_arl(eps))
+
+
+def la_aseguradora_del_soat_dice_que_lo_agoto(texto: str, eps: str) -> bool:
+    """¿La glosa la pone la aseguradora del SOAT, diciendo que ya agotó la póliza (Caso P)?
+
+    Dos datos, los dos: el pagador es la aseguradora del SOAT (`es_la_aseguradora_del_soat`)
+    y la glosa dice que la cobertura se agotó («POR AGOTAMIENTO DEL VALOR ASEGURADO», «LA
+    TOTALIDAD DEL VALOR ASEGURADO»), sin negarlo justo antes («NO ACREDITA EL
+    AGOTAMIENTO…», que es lo que dice una EPS)."""
+    if not es_la_aseguradora_del_soat(eps):
+        return False
+    t = texto or ""
+    for m in _RE_LA_POLIZA_SE_AGOTO.finditer(t):
+        if not _RE_LO_NIEGA_JUSTO_ANTES.search(t[max(0, m.start() - 40) : m.start()]):
+            return True
+    return False
+
+
+def _el_valor_asegurado(texto: str) -> tuple[float, str]:
+    """El valor asegurado que dice la aseguradora y el año al que lo refiere, o (0, «»)."""
+    m_valor = _RE_EL_VALOR_ASEGURADO.search(texto or "")
+    valor = _num_cop(m_valor.group(1)) if m_valor else 0.0
+    m_anio = _RE_EL_ANIO_DEL_TOPE.search(texto or "")
+    return valor, (m_anio.group(1) if m_anio and valor > 0 else "")
+
+
+def peticion_a_la_aseguradora_del_soat() -> str:
+    """Lo que se le pide a la aseguradora del SOAT que dice que agotó la póliza (Caso P): la
+    usan el texto fijo y el párrafo que el motor le agrega al escrito de la IA cuando la
+    glosa va por el análisis (la ratificada de una aseguradora, DS-13)."""
+    return (
+        "CONFORME AL DECRETO 780 DE 2016 (RÉGIMEN ECAT/SOAT), EN ACCIDENTE DE TRÁNSITO LA PÓLIZA "
+        "SOAT RESPONDE EN PRIMER LUGAR HASTA SU TOPE. PARA VERIFICAR QUE ESE TOPE SE CONSUMIÓ "
+        "CON PAGOS DE ESTE MISMO ACCIDENTE Y DE ESTA MISMA PÓLIZA, SE SOLICITA A LA ASEGURADORA "
+        "ENVIAR LA RELACIÓN DETALLADA DE LOS PAGOS QUE AFECTARON LA PÓLIZA (INSTITUCIÓN, FECHA, "
+        "VALOR Y NÚMERO DE RECLAMACIÓN), JUNTO CON EL CERTIFICADO DE AGOTAMIENTO DE COBERTURA."
+    )
+
+
+def texto_soat_agotado_por_verificar(texto: str, codigo: str = "") -> str:
+    """Caso P. No le da la razón a la aseguradora, no le ofrece su propio certificado y no
+    acepta (MG-25): le pide la relación de los pagos y el certificado para verificar el
+    agotamiento, pide el levantamiento y, si persiste la diferencia, la mesa."""
+    cod = f" {codigo}" if codigo and codigo != "N/A" else ""
+    valor, anio = _el_valor_asegurado(texto)
+    cifra = f", QUE SEGÚN ELLA ES DE {_fmt_cop(valor)}" if valor > 0 else ""
+    cifra += f" PARA {anio}" if anio else ""
+    return (
+        f"REVISADA LA OBJECIÓN{cod}: LA ASEGURADORA AFIRMA QUE YA PAGÓ A OTRAS INSTITUCIONES EL "
+        f"VALOR ASEGURADO DE LA PÓLIZA SOAT{cifra}, Y POR ESO OBJETA LA CUENTA POR AGOTAMIENTO "
+        f"DE LA COBERTURA. {peticion_a_la_aseguradora_del_soat()} MIENTRAS ESO NO SE ACREDITE, "
+        "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y, SI CON ESOS DOCUMENTOS PERSISTE LA "
+        "DIFERENCIA, MESA DE CONCILIACIÓN PARA REVISARLOS. CUALQUIER INFORMACIÓN AL CORREO "
+        "INSTITUCIONAL: CARTERA@HUS.GOV.CO."
+    )
+
+
+def aviso_soat_agotado(texto: str) -> str:
+    """El aviso del Caso P para el auditor (no viaja en el papel)."""
+    valor, _anio = _el_valor_asegurado(texto)
+    cifra = f" ({_fmt_cop(valor)})" if valor > 0 else ""
+    return (
+        "La aseguradora dice que ya les pagó a otras instituciones todo el valor asegurado de "
+        f"la póliza SOAT{cifra} y que envía el certificado de agotamiento. Antes de radicar, mire "
+        "en su portal la objeción original y el certificado: si traen la relación de los pagos, "
+        "revise que sean de este mismo accidente y de esta misma póliza, y que sumen el tope. Si "
+        "el agotamiento es cierto, lo que falta de esta atención ya no lo paga la aseguradora "
+        "sino quien sigue en el orden del Decreto 780 de 2016 (la ADRES y después la EPS): eso "
+        "lo decide usted. El escrito defiende toda la glosa: desde el motor no se acepta nada "
+        "(MG-25)."
+    )
+
+
 # ─────────────────────────── Caso F: objeción documental con código de tarifa ───────────────────────────
 _RE_FALTA_SOPORTE = re.compile(
     r"\bNO\s+SE\s+ADJUNT\w*|\bNO\s+ADJUNT\w*|\bNO\s+SE\s+APORT\w*|\bNO\s+APORT\w*|"
@@ -651,6 +761,7 @@ TIPOS_POR_VERIFICAR = (
     "ERROR_FACTURA_POR_VERIFICAR",
     "FECHA_INVERTIDA_POR_VERIFICAR",
     "SOAT_REMANENTE_POR_VERIFICAR",
+    "SOAT_AGOTADO_POR_VERIFICAR",
 )
 DESC_POR_VERIFICAR = "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
 
@@ -663,10 +774,11 @@ def dictamen_forzado_por_contradiccion(
 
     Devuelve un dict {arg, cod, desc, accion, tipo, nota} o None. El orden es de
     prioridad: informativa $0 → incoherencia clínica → fechas invertidas →
-    tope SOAT no agotado → objeción documental con código de tarifa.
+    tope SOAT no agotado → la aseguradora del SOAT dice que agotó la póliza (Caso P,
+    01-12-2026) → objeción documental con código de tarifa.
 
-    Los tres del medio (`TIPOS_POR_VERIFICAR`) traen además `aviso_titulo` y `aviso`:
-    el recuadro «LO DECIDE EL AUDITOR» que pone el motor (26-11-2026, MG-25).
+    Los del medio (`TIPOS_POR_VERIFICAR`) traen además `aviso_titulo` y `aviso`: el
+    recuadro «LO DECIDE EL AUDITOR» que pone el motor (26-11-2026, MG-25).
     """
     # 12-11-2026 (batería «al límite», L097) — INFORMATIVA ES LA QUE EL MOTOR
     # LEYÓ EN $ 0. La glosa decía «Valor objetado: $ 219.000. PARA EFECTOS DE LA
@@ -741,6 +853,19 @@ def dictamen_forzado_por_contradiccion(
                     "LA ENTIDAD DICE QUE EL TOPE SOAT NO SE AGOTÓ: LO DECIDE EL AUDITOR"
                 ),
                 "aviso": aviso_soat_remanente(datos),
+            }
+        if la_aseguradora_del_soat_dice_que_lo_agoto(texto, eps):
+            return {
+                "tipo": "SOAT_AGOTADO_POR_VERIFICAR",
+                "accion": "REVISAR",
+                "cod": "RE9901",
+                "desc": DESC_POR_VERIFICAR,
+                "arg": texto_soat_agotado_por_verificar(texto, codigo),
+                "nota": "La aseguradora del SOAT dice que ya agotó la póliza; no se le da la razón ni se acepta: se le piden la relación de los pagos y el certificado, y lo decide el auditor.",
+                "aviso_titulo": (
+                    "LA ASEGURADORA DICE QUE YA AGOTÓ LA PÓLIZA SOAT: LO DECIDE EL AUDITOR"
+                ),
+                "aviso": aviso_soat_agotado(texto),
             }
     docs = objecion_realmente_documental(texto, prefijo)
     if docs:

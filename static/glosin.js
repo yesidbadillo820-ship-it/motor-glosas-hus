@@ -160,10 +160,12 @@
     '.gl-boton{border:none;background:none;padding:0;cursor:pointer;display:block;border-radius:16px}' +
     '.gl-boton:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}' +
     '.gl-boton svg{display:block;overflow:visible}' +
-    '.gl-caja{position:absolute;left:18px;top:-76px;z-index:6}' +
+    // --gl-lado: lo que mide D.A.N.Y sobre la caja. El plano, 80; el muñeco 3D de
+    // Navidad (static/dany3d.js) lo sube a 130 (02-12-2026). Con 80 todo queda igual.
+    '.gl-caja{--gl-lado:80px;position:absolute;left:18px;top:calc(4px - var(--gl-lado));z-index:6}' +
     // Sin sitio encima (una glosa abierta esconde el saludo y la caja queda
     // pegada al borde): se sienta al lado, a la izquierda (acomodar).
-    '.gl-caja.gl-al-lado{left:-92px;top:-2px}' +
+    '.gl-caja.gl-al-lado{left:calc(-12px - var(--gl-lado));top:-2px}' +
     '.gl-caja .gl-boton svg{width:80px;height:80px}' +
     '.gl-barra{position:relative;display:inline-flex;align-items:center}' +
     // 26-11-2026 (PN-83): en la barra, de cuerpo completo y del alto de la barra.
@@ -234,7 +236,7 @@
     // El globo, en el azul noche de DAN (PN-88).
     '.gl-globo{position:absolute;z-index:3100;width:min(340px,calc(100vw - 32px));background:#fff;color:#0f172a;border:1px solid #c7d4ea;' +
     'border-radius:16px;padding:12px 14px;box-shadow:0 10px 28px rgba(19,41,75,.18);font-size:.9rem;text-align:left;line-height:1.45}' +
-    '.gl-caja .gl-globo{left:94px;top:-26px}' +
+    '.gl-caja .gl-globo{left:calc(var(--gl-lado) + 14px);top:-26px}' +
     '.gl-barra .gl-globo{right:-6px;top:calc(100% + 10px)}' +
     '.gl-globo::before{content:"";position:absolute;width:14px;height:14px;background:inherit;border:1px solid #c7d4ea;transform:rotate(45deg)}' +
     '.gl-caja .gl-globo::before{left:-8px;top:40px;border-top:none;border-right:none}' +
@@ -504,14 +506,71 @@
   //  · encima de la caja, si cabe (lo de siempre);
   //  · si no, al lado, a la izquierda, si cabe;
   //  · si tampoco, la caja baja lo justo para que quepa encima.
-  var ALTO = 78;
-  var ANCHO = 96;
+  // El sitio que necesita sale de lo que mide sobre la caja (--gl-lado): 80 el plano
+  // (78 de alto encima y 96 de ancho al lado) y más el muñeco 3D de Navidad.
+  function ladoEnLaCaja() {
+    return parseFloat(getComputedStyle(caja).getPropertyValue('--gl-lado')) || 80;
+  }
   function recortador(el) {
     for (var x = el.parentElement; x && x !== document.body; x = x.parentElement) {
       var cs = getComputedStyle(x);
       if (cs.overflow !== 'visible' || cs.overflowY !== 'visible' || cs.overflowX !== 'visible') return x;
     }
     return document.documentElement;
+  }
+  // ── Que no tape nada (02-12-2026) ───────────────────────────────────
+  // Yesid mandó la captura del PC (3:21 p. m.): con el aviso «Borrador no enviado»
+  // encima de la caja, D.A.N.Y se sentaba encima del aviso y le tapaba la letra. El
+  // sitio de encima se medía solo hasta el borde que recorta. Ahora se mide también
+  // hasta lo primero que esté pintado encima de la caja, en la franja del cuerpo de
+  // D.A.N.Y (las puntas de las ramas pueden salirse): un aviso, una pastilla o una
+  // letra. El blanco alrededor del saludo, que va centrado, no cuenta, y lo escondido
+  // (como la etiqueta para lectores de pantalla, de 1 × 1) tampoco.
+  function pintaFondo(cs) {
+    if (cs.backgroundImage !== 'none' || cs.boxShadow !== 'none') return true;
+    var fondo = cs.backgroundColor;
+    if (fondo && fondo !== 'transparent' && !/,\s*0\)$/.test(fondo)) return true;
+    return ['Top', 'Right', 'Bottom', 'Left'].some(function (l) {
+      return parseFloat(cs['border' + l + 'Width']) > 0 && cs['border' + l + 'Style'] !== 'none';
+    });
+  }
+  function libreEncima(host, marco, rh, lado, alto) {
+    // Donde empieza la caja, sin el margen que D.A.N.Y mismo le puso.
+    var techo = rh.top - margenPuesto;
+    var desde = rh.left + 18 + lado * 0.2;
+    var hasta = rh.left + 18 + lado * 0.8;
+    var piso = -Infinity;
+    var vistos = 0;
+    function contar(r) {
+      if (r.width < 1 || r.height < 1) return;
+      if (r.right <= desde || r.left >= hasta || r.bottom <= techo - alto || r.top >= techo) return;
+      if (r.bottom > piso) piso = r.bottom;
+    }
+    function mirar(n) {
+      if (++vistos > 400) return;
+      if (n.nodeType === 3) {
+        if (!/\S/.test(n.nodeValue)) return;
+        var rango = document.createRange();
+        rango.selectNodeContents(n);
+        var rs = rango.getClientRects();
+        for (var i = 0; i < rs.length; i++) contar(rs[i]);
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      var r = n.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      if (r.bottom <= techo - alto || r.top >= techo) return;
+      var cs = getComputedStyle(n);
+      if (cs.visibility === 'hidden' || cs.opacity === '0') return;
+      if (pintaFondo(cs)) return contar(r);
+      for (var h = n.firstChild; h; h = h.nextSibling) mirar(h);
+    }
+    // Lo que va antes de la caja: sus hermanos de arriba y los de sus contenedores,
+    // hasta el que recorta.
+    for (var x = host; x && x !== marco && x !== document.body; x = x.parentNode) {
+      for (var s = x.previousSibling; s; s = s.previousSibling) mirar(s);
+    }
+    return piso === -Infinity ? Infinity : Math.max(0, techo - piso);
   }
   function acomodar() {
     if (!caja || modoActual !== 'caja' || caja.hidden) return;
@@ -523,6 +582,11 @@
     // El sitio encima, sin contar el margen que Glosín mismo puso.
     var arriba = rh.top - rm.top + (marco.scrollTop || 0) - margenPuesto;
     var izquierda = rh.left - rm.left;
+    var lado = ladoEnLaCaja();
+    var ALTO = lado - 2;
+    var ANCHO = lado + 16;
+    // Ni lo que esté pintado encima de la caja, como el aviso del borrador (ver arriba).
+    arriba = Math.min(arriba, libreEncima(host, marco, rh, lado, ALTO));
     var margen = 0;
     if (arriba >= ALTO) {
       caja.classList.remove('gl-al-lado');
@@ -608,6 +672,8 @@
         });
         mirar.observe(donde.parentElement || donde);
         mirar.observe(donde);
+        // Y cuando cambia lo que mide él (en Navidad, el muñeco 3D es más grande).
+        mirar.observe(boton);
       }
       window.addEventListener('resize', acomodar);
       setTimeout(acomodar, 0);

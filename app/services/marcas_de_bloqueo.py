@@ -95,6 +95,18 @@ MOTIVO_CIFRA_SOAT_CAMBIADA = (
 # trae esa tarifa: el escrito no tiene con qué defender la diferencia. Es un
 # defecto, no un dato que falta. Con la tarifa en el catálogo, el recuadro es otro
 # y solo pide REVISAR.
+# 02-12-2026 (F6 del plan único; PU-10). Con QUALITY_GATE_ENABLED encendido, el escrito
+# pasa por el quality gate: la IA lo escribe, el gate lo revisa y, si no pasa, lo vuelve a
+# pedir, hasta tres veces. Si ninguna versión pasa, hasta hoy el «mejor intento» salía
+# como un escrito más (el estado ESCALAR_HUMANO quedaba en una variable que nadie leía).
+# El plan: «si el refinamiento falla, sale NO LISTO con el motivo». Es un defecto del
+# texto: se revisa lo que encontró el gate o se vuelve a analizar.
+MARCA_QUALITY_GATE_NO_APROBO = "EL QUALITY GATE NO APROBÓ ESTE ESCRITO"
+MOTIVO_QUALITY_GATE_NO_APROBO = (
+    "El quality gate no aprobó el escrito: ninguna de sus versiones pasó sus revisiones. "
+    "Revise lo que encontró o vuelva a analizar"
+)
+
 MARCA_SOAT_PLENO_RECONOCIDO = "LA ENTIDAD YA RECONOCE LA TARIFA SOAT PLENA"
 MOTIVO_SOAT_PLENO_RECONOCIDO = (
     "La entidad ya paga la tarifa SOAT plena, no hay contrato y el motor no tiene la "
@@ -266,6 +278,8 @@ MARCAS_DE_BLOQUEO = (
     ),
     # 24-11-2026. Ver `MARCA_SOAT_PLENO_RECONOCIDO`.
     (MARCA_SOAT_PLENO_RECONOCIDO, MOTIVO_SOAT_PLENO_RECONOCIDO),
+    # 02-12-2026 (F6). Ver `MARCA_QUALITY_GATE_NO_APROBO`.
+    (MARCA_QUALITY_GATE_NO_APROBO, MOTIVO_QUALITY_GATE_NO_APROBO),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",

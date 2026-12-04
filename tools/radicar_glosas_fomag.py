@@ -1030,15 +1030,11 @@ def _pantallazo(page, carpeta: Path, nombre: str) -> Optional[Path]:
 
 
 def _bajar_el_pdf(cola: ColaMotor, glosa_id: int, factura: str, carpeta: Path) -> Path:
-    """El PDF radicable del motor, con el nombre de la factura (HUS0000580849.pdf)."""
-    contenido, _ = cola.pdf(glosa_id)
-    if not contenido.startswith(b"%PDF"):
-        raise RuntimeError("El motor no devolvió un PDF para subir.")
-    carpeta.mkdir(parents=True, exist_ok=True)
-    nombre = re.sub(r"[^A-Za-z0-9_-]", "", str(factura or "")) or f"glosa_{glosa_id}"
-    ruta = carpeta / f"{nombre}.pdf"
-    ruta.write_bytes(contenido)
-    return ruta
+    """El PDF radicable del motor, con el nombre de la factura (HUS0000580849.pdf).
+    Desde el 03-12-2026 vive en `radicador_comun`, porque también lo sube SIMED."""
+    from radicador_comun import bajar_pdf_radicable
+
+    return bajar_pdf_radicable(cola, glosa_id, factura, carpeta)
 
 
 def _la_cola() -> ColaMotor:

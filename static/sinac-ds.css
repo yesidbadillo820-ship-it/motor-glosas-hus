@@ -17,7 +17,8 @@
 /* ──────────────────────────────────────────────────────────────────
    1. TIPOGRAFÍA PREMIUM
    ────────────────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+Pro:wght@400;600;700&display=swap');
+/* 03-12-2026: Inter y Source Serif Pro ya no se piden a Google Fonts: las sirve el
+   motor (static/fuentes/fuentes.css), y cada página la enlaza antes que esta hoja. */
 
 :root {
   /* Sistema de espaciado 8px */

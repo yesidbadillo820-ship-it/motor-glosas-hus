@@ -756,9 +756,12 @@ _RE_ES_UN_CAMPO = re.compile(
 
 
 # Lo que dice una glosa que discute el precio. «VALOR OBJETADO» no cuenta: la
-# caja de conceptos lo escribe en todas.
+# caja de conceptos lo escribe en todas. Tampoco «VALOR ASEGURADO» (01-12-2026,
+# HUS0000570942): es el tope de la póliza SOAT que la aseguradora dice agotado, no un
+# precio, y el motor le pegó a esa glosa el párrafo de la barra de carbono del Anexo 9.
 _RE_DISCUTE_EL_PRECIO = re.compile(
-    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+OBJETADO)|\bTARIFA|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
+    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+(?:OBJETADO|ASEGURAD))|\bTARIFA"
+    r"|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
     r"|\b(?:FACTURA|FRA)\s+DE\s+COMPRA|\bCOTIZACI|\bPORCIENTO\b|\bPOR\s+CIENTO\b|\d\s*%"
     r"|\bLIQUIDA",
     re.IGNORECASE,
@@ -3951,6 +3954,28 @@ def paciente_a_guardar(del_analisis, de_la_glosa):
     if es_paciente_de_relleno(del_analisis) and not es_paciente_de_relleno(de_la_glosa):
         return de_la_glosa
     return del_analisis
+
+
+def paciente_de_la_ficha(del_analisis, glosa, usuario) -> Optional[str]:
+    """El paciente de la glosa guardada, para la cabecera de Analizar, cuando los
+    soportes no lo nombran.
+
+    02-12-2026: la cabecera decía «Paciente: no identificado en los soportes» aunque la
+    ficha de la glosa tenía el nombre. Ahora dice los dos datos. None si el análisis sí
+    trajo un nombre, si la glosa no tiene uno de verdad, o si quien analiza no puede ver
+    al paciente de esa glosa (la regla de la Bandeja, E00 y Ley 1581 de 2012). Una cédula
+    dentro del nombre sale tapada, como en la Bandeja.
+    """
+    if not es_paciente_de_relleno(del_analisis):
+        return None
+    nombre = " ".join(str(getattr(glosa, "paciente", "") or "").split())
+    if not nombre or es_paciente_de_relleno(nombre) or usuario is None:
+        return None
+    from app.services.bandeja_glosas import ocultar_documento, puede_ver_paciente
+
+    if not puede_ver_paciente(usuario, glosa):
+        return None
+    return ocultar_documento(nombre)
 
 
 # Las marcas que el propio motor deja en el texto cuando decide que el
@@ -9096,14 +9121,31 @@ def _afirmaciones_soat_sin_respaldo(
     return limpio, borradas
 
 
-def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
+def _parrafo_cobertura_soat(
+    eps: str, con_certificado: bool, *, agotado_por_la_aseguradora: bool = False
+) -> str:
     """El párrafo de cobertura SOAT/ADRES, armado en Python.
 
     Dice lo verificable —el orden de cobertura del Decreto 780 de 2016— y, sin
     certificado, deja constancia de que se aportará y pide a la entidad precisar
     el tope que considera no agotado. NO afirma que el tope se agotó: eso solo
     lo prueba el certificado de la aseguradora, que obtiene y aporta la IPS.
+
+    Con `agotado_por_la_aseguradora` (01-12-2026, Caso P, HUS0000570942): la glosa la pone
+    la propia aseguradora del SOAT diciendo que ya agotó la póliza. A ella no se le pide el
+    tope «no agotado» ni se le ofrece su propio certificado: se le piden la relación de los
+    pagos y el certificado (`reglas_casos_fno.peticion_a_la_aseguradora_del_soat`).
     """
+    if agotado_por_la_aseguradora:
+        inicio = "EN CUANTO AL AGOTAMIENTO DE LA PÓLIZA QUE ALEGA LA ASEGURADORA: "
+        if con_certificado:
+            return inicio + (
+                "CONFORME AL DECRETO 780 DE 2016 (RÉGIMEN ECAT/SOAT), EN ACCIDENTE DE TRÁNSITO "
+                "LA PÓLIZA SOAT RESPONDE EN PRIMER LUGAR HASTA SU TOPE. CON EL CERTIFICADO DE "
+                "AGOTAMIENTO QUE OBRA ENTRE LOS SOPORTES, EL HOSPITAL VERIFICARÁ QUE LOS PAGOS "
+                "QUE CONSUMIERON EL TOPE CORRESPONDAN A ESTE MISMO ACCIDENTE Y A ESTA MISMA PÓLIZA."
+            )
+        return inicio + _rcf.peticion_a_la_aseguradora_del_soat()
     # 08-09-2026: con la EPS en «OTRA / SIN DEFINIR» salía «SE SOLICITA A
     # OTRA / SIN DEFINIR PRECISAR EL TOPE» — el marcador de la pantalla en el
     # texto radicable, como si fuera el nombre de la entidad.
@@ -9540,6 +9582,15 @@ def _es_descripcion_rota(descripcion: str) -> bool:
 # importa arriba.
 
 
+# «… – código 1065», «(CUPS 999999)», «, CÓD. 1065», «REF. 2230»: el rótulo y, detrás,
+# algo con cifras. «CÓDIGO PROPIO DEL HOSPITAL» no lleva cifras y se queda.
+_CODIGO_QUE_LE_COLGO_EL_MODELO = re.compile(
+    r"\s*[(\[]?\s*[–—\-,]?\s*\b(?:c[óo]digo|c[óo]d\.?|cups|ref\.?)\s*(?:n[oº°]\.?\s*)?[:\-]?\s*"
+    r"(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{2,}\s*[)\]]?",
+    re.IGNORECASE,
+)
+
+
 def _linea_servicio_determinista(
     cups: str, servicio_del_modelo: str, texto_glosa: str, codigo_glosa: str = ""
 ) -> str:
@@ -9610,6 +9661,13 @@ def _linea_servicio_determinista(
             _quitar_causal_del_servicio((servicio_del_modelo or "").strip(), codigo_glosa),
             codigo_glosa,
         )
+        # 03-12-2026 (HUS0000566818 de SALUD TOTAL, concepto 189; visto el 30-11). Salió
+        # «Servicio objetado: QUIRÚRGICA (DQX) – código 1065», y 1065 era la cantidad de
+        # renglones del grupo («LA MISMA GLOSA EN 1065 RENGLONES DE LA FACTURA»): la IA
+        # la tomó por un código y la escribió en el nombre. Es la regla de arriba, que
+        # faltaba cumplir: de la IA sale el nombre; el código, nunca. No es una red
+        # sobre el escrito: limpia solo este campo, el nombre del servicio.
+        descripcion = _CODIGO_QUE_LE_COLGO_EL_MODELO.sub("", descripcion)
     # Último cepillado sobre la DESCRIPCIÓN (no sobre el dictamen): acá sí se
     # puede barrer el código en cualquier forma —«[CL4506]», «ref. CL4506»—
     # porque este string es solo el nombre del servicio, y ahí la causal de la
@@ -9955,6 +10013,7 @@ def _neutralizar_cups_sin_respaldo(
     codigo_glosa: str = "",
     rotulados: "Optional[list[str]]" = None,
     codigo_del_renglon: "Optional[str]" = None,
+    codigos_de_la_glosa: "Optional[list[str]]" = None,
 ) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
@@ -10104,12 +10163,18 @@ def _neutralizar_cups_sin_respaldo(
         def _desc_soat(_codigo: str) -> str:
             return ""
 
+    # 01-12-2026 (HUS0000570942, SEGUROS DEL ESTADO SOAT): en el grupo de «⚡ Analizar
+    # todos» (MG-24) no hay un solo renglón, y el código SOAT de uno de sus 136 servicios
+    # (13170, la osteosíntesis de clavícula) salía con «cámbielo». Vale cualquiera de los
+    # que la entidad nombró en los renglones de su glosa (`codigos_de_la_glosa`).
+    _de_la_glosa = {_llano(c) for c in (codigos_de_la_glosa or []) if c}
+
     def _soat_del_renglon(codigo: str) -> bool:
         return (
             bool(_codigo_renglon)
             and _llano(codigo) == _llano(_codigo_renglon)
-            and bool(_desc_soat(codigo))
-        )
+            or _llano(codigo) in _de_la_glosa
+        ) and bool(_desc_soat(codigo))
 
     _por_revisar = [c for c in despojados if c not in _materiales and not _soat_del_renglon(c)]
     if despojados:
@@ -18136,6 +18201,8 @@ class GlosaService:
                 "ERROR_FACTURA_POR_VERIFICAR": "REVISAR",
                 "FECHA_INVERTIDA_POR_VERIFICAR": "REVISAR",
                 "SOAT_REMANENTE_POR_VERIFICAR": "REVISAR",
+                # 01-12-2026 (Caso P): la aseguradora del SOAT dice que agotó la póliza.
+                "SOAT_AGOTADO_POR_VERIFICAR": "REVISAR",
                 "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
                 "INFORMATIVA_CERO": "",
                 # 29-09-2026: el texto del 17-09 pide el levantamiento total.
@@ -18924,7 +18991,9 @@ class GlosaService:
                 modo_resp == "defender"
                 and _anio_del_plan == 2026
                 and any(
-                    str(c).upper()[:4] in ("CO06", "CO07")
+                    # 03-12-2026 (tarea 54): también las consultas (CO02) y los apoyos
+                    # diagnósticos (CO08), con los anexos 2 y 3 de la Res. 2765 de 2025.
+                    str(c).upper()[:4] in ("CO02", "CO06", "CO07", "CO08")
                     for c in (codigos_detectados or [codigo_det])
                 )
                 and _es_eps_del_regimen_de_salud(str(data.eps or ""), texto_base)
@@ -18938,7 +19007,7 @@ class GlosaService:
                         system_prompt = con_lo_que_encontro_el_motor(system_prompt, _dato_del_plan)
                         logger.info(
                             f"[COBERTURA-PBS] {codigo_det}: la IA recibe lo que el motor "
-                            "encontró en el Anexo 1 (P-253)"
+                            "encontró en el plan de beneficios (P-253, tarea 54)"
                         )
                 except Exception as _e_p253:  # noqa: BLE001 — sin el dato, como antes
                     logger.debug(f"[COBERTURA-PBS] dato no inyectado: {_e_p253}")
@@ -18998,7 +19067,16 @@ class GlosaService:
                 _ubicacion = _ubic.ubicar_para_la_pantalla(
                     texto_ia, codigo_det, _radicados, _cups_del_texto
                 )
-                if _ubicacion:
+                # 01-12-2026 (Caso P): a la aseguradora del SOAT que dice que agotó la
+                # póliza no se le ofrece su propio certificado: se le pide (el párrafo de
+                # `_parrafo_cobertura_soat`).
+                if _ubicacion and _rcf.la_aseguradora_del_soat_dice_que_lo_agoto(
+                    texto_base, str(getattr(data, "eps", "") or "")
+                ):
+                    _ubicacion = _ubic.sin_ofrecer(
+                        _ubicacion, "EL CERTIFICADO DE AGOTAMIENTO DEL SOAT"
+                    )
+                if _ubicacion and _ubicacion.get("citas"):
                     system_prompt = (
                         system_prompt + "\n\n" + _ubic.instruccion_para_la_ia(_ubicacion)
                     )
@@ -20050,6 +20128,7 @@ class GlosaService:
                                 # Anthropic al primer intento del QG.
                                 modelo_override_forzado=_modelo_override,
                                 contexto_pdf=contexto_pdf or "",
+                                origen="analizar",
                             )
                             registrar_estadistica_qg(_qg_resultado)
                     except Exception as _qg_err:
@@ -22073,6 +22152,10 @@ class GlosaService:
             try:
                 if arg_ia and _es_glosa_cobertura_soat(texto_base):
                     _con_cert = _hay_certificado_agotamiento(contexto_pdf or "")
+                    # 01-12-2026 (Caso P): la glosa la pone la propia aseguradora del SOAT.
+                    _la_aseguradora_lo_agoto = _rcf.la_aseguradora_del_soat_dice_que_lo_agoto(
+                        texto_base, str(getattr(data, "eps", "") or "")
+                    )
                     arg_ia, _soat_borradas = _afirmaciones_soat_sin_respaldo(arg_ia, _con_cert)
                     if _soat_borradas:
                         _correcciones_previas.append(
@@ -22085,11 +22168,17 @@ class GlosaService:
                             arg_ia.rstrip()
                             + " "
                             + _parrafo_cobertura_soat(
-                                str(getattr(data, "eps", "") or ""), _con_cert
+                                str(getattr(data, "eps", "") or ""),
+                                _con_cert,
+                                agotado_por_la_aseguradora=_la_aseguradora_lo_agoto,
                             )
                         )
                         _correcciones_previas.append(
-                            "Agregué el párrafo del orden de cobertura SOAT → ADRES → EPS "
+                            "La glosa la pone la propia aseguradora del SOAT, que dice que ya "
+                            "agotó la póliza. Agregué el párrafo del Decreto 780 de 2016 que le "
+                            "pide la relación de los pagos y el certificado, armado por el motor."
+                            if _la_aseguradora_lo_agoto
+                            else "Agregué el párrafo del orden de cobertura SOAT → ADRES → EPS "
                             "(Decreto 780 de 2016), armado por el motor. "
                             + (
                                 "El certificado de agotamiento sí está entre los soportes."
@@ -23185,6 +23274,32 @@ class GlosaService:
                 except Exception as _e_fe:  # noqa: BLE001 — sin los frenos, como antes
                     logger.debug(f"[FRENOS-DEL-ESCRITO] no aplicados: {_e_fe}")
 
+            # ── F6 (02-12-2026): el quality gate no aprobó el escrito ──
+            # Con QUALITY_GATE_ENABLED, si ninguna versión pasó las revisiones del
+            # gate (ESCALAR_HUMANO), el «mejor intento» salía como un escrito más. El
+            # plan: «si el refinamiento falla, sale NO LISTO con el motivo». El
+            # recuadro lleva la marca de `marcas_de_bloqueo` y no toca el escrito.
+            _qg_final = locals().get("_qg_resultado")
+            if (
+                locals().get("_dictamen_via_qg")
+                and _qg_final is not None
+                and _qg_final.estado != "APROBADO"
+            ):
+                try:
+                    from app.services.quality_gate_adapter import recuadro_no_aprobado
+
+                    dictamen = dictamen.rstrip() + recuadro_no_aprobado(_qg_final)
+                    _correcciones.append(
+                        "OJO: el quality gate no aprobó el escrito (ninguna versión pasó sus "
+                        "revisiones). El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(
+                        f"[QG] escrito no aprobado ({_qg_final.estado}, "
+                        f"{_qg_final.score_final}/100): NO LISTO"
+                    )
+                except Exception as _e_qg:  # noqa: BLE001 — se dice en el registro
+                    logger.warning(f"[QG] no se pudo poner el freno del gate: {_e_qg}")
+
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
             # el defecto era el mismo: afirmaban que el valor «se ajusta» o
@@ -23507,12 +23622,18 @@ class GlosaService:
                 _codigo_del_renglon = (
                     _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
                 )[0]
+                # Los servicios del grupo de «⚡ Analizar todos» (MG-24), si los hay.
+                from app.services.factura_de_compra import renglones_del_grupo
+
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
                     _codigos_rotulados,
                     codigo_del_renglon=_codigo_del_renglon,
+                    codigos_de_la_glosa=[
+                        r["codigo"] for r in renglones_del_grupo(texto_base or "")
+                    ],
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado
@@ -25920,6 +26041,18 @@ class GlosaService:
             from app.services.marcas_de_bloqueo import motivo_revision_fallida
 
             _motivos_bloqueo = [*_motivos_bloqueo, motivo_revision_fallida(_revisiones_fallidas)]
+        # 04-12-2026 (P-307: la lectura del PC dio 362 glosas con el texto cortado). Si al
+        # texto de la importación no le cupieron todos los conceptos, la IA no leyó esos, y
+        # el escrito no lo decía. Va con lo que se completa antes de radicar, que se ve en
+        # la pantalla y en el Excel de los robots, y el piloto no lo radica solo. No es un
+        # defecto del escrito: volver a analizar no lo arregla, lo revisa el auditor. No
+        # toca el escrito.
+        from app.services.recepcion_service import avisos_del_texto_de_la_glosa
+
+        _faltan_datos = [
+            *_faltan_datos,
+            *avisos_del_texto_de_la_glosa(str(getattr(data, "tabla_excel", "") or "")),
+        ]
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
@@ -26403,8 +26536,13 @@ class GlosaService:
         # MEDIA→Groq en vez de COMPLEJA→Claude. El número expandido se
         # devuelve en formato colombiano (puntos de miles) para que
         # cualquier parse_valor_cop downstream lo lea bien.
+        # 01-12-2026 (HUS0000570942, SEGUROS DEL ESTADO): «PENICILINA G SODICA AMP X 5
+        # MILLONES U.I.», en la lista de los renglones de la glosa, salía como $ 5.000.000 y
+        # le ganaba al «Valor objetado: $ 12.654.362». Las unidades internacionales de un
+        # medicamento no son plata.
         m_mult = re.search(
-            r"\$?\s*([\d][\d\.,]*)\s*(mil(?:es)?\s+(?:de\s+)?millones|millones|mill[oó]n|mil)\b",
+            r"\$?\s*([\d][\d\.,]*)\s*(mil(?:es)?\s+(?:de\s+)?millones|millones|mill[oó]n|mil)\b"
+            r"(?!\s*(?:de\s+)?(?:u\.?\s?i\b|unidades\b))",
             t,
             re.IGNORECASE,
         )
@@ -27450,10 +27588,15 @@ class GlosaService:
                 "Marcas inconsistencias, citas jurídicas inventadas, montos que no cuadran, "
                 "redacciones ambiguas o conclusiones débiles. Sé breve y directo."
             )
+            # 03-12-2026: decía «Días hábiles: N» a secas, y con 0 (no se sabe) la IA leía
+            # un plazo que nadie contó.
+            dias_de_la_entidad = (
+                f"{dias_habiles} (más de 20 es extemporánea)" if dias_habiles > 0 else "sin dato"
+            )
             user_check = (
                 f"EPS: {eps}\nCódigo glosa: {codigo_glosa}\n"
                 f"Valor objetado: ${valor_objetado:,.0f}\nFactura: {numero_factura}\n"
-                f"Días hábiles: {dias_habiles}\n\n"
+                f"Días hábiles que tardó la entidad en glosar: {dias_de_la_entidad}\n\n"
                 f"ARGUMENTO A RADICAR:\n{txt[:4000]}\n\n"
                 "Responde SOLO con este formato (sin preámbulos):\n"
                 "PUEDE_RADICAR: SI|NO\n"
