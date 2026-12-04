@@ -10211,6 +10211,26 @@ mensaje de Yesid del 01-12-2026.
       la letra secundaria del tema baje de 4,5 a 1. Queda anotada en el programa
       (`TENUES`) y la prueba no la deja callada. *Mientras tanto:* tenue.
     `bitacora/2026-12-04_1551_temas-animados-oceano-indigo-y-grafito-f11-completo.md`.
+  - **04-12-2026 — F12 hecho** (*lo aplicó Claude*, con G-71; rama
+    `opencode/temas-animados-2`): **Turquesa** (la gota que abre anillos en el agua),
+    **Pino** (el bosque con la bruma y las agujas que caen), **Cielo** (el sol con su halo
+    y dos nubes), **Cobalto** (las pistas de circuito que se encienden en orden),
+    **Lavanda** (las espigas que se mecen y los pétalos que flotan) y **Uva** (el racimo
+    con su brillo y el mosto que hierve). Cada uno sale de su línea del punto 6 del plan.
+    - *Lo propuso Claude al programarlos:*
+      - cada tema escribe sus tonos en un solo renglón, el claro y el oscuro juntos, para
+        que los 16 quepan en 30 KB;
+      - la firma va en la franja de arriba y en la de abajo de la barra, que es lo que no
+        tapan el buscador y los botones.
+    - *Las diez cabeceras, seguidas* (el plan pide rehacer una si dos se confunden): Claude
+      las miró en claro y en oscuro y no encontró dos que se confundan. Falta el ojo de
+      Yesid.
+    - *Lo que mostró, y decide Yesid:* **Pino y Cielo quedan tenues en claro**, como
+      Grafito: se distinguen 9 y 8 de su fondo, y «se ve» pide 12. Un verde más marcado
+      bajaría de 7 a 1 el verde oscuro de los rótulos de Pino; un celeste más marcado
+      bajaría de 4,5 a 1 el azul de los botones de Cielo. Están en `TENUES`. *Mientras
+      tanto:* tenues (P-292).
+    `bitacora/2026-12-04_1658_temas-animados-turquesa-pino-cielo-cobalto-lavanda-y-uva-f12.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,

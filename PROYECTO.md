@@ -146,6 +146,9 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - 04-12: **Océano, Índigo y Grafito hechos** (rama
     `opencode/temas-animados-1-resto`). La rejilla de Grafito queda tenue en claro (se
     distingue 7, y «se ve» pide 12): lo decide Yesid (P-292).
+  - 04-12: **F12 hecho** (rama `opencode/temas-animados-2`): Turquesa, Pino, Cielo,
+    Cobalto, Lavanda y Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan
+    tenues en claro, como Grafito: lo decide Yesid (P-292).
 - [ ] F14 · medición de cierre
 
 **Fuera del plan, pedido por Yesid:**

@@ -15,7 +15,7 @@ La regla con que se aceptan está en PU-31 de `docs/DECISIONES_DEL_AUDITOR.md`.
 |---|---|---|
 | F11 | El motor de los temas, el control «Quieto / Suave / Festivo» y el piloto, **Azul noche** | Hecho y fusionado (#1429). Falta mirarlo en el PC |
 | F11 (resto) | **Océano**, **Índigo** y **Grafito** | Hecho, en la rama `opencode/temas-animados-1-resto`. Falta que Yesid los mire |
-| F12 | Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva | Por hacer |
+| F12 | **Turquesa**, **Pino**, **Cielo**, **Cobalto**, **Lavanda** y **Uva** | Hecho, en la rama `opencode/temas-animados-2`. Falta que Yesid los mire |
 | F13 | Orquídea, Rosa, Café de Santander, Arena, Pizarra y Acero; el botón «Pausar el movimiento» y la página de prueba | Por hacer |
 
 El tema de alto contraste no se anima, a propósito.
@@ -57,6 +57,54 @@ eso lo decide Yesid (P-292).
 **Los temas grises se quedan grises.** El tono de cada capa no se satura más que una vez
 y media el color del tema (entre 30 y 95). Sin ese tope, la rejilla de Grafito habría
 salido azul vivo, porque un azul se ve más que un gris con el mismo contraste.
+
+## Turquesa, Pino, Cielo, Cobalto, Lavanda y Uva (F12)
+
+Cada uno sale de la línea que el plan le puso (punto 6), dibujado a mano:
+
+| Tema | El fondo | La barra de arriba | El movimiento pequeño |
+|---|---|---|---|
+| Turquesa | Agua de cenote vista un poco de lado: cae una gota y abre tres anillos que se ensanchan y se borran, uno detrás del otro. Son elipses, porque el agua se ve en perspectiva | El borde de abajo es el agua: caen dos gotas, una a cada lado, y cada una abre su anillo a destiempo | El botón de la barra se encoge un punto al oprimirlo |
+| Pino | Un bosque en la loma, a plumilla: tres pinos de tres pisos; la bruma pasa por delante en dos bandas que van en sentido contrario, y caen tres pares de agujas, girando | Dos pinos chicos a cada lado, en el borde de abajo, y la bruma que pasa | El botón del renglón se corre un punto al pasar el ratón |
+| Cielo | El sol con su halo de rayos, que respira y gira un poco, y dos nubes de borde redondo que derivan, cada una a su paso | El sol asoma por el borde de arriba, con su halo, y dos nubecitas planas derivan por el de abajo | El enlace de la tarjeta se corre un punto al pasar el ratón |
+| Cobalto | Una tarjeta de circuito: el chip con sus patas y tres pistas que doblan a 45 grados y terminan en su anillo; se encienden en orden, como una señal que pasa | Una pista por la franja de arriba y otra por la de abajo, que se encienden por turnos | El botón secundario se hunde un punto al oprimirlo |
+| Lavanda | Un manojo de tres espigas, con sus botones en la punta, que se mecen desde abajo; tres pétalos sueltos flotan con el viento y giran | Una espiga chica a cada lado, en el borde de abajo, y un pétalo que pasa | El renglón del menú se encoge un punto al oprimirlo |
+| Uva | Un racimo en tinta, con su tallo, su hoja y un zarcillo; el brillo de los granos se enciende por turnos, y en el mosto de abajo revientan burbujas | La parra por el borde de arriba, con un racimo chico colgando a cada lado | El botón principal sube un punto al pasar el ratón |
+
+**Las diez cabeceras, seguidas.** El plan pide mirarlas una debajo de la otra: si dos se
+confunden, una se rehace. Claude las miró el 04-12, en claro y en oscuro, con las diez en
+«Festivo», y no encontró dos que se confundan. Falta el ojo de Yesid. Las capturas van
+fuera del repositorio.
+
+**Pino y Cielo quedan tenues en claro**, como Grafito:
+
+- Pino: el bosque se distingue 9 de su fondo. Un verde más marcado haría bajar de 7 a 1 el
+  verde oscuro de los rótulos del tema (`#235c4e`), que se mide como título.
+- Cielo: las nubes se distinguen 8. Un celeste más marcado haría bajar de 4,5 a 1 el azul
+  de los botones del tema (`#0f73b6`).
+
+Los dos están en `TENUES`, con su porqué. Subirlos es cambiar la regla del contraste, y
+eso lo decide Yesid (P-292). En oscuro, los dos se ven (23 y 27).
+
+**Dónde se ve cada cosa.** Se aprendió dibujando F12, y vale para los temas que faltan:
+
+- En la barra de arriba, el buscador, el selector de entidad y los botones tapan el medio.
+  Lo que se ve de la firma es la franja de arriba (hasta 7 en el lienzo) y la de abajo
+  (desde 25), y los huecos entre los botones.
+- En «Inicio», lo que quede más arriba de 62 en el lienzo del fondo queda debajo de la
+  barra de pestañas. Por eso el racimo de Uva, el sol de Cielo y los anillos de Turquesa
+  van un poco más abajo que los de F11.
+
+**Dos cambios del motor, de paso,** para que quepan los 16 en 30 KB:
+
+- Cada tema escribe sus tonos en un solo renglón, el claro y el oscuro juntos; la hoja
+  común escoge el oscuro cuando la página está en oscuro (`body.dark`). Antes eran dos
+  renglones por tema. La prueba del navegador mide el color de las dos capas de cada tema,
+  en claro y en oscuro.
+- El JavaScript sale sin comentarios (el programa que lo arma sí los tiene) y la lista de
+  temas va como pares: el dibujo del fondo y el de la barra.
+
+Con los mismos cuatro temas de F11, los dos archivos bajaron de 13.080 a 12.696.
 
 ## Quieto, Suave y Festivo
 
@@ -106,8 +154,8 @@ Salen de `python tools/temas_animados.py`, que las imprime cada vez.
   le bajaría el contraste al azul de los rótulos. Si Yesid lo prefiere más vivo, hay que
   bajar ese mínimo a 4,5 sobre el fondo que se mueve, y eso lo decide él (P-292).
 - **Peso:** con el piloto, los dos archivos pesaban 7.863 de los 30.000 que pueden pesar
-  con los 16 temas dentro. Con Océano, Índigo y Grafito pesan 13.080, y a cada uno de los
-  12 que faltan le quedan 1.410.
+  con los 16 temas dentro. Con Océano, Índigo y Grafito, 13.080. Con F12 pesan 21.490, y a
+  cada uno de los 6 que faltan le quedan 1.418.
 
 | Tema | Fondo, en claro | Fondo, en oscuro | Pesa |
 |---|---|---|---|
@@ -115,9 +163,17 @@ Salen de `python tools/temas_animados.py`, que las imprime cada vez.
 | Océano | `#d2fefe` (13) | `#032626` (16) | 1.909 |
 | Índigo | `#dbd3fa` (22) | `#070757` (50) | 1.593 |
 | Grafito | `#e6e8f2` (**7, tenue**) | `#1d2035` (12) | 1.659 |
+| Turquesa | `#cdfefe` (15) | `#02271c` (22) | 1.314 |
+| Pino | `#e1faf1` (**9, tenue**) | `#072719` (23) | 1.552 |
+| Cielo | `#dff8fe` (**8, tenue**) | `#02204d` (27) | 1.336 |
+| Cobalto | `#d3d5fd` (22) | `#020661` (56) | 1.012 |
+| Lavanda | `#e5d1fa` (23) | `#100950` (45) | 1.377 |
+| Uva | `#f3ccf8` (27) | `#240740` (35) | 1.505 |
 
-En los cuatro, cada letra que queda encima da su contraste: lo imprime el programa en la
-ficha de cada tema, con la letra más justa.
+En los diez, cada letra que queda encima da su contraste: lo imprime el programa en la
+ficha de cada tema, con la letra más justa. El peso de cada tema cuenta su parte de la
+hoja y sus dos dibujos; los de F12 pesan menos que los de F11 porque se dibujaron ya con
+el tope a la vista.
 
 ## Lo que se vio de paso
 
@@ -135,7 +191,9 @@ ficha de cada tema, con la letra más justa.
 3. Se dibujan a mano las tres piezas en `ANIMADOS`: el `ambiente` (lienzo de 800 × 450),
    la `firma` (franja de 1600 × 32, de la que se ve el centro), el `css` con sus
    animaciones y la `micro` (una sola regla, con `transform`; el programa le pone «solo en
-   festivo» y la apaga con «menos movimiento»).
+   festivo» y la apaga con «menos movimiento»). Mirar arriba «Dónde se ve cada cosa».
+   Lo que gira o crece sobre sí mismo (una gota, un pétalo) lleva
+   `transform-box:fill-box;transform-origin:center`.
 4. Cada pieza se llama por lo que es (`ta-estrella`, `ta-ola`), y ese nombre es de un solo
    tema. Nada de nombres con números.
 5. Solo se anima `transform` y `opacity`. Cada vuelta dura 4 segundos o más, hay como
