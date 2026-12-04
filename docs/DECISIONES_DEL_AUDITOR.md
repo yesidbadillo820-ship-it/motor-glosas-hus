@@ -10137,6 +10137,29 @@ mensaje de Yesid del 01-12-2026.
   - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
     bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
     (d). Están en P-292, sin decidir.
+  - **04-12-2026 — el piloto está hecho** (*lo aplicó Claude*; Yesid mandó arrancar: «haz
+    todo de una vez… sin necesidad de parar»). El motor de los temas, el control «Quieto /
+    Suave / Festivo» y Azul noche, en la rama `opencode/temas-animados-1`
+    (`docs/TEMAS_ANIMADOS.md`,
+    `bitacora/2026-12-04_1528_temas-animados-el-motor-y-el-piloto-azul-noche.md`). Falta el
+    paso 2: que Yesid lo mire en el PC.
+    - Se aplicó lo más estricto de los dos límites: títulos a 7:1, y solo `transform` y
+      `opacity`.
+    - *Lo propuso Claude al programarlo, y falta que Yesid lo confirme:*
+      - sin escoger nada, queda en «Suave»;
+      - con el disfraz de temporada puesto no sale el adorno de la cabecera; el fondo sí;
+      - qué letra se mide encima de cada capa. Se midió en el navegador, en cinco
+        pantallas: sobre el fondo de la página van el título de la pantalla (7:1) y la
+        letra (4,5:1); en la cabecera no hay títulos, todo es letra (4,5:1);
+      - en «Analizar» el fondo que se mueve se quita, en vez de taparlo con un color: así
+        el papel no cambia ni un tono.
+    - *Lo que mostró el piloto, y decide Yesid:* con los títulos a 7:1, **en oscuro el
+      fondo queda tenue** (el azul de las estrellas no puede ser más claro). Medido: el
+      tono más vivo que cumple se distingue 42 del fondo; con ese azul medido como letra
+      (4,5:1), 54; sin contar la letra tenue, 85. *Mientras tanto:* el estricto.
+    - *Por medir en cada tema que falta:* en los verdes y las arenas, con 7:1 el fondo en
+      claro casi no se distingue (cuenta del 04-12: entre 1,03 y 1,09 a 1 con un tono
+      gris; con un tono saturado mejora, y se mide tema por tema).
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
