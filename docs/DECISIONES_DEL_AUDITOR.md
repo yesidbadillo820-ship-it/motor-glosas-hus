@@ -13804,6 +13804,13 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
      de 24 segundos a 0,4, con el mismo texto letra por letra.
   2. **El motor anota cuánto tarda cada parte de cada análisis**, y
      `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee (`docs/TIEMPOS_DE_ANALIZAR.md`).
+     - *04-12-2026:* Yesid corrió el comando en el PC. El registro solo traía 2
+       análisis: el motor lo borra al arrancar cuando pasa de 5 MB, y el lote de POSITIVA
+       ya no estaba. El comando lee ahora también las grabaciones del motor
+       (`data\grabaciones_glosas.db`, 120 días): cuántas llamadas a la IA hizo cada
+       análisis, de qué papel, cuánto tardó cada una y cuánto pesa lo demás en cada
+       lote. Falta correrlo en el PC con `--desde 2026-12-01 --hasta 2026-12-01`
+       (`bitacora/2026-12-04_0815_la-medicion-de-analizar-lee-las-grabaciones-del-motor.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
       modelo siguiente de su lista, y con varios a la vez eso pasaría más;

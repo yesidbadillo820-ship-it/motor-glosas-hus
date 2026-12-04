@@ -226,8 +226,12 @@ Lo de esta semana, con su fuente:
   que se usan. Con un PDF armado de 300 hojas, de 24 segundos a 0,4, con el mismo texto.
 - Cada análisis deja en el registro cuánto tardó cada parte, y
   `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` lo lee. Guía: `docs/TIEMPOS_DE_ANALIZAR.md`.
-- Falta correr ese comando en el PC: con sus números se escoge el siguiente arreglo de
-  velocidad (varios a la vez, el mapa de folios por factura o las tarifas sin IA).
+- 04-12: en el PC el registro solo traía 2 análisis, porque el motor lo borra al
+  arrancar cuando pasa de 5 MB. El comando lee ahora también las grabaciones del motor,
+  que guardan 120 días (rama `opencode/medir-con-las-grabaciones`).
+- Falta correrlo en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el bloque C
+  del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la vez, el
+  mapa de folios por factura, las tarifas sin IA o menos reintentos).
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
