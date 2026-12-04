@@ -15591,10 +15591,22 @@ def _fecha_del_formulario(data):
 
 
 def _fechas_del_rips(data):
-    """Las fechas del RIPS del expediente de la factura del formulario, o None."""
-    from app.services.rips_fechas_atencion import fechas_del_expediente
+    """Las fechas del RIPS de la factura del formulario, o None.
 
-    return fechas_del_expediente(str(getattr(data, "numero_factura", "") or ""))
+    Primero el del expediente de radicación. Si no da la fecha, el del servidor
+    de facturación electrónica (G-10, Yesid, 03-11-2026: «serian que escaneara
+    los rips de esta ruta»). Allá la factura está en la carpeta de su mes: los
+    meses donde buscarla salen de las fechas del formulario, que no son la del
+    servicio (P-45) pero sí dicen por dónde anda la factura."""
+    from app.services.rips_fechas_atencion import fechas_del_expediente
+    from app.services.rips_localizador import periodos_donde_buscar
+
+    return fechas_del_expediente(
+        str(getattr(data, "numero_factura", "") or ""),
+        periodos_donde_buscar(
+            getattr(data, "fecha_radicacion", None), getattr(data, "fecha_recepcion", None)
+        ),
+    )
 
 
 _LA_FECHA_DEL_RIPS_ES = {
@@ -15611,8 +15623,17 @@ def _nota_de_la_fecha_del_rips(fecha, rips) -> str:
     cual = _LA_FECHA_DEL_RIPS_ES.get(
         str(getattr(rips, "tipo_atencion", "") or "").upper(), "la de ingreso"
     )
+    from app.services.rips_fechas_atencion import DE_FACTURACION_ELECTRONICA
+
+    # 04-12-2026: el RIPS puede venir del servidor de facturación electrónica
+    # (G-10), y el gestor tiene que saber de cuál de los dos se leyó.
+    de_donde = (
+        "del RIPS de la factura, en el servidor de facturación electrónica"
+        if getattr(rips, "origen", "") == DE_FACTURACION_ELECTRONICA
+        else "del RIPS del expediente"
+    )
     return (
-        f"La fecha del servicio la tomé del RIPS del expediente: {cual} "
+        f"La fecha del servicio la tomé {de_donde}: {cual} "
         f"({getattr(rips, 'archivo', None) or 'RIPS'}, {fecha.strftime('%d-%m-%Y')}). "
         "Si la respuesta depende del contrato o de la tarifa, se escogieron con esa "
         "fecha. Si la atención tuvo varias fechas, confírmela antes de radicar."

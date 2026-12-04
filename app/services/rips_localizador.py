@@ -138,6 +138,31 @@ def periodo_vecino(periodo: str, salto: int) -> Optional[str]:
     return f"{total // 12:04d}{total % 12 + 1:02d}"
 
 
+def periodos_donde_buscar(fecha_radicacion: Any = None, fecha_recepcion: Any = None) -> list[str]:
+    """Los meses (AAAAMM) donde buscar la carpeta de una factura glosada, en orden.
+
+    La factura se expide antes de radicarse, y la glosa llega después de la
+    radicación: por eso se mira sobre todo hacia atrás. `fecha_radicacion` es la
+    de la factura ante la entidad, y `fecha_recepcion`, la de la glosa. Sin
+    ninguna de las dos no hay lista, y no se recorre el servidor a ciegas.
+
+    Es una sola regla para la ficha de la Bandeja (`bandeja_glosas.
+    periodos_de_la_glosa`, 03-11-2026) y para el análisis de la glosa
+    (`rips_fechas_atencion.fechas_del_expediente`, 04-12-2026).
+    """
+    salida: list[str] = []
+    for fecha, saltos in (
+        (fecha_radicacion, (0, -1, -2, 1)),
+        (fecha_recepcion, (-1, -2, -3, 0, -4)),
+    ):
+        base = periodo_de(fecha) if fecha else None
+        for salto in saltos if base else ():
+            periodo = periodo_vecino(base, salto)
+            if periodo and periodo not in salida:
+                salida.append(periodo)
+    return salida
+
+
 def _nombres_de_carpeta(factura: str) -> list[str]:
     """Las formas en que puede estar nombrada la carpeta de la factura."""
     crudo = str(factura or "").strip()
@@ -170,6 +195,23 @@ def _rips_en(carpeta: Path) -> Optional[Path]:
     return None
 
 
+def _el_servidor(raiz: Optional[str] = None) -> tuple[Optional[Path], str]:
+    """(la carpeta del servidor de facturación electrónica, "") o (None, por qué no)."""
+    base_txt = raiz if raiz is not None else raiz_facturacion_electronica()
+    if not base_txt:
+        return None, (
+            "No está configurado el servidor de facturación electrónica. "
+            "Escriba la ruta en config/facturacion_electronica_root.txt."
+        )
+    base = Path(base_txt)
+    try:
+        if not base.is_dir():
+            return None, f"No se puede llegar al servidor: {base_txt}"
+    except OSError as e:
+        return None, f"No se puede llegar al servidor ({e}): {base_txt}"
+    return base, ""
+
+
 def carpetas_candidatas(
     factura: str,
     fecha_factura: Any = None,
@@ -184,22 +226,9 @@ def carpetas_candidatas(
     es la misma, y buscarla dos veces con reglas distintas es cómo aparecen
     los defectos que nadie entiende.
     """
-    base_txt = raiz if raiz is not None else raiz_facturacion_electronica()
-    if not base_txt:
-        return (
-            [],
-            [],
-            (
-                "No está configurado el servidor de facturación electrónica. "
-                "Escriba la ruta en config/facturacion_electronica_root.txt."
-            ),
-        )
-    base = Path(base_txt)
-    try:
-        if not base.is_dir():
-            return [], [], f"No se puede llegar al servidor: {base_txt}"
-    except OSError as e:
-        return [], [], f"No se puede llegar al servidor ({e}): {base_txt}"
+    base, problema = _el_servidor(raiz)
+    if base is None:
+        return [], [], problema
 
     periodo = periodo_de(fecha_factura)
     if not periodo:
@@ -246,6 +275,50 @@ def localizar(
         if hallado is not None:
             return RipsUbicado(ruta=str(hallado), carpeta_factura=str(carpeta))
 
+    return RipsUbicado(
+        problema=(
+            f"No se encontró el RIPS de {factura} en el servidor "
+            f"(se miraron los períodos {', '.join(periodos)})."
+        )
+    )
+
+
+def localizar_en(factura: str, periodos: list[str], raiz: Optional[str] = None) -> RipsUbicado:
+    """Busca el RIPS de una factura en esos meses (AAAAMM), en ese orden.
+
+    Como `localizar`, va directo a la carpeta de la factura en cada mes. La
+    diferencia es quién escoge los meses: aquí los da quien llama
+    (`periodos_donde_buscar`), porque de una glosa no se sabe la fecha de la
+    factura, sino la de su radicación y la de recepción de la glosa.
+
+    Lo usa el análisis de la glosa, con el gestor esperando: una carpeta que no
+    existe se descarta con una sola pregunta al servidor.
+    """
+    base, problema = _el_servidor(raiz)
+    if base is None:
+        return RipsUbicado(problema=problema)
+    if not periodos:
+        return RipsUbicado(
+            problema=(
+                "No se sabe en qué mes del servidor buscar la factura: faltan la fecha de "
+                "radicación y la de recepción."
+            )
+        )
+    for periodo in periodos:
+        for tipo in CARPETAS_TIPO:
+            for nombre in _nombres_de_carpeta(factura):
+                carpeta = base / periodo / tipo / nombre
+                try:
+                    if not carpeta.is_dir():
+                        continue
+                except OSError as e:
+                    from app.core.logging_utils import logger
+
+                    logger.warning(f"[RIPS] no se pudo mirar {carpeta}: {e}")
+                    continue
+                hallado = _rips_en(carpeta)
+                if hallado is not None:
+                    return RipsUbicado(ruta=str(hallado), carpeta_factura=str(carpeta))
     return RipsUbicado(
         problema=(
             f"No se encontró el RIPS de {factura} en el servidor "
