@@ -76,6 +76,8 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
     guion = (
         _funcion("comoVaElRobot")
         + _funcion("textoDudosa")
+        + _funcion("textoParaUnaPersona")
+        + _funcion("quedoParaUnaPersona")
         + _funcion("esDudosa")
         + _funcion("elRobotTermino")
         + "var casos = JSON.parse(process.argv[1]);"
@@ -154,6 +156,8 @@ def test_la_linea_de_como_va_dice_lo_que_pasa():
     assert ensayo[0].startswith("✅ Ensayo terminado, sin guardar")
     assert "sin Chrome" in error[0] and error[1] is True
     assert "nadie marcó el captcha" in persona[0]
+    # 04-12-2026: dice dónde se deja lo radicado a mano (antes, «deje aquí el número»).
+    assert "aquí abajo, en «¿La radicó usted a mano en el portal?»" in persona[0]
 
 
 def test_radicada_por_otra_corrida_sin_gi_lo_dice():
@@ -238,6 +242,9 @@ let n = 0;
         canal: t('.fx-canal'),
         numero: !!f.querySelector('input[name="numero"]'),
         a_mano: !!f.querySelector('details.fx-a-mano'),
+        a_mano_abierto: (() => { const d = f.querySelector('details.fx-a-mano'); return d ? d.open : null; })(),
+        con_el_cursor: (document.activeElement && document.activeElement.getAttribute('name')) || null,
+        pista_del_numero: (() => { const d = f.querySelector('details.fx-a-mano .v2-tenue'); return d ? d.textContent : ''; })(),
         casillas: f.querySelectorAll('[data-para]').length,
         para: t('[data-correo="para"]'),
         falta: t('[data-robot="falta"] p'),
@@ -333,6 +340,29 @@ let n = 0;
     ]);
     await page.waitForTimeout(1500);
     salida.libro_si = await libroDe(ids.dudosa_si);
+
+    // 8. 04-12-2026 (HUS0000568991). El robot del SIMED encontró la factura ya contestada
+    //    y la dejó para una persona: el renglón de «a mano» nace abierto.
+    await abrir(ids.simed_ya_contestada);
+    salida.ya_contestada = await leer();
+    // Con el GI escrito y sin evidencia, el cursor queda en el campo de adjuntar.
+    await page.fill('.v2-ventana input[name="gi"]', GI);
+    await page.click('.v2-ventana .fx-form [type="submit"]');
+    await page.waitForTimeout(600);
+    salida.ya_contestada_sin_evidencia = await leer();
+
+    // 9. Una de FOMAG sin tocar: el renglón viene cerrado, y se abre solo cuando falta
+    //    el número o la evidencia.
+    await abrir(ids.fomag_sin_tocar);
+    salida.sin_tocar = await leer();
+    await page.click('.v2-ventana .fx-form [type="submit"]');
+    await page.waitForTimeout(600);
+    salida.sin_tocar_sin_numero = await leer();
+    await abrir(ids.fomag_sin_tocar);
+    await page.fill('.v2-ventana input[name="gi"]', GI);
+    await page.click('.v2-ventana .fx-form [type="submit"]');
+    await page.waitForTimeout(600);
+    salida.sin_tocar_sin_evidencia = await leer();
   } catch (e) {
     salida.fallo = String((e && e.stack) || e);
   } finally {
@@ -467,6 +497,8 @@ def test_la_dudosa_solo_se_pregunta_cuando_el_robot_ya_no_esta_en_el_portal():
     guion = (
         _funcion("comoVaElRobot")
         + _funcion("textoDudosa")
+        + _funcion("textoParaUnaPersona")
+        + _funcion("quedoParaUnaPersona")
         + _funcion("esDudosa")
         + _funcion("elRobotTermino")
         + "var casos = JSON.parse(process.argv[1]);"
@@ -501,3 +533,90 @@ def test_la_dudosa_solo_se_pregunta_cuando_el_robot_ya_no_esta_en_el_portal():
     assert del_libro[0] is True and "No se sabe si quedó" in del_libro[1]
     assert a_la_cola[0] is False and a_la_cola[1].startswith("↩️ Verificado a mano: no quedó")
     assert nada == [False, ""]
+
+
+# ── 04-12-2026: el renglón «¿La radicó usted a mano en el portal?» ──────────────────
+#
+# Yesid, con la HUS0000568991 del Dispensario: «me salio asi pero no me sale para
+# adjuntarle los archivos». El robot del SIMED había dicho «La factura no está pendiente
+# (…) o radíquela a mano y deje aquí el número», el aviso rojo decía «Adjunte lo que se
+# radicó», y los dos campos estaban dentro de un renglón cerrado.
+
+
+def test_el_robot_la_dejo_para_una_persona_y_el_renglon_nace_abierto(salida):
+    v = salida["ya_contestada"]
+    assert v["a_mano_abierto"] is True
+    assert "El robot no la radicó: La factura no está pendiente en el SIMED" in v["estado"]
+    assert "aquí abajo, en «¿La radicó usted a mano en el portal?»" in v["estado"]
+    assert "Si el portal no dio número, puede escribir el mismo GI." in v["pista_del_numero"]
+
+
+def test_con_el_gi_y_sin_evidencia_el_cursor_queda_en_adjuntar(salida):
+    v = salida["ya_contestada_sin_evidencia"]
+    assert v["error"].startswith("Adjunte lo que se radicó")
+    assert v["a_mano_abierto"] is True and v["con_el_cursor"] == "evidencia"
+
+
+def test_sin_que_el_robot_haya_dicho_nada_el_renglon_viene_cerrado(salida):
+    assert salida["sin_tocar"]["a_mano_abierto"] is False
+    assert salida["sin_tocar"]["estado"] == ""
+
+
+def test_al_faltar_el_numero_el_renglon_se_abre_solo(salida):
+    v = salida["sin_tocar_sin_numero"]
+    assert v["error"].startswith("Si la radicó usted a mano, escriba el número")
+    assert v["a_mano_abierto"] is True and v["con_el_cursor"] == "numero"
+
+
+def test_al_faltar_la_evidencia_el_renglon_se_abre_solo(salida):
+    v = salida["sin_tocar_sin_evidencia"]
+    assert v["error"].startswith("Adjunte lo que se radicó")
+    assert v["a_mano_abierto"] is True and v["con_el_cursor"] == "evidencia"
+
+
+def test_cuando_la_dejo_para_una_persona():
+    """La regla sola: terminó el robot y el libro dice que la radica una persona."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no hay node en este equipo")
+    guion = (
+        _funcion("comoVaElRobot")
+        + _funcion("textoDudosa")
+        + _funcion("textoParaUnaPersona")
+        + _funcion("quedoParaUnaPersona")
+        + _funcion("esDudosa")
+        + _funcion("elRobotTermino")
+        + "var casos = JSON.parse(process.argv[1]);"
+        "console.log(JSON.stringify(casos.map(function (c) { return [quedoParaUnaPersona(c), comoVaElRobot(c)]; })));"
+    )
+    libro = {"id": 9, "estado": "HUMANO_REQUERIDO", "ultimo_error": "no está en pendientes"}
+    casos = [
+        # Al volver a abrir la ventana, sin corrida: se dice, y el renglón se abre.
+        {"hay_un_pc": True, "libro": libro},
+        # El robot terminó.
+        {"hay_un_pc": True, "corrida": {"id": 1, "estado": "TERMINADO"}, "libro": libro},
+        # Se volvió a mandar y el robot sigue en el portal: todavía no.
+        {"hay_un_pc": True, "corrida": {"id": 2, "estado": "RECLAMADO"}, "libro": libro},
+        {"hay_un_pc": True, "corrida": {"id": 2, "estado": "PENDIENTE"}, "libro": libro},
+        # Dudosa, radicada o sin libro: no es este caso.
+        {"hay_un_pc": True, "libro": dict(libro, estado="VERIFICAR_MANUAL")},
+        {"hay_un_pc": True, "libro": dict(libro, estado="RADICADA")},
+        {"hay_un_pc": True},
+        None,
+    ]
+    r = subprocess.run(
+        [node, "-e", guion, json.dumps(casos)], capture_output=True, text=True, timeout=60
+    )
+    assert r.returncode == 0, r.stderr
+    sale = json.loads(r.stdout)
+    assert [x[0] for x in sale] == [True, True, False, False, False, False, False, False]
+    for abierta in sale[:2]:
+        assert abierta[1].startswith("✋ El robot no la radicó: no está en pendientes")
+    assert sale[6][1] == "" and sale[7][1] == ""
+
+
+def test_el_aviso_rojo_abre_el_renglon_del_campo_que_falta():
+    assert "function mostrarElCampo(campo)" in BANDEJA
+    assert "mostrarElCampo(form.evidencia);" in BANDEJA
+    assert "if (robot) mostrarElCampo(form.numero);" in BANDEJA
+    assert "if (aMano && quedoParaUnaPersona(cv)) aMano.open = true;" in BANDEJA

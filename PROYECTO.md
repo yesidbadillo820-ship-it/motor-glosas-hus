@@ -5,7 +5,7 @@
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
 **Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
-qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+qué está bloqueado» es del 04-12-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
@@ -236,6 +236,16 @@ Lo de esta semana, con su fuente:
 - Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
   bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
   vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+
+**Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
+- `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
+  solo lo del gestor que se le pida, con el escrito de cada factura (sin escrito, LISTO,
+  NO LISTO) y por dónde se radica desde «Marcar radicada». Guía: `docs/POR_VENCER.md`.
+- Cuenta lo mismo que Inicio y Vencimientos, y la respondida que falta radicar sale.
+- La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
+  (la captura de la HUS0000568991).
+- El mismo día se entregó el informe de pendientes, en Word con el membrete.
+- Falta correr el comando en el PC con la base de verdad.
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en

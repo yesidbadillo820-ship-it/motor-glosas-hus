@@ -67,6 +67,16 @@ y se avisa en la respuesta.
 | `<espacio>` | Un renglón vacío (para firmar). |
 | `---` | Lo que sigue empieza en una hoja nueva. |
 
+Las tablas se arreglan solas:
+- cada columna toma el ancho que pide su contenido, así que un número de factura o un
+  valor en pesos no se parte en dos renglones;
+- el encabezado se repite en cada hoja;
+- un renglón de hasta 10 líneas no se parte entre dos hojas. Uno más largo sí puede
+  partirse, para no dejar un hueco grande al pie de la hoja.
+
+Los títulos (`#` y `##`) y los renglones que van enteros en negrita (`**Esta semana**`)
+no se quedan solos al pie de una hoja: van pegados a lo que sigue.
+
 ## Ejemplo
 
 ```
