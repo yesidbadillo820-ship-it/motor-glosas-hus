@@ -340,6 +340,20 @@ def _historial(db: Any, mesa: Any, codigos: set[str]) -> dict[str, dict]:
     return salida
 
 
+def historial_de_la_entidad(
+    db: Any, nit: str, razon_social: str, codigos: set[str]
+) -> dict[str, dict]:
+    """El mismo historial, sin una mesa abierta: lo pide la Radiografía de cartera
+    (04-12-2026) para preparar la próxima mesa con cada entidad. La entidad es la de
+    las mesas cerradas con ese NIT o con ese nombre."""
+    from types import SimpleNamespace
+
+    entidad = SimpleNamespace(
+        id=0, nit=(nit or "").strip(), razon_social=(razon_social or "").strip()
+    )
+    return _historial(db, entidad, codigos)
+
+
 def _dia_del_escrito(momento: Any) -> str:
     """El día en Bogotá en que se hizo el escrito (AAAA-MM-DD), o vacío."""
     from app.services.inicio_del_mes import dia_bogota
@@ -360,22 +374,28 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
     ids = {x.glosa_id for x in lineas if x.glosa_id}
     if not ids:
         return {}
-    salida = {}
-    for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all():
-        salida[g.id] = {
-            "id": g.id,
-            "factura": g.factura or "",
-            "codigo_glosa": g.codigo_glosa or "",
-            "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
-            "estado": g.estado or "",
-            "valor_objetado": g.valor_objetado or 0.0,
-            "valor_aceptado": g.valor_aceptado or 0.0,
-            "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
-            # PN-54: de qué día es el escrito de la respuesta. La regla solo
-            # necesita saber que existe; el texto no viaja en la sugerencia.
-            "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
-        }
-    return salida
+    return {
+        g.id: datos_de_la_glosa(g)
+        for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all()
+    }
+
+
+def datos_de_la_glosa(g: Any) -> dict:
+    """Lo que la regla 1 lee de una glosa del motor. Lo usan la mesa y la Radiografía
+    de cartera (04-12-2026), para que las dos sugieran con los mismos datos."""
+    return {
+        "id": g.id,
+        "factura": g.factura or "",
+        "codigo_glosa": g.codigo_glosa or "",
+        "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
+        "estado": g.estado or "",
+        "valor_objetado": g.valor_objetado or 0.0,
+        "valor_aceptado": g.valor_aceptado or 0.0,
+        "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
+        # PN-54: de qué día es el escrito de la respuesta. La regla solo
+        # necesita saber que existe; el texto no viaja en la sugerencia.
+        "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
+    }
 
 
 def _sugerir_linea(x: Any, glosas: dict, historial: dict, soportes: dict) -> dict:
