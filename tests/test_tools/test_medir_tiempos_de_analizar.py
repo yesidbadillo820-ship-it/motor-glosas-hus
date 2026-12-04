@@ -641,6 +641,14 @@ class TestElComandoConLasGrabaciones:
         assert "5 análisis de POSITIVA" in dicho
         assert PACIENTE not in dicho and "990123" not in dicho
 
+    def test_avisa_que_esta_leyendo_sin_meterlo_en_el_informe(self, grabaciones, tmp_path, capsys):
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        medir.main(["--registro", str(registro), "--grabaciones", str(grabaciones)])
+        salida = capsys.readouterr()
+        assert "Leyendo las grabaciones del motor" in salida.err
+        assert "Leyendo las grabaciones" not in salida.out
+
     def test_sin_el_archivo_de_grabaciones_lo_dice(self, tmp_path, capsys, monkeypatch):
         registro = tmp_path / "servidor.log"
         registro.write_text("", encoding="utf-8")
@@ -651,6 +659,32 @@ class TestElComandoConLasGrabaciones:
     def test_unas_grabaciones_que_no_existen(self, tmp_path, capsys):
         assert medir.main(["--grabaciones", str(tmp_path / "nada.db")]) == 2
         assert "No existe" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        "contenido, error",
+        [
+            (b"", "no such table"),  # el archivo vacío: todavía sin su tabla
+            (b"esto no es una base de datos " * 40, "DatabaseError"),
+        ],
+    )
+    def test_un_archivo_que_no_se_deja_leer_no_tumba_el_informe(
+        self, tmp_path, capsys, contenido, error
+    ):
+        """En el PC eso sería un texto técnico en la pantalla del auditor, y otra vuelta
+        de correr y pegar. El informe sale con lo del registro y dice el error."""
+        registro = tmp_path / "servidor.log"
+        registro.write_text("\n".join(_de_ahora(1)) + "\n", encoding="utf-8")
+        malo = tmp_path / "grabaciones_glosas.db"
+        malo.write_bytes(contenido)
+        codigo = medir.main(
+            ["--registro", str(registro), "--grabaciones", str(malo), "--dias", "3650"]
+        )
+        dicho = capsys.readouterr().out
+        assert codigo == 0
+        assert "A) CON EL RENGLÓN DE TIEMPOS (desde el cambio del 03-12-2026): 1 análisis" in dicho
+        assert "el archivo de grabaciones está, pero no se dejó leer." in dicho
+        assert error in dicho
+        assert "Traceback" not in dicho
 
 
 class TestLeeLoQueGrabaElMotorDeVerdad:
@@ -728,3 +762,152 @@ class TestLoQueSalioEnElPcEl0412:
             self._registro(), desde=datetime(2026, 12, 4, tzinfo=timezone.utc), visto=visto
         )
         assert visto["primero"] == datetime(2026, 12, 3, 16, 28, tzinfo=timezone.utc)
+
+
+# ── Por qué se le pidió a la IA escribir otra vez (04-12-2026) ────────────────────────
+#
+# Un análisis puede llamar a la IA hasta cuatro veces para un escrito: la principal, dos
+# reintentos por defectos y el refinamiento. El motor anota en el registro qué reglas no
+# pasó el primer escrito («[VALIDACION-IA] Defectos detectados en primera respuesta…»).
+# Son nombres de reglas, sin nada de la glosa. El comando las cuenta.
+
+
+def _con_defectos(n: int, reglas: list[str], veces: int = 1) -> list[str]:
+    """Un análisis de ahora en que el primer escrito no pasó esas reglas."""
+    from app.services.validador_dictamen import resumen_defectos
+
+    defectos = [{"regla": regla, "mensaje": "PACIENTE FICTICIO"} for regla in reglas]
+    renglones = _de_ahora(n)
+    pedido = f"ahora{n:03d}"
+    aviso = _renglon(
+        T0 + timedelta(hours=26, minutes=n, seconds=10),
+        f"[VALIDACION-IA] Defectos detectados en primera respuesta: {resumen_defectos(defectos)}",
+        pedido,
+    )
+    return renglones[:1] + [aviso] * veces + renglones[1:]
+
+
+class TestPorQueSePidioEscribirOtraVez:
+    def _texto(self) -> str:
+        renglones = (
+            _con_defectos(1, ["tarifa_sin_cifra", "valor_no_textual"])
+            + _con_defectos(2, ["tarifa_sin_cifra"], veces=2)
+            + _de_ahora(3)
+        )
+        return medir.informe(medir.leer_registro(renglones), "data\\servidor.log")
+
+    def test_cuenta_las_reglas_del_motor(self):
+        texto = self._texto()
+        assert "Se le pidió a la IA escribir otra vez en 2 análisis." in texto
+        # Cada regla cuenta una vez por análisis, aunque el registro la repita.
+        assert "tarifa_sin_cifra: 2 · valor_no_textual: 1" in texto
+
+    def test_no_saca_el_mensaje_del_defecto(self):
+        """El mensaje puede citar el escrito; el nombre de la regla, no."""
+        assert "FICTICIO" not in self._texto()
+
+    def test_sin_defectos_no_dice_nada(self):
+        texto = medir.informe(medir.leer_registro(_de_ahora(1)), "data\\servidor.log")
+        assert "escribir otra vez" not in texto
+
+    def test_el_motor_sigue_escribiendo_ese_renglon(self):
+        """Si alguien cambia ese mensaje, la cuenta dejaría de salir sin que nada falle."""
+        servicio = (RAIZ / "app" / "services" / "glosa_service.py").read_text(encoding="utf-8")
+        assert 'f"[VALIDACION-IA] Defectos detectados en primera "' in servicio
+        assert 'f"respuesta: {resumen_defectos(_defectos)}"' in servicio
+
+
+class TestLosDeReanalizar:
+    def _renglones(self) -> list[str]:
+        momento = T0 + timedelta(hours=30)
+        return [
+            _renglon(
+                momento,
+                "[re000001] Re-análisis [TIEMPOS] total=80.0s revisar=0.1s indice=0.1s "
+                "soportes=30.0s folios=20.0s tarifa=0.2s ia=29.0s guardar=0.6s",
+                "re000001",
+                9200,
+            )
+        ]
+
+    def test_entran_en_el_bloque_de_los_tiempos_exactos(self):
+        (a,) = medir.leer_registro(self._renglones())
+        assert a.reanalisis is True
+        assert a.exactos["soportes"] == 30.0
+        # No dejó «Análisis solicitado»: empezó 80 segundos antes de su renglón.
+        assert a.inicio == T0 + timedelta(hours=30) - timedelta(seconds=80)
+
+    def test_el_informe_dice_cuantos_son(self):
+        texto = medir.informe(
+            medir.leer_registro(self._renglones() + _de_ahora(1)), "data\\servidor.log"
+        )
+        assert "A) CON EL RENGLÓN DE TIEMPOS (desde el cambio del 03-12-2026): 2 análisis" in texto
+        assert "De estos, 1 son de «Re-analizar»." in texto
+
+    def test_sin_ninguno_no_lo_dice(self):
+        texto = medir.informe(medir.leer_registro(_de_ahora(1)), "data\\servidor.log")
+        assert "Re-analizar" not in texto
+
+    def test_la_marca_es_la_que_escribe_el_motor(self):
+        glosas = (RAIZ / "app" / "api" / "routers" / "glosas.py").read_text(encoding="utf-8")
+        assert 'logger.info(f"[{req_id}] Re-análisis {_cronometro.renglon()}")' in glosas
+        assert medir.MARCA_DE_REANALIZAR == "Re-análisis " + medir.MARCA
+
+
+class TestElMapaDeFolios:
+    """04-12-2026. Leer los folios es otra llamada a la IA, con los PDF, y tarda 1 o 2
+    minutos. El registro dice quién hizo el mapa, si ya estaba guardado o por qué no
+    salió. El informe lo cuenta: es lo que hace falta para saber si conviene pedirlo una
+    sola vez por factura."""
+
+    def _analisis(self, n: int, mensaje: str) -> list[str]:
+        renglones = _de_ahora(n)
+        aviso = _renglon(T0 + timedelta(hours=26, minutes=n, seconds=5), mensaje, f"ahora{n:03d}")
+        return renglones[:1] + [aviso] + renglones[1:]
+
+    def _texto(self) -> str:
+        modelo = "anthropic/claude-sonnet-5/forense"
+        renglones = (
+            self._analisis(
+                1, f"[r] Auditor forense pre-pass OK (cache_hit=False, 2100 chars, {modelo})"
+            )
+            + self._analisis(
+                2, f"[r] Auditor forense pre-pass OK (cache_hit=False, 1800 chars, {modelo})"
+            )
+            + self._analisis(
+                3, f"[r] Auditor forense pre-pass OK (cache_hit=True, 2100 chars, {modelo})"
+            )
+            + self._analisis(
+                4, "[r] Auditor forense pre-pass sin mapa: sin conexión | ConnectError"
+            )
+            + self._analisis(5, "[r] Tarifa o cobertura: sin el mapa de folios del forense")
+            + self._analisis(6, "[r] Auditor forense pre-pass falló: PACIENTE FICTICIO")
+            + _de_ahora(7)
+        )
+        return medir.informe(medir.leer_registro(renglones), "data\\servidor.log")
+
+    def test_dice_que_paso_con_el_mapa(self):
+        texto = self._texto()
+        assert (
+            "El mapa de folios: lo hizo anthropic/claude-sonnet-5/forense: 2 · "
+            "ya estaba guardado: 1 · no salió (sin conexión): 1 · "
+            "no hacía falta (tarifa o cobertura): 1 · no salió: 1" in texto
+        )
+
+    def test_no_saca_el_texto_del_error(self):
+        texto = self._texto()
+        assert "FICTICIO" not in texto and "ConnectError" not in texto
+
+    def test_sin_esos_renglones_no_dice_nada(self):
+        texto = medir.informe(medir.leer_registro(_de_ahora(1)), "data\\servidor.log")
+        assert "El mapa de folios:" not in texto
+
+    def test_el_motor_sigue_escribiendo_esos_renglones(self):
+        analizar = (RAIZ / "app" / "api" / "routers" / "analizar.py").read_text(encoding="utf-8")
+        for pedazo in (
+            'f"[{req_id}] Auditor forense pre-pass OK "',
+            "f\"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars, \"",
+            'f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af} "',
+            medir._FOLIOS_NO_HACIAN_FALTA,
+        ):
+            assert pedazo in analizar, pedazo

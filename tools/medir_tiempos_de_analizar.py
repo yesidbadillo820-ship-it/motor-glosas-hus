@@ -85,6 +85,18 @@ TRAMOS: dict[str, str] = {
 _PAR = re.compile(r"\b([a-zñ_]+)=(\d+(?:\.\d+)?)s\b")
 _LLAMADA = re.compile(r"\[(GROQ|ANTHROPIC)-CALL\] model=(\S+) latency_ms=(\d+)")
 _MODELO = re.compile(r"Análisis completado \| modelo=(.+?) \| ")
+# «[VALIDACION-IA] Defectos detectados en primera respuesta: {'total': 2, 'reglas': [...]}»:
+# las reglas del motor que el primer escrito no pasó, y por las que se le pidió a la IA
+# escribir otra vez. Son nombres de reglas: no traen nada de la glosa.
+_REGLAS = re.compile(r"Defectos detectados en primera respuesta: .*?'reglas': \[([^\]]*)\]")
+_UNA_REGLA = re.compile(r"'([^']+)'")
+# Lo que pasó con el mapa de folios (el «auditor forense»): quién lo hizo, si ya estaba
+# guardado, o por qué no salió. El motivo es el que el motor dice en pocas palabras.
+_FOLIOS_OK = re.compile(r"Auditor forense pre-pass OK \(cache_hit=(\w+), \d+ chars, (.*)\)")
+_FOLIOS_SIN_MAPA = re.compile(r"Auditor forense pre-pass sin mapa: (.*?) \|")
+_FOLIOS_NO_HACIAN_FALTA = "Tarifa o cobertura: sin el mapa de folios del forense"
+# El renglón de tiempos de «Re-analizar» (`app/api/routers/glosas.py`).
+MARCA_DE_REANALIZAR = "Re-análisis " + MARCA
 
 
 @dataclass
@@ -100,6 +112,9 @@ class Analisis:
     exactos: Optional[dict[str, float]] = None
     llamadas: list[tuple[str, int]] = field(default_factory=list)
     modelo: str = ""
+    reanalisis: bool = False  # lo pidió el botón «Re-analizar», no «Analizar»
+    folios: str = ""  # qué pasó con el mapa de folios, si el registro lo dice
+    reglas: list[str] = field(default_factory=list)  # por qué se pidió escribir otra vez
 
     @property
     def tiempos(self) -> Optional[dict[str, float]]:
@@ -169,6 +184,17 @@ def leer_registro(
             a.soportes_listos = momento
         elif "Auditor forense pre-pass" in mensaje:
             a.folios_listos = momento
+            hecho = _FOLIOS_OK.search(mensaje)
+            sin_mapa = _FOLIOS_SIN_MAPA.search(mensaje)
+            if hecho:
+                guardado = hecho.group(1) == "True"
+                a.folios = "ya estaba guardado" if guardado else f"lo hizo {hecho.group(2)}"
+            elif sin_mapa:
+                a.folios = f"no salió ({sin_mapa.group(1).strip()})"
+            else:
+                a.folios = "no salió"
+        elif _FOLIOS_NO_HACIAN_FALTA in mensaje:
+            a.folios = "no hacía falta (tarifa o cobertura)"
         elif "Análisis completado" in mensaje:
             a.ia_lista = momento
             escribio = _MODELO.search(mensaje + " | ")
@@ -178,6 +204,10 @@ def leer_registro(
             if "total" in pares:
                 a.exactos = pares
                 a.inicio = a.inicio or momento - timedelta(seconds=pares["total"])
+                a.reanalisis = MARCA_DE_REANALIZAR in mensaje
+        reglas = _REGLAS.search(mensaje)
+        if reglas:
+            a.reglas += _UNA_REGLA.findall(reglas.group(1))
         llamada = _LLAMADA.search(mensaje)
         if llamada:
             a.llamadas.append(
@@ -530,6 +560,23 @@ def _bloque(titulo: str, analisis: list[Analisis], nota: str = "") -> list[str]:
         salida.append(
             "   Quién escribió: " + " · ".join(f"{m}: {n}" for m, n in escribieron.most_common(6))
         )
+    folios = Counter(a.folios for a in analisis if a.folios)
+    if folios:
+        salida.append(
+            "   El mapa de folios: " + " · ".join(f"{q}: {n}" for q, n in folios.most_common(8))
+        )
+    de_reanalizar = sum(1 for a in analisis if a.reanalisis)
+    if de_reanalizar:
+        salida.append(f"   De estos, {de_reanalizar} son de «Re-analizar».")
+    con_reglas = [a for a in analisis if a.reglas]
+    if con_reglas:
+        # Cada regla cuenta una vez por análisis, aunque el registro la repita.
+        reglas = Counter(regla for a in con_reglas for regla in set(a.reglas))
+        salida.append(
+            f"   Se le pidió a la IA escribir otra vez en {len(con_reglas)} análisis. "
+            "La regla del motor que no pasó el primer escrito:"
+        )
+        salida.append("     " + " · ".join(f"{r}: {n}" for r, n in reglas.most_common(10)))
     lentos = sorted(analisis, key=lambda a: a.tiempos["total"], reverse=True)[:5]
     salida.append("   Los más lentos:")
     for a in lentos:
@@ -552,11 +599,13 @@ def informe(
     grabados: Optional[list[Grabado]] = None,
     de_las_grabaciones: str = "",
     visto: Optional[dict[str, datetime]] = None,
+    no_se_leyeron: str = "",
 ) -> str:
     """El informe completo, en renglones para leer o pegar en el chat.
 
     `grabados`: los análisis de las grabaciones, o None si no se encontró el archivo.
-    `visto`: la hora del primer renglón del registro y la del último (`leer_registro`)."""
+    `visto`: la hora del primer renglón del registro y la del último (`leer_registro`).
+    `no_se_leyeron`: el error, si el archivo de grabaciones está pero no se dejó leer."""
     exactos = [a for a in analisis if a.exactos]
     de_antes = [a for a in analisis if not a.exactos]
     salida = ["EN QUÉ SE VA EL TIEMPO DE «ANALIZAR» (horas de Bogotá)"]
@@ -593,7 +642,14 @@ def informe(
                 "   Ojo: no son las mismas glosas. Sirve de guía, no de prueba.",
             ]
     salida.append("")
-    if grabados is None:
+    if no_se_leyeron:
+        salida += [
+            "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS: el archivo de grabaciones está, pero "
+            "no se dejó leer.",
+            f"   El error: {no_se_leyeron}",
+            "   Vuelva a correr el comando. Si sale igual, pegue estos renglones en el chat.",
+        ]
+    elif grabados is None:
         salida += [
             "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS: no se encontró el archivo de grabaciones",
             "   (data\\grabaciones_glosas.db). Si está en otra parte:",
@@ -676,13 +732,25 @@ def main(argv: Optional[list[str]] = None) -> int:
                 if not (hasta and a.inicio and a.inicio >= hasta)
             ]
     analisis.sort(key=lambda a: a.inicio or datetime.min.replace(tzinfo=timezone.utc))
-    grabados = leer_grabaciones(grabaciones, desde, hasta) if grabaciones else None
+    grabados: Optional[list[Grabado]] = None
+    no_se_leyeron = ""
+    if grabaciones:
+        # Con muchos días puede tardar: que la pantalla no se quede muda. Va por la salida
+        # de errores para que no se mezcle con el informe.
+        print("Leyendo las grabaciones del motor…", file=sys.stderr, flush=True)
+        try:
+            grabados = leer_grabaciones(grabaciones, desde, hasta)
+        except sqlite3.Error as e:
+            # El archivo ocupado, dañado o sin su tabla: el informe sale con lo del
+            # registro y dice el error, en vez de caerse con un texto técnico.
+            no_se_leyeron = f"{type(e).__name__}: {e}"
     texto = informe(
         analisis,
         " · ".join(str(r) for r in registros),
         grabados,
         str(grabaciones) if grabaciones else "",
         visto,
+        no_se_leyeron,
     )
     print(texto)
     if args.salida:
