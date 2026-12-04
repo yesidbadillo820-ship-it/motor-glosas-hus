@@ -6437,6 +6437,22 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 04-12-2026 — Informe Word de pendientes del frente Dispensario (corte al día)
+
+El auditor pidió un Word con lo que sigue **pendiente de ejecutar** de los
+pedidos trabajados en el chat del frente Dispensario/SIMED. Se revisó esta
+bitácora al corte y **ninguno de los 7 pendientes del 21-09 se había
+ejecutado aún**: (1) cargar las 3 notas aprobadas del Acta 869; (2) el
+correo a SISTEMAS por las 4 rechazadas; (3) la consulta a Facturación por
+los XML de 559335 y 553306; (4) elaborar las notas de las 8 facturas de
+septiembre; (5) la nota nueva de 404136/410675/435485 (RVC086 de junio);
+(6) la nota de 443525; (7) reactivar el CI de GitHub (minutos de Actions,
+caído desde el 17-09). Se entregó
+`INFORME_PENDIENTES_DISPENSARIO_04122026.docx` con el membrete SINAC
+(Bookman Old Style), un punto por pendiente con qué está entregado, qué
+falta y de quién depende, y la tabla resumen. Falta solo el nombre de
+quien firma.
+
 ### 14-10-2026 — Dispensario: 22 respuestas con 2 notas crédito de aceptación, listas para el SIMED
 
 **Lo que llegó.** Yesid mandó dos archivos para subirlos de una vez:
