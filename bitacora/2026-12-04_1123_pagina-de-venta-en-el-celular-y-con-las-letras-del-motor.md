@@ -115,14 +115,25 @@ distinto, el script se contradecía.
 
 Ahora: abre el navegador UNA sola vez, al final de la sección, y su resultado
 queda en `MOTIVO_NAVEGADOR`. La «Comprobación» lee ese motivo y no vuelve a abrir
-nada: en el CI sigue siendo FALLO y en un PC aviso, igual que antes. Las
-descargas se hacen antes de esa prueba y son de sí o sí (`install --with-deps
-chromium`); donde no hay permiso de administrador se baja solo el navegador.
+nada: en el CI sigue siendo FALLO y en un PC aviso, igual que antes.
 
-Comprobado: sintaxis válida; con las bibliotecas del sistema la sección dice «el
-navegador abre», sin ellas dice el motivo y no rompe; la «Comprobación» sale en
-rojo con `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1` y en aviso sin él; y la prueba de la
-landing pasa 24 de 24.
+Las bibliotecas del sistema se piden SOLO cuando falta el navegador. Se le
+pregunta a Playwright por la ruta de su ejecutable y, si ya está en el disco, no
+se toca apt-get; si falta, se baja con todo y bibliotecas (`install --with-deps
+chromium`), y donde no hay permiso de administrador se baja solo el navegador.
+
+Esto último se corrigió el mismo día, a pedido de Yesid: la primera versión
+corría `install --with-deps chromium` en CADA corrida, así que apt-get trabajaba
+aunque el navegador ya estuviera — justo lo que el comentario del script decía
+que no pasaba. La comprobación única no se tocó.
+
+Comprobado: sintaxis válida; con el navegador bajado la sección dice «El
+navegador ya está bajado: no se toca apt-get» y luego «el navegador abre», sin
+usar apt; con un Playwright de mentira sin navegador sí llama a `install
+chromium`; con las bibliotecas del sistema el navegador abre de verdad y sin
+ellas dice el motivo y no rompe; la «Comprobación» sale en rojo con
+`EXIGIR_HERRAMIENTAS_DE_PRUEBA=1` y en aviso sin él; y la prueba de la landing
+pasa 24 de 24.
 
 OJO: los chequeos del PR #1418 salieron en ROJO porque GitHub no arrancó ningún
 trabajo —«recent account payments have failed or your spending limit needs to be

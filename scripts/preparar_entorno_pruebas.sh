@@ -114,9 +114,12 @@ echo "== Playwright con su Chromium (las pruebas de navegador) =="
 #
 # El navegador necesita bibliotecas del sistema (libnss3, libgbm…). Si falta
 # alguna, el navegador no arranca, y ese es justo el caso que deja la prueba
-# saltándose sin que nadie se entere. Por eso se bajan juntos con
-# `install --with-deps chromium`, que usa apt-get y pide ser administrador;
-# donde no hay permiso para eso se baja solo el navegador.
+# saltándose sin que nadie se entere.
+#
+# Esas bibliotecas se piden con apt-get, que es lo lento, y SOLO cuando el
+# navegador todavía no está bajado (ver `navegador_bajado`). En una máquina donde
+# ya está —el CI de la segunda corrida en adelante, el PC de cartera— no se toca
+# apt: solo se abre el navegador para comprobarlo.
 #
 # Abrir el navegador se prueba UNA sola vez (ver `navegador_abre`), y el
 # resultado queda en MOTIVO_NAVEGADOR para la «Comprobación» del final. Antes
@@ -127,6 +130,16 @@ NPM_BIN="$(command -v npm || true)"
 modulos_de_node() {
   [ -n "$NPM_BIN" ] || return 1
   "$NPM_BIN" root -g 2>/dev/null
+}
+
+# ¿El navegador ya está bajado en el disco? Se le pregunta a Playwright por la
+# ruta de su ejecutable: si esa ruta existe, no hay nada que bajar ni que pedirle
+# a apt-get. Se mira sin abrir el navegador y sin red, así que no cuesta.
+navegador_bajado() {
+  local modulos="$1" exe
+  [ -n "$NODE_BIN" ] && [ -n "$modulos" ] && [ -d "$modulos/playwright" ] || return 1
+  exe="$("$NODE_BIN" -e 'try { console.log(require(process.argv[1]).chromium.executablePath()); } catch (e) { process.exit(1); }' "$modulos/playwright" 2>/dev/null)" || return 1
+  [ -n "$exe" ] && [ -x "$exe" ]
 }
 
 # La única prueba de que el navegador abre de verdad. No basta con que el
@@ -172,14 +185,17 @@ else
     MOTIVO_NAVEGADOR="no se pudo instalar playwright"
     avisar "npm no pudo instalar playwright y aquí no se puede como administrador. Si no queda, las pruebas de navegador se saltan."
   else
-    # Las dos bajadas de abajo son idempotentes: si el navegador y sus
-    # bibliotecas ya están, no gastan red.
-    echo "   Asegurando el navegador (Chromium) y sus bibliotecas del sistema…"
-    if [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
+    # Solo se baja (y solo se toca apt) si el navegador NO está ya en el disco.
+    # Mirar la ruta de arriba no gasta red ni tiempo.
+    if navegador_bajado "$MODULOS"; then
+      echo "   El navegador ya está bajado: no se toca apt-get."
+    elif [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
+      echo "   Falta el navegador: bajándolo con sus bibliotecas del sistema…"
       SUDO=""
       [ "$(id -u)" -ne 0 ] && SUDO="sudo"
       $SUDO "$NODE_BIN" "$MODULOS/playwright/cli.js" install --with-deps chromium || true
     else
+      echo "   Falta el navegador: bajándolo (aquí no se pueden instalar las bibliotecas del sistema)…"
       "$NODE_BIN" "$MODULOS/playwright/cli.js" install chromium || true
     fi
 
