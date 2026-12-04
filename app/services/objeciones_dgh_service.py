@@ -36,8 +36,11 @@ Entidades que sabe leer hoy:
                  su texto.
     POSITIVA     la ARL: la «Notificación de glosa» en PDF («ESTADO_DE_GLOSA_
                  INICIAL…»), con un cuadro por cada glosa. Se reconoce por su
-                 texto; un PDF que no es de MUNDIAL ni de POSITIVA es de
-                 EMSSANAR.
+                 texto.
+    AXA          el Excel de la hoja GLOSA o, desde el 25-11-2026, la
+    COLPATRIA    «Liquidación de reclamación SOAT» en PDF, una por
+                 reclamación. Se reconoce por su texto; un PDF que no es de
+                 MUNDIAL, de POSITIVA ni de AXA es de EMSSANAR.
 
 Las reglas fijas del formato (CTNCENCOS vacía, CROTIPOBJ por factura,
 SLNSERPRO sin códigos inventados, el 100% de los renglones) están en CLAUDE.md
@@ -46,6 +49,7 @@ y las aplica y comprueba el propio bot: acá solo se recoge el veredicto.
 
 from __future__ import annotations
 
+import logging
 import importlib
 import sys
 import tempfile
@@ -187,7 +191,11 @@ ENTIDADES: tuple[Entidad, ...] = (
         modulo="organizar_objeciones_vco",
         senas=("NUMERO FACTURA", "VALOR GLOSA", "CODIGO GLOSA ESPECIFICA", "DESCRIPCION SERVICIO"),
         columnas=10,
-        ayuda="Consolidado del acta del portal VCO (COOSALUD, FIDUPREVISORA, SAVIA…).",
+        ayuda=(
+            "Consolidado del acta del portal VCO (COOSALUD, FIDUPREVISORA, SAVIA…). El paquete "
+            "de COOSALUD que se baja del portal (el ZIP) se sube en «Subir Excel»: allí salen sus "
+            "OBJECIONES, con la base de DGH (CO-32)."
+        ),
     ),
     Entidad(
         id="emssanar",
@@ -322,11 +330,12 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
         columnas=9,
         ayuda=(
-            "Glosa de AXA COLPATRIA (SOAT), hoja GLOSA, y si viene, la hoja DETALLE ITEMS "
-            "con los medicamentos y materiales. AXA no manda el código de glosa (sale de "
-            "la clasificación por causal que aprobó Yesid el 19-10-2026) y cobra por "
-            "código SOAT: cada renglón se ubica por la homologación CUPS→SOAT, por los "
-            "pedazos de cada cirugía o por el nombre."
+            "Glosa de AXA COLPATRIA (SOAT): la liquidación de reclamación en PDF, una o "
+            "varias, o el Excel con la hoja GLOSA y, si viene, la hoja DETALLE ITEMS con "
+            "los medicamentos y materiales. AXA no manda el código de glosa (sale de la "
+            "clasificación por causal que aprobó Yesid, OT-05) y cobra por código "
+            "SOAT: los procedimientos van con ese código, y los medicamentos y materiales "
+            "con el del DGH, por el nombre."
         ),
     ),
     Entidad(
@@ -428,16 +437,19 @@ def detectar_entidad(datos: bytes) -> Entidad:
     lector equivocado (que es como salen los archivos malos sin que se note).
 
     Un PDF es de SEGUROS MUNDIAL si es su liquidación de siniestros SOAT, de
-    POSITIVA si es su notificación de glosa, y si no, de EMSSANAR: son las tres
-    entidades que no mandan Excel. Hasta el 28-10-2026 todo PDF se tomaba como
-    de EMSSANAR, y la liquidación de MUNDIAL no pasaba; con la notificación de
-    POSITIVA pasaba lo mismo hasta el 10-11-2026.
+    POSITIVA si es su notificación de glosa, de AXA COLPATRIA si es su
+    liquidación de reclamación SOAT, y si no, de EMSSANAR. Hasta el 28-10-2026
+    todo PDF se tomaba como de EMSSANAR, y la liquidación de MUNDIAL no pasaba;
+    con la notificación de POSITIVA pasaba lo mismo hasta el 10-11-2026, y con
+    la liquidación de AXA hasta el 25-11-2026.
     """
     if es_pdf(datos):
         if _cargar("organizar_objeciones_mundial").es_liquidacion_mundial(datos):
             return entidad_por_id("mundial")
         if _cargar("organizar_objeciones_positiva").es_notificacion_positiva(datos):
             return entidad_por_id("positiva")
+        if _cargar("organizar_objeciones_axa").es_liquidacion_axa(datos):
+            return entidad_por_id("axa")
         return entidad_por_id("emssanar")
 
     cabecera = set(_encabezados(datos))
@@ -568,7 +580,15 @@ def _avisar_omitidos(bot, omitidos: list[dict], valores, avisos: list[str]) -> N
 
 
 def _filas_famisanar(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+    bot,
+    rutas: list[Path],
+    ruta_dgh: Path,
+    fecha: datetime,
+    servicios,
+    trazas,
+    avisos,
+    errores: Sequence[Path] = (),
+    fuera: list[dict] | None = None,
 ) -> list[dict]:
     ruta = _uno(rutas)
     omitidos: list[dict] = []
@@ -582,7 +602,19 @@ def _filas_famisanar(
         trazas=trazas,
         omitidos=omitidos,
     )
+    # El TOTAL del pie se compara con lo que glosó FAMISANAR, antes de ajustar.
     _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    # 23-11-2026: los dobles (DGH-19) y el copago (P-241, OT-11). Con el
+    # archivo de errores de DGH se pone el tope y se completa lo que no cabe.
+    bot.ajustar_lo_que_dgh_no_deja(
+        registros,
+        trazas,
+        servicios,
+        ruta_dgh=ruta_dgh,
+        errores=list(errores),
+        avisos=avisos,
+        fuera=fuera,
+    )
     return registros
 
 
@@ -852,8 +884,20 @@ def _filas_axa(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     omitidos: list[dict] = []
-    objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
-    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    pdfs = [r for r in rutas if r.suffix.lower() == ".pdf"]
+    if pdfs and len(pdfs) != len(rutas):
+        raise ErrorObjeciones(
+            "De AXA suba las liquidaciones en PDF o el Excel de la hoja GLOSA, no los dos."
+        )
+    if pdfs:
+        # La liquidación en PDF (25-11-2026), una o varias: el bot se para si
+        # una no cuadra con sus propios totales.
+        objeciones = bot.leer_axa_pdf(pdfs, avisos)
+        if not objeciones:
+            raise ValueError("Las liquidaciones de AXA no traen ningún renglón objetado.")
+    else:
+        objeciones = bot.leer_axa(_uno(rutas), omitidos=omitidos)
+        _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
     # La pantalla dice cuánto de la glosa de AXA no cabe en el DGH (NO CUADRA)
     # y de dónde salen los códigos de glosa, que AXA no manda.
     filas = bot.construir_filas(objeciones, fecha, servicios, trazas, avisos)
@@ -864,10 +908,29 @@ def _filas_axa(
 
 
 def _filas_mundial(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+    bot,
+    rutas: list[Path],
+    ruta_dgh: Path,
+    fecha: datetime,
+    servicios,
+    trazas,
+    avisos,
+    fuera: list[dict] | None = None,
 ) -> list[dict]:
-    """Las liquidaciones de SEGUROS MUNDIAL, todas juntas (varias por PDF)."""
-    reclamos = bot.leer_liquidaciones(rutas, avisos)
+    """Las liquidaciones de SEGUROS MUNDIAL, todas juntas (varias por PDF).
+
+    Las ratificaciones no van en el archivo (Yesid, 25-11-2026): salen en
+    «Para revisar» y en la hoja REVISAR."""
+    ratificadas: list[dict] = []
+    reclamos = bot.leer_liquidaciones(rutas, avisos, ratificadas)
+    if fuera is not None:
+        fuera.extend(bot.trazas_de_ratificadas(ratificadas))
+    if not reclamos and ratificadas:
+        raise ValueError(
+            "El PDF solo trae ratificaciones de MUNDIAL ("
+            + ", ".join(r["factura"] for r in ratificadas)
+            + "): no hay glosas nuevas para el OBJECIONES. Se trabajan como ratificadas."
+        )
     objeciones = bot.objeciones_de(reclamos)
     if not objeciones:
         return []
@@ -918,6 +981,13 @@ _ARMADORES = {
 # Cuántas facturas se nombran en el aviso; las demás se cuentan.
 _FACTURAS_EN_EL_AVISO = 10
 
+# Las entidades cuyo bot sabe leer el archivo de errores de DGH (la hoja
+# VALIDACIONIMPORTACION) para poner el tope del copago. 23-11-2026: FAMISANAR.
+CON_ERRORES_DGH = frozenset({"famisanar"})
+# Las que pueden dejar renglones de la entidad fuera del archivo, a la vista en
+# «Para revisar»: FAMISANAR (DGH-19) y MUNDIAL (las ratificaciones, 25-11-2026).
+CON_FUERA = frozenset({"famisanar", "mundial"})
+
 
 def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     """Los renglones con valor negativo o en cero, tal como van en el archivo.
@@ -937,6 +1007,12 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
         try:
             valor = float(r["valor"] or 0)
         except (TypeError, ValueError):
+            # Antes se callaba (28-11-2026). Si también se aclara antes de subir (PN-59),
+            # lo decide Yesid: mientras tanto, se dice.
+            logging.getLogger("motor_glosas.objeciones_dgh").warning(
+                f"[OBJECIONES] Factura {r.get('factura')}: el valor «{r.get('valor')}» no es "
+                "un número; no entra en la lista «por aclarar»."
+            )
             continue
         if valor > 0:
             continue
@@ -992,11 +1068,16 @@ def procesar(
     archivo_dgh: bytes,
     entidad_id: str | None = None,
     fecha: str | date | datetime | None = None,
+    errores: Sequence[bytes] = (),
 ) -> Resultado:
     """Arma los dos archivos a partir de lo que subió el auditor.
 
     `archivo_entidad` es el Excel de glosas de la entidad; EMSSANAR manda PDF
     en vez de Excel, y uno por factura, así que también se acepta una lista.
+
+    `errores` son los archivos de errores que devolvió DGH al grabar el cargue
+    de este mismo lote (FAMISANAR, desde el 23-11-2026): con ellos se pone el
+    tope del copago y se completa lo que no cabe.
     """
     crudos = (
         [archivo_entidad]
@@ -1011,11 +1092,22 @@ def procesar(
             "Falta el export de servicios facturados del DGH. Sin él no se puede "
             "saber a qué servicio va cada objeción y el archivo saldría sin códigos."
         )
-    for datos, cual in [(a, "de la entidad") for a in archivos] + [(archivo_dgh, "del DGH")]:
+    de_errores = [bytes(e) for e in errores if e]
+    for datos, cual in (
+        [(a, "de la entidad") for a in archivos]
+        + [(archivo_dgh, "del DGH")]
+        + [(e, "de errores de DGH") for e in de_errores]
+    ):
         if len(datos) > MAX_BYTES:
             raise ErrorObjeciones(f"El archivo {cual} pesa más de {MAX_BYTES // (1024 * 1024)} MB.")
 
     entidad = entidad_por_id(entidad_id) if entidad_id else detectar_entidad(archivos[0])
+    if de_errores and entidad.id not in CON_ERRORES_DGH:
+        raise ErrorObjeciones(
+            f"El archivo de errores de DGH, por ahora, solo lo usa FAMISANAR (el tope del "
+            f"copago). Para {entidad.nombre}, quítelo y vuelva a armar el archivo; los errores "
+            "mándelos al chat con el OBJECIONES que se subió."
+        )
     momento = _fecha(fecha)
     cruce = _cargar("_cruce_dgh")
     bot = _cargar(entidad.modulo)
@@ -1029,6 +1121,11 @@ def procesar(
         salida_obj = base / "objeciones.xlsx"
         salida_cruce = base / "cruce.xlsx"
         ruta_dgh.write_bytes(archivo_dgh)
+        rutas_errores = []
+        for n, datos in enumerate(de_errores, start=1):
+            ruta = base / f"errores_dgh_{n:02d}.xlsx"
+            ruta.write_bytes(datos)
+            rutas_errores.append(ruta)
         rutas_entidad = []
         for n, datos in enumerate(archivos, start=1):
             # El nombre importa: el bot de EMSSANAR saca la factura del PDF,
@@ -1038,17 +1135,36 @@ def procesar(
             rutas_entidad.append(ruta)
 
         try:
-            servicios = cruce.leer_servicios_dgh(ruta_dgh, avisar=avisos.append)
+            # Sin la columna del código del DGH se para (DGH-13): con el CUPS, DGH
+            # rechaza los procedimientos (FAMISANAR 23-NOV, 26-11-2026).
+            servicios = cruce.leer_servicios_dgh(ruta_dgh, avisar=avisos.append, exigir_codigo=True)
         except ValueError as exc:
             raise ErrorObjeciones(str(exc)) from exc
 
         trazas: list[dict] = []
+        # Los renglones de la entidad que no van en el archivo (los dobles de
+        # FAMISANAR, DGH-19, y las ratificaciones de MUNDIAL): se muestran en
+        # «Para revisar» y en la hoja REVISAR.
+        fuera: list[dict] = []
+        extra: dict[str, Any] = {}
+        if entidad.id in CON_ERRORES_DGH:
+            extra["errores"] = rutas_errores
+        if entidad.id in CON_FUERA:
+            extra["fuera"] = fuera
         try:
             filas = _ARMADORES[entidad.id](
-                bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos
+                bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos, **extra
             )
         except ValueError as exc:
-            raise ErrorObjeciones(str(exc)) from exc
+            # El aviso nombra el archivo de errores por lo que es, no por el
+            # nombre que lleva en la carpeta temporal.
+            texto = str(exc)
+            for n, ruta in enumerate(rutas_errores, start=1):
+                cual = "El archivo de errores de DGH"
+                if len(rutas_errores) > 1:
+                    cual += f" número {n}"
+                texto = texto.replace(ruta.name, cual)
+            raise ErrorObjeciones(texto) from exc
         except SystemExit as exc:
             # 24-10-2026. El bot de VCO, si no reconoce el Excel (un título
             # cambiado, una hoja sin filas), se despide como en la consola,
@@ -1091,7 +1207,7 @@ def procesar(
         avisos.extend(_avisos_de_valor_no_positivo(revision))
 
         _escribir_objeciones(bot, entidad.id, filas, salida_obj)
-        cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre)
+        cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre, fuera=fuera)
 
         sufijo = momento.strftime("%d%m%Y")
         corto = entidad.corto
@@ -1109,7 +1225,7 @@ def procesar(
             objeciones=len(filas),
             valor_total=sum(int(f["CROVALOBJ"] or 0) for f in filas),
             confianza={k: sum(1 for t in trazas if t["confianza"] == k) for k in CONFIANZAS},
-            revisar=_filas_revisar(trazas),
+            revisar=_filas_revisar(trazas) + _filas_revisar(fuera),
             por_factura=_por_factura(filas, trazas),
             reglas_ok=not fallas,
             fallas_reglas=fallas,

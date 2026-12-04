@@ -226,7 +226,7 @@ def _concepto_glosa(codigo_glosa: str) -> str:
         if oficial:
             return oficial
     except Exception:
-        pass
+        pass  # adorno: sin el catálogo oficial, se usa la lista vieja
     # 2) Legacy CONCEPTOS_CODIGOS (compatibilidad)
     key = codigo_glosa[:4].upper()
     if key in CONCEPTOS_CODIGOS:
@@ -756,7 +756,9 @@ def extraer_aceptacion_ips(texto: str, valor_objetado: float = 0.0) -> float:
             continue
         try:
             valor = parse_valor_cop(m.group(1))
-        except Exception:
+        except (
+            Exception
+        ):  # adorno: un valor que no se deja leer se salta; se prueba el patrón siguiente
             continue
         if valor > 0 and (valor_objetado <= 0 or valor < valor_objetado):
             return valor
@@ -981,9 +983,67 @@ _RENGLON_DEL_CONCEPTO = re.compile(
 _RENGLON_DEL_LOTE = re.compile(
     r"^[ \t]*SERVICIO/CUPS[ \t]*:[ \t]*"
     r"(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})[ \t]+[-–—][ \t]+"
-    r"(?P<descripcion>[^\n]{3,200}?)[ \t]*$",
+    # El «($ 79.100)» del final es el valor del renglón en un bloque que junta
+    # varios (abajo), no parte del nombre del servicio.
+    r"(?P<descripcion>[^\n]{3,200}?)(?:[ \t]+\(\$[ \t]*\d[\d.,]*\))?[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
+
+# 01-12-2026 (Yesid: «HAZ LO DE JUNTAR LOS CONCEPTOS REPETIDOS»). La importación junta
+# en un solo bloque los renglones de la factura con la misma glosa, con la regla de
+# «⚡ Analizar todos» (MG-24, `respuesta_del_concepto.llave_del_grupo`): la GL-7063 de
+# MUNDIAL traía 129 conceptos y su texto se cortaba en 30.000 letras. El bloque dice
+# cuántos renglones junta, y cada servicio va en su línea con su propio valor:
+#     CONCEPTO 3: CO0701 — <causal>
+#     Renglones con esta misma glosa: 2
+#     Servicio/CUPS: 39143 — CONSULTA DE CONTROL… ($79.100)
+#     Servicio/CUPS: 39145 — CONSULTA DE CONTROL… ($60.000)
+#     Valor objetado: $139.100
+#     Observación EPS: <la observación, una sola vez>
+# Lo escribe `recepcion_service.componer_texto_desde_conceptos`; estas dos funciones lo
+# leen para quien necesita cada renglón con su valor.
+RENGLONES_CON_LA_MISMA_GLOSA = "Renglones con esta misma glosa"
+_RENGLONES_DEL_BLOQUE = re.compile(
+    rf"^[ \t]*{RENGLONES_CON_LA_MISMA_GLOSA}[ \t]*:[ \t]*(?P<n>\d+)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_SERVICIO_CON_SU_VALOR = re.compile(
+    r"^[ \t]*SERVICIO/CUPS[ \t]*:[ \t]*"
+    r"(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})"
+    r"(?:[ \t]+[-–—][ \t]+(?P<descripcion>[^\n]*?))?"
+    r"[ \t]+\(\$[ \t]*(?P<valor>\d[\d.,]*)\)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_VALOR_DEL_SERVICIO = re.compile(
+    r"^([ \t]*SERVICIO/CUPS[ \t]*:[^\n]*?)[ \t]+\(\$[ \t]*\d[\d.,]*\)[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def renglones_del_bloque(bloque: str) -> list[dict[str, str]] | None:
+    """Los renglones de un bloque que junta varios con la misma glosa: código,
+    descripción y valor (como texto) de cada servicio. None si el bloque no es de
+    esos. [] si dice N renglones y no se leen los N: no se adivina cuáles faltan."""
+    m = _RENGLONES_DEL_BLOQUE.search(bloque or "")
+    if not m:
+        return None
+    renglones = [
+        {
+            "codigo": s.group("codigo").strip(),
+            "descripcion": (s.group("descripcion") or "").strip(),
+            "valor": s.group("valor"),
+        }
+        for s in _SERVICIO_CON_SU_VALOR.finditer(bloque)
+    ]
+    return renglones if len(renglones) == int(m.group("n")) else []
+
+
+def sin_los_valores_de_los_renglones(texto: str) -> str:
+    """El texto sin el «($ N)» de cada servicio de un bloque agrupado. Para leer las
+    cifras del bloque (lo facturado que dice la observación, el total objetado) sin
+    confundirlas con las de cada renglón."""
+    return _VALOR_DEL_SERVICIO.sub(r"\1", texto or "")
+
 
 # La línea del centro de costo de ese mismo texto («Centro de costo: 731101 -
 # CONSULTA EXTERNA ESPECIALIZADA»): su número nunca es el del servicio.
@@ -1028,7 +1088,9 @@ def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tupl
         for patron in (_RENGLON_DEL_CONCEPTO, _RENGLON_DEL_LOTE)
         for m in patron.finditer(texto_glosa or "")
     ]
-    if len(renglones) == 1:
+    # Varios renglones del mismo servicio (un bloque que junta los días de una misma
+    # estancia, 01-12-2026) son ese servicio: no hay nada que adivinar.
+    if len(renglones) == 1 or (renglones and len(set(renglones)) == 1):
         return renglones[0]
     conocido = (cups or "").strip().upper()
     for codigo, descripcion in renglones:
@@ -1147,7 +1209,7 @@ def _extraer_cups_servicio(
             if _mi > 0:
                 _montos_norm.add(str(_mi))
         except (TypeError, ValueError):
-            pass
+            pass  # adorno: un monto que no es número no se excluye
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS): la glosa
     # decía "SO5801 - existe ausencia total de soporte de la curacion, VALOR

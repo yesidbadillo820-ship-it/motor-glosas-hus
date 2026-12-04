@@ -19,13 +19,30 @@
                 portal) y el envío de UNA factura con la casilla «Autorizo»
                 (POST …/enviar). El robot corre en el PC; la pantalla pregunta
                 cómo va mientras haya un trabajo abierto.
+                01-12-2026 (Yesid: «dale, arranque con la 1 y la 2»): «Cómo va
+                cada entidad, hoy», contado en la base al abrir el proceso
+                (GET …/avance), y el Excel de lo enviado a las entidades
+                (GET /entrada-unica/control-de-envios.xlsx): todo, con el botón
+                de arriba, o solo lo de un libro.
+                01-12-2026 (Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID
+                EN EL MOTOR»): «⬇ MASIVO para el Ing.», el ZIP del trámite de
+                objeciones que el Ing. Nelson sube a DGH, con lo listo de un libro
+                (POST …/masivo-del-ing) o con un export de SEGUIMIENTO que se sube
+                aparte (POST /entrada-unica/masivo-del-ing).
+                03-12-2026 (CO-32, Yesid: «que todo esto no sea aparte que se
+                integre bien con lo que ya tenemos hoy en el motor»): la misma
+                casilla recibe el ZIP de COOSALUD como sale del portal VCO. El
+                motor lo arma por detrás (app/services/paquete_coosalud.py) y la
+                pantalla muestra el paquete: cifras, la planilla de VCO
+                verificada, los plazos, las listas, la radicación de Cartera de
+                donde salió (CO-04), los archivos y «Volver a armar».
    #/buzon    — la coordinación: las incidencias agrupadas por causa raíz,
                 qué las arregla (el archivo, una persona o el código), y su
                 seguimiento hasta VERIFICADA (GET/PUT /buzon, POST
                 /buzon/{id}/tarea).
 
-   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py
-   y buzon.py. */
+   Lógica: app/services/entrada_unica.py, procesos_entrada.py, envios_factura.py,
+   buzon.py, avance_del_libro.py, control_de_envios.py y masivo_del_ing.py. */
 (function () {
   'use strict';
   var esc = V2.esc;
@@ -112,21 +129,32 @@
         'Subir Excel',
         'Suba el libro <b>GLOSAS_Y_DEVOLUCIONES</b> que manda Cartera. El motor lo revisa solo: reconoce las hojas, cruza la ' +
           'lista de Cartera con los conceptos de DGH, revisa los plazos y los valores, le dice qué encontró y qué sigue, y deja los ' +
-          'problemas en el buzón. <b>No envía nada ni carga nada sin su autorización.</b>',
-        V2.esCoordinacion() ? '<a class="btn-secondary" href="#/buzon">Ver el buzón</a>' : '',
+          'problemas en el buzón. También recibe el <b>ZIP de COOSALUD</b> como sale del portal VCO: lo organiza, lo consolida y ' +
+          'arma la planilla de VCO. <b>No envía nada ni carga nada sin su autorización.</b>',
+        V2.esCoordinacion()
+          ? '<button type="button" class="btn-secondary" id="eu-control" title="Todo lo enviado a las entidades: entidad, factura, valor, GI, canal, fecha, radicado y evidencia">' +
+            V2.icono('descargar') + ' Control de envíos</button> ' +
+            '<button type="button" class="btn-secondary" id="eu-masivo-export" title="El MASIVO para el Ing. Nelson con un export de SEGUIMIENTO de DGH, para las glosas que no entraron por «Subir Excel»">' +
+            V2.icono('descargar') + ' MASIVO con un export</button> <a class="btn-secondary" href="#/buzon">Ver el buzón</a>'
+          : '',
         'Entrada única'
       ) +
-      '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera</h2>' +
+      '<section class="v2-caja eu-carga" aria-labelledby="eu-carga-t"><h2 class="v2-seccion-titulo" id="eu-carga-t">El libro de Cartera o el paquete de COOSALUD</h2>' +
       '<label class="eu-zona" for="eu-archivo" id="eu-zona">' +
       '<span class="eu-zona-ico" data-icono="subir" aria-hidden="true"></span>' +
-      '<span class="eu-zona-t">Arrastre aquí el libro, o haga clic para escogerlo</span>' +
-      '<span class="eu-zona-p">Excel (.xlsx), como lo manda Cartera: hojas INICIAL, RATIFICADA, DEVOLUCIONES, I, R y D.</span>' +
-      '<input type="file" id="eu-archivo" accept=".xlsx,.xlsm" class="eu-oculto"/></label>' +
+      '<span class="eu-zona-t">Arrastre aquí el libro o el ZIP de COOSALUD, o haga clic para escogerlo</span>' +
+      '<span class="eu-zona-p">El libro en Excel (.xlsx), como lo manda Cartera: hojas INICIAL, RATIFICADA, DEVOLUCIONES, I, R y D. ' +
+      'O el ZIP de COOSALUD (.zip) tal como lo baja del portal VCO, con sus zips adentro.</span>' +
+      '<input type="file" id="eu-archivo" accept=".xlsx,.xlsm,.zip" class="eu-oculto"/></label>' +
       '<div id="eu-avance" aria-live="polite"></div></section>' +
       '<div id="eu-resultado"></div>' +
       '<section class="v2-caja eu-bloque" aria-labelledby="eu-hist-t"><h2 class="v2-seccion-titulo" id="eu-hist-t">Procesos anteriores</h2>' +
       '<div id="eu-procesos">' + V2.cargando('Buscando los procesos…') + '</div></section>';
     V2.pintarIconos(cont);
+    var control = cont.querySelector('#eu-control');
+    if (control) control.onclick = function () { bajarControl(control, '', 'CONTROL_DE_ENVIOS.xlsx'); };
+    var masivoExport = cont.querySelector('#eu-masivo-export');
+    if (masivoExport) masivoExport.onclick = function () { ventanaMasivo(null); };
     var zona = cont.querySelector('#eu-zona');
     var input = cont.querySelector('#eu-archivo');
     input.onchange = function () {
@@ -156,9 +184,9 @@
 
   function subir(cont, archivo) {
     var avance = cont.querySelector('#eu-avance');
-    if (!/\.(xlsx|xlsm)$/i.test(archivo.name)) {
+    if (!/\.(xlsx|xlsm|zip)$/i.test(archivo.name)) {
       avance.innerHTML = '<div class="v2-estado v2-estado-error" role="alert">«' + esc(archivo.name) +
-        '» no es un Excel (.xlsx). Suba el libro como lo manda Cartera.</div>';
+        '» no es un Excel (.xlsx) ni un ZIP. Suba el libro como lo manda Cartera, o el ZIP de COOSALUD como sale de VCO.</div>';
       return;
     }
     avance.innerHTML = V2.cargando('Subiendo «' + archivo.name + '» (' + tamano(archivo.size) + ')…');
@@ -195,7 +223,8 @@
           if (d.estado === 'EN_CURSO') {
             var s = Math.round((Date.now() - desde) / 1000);
             avance.innerHTML = V2.cargando(
-              'Revisando el libro (proceso ' + d.codigo + ', ' + s + ' s). ' + (d.paso_actual || '') + ' Puede seguir trabajando: el resultado queda guardado.'
+              (esPaquete(d) ? 'Armando el paquete de COOSALUD (proceso ' : 'Revisando el libro (proceso ') +
+                d.codigo + ', ' + s + ' s). ' + (d.paso_actual || '') + ' Puede seguir trabajando: el resultado queda guardado.'
             );
             sondeo = setTimeout(una, 1500);
             return;
@@ -234,7 +263,7 @@
       : '';
     var inicio =
       '<td><span class="v2-codigo">' + esc(p.codigo) + '</span></td>' +
-      '<td class="eu-archivo">' + esc(p.archivo_nombre) + repetido + '</td>' +
+      '<td class="eu-archivo">' + esc(p.archivo_nombre) + (esPaquete(p) ? ' ' + tag('Paquete COOSALUD', 'azul') : '') + repetido + '</td>' +
       '<td>' + esc(p.usuario_nombre || p.usuario_email) + '</td>' +
       '<td>' + esc(fechaHora(p.creado_en)) + '</td>';
     if (op.quitados) {
@@ -467,6 +496,7 @@
   }
 
   function pintarResultado(cont, d) {
+    if (esPaquete(d)) return pintarPaquete(cont, d);
     var caja = cont.querySelector('#eu-resultado');
     var r = d.resultado || {};
     var res = r.resumen || {};
@@ -511,10 +541,12 @@
         : '') +
       (avisos ? '<ul class="eu-avisos v2-tenue">' + avisos + '</ul>' : '') +
       incidenciasHtml(r) + entidadesHtml(r) +
+      (cuentaComoVa(d) ? '<div id="eu-comova" aria-live="polite">' + V2.cargando('Contando en el motor cómo va cada entidad…') + '</div>' : '') +
       (tieneRobotPorFactura(r) ? '<div id="eu-envios" aria-live="polite">' + V2.cargando('Buscando cómo va cada factura en su portal…') + '</div>' : '') +
       accionesHtml(d) + historialHtml(d) +
       '</div></section>';
     V2.pintarIconos(caja);
+    if (cuentaComoVa(d)) cargarComoVa(cont, d);
     if (tieneRobotPorFactura(r)) cargarEnvios(cont, d);
     var rep = caja.querySelector('#eu-reporte');
     if (rep) {
@@ -608,6 +640,260 @@
     );
   }
 
+  // ── Cómo va cada entidad (01-12-2026) ───────────────────────────────
+  //
+  // Yesid: «dale, arranque con la 1 y la 2». La 1: la tabla «Por entidad» decía
+  // qué sigue, pero no cómo va. El motor cuenta en la base, en el momento, en qué
+  // va cada glosa del libro (GET …/avance, `app/services/avance_del_libro.py`), y
+  // cada entidad abre la Bandeja con solo esa entidad.
+
+  // La pestaña de la Bandeja que abre cada número (la de «Listas» y la de «No listas»).
+  var PESTANA_DEL_GRUPO = { listo: 'listas', no_listo: 'nolistas' };
+
+  // Solo un libro de Cartera que ya terminó de revisarse tiene qué contar.
+  function cuentaComoVa(d) {
+    return d.estado === 'TERMINADO' && (d.resultado || {}).tipo_archivo === 'LIBRO_CARTERA';
+  }
+
+  function enlaceBandeja(entidad, pestana) {
+    return '#/bandeja?pestana=' + encodeURIComponent(pestana || 'abiertas') + '&alcance=todas&entidad=' + encodeURIComponent(entidad);
+  }
+
+  // Puro: una celda de la cuenta. El valor del libro va en la ayuda del número.
+  function celdaComoVa(e, g, conEnlace) {
+    var n = (e.cuentas || {})[g.clave] || 0;
+    if (!n) return '<td class="num"><span class="eu-cero">—</span></td>';
+    var ayuda = esc(g.nombre + ': ' + V2.cop((e.valores || {})[g.clave] || 0) + ' del libro. ' + g.explicacion);
+    var pestana = PESTANA_DEL_GRUPO[g.clave];
+    return (
+      '<td class="num">' +
+      (conEnlace && pestana
+        ? '<a href="' + enlaceBandeja(e.entidad, pestana) + '" title="' + ayuda + ' Abre la Bandeja en esa pestaña.">' + V2.num(n) + '</a>'
+        : '<span title="' + ayuda + '">' + V2.num(n) + '</span>') +
+      '</td>'
+    );
+  }
+
+  // Puro: «Cómo va cada entidad, hoy». Los grupos sin ninguna glosa en el libro no
+  // sacan columna, y se dice cuáles son.
+  function comoVaHtml(a) {
+    var cuando = a && a.contado_en ? ' el ' + esc(fechaHora(a.contado_en)) : '';
+    var titulo = '<h3 class="eu-sub">Cómo va cada entidad, hoy <span class="v2-tenue">— contado en el motor' + cuando + '</span></h3>';
+    if (!a || !a.disponible) {
+      return titulo + '<div class="v2-estado v2-estado-aviso" role="status">' + esc((a && a.motivo) || 'No se pudo contar cómo va cada entidad.') + '</div>';
+    }
+    var lista = a.entidades || [];
+    if (!lista.length) return titulo + V2.vacio('Este libro no trae glosas', 'No hay nada que contar.');
+    var total = a.total || { entidad: 'TOTAL', glosas: 0, cuentas: {}, valores: {} };
+    var grupos = (a.grupos || []).filter(function (g) { return (total.cuentas || {})[g.clave]; });
+    var sinNinguna = (a.grupos || []).filter(function (g) { return !(total.cuentas || {})[g.clave]; });
+    var cabeza =
+      '<th>Entidad</th><th class="num">Glosas</th>' +
+      grupos.map(function (g) { return '<th class="num" title="' + esc(g.explicacion) + '">' + esc(g.nombre) + '</th>'; }).join('') +
+      '<th></th>';
+    var filas = lista
+      .map(function (e) {
+        var conEnlace = e.entidad && e.entidad !== 'SIN ENTIDAD';
+        return (
+          '<tr><td><b>' + esc(e.entidad) + '</b></td>' +
+          '<td class="num" title="' + esc(V2.cop(e.valor || 0) + ' en el libro') + '">' + V2.num(e.glosas || 0) + '</td>' +
+          grupos.map(function (g) { return celdaComoVa(e, g, conEnlace); }).join('') +
+          '<td>' + (conEnlace ? '<a class="v2-btn-fila" href="' + enlaceBandeja(e.entidad) + '" title="La Bandeja con solo esta entidad">Bandeja</a>' : '') + '</td></tr>'
+        );
+      })
+      .join('');
+    var pieTabla =
+      '<tr class="eu-total"><td>Total del libro</td><td class="num">' + V2.num(total.glosas || 0) + '</td>' +
+      grupos.map(function (g) { return celdaComoVa(total, g, false); }).join('') + '<td></td></tr>';
+    var enMotor = Number(a.en_el_motor || 0);
+    var nota =
+      (enMotor
+        ? V2.num(enMotor) + ' de ' + V2.num(total.glosas || 0) + ' glosas del libro están en el motor.'
+        : 'Ninguna glosa de este libro está todavía en el motor: falta «Importar a la bandeja».') +
+      (sinNinguna.length ? ' Sin glosas en: ' + esc(sinNinguna.map(function (g) { return g.nombre; }).join(', ')) + '.' : '') +
+      ' La Bandeja muestra todas las glosas de la entidad, no solo las de este libro.';
+    return (
+      titulo +
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa eu-comova"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      filas + pieTabla + '</tbody></table></div>' +
+      '<div class="eu-comova-pie"><span>' + nota + '</span>' +
+      '<button type="button" class="v2-btn-fila" id="eu-comova-otra">Volver a contar</button>' +
+      (V2.esCoordinacion()
+        ? '<button type="button" class="v2-btn-fila" id="eu-control-libro" title="Lo que ya se envió de las facturas de este libro: GI, canal, fecha, radicado y evidencia">' +
+          V2.icono('descargar') + ' Lo enviado de este libro</button>' +
+          '<button type="button" class="v2-btn-fila" id="eu-masivo-libro" title="El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo listo de este libro">' +
+          V2.icono('descargar') + ' MASIVO para el Ing.</button>'
+        : '') +
+      '</div>'
+    );
+  }
+
+  function cargarComoVa(cont, d) {
+    var caja = cont.querySelector('#eu-comova');
+    if (!caja) return;
+    caja.innerHTML = V2.cargando('Contando en el motor cómo va cada entidad…');
+    api('/entrada-unica/procesos/' + d.id + '/avance')
+      .then(function (a) {
+        if (!document.body.contains(caja)) return;
+        caja.innerHTML = comoVaHtml(a);
+        V2.pintarIconos(caja);
+        var otra = caja.querySelector('#eu-comova-otra');
+        if (otra) otra.onclick = function () { cargarComoVa(cont, d); };
+        var bajar = caja.querySelector('#eu-control-libro');
+        if (bajar) {
+          bajar.onclick = function () {
+            bajarControl(bajar, '?proceso=' + d.id, 'CONTROL_DE_ENVIOS_' + d.codigo + '.xlsx');
+          };
+        }
+        var masivo = caja.querySelector('#eu-masivo-libro');
+        if (masivo) masivo.onclick = function () { ventanaMasivo(d); };
+      })
+      .catch(function (e) {
+        V2.error(caja, e, function () { cargarComoVa(cont, d); });
+      });
+  }
+
+  // El Excel de lo enviado (GET /entrada-unica/control-de-envios.xlsx,
+  // `app/services/control_de_envios.py`): todo, o solo lo de un libro.
+  function bajarControl(boton, consulta, nombre) {
+    var antes = boton.innerHTML;
+    boton.disabled = true;
+    boton.textContent = 'Armando el Excel…';
+    api('/entrada-unica/control-de-envios.xlsx' + (consulta || ''), { blob: true })
+      .then(function (b) {
+        V2.bajar(b.blob, b.nombre || nombre || 'CONTROL_DE_ENVIOS.xlsx');
+      })
+      .catch(function (e) {
+        V2.aviso((e && e.message) || String(e), 'error', 8000);
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.innerHTML = antes;
+      });
+  }
+
+  // ── El MASIVO para el Ing. Nelson (01-12-2026) ──────────────────────
+  //
+  // Yesid: «SI SE PODRIA COLOCAR ESE EXPORT CON LOS OID EN EL MOTOR», y luego «dale,
+  // hágalo primero». Con lo listo de un libro (POST …/masivo-del-ing) o con un export de
+  // SEGUIMIENTO que se sube aparte (POST /entrada-unica/masivo-del-ing), el motor arma el
+  // ZIP: un MASIVO por entidad (CO-26 a CO-30), su correo, el REVISAR y el LEAME
+  // (`app/services/masivo_del_ing.py`). No envía nada.
+
+  // Puro: lo que dice el aviso al bajar el ZIP, con lo que el motor manda en las cabeceras.
+  function resumenMasivo(cabecera) {
+    function n(k) {
+      return Number(cabecera('X-Masivo-' + k) || 0);
+    }
+    var facturas = n('Facturas');
+    var partes = [];
+    if (facturas) {
+      partes.push(
+        'MASIVO listo: ' + V2.num(facturas) + (facturas === 1 ? ' factura' : ' facturas') + ' (' + V2.num(n('Renglones')) +
+          ' ítems) en ' + V2.num(n('Archivos')) + ' archivo(s) de ' + V2.num(n('Entidades')) + ' entidad(es), con el correo para el Ing. Nelson.'
+      );
+    } else {
+      partes.push('Ninguna factura tiene listos todos sus renglones: no hay MASIVO para mandar.');
+    }
+    if (n('Por-Revisar')) {
+      partes.push(
+        V2.num(n('Por-Revisar')) + ' renglones de ' + V2.num(n('Facturas-Por-Revisar')) +
+          ' facturas quedaron en el REVISAR del ZIP, cada uno con su motivo.'
+      );
+    }
+    if (n('Ya-Salieron')) partes.push(V2.num(n('Ya-Salieron')) + ' facturas ya habían salido en un MASIVO anterior y no van otra vez.');
+    if (n('Quejas')) partes.push('OJO: la comprobación del archivo encontró algo. Lea el LEAME antes de mandarlo.');
+    return { texto: partes.join(' '), tipo: n('Quejas') ? 'error' : facturas ? 'ok' : 'aviso' };
+  }
+
+  // Puro: los MASIVO que ya salieron de este libro (`resultado.masivos_del_ing`).
+  function masivosAnterioresHtml(lista) {
+    if (!lista || !lista.length) return '';
+    return (
+      '<p class="v2-tenue">Ya salieron de este libro: ' +
+      lista
+        .map(function (x) {
+          return esc(fechaHora(x.en)) + (x.por ? ' (' + esc(x.por) + ')' : '') + ', ' + V2.num(x.facturas || 0) + ' facturas';
+        })
+        .join('; ') +
+      '. Esas facturas no van otra vez.</p>'
+    );
+  }
+
+  // `d`: el proceso del libro; null para subir un export de SEGUIMIENTO aparte.
+  function ventanaMasivo(d) {
+    var anteriores = d ? (d.resultado || {}).masivos_del_ing || [] : [];
+    var v = V2.ventana(
+      'MASIVO para el Ing. Nelson',
+      '<form class="fx-form">' +
+        (d
+          ? '<p>El archivo del trámite de objeciones que el Ing. Nelson sube a DGH, con lo que el motor tiene <b>listo</b> de «' +
+            esc(d.archivo_nombre) + '»: las hojas I y R tal cual, con la respuesta de cada Oid, el código y el valor aceptado en 0.</p>'
+          : '<p>Para las glosas que no entraron por «Subir Excel»: suba el export de <b>SEGUIMIENTO</b> de DGH, con ' +
+            'ListadoConceptos.Oid. El motor le pone a cada renglón la respuesta que tiene para ese Oid.</p>' +
+            '<label class="v2-campo">Export de SEGUIMIENTO (.xlsx)<input type="file" name="archivo" accept=".xlsx,.xlsm" required/></label>') +
+        '<label class="v2-campo">Fecha de cargue<input type="date" name="fecha" value="' + V2.hoyISO() + '" required/></label>' +
+        masivosAnterioresHtml(anteriores) +
+        (anteriores.length
+          ? '<label class="eu-check"><input type="checkbox" name="incluir"/><span>Incluir también las que ya salieron (por ejemplo, si el cargue falló y hay que mandarlo otra vez).</span></label>'
+          : '') +
+        '<ul class="rf-motivos"><li>Una factura va solo si todos sus renglones están listos. Lo demás queda en el REVISAR, con su motivo.</li>' +
+        '<li>Un MASIVO por entidad, de máximo 400 facturas, con su correo.</li>' +
+        '<li>No envía nada. Antes de mandarlo, saque las facturas que las médicas ya trabajaron en DGH.</li></ul>' +
+        '<div class="v2-error oculto" role="alert"></div>' +
+        '<div class="v2-ventana-pie"><button type="button" class="btn-secondary" data-cancelar>Cancelar</button>' +
+        '<button type="submit" class="btn-primary">' + V2.icono('descargar') + ' Bajar el MASIVO</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('form');
+    var err = form.querySelector('.v2-error');
+    form.querySelector('[data-cancelar]').onclick = v.cerrar;
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      var antes = b.innerHTML;
+      b.disabled = true;
+      b.textContent = 'Armando el MASIVO…';
+      err.classList.add('oculto');
+      var pedido;
+      if (d) {
+        pedido = api('/entrada-unica/procesos/' + d.id + '/masivo-del-ing', {
+          method: 'POST',
+          blob: true,
+          body: { fecha_cargue: form.fecha.value || null, incluir_ya_salieron: !!(form.incluir && form.incluir.checked) },
+        });
+      } else {
+        var fd = new FormData();
+        fd.append('archivo', form.archivo.files[0]);
+        if (form.fecha.value) fd.append('fecha_cargue', form.fecha.value);
+        pedido = api('/entrada-unica/masivo-del-ing', { method: 'POST', body: fd, blob: true });
+      }
+      pedido
+        .then(function (r) {
+          V2.bajar(r.blob, r.nombre || 'MASIVO ING.zip');
+          var res = resumenMasivo(r.cabecera);
+          V2.aviso(res.texto, res.tipo, 15000);
+          v.cerrar();
+          if (d) releerMasivosAnteriores(d);
+        })
+        .catch(function (ex) {
+          err.textContent = (ex && ex.message) || String(ex);
+          err.classList.remove('oculto');
+          b.disabled = false;
+          b.innerHTML = antes;
+        });
+    });
+  }
+
+  // Lo que ya salió queda en el proceso: se vuelve a leer para la próxima ventana.
+  function releerMasivosAnteriores(d) {
+    api('/entrada-unica/procesos/' + d.id)
+      .then(function (nd) {
+        d.resultado = nd.resultado;
+        d.historial = nd.historial;
+      })
+      .catch(function () {}); // adorno: sin esto, la próxima ventana no lista el último; el motor igual no lo repite
+  }
+
   function accionesHtml(d) {
     var r = d.resultado || {};
     if (r.tipo_archivo !== 'LIBRO_CARTERA') return '';
@@ -651,6 +937,942 @@
         .join('') +
       '</ol></details>'
     );
+  }
+
+  // ── El paquete de COOSALUD (03-12-2026, CO-32) ─────────────────────
+  //
+  // Yesid: «quiero que todo eso que hacemos por fuera el motor lo haga
+  // directamente» y «que todo esto no sea aparte que se integre bien con lo que
+  // ya tenemos hoy en el motor». El ZIP de VCO entra por esta misma casilla y el
+  // motor lo arma por detrás (app/services/paquete_coosalud.py): consolidados,
+  // planilla de VCO verificada, plazos, listas, piloto, SOPORTES y el Excel de
+  // CALIDAD. La radicación sale de los libros de Cartera (CO-04), nunca de VCO.
+  var PAQUETE = 'PAQUETE_COOSALUD';
+
+  function esPaquete(d) {
+    return !!d && d.tipo_archivo === PAQUETE;
+  }
+
+  function filasHtml(cabeza, filas) {
+    return (
+      '<div class="tbl-wrap"><table class="v2-tabla v2-tabla-densa"><thead><tr>' + cabeza + '</tr></thead><tbody>' +
+      filas.join('') + '</tbody></table></div>'
+    );
+  }
+
+  // Puro: los pasos de un paquete.
+  function pasosPaqueteHtml(d) {
+    var r = d.resultado || {};
+    var ver = r.verificacion || {};
+    var rad = r.radicacion || {};
+    var obj = r.objeciones || {};
+    var mas = r.masivo || {};
+    var gi = r.gi || {};
+    var hecho = d.estado === 'TERMINADO';
+    var pasos = [
+      { t: 'Recibido', ok: true, d: tamano(d.archivo_bytes) },
+      { t: 'Consolidado', ok: hecho, d: hecho ? V2.num((r.lotes || []).length) + ' lote(s) de 300' : '' },
+      { t: 'Radicación de Cartera', ok: hecho && !!rad.con, d: hecho ? V2.num(rad.con || 0) + ' de ' + V2.num(r.facturas || 0) + ' facturas' : '' },
+      { t: 'Planilla de VCO', ok: hecho && !!ver.verde, d: hecho ? (rad.planilla ? (ver.verde ? 'Verificada: VERDE' : 'ROJO') : 'No salió') : '' },
+      { t: 'Entrega', ok: hecho, d: hecho ? V2.num((r.archivos || []).length) + ' archivos' : '' },
+      { t: 'OBJECIONES para DGH', ok: hecho && obj.estado === 'LISTO' && !!obj.verde, d: hecho ? pasoObjeciones(obj) : '' },
+      { t: 'MASIVO para el Ing.', ok: hecho && mas.estado === 'LISTO' && !!mas.verde, d: hecho ? pasoMasivo(mas) : '' },
+      { t: 'GI y su carpeta', ok: hecho && !!gi.resultado && !giEnCurso(r), d: hecho ? pasoGi(gi) : '' },
+    ];
+    return (
+      '<ol class="rd-camino eu-pasos" aria-label="Lo que hizo el motor con el paquete">' +
+      pasos.map(function (p) {
+        return '<li class="rd-paso ' + (p.ok ? 'rd-azul' : 'rf-paso-luego') + '"><span class="rd-paso-k">' + (p.ok ? '✓ ' : '') + esc(p.t) +
+          '</span><small>' + esc(p.d || '') + '</small></li>';
+      }).join('') +
+      '</ol>'
+    );
+  }
+
+  var NOMBRE_LOTE = {
+    EN_COLA: 'En la cola',
+    EN_PROCESO: 'El robot está en él',
+    COMPLETADO: 'Terminado',
+    COMPLETADO_CON_PENDIENTES: 'Terminado con pendientes',
+    ERROR: 'Con error',
+  };
+  var TONO_LOTE = { EN_COLA: 'azul', EN_PROCESO: 'azul', COMPLETADO: 'verde', COMPLETADO_CON_PENDIENTES: 'ambar', ERROR: 'rojo' };
+
+  function loteActivo(r) {
+    return (r.lotes_vco_vivos || []).filter(function (l) { return l.estado === 'EN_COLA' || l.estado === 'EN_PROCESO'; })[0] || null;
+  }
+
+  // Puro: «Contestar en VCO» (Parte 2 de CO-32). Por la cola de Lotes de siempre:
+  // primero el piloto de una factura (CO-10) y, revisado en el portal, el resto.
+  function vcoHtml(r) {
+    var rad = r.radicacion || {};
+    var ver = r.verificacion || {};
+    var lotes = r.lotes_vco_vivos || [];
+    var activo = loteActivo(r);
+    var piloto = lotes.filter(function (l) { return l.piloto; }).slice(-1)[0];
+    var resto = lotes.filter(function (l) { return !l.piloto; }).slice(-1)[0];
+    var accion;
+    if (!rad.planilla || !ver.verde) {
+      accion = '<p class="v2-tenue">Se manda cuando la planilla de VCO esté en VERDE.</p>';
+    } else if (activo) {
+      accion = '<p role="status">El robot del PC tiene el lote <b>#' + esc(activo.id) + '</b> (' + esc(NOMBRE_LOTE[activo.estado] || activo.estado) +
+        '). Esta parte se actualiza sola; puede seguir trabajando.</p>';
+    } else if (!piloto || (piloto.estado === 'ERROR' && !resto)) {
+      accion = '<button type="button" class="btn-primary" id="eu-paq-vco">' + V2.icono('enviar') + ' Mandar el piloto a VCO' +
+        (r.piloto ? ' (' + esc(r.piloto.factura) + ')' : '') + '</button>' +
+        '<p class="v2-tenue">El robot del PC contesta solo esa factura y toma el pantallazo del cierre. Mírela en el portal antes de mandar el resto (CO-10).</p>';
+    } else if (!resto) {
+      accion = '<label class="eu-check"><input type="checkbox" id="eu-paq-vco-revise"/> Ya revisé en el portal la factura piloto ' + esc(piloto.piloto) + '</label> ' +
+        '<button type="button" class="btn-primary" id="eu-paq-vco-resto" disabled>' + V2.icono('enviar') + ' Mandar el resto a VCO</button>';
+    } else {
+      accion = '<p class="v2-tenue">El resto ya salió (lote #' + esc(resto.id) + '). Lo que quede pendiente se ve, factura por factura, en ' +
+        '<a href="#/radicar">Radicar respuestas en portales</a>.</p>';
+    }
+    var filas = lotes.map(function (l) {
+      return '<tr><td>#' + esc(l.id) + '</td><td>' + (l.piloto ? 'Piloto: ' + esc(l.piloto) : 'El resto') + '</td><td>' +
+        tag(NOMBRE_LOTE[l.estado] || l.estado, TONO_LOTE[l.estado]) + '</td><td class="num">' + V2.num(l.listas) + ' de ' + V2.num(l.facturas) +
+        '</td><td class="num">' + V2.num(l.con_novedad) + '</td></tr>';
+    });
+    return (
+      '<section aria-labelledby="eu-paq-vco-t"><h3 class="eu-sub" id="eu-paq-vco-t">Contestar en VCO <small class="v2-tenue">por la cola de Lotes, con el robot del PC</small></h3>' +
+      (filas.length ? filasHtml('<th>Lote</th><th>Qué lleva</th><th>Cómo va</th><th class="num">Contestadas</th><th class="num">Con novedad</th>', filas) : '') +
+      '<div class="eu-botones">' + accion + '</div></section>'
+    );
+  }
+
+  // ── OBJECIONES para DGH desde el paquete (Parte 3 de CO-32) ──────────
+  //
+  // Con la base de DGH de las facturas del paquete (CO-16: sin base no se sube),
+  // que busca el robot del PC o se sube aquí, un OBJECIONES por lote de 300 con el
+  // verificador (CO-24): el de un lote en ROJO no se descarga. Si DGH devuelve
+  // errores, se sube su Excel y sale otra vez el lote COMPLETO (DGH-01).
+  var NOMBRE_TRABAJO = {
+    PENDIENTE: 'En la cola del PC',
+    RECLAMADO: 'El robot la está buscando',
+    TERMINADO: 'Terminó',
+    ERROR: 'Con error',
+    CANCELADO: 'Cancelado',
+  };
+
+  function pasoObjeciones(o) {
+    if (o.estado === 'ARMANDO') return 'Armando…';
+    if (o.estado === 'ERROR') return 'No salieron';
+    if (o.estado === 'LISTO') return o.verde ? 'VERDE' : 'ROJO';
+    return o.base_actual ? 'Falta armarlos' : 'Falta la base de DGH';
+  }
+
+  function buscandoBase(o) {
+    var t = o.trabajo_base;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  function objecionesEnCurso(r) {
+    var o = r.objeciones || {};
+    return o.estado === 'ARMANDO' || buscandoBase(o);
+  }
+
+  function nombreDeRuta(ruta) {
+    return String(ruta || '').split('/').pop();
+  }
+
+  function bajarObj(ruta, texto) {
+    return '<button type="button" class="v2-btn-fila" data-obj-archivo="' + esc(ruta) + '">' + V2.icono('descargar') + ' ' + esc(texto) + '</button>';
+  }
+
+  // Puro: lo que se subió de DGH y la orden del auditor.
+  function erroresDghHtml(o) {
+    var lotes = (o.lotes || []).map(function (l) { return '<option>' + esc(l.nombre) + '</option>'; }).join('');
+    var orden = o.orden_sacar_no_seleccionables;
+    var previos = (o.errores_dgh || []).map(function (e) {
+      var partes = [];
+      if (e.no_asociados) partes.push(V2.num(e.no_asociados) + ' servicio(s) que la cuenta no tiene');
+      if (e.no_seleccionables) partes.push(V2.num(e.no_seleccionables) + ' no seleccionable(s)');
+      if (e.ya_objetadas) partes.push(V2.num(e.ya_objetadas) + ' ya objetada(s)');
+      if (e.de_valor) partes.push(V2.num(e.de_valor) + ' de valor');
+      if (e.otros) partes.push(V2.num(e.otros) + ' de otro tipo');
+      return '<li>' + esc(e.archivo) + ' (' + esc(e.lote) + '): ' + esc(partes.join(' · ') || 'sin errores reconocidos') + '</li>';
+    }).join('');
+    return (
+      '<details class="eu-historial" id="eu-obj-errores"><summary>DGH devolvió errores, o hay facturas ya objetadas</summary>' +
+      '<form id="eu-obj-errores-form" class="eu-form">' +
+      '<label>Lote que se cargó <select name="lote">' + lotes + '</select></label>' +
+      '<label>Excel de errores que devolvió DGH <input type="file" name="errores" accept=".xlsx" required/></label>' +
+      (orden
+        ? '<p class="v2-tenue">Orden de sacar las «no seleccionables»: la dio ' + esc(orden.por) + ' (DGH-01, DGH-14).</p>'
+        : '<label class="eu-check"><input type="checkbox" name="sacar"/> Sacar del archivo las facturas que DGH contestó «no se encontraron ' +
+          'servicios seleccionables», para digitarlas a mano en DGH (DGH-01, DGH-14)</label>') +
+      '<p class="v2-tenue">El motor arma otra vez el archivo COMPLETO, que se sube entero (DGH-01). El servicio que DGH dice que la ' +
+      'cuenta no tiene se completa en otro renglón de la factura (CO-24), y la factura que DGH dice que ya está objetada sale sola.</p>' +
+      '<button type="submit" class="btn-primary">' + V2.icono('regenerar') + ' Volver a armar con los errores</button></form>' +
+      '<form id="eu-obj-ya-form" class="eu-form">' +
+      '<label>Facturas que ya están objetadas en DGH (TXT, una por renglón) <input type="file" name="ya" accept=".txt" required/></label>' +
+      '<p class="v2-tenue">No se repiten: DGH rechaza el cargue entero si va una ya objetada (CO-22).' +
+      (o.ya_objetadas_total ? ' Este paquete ya tiene ' + V2.num(o.ya_objetadas_total) + '.' : '') + '</p>' +
+      '<button type="submit" class="btn-secondary">' + V2.icono('regenerar') + ' Volver a armar sin ellas</button></form>' +
+      (previos ? '<p class="v2-tenue">Errores de DGH que ya se subieron:</p><ul class="eu-avisos v2-tenue">' + previos + '</ul>' : '') +
+      '</details>'
+    );
+  }
+
+  // Puro: «OBJECIONES para DGH» del paquete.
+  function objecionesHtml(r) {
+    var o = r.objeciones || {};
+    var base = o.base_actual;
+    var t = o.trabajo_base;
+    var buscando = buscandoBase(o);
+    var lineas = [];
+    lineas.push(
+      base
+        ? '<p>Base de DGH: <b>' + esc(base.nombre) + '</b> (' + esc(tamano(base.bytes)) + ').</p>'
+        : '<p>Para los OBJECIONES hace falta la base de DGH de las ' + V2.num(r.facturas || 0) +
+          ' facturas del paquete: sin base no se arma (CO-16). El robot del PC la busca en Descargas, el Escritorio y Documentos, o se sube aquí.</p>'
+    );
+    if (t) {
+      lineas.push(
+        '<p role="status" class="v2-tenue">Robot del PC, trabajo #' + esc(t.id) + ': <b>' + esc(NOMBRE_TRABAJO[t.estado] || t.estado) + '</b>' +
+          (t.progreso && buscando ? ' · ' + esc(t.progreso) : '') +
+          (t.estado === 'ERROR' && t.error ? ' · ' + esc(t.error) : '') +
+          (buscando ? '. Cuando la suba, los OBJECIONES se arman solos.' : '') + '</p>'
+      );
+    }
+    var acciones;
+    if (o.estado === 'ARMANDO') {
+      acciones = '<p role="status"><b>Armando los OBJECIONES…</b> ' + esc(o.paso || '') + ' Esta parte se actualiza sola.</p>';
+    } else {
+      acciones =
+        '<button type="button" class="btn-secondary" id="eu-obj-buscar"' + (buscando ? ' disabled' : '') + '>' + V2.icono('buscar') + ' Buscar la base en el PC</button> ' +
+        '<button type="button" class="btn-secondary" id="eu-obj-subir">' + V2.icono('subir') + ' Subir la base</button>' +
+        (base
+          ? ' <button type="button" class="btn-primary" id="eu-obj-armar">' + V2.icono('regenerar') +
+            ((o.lotes || []).length ? ' Volver a armar los OBJECIONES' : ' Armar los OBJECIONES') + '</button>'
+          : '');
+    }
+    var cuerpo = '';
+    if (o.estado === 'ERROR') {
+      cuerpo += '<div class="eu-falta" role="alert"><b>No salieron los OBJECIONES.</b> ' + esc(o.error || '') + '</div>';
+    }
+    if (o.estado === 'LISTO' && (o.lotes || []).length) {
+      var filas = o.lotes.map(function (l) {
+        var confirmar = [
+          l.completados ? V2.num(l.completados) + ' completados' : '',
+          l.reubicados ? V2.num(l.reubicados) + ' reubicados' : '',
+          l.ajustados ? V2.num(l.ajustados) + ' con valor ajustado' : '',
+        ].filter(Boolean).join(' · ');
+        return '<tr><td><b>' + esc(l.nombre) + '</b></td><td class="num">' + V2.num(l.facturas) + ' de ' + V2.num(l.facturas_lote) +
+          '</td><td class="num">' + V2.num(l.filas) + '</td><td class="num">' + V2.cop(l.valor) + '</td><td>' +
+          (l.objeciones ? tag(l.verde ? 'VERDE' : 'ROJO', l.verde ? 'verde' : 'rojo') : tag('Sin archivo', 'gris')) +
+          '</td><td class="eu-texto">' + esc(confirmar || '—') + '</td><td>' +
+          (l.objeciones && l.verde ? bajarObj(l.objeciones, 'OBJECIONES') + ' ' : '') +
+          (l.revisar ? bajarObj(l.revisar, 'REVISAR') : '') + '</td></tr>';
+      });
+      cuerpo += filasHtml(
+        '<th>Lote</th><th class="num">Facturas</th><th class="num">Renglones</th><th class="num">Valor</th><th>Verificador</th>' +
+          '<th>Confirmar en el REVISAR (CO-19)</th><th>Bajar</th>',
+        filas
+      );
+      o.lotes.filter(function (l) { return l.objeciones && !l.verde; }).forEach(function (l) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>El ' + esc(l.nombre) + ' dio ROJO: no se sube a DGH (CO-24).</b><ul class="eu-avisos">' +
+          (l.lineas || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      });
+      var f = o.faltan || {};
+      if (f.facturas) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(f.facturas) + ' factura(s) no están en la base de DGH</b> (' + V2.cop(f.valor) +
+          '): quedan fuera del OBJECIONES (CO-21). Baje de DGH la base de la ' + esc(f.desde) + ' a la ' + esc(f.hasta) +
+          ' y vuelva a buscarla, o súbala. ' + (f.txt ? bajarObj(f.txt, 'La lista') : '') + '</div>';
+      }
+      if ((o.no_seleccionables || []).length && !o.sacar_no_seleccionables) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>DGH contestó «no se encontraron servicios seleccionables»</b> en ' +
+          esc(o.no_seleccionables.join(', ')) + '. Siguen en el archivo y el verificador da ROJO: sacarlas, para digitarlas a mano en DGH, ' +
+          'lo ordena usted (DGH-01, DGH-14), con la casilla de abajo.</div>';
+      }
+      cuerpo += '<div class="eu-botones"><button type="button" class="btn-secondary" id="eu-obj-zip">' + V2.icono('descargar') +
+        ' Bajar los OBJECIONES</button> ' + bajarObj(o.leeme || 'LEEME OBJECIONES.txt', 'LEEME') + '</div>' +
+        '<p class="v2-tenue fx-nota">Cada lote se sube a DGH por separado y completo (DGH-02). Antes de subir, confirme en el REVISAR ' +
+        'los renglones completados, reubicados y con valor ajustado: esos sí van en el archivo (CO-19).</p>' +
+        erroresDghHtml(o);
+    }
+    return (
+      '<section aria-labelledby="eu-paq-obj-t"><h3 class="eu-sub" id="eu-paq-obj-t">OBJECIONES para DGH <small class="v2-tenue">' +
+      'uno por lote de 300, cruzado con la base de DGH y revisado por el verificador</small></h3>' +
+      lineas.join('') + '<div class="eu-botones">' + acciones + '</div>' + cuerpo + '</section>'
+    );
+  }
+
+  // ── El MASIVO para el Ing. desde el paquete (Parte 4 de CO-32) ──────
+  //
+  // Con el export de SEGUIMIENTO de DGH (con ListadoConceptos.Oid), bajado después
+  // del cargue de los OBJECIONES: la respuesta de cada concepto sale de la misma
+  // regla de la planilla de VCO y de la misma radicación de Cartera (CO-25); valor
+  // aceptado 0 (CO-28); la calidad a tiempo va sin respuesta médica (CO-29); de a
+  // 400 facturas (CO-27). El correo para el Ing. sale listo para copiar (CO-30).
+  var NOMBRE_GRUPO = {
+    sin_analizar: 'sin analizar',
+    sin_calificar: 'sin calificar',
+    no_listo: 'NO LISTO',
+    listo: 'LISTO sin radicar',
+    respondida: 'respondidas',
+    radicada: 'radicadas',
+    cerrada: 'cerradas',
+  };
+
+  function pasoMasivo(m) {
+    if (m.estado === 'ARMANDO') return 'Armando…';
+    if (m.estado === 'ERROR') return 'No salió';
+    if (m.estado === 'LISTO') return m.verde ? 'VERDE' : 'ROJO';
+    return m.export_actual ? 'Falta armarlo' : 'Falta el export de SEGUIMIENTO';
+  }
+
+  function masivoEnCurso(r) {
+    return (r.masivo || {}).estado === 'ARMANDO';
+  }
+
+  function bajarMas(ruta, texto) {
+    return '<button type="button" class="v2-btn-fila" data-mas-archivo="' + esc(ruta) + '">' + V2.icono('descargar') + ' ' + esc(texto) + '</button>';
+  }
+
+  // Puro: «MASIVO para el Ing.» del paquete.
+  function masivoHtml(r) {
+    var m = r.masivo || {};
+    var exp = m.export_actual;
+    var cabeza =
+      '<p>Cuando los OBJECIONES ya entraron a DGH, baje de DGH el export de SEGUIMIENTO (con ListadoConceptos.Oid) y súbalo aquí. ' +
+      'Cada concepto lleva la respuesta de la planilla de VCO, con la misma radicación de Cartera (CO-25), valor aceptado 0 (CO-28) ' +
+      'y de a 400 facturas por archivo (CO-27).</p>';
+    if (m.con_radicacion === false) {
+      cabeza += '<div class="eu-falta" role="alert"><b>Este paquete no tiene guardada su radicación de Cartera.</b> Oprima ' +
+        '«Volver a armar» y después arme el MASIVO.</div>';
+    }
+    var form;
+    if (m.estado === 'ARMANDO') {
+      form = '<p role="status"><b>Armando el MASIVO…</b> ' + esc(m.paso || '') + ' Esta parte se actualiza sola.</p>';
+    } else {
+      form =
+        '<form id="eu-mas-form" class="eu-form">' +
+        '<label>Export de SEGUIMIENTO de DGH' + (exp ? ' (ya está «' + esc(exp.nombre) + '»: suba otro solo si cambió)' : '') +
+        ' <input type="file" name="export" accept=".xlsx"' + (exp ? '' : ' required') + '/></label>' +
+        '<label>Fecha del cargue (la de FECHA DE CARGUE) <input type="date" name="fecha" value="' + esc(m.fecha_cargue || V2.hoyISO()) + '" required/></label>' +
+        '<label>Respuesta para la calidad a tiempo (opcional; la deciden las médicas, P-10) <textarea name="calidad" rows="2" maxlength="4000" ' +
+        'placeholder="Sin texto, la calidad a tiempo va dentro del lote sin respuesta médica (CO-29)">' + esc(m.texto_calidad || '') + '</textarea></label>' +
+        '<div class="eu-botones"><button type="submit" class="btn-primary">' + V2.icono('regenerar') +
+        (m.estado === 'LISTO' ? ' Volver a armar el MASIVO' : ' Armar el MASIVO') + '</button></div></form>';
+    }
+    var cuerpo = '';
+    if (m.estado === 'ERROR') {
+      cuerpo += '<div class="eu-falta" role="alert"><b>No salió el MASIVO.</b> ' + esc(m.error || '') + '</div>';
+    }
+    if (m.estado === 'LISTO' && (m.archivos || []).length) {
+      var filas = m.archivos.map(function (a) {
+        return '<tr><td><b>' + esc(a.nombre) + '</b></td><td class="num">' + V2.num(a.facturas) + '</td><td class="num">' + V2.num(a.conceptos) +
+          '</td><td class="num">' + V2.cop(a.valor) + '</td><td>' + tag(a.verde ? 'VERDE' : 'ROJO', a.verde ? 'verde' : 'rojo') + '</td><td>' +
+          (a.verde ? bajarMas(a.ruta, 'Bajar') : '') + '</td></tr>';
+      });
+      cuerpo += filasHtml(
+        '<th>Archivo</th><th class="num">Facturas</th><th class="num">Ítems</th><th class="num">Valor</th><th>Revisión</th><th></th>',
+        filas
+      );
+      m.archivos.filter(function (a) { return !a.verde; }).forEach(function (a) {
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + esc(a.nombre) + ' salió en ROJO: no se manda.</b><ul class="eu-avisos">' +
+          (a.quejas || []).map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ul></div>';
+      });
+      cuerpo += '<p>RE9502 (extemporáneas): <b>' + V2.num(m.extemporaneas || 0) + '</b> · RE9901 (a tiempo): <b>' + V2.num(m.a_tiempo || 0) + '</b>' +
+        (m.calidad_sin_respuesta ? ' · Calidad a tiempo sin respuesta médica (CO-29): <b>' + V2.num(m.calidad_sin_respuesta) + '</b>' : '') + '</p>';
+      var noVan = Object.keys(m.no_van || {}).map(function (k) { return '<li>' + esc(k) + ': ' + V2.num(m.no_van[k]) + '</li>'; }).join('');
+      if (noVan) cuerpo += '<p class="v2-tenue">No van en el MASIVO:</p><ul class="eu-avisos v2-tenue">' + noVan + '</ul>';
+      var ban = m.bandeja || {};
+      if (ban.conceptos) {
+        var grupos = Object.keys(ban.grupos || {}).map(function (k) { return V2.num(ban.grupos[k]) + ' ' + (NOMBRE_GRUPO[k] || k); }).join(', ');
+        cuerpo += '<p class="v2-tenue">En la bandeja del motor están ' + V2.num(ban.en_la_bandeja || 0) + ' de ' + V2.num(ban.conceptos) +
+          ' conceptos' + (grupos ? ': ' + esc(grupos) : '') + '. El MASIVO no los cambia: eso se hace en «La bandeja del motor», abajo (P-300).</p>';
+      }
+      if (m.verde && m.correo) {
+        cuerpo += '<label class="eu-form">El correo para el Ing. (CO-30) <textarea id="eu-mas-correo" rows="9" readonly>' + esc(m.correo) + '</textarea></label>';
+      }
+      cuerpo += '<div class="eu-botones">' +
+        (m.verde && m.correo ? '<button type="button" class="btn-secondary" id="eu-mas-copiar">' + V2.icono('copiar') + ' Copiar el correo</button> ' : '') +
+        '<button type="button" class="btn-secondary" id="eu-mas-zip">' + V2.icono('descargar') + ' Bajar el MASIVO</button> ' +
+        (m.revisar_archivo ? bajarMas(m.revisar_archivo, 'REVISAR') + ' ' : '') +
+        bajarMas(m.leame || 'LEAME MASIVO.txt', 'LEAME') + '</div>';
+    }
+    return (
+      '<section aria-labelledby="eu-paq-mas-t"><h3 class="eu-sub" id="eu-paq-mas-t">MASIVO para el Ing. <small class="v2-tenue">' +
+      'el trámite de las objeciones en DGH, con su correo (CO-26 a CO-30)</small></h3>' + cabeza + form + cuerpo + '</section>'
+    );
+  }
+
+  // ── El GI y su carpeta desde el paquete (Parte 5 de CO-32) ─────────
+  //
+  // El GI lo da el auditor y se usa tal cual (G-19). El motor arma el Excel de entrada
+  // con las facturas que se contestaron en VCO (las que tienen la radicación de Cartera)
+  // y el robot del PC arma, como siempre, la carpeta del GI: SOPORTES con los
+  // pantallazos de cierre de VCO y el PDF (CO-31). Al terminar le devuelve al motor el
+  // control: qué factura quedó con pantallazo y cuál sin él.
+  function giEnCurso(r) {
+    var t = (r.gi || {}).trabajo;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  function pasoGi(g) {
+    var t = g.trabajo || {};
+    if (!g.gi) return 'Falta el GI';
+    if (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO') return 'En el PC…';
+    if (g.resultado) return g.gi + (g.resultado.sin ? ' · ' + V2.num(g.resultado.sin) + ' sin pantallazo' : '');
+    if (t.estado === 'ERROR' || t.estado === 'CANCELADO') return 'No salió la carpeta';
+    return 'Falta la carpeta';
+  }
+
+  function bajarGi(ruta, texto) {
+    return '<button type="button" class="v2-btn-fila" data-gi-archivo="' + esc(ruta) + '">' + V2.icono('descargar') + ' ' + esc(texto) + '</button>';
+  }
+
+  // Puro: «El GI y su carpeta» del paquete.
+  function giHtml(r) {
+    var g = r.gi || {};
+    var t = g.trabajo;
+    var enCurso = giEnCurso(r);
+    var res = g.resultado;
+    var cabeza =
+      '<p>Cuando terminen las ventanas de VCO, escriba el GI que le dieron para este paquete: se usa tal cual (G-19). El motor arma ' +
+      'el Excel de entrada con las facturas que se contestaron en VCO, y el robot del PC arma la carpeta del GI, con SOPORTES (los ' +
+      'pantallazos de cierre de VCO) y el PDF (CO-31).</p>';
+    if (g.con_facturas === false) {
+      cabeza += '<div class="eu-falta" role="alert"><b>Este paquete no tiene guardado lo de cada factura.</b> Oprima «Volver a armar» ' +
+        'y después pida la carpeta del GI.</div>';
+    }
+    var lineas = '';
+    if (g.gi) {
+      lineas += '<p>GI <b>' + esc(g.gi) + '</b> para <b>' + V2.num(g.facturas || 0) + '</b> factura(s)' +
+        (g.pedido_por ? ' (lo dio ' + esc(g.pedido_por) + (g.pedido_en ? ' el ' + esc(fechaHora(g.pedido_en)) : '') + ')' : '') + '. ' +
+        (g.con_consecutivo
+          ? 'CONSECUTIVO DGH: ' + V2.num(g.con_consecutivo) + ' de ' + V2.num(g.facturas || 0) + ', del export de SEGUIMIENTO del MASIVO.'
+          : 'Va sin CONSECUTIVO DGH: no se ha subido el export de SEGUIMIENTO (se sube en el MASIVO).') + '</p>';
+      if (g.sin_radicacion) {
+        lineas += '<p class="v2-tenue">' + V2.num(g.sin_radicacion) + ' factura(s) sin la radicación de Cartera no llevan GI: no se contestaron en VCO.</p>';
+      }
+    }
+    if (t) {
+      var nombre = t.estado === 'RECLAMADO' ? 'El robot la está armando' : NOMBRE_TRABAJO[t.estado] || t.estado;
+      lineas += '<p role="status" class="v2-tenue">Robot del PC, trabajo #' + esc(t.id) + ': <b>' + esc(nombre) + '</b>' +
+        (t.progreso && enCurso ? ' · ' + esc(t.progreso) : '') +
+        (t.estado === 'ERROR' && t.error ? ' · ' + esc(t.error) : '') +
+        (enCurso ? '. Esta parte se actualiza sola.' : '') + '</p>';
+    }
+    var form =
+      '<form id="eu-gi-form" class="eu-form">' +
+      '<label>GI del paquete <input type="text" name="gi" maxlength="40" autocomplete="off" placeholder="GI-33-5701-2026" value="' +
+      esc(g.gi || '') + '" required' + (enCurso ? ' disabled' : '') + '/></label>' +
+      '<div class="eu-botones"><button type="submit" class="btn-primary"' + (enCurso || g.con_facturas === false ? ' disabled' : '') + '>' +
+      V2.icono('archivo') + (res ? ' Volver a armar la carpeta del GI en el PC' : ' Armar la carpeta del GI en el PC') + '</button>' +
+      (g.excel ? ' ' + bajarGi(g.excel, 'Excel de entrada') : '') + '</div></form>';
+    var cuerpo = '';
+    if (res) {
+      // PRI-02: el gestor no ve rutas; se nombra la carpeta y dónde quedó.
+      var partes = String(res.carpeta_pc || '').split(/[\\/]+/).filter(Boolean);
+      cuerpo += '<p>La carpeta <b>' + esc(partes[partes.length - 1] || g.gi || '') + '</b> quedó en el PC' +
+        (partes.length > 1 ? ', dentro de «' + esc(partes[partes.length - 2]) + '»' : '') + (res.pdf ? ', con <b>' + esc(res.pdf) + '</b>' : ', sin PDF') +
+        '. Con pantallazo de cierre: <b>' + V2.num(res.con || 0) + '</b> · sin él: <b>' + V2.num(res.sin || 0) + '</b>' +
+        (res.revisar ? ' · para revisar en el control: <b>' + V2.num(res.revisar) + '</b>' : '') + '.</p>';
+      if (res.sin) {
+        var lista = res.sin_lista || [];
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(res.sin) + ' factura(s) sin pantallazo de cierre de VCO.</b> Van con el GI, ' +
+          'pero sin la fecha ni el medio de notificación: el robot no los inventa. ' + esc(lista.join(', ')) + (res.sin > lista.length ? ' …' : '') + '</div>';
+      }
+      cuerpo += '<div class="eu-botones">' + (res.control ? bajarGi(res.control, 'Control del GI') + ' ' : '') +
+        (res.excel_gi ? bajarGi(res.excel_gi, 'Excel con el GI') : '') + '</div>' +
+        '<p class="v2-tenue fx-nota">El robot no copia la carpeta a Z: (P-12): esa copia, en la carpeta del mes, se hace a mano.</p>';
+    }
+    return (
+      '<section aria-labelledby="eu-paq-gi-t"><h3 class="eu-sub" id="eu-paq-gi-t">El GI y su carpeta <small class="v2-tenue">' +
+      'SOPORTES y el PDF, armados por el robot del PC (CO-31)</small></h3>' + cabeza + lineas + form + cuerpo + '</section>'
+    );
+  }
+
+  // ── La respuesta del paquete en la bandeja del motor (P-300) ─────────
+  //
+  // Cada concepto del MASIVO que está en la bandeja recibe el código y el texto que
+  // fueron a VCO (CO-25), por el camino de la bandeja (PN-82). Lo ya escrito no se toca,
+  // ni la calidad a tiempo sin texto (de las médicas). Con el GI y el pantallazo de
+  // cierre de VCO (CO-31), la glosa completa queda radicada ante la entidad con esa
+  // fecha, y sale del reloj de Vencimientos. Sin pantallazo no se inventa la fecha.
+  function bandejaEnCurso(r) {
+    return (((r.anotar_bandeja || {}).hecho) || {}).estado === 'ARMANDO';
+  }
+
+  function bandejaHtml(r) {
+    var v = r.anotar_bandeja || {};
+    var b = v.bandeja || {};
+    var h = v.hecho;
+    var enCurso = !!h && h.estado === 'ARMANDO';
+    var listo = !!h && h.estado === 'LISTO';
+    var cuerpo;
+    if (!v.puede) {
+      cuerpo = '<p class="v2-tenue">Se anota cuando el MASIVO esté en VERDE: la respuesta de cada concepto sale de él (CO-25).</p>';
+    } else {
+      cuerpo =
+        '<p>Cada concepto del MASIVO que está en la bandeja recibe el mismo código y el mismo texto que fueron a VCO. No se toca lo ' +
+        'que ya tiene escrito, ni la calidad a tiempo sin texto, que es de las médicas.' +
+        (b.conceptos ? ' En la bandeja están <b>' + V2.num(b.en_la_bandeja || 0) + '</b> de ' + V2.num(b.conceptos) + ' conceptos del MASIVO.' : '') + '</p>' +
+        (v.gi
+          ? '<p>Con el <b>' + esc(v.gi) + '</b>: la glosa que quede con todos sus conceptos contestados, y cuya factura tenga el pantallazo de ' +
+            'cierre de VCO, queda radicada ante la entidad con la fecha del pantallazo, y sale del reloj de Vencimientos.</p>'
+          : v.gi_pedido
+            ? '<p class="v2-tenue">El <b>' + esc(v.gi_pedido) + '</b> todavía no tiene su carpeta: las glosas quedan respondidas. Cuando el ' +
+              'robot la devuelva, oprima otra vez para dejarlas radicadas.</p>'
+            : '<p class="v2-tenue">Todavía sin GI: las glosas quedan respondidas. Cuando el robot devuelva la carpeta del GI, oprima otra vez ' +
+              'para dejarlas radicadas.</p>') +
+        (enCurso
+          ? '<p role="status"><b>Anotando en la bandeja…</b> ' + esc(h.paso || '') + ' Esta parte se actualiza sola.</p>'
+          : '<div class="eu-botones"><button type="button" class="btn-primary" id="eu-ban-anotar">' + V2.icono('bandeja') +
+            (h ? ' Volver a anotar en la bandeja' : ' Anotar en la bandeja') + '</button></div>');
+    }
+    if (h && h.estado === 'ERROR') {
+      cuerpo += '<div class="eu-falta" role="alert"><b>No se terminó de anotar la bandeja.</b> ' + esc(h.error || '') +
+        ' Lo que alcanzó a quedar no se repite: vuelva a oprimir.</div>';
+    }
+    if (listo) {
+      cuerpo += '<p role="status">Anotado el ' + esc(fechaHora(h.hecho_en)) + ' por ' + esc(h.hecho_por || '') + ': <b>' + V2.num(h.escritos || 0) +
+        '</b> concepto(s) con la respuesta de VCO' + (h.gi ? ' · <b>' + V2.num(h.radicadas || 0) + '</b> glosa(s) radicada(s) con el ' + esc(h.gi) : '') +
+        (h.ya_escritos ? ' · ' + V2.num(h.ya_escritos) + ' ya tenían escrito y no se tocaron' : '') +
+        (h.para_las_medicas ? ' · ' + V2.num(h.para_las_medicas) + ' de calidad a tiempo, para las médicas' : '') +
+        (h.cerradas ? ' · ' + V2.num(h.cerradas) + ' de glosas ya decididas o radicadas' : '') + '.</p>';
+      if (h.sin_cierre_total) {
+        var lista = h.sin_cierre || [];
+        cuerpo += '<div class="eu-falta" role="alert"><b>' + V2.num(h.sin_cierre_total) + ' factura(s) sin pantallazo de cierre de VCO:</b> ' +
+          'quedan respondidas, pero no radicadas, porque no se inventa la fecha. ' + esc(lista.join(', ')) + (h.sin_cierre_total > lista.length ? ' …' : '') + '</div>';
+      }
+    }
+    return (
+      '<section aria-labelledby="eu-paq-ban-t"><h3 class="eu-sub" id="eu-paq-ban-t">La bandeja del motor <small class="v2-tenue">' +
+      'la respuesta del paquete en cada concepto, y radicadas con el GI (P-300)</small></h3>' + cuerpo + '</section>'
+    );
+  }
+
+  // Puro: lo que dice la ventana antes de anotar (con el plan que devuelve el motor).
+  function preguntaDeLaBandeja(p) {
+    if (!p.a_escribir && !p.a_radicar) return null;
+    return 'Se escribe la respuesta de VCO en ' + p.a_escribir + ' concepto(s) de la bandeja' +
+      (p.gi ? ', y quedan radicadas con el ' + p.gi + ' ' + p.a_radicar + ' glosa(s)' : '') + '.' +
+      (p.ya_escritos ? ' ' + p.ya_escritos + ' ya tienen escrito y no se tocan.' : '') +
+      (p.para_las_medicas ? ' ' + p.para_las_medicas + ' de calidad a tiempo quedan para las médicas.' : '') +
+      (p.sin_cierre_total ? ' ' + p.sin_cierre_total + ' factura(s) sin pantallazo de cierre no se radican.' : '') +
+      ' ¿Seguir?';
+  }
+
+  // ── La copia del paquete en el PC (CO-02) ────────────────────────────
+  //
+  // «Guardar en el PC» le pide al robot del PC que deje todo el paquete junto en
+  // Documentos, en «COOSALUD <fecha del cargue>». El motor guarda solo los últimos
+  // paquetes: la copia del PC es la que queda. Sin rutas en pantalla (PRI-02).
+  function alPcEnCurso(r) {
+    var t = (r.al_pc || {}).trabajo;
+    return !!t && (t.estado === 'PENDIENTE' || t.estado === 'RECLAMADO');
+  }
+
+  // Puro: cómo va la copia en el PC.
+  function alPcHtml(r) {
+    var v = r.al_pc || {};
+    var t = v.trabajo;
+    var carpeta = v.carpeta || 'COOSALUD <fecha>';
+    if (!t) {
+      return '<p class="v2-tenue fx-nota">«Guardar en el PC» deja todo junto en Documentos, en «' + esc(carpeta) + '» (CO-02). ' +
+        'El motor guarda solo los últimos paquetes: la copia del PC es la que queda.</p>';
+    }
+    var enCurso = alPcEnCurso(r);
+    var nombre = t.estado === 'RECLAMADO' ? 'El robot lo está guardando' : NOMBRE_TRABAJO[t.estado] || t.estado;
+    return '<p role="status" class="v2-tenue">En el PC (CO-02), trabajo #' + esc(t.id) + ': <b>' + esc(nombre) + '</b>' +
+      (enCurso && t.progreso ? ' · ' + esc(t.progreso) : '') +
+      (t.estado === 'TERMINADO' && t.dijo ? ' · ' + esc(t.dijo) : '') +
+      (t.estado === 'ERROR' && (t.error || t.dijo) ? ' · ' + esc(t.error || t.dijo) : '') +
+      (enCurso ? '. Esta parte se actualiza sola.' : '') + '</p>';
+  }
+
+  // Puro: el cuerpo de un paquete armado (sin la cabecera ni el historial).
+  function paqueteHtml(d) {
+    var r = d.resultado || {};
+    var rta = r.respuestas || {};
+    var rad = r.radicacion || {};
+    var ver = r.verificacion || {};
+    var alertas = '';
+    if (!rad.planilla) {
+      alertas += '<div class="eu-falta" role="alert"><b>No salió la planilla de VCO.</b> Ninguna factura del paquete está en un libro de ' +
+        'Cartera del motor, y la extemporaneidad no se cuenta con la radicación de VCO (CO-04). Suba el libro GLOSAS_Y_DEVOLUCIONES ' +
+        'del día con «Volver a armar». Lo demás salió igual.</div>';
+    } else if (!ver.verde) {
+      alertas += '<div class="eu-falta" role="alert"><b>La planilla de VCO dio ROJO: no la use todavía.</b> Del portal salen ' +
+        V2.num(ver.glosas_portal || 0) + ' glosas y la planilla trae ' + V2.num(ver.glosas_planilla || 0) + ': faltan ' + V2.num(ver.faltan || 0) +
+        ', sobran ' + V2.num(ver.sobran || 0) + ' y ' + V2.num(ver.distintas || 0) + ' son distintas. El lector del robot lee ' +
+        V2.num(ver.lector_del_robot_glosas || 0) + ' de ' + V2.num(ver.contestadas || 0) + ' con respuesta.' +
+        (ver.lector_del_robot_error ? ' El lector dijo: ' + esc(ver.lector_del_robot_error) + '.' : '') + '</div>';
+    }
+    if (rad.sin) {
+      var lista = rad.sin_lista || [];
+      alertas += '<div class="eu-falta" role="alert"><b>' + V2.num(rad.sin) + ' factura(s) sin la radicación de Cartera.</b> Van sin ' +
+        'respuesta en la planilla hasta que suba la hoja que las trae (CO-04), y no están en ninguna lista: ' +
+        esc(lista.join(', ')) + (rad.sin > lista.length ? ' …' : '') + '</div>';
+    }
+    var tarjetas =
+      '<div class="stat-grid eu-cifras">' +
+      V2.tarjeta({ etiqueta: 'Facturas', valor: V2.num(r.facturas || 0), plata: r.valor_glosado || 0, nota: V2.num(r.glosas || 0) + ' glosas · ' + V2.num((r.lotes || []).length) + ' lote(s) de 300', icono: 'bandeja', tono: 'azul', fuente: 'los archivos del portal VCO; el valor, la suma del DETALLE de cada factura' }) +
+      V2.tarjeta({ etiqueta: 'Extemporáneas', valor: V2.num(rta.RE9502 || 0), nota: 'glosas con RE9502 · ' + V2.num(rta.facturas_extemporaneas || 0) + ' facturas', icono: 'reloj', tono: rta.RE9502 ? 'ambar' : 'gris', fuente: 'la radicación del hospital y los días de la hoja de Cartera (CO-04)' }) +
+      V2.tarjeta({ etiqueta: 'A tiempo', valor: V2.num(rta.RE9901 || 0), nota: 'glosas con RE9901 y el texto de su tipo (CO-07)', icono: 'lista', tono: 'azul', fuente: 'los textos fijos del área (OBS_POR_TIPO de consolidar_coosalud.py)' }) +
+      V2.tarjeta({ etiqueta: 'Calidad para las médicas', valor: V2.num(rta.calidad_medicas || 0), nota: 'glosas a tiempo, en blanco en la planilla (CO-09)', icono: 'analizar', tono: rta.calidad_medicas ? 'ambar' : 'gris', fuente: 'las glosas de CALIDAD que llegaron a tiempo' }) +
+      V2.tarjeta({ etiqueta: 'Planilla de VCO', valor: rad.planilla ? (ver.verde ? 'VERDE' : 'ROJO') : 'NO SALIÓ', nota: V2.num(ver.glosas_planilla || 0) + ' de ' + V2.num(ver.glosas_portal || 0) + ' glosas del portal · el robot lee ' + V2.num(ver.lector_del_robot_glosas || 0), icono: 'validador', tono: rad.planilla && ver.verde ? 'verde' : 'rojo', fuente: 'cada glosa de la planilla contra los archivos del portal, y el mismo lector del robot de VCO' }) +
+      '</div>';
+    var plazos = (r.plazos || []).map(function (g) {
+      return '<tr><td>' + esc(g.grupo) + '</td><td class="num">' + V2.num(g.facturas) + '</td><td class="num">' + V2.num(g.glosas) +
+        '</td><td class="num">' + V2.cop(g.valor) + '</td></tr>';
+    });
+    var listas = (r.listas || []).map(function (l) {
+      return '<tr><td><b>LISTA ' + esc(l.numero) + '</b></td><td>' + esc(l.nombre) + '</td><td class="num">' + V2.num(l.facturas) + '</td></tr>';
+    });
+    var fuentes = (rad.fuentes || []).map(function (f) {
+      return '<li>' + esc(f.etiqueta) + ': <b>' + V2.num(f.facturas) + '</b> factura(s)</li>';
+    }).join('');
+    var archivos = (r.archivos || []).map(function (a) {
+      return '<tr><td><button type="button" class="v2-btn-fila" data-paq-archivo="' + esc(a.ruta) + '" data-paq-nombre="' + esc(a.nombre) + '">' +
+        V2.icono('descargar') + ' ' + esc(a.ruta) + '</button></td><td class="eu-texto">' + esc(a.que_es) + '</td><td class="num">' + esc(tamano(a.bytes)) + '</td></tr>';
+    });
+    var avisos = (r.avisos || []).map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('');
+    var calidad = r.calidad || {};
+    return (
+      alertas + tarjetas +
+      '<div class="eu-paquete-col">' +
+      '<section aria-labelledby="eu-paq-plazos"><h3 class="eu-sub" id="eu-paq-plazos">Plazos <small class="v2-tenue">15 días hábiles desde cada glosa; la factura va por la que vence primero (CO-03)</small></h3>' +
+      (plazos.length ? filasHtml('<th>Vencen</th><th class="num">Facturas</th><th class="num">Glosas</th><th class="num">Valor</th>', plazos) : V2.vacio('Sin facturas con radicación', 'Las que no tienen radicación de Cartera no entran a los plazos.')) +
+      '</section>' +
+      '<section aria-labelledby="eu-paq-listas"><h3 class="eu-sub" id="eu-paq-listas">Listas para el robot de VCO <small class="v2-tenue">número corto, una ventana por lista (CO-10)</small></h3>' +
+      (listas.length ? filasHtml('<th>Lista</th><th>Facturas que</th><th class="num">Facturas</th>', listas) : V2.vacio('Sin listas', 'Sale una lista cuando hay facturas con su radicación.')) +
+      '<p class="v2-tenue fx-nota">' +
+      (r.piloto ? 'Piloto: <b>' + esc(r.piloto.factura) + '</b> (' + V2.num(r.piloto.glosas) + ' glosas, sin calidad ni soportes). También va en su lista: si ya quedó cerrado, el robot lo encuentra fuera de la bolsa y sigue. ' : 'No hay una factura que sirva de piloto (todas traen calidad o soportes). ') +
+      (r.soportes ? V2.num(r.soportes) + ' factura(s) con SOPORTES a tiempo: el robot adjunta su PDF (CO-11). ' : '') +
+      (calidad.glosas ? 'Calidad para las médicas: ' + V2.num(calidad.glosas) + ' glosas de ' + V2.num(calidad.facturas) + ' facturas' + (calidad.primera_vence ? ', la primera vence el ' + V2.fechaDia(calidad.primera_vence) : '') + '.' : '') +
+      '</p></section></div>' + vcoHtml(r) + objecionesHtml(r) + masivoHtml(r) + giHtml(r) + bandejaHtml(r) +
+      '<section aria-labelledby="eu-paq-rad"><h3 class="eu-sub" id="eu-paq-rad">De dónde salió la radicación <small class="v2-tenue">CO-04: la del hospital, nunca la de VCO</small></h3>' +
+      (fuentes ? '<ul class="eu-avisos">' + fuentes + '</ul>' : '<p class="v2-tenue">De ningún libro de Cartera.</p>') + '</section>' +
+      '<section aria-labelledby="eu-paq-arch"><h3 class="eu-sub" id="eu-paq-arch">Los archivos <small class="v2-tenue">o todos juntos con «Bajar todo» o «Guardar en el PC»</small></h3>' +
+      filasHtml('<th>Archivo</th><th>Qué es</th><th class="num">Tamaño</th>', archivos) + alPcHtml(r) + '</section>' +
+      (avisos ? '<details class="eu-historial"><summary>Lo que avisaron los robots al consolidar</summary><ul class="eu-avisos v2-tenue">' + avisos + '</ul></details>' : '') +
+      '<p class="v2-tenue fx-nota"><b>Fuera del paquete (CO-32):</b> las facturas por régimen, buscar en qué GI quedó una factura y el ' +
+      'índice de soportes del robot de VCO están en el <a href="#/automatizacion">Centro de robots</a>, con sus casillas.</p>'
+    );
+  }
+
+  function pintarPaquete(cont, d) {
+    var caja = cont.querySelector('#eu-resultado');
+    var r = d.resultado || {};
+    var terminado = d.estado === 'TERMINADO';
+    var cabeza =
+      '<div class="v2-caja-cabeza"><div class="v2-caja-titulo"><span data-icono="capas" aria-hidden="true"></span><div><h2>' +
+      esc(d.codigo) + ' ' + estadoTag(d.estado) + ' ' + tag('Paquete COOSALUD', 'azul') + '</h2><p>«' + esc(d.archivo_nombre) + '» · ' +
+      esc(tamano(d.archivo_bytes)) + ' · subido por ' + esc(d.usuario_nombre || d.usuario_email) + ' el ' + esc(fechaHora(d.creado_en)) +
+      (r.fecha_cargue ? ' · fecha del cargue ' + esc(V2.fechaDia(r.fecha_cargue)) : '') +
+      (d.duracion_s != null ? ' · armado en ' + String(d.duracion_s).replace('.', ',') + ' s' : '') + '</p></div></div>' +
+      '<div class="v2-caja-herr">' +
+      (terminado ? '<button type="button" class="btn-secondary" id="eu-paq-zip">' + V2.icono('descargar') + ' Bajar todo</button> ' : '') +
+      (terminado
+        ? '<button type="button" class="btn-secondary" id="eu-paq-al-pc"' + (alPcEnCurso(r) ? ' disabled' : '') +
+          ' title="Todo junto en Documentos, en «' + esc((r.al_pc || {}).carpeta || 'COOSALUD <fecha>') + '» (CO-02)">' +
+          V2.icono('archivo') + ' Guardar en el PC</button> '
+        : '') +
+      (d.estado !== 'EN_CURSO' ? '<button type="button" class="btn-secondary" id="eu-paq-rearmar" title="Con la hoja de Cartera que faltaba, o con otra fecha de cargue">' + V2.icono('regenerar') + ' Volver a armar</button>' : '') +
+      '</div></div>';
+    var cuerpo;
+    if (d.estado === 'ERROR' || d.estado === 'INTERRUMPIDO') {
+      cuerpo = '<div class="v2-estado v2-estado-error" role="alert">' +
+        esc(d.estado === 'INTERRUMPIDO'
+          ? 'El armado se interrumpió (el motor se reinició mientras trabajaba). Oprima «Volver a armar»: el ZIP sigue guardado.'
+          : d.error || 'El paquete no se terminó de armar.') + '</div>';
+    } else {
+      cuerpo = paqueteHtml(d);
+    }
+    caja.innerHTML =
+      '<section class="v2-caja eu-bloque" aria-label="El paquete de COOSALUD">' + cabeza +
+      '<div class="v2-caja-cuerpo">' + avisoQuitadoHtml(d) + pasosPaqueteHtml(d) + cuerpo + historialHtml(d) + '</div></section>';
+    V2.pintarIconos(caja);
+    var zip = caja.querySelector('#eu-paq-zip');
+    if (zip) zip.onclick = function () {
+      bajarDelPaquete(zip, '/entrada-unica/procesos/' + d.id + '/paquete/zip', r.zip || 'COOSALUD ' + d.codigo + '.zip');
+    };
+    var rearmar = caja.querySelector('#eu-paq-rearmar');
+    if (rearmar) rearmar.onclick = function () { volverAArmar(cont, d); };
+    var alPc = caja.querySelector('#eu-paq-al-pc');
+    if (alPc) alPc.onclick = function () {
+      alPc.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/al-pc', { method: 'POST', body: {} })
+        .then(function (nd) {
+          var v = (nd.resultado || {}).al_pc || {};
+          V2.aviso('El robot del PC guarda el paquete en Documentos, en «' + (v.carpeta || '') + '» (trabajo #' + ((v.trabajo || {}).id || '') + ').', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          alPc.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    };
+    var vco = caja.querySelector('#eu-paq-vco');
+    if (vco) vco.onclick = function () { mandarAVco(cont, d, vco, false); };
+    var resto = caja.querySelector('#eu-paq-vco-resto');
+    var revise = caja.querySelector('#eu-paq-vco-revise');
+    if (resto && revise) {
+      revise.onchange = function () { resto.disabled = !revise.checked; };
+      resto.onclick = function () { if (revise.checked) mandarAVco(cont, d, resto, true); };
+    }
+    var buscar = caja.querySelector('#eu-obj-buscar');
+    if (buscar) buscar.onclick = function () { pedirBaseAlPc(cont, d, buscar); };
+    var subirBase = caja.querySelector('#eu-obj-subir');
+    if (subirBase) subirBase.onclick = function () { subirLaBase(cont, d); };
+    var armarObj = caja.querySelector('#eu-obj-armar');
+    if (armarObj) armarObj.onclick = function () { armarObjeciones(cont, d, new FormData(), armarObj); };
+    var zipObj = caja.querySelector('#eu-obj-zip');
+    if (zipObj) zipObj.onclick = function () {
+      bajarDelPaquete(zipObj, '/entrada-unica/procesos/' + d.id + '/paquete/objeciones/zip', (r.objeciones || {}).zip || 'OBJECIONES ' + d.codigo + '.zip');
+    };
+    caja.querySelectorAll('[data-obj-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var ruta = b.getAttribute('data-obj-archivo');
+        bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/objeciones/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
+      };
+    });
+    var formErr = caja.querySelector('#eu-obj-errores-form');
+    if (formErr) formErr.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData();
+      fd.append('lote', formErr.lote.value);
+      fd.append('errores', formErr.errores.files[0]);
+      if (formErr.sacar && formErr.sacar.checked) fd.append('sacar_no_seleccionables', 'true');
+      armarObjeciones(cont, d, fd, formErr.querySelector('[type="submit"]'));
+    });
+    var formYa = caja.querySelector('#eu-obj-ya-form');
+    if (formYa) formYa.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData();
+      fd.append('ya_objetadas', formYa.ya.files[0]);
+      armarObjeciones(cont, d, fd, formYa.querySelector('[type="submit"]'));
+    });
+    // Mientras el robot del PC tiene un lote del paquete o busca la base, o el motor
+    // arma los OBJECIONES, se vuelve a preguntar cómo va (mandamiento 6: lo que tarda
+    // dice que sigue vivo).
+    var formMas = caja.querySelector('#eu-mas-form');
+    if (formMas) formMas.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = formMas.querySelector('[type="submit"]');
+      b.disabled = true;
+      var fd = new FormData();
+      if (formMas.export.files && formMas.export.files[0]) fd.append('export', formMas.export.files[0]);
+      fd.append('fecha_cargue', formMas.fecha.value);
+      fd.append('texto_calidad', formMas.calidad.value);
+      api('/entrada-unica/procesos/' + d.id + '/paquete/masivo', { method: 'POST', body: fd })
+        .then(function (nd) { pintarPaquete(cont, nd); })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    });
+    var zipMas = caja.querySelector('#eu-mas-zip');
+    if (zipMas) zipMas.onclick = function () {
+      bajarDelPaquete(zipMas, '/entrada-unica/procesos/' + d.id + '/paquete/masivo/zip', (r.masivo || {}).zip || 'MASIVO ' + d.codigo + '.zip');
+    };
+    caja.querySelectorAll('[data-mas-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var ruta = b.getAttribute('data-mas-archivo');
+        bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/masivo/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
+      };
+    });
+    var formGi = caja.querySelector('#eu-gi-form');
+    if (formGi) formGi.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = formGi.querySelector('[type="submit"]');
+      b.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/gi', { method: 'POST', body: { gi: formGi.gi.value } })
+        .then(function (nd) {
+          var g = (nd.resultado || {}).gi || {};
+          V2.aviso('El robot del PC arma la carpeta del ' + (g.gi || 'GI') + ' (trabajo #' + ((g.trabajo || {}).id || '') + '). Esta parte se actualiza sola.', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    });
+    caja.querySelectorAll('[data-gi-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        var ruta = b.getAttribute('data-gi-archivo');
+        bajarDelPaquete(b, '/entrada-unica/procesos/' + d.id + '/paquete/gi/archivo?ruta=' + encodeURIComponent(ruta), nombreDeRuta(ruta));
+      };
+    });
+    var anotar = caja.querySelector('#eu-ban-anotar');
+    if (anotar) anotar.onclick = function () {
+      anotar.disabled = true;
+      api('/entrada-unica/procesos/' + d.id + '/paquete/bandeja')
+        .then(function (p) {
+          var pregunta = preguntaDeLaBandeja(p);
+          if (!pregunta) {
+            V2.aviso('No hay nada que anotar: los conceptos ya tienen su respuesta, o no están en la bandeja.', 'info', 8000);
+            anotar.disabled = false;
+            return null;
+          }
+          if (!window.confirm(pregunta)) {
+            anotar.disabled = false;
+            return null;
+          }
+          return api('/entrada-unica/procesos/' + d.id + '/paquete/bandeja', { method: 'POST', body: {} });
+        })
+        .then(function (nd) {
+          if (!nd) return;
+          V2.aviso('El motor está anotando la bandeja. Esta parte se actualiza sola.', 'ok');
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          anotar.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    };
+    var copiar = caja.querySelector('#eu-mas-copiar');
+    if (copiar) copiar.onclick = function () { copiarCorreo(caja.querySelector('#eu-mas-correo')); };
+    if (loteActivo(r) || objecionesEnCurso(r) || masivoEnCurso(r) || giEnCurso(r) || alPcEnCurso(r) || bandejaEnCurso(r)) {
+      if (sondeo) clearTimeout(sondeo);
+      sondeo = setTimeout(function () {
+        if (!document.body.contains(caja)) return;
+        api('/entrada-unica/procesos/' + d.id).then(function (nd) { if (document.body.contains(caja)) pintarPaquete(cont, nd); }).catch(function () {});
+      }, (r.objeciones || {}).estado === 'ARMANDO' || masivoEnCurso(r) || bandejaEnCurso(r) ? 3000 : 10000);
+    }
+    caja.querySelectorAll('[data-paq-archivo]').forEach(function (b) {
+      b.onclick = function () {
+        bajarDelPaquete(
+          b,
+          '/entrada-unica/procesos/' + d.id + '/paquete/archivo?ruta=' + encodeURIComponent(b.getAttribute('data-paq-archivo')),
+          b.getAttribute('data-paq-nombre')
+        );
+      };
+    });
+  }
+
+  function mandarAVco(cont, d, boton, resto) {
+    boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/vco', { method: 'POST', body: { resto: !!resto } })
+      .then(function (x) {
+        V2.aviso(
+          (x.piloto ? 'El piloto ' + x.piloto + ' quedó' : 'El resto (' + x.facturas + ' facturas) quedó') +
+            ' en la cola de VCO (lote #' + x.lote + '). El robot del PC lo toma solo.',
+          'ok',
+          8000
+        );
+        return api('/entrada-unica/procesos/' + d.id);
+      })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
+  }
+
+  function pedirBaseAlPc(cont, d, boton) {
+    boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/base-dgh/buscar', { method: 'POST', body: {} })
+      .then(function (x) {
+        V2.aviso('El robot del PC busca la base (trabajo #' + x.trabajo + '). Cuando la suba, los OBJECIONES se arman solos.', 'ok', 8000);
+        return api('/entrada-unica/procesos/' + d.id);
+      })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
+  }
+
+  function armarObjeciones(cont, d, fd, boton) {
+    if (boton) boton.disabled = true;
+    api('/entrada-unica/procesos/' + d.id + '/paquete/objeciones', { method: 'POST', body: fd })
+      .then(function (nd) { pintarPaquete(cont, nd); })
+      .catch(function (e) {
+        if (boton) boton.disabled = false;
+        V2.aviso((e && e.message) || String(e), 'error', 10000);
+      });
+  }
+
+  function subirLaBase(cont, d) {
+    var v = V2.ventana(
+      'Subir la base de DGH de ' + d.codigo,
+      '<form id="eu-obj-base" class="eu-form"><p>El export de servicios facturados de DGH (DGReport) con las facturas del paquete, ' +
+        'o la base recortada que armó el robot del PC. Reemplaza la que haya: cada factura sale de una sola base (CO-17).</p>' +
+        '<label>Base de DGH <input type="file" name="base" accept=".xlsx,.csv" required/></label>' +
+        '<div class="v2-ventana-pie"><button type="submit" class="btn-primary">Subir y armar los OBJECIONES</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('#eu-obj-base');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]');
+      b.disabled = true;
+      var fd = new FormData();
+      fd.append('base', form.base.files[0]);
+      api('/entrada-unica/procesos/' + d.id + '/paquete/objeciones', { method: 'POST', body: fd })
+        .then(function (nd) {
+          v.cerrar();
+          pintarPaquete(cont, nd);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 10000);
+        });
+    });
+  }
+
+  function copiarCorreo(caja) {
+    if (!caja) return;
+    var texto = caja.value;
+    function listo() { V2.aviso('El correo quedó copiado: péguelo en un correo nuevo y adjunte el MASIVO.', 'ok', 6000); }
+    function aMano() {
+      caja.focus();
+      caja.select();
+      try {
+        document.execCommand('copy');
+        listo();
+      } catch (err) {
+        V2.aviso('No se pudo copiar: selecciónelo y cópielo a mano.', 'error', 8000);
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(listo, aMano);
+    else aMano();
+  }
+
+  function bajarDelPaquete(boton, ruta, nombre) {
+    boton.disabled = true;
+    api(ruta, { blob: true })
+      .then(function (b) { V2.bajar(b.blob, b.nombre || nombre); })
+      .catch(function (e) { V2.aviso(e.message, 'error'); })
+      .then(function () { boton.disabled = false; });
+  }
+
+  function volverAArmar(cont, d) {
+    var r = d.resultado || {};
+    var v = V2.ventana(
+      'Volver a armar ' + d.codigo,
+      '<form id="eu-rearmar" class="eu-form"><p>El motor vuelve a armar el paquete con el ZIP que ya tiene guardado. Lo de antes se ' +
+        'reemplaza, y el historial lo dice.</p>' +
+        '<label>Fecha del cargue <input type="date" name="fecha" value="' + esc(r.fecha_cargue || V2.hoyISO()) + '" required/></label>' +
+        '<label>Hoja de radicación de Cartera (opcional) <input type="file" name="hojas" accept=".xlsx,.xlsm" multiple/></label>' +
+        '<p class="v2-tenue">Es el libro GLOSAS_Y_DEVOLUCIONES del día, o la hoja de la BD de radicación (CO-04). Sin hoja, la ' +
+        'radicación sale de los libros que ya se subieron a «Subir Excel». La que suba aquí manda sobre ellos.</p>' +
+        '<div class="v2-ventana-pie"><button type="submit" class="btn-primary">Volver a armar</button></div></form>'
+    );
+    var form = v.cuerpo.querySelector('#eu-rearmar');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var b = form.querySelector('button[type="submit"]');
+      b.disabled = true;
+      var fd = new FormData();
+      fd.append('fecha_cargue', form.fecha.value);
+      Array.prototype.forEach.call(form.hojas.files || [], function (f) { fd.append('hojas', f); });
+      api('/entrada-unica/procesos/' + d.id + '/paquete', { method: 'POST', body: fd })
+        .then(function () {
+          v.cerrar();
+          history.replaceState(null, '', '#/entrada?proceso=' + d.id);
+          seguir(cont, d.id);
+        })
+        .catch(function (ex) {
+          b.disabled = false;
+          V2.aviso((ex && ex.message) || String(ex), 'error', 8000);
+        });
+    });
   }
 
   function importarABandeja(cont, d) {

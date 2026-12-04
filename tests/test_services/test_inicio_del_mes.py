@@ -117,10 +117,26 @@ def test_lo_facturado_es_lo_recibido_en_el_mes(db):
 # ── Lo glosado y lo respondido ───────────────────────────────────────────
 
 
+def test_la_s_de_devolucion_en_la_hoja_de_glosas_cuenta_como_glosa(db):
+    """P-227 (PN-73, 23-11-2026). Yesid: «Como glosas, en todo». Las filas de la hoja
+    de glosas marcadas «S» en «DEVOLUCION S/N» (30 en el libro del 17-11, casi todas
+    de tarifa) son glosas: se suman en lo glosado. La devolución de verdad, con su
+    causal DE…, sigue por fuera."""
+    _glosa(db, factura="HUS0000100011", valor_objetado=40_000, es_devolucion="S")
+    _glosa(
+        db, factura="HUS0000100012", valor_objetado=90_000, es_devolucion="S", codigo_glosa="DE1601"
+    )
+    e = svc.embudo(db, "", HOY)
+    assert e["glosado"]["valor"] == 40_000 and e["glosado"]["glosas"] == 1
+
+
 def test_lo_glosado_cuenta_lo_que_llego_en_el_mes_sin_devoluciones(db):
     _glosa(db, factura="HUS0000100001", valor_objetado=300_000)
     _glosa(db, factura="HUS0000100001", valor_objetado=200_000, codigo_glosa="SO0101")
-    _glosa(db, factura="HUS0000100002", valor_objetado=50_000, es_devolucion="1")
+    # La devolución, por su causal (DE…). P-227 (PN-73): la «S» sola ya no lo es.
+    _glosa(
+        db, factura="HUS0000100002", valor_objetado=50_000, es_devolucion="1", codigo_glosa="DE5601"
+    )
     _glosa(db, factura="HUS0000100003", valor_objetado=70_000, estado="ANULADA")
     _glosa(
         db, factura="HUS0000100004", valor_objetado=900_000, fecha_recepcion=datetime(2026, 10, 30)

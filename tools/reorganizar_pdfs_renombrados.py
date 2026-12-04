@@ -118,7 +118,7 @@ def reorganizar(
                     resultados.append(registro)
                     continue
             except OSError:
-                pass
+                pass  # adorno: si no se pueden comparar los tamaños, no se mueve: queda como conflicto
             registro["estado"] = "CONFLICTO"
             registro["detalle"] = "Destino existe con tamaño distinto; no movido"
             logger.warning(f"{ruta.name}: CONFLICTO en {destino_carpeta.name}/")

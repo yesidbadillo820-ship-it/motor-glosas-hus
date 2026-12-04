@@ -23,7 +23,7 @@ import re
 import unicodedata
 import logging
 from functools import lru_cache
-from typing import NamedTuple, Optional
+from typing import Any, NamedTuple, Optional
 
 from app.core.tz import ahora_utc
 
@@ -42,15 +42,34 @@ logger = logging.getLogger("motor_glosas")
 # rutas que pierden la tilde: escrito "RESOLUCION 9999 DE 2030", el
 # verificador ni siquiera lo contaba como cita, así que una resolución
 # inventada salía con el sello «citas verificadas · 0 hallazgos».
+# «RESOLUCIÓN 3047 DEL 2008» Y «RESOLUCIÓN No. 3047 DE 2008» (03-12-2026; lo primero se vio
+# el 25-11-2026 y se dejó sin tocar). Con «del» en vez de «de», o con «No.» delante del
+# número —que es como más se escribe—, ninguna de las cinco se contaba como cita: una norma
+# inventada escrita así («Resolución No. 9999 del 2031») salía con «0 hallazgos», y un
+# artículo que no existe («artículo 999 de la Ley 1438 del 2011») también.
+#
+# Los dos pedazos de abajo los comparten TODOS los patrones de este archivo que leen
+# «tipo, número y año», para que ninguna comprobación lea menos que otra: lo que se revisa
+# escrito con «de» se revisa igual escrito con «del»
+# (`tests/test_services/test_el_revisor_lee_del_y_los_plurales.py`).
+#
+# Entre el nombre y el número: «No.», «N°», «Nº», «N.º», «N.», «Nro.», «Núm.», «Número».
+_ANTES_DEL_NUMERO = r"(?:(?:N[úu]m(?:ero)?\.?|Nro\.?|N\.?[oº°]?\.?)\s*)?"
+# «del» solo con el año entero detrás: «Resolución 3488 del 31-12-2025» (así nombra el
+# motor la del Ministerio de Hacienda, `uvb.FUENTE_UVB_POR_VIGENCIA`) trae el día en que se
+# expidió, y no es una resolución del año 31.
+_DEL_ANIO = r"DEL\s+(?=\d{4}\b)"
 PAT_RESOLUCION = re.compile(
-    r"\bResoluci[óo]n\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})"
+    r"\bResoluci[óo]n\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s+del?\s+(\d{4})"
     r"|\bRes(?:oluci[óo]n)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
     re.IGNORECASE,
 )
 # La 2.ª alternativa acepta la abreviatura "Dec. 4747/2007" (antes solo
 # "Decreto NNN/YYYY" — la forma abreviada ni se contaba como cita).
 PAT_DECRETO = re.compile(
-    r"\bDecreto\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bDec(?:reto)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
+    r"\bDecreto\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bDec(?:reto)?\.?\s*(\d{1,5})\s*(?:[/\-]|\s+de\s+)\s*(\d{2,4})\b",
     re.IGNORECASE,
 )
 # El lookbehind excluye "DECRETO-LEY 1795 DE 2000" / "DECRETO LEY ...":
@@ -66,18 +85,22 @@ PAT_LEY = re.compile(
     # guiones Unicode (U+002D, U+2010-U+2015) y espacios (regular, NBSP).
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\-‐‑‒–—―])"
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\s ])"
-    r"\bLey\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})"
+    r"\bLey\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s+del?\s+(\d{4})"
     r"|(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\-‐‑‒–—―])"
     r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][\s ])"
     r"\bLey\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 PAT_ACUERDO = re.compile(
-    r"\bAcuerdo\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bAcuerdo\s+(\d{1,5})[/\-](\d{2,4})",
+    r"\bAcuerdo\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bAcuerdo\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 PAT_CIRCULAR = re.compile(
-    r"\bCircular\s+(?:N[oº°\.]?\s*)?(\d{1,5})\s+de\s+(\d{4})|\bCircular\s+(\d{1,5})[/\-](\d{2,4})",
+    r"\bCircular\s+"
+    + _ANTES_DEL_NUMERO
+    + r"(\d{1,5})\s+del?\s+(\d{4})|\bCircular\s+(\d{1,5})[/\-](\d{2,4})",
     re.IGNORECASE,
 )
 # 06-08-2026 — solo se reconocía la forma con barra o guion ("T-760/2008").
@@ -100,11 +123,21 @@ PAT_SENTENCIA = re.compile(
 # el «de la» la norma quedaba en blanco y el artículo terminaba colgado de la
 # norma del renglón de arriba (ver `PAT_ARTICULO_DESPUES`). Se admite la norma
 # pegada al artículo, separada solo por espacios en el mismo renglón.
+#
+# EL NÚMERO CON PUNTOS DEL DECRETO 780 (01-12-2026, Fase 1 del plan de normativa,
+# MG-36). «EL ARTÍCULO 2.5.3.4.10 DEL DECRETO 780 DE 2016» se leía como «artículo
+# 2», sin norma, y la cita no se revisaba contra nada. El número de un decreto
+# único (libro, parte, título, capítulo, sección y artículo) se lee entero, y sus
+# artículos se buscan por esa llave en el catálogo. Solo de cuatro a siete partes:
+# «6.1» o «9.1.3» son numerales de un artículo, y siguen como estaban.
+# No confundir con `_NUMERO_DE_ARTICULO`, más abajo: ese es el de la referencia con
+# que empieza una cita literal, y acepta cualquier número con puntos y una letra.
+_NUMERO_DEL_ARTICULO_CITADO = r"(?:\d{1,2}(?:\.\d{1,3}){3,6}|\d{1,4})"
 PAT_ARTICULO = re.compile(
-    r"(?:art(?:ículo|iculo|\.)\s*)(\d{1,4})"
+    r"(?:art(?:ículo|iculo|\.)\s*)(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?:(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+|[ \t]+)"
-    r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
-    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
+    r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"(?:\s+del?\s+|\s*[/\-]\s*)(\d{4}))?",
     re.IGNORECASE,
 )
 # LA NORMA ANTES QUE EL ARTÍCULO TAMPOCO SE RECONOCÍA (25-09-2026, GL-4645 de
@@ -131,13 +164,15 @@ PAT_ARTICULO = re.compile(
 # Ahora la norma y el artículo van en el mismo renglón, y el artículo no se le
 # atribuye a esta norma cuando trae pegada otra («ART. 5 RESOLUCIÓN…»).
 PAT_ARTICULO_DESPUES = re.compile(
-    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
-    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
+    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"(?:\s+del?\s+|\s*[/\-]\s*)(\d{4})"
     r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
     # Entre la norma y el artículo: espacios del mismo renglón, o una coma y
     # entonces sí el salto («LEY 1438 DE 2011,<br>ARTÍCULO 57»: la coma dice
     # que sigue la misma cita; revisión del 05-10).
-    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*("
+    + _NUMERO_DEL_ARTICULO_CITADO
+    + r")\b"
     r"(?!\.\d)"
     r"(?![ \t]*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
     r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
@@ -575,7 +610,11 @@ PAT_CITA_ATRIBUIDA = re.compile(
     r"(?:ESTABLECE|DISPONE|SEÑALA|SENALA|CONSAGRA|REZA|INDICA|PRECEPT[ÚU]A|"
     # 06-08-2026: faltaban los verbos con que el motor introduce una cita
     # cuando no la atribuye a una norma concreta. Ver PAT_CITA_AUTOATRIBUIDA.
-    r"RECUERDA|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|PACTA)"
+    r"RECUERDA|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|PACTA|"
+    # 23-11-2026 (HUS0000574652): «EN VIRTUD DE LA LEY 1751/2015, ARTÍCULO 17,
+    # SE REAFIRMA QUE “LA AUTONOMÍA PROFESIONAL ES INALIENABLE…”». El art. 17 no
+    # dice eso, y la cita ni se revisaba: «REAFIRMA» no estaba en la lista.
+    r"REAFIRMAN?)"
     r"\s*(?:QUE\s*)?(?:TEXTUALMENTE\s*)?:?\s*"
     r"[\"“‘']([^\"“”‘’']{15,800})[\"”’']",
     re.IGNORECASE,
@@ -903,11 +942,12 @@ def _oracion_de(texto: str, ini: int, fin: int) -> str:
 # oración no se la atribuye a nada: «EL ARTÍCULO 57 ESTABLECE QUE «EL HOSPITAL
 # VERIFICARÁ…»» y «…» (ART. 57 DE LA LEY 1438) se siguen revisando, porque
 # ninguna norma dice eso. Una prueba la compara con la que dicta el motor.
+# 26-11-2026 (P-251, MG-25): la oración ya no ofrece reconocer el valor.
 _ES_LA_ORACION_QUE_DICTA_EL_MOTOR = re.compile(
     r"^\s*EL\s+HOSPITAL\s+VERIFICAR[ÁA]\s+EL\s+REGISTRO\s+"
-    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO)\s+Y,\s+SI\s+SE\s+CONFIRMA\s+"
-    r"(?:EL\s+DOBLE\s+COBRO|LA\s+DIFERENCIA(?:\s+DE\s+CANTIDADES)?),\s+RECONOCE\s+"
-    r"(?:ESE\s+VALOR|EL\s+VALOR\s+QUE\s+CORRESPONDA\s+A\s+ESA\s+DIFERENCIA)\s*\.?\s*$",
+    r"(?:DE\s+CADA\s+[A-ZÁÉÍÓÚÑ]+|DEL\s+SERVICIO|DE\s+LAS\s+CANTIDADES\s+DEL\s+SERVICIO)"
+    r"\s+Y\s+LO\s+PONDR[ÁA]\s+A\s+DISPOSICI[ÓO]N\s+DE\s+LA\s+ENTIDAD\s+EN\s+LA\s+MESA\s+DE\s+"
+    r"CONCILIACI[ÓO]N\s*\.?\s*$",
     re.IGNORECASE,
 )
 # Lo que hace de una frase entre comillas la cita de una fuente: que su oración
@@ -2229,7 +2269,7 @@ def _fuentes_del_corpus(normas: dict, eps: Optional[str]) -> list[tuple[str, str
             for x in textos_literales_del_anexo()
         ]
     except Exception:  # noqa: BLE001 — sin el anexo, el aviso no lo nombra
-        pass
+        pass  # adorno: sin el anexo, el aviso no lo nombra como fuente
     return fuentes
 
 
@@ -2602,7 +2642,7 @@ def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = N
         try:
             existe = bool(descripcion_cups(cups)) or bool(buscar_cups(cups, limite=1))
         except Exception:  # pragma: no cover
-            continue
+            continue  # adorno: si el catálogo no responde, ese CUPS no se marca: no se acusa sin poder mirar
         if existe:
             continue
         if _PAT_ANIO_MANUAL.match(cups):
@@ -3240,6 +3280,19 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A|EN)\s+(?:LAS?\s+)?GLOSAS?\b",
         r"glosa",
     ),
+    # 23-11-2026 (HUS0000574652, SURA ARL). «EL ARTÍCULO 105 DE LA LEY 1438/2011
+    # PROHÍBE LA INTROMISIÓN EN EL ACTO MÉDICO» salió «VALIDADO». El 105 se llama
+    # «Autonomía profesional» y define esa autonomía; no prohíbe ninguna
+    # intromisión. El propio corpus lo dice desde el 25-08 (`normativa_completa`,
+    # Ley 1438 art. 105: «NO le atribuya la frase "las entidades no podrán
+    # interferir"»), y nadie lo comprobaba. El artículo que sí habla de presión o
+    # restricción sobre el profesional (el 17 de la Ley 1751: «se prohíbe todo
+    # constreñimiento, presión o restricción…») no se marca.
+    (
+        "la prohibición de intromisión o interferencia en el acto médico",
+        r"INTROMISI[ÓO]N|INJERENCIA|INTERFERENCIA|\bINTERFERIR\b",
+        r"intromision|injerencia|interfer|constrenimiento|presion|restriccion",
+    ),
 )
 
 # 25-08-2026 (3.ª auditoría). El dictamen GL-127 dijo «LA LEY 1438/2011 ART. 57
@@ -3271,10 +3324,10 @@ _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
 # («EL ARTÍCULO 22 DEL DECRETO 4747 DE 2007, QUE PROHÍBE…»). Sin ella la
 # atribución a un decreto o a un acuerdo no se revisaba nunca. Solo marca.
 PAT_ATRIBUCION_ART_PRIMERO = re.compile(
-    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\s*"
+    r"(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\s*"
     r"(?:DEL\s+|DE\s+)?(?:LA\s+|EL\s+)?"
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
@@ -3283,9 +3336,9 @@ PAT_ATRIBUCION_ART_PRIMERO = re.compile(
 
 # Forma 2: «La Ley 1438 de 2011, en su artículo 57, establece que ...»
 PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(\d{1,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
+    r"[,\s]+EN\s+SU\s+(?:ART[ÍI]?CULO|ART)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
     r"([^.;]{10,400})",
@@ -3304,9 +3357,9 @@ PAT_ATRIBUCION_NORMA_PRIMERO = re.compile(
 # LISTO. Medido contra los 809 escritos guardados, solo cambia ese. Si el artículo
 # es de otra norma («…, EL ARTÍCULO 22 DEL DECRETO 4747…»), no se le atribuye a esta.
 PAT_ATRIBUCION_NORMA_ART_PEGADO = re.compile(
-    r"(" + _NORMAS_CITABLES + r")\s*(?:N[oº°.]?\s*)?(\d{1,5})"
-    r"\s*(?:DE\s+|\s*[/\-]\s*)(\d{2,4})"
-    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})"
+    r"(" + _NORMAS_CITABLES + r")\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})"
+    r"\s*(?:DE\s+|" + _DEL_ANIO + r"|\s*[/\-]\s*)(\d{2,4})"
+    r"[,\s]+(?:EL\s+)?(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")"
     r"(?!\s*,?\s*(?:DE|DEL)\s+(?:LA\s+|EL\s+)?(?:" + _NORMAS_CITABLES + r")\b)"
     r"[^.;]{0,40}?[,\s]+(?:QUE\s+)?(?:" + _VERBOS_DE_ATRIBUCION + r")\b"
     r"\s*(?:QUE\s*)?:?\s*"
@@ -3392,8 +3445,14 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
 # y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
 # busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
 # comparar y no se acusa. Solo marca: no reescribe nada.
-_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
-_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+# 01-12-2026 (MG-36): con el número con puntos del Decreto 780 entero
+# (`_NUMERO_DEL_ARTICULO_CITADO`); antes «Y 2.5.3.4.4.3» se leía como «Y 2».
+_RE_LISTA_DE_ARTICULOS = re.compile(
+    r"^\s*((?:(?:,|\bY\b|\bE\b)\s*" + _NUMERO_DEL_ARTICULO_CITADO + r"\b\s*)+)", re.IGNORECASE
+)
+_RE_OTRO_ARTICULO = re.compile(
+    r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(" + _NUMERO_DEL_ARTICULO_CITADO + r")\b", re.IGNORECASE
+)
 _RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
 
 
@@ -3401,7 +3460,7 @@ def _otros_articulos_citados(entre: str) -> list[str]:
     """Los artículos que se citan junto con el primero, en lo que va de él (o de
     la norma, si el artículo va primero) al verbo."""
     lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
-    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    otros = re.findall(_NUMERO_DEL_ARTICULO_CITADO, lista.group(1)) if lista else []
     return otros + _RE_OTRO_ARTICULO.findall(entre or "")
 
 
@@ -3523,8 +3582,11 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
                     "severidad": "ALTA",
                     "cita": f"Art. {art} {tipo.title()} {numero}/{anio}",
                     "detalle": (
-                        f"El dictamen dice que el Art. {art} de la {tipo.lower()} "
-                        f"{numero} de {anio} trata sobre {nombre}, y el texto real de "
+                        # «del decreto», no «de la decreto» (01-12-2026: con el 780
+                        # cargado, este aviso sale más con decretos).
+                        f"El dictamen dice que el Art. {art} "
+                        f"{'del' if tipo.upper().startswith(('DEC', 'ACU')) else 'de la'} "
+                        f"{tipo.lower()} {numero} de {anio} trata sobre {nombre}, y el texto real de "
                         f"ese artículo no lo menciona. Lo atribuido: "
                         f"«{frase[:180]}{'...' if len(frase) > 180 else ''}»."
                     ),
@@ -3572,7 +3634,7 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
 # limpiador de citas no le borra oraciones (`dictamen_postprocesor`).
 PAT_NORMA_ENTERA = re.compile(
     r"\b(RESOLUCI[ÓO]N|RES\.?|DECRETO|DEC\.?|LEY|CIRCULAR(?:\s+CONJUNTA|\s+EXTERNA)?|ACUERDO)"
-    r"\s*(?:N[oº°.]?\s*)?(\d{1,5})\s*(?:DE\s+|[/\-]\s*)(\d{2,4})\b",
+    r"\s*" + _ANTES_DEL_NUMERO + r"(\d{1,5})\s*(?:DE\s+|" + _DEL_ANIO + r"|[/\-]\s*)(\d{2,4})\b",
     re.IGNORECASE,
 )
 # Detrás de la norma: quién la expidió, si va, y el verbo con lo que se le atribuye.
@@ -3726,6 +3788,54 @@ def _pedazo_ajeno_a_la_norma(pedazo: str, prefijos: frozenset) -> bool:
         if len(w) >= 4 and w not in _PALABRAS_SIN_MATERIA and not _ES_VERBO_DE_ATRIBUCION.match(w)
     ]
     return bool(con_contenido) and not any(w[:6] in prefijos for w in con_contenido)
+
+
+# ── Lo que la cita le atribuye a un artículo que el motor SÍ tiene (01-12-2026) ──
+#
+# Fase 1 del plan de normativa (MG-36). La revisión de la norma entera (arriba) no
+# mira los artículos, y la de los artículos solo conoce las doctrinas con nombre y
+# los verbos de su lista. Lo que va detrás de la cita se mira cuando le atribuye
+# algo: empieza por «QUE» o por el verbo de lo que hace una norma («…, ART. 1,
+# DISPONE QUE…», «…, ARTÍCULO 1, QUE DELIMITA…»). Se compara con la regla de la
+# norma entera, contra el texto del artículo. No se mira la cláusula que nombra
+# otra norma u otro artículo: no se sabe a cuál le toca.
+_LA_CLAUSULA_DETRAS_DEL_ARTICULO = re.compile(r"\s*,?\s*(?P<contenido>[^.;]{6,400})")
+
+
+def _lo_que_no_trae_el_articulo(texto: str, art, tipo, numero, anio, articulos: dict) -> str:
+    """Lo que la cita le atribuye al artículo sin una sola palabra de su texto, o ""."""
+    articulo = articulos.get(str(art)) or articulos.get(art) or {}
+    real = str(articulo.get("texto") or "") if isinstance(articulo, dict) else ""
+    if not real:
+        return ""
+    llave = _llave_de_la_cita(art, tipo, numero, anio)
+    palabras_reales = _normalizar(re.sub(r"https?://\S+", " ", real)).split()
+    prefijos = frozenset(w[:k] for w in palabras_reales for k in (4, 5, 6) if len(w) >= k)
+    for patron, grupos in ((PAT_ARTICULO, (1, 2, 3, 4)), (PAT_ARTICULO_DESPUES, (4, 1, 2, 3))):
+        for m in patron.finditer(texto):
+            cita = tuple(m.group(g) for g in grupos)
+            if not cita[1] or _llave_de_la_cita(*cita) != llave:
+                continue
+            detras = _LA_CLAUSULA_DETRAS_DEL_ARTICULO.match(texto, m.end())
+            if not detras:
+                continue
+            clausula = detras.group("contenido")
+            palabras = _normalizar(clausula).split()
+            # Lo que sigue a una cita entre paréntesis, o lo que empieza por «SE» y el
+            # verbo, lo dice el escrito, no el artículo: «(ART. 2 LEY 1751/2015) SE
+            # REAFIRMA QUE LA COBERTURA ES INTEGRAL» (c01 de la 549506).
+            if not palabras or clausula.lstrip().startswith(")") or palabras[0] == "se":
+                continue
+            if not (palabras[0] == "que" or _verbo_al_comienzo(palabras)):
+                continue
+            atribuido = _lo_que_se_le_atribuye(re.sub(r"^\s*QUE\s+", "", clausula, flags=re.I))
+            if _CITA_OTRA_NORMA.search(atribuido):
+                continue
+            if re.search(r"[«»\"“”]", atribuido):
+                continue  # lo que va entre comillas lo revisa la cita literal (CITA_LITERAL_FALSA)
+            if _pedazo_ajeno_a_la_norma(atribuido, prefijos):
+                return atribuido.strip()
+    return ""
 
 
 # ── Lo que la norma NO dice (28-10-2026, segunda verificación) ──
@@ -3900,6 +4010,218 @@ def _verificar_materias_de_la_norma(texto: str, issues: list[dict], normas: dict
     return revisadas
 
 
+# ── La frase entre comillas existe, pero es de OTRA norma (23-11-2026) ──────
+#
+# POR QUÉ. HUS0000574652 (SURA ARL), concepto CL0101: «LA RESOLUCIÓN 2284/2023
+# DEL MINISTERIO DE SALUD ESTABLECE EL PROCEDIMIENTO DE GLOSA Y RECUERDA QUE “LA
+# AUDITORÍA ADMINISTRATIVA CARECE DE POTESTAD PARA NEGAR PROCEDIMIENTOS
+# MÉDICAMENTE INDICADOS…”». Salió «VALIDADO», con «0 hallazgos». La frase sí está
+# en el corpus, pero como `ratio_literal` de la Sentencia T-171 de 2018, no en la
+# Resolución 2284. La revisión de las citas literales busca la frase en TODO el
+# corpus junto, y así una frase de otra fuente pasaba por cita fiel de la norma
+# que el escrito nombra.
+#
+# LA REGLA. Si la oración nombra UNA norma antes de la cita, y esa norma está en
+# el corpus con texto, la frase tiene que estar en esa norma. Si no está ahí y sí
+# en otra, el hallazgo dice de cuál es.
+#
+# NO SE REVISA, para no acusar en falso:
+# - la cita que trae su referencia detrás («“…” (ART. 2 LEY 1751 DE 2015)»);
+# - la oración que nombra dos normas, o una que el corpus no tiene, o ninguna;
+# - lo que no se halla en ninguna otra norma (puede ser del contrato o de un
+#   anexo): de eso se encarga la revisión de siempre.
+# Solo marca: no reescribe nada. El hallazgo lleva `forma`, para que ninguna red
+# le quite las comillas, y deja el escrito NO LISTO.
+_REFERENCIA_DETRAS_DE_LA_CITA = re.compile(
+    r"^[\"”»’']?\s*\(\s*(?:ART|LEY|DECRETO|RESOLUCI|CIRCULAR|ACUERDO|SENTENCIA)",
+    re.IGNORECASE,
+)
+_CIERRE_DE_OTRA_CITA = re.compile(r"[\"”»’]")
+
+
+def _texto_de_la_entrada(entrada: dict) -> str:
+    """Todo el texto propio de una entrada del corpus, normalizado: el de la
+    norma, su ratio literal, su extracto y el de sus artículos. El mismo que
+    junta la revisión de las citas literales para el corpus entero."""
+    partes = [
+        _normalizar(entrada.get(campo, "") or "")
+        for campo in ("texto", "ratio_literal", "extracto_judicial")
+    ]
+    partes += [
+        _normalizar((a or {}).get("texto", "") or "")
+        for a in (entrada.get("articulos") or {}).values()
+        if isinstance(a, dict)
+    ]
+    return " ".join(p for p in partes if p)
+
+
+def _norma_que_nombra_antes(texto: str, ini: int, fin: int, normas: dict) -> Optional[str]:
+    """La clave de la ÚNICA norma que la oración nombra antes de la cita, o None."""
+    if _REFERENCIA_DETRAS_DE_LA_CITA.match(texto[fin : fin + 40]):
+        return None
+    desde, _ = _tramo_de_la_oracion(texto, ini, fin)
+    antes = texto[desde:ini]
+    # Si en la misma oración hubo otra cita, cuenta solo lo que va después de ella.
+    cierres = list(_CIERRE_DE_OTRA_CITA.finditer(antes[:-1]))
+    if cierres:
+        antes = antes[cierres[-1].end() :]
+    claves: set[str] = set()
+    for m in PAT_NORMA_ENTERA.finditer(antes):
+        tipo, numero, anio = m.group(1), m.group(2), m.group(3)
+        if len(anio) == 2:
+            anio = ("20" if int(anio) < 50 else "19") + anio
+        clave = _buscar_clave_norma(tipo[:3].lower(), numero, anio, normas)
+        if clave is None:
+            return None  # nombra una norma que el corpus no tiene: no se sabe
+        claves.add(clave)
+    return claves.pop() if len(claves) == 1 else None
+
+
+def _cita_de_otra_norma(
+    texto: str, cita: str, pedazos: list[str], normas: dict, textos: dict
+) -> Optional[tuple[str, str]]:
+    """(la norma que nombra el escrito, la fuente donde de verdad está la frase),
+    si la frase no está en la norma que se nombra y sí en otra. None si no."""
+    ini = texto.find(cita)
+    if ini < 0:
+        return None
+    clave = _norma_que_nombra_antes(texto, ini, ini + len(cita), normas)
+    if not clave:
+        return None
+
+    def _de(k: str) -> str:
+        if k not in textos:
+            textos[k] = _texto_de_la_entrada(normas.get(k) or {})
+        return textos[k]
+
+    propia = _de(clave)
+    if not propia or _pedazo_que_no_esta(pedazos, propia, entera=False) is None:
+        return None
+    for otra in normas:
+        if otra == clave:
+            continue
+        texto_otra = _de(otra)
+        if texto_otra and _pedazo_que_no_esta(pedazos, texto_otra, entera=False) is None:
+            return _con_articulo(normas, clave), _con_articulo(normas, otra)
+    return None
+
+
+def _con_articulo(normas: dict, clave: str) -> str:
+    """«la Resolución 2284 de 2023», «el Decreto 4747 de 2007»: para que el aviso
+    se lea como frase."""
+    nombre = str((normas.get(clave) or {}).get("nombre") or clave).strip()
+    primera = nombre.split(" ")[0].upper() if nombre else ""
+    if primera in ("DECRETO", "ACUERDO", "CÓDIGO", "CODIGO", "CONCEPTO", "AUTO"):
+        return "el " + nombre
+    return "la " + nombre
+
+
+class _NormaDeUnaLista:
+    """Una norma de una enumeración en plural. Se deja leer como el `re.Match` de la
+    forma en singular: `start()`, `end()` y `groups()` (número y año)."""
+
+    __slots__ = ("_inicio", "_fin", "_numero", "_anio")
+
+    def __init__(self, inicio: int, fin: int, numero: str, anio: str):
+        self._inicio, self._fin, self._numero, self._anio = inicio, fin, numero, anio
+
+    def start(self) -> int:
+        return self._inicio
+
+    def end(self) -> int:
+        return self._fin
+
+    def groups(self) -> tuple[str, str]:
+        return (self._numero, self._anio)
+
+
+class _NormasEnPlural:
+    """«LAS RESOLUCIONES 4331 DE 2012 Y 3047 DE 2008»: cada norma de la lista.
+
+    03-12-2026 (visto el 25-11-2026 y dejado sin tocar). El patrón en singular exige
+    «Resolución», y en una enumeración la palabra va una sola vez y en plural: ninguna
+    de las normas de la lista se contaba como cita, y una inventada pasaba sin revisar.
+    Tiene `finditer` y `search`, como un patrón, para ir en `_PATRONES_DE_NORMA`.
+
+    La lista llega hasta donde siga «número de año» detrás de una coma o de «y»: en
+    «…Y 3047 DE 2008 Y EL DECRETO 4747 DE 2007» el decreto lo lee su propio patrón."""
+
+    _UNA = _ANTES_DEL_NUMERO + r"\d{1,5}\s+del?\s+\d{4}"
+    # «LAS RESOLUCIONES Nos. 4331 DE 2012 Y 3047 DE 2008»: el «Nos.» va una sola vez.
+    _NUMEROS = r"(?:(?:N[úu]meros|N[úu]ms\.?|Nros\.?|Nos\.?)\s*)?"
+    _NUMERO_Y_ANIO = re.compile(r"(\d{1,5})\s+del?\s+(\d{4})", re.IGNORECASE)
+
+    def __init__(self, plural: str):
+        self._lista = re.compile(
+            rf"\b{plural}\s+{self._NUMEROS}({self._UNA}(?:\s*(?:[,;]|\b[ye]\b)\s*{self._UNA})*)",
+            re.IGNORECASE,
+        )
+
+    def finditer(self, texto: str):
+        for lista in self._lista.finditer(texto):
+            desde = lista.start(1)
+            for una in self._NUMERO_Y_ANIO.finditer(lista.group(1)):
+                yield _NormaDeUnaLista(
+                    desde + una.start(), desde + una.end(), una.group(1), una.group(2)
+                )
+
+    def search(self, texto: str):
+        return next(self.finditer(texto), None)
+
+
+_PATRONES_DE_NORMA: tuple[tuple[Any, str], ...] = (
+    (PAT_RESOLUCION, "Resolución"),
+    (PAT_DECRETO, "Decreto"),
+    (PAT_LEY, "Ley"),
+    (PAT_ACUERDO, "Acuerdo"),
+    (PAT_CIRCULAR, "Circular"),
+    (_NormasEnPlural("Resoluciones"), "Resolución"),
+    (_NormasEnPlural("Decretos"), "Decreto"),
+    # Como `PAT_LEY`: «DECRETOS LEYES 1295 DE 1994» son decretos con fuerza de ley.
+    (_NormasEnPlural(r"(?<![Dd][Ee][Cc][Rr][Ee][Tt][Oo][Ss][\-\s])Leyes"), "Ley"),
+    (_NormasEnPlural("Acuerdos"), "Acuerdo"),
+    (_NormasEnPlural("Circulares"), "Circular"),
+)
+
+
+def normas_que_ya_no_regian(texto: str, primer_dia) -> list[tuple[int, int, str]]:
+    """Las normas que `texto` nombra y que ya estaban derogadas el primer día de la
+    atención: (inicio, fin, «Resolución 3047 de 2008»), en el orden del texto.
+
+    Es la regla con que `verificar_citas` marca NORMA_DEROGADA en ALTA, que deja el
+    escrito NO LISTO (05-10-2026, GL-4917): la fecha de la derogatoria del corpus
+    (`derogada_desde`) contra el primer día que consta en el RIPS. Sin ese día, o
+    sin la fecha de la derogatoria, no se sabe, y la norma no se cuenta.
+
+    25-11-2026 (HUS0000577566, FAMISANAR, tarea 52): con esto se sabe, antes de
+    armar el prompt, qué cláusula del contrato no se puede citar entre comillas.
+    """
+    dia = _como_fecha(primer_dia)
+    if dia is None or not texto:
+        return []
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas
+    except Exception:  # noqa: BLE001 - sin corpus no se sabe; el revisor ya lo avisa
+        return []
+    halladas: list[tuple[int, int, str]] = []
+    for pat, tipo_label in _PATRONES_DE_NORMA:
+        for m in pat.finditer(texto):
+            grupos = [g for g in m.groups() if g]
+            if len(grupos) < 2:
+                continue
+            numero, anio = grupos[0], grupos[1]
+            if len(anio) == 2:
+                anio = "20" + anio if int(anio) < 50 else "19" + anio
+            clave = _buscar_clave_norma(tipo_label[:3].lower(), numero, anio, normas)
+            ficha = (normas.get(clave) or {}) if clave else {}
+            if ficha.get("vigente") is not False:
+                continue
+            desde = _como_fecha(ficha.get("derogada_desde"))
+            if desde and dia >= desde:
+                halladas.append((m.start(), m.end(), f"{tipo_label} {numero} de {anio}"))
+    return sorted(halladas)
+
+
 def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
@@ -3993,13 +4315,7 @@ def verificar_citas(
     )
 
     # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
-    for pat, tipo_label in (
-        (PAT_RESOLUCION, "Resolución"),
-        (PAT_DECRETO, "Decreto"),
-        (PAT_LEY, "Ley"),
-        (PAT_ACUERDO, "Acuerdo"),
-        (PAT_CIRCULAR, "Circular"),
-    ):
+    for pat, tipo_label in _PATRONES_DE_NORMA:
         for m in pat.finditer(texto):
             total_citas += 1
             grupos = [g for g in m.groups() if g]
@@ -4116,6 +4432,50 @@ def verificar_citas(
                             ),
                         }
                     )
+                else:
+                    # 01-12-2026 (Fase 0 del plan de normativa, MG-36): la norma
+                    # SUSPENDIDA. La Circular 030 de 2013 lo está hasta el 28-02-2027
+                    # (Circular Conjunta 34 de 2026) y la Res. 1563 de 2026 hasta el
+                    # 14-02-2027. Se avisa con el mismo hallazgo de la derogada y en
+                    # MEDIA: no deja el escrito NO LISTO (eso, para la derogada, lo
+                    # decidió Yesid el 05-10; para la suspendida no hay decisión) y
+                    # `dictamen_postprocesor` no le borra la oración, como a la
+                    # derogada. Si el escrito ya dice que está suspendida, no se avisa.
+                    from app.services.normativa_completa import estado_de_la_norma
+
+                    _est = estado_de_la_norma(normas[clave])
+                    if (
+                        _est["estado"] == "suspendida"
+                        and not any(a <= m.start() < b for a, b in _tabla_de_soportes)
+                        and not re.search(
+                            r"SUSPENDID|SUSPENSI[ÓO]N",
+                            _oracion_de(_escrito, m.start(), m.end()),
+                            re.IGNORECASE,
+                        )
+                    ):
+                        _hasta = (
+                            f" hasta el {_est['hasta'].strftime('%d-%m-%Y')}"
+                            if _est["hasta"]
+                            else ""
+                        )
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "MEDIA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La {tipo_label} {numero} de {anio} está suspendida"
+                                    f"{_hasta}"
+                                    + (f": la suspendió {_est['por']}" if _est["por"] else ".")
+                                    + " Mientras dure la suspensión, la entidad puede "
+                                    "contestar que no se aplica."
+                                ),
+                                "sugerencia": (
+                                    "Si el escrito la necesita, diga que está suspendida y "
+                                    "hasta cuándo; si no, quítela."
+                                ),
+                            }
+                        )
 
     # 2. Verificar Sentencias
     for m in PAT_SENTENCIA.finditer(texto):
@@ -4299,6 +4659,40 @@ def verificar_citas(
                             ),
                         }
                     )
+            else:
+                # 01-12-2026 (Fase 1 del plan de normativa, MG-36): el artículo SÍ está
+                # cargado. Antes de la Fase 1 casi ninguno lo estaba y toda cita salía
+                # en el aviso de arriba; al cargar el texto, ese aviso se apagaba y la
+                # paráfrasis falsa pasaba callada («RESOLUCIÓN 2284/2023, ARTÍCULO 1,
+                # QUE DELIMITA LOS CRITERIOS DE EXCLUSIÓN», papel c08 de la 549506: el
+                # art. 1 es el objeto de la resolución). Se mira lo que la cláusula
+                # le atribuye contra el texto del artículo, con la regla estrecha de la
+                # norma entera (28-10): se avisa solo si no trae ni una palabra suya.
+                # Va en BAJA, como antes: no frena el escrito ni le borra nada.
+                _ajeno = _lo_que_no_trae_el_articulo(
+                    texto, art_num, norma_tipo, norma_num, norma_anio, arts
+                )
+                if _ajeno:
+                    _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    _corto = _ajeno[:160] + ("…" if len(_ajeno) > 160 else "")
+                    issues.append(
+                        {
+                            "tipo": "ARTICULO_NO_VERIFICABLE",
+                            "severidad": "BAJA",
+                            "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                            "detalle": (
+                                f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
+                                f"tiene el texto del art. {art_num}, y lo que el escrito le "
+                                f"atribuye («{_corto}») no trae ni una palabra de ese texto. "
+                                "Puede ser una paráfrasis: compárelo con el texto oficial "
+                                "antes de radicar."
+                            ),
+                            "sugerencia": (
+                                "Cite el artículo que de verdad dice eso, o use este para lo "
+                                "que sí dice: su texto está en la biblioteca de normas."
+                            ),
+                        }
+                    )
 
     # 3b. Contenido atribuido a un artículo real que ese artículo no tiene.
     total_citas += _verificar_atribuciones(texto, issues, normas)
@@ -4418,10 +4812,12 @@ def verificar_citas(
                 _normalizar(x) for x in textos_literales_del_anexo()
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
-            pass
+            pass  # adorno: sin el anexo se verifica como antes: con el corpus del motor
         # Los textos originales, con su nombre: solo se arman si alguna cita no
         # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
         _fuentes_armadas: list[list[tuple[str, str, str]]] = []
+        # El texto de cada norma, normalizado, cuando una cita lo necesita (23-11).
+        _textos_por_norma: dict[str, str] = {}
 
         def _fuentes() -> list[tuple[str, str, str]]:
             if not _fuentes_armadas:
@@ -4573,6 +4969,29 @@ def verificar_citas(
             # compara cada pedazo entre puntos suspensivos; lo que viene de la
             # glosa o los soportes no cuenta. Solo en la revisión final, con la
             # evidencia, y sin que ninguna red la reescriba (ver arriba).
+            # 23-11-2026: está en el corpus, pero ¿en la norma que se nombra?
+            if not _es_de_clausula:
+                ajena = _cita_de_otra_norma(texto, cita, pedazos, normas, _textos_por_norma)
+                if ajena:
+                    nombrada, de_verdad = ajena
+                    issues.append(
+                        {
+                            "tipo": "CITA_LITERAL_FALSA",
+                            "severidad": "ALTA",
+                            "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                            "detalle": (
+                                f"El escrito se la atribuye a {nombrada}, y esa frase no está "
+                                f"en ella: es de {de_verdad}. Así radicada, la entidad abre "
+                                f"{nombrada}, no la encuentra y desestima la defensa."
+                            ),
+                            "sugerencia": (
+                                f"Quítela, o cítela de {de_verdad} si de verdad sirve para este "
+                                f"caso. De {nombrada} deje solo lo que sí dice."
+                            ),
+                            "forma": "de_otra_norma",
+                        }
+                    )
+                    continue
             if evidencia is None:
                 continue
             fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)

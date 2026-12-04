@@ -271,7 +271,9 @@ class TestCaso3ElFrenoDelCobroDoble:
         r, recibido = _motor(monkeypatch, GLOSA_3, [ESCRITO_3, FORMULA_3])
         assert len(recibido) >= 2, "El escrito que niega el cobro doble no pidió segundo intento."
         assert _PEDIDO_COBRO_DOBLE in recibido[1][1]
-        assert "si se confirma el doble cobro, reconoce ese valor" in recibido[1][1]
+        assert (
+            "y lo pondrá a disposición de la entidad en la mesa de conciliación" in recibido[1][1]
+        )
         assert _MOTIVO_COBRO_DOBLE not in (r.motivos_bloqueo or [])
 
     def test_si_la_ia_insiste_queda_no_listo(self, monkeypatch):

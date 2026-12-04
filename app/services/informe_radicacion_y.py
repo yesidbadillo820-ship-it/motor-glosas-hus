@@ -55,6 +55,7 @@ from typing import Callable, Iterable, Optional
 
 from app.core import carpetas_del_servidor
 from app.services import evidencia_radicacion as ev
+from app.services.causales_devolucion import es_causal_de_devolucion
 
 logger = logging.getLogger("motor_glosas.informe_radicacion_y")
 
@@ -670,7 +671,9 @@ def listar_carpetas(
                     try:
                         if d.is_file() and not es_del_sistema(d.name):
                             filas.append(Archivo(d.path, d.name, d.stat().st_size))
-                    except OSError:
+                    except (
+                        OSError
+                    ):  # adorno: un archivo que no se deja mirar se salta; se listan los demás
                         continue
             return carpeta, filas
         except OSError as e:
@@ -814,9 +817,6 @@ def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
     return por_clave, {"filas": len(filas), "ultima_carga": ultima}
 
 
-_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
-
-
 def _numero(texto) -> int:
     """El consecutivo del DGH como número, para saber cuál es el más reciente."""
     digitos = re.sub(r"\D", "", str(texto or ""))
@@ -864,7 +864,6 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         G.valor_objetado,
         G.valor_aceptado,
         G.estado,
-        G.es_devolucion,
         G.codigo_glosa,
         G.creado_en,
         G.consecutivo_dgh,
@@ -887,7 +886,11 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         d = por_clave[clave]
         valor = float(g.valor_objetado or 0)
         codigo = (g.codigo_glosa or "").strip().upper()
-        if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
+        # 23-11-2026 (P-227, PN-73; Yesid: «Como glosas, en todo»): la devolución
+        # se reconoce por su causal (DE…, Res. 2284), como en la recepción desde
+        # PN-45; la «S» de «DEVOLUCION S/N» en la hoja de glosas ya no la vuelve
+        # devolución.
+        if es_causal_de_devolucion(codigo):
             d["devuelta"] = True
             d["valor_devuelto"] = max(d["valor_devuelto"], valor)
             if codigo:
@@ -985,8 +988,10 @@ def carpeta_notificaciones() -> str:
                 valor = linea.strip().strip('"')
                 if valor and not valor.startswith("#"):
                     return valor
-    except OSError:
-        pass
+    except OSError as e:
+        # Antes se callaba (28-11-2026): se usaba la carpeta de siempre sin decir que la
+        # configurada no se pudo leer.
+        logger.warning(f"[INFORME-Y] No pude leer {ruta}: uso la carpeta de siempre ({e})")
     return os.getenv("NOTIFICACIONES_GLOSAS_ROOT") or CARPETA_NOTIFICACIONES
 
 
@@ -3470,7 +3475,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         if tmp.exists():
             try:
                 tmp.unlink()
-            except OSError:
+            except OSError:  # adorno: borrar el temporal es limpieza; el informe ya quedó guardado
                 pass
 
 
@@ -3513,8 +3518,10 @@ def _guardar_estado() -> None:
         ruta.parent.mkdir(parents=True, exist_ok=True)
         datos = {k: _ESTADO.get(k) for k in ("estado", "inicio", "fin", "pedido_por", "error")}
         ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as e:
+        # Antes se callaba (28-11-2026): el estado sigue en memoria, pero si el motor se
+        # reinicia, la pantalla no sabría que el informe estaba corriendo o en qué terminó.
+        logger.warning(f"[INFORME-Y] No pude guardar en disco cómo va el informe: {e}")
 
 
 def _estado_de_antes() -> None:
@@ -3548,7 +3555,7 @@ def _informes_por_fecha() -> list[tuple[float, Path]]:
     for p in carpeta.glob("INFORME_RADICACION_Y_*.xlsx"):
         try:
             salida.append((p.stat().st_mtime, p))
-        except OSError:
+        except OSError:  # adorno: un informe que no se deja mirar se salta de la lista
             continue
     return sorted(salida)
 
@@ -3673,7 +3680,7 @@ def _guardar_solo_los_ultimos(cuantos: int) -> None:
     for _t, p in _informes_por_fecha()[:-cuantos]:
         try:
             p.unlink()
-        except OSError:
+        except OSError:  # adorno: un informe viejo abierto en Excel no se deja borrar; se intenta en la próxima corrida
             pass
 
 

@@ -694,6 +694,81 @@
     "reclama_una_plata",
     "identifica_a_la_entidad"
    ]
+  },
+  {
+   "id": "real_577180_c01_FA0101_129A02",
+   "descripcion": "Papel real de la factura HUS0000577180, concepto 1 · FA0101 · 129A02 · $ 438.400",
+   "fuente": "HUS0000577180.pdf",
+   "concepto": 1,
+   "cups": "129A02",
+   "factura": "HUS0000577180",
+   "eps": "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+   "consecutivo": "GL-11530",
+   "codigo_glosa": "FA0101",
+   "valor_objetado": "$ 438.400",
+   "codigo_respuesta": "RE9901",
+   "texto": "ESE HOSPITAL UNIVERSITARIO DE SANTANDER\nNIT 900.006.037-4 · Bucaramanga, Santander\nRESPUESTA A GLOSA / OBJECIÓN\nBucaramanga, 1 de diciembre de 2026\nEntidad FUNDACION SALUD MIA EPS CONTRIBUTIVO\nFactura HUS0000577180\nPaciente <PACIENTE>\nN° Radicado GI-33-5783-2026\nConsecutivo GL-11530\nValor Valor\nConcepto de la objeción Concepto de la respuesta Servicio\nobjetado aceptado\nINTERNACION ADULTOS\nFA0101 — Estancia u\nCOMPLEJIDAD ALTA\nobservación de urgencias: el RE9901 — GLOSA NO\nHABITACION MULTIPLE\ncargo relacionado/justificado en ACEPTADA - SUBSANADA $ 438.400 $ 0\n(CUPS 129A02; CÓDIGO\nsoportes presenta diferencia EN SU TOTALIDAD\nPROPIO DEL HUS\ncon las cantidades facturadas.\n129A02H)\nRESPUESTA DEL HOSPITAL\nESE HUS NO ACEPTA LA GLOSA FA0101 POR CONCEPTO DE ESTANCIA, INTERPUESTA POR\nFUNDACION SALUD MIA EPS CONTRIBUTIVO, RESPECTO DEL SERVICIO INTERNACION ADULTOS\nCOMPLEJIDAD ALTA HABITACION MULTIPLE, CUPS 129A02H, POR VALOR OBJETADO DE $ 438.400, EN\nLA FACTURA HUS0000577180. LA PACIENTE INGRESÓ A LA INSTITUCIÓN EL 8 DE OCTUBRE DE 2026 A\nLAS 8:50 A. M. Y EGRESÓ EL 11 DE OCTUBRE A LAS 2:16 P. M., SEGÚN LA EPICRISIS\n(EPI_900006037_HUS577180.PDF, PÁGINA 1). DESDE SU VALORACIÓN EN URGENCIAS SE INDICÓ LA\nHOSPITALIZACIÓN: EL PLAN DEL 8 DE OCTUBRE ES HOSPITALIZACIÓN EN URGENCIAS\nGINECOOBSTÉTRICAS (HAU_900006037_HUS577180.PDF, PÁGINA 3). POR ESO LOS TRES DÍAS\nFACTURADOS SON LOS DÍAS 8, 9 Y 10 DE OCTUBRE. LA PERMANENCIA EN URGENCIAS, ANTES DEL\nTRASLADO A LA CAMA GINE18 EL 9 DE OCTUBRE, SUPERÓ LAS SEIS HORAS, Y EL DECRETO 2423 DE\n1996, ARTÍCULO 47, PARÁGRAFO 2 (MANUAL TARIFARIO SOAT), DISPONE QUE CUANDO LA\nPERMANENCIA EN OBSERVACIÓN DE URGENCIAS SUPERA LAS SEIS HORAS SE RECONOCE COMO\nESTANCIA EN HABITACIÓN DE CUATRO O MÁS CAMAS, SEGÚN EL NIVEL DE LA INSTITUCIÓN. EN\nCUANTO A LA AUTORIZACIÓN, LA ENTIDAD REGISTRÓ LA ESTANCIA DE LOS DÍAS 8 Y 9 DE OCTUBRE\n(PDE_900006037_HUS577180.PDF, PÁGINA 12), Y EL HOSPITAL SOLICITÓ EL 13 DE OCTUBRE, DENTRO\nDE LOS TIEMPOS NORMATIVOS, LA AUTORIZACIÓN DE LA ESTANCIA DEL 8 AL 11 DE OCTUBRE JUNTO\nCON LOS PROCEDIMIENTOS (PDE_900006037_HUS577180.PDF, PÁGINAS 49 Y 50). LO ANTERIOR,\nCONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN 2284 DE 2023. POR LO EXPUESTO, SE\nSOLICITA EL LEVANTAMIENTO DE LA GLOSA.\nFUNDAMENTO NORMATIVO\n1. RESOLUCIÓN 2284/2023\n2. DECRETO 4747/2007\n3. RESOLUCIÓN 1995/1999\nRELACIÓN DE SOPORTES APORTADOS\n# Documento\n1 Factura electrónica de venta (FEV_900006037_HUS577180.pdf)\n2 Historia clínica (HEV_900006037_HUS577180.pdf)\n3 Comprobante de recibido de cobro (CRC_900006037_HUS577180.PDF)\n4 Descripción quirúrgica (DQX_900006037_HUS577180.pdf)\n5 Epicrisis (EPI_900006037_HUS577180.pdf)\n6 Hoja de administración de medicamentos (HAM_900006037_HUS577180.pdf)\n7 Hoja de atención de urgencias (HAU_900006037_HUS577180.pdf)\n8 Orden o prescripción facultativa (OPF_900006037_HUS577180.pdf)\n9 Evidencia del envío del trámite respectivo (PDE_900006037_HUS577180.pdf)\n10 Resultado de los procedimientos de apoyo diagnóstico (PDX_900006037_HUS577180.pdf)\n11 Registro de anestesia (RAN_900006037_HUS577180.pdf)\nFirma y sello — ESE HUS Fecha de radicación ante la entidad\nCualquier información sobre esta respuesta a los correos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+   "defectos_conocidos": []
+  },
+  {
+   "id": "real_577180_c02_SO5801_662201",
+   "descripcion": "Papel real de la factura HUS0000577180, concepto 2 · SO5801 · 662201 · $ 353.463",
+   "fuente": "HUS0000577180.pdf",
+   "concepto": 2,
+   "cups": "662201",
+   "factura": "HUS0000577180",
+   "eps": "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+   "consecutivo": "GL-11537",
+   "codigo_glosa": "SO5801",
+   "valor_objetado": "$ 353.463",
+   "codigo_respuesta": "RE9901",
+   "texto": "ESE HOSPITAL UNIVERSITARIO DE SANTANDER\nNIT 900.006.037-4 · Bucaramanga, Santander\nRESPUESTA A GLOSA / OBJECIÓN\nBucaramanga, 1 de diciembre de 2026\nEntidad FUNDACION SALUD MIA EPS CONTRIBUTIVO\nFactura HUS0000577180\nPaciente <PACIENTE>\nN° Radicado GI-33-5783-2026\nConsecutivo GL-11537\nValor Valor\nConcepto de la objeción Concepto de la respuesta Servicio\nobjetado aceptado\nABLACION U OCLUSION\nSO5801 —\nRE9901 — GLOSA NO DE TROMPA DE\nAusencia/inconsistencia en\nACEPTADA - SUBSANADA FALOPIO BILATERAL $ 353.463 $ 0\nsoportes de procedimientos\nEN SU TOTALIDAD POR LAPAROTOMIA\nquirúrgicos/intervencionistas.\n(CUPS 662201)\nRESPUESTA DEL HOSPITAL\nESE HUS NO ACEPTA LA GLOSA SO5801 POR CONCEPTO DE SOPORTES DE PROCEDIMIENTOS\nQUIRÚRGICOS, INTERPUESTA POR FUNDACION SALUD MIA EPS CONTRIBUTIVO, RESPECTO DEL\nSERVICIO ABLACION U OCLUSION DE TROMPA DE FALOPIO BILATERAL POR LAPAROTOMIA, CUPS\n662201, POR VALOR OBJETADO DE $ 353.463, EN LA FACTURA HUS0000577180. EL PROCEDIMIENTO\nSOBRE LAS DOS TROMPAS ESTÁ EN LA DESCRIPCIÓN QUIRÚRGICA\n(DQX_900006037_HUS577180.PDF, PÁGINAS 2 Y 3): EN EL MISMO ACTO DE LA HISTERECTOMÍA\nABDOMINAL TOTAL SE RESECARON LA TROMPA IZQUIERDA Y LA DERECHA, Y ESA DESCRIPCIÓN\nREGISTRA COMO EJECUTADO EL CÓDIGO 662201. EFECTIVAMENTE, LO REALIZADO ES UNA\nSALPINGECTOMÍA BILATERAL, PERO AL HOMOLOGARLA AL MANUAL TARIFARIO SOAT\nCORRESPONDE AL GRUPO QUIRÚRGICO 7, MIENTRAS QUE EL CÓDIGO FACTURADO ES DEL GRUPO\nQUIRÚRGICO 6: EL CÓDIGO FACTURADO TIENE MENOR VALOR QUE LO PRACTICADO, Y LA\nDIFERENCIA EN LA DENOMINACIÓN NO DA LUGAR A DESCONTAR EL PROCEDIMIENTO. LO ANTERIOR,\nCONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN 2284 DE 2023. POR LO EXPUESTO, SE\nSOLICITA EL LEVANTAMIENTO DE LA GLOSA.\nFUNDAMENTO NORMATIVO\n1. RESOLUCIÓN 2284 DE 2023\n2. DECRETO 4747 DE 2007\n3. RESOLUCIÓN 1995 DE 1999\nRELACIÓN DE SOPORTES APORTADOS\n# Documento\n1 Factura electrónica de venta (FEV_900006037_HUS577180.pdf)\n2 Historia clínica (HEV_900006037_HUS577180.pdf)\n3 Comprobante de recibido de cobro (CRC_900006037_HUS577180.PDF)\n4 Descripción quirúrgica (DQX_900006037_HUS577180.pdf)\n5 Epicrisis (EPI_900006037_HUS577180.pdf)\n6 Hoja de administración de medicamentos (HAM_900006037_HUS577180.pdf)\n7 Hoja de atención de urgencias (HAU_900006037_HUS577180.pdf)\n8 Orden o prescripción facultativa (OPF_900006037_HUS577180.pdf)\n9 Evidencia del envío del trámite respectivo (PDE_900006037_HUS577180.pdf)\n10 Resultado de los procedimientos de apoyo diagnóstico (PDX_900006037_HUS577180.pdf)\n11 Registro de anestesia (RAN_900006037_HUS577180.pdf)\nFirma y sello — ESE HUS Fecha de radicación ante la entidad\nCualquier información sobre esta respuesta a los correos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+   "defectos_conocidos": []
+  },
+  {
+   "id": "real_577180_c03_FA0802_898201",
+   "descripcion": "Papel real de la factura HUS0000577180, concepto 3 · FA0802 · 898201 · $ 202.775",
+   "fuente": "HUS0000577180.pdf",
+   "concepto": 3,
+   "cups": "898201",
+   "factura": "HUS0000577180",
+   "eps": "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+   "consecutivo": "GL-11531",
+   "codigo_glosa": "FA0802",
+   "valor_objetado": "$ 202.775",
+   "codigo_respuesta": "RE9901",
+   "texto": "ESE HOSPITAL UNIVERSITARIO DE SANTANDER\nNIT 900.006.037-4 · Bucaramanga, Santander\nRESPUESTA A GLOSA / OBJECIÓN\nBucaramanga, 1 de diciembre de 2026\nEntidad FUNDACION SALUD MIA EPS CONTRIBUTIVO\nFactura HUS0000577180\nPaciente <PACIENTE>\nN° Radicado GI-33-5783-2026\nConsecutivo GL-11531\nValor Valor\nConcepto de la objeción Concepto de la respuesta Servicio\nobjetado aceptado\nFA0802 — Apoyos diagnósticos\nfacturados separadamente\ncuando están INCLUIDOS uno\nen el otro. Defensa central:\ndemostrar que el apoyo ESTUDIO DE\ndiagnóstico (ej. TP, laboratorios, RE9901 — GLOSA NO COLORACION BASICA\nimágenes) es un ESTUDIO ACEPTADA - SUBSANADA EN ESPECIMEN DE $ 202.775 $ 0\nINDEPENDIENTE solicitado por EN SU TOTALIDAD RECONOCIMIENTO\ncriterio médico, NO es un (CUPS 898201)\nestudio derivado o incluido\ndentro de otro. Citar Manual\nTarifario SOAT (Decreto\n2423/1996) como referente.\nRESPUESTA DEL HOSPITAL\nESE HUS NO ACEPTA LA GLOSA FA0802 POR CONCEPTO DE APOYOS DIAGNÓSTICOS INCLUIDOS UNO\nEN OTRO, INTERPUESTA POR FUNDACION SALUD MIA EPS CONTRIBUTIVO, RESPECTO DEL SERVICIO\nESTUDIO DE COLORACION BASICA EN ESPECIMEN DE RECONOCIMIENTO, CUPS 898201, POR VALOR\nOBJETADO DE $ 202.775, EN LA FACTURA HUS0000577180. EL ESTUDIO OBJETADO NO ESTÁ\nCOMPRENDIDO EN EL ESTUDIO DEL ÚTERO CON EVALUACIÓN DE MÁRGENES: CADA ESTUDIO TIENE\nUN OBJETIVO DIFERENTE Y ANALIZA UN ÓRGANO DIFERENTE. EL ESTUDIO CON RESECCIÓN DE\nMÁRGENES CORRESPONDE AL ÚTERO, Y LAS DOS UNIDADES DEL ESTUDIO DE COLORACIÓN BÁSICA\nEN ESPÉCIMEN DE RECONOCIMIENTO (CUPS 898201) CORRESPONDEN A LAS DOS TROMPAS, QUE SE\nRESECARON EN EL MISMO ACTO QUIRÚRGICO Y SE ENVIARON A PATOLOGÍA JUNTO CON EL ÚTERO\n(DQX_900006037_HUS577180.PDF, PÁGINA 3). LOS ESTUDIOS FUERON SOLICITADOS POR\nGINECOOBSTETRICIA EN LA HISTORIA CLÍNICA (HEV_900006037_HUS577180.PDF, PÁGINAS 63 Y 64).\nLO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN 2284 DE 2023. POR LO\nEXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.\nContrato NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)\nTarifa aplicada NO DETERMINADA (FALTA LA FECHA DEL SERVICIO)\nFUNDAMENTO NORMATIVO\n1. RESOLUCIÓN 2284/2023\n2. DECRETO 4747/2007\n3. LEY 1438/2011\nRELACIÓN DE SOPORTES APORTADOS\n# Documento\n1 Factura electrónica de venta (FEV_900006037_HUS577180.pdf)\n2 Historia clínica (HEV_900006037_HUS577180.pdf)\n3 Comprobante de recibido de cobro (CRC_900006037_HUS577180.PDF)\n4 Descripción quirúrgica (DQX_900006037_HUS577180.pdf)\n5 Epicrisis (EPI_900006037_HUS577180.pdf)\n6 Hoja de administración de medicamentos (HAM_900006037_HUS577180.pdf)\n7 Hoja de atención de urgencias (HAU_900006037_HUS577180.pdf)\n8 Orden o prescripción facultativa (OPF_900006037_HUS577180.pdf)\n9 Evidencia del envío del trámite respectivo (PDE_900006037_HUS577180.pdf)\n10 Resultado de los procedimientos de apoyo diagnóstico (PDX_900006037_HUS577180.pdf)\n11 Registro de anestesia (RAN_900006037_HUS577180.pdf)\nFirma y sello — ESE HUS Fecha de radicación ante la entidad\nCualquier información sobre esta respuesta a los correos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+   "defectos_conocidos": []
+  },
+  {
+   "id": "real_577180_c04_SO0801_903883H",
+   "descripcion": "Papel real de la factura HUS0000577180, concepto 4 · SO0801 · 903883H · $ 23.500",
+   "fuente": "HUS0000577180.pdf",
+   "concepto": 4,
+   "cups": "903883H",
+   "factura": "HUS0000577180",
+   "eps": "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+   "consecutivo": "GL-11532",
+   "codigo_glosa": "SO0801",
+   "valor_objetado": "$ 23.500",
+   "codigo_respuesta": "RE9901",
+   "texto": "ESE HOSPITAL UNIVERSITARIO DE SANTANDER\nNIT 900.006.037-4 · Bucaramanga, Santander\nRESPUESTA A GLOSA / OBJECIÓN\nBucaramanga, 1 de diciembre de 2026\nEntidad FUNDACION SALUD MIA EPS CONTRIBUTIVO\nFactura HUS0000577180\nPaciente <PACIENTE>\nN° Radicado GI-33-5783-2026\nConsecutivo GL-11532\nValor Valor\nConcepto de la objeción Concepto de la respuesta Servicio\nobjetado aceptado\nGLUCOSA\nSO0801 — SEMIAUTOMATIZADA\nRE9901 — GLOSA NO\nAusencia/inconsistencia en [GLUCOMETRIA] (CUPS\nACEPTADA - SUBSANADA $ 23.500 $ 0\nsoportes que evidencian la 903883; CÓDIGO\nEN SU TOTALIDAD\npráctica del apoyo diagnóstico. PROPIO DEL HUS\n903883H)\nRESPUESTA DEL HOSPITAL\nESE HUS NO ACEPTA LA GLOSA SO0801 POR CONCEPTO DE SOPORTES DEL APOYO DIAGNÓSTICO,\nINTERPUESTA POR FUNDACION SALUD MIA EPS CONTRIBUTIVO, RESPECTO DEL SERVICIO\nGLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA, CUPS 903883H, POR VALOR OBJETADO DE $ 23.500,\nEN CINCO RENGLONES DE $ 4.700, EN LA FACTURA HUS0000577180. LAS GLUCOMETRÍAS TIENEN\nORDEN MÉDICA: GLUCOMETRÍA EN AYUNAS Y UNA HORA DESPUÉS DE CADA COMIDA\n(HEV_900006037_HUS577180.PDF, PÁGINA 27), COMO LO RECONOCE LA MISMA ENTIDAD, Y LA HOJA\nDE ADMINISTRACIÓN DE MEDICAMENTOS REGISTRA EL 10 DE OCTUBRE EL USO DE TRES TIRAS DE\nGLUCOMETRÍA (HAM_900006037_HUS577180.PDF, PÁGINA 8). EL HOSPITAL PONE A DISPOSICIÓN DE\nLA ENTIDAD EL REGISTRO DE LAS SIETE GLUCOMETRÍAS REALIZADAS. EL HOSPITAL VERIFICARÁ EL\nREGISTRO DE CADA CONTROL DE GLUCEMIA Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA\nMESA DE CONCILIACIÓN. LO ANTERIOR, CONFORME AL TRÁMITE DE GLOSAS DE LA RESOLUCIÓN\n2284 DE 2023. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.\nFUNDAMENTO NORMATIVO\n1. RESOLUCIÓN 1995 DE 1999\nRELACIÓN DE SOPORTES APORTADOS\n# Documento\n1 Factura electrónica de venta (FEV_900006037_HUS577180.pdf)\n2 Historia clínica (HEV_900006037_HUS577180.pdf)\n3 Comprobante de recibido de cobro (CRC_900006037_HUS577180.PDF)\n4 Descripción quirúrgica (DQX_900006037_HUS577180.pdf)\n5 Epicrisis (EPI_900006037_HUS577180.pdf)\n6 Hoja de administración de medicamentos (HAM_900006037_HUS577180.pdf)\n7 Hoja de atención de urgencias (HAU_900006037_HUS577180.pdf)\n8 Orden o prescripción facultativa (OPF_900006037_HUS577180.pdf)\n9 Evidencia del envío del trámite respectivo (PDE_900006037_HUS577180.pdf)\n10 Resultado de los procedimientos de apoyo diagnóstico (PDX_900006037_HUS577180.pdf)\n11 Registro de anestesia (RAN_900006037_HUS577180.pdf)\nFirma y sello — ESE HUS Fecha de radicación ante la entidad\nCualquier información sobre esta respuesta a los correos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+   "defectos_conocidos": []
+  },
+  {
+   "id": "real_577180_c05_CL0701_SINCUPS",
+   "descripcion": "Papel real de la factura HUS0000577180, concepto 5 · CL0701 ·  · $ 25.880",
+   "fuente": "HUS0000577180.pdf",
+   "concepto": 5,
+   "cups": "",
+   "factura": "HUS0000577180",
+   "eps": "FUNDACION SALUD MIA EPS CONTRIBUTIVO",
+   "consecutivo": "GL-11529",
+   "codigo_glosa": "CL0701",
+   "valor_objetado": "$ 25.880",
+   "codigo_respuesta": "RE9801",
+   "texto": "ESE HOSPITAL UNIVERSITARIO DE SANTANDER\nNIT 900.006.037-4 · Bucaramanga, Santander\nRESPUESTA A GLOSA / OBJECIÓN\nBucaramanga, 1 de diciembre de 2026\nEntidad FUNDACION SALUD MIA EPS CONTRIBUTIVO\nFactura HUS0000577180\nPaciente <PACIENTE>\nN° Radicado GI-33-5783-2026\nConsecutivo GL-11529\nValor Valor\nConcepto de la objeción Concepto de la respuesta Servicio\nobjetado aceptado\nHEPARINA DE BAJO\nRE9801 — GLOSA\nCL0701 — Medicamentos o PESO MOLECULAR\nACEPTADA Y SUBSANADA $ 25.880 $ 12.940\nAPME no son pertinentes. ENOXAPARINA AMP X\nPARCIALMENTE\n40MG/0.4ML\nRESPUESTA DEL HOSPITAL\nESE HUS ACEPTA GLOSA $ 12.940 HEPARINA DE BAJO PESO 40MG, SOBREFACTURACION DE\nMEDICAMENTO. ORDEN MEDICA DEL DIA 10 DE OCTUBRE INDICA: 1 AMPOLLA CADA DIA, SE\nADMINISTRA DIA 10 Y 11 TOTAL 2 AMPOLLAS.\nFUNDAMENTO NORMATIVO\n1. ART. 17 LEY 1751 DE 2015\n2. RESOLUCIÓN 2284/2023\n3. ART. 1 RESOLUCIÓN 1995 DE 1999\nRELACIÓN DE SOPORTES APORTADOS\n# Documento\n1 Factura electrónica de venta (FEV_900006037_HUS577180.pdf)\n2 Historia clínica (HEV_900006037_HUS577180.pdf)\n3 Comprobante de recibido de cobro (CRC_900006037_HUS577180.PDF)\n4 Descripción quirúrgica (DQX_900006037_HUS577180.pdf)\n5 Epicrisis (EPI_900006037_HUS577180.pdf)\n6 Hoja de administración de medicamentos (HAM_900006037_HUS577180.pdf)\n7 Hoja de atención de urgencias (HAU_900006037_HUS577180.pdf)\n8 Orden o prescripción facultativa (OPF_900006037_HUS577180.pdf)\n9 Evidencia del envío del trámite respectivo (PDE_900006037_HUS577180.pdf)\n10 Resultado de los procedimientos de apoyo diagnóstico (PDX_900006037_HUS577180.pdf)\n11 Registro de anestesia (RAN_900006037_HUS577180.pdf)\nFirma y sello — ESE HUS Fecha de radicación ante la entidad\nCualquier información sobre esta respuesta a los correos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+   "defectos_conocidos": []
   }
  ]
 }

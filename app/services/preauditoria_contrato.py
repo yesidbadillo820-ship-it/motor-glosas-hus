@@ -66,7 +66,7 @@ def _a_fecha(valor: Any) -> Optional[datetime]:
         try:
             return datetime.strptime(texto[: len(formato) + 4], formato)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     try:  # último intento: ISO con zona horaria
         return datetime.fromisoformat(texto.replace("Z", "+00:00")).replace(tzinfo=None)
     except ValueError:

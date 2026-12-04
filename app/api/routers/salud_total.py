@@ -119,7 +119,7 @@ def _decodificar_contenido(contenido: bytes) -> str:
         try:
             return contenido.decode(enc)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se lee sin lo que no se entiende
     return contenido.decode("utf-8", errors="ignore")
 
 

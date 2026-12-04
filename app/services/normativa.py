@@ -27,8 +27,9 @@ NORMAS_VIGENTES: dict[str, dict] = {
         "resumen": (
             "Reforma al Sistema de Salud. Art. 56: trámite de pagos (anticipo 50%, "
             "facturación dentro de 22 días). "
-            "Art. 57: TRÁMITE DE GLOSAS — 30 días hábiles para que la EPS formule "
-            "glosas, 15 días hábiles para que la IPS responda. "
+            "Art. 57: TRÁMITE DE GLOSAS — 20 días hábiles para que la EPS formule "
+            "glosas, 15 días hábiles para que la IPS responda y 10 para que la EPS "
+            "decida. "
             "Art. 126: conflictos ante SuperSalud."
         ),
         "tipo": "LEY",
@@ -342,11 +343,12 @@ NORMAS_DEROGADAS: dict[str, dict] = {
 
 import re as _re
 
+# 03-12-2026: «DEL 2008» también, como el revisor de citas (`citation_verifier`).
 _PATRONES = [
-    (_re.compile(r"\bLEY\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "LEY"),
-    (_re.compile(r"\bDECRETO\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "DECRETO"),
-    (_re.compile(r"\bRESOLUCI[ÓO]N\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "RESOLUCION"),
-    (_re.compile(r"\bCIRCULAR\s+(\d{2,5})\s+DE\s+(\d{4})", _re.IGNORECASE), "CIRCULAR"),
+    (_re.compile(r"\bLEY\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "LEY"),
+    (_re.compile(r"\bDECRETO\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "DECRETO"),
+    (_re.compile(r"\bRESOLUCI[ÓO]N\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "RESOLUCION"),
+    (_re.compile(r"\bCIRCULAR\s+(\d{2,5})\s+DEL?\s+(\d{4})", _re.IGNORECASE), "CIRCULAR"),
     (
         _re.compile(r"\bSENTENCIA\s+(T|C|SU)[\s-]?(\d{1,4})\s+DE\s+(\d{4})", _re.IGNORECASE),
         "SENTENCIA",

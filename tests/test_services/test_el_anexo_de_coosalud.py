@@ -83,8 +83,14 @@ class TestElEscritoDeCoosalud:
     GLOSA = "TA2901 MAYOR VALOR COBRADO (890701-CONSULTA DE URGENCIAS)$97671"
 
     def test_reconoce_el_contrato_vigente_por_su_numero(self):
+        # 30-11-2026: con la malla del 18-11-2026 los dos contratos de COOSALUD rigen,
+        # y el número sale del régimen que diga el nombre.
         t = generar_texto_injustificada(
-            "COOSALUD", "TA2901", "$ 97.671", texto_contextual=self.GLOSA, fecha_hecho=HOY
+            "COOSALUD CONTRIBUTIVO",
+            "TA2901",
+            "$ 97.671",
+            texto_contextual=self.GLOSA,
+            fecha_hecho=HOY,
         )
         assert "68001C00060340-24" in t
 

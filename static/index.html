@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-title" content="HUS Glosas"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&family=Dancing+Script:wght@700&display=swap" rel="stylesheet"/>
+<!-- 03-12-2026: las letras las sirve el motor (static/fuentes/), no Google Fonts. -->
+<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
 <!-- 06-10-2026 (plan de estética, etapa 8): Chart.js lo sirve el motor (static/vendor/LEEME.md), sin salir a internet. -->
 <script src="/static/vendor/chart.umd-4.4.0.js"></script>
 <style>
@@ -1138,6 +1138,8 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .cu-estado{display:inline-block;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700}
 .cu-estado.activa{background:var(--sds-success-bg,#ecfdf5);color:var(--sds-success,#047857)}
 .cu-estado.inactiva{background:var(--bg-subtle);color:var(--text3)}
+/* 01-12-2026 (PN-96): la cuenta pidió una clave nueva con «¿Olvidó su clave?». */
+.cu-pide-clave{display:inline-block;margin-left:.35rem;padding:.15rem .5rem;border-radius:5px;font-size:.72rem;font-weight:700;background:var(--sds-warning-bg,#fffbeb);color:var(--sds-warning,#b45309)}
 .cu-fila-inactiva td{color:var(--text3)}
 .cu-debe{display:block;font-size:.68rem;color:#b45309;margin-top:.15rem}
 .cu-velo{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:1.2rem}
@@ -1204,6 +1206,27 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .refinar-status{font-size:.78rem;color:var(--text3);min-height:1em}
 .refinar-status.ok{color:var(--c-green)}
 .refinar-status.err{color:#ef4444}
+/* 26-11-2026 (P-256): «Corregir a mano» y el veredicto del escrito cambiado. El
+   panel usa .refinar-panel, así que tampoco sale impreso. */
+.amano-panel .refinar-hdr b::before{content:"✍"}
+.amano-texto{width:100%;min-height:14rem;padding:.6rem .75rem;border:1px solid var(--border);border-radius:var(--sds-radius-md);background:var(--bg-card);color:var(--text);font-size:.85rem;line-height:1.55;resize:vertical;font-family:inherit}
+.veredicto-cambio{margin-top:.4rem;padding:.55rem .8rem;border-radius:var(--sds-radius-md);border-left:4px solid;font-size:.8rem;line-height:1.5}
+.veredicto-cambio ol{margin:.3rem 0 0;padding-left:1.2rem}
+.veredicto-cambio-bloqueado{background:var(--sds-contradicho-bg);border-left-color:var(--sds-contradicho);color:#7f1d1d}
+.veredicto-cambio-falta{background:var(--sds-revisar-bg);border-left-color:var(--sds-revisar);color:#78350f}
+.veredicto-cambio-listo{background:var(--sds-probado-bg);border-left-color:var(--sds-probado);color:#14532d}
+.veredicto-cambio-nota{margin-top:.35rem;font-size:.76rem}
+.lote-veredicto-al-dia:empty{display:none}
+.lote-veredicto-al-dia{margin-top:.6rem}
+/* 28-11-2026 (FAMISANAR HUS0000576192, 27-11): el fundamento normativo en «Corregir a
+   mano», y «Por qué este veredicto» cuando el escrito ya no es el del análisis. */
+.amano-normas-hdr{margin-top:.5rem;font-size:.8rem}
+.amano-texto.amano-normas{min-height:5.5rem}
+.amano-normas-aviso:empty{display:none}
+.amano-normas-aviso{padding:.45rem .7rem;border-radius:var(--sds-radius-md);border-left:4px solid var(--sds-revisar);background:var(--sds-revisar-bg);color:#78350f;font-size:.78rem;line-height:1.45}
+.porque-cambiado{margin-bottom:.7rem;padding:.6rem .85rem;border-radius:var(--sds-radius-md);border-left:4px solid var(--sds-revisar);background:var(--sds-revisar-bg);color:#78350f;font-size:.82rem;line-height:1.5}
+.porque-del-analisis{margin-top:.7rem;padding:.55rem .7rem;border:1px dashed var(--border);border-radius:var(--sds-radius-md);opacity:.75}
+.porque-del-analisis-titulo{font-size:.74rem;font-weight:700;color:var(--text3);margin-bottom:.4rem;text-transform:uppercase;letter-spacing:.03em}
 
 /* ─── CONCILIACIÓN ─────────────────────────── */
 .concil-area{flex:1;overflow-y:auto;padding:1.5rem;min-height:0}
@@ -3447,18 +3470,32 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
 <!-- 29-10-2026: el calendario de las mesas, dentro de «Conciliación». -->
 <link rel="stylesheet" href="/static/conciliacion-calendario.css">
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta»; lo arma
+     tools/temas_de_color.py. Las festividades van encima (MP-12). -->
+<link rel="stylesheet" href="/static/temas-color.css">
 <!-- 28-10-2026: lo común a todo disfraz (el papel no se disfraza, el tamaño
      de la lluvia con dibujos). Va antes de la hoja de cada disfraz. -->
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
 <!-- 27-10-2026: el disfraz de Halloween. Solo se aplica con
-     <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir. -->
-<link rel="stylesheet" href="/static/tema-halloween.css">
-<!-- 27-10-2026: el disfraz de Navidad (28-10-2026: del 1 de noviembre al
+     <html data-skin="halloween"> (lo pone aplicarTemaFestivo) y nunca al imprimir.
+     27-10-2026: el disfraz de Navidad (28-10-2026: del 1 de noviembre al
      31 de diciembre). Igual que el de Halloween: solo con <html data-skin="navidad">. -->
-<link rel="stylesheet" href="/static/tema-navidad.css">
+<!-- 03-12-2026: las hojas de los disfraces ya no se bajan las dos en cada visita
+     (Halloween 46 KB, Navidad 96 KB): temas-festivos.js pone solo la de la
+     temporada que va, sacada de este molde, que el navegador no baja. Si se
+     escoge otro tema a mano, la pone en ese momento. -->
+<template id="hojas-de-disfraz">
+<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css">
+<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">
+</template>
 <!-- 28-10-2026: qué tema de temporada va hoy (la fecha, ?festivo=…, «Quitar
      tema»), el mismo para el motor y la Pre-auditoría. -->
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
+<!-- 20-11-2026 (PN-68): Glosín, el robotcito (también en la página nueva). -->
+<script src="/static/glosin.js"></script>
+<!-- 02-12-2026 (P-291): en Navidad, D.A.N.Y es el muñeco 3D de Yesid. -->
+<script src="/static/dany3d.js"></script>
 <!-- 28-10-2026 (MP-14): al llegar una versión nueva del motor, la página se
      recarga sola sin perder lo que esté a medias. Va en la cabeza, antes que
      todo lo demás, para contar desde el principio lo que se le manda al motor. -->
@@ -4588,7 +4625,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
               <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
-              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, AXA COLPATRIA (SOAT), ADRES o el acta del portal VCO). Se reconoce solo. Los PDF son de EMSSANAR, la liquidación SOAT de SEGUROS MUNDIAL o la notificación de glosa de POSITIVA: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, AXA COLPATRIA (SOAT), ADRES o el acta del portal VCO). Se reconoce solo. Los PDF son de EMSSANAR, la liquidación SOAT de SEGUROS MUNDIAL, la liquidación de reclamación de AXA COLPATRIA o la notificación de glosa de POSITIVA: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
@@ -4596,6 +4633,11 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
               <label for="obj-file-dgh" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El export con <code>FACTURA</code>, <code>SERVICIOS DGH</code> y <code>Vr_SERVICIO</code>. Sin él no hay cruce.</div>
               <input type="file" id="obj-file-dgh" accept=".xlsx,.xlsm" onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
+            </div>
+            <div>
+              <label for="obj-file-errores" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">3. Errores de DGH (opcional)</label>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">Solo si DGH devolvió el cargue con «El VALOR OBJECION no puede ser mayor al valor del servicio». Súbalo con los mismos dos archivos de arriba: el motor pone el tope del copago y completa lo que no cabe en otros insumos y medicamentos de la factura. Por ahora, para FAMISANAR.</div>
+              <input type="file" id="obj-file-errores" accept=".xlsx,.xlsm" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
             </div>
           </div>
           <div style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-top:1rem">
@@ -4633,6 +4675,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <button class="btn btn-ghost" onclick="gaExportarExcel(this)" style="font-size:.8rem" title="Baja el paquete completo: la Hoja1 de siempre (las 26 columnas de la macro) y encima el informe por causal, por área, por gestor y factura por factura">⬇ Exportar Excel</button>
             <button class="btn btn-ghost" onclick="gaEvidenciasZip()" style="font-size:.8rem" title="Un PDF de evidencia por factura, todo en un ZIP">📦 PDF de todas (ZIP)</button>
             <button class="btn btn-ghost" onclick="gaAbrirCargue()" style="font-size:.8rem">Cargar paquete</button>
+            <!-- 25-11-2026: la glosa del ADRES por factura, sin recargar el paquete (HUS314460). -->
+            <button class="btn btn-ghost" id="ga-btn-cifra-oficial" onclick="document.getElementById('ga-file-cifra-oficial').click()" style="font-size:.8rem" title="Suba el «Reporte detalle reclamaciones» del portal del ADRES (Reclamaciones → Reportes Lupa al giro). Cada factura queda con la glosa que dice el ADRES y la pantalla avisa cuáles no cuadran.">Cifra oficial del ADRES</button>
+            <input type="file" id="ga-file-cifra-oficial" accept=".xlsx,.xlsm" style="display:none" onchange="gaCargarCifraOficial(this)">
           </div>
         </div>
 
@@ -4668,8 +4713,10 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <input type="file" id="ga-file-reporte" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
         <label for="ga-file-facturas" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Archivo de facturas del paquete (muy recomendado)</label>
         <div style="font-size:.72rem;color:var(--text3);margin-bottom:.25rem">
-          <code>FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx</code> — trae la cifra oficial de glosa por factura.
-          Sin él, los totales salen inflados: el reporte del ADRES repite renglones.
+          El <b>«Reporte detalle reclamaciones»</b> del portal del ADRES (Reclamaciones → Reportes Lupa al giro)
+          o el <code>FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx</code>: trae la glosa del ADRES por factura.
+          Una tabla dinámica del mismo reporte no sirve: repite los renglones igual que él.
+          Si el paquete ya está cargado, use el botón «Cifra oficial del ADRES».
         </div>
         <input type="file" id="ga-file-facturas" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
         <label for="ga-file-macro" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Excel de la macro (opcional — trae el reparto y lo ya decidido)</label>
@@ -5684,12 +5731,28 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <option value="off">✕ Desactivar tema</option>
               </select>
             </div>
+            <!-- 28-11-2026 (PN-88): los temas de color. Yesid: «implement al menos 15 temas
+                 aparte de los de festividades». Los pinta pintarTemasColor() con la lista de
+                 static/temas-color.js; las festividades se ponen encima, como siempre. -->
+            <h3 style="margin-top:1rem">🎨 Tema <span>de colores</span></h3>
+            <p style="font-size:.78rem;color:var(--text3);margin-bottom:.7rem">
+              Cambia el fondo, las tarjetas, los botones y la barra de arriba. Los colores
+              que avisan (verde listo, ámbar vence, rojo vencido) son los mismos en todos.
+              Queda guardado en este navegador y no cambia el de nadie más.
+            </p>
+            <div id="selector-tema-color" class="tc-muestras" role="group" aria-label="Tema de colores"></div>
             <hr style="border:none;border-top:1px solid var(--border);margin:.8rem 0"/>
             <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem">
               <input type="checkbox" id="toggle-sonidos" onchange="toggleSonidos(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
               <span>🔊 Sonidos de aviso</span>
             </label>
             <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Un tono corto cuando termina un análisis o se guarda un cambio. También queda guardado en este navegador.</div>
+            <!-- 20-11-2026 (PN-68): Glosín sale encendido para todos; aquí se esconde o se trae de vuelta. -->
+            <label style="display:flex;align-items:center;justify-content:flex-start;gap:.5rem;cursor:pointer;font-size:.82rem;margin-top:.7rem">
+              <input type="checkbox" id="toggle-glosin" onchange="toggleGlosin(this.checked)" style="width:auto;flex:0 0 auto;margin:0"/>
+              <span>🤖 D.A.N.Y, el robotcito</span>
+            </label>
+            <div style="font-size:.68rem;color:var(--text3);margin-top:.25rem">Lo acompaña en la barra de arriba y en «Analizar»: le cuenta lo de hoy y se alegra con lo que radica. Queda guardado en este navegador.</div>
           </div>
           <div class="form-card">
             <h3>Atajos <span>de texto</span></h3>
@@ -6893,7 +6956,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <button class="btn-sm ghost" onclick="copiarDictamenModal()" title="Copia solo el escrito, sin los avisos internos">📋 Copiar</button>
         <button class="btn-sm ghost" onclick="verHistorialVersiones()" title="Historial de versiones del dictamen">📜 Versiones</button>
         <button class="btn-sm ghost" data-solo-coordinacion="1" onclick="guardarComoPlantillaGold()" title="Guardar este escrito como plantilla Gold: la IA lo usará como ejemplo para este código y esta entidad">⭐ Gold</button>
-        <button class="btn-sm ghost" onclick="toggleRefinarPanel()" title="Refinar con IA">🧠 Refinar</button>
+        <button class="btn-sm ghost" onclick="abrirRespuestaDGH(CURRENT_GLOSA_ID,'modal')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>
+        <button class="btn-sm ghost" onclick="abrirCorregirAMano(CURRENT_GLOSA_ID,'modal')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ A mano</button>
         <button class="btn-sm ghost" onclick="toggleReanalizarPanel()" title="Re-correr análisis cambiando modo o tono (no duplica la glosa)">🔄 Reanalizar</button>
         <button class="btn-sm ghost" onclick="verMetricasIaGlosa()" title="Ver calls IA atribuidos a esta glosa (solo coordinador/admin)">📊 Métricas IA</button>
         <button class="btn-sm ghost" onclick="clonarGlosaActual()" title="Crear nueva glosa BORRADOR con los datos descriptivos de esta (mismo paciente, factura, EPS)">📋 Clonar</button>
@@ -6922,6 +6986,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       </div>
       <div id="refinar-status" class="refinar-status"></div>
     </div>
+    <!-- 26-11-2026 (P-256): «Corregir a mano», sin IA. Lo llena abrirCorregirAMano. -->
+    <div class="refinar-panel amano-panel" id="amano-modal" style="display:none"></div>
     <!-- R61 P3: panel métricas IA por glosa -->
     <div class="refinar-panel" id="mia-glosa-panel" style="display:none">
       <div class="refinar-hdr">
@@ -8976,6 +9042,25 @@ function pintarGlosaSinFacturaDelMismoTexto(g){
     + '</div></div>';
 }
 
+// 23-11-2026 (PN-82) — DÓNDE QUEDÓ LA RESPUESTA DE UN CONCEPTO. Yesid: «me sale
+// tres veces en la bandeja deberia ser una sola». El concepto analizado queda en
+// la glosa del libro de la factura, que es la que sale en la bandeja; esta
+// respuesta no se cuenta aparte. Se le dice al gestor, para que no la busque
+// como una glosa más. No sale impreso.
+function pintarGlosaDelLibro(g){
+  var id = g ? parseInt(g.id, 10) : 0;
+  if(!id || id < 1) return '';
+  var cual = (g.concepto && g.de) ? ('en su concepto ' + g.concepto + ' de ' + g.de) : 'en su concepto';
+  var ocultas = (g.ocultas || []).filter(function(x){ return parseInt(x, 10) > 0; });
+  return '<div class="res-correcciones no-print res-glosa-del-libro" role="note">'
+    + '<div class="res-correcciones-hdr"><span class="sds-estado es-probado">Una sola vez</span>'
+    + '<b>Quedó en la glosa #' + id + ' de la factura, ' + cual + '</b></div>'
+    + '<ul class="res-correcciones-lista"><li>En la bandeja la factura sale una sola vez, con lo último que se respondió en cada concepto'
+    + (g.de ? ' (' + (g.contestados || 0) + ' de ' + g.de + ' ya tienen respuesta)' : '') + '.</li>'
+    + (ocultas.length ? '<li>Ya no salen aparte ' + ocultas.length + ' que contestaban este mismo concepto: GL-' + ocultas.join(', GL-') + '. No se borró nada.</li>' : '')
+    + '</ul></div>';
+}
+
 function escHtml(v){
   if(v===null||v===undefined) return '';
   return String(v)
@@ -9373,7 +9458,12 @@ function iniciarNarracion(traceId){
     panel.setAttribute('role', 'status');
     panel.setAttribute('aria-live', 'polite');
     var _prev = document.getElementById('pa-preview-vivo');
-    var _deteccion = (_prev && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
+    // 25-11-2026 (tarea 51, HUS0000577566): solo si el recuadro es del texto que se
+    // va a analizar. En «Analizar todos» copiaba el del concepto anterior: el
+    // recuadro se pone al día 450 ms después de cargar el concepto.
+    var _alDia = !!_prev && typeof _paClaveActual === 'function'
+      && _prev.getAttribute('data-clave') === _paClaveActual();
+    var _deteccion = (_prev && _alDia && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
     // 06-10-2026 (etapa 7): dentro de «Analizar todos», cuál concepto es.
     var _lote = (window._lote && window._lote.activo && window._lote.actual) ? window._lote : null;
     panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
@@ -9383,6 +9473,7 @@ function iniciarNarracion(traceId){
       + '<div class="narr-steps"></div>';
     var _area = document.getElementById('result-area');
     if(_area){ _area.innerHTML = ''; _area.appendChild(panel); } else { document.body.appendChild(panel); }
+    glosinPiensa(true);
     var _t0 = Date.now();
     var _reloj = setInterval(function(){
       if(!panel.isConnected){ clearInterval(_reloj); return; }
@@ -9439,6 +9530,7 @@ function iniciarNarracion(traceId){
     }
     function cerrar(){
       if(cerrado) return; cerrado = true;
+      glosinPiensa(false);
       detener();
       try{ clearInterval(_reloj); }catch(e){}
       setTimeout(function(){ if(panel && panel.parentNode) panel.parentNode.removeChild(panel); }, 900);
@@ -10497,7 +10589,13 @@ function _renderDrawerNotif(data){
     return s;
   }
 
-  html += seccion('⏰ Críticas (<48h)', it.criticas_48h || {conteo: 0},
+  // 03-12-2026: el umbral es el del área (3 días hábiles, PN-24) y lo manda el motor.
+  // Decía «(<48h)» fijo, y contaba con el número guardado.
+  var umbralCriticas = Number((it.criticas_48h || {}).umbral_dias);
+  var rotuloCriticas = umbralCriticas > 0
+    ? '⏰ Críticas (vencen en ' + umbralCriticas + ' días hábiles o menos)'
+    : '⏰ Críticas (por vencer)';
+  html += seccion(rotuloCriticas, it.criticas_48h || {conteo: 0},
     function(){ return ''; });
   html += seccion('🚨 Vencidas', it.vencidas || {conteo: 0},
     function(){ return ''; });
@@ -10553,7 +10651,70 @@ document.addEventListener('DOMContentLoaded', function(){
   setTimeout(function(){
     var c = document.getElementById('toggle-sonidos');
     if(c){ c.checked = localStorage.getItem('sonidos_off') !== '1'; }
+    pintarToggleGlosin();
   }, 1100);
+});
+// 20-11-2026 (PN-68): Glosín sale encendido para todos (Yesid: «encendida»);
+// «Esconder a Glosín», en su globo, lo quita, y esta casilla lo trae de vuelta.
+function pintarToggleGlosin(){
+  var g = document.getElementById('toggle-glosin');
+  if(g && window.Glosin) g.checked = !Glosin.escondido();
+}
+window.addEventListener('storage', function(e){ if(e.key === 'hus_glosin_escondido') pintarToggleGlosin(); });
+// 28-11-2026 (PN-88): el selector de los temas de color en «Mi cuenta». Cada muestra
+// lleva la cabecera, el botón y el fondo del tema; el escogido queda marcado.
+function pintarTemasColor(){
+  var caja = document.getElementById('selector-tema-color');
+  if(!caja || !window.TemasColor) return;
+  var actual = TemasColor.actual();
+  var opciones = [{id:'', nombre:'El de siempre (SINAC)', cabecera:'#0B3D91', boton:'#1565C0', fondo:'#F8FAFC'}].concat(TemasColor.lista);
+  caja.innerHTML = opciones.map(function(t){
+    var franja = 'background:linear-gradient(90deg,' + t.cabecera + ' 0 38%,' + t.boton + ' 38% 70%,' + t.fondo + ' 70% 100%)';
+    return '<button type="button" class="tc-muestra" aria-pressed="' + (t.id === actual ? 'true' : 'false') + '"' +
+      ' onclick="elegirTemaColor(\'' + escHtml(t.id) + '\')"><span class="tc-franja" style="' + franja + '"></span>' +
+      '<span>' + escHtml(t.nombre) + '</span></button>';
+  }).join('');
+}
+function elegirTemaColor(id){
+  if(!window.TemasColor) return;
+  TemasColor.poner(id);
+  pintarTemasColor();
+  var t = TemasColor.lista.filter(function(x){ return x.id === id; })[0];
+  toast('Tema de colores', t ? 'Quedó «' + t.nombre + '» en este navegador.' : 'Volvió el de siempre.', 'success');
+}
+window.addEventListener('tema-color', pintarTemasColor);
+function toggleGlosin(activado){
+  if(!window.Glosin) return;
+  if(activado){
+    Glosin.mostrar();
+    toast('D.A.N.Y volvió', 'Lo encuentra en la barra de arriba y en «Analizar».', 'success');
+  } else {
+    Glosin.esconder();
+    toast('D.A.N.Y se fue a descansar', 'Lo trae de vuelta aquí mismo cuando quiera.', 'info');
+  }
+}
+// 23-11-2026 (Yesid: «esta analizando la glosa pero no sale DAN pensando ni
+// nada»): DAN piensa mientras se ve una espera del motor (analizar, regenerar,
+// preguntarle a los soportes) y deja de pensar cuando se cierra. Antes pensaba
+// con el clic en la flecha, y el análisis también arranca desde la guía, con
+// Ctrl+Enter o con «Analizar todos».
+function glosinPiensa(si){
+  try{
+    if(!window.Glosin) return;
+    if(si) Glosin.estado('pensando');
+    else if(Glosin.dejarDePensar) Glosin.dejarDePensar();
+  }catch(_){}
+}
+// Glosín se sienta sobre la caja de la glosa, en «Analizar».
+document.addEventListener('DOMContentLoaded', function(){
+  var cajaGlosa = document.getElementById('pa-caja');
+  if(!window.Glosin || !cajaGlosa) return;
+  Glosin.montar(cajaGlosa, {
+    modo: 'caja',
+    // La página de siempre va en el marco de la nueva: la dirección es la de arriba.
+    ir: function(hash){ try{ (window.top || window).location.hash = hash; }catch(e){ location.hash = hash; } },
+    avisar: function(texto){ if(typeof toast === 'function') toast('D.A.N.Y', texto, 'info'); }
+  });
 });
 
 // ── Auto-detección de EPS en el texto pegado de la glosa (17-jun-2026) ──
@@ -10808,7 +10969,7 @@ function tab(btn,id){
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); }
   // 12-11-2026: «Mi cuenta», lo que es de cada persona.
-  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); }
+  if(id==='mi-cuenta'){ cargarVacacionesPropias(); cargar2FAEstado(); pintarToggleGlosin(); pintarTemasColor(); }
   if(id==='conciliacion'){
     mesaListar();
     // PN-48 (19-11-2026): desde la ficha de una glosa llega con su entidad.
@@ -13984,6 +14145,12 @@ function buscarConceptosFactura(numero){
       html += '<button type="button" class="btn-secondary" style="flex:1;font-size:.75rem;" onclick="responderTodosLosConceptos()">⚡ Analizar todos ('+n+')</button>';
       html += '<button type="button" class="btn-secondary" style="font-size:.75rem;" onclick="document.getElementById(\'f-factura-conceptos\').style.display=\'none\'">Ocultar</button>';
       html += '</div>';
+      // 01-12-2026: lo que ya está respondido no se vuelve a analizar.
+      var _conRespuesta = data.glosas.filter(function(g){ return g.dictamen_generado; }).length;
+      if(_conRespuesta){
+        html += '<div class="lote-se-traen" style="margin-top:.35rem;font-size:.7rem;color:var(--text3);">Los ' + _conRespuesta
+          + ' que ya tienen respuesta (✓) se traen como están, sin IA.</div>';
+      }
       caja.innerHTML = html;
       caja.style.display = 'block';
       // Guardar lista para uso en "responder todos"
@@ -14054,9 +14221,24 @@ function _bloqueosEstadoFinal(aud, ap){
   if(aud && typeof aud.puntaje === 'number' && aud.puntaje < 60){
     motivos.push('Calidad del dictamen ' + aud.puntaje + '/100 (zona roja)');
   }
-  if(ap && typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
-    motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
-      + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+  // 30-11-2026 (HUS0000570465, SANITAS). La confianza del piloto automático sale del
+  // historial de la entidad con la causal y de las plantillas, no del escrito: con el
+  // escrito corregido a mano y LISTO, el aviso pedía «corrija o edite» y seguía
+  // bloqueado. El gestor ya lo escribió y los frenos lo pasaron: la confianza no
+  // bloquea (los hallazgos graves y la zona roja, sí).
+  // Y «INTERVENIR» bloquea por sí mismo: su cifra (0,30 + la probabilidad de que la
+  // entidad ratifique) pasaba del 85 % justo en las de más riesgo, y el botón se abría.
+  // 02-12-2026 (HUS0000577354, FAMISANAR): el texto fijo del motor, LISTO, tampoco
+  // depende de esa confianza, y en la glosa del libro se miran los escritos de sus
+  // conceptos (`listo_sin_la_ia`). Los 7 eran texto fijo, y el piloto, que miraba la
+  // glosa del libro sin escrito propio, decía «intervenir».
+  if(ap && !ap.corregido_a_mano_y_listo && !ap.listo_sin_la_ia){
+    if(ap.estado_autopilot === 'INTERVENIR'){
+      motivos.push('El piloto automático pide intervenir antes de enviar: riesgo alto de que la entidad la ratifique, o un escrito pobre');
+    } else if(typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
+      motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
+        + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+    }
   }
   return motivos;
 }
@@ -14132,7 +14314,7 @@ function _mostrarModalAuditoria(glosaId, factura, aud, bloqueos){
         + '<ul style="margin:.4rem 0 0 1.1rem;padding:0">'
         + bloqueos.map(function(m){ return '<li>' + m + '</li>'; }).join('')
         + '</ul>'
-        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corrija el dictamen (re-analizar o editar) y vuelva a intentar: el botón se habilita solo cuando el control de calidad y la confianza lo permiten.</div>'
+        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corríjalo con «✍ Corregir a mano» y vuelva a intentar: si el escrito corregido pasa los frenos del motor, la confianza ya no bloquea. Volver a analizar no siempre basta, porque esa confianza sale del historial de la entidad con esta causal.</div>'
         + '</div>';
     }
     html += '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">'
@@ -14480,6 +14662,90 @@ function _loteClave(g){
   return g.concepto_id != null ? ('c' + g.concepto_id) : ('g' + g.id);
 }
 
+// ═══ «Analizar todos» una vez por glosa igual (MG-24, 24-11-2026) ═══
+// Yesid, a «¿Cómo quiere que el motor responda los renglones con la misma
+// glosa?»: «Una vez por glosa igual (Recomendado)». La HUS0000574344 tardó 10
+// minutos en 3 conceptos; las 15 facturas del 17-11 son unos 2.000 renglones y
+// unas 445 glosas distintas. El lote analiza un renglón por grupo, con todos
+// sus servicios y el valor del grupo, y el servidor le pasa la respuesta a los
+// demás renglones (/analizar/copiar-al-grupo), cada uno con su plata.
+// La regla del grupo es la del servidor (`respuesta_del_concepto.llave_del_grupo`):
+// la misma glosa del libro, el mismo código, la misma observación y, en las de
+// tarifa (TA), el mismo servicio. Solo los renglones en «⚖ Defender».
+// 24-11-2026: el valor del propio renglón al final de la observación no cuenta
+// como diferencia («…FACTURA TOPE SOAT$47800» de SALUD TOTAL: 181 grupos de una
+// sola objeción). Pegada a la palabra, la cifra se quita siempre; con espacio,
+// solo si es el valor del renglón. Igual que `_sin_el_valor_del_renglon` del servidor.
+function _loteObservacion(t, valor){
+  var o = String(t || '').replace(/_x000D_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  var pegado = o.match(/([^\s\d$])\$[\d.,]+\s*$/);
+  if(pegado) return o.slice(0, pegado.index + 1).replace(/\s+$/, '');
+  var m = o.match(/\s*\$\s*([\d.,]+)\s*$/);
+  var pesos = Math.round(Number(valor) || 0);
+  if(m && pesos > 0){
+    var cifra = m[1].replace(/[.,]\d{1,2}$/, '').replace(/[.,]/g, '');
+    if(/^\d+$/.test(cifra) && Number(cifra) === pesos) o = o.slice(0, m.index).replace(/\s+$/, '');
+  }
+  return o;
+}
+function _loteLlaveDelGrupo(g){
+  var codigo = String(g.codigo_glosa || '').trim().toUpperCase();
+  var obs = _loteObservacion(g.observacion_eps, g.valor_objetado);
+  if(g.concepto_id == null || !codigo || !obs) return null;
+  var modo = (typeof paModoDeLaFila === 'function') ? paModoDeLaFila(_loteClave(g), g) : 'defender';
+  if(modo !== 'defender') return null;
+  var servicio = codigo.indexOf('TA') === 0 ? String(g.cups || '').trim().toUpperCase() : '';
+  return [g.id, codigo, obs, servicio].join('\u0001');
+}
+function _loteAgrupar(lista){
+  var porLlave = {}, salida = [];
+  lista.forEach(function(g){
+    g._gemelos = [];
+    var llave = _loteLlaveDelGrupo(g);
+    if(llave && porLlave[llave]){ porLlave[llave]._gemelos.push(g); return; }
+    if(llave) porLlave[llave] = g;
+    salida.push(g);
+  });
+  return salida;
+}
+function _textoDelGrupo(g, gemelos){
+  var MAX = 60;   // servicios nombrados en el texto; los demás se cuentan
+  var todos = [g].concat(gemelos || []);
+  var total = todos.reduce(function(a, x){ return a + (Number(x.valor_objetado) || 0); }, 0);
+  // 24-11-2026: cada servicio con su valor. El texto de la factura de compra (DS-10)
+  // lo necesita para cuadrar el porcentaje con el precio del anexo, y la IA también.
+  var servicios = [], valorDe = {};
+  todos.forEach(function(x){
+    var s = ((x.cups ? 'CUPS ' + x.cups + ' ' : '') + (x.servicio || '')).trim();
+    if(!s) return;
+    if(servicios.indexOf(s) === -1){ servicios.push(s); valorDe[s] = 0; }
+    valorDe[s] += Number(x.valor_objetado) || 0;
+  });
+  var lista = servicios.slice(0, MAX).map(function(s){
+      return valorDe[s] > 0 ? s + ' (' + fmtCOP(valorDe[s]) + ')' : s;
+    }).join('; ')
+    + (servicios.length > MAX ? '; y ' + (servicios.length - MAX) + ' servicios más' : '');
+  var partes = [];
+  if(g.codigo_glosa) partes.push(g.codigo_glosa);
+  if(g.nombre_glosa) partes.push(g.nombre_glosa);
+  partes.push('LA MISMA GLOSA EN ' + todos.length + ' RENGLONES DE LA FACTURA' + (lista ? ': ' + lista : ''));
+  if(total > 0) partes.push('Valor objetado: ' + fmtCOP(total));
+  // La cifra que la entidad pega al final es de un renglón, no del grupo.
+  if(g.observacion_eps) partes.push(String(g.observacion_eps).replace(/([^\s\d$])\$[\d.,]+\s*$/, '$1'));
+  return partes.filter(function(p){ return p && String(p).trim(); }).join(' - ');
+}
+async function _loteCopiarAlGrupo(glosaId, gemelos){
+  var r = await fetch('/analizar/copiar-al-grupo', {
+    method: 'POST',
+    headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+    body: JSON.stringify({glosa_id: glosaId, conceptos: gemelos.map(function(x){ return x.concepto_id; })}),
+  });
+  var d = {};
+  try{ d = await r.json(); }catch(_){}
+  if(!r.ok) throw new Error(d.detail || ('el servidor contestó ' + r.status));
+  return d;
+}
+
 function _loteMarcar(g, n, estado, motivo){
   var L = window._lote;
   if(L && L.estados) L.estados[n] = estado;
@@ -14564,7 +14830,8 @@ function _correrLote(lista, previos){
   var caja = document.getElementById('f-factura-conceptos');
   if(caja) caja.style.display = 'block';
   lista.forEach(function(g){ _loteMarcar(g, g._lote_n, 'cola'); });
-  return procesarConceptosSecuencial(lista, 0, L.total, previos).finally(function(){
+  // MG-24: un análisis por glosa igual.
+  return procesarConceptosSecuencial(_loteAgrupar(lista), 0, L.total, previos).finally(function(){
     L.activo = false;
     L.actual = null;
     _lotePintarProgreso();
@@ -14598,14 +14865,132 @@ function seguirLote(){
   _correrLote(faltan, (window._lote_resultados || []).slice());
 }
 
-function responderTodosLosConceptos(){
+// ═══ «Analizar todos» trae lo que ya está respondido (01-12-2026) ═══
+// Yesid: «que analizar todos se salte los de la medica PORQUE YA ESTA PERO QUE TRAIGA
+// TODOS LOS CONCEPTOS DE LA BANDEJA DE UNA VEZ PARA NO TENER QUE DAR VOLVER ANALIZAR A
+// TODOS». Lo que ya tiene su respuesta guardada (la de la médica, la escrita a mano o
+// la de la IA) entra al lote como está, sin IA; se analiza lo que no tiene, y lo que el
+// gestor marcó en la lista con otra acción que la de su respuesta.
+async function _loteRespuestasGuardadas(conceptos){
+  var ids = [];
+  (conceptos || []).forEach(function(g){ if(g.concepto_id != null) ids.push(g.concepto_id); });
+  if(!ids.length) return {};
+  var r = await fetch('/glosas/respuestas-guardadas', {
+    method: 'POST',
+    headers: Object.assign({'Content-Type': 'application/json'}, authH()),
+    body: JSON.stringify({conceptos: ids}),
+  });
+  var d = {};
+  try{ d = await r.json(); }catch(_){ /* sin cuerpo: lo dice el estado */ }
+  if(!r.ok) throw new Error((d && typeof d.detail === 'string' && d.detail) || ('el servidor contestó ' + r.status));
+  var porConcepto = {};
+  ((d && d.respuestas) || []).forEach(function(x){ porConcepto[x.concepto_id] = x; });
+  return porConcepto;
+}
+// Puro: ¿el gestor marcó en la lista otra acción que la de la respuesta guardada?
+function _loteCambioLaAccion(g, x){
+  var clave = _loteClave(g);
+  var marcado = window._concepto_modos && window._concepto_modos[clave];
+  if(!marcado) return false;
+  var ac = Number(x.valor_aceptado) || 0, ob = Number(g.valor_objetado) || 0;
+  var guardado = ac <= 0 ? 'defender' : (ob > 0 && ac >= ob ? 'aceptar_total' : 'aceptar_parcial');
+  if(marcado !== guardado) return true;
+  return marcado === 'aceptar_parcial' && Math.round(paParcialDeLaFila(clave)) !== Math.round(ac);
+}
+// Puro: los que se traen como están y los que se analizan.
+function _lotePartir(conceptos, guardadas){
+  var traer = [], analizar = [];
+  (conceptos || []).forEach(function(g){
+    var x = g.concepto_id != null ? (guardadas || {})[g.concepto_id] : null;
+    if(x && !_loteCambioLaAccion(g, x)) traer.push(g); else analizar.push(g);
+  });
+  return {traer: traer, analizar: analizar};
+}
+function _loteEstadoGuardado(x){
+  if(x.veredicto === 'NO LISTO') return 'no_listo';
+  return (x.faltan || []).length ? 'falta_dato' : 'listo';
+}
+// Puro: la tarjeta del lote de un concepto que se trajo como estaba.
+function _loteItemGuardado(g, x){
+  var bloqueado = x.veredicto === 'NO LISTO';
+  var faltan = (x.faltan || []).filter(function(m){ return m; });
+  var motivos = (x.motivos || []).filter(function(m){ return m; });
+  var nota = '<div class="lote-guardado-nota" style="margin:0 0 .6rem 0;padding:.5rem .75rem;background:var(--bg-subtle,#f1f5f9);border-radius:6px;font-size:.8rem;color:var(--text2,#334155);">'
+    + (x.de_una_persona
+      ? '✍ La respuesta la escribió una persona (la médica, o «Corregir a mano»)'
+      : '🤖 La respuesta es la que escribió la IA antes')
+    + ': se trajo como estaba, sin volver a analizarla.'
+    + (x.calificado_ahora ? ' No tenía veredicto guardado: se calificó ahora, sin IA.' : '')
+    + '</div>';
+  var sello = bloqueado
+    ? '<div class="veredicto-cambio veredicto-cambio-bloqueado"><b>⛔ NO LISTO PARA RADICAR</b>'
+      + (motivos.length ? ': ' + escHtml(motivos.join(' · ')) : '') + '</div>'
+    : (faltan.length
+      ? '<div class="veredicto-cambio veredicto-cambio-falta"><b>✓ Listo — antes de radicar, complete:</b> ' + escHtml(faltan.join('; ')) + '</div>'
+      : '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ LISTO PARA RADICAR</b></div>');
+  return {
+    n: g._lote_n,
+    codigo: (g.codigo_glosa || '—'),
+    cups: (g.cups || ''),
+    valor: (Number(g.valor_objetado) || 0),
+    glosa_id: x.glosa_id,
+    completo: null,
+    bloqueado: bloqueado,
+    faltan: faltan,
+    guardado: true,
+    html: nota + sello + '<div class="lote-guardado-escrito" style="margin-top:.6rem;">' + (x.dictamen_html || '') + '</div>',
+    snap: {
+      codigo_glosa: g.codigo_glosa || '—',
+      valor_objetado: fmtCOP(Number(g.valor_objetado) || 0),
+      dictamen: x.dictamen_html || '',
+      paciente: '',
+      tipo: '',
+      glosa_id: x.glosa_id,
+    },
+    renglones: 1,
+  };
+}
+
+async function responderTodosLosConceptos(){
   var conceptos = window._factura_conceptos || [];
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
   if(window._lote && window._lote.activo){
     toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
     return;
   }
-  if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\nEl sistema procesará cada uno y generará su dictamen individual.')) return;
+  // Sin saber qué está guardado no se analiza nada: la IA cambiaría la respuesta de
+  // la médica por la suya.
+  var guardadas;
+  try{
+    guardadas = await _loteRespuestasGuardadas(conceptos);
+  }catch(e){
+    toast('No se analizó nada', 'No se pudo leer lo que ya está respondido en la factura ('
+      + ((e && e.message) || e) + '). Sin eso, la IA podría cambiar la respuesta de la médica. Intente de nuevo.', 'error');
+    return;
+  }
+  // Otro clic mientras se leía: el primero ya arrancó.
+  if(window._lote && window._lote.activo){
+    toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
+    return;
+  }
+  var partes = _lotePartir(conceptos, guardadas);
+  var _analisis = _loteAgrupar(partes.analizar.slice()).length;
+  var aviso = '¿Responder los ' + conceptos.length + ' conceptos de esta factura?\n\n';
+  if(partes.traer.length){
+    aviso += partes.traer.length + ' ya tienen su respuesta guardada (la de la médica, la escrita a mano o la de la IA): '
+      + 'se traen como están, sin volver a analizarlos.\n\n';
+  }
+  if(partes.analizar.length){
+    aviso += 'Se analizan con IA ' + partes.analizar.length + ', en secuencia. '
+      + (_analisis < partes.analizar.length
+        ? 'Los renglones con la misma glosa se analizan una sola vez: serán ' + _analisis
+          + ' análisis, y la respuesta de cada uno queda en todos los renglones de su glosa.'
+        : 'El sistema procesará cada uno y generará su dictamen individual.');
+  } else {
+    aviso += 'No se analiza ninguno con IA.';
+  }
+  if(partes.traer.length) aviso += '\n\nPara volver a analizar uno con IA, ábralo en la lista y use «Analizar».';
+  if(!confirm(aviso)) return;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
@@ -14621,8 +15006,15 @@ function responderTodosLosConceptos(){
     factura: (document.getElementById('f-factura') || {}).value || ''
   };
   window._lote_resultados = [];
+  // Lo que se trae como estaba entra al lote como «la vuelta anterior»: se junta con
+  // lo que se analice, en el orden de la lista, como al «Seguir con los que faltan».
+  var previos = partes.traer.map(function(g){
+    var x = guardadas[g.concepto_id];
+    _loteMarcar(g, g._lote_n, _loteEstadoGuardado(x), 'se trajo como estaba, sin IA');
+    return _loteItemGuardado(g, x);
+  });
   // Arrancamos secuencialmente (evita saturar IA)
-  _correrLote(conceptos.slice(), null);
+  _correrLote(partes.analizar, previos);
 }
 
 async function procesarConceptosSecuencial(conceptos, idx, total, previos){
@@ -14654,6 +15046,13 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
                     motivo: motivo || 'el motor no devolvió un dictamen' });
     _marcar(g, n, estado || 'fallo', motivo || 'el motor no devolvió un dictamen');
   }
+  // MG-24: los renglones del grupo de un concepto corren su misma suerte.
+  function _fallanLosGemelos(g, motivo, estado){
+    (g._gemelos || []).forEach(function(x){
+      fallidos++;
+      _anotarFalta(x, x._lote_n, motivo, estado);
+    });
+  }
   function _cajaDeLoQueFalto(lista){
     var escF = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     var h = '<div class="lote-faltaron" style="margin:0 0 14px 0;padding:10px 12px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font-size:.85rem;">';
@@ -14682,13 +15081,24 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
+    var gemelos = g._gemelos || [];
+    if(gemelos.length && editor) editor.value = _textoDelGrupo(g, gemelos);
     if(!editor || !editor.value || editor.value.trim().length < 15){
       fallidos++;
       _anotarFalta(g, n, 'el texto de la glosa quedó vacío o incompleto');
+      _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que no se pudo analizar');
       toast('⚠ Concepto '+n+'/'+total+' saltado', 'Texto insuficiente: ' + (g.codigo_glosa||'?'), 'warning');
       continue;
     }
     await new Promise(function(r){ setTimeout(r, 300); });
+    // 25-11-2026 (tarea 51, HUS0000577566): el recuadro «Lo que el motor leyó en
+    // la glosa» se pone al día con ESTE concepto antes de analizarlo. Esperaba
+    // 450 ms (`paPreviewLiveDebounced`) y el lote arrancaba a los 300: la espera
+    // mostraba el concepto anterior. Lo que se analiza siempre fue lo de la caja.
+    if(typeof paPreviewLive === 'function'){
+      if(typeof _paPreviewTimer !== 'undefined' && _paPreviewTimer) clearTimeout(_paPreviewTimer);
+      try{ await paPreviewLive(); }catch(_){ /* sin el recuadro, se analiza igual */ }
+    }
     // 06-10-2026 (etapa 7): ya no sale un aviso por concepto que se borra
     // solo; el tablero de la izquierda dice cuál va y cómo va cada uno.
     _L.actual = n;
@@ -14735,10 +15145,35 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
             tipo: lastResult.tipo || '',
             glosa_id: lastResult.glosa_id || null,
           } : null,
+          // MG-24: cuántos renglones contesta este dictamen (él y su grupo).
+          renglones: 1,
         });
         procesados++;
-        _marcar(g, n, (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo'
-          : ((lastResult && (lastResult.faltan_datos || []).length) ? 'falta_dato' : 'listo'));
+        var _estado = (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo'
+          : ((lastResult && (lastResult.faltan_datos || []).length) ? 'falta_dato' : 'listo');
+        _marcar(g, n, _estado);
+        if(gemelos.length){
+          var _item = resultadosHtml[resultadosHtml.length - 1];
+          try{
+            var _copia = await _loteCopiarAlGrupo(_idAhora, gemelos);
+            var _copiados = {}, _saltados = {};
+            (_copia.copiados || []).forEach(function(x){ _copiados[x.concepto_id] = true; });
+            (_copia.saltados || []).forEach(function(x){ _saltados[x.concepto_id] = x.motivo; });
+            gemelos.forEach(function(x){
+              if(_copiados[x.concepto_id]){
+                _marcar(x, x._lote_n, _estado);
+                _item.renglones++;
+                _item.valor += (Number(x.valor_objetado) || 0);
+              } else {
+                fallidos++;
+                _anotarFalta(x, x._lote_n, 'no recibió la respuesta de su glosa: '
+                  + (_saltados[x.concepto_id] || 'el servidor no la copió'));
+              }
+            });
+          }catch(eCopia){
+            _fallanLosGemelos(g, 'no recibió la respuesta de su glosa: ' + ((eCopia && eCopia.message) || eCopia));
+          }
+        }
         _idPrevio = _idAhora;
         _htmlPrevio = htmlGenerado;
       } else {
@@ -14747,6 +15182,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
           || (_pintoAlgo === true
             ? 'el motor devolvió el mismo dictamen del concepto anterior'
             : 'el motor no devolvió un dictamen'));
+        _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que falló');
         console.error('Concepto ' + n + ': el motor no devolvió un dictamen '
           + 'propio de este renglón; se descarta para no radicar el del '
           + 'concepto anterior.');
@@ -14754,6 +15190,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     }catch(e){
       fallidos++;
       _anotarFalta(g, n, 'falló la pantalla: ' + ((e && e.message) || e));
+      _fallanLosGemelos(g, 'su glosa es la misma del concepto ' + n + ', que falló');
       console.error('Error procesando concepto ' + n + ':', e);
     }
     // 05-10-2026 — si el servidor no volvió en 3 minutos, el lote se detiene:
@@ -14763,6 +15200,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       for(var k = i + 1; k < conceptos.length; k++){
         fallidos++;
         _anotarFalta(conceptos[k], conceptos[k]._lote_n || (k + 1), 'no se intentó: el servidor no volvió en 3 minutos', 'no_intentado');
+        _fallanLosGemelos(conceptos[k], 'no se intentó: el servidor no volvió en 3 minutos', 'no_intentado');
       }
       toast('Lote detenido','El servidor no volvió en 3 minutos. Los conceptos que faltan quedaron en la lista roja.','error');
       break;
@@ -14773,6 +15211,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       for(var k2 = i + 1; k2 < conceptos.length; k2++){
         fallidos++;
         _anotarFalta(conceptos[k2], conceptos[k2]._lote_n || (k2 + 1), 'no se intentó: el lote se detuvo a pedido del auditor', 'no_intentado');
+        _fallanLosGemelos(conceptos[k2], 'no se intentó: el lote se detuvo a pedido del auditor', 'no_intentado');
       }
       break;
     }
@@ -14804,12 +15243,16 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
 
     var _noListos = resultadosHtml.filter(function(r){ return r.bloqueado; }).length;
+    // MG-24: un dictamen puede contestar varios renglones de su glosa.
+    var _renglonesConRespuesta = resultadosHtml.reduce(function(a, r){ return a + (r.renglones || 1); }, 0);
+    var _paraRenglones = _renglonesConRespuesta > resultadosHtml.length
+      ? ' para ' + _renglonesConRespuesta + ' renglones' : '';
     // 07-10-2026: los conceptos LISTOS a los que solo les falta un dato (el
     // soporte, la fecha, la cifra de la tarifa). La factura se puede marcar
     // respondida, pero confirmando que esos datos se completaron.
     window._faltanDatosLote = [];
     resultadosHtml.forEach(function(r){
-      var f = (r.completo && r.completo.faltan_datos) || [];
+      var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
       if(!r.bloqueado && f.length){
         window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
       }
@@ -14819,17 +15262,17 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     if(faltaron.length){
       // La lista va DEBAJO de este encabezado fijo, no adentro: con muchas
       // fallas, adentro tapaba los dictámenes que sí salieron.
-      out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + resultadosHtml.length + ' de ' + total + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + _renglonesConRespuesta + ' de ' + total + ' renglones con dictamen</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Los dictámenes de abajo sí quedaron guardados en Historial / Mis Glosas. Los de la lista roja, no.</p>';
     } else if(_noListos){
       // 06-10-2026 (plan de estética, etapa 8): con un bloqueo, ningún
       // indicador dice listo (decisión del 28-09). Antes salía el visto bueno
       // verde y «listo para radicar ante la EPS» con los conceptos en «NO
       // LISTO PARA RADICAR».
-      out += '<h3 style="margin:0 0 8px 0;color:#b45309;">⚠ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#b45309;">⚠ Lote completado — ' + resultadosHtml.length + ' dictámenes generados' + _paraRenglones + '</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Todos quedaron guardados en Historial / Mis Glosas, pero <b>' + _noListos + ' de ellos dicen «NO LISTO PARA RADICAR»</b>: ábralos y arregle lo que dice cada uno antes de radicar.</p>';
     } else {
-      out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados' + _paraRenglones + '</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haga clic en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
       // 08-10-2026 (revisión del cambio del 07-10): los conceptos listos con un
       // dato pendiente se nombran aquí, en la tarjeta que queda fija arriba. El
@@ -14841,6 +15284,21 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
           + window._faltanDatosLote.map(function(x){ return '<li>' + escHtml(x) + '</li>'; }).join('')
           + '</ul></div>';
       }
+    }
+    // 23-11-2026 (PN-82): dónde quedaron. La factura sale una sola vez en la bandeja.
+    var _delLibro = null;
+    resultadosHtml.forEach(function(r){
+      var l = r.completo && r.completo.glosa_del_libro;
+      if(l && l.id) _delLibro = l;
+    });
+    if(_delLibro){
+      out += '<p class="lote-glosa-del-libro" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">📌 Las respuestas quedaron en la <b>glosa #' + parseInt(_delLibro.id, 10) + '</b> de la factura, cada una en su concepto. En la bandeja la factura sale <b>una sola vez</b>, con lo último que se respondió.</p>';
+    }
+    // 01-12-2026: cuántos se trajeron como estaban, sin IA.
+    var _traidos = resultadosHtml.filter(function(r){ return r.guardado; }).length;
+    if(_traidos){
+      out += '<p class="lote-traidos" style="margin:.5rem 0 0 0;font-size:.82rem;color:#334155;">↩ <b>' + _traidos
+        + '</b> ya tenían su respuesta guardada y se trajeron como estaban, sin IA.</p>';
     }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
@@ -14869,7 +15327,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
             ? '; antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).'
             : ', listo para radicar ante la EPS.'))) + '</span>';
     out += '</div>';
+    // 26-11-2026 (P-256): si «Refinar» o «Corregir a mano» cambian el veredicto
+    // de un concepto, aquí se dice cuántos quedan NO LISTO (_loteVeredictoAlDia).
+    out += '<div id="lote-veredicto-al-dia" class="lote-veredicto-al-dia" role="status"></div>';
     out += '</div>';
+    window._lote_no_listos_al_pintar = _noListos;
+    window._lote_padre = {id: glosaPadreId, factura: facturaActual};
     if(faltaron.length) out += _cajaDeLoQueFalto(faltaron);
     for(var j = 0; j < resultadosHtml.length; j++){
       var r = resultadosHtml[j];
@@ -14877,7 +15340,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       var colOpen = (j === resultadosHtml.length - 1) ? 'open' : '';  // último abierto por defecto
       out += '<details data-lote-idx="' + j + '" ' + colOpen + ' style="margin-bottom:14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">';
       out += '<summary style="padding:12px 16px;background:linear-gradient(90deg,#1e3a8a,#0369a1);color:#fff;cursor:pointer;font-weight:600;font-size:.95rem;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;">';
-      out += '<span>📋 Concepto ' + r.n + '/' + total + ' · <b>' + esc(r.codigo) + '</b>' + (r.cups ? ' · CUPS ' + esc(r.cups) : '') + '</span>';
+      out += '<span>📋 Concepto ' + r.n + '/' + total + ' · <b>' + esc(r.codigo) + '</b>'
+        + ((r.renglones || 1) > 1 ? ' · la misma glosa en <b>' + r.renglones + ' renglones</b>'
+          : (r.cups ? ' · CUPS ' + esc(r.cups) : '')) + '</span>';
       out += '<span style="background:rgba(255,255,255,.2);padding:4px 10px;border-radius:20px;font-size:.8rem;">' + valorFmt + '</span>';
       out += '</summary>';
       out += '<div style="padding:14px;background:#fff" id="lote-body-'+j+'">' + r.html + '</div>';
@@ -14889,20 +15354,19 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       if(r.glosa_id){
         out += '<div style="padding:.8rem 1rem;background:#f8fafc;border-top:1px solid #e2e8f0;">';
         out += '  <div style="display:flex;align-items:flex-start;gap:.6rem;flex-wrap:wrap;">';
-        out += '    <div style="flex:1;min-width:260px;">';
-        out += '      <label style="font-size:.78rem;color:#334155;font-weight:600;display:block;margin-bottom:.3rem;">🧠 Refinar este concepto con IA</label>';
-        out += '      <textarea id="lote-refinar-msg-'+j+'" placeholder="Ej: Añade cita a la Resolución 2284/2023 y reduce a un párrafo…" style="width:100%;padding:.5rem .7rem;border:1px solid #cbd5e1;border-radius:6px;font-size:.8rem;min-height:55px;font-family:inherit;"></textarea>';
-        out += '    </div>';
-        out += '    <div style="display:flex;flex-direction:column;gap:.4rem;">';
-        out += '      <label style="font-size:.72rem;color:#334155;display:flex;align-items:center;gap:.3rem;cursor:pointer;">';
-        out += '        <input type="checkbox" id="lote-refinar-guardar-'+j+'" checked/> Guardar cambios';
-        out += '      </label>';
-        out += '      <button type="button" onclick="aplicarRefinarLote('+r.glosa_id+','+j+')" style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✨ Refinar</button>';
+        out += '    <div style="display:flex;flex-wrap:wrap;gap:.4rem;">';
+        // 01-12-2026: Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi
+        // no crees? y quita refinar mejor». La respuesta de la médica, sin IA (MG-26).
+        out += '      <button type="button" onclick="abrirRespuestaDGH('+r.glosa_id+',\'lote-'+j+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA." style="padding:.5rem .9rem;background:var(--c-teal2);color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">📋 Respuesta de DGH</button>';
         out += '      <button type="button" onclick="toggleChatGlosa('+r.glosa_id+',this)" style="padding:.5rem .9rem;background:#0f172a;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">💬 Conversar</button>';
+        // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA.
+        out += '      <button type="button" onclick="abrirCorregirAMano('+r.glosa_id+',\'lote-'+j+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito." style="padding:.5rem .9rem;background:#334155;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">✍ Corregir a mano</button>';
         out += '      <button type="button" onclick="escucharDictamen(\'lote-body-'+j+'\',this)" style="padding:.5rem .9rem;background:#7c3aed;color:#fff;border:none;border-radius:6px;font-weight:600;font-size:.78rem;cursor:pointer;">🔊 Escuchar</button>';
         out += '      <div id="lote-refinar-status-'+j+'" style="font-size:.72rem;color:var(--text3);min-height:1em;"></div>';
         out += '    </div>';
         out += '  </div>';
+        out += '  <div id="lote-veredicto-'+j+'" role="status"></div>';
+        out += '  <div id="amano-lote-'+j+'" class="refinar-panel amano-panel" style="display:none;margin-top:.7rem;border:1px solid var(--border);border-radius:8px;"></div>';
         // Capa de Vida (ronda 32): contenedor del chat conversacional.
         out += '  <div id="chat-glosa-'+r.glosa_id+'" data-body="lote-body-'+j+'" style="display:none;margin-top:.7rem;"></div>';
         out += '</div>';
@@ -14922,6 +15386,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // 08-10-2026: y los datos pendientes de ESE concepto, que son los que
     // «Marcar respondida» pide confirmar (`confirmarDatosYMarcar`). Sin esto
     // quedaban los del último concepto del lote.
+    // 26-11-2026 (P-256): y la glosa de ESE concepto (`CURRENT_GLOSA_ID`).
+    // «Validar», «Versiones» y «Guardar como Gold» de su pestaña «Herramientas»
+    // trabajaban con la glosa del último concepto analizado.
     var _envolturaLote = area.querySelector('.batch-results-wrap');
     if(_envolturaLote){
       _envolturaLote.addEventListener('click', function(ev){
@@ -14929,6 +15396,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
         if(!d) return;
         var item = (window._lote_resultados || [])[+d.getAttribute('data-lote-idx')];
         if(item && item.completo){ lastResult = item.completo; window._faltanDe && _faltanDe(item.completo); }
+        if(item && item.glosa_id) CURRENT_GLOSA_ID = item.glosa_id;  // P-256: y su glosa
       }, true);
     }
     // Capa de Vida (ronda 32): llenar los badges de confianza.
@@ -16760,7 +17228,9 @@ async function cargarAsistenteFicha(glosaId){
     // Color de urgencia
     var ucol = {
       VENCIDA:'#b91c1c', HOY:'#dc2626', CRITICA:'#ea580c',
-      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b'
+      PROXIMA:'#d97706', NORMAL:'#15803d', DESCONOCIDA:'#64748b',
+      // 03-12-2026: radicada en la entidad, levantada, aceptada… El plazo ya no corre.
+      CERRADA:'#64748b'
     };
     var u = d.urgencia || {};
     var uc = ucol[u.nivel] || '#64748b';
@@ -17361,7 +17831,7 @@ async function cargarMiDesempenoPremium(){
             '<div style="flex:1">'+
               '<div style="font-weight:700;color:#991b1b">Tiene '+(d.total_criticas)+' glosa(s) críticas</div>'+
               '<div style="font-size:.78rem;color:#7f1d1d">'+
-                (d.vencidas||0)+' vencidas y '+((d.total_criticas-d.vencidas)||0)+' a 3 días o menos del vencimiento'+
+                (d.vencidas||0)+' vencidas y '+((d.total_criticas-d.vencidas)||0)+' a '+(d.umbral_dias||3)+' días hábiles o menos del vencimiento'+
               '</div>'+
             '</div>'+
           '</div>'+
@@ -18038,27 +18508,47 @@ function setMisFiltro(filtro){
   }
 }
 
+// 03-12-2026: qué está pendiente lo dice el motor en cada renglón (`pendiente`), con la
+// regla del reloj. Antes la página hacía la cuenta por su lado, con tres estados
+// (respondida, conciliada, levantada), y una glosa ya radicada en la entidad seguía en
+// «Pendientes». Sin el dato (una respuesta de antes), la cuenta de siempre.
+function _misPendiente(g){
+  if(typeof g.pendiente === 'boolean') return g.pendiente;
+  var cerrados = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
+  return cerrados.indexOf((g.estado || '').toUpperCase()) === -1
+      && cerrados.indexOf((g.workflow_state || '').toUpperCase()) === -1;
+}
+
+// 04-12-2026: la tarjeta «Dictamen ya generado» ofrecía «Marcar factura como RESPONDIDA»
+// en una glosa ya radicada en la entidad. El motor no deja hacer ese cambio, y el clic
+// terminaba en «No se pudo marcar como respondida». Devuelve el aviso que va en vez del
+// botón, o '' si el botón se ofrece. Los estados de siempre siguen igual; a eso se suma
+// lo que el motor dice que va a rechazar (`puede_marcarse_respondida`, la misma regla
+// del botón), con el nombre de donde está la glosa (`estado_del_flujo`).
+function _avisoEnVezDeMarcarRespondida(g){
+  var estadoUp = (g.estado || '').toUpperCase();
+  var wfUp = (g.workflow_state || '').toUpperCase();
+  var yaCerrada = ['RESPONDIDA','CONCILIADA','LEVANTADA','RATIFICADA','ACEPTADA'].indexOf(estadoUp) !== -1
+               || ['RESPONDIDA','CONCILIADA','LEVANTADA'].indexOf(wfUp) !== -1;
+  if(yaCerrada){
+    return '✓ Esta glosa ya está marcada como ' + (estadoUp || wfUp) + '. No hace falta volver a marcarla.';
+  }
+  if(g.puede_marcarse_respondida === false){
+    return 'Esta glosa está en «' + escHtml(g.estado_del_flujo || estadoUp || 'otro estado')
+      + '». Desde ahí el motor no la pasa a RESPONDIDA.';
+  }
+  return '';
+}
+
 function _filtrarPorEstado(data){
   var filtro = window._mis_filtro || 'pendientes';
   if(filtro === 'todas') return data;
+  // Las mismas que cuenta el número de cada pestaña (24-10-2026: decía 86 y
+  // mostraba 54).
   if(filtro === 'respondidas'){
-    // Las mismas tres que cuenta el número de la pestaña: antes el número
-    // sumaba RESPONDIDA, CONCILIADA y LEVANTADA y la lista solo mostraba
-    // RESPONDIDA (decía 86 y mostraba 54; 24-10-2026).
-    return data.filter(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      return terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1;
-    });
+    return data.filter(function(g){ return !_misPendiente(g); });
   }
-  // pendientes: todo lo que NO este en estado terminal (respondida/conciliada/levantada)
-  return data.filter(function(g){
-    var e = (g.estado || '').toUpperCase();
-    var wf = (g.workflow_state || '').toUpperCase();
-    var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-    return terminales.indexOf(e) === -1 && terminales.indexOf(wf) === -1;
-  });
+  return data.filter(_misPendiente);
 }
 
 async function _cargarMapaAutopilot(){
@@ -18359,11 +18849,8 @@ async function loadMisGlosas(){
     // Contadores por estado para los tabs
     var countPend = 0, countResp = 0;
     data.forEach(function(g){
-      var e = (g.estado || '').toUpperCase();
-      var wf = (g.workflow_state || '').toUpperCase();
-      var terminales = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
-      if(terminales.indexOf(e) !== -1 || terminales.indexOf(wf) !== -1) countResp++;
-      else countPend++;
+      if(_misPendiente(g)) countPend++;
+      else countResp++;
     });
     var setCount = function(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; };
     setCount('mis-count-pendientes', countPend);
@@ -18394,10 +18881,8 @@ async function loadMisGlosas(){
       var statsAsist = {
         pendientes: countPend,
         urgentes24h: data.filter(function(g){
-          var e = (g.estado||'').toUpperCase(), wf = (g.workflow_state||'').toUpperCase();
-          var t = ['RESPONDIDA','CONCILIADA','LEVANTADA'];
           // 04-11-2026: «||999» volvía 999 el 0 (vence hoy) y lo dejaba por fuera.
-          return t.indexOf(e) === -1 && t.indexOf(wf) === -1 && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
+          return _misPendiente(g) && (g.dias_restantes == null ? 999 : g.dias_restantes) <= 1;
         }).length,
         alta_cuantia: data.filter(function(g){ return (g.valor_objetado||0) >= 5_000_000; }).length,
         completadas_hoy: countResp,
@@ -19325,13 +19810,29 @@ async function marcarRadicadaUI(id){
   numero = (numero || '').trim();
   if(!numero){ toast('Falta el radicado','Ingrese el número de radicado para dejar evidencia','error'); return; }
   var obs = prompt('Observación opcional (canal, archivo de confirmación, etc.):') || '';
-  try{
-    var r = await fetch('/glosas/' + id + '/marcar-radicada', {
+  var cuerpo = {numero_radicado: numero, observacion: obs.trim() || null};
+  function enviar(){
+    return fetch('/glosas/' + id + '/marcar-radicada', {
       method: 'POST',
       headers: {...authH(), 'Content-Type':'application/json'},
-      body: JSON.stringify({numero_radicado: numero, observacion: obs.trim() || null})
+      body: JSON.stringify(cuerpo)
     });
+  }
+  try{
+    var r = await enviar();
     var d = await r.json();
+    // PN-69 (Yesid, 20-11-2026, «Pedir el motivo»): sin respuesta en el
+    // motor (ni escrito ni la marca de respondida), el motor pide el porqué.
+    // Queda en la auditoría.
+    if(r.status === 409){
+      var motivo = prompt((d.detail || 'Esta glosa no tiene respuesta en el motor.') + '\n\nMotivo (obligatorio):');
+      if(motivo === null) return; // cancelado
+      motivo = (motivo || '').trim();
+      if(!motivo){ toast('Falta el motivo','Sin respuesta en el motor, el motivo es obligatorio: queda en la auditoría','error'); return; }
+      cuerpo.motivo_sin_respuesta = motivo;
+      r = await enviar();
+      d = await r.json();
+    }
     if(r.ok){
       toast('Radicación registrada', 'N° ' + (d.numero_radicado || numero) + ' ✓', 'success');
       mostrarConfettiBurst();
@@ -19758,20 +20259,16 @@ async function responderGlosa(id){
     if(window.EMBEBIDA && EMBEBIDA.activa) EMBEBIDA.avisar('pantalla', {id: 'analizar'});
 
     // 2. Pre-rellenar campos
-    // EPS - intenta match en el select (incluye matches parciales porque la EPS puede venir con prefijo)
+    // EPS: la de la glosa, con la regla de la caja de conceptos
+    // (`seleccionarEntidadEnDesplegable`): primero el nombre tal cual, y una
+    // parecida solo si es UNA y tiene más de 4 letras. 23-11-2026: aquí se tomaba
+    // la primera opción que estuviera DENTRO del nombre, y «SURA» está dentro de
+    // «SEGUROS DE VIDA SURAMERICANA»: la glosa de la ARL salía a nombre de la EPS
+    // (el mismo defecto que tuvo la importación del libro hasta el 17-11).
     var epsSel = document.getElementById('eps-sel');
     if(epsSel && g.eps){
-      var matched = null;
-      var epsUpper = (g.eps || '').toUpperCase();
-      for(var i = 0; i < epsSel.options.length; i++){
-        var opt = epsSel.options[i];
-        var optUpper = opt.value.toUpperCase();
-        if(optUpper === epsUpper || epsUpper.indexOf(optUpper) !== -1 || optUpper.indexOf(epsUpper) !== -1){
-          matched = opt.value;
-          break;
-        }
-      }
-      epsSel.value = matched || 'OTRA / SIN DEFINIR';
+      epsSel.value = 'OTRA / SIN DEFINIR';
+      seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
     }
 
     // Etapa: si ratificada -> "RATIFIC", si no -> "RESPUESTA".
@@ -19860,7 +20357,13 @@ async function responderGlosa(id){
     // renderizarlo en result-area en vez de dejar la pantalla en
     // blanco (causa que el gestor crea que no hay respuesta y
     // dispare otro analizar duplicando registros).
-    var _dictTxt = (g.dictamen || '').trim();
+    // 01-12-2026: el mismo escrito que la ficha de la Bandeja. Si la glosa del libro
+    // no tiene uno propio al día, es el de sus conceptos (o su última versión). Antes
+    // salía el letrero de «requiere soportes» con los conceptos ya contestados (Yesid:
+    // «SI YO YA LA TENGO CONTESTADA PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL
+    // CONTENIDO QUE YA TRAE DESDE BANDEJA DE GLOSAS»).
+    var _escritoDeFuera = !!(g.escrito_fuente && String(g.escrito_guardado || '').trim());
+    var _dictTxt = (_escritoDeFuera ? String(g.escrito_guardado) : (g.dictamen || '')).trim();
     var _dictUpper = _dictTxt.toUpperCase().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     var _esPlaceholder = (
       _dictUpper.indexOf('GLOSA IMPORTADA DESDE RECEPCI') !== -1
@@ -19868,7 +20371,8 @@ async function responderGlosa(id){
       || _dictUpper.indexOf('PENDIENTE DE ANALISIS') !== -1
       || _dictUpper.length < 100
     );
-    var _esRequiereSoportes = _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    var _esRequiereSoportes = !_escritoDeFuera && _dictUpper.indexOf('REQUIERE SOPORTES') !== -1;
+    if(_escritoDeFuera) _esPlaceholder = false;
 
     if(_dictTxt && (!_esPlaceholder || _esRequiereSoportes)){
       try{
@@ -19913,13 +20417,21 @@ async function responderGlosa(id){
             + '</div>'
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pídale a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
+            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="abrirRespuestaDGH(' + g.id + ',\'previo\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>')
+            // 26-11-2026 (P-256): el gestor corrige el escrito él mismo, sin IA. No con el
+            // escrito de los conceptos: cada uno se corrige en su renglón (01-12-2026).
+            + (_esRequiereSoportes || _escritoDeFuera ? '' : '<button class="btn-sm ghost" onclick="abrirCorregirAMano(' + g.id + ',\'previo\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>')
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()" title="Copia solo el escrito, sin los avisos internos">Copiar texto</button>')
             + '</div>'
             + '</div>'
+            + (_escritoDeFuera ? '<div class="refinar-status" style="margin:0 0 .6rem 0">La glosa no tenía el escrito a la mano: este es el de ' + escHtml(g.escrito_fuente) + ', el mismo de la Bandeja. Cada concepto se corrige en su renglón.</div>' : '')
             + '<div id="dictamen-previo-body" style="background:' + bgBody + ';border:1px solid ' + borderBody + ';border-radius:8px;padding:1.1rem;font-size:.85rem;line-height:1.55;' + (pareceHtml ? '' : 'white-space:pre-wrap;') + 'max-height:60vh;overflow-y:auto;color:var(--text)">'
             + bodyContent
             + '</div>'
+            // 26-11-2026 (P-256): el veredicto del escrito después de «Refinar» o de
+            // «Corregir a mano», y el editor de «Corregir a mano».
+            + '<div id="dictamen-previo-veredicto" role="status"></div>'
+            + '<div id="amano-previo" class="refinar-panel amano-panel" style="display:none;margin-top:.8rem;border:1px solid var(--border);border-radius:8px"></div>'
             + '<div style="margin-top:.8rem;padding:.55rem .85rem;background:var(--bg-subtle);border-radius:6px;font-size:.72rem;color:var(--text3)">'
             // Re-analizar no lee los PDF subidos con «+» (revisión del 19-10):
             // la tarjeta lo decía al revés.
@@ -19930,13 +20442,10 @@ async function responderGlosa(id){
             // Botón "Marcar factura como RESPONDIDA" — solo si NO está ya respondida
             // y NO requiere soportes. Permite cerrar la glosa sin re-analizar.
             + (function(){
-                var estadoUp = (g.estado || '').toUpperCase();
-                var wfUp = (g.workflow_state || '').toUpperCase();
-                var yaCerrada = ['RESPONDIDA','CONCILIADA','LEVANTADA','RATIFICADA','ACEPTADA'].indexOf(estadoUp) !== -1
-                             || ['RESPONDIDA','CONCILIADA','LEVANTADA'].indexOf(wfUp) !== -1;
+                var enVezDelBoton = _avisoEnVezDeMarcarRespondida(g);
                 if(_esRequiereSoportes) return '';
-                if(yaCerrada){
-                  return '<div style="margin-top:1rem;padding:.7rem 1rem;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;color:#065f46;font-size:.8rem;font-weight:600">✓ Esta glosa ya está marcada como ' + (estadoUp || wfUp) + '. No hace falta volver a marcarla.</div>';
+                if(enVezDelBoton){
+                  return '<div style="margin-top:1rem;padding:.7rem 1rem;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;color:#065f46;font-size:.8rem;font-weight:600">' + enVezDelBoton + '</div>';
                 }
                 var fact = (g.factura || '').replace(/'/g, "\\'");
                 return '<div style="margin-top:1rem;padding:14px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:10px;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">'
@@ -19984,6 +20493,7 @@ function _esperaEnResultado(titulo){
     + escHtml(titulo) + ' <span class="res-espera-reloj">0:00</span></div>'
     + '<div class="res-espera-nota"></div>';
   area.insertBefore(panel, area.firstChild);
+  glosinPiensa(true);
   var t0 = Date.now();
   var reloj = setInterval(function(){
     var seg = Math.floor((Date.now() - t0) / 1000);
@@ -19992,6 +20502,7 @@ function _esperaEnResultado(titulo){
   }, 1000);
   return { cerrar: function(){
     clearInterval(reloj);
+    glosinPiensa(false);
     if(panel.parentNode) panel.parentNode.removeChild(panel);
   },
   // 18-11-2026: lo que el motor está haciendo mientras tanto (como texto).
@@ -20324,6 +20835,7 @@ async function refinarDictamenPrevio(glosaId){
   if(msg === null) return;
   msg = (msg || '').trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, glosaId, 'previo')) return;
   toast('Refinando','La IA está ajustando el dictamen… ~15s','info');
   try{
     var r = await fetch('/glosas/' + glosaId + '/refinar', {
@@ -20333,14 +20845,11 @@ async function refinarDictamenPrevio(glosaId){
     });
     var d = await r.json();
     if(!r.ok){ toast('Error', d.detail || 'No se pudo refinar', 'error'); return; }
-    // Actualizar el cuerpo del dictamen previo en pantalla
-    var body = document.getElementById('dictamen-previo-body');
-    if(body){
-      body.innerHTML = d.dictamen_html;
-      body.scrollIntoView({behavior:'smooth', block:'start'});
-    }
-    if(lastResult) lastResult.dictamen = d.dictamen_html;
-    toast('Dictamen actualizado', 'Cambios guardados ✓', 'success');
+    // 26-11-2026 (P-256): el escrito nuevo y su veredicto, que salen de los frenos
+    // del escrito. `lastResult` solo cambia si es de esta misma glosa: antes recibía
+    // el escrito aunque fuera el de otra.
+    despuesDelCambio('previo', glosaId, d, '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.');
+    avisarVeredictoDelCambio(d, 'Dictamen actualizado');
   }catch(e){
     toast('Error de red', e.message, 'error');
   }
@@ -20616,7 +21125,10 @@ function paGuiaControl(p){
     return '<div class="pa-ops">'
       + _op('INICIAL', 'Respuesta inicial')
       + _op('RATIFICACION', 'Ratificación')
-      + _op('RESPUESTA', 'Segunda respuesta')
+      // 23-11-2026: RESPUESTA es la respuesta de siempre («RESPUESTA A GLOSA» para el
+      // motor, que la trata como la primera). Decía «Segunda respuesta», y así salía
+      // la HUS0000574652, una primera objeción.
+      + _op('RESPUESTA', 'Respuesta a la glosa')
       + '</div>' + pie;
   }
   if(p.tipo === 'tono'){
@@ -20678,7 +21190,7 @@ function paGuiaResponder(v){
     if(p.tipo === 'eps'){ d.eps = v; _set('eps-sel', v); eco = escHtml(v); }
     else if(p.tipo === 'etapa'){
       d.etapa = v; _set('etapa-v', v);
-      eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'}[v] || escHtml(v);
+      eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Respuesta a la glosa'}[v] || escHtml(v);
     }
     else if(p.tipo === 'tono'){ d.tono = v; _set('tono-v', v); eco = escHtml(v); }
     else if(p.tipo === 'fechas'){
@@ -21843,7 +22355,8 @@ function paPastillasHTML(d){
     h.push(_paPastilla("paEditar('fechas')", ic.fecha + '<span>' + (d.f_rad || d.f_rec ? 'Falta una fecha' : 'Faltan las fechas') + ' <i>· deciden si llegó a tiempo</i></span>', 'pa-falta', ''));
   }
   // Etapa, valor aceptado y tono: siempre a la vista, con lo que va a salir.
-  var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'};
+  // RESPUESTA no es una segunda respuesta: es la de siempre (23-11-2026).
+  var etapas = {INICIAL:'Inicial', RATIFICACION:'Ratificación', RESPUESTA:'Respuesta a la glosa'};
   h.push(_paPastilla(fija ? '' : "paEditar('etapa')", '<span>Etapa: <b>' + escHtml(etapas[d.etapa] || d.etapa || 'Inicial') + '</b></span>', fija ? 'pa-fija' : '', fija ? '' : 'Cambiar la etapa'));
   var valor = Number(d.valor || 0);
   // Con la glosa abierta, /reanalizar recibe el modo y el valor desde el
@@ -22838,6 +23351,7 @@ async function paPreguntarALosSoportes(){
   var boton = document.getElementById('btn-analizar');
   if(boton){ boton.disabled = true; boton.classList.add('loading'); }
   _paPintarRespuestaPdf(paPreguntaEsperaHTML(archivos.length, factura));
+  glosinPiensa(true);
   try{
     var r = await fetch('/consultas/soportes', {method:'POST', headers: authH(), body: fd, signal: ctrl ? ctrl.signal : undefined});
     var d = null;
@@ -22867,6 +23381,7 @@ async function paPreguntarALosSoportes(){
       PA_CONSULTA.enCurso = false;
       PA_CONSULTA.ctrl = null;
       if(boton){ boton.disabled = false; boton.classList.remove('loading'); }
+      glosinPiensa(false);
     }
   }
 }
@@ -23043,7 +23558,8 @@ function _shareRolesDe(doc){
 }
 
 // De dónde salió la propuesta del contrato (app/services/contratos_share.py,
-// proponer): la malla del motor es del 28-07 y no se entera de las renovaciones.
+// proponer): la malla del motor es una foto (hoy, la del 18-11-2026) y no se entera de
+// las renovaciones.
 var SHARE_ORIGEN_TXT = {
   malla_no_vigente: 'Según la malla del motor, el contrato que tiene de esta EPS no rige hoy: revise si en la carpeta hay uno más nuevo antes de confirmar.',
   mas_reciente: 'Ningún archivo trae el número de contrato que tiene la malla del motor: se propone el contrato más reciente por su nombre.',
@@ -23975,6 +24491,8 @@ async function analizar(modoOverride){
 // lo objetado (422). Repetir la misma cifra daría lo mismo y volvía a pagar la
 // IA: el botón pregunta otra vez el valor (paPedirOtroValor).
 function mostrarErrorAnalisis(titulo, motivo, otroValor){
+  // Glosín se preocupa (PN-68): abajo sale qué pasó.
+  try{ if(window.Glosin) Glosin.estado('preocupada', 'Uy, no se pudo analizar: ' + titulo + '. Abajo dice qué pasó.'); }catch(_){}
   // «Los datos del formulario siguen ahí»: y si llega una versión nueva, la
   // recarga los espera y los guarda (static/version-nueva.js, revisión del
   // 28-10). El análisis se manda en dos tiempos: el motor acepta el envío y
@@ -25639,6 +26157,9 @@ function pintarCabeceraResultado(d){
   var cod = String(d.codigo_glosa || '').trim();
   var pac = String(d.paciente || '').trim();
   var sinPac = !pac || /NO IDENTIFICAD|^N\/?A$/i.test(pac);
+  // 02-12-2026: si los soportes no nombran al paciente pero la ficha sí, se dicen
+  // los dos datos (antes, «no identificado» con el nombre en la ficha).
+  var deFicha = String(d.paciente_de_la_ficha || '').trim();
   var msg = String(d.mensaje_tiempo || '');
   var tono = d.color_tiempo
     ? ({'bg-emerald-500': 'pill-time ok', 'bg-red-600': 'pill-time', 'bg-amber-500': 'pill-time warn'}[d.color_tiempo] || 'pill-gray')
@@ -25654,19 +26175,22 @@ function pintarCabeceraResultado(d){
         : '')
     +(msg ? '<span class="pill '+tono+'">Términos: '+escHtml(msg)+'</span>' : '')
     +(d.valor_objetado && d.valor_objetado!=='$ 0.00' ? '<span class="pill pill-gray">Valor objetado: '+escHtml(d.valor_objetado)+'</span>' : '')
-    +'<span class="pill pill-gray">Paciente: '+escHtml(sinPac ? 'no identificado en los soportes' : pac)+'</span>'
+    +'<span class="pill pill-gray">Paciente: '+escHtml(!sinPac ? pac : (deFicha ? deFicha+' (de la ficha; no aparece en los soportes)' : 'no identificado en los soportes'))+'</span>'
     // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
     // dictamen lo ve el administrador; al gestor no le dice nada.
     +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')
     +'</div></div>';
 }
 
-function renderResult(d){
+function renderResult(d, destino){
   // 15-09-2026: sin `mensaje_tiempo` la cabecera reventaba y quedaba en pantalla
   // el dictamen del concepto anterior; `pintarCabeceraResultado` lo tolera.
   var scoreColor=d.score>=85?'#15803d':d.score>=65?'#b45309':'#b91c1c';
   // Fijar la glosa actual para que los botones Refinar/Gold operen sobre ella
   CURRENT_GLOSA_ID = d.glosa_id || null;
+  // 26-11-2026 (P-256): «Corregir a mano» va con el número de ESTA glosa escrito en
+  // el botón. En el lote cada concepto trae una copia de este resultado.
+  var _idDeLaGlosa = parseInt(d.glosa_id, 10) || 0;
   // Guardar verificacion_citas para que paMarcarCitasEnDictamen marque en rojo las falsas
   window._paVerificacionCitas = d.verificacion_citas || null;
 
@@ -25866,24 +26390,30 @@ function renderResult(d){
           + '</ol></div>'
         : '');
 
-  var porque = renderMedallasDictamen(d, scoreColor)
-    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
-    + (d.accion_ia ? renderAccionIA(d) : '')
-    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
-    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
-    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
+  var porque = d.escrito_cambiado
+    ? pintarPorQueDelEscritoCambiado(d, scoreColor)
+    : renderMedallasDictamen(d, scoreColor)
+      + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
+      + (d.accion_ia ? renderAccionIA(d) : '')
+      + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
+      + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
+      + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
   var herramientas = renderGanadoresHistoricosPlaceholder(d.eps, d.codigo_glosa)
     + renderAuditorForensePanel(d)
     +'<div class="res-actions">'
     +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
-    +'<button class="btn btn-ghost" onclick="toggleRefinarInline()">🧠 Refinar con IA</button>'
+    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirRespuestaDGH('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Suba el trámite de DGH de la factura (el Excel que exporta DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA.">📋 Respuesta de DGH</button>' : '')
+    // 26-11-2026 (P-256; Yesid: «haga las dos»): el gestor corrige el escrito él
+    // mismo, sin IA.
+    +(_idDeLaGlosa ? '<button class="btn btn-ghost" onclick="abrirCorregirAMano('+_idDeLaGlosa+',\'inline-'+_idDeLaGlosa+'\')" title="Cambie el escrito usted mismo, sin IA. Se guarda tal cual y pasa por los frenos del escrito.">✍ Corregir a mano</button>' : '')
     +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
     // 12-11-2026: las plantillas Gold las guarda coordinación (punto 11 de la
     // prueba de «Analizar»): el gestor ya no ve el botón.
     +((USER_ROL==='SUPER_ADMIN'||USER_ROL==='COORDINADOR') ? '<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()" title="La IA la usará como ejemplo para este código y esta entidad">⭐ Guardar como Gold</button>' : '')
     +'</div>'
     +'<div id="validar-result" class="validar-result" style="display:none"></div>'
-    + panelRefinar;
+    + panelRefinar
+    + (_idDeLaGlosa ? '<div id="amano-inline-'+_idDeLaGlosa+'" class="refinar-panel amano-panel" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)"></div>' : '');
   var pestanas = '<div class="res-pestanas">'
     + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
     +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
@@ -25897,6 +26427,8 @@ function renderResult(d){
     + veredicto
     // 20-10-2026: la otra glosa sin factura del mismo texto, si quedó aparte.
     + pintarGlosaSinFacturaDelMismoTexto(d.glosa_sin_factura_del_mismo_texto)
+    // 23-11-2026 (PN-82): en qué glosa del libro quedó este concepto.
+    + pintarGlosaDelLibro(d.glosa_del_libro)
     + avisoCitasSinRevisar
     + evidencia
     // 31-08-2026 — lo que el motor corrigió solo, ANTES del escrito. No sale
@@ -25905,8 +26437,34 @@ function renderResult(d){
     + escrito
     + pestanas;
 
-  document.getElementById('result-area').innerHTML=html;
-  if(CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
+  // 26-11-2026 (P-256): `destino` es la caja de un concepto del lote, que se vuelve
+  // a pintar después de «Refinar» o de «Corregir a mano». Sin él, #result-area. Los
+  // comentarios no se cargan ahí: su lista tiene el mismo id en cada concepto.
+  (destino || document.getElementById('result-area')).innerHTML=html;
+  if(!destino && CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
+}
+
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): después de «Corregir a mano» o de
+// «Refinar», la pestaña «Por qué este veredicto» seguía con las medallas, el riesgo,
+// la recomendación, la confianza y el piloto automático del escrito que hizo el
+// análisis, y no lo decía. Del escrito nuevo son el veredicto de arriba y la revisión
+// de citas (las manda el servidor con el cambio); lo demás se muestra aparte, como lo
+// que es: del escrito de antes.
+function pintarPorQueDelEscritoCambiado(d, scoreColor){
+  var como = d.escrito_cambiado === 'REFINAR' ? 'con «Refinar»' : 'a mano';
+  var delAnalisis = renderMedallasDictamen(d, scoreColor)
+    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
+    + (d.accion_ia ? renderAccionIA(d) : '')
+    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
+    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
+  return '<div class="porque-cambiado" role="note"><b>El escrito se cambió ' + como + ' después del análisis.</b> '
+    + 'Para radicar vale el veredicto de arriba, que es el del escrito nuevo, igual que la revisión de citas de aquí abajo. '
+    + 'Lo demás de esta pestaña es del escrito que hizo el análisis: no se volvió a calcular.</div>'
+    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
+    + (delAnalisis
+        ? '<div class="porque-del-analisis"><div class="porque-del-analisis-titulo">Del análisis, con el escrito de antes</div>'
+          + delAnalisis + '</div>'
+        : '');
 }
 
 // 06-10-2026 (plan de estética, etapa 3): las pestañas del resultado. Se
@@ -26036,7 +26594,20 @@ async function eliminarComentario(glosaId, comentarioId){
   }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
 }
 
-function toggleRefinarInline(){
+function toggleRefinarInline(btn){
+  // 26-11-2026 (P-256): en el lote cada concepto trae una copia de esta pestaña.
+  // Su botón abría el panel del primer concepto de la lista, y lo refinado se
+  // guardaba en la glosa del último analizado. Ahí se usa el «Refinar» del propio
+  // concepto, el que va debajo de su escrito.
+  var det = btn && btn.closest ? btn.closest('details[data-lote-idx]') : null;
+  if(det){
+    var ta = document.getElementById('lote-refinar-msg-' + det.getAttribute('data-lote-idx'));
+    if(ta){
+      ta.scrollIntoView({behavior:'smooth', block:'center'});
+      setTimeout(function(){ ta.focus(); }, 300);
+    }
+    return;
+  }
   // 06-10-2026: el panel vive en la pestaña «Herramientas» del resultado.
   try{ resMostrarPestana('herramientas'); }catch(e){}
   var p = document.getElementById('refinar-inline');
@@ -26058,6 +26629,7 @@ async function aplicarRefinarLote(glosaId, indice){
   if(!msgEl || !st || !body) return;
   var msg = msgEl.value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, glosaId, 'lote-' + indice)) return;
   var guardar = !!(guardarEl && guardarEl.checked);
   st.style.color = '#64748b';
   st.textContent = 'Refinando…';
@@ -26073,16 +26645,17 @@ async function aplicarRefinarLote(glosaId, indice){
       st.textContent = 'Error: ' + (d.detail || 'no se pudo refinar');
       return;
     }
-    body.innerHTML = d.dictamen_html;
-    // Actualizar el HTML en el array del lote para que el PDF consolidado
-    // capture la última versión refinada.
-    if(window._lote_resultados && window._lote_resultados[indice]){
-      window._lote_resultados[indice].html = d.dictamen_html;
-    }
-    st.style.color = '#059669';
-    st.textContent = guardar ? '✓ Refinado y guardado' : '✓ Refinado (no guardado)';
+    // 26-11-2026 (P-256): el concepto lleva el escrito nuevo y el veredicto de los
+    // frenos del escrito (despuesDelCambio → _loteDespuesDelCambio). El HTML del
+    // lote también se cambia, para que el PDF consolidado tome lo refinado.
+    st.style.color = d.bloqueado_para_radicar ? '#b91c1c' : '#059669';
+    st.textContent = (guardar ? '✓ Refinado y guardado' : '✓ Refinado (no guardado)')
+      + (d.bloqueado_para_radicar ? ': NO LISTO, vea abajo por qué.' : '.');
+    despuesDelCambio('lote-' + indice, glosaId, d, guardar
+      ? '✓ Refinado y guardado' + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.'
+      : '✓ Refinado (no guardado): el escrito guardado sigue siendo el de antes.');
     msgEl.value = '';
-    if(guardar) toast('Concepto actualizado','Cambios guardados','success');
+    avisarVeredictoDelCambio(d, guardar ? 'Concepto actualizado' : 'Concepto refinado (no guardado)');
   }catch(e){
     st.style.color = '#dc2626';
     st.textContent = 'Conexión: ' + e.message;
@@ -26331,10 +26904,29 @@ function setRefinarInline(texto){
   if(ta){ ta.value = texto; ta.focus(); }
 }
 
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): Yesid pegó el escrito corregido en el
+// cuadro de «Refinar». La IA lo tomó como la instrucción, devolvió el mismo texto y la
+// llamada se pagó igual. Una instrucción es corta; un texto así de largo es un escrito,
+// y el escrito se cambia con «Corregir a mano», sin IA. Devuelve si se manda a la IA.
+var REFINAR_PARECE_UN_ESCRITO = 400;
+function _refinarOCorregirAMano(msg, glosaId, clave){
+  var texto = String(msg || '').trim();
+  if(texto.length < REFINAR_PARECE_UN_ESCRITO) return true;
+  var aMano = confirm('Esto parece un escrito completo, no una instrucción para la IA ('
+    + texto.length + ' letras).\n\n'
+    + 'Si es el escrito como usted lo quiere, va en «✍ Corregir a mano»: se guarda tal cual, sin IA.\n\n'
+    + 'Aceptar: llevarlo a «Corregir a mano».\n'
+    + 'Cancelar: mandarlo a «Refinar» como instrucción.');
+  if(!aMano) return true;
+  abrirCorregirAMano(glosaId, clave, texto);
+  return false;
+}
+
 async function aplicarRefinarInline(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
   var msg = document.getElementById('refinar-inline-msg').value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, CURRENT_GLOSA_ID, 'inline-' + CURRENT_GLOSA_ID)) return;
   var guardar = document.getElementById('refinar-inline-guardar').checked;
   var st = document.getElementById('refinar-inline-status');
   st.className = 'refinar-status';
@@ -26347,21 +26939,540 @@ async function aplicarRefinarInline(){
     });
     var d = await r.json();
     if(!r.ok){ st.className='refinar-status err'; st.textContent='Error: '+(d.detail||'no se pudo refinar'); return; }
-    // Reemplazar el dictamen en pantalla con la versión refinada
-    var body = document.getElementById('res-dictamen-body');
-    if(body){
-      body.innerHTML = d.dictamen_html;
-      // Deseleccionar cualquier texto y llevar la vista al inicio del dictamen
-      if(window.getSelection) window.getSelection().removeAllRanges();
-      body.scrollIntoView({behavior:'smooth', block:'start'});
-    }
-    st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado)';
-    if(lastResult) lastResult.dictamen = d.dictamen_html;
-    if(guardar) toast('Dictamen actualizado','Cambios guardados','success');
+    if(window.getSelection) window.getSelection().removeAllRanges();
+    // 26-11-2026 (P-256): el resultado se vuelve a pintar con el escrito refinado y
+    // el veredicto de los frenos del escrito: la franja de arriba, el sello,
+    // «Copiar texto», el PDF y «Marcar respondida» dependen de él.
+    despuesDelCambio('refinar-inline', CURRENT_GLOSA_ID, d,
+      guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado): el escrito guardado sigue siendo el de antes.');
+    avisarVeredictoDelCambio(d, guardar ? 'Dictamen actualizado' : 'Dictamen refinado (no guardado)');
   }catch(e){
     st.className = 'refinar-status err';
     st.textContent = 'Conexión: ' + e.message;
+  }
+}
+
+// ─── P-256 (26-11-2026; Yesid: «haga las dos») ─────────────────────────────
+// 1. «✍ Corregir a mano»: el gestor cambia el escrito él mismo, sin IA, y se
+//    guarda tal cual lo escribió, con su versión y su renglón en Auditoría.
+// 2. Lo que devuelve «Refinar» y lo que se corrige a mano pasan por los frenos
+//    del escrito, y el servidor manda el veredicto nuevo. Antes el escrito
+//    refinado se quedaba con el sello del de antes: el 26-11, en el TA0201 de la
+//    HUS0000577566, la IA quitó el contrato y la vigencia, y siguió LISTO.
+
+// El veredicto del escrito cambiado, en una caja: LISTO, o NO LISTO y por qué.
+function pintarVeredictoDelCambio(d){
+  if(!d || typeof d.bloqueado_para_radicar === 'undefined') return '';
+  var motivos = (d.motivos_bloqueo || []).filter(Boolean);
+  var faltan = (d.faltan_datos || []).filter(Boolean);
+  var sinRevisar = (d.sin_revisar || []).filter(Boolean);
+  var clase = 'listo', titulo = '✓ LISTO PARA RADICAR: el escrito pasó los frenos.', lista = [];
+  if(d.bloqueado_para_radicar){
+    clase = 'bloqueado'; titulo = '⛔ NO LISTO PARA RADICAR'; lista = motivos;
+  } else if(faltan.length){
+    clase = 'falta'; titulo = '✓ LISTO, pero antes de radicar complete:'; lista = faltan;
+  }
+  var html = '<div class="veredicto-cambio veredicto-cambio-' + clase + '"><b>' + escHtml(titulo) + '</b>';
+  if(lista.length) html += '<ol>' + lista.map(function(m){ return '<li>' + escHtml(m) + '</li>'; }).join('') + '</ol>';
+  if(d.bloqueado_para_radicar && sinRevisar.length){
+    // Lo que el análisis marcó con lo que tenía a la vista (los soportes, el
+    // plan de beneficios): desde aquí no se puede volver a mirar.
+    html += '<div class="veredicto-cambio-nota"><b>Esto lo marcó el análisis</b> y sin volver a analizar no se puede revisar otra vez: «'
+      + sinRevisar.map(escHtml).join('»; «') + '». Sigue frenado aunque ya lo haya corregido: solo se quita '
+      + 'volviendo a analizar el concepto, y eso rehace el escrito.</div>';
+  }
+  return html + '</div>';
+}
+
+// El aviso de arriba a la derecha, con el veredicto.
+function avisarVeredictoDelCambio(d, titulo){
+  if(!d || typeof d.bloqueado_para_radicar === 'undefined'){ toast(titulo, 'Cambios guardados', 'success'); return; }
+  if(d.bloqueado_para_radicar){
+    toast(titulo + ': NO LISTO PARA RADICAR', (d.motivos_bloqueo || [])[0] || 'Lea lo que dice el veredicto.', 'warning');
+  } else {
+    toast(titulo, 'El escrito pasó los frenos: LISTO PARA RADICAR'
+      + ((d.faltan_datos || []).length ? ', con datos por completar.' : '.'), 'success');
+  }
+}
+
+// El resultado (el de la pantalla o el de un concepto del lote) con el escrito
+// nuevo y su veredicto.
+function aplicarVeredictoAlResultado(res, d){
+  if(!res || !d) return;
+  res.dictamen = d.dictamen_html;
+  // 28-11-2026: el escrito ya no es el del análisis, y «Por qué este veredicto» lo dice.
+  if(d.veredicto_origen) res.escrito_cambiado = d.veredicto_origen;
+  if(typeof d.bloqueado_para_radicar === 'undefined') return;
+  res.bloqueado_para_radicar = !!d.bloqueado_para_radicar;
+  res.motivos_bloqueo = (d.motivos_bloqueo || []).slice();
+  res.faltan_datos = (d.faltan_datos || []).slice();
+  if(d.verificacion_citas) res.verificacion_citas = d.verificacion_citas;
+}
+
+// Pone el escrito nuevo y su veredicto donde se hizo el cambio. `clave`:
+// 'refinar-inline' o 'inline-<glosa>' (el resultado de un concepto), 'lote-<n>'
+// (un concepto del lote), 'previo' (la tarjeta «Dictamen ya generado») o
+// 'modal' (la ventana de Historial).
+function despuesDelCambio(clave, glosaId, d, aviso){
+  clave = String(clave || '');
+  // Lo guardado va en verde aunque quede NO LISTO: el rojo es de la caja del veredicto.
+  var veredicto = '<div class="refinar-status ok">' + escHtml(aviso) + '</div>'
+    + pintarVeredictoDelCambio(d);
+  if(clave.indexOf('lote-') === 0){
+    _loteDespuesDelCambio(+clave.slice(5), d, veredicto);
+    return;
+  }
+  if(clave === 'previo'){
+    var body = document.getElementById('dictamen-previo-body');
+    if(body) body.innerHTML = d.dictamen_html;
+    var cajaPrevio = document.getElementById('dictamen-previo-veredicto');
+    if(cajaPrevio) cajaPrevio.innerHTML = veredicto;
+    if(lastResult && String(lastResult.glosa_id) === String(glosaId)) aplicarVeredictoAlResultado(lastResult, d);
+    if(body && body.scrollIntoView) body.scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
+  if(clave === 'modal'){
+    var cuerpo = document.getElementById('modal-body');
+    if(cuerpo) cuerpo.innerHTML = d.dictamen_html;
+    if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
+    return;
+  }
+  // El resultado de un solo concepto: se vuelve a pintar entero y queda abierta
+  // la pestaña «Herramientas» con el panel donde se hizo el cambio.
+  if(lastResult && String(lastResult.glosa_id) === String(glosaId)){
+    aplicarVeredictoAlResultado(lastResult, d);
+    renderResult(lastResult);
+    try{ resMostrarPestana('herramientas'); }catch(e){}
+  } else {
+    var resBody = document.getElementById('res-dictamen-body');
+    if(resBody) resBody.innerHTML = d.dictamen_html;
+  }
+  var caja = clave === 'refinar-inline' ? document.getElementById('refinar-inline') : _amanoCaja(clave);
+  if(caja) caja.style.display = 'flex';
+  if(clave === 'refinar-inline'){
+    var st = document.getElementById('refinar-inline-status');
+    if(st){ st.className = 'refinar-status'; st.innerHTML = veredicto; }
+  } else if(caja){
+    caja.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>' + veredicto
+      + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+  }
+  var franja = document.querySelector('#result-area .res-veredicto');
+  if(franja && franja.scrollIntoView) franja.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// En el lote: el concepto cambiado se vuelve a pintar con su escrito y su
+// veredicto (la franja, el sello, «Copiar texto» y el PDF salen de ahí), y la
+// tarjeta de arriba dice si con eso cambió cuántos quedan NO LISTO.
+function _loteDespuesDelCambio(j, d, veredicto){
+  var item = (window._lote_resultados || [])[j];
+  var body = document.getElementById('lote-body-' + j);
+  if(item){
+    if(typeof d.bloqueado_para_radicar !== 'undefined') item.bloqueado = !!d.bloqueado_para_radicar;
+    if(item.snap) item.snap.dictamen = d.dictamen_html;
+    if(item.completo){
+      aplicarVeredictoAlResultado(item.completo, d);
+      if(body){ renderResult(item.completo, body); item.html = body.innerHTML; }
+    } else {
+      item.html = d.dictamen_html;
+      if(Array.isArray(d.faltan_datos)) item.faltan = d.faltan_datos;
+      if(body) body.innerHTML = d.dictamen_html;
+    }
+  } else if(body){
+    body.innerHTML = d.dictamen_html;
+  }
+  var caja = document.getElementById('lote-veredicto-' + j);
+  if(caja) caja.innerHTML = veredicto;
+  cerrarCorregirAMano('lote-' + j);
+  var det = document.querySelector('details[data-lote-idx="' + j + '"]');
+  var badge = det ? det.querySelector('[data-conf-glosa]') : null;
+  if(badge && typeof d.bloqueado_para_radicar !== 'undefined'){
+    if(d.bloqueado_para_radicar) badge.setAttribute('data-conf-bloqueado', '1');
+    else badge.removeAttribute('data-conf-bloqueado');
+    if(typeof cargarBadgesConfianza === 'function') cargarBadgesConfianza(det);
+  }
+  _loteVeredictoAlDia();
+}
+
+// La tarjeta de arriba del lote se pinta una vez, al terminar. Si después un
+// concepto cambia de LISTO a NO LISTO (o al revés), aquí se dice, y el botón
+// «Marcar factura como RESPONDIDA» sale o se esconde como si se pintara de nuevo
+// (decisión de Yesid del 06-10: con un concepto NO LISTO no se ofrece).
+function _loteVeredictoAlDia(){
+  var caja = document.getElementById('lote-veredicto-al-dia');
+  if(!caja) return;
+  var lote = window._lote_resultados || [];
+  var noListos = lote.filter(function(r){ return r.bloqueado; }).length;
+  window._faltanDatosLote = [];
+  lote.forEach(function(r){
+    var f = (r.completo && r.completo.faltan_datos) || r.faltan || [];
+    if(!r.bloqueado && f.length) window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
+  });
+  var boton = document.getElementById('btn-marcar-respondida');
+  var sinMarcar = document.querySelector('.batch-results-wrap .lote-sin-marcar');
+  if(noListos === (window._lote_no_listos_al_pintar || 0)){
+    caja.innerHTML = '';
+    if(boton) boton.style.display = '';
+    if(sinMarcar) sinMarcar.style.display = '';
+    return;
+  }
+  if(boton) boton.style.display = 'none';
+  if(sinMarcar) sinMarcar.style.display = 'none';
+  var padre = window._lote_padre || {};
+  if(noListos){
+    caja.innerHTML = '<div class="veredicto-cambio veredicto-cambio-bloqueado"><b>⚠ Con los cambios, '
+      + noListos + ' concepto(s) dicen «NO LISTO PARA RADICAR».</b> Arréglelos antes de marcar la factura como RESPONDIDA.</div>';
+    return;
+  }
+  var puedeMarcar = padre.id && !(window._lote_faltaron || 0);
+  caja.innerHTML = '<div class="veredicto-cambio veredicto-cambio-listo"><b>✓ Con los cambios, ningún concepto dice «NO LISTO PARA RADICAR».</b>'
+    + (window._faltanDatosLote.length ? ' Antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).' : '')
+    + (puedeMarcar
+      ? ' <button type="button" id="btn-marcar-respondida-al-dia" onclick="confirmarDatosLoteYMarcar(' + parseInt(padre.id, 10)
+        + ',\'' + String(padre.factura || '').replace(/[^A-Za-z0-9_-]/g, '') + '\',this)" style="margin-left:.4rem;padding:.4rem .8rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.8rem;cursor:pointer;">✅ Marcar factura como RESPONDIDA</button>'
+      : '')
+    + '</div>';
+}
+
+// Las cajas de «Corregir a mano»: el resultado de un concepto (una por glosa,
+// porque en el lote cada concepto trae una copia), cada concepto del lote, la
+// tarjeta del dictamen ya generado y la ventana de Historial.
+function _amanoCaja(clave){ return document.getElementById('amano-' + clave); }
+
+// ── «📋 Respuesta de DGH» (01-12-2026) ────────────────────────────────────────
+// Yesid: «colocaque reescribir ditamen con soporte de DGH o algo asi no crees? y quita
+// refinar mejor». El gestor sube el trámite de DGH de la factura (el Excel que exporta
+// DGH) y el motor pone la respuesta de la médica en el escrito de cada renglón, sin IA
+// (MG-26, `app/services/respuesta_de_dgh.py`). Primero un ensayo: la caja dice qué
+// pasa con cada renglón, y solo «Guardar» cambia algo.
+var _respuestaDGH = {};
+
+function abrirRespuestaDGH(glosaId, clave){
+  clave = String(clave || '');
+  var caja = _amanoCaja(clave);
+  var det = caja && caja.closest ? caja.closest('details[data-lote-idx]') : null;
+  if(det){ clave = 'lote-' + det.getAttribute('data-lote-idx'); caja = _amanoCaja(clave); }
+  if(!caja || !glosaId){ toast('Respuesta de DGH', 'Abra primero el escrito de la factura.', 'warning'); return; }
+  var entrada = document.createElement('input');
+  entrada.type = 'file';
+  entrada.accept = '.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  entrada.addEventListener('change', function(){
+    var archivo = entrada.files && entrada.files[0];
+    if(archivo) _respuestaDGHEnviar(glosaId, clave, archivo, false);
+  });
+  entrada.click();
+}
+
+async function _respuestaDGHEnviar(glosaId, clave, archivo, aplicar){
+  var caja = _amanoCaja(clave);
+  if(!caja) return;
+  _respuestaDGH[clave] = {glosaId: glosaId, archivo: archivo};
+  caja.style.display = 'block';
+  caja.innerHTML = '<div class="refinar-hdr"><b>📋 Respuesta de DGH</b></div>'
+    + '<div class="refinar-status">' + (aplicar ? 'Guardando la respuesta de la médica…' : 'Leyendo el trámite de DGH…') + '</div>';
+  var fd = new FormData();
+  fd.append('tramite', archivo, archivo.name);
+  fd.append('aplicar', aplicar ? 'true' : 'false');
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/respuesta-dgh', {method: 'POST', headers: authH(), body: fd});
+    var d = await r.json();
+    if(!r.ok){
+      caja.innerHTML = '<div class="refinar-hdr"><b>📋 Respuesta de DGH</b></div>'
+        + '<div class="refinar-status err">' + escHtml(_detalleDelError(d, r.status)) + '</div>'
+        + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+      return;
+    }
+    caja.innerHTML = pintarRespuestaDGH(d, clave);
+    if(aplicar) _respuestaDGHAlDia(d, clave, glosaId);
+  }catch(e){
+    caja.innerHTML = '<div class="refinar-status err">Conexión: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function pintarRespuestaDGH(d, clave){
+  var renglones = (d && d.renglones) || [];
+  var html = '<div class="refinar-hdr"><b>📋 Respuesta de DGH · ' + escHtml(d.factura || '') + '</b>'
+    + '<span class="refinar-sub">' + (d.aplicado ? 'Guardado.' : 'Ensayo: todavía no se guardó nada.')
+    + (d.tramites && d.tramites.length ? ' Trámite N.º ' + escHtml(d.tramites.join(', ')) + '.' : '') + '</span></div>';
+  html += '<table style="width:100%;border-collapse:collapse;font-size:.78rem;margin:.4rem 0;">'
+    + '<tr style="text-align:left;color:var(--text3);"><th>Código</th><th>Valor</th><th>Servicio</th><th>Qué pasa</th></tr>';
+  renglones.forEach(function(x){
+    var que = x.que_hace === 'pega' ? (d.aplicado ? 'Quedó con la respuesta de la médica' : 'Se pone la respuesta de la médica')
+      : x.que_hace === 'revisa' ? 'Ya la tenía: se vuelve a revisar'
+      : x.que_hace === 'nada' ? 'Ya la tenía'
+      : 'No se toca: ' + (x.motivo || '');
+    var tras = (x.que_hace === 'pega' || x.que_hace === 'revisa') && x.despues
+      ? ' → <b style="color:' + (x.despues === 'LISTO' ? 'var(--ok,#15803d)' : 'var(--err,#b91c1c)') + '">' + escHtml(x.despues) + '</b>'
+        + (x.despues === 'NO LISTO' && x.motivos_despues && x.motivos_despues.length ? ' (' + escHtml(x.motivos_despues[0]) + ')' : '')
+      : '';
+    html += '<tr style="border-top:1px solid var(--border);vertical-align:top;">'
+      + '<td>' + escHtml(x.codigo) + '</td><td>' + fmtCOP(x.valor_objetado || 0) + '</td>'
+      + '<td>' + escHtml(x.servicio || '') + '</td><td>' + escHtml(que) + tras + '</td></tr>';
+  });
+  html += '</table>';
+  if(d.renglones_sin_tramite > 0){
+    html += '<div class="refinar-status">' + d.renglones_sin_tramite + ' renglón(es) de la factura no vienen en este trámite: quedan con el escrito que tienen.</div>';
+  }
+  if(d.de_otras_facturas && d.de_otras_facturas.length){
+    html += '<div class="refinar-status">El trámite trae también otras facturas, que no se tocaron: ' + escHtml(d.de_otras_facturas.join(', ')) + '.</div>';
+  }
+  html += '<div class="refinar-actions">';
+  if(!d.aplicado && d.se_pegan > 0){
+    html += '<button type="button" class="btn btn-primary btn-sm" onclick="_respuestaDGHGuardar(\'' + clave + '\')">Guardar en ' + d.se_pegan + ' renglón(es)</button>';
+  }
+  html += '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cerrar</button></div>';
+  return html;
+}
+
+function _respuestaDGHGuardar(clave){
+  var p = _respuestaDGH[clave];
+  if(p) _respuestaDGHEnviar(p.glosaId, clave, p.archivo, true);
+}
+
+// Lo guardado se ve sin recargar: en el lote, cada concepto con su escrito nuevo; en
+// las demás vistas, el escrito de la glosa que está abierta.
+function _respuestaDGHAlDia(d, clave, glosaId){
+  var lote = window._lote_resultados || [];
+  (d.renglones || []).forEach(function(x){
+    if(!x.guardado || !x.glosa_id) return;
+    for(var j = 0; j < lote.length; j++){
+      if(lote[j] && String(lote[j].glosa_id) === String(x.glosa_id)){
+        _loteDespuesDelCambio(j, x.guardado, '<div class="refinar-status ok">Quedó con la respuesta de la médica.</div>' + pintarVeredictoDelCambio(x.guardado));
+      }
+    }
+    if(clave.indexOf('lote-') !== 0 && String(x.glosa_id) === String(glosaId)){
+      var body = clave === 'previo' ? document.getElementById('dictamen-previo-body')
+        : clave === 'modal' ? document.getElementById('modal-body')
+        : document.getElementById('res-dictamen-body');
+      if(body && x.guardado.dictamen_html) body.innerHTML = x.guardado.dictamen_html;
+    }
+  });
+  // Abierta la glosa del libro, su escrito es el de los conceptos: se vuelve a leer.
+  if(d.aplicado && clave === 'previo' && String(d.glosa_del_libro) === String(glosaId)){
+    fetch('/glosas/' + glosaId, {headers: authH()})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(g){
+        var body = document.getElementById('dictamen-previo-body');
+        if(g && body && g.escrito_fuente && g.escrito_guardado) body.innerHTML = g.escrito_guardado;
+      })
+      .catch(function(e){ console.warn('[DGH] no se volvió a leer el escrito de la glosa', e); });
+  }
+  var caja = _amanoCaja(clave);
+  if(caja){ caja.style.display = 'block'; caja.innerHTML = pintarRespuestaDGH(d, clave); }
+}
+
+function _detalleDelError(d, status){
+  var det = d && d.detail;
+  if(Array.isArray(det)) det = det.map(function(x){ return (x && x.msg) || ''; }).filter(Boolean).join('; ');
+  return String(det || ('error ' + status));
+}
+
+// `textoPrevio` (28-11-2026): el texto que el gestor pegó en «Refinar» y que era un
+// escrito, no una instrucción (`_refinarOCorregirAMano`). Va al cuadro del escrito.
+async function abrirCorregirAMano(glosaId, clave, textoPrevio){
+  clave = String(clave || '');
+  var caja = _amanoCaja(clave);
+  // En el lote, la copia de la pestaña «Herramientas» usa la caja del concepto.
+  var det = caja && caja.closest ? caja.closest('details[data-lote-idx]') : null;
+  if(det){ clave = 'lote-' + det.getAttribute('data-lote-idx'); caja = _amanoCaja(clave); }
+  if(!glosaId || !caja){ toast('Sin glosa', 'Primero abra o analice una glosa.', 'warning'); return; }
+  if(caja.style.display !== 'none' && caja.getAttribute('data-glosa') === String(glosaId)){
+    var yaAbierto = document.getElementById('amano-texto-' + clave);
+    if(textoPrevio && yaAbierto){ _amanoConElTextoDeRefinar(clave, textoPrevio); return; }
+    cerrarCorregirAMano(clave);  // el mismo botón abre y cierra
+    return;
+  }
+  if(clave.indexOf('inline-') === 0){ try{ resMostrarPestana('herramientas'); }catch(e){} }
+  caja.setAttribute('data-glosa', String(glosaId));
+  caja.style.display = 'flex';
+  caja.innerHTML = '<div class="refinar-status">Cargando el escrito guardado…</div>';
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/escrito-a-mano', {headers: authH()});
+    var d = await r.json();
+    if(!r.ok){
+      caja.innerHTML = '<div class="refinar-status err">No se pudo abrir el escrito: ' + escHtml(_detalleDelError(d, r.status)) + '</div>';
+      return;
+    }
+    if(!d.se_puede_corregir){
+      caja.innerHTML = '<div class="refinar-status err">Este dictamen no trae un escrito que se pueda corregir aquí. Vuelva a analizar el concepto.</div>';
+      return;
+    }
+    // 28-11-2026: las normas del recuadro «FUNDAMENTO NORMATIVO», si el dictamen lo
+    // trae. Van al PDF radicable: antes se quedaban las del análisis aunque el escrito
+    // cambiara (FAMISANAR HUS0000576192, 27-11).
+    var conNormas = Array.isArray(d.normas);
+    caja.innerHTML = ''
+      + '<div class="refinar-hdr"><b>Corregir a mano</b><span class="refinar-sub">Sin IA: el escrito se guarda tal cual lo deje aquí, con su versión y su renglón en Auditoría, y pasa por los mismos frenos del análisis. Los avisos del motor no se tocan.</span></div>'
+      + (d.escritos > 1 ? '<div class="refinar-sub">Este dictamen trae ' + parseInt(d.escritos, 10) + ' escritos, uno por código: aquí se corrige el primero.</div>' : '')
+      + '<textarea class="amano-texto" id="amano-texto-' + clave + '" aria-label="El escrito, para corregirlo a mano"></textarea>'
+      + (conNormas
+          ? '<div class="amano-normas-hdr"><b>Fundamento normativo</b> <span class="refinar-sub">Una norma por renglón. Así va al PDF radicable, en el recuadro «FUNDAMENTO NORMATIVO». Si deja este cuadro vacío, el recuadro sale del escrito.</span></div>'
+            + '<textarea class="amano-texto amano-normas" id="amano-normas-' + clave + '" aria-label="Las normas del fundamento normativo, una por renglón"></textarea>'
+            + '<div class="amano-normas-aviso" id="amano-normas-aviso-' + clave + '" role="status" aria-live="polite"></div>'
+          : '')
+      + '<div class="refinar-actions">'
+      +   '<button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'' + clave + '\')">Cancelar</button>'
+      +   '<button type="button" class="btn btn-primary btn-sm" onclick="guardarCorregirAMano(' + parseInt(glosaId, 10) + ',\'' + clave + '\',this)">Guardar el escrito</button>'
+      + '</div>'
+      + '<div class="refinar-status" id="amano-status-' + clave + '"></div>';
+    var ta = document.getElementById('amano-texto-' + clave);
+    var nt = conNormas ? document.getElementById('amano-normas-' + clave) : null;
+    if(nt){
+      nt.value = d.normas.join('\n');
+      nt.setAttribute('data-original', d.normas.join('\n'));
+      nt.addEventListener('input', function(){ _amanoAlEscribir(clave); });
+    }
+    if(ta){
+      ta.value = d.texto || '';
+      ta.setAttribute('data-original', d.texto || '');
+      ta.addEventListener('input', function(){ _amanoAlEscribir(clave); });
+      if(textoPrevio) _amanoConElTextoDeRefinar(clave, textoPrevio);
+      setTimeout(function(){ ta.focus(); }, 50);
+    }
+    _amanoNormasQueNoNombra(clave);
+  }catch(e){
+    caja.innerHTML = '<div class="refinar-status err">Conexión: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function cerrarCorregirAMano(clave){
+  var caja = _amanoCaja(clave);
+  if(caja){ caja.style.display = 'none'; caja.innerHTML = ''; caja.removeAttribute('data-glosa'); }
+}
+
+// 28-11-2026 (FAMISANAR HUS0000576192, 27-11): «que el aviso rojo se borre al
+// escribir». El «no cambió» o el «menos de 20 letras» de antes ya no es cierto
+// cuando el gestor sigue escribiendo.
+function _amanoAlEscribir(clave){
+  var st = document.getElementById('amano-status-' + clave);
+  if(st && /\berr\b/.test(st.className || '')){ st.className = 'refinar-status'; st.textContent = ''; }
+  _amanoNormasQueNoNombra(clave);
+}
+
+// El texto que llegó desde «Refinar» va al cuadro del escrito, y se dice.
+function _amanoConElTextoDeRefinar(clave, texto){
+  var ta = document.getElementById('amano-texto-' + clave);
+  var st = document.getElementById('amano-status-' + clave);
+  if(!ta) return;
+  ta.value = String(texto || '');
+  if(st){
+    st.className = 'refinar-status';
+    st.textContent = 'Aquí está el texto que pegó en «Refinar». Revíselo y oprima «Guardar el escrito»: se guarda tal cual, sin IA.';
+  }
+  _amanoNormasQueNoNombra(clave);
+}
+
+// Una norma del fundamento por su clase y su número («LEY 1751», «RESOLUCION
+// 2765», «SENTENCIA T-760»), o null si el renglón no trae ninguna con número (un
+// artículo de un código, la Constitución): de esas no se avisa nada.
+function _claveDeLaNorma(renglon){
+  var s = String(renglon || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  var m = s.match(/\b(LEY|DECRETO|DEC|RESOLUCION|RES|CIRCULAR|ACUERDO|SENTENCIA|ORDENANZA)\b\.?(?:\s+[A-Z]{2,15}){0,2}[\s:.-]*(?:N[O°º]\.?\s*)?([A-Z]{0,3}-?\s?\d[\d.]*)/);
+  if(!m) return null;
+  var clase = ({DEC: 'DECRETO', RES: 'RESOLUCION'})[m[1]] || m[1];
+  var numero = m[2].replace(/[\s.]/g, '').replace(/^([A-Z]+)(\d)/, '$1-$2');
+  return {clase: clase, numero: numero};
+}
+
+// ¿El escrito nombra esa norma? Su clase (o la abreviatura) y, a pocas palabras, el
+// mismo número: «LEY 1751», «LEY ESTATUTARIA 1751», «RES. 2765/2025».
+function _elEscritoNombraLaNorma(escrito, k){
+  var s = String(escrito || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+    .replace(/(\d)\.(\d)/g, '$1$2');  // «1.011» es el mismo número que «1011»
+  var clase = ({DECRETO: '(?:DECRETO|DEC)', RESOLUCION: '(?:RESOLUCION|RES)'})[k.clase] || k.clase;
+  var partes = /^([A-Z]+)-(\d.*)$/.exec(k.numero);
+  var numero = partes ? partes[1] + '-?\\s?' + partes[2] : k.numero;
+  var re = new RegExp('\\b' + clase + '\\b\\.?(?:\\s+[A-Z]{2,15}){0,3}[\\s:.-]*(?:N[O°º]\\.?\\s*)?' + numero + '(?!\\d)');
+  return re.test(s);
+}
+
+// El aviso ámbar debajo del fundamento: las normas que el escrito no nombra. Solo
+// avisa: quitarlas o dejarlas lo decide el gestor.
+function _amanoNormasQueNoNombra(clave){
+  var aviso = document.getElementById('amano-normas-aviso-' + clave);
+  var ta = document.getElementById('amano-texto-' + clave);
+  var nt = document.getElementById('amano-normas-' + clave);
+  if(!aviso || !ta || !nt) return [];
+  var faltan = nt.value.split('\n').map(function(x){ return x.trim(); }).filter(function(x){
+    var k = x && _claveDeLaNorma(x);
+    return k && !_elEscritoNombraLaNorma(ta.value, k);
+  });
+  aviso.innerHTML = faltan.length
+    ? '⚠ El escrito no nombra ' + (faltan.length === 1 ? 'esta norma' : 'estas normas') + ' del fundamento: «'
+      + faltan.map(escHtml).join('»; «') + '». Si ya no vienen al caso, quítela' + (faltan.length === 1 ? '' : 's') + ' del cuadro.'
+    : '';
+  return faltan;
+}
+
+async function guardarCorregirAMano(glosaId, clave, btn){
+  var ta = document.getElementById('amano-texto-' + clave);
+  var st = document.getElementById('amano-status-' + clave);
+  if(!ta || !st) return;
+  var texto = ta.value.replace(/\r\n/g, '\n').trim();
+  var original = (ta.getAttribute('data-original') || '').trim();
+  // 28-11-2026: el fundamento normativo, una norma por renglón, si la caja lo trae.
+  var nt = document.getElementById('amano-normas-' + clave);
+  var _renglones = function(v){
+    return String(v || '').replace(/\r\n/g, '\n').split('\n')
+      .map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  };
+  var normas = nt ? _renglones(nt.value) : null;
+  var normasAntes = nt ? _renglones(nt.getAttribute('data-original')) : null;
+  var cambianLasNormas = !!nt && normas.join('\n') !== normasAntes.join('\n');
+  if(texto.length < 20){
+    st.className = 'refinar-status err';
+    st.textContent = 'El escrito quedó con menos de 20 letras. No se guardó.';
+    return;
+  }
+  if(texto.length > 40000){
+    st.className = 'refinar-status err';
+    st.textContent = 'El escrito pasa de 40.000 letras. No se guardó.';
+    return;
+  }
+  if(texto.replace(/\s+/g, ' ') === original.replace(/\s+/g, ' ') && !cambianLasNormas){
+    st.className = 'refinar-status err';
+    st.textContent = nt
+      ? 'Ni el escrito ni el fundamento normativo cambiaron: no hay nada que guardar.'
+      : 'El escrito no cambió: no hay nada que guardar.';
+    return;
+  }
+  if(cambianLasNormas && !normas.length && normasAntes.length
+     && !confirm('Dejó vacío el fundamento normativo.\n\nEl recuadro «FUNDAMENTO NORMATIVO» sale del escrito y del PDF radicable.\n\n¿Lo guarda así?')){
+    return;
+  }
+  if(btn) btn.disabled = true;
+  st.className = 'refinar-status';
+  st.textContent = 'Guardando y pasando el escrito por los frenos…';
+  try{
+    var r = await fetch('/glosas/' + parseInt(glosaId, 10) + '/escrito-a-mano', {
+      method: 'POST',
+      headers: {...authH(), 'Content-Type': 'application/json'},
+      body: JSON.stringify(nt ? {texto: texto, normas: normas} : {texto: texto})
+    });
+    var d = await r.json();
+    if(!r.ok){
+      st.className = 'refinar-status err';
+      st.textContent = 'No se guardó: ' + _detalleDelError(d, r.status);
+      return;
+    }
+    despuesDelCambio(clave, glosaId, d, '✓ Corregido a mano y guardado'
+      + (d.gemelos ? ' (también en ' + d.gemelos + ' renglones con la misma glosa)' : '') + '.');
+    if(clave === 'modal'){
+      var cajaModal = _amanoCaja('modal');
+      if(cajaModal){
+        cajaModal.innerHTML = '<div class="refinar-hdr"><b>Corregir a mano</b></div>'
+          + '<div class="refinar-status ok">✓ Corregido a mano y guardado.</div>'
+          + pintarVeredictoDelCambio(d)
+          + '<div class="refinar-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="cerrarCorregirAMano(\'modal\')">Cerrar</button></div>';
+      }
+    } else if(clave === 'previo'){
+      cerrarCorregirAMano('previo');
+    }
+    avisarVeredictoDelCambio(d, 'Escrito corregido a mano');
+  }catch(e){
+    st.className = 'refinar-status err';
+    st.textContent = 'Conexión: ' + e.message;
+  }finally{
+    if(btn) btn.disabled = false;
   }
 }
 
@@ -28792,18 +29903,28 @@ async function objProcesar(){
   if(!ent.files.length || !dgh.files.length){ estado.textContent = 'Faltan los archivos.'; return; }
 
   btn.disabled = true;
-  estado.textContent = 'Cruzando… en archivos grandes puede tardar medio minuto.';
+  estado.textContent = 'Cruzando…';
   caja.innerHTML = '<div class="chart-card" style="padding:1.2rem;text-align:center;color:var(--text3);font-size:.85rem">Armando el archivo…</div>';
   try{
     var fd = new FormData();
     // EMSSANAR manda un PDF por factura: van todos los que se hayan marcado.
     for(var i = 0; i < ent.files.length; i++) fd.append('archivo_entidad', ent.files[i]);
     fd.append('archivo_dgh', dgh.files[0]);
+    // 23-11-2026: el archivo de errores que devolvió DGH (FAMISANAR), si lo hay.
+    var errores = document.getElementById('obj-file-errores');
+    if(errores) for(var j = 0; j < errores.files.length; j++) fd.append('archivo_errores', errores.files[j]);
     fd.append('entidad', document.getElementById('obj-entidad').value || '');
     fd.append('fecha', document.getElementById('obj-fecha').value || '');
-    var r = await fetch('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd});
-    var d = await r.json();
-    if(!r.ok) throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
+    // 30-11-2026: por detrás, como la mesa de conciliación. Con el lote del
+    // Dispensario del 26-11 el túnel devolvió su página de error y aquí salió
+    // «Unexpected token '<', "<!DOCTYPE "… is not valid JSON». Lo que no es
+    // la respuesta del motor se dice con palabras.
+    var r = await fetchPorDetras('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd},
+      function(segundos, sinRed){ estado.textContent = porDetrasTexto('Cruzando…', segundos, sinRed); });
+    var d = await r.json().catch(function(){ return null; });
+    if(!r.ok || !d) throw new Error((d && d.detail) || (r.ok
+      ? 'la respuesta del motor llegó incompleta: vuelva a pulsar «Armar el archivo»'
+      : _respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
     OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
@@ -28864,7 +29985,11 @@ var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--
 // «Para revisar»).
 function objLoQueFaltaDelServicio(d){
   var vacias = (d.por_factura || []).reduce(function(s, f){ return s + (Number(f.sin_codigo) || 0); }, 0);
-  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO/.test(f.aviso || ''); }).length;
+  // Los «COMPLETADO POR EL COPAGO», «POR LA GLOSA REPETIDA» y «POR EL TOPE DEL
+  // SERVICIO» (26-11-2026) no son
+  // de la regla 3: son renglones nuevos con lo que DGH no deja objetar
+  // (23-11-2026 y 25-11-2026); los explica el aviso del lote.
+  var completadas = (d.revisar || []).filter(function(f){ return /^COMPLETADO(?! POR EL COPAGO| POR LA GLOSA REPETIDA| POR EL TOPE DEL SERVICIO)/.test(f.aviso || ''); }).length;
   var partes = ['El archivo lleva los ' + d.objeciones + ' renglones.'];
   if(vacias){
     partes.push('<b style="color:var(--c-red)">' + vacias + (vacias === 1 ? ' va' : ' van')
@@ -29125,8 +30250,8 @@ function gaPintarLista(){
       '<td style="white-space:nowrap;color:var(--text3)">'+escHtml(f.documento_paciente||'—')+'</td>'+
       '<td style="white-space:nowrap">'+escHtml(f.gestor||'—')+'</td>'+
       '<td style="text-align:right">'+f.glosas+(f.pendientes?' <b style="color:#b45309">('+f.pendientes+')</b>':'')+'</td>'+
-      '<td style="text-align:right;white-space:nowrap"> ' + fmtCOP(f.valor_glosado)+
-        (f.cuadra === false ? '<div style="font-size:.64rem;color:#991b1b;font-weight:700">no cuadra · ADRES '+fmtCOP(f.valor_glosado_oficial)+'</div>' : '')+'</td>'+
+      '<td style="text-align:right;white-space:nowrap"> ' + _paPesos(f.valor_glosado)+
+        (f.cuadra === false ? '<div style="font-size:.64rem;color:#991b1b;font-weight:700">no cuadra · ADRES '+_paPesos(f.valor_glosado_oficial)+'</div>' : '')+'</td>'+
       '<td style="min-width:110px"><div style="background:var(--bg-subtle);border-radius:999px;height:7px;overflow:hidden">'+
         '<div style="width:'+f.avance+'%;height:100%;background:'+(f.avance>=100?'#15803d':'#2563eb')+'"></div></div>'+
         '<div style="font-size:.66rem;color:var(--text3)">'+f.avance+'%</div></td>'+
@@ -29671,7 +30796,9 @@ function gaPintar(d){
        '<div class="kpi"><div class="kpi-lbl">Glosas</div><div class="kpi-num">'+r.glosas+'</div><div class="kpi-sub">'+r.pendientes+' sin decidir</div></div>'+
        // 10-11-2026: todo lo que glosó el ADRES, como en la lista de facturas;
        // decía «según el ADRES» con la cifra sin la glosa total.
-       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + fmtCOP(gaValorGlosadoAdres(r))+'</div><div class="kpi-sub">'+escHtml(gaNotaValorGlosado(r))+'</div></div>'+
+       // 25-11-2026: con centavos si los hay (_paPesos): fmtCOP redondea y la
+       // HUS314460 diría $ 1.126.809 donde el ADRES dice $ 1.126.808,50.
+       '<div class="kpi"><div class="kpi-lbl">Valor glosado</div><div class="kpi-num"> ' + _paPesos(gaValorGlosadoAdres(r))+'</div><div class="kpi-sub">'+escHtml(gaNotaValorGlosado(r))+'</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Aceptado</div><div class="kpi-num"> ' + fmtCOP(r.valor_aceptado)+'</div><div class="kpi-sub">lo que se reconoce</div></div>'+
        '<div class="kpi"><div class="kpi-lbl">Sigue glosado</div><div class="kpi-num"> ' + fmtCOP(r.sigue_glosado_detallado)+'</div><div class="kpi-sub">en el detallado</div></div>'+
        '</div>';
@@ -30338,6 +31465,44 @@ async function gaVerRespuesta(){
     caja.insertBefore(bloque, caja.firstChild);
     bloque.scrollIntoView({behavior:'smooth', block:'nearest'});
   }catch(e){ toast('No se pudo armar la respuesta', e.message, 'error'); }
+}
+
+// 25-11-2026: la glosa del ADRES por factura en un paquete ya cargado, sin
+// recargarlo (recargar borra el detallado). Lo que entró con el 31142 era la
+// suma del mismo reporte: HUS314460 $ 1.923.804,50 contra $ 1.126.808,50.
+async function gaCargarCifraOficial(input){
+  var archivo = input && input.files && input.files[0];
+  if(!archivo) return;
+  if(!GA_PAQUETE){
+    toast('Falta el paquete', 'Escoja primero el paquete en la lista de arriba.', 'error');
+    input.value = '';
+    return;
+  }
+  var boton = document.getElementById('ga-btn-cifra-oficial');
+  if(boton){ boton.disabled = true; boton.textContent = 'Leyendo…'; }
+  try{
+    var fd = new FormData();
+    fd.append('paquete_id', GA_PAQUETE);
+    fd.append('archivo', archivo);
+    var r = await fetch('/glosas-adres/importar-cifra-oficial', {method:'POST', headers: authH(), body: fd});
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok) throw new Error(d.detail || _respuestaSinExplicacion(r.status));
+    var msg = 'Paquete ' + d.paquete + ': ' + d.facturas_con_cifra + ' factura(s) con la cifra del ADRES; ' +
+              d.cuadran + ' cuadran';
+    var malas = d.no_cuadran || [];
+    if(malas.length) msg += ' y ' + malas.length + ' no (' + malas.slice(0, 5).join(', ') + (malas.length > 5 ? '…' : '') + ')';
+    var sin = d.facturas_sin_cifra || [];
+    if(sin.length) msg += '. ' + sin.length + ' no vienen en el archivo y siguen con la cifra que tenían';
+    toast('Cifra oficial cargada', msg + '.', 'success', {duracion: 15000});
+    var abierta = GA_DATOS && GA_DATOS.factura;
+    await loadGlosasAdres();
+    if(abierta) gaAbrirFactura(abierta);
+  }catch(e){
+    toast('No se cargó la cifra oficial', e.message, 'error');
+  }finally{
+    input.value = '';
+    if(boton){ boton.disabled = false; boton.textContent = 'Cifra oficial del ADRES'; }
+  }
 }
 
 function gaAbrirCargue(){
@@ -31382,11 +32547,25 @@ async function exportXLSX(){
     // (dictamen vacío o con el aviso «Pendiente de análisis» del importador).
     // El servidor dice cuántas en X-Glosas-Sin-Respuesta.
     var sinResp=parseInt(r.headers.get('X-Glosas-Sin-Respuesta')||'0',10)||0;
+    var partes=[];
     if(sinResp>0){
-      toast('Descarga lista, pero incompleta',
-        (sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-                     : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.'),
-        'warning',{duracion:15000});
+      partes.push(sinResp===1 ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+                              : sinResp+' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.');
+    }
+    // 23-11-2026 (P-232, Yesid: «Dejarlo por fuera y avisar»): la glosa cuyo
+    // escrito trae instrucciones del motor (NO LISTO) tampoco va, como en el
+    // Formato DGH, y se dice cuáles.
+    var conInstr=parseInt(r.headers.get('X-Glosas-Con-Instrucciones')||'0',10)||0;
+    if(conInstr>0){
+      var factsI=[];
+      try{ factsI=JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Con-Instrucciones')||'%5B%5D')); }catch(_e){ factsI=[]; }
+      var listaI=factsI.slice(0,6).join(', ')+(factsI.length>6 ? ' y '+(factsI.length-6)+' más' : '');
+      partes.push((conInstr===1 ? '1 glosa no va en este archivo' : conInstr+' glosas no van en este archivo')+
+        ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar'+
+        (listaI ? ': '+listaI+'.' : '.'));
+    }
+    if(partes.length){
+      toast('Descarga lista, pero incompleta', partes.join(' '), 'warning', {duracion: conInstr>0 ? 20000 : 15000});
     } else {
       toast('Descarga lista','Excel generado correctamente','success');
     }
@@ -31406,6 +32585,12 @@ async function exportarFormatoDGH(){
   if(estado) parts.push('estado=' + encodeURIComponent(estado));
   if(desde) parts.push('desde=' + encodeURIComponent(desde));
   if(hasta) parts.push('hasta=' + encodeURIComponent(hasta));
+  // 01-12-2026 (Yesid: «con la respuesta al día de hoy la IA me saca esto se queda
+  // hay pensando y no saca nada»): sin fechas bajaba todo lo respondido desde
+  // siempre y no alcanzaba a salir. Sin fechas, baja lo que se respondió HOY.
+  var soloHoy = !desde && !hasta;
+  var hoy = hoyBogota();
+  if(soloHoy) parts.push('respondidas_desde=' + hoy, 'respondidas_hasta=' + hoy);
   parts.push('solo_respondidas=true');
   var url = '/exportar/dgh' + (parts.length ? '?' + parts.join('&') : '');
   try{
@@ -31414,7 +32599,18 @@ async function exportarFormatoDGH(){
     if(!r.ok){
       hideLoading();
       var txt = await r.text().catch(function(){ return ''; });
-      toast('Error','No se pudo exportar formato DGH: ' + r.status + ' ' + txt.slice(0,100),'error');
+      var detalle = txt; try{ detalle = JSON.parse(txt).detail || txt; }catch(_e){}
+      toast('Error','No se pudo exportar formato DGH: ' + String(detalle).slice(0,200),'error');
+      return;
+    }
+    var enArchivo = parseInt(r.headers.get('X-Glosas-En-El-Archivo')||'-1',10);
+    if(enArchivo === 0){
+      hideLoading();
+      toast('Sin glosas para el DGH',
+        soloHoy
+          ? 'Hoy (' + fmtDia(hoy) + ') no hay glosas respondidas para el DGH. Para otras fechas, póngalas en «Filtros avanzados» (Desde y Hasta).'
+          : 'Con esos filtros no hay glosas respondidas para el DGH.',
+        'warning',{duracion:12000});
       return;
     }
     var blob = await r.blob();
@@ -31437,7 +32633,25 @@ async function exportarFormatoDGH(){
         (lista ? ': ' + lista + '.' : '.'),
         'warning',{duracion:20000});
     } else {
-      toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
+      toast('✓ Formato DGH listo',
+        (soloHoy ? 'Lo respondido hoy (' + fmtDia(hoy) + ')' : 'Lo de los filtros') +
+        (enArchivo > 0 ? ': ' + enArchivo + (enArchivo === 1 ? ' glosa' : ' glosas') : '') +
+        ', una fila por concepto. ' +
+        (soloHoy ? 'Para otras fechas, use «Filtros avanzados».' : 'Cárguelo al DGH.'),
+        'success',{duracion:12000});
+    }
+    // 01-12-2026 (el Excel del 01-12): los renglones sin el Oid de DGH van en el
+    // archivo, pero DGH no los puede cargar (CO-26). Se dice de qué facturas.
+    var sinOid = parseInt(r.headers.get('X-Glosas-Sin-Oid')||'0',10)||0;
+    if(sinOid>0){
+      var factsSinOid = [];
+      try { factsSinOid = JSON.parse(decodeURIComponent(r.headers.get('X-Facturas-Sin-Oid')||'%5B%5D')); } catch(_e){ factsSinOid = []; }
+      var listaSinOid = factsSinOid.slice(0,6).join(', ') + (factsSinOid.length>6 ? ' y ' + (factsSinOid.length-6) + ' más' : '');
+      toast('Ojo: renglones sin el Oid de DGH',
+        (sinOid===1 ? '1 glosa va' : sinOid+' glosas van') + ' con renglones sin el Oid del concepto' +
+        (listaSinOid ? ' (' + listaSinOid + ')' : '') +
+        ': DGH no los puede cargar. Quítelos antes de subirlo. Para el Ing., use «⬇ MASIVO para el Ing.» en «Subir Excel»: ese los deja por fuera.',
+        'warning',{duracion:20000});
     }
   }catch(e){
     hideLoading();
@@ -33126,8 +34340,15 @@ var RAD = {listas: null, cola: null, bots: null, reloj: null, pagadores: null, p
 var RAD_PORTALES = [
   {id: 'COOSALUD', nombre: 'COOSALUD', color: '#0f766e'},
   {id: 'SIMED', nombre: 'SIMED (Dispensario)', color: '#1d4ed8'},
-  {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'}
+  {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'},
+  // 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el robot ESCRIBE la
+  // respuesta (código, escrito, valores y PDF) y la guarda; antes se hacía a mano.
+  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'}
 ];
+// Lo que hace el piloto en cada portal, para la pregunta de antes de lanzarlo.
+var RAD_QUE_HACE_EL_PILOTO = {
+  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.'
+};
 
 // 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
 // facturas (el motor le rechaza, con su motivo, las de otro gestor). Consulta no.
@@ -33233,11 +34454,12 @@ function radicarPintar(){
       +   '<div><b>' + c.fallidas + '</b><span>fallidas</span></div>'
       + '</div>'
       + '<div class="porque">' + escHtml(estadoBot) + '</div>'
-      + (b && b.riesgo && p.id === 'MUTUAL_SER' ? '<div class="porque" style="color:#b45309">⚠ ' + escHtml(b.riesgo) + '</div>' : '')
+      + (b && b.riesgo && (p.id === 'MUTUAL_SER' || p.id === 'FOMAG') ? '<div class="porque" style="color:#b45309">⚠ ' + escHtml(b.riesgo) + '</div>' : '')
       + (c.atoradas ? '<div class="porque" style="color:#dc2626">Hay ' + c.atoradas + ' que el robot pulsó sin leer el comprobante: mírelas en el portal y resuélvalas en «Ver el libro completo» antes de seguir.</div>' : '')
       + '<div style="display:flex;gap:.4rem;flex-wrap:wrap">'
       +   '<button class="btn btn-primary btn-sm"' + (sinCola || ocupado || !b ? ' disabled' : '') + ' onclick="radicarLanzar(\'' + p.id + '\', false)">▶ Radicar 1 de piloto</button>'
       +   '<button class="btn btn-ghost btn-sm"' + (sinCola || ocupado || !b ? ' disabled' : '') + ' onclick="radicarMas(\'' + p.id + '\')">Radicar más…</button>'
+      +   (p.id === 'FOMAG' ? '<button class="btn btn-ghost btn-sm"' + (ocupado || !b ? ' disabled' : '') + ' onclick="radicarEnsayo(\'' + p.id + '\')" title="Llena el formulario de Horus de una factura SIN guardar, toma el pantallazo y sale. No toca el libro.">🧪 Ensayo sin guardar</button>' : '')
       + '</div>'
       + (nota ? '<div class="porque" style="color:var(--text3)">' + escHtml(nota) + '</div>' : '')
       + '<div class="rad-mas" id="rad-mas-' + p.id + '" style="display:none">'
@@ -33574,9 +34796,24 @@ async function radicarLanzar(portal, masivo){
     if(!ok){ toast('Piloto primero', 'Marque la casilla solo después de revisar en el portal que la factura piloto quedó bien.', 'warning'); return; }
     if(!confirm('¿Radicar hasta ' + n + ' respuesta(s) en ' + p.nombre + '?\n\nEl robot entra al portal y cierra cada respuesta, guardando el comprobante.')) return;
     parametros = {limite: String(n), piloto_ok: '1'};
-  } else if(!confirm('Radicar UNA factura de piloto en ' + p.nombre + '.\n\nEl robot entra al portal, cierra esa respuesta y se detiene. Después usted la revisa en el portal antes de pedir más.\n\n¿Seguir?')){
+  } else if(!confirm('Radicar UNA factura de piloto en ' + p.nombre + '.\n\n' + (RAD_QUE_HACE_EL_PILOTO[portal] || 'El robot entra al portal, cierra esa respuesta y se detiene.') + ' Después usted la revisa en el portal antes de pedir más.\n\n¿Seguir?')){
     return;
   }
+  await radicarPedirAlRobot(bot, parametros);
+}
+
+// 27-11-2026 (G-59, FOMAG): el ensayo llena el formulario de Horus de UNA factura
+// y sale sin guardar, con pantallazo. Es la primera mirada antes del piloto.
+async function radicarEnsayo(portal){
+  var bot = radicarBot(portal);
+  if(!bot) return;
+  var factura = (prompt('Ensayo en Horus, SIN guardar.\n\nEl robot llena el formulario de esa factura como lo haría de verdad, toma el pantallazo y sale sin guardar nada. Después la vuelve a abrir para comprobar que Horus no guardó nada.\n\nFactura (ej. HUS0000580849):') || '').trim().toUpperCase();
+  if(!factura) return;
+  if(!/^[A-Z]{0,6}\d{3,}$/.test(factura)){ toast('Ensayo', 'Escriba el número de la factura, como HUS0000580849.', 'warning'); return; }
+  await radicarPedirAlRobot(bot, {ensayo: '1', factura: factura});
+}
+
+async function radicarPedirAlRobot(bot, parametros){
   try{
     var r = await fetch('/bots/' + bot.id + '/ejecutar', {method: 'POST', headers: Object.assign({'Content-Type': 'application/json'}, authH()), body: JSON.stringify({parametros: parametros})});
     var d = await r.json().catch(function(){ return {}; });
@@ -34431,11 +35668,17 @@ function cuentaFila(u, miRol, miCorreo){
       + escHtml((u.rustdesk_etiqueta || 'Equipo') + ' · número ' + u.rustdesk_id)
       + '" style="font-size:.7rem;background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">🖥️ Conectar</button> ';
   }
+  // 01-12-2026 (PN-96): pidió una clave nueva desde la entrada. Se quita sola
+  // cuando administración le pone una con «Clave» o la persona la cambia.
+  var pide = (activa && u.clave_pedida_en)
+    ? ' <span class="cu-pide-clave" title="La pidió con «¿Olvidó su clave?» de la entrada. Póngale una con «Clave»: al entrar, la página le pide cambiarla.">Pidió clave nueva · '
+      + escHtml(fmtFecha(u.clave_pedida_en)) + '</span>'
+    : '';
   return '<tr class="' + (activa ? '' : 'cu-fila-inactiva') + '">'
     + '<td>' + escHtml(u.nombre || '—') + '</td>'
     + '<td>' + escHtml(u.email || '—') + '</td>'
     + '<td><span class="rol-badge ' + (ROL_COLORS[u.rol] || 'rol-viewer') + '">' + escHtml(nombreDelRol(u.rol)) + '</span></td>'
-    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span></td>'
+    + '<td><span class="cu-estado ' + (activa ? 'activa' : 'inactiva') + '">' + (activa ? 'Activa' : 'Inactiva') + '</span>' + pide + '</td>'
     + '<td style="white-space:nowrap">' + remoto + (botones || '<span style="color:var(--text3);font-size:.75rem">—</span>') + '</td></tr>';
 }
 
@@ -34448,7 +35691,10 @@ function cuentasPintar(){
   var casilla = document.getElementById('cu-inactivas-texto');
   if(casilla) casilla.textContent = 'Ver también las inactivas (' + inactivas + ')';
   var cuantas = document.getElementById('cu-cuantas');
-  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas';
+  // PN-96: cuántas cuentas activas pidieron una clave nueva desde la entrada.
+  var piden = CUENTAS.filter(function(u){ return Number(u.activo) === 1 && u.clave_pedida_en; }).length;
+  if(cuantas) cuantas.textContent = '· ' + (CUENTAS.length - inactivas) + ' activas'
+    + (piden ? ' · ' + piden + (piden === 1 ? ' pidió clave nueva' : ' pidieron clave nueva') : '');
   var ver = cuentasFiltradas(CUENTAS, texto, conInactivas);
   if(!ver.length){
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:1.2rem">'
@@ -34750,6 +35996,8 @@ function cambiarPass(id){
       var r = await _cuentaPedir('/usuarios/'+id+'/password', {method:'PATCH', headers:{...authH(),'Content-Type':'application/json'}, body: JSON.stringify({nueva_password: clave})});
       if(!r.ok) return r.falla;
       toast('Clave cambiada', (u.nombre || u.email) + ' tendrá que poner una propia al entrar.', 'success');
+      // PN-96: si la había pedido desde la entrada, el pedido quedó atendido.
+      if(u.clave_pedida_en){ u.clave_pedida_en = null; cuentasPintar(); }
     });
 }
 
@@ -34832,6 +36080,8 @@ async function verDictamen(id){
     // R61 P3: reset panel de métricas IA
     var pMia = document.getElementById('mia-glosa-panel');
     if(pMia) pMia.style.display = 'none';
+    // 26-11-2026 (P-256): y el de «Corregir a mano», que es de la glosa anterior.
+    cerrarCorregirAMano('modal');
   }catch(e){toast('Error',e.message,'error');}
 }
 
@@ -35115,6 +36365,7 @@ async function aplicarRefinar(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var msg = document.getElementById('refinar-msg').value.trim();
   if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
+  if(!_refinarOCorregirAMano(msg, CURRENT_GLOSA_ID, 'modal')) return;
   var guardar = document.getElementById('refinar-guardar').checked;
   var st = document.getElementById('refinar-status');
   st.className = 'refinar-status';
@@ -35133,10 +36384,12 @@ async function aplicarRefinar(){
     }
     // Actualizar contenido del modal con el HTML refinado
     document.getElementById('modal-body').innerHTML = d.dictamen_html;
+    // 26-11-2026 (P-256): con el veredicto de los frenos del escrito.
     st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.';
+    st.innerHTML = escHtml(guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.')
+      + pintarVeredictoDelCambio(d);
+    avisarVeredictoDelCambio(d, guardar ? 'Dictamen actualizado' : 'Dictamen refinado (no guardado)');
     if(guardar){
-      toast('Dictamen actualizado','Cambios guardados','success');
       if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
     }
   }catch(e){
@@ -38858,6 +40111,14 @@ function paPreviewLiveDebounced(){
   _paPreviewTimer = setTimeout(paPreviewLive, 450);
 }
 
+// El texto que hay ahora en la caja y la entidad: la clave del recuadro «Lo que el
+// motor leyó en la glosa» (25-11-2026, tarea 51).
+function _paClaveActual(){
+  const ta = document.getElementById('f-glosa');
+  const epsSel = document.getElementById('eps-sel');
+  return ((ta && ta.value) || '').trim() + '\u0001' + (epsSel ? epsSel.value : '');
+}
+
 // 06-10-2026 (plan de estética, etapa 9): el recuadro de la «detección
 // automática» vive arriba en la zona del resultado, y el primer resultado lo
 // borraba (la zona se reescribe entera): desde la segunda glosa de la sesión
@@ -38917,14 +40178,35 @@ async function paPreviewLive(){
     }
     // Mientras contestaba, la glosa se cambió por una pregunta a los PDF.
     if(typeof paDebePreguntar === 'function' && paDebePreguntar()){ _paLastPreviewText = ''; return; }
+    // 25-11-2026 (tarea 51, HUS0000577566): si mientras contestaba la caja cambió
+    // de texto (el lote ya cargó el concepto siguiente), la respuesta es de otro
+    // concepto y no se pinta. El recuadro guarda de qué texto es
+    // (`_paClaveActual`, que lee la espera de `iniciarNarracion`).
+    if((ta.value || '').trim() + '\u0001' + (epsSel ? epsSel.value : '') !== clave) return;
     paRenderPreview(d);
     panel.classList.add('active');
+    if(typeof panel.setAttribute === 'function') panel.setAttribute('data-clave', clave);
   }catch(e){ /* silencioso, no rompe la UI */ }
 }
 
 function paFmtCOP(v){
   if(!v || v <= 0) return '';
   return fmtCOP(Number(v));
+}
+
+// Las etiquetas del recuadro «Contrato y tarifa» de la vista previa.
+// 01-12-2026: «Contrato vigente» solo si hay un contrato que rige. Con la vigencia
+// terminada, el recuadro decía «Contrato vigente: CONTRATO CON VIGENCIA TERMINADA:
+// 440-DIGSA/DMBUG-2025 (venció 2026-07-30)» y «Tarifa pactada: TARIFA NO
+// DETERMINADA…» (DISPENSARIO MEDICO, AURORA): se contradecía en la misma fila.
+// Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
+function paEtiquetasDelContrato(c){
+  var sinPacto = /SIN CONTRATO/i.test((c && c.numero) || '');
+  var terminado = !!(c && c.vigencia_terminada);
+  return {
+    contrato: sinPacto || terminado ? 'Contrato' : 'Contrato vigente',
+    tarifa: sinPacto ? 'Tarifa aplicada' : (terminado ? 'Tarifa' : 'Tarifa pactada')
+  };
 }
 
 function paRenderPreview(d){
@@ -38967,11 +40249,10 @@ function paRenderPreview(d){
   // Contrato
   const contratoCard = document.getElementById('pa-prev-contrato-card');
   if(d.contrato && d.contrato.numero){
-    // Sin contrato no hay nada pactado: es la tarifa que rige a falta de pacto.
-    const sinPacto = /SIN CONTRATO/i.test(d.contrato.numero || '');
+    const et = paEtiquetasDelContrato(d.contrato);
     const cFilas = [
-      paPrevRow('Contrato vigente', d.contrato.numero || '—', false),
-      paPrevRow(sinPacto ? 'Tarifa aplicada' : 'Tarifa pactada', d.contrato.tarifa || '—', false),
+      paPrevRow(et.contrato, d.contrato.numero || '—', false),
+      paPrevRow(et.tarifa, d.contrato.tarifa || '—', false),
     ];
     // MG-13 pieza 3a (decisión de Yesid del 26-10): el archivo, el año y quién lo
     // confirmó van aquí, en la pantalla del auditor; el papel no los lleva.
@@ -39406,6 +40687,9 @@ document.addEventListener('keydown', (e) => {
           const prev = document.getElementById('pa-preview-vivo');
           if(prev && btn.disabled) prev.classList.remove('active');
         }catch(_){}
+        // 23-11-2026: DAN ya no piensa aquí: la flecha no siempre analiza, y
+        // el análisis también arranca sin ella. Piensa en la espera misma
+        // (glosinPiensa, en iniciarNarracion).
       }, 0);
     });
   };
@@ -39433,6 +40717,8 @@ document.addEventListener('keydown', (e) => {
       html.indexOf('refinar-inline-status') >= 0;
     if(tieneDic && !_paLastDictamenSeen){
       _paLastDictamenSeen = true;
+      // Glosín se alegra: ya está el escrito (PN-68).
+      try{ if(window.Glosin) Glosin.estado('saluda', '¡Listo! Ya está el escrito. Revíselo antes de radicar.'); }catch(_){}
       try{
         PA_AGENTES_DEFINICION.forEach(a => paSetAgentState(a.id, 'done'));
         setTimeout(() => {

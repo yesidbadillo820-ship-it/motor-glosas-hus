@@ -121,7 +121,9 @@ class TestLaBandejaMuestraLoQueImporta:
         assert f["estado"] == RAD_RADICADA
 
     def test_el_resumen_cuenta_por_estado(self, cliente, db_session):
-        for i, eps in enumerate(("COOSALUD", "FOMAG", "NUEVA EPS")):
+        # FOMAG tiene robot desde el 27-11-2026 (G-59): las de captcha sin robot
+        # son NUEVA EPS y DGH.
+        for i, eps in enumerate(("COOSALUD", "DINAMICA GERENCIAL", "NUEVA EPS")):
             _glosa(db_session, eps=eps, factura=f"HUS9200{i}")
         cliente.post(
             "/radicacion/encolar",
@@ -180,8 +182,8 @@ class TestResolverNoEsReintentar:
         assert r.status_code == 409
 
     def test_una_de_portal_manual_se_puede_dar_por_radicada_a_mano(self, cliente, db_session):
-        """FOMAG/DGH/NUEVA EPS los hace una persona; tiene que poder cerrarlos."""
-        g = _glosa(db_session, eps="FOMAG", factura="HUS930001")
+        """DGH y NUEVA EPS los hace una persona; tiene que poder cerrarlos."""
+        g = _glosa(db_session, eps="NUEVA EPS", factura="HUS930001")
         cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
         fila = db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).one()
         assert fila.estado == RAD_HUMANO_REQUERIDO

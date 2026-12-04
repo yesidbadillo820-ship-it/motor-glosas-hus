@@ -66,45 +66,48 @@ def _cargar_backend() -> str:
         _BACKEND = "pdfplumber"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: se prueba el lector siguiente; si no hay ninguno, abajo se dice cuál instalar
     try:
         from pypdf import PdfReader  # noqa: F401
 
         _BACKEND = "pypdf"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: se prueba el lector siguiente; si no hay ninguno, abajo se dice cuál instalar
     try:
         from PyPDF2 import PdfReader  # noqa: F401
 
         _BACKEND = "pypdf2"
         return _BACKEND
     except ImportError:
-        pass
+        pass  # adorno: no hay ningún lector de PDF: abajo se dice cuál instalar
     sys.stderr.write(
         "ERROR: necesitás pdfplumber, pypdf o PyPDF2.\nInstalá con: py -m pip install pdfplumber\n"
     )
     sys.exit(2)
 
 
-def extraer_texto_pdf(ruta: Path) -> str:
+def extraer_textos_por_hoja(ruta: Path) -> list[str]:
+    """El texto de cada hoja del PDF, en orden."""
     backend = _cargar_backend()
     if backend == "pdfplumber":
         import pdfplumber
 
         with pdfplumber.open(str(ruta)) as pdf:
-            return "\n".join(p.extract_text() or "" for p in pdf.pages)
+            return [p.extract_text() or "" for p in pdf.pages]
     if backend == "pypdf":
         from pypdf import PdfReader
 
-        reader = PdfReader(str(ruta))
-        return "\n".join((p.extract_text() or "") for p in reader.pages)
+        return [(p.extract_text() or "") for p in PdfReader(str(ruta)).pages]
     if backend == "pypdf2":
         from PyPDF2 import PdfReader
 
-        reader = PdfReader(str(ruta))
-        return "\n".join((p.extract_text() or "") for p in reader.pages)
-    return ""
+        return [(p.extract_text() or "") for p in PdfReader(str(ruta)).pages]
+    return []
+
+
+def extraer_texto_pdf(ruta: Path) -> str:
+    return "\n".join(extraer_textos_por_hoja(ruta))
 
 
 # ─── Extracción de campos ──────────────────────────────────────────────────
@@ -244,8 +247,11 @@ def procesar_pdf(
                 resultado["detalle"] = "Destino ya tiene un PDF idéntico"
                 logger.info(f"{pdf.name}: YA_EXISTE — omitido")
                 return resultado
-        except OSError:
-            pass
+        except OSError as e:
+            # Se dice (28-11-2026): sin poder comparar, sigue como si fuera otro PDF.
+            logger.warning(
+                f"{pdf.name}: no se pudo comparar con el PDF que ya está en el destino ({e})"
+            )
 
     if dry_run:
         resultado["estado"] = "DRY_RUN"

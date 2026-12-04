@@ -101,7 +101,7 @@ def clasificar_nivel(glosa, db) -> dict:
                     "accion_sugerida": "marcar_respondida",
                 }
         except Exception:
-            pass
+            pass  # adorno: si no se puede confirmar el contrato exacto, no sube al nivel automático: se sigue con los de abajo
 
     # Nivel 2: REVISAR_RAPIDO (dictamen completo de calidad media-alta)
     if dictamen and len(dictamen) >= 800 and score >= UMBRAL_REVISAR:

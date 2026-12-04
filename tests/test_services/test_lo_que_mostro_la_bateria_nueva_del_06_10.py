@@ -375,7 +375,21 @@ class TestElPromptNoCortaPalabras:
         citas = re.findall(r"«([^«»]+)»", bloque)
         assert citas
         assert "envío previo d»" not in bloque
+        from app.services.citation_verifier import _RE_PUNTOS_SUSPENSIVOS, _normalizar
+
+        planos = [_normalizar(t) for t in enteros]
         for cita in citas:
+            # 01-12-2026 (Fase 1 del plan de normativa, MG-36): el pedazo que la ficha
+            # escoge para la IA (`pedazo_para_la_ia`) llega con «[…]» delante. Cada
+            # trozo es texto de un artículo y no termina a media palabra.
+            if cita.startswith("[…] "):
+                for trozo in _RE_PUNTOS_SUSPENSIVOS.split(cita[len("[…] ") :]):
+                    plano = _normalizar(trozo).strip()
+                    if not plano:
+                        continue
+                    entero = re.compile(r"(?<!\w)" + re.escape(plano) + r"(?!\w)")
+                    assert any(entero.search(t) for t in planos), trozo[:60]
+                continue
             # O el artículo llegó entero, o se recortó en una palabra completa y lo dice.
             if cita.endswith(" […]"):
                 assert any(t.startswith(cita[: -len(" […]")]) for t in enteros), cita[-60:]

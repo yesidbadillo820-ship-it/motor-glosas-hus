@@ -124,3 +124,27 @@ class TestAsistenteFicha:
     def test_404(self, client):
         r = client.get("/glosas/999/asistente-ficha")
         assert r.status_code == 404
+
+    def test_los_casos_similares_traen_texto_y_no_el_html_del_dictamen(self, db_session, client):
+        """03-12-2026. En la tarjeta se leía «<div style="background:#ede9fe;border-left:4px
+        solid…»: el extracto eran los primeros 160 caracteres del HTML del dictamen."""
+        from app.services.recepcion_service import _dictamen_ratificada
+
+        _seed(db_session, 1, dictamen=None)
+        _seed(
+            db_session,
+            2,
+            estado="RATIFICADA",
+            dictamen=_dictamen_ratificada("X", "HUS0000123456", "Radicado 2026-555"),
+        )
+        _seed(db_session, 3, estado="LEVANTADA", dictamen=None)
+        casos = {
+            c["glosa_id"]: c
+            for c in client.get("/glosas/1/asistente-ficha").json()["casos_similares"]
+        }
+        extracto = casos[2]["dictamen_extracto"]
+        assert "<" not in extracto and "style=" not in extracto
+        assert extracto.startswith("RESPUESTA A GLOSA RATIFICADA EPS: X | Factura: HUS0000123456")
+        assert len(extracto) == 161 and extracto.endswith("…")
+        # Sin dictamen va vacío, y la pantalla escribe «— sin dictamen».
+        assert casos[3]["dictamen_extracto"] == ""

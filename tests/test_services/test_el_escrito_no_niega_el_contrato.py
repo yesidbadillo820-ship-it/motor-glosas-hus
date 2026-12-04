@@ -74,7 +74,10 @@ class TestElEscritoNoConfiesaLaGlosa:
         assert "SOAT PLENA" not in _texto("COOSALUD")
 
     def test_y_reconoce_el_contrato_por_su_numero(self):
-        assert "68001C00060340-24" in _texto("COOSALUD")
+        # 30-11-2026: con la malla del 18-11-2026 los dos contratos de COOSALUD rigen
+        # después de abril de 2026, y el número sale del régimen que diga el nombre.
+        assert "68001C00060340-24" in _texto("COOSALUD CONTRIBUTIVO")
+        assert "68001S00060339-24" in _texto("COOSALUD SUBSIDIADO")
 
     def test_sin_el_anexo_tarifario_no_afirma_que_el_servicio_este_pactado(self):
         """16-09-2026, tarde — esta prueba pedía «CONFORME A LA TARIFA PACTADA».

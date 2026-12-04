@@ -63,7 +63,7 @@ def test_el_escrito_de_verdad_pide_el_segundo_intento(monkeypatch, caso):
     assert len(recibido) >= 2
     _system, user_retry = recibido[1]
     assert _PEDIDO in user_retry
-    assert "si se confirma el doble cobro, reconoce ese valor" in user_retry
+    assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in user_retry
     assert _MOTIVO not in (r.motivos_bloqueo or [])
     assert r.accion_ia == "REVISAR"
 

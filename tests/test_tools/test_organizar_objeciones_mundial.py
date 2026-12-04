@@ -67,11 +67,17 @@ def _pagina(doc, reclamo: dict) -> None:
         for x0, x1 in zip(_BORDES, _BORDES[1:]):
             p.draw_rect(pymupdf.Rect(x0, y, x1 + 1, y + 1), color=(0, 0, 0), fill=(0, 0, 0))
 
+    # La ratificación (lote del 19-11-2026) cambia los títulos de la quinta y
+    # la sexta columna y los totales de abajo.
+    ratificada = reclamo.get("ratificada", False)
+    quinta, sexta = (
+        ("Objetado Inicial", "Objetado Actual") if ratificada else ("Aprobado", "Objetado")
+    )
     y = 120
     raya(y)
     for x, t in zip(
         (32, 113, 215, 244, 306, 367, 464),
-        ("Código", "Descripción", "Cant", "Reclamado", "Aprobado", "Objetado", "Observación"),
+        ("Código", "Descripción", "Cant", "Reclamado", quinta, sexta, "Observación"),
     ):
         p.insert_text((x, y + 15), t, fontsize=7)
     y += 25
@@ -98,6 +104,11 @@ def _pagina(doc, reclamo: dict) -> None:
         p.insert_text((x, y + 12), _plata(v), fontsize=7)
     raya(y + 18)
     p.insert_text((40, y + 40), f"Valor de Reclamación: ${_plata(recl)}", fontsize=7)
+    if ratificada:
+        p.insert_text((40, y + 50), f"Valor Objetado Anterior: ${_plata(apr)}", fontsize=7)
+        p.insert_text((40, y + 60), f"Valor Objetado Actual: ${_plata(obj)}", fontsize=7)
+        p.insert_text((40, y + 70), "Valor Pagado Acumulado : $0.00", fontsize=7)
+        return
     p.insert_text((40, y + 50), f"Valor objetado: ${_plata(obj)}", fontsize=7)
     p.insert_text((40, y + 60), f"Valor Pagado: ${_plata(apr)}", fontsize=7)
 
@@ -641,7 +652,7 @@ class TestLasCausalesDelLoteDel11_11:
         t = bot.CODIGO_DE_CAUSAL
         assert (t["2022"], t["2062"], t["6232"]) == ("TA0201", "TA0601", "CL2301")
         # Yesid, 17-11-2026: «dale con las tres como las propusiste».
-        assert bot.CAUSALES_CONFIRMADAS == {"2022", "2062", "6232"}
+        assert {"2022", "2062", "6232"} <= bot.CAUSALES_CONFIRMADAS
         assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
 
     @pytest.mark.parametrize(
@@ -687,3 +698,454 @@ class TestLasCausalesDelLoteDel11_11:
         assert "MUNDIAL usa la causal 6062 en otro servicio" in trazas[0]["aviso"]
         avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
         assert any("causales 6062 salen de la tabla" in a for a in avisos)
+
+
+# ─── El lote del 19-11-2026 (LIQ-20261119014286, revisado el 25-11) ─────────
+#
+# Trajo 4 reclamaciones. Dos son glosas nuevas (HUS575593 y HUS569913). Las
+# otras dos (HUS556325 y HUS555686, $79.100 cada una, la consulta de
+# cardiología) son RATIFICACIONES: «9991 >> El prestador … informa que la
+# objeción o devolución no ha sido aceptada. >> SE RATIFICA OBJECION…». No
+# traen «Valor objetado» sino «Valor Objetado Anterior» y «Actual», y el lector
+# paraba todo. Yesid, 25-11-2026: las ratificadas «No, aparte»; las causales
+# 3022 y 3033, «SO0201 y SO0301».
+
+# En dos líneas, como en el PDF real: en una sola se monta sobre la cantidad.
+_CONSULTA = ["CONSULTA AMBULATORIA DE", "MEDICINA ESPECIALIZADA"]
+_RATIFICA = [
+    "9991 >> El prestador de servicios de salud",
+    "informa a la entidad que la objeción o",
+    "devolución no ha sido aceptada. >> SE",
+    "RATIFICA OBJECION CONSULTA SIN ORDEN.",
+]
+
+
+def _ratificada(factura="HUS556325", inicial=79100, actual=79100):
+    return {
+        "factura": factura,
+        "siniestro": "14-2025-9",
+        "ratificada": True,
+        "renglones": [("39143", _CONSULTA, 1, 79100, inicial, actual, _RATIFICA)],
+    }
+
+
+def _sangre(causal, codigo, nombre, valor):
+    return (codigo, [nombre], 1, valor, 0, valor,
+            [f"{causal} >> Los cargos por honorarios no", f"tienen soporte. >> Se objeta {codigo}",
+             "sin soporte."])  # fmt: skip
+
+
+class TestElLoteDel19_11:
+    def test_la_ratificacion_se_lee_con_su_objetado_actual(self, tmp_path):
+        """Lo que sigue objetado es el «Actual», aunque MUNDIAL ya haya
+        levantado una parte del «Inicial»."""
+        pdf = _pdf(tmp_path, [_ratificada(inicial=79100, actual=50000)])
+        (r,) = bot.leer_liquidacion(pdf)
+        assert r["ratificada"] is True
+        assert (r["t_objetado_anterior"], r["t_objetado_actual"]) == (79100, 50000)
+        assert r["t_objetado"] == 50000 and bot.comprobar_reclamo(r) == []
+        assert r["renglones"][0]["causal"] == "9991"
+
+    def test_la_liquidacion_de_siempre_no_es_ratificada(self, tmp_path):
+        (r,) = bot.leer_liquidacion(_pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}]))
+        assert "ratificada" not in r
+
+    def test_la_ratificada_no_va_en_el_objeciones_y_el_lote_lo_dice(self, tmp_path):
+        pdf = _pdf(
+            tmp_path,
+            [
+                {"factura": "HUS554066", "renglones": [_TAC]},
+                _ratificada("HUS556325"),
+                _ratificada("HUS555686", actual=50000),
+                _ratificada("HUS556325"),  # el mismo PDF subido dos veces
+            ],
+        )
+        avisos: list[str] = []
+        ratificadas: list[dict] = []
+        reclamos = bot.leer_liquidaciones([pdf], avisos, ratificadas)
+        assert [r["factura"] for r in reclamos] == ["HUS0000554066"]
+        assert [r["factura"] for r in ratificadas] == ["HUS0000556325", "HUS0000555686"]
+        (aviso,) = avisos
+        assert "2 reclamación(es) del PDF son RATIFICACIONES" in aviso
+        assert "HUS0000555686 ($50.000)" in aviso and "$129.100 en total" in aviso
+        assert "No van en el OBJECIONES (Yesid, 25-11-2026)" in aviso
+
+    def test_dos_ratificaciones_distintas_de_la_misma_factura_salen_las_dos(self, tmp_path):
+        otra = {**_ratificada(actual=50000), "siniestro": "14-2025-8"}
+        ratificadas: list[dict] = []
+        bot.leer_liquidaciones([_pdf(tmp_path, [_ratificada(), otra])], [], ratificadas)
+        assert [r["t_objetado"] for r in ratificadas] == [79100, 50000]
+
+    def test_la_ratificada_queda_en_revisar_con_lo_que_sigue_objetado(self, tmp_path):
+        ratificadas: list[dict] = []
+        bot.leer_liquidaciones([_pdf(tmp_path, [_ratificada(actual=50000)])], [], ratificadas)
+        (t,) = bot.trazas_de_ratificadas(ratificadas)
+        assert (t["factura"], t["valor"], t["cod_entidad"]) == ("HUS0000556325", 50000, "39143")
+        assert t["codigo_objecion"] == "" and t["cod_dgh"] == ""
+        assert t["aviso"].startswith("RATIFICADA:")
+        assert "objetado inicial $79.100, actual $50.000" in t["motivos"]
+        assert "SE RATIFICA OBJECION" in t["observacion"]
+        # Tiene todo lo que pide la hoja REVISAR.
+        assert set(t) >= {
+            "factura", "codigo_objecion", "valor", "cod_entidad", "desc_entidad",
+            "unitario_entidad", "cod_dgh", "servicio_dgh", "unitario_dgh", "centro_costo",
+            "confianza", "motivos", "puntaje", "aviso", "observacion",
+        }  # fmt: skip
+
+    def test_las_causales_3022_y_3033_van_con_la_cuenta_de_siempre(self, tmp_path):
+        """Sin mirar el servicio: MUNDIAL las puso sobre la sangre."""
+        t = bot.CODIGO_DE_CAUSAL
+        assert (t["3022"], t["3033"]) == ("SO0201", "SO0301")
+        assert {"3022", "3033"} <= bot.CAUSALES_CONFIRMADAS
+        unidad = _sangre("3022", "30105", "UNIDAD DE SANGRE POBRE EN LEUCOCITOS", 591800)
+        aplicacion = _sangre("3033", "30202", "APLICACION DE GLOBULOS ROJOS", 122300)
+        lineas = [(F, "30105", "UNIDAD DE SANGRE POBRE EN LEUCOCITOS", 1, 591800),
+                  (F, "30202", "APLICACION DE GLOBULOS ROJOS", 1, 122300), *_LINEAS]  # fmt: skip
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [unidad, aplicacion], lineas)
+        assert [(f["CRNCONOBJ"], f["SLNSERPRO"]) for f in filas] == [
+            ("SO0201", "30105"), ("SO0301", "30202"),
+        ]  # fmt: skip
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(lineas))
+        assert not any("falta que Yesid la confirme" in a for a in avisos)
+
+    def test_por_la_linea_de_comandos_la_ratificada_va_al_cruce(self, tmp_path):
+        pdf = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}, _ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+        salida, cruce = tmp_path / "O.xlsx", tmp_path / "C.xlsx"
+        assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh), "--salida", str(salida),
+                         "--reporte-cruce", str(cruce), "--fecha", "2026-11-25"]) == 0  # fmt: skip
+        ws = openpyxl.load_workbook(str(salida)).active
+        assert [r[2] for r in ws.iter_rows(min_row=2, values_only=True)] == ["HUS0000554066"]
+        revisar = openpyxl.load_workbook(str(cruce))["REVISAR"]
+        textos = [" ".join(str(c) for c in r if c) for r in revisar.iter_rows(values_only=True)]
+        (fila,) = [x for x in textos if "HUS0000556325" in x]
+        assert "RATIFICADA:" in fila
+
+    def test_si_solo_trae_ratificadas_no_se_entrega_nada(self, tmp_path):
+        pdf = _pdf(tmp_path, [_ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS)
+        salida = tmp_path / "O.xlsx"
+        assert bot.main(["--pdf", str(pdf), "--servicios-dgh", str(dgh),
+                         "--salida", str(salida)]) == 1  # fmt: skip
+        assert not salida.exists()
+
+    def test_en_la_pantalla(self, tmp_path):
+        from app.services import objeciones_dgh_service as svc
+
+        pdf = _pdf(tmp_path, [{"factura": "HUS554066", "renglones": [_TAC]}, _ratificada()])
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        r = svc.procesar([pdf.read_bytes()], dgh, fecha="2026-11-25")
+        assert r.entidad_id == "mundial" and r.objeciones == 1 and r.valor_total == 711500
+        assert r.reglas_ok, r.fallas_reglas
+        (fila,) = [x for x in r.revisar if x["factura"] == "HUS0000556325"]
+        assert fila["aviso"].startswith("RATIFICADA:") and fila["valor"] == 79100
+        assert any("RATIFICACIONES" in a for a in r.avisos)
+
+    def test_en_la_pantalla_si_solo_trae_ratificadas(self, tmp_path):
+        from app.services import objeciones_dgh_service as svc
+
+        pdf = _pdf(tmp_path, [_ratificada()]).read_bytes()
+        dgh = _export_dgh(tmp_path / "dgh.xlsx", _LINEAS).read_bytes()
+        with pytest.raises(svc.ErrorObjeciones, match="solo trae ratificaciones"):
+            svc.procesar([pdf], dgh, fecha="2026-11-25")
+
+
+# ─── El lote del 26-11 (LIQ-20261126015969): ocho causales nuevas ───────────
+#
+# Yesid, 01-12-2026, con preguntas con opciones: la 3012 «SO0101 en todos», la
+# 9421 «CL0801», la 1121 «CO0601» y las cinco de la cuenta de siempre «Sí, así».
+# Los textos son los de la causal de MUNDIAL, sin datos de ningún paciente.
+
+_TEXTO_3012 = (
+    "Revisada la documentación aportada, se evidencia inconsistencia y/o insuficiencia en la "
+    "descripción de los hechos que dieron origen al evento de tránsito."
+)
+_TEXTO_9421 = (
+    "No se reconoce servicio LABORATORIO CLINICO AMBITO HOSPITALARIO no habilitado por la "
+    "institución, según consulta en el registro especial de prestadores"
+)
+_TEXTO_1121 = "El valor de la factura excede tope de gastos médicos de la póliza"
+
+
+class TestLasCausalesDelLoteDel26_11:
+    def test_la_tabla(self):
+        t = bot.CODIGO_DE_CAUSAL
+        assert {c: t[c] for c in ("1026", "1051", "2033", "2064", "3412", "3012", "9421", "1121")} == {
+            "1026": "FA0206", "1051": "FA0501", "2033": "TA0301", "2064": "TA0601",
+            "3412": "SO4101", "3012": "SO0101", "9421": "CL0801", "1121": "CO0601",
+        }  # fmt: skip
+        assert {"1026", "1051", "2033", "2064", "3412", "3012", "9421", "1121"} <= (
+            bot.CAUSALES_CONFIRMADAS
+        )
+        assert not bot.CAUSALES_CONFIRMADAS & bot.CAUSALES_DUDOSAS
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio", "codigo"),
+        [
+            # 3012: en todos, sin mirar el servicio.
+            ("3012", "SUTURA DE FASCIA Y/O MUSCULO (CX) GRUPO 5", _TEXTO_3012, True, "SO0101"),
+            ("3012", "MEDICAMENTO", _TEXTO_3012, False, "SO0101"),
+            ("3012", "SALA ESPECIAL UCINTERMEDIO", _TEXTO_3012, True, "SO0101"),
+            # 9421: el laboratorio clínico no habilitado.
+            ("9421", "CALCIO COLORIMETRICO", _TEXTO_9421, True, "CL0801"),
+            ("9421", "POTASIO", _TEXTO_9421.lower(), True, "CL0801"),
+            # 1121: la osteosíntesis que pasa del tope de la póliza.
+            ("1121", "MATERIALES DE OSTEOSINTESIS", _TEXTO_1121, False, "CO0601"),
+            ("2064", "MATERIALES DE OSTEOSINTESIS", "mayor valor cobrado", False, "TA0601"),
+            ("3412", "MATERIALES DE OSTEOSINTESIS", "no soportado en la descripción quirúrgica",
+             False, "SO4101"),
+            ("1026", "INTERCONSULTA MEDICA ESPECIALIZADA", "derivó en procedimiento", True,
+             "FA0206"),
+            ("1051", "DERECHOS DE SALA PARA SUTURAS", "ya reconocida", True, "FA0501"),
+            ("2033", "SUTURA HERIDAS MULTIPLES CARA (CX) GRUPO 8", "MVC en honorarios", True,
+             "TA0301"),
+        ],
+    )  # fmt: skip
+    def test_cada_una_con_su_codigo(self, causal, descripcion, detalle, es_servicio, codigo):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == codigo
+
+    @pytest.mark.parametrize(
+        ("causal", "descripcion", "detalle", "es_servicio"),
+        [
+            # Se decidieron sobre un servicio: en otro, no se adivina.
+            ("9421", "CONSULTA DE URGENCIAS", "No se reconoce servicio de URGENCIAS no habilitado",
+             True),
+            ("1121", "OSTEOSINTESIS DE ACETABULO (CX) GRUPO 12", _TEXTO_1121, True),
+        ],
+    )  # fmt: skip
+    def test_en_otro_servicio_no_se_adivina(self, causal, descripcion, detalle, es_servicio):
+        o = {"causal": causal, "descripcion": descripcion, "detalle": detalle}
+        assert bot.codigo_de_glosa(o, es_servicio) == ""
+
+    def test_de_punta_a_punta_ya_no_va_a_revisar_por_el_codigo(self, tmp_path):
+        renglon = ("19177", ["CALCIO COLORIMETRICO"], 1, 32500, 0, 32500,
+                   ["9421 >> Servicio no habilitado para la prestación en la institución",
+                    ">> " + _TEXTO_9421])  # fmt: skip
+        _, objeciones, filas, trazas = _armar(tmp_path, [renglon])
+        assert filas[0]["CRNCONOBJ"] == "CL0801"
+        assert "9421" not in (trazas[0]["aviso"] or "")
+        avisos = bot.avisos_del_lote(objeciones, [], {})
+        assert not any("sin código de glosa" in a for a in avisos)
+
+    def test_en_otro_servicio_lo_dicen_el_renglon_y_el_lote(self, tmp_path):
+        """La 9421 está en la tabla: el aviso no puede decir que no está."""
+        consulta = ("39145", ["CONSULTA DE URGENCIAS"], 1, 90100, 0, 90100,
+                    ["9421 >> Servicio no habilitado para la prestación en la institución",
+                     ">> No se reconoce servicio de URGENCIAS no habilitado"])  # fmt: skip
+        reclamos = bot.leer_liquidaciones(
+            [_pdf(tmp_path, [{"factura": F[:3] + F[7:], "renglones": [consulta]}])]
+        )
+        objeciones = bot.objeciones_de(reclamos)
+        trazas: list[dict] = []
+        avisos: list[str] = []
+        filas = bot.construir_filas(objeciones, _FECHA, _dgh(_LINEAS), trazas, avisos)
+        assert not filas[0]["CRNCONOBJ"]
+        assert "no está en la tabla" not in trazas[0]["aviso"]
+        assert "decidió la causal 9421 para el laboratorio clínico" in trazas[0]["aviso"]
+        assert any("1 renglón(es) de la causal 9421 salen sin código" in a for a in avisos)
+
+
+# ─── Lo que DGH rechazó en el lote del 26-11 (ERRORES_1.xlsx, 02-12-2026) ───
+#
+# «la cuenta por cobrar no tiene asociado el servicio» en 4 renglones que había
+# completado el bot. Yesid, 02-12-2026: «dale, arregla los 4 defectos del bot».
+# Las líneas son las del export de esas facturas, sin datos de ningún paciente.
+
+_SOPORTES = ["3012 >> Los cargos reclamados presentan ausencia total o parcial >>",
+             "Revisada la documentación aportada, se evidencia inconsistencia."]  # fmt: skip
+_GLUCOMETRIA = (F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 5800)
+
+
+class TestLoQueRechazoDgh02_12:
+    def test_el_oxigeno_es_un_medicamento(self, tmp_path):
+        """HUS0000554611: el OXIGENO de $28.800 se completó con una placa
+        bipolar, porque el V03AN01 no trae código de medicamento en el export y
+        el bot lo tomaba por un procedimiento."""
+        oxigeno = ("00032", ["OXIGENO"], 1, 28800, 0, 28800,
+                   ["6072 >> Los cargos por medicamentos >>", "Se objeta oxigeno no pertinente."])  # fmt: skip
+        lineas = [
+            (F, "FMQ0924", "PLACA BIPOLARES ADULTO CON CABLE REF E7507- 9165", 1, 34600),
+            (F, "V03AN01", "OXIGENO MEDICINAL", 1440, 28800),
+            (F, "20097693-5", "FENITOINA SODICA X 100 MG CAPSULA", 3, 2400),
+        ]
+        assert bot.es_suministro(
+            cd.LineaDgh("V03AN01", "OXIGENO MEDICINAL", "", "", "", "", "", 1, 1)
+        )
+        _, _, filas, trazas = _armar(tmp_path, [oxigeno], lineas)
+        assert filas[0]["SLNSERPRO"] == "V03AN01"
+        assert "completó" not in (trazas[0]["aviso"] or "")
+
+    def test_la_sigla_con_puntos_no_se_parte_en_letras(self, tmp_path):
+        """HUS0000554611: «Electrodos p/e.c.g» se partía en P, E, C, G, y la «E»
+        señalaba la BUPIVACAINA «C/ E» como la única con esas palabras. Es el
+        ELECTRODO ECG: 5 unidades, $4.000."""
+        electrodos = ("IC5122", ["Electrodos p/e.c.g unidad"], 5, 4000, 0, 4000,
+                      ["1115 >> Los cargos por insumos incluidos en derechos de sala >>",
+                       "Se objetan insumos utilizados en cirugía."])  # fmt: skip
+        # Como en la factura real, varias líneas valen $4.000: el valor solo no
+        # decide, y mandaban las «palabras propias».
+        lineas = [
+            (F, "2B10250610001100", "BUPIVACAINA C/ E AMP X AL 0.5% /10 ML", 2, 61200),
+            (F, "29523-4", "SOLUCION SALINA NORMAL BOLSA X 250 ML", 1, 4000),
+            (F, "FMQ0952", "ELECTRODO ECG ADULTO REF 302A", 5, 4000),
+            (F, "FMQ0178-5", "JERINGA DESECHABLE 10 ML", 4, 4000),
+            (F, "29523-4", "SOLUCION SALINA NORMAL BOLSA X 250 ML", 1, 4000),
+            (F, "FMQ0178-2", "JERINGA DESECHABLE 10 ML", 4, 4000),
+            (F, "FMQ0924", "PLACA BIPOLARES ADULTO CON CABLE REF E7507- 9165", 1, 34600),
+        ]
+        _, _, filas, trazas = _armar(tmp_path, [electrodos], lineas)
+        assert filas[0]["SLNSERPRO"] == "FMQ0952"
+        assert trazas[0]["confianza"] in ("ALTA", "MEDIA")
+        assert filas[0]["CRDOBSERV"].split(":")[0].endswith("Electrodos p/e.c.g unidad")
+
+    def test_otros_conceptos_no_cruza_por_la_palabra_otros(self, tmp_path):
+        """HUS0000584292: «00014 OTROS CONCEPTOS» de $5.800 se completó con la
+        CREATININA «… U OTROS FLUIDOS» por la palabra «OTROS». Es una
+        glucometría de $5.800, aunque un «MED» valga lo mismo: MUNDIAL tiene
+        otros genéricos para los medicamentos y los insumos."""
+        otros = ("00014", ["OTROS CONCEPTOS"], 1, 5800, 0, 5800, _SOPORTES)
+        lineas = [
+            (F, "903895", "CREATININA EN SUERO U OTROS FLUIDOS", 1, 21900),
+            (F, "MED", "MEDICAMENTO ANULAR", 1, 5800),
+            _GLUCOMETRIA,
+            _GLUCOMETRIA,
+        ]
+        _, _, filas, trazas = _armar(tmp_path, [otros], lineas)
+        assert filas[0]["SLNSERPRO"] == "903883", "la glucometría va con su CUPS"
+        assert trazas[0]["confianza"] == "ALTA"
+
+    def test_la_glucosa_de_glucometro_va_con_el_cups(self, tmp_path):
+        """HUS0000576100: MUNDIAL llama «19490 GLUCOSA» a 3 glucometrías de
+        $4.700. DGH rechazó el SOAT 19490 y aceptó el 903883 en otra factura del
+        mismo lote: la glucometría no tiene SOAT (se cobra por el Art. 87)."""
+        glucosa = ("19490", ["GLUCOSA (EN SUERO, LCR, OTROS FLUIDOS)"], 3, 14100, 0, 14100,
+                   _SOPORTES)  # fmt: skip
+        lineas = [
+            (F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 4700),
+            (F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 4700),
+            (F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 4700),
+            (F, "902210", "HEMOGRAMA IV (HEMOGLOBINA HEMATOCRITO RECUENTO)", 1, 37900),
+        ]
+        reclamos, objeciones, filas, trazas = _armar(tmp_path, [glucosa], lineas)
+        assert filas[0]["SLNSERPRO"] == "903883"
+        assert "glucometría" in trazas[0]["motivos"]
+        servicios = _dgh(lineas)
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        assert cd.verificar_reglas(revision, bot.lineas_para_verificar(reclamos, servicios)) == []
+
+    def test_la_glucosa_de_laboratorio_sigue_con_el_soat(self, tmp_path):
+        """Si la factura tiene la glucosa de laboratorio (903841), la 19490 es
+        ésa: sigue con el SOAT, como los otros 96 que DGH aceptó."""
+        glucosa = ("19490", ["GLUCOSA (EN SUERO, LCR, OTROS FLUIDOS)"], 1, 9000, 0, 9000,
+                   _SOPORTES)  # fmt: skip
+        lineas = [
+            (F, "903841", "GLUCOSA EN SUERO U OTRO FLUIDO DIFERENTE A ORINA", 1, 9000),
+            (F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 4700),
+        ]
+        _, _, filas, _ = _armar(tmp_path, [glucosa], lineas)
+        assert filas[0]["SLNSERPRO"] == "19490"
+
+    def test_la_glucometria_no_se_mide_como_un_soat(self, tmp_path):
+        """Una «19490 GLUCOSA» y un «OTROS CONCEPTOS» en la misma factura caen
+        los dos en la glucometría: el tope es el del export ($23.200), no lo que
+        MUNDIAL dice que se cobró por la 19490 ($14.100)."""
+        renglones = [
+            ("19490", ["GLUCOSA (EN SUERO, LCR, OTROS FLUIDOS)"], 3, 14100, 0, 14100, _SOPORTES),
+            ("00014", ["OTROS CONCEPTOS"], 1, 4700, 0, 4700, _SOPORTES),
+        ]  # fmt: skip
+        lineas = [(F, "903883H", "GLUCOMETRIA GLUCOSA SEMIAUTOMATIZADA", 1, 4700)] * 4 + [
+            (F, "903895", "CREATININA EN SUERO U OTROS FLUIDOS", 1, 21900)
+        ]
+        reclamos, _, filas, _ = _armar(tmp_path, renglones, lineas)
+        assert [f["SLNSERPRO"] for f in filas] == ["903883", "903883"]
+        servicios = _dgh(lineas)
+        assert bot.topes_del_lote(filas, reclamos, servicios) == []
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        para_verificar = bot.lineas_para_verificar(reclamos, servicios)
+        assert cd.verificar_reglas(revision, para_verificar) == []
+        assert cd.avisos_de_valor(revision, para_verificar) == []
+
+
+# ─── El tope de cada variante (Yesid, 02-12-2026: «arregla lo del catéter
+# FMQ0112 en el bot») ───────────────────────────────────────────────────────
+
+_CATETERES = [
+    (F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 2, 11600),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+    (F, "FMQ0113", "CATETER INTRAVENOSO 20", 1, 5800),
+    (F, "FMQ0114", "CATETER INTRAVENOSO 22", 2, 11600),
+]
+_NO_PERTINENTE = ["6062 >> Los cargos por materiales >>", "Se objeta insumo no pertinente."]
+
+
+def _cateter(cantidad: int, valor: int):
+    return ("IC2920", ["Cateter insyte 18,20,22 unidad"], cantidad, valor, 0, valor, _NO_PERTINENTE)
+
+
+class TestElTopeDeCadaVariante:
+    def test_el_segundo_cateter_no_pasa_lo_cobrado_del_fmq0112(self, tmp_path):
+        """HUS0000554611 (lote del 26-11): los dos catéteres de $11.600 iban al
+        FMQ0112, que se cobró una sola vez ($11.600). DGH lo rechaza por tope.
+        El segundo va a otro calibre del mismo precio que tenga cupo, y entre
+        ésos, al que ya usan los demás catéteres del lote."""
+        renglones = [_cateter(1, 5800)] * 5 + [_cateter(2, 11600), _cateter(1, 4361),
+                                               _cateter(2, 11600)]  # fmt: skip
+        reclamos, _, filas, trazas = _armar(tmp_path, renglones, _CATETERES)
+        codigos = [f["SLNSERPRO"] for f in filas]
+        assert codigos[5] == "FMQ0112"
+        assert codigos[7] == "FMQ0114", "el FMQ0112 ya no tiene cupo"
+        assert "no tenía cupo" in trazas[7]["motivos"]
+        servicios = _dgh(_CATETERES)
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        assert cd.avisos_de_valor(revision, bot.lineas_para_verificar(reclamos, servicios)) == []
+
+    def test_sin_otra_variante_con_cupo_se_queda_y_lo_avisa_el_lote(self, tmp_path):
+        """Si ningún otro calibre del mismo precio tiene cupo, no se inventa:
+        se queda el que cruzó, y el aviso del lote dice que pasa el tope."""
+        lineas = [(F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600)]
+        renglones = [_cateter(2, 11600), _cateter(2, 11600)]
+        reclamos, _, filas, _ = _armar(tmp_path, renglones, lineas)
+        assert [f["SLNSERPRO"] for f in filas] == ["FMQ0112", "FMQ0112"]
+        revision = [{"factura": f["CRNCXC"], "slnserpro": f["SLNSERPRO"], "ctncencos": None,
+                     "crotipobj": f["CROTIPOBJ"], "codigo_glosa": f["CRNCONOBJ"],
+                     "valor": f["CROVALOBJ"]} for f in filas]  # fmt: skip
+        servicios = _dgh(lineas)
+        assert cd.avisos_de_valor(revision, bot.lineas_para_verificar(reclamos, servicios))
+
+    def test_otro_producto_del_mismo_precio_no_es_variante(self, tmp_path):
+        """La JERINGA vale lo mismo por unidad que el catéter ($5.800), pero no
+        comparte el nombre: no es otro calibre. Solo cuenta la variante que
+        comparte el nombre y vale lo mismo por unidad."""
+        lineas = [
+            (F, "FMQ0112", "CATETER INTRAVENOSO 18", 2, 11600),
+            (F, "FMQ0177", "JERINGA DESECHABLES 5ML", 2, 11600),
+        ]
+        renglones = [_cateter(2, 11600), _cateter(2, 11600)]
+        _, _, filas, _ = _armar(tmp_path, renglones, lineas)
+        assert filas[1]["SLNSERPRO"] != "FMQ0177"
+
+
+class TestElAvisoDelSoat:
+    def test_ya_no_dice_que_es_el_primer_cargue(self, tmp_path):
+        """Yesid, 02-12-2026: «arregla el aviso de primer cargue de MUNDIAL».
+        DGH aceptó el SOAT en 96 renglones del cargue del 26-11 (ERRORES_1.xlsx):
+        el aviso lo dice, y dice que el verificador los marca en ROJO."""
+        reclamos, objeciones, _, _ = _armar(tmp_path, [_TAC])
+        avisos = bot.avisos_del_lote(objeciones, reclamos, _dgh(_LINEAS))
+        soat = [a for a in avisos if "código SOAT que nombra MUNDIAL" in a]
+        assert len(soat) == 1
+        assert "primer cargue de MUNDIAL: si DGH" not in soat[0]
+        assert "DGH lo aceptó así" in soat[0]
+        assert "ROJO" in soat[0]

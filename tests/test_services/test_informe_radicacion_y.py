@@ -379,9 +379,12 @@ class TestElInforme:
             and f2["devolucion_fuera_2284"] == ""
         )
         assert f2["glosado"] == 0  # la devolución no se suma como glosa
-        assert f3["devolucion_fuera_2284"] == "SO0101"
+        # P-227 (PN-73, 23-11-2026; Yesid: «Como glosas, en todo»): la «S» con una
+        # causal de glosa (SO0101) ya no es devolución: es glosa, y se suma.
+        assert f3["devuelta"] == "" and f3["devolucion_fuera_2284"] == ""
+        assert f3["glosado"] == 30_000
         assert _fila(datos, "HUS900005")["glosado_adres"] == 12_345
-        assert datos["resumen"]["devueltas"] == 2
+        assert datos["resumen"]["devueltas"] == 1
 
     def test_los_nombres_malos_salen_solo_listando_la_carpeta(self, servidor, db):
         con = _informe(servidor, db, revisar=True)
@@ -1021,12 +1024,14 @@ class TestLasCifrasSegunLaRevision:
                     consecutivo_dgh="2",
                     dictamen="<h4>RESPUESTA A GLOSA RATIFICADA</h4>",
                 ),
+                # P-227 (PN-73): la devolución se reconoce por su causal (DE…).
                 GlosaRecord(
                     eps="E",
                     factura="HUS900082",
                     valor_objetado=500_000,
                     estado="RADICADA",
                     es_devolucion="S",
+                    codigo_glosa="DE5601",
                     consecutivo_dgh="3",
                 ),
                 GlosaRecord(
@@ -1035,6 +1040,7 @@ class TestLasCifrasSegunLaRevision:
                     valor_objetado=500_000,
                     estado="RADICADA",
                     es_devolucion="S",
+                    codigo_glosa="DE5601",
                     consecutivo_dgh="4",
                 ),
             ]
@@ -1868,11 +1874,14 @@ class TestLasDevolucionesEnLaPantalla:
         de5601 = next(c for c in causales if c.startswith("DE5601 "))
         assert "veintidós (22) días hábiles" in de5601
 
-    def test_las_de_causal_de_glosa_se_cuentan_aparte(self, servidor, db):
+    def test_la_s_con_causal_de_glosa_ya_es_glosa(self, servidor, db):
+        """P-227 (PN-73, 23-11-2026; Yesid: «Como glosas, en todo»). Antes, la fila
+        marcada «S» con una causal de glosa (SO0101) salía aparte, como devolución
+        con causal de glosa. Ahora es glosa: el aparte queda vacío y la pantalla no
+        lo muestra (`devolucionesDeGlosa`)."""
         p = inf.para_la_pantalla(_informe(servidor, db))
         aparte = p["devoluciones_con_causal_de_glosa"]
-        assert aparte["facturas"] == 1
-        assert [c["codigo"] for c in aparte["codigos"]] == ["SO0101"]
+        assert aparte["facturas"] == 0 and aparte["codigos"] == []
 
 
 # ── El recorrido entero con net22 (04-11-2026, RF-01) ─────────────────────

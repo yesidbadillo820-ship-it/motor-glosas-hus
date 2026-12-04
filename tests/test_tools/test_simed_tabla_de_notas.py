@@ -338,10 +338,13 @@ def test_sin_el_numero_en_el_xml_avisa_y_deja_el_numero_solo(tmp_path, caplog):
     assert "No hallé en el XML el número completo" in caplog.text
 
 
-def test_en_el_campo_de_antes_sigue_el_numero_solo(tmp_path):
-    """La página vieja (actas 858 y 869) no cambia."""
+def test_en_el_campo_de_antes_tambien_va_el_numero_completo(tmp_path):
+    """La página de un solo campo (la que sigue teniendo la Armada) también lo compara
+    con el Ministerio: con «338135» dijo «El Numero de la NC no corresponde con el
+    reportado ante el Ministerio - HUS551353» (26-11-2026). Las actas 858 y 869 se
+    cargaron con el número solo, antes de que el portal lo comparara."""
     info = {"nota": "337442", "xml": _xml_de_la_nota(tmp_path)}
-    assert bot.numero_para_el_portal(info, "conciliadas") == "337442"
+    assert bot.numero_para_el_portal(info, "conciliadas") == "NCDGH337442"
 
 
 def test_la_pasada_1_escribe_en_la_tabla_el_numero_completo(monkeypatch, tmp_path):
@@ -533,3 +536,186 @@ def test_si_siguen_en_cola_vuelve_a_pulsar_iniciar_subida(caplog):
     bot.subir_y_esperar_los_tres(_Pagina([]), ventanita, ventanita, info, segundos=12)
     assert len(ventanita.inicios) == 2
     assert "No quedaron «Activo»" in caplog.text
+
+
+# ─── La nota ya guardada no es una casilla (23-11-2026, acta 918) ────────────
+# HUS456714, nota NCDGH338198. La primera corrida la guardó (pasada 2) y paró en
+# el botón verde. En la segunda, la página mostraba la fila 1 como texto,
+# «x NCDGH338198», con su casilla escondida, y las filas 2 a 6 como casillas
+# vacías (foto de Yesid). El robot solo miraba las casillas visibles: no la
+# veía, y pudo haberla escrito otra vez en la fila 2.
+
+
+class _Boton:
+    def __init__(self, ident: str):
+        self.ident = ident
+
+    def get_attribute(self, nombre):
+        return self.ident if nombre == "id" else None
+
+
+class _Renglon:
+    def __init__(self, texto: str):
+        self.texto = texto
+
+    def count(self):
+        return 1
+
+    @property
+    def first(self):
+        return self
+
+    def inner_text(self, timeout=None):
+        return self.texto
+
+
+class _GrupoConBotones(_Grupo):
+    def _todos(self):
+        if self.sel == bot._SEL_SOPORTES_TABLA:
+            return self.pagina.botones
+        return super()._todos()
+
+
+class _PaginaGuardada(_Pagina):
+    """La tabla con los renglones como se leen en pantalla: {sufijo: texto}."""
+
+    def __init__(self, campos, renglones: dict[str, str]):
+        super().__init__(campos)
+        self.renglones = renglones
+        self.botones = [_Boton(f"vCSOPORTES_{s}") for s in sorted(renglones)]
+
+    def locator(self, sel):
+        if sel.startswith("#Gridlevel1ContainerRow_"):
+            return _Renglon(self.renglones.get(sel.rsplit("_", 1)[-1], ""))
+        return _GrupoConBotones(self, sel)
+
+
+def _vacias(desde: int = 2, hasta: int = 6):
+    return [_Campo(f"FCTNCNRO_{i:04d}") for i in range(desde, hasta + 1)]
+
+
+def test_la_nota_guardada_en_una_casilla_escondida_no_se_escribe_otra_vez(escritas):
+    pagina = _Pagina(
+        [_Campo("FCTNCNRO_0001", "NCDGH338198", editable=False, visible=False), *_vacias()]
+    )
+    assert bot._nota_en_la_tabla(pagina, "NCDGH338198", "pasada 1") == "0001"
+    assert escritas == []
+
+
+def test_la_nota_guardada_como_texto_del_renglon_no_se_escribe_otra_vez(escritas):
+    """La foto de la HUS456714: la fila 1 dice «x NCDGH338198» y no tiene casilla."""
+    pagina = _PaginaGuardada(
+        _vacias(), {"0001": "x NCDGH338198", **{f"{i:04d}": "" for i in range(2, 7)}}
+    )
+    assert bot._nota_en_la_tabla(pagina, "NCDGH338198", "pasada 1") == "0001"
+    assert escritas == []
+
+
+def test_otra_nota_guardada_como_texto_no_se_pisa(escritas):
+    pagina = _PaginaGuardada(_vacias(), {"0001": "x NCDGH300001", "0002": ""})
+    assert bot._nota_en_la_tabla(pagina, "NCDGH338198", "pasada 1") == "0002"
+    assert escritas == [("#FCTNCNRO_0002", "NCDGH338198")]
+
+
+def test_la_misma_nota_guardada_sin_prefijo_para_el_robot(escritas):
+    pagina = _PaginaGuardada(_vacias(), {"0001": "x 338198", "0002": ""})
+    with pytest.raises(bot.NotaConOtroNumero):
+        bot._nota_en_la_tabla(pagina, "NCDGH338198", "pasada 1")
+    assert escritas == []
+
+
+def test_la_tabla_se_espera_aunque_la_primera_casilla_este_escondida():
+    """Esperar a VER la casilla de la fila 1 dejaba al robot sin tabla, y se iba
+    al campo de antes, que ya no existe: TIMEOUT del segundo intento del 23-11."""
+    estados: list[str | None] = []
+
+    class _Espera(_Grupo):
+        def wait_for(self, state=None, timeout=None):
+            estados.append(state)
+
+    class _PaginaEspera(_Pagina):
+        def locator(self, sel):
+            return _Espera(self, sel)
+
+    pagina = _PaginaEspera([_Campo("FCTNCNRO_0001", "NCDGH338198", False, False), *_vacias()])
+    assert bot.fila_de_la_nota(pagina, "NCDGH338198") == ("0001", True)
+    assert estados and "visible" not in estados
+
+
+# ─── El filtro de la grilla que el portal aplica solo (23-11-2026) ───────────
+
+
+class _Elemento:
+    def __init__(self, esta: bool = True, clic_falla: bool = False):
+        self.esta, self.clic_falla = esta, clic_falla
+
+    def count(self):
+        return 1 if self.esta else 0
+
+    def locator(self, sel):
+        return _Uno(_Elemento())
+
+    def click(self, timeout=None):
+        if self.clic_falla or not self.esta:
+            raise bot.PlaywrightTimeout("no hay a qué darle clic")
+
+    def wait_for(self, state=None, timeout=None):
+        if not self.esta:
+            raise bot.PlaywrightTimeout("no está")
+
+
+class _Uno:
+    def __init__(self, elemento):
+        self.elemento = elemento
+
+    @property
+    def first(self):
+        return self.elemento
+
+    def filter(self, **_):
+        return self
+
+
+class _Buscador(_Elemento):
+    """La casilla del filtro: al escribir, el portal filtra solo y la cierra."""
+
+    def __init__(self):
+        super().__init__()
+        self.visible, self.texto = True, ""
+
+    def fill(self, texto):
+        self.texto, self.visible = texto, False
+
+    def is_visible(self):
+        return self.visible
+
+    def press(self, tecla):
+        raise bot.PlaywrightTimeout("Locator.press: Timeout 20000ms exceeded.")
+
+
+class _PaginaFiltro:
+    def __init__(self):
+        self.buscador = _Buscador()
+
+    def locator(self, sel):
+        if sel.startswith(".dropdown-menu input"):
+            return _Uno(self.buscador)
+        if sel.startswith("img[src*='ApplyFilter']"):
+            return _Uno(_Elemento(clic_falla=True))
+        if sel == "th":
+            return _Uno(_Elemento())
+        return _Uno(_Elemento(esta=False))
+
+    def wait_for_timeout(self, ms):
+        pass
+
+    def wait_for_load_state(self, *a, **k):
+        pass
+
+
+def test_si_el_portal_aplica_el_filtro_solo_no_se_queda_esperando():
+    """El primer intento del 23-11: la grilla quedó filtrada en la HUS456714 (foto
+    de Yesid) y el robot paró con «Locator.press: Timeout 20000ms exceeded»."""
+    pagina = _PaginaFiltro()
+    bot.filtrar_por_factura(pagina, "456714")
+    assert pagina.buscador.texto == "456714"

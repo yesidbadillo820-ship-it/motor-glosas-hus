@@ -8,6 +8,10 @@ del cruce, para decidir con datos y no a ciegas.
 Casi todas las entidades mandan un Excel; EMSSANAR manda PDF, uno por
 factura, y por eso el archivo de la entidad admite varios.
 
+Si DGH devolvió el cargue con errores de valor, se puede subir también su
+archivo de errores (FAMISANAR, desde el 23-11-2026): el motor pone el tope del
+copago y completa lo que no cabe en otros suministros de la factura.
+
 El trabajo lo hacen los bots de `tools/` a través de
 `app/services/objeciones_dgh_service.py`: acá no hay reglas de negocio, solo
 recibir, validar y responder.
@@ -51,6 +55,9 @@ _RESULTADOS: TTLCache = TTLCache(maxsize=32, ttl=30 * 60)
 # EMSSANAR manda un PDF por factura. 300 es el tope de facturas que recibe el
 # DGH en un archivo, así que más que eso tampoco serviría.
 MAX_ARCHIVOS_ENTIDAD = 300
+
+# Los archivos de errores de DGH de un mismo lote: uno por cada cargue fallido.
+MAX_ARCHIVOS_ERRORES = 10
 
 
 class EntidadFicha(BaseModel):
@@ -120,6 +127,13 @@ async def procesar(
         description="Glosas de la entidad: un Excel, o los PDF de EMSSANAR (uno por factura)",
     ),
     archivo_dgh: UploadFile = File(..., description="Export de servicios facturados del DGH"),
+    archivo_errores: list[UploadFile] | None = File(
+        None,
+        description=(
+            "Opcional: el archivo de errores que devolvió DGH al grabar el cargue de este "
+            "mismo lote (hoja VALIDACIONIMPORTACION). Por ahora, FAMISANAR."
+        ),
+    ),
     entidad: str = Form("", description="id de la entidad; vacío = detectarla sola"),
     fecha: str = Form("", description="Fecha de la objeción (AAAA-MM-DD); vacío = hoy"),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -135,6 +149,14 @@ async def procesar(
         )
     datos_entidad = [await _leer(a, "de la entidad", admite_pdf=True) for a in archivo_entidad]
     datos_dgh = await _leer(archivo_dgh, "del DGH")
+    errores = [a for a in (archivo_errores or []) if a is not None and (a.filename or "")]
+    if len(errores) > MAX_ARCHIVOS_ERRORES:
+        raise HTTPException(
+            400,
+            f"Son demasiados archivos de errores ({len(errores)}). El tope es "
+            f"{MAX_ARCHIVOS_ERRORES}: suba solo los del cargue de este lote.",
+        )
+    datos_errores = [await _leer(a, "de errores de DGH") for a in errores]
 
     try:
         resultado = svc.procesar(
@@ -142,6 +164,7 @@ async def procesar(
             datos_dgh,
             entidad_id=entidad.strip() or None,
             fecha=fecha.strip() or None,
+            errores=datos_errores,
         )
     except svc.ErrorObjeciones as e:
         raise HTTPException(400, str(e)) from e

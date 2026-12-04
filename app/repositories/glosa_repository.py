@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
 from app.models.schemas import AnalyticsResult
+from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
 # Los cuatro estados en que la EPS ya dijo su última palabra. Son los mismos
 # que ya usan `diagnostico_calidad.py` y `scripts/diagnostico_calidad_ia.py`.
@@ -84,8 +85,8 @@ def orden_abiertas_primero() -> tuple:
     cerrada = case(
         (
             or_(
-                GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
             ),
             1,
         ),
@@ -100,9 +101,37 @@ _NO_OCULTA_POR_DUPLICADA = or_(
     GlosaRecord.estado.is_(None), GlosaRecord.estado != "DUPLICADA_OCULTA"
 )
 
-# Lo que «Mis glosas» cuenta como ya respondido (la pestaña «Respondidas» y el
-# deduplicado de app/api/routers/glosas.py usan los mismos tres).
+
+def _textos_largos() -> list:
+    """Las columnas de texto sin límite de la glosa (el dictamen, la glosa original, las
+    observaciones, los motivos del veredicto…). Una lista que solo cuenta días o plata
+    no las necesita, y son casi todo el peso de la fila."""
+    from sqlalchemy import Text
+
+    return [
+        getattr(GlosaRecord, columna.key)
+        for columna in GlosaRecord.__table__.columns
+        if isinstance(columna.type, Text)
+    ]
+
+
+# Lo que «Mis glosas» cuenta como ya respondido.
 ESTADOS_RESPONDIDOS = ("RESPONDIDA", "CONCILIADA", "LEVANTADA")
+# 03-12-2026 (visto el 25-11-2026 y dejado sin tocar): y lo que ya no compite contra el
+# reloj del hospital (`motor_vencimientos.ESTADOS_CERRADOS`: radicada en la entidad,
+# aceptada, anulada, archivada…). Con solo los tres de arriba, una glosa ya radicada
+# seguía en la pestaña «Pendientes», salía de primera con «VENCIDA» y, con el tope de la
+# lista, le quitaba el cupo a una sin contestar. La pestaña, el orden, el deduplicado
+# de app/api/routers/glosas.py y el letrero de urgencia usan esta misma lista.
+ESTADOS_YA_NO_PENDIENTES = tuple(sorted(set(ESTADOS_RESPONDIDOS) | set(ESTADOS_CERRADOS)))
+
+
+def le_falta_contestar(glosa) -> bool:
+    """«Pendiente» en «Mis glosas»: ni respondida ni cerrada para el reloj, se mire el
+    estado o el flujo de trabajo."""
+    estado = (getattr(glosa, "estado", None) or "").strip().upper()
+    flujo = (getattr(glosa, "workflow_state", None) or "").strip().upper()
+    return estado not in ESTADOS_YA_NO_PENDIENTES and flujo not in ESTADOS_YA_NO_PENDIENTES
 
 
 def _inicio_del_dia_en_utc(dia):
@@ -114,6 +143,16 @@ def _inicio_del_dia_en_utc(dia):
 
     return (
         _dt(dia.year, dia.month, dia.day, tzinfo=TZ_BOGOTA).astimezone(_tz.utc).replace(tzinfo=None)
+    )
+
+
+def _aviso_de_fecha(cual: str, valor: object) -> None:
+    """Una fecha del filtro que no se deja leer: la lista sale sin ese filtro, y se dice.
+    Antes se callaba (28-11-2026), también en el Excel que va a radicación."""
+    from app.core.logging_utils import logger
+
+    logger.warning(
+        f"[HISTORIAL] la fecha «{cual}» ({valor!r}) no es una fecha: la lista sale sin ese filtro"
     )
 
 
@@ -158,6 +197,10 @@ class GlosaRepository:
         # email se guarda en gestor_nombre y auditor_email para que la
         # vista "Mis glosas" la encuentre por ambos caminos).
         asignado_a_email: Optional[str] = None,
+        # 23-11-2026 (PN-82): el concepto de la glosa del libro que contesta. Con
+        # él, la glosa nace oculta y su escrito pasa al concepto
+        # (`app/services/respuesta_del_concepto.py`).
+        responde_concepto_id: Optional[int] = None,
     ) -> GlosaRecord:
         from datetime import datetime, timezone as _tz
 
@@ -191,6 +234,7 @@ class GlosaRepository:
             fecha_radicacion_factura=fecha_radicacion_factura,
             gestor_nombre=asignado_a_email,
             auditor_email=asignado_a_email,
+            responde_concepto_id=responde_concepto_id,
         )
         self.db.add(record)
         self.db.commit()
@@ -269,6 +313,13 @@ class GlosaRepository:
         from datetime import datetime as _dt, timedelta as _td
 
         q = self.db.query(GlosaRecord).order_by(GlosaRecord.creado_en.desc())
+        # 01-12-2026 (Yesid, con la foto de «Historial» del Dispensario): las copias
+        # que «Analizar» deja ocultas cuando contesta un concepto (PN-82,
+        # DUPLICADA_OCULTA) salían de primeras, sin factura, en «Historial» y en el
+        # Excel radicable. La que cuenta es la glosa del libro, como en la Bandeja.
+        # Solo salen si se piden por su estado.
+        if (estado or "").strip().upper() != "DUPLICADA_OCULTA":
+            q = q.filter(_NO_OCULTA_POR_DUPLICADA)
 
         if eps:
             # Soporta múltiples EPS separadas por coma
@@ -299,14 +350,14 @@ class GlosaRepository:
                 d = _dt.fromisoformat(fecha_desde)
                 q = q.filter(GlosaRecord.creado_en >= _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("desde", fecha_desde)
         if fecha_hasta:
             try:
                 # Ronda 30: inclusive del día completo (antes excluía 'hasta').
                 d = _dt.strptime(fecha_hasta, "%Y-%m-%d") + _td(days=1)
                 q = q.filter(GlosaRecord.creado_en < _inicio_del_dia_en_utc(d))
             except ValueError:
-                pass
+                _aviso_de_fecha("hasta", fecha_hasta)
         if search:
             # R66 P1: búsqueda full-text amplia. Match en cualquiera de:
             # paciente, eps, código de glosa/respuesta, factura, radicado,
@@ -361,24 +412,39 @@ class GlosaRepository:
         descubiertas 45 días tarde. El mismo arreglo ya se hizo en el saludo
         (`api/routers/vida.py`); este sitio quedó vivo.
 
-        Lo vencido va **primero**: `dias_restantes` ascendente pone los
+        Lo vencido va **primero**: los días, de menor a mayor, ponen los
         números negativos arriba, que es donde tienen que estar.
-        """
-        from app.services.motor_vencimientos import ESTADOS_CERRADOS
 
-        return (
+        03-12-2026: los días son los de HOY, con la misma regla de la Bandeja y de
+        Vencimientos (`bandeja_glosas.con_plazo_hasta`): en juego, sin las duplicadas
+        ocultas, y con el plazo vivo. Antes se escogía con la columna guardada, que se
+        escribe al analizar o al importar y no se vuelve a contar: una glosa guardada
+        con «10» no entraba nunca a este aviso, aunque ya estuviera vencida, y una
+        guardada con «1» seguía saliendo con 12 días por delante. De aquí salen el
+        panel de alertas, la cifra «pendientes» de la cabecera y el correo de alertas.
+        Cada glosa se muestra con `vencimiento_dinamico.dias_para_mostrar`.
+
+        Los textos largos (el dictamen, la glosa original…) no se traen: aquí solo se
+        cuentan días, y la lista puede tener miles de glosas. Si alguien los lee, la
+        base los entrega en ese momento.
+        """
+        from sqlalchemy.orm import defer
+
+        from app.services import bandeja_glosas
+        from app.services.vencimiento_dinamico import dias_vivos
+
+        glosas = (
             self.db.query(GlosaRecord)
-            .filter(
-                GlosaRecord.dias_restantes.isnot(None),
-                GlosaRecord.dias_restantes <= dias_limite,
-                # Antes solo excluía LEVANTADA; una glosa ACEPTADA o
-                # CONCILIADA tampoco compite contra el reloj, y alertar
-                # sobre ella es el ruido que hace ignorar las que sí importan.
-                GlosaRecord.estado.notin_(ESTADOS_CERRADOS),
-            )
-            .order_by(GlosaRecord.dias_restantes.asc())
+            .options(*(defer(columna) for columna in _textos_largos()))
+            .filter(_NO_OCULTA_POR_DUPLICADA, bandeja_glosas.con_plazo_hasta(dias_limite))
             .all()
         )
+
+        def _orden(g: GlosaRecord) -> tuple:
+            dias = dias_vivos(g)
+            return (dias if dias is not None else 0, g.id or 0)
+
+        return sorted(glosas, key=_orden)
 
     def analytics(self) -> AnalyticsResult:
         """Las cifras del mes del encabezado y del Tablero.
@@ -488,10 +554,8 @@ class GlosaRepository:
     ) -> list[GlosaRecord]:
         """Glosas asignadas a un gestor o a su equipo completo.
 
-        Matches, en orden:
-        - glosa.auditor_email == gestor_email (o cualquiera de emails_equipo)
-        - glosa.gestor_nombre ILIKE '%<nombre del usuario>%'
-        - glosa.gestor_nombre ILIKE '%<prefijo-email>%' (fallback para cada email)
+        De quién son: `_condiciones_de_gestor` (la regla estricta, con el
+        equipo, PN-70).
 
         Cuando emails_equipo se pasa (ej. EQUIPO_ASEGURADORAS con 4 correos),
         la consulta agrupa las asignaciones de todos esos correos en una
@@ -529,12 +593,7 @@ class GlosaRepository:
                 (g.etapa or "").strip().upper(),
             )
 
-        def es_cerrada(g: GlosaRecord) -> bool:
-            return (g.estado or "").upper() in ESTADOS_RESPONDIDOS or (
-                g.workflow_state or ""
-            ).upper() in ESTADOS_RESPONDIDOS
-
-        abiertas = [g for g in glosas if not es_cerrada(g) and g.factura]
+        abiertas = [g for g in glosas if le_falta_contestar(g) and g.factura]
         if not abiertas:
             return []
         claves = {clave(g) for g in abiertas}
@@ -545,8 +604,8 @@ class GlosaRepository:
             q = self.db.query(GlosaRecord).filter(
                 GlosaRecord.factura.in_(facturas[i : i + 500]),
                 or_(
-                    GlosaRecord.estado.in_(ESTADOS_RESPONDIDOS),
-                    GlosaRecord.workflow_state.in_(ESTADOS_RESPONDIDOS),
+                    GlosaRecord.estado.in_(ESTADOS_YA_NO_PENDIENTES),
+                    GlosaRecord.workflow_state.in_(ESTADOS_YA_NO_PENDIENTES),
                 ),
                 *filtros,
             )
@@ -568,25 +627,40 @@ class GlosaRepository:
             self.db.query(GlosaRecord).filter(or_(*condiciones), _NO_OCULTA_POR_DUPLICADA).count()
         )
 
-    @staticmethod
     def _condiciones_de_gestor(
-        gestor_email: str, gestor_nombre: Optional[str], emails_equipo: Optional[list[str]]
+        self,
+        gestor_email: str,
+        gestor_nombre: Optional[str],
+        emails_equipo: Optional[list[str]],
     ) -> list:
-        condiciones = []
-        # Incluir el email del usuario + todos los emails del equipo
-        emails_a_incluir = [gestor_email]
-        if emails_equipo:
-            for e in emails_equipo:
-                if e and e != gestor_email:
-                    emails_a_incluir.append(e)
-        condiciones.append(GlosaRecord.auditor_email.in_(emails_a_incluir))
-        if gestor_nombre:
-            condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{gestor_nombre.strip()}%"))
-        # Fallback: prefijo de cada email del equipo
-        for e in emails_a_incluir:
-            prefijo = e.split("@")[0] if "@" in e else e
-            condiciones.append(GlosaRecord.gestor_nombre.ilike(f"%{prefijo}%"))
-        return condiciones
+        """De quién son las glosas en «Mis glosas», «Mi día» y la Bandeja.
+
+        PN-70 (Yesid, 20-11-2026, a P-237: «Estricta, con el equipo»): la regla
+        estricta de «Radicar respuestas» (PN-65, `asignacion_de_facturas`), con
+        el equipo. La glosa es del usuario si su correo es el de él o el de
+        alguien de su equipo; o, si no tiene correo, si su gestor es exactamente
+        el nombre de él o el de alguien de su equipo (sin mayúsculas ni espacios
+        de más).
+
+        Antes contaban también los parecidos: el gestor que «contenía» el nombre
+        del usuario o el comienzo de su correo. Con un comienzo corto o común,
+        eso le traía glosas de otra persona: en la prueba de F0 del 20-11,
+        «gestor@…» veía las de «OTRA GESTORA DE PRUEBA»."""
+        from app.models.db import UsuarioRecord
+        from app.services.asignacion_de_facturas import condicion_de
+
+        propio = (gestor_email or "").strip().lower()
+        correos = [propio] + [(e or "").strip().lower() for e in (emails_equipo or [])]
+        del_equipo = sorted({c for c in correos if c and c != propio})
+        nombres = [gestor_nombre]
+        if del_equipo:
+            nombres += [
+                n
+                for (n,) in self.db.query(UsuarioRecord.nombre).filter(
+                    func.lower(func.trim(UsuarioRecord.email)).in_(del_equipo)
+                )
+            ]
+        return [condicion_de(self.db, correos, nombres)]
 
     def emails_del_mismo_equipo(self, equipo: Optional[str]) -> list[str]:
         """Retorna la lista de emails de todos los usuarios de un equipo dado."""

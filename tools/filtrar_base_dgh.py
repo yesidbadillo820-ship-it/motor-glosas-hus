@@ -8,6 +8,17 @@ LO NORMAL (desde el 09-10-2026): que el script busque solo las bases en el PC.
 
     py tools\\filtrar_base_dgh.py --buscar --lista "D:\\...\\FACTURAS DEL LOTE.txt"
 
+DESDE EL MOTOR (03-12-2026, CO-32): el paquete de COOSALUD de «Subir Excel» lo pide
+con «Buscar la base en el PC», y el agente del PC lo corre así:
+
+    py tools\\filtrar_base_dgh.py --buscar --proceso 123
+
+Con --proceso, el robot baja del motor la lista de facturas del paquete, busca la
+base como siempre y le sube al motor la que armó (queda también en el PC, en
+%LOCALAPPDATA%\\MotorGlosas\\paquetes\\proceso 123). Con esa base el motor arma los
+OBJECIONES. La dirección y la llave del motor se las da el agente (MOTOR_URL y
+AGENTE_LOTES_TOKEN): desde la consola, sin ellas, no sirve.
+
 Con --buscar no hay que decirle cuál base usar ni dónde está. Recorre
 Descargas, Escritorio y Documentos (con sus subcarpetas, también los del
 OneDrive) buscando los exports de DGH ("DGReport*.xlsx",
@@ -73,11 +84,15 @@ import os
 import re
 import statistics
 import sys
+import urllib.error
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from fnmatch import fnmatch
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import al_motor  # noqa: E402 — el que le habla al motor, junto a este robot
 
 try:
     import openpyxl
@@ -1037,6 +1052,49 @@ def main_a_mano(args: argparse.Namespace) -> int:
     return 0
 
 
+def carpeta_del_paquete(proceso: int) -> Path:
+    """Dónde deja el robot, en el PC, la lista y la base de un paquete."""
+    return ruta_catalogo_defecto().parent / "paquetes" / f"proceso {int(proceso)}"
+
+
+def main_proceso(args: argparse.Namespace) -> int:
+    """--buscar --proceso N: la lista sale del motor y la base vuelve al motor."""
+    try:
+        texto = al_motor.pedir(f"/entrada-unica/agente/procesos/{int(args.proceso)}/facturas")
+    except al_motor.SinMotor as e:
+        sys.stderr.write(f"{e}. Desde la consola, use --lista.\n")
+        return 2
+    except (urllib.error.URLError, OSError) as e:
+        sys.stderr.write(
+            f"No pude bajar del motor la lista de facturas del proceso {args.proceso}: {e}\n"
+        )
+        return 2
+    carpeta = carpeta_del_paquete(args.proceso)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    lista = carpeta / "FACTURAS DEL PAQUETE.txt"
+    lista.write_bytes(texto)
+    args.lista = str(lista)
+    args.salida = args.salida or str(carpeta / f"BASE DGH DEL PROCESO {int(args.proceso)}.xlsx")
+    salida = Path(args.salida)
+    if salida.exists():
+        salida.unlink()  # que no se suba la de una corrida anterior
+    codigo = main_buscar(args)
+    if codigo != 0:
+        return codigo
+    try:
+        al_motor.subir(
+            f"/entrada-unica/agente/procesos/{int(args.proceso)}/base-dgh", {"archivo": salida}
+        )
+    except (al_motor.SinMotor, urllib.error.URLError, OSError) as e:
+        sys.stderr.write(
+            f"La base quedó en {salida}, pero no pude subirla al motor ({e}). Súbala en la "
+            "página del paquete.\n"
+        )
+        return 3
+    print("\nLa base ya está en el motor: el paquete arma los OBJECIONES para DGH.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Recorta la base DGH a las facturas de un lote.")
     p.add_argument(
@@ -1071,8 +1129,23 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Con --buscar: archivo de la memoria. Def: %%LOCALAPPDATA%%\\MotorGlosas\\catalogo_bases_dgh.json",
     )
+    p.add_argument(
+        "--proceso",
+        type=int,
+        default=None,
+        help="Con --buscar: el número del paquete de COOSALUD en «Subir Excel». La lista de "
+        "facturas sale del motor y la base que se arme se le sube al motor. Lo pone la "
+        "página del paquete; el agente del PC le da la dirección y la llave del motor.",
+    )
     args = p.parse_args(argv)
 
+    if args.proceso is not None:
+        if not args.buscar or args.carpeta or args.lista or args.facturas or args.bases:
+            sys.stderr.write(
+                "--proceso va solo con --buscar: la lista de facturas sale del motor.\n"
+            )
+            return 2
+        return main_proceso(args)
     if args.buscar or args.ver_catalogo:
         if args.bases:
             sys.stderr.write("Con --buscar no se escriben las bases: el script las halla solo.\n")

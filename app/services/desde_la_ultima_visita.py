@@ -42,7 +42,7 @@ def _desde_cuando(desde: Optional[str], ahora: datetime) -> datetime:
                 # En hora universal: la base guarda las fechas así, sin zona.
                 return visita.astimezone(timezone.utc)
         except (ValueError, TypeError):
-            pass
+            pass  # adorno: sin la última visita, o mal escrita, se cuentan las últimas 24 horas
     return ahora - timedelta(hours=24)
 
 

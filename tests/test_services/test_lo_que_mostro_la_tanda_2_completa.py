@@ -179,7 +179,11 @@ class TestElParrafoDeTarifaNoSeFrenaASiMismo:
         assert "$ 99.900" in _parrafo("M124", fecha, cuenta=cuenta)
         assert "$ 99.900" not in _parrafo("M124", fecha, cuenta=cuenta, fecha_cierta=False)
 
-    @pytest.mark.parametrize("caso", ["M128", "M136", "M144"])
+    # 30-11-2026: eran M128 (PPL) y M136 (COMPENSAR). La malla del 18-11-2026
+    # prorrogó esos dos contratos, y en esas fechas ya no habían terminado. Van dos
+    # de la misma tanda cuyo contrato sí terminó: M100 (SUMIMEDICAL, el 31-07-2026)
+    # y M258 (la Policía general, el 15-08-2026).
+    @pytest.mark.parametrize("caso", ["M100", "M258", "M144"])
     def test_con_el_contrato_ya_terminado_el_parrafo_no_cambia(self, caso):
         """Esa parte es P-71, que decide Yesid: no se tocó."""
         fecha = date.fromisoformat(_CASOS_4[caso]["fecha_radicacion"])
@@ -273,10 +277,13 @@ class TestConLaCuentaDeLaTarifa:
         monkeypatch.setattr(
             gs, "_trae_una_cuenta", lambda t: (previstos.append(t or ""), de_verdad(t))[1]
         )
+        # 30-11-2026: la tarifa del anexo es del contributivo (68001C00060340-24), y
+        # desde la malla del 18-11 el motor solo hace la cuenta con el del régimen
+        # que diga el nombre.
         r, llamadas = await cuenta._motor(
             monkeypatch,
             cuenta.B31,
-            "COOSALUD",
+            "COOSALUD CONTRIBUTIVO",
             escrito or cuenta.ESCRITO_TA,
             info_tarifa=cuenta._info(),
             fecha_del_rips=fecha_del_rips,
@@ -573,7 +580,14 @@ class TestElCorcheteDelNombreOficial:
 #  4 · La diferencia de cantidades: las formas que faltaban y la fórmula
 # ═══════════════════════════════════════════════════════════════════════
 
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): la fórmula
+# ya no ofrece reconocer el valor. La de antes queda para probar que ya no pasa.
 _FORMULA = (
+    "ESE HUS NO ACEPTA LA GLOSA DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y LO "
+    "PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. SE SOLICITA EL "
+    "LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
+)
+_FORMULA_DE_ANTES = (
     "ESE HUS NO ACEPTA LA GLOSA DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DEL SERVICIO Y, SI "
     "SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR; DE LO CONTRARIO, APORTARÁ EL REGISTRO. SE "
     "SOLICITA EL LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
@@ -621,16 +635,23 @@ class TestLaDiferenciaDeCantidades:
     def test_los_cuatro_escritos_no_traian_la_formula(self, caso):
         assert not gs.trae_la_formula_del_auditor(ESCRITOS[caso])
 
+    def test_trae_la_formula(self):
+        assert gs.trae_la_formula_del_auditor(_FORMULA)
+        assert not gs.ofrece_reconocer_el_valor(_FORMULA)
+
     @pytest.mark.parametrize(
         "frase",
         [
-            _FORMULA,
+            _FORMULA_DE_ANTES,
             "EL HOSPITAL VERIFICARÁ EL REGISTRO Y, DE CONFIRMARSE LA DIFERENCIA, SE ACEPTARÁ.",
             "EN CASO DE QUE SE COMPRUEBE, EL HOSPITAL RECONOCERÁ EL VALOR OBJETADO.",
         ],
     )
-    def test_trae_la_formula(self, frase):
-        assert gs.trae_la_formula_del_auditor(frase)
+    def test_lo_que_era_la_formula_ahora_ofrece_reconocer(self, frase):
+        """Hasta el 26-11-2026 contaban como la fórmula; desde P-251 (MG-25) son lo que
+        no puede quedar."""
+        assert not gs.trae_la_formula_del_auditor(frase)
+        assert gs.ofrece_reconocer_el_valor(frase)
 
     def test_la_formula_al_reves_no_cuenta(self):
         """M094: «…Y, DE SER CORRECTO, RECONOCERÁ EL VALOR FACTURADO»."""
@@ -643,7 +664,9 @@ class TestLaDiferenciaDeCantidades:
         assert (
             "El escrito niega la diferencia de cantidades que precisa la entidad" in recibido[1][1]
         )
-        assert "si se confirma la diferencia, reconoce ese valor" in recibido[1][1]
+        assert (
+            "y lo pondrá a disposición de la entidad en la mesa de conciliación" in recibido[1][1]
+        )
         assert r.bloqueado_para_radicar
         assert _MOTIVO_CANTIDADES in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
@@ -653,25 +676,35 @@ class TestLaDiferenciaDeCantidades:
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso], _FORMULA])
         assert len(recibido) == 2
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
-        assert "SI SE CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR" in gs._todo_el_escrito(r.dictamen)
+        assert "Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN" in (
+            gs._todo_el_escrito(r.dictamen)
+        )
         assert r.accion_ia == "REVISAR"
 
     @pytest.mark.parametrize("caso", ["M094", "M149"])
-    def test_sin_negar_pero_sin_la_formula_se_pide_una_vez_y_no_frena(self, monkeypatch, caso):
+    def test_sin_negar_pero_sin_la_formula_se_pide_una_vez_y_queda_no_listo(
+        self, monkeypatch, caso
+    ):
         r, recibido = _correr(monkeypatch, caso, [ESCRITOS[caso]])
         assert len(recibido) == 2, "Se pide una sola vez."
         pedido = recibido[1][1]
-        assert "el escrito no dice qué hará el hospital si se confirma" in pedido
-        assert "si se confirma la diferencia, reconoce ese valor" in pedido
-        # Lo que frena es negar (decisiones del 30-09, 09-10 y 13-10), no esto.
+        assert "el escrito no dice que el hospital verificará el registro" in pedido
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in pedido
+        # Negar frena por su lado (30-09, 09-10 y 13-10). Desde P-186 (PN-77,
+        # 23-11-2026; Yesid: «NO LISTO»), quedarse sin la fórmula también.
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert (
+            "No dice que el hospital verificará el registro y lo pondrá a disposición en la "
+            "mesa de conciliación, o le ofrece reconocer el valor a la entidad"
+        ) in (r.motivos_bloqueo or [])
         assert r.accion_ia == "REVISAR"
 
     def test_con_la_formula_no_se_pide_nada(self, monkeypatch):
         r, recibido = _correr(monkeypatch, "M149", [_FORMULA.replace("DE PLANO", "FA0801")])
         assert all(
-            "no dice qué hará el hospital" not in usuario for _sistema, usuario in recibido[1:]
+            "no dice que el hospital verificará" not in usuario
+            for _sistema, usuario in recibido[1:]
         )
         assert _MOTIVO_CANTIDADES not in (r.motivos_bloqueo or [])
 

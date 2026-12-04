@@ -172,12 +172,29 @@ class TestMatrizDePortales:
         fila = db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).one()
         assert fila.estado == RAD_HUMANO_REQUERIDO
 
-    @pytest.mark.parametrize("eps", ["FOMAG", "NUEVA EPS", "DINAMICA GERENCIAL"])
+    @pytest.mark.parametrize("eps", ["NUEVA EPS", "DINAMICA GERENCIAL"])
     def test_los_portales_con_captcha_nacen_en_humano_requerido(self, cliente, db_session, eps):
         g = _glosa(db_session, eps=eps, factura=f"HUS-{eps[:6]}")
         cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
         fila = db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).one()
         assert fila.estado == RAD_HUMANO_REQUERIDO
+
+    def test_fomag_tiene_robot_desde_el_27_11(self, cliente, db_session):
+        """G-59 (27-11-2026): «desde el motor hacer todo». FOMAG pide reCAPTCHA, como
+        Mutual Ser, y entra a la cola igual: el robot espera a la persona del captcha."""
+        g = _glosa(db_session, eps="FOMAG", factura="HUS0000580849", codigo_respuesta="RE9901")
+        r = cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
+        assert r.json()["encoladas"] == 1
+        fila = db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).one()
+        assert fila.estado == RAD_PENDIENTE and fila.portal == "FOMAG"
+
+    def test_fomag_sin_codigo_de_respuesta_no_entra_a_medias(self, cliente, db_session):
+        """En Horus el robot escribe el código en cada renglón: sin él no se adivina."""
+        g = _glosa(db_session, eps="FOMAG", factura="HUS0000580850", codigo_respuesta=None)
+        r = cliente.post("/radicacion/encolar", json={"glosa_ids": [g.id]})
+        rechazo = r.json()["rechazadas"]
+        assert len(rechazo) == 1 and "código de respuesta" in rechazo[0]["motivo"]
+        assert db_session.query(RadicacionEpsRecord).filter_by(glosa_id=g.id).count() == 0
 
     def test_los_automatizables_entran_a_la_cola(self, cliente, db_session):
         g = _glosa(db_session)

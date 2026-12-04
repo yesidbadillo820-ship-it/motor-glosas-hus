@@ -328,7 +328,9 @@ class TestCargarleLaPruebaALaEntidadEsNegar:
             fecha_radicacion=caso["fecha_radicacion"],
         )
         assert len(recibido) == 2, "se le pide a la IA el segundo intento"
-        assert "si se confirma la diferencia, reconoce ese valor" in recibido[1][1]
+        assert (
+            "y lo pondrá a disposición de la entidad en la mesa de conciliación" in recibido[1][1]
+        )
         assert r.accion_ia == "REVISAR"
         assert r.bloqueado_para_radicar
         assert "Niega la diferencia de cantidades que precisa la entidad" in " ".join(

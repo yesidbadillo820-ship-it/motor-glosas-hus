@@ -30,6 +30,16 @@ USO (PowerShell, sesion normal, sin administrador):
     cd C:\\motor-glosas\\repo
     py tools\\armar_gi_notificacion.py --excel "D:\\...\\09_SEPTIEMBRE.xlsx" `
         --gi-dispensario GI-33-5531-2026 --gi-coosalud GI-33-5532-2026
+
+DESDE EL MOTOR (03-12-2026, CO-31 y CO-32): el paquete de COOSALUD de «Subir Excel» lo
+pide con «Armar la carpeta del GI», y el agente del PC lo corre asi:
+
+    py tools\\armar_gi_notificacion.py --proceso 123 --gi-coosalud GI-33-5701-2026
+
+Con --proceso, el Excel de entrada (hoja INICIAL) lo arma el motor con las facturas del
+paquete, como el de las 808 del 09-11, y el robot lo baja. Arma la carpeta del GI como
+siempre, en Documentos, y le sube al motor el control: con y sin pantallazo. La direccion
+y la llave del motor se las da el agente: desde la consola, sin ellas, no sirve.
 """
 
 from __future__ import annotations
@@ -49,6 +59,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 import openpyxl
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import al_motor  # noqa: E402 — el que le habla al motor, junto a este robot
 
 RAIZ_DEFECTO = r"D:\USUARIO CARTERA\Documents"
 # Donde dejan sus pantallazos los robots cuando se corren desde el repo sin
@@ -145,9 +158,12 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
     pendientes = list(raices)
     while pendientes:
         carpeta = pendientes.pop()
+        # Lo que no se deja abrir se dice (28-11-2026): antes la evidencia salía «no
+        # encontrada» sin haber mirado todo.
         try:
             clave = carpeta.resolve()
-        except OSError:
+        except OSError as err:
+            print(f"    (no pude abrir {carpeta}: {err}; su evidencia no entra)")
             continue
         if clave in vistos:
             continue
@@ -155,7 +171,8 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
         try:
             with os.scandir(carpeta) as it:
                 entradas = list(it)
-        except OSError:
+        except OSError as err:
+            print(f"    (no pude abrir {carpeta}: {err}; su evidencia no entra)")
             continue
         for e in entradas:
             try:
@@ -165,13 +182,13 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
                         pendientes.append(p)
                     continue
             except OSError:
-                continue
+                continue  # adorno: una entrada que no se deja mirar se salta
             m = RE_VCO.match(e.name)
             if m:
                 try:
                     f = datetime.fromtimestamp(e.stat().st_mtime).date()
                 except OSError:
-                    continue
+                    continue  # adorno: un archivo que no se deja mirar no es evidencia
                 idx["COOSALUD"].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
                 continue
             m = RE_SIMED.match(e.name)
@@ -179,7 +196,7 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
                 try:
                     f = datetime.strptime(m.group(2), "%Y%m%d").date()
                 except ValueError:
-                    continue
+                    continue  # adorno: un nombre con una fecha que no existe no es evidencia
                 idx["DISPENSARIO"].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
     return idx
 
@@ -293,7 +310,19 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="otra carpeta donde buscar pantallazos (se puede repetir)",
     )
+    ap.add_argument(
+        "--proceso",
+        type=int,
+        default=None,
+        help="el paquete de COOSALUD en «Subir Excel»: el Excel de entrada sale del motor y el "
+        "control vuelve al motor (va con --gi-coosalud; lo pone la pagina del paquete)",
+    )
     a = ap.parse_args(argv)
+
+    if a.proceso is not None:
+        if not a.gi_coosalud or a.excel or a.gi_dispensario:
+            ap.error("--proceso va con --gi-coosalud, sin --excel ni --gi-dispensario")
+        return main_proceso(a)
 
     gis = {"DISPENSARIO": a.gi_dispensario, "COOSALUD": a.gi_coosalud}
     if not any(gis.values()):
@@ -492,6 +521,77 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print(f"Excel listo : {salida}")
     print(f"Control     : {salida_control}")
+    return 0
+
+
+# El RESPONSABLE que pone el motor en el Excel de un paquete (paquete_coosalud.RESPONSABLE_GI).
+RESPONSABLE_DEL_MOTOR = "PAQUETE COOSALUD"
+
+
+def carpeta_del_paquete(proceso: int) -> Path:
+    """Donde deja el robot, en el PC, el Excel del paquete y lo que sale de el."""
+    base = os.environ.get("LOCALAPPDATA")
+    raiz = Path(base) / "MotorGlosas" if base else Path.home() / ".motor_glosas"
+    return raiz / "paquetes" / f"proceso {int(proceso)}"
+
+
+def main_proceso(a: argparse.Namespace) -> int:
+    """--proceso N: el Excel sale del motor; la carpeta del GI queda en el PC, como
+    siempre, y el control vuelve al motor."""
+    import urllib.error
+
+    n = int(a.proceso)
+    try:
+        datos = al_motor.pedir(f"/entrada-unica/agente/procesos/{n}/excel-gi")
+    except al_motor.SinMotor as e:
+        print(f"{e}. Desde la consola, use --excel.")
+        return 2
+    except (urllib.error.URLError, OSError) as e:
+        print(f"No pude bajar del motor el Excel del GI del proceso {n}: {e}")
+        return 2
+    carpeta = carpeta_del_paquete(n)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    excel = carpeta / f"FACTURAS DEL PROCESO {n}.xlsx"
+    excel.write_bytes(datos)
+    con_gi = excel.with_name(f"{excel.stem}_GI.xlsx")
+    control = excel.with_name(f"{excel.stem}_GI_CONTROL.xlsx")
+    for viejo in (con_gi, control):
+        viejo.unlink(missing_ok=True)  # que no se suba lo de una corrida anterior
+    otros = [x for b in a.buscar_tambien for x in ("--buscar-tambien", str(b))]
+    codigo = main(
+        [
+            "--excel",
+            str(excel),
+            "--gi-coosalud",
+            a.gi_coosalud,
+            "--responsable",
+            RESPONSABLE_DEL_MOTOR,
+            "--raiz",
+            str(a.raiz),
+            *otros,
+        ]
+    )
+    if codigo != 0:
+        return codigo
+    if not control.is_file():
+        print("No quedo el control del GI: el Excel del motor no traia facturas sin GI.")
+        return 1
+    carpeta_gi = a.raiz / a.gi_coosalud
+    pdf = carpeta_gi / f"{a.gi_coosalud}.pdf"
+    try:
+        al_motor.subir(
+            f"/entrada-unica/agente/procesos/{n}/gi",
+            {"control": control, "excel": con_gi},
+            {
+                "gi": a.gi_coosalud,
+                "carpeta": str(carpeta_gi),
+                "pdf": pdf.name if pdf.is_file() else "",
+            },
+        )
+    except (al_motor.SinMotor, urllib.error.URLError, OSError) as e:
+        print(f"La carpeta del GI quedo en {carpeta_gi}, pero no pude avisarle al motor ({e}).")
+        return 3
+    print("\nEl motor ya sabe como quedo el GI: con y sin pantallazo, factura por factura.")
     return 0
 
 

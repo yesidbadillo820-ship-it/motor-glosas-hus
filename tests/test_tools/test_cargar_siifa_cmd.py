@@ -84,6 +84,22 @@ def test_elegir_la_ips_es_lo_primero_que_hace_el_bot():
     assert "title SIIFA - %IPS%" in texto, "el título distingue una ventana de otra"
 
 
+def test_el_menu_ofrece_todas_las_ips_configuradas():
+    """Una IPS que está en siifa_perfiles.py y no en el menú no se puede
+    escoger: el bot la rechaza con «Elegí 1, 2, 3...». Pasó al entrar el
+    ISABU (24-11-2026), que había que agregar en los dos sitios."""
+    import sys
+
+    sys.path.insert(0, str(RAIZ / "tools"))
+    import siifa_perfiles
+
+    texto = CMD.read_text(encoding="utf-8")
+    for clave in siifa_perfiles.IPS:
+        assert f'if /i "%IPS%"=="{clave}" goto ipsok' in texto, (
+            f"{clave} no está en el menú del bot"
+        )
+
+
 def test_ningun_salto_se_brinca_la_eleccion_de_la_ips():
     """Con reportlab ya instalado, el bot saltaba de una a :credenciales y
     nunca preguntaba la IPS: el bot de cargue recibía --ips vacío (lo encontró

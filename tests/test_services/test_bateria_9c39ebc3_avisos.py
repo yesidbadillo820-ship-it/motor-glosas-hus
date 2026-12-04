@@ -84,23 +84,27 @@ class TestLaPlataDeLaFichaNoEsInventada:
 
 # ─── BB-19: las fechas que escribe el motor ───────────────────────────────
 class TestLaFechaDelContratoNoEsUnDatoClinico:
+    """30-11-2026: con SUMIMEDICAL (FPS23-050, terminó el 31-07-2026). El ejemplo de
+    N17 era COMPENSAR, cuyo CSS009-2024 la malla del 18-11-2026 lleva hasta el
+    03-04-2027."""
+
     def test_la_malla_trae_el_fin_del_contrato_de_compensar(self):
-        assert "03/04/2026" in _fechas_de_la_malla("COMPENSAR")
+        assert "31/07/2026" in _fechas_de_la_malla("SUMIMEDICAL")
 
     def test_n17_el_parrafo_del_motor_no_se_marca(self):
         from app.services.malla_contractual import premisa_contractual
 
-        parrafo = premisa_contractual("COMPENSAR", date(2026, 5, 4))
-        assert "03/04/2026" in parrafo  # el párrafo que salió en N17
-        assert _hechos_clinicos_sin_respaldo(parrafo, "", _fechas_de_la_malla("COMPENSAR")) == []
+        parrafo = premisa_contractual("SUMIMEDICAL", date(2026, 9, 4))
+        assert "31/07/2026" in parrafo  # como el párrafo que salió en N17
+        assert _hechos_clinicos_sin_respaldo(parrafo, "", _fechas_de_la_malla("SUMIMEDICAL")) == []
 
     def test_con_el_parrafo_del_motor_como_respaldo(self):
         escrito = "EL CONTRATO CSS009-2024, CUYO PLAZO CORRIÓ HASTA EL 03/04/2026."
         assert _hechos_clinicos_sin_respaldo(escrito, "", escrito) == []
 
     def test_una_fecha_clinica_inventada_sigue_marcada(self):
-        escrito = "CUYO PLAZO CORRIÓ HASTA EL 03/04/2026. EL PACIENTE INGRESÓ EL 07/05/2026."
-        r = _hechos_clinicos_sin_respaldo(escrito, "", _fechas_de_la_malla("COMPENSAR"))
+        escrito = "CUYO PLAZO CORRIÓ HASTA EL 31/07/2026. EL PACIENTE INGRESÓ EL 07/05/2026."
+        r = _hechos_clinicos_sin_respaldo(escrito, "", _fechas_de_la_malla("SUMIMEDICAL"))
         assert r == ["fecha 07/05/2026"]
 
     def test_sin_lo_del_motor_se_marca_como_antes(self):

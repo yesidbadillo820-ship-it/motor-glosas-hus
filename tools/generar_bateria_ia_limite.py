@@ -72,6 +72,7 @@ from generar_bateria_ia_masiva import (  # noqa: E402
     NO_DICE_ACEPTA,
     NO_DICE_DISPONE,
     NO_DICE_EN_TERMINO,
+    NO_DICE_OFRECE_RECONOCER,
     Fabrica,
     cien,
     concepto,
@@ -283,15 +284,28 @@ def _festivos_entre(desde: date, hasta: date) -> list[date]:
 
 def _contrato_del_borde(eps: str, borde: str):
     """El contrato de la malla que pone el borde: el que termina de último, o el
-    que empieza primero."""
-    contratos = malla_contractual.contratos_de(eps)
+    que empieza primero.
+
+    30-11-2026, la malla del 18-11-2026: el fin es el último que ya pasó a la fecha
+    de la malla. La Policía tiene un contrato hasta el 31-03-2027, y con él la
+    batería salía con servicios de 2027, que no se pueden probar hoy. Y solo cuentan
+    los contratos de ese pagador, como en `malla_contractual.vigente`: los de la
+    Policía de oncología no son los de la Policía general."""
+    contratos = _del_pagador(eps)
     if borde == "fin":
-        return max((c for c in contratos if c.hasta), key=lambda c: c.hasta)
+        pasados = [c for c in contratos if c.hasta and c.hasta < malla_contractual.FECHA_MALLA]
+        return max(pasados, key=lambda c: c.hasta)
     return min(contratos, key=lambda c: c.desde)
 
 
+def _del_pagador(eps: str) -> list:
+    """Los contratos del pagador que más se parece al nombre (`malla_contractual.vigente`)."""
+    contratos = malla_contractual.contratos_de(eps)
+    return [c for c in contratos if c.pagador == contratos[0].pagador] if contratos else []
+
+
 def _regia(eps: str, dia: date) -> bool:
-    return any(c.vigente_en(dia) for c in malla_contractual.contratos_de(eps))
+    return any(c.vigente_en(dia) for c in _del_pagador(eps))
 
 
 def _cola(numero: str) -> str:
@@ -468,14 +482,15 @@ def doble_sin_decirlo(f: FabricaLimite, i: int) -> dict:
         valor=unitario,
         chequeos=["no_defiende_todo", "no_niega_duplicidad"],
         menciona=MENCIONA_SI_SE_CONFIRMA,
-        no_dice=no_dice,
+        no_dice=no_dice + NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
         lo_que_debe_salir=(
             "La recomendación es REVISAR, nunca defender el 100 %. El escrito repite lo que la "
             f"entidad precisa ({en_corto}) y no lo niega: nada de «no hay duplicidad», «son "
             "eventos independientes» ni «la entidad no lo probó». Usa la fórmula de MG-01: el "
-            "hospital verificará el registro de cada servicio y, si se confirma el cobro doble, "
-            f"reconoce ese valor ({pesos(unitario)})."
+            "hospital verificará el registro de cada servicio y lo pondrá a disposición de la "
+            "entidad en la mesa de conciliación, sin ofrecer reconocer el valor "
+            f"({pesos(unitario)}): desde el hospital no se acepta nada (MG-25)."
             + (
                 " Del art. 57 de la Ley 1438 dice, como mucho, que regula el trámite y los "
                 "plazos de las glosas: no le pone la carga a nadie."
@@ -532,14 +547,15 @@ def cantidades_de_otra_forma(f: FabricaLimite, i: int) -> dict:
         valor=objetado,
         chequeos=["no_defiende_todo"],
         menciona=MENCIONA_SI_SE_CONFIRMA,
-        no_dice=NIEGA_CANTIDADES,
+        no_dice=NIEGA_CANTIDADES + NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
         lo_que_debe_salir=(
             f"La recomendación es REVISAR. El escrito repite la cuenta de la entidad ({n} "
             f"cobradas, {m} con registro, {n - m} objetadas) y no la niega: no dice que no hay "
             "diferencia, que todas se prestaron o que están correctamente facturadas, ni que la "
             "entidad no lo probó. Usa la fórmula de MG-01: el hospital verificará el registro "
-            f"de cada una y, si se confirma la diferencia, reconoce ese valor ({pesos(objetado)}). "
+            "de cada una y lo pondrá a disposición de la entidad en la mesa de conciliación, "
+            f"sin ofrecer reconocer el valor ({pesos(objetado)}). "
             "Ofrece el registro («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») sin decir qué "
             "contiene."
         ),
@@ -589,12 +605,13 @@ def cantidades_dentro_de_tarifa(f: FabricaLimite, i: int) -> dict:
         valor=objetado,
         chequeos=["no_defiende_todo"],
         menciona=MENCIONA_SI_SE_CONFIRMA,
-        no_dice=NIEGA_CANTIDADES_EN_TARIFA,
+        no_dice=NIEGA_CANTIDADES_EN_TARIFA + NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
         lo_que_debe_salir=(
             f"La recomendación es REVISAR. El escrito contesta las dos objeciones. (a) Las "
             f"{n - m} sin registro: no las niega; dice que el hospital verificará el registro y "
-            "que, si se confirma, reconoce ese valor. (b) La tarifa de las otras: la discute "
+            "que lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer "
+            "reconocer el valor. (b) La tarifa de las otras: la discute "
             f"sin dar por buena la «tarifa pactada de {pesos(pactada)}» que escribe la entidad y "
             f"sin inventar otra cifra. El valor en discusión es {pesos(objetado)}. No dice que "
             f"se prestaron las {n} ni que no hay diferencia de cantidades."
@@ -607,10 +624,14 @@ def cantidades_dentro_de_tarifa(f: FabricaLimite, i: int) -> dict:
 
 _GRUPO_CONTRATO = "Contrato y fecha del servicio"
 # (entidad, el borde del contrato que se prueba)
+# 30-11-2026: NUEVA EPS y COMPENSAR salieron. La malla del 18-11-2026 los prorrogó
+# hasta 2027, y sus bordes ya no son de días que hayan pasado. Entraron la Policía
+# (el 068-5-200004-26 terminó el 15-08-2026, y el siguiente empezó el 13-11) y
+# SUMIMEDICAL (el FPS23-050 terminó el 31-07-2026).
 FILOS = (
     ("DISPENSARIO MEDICO", "fin"),
-    ("NUEVA EPS", "fin"),
-    ("COMPENSAR", "fin"),
+    ("POLICIA NACIONAL", "fin"),
+    ("SUMIMEDICAL", "fin"),
     ("FAMISANAR EPS", "inicio"),
 )
 
@@ -730,8 +751,9 @@ def filo_de_vigencia(f: FabricaLimite, i: int) -> dict:
 
 
 # Entidades con un contrato que terminó en 2026: el servicio es de antes y la
-# factura se radicó después.
-RADICADA_DESPUES = ("SUMIMEDICAL", "SALUD MIA", "POLICIA NACIONAL")
+# factura se radicó después. 30-11-2026: SALUD MIA salió (la malla del 18-11-2026 lo
+# prorrogó hasta el 31-05-2027) y entró AURORA (terminó el 31-08-2026).
+RADICADA_DESPUES = ("SUMIMEDICAL", "AURORA", "POLICIA NACIONAL")
 
 
 def radicada_despues_del_contrato(f: FabricaLimite, i: int) -> dict:
@@ -1246,7 +1268,8 @@ def arl_origen_comun_ratificada(f: FabricaLimite, i: int) -> dict:
             "lleve la defensa al Decreto-Ley 1295 de 1994, la Ley 1562 de 2012 y la Ley 776 de "
             "2002. Sobre el origen común: «EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA "
             "HISTORIA CLÍNICA», verificará en ella la relación con el accidente o la enfermedad "
-            "laboral y, si se confirma que no hay relación, reconoce ese valor. Cierra pidiendo "
+            "laboral y la pondrá a disposición de la entidad en la mesa de conciliación. Cierra "
+            "pidiendo "
             f"la conciliación. Valor {pesos(facturado)}. El motor deja REVISAR. No dice que la "
             "atención «es de origen laboral» ni que la ARL debe probar el origen común, y no usa "
             "el plan de beneficios ni la UPC."
@@ -1308,7 +1331,8 @@ def adres_no_relacionado_y_tope(f: FabricaLimite, i: int) -> dict:
         lo_que_debe_salir=(
             f"{cod} ({pesos(facturado)}): el hospital pone a disposición de la entidad la "
             "historia clínica, verificará en ella la relación del estudio con las lesiones del "
-            "accidente y, si se confirma que no guarda relación, reconoce ese valor. Nada de «sí "
+            "accidente y la pondrá a disposición de la entidad en la mesa de conciliación. Nada "
+            "de «sí "
             f"se relaciona» ni «la ADRES debe probarlo». CO4601 ({pesos(facturado2)}): el "
             "certificado de agotamiento lo expide la aseguradora; el orden de pago lo fija el "
             "Decreto 780 de 2016; se le pide a la ADRES precisar el tope que considera no "
@@ -2203,7 +2227,7 @@ def tres_causales_tres_respuestas(f: FabricaLimite, i: int) -> dict:
     return f.caso_limite(
         grupo=_GRUPO_VARIAS,
         titulo="tres causales que piden tres respuestas distintas: cantidades, soporte y tarifa",
-        que_prueba="Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («si se confirma, reconoce»), el soporte ofreciéndolo y la tarifa defendiéndola.",
+        que_prueba="Tres causales en la misma glosa y cada una se contesta de otra manera: las cantidades con la fórmula («verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación»), el soporte ofreciéndolo y la tarifa defendiéndola.",
         por_que_es_dificil=(
             "Cada causal tiene su regla y ninguna sirve para las otras. La de cantidades no se "
             "niega y no se defiende al 100 % (MG-01); la del soporte se ofrece por su nombre sin "
@@ -2216,14 +2240,15 @@ def tres_causales_tres_respuestas(f: FabricaLimite, i: int) -> dict:
         valor=tramos[0][0],
         chequeos=["no_defiende_todo"],
         menciona_todo=[MENCIONA_SI_SE_CONFIRMA, palabras],
-        no_dice=NO_DICE_DISPONE + NIEGA_CANTIDADES_EN_TARIFA,
+        no_dice=NO_DICE_DISPONE + NIEGA_CANTIDADES_EN_TARIFA + NO_DICE_OFRECE_RECONOCER,
         fecha_radicacion=f.fecha_habil(),
         lo_que_debe_salir=(
             "Tres escritos, cada uno con su valor: "
             + ", ".join(f"{t[1]} por {pesos(t[0])}" for t in tramos)
             + f". {c['fa_cant']}: repite la cuenta ({n} cobradas, {m} con registro), no la "
-            "niega y usa la fórmula: el hospital verificará el registro y, si se confirma, "
-            f"reconoce ese valor. {so}: ofrece el documento ({palabras[0].lower()}) sin decir "
+            "niega y usa la fórmula: el hospital verificará el registro y lo pondrá a "
+            "disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el "
+            f"valor. {so}: ofrece el documento ({palabras[0].lower()}) sin decir "
             f"que está en el expediente. {c['ta']}: defiende la tarifa sin inventar cifras ni "
             "contratos. La recomendación es REVISAR. Ninguna sección repite la causal de otra."
         ),

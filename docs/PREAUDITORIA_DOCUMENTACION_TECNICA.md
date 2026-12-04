@@ -284,7 +284,10 @@ devoluciones → `BLOQUEADA_LIMITE` (solo radicar o escalar).
 **Paso 8 — Seguimiento.** Pestaña Estadísticas (tablero interactivo §7) y
 "Exportar Excel" del consolidado. El botón 👁 Ver muestra el historial
 completo (`GET /facturas/{numero}/historial`): cada evento con ronda, envío,
-oficio, auditor, motivo, valor del momento y fecha.
+oficio, auditor, motivo, valor del momento y fecha. Desde el 30-11-2026 el
+Excel también trae las devoluciones de ese historial (hoja HISTORIAL DE
+DEVOLUCIONES y las dos últimas columnas de FACTURAS), aunque la factura ya
+esté radicada.
 
 ---
 
@@ -409,7 +412,7 @@ SUPER_ADMIN/COORDINADOR (un AUDITOR recibe **403**; hay prueba de ello).
 | POST `/oficios/{id}/envios` | Escribe el envío (§4 paso 4). `{envio}`; 404 oficio o envío inexistente en fuente; dedup devuelve 200 con `ya_cargado`. |
 | PATCH `/facturas/{id}/auditar` | `{resultado: RADICAR\|DEVUELTA\|PENDIENTE, motivo_devolucion?, observaciones?}` (Pydantic pattern). Errores: 400 sin motivo; 409 doble decisión / sin F.E. / 4.ª devolución / revertir con PDF. |
 | GET `/consolidado` | Una fila por factura con datos de fuente **en batch** (2 queries por página). Filtros: `q` (factura directo + subquery correlacionada a entidad/NIT — sin materializar listas), `oficio_id`, `envio`, `auditor`, `resultado`, `estado`, `solo_reincidentes`, paginación ≤500. |
-| GET `/consolidado/export.xlsx` | Excel del consolidado (openpyxl, **un solo JOIN**, sin N+1): ENVIO, F_RECIBIDO, OFICIO FHUS, FACTURA, F_FACTURA, VALOR, NIT, ENTIDAD, CORREO F.E., ESTADO, RESULTADO, N SUBSANACION, DEVOLUCIONES, AUDITOR, MOTIVO. |
+| GET `/consolidado/export.xlsx` | Libro del consolidado (`app/services/preauditoria_excel.py`, sin N+1): CÓMO LEER, RESUMEN, POR QUÉ SE DEVUELVEN, DEVUELTAS AL DETALLE, HISTORIAL DE DEVOLUCIONES (una fila por devolución que tuvo cada factura, con su motivo y su concepto; desde el 30-11-2026), POR GESTOR, POR ENTIDAD y FACTURAS (una fila por factura, 29 columnas; las dos últimas son los motivos de las devoluciones que tuvo y su concepto). Las devoluciones deshechas con «Dejar pendiente» no salen. |
 | GET `/facturas/{id}` | Ficha por id (para el modal de auditar). |
 | GET `/facturas/{numero}/historial` | Ficha actual + TODOS los eventos (timeline). 404 si no está. |
 | POST `/oficios/{id}/oficio-devolucion` | Genera consecutivo + registro + **sella eventos**. 400 si no hay devueltas sin oficio. |

@@ -37,7 +37,9 @@ Qué hace, en orden:
   6. Si no se pasa --sin-cargue, corre el robot del portal
      (responder_glosas_simed.py) con el Excel del paquete.
   7. Convierte las evidencias de la corrida (los .png del robot) en el PDF
-     del paquete <GI>_EVIDENCIAS.pdf y deja todo dentro de la carpeta GI.
+     del paquete <GI>.pdf y deja todo dentro de la carpeta GI. El PDF sale como
+     el GI-33-5738-2026: carátula y, al pie de cada hoja, el GI, la factura y
+     «Página N de M» (G-53).
 
 Contrato 440 (DS-09): rigió hasta el 30-07-2026. Por defecto el bot NO lo
 nombra: gen_lote.py redacta sin contrato y el paso 5 no agrega los párrafos que
@@ -201,7 +203,9 @@ def carpetas_fuera_de_la_lista(rutas: list[str]) -> list[str]:
     for madre in sorted({Path(r).parent for r in rutas}, key=str):
         try:
             hijas = [c for c in madre.iterdir() if c.is_dir()]
-        except OSError:
+        except OSError as e:
+            # Se dice (28-11-2026): sin esto, «ninguna carpeta fuera de la lista» podía ser falso.
+            print(f"    (no pude revisar {madre}: {e})")
             continue
         for c in sorted(hijas, key=lambda x: x.name):
             if "SOPORTES RADICACION" not in c.name.upper() or str(c).upper() in en_la_lista:
@@ -870,9 +874,16 @@ def enriquecer_excel(
 
 
 def evidencias_a_pdf(gi: str, facturas: list[str], carpeta_gi: Path) -> Path | None:
-    """Junta los pantallazos de la corrida de HOY (evidencias_glosa/) en el
-    PDF del paquete, copiando además los .png a la carpeta GI."""
-    from PIL import Image
+    """Junta los pantallazos de la corrida de HOY (evidencias_glosa/) en el PDF del
+    paquete, `<GI>.pdf`, y copia además los .png a la carpeta GI.
+
+    Sale con el formato del GI-33-5738-2026 (G-53): la carátula y, al pie de cada
+    hoja, el GI y la factura a la izquierda y «Página N de M» a la derecha. Lo arma
+    `consolidar()` de `tools/evidencias_a_pdf.py`, el mismo que usa
+    `armar_gi_notificacion.py`. Hasta el 23-11-2026 este PDF se llamaba
+    `<GI>_EVIDENCIAS.pdf` y salía sin carátula ni pie (P-27, que ya decidió Yesid)."""
+    sys.path.insert(0, str(AQUI.parent))
+    from evidencias_a_pdf import consolidar
 
     origen = REPO / "evidencias_glosa"
     hoy = time.strftime("%Y%m%d")
@@ -885,10 +896,15 @@ def evidencias_a_pdf(gi: str, facturas: list[str], carpeta_gi: Path) -> Path | N
             elegidos.append(destino)
     if not elegidos:
         return None
-    pdf = carpeta_gi / f"{gi}_EVIDENCIAS.pdf"
-    for i, png in enumerate(elegidos):
-        with Image.open(png) as im:
-            im.convert("RGB").save(pdf, "PDF", append=(i > 0))
+    pdf = carpeta_gi / f"{gi}.pdf"
+    if pdf.exists():
+        # Con el nombre nuevo, en la carpeta del GI ya puede haber un <GI>.pdf: el
+        # de armar_gi_notificacion.py o el oficio que deja «Carpeta del GI o del GR».
+        # No se pisa (PN-04): se aparta con la fecha y la hora, y se dice.
+        aparte = carpeta_gi / f"{gi} (anterior {time.strftime('%Y%m%d %H%M%S')}).pdf"
+        pdf.rename(aparte)
+        print(f"    Ya había un {pdf.name} en la carpeta: quedó como «{aparte.name}».")
+    consolidar(elegidos, pdf, gi)
     return pdf
 
 

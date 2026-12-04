@@ -77,6 +77,35 @@ SOPORTE_QUE_PIDE_LA_CAUSAL: dict[str, tuple[str, ...]] = {
 }
 
 
+# 24-11-2026 (P-250) — EL XML DE LA FACTURA ES LA FACTURA ELECTRÓNICA.
+# El XML que valida la DIAN (el AttachedDocument, «xml_cufe»: `ad0900…xml`) es
+# la factura electrónica de venta; el PDF es solo su representación gráfica.
+# El motor solo contaba el PDF (`FEV_…`), y en cada glosa de tarifa (TA, FA,
+# DE) con el XML en el expediente decía «Falta la factura electrónica… ⛔ NO
+# RADICAR TODAVÍA». Salió en la HUS0000574344 (PROTEGER). Yesid, ese día: «para
+# mañana no quiero trabas ni peros». Lo aplicó Claude (G-56); queda en P-250.
+LO_CUMPLE_TAMBIEN: dict[str, tuple[str, ...]] = {"factura_electronica": ("xml_cufe",)}
+
+
+def cumple_el_pedido(tipo: str, pedidos) -> str:
+    """El soporte pedido que ese tipo de documento cumple, o "" si no cumple
+    ninguno. El XML de la factura cumple «la factura electrónica»."""
+    tipo = str(tipo or "").strip().lower()
+    if not tipo:
+        return ""
+    for pedido in pedidos or ():
+        if tipo == pedido or tipo in LO_CUMPLE_TAMBIEN.get(pedido, ()):
+            return pedido
+    return ""
+
+
+def la_causal_tiene_su_soporte(pedidos, presentes) -> bool:
+    """¿Está en el expediente UNO de los soportes que sirven para la causal?
+    (Basta uno: la epicrisis y la hoja de urgencias prueban lo mismo según el
+    caso.)"""
+    return any(cumple_el_pedido(t, pedidos) for t in presentes or ())
+
+
 def soportes_que_pide(codigo: str) -> tuple[str, ...]:
     """Los soportes que resuelven esa causal. Del más específico al general.
 

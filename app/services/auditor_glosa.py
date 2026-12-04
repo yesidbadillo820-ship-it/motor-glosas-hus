@@ -216,10 +216,16 @@ def auditar(
                         "monto sí está cubierto por la tarifa pactada — "
                         "objetarlo es desconocer el contrato."
                     ),
+                    # 26-11-2026 (MG-25, P-251; Yesid: «el motor nunca va aceptar
+                    # nada»). Hasta ese día le decía a la IA «Aceptar parcialmente el
+                    # excedente real». Ahora se defiende todo y el excedente lo mira
+                    # el auditor.
                     "refutacion_sugerida": (
-                        f"Aceptar parcialmente ${excedente:,.0f} (el "
-                        f"excedente real); defender los ${valor_objetado - excedente:,.0f} "
-                        "restantes como pactados."
+                        f"Sostener que los ${valor_objetado - excedente:,.0f} restantes "
+                        "están cubiertos por la tarifa pactada: objetarlos desconoce el "
+                        f"contrato. Sobre el excedente de ${excedente:,.0f}, no lo aceptes "
+                        "ni digas que lo facturado corresponde a lo pactado: desde el "
+                        "hospital no se acepta nada (MG-25); pide la mesa de conciliación."
                     ),
                 }
             )

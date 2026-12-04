@@ -642,6 +642,61 @@ F5, F6 y F7. Lo propuso Claude, para empezar:
 4. Lo que choca con decisiones ya tomadas (arriba, P-236) no se toca hasta que
    Yesid diga.
 
+**Cómo va (20-11-2026, después de «sigue»):**
+
+- **F0 está hecha.** La bandeja recuerda su sitio en la dirección (F-07), con las
+  tres pruebas que pide la fase, en el navegador y contra el motor de verdad:
+  - la dirección devuelve el mismo sitio, dato por dato y todo junto, al recargar
+    y al volver de «Analizar»;
+  - la entidad de arriba manda;
+  - los enlaces viejos entran.
+
+  Con el código de antes, esas pruebas fallan.
+- **F1** cambia la letra de toda la página, y eso está en P-236: espera a Yesid.
+- **De F3,** F-10 («Marcar radicada» solo con respuesta) choca con P-192: lo que
+  se radica a mano en el portal solo se anota con ese botón. Queda en P-238.
+- La prueba de F0 mostró algo más: «Las mías» de la bandeja cuenta como del
+  gestor glosas de otro con un nombre parecido. Queda en P-237.
+- **F3, primera tanda (segundo «sigue»):**
+  - «Siguiente glosa» y «Anterior» en la ficha, con J y K;
+  - Enter abre la fila enfocada;
+  - la paginación de 36 px, con los números.
+
+  Falta de F3:
+  - la selección múltiple;
+  - la entidad como selector con búsqueda;
+  - las 9 pestañas en 5 y «Más»;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer»;
+  - F-10 (P-238).
+
+  Que la ficha avance sola después de cada acción no se hizo: se pregunta antes.
+- **F3, segunda tanda (tercer «sigue»):**
+  - cinco pestañas a la vista y «Más», con la escogida siempre visible;
+  - la entidad con la lista de las que conoce el motor;
+  - el buscador con #glosa y NIT.
+
+  Falta de F3:
+  - la selección múltiple;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer»;
+  - F-10 (P-238).
+- **Lo que decidió Yesid el 20-11 («sigue con todo»):**
+  - **F-10 está hecho (PN-69).** «Marcar radicada» sigue, y sin respuesta en el
+    motor pide el motivo, que queda en «Auditoría».
+  - **«Las mías» (PN-70)** usa la regla estricta, con el equipo, en la Bandeja,
+    «Mis glosas» y «Mi día». La de las tildes también quedó arreglada.
+  - **F1, empezando por la Bandeja (PN-71).** Su letra pasó de 14 a 15 px. Las
+    demás pantallas siguen, una por una, con `--letra` en `static/v2/v2.css`.
+  - **El menú y los nombres se quedan (PN-71):** no se hacen F-01, F-02, el
+    cambio 6 ni F-26.
+  - Sigue abierto de P-236 el punto 4: esconder la «Confianza» (F-14).
+
+  Falta de F3:
+  - la selección múltiple;
+  - los botones repetidos de la ficha;
+  - «Eliminar» con confirmación y «Deshacer».
+
 ---
 
 # Parte 2 · Continuación de la propuesta: plan por fases (F0 a F7)

@@ -5,8 +5,9 @@ el badge rojo del header. Devuelve el número total de notificaciones
 accionables + lista top 10.
 
 Categorías:
-  - glosas_criticas_mias    Mis glosas que vencen en <48h hábiles
-  - glosas_vencidas_mias    Mis glosas con dias_restantes < 0
+  - glosas_criticas_mias    Mis glosas a 3 días hábiles o menos de vencer
+                              (el umbral del área, PN-24), sin las vencidas
+  - glosas_vencidas_mias    Mis glosas con el plazo ya cumplido (PN-23)
   - listas_para_enviar_mias Mis glosas LISTA_ENVIAR (texto fijo o autopilot
                               con confianza ≥ 0.85)
   - menciones_pendientes    Comentarios donde me mencionaron y no resolví
@@ -14,6 +15,12 @@ Categorías:
                               de MIS EPS habituales (top 5)
 
 Diseñada para ser barata: cada sub-query está indexada.
+
+03-12-2026. Las críticas y las vencidas se cuentan con los días de HOY, con la regla
+única de la Bandeja y de Vencimientos (PN-22 a PN-24). Antes miraban la columna
+guardada, que se escribe al analizar o al importar y no se vuelve a contar: la campana
+decía «Vencidas 0» con glosas vencidas hace semanas, y una glosa en su último día (0)
+no salía ni en críticas ni en vencidas. De quién es cada glosa se decide igual que antes.
 """
 
 from __future__ import annotations
@@ -31,26 +38,32 @@ from app.models.db import (
 )
 
 
-def _glosas_criticas(db: Session, email: str, horas: int = 48) -> int:
-    """Mis glosas con dias_restantes <= ceil(horas/24) y > 0.
-    Aproximación: dias_restantes ≤ 2 y > 0."""
+def _glosas_criticas(db: Session, email: str) -> int:
+    """Mis glosas a las que hoy les quedan de 0 (vence hoy) al umbral del área en días
+    hábiles (`vencimiento_dinamico.umbral_critico`, 3 por PN-24). Las ya vencidas van
+    aparte. Es la misma condición de «por vencer» de la Bandeja."""
+    from app.services import bandeja_glosas
+
     return (
         db.query(func.count(GlosaRecord.id))
         .filter(GlosaRecord.auditor_email == email)
         .filter(GlosaRecord.estado == "PENDIENTE")
-        .filter(GlosaRecord.dias_restantes > 0)
-        .filter(GlosaRecord.dias_restantes <= 2)
+        .filter(bandeja_glosas._por_vencer())
         .scalar()
         or 0
     )
 
 
 def _glosas_vencidas(db: Session, email: str) -> int:
+    """Mis glosas con el plazo ya cumplido: por debajo de 0 días hábiles, hoy (PN-23).
+    Es la misma condición de «Vencidas» de la Bandeja."""
+    from app.services import bandeja_glosas
+
     return (
         db.query(func.count(GlosaRecord.id))
         .filter(GlosaRecord.auditor_email == email)
         .filter(GlosaRecord.estado == "PENDIENTE")
-        .filter(GlosaRecord.dias_restantes < 0)
+        .filter(bandeja_glosas._vencidas())
         .scalar()
         or 0
     )
@@ -118,6 +131,8 @@ def notificaciones_de(db: Session, usuario: UsuarioRecord) -> dict:
     if not email:
         return {"total": 0, "items": {}}
 
+    from app.services.vencimiento_dinamico import dias_para_mostrar, umbral_critico
+
     criticas = _glosas_criticas(db, email)
     vencidas = _glosas_vencidas(db, email)
     listas = _glosas_texto_fijo_listas(db, email)
@@ -130,9 +145,12 @@ def notificaciones_de(db: Session, usuario: UsuarioRecord) -> dict:
         "total": total,
         "generado_en": datetime.now(timezone.utc).isoformat(),
         "items": {
+            # La clave conserva su nombre de siempre; el umbral ya no son 48 horas sino
+            # el del área, y la página lo lee de aquí para decirlo.
             "criticas_48h": {
                 "conteo": criticas,
                 "nivel": "alta" if criticas >= 3 else ("media" if criticas else "ok"),
+                "umbral_dias": umbral_critico(),
             },
             "vencidas": {
                 "conteo": vencidas,
@@ -147,7 +165,7 @@ def notificaciones_de(db: Session, usuario: UsuarioRecord) -> dict:
                         "codigo": g.codigo_glosa,
                         "eps": g.eps,
                         "valor": float(g.valor_objetado or 0),
-                        "dias_restantes": g.dias_restantes,
+                        "dias_restantes": dias_para_mostrar(g),
                     }
                     for g in listas[:10]
                 ],

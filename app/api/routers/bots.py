@@ -134,7 +134,7 @@ def _gancho(nombre: str, funcion, *args) -> None:
         try:
             args[0].rollback()
         except Exception:
-            pass
+            pass  # adorno: deshacer lo que ya falló; el aviso va arriba
 
 
 def _estadisticas(trabajos: list[TrabajoBotRecord]) -> dict:

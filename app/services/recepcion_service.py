@@ -40,9 +40,9 @@ from sqlalchemy.orm import Session
 from app.core.logging_utils import logger
 from app.models.db import GlosaRecord, ConceptoGlosaRecord
 from app.services.glosa_service import (
-    FERIADOS_CO,
     DIAS_HABILES_LIMITE_EXTEMPORANEA,
     TEXTO_RATIFICADA,
+    es_aseguradora_o_arl,
     generar_texto_extemporanea,
 )
 from app.services.vencimiento_dinamico import dias_restantes_hoy
@@ -202,6 +202,31 @@ def _normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
+def huella_del_concepto(codigo, cups, centro_costo, valor) -> tuple[str, str, str, int]:
+    """Lo que identifica un concepto dentro de su glosa cuando el DGH no da su Oid.
+
+    02-12-2026 (HUS0000577354 y HUS0000576726, FAMISANAR). La exportación del DGH
+    de una sola factura (hoja «CRRPRECEPCIONOBJECION») trae los conceptos sin
+    «ListadoConceptos.Oid», que es con lo que el motor sabía si un concepto ya
+    estaba. Subir dos veces el mismo archivo dejaba cada concepto dos veces: 14
+    conceptos y $ 139.400 en una glosa de 7 y $ 69.700.
+
+    Sin el Oid, un concepto es su causal, su servicio, su centro de costo y su
+    valor (al centavo). La observación no entra: el DGH la pega distinta de una
+    exportación a otra (con o sin «_x000D_», o con la de los otros renglones).
+    """
+    try:
+        centavos = int(round(float(valor or 0) * 100))
+    except (TypeError, ValueError):
+        centavos = 0
+    return (
+        _normalizar(str(codigo or "")).upper(),
+        _normalizar(str(cups or "")).upper(),
+        _normalizar(str(centro_costo or "")),
+        centavos,
+    )
+
+
 # ─── Texto de glosa compilado desde los conceptos (hojas I/R) ────────────────
 # La hoja INICIAL/RATIFICADA no trae el "por qué" de la glosa; ese texto vive
 # en las hojas I/R (ListadoConceptos.Observaciones + ConceptoObjecion.Nombre).
@@ -307,7 +332,7 @@ def observacion_propia(observacion: Optional[str], causal: Optional[str], valor:
         try:
             valor_p = int(round(float(m.group(1).replace(".", "").replace(",", ""))))
         except ValueError:
-            continue
+            continue  # adorno: un pedazo cuyo valor no es número no puede ser el de este renglón: se sigue con los demás
         if valor_p == objetado and p not in suyos:
             suyos.append(p)
     return suyos[0] if len(suyos) == 1 else texto
@@ -330,30 +355,272 @@ def componer_texto_desde_conceptos(db, glosa) -> str:
     )
     if not conceptos:
         return ""
-    bloques = [
+    grupos = _grupos_de_la_misma_glosa(conceptos)
+    cabeza = (
         f"{MARCA_TEXTO_CONCEPTOS} — DETALLE DGH] Factura {glosa.factura or 's/n'} — "
-        f"{len(conceptos)} concepto(s) objetado(s) por la EPS:"
-    ]
-    for i, c in enumerate(conceptos, start=1):
-        encabezado = f"CONCEPTO {i}: {c.codigo_glosa or 'sin código'}"
-        if c.nombre_glosa:
-            encabezado += f" — {c.nombre_glosa}"
-        lineas = [encabezado]
-        servicio = " — ".join(x for x in (c.cups_codigo, c.cups_descripcion) if x)
+        f"{len(conceptos)} concepto(s) objetado(s) por la EPS"
+    )
+    if len(grupos) < len(conceptos):
+        cabeza += f", en {len(grupos)} bloques: los renglones con la misma glosa van juntos"
+    cabeza += ":"
+    bloques = [_bloque_del_texto(i, g) for i, g in enumerate(grupos, start=1)]
+    if len(cabeza) + sum(2 + len(b) for b in bloques) > _MAX_TEXTO_CONCEPTOS:
+        # 01-12-2026 (lista del PC: la HUS0000566818 de SALUD TOTAL, 1.328 conceptos con
+        # la misma SO3601). Si no cabe entera, los bloques de muchos renglones llevan los
+        # primeros servicios y cuántos más hay: un solo bloque no puede llevarse todo el
+        # espacio, y lo primero que tiene que leer la IA es cada glosa distinta.
+        bloques = [
+            _bloque_del_texto(i, g, tope=_SERVICIOS_POR_BLOQUE_SI_NO_CABE)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        resumidos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        # 04-12-2026 (P-307): y lo mínimo, que es lo primero que entra de cada una.
+        minimos = [
+            _bloque_del_texto(i, g, tope=1, letras_obs=_LETRAS_DE_LA_OBSERVACION_LO_MINIMO)
+            for i, g in enumerate(grupos, start=1)
+        ]
+        return _con_el_tope(cabeza, bloques, grupos, resumidos, minimos)
+    return _con_el_tope(cabeza, bloques, grupos)
+
+
+#: Si la glosa no cabe entera, cuántos servicios se escriben uno por uno en un bloque
+#: que junta muchos renglones (01-12-2026).
+_SERVICIOS_POR_BLOQUE_SI_NO_CABE = 40
+
+#: El bloque que ni así cabe va resumido (03-12-2026): un servicio, cuántos renglones
+#: más hay y por cuánto, el total y el comienzo de la observación, con esta marca.
+_LETRAS_DE_LA_OBSERVACION_SI_NO_CABE = 1_500
+OBSERVACION_RECORTADA = "… (la observación sigue: no cabe entera en el texto)"
+
+#: Lo mínimo de un bloque (04-12-2026, P-307): como el resumido, pero con menos de la
+#: observación. Es lo primero que entra de cada glosa distinta.
+_LETRAS_DE_LA_OBSERVACION_LO_MINIMO = 400
+
+_MARCA_DE_LO_QUE_FALTA = re.compile(
+    r"\[\.\.\. truncado\] Faltan (\d+) concepto\(s\) que no caben", re.IGNORECASE
+)
+
+
+def conceptos_que_no_caben(texto: Optional[str]) -> int:
+    """Cuántos conceptos dejó por fuera el texto de la importación: el número de la marca
+    de corte de `_con_el_tope`, o 0 si no la tiene. Lee el texto en MAYÚSCULAS también."""
+    m = _MARCA_DE_LO_QUE_FALTA.search(texto or "")
+    return int(m.group(1)) if m else 0
+
+
+def motivo_conceptos_sin_leer(cuantos: int) -> str:
+    """Lo que se le dice al auditor, antes de radicar, cuando la IA no leyó todos los
+    conceptos de la glosa (04-12-2026, P-307)."""
+    return (
+        f"Falta revisar {cuantos} concepto(s) de la glosa que la IA no leyó: no cupieron en "
+        "el texto de la glosa. Están en los conceptos de la glosa; revíselos antes de radicar."
+    )
+
+
+def avisos_del_texto_de_la_glosa(texto: Optional[str]) -> list[str]:
+    """Lo que el texto de la glosa obliga a revisar antes de radicar: hoy, los conceptos
+    que no le cupieron (04-12-2026, P-307). Va con lo que se completa antes de radicar
+    (`faltan_datos`), no con los defectos del escrito.
+
+    Lo usan el análisis, la corrección a mano y la calificación sin IA: cada uno vuelve a
+    sacar esa lista, y sin esto el aviso se perdía apenas el auditor tocaba el escrito."""
+    cuantos = conceptos_que_no_caben(texto)
+    return [motivo_conceptos_sin_leer(cuantos)] if cuantos else []
+
+
+def _con_el_tope(
+    cabeza: str,
+    bloques: list[str],
+    grupos: list[list],
+    resumidos: Optional[list[str]] = None,
+    minimos: Optional[list[str]] = None,
+) -> str:
+    """El texto con los bloques que caben en `_MAX_TEXTO_CONCEPTOS`, marca incluida.
+
+    01-12-2026: se corta entre bloques, no a la mitad de una observación, y se dice
+    cuántos conceptos quedaron por fuera. «[... truncado]» es la marca que leen
+    `multi_codigo` y `factura_de_compra` para no contestar una parte como si fuera
+    todo.
+
+    03-12-2026 (la lista del `--aplicar` en el PC: 365 siguen cortadas). Antes, el
+    primer bloque que no cabía se llevaba por delante todos los que venían después: la
+    GL-1734 del ADRES quedó con 4.133 letras de 30.000. Desde ese día, el bloque que no
+    cabe entero va resumido (`resumidos`), y el que ni así cabe se salta.
+
+    04-12-2026 (P-307: la lectura del PC dio 362 todavía cortadas, 85 sin contar las de
+    COOSALUD). Los primeros bloques entraban enteros y se gastaban el sitio, y los de
+    atrás se quedaban por fuera aunque cupieran resumidos. Ahora entra primero cada glosa
+    distinta con lo mínimo (`minimos`: un servicio, cuántos renglones más hay y por
+    cuánto, el total y el comienzo de la observación). Si ni así caben todas, entran
+    las más cortas, y la que no cabe se salta: la marca cuenta solo esos conceptos. Con
+    lo que sobra, todas pasan a resumidas y después a enteras, en su orden. Si ninguna
+    cabe, va la primera cortada: la IA siempre lee algo."""
+    if len(cabeza) + sum(2 + len(b) for b in bloques) <= _MAX_TEXTO_CONCEPTOS:
+        return "\n\n".join([cabeza, *bloques])
+    resumidos = resumidos or bloques
+    minimos = minimos or resumidos
+    # Las tres formas de cada bloque, de la que dice menos a la que dice más. Si una que
+    # dice más no es más larga (dos renglones cortos, por ejemplo), se usa esa.
+    formas = []
+    for entero, resumido, minimo in zip(bloques, resumidos, minimos):
+        resumido = resumido if len(resumido) < len(entero) else entero
+        minimo = minimo if len(minimo) < len(resumido) else resumido
+        formas.append((minimo, resumido, entero))
+
+    def marca(faltan: int) -> str:
+        return f"[... truncado] Faltan {faltan} concepto(s) que no caben en el texto."
+
+    # El sitio de la marca se aparta desde el comienzo, con el número más largo posible.
+    reserva = 2 + len(marca(sum(len(g) for g in grupos)))
+    sitio = _MAX_TEXTO_CONCEPTOS - len(cabeza) - reserva
+    escogida: list[Optional[int]] = [None] * len(formas)
+    usado = 0
+    # 1) Cada glosa distinta con lo mínimo. Si ni así caben todas, entran primero las más
+    #    cortas: así la IA lee el mayor número de glosas distintas, y no se salta dos
+    #    pequeñas por una grande. La que no cabe se salta. El texto sale en su orden.
+    for k in sorted(range(len(formas)), key=lambda k: (len(formas[k][0]), k)):
+        if usado + 2 + len(formas[k][0]) <= sitio:
+            escogida[k] = 0
+            usado += 2 + len(formas[k][0])
+    # 2) Con lo que sobra, todas pasan a resumidas, y después a enteras, en su orden.
+    for paso in (1, 2):
+        for k, forma in enumerate(formas):
+            if escogida[k] != paso - 1:
+                continue
+            de_mas = len(forma[paso]) - len(forma[paso - 1])
+            if usado + de_mas <= sitio:
+                escogida[k] = paso
+                usado += de_mas
+    partes = [cabeza]
+    faltan = 0
+    for forma, paso, grupo in zip(formas, escogida, grupos):
+        if paso is None:
+            faltan += len(grupo)
+        else:
+            partes.append(forma[paso])
+    if len(partes) == 1:
+        corte = max(_MAX_TEXTO_CONCEPTOS - len(cabeza) - 2 - reserva, 0)
+        partes.append(formas[0][0][:corte].rstrip())
+    if faltan:
+        partes.append(marca(faltan))
+    return "\n\n".join(partes)
+
+
+def _llave_del_bloque(c) -> tuple:
+    """Con qué bloque va el concepto: la regla de «⚡ Analizar todos» (MG-24), con la
+    observación de este renglón (`observacion_propia`). Sin servicio o sin valor va
+    solo: su línea no tendría cómo decir de qué servicio o de cuánto es."""
+    from types import SimpleNamespace
+
+    from app.services.respuesta_del_concepto import llave_del_grupo
+
+    if not (c.cups_codigo or "").strip() or not c.valor_objetado:
+        return ("SOLO", c.id)
+    return llave_del_grupo(
+        SimpleNamespace(
+            id=c.id,
+            glosa_id=c.glosa_id,
+            codigo_glosa=c.codigo_glosa,
+            observacion_eps=observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado),
+            valor_objetado=c.valor_objetado,
+            cups_codigo=c.cups_codigo,
+        )
+    )
+
+
+def _grupos_de_la_misma_glosa(conceptos: list) -> list[list]:
+    """Los conceptos en grupos de la misma glosa, en el orden en que aparece cada uno."""
+    grupos: dict[tuple, list] = {}
+    for c in conceptos:
+        grupos.setdefault(_llave_del_bloque(c), []).append(c)
+    return list(grupos.values())
+
+
+def _bloque_del_texto(
+    i: int, grupo: list, tope: Optional[int] = None, letras_obs: Optional[int] = None
+) -> str:
+    """El bloque de un concepto o de varios con la misma glosa. Uno solo queda como
+    siempre. Varios: cuántos son, cada servicio con su valor, el total y la
+    observación una sola vez (`parsers_glosa.renglones_del_bloque` lo lee).
+
+    Con `tope`, van solo los primeros servicios y una línea con cuántos más hay y por
+    cuánto. Ese bloque ya no se lee renglón por renglón (`renglones_del_bloque` da []:
+    no se adivina), pero el total, la causal y la observación siguen ahí.
+
+    Con `letras_obs`, la observación va hasta ese largo y termina con
+    `OBSERVACION_RECORTADA` (el bloque resumido, 03-12-2026). La observación queda de
+    última: `factura_de_compra` la lee hasta el final del bloque."""
+    from app.services.respuesta_del_concepto import observacion_sin_el_valor_del_renglon
+    from app.utils.parsers_glosa import RENGLONES_CON_LA_MISMA_GLOSA
+
+    c = grupo[0]
+    encabezado = f"CONCEPTO {i}: {c.codigo_glosa or 'sin código'}"
+    if c.nombre_glosa:
+        encabezado += f" — {c.nombre_glosa}"
+    lineas = [encabezado]
+    if len(grupo) > 1:
+        lineas.append(f"{RENGLONES_CON_LA_MISMA_GLOSA}: {len(grupo)}")
+    escritos = grupo if tope is None or len(grupo) <= tope else grupo[:tope]
+    for x in escritos:
+        servicio = " — ".join(s for s in (x.cups_codigo, x.cups_descripcion) if s)
         if servicio:
-            lineas.append(f"Servicio/CUPS: {servicio}")
-        if c.centro_costo:
-            lineas.append(f"Centro de costo: {c.centro_costo}")
-        if c.valor_objetado:
-            lineas.append(f"Valor objetado: {_fmt_cop(c.valor_objetado)}")
-        if c.observacion_eps:
-            obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
-            lineas.append(f"Observación EPS: {obs}")
-        bloques.append("\n".join(lineas))
-    texto = "\n\n".join(bloques)
-    if len(texto) > _MAX_TEXTO_CONCEPTOS:
-        texto = texto[:_MAX_TEXTO_CONCEPTOS] + "\n[... truncado]"
-    return texto
+            valor = f" ({_fmt_cop(x.valor_objetado)})" if len(grupo) > 1 else ""
+            lineas.append(f"Servicio/CUPS: {servicio}{valor}")
+    if len(escritos) < len(grupo):
+        resto = grupo[len(escritos) :]
+        lineas.append(
+            f"… y {len(resto)} renglones más con esta misma glosa, por "
+            f"{_fmt_cop(sum(float(x.valor_objetado or 0) for x in resto))}"
+        )
+    for centro in dict.fromkeys(x.centro_costo for x in grupo if x.centro_costo):
+        lineas.append(f"Centro de costo: {centro}")
+    total = sum(float(x.valor_objetado or 0) for x in grupo)
+    if total:
+        lineas.append(f"Valor objetado: {_fmt_cop(total)}")
+    if c.observacion_eps:
+        obs = observacion_propia(c.observacion_eps, c.codigo_glosa, c.valor_objetado)
+        if len(grupo) > 1:
+            obs = observacion_sin_el_valor_del_renglon(obs, c.valor_objetado)
+        if letras_obs is not None and len(obs) > letras_obs:
+            obs = f"{obs[:letras_obs].rstrip()} {OBSERVACION_RECORTADA}"
+        lineas.append(f"Observación EPS: {obs}")
+    return "\n".join(lineas)
+
+
+#: El «_x000D_» (o «_x000A_») que deja Excel donde había un salto de línea.
+_MARCA_DE_EXCEL = re.compile(r"_x000[da]_", re.IGNORECASE)
+
+
+def sin_marcas_de_excel(texto: Optional[str]) -> str:
+    """El dato sin el «_x000D_» de Excel, en un renglón y sin espacios de sobra.
+
+    30-11-2026 (PPL, HUS0000577048): el radicado entraba como
+    «VCO-FIDUPREVISORA-2024-R1-18931_x000D_» y así salía en el PDF que va a la
+    entidad. A los textos ya se les quitaba en `_fix_mojibake`; al radicado no."""
+    return re.sub(r"\s+", " ", _MARCA_DE_EXCEL.sub(" ", str(texto or ""))).strip()
+
+
+def limpiar_radicados_guardados(db: Session) -> int:
+    """Quita el «_x000D_» del radicado, la información del radicado y la referencia
+    de las glosas que ya quedaron guardadas así. Devuelve cuántas cambió y deja el
+    cambio sin confirmar (lo confirma quien llama). Es idempotente."""
+    from sqlalchemy import func, or_
+
+    columnas = (GlosaRecord.numero_radicado, GlosaRecord.radicado_info, GlosaRecord.referencia)
+    con_marca = or_(
+        *(func.lower(c).like(f"%{m}%") for c in columnas for m in ("_x000d_", "_x000a_"))
+    )
+    cambiadas = 0
+    for g in db.query(GlosaRecord).filter(con_marca):
+        for nombre in ("numero_radicado", "radicado_info", "referencia"):
+            valor = getattr(g, nombre)
+            if valor and _MARCA_DE_EXCEL.search(valor):
+                setattr(g, nombre, sin_marcas_de_excel(valor) or None)
+        cambiadas += 1
+    return cambiadas
 
 
 def _fix_mojibake(texto: str) -> str:
@@ -372,7 +639,7 @@ def _fix_mojibake(texto: str) -> str:
         try:
             texto = texto.encode("latin1", errors="strict").decode("utf8", errors="strict")
         except (UnicodeDecodeError, UnicodeEncodeError):
-            pass
+            pass  # adorno: si no era mojibake de verdad, el texto se deja como llegó
     # 2. Limpiar artefactos comunes de export desde Excel
     # openpyxl a veces deja literal "_x000D_" donde había \r (retorno de carro).
     texto = texto.replace("_x000D_", " ").replace("_x000A_", " ")
@@ -767,19 +1034,19 @@ def _a_fecha(valor) -> Optional[datetime]:
         try:
             return datetime.strptime(s, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     # Segundo intento con separadores normalizados (ej. "2025.01.15",
     # "15 01 2025" → "15/01/2025").
     for fmt in ("%d/%m/%Y", "%Y/%m/%d", "%d/%m/%y"):
         try:
             return datetime.strptime(s_norm, fmt)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente
     # ISO con 'T' (ej. "2025-01-15T00:00:00").
     try:
         return datetime.fromisoformat(s.replace("Z", "").split("+")[0])
     except ValueError:
-        pass
+        pass  # adorno: no es ISO: se prueba como número de serie de Excel
     # Serial de Excel que llegó como texto numérico ("45672").
     if s.isdigit() and 1 < int(s) < 100000:
         try:
@@ -842,16 +1109,19 @@ def _a_float(valor) -> float:
 
 
 def _dias_habiles(desde: datetime, hasta: datetime) -> int:
-    """Cuenta días hábiles (excluye sábados, domingos y festivos Colombia)."""
+    """Cuenta días hábiles (excluye sábados, domingos y festivos Colombia).
+
+    30-11-2026: con el calendario calculado (`festivos_colombia`), el mismo de
+    «Analizar» y del texto fijo en lote. La lista `FERIADOS_CO` solo trae de
+    2025 a 2028, y a una factura radicada en 2023 o 2024 le contaba como
+    hábiles los festivos de esos años."""
     if desde >= hasta:
         return 0
-    dias = 0
-    curr = desde
-    while curr < hasta:
-        curr += timedelta(days=1)
-        if curr.weekday() < 5 and curr.strftime("%Y-%m-%d") not in FERIADOS_CO:
-            dias += 1
-    return dias
+    from app.services.festivos_colombia import dias_habiles_entre
+
+    ini = desde.date() if hasattr(desde, "date") else desde
+    fin = hasta.date() if hasattr(hasta, "date") else hasta
+    return dias_habiles_entre(ini, fin)
 
 
 def _semaforo(dias_plazo: Optional[int]) -> str:
@@ -1236,6 +1506,10 @@ class ResumenImportacion:
         self.conceptos_creados = 0
         self.conceptos_actualizados = 0
         self.conceptos_huerfanos: list[dict] = []  # sin GlosaRecord que los ancle
+        # 02-12-2026: las facturas cuyos conceptos entraron (nuevos o que ya
+        # estaban). Con la exportación del DGH de una sola factura no hay glosas
+        # nuevas, y la pantalla dice cuáles facturas recibieron sus conceptos.
+        self.conceptos_facturas: set[str] = set()
         # IDs de glosas creadas/actualizadas para auto-procesamiento
         # post-importación (cerebro IA en background).
         self.glosas_ids_para_auto_responder: list[int] = []
@@ -1520,6 +1794,9 @@ class ResumenImportacion:
             "conceptos_creados": self.conceptos_creados,
             "conceptos_actualizados": self.conceptos_actualizados,
             "conceptos_huerfanos": self.conceptos_huerfanos[:50],
+            "conceptos_huerfanos_total": len(self.conceptos_huerfanos),
+            "conceptos_facturas": sorted(self.conceptos_facturas)[:50],
+            "conceptos_facturas_total": len(self.conceptos_facturas),
             "filas_omitidas": self.filas_omitidas,
             "filas_omitidas_detalle": self.filas_omitidas_detalle,
             "hojas_descartadas": self.hojas_descartadas,
@@ -1672,7 +1949,7 @@ class RecepcionService:
             try:
                 ws = wb[nombre_hoja]
             except KeyError:
-                continue
+                continue  # adorno: el nombre sale de wb.sheetnames: la hoja siempre está
 
             # Escaneo rápido de los primeros 5 encabezados para detectar tipo.
             # CONCEPTOS gana si aparecen columnas ListadoConceptos.*;
@@ -1993,8 +2270,8 @@ class RecepcionService:
                     resumen.gestores_por_factura.setdefault(factura, {})[auditor_email_asignado] = (
                         gestor
                     )
-                radicado_info = str(_get("radicado") or "").strip()
-                referencia = str(_get("referencia") or "").strip()
+                radicado_info = sin_marcas_de_excel(_get("radicado"))
+                referencia = sin_marcas_de_excel(_get("referencia"))
                 observacion_tecnico = _fix_mojibake(str(_get("observacion_tecnico") or "").strip())
                 tipo_glosa_excel = str(_get("tipo_glosa") or "").strip()
                 profesional_medico = str(_get("profesional_medico") or "").strip()
@@ -2029,8 +2306,12 @@ class RecepcionService:
                         nombre_hoja, num_fila, factura, valor, _get("valor_glosa")
                     )
 
-                # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con régimen especial)
-                skip_extemporaneidad = _no_aplicar_extemporaneidad(observacion_tecnico)
+                # Flag del técnico para saltar extemporaneidad (ej. PPL/FOMAG con
+                # régimen especial). A una aseguradora o ARL no se le alega nunca
+                # (MG-30, 30-11-2026): entra RADICADA y la contesta el motor.
+                skip_extemporaneidad = _no_aplicar_extemporaneidad(
+                    observacion_tecnico
+                ) or es_aseguradora_o_arl(entidad, eps_canonica)
 
                 # Extemporaneidad: días hábiles entre FECHA RADICACION y FECHA DOCUMENTO DGH
                 dias_transcurridos = 0
@@ -2351,7 +2632,7 @@ class RecepcionService:
                 try:
                     self.db.rollback()
                 except Exception:
-                    pass
+                    pass  # adorno: deshacer lo que ya falló; el error de la fila queda abajo en el resumen y en el registro
                 resumen.errores.append(f"Fila {num_fila}: {e}")
                 logger.warning(f"Error procesando fila {num_fila}: {e}")
                 continue
@@ -2430,6 +2711,12 @@ class RecepcionService:
         upsert contra la tabla ``conceptos_glosa`` usando ``ListadoConceptos.Oid``
         como clave de idempotencia. La glosa padre debe existir (cargada antes
         desde INICIAL/RATIFICADA); si no, el concepto se reporta como huérfano.
+
+        Sin el Oid (la exportación del DGH de una sola factura no lo trae), el
+        concepto que ya está en la glosa se reconoce por su huella
+        (``huella_del_concepto``): se actualiza en vez de repetirlo. Cada concepto
+        guardado se toma una sola vez por hoja, así dos renglones iguales del mismo
+        archivo siguen siendo dos conceptos (02-12-2026).
         """
         # Cache de la glosa padre por (factura, consecutivo). Una hoja I/R
         # trae DECENAS de filas-concepto por glosa; sin cache se hacían
@@ -2439,6 +2726,45 @@ class RecepcionService:
         _MISS = object()
         _padre_cache: dict = {}
         _logged_facturas: set = set()
+
+        # 02-12-2026: los conceptos que ya están en cada glosa, por su huella. Se
+        # leen con una sola consulta por glosa (no una por renglón). Los que esta
+        # hoja ya tomó o creó no se vuelven a tomar; `_tomados` guarda los objetos
+        # para que su id() no lo reutilice otro mientras dura la hoja.
+        _por_glosa: dict[int, dict[tuple, list]] = {}
+        _tomados: list = []
+        _ids_tomados: set[int] = set()
+
+        def _tomar(concepto) -> None:
+            _tomados.append(concepto)
+            _ids_tomados.add(id(concepto))
+
+        def _el_que_ya_esta(glosa_id: int, huella: tuple, solo_sin_oid: bool):
+            """El concepto guardado de la glosa con esa huella, que la hoja no haya
+            tomado. Para un renglón CON Oid solo vale uno sin Oid: el que tiene
+            otro Oid es otro concepto del DGH."""
+            por_huella = _por_glosa.get(glosa_id)
+            if por_huella is None:
+                por_huella = {}
+                guardados = (
+                    self.db.query(ConceptoGlosaRecord)
+                    .filter(ConceptoGlosaRecord.glosa_id == glosa_id)
+                    .order_by(ConceptoGlosaRecord.id.asc())
+                    .all()
+                )
+                for c in guardados:
+                    clave = huella_del_concepto(
+                        c.codigo_glosa, c.cups_codigo, c.centro_costo, c.valor_objetado
+                    )
+                    por_huella.setdefault(clave, []).append(c)
+                _por_glosa[glosa_id] = por_huella
+            for c in por_huella.get(huella, ()):
+                if id(c) in _ids_tomados:
+                    continue
+                if solo_sin_oid and str(c.oid_dgh or "").strip():
+                    continue
+                return c
+            return None
 
         for num_fila, fila in enumerate(filas, start=primera_fila):
             if all(c is None or str(c).strip() == "" for c in fila):
@@ -2569,8 +2895,12 @@ class RecepcionService:
                     if glosa_padre is not None:
                         try:
                             self.db.flush()
-                        except Exception:
-                            pass
+                        except Exception as e_flush:  # noqa: BLE001
+                            # Se dice (28-11-2026): el error vuelve al guardar el lote.
+                            logger.warning(
+                                f"[I/R] factura={factura}: no se pudo guardar el consecutivo "
+                                f"de la glosa del libro: {e_flush}"
+                            )
                     _padre_cache[_ck] = glosa_padre
                 if not glosa_padre:
                     resumen.conceptos_huerfanos.append(
@@ -2613,6 +2943,15 @@ class RecepcionService:
                         .filter(ConceptoGlosaRecord.oid_dgh == oid)
                         .first()
                     )
+                if concepto_existente is None:
+                    # 02-12-2026: sin el Oid, o con uno que el motor todavía no tiene
+                    # (llega el libro de siempre después de la exportación de una
+                    # factura), el concepto que ya está en la glosa con la misma huella.
+                    concepto_existente = _el_que_ya_esta(
+                        glosa_padre.id,
+                        huella_del_concepto(codigo_glosa, cups_codigo, centro_costo, valor_obj),
+                        solo_sin_oid=bool(oid),
+                    )
 
                 campos = dict(
                     glosa_id=glosa_padre.id,
@@ -2631,11 +2970,19 @@ class RecepcionService:
 
                 if concepto_existente:
                     for k, v in campos.items():
+                        # 02-12-2026: el renglón que no trae el Oid o el consecutivo
+                        # no le borra al concepto los que ya tiene.
+                        if k in ("oid_dgh", "consecutivo_dgh") and not v:
+                            continue
                         setattr(concepto_existente, k, v)
                     resumen.conceptos_actualizados += 1
+                    _tomar(concepto_existente)
                 else:
-                    self.db.add(ConceptoGlosaRecord(**campos))
+                    nuevo = ConceptoGlosaRecord(**campos)
+                    self.db.add(nuevo)
                     resumen.conceptos_creados += 1
+                    _tomar(nuevo)
+                resumen.conceptos_facturas.add(factura)
 
             except Exception as e:
                 resumen.errores.append(f"[Conceptos {nombre_hoja}] Fila {num_fila}: {e}")

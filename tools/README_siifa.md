@@ -24,11 +24,12 @@ de que cambie un botón en la pantalla.
 
 ## 0) Antes de la primera corrida
 
-### Las CUATRO IPS
+### Las CINCO IPS
 
-El auditor administra cuatro prestadores, cada uno con su propio usuario del
-portal. Cada uno tiene su carpeta y sus credenciales, y **se pueden trabajar
-los cuatro al mismo tiempo** en ventanas distintas.
+El auditor administra cinco prestadores, cada uno con su propio usuario del
+portal (el ISABU entró el 24-11-2026). Cada uno tiene su carpeta y sus
+credenciales, y **se pueden trabajar todos al mismo tiempo** en ventanas
+distintas.
 
 | Nombre corto | Entidad | NIT | Carpeta |
 |---|---|---|---|
@@ -36,6 +37,7 @@ los cuatro al mismo tiempo** en ventanas distintas.
 | `SOCORRO` | Clínica Socorro | 900190045 | `...\SIIFA\SOCORRO` |
 | `GIRON` | Clínica Girón | 890203242 | `...\SIIFA\GIRON` |
 | `GUANE` | Clínica Guane | 804006936 | `...\SIIFA\GUANE` |
+| `ISABU` | E.S.E. Instituto de Salud de Bucaramanga | 800084206 | `...\SIIFA\ISABU` |
 
 Todas las herramientas reciben `--ips`:
 

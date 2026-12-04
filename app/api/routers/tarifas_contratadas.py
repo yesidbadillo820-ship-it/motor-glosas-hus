@@ -52,7 +52,9 @@ def _parsear_fecha_opcional(v: str) -> Optional[datetime]:
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y"):
         try:
             return datetime.strptime(v.strip(), fmt)
-        except ValueError:
+        except (
+            ValueError
+        ):  # adorno: se prueba el formato de fecha siguiente; si ninguno sirve, devuelve None
             continue
     return None
 
@@ -203,7 +205,9 @@ async def importar_csv(
         try:
             texto = contenido.decode(enc)
             break
-        except UnicodeDecodeError:
+        except (
+            UnicodeDecodeError
+        ):  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice
             continue
     if texto is None:
         texto = contenido.decode("utf-8", errors="ignore")

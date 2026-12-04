@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 
-from mercados.oro import ADVERTENCIA, analisis, cli, informe, web
+from mercados.oro import ADVERTENCIA, analisis, cli, informe, intradia, web
 from mercados.oro.fuentes import cargar
 
 from .conftest import AHORA
+from .test_oro_intradia import escribir_mt4, paseo
 
 
 @pytest.fixture
@@ -38,6 +40,7 @@ def test_estan_todos_los_comandos():
         "exportar",
         "banco",
         "fondeo",
+        "videos",
     }
 
 
@@ -50,6 +53,39 @@ def test_banco_mide_todas_las_variantes_y_deja_el_csv(con_cache, tmp_path):
     lineas = (tmp_path / "banco_oro.csv").read_text(encoding="utf-8-sig").splitlines()
     assert lineas[0].startswith("Variante;Familia;Regla;Fuente")
     assert len(lineas) == len(banco.todas()) + 1
+
+
+def test_videos_mide_las_lecturas_y_deja_los_dos_csv(tmp_path):
+    """El comando de los videos con un histórico de HistData armado aquí (dos meses al azar)."""
+    carpeta = tmp_path / "histdata"
+    carpeta.mkdir()
+    escribir_mt4(
+        carpeta / "DAT_MT_XAUUSD_M1_2019.csv", paseo(date(2019, 12, 2), date(2019, 12, 31))
+    )
+    escribir_mt4(
+        carpeta / "DAT_MT_XAUUSD_M1_2020.csv", paseo(date(2020, 1, 2), date(2020, 1, 31), 2)
+    )
+    (carpeta / "DAT_MT_XAUUSD_M1_2020.txt").write_text("HistData.com (c) 2012\nGap of 3600s\n")
+    salida = tmp_path / "salida"
+    texto = correr(["videos", str(carpeta), "--azar", "1", "--salida", str(salida)])
+    assert "LAS ESTRATEGIAS DE LOS VIDEOS" in texto and "la hora de Nueva York" in texto
+    for nombre in intradia.FAMILIAS.values():
+        assert nombre in texto
+    assert "Con las velas barajadas" in texto and "Comprar a cualquier hora" in texto
+    lecturas = (salida / "videos_oro.csv").read_text(encoding="utf-8-sig").splitlines()
+    assert len(lecturas) == len(intradia.variantes()) + 1 and lecturas[0].startswith("Lectura;")
+    operaciones = (
+        (salida / "videos_oro_operaciones.csv").read_text(encoding="utf-8-sig").splitlines()
+    )
+    assert len(operaciones) > 100 and ";venta;" in "\n".join(operaciones)
+    assert ADVERTENCIA.splitlines()[0] in texto
+
+
+def test_videos_con_un_archivo_que_no_es_un_historico_dice_por_que(tmp_path):
+    malo = tmp_path / "malo.csv"
+    malo.write_text("esto no es un histórico\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="No se pudo leer el histórico"):
+        correr(["videos", str(malo)])
 
 
 def test_fondeo_con_un_nombre_incompleto_sugiere_los_parecidos(con_cache):
@@ -80,6 +116,9 @@ def test_analizar_sin_ia_y_sin_red_arma_el_informe_y_la_pagina(con_cache, tmp_pa
     planes = datos["foto"]["entradas"]["planes"]
     assert [p["clave"] for p in planes] == ["retroceso", "ruptura", "rsi_macd"]
     assert all(p["historia"] for p in planes if p["lado"])
+    # El régimen del oro (lo pidió el auditor el 23-11-2026), en la consola y en la página.
+    assert "RÉGIMEN DEL ORO" in texto
+    assert datos["foto"]["regimen"]["regimen"] in ("expansión", "normalización", "transición")
 
 
 def test_las_entradas_llegan_a_la_ia_y_a_la_lectura_por_reglas(oro_cache):
@@ -221,6 +260,10 @@ def test_la_plantilla_trae_las_marcas_y_las_seis_secciones():
         assert seccion in plantilla
     # «Entradas» va de segunda, al lado de «Hoy»: es lo que el auditor no encontraba.
     assert plantilla.index('["entradas", "Entradas"') < plantilla.index('["factores", "Factores"')
+    # El régimen va en «Hoy», antes de las posibles entradas: primero el contexto,
+    # después la entrada (lo dice el curso; lo pidió Yesid el 23-11-2026).
+    hoy = plantilla[plantilla.index("function seccionHoy") : plantilla.index("function mayus")]
+    assert hoy.index("${tarjetaRegimen()}") < hoy.index("${avisoEntradas()}")
 
 
 def test_el_color_es_azul_noche_y_el_boton_pasa_al_claro():

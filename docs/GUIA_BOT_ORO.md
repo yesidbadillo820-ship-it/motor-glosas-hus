@@ -20,7 +20,7 @@ que se encontró en internet ese día. La lista de fuentes está al final.
 |---|---|
 | Explica qué está pasando con el oro y por qué, con cifras del día | **No predice el precio** |
 | Dice qué regla de las guías se está cumpliendo y cuál no, medido | **No dice cuándo comprar ni vender** |
-| Mide si las estrategias de las guías le ganan a entrar cualquier día | **No opera solo ni se conecta a ningún bróker** |
+| Mide si las estrategias de las guías le ganan a entrar cualquier día | **El bot de análisis no opera ni se conecta a ningún bróker.** El robot de MetaTrader 5 (sección 16) sí opera, pero solo en la cuenta demo (G-66) |
 | Muestra qué dirían hoy las reglas de las guías, qué les falta y cuánto han funcionado | **No recomienda ninguna entrada** |
 | Calcula cuánto se arriesga de verdad con apalancamiento | **No es asesoría de inversión** |
 
@@ -76,11 +76,12 @@ py -m mercados.oro medir           # ¿funcionan las estrategias de las guías?
 py -m mercados.oro riesgo --capital 1000 --riesgo 1 --stop 140
 py -m mercados.oro plan --meta 4 --perdida 10 --dias 60 --pips 50 --lotes 0.02
 py -m mercados.oro preguntar "¿por qué baja el oro si los bancos centrales compran?"
-py -m mercados.oro fuentes         # los documentos y las 50 fichas
+py -m mercados.oro fuentes         # los documentos y las 51 fichas
 py -m mercados.oro actualizar      # vuelve a bajar todo aunque la copia esté vigente
 py -m mercados.oro exportar        # la página para el celular (static/oro)
 py -m mercados.oro banco           # 1.172 variantes de estrategias medidas en el oro (sección 10)
 py -m mercados.oro fondeo DON-55-20-intradia-ambos-s2   # el reto de una cuenta de fondeo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"   # los videos (sección 11)
 ```
 
 Opciones que sirven en casi todos:
@@ -171,6 +172,38 @@ Todas son públicas, sin clave. Dos cosas comprobadas el 19-11-2026:
 
 **La sesión de hoy**, mientras el mercado está abierto, no entra en las cuentas:
 se muestra aparte como «sin cerrar». Yahoo la manda a medio armar.
+
+**Los feriados (arreglado el 26-11-2026).** Ese día, Acción de Gracias, Yahoo
+dejó como sesión vigente la del día anterior, que terminaba a las 23:59 del 25.
+Con eso, a las 10:17 de la mañana, el bot tomó la vela del 26 como cerrada, con
+3.601,50 de «cierre». Ahora, antes de las 5 p. m. de Nueva York, la vela del
+día siempre va aparte como «sin cerrar», diga lo que diga Yahoo. A esa hora
+terminan la sesión del oro (CME) y la del índice dólar (ICE).
+
+**El cambio de contrato (pendiente).** GC=F es el futuro del oro más cercano a
+vencer. El 26-11-2026, Yahoo lo pasó del contrato de diciembre al de febrero,
+que ese día valía unos 29 USD más: el 25-11 cerraron en 3.535,80 y 3.564,60.
+Ese día, el «Ahora (sin cerrar)» es del contrato de febrero y el «Cierre» de
+ayer es del de diciembre: unos 29 de los 62 USD de diferencia son el cambio de
+contrato, no un movimiento del oro. Las cuentas del bot todavía no corrigen ese
+salto.
+
+**Las fechas en horario de verano (arreglado el 23-11-2026).** Yahoo marca
+cada vela a la medianoche de Nueva York: 05:00 UTC en invierno y 04:00 UTC en
+verano. El bot usaba para todo el año el desfase de invierno (−5 horas), y por
+eso, de marzo a noviembre:
+
+- cada vela salía con la fecha del día anterior (800 sesiones del oro con fecha
+  de domingo desde el año 2000, unas 30 por año);
+- la sesión abierta no se reconocía como «sin cerrar» y entraba a las cuentas
+  con su precio a medio armar.
+
+Ahora la fecha sale de la hora de la bolsa, con su horario de verano. Los
+precios no cambian. Se recupera además la sesión del 04-07-2025, que se perdía
+porque caía en la misma fecha que la del 03-07-2025. Los informes armados
+desde el 19-11-2026 no tuvieron el problema de la sesión abierta, porque ya
+era horario de invierno; lo que sí pudo salir corrido un día es la fecha de
+algún dato viejo de verano (un «peor día», por ejemplo).
 
 ---
 
@@ -270,6 +303,57 @@ Una prueba recorre la historia y comprueba, día por día, que «se cumple hoy»
 coincide con la señal que se mide: si no coincidiera, la historia que se muestra
 al lado no sería la de esa regla.
 
+### El régimen del oro (en «Hoy», antes de las posibles entradas)
+
+Lo pidió Yesid el 23-11-2026: «sí, ponga el régimen del oro en el informe del
+día». Sale del curso «Manual del trader uniactivo XAUUSD» (ficha M05). Según
+el curso, antes de buscar una entrada hay que preguntarse si el oro «tiene
+razones para desarrollar recorrido o no», y para eso lo lee en tres regímenes:
+expansión, normalización y transición. El autor los lee a ojo; el bot los mide
+con tres cuentas sobre el último mes (21 sesiones, el mismo «mes» del resto del
+informe):
+
+| Cuenta | Qué es |
+|---|---|
+| **Recorrido** | Lo que se movió el oro sumando cada día, de cierre a cierre, sin importar si subió o bajó. |
+| **Avance neto** | La diferencia entre el cierre de hoy y el de hace 21 sesiones. |
+| **Eficiencia** | Avance neto ÷ recorrido. Es 100 % si subió (o bajó) todos los días, y 0 % si fue y vino y terminó donde empezó. Es la «eficiencia» de Kaufman. |
+
+Los cortes no se inventan: los días del oro desde el año 2000 se reparten en
+tres partes iguales.
+
+- El tercio menos eficiente es **normalización**.
+- El del medio es **transición**.
+- El más eficiente es **expansión**.
+
+Los cortes quedan cerca de 13 % y 29 %, y casi no cambian entre 2000-2008,
+2009-2019 y 2020 en adelante. La página lo muestra en una barra de tres
+tercios, con una marca en el día de hoy. También dice cuántas sesiones lleva
+en ese régimen y en cuál estaba antes.
+
+Debajo va **qué pasó en el mes siguiente** a los días que estaban en el mismo
+régimen, contra un día cualquiera:
+
+- si el oro siguió en la dirección del mes anterior, y cuánto;
+- si el mes siguiente fue igual de eficiente, y cuántas veces cayó en el mismo
+  régimen.
+
+Se cuenta por episodios (rachas separadas por más de un mes), con la corrección
+por mirar dos cosas a la vez. Con menos de 30 episodios dice «muestra
+insuficiente». La frase final sale de esos veredictos; no está escrita a mano.
+
+El régimen describe el último mes. Si en la historia no anticipó nada, el
+informe lo dice así: «describe el último mes, no el que viene». No es una
+señal de compra ni de venta. Lo que dio con los datos reales está en la
+sección 12.
+
+**Lo que le llega a la IA es más corto:** el régimen, su eficiencia, los cortes
+y la conclusión, en una sola línea. La lectura del día ya usaba 6.210 tokens
+de entrada (medido el 23-11-2026). El cupo gratis de Groq es de 8.000 por
+minuto, contando los 1.400 que se reservan para la respuesta. Con el régimen
+completo se pasaba, y la IA no habría contestado. Con la línea corta queda en
+7.726. El detalle completo sigue en la consola y en la página.
+
 ### Los colores de la página
 
 Desde el 20-11-2026 la página es **azul noche** («cámbiale el color», pidió el
@@ -361,7 +445,7 @@ problema de Yahoo.
 
 ## 8. Los documentos del pedido, y lo que no cuadró
 
-`py -m mercados.oro fuentes` los lista con sus 50 fichas. Lo que hay que saber:
+`py -m mercados.oro fuentes` los lista con sus 51 fichas. Lo que hay que saber:
 
 | Documento | Qué es | Ojo |
 |---|---|---|
@@ -547,21 +631,788 @@ reto es una decisión con plata, y es del auditor (G-47).
    vigiladas.
 
 Las estrategias de una hora o de minutos (scalping, «smart money», ruptura de
-Londres…) no se pueden medir con velas diarias. Con el histórico de MetaTrader
-en M15 o H1 (`--csv`) sí, y ese sería el siguiente paso.
+Londres…) no se pueden medir con velas diarias. Desde el 23-11-2026 se miden con
+velas de 1 minuto: ver la sección 11.
 
-## 11. Lo que todavía no hace
+## 11. Las estrategias de los videos, medidas en minutos (23-11-2026)
+
+**Lo que pidió Yesid.** Analizar tres videos de YouTube «para aplicarlos en
+nuestro agente de análisis de mercado y hacerlo aún más eficiente y
+productivo»:
+
+1. «La mejor estrategia de trading con ICT en el oro» (15 minutos). Una
+   operación al día, entre las 20:00 y las 22:00 de Nueva York. Antes de las
+   20:00 se marcan el último máximo y el último mínimo de 15 minutos. Cuando el
+   precio barre uno de los dos, se baja a 1 minuto y se espera el cambio de
+   estructura. Se entra a mercado o en el order block, con objetivo a 2 veces el
+   riesgo y el stop a la entrada cuando va 1 vez a favor. El propio autor dice
+   al final que no le ha hecho la prueba histórica.
+2. «Cómo hacer scalping para ganar en el oro» (8 minutos, 1 minuto). Se espera
+   un cambio de movimiento y el retroceso al 61,8 % de Fibonacci del impulso, y
+   luego una vela de confirmación. El stop va un poco más allá de la mecha y el
+   objetivo en el final del impulso. El video invita a abrir cuenta en un bróker
+   con el enlace de la descripción (suele ser de afiliado; no se pudo
+   comprobar).
+3. «Manual del trader uniactivo XAUUSD», de Enigmatic Trading (72 minutos). No
+   trae una entrada, sino una forma de leer el oro: rangos, regímenes, el dólar
+   y la macro como filtros. Su base operativa es comprar después de una caída
+   rápida, cuando pierde fuerza, con un stop proporcional al rango (40 puntos
+   con un rango diario de 47), objetivo 1 a 1 y operaciones de 12 a 40 horas.
+
+**El comando.** Las tres se escribieron como reglas exactas en
+`mercados/oro/intradia.py`. Lo que cada video deja abierto (cuántas velas hacen
+un «máximo», qué es «caer demasiado rápido») está escrito en la ficha de cada
+regla. Como hay varias lecturas posibles, se prueban todas: 12 de ICT, 6 de
+Fibonacci y 6 de la caída. Todas cuentan para la corrección.
+
+```
+cd C:\motor-glosas\repo
+py -m mercados.oro videos "D:\USUARIO CARTERA\Documents\ORO HistData"
+```
+
+Se corre en una sesión normal, sin elevación. Con 17 años de velas de 1 minuto
+tarda unos 4 minutos, y avisa paso a paso. Deja dos CSV en la carpeta del día:
+
+- `videos_oro.csv`: una lectura por fila;
+- `videos_oro_operaciones.csv`: cada operación con su fecha y su hora de Nueva
+  York, para buscarla en el gráfico.
+
+Opciones: `--solo ict|fibo|caida`, `--azar 0` (sin las velas barajadas),
+`--diferencial` y `--swap`.
+
+**El histórico de minutos.** Yahoo solo da 30 días de velas de 1 minuto. El
+comando lee tres clases de archivo:
+
+- la exportación de MetaTrader 4;
+- la de MetaTrader 5 (Ver → Símbolos → Barras → Exportar);
+- los archivos gratuitos de HistData (`DAT_MT_XAUUSD_M1_<año>.csv`), uno por año
+  o una carpeta con todos.
+
+La medición del 23-11-2026 se hizo con los de HistData del 15-03-2009 al
+09-01-2026, 5,9 millones de velas. Se bajaron de una copia publicada en Hugging
+Face (`fokan/xauusd-2009-2026`): no es la página de HistData sino una copia que
+puso otra persona, pero los archivos traen la cabecera de HistData y la hora
+coincide con la de Yahoo (ver abajo). Para bajarlos en el PC, en PowerShell
+(unos 380 MB):
+
+```
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$destino = "D:\USUARIO CARTERA\Documents\ORO HistData"
+New-Item -ItemType Directory -Force $destino | Out-Null
+$base = "https://huggingface.co/datasets/fokan/xauusd-2009-2026/resolve/main"
+foreach ($a in @(2009..2025) + @("202601")) { Invoke-WebRequest "$base/DAT_MT_XAUUSD_M1_$a.csv" -OutFile "$destino\DAT_MT_XAUUSD_M1_$a.csv" -UseBasicParsing }
+```
+
+**La hora.** Ningún archivo dice en qué hora está, y la franja de ICT depende
+de eso. El oro cierra todos los días a las 17:00 de Nueva York (hasta 2014,
+a las 17:15), y el bot saca la hora de ese cierre, sesión por sesión. Con
+HistData salió:
+
+- la hora de Nueva York en 3.769 sesiones;
+- una hora menos en 149, las semanas en que Estados Unidos y Europa no han
+  cambiado de hora a la vez;
+- 56 cierres raros (caídas de los datos) que tomaron la hora de sus vecinos.
+
+La comprobación: las velas horarias del archivo coinciden con las de Yahoo en
+la misma hora, con una correlación de 0,96. Corridas una hora en cualquier
+sentido, la correlación da cerca de cero.
+
+**Cómo se mide.** Con la vara del banco (sección 10):
+
+- costo de 0,30 USD por onza en cada operación, y swap en las compras que pasan
+  la noche;
+- se escoge con 2009-2019 y se comprueba desde 2020;
+- la corrección por probar 24 lecturas a la vez: t de 3,08 o más;
+- dentro de una vela de 1 minuto, el stop cuenta antes que el objetivo.
+
+Las reglas de 1 y 15 minutos se comparan con las mismas velas barajadas dentro
+de cada hora. Así se conserva el precio de cada hora y se pierde el orden de
+los minutos, que es lo que dicen aprovechar. La de la caída se compara con
+comprar a cualquier hora con la misma salida, porque el oro subió de 900 a más
+de 4.000 dólares y casi cualquier compra ganó algo.
+
+Los resultados van en veces el riesgo (R): +2 R es ganar el doble de lo
+arriesgado y −1 R es tocar el stop. Arriesgando el 1 % de la cuenta por
+operación, 1 R es el 1 % de la cuenta.
+
+**Lo que dio (17 años, 23-11-2026).** Ninguna de las 24 lecturas pasa la
+corrección ni se sostiene desde 2020.
+
+- **ICT**: entre 30 y 192 operaciones al año, según la lectura. Llegan al
+  objetivo solo 25 a 28 de cada 100 (el video promete «un porcentaje de acierto
+  elevado»). Entrando a mercado, hasta 2019 dejaba +0,06 a +0,10 R por
+  operación antes de costos. En las velas barajadas daba +0,00 a +0,06, una
+  diferencia que no se distingue de la suerte. Desde 2020 ni eso: −0,06 a
+  −0,01 R aun sin costos. El stop mide apenas 1,13 a 1,27 USD, así que 0,30 de
+  costo son unos 0,25 R. Después de costos queda en −0,20 a −0,26 R por
+  operación, y en −0,19 a −0,27 desde 2020. Entrando en el order block, el stop
+  baja a unos 0,60 USD y queda en −0,57 a −0,69 R.
+- **Fibonacci 61,8 %**: entre 2.000 y 5.000 operaciones al año. Antes de costos
+  da −0,01 a −0,05 R, lo mismo que en las velas barajadas: no hay nada que
+  aprovechar ni sin costos. Después de costos, −0,37 a −0,94 R por operación.
+  Ganan 29 a 45 de cada 100, nunca 60.
+- **La caída rápida**: de 1 a 25 operaciones al año. Ganan 25 a 56 de cada 100
+  (la de 25 tiene solo 12 operaciones; casi todas rondan la mitad, y el video
+  habla de 55 a 60). Después de costos y swap deja −0,44 a +0,04 R por
+  operación hasta 2019 y −0,09 a +0,10 desde 2020. Comprar a cualquier hora con
+  la misma salida dio +0,02 y +0,07. Ninguna lectura le gana a eso: la mejor t
+  es 0,43.
+
+Esto no dice que nadie gane con estos videos. Dice que las reglas, tal como se
+explican, no tienen ventaja en 17 años de datos. Las cifras son repetibles:
+`py -m mercados.oro videos` con los mismos archivos da lo mismo.
+
+**Lo que sí se rescata del video largo (para leer el contexto, no para
+entrar):**
+
+- medir el oro por rangos: el stop tiene que ser proporcional a lo que se mueve
+  el oro en el plazo de la operación. El informe del día ya trae el ATR, la
+  volatilidad y el «stop por ATR»;
+- distinguir amplitud (cuánto va y viene) de desplazamiento (cuánto avanza en
+  una dirección). Eso se puede medir, y desde el 23-11-2026 está en el informe
+  del día como el régimen del oro (sección 12);
+- su advertencia de que el último año es «una anomalía estadística» dentro de
+  una serie más larga. Por eso el banco escoge con 2009-2019 y comprueba
+  después.
+
+## 12. El régimen del oro, con los datos reales (23-11-2026)
+
+Cómo se lee: sección 5. Todo sale de `mercados/oro/regimen.py`, con el oro de
+Yahoo del 30-08-2000 al 20-11-2026 (6.583 sesiones, ya con las fechas de
+verano corregidas).
+
+**Hoy (cierre del 20-11-2026): expansión, a la baja.**
+
+- En el último mes el oro recorrió 1.269,60 USD sumando cada día. Es el
+  36,12 % del precio: más que en el 97,2 % de los días desde el año 2000.
+- Bajó 545,00 USD en neto (−13,42 %). El 42,9 % de lo que recorrió fue avance
+  neto. Los cortes son 13,2 % y 28,6 %.
+- Lleva 3 sesiones en expansión; antes estaba en transición.
+
+**Lo que vino después, en la historia: nada que se distinga.** En el mes
+siguiente a cada régimen, contra un día cualquiera:
+
+| Régimen | Días (episodios) | Siguió en la misma dirección | A favor, en promedio | Eficiencia del mes siguiente | El mes siguiente, mismo régimen |
+|---|---|---|---|---|---|
+| Expansión | 2.181 (74) | 47,7 % | −0,12 % | 22,8 % | 31,5 % |
+| Transición | 2.177 (24) | 52,0 % | +0,32 % | 23,1 % | 32,8 % |
+| Normalización | 2.177 (74) | 50,6 % | +0,19 % | 24,2 % | 32,5 % |
+| Un día cualquiera | | 50,1 % | +0,13 % | 23,4 % | 33,3 a 33,4 % |
+
+- En expansión y en normalización, el veredicto de las dos preguntas es «no se
+  distingue de lo normal».
+- En transición es «muestra insuficiente». Esos días están tan repartidos que
+  se juntan en solo 24 episodios, y para concluir hacen falta 30.
+- La eficiencia del mes siguiente queda en la que da el puro azar: cerca de
+  1 ÷ √21, unos 22 %.
+
+El régimen tampoco dura. Una racha de expansión dura 3 sesiones (mediana; la
+más larga, 42), una de transición 2 y una de normalización 3. Las «fases de
+semanas o meses» del curso se ven en el gráfico mirando hacia atrás, pero hacia
+adelante no se sostienen. Lo mismo dio la exploración con ventanas de 20, 40 y
+60 sesiones y plazos de 5 a 60.
+
+**El ejemplo del propio curso.** El autor grabó en diciembre de 2025 y mostró
+en su gráfico tres fases:
+
+1. una normalización (a la izquierda);
+2. una expansión (al lado);
+3. una transición «en el momento actual», con el oro en 4.460 USD.
+
+El bot, día por día y con la historia que había cada día:
+
+- coincide en la normalización: de mayo a agosto de 2025, el 71, 60, 78 y 52 %
+  de los días;
+- coincide en la expansión: el 100 % de septiembre y el 61 % de octubre;
+- no coincide en la transición. Del 16 al 26 de diciembre dice expansión; el
+  23-12-2025, por ejemplo, el mes había subido 10,45 % con el 67,4 % de
+  eficiencia. Marca transición recién el 29 y el 30, y normalización el 31.
+
+La diferencia tiene explicación. El autor compara con la expansión anterior;
+el bot compara el último mes con 26 años de historia.
+
+Nada de esto es una recomendación de operar o de no operar: es plata, y es
+decisión de Yesid (G-47).
+
+## 13. Lo que todavía no hace
 
 - La relación con el dólar australiano (FBS, pág. 14) y los flujos diarios de
   los ETF de oro: faltan esas series.
-- Las estrategias de una hora o de minutos (FBS y LiteFinance): necesitan datos
-  intradía, y ahí los costos pesan mucho más.
+- Las estrategias de minutos de FBS y LiteFinance: el comando `videos` ya puede
+  medirlas, pero falta escribirlas como reglas.
 - El calendario de noticias (IPC, empleo, Reserva Federal).
 - Correr solo cada mañana: es una tarea programada, y esa decisión es del
   auditor (G-14).
 - El «planificador»: que el auditor escriba su entrada, su stop y su objetivo
   y el bot le diga con qué frecuencia se tocó primero el objetivo en la
   historia. Se le propuso el 20-11-2026; falta que lo confirme.
+
+## 14. El script de TradingView «Oro PRO» (30-11-2026)
+
+Lo pidió Yesid el 30-11-2026, con el Editor de Pine abierto: «CREA UN SCRIP ULTRA
+MEGA COMPETENTE QUE ME AYUDE ANALIZAR EL MERCADO DE ENTRADAS Y SALIDAS CON SUS TP
+Y SL VERSION PREMIUM».
+
+- **El script:** `mercados/oro/tradingview/oro_pro.pine` (Pine Script v6, en
+  español).
+- **Su réplica en Python:** `mercados/oro/tradingview/replica.py`. Hace las mismas
+  cuentas para probarlas con casos armados (`tests/test_mercados/test_oro_tradingview.py`)
+  y medirlas en la historia.
+
+### Cómo se pone en TradingView
+
+1. Abra el gráfico del oro (XAUUSD de Tickmill) y, abajo, el **Editor de Pine**.
+2. Borre lo que haya (Ctrl+A y Supr) y pegue el archivo completo.
+3. **Guardar** (con el nombre «Oro PRO») y **Añadir al gráfico**.
+4. En la rueda del indicador se ajustan la cuenta (saldo y % de riesgo), el
+   spread, el disparador, los filtros, el stop y los objetivos.
+5. Para las alertas: **Alerta** → condición «Oro PRO». Con la opción «Cualquier
+   llamada a la función alert()», cada entrada llega con su SL, sus tres TP y el
+   lote; también están las alertas de compra, venta, objetivo y stop.
+
+### Qué hace y qué no
+
+| Sí | No |
+|---|---|
+| Marca las entradas de una regla: un disparador (Supertrend, cruce de EMA, MACD o ruptura) que pasa los filtros encendidos (EMA 200, tendencia en 15 minutos, ADX, RSI y horario de 8:00 a 12:00 de Nueva York). El ADX viene apagado desde el 01-12-2026 | **No predice el precio ni da órdenes**: una señal es lo que dice una regla |
+| Pone el stop (por ATR o por el último mínimo o máximo) y tres objetivos en múltiplos del riesgo (1R, 2R y 3R), con cierre parcial, stop a la entrada después del TP1 y al TP1 después del TP2 | **No repinta**: decide al cierre de cada vela, y la temporalidad mayor usa su última vela cerrada |
+| Calcula el lote para el % de riesgo escogido (1 lote = 100 onzas) y avisa cuando el lote mínimo obliga a arriesgar más | No opera solo ni se conecta al bróker |
+| Lleva la cuenta de todas las señales del gráfico con el spread: operaciones, ganadoras, factor de ganancia, promedio por operación, total en USD con los lotes reales y peor racha | No garantiza que lo que funcionó en el gráfico vuelva a funcionar |
+
+Los supuestos de la cuenta (los mismos en el script y en la réplica):
+
+- Entra al cierre de la vela de la señal y paga el spread una vez.
+- Desde la vela siguiente revisa, en este orden, el fin del horario, el stop y
+  los objetivos.
+- Si una vela toca el stop y un objetivo, cuenta el stop.
+- Un stop movido vale desde la vela siguiente.
+
+### Lo que dio en 17 años con los valores de fábrica
+
+Se midió el 30-11-2026 con la réplica, sobre HistData (oro al contado, de 2009 a
+enero de 2026). Esos valores todavía llevaban el filtro del ADX. R es lo que se
+arriesga en cada operación, y el resultado ya descuenta el spread de 0,08 USD.
+
+| Gráfico | Operaciones | Ganadoras | Factor de ganancia | Promedio por operación | Antes del spread |
+|---|---|---|---|---|---|
+| 1 minuto, 2009-2019 | 3.047 | 46,8 % | 0,74 | −0,154 ± 0,040 R | −0,044 R |
+| 1 minuto, desde 2020 | 1.481 | 47,5 % | 0,85 | −0,080 ± 0,057 R | −0,022 R |
+| 5 minutos, 2009-2019 | 675 | 47,0 % | 0,83 | −0,090 ± 0,080 R | −0,041 R |
+| 5 minutos, desde 2020 | 369 | 49,6 % | 1,03 | +0,016 ± 0,112 R | +0,043 R |
+
+- **En 1 minuto perdió todos los años de 2009 a 2024.** Solo 2025 terminó
+  arriba, con +14,7 R. Ahí el spread pesa más porque el stop es más corto: a
+  precios de hoy, la mediana es de 2,69 USD por onza en 1 minuto y de 5,73 en 5
+  minutos.
+- **En 5 minutos, desde 2020, quedó en tablas:** el promedio no se distingue de
+  cero.
+- **Con una cuenta de 100 USD y el lote mínimo** (0,01 = 1 onza), cada operación
+  arriesga lo que mida el stop: unos 2,7 USD en 1 minuto y 5,7 en 5 minutos, o
+  sea el 2,7 % y el 5,7 % de la cuenta, no el 1 %. La peor caída acumulada
+  desde 2020 fue de 142 R en 1 minuto y de 31 R en 5 minutos, más que toda la
+  cuenta en los dos casos.
+- **Con los valores de fábrica el script no tiene ventaja medida.** Sirve para
+  ver lo que dice la regla y para probar otras combinaciones con su tabla. Una
+  combinación que Yesid escoja se puede medir aquí en 17 años con la réplica, en
+  menos de un minuto (`replica.senales` y `replica.simular`).
+
+**Desde el 01-12-2026 el ADX viene apagado** en el indicador, en la estrategia y
+en la réplica. Yesid preguntó por qué la estrategia «nunca hace entradas» y
+después pidió: «quítele el ADX para que entre más». Con los cuatro filtros, el
+Supertrend daba la vuelta muchas veces, pero en ese minuto casi siempre fallaba
+alguno: la tendencia de 15 minutos, el ADX o la EMA 200. Sin el ADX, en 1 minuto
+y con el spread:
+
+| Periodo | Entradas por día | Días sin entradas | Ganadoras | Promedio por operación | Antes del spread |
+|---|---|---|---|---|---|
+| 2009-2019, con el ADX | 1,09 | 31,4 % | 46,8 % | −0,154 ± 0,040 R | −0,044 R |
+| 2009-2019, sin el ADX | 2,57 | 4,6 % | 47,2 % | −0,146 ± 0,026 R | −0,030 R |
+| Desde 2020, con el ADX | 0,95 | 35,9 % | 47,5 % | −0,080 ± 0,057 R | −0,022 R |
+| Desde 2020, sin el ADX | 2,45 | 5,5 % | 48,2 % | −0,063 ± 0,036 R | −0,003 R |
+
+- **Entra unas 2,5 veces más.** Casi no hay días sin entrada.
+- **Por operación sigue perdiendo lo mismo**, porque las diferencias caben en el
+  margen. Al entrar más, pierde más en total: desde 2020, −241 R contra −118 R.
+- **Con 7.000 USD y el 1 % de riesgo**, eso son unos 11 USD por día en promedio,
+  contra unos 5 con el ADX. La medición de nueve versiones más está en la
+  bitácora del 30-11 (sección 10).
+
+### La versión «estrategia», para el Probador de estrategias
+
+Yesid la pidió el mismo 30-11: «sí, arme la versión estrategia». Es
+`mercados/oro/tradingview/oro_pro_estrategia.pine`: las mismas señales, filtros,
+stop y objetivos que el indicador, pero las órdenes las llena el simulador de
+TradingView. El **Probador de estrategias** (abajo del gráfico) muestra la curva
+de la cuenta, la peor caída y la lista de cada operación.
+
+**Cómo se pone:**
+
+1. En el Editor de Pine, abra un script nuevo.
+2. Borre lo que trae, pegue el archivo y guárdelo como «Oro PRO Estrategia».
+3. Póngalo en el gráfico con **Añadir al gráfico**.
+
+**Lo que cambia frente al indicador, para parecerse a una cuenta de verdad:**
+
+- **El lote va en pasos del lote mínimo** (0,01 lote = 1 onza). Si no alcanza
+  para partirlo en tres, toda la operación sale en un solo objetivo: TP2 de
+  fábrica, y se escoge en los ajustes. Con 100 USD casi siempre pasa eso, porque
+  en la cuenta real tampoco se puede cerrar una parte de 0,01 lote.
+- **El spread se cobra como comisión:** 0,04 USD por onza en cada orden, o sea
+  0,08 ida y vuelta.
+- **La cuenta de partida:** capital inicial de 100 USD y margen del 1 %
+  (apalancamiento 1:100). El apalancamiento real de la cuenta de Yesid no se
+  conoce; las tres cosas se cambian en Configuración → Propiedades.
+- **Si una vela toca el stop y un objetivo,** el simulador decide el orden según
+  la apertura de la vela. El indicador contaba siempre el stop.
+- **El fin del horario** cierra al cierre de la primera vela fuera del horario.
+  El indicador cerraba a su apertura.
+
+Lo que muestra el Probador es lo que habría pasado en las velas cargadas, no lo
+que va a pasar. En 1 minuto esas velas cubren pocos días, según el plan.
+
+**El capital del Probador:** el 30-11 TradingView le puso 7.000 USD a la
+estrategia, aunque el código dice 100 (en el Probador salía «7K USD»). Se cambia
+en ese botón o en Propiedades → Capital inicial.
+
+**Las alertas de la estrategia** (01-12-2026, «sí, arme las alertas en
+TradingView»):
+
+- **Qué avisan:** cada entrada (precio, SL, TP1, TP2, TP3, lote y lo que
+  arriesga) y cada salida (en qué objetivo o stop, a qué precio y con qué
+  resultado). Van en un solo aviso al cierre de la vela.
+- **Cómo se crean:**
+  1. Clic en Alerta.
+  2. En la condición, «Oro PRO E» → «Solo llamadas a la función alert()».
+  3. Marque «Notificar en la app» y, si quiere, el correo.
+  4. Clic en Crear.
+  El mensaje lo arma el script.
+- **Corren en los servidores de TradingView** aunque el PC esté apagado, y
+  solo suenan con velas nuevas.
+- **Si se cambia el script o sus ajustes,** la alerta se borra y se crea otra
+  vez.
+- **No mandan órdenes.** La orden la pone una persona: desde el gráfico, con la
+  cuenta de Tickmill conectada a TradingView, o en la cuenta de práctica.
+- **Para que opere sola desde TradingView,** hace falta un plan de pago (los
+  webhooks empiezan en Essential) y un servicio intermedio. El robot de
+  MetaTrader 5 de la sección 16 lo hace gratis.
+- **El plan Basic no deja crear alertas técnicas.** El 01-12 TradingView
+  respondió «No se pudo guardar la alerta» y «tiene un límite de 0 alertas
+  técnicas en su plan». Las de una estrategia son técnicas: hace falta
+  Essential (20 alertas) o más. Mientras tanto, los avisos al celular los manda
+  gratis el robot de MetaTrader 5 (sección 16).
+
+### La cuenta de práctica (Paper Trading)
+
+Yesid la conectó el 30-11-2026 a las 4:43 p. m., con 100.000 USD de práctica.
+
+- **El script no la opera solo.** TradingView no deja que una estrategia de Pine
+  mande órdenes a la cuenta de práctica: el Probador simula por su lado. Las
+  órdenes de práctica se ponen a mano.
+- **Para copiar una señal tal como la cuenta la regla:**
+  1. La señal sale al cierre de la vela. La etiqueta del indicador «Oro PRO» (y
+     su alerta) trae la entrada, el SL y los tres TP.
+  2. En el panel de órdenes: **Mercado** y **Unidades 1**. Una unidad es una
+     onza, o sea 0,01 lote de Tickmill.
+  3. Se encienden **Stop Loss** y **Take profit**, con «Precio», y se escriben
+     el SL y el TP2 de la etiqueta. Con una unidad no hay cierre parcial, y la
+     estrategia saca todo en el TP2.
+  4. Si el precio toca el TP1, el stop se pasa a la entrada, como hace la regla.
+  5. A las 12:00 la regla cierra lo que siga abierto.
+- **Para que se parezca a la cuenta de 100 USD:** se reinicia la cuenta de
+  práctica con 100 USD, si TradingView deja escoger el saldo. En la captura,
+  una unidad pedía 72,55 USD de margen (50x), así que con 100 USD cabe una sola.
+- **El reloj del gráfico:** en la captura iba en UTC+1, seis horas adelante de
+  Bogotá. Se cambia haciendo clic en la hora de abajo a la derecha del gráfico
+  y escogiendo «(UTC-5) Bogotá». Así coincide con Nueva York hasta el 14-03-2027.
+  El horario del script no cambia, porque se calcula en hora de Nueva York.
+
+### Límites
+
+- **Aquí no se puede compilar.** TradingView compila en sus servidores. La
+  sintaxis se revisó con un analizador de Pine (pynescript) y la lógica con la
+  réplica. Si al guardar TradingView marca un error, se copia el mensaje y se
+  corrige.
+- **La réplica cubre el stop por ATR**, que es el de fábrica. El stop por mínimo
+  o máximo solo está en el script.
+- **La tabla del gráfico mide solo las velas que TradingView carga.** En 1 minuto
+  son pocos días, según el plan, y con pocas operaciones el resultado es suerte.
+  Por eso la medición larga se hace con la réplica.
+
+## 15. Las estrategias de internet, medidas (01-12-2026)
+
+Yesid pidió buscar en internet «si hay más estrategias rentables». Las que
+tienen respaldo, medidas en HistData (2009-2026) y en los precios reales de
+compra y venta de Dukascopy (velas de 1 hora, 2021-2026); pb = 0,01 %:
+
+| Estrategia | De dónde sale | Lo que dio aquí |
+|---|---|---|
+| Comprar de noche (18:00 a 3:00 de Nueva York, lunes a jueves) | Blose y otros (2018); una tesis de la CBS; la única regla que sobrevivió a 49.000 pruebas en mql5 | HistData: +3,4 pb (2009-2019) y +6,8 pb (2020-2026). Con compra y venta reales: +1,2 pb (t 0,7) |
+| Comprar de noche desde las 19:00 | La misma, sin la hora de la reapertura | +1,9 a +3,0 pb por noche si el spread es de 0,08; con 0,50 desaparece |
+| Impulso de 12 meses (diario) | Moskowitz, Ooi y Pedersen (2012) | No le gana a comprar y mantener (t 0,4 en 2009-2019) |
+| La primera media hora predice la última | Gao y otros (2018), en acciones | Negativo en el oro (t −1,9 y −1,5) |
+| Ruptura del rango de apertura | Muchos blogs | Las pruebas largas con costos no le encuentran ventaja |
+
+- **El spread de la reapertura** (18:00) es de 1,5 a 1,9 USD en Dukascopy. Por
+  eso la primera hora, que es la que más sube en las velas, no se puede cobrar.
+- **De 19:00 a 3:00** quedan unos +2 a +3 pb por noche, más o menos 1 USD por
+  onza a precios de hoy. Solo sirve si el spread de Tickmill a esa hora es de
+  0,20 o menos. Eso se mide en la cuenta demo.
+- **Ninguna tiene una ventaja segura después de costos.** El detalle está en la
+  bitácora del 01-12 (`bitacora/2026-12-01_1504_oro-estrategias-de-internet-…`).
+
+## 16. El robot para MetaTrader 5, en cuenta demo (01-12-2026)
+
+Lo pidió Yesid el 01-12: «sí, arme el robot para MetaTrader 5 en demo». Es
+`mercados/oro/metatrader/OroBot.mq5`, un asesor experto (EA) para la cuenta de
+Tickmill.
+
+**Las tres reglas** (cada una se enciende en «1 · Qué opera»; de fábrica van
+la Noche y la Ruptura):
+
+- **Noche:** compra a las 19:00 de Nueva York y vende a las 3:00, de lunes a
+  jueves.
+  - Lote fijo (0,01 de fábrica) y stop de emergencia a 30 USD.
+  - Si a las 19:00 el spread pasa de 0,30, espera hasta 30 minutos. Si no
+    baja, ese día no entra y lo anota.
+- **Ruptura** (desde el 01-12-2026): la regla del video 1, en velas de 1 hora.
+  Está en la sección 17.
+- **Oro PRO:** la regla del script de TradingView, con los mismos valores de
+  fábrica (el ADX apagado).
+  - Calcula los indicadores igual que TradingView y que la réplica.
+  - Cuando el lote alcanza, abre tres posiciones, una por objetivo. Después
+    del TP1 pone el stop en la entrada, y después del TP2, en el TP1.
+
+**Las protecciones:**
+
+- **En una cuenta real no abre nada.** «Permitir cuenta real» viene en falso
+  (G-66).
+- **Pérdida máxima del día** (200 USD de fábrica): al llegar ahí cierra lo suyo
+  y no abre nada más hasta las 17:00 de Nueva York.
+- **El interruptor «Activo»,** el spread máximo para entrar, y solo opera en un
+  gráfico de oro.
+
+**Los archivos,** en `MQL5\Files\OroBot` (en MetaTrader: Archivo → Abrir
+carpeta de datos):
+
+- `operaciones.csv`: cada entrada y salida, con el spread y el motivo;
+- `spread.csv`: el precio de compra y de venta cada 5 minutos;
+- `senales.csv`: cada vuelta del Supertrend en el horario, con sus filtros y
+  por qué entró o no;
+- `ruptura.csv`: cada orden de la Ruptura (nivel y ATR), cuándo venció,
+  cuándo entró y cuándo no entró por el spread.
+
+**Cómo se pone** (sesión normal de Windows, sin administrador):
+
+1. En MetaTrader 5, con la cuenta demo de Tickmill, vaya a Archivo → Abrir
+   carpeta de datos → `MQL5` → `Experts`, y copie ahí `OroBot.mq5`.
+2. Abra MetaEditor (F4), abra `OroBot.mq5` y compílelo (F7). Debe decir «0
+   errores». Si sale alguno, se copia el mensaje y se corrige.
+3. En MetaTrader, en el Navegador → Asesores expertos → OroBot (si no
+   aparece, clic derecho → Actualizar). Arrástrelo a un gráfico de XAUUSD, de
+   cualquier temporalidad.
+4. En la ventana que se abre:
+   - en «Común», marque «Permitir trading algorítmico»;
+   - en «Parámetros de entrada», deje encendidas las reglas que quiera (de
+     fábrica: Noche y Ruptura).
+5. El botón «Trading algorítmico» de la barra de arriba debe quedar en verde.
+   El panel del robot sale arriba a la izquierda del gráfico.
+6. En la pestaña «Expertos», abajo, debe salir «OroBot listo… Nueva York …».
+   Confirme que esa sea la hora de Bogotá, que es la misma de Nueva York hasta
+   el 14-03-2027.
+7. Para la noche, el PC y MetaTrader tienen que quedar prendidos de 19:00 a
+   3:00. La Ruptura opera a cualquier hora, así que para ella tienen que quedar
+   prendidos todo el día. Si no, el robot tiene que ir en un servidor (VPS).
+
+**Los avisos al celular (gratis).** El robot avisa por la app de MetaTrader 5:
+
+- cada entrada, con el SL y los TP;
+- cada salida, con su resultado;
+- cuando la noche no entra por el spread;
+- cuando llega la pérdida máxima del día.
+
+Para activarlos:
+
+1. Instale en el celular la app MetaTrader 5.
+2. En la app, en Ajustes → Mensajes, anote el **MetaQuotes ID**.
+3. En el MetaTrader 5 del PC, vaya a Herramientas → Opciones → Notificaciones,
+   marque las notificaciones push, escriba el MetaQuotes ID y dé «Prueba».
+4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
+   Se apagan con el ajuste «Avisar al celular».
+
+**Lo que mide la demo:**
+
+- **El spread real de Tickmill a las 19:00** (`spread.csv`). Si pasa de 0,20,
+  la noche no tiene ganancia.
+- **La hora del servidor** (debería ir 7 horas adelante de Nueva York) y que la
+  noche no pague swap.
+- **Que las vueltas de `senales.csv` coincidan con las de TradingView.** La
+  venta del 01-12 a las 10:00 no cuadró con la réplica.
+
+**Límites:**
+
+- **Aquí no se pudo compilar**, porque MetaTrader no corre en este contenedor.
+  Las pruebas (`tests/test_mercados/test_oro_metatrader.py`) revisan las
+  salvaguardas, los valores de fábrica frente a la réplica y el cálculo del
+  horario de verano de Estados Unidos.
+- **El stop movido** se pone en cuanto sale el objetivo. En TradingView y en la
+  réplica vale desde la vela siguiente.
+- **En una cuenta de neteo** (una sola posición por símbolo), una regla no
+  entra mientras otra tenga una posición abierta, para que no se mezclen. Las
+  cuentas de Tickmill suelen ser de cobertura, y ahí no aplica.
+
+## 17. La regla «Ruptura» del video 1, comprobada y en el robot (01-12-2026)
+
+Lo pidió Yesid el 01-12: «sí, compruébelo y agréguelo al script». La regla
+sale del video 1. Al autor se la encontró un programa que busca estrategias
+(StrategyQuant), probando miles de reglas con el oro de 2018 a 2024.
+
+**La regla** (velas de 1 hora, solo compras):
+
+1. La VWAP de 11 velas: el promedio del precio típico de cada vela.
+2. Cuando la VWAP lleva 2 velas cayendo, queda una orden de compra en el
+   máximo de las últimas 30 velas. Se renueva mientras la VWAP siga cayendo. Si
+   en 8 velas el precio no la toca, se borra.
+3. El stop va a 1,1 ATR de 200 velas debajo de la entrada.
+4. En cada vela nueva, si va ganando, el stop sube a la apertura menos 0,8.
+5. Sale de tres maneras:
+   - con el stop;
+   - en la apertura de la 5.ª vela;
+   - el viernes a las 16:00 de Nueva York, para no pasar el fin de semana.
+
+**Lo que dio.** Se mide en R: 1 R es lo que se arriesga en cada operación. Con
+1 % de riesgo sobre 7.000 USD, 1 R son 70 USD.
+
+| Prueba | Operaciones | Por operación | Factor de ganancia |
+|---|---|---|---|
+| HistData 2009-2017, años que el programa del autor **no vio** | 664 | +0,18 R (t 3,9) | 1,53 |
+| HistData 2018-2024, los años con que la buscó | 531 | +0,17 R | 1,55 |
+| Dukascopy, precios reales de compra y venta, 2021-2026 | 453 | +0,14 R (t 2,6) | 1,43 |
+| Dukascopy, desde que se grabó el video (16-04-2025) | 113 | +0,17 R (t 1,9) | 1,66 |
+| Dukascopy con 0,10 USD de deslizamiento | 453 | +0,10 R (t 2,0) | 1,31 |
+
+HistData no trae el precio de compra y el de venta por separado: se le cobró
+un spread fijo de 0,08. Dukascopy sí los trae, minuto a minuto.
+
+- **La prueba que más pesa** es la de los años que el programa no vio. Si se
+  prueban miles de reglas, alguna gana por suerte en los años con que se buscó.
+  En 2009-2017 y desde abril de 2025 esta también ganó.
+- **Ganó 17 de 18 años** en HistData (2016 dio −0,8 R) y 5 de 6 en Dukascopy
+  (2021 dio −0,1 R).
+- **La peor caída fue de 12 R** en HistData y de 9 R en Dukascopy, con hasta 9
+  pérdidas seguidas. Uno de cada tres meses termina en pérdida. Con 1 % de
+  riesgo, se puede perder del 9 % al 12 % de la cuenta antes de recuperarse.
+- **En plata:** son unas 75 operaciones al año. Con los precios reales dio +10
+  R al año en promedio, unos 700 USD con 7.000 de capital, con años de casi
+  cero.
+- **Hay que verla minuto a minuto.** Con velas de 1 hora no se sabe si el
+  precio tocó el stop antes o después de comprar. Contando siempre lo peor
+  pierde (−0,49 R), por eso se midió minuto a minuto.
+- **El spread pesa, pero un tope de spread la daña.** En Dukascopy, la mitad de
+  las entradas tuvieron un spread de 0,39 o más. Con el tope de la noche
+  (0,30), el robot espera a que el spread baje y para entonces el precio ya se
+  fue: la regla pierde (−0,01 R). Con 0,60 gana menos (+0,09 R). Por eso la
+  Ruptura tiene su propio tope, 1,50, que solo frena la reapertura de las 18:00.
+- **La VWAP con volumen,** como en el video, dio +0,10 R en vez de +0,14 R. Se
+  dejó sin volumen, que es la versión que se midió en los 17 años. En el
+  robot y en TradingView se puede encender.
+
+**Dónde está:**
+
+- **La referencia en Python:** `mercados/oro/ruptura.py`. Las cifras de arriba
+  salen de ese código, y sus 13 pruebas están en
+  `tests/test_mercados/test_oro_ruptura.py`.
+- **El robot:** `OroBot.mq5`, regla «Ruptura», encendida de fábrica y en
+  demo.
+  - No deja la orden en el bróker: la vigila y compra cuando el precio de
+    compra (ask) toca el nivel.
+  - Deja `ruptura.csv` con cada orden, cada vencimiento y cada entrada.
+  - Avisa al celular cada entrada y cada salida.
+- **TradingView:** `mercados/oro/tradingview/oro_ruptura_estrategia.pine`.
+  - Va en un gráfico de oro de 1 hora y se pone igual que el de la sección 14.
+  - El Probador de TradingView no ve lo que pasa dentro de la vela de 1 hora;
+    eso lo da la «lupa de barras» de los planes pagos. Por eso sus cifras
+    pueden salir distintas de las de arriba.
+
+**Los videos del 01-12, todos:**
+
+| Video | Qué trae | Lo que dio aquí |
+|---|---|---|
+| 1 · StrategyQuant | La Ruptura | La primera regla que gana en años que no se usaron para encontrarla (arriba) |
+| 2 · SimpleFX | Pivote y cruce de la EMA 12, en 5 minutos | Pierde: entre −0,07 y −0,09 R por operación |
+| 3 · GLD | Compra tras una caída de 0,75 % con el RSI de 3 en su mínimo | +92 pb por operación, pero entrar al azar los mismos días da +58 pb: gana porque el oro subió |
+| 4 · Qué es el trading | Criptomonedas y BingX; sin regla | De 7 a 9 de cada 10 pierden. Recomienda no usar apalancamiento alto y tener un tope de pérdida del día; el robot ya lo tiene (200 USD) |
+| 5 · Interactive Brokers | Cómo abrir la cuenta y comprar acciones; sin regla | Antes de poner plata real, verificar quién regula al bróker. Para Tickmill: qué entidad lleva la cuenta, [entidad de Tickmill de la cuenta] |
+| 6 · Cómo usar Claude | Rol, contexto, tarea y formato; pedir la fuente de cada dato; proyectos con instrucciones fijas | Este repositorio ya trabaja así: CLAUDE.md, la bitácora y las decisiones del auditor |
+
+## 18. ¿Por qué casi no aparecen patrones en el oro? (01-12-2026)
+
+Yesid preguntó el 01-12: «si el mercado de oro no es como boom o crash si no
+es un mercado que se mueve por noticias o cosas reales cómo es que en 17 años
+[…] no identifiques ni un solo patrón». Se midió en HistData (2009-2026), en
+dos mitades que no se tocan (2009-2017 y 2018-2026). Un patrón que se repite
+tiene el mismo signo en las dos; pb = 0,01 %, sin costos.
+
+**Lo que sí se repite, y mucho: CUÁNDO se mueve.**
+
+| Patrón | Lo que se midió | ¿Se repite? |
+|---|---|---|
+| La hora del día | La media hora más movida (9:30) se mueve 3,9 veces lo que la más quieta | Sí: las dos mitades se parecen en 0,97 (1 = idénticas) |
+| Los racimos | Después de una hora movida suele venir otra movida: correlación de 0,24 y 0,28 (t 55 y 58) | Sí |
+| El dato de empleo de EE. UU. (primer viernes, 8:30) | De 8:29 a 8:44 se mueve 41 pb; los otros viernes, 15 | Sí: 2,7 veces |
+
+**Lo que casi no se repite: HACIA DÓNDE se mueve.**
+
+| Patrón | Lo que se midió | ¿Sirve? |
+|---|---|---|
+| Reversión de minutos | Lo que sube en un minuto tiende a devolver un poco en el siguiente: correlación de −0,01 y −0,02 (t de −19 y −37) | Se repite siempre, pero vale centavos por onza y el spread cuesta de 0,20 a 0,40 USD |
+| La noche (19:00 a 3:00) | Casi toda la subida de 17 años pasó de noche: +10.052 pb, contra −579 pb de 8:00 a 17:00 | Con los precios reales de compra y venta quedan +1,2 pb por noche (t 0,7; sección 15) |
+| El día de la semana | Viernes: +12 y +7 pb | Débil (t 2,5 y 1,5) |
+| Seguir la tendencia de 20 días | 0 pb por día en las dos mitades | No |
+| El día siguiente a un día muy grande | Sin un signo fijo y sin t que alcance | No |
+| La dirección después del dato de empleo | Correlación de 0,13 (t 1,8) | No alcanza |
+| Impulso de 1 hora, 4 horas, 1 día y 1 mes | Correlaciones entre −0,02 y +0,04 | No |
+| Reversión de 1 semana | −0,03 en la primera mitad y −0,14 en la segunda (t −2,8) | Solo en una mitad: no se repite |
+
+**Por qué:**
+
+1. **El oro no es Boom ni Crash.** Esos índices de Deriv son sintéticos: los
+   genera un programa que mete un salto cada cierto número de ticks, en
+   promedio. Su patrón lo programó la empresa que los vende. El precio del oro
+   lo ponen millones de personas, bancos y fondos.
+2. **Las noticias mueven el precio, pero no se saben antes.** Por eso se sabe
+   CUÁNDO se va a mover (8:30, la apertura de Nueva York) y no HACIA DÓNDE:
+   eso depende del número que salga, y si se supiera antes ya estaría en el
+   precio.
+3. **Lo que se repite y paga, alguien ya lo está cobrando.** Bancos y fondos
+   con computadores buscan estos mismos patrones, y operan pagando una
+   fracción del spread de una cuenta como esta. Sobrevive lo que vale menos
+   que el spread (la reversión de minutos) o lo que exige aguantar meses en
+   rojo (la noche, la Ruptura).
+
+**Lo que sí deja:**
+
+- **La Ruptura** (sección 17): la primera regla que ganó en años que no se
+  usaron para encontrarla, y con precios reales.
+- **La volatilidad, para el riesgo:**
+  - medir el stop con el ATR, como hace la Ruptura;
+  - no poner un stop apretado a las 8:30;
+  - no entrar justo antes de un dato.
+
+## 19. El mapa del script: las próximas entradas y salidas posibles (02-12-2026)
+
+Yesid, 02-12, con la captura de la estrategia en el gráfico de 1 minuto: «como
+podriamos mejorar este scritp que nos de movientos o lineas de posibles
+entrdas con salidas … no te limites».
+
+La estrategia `oro_pro_estrategia.pine` trae ahora un **mapa de lo que
+viene**. Va en la sección 6 de sus ajustes y cada capa se apaga sola. **El mapa
+no cambia ninguna operación de la estrategia**; una prueba lo vigila. Son las
+líneas de lo que harían las reglas, no órdenes ni pronósticos.
+
+| Capa | Qué dibuja | Qué tanto creerle |
+|---|---|---|
+| Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
+| Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
+| Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
+| Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
+| El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
+| 8:30 del primer viernes | La línea del dato de empleo de EE. UU. | Ese rato se mueve 2,7 veces lo normal (sección 18) |
+| Tablero «Ahora» | Todo lo anterior en palabras, arriba a la derecha | — |
+
+**Cuando la entrada dice «(EMA)».** La estrategia entra en la vela que hace dar
+la vuelta al Supertrend, y solo si esa misma vela cierra también del lado bueno
+de la EMA de la tendencia. Si la EMA queda más allá de la línea del Supertrend,
+la entrada posible es la EMA, no la línea. Ejemplo del 02-12 a las 11:42:
+
+- el Supertrend daba la vuelta con un cierre arriba de 3.645,58 y la EMA iba en
+  unos 3.646,8;
+- una vela que cerrara en 3.646,00 hacía dar la vuelta al Supertrend sin comprar,
+  y quedaba la cruz gris;
+- una que cerrara en 3.647,00 sí compraba.
+
+Antes el mapa ponía «frenada ahora (precio bajo la EMA)», y no era cierto del
+todo: la EMA no frenaba la compra, subía el nivel.
+
+**Dónde van las etiquetas.** Junto a la última vela. Las líneas siguen hacia la
+derecha: 40 velas, que se cambian en «Largo de las líneas». Antes las etiquetas
+iban al final de las líneas, y los dos tableros, que van pegados a la derecha,
+las tapaban. Captura del 02-12 a las 12:00:
+
+- el tablero de resultados tapaba los números de TP1, TP2 y TP3 de la venta
+  posible;
+- el tablero «Ahora» tapaba la etiqueta del máximo de ayer (3.677,41).
+
+**Los números del cono.** Van en el renglón «Próxima hora» del tablero
+«Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
+En la punta del cono solo salen si el tablero «Ahora» está apagado. La punta
+queda una hora a la derecha de la última vela y arriba, justo donde va el
+tablero. Captura del 02-12 a las 14:19: «68 %: ±5,74» se veía borrosa detrás
+de «Filtros ahora». Pasar el texto a la izquierda de la punta, como se hizo a
+las 11:01, no alcanzó.
+
+**Por qué el tablero no da el precio de este segundo.** La estrategia calcula
+al cierre de cada vela (`calc_on_every_tick = false`), para que lo que muestra
+sea lo mismo que haría en el Probador. El tablero y las etiquetas usan el cierre
+de la última vela; el eje de la derecha va en vivo. Mientras la vela no cierre,
+pueden diferir unos centavos. En la captura de las 14:19:
+
+- el tablero decía «a 11,13 USD» de 3.651,47, o sea, un cierre de 3.662,60;
+- el eje iba en 3.663,08.
+
+**El cono, medido.** Sale de lo único que se repite casi igual en 17 años:
+cuánto se mueve el oro en cada media hora del día (sección 18). El perfil está
+en `mercados/oro/tradingview/perfil_volatilidad.json`.
+
+Cómo se calcula:
+
+1. Se toma lo que se movió cada minuto en las últimas 2 horas, descontando lo
+   que suele moverse esa media hora.
+2. Para la próxima hora se proyecta con el factor de cada media hora que viene.
+
+Se probó en HistData de 2009 a 2026, con una partida cada 15 minutos (285.856
+en total):
+
+| Partidas | Cono con el perfil: 68 % / 95 % | Cono plano: 68 % / 95 % |
+|---|---|---|
+| Todas | 70,5 % / 92,8 % | 70,2 % / 91,3 % |
+| De 8:00 a 10:00 | 69,4 % / 91,8 % | 55,2 % / 82,6 % |
+| De 19:00 a 3:00 | 70,1 % / 92,4 % | 73,5 % / 93,0 % |
+
+- **El perfil es lo que hace que sirva en la mañana.** Sin él, entre las 8:00 y
+  las 10:00 el cono se queda corto: el de 68 % solo acierta el 55 %.
+- **El de 95 % acierta un poco menos** (93 %): el oro da más saltos grandes de
+  los que supone una curva normal.
+- Las cuentas están en `mercados/oro/tradingview/cono.py` y sus pruebas, en
+  `tests/test_mercados/test_oro_mapa.py`.
+
+**Cómo se pone.** Igual que en la sección 14:
+
+1. Copie el `oro_pro_estrategia.pine` nuevo en el editor de Pine.
+2. Guárdelo encima del anterior y póngalo en el gráfico de 1 minuto.
+3. Las capas se prenden y se apagan en Configuración → Entradas → «6 · El
+   mapa».
+
+**Límites:**
+
+- **Aquí no se pudo compilar,** porque TradingView compila en sus servidores.
+  Se revisó con un lector de Pine y con las pruebas. Si al guardarlo sale un
+  error, se copia el mensaje y se corrige.
+- **El mapa y el tablero cambian al cerrar cada vela de 1 minuto,** no con
+  cada movimiento del precio: así trabaja la estrategia en TradingView. Por eso
+  la distancia a la próxima señal se cuenta desde el cierre de la última vela,
+  no desde el precio de ese segundo. Ejemplo, 02-12 a las 11:20:54:
+  - el tablero decía «11:20» y «a 2,39 USD», contados desde el cierre de la
+    vela de las 11:19 (3.645,95);
+  - el precio en pantalla ya iba en 3.645,52.
+- **La Ruptura necesita 200 velas de 1 hora** para el ATR del stop. Si el
+  gráfico de 1 minuto no las trae, usa el ATR de 50 velas y lo dice en la
+  etiqueta.
+- **La Ruptura del mapa** se calcula con el precio del gráfico. El robot compra
+  con el precio de compra (ask), que va el spread más arriba.
+- **El dato de empleo** casi siempre es el primer viernes del mes, pero no
+  siempre: por eso dice «probable».
 
 ---
 

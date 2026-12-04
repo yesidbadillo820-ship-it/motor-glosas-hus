@@ -279,6 +279,8 @@ class TestPensarAFondo:
             + _MAS
             + _funcion("_correrLote")
             + "function _loteMarcar(){} function _lotePintarProgreso(){}"
+            # MG-24 (24-11-2026): _correrLote junta la misma glosa antes de analizar.
+            + "function _loteAgrupar(lista){ return lista; }"
             + "function procesarConceptosSecuencial(){ return Promise.resolve(); }"
             + "window._lote = {total: 2}; PA_IA.modo = 'profundo';"
         )

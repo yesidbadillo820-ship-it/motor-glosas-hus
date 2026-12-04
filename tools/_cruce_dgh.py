@@ -47,7 +47,12 @@ COLUMNAS_DGH_SERVICIOS = {
     # alias, el 831207A de la capsulorrafia salía como 831207. Y el de SALUD
     # TOTAL del 13-10 trae «SERVICIOS FACTURADOS DGH»: sin él, DGH rechazó 15
     # renglones (129A02 por 129A02H, 903883 por 903883H, 890475 por 39140H-11…).
+    # 26-11-2026: el de FAMISANAR del 23-NOV trae «SERVICIOS SGH», con S. Sin
+    # el alias, DGH rechazó 178 renglones (897011 por 897011S1, 5DSA01 por
+    # 5DSA01S1…).
     "codigo": {
+        "SERVICIOS SGH",
+        "SERVICIOS_SGH",
         "SERVICIOS FACTURADOS DGH",
         "SERVICIOS_FACTURADOS_DGH",
         "SERVICIO DGH",
@@ -447,10 +452,17 @@ class LineaDgh:
         self.usos = 0
 
 
-def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
+def leer_servicios_dgh(
+    ruta: Path, avisar=None, exigir_codigo: bool = False
+) -> dict[str, list[LineaDgh]]:
     """{factura: [servicios facturados]} desde el export del DGH.
 
     `avisar` es una función tipo `logger.warning` para los avisos no fatales.
+    Con `exigir_codigo`, si el export no trae la columna del código del DGH
+    se para en vez de irse por el CUPS (DGH-13): el CUPS no lleva el sufijo
+    (897011 por 897011S1, 903883 por 903883H) y DGH rechaza esos renglones.
+    Lo usa el botón «Objeciones DGH», donde ese aviso se perdía entre los demás
+    (FAMISANAR 23-NOV, 26-11-2026: 178 renglones rechazados).
     """
     from openpyxl import load_workbook
 
@@ -475,6 +487,14 @@ def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
                 f"{ruta.name} no trae ninguna columna de código de servicio "
                 "(SERVICIOS DGH / SLNSERPRO_CUPS / CODIGO_MEDICAMENTO): sin eso el "
                 f"cruce dejaría SLNSERPRO vacío. Encabezados leídos: {[h for h in headers if h]}"
+            )
+        if "codigo" not in idx and exigir_codigo:
+            raise ValueError(
+                f"{ruta.name} no trae la columna del código del DGH (SERVICIOS DGH), y con el "
+                "CUPS DGH rechaza los procedimientos: «la cuenta por cobrar no tiene asociado el "
+                "servicio» (897011 por 897011S1). Encabezados leídos: "
+                f"{[h for h in headers if h]}. Si la columna viene con otro nombre, pásele el "
+                "export a Claude para agregarlo (DGH-13)."
             )
         if "codigo" not in idx and avisar is not None:
             avisar(
@@ -1027,14 +1047,25 @@ def avisos_de_valor(
 
     **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
     manda la regla. Sólo le avisa al auditor para que lo reclame.
+
+    Si la glosa repetida va con códigos distintos, el aviso lo dice: DGH suma
+    los códigos de un servicio y devuelve el archivo con «El TOTAL de conceptos
+    objetados al servicio … es mayor que el valor del servicio» (lote FAMISANAR
+    del 20-NOV, 25-11-2026). El 23-11 se había dicho que cada código cabía solo,
+    y no es así.
     """
     if not servicios_dgh:
         return []
     glosado: dict[tuple[str, str], int] = defaultdict(int)
+    por_glosa: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for r in renglones:
         cod = str(r.get("slnserpro") or "").strip()
         if cod:
-            glosado[(str(r.get("factura") or ""), cod)] += int(r.get("valor") or 0)
+            clave = (str(r.get("factura") or ""), cod)
+            glosado[clave] += int(r.get("valor") or 0)
+            glosa = str(r.get("codigo_glosa") or "").strip().upper()
+            if glosa:
+                por_glosa[clave][glosa] += int(r.get("valor") or 0)
 
     avisos: list[str] = []
     for (factura, cod), suma in sorted(glosado.items()):
@@ -1043,11 +1074,19 @@ def avisos_de_valor(
             linea.valor for linea in servicios_dgh.get(factura, []) if variantes & linea.codigos
         )
         if facturado and suma > facturado:
-            avisos.append(
+            aviso = (
                 f"{factura} · servicio {cod}: la entidad objeta ${suma:,} y el hospital "
                 f"facturó ${facturado:,} — ${suma - facturado:,} de más. Revisar si "
                 "glosaron dos veces el mismo renglón."
             )
+            glosas = por_glosa.get((factura, cod), {})
+            if len(glosas) > 1:
+                aviso += (
+                    f" Van con códigos de glosa distintos ({' y '.join(sorted(glosas))}), y DGH "
+                    "suma los códigos de un servicio: lo devuelve con «El TOTAL de conceptos "
+                    "objetados al servicio … es mayor que el valor del servicio»."
+                )
+            avisos.append(aviso)
     return avisos
 
 
@@ -1189,10 +1228,19 @@ def _columnas_reporte(entidad: str) -> tuple[tuple[str, int], ...]:
     )
 
 
-def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la entidad") -> None:
+def escribir_reporte_cruce(
+    trazas: list[dict],
+    salida: Path,
+    entidad: str = "la entidad",
+    fuera: list[dict] | None = None,
+) -> None:
     """Excel de trabajo del auditor: CRUCE (todo), REVISAR (lo que hay que
     confirmar a mano) y RESUMEN por factura. No es el archivo que se sube:
-    es el respaldo de por qué cada objeción quedó con ese servicio."""
+    es el respaldo de por qué cada objeción quedó con ese servicio.
+
+    `fuera` son los renglones de la entidad que no van en el archivo (el
+    servicio glosado más veces de las que está facturado, DGH-19): salen al
+    final de REVISAR, con su aviso, y no cuentan en CRUCE ni en RESUMEN."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
@@ -1244,6 +1292,7 @@ def escribir_reporte_cruce(trazas: list[dict], salida: Path, entidad: str = "la 
     ws2 = wb.create_sheet("REVISAR")
     encabezar(ws2, columnas)
     pendientes = [t for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE")]
+    pendientes += list(fuera or [])
     for i, t in enumerate(pendientes, start=2):
         for col, valor in enumerate(fila(t), start=1):
             ws2.cell(row=i, column=col, value=valor)

@@ -157,3 +157,26 @@ def _limite_de_analisis_en_cero():
         except Exception:  # pragma: no cover - según la versión de slowapi
             pass
     yield
+
+
+@pytest.fixture(autouse=True)
+def _resumen_de_la_bandeja_sin_guardar():
+    """23-11-2026 (T4.3 del encargo): el resumen de la bandeja se guarda 30 s en la
+    memoria del proceso. Una prueba no puede heredar las cifras que guardó otra, sobre
+    otra base: cada una empieza sin ellas."""
+    m = sys.modules.get("app.services.bandeja_glosas")
+    if m is not None and hasattr(m, "olvidar_resumen"):
+        m.olvidar_resumen()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _soportes_sin_recordar():
+    """03-12-2026: `pdf_service` recuerda el texto de cada archivo que leyó (por la huella
+    de sus bytes) mientras el proceso esté vivo, para no leer los mismos soportes en cada
+    glosa de una factura. Una prueba que arma un PDF de mentira, o que cambia el lector o
+    el OCR, no puede dejarle ese texto a la siguiente: cada una empieza sin nada leído."""
+    m = sys.modules.get("app.services.pdf_service")
+    if m is not None and hasattr(m, "olvidar_lo_leido"):
+        m.olvidar_lo_leido()
+    yield

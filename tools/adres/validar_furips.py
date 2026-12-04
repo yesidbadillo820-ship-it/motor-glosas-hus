@@ -828,7 +828,7 @@ def parse_fecha_flexible(valor: str) -> date | None:
         try:
             return datetime.strptime(v[:10], fmt).date()
         except ValueError:
-            pass
+            pass  # adorno: se prueba el formato siguiente
     m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{4})", v)
     if m:
         try:
@@ -907,7 +907,7 @@ def cargar_json_tolerante(ruta: Path):
             with ruta.open(encoding=enc) as fh:
                 return json.load(fh)
         except (UnicodeDecodeError, json.JSONDecodeError):
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, devuelve None y el informe lo marca ERROR
         except OSError:
             return None
     return None
@@ -918,7 +918,7 @@ def leer_texto_tolerante(ruta: Path) -> str:
         try:
             return ruta.read_text(encoding=enc)
         except UnicodeDecodeError:
-            continue
+            continue  # adorno: se prueba la codificación siguiente
         except OSError as e:
             logger.error(f"No pude leer {ruta}: {e}")
             return ""
@@ -994,14 +994,14 @@ def _preparar_ocr() -> tuple[str | None, object]:
             pytesseract.pytesseract.tesseract_cmd = ruta_tess
             motor = ("tesseract", pytesseract)
     except ImportError:
-        pass
+        pass  # adorno: sin pytesseract, se prueba el otro motor de OCR; abajo se dice cuál quedó
     if motor[0] is None:
         try:
             from rapidocr_onnxruntime import RapidOCR
 
             motor = ("rapidocr", RapidOCR())
         except Exception:
-            pass
+            pass  # adorno: sin RapidOCR, no hay OCR: los PDF escaneados salen sin texto
     _ocr_motor = motor
     if motor[0]:
         logger.info(f"  Motor OCR disponible para PDF escaneados: {motor[0]}")
@@ -1073,7 +1073,7 @@ def _motores_disponibles() -> list[str]:
             __import__(modulo)
             motores.append(modulo)
         except ImportError:
-            continue
+            continue  # adorno: un lector de PDF que no está instalado no se usa
     return motores
 
 

@@ -36,7 +36,7 @@ def auditar(
         )
         db.commit()
     except Exception:
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
 
 def encolar(

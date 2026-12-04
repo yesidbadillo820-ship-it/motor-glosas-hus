@@ -24,12 +24,13 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
 from app.database import get_db
 from app.models.db import UsuarioRecord
+from app.models.schemas import CanalDeLaVentanaOut
 from app.repositories.audit_repository import AuditRepository
 from app.services import bandeja_glosas as svc
 
@@ -108,6 +109,8 @@ class ResumenOut(BaseModel):
     no_listas: CifraOut
     sin_calificar: SinCalificarOut
     ratificadas: CifraOut
+    # PN-80: los borradores del piloto automático, para aprobar.
+    para_aprobar: CifraOut = CifraOut(glosas=0, valor=0)
     entidades_con_abiertas: int
     por_entidad: list[EntidadGlosadaOut]
     total_entidades: int
@@ -136,6 +139,8 @@ class CasoOut(BaseModel):
     dias: Optional[int] = None
     responsable: Optional[str] = None
     workflow_state: Optional[str] = None
+    # PN-69: sin respuesta en el motor, «Marcar radicada» pide el motivo.
+    con_respuesta: bool = False
     auditor_email: Optional[str] = None
     numero_nota_credito: Optional[str] = None
 
@@ -149,6 +154,25 @@ class ValoresOut(BaseModel):
     recuperado: float = 0
 
 
+class SoporteDelSelloOut(BaseModel):
+    """Un soporte que el sello halló: el documento, el archivo y la página."""
+
+    documento: str = ""
+    archivo: str = ""
+    pagina: Optional[int] = None
+
+
+class SelloOut(BaseModel):
+    """El sello de la evidencia del escrito de un ítem (F2, PU-32): VERIFICADO,
+    NO_VERIFICADO, REFUTADO, ESCRITO_CAMBIO o SIN_SELLO, con su motivo."""
+
+    estado: str
+    motivo: str = ""
+    soportes: list[SoporteDelSelloOut] = Field(default_factory=list)
+    sellado_en: Optional[str] = None
+    sello_anterior: Optional[str] = None
+
+
 class ConceptoOut(BaseModel):
     codigo: Optional[str] = None
     nombre: Optional[str] = None
@@ -156,6 +180,9 @@ class ConceptoOut(BaseModel):
     servicio: Optional[str] = None
     valor_objetado: float = 0
     motivo_entidad: Optional[str] = None
+    # F2 (02-12-2026): solo en los ítems de verdad (los de `conceptos_glosa`). La
+    # glosa sin ítems no lleva sello: no entra en el indicador 3.
+    sello: Optional[SelloOut] = None
 
 
 class PruebaOut(BaseModel):
@@ -187,6 +214,66 @@ class VeredictoOut(BaseModel):
     confianza_nivel: Optional[str] = None
 
 
+class PilotoOut(BaseModel):
+    """Lo que decidió el piloto automático de un borrador (PN-80)."""
+
+    confianza: Optional[float] = None
+    riesgo: str = ""
+    regla: str = ""
+    modelo: str = ""
+    cuando: Optional[str] = None
+    nota: Optional[str] = None
+    detenida_por_ocr: bool = False
+    se_puede_liberar: bool = False
+
+
+class EnvioDelMotorOut(BaseModel):
+    """Si el motor puede enviar el correo él mismo desde el buzón del hospital
+    (P-258): `modo` «prueba» (solo al mismo buzón) o «real». Nunca la clave."""
+
+    configurado: bool = False
+    desde: Optional[str] = None
+    modo: str = "prueba"
+
+
+class ValoresDelCorreoOut(BaseModel):
+    """Lo glosado y lo aceptado que dice la carátula del PDF que se manda (26-11-2026)."""
+
+    glosado: float = 0
+    aceptado: float = 0
+
+
+class CorreoDeRespuestaOut(BaseModel):
+    """Cómo se manda por correo la respuesta a esta entidad (P-160, 26-11-2026)."""
+
+    entidad: str
+    etapa: Optional[str] = None
+    desde: Optional[str] = None
+    para: list[str] = []
+    asunto: str
+    texto: str
+    adjuntos: Optional[str] = None
+    fuente: Optional[str] = None
+    motor: Optional[EnvioDelMotorOut] = None
+    valores: Optional[ValoresDelCorreoOut] = None
+    #: 27-11-2026: «PLANTILLA» (app/data/correo_de_respuesta_de_glosas.json, confirmado
+    #: con un correo enviado) o «FICHA» (las direcciones de la ficha de Cartera, que la
+    #: ventana pide revisar antes de enviar).
+    origen: str = "PLANTILLA"
+    por_confirmar: bool = False
+    tambien_en_fisico: bool = False
+    #: PN-92 (30-11-2026): el nombre del PDF si la entidad lo recibe con otro que el de
+    #: la factura (SANITAS: «{gi}.pdf») y el Excel que va pegado al correo, si lo pide
+    #: («900006037.xlsx»).
+    nombre_del_pdf: Optional[str] = None
+    excel: Optional[str] = None
+    #: 30-11-2026 (SALUD MIA): la entidad se contesta en su plataforma y este correo es
+    #: para cuando la plataforma no deja responder. La ventana de «Marcar radicada» lo
+    #: ofrece con un botón, en vez de pedirlo siempre.
+    opcional: bool = False
+    plataforma: Optional[str] = None
+
+
 class FichaOut(BaseModel):
     id: int
     caso: CasoOut
@@ -194,6 +281,11 @@ class FichaOut(BaseModel):
     conceptos: list[ConceptoOut]
     escrito: EscritoOut
     veredicto: VeredictoOut
+    piloto: Optional[PilotoOut] = None
+    correo_de_respuesta: Optional[CorreoDeRespuestaOut] = None
+    #: 27-11-2026: por dónde se contesta la entidad, y el robot del portal si la radica
+    #: desde la ventana de «Marcar radicada».
+    canal: Optional[CanalDeLaVentanaOut] = None
 
 
 class SoporteOut(BaseModel):
@@ -257,7 +349,7 @@ def _auditar(
             ip=request.client.host if request.client else None,
         )
     except Exception:  # noqa: BLE001 — la auditoría nunca tumba la respuesta
-        pass
+        pass  # adorno: AuditRepository.registrar ya avisa si no pudo anotar ([REGISTRO])
 
 
 def _glosa(db: Session, glosa_id: int):
@@ -280,6 +372,7 @@ def lista(
     causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
     vence: bool = False,
     vencidas: bool = False,
+    para_aprobar: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -297,6 +390,52 @@ def lista(
         causal=causal,
         vence=vence,
         vencidas=vencidas,
+        para_aprobar=para_aprobar,
+    )
+
+
+class UbicacionOut(BaseModel):
+    """En qué página de la lista cae una glosa (T2.3). `pagina` es 0 si no está."""
+
+    pagina: int
+    total: int
+    por_pagina: int
+
+
+@router.get("/ubicacion", response_model=UbicacionOut)
+def ubicacion(
+    glosa: int = Query(..., ge=1),
+    alcance: str = Query("mias", pattern="^(mias|todas)$"),
+    vista: str = Query("abiertas", pattern="^(abiertas|cerradas|todas)$"),
+    entidad: str = "",
+    estado: str = "",
+    veredicto: str = Query("", pattern="^(|LISTO|NO_LISTO|SIN)$"),
+    q: str = Query("", max_length=80),
+    por_pagina: int = Query(30, ge=5, le=svc.POR_PAGINA_MAX),
+    causal: str = Query("", pattern="^([A-Za-z]{2})?$"),
+    vence: bool = False,
+    vencidas: bool = False,
+    para_aprobar: bool = False,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """T2.3 del encargo del 23-11-2026: con los mismos filtros de la lista, en qué
+    página cae la glosa, para que un enlace a una glosa de otra página la muestre."""
+    return svc.ubicacion(
+        db,
+        current_user,
+        glosa,
+        por_pagina=por_pagina,
+        alcance=alcance,
+        vista=vista,
+        entidad=entidad,
+        estado=estado,
+        veredicto=veredicto,
+        q=q,
+        causal=causal,
+        vence=vence,
+        vencidas=vencidas,
+        para_aprobar=para_aprobar,
     )
 
 
@@ -363,6 +502,124 @@ def ficha(
         return svc.ficha(db, current_user, glosa_id)
     except svc.GlosaNoEncontrada as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+class HitoOut(BaseModel):
+    """Uno de los cinco hitos del reloj de la factura (F1, PU-30)."""
+
+    numero: int
+    clave: str
+    nombre: str
+    de_quien: str
+    dias_habiles: int
+    desde: str
+    hasta: str
+    fuente: str
+    estado: str
+    inicio: Optional[str] = None
+    limite: Optional[str] = None
+    cumplido_en: Optional[str] = None
+    dias_restantes: Optional[int] = None
+    dias_usados: Optional[int] = None
+    urgencia: str
+    texto: str
+    cuantas: dict[str, int] = Field(default_factory=dict)
+
+
+class RelojOut(BaseModel):
+    """El reloj de los cinco hitos de la factura de la glosa. Con la bandera
+    RELOJ_CINCO_HITOS apagada (PU-30.5) solo dice `encendido: false`."""
+
+    encendido: bool
+    factura: Optional[str] = None
+    glosas: int = 0
+    urgencia: Optional[str] = None
+    texto: Optional[str] = None
+    manda: Optional[str] = None
+    hitos: list[HitoOut] = Field(default_factory=list)
+
+
+@router.get("/{glosa_id:int}/reloj", response_model=RelojOut)
+def reloj(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Los cinco plazos de la factura y su estado único (F1 del plan único)."""
+    try:
+        return svc.reloj_de_la_factura(db, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+class RenglonDeLaFichaOut(BaseModel):
+    """Un dato de la ficha del pagador, con el archivo de donde salió."""
+
+    texto: str
+    archivo: str
+    detalle: str = ""
+
+
+class CampoDeLaFichaOut(BaseModel):
+    """Uno de los cinco campos: formato, soportes, canal, plazo o cláusula.
+    Sin renglones, `sin_dato` dice por qué."""
+
+    clave: str
+    titulo: str
+    renglones: list[RenglonDeLaFichaOut] = Field(default_factory=list)
+    sin_dato: Optional[str] = None
+
+
+class FichaDelPagadorOut(BaseModel):
+    """Lo que exige la entidad de la glosa (F3 del plan único). Si ningún
+    registro la conoce, `con_ficha` es False y `sin_ficha` lo dice."""
+
+    entidad: str
+    nit: Optional[str] = None
+    con_ficha: bool
+    sin_ficha: Optional[str] = None
+    campos: list[CampoDeLaFichaOut] = Field(default_factory=list)
+    avisos: list[str] = Field(default_factory=list)
+    revisados: list[str] = Field(default_factory=list)
+
+
+@router.get("/{glosa_id:int}/ficha-del-pagador", response_model=FichaDelPagadorOut)
+def ficha_del_pagador(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Lo que exige la entidad de la glosa: formato, soportes, canal, plazo y
+    cláusula, cada dato con el archivo de donde salió (F3 del plan único). Solo
+    lee; nunca muestra usuarios ni claves."""
+    try:
+        return svc.ficha_del_pagador(db, glosa_id)
+    except svc.GlosaNoEncontrada as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+class GiDelDiaOut(BaseModel):
+    """El GI con que el mismo usuario ya radicó hoy otra glosa de la misma entidad
+    (PN-87). Vacío si no hay."""
+
+    consecutivo: Optional[str] = None
+    factura: Optional[str] = None
+    entidad: Optional[str] = None
+
+
+@router.get("/{glosa_id:int}/gi-del-dia", response_model=GiDelDiaOut)
+def gi_del_dia(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """PN-87 (Yesid, 26-11-2026): «cuando son de la misma entidad y las respondo el
+    mismo dia les coloco el mismo GI». La ventana de «Marcar radicada» lo propone. Solo
+    mira lo que radicó quien pregunta: cada gestor saca su GI. La lógica vive en
+    `app/services/gi_del_dia.py`."""
+    from app.services.gi_del_dia import gi_del_dia_de_la_glosa
+
+    return gi_del_dia_de_la_glosa(db, _glosa(db, glosa_id), current_user) or GiDelDiaOut()
 
 
 @router.get("/{glosa_id:int}/soportes", response_model=SoportesOut)

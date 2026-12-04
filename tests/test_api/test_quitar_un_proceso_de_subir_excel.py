@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, inspect, text
@@ -287,7 +286,9 @@ class TestLaBaseQueYaExisteEnElPc:
     }
 
     def _de_la_lista_del_arranque(self) -> dict[str, str]:
-        fuente = (Path(__file__).resolve().parents[2] / "app" / "main.py").read_text("utf-8")
+        from tests.codigo_del_arranque import codigo_del_arranque
+
+        fuente = codigo_del_arranque()
         return dict(re.findall(r'\("procesos_entrada", "(\w+)", "([^"]+)"\)', fuente))
 
     def test_las_tres_estan_en_la_lista_del_arranque(self):

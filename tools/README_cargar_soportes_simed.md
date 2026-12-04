@@ -34,7 +34,12 @@ Para 25-100 notas por acta, hacerlo a mano es jornada completa. El bot
 automatiza las 3 pasadas con manejo de:
 
 - **Idempotencia**: si volvés a correrlo, las facturas ya cargadas detectan
-  el mensaje "YA_PROCESADA" y se saltan.
+  el mensaje "YA_PROCESADA" y se saltan. Antes de saltarla, recarga la
+  grilla y filtra otra vez (23-11-2026).
+- **Sesión nueva después de una falla** (23-11-2026): si una factura no
+  termina en OK, YA_PROCESADA o FALTAN_ARCHIVOS, cierra la sesión y vuelve a
+  entrar al portal antes de la siguiente. Las YA_PROCESADA que salen después
+  de una falla, sin un OK en medio, llevan un aviso y se listan al final.
 - **Validación de la NC contra el CUV**: si tipea con `fill()` el portal
   rechaza con "el código digitado no corresponde con el CUV" — el bot usa
   `page.keyboard.type()` para disparar la validación nativa.
@@ -102,12 +107,23 @@ en el historial.
 
 ### 3.0 Login (una sola vez)
 
-`GET` a `https://auditool25.tool.com.co/gamexamplelogin.aspx` →
-escribe usuario y password → Enter (si no submitea, click en el botón;
-si sigue disabled, fuerza submit por JS).
+`GET` a la página de entrada del portal (`gamexamplelogin.aspx`). El robot
+escribe el usuario y la clave y oprime Enter. Si a los 20 segundos sigue en la
+entrada, oprime «Ingresar»: el botón `BTNENTER`, que en los dos portales es un
+`<input type="button">`.
 
-Espera el menú lateral con `Procesos` como señal de éxito. La sesión queda
-abierta para todas las facturas del lote.
+La señal de que entró es `index.aspx` o el menú lateral con `Procesos`. La sesión
+queda abierta para todas las facturas del lote.
+
+Si no entra, el robot no sube nada y lo dice: deja cada nota en `SIN_INTENTAR`
+con el porqué, con lo que mostró el portal, y un pantallazo en
+`debug_screenshots\` (`*_no_entro.png`). Termina con código 2.
+
+Hasta el 24-11-2026 esperaba 3 segundos, buscaba un `<button>` «Ingresar»
+que no existe y al final enviaba el formulario por JS, que en GeneXus no entra.
+En el SIMED no se notaba, porque el Enter entraba rápido. En el primer piloto
+de la Armada, más lenta, el robot se rindió con un error largo de Python, y
+Yesid entró a mano con la misma clave.
 
 ### 3.1 PASADA 1 — Filtrar + Editor + NC + Subir soportes
 
@@ -192,16 +208,32 @@ Estado del reporte: `OK`.
 
 ## 4) Estados posibles del reporte
 
+Son los que escribe el robot (revisado contra el código el 23-11-2026; hasta
+ese día esta tabla traía `NO_EN_GRILLA` y `AMBIGUO`, que el robot no escribe).
+Solo `OK` quiere decir «enviada y confirmada». La misma tabla está en
+`docs/CONTEXTO_DISPENSARIO_NOTAS.md`, y una prueba revisa que las dos tengan
+todos los estados del código.
+
 | Estado | Significado |
 |---|---|
-| `OK` | Las 3 pasadas se ejecutaron y el portal devolvió "Registro completado". |
-| `YA_PROCESADA` | El portal dice que esta factura ya tiene NC + soportes cargados. El bot la salta limpio. |
+| `OK` | Las 3 pasadas se ejecutaron, el mensaje del portal no fue de rechazo (lo normal: "Registro completado") y la ventanita se cerró. En `rta-glosa`, además, el mensaje tiene que ser de éxito. |
+| `YA_PROCESADA` | Ni con la grilla recargada aparece la factura: ya se envió, o el acta no está en el portal. El bot no la toca. Si el detalle dice «Salió después de una falla», se confirma en el SIMED. |
 | `FALTAN_ARCHIVOS` | Falta el PDF, el XML o (si lo requiere) el JSON CUV en la carpeta. |
-| `NO_EN_GRILLA` | El filtro no devolvió ninguna fila — la factura no está en estado conciliado en el portal (puede que ya esté procesada por otra ruta o no exista). |
-| `AMBIGUO` | El filtro devolvió más de una fila — necesita revisión manual. |
+| `SIN_CARPETA` | La nota está en la `--lista`, pero no hay carpeta con su `NC_*.pdf`. |
+| `OK_NO_EN_GRID` | En la pasada 3 la factura ya no estaba en la grilla: se finalizó antes del botón verde. Se confirma en el SIMED. |
+| `OK_SIN_IFRAME` | Tras el botón verde no salió la ventanita de mensajes; el bot pulsó un «Confirmar» de la página. Se confirma en el SIMED. |
+| `OK_POPUP_ABIERTO` | Como `OK`, pero la ventanita del mensaje no se cerró. |
+| `SIN_CONFIRMACION` | Pulsó el botón verde y el portal no mostró ningún mensaje ni botón en 30 segundos: no se sabe si quedó enviada. Se confirma en el SIMED. (Hasta el 23-11-2026 esperaba 15, y así salió la HUS452537, que sí tenía «Registro completado».) |
+| `SIN_FILA` | En la pasada 3 no encontró la fila de la factura. |
+| `SIN_BOTON_VERDE` | No encontró el botón verde de la fila. |
+| `SIN_CONFIRMAR: <mensaje>` | (`rta-glosa`) El mensaje del portal no es de éxito; va tal cual. |
 | `RECHAZADA: <motivo>` | El portal rechazó la NC (típico: "el código digitado no corresponde con el CUV"). El bot capturó el texto del error para diagnóstico. |
+| `ACEPTADO_NO_CUADRA` | (`rta-glosa`) El aceptado del portal no es el valor de la nota; no se tocó nada. |
+| `SOPORTE_RECHAZADO` | El portal abrió su «RESULTADO DE ERRORES» al subir o al Confirmar la ventanita. La nota no se envió. |
+| `NOTA_CON_OTRO_NUMERO` | Una fila de la tabla ya tiene la nota escrita distinto (`337442` / `NCDGH337442`). No se tocó nada. |
 | `TIMEOUT` | Algún paso superó el límite de espera (portal lento o cuelgue). |
 | `ERROR` | Excepción no clasificada. Mirar el screenshot de `debug_screenshots\`. |
+| `SIN_INTENTAR` | El bot paró antes de llegar a ella (no pudo volver a entrar al portal después de una falla). Se corre otra vez con `--lista`. |
 
 ---
 
@@ -272,6 +304,72 @@ Sin `--con-cabeza` corre headless = más rápido.
 
 ---
 
+### El portal de la Armada (`--portal armada`, desde el 24-11-2026)
+
+Yesid pidió subir la nota 277775 del Hospital Naval de Cartagena (acta 920) a
+`armada.tool.com.co`. Es el mismo programa del SIMED, de AUDITOOL. El 24-11-2026
+se comprobó así, sin entrar:
+
+- las dos páginas de entrada (`gamexamplelogin.aspx`) son iguales, campo por
+  campo, y fueron compiladas el mismo 14-10-2026;
+- las pantallas que usa el robot (`glosasfacturaconww.aspx` y
+  `glosasfacturaww.aspx`) existen con el mismo nombre en los dos portales.
+
+Por eso es el mismo robot, con `--portal armada`:
+
+- **La clave.** El usuario y la clave salen de `ARMADA_USER` y
+  `ARMADA_PASSWORD`. Si no están, el robot los pregunta al arrancar: la clave no
+  se ve al escribirla y no queda guardada en ningún archivo. Nunca se escribe en
+  el comando.
+- **La carpeta de la nota** se arma igual que en el Dispensario, con
+  `notas_acta_dispensario.py --desde-los-pdf`. Hay que agregar
+  `--tercero 901541021`, el tercero del Hospital Naval en el DGH; sin eso, el bot
+  la deja por fuera porque no es del Dispensario.
+
+Los comandos, en sesión normal y sin administrador:
+
+```cmd
+cd C:\motor-glosas\repo
+py tools\notas_acta_dispensario.py --desde-los-pdf --numero-acta 920 --tercero 901541021 --pdfs "<carpeta PDF_NC>" --destino "<carpeta NOTAS>"
+py tools\cargar_soportes_simed.py --portal armada --destino "<carpeta NOTAS>" --solo 338135 --con-cabeza --reporte "<carpeta>\reporte_carga_armada.csv" --evidencias-dir "<carpeta>\EVIDENCIA"
+```
+
+El primer cargue en la Armada es un piloto de una nota, con `--con-cabeza`. Si
+el portal de la Armada tiene alguna pantalla distinta, el robot para y deja en
+`debug_screenshots\` el pantallazo y la lista de campos, que es lo que hace
+falta para ajustarlo.
+
+**El piloto del 26-11-2026.** El robot entró, encontró la HUS551353, escribió la
+nota 338135 en «Nota Credito Conciliacion» y la guardó. El botón verde contestó
+«pendiente por cargar soportes obligatorios correspondientes a la NC. CUV, NC,
+XML»: no subió ningún soporte.
+
+- La Armada todavía tiene la página de antes de «Facturas Conciliadas», la de un
+  solo campo. El SIMED del Dispensario la cambió por la tabla el 09-11.
+- En esa página el robot metía los tres soportes en la ventanita y confirmaba
+  sin pulsar «Iniciar subida», así que los tres se quedaban en cola. Antes
+  esperaba 25 s el nombre «NC_338135_», que las carpetas con el NCDGH no
+  traen.
+- Ahora la página de un solo campo sube igual que la tabla:
+  - pulsa «Iniciar subida» y espera los tres «Activo»;
+  - al confirmar, mira si sale el «RESULTADO DE ERRORES». Si sale, para con
+    `SOPORTE_RECHAZADO`.
+
+**El número va completo también en esa página (desde el 02-12-2026).** Ya con el
+arreglo, a las 11:40 del 26-11, el robot pulsó «Iniciar subida» y, al confirmar, el
+portal abrió su «RESULTADO DE ERRORES»: «El Numero de la NC no corresponde con el
+reportado ante el Ministerio - HUS551353» (pantallazo
+`debug_screenshots\114053_soporte_rechazado_al_confirmar_338135.png`, que Yesid
+mandó el 02-12). El robot escribía el número solo, 338135. Ahora escribe el
+completo del XML, NCDGH338135, y sube los soportes con ese mismo número
+(`NC_NCDGH338135_HUS551353.pdf`, y el XML y el CUV igual), como en la tabla
+(09-11) y en la respuesta de glosa (14-10). Las actas 858 y 869 se cargaron con
+el número solo, antes de que el portal lo comparara con el Ministerio.
+
+**El aviso de la clave.** Si falta uno de los dos datos, el robot dice cuál: el
+usuario o la clave. El 26-11 decía «No encontré guardados el usuario y la
+clave» con la clave guardada, y parecía que no la iba a usar.
+
 ## 7) Soportes y evidencia de cada decisión
 
 | Decisión de diseño | Por qué — caso real que la motivó |
@@ -280,6 +378,8 @@ Sin `--con-cabeza` corre headless = más rápido.
 | **`page.keyboard.type()`** en lugar de `fill()` para la NC | GeneXus valida la NC contra el CUV solo cuando recibe `keyup` reales. Con `fill()` el portal devolvía "el código digitado no corresponde con el CUV" siempre. |
 | **Detección de "Soportes ya subidos"** | En la pasada 2, el modal de soportes se cierra solo si los archivos ya están — el bot detecta ese caso y salta la subida en vez de fallar. |
 | **`YA_PROCESADA` como estado válido** (no error) | Una corrida interrumpida puede dejar algunas notas a medias y otras ya completas. Al re-correr, el bot las salta sin contar como error. |
+| **La ventanita del botón verde se espera dos veces 15 s**, con el pantallazo de diagnóstico en medio | 23-11-2026, HUS452537: el pantallazo de diagnóstico, tomado a los 15 s, ya mostraba «Registro completado». El robot la dejó en `SIN_CONFIRMACION` sin pulsar Confirmar. Prueba: `tests/test_tools/test_simed_ventanita_tarde.py`. |
+| **Sesión nueva después de una falla, y aviso en las `YA_PROCESADA` que siguen** | 23-11-2026, acta 918: tras un `SIN_CONFIRMACION` y un `TIMEOUT`, cinco facturas salieron `YA_PROCESADA` («no aparece en la grilla») y eran falsas. Una segunda corrida, con el navegador nuevo, las envió. Prueba: `tests/test_tools/test_simed_sin_ya_procesada_falsa.py`. |
 | **Reporte CSV con flush cada N** | Si la red cae o el portal expira la sesión, querés saber hasta dónde llegó la corrida. |
 | **Ícono verde por imagen `ActionExportFile2.png`** | El portal usa imágenes sin texto en la columna de acciones — el bot busca por nombre del recurso para evitar romperse si cambia el alt-text. |
 

@@ -193,8 +193,37 @@ def _mi_cadena() -> set:
         for padre in psutil.Process(os.getpid()).parents():
             cadena.add(padre.pid)
     except Exception:
-        pass
+        pass  # adorno: sin psutil, la cadena es solo este proceso
     return cadena
+
+
+def _escucha_en(psutil, proc, puerto: str) -> bool | None:
+    """¿Ese motor, o uno de sus hijos, escucha en su puerto? None si no se puede mirar.
+
+    C1 del plan del fin de semana (27-11-2026): un motor que se está cerrando sigue
+    vivo unos segundos después de soltar el puerto, y el autodespliegue levanta el
+    nuevo en ese rato. Los dos tienen el mismo `--port` en su línea de comando, uno
+    solo atiende, y el arranque avisaba [MOTOR-DUPLICADO]. Con `--reload`, el que
+    escucha es el hijo, no la raíz.
+
+    `proc` es el mismo proceso que entregó `process_iter`: buscarlo otra vez por su
+    número podría dar con otro proceso que ya tomó ese número.
+    """
+    try:
+        procesos = [proc, *proc.children(recursive=True)]
+    except Exception:  # noqa: BLE001 — no se deja abrir (o ya se fue): no se sabe
+        return None
+    escucha = getattr(psutil, "CONN_LISTEN", "LISTEN")
+    try:
+        for p in procesos:
+            # psutil 6 la llama net_connections; los anteriores, connections.
+            conexiones = getattr(p, "net_connections", None) or p.connections
+            for c in conexiones(kind="inet"):
+                if c.status == escucha and str(getattr(c.laddr, "port", "")) == str(puerto):
+                    return True
+    except Exception:  # noqa: BLE001 — sin permiso para mirarlo: no se sabe
+        return None
+    return False
 
 
 def motores_vivos() -> list[dict]:
@@ -203,6 +232,10 @@ def motores_vivos() -> list[dict]:
     `uvicorn --reload` son dos procesos (el vigilante y el que sirve) pero UN
     solo motor: por eso se cuentan únicamente las raíces —los procesos cuyo
     padre no es también un motor—.
+
+    Desde el 27-11-2026 (C1), otro motor cuenta solo si escucha en su puerto (o
+    si no se puede mirar). El propio cuenta siempre: durante el arranque, uvicorn
+    todavía no ha abierto el puerto.
     """
     try:
         import psutil
@@ -210,19 +243,27 @@ def motores_vivos() -> list[dict]:
         return []
 
     encontrados: dict[int, dict] = {}
+    procesos: dict[int, object] = {}
     for proc in psutil.process_iter(["pid", "ppid", "cmdline", "create_time"]):
         try:
             info = proc.info
             if _es_motor(info.get("cmdline")):
                 encontrados[info["pid"]] = info
+                procesos[info["pid"]] = proc
         except Exception:
-            continue
+            continue  # adorno: si falla, no pasa nada (ese proceso se fue a mitad de la lista)
 
     mia = _mi_cadena()
     raices = []
     for info in encontrados.values():
         if info.get("ppid") in encontrados:
             continue  # es el hijo de otro motor: mismo motor
+        # Sin --port, uvicorn sirve en el 8000: se nombra así para que el aviso
+        # no tenga huecos.
+        puerto = puerto_de(info.get("cmdline")) or "8000"
+        soy_yo = info["pid"] in mia
+        if not soy_yo and _escucha_en(psutil, procesos[info["pid"]], puerto) is False:
+            continue  # vivo pero sin el puerto: se está cerrando, no atiende (C1)
         creado = info.get("create_time")
         raices.append(
             {
@@ -230,10 +271,8 @@ def motores_vivos() -> list[dict]:
                 "arrancado_en": (
                     datetime.fromtimestamp(creado, tz=timezone.utc).isoformat() if creado else None
                 ),
-                "soy_yo": info["pid"] in mia,
-                # Sin --port, uvicorn sirve en el 8000: se nombra así para que
-                # el aviso no tenga huecos.
-                "puerto": puerto_de(info.get("cmdline")) or "8000",
+                "soy_yo": soy_yo,
+                "puerto": puerto,
                 "comando": " ".join(info.get("cmdline") or [])[:160],
             }
         )

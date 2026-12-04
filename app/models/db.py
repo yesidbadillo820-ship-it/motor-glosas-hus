@@ -151,6 +151,19 @@ class GlosaRecord(Base):
     # motor leyó); «LOTE_SIN_IA» = después, sobre el escrito guardado, sin IA
     # y sin los PDF (`veredicto_guardado.calificar_sin_ia`).
     veredicto_origen = Column(String(20), nullable=True)
+    # 23-11-2026 (PN-82). El concepto de la glosa del libro que contesta esta
+    # glosa (`conceptos_glosa.id`). Lo pone «Analizar» cuando se responde un
+    # concepto de la factura. Yesid: «el motor debe reconocer la factura no
+    # duplicarla y siempre dejar el concepto mas reciente». Con esto, analizar
+    # el mismo concepto otra vez reescribe esta misma glosa, y su escrito pasa
+    # al concepto. La glosa queda oculta: la que cuenta es la del libro
+    # (`app/services/respuesta_del_concepto.py`). Las viejas quedan vacías.
+    responde_concepto_id = Column(Integer, nullable=True)
+    # F2 (02-12-2026, PU-32). JSON: el sello de la evidencia del escrito
+    # calificado (`veredicto_guardado.sello_de_la_evidencia`): VERIFICADO,
+    # NO_VERIFICADO o REFUTADO, el motivo y los soportes hallados. Pasa a su
+    # concepto con la huella del veredicto. Las viejas quedan vacías.
+    veredicto_sello = Column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_historial_alertas", "dias_restantes", "estado"),
@@ -174,7 +187,22 @@ class GlosaRecord(Base):
         # columna, ix_historial_factura no sirve, y hace falta el de la misma
         # expresión. El lifespan crea los dos en las bases que ya existen.
         Index("ix_historial_numero_radicado", "numero_radicado"),
+        # 23-11-2026 (PN-82): cada análisis de un concepto busca por aquí la
+        # glosa que ya lo contesta.
+        Index("ix_historial_responde_concepto", "responde_concepto_id"),
         Index("ix_historial_factura_norm", func.upper(func.trim(factura))),
+        # 23-11-2026 (T4.2 del encargo): el orden de la bandeja. La lista ordena
+        # por (fecha base vacía), fecha base, id DESC (`bandeja_glosas.lista`),
+        # y sin un índice con esas MISMAS tres partes SQLite ordenaba toda la
+        # tabla en cada página («USE TEMP B-TREE FOR ORDER BY»). Si una parte
+        # no coincide, la base no lo usa. El lifespan lo crea en las bases que
+        # ya existen (SQL_INDICE_ORDEN_BANDEJA en app/main.py).
+        Index(
+            "ix_glosa_orden_bandeja",
+            func.coalesce(fecha_recepcion, fecha_radicacion_factura).is_(None),
+            func.coalesce(fecha_recepcion, fecha_radicacion_factura),
+            id.desc(),
+        ),
         # 12-11-2026 (PN-35, prueba y error de «Papelera»): que el número de
         # una glosa borrada no lo tome otra. Sin esto, SQLite le da a la glosa
         # nueva «el más alto que haya, más uno»: si se borra la última, la
@@ -232,6 +260,15 @@ class ConceptoGlosaRecord(Base):
     score = Column(Float)
     respondido_en = Column(DateTime(timezone=True))
     respondido_por = Column(String(200))
+    # F2 (02-12-2026, PU-32): el sello de la evidencia del escrito de este ítem,
+    # sin IA (`veredicto_guardado.sellar_el_concepto`). Con la huella del escrito
+    # que se calificó: si el escrito cambia después, el sello ya no vale. Los
+    # ítems de antes de F2 quedan vacíos, «sin sello».
+    sello_evidencia = Column(String(16), nullable=True)  # VERIFICADO | NO_VERIFICADO | REFUTADO
+    sello_motivo = Column(Text, nullable=True)
+    sello_soportes = Column(Text, nullable=True)  # JSON: documento, archivo y página
+    sello_huella = Column(String(64), nullable=True)
+    sello_en = Column(DateTime(timezone=True), nullable=True)
 
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
 
@@ -535,6 +572,10 @@ class UsuarioRecord(Base):
     must_change_password = Column(Integer, default=0, nullable=False, server_default="0")
     # Timestamp del último cambio de password (para auditoría)
     password_changed_at = Column(DateTime(timezone=True))
+    # 01-12-2026 (PN-96): cuándo pidió una clave nueva con «¿Olvidó su clave?»
+    # de la entrada. Lo ve administración en Usuarios; se borra al ponerle o
+    # cambiar la clave (app/services/clave_olvidada.py).
+    clave_pedida_en = Column(DateTime(timezone=True), nullable=True)
     # Equipo al que pertenece el usuario (para compartir bandeja entre varios
     # correos del mismo equipo, ej. EQUIPO_ASEGURADORAS con 4 emails). Si
     # está seteado, las vistas "Mis glosas" e "Historial" agrupan por equipo.
@@ -2443,3 +2484,24 @@ class UsoPantallaRecord(Base):
 
     # Un renglón por día, pantalla y rol: abrir otra vez solo suma.
     __table_args__ = (Index("ux_uso_pantalla_dia_rol", "fecha", "pantalla", "rol", unique=True),)
+
+
+class UsoRutaRecord(Base):
+    """Cuántas veces se llamó cada ruta del motor, por día (F8 del plan único, 02-12-2026).
+
+    El plan: «las rutas ordenadas por uso real: cuántas veces se llamó en 30 días y cuáles
+    nunca». Hasta hoy nada lo guardaba: el cronómetro de las peticiones vive en memoria y se
+    borra al reiniciar. Lleva la plantilla de la ruta (`/glosas/{glosa_id}`), nunca el número
+    ni un dato de la glosa, y no lleva quién. Lo llena `app/services/uso_rutas.py`.
+    """
+
+    __tablename__ = "uso_rutas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    fecha = Column(Date, nullable=False)  # el día, en hora de Bogotá
+    metodo = Column(String(10), nullable=False)  # GET, POST…
+    ruta = Column(String(250), nullable=False)  # la plantilla, sin datos
+    veces = Column(Integer, nullable=False, default=0)
+
+    # Un renglón por día y ruta: llamarla otra vez solo suma.
+    __table_args__ = (Index("ux_uso_ruta_dia", "fecha", "metodo", "ruta", unique=True),)

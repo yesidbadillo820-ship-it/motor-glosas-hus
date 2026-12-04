@@ -102,20 +102,26 @@ class TestElValorQueSeDefiendeEsElGlosado:
 
 class TestLaTarifaNoSeAfirmaCuandoNoSeSabe:
     """Cuatro escenarios distintos, ninguno con el nombre de una entidad
-    metido en el código: todos salen de la malla contractual."""
+    metido en el código: todos salen de la malla contractual.
 
-    @pytest.mark.parametrize("eps", ["NUEVA EPS", "DISPENSARIO MEDICO"])
+    30-11-2026: NUEVA EPS ya no sirve de contrato vencido (la malla del 18-11-2026
+    la lleva hasta el 31-03-2027). En su lugar va SUMIMEDICAL, que terminó el
+    31-07-2026 y pactaba SOAT -15 %."""
+
+    @pytest.mark.parametrize("eps", ["SUMIMEDICAL", "DISPENSARIO MEDICO"])
     def test_contrato_vencido_y_sin_fecha_no_afirma_tarifa(self, eps):
         c = get_contrato(eps)
         assert c.get("_tarifa_indeterminada") is True
         assert "NO DETERMINADA" in c["tarifa"].upper()
 
-    @pytest.mark.parametrize("eps", ["NUEVA EPS", "DISPENSARIO MEDICO"])
-    def test_dice_que_factor_pactaba_el_contrato_vencido(self, eps):
+    @pytest.mark.parametrize(
+        "eps,factor", [("SUMIMEDICAL", "factor 0.85"), ("DISPENSARIO MEDICO", "factor 0.80")]
+    )
+    def test_dice_que_factor_pactaba_el_contrato_vencido(self, eps, factor):
         """El gestor tiene que ver qué está en juego."""
-        assert "factor 0.80" in get_contrato(eps)["tarifa"]
+        assert factor in get_contrato(eps)["tarifa"]
 
-    @pytest.mark.parametrize("eps", ["NUEVA EPS", "DISPENSARIO MEDICO"])
+    @pytest.mark.parametrize("eps", ["SUMIMEDICAL", "DISPENSARIO MEDICO"])
     def test_dice_que_falta_la_fecha_sin_darle_ordenes_al_auditor(self, eps):
         """La ficha va en el renglón «Tarifa» del papel que se radica.
 
@@ -292,7 +298,7 @@ class TestLaAseguradoraSoatNoEsElMagisterio:
     def test_fomag_sigue_igual(self):
         assert get_contrato("FOMAG")["factor"] == 0.85
 
-    @pytest.mark.parametrize("pagador,factor", [("FAMISANAR EPS", 0.95), ("NUEVA EPS", 1.00)])
+    @pytest.mark.parametrize("pagador,factor", [("FAMISANAR EPS", 0.95), ("SUMIMEDICAL", 1.00)])
     def test_los_demas_pagadores_no_se_movieron(self, pagador, factor):
         assert get_contrato(pagador)["factor"] == factor
 

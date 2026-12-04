@@ -156,6 +156,39 @@ def test_el_saldo_de_la_factura_es_tope(ver, coo, tmp_path):
     assert any("mayor al saldo" in t for t in res.errores)
 
 
+def test_dos_glosas_de_codigo_distinto_que_pasan_el_servicio_es_rojo(ver, coo, tmp_path):
+    """El mismo estudio glosado por CL0801 y por SO0801, por el valor completo
+    cada uno. El 23-11 el verificador lo dejaba pasar («cada glosa cabe»). DGH
+    devolvió el lote FAMISANAR del 20-NOV con «El TOTAL de conceptos objetados
+    al servicio 031102H (9.488.680,00) es mayor que el valor del servicio»:
+    suma los códigos."""
+    filas = _buenas()[:2] + [
+        _fila("2", F2, "890454", 76988, concepto="CL0801", tipo=2),
+        _fila("2", F2, "890454", 76988, concepto="SO0801", tipo=2),
+    ]
+    res = _errores(ver, coo, tmp_path, filas)
+    assert any("TOTAL de los códigos" in t for t in res.errores), res.lineas()
+    assert "(CL0801 + SO0801): 153,976 > 76,988" in " ".join(res.lineas())
+
+
+def test_dos_glosas_de_codigo_distinto_que_caben_entre_las_dos_pasan(ver, coo, tmp_path):
+    filas = _buenas()[:2] + [
+        _fila("2", F2, "890454", 30000, concepto="CL0801", tipo=2),
+        _fila("2", F2, "890454", 46988, concepto="SO0801", tipo=2),
+    ]
+    res = _errores(ver, coo, tmp_path, filas)
+    assert res.verde, res.lineas()
+
+
+def test_la_misma_glosa_dos_veces_en_un_servicio_sigue_en_rojo(ver, coo, tmp_path):
+    filas = _buenas()[:2] + [
+        _fila("2", F2, "890454", 76988, concepto="CL0801", tipo=1),
+        _fila("2", F2, "890454", 76988, concepto="CL0801", tipo=1),
+    ]
+    res = _errores(ver, coo, tmp_path, filas)
+    assert any("mayor al valor del servicio" in t for t in res.errores), res.lineas()
+
+
 def test_la_factura_que_no_esta_en_la_base(ver, coo, tmp_path):
     filas = _buenas() + [_fila("3", "HUS0000999999", "890201", 1000)]
     res = _errores(ver, coo, tmp_path, filas)

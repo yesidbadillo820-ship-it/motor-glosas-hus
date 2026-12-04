@@ -14,6 +14,10 @@
   una vigencia al revés.
 - Los avisos nombraban los datos como se llaman por dentro («nit_eps»,
   «fecha ISO YYYY-MM-DD», «Revise «pct»»).
+
+30-11-2026: la malla del motor pasó a la del 18-11-2026. Las pruebas de la malla
+miran el 15-01-2027 (`HOY`), 58 días después, para que haya contratos que
+terminaron después de la fecha de la malla.
 """
 
 from __future__ import annotations
@@ -31,7 +35,7 @@ from app.models.db import ContratoRecord, TarifaContratadaRecord, UsuarioRecord
 from app.services import malla_contractual as malla
 from app.services import maos
 
-HOY = date(2026, 11, 11)
+HOY = date(2027, 1, 15)
 
 
 @pytest.fixture
@@ -91,8 +95,8 @@ def consulta(db_session):
 class TestLaMallaDiceDeCuandoEs:
     def test_trae_cuantos_dias_tiene(self):
         d = malla.estado_vigencia(HOY)
-        assert d["fecha_malla"] == "2026-07-28"
-        assert d["dias_de_la_malla"] == 106
+        assert d["fecha_malla"] == "2026-11-18"
+        assert d["dias_de_la_malla"] == 58
         # Lo de antes sigue igual: nadie que lea esta respuesta se rompe.
         for campo in (
             "vencidos",
@@ -108,10 +112,10 @@ class TestLaMallaDiceDeCuandoEs:
         d = malla.estado_vigencia(HOY)
         despues = [c for c in d["vencidos"] if c["vencio_despues_de_la_malla"]]
         antes = [c for c in d["vencidos"] if not c["vencio_despues_de_la_malla"]]
-        assert len(d["vencidos"]) == 15 and len(despues) == 8 and len(antes) == 7
-        assert d["vencidos_despues_de_la_malla"] == 8
-        assert all(c["hasta"] > "2026-07-28" for c in despues)
-        assert all(c["hasta"] <= "2026-07-28" for c in antes)
+        assert len(d["vencidos"]) == 12 and len(despues) == 3 and len(antes) == 9
+        assert d["vencidos_despues_de_la_malla"] == 3
+        assert all(c["hasta"] > "2026-11-18" for c in despues)
+        assert all(c["hasta"] <= "2026-11-18" for c in antes)
 
     def test_el_dia_de_la_malla_ninguno_habia_vencido_despues(self):
         d = malla.estado_vigencia(malla.FECHA_MALLA)
@@ -124,8 +128,9 @@ class TestLaMallaDiceDeCuandoEs:
 
     def test_la_ruta_lo_entrega(self, consulta):
         d = consulta.get("/malla").json()
-        assert d["fecha_malla"] == "2026-07-28"
-        assert isinstance(d["dias_de_la_malla"], int) and d["dias_de_la_malla"] >= 106
+        assert d["fecha_malla"] == "2026-11-18"
+        # La ruta cuenta hasta hoy; el 30-11-2026 eran 12.
+        assert isinstance(d["dias_de_la_malla"], int) and d["dias_de_la_malla"] >= 12
         assert all("vencio_despues_de_la_malla" in c for c in d["vencidos"])
 
 
@@ -138,8 +143,9 @@ class TestLoQueDiceLaMallaDeCadaPagador:
 
     def test_vencido_despues_de_la_malla_pide_confirmar(self):
         """No se dice «vencido» a secas: la malla no sabe de prórrogas firmadas
-        después de su fecha. (El Dispensario terminó el 30-07, dos días después.)"""
-        for pagador in ("AURORA", "DISPENSARIO MEDICO", "POLICIA NACIONAL", "PPL", "SUMIMEDICAL"):
+        después de su fecha. (POSITIVA terminó el 11-12-2026 y EVOLUZION el
+        31-12-2026, después de la malla del 18-11.)"""
+        for pagador in ("POSITIVA", "EVOLUZION"):
             d = malla.lo_que_dice_de(pagador, HOY)
             assert d["estado"] == "por_confirmar", (pagador, d)
             assert "después de la fecha de la malla" in d["texto"]
@@ -147,19 +153,20 @@ class TestLoQueDiceLaMallaDeCadaPagador:
 
     def test_vencido_desde_antes_de_la_malla_si_se_dice(self):
         for pagador, dia in (
-            ("COMPENSAR", "03-04-2026"),
-            ("NUEVA EPS", "31-03-2026"),
-            ("SALUD MIA", "31-05-2026"),
+            ("DISPENSARIO MEDICO", "30-07-2026"),
+            ("SUMIMEDICAL", "31-07-2026"),
+            ("AURORA", "31-08-2026"),
         ):
             d = malla.lo_que_dice_de(pagador, HOY)
             assert d["estado"] == "vencido", (pagador, d)
             assert d["texto"] == f"venció el {dia}"
 
     def test_con_dos_contratos_manda_el_que_rige(self):
-        """COOSALUD tiene dos: el subsidiado venció el 30-04-2026 y el
-        contributivo va hasta 2027. La tarjeta dice cuál, con su número."""
-        d = malla.lo_que_dice_de("COOSALUD", HOY)
-        assert d["estado"] == "vigente" and d["numero"] == "68001C00060340-24"
+        """La Policía tiene dos contratos generales: el 068-5-200004-26 terminó el
+        15-08-2026 y el 068-5-200226-26 rige desde el 13-11-2026. La tarjeta dice
+        cuál, con su número."""
+        d = malla.lo_que_dice_de("POLICIA NACIONAL", HOY)
+        assert d["estado"] == "vigente" and d["numero"] == "068-5-200226-26"
 
     def test_el_que_no_esta_lo_dice(self):
         d = malla.lo_que_dice_de("EPS QUE NO EXISTE", HOY)
@@ -193,8 +200,10 @@ class TestLoQueDiceLaMallaDeCadaPagador:
         db_session.commit()
         por_eps = {c["eps"]: c for c in coordinacion.get("/contratos/").json()}
         assert por_eps["FAMISANAR"]["malla"]["estado"] == "vigente"
-        assert por_eps["NUEVA EPS"]["malla"]["estado"] == "vencido"
-        assert por_eps["AURORA"]["malla"]["estado"] == "por_confirmar"
+        # Con la malla del 18-11-2026, NUEVA EPS va hasta el 31-03-2027 y AURORA
+        # terminó el 31-08-2026, antes de la fecha de la malla.
+        assert por_eps["NUEVA EPS"]["malla"]["estado"] == "vigente"
+        assert por_eps["AURORA"]["malla"]["estado"] == "vencido"
         assert por_eps["EPS FICTICIA UNO"]["malla"]["estado"] == "no_esta"
         # Lo de antes sigue: quien solo lee eps y detalles no se entera.
         assert por_eps["FAMISANAR"]["detalles"] == "Contrato de prueba"

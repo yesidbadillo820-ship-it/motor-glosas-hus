@@ -11,8 +11,8 @@
        (un marcador viejo) sigue funcionando igual. -->
   <script src="/static/embebida.js"></script>
   <title>Importar recepción · IA GLOSAS SINAC SC</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <!-- 03-12-2026: las letras las sirve el motor (static/fuentes/), no Google Fonts. -->
+  <link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
   <style>
     /* 30-10-2026 (PN-18): con el aspecto de la página nueva (docs/
        diseno_stitch_2026-10-29/DESIGN.md): papel blanco con borde fino, la
@@ -401,6 +401,17 @@ function mostrarResultado(d){
       + 'Esto es lo normal al volver a subir el mismo archivo.<br>'
       + 'Si esperaba glosas nuevas, revise que el Excel sea el del lote nuevo y no el anterior.';
     document.getElementById('result').insertBefore(ok, document.getElementById('result').children[1] || null);
+  } else if(totalNum === 0 && htmlConceptosDelDgh(d)){
+    // 02-12-2026: la exportación del DGH de una sola factura trae los conceptos
+    // de una glosa que ya está en el motor, y ninguna glosa nueva. No es un
+    // archivo ilegible: lo dice htmlConceptosDelDgh.
+    var entraron = (d.conceptos_creados || 0) + (d.conceptos_actualizados || 0);
+    document.getElementById('result-title').innerHTML = entraron > 0
+      ? '<span style="color:var(--sds-success,#2E7D32)">✅ Importación procesada — conceptos del DGH</span>'
+      : '<span style="color:var(--sds-amber,#C44500)">⚠ Importación procesada — los conceptos no encontraron su glosa</span>';
+    var molde = document.createElement('div');
+    molde.innerHTML = htmlConceptosDelDgh(d);
+    document.getElementById('result').insertBefore(molde.firstChild, document.getElementById('result').children[1] || null);
   } else if(totalNum === 0){
     document.getElementById('result-title').innerHTML =
       '<span style="color:#92400e">⚠ Importación procesada — 0 glosas detectadas</span>';
@@ -695,6 +706,47 @@ function pesos(v){
 // salía como 26 avisos «fechas VENCE/RECEPCION inválidas». Aquí se dice cuántas
 // son, con su causal, y cuántas filas de la hoja de glosas vienen marcadas «S».
 // Los dos textos los arma el motor (`devoluciones_aviso`, `marcadas_devolucion_aviso`).
+// 02-12-2026 (HUS0000577354 y HUS0000576726, FAMISANAR): la exportación del DGH
+// de una sola factura (hoja CRRPRECEPCIONOBJECION) trae los conceptos de una
+// glosa que ya está en el motor, y ninguna glosa nueva. La página decía «0
+// glosas detectadas · No se leyó ninguna fila» y mandaba a subirlo otra vez, y
+// subirlo otra vez repetía los conceptos. Puro, para probarlo con node: '' si
+// el resumen no trae conceptos. Tiene id="warn-cero" para que la próxima
+// importación lo quite, como los otros avisos del total en cero.
+function htmlConceptosDelDgh(d){
+  d = d || {};
+  var nuevos = d.conceptos_creados || 0;
+  var yaEstaban = d.conceptos_actualizados || 0;
+  var sinGlosa = d.conceptos_huerfanos_total || (d.conceptos_huerfanos || []).length;
+  var entraron = nuevos + yaEstaban;
+  if(entraron + sinGlosa === 0) return '';
+  var facturas = (d.conceptos_facturas || []).slice(0, 5);
+  var masFacturas = (d.conceptos_facturas_total || facturas.length) - facturas.length;
+  var tono = entraron > 0
+    ? 'background:var(--sds-success-bg,#E8F5E9);border:1px solid var(--sds-success,#2E7D32);color:var(--sds-success,#2E7D32)'
+    : 'background:var(--sds-amber-bg,#FFF3E0);border:1px solid var(--sds-amber,#C44500);color:var(--sds-amber,#C44500)';
+  var html = '<div id="warn-cero" style="' + tono + ';border-radius:8px;padding:12px;margin:10px 0;font-size:13px;line-height:1.6">';
+  if(entraron > 0){
+    var n = facturas.length + Math.max(0, masFacturas);
+    var deQue = n === 0 ? 'glosas que ya estaban en el motor'
+      : (n === 1 && facturas.length === 1) ? 'la factura ' + esc(facturas[0]) + ', que ya estaba en el motor'
+      : n + ' facturas que ya estaban en el motor';
+    html += '<b>El archivo trae los conceptos del DGH de ' + deQue + '.</b> No trae glosas nuevas, y eso está bien.<br>';
+    if(facturas.length > 1 || masFacturas > 0){
+      html += 'Facturas: ' + facturas.map(esc).join(', ') + (masFacturas > 0 ? ' y ' + masFacturas + ' más' : '') + '.<br>';
+    }
+    if(nuevos > 0) html += '• ' + nuevos + (nuevos === 1 ? ' concepto nuevo.' : ' conceptos nuevos.') + '<br>';
+    if(yaEstaban > 0) html += '• ' + yaEstaban + (yaEstaban === 1 ? ' ya estaba: se actualizó, no se repitió.' : ' ya estaban: se actualizaron, no se repitieron.') + '<br>';
+    html += 'No hace falta volver a subirlo: los conceptos se ven en la Bandeja, en la ficha de cada glosa.';
+  }
+  if(sinGlosa > 0){
+    html += (entraron > 0 ? '<br>' : '')
+      + '<b>' + sinGlosa + (sinGlosa === 1 ? ' concepto no encontró su glosa' : ' conceptos no encontraron su glosa') + ' en el motor.</b> '
+      + 'Suba primero la lista de Cartera que trae esa factura (el libro de recepción) y después este archivo.';
+  }
+  return html + '</div>';
+}
+
 function htmlDevoluciones(d){
   d = d || {};
   var aviso = d.devoluciones_aviso || '';
@@ -1066,8 +1118,12 @@ async function descargarExcelRadicable(id, btn){
     URL.revokeObjectURL(url);
     let sinArchivo = [];
     try{ sinArchivo = JSON.parse(decodeURIComponent(rr.headers.get('X-Entidades-Sin-Respuesta') || '%5B%5D')); }catch(_e){}
+    // 23-11-2026 (P-232): y las que traen instrucciones del motor, con sus facturas.
+    let factsInstr = [];
+    try{ factsInstr = JSON.parse(decodeURIComponent(rr.headers.get('X-Facturas-Con-Instrucciones') || '%5B%5D')); }catch(_e){}
     _avisosRadicable[id] = textoAvisoRadicable(
-      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo);
+      parseInt(rr.headers.get('X-Glosas-Sin-Respuesta') || '0', 10), sinArchivo,
+      parseInt(rr.headers.get('X-Glosas-Con-Instrucciones') || '0', 10), factsInstr);
     pintarAvisoRadicable(id);
   }catch(e){
     alert('Error de red al descargar: '+e.message);
@@ -1201,16 +1257,28 @@ async function retomarIA(id, btn){
 // el aviso dice cuál.
 const _avisosRadicable = {};
 
-function textoAvisoRadicable(n, entidadesSinArchivo){
-  if(!(n > 0)) return '';
-  let t = n === 1
-    ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
-    : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
-  const ents = (entidadesSinArchivo || []).filter(Boolean);
-  if(ents.length){
-    t += ents.length === 1
-      ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
-      : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+// 23-11-2026 (P-232, Yesid: «Dejarlo por fuera y avisar»): la glosa cuyo escrito
+// trae instrucciones del motor (NO LISTO) tampoco va, como en el Formato DGH.
+// `conInstr` y `facturasConInstr` son opcionales.
+function textoAvisoRadicable(n, entidadesSinArchivo, conInstr, facturasConInstr){
+  let t = '';
+  if(n > 0){
+    t = n === 1
+      ? '1 glosa sigue sin respuesta y no va en este archivo: contéstela antes de radicar.'
+      : n + ' glosas siguen sin respuesta y no van en este archivo: contéstelas antes de radicar.';
+    const ents = (entidadesSinArchivo || []).filter(Boolean);
+    if(ents.length){
+      t += ents.length === 1
+        ? ' Esta entidad se quedó sin archivo porque no tiene nada contestado: ' + ents[0] + '.'
+        : ' Estas ' + ents.length + ' entidades se quedaron sin archivo porque no tienen nada contestado: ' + ents.join(' · ') + '.';
+    }
+  }
+  if(conInstr > 0){
+    const f = (facturasConInstr || []).filter(Boolean);
+    const lista = f.slice(0, 6).join(', ') + (f.length > 6 ? ' y ' + (f.length - 6) + ' más' : '');
+    t += (t ? ' ' : '') + (conInstr === 1 ? '1 glosa no va en este archivo' : conInstr + ' glosas no van en este archivo')
+      + ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar'
+      + (lista ? ': ' + lista + '.' : '.');
   }
   return t;
 }
@@ -1266,14 +1334,34 @@ async function cargarHistorial(){
       'No se leyó ninguna glosa de este archivo (Excel dañado, hoja equivocada o un formato que no se reconoce). '
       + (im.motivo_sin_glosas ? 'Lo que dijo la lectura: ' + im.motivo_sin_glosas + '. ' : '')
       + 'Revise el archivo y vuelva a subirlo.');
+    // 02-12-2026: sin glosas, pero con los conceptos del DGH de glosas que ya
+    // estaban (la exportación de una sola factura). No es un archivo ilegible, y
+    // decirle «vuelva a subirlo» repetía los conceptos.
+    const conceptosDelDgh = (im)=>{
+      const c = im.conceptos_del_dgh;
+      if(!c) return null;
+      const entraron = (c.nuevos||0) + (c.ya_estaban||0);
+      if(entraron === 0){
+        return pill(['#fef3c7','#92400e','⚠ conceptos sin su glosa'],
+          (c.sin_glosa||0) + ' concepto(s) del DGH no encontraron su glosa en el motor. '
+          + 'Suba primero la lista de Cartera que trae esa factura y después este archivo.');
+      }
+      const facturas = (c.facturas||[]).join(', ');
+      return pill(['#dcfce7','#166534','✓ conceptos del DGH: ' + (c.nuevos||0) + ' nuevos'
+          + ((c.ya_estaban||0) > 0 ? ', ' + c.ya_estaban + ' ya estaban' : '')],
+        'El archivo trae los conceptos del DGH de glosas que ya estaban en el motor'
+        + (facturas ? ' (' + facturas + ')' : '') + ', y ninguna glosa nueva. '
+        + 'Entraron sin repetirse: no hace falta volver a subirlo.'
+        + ((c.sin_glosa||0) > 0 ? ' ' + c.sin_glosa + ' no encontraron su glosa.' : ''));
+    };
     const estadoBadge = (im)=>{
       const e = im.estado;
-      if(e === 'SIN_GLOSAS') return sinGlosas(im);
+      if(e === 'SIN_GLOSAS') return conceptosDelDgh(im) || sinGlosas(im);
       // LISTO es el paso entre «se leyó el Excel» y «salió el correo». Ya no
       // dice «procesando…» siempre: sólo hay trabajo si hay un lote corriendo.
       if(e === 'LISTO'){
         if(im.lote_en_curso) return pill(['#dbeafe','#1e40af','IA trabajando…'], 'La IA está contestando las glosas de esta importación. Al terminar se manda el Excel-respuesta por correo.');
-        if(totalDe(im) === 0) return sinGlosas(im);
+        if(totalDe(im) === 0) return conceptosDelDgh(im) || sinGlosas(im);
         // «Se detuvo» sólo si le quedan glosas a la IA. Las que esperan
         // soportes o al gestor no son trabajo de la IA (14-10-2026).
         if((im.por_retomar||0) > 0) return pill(['#fee2e2','#991b1b','✗ la IA se detuvo'], 'El motor se reinició o se cayó mientras la IA trabajaba en esta importación: quedaron glosas sin respuesta y el correo con el Excel-respuesta no salió. Use «Retomar la IA».');

@@ -520,6 +520,29 @@ Se probó con carpetas inventadas: 9 pruebas nuevas. Se dañó el código a prop
 partes, y las pruebas lo atraparon las 10 veces. La primera tanda atrapó 9. Faltaba una
 prueba con pagos, porque en las facturas de prueba lo en juego era igual a lo reclamado.
 
+**Lo que mostró en el PC (20-11, 11:58).** La fuente es
+`RESUMEN_PARA_EL_CHAT_GLOSADAS_20261120_115830.txt`, que subió Yesid. El Excel es
+`GLOSADAS_CON_Y_SIN_SOPORTES_20261120_115830.xlsx`. Todo es preliminar.
+
+| Grupo | Facturas | Reclamado | En juego |
+|---|---:|---:|---:|
+| A. Con soportes de la atención | 397 | $27.127.841 | $27.008.491 |
+| B. Solo papeles administrativos | 98 | $4.674.950 | $4.674.950 |
+| C. Solo la factura | 639 | $78.345.946 | $69.003.166 |
+| D. Sin PDF con su número | 607 | $237.604.662 | $224.618.232 |
+| **Total** | **1.741** | **$347.753.399** | **$325.304.839** |
+
+- **Para buscar quedan 1.344 facturas** (B, C y D), con $298.296.348 en juego: el 92 % de lo
+  que está en juego por la 8.1.
+- **Las cifras cuadran con las de antes:**
+  - el total es el del cruce;
+  - el A es el de la lectura;
+  - el D más las 2 que tienen su PDF solo en el recurso ($1.938.250) da los $226.556.482 de
+    las 609.
+- **Lo que dijo la búsqueda de esas 609:** 599 solo en listas, 7 con algo, 2 con PDF en otro
+  origen y 1 con un nombre parecido. Son las mismas cifras de las 10:59.
+- Con esto se sacó la versión 4 del informe ejecutivo, con la plata de B y C.
+
 ## Etapa 5: qué trae cada página del PDF de cada factura (19-11)
 
 Lo pidió Yesid el 19-11: «si de las facturas glosadas que son tantas si trae el soporte

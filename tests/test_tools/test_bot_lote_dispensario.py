@@ -353,3 +353,94 @@ def test_apertura_entra_despues_del_encabezado_y_antes_del_argumento(tmp_path):
         )
         == 0
     )
+
+
+# ── El PDF del paquete (G-53: el formato del GI-33-5738-2026) ─────────────
+def _pantallazo(ruta: Path, color: str) -> Path:
+    from PIL import Image
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (640, 400), color).save(ruta)
+    return ruta
+
+
+def _textos(pdf: Path) -> list[str]:
+    try:
+        import pymupdf as fitz
+    except ImportError:  # PyMuPDF viejo
+        import fitz
+    with fitz.open(str(pdf)) as doc:
+        return [hoja.get_text() for hoja in doc]
+
+
+def test_el_pdf_del_paquete_se_llama_como_el_gi_y_trae_caratula_y_pie(tmp_path, monkeypatch):
+    """Yesid, 23-11-2026, con el GI-33-5738-2026: «que todos los GI que saquemos [...]
+    tenga asi este mismo formato [...] con caractula con numero de factura». Y para
+    este robot escogió «GI-….pdf, como el 5738» (P-27)."""
+    import time
+
+    import bot_lote_dispensario as bot
+
+    monkeypatch.setattr(bot, "REPO", tmp_path)
+    hoy = time.strftime("%Y%m%d")
+    ev = tmp_path / "evidencias_glosa"
+    _pantallazo(ev / f"HUS551985_{hoy}_101500.png", "white")
+    _pantallazo(ev / f"HUS100_{hoy}_101200.png", "white")
+    _pantallazo(ev / "HUS100_20260101_090000.png", "red")  # de otro día: no entra
+    _pantallazo(ev / f"HUS777777_{hoy}_090000.png", "red")  # de otro paquete: no entra
+    carpeta = tmp_path / "GI-33-9999-2026"
+    carpeta.mkdir()
+
+    pdf = bot.evidencias_a_pdf("GI-33-9999-2026", ["HUS0000551985", "HUS0000000100"], carpeta)
+
+    assert pdf == carpeta / "GI-33-9999-2026.pdf"
+    assert not (carpeta / "GI-33-9999-2026_EVIDENCIAS.pdf").exists()
+    hojas = _textos(pdf)
+    assert len(hojas) == 3, "la carátula y un pantallazo por factura"
+    assert "GI-33-9999-2026" in hojas[0]
+    assert "EVIDENCIAS DE RESPUESTA EN EL PORTAL" in hojas[0]
+    assert "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER" in hojas[0]
+    assert "2 pantallazos de cierre, uno por factura" in hojas[0]
+    assert "GI-33-9999-2026   ·   HUS100" in hojas[1] and "Página 1 de 2" in hojas[1]
+    assert "GI-33-9999-2026   ·   HUS551985" in hojas[2] and "Página 2 de 2" in hojas[2]
+    # Los pantallazos también quedan en la carpeta GI, como antes.
+    assert sorted(p.name for p in carpeta.glob("*.png")) == [
+        f"HUS100_{hoy}_101200.png",
+        f"HUS551985_{hoy}_101500.png",
+    ]
+
+
+def test_sin_pantallazos_de_hoy_no_hay_pdf_del_paquete(tmp_path, monkeypatch):
+    import bot_lote_dispensario as bot
+
+    monkeypatch.setattr(bot, "REPO", tmp_path)
+    _pantallazo(tmp_path / "evidencias_glosa" / "HUS100_20260101_090000.png", "white")
+    carpeta = tmp_path / "GI-33-9999-2026"
+    carpeta.mkdir()
+
+    assert bot.evidencias_a_pdf("GI-33-9999-2026", ["HUS0000000100"], carpeta) is None
+    assert list(carpeta.iterdir()) == []
+
+
+def test_un_gi_pdf_que_ya_estaba_no_se_pisa(tmp_path, monkeypatch, capsys):
+    """Con el nombre nuevo, en la carpeta del GI ya puede haber un <GI>.pdf: el de
+    armar_gi_notificacion.py o el oficio de «Carpeta del GI o del GR». No se pisa
+    (PN-04): se aparta con la fecha y se dice."""
+    import time
+
+    import bot_lote_dispensario as bot
+
+    monkeypatch.setattr(bot, "REPO", tmp_path)
+    hoy = time.strftime("%Y%m%d")
+    _pantallazo(tmp_path / "evidencias_glosa" / f"HUS100_{hoy}_101200.png", "white")
+    carpeta = tmp_path / "GI-33-9999-2026"
+    carpeta.mkdir()
+    (carpeta / "GI-33-9999-2026.pdf").write_bytes(b"%PDF el oficio que ya estaba")
+
+    pdf = bot.evidencias_a_pdf("GI-33-9999-2026", ["HUS0000000100"], carpeta)
+
+    apartados = list(carpeta.glob("GI-33-9999-2026 (anterior *).pdf"))
+    assert len(apartados) == 1
+    assert apartados[0].read_bytes() == b"%PDF el oficio que ya estaba"
+    assert "EVIDENCIAS DE RESPUESTA EN EL PORTAL" in _textos(pdf)[0]
+    assert f"quedó como «{apartados[0].name}»" in capsys.readouterr().out

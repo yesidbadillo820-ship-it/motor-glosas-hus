@@ -99,7 +99,7 @@ def cargar_json(ruta: Path) -> dict | None:
             with ruta.open(encoding=enc) as fh:
                 return json.load(fh)
         except (UnicodeDecodeError, json.JSONDecodeError):
-            continue
+            continue  # adorno: se prueba la codificación siguiente; si ninguna sirve, abajo se dice «No pude parsear JSON»
         except OSError as e:
             logger.warning(f"  No pude abrir {ruta.name}: {e}")
             return None

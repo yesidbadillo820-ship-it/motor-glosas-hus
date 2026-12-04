@@ -40,7 +40,7 @@ import re
 import unicodedata
 from collections import Counter
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from io import BytesIO
 from urllib.parse import quote
@@ -489,15 +489,20 @@ def _orden_glosa(g: GlosaRecord):
 def _filas_del_lote(
     glosas: list[GlosaRecord],
     conceptos_por_glosa: dict[int, list[ConceptoGlosaRecord]],
-) -> tuple[list[dict], set[int]]:
+) -> tuple[list[dict], set[int], list[dict]]:
     """Aplana glosas → una fila por concepto (o una por glosa sin
     conceptos). Cada dict trae las 12 columnas ya resueltas.
 
     Devuelve también los IDs de las glosas que dejaron algún renglón por
-    fuera porque siguen sin respuesta (ver la nota de abajo).
+    fuera porque siguen sin respuesta (ver la nota de abajo), y las glosas que
+    quedaron por fuera enteras porque su escrito trae instrucciones del motor
+    (`{"factura", "glosa_id", "marcas"}`, P-232).
     """
+    from app.services.exportar_dgh import instrucciones_del_motor
+
     filas: list[dict] = []
     sin_respuesta: set[int] = set()
+    con_instrucciones: list[dict] = []
     for g in sorted(glosas, key=_orden_glosa):
         conceptos = conceptos_por_glosa.get(g.id) or [None]
         # Con 2+ conceptos la columna RESPUESTA se divide por código (fix
@@ -510,6 +515,17 @@ def _filas_del_lote(
         # glosa) hacerlo dos veces por renglón sumaba ~9 s a una ruta que el
         # túnel corta hacia los 100 s.
         glosa_respondida = not sin_dictamen_real(g.dictamen)
+        # 23-11-2026 (P-232, PN-74; Yesid: «Dejarlo por fuera y avisar»). Si el
+        # escrito trae instrucciones del motor («NO AFIRMAR (FALTA LA FECHA DEL
+        # SERVICIO)»), la glosa no va en el radicable, igual que en el Formato DGH
+        # (`exportar_dgh.instrucciones_del_motor`). Antes se le quitaba el recuadro
+        # rojo y se entregaba igual. Un corchete que viene de la glosa no cuenta.
+        textos_del_caso = "\n".join(
+            [g.texto_glosa_original or "", g.observacion_eps or ""]
+            + [c.observacion_eps or "" for c in conceptos if c is not None]
+        )
+        de_la_glosa: list[dict] = []
+        marcas: list[str] = []
         for c in conceptos:
             # 14-10-2026 — un renglón SIN RESPUESTA no va en el radicable.
             # Antes, la glosa con el letrero del importador («Glosa importada
@@ -534,7 +550,7 @@ def _filas_del_lote(
                 g.score,
                 tiene_respuesta=tiene_respuesta,
             )
-            filas.append(
+            de_la_glosa.append(
                 {
                     "glosa_id": g.id,
                     "factura": g.factura or "",
@@ -568,7 +584,19 @@ def _filas_del_lote(
                     ),
                 }
             )
-    return filas, sin_respuesta
+            for m in instrucciones_del_motor(de_la_glosa[-1]["respuesta"], textos_del_caso):
+                if m not in marcas:
+                    marcas.append(m)
+        if marcas:
+            factura = (g.factura or "").strip()
+            logger.warning(
+                f"[excel-radicable] {factura or g.id}: el escrito trae instrucciones del "
+                f"motor {marcas[:3]}; no va en el radicable."
+            )
+            con_instrucciones.append({"factura": factura, "glosa_id": g.id, "marcas": marcas})
+            continue
+        filas.extend(de_la_glosa)
+    return filas, sin_respuesta, con_instrucciones
 
 
 def _armar_hoja_respuesta(ws: Worksheet, ctx: _ContextoLote, filas: list[dict]) -> None:
@@ -1019,32 +1047,70 @@ def valor_encabezado_entidades(entidades: list[str]) -> str:
     return quote(json.dumps(entidades, ensure_ascii=False), safe="")
 
 
-def mensaje_sin_respuestas(cantidad: int) -> str:
+def mensaje_con_instrucciones(cantidad: int) -> str:
+    """Por qué quedaron por fuera las glosas con instrucciones del motor (P-232)."""
+    if cantidad == 1:
+        return (
+            "1 glosa no va en el radicable: su escrito trae instrucciones del motor "
+            "(está NO LISTO). Corríjalo y vuelva a descargar."
+        )
+    return (
+        f"{cantidad} glosas no van en el radicable: su escrito trae instrucciones del "
+        "motor (están NO LISTO). Corríjalos y vuelva a descargar."
+    )
+
+
+def mensaje_sin_respuestas(cantidad: int, con_instrucciones: int = 0) -> str:
     """El porqué de no entregar un radicable vacío, en palabras del auditor.
 
     Dice «tiene el aviso», no «solo tiene el aviso» (revisión del 14-10-2026):
     `es_placeholder` reconoce el aviso en cualquier parte del dictamen, así que
     afirmar que no hay nada más podría ser falso.
     """
+    if not cantidad and con_instrucciones:
+        return mensaje_con_instrucciones(con_instrucciones) + " No se genera un archivo vacío."
     if cantidad == 1:
-        return (
+        texto = (
             "La glosa que iba en este radicable sigue sin respuesta: el dictamen está "
             "vacío o tiene el aviso «Pendiente de análisis». No se genera un archivo "
             "vacío: contéstela antes de radicar."
         )
-    return (
-        f"Las {cantidad} glosas que iban en este radicable siguen sin respuesta: el "
-        "dictamen está vacío o tiene el aviso «Pendiente de análisis». No se genera "
-        "un archivo vacío: contéstelas antes de radicar."
+    else:
+        texto = (
+            f"Las {cantidad} glosas que iban en este radicable siguen sin respuesta: el "
+            "dictamen está vacío o tiene el aviso «Pendiente de análisis». No se genera "
+            "un archivo vacío: contéstelas antes de radicar."
+        )
+    if con_instrucciones:
+        texto += " Además, " + mensaje_con_instrucciones(con_instrucciones)[0].lower()
+        texto += mensaje_con_instrucciones(con_instrucciones)[1:]
+    return texto
+
+
+def encabezados_con_instrucciones(con_instrucciones: list[dict]) -> dict[str, str]:
+    """Los dos encabezados del Formato DGH (`exportar_dgh`), para el radicable: cuántas
+    glosas quedaron por fuera por las instrucciones del motor, y sus facturas
+    (codificadas, JSON y luego %XX). La pantalla los lee igual en los dos."""
+    from app.services.exportar_dgh import (
+        ENCABEZADO_CON_INSTRUCCIONES,
+        ENCABEZADO_FACTURAS_CON_INSTRUCCIONES,
     )
+
+    facturas = sorted({f["factura"] or str(f["glosa_id"]) for f in con_instrucciones})
+    return {
+        ENCABEZADO_CON_INSTRUCCIONES: str(len(con_instrucciones)),
+        ENCABEZADO_FACTURAS_CON_INSTRUCCIONES: quote(json.dumps(facturas), safe=""),
+    }
 
 
 class SinRespuestasParaRadicar(ValueError):
-    """Todas las glosas del radicable siguen sin respuesta: no hay qué radicar."""
+    """Todas las glosas del radicable siguen sin respuesta (o traen instrucciones del
+    motor, P-232): no hay qué radicar."""
 
-    def __init__(self, glosas_sin_respuesta: int):
+    def __init__(self, glosas_sin_respuesta: int, con_instrucciones: list[dict] | None = None):
         self.glosas_sin_respuesta = glosas_sin_respuesta
-        super().__init__(mensaje_sin_respuestas(glosas_sin_respuesta))
+        self.con_instrucciones = list(con_instrucciones or [])
+        super().__init__(mensaje_sin_respuestas(glosas_sin_respuesta, len(self.con_instrucciones)))
 
 
 @dataclass
@@ -1056,6 +1122,8 @@ class RadicableGenerado:
     # Glosas que SÍ van en el archivo (14-10-2026: para que la auditoría del
     # «Exportar Excel» registre lo que de verdad se exportó).
     glosas_en_el_archivo: int = 0
+    # Glosas por fuera porque su escrito trae instrucciones del motor (P-232).
+    con_instrucciones: list[dict] = field(default_factory=list)
 
 
 def generar_excel_radicable_con_nombre(
@@ -1118,9 +1186,9 @@ def generar_excel_radicable_detallado(
         for con in conceptos:
             conceptos_por_glosa.setdefault(con.glosa_id, []).append(con)
 
-    filas, sin_respuesta = _filas_del_lote(glosas, conceptos_por_glosa)
+    filas, sin_respuesta, con_instrucciones = _filas_del_lote(glosas, conceptos_por_glosa)
     if glosas and not filas:
-        raise SinRespuestasParaRadicar(len(sin_respuesta))
+        raise SinRespuestasParaRadicar(len(sin_respuesta), con_instrucciones)
     # El encabezado y el fundamento describen lo que VA en el archivo (las
     # facturas «de abril a mayo», la fecha de entrega), no lo que quedó afuera.
     en_el_archivo = {f["glosa_id"] for f in filas}
@@ -1143,9 +1211,12 @@ def generar_excel_radicable_detallado(
     nombre = f"RESPUESTA_GLOSAS_{ctx.entidad_corta}_{_fecha_archivo(fecha_dt)}_HUS.xlsx"
     logger.info(
         f"[excel-radicable] generado {nombre}: {len(glosas)} glosas → {len(filas)} filas"
-        f" ({len(sin_respuesta)} glosas sin respuesta, por fuera)"
+        f" ({len(sin_respuesta)} glosas sin respuesta y {len(con_instrucciones)} con "
+        "instrucciones del motor, por fuera)"
     )
-    return RadicableGenerado(out.getvalue(), nombre, len(sin_respuesta), len(en_el_archivo))
+    return RadicableGenerado(
+        out.getvalue(), nombre, len(sin_respuesta), len(en_el_archivo), con_instrucciones
+    )
 
 
 def generar_excel_radicable(

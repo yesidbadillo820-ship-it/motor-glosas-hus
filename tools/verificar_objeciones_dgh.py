@@ -33,8 +33,14 @@ QUÉ REVISA (cada punto que falla es un ERROR: el archivo NO se sube)
     encontraron servicios seleccionables». Esas no entran por archivo: se
     digitan a mano en DGH (DGH-14). Así cayeron dos veces las mismas 9
     facturas viejas de COOSALUD (22-09 y ERRORES_3).
-  - Topes de DGH: por (factura, código), lo objetado no pasa de la suma de
-    Vr_SERVICIO; por factura, no pasa del SALDO_FACT.
+  - Topes de DGH: por (factura, código del servicio, código de glosa), lo
+    objetado no pasa de la suma de Vr_SERVICIO; por factura, no pasa del
+    SALDO_FACT. Y lo de todos los códigos de glosa de un servicio, sumado,
+    tampoco: DGH devolvió el lote FAMISANAR del 20-NOV con «El TOTAL de
+    conceptos objetados al servicio 031102H (9.488.680,00) es mayor que el
+    valor del servicio (5.364.200,00)» (25-11-2026). El 23-11 se había dicho
+    que dos glosas de códigos distintos cabían, cada una por su lado, y no es
+    así.
   - Con varios archivos (un lote por archivo): ninguna factura en dos
     archivos (DGH rechaza la segunda vez que llega).
   AVISOS (no impiden subir, pero hay que mirarlos):
@@ -338,7 +344,7 @@ def verificar(
     anterior = None
     cl_de: dict[str, set[bool]] = defaultdict(set)
     tipo_de: dict[str, set[object]] = defaultdict(set)
-    usado: dict[tuple[str, str], float] = defaultdict(float)
+    usado: dict[tuple[str, str, str], float] = defaultdict(float)
     usado_fac: dict[str, float] = defaultdict(float)
     for n, celdas in enumerate(filas, start=2):
         d = {c: celdas[pos[c]][0] for c in columnas}
@@ -414,7 +420,7 @@ def verificar(
                 "SLNSERPRO que en la base DGH trae un espacio en el borde (mirar en DGH)",
                 f"{donde}: {crncxc} escrito {slnserpro!r}, en la base {indice.raros[(fact, cod)]}",
             )
-        usado[(fact, cod)] += num
+        usado[(fact, cod, concepto)] += num
         usado_fac[fact] += num
 
     res.facturas = len(consecutivo_de)
@@ -433,12 +439,29 @@ def verificar(
         malos = [s for i, s in enumerate(secuencia, start=1) if s != str(i)]
         res.error("CDCONSEC no va 1..N seguido, un bloque por factura", malos[:5])
     if indice is not None:
-        for (fact, cod), v in usado.items():
+        por_servicio: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+        for (fact, cod, concepto), v in usado.items():
             tope = indice.valor.get((fact, cod))
+            por_servicio[(fact, cod)][concepto] = v
             if tope is not None and v > tope + 0.5:
                 res.error(
                     "valor objetado mayor al valor del servicio en DGH",
-                    f"{fact} {cod}: {v:,.0f} > {tope:,.0f}",
+                    f"{fact} {cod} {concepto}: {v:,.0f} > {tope:,.0f}",
+                )
+        # El total de los códigos, solo si cada uno cabe solo (si no, ya lo
+        # dice el error de arriba).
+        for (fact, cod), conceptos in por_servicio.items():
+            tope = indice.valor.get((fact, cod))
+            total = sum(conceptos.values())
+            if (
+                tope is not None
+                and len(conceptos) > 1
+                and total > tope + 0.5
+                and all(v <= tope + 0.5 for v in conceptos.values())
+            ):
+                res.error(
+                    "el TOTAL de los códigos de glosa de un servicio pasa su valor en DGH",
+                    f"{fact} {cod} ({' + '.join(sorted(conceptos))}): {total:,.0f} > {tope:,.0f}",
                 )
         for fact, v in usado_fac.items():
             tope = indice.saldo.get(fact)

@@ -364,7 +364,8 @@ class TestElPaqueteDeUnaFactura:
         assert r["zip"]["nombre"] == "HUS920002.zip"
         # El XML, el RIPS y el CUV se cargan aparte: no van en el comprimido.
         assert del_zip(r) == ["FVS_900006037_HUS920002.pdf", "HEV_900006037_HUS920002.pdf"]
-        assert any("#factura" in t for t in r["instructivo"]["por_confirmar"])
+        # P-216 (PN-76, 23-11-2026): Yesid lo confirmó; ya no sale «por confirmar».
+        assert not any("#factura" in t for t in r["instructivo"]["por_confirmar"])
 
     def test_sin_instructivo_el_paquete_es_la_carpeta_y_el_comprimido_es_para_bajarlo(
         self, servidor, tmp_path
@@ -384,7 +385,8 @@ class TestElPaqueteDeUnaFactura:
         assert r["zip"]["como_lo_pide_la_entidad"] is False
         assert "no pide un comprimido por factura" in r["zip"]["nota"]
         assert any("UN SOLO PDF" in t for t in r["instructivo"]["a_mano"])
-        assert any("MAISFEN" in t for t in r["instructivo"]["por_confirmar"])
+        # P-217 (PN-76, 23-11-2026): Yesid lo confirmó; ya no sale «por confirmar».
+        assert not any("MAISFEN" in t for t in r["instructivo"]["por_confirmar"])
 
 
 class TestNoSaleCompletoLoQueNoLoEsta:
@@ -1006,3 +1008,42 @@ class TestEnSegundoPlano:
             pr.iniciar([], "la radicadora")
         with pytest.raises(ValueError, match="máximo 100"):
             pr.iniciar([str(930000 + i) for i in range(101)], "la radicadora")
+
+
+# ── P-216 y P-217 confirmados (PN-76, 23-11-2026) ─────────────────────────────
+# Yesid, a P-216: «Con el prefijo: HUS576677.zip (Recomendado)», «El del hospital,
+# 900006037 (Recomendado)» y «Como hoy: FVS_900006037_HUS576677.pdf (Recomendado)»;
+# a P-217: «Solo SUMIMEDICAL, como hoy (Recomendado)». Lo confirmado ya no sale como
+# «Por confirmar» en la validación del paquete: queda en «confirmado», con la fecha.
+
+
+@pytest.mark.parametrize(
+    ("entidad", "nit"),
+    [
+        ("MUTUAL SER", ""),
+        ("COMPENSAR", ""),
+        ("CAPITAL SALUD", ""),
+        ("ASOCIACION INDIGENA DEL CAUCA (AIC)", ""),
+        ("SUMIMEDICAL - MAISFEN", "900033371"),
+    ],
+)
+def test_lo_confirmado_ya_no_sale_por_confirmar(entidad, nit):
+    from app.services import paquete_radicacion as pr
+
+    regla = next(r for r in pr.reglas() if r["entidad"] == entidad)
+    assert regla.get("por_confirmar") == []
+    assert regla["confirmado"] and all("PN-76" in t for t in regla["confirmado"])
+    mostrada = pr._regla_para_mostrar(regla, "576677")
+    assert mostrada["por_confirmar"] == []
+
+
+def test_lo_que_no_se_pregunto_sigue_por_confirmar():
+    """El PDF «solo con el número de la factura» de ASMET SALUD y de PROTEGER no
+    entró en P-216: sigue por confirmar."""
+    from app.services import paquete_radicacion as pr
+
+    por_entidad = {r["entidad"]: r for r in pr.reglas()}
+    for entidad in ("ASMET SALUD", "PROTEGER - CAJACOPI"):
+        (pendiente,) = por_entidad[entidad]["por_confirmar"]
+        assert "solo con el numero de la factura" in pendiente
+    assert any("nit_#factura" in t for t in por_entidad["PROTEGER - CAJACOPI"]["confirmado"])

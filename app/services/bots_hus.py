@@ -206,22 +206,42 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
     ),
     _b(
+        # 03-12-2026 (G-59): «no me mande a subir nada a mano o desde otra parte que no
+        # sea en la bandeja del motor». Como FOMAG: el robot escribe cada objeción.
         id="simed-radicar",
-        nombre="Radicar respuestas en SIMED (autónomo)",
+        nombre="Radicar respuestas en SIMED (Dispensario)",
         sistema="SIMED",
         que_hace=(
-            "Toma del libro de radicación las glosas del Dispensario que un humano "
-            "ya aprobó y cierra su respuesta en el portal, guardando el comprobante."
+            "Contesta en el SIMED las glosas del Dispensario que ya están listas en el "
+            "motor: en cada objeción pone el escrito del motor con aceptado 0 y sube el PDF "
+            "radicable; después oprime el botón verde, toma el pantallazo y deja la glosa "
+            "radicada en el motor."
         ),
         donde_corre="pc_hus",
         disparo="cola",
         archivo="tools/radicar_glosas_simed.py",
         comando_pc="py tools/radicar_glosas_simed.py",
-        campos=_radicador(),
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar la primera objeción SIN guardar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y cierra sin «Confirmar». No toca "
+                "el libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000568991. Solo para el ensayo.",
+            ),
+        ),
         riesgo=(
-            "PILOTO OBLIGATORIO: radica 1 factura y se detiene. Revísela en el "
-            "portal antes de pedir el masivo (casilla «Ya revisé en el portal la "
-            "factura piloto»)."
+            "Usa el usuario y la clave del SIMED guardados en el PC (SIMED_USER y "
+            "SIMED_PASSWORD). Si una objeción acepta plata, o el SIMED y el motor no tienen "
+            "las mismas objeciones, no la radica: queda para una persona. PRIMERO el "
+            "ensayo, después el PILOTO de 1 factura."
         ),
     ),
     _b(
@@ -258,6 +278,46 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
             "escriba http://127.0.0.1:9222 en «Chrome del auditor ya abierto». "
             "Sin sesión, las glosas se marcan HUMANO_REQUERIDO. PILOTO "
             "OBLIGATORIO de 1 factura."
+        ),
+    ),
+    _b(
+        # 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el formulario de
+        # respuesta ES la radicación: el robot escribe cada renglón y lo guarda.
+        id="fomag-radicar",
+        nombre="Radicar respuestas en FOMAG (Horus)",
+        sistema="FOMAG",
+        que_hace=(
+            "Contesta en Horus (pestaña PENDIENTES) las glosas de FOMAG que ya están "
+            "listas en el motor: en cada renglón pone el código de respuesta, el escrito, "
+            "lo aceptado y lo no aceptado, y sube el PDF radicable. Guarda, toma el "
+            "pantallazo y deja la glosa radicada en el motor."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radicar_glosas_fomag.py",
+        comando_pc="py tools/radicar_glosas_fomag.py",
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar el formulario SIN guardar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y cierra sin guardar. No toca el "
+                "libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000580849. Solo para el ensayo.",
+            ),
+        ),
+        riesgo=(
+            "HORUS PIDE reCAPTCHA. El robot abre la ventana de Horus con el usuario y la "
+            "clave de FOMAG ya escritos (las variables FOMAG_USER y FOMAG_PASSWORD del "
+            "PC); si Horus pide «No soy un robot», márquelo usted y oprima INGRESAR: el "
+            "robot espera 4 minutos y sigue solo. Sin eso, las glosas quedan en «La "
+            "radica una persona». PRIMERO el ensayo, después el PILOTO de 1 factura."
         ),
     ),
     _b(
@@ -667,6 +727,38 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="DGH",
     ),
+    # 03-12-2026 (CO-32, Parte 3): la base de DGH de un paquete de COOSALUD. Lo
+    # encola la página del paquete («Buscar la base en el PC»): el robot baja del
+    # motor la lista de facturas, busca los exports de DGH en Descargas, Escritorio
+    # y Documentos de la sesión del auditor (CO-17: cada factura de una sola base)
+    # y le sube al motor la base recortada. Con ella, el motor arma los OBJECIONES.
+    _b(
+        id="coosalud-base-dgh",
+        nombre="Base de DGH de un paquete COOSALUD",
+        sistema="DGH",
+        que_hace=(
+            "Busca en el PC las bases de DGH de las facturas de un paquete de COOSALUD, las "
+            "recorta y se la sube al motor, que arma los OBJECIONES."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/filtrar_base_dgh.py",
+        comando_pc="py tools/filtrar_base_dgh.py --buscar",
+        parametros_ayuda="El número del proceso del paquete (lo pone la página del paquete).",
+        riesgo="Solo lee las bases del PC: no escribe en DGH ni en ningún portal.",
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete al pedir la base.",
+            ),
+        ),
+        grupo="DGH",
+        limite_minutos=90,
+    ),
     # ── Radicación y facturación ─────────────────────────────────────────
     _b(
         id="radicador",
@@ -1004,14 +1096,307 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
         grupo="Archivos",
     ),
+    # 03-12-2026 (CO-31, CO-32, Parte 5): la carpeta del GI de un paquete de COOSALUD. La
+    # encola la página del paquete («Armar la carpeta del GI»): el robot baja del motor
+    # el Excel de entrada, pone el GI, arma SOPORTES y el PDF en Documentos con los
+    # pantallazos de cierre de VCO, y le devuelve al motor el control.
+    _b(
+        id="coosalud-gi",
+        nombre="Carpeta del GI de un paquete COOSALUD",
+        sistema="COOSALUD",
+        que_hace=(
+            "Pone el GI a las facturas de un paquete de COOSALUD y arma su carpeta en "
+            "Documentos: SOPORTES con los pantallazos de cierre de VCO y el PDF. Le cuenta "
+            "al motor cuáles quedaron sin pantallazo."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/armar_gi_notificacion.py",
+        comando_pc="py tools/armar_gi_notificacion.py",
+        parametros_ayuda="El proceso del paquete y el GI (los pone la página del paquete).",
+        riesgo=(
+            "Escribe solo en Documentos (la carpeta del GI). No sube nada a VCO ni a DGH, y "
+            "no toca Z: (la copia en Z: espera la ruta del mes, P-12)."
+        ),
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete al pedir la carpeta.",
+            ),
+            _c(
+                "gi",
+                "El GI (GI-33-5701-2026)",
+                "texto",
+                "--gi-coosalud",
+                obligatorio=True,
+            ),
+        ),
+        grupo="Archivos",
+    ),
+    # 03-12-2026 (CO-02, CO-32): «Guardar en el PC», en la página del paquete. El robot
+    # baja del motor todo el paquete y lo deja junto en Documentos, en «COOSALUD <fecha del
+    # cargue>». El motor guarda solo los últimos 30 paquetes: la copia del PC es la que queda.
+    _b(
+        id="coosalud-paquete-al-pc",
+        nombre="Paquete COOSALUD a Documentos",
+        sistema="COOSALUD",
+        que_hace=(
+            "Deja todo un paquete de COOSALUD junto en Documentos, en «COOSALUD <fecha del "
+            "cargue>» (CO-02): el ZIP de VCO, lo que se entrega, la base de DGH, los OBJECIONES, "
+            "el MASIVO y el Excel del GI."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/paquete_coosalud_al_pc.py",
+        comando_pc="py tools/paquete_coosalud_al_pc.py",
+        parametros_ayuda="El número del proceso del paquete (lo pone la página del paquete).",
+        riesgo=(
+            "No borra nada: si un archivo ya estaba y cambió, el de antes queda con «(anterior "
+            "…)» en el nombre. Si la carpeta de esa fecha es de otro paquete o se armó a mano, "
+            "usa «COOSALUD <fecha> (2)»."
+        ),
+        campos=(
+            _c(
+                "proceso",
+                "Número del proceso del paquete (en «Subir Excel»)",
+                "numero",
+                "--proceso",
+                obligatorio=True,
+                ayuda="Lo pone la página del paquete con «Guardar en el PC».",
+            ),
+            _c(
+                "destino",
+                "Dónde se crea la carpeta COOSALUD <fecha>",
+                "carpeta",
+                "--destino",
+                ayuda=r"Vacío: D:\USUARIO CARTERA\Documents (CO-02).",
+            ),
+        ),
+        grupo="Archivos",
+    ),
+    # 03-12-2026 (CO-32, Parte 6): lo suelto de COOSALUD, que se corría en la consola, ahora
+    # con sus casillas y sin consola. El MASIVO de facturas sueltas ya tenía la suya
+    # («dgh-tramites»). Los que solo muestran (buscar el GI, revisar el índice) dejan lo que
+    # encontraron en «Ver registros».
+    _b(
+        id="coosalud-regimen",
+        nombre="Facturas de COOSALUD por régimen",
+        sistema="COOSALUD",
+        que_hace=(
+            "Separa facturas de COOSALUD en Subsidiado y Contributivo (por el RIPS), copia la "
+            "carpeta de cada una desde el share de facturación electrónica con sus soportes de "
+            "radicación, y deja el Excel de auditoría con las fechas del RIPS contra las de la "
+            "factura."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/clasificar_regimen_coosalud.py",
+        comando_pc="py tools/clasificar_regimen_coosalud.py",
+        riesgo=(
+            "Solo copia: no mueve ni borra nada, y escribe solo en la carpeta de destino. "
+            "Córralo primero con una factura (G-31)."
+        ),
+        campos=(
+            _c(
+                "solo",
+                "Solo estas facturas (separadas por coma)",
+                bandera="--solo",
+                ayuda="Para el piloto: una sola, como HUS472660.",
+            ),
+            _c("lista", "…o una lista TXT (una factura por renglón)", "archivo", "--lista"),
+            _c("excel", "…o el Excel con la columna FACTURA", "archivo", "--excel"),
+            _c(
+                "destino",
+                "Carpeta donde quedan Subsidiado y Contributivo",
+                "carpeta",
+                "--destino",
+                sugerido=r"D:\USUARIO CARTERA\Documents\COOSALUD\CLASIFICADO_REGIMEN",
+            ),
+            _c(
+                "lote",
+                "Nombre del lote, para dejarlas con el formato del cargue de COOSALUD",
+                bandera="--lote",
+                ayuda="RIPS e IMG por régimen y lote. Vacío: cada factura en su carpeta.",
+            ),
+            _c(
+                "piloto",
+                "Cuántas procesar (las primeras)",
+                "numero",
+                "--piloto",
+                ayuda="Vacío: todas.",
+            ),
+            _c(
+                "meses",
+                "Solo estos meses del share (AAAAMM, separados por coma)",
+                bandera="--meses",
+            ),
+            _c(
+                "sin_copiar",
+                "Solo el Excel de auditoría: no copiar carpetas",
+                "casilla",
+                "--sin-copiar",
+            ),
+            _c(
+                "sin_soportes",
+                "Sin buscar los soportes de radicación (más rápido)",
+                "casilla",
+                "--sin-soportes",
+            ),
+            _c(
+                "share",
+                "Share de facturación electrónica",
+                "carpeta",
+                "--share",
+                ayuda=r"Vacío: el de siempre, \\172.16.32.83\factura_electronica_net22.",
+            ),
+        ),
+        al_menos_uno=(("solo", "lista", "excel"),),
+        excluyentes=(("solo", "lista", "excel"),),
+        grupo="Radicación",
+        limite_minutos=180,
+    ),
+    _b(
+        id="buscar-gi",
+        nombre="¿Se subió, y en qué GI?",
+        sistema="CARTERA",
+        que_hace=(
+            "Para las facturas con el GI en #N/D: busca en Documentos y en las carpetas de los "
+            "robots los pantallazos de cierre (VCO) o de respuesta (SIMED), los reportes del "
+            "robot y las carpetas de GI que la nombran, y dice si se subió y en qué GI."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/buscar_gi_facturas.py",
+        comando_pc="py tools/buscar_gi_facturas.py",
+        riesgo="Solo busca y muestra: no escribe nada. Lo que encontró sale en «Ver registros».",
+        campos=(
+            _c(
+                "facturas",
+                "Facturas (una por renglón)",
+                varios="juntos",
+                ayuda="HUS0000549713, HUS549713 o 549713.",
+            ),
+            _c(
+                "excel",
+                "…o el consolidado (toma las filas con el GI en #N/D)",
+                "archivo",
+                "--excel",
+            ),
+            _c(
+                "responsable",
+                "Responsable de las filas, en el consolidado",
+                bandera="--responsable",
+                ayuda="Vacío: el de siempre (YESID).",
+            ),
+            _c(
+                "raiz",
+                "Dónde buscar",
+                "carpeta",
+                "--raiz",
+                ayuda=r"Vacío: D:\USUARIO CARTERA\Documents.",
+            ),
+            _c(
+                "buscar_tambien",
+                "Otras carpetas donde buscar",
+                "carpeta",
+                "--buscar-tambien",
+                varios="repetir",
+                ayuda="Una por renglón.",
+            ),
+        ),
+        al_menos_uno=(("facturas", "excel"),),
+        grupo="Archivos",
+    ),
+    _b(
+        id="coosalud-indice-armar",
+        nombre="Índice de soportes COOSALUD: agregar meses",
+        sistema="COOSALUD",
+        que_hace=(
+            "Recorre las carpetas de soportes de Y: (uno o varios meses) y agrega al índice las "
+            "facturas nuevas, para que el robot de VCO halle el PDF que adjunta."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/indice_soportes_coosalud.py",
+        comando_pc="py tools/indice_soportes_coosalud.py armar --actualizar",
+        riesgo=(
+            "Conserva lo que ya está en el índice y solo agrega. Si no encuentra ninguna "
+            "carpeta de factura no escribe nada: un Y: desconectado no borra el índice. "
+            "Rehacerlo desde cero se hace en la consola."
+        ),
+        campos=(
+            _c(
+                "raiz",
+                "Carpeta(s) de soportes del mes",
+                "carpeta",
+                "--raiz",
+                obligatorio=True,
+                varios="repetir",
+                ayuda=(
+                    r"Una por renglón, como Y:\8. AGOSTO 2026 - SOPORTES RADICACION. Son los "
+                    "meses de radicación de las facturas, no los de la glosa."
+                ),
+            ),
+            _c(
+                "salida",
+                "El índice",
+                "archivo",
+                "--salida",
+                obligatorio=True,
+                sugerido=r"D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt",
+            ),
+        ),
+        limite_minutos=120,
+    ),
+    _b(
+        id="coosalud-indice-revisar",
+        nombre="Índice de soportes COOSALUD: revisar antes del portal",
+        sistema="COOSALUD",
+        que_hace=(
+            "Para una lista de facturas dice cuáles están en el índice, si su carpeta se "
+            "alcanza, qué PDF va a adjuntar el robot de VCO y cuánto pesa, y cuáles pasan del "
+            "límite del portal."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/indice_soportes_coosalud.py",
+        comando_pc="py tools/indice_soportes_coosalud.py revisar",
+        riesgo=(
+            "Solo mira: no toca nada. Si a alguna le falta el soporte, el trabajo termina con "
+            "error, y en «Ver registros» dice cuál y por qué."
+        ),
+        campos=(
+            _c(
+                "indice",
+                "El índice",
+                "archivo",
+                "--indice",
+                obligatorio=True,
+                sugerido=r"D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt",
+            ),
+            _c(
+                "lista",
+                "Las facturas (TXT, una por renglón)",
+                "archivo",
+                "--lista",
+                obligatorio=True,
+            ),
+        ),
+    ),
     _b(
         id="carpeta-gi-gr",
         nombre="Carpeta del GI o del GR, a su ruta de Z:",
         sistema="CARTERA",
         que_hace=(
             "Arma la carpeta de un GI o un GR: SOPORTES con el trámite de DGH de cada "
-            "factura (con el nombre corto) y el oficio. Si se pide, la deja en su ruta de "
-            "Z: sin reemplazar nada y llena una copia del control del mes (OT-10)."
+            "factura (con el nombre corto), el oficio y <GI>_SOPORTES.pdf, con los trámites "
+            "en un solo PDF como el GI-33-5738-2026: carátula y, al pie de cada hoja, el GI "
+            "y la factura (G-53). Si se pide, la deja en su ruta de Z: sin reemplazar nada "
+            "y llena una copia del control del mes (OT-10)."
         ),
         donde_corre="pc_hus",
         disparo="cola",
@@ -1478,7 +1863,7 @@ def _fecha(campo: CampoBot, valor: str) -> str:
         try:
             return datetime.strptime(valor, formato).strftime(campo.formato_fecha)
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice que no es una fecha
     raise ParametrosInvalidos(f"«{campo.etiqueta}»: «{valor}» no es una fecha (use DD/MM/AAAA).")
 
 

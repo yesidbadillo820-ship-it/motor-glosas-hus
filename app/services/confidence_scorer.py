@@ -59,7 +59,7 @@ def _tiene_clausula_contractual(eps: str, codigo: str) -> bool:
         try:
             db.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar la sesión de la base al final
 
 
 def _tiene_precedente_interno(eps: str, codigo: str) -> bool:
@@ -91,7 +91,7 @@ def _tiene_precedente_interno(eps: str, codigo: str) -> bool:
         try:
             db.close()
         except Exception:
-            pass
+            pass  # adorno: cerrar la sesión de la base al final
 
 
 def _verificar_calculo_numerico(

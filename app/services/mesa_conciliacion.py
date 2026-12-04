@@ -767,7 +767,7 @@ def _unir_con_la_agenda(db: Any, mesa: MesaConciliacionRecord, usuario: str = ""
         try:
             db.rollback()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: deshacer lo que ya falló; el error se dice abajo
         logger.warning(f"[MESA] no se pudo unir la mesa {mesa.id} con la agenda: {e}")
         return {"estado": "error", "agenda_id": None, "candidatas": 0}
     if hecho.get("estado") == "unida":
@@ -1452,7 +1452,7 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
         try:
             db.rollback()
         except Exception:
-            pass
+            pass  # adorno: deshacer lo que ya falló; el error se dice abajo
         error_memoria = f"{type(e).__name__}: {e}"
         logger.error(f"[MESA] no se pudo aprender al cerrar {mesa_id}: {error_memoria}")
         mesa = _mesa_viva(db, mesa_id)
@@ -1485,7 +1485,7 @@ def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:
         try:
             db.rollback()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: deshacer lo que ya falló; el error se dice abajo
         logger.error(f"[MESA] no se pudieron conciliar las glosas de la mesa {mesa_id}: {e}")
         salida["aviso_glosas"] = (
             "La mesa quedó cerrada, pero las glosas del motor no quedaron conciliadas "

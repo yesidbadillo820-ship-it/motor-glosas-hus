@@ -90,7 +90,7 @@ def _paginas_de(pdf_bytes: bytes) -> list[str]:
         pymupdf.TOOLS.mupdf_display_errors(False)
         pymupdf.TOOLS.mupdf_display_warnings(False)
     except Exception:  # noqa: BLE001 — versiones viejas: se lee igual
-        pass
+        pass  # adorno: en las versiones viejas de PyMuPDF no existe: se lee igual
     try:
         with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
             return [(pagina.get_text() or "") for pagina in doc]
@@ -261,7 +261,9 @@ def leer_pdfs(rutas: list) -> list[tuple[str, list[str]]]:
     for ruta in rutas:
         try:
             datos = Path(ruta).read_bytes()
-        except OSError:
+        except OSError as e:
+            # Se dice (28-11-2026): ese PDF no entra a la búsqueda de páginas.
+            logger.warning(f"[SOPORTES-PAGINAS] no se pudo leer {Path(ruta).name}: {e}")
             continue
         planas = paginas_planas(datos)
         if planas:
@@ -864,7 +866,7 @@ def _planas_en_cache(
         try:
             return en_curso.result(timeout=espera)
         except SeAcaboElTiempo:
-            continue  # al que leía se le acabó su plazo: si queda tiempo, se lee aquí
+            continue  # adorno: al que leía se le acabó su plazo: si queda tiempo, se lee aquí
         except FuturesTimeout as e:
             # Desde Python 3.11 es el mismo `TimeoutError` del share (un OSError).
             # Si la lectura ya terminó, el error es del servidor: «no se pudo
@@ -969,7 +971,7 @@ async def leer_sin_estorbar(numero_factura: str) -> dict:
         try:
             loop.call_soon_threadsafe(arranco.set)
         except RuntimeError:  # el lazo de la glosa ya cerró: la glosa se fue
-            pass
+            pass  # adorno: el lazo de la glosa ya cerró: la glosa se fue, no hay a quién avisar
 
     futuro = loop.run_in_executor(
         _lector(), _leer_en_el_lector, numero_factura, tope, ahora + tope_fila, avisar
@@ -987,7 +989,7 @@ async def leer_sin_estorbar(numero_factura: str) -> dict:
         try:
             await asyncio.wait_for(arranco.wait(), timeout=min(0.25, resto))
         except asyncio.TimeoutError:
-            pass
+            pass  # adorno: se espera un rato a que arranque; si no, se sigue esperando el resultado abajo
     try:
         return await asyncio.wait_for(futuro, timeout=tope + MARGEN_DE_ESPERA)
     except asyncio.TimeoutError:
@@ -1047,7 +1049,7 @@ def leer_los_radicados(
         try:
             if indice.stats().get("construyendo"):
                 return _vacio(SE_ESTA_ARMANDO)
-        except Exception:  # noqa: BLE001 — sin estado, se sigue como antes
+        except Exception:  # noqa: BLE001  # adorno: sin el estado del índice se dice «no hay», como antes; no se inventa
             pass
         return _vacio(nombres=[])
 
@@ -1202,6 +1204,23 @@ def _halladas(ubicacion: dict | None) -> list[dict]:
 
 def _no_halladas(ubicacion: dict | None) -> list[dict]:
     return [c for c in (ubicacion or {}).get("citas") or [] if not c.get("hallado")]
+
+
+def sin_ofrecer(ubicacion: dict | None, documento: str) -> dict | None:
+    """La ubicación sin la cita de `documento` si no se halló: el escrito no lo ofrece.
+
+    01-12-2026 (Caso P, HUS0000570942): el certificado de agotamiento lo expide la
+    aseguradora del SOAT. Cuando ella misma glosa diciendo que agotó la póliza, la oración
+    de MG-02 («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD EL CERTIFICADO…») le ofrecía su
+    propio documento: a ella se le pide. Si se halló en los PDF radicados, se nombra igual."""
+    if not ubicacion:
+        return ubicacion
+    citas = [
+        c
+        for c in ubicacion.get("citas") or []
+        if c.get("hallado") or c.get("documento") != documento
+    ]
+    return {**ubicacion, "citas": citas}
 
 
 def instruccion_para_la_ia(ubicacion: dict) -> str:
@@ -1634,6 +1653,57 @@ def aviso_de_ubicaciones(items: list[dict], sin_buscar: bool = False) -> str:
         f"no halló en los PDF radicados en Y:, y el motor no cambió el texto: {frases}. "
         "Corríjala con el archivo y la página de «Lo que el escrito cita», o quítela."
     )
+
+
+# 30-11-2026 (HUS0000566818, SALUD TOTAL). Al corregir a mano, el aviso de arriba se
+# quedaba pegado con la frase del escrito de antes: el gestor quitó la frase, y tres
+# conceptos (53 renglones) siguieron NO LISTO con «solo se quita volviendo a analizar»,
+# que borra lo que él escribió. El aviso trae sus frases: se vuelven a buscar en el
+# escrito nuevo (`escrito_cambiado`). Si ya no están, el aviso sale; si siguen, vuelve.
+_RE_AVISO_DE_UBICACIONES = re.compile(
+    r"(?P<abre><div class=\"aviso-no-radicar\"[^>]*>)?"
+    r"⛔ CONFIRME ESTE DATO ANTES DE RADICAR: la IA escribió (?P<cual>una ubicación que el "
+    r"motor no halló en los PDF radicados en Y:, y el motor no cambió el texto|el archivo y "
+    r"la página de un soporte, y en esta glosa el motor no busca en los PDF radicados en Y:, "
+    r"así que no lo comprobó\. El motor no cambió el texto): (?P<frases>«.*?»)\. "
+    r"(?:Corríjala con el archivo y la página de «Lo que el escrito cita», o quítela\."
+    r"|Compruébelo en el soporte, o quítelo\.)(?(abre)</div>)",
+    re.DOTALL,
+)
+_RE_AVISO_VACIO = re.compile(r"<div class=\"aviso-no-radicar\"[^>]*>\s*</div>")
+
+
+def quitar_el_aviso_de_ubicaciones(dictamen: str) -> tuple[str, list[str], bool]:
+    """El dictamen sin el aviso de `aviso_de_ubicaciones`, las frases que señalaba y si
+    era el de una glosa que no busca en Y: (`sin_buscar`). Los otros avisos «CONFIRME
+    ESTE DATO» (el artículo que no existe, la factura de compra) se quedan."""
+    from html import unescape
+
+    frases: list[str] = []
+    sin_buscar = False
+
+    def _quitar(m: "re.Match[str]") -> str:
+        nonlocal sin_buscar
+        if m.group("cual").startswith("el archivo"):
+            sin_buscar = True
+        cuerpo = m.group("frases").strip()[1:-1]  # sin la « del inicio ni la » del final
+        for frase in cuerpo.split("» · «"):
+            frase = unescape(frase).strip()
+            if frase and frase not in frases:
+                frases.append(frase)
+        return ""
+
+    limpio = _RE_AVISO_DE_UBICACIONES.sub(_quitar, str(dictamen or ""))
+    if not frases:
+        return str(dictamen or ""), [], False
+    return _RE_AVISO_VACIO.sub("", limpio), frases, sin_buscar
+
+
+def frases_que_siguen(frases: list[str], escrito: str | None) -> list[str]:
+    """Las `frases` que siguen en `escrito` (texto o HTML), comparadas como en
+    `siguen_en_el_escrito`: sin tildes, sin comillas y sin fijarse en los espacios."""
+    items = [{"frase": f, "lugar": f} for f in frases]
+    return [x["frase"] for x in siguen_en_el_escrito(items, escrito)]
 
 
 # 28-10-2026 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor;

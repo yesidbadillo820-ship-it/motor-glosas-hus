@@ -297,12 +297,13 @@ tools\VERIFICAR.cmd          (Windows, doble clic, sesión normal)
 bash scripts/verificar.sh    (contenedor o Linux)
 ```
 
-Corre formato, errores, el juego dorado y las más de 13.800 pruebas, y termina
+Corre formato, errores, el juego dorado y las más de 36.000 pruebas, y termina
 diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
 
-**No se espera al CI de GitHub.** Está caído y sin minutos, pero además el local
-es más rápido: la batería entera corre en menos de cuatro minutos repartida
-entre los núcleos. El semáforo de GitHub nunca fue el gate real.
+**No se espera al CI de GitHub.** Está caído y sin minutos. La batería se reparte
+entre los núcleos: con 4 núcleos tarda unos 15 minutos (medido el 02-12-2026,
+F9). Cada núcleo que corre pruebas usa cerca de 1,6 GB de memoria, así que no
+caben más trabajadores que núcleos. El semáforo de GitHub nunca fue el gate real.
 
 ### Cada caso real se graba. Una vez. Para siempre.
 
@@ -388,8 +389,10 @@ Estas reglas se subordinan a las de arriba y a las tres del proyecto:
 - **No inventar.** Ni datos, ni contratos, ni artículos, ni CUPS, ni tarifas.
   Sin evidencia, el dictamen dice «no existe evidencia suficiente».
 
-El tablero de este programa es `MASTER_IMPROVEMENT_PLAN.md`: sus casillas se
-marcan solo cuando el trabajo está hecho **y probado**, nunca por adelantado.
+El tablero del proyecto es uno solo, `PROYECTO.md` (desde el 27-11-2026): sus
+casillas se marcan solo cuando el trabajo está hecho **y probado**, nunca por
+adelantado. Los planes viejos, entre ellos `MASTER_IMPROVEMENT_PLAN.md`, están en
+`docs/historico/`, solo para consulta.
 
 Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` — respuesta de glosas del Dispensario en SIMED.
