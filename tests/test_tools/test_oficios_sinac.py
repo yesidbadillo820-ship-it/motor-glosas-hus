@@ -170,3 +170,172 @@ def test_la_consola_deja_el_archivo(tmp_path, capsys):
     assert ofi.main([str(entrada), str(tmp_path / "sale" / "oficio.docx")]) == 0
     assert (tmp_path / "sale" / "oficio.docx").is_file()
     assert "Listo" in capsys.readouterr().out
+
+
+# ─── Las tablas: cada columna mide lo que pide su contenido (04-12-2026) ─────
+#
+# Antes todas las columnas medían lo mismo. En el informe de pendientes del 04-12-2026,
+# con una tabla de cinco columnas, «HUS0000572027» salía partido en dos renglones
+# («HUS000057202» / «7»), y en las tablas de dos columnas la del texto largo quedaba
+# apretada. Las facturas de abajo son las de ese informe.
+
+FACTURAS = """| Vence | Factura | Entidad | Valor | Cómo se radica |
+|---|---|---|---|---|
+| 03-12 (vencida) | HUS0000572027 | MUTUAL SER | $ 3.986.934 | Su robot, con el Excel de respuestas |
+| 11-12 | HUS0000566059 | Asociación de Cabildos Indígenas | $ 140.500 | A mano, en su portal |
+| 15-12 | HUS0000578311 | FAMISANAR | $ 47.875.403 | Correo desde el motor (882 renglones) |
+"""
+
+DOS_COLUMNAS = """| Frente | Lo que falta |
+|---|---|
+| NUEVA EPS | Volver a radicar las 43 facturas de la hoja PENDIENTES del resumen, por $ 24.123.605: 39 de los lotes 718245 y 718393, del 2 de diciembre, y 4 de otros cuatro lotes. |
+| Dispensario, HUS0000568991 | Ya quedó radicada en el SIMED el 1 de diciembre. Falta marcarla en la Bandeja con su pantallazo. |
+"""
+
+RELLENO = 2 * ofi.MARGEN_CELDA
+
+
+def _anchos_de(ruta: Path) -> list[list[int]]:
+    """El ancho de las columnas de cada tabla del documento, como lo dice su rejilla."""
+    return [
+        [int(g.get(f"{W}w")) for g in tabla.find(f"{W}tblGrid")]
+        for tabla in _documento(ruta).iter(f"{W}tbl")
+    ]
+
+
+def test_un_numero_de_factura_o_un_valor_no_se_parte(tmp_path):
+    (anchos,) = _anchos_de(ofi.armar(FACTURAS, tmp_path / "x.docx"))
+    assert anchos[1] >= ofi.medida("HUS0000578311") + RELLENO
+    assert anchos[3] >= ofi.medida("$ 47.875.403") + RELLENO
+    assert sum(anchos) == ofi.ANCHO_UTIL
+    # Con holgura: Word no mide exactamente igual que esta cuenta.
+    assert anchos[1] >= ofi.medida("HUS0000578311") * 1.05 + RELLENO
+    # Con las cinco columnas iguales de antes, el número de factura no cabía.
+    assert ofi.ANCHO_UTIL // 5 < ofi.medida("HUS0000578311") + RELLENO
+
+
+def test_la_columna_del_texto_largo_es_la_mas_ancha(tmp_path):
+    (anchos,) = _anchos_de(ofi.armar(DOS_COLUMNAS, tmp_path / "x.docx"))
+    assert anchos[1] > 2 * anchos[0]
+    assert anchos[0] >= ofi.medida("HUS0000568991") + RELLENO
+    assert sum(anchos) == ofi.ANCHO_UTIL
+
+
+def test_lo_que_cabe_en_un_renglon_se_reparte_en_proporcion():
+    anchos = ofi.anchos_de_columnas([["Factura", "Valor"], ["HUS0000000001", "$ 1.000"]], True)
+    assert sum(anchos) == ofi.ANCHO_UTIL
+    assert anchos[0] > anchos[1] >= ofi.medida("$ 1.000") + RELLENO
+
+
+def test_si_ni_lo_minimo_cabe_se_reparte_en_proporcion_a_lo_minimo():
+    largo = "X" * 60  # una palabra que sola no cabe en media hoja
+    anchos = ofi.anchos_de_columnas([[largo, largo, "corto"]])
+    assert sum(anchos) == ofi.ANCHO_UTIL
+    assert abs(anchos[0] - anchos[1]) <= len(anchos)  # lo del redondeo
+    assert anchos[2] < anchos[0] / 5
+
+
+def test_una_columna_ocupa_todo_y_las_vacias_no_rompen_nada():
+    assert ofi.anchos_de_columnas([["cd C:\\motor-glosas\\repo"]]) == [ofi.ANCHO_UTIL]
+    anchos = ofi.anchos_de_columnas([["a", "", "b"], ["", "", ""]])
+    assert sum(anchos) == ofi.ANCHO_UTIL and all(a >= RELLENO for a in anchos)
+
+
+def test_la_negrita_y_la_cursiva_no_cuentan_como_letras():
+    con_marcas = ofi.anchos_de_columnas([["**HUS0000572027**", "*algo de texto*"]])
+    assert con_marcas == ofi.anchos_de_columnas([["HUS0000572027", "algo de texto"]])
+
+
+def test_la_medida_sigue_a_las_letras():
+    # Doce dígitos de 0,62 cada uno, en letra de 10 puntos (200 twips por punto de letra).
+    assert ofi.medida("123456789012") == round(12 * 0.62 * 200)
+    assert ofi.medida("MMMM") > ofi.medida("mmmm") > ofi.medida("....")
+    assert ofi.medida("Valor", negrita=True) > ofi.medida("Valor")
+    assert ofi.medida("") == 0
+
+
+def test_la_tabla_lleva_el_ancho_fijo_en_el_orden_que_pide_word(oficio):
+    (tabla,) = list(_documento(oficio).iter(f"{W}tbl"))
+    propiedades = tabla.find(f"{W}tblPr")
+    assert [h.tag.replace(W, "") for h in propiedades] == [
+        "tblW",
+        "tblBorders",
+        "tblLayout",
+        "tblCellMar",
+    ]
+    assert propiedades.find(f"{W}tblLayout").get(f"{W}type") == "fixed"
+    rejilla = [int(g.get(f"{W}w")) for g in tabla.find(f"{W}tblGrid")]
+    for fila in tabla.findall(f"{W}tr"):
+        celdas = [int(c.find(f"{W}tcPr/{W}tcW").get(f"{W}w")) for c in fila.findall(f"{W}tc")]
+        assert celdas == rejilla
+    assert sum(rejilla) == int(propiedades.find(f"{W}tblW").get(f"{W}w")) == ofi.ANCHO_UTIL
+
+
+def test_los_renglones_no_se_parten_y_el_encabezado_se_repite(oficio):
+    (tabla,) = list(_documento(oficio).iter(f"{W}tbl"))
+    filas = tabla.findall(f"{W}tr")
+    assert all(f.find(f"{W}trPr/{W}cantSplit") is not None for f in filas)
+    assert [f.find(f"{W}trPr/{W}tblHeader") is not None for f in filas] == [True, False]
+    # El encabezado no se queda solo al pie de una hoja: va pegado al primer renglón.
+    assert filas[0].find(f".//{W}pPr/{W}keepNext") is not None
+    assert filas[1].find(f".//{W}pPr/{W}keepNext") is None
+
+
+def test_una_tabla_sin_encabezado_no_repite_nada(tmp_path):
+    doc = _documento(ofi.armar("| cd C:\\motor-glosas\\repo |\n| dir |\n", tmp_path / "x.docx"))
+    (tabla,) = list(doc.iter(f"{W}tbl"))
+    assert all(f.find(f"{W}trPr/{W}tblHeader") is None for f in tabla.findall(f"{W}tr"))
+    assert all(f.find(f".//{W}keepNext") is None for f in tabla.findall(f"{W}tr"))
+
+
+def test_los_titulos_y_las_etiquetas_van_pegados_a_lo_que_sigue(tmp_path):
+    contenido = (
+        "# TÍTULO\n\n## Subtítulo\n\n**Esta semana**\n\n"
+        "**Asunto:** Respuesta a las glosas\n\nUn párrafo cualquiera.\n"
+    )
+    doc = _documento(ofi.armar(contenido, tmp_path / "x.docx"))
+    pegados = {
+        _texto(p): p.find(f"{W}pPr/{W}keepNext") is not None for p in doc.iter(f"{W}p") if _texto(p)
+    }
+    assert pegados == {
+        "TÍTULO": True,
+        "Subtítulo": True,
+        "Esta semana": True,
+        "Asunto: Respuesta a las glosas": False,
+        "Un párrafo cualquiera.": False,
+    }
+
+
+def test_el_titulo_de_una_hoja_nueva_lleva_keepnext_antes_del_salto(oficio):
+    """El formato de Word pide keepNext antes de pageBreakBefore. En la carta de prueba,
+    «# ANEXO» viene después de «---» y lleva los dos."""
+    (anexo,) = [p for p in _documento(oficio).iter(f"{W}p") if _texto(p) == "ANEXO"]
+    assert [h.tag.replace(W, "") for h in anexo.find(f"{W}pPr")][:2] == [
+        "keepNext",
+        "pageBreakBefore",
+    ]
+
+
+def test_un_renglon_muy_largo_si_puede_partirse_entre_dos_hojas(tmp_path):
+    """Entero, un renglón de veinte líneas deja un hueco grande al pie de la hoja (se vio
+    el 04-12-2026 en el documento del mapa de defensa). Hasta LINEAS_SIN_PARTIR, no se
+    parte; con más, Word lo puede partir. El encabezado nunca se parte."""
+    largo = "Texto de un artículo que se cita completo en la celda. " * 40
+    contenido = (
+        f"| Dónde | Lo que dice |\n|---|---|\n| Corto | Una línea. |\n| Largo | {largo.strip()} |\n"
+    )
+    doc = _documento(ofi.armar(contenido, tmp_path / "x.docx"))
+    (tabla,) = list(doc.iter(f"{W}tbl"))
+    enteros = [f.find(f"{W}trPr/{W}cantSplit") is not None for f in tabla.findall(f"{W}tr")]
+    assert enteros == [True, True, False]
+    anchos = [int(g.get(f"{W}w")) for g in tabla.find(f"{W}tblGrid")]
+    assert (
+        ofi.lineas(largo, anchos[1]) > ofi.LINEAS_SIN_PARTIR >= ofi.lineas("Una línea.", anchos[1])
+    )
+
+
+def test_las_lineas_de_una_celda():
+    assert ofi.lineas("", 3000) == 1
+    assert ofi.lineas("HUS0000572027", 3000) == 1
+    texto = "palabra " * 100
+    assert ofi.lineas(texto, 2000) > ofi.lineas(texto, 6000) > 1
