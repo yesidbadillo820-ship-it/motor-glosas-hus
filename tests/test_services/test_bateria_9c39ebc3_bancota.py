@@ -24,6 +24,11 @@ derechos de sala, la falta de acuerdo) se sirven solo si la glosa —su texto o 
 subcausal del Manual Único— habla de eso. Las genéricas (TA-G01, TA-G02) siguen
 como hoy. Si no queda ninguna, no hay modo plantilla. El texto del banco no se
 toca. Las glosas son las de la batería: casos inventados.
+
+30-11-2026, la malla del 18-11-2026: prorrogó los contratos de NUEVA EPS y de
+COMPENSAR, que el 15-09-2026 (el día de la batería) ya no estaban terminados. Las
+pruebas que necesitan el contrato terminado van con SUMIMEDICAL (FPS23-050, terminó el
+31-07-2026) y con la Policía general (el 068-5-200004-26 terminó el 15-08-2026).
 """
 
 from __future__ import annotations
@@ -205,7 +210,7 @@ class TestN16YN17SinLasPlantillasDeOtraCosa:
     @_CON_Y_SIN_CUENTA
     @pytest.mark.parametrize(
         "eps, codigo, glosa",
-        [("NUEVA EPS", "TA0201", N16), ("COMPENSAR", "TA0801", N17)],
+        [("SUMIMEDICAL", "TA0201", N16), ("POLICIA NACIONAL", "TA0801", N17)],
         ids=["N16-consulta", "N17-resonancia"],
     )
     def test_no_reciben_la_ta_g03_ni_la_g04_ni_la_g05_ni_la_g07(
@@ -231,7 +236,7 @@ class TestN16YN17SinLasPlantillasDeOtraCosa:
             "TA0701 - EL VALOR FACTURADO SUPERA EL PACTADO - CUPS 20009834-1 - OMEPRAZOL 40 MG "
             "POLVO PARA SOLUCION INYECTABLE - Valor objetado: $ 8.600"
         )
-        assert "TA-G04" in _codigos(_servidas(banco_hus, "NUEVA EPS", "TA0701", glosa))
+        assert "TA-G04" in _codigos(_servidas(banco_hus, "SUMIMEDICAL", "TA0701", glosa))
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -327,7 +332,7 @@ class TestLasGenericasSiguenComoHoy:
         """La TA-G02 sirve para cualquier diferencia de tarifa liquidada a SOAT:
         no tiene condición. Con la cuenta del motor entra como entraba."""
         assert "TA-G02" in _codigos(
-            _servidas(banco_hus, "NUEVA EPS", "TA0201", N16, con_cuenta=True)
+            _servidas(banco_hus, "SUMIMEDICAL", "TA0201", N16, con_cuenta=True)
         )
 
     def test_la_ta_g01_sigue_entrando_sin_contrato(self, banco_hus):

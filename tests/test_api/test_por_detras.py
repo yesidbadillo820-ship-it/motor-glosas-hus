@@ -816,7 +816,8 @@ RESULTADO = resp.status;
 
 def test_los_botones_pesados_esperan_por_detras():
     """Los cinco botones que suben la hoja de trabajo (o las mallas), las tres
-    descargas de la mesa y los tres del acta en Excel (revisión del 23-10)."""
+    descargas de la mesa y los tres del acta en Excel (revisión del 23-10). Y
+    desde el 30-11-2026, «Armar el archivo» de Objeciones DGH."""
     t = PAGINA.read_text(encoding="utf-8")
     for ruta in (
         r"'/conciliaciones/acta-excel/armar'",
@@ -829,6 +830,7 @@ def test_los_botones_pesados_esperan_por_detras():
         r"'/conciliaciones/acta-excel/revisar'",
         r"'/conciliaciones/acta-excel/optimizar'",
         r"'/conciliaciones/acta-excel/pdf'",
+        r"'/objeciones-dgh/procesar'",
     ):
         assert not re.search(r"await fetch\([^)]*" + ruta, t), ruta
         assert re.search(r"fetchPorDetras\([^)]*" + ruta, t), ruta
@@ -851,7 +853,111 @@ def test_cada_ruta_de_la_pantalla_la_toma_la_capa():
         ("GET", "/conciliaciones/mesa/12/acta.xlsx"),
         ("GET", "/conciliaciones/mesa/12/acta.pdf"),
         ("GET", "/conciliaciones/mesa/12/acta-optimizada.xlsx"),
+        ("POST", "/objeciones-dgh/procesar"),
     ):
         assert RUTAS_PESADAS[metodo].match(ruta), (metodo, ruta)
+    assert not RUTAS_PESADAS["POST"].match("/objeciones-dgh/procesar/otra")
+    assert not RUTAS_PESADAS["GET"].match("/objeciones-dgh/entidades")
     assert not RUTAS_PESADAS["GET"].match("/conciliaciones/mesa/12")
     assert "DELETE" not in RUTAS_PESADAS
+
+
+# ── Objeciones DGH, por detrás (30-11-2026) ───────────────────────────────
+#
+# Con el lote del Dispensario del 26-11, «Armar el archivo» dijo «Unexpected
+# token '<', "<!DOCTYPE "… is not valid JSON». Lo que llegó fue la página de
+# error del túnel (o la del motor que se reiniciaba), y la pantalla la leía
+# como si fuera la respuesta del motor.
+
+# El DOM de la página, lo justo para `objProcesar`.
+_DOM = r"""
+var EL = {}, ESTADOS = [], PINTADO = null, OBJ = {};
+function el(id){
+  return EL[id] || (EL[id] = {files: [], value: '', textContent: '', innerHTML: '', disabled: false});
+}
+var document = {getElementById: el};
+function objPintar(d){ PINTADO = d; }
+el('obj-file-entidad').files = [{name: 'DISPENSARIO.xlsx'}];
+el('obj-file-dgh').files = [{name: 'SERVICIOS FACTURADOS DGH.xlsx'}];
+EL['obj-estado'] = {set textContent(v){ ESTADOS.push(v); }, get textContent(){ return ''; }};
+"""
+
+
+def _con_objprocesar(motor: str) -> str:
+    t = PAGINA.read_text(encoding="utf-8")
+    return (
+        motor
+        + _DOM
+        + "".join(_funcion(t, n) for n in ("_respuestaSinExplicacion", "objEsc", "objProcesar"))
+    )
+
+
+class TestObjecionesDgh:
+    def test_el_cruce_va_por_detras_y_baja_igual(self, cliente):
+        from tests.test_api.test_objeciones_dgh import _dgh, _famisanar
+
+        r, _ = _por_detras(
+            cliente,
+            "/objeciones-dgh/procesar",
+            files={
+                "archivo_entidad": ("glosas.xlsx", _famisanar()),
+                "archivo_dgh": ("dgh.xlsx", _dgh()),
+            },
+        )
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert (d["entidad_id"], d["objeciones"], d["valor_total"]) == ("famisanar", 1, 5800)
+        # El archivo se baja con su llave, como siempre, y es de quien lo armó.
+        x = cliente.get(f"/objeciones-dgh/{d['id']}/objeciones.xlsx", headers=YESID)
+        assert x.status_code == 200 and x.content[:2] == b"PK"
+        assert cliente.get(
+            f"/objeciones-dgh/{d['id']}/objeciones.xlsx", headers=OTRO
+        ).status_code in (
+            403,
+            404,
+        )
+
+    def test_la_pantalla_espera_y_pinta_el_resultado(self):
+        motor = r"""
+var VUELTAS = 0;
+async function fetch(url, o){
+  LLAMADAS.push([url, (o && o.headers) || {}]);
+  if(url === '/objeciones-dgh/procesar') return respuesta(202, {trabajo_id: 'abc'}, {'x-trabajo-id': 'abc'});
+  if(url === '/por-detras/abc'){
+    VUELTAS++;
+    return respuesta(200, {estado: VUELTAS < 3 ? 'en_curso' : 'listo', segundos: VUELTAS * 40});
+  }
+  if(url === '/por-detras/abc/respuesta') return respuesta(200, {id: 'r1', objeciones: 14, entidad: 'Dispensario Médico'});
+  throw new Error('no esperada: ' + url);
+}
+"""
+        r = _correr(
+            _con_objprocesar(motor),
+            "await objProcesar(); RESULTADO = {pintado: PINTADO, estados: ESTADOS, primera: LLAMADAS[0], avisos: AVISOS};",
+        )
+        assert r["pintado"] == {"id": "r1", "objeciones": 14, "entidad": "Dispensario Médico"}
+        assert r["primera"][1]["X-Por-Detras"] == "1"
+        assert any("Lleva 120 s" in e and "No cierre esta página" in e for e in r["estados"])
+        assert r["avisos"] == ["Archivo armado"]
+
+    @pytest.mark.parametrize(
+        ("estado", "dice"),
+        [
+            (524, "tardó más de lo que aguanta la conexión"),
+            (502, "estaba caído o reiniciándose"),
+        ],
+    )
+    def test_la_pagina_de_error_del_tunel_se_dice_con_palabras(self, estado, dice):
+        motor = (
+            "async function fetch(url, o){ return new Response("
+            "'<!DOCTYPE html><html><head><title>Error</title></head></html>',"
+            f" {{status: {estado}, headers: {{'content-type': 'text/html'}}}}); }}"
+        )
+        r = _correr(
+            _con_objprocesar(motor),
+            "await objProcesar(); RESULTADO = {caja: EL['obj-resultado'].innerHTML, pintado: PINTADO};",
+        )
+        assert r["pintado"] is None
+        assert "No se pudo armar el archivo" in r["caja"]
+        assert f"error {estado}" in r["caja"] and dice in r["caja"]
+        assert "Unexpected token" not in r["caja"] and "JSON" not in r["caja"]

@@ -362,6 +362,15 @@ def clasificar(code, obs):
     # 11-bis. Diferencias con las CANTIDADES facturadas → acreditar cada unidad prestada.
     if "CANTIDADES FACTURADAS" in o:
         return "SOPORTE"
+    # 11-ter (30-11-2026, DS-29). SO61 por la FECHA de un campo del RIPS frente a
+    # la factura electrónica (lote DETALLE del Dispensario, HUS0000570064 y
+    # HUS0000570098): no es falta de soporte, y la plantilla SOPORTE no lo
+    # contestaba. Se mira lo que escribió la entidad: el encabezado que antepone
+    # el DGH a toda SO61 ya dice «CAMPOS DE RIPS».
+    if g.startswith("SO61"):
+        dice = todo_lo_que_dice_la_entidad(obs).upper()
+        if "RIPS" in dice and "FECHA" in dice:
+            return "RIPS_FECHA"
     # 12. Soporte / resultados que confirmen la prestación.
     if (
         "SIN RESULTADOS" in o
@@ -489,9 +498,7 @@ def arg(t):
             "HUS 054 y 124 de 2026), cuya estructura liquida estos actos por renglones separados y que fue "
             "reconocida por la Cláusula Segunda del Contrato No. 440-DIGSA/DMBUG-2025 —del cual la entidad "
             "glosadora es parte, por lo que alegar ausencia de contrato o de acuerdo tarifario contraría sus "
-            "propios actos—, sin que el agotamiento de saldo, cuando se invoque, constituya fundamento admisible; "
-            "se solicita el levantamiento de la glosa "
-            "y el pago íntegro de lo facturado (Decreto 4747 de 2007; Ley 1438 de 2011, art. 57)."
+            "propios actos—, sin que el agotamiento de saldo, cuando se invoque, constituya fundamento admisible."
         )
     if t == "ESTANCIA_CAUSACION":
         return (
@@ -532,8 +539,7 @@ def arg(t):
             "administrada se ajusta a lo requerido y autorizado para el estudio; una vez emitida la autorización "
             "del apoyo diagnóstico por la entidad pagadora, no procede objetar las unidades efectivamente "
             "empleadas en su ejecución, en aplicación de la teoría de los actos propios. El uso y la cantidad se "
-            "justifican con la orden del contraste y el registro de administración. [[PRUEBAS]] Por lo anterior, se "
-            "solicita el levantamiento de la glosa y el pago íntegro de lo facturado."
+            "justifican con la orden del contraste y el registro de administración. [[PRUEBAS]]"
         )
     if t == "INSUMO_FACTURA":
         return (
@@ -570,8 +576,24 @@ def arg(t):
             "específico —reporte de resultado con fecha y responsable para los estudios; descripción quirúrgica y "
             "hoja de gasto para los insumos; hoja de administración con hora y responsable para los "
             "medicamentos—, con lo cual queda sin sustento la objeción por ausencia de soporte (Resolución 2284 "
-            "de 2023). [[PRUEBAS]] Por tratarse de un servicio realmente prestado y soportado, se solicita el "
-            "levantamiento de la glosa y el pago íntegro de lo facturado."
+            "de 2023). [[PRUEBAS]]"
+        )
+    if t == "RIPS_FECHA":
+        # 30-11-2026, DS-29: el texto del lote DETALLE (HUS0000570098), que Yesid
+        # escogió «con la norma según la fecha». El export no trae la fecha del
+        # servicio, y la Res. 948 de 2026 rige el RIPS desde el 14-05-2026; antes,
+        # la 2275 de 2023 (app/services/normativa_completa.py). No afirma lo que
+        # dice el RIPS, que nadie vio (MG-03): lo ofrece.
+        return (
+            "la objeción no cuestiona que el servicio se haya prestado ni su pertinencia: se funda en una "
+            "diferencia entre la fecha de ingreso registrada en el RIPS y la de la factura electrónica. El RIPS "
+            "es el soporte de información de la factura electrónica de venta en salud (Resolución 948 de 2026; "
+            "para lo prestado antes del 14 de mayo de 2026, Resolución 2275 de 2023), y una diferencia en uno de "
+            "sus campos no desvirtúa la prestación del servicio ni convierte en indebido su cobro. Corresponde a "
+            "quien objeta motivar y soportar la glosa (Resolución 2284 de 2023), y una diferencia de fecha en un "
+            "campo del registro no motiva el desconocimiento del valor total de una atención cuya prestación la "
+            "propia objeción no discute. El hospital pone a disposición de la entidad el RIPS de la factura y el "
+            "registro clínico de la atención."
         )
     if t == "LISTA_PRECIOS":
         return (
@@ -609,8 +631,7 @@ def arg(t):
             "pueda sustituir el criterio del tratante. La remisión del usuario a esta IPS no excluye la "
             "procedencia ni el pago de los servicios efectivamente realizados y soportados, por lo que la "
             "objeción de pertinencia no está llamada a prosperar frente a los registros clínicos de la atención. "
-            "[[PRUEBAS]] Por lo anterior, se solicita el levantamiento de la glosa y el pago íntegro de lo "
-            "facturado (Decreto 4747 de 2007)."
+            "[[PRUEBAS]]"
         )
     if t == "ACLARACION_CODIGO":
         return arg_aclaracion_del_codigo()
@@ -680,7 +701,14 @@ _VALOR_DE_OTRA_VIGENCIA = re.compile(
 )
 _GLOSA_TOTAL = re.compile(r"VALOR\s+TOTAL\s+DE\s+LA\s+FACTURA", re.I)
 # Un segundo motivo: «… NO LUGAR A COBRO … ADEMÁS MVC SEGÚN CONTRATO …».
-_ADEMAS_MVC = re.compile(r"ADEM[AÁ]S\s+(?:MVC|MAYOR\s+VALOR)", re.I)
+# 30-11-2026 (HUS0000570064, SO6101): «… ANEXA ADICIONAL SE GLOSA MAYOR VALOR
+# COBRADO …» es la misma cosa, dicha de otra forma. Sin esto el mayor valor
+# quedaba sin contestar y el escrito llevaba la cifra (DS-08).
+_ADEMAS_MVC = re.compile(
+    r"ADEM[AÁ]S\s+(?:MVC|MAYOR\s+VALOR)|"
+    r"ADICIONAL(?:MENTE)?\s+(?:SE\s+GLOSA\s+(?:(?:EL|UN|POR)\s+)?)?(?:MVC|MAYOR\s+VALOR)",
+    re.I,
+)
 
 
 def alega_ademas_mvc(obs) -> bool:

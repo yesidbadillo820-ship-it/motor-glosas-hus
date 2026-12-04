@@ -49,7 +49,9 @@ def _aceptacion(eps: str) -> str:
         "OTRA / SIN DEFINIR",
         "COMPAÑIA MUNDIAL DE SEGUROS",
         "DISPENSARIO MEDICO",
-        "NUEVA EPS",
+        # 30-11-2026: era NUEVA EPS, que la malla del 18-11-2026 prorrogó hasta el
+        # 31-03-2027. SUMIMEDICAL (FPS23-050) terminó el 31-07-2026.
+        "SUMIMEDICAL",
     ],
 )
 def test_sin_un_contrato_que_rija_no_se_cita(eps):

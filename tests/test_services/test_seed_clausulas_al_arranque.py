@@ -49,8 +49,9 @@ with TestClient(app):
 
 
 @pytest.fixture(scope="module")
-def base_recien_arrancada():
-    """Arranca la app en un proceso aparte contra una base vacía.
+def fabrica_de_la_base():
+    """Arranca la app en un proceso aparte contra una base vacía, y da la fábrica
+    de sesiones de esa base.
 
     En proceso no sirve: `app.database` ya quedó importado por otras
     pruebas con su propio engine, así que la app escribiría en la base de
@@ -70,7 +71,26 @@ def base_recien_arrancada():
     )
     assert r.returncode == 0, f"el arranque falló:\n{r.stderr[-2000:]}"
     e = create_engine(url, connect_args={"check_same_thread": False})
-    yield sessionmaker(bind=e)()
+    yield sessionmaker(bind=e)
+
+
+@pytest.fixture(scope="module")
+def base_recien_arrancada(fabrica_de_la_base):
+    return fabrica_de_la_base()
+
+
+@pytest.fixture
+def el_motor_lee_esa_base(fabrica_de_la_base, monkeypatch):
+    """El verificador de citas y el motor abren la base con `app.database.SessionLocal`.
+
+    24-11-2026: estas dos pruebas leían la base del proceso de pruebas, no la recién
+    arrancada. En la batería completa pasaban porque otra prueba ya había sembrado
+    las cláusulas allí; corridas solas fallaban. Ahora leen la base que sembró el
+    arranque, que es lo que prueban.
+    """
+    import app.database
+
+    monkeypatch.setattr(app.database, "SessionLocal", fabrica_de_la_base)
 
 
 def _archivo() -> list[dict]:
@@ -153,13 +173,13 @@ class TestSeSiembranAlArrancar:
             assert (c.texto_literal or "").strip(), c.eps
             assert c.tema in {"TA", "SO", "AU", "CO", "FA", "NN"}, (c.eps, c.tema)
 
-    def test_el_verificador_de_citas_ya_tiene_corpus(self, base_recien_arrancada):
+    def test_el_verificador_de_citas_ya_tiene_corpus(self, el_motor_lee_esa_base):
         """Era la razón por la que ninguna cita contractual se podía validar."""
         from app.services.citation_verifier import _corpus_clausulas_contrato
 
         assert _corpus_clausulas_contrato(eps="AURORA").strip()
 
-    def test_el_motor_ya_puede_conservar_una_clausula_real(self, base_recien_arrancada):
+    def test_el_motor_ya_puede_conservar_una_clausula_real(self, el_motor_lee_esa_base):
         """Con la base vacía, la guarda de OT-001 borraba toda cláusula
         numerada. Con las reales cargadas, las que existan se conservan."""
         from app.services.glosa_service import _clausulas_cargadas

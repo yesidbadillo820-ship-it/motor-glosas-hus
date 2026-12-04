@@ -126,8 +126,15 @@ def _evento(
 
 
 def crear(
-    db: Session, *, usuario: Any, archivo_nombre: str, contenido: bytes
+    db: Session,
+    *,
+    usuario: Any,
+    archivo_nombre: str,
+    contenido: bytes,
+    tipo_archivo: Optional[str] = None,
 ) -> ProcesoEntradaRecord:
+    """El proceso de un archivo subido. `tipo_archivo` va cuando ya se sabe qué es (el
+    ZIP de COOSALUD, CO-32): entonces no se guarda como libro de Cartera."""
     proceso = ProcesoEntradaRecord(
         codigo=_codigo(),
         usuario_email=usuario.email,
@@ -136,8 +143,11 @@ def crear(
         archivo_nombre=(archivo_nombre or "archivo.xlsx")[:300],
         archivo_sha256=hashlib.sha256(contenido).hexdigest(),
         archivo_bytes=len(contenido),
+        tipo_archivo=tipo_archivo,
         estado=EN_CURSO,
-        paso_actual="Recibido. Leyendo el libro…",
+        paso_actual="Recibido. Abriendo el paquete…"
+        if tipo_archivo
+        else "Recibido. Leyendo el libro…",
     )
     db.add(proceso)
     db.flush()
@@ -156,7 +166,8 @@ def crear(
     _evento(db, proceso, "RECIBIDO", detalle)
     db.commit()
     db.refresh(proceso)
-    _guardar_libro(proceso, contenido)
+    if not tipo_archivo:
+        _guardar_libro(proceso, contenido)
     return proceso
 
 
@@ -510,6 +521,15 @@ def detalle(db: Session, proceso: ProcesoEntradaRecord) -> dict[str, Any]:
         # pantalla del proceso no necesita los miles de renglones.
         r["hallazgos_total"] = len(r.get("hallazgos") or [])
         r.pop("hallazgos", None)
+        # Las glosas del libro, una por una, las usa «Cómo va cada entidad»
+        # (`avance_del_libro`), que tiene su propia ruta.
+        r.pop("glosas_del_libro", None)
+        # Los MASIVO para el Ing. que ya salieron de este libro (01-12-2026): cuándo, quién
+        # y cuántas facturas, sin la lista (`masivo_del_ing`).
+        if r.get("masivos_del_ing"):
+            from app.services.masivo_del_ing import masivos_anteriores
+
+            r["masivos_del_ing"] = masivos_anteriores(proceso)
     d["resultado"] = r
     d["historial"] = [
         {

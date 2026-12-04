@@ -166,8 +166,11 @@ def buscar_cups(
                             "tipo_match": "homologacion_2641",
                         }
                     )
-        except Exception:
-            pass
+        except Exception as e:  # noqa: BLE001
+            # Antes se callaba (28-11-2026): la búsqueda salía sin la homologación.
+            from app.core.logging_utils import logger
+
+            logger.warning(f"[CUPS] la homologación (Res. 2641) no respondió: {e}")
 
     return {
         "query": q,
@@ -240,8 +243,11 @@ def detalle_cups(
         from app.services.homologador_cups import homologar_cups
 
         homo = homologar_cups(codigo_clean, db=db)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Antes se callaba (28-11-2026): el detalle decía que no había homologación.
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[CUPS] {codigo_clean}: la homologación no respondió: {e}")
 
     # Homologación CUPS → SOAT (Manual Único Res. 2775 → Manual Tarifario).
     homo_soat = []
@@ -249,8 +255,11 @@ def detalle_cups(
         from app.services.cups_soat_service import homologar_cups_a_soat
 
         homo_soat = homologar_cups_a_soat(codigo_clean)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Antes se callaba (28-11-2026): el detalle decía que no había homologación a SOAT.
+        from app.core.logging_utils import logger
+
+        logger.warning(f"[CUPS] {codigo_clean}: la homologación a SOAT no respondió: {e}")
 
     return {
         "codigo_consultado": codigo_clean,

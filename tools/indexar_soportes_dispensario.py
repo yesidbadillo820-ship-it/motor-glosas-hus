@@ -81,7 +81,7 @@ def descubrir_dispensario(root: Path) -> list[Path]:
                     vistas.add(str(p))
                     encontradas.append(p)
         except OSError:
-            continue
+            continue  # adorno: si ese nivel no se deja recorrer, se prueba el patrón siguiente
     return sorted(encontradas)
 
 
@@ -131,7 +131,7 @@ def construir_indice(raices: list[Path], previos: dict[str, dict], con_meta: boo
                 mtime = st.st_mtime
                 tamano = st.st_size
             except OSError:
-                continue
+                continue  # adorno: un archivo que no se deja mirar no entra al índice
             clave = str(ruta)
             prev = previos.get(clave)
             if prev and abs(prev.get("mtime_epoch", -1) - mtime) < 1e-6:

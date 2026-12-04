@@ -95,6 +95,7 @@ import re  # noqa: E402
 import socket  # noqa: E402
 import subprocess  # noqa: E402
 import tempfile  # noqa: E402
+import threading  # noqa: E402
 import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
@@ -171,13 +172,41 @@ def correr_todas(args: argparse.Namespace) -> int:
 # ─────────────────────────────────────────────────────────────────────────
 # Una variante
 # ─────────────────────────────────────────────────────────────────────────
+_LOCALES = {"127.0.0.1", "::1", "localhost"}
+
+
+def _es_local(direccion) -> bool:  # noqa: ANN001
+    return isinstance(direccion, tuple) and bool(direccion) and str(direccion[0]) in _LOCALES
+
+
 def apagar_la_red(intentos: list[str]) -> None:
-    """Toda conexión de red revienta y queda anotada: así es imposible llegar a una IA."""
+    """Toda conexión de red revienta y queda anotada: así es imposible llegar a una IA.
+
+    24-11-2026, en el PC de cartera: la medición del libro no arrancó («la red está
+    apagada a propósito» al crear el bucle de asyncio). En Windows,
+    `socket.socketpair()` une dos sockets del MISMO proceso por 127.0.0.1: es como
+    el bucle de asyncio se despierta a sí mismo, y no sale a ninguna red. Esa
+    conexión, y solo esa, pasa mientras se arma el par. Cualquier otra, también a
+    127.0.0.1, revienta y queda anotada como siempre.
+    """
+    connect_de_verdad = socket.socket.connect
+    par_de_verdad = socket.socketpair
+    armando_el_par = threading.local()
+
+    def _par(*a, **k):  # noqa: ANN002, ANN003
+        armando_el_par.si = True
+        try:
+            return par_de_verdad(*a, **k)
+        finally:
+            armando_el_par.si = False
 
     def _no(self, direccion, *a, **k):  # noqa: ANN001
+        if getattr(armando_el_par, "si", False) and _es_local(direccion):
+            return connect_de_verdad(self, direccion, *a, **k)
         intentos.append(str(direccion)[:120])
         raise ConnectionRefusedError("medir_bateria: la red está apagada a propósito")
 
+    socket.socketpair = _par  # type: ignore[assignment]
     socket.socket.connect = _no  # type: ignore[assignment]
     socket.socket.connect_ex = _no  # type: ignore[assignment]
 
@@ -286,7 +315,7 @@ def archivos_del_repo(repo: Path) -> dict[str, float]:
         try:
             foto[p] = os.stat(p).st_mtime
         except OSError:
-            pass
+            pass  # adorno: un archivo que se borró mientras se miraba no entra a la foto
     return foto
 
 
@@ -580,7 +609,7 @@ def _commit(repo: Path) -> str:
             huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
             sello += f" + cambios sin commitear (huella {huella[:10]})"
     except Exception:  # noqa: BLE001
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin la huella de los cambios; la medición no cambia
     return sello
 
 
@@ -606,7 +635,7 @@ def _commit_de_la_carpeta_git(repo: Path) -> str:
                 if linea.endswith(" " + ref):
                     return linea.split()[0]
     except (OSError, IndexError):
-        pass
+        pass  # adorno: sin git a la vista, el sello sale sin el commit; la medición no cambia
     return ""
 
 
@@ -758,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             flujo.reconfigure(encoding="utf-8", errors="replace")
         except Exception:  # noqa: BLE001 — si no se puede, sigue como venía
-            pass
+            pass  # adorno: si la salida no se deja ajustar, sigue como venía
     args.repo = str(Path(args.repo).resolve())
     if not (Path(args.repo) / "app" / "services" / "glosa_service.py").is_file():
         raise SystemExit(f"{args.repo} no parece el repositorio del motor (falta app/).")

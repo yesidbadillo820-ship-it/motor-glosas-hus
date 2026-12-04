@@ -43,11 +43,15 @@ function estadoTag(e){ return '<span class="tag">' + e + '</span>'; }
 def _correr(expresion: str):
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
+    # Desde el 03-12 (CO-32) la tabla marca el paquete de COOSALUD con `esPaquete`.
+    i = JS.index("  var PAQUETE = ")
     guion = (
         _ENTORNO
+        + JS[i : JS.index("\n  function esPaquete(", i)]
         + "".join(
             _funcion(n)
             for n in (
+                "esPaquete",
                 "procesoFilaHtml",
                 "procesosTablaHtml",
                 "procesosPieHtml",

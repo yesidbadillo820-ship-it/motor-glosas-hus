@@ -20,6 +20,15 @@
    Lo guardado vale para las dos páginas: quitado en una, queda quitado en
    la otra.
 
+   LA HOJA DEL DISFRAZ, SOLO LA DE LA TEMPORADA (03-12-2026). Las páginas
+   traían enlazadas las dos hojas (tema-halloween.css, 46 KB, y
+   tema-navidad.css, 96 KB), y el navegador las bajaba en cada visita, fuera
+   cual fuera el tema. Ahora vienen en un molde (<template
+   id="hojas-de-disfraz">), que el navegador no baja, y este archivo pone solo
+   la del tema que va: al cargar, como si estuviera escrita en la página (así
+   no hay un instante sin disfraz), y si después se escoge otro tema a mano
+   (Usuarios › Tema festivo, ?festivo=…), en ese momento.
+
    Lo comprueban tests/test_frontend/test_el_tema_de_halloween_se_nota.py,
    test_el_tema_de_navidad_se_nota.py, test_temas_festivos_se_leen.py y
    test_la_preauditoria_se_disfraza.py.
@@ -226,6 +235,33 @@ function _temaFestivoDeLaPagina(){
   return eleccion.tema;
 }
 
+// El tema que va, sin guardar nada: el mismo que decide _temaFestivoDeLaPagina.
+// Lo usa la hoja del disfraz al cargar la página (03-12-2026); lo que toque
+// guardar lo guarda después la página, con _temaFestivoDeLaPagina.
+function _temaParaLaHoja(){
+  var guardado = '';
+  try{ guardado = localStorage.getItem('_festivo_override') || ''; }catch(e){}
+  if(window.EMBEBIDA && window.EMBEBIDA.activa) return _elegirTemaFestivo('', guardado).tema;
+  var params = new URLSearchParams(window.location.search || '');
+  return _elegirTemaFestivo(params.get('festivo'), guardado).tema;
+}
+
+// El <link> de la hoja de un disfraz, sacado del molde de la página
+// (<template id="hojas-de-disfraz">), o null si la página no trae molde.
+function _moldeDeLaHoja(skin){
+  var molde = document.getElementById('hojas-de-disfraz');
+  if(!skin || !molde || !molde.content) return null;
+  return molde.content.querySelector('link[data-skin="' + skin + '"]');
+}
+
+// Pone la hoja del disfraz si todavía no está. Una página sin molde trae sus
+// hojas fijas: ahí no se hace nada.
+function _asegurarHojaDelDisfraz(skin){
+  if(!skin || document.querySelector('link[rel="stylesheet"][data-skin="' + skin + '"]')) return;
+  var molde = _moldeDeLaHoja(skin);
+  if(molde) document.head.appendChild(molde.cloneNode(true));
+}
+
 // Lo que guarda «Quitar tema» (el botón del aviso de arriba) para el tema
 // que se está viendo. Devuelve qué hacer en la pantalla:
 // · {vistaPrevia: false, tema: null}: era el tema de la fecha; queda quitado
@@ -279,6 +315,7 @@ var _ADORNOS_DISFRAZ = {
 // tiene su cabecera: [id, dónde va, clase, adornos por disfraz].
 function _ponerAdornosDelDisfraz(skin, grupos){
   var raiz = document.documentElement;
+  _asegurarHojaDelDisfraz(skin);
   if(!skin){
     if(raiz && raiz.dataset) delete raiz.dataset.skin;
     grupos.forEach(function(g){ var v = document.getElementById(g[0]); if(v) v.remove(); });
@@ -300,3 +337,21 @@ function _ponerAdornosDelDisfraz(skin, grupos){
     lugar.insertBefore(a, lugar.firstChild);
   });
 }
+
+// Al cargar: la hoja del tema que va. Escrita en la página mientras el
+// navegador todavía la lee, cuenta como un <link> más: se pinta con ella
+// desde el primer momento, sin el instante sin disfraz. Si este archivo
+// llegara a cargarse tarde (async o defer), se pone con appendChild.
+(function(){
+  var tema = null;
+  try{ tema = _temaParaLaHoja(); }catch(e){ return; }  // adorno: sin tema, la página va sin disfraz
+  var skin = tema && tema.skin;
+  var molde = _moldeDeLaHoja(skin);
+  if(!molde) return;
+  var yo = document.currentScript;
+  if(document.readyState === 'loading' && yo && !yo.async && !yo.defer){
+    document.write(molde.outerHTML);
+  }else{
+    _asegurarHojaDelDisfraz(skin);
+  }
+})();

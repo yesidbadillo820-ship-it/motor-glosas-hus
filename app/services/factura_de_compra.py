@@ -89,7 +89,10 @@ _RE_PCT = re.compile(r"(?<![\d.,])(\d{1,3})\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.
 # Un porcentaje escrito, se entienda o no («12,5 %» no se entiende como entero).
 _RE_ALGUN_PCT = re.compile(r"\d\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
 _RE_COMPRA = re.compile(r"FACTURA\s+DE\s+COMPRA|FRA\s+DE\s+COMPRA", re.I)
-_RE_PRECIOS = re.compile(r"LISTA\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
+# 30-11-2026 (lote DETALLE del Dispensario, HUS0000569247 #3, FMQ1352): el
+# Dispensario escribe también «SIN LISTADO DE PRECIOS». Con «LISTA» solo, ese
+# insumo no llegaba a PARA CONFIRMAR con el aviso del numeral 2.8.8 (P-24).
+_RE_PRECIOS = re.compile(r"LISTA(?:DO)?\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
 
 # 29-09-2026 — PARA EL MOTOR NO BASTA CON QUE LA NOMBRE: TIENE QUE ECHARLA DE
 # MENOS. El escrito arranca «SU ENTIDAD OBJETA… POR NO ENCONTRARLO SOPORTADO
@@ -192,10 +195,12 @@ _LO_QUE_EL_TEXTO_EXPLICA = tuple(
         r"\bSE\s+(?:OBJETA|GLOSA)N?\b",
         r"\b(?:EL\s+)?\d{1,3}(?:[.,]\d+)?\s*(?:%|PORCIENTO|POR\s*CIENTO)"
         r"(?:\s+DE\s+SU\s+PRECIO\s+FACTURADO)?",
+        # 24-11-2026 (HUS0000574715): «…INSUMOS Y O MATERIAL PARA CIRUGÍA NO SOPORTADO
+        # CON FACTURA DE COMPRA» es la misma frase con otra palabra.
         r"\b(?:EL\s+)?(?:MATERIAL\s+DE\s+PROCEDIMIENTO|DISPOSITIVOS?\s+M[ÉE]DICOS?"
-        r"|INSUMOS?\s+(?:Y\s+O\s+|Y/O\s+)?MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS"
+        r"|INSUMOS?\s+(?:Y\s+O\s+|Y/O\s+)?MATERIAL\s+(?:DE\s+OSTEOS[ÍI]NTESIS|PARA\s+CIRUG[ÍI]A)"
         r"|INSUMOS?\s+M[ÉE]DICO\s*-?\s*QUIR[ÚU]RGICOS?|MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS"
-        r"|MAOS)\b",
+        r"|MATERIAL\s+PARA\s+CIRUG[ÍI]A|MAOS)\b",
         r"\b(?:Y|NI|Y/O)\s+(?:LA\s+|UNA\s+)?COTIZACI[ÓO]N(?:ES)?(?:\s+AVALADAS?)?"
         r"(?:\s+POR\s+SANIDAD\s+MILITAR)?",
         r"\bPARA\s+SU\s+RESPECTIVO\s+COBRO\b",
@@ -226,8 +231,15 @@ _PALABRAS_VACIAS = frozenset(
 # LA LISTA DE PRECIOS:»— y el valor al final —«…OBJECCION TOTAL$390420»—. Con
 # ellos, «AUSENCIA» e «INCONSISTENCIA DE LA LISTA DE PRECIOS» salían como
 # objeciones que el texto no contesta, y el escrito quedaba NO LISTO.
+# 24-11-2026: hasta 400 letras. La descripción oficial de la SO0601 que trae el
+# Dispensario («…DISPOSITIVOS MÉDICOS - EXISTE AUSENCIA TOTAL PARCIAL O
+# INCONSISTENCIA… QUE SEAN MOTIVO DE COBRO ADICIONAL:») tiene 229, y con el tope de
+# 160 se quedaba en la observación y se leía como otra objeción: los cuatro
+# tornillos de la HUS0000574715 salían NO LISTO, «responde a otra cosa», en la
+# medición del libro del 17-11. Termina en el primer «:», que es donde empieza el
+# motivo.
 _NOMBRE_DE_LA_CAUSAL = re.compile(
-    r"^\s*(?P<causal>[A-Z]{2}\d{4})\s+SOPORTES\s*-\s*[^:]{3,160}:\s*", re.IGNORECASE
+    r"^\s*(?P<causal>[A-Z]{2}\d{4})\s+SOPORTES\s*-\s*[^:]{3,400}:\s*", re.IGNORECASE
 )
 _VALOR_AL_FINAL = re.compile(r"\s*\$\s*\d[\d.,]*\s*$")
 
@@ -782,16 +794,40 @@ def renglones_del_lote(texto_glosa: str) -> list[dict[str, Any]]:
     from app.utils.moneda import parse_valor_cop
 
     texto = texto_glosa or ""
-    if "[... truncado]" in texto:
+    # En MAYÚSCULAS también: así lo recibe el motor (01-12-2026).
+    if "[... TRUNCADO]" in texto.upper():
         return []  # faltan renglones: no se contesta una parte como si fuera todo
+    from app.utils.parsers_glosa import renglones_del_bloque
+
     marcas = list(_CONCEPTO_DEL_LOTE.finditer(texto))
     renglones: list[dict[str, Any]] = []
     for i, m in enumerate(marcas):
         fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(texto)
         bloque = texto[m.start() : fin].strip()
-        servicio = _SERVICIO_DEL_LOTE.search(bloque)
         valor = _VALOR_DEL_LOTE.search(bloque)
         obs = _OBSERVACION_DEL_LOTE.search(bloque)
+        # 01-12-2026: el bloque que junta varios renglones con la misma glosa trae
+        # cada servicio con su valor; cada uno es un renglón, como antes de juntarlos.
+        agrupados = renglones_del_bloque(bloque)
+        if agrupados is not None:
+            if not (agrupados and valor and obs):
+                return []  # un renglón que no se lee entero: no se adivina
+            for r in agrupados:
+                try:
+                    objetado = int(round(parse_valor_cop(r["valor"]) or 0)) or None
+                except Exception:  # noqa: BLE001 — un valor ilegible no se inventa
+                    objetado = None
+                renglones.append(
+                    {
+                        "causal": m.group("causal").upper(),
+                        "codigo": r["codigo"],
+                        "descripcion": re.sub(r"\s+", " ", r["descripcion"]).strip(),
+                        "observacion": re.sub(r"\s+", " ", obs.group("obs")).strip(),
+                        "objetado": objetado,
+                    }
+                )
+            continue
+        servicio = _SERVICIO_DEL_LOTE.search(bloque)
         if not (servicio and valor and obs):
             return []  # un renglón que no se lee entero: no se adivina
         try:
@@ -810,10 +846,66 @@ def renglones_del_lote(texto_glosa: str) -> list[dict[str, Any]]:
     return renglones
 
 
+# 24-11-2026: el texto del grupo de «⚡ Analizar todos» (MG-24), con cada servicio y
+# su valor:
+#     SO0601 - <causal> - LA MISMA GLOSA EN 4 RENGLONES DE LA FACTURA: CUPS FMO00839
+#     CLAVO … ($ 1.010.725); CUPS FMO00842 … ($ 463.450) - Valor objetado: $ … - <obs>
+# Sin entenderlo, el grupo de cuatro tornillos de la HUS0000574715 lo escribía la IA,
+# y DS-10 dice que con varios códigos va un solo escrito con el precio de cada uno.
+_GRUPO = re.compile(
+    r"^\s*(?P<causal>[A-Z]{2}\d{4})\b.*?\bLA\s+MISMA\s+GLOSA\s+EN\s+\d+\s+RENGLONES\s+DE\s+LA\s+"
+    r"FACTURA:\s*(?P<lista>.+?)\s+[-–—]\s+Valor\s+objetado:\s*\$\s*[\d.,]+\s+[-–—]\s+(?P<obs>.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+_SERVICIO_DEL_GRUPO = re.compile(
+    r"^CUPS\s+(?P<codigo>\S+)\s+(?P<descripcion>.*?)(?:\s+\(\$\s*(?P<valor>\d[\d.,]*)\))?$",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def renglones_del_grupo(texto_glosa: str) -> list[dict[str, Any]]:
+    """Los renglones del texto de un grupo, o [] si no se leen todos (o vienen
+    recortados con «…y N servicios más»: no se contesta una parte como si fuera todo)."""
+    from app.utils.moneda import parse_valor_cop
+
+    m = _GRUPO.match(texto_glosa or "")
+    if not m:
+        return []
+    lista = m.group("lista").strip()
+    if re.search(r";\s*y\s+\d+\s+servicios\s+m[áa]s\s*$", lista, re.IGNORECASE):
+        return []
+    renglones: list[dict[str, Any]] = []
+    for parte in lista.split("; "):
+        s = _SERVICIO_DEL_GRUPO.match(parte.strip())
+        if not s:
+            return []
+        try:
+            objetado = (
+                int(round(parse_valor_cop(s.group("valor")) or 0)) or None
+                if s.group("valor")
+                else None
+            )
+        except Exception:  # noqa: BLE001 — un valor ilegible no se inventa
+            objetado = None
+        renglones.append(
+            {
+                "causal": m.group("causal").upper(),
+                "codigo": s.group("codigo").strip(),
+                "descripcion": re.sub(r"\s+", " ", s.group("descripcion")).strip(),
+                "observacion": re.sub(r"\s+", " ", m.group("obs")).strip(),
+                "objetado": objetado,
+            }
+        )
+    return renglones
+
+
 def renglones_de_la_glosa(texto_glosa: str) -> list[dict[str, Any]]:
-    """El renglón de la caja de «Analizar glosa», o los del Excel de recepción."""
+    """El renglón de la caja de «Analizar glosa», los de un grupo de «Analizar todos»
+    o los del Excel de recepción."""
     renglon = renglon_de_la_caja(texto_glosa)
-    return [renglon] if renglon else renglones_del_lote(texto_glosa)
+    if renglon:
+        return [renglon]
+    return renglones_del_grupo(texto_glosa) or renglones_del_lote(texto_glosa)
 
 
 def le_toca(texto_glosa: str) -> bool:

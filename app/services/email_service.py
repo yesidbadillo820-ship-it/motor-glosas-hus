@@ -85,8 +85,11 @@ def _anotar(destinatario: str, asunto: str, aceptado: bool, error: str = "") -> 
     """
     try:
         _anotar_envio(destinatario, asunto, aceptado, error)
-    except Exception:  # pragma: no cover - defensivo a propósito
-        pass
+    except Exception as e:  # pragma: no cover - defensivo a propósito
+        # Se dice (28-11-2026): el correo sale igual, pero sin quedar en el registro.
+        logger.warning(
+            f"[CORREO] el envío no quedó anotado en el registro: {type(e).__name__}: {e}"
+        )
 
 
 def _anotar_envio(destinatario: str, asunto: str, aceptado: bool, error: str = "") -> None:
@@ -425,8 +428,11 @@ def emails_de_medicos_auditores(db=None) -> list[str]:
     try:
         crudo = get_settings().medicos_auditores_email or ""
         correos.update(e.strip().lower() for e in crudo.split(",") if e.strip())
-    except Exception:  # pragma: no cover - una config rota no tumba el envío
-        pass
+    except Exception as err:  # pragma: no cover - una config rota no tumba el envío
+        # Se dice (28-11-2026): sin la configuración, solo quedan los de la base.
+        logger.warning(
+            f"[CORREO] la lista de médicos auditores de la configuración no se leyó: {err}"
+        )
 
     if db is not None:
         try:

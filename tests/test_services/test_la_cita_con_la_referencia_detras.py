@@ -78,7 +78,12 @@ def test_en_los_papeles_reales_marca_la_inventada():
         for f in _falsas(verificar_citas(c15["texto"], eps=c15["eps"], evidencia=""))
     )
     c14 = next(c for i, c in por_id.items() if i.startswith("real_549506_c14"))
-    assert _falsas(verificar_citas(c14["texto"], eps=c14["eps"], evidencia="")) == []
+    # 01-12-2026 (Fase 0, MG-36): la c14 copió el art. 2 de la Ley 1751 como lo tenía
+    # el motor, «COMPRENDE LOS SERVICIOS DE SALUD…». El texto oficial dice «comprende EL
+    # ACCESO A los servicios de salud»: con el catálogo corregido, esa cita se marca, y
+    # es la única falsa del papel.
+    [falsa] = _falsas(verificar_citas(c14["texto"], eps=c14["eps"], evidencia=""))
+    assert "COMPRENDE LOS SERVICIOS DE SALUD" in falsa
 
 
 # ── 2. Lo que NO se marca ─────────────────────────────────────────────────

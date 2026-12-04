@@ -148,10 +148,12 @@ class TestConstanciaEnExpediente:
         assert detalle["contrato"]["factor"] == pytest.approx(0.85)
 
     def test_dia_sin_contrato_queda_declarado(self, client, db_session):
-        """El CSS009-2024 venció el 3 de abril de 2026: un hecho de julio
-        no tiene contrato y esa alerta debe quedar escrita en el
-        expediente, no solo en el prompt que ya nadie vuelve a leer."""
-        glosa_id = _analizar(client, "COMPENSAR", fecha="2026-07-20")
+        """El FPS23-050 de SUMIMEDICAL terminó el 31 de julio de 2026: un hecho
+        de septiembre no tiene contrato y esa alerta debe quedar escrita en el
+        expediente, no solo en el prompt que ya nadie vuelve a leer. (Hasta el
+        30-11-2026 el ejemplo era COMPENSAR en julio; la malla del 18-11 lo
+        prorrogó hasta el 03-04-2027.)"""
+        glosa_id = _analizar(client, "SUMIMEDICAL", fecha="2026-09-20")
         fila = _constancia(db_session, glosa_id)
 
         assert fila.campo == "SIN_CONTRATO_VIGENTE"
@@ -160,7 +162,7 @@ class TestConstanciaEnExpediente:
         detalle = json.loads(fila.detalle)
         assert detalle["veredicto"] == "SIN_CONTRATO_VIGENTE"
         assert detalle["contrato"] is None
-        assert "2026-07-20" in detalle["resumen"]
+        assert "2026-09-20" in detalle["resumen"]
 
     def test_pagador_desconocido_queda_declarado(self, client, db_session):
         """Si el pagador ni figura en la malla, el expediente lo dice tal
@@ -191,8 +193,7 @@ class TestConstanciaEnExpediente:
         """25-09-2026 (HUS0000538275): sin fecha en el formulario, el motor
         escoge el contrato con la fecha de ingreso del RIPS del expediente y la
         devuelve en el resultado. La constancia usa esa misma, sin volver al
-        share, y dice que salió de ahí. Con la de hoy no regiría el
-        CSS009-2024, que venció el 3 de abril de 2026."""
+        share, y dice que salió de ahí."""
         from datetime import date
 
         from app.services import rips_fechas_atencion as rfa

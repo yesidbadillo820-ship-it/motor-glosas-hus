@@ -155,8 +155,13 @@ def evaluar_glosa_autopilot(db: Session, glosa: GlosaRecord) -> AutopilotResult:
     anom = None
     try:
         anom = detectar_valor_anomalo(db, glosa)
-    except Exception:
-        pass
+    except Exception as e:  # noqa: BLE001
+        # Se dice (28-11-2026): sin esto, seguía sin mirar si el valor era atípico.
+        from app.core.logging_utils import logger
+
+        logger.warning(
+            f"[AUTOPILOT] GL-{getattr(glosa, 'id', '?')}: no se pudo mirar si el valor es atípico: {e}"
+        )
     if anom is not None and anom.severidad == "ALTA":
         razones_contra.append(f"⚠️ Valor atípico (z={anom.entidad.get('z_score')}σ).")
         acciones.append("Verificá el valor objetado — está > 5σ del histórico del CUPS.")
@@ -218,6 +223,8 @@ def evaluar_bandeja(
 ) -> dict:
     """Corre el autopilot sobre la bandeja de un auditor (o todas si no hay
     email). Retorna el conteo por estado y la lista paginada."""
+    from app.services.vencimiento_dinamico import dias_para_mostrar
+
     q = db.query(GlosaRecord).filter(GlosaRecord.estado == "PENDIENTE")
     if auditor_email:
         q = q.filter(GlosaRecord.auditor_email == auditor_email)
@@ -234,7 +241,8 @@ def evaluar_bandeja(
                 "codigo": g.codigo_glosa,
                 "eps": g.eps,
                 "valor": g.valor_objetado,
-                "dias_restantes": g.dias_restantes,
+                # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+                "dias_restantes": dias_para_mostrar(g),
                 "estado_autopilot": res.estado,
                 "confianza": res.confianza,
                 "razones_a_favor": res.razones_a_favor,

@@ -206,7 +206,7 @@ def buscar_tramites(nums: list[str], carpetas: list[Path], excluir: Path) -> dic
                 try:
                     clave = ruta.resolve()
                 except OSError:
-                    continue
+                    continue  # adorno: un archivo que no se deja ubicar se salta
                 if clave in vistos:
                     continue
                 vistos.add(clave)

@@ -601,6 +601,20 @@ async def procesar_lote(glosa_ids: list[int], rehacer: bool = False) -> dict:
     """
     if not glosa_ids:
         return {"total": 0, "respondidas": 0, "requieren_soportes": 0, "errores": 0}
+    # F5 (02-12-2026): escribir el escrito sin preguntar tiene su límite en la tabla.
+    from app.services import limites_por_funcion
+
+    if not limites_por_funcion.puede_hacerse_sola("dictar"):
+        motivo = limites_por_funcion.por_que_no("dictar")
+        logger.warning(f"[AUTO-RESPONDER] {len(glosa_ids)} glosas sin escribir. {motivo}")
+        return {
+            "total": len(glosa_ids),
+            "respondidas": 0,
+            "requieren_soportes": 0,
+            "errores": 0,
+            "sin_escribir_por_el_limite": len(glosa_ids),
+            "motivo": motivo,
+        }
 
     async def _con_semaforo(gid):
         async with _SEMAFORO:
@@ -642,7 +656,7 @@ async def procesar_lote(glosa_ids: list[int], rehacer: bool = False) -> dict:
                 "tasa_respondidas": (round(respondidas / len(glosa_ids), 3) if glosa_ids else 0),
             },
         )
-    except Exception:
+    except Exception:  # adorno: la medición de uso (PostHog); si no sale, el lote ya terminó y quedó en el registro arriba
         pass
 
     # Memoria (Render Free 512 MB): el `detalle` puede contener referencias
@@ -912,8 +926,12 @@ async def _procesar_lote_y_enviar_excel(
                         s.commit()
                 finally:
                     s.close()
-            except Exception:
-                pass
+            except Exception as e_marca:
+                # Antes se callaba (28-11-2026): la importación quedaba «LISTO» aunque
+                # los correos con el Excel no hubieran salido.
+                logger.warning(
+                    f"[EXCEL-EMAIL] La importación {rec_id} no se pudo marcar ERROR: {e_marca}"
+                )
     finally:
         db_email.close()
     return resultado_lote

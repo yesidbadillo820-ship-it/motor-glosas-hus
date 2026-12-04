@@ -3579,8 +3579,9 @@ class TestPlazoYMesesEnElConsolidado:
             "El envío ya venía en otro oficio",
         ]
         # …y el filtro del encabezado las cubre (más las dos del plazo de
-        # Facturación, columnas Z y AA, del 23-09-2026).
-        assert fa.auto_filter.ref.startswith("A4:AA")
+        # Facturación, columnas Z y AA, del 23-09-2026, y las dos del historial
+        # de devoluciones, AB y AC, del 30-11-2026).
+        assert fa.auto_filter.ref.startswith("A4:AC")
 
 
 class TestLaVistaPreviaValidaElEnvio:

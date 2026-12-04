@@ -242,7 +242,7 @@ def _fecha(valor: str | None) -> dt.date:
         try:
             return dt.datetime.strptime(valor.strip(), formato).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se dice «fecha inválida»
     raise SystemExit(f"ERROR: fecha inválida {valor!r}. Usar DD/MM/YYYY.")
 
 

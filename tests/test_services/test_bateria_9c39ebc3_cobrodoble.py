@@ -70,8 +70,15 @@ N18_3_REAL = (
     "FUNDAMENTAR SU OBJECIÓN, SE RECHAZA LA IMPUGNACIÓN POR INEXISTENCIA DE PRUEBA DE "
     "DUPLICIDAD. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
 )
-# Con la fórmula aprobada el 30-09: no niega nada.
+# Con la fórmula: no niega nada. Desde el 26-11-2026 (P-251, MG-25; Yesid: «si quítelo
+# también, no se acepta nada») ya no ofrece reconocer el valor.
 FORMULA = (
+    "ESE HUS NO ACEPTA LA GLOSA FA0201 DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA "
+    "CONSULTA Y LO PONDRÁ A DISPOSICIÓN DE LA ENTIDAD EN LA MESA DE CONCILIACIÓN. SE SOLICITA "
+    "EL LEVANTAMIENTO DE LA GLOSA EN LO QUE NO CORRESPONDA."
+)
+# La del 30-09: tampoco negaba, pero ofrecía reconocer el valor.
+FORMULA_DE_ANTES = (
     "ESE HUS NO ACEPTA LA GLOSA FA0201 DE PLANO. EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA "
     "CONSULTA Y, SI SE CONFIRMA EL DOBLE COBRO, RECONOCE ESE VALOR DE $ 52.000; DE LO CONTRARIO, "
     "APORTARÁ EL REGISTRO DE CADA UNA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA EN LO QUE NO "
@@ -102,8 +109,9 @@ FORMAS_DE_NEGAR = [
 
 # Lo que no es negar el cobro doble.
 NO_ES_NEGAR = [
-    # La fórmula del 30-09 y sus variantes.
+    # La fórmula y la del 30-09, con sus variantes.
     FORMULA,
+    FORMULA_DE_ANTES,
     "EL HOSPITAL VERIFICARÁ EL REGISTRO DE CADA ESTUDIO Y, SI SE CONFIRMA EL DOBLE COBRO, "
     "RECONOCE ESE VALOR.",
     "EL HOSPITAL VERIFICARÁ LA NOTA DE EVOLUCIÓN DE CADA CONSULTA Y, EN CASO DE CONFIRMARSE LA "
@@ -172,7 +180,8 @@ class TestLaReglaNombraElServicio:
         assert "el registro de cada consulta" in regla
         assert "estudio" not in regla
         # La fórmula aprobada y lo que ya traía, igual.
-        assert "si se confirma el doble cobro, reconoce ese valor" in regla
+        assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in regla
+        assert "reconoce ese valor" not in regla
         assert "ni que la entidad debe probarla" in regla
 
     def test_sin_el_renglon_toma_lo_que_dice_la_entidad(self):
@@ -298,7 +307,7 @@ def test_n18_pide_el_segundo_intento(monkeypatch, escrito):
     assert len(recibido) >= 2
     _system, user_retry = recibido[1]
     assert _PEDIDO in user_retry
-    assert "si se confirma el doble cobro, reconoce ese valor" in user_retry
+    assert "y lo pondrá a disposición de la entidad en la mesa de conciliación" in user_retry
     # La segunda respuesta trae la fórmula: el cobro doble ya no deja NO LISTO.
     assert _MOTIVO not in (r.motivos_bloqueo or [])
     assert r.accion_ia == "REVISAR"
@@ -317,6 +326,7 @@ def test_n18_si_insiste_queda_no_listo(monkeypatch, escrito):
 
 def test_con_la_formula_queda_listo(monkeypatch):
     r, recibido = _motor(monkeypatch, GLOSA_N18, [FORMULA])
+    assert not r.bloqueado_para_radicar, r.motivos_bloqueo
     assert _MOTIVO not in (r.motivos_bloqueo or [])
     assert "NIEGA UN COBRO DOBLE SIN PRUEBA" not in r.dictamen
     # Si hubo segundo intento, no fue por el cobro doble.

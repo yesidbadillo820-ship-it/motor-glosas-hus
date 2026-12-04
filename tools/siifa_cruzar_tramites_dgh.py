@@ -107,7 +107,7 @@ def fecha_dia(valor) -> str:
             try:
                 return datetime.strptime(trozo, fmt).strftime("%Y-%m-%d")
             except ValueError:
-                continue
+                continue  # adorno: se prueba el formato siguiente; si ninguno sirve, abajo se avisa «no reconocida»
     logger.warning("Fecha de respuesta de DGH no reconocida: %r", texto)
     return ""
 

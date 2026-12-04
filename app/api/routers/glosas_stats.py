@@ -11219,7 +11219,7 @@ def stats_tendencia_diaria(
             try:
                 fecha = datetime.strptime(fecha, "%Y-%m-%d").date()
             except Exception:
-                continue
+                continue  # adorno: una fecha que la base devuelve mal escrita no se puede ubicar en la tendencia
         por_fecha[fecha.isoformat()] = {
             "count": int(count or 0),
             "valor_objetado": float(valor or 0),

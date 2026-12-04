@@ -32,17 +32,80 @@
 -->
 <link rel="manifest" href="/manifest.webmanifest"/>
 <meta name="theme-color" content="#0B3D91"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<!-- 03-12-2026: las letras las sirve el motor (static/fuentes/), no Google Fonts:
+     un servidor de afuera menos que esperar, y la IP de cada usuario no sale a
+     Google. Van Inter, JetBrains Mono y Dancing Script, la letra manuscrita del
+     saludo de Navidad (01-12-2026: sin ella, el saludo salía en Comic Sans). -->
+<link rel="preload" href="/static/fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin/>
+<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
 <link rel="stylesheet" href="/static/sinac-ds.css"/>
 <link rel="stylesheet" href="/static/v2/v2.css"/>
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta». Las festividades van encima. -->
+<link rel="stylesheet" href="/static/temas-color.css"/>
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css"/>
-<link rel="stylesheet" href="/static/tema-halloween.css"/>
-<link rel="stylesheet" href="/static/tema-navidad.css"/>
+<!-- 03-12-2026: las hojas de los disfraces ya no se bajan las dos en cada visita
+     (Halloween 46 KB, Navidad 96 KB): temas-festivos.js pone solo la de la
+     temporada que va, sacada de este molde, que el navegador no baja. Si se
+     escoge otro tema a mano, la pone en ese momento. -->
+<template id="hojas-de-disfraz">
+<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css"/>
+<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css"/>
+</template>
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
 <script src="/static/version-nueva.js"></script>
+<!-- 03-12-2026: mientras llega el JavaScript (642 KB la primera vez), la página
+     ya no queda en blanco. Con sesión abierta sale el esqueleto de la bandeja: la
+     barra de arriba, el menú y cinco barras grises; el aviso «Cargando…» va por
+     debajo, para el lector de pantalla. Se va cuando sale el ingreso o la
+     aplicación (V2.quitarEsqueleto, en v2-base.js). Sin sesión no sale: va a
+     salir el ingreso, y un esqueleto de la bandeja sería mentirle. Va escrito
+     aquí, y no en v2.css, para que se pinte con lo primero que llega. -->
+<script>
+  try {
+    if (localStorage.getItem('hus_token')) document.documentElement.classList.add('v2-con-sesion');
+    if (localStorage.getItem('dark') === '1') document.documentElement.classList.add('v2-esqueleto-oscuro');
+  } catch (e) {}
+</script>
+<style>
+  .v2-esqueleto { display: none; }
+  html.v2-con-sesion .v2-esqueleto {
+    --eq-fondo: #faf8ff; --eq-papel: #fff; --eq-linea: #e4e6f2; --eq-barra: #eceef6; --eq-brillo: #f6f7fc;
+    position: fixed; inset: 0; z-index: 1; display: grid; background: var(--eq-fondo);
+    grid-template-columns: 288px minmax(0, 1fr); grid-template-rows: 64px minmax(0, 1fr);
+  }
+  html.v2-esqueleto-oscuro .v2-esqueleto {
+    --eq-fondo: #0b0f19; --eq-papel: #111827; --eq-linea: #1e293b; --eq-barra: #1e293b; --eq-brillo: #243049;
+  }
+  .v2-esqueleto .eq-menu { grid-row: 1 / 3; background: var(--eq-papel); border-right: 1px solid var(--eq-linea); padding: 18px 16px; display: grid; align-content: start; gap: 14px; }
+  .v2-esqueleto .eq-arriba { background: var(--eq-papel); border-bottom: 1px solid var(--eq-linea); }
+  .v2-esqueleto .eq-lista { padding: 28px 32px; display: grid; align-content: start; gap: 14px; }
+  .v2-esqueleto i { display: block; border-radius: 10px; background: linear-gradient(90deg, var(--eq-barra) 0%, var(--eq-brillo) 50%, var(--eq-barra) 100%); background-size: 200% 100%; animation: eq-brillo 1.4s ease-in-out infinite; }
+  .v2-esqueleto .eq-menu i { height: 14px; }
+  .v2-esqueleto .eq-menu i:first-child { height: 32px; width: 70%; margin-bottom: 10px; }
+  .v2-esqueleto .eq-titulo { height: 26px; width: 38%; margin-bottom: 8px; }
+  .v2-esqueleto .eq-lista i:not(.eq-titulo) { height: 56px; }
+  .v2-esqueleto .eq-cargando { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @keyframes eq-brillo { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .v2-esqueleto i { animation: none; } }
+  @media (max-width: 900px) {
+    html.v2-con-sesion .v2-esqueleto { grid-template-columns: minmax(0, 1fr); }
+    .v2-esqueleto .eq-menu { display: none; }
+    .v2-esqueleto .eq-lista { padding: 20px 16px; }
+  }
+  /* El botón de un aviso («Reintentar», 03-12-2026: V2.aviso con su acción). */
+  .v2-aviso-accion { margin-left: 10px; background: #fff; color: #93000a; border: 0; border-radius: 6px; padding: 3px 10px; font: inherit; font-weight: 700; cursor: pointer; }
+  .v2-aviso-accion:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+</style>
 </head>
 <body class="pagina-v2">
+
+<div class="v2-esqueleto" id="v2-esqueleto" aria-busy="true">
+  <div class="eq-menu"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="eq-arriba"></div>
+  <div class="eq-lista"><i class="eq-titulo"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p class="eq-cargando" role="status">Cargando…</p>
+</div>
 
 <!-- ═══ Ingreso: la misma cuenta y la misma clave de la página de siempre ═══
      29-10-2026. Yesid, al ver el ingreso de /v2: «este inicio no me gusta nada
@@ -97,6 +160,23 @@
         </label>
         <div id="login-error" class="v2-error oculto" role="alert"></div>
         <button type="submit" class="btn-primary btn-login v2-login-btn" id="btn-login">Ingresar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <!-- 01-12-2026 (PN-96): como el «¿Olvidó su contraseña?» de Medifolios. -->
+        <button type="button" class="v2-lb-enlace" id="login-olvide">¿Olvidó su clave?</button>
+      </form>
+      <!-- «¿Olvidó su clave?» (01-12-2026, PN-96). Las claves las pone
+           administración con «Clave», en Usuarios (PN-33): aquí se pide una.
+           El motor contesta lo mismo exista o no el correo
+           (app/services/clave_olvidada.py). -->
+      <form id="login-olvide-form" class="v2-lb-olvide oculto" aria-labelledby="login-olvide-titulo" novalidate>
+        <h3 class="v2-lb-olvide-titulo" id="login-olvide-titulo">Pedir una clave nueva</h3>
+        <p class="v2-lb-sub">Escriba su correo del motor. Administración recibe el aviso y le pone una clave nueva; al entrar con ella, la página le pide cambiarla por una suya.</p>
+        <label class="v2-campo v2-lb-campo">Correo
+          <span class="v2-lb-entrada"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="login-olvide-correo" type="email" autocomplete="username" placeholder="usuario@hus.gov.co" required/></span>
+        </label>
+        <div id="login-olvide-msj" class="oculto" role="status" aria-live="polite"></div>
+        <button type="submit" class="btn-primary btn-login v2-login-btn" id="login-olvide-btn">Pedir clave nueva</button>
+        <button type="button" class="v2-lb-enlace" id="login-olvide-volver">Volver a ingresar</button>
       </form>
       <div class="v2-login-pie"><img src="/static/sinac-logo.png" alt="SINAC SC SAS" class="v2-login-logo"/></div>
     </div>
@@ -197,7 +277,11 @@
 </script>
 <script src="/static/sinac-ux.js"></script>
 <script src="/static/glosin.js"></script>
+<!-- 02-12-2026 (P-291): en Navidad, D.A.N.Y es el muñeco 3D de Yesid. -->
+<script src="/static/dany3d.js"></script>
 <script src="/static/v2/v2-base.js"></script>
+<!-- 01-12-2026: las fotos de la temporada en la entrada (PN-95). -->
+<script src="/static/v2/v2-ingreso-fotos.js"></script>
 <script src="/static/v2/v2-inicio.js"></script>
 <script src="/static/v2/v2-bandeja.js"></script>
 <script src="/static/v2/v2-asistente-radicacion.js"></script>
@@ -222,6 +306,8 @@
       if (guardado && Date.now() - guardado.desde < 300000) intento = guardado;
     } catch (e) {}
     var caja = document.querySelector('.v2-cargando');
+    var esqueleto = document.getElementById('v2-esqueleto');
+    if (esqueleto) esqueleto.remove();
     var agotado = intento.n >= ESPERAS.length;
     var espera = agotado ? 0 : ESPERAS[intento.n];
     if (caja) {

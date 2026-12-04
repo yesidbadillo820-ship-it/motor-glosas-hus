@@ -690,7 +690,7 @@ def por_que_la_plantilla_no_aplica(
                     "control: basta el plan de manejo de la consulta anterior (MG-19)"
                 )
         except Exception:  # noqa: BLE001 — sin la regla, como antes
-            pass
+            pass  # adorno: sin la regla, como antes
         # 04-11-2026 (MG-20). La SO-G05 dice qué contiene la orden médica («FUE
         # SUSCRITA POR EL MÉDICO TRATANTE… Y CONTIENE LA IDENTIFICACIÓN DEL
         # PACIENTE…»). Yesid: «Solo con la orden leída», es decir, con su archivo
@@ -829,10 +829,20 @@ def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
 # SALUD DEBEN PRESTARSE…»); el texto oficial dice «LOS SERVICIOS Y TECNOLOGÍAS DE
 # SALUD DEBERÁN SER SUMINISTRADOS…». El revisor de citas la daba por falsa. Al
 # arrancar, la CO-G05 vieja de la base del PC se cambia por la del archivo.
+#
+# 02-12-2026 (Fase 2 de la normativa, MG-36; sin preguntar, por la regla «No
+# inventar» de `CLAUDE.md`). La FA-G05 decía que el art. 57 de la Ley 1438 da «30
+# DÍAS HÁBILES PARA FORMULAR LA GLOSA… 30 DÍAS HÁBILES PARA RESOLVER», y la FA-G06 lo
+# citaba entre comillas con «TREINTA (30)». El art. 57 dice veinte (20), quince (15)
+# y diez (10); el 30 era del art. 23 del Decreto 4747, que no se compiló (P-285). Al
+# arrancar, las dos viejas de la base del PC se cambian por las del archivo, y no se
+# sirve de ejemplo un escrito que repita el plazo errado.
 FRASES_RETIRADAS_DEL_BANCO = (
     "SC-1990",
     "DISTINTA A LA REVISADA",
     "LOS SERVICIOS DE SALUD DEBEN PRESTARSE DE MANERA COMPLETA",
+    "30 DÍAS HÁBILES PARA FORMULAR LA GLOSA",
+    "TÉRMINO DE LOS 30 DÍAS HÁBILES SIGUIENTES A LA RADICACIÓN",
 )
 
 

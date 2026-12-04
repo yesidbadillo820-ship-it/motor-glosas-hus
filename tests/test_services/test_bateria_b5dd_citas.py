@@ -342,7 +342,9 @@ class TestElDecreto4747EnAutorizaciones:
         bloque = _literal("AU2302", "FOMAG", _CASOS["N12"]["glosa"])
         [linea] = [ln for ln in bloque.splitlines() if "Decreto 4747" in ln]
         assert linea.startswith("  • Art. 11 Decreto 4747")
-        assert "Parágrafo 1." in linea and "negar la atención de urgencias" in linea
+        # 01-12-2026 (Fase 0, MG-36): el texto oficial dice «posponer la atención
+        # inicial de urgencias»; el motor tenía «negar la atención de urgencias».
+        assert "Parágrafo 1." in linea and "posponer la atención inicial de urgencias" in linea
         # Solo se quita: el art. 20 (RIPS) se va y no entra otro en su lugar.
         assert "Art. 20" not in bloque and "Art. 21" not in bloque
 
@@ -724,12 +726,17 @@ class TestElPlanDeBeneficiosDelAgente:
             assert {"5269", "2641 DE 2024"} <= set(c["no_dice"]), caso
 
     def test_el_motor_le_pasa_el_anio_del_rips(self, monkeypatch):
+        # 24-11-2026 (G-60): la N01 (la cánula de FAMISANAR) con el RIPS de 2026 ya
+        # la contesta el motor con el art. 53 de la Res. 2765 (`cobertura_pbs`) y no
+        # llega a la IA. La IA sigue recibiendo las de cobertura que el motor no
+        # puede afirmar, como la N02 (una dextrosa que no coincide con el Anexo 1).
         r, llamadas = _motor(
             monkeypatch,
-            "N01",
+            "N02",
             [_ESCRITO_N01_SIN_EL_PLAN],
             rips=datetime(2026, 9, 1, 8, 0),
         )
+        assert llamadas, "la N02 no se puede afirmar con el Anexo 1: la escribe la IA"
         user = llamadas[0][1]
         assert "RESOLUCIÓN 2765 DE 2025 (Plan de Beneficios en Salud de 2026)" in user
         assert "Resolución 5269" not in user
@@ -816,17 +823,32 @@ class TestElPlanDeBeneficiosSinElAnio:
         assert _FALTA_EL_ANIO not in (r.faltan_datos or [])
 
     def test_los_ejemplos_del_system_prompt_con_el_anio_del_rips(self, monkeypatch):
+        # Con la N02: la N01 con el RIPS de 2026 ya no llega a la IA (G-60).
         _r, llamadas = _motor(
             monkeypatch,
-            "N01",
+            "N02",
             [_ESCRITO_N01_SIN_EL_PLAN],
             rips=datetime(2026, 9, 1, 8, 0),
             few_shots=[_EJEMPLO_CO],
         )
+        assert llamadas, "la N02 no se puede afirmar con el Anexo 1: la escribe la IA"
         system = llamadas[0][0]
         ejemplos = system.split("EJEMPLOS DE RESPUESTAS GANADORAS PREVIAS", 1)[1]
         assert "REGULADO POR LA RESOLUCIÓN 2765 DE 2025 DEL MINISTERIO" in ejemplos
         assert "SI EL SERVICIO ES DE 2025" not in ejemplos
+
+    def test_la_n01_con_el_rips_de_2026_la_contesta_el_motor(self, monkeypatch):
+        """G-60 (24-11-2026): la cánula nasal de FAMISANAR es un insumo, cubierto
+        por el art. 53 de la Res. 2765 de 2025, y el servicio es de 2026."""
+        r, llamadas = _motor(
+            monkeypatch,
+            "N01",
+            [_ESCRITO_N01_SIN_EL_PLAN],
+            rips=datetime(2026, 9, 1, 8, 0),
+        )
+        assert not llamadas
+        assert "ARTÍCULO 53" in r.dictamen
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
 
     def test_control_sin_rips_los_ejemplos_quedan_con_las_dos(self, monkeypatch):
         _r, llamadas = _motor(

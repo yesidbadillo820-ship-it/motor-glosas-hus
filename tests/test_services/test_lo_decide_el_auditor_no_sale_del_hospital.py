@@ -221,7 +221,14 @@ class TestEnPantallaSigueSaliendo:
 
 
 def _caso(cid: str) -> dict:
-    casos = json.loads((RAIZ / "tools" / "bateria_ia_casos_5.json").read_text(encoding="utf-8"))
+    # 30-11-2026: las respuestas de la IA de estas pruebas se grabaron con los casos de la
+    # batería como era antes de la malla del 18-11-2026 (la copia fija de abajo). La de
+    # `tools/` se volvió a generar con la malla nueva y sus casos cambiaron.
+    casos = json.loads(
+        (RAIZ / "tests" / "test_services" / "bateria_ia_casos_5_grabada.json").read_text(
+            encoding="utf-8"
+        )
+    )
     return next(c for c in casos["casos"] if c["id"] == cid)
 
 

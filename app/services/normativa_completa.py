@@ -15,6 +15,7 @@ Uso:
 
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import List
 import re
 import unicodedata
@@ -115,6 +116,14 @@ LEYES = {
                     "atención inicial",
                     "obligatoria",
                 ],
+                # 01-12-2026 (MG-36): el 168 es el único artículo de la Ley 100 que le
+                # llega a la IA, y a cualquier familia, siempre que la urgencia venga
+                # al caso (eso lo sigue decidiendo `el_art_168_viene_al_caso`). El 177 y
+                # el 178 no llevan familia, así que no llegan: el 177 (qué es una EPS)
+                # le llegaba a toda glosa AU, a toda devolución y a la SA solo por ser
+                # el segundo del catálogo, y el 178 a la AU que no habla de
+                # autorización. Siguen en la biblioteca y el revisor los sigue usando.
+                "familias": ["FA", "TA", "SO", "AU", "CO", "CL", "SA", "DE", "PE", "IN", "ME"],
             },
             # 25-08-2026 — CORREGIDO. Decía «Obligaciones de las Entidades
             # Promotoras de Salud» y le atribuía un texto sobre «movilizar los
@@ -179,15 +188,16 @@ LEYES = {
             "13": {
                 "titulo": "Flujo y protección de los recursos (literal d)",
                 "texto": (
-                    "Las Entidades Promotoras de Salud EPS de ambos regímenes pagarán "
-                    "los servicios a los Prestadores de Servicios de salud habilitados, "
-                    "mes anticipado en un 100% si los contratos son por capitación. Si "
-                    "fuesen por otra modalidad, como pago por evento, global prospectivo "
-                    "o grupo diagnóstico se hará como mínimo un pago anticipado del 50% "
-                    "del valor de la factura, dentro de los cinco días posteriores a su "
-                    "presentación. En caso de no presentarse objeción o glosa alguna, el "
-                    "saldo se pagará dentro de los treinta (30) días siguientes a la "
-                    "presentación de la factura."
+                    "Las Entidades Promotoras de Salud EPS de ambos regímenes, pagarán los "
+                    "servicios a los Prestadores de Servicios de salud habilitados, mes anticipado "
+                    "en un 100% si los contratos son por capitación. Si fuesen por otra modalidad, "
+                    "como pago por evento, global prospectivo o grupo diagnóstico se hará como "
+                    "mínimo un pago anticipado del 50% del valor de la factura, dentro de los "
+                    "cinco días posteriores a su presentación. En caso de no presentarse objeción "
+                    "o glosa alguna, el saldo se pagará dentro de los treinta días (30) siguientes "
+                    "a la presentación de la factura, siempre y cuando haya recibido los recursos "
+                    "del ente territorial en el caso del régimen subsidiado. De lo contrario, "
+                    "pagará dentro de los quince (15) días posteriores a la recepción del pago."
                 ),
                 "aplicacion": (
                     "Los plazos de pago. OJO CON LA CONDICIÓN: el anticipo del 50% en "
@@ -363,8 +373,24 @@ LEYES = {
             # Ley 1122 — entre ellos el f), que es justo el de las glosas.
             "126": {
                 "titulo": "Función jurisdiccional de la Superintendencia Nacional de Salud",
-                "texto": "La Superintendencia Nacional de Salud tendrá la función jurisdiccional, sin perjuicio de la competencia de los jueces de la República, para conocer y fallar en derecho con carácter definitivo y con las facultades propias de un juez, los conflictos entre las entidades promotoras de salud y sus afiliados o entre las entidades territoriales y las entidades responsables del pago de los servicios de salud, y los prestadores de servicios de salud, en materia de glosas de facturas.",
-                "aplicacion": "Función jurisdiccional SuperSalud para conflictos de glosas",
+                "texto": (
+                    "Adiciónense los literales e), f) y g), al artículo 41 de la Ley 1122 de 2007, "
+                    'así: "e) Sobre las prestaciones excluidas del Plan de Beneficios que no sean '
+                    "pertinentes para atender las condiciones particulares del individuo; f) "
+                    "Conflictos derivados de las devoluciones o glosas a las facturas entre "
+                    "entidades del Sistema General de Seguridad Social en Salud; g) Conocer y "
+                    "decidir sobre el reconocimiento y pago de las prestaciones económicas por "
+                    'parte de las EPS o del empleador". (…)'
+                ),
+                "aplicacion": (
+                    "El literal f) le da a la Superintendencia Nacional de Salud función "
+                    "jurisdiccional sobre los conflictos derivados de las devoluciones o glosas "
+                    "entre entidades del sistema. OJO: el artículo 41 de la Ley 1122 de 2007 lo "
+                    "modificó después el artículo 6 de la Ley 1949 de 2019, y el literal f) quedó "
+                    "con el mismo texto; hoy la cita completa es «artículo 41, literal f), de la "
+                    "Ley 1122 de 2007, modificado por el artículo 6 de la Ley 1949 de 2019». El "
+                    "texto que tenía el motor aquí no era el de la ley (01-12-2026)."
+                ),
                 "keywords": [
                     "SuperSalud",
                     "superintendencia",
@@ -427,7 +453,12 @@ LEYES = {
             },
             "2": {
                 "titulo": "Naturaleza y contenido del derecho fundamental a la salud",
-                "texto": "El derecho fundamental a la salud es autónomo e irrenunciable en lo individual y en lo colectivo. Comprende los servicios de salud de manera oportuna, eficaz y con calidad para la preservación, el mejoramiento y la promoción de la salud.",
+                "texto": (
+                    "El derecho fundamental a la salud es autónomo e irrenunciable en lo "
+                    "individual y en lo colectivo. Comprende el acceso a los servicios de salud de "
+                    "manera oportuna, eficaz y con calidad para la preservación, el mejoramiento y "
+                    "la promoción de la salud."
+                ),
                 "aplicacion": "Salud como derecho fundamental",
                 "keywords": ["derecho fundamental", "salud", "autonomía"],
             },
@@ -455,7 +486,21 @@ LEYES = {
             "15": {
                 # 25-08-2026: el epígrafe real es solo «Prestaciones de salud».
                 "titulo": "Prestaciones de salud",
-                "texto": "El Sistema garantizará el derecho fundamental a la salud a través de la prestación de servicios y tecnologías, estructurados sobre una concepción integral de la salud, que incluya su promoción, la prevención, la paliación, la atención de la enfermedad y rehabilitación de sus secuelas. En todo caso, los recursos públicos asignados a la salud no podrán destinarse a financiar servicios y tecnologías en los que se advierta alguno de los siguientes criterios: a) Que tengan como finalidad principal un propósito cosmético o suntuario; b) Que no exista evidencia científica sobre su seguridad y eficacia; c) Que no exista evidencia científica sobre su efectividad clínica; d) Que su uso no haya sido autorizado por la autoridad competente; e) Que se encuentren en fase de experimentación; f) Que tengan que ser prestados en el exterior.",
+                "texto": (
+                    "El Sistema garantizará el derecho fundamental a la salud a través de la "
+                    "prestación de servicios y tecnologías, estructurados sobre una concepción "
+                    "integral de la salud, que incluya su promoción, la prevención, la paliación, "
+                    "la atención de la enfermedad y rehabilitación de sus secuelas. En todo caso, "
+                    "los recursos públicos asignados a la salud no podrán destinarse a financiar "
+                    "servicios y tecnologías en los que se advierta alguno de los siguientes "
+                    "criterios: a) Que tengan como finalidad principal un propósito cosmético o "
+                    "suntuario no relacionado con la recuperación o mantenimiento de la capacidad "
+                    "funcional o vital de las personas; b) Que no exista evidencia científica "
+                    "sobre su seguridad y eficacia clínica; c) Que no exista evidencia científica "
+                    "sobre su efectividad clínica; d) Que su uso no haya sido autorizado por la "
+                    "autoridad competente; e) Que se encuentren en fase de experimentación; f) Que "
+                    "tengan que ser prestados en el exterior."
+                ),
                 "aplicacion": "Exclusiones TAXATIVAS del sistema (6 causales)",
                 "keywords": ["exclusiones", "PBS", "UPC", "cobertura"],
             },
@@ -499,7 +544,7 @@ LEYES = {
                     "discapacidad que observe el derecho a la rehabilitación requerida, "
                     "atendiendo un enfoque diferencial de acuerdo a la necesidad específica.» "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: el otro revisor tiene razón en las "
                     "dos cosas. (a) El artículo 65 SÍ existe. (b) El epígrafe guardado, "
                     "«Atención en salud a PPL», es inventado: el artículo 65 de la Ley 1709 no "
@@ -547,7 +592,7 @@ LEYES = {
                     "anteriores definiciones no obsta para que no se mantengan los derechos ya "
                     "existentes con las definiciones anteriores. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Fui yo mismo a la fuente oficial y no pude refutar el hallazgo: el otro "
                     "revisor tiene razón. En el Normograma de la Supersalud y en la Secretaría "
                     "del Senado el artículo 1 de la Ley 1562 de 2012 aparece rotulado «ARTÍCULO "
@@ -593,7 +638,7 @@ LEYES = {
                     "propio reglamento; m) Expedir los actos administrativos para el "
                     "cumplimiento de sus funciones; n) Las demás que le señale la ley. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "El hallazgo del otro revisor es correcto y no pude refutarlo. (a) El "
                     "artículo 7o. SÍ existe en la Ley 352 de 1997. (b) El epígrafe guardado "
                     "«Subsistema de Salud» es falso: el epígrafe real es «FUNCIONES», y el "
@@ -630,24 +675,21 @@ LEYES = {
             "26": {
                 "titulo": "Acto propio de los profesionales de la salud",
                 "texto": (
-                    "Entendido como el conjunto de acciones orientadas a la atencion integral "
-                    "del usuario, aplicadas por el profesional autorizado legalmente para "
-                    "ejercerlas dentro del perfil que le otorga el respectivo titulo, el acto "
-                    "profesional se caracteriza por la autonomia profesional y la relacion "
-                    "entre el profesional de la salud y el usuario. Esta relacion de asistencia "
-                    "en salud genera una obligacion de medios, basada en la competencia "
-                    "profesional."
+                    "Es el conjunto de acciones orientadas a la atención integral de salud, "
+                    "aplicadas por el profesional autorizado legalmente para ejercerlas. El acto "
+                    "profesional se caracteriza por la autonomía profesional y la relación entre "
+                    "el profesional de la salud y el usuario. Esta relación de asistencia en salud "
+                    "genera una obligación de medio, basada en la competencia profesional."
                 ),
             },
             "35": {
-                "titulo": "De los principios Eticos y Bioeticos",
+                "titulo": "De los principios éticos y bioéticos",
                 "texto": (
-                    "Ademas de los principios rectores consagrados en la Constitucion Politica, "
-                    "son requisitos de quien ejerce una profesion u ocupacion en salud, la "
-                    "veracidad, la igualdad, la autonomia, la beneficencia, el mal menor, la no "
-                    "maleficencia, la totalidad y la causa de doble efecto. De autonomia: el "
-                    "personal de salud debe ejercer su capacidad para deliberar, decidir y "
-                    "actuar."
+                    "Además de los principios rectores consagrados en la Constitución Política, "
+                    "son requisitos de quien ejerce una profesión u ocupación en salud, la "
+                    "veracidad, la igualdad, la autonomía, la beneficencia, el mal menor, la no "
+                    "maleficencia, la totalidad y la causa de doble efecto: (…) De autonomía: El "
+                    "personal de salud debe ejercer su capacidad para deliberar, decidir y actuar."
                 ),
             },
         },
@@ -705,7 +747,7 @@ LEYES = {
                     "interpretación de la contratación, los principios generales del derecho y "
                     "los particulares del derecho administrativo. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: el otro revisor tiene razón. (a) El "
                     "artículo 23 SÍ existe en la Ley 80 de 1993 y abre el Capítulo II «DE LOS "
                     "PRINCIPIOS DE LA CONTRATACIÓN ESTATAL». (b) El epígrafe guardado está MAL: "
@@ -732,7 +774,7 @@ LEYES = {
                     "reconocimientos al contratista en la misma o en la siguiente vigencia de "
                     "que se trate. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: el revisor tiene razón en los dos "
                     "puntos. (a) El artículo 27 SÍ existe y está vigente, sin notas de "
                     "derogatoria ni de modificación (solo aparecen anotaciones de "
@@ -777,7 +819,7 @@ LEYES = {
                     "para determinar la capacidad contractual de las Entidades Estatales. "
                     "(Decreto 1510 de 2013, artículo 76) "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Verifiqué yo mismo el texto oficial del Decreto 1082 de 2015 y el hallazgo "
                     "del otro revisor se confirma en los tres puntos. (a) El artículo "
                     "2.2.1.2.1.4.4 SÍ existe: está en el Libro 2, Parte 2, Título 1, Capítulo 2, "
@@ -787,8 +829,36 @@ LEYES = {
                 ),
                 "keywords": [],
             },
+            "2.2.1.2.1.4.8": {
+                "titulo": "Contratación directa cuando no exista pluralidad de oferentes",
+                "texto": (
+                    "Se considera que no existe pluralidad de oferentes cuando existe solamente "
+                    "una persona que puede proveer el bien o el servicio por ser titular de los "
+                    "derechos de propiedad industrial o de los derechos de autor, o por ser "
+                    "proveedor exclusivo en el territorio nacional. Estas circunstancias deben "
+                    "constar en el estudio previo que soporta la contratación. (Decreto 1510 de "
+                    "2013, artículo 80)"
+                ),
+                "aplicacion": (
+                    "No hay pluralidad de oferentes cuando una sola persona puede proveer el bien "
+                    "o servicio, por ser titular de los derechos o proveedor exclusivo en el país. "
+                    "OJO: las ESE contratan por el derecho privado (Ley 100, art. 195, num. 6); si "
+                    "este decreto le aplica al HUS lo dice Jurídica (P-285)."
+                ),
+                "keywords": [
+                    "proveedor exclusivo",
+                    "pluralidad de oferentes",
+                    "contratación directa",
+                    "cotizaciones",
+                ],
+            },
         },
-        "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
+        "verificada": (
+            "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se "
+            "corrigió · 01-12-2026 (MG-36, el Decreto 780 de la Fase 1): arts. "
+            "2.2.1.2.1.4.8, texto literal del normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/decreto_1082_2015.htm)"
+        ),
         "keywords": ["contratación estatal", "DUR", "servicios de salud", "Decreto 1082"],
     },
     "LEY 599 DE 2000": {
@@ -808,7 +878,7 @@ LEYES = {
                     "(180) meses. (Penas aumentadas por el artículo 14 de la Ley 890 de 2004, a "
                     "partir del 1o. de enero de 2005.) "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Fui a la fuente oficial y el hallazgo del otro revisor queda confirmado. El "
                     "artículo 286 SÍ existe en la Ley 599 de 2000 y el epígrafe guardado es "
                     "correcto en sustancia (la norma lo imprime en mayúsculas y sin tilde: "
@@ -824,7 +894,7 @@ LEYES = {
                     "El que falsifique documento privado que pueda servir de prueba, incurrirá, "
                     "si lo usa, en prisión de dieciséis (16) a ciento ocho (108) meses. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: la fuente oficial le da la razón. "
                     "(a) EXISTENCIA — El artículo 289 SÍ existe en la Ley 599 de 2000 (Código "
                     "Penal), Título IX «De los delitos contra la fe pública», Capítulo III «De "
@@ -882,7 +952,7 @@ LEYES = {
                     "razonable en que se resolverá o dará respuesta, que no podrá exceder del "
                     "doble del inicialmente previsto. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "INTENTÉ REFUTARLO Y NO PUDE: el otro revisor tiene razón en los tres "
                     "puntos. Descargué la norma yo mismo de dos fuentes oficiales y el texto "
                     "coincide palabra por palabra entre ellas. 1) EPÍGRAFE: el guardado dice "
@@ -925,7 +995,7 @@ LEYES = {
                     "doble del inicialmente previsto. [Nota de vigencia obligatoria en la cita: "
                     "artículo modificado por el artículo 1 de la Ley 1755 de 2015.] "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: el otro revisor tiene razón en los "
                     "dos puntos. (a) El artículo 14 SÍ existe. (b) El epígrafe real es «TÉRMINOS "
                     "PARA RESOLVER LAS DISTINTAS MODALIDADES DE PETICIONES»; el corpus lo tenía "
@@ -993,7 +1063,7 @@ LEYES = {
                     "vencimiento del plazo con que cuenta la administración para el pago de "
                     "condenas de conformidad con lo previsto en este Código. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "NO logré refutar al otro revisor: tiene razón en los dos puntos, y lo "
                     "comprobé yo mismo bajando la Ley 1437 de 2011 del normograma oficial de la "
                     "Superintendencia Nacional de Salud (HTTP 200, 720 KB, descarga propia, no "
@@ -1097,7 +1167,7 @@ LEYES = {
                     "ensayos clínicos ni tratamientos experimentales sin su consentimiento "
                     "informado.» "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: es correcto en todo. Descargué y "
                     "verifiqué yo mismo DOS fuentes oficiales independientes: 1) Ley 1616 de "
                     "2013 original firmada, publicada por el Ministerio de Salud (PDF de 17 "
@@ -1116,6 +1186,88 @@ LEYES = {
             "consentimiento",
             "internación involuntaria",
         ],
+    },
+    "LEY 2015 DE 2020": {
+        "nombre": "Ley 2015 de 2020 (Congreso de la República, 31 de enero)",
+        "titulo": (
+            "Por medio del cual se crea la Historia Clínica Electrónica interoperable y se "
+            "dictan otras disposiciones"
+        ),
+        "ambito": "Historia clínica electrónica interoperable",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 51.213 del 31-01-2020. Art. 16: rige desde su promulgación. La "
+            "desarrolla el Resumen Digital de Atención (Res. 1888 de 2025, modificada por "
+            "la Res. 1799 de 2026). Ficha sin artículos: los que se vayan a citar en un "
+            "escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (ley_2015_2020): encabezado, Diario Oficial "
+            "y notas de vigencia · 01-12-2026 (Fase 1, MG-36): arts. 1, 2, 16, texto "
+            "literal del normograma de la Supersalud (ley_2015_2020.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/ley_2015_2020.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 16. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 16,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente ley tiene por objeto regular la Interoperabilidad de la Historia "
+                    "Clínica Electrónica (IHCE), a través de la cual se intercambiarán los "
+                    "elementos de datos clínicos relevantes, así como los documentos y expedientes "
+                    "clínicos del curso de vida de cada persona. A través de la Historia Clínica "
+                    "Electrónica se facilitará, agilizará y garantizará el acceso y ejercicio de "
+                    "los derechos a la salud y a la información de las personas, respetando el "
+                    "Hábeas Data y la reserva de la misma. PARÁGRAFO. El Ministerio de Salud y "
+                    "Protección Social reglamentará los datos clínicos relevantes."
+                ),
+                "aplicacion": (
+                    "Crea la interoperabilidad de la historia clínica electrónica: el intercambio "
+                    "de los datos y documentos clínicos de cada persona."
+                ),
+                "keywords": ["interoperabilidad", "HCE", "intercambio de datos clínicos"],
+            },
+            "2": {
+                "titulo": "Definiciones",
+                "texto": (
+                    "Historia Clínica Electrónica: es el registro integral y cronológico de las "
+                    "condiciones de salud del paciente, que se encuentra contenido en sistemas de "
+                    "información y aplicaciones de software con capacidad de comunicarse, "
+                    "intercambiar datos y brindar herramientas para la utilización de la "
+                    "información refrendada con firma digital del profesional tratante. Su "
+                    "almacenamiento, actualización y uso se efectúa en estrictas condiciones de "
+                    "seguridad, integridad, autenticidad, confiabilidad, exactitud, "
+                    "inteligibilidad, conservación, disponibilidad y acceso, de conformidad con la "
+                    "normatividad vigente. Interoperabilidad: capacidad de varios sistemas o "
+                    "componentes para intercambiar información, entender estos datos y "
+                    "utilizarlos. De este modo, la información es compartida y está accesible "
+                    "desde cualquier punto de la red asistencial en la que se requiera su consulta "
+                    "y se garantiza la coherencia y calidad de los datos en todo el sistema, con "
+                    "el consiguiente beneficio para la continuidad asistencial y la seguridad del "
+                    "paciente."
+                ),
+                "aplicacion": (
+                    "Qué es la historia clínica electrónica (con firma digital del profesional "
+                    "tratante) y qué es la interoperabilidad."
+                ),
+                "keywords": ["definiciones", "HCE", "firma digital", "interoperabilidad"],
+            },
+            "16": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente ley rige desde su promulgación y deroga las normas que le sean "
+                    "contrarias."
+                ),
+                "aplicacion": "Rige desde su promulgación; es del 31 de enero de 2020.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["historia clínica electrónica", "interoperabilidad", "IHCE", "Ley 2015"],
     },
 }
 
@@ -1236,17 +1388,56 @@ DECRETOS = {
         "titulo": "Relaciones entre prestadores de servicios de salud y entidades responsables del pago",
         "ambito": "Trámite de glosas, soportes de factura y manual único",
         "vigente": True,
+        "estado": "compilada",
+        "compilada_en": (
+            "el Decreto 780 de 2016 (Libro 2, Parte 5, Título 3), cuyo artículo 4.1.1 "
+            "(derogatoria integral) dice: «quedan derogados todos los decretos de "
+            "naturaleza reglamentaria relativos al Sector Salud y Protección Social que "
+            "versan sobre las mismas materias». Los artículos 13 y 23 no se compilaron. Lo "
+            "que quedó en el Capítulo 4 (arts. 2.5.3.4.x) lo sustituyó después el Decreto "
+            "441 de 2022"
+        ),
+        "articulos_compilados": {
+            "1": "2.5.3.4.1",
+            "2": "2.5.3.4.2",
+            "3": "2.5.3.4.3",
+            "4": "2.5.3.4.4",
+            "5": "2.5.3.4.5",
+            "6": "2.5.3.4.6",
+            "7": "2.5.3.4.7",
+            "8": "2.5.3.4.8",
+            "9": "2.5.3.4.9",
+            "10": "2.5.3.2.5",
+            "11": "2.5.3.1.1",
+            "12": "2.5.3.2.6",
+            "14": "2.5.3.2.7",
+            "15": "2.5.3.1.3",
+            "16": "2.5.3.1.4",
+            "17": "2.5.3.2.16",
+            "18": "2.5.3.2.17",
+            "19": "2.5.3.1.5",
+            "20": "2.5.3.1.6",
+            "21": "2.5.3.4.10",
+            "22": "2.5.3.4.12",
+            "24": "2.5.3.4.13",
+            "25": "2.5.3.4.14",
+            "26": "2.5.3.4.15",
+            "27": "2.5.3.4.16",
+            "28": "2.5.3.4.17",
+            "29": "2.5.3.4.18",
+        },
+        "articulos_no_compilados": ["13", "23"],
         "articulos": {
             "11": {
                 "titulo": "Verificación de derechos de los usuarios",
                 "texto": (
-                    "La verificación de derechos de los usuarios es el procedimiento por medio "
-                    "del cual se identifica la entidad responsable del pago de los servicios de "
-                    "salud que demanda el usuario y el derecho del mismo a ser cubierto por "
-                    "dicha entidad. (…) Parágrafo 1. El procedimiento de verificación de "
-                    "derechos será posterior a la selección y clasificación del paciente, "
-                    "«triage», y no podrá ser causa bajo ninguna circunstancia para negar la "
-                    "atención de urgencias."
+                    "La verificación de derechos de los usuarios es el procedimiento por medio del "
+                    "cual se identifica la entidad responsable del pago de los servicios de salud "
+                    "que demanda el usuario y el derecho del mismo a ser cubierto por dicha "
+                    "entidad. (…) Parágrafo 1. El procedimiento de verificación de derechos será "
+                    "posterior a la selección y clasificación del paciente, «triage» y no podrá "
+                    "ser causa bajo ninguna circunstancia para posponer la atención inicial de "
+                    "urgencias."
                 ),
                 "aplicacion": (
                     "Sirve cuando la glosa dice que el usuario no estaba afiliado o que el "
@@ -1306,22 +1497,23 @@ DECRETOS = {
                 "texto": (
                     "Las entidades responsables del pago de servicios de salud dentro de los "
                     "treinta (30) días hábiles siguientes a la presentación de la factura con "
-                    "todos sus soportes, formularán y comunicarán a los prestadores de "
-                    "servicios de salud las glosas a cada factura, con base en la codificación "
-                    "y alcance definidos en el manual único de glosas, devoluciones y "
-                    "respuestas. Una vez formuladas las glosas a una factura, no se podrán "
-                    "formular nuevas glosas a la misma factura, salvo las que surjan de hechos "
-                    "nuevos detectados en la respuesta dada a la glosa inicial. El prestador de "
-                    "servicios de salud deberá dar respuesta a las glosas presentadas por las "
-                    "entidades responsables del pago de servicios de salud, dentro de los "
-                    "quince (15) días hábiles siguientes a su recepción. (…) La entidad "
-                    "responsable del pago, dentro de los diez (10) días hábiles siguientes, "
-                    "decidirá si levanta total o parcialmente las glosas o las deja como "
-                    "definitivas. Los valores por las glosas levantadas deberán ser cancelados "
-                    "dentro de los cinco (5) días hábiles siguientes, informando de este hecho "
-                    "al prestador de servicios de salud. (…) Vencidos los términos y en el caso "
-                    "de que persista el desacuerdo se acudirá a la Superintendencia Nacional de "
-                    "Salud, en los términos establecidos por la ley."
+                    "todos sus soportes, formularán y comunicarán a los prestadores de servicios "
+                    "de salud las glosas a cada factura, con base en la codificación y alcance "
+                    "definidos en el manual único de glosas, devoluciones y respuestas, definido "
+                    "en el presente decreto y a través de su anotación y envío en el registro "
+                    "conjunto de trazabilidad de la factura cuando este sea implementado. Una vez "
+                    "formuladas las glosas a una factura, no se podrán formular nuevas glosas a la "
+                    "misma factura, salvo las que surjan de hechos nuevos detectados en la "
+                    "respuesta dada a la glosa inicial. El prestador de servicios de salud deberá "
+                    "dar respuesta a las glosas presentadas por las entidades responsables del "
+                    "pago de servicios de salud, dentro de los quince (15) días hábiles siguientes "
+                    "a su recepción. (…) La entidad responsable del pago, dentro de los diez (10) "
+                    "días hábiles siguientes, decidirá si levanta total o parcialmente las glosas "
+                    "o las deja como definitivas. Los valores por las glosas levantadas deberán "
+                    "ser cancelados dentro de los cinco (5) días hábiles siguientes, informando de "
+                    "este hecho al prestador de servicios de salud. (…) Vencidos los términos y en "
+                    "el caso de que persista el desacuerdo se acudirá a la Superintendencia "
+                    "Nacional de Salud, en los términos establecidos por la ley."
                 ),
                 "aplicacion": (
                     "ESTE es el artículo del trámite de glosas — el que hay que citar, no el "
@@ -1345,7 +1537,11 @@ DECRETOS = {
             },
         },
         "articulos_completos": False,
-        "verificada": "25-08-2026 contra el texto oficial de MinSalud",
+        "verificada": (
+            "25-08-2026 contra el texto oficial de MinSalud; el 01-12-2026, letra por "
+            "letra contra el normograma Supersalud (decreto_4747_2007) y su compilación en "
+            "el Decreto 780 de 2016"
+        ),
         "keywords": ["glosa", "trámite de glosas", "soportes", "manual único", "4747"],
     },
     "DECRETO 780 DE 2016": {
@@ -1363,6 +1559,243 @@ DECRETOS = {
         # de la Resolución 2284 de 2023, que está más abajo en este archivo con
         # su texto literal. Es la que hay que citar.
         "articulos": {
+            "2.1.7.1": {
+                "titulo": "Derecho a la libre escogencia de EPS",
+                "texto": (
+                    "En el Sistema General de Seguridad Social en Salud la elección de EPS se hará "
+                    "directamente por el afiliado de manera libre y voluntaria. Se exceptúan de "
+                    "esta regla, las circunstancias de afiliación reguladas en los artículos "
+                    "2.1.11.1 a 2.1.11.12 del presente decreto y en los casos de afiliación "
+                    "previstos en los artículos 2.1.5.1 parágrafo 3, 2.1.5.3, 2.1.6.2 y 2.1.6.4 "
+                    "del presente decreto o cuando la realice la Unidad Administrativa Especial de "
+                    "Gestión Pensional y Contribuciones Parafiscales de la Protección Social "
+                    "(UGPP) de acuerdo con el artículo 2.12.1.6 del Título 1 de la Parte 12 del "
+                    "Libro 2 del Decreto 1068 de 2015. (Artículo 49 del Decreto 2353 de 2015)"
+                ),
+                "aplicacion": (
+                    "El afiliado escoge su EPS libremente, salvo las afiliaciones de oficio y las "
+                    "demás excepciones que el artículo enumera."
+                ),
+                "keywords": ["libre escogencia", "EPS", "afiliación"],
+            },
+            "2.5.3.1.1": {
+                "titulo": "Verificación de derechos de los usuarios",
+                "texto": (
+                    "La verificación de derechos de los usuarios es el procedimiento por medio del "
+                    "cual se identifica la entidad responsable del pago de los servicios de salud "
+                    "que demanda el usuario y el derecho del mismo a ser cubierto por dicha "
+                    "entidad. Para el efecto, el prestador de servicios de salud deberá verificar "
+                    "la identificación del usuario en la base de datos provista hasta que el "
+                    "Sistema de Afiliación Transaccional inicie su operación. Dicha verificación, "
+                    "podrá hacerse a través del documento de identidad o cualquier otro mecanismo "
+                    "tecnológico que permita demostrarla. No podrán exigirse al usuario copias, "
+                    "fotocopias o autenticaciones de ningún documento. En el caso de afiliados al "
+                    "régimen contributivo a los que se les haya realizado el descuento de la "
+                    "cotización, y el empleador no haya efectuado el pago a la entidad promotora "
+                    "de salud del régimen contributivo, el afiliado acreditará su derecho mediante "
+                    "la presentación del comprobante del descuento por parte del empleador, así "
+                    "como la fotocopia de ser necesaria. PARÁGRAFO 1o. El procedimiento de "
+                    "verificación de derechos será posterior a la selección y clasificación del "
+                    'paciente, "triage" y no podrá ser causa bajo ninguna circunstancia para '
+                    "posponer la atención inicial de urgencias. PARÁGRAFO 2o. El Ministerio de "
+                    "Salud y Protección Social establecerá el procedimiento y formato para que los "
+                    "prestadores de servicios de salud informen las posibles inconsistencias que "
+                    "detecten en las bases de datos, al momento de verificar los derechos de los "
+                    "usuarios que demandan sus servicios, sin que su diligenciamiento y trámite "
+                    "afecte la prestación y el pago de los servicios. (Artículo 11 del Decreto "
+                    "4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "Cómo se identifica la entidad responsable de pago y el derecho del usuario. "
+                    "Es el art. 11 del Decreto 4747 de 2007, compilado (P-285): su parágrafo dice "
+                    "que la verificación no puede posponer la atención inicial de urgencias."
+                ),
+                "keywords": [
+                    "verificación de derechos",
+                    "base de datos",
+                    "urgencias",
+                    "Decreto 4747",
+                ],
+            },
+            "2.5.3.1.3": {
+                "titulo": "Solicitud de servicios electivos",
+                "texto": (
+                    "Sin perjuicio del artículo 14 de la Ley 1751 de 2015, si para la realización "
+                    "de servicios de carácter electivo, ambulatorios u hospitalarios, las "
+                    "entidades responsables del pago de servicios de salud tienen establecido como "
+                    "requisito la autorización, esta será diligenciada por el prestador de "
+                    "servicios de salud con destino a la entidad responsable del pago, en el "
+                    "formato de solicitud y con los mecanismos definidos por el Ministerio de "
+                    "Salud y Protección Social. (Artículo 15 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "Si la entidad exige autorización para lo electivo, la diligencia el prestador "
+                    "en el formato del Ministerio, sin perjuicio del art. 14 de la Ley 1751."
+                ),
+                "keywords": ["autorización", "servicios electivos", "formato"],
+            },
+            "2.5.3.1.4": {
+                "titulo": "Respuesta de autorización de servicios electivos",
+                "texto": (
+                    "Las entidades responsables del pago de servicios de salud deben dar respuesta "
+                    "a los usuarios de las solicitudes de autorización de servicios electivos "
+                    "tanto ambulatorios como hospitalarios, dentro de los términos, por las vías y "
+                    "en el formato que determine el Ministerio de Salud y Protección Social, sin "
+                    "que el trámite de la autorización pueda ser trasladado al usuario o su "
+                    "acudiente. Este trámite es de responsabilidad exclusiva de la entidad "
+                    "responsable del pago, así como la garantía al usuario de la integralidad de "
+                    "la atención, en función del modelo de atención establecido en los acuerdos de "
+                    "voluntades suscritos con los prestadores de servicios de salud. El Ministerio "
+                    "de Salud y Protección Social determinará los términos y procedimientos de "
+                    "seguimiento que permitan garantizar la oportunidad en la asignación de citas "
+                    "para la prestación de servicios electivos. (Artículo 16 del Decreto 4747 de "
+                    "2007)"
+                ),
+                "aplicacion": (
+                    "La entidad responde la autorización de lo electivo en los términos del "
+                    "Ministerio, y el trámite no se le traslada al usuario: es responsabilidad "
+                    "exclusiva de la entidad."
+                ),
+                "keywords": ["autorización", "electivos", "no trasladar al usuario"],
+            },
+            "2.5.3.1.6": {
+                "titulo": "Registro Individual de Prestaciones de Salud (RIPS)",
+                "texto": (
+                    "El Ministerio de Salud y Protección Social revisará y ajustará el formato, "
+                    "codificaciones, procedimientos y malla de validación de obligatoria adopción "
+                    "por todas las entidades del Sistema General de Seguridad Social en Salud, "
+                    "para el reporte del registro individual de prestaciones de salud (RIPS). "
+                    "(Artículo 20 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "El Ministerio ajusta el formato y la malla de validación del RIPS. Es el art. "
+                    "20 del Decreto 4747 de 2007, compilado."
+                ),
+                "keywords": ["RIPS", "malla de validación", "Decreto 4747"],
+            },
+            "2.5.3.2.2": {
+                "titulo": "De la obligatoriedad de la atención inicial de las urgencias",
+                "texto": (
+                    "Todas las instituciones que ofrezcan servicios de salud están obligadas a "
+                    "prestar atención inicial de urgencia independientemente de la capacidad "
+                    "socioeconómica de los solicitantes de este servicio. (Artículo 2o del Decreto "
+                    "412 de 1992)"
+                ),
+                "aplicacion": (
+                    "Toda institución que ofrezca servicios de salud debe prestar la atención "
+                    "inicial de urgencia, sin importar la capacidad de pago (el art. 168 de la Ley "
+                    "100 lo dice con «no requiere contrato ni orden previa»). Es el art. 2 del "
+                    "Decreto 412 de 1992, compilado."
+                ),
+                "keywords": ["urgencias", "atención inicial", "obligatoriedad", "Decreto 412"],
+            },
+            "2.5.3.2.3": {
+                "titulo": "Definiciones",
+                "texto": (
+                    "Para los efectos del presente Título, adóptanse las siguientes definiciones: "
+                    "1. Urgencia. Es la alteración de la integridad física y/o mental de una "
+                    "persona, causada por un trauma o por una enfermedad de cualquier etiología "
+                    "que genere una demanda de atención médica inmediata y efectiva tendiente a "
+                    "disminuir los riesgos de invalidez y muerte. 2. Atención inicial de urgencia. "
+                    "Denomínase como tal a todas las acciones realizadas a una persona con "
+                    "patología de urgencia y que tiendan a estabilizarla en sus signos vitales, "
+                    "realizar un diagnóstico de impresión y definirle el destino inmediato, "
+                    "tomando como base el nivel de atención y el grado de complejidad de la "
+                    "entidad que realiza la atención inicial de urgencia, al tenor de los "
+                    "principios éticos y las normas que determinan las acciones y el "
+                    "comportamiento del personal de salud. 3. Atención de urgencias. Es el "
+                    "conjunto de acciones realizadas por un equipo de salud debidamente capacitado "
+                    "y con los recursos materiales necesarios para satisfacer la demanda de "
+                    "atención generada por las urgencias. 4. Servicio de urgencia. Es la unidad "
+                    "que en forma independiente o dentro de una entidad que preste servicios de "
+                    "salud, cuenta con los recursos adecuados tanto humanos como físicos y de "
+                    "dotación que permitan la atención de personas con patología de urgencia, "
+                    "acorde con el nivel de atención y grado de complejidad previamente definidos "
+                    "por el Ministerio de Salud y Protección Social para esa unidad. 5. Red de "
+                    "urgencias. Es un conjunto articulado de unidades prestatarias de atención de "
+                    "urgencias, según niveles de atención y grados de complejidad, ubicado cada "
+                    "uno en un espacio poblacional concreto, con capacidad de resolución para la "
+                    "atención de las personas con patologías de urgencia, apoyado en normas "
+                    "operativas, técnicas y administrativas expedidas por el Ministerio de Salud y "
+                    "Protección Social. La red actuará coordinadamente bajo una estructura "
+                    "conformada por subsistemas de información comunicaciones, transporte, "
+                    "insumos, educación, capacitación y de laboratorios. (Artículo 3o del Decreto "
+                    "412 de 1992)"
+                ),
+                "aplicacion": (
+                    "Qué es urgencia, atención inicial de urgencia, atención de urgencias, "
+                    "servicio de urgencia y red de urgencias. Sirve para mostrar que lo atendido "
+                    "era atención inicial de urgencia. Es el art. 3 del Decreto 412 de 1992, "
+                    "compilado."
+                ),
+                "keywords": [
+                    "urgencia",
+                    "atención inicial de urgencia",
+                    "definiciones",
+                    "Decreto 412",
+                ],
+            },
+            "2.5.3.2.6": {
+                "titulo": "Informe de la atención inicial de urgencias",
+                "texto": (
+                    "Todo prestador de servicios de salud deberá informar obligatoriamente a la "
+                    "entidad responsable del pago, el ingreso de los pacientes al servicio de "
+                    "urgencias dentro de las veinticuatro (24) horas siguientes al inicio de la "
+                    "atención. El informe de atención inicial de urgencias se realizará mediante "
+                    "el diligenciamiento y envío del formato correspondiente, el cual será "
+                    "definido por el Ministerio de Salud y Protección Social. (Artículo 12 del "
+                    "Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "El prestador informa a la entidad el ingreso a urgencias dentro de las 24 "
+                    "horas siguientes al inicio de la atención, en el formato del Ministerio."
+                ),
+                "keywords": ["urgencias", "informe", "24 horas"],
+            },
+            "2.5.3.2.7": {
+                "titulo": (
+                    "Respuesta de autorización de servicios posteriores a la atención inicial de "
+                    "urgencias"
+                ),
+                "texto": (
+                    "Las entidades responsables del pago de servicios de salud deben dar respuesta "
+                    "a las solicitudes de autorización de servicios siguiendo los procedimientos, "
+                    "mecanismos y en el formato que determine el Ministerio de Salud y Protección "
+                    "Social. Este proceso no podrá ser trasladado al paciente o su acudiente y es "
+                    "de responsabilidad exclusiva de la entidad responsable del pago. La respuesta "
+                    "a la solicitud de autorización de servicios posteriores a la atención de "
+                    "urgencias, deberá darse por parte de la entidad responsable del pago, dentro "
+                    "de los siguientes términos: 1. Para atención subsiguiente a la atención de "
+                    "urgencias: Dentro de las dos (2) horas siguientes al recibo de la solicitud. "
+                    "2. Para atención de servicios adicionales: Dentro de las seis (6) horas "
+                    "siguientes al recibo de la solicitud. Atendiendo el procedimiento señalado "
+                    "por el Ministerio de Salud y Protección Social, de no obtenerse respuesta por "
+                    "parte de la entidad responsable del pago dentro de los términos aquí "
+                    "establecidos, se entenderá como autorizado el servicio y no será causal de "
+                    "glosa, devolución y/o no pago de la factura. PARÁGRAFO 1o. Cuando las "
+                    "entidades responsables del pago de servicios de salud, consideren que no "
+                    "procede la autorización de los servicios, insumos y/o medicamentos "
+                    "solicitados, deberán diligenciar el Formato de negación de servicios de salud "
+                    "y/o medicamentos que establezca la Superintendencia Nacional de Salud. "
+                    "PARÁGRAFO 2o. Si el prestador de servicios de salud que brindó la atención "
+                    "inicial de urgencias hace parte de la red de prestadores de servicios de "
+                    "salud de la entidad responsable del pago, la atención posterior deberá "
+                    "continuarse prestando en la institución que realizó la atención inicial de "
+                    "urgencias, si el servicio requerido está contratado por la entidad "
+                    "responsable del pago, sin que la institución prestadora de servicios de salud "
+                    "pueda negarse a prestar el servicio, salvo en los casos en que por "
+                    "requerimientos del servicio se justifique que deba prestarse en mejores "
+                    "condiciones por parte de otro prestador de servicios de salud, no exista "
+                    "disponibilidad para la prestación de servicio, o exista solicitud expresa del "
+                    "usuario de escoger otro prestador de la red definida por la entidad "
+                    "responsable del pago. (Artículo 14 del Decreto 4747 de 2007)"
+                ),
+                "aplicacion": (
+                    "La entidad responde la autorización de lo posterior a la urgencia por los "
+                    "medios del Ministerio, sin trasladarle el trámite al paciente."
+                ),
+                "keywords": ["autorización", "posterior a urgencias", "no trasladar al usuario"],
+            },
             "2.5.3.4.1.1": {
                 "titulo": "Objeto",
                 "texto": (
@@ -1380,6 +1813,7 @@ DECRETOS = {
                     "previa: para eso es el artículo 5 de la Resolución 2284 de 2023."
                 ),
                 "keywords": ["acuerdos de voluntades", "objeto", "capítulo"],
+                "familias": ["IN"],
             },
             "2.5.3.4.3.3": {
                 "titulo": "Auditoría de cuentas médicas",
@@ -1405,10 +1839,586 @@ DECRETOS = {
                     "manual único",
                     "plazos",
                 ],
+                "familias": ["IN"],
+            },
+            "2.5.3.4.4.1": {
+                "titulo": "Soportes de cobro",
+                "texto": (
+                    "Los prestadores de servicios de salud y proveedores de tecnologías en salud "
+                    "deberán presentar a las entidades responsables de pago las facturas de venta "
+                    "con los soportes definidos por el Ministerio de Salud y Protección Social, "
+                    "sin que haya lugar a exigir soportes adicionales. El Registro Individual de "
+                    "Prestación de Servicios de Salud es soporte obligatorio para la presentación "
+                    "y pago de la factura de venta, el cual será validado de conformidad con lo "
+                    "establecido por dicho Ministerio."
+                ),
+                "aplicacion": (
+                    "La factura va con los soportes que define el Ministerio, sin que se puedan "
+                    "exigir soportes adicionales. El RIPS es soporte obligatorio."
+                ),
+                "keywords": ["soportes de cobro", "soportes adicionales", "RIPS"],
+            },
+            "2.5.3.4.4.2": {
+                "titulo": "Aceptación de las glosas",
+                "texto": (
+                    "La aceptación de las glosas por parte del prestador de servicios de salud "
+                    "ocurre de forma expresa cuando dicha entidad informa de ello a la entidad "
+                    "responsable de pago, o de forma tácita, si transcurridos los plazos previstos "
+                    "en el artículo 57 de la Ley 1438 de 2011, el prestador de servicios de salud "
+                    "no se pronuncia respecto de las glosas formuladas."
+                ),
+                "aplicacion": (
+                    "El prestador acepta la glosa expresamente, o tácitamente si no se pronuncia "
+                    "dentro de los plazos del art. 57 de la Ley 1438."
+                ),
+                "keywords": ["aceptación de glosas", "aceptación tácita", "Ley 1438"],
+            },
+            "2.5.3.4.4.3": {
+                "titulo": "Aceptación de la factura de venta",
+                "texto": (
+                    "La aceptación de la factura de venta por parte de la entidad responsable de "
+                    "pago es expresa cuando dicha entidad informa de ello al prestador o "
+                    "proveedor, o tácita, si vencidos los plazos establecidos en el artículo 57 de "
+                    "la Ley 1438 de 2011, la entidad no formula y comunica al prestador o "
+                    "proveedor las glosas o no se pronuncia sobre el levantamiento total o parcial "
+                    "de estas."
+                ),
+                "aplicacion": (
+                    "La factura queda aceptada tácitamente si la entidad no glosa dentro de los "
+                    "plazos del art. 57 de la Ley 1438, o no se pronuncia sobre el levantamiento. "
+                    "Sirve contra la glosa extemporánea."
+                ),
+                "keywords": ["aceptación tácita", "factura", "glosa extemporánea", "Ley 1438"],
+            },
+            "2.5.3.4.4.4": {
+                "titulo": "Factura de venta como título valor",
+                "texto": (
+                    "A partir del momento en que la factura de venta sea aceptada expresa o "
+                    "tácitamente, se genera la obligación de pago contenida en ella y constituirá "
+                    "un título valor exigible por los valores aceptados, previo cumplimiento de "
+                    "los demás requisitos establecidos en el Código de Comercio, el Estatuto "
+                    "Tributario y la demás normativa aplicable."
+                ),
+                "aplicacion": (
+                    "La factura aceptada, expresa o tácitamente, genera la obligación de pago y es "
+                    "título valor exigible por lo aceptado."
+                ),
+                "keywords": ["título valor", "factura aceptada", "obligación de pago"],
+            },
+            "2.5.3.4.4.5": {
+                "titulo": "Acuerdos de voluntades suscritos con proveedores de tecnologías de salud",
+                "texto": (
+                    "En los acuerdos de voluntades que se suscriban con proveedores de tecnologías "
+                    "en salud, en los que se haya pactado el trámite de glosas definido en el "
+                    "artículo 57 de la Ley 1438 de 2011, las facturas emitidas se regirán por lo "
+                    "establecido en esta Sección. En los demás casos, serán aplicables las normas "
+                    "establecidas en el Código de Comercio, el Estatuto Tributario y demás "
+                    "normativa aplicable."
+                ),
+                "aplicacion": (
+                    "Con los proveedores de tecnologías, las facturas siguen esta sección solo si "
+                    "se pactó el trámite del art. 57 de la Ley 1438; si no, el Código de Comercio."
+                ),
+                "keywords": ["proveedores", "tecnologías en salud", "Código de Comercio"],
+            },
+            "2.5.3.4.4.6": {
+                "titulo": "Manual Único de Devoluciones, Glosas y Respuestas",
+                "texto": (
+                    "La denominación y codificación de las causas de devolución y glosa de las "
+                    "facturas, se realizará conforme al Manual Único de Devoluciones, Glosas y "
+                    "Respuestas expedido por el Ministerio de Salud y Protección Social, el cual "
+                    "es de obligatoria adopción en los acuerdos de voluntades sujetos a lo "
+                    "establecido en el artículo 51 de la Ley 1438 de 2011, así como en aquellos en "
+                    "los que se haya pactado su aplicación."
+                ),
+                "aplicacion": (
+                    "Las causas de devolución y de glosa se nombran y codifican con el Manual "
+                    "Único del Ministerio, de adopción obligatoria en los acuerdos del art. 51 de "
+                    "la Ley 1438."
+                ),
+                "keywords": ["manual único", "codificación de glosas", "obligatorio"],
+            },
+            "2.5.3.4.5.1": {
+                "titulo": "Detalle de pagos posteriores a la radicación de las facturas",
+                "texto": (
+                    "Dentro de los tres (3) días hábiles siguientes a la fecha en que se efectúe "
+                    "el giro de los recursos por parte de la entidad responsable de pago o a "
+                    "través de la ADRES, la entidad responsable de pago deberá informar al "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud el "
+                    "detalle de las facturas de venta a las cuales les será aplicado este valor. "
+                    "El detalle del pago realizado no puede ser objeto de modificación posterior, "
+                    "con excepción de aquellas facturas que cuenten con glosa aceptada expresa o "
+                    "tácitamente y sobre las cuales se hubiere realizado un pago previo a la "
+                    "aceptación de la glosa. En los casos en que la entidad responsable de pago no "
+                    "atienda esta obligación en el término establecido en el inciso anterior, el "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud podrá "
+                    "aplicar los valores del giro a las facturas aceptadas expresa o tácitamente "
+                    "que no se encuentren pagadas por la entidad responsable de pago; la "
+                    "información de la aplicación de estos pagos deberá ser suministrada por el "
+                    "prestador o proveedor a la entidad responsable de pago dentro de los quince "
+                    "(15) días hábiles siguientes al vencimiento del término previsto en el inciso "
+                    "anterior, con el fin de que se efectúen los ajustes presupuestales y "
+                    "contables correspondientes."
+                ),
+                "aplicacion": (
+                    "Dentro de los 3 días hábiles siguientes al giro, la entidad informa a qué "
+                    "facturas aplica el pago, y ese detalle no se puede cambiar después. Es de "
+                    "cartera."
+                ),
+                "keywords": ["detalle de pagos", "tres días hábiles", "giro", "cartera"],
+            },
+            "2.5.3.4.5.2": {
+                "titulo": "Detalle de pagos previos a la radicación de las facturas",
+                "texto": (
+                    "En los acuerdos de voluntades en los que se pacten pagos anticipados la "
+                    "entidad responsable de pago, dentro de los tres (3) días hábiles siguientes a "
+                    "la radicación de la factura de venta, deberá informar al prestador de "
+                    "servicios de salud o proveedor de tecnologías en salud el detalle del pago "
+                    "aplicado sobre esta. Este detalle de pago no puede ser objeto de modificación "
+                    "posterior, con excepción de aquellas facturas que cuenten con glosa aceptada "
+                    "expresa o tácitamente y sobre las cuales se hubiere aplicado el pago "
+                    "anticipado. En los casos que la entidad responsable de pago no atienda esta "
+                    "obligación en el término establecido, el prestador de servicios de salud o "
+                    "proveedores de tecnologías en salud podrá aplicar los valores girados "
+                    "anticipadamente a las facturas aceptadas expresa o tácitamente y no pagadas "
+                    "por la entidad responsable de pago; la información de la aplicación de estos "
+                    "pagos deberá ser suministrada por el prestador o proveedor a la entidad "
+                    "responsable de pago dentro de los quince (15) días hábiles siguientes al "
+                    "vencimiento del término previsto en el inciso anterior, con el fin de que se "
+                    "efectúen los ajustes presupuestales y contables correspondientes."
+                ),
+                "aplicacion": (
+                    "Con pagos anticipados, la entidad informa el detalle dentro de los 3 días "
+                    "hábiles siguientes a la radicación. Es de cartera."
+                ),
+                "keywords": ["pagos anticipados", "detalle de pagos", "cartera"],
+            },
+            "2.5.3.4.5.4": {
+                "titulo": "Devoluciones y descuentos",
+                "texto": (
+                    "En los acuerdos de voluntades que incluyan modalidades de pago prospectivas y "
+                    "en los casos que se describen a continuación, se deberán realizar "
+                    "devoluciones y descuentos de los recursos: 1. Cuando la Administradora de los "
+                    "Recursos del Sistema General de Seguridad Social en Salud (ADRES) ordene el "
+                    "reintegro de recursos por parte de la entidad promotora de salud o entidad "
+                    "adaptada por afiliados fallecidos, el prestador de servicios de salud o "
+                    "proveedor de tecnologías en salud deberá devolver proporcionalmente, a la EPS "
+                    "o a las entidades adaptadas, los recursos que por cuenta de tales afiliados "
+                    "recibió desde su fallecimiento. 2. Cuando los servicios y tecnologías en "
+                    "salud que deben ser prestados directamente por el prestador de servicios de "
+                    "salud, sean prestados por otro prestador por procesos de referencia de la "
+                    "entidad responsable de pago o en casos de urgencias. La entidad responsable "
+                    "de pago pagará su importe al prestador que haya prestado el servicio y podrá, "
+                    "previa información, descontar el valor de la atención al prestador de "
+                    "servicios de salud contratado, conforme al valor establecido en la nota "
+                    "técnica. PARÁGRAFO. El cobro de los servicios y tecnologías en salud que "
+                    "hayan sido prestados o provistos a la población acorde con la base de datos "
+                    "suministrada por la entidad responsable de pago, no podrá ser objeto de "
+                    "devolución o glosa, teniendo como fundamento que el usuario al momento de la "
+                    "atención no está incluido en la BDUA."
+                ),
+                "aplicacion": (
+                    "En las modalidades prospectivas, cuándo hay devoluciones y descuentos de "
+                    "recursos (afiliados fallecidos, entre otros)."
+                ),
+                "keywords": ["devoluciones", "descuentos", "modalidades prospectivas"],
+            },
+            "2.5.3.4.5.5": {
+                "titulo": "Reintegro de recursos por incumplimiento",
+                "texto": (
+                    "En los acuerdos de voluntades que incluyan modalidades de pago prospectivas, "
+                    "en los que, producto de su seguimiento se determine que el prestador o "
+                    "proveedor incumplió de forma injustificada las disposiciones normativas o "
+                    "contractuales que se describen a continuación, la entidad responsable de pago "
+                    "podrá realizar los descuentos, para garantizar su cumplimiento a través de "
+                    "otro prestador o proveedor de su red: 1. Servicios y tecnologías en salud que "
+                    "requieren un mínimo de frecuencias o periodicidad per cápita, destinadas a la "
+                    "valoración integral, la detección temprana, la protección específica y la "
+                    "educación para la salud, como parte de las intervenciones para la población "
+                    "general o materno perinatal incluidas en la Ruta Integral de Atención para la "
+                    "Promoción y Mantenimiento de la Salud y la Ruta Integral de Atención en Salud "
+                    "para la población Materno Perinatal. 2. Servicios y tecnologías en salud que "
+                    "requieren un mínimo de frecuencias o periodicidad per cápita, destinados a "
+                    "determinar el nivel de control o la aparición de complicaciones de una "
+                    "condición en salud ya establecida. La suma que la entidad responsable de pago "
+                    "podrá descontar al prestador o proveedor corresponderá al valor establecido "
+                    "en la nota técnica para los servicios y tecnologías en salud que fueron "
+                    "prestados por otro prestador o proveedor de su red. La entidad responsable de "
+                    "pago deberá informar al prestador o proveedor del descuento a realizar. "
+                    "Cuando la Superintendencia Nacional de Salud, en ejercicio de sus funciones "
+                    "de inspección, vigilancia y control, advierta que la entidad responsable de "
+                    "pago realizó descuentos y no garantizó la prestación o provisión de estos "
+                    "servicios y tecnologías en salud a través de otro prestador de servicios de "
+                    "salud o proveedor de tecnología en salud de su red, deberá informar a la "
+                    "ADRES para que esta realice el procedimiento de reintegro de recursos del "
+                    "Sistema General de Seguridad Social en Salud, apropiados o reconocidos sin "
+                    "justa causa, que ha establecido el Ministerio de Salud y Protección Social."
+                ),
+                "aplicacion": (
+                    "En las modalidades prospectivas, los descuentos que puede hacer la entidad "
+                    "cuando el prestador incumple de forma injustificada."
+                ),
+                "keywords": ["reintegro", "incumplimiento", "modalidades prospectivas"],
+            },
+            "2.5.3.4.5.6": {
+                "titulo": "Aplicación de pagos por glosas aceptadas",
+                "texto": (
+                    "Cuando la glosa formulada haya sido aceptada y se ha pagado previamente un "
+                    "valor por los servicios glosados, dicha suma será descontada de las facturas "
+                    "de venta aceptadas que se encuentren pendientes de pago. Dentro de los cinco "
+                    "(5) días hábiles siguientes a la aceptación expresa o tácita de la glosa, la "
+                    "entidad responsable de pago deberá informar al prestador de servicios de "
+                    "salud o proveedor de tecnología en salud las facturas sobre las cuales se "
+                    "aplicó el pago; si vencido este término la entidad responsable de pago no lo "
+                    "ha informado, el prestador o proveedor dentro de los quince (15) días hábiles "
+                    "siguientes, podrá aplicar el pago a las facturas aceptadas tácita o "
+                    "expresamente, e informará a la entidad responsable de pago la aplicación de "
+                    "los pagos, con el fin de que se efectúen los ajustes presupuestales y "
+                    "contables correspondientes. De no presentarse facturas de venta pendientes de "
+                    "pago, la entidad responsable de pago tendrá derecho a la devolución del valor "
+                    "pagado correspondiente a la glosa aceptada y al reconocimiento de intereses "
+                    "moratorias, liquidados de conformidad con lo establecido en el artículo 4o "
+                    "del Decreto ley 1281 de 2002, desde la fecha en que se realizó el giro al "
+                    "prestador o proveedor."
+                ),
+                "aplicacion": (
+                    "Si se aceptó una glosa ya pagada, se descuenta de facturas aceptadas "
+                    "pendientes, y la entidad lo informa dentro de los 5 días hábiles siguientes."
+                ),
+                "keywords": ["glosa aceptada", "descuento", "cinco días hábiles"],
+            },
+            "2.5.3.4.5.7": {
+                "titulo": "Reconocimiento de intereses moratorios",
+                "texto": (
+                    "La entidad responsable de pago que no cumpla con los plazos de pago "
+                    "establecidos en los artículos 13 de la Ley 1122 de 2007, 56 y 57 de la Ley "
+                    "1438 de 2011 y 3o de la Ley 2024 de 2020 o formule glosas infundadas o "
+                    "inexistentes, estará obligada a reconocer intereses moratorios al prestador "
+                    "de servicios de salud o proveedor de tecnologías en salud desde el "
+                    "vencimiento de los plazos, liquidados de conformidad con lo establecido en "
+                    "los artículos 4o del Decreto ley 1281 de 2002 y el inciso 2 del artículo 56 "
+                    "de la Ley 1438 de 2011. El pago de los intereses de mora no podrá ser "
+                    "realizado con cargo a los recursos destinados para la atención en salud, en "
+                    "los términos del inciso 2 del artículo 23 de la Ley 1438 de 2011."
+                ),
+                "aplicacion": (
+                    "Intereses moratorios a cargo de la entidad que no paga a tiempo (Ley 1122, "
+                    "art. 13; Ley 1438, arts. 56 y 57) o que glosa sin fundamento o por causas "
+                    "inexistentes: corren desde que vence el término para pagar."
+                ),
+                "keywords": ["intereses moratorios", "glosas infundadas", "mora en el pago"],
+            },
+            "2.5.3.4.5.8": {
+                "titulo": (
+                    "Reconocimientos económicos ante acciones dilatorias frente al flujo de "
+                    "recursos"
+                ),
+                "texto": (
+                    "En los acuerdos de voluntades se podrán incluir cláusulas que permitan "
+                    "efectuar reconocimientos económicos ante acciones dilatorias frente al flujo "
+                    "de recursos, en los casos que ocurra cualquiera de los eventos enunciados a "
+                    "continuación, mediante las cuales la entidad responsable de pago reconozca y "
+                    "pague al prestador o proveedor un valor, de conformidad con los siguientes "
+                    "criterios: 1. Cuando se evidencien devoluciones o glosas injustificadas o "
+                    "inexistentes, formuladas por la entidad responsable de pago en aplicación del "
+                    "artículo 57 de la Ley 1438 de 2011, el reconocimiento económico se liquidará "
+                    "con base en el valor devuelto o glosado sobre el cual se presentó dicha "
+                    "situación, desde el momento en que se comunicó la devolución o glosa hasta el "
+                    "día en que se haga efectivo el pago del valor glosado. 2. Cuando la entidad "
+                    "responsable de pago modifique la relación de facturas que fueron objeto de "
+                    "giro, a la que se refiere el artículo 2.5.3.4.5.1 del presente decreto, el "
+                    "reconocimiento económico se liquidará con base en el valor pagado de las "
+                    "facturas que presentaron dicha modificación, desde el momento en que se "
+                    "efectuó el cambio hasta el día en que se corrija la relación de la factura y "
+                    "quede tal y como fue informada inicialmente. Lo anterior no obsta para que, "
+                    "en ejercicio de la autonomía de la voluntad, las partes incluyan otros "
+                    "eventos que conlleven a reconocimientos económicos o a la constitución de "
+                    "cláusulas penales. En todo caso, el pago de este tipo de reconocimientos "
+                    "económicos o de las cláusulas penales no podrá ser realizado con cargo a los "
+                    "recursos destinados para la atención en salud, en los términos del artículo "
+                    "23 de la Ley 1438 de 2011."
+                ),
+                "aplicacion": (
+                    "En el acuerdo se pueden pactar reconocimientos económicos por devoluciones o "
+                    "glosas injustificadas o inexistentes, y por cambiar la relación de facturas "
+                    "giradas."
+                ),
+                "keywords": [
+                    "reconocimientos económicos",
+                    "glosas injustificadas",
+                    "acciones dilatorias",
+                ],
+            },
+            "2.5.3.4.7.3": {
+                "titulo": "Atención integral",
+                "texto": (
+                    "La entidad responsable de pago debe garantizar la integralidad y continuidad "
+                    "del proceso de atención, estableciendo acciones dirigidas a la promoción de "
+                    "la salud, la prevención de la enfermedad, el diagnóstico, el tratamiento, la "
+                    "rehabilitación y la paliación, con uno o varios prestadores de servicios de "
+                    "salud o proveedores de tecnologías en salud, de acuerdo con los siguientes "
+                    "parámetros: 1. En la red integral de prestadores y proveedores debe existir "
+                    "complementariedad de servicios y tecnologías en salud ofertados entre estos. "
+                    "2. En la atención de las RIAS de obligatorio cumplimiento y aquellas "
+                    "priorizadas por las entidades responsables de pago, las consultas, toma de "
+                    "muestras y dispensación de medicamentos que hagan parte de la misma fase de "
+                    "prestación, deben garantizarse en el mismo lugar de atención o en el lugar de "
+                    "residencia del afiliado. Las entidades responsables de pago deberán "
+                    "garantizar la prestación continua de todos los servicios y tecnologías en "
+                    "salud requeridos para la promoción y el mantenimiento de la salud, la "
+                    "atención de condiciones crónicas y de alto costo y la atención de eventos en "
+                    "salud, manteniendo su prestación ininterrumpida, aunque existan cambios de "
+                    "prestadores de servicios de salud o proveedores de tecnologías en salud."
+                ),
+                "aplicacion": (
+                    "La entidad garantiza la integralidad y la continuidad de la atención, con su "
+                    "red de prestadores."
+                ),
+                "keywords": ["atención integral", "continuidad", "red de prestadores"],
+            },
+            "2.5.3.4.7.4": {
+                "titulo": "Acceso a la atención integral sin mediación de la autorización",
+                "texto": (
+                    "Para la prestación o provisión de un conjunto de servicios y tecnologías de "
+                    "salud relacionados con la atención de un evento, condición en salud o "
+                    "conjunto de condiciones en salud no será necesaria la solicitud de "
+                    "autorización, para lo cual en el acuerdo de voluntades se deben incluir las "
+                    "precisiones técnicas y de pertinencia de cada una de estas, con el fin de "
+                    "realizar la atención integral. No habrá lugar a la solicitud de autorización "
+                    "para la atención integral del cáncer infantil, en cumplimiento de lo "
+                    "dispuesto por el artículo 4o de la Ley 2026 de 2020; del VIH/SIDA de acuerdo "
+                    "con el artículo 1o de la Ley 972 de 2005; del cáncer de adultos de "
+                    "conformidad con la Ley 1384 de 2010; la prestación o provisión de servicios y "
+                    "tecnologías de salud relacionados con la implementación de las RIAS que el "
+                    "Ministerio de Salud y Protección Social haya definido como de obligatorio "
+                    "cumplimiento; las priorizadas por la entidad responsable de pago de acuerdo "
+                    "con la caracterización poblacional o el análisis de la situación en salud que "
+                    "esta realice; la gestión de eventos y condiciones en salud priorizados a "
+                    "través de la política pública, y todos aquellos que así se haya previsto por "
+                    "la normatividad. Cuando se requiera autorización, en los acuerdos de "
+                    "voluntades deberá incluirse un mecanismo expedito que facilite su expedición. "
+                    "El prestador o el proveedor realizará el trámite ante la entidad responsable "
+                    "de pago, quien atenderá la solicitud en los términos que establezca el "
+                    "Ministerio de Salud y Protección Social y el artículo 105 del Decreto ley "
+                    "2106 de 2019 o la norma que lo modifique o sustituya, sin que el usuario "
+                    "intervenga."
+                ),
+                "aplicacion": (
+                    "Para un conjunto de servicios de un evento o condición no se pide "
+                    "autorización, si el acuerdo trae las precisiones técnicas. El artículo dice "
+                    "además cuándo no hay lugar a pedirla."
+                ),
+                "keywords": ["sin autorización", "atención integral", "acuerdo de voluntades"],
+            },
+            "2.5.3.6.1": {
+                "titulo": "Campo de aplicación",
+                "texto": (
+                    "El Anexo Técnico 1 del presente decreto será de obligatorio cumplimiento en "
+                    "los casos originados por accidente de tránsito, desastres naturales, "
+                    "atentados terroristas y los demás eventos catastróficos definidos por el "
+                    "Ministerio de Salud y Protección Social; también en la atención inicial de "
+                    "urgencias de otra naturaleza, si no hay acuerdo entre las partes. PARÁGRAFO. "
+                    "Los contratos para la prestación de otros servicios de salud, por parte de "
+                    "las instituciones prestadoras de servicios de salud, públicas o privadas, se "
+                    "pagarán de acuerdo con las tarifas acordadas, para lo cual se tendrán como "
+                    "referencia las establecidas en el Anexo Técnico 1 del presente decreto. "
+                    "(Artículo 1o del Decreto 2423 de 1996, modificado por el artículo 1o del "
+                    "Decreto 887 de 2001)"
+                ),
+                "aplicacion": (
+                    "El Anexo Técnico 1 (las tarifas del Decreto 2423 de 1996) es obligatorio en "
+                    "accidentes de tránsito, eventos catastróficos y terroristas, y en la atención "
+                    "inicial de urgencias si no hay acuerdo. Es el art. 1 del Decreto 887 de 2001, "
+                    "compilado (P-285)."
+                ),
+                "keywords": ["tarifas", "SOAT", "urgencias", "Decreto 887", "Decreto 2423"],
+            },
+            "2.5.3.8.4.2.7": {
+                "titulo": "Funciones de la junta directiva",
+                "texto": (
+                    "Sin perjuicio de las funciones asignadas a las Juntas Directivas por ley, "
+                    "Decreto, Ordenanza o Acuerdo u otras disposiciones legales, esta tendrá las "
+                    "siguientes: 1. Expedir, adicionar y reformar el Estatuto Interno. 2. Discutir "
+                    "y aprobar los Planes de Desarrollo de la Empresa Social. 3. Aprobar los "
+                    "Planes Operativos Anuales. 4. Analizar y aprobar el proyecto de presupuesto "
+                    "anual, de acuerdo con el Plan de Desarrollo y el Plan Operativo para la "
+                    "vigencia. 5. Aprobar las modificaciones de tarifas y cuotas de recuperación "
+                    "que proponga el Director o Gerente, para ajustarse a las políticas tarifarias "
+                    "establecidas por las autoridades competentes en el Sistema General de "
+                    "Seguridad Social en Salud, en sus distintos órdenes. 6. Aprobar la planta de "
+                    "personal y las modificaciones a la misma, para su posterior adopción por la "
+                    "autoridad competente. 7. Aprobar los Manuales de Funciones y Procedimientos, "
+                    "para su posterior adopción por la autoridad competente. 8. Establecer y "
+                    "modificar el Reglamento Interno de la Empresa Social. 9. Analizar los "
+                    "Informes Financieros y los informes de ejecución presupuestal presentados por "
+                    "el Gerente y emitir concepto sobre los mismos y sugerencias para mejorar el "
+                    "desempeño institucional. 10. Supervisar el cumplimiento de los planes y "
+                    "programas definidos para la Empresa Social. 11. Servir de voceros de la "
+                    "Empresa Social ante las instancias político-administrativas correspondientes "
+                    "y ante los diferentes niveles de Dirección del Sistema de Salud, apoyando la "
+                    "labor del Gerente en este sentido. 12. Asesorar al Gerente en los aspectos "
+                    "que este considere pertinente o en los asuntos que a juicio de la Junta lo "
+                    "ameriten. 13. Diseñar la política, de conformidad con las disposiciones "
+                    "legales, para la suscripción de los Contratos de Integración Docente "
+                    "Asistencial por el Gerente de la Empresa Social. 14. Elaborar terna para la "
+                    "designación del responsable de la Unidad de Control Interno. 15. Fijar "
+                    "honorarios para el Revisor Fiscal. 16. Determinar la estructura "
+                    "orgánica-funcional de la entidad, y someterla para su aprobación ante la "
+                    "autoridad competente. 17. Elaborar terna de candidatos para presentar al Jefe "
+                    "de la respectiva Entidad Territorial para la designación del Director o "
+                    "Gerente. (Artículo 11 del Decreto 1876 de 1994)"
+                ),
+                "aplicacion": (
+                    "Las funciones de la junta directiva de una ESE. Su numeral 5: aprobar las "
+                    "modificaciones de tarifas que proponga el gerente. Lo citan las plantillas de "
+                    "tarifa del banco."
+                ),
+                "keywords": ["junta directiva", "ESE", "tarifas", "numeral 5"],
+            },
+            "2.6.1.4.2.3": {
+                "titulo": "Cobertura",
+                "texto": (
+                    "Las cuantías correspondientes a los servicios de salud prestados a las "
+                    "víctimas de accidente de tránsito, de evento catastrófico de origen natural, "
+                    "de evento terrorista o de otro evento aprobado, serán cubiertas por la "
+                    "compañía aseguradora del Seguro Obligatorio de Accidentes de Tránsito -SOAT o "
+                    "por la Administradora de los recursos del Sistema General de Seguridad Social "
+                    "en Salud -ADRES, según corresponda, así: 1. Por la compañía aseguradora, "
+                    "cuando tales servicios se presten como consecuencia de un accidente de "
+                    "tránsito en el que el vehículo involucrado se encuentre amparado con la "
+                    "póliza del Seguro Obligatorio de Accidentes de Tránsito -SOAT, en un valor "
+                    "máximo de setecientos uno coma sesenta y ocho (701,68) Unidades de Valor "
+                    "Tributario -UVT, al momento de la ocurrencia del accidente de tránsito. "
+                    "También estarán a cargo de la compañía aseguradora los servicios que se "
+                    "presten como consecuencia de un accidente de tránsito en el que el vehículo "
+                    "involucrado se encuentre amparado con la póliza del SOAT, de las categorías "
+                    "ciclomotor, motos de menos de 100 cc, motos de 100 cc y hasta 200 cc, "
+                    "motocarros tricimotos y cuadriciclos, motocarros 5 Pasajeros, autos de "
+                    "negocios, taxis y microbuses urbanos, servicio público urbano, buses y "
+                    "busetas y vehículos de servicio público intermunicipal establecidas en el "
+                    "Anexo I del Título IV de la Parte 11 de la Circular Externa 029 de 2014 de la "
+                    "Superintendencia Financiera de Colombia, en un valor máximo de doscientos "
+                    "sesenta y tres coma trece (263,13) Unidades de Valor Tributario -UVT, al "
+                    "momento de la ocurrencia del accidente de tránsito. En los casos de "
+                    "accidentes de tránsito en que hayan participado dos o más vehículos "
+                    "automotores asegurados, cada entidad aseguradora correrá con el importe de "
+                    "las indemnizaciones a los ocupantes de aquel que tenga asegurado. En el caso "
+                    "de los terceros no ocupantes se podrá formular la reclamación a cualquiera de "
+                    "las aseguradoras; aquella a quien se dirija la reclamación estará obligada al "
+                    "pago de la totalidad de la indemnización, sin perjuicio del derecho de "
+                    "repetición, a prorrata, de las compañías entre sí. Cuando en los accidentes "
+                    "de tránsito hayan participado dos o más vehículos automotores y entre ellos "
+                    "haya asegurados y no asegurados o no identificados, se procederá según Jo "
+                    "previsto en el inciso anterior para el caso de vehículos asegurados, pero el "
+                    "reconocimiento y pago de los servicios de salud, indemnizaciones y gastos de "
+                    "los ocupantes del vehículo o vehículos no asegurados o no identificados y el "
+                    "pago a los terceros, estará a cargo de la Administradora de Recursos del "
+                    "Sistema General de Seguridad Social en Salud -ADRES. 2. Por la Administradora "
+                    "de Recursos del Sistema General de Seguridad Social en Salud - ADRES, cuando "
+                    "los servicios se presten como consecuencia de un accidente de tránsito en el "
+                    "que el vehículo involucrado no se encuentre identificado o no esté asegurado "
+                    "con la póliza del Seguro Obligatorio de Accidentes de Tránsito -SOAT, en un "
+                    "valor máximo de setecientos uno coma sesenta y ocho (701,68) Unidades de "
+                    "Valor Tributario -UVT, al momento de la ocurrencia del accidente de tránsito. "
+                    "3. Por la Administradora de Recursos del Sistema General de Seguridad Social "
+                    "en Salud - ADRES, cuando los servicios que se presten superen las doscientos "
+                    "sesenta y tres coma trece (263,13) Unidades de Valor Tributario -UVT y hasta "
+                    "setecientos uno coma sesenta y ocho (701,68) Unidades de Valor Tributario "
+                    "-UVT, como consecuencia de un accidente de tránsito en el que el vehículo "
+                    "involucrado se encuentre amparado con la póliza del Seguro Obligatorio de "
+                    "Accidentes de Tránsito -SOAT y haga parte del rango diferencial por riesgo de "
+                    "que trata el inciso segundo del numeral primero de este artículo. 4. Por la "
+                    "Administradora de Recursos del Sistema General de Seguridad Social en Salud - "
+                    "ADRES, cuando tales servicios se presten como consecuencia de un evento "
+                    "terrorista, en un valor máximo de setecientos uno coma sesenta y ocho "
+                    "(701,68) Unidades de Valor Tributario - UVT, al momento de la ocurrencia del "
+                    "evento. El Ministerio de Salud y Protección Social podrá constituir una "
+                    "reserva especial para cubrir los servicios de salud de las víctimas que "
+                    "requieran asistencia por encima de dicho tope. 5. Por la Administradora de "
+                    "Recursos del Sistema General de Seguridad Social en Salud - ADRES, cuando "
+                    "tales servicios se presten como consecuencia de un evento catastrófico de "
+                    "origen natural o de otros eventos declarados por el Ministerio de Salud y "
+                    "Protección Social, en un valor máximo de setecientos uno coma sesenta y ocho "
+                    "(701,68) Unidades de Valor Tributario -UVT, al momento de la ocurrencia del "
+                    "evento. El Ministerio de Salud y Protección Social podrá constituir una "
+                    "reserva especial para cubrir los servicios de salud de las víctimas que "
+                    "requieran asistencia por encima de dicho tope. PARÁGRAFO 1o. Los pagos por "
+                    "los servicios de salud que excedan los topes de coberturas establecidos en el "
+                    "presente artículo serán asumidos por la entidad promotora de salud a la que "
+                    "se encuentra afiliada la víctima, por las administradoras de los regímenes "
+                    "Especial y de Excepción cuando la víctima pertenezca a estos, o por la "
+                    "Administradora de Riesgos Laborales - ARL, a la que se encuentra afiliada, "
+                    "cuando se trate de un accidente laboral. PARÁGRAFO 2o. La población no "
+                    "afiliada al Sistema General de Seguridad Social en Salud, una vez superados "
+                    "los topes, tendrá derecho a la atención en salud en instituciones prestadoras "
+                    "de servicios de salud públicas o privadas. En estos casos, el prestador de "
+                    "servicios de salud informará de tal situación a la secretaria de salud o la "
+                    "entidad que haga sus veces para que adelante los trámites de afiliación en "
+                    "los términos del artículo 2.1.5.1.4 del presente decreto. PARÁGRAFO 3o. Si la "
+                    "víctima cuenta con uno de los planes voluntarios de salud, podrá elegir ser "
+                    "atendido por la red de prestación de esos planes; en este caso, las primeras "
+                    "setecientos uno coma sesenta y ocho (701,68) Unidades de Valor Tributario "
+                    "-UVT, que se requieran para su atención, serán cubiertos por la compañía de "
+                    "seguros autorizada para expedir el Seguro Obligatorio de Accidentes de "
+                    "Tránsito -SOA T, o por la Administradora de Recursos del Sistema General de "
+                    "Seguridad Social en Salud -ADRES, según quien asuma la cobertura, conforme "
+                    "con lo previsto en el presente artículo. Superada dicha cobertura, se asumirá "
+                    "la prestación con cargo al plan voluntario de salud. Aquellos servicios que "
+                    "se requieran y que no estén amparados o cubiertos por dicho plan serán "
+                    "asumidos por el plan de beneficios. En cualquier caso, las empresas que "
+                    "ofrecen planes voluntarios de salud no podrán limitar la cobertura a sus "
+                    "usuarios respecto de los servicios médicos que estos requieran por el solo "
+                    "hecho de tener origen en accidentes de tránsito, eventos terroristas, eventos "
+                    "catastróficos de origen natural o los que sean aprobados por el Ministerio de "
+                    "Salud y Protección Social. PARÁGRAFO 4o. El Ministerio de Salud y Protección "
+                    "Social definirá el procedimiento de cobro y pago de los servicios de salud de "
+                    "que trata el numeral 3 de este artículo, a más tardar el 28 de febrero de "
+                    "2023, y en ningún caso se entenderá que el presente decreto afecta las "
+                    'coberturas, las garantías y el derecho a la salud de los beneficiarios.". '
+                    "PARÁGRAFO 5o. El presente decreto no afectará la cobertura ni las garantías "
+                    "que en el derecho a la salud tienen los beneficiarios del SOAT y cualquier "
+                    "menoscabo a las mismas será cubierto en los términos del artículo 2 del "
+                    "decreto 2497 de 2022."
+                ),
+                "aplicacion": (
+                    "Quién cubre los servicios a víctimas de accidente de tránsito y eventos "
+                    "catastróficos o terroristas: la aseguradora del SOAT o la ADRES, y hasta qué "
+                    "cuantía."
+                ),
+                "keywords": ["SOAT", "ADRES", "accidente de tránsito", "cobertura"],
+            },
+            "2.6.1.4.2.19": {
+                "titulo": "Tarifa",
+                "texto": (
+                    "De conformidad con lo establecido en el literal d) del artículo 112 del "
+                    "Decreto-ley 019 de 2012, los gastos de transporte y movilización de las "
+                    "víctimas a los establecimientos hospitalarios o clínicos y las entidades de "
+                    "seguridad y previsión social de los subsectores oficial y privado del sector "
+                    "salud, se pagarán por una sola vez en cuantía equivalente a ocho coma setenta "
+                    "y siete (8,77) Unidades de Valor Tributario -UVT al momento de la ocurrencia "
+                    "del accidente de tránsito, del evento catastrófico de origen natural, del "
+                    "evento terrorista o de los que sean aprobados por el Ministerio de Salud y "
+                    "Protección Social."
+                ),
+                "aplicacion": (
+                    "El transporte y la movilización de la víctima al hospital se pagan por una "
+                    "sola vez: 8,77 UVT."
+                ),
+                "keywords": ["transporte de víctimas", "UVT", "SOAT"],
             },
         },
         "articulos_completos": False,
-        "verificada": "25-08-2026 contra el Decreto 441 de 2022 (norma que lo adicionó)",
+        "verificada": (
+            "25-08-2026 contra el Decreto 441 de 2022 (norma que lo adicionó) · 01-12-2026 "
+            "(MG-36, el Decreto 780 de la Fase 1): arts. 2.1.7.1, 2.5.3.1.1, 2.5.3.1.3, "
+            "2.5.3.1.4, 2.5.3.1.6, 2.5.3.2.2, 2.5.3.2.3, 2.5.3.2.6, 2.5.3.2.7, "
+            "2.5.3.4.1.1, 2.5.3.4.3.3, 2.5.3.4.4.1, 2.5.3.4.4.2, 2.5.3.4.4.3, 2.5.3.4.4.4, "
+            "2.5.3.4.4.5, 2.5.3.4.4.6, 2.5.3.4.5.1, 2.5.3.4.5.2, 2.5.3.4.5.4, 2.5.3.4.5.5, "
+            "2.5.3.4.5.6, 2.5.3.4.5.7, 2.5.3.4.5.8, 2.5.3.4.7.3, 2.5.3.4.7.4, 2.5.3.6.1, "
+            "2.5.3.8.4.2.7, 2.6.1.4.2.3, 2.6.1.4.2.19, texto literal del normograma de la "
+            "Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/decreto_0780_2016.htm)"
+        ),
         "keywords": ["decreto único", "reglamentario", "780"],
     },
     "DECRETO 441 DE 2022": {
@@ -1488,7 +2498,7 @@ DECRETOS = {
                     "entre los Subsistemas y entre las entidades y Establecimientos de Sanidad "
                     "de cada uno de ellos. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Verifiqué yo mismo el Decreto 1795 de 2000 en el normograma de la "
                     "Supersalud (HTTP 200, 148 KB; encabezado «DECRETO 1795 DE 2000 (septiembre "
                     "14) — Diario Oficial 44.161 — MINISTERIO DE DEFENSA NACIONAL») y NO pude "
@@ -1501,6 +2511,70 @@ DECRETOS = {
         },
         "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
         "keywords": ["FF.MM.", "policía", "sanidad militar"],
+    },
+    # 24-11-2026: el escrito de la Unidad de Quemados (HUS0000574344, PROTEGER) cita
+    # su art. 1 y el revisor lo marcaba «sin verificar». El texto del art. 1 es el
+    # que transcribe el considerando 5 del Acuerdo 03 de 2018 de la Junta Directiva
+    # de la ESE HUS (escaneo que subió Yesid ese día). El título oficial del decreto
+    # y su último artículo no se cargaron: de eso no se afirma nada.
+    "DECRETO 887 DE 2001": {
+        "nombre": "Decreto 887 de 2001",
+        "titulo": "Cuándo son obligatorias las tarifas del Decreto 2423 de 1996 (art. 1)",
+        "ambito": (
+            "Las tarifas SOAT son obligatorias en accidentes de tránsito, eventos "
+            "catastróficos y la atención inicial de urgencias sin acuerdo; en lo demás son "
+            "solo de referencia. Hoy en el Decreto 780 de 2016, art. 2.5.3.6.1."
+        ),
+        "notas": (
+            "El texto de abajo es el del decreto (Diario Oficial 44.425). El considerando "
+            "5 del Acuerdo 003 de 2018 de la ESE HUS lo transcribe de otra forma: «Las "
+            "tarifas establecidas en el Decreto 2423 de 1996 (…), serán de obligatorio "
+            "cumplimiento en los casos originados por accidente de tránsito (…); también "
+            "en la atención inicial de urgencias de otra naturaleza si no hay acuerdo "
+            "entre las partes; en las demás prestaciones de servicios de salud sólo se "
+            "utilizarán como tarifas de referencia». Esa frase final no está en el "
+            "decreto: el decreto dice que los demás contratos «se pagarán de acuerdo con "
+            "las tarifas acordadas, para lo cual se tendrán como referencia» las del "
+            "Decreto 2423 (01-12-2026)."
+        ),
+        "vigente": True,
+        "estado": "compilada",
+        "compilada_en": (
+            "el artículo 2.5.3.6.1 del Decreto 780 de 2016 (Capítulo 6, Régimen "
+            "tarifario), que hoy dice «El Anexo Técnico 1 del presente decreto será de "
+            "obligatorio cumplimiento…», con los eventos catastróficos «definidos por el "
+            "Ministerio de Salud y Protección Social». Para 2026, la Circular 047 de 2025 "
+            "expresa ese manual en UVB"
+        ),
+        "verificada": (
+            "24-11-2026, art. 1 tal como lo transcribe el considerando 5 del Acuerdo 03 de "
+            "2018 de la ESE HUS; el 01-12-2026, el texto oficial del decreto, letra por "
+            "letra, en el normograma Supersalud (decreto_0887_2001) y en el art. 2.5.3.6.1 "
+            "del Decreto 780 de 2016: no es igual a esa transcripción"
+        ),
+        "keywords": ["887", "SOAT", "tarifas de referencia", "obligatorio cumplimiento"],
+        "articulos": {
+            "1": {
+                "titulo": "Cuándo son obligatorias las tarifas del Decreto 2423 de 1996",
+                "texto": (
+                    'El artículo 1o. del Decreto 2423 de 1996, quedará así: "Artículo 1o. Campo de '
+                    "aplicación. El presente decreto será de obligatorio cumplimiento en los casos "
+                    "originados por accidente de tránsito, desastres naturales, atentados "
+                    "terroristas y los demás eventos catastróficos definidos por el Consejo "
+                    "Nacional de Seguridad Social en Salud; también en la atención inicial de "
+                    "urgencias de otra naturaleza, si no hay acuerdo entre las partes. PARÁGRAFO. "
+                    "Los contratos para la prestación de otros servicios de salud, por parte de "
+                    "las instituciones prestadoras de servicios de salud públicas o privadas, se "
+                    "pagarán de acuerdo con las tarifas acordadas, para lo cual se tendrán como "
+                    'referencia las establecidas en el Decreto 2423 de 1996".'
+                ),
+                "aplicacion": (
+                    "Sin contrato y fuera de tránsito, catástrofes y atención inicial de "
+                    "urgencias, el SOAT no es la tarifa obligatoria"
+                ),
+                "keywords": ["tarifas de referencia", "atención inicial de urgencias"],
+            },
+        },
     },
     "DECRETO 2423 DE 1996": {
         "nombre": "Decreto 2423 de 1996",
@@ -1659,61 +2733,24 @@ DECRETOS = {
                     "Sin perjuicio de lo dispuesto en los artículos precedentes, cuando se trate "
                     "de equipos biomédicos de tecnología controlada, se deberán tener en cuenta "
                     "los siguientes requisitos: a) Las personas naturales o jurídicas que "
-                    "adquieran equipos biomédicos deberán contar en todo momento, con los "
-                    "manuales de operación, funcionamiento y mantenimiento, los cuales serán "
-                    "provistos en forma obligatoria por el distribuidor en el momento de la "
-                    "entrega del equipo; b) El titular o importador del equipo biomédico deberá "
-                    "garantizar, la capacidad de ofrecer servicio de soporte técnico permanente "
-                    "durante la vida útil del mismo, así como los repuestos y herramientas "
-                    "necesarias para el mantenimiento y calibración que permita conservar los "
-                    "equipos en los rangos de seguridad establecidos inicialmente por el "
-                    "fabricante; c) Las empresas productoras de equipos biomédicos, sus "
-                    "representantes en el país y titulares de permiso de comercialización, "
-                    "deberán contar con responsables técnicos, con título universitario y/o "
-                    "especialización en el área específica para los procesos de adquisición, "
-                    "instalación y mantenimiento de este tipo de tecnología; d) Los productos "
-                    "deberán diseñarse, fabricarse y acondicionarse de forma tal, que sus "
-                    "características y funciones según la utilización prevista, no se vean "
-                    "alteradas durante el almacenamiento y transporte, teniendo en cuenta las "
-                    "instrucciones y datos facilitados por el fabricante. --- Artículos que el "
-                    "corpus confundió con el 35 (texto literal, para guardarlos aparte) --- "
-                    "ARTÍCULO 31. VIGENCIA DE LOS REGISTROS SANITARIOS Y PERMISOS DE "
-                    "COMERCIALIZACIÓN. Los registros sanitarios y permisos de comercialización, "
-                    "tendrán una vigencia de diez (10) años contados a partir de la expedición "
-                    "del acto administrativo correspondiente. El titular de dichos registros o "
-                    "permisos podrá solicitar su cancelación en cualquier momento. ARTÍCULO 32. "
-                    "DE LAS RENOVACIONES DE LOS REGISTROS SANITARIOS Y PERMISOS DE "
-                    "COMERCIALIZACIÓN. Las renovaciones de los registros sanitarios y permisos "
-                    "de comercialización se realizarán siguiendo el mismo procedimiento de su "
-                    "expedición en lo que hace referencia a las evaluaciones técnica y legal. "
-                    "Para las mismas, se podrá realizar análisis de control de calidad y "
-                    "evaluación del proceso de elaboración, cuando sea del caso y del "
-                    "cumplimiento de Buenas Prácticas de Manufactura para Dispositivos Médicos, "
-                    "BPM, vigentes. Los registros sanitarios y permisos de comercialización de "
-                    "que trata el presente decreto se renovarán bajo el mismo número que tenía "
-                    "inicialmente pero seguida de la letra R, adicionada con el número 1, 2 y "
-                    "así sucesivamente. La solicitud de renovación deberá radicarse ante el "
-                    "Instituto Nacional de Vigilancia de Medicamentos y Alimentos, Invima, con "
-                    "tres (3) meses de anterioridad al vencimiento del respectivo registro "
-                    "sanitario o permiso de comercialización. Toda solicitud de renovación de un "
-                    "registro sanitario o permiso de comercialización que no sea presentada en "
-                    "el término previsto, se tramitará como nueva solicitud. PARÁGRAFO 1o. Si se "
-                    "hubiere vencido el respectivo registro sanitario o permiso de "
-                    "comercialización sin que se presente la solicitud de renovación, se "
-                    "abandone la solicitud o se desista de ella o no se hubiere presentado la "
-                    "solicitud en el término aquí previsto, el correspondiente producto no podrá "
-                    "importarse al país, ni fabricarse, según el caso. Si hay existencias en el "
-                    "mercado, el Instituto Nacional de Vigilancia de Medicamentos y Alimentos, "
-                    "Invima, dará a los interesados un plazo para disponer de ellas, el cual no "
-                    "podrá ser superior a seis (6) meses. Si transcurrido este plazo, existen "
-                    "productos en el mercado, el Instituto Nacional de Vigilancia de "
-                    "Medicamentos y Alimentos, Invima, ordenará su decomiso conforme a lo "
-                    "dispuesto en el presente decreto. PARÁGRAFO 2o. Si la información "
-                    "científica que reposa en el expediente no ha cambiado y continúa vigente en "
-                    "el momento de solicitar la renovación, no se deberá anexar nuevamente, y en "
-                    "su lugar, el titular allegará una declaración en tal sentido. "
+                    "adquieran equipos biomédicos deberán contar en todo momento, con los manuales "
+                    "de operación, funcionamiento y mantenimiento, los cuales serán provistos en "
+                    "forma obligatoria por el distribuidor en el momento de la entrega del equipo; "
+                    "b) El titular o importador del equipo biomédico deberá garantizar, la "
+                    "capacidad de ofrecer servicio de soporte técnico permanente durante la vida "
+                    "útil del mismo, así como los repuestos y herramientas necesarias para el "
+                    "mantenimiento y calibración que permita conservar los equipos en los rangos "
+                    "de seguridad establecidos inicialmente por el fabricante; c) Las empresas "
+                    "productoras de equipos biomédicos, sus representantes en el país y titulares "
+                    "de permiso de comercialización, deberán contar con responsables técnicos, con "
+                    "título universitario y/o especialización en el área específica para los "
+                    "procesos de adquisición, instalación y mantenimiento de este tipo de "
+                    "tecnología; d) Los productos deberán diseñarse, fabricarse y acondicionarse "
+                    "de forma tal, que sus características y funciones según la utilización "
+                    "prevista, no se vean alteradas durante el almacenamiento y transporte, "
+                    "teniendo en cuenta las instrucciones y datos facilitados por el fabricante."
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Descargué y verifiqué el texto oficial compilado del Decreto 4725 de 2005 "
                     "en el Normograma de la Superintendencia Nacional de Salud (fuente de primer "
                     "orden). El otro revisor tiene razón; no pude refutarlo: (a) EXISTE el "
@@ -1722,6 +2759,52 @@ DECRETOS = {
                     "sanitario») es FALSO. El epí "
                 ),
                 "keywords": [],
+            },
+            "art_31": {
+                "titulo": "VIGENCIA DE LOS REGISTROS SANITARIOS Y PERMISOS DE COMERCIALIZACIÓN",
+                "texto": (
+                    "Los registros sanitarios y permisos de comercialización, tendrán una vigencia "
+                    "de diez (10) años contados a partir de la expedición del acto administrativo "
+                    "correspondiente. El titular de dichos registros o permisos podrá solicitar su "
+                    "cancelación en cualquier momento."
+                ),
+                "keywords": ["registro sanitario", "vigencia", "diez años"],
+            },
+            "art_32": {
+                "titulo": (
+                    "DE LAS RENOVACIONES DE LOS REGISTROS SANITARIOS Y PERMISOS DE COMERCIALIZACIÓN"
+                ),
+                "texto": (
+                    "Las renovaciones de los registros sanitarios y permisos de comercialización "
+                    "se realizarán siguiendo el mismo procedimiento de su expedición en lo que "
+                    "hace referencia a las evaluaciones técnica y legal. Para las mismas, se podrá "
+                    "realizar análisis de control de calidad y evaluación del proceso de "
+                    "elaboración, cuando sea del caso y del cumplimiento de Buenas Prácticas de "
+                    "Manufactura para Dispositivos Médicos, BPM, vigentes. Los registros "
+                    "sanitarios y permisos de comercialización de que trata el presente decreto se "
+                    "renovarán bajo el mismo número que tenía inicialmente pero seguida de la "
+                    "letra R, adicionada con el número 1, 2 y así sucesivamente. La solicitud de "
+                    "renovación deberá radicarse ante el Instituto Nacional de Vigilancia de "
+                    "Medicamentos y Alimentos, Invima, con tres (3) meses de anterioridad al "
+                    "vencimiento del respectivo registro sanitario o permiso de comercialización. "
+                    "Toda solicitud de renovación de un registro sanitario o permiso de "
+                    "comercialización que no sea presentada en el término previsto, se tramitará "
+                    "como nueva solicitud. PARÁGRAFO 1o. Si se hubiere vencido el respectivo "
+                    "registro sanitario o permiso de comercialización sin que se presente la "
+                    "solicitud de renovación, se abandone la solicitud o se desista de ella o no "
+                    "se hubiere presentado la solicitud en el término aquí previsto, el "
+                    "correspondiente producto no podrá importarse al país, ni fabricarse, según el "
+                    "caso. Si hay existencias en el mercado, el Instituto Nacional de Vigilancia "
+                    "de Medicamentos y Alimentos, Invima, dará a los interesados un plazo para "
+                    "disponer de ellas, el cual no podrá ser superior a seis (6) meses. Si "
+                    "transcurrido este plazo, existen productos en el mercado, el Instituto "
+                    "Nacional de Vigilancia de Medicamentos y Alimentos, Invima, ordenará su "
+                    "decomiso conforme a lo dispuesto en el presente decreto. PARÁGRAFO 2o. Si la "
+                    "información científica que reposa en el expediente no ha cambiado y continúa "
+                    "vigente en el momento de solicitar la renovación, no se deberá anexar "
+                    "nuevamente, y en su lugar, el titular allegará una declaración en tal sentido."
+                ),
+                "keywords": ["registro sanitario", "renovación", "Invima"],
             },
         },
         "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
@@ -1732,6 +2815,65 @@ DECRETOS = {
             "registro sanitario",
             "renovación",
         ],
+    },
+    "DECRETO 228 DE 2025": {
+        "nombre": "Decreto 228 de 2025 (MinSalud, 27 de febrero)",
+        "titulo": (
+            "Por el cual se adiciona la Parte 12 al Libro 2 del Decreto número 780 de "
+            "2016, en el sentido de reglamentar el Sistema Integral de Información "
+            "Financiera y Asistencial (SIIFA), y se dictan otras disposiciones"
+        ),
+        "ambito": "SIIFA: arts. 2.12.1.1 a 2.12.1.11 del Decreto 780 de 2016",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.044 del 28-02-2025. Art. 3: rige desde su expedición. Sus "
+            "artículos quedaron dentro del Decreto 780 de 2016 (Parte 12 del Libro 2): se "
+            "citan por su número 2.12.1.x. Ficha sin artículos: los que se vayan a citar "
+            "en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (decreto_0228_2025): encabezado, Diario "
+            "Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): arts. 2, 3, texto "
+            "literal del normograma de la Supersalud (decreto_0228_2025.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/decreto_0228_2025.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 3,
+        "articulos": {
+            "2": {
+                "titulo": "Transitoriedad",
+                "texto": (
+                    "El Ministerio de Salud y Protección Social implementará de manera progresiva "
+                    "el Sistema Integral de Información Financiera y Asistencial (Siifa), "
+                    "iniciando con el Módulo de Registro de Contratación de Servicios y "
+                    "Tecnologías de Salud a más tardar el 1o de julio de 2025, los restantes "
+                    "módulos deberán ser implementados a más tardar el 30 de junio de 2026."
+                ),
+                "aplicacion": (
+                    "El SIIFA se implementa por módulos: el de registro de contratación a más "
+                    "tardar el 1 de julio de 2025 y los demás a más tardar el 30 de junio de 2026."
+                ),
+                "keywords": ["SIIFA", "transitoriedad", "módulos"],
+            },
+            "3": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "El presente decreto rige a partir de la fecha de su expedición y adiciona la "
+                    "Parte 12 al Libro 2 del Decreto número 780 de 2016, Único Reglamentario del "
+                    "Sector Salud y Protección Social."
+                ),
+                "aplicacion": (
+                    "Rige desde su expedición y adiciona la Parte 12 al Libro 2 del Decreto 780 de "
+                    "2016, donde queda el SIIFA."
+                ),
+                "keywords": ["vigencia", "Decreto 780", "SIIFA"],
+            },
+        },
+        "keywords": ["SIIFA", "información financiera", "Decreto 228", "registro de contratación"],
     },
 }
 
@@ -1806,23 +2948,160 @@ RESOLUCIONES = {
         # verdad prohíbe exigir auditoría previa para radicar — el corpus se lo
         # atribuía al Decreto 780, con un texto inventado.
         "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto establecer los soportes de cobro y el "
+                    "Manual Único de Devoluciones, Glosas y Respuestas, que deberán ser adoptados "
+                    "por las entidades responsables de pago, los prestadores de servicios de salud "
+                    "y los proveedores de tecnologías en salud, para la auditoría, reconocimiento "
+                    "y pago de la prestación de servicios en salud o la provisión de tecnologías "
+                    "en salud."
+                ),
+                "aplicacion": (
+                    "Qué regula: los soportes de cobro y el Manual Único de Devoluciones, Glosas y "
+                    "Respuestas, de obligatorio uso para pagadores, prestadores y proveedores."
+                ),
+                "keywords": ["objeto", "soportes de cobro", "manual único"],
+            },
+            "2": {
+                "titulo": "Campo de aplicación",
+                "texto": (
+                    "La presente resolución aplica a: 2.1. Las entidades responsables de pago, a "
+                    "saber: 2.1.1. Las entidades promotoras de salud; 2.1.2. Las entidades "
+                    "adaptadas; 2.1.3. Las administradoras de riesgos laborales en su actividad en "
+                    "salud 2.1.4. Las entidades territoriales cuando celebren acuerdos de "
+                    "voluntades para las intervenciones individuales o colectivas; 2.1.5. Las "
+                    "entidades que administran u operan los regímenes Especial y de Excepción, así "
+                    "como el Fondo Nacional de Salud de las Personas Privadas de la Libertad, "
+                    "cuando celebren acuerdos de. voluntades con los prestadores de servicios de "
+                    "salud o con proveedores de tecnologías en salud a quienes les sea aplicable. "
+                    "2.2. Los prestadores de servicios de salud 2.2.1. Las instituciones "
+                    "prestadoras de servicios de salud; 2.2.2. Los profesionales independientes de "
+                    "salud; 2.2.3. El transporte especial de pacientes. 2.3. Proveedores de "
+                    "tecnologías en salud 2.3.1. Operadores logísticos de tecnologías en salud "
+                    "2.3.2. Gestores farmacéuticos 2.3.3. Organizaciones no gubernamentales, "
+                    "universidades, personas jurídicas y personas naturales que realicen la "
+                    "disposición, almacenamiento, venta o entrega de tecnologías en salud en el "
+                    "marco de lo dispuesto en el Capítulo 4 del Título 3 de la Parte 5 del Libro 2 "
+                    "del Decreto número 780 de 2016."
+                ),
+                "aplicacion": (
+                    "A quién obliga: EPS, entidades adaptadas, ARL en salud, entidades "
+                    "territoriales, regímenes especiales y de excepción y el fondo de la población "
+                    "privada de la libertad cuando contraten, prestadores y proveedores."
+                ),
+                "keywords": ["campo de aplicación", "ARL", "régimen especial", "PPL"],
+            },
+            "3": {
+                "titulo": "Soportes de cobro de prestación de servicios y tecnologías en salud",
+                "texto": (
+                    "La factura de venta en salud deberá estar acompañada de los soportes que "
+                    "respaldan la prestación de servicios y la provisión de las tecnologías en "
+                    "salud, estos que deberán incluir el Registro Individual de Prestación de "
+                    "Servicios de Salud (RIPS), que es de carácter obligatorio y como máximo, los "
+                    "detallados en el Anexo Técnico número 1 que hace parte integral de la "
+                    "presente resolución. Las entidades responsables de pago no podrán exigir "
+                    "soportes adicionales para el trámite y pago de- las facturas de venta en "
+                    "salud. No obstante, podrán pactar menos soportes de los establecidos en el "
+                    "Anexo Técnico número 1 de la presente resolución, a excepción del Registro "
+                    "Individual de Prestación de Servicios de Salud (RIPS). Los soportes deberán "
+                    "ser enviados de forma digital o electrónica, de acuerdo con lo definido en el "
+                    "Anexo Técnico número 2 “Envío y recepción de los soportes de cobro” que hace "
+                    "parte integral de la presente resolución, y mediante los canales de "
+                    "relacionamiento y mecanismos de entrega y actualización de la información, "
+                    "principales y de contingencia, acordados por las partes. PARÁGRAFO. Las "
+                    "entidades responsables de pago no podrán exigir el envío de los soportes "
+                    "definidos en el Anexo Técnico número 1 de la presente resolución, ni el "
+                    "diligenciamiento y presentación del Registro Individual de Prestación de "
+                    "Servicios de Salud (RIPS) a los proveedores de tecnologías en salud que no "
+                    "realizan la entrega de la tecnología directamente a la persona, para el "
+                    "trámite y pago de la factura de venta en salud."
+                ),
+                "aplicacion": (
+                    "La factura va con el RIPS y, como máximo, los soportes del Anexo Técnico 1. "
+                    "La entidad no puede exigir soportes adicionales; solo puede pactar menos, "
+                    "nunca sin el RIPS."
+                ),
+                "keywords": [
+                    "soportes de cobro",
+                    "soportes adicionales",
+                    "RIPS",
+                    "Anexo Técnico 1",
+                ],
+                "familias": ["SO"],
+                "pedazo_para_la_ia": (
+                    "Las entidades responsables de pago no podrán exigir soportes adicionales para "
+                    "el trámite y pago de- las facturas de venta en salud. No obstante, podrán "
+                    "pactar menos soportes de los establecidos en el Anexo Técnico número 1 de la "
+                    "presente resolución, a excepción del Registro Individual de Prestación de "
+                    "Servicios de Salud (RIPS)."
+                ),
+            },
+            "4": {
+                "titulo": "Manual Único de Devoluciones, Glosas y Respuestas",
+                "texto": (
+                    "Adóptese el Manual Único de Devoluciones, Glosas y Respuestas contenido en el "
+                    "Anexo Técnico número 3 que hace parte integral de la presente resolución, el "
+                    "cual es de obligatorio cumplimiento por las partes suscriptoras de los "
+                    "acuerdos de voluntades, y para los proveedores de tecnologías en salud cuando "
+                    "así se haya pactado, tal como lo prevé el artículo 2.5.3.4.4.5 del Decreto "
+                    "número 780 de 2016. Las causas de devoluciones y glosas establecidas en el "
+                    "Anexo Técnico número 3 de la presente resolución son taxativas, por lo que no "
+                    "se podrán crear, eliminar o modificar las allí dispuestas. De señalarse "
+                    "glosas diferentes o infundadas, la entidad responsable de pago estará "
+                    "obligada a pagar intereses moratorios al prestador de servicios de salud o "
+                    "proveedor de tecnologías en salud, en los términos del artículo 2.5.3.4.5.7 "
+                    "del Decreto número 780 de 2016 y, adicionalmente, a los reconocimientos "
+                    "económicos que se hubieren pactado en el marco del acuerdo de voluntades, "
+                    "conforme con lo señalado en el artículo 2.5.3.4.5.8 del Decreto número 780 de "
+                    "2016. PARÁGRAFO. Las entidades responsables de pago, los prestadores de "
+                    "servicios de salud y los proveedores de tecnologías en salud deberán "
+                    "identificar las causas específicas de glosas conforme con lo establecido en "
+                    "el Manual Único adoptado mediante la presente resolución, sin que les sea "
+                    "permitido aplicar o aceptar porcentajes globales de glosa."
+                ),
+                "aplicacion": (
+                    "Las causales de devolución y de glosa son taxativas: no se crean ni se "
+                    "modifican. La glosa diferente o infundada obliga a la entidad a pagar "
+                    "intereses de mora (art. 2.5.3.4.5.7 del Decreto 780). El parágrafo prohíbe "
+                    "los porcentajes globales de glosa."
+                ),
+                "keywords": [
+                    "manual único",
+                    "taxativas",
+                    "glosa infundada",
+                    "intereses moratorios",
+                    "porcentajes globales",
+                ],
+                "familias": ["FA", "TA", "SO", "AU", "CO", "CL", "PE", "IN", "ME", "DE"],
+                "pedazo_para_la_ia": (
+                    "Las causas de devoluciones y glosas establecidas en el Anexo Técnico número 3 "
+                    "de la presente resolución son taxativas, por lo que no se podrán crear, "
+                    "eliminar o modificar las allí dispuestas. De señalarse glosas diferentes o "
+                    "infundadas, la entidad responsable de pago estará obligada a pagar intereses "
+                    "moratorios al prestador de servicios de salud o proveedor de tecnologías en "
+                    "salud, en los términos del artículo 2.5.3.4.5.7 del Decreto número 780 de 2016"
+                ),
+            },
             "5": {
                 "titulo": "Auditoría de cuentas médicas",
                 "texto": (
-                    "De conformidad con lo establecido en el artículo 2.5.3.4.3.3 del "
-                    "Decreto número 780 de 2016, las entidades responsables de pago no "
-                    "podrán exigir que, para radicar las facturas de venta en salud, se "
-                    "haya surtido un proceso de auditoría previo o paso por mallas "
-                    "validadoras propias ni el envío previo de la factura, actuaciones "
-                    "que se consideran prácticas dilatorias no autorizadas. Corresponde "
-                    "a las entidades responsables de pago adelantar la auditoría de las "
-                    "cuentas médicas."
+                    "De conformidad con lo establecido en el artículo 2.5.3.4.3.3 del Decreto "
+                    "número 780 de 2016, las entidades responsables de pago no podrán exigir que, "
+                    "para radicar las facturas de venta en salud, se haya surtido un proceso de "
+                    "auditoría previo o paso por mallas validadoras propias ni el envío previo de "
+                    "la factura, actuaciones que se consideran prácticas dilatorias no "
+                    "autorizadas. Corresponde a las entidades responsables de pago adelantar la "
+                    "auditoría de las cuentas médicas. De contratar dicho proceso con un tercero, "
+                    "este deberá sujetarse a lo establecido en la presente resolución, sin que "
+                    "haya lugar a exigir condiciones o requisitos adicionales."
                 ),
                 "aplicacion": (
-                    "ESTE es el artículo contra la entidad que condiciona la radicación "
-                    "a pasar antes por su malla o su auditoría: la norma llama a eso "
-                    "«práctica dilatoria no autorizada». Se cita por su nombre —Art. 5 "
-                    "de la Res. 2284 de 2023—, no como artículo del Decreto 780."
+                    "ESTE es el artículo contra la entidad que condiciona la radicación a pasar "
+                    "antes por su malla o su auditoría: la norma llama a eso «práctica dilatoria "
+                    "no autorizada». Se cita por su nombre —Art. 5 de la Res. 2284 de 2023—, no "
+                    "como artículo del Decreto 780."
                 ),
                 "keywords": [
                     "auditoría previa",
@@ -1830,10 +3109,216 @@ RESOLUCIONES = {
                     "mallas validadoras",
                     "prácticas dilatorias",
                 ],
+                "familias": ["DE"],
+            },
+            "6": {
+                "titulo": "Procedimiento para devoluciones",
+                "texto": (
+                    "La entidad responsable de pago deberá determinar la aplicación de alguna de "
+                    "las causales establecidas en la tabla de devoluciones del Manual Único de "
+                    "Devoluciones, Glosas y Respuestas contenido en el Anexo Técnico 3 de la "
+                    "presente resolución y comunicar al prestador o proveedor la devolución de la "
+                    "factura, usando la codificación establecida, de conformidad con el siguiente "
+                    "procedimiento: 6.1. La entidad responsable de pago, a partir de la radicación "
+                    "y dentro de los cinco (5) días hábiles siguientes, podrá formular y "
+                    "comunicar, por una única vez a los prestadores de servicios de salud o "
+                    "proveedores de tecnologías en salud, la devolución de la factura de venta en "
+                    "salud. Una vez vencido dicho término, no será posible aplicar devoluciones a "
+                    "esa factura. 6.2. Comunicada la devolución y de considerarse por parte del "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud que esta "
+                    "es injustificada, deberá dar respuesta dentro de los cinco (5) días hábiles "
+                    "siguientes a la recepción de la misma. De guardar silencio dentro de ese "
+                    "término, se entenderá que el prestador de servicios de salud o proveedor de "
+                    "tecnologías en salud acepta tácitamente el motivo de devolución, debiendo "
+                    "expedir la respectiva nota crédito. 6.3. La entidad responsable de pago "
+                    "contará con cinco (5) días hábiles siguientes a la recepción de la respuesta "
+                    "dada por el prestador o el proveedor, para aceptarla o notificar la "
+                    "reiteración de la devolución. de no notificarse se entenderá que la "
+                    "devolución era injustificada. PARÁGRAFO. Los términos establecidos en el "
+                    "numeral 6.1 del presente artículo inician de forma simultánea al plazo "
+                    "establecido en el inciso primero del artículo 57 de la Ley 1438 de 2011 para "
+                    "la formulación y trámite de glosas."
+                ),
+                "aplicacion": (
+                    "La devolución se formula una sola vez y dentro de los 5 días hábiles "
+                    "siguientes a la radicación; vencido ese término no hay devolución posible. El "
+                    "prestador responde en 5 días hábiles y la entidad tiene otros 5 para aceptar "
+                    "o reiterar; si calla, la devolución era injustificada."
+                ),
+                "keywords": ["devoluciones", "cinco días hábiles", "única vez", "reiteración"],
+                "familias": ["DE"],
+                "pedazo_para_la_ia": (
+                    "6.1. La entidad responsable de pago, a partir de la radicación y dentro de "
+                    "los cinco (5) días hábiles siguientes, podrá formular y comunicar, por una "
+                    "única vez a los prestadores de servicios de salud o proveedores de "
+                    "tecnologías en salud, la devolución de la factura de venta en salud. Una vez "
+                    "vencido dicho término, no será posible aplicar devoluciones a esa factura."
+                ),
+            },
+            "7": {
+                "titulo": "Aplicación del detalle de pagos",
+                "texto": (
+                    "Cuando el prestador de servicios de salud o proveedor de tecnologías en salud "
+                    "no informe la aplicación del detalle de los pagos en los plazos previstos en "
+                    "los artículos 2.5.3.4.5.1, 2.5.3.4.5.2 y 2.5.3.4.5.6 del Decreto número 780 "
+                    "de 2016, según corresponda, se entenderá que el pago será aplicado a la "
+                    "factura de venta en salud más antigua que haya sido aceptada expresa o "
+                    "tácitamente, que se encuentre pendiente de pago y sobre la cual no haya "
+                    "operado la prescripción."
+                ),
+                "aplicacion": (
+                    "Si el prestador no informa a qué facturas se aplica un pago, se aplica a la "
+                    "más antigua aceptada y pendiente de pago, sobre la que no haya operado la "
+                    "prescripción. Es de cartera, no de glosas."
+                ),
+                "keywords": ["aplicación de pagos", "factura más antigua", "cartera"],
+            },
+            "8": {
+                "titulo": "Detalle de pagos objeto de giro directo",
+                "texto": (
+                    "El detalle de la relación de facturas sobre las cuales la Administradora de "
+                    "Recursos del Sistema General de Seguridad Social en Salud (ADRES) realizó el "
+                    "giro directo a los prestadores de servicios de salud o proveedores de "
+                    "tecnologías en salud, debe corresponder con el detalle que la entidad "
+                    "responsable de pago informe a los prestadores de servicios de salud o "
+                    "proveedores de tecnologías en salud, en cumplimiento de lo dispuesto en los "
+                    "artículos 2.5.3.4.5.1 y 2.5.3.4.5.2 del Decreto número 780 de 2016, sin que "
+                    "este pueda ser objeto de modificación posterior, salvo que se trate de "
+                    "facturas que cuenten con glosa aceptada expresa o tácitamente y sobre las "
+                    "cuales se hubiere realizado un pago previo a la aceptación de la glosa."
+                ),
+                "aplicacion": (
+                    "El detalle de las facturas pagadas por giro directo de la ADRES no se puede "
+                    "modificar después, salvo glosa aceptada con pago previo. Es de cartera."
+                ),
+                "keywords": ["giro directo", "ADRES", "detalle de pagos"],
+            },
+            "9": {
+                "titulo": "Reintegro, devoluciones y descuentos de recursos",
+                "texto": (
+                    "En el marco del seguimiento a la ejecución del acuerdo de voluntades que "
+                    "incluyan modalidades de pago prospectivas, cuando la entidad responsable de "
+                    "pago identifique la ocurrencia de alguna de las causales establecidas en los "
+                    "artículos 2.5.3.4.5.4 y 2.5.3.4.5.5 del Decreto número 780 de 2016, deberá "
+                    "notificar dicha situación al prestador de servicios de salud o proveedor de "
+                    "tecnologías en salud, para que este se pronuncie sobre su procedencia. De ser "
+                    "procedente el reintegro, devolución o descuento, el prestador o proveedor "
+                    "expedirá la respectiva nota crédito que permita a la entidad responsable de "
+                    "pago realizar su descuento de las facturas aceptadas pendientes de pago, o de "
+                    "no existir estas, el cobro de dichos recursos de forma directa. En todo caso, "
+                    "la entidad responsable de pago deberá garantizar que se brinden esos "
+                    "servicios o tecnologías en salud a través de otro prestador de servicios de "
+                    "salud o proveedor de tecnologías en salud de la red integral e integrada."
+                ),
+                "aplicacion": (
+                    "En los acuerdos con modalidades prospectivas, la entidad notifica la causal "
+                    "de reintegro y el prestador se pronuncia antes de la nota crédito."
+                ),
+                "keywords": ["reintegro", "descuentos", "modalidades prospectivas", "nota crédito"],
+            },
+            "10": {
+                "titulo": "Registro de información transaccional",
+                "texto": (
+                    "La información transaccional correspondiente al envío y recepción de los "
+                    "soportes de cobro, así como la comunicación de devoluciones, glosas y "
+                    "respuestas, se debe realizar de forma automatizada, en línea y en el formato "
+                    "de datos que permita capturar la información, a través de los canales de "
+                    "relacionamiento y mecanismos de entrega y actualización de información "
+                    "pactados. Esta información deberá estar registrada conforme con los "
+                    "lineamientos adoptados en el numeral 2 del Anexo Técnico número 3 de la "
+                    "presente resolución."
+                ),
+                "aplicacion": (
+                    "El envío de soportes, devoluciones, glosas y respuestas se registra en línea, "
+                    "de forma automatizada, por los canales pactados."
+                ),
+                "keywords": ["información transaccional", "en línea", "canales"],
+            },
+            "11": {
+                "titulo": "Inspección, vigilancia y control",
+                "texto": (
+                    "La Superintendencia Nacional de Salud, las entidades territoriales y las "
+                    "demás entidades que en el marco de sus competencias realizan inspección, "
+                    "vigilancia y control velarán por el cumplimiento de lo establecido en la "
+                    "presente resolución."
+                ),
+                "aplicacion": (
+                    "La Supersalud y las entidades territoriales vigilan el cumplimiento de la "
+                    "resolución."
+                ),
+                "keywords": ["Supersalud", "inspección y vigilancia"],
+            },
+            "12": {
+                "titulo": "Transitoriedad",
+                "texto": (
+                    "Las entidades responsables de pago, los prestadores de servicios de salud y "
+                    "los proveedores de tecnologías en salud, deberán implementar las "
+                    "disposiciones establecidas en la presente resolución, de acuerdo con el "
+                    "siguiente cronograma y clasificación de las entidades, así: Tipo de entidad "
+                    "Fecha de inicio Grupo 1: Prestadores de Servicios de Salud con servicios de "
+                    "alta complejidad habilitados y activos en REPS al 2 de septiembre de 2024 "
+                    "según el listado dispuesto por el Ministerio en el micrositio de FEV-RIPS en "
+                    "el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y las Entidades Responsables de Pago 1o de febrero de 2025 Grupo 2: "
+                    "Prestadores de Servicios de Salud con servicios de mediana complejidad "
+                    "habilitados y activos en REPS al 2 de septiembre de 2024 según el listado "
+                    "dispuesto por el Ministerio en el micrositio de FEV-RIPS en el siguiente "
+                    "enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "1o de abril de 2025 Grupo 3: Prestadores de Servicios de Salud con servicios "
+                    "de baja complejidad, profesionales independientes no obligados a FEV en salud "
+                    "y entidades con objeto social diferente habilitados y activos en REPS al 2 de "
+                    "septiembre de 2024 según el listado dispuesto por el Ministerio en el "
+                    "micrositio de FEV-RIPS en el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y los Proveedores de Tecnologías en Salud en el marco del Decreto número 441 "
+                    "de 2022 incorporado en el Decreto número 780 de 2016 1o de junio de 2025 Los "
+                    "servicios y tecnologías en salud, prestados o suministrados antes de la fecha "
+                    "de inicio establecida para cada uno de los grupos definidos en el presente "
+                    "artículo, dispondrán hasta el 31 de diciembre de 2025 para atender las "
+                    "disposiciones contenidas en la Resolución 3047 de 2008 y sus modificatorias, "
+                    "la Resolución 416 de 2009 y la Resolución 4331 de 2012, así como la "
+                    "Resolución 3253 de 2009, y para los procesos de auditoría deberán aplacarse "
+                    "los términos del artículo 57 de la Ley 1438 de 2011."
+                ),
+                "aplicacion": (
+                    "Desde cuándo rige para cada grupo: el 1 de febrero de 2025 para el grupo 1, "
+                    "donde están los prestadores de alta complejidad como el HUS, y para las "
+                    "entidades responsables de pago. Lo prestado antes tuvo hasta el 31-12-2025 "
+                    "para la Res. 3047 de 2008, y su auditoría va por el art. 57 de la Ley 1438. "
+                    "Es el texto que dejó la Res. 1885 de 2024."
+                ),
+                "keywords": [
+                    "transitoriedad",
+                    "grupo 1",
+                    "alta complejidad",
+                    "1 de febrero de 2025",
+                    "Resolución 3047",
+                ],
+            },
+            "13": {
+                "titulo": "Vigencia",
+                "texto": "La presente resolución rige a partir de su publicación.",
+                "aplicacion": (
+                    "Rige desde su publicación; se expidió el 28-12-2023. Desde cuándo se aplica a "
+                    "cada prestador lo fija el art. 12."
+                ),
+                "keywords": ["vigencia"],
             },
         },
-        "articulos_completos": False,
-        "verificada": "25-08-2026 contra el texto oficial (normograma SuperSalud)",
+        "articulos_completos": True,
+        "verificada": (
+            "25-08-2026 contra el texto oficial (normograma SuperSalud) · 01-12-2026 (Fase "
+            "1, MG-36): arts. 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, texto literal del "
+            "normograma de la Supersalud (resolucion_minsaludps_2284_2023.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_2284_2023.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 13. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 13,
         "anexos": {
             "Anexo Técnico No. 3": "Listado TAXATIVO de códigos de glosa (6 dígitos). La EPS no puede inventar códigos fuera de este catálogo.",
         },
@@ -1896,7 +3381,7 @@ RESOLUCIONES = {
                     "la información. [NOTA DE VIGENCIA: Resolución derogada por el artículo 53 "
                     "de la Resolución 740 de 2024] "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: el otro revisor tiene razón "
                     "(AMBOS_MAL). Descargué el texto oficial completo de la Resolución 1885 de "
                     "2018 del Normograma de la SuperSalud y lo verifiqué línea por línea. (a) "
@@ -1927,7 +3412,7 @@ RESOLUCIONES = {
                     "la Salud reciban reconocimientos en especie o económicos de compañías "
                     "productoras y distribuidoras de tecnologías en salud. "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y NO pude: la fuente oficial le da la razón al "
                     "otro revisor. Descargué la compilación oficial de la Resolución 1885 de "
                     "2018 MSPS del Normograma de la Superintendencia Nacional de Salud (281 KB "
@@ -1946,21 +3431,27 @@ RESOLUCIONES = {
         "titulo": "Cronograma gradual implementación Manual Único",
         "ambito": "Implementación Res. 2284/2023 por complejidad",
         "vigente": True,
+        "notas": (
+            "Resolución 00001885 del 30-09-2024 (Diario Oficial 52.896 del 01-10-2024): "
+            "«Por la cual se modifica la Resolución número 2284 de 2023 y, se dictan otras "
+            "disposiciones». Tiene tres artículos: el 1 cambia el art. 12 (transitoriedad) "
+            "de la Res. 2284; el 2 sustituye su Anexo Técnico 1 «Soportes de cobro»; el 3 "
+            "dice que rige desde su expedición."
+        ),
         "articulos": {
-            "cronograma": {
-                "titulo": "(modifica el artículo 12 «Transitoriedad» de la Resolución 2284 de 2023)",
+            "1": {
+                "titulo": "Transitoriedad (modifica el artículo 12 de la Resolución 2284 de 2023)",
                 "texto": (
-                    "ARTÍCULO 1o. Modifíquese el artículo 12 de la Resolución número 2284 de "
-                    "2023, modificado por el artículo 1o de la Resolución número 627 de 2024, el "
-                    "cual quedará así: 'Artículo 12. Transitoriedad. Las entidades responsables "
-                    "de pago, los prestadores de servicios de salud y los proveedores de "
-                    "tecnologías en salud, deberán implementar las disposiciones establecidas en "
-                    "la presente resolución, de acuerdo con el siguiente cronograma y "
-                    "clasificación de las entidades, así: Tipo de entidad / Fecha de inicio "
-                    "Grupo 1: Prestadores de Servicios de Salud con servicios de alta "
-                    "complejidad habilitados y activos en REPS al 2 de septiembre de 2024 según "
-                    "el listado dispuesto por el Ministerio en el micrositio de FEV-RIPS en el "
-                    "siguiente enlace "
+                    "ARTÍCULO 1o. Modifíquese el artículo 12 de la Resolución número 2284 de 2023, "
+                    "modificado por el artículo 1o de la Resolución número 627 de 2024, el cual "
+                    "quedará así: 'Artículo 12. Transitoriedad. Las entidades responsables de "
+                    "pago, los prestadores de servicios de salud y los proveedores de tecnologías "
+                    "en salud, deberán implementar las disposiciones establecidas en la presente "
+                    "resolución, de acuerdo con el siguiente cronograma y clasificación de las "
+                    "entidades, así: Tipo de entidad / Fecha de inicio Grupo 1: Prestadores de "
+                    "Servicios de Salud con servicios de alta complejidad habilitados y activos en "
+                    "REPS al 2 de septiembre de 2024 según el listado dispuesto por el Ministerio "
+                    "en el micrositio de FEV-RIPS en el siguiente enlace "
                     "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
                     "y las Entidades Responsables de Pago — 1o de febrero de 2025 Grupo 2: "
                     "Prestadores de Servicios de Salud con servicios de mediana complejidad "
@@ -1970,33 +3461,79 @@ RESOLUCIONES = {
                     "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
                     "— 1o de abril de 2025 Grupo 3: Prestadores de Servicios de Salud con "
                     "servicios de baja complejidad, profesionales independientes no obligados a "
-                    "FEV en salud y entidades con objeto social diferente habilitados y activos "
-                    "en REPS al 2 de septiembre de 2024 según el listado dispuesto por el "
-                    "Ministerio en el micrositio de FEV-RIPS en el siguiente enlace "
+                    "FEV en salud y entidades con objeto social diferente habilitados y activos en "
+                    "REPS al 2 de septiembre de 2024 según el listado dispuesto por el Ministerio "
+                    "en el micrositio de FEV-RIPS en el siguiente enlace "
                     "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
-                    "y los Proveedores de Tecnologías en Salud en el marco del Decreto número "
-                    "441 de 2022 incorporado en el Decreto número 780 de 2016 — 1o de junio de "
-                    "2025 Los servicios y tecnologías en salud, prestados o suministrados antes "
-                    "de la fecha de inicio establecida para cada uno de los grupos definidos en "
-                    "el presente artículo, dispondrán hasta el 31 de diciembre de 2025 para "
-                    "atender las disposiciones contenidas en la Resolución 3047 de 2008 y sus "
+                    "y los Proveedores de Tecnologías en Salud en el marco del Decreto número 441 "
+                    "de 2022 incorporado en el Decreto número 780 de 2016 — 1o de junio de 2025 "
+                    "Los servicios y tecnologías en salud, prestados o suministrados antes de la "
+                    "fecha de inicio establecida para cada uno de los grupos definidos en el "
+                    "presente artículo, dispondrán hasta el 31 de diciembre de 2025 para atender "
+                    "las disposiciones contenidas en la Resolución 3047 de 2008 y sus "
                     "modificatorias, la Resolución 416 de 2009 y la Resolución 4331 de 2012, así "
                     "como la Resolución 3253 de 2009, y para los procesos de auditoría deberán "
-                    "aplacarse [sic, en el texto publicado] los términos del artículo 57 de la "
-                    "Ley 1438 de 2011.' "
+                    "aplacarse los términos del artículo 57 de la Ley 1438 de 2011.' "
                 ),
                 "aplicacion": (
+                    "Dice desde cuándo rige la Res. 2284 de 2023 para cada grupo de prestadores "
+                    "(alta complejidad y entidades responsables de pago, 1-02-2025; mediana, "
+                    "1-04-2025; baja y proveedores, 1-06-2025). Lo prestado antes de esa fecha "
+                    "tuvo hasta el 31-12-2025 para atenderse con la Res. 3047 de 2008 y demás. "
+                    "Sirve para saber qué manual rige una factura vieja. «Aplacarse» está así en "
+                    "el texto publicado; se lee «aplicarse»."
+                ),
+                "nota_de_verificacion": (
                     "Fui yo mismo a la fuente oficial y NO pude refutar el hallazgo: el corpus "
-                    "está mal en los tres puntos señalados. (1) «cronograma» no es un artículo. "
-                    "La Resolución 00001885 de 2024 (30 de septiembre de 2024, Diario Oficial "
-                    "No. 52.896 del 1 de octubre de 2024) tiene únicamente tres artículos: 1o, "
-                    "2o y 3o. El cronograma está dentro del ARTÍCULO 1o, que sustituye el "
-                    "artículo 12 de la Resolución 2284 "
+                    "está mal en los tres puntos señalados. (1) «cronograma» no es un artículo. La "
+                    "Resolución 00001885 de 2024 (30 de septiembre de 2024, Diario Oficial No. "
+                    "52.896 del 1 de octubre de 2024) tiene únicamente tres artículos: 1o, 2o y "
+                    "3o. El cronograma está dentro del ARTÍCULO 1o, que sustituye el artículo 12 "
+                    "de la Resolución 2284 "
                 ),
                 "keywords": [],
             },
+            "2": {
+                "titulo": "Modifica el Anexo Técnico 1 de la Resolución 2284 de 2023",
+                "texto": (
+                    "Modifíquese el Anexo Técnico número 1 de la Resolución número 2284 de 2023, "
+                    "el cual quedará conforme al Anexo Técnico número 1 que hace parte integral de "
+                    "la presente resolución."
+                ),
+                "aplicacion": (
+                    "Cambia la lista de soportes de cobro: el anexo vigente es el de esta "
+                    "resolución (el motor lo tiene transcrito en anexos_soportes)."
+                ),
+                "keywords": ["Anexo Técnico 1", "soportes de cobro"],
+            },
+            "3": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su expedición y modifica "
+                    "el artículo 12 y el Anexo Técnico número 1o de la Resolución número 2284 de "
+                    "2023."
+                ),
+                "aplicacion": (
+                    "Rige desde su expedición (30-09-2024) y modifica el art. 12 y el Anexo "
+                    "Técnico 1 de la Res. 2284 de 2023."
+                ),
+                "keywords": ["vigencia"],
+            },
         },
-        "verificada": "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se corrigió",
+        "verificada": (
+            "26-08-2026 contra fuente oficial (normograma SuperSalud / Senado) — se "
+            "corrigió; el 01-12-2026, sus tres artículos en el normograma Supersalud "
+            "(resolucion_minsaludps_1885_2024) · 01-12-2026 (Fase 1, MG-36): arts. 2, 3, "
+            "texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1885_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1885_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 3,
         "keywords": ["cronograma", "implementación", "2025"],
     },
     "RESOLUCION 2275 DE 2023": {
@@ -2037,7 +3574,210 @@ RESOLUCIONES = {
             "558 y 1884 de 2024. OJO CON LA FECHA DEL SERVICIO: para lo prestado antes "
             "del 14 de mayo de 2026 la norma aplicable sigue siendo la Res. 2275/2023."
         ),
-        "verificada": "24-08-2026 PDF oficial MinSalud",
+        "verificada": (
+            "24-08-2026 PDF oficial MinSalud · 01-12-2026 (Fase 1, MG-36): arts. 1, 4, 8, "
+            "15, 23, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0948_2026.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0948_2026.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 23. VIGENCIA Y DEROGATORIAS.»"
+        ),
+        "ultimo_articulo": 23,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto reglamentar el Registro Individual de "
+                    "Prestación de Servicios de Salud (RIPS) como soporte de la Factura "
+                    "Electrónica de Venta (FEV) en salud y adoptar los documentos técnicos que se "
+                    "relacionan a continuación, los cuales serán publicados en la página web del "
+                    "Ministerio de Salud y Protección Social: 1. Documento técnico 1: "
+                    '"ESPECIFICACIONES TÉCNICAS DE LOS CAMPOS DE DATOS Y LAS REGLAS DE VALIDACIÓN '
+                    'DEL RIPS COMO SOPORTE DE LA FEV EN SALUD". 2. Documento técnico 2: "CAMPOS DE '
+                    'DATOS DEL SECTOR SALUD, ADICIONALES A LA GENERACIÓN DE LA FEV".'
+                ),
+                "aplicacion": (
+                    "Reglamenta el RIPS como soporte de la factura electrónica de venta en salud y "
+                    "adopta sus dos documentos técnicos."
+                ),
+                "keywords": ["RIPS", "factura electrónica", "documentos técnicos"],
+            },
+            "4": {
+                "titulo": "Registro Individual de Prestación de Servicios de Salud (RIPS)",
+                "texto": (
+                    "El Registro Individual de Prestación de Servicios de Salud (RIPS) es el "
+                    "conjunto de datos que contiene la información relacionada con la prestación o "
+                    "provisión de servicios y tecnologías de salud al usuario. El Registro "
+                    "Individual de Prestación de Servicios de Salud (RIPS) se utilizará para los "
+                    "procesos de prestación o provisión de servicios y tecnologías de salud y su "
+                    "facturación, así como para los procesos de dirección, regulación y control. "
+                    "El Registro Individual de Prestación de Servicios de Salud (RIPS) será "
+                    "generado, validado y enviado como soporte de la factura de venta por parte de "
+                    "los facturadores electrónicos del sector salud, esto es, prestadores de "
+                    "servicios de salud, proveedores de tecnologías en salud y otras entidades que "
+                    "en el marco de sus funciones legales deban entregarlos."
+                ),
+                "aplicacion": (
+                    "Qué es el RIPS y quién lo genera, valida y envía como soporte de la factura."
+                ),
+                "keywords": ["RIPS", "soporte de la factura"],
+            },
+            "8": {
+                "titulo": "Obligatoriedad del reporte",
+                "texto": (
+                    "Los facturadores electrónicos del sector salud deben reportar el Registro "
+                    "Individual de Prestación de Servicios de Salud (RIPS) de todas las atenciones "
+                    "de salud realizadas como soporte de la Factura Electrónica de Venta (FEV) en "
+                    "salud, con validación previa de la Unidad Administrativa Especial Dirección "
+                    "de Impuestos y Aduanas Nacionales (DIAN), en los términos previstos en el "
+                    "artículo 12 de la presente resolución. Si se realizan notas crédito, notas "
+                    "débito y demás instrumentos electrónicos a la Factura Electrónica de Venta "
+                    "(FEV) en salud, así como respuesta a glosas, los Registros Individuales de "
+                    "Prestación de Servicios de Salud (RIPS) deberán actualizarse conforme con "
+                    "dichos documentos, debiendo enviarse por parte de los obligados a reportar "
+                    "los Registros Individuales de Prestación de Servicios de Salud (RIPS) que los "
+                    "soportan, los cuales surtirán el proceso de validación única y disposición a "
+                    "las Entidades Responsables de Pago (ERP) y demás pagadores. Cuando se "
+                    "presenten glosas relacionadas con la calidad de la información consignada en "
+                    "los Registros Individuales de Prestación de Servicios de Salud (RIPS), "
+                    "conforme con lo definido en el Manual Único de Devoluciones, Glosas y "
+                    "Respuestas, que no afecten el valor monetario facturado y, por ende, no "
+                    "generan notas crédito o notas débito, el facturador electrónico del sector "
+                    "salud debe presentar la respuesta de glosas mediante notas de ajuste "
+                    "soportando en los Registros Individuales de Prestación de Servicios de Salud "
+                    "(RIPS) el(los) dato(s) que subsana(n) la glosa. La respuesta a glosas y el "
+                    "Registro Individual de Prestación de Servicios de Salud (RIPS) soporte de "
+                    "esta, serán enviados a la Entidad Responsable de Pago (ERP) o demás pagadores "
+                    "y al Ministerio. Las entidades con objeto social diferente y demás entidades "
+                    "obligadas a reportar el Registro Individual de Prestación de Servicios de "
+                    "Salud (RIPS) sin factura, deberán adelantar la transmisión de información "
+                    "ante el mecanismo único de validación de acuerdo con la realización de sus "
+                    "actividades, mínimo de manera diaria y máximo de manera mensual, en este "
+                    "último caso dentro de los 5 primeros días calendario del mes siguiente al "
+                    "objeto de reporte. PARÁGRAFO 1o. Los destinatarios de este acto "
+                    "administrativo no podrán modificar, reducir o adicionar los datos, ni la "
+                    "estructura y especificaciones técnicas definidas en el Documento Técnico "
+                    '"Campos y Reglas de Validación del RIPS como soporte de la FEV en Salud". '
+                    "PARÁGRAFO 2o. Las Entidades Responsables de Pago (ERP) y demás pagadores no "
+                    "podrán solicitar estadísticas o reportes consolidados que puedan ser "
+                    "obtenidos a partir de los datos definidos en esta resolución. PARÁGRAFO 3o. "
+                    "Para efectos del reporte del Registro Individual de Prestación de Servicios "
+                    "de Salud (RIPS), en los contratos bajo la modalidad de pago por capitación, "
+                    "las Facturas Electrónicas de Venta (FEV) en salud deberán cumplir con lo "
+                    "dispuesto en el parágrafo 2 del artículo 14 de la presente resolución. "
+                    "PARÁGRAFO 4o. Para efectos del reporte de intervenciones colectivas o de "
+                    "gestión en salud pública, no será exigible la generación ni el reporte del "
+                    "Registro Individual de Prestación de Servicios de Salud (RIPS). En "
+                    "consecuencia, los prestadores de servicios de salud deberán continuar con la "
+                    "generación de la facturación convencional, con sujeción a los mecanismos de "
+                    "validación establecidos por la Unidad Administrativa Especial Dirección de "
+                    "Impuestos y Aduanas Nacionales (DIAN). Sin perjuicio de lo anterior, para "
+                    "efectos de seguimiento, monitoreo y evaluación de la gestión en salud "
+                    "pública, se dará aplicación a lo dispuesto en la Resolución número 1597 de "
+                    "2025, en especial lo previsto en su artículo 24, en relación con el "
+                    "seguimiento y evaluación de la gestión territorial integral en salud pública "
+                    "y del Plan de Intervenciones Colectivas (PIC). En este marco, el Ministerio "
+                    "de Salud y Protección Social definirá e implementará los mecanismos para el "
+                    "reporte progresivo de la información requerida, conforme a los lineamientos "
+                    "que para el efecto se expidan."
+                ),
+                "aplicacion": (
+                    "El RIPS de toda atención va como soporte de la factura, con validación previa "
+                    "de la DIAN. La glosa por la calidad de los datos del RIPS que no cambia el "
+                    "valor facturado se contesta con nota de ajuste y el RIPS corregido. La "
+                    "entidad no puede pedir estadísticas que salgan de esos datos."
+                ),
+                "keywords": ["RIPS", "nota de ajuste", "respuesta a glosas", "calidad del dato"],
+            },
+            "15": {
+                "titulo": (
+                    "Proceso de radicación de la factura electrónica de venta en salud ante la "
+                    "entidad responsable de pago o demás pagadores"
+                ),
+                "texto": (
+                    "Los facturadores electrónicos del sector salud disponen de veintidós (22) "
+                    "días hábiles, contados a partir de la fecha de expedición de la factura "
+                    "electrónica de venta con validación previa de la Unidad Administrativa "
+                    "Especial Dirección de Impuestos y Aduanas Nacionales (DIAN), para la "
+                    "radicación ante las entidades responsables de pago o demás pagadores, de la "
+                    "factura y el Registro Individual de Prestación de Servicios de Salud (RIPS) "
+                    "aprobados por el mecanismo único de validación del Ministerio, junto con los "
+                    "demás soportes determinados en el acuerdo de voluntades, sin sobrepasar el "
+                    "listado máximo definido en la normatividad vigente. Las entidades pagadoras "
+                    "deberán generar el número único de radicación el que deberá comunicarse "
+                    "inmediatamente al emisor de la factura. El número único de radicación será "
+                    "informado al facturador electrónico del sector salud conforme con el "
+                    "mecanismo establecido por las partes y al Ministerio de Salud y Protección "
+                    "Social a través del módulo FEV-RIPS del Sistema Integral de Información "
+                    "Financiera y Asistencial (SIIFA), de conformidad con lo dispuesto en la "
+                    "Resolución número 1962 de 2025 expedida por este Ministerio. PARÁGRAFO 1o. El "
+                    "facturador electrónico del sector salud anulará la factura cuando no se haya "
+                    "realizado la radicación dentro del plazo previsto en este artículo, "
+                    "procediendo la expedición de una nueva factura para el cobro de los servicios "
+                    "y tecnologías prestados. PARÁGRAFO 2o. En los acuerdos de voluntades en los "
+                    "que se haya pactado la modalidad de pago por capitación, la expedición y "
+                    "entrega de la primera factura electrónica de venta se hará sin el Registro "
+                    "Individual de Prestación de Servicios de Salud (RIPS). Para la expedición y "
+                    "entrega desde la segunda y hasta la última factura a las Entidades "
+                    "Responsables de Pago (ERP) y demás pagadores será necesario entregar los "
+                    "Registros Individuales de Prestación de Servicios de Salud (RIPS) del periodo "
+                    "anterior, aprobados por el mecanismo único de validación junto con los demás "
+                    "soportes. Para el periodo final deberán validarse los Registros Individuales "
+                    "de Prestación de Servicios de Salud (RIPS) de dicho periodo a través del "
+                    "mecanismo único de validación, los cuales se entregarán con los demás "
+                    "soportes. PARÁGRAFO 3o. Este Ministerio creará un módulo para la recepción en "
+                    "el mecanismo único de validación de las facturas generadas por las compras "
+                    "masivas realizadas por las Entidades Promotoras de Salud (EPS) a los "
+                    "fabricantes, importadores y titulares de registro sanitario de medicamentos, "
+                    "dispositivos e insumos. En estos casos, se utilizarán facturas electrónicas "
+                    "de venta convencionales con validación previa de la Unidad Administrativa "
+                    "Especial Dirección de Impuestos y Aduanas Nacionales (DIAN), las cuales no "
+                    "estarán soportadas con un Registro Individual de Prestación de Servicios de "
+                    "Salud (RIPS), ni requerirán de los campos adicionales del sector salud. El "
+                    "Ministerio de Salud y Protección Social definirá la información a diligenciar "
+                    "en estas facturas que será validada en el módulo de recepción para permitir "
+                    "su transmisión y generar el respectivo Código único de Validación. También se "
+                    "usará este módulo para la recepción de las facturas por actividades de salud "
+                    "pública y de intervenciones colectivas. PARÁGRAFO 4o. Las Entidades "
+                    "Responsables de Pago (ERP) y los facturadores electrónicos deberán contar con "
+                    "procesos automatizados y en línea, que permitan la trazabilidad cronológica "
+                    "de la transferencia de información y el acuse de recibido de esta, en los "
+                    "términos de la Ley 527 de 1999."
+                ),
+                "aplicacion": (
+                    "El prestador tiene 22 días hábiles desde la expedición de la factura validada "
+                    "por la DIAN para radicarla con el RIPS aprobado y los soportes pactados. La "
+                    "entidad genera el número único de radicación y lo comunica de inmediato. Sin "
+                    "radicación a tiempo, la factura se anula y se expide otra."
+                ),
+                "keywords": [
+                    "radicación",
+                    "veintidós días hábiles",
+                    "número único de radicación",
+                    "anulación",
+                ],
+            },
+            "23": {
+                "titulo": "Vigencia y derogatorias",
+                "texto": (
+                    "El presente acto administrativo rige a partir de la fecha de su expedición y "
+                    "deroga las Resoluciones números 2275 de 2023, 558 y 1884 de 2024. PARÁGRAFO "
+                    "TRANSITORIO. La aplicación de la presente resolución se realizará de manera "
+                    "gradual, de tal forma que, a partir del primero (1) de junio de 2026 entrarán "
+                    "en vigor las reglas de validación que se pasan de notificación a rechazo y a "
+                    "partir del primero (1) de julio de 2026 serán exigibles los ajustes de "
+                    "versión de software de carácter estructural."
+                ),
+                "aplicacion": (
+                    "Rige desde su expedición (14-05-2026) y deroga las Res. 2275 de 2023, 558 y "
+                    "1884 de 2024. Las reglas de validación que pasan a rechazo rigen desde el 1 "
+                    "de junio de 2026 y los ajustes de software, desde el 1 de julio de 2026."
+                ),
+                "keywords": ["vigencia", "derogatorias", "Resolución 2275", "1 de junio de 2026"],
+            },
+        },
         "keywords": [
             "RIPS",
             "FEV",
@@ -2288,16 +4028,83 @@ RESOLUCIONES = {
     },
     "CIRCULAR 047 DE 2025": {
         "nombre": "Circular Externa 047 de 2025 (MinSalud)",
-        "titulo": "Manual Tarifario SOAT 2026 indexado a UVB",
+        "titulo": (
+            "Indexación de Tarifas del Manual de Régimen Tarifario Expresadas en UVB que "
+            "regirán a partir de la vigencia 2026"
+        ),
         "ambito": "Tarifas SOAT 2026 expresadas en UVB. UVB 2026 = $12.110. Fórmula: Tarifa_UVB × $12.110 → centena más próxima.",
         "vigente": True,
+        "notas": (
+            "Circular 000047 del 30-12-2025 del Ministerio de Salud (Ministro encargado). "
+            "Obligatoria en accidentes de tránsito, desastres naturales, atentados "
+            "terroristas y demás eventos catastróficos, y en la atención inicial de "
+            "urgencias si no hay acuerdo entre las partes; para los demás contratos es "
+            "referencia (Decreto 780 de 2016, art. 2.5.3.6.1). El valor en pesos es la UVB "
+            "del año del servicio por la tarifa en UVB, a la centena más próxima. La UVB "
+            "de 2026 ($12.110,00) la fijó la Resolución 3488 de 2025 del Ministerio de "
+            "Hacienda (Diario Oficial 53.354 del 31-12-2025)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (circular_minsaludps_0047_2025); la UVB de "
+            "2026, en el texto de la Res. 3488 de 2025 de MinHacienda (compilación de "
+            "Avance Jurídico)"
+        ),
         "keywords": ["SOAT", "tarifa 2026", "UVB", "047", "circular externa", "manual tarifario"],
     },
+    # 24-11-2026: el título y los artículos 36 a 41, del escaneo firmado que subió
+    # Yesid ese día (CORTO_054_2026.pdf, la hoja 71 del acto). El escrito de la
+    # Unidad de Quemados cita el art. 38 y el revisor no tenía ningún artículo.
     "RESOLUCION 054 DE 2026": {
         "nombre": "Resolución 054 de enero 30 de 2026 (ESE HUS)",
-        "titulo": "Listado unificado de tarifas institucionales propias del HUS",
+        "titulo": (
+            "Por Medio de la cual se realiza la unificación de las Resoluciones de tarifas "
+            "Institucionales de la Empresa Social del Estado Hospital Universitario de "
+            "Santander, y se adopta el Manual de Tarifas Institucionales"
+        ),
         "ambito": "Tarifas propias expresadas en FACTOR SMDLV. Aplica cuando el contrato dice 'TIPO TARIFA = PROPIAS'",
         "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (arts. 36 a 41)",
+        "ultimo_articulo": 41,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado, hoja 71: «ARTÍCULO CUARENTA Y UNO: La presente "
+            "Resolución quedará en firme…» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "36": {
+                "titulo": "Derogatoria integral",
+                "texto": (
+                    "Esta Resolución regula íntegramente las tarifas institucionales "
+                    "contempladas en la misma, por consiguiente, quedan derogados todos los "
+                    "actos administrativos con los cuales se crearon códigos y tarifas "
+                    "institucionales para la E.S.E. Hospital Universitario de Santander, "
+                    "quedando compiladas en la presente Resolución con la cual se unificaron "
+                    "las tarifas y se establece el Manual de Tarifas Institucional."
+                ),
+                "aplicacion": "Las resoluciones de tarifas anteriores (159/2018, 450/2024) no se citan",
+                "keywords": ["derogatoria integral", "manual de tarifas institucional"],
+            },
+            "38": {
+                "titulo": "Ajuste tarifario",
+                "texto": (
+                    "AJUSTE TARIFARIO. Las tarifas institucionales serán ajustadas a partir del "
+                    "1° de Enero de cada anualidad de acuerdo con el porcentaje de incremento "
+                    "del SMLMV (Salario mínimo legal mensual vigente) de conformidad con el "
+                    "Acuerdo de Junta Directiva No. 003 de 2018."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; el Acuerdo 03 de 2018 sigue vigente",
+                "keywords": ["ajuste tarifario", "SMLMV", "Acuerdo 003 de 2018"],
+            },
+            "41": {
+                "titulo": "Firmeza",
+                "texto": (
+                    "La presente Resolución quedará en firme desde el día siguiente a su "
+                    "publicación, comunicación o notificación de acuerdo con lo dispuesto en el "
+                    "artículo 87 de la Ley 1437 de 2011."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["firmeza", "vigencia"],
+            },
+        },
         "keywords": [
             "tarifas propias",
             "HUS",
@@ -2322,6 +4129,48 @@ RESOLUCIONES = {
             "laboratorio",
             "quirurgicos",
         ],
+    },
+    # 24-11-2026: del escaneo firmado que subió Yesid ese día
+    # (RESOLUCION_283_DE_2026_0001.pdf, 25 hojas; la 25 trae los arts. 36 a 40). El
+    # escrito de la Unidad de Quemados cita el art. 37 y el revisor no la tenía.
+    "RESOLUCION 283 DE 2026": {
+        "nombre": "Resolución 283 de agosto 6 de 2026 (ESE HUS)",
+        "titulo": (
+            "Por medio de la cual se crean códigos y tarifas institucionales en la Empresa "
+            "Social del Estado Hospital Universitario de Santander"
+        ),
+        "ambito": "Códigos y tarifas institucionales nuevos del HUS (FACTOR SMDLV)",
+        "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (arts. 36 a 40)",
+        "ultimo_articulo": 40,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado, hoja 25: «ARTÍCULO CUADRAGÉSIMO: La presente "
+            "Resolución quedará en firme…» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "37": {
+                "titulo": "Ajuste tarifario",
+                "texto": (
+                    "AJUSTE TARIFARIO. Las tarifas institucionales serán ajustadas a partir del "
+                    "1° de Enero de cada anualidad de acuerdo con el porcentaje de incremento "
+                    "del SMLMV (Salario mínimo legal mensual vigente), de conformidad con el "
+                    "Acuerdo de Junta Directiva No. 003 de 2018."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; el Acuerdo 03 de 2018 sigue vigente",
+                "keywords": ["ajuste tarifario", "SMLMV", "Acuerdo 003 de 2018"],
+            },
+            "40": {
+                "titulo": "Firmeza",
+                "texto": (
+                    "La presente Resolución quedará en firme desde el día siguiente a su "
+                    "publicación, de acuerdo con lo dispuesto en el artículo 87 de la Ley 1437 "
+                    "de 2011."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["firmeza", "vigencia"],
+            },
+        },
+        "keywords": ["tarifas propias", "HUS", "283", "institucional", "SMDLV", "ajuste tarifario"],
     },
     # CORREGIDA EL 28-08-2026 CONTRA EL TEXTO OFICIAL — ver el comentario largo
     # en normativa.py. El corpus la daba como «procedimiento de conciliación de
@@ -2533,8 +4382,120 @@ RESOLUCIONES = {
         ),
         "verificada": (
             "28-08-2026 normograma Supersalud (encabezado literal); derogatoria leída el "
-            "05-10-2026 en el artículo 113 de la Res. 2765 de 2025"
+            "05-10-2026 en el artículo 113 de la Res. 2765 de 2025 · 01-12-2026 (Fase 1, "
+            "MG-36): arts. 3, 14, 113, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_2718_2024.htm)"
         ),
+        "rige_desde_por": "su art. 113: «rige a partir del 1 de enero de 2025»",
+        "rige_desde": "2025-01-01",
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_2718_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 113. VIGENCIA Y DEROGATORIA.»"
+        ),
+        "ultimo_articulo": 113,
+        "articulos": {
+            "3": {
+                "titulo": "Principios generales (numeral 1: integralidad)",
+                "texto": (
+                    "Sin perjuicio de los principios contenidos en la Constitución Política, la "
+                    "Ley 1751 de 2015 y los del Sistema de Seguridad Social Integral - SSSI, para "
+                    "la prestación de los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC, se tendrán en cuenta los siguientes principios "
+                    "complementarios: 1. Integralidad. Todos los servicios y tecnologías de salud "
+                    "financiados con recursos de la UPC para la promoción de la salud, prevención, "
+                    "diagnóstico, tratamiento, rehabilitación y paliación de la enfermedad deben "
+                    "incluir lo necesario para su realización, de tal forma que se cumpla con la "
+                    "finalidad del servicio, según lo prescrito por el profesional tratante. 2. "
+                    "Territorialidad. Todos los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC están cubiertos para ser prescritos, suministrados y "
+                    "realizados dentro del territorio nacional. 3. Complementariedad. Las acciones "
+                    "en salud a que hace referencia el artículo 2 de este acto administrativo, "
+                    "deben financiarse de manera articulada con los recursos de presupuestos "
+                    "máximos, los del proceso de verificación y control que adopte la ADRES, o con "
+                    "los provenientes de programas del Sistema General de Seguridad Social en "
+                    "Salud, correspondientes a otras fuentes, así como con las fuentes de "
+                    "financiación de sectores distintos al de la salud, según corresponda. 4. "
+                    "Transparencia. Los agentes y actores del Sistema General de Seguridad Social "
+                    "en Salud que participen en la aplicación, seguimiento y evaluación de los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC, deben "
+                    "actuar de manera íntegra y ética, reportando con calidad y oportunidad la "
+                    "información correspondiente, de acuerdo con la normatividad vigente y en "
+                    "especial, con lo dispuesto en la Ley 1712 de 2014 sobre transparencia y "
+                    "derecho al acceso a la información, dando a conocer a los usuarios los "
+                    "contenidos de la mencionada financiación, conforme con lo previsto en el "
+                    "presente acto administrativo. 5. Competencia. En la prestación de los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC, el "
+                    "profesional de la salud tratante es el competente para determinar lo que "
+                    "necesita un afiliado al Sistema General de Seguridad Social en Salud, en las "
+                    "fases de promoción de la salud, prevención, diagnóstico, tratamiento, "
+                    "rehabilitación y paliación de la enfermedad, sustentado en la autonomía "
+                    "profesional con autorregulación y soportado en la evidencia científica. 6. "
+                    "Corresponsabilidad. El usuario es responsable de seguir las instrucciones y "
+                    "recomendaciones del profesional de la salud tratante y demás miembros del "
+                    "equipo de salud. La corresponsabilidad implica el autocuidado del usuario, el "
+                    "cuidado de la salud de su familia y de la comunidad, así como propender por "
+                    "un ambiente sano, el uso racional y adecuado de los recursos de la UPC que "
+                    "financian los servicios y tecnologías de salud, todo ello para coadyuvar en "
+                    "la obtención de resultados favorables para el mantenimiento y recuperación de "
+                    "su salud. De cualquier manera, la inobservancia de las recomendaciones del "
+                    "tratamiento prescrito no será condicionante del acceso posterior a los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC. 7. "
+                    "Calidad. La provisión de los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC a los afiliados al Sistema General de Seguridad Social en "
+                    "Salud se debe realizar cumpliendo los estándares de calidad, de conformidad "
+                    "con la normatividad vigente, relativa al Sistema Obligatorio de Garantía de "
+                    "Calidad de la Atención de Salud y demás normas relacionadas. 8. "
+                    "Universalidad. Los residentes en el territorio colombiano gozarán "
+                    "efectivamente del derecho fundamental a la salud en todas las etapas de la "
+                    "vida. 9. Eficiencia. El SGSSS debe procurar por la mejor utilización social y "
+                    "económica de los recursos, servicios y tecnologías de salud, disponibles para "
+                    "garantizar el derecho a la salud de toda la población."
+                ),
+                "aplicacion": (
+                    "La integralidad del plan de beneficios de 2025: lo financiado con la UPC "
+                    "incluye todo lo necesario para cumplir la finalidad del servicio. Para "
+                    "servicios de 2026 se cita la Res. 2765 de 2025."
+                ),
+                "keywords": ["integralidad", "UPC", "2025"],
+                "pedazo_para_la_ia": (
+                    "1. Integralidad. Todos los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC para la promoción de la salud, prevención, diagnóstico, "
+                    "tratamiento, rehabilitación y paliación de la enfermedad deben incluir lo "
+                    "necesario para su realización, de tal forma que se cumpla con la finalidad "
+                    "del servicio, según lo prescrito por el profesional tratante."
+                ),
+            },
+            "14": {
+                "titulo": "Servicios y tecnologías de salud",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "contenidos en el presente acto administrativo, deberán ser garantizados por "
+                    "las EPS o las entidades que hagan sus veces y las entidades adaptadas, con "
+                    "cargo a los recursos que reciben para tal fin, en todas las fases de la "
+                    "atención, para todas las enfermedades y condiciones clínicas, sin que "
+                    "trámites de carácter administrativo se conviertan en barreras para el acceso "
+                    "efectivo al derecho a la salud."
+                ),
+                "aplicacion": (
+                    "La EPS garantiza lo financiado con la UPC en todas las fases de la atención, "
+                    "sin que los trámites administrativos sean barreras (plan de 2025)."
+                ),
+                "keywords": ["EPS", "garantizar", "UPC", "barreras"],
+            },
+            "113": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "El presente acto administrativo rige a partir del 1 de enero de 2025 y deroga "
+                    "la Resolución 2366 de 2023."
+                ),
+                "aplicacion": (
+                    "Rigió desde el 1 de enero de 2025 y derogó la Res. 2366 de 2023. La derogó la "
+                    "Res. 2765 de 2025 desde el 1 de enero de 2026."
+                ),
+                "keywords": ["vigencia", "2025", "Resolución 2366"],
+            },
+        },
         "keywords": ["PBS", "UPC", "2718", "cobertura", "plan de beneficios"],
     },
     "RESOLUCION 2765 DE 2025": {
@@ -2553,8 +4514,157 @@ RESOLUCIONES = {
         ),
         "verificada": (
             "05-10-2026 texto de la resolución (copia publicada por ConsultorSalud: título, "
-            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026»"
+            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026». "
+            "24-11-2026: los artículos de abajo, del escaneo firmado con sus cuatro anexos "
+            "(normograma.com, R_MSPS_2765_2025.pdf, 151 páginas) cotejado con la transcripción "
+            "del normograma de la JEP"
         ),
+        "rige_desde_por": "su art. 113: «rige a partir del 1 de enero de 2026»",
+        "rige_desde": "2026-01-01",
+        # 24-11-2026 (G-60, FAMISANAR CO0701 y CO0601): los artículos que cita el escrito
+        # de cobertura del motor (`cobertura_pbs`), copiados del escaneo firmado.
+        "ultimo_articulo": 113,
+        "ultimo_articulo_fuente": (
+            "escaneo firmado, página 33 de 151: «Artículo 113. Vigencia y derogatoria. El "
+            "presente acto administrativo rige a partir del 1 de enero de 2026 y deroga la "
+            "Resolución 2718 de 2024» (cargado el 24-11-2026)"
+        ),
+        "articulos": {
+            "3": {
+                "titulo": "Principios generales (numeral 1: integralidad)",
+                "texto": (
+                    "1. Integralidad. Todos los servicios y tecnologías de salud financiados con "
+                    "recursos de la UPC para la promoción de la salud, prevención, diagnóstico, "
+                    "tratamiento, rehabilitación y paliación de la enfermedad deben incluir lo "
+                    "necesario para su realización, de tal forma que se cumpla con la finalidad "
+                    "del servicio, según lo prescrito por el profesional tratante."
+                ),
+                "aplicacion": "Lo necesario para el servicio va con él (insumos, dispositivos)",
+                "keywords": ["integralidad", "UPC", "lo necesario"],
+            },
+            # 03-12-2026 (tarea 54): copiado del escaneo firmado, página 4 de 151. Lo usa
+            # la cobertura de procedimientos y laboratorio (`cobertura_pbs`, anexos 2 y 3).
+            "6": {
+                "titulo": "Descripción de procedimientos financiados con recursos de la UPC",
+                "texto": (
+                    "Los procedimientos incluidos en el presente acto administrativo, de "
+                    "conformidad con las normas vigentes, se describen en términos de la "
+                    "Clasificación Única de Procedimientos en Salud (CUPS) y se consideran "
+                    "financiados con recursos de la UPC los contenidos en los Anexos Nos. 2 y 3 "
+                    "del presente acto administrativo. Parágrafo 1. Para el Anexo 2 «LISTADO DE "
+                    "PROCEDIMIENTOS EN SALUD FINANCIADOS CON RECURSOS DE LA UPC», se consideran "
+                    "incluidas en esta financiación, todas las subcategorías que conforman cada "
+                    "una de las categorías contenidas en el mismo, salvo aquellas referidas como "
+                    "no financiadas en la nota aclaratoria y las que corresponden a un ámbito "
+                    "diferente al de salud. Parágrafo 2. El Anexo 3 «LISTADO DE PROCEDIMIENTOS "
+                    "DE LABORATORIO CLÍNICO FINANCIADOS CON RECURSOS DE LA UPC» se describe en "
+                    "términos de subcategorías de la Clasificación Única de Procedimientos en "
+                    "Salud (CUPS)."
+                ),
+                "aplicacion": (
+                    "Un procedimiento del Anexo 2 (con su categoría) o del Anexo 3 está "
+                    "financiado con la UPC, salvo las subcategorías de la nota aclaratoria"
+                ),
+                "keywords": ["procedimientos", "CUPS", "Anexo 2", "Anexo 3", "UPC"],
+            },
+            "14": {
+                "titulo": "Servicios y tecnologías de salud",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "contenidos en el presente acto administrativo, deberán ser garantizados por "
+                    "las EPS o las entidades que hagan sus veces y las entidades adaptadas, con "
+                    "cargo a los recursos que reciben para tal fin, en todas las fases de la "
+                    "atención, para todas las enfermedades y condiciones clínicas, sin que "
+                    "trámites de carácter administrativo se conviertan en barreras para el acceso "
+                    "efectivo al derecho a la salud."
+                ),
+                "aplicacion": "La EPS garantiza lo financiado con la UPC",
+                "keywords": ["EPS", "garantizar", "UPC", "barreras"],
+            },
+            "33": {
+                "titulo": "Medicamentos",
+                "texto": (
+                    "Los servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen los medicamentos de acuerdo con las siguientes condiciones: "
+                    "principio activo, concentración, forma farmacéutica y uso específico, en "
+                    "los casos en que se encuentren descritos en el Anexo 1 «Listado de "
+                    "medicamentos financiados con recursos de la Unidad de Pago por "
+                    "Capitación», que hace parte integral de este acto administrativo. Para la "
+                    "financiación deben coincidir todas estas condiciones, según como se "
+                    "encuentren descritas en el listado. Los medicamentos contenidos en el Anexo "
+                    "1 «Listado de Medicamentos financiados con recursos de la UPC», al igual "
+                    "que otros que también se consideren financiados con dichos recursos de la "
+                    "UPC, atendiendo a lo dispuesto en el artículo 109 de la presente "
+                    "resolución, deben ser garantizados de manera efectiva y oportuna por las "
+                    "EPS o las entidades que hagan sus veces y las entidades adaptadas. […] "
+                    "Parágrafo 2. En los casos en que la descripción del medicamento del Anexo 1 "
+                    "«Listado de Medicamentos financiados con recursos de la UPC», que hace parte "
+                    "integral del presente acto administrativo, contenga una sal o un éster "
+                    "determinados, la financiación con recursos de la UPC es específica para "
+                    "dicha composición y no para otras sales o ésteres del medicamento que "
+                    "existan en el mercado."
+                ),
+                "aplicacion": "Medicamentos del Anexo 1: la EPS los garantiza; la sal descrita manda",
+                "keywords": ["medicamentos", "Anexo 1", "UPC", "sal", "éster"],
+            },
+            "40": {
+                "titulo": "Administración de medicamentos",
+                "texto": (
+                    "Para el acceso efectivo a los medicamentos financiados con recursos de la "
+                    "UPC, está incluida toda forma de administración de los mismos, conforme con "
+                    "la prescripción del profesional de la salud tratante. Parágrafo. Los "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC "
+                    "incluyen todo equipo o dispositivo médico para toda forma de "
+                    "administración, como infusión, parenteral o enteral, controlada o regulada, "
+                    "entre otras, de medicamentos financiados con recursos de la UPC, tales "
+                    "como, las bombas de insulina, jeringas pre llenadas, cartuchos o plumas "
+                    "precargadas, de acuerdo con la prescripción médica, ejemplos que no son "
+                    "taxativos, sino enunciativos."
+                ),
+                "aplicacion": "Jeringas, equipos de infusión y demás dispositivos de administración",
+                "keywords": ["administración", "infusión", "jeringa", "dispositivo"],
+            },
+            "50": {
+                "titulo": "Subgrupos de referencia",
+                "texto": (
+                    "Cuando en el articulado o en el listado de medicamentos definidos como "
+                    "servicios y tecnologías de salud financiados con recursos de la UPC, se "
+                    "define un subgrupo de referencia, se deben considerar financiados con "
+                    "recursos de la UPC, todos los medicamentos que contengan los principios "
+                    "activos pertenecientes a dicho subgrupo, según la clasificación "
+                    "internacional ATC, en las concentraciones, formas farmacéuticas y usos que "
+                    "se definen para ellos en el Anexo 1 «Listado de medicamentos financiados "
+                    "con recursos de la UPC», del presente acto administrativo."
+                ),
+                "aplicacion": "Sección A2 del Anexo 1: todo el subgrupo ATC",
+                "keywords": ["subgrupo", "ATC", "Anexo 1"],
+            },
+            "53": {
+                "titulo": "Dispositivos médicos",
+                "texto": (
+                    "En desarrollo del principio de integralidad establecido en el numeral 1 del "
+                    "artículo 3 del presente acto administrativo, las EPS y entidades adaptadas "
+                    "deben garantizar todos los dispositivos médicos, esto es, insumos, "
+                    "suministros y materiales, incluyendo el material de sutura, osteosíntesis y "
+                    "de curación, sin excepción, necesarios e insustituibles para la prestación "
+                    "de los servicios y tecnologías de salud financiados con recursos de la UPC, "
+                    "en el campo de la atención de urgencias, atención ambulatoria o atención "
+                    "con internación, salvo que exista excepción expresa para ellas en este acto "
+                    "administrativo."
+                ),
+                "aplicacion": "Insumos y dispositivos: cubiertos sin listado, salvo excepción expresa",
+                "keywords": ["dispositivos médicos", "insumos", "osteosíntesis", "integralidad"],
+            },
+            "113": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "El presente acto administrativo rige a partir del 1 de enero de 2026 y "
+                    "deroga la Resolución 2718 de 2024."
+                ),
+                "aplicacion": "Rige para los servicios desde el 1-1-2026",
+                "keywords": ["vigencia", "derogatoria", "2718"],
+            },
+        },
         "keywords": ["PBS", "UPC", "2765", "cobertura", "plan de beneficios", "2026"],
     },
     "RESOLUCION 2481 DE 2020": {
@@ -2810,26 +4920,400 @@ RESOLUCIONES = {
         # Descargado del normograma de la Superintendencia Nacional de Salud
         # (resolucion_minsaludps_2335_2023.htm).
         "articulos": {
+            "6": {
+                "titulo": "Proceso administrativo para las atenciones que no requieren autorización",
+                "texto": (
+                    "En los casos en los que no se requiera autorización, de conformidad con lo "
+                    "dispuesto en el artículo 2.5.3.4.7.4 del Decreto número 780 de 2016, para el "
+                    "control administrativo y la gestión de riesgo en salud, se deberá cumplir "
+                    "como mínimo, con los siguientes aspectos técnicos: 6.1. Por parte del "
+                    "prestador de servicios de salud: 6.1.1. Teniendo en cuenta el diagnóstico, la "
+                    "fase de atención o evolución clínica de la persona, se deberá reportar la "
+                    "información sobre la presunción o confirmación diagnóstica de la atención en "
+                    "salud según aplique, haciendo uso de las fichas de notificación del Sistema "
+                    "de Vigilancia en Salud Pública (Sivigila), informe de atención de urgencias, "
+                    "o aquellos que las partes hayan pactado cuando se trate de otros eventos, con "
+                    "el fin de garantizar la gestión del riesgo en salud, el seguimiento "
+                    "administrativo y la representación del afiliado ante el prestador de "
+                    "servicios de salud. 6.1.2. Información periódica a la entidad responsable de "
+                    "pago respecto del proceso de atención y del resultado de esta, de acuerdo con "
+                    "el tipo de diagnóstico, la fase de atención o la evolución clínica de la "
+                    "persona. Las partes establecerán los instrumentos, contenidos y periodicidad "
+                    "con que debe hacerse. 6.2. Por parte del proveedor de tecnologías en salud: "
+                    "Información periódica a la entidad responsable de pago del suministro de la "
+                    "tecnología prescrita por el prestador. 6.3. Por parte de la entidad "
+                    "responsable de pago: 6.3.1. Articulación y definición del prestador de "
+                    "servicios de salud que hace parte de la red integral e integrada de salud y "
+                    "del proveedor de tecnologías en salud, para la atención integral de la "
+                    "condición de salud de la persona, determinando la continuidad en el prestador "
+                    "que está realizando la atención sin autorización o la remisión a otro "
+                    "prestador según las condiciones de salud de la persona. 6.3.2. Gestión "
+                    "administrativa y evaluación de la calidad de la atención brindada al paciente "
+                    "con base en la información recibida por el prestador, señalada en el numeral "
+                    "6.1.2 del presente artículo. 6.3.3. Consolidación de la información, que "
+                    "permita el monitoreo a las atenciones sin autorización, relacionada con el "
+                    "proveedor de tecnologías en salud, prestador de servicios de salud o la red "
+                    "integral e integrada de salud a cargo de los servicios y tecnologías en salud "
+                    "que la persona demande."
+                ),
+                "aplicacion": (
+                    "Lo que hacen prestador, proveedor y entidad cuando la atención no requiere "
+                    "autorización (art. 2.5.3.4.7.4 del Decreto 780): reportes e información "
+                    "periódica, no un permiso previo."
+                ),
+                "keywords": ["sin autorización", "informe", "gestión del riesgo"],
+            },
+            "7": {
+                "titulo": "Gestión del informe de atención de urgencias",
+                "texto": (
+                    "El envío del informe de atención de urgencias establecido en el artículo "
+                    "2.5.3.2.6 del Decreto número 780 de 2016 se efectuará mediante el "
+                    "diligenciamiento de los campos de datos definidos en el Anexo Técnico número "
+                    "1 que hace parte integral de la presente resolución. Así mismo, el informe de "
+                    "atención de urgencias deberá ser enviado a través de los medios de "
+                    "transferencia de información y canales de información transaccionales de que "
+                    "tratan los artículos 16 y 17 de la presente resolución. Cuando el prestador "
+                    "no pueda identificar a la persona que requiere la atención en salud, deberá "
+                    "enviar a la Secretaría de Salud departamental, distrital o municipal de su "
+                    "jurisdicción, según aplique, o a la entidad que haga sus veces, el informe de "
+                    "atención de urgencias en los términos descritos en el inciso anterior, y una "
+                    "vez sea identificada la persona y la entidad responsable de pago, el "
+                    "prestador de servicios de salud deberá allegar el soporte de envío del "
+                    "informe de atención de urgencias. De determinarse que la persona no se "
+                    "encuentra afiliada, el prestador de servicios de salud deberá adelantar el "
+                    "proceso de afiliación de oficio, de que trata el artículo 2.1.5.1.4 del "
+                    "Decreto número 780 de 2016."
+                ),
+                "aplicacion": (
+                    "El informe de atención de urgencias se envía con los campos del Anexo Técnico "
+                    "1; si la persona no está identificada, va a la secretaría de salud, y si no "
+                    "está afiliada se hace la afiliación de oficio."
+                ),
+                "keywords": [
+                    "informe de atención de urgencias",
+                    "Anexo Técnico 1",
+                    "afiliación de oficio",
+                ],
+            },
+            "8": {
+                "titulo": (
+                    "Gestión de la autorización para servicios posteriores a la atención de "
+                    "urgencias sin egreso hospitalario"
+                ),
+                "texto": (
+                    "Una vez el profesional tratante determine que ha finalizado la urgencia, si "
+                    "se requiere la autorización para servicios posteriores sin el egreso "
+                    "hospitalario, el prestador de servicios de salud realizará el siguiente "
+                    "procedimiento, sin que pueda trasladarse al paciente o acudiente: 8.1. El "
+                    "prestador de servicios de salud realizará la solicitud de la autorización "
+                    "mediante el uso de los campos definidos en el Anexo Técnico número 1 de la "
+                    "presente resolución, según corresponda, máximo dentro de las cuatro (4) horas "
+                    "siguientes a la finalización de la atención de urgencias. 8.2. La entidad "
+                    "responsable de pago deberá dar respuesta mediante el uso de los campos "
+                    "definidos en el Anexo Técnico número 1 de la presente resolución, dentro de "
+                    "las dos (2) horas siguientes al recibo de la solicitud. En caso de que ésta "
+                    "considere que el servicio pudiera prestarse por parte de otro prestador, "
+                    "realizará las acciones correspondientes al proceso de referencia y "
+                    "contrarreferencia, de que tratan los artículos 11 y 12 de la presente "
+                    "resolución, de modo que el traslado efectivo se produzca dentro de las doce "
+                    "(12) horas posteriores a su solicitud, siempre que no se ponga en riesgo la "
+                    "vida e integridad de la persona, según concepto del profesional tratante. "
+                    "8.3. Cuando la entidad responsable de pago requiera información clínica "
+                    "adicional a la contenida en el Anexo Técnico número 1 de esta resolución, "
+                    "para dar respuesta a la solicitud de autorización, deberá solicitarla al "
+                    "prestador de servicios de salud dentro de las dos (2) horas siguientes a la "
+                    "recepción de la solicitud de autorización, disponiendo de las dos (2) horas "
+                    "siguientes para dar respuesta. Recibida la información adicional, la entidad "
+                    "responsable de pago deberá dar respuesta dentro de la siguiente hora. El "
+                    "silencio por parte del prestador de servicios de salud no exime a la entidad "
+                    "responsable de pago de la obligación frente a la gestión en salud de la "
+                    "persona, por lo que deberá adelantar la gestión oportuna del proceso de "
+                    "referencia de modo que se garantice la calidad y oportunidad en la atención "
+                    "de su afiliado. 8.4. Si la entidad responsable de pago no emite respuesta en "
+                    "los términos establecidos en el presente artículo, el prestador de servicios "
+                    "de salud continuará la atención conforme con lo solicitado y facturará "
+                    "anexando la evidencia del envío de la solicitud de la autorización a esa "
+                    "entidad, la cual no podrá formular glosa a la factura con el argumento de "
+                    "tratarse de un servicio no autorizado o que el prestador de servicios de "
+                    "salud no pertenece a su red integral e integrada de salud. PARÁGRAFO. De no "
+                    "identificarse a la persona, el prestador de servicios de salud deberá enviar "
+                    "a la Secretaría de Salud del orden departamental, distrital o municipal de su "
+                    "jurisdicción, según aplique, la solicitud de autorización posterior a la "
+                    "atención de urgencias; una vez sea identificada, deberá allegar copia a la "
+                    "entidad responsable de pago correspondiente."
+                ),
+                "aplicacion": (
+                    "Terminada la urgencia, el prestador pide la autorización en máximo 4 horas y "
+                    "la entidad responde en 2. Si la entidad no responde a tiempo, el prestador "
+                    "sigue la atención y factura con la prueba de la solicitud, y la entidad no "
+                    "puede glosar por «servicio no autorizado» ni por estar fuera de su red "
+                    "(numeral 8.4)."
+                ),
+                "keywords": [
+                    "autorización",
+                    "posterior a urgencias",
+                    "cuatro horas",
+                    "dos horas",
+                    "no podrá formular glosa",
+                ],
+                "familias": ["AU"],
+                "pedazo_para_la_ia": (
+                    "8.4. Si la entidad responsable de pago no emite respuesta en los términos "
+                    "establecidos en el presente artículo, el prestador de servicios de salud "
+                    "continuará la atención conforme con lo solicitado y facturará anexando la "
+                    "evidencia del envío de la solicitud de la autorización a esa entidad, la cual "
+                    "no podrá formular glosa a la factura con el argumento de tratarse de un "
+                    "servicio no autorizado o que el prestador de servicios de salud no pertenece "
+                    "a su red integral e integrada de salud."
+                ),
+            },
+            "9": {
+                "titulo": (
+                    "Gestión de la autorización para servicios en atención electiva o programable "
+                    "ambulatorio u hospitalario"
+                ),
+                "texto": (
+                    "La solicitud de autorización para los servicios electivos, es decir aquellos "
+                    "servicios en salud que se pueden prestar de manera programada, prioritarios o "
+                    "no prioritarios, según criterio del profesional tratante, será realizada por "
+                    "el prestador de servicios de salud mediante el uso de los campos definidos en "
+                    "el Anexo Técnico número 1 de la presente resolución, sin que este trámite "
+                    "pueda ser trasladado al paciente o acudiente. De conformidad con el artículo "
+                    "2.5.3.4.7.3 del Decreto número 780 de 2016, las entidades responsables de "
+                    "pago deberán priorizar la autorización integral para servicios en la atención "
+                    "electiva o programable ambulatorio u hospitalario que garanticen la "
+                    "integralidad y continuidad del proceso de atención, dependiendo de la "
+                    "condición de salud a criterio del profesional tratante, o si se trata de una "
+                    "población de especial protección, teniendo en cuenta el siguiente "
+                    "procedimiento: 9.1. Procedimiento para la gestión de la autorización de "
+                    "servicios y tecnologías en salud electivas en atención prioritaria y en caso "
+                    "de poblaciones de especial protección La autorización de los servicios y "
+                    "tecnologías en salud que se presten o provean a las poblaciones especiales "
+                    "señaladas en el artículo 105 del Decreto Ley 2106 de 2019 y, cuando a juicio "
+                    "del profesional tratante, se requiera atención prioritaria según la condición "
+                    "de salud que origina la solicitud, en la que si bien no pone en riesgo la "
+                    "vida ni las funciones vitales de la persona en el futuro inmediato, si genera "
+                    "un incremento potencial en el nivel de compromiso funcional, anatómico o "
+                    "riesgo de complicaciones o secuelas si no cuenta con una atención oportuna, "
+                    "se sujetará al siguiente procedimiento: 9.1.1. El prestador de servicios de "
+                    "salud deberá remitir la solicitud de autorización a la entidad responsable de "
+                    "pago, utilizando los campos definidos en el Anexo Técnico número 1 de la "
+                    "presente resolución. 9.1.2. Recibida la solicitud de autorización, la entidad "
+                    "responsable de pago tendrá un plazo máximo de dos (2) días calendario para "
+                    "autorizar los servicios de salud o las tecnologías en salud, garantizando la "
+                    "disponibilidad y oportunidad. Dentro del mismo término, la entidad "
+                    "responsable de pago deberá comunicarle a la persona la fecha y hora, el "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud "
+                    "autorizado y al prestador de servicios de salud solicitante, la gestión de la "
+                    "autorización. 9.1.3. Si la entidad responsable de pago no responde al "
+                    "prestador de servicios de salud en los términos establecidos en el numeral "
+                    "9.1.2. del presente artículo y si el prestador cuenta con el servicio "
+                    "requerido habilitado, prestará la atención y facturará anexando la evidencia "
+                    "del envío de la solicitud a la entidad responsable de pago, sin que esta "
+                    "pueda formular glosa a la factura con el argumento de tratarse de un servicio "
+                    "no autorizado o que no pertenece a su red integral e integrada de salud. De "
+                    "no contar con el servicio requerido habilitado o la capacidad disponible para "
+                    "responder a la atención, el prestador realizará las acciones del proceso "
+                    "referencia y contrarreferencia, en los términos señalados en los artículos 11 "
+                    "y 12 de la presente resolución. 9.2. Procedimiento para la gestión de la "
+                    "autorización en los servicios y tecnologías en salud electivas en atención no "
+                    "prioritaria: 9.2.1. Prescritos los servicios y tecnologías en salud, el "
+                    "prestador de servicios de salud deberá remitir la solicitud de autorización a "
+                    "la entidad responsable de pago diligenciando los campos definidos en el Anexo "
+                    "Técnico número 1 de la presente resolución. 9.2.2. Recibida la solicitud de "
+                    "autorización, la entidad responsable de pago dispondrá de un plazo máximo de "
+                    "cinco (5) días calendario para definir el prestador de servicios de salud o "
+                    "proveedor de tecnologías en salud, garantizando la disponibilidad y "
+                    "oportunidad. Dentro del mismo término, comunicará a la persona el prestador "
+                    "de servicios de salud o proveedor de tecnologías en salud autorizado, la "
+                    "fecha y hora en que se hará la prestación o provisión del servicio o "
+                    "tecnologías en salud, y si la entidad responsable de pago no responde al "
+                    "prestador de servicios de salud en los términos establecidos en este numeral "
+                    "del presente artículo y el prestador tiene el servicio requerido habilitado, "
+                    "prestará la atención y facturará anexando la evidencia del envío de la "
+                    "solicitud de la autorización a la entidad responsable de pago sin que esta "
+                    "pueda glosar la factura con el argumento de tratarse de un servicio no "
+                    "autorizado o que no pertenece a la red integral e integrada de salud de la "
+                    "entidad responsable de pago. De no contar el prestador con el servicio "
+                    "requerido habilitado o la capacidad disponible para responder a la atención, "
+                    "realizará las acciones correspondientes el proceso referencia y "
+                    "contrarreferencia, señalados en los artículos 11 y 12 de la presente "
+                    "resolución. PARÁGRAFO 1o. La persona que no esté de acuerdo con el prestador "
+                    "de servicios de salud o proveedor de tecnologías en salud asignado, en "
+                    "ejercicio de su derecho a la libre elección podrá solicitar el cambio dentro "
+                    "de las opciones disponibles de la red integral e integrada de salud de la "
+                    "entidad responsable de pago, quién deberá dar respuesta en los términos "
+                    "establecidos en el presente artículo, sobre la gestión de la autorización "
+                    "para servicios en la atención electiva o programable, ambulatorio u "
+                    "hospitalario. PARÁGRAFO 2o. Solo podrán anularse autorizaciones de servicios "
+                    "y tecnologías en salud que no hayan sido prestados o provistos. En este caso, "
+                    "la entidad responsable de pago deberá autorizar de manera inmediata la "
+                    "prestación o provisión del servicio o tecnología en otro prestador de "
+                    "servicios de salud o proveedor de tecnologías en salud de su red integral e "
+                    "integrada. PARÁGRAFO 3o. En ningún caso se podrá trasladar a la persona o a "
+                    "su acudiente, ningún trámite, incluido el de cotizaciones de precios de "
+                    "servicios o tecnologías en salud o documento que haga sus veces, para obtener "
+                    "la autorización de servicios por parte de la entidad responsable de pago."
+                ),
+                "aplicacion": (
+                    "La autorización de lo electivo la pide el prestador, nunca el paciente. La "
+                    "entidad tiene 2 días calendario si es prioritario o población especial, y 5 "
+                    "si no lo es. Si no responde y el prestador tiene el servicio habilitado, "
+                    "presta, factura con la prueba de la solicitud y la entidad no puede glosar "
+                    "por «servicio no autorizado» (numerales 9.1.3 y 9.2.2)."
+                ),
+                "keywords": [
+                    "autorización",
+                    "electiva",
+                    "dos días",
+                    "cinco días",
+                    "no podrá glosar",
+                ],
+                "familias": ["AU"],
+                "pedazo_para_la_ia": (
+                    "9.2.2. Recibida la solicitud de autorización, la entidad responsable de pago "
+                    "dispondrá de un plazo máximo de cinco (5) días calendario para definir el "
+                    "prestador de servicios de salud o proveedor de tecnologías en salud (…) si la "
+                    "entidad responsable de pago no responde al prestador de servicios de salud en "
+                    "los términos establecidos en este numeral del presente artículo y el "
+                    "prestador tiene el servicio requerido habilitado, prestará la atención y "
+                    "facturará anexando la evidencia del envío de la solicitud de la autorización "
+                    "a la entidad responsable de pago sin que esta pueda glosar la factura con el "
+                    "argumento de tratarse de un servicio no autorizado (…)"
+                ),
+            },
+            "10": {
+                "titulo": "Vigencia de las autorizaciones y fórmulas médicas",
+                "texto": (
+                    "Las autorizaciones y fórmulas médicas, tendrán las siguientes vigencias: "
+                    "10.1. Servicios y tecnologías en salud posteriores a la atención de urgencia "
+                    "sin egreso hospitalario: 10.1.1. Para las autorizaciones específicas, que "
+                    "corresponden a un servicio o tecnología individual, estas tendrán una "
+                    "vigencia de cuarenta y ocho (48) horas contadas desde la recepción de la "
+                    "autorización por parte del prestador de servicios de salud o del vencimiento "
+                    "del término para la respuesta por parte de la entidad responsable de pago "
+                    "establecido en el artículo 8 de la presente resolución, tiempo durante el "
+                    "cual, el prestador deberá garantizar las atenciones pertinentes, incluso si "
+                    "hay lugar al traslado hospitalario. Esta vigencia podrá ser prorrogable por "
+                    "un tiempo equivalente ante situaciones operativas que le imposibilitaron al "
+                    "prestador de servicios de salud su realización durante la vigencia inicial, "
+                    "sin que se constituya en práctica reiterativa injustificada por parte del "
+                    "prestador de servicios de salud. 10.1.2. Para las autorizaciones integrales, "
+                    "que, corresponden a un conjunto de servicios y tecnologías en salud según la "
+                    "condición o condiciones en salud de la persona, la vigencia será aquella que "
+                    "determine la entidad responsable de pago al momento de expedirlas. 10.2. "
+                    "Servicios y tecnologías en servicios de salud electivos: la vigencia de la "
+                    "autorización para servicios y tecnologías en servicios de salud electivos "
+                    "será como mínimo de sesenta (60) días calendario contados a partir de la "
+                    "fecha de su expedición, salvo para los siguientes casos: 10.2.1. El oxígeno "
+                    "domiciliario y los dispositivos relacionados con la atención para personas "
+                    "con condiciones crónicas se expedirá por una única vez y mantendrá su "
+                    "vigencia hasta tanto el profesional tratante disponga que no se requiere. "
+                    "10.2.2. Para personas con condiciones de salud crónicas con manejo "
+                    "farmacológico, las entidades responsables de pago garantizarán la continuidad "
+                    "en el suministro de los medicamentos, mediante la prescripción por periodos "
+                    "no menores a noventa (90) días calendario con entregas no inferiores a un (1) "
+                    "mes. La entidad responsable de pago deberá garantizar la gestión de las "
+                    "condiciones de salud de su población en estos casos, para lo cual debe "
+                    "implementar procesos de seguimiento y monitoreo, con el fin de identificar la "
+                    "adherencia y la pertinencia de continuar con el oxígeno domiciliario y "
+                    "dispositivos relacionados o la necesidad de valoración médica para el ajuste "
+                    "en la prescripción de medicamentos y tecnologías en salud, sin entenderse "
+                    "este proceso como una nueva autorización. PARÁGRAFO. En los acuerdos de "
+                    "voluntades, las partes podrán establecer vigencias superiores a un mes para "
+                    "la entrega de medicamentos en personas con determinadas condiciones de salud "
+                    "y dificultades de accesibilidad geográfica, con el fin de optimizar trámites "
+                    "administrativos."
+                ),
+                "aplicacion": (
+                    "Cuánto dura una autorización: 48 horas la específica posterior a urgencias "
+                    "(prorrogable), y mínimo 60 días calendario la de lo electivo. Sirve contra la "
+                    "glosa por «autorización vencida»."
+                ),
+                "keywords": [
+                    "vigencia de la autorización",
+                    "48 horas",
+                    "60 días",
+                    "autorización vencida",
+                ],
+            },
+            "19": {
+                "titulo": "Transitoriedad",
+                "texto": (
+                    "Las entidades responsables de pago, los prestadores de servicios de salud y "
+                    "los proveedores de tecnologías en salud, deberán implementar las "
+                    "disposiciones establecidas en la presente resolución, de acuerdo con el "
+                    "siguiente cronograma y clasificación de las entidades, así: Tipo de entidad "
+                    "Fecha de inicio Grupo 1: Prestadores de Servicios de Salud con servicios de "
+                    "alta complejidad habilitados y activos en REPS al 2 de septiembre de 2024 "
+                    "según el listado dispuesto por el Ministerio en el micrositio de FEV-RIPS en "
+                    "el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y las Entidades Responsables de Pago 1o de febrero de 2025 Grupo 2: "
+                    "Prestadores de Servicios de Salud con servicios de mediana complejidad "
+                    "habilitados y activos en REPS al 2 de septiembre de 2024 según el listado "
+                    "dispuesto por el Ministerio en el micrositio de FEV-RIPS en el siguiente "
+                    "enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "1° de abril de 2025 Grupo 3: Prestadores de Servicios de Salud con servicios "
+                    "de baja complejidad, profesionales independientes no obligados a FEV en salud "
+                    "y entidades con objeto social diferente habilitados y activos en REPS al 2 de "
+                    "septiembre de 2024 según el listado dispuesto por el Ministerio en el "
+                    "micrositio de FEV-RIPS en el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y los Proveedores de Tecnologías en Salud en el marco del Decreto número 441 "
+                    "de 2022 incorporado en el Decreto número 780 de 2016 1o de junio de 2025"
+                ),
+                "aplicacion": (
+                    "Texto vigente, el de la Res. 1886 de 2024: la Res. 2335 rige para el grupo 1 "
+                    "(alta complejidad, como el HUS) y las entidades responsables de pago desde el "
+                    "1 de febrero de 2025."
+                ),
+                "keywords": ["transitoriedad", "grupo 1", "1 de febrero de 2025"],
+            },
             "20": {
                 "titulo": "Derogatorias",
                 "texto": (
-                    "El presente acto administrativo deroga la Resolucion numero 3047 de "
-                    "2008 y sus modificatorias, la Resolucion numero 416 de 2009 y la "
-                    "Resolucion numero 4331 de 2012, asi como la Resolucion numero 3253 "
-                    "de 2009; a partir del 1 de abril de 2026."
+                    "El presente acto administrativo deroga la Resolución número 3047 de 2008 y "
+                    "sus modificatorias, la Resolución número 416 de 2009 y la Resolución número "
+                    "4331 de 2012, así como la Resolución número 3253 de 2009; a partir del 1 de "
+                    "abril de 2026."
                 ),
                 "aplicacion": (
-                    "Texto vigente tras la modificacion del articulo 2 de la Resolucion "
-                    "1886 de 2024. Es la prueba de que la Res. 3047 de 2008 ya no rige "
-                    "para servicios prestados desde el 1 de abril de 2026. Para los "
-                    "anteriores a esa fecha la 3047 SI era aplicable."
+                    "Texto vigente tras la modificacion del articulo 2 de la Resolucion 1886 de "
+                    "2024. Es la prueba de que la Res. 3047 de 2008 ya no rige para servicios "
+                    "prestados desde el 1 de abril de 2026. Para los anteriores a esa fecha la "
+                    "3047 SI era aplicable."
                 ),
+                "keywords": ["derogatorias", "Resolución 3047", "1 de abril de 2026"],
+            },
+            "21": {
+                "titulo": "Vigencia",
+                "texto": "La presente resolución rige a partir de su expedición.",
+                "aplicacion": (
+                    "Rige desde su expedición (29-12-2023); desde cuándo se aplica lo dice el art. "
+                    "19."
+                ),
+                "keywords": ["vigencia"],
             },
         },
         "verificada": (
-            "25-08-2026 PDF oficial MinSalud (objeto de la resolución) · "
-            "27-08-2026 normograma Supersalud (artículo 20, derogatorias)"
+            "25-08-2026 PDF oficial MinSalud (objeto de la resolución) · 27-08-2026 "
+            "normograma Supersalud (artículo 20, derogatorias) · 01-12-2026 (Fase 1, "
+            "MG-36): arts. 6, 7, 8, 9, 10, 19, 20, 21, texto literal del normograma de la "
+            "Supersalud (resolucion_minsaludps_2335_2023.htm)"
         ),
+        "rige_desde_por": (
+            "su art. 19 (texto de la Res. 1886 de 2024): grupo 1, prestadores de alta "
+            "complejidad y entidades responsables de pago, en el que está el HUS"
+        ),
+        "rige_desde": "2025-02-01",
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_2335_2023.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 21. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 21,
         "keywords": [
             "acuerdos de voluntades",
             "ejecucion del contrato",
@@ -2892,6 +5376,1209 @@ RESOLUCIONES = {
             "mantenimiento equipos",
             "calidad",
         ],
+    },
+    "RESOLUCION 220 DE 2024": {
+        "nombre": "Resolución 220 del 15 de febrero de 2024 (MinSalud)",
+        "titulo": (
+            "Por medio de la cual se establecen los términos y condiciones para el reporte "
+            "de información por parte de departamentos y distritos sobre la facturación "
+            "que los prestadores de servicios de salud, públicos, privados y mixtos "
+            "radican por concepto de la atención de urgencias de la población migrante no "
+            "afiliada"
+        ),
+        "ambito": (
+            "Reporte de departamentos y distritos sobre la facturación de urgencias de "
+            "migrantes no afiliados"
+        ),
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.670 del 15-02-2024. Arts. 3, 4 y 5 modificados por la Res. "
+            "1058 de 2024. Es una obligación de reporte de las entidades territoriales, no "
+            "una regla de pago de la factura. Ficha sin artículos: los que se vayan a "
+            "citar en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0220_2024): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["migrantes", "urgencias", "población migrante no afiliada", "reporte"],
+    },
+    "RESOLUCION 627 DE 2024": {
+        "nombre": "Resolución 627 del 15 de abril de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se modifica la Resolución número 2284 de 2023 respecto de su "
+            "transitoriedad"
+        ),
+        "ambito": (
+            "Transitoriedad de la Res. 2284 de 2023 (manual de devoluciones, glosas y respuestas)"
+        ),
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.730 del 17-04-2024. Su art. 1 cambió el art. 12 de la Res. "
+            "2284 de 2023; ese artículo lo volvió a cambiar el art. 1 de la Res. 1885 de "
+            "2024, que es el texto que rige. Ficha sin artículos: los que se vayan a citar "
+            "en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0627_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0627_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0627_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 2o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 2,
+        "articulos": {
+            "1": {
+                "titulo": "Modifica el artículo 12 (transitoriedad) de la Resolución 2284 de 2023",
+                "texto": (
+                    "Modifíquese el artículo 12 de la Resolución número 2284 de 2023, el cual "
+                    "quedará así: “Artículo 12. Transitoriedad. Las entidades responsables de "
+                    "pago, los prestadores de servicios de salud y los proveedores de tecnologías "
+                    "en salud deberán implementar las disposiciones de la presente resolución para "
+                    "los servicios y tecnologías en salud prestados y facturados a partir del 1 de "
+                    "octubre de 2024. Para los servicios y tecnologías en salud prestados hasta el "
+                    "30 de septiembre de 2024, estas entidades dispondrán hasta el 31 de marzo de "
+                    "2025 para radicar las cuentas y, hasta el 30 de junio de 2025 para adelantar "
+                    "los procesos de auditoría conforme con lo dispuesto en la Resolución número "
+                    "3047 de 2008, sus modificatorias y la Resolución número 3253 de 2009”."
+                ),
+                "aplicacion": (
+                    "OJO: es un texto que ya no rige. La Res. 1885 de 2024 volvió a cambiar ese "
+                    "art. 12 (por grupos, desde el 1 de febrero de 2025). Sirve solo para saber "
+                    "qué decía la norma entre abril y septiembre de 2024."
+                ),
+                "keywords": ["transitoriedad", "1 de octubre de 2024", "Resolución 3047"],
+            },
+            "2": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su publicación y modifica "
+                    "el artículo 12 de la Resolución número 2284 de 2023."
+                ),
+                "aplicacion": "Rige desde su publicación y modifica el art. 12 de la Res. 2284 de 2023.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["transitoriedad", "2284", "manual único", "627"],
+    },
+    "RESOLUCION 636 DE 2024": {
+        "nombre": "Resolución 636 del 15 de abril de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se modifica la Resolución número 2335 de 2023 en cuanto a su "
+            "transitoriedad"
+        ),
+        "ambito": "Transitoriedad de la Res. 2335 de 2023 (acuerdos de voluntades)",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.730 del 17-04-2024. Cambió los arts. 19 (desde el "
+            "1-10-2024) y 20 (deroga la Res. 3047 de 2008 y la 3253 de 2009 desde el "
+            "1-07-2025) de la Res. 2335 de 2023; esos dos artículos los volvió a cambiar "
+            "la Res. 1886 de 2024. Ficha sin artículos: los que se vayan a citar en un "
+            "escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0636_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, 3, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0636_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0636_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 3,
+        "articulos": {
+            "1": {
+                "titulo": "Modifica el artículo 19 (transitoriedad) de la Resolución 2335 de 2023",
+                "texto": (
+                    "Modifíquese el artículo 19 de la Resolución número 2335 de 2023, el cual "
+                    "quedará así: “Artículo 19. Transitoriedad. A partir del 1 de octubre de 2024, "
+                    "las entidades responsables de pago, los prestadores de servicios de salud y "
+                    "los proveedores de tecnologías en salud deberán implementar las disposiciones "
+                    "establecidas en la presente resolución”."
+                ),
+                "aplicacion": (
+                    "OJO: ya no rige. La Res. 1886 de 2024 volvió a cambiar ese art. 19 (por "
+                    "grupos, desde el 1 de febrero de 2025)."
+                ),
+                "keywords": ["transitoriedad", "acuerdos de voluntades"],
+            },
+            "2": {
+                "titulo": "Modifica el artículo 20 (derogatorias) de la Resolución 2335 de 2023",
+                "texto": (
+                    "Modifíquese el artículo 20 de la Resolución número 2335 de 2023, el cual "
+                    "quedará así: “Artículo 20. Derogatorias. El presente acto administrativo "
+                    "deroga la Resolución número 3047 de 2008, sus modificatorias y la Resolución "
+                    "número 3253 de 2009, a partir del 1 de julio de 2025”."
+                ),
+                "aplicacion": (
+                    "OJO: ya no rige. La Res. 1886 de 2024 movió la derogatoria de la Res. 3047 de "
+                    "2008 al 1 de abril de 2026."
+                ),
+                "keywords": ["derogatorias", "Resolución 3047"],
+            },
+            "3": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su publicación y modifica "
+                    "los artículos 19 y 20 de la Resolución número 2335 de 2023."
+                ),
+                "aplicacion": (
+                    "Rige desde su publicación y modifica los arts. 19 y 20 de la Res. 2335 de "
+                    "2023."
+                ),
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["acuerdos de voluntades", "transitoriedad", "2335", "636"],
+    },
+    "RESOLUCION 1884 DE 2024": {
+        "nombre": "Resolución 1884 del 30 de septiembre de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se modifica la Resolución número 2275 de 2023 y se dictan otras "
+            "disposiciones"
+        ),
+        "ambito": "RIPS como soporte de la FEV: transición y Anexo Técnico 2 de la Res. 2275 de 2023",
+        "vigente": False,
+        "derogada_desde": "2026-05-14",
+        "derogada_por": (
+            "la derogó el artículo 23 de la Resolución 948 del 14 de mayo de 2026, que "
+            "rige desde su expedición"
+        ),
+        "notas": (
+            "Diario Oficial 52.896 del 01-10-2024. Cambió el art. 21 (transición) y el "
+            "Anexo Técnico 2 de la Res. 2275 de 2023. Para servicios anteriores al "
+            "14-05-2026 puede ser la aplicable. Ficha sin artículos: los que se vayan a "
+            "citar en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1884_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 2, 3, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1884_2024.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1884_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 3,
+        "articulos": {
+            "2": {
+                "titulo": "Modifica el Anexo Técnico 2 de la Resolución 2275 de 2023",
+                "texto": (
+                    "Modificar el anexo técnico 2 de la Resolución número 2275 de 2023 el cual "
+                    "quedará como se anexa en el presente acto administrativo."
+                ),
+                "aplicacion": (
+                    "Cambió los campos adicionales del sector salud en la factura electrónica. La "
+                    "derogó la Res. 948 de 2026 desde el 14 de mayo de 2026: sirve para facturas "
+                    "de su época."
+                ),
+                "keywords": ["Anexo Técnico 2", "factura electrónica", "Resolución 2275"],
+            },
+            "3": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su expedición y modifica "
+                    "el artículo 21 y el Anexo Técnico 2 de la Resolución número 2275 de 2023."
+                ),
+                "aplicacion": (
+                    "Rigió desde su expedición y modificó el art. 21 y el Anexo Técnico 2 de la "
+                    "Res. 2275 de 2023."
+                ),
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["RIPS", "FEV", "2275", "1884", "derogada"],
+    },
+    "RESOLUCION 1886 DE 2024": {
+        "nombre": "Resolución 1886 del 30 de septiembre de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se modifica la Resolución número 2335 de 2023 modificada por la "
+            "Resolución número 636 de 2024 y, se dictan otras disposiciones"
+        ),
+        "ambito": (
+            "Acuerdos de voluntades: cronograma por grupos y Anexo Técnico 1 de la Res. "
+            "2335 de 2023"
+        ),
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.896 del 01-10-2024. Cambió los arts. 19 (grupo 1 desde el "
+            "1-02-2025, grupo 2 desde el 1-04-2025, grupo 3 desde el 1-06-2025) y 20 "
+            "(derogatorias) y el Anexo Técnico 1 de la Res. 2335 de 2023. Rige desde su "
+            "expedición. Ficha sin artículos: los que se vayan a citar en un escrito se "
+            "cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1886_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, 3, 4, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1886_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1886_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 4o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 4,
+        "articulos": {
+            "1": {
+                "titulo": "Modifica el artículo 19 (transitoriedad) de la Resolución 2335 de 2023",
+                "texto": (
+                    "Modifíquese el artículo 19 de la Resolución número 2335 de 2023 modificado "
+                    "por el artículo 1o de la Resolución número 636 de 2024, el cual quedará así: "
+                    "“Artículo 19. Transitoriedad. Las entidades responsables de pago, los "
+                    "prestadores de servicios de salud y los proveedores de tecnologías en salud, "
+                    "deberán implementar las disposiciones establecidas en la presente resolución, "
+                    "de acuerdo con el siguiente cronograma y clasificación de las entidades, así: "
+                    "Tipo de entidad Fecha de inicio Grupo 1: Prestadores de Servicios de Salud "
+                    "con servicios de alta complejidad habilitados y activos en REPS al 2 de "
+                    "septiembre de 2024 según el listado dispuesto por el Ministerio en el "
+                    "micrositio de FEV-RIPS en el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y las Entidades Responsables de Pago 1o de febrero de 2025 Grupo 2: "
+                    "Prestadores de Servicios de Salud con servicios de mediana complejidad "
+                    "habilitados y activos en REPS al 2 de septiembre de 2024 según el listado "
+                    "dispuesto por el Ministerio en el micrositio de FEV-RIPS en el siguiente "
+                    "enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "1° de abril de 2025 Grupo 3: Prestadores de Servicios de Salud con servicios "
+                    "de baja complejidad, profesionales independientes no obligados a FEV en salud "
+                    "y entidades con objeto social diferente habilitados y activos en REPS al 2 de "
+                    "septiembre de 2024 según el listado dispuesto por el Ministerio en el "
+                    "micrositio de FEV-RIPS en el siguiente enlace "
+                    "https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/listado-pss-reps-2024.zip "
+                    "y los Proveedores de Tecnologías en Salud en el marco del Decreto número 441 "
+                    "de 2022 incorporado en el Decreto número 780 de 2016 1o de junio de 2025"
+                ),
+                "aplicacion": (
+                    "Es el texto vigente del art. 19: la Res. 2335 rige por grupos; para el grupo "
+                    "1 (alta complejidad, como el HUS) y las entidades responsables de pago, desde "
+                    "el 1 de febrero de 2025."
+                ),
+                "keywords": ["transitoriedad", "grupo 1", "1 de febrero de 2025"],
+            },
+            "2": {
+                "titulo": "Modifica el artículo 20 (derogatorias) de la Resolución 2335 de 2023",
+                "texto": (
+                    "Modifíquese el artículo 20 de la Resolución número 2335 de 2023 modificado "
+                    "por el artículo 2o de la Resolución número 636 de 2024, el cual quedará así: "
+                    "“Artículo 20. Derogatorias. El presente acto administrativo deroga la "
+                    "Resolución número 3047 de 2008 y sus modificatorias, la Resolución número 416 "
+                    "de 2009 y la Resolución número 4331 de 2012, así como la Resolución número "
+                    "3253 de 2009; a partir del 1 de abril de 2026”."
+                ),
+                "aplicacion": (
+                    "Es el texto vigente del art. 20: las Res. 3047 de 2008, 416 de 2009, 4331 de "
+                    "2012 y 3253 de 2009 quedan derogadas desde el 1 de abril de 2026."
+                ),
+                "keywords": ["derogatorias", "Resolución 3047", "1 de abril de 2026"],
+            },
+            "3": {
+                "titulo": "Modifica el Anexo Técnico 1 de la Resolución 2335 de 2023",
+                "texto": (
+                    "Modifíquese el Anexo Técnico número 1o de la Resolución número 2335 de 2023, "
+                    "el cual quedará conforme al Anexo Técnico número 1o que hace parte integral "
+                    "de la presente resolución."
+                ),
+                "aplicacion": (
+                    "Cambia los campos de datos de contacto, autorizaciones, referencia y "
+                    "contrarreferencia."
+                ),
+                "keywords": ["Anexo Técnico 1", "autorizaciones"],
+            },
+            "4": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de su expedición y modifica los "
+                    "artículos 19 y 20 y el Anexo Técnico número 1 de la Resolución número 2335 de "
+                    "2023."
+                ),
+                "aplicacion": "Rige desde su expedición (30-09-2024).",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["acuerdos de voluntades", "2335", "cronograma", "1886"],
+    },
+    "RESOLUCION 227 DE 2024": {
+        "nombre": "Resolución 227 del 19 de febrero de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se adopta la metodología para definir el presupuesto máximo a "
+            "asignar a las Entidades Promotoras de Salud (EPS) de los Regímenes "
+            "Contributivo y Subsidiado y demás Entidades Adaptadas para la vigencia 2023"
+        ),
+        "ambito": "Metodología del presupuesto máximo de la vigencia 2023",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.674 del 19-02-2024. Es la del presupuesto máximo de 2023: "
+            "no la de 2025 ni la de 2026 (para esas, la Res. 67 de 2025). Ficha sin "
+            "artículos: los que se vayan a citar en un escrito se cargan, literales, en la "
+            "Fase 1 del plan de normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0227_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, 3, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0227_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0227_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 3,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto adoptar la metodología para la "
+                    "definición del presupuesto máximo a asignar a las Entidades Promotoras de "
+                    "Salud (EPS) de los regímenes contributivo y subsidiado y demás Entidades "
+                    "Adaptadas para la vigencia 2023, contenida en el anexo técnico que hace parte "
+                    "integral de la presente resolución."
+                ),
+                "aplicacion": (
+                    "La metodología del presupuesto máximo de la vigencia 2023 para las EPS y "
+                    "entidades adaptadas."
+                ),
+                "keywords": ["presupuesto máximo", "vigencia 2023", "metodología"],
+            },
+            "2": {
+                "titulo": "Ámbito de aplicación",
+                "texto": (
+                    "Las disposiciones contenidas en la presente resolución aplican a las "
+                    "Entidades Promotoras de Salud (EPS) de los regímenes contributivo y "
+                    "subsidiado, las demás Entidades Adaptadas y a la Administradora de los "
+                    "Recursos del Sistema General de Seguridad Social en Salud (ADRES)."
+                ),
+                "aplicacion": (
+                    "Aplica a las EPS de ambos regímenes, a las entidades adaptadas y a la ADRES."
+                ),
+                "keywords": ["ámbito", "ADRES"],
+            },
+            "3": {
+                "titulo": "Vigencia",
+                "texto": "La presente resolución rige a partir de su publicación.",
+                "aplicacion": "Rige desde su publicación.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["presupuesto máximo", "2023", "no UPC", "227"],
+    },
+    "RESOLUCION 740 DE 2024": {
+        "nombre": "Resolución 740 del 30 de abril de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se actualiza el procedimiento de acceso, reporte de prescripción, "
+            "suministro, verificación, control, pago y análisis de la información de "
+            "tecnologías en salud y servicios complementarios no financiadas con recursos "
+            "de la UPC y se dictan otras disposiciones"
+        ),
+        "ambito": "Lo no financiado con UPC (MIPRES): acceso, prescripción, suministro y pago",
+        "vigente": False,
+        "derogada_desde": "2026-11-06",
+        "derogada_por": (
+            "la derogó el artículo 60 de la Resolución 1816 de 2026 al terminar su "
+            "transición de tres meses; el normograma de la Supersalud anota «derogada a "
+            "partir del 6 de noviembre de 2026»"
+        ),
+        "notas": (
+            "Diario Oficial 52.744 del 02-05-2024. La modificó la Res. 2622 de 2024. Para "
+            "lo prescrito o suministrado antes del 6-11-2026 puede ser la aplicable; "
+            "después, la Res. 1816 de 2026. Ficha sin artículos: los que se vayan a citar "
+            "en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0740_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 53, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0740_2024.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0740_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 53. VIGENCIA Y DEROGATORIA.»"
+        ),
+        "ultimo_articulo": 53,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto establecer el procedimiento de "
+                    "acceso, reporte de prescripción, suministro, verificación, control, pago y "
+                    "análisis de la información de tecnologías en salud y servicios "
+                    "complementarios no financiados con recursos de la UPC, de algunas tecnologías "
+                    "contenidas en el Anexo Técnico denominado “LISTADO DE MEDICAMENTOS EXCLUIDOS "
+                    "EXPLÍCITAMENTE, QUE EXCEPCIONALMENTE, PODRÁN SER PRESCRITOS POR EL MÉDICO "
+                    "TRATANTE”, que hace parte integral de este acto administrativo, así como de "
+                    "algunas tecnologías financiadas con recursos de la UPC, prescritas a través "
+                    "de la herramienta tecnológica MIPRES."
+                ),
+                "aplicacion": (
+                    "El procedimiento de lo no financiado con la UPC que rigió hasta el 5 de "
+                    "noviembre de 2026. Para lo prestado desde el 6 de noviembre de 2026 se cita "
+                    "la Res. 1816 de 2026."
+                ),
+                "keywords": ["no financiado con UPC", "MIPRES"],
+            },
+            "53": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su publicación y deroga "
+                    "las Resoluciones números 1885 de 2018, 2438 de 2018, 1343 de 2019 y 2966 de "
+                    "2019."
+                ),
+                "aplicacion": (
+                    "Rigió desde su publicación y derogó las Res. 1885 y 2438 de 2018, 1343 y 2966 "
+                    "de 2019."
+                ),
+                "keywords": ["vigencia", "derogatoria"],
+            },
+        },
+        "keywords": ["no UPC", "MIPRES", "740", "derogada"],
+    },
+    "RESOLUCION 641 DE 2024": {
+        "nombre": "Resolución 641 del 18 de abril de 2024 (MinSalud)",
+        "titulo": (
+            "Por la cual se adopta el listado de servicios y tecnologías excluidos de la "
+            "financiación con recursos públicos asignados a la salud, resultado del "
+            "procedimiento técnico-científico, participativo, de carácter público, "
+            "colectivo y transparente de exclusiones"
+        ),
+        "ambito": "Listado de exclusiones (hasta el 19-04-2026)",
+        "vigente": False,
+        "derogada_desde": "2026-04-20",
+        "derogada_por": (
+            "la derogó el artículo 3 de la Resolución 695 del 16 de abril de 2026 (Diario "
+            "Oficial 53.466 del 20 de abril de 2026), que rige desde su publicación"
+        ),
+        "notas": (
+            "Diario Oficial 52.731 del 18-04-2024. Fue el listado de exclusiones hasta el "
+            "19-04-2026; desde el 20-04-2026 rige la Res. 695 de 2026. Ficha sin "
+            "artículos: los que se vayan a citar en un escrito se cargan, literales, en la "
+            "Fase 1 del plan de normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0641_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, 3, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0641_2024.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0641_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 3o. VIGENCIA Y DEROGATORIA.»"
+        ),
+        "ultimo_articulo": 3,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene como objeto adoptar el listado de servicios y "
+                    "tecnologías excluidos de la financiación con recursos públicos asignados a la "
+                    "salud, contenidos en el anexo técnico: “LISTADO DE SERVICIOS Y TECNOLOGÍAS "
+                    "EXCLUIDOS DE LA FINANCIACIÓN CON RECURSOS PÚBLICOS ASIGNADOS A LA SALUD”, que "
+                    "hace parte integral del presente acto administrativo."
+                ),
+                "aplicacion": (
+                    "Adoptó el listado de servicios y tecnologías excluidos de la financiación con "
+                    "recursos públicos. Rigió hasta el 19 de abril de 2026; desde el 20 la "
+                    "reemplaza la Res. 695 de 2026."
+                ),
+                "keywords": ["exclusiones", "listado", "recursos públicos"],
+            },
+            "2": {
+                "titulo": "Ámbito de aplicación",
+                "texto": (
+                    "Las disposiciones contenidas en este acto administrativo aplican a todos los "
+                    "agentes, usuarios y demás personas naturales y jurídicas que intervienen de "
+                    "manera directa o indirecta en la garantía del derecho fundamental a la salud."
+                ),
+                "aplicacion": "Obliga a todos los que intervienen en la garantía del derecho a la salud.",
+                "keywords": ["ámbito"],
+            },
+            "3": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su publicación y deroga "
+                    "la Resolución número 2273 de 2021."
+                ),
+                "aplicacion": "Rigió desde su publicación y derogó la Res. 2273 de 2021.",
+                "keywords": ["vigencia", "Resolución 2273"],
+            },
+        },
+        "keywords": ["exclusiones", "641", "derogada"],
+    },
+    "RESOLUCION 695 DE 2026": {
+        "nombre": "Resolución 695 del 16 de abril de 2026 (MinSalud)",
+        "titulo": (
+            "Por la cual se actualizan los servicios y tecnologías explícitamente "
+            "excluidos de la financiación con recursos públicos asignados a la salud, en "
+            "desarrollo del procedimiento técnico-científico y participativo, de carácter "
+            "público, colectivo y transparente, previamente adoptado"
+        ),
+        "ambito": "Listado de exclusiones vigente (desde el 20-04-2026)",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.466 del 20-04-2026. Art. 3: «La presente resolución rige a "
+            "partir de la fecha de su publicación y deroga la Resolución número 641 de "
+            "2024». Ficha sin artículos: los que se vayan a citar en un escrito se cargan, "
+            "literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 texto del Diario Oficial 53.466 (copia de la Rama Judicial, SIDN): "
+            "encabezado y art. 3"
+        ),
+        "keywords": ["exclusiones", "695", "excluidos de la financiación"],
+    },
+    "RESOLUCION 1442 DE 2024": {
+        "nombre": "Resolución 1442 del 14 de agosto de 2024 (MinSalud)",
+        "titulo": (
+            "Por medio de la cual se adopta la Undécima revisión de la Clasificación "
+            "Estadística Internacional de Enfermedades y Problemas de Salud Conexos (CIE "
+            "11), para la codificación de morbilidad y mortalidad en Colombia, y se "
+            "establece el periodo de transición de CIE 10 a CIE 11"
+        ),
+        "ambito": "CIE-11 y transición desde la CIE-10",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 52.848 del 14-08-2024. Su art. 3, modificado por la Res. 1657 "
+            "de 2025: hasta 36 meses desde la publicación para implementar la CIE-11, con "
+            "codificación dual durante la transición. La Res. 1895 de 2001 se deroga al "
+            "terminar la transición. Ficha sin artículos: los que se vayan a citar en un "
+            "escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1442_2024): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 3, 4, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1442_2024.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1442_2024.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 4o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 4,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "Adoptar la “Undécima revisión de la Clasificación Estadística Internacional "
+                    "de Enfermedades y Problemas de Salud Conexos CIE-11, para la codificación de "
+                    "morbilidad y mortalidad en Colombia” y establecer el periodo de transición de "
+                    "CIE 10 a CIE 11. PARÁGRAFO: El Anexo Técnico 1 hace parte de la presente "
+                    "resolución, que tiene como objetivo definir las actividades que deben seguir "
+                    "las diferentes actividades, actores y organismos, para adoptar la undécima "
+                    "revisión de la Clasificación Internacional de Enfermedades (CIE), teniendo en "
+                    "cuenta los lineamientos y herramientas provistos por la Organización Mundial "
+                    "de la Salud (OMS)."
+                ),
+                "aplicacion": (
+                    "Adopta la CIE-11 para codificar morbilidad y mortalidad y fija la transición "
+                    "desde la CIE-10."
+                ),
+                "keywords": ["CIE-11", "CIE-10", "codificación"],
+            },
+            "3": {
+                "titulo": "Periodo de transición",
+                "texto": (
+                    "Las entidades, organizaciones y actores a quienes se refiere la presente "
+                    "resolución, tendrán un plazo máximo de hasta treinta y seis (36) meses "
+                    "contados desde la publicación, para implementar la CIE11. Durante dicho "
+                    "periodo deberán dar cumplimiento a las actividades necesarias para realizar "
+                    "la implementación de la CIE 11, previstas en el anexo número 1 de la presente "
+                    "resolución y todas las demás disposiciones que este Ministerio emita para la "
+                    "adopción y transición de la Clasificación Estadística Internacional de "
+                    "Enfermedades y Problemas de Salud Conexos (CIE-11). PARÁGRAFO. Durante el "
+                    "periodo de transición todas las entidades, actores y organizaciones que deban "
+                    "dar cumplimiento a la presente resolución deberán continuar con la "
+                    "codificación establecida en la Resolución número 1895 de 2001 y tomar las "
+                    "acciones necesarias e indispensables que conlleven a la adopción de la CIE "
+                    "11. Las entidades que inicien y finalicen la transición en el transcurso, "
+                    "deberán realizar la codificación dual (doble codificación: CIE 10 y CIE11)”"
+                ),
+                "aplicacion": (
+                    "Hasta 36 meses desde la publicación para implementar la CIE-11. Mientras "
+                    "tanto se sigue codificando con la CIE-10 (Res. 1895 de 2001), y quien empiece "
+                    "y termine la transición en ese lapso codifica doble. Sirve contra la glosa "
+                    "que exige un código CIE-11."
+                ),
+                "keywords": ["transición", "36 meses", "codificación dual", "CIE-10"],
+            },
+            "4": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución entrará a regir desde su publicación. La derogatoria "
+                    "de la Resolución número 1895 de 2001 ocurrirá una vez finalice el periodo de "
+                    "los treinta y seis (36) meses de transición establecidos en el artículo 3o de "
+                    "la presente resolución"
+                ),
+                "aplicacion": (
+                    "Rige desde su publicación; la Res. 1895 de 2001 (CIE-10) queda derogada al "
+                    "terminar los 36 meses."
+                ),
+                "keywords": ["vigencia", "Resolución 1895"],
+            },
+        },
+        "keywords": ["CIE-11", "CIE-10", "codificación", "diagnóstico", "1442"],
+    },
+    "RESOLUCION 067 DE 2025": {
+        "nombre": "Resolución 67 del 21 de enero de 2025 (MinSalud)",
+        "titulo": (
+            "Por la cual se establecen las disposiciones unificadas y el contenido "
+            "metodológico marco que rige el presupuesto máximo para la gestión y "
+            "financiación de los servicios y tecnologías en salud no financiados con "
+            "recursos de la Unidad de Pago por Capitación (UPC) y no excluidos de la "
+            "financiación con recursos del Sistema General de Seguridad Social en Salud "
+            "(SGSSS)"
+        ),
+        "ambito": "Presupuestos máximos: disposiciones unificadas y metodología",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.030 del 14-02-2025. Art. 23: el de 2025 se asignó "
+            "provisional por seis meses; desde 2026 se calcula con esta metodología. Art. "
+            "27: surte efectos desde su publicación. Ficha sin artículos: los que se vayan "
+            "a citar en un escrito se cargan, literales, en la Fase 1 del plan de "
+            "normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_0067_2025): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 27, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_0067_2025.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_0067_2025.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 27. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 27,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto establecer las disposiciones "
+                    "unificadas y el contenido metodológico marco que rige el presupuesto máximo "
+                    "para la gestión y financiación en los regímenes contributivo y subsidiado de "
+                    "los servicios y tecnologías en salud no financiados con recursos de la Unidad "
+                    "de Pago por Capitación -UPC- y no excluidos de la financiación con recursos "
+                    "públicos asignados a la salud en los componentes de procedimientos de salud, "
+                    "medicamentos, alimentos para propósitos médicos especiales - APME- y "
+                    "servicios complementarios en los términos previstos en este acto "
+                    "administrativo, así como las directrices que deben observarse para la "
+                    "asignación y seguimiento de los recursos."
+                ),
+                "aplicacion": (
+                    "Las reglas unificadas del presupuesto máximo: con él se financia lo no "
+                    "cubierto por la UPC y no excluido (procedimientos, medicamentos, alimentos "
+                    "para propósitos médicos especiales y servicios complementarios)."
+                ),
+                "keywords": ["presupuesto máximo", "no financiado con UPC"],
+            },
+            "27": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución surte efectos desde de su publicación y deroga las "
+                    "disposiciones que le sean contrarias, con excepción de lo establecido en el "
+                    "parágrafo 2 del artículo 23 del presente acto administrativo."
+                ),
+                "aplicacion": "Surte efectos desde su publicación y deroga lo que le sea contrario.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["presupuesto máximo", "no UPC", "67", "2025"],
+    },
+    "RESOLUCION 1888 DE 2025": {
+        "nombre": "Resolución 1888 del 15 de septiembre de 2025 (MinSalud)",
+        "titulo": (
+            "Por medio de la cual se adopta el Resumen Digital de Atención en Salud (RDA) "
+            "en el marco de la Interoperabilidad de la Historia Clínica Electrónica "
+            "(IHCE), se establece el mecanismo para su implementación a nivel nacional y "
+            "se dictan otras disposiciones"
+        ),
+        "ambito": "Resumen Digital de Atención (RDA) e interoperabilidad de la historia clínica",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.244 del 15-09-2025. Sus arts. 2, 3 y 5 los modificó la Res. "
+            "1799 de 2026. Art. 6: seis meses desde el 15-10-2025 para integrarse al "
+            "modelo. Ficha sin artículos: los que se vayan a citar en un escrito se "
+            "cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1888_2025): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 6, 7, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1888_2025.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1888_2025.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 7o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 7,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto adoptar el Resumen Digital de "
+                    "Atención en Salud (RDA), en el marco de la Interoperabilidad de la Historia "
+                    "Clínica Electrónica (IHCE) y establecer el mecanismo para la implementación a "
+                    "nivel nacional, de conformidad con lo establecido en Ley 2015 de 2020 y en la "
+                    "Resolución número 866 de 2021."
+                ),
+                "aplicacion": (
+                    "Adopta el Resumen Digital de Atención en Salud (RDA) dentro de la "
+                    "interoperabilidad de la historia clínica electrónica."
+                ),
+                "keywords": ["RDA", "resumen digital de atención", "interoperabilidad"],
+            },
+            "6": {
+                "titulo": "Transitoriedad",
+                "texto": (
+                    "A partir de la publicación de la presente resolución, los actores definidos "
+                    "en el artículo 2 deberán realizar los ajustes necesarios en sus sistemas de "
+                    "información para adecuarlos a la estructura, formato y requisitos técnicos "
+                    "aquí adoptados. Para tal efecto, contarán con un plazo máximo de seis (6) "
+                    "meses, contados a partir del 15 de octubre de 2025, para integrar e "
+                    "interoperar sus sistemas con el modelo definido en el marco de la "
+                    "Interoperabilidad de la Historia Clínica Electrónica (IHCE)."
+                ),
+                "aplicacion": (
+                    "Seis meses contados desde el 15 de octubre de 2025 para integrar los sistemas "
+                    "al modelo del RDA."
+                ),
+                "keywords": ["transitoriedad", "seis meses", "15 de octubre de 2025"],
+            },
+            "7": {
+                "titulo": "Vigencia",
+                "texto": "La presente resolución rige a partir de su publicación.",
+                "aplicacion": "Rige desde su publicación.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["RDA", "resumen digital de atención", "interoperabilidad", "historia clínica"],
+    },
+    "RESOLUCION 1799 DE 2026": {
+        "nombre": "Resolución 1799 del 5 de agosto de 2026 (MinSalud)",
+        "titulo": (
+            "Por medio de la cual se modifica la Resolución 1888 de 2025 en relación con "
+            "la incorporación del Resumen Digital de Atención -RDA- de dispensación de "
+            "medicamentos y se dictan otras disposiciones"
+        ),
+        "ambito": "RDA de dispensación de medicamentos",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.615 del 04-09-2026. Art. 4: seis meses desde el 1-09-2026 "
+            "para los gestores farmacéuticos y las IPS con servicio farmacéutico. Ficha "
+            "sin artículos: los que se vayan a citar en un escrito se cargan, literales, "
+            "en la Fase 1 del plan de normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1799_2026): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 4, 5, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1799_2026.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1799_2026.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 5o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 5,
+        "articulos": {
+            "1": {
+                "titulo": (
+                    "Modifica el artículo 2 (ámbito de aplicación) de la Resolución 1888 de 2025"
+                ),
+                "texto": (
+                    "Modificar el artículo 2o. de la Resolución 1888 de 2025, el cual quedará así: "
+                    '"Artículo 2o. Ámbito de aplicación. Las disposiciones contenidas en la '
+                    "presente resolución serán aplicables a los actores descritos en el articulo "
+                    "2o. de la Resolución 866 de 2021, así como a los gestores farmacéuticos y a "
+                    "las instituciones prestadoras de servicios de salud habilitadas para el "
+                    "setvicio farmacéutico, en el marco de las actividades relacionadas con el "
+                    "suministro, gestión y dispensación de medicamentos financiados con recursos "
+                    'de la Unidad de Pago por Capitación (UPC)."'
+                ),
+                "aplicacion": (
+                    "Extiende el RDA a los gestores farmacéuticos y a las IPS con servicio "
+                    "farmacéutico, en la dispensación de medicamentos financiados con la UPC."
+                ),
+                "keywords": ["RDA", "gestores farmacéuticos", "servicio farmacéutico"],
+            },
+            "4": {
+                "titulo": "Transitoriedad",
+                "texto": (
+                    "Los gestores farmacéuticos, así como a las instituciones prestadoras de "
+                    "servicios de salud habilitadas para el servicio farmacéutico contarán con un "
+                    "plazo de seis (6) meses contados a partir del 1 de septiembre de 2026, para "
+                    "realizar los ajustes necesarios en sus sistemas de información a fin de "
+                    "adecuarlos a la estructura, formato y requisitos técnicos aquí adoptados, en "
+                    "el marco de la Interoperabilidad de la Historia Clínica Electrónica IHCE."
+                ),
+                "aplicacion": (
+                    "Seis meses contados desde el 1 de septiembre de 2026 para que gestores "
+                    "farmacéuticos e IPS con servicio farmacéutico ajusten sus sistemas."
+                ),
+                "keywords": ["transitoriedad", "1 de septiembre de 2026"],
+            },
+            "5": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "La presente resolución rige a partir de su publicación, modifica los "
+                    "artículos 2o., 3o. y 5o. de la Resolución 1888 de 2025 y surte efecto en los "
+                    "términos previstos en el artículo anterior."
+                ),
+                "aplicacion": (
+                    "Rige desde su publicación y modifica los arts. 2, 3 y 5 de la Res. 1888 de "
+                    "2025."
+                ),
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["RDA", "dispensación", "medicamentos", "1799"],
+    },
+    "RESOLUCION 1816 DE 2026": {
+        "nombre": "Resolución 1816 del 6 de agosto de 2026 (MinSalud)",
+        "titulo": (
+            "Por la cual se actualizan los procedimientos de acceso, prescripción, "
+            "suministro, verificación, control, pago y análisis de la información de "
+            "tecnologías en salud y servicios complementarios no financiados con recursos "
+            "de la Unidad de Pago por Capitación (UPC) y se dictan otras disposiciones"
+        ),
+        "ambito": (
+            "Lo no financiado con UPC: acceso, prescripción, suministro, verificación, "
+            "control y pago"
+        ),
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.618 del 07-09-2026. Art. 59: transición de tres meses. Art. "
+            "60: rige desde su expedición y deroga las Res. 740 y 2622 de 2024 al terminar "
+            "esa transición (6-11-2026). El normograma escribe «suiministro» en el "
+            "epígrafe. Ficha sin artículos: los que se vayan a citar en un escrito se "
+            "cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1816_2026): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 14, 46, 60, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_1816_2026.htm)"
+        ),
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_1816_2026.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 60. VIGENCIA Y DEROGATORIA.»"
+        ),
+        "ultimo_articulo": 60,
+        "articulos": {
+            "1": {
+                "titulo": "Objeto",
+                "texto": (
+                    "La presente resolución tiene por objeto establecer el procedimiento de "
+                    "acceso, reporte de prescripción, suministro, verificación, control, pago y "
+                    "análisis de la información de tecnologías en salud y servicios "
+                    "complementarios no financiados con recursos de la Unidad de Pago por "
+                    "Capitación (UPC), de algunas tecnologías en salud excluidas que "
+                    "excepcionalmente, podrán ser prescritas por el médico tratante, contenidas en "
+                    "los listados en las tablas de referencia definidas en la herramienta "
+                    "tecnológica MIPRES, así como de algunas tecnologías financiadas con recursos "
+                    "de la Unidad de Pago por Capitación (UPC), prescritas a través de MIPRES."
+                ),
+                "aplicacion": (
+                    "El procedimiento de lo no financiado con la UPC: acceso, prescripción por "
+                    "MIPRES, suministro, verificación, control y pago. Reemplazó a la Res. 740 de "
+                    "2024."
+                ),
+                "keywords": ["no financiado con UPC", "MIPRES", "prescripción"],
+            },
+            "14": {
+                "titulo": "Responsabilidad de la prescripción",
+                "texto": (
+                    "El profesional de la salud que, observando los requisitos y criterios "
+                    "establecidos en la presente resolución, realice la prescripción de "
+                    "tecnologías en salud o de servicios complementarios no financiados por la UPC "
+                    "señalados en el artículo 1o. de la presente resolución, y consecuentemente, "
+                    "realice el reporte en la herramienta tecnológica MIPRES, asumirá de forma "
+                    "directa la responsabilidad de la prescripción generada. Las instituciones "
+                    "prestadoras de servicios de salud serán igualmente responsables, cuando la "
+                    "prescripción en la herramienta tecnológica MIPRES se realice por un "
+                    "profesional de la salud que presta sus servicios a esa institución prestadora "
+                    "de servicios de salud (IPS). PARÁGRAFO 1o. Las entidades promotoras de salud "
+                    "(EPS), las entidades adaptadas (EA) y las instituciones prestadoras de "
+                    "servicios de salud podrán retroalimentar a los profesionales de la salud "
+                    "sobre los procesos de auditoría y los resultados estadísticos de la "
+                    "herramienta tecnológica MIPRES, con el objetivo de mejorar la prescripción y "
+                    "atención a los pacientes; sin embargo, y como consecuencia de las actividades "
+                    "propias de la auditoría, no se podrá ejercer coacción o constreñimiento a los "
+                    "profesionales de la salud, retener parcial o totalmente sus honorarios o "
+                    "salarios por la aplicación de glosas entre prestadores, entidades promotoras "
+                    "de salud (EPS), entidades adaptadas (EA) o la Administradora de los Recursos "
+                    "del Sistema General de Seguridad Social en Salud (ADRES), o generar barreras "
+                    "de acceso a los usuarios. PARÁGRAFO 2o. Los resultados del estudio pre "
+                    "trasplante de órganos que correspondan a. donante no efectivo se prescribirán "
+                    "a través de la herramienta tecnológica MIPRES, por tratarse de tecnologías en "
+                    "salud no financiadas con recursos de la UPC. Los profesionales de la salud en "
+                    "conjunto con la institución prestadora de servicios de salud (IPS) allegarán "
+                    "a la entidad promotora de salud (EPS) o entidades adaptadas (EA) la historia "
+                    "clínica y los diferentes estudios efectuados, en los cuales se determinó que "
+                    "el usuario es un donante no efectivo. La no implantación, descarte, pérdida o "
+                    "inutilización de órganos, tejidos o componentes anatómicos ocurrida con "
+                    "posterioridad a su obtención no modifica la condición de donante efectivo ni "
+                    "da lugar a la clasificación del donante como no efectivo."
+                ),
+                "aplicacion": (
+                    "El profesional que prescribe por MIPRES responde por su prescripción, y la "
+                    "IPS también cuando el profesional trabaja para ella. Por la auditoría no se "
+                    "puede coaccionar a los profesionales ni retener sus honorarios por glosas "
+                    "(parágrafo 1)."
+                ),
+                "keywords": ["MIPRES", "responsabilidad", "honorarios", "glosas"],
+            },
+            "46": {
+                "titulo": (
+                    "Del proceso de verificación, control y pago de las solicitudes de "
+                    "recobro/cobro"
+                ),
+                "texto": (
+                    "La Administradora de los Recursos del Sistema General de Seguridad Social en "
+                    "Salud (ADRES) adelantará el proceso de verificación, control y pago de las "
+                    "solicitudes de recobro/cobro presentadas dentro del término establecido en el "
+                    "literal a) del articulo 73 de la Ley 1753 de 2015, modificado por el artículo "
+                    "152 de la Ley 2294 de 2023, o la norma que lo modifique o sustituya, "
+                    "efectuadas por las entidades recobrantes, por concepto de tecnologías y "
+                    "servicios en salud no financiados con cargo a la Unidad de Pago por "
+                    "Capitación (UPC) y no cubiertos por presupuestos máximos, así como de las "
+                    "tecnologías excluidas explícitamente, que excepcionalmente, podrán ser "
+                    "prescritas por el médico tratante contenidas en los listados en las tablas de "
+                    "referencia definidas en la herramienta tecnológica MIPRES, prescritas por el "
+                    "profesional de la salud u ordenadas en virtud de una providencia judicial. "
+                    "Para el efecto, la Administradora de los Recursos del Sistema General de "
+                    "Seguridad Social en Salud (ADRES) deberá hacer uso de la información "
+                    "reportada en la herramienta tecnológica MIPRES. Este Ministerio garantizará "
+                    "que dicha herramienta tecnológica se actualice de forma permanente para "
+                    "responder a las necesidades de administración de la información."
+                ),
+                "aplicacion": (
+                    "La ADRES verifica, controla y paga los recobros/cobros de lo no financiado "
+                    "con la UPC y no cubierto por presupuestos máximos, con la información de "
+                    "MIPRES."
+                ),
+                "keywords": ["recobro", "ADRES", "MIPRES", "presupuestos máximos"],
+            },
+            "60": {
+                "titulo": "Vigencia y derogatoria",
+                "texto": (
+                    "La presente resolución rige a partir de la fecha de su expedición y derogará "
+                    "las Resoluciones 740 de 2024 y 2622 de 2024 una vez finalice el periodo de "
+                    "los (3) meses de la transición establecidos en el artículo 59 de la presente "
+                    "resolución."
+                ),
+                "aplicacion": (
+                    "Rige desde su expedición y deroga las Res. 740 y 2622 de 2024 al terminar los "
+                    "tres meses de transición del art. 59 (el normograma anota la derogatoria de "
+                    "la 740 desde el 6 de noviembre de 2026)."
+                ),
+                "keywords": ["vigencia", "Resolución 740", "transición"],
+            },
+        },
+        "keywords": ["no UPC", "MIPRES", "1816", "prescripción"],
+    },
+    "RESOLUCION 1809 DE 2026": {
+        "nombre": "Resolución 1809 del 5 de agosto de 2026 (MinSalud)",
+        "titulo": (
+            "Por la cual se establece el mecanismo de reporte de información para el giro "
+            "directo de los recursos de la Unidad de Pago por Capitación y de los "
+            "presupuestos máximos, y se derogan las Resoluciones 654 de 2014, 3503 de "
+            "2015, 1587 de 2016, 4621 de 2016 y 3110 de 2018"
+        ),
+        "ambito": "Reporte de información para el giro directo (UPC y presupuestos máximos)",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.618 del 07-09-2026. Su art. 14 lo cambió la Res. 2493 de "
+            "2026: surte efectos desde el 3 de mayo de 2027 (antes, el 1-11-2026). Ficha "
+            "sin artículos: los que se vayan a citar en un escrito se cargan, literales, "
+            "en la Fase 1 del plan de normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1809_2026): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["giro directo", "ADRES", "presupuestos máximos", "1809"],
+    },
+    "RESOLUCION 2493 DE 2026": {
+        "nombre": "Resolución 2493 del 29 de octubre de 2026 (MinSalud)",
+        "titulo": (
+            "Por la cual se modifica la Resolución número 1809 de 2026, en relación con el "
+            "plazo para la implementación del mecanismo de reporte de información para la "
+            "programación y ejecución del giro directo, así como el pago de los servicios "
+            "y tecnologías financiados con los recursos de presupuestos máximos no "
+            "cubiertos con la UPC"
+        ),
+        "ambito": "Plazo del reporte para el giro directo: desde el 3 de mayo de 2027",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.674 del 30-10-2026. El nuevo art. 14 de la Res. 1809 de "
+            "2026 dice que surte efectos desde el 3 de mayo de 2027. Ficha sin artículos: "
+            "los que se vayan a citar en un escrito se cargan, literales, en la Fase 1 del "
+            "plan de normativa (docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_2493_2026): "
+            "encabezado, Diario Oficial y notas de vigencia · 01-12-2026 (Fase 1, MG-36): "
+            "arts. 1, 2, texto literal del normograma de la Supersalud "
+            "(resolucion_minsaludps_2493_2026.htm)"
+        ),
+        "articulos_completos": True,
+        "ultimo_articulo_fuente": (
+            "normograma de la Supersalud "
+            "(https://normograma.supersalud.gov.co/compilacion/docs/resolucion_minsaludps_2493_2026.htm), "
+            "consultado el 01-12-2026: «ARTÍCULO 2o. VIGENCIA.»"
+        ),
+        "ultimo_articulo": 2,
+        "articulos": {
+            "1": {
+                "titulo": (
+                    "Modifica el artículo 14 (vigencia y derogatorias) de la Resolución 1809 de "
+                    "2026"
+                ),
+                "texto": (
+                    "Modificación. Modifíquese el artículo 14 de la Resolución número 1809 de "
+                    '2026, el cual quedará así: "Artículo 14. Vigencia y derogatorias. La presente '
+                    "resolución rige a partir de la fecha de su publicación en el Diario Oficial y "
+                    "surtirá efectos a partir del 3 de mayo de 2027, fecha a partir de la cual "
+                    "quedan derogadas las Resoluciones números 654 de 2014, 3503 de 2015, 1587 de "
+                    "2016, 4621 de 2016 y 3110 de 2018."
+                ),
+                "aplicacion": (
+                    "La Res. 1809 de 2026 surte efectos desde el 3 de mayo de 2027; ese día quedan "
+                    "derogadas las Res. 654 de 2014, 3503 de 2015, 1587 y 4621 de 2016 y 3110 de "
+                    "2018."
+                ),
+                "keywords": ["giro directo", "3 de mayo de 2027", "Resolución 1809"],
+            },
+            "2": {
+                "titulo": "Vigencia",
+                "texto": "La presente resolución rige a partir de su publicación.",
+                "aplicacion": "Rige desde su publicación.",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": ["giro directo", "presupuestos máximos", "2493", "plazo"],
+    },
+    "RESOLUCION 1732 DE 2026": {
+        "nombre": "Resolución 1732 del 5 de agosto de 2026 (MinSalud)",
+        "titulo": (
+            "Por la cual se establece el procedimiento para la inscripción de los "
+            "prestadores de servicios de salud y las condiciones para la habilitación de "
+            "los servicios de salud y se dictan otras disposiciones"
+        ),
+        "ambito": "Habilitación (revocada: no se cita)",
+        "vigente": False,
+        "estado": "revocada",
+        "derogada_desde": "2026-09-08",
+        "derogada_por": (
+            "la revocó en su integridad el artículo 1 de la Resolución 2080 del 8 de "
+            "septiembre de 2026 (Diario Oficial 53.619)"
+        ),
+        "notas": (
+            "La revocó entera la Res. 2080 de 2026; según sus considerandos, nunca se "
+            "publicó en el Diario Oficial. La habilitación sigue en la Res. 3100 de 2019 y "
+            "sus modificatorias. Ficha sin artículos: los que se vayan a citar en un "
+            "escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1732_2026): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["habilitación", "1732", "revocada"],
+    },
+    "RESOLUCION 2080 DE 2026": {
+        "nombre": "Resolución 2080 del 8 de septiembre de 2026 (MinSalud)",
+        "titulo": "Por la cual se revoca la Resolución número 1732 de 2026",
+        "ambito": "Revoca la Res. 1732 de 2026 (habilitación)",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.619 del 08-09-2026. Sus considerandos dicen que siguen "
+            "aplicándose, «sin solución de continuidad», la Res. 3100 de 2019, la 77 de "
+            "2007 y sus modificatorias. Ficha sin artículos: los que se vayan a citar en "
+            "un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_2080_2026): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["habilitación", "revocatoria", "2080", "3100"],
+    },
+    "RESOLUCION 1563 DE 2026": {
+        "nombre": "Resolución 1563 del 28 de julio de 2026 (MinSalud)",
+        "titulo": (
+            "Por medio de la cual se establece el procedimiento para el reporte de datos e "
+            "información relacionada con las enfermedades ruinosas y catastróficas, "
+            "denominadas de alto costo, su validación, control de calidad y verificación "
+            "de consistencia para el seguimiento oportuno por el Ministerio de Salud y "
+            "Protección Social"
+        ),
+        "ambito": "Reporte de las enfermedades de alto costo (suspendida)",
+        "vigente": True,
+        "estado": "suspendida",
+        "suspendida_desde": "2026-08-14",
+        "suspendida_hasta": "2027-02-14",
+        "suspendida_por": (
+            "la Resolución 1852 del 13 de agosto de 2026 (Diario Oficial 53.590 del 14 de "
+            "agosto de 2026), art. 1: «suspender los efectos de la Resolución número 1563 "
+            "de 2026, por el término de seis (6) meses»; el normograma anota en cada "
+            "artículo que los efectos están suspendidos hasta el 14 de febrero de 2027"
+        ),
+        "notas": (
+            "Diario Oficial 53.568 del 29-07-2026. Ficha sin artículos: los que se vayan a "
+            "citar en un escrito se cargan, literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1563_2026): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["alto costo", "cuenta de alto costo", "1563", "suspendida"],
+    },
+    "RESOLUCION 1852 DE 2026": {
+        "nombre": "Resolución 1852 del 13 de agosto de 2026 (MinSalud)",
+        "titulo": "Por la cual se suspenden los efectos de la Resolución número 1563 de 2026",
+        "ambito": "Suspende por seis meses la Res. 1563 de 2026 (alto costo)",
+        "vigente": True,
+        "notas": (
+            "Diario Oficial 53.590 del 14-08-2026. Art. 4: rige desde su publicación. "
+            "Ficha sin artículos: los que se vayan a citar en un escrito se cargan, "
+            "literales, en la Fase 1 del plan de normativa "
+            "(docs/PLAN_NORMATIVA_DEL_MOTOR.md)."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (resolucion_minsaludps_1852_2026): "
+            "encabezado, Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["alto costo", "suspensión", "1852", "1563"],
     },
 }
 
@@ -2995,6 +6682,16 @@ CIRCULARES = {
             "información y compromisos de pago"
         ),
         "vigente": True,
+        "estado": "suspendida",
+        "suspendida_desde": "2026-10-22",
+        "suspendida_hasta": "2027-02-28",
+        "suspendida_por": (
+            "la Circular Externa Conjunta 34 del 22 de octubre de 2026 (MinSalud y "
+            "Supersalud, Diario Oficial 53.666), instrucción quinta: «se suspende "
+            "temporalmente la aplicación de las disposiciones establecidas en la Circular "
+            "Conjunta número 030 de 2013», hasta el 28 de febrero de 2027; el seguimiento "
+            "de los compromisos de pago ya acordados sigue (parágrafo)"
+        ),
         "notas": (
             "Circular Conjunta del 2 de septiembre de 2013 (Diario Oficial 48.918 del 19 de "
             "septiembre de 2013), para EPS, IPS y entidades territoriales. Su numeral 1: «El "
@@ -3005,7 +6702,8 @@ CIRCULARES = {
         ),
         "verificada": (
             "28-10-2026 contra el texto oficial (normograma Supersalud, "
-            "circular_minsaludps_0030_2013)"
+            "circular_minsaludps_0030_2013); la suspensión, el 01-12-2026 en la Circular "
+            "Externa Conjunta 34 de 2026 (circular_minsaludps_0034_2026)"
         ),
         "keywords": [
             "aclaración de cartera",
@@ -3119,7 +6817,7 @@ CIRCULARES = {
                     "prestador/proveedor deberá ser registrada en el SIIFA dentro de los 48 "
                     "horas hábiles posteriores.» "
                 ),
-                "aplicacion": (
+                "nota_de_verificacion": (
                     "Intenté refutar el hallazgo y no pude: los tres defectos son ciertos y se "
                     "comprueban en la fuente oficial. (0) EPÍGRAFE INEXISTENTE: el «Manual SIIFA "
                     "2026» no es una norma con artículos; el documento real es el «Manual "
@@ -3176,6 +6874,34 @@ CIRCULARES = {
         "vigente": True,
         "keywords": ["denuncia EPS", "Supersalud", "flujo recursos", "conductas indebidas"],
     },
+    "CIRCULAR 034 DE 2026": {
+        "nombre": "Circular Externa Conjunta 34 de 2026 (MinSalud y Supersalud)",
+        "titulo": (
+            "Solicitud de Reporte Adicional y Excepcional de Información Financiera con "
+            "Corte a 31 de julio de 2026 conforme a la Circular Externa número 047 de "
+            "2007, Circular 0000064 de 2004 y Suspensión Temporal de la Circular Conjunta "
+            "030 de 2013 y de la Circular Externa 202515100000000 7-5 de 2025"
+        ),
+        "ambito": (
+            "Suspende la Circular Conjunta 030 de 2013 hasta el 28-02-2027 y fija los "
+            "reportes y mesas que siguen"
+        ),
+        "vigente": True,
+        "notas": (
+            "Circular Externa Conjunta 000034 del 22-10-2026 (Diario Oficial 53.666). "
+            "Quinta: hasta el 28-02-2027 se suspende la Circular 030 de 2013; no hay mesas "
+            "de saneamiento de jul-sep ni de oct-dic de 2026 y las IPS no reportan los "
+            "Anexos 1 y 2 de esos trimestres; el seguimiento de los compromisos de pago ya "
+            "acordados sigue. Sexta: los Anexos 1 y 2 de jul-dic 2026 y ene-mar 2027, a "
+            "más tardar el 30-04-2027; las mesas, a más tardar el 30-05-2027. Rige desde "
+            "su publicación."
+        ),
+        "verificada": (
+            "01-12-2026 normograma Supersalud (circular_minsaludps_0034_2026): encabezado, "
+            "Diario Oficial y notas de vigencia"
+        ),
+        "keywords": ["Circular 030", "suspensión", "saneamiento de cartera", "mesas", "034"],
+    },
 }
 
 
@@ -3189,8 +6915,17 @@ CODIGOS = {
         "titulo": "Principio de buena fe contractual",
         "ambito": "Principio general contractual",
         "vigente": True,
-        "texto": "Los contratos deberán celebrarse y ejecutarse de buena fe, y, en consecuencia, obligarán no sólo a lo pactado expresamente en ellos, sino a todo lo que corresponda a la naturaleza de los mismos, según la ley, la costumbre o la equidad natural.",
+        "texto": (
+            "Los contratos deberán celebrarse y ejecutarse de buena fe y, en consecuencia, "
+            "obligarán no sólo a lo pactado expresamente en ellos, sino a todo lo que "
+            "corresponda a la naturaleza de los mismos, según la ley, la costumbre o la "
+            "equidad natural."
+        ),
         "aplicacion": "Buena fe contractual — obliga a respetar tarifas pactadas y ejecutar contrato íntegramente",
+        "verificada": (
+            "01-12-2026 letra por letra contra el normograma de la Cancillería "
+            "(codigo_comercio_pr026)"
+        ),
         "keywords": ["buena fe", "contrato", "Art. 871", "C.Comercio"],
     },
     "CODIGO CIVIL - ARTICULO 1602": {
@@ -3200,6 +6935,9 @@ CODIGOS = {
         "vigente": True,
         "texto": "Todo contrato legalmente celebrado es una ley para los contratantes, y no puede ser invalidado sino por su consentimiento mutuo o por causas legales.",
         "aplicacion": "El contrato es ley entre las partes. NO es 1601 — error común.",
+        "verificada": (
+            "01-12-2026 letra por letra contra el normograma de la Cancillería (codigo_civil_pr049)"
+        ),
         "keywords": ["contrato ley", "1602", "C.Civil", "fuerza vinculante"],
     },
     "CODIGO CIVIL - ARTICULO 1603": {
@@ -3762,6 +7500,153 @@ ACUERDOS = {
         "notas": "Norma de transición — el contenido fue subrogado pero algunas EPS aún la invocan en glosas. Cuando la EPS la cite, contrarrestar con la norma vigente del PBS.",
         "keywords": ["Acuerdo 029", "POS", "PBS", "CRES", "derogado"],
     },
+    # 24-11-2026: del escaneo firmado que subió Yesid ese día
+    # (ACUERDO_03_DE_2018_UNIDAD_DE_QUEMADOS.pdf, 5 hojas, los 8 artículos). El
+    # escrito de la Unidad de Quemados (HUS0000574344, PROTEGER) lo cita, y el
+    # revisor lo marcaba «sin verificar»: la factura salió con 57 % de confianza y
+    # el piloto automático pedía intervenir. La clave «003» sirve también para el
+    # «Acuerdo 03» (`citation_verifier._buscar_clave_norma`).
+    "ACUERDO 003 DE 2018": {
+        "nombre": "Acuerdo 03 de febrero 14 de 2018 (Junta Directiva de la ESE HUS)",
+        "titulo": "Por el cual se actualizan las tarifas de la ESE Hospital Universitario de Santander",
+        "ambito": (
+            "Tarifas de la ESE HUS: SOAT vigente o tarifas institucionales; la Unidad de "
+            "Quemados a SOAT vigente más el 15 %; SOAT en tránsito, catástrofes y atención "
+            "inicial de urgencias; ajuste anual con el SMLMV"
+        ),
+        "vigente": True,
+        "verificada": "24-11-2026, escaneo del acto firmado (los 8 artículos)",
+        "ultimo_articulo": 8,
+        "ultimo_articulo_fuente": (
+            "escaneo del acto firmado: «ARTICULO OCTAVO: El presente Acuerdo entra en "
+            "vigencia a partir de su expedición…» (cargado el 24-11-2026)"
+        ),
+        "articulos_completos": True,
+        "articulos": {
+            "1": {
+                "titulo": "Adopción de las tarifas (con la Unidad de Quemados)",
+                "texto": (
+                    "Adoptar las tarifas de la Empresa Social del Estado, Hospital "
+                    "Universitario de Santander, teniendo en cuenta el Portafolio de servicios, "
+                    "de la siguiente manera: ENTIDADES RESPONSABLES DE PAGO: 1. Decreto 2423 de "
+                    "1996 - SOAT Vigente (Compilado en el Decreto 780 de 2016 del Ministerio de "
+                    "Salud y protección social - Anexo técnico 1), con un máximo descuento del "
+                    "15%, de acuerdo a negociación. 2. Tarifas institucionales ESE HUS. "
+                    "Parágrafo Primero: Los servicios de la Unidad de Quemados serán facturados "
+                    "a la tarifa establecida en el Decreto 2423 de 1996 (SOAT) (Compilado en el "
+                    "Decreto 780 de 2016 del Ministerio de Salud y protección social, Título 3, "
+                    "Capítulo 6, Anexo técnico 1.) vigente, más el 15%. Parágrafo Segundo: Se "
+                    "generará un listado propio de tarifas de medicamentos, dispositivos "
+                    "médicos e insumos, garantizando unos márgenes razonables para la ESE HUS, "
+                    "que se actualizará cuando se presenten variaciones en los precios de "
+                    "compra y/o cambios en la normatividad vigente, mediante Acto "
+                    "administrativo suscrito por la Gerencia. Parágrafo Tercero: Las tarifas "
+                    "del material de osteosíntesis se definirán de acuerdo al precio de compra "
+                    "más un porcentaje de incremento, que garantice márgenes razonables para "
+                    "la ESE HUS, y que sean competitivas en el mercado."
+                ),
+                "aplicacion": (
+                    "La Unidad de Quemados, a SOAT vigente más el 15 %; los insumos y la "
+                    "osteosíntesis, por acto de la Gerencia o precio de compra"
+                ),
+                "keywords": ["unidad de quemados", "15%", "parágrafo primero", "insumos"],
+            },
+            "2": {
+                "titulo": "Tarifas institucionales propias",
+                "texto": (
+                    "Para aquellos procedimientos que no se encuentren en los manuales "
+                    "tarifarios, que por motivos de las nuevas tecnologías, los costos sean "
+                    "superiores a los valores establecidos en los manuales tarifarios vigentes, "
+                    "la ESE HUS establecerá TARIFAS INSTITUCIONALES propias, mediante acto "
+                    "administrativo suscrito por la Gerencia, tomando como base los estudios de "
+                    "costos unitarios que se adelanten por el área de Costos de la Entidad, y "
+                    "el análisis del mercado."
+                ),
+                "aplicacion": "Tarifas institucionales por acto de la Gerencia",
+                "keywords": ["tarifas institucionales", "costos unitarios"],
+            },
+            "3": {
+                "titulo": "SOAT en tránsito, catástrofes y atención inicial de urgencias",
+                "texto": (
+                    "Las tarifas descritas en el artículo primero del presente acuerdo, no "
+                    "serán aplicadas en los casos de atenciones originadas por accidentes de "
+                    "tránsito, desastres naturales, atentados terroristas y los demás eventos "
+                    "catastróficos, así como también en la atención inicial de urgencias de "
+                    "otra naturaleza, las cuales serán facturadas a las tarifas establecidas en "
+                    "el Decreto 2423 de 1996 (SOAT) vigente (Compilado en el Decreto 780 de 2016 "
+                    "del Ministerio de Salud y protección social, Título 3, Capítulo 6, Anexo "
+                    "técnico 1)."
+                ),
+                "aplicacion": "En tránsito y en la atención inicial de urgencias, el SOAT vigente",
+                "keywords": ["atención inicial de urgencias", "accidente de tránsito"],
+            },
+            "4": {
+                "titulo": "Ajuste anual",
+                "texto": (
+                    "Las Tarifas institucionales serán ajustadas anualmente de acuerdo al "
+                    "incremento del SMLMV (Salario mínimo legal mensual vigente), con base en lo "
+                    "establecido en el Decreto 2423 de 1996 (Compilado en el Decreto 780 de 2016 "
+                    "del Ministerio de Salud y protección social, Título 3, Capítulo 6, Anexo "
+                    "técnico 1), a excepción de las tarifas de medicamentos, dispositivos "
+                    "médicos e insumos, que se actualizarán de acuerdo a las variaciones en los "
+                    "precios de compra."
+                ),
+                "aplicacion": "Ajuste anual con el salario mínimo; los insumos, por precio de compra",
+                "keywords": ["ajuste anual", "SMLMV", "precios de compra"],
+            },
+            "5": {
+                "titulo": "Cuotas de recuperación",
+                "texto": (
+                    "Cuotas de recuperación. Son los dineros que debe pagar el usuario "
+                    "directamente a las instituciones prestadoras de servicios de salud en los "
+                    "siguientes casos: (numerales 1 a 5, según el nivel del SISBEN y la "
+                    "afiliación)."
+                ),
+                "aplicacion": "Cuotas de recuperación",
+                "keywords": ["cuotas de recuperación"],
+            },
+            "6": {
+                "titulo": "Cumplimiento de la normatividad",
+                "texto": (
+                    "La ESE HUS dará cumplimiento a lo definido en la normatividad vigente en "
+                    "lo relacionado con tarifas y realizará las actualizaciones que se "
+                    "requieran de acuerdo a los cambios que se presenten en la misma."
+                ),
+                "aplicacion": "Actualización por cambios normativos",
+                "keywords": ["normatividad vigente"],
+            },
+            "7": {
+                "titulo": "Implementación por la Gerencia",
+                "texto": (
+                    "La Gerencia de la Empresa Social del Estado, Hospital Universitario de "
+                    "Santander, establecerá e implementará los procesos administrativos "
+                    "necesarios para la aplicación de las presentes tarifas, así como los "
+                    "estudios de mercado que correspondan y que permitan mayor competitividad "
+                    "en el mismo."
+                ),
+                "aplicacion": "Implementación",
+                "keywords": ["gerencia"],
+            },
+            "8": {
+                "titulo": "Vigencia",
+                "texto": (
+                    "El presente Acuerdo entra en vigencia a partir de su expedición, y deroga "
+                    "todas las disposiciones que le sean contrarias."
+                ),
+                "aplicacion": "Vigencia",
+                "keywords": ["vigencia"],
+            },
+        },
+        "keywords": [
+            "acuerdo 03",
+            "acuerdo 003",
+            "junta directiva",
+            "tarifas institucionales",
+            "unidad de quemados",
+            "15%",
+            "SMLMV",
+        ],
+    },
 }
 
 
@@ -3928,6 +7813,118 @@ _TODAS_LAS_NORMAS = {
 }
 
 
+# ── EL ESTADO DE UNA NORMA, COMO DATO (01-12-2026, Fase 0 del plan de normativa) ──
+#
+# El catálogo solo sabía «vigente sí o no». La Circular 030 de 2013 está suspendida
+# hasta el 28-02-2027 (Circular Conjunta 34 de 2026), la Res. 1732 de 2026 la revocó la
+# 2080 y el Decreto 4747 de 2007 quedó compilado en el 780: tres cosas distintas que
+# antes no tenían dónde anotarse. Se leen de los campos de la ficha, sin reglas de texto
+# (MG-36, docs/PLAN_NORMATIVA_DEL_MOTOR.md):
+#   - «suspendida»: `estado`, `suspendida_desde`, `suspendida_hasta`, `suspendida_por`.
+#     Pasada la fecha vuelve a regir sola: el dato no se queda viejo.
+#   - «derogada» o «revocada»: `vigente: False`, `derogada_desde`, `derogada_por`;
+#     `estado: "revocada"` cuando la sacó una revocatoria.
+#   - «compilada»: `estado`, `compilada_en`. Su `vigente` no cambia: qué se cita en su
+#     lugar lo decide Jurídica (P-285).
+ESTADOS_DE_NORMA = ("vigente", "derogada", "revocada", "suspendida", "compilada", "sin_dato")
+
+
+def _fecha_del_catalogo(valor: object) -> date | None:
+    """«2027-02-28» → date; cualquier otra cosa → None."""
+    try:
+        return date.fromisoformat(str(valor or "")[:10])
+    except ValueError:
+        return None
+
+
+def estado_de_la_norma(ficha: dict | None, hoy: date | None = None) -> dict:
+    """En qué estado está una norma del catálogo, leído de su ficha.
+
+    Devuelve {"estado", "desde", "hasta", "por", "en"}: `estado` es uno de
+    ESTADOS_DE_NORMA, las fechas son `date` o None y `por`/`en` dicen quién la
+    suspendió, derogó o revocó y dónde quedó compilada.
+    """
+    from app.core.tz import ahora_bogota
+
+    ficha = ficha or {}
+    hoy = hoy or ahora_bogota().date()
+    salida = {"estado": "sin_dato", "desde": None, "hasta": None, "por": "", "en": ""}
+    marcado = str(ficha.get("estado") or "").strip().lower()
+    if ficha.get("vigente") is False:
+        salida.update(
+            estado="revocada" if marcado == "revocada" else "derogada",
+            desde=_fecha_del_catalogo(ficha.get("derogada_desde")),
+            por=str(ficha.get("derogada_por") or ""),
+        )
+        return salida
+    if marcado == "suspendida":
+        hasta = _fecha_del_catalogo(ficha.get("suspendida_hasta"))
+        if hasta is None or hoy <= hasta:
+            salida.update(
+                estado="suspendida",
+                desde=_fecha_del_catalogo(ficha.get("suspendida_desde")),
+                hasta=hasta,
+                por=str(ficha.get("suspendida_por") or ""),
+            )
+            return salida
+    if marcado == "compilada":
+        salida.update(estado="compilada", en=str(ficha.get("compilada_en") or ""))
+        return salida
+    if ficha.get("vigente") is True:
+        salida["estado"] = "vigente"
+    return salida
+
+
+def rige_el_dia(ficha: dict | None, dia: object = None) -> bool:
+    """¿La norma regía el día de la atención? (Fase 1 del plan de normativa, MG-36.)
+
+    Sirve para no darle a la IA una norma que ese día no regía: la derogada antes
+    (la regla del revisor de citas, decisión de Yesid del 05-10) o la que todavía
+    no se aplicaba a lo prestado (`rige_desde`, que solo llevan las fichas cuya
+    norma dice desde qué fecha se aplica a la atención, como los planes de
+    beneficios). Sin día se mira hoy, como con el contrato (`get_contrato`). Lo
+    que la ficha no dice no se adivina: la norma se da por vigente.
+    """
+    from app.core.tz import ahora_bogota
+
+    ficha = ficha or {}
+    if isinstance(dia, datetime):
+        dia = dia.date()
+    elif not isinstance(dia, date):
+        dia = _fecha_del_catalogo(dia)
+    dia = dia or ahora_bogota().date()
+    desde = _fecha_del_catalogo(ficha.get("rige_desde"))
+    if desde is not None and dia < desde:
+        return False
+    if ficha.get("vigente") is False:
+        derogada = _fecha_del_catalogo(ficha.get("derogada_desde"))
+        return derogada is not None and dia < derogada
+    return True
+
+
+def articulos_para_la_familia(articulos: list, codigo_glosa: str, primero: object = ()) -> list:
+    """Los artículos de una norma que se le dan a la IA en una glosa de esa familia.
+
+    Si la ficha dice para qué familias sirve cada artículo (`familias`), van solo
+    los de la familia del código, y primero el propio de la familia que el general
+    (el que sirve para menos familias). Si la ficha no lo dice, van todos, en su
+    orden: así se comportaba el motor antes de la Fase 1 (MG-36).
+
+    `primero` son los artículos que otra regla ya dice que vienen al caso, como el
+    art. 5 de la Res. 2284 cuando la glosa habla de radicación: van adelante.
+    """
+    pares = list(articulos)
+    if not any(isinstance(v, dict) and v.get("familias") for _, v in pares):
+        return pares
+    familia = (codigo_glosa or "")[:2].upper()
+    adelante = {str(a) for a in (primero or ())}
+    primeros = [(k, v) for k, v in pares if str(k) in adelante]
+    propios = [
+        (k, v) for k, v in pares if str(k) not in adelante and familia in (v.get("familias") or ())
+    ]
+    return primeros + sorted(propios, key=lambda kv: len(kv[1].get("familias") or ()))
+
+
 def _normalizar(texto: str) -> str:
     """Elimina acentos, pasa a minúsculas para búsqueda."""
     if not texto:
@@ -4009,7 +8006,7 @@ def consultar_normativa(pregunta: str, limite: int = 5) -> List[dict]:
                         )
                         break
         except (IndexError, KeyError):
-            continue
+            continue  # adorno: un renglón del catálogo mal armado se salta
 
     if resultados_directos:
         return resultados_directos[:limite]
@@ -4133,10 +8130,21 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
         # Ley 100 («su prestacion no requiere contrato ni orden previa»).
         # 25-08-2026: este comentario decia ademas «y el Art. 20 del Decreto
         # 4747» — el Art. 20 es el del RIPS. Corregido contra la fuente.
-        "AU": ["LEY 100 DE 1993", "DECRETO 4747 DE 2007"],
+        # 01-12-2026 (Fase 1, MG-36): la Res. 2335 de 2023, que es la que hoy fija el
+        # trámite de la autorización: sus arts. 8 y 9 dicen que si la entidad no
+        # contesta a tiempo no puede glosar por «servicio no autorizado». Llega desde
+        # el 01-02-2025 (`rige_desde`, grupo 1); antes regía la Res. 3047 de 2008.
+        "AU": ["LEY 100 DE 1993", "DECRETO 4747 DE 2007", "RESOLUCION 2335 DE 2023"],
         # 05-10-2026: el plan de beneficios de 2026 (Res. 2765 de 2025), no el
         # de 2017, derogado desde 2018.
-        "CO": ["LEY 1751 DE 2015", "RESOLUCION 2765 DE 2025", "SENTENCIA T-760 DE 2008"],
+        # 01-12-2026 (Fase 1, MG-36): y el de 2025 (Res. 2718 de 2024). La IA recibe
+        # el del año de la atención (`rige_el_dia`), como ya se lo dice el prompt.
+        "CO": [
+            "LEY 1751 DE 2015",
+            "RESOLUCION 2765 DE 2025",
+            "RESOLUCION 2718 DE 2024",
+            "SENTENCIA T-760 DE 2008",
+        ],
         "CL": [
             "LEY 1751 DE 2015",
             # T-478/1995 se retiro el 24-08-2026: verificada, trata de seguridad
@@ -4157,8 +8165,9 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
         "IN": [
             "DECRETO 780 DE 2016",
             "CODIGO DE COMERCIO - ARTICULO 871",
-            "RESOLUCION 5269 DE 2017",
+            "RESOLUCION 2765 DE 2025",
+            "RESOLUCION 2718 DE 2024",
         ],
-        "ME": ["LEY 1751 DE 2015", "RESOLUCION 5269 DE 2017"],
+        "ME": ["LEY 1751 DE 2015", "RESOLUCION 2765 DE 2025", "RESOLUCION 2718 DE 2024"],
     }
     return mapping.get(prefijo, ["LEY 100 DE 1993", "RESOLUCION 2284 DE 2023"])

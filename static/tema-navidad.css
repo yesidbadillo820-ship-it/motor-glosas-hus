@@ -215,13 +215,19 @@
      transparente escrito en la etiqueta (por eso el !important), y con la
      cabecera llena a 1024 px la campana queda justo donde termina la rama
      de la izquierda (28-10-2026: la rama llegaba al píxel 120 y la campana
-     empezaba en el 119). Con fondo de noche la punta pasa por detrás. */
-  html[data-skin="navidad"] #app > header #hdr-notif-btn,
-  html[data-skin="navidad"] #app > header #hdr-asistente-btn {
+     empezaba en el 119). Con fondo de noche la punta pasa por detrás.
+     02-12-2026: menos dentro de la página nueva (html.embebida). Ahí la
+     barra es clara y sin rama, y sus botones llevan la letra gris; los
+     emojis se dibujan de un solo color, el de la letra. Con el fondo de
+     noche, la campana y el robot quedaban grises sobre azul casi negro
+     (contraste de 2,49 a 1; captura de Yesid en el PC de cartera). Adentro
+     van como sus vecinos. */
+  html[data-skin="navidad"]:not(.embebida) #app > header #hdr-notif-btn,
+  html[data-skin="navidad"]:not(.embebida) #app > header #hdr-asistente-btn {
     background-color: var(--nv-noche-honda) !important;
   }
-  html[data-skin="navidad"] #app > header #hdr-notif-btn:hover,
-  html[data-skin="navidad"] #app > header #hdr-asistente-btn:hover {
+  html[data-skin="navidad"]:not(.embebida) #app > header #hdr-notif-btn:hover,
+  html[data-skin="navidad"]:not(.embebida) #app > header #hdr-asistente-btn:hover {
     background-color: var(--nv-noche-encima) !important;
   }
   /* La guirnalda: un cable con bombillos de colores a lo largo del borde

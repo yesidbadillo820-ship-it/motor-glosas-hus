@@ -125,7 +125,7 @@ def fecha_de_la_validacion(archivo: Path) -> datetime:
         try:
             return datetime(2000 + aa, mm, dd, hh, mi, ss)
         except ValueError:
-            pass
+            pass  # adorno: una fecha que no existe en el nombre: se usa la del archivo
     try:
         return datetime.fromtimestamp(archivo.stat().st_mtime)
     except OSError:

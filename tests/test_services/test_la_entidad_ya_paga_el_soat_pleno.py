@@ -412,7 +412,9 @@ class TestLaUnidadDeQuemados:
             "Acuerdo de Junta Directiva de la ESE HUS No. 03 del 14 de febrero de 2018",
             "artículo 1, parágrafo primero",
             "más el 15 %",
-            "Resolución 159 del 14 de marzo de 2018",
+            "el artículo 4 del mismo acuerdo",
+            "Resolución 054 del 30 de enero de 2026",
+            "Resolución 283 del 6 de agosto de 2026",
             "26,64 salarios mínimos legales diarios",
             "$ 1.554.800 por día",
             "$ 1.750.905",
@@ -502,9 +504,16 @@ class TestElEscritoDeQuemados:
             "3 DÍAS POR $ 4.661.400",
             "$ 1.553.800 POR DÍA",
             "NO HAY CONTRATO",
-            "ACUERDO No. 03 DEL 14 DE FEBRERO DE 2018, ARTÍCULO 1, PARÁGRAFO PRIMERO",
+            "ACUERDO 03 DEL 14 DE FEBRERO DE 2018, ARTÍCULO 1, PARÁGRAFO PRIMERO",
             "MÁS EL 15 %",
-            "RESOLUCIÓN 159 DEL 14 DE MARZO DE 2018",
+            # El ajuste anual: art. 4 del acuerdo; sigue vigente según la Res. 054 de 2026
+            # (art. 38) y la 283 de 2026 (art. 37). La 450 de 2024 la derogó la 054.
+            "EL ARTÍCULO 4 DEL MISMO ACUERDO",
+            "EL ACUERDO SIGUE VIGENTE",
+            "RESOLUCIÓN 054 DEL 30 DE ENERO DE 2026",
+            "RESOLUCIÓN 283 DEL 6 DE AGOSTO DE 2026",
+            "DE CONFORMIDAD CON EL ACUERDO 003 DE 2018",
+            "SOLO SE UTILIZAN COMO TARIFAS DE REFERENCIA",
             "26,64 SALARIOS MÍNIMOS LEGALES DIARIOS",
             "($ 1.750.905; $ 58.363,50 DIARIOS) SON $ 1.554.800 POR DÍA",
             "CON EL 15 % DEL ACUERDO, $ 1.788.000",
@@ -512,7 +521,7 @@ class TestElEscritoDeQuemados:
             "ART. 2.5.3.6.1",
             "NO ES LA ATENCIÓN INICIAL DE URGENCIAS",
             "EL PAGO DEL VALOR OBJETADO DE $ 1.012.500",
-            "SE APORTA COPIA DEL ACUERDO No. 03 DE 2018",
+            "SE APORTA COPIA DEL ACUERDO 03 DE 2018",
             "MESA DE CONCILIACIÓN",
         ):
             assert dato in a, dato
@@ -533,6 +542,12 @@ class TestElEscritoDeQuemados:
             "NO DETERMINADA",
             "APORTARÁ",
             "ACEPTA LA DIFERENCIA",
+            # La Resolución 450 de 2024 la derogó la 054 de 2026 (art. 36).
+            "RESOLUCIÓN 450",
+            # La 159 de 2018 es el listado de tarifas, no el ajuste anual.
+            "RESOLUCIÓN 159",
+            # «No. 03» en mayúsculas se lee «NO.».
+            "NO. 03",
         ):
             assert prohibido not in a, prohibido
         # Ni el segundo intento del aviso del SOAT en UVB (MG-23).
@@ -543,11 +558,12 @@ class TestElEscritoDeQuemados:
     def test_los_renglones_del_papel(self):
         e = _escrito()
         assert e["contrato"] == "SIN CONTRATO PACTADO"
-        assert "ACUERDO No. 03 DE 2018" in e["tarifa"]
+        assert "ACUERDO 03 DE 2018" in e["tarifa"]
         assert "$ 1.554.800 POR DÍA EN 2026" in e["tarifa"]
         assert "SOAT PLEN" not in e["tarifa"] and "NO DETERMINADA" not in e["tarifa"]
         normas = e["normas"].split("|")
-        assert len(normas) == 3 and normas[0].startswith("ACUERDO No. 03 DE 2018")
+        assert len(normas) == 3 and normas[0].startswith("ACUERDO 03 DE 2018")
+        assert "RESOLUCIÓN 054 DE 2026" in normas[1] and "RESOLUCIÓN 283 DE 2026" in normas[1]
         assert not any(("1602" in n or "871" in n) for n in normas)
 
     def test_el_grupo_de_tres_renglones_y_un_solo_renglon(self):
@@ -617,14 +633,19 @@ class TestElEscritoDeQuemados:
         assert "EL CÓDIGO TA0101 VALE" not in d
         assert "$ 1.554.800 POR DÍA" in d and "VALOR OBJETADO DE $ 1.012.500" in d
         assert re.search(r"Tarifa aplicada:</b>\s*TARIFA INSTITUCIONAL DE LA UNIDAD DE QUEMADOS", d)
-        assert "FUNDAMENTO NORMATIVO" in d and "RESOLUCIÓN 159 DE 2018" in d
+        assert "FUNDAMENTO NORMATIVO" in d and "RESOLUCIÓN 054 DE 2026" in d
         for prohibido in ("1602", "871", "UNILATERAL", "18300", "NO DETERMINADA"):
             assert prohibido not in d, prohibido
         # Ni el aviso de «lo decide el auditor»: se defiende todo (MG-25).
         assert MARCA_SOAT_PLENO_RECONOCIDO not in d and TITULO_CON_TARIFA_PROPIA not in d
         defectos, _datos = separar_datos_y_defectos(_bloqueos_para_radicar(d))
         assert defectos == []
-        assert any("lo armó el motor" in c for c in r.correcciones or [])
+        aviso = next(c for c in r.correcciones or [] if "lo armó el motor" in c)
+        # 24-11-2026, en el PC: el aviso seguía diciendo «Resolución 159 de 2018»,
+        # que el escrito ya no cita. Nombra lo mismo que el escrito.
+        assert "159" not in aviso
+        assert "art. 4" in aviso and "054 y 283 de 2026" in aviso
+        assert "RESOLUCIÓN 159" not in d.upper()
 
     def test_con_aceptar_parcial_no_lo_arma(self, monkeypatch):
         r, llamadas = _analizar(monkeypatch, GLOSA_PROTEGER, modo="aceptar_parcial")

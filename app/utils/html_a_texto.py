@@ -17,6 +17,9 @@ Este módulo es la única fuente de verdad para esa conversión:
     PDF radicable para reconstruir la tabla de cabecera en reportlab).
   - `extraer_tabla_cabecera(html)` → (filas, html_sin_esa_tabla) para
     render estructurado de la primera tabla del dictamen.
+  - `extracto_del_dictamen(html, largo)` → el comienzo del escrito en un
+    renglón de texto, para mostrar un dictamen de muestra (los «Casos
+    similares» del asistente). Recorta el TEXTO, nunca el HTML.
 """
 
 import html as _html
@@ -28,6 +31,7 @@ __all__ = [
     "extraer_tabla_cabecera",
     "quitar_cuadros_de_trabajo",
     "escrito_para_la_entidad",
+    "extracto_del_dictamen",
 ]
 
 PAT_TABLE = re.compile(r"<table[^>]*>.*?</table>", re.IGNORECASE | re.DOTALL)
@@ -113,6 +117,10 @@ _CUADROS_DE_TRABAJO = (
     # le da la razón a la entidad en parte… El motor no recomienda defender el
     # 100 %». Un recuadro nuevo de esa familia sale solo.
     "lo decide el auditor",
+    # 26-11-2026 (MG-25, P-251): el título que tuvo hasta ese día el aviso de la
+    # entidad sin contrato (`soat_sin_contrato.MARCA`). Los escritos guardados antes
+    # lo traen, y no puede llegar al papel que se radica.
+    "decida si acepta la diferencia con el soat en uvb",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
@@ -252,6 +260,46 @@ def quitar_cuadros_de_trabajo(html: str) -> str:
     return "".join(partes).strip()
 
 
+def quitar_recuadros_con_marcas(html: str, marcas) -> str:
+    """Quita del dictamen solo los recuadros que traen alguna de `marcas`.
+
+    26-11-2026 (P-256). Cuando el escrito cambia sin el análisis («Refinar», «Corregir a
+    mano»), los recuadros de los frenos que se vuelven a mirar son del escrito de antes:
+    se quitan esos, y la revisión pone los que salgan del escrito nuevo. Los demás se
+    quedan. Nunca se quita un bloque que trae el escrito (`_contiene_el_escrito`), ni
+    el <div> que cambian «Refinar» y «Corregir a mano» (`PATRON_DEL_ESCRITO`), aunque
+    el gestor escriba en él la frase de un recuadro.
+    """
+    from app.services.escrito_del_dictamen import PATRON_DEL_ESCRITO
+
+    marcas = [m.lower() for m in marcas if m]
+    if not html or not marcas or not any(m in html.lower() for m in marcas):
+        return html
+    partes: list[str] = []
+    i, n = 0, len(html)
+    while i < n:
+        m = _PAT_DIV_ABRE.search(html, i)
+        if not m:
+            partes.append(html[i:])
+            break
+        fin = _fin_del_div(html, m.start())
+        if fin is None:  # <div> sin cerrar: no se adivina donde termina
+            partes.append(html[i:])
+            break
+        bloque = html[m.start() : fin]
+        bajo = bloque.lower()
+        if not any(mk in bajo for mk in marcas):
+            partes.append(html[i:fin])
+            i = fin
+        elif _contiene_el_escrito(bloque) or PATRON_DEL_ESCRITO.match(bloque):
+            partes.append(html[i : m.end()])
+            i = m.end()
+        else:
+            partes.append(html[i : m.start()])
+            i = fin
+    return "".join(partes)
+
+
 def _texto_celda(html_celda: str) -> str:
     """Texto plano de una celda: tags fuera, entities decodificadas,
     espacios colapsados (los <br> internos pasan a espacio simple)."""
@@ -371,6 +419,32 @@ def dictamen_a_texto_plano(contenido) -> str:
     texto = re.sub(r" ?\n ?", "\n", texto)
     texto = re.sub(r"\n{3,}", "\n\n", texto)
     return texto.strip()
+
+
+def extracto_del_dictamen(html, largo: int = 160) -> str:
+    """El comienzo del escrito en un renglón de texto, para mostrar un dictamen de muestra.
+
+    03-12-2026. La tarjeta «Asistente IA» de «Analizar glosa» mostraba en «Casos
+    similares» los primeros 160 caracteres del campo `dictamen`, que es HTML. Lo que
+    se leía era «<div style="background:#ede9fe;border-left:4px solid…» y no el
+    dictamen (pantallazo de Yesid del 01-12-2026). Recortar el HTML deja etiquetas a
+    medias y casi nada de texto: aquí se saca primero el texto y después se recorta.
+
+    No lleva los recuadros de trabajo ni la tabla de cabecera (CÓDIGO GLOSA / VALOR
+    OBJETADO / CÓDIGO RESPUESTA): en un caso similar el código es el mismo, y lo que
+    se quiere ver es cómo se respondió. Si al quitarlos no queda nada, va el texto de
+    lo que haya: un extracto vacío diría «sin dictamen», y sí lo hay.
+    """
+    if not html:
+        return ""
+    crudo = str(html)
+    limpio = quitar_cuadros_de_trabajo(crudo) or crudo
+    _, resto = extraer_tabla_cabecera(limpio)
+    texto = dictamen_a_texto_plano(resto) or dictamen_a_texto_plano(limpio)
+    texto = re.sub(r"\s+", " ", texto or dictamen_a_texto_plano(crudo)).strip()
+    if len(texto) <= largo:
+        return texto
+    return texto[:largo].rstrip() + "…"
 
 
 def escrito_para_la_entidad(html: str) -> str:

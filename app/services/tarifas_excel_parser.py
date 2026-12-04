@@ -68,7 +68,9 @@ def _parsear_fecha(v: Any) -> datetime | None:
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y", "%Y/%m/%d"):
         try:
             return datetime.strptime(s, fmt)
-        except ValueError:
+        except (
+            ValueError
+        ):  # adorno: se prueba el formato de fecha siguiente; si ninguno sirve, devuelve None
             continue
     return None
 
@@ -1119,7 +1121,7 @@ def parsear_excel_tarifas(contenido: bytes, filename: str = "") -> dict:
     finally:
         try:
             wb.close()
-        except Exception:
+        except Exception:  # adorno: cerrar el libro de Excel es limpieza; las hojas ya se leyeron
             pass
 
     filas_total = _resolver_repetidos(

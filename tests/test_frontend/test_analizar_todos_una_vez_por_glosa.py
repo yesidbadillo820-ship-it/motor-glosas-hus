@@ -58,7 +58,13 @@ PIEZAS = [
     "function _correrLote(",
     "function detenerLote(",
     "function seguirLote(",
-    "function responderTodosLosConceptos(",
+    # 01-12-2026: lo que ya está respondido se trae como está, sin IA.
+    "async function _loteRespuestasGuardadas(",
+    "function _loteCambioLaAccion(",
+    "function _lotePartir(",
+    "function _loteEstadoGuardado(",
+    "function _loteItemGuardado(",
+    "async function responderTodosLosConceptos(",
     "async function procesarConceptosSecuencial(",
 ]
 
@@ -103,7 +109,13 @@ async function analizar(){
 }
 
 var PEDIDOS = [], FETCH_FALLA = false, SALTAR = {};
+// 01-12-2026: lo que el servidor dice que ya está respondido (vacío: nada).
+var GUARDADAS = [], LEIDOS = [];
 async function fetch(url, opciones){
+  if(url === '/glosas/respuestas-guardadas'){
+    LEIDOS.push(JSON.parse(opciones.body).conceptos);
+    return { ok: true, status: 200, json: async function(){ return { respuestas: GUARDADAS }; } };
+  }
   var cuerpo = JSON.parse(opciones.body);
   PEDIDOS.push({ url: url, cuerpo: cuerpo });
   if(FETCH_FALLA){
@@ -239,6 +251,25 @@ class TestLoQueNoSeJunta:
             ("[renglon(1, 'CO0701', ''), renglon(2, 'CO0701', '')]", ["c1", "c2"]),
             # Otra observación.
             ("[renglon(1, 'CO0701', 'UNA'), renglon(2, 'CO0701', 'OTRA')]", ["c1", "c2"]),
+            # 24-11-2026: el valor del propio renglón al final no separa (SALUD TOTAL,
+            # SO3601: 181 grupos de una sola objeción).
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT$47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT$111400', '', 111400)]",
+                ["c1"],
+            ),
+            # Pegada a la palabra, aunque sea la suma de varios renglones, no separa.
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT$47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT$222800', '', 111400)]",
+                ["c1"],
+            ),
+            # Con espacio y sin ser el valor del renglón, sí separa: no se adivina.
+            (
+                "[renglon(1, 'SO3601', 'FACTURA TOPE SOAT $ 47800', '', 47800), "
+                "renglon(2, 'SO3601', 'FACTURA TOPE SOAT $ 99', '', 111400)]",
+                ["c1", "c2"],
+            ),
         ],
     )
     def test_cuando_se_junta(self, tmp_path, conceptos, llamadas):

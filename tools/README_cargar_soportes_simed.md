@@ -107,12 +107,23 @@ en el historial.
 
 ### 3.0 Login (una sola vez)
 
-`GET` a `https://auditool25.tool.com.co/gamexamplelogin.aspx` →
-escribe usuario y password → Enter (si no submitea, click en el botón;
-si sigue disabled, fuerza submit por JS).
+`GET` a la página de entrada del portal (`gamexamplelogin.aspx`). El robot
+escribe el usuario y la clave y oprime Enter. Si a los 20 segundos sigue en la
+entrada, oprime «Ingresar»: el botón `BTNENTER`, que en los dos portales es un
+`<input type="button">`.
 
-Espera el menú lateral con `Procesos` como señal de éxito. La sesión queda
-abierta para todas las facturas del lote.
+La señal de que entró es `index.aspx` o el menú lateral con `Procesos`. La sesión
+queda abierta para todas las facturas del lote.
+
+Si no entra, el robot no sube nada y lo dice: deja cada nota en `SIN_INTENTAR`
+con el porqué, con lo que mostró el portal, y un pantallazo en
+`debug_screenshots\` (`*_no_entro.png`). Termina con código 2.
+
+Hasta el 24-11-2026 esperaba 3 segundos, buscaba un `<button>` «Ingresar»
+que no existe y al final enviaba el formulario por JS, que en GeneXus no entra.
+En el SIMED no se notaba, porque el Enter entraba rápido. En el primer piloto
+de la Armada, más lenta, el robot se rindió con un error largo de Python, y
+Yesid entró a mano con la misma clave.
 
 ### 3.1 PASADA 1 — Filtrar + Editor + NC + Subir soportes
 
@@ -327,6 +338,37 @@ El primer cargue en la Armada es un piloto de una nota, con `--con-cabeza`. Si
 el portal de la Armada tiene alguna pantalla distinta, el robot para y deja en
 `debug_screenshots\` el pantallazo y la lista de campos, que es lo que hace
 falta para ajustarlo.
+
+**El piloto del 26-11-2026.** El robot entró, encontró la HUS551353, escribió la
+nota 338135 en «Nota Credito Conciliacion» y la guardó. El botón verde contestó
+«pendiente por cargar soportes obligatorios correspondientes a la NC. CUV, NC,
+XML»: no subió ningún soporte.
+
+- La Armada todavía tiene la página de antes de «Facturas Conciliadas», la de un
+  solo campo. El SIMED del Dispensario la cambió por la tabla el 09-11.
+- En esa página el robot metía los tres soportes en la ventanita y confirmaba
+  sin pulsar «Iniciar subida», así que los tres se quedaban en cola. Antes
+  esperaba 25 s el nombre «NC_338135_», que las carpetas con el NCDGH no
+  traen.
+- Ahora la página de un solo campo sube igual que la tabla:
+  - pulsa «Iniciar subida» y espera los tres «Activo»;
+  - al confirmar, mira si sale el «RESULTADO DE ERRORES». Si sale, para con
+    `SOPORTE_RECHAZADO`.
+
+**El número va completo también en esa página (desde el 02-12-2026).** Ya con el
+arreglo, a las 11:40 del 26-11, el robot pulsó «Iniciar subida» y, al confirmar, el
+portal abrió su «RESULTADO DE ERRORES»: «El Numero de la NC no corresponde con el
+reportado ante el Ministerio - HUS551353» (pantallazo
+`debug_screenshots\114053_soporte_rechazado_al_confirmar_338135.png`, que Yesid
+mandó el 02-12). El robot escribía el número solo, 338135. Ahora escribe el
+completo del XML, NCDGH338135, y sube los soportes con ese mismo número
+(`NC_NCDGH338135_HUS551353.pdf`, y el XML y el CUV igual), como en la tabla
+(09-11) y en la respuesta de glosa (14-10). Las actas 858 y 869 se cargaron con
+el número solo, antes de que el portal lo comparara con el Ministerio.
+
+**El aviso de la clave.** Si falta uno de los dos datos, el robot dice cuál: el
+usuario o la clave. El 26-11 decía «No encontré guardados el usuario y la
+clave» con la clave guardada, y parecía que no la iba a usar.
 
 ## 7) Soportes y evidencia de cada decisión
 

@@ -266,7 +266,7 @@ class CapturaDeAvisos(logging.Handler):
         try:
             self.lineas.append(record.getMessage())
         except Exception:  # noqa: BLE001 — un aviso perdido no tumba la medición
-            pass
+            pass  # adorno: un aviso perdido no tumba la medición
 
     def descalificantes(self) -> tuple[str, ...]:
         vistos: list[str] = []

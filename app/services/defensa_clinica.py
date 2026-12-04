@@ -100,7 +100,10 @@ _BANCO_DEFENSAS: tuple[dict, ...] = (
         ),
         # La "Sentencia T-027/2020" salio de aqui el 24-08-2026: NO EXISTE. La
         # numeracion de tutelas de 2020 salta de la T-019 a la T-030.
-        "normas": "Ley 1388/2010 (niñez); Decreto 1082/2015 Art. 2.2.1.2.1.5.7 (proveedor único exime cotización).",
+        # 01-12-2026 (MG-36): el art. 2.2.1.2.1.5.7 del Decreto 1082 tampoco existe
+        # (la subsección de mínima cuantía termina en el 2.2.1.2.1.5.6). El del
+        # proveedor exclusivo es el 2.2.1.2.1.4.8, cotejado en el normograma.
+        "normas": "Ley 1388/2010 (niñez); Decreto 1082/2015 Art. 2.2.1.2.1.4.8 (proveedor exclusivo: no hay pluralidad de oferentes).",
     },
     {
         "key": "tms_psiquiatria",

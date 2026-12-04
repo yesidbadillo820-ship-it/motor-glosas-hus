@@ -10,7 +10,8 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 2. Por cada factura, en 3 pasadas (el portal exige re-entrar al editor
    para persistir la NC tras subir soportes):
    - PASADA 1: filtra → abre editor (lápiz) → escribe NC → Soportes NC →
-     sube los 3 archivos → click Confirmar (verde) del modal.
+     sube los 3 archivos con «Iniciar subida» y espera verlos «Activo» →
+     click Confirmar (verde) del modal.
    - PASADA 2: vuelve a la grilla → filtra → abre editor de nuevo → reescribe
      la NC (los soportes ya están subidos, no se vuelven a subir) →
      Confirmar (form principal) para PERSISTIR la NC.
@@ -127,6 +128,7 @@ except ImportError:
 PORTAL_LOGIN = "https://auditool25.tool.com.co/gamexamplelogin.aspx"
 PORTAL_FACTURAS = "https://auditool25.tool.com.co/glosasfacturaconww.aspx"
 PORTAL_RTA_GLOSA = "https://auditool25.tool.com.co/glosasfacturaww.aspx"
+PORTAL_NOMBRE = "SIMED"
 
 # El mismo programa (SIMED, de AUDITOOL) en dos portales. El 24-11-2026 las dos
 # páginas de entrada eran iguales campo por campo (vUSERNAME, vUSERPASSWORD,
@@ -192,8 +194,9 @@ PANTALLAS: dict[str, dict[str, str]] = {
 
 def usar_portal(nombre: str) -> None:
     """Apunta el robot a ese portal (PORTALES): la entrada y las dos pantallas."""
-    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA
+    global PORTAL_LOGIN, PORTAL_FACTURAS, PORTAL_RTA_GLOSA, PORTAL_NOMBRE
     base = PORTALES[nombre]["base"]
+    PORTAL_NOMBRE = PORTALES[nombre]["nombre"]
     PORTAL_LOGIN = f"{base}/gamexamplelogin.aspx"
     PORTAL_FACTURAS = f"{base}/glosasfacturaconww.aspx"
     PORTAL_RTA_GLOSA = f"{base}/glosasfacturaww.aspx"
@@ -304,6 +307,30 @@ def setup_logging(log_file: Path | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format=fmt, handlers=handlers)
 
 
+def _lo_que_falta_guardado(user: str, password: str, nombre: str) -> str:
+    """El aviso antes de preguntar: dice cuál de los dos falta.
+
+    26-11-2026, Armada: la clave estaba guardada y faltaba el usuario, y el
+    aviso decía «No encontré guardados el usuario y la clave». Parecía que la
+    clave guardada no se iba a usar, y sí se usó.
+    """
+    if not user and not password:
+        return (
+            f"No encontré guardados el usuario y la clave del portal {nombre}.\n"
+            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
+        )
+    if not user:
+        return (
+            f"No encontré guardado el usuario del portal {nombre}. La clave sí está "
+            "guardada, y se usa esa.\nEscriba el usuario. No se guarda en ningún archivo."
+        )
+    return (
+        f"No encontré guardada la clave del portal {nombre}. El usuario sí está "
+        "guardado, y se usa ese.\nEscriba la clave. No se ve al escribirla y no se guarda "
+        "en ningún archivo."
+    )
+
+
 def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) -> tuple[str, str]:
     """El usuario y la clave del portal, de sus variables de entorno.
 
@@ -319,10 +346,7 @@ def cargar_credenciales(portal: str = "simed", preguntar: bool | None = None) ->
     if preguntar is None:
         preguntar = portal != "simed" and bool(sys.stdin and sys.stdin.isatty())
     if preguntar:
-        print(
-            f"\nNo encontré guardados el usuario y la clave del portal {conf['nombre']}.\n"
-            "Escríbalos ahora. La clave no se ve al escribirla y no se guarda en ningún archivo."
-        )
+        print(f"\n{_lo_que_falta_guardado(user, password, conf['nombre'])}")
         try:
             if not user:
                 user = input("  Usuario: ").strip()
@@ -415,6 +439,46 @@ def buscar_carpetas(
 # ─── Playwright: login y navegación ─────────────────────────────────────────
 
 
+class LoginFallido(Exception):
+    """No se pudo entrar al portal: el aviso dice qué mostró y dónde quedó el pantallazo."""
+
+
+# Cuánto se espera a que el portal entre, después del Enter y después de
+# «Ingresar». El 24-11-2026 el portal de la Armada no había entrado a los 3
+# segundos del Enter, y el robot se rindió (nota 277775). Lo que hacía
+# después tampoco podía entrar:
+# - buscaba un <button> «Ingresar», y en los dos portales es un
+#   <input type="button" id="BTNENTER">;
+# - el envío del formulario por JS no dispara el evento de GeneXus.
+# Yesid entró a mano con la misma clave, y salió el menú con «Procesos».
+ESPERA_ENTRADA_MS = 20000
+SEL_INGRESAR = "#BTNENTER"
+_SEL_MENSAJES_GX = "#gxErrorViewer, .gx-warning-message, .gx-error-message, .ErrorViewer"
+
+
+def _salio_de_la_entrada(page: Page, timeout_ms: int) -> bool:
+    """True si el portal dejó la página de entrada antes de `timeout_ms`."""
+    try:
+        page.wait_for_url(lambda url: "gamexamplelogin" not in url.lower(), timeout=timeout_ms)
+        return True
+    except PlaywrightTimeout:
+        return False
+
+
+def _por_que_no_entro(page: Page, que_paso: str) -> str:
+    """El aviso de LoginFallido: qué pasó, qué dijo el portal y el pantallazo."""
+    try:
+        textos = page.locator(_SEL_MENSAJES_GX).all_inner_texts()
+    except Exception:
+        textos = []
+    dijo = " ".join(" ".join(t.split()) for t in textos if t and t.strip())[:300]
+    ruta = _screenshot_debug(page, "no_entro")
+    aviso = f"No pude entrar al portal {PORTAL_NOMBRE}: {que_paso}."
+    if dijo:
+        aviso += f" El portal dijo: «{dijo}»."
+    return aviso + f" Pantallazo: {ruta.resolve()}"
+
+
 def login(page: Page, user: str, password: str) -> None:
     logger.info("Login al portal...")
     page.goto(PORTAL_LOGIN, wait_until="networkidle")
@@ -437,36 +501,28 @@ def login(page: Page, user: str, password: str) -> None:
     pwd_input.fill("")
     pwd_input.type(password, delay=30)
 
-    # Estrategia 1: presionar Enter en el password (la forma más común de
-    # submitir en GeneXus, evita lidiar con el botón que puede estar disabled).
+    # Enter en la clave: la forma de entrar en GeneXus. Si no entra, el
+    # botón «Ingresar» (ver ESPERA_ENTRADA_MS).
     pwd_input.press("Enter")
-
-    # Estrategia 2 (fallback): si después de 2s no se redirigió, esperar a
-    # que el botón se habilite y darle click.
-    try:
-        page.wait_for_url(lambda url: "gamexamplelogin" not in url, timeout=3000)
-    except PlaywrightTimeout:
-        logger.info("  (Enter no submiteó, probando click en el botón)")
-        boton = page.locator(
-            "button:has-text('Iniciar'):not([disabled]), "
-            "button:has-text('Ingresar'):not([disabled]), "
-            "button:has-text('Aceptar'):not([disabled]), "
-            "input[type='submit']:not([disabled])"
-        ).first
+    if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+        logger.info("  (Enter no entró; oprimo «Ingresar»)")
         try:
-            boton.wait_for(state="visible", timeout=5000)
-            boton.click(timeout=10000)
+            page.locator(SEL_INGRESAR).first.click(timeout=10000)
         except PlaywrightTimeout:
-            # Último recurso: forzar submit del form via JS
-            logger.info("  (botón sigue disabled, forzando submit por JS)")
-            page.evaluate("document.forms[0] && document.forms[0].submit()")
+            pass  # adorno: si «Ingresar» no se deja oprimir, abajo se mira si entró; si no, LoginFallido lo dice
+        if not _salio_de_la_entrada(page, ESPERA_ENTRADA_MS):
+            raise LoginFallido(_por_que_no_entro(page, "seguía en la página de entrada"))
 
-    # Esperar a que cargue index o cualquier página interna
+    # Adentro: index.aspx o el menú lateral con «Procesos».
     try:
-        page.wait_for_url("**/index.aspx", timeout=15000)
+        page.wait_for_url("**/index.aspx", timeout=ESPERA_ENTRADA_MS)
     except PlaywrightTimeout:
-        # Quizá no redirige a index, esperá el sidebar
-        page.wait_for_selector("text=Procesos", timeout=10000)
+        try:
+            page.wait_for_selector("text=Procesos", timeout=ESPERA_ENTRADA_MS)
+        except PlaywrightTimeout:
+            raise LoginFallido(
+                _por_que_no_entro(page, "salió de la entrada, pero no apareció el menú «Procesos»")
+            ) from None
 
     logger.info("Login OK")
 
@@ -538,18 +594,20 @@ def numero_nota_xml(ruta: Path | None, nota: str) -> str | None:
 
 
 def numero_para_el_portal(info: dict, pantalla: str) -> str:
-    """Lo que se escribe en el campo de la nota.
+    """Lo que se escribe en el campo de la nota: el número completo del XML
+    («NCDGH336292»), en todas las páginas.
 
-    En «Facturas Conciliadas» va el número solo (336292), como siempre: así se
-    cargaron las actas 858 y 869. En «Nota Credito Rta Glosa» el portal lo
-    valida contra el Ministerio al subir el CUV, y el 14-10-2026 rechazó
-    «336292» con «3690 – El Numero de la NC no corresponde con el reportado
-    ante el Ministerio – HUS552402». Ahí va el número completo del XML
-    («NCDGH336292»).
+    El portal lo compara con el que tiene el Ministerio al subir el CUV, y con el
+    número solo contesta «El Numero de la NC no corresponde con el reportado ante
+    el Ministerio»:
+    - en «Nota Credito Rta Glosa», el 14-10-2026 («3690 – … – HUS552402»);
+    - en la tabla de «Facturas Conciliadas», el 09-11-2026 (HUS523897);
+    - en la página de un solo campo de «Facturas Conciliadas», la que sigue
+      teniendo el portal de la Armada, el 26-11-2026 a las 11:40 («… - HUS551353»,
+      la nota 338135; pantallazo `114053_soporte_rechazado_al_confirmar_338135.png`).
+    Las actas 858 y 869 se cargaron con el número solo, antes de que el portal lo
+    comparara. `pantalla` queda para que se vea a qué página va.
     """
-    nota = str(info["nota"])
-    if pantalla != "rta-glosa":
-        return solo_digitos(nota) or nota
     return numero_completo(info)
 
 
@@ -631,11 +689,11 @@ def _dump_inputs(page: Page, etiqueta: str) -> None:
                     f"type={e.get_attribute('type') or ''} valor={e.input_value(timeout=400)!r}"
                 )
             except Exception:
-                continue
+                continue  # adorno: el volcado es para diagnóstico: un campo que no se deja leer se salta
         ruta.write_text("\n".join(lineas), encoding="utf-8")
         logger.info(f"  Campos visibles → {ruta}")
     except Exception:
-        pass
+        pass  # adorno: el volcado es para diagnóstico; si no sale, no cambia nada del cargue
 
 
 def _es_campo_de_fecha(campo) -> bool:
@@ -665,7 +723,7 @@ def _texto_del_renglon(page: Page, sufijo: str) -> str:
             if renglon.count():
                 return renglon.first.inner_text(timeout=800) or ""
         except Exception:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, devuelve el texto vacío
     try:
         return (
             page.locator(_sel_soportes_fila(sufijo))
@@ -688,7 +746,7 @@ def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
             valor = campo.input_value(timeout=800) or ""
             editable = visible and campo.is_editable()
         except Exception:
-            continue
+            continue  # adorno: un campo que cambia mientras se lee se salta; si no queda ninguna, abajo se dice «no tiene una fila libre»
         if not visible and not valor.strip():
             continue  # escondida y vacía: no dice nada
         filas[sufijo] = FilaNota(sufijo, valor, editable)
@@ -698,7 +756,7 @@ def _filas_de_la_tabla(page: Page) -> list[FilaNota]:
         try:
             sufijo = (botones.nth(i).get_attribute("id") or "").rsplit("_", 1)[-1]
         except Exception:
-            continue
+            continue  # adorno: un botón que cambia mientras se lee se salta; la fila sigue con el valor de su campo
         if sufijo in filas and filas[sufijo].valor.strip():
             continue
         hallada = _RE_NOTA_EN_TEXTO.search(_texto_del_renglon(page, sufijo).upper())
@@ -823,7 +881,7 @@ def campo_nota_de(page: Page, pantalla: str):
         try:
             n = min(grupo.count(), 5)
         except Exception:
-            continue
+            continue  # adorno: un grupo que no se deja contar se salta; si no hay campo, abajo se dice «No encontré un campo editable…»
         for i in range(n):
             campo = grupo.nth(i)
             try:
@@ -835,7 +893,7 @@ def campo_nota_de(page: Page, pantalla: str):
                 ):
                     return campo
             except Exception:
-                continue
+                continue  # adorno: un campo que cambia mientras se mira se salta; si no hay campo, abajo se dice «No encontré un campo editable…»
     _dump_inputs(page, "nota_rta_glosa")
     _screenshot_debug(page, "sin_campo_nota_rta_glosa")
     raise PlaywrightTimeout(
@@ -887,7 +945,7 @@ def _cerrar_modal_mensajes(page: Page, contexto: str = "") -> str:
         )
         page.wait_for_timeout(800)
     except PlaywrightTimeout:
-        pass
+        pass  # adorno: cerrar el aviso del portal; su texto ya se leyó y se devuelve
     return txt
 
 
@@ -915,7 +973,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             abierto = True
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: se prueba el disparador siguiente; si ninguno abre, se oprime la cabecera
     if not abierto:
         header.click()
 
@@ -942,7 +1000,7 @@ def filtrar_por_factura(page: Page, factura_corta: str) -> None:
             logger.info(f"  Input filtro encontrado con selector: {sel}")
             break
         except PlaywrightTimeout:
-            continue
+            continue  # adorno: se prueba el selector siguiente; si ninguno sirve, abajo se dice «No encontré el input de búsqueda…»
 
     if input_buscar is None:
         _screenshot_debug(page, f"filtro_no_encontrado_{factura_corta}")
@@ -997,7 +1055,7 @@ def abrir_factura(page: Page, factura_corta: str) -> None:
                 "(probablemente ya tiene NC asignada o ya se envió, o no corresponde al NIT)"
             )
     except PlaywrightTimeout:
-        pass  # no encontró el cartel, hay resultados
+        pass  # adorno: sin el cartel de «no hay resultados» la factura sí está en la grilla: se sigue
 
     # La fila debe contener el número de factura. Buscamos primero un selector
     # estricto (la columna de # Factura con ese valor exacto) y caemos a
@@ -1074,7 +1132,7 @@ def sesion_nueva(browser, page: Page, user: str, password: str) -> Page:
     try:
         page.context.close()
     except Exception:
-        pass
+        pass  # adorno: cerrar la sesión vieja es limpieza; enseguida se abre una nueva
     context = browser.new_context(accept_downloads=False)
     nueva = context.new_page()
     nueva.set_default_timeout(20000)
@@ -1244,37 +1302,16 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
 
     iframe = _esperar_iframe_soportes(page)
 
+    # La página de un solo campo sube igual que las otras dos: lo agregado se
+    # queda en cola hasta «Iniciar subida», y solo cuenta lo que sale «Activo».
+    # 26-11-2026, portal de la Armada, nota 338135: esta página confirmaba sin
+    # pulsar «Iniciar subida», después de esperar 25 s un nombre («NC_338135_»)
+    # que las carpetas con el NCDGH no traen. Los tres se quedaron en cola, y el
+    # botón verde dijo «pendiente por cargar soportes obligatorios … CUV, NC, XML».
     file_input = iframe.locator("input[type='file']").first
-    if pantalla == "rta-glosa":
-        subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
-        _confirmar_modal_soportes(page, iframe, nota)
-        _revisar_errores_al_confirmar(page, nota)
-        return "soportes_subidos"
-
-    # Subir los 3 archivos en un solo set (Playwright maneja el batch)
-    archivos = [str(info["pdf"]), str(info["xml"]), str(info["json"])]
-    file_input.set_input_files(archivos)
-
-    # Esperar a que los 3 archivos aparezcan listados o el mensaje OK.
-    # Cualquiera de los dos confirma que la subida terminó.
-    espera_total = 0
-    while espera_total < 25000:
-        page.wait_for_timeout(1000)
-        espera_total += 1000
-        try:
-            # ¿Aparecieron los 3 nombres de archivo en la grilla del modal?
-            count = iframe.locator(f"text=NC_{nota}_").count()
-            if count >= 1:
-                # Esperar un poquito más para que termine la última subida
-                page.wait_for_timeout(2000)
-                logger.info(f"  Subida lista (después de {espera_total // 1000}s)")
-                break
-        except Exception:
-            pass
-    else:
-        logger.info("  (subida tardó >25s, continuando igual)")
-
+    subir_y_esperar_los_tres(page, iframe, file_input, soportes_con_numero(info, nota))
     _confirmar_modal_soportes(page, iframe, nota)
+    _revisar_errores_al_confirmar(page, nota)
     return "soportes_subidos"
 
 
@@ -1481,7 +1518,7 @@ def _filas_de_la_cola(iframe) -> list[tuple[str, str]]:
             r = renglones.nth(i)
             filas.append((r.get_attribute("class") or "", r.inner_text(timeout=800) or ""))
     except Exception:
-        pass
+        pass  # adorno: si la cola no se deja leer, se sigue esperando; al final se dice «No quedaron «Activo»»
     return filas
 
 
@@ -1785,7 +1822,7 @@ def enviar_y_confirmar(
                 "button:has-text('Confirmar'), input[value='Confirmar']"
             ).first.click(timeout=3000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: cerrar el aviso; el resultado RECHAZADA ya se devuelve
         return f"RECHAZADA: {msg_txt[:120]}"
 
     # En «Glosas Factura» de la respuesta (pantalla nueva) solo es éxito lo que
@@ -1797,7 +1834,7 @@ def enviar_y_confirmar(
                 "button:has-text('Confirmar'), input[value='Confirmar']"
             ).first.click(timeout=3000)
         except PlaywrightTimeout:
-            pass
+            pass  # adorno: cerrar el aviso; el resultado SIN_CONFIRMAR ya se devuelve
         return f"SIN_CONFIRMAR: {' '.join(msg_txt.split())[:120]}"
 
     # Pantallazo para el GI con el «Registro completado» todavía a la vista,
@@ -1823,7 +1860,7 @@ def enviar_y_confirmar(
             logger.info("  Press Enter en el popup (forzar cierre)")
             cerrado = True
         except Exception:
-            pass
+            pass  # adorno: el éxito ya se confirmó arriba; si el aviso no cierra, abajo se dice «Popup quedó abierto»
 
     # 6. Verificar que el popup cerró
     page.wait_for_timeout(2000)
@@ -2092,6 +2129,7 @@ def main() -> int:
                 )
 
     resultados: list[dict] = list(faltan_carpeta)
+    no_entro = ""
     inicio = time.time()
     try:
         with sync_playwright() as p:
@@ -2103,16 +2141,30 @@ def main() -> int:
             page = context.new_page()
             page.set_default_timeout(20000)
 
-            login(page, user, password)
-
-            procesar_lote(
-                page,
-                carpetas,
-                args.pantalla,
-                args.evidencias_dir,
-                resultados,
-                lambda vieja: sesion_nueva(browser, vieja, user, password),
-            )
+            try:
+                login(page, user, password)
+            except LoginFallido as e:
+                no_entro = str(e)
+                for c in carpetas:
+                    resultados.append(
+                        {
+                            "nota": c["nota"],
+                            "factura": c["factura"],
+                            "gestor": c["gestor"],
+                            "carpeta": str(c["carpeta"]),
+                            "estado": SIN_INTENTAR,
+                            "detalle": no_entro,
+                        }
+                    )
+            else:
+                procesar_lote(
+                    page,
+                    carpetas,
+                    args.pantalla,
+                    args.evidencias_dir,
+                    resultados,
+                    lambda vieja: sesion_nueva(browser, vieja, user, password),
+                )
 
             # Cierra también la sesión nueva, si hubo que volver a entrar.
             browser.close()
@@ -2134,6 +2186,10 @@ def main() -> int:
                 f"Confírmelas en el SIMED antes de darlas por enviadas: {', '.join(dudosas)}"
             )
 
+    if no_entro:
+        logger.error(no_entro)
+        logger.error("No se subió ninguna nota. Cuando entre, se corre el mismo comando.")
+        return 2
     problemas = sum(n for k, n in resumen.items() if k != "OK")
     return 0 if problemas == 0 else 1
 

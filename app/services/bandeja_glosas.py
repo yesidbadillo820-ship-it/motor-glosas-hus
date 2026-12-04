@@ -32,6 +32,8 @@ from typing import Any, Optional
 from sqlalchemy import and_, case, func, or_, true
 from sqlalchemy.orm import Session, load_only
 
+from app.core.logging_utils import logger
+
 from app.models.db import (
     ROL_COORDINADOR,
     ROL_SUPER_ADMIN,
@@ -113,6 +115,160 @@ def _entidad(glosa) -> str:
         )
     except Exception:  # noqa: BLE001 — sin el resolvedor, el nombre guardado
         return glosa.eps or ""
+
+
+def correo_de_la_glosa(
+    glosa, db: Optional[Session] = None, *, con_el_motor: bool = True
+) -> Optional[dict]:
+    """Cómo se manda por correo la respuesta de esta glosa, o None si su entidad
+    no se contesta así (P-160, `app/data/correo_de_respuesta_de_glosas.json`).
+
+    `con_el_motor=False`: sin lo que ve la pantalla del buzón (el envío ya lo sabe y no
+    lo vuelve a leer por cada factura del correo, PN-87).
+
+    26-11-2026. Yesid, con la ventana de «Marcar radicada» de la HUS0000577566
+    (FAMISANAR): «no lo veo que arma un correo que deje el correo listo para
+    copiarlo y pegarlo luego que pida la evidencia de que se envio el correo y con
+    eso arma el GI con la evidencia del envio del correo a la entidad». El correo
+    estaba en «Radicar respuestas por entidad»; ahora la ventana lo trae.
+    """
+    try:
+        from app.services.radicacion_entidades import correo_de_respuesta
+
+        nombres = [x for x in (_entidad(glosa), glosa.eps, glosa.tercero_nombre) if x]
+        nits = [glosa.tercero_nit] if glosa.tercero_nit else []
+        cr = correo_de_respuesta(nombres, nits)
+    except Exception:  # noqa: BLE001 — sin la plantilla, la ventana de siempre
+        return None
+    if cr is not None:
+        # P-258 (26-11-2026): si el motor puede enviarlo él mismo desde el buzón del
+        # hospital, y en qué modo. Nunca la clave. Si falla, la ventana de PN-84.
+        if con_el_motor:
+            try:
+                from app.services.envio_de_la_respuesta import lo_que_ve_la_pantalla
+
+                cr["motor"] = lo_que_ve_la_pantalla()
+            except Exception:  # noqa: BLE001
+                cr["motor"] = None
+        # 26-11-2026 (HUS0000577566): las cifras del correo son las de la carátula del
+        # PDF que se manda (`valores_del_papel`), no las de la ficha de la glosa.
+        if db is not None:
+            try:
+                from app.services.respuesta_del_concepto import valores_del_papel
+
+                v = valores_del_papel(db, glosa)
+                cr["valores"] = {"glosado": v.objetado, "aceptado": v.aceptado}
+            except Exception:  # noqa: BLE001 — sin las cifras, la ventana usa las de la ficha
+                db.rollback()
+                cr["valores"] = None
+    return cr
+
+
+def canal_para_la_ventana(
+    db: Session, glosa, correo: Optional[dict], *, con_como_va: bool = True
+) -> Optional[dict]:
+    """Por dónde se contesta la entidad de esta glosa, para «Marcar radicada».
+
+    `con_como_va=False`: sin preguntar cómo va el robot (tres consultas por glosa). Lo
+    usa el informe de lo que está por vencer, que recorre muchas (`por_vencer`).
+
+    27-11-2026. Yesid: «la idea es que todas queden como hicimos proteger que desde hay
+    mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados», y
+    «no solo fomag quiere que todas las entidades quden como proteger». La ventana envía
+    sola por correo (`correo`, P-258) o con el robot del portal (`robot`,
+    `robot_desde_la_ventana`). Donde todavía no puede, `texto` dice por dónde se radica
+    y por qué el motor no lo hace solo, y la ventana pide la evidencia como siempre."""
+    try:
+        from app.services.radicacion_entidades import _solo_la_direccion, canal_de
+        from app.services.robot_desde_la_ventana import robot_de_la_glosa
+
+        entidad = _entidad(glosa) or glosa.eps or ""
+        otros = [x for x in (glosa.eps, glosa.tercero_nombre) if x]
+        c = canal_de(entidad, glosa.tercero_nit or "", otros, con_el_correo=False)
+        robot = robot_de_la_glosa(db, glosa, con_como_va=con_como_va)
+    except Exception:  # noqa: BLE001 — sin el canal, la ventana de siempre
+        logger.exception(f"Glosa {getattr(glosa, 'id', '?')}: el canal para la ventana")
+        db.rollback()
+        return None
+    nombre = entidad or "La entidad"
+    modo, portal, medio = c["modo"], c["portal_rpa"] or "", c["medio"] or ""
+    link = _solo_la_direccion(c["direccion"])
+    en = f" ({link})" if link else ""
+    if robot or correo:
+        texto = ""
+    elif modo == "ROBOT":
+        texto = (
+            f"En {portal} el robot cierra en el portal la respuesta que ya cargó el bot de "
+            "respuestas, en paquete, desde «Radicar respuestas». Si ya quedó radicada, deje "
+            "aquí el número y la evidencia."
+        )
+    elif modo == "PERSONA":
+        texto = (
+            f"{nombre} la radica una persona en su portal ({portal}): pide captcha o token, y "
+            "no hay robot (matriz del 03-09-2026). Radíquela allí y deje aquí el número y la "
+            "evidencia."
+        )
+    elif modo == "PORTAL" and portal == "GENESIS":
+        texto = (
+            f"{nombre} se contesta en GENESIS{en}. Su robot ya existe (G-59), pero todavía "
+            "corre desde el PC: falta conectarlo con esta ventana. Mientras tanto, radíquela "
+            "allí y deje aquí el número y el pantallazo."
+        )
+    elif modo == "PORTAL":
+        texto = (
+            f"{nombre} se contesta en su portal{en}. El motor todavía no tiene su robot "
+            "(G-59): radíquela allí y deje aquí el número y el pantallazo."
+        )
+    elif modo == "CORREO":
+        porque = c["aviso"] or (
+            f"El motor no le arma el correo: {c['motivo']}"
+            if c["motivo"]
+            else "El motor no le arma el correo: la ficha no trae las direcciones."
+        )
+        texto = (
+            f"La ficha de Cartera dice «{medio}». {porque} Envíelo usted y deje aquí la "
+            "evidencia del envío."
+        )
+    elif modo == "FISICO":
+        texto = (
+            f"{nombre} se radica en físico, según la ficha de Cartera. Deje aquí el número del "
+            "recibido y la evidencia."
+        )
+    else:
+        texto = (
+            f"La ficha de entidades de Cartera no dice por dónde se contesta {nombre}. Deje "
+            "aquí el número y la evidencia de cómo se radicó."
+        )
+    # 30-11-2026 (PN-90). Yesid: «con salud total tenemos algo se reponde por la
+    # plataforma de filezilla y se sube el archivo […] la idea es que todo quede y que
+    # lo puedan hacer desde la bandeja». La ventana arma el archivo RTAGLOSA con lo
+    # contestado en la Bandeja (`salud_total_desde_la_bandeja`).
+    from app.services.salud_total_desde_la_bandeja import es_de_salud_total
+    from app.services.sanitas_desde_la_bandeja import es_de_sanitas
+
+    salud_total = es_de_salud_total(glosa.eps)
+    if salud_total and not robot:
+        # El robot (PN-90, 30-11-2026): «⬆ Subir a Salud Total» lo sube él mismo.
+        texto = (
+            "SALUD TOTAL se contesta con el archivo de respuesta (RTAGLOSA) en la carpeta "
+            "RESPUESTA_GLOSA de su FTP. Aquí abajo el motor lo arma con lo contestado en la "
+            "Bandeja y, con el GI escrito, «⬆ Subir a Salud Total» lo sube, comprueba que "
+            "quedó y deja la evidencia en la carpeta del GI. También puede bajarlo y "
+            "subirlo con FileZilla."
+        )
+    return {
+        "modo": modo,
+        "portal": portal,
+        "medio": medio,
+        "direccion": link,
+        "ficha": c["ficha"],
+        "aviso": c["aviso"],
+        "texto": texto,
+        "robot": robot,
+        "salud_total": salud_total,
+        # 30-11-2026 (PN-91): SANITAS se contesta llenando su Excel con lo de la Bandeja.
+        "sanitas": es_de_sanitas(glosa.eps),
+    }
 
 
 # 30-10-2026, Yesid: «el documento del paciente va oculto, menos los últimos
@@ -326,17 +482,36 @@ def _por_vencer():
     return and_(en_juego(), or_(con_fecha, sin_fecha))
 
 
+def con_plazo_hasta(dias: int, hoy=None):
+    """Condición de la consulta para «le quedan `dias` días hábiles o menos»: en juego
+    y con el plazo vivo (`vencimiento_dinamico.dias_vivos`) en `dias` o por debajo. Lo
+    ya vencido entra: tiene menos días que cualquiera. `hoy`: contado contra ese día
+    (el informe de lo que está por vencer deja mirar otro); sin él, el de hoy.
+
+    Con fecha base, la cuenta de hoy; sin ella, el número guardado, que es su único
+    plazo. 03-12-2026: de aquí salen «Vencidas» (`dias` = −1) y lo que escoge el aviso
+    de lo que está contra el reloj (`GlosaRepository.alertas_proximas`), que hasta ese
+    día miraba solo el número guardado."""
+    from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
+
+    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes <= dias)
+    if dias >= DIAS_HABILES_PARA_CONTESTAR:
+        # El plazo vivo nunca pasa del plazo completo: toda la que tiene fecha entra,
+        # también la que trae una fecha de recepción posterior a hoy.
+        return and_(en_juego(), or_(_fecha_base().isnot(None), sin_fecha))
+    limite = _fecha_limite_por_vencer(dias, hoy)
+    if limite is None:
+        return and_(en_juego(), sin_fecha)
+    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
+    return and_(en_juego(), or_(con_fecha, sin_fecha))
+
+
 def _vencidas():
     """Condición de la consulta para «Vencidas»: en juego y con el plazo ya
     cumplido, por debajo de 0 días hábiles. Es el nivel VENCIDA de Vencimientos
     (`motor_vencimientos.clasificar`), con la misma fecha base que `dias_vivos`
     (04-11-2026)."""
-    limite = _fecha_limite_por_vencer(-1)
-    sin_fecha = and_(_fecha_base().is_(None), GlosaRecord.dias_restantes < 0)
-    if limite is None:
-        return and_(en_juego(), sin_fecha)
-    con_fecha = and_(_fecha_base().isnot(None), _fecha_base() < _desde_el_dia_siguiente(limite))
-    return and_(en_juego(), or_(con_fecha, sin_fecha))
+    return con_plazo_hasta(-1)
 
 
 def _de_quien(db: Session, usuario: UsuarioRecord, query, alcance: str):
@@ -1119,6 +1294,22 @@ def parrafos_del_escrito(html: Optional[str]) -> list[str]:
     return salida[:400]
 
 
+def escrito_de_la_ficha(db: Session, g: GlosaRecord) -> tuple[str, Optional[str]]:
+    """El escrito que muestra la ficha de la Bandeja, y de dónde salió (None si es el
+    de la propia glosa). «Analizar» lo usa al abrir la glosa: antes pintaba el letrero
+    de «requiere soportes» de la glosa del libro aunque sus conceptos ya estuvieran
+    contestados (Yesid, 01-12-2026, HUS0000577048: «SI YO YA LA TENGO CONTESTADA
+    PORQUE CUANDO SE ABRE EN ANALIZAR SALE SIN EL CONTENIDO QUE YA TRAE DESDE
+    BANDEJA DE GLOSAS»)."""
+    conceptos = (
+        db.query(ConceptoGlosaRecord)
+        .filter(ConceptoGlosaRecord.glosa_id == g.id)
+        .order_by(ConceptoGlosaRecord.id)
+        .all()
+    )
+    return _escrito_guardado(db, g, conceptos)
+
+
 def _escrito_guardado(db: Session, g: GlosaRecord, conceptos: list) -> tuple[str, Optional[str]]:
     """El escrito guardado de la glosa y de dónde salió: el de la glosa; si
     está vacío, el de sus conceptos; si tampoco, la última versión guardada
@@ -1211,10 +1402,122 @@ def codigo_de_respuesta(g: Any, escrito: str) -> dict:
     }
 
 
+def codigo_de_los_conceptos(hojas: list) -> Optional[dict]:
+    """El código de respuesta de una glosa del libro contestada por conceptos, como lo
+    dice su PDF: el de cada hoja (`codigo_de_respuesta.para_el_portal`). None si
+    ninguna hoja tiene código.
+
+    01-12-2026 (HUS0000577180, SALUD MIA): la ficha decía «RE9901 · leído del escrito» y
+    «Aceptado $ 0», y el CL0701 aceptaba $ 12.940 con RE9801. El correo y el PDF ya
+    decían lo de los conceptos (`valores_del_papel`, 26-11-2026); la ficha no."""
+    from app.services.catalogo_glosas import CODIGOS_RESPUESTA
+    from app.services.codigo_de_respuesta import para_el_portal
+
+    en: dict[str, list[str]] = {}
+    for h in hojas:
+        codigo = para_el_portal(getattr(h, "codigo_respuesta", None), getattr(h, "dictamen", None))
+        if not codigo:
+            continue
+        glosas = en.setdefault(codigo, [])
+        de_la_hoja = str(getattr(h, "codigo_glosa", "") or "").strip().upper()
+        if de_la_hoja and de_la_hoja not in glosas:
+            glosas.append(de_la_hoja)
+    if not en:
+        return None
+    fuente = "de sus conceptos, como el PDF"
+    if len(en) == 1:
+        codigo = next(iter(en))
+        return {"codigo": codigo, "significado": CODIGOS_RESPUESTA.get(codigo), "fuente": fuente}
+    partes = [
+        f"{codigo} en {_con_y(glosas)}" if glosas else codigo for codigo, glosas in en.items()
+    ]
+    return {
+        "codigo": " · ".join(en),
+        "significado": "Uno por concepto: " + "; ".join(partes),
+        "fuente": fuente,
+    }
+
+
+def _con_y(cosas: list[str]) -> str:
+    """«FA0101, SO5801 y CL0701»."""
+    return cosas[0] if len(cosas) == 1 else ", ".join(cosas[:-1]) + " y " + cosas[-1]
+
+
 def _texto_plano(html: str) -> str:
     t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", html or "")
     t = re.sub(r"<[^>]+>", " ", t)
     return re.sub(r"\s+", " ", unescape(t)).strip()
+
+
+def reloj_de_la_factura(db: Session, glosa_id: int, hoy=None) -> dict:
+    """El reloj de los cinco hitos de la factura de esta glosa (F1, PU-30).
+
+    Con la bandera RELOJ_CINCO_HITOS apagada no se calcula nada, y se dice
+    (PU-30.5). Encendida, toma todas las glosas de la factura que cuentan (sin
+    las copias ocultas) y la fecha de la factura de la radicación de cuentas
+    (CxC.Fecha, PU-30.1). Son dos consultas, una para las glosas y otra para la
+    fecha; la cuenta la hace `motor_vencimientos.linea_de_tiempo`."""
+    from app.models.db import RadicacionCuentaRecord
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import motor_vencimientos as mv
+
+    if not mv.reloj_cinco_hitos_encendido():
+        return {"encendido": False}
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    factura = (g.factura or "").strip()
+    glosas = [g]
+    fecha_factura = None
+    if factura:
+        glosas = (
+            db.query(GlosaRecord)
+            .filter(GlosaRecord.factura == g.factura, _NO_OCULTA_POR_DUPLICADA)
+            .order_by(GlosaRecord.id)
+            .all()
+        ) or [g]
+        fila = (
+            db.query(RadicacionCuentaRecord.f_factura)
+            .filter(RadicacionCuentaRecord.factura == factura)
+            .first()
+        )
+        fecha_factura = fila[0] if fila else None
+    linea = mv.linea_de_tiempo(glosas, factura=factura, fecha_factura=fecha_factura, hoy=hoy)
+    return {"encendido": True, **linea.como_dict()}
+
+
+def ficha_del_pagador(db: Session, glosa_id: int, hoy=None) -> dict:
+    """Lo que exige la entidad de esta glosa (F3 del plan único): formato,
+    soportes, canal, plazo y cláusula, cada renglón con el archivo de donde
+    salió. La arma `perfil_pagador.ficha`, que solo lee.
+
+    Los nombres son los de la ventana de «Marcar radicada»: el que muestra la
+    ficha, el de la glosa y el del tercero, con su NIT. El contrato se busca con
+    el `eps` de la glosa y en la fecha que usa el expediente: la radicación de la
+    factura, si no la recepción, si no hoy. Ninguna es la del servicio (P-45), y
+    la ficha lo dice."""
+    from datetime import date
+
+    from app.services import perfil_pagador
+
+    g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
+    if g is None or (g.estado or "") == "DUPLICADA_OCULTA":
+        raise GlosaNoEncontrada("Esa glosa no existe.")
+    if g.fecha_radicacion_factura:
+        dia, dia_es = g.fecha_radicacion_factura.date(), "radicacion"
+    elif g.fecha_recepcion:
+        dia, dia_es = g.fecha_recepcion.date(), "recepcion"
+    else:
+        dia, dia_es = hoy or date.today(), "hoy"
+    return perfil_pagador.ficha(
+        _entidad(g) or g.eps or "",
+        g.tercero_nit or "",
+        [g.eps, g.tercero_nombre],
+        db=db,
+        pagador_de_la_malla=g.eps or "",
+        dia=dia,
+        dia_es=dia_es,
+    )
 
 
 def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
@@ -1243,6 +1546,8 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
                 "motivo_entidad": observacion_propia(
                     c.observacion_eps, c.codigo_glosa, c.valor_objetado
                 ),
+                # F2 (02-12-2026, PU-32): el sello de la evidencia de su escrito.
+                "sello": veredicto_guardado.leer_sello(c),
             }
             for c in cs
         ]
@@ -1274,12 +1579,34 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
     escrito, fuente_escrito = _escrito_guardado(db, g, cs)
     texto = _texto_plano(escrito)
     codigo_resp = codigo_de_respuesta(g, texto)
+    if cs:
+        # 01-12-2026 (HUS0000577180): contestada por conceptos, la ficha dice lo mismo
+        # que el PDF y el correo, lo de cada hoja (`codigo_de_los_conceptos`).
+        try:
+            from app.services.respuesta_del_concepto import (
+                papel_de_la_glosa_del_libro,
+                valores_del_papel,
+            )
+
+            papel = papel_de_la_glosa_del_libro(db, g)
+            if papel is not None and papel[0]:
+                v = valores_del_papel(db, g, papel=papel)
+                objetado, aceptado = v.objetado, v.aceptado
+                codigo_resp = codigo_de_los_conceptos(papel[0]) or codigo_resp
+        except Exception as e:  # noqa: BLE001 — sin el papel, lo de la glosa del libro
+            db.rollback()
+            logger.warning(f"[BANDEJA] ficha {g.id}: no se pudo leer lo de sus conceptos: {e}")
     try:
         from app.services.normativa import extraer_citas
 
         normas = extraer_citas(texto) if texto else []
     except Exception:  # noqa: BLE001 — sin el extractor, sin etiquetas
         normas = []
+    # 26-11-2026 (P-160) y 27-11-2026: el correo listo, y por dónde se contesta.
+    correo = correo_de_la_glosa(g, db)
+    from app.services.vencimiento_dinamico import vence_para_mostrar
+
+    vence, vence_cartera = vence_para_mostrar(g)
     return {
         "id": g.id,
         "caso": {
@@ -1301,7 +1628,10 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
             "fuente_fecha_glosa": fuente_fecha,
             "fecha_recepcion": _iso(g.fecha_recepcion),
             "fecha_radicacion_factura": _iso(g.fecha_radicacion_factura),
-            "fecha_vencimiento": _iso(g.fecha_vencimiento),
+            # 02-12-2026: «vence» sale de la misma cuenta que los días (antes, el
+            # VENCE del libro: «vence 30/11» junto a «2 días»). El del libro va aparte.
+            "fecha_vencimiento": vence,
+            "vence_cartera": vence_cartera,
             "dias": _dias(g),
             "responsable": g.gestor_nombre or g.responsable or g.auditor_email,
             # Para los botones de la ficha (los mismos de «Mis glosas»).
@@ -1339,6 +1669,12 @@ def ficha(db: Session, usuario: UsuarioRecord, glosa_id: int) -> dict:
         },
         # PN-80: si es un borrador del piloto automático, lo que decidió.
         "piloto": lo_que_decidio_el_piloto(db, g),
+        # 26-11-2026 (P-160): si la entidad se contesta por correo, el correo
+        # listo para «Marcar radicada».
+        "correo_de_respuesta": correo,
+        # 27-11-2026: por dónde se contesta la entidad, y si el robot del portal la
+        # radica desde la ventana («no solo fomag quiere que todas las entidades…»).
+        "canal": canal_para_la_ventana(db, g, correo),
         "veredicto": dict(
             veredicto_guardado.leer(g),
             confianza=g.confianza_score,
@@ -1363,7 +1699,17 @@ NOMBRE_DEL_TIPO = {
     "rips": "el RIPS",
     "cuv": "el CUV",
     "furips": "el FURIPS",
+    # 24-11-2026: en el panel de «Analizar» salían crudos («pde (PDE_….pdf)», «otro
+    # (….zip)»). El PDE, con el nombre que lleva en el papel radicable.
+    "pde": "la evidencia del envío del trámite",
+    "otro": "otro documento",
 }
+
+
+def nombre_del_tipo(tipo: Optional[str]) -> str:
+    """El nombre, para el gestor, de un tipo del índice de soportes. Nunca la clave
+    cruda: un tipo que no se conoce sale como «otro documento»."""
+    return NOMBRE_DEL_TIPO.get(str(tipo or "otro"), "otro documento")
 
 
 def aviso_sin_servidor(estado: dict) -> Optional[str]:
@@ -1439,7 +1785,7 @@ def soportes_de(
             "repetidos": 0,
             "sin_servidor": None,
         }
-    from app.services.catalogo_glosas import soportes_que_pide
+    from app.services.catalogo_glosas import cumple_el_pedido, soportes_que_pide
 
     # 03-11-2026: lo que pide cada causal de la glosa, no solo la primera (la
     # HUS0000569920 tiene CL, CO, SO y TA en 49 conceptos). Cada tipo dice qué
@@ -1467,15 +1813,15 @@ def soportes_de(
         vistos.add(clave)
         tipo = s.get("tipo")
         citado = clave in paginas
-        exigido = bool(tipo) and tipo in exige
+        # 24-11-2026 (P-250): el XML de la factura cumple «la factura electrónica».
+        pedido = cumple_el_pedido(tipo, exige)
+        exigido = bool(pedido)
         if citado:
             por_que = "Lo cita el escrito" + (
                 f" ({documentos[clave].lower()})" if documentos.get(clave) else ""
             )
         elif exigido:
-            por_que = (
-                f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {causal_del_tipo[tipo]}"
-            )
+            por_que = f"Es {NOMBRE_DEL_TIPO.get(tipo, tipo)}, que pide la causal {causal_del_tipo[pedido]}"
         else:
             por_que = None
         soportes.append(
@@ -1574,7 +1920,9 @@ def _del_servidor_de_facturacion(
             try:
                 if not carpeta.is_dir():
                     continue
-            except OSError:
+            except (
+                OSError
+            ):  # adorno: una carpeta que no se deja mirar se salta; se buscan las demás
                 continue
             hallados = _archivos_en(carpeta, patron)
             if hallados:

@@ -172,8 +172,9 @@ async def auditar_factura(
             ),
             ip=request.client.host if request.client else None,
         )
-    except Exception:
-        pass
+    except Exception as e_aud:
+        # Antes se callaba (28-11-2026): la consulta salía y «Auditoría» no la registraba.
+        logger.warning(f"[AUDITORIA] No quedó el registro de la consulta forense: {e_aud}")
 
     return {
         "factura": factura,
@@ -297,8 +298,9 @@ async def auditar_factura_con_uploads(
             ),
             ip=request.client.host if request.client else None,
         )
-    except Exception:
-        pass
+    except Exception as e_aud:
+        # Antes se callaba (28-11-2026): la consulta salía y «Auditoría» no la registraba.
+        logger.warning(f"[AUDITORIA] No quedó el registro de la consulta forense: {e_aud}")
 
     return {
         "factura": factura,

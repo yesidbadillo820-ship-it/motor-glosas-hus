@@ -186,13 +186,21 @@ class TestCasoI_ParadojaBiologica:
     def test_no_dispara_sin_sexo_declarado(self):
         assert R.incoherencia_biologica(up("ATENCION DEL PARTO CUPS 735930")) is None
 
-    def test_el_dictamen_forzado_acepta_por_error_no_defiende(self):
+    def test_el_dictamen_forzado_no_defiende_ni_acepta(self):
+        """Hasta el 26-11-2026 aceptaba por error de facturación (RE9702). Desde
+        MG-25 dice qué verificará el hospital y lo decide el auditor."""
         d = R.dictamen_forzado_por_contradiccion(
             up(CASO_I), "CL", "CL0201", "$ 1.800.000", "FAMISANAR"
         )
-        assert d and d["tipo"] == "ACEPTADA_ERROR_FACTURA" and d["cod"] == "RE9702"
-        assert "AUTONOMÍA" in d["arg"].upper()  # la nombra para descartarla
-        assert "NOTA CRÉDITO" in d["arg"].upper()
+        assert d and d["tipo"] == "ERROR_FACTURA_POR_VERIFICAR" and d["cod"] == "RE9901"
+        assert d["accion"] == "REVISAR"
+        arg = d["arg"].upper()
+        assert "AUTONOMÍA" not in arg  # tampoco defiende con ella
+        assert "VERIFICARÁ EN LA HISTORIA CLÍNICA" in arg
+        assert "MESA DE CONCILIACIÓN" in arg
+        assert "ACEPTA" not in arg and "NOTA CRÉDITO" not in arg
+        assert "LO DECIDE EL AUDITOR" in d["aviso_titulo"]
+        assert "nota crédito o refacturación" in d["aviso"]
 
 
 # ─────────────────────────── Caso J: ratificación en el texto ───────────────────────────
@@ -241,13 +249,20 @@ class TestCasoL_FechasInvertidas:
     def test_mismo_dia_no_dispara(self):
         assert R.fechas_ingreso_alta_invertidas(up("INGRESO 20/08/2026 ALTA 20/08/2026")) is None
 
-    def test_el_dictamen_forzado_reconoce_el_error(self):
+    def test_el_dictamen_forzado_no_inventa_ni_acepta(self):
+        """Hasta el 26-11-2026 reconocía el error y anunciaba la nota crédito (RE9702).
+        Desde MG-25 dice qué verificará el hospital y lo decide el auditor."""
         d = R.dictamen_forzado_por_contradiccion(
             up(CASO_L), "FA", "FA0201", "$ 500.000", "SALUD TOTAL"
         )
-        assert d and d["tipo"] == "ACEPTADA_FECHA_INVERTIDA"
+        assert d and d["tipo"] == "FECHA_INVERTIDA_POR_VERIFICAR" and d["cod"] == "RE9901"
+        assert d["accion"] == "REVISAR"
         assert "20/08/2026" in d["arg"] and "25/08/2026" in d["arg"]
-        assert "CIERRE ADMINISTRATIVO" not in d["arg"].upper()
+        arg = d["arg"].upper()
+        assert "CIERRE ADMINISTRATIVO" not in arg
+        assert "RECONOCE" not in arg and "NOTA CRÉDITO" not in arg
+        assert "MESA DE CONCILIACIÓN" in arg
+        assert "20/08/2026" in d["aviso"] and "25/08/2026" in d["aviso"]
 
 
 # ─────────────────────────── Caso M: tope SOAT no agotado ───────────────────────────
@@ -278,15 +293,22 @@ class TestCasoM_TopeSoatNoAgotado:
         )
         assert R.soat_tope_no_agotado(t) is None
 
-    def test_el_dictamen_forzado_acepta_y_cobra_a_la_aseguradora(self):
+    def test_el_dictamen_forzado_no_acepta_y_el_auditor_ve_la_cuenta(self):
+        """Hasta el 26-11-2026 aceptaba y redirigía el cobro a la aseguradora (RE9702).
+        Desde MG-25 el escrito cuenta lo que afirma la entidad, sin darle la razón, y
+        la cuenta del remanente va en el aviso para el auditor."""
         d = R.dictamen_forzado_por_contradiccion(
             up(CASO_M), "CO", "CO4601", "$ 15.000.000", "EPS SURA"
         )
-        assert d and d["tipo"] == "ACEPTADA_SOAT_REMANENTE" and d["cod"] == "RE9702"
+        assert d and d["tipo"] == "SOAT_REMANENTE_POR_VERIFICAR" and d["cod"] == "RE9901"
+        assert d["accion"] == "REVISAR"
         arg = d["arg"].upper()
         assert "DECRETO 780 DE 2016" in arg
         assert "ASEGURADORA" in arg
-        assert "$24.600.000" in arg  # el remanente calculado
+        assert "LA ENTIDAD AFIRMA QUE DEL TOPE DE $34.600.000" in arg
+        assert "ACEPTA" not in arg and "NOTA CRÉDITO" not in arg
+        assert "$24.600.000" not in arg  # el remanente, en el aviso
+        assert "$24.600.000" in d["aviso"]  # el remanente calculado
 
 
 # ─────────────────────────── Caso F: objeción documental con código de tarifa ───────────────────────────
@@ -447,6 +469,18 @@ def _data(texto: str, eps: str):
     return GlosaInput(eps=eps, etapa="RESPUESTA A GLOSA", tabla_excel=texto, valor_aceptado="0")
 
 
+def _el_aviso_va_y_no_llega_al_papel(dictamen: str, del_titulo: str) -> None:
+    """El aviso «LO DECIDE EL AUDITOR» de los casos I, L y M (26-11-2026, MG-25): va
+    en el dictamen, no frena y no viaja en el papel que se radica."""
+    from app.services.glosa_service import _bloqueos_para_radicar
+    from app.utils.html_a_texto import quitar_cuadros_de_trabajo
+
+    assert del_titulo in dictamen and "LO DECIDE EL AUDITOR" in dictamen
+    papel = quitar_cuadros_de_trabajo(dictamen)
+    assert del_titulo not in papel and "LO DECIDE EL AUDITOR" not in papel
+    assert not any("decide" in m.lower() for m in _bloqueos_para_radicar(dictamen))
+
+
 @pytest.mark.asyncio
 class TestEnrutamientoEndToEnd:
     """El camino forzado se arma en el motor completo SIN llamar a la IA, y con
@@ -464,7 +498,7 @@ class TestEnrutamientoEndToEnd:
         assert "RE9701" in r.tipo
         assert "INFORMATIV" in r.dictamen.upper() and "$0" in r.dictamen
 
-    async def test_I_incoherencia_acepta_sin_ia(self, monkeypatch):
+    async def test_I_incoherencia_sin_ia_y_sin_aceptar(self, monkeypatch):
         _preparar_entorno(monkeypatch)
         reg = []
         _stub_ia(monkeypatch, reg, "NO DEBERIA USARSE")
@@ -472,10 +506,12 @@ class TestEnrutamientoEndToEnd:
             _data(CASO_I, "FAMISANAR EPS"), contratos_db={}
         )
         assert reg == []
-        assert "RE9702" in r.tipo
-        assert "ERROR" in r.dictamen.upper() and "NOTA" in r.dictamen.upper()
+        assert "RE9901" in r.tipo
+        assert r.accion_ia == "REVISAR" and float(r.valor_aceptar_ia or 0) == 0.0
+        assert "VERIFICARÁ EN LA HISTORIA CLÍNICA" in r.dictamen.upper()
+        _el_aviso_va_y_no_llega_al_papel(r.dictamen, "UN ERROR DE FACTURACIÓN")
 
-    async def test_L_fechas_invertidas_reconoce_sin_ia(self, monkeypatch):
+    async def test_L_fechas_invertidas_sin_ia_y_sin_aceptar(self, monkeypatch):
         _preparar_entorno(monkeypatch)
         reg = []
         _stub_ia(monkeypatch, reg, "NO DEBERIA USARSE")
@@ -483,11 +519,13 @@ class TestEnrutamientoEndToEnd:
             _data(CASO_L, "SALUD TOTAL"), contratos_db={}
         )
         assert reg == []
-        assert "RE9702" in r.tipo
+        assert "RE9901" in r.tipo
+        assert r.accion_ia == "REVISAR" and float(r.valor_aceptar_ia or 0) == 0.0
+        _el_aviso_va_y_no_llega_al_papel(r.dictamen, "FECHAS AL REVÉS")
         assert "20/08/2026" in r.dictamen and "25/08/2026" in r.dictamen
         assert "CIERRE ADMINISTRATIVO" not in r.dictamen.upper()
 
-    async def test_M_tope_soat_acepta_y_cobra_a_aseguradora_sin_ia(self, monkeypatch):
+    async def test_M_tope_soat_sin_ia_y_sin_aceptar(self, monkeypatch):
         _preparar_entorno(monkeypatch)
         reg = []
         _stub_ia(monkeypatch, reg, "NO DEBERIA USARSE")
@@ -495,8 +533,10 @@ class TestEnrutamientoEndToEnd:
             _data(CASO_M, "EPS SURA"), contratos_db={}
         )
         assert reg == []
-        assert "RE9702" in r.tipo
+        assert "RE9901" in r.tipo
+        assert r.accion_ia == "REVISAR" and float(r.valor_aceptar_ia or 0) == 0.0
         assert "DECRETO 780 DE 2016" in r.dictamen.upper() and "ASEGURADORA" in r.dictamen.upper()
+        _el_aviso_va_y_no_llega_al_papel(r.dictamen, "EL TOPE SOAT NO SE AGOTÓ")
 
     async def test_F_documental_pese_a_codigo_tarifa_sin_ia(self, monkeypatch):
         _preparar_entorno(monkeypatch)

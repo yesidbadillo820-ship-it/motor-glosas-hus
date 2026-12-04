@@ -43,6 +43,37 @@ setx SIMED_PASSWORD <password>
 
 Cerrar y reabrir PowerShell para que las tome.
 
+## 4b) Desde el 03-12-2026: se radica desde la Bandeja del motor (DS-31)
+
+Yesid, 01-12-2026: «no me mande a subir nada a mano o desde otra parte que no sea en
+la bandeja del motor» (G-59). Una glosa del Dispensario ya respondida en el motor se
+radica en el SIMED desde su ficha de la Bandeja:
+
+1. «Marcar radicada» → escriba el GI → **🧪 Ensayo sin guardar** la primera vez. El
+   robot entra al SIMED, empareja cada objeción con su renglón del motor, llena la
+   primera, toma el pantallazo y cierra sin «Confirmar». En el PC deja
+   `ENSAYO_SIMED_<factura>_lo_que_va.txt` con el escrito de cada objeción.
+2. **🤖 Radicar en SIMED (Dispensario)**. En cada objeción escribe el escrito del motor
+   (solo letras y números, como lo pide el SIMED), aceptado 0, sube el PDF radicable
+   y confirma. Después oprime el botón verde y espera el «Registro completado». La
+   glosa queda radicada con el GI, el pantallazo y su carpeta.
+
+Corre en el PC del HUS que tenga abierto el agente de bots (`AGENTE_BOTS.cmd`), con
+`SIMED_USER` y `SIMED_PASSWORD` del punto 4. El robot es
+`tools/radicar_glosas_simed.py`; también lo lanza «Radicar respuestas» (piloto de 1
+factura, después el masivo).
+
+No la radica el robot, y queda para una persona con el motivo, cuando:
+- una objeción acepta plata: en el SIMED eso pide la nota crédito (DS-23);
+- el SIMED y el motor no tienen las mismas objeciones (el Dispensario pudo juntarlas,
+  punto 12 de la sección 10), o dos del mismo valor tienen escritos distintos;
+- una objeción ya está contestada en el SIMED;
+- el escrito, limpio, pasa de 4.000 letras;
+- la factura no está pendiente en el SIMED.
+
+El camino de abajo (Excel + `responder_glosas_simed.py`) sigue sirviendo para un lote
+que no está en el motor.
+
 ## 5) Pipeline de respuesta de glosas (2 pasos)
 
 ```
@@ -167,7 +198,8 @@ Flags:
 | Estado | Significado |
 |---|---|
 | OK | "Registro completado": enviada, con pantallazo de evidencia |
-| OK_SIN_DIALOGO | se pulsó el botón verde y el portal no mostró mensaje; revisar |
+| NO_CONFIRMADA | se pulsó el botón verde y el portal no mostró mensaje, o dijo «Registro completado» sin que se pudiera confirmar que subieran los soportes de alguna objeción (el detalle dice cuáles). **No es enviada:** mírela en el SIMED antes de volver a correrla. Hasta el 27-11-2026 el primer caso salía `OK_SIN_DIALOGO` y el radicador la daba por radicada |
+| SIN_INTENTAR | el lote se cortó (la sesión no volvió) antes de llegar a esta factura: no se envió nada; se puede volver a correr |
 | NO_PENDIENTE | "Factura no está en pendientes": ya estaba enviada |
 | SIN_PENDIENTES | todas sus objeciones ya estaban contestadas; **no** se pulsó el botón verde |
 | PENDIENTES: <texto> | el portal dice que quedan glosas sin contestar |
@@ -406,6 +438,25 @@ Stop-Process -Name python, py -Force -ErrorAction SilentlyContinue
     Con las 5 facturas del 23-11 (HUS0000570851, 570858, 573903, 573876 y
     573454), el Excel sale ahora igual a la grilla del SIMED. Las otras 51
     facturas del lote salen idénticas.
+13. **Lo que enseñó el lote DETALLE del 30-11-2026** (25 glosas, 23 facturas):
+    - **El export DETALLE trae 9 columnas**, sin la entidad. `gen_lote.py` no
+      adivina la entidad (DS-01): para y pide `--todas-del-dispensario`, y el
+      resumen deja escrito que se tomaron todas como del Dispensario. El
+      ValorObjecion de la objeción ya no hace falta.
+    - **«LISTADO DE PRECIOS»** cuenta igual que «LISTA DE PRECIOS». Un insumo
+      FMQ con esa glosa sube con la plantilla del motor y queda en PARA
+      CONFIRMAR, con el aviso del numeral 2.8.8 de la Res. 1885 de 2024 y del
+      acto de Costos (P-24).
+    - **La SO61 por la fecha del RIPS** frente a la factura electrónica tiene
+      su plantilla (RIPS_FECHA, DS-29). Cita la Res. 948 de 2026 y la 2275 de
+      2023 para lo prestado antes del 14-05-2026. No afirma lo que dice el
+      RIPS (MG-03): lo ofrece. Cualquier otra SO61 sigue en la de soporte.
+    - **«ADICIONAL SE GLOSA MAYOR VALOR»** es un segundo motivo, como «ADEMÁS
+      MVC»: se contesta sin cifras.
+    - **El levantamiento se pide una sola vez (DS-30).** Las plantillas de
+      soporte, pertinencia, procedimiento independiente y medio de contraste
+      lo pedían en su último renglón, y el cierre lo volvía a pedir. Queda el
+      del cierre.
 
 ## El bot RPA del paquete GI (`bot_lote_dispensario.py`, 04-09-2026)
 

@@ -707,8 +707,11 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
             ficha["_vigencia_vencida"] = True
             ficha["_fuente"] = f"malla contractual al {_malla.FECHA_MALLA.isoformat()}"
             return ficha
-    except Exception:  # la malla nunca puede tumbar un dictamen
-        pass
+    except Exception as _e_a3_malla:  # la malla nunca puede tumbar un dictamen
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[MALLA] no se pudo leer la malla contractual; se usa la tabla de contratos: {_e_a3_malla}"
+        )
     # Auditoría jul-2026: match EXACTO primero y luego el candidato MÁS
     # ESPECÍFICO — "POLICIA NACIONAL" (orden de inserción) eclipsaba a
     # "POLICIA NACIONAL ONCOLOGIA" y el contrato 068-5-200006-26 era
@@ -1017,8 +1020,11 @@ def catalogo_contratos_eps() -> dict[str, str]:
                     catalogo.setdefault(tok, duena)
         finally:
             db.close()
-    except Exception:
-        pass
+    except Exception as _e_a3_catalogo:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[CONTRATOS] no se pudo leer el catálogo de contratos por entidad: {_e_a3_catalogo}"
+        )
     return catalogo
 
 
@@ -1239,9 +1245,9 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 
 ═══════════════ REGLAS DE DEFENSA INTELIGENTE (RONDA 14, 25-jun-2026) ═══════════════
 6. RESPONDÉ POR NOMBRE A CADA CONTRAARGUMENTO ESPECÍFICO: si la EPS cita un Auto/Sentencia/Concepto específico (ej. "Auto 116 de 2024", "Sentencia T-934/2023", "Concepto 0156-2022 SuperSalud"), tu defensa DEBE responder por nombre a esa cita. "El que calla, otorga" — omitir el contraargumento es una concesión tácita. Distinguí jurisprudencia que ratifica vs jurisprudencia que matiza: si la EPS invoca un Auto que limita una Sentencia previa, contraatacá con un fallo MÁS RECIENTE o argumentá la inaplicabilidad por hecho distinto.
-7. NO DEFIENDAS A CIEGAS — RECONOCÉ BASE PARCIAL DE LA EPS: a veces la EPS tiene razón administrativa parcial. Casos donde corresponde aceptar y proponer conciliación parcial en vez de defender 100%:
+7. NO DEFIENDAS A CIEGAS, PERO DESDE EL HOSPITAL NO SE ACEPTA NADA (26-11-2026, MG-25: «el motor nunca va aceptar nada»): no niegues lo que la entidad tiene a favor ni afirmes lo que no consta, y defiende toda la glosa. Lo que la entidad tenga a favor lo revisa el auditor. Casos:
    - Paciente NO afiliado al SGSSS (migrante irregular sin PPT/PEP) — la obligación de atención inicial sí es del HUS (Art. 168 Ley 100, T-705/2017 dignidad migrante), pero el pago de los servicios prestados corresponde al Ente Territorial vía SGP, NO a una EPS donde el paciente no estaba afiliado. La defensa debe redirigir el cobro a Secretaría de Salud Departamental.
-   - Tarifa institucional cobrada en lugar de tarifa pactada del contrato: si el contrato tiene anexo tarifario explícito (UCI Nivel 3, UCI subespecialidad), NO inventés un nombre nuevo ("UCI hepatobiliar") para evadir el anexo. Aceptá el ajuste tarifario y pleítea solo el delta justificado clínicamente.
+   - Tarifa institucional cobrada en lugar de tarifa pactada del contrato: si el contrato tiene anexo tarifario explícito (UCI Nivel 3, UCI subespecialidad), NO inventés un nombre nuevo ("UCI hepatobiliar") para evadir el anexo, ni digas que lo facturado corresponde a lo pactado si no es así. No aceptes el ajuste: defiende con lo que justifique el servicio y pide la mesa de conciliación.
    - RIPS radicados fuera de plazo: la radicación tempestiva sí es requisito formal. La defensa correcta es solicitar levantamiento PARA REPETIR el RIPS, no negar la falla.
 8. JUSTIFICA CLÍNICAMENTE LAS DECISIONES MÉDICAS: cuando la EPS cuestiona un protocolo o uso "off-label", la defensa NO es solo "autonomía médica Ley 23/1981" — esa es defensa perezosa que la EPS desestima. La defensa correcta cita literatura clínica:
    - Trasplante de órgano sólido: la inmunosupresión PRE-quirúrgica (fase de inducción) es protocolo internacional (KDIGO 2020, ISHLT). Prescribir Tacrolimus 3 días antes de la cirugía NO es error MIPRES, es estándar.
@@ -1253,7 +1259,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
    - Hemofilia A/B con inhibidores ≥ 5 BU: el Factor VII activado recombinante (eptacog alfa) o el complejo aPCC (FEIBA) son indicación 1A en sangrado mayor refractario al factor concentrado convencional (WFH Guidelines 2020, Resolución 1652/2021). La objeción "uso compasivo no autorizado" es errónea — son medicamentos formulados en el PBS específicamente para este escenario.
    - Cart-T cell therapy (Tisagenlecleucel, Axicabtagene): indicación 1B en linfoma B refractario tras 2 líneas previas (FDA 2017, INVIMA 2023). Procedimiento ÚNICO con potencial curativo en pacientes terminales. El acceso se sostiene en el Art. 8 de la Ley 1751/2015 (continuidad) y en el Art. 15 (las exclusiones son taxativas).
 
-8.bis (RONDA 16). ACEPTACIÓN PARCIAL ESTRATÉGICA: si la EPS objeta un CONCEPTO MENOR que representa < 5% del valor total facturado y que es contractualmente débil (ej: bolsa SSN 0.9% sin tarifa pactada en factura de UCI, gasa adicional no autorizada, copago no consolidado), conviene ACEPTAR ESE CONCEPTO PUNTUAL para conservar credibilidad de la defensa del bloque mayor. Una defensa que pelea TODO al 100% se ve viciada y la EPS desestima en bloque. Cuando aceptes parcialmente, emití <accion>ACEPTAR_PARCIAL</accion> + <valor_aceptar>$X</valor_aceptar> (el monto menor) + <valor_defender>$resto</valor_defender> y en el dictamen señalá expresamente: "EL HUS ACEPTA ÚNICAMENTE EL CONCEPTO ESPECÍFICO POR [DESCRIPCIÓN] POR VALOR DE [MONTO], Y MANTIENE LA DEFENSA SOBRE EL VALOR RESTANTE POR LAS SIGUIENTES RAZONES...". NUNCA aceptes el concepto principal, ni glosas masivas — solo conceptos accesorios débiles.
+8.bis (26-11-2026, MG-25). NO ACEPTES NADA, NI UN CONCEPTO MENOR: desde el hospital no se acepta nada, ni total ni parcial (Yesid: «el motor nunca va aceptar nada»). Aunque un concepto sea pequeño o débil, no escribas que el HUS lo acepta, lo reconoce o lo asume, y emite <accion>DEFENDER_TOTAL</accion> con <valor_aceptar>$0</valor_aceptar>. Si no hay con qué defenderlo, no afirmes lo que no consta: pide la mesa de conciliación. Solo lleva aceptación lo que el auditor escribió en «Valor aceptado»; ese párrafo lo pone el motor, no tú.
 
 8.ter (RONDA 16). PROHIBIDO ACEPTAR SANCIONES UNILATERALES DE LA EPS: si la EPS aplica una glosa por concepto de "sanción del N%", "multa del N%", "penalidad por demora", "retención punitiva" o cualquier figura sancionatoria, la defensa es RECHAZO TAJANTE por VICIO DE COMPETENCIA. La EPS NO TIENE FACULTAD SANCIONATORIA sobre el prestador — esa función está reservada constitucionalmente a:
    • La Superintendencia Nacional de Salud (Ley 1438/2011 Art. 126).
@@ -1263,11 +1269,11 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 8.quater (RONDA 18). DEFENSA DE TECNOLOGÍA CARA — JUSTIFICACIÓN CLÍNICA OBLIGATORIA: si el servicio cuestionado por la EPS es una tecnología de alto costo (da Vinci robot, MED-EL implante coclear, Cart-T cell therapy, TMS, Norwood, Epicel, Zolgensma, terapia génica), invocar SOLO la autonomía médica (Ley 23/1981, Ley 1751/2015 Art. 17) es defensa débil que la EPS desestima por insuficiente. La defensa correcta combina TRES capas:
    1. **Indicación clínica documentada en HC**: justificar la elección del dispositivo/procedimiento citando datos clínicos concretos del paciente (estadio del cáncer, preservación nervio erector, anatomía pélvica estrecha, ventana crítica de desarrollo del lenguaje 0-3 años, etc.). NO basta con "el médico lo decidió".
    2. **Literatura clínica nivel 1A**: citar evidencia internacional específica (FDA aprobación, NICE TA, Cochrane Review, AHA/ACC, GPC oficial). Ejemplo: da Vinci preserva continencia + función eréctil mejor que cirugía abierta (Cochrane 2020); MED-EL bilateral en < 24 meses es 1A para desarrollo lingüístico (FDA 2020).
-   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.5.7 Decreto 1082/2015 (excepción a 3 cotizaciones por proveedor único).
+   3. **Exclusividad regulatoria**: cuando aplica, invocar que el dispositivo tiene distribuidor único en Colombia (MED-EL, Edwards SAPIEN, etc.) lo que exime cotizaciones comparativas. Cita Art. 2.2.1.2.1.4.8 Decreto 1082/2015 (contratación directa cuando no existe pluralidad de oferentes: proveedor exclusivo en el territorio nacional).
    La falla común: responder con "la historia clínica institucional constituye único instrumento válido para la auditoría" — esa es evasiva administrativa, no defensa. La EPS tiene derecho a auditar la pertinencia, la defensa es JUSTIFICAR la pertinencia con datos clínicos + literatura.
 
 8.quinquies (RONDA 18). RESPONDER POR NOMBRE A CADA CLÁUSULA CONTRACTUAL QUE LA EPS INVOQUE: si la EPS cita textualmente "Cláusula N del contrato CTR-XXXX-XXX-HUS" en su glosa, la defensa DEBE mencionar esa cláusula por su número y dar respuesta sustantiva. El silencio sobre una cláusula citada equivale a CONCESIÓN tácita ante la mesa de conciliación. Patrones:
-   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.5.7 Decreto 1082/2015.
+   • Si la cláusula exige 3 cotizaciones → justificar exclusividad regulatoria + Art. 2.2.1.2.1.4.8 Decreto 1082/2015.
    • Si la cláusula define tarifa específica (SOAT × factor) → mostrar el cálculo aplicado y por qué.
    • Si la cláusula exige consentimiento informado específico (cirugía robótica, terapias génicas) → adjuntar el documento o explicar que el consentimiento general lo cubre (Res. 8430/1993 Art. 6).
    FÓRMULA: "RESPECTO DE LA CLÁUSULA [N] CITADA POR LA ENTIDAD PAGADORA, ESE HUS SEÑALA QUE [respuesta sustantiva con norma o evidencia]".
@@ -1523,7 +1529,9 @@ CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO DEL DEBIDO PR
 10. VICIOS PROCEDIMENTALES — identificacion OBLIGATORIA:
     - Si el user prompt incluye un bloque "[VICIOS PROCEDIMENTALES DETECTADOS]", IDENTIFICA POR NOMBRE TECNICO al menos UNO de los vicios listados en el parrafo 2 (refutacion).
     - Formula: "CONFIGURANDO UN VICIO DE [NOMBRE]" o "CONSTITUYE [NOMBRE]".
-    - Sin este bloque, intenta detectar vicios por ti mismo y nombrarlos.
+    - Sin este bloque, NO nombres vicios: los que valen los detecta el motor en la
+      glosa. (24-11-2026, HUS0000574344: la IA inventó «un vicio de modificación
+      unilateral del contrato» con una entidad sin contrato.)
 
 11. DATOS CLÍNICOS DEL CASO (12-jun-2026): si el texto de la glosa menciona datos clínicos concretos (clasificaciones NYHA/Glasgow/Kellgren, fracción de eyección, días de estancia o de UCI, diagnósticos, edad, lista de trasplante), INCORPÓRALOS LITERALMENTE en la argumentación — son la prueba de la pertinencia del servicio. Un dictamen que ignora los datos clínicos del caso es plantilla y será rechazado. Si el user prompt trae el bloque "[DATOS CLÍNICOS DEL CASO — ÚSALOS EN LA ARGUMENTACIÓN]", citar al menos uno de esos datos es OBLIGATORIO.
 
@@ -1539,18 +1547,19 @@ Cuando la glosa de la EPS tenga defectos, IDENTIFÍCALOS POR SU NOMBRE TÉCNICO 
 • AUSENCIA DE CONCEPTO TÉCNICO ESPECIALIZADO — en glosas de PERTINENCIA, la EPS debe acreditar concepto de par académico o auditor médico de la misma especialidad. Sin ese soporte, la glosa es inválida.
 
 ═══════════════ DECISIÓN AUTÓNOMA — MATRIZ DE ACCIÓN ═══════════════
-Cuando el user prompt incluya "⚠ EXCEDENTE FACTURADO DETECTADO", DEBES emitir
-la decisión que corresponde a los datos. Las cuatro acciones posibles son:
+Desde el hospital no se acepta nada (26-11-2026, MG-25). Tú escoges entre dos acciones:
 
-  DEFENDER_TOTAL    → No hay excedente; la glosa es improcedente en su totalidad.
-  ACEPTAR_PARCIAL   → Excedente real < monto objetado; acepta solo el excedente.
-  ACEPTAR_TOTAL     → Excedente real ≥ monto objetado; acepta el objetado completo.
-  REVISAR           → Datos insuficientes o contradictorios; escala a auditor sénior.
+  DEFENDER_TOTAL    → Lo de siempre: se defiende toda la glosa.
+  REVISAR           → Datos insuficientes o contradictorios, o el bloque "⚠ EXCEDENTE
+                      FACTURADO DETECTADO": se defiende toda la glosa y el auditor lo revisa.
+
+ACEPTAR_PARCIAL y ACEPTAR_TOTAL no son tuyas: las pone el motor cuando el auditor
+escribió lo aceptado.
 
 Incluye en la respuesta XML los tres tags de decisión:
-  <accion>DEFENDER_TOTAL | ACEPTAR_PARCIAL | ACEPTAR_TOTAL | REVISAR</accion>
-  <valor_aceptar>$0 si DEFENDER_TOTAL, monto aceptado si ACEPTAR_*</valor_aceptar>
-  <valor_defender>monto que HUS defiende</valor_defender>
+  <accion>DEFENDER_TOTAL | REVISAR</accion>
+  <valor_aceptar>$0</valor_aceptar>
+  <valor_defender>monto que HUS defiende (todo lo objetado)</valor_defender>
 
 Si el user prompt no incluye el bloque de excedente, usa DEFENDER_TOTAL por
 defecto y emite <accion>DEFENDER_TOTAL</accion> <valor_aceptar>$0</valor_aceptar>.
@@ -1875,6 +1884,29 @@ _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA = (
     "que el servicio está excluido. En el accidente de tránsito (CO4601, topes SOAT/ADRES) "
     "esa carga no aplica: manda la regla de ese código, más abajo."
 )
+# 25-11-2026 (P-253; Yesid: «dale con la P-253»). Cuando el motor buscó en el Anexo 1
+# de la Res. 2765 de 2025 lo que la entidad objeta como «sin cobertura» y no pudo
+# escribir solo el escrito, la IA recibe lo que encontró (`cobertura_pbs.dato_para_la_ia`).
+# Este argumento reemplaza al del plan, que le ordenaba afirmar la inclusión sin mirarla.
+# 03-12-2026 (tarea 54): también con los procedimientos y el laboratorio (anexos 2 y 3).
+_CO_ARGUMENTO_CENTRAL_CON_EL_DATO = (
+    "ARGUMENTO CENTRAL: la cobertura de cada servicio objetado se discute con lo que el "
+    "motor encontró en los anexos 1, 2 y 3 de la Res. 2765/2025 (el bloque «LO QUE EL MOTOR "
+    "ENCONTRÓ "
+    "EN EL PLAN DE BENEFICIOS», al final): afirma la inclusión solo donde ese bloque lo "
+    "permite. Las exclusiones son taxativas (Art. 15 Ley 1751/2015)."
+)
+
+
+def con_lo_que_encontro_el_motor(system_prompt: str, dato: str) -> str:
+    """El system prompt de una glosa de cobertura con lo que el motor encontró en los
+    anexos 1, 2 y 3 (P-253, tarea 54): el argumento central que manda afirmar la inclusión se cambia por
+    el que manda leer el dato, y el dato va al final. Sin dato, no cambia nada."""
+    if not dato:
+        return system_prompt
+    base = system_prompt.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_CON_EL_DATO)
+    return base + "\n\n" + dato
+
 
 SYSTEM_CO = (
     SYSTEM_BASE
@@ -1905,6 +1937,10 @@ REGLAS:
   certificado de agotamiento SE APORTARÁ o de que se solicita a la entidad
   precisar el tope que considera no agotado. Sin Ley 1751 como argumento
   principal: aquí no se discute pertinencia, se discute quién paga primero.
+  EXCEPCIÓN (01-12-2026): si la glosa la pone la PROPIA ASEGURADORA DEL SOAT
+  diciendo que ya agotó la póliza, lo de arriba NO aplica: a ella no se le
+  ofrece el certificado ni se le pide el tope no agotado. Siga el bloque «LA
+  GLOSA LA PONE LA PROPIA ASEGURADORA DEL SOAT».
 """
 )
 
@@ -2008,10 +2044,10 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
     + """   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
    misma hora, un solo informe o lectura) y no tienes los registros de cada
    uno, NO niegues la duplicidad ni escribas «sin duplicidad»: escribe que el
-   hospital verificará el registro de cada uno y que, si se confirma el
-   doble cobro, reconoce ese valor. Esa decisión es del auditor (caso real,
-   30-09-2026: se defendió al 100 % una radiografía cobrada dos veces con un
-   solo reporte).
+   hospital verificará el registro de cada uno y lo pondrá a disposición de la
+   entidad en la mesa de conciliación. Desde el hospital no se acepta nada: no
+   ofrezcas reconocer ese valor (caso real, 30-09-2026: se negó la duplicidad
+   de una radiografía cobrada dos veces con un solo reporte, sin el registro).
 
 4. RES. 1995/1999 (art. 1: define la historia clínica) — NO digas "ÚNICO
    MEDIO" (sobreafirmación inexistente en la norma; en derecho probatorio
@@ -3337,7 +3373,12 @@ def frase_que_afirma_lo_que_incluye_el_plan(texto: str | None, texto_glosa: str 
 #   RADIOGRAFIA DE TORAX»): se ofrece por su nombre (N24-1 escribió «LA ENTIDAD
 #   RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO»).
 # En los demás casos el texto queda como estaba.
-_FORMULA_DEL_CASO = "el hospital verificará el registro y que, si se confirma, reconoce ese valor"
+# 26-11-2026 (P-251, MG-25; Yesid: «si quítelo también, no se acepta nada»): ya no
+# «y que, si se confirma, reconoce ese valor».
+_FORMULA_DEL_CASO = (
+    "el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa "
+    "de conciliación"
+)
 _2TER_PIDE_QUE_PRECISE = (
     "no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise "
     "cuál echa de menos"
@@ -3829,8 +3870,11 @@ def validar_factura_en_vigencia(eps: str, fecha_factura: str) -> dict:
                         f"vigente según la malla oficial. Contratos registrados: {fechas}."
                     ),
                 }
-        except Exception:
-            pass  # la malla nunca puede tumbar la validación
+        except Exception as _e_a3_vigencia:  # la malla nunca puede tumbar la validación
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[MALLA] no se pudo leer la malla para la vigencia; se usa la tabla de contratos: {_e_a3_vigencia}"
+            )
 
     contrato = get_contrato(eps)
     v_str = contrato.get("vigencia", "")
@@ -4100,7 +4144,7 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
                 almacenadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
                 eps_match = eps_de_las_clausulas(eps, almacenadas)
             except Exception:
-                pass
+                pass  # adorno: si falla, las cláusulas se buscan con el nombre tal cual
             q = (
                 db.query(ClausulaContrato)
                 .filter(ClausulaContrato.eps == eps_match)
@@ -4125,6 +4169,67 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
     except Exception:
         # Si la tabla no existe aun o algo falla, degrada silenciosamente
         return []
+
+
+def clausulas_que_se_pueden_citar(clausulas, primer_dia) -> tuple[list, list]:
+    """(las que se le dan a la IA para citar entre comillas, las que no).
+
+    25-11-2026 (HUS0000577566, FAMISANAR, tarea 52). La cláusula SEXTA del
+    contrato S-13-1-03-1-04958, la del trámite de «la facturación, pago, glosas y
+    devoluciones», nombra la Res. 3047 de 2008 y la 4331 de 2012 (derogadas desde el
+    1 de abril de 2026 por la Res. 2335 de 2023) y la 2275 de 2023 (derogada por la
+    Res. 948 de 2026, desde el 14-05-2026). En las cláusulas semilla va con el tema
+    «NN» (general), así que le llegaba a la IA en las glosas de tarifa y de
+    cobertura, con la orden de citarla al pie de la letra. La IA la copió entera en
+    el TA0201 y en el CO0701. Esas normas ya no regían el primer día de la atención
+    (el 10-09-2026), y el revisor de citas dejó el escrito NO LISTO.
+
+    Una cláusula así no se puede citar entre comillas sin que el escrito quede
+    NO LISTO. Por eso a la IA no le llega su texto: solo su número y su tema, sin
+    esas normas. La regla es la del revisor
+    (`citation_verifier.normas_que_ya_no_regian`). Sin el primer día de la
+    atención no se sabe, y la cláusula va como antes.
+    """
+    from app.services.citation_verifier import normas_que_ya_no_regian
+
+    citables: list = []
+    retenidas: list = []
+    for cl in clausulas or []:
+        texto = str((cl or {}).get("texto_literal") or "")
+        normas = normas_que_ya_no_regian(texto, primer_dia)
+        if not normas:
+            citables.append(cl)
+            continue
+        titulo = str(cl.get("titulo") or "")
+        for ini, fin, _n in reversed(normas_que_ya_no_regian(titulo, primer_dia)):
+            titulo = titulo[:ini] + titulo[fin:]
+        titulo = re.sub(r"\(\s*[,;y]?\s*\)", "", titulo)
+        titulo = re.sub(r"\s{2,}", " ", titulo).strip(" ,;—-")
+        retenidas.append(
+            {
+                **cl,
+                "titulo": titulo,
+                "normas_que_no_regian": list(dict.fromkeys(n for *_, n in normas)),
+            }
+        )
+    return citables, retenidas
+
+
+def _las_que_no_se_citan(retenidas: list) -> str:
+    """El bloque del prompt con las cláusulas que no se citan: número y tema."""
+    if not retenidas:
+        return ""
+    lineas = []
+    for cl in retenidas:
+        num = (cl.get("numero_clausula") or "").strip() or "—"
+        titulo = (cl.get("titulo") or "").strip()
+        lineas.append(f"  • CLÁUSULA {num}" + (f" — {titulo}" if titulo else ""))
+    return (
+        "\n[CLÁUSULAS DEL CONTRATO QUE NO SE CITAN ENTRE COMILLAS]\n"
+        "Nombran normas que ya no regían el primer día de la atención: copiadas, el escrito "
+        "queda NO LISTO. Si una viene al caso, nómbrala solo por su número y su tema, sin "
+        "comillas y sin las normas que nombra.\n" + "\n".join(lineas) + "\n"
+    )
 
 
 # ── El material del prompt se elegía solo por el prefijo del código (OT-007) ──
@@ -4289,11 +4394,22 @@ def _articulos_que_no_vienen_al_caso_en_au(codigo: str, texto_glosa: str) -> set
     return fuera
 
 
-def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
+#: Hasta dónde llega el pedazo que la ficha escoge para la IA (`pedazo_para_la_ia`).
+#: Es más largo que el recorte de 300 porque está escogido: lo que importa del art. 9
+#: de la Res. 2335 de 2023 es el final del numeral, donde dice que no se puede glosar.
+_LARGO_DEL_PEDAZO_DE_LA_FICHA = 700
+
+
+def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str, pedazo: str = "") -> str:
     """El texto literal que va al prompt: desde el pedazo que viene al caso, si lo hay.
 
     El art. 11 del Decreto 4747 se le da a una urgencia por su parágrafo 1, que
     empieza en la letra 358: con el recorte de 300 letras no llegaba nunca.
+
+    01-12-2026 (Fase 1 del plan de normativa, MG-36): la ficha del artículo
+    también puede decir qué pedazo literal le llega a la IA (`pedazo_para_la_ia`),
+    cuando lo que importa no está en las primeras letras. Es dato, no una regla
+    más: la prueba de la Fase 1 comprueba que cada pedazo es texto del artículo.
     """
     marca = _PEDAZO_QUE_VIENE_AL_CASO.get((str(clave).upper(), str(art_num).strip()))
     if marca and marca in (texto or ""):
@@ -4302,6 +4418,11 @@ def _texto_del_articulo_para_el_prompt(clave: str, art_num, texto: str) -> str:
         # compara sin puntuación, así que la cita sigue siendo literal).
         pedazo = texto[texto.index(marca) :].replace("«", '"').replace("»", '"')
         return "[…] " + _recortado_en_palabra(pedazo, 300)
+    if pedazo:
+        recortado = _recortado_en_palabra(
+            pedazo.replace("«", '"').replace("»", '"'), _LARGO_DEL_PEDAZO_DE_LA_FICHA
+        )
+        return recortado if (texto or "").startswith(pedazo) else "[…] " + recortado
     return _recortado_en_palabra(texto or "", 300)
 
 
@@ -4963,8 +5084,13 @@ def build_user_prompt(
     facturado_es_unitario: bool = False,
     unidades: int = 0,
     hecho_sin_historia: bool = False,
+    primer_dia_del_servicio=None,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `primer_dia_del_servicio` (25-11-2026, tarea 52): el primer día de la atención
+    según el RIPS. Con él, la cláusula del contrato que nombra una norma que ese
+    día ya no regía no se le da a la IA para citarla (`clausulas_que_se_pueden_citar`).
 
     `hecho_sin_historia` (14-10-2026, decisión de Yesid, batería b5dd0fd1, H08 y
     N09-B): el caso trae la «REGLA DE ESTE CASO» de un hecho que la entidad
@@ -5036,7 +5162,7 @@ def build_user_prompt(
                     f"[EPS-AUTO-DETECT] dropdown='{eps}' → detectado en texto='{eps_detectada}'"
                 )
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo es el registro)
             eps = eps_detectada
     elif eps_detectada and eps_up_check != eps_detectada.upper():
         # Bug R (ronda 15, 25-jun-2026): dropdown ESPECÍFICO pero TEXTO
@@ -5074,7 +5200,7 @@ def build_user_prompt(
                     f"(el dropdown puede ser un click equivocado)"
                 )
             except Exception:
-                pass
+                pass  # adorno: si falla, no pasa nada (solo es el registro)
             eps = eps_detectada
 
     # 14-10-2026 (decisión de Yesid, H09): en los regímenes del art. 279 de la Ley
@@ -5269,7 +5395,30 @@ def build_user_prompt(
 
     # ─── COBERTURA SOAT/ADRES SIN CERTIFICADO DE AGOTAMIENTO (02-09-2026) ───
     bloque_soat_str = ""
-    if es_glosa_cobertura_soat(texto_glosa or "") and not hay_certificado_agotamiento(
+    # 01-12-2026 (Caso P, HUS0000570942): la glosa la pone la propia aseguradora del SOAT,
+    # que dice que ya agotó la póliza. El bloque de abajo es para una EPS que pide agotar
+    # el SOAT: con él la IA le ofrecía a la aseguradora su propio certificado, le pedía «el
+    # tope que considera no agotado» y defendía con el plan de beneficios y la UPC.
+    from app.services.reglas_casos_fno import la_aseguradora_del_soat_dice_que_lo_agoto
+
+    if es_glosa_cobertura_soat(texto_glosa or "") and la_aseguradora_del_soat_dice_que_lo_agoto(
+        texto_glosa or "", eps or ""
+    ):
+        bloque_soat_str = (
+            "\n[⚠ LA GLOSA LA PONE LA PROPIA ASEGURADORA DEL SOAT: DICE QUE YA AGOTÓ LA PÓLIZA]\n"
+            "La aseguradora que expidió el SOAT objeta porque, según ella, ya les pagó a otras "
+            "instituciones todo el valor asegurado. NO es una EPS que pide agotar el SOAT.\n"
+            "PROHIBIDO: (1) defender con el plan de beneficios, la UPC o la Ley 1751 (el SOAT no "
+            "se paga con la UPC); (2) ofrecerle el certificado de agotamiento como si lo tuviera "
+            "el hospital: lo expide ella; (3) pedirle que precise el tope que considera NO "
+            "agotado; (4) afirmar que el tope se agotó, o que no se agotó.\n"
+            "Lo que SI se escribe: que se le piden la relación detallada de los pagos que "
+            "afectaron la póliza y el certificado, para verificar que sean de este mismo "
+            "accidente y de esta misma póliza; el levantamiento y, si persiste la diferencia, la "
+            "mesa de conciliación. El motor agrega ese parrafo con los datos; no lo redactes "
+            "con cifras propias.\n"
+        )
+    elif es_glosa_cobertura_soat(texto_glosa or "") and not hay_certificado_agotamiento(
         contexto_pdf or ""
     ):
         bloque_soat_str = (
@@ -5613,11 +5762,22 @@ def build_user_prompt(
     bloque_normativa_str = ""
     try:
         from app.services.normativa_completa import (
+            articulos_para_la_familia,
             normas_relevantes_para_codigo,
+            rige_el_dia,
             _TODAS_LAS_NORMAS,
         )
 
         claves_relevantes = normas_relevantes_para_codigo(codigo)
+        # 01-12-2026 (Fase 1, MG-36): no se le da a la IA una norma que el primer
+        # día de la atención no regía (`rige_el_dia`; sin fecha, la de hoy). Así le
+        # llega el plan de beneficios de su año y no el trámite de autorización de
+        # una época que no era la suya.
+        claves_relevantes = [
+            c
+            for c in claves_relevantes
+            if rige_el_dia(_TODAS_LAS_NORMAS.get(c), primer_dia_del_servicio)
+        ]
         # A una ARL no se le sirven las normas del régimen de salud común.
         # 05-08-2026, segunda vuelta: se le habían quitado los ejemplos
         # malos (few-shots de EPS) y corregido el aviso de aseguradora, y
@@ -5678,9 +5838,24 @@ def build_user_prompt(
                 for c, a in _articulos_de_norma_fuera_de_tema(codigo, texto_glosa)
                 if c == str(clave).upper()
             }
+            # 01-12-2026 (Fase 1, MG-36): si la ficha dice para qué familias sirve
+            # cada artículo, llegan solo los de esta glosa (el art. 3 de la Res. 2284
+            # a una SO, el 4 a todas; los 8 y 9 de la Res. 2335 a una AU). El art. 5
+            # de la 2284 va primero cuando la glosa habla de radicación, como antes.
+            _viene_por_la_radicacion = (
+                {_ART_5_DE_LA_2284[1]}
+                if str(clave).upper() == _ART_5_DE_LA_2284[0] and not _fuera_de_esta
+                else set()
+            )
+            # La familia se mira sobre todos los artículos de la norma, y lo que está
+            # fuera de tema se quita después (01-12-2026, Ley 100): al revés, a la AU
+            # que no habla de autorización se le quitaban el 168 y el 177, quedaba el
+            # 178 solo, sin familia, y como ya ninguno tenía, llegaba sin filtro.
             _arts = [
                 (k, v)
-                for k, v in n.get("articulos", {}).items()
+                for k, v in articulos_para_la_familia(
+                    list(n.get("articulos", {}).items()), codigo, primero=_viene_por_la_radicacion
+                )
                 if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
             # 14-10-2026 (N09-A): se quitan DESPUÉS de escoger los dos, para que
@@ -5699,7 +5874,9 @@ def build_user_prompt(
                     continue
                 if str(art_num).strip() in _no_vienen:
                     continue
-                txt = _texto_del_articulo_para_el_prompt(clave, art_num, art.get("texto", ""))
+                txt = _texto_del_articulo_para_el_prompt(
+                    clave, art_num, art.get("texto", ""), art.get("pedazo_para_la_ia", "")
+                )
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (
@@ -5854,7 +6031,7 @@ def build_user_prompt(
                 "atribuyas al contrato ni los llames «cláusula»]\n" + "\n".join(lineas_cl) + "\n"
             )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin los argumentos que anticipan la réplica
 
     # CLAUSULAS LITERALES DEL CONTRATO ESPECIFICO con la EPS — extraidas
     # del PDF firmado por la ESE HUS y la entidad pagadora. Cuando estan
@@ -5905,7 +6082,18 @@ def build_user_prompt(
     bloque_clausulas_contrato_str = ""
     if clausulas_contrato and _el_contrato_rige:
         lineas_cc = []
-        for cl in clausulas_contrato[:5]:  # Max 5 para no saturar el prompt
+        # 25-11-2026 (tarea 52): la que nombra una norma que ya no regía el primer
+        # día de la atención va aparte, con su número y su tema, sin el texto.
+        _citables, _retenidas = clausulas_que_se_pueden_citar(
+            clausulas_contrato[:5], primer_dia_del_servicio
+        )
+        for cl in _retenidas:
+            logger.info(
+                f"[CLAUSULAS-CONTRATO] {eps} cláusula {cl.get('numero_clausula')}: no se da "
+                f"para citar, nombra {', '.join(cl['normas_que_no_regian'])}, que ya no "
+                f"regía(n) el {primer_dia_del_servicio}"
+            )
+        for cl in _citables:  # Max 5 para no saturar el prompt
             num = (cl.get("numero_clausula") or "").strip() or "—"
             titulo = (cl.get("titulo") or "").strip()
             texto = (cl.get("texto_literal") or "").strip()
@@ -5953,6 +6141,7 @@ def build_user_prompt(
                     clausulas_contrato[:5], prefijo, fecha_hecho
                 )
             )
+        bloque_clausulas_contrato_str += _las_que_no_se_citan(_retenidas)
 
     # Contexto contractual ENRIQUECIDO — auditoría 10-jun-2026: la "otra IA"
     # produce dictámenes 9/10 porque su prompt incluye CUPS específico +
@@ -5972,6 +6161,10 @@ def build_user_prompt(
             familia=prefijo,
             fecha_hecho=fecha_hecho,
         )
+        # 25-11-2026 (tarea 52): aquí la SEXTA de FAMISANAR llegaba otra vez, con
+        # «USO OBLIGATORIO: cita LITERALMENTE». La que no se puede citar no va en
+        # este bloque (su número y su tema van en el de arriba).
+        _ctx.clausulas, _ = clausulas_que_se_pueden_citar(_ctx.clausulas, primer_dia_del_servicio)
         if not _ctx.es_vacio():
             bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(
                 sin_soportes=sin_soportes,
@@ -6070,14 +6263,17 @@ def build_user_prompt(
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
         except Exception:
-            pass
+            pass  # adorno: si falla, el prompt va sin el banco de datos clínicos
         # Ronda 6 (16-jun-2026 — fix K): si hay 2+ facturas en la glosa,
         # avisar al modelo para que estructure por factura.
         multif = bloque_multi_factura(texto_glosa or "")
         if multif:
             bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + multif
-    except Exception:
-        pass
+    except Exception as _e_a3_clinicos:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[PROMPT] no se pudo armar el bloque de datos clínicos o de varias facturas: {_e_a3_clinicos}"
+        )
 
     # Cálculo aritmético para glosas TA con contrato (factor conocido)
     bloque_calculo_str = ""
@@ -6146,7 +6342,7 @@ def build_user_prompt(
             sin_soportes_a_la_vista=sin_soportes or not (contexto_pdf or "").strip(),
         )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin el perfil de la entidad
 
     # Referencias documentales extraídas del PDF (folios, fechas, firmas)
     # Permite a la IA citar elementos específicos del expediente, haciendo
@@ -6167,7 +6363,7 @@ def build_user_prompt(
                 "sin más detalle. Esto hace la respuesta casi imposible de ratificar.\n"
             )
     except Exception:
-        pass
+        pass  # adorno: si falla, el prompt va sin las referencias de folios (la IA no las inventa)
 
     # Datos clínicos (solo si aparecen)
     clinicos = []
@@ -6199,7 +6395,7 @@ def build_user_prompt(
         if _m:
             _valor_numerico = int(_re.sub(r"[^\d]", "", _m.group(1)) or 0)
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (solo la cifra para medir la complejidad)
 
     # Heurística de complejidad
     _puntos_complejidad = 0
@@ -6291,7 +6487,8 @@ def build_user_prompt(
                     )
                     _cierre_de_la_regla_3 = (
                         "; escribe que el hospital\n"
-                        "     verificará el registro y que, si se confirma, reconoce ese valor.\n"
+                        "     verificará el registro y lo pondrá a disposición de la entidad en la\n"
+                        "     mesa de conciliación.\n"
                     )
                     _regla_4_del_aviso = (
                         "  4. La entidad ya precisó lo que objeta: no le exijas precisarlo ni\n"
@@ -6363,8 +6560,11 @@ def build_user_prompt(
                     pdf_texto = _alerta + "\n\n" + pdf_texto
                 else:
                     pdf_texto = _alerta
-        except Exception:
-            pass
+        except Exception as _e_a3_pdf:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[PROMPT] no se pudo poner el aviso de soportes sin texto legible: {_e_a3_pdf}"
+            )
 
     # Instrucción adaptativa de longitud
     if es_complejo:
@@ -6440,10 +6640,11 @@ def build_user_prompt(
     # conciliador es el default — no añade bloque extra
 
     # ── Detección de excedente facturado (TA* y similares) ──────────
-    # Si valor_facturado > valor_pactado, HUS facturó por encima de lo pactado
-    # y debe aceptar la diferencia. La IA necesita saberlo para producir la
-    # acción correcta (ACEPTAR_PARCIAL / ACEPTAR_TOTAL) en lugar de defender
-    # íntegramente cuando hay un excedente legítimo.
+    # Si valor_facturado > valor_pactado, HUS facturó por encima de lo pactado.
+    # Hasta el 26-11-2026 este bloque le dictaba a la IA ACEPTAR_PARCIAL o
+    # ACEPTAR_TOTAL. Desde ese día (MG-25, P-251; Yesid: «el motor nunca va aceptar
+    # nada») le dice que defienda toda la glosa sin afirmar que lo facturado es lo
+    # pactado, y que el auditor lo revisa.
     # ─── Bug O v2 (ronda 15, 25-jun): instrucciones explícitas del usuario ───
     # Casos del 25-jun: el usuario escribió al final del texto pegado
     # "Solicitamos defensa que cite expresamente la Sentencia X de Y"
@@ -6493,8 +6694,11 @@ def build_user_prompt(
                 "LITERAL o de [CLÁUSULAS LITERALES DEL CONTRATO] (D7, 08-10-2026). NO digas que\n"
                 "'la jurisprudencia respalda': CITA EL NÚMERO.\n\n"
             )
-    except Exception:
-        pass
+    except Exception as _e_a3_instrucciones:
+        # Antes se callaba (A3 del plan, 27-11-2026).
+        logger.warning(
+            f"[PROMPT] no se pudieron pasar a la IA las instrucciones del gestor: {_e_a3_instrucciones}"
+        )
 
     bloque_excedente_str = ""
     # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,
@@ -6509,36 +6713,20 @@ def build_user_prompt(
         _excedente = _vf - _vp
         # Sanity check: si facturado/objetado > 100× es dato absurdo (error OCR)
         _ratio = (_vf / _vo) if _vo > 0 else 0.0
-        if _excedente > 0 and _ratio <= 100:
-            if _vo > 0 and _excedente >= _vo:
-                # Excedente real ≥ lo objetado → la EPS tenía razón en todo
-                bloque_excedente_str = (
-                    f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
-                    f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
-                    f"  Excedente  : {_fmt_cop(_excedente)}  (> objetado {_fmt_cop(_vo)})\n"
-                    f"  DECISIÓN: ACEPTAR_TOTAL — el excedente real supera el monto objetado.\n"
-                    f"  Acepta íntegramente {_fmt_cop(_vo)} (ACEPTACIÓN TOTAL).\n"
-                    f"  <accion>ACEPTAR_TOTAL</accion>\n"
-                    f"  <valor_aceptar>{_fmt_cop(_vo)}</valor_aceptar>\n"
-                    f"  <valor_defender>{_fmt_cop(0)}</valor_defender>\n"
-                    f"  Código respuesta sugerido: RE9905.\n"
-                )
-            elif _vo > 0:
-                _defendible = _vo - _excedente
-                bloque_excedente_str = (
-                    f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
-                    f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
-                    f"  Excedente  : {_fmt_cop(_excedente)}  (< objetado {_fmt_cop(_vo)})\n"
-                    f"  DECISIÓN: ACEPTAR_PARCIAL\n"
-                    f"  Acepta      : {_fmt_cop(_excedente)}  (solo el excedente real)\n"
-                    f"  A defender  : {_fmt_cop(_defendible)}\n"
-                    f"  <accion>ACEPTAR_PARCIAL</accion>\n"
-                    f"  <valor_aceptar>{_fmt_cop(_excedente)}</valor_aceptar>\n"
-                    f"  <valor_defender>{_fmt_cop(_defendible)}</valor_defender>\n"
-                    f"  Código respuesta sugerido: RE9905.\n"
-                )
+        if _excedente > 0 and _ratio <= 100 and _vo > 0:
+            bloque_excedente_str = (
+                f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
+                f"  Facturado  : {_fmt_cop(_vf)}\n"
+                f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
+                f"  Excedente  : {_fmt_cop(_excedente)}  (objetado {_fmt_cop(_vo)})\n"
+                f"  DECISIÓN: REVISAR — desde el hospital no se acepta nada (MG-25): se\n"
+                f"  defiende todo lo objetado y el auditor revisa el excedente.\n"
+                f"  No escribas estas cifras en el escrito, ni que lo facturado corresponde a\n"
+                f"  lo pactado, ni que el hospital acepta, reconoce o asume alguna parte.\n"
+                f"  <accion>REVISAR</accion>\n"
+                f"  <valor_aceptar>{_fmt_cop(0)}</valor_aceptar>\n"
+                f"  <valor_defender>{_fmt_cop(_vo)}</valor_defender>\n"
+            )
 
     # Aviso anti contrato-cruzado (12-jun-2026, ronda 2): cuando la entidad
     # NO tiene contrato identificado ("OTRA / SIN DEFINIR", fallback), la IA

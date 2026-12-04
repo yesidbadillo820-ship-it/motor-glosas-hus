@@ -126,6 +126,8 @@
   @media (max-width:1100px){ .pa-tarjetas{grid-template-columns:repeat(2,minmax(0,1fr));} }
   @media (max-width:560px){ .pa-tarjetas{grid-template-columns:1fr;} }
 </style>
+<!-- 03-12-2026: las letras las sirve el motor (static/fuentes/), no Google Fonts. -->
+<link rel="stylesheet" href="/static/fuentes/fuentes.css"/>
 <!-- Sistema de diseño SINAC: tokens (--sds-*) y formato único de plata,
      números y fechas (window.SDS_FMT). Antes esta página no lo cargaba y la
      misma cifra salía escrita distinto que en el portal. -->
@@ -138,10 +140,19 @@
      «que halloween tambien se vea en esa pagina porque al momento no se
      ve». Las hojas solo se aplican con <html data-skin="…"> y nunca al
      imprimir; qué tema va lo decide temas-festivos.js, el mismo del motor. -->
+<!-- 28-11-2026 (PN-88): el tema de color escogido en «Mi cuenta» del motor. -->
+<link rel="stylesheet" href="/static/temas-color.css">
 <link rel="stylesheet" href="/static/tema-disfraz-comun.css">
-<link rel="stylesheet" href="/static/tema-halloween.css">
-<link rel="stylesheet" href="/static/tema-navidad.css">
+<!-- 03-12-2026: las hojas de los disfraces ya no se bajan las dos en cada visita
+     (Halloween 46 KB, Navidad 96 KB): temas-festivos.js pone solo la de la
+     temporada que va, sacada de este molde, que el navegador no baja. Si se
+     escoge otro tema a mano, la pone en ese momento. -->
+<template id="hojas-de-disfraz">
+<link rel="stylesheet" data-skin="halloween" href="/static/tema-halloween.css">
+<link rel="stylesheet" data-skin="navidad" href="/static/tema-navidad.css">
+</template>
 <script src="/static/temas-festivos.js"></script>
+<script src="/static/temas-color.js"></script>
 </head>
 <body class="pagina-preauditoria">
 

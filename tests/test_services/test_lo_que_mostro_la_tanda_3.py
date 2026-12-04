@@ -455,7 +455,10 @@ class TestElExcedenteQueDecideElAuditor:
         assert "el contrato 440-DIGSA/DMBUG-2025 terminó el 30/07/2026" in aviso
         assert "lo pactado era $ 9.932.708 y se facturaron $ 10.925.600" in aviso
         assert "la diferencia, $ 992.892, le daría la razón a la entidad" in aviso
-        assert "RIPS de la factura" in aviso and "«Valor aceptado»" in aviso
+        assert "RIPS de la factura" in aviso
+        # 26-11-2026 (P-251, MG-25): ya no dice cuánto defender ni que se escriba lo
+        # aceptado en «Valor aceptado».
+        assert "«Valor aceptado»" not in aviso and "decida" not in aviso.lower()
 
     def test_con_la_fecha_del_rips_no_hay_nada_que_decidir(self):
         """El servicio es posterior al contrato: su tarifa no aplica."""
@@ -499,7 +502,9 @@ class TestElExcedenteQueDecideElAuditor:
         assert self._RECUADRO in texto
         assert "lo pactado era $ 9.932.708 y se facturaron $ 10.925.600" in texto
         assert "$ 992.892" in texto
-        assert "El motor no recomienda defender el 100 %." in texto
+        # 26-11-2026 (MG-25, P-251): el recuadro ya no recomienda dejar de defender.
+        assert "El escrito defiende toda la glosa: desde el motor no se acepta nada" in texto
+        assert "no recomienda defender" not in texto
         # La cuenta va en el recuadro para el auditor, no en el escrito que se radica.
         from app.services.dictamen_secciones import argumentacion_html
 
@@ -507,12 +512,18 @@ class TestElExcedenteQueDecideElAuditor:
         assert "992.892" not in escrito and "9.932.708" not in escrito
 
     def test_m300_tambien_con_el_texto_fijo_del_motor(self, monkeypatch):
+        """30-11-2026. Con la malla del 28-07, el CSS009-2024 de COMPENSAR había
+        terminado el 03-04-2026 y salía el recuadro de la fecha. La malla del
+        18-11-2026 lo lleva hasta el 03-04-2027: ahora rige, la fila es la de su
+        anexo y la cuenta, que favorece a la entidad, también la decide el auditor."""
         r, _ = _correr(monkeypatch, "M300", [_neutro("M300")], info_tarifa=_FILAS["M300"]())
         assert r.accion_ia == "REVISAR"
-        texto = re.sub(r"<[^>]+>", " ", r.dictamen or "")
-        assert self._RECUADRO in texto
-        assert "el contrato CSS009-2024 terminó el 03/04/2026" in texto
-        assert "la diferencia, $ 572.100, le daría la razón a la entidad" in texto
+        texto = " ".join(re.sub(r"<[^>]+>", " ", r.dictamen or "").split())
+        assert self._RECUADRO not in texto
+        assert "LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR" in texto
+        assert "con el contrato CSS009-2024" in texto
+        assert "la diferencia, $ 572.100, favorece a la entidad" in texto
+        assert "desde el motor no se acepta nada (MG-25)" in texto
 
     def test_m269_con_el_rips_despues_del_contrato_no_hay_recuadro(self, monkeypatch):
         r, _ = _correr(

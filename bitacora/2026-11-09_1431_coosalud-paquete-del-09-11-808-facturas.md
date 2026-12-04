@@ -287,14 +287,111 @@ el texto que ya se usó en VCO.
 - Los MASIVO del 10-11 ya no se mandan.
 - Antes de esa última aclaración se había armado un MASIVO solo con las 72 y
   otro con las 736 restantes. No se entregaron.
+- Yesid descomprimió el zip en la carpeta, y los 6 archivos llegaron con el
+  mismo tamaño. El mismo 11-11 dijo: «ya le envié los masivos al ing». Con
+  eso queda hecho lo de DGH: los OBJECIONES se subieron el 09-11 y los 3
+  MASIVO del 11-11 ya los tiene el Ing. Nelson.
+
+**VCO con la planilla del 11-11, y el GI-33-5701-2026 (11-11, tarde).**
+- El piloto HUS567341 salió OK: 4 glosas de calidad con RE9502, factura
+  cerrada y `HUS567341_cierre.png`.
+- La ventana 1 terminó la LISTA 4: 25 facturas en 7,9 minutos, 24 OK y 1
+  NO_EN_BOLSA (`reporte_lista4_1111.csv`).
+- Yesid dio el GI: «A ESTAS DE COOSALUD LE VAMOS A DEJAR EL GI-33-5701-2026
+  PARA QUE DE UNA VEZ APENAS TERMINEN ME HAGA LAS CARPETAS». Va para las 808
+  (CO-31).
+- Las carpetas las arma `tools/armar_gi_notificacion.py`, el bot del 28-09:
+  `D:\USUARIO CARTERA\Documents\GI-33-5701-2026\SOPORTES\` y
+  `GI-33-5701-2026.pdf`. Ese bot pide un Excel con hoja INICIAL, y estas
+  facturas no tienen consolidado de Cartera. Por eso se armó
+  `808 FACTURAS COOSALUD 09-11-2026.xlsx`, con las columnas que el bot lee:
+  - las facturas, las glosas y el código de respuesta, de la planilla del
+    11-11 (36.732 glosas: 804 facturas con RE9502 y 4 con RE9901);
+  - el valor glosado, de la cabecera de VCO: $2.839.277.702;
+  - el consecutivo del trámite y el valor objetado, del SEGUIMIENTO de DGH:
+    197350 a 198166, uno por factura, y $2.839.192.929;
+  - la radicación, de la BD de octubre;
+  - la lista del bot de VCO en que va cada una.
+
+  La hoja LEEME del Excel lo explica. Lo armó
+  `scripts_0911/gi_5701.py`, en la carpeta de trabajo de la sesión.
+  - Ojo: sumar el valor glosa por glosa daba $3.035.382.583, porque varias
+    glosas caen sobre el mismo servicio. Se usa el de la cabecera.
+- Se probó con una carpeta simulada, con 805 pantallazos y 3 sin pantallazo:
+  - 808 con el GI;
+  - 805 con fecha y PLATAFORMA, y las 3 como SIN EVIDENCIA, de primeras en el
+    control;
+  - un pantallazo de 2025 de otro paquete no se usó;
+  - la carpeta de otro GI no se tocó;
+  - PDF de 806 hojas, con carátula.
+
+  El bot y `evidencias_a_pdf.py` son los mismos de `motor-glosas`, los que
+  tiene el PC.
+- Se entregó `GI-33-5701-2026 COOSALUD 09-11-2026.zip`, con ese Excel y el
+  LEEME con el comando.
+- Yesid avisó que terminaron las 4 ventanas. El zip no llegó al PC: dos
+  veces salió «NO ESTA EL ZIP EN DESCARGAS».
+  - Para no depender de la descarga, se le dio un bloque de PowerShell que
+    escribe un script en `%TEMP%` y arma el mismo Excel en el PC, con lo que
+    ya está en `CONSOLIDADOS COOSALUD 09-11-2026`. Usa la planilla del 11-11,
+    el SEGUIMIENTO de DGH que vino con el MASIVO del 10-11, los CONSOLIDADOS y
+    las listas. Después corre el bot del GI.
+  - Si falta alguno de esos archivos, menos la planilla, la columna queda
+    vacía y lo avisa.
+  - Se comprobó aquí, como lo escribe PowerShell en Windows: sale igual al
+    del zip, 0 celdas distintas en las 808 filas. Con solo la planilla, el
+    bot también arma la carpeta.
+  - El script está en `gi_5701_pc/`, en la carpeta de trabajo de la sesión.
+- **Resultado en el PC (11-11, noche).**
+  - El Excel salió con 808 facturas y 36.732 glosas, sin ningún «OJO, no
+    esta»: el PC tenía todos los archivos.
+  - El bot del GI le puso el GI-33-5701-2026 a las 808. Quedaron 806 con
+    evidencia, con fecha y PLATAFORMA, y 2 SIN EVIDENCIA.
+  - En `D:\USUARIO CARTERA\Documents\GI-33-5701-2026\` hay 806 pantallazos
+    en SOPORTES y el PDF, «OK: 806 paginas». Ninguna factura quedó marcada
+    para revisar.
+  - Recorrió `D:\USUARIO CARTERA\Documents` y las dos carpetas de los robots
+    en el repo: 2.836 facturas de COOSALUD con pantallazo y 1.300 del
+    Dispensario.
+- Ojo con un caso que el bot no avisa. Toma el primer pantallazo desde la
+  fecha de la glosa. Si una factura de este paquete se hubiera cerrado
+  también en un paquete anterior, después de esa fecha, el bot tomaría ese
+  pantallazo viejo. Se comprobó con un caso armado a propósito. Por eso se le
+  dio un segundo bloque, que lee el control y:
+  - cuenta los pantallazos por fecha;
+  - señala los de antes del 09-11;
+  - corre `tools/buscar_gi_facturas.py` con las SIN EVIDENCIA.
+
+- **Revisión del control en el PC.**
+  - Los 806 pantallazos son del 11-11. Ninguno es de antes del 09-11, ni de
+    otras fechas, ni tiene observación.
+  - O sea que la ronda del 09-11 no se corrió en VCO: todo el paquete se
+    contestó el 11-11, con la planilla nueva.
+  - **HUS559276: SIN RASTRO.** No tiene pantallazo ni aparece en ningún
+    reporte. Era el piloto del 09-11, y no quedó en ninguna lista del 11-11,
+    porque el piloto de ese día fue la HUS567341.
+    - Error de la entrega del 11-11, que dio por hecho que el piloto del
+      09-11 ya se había corrido.
+    - Tiene 2 glosas por $297.510, las dos con RE9502, y venció el 10-11.
+    - Se le dio el comando para correrla sola (CO-15).
+  - **HUS570220: ERROR en la LISTA 3.** El bot dijo «El dropdown no ofrece el
+    código RE9502».
+    - Es 1 glosa TA2901, de $41.500, que vence el 11-11.
+    - Es como la HUS555848 del 15-09 (P-09): no se escoge otro código. Se
+      corre sola con `--log`, para ver qué códigos ofrece el portal, y decide
+      Yesid.
+- **Lección:** cuando se cambia de planilla, el piloto viejo va en las listas
+  nuevas si no consta que se corrió. Lo que lo prueba es el reporte o el
+  pantallazo.
 
 #### PENDIENTE
 
-- Que Yesid corra en VCO lo que siga pendiente con la planilla del 11-11:
-  primero el piloto, después las 4 ventanas. Y que suba los reportes y cuente
-  los pantallazos (CO-14).
-- Que le mande al Ing. Nelson los 3 MASIVO del 11-11 con el correo. Si ya
-  había mandado los del 10-11, que le avise que estos los reemplazan.
+- HUS559276: que Yesid la corra sola en VCO y suba la salida.
+- HUS570220: correrla sola con `--log` y ver los códigos que ofrece el
+  portal. Con eso Yesid decide qué código lleva (P-09). Vence el 11-11.
+- Cuando cierren las dos, volver a correr el bot del GI-33-5701-2026, para
+  que entren a SOPORTES y al PDF. Debe dar 808 con evidencia.
+- La copia en Z: (P-12): falta la ruta del mes.
 - **P-172:** si la cuenta hasta la recepción vale para los paquetes siguientes,
   y qué se hace con el MASIVO del LOTE 03.
 

@@ -142,7 +142,13 @@ def ids_del_reporte(ruta: Path) -> set[int]:
             try:
                 ids.add(int(fila["id_seguimiento_factura_glosa"]))
             except (KeyError, TypeError, ValueError):
-                continue
+                # Un OK sin id no se puede verificar en SIIFA. Antes no se decía.
+                logger.warning(
+                    "Un renglón OK de %s no trae un id_seguimiento_factura_glosa legible"
+                    " (%r): esa respuesta no se verifica en SIIFA.",
+                    ruta.name,
+                    fila.get("id_seguimiento_factura_glosa"),
+                )
     return ids
 
 
@@ -161,7 +167,7 @@ def consultar(cliente: SiifaClient, facturas: list[str]) -> dict[int, dict]:
                 try:
                     en_siifa[int(fila["id_seguimiento_factura_glosa"])] = fila
                 except (TypeError, ValueError):
-                    continue
+                    continue  # adorno: un renglón de SIIFA sin id no se puede cruzar; el del robot sale como no encontrado en SIIFA
         except SiifaApiError as exc:
             logger.error("No se pudo consultar la factura %s: %s", factura, exc)
     return en_siifa

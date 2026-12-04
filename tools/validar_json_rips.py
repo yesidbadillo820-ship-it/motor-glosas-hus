@@ -299,7 +299,7 @@ def extraer_invoice(ruta_xml: Path) -> ET.Element | None:
         try:
             return ET.fromstring(contenido)
         except ET.ParseError:
-            continue
+            continue  # adorno: esa descripción no trae una factura que se deje leer: se prueba la siguiente
     return None
 
 

@@ -1,0 +1,85 @@
+{
+  "que_es": "F5 del plan único (02-12-2026): cada acción automática del motor, con su límite. SE_HACE_SOLA: el motor la hace sin preguntar. PREGUNTA_ANTES: solo la hace cuando una persona lo pide con un clic. NUNCA: no la hace. La tabla declara lo que el motor hace hoy: cambiar un límite es una decisión de Yesid (plan §7: «No cambiar reglas de negocio ni criterios legales sin decisión escrita»). Guía: docs/LIMITES_POR_FUNCION.md.",
+  "acciones": {
+    "adjuntar": {
+      "modo": "SE_HACE_SOLA",
+      "que_es": "Buscar y leer los soportes de la factura en el servidor de radicación para analizar la glosa.",
+      "limites": [
+        "Solo lee: no mueve, no renombra y no borra ningún archivo del servidor.",
+        "En tarifas y cobertura no se leen los folios, porque se defiende con el contrato, la tarifa y el plan (29-10-2026)."
+      ],
+      "donde": ["app.api.routers.analizar:_sumar_los_soportes_del_servidor"],
+      "fuente": "PN-44 y la decisión de Yesid del 29-10-2026 sobre los folios en TA y CO."
+    },
+    "dictar": {
+      "modo": "SE_HACE_SOLA",
+      "que_es": "Escribir el escrito de respuesta de una glosa, con la IA o con el texto fijo del área.",
+      "limites": [
+        "Después de importar la recepción y en el pre-análisis de las 6 a. m.: solo las glosas sin escrito.",
+        "Las glosas en $0 no van a la IA (19-11-2026).",
+        "Las de $2.000.000 o más quedan en «requiere soportes» para el gestor.",
+        "El escrito queda guardado: no sale del motor sin una persona (ver «responder», «enviar» y «radicar»)."
+      ],
+      "donde": [
+        "app.services.auto_responder_service:procesar_lote",
+        "app.services.ia_auditora_proactiva:ejecutar_pre_analisis_background"
+      ],
+      "fuente": "El lote de la recepción y el pre-análisis diario (Ronda 2); los límites, decisiones del 19-11-2026 y de la regla 5 del detector de soportes."
+    },
+    "responder": {
+      "modo": "PREGUNTA_ANTES",
+      "que_es": "Dejar una glosa respondida (estado RESPONDIDA).",
+      "limites": [
+        "Lo hace una persona: «Marcar respondida» (Analizar o Bandeja) o «Liberar» un borrador del piloto automático.",
+        "El piloto automático deja borradores, nunca la deja respondida sola (PN-80).",
+        "Lo único que pasa solo: la glosa del libro queda RESPONDIDA cuando todos sus conceptos ya tienen respuesta, porque cada respuesta la dio alguien en «Analizar» (PN-82)."
+      ],
+      "donde": [
+        "app.api.routers.workflow:transicionar_glosa",
+        "app.api.routers.autopilot:liberar_borrador",
+        "app.services.respuesta_del_concepto:poner_al_dia"
+      ],
+      "fuente": "PN-80 («la máquina nunca lo deja respondido sola») y PN-82."
+    },
+    "enviar": {
+      "modo": "PREGUNTA_ANTES",
+      "que_es": "Enviar la respuesta a la entidad por correo.",
+      "limites": [
+        "Desde «Marcar radicada», con las direcciones a la vista: una persona da el clic y confirma si quedó.",
+        "Los correos internos (el resumen a los gestores y el Excel-respuesta) no son la respuesta a la entidad, y se apagan con «No enviar correos de esta importación»."
+      ],
+      "donde": [
+        "app.api.routers.glosas:enviar_correo_de_la_respuesta",
+        "app.api.routers.radicacion:enviar_el_correo_de_la_entidad"
+      ],
+      "fuente": "P-258 y G-63 («Sí quedó» / «No quedó»)."
+    },
+    "radicar": {
+      "modo": "PREGUNTA_ANTES",
+      "que_es": "Radicar la respuesta en el portal de la entidad con un robot (Horus de FOMAG, el FTPS de Salud Total…).",
+      "limites": [
+        "El robot lo lanza una persona desde «Marcar radicada», para esa glosa.",
+        "Antes de un cargue masivo, un piloto de una factura y la orden de Yesid (CLAUDE.md)."
+      ],
+      "donde": ["app.api.routers.glosas:radicar_con_el_robot"],
+      "fuente": "Reglas del repo: «Antes de un cargue masivo con un robot, correr un piloto de 1 factura»; G-59 y G-63."
+    },
+    "cambiar_codigo": {
+      "modo": "NUNCA",
+      "que_es": "Cambiar por su cuenta el código de glosa o el código de respuesta de un escrito ya guardado.",
+      "limites": [
+        "El código de respuesta sale con el escrito («dictar»).",
+        "Después solo cambia si una persona vuelve a analizar o corrige a mano; ninguna tarea automática lo toca."
+      ],
+      "donde": [],
+      "fuente": "Regla del repo: un valor que el auditor da de forma explícita se usa tal cual."
+    }
+  },
+  "tareas_que_no_son_acciones": {
+    "app.services.digest_scheduler:iniciar_scheduler": "El resumen ejecutivo por correo se quitó en mayo de 2026: quedó vacío y no hace nada.",
+    "app.services.mantenimiento_scheduler:iniciar_scheduler": "La limpieza de las 3 a. m. (`mantenimiento.ejecutar_mantenimiento_completo`): borra la caché de la IA de más de 30 días, el registro de llamadas a la IA de más de 90 y lo que lleva más de 30 días en la papelera, que es lo que la papelera promete («restaurable por 30 días»). No toca las glosas en juego.",
+    "app.services.soportes_reindex_scheduler:iniciar_scheduler": "A las 2 a. m. vuelve a armar el índice de los soportes del servidor: solo lee.",
+    "app.services.modelos_groq:programar_verificacion": "Mira qué modelos de Groq están vivos: no toca glosas.",
+    "app.services.ia_auditora_proactiva:iniciar_scheduler": "Programa el pre-análisis de las 6 a. m.: lo que hace está en «dictar»."
+  }
+}

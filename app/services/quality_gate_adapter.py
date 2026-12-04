@@ -35,6 +35,9 @@ from __future__ import annotations
 
 import logging
 import os
+import re
+import time
+from pathlib import Path
 from typing import Any
 
 from app.services.ia_router import enrutar
@@ -46,6 +49,21 @@ from app.utils.moneda import parse_valor_cop
 
 logger = logging.getLogger("motor_glosas.quality_gate_adapter")
 
+#: F6 (02-12-2026, PU-10: «con la bandera y su reversa a mano»). Si este archivo existe,
+#: el quality gate queda apagado desde el siguiente análisis, sin reiniciar el motor ni
+#: tocar el `.env`. En el PC el motor corre con otra cuenta, y reiniciarlo a mano puede
+#: pedir permisos que la sesión del auditor no tiene. `data/` no la versiona git, y el
+#: autodespliegue no la borra. Guía: `docs/QUALITY_GATE_F6.md`.
+APAGADO_A_MANO = Path(__file__).resolve().parents[2] / "data" / "quality_gate_apagado.txt"
+
+
+def apagado_a_mano() -> bool:
+    """¿Alguien apagó el quality gate con el archivo de la reversa?"""
+    try:
+        return APAGADO_A_MANO.exists()
+    except OSError:
+        return False
+
 
 def es_quality_gate_activo() -> bool:
     """True si la variable de entorno QUALITY_GATE_ENABLED está seteada.
@@ -55,9 +73,12 @@ def es_quality_gate_activo() -> bool:
 
     También permite activación parcial por % (canary):
       QUALITY_GATE_ROLLOUT_PCT=10  → 10% del tráfico usa quality gate
+
+    F6 (02-12-2026): con la bandera encendida, el archivo `APAGADO_A_MANO` lo apaga
+    igual, sin reiniciar el motor.
     """
     flag = os.environ.get("QUALITY_GATE_ENABLED", "").lower().strip()
-    return flag in ("1", "true", "yes", "on")
+    return flag in ("1", "true", "yes", "on") and not apagado_a_mano()
 
 
 def porcentaje_rollout() -> int:
@@ -108,8 +129,13 @@ async def ejecutar_con_quality_gate(
     clausulas_contrato: list[dict] | None = None,
     modelo_override_forzado: str | None = None,
     contexto_pdf: str = "",
+    origen: str = "",
 ) -> QualityGateResult:
     """Ejecuta el pipeline Quality Gate usando el `_llamar_ia` del servicio.
+
+    F6 (02-12-2026): cada corrida queda guardada en `quality_gate_runs`, con `origen`
+    (quién la pidió: «analizar» o «varios códigos») y lo que tardó. Ver
+    `_guardar_la_corrida`.
 
     Args:
         servicio: instancia de GlosaService (para acceder a _llamar_ia)
@@ -221,7 +247,8 @@ async def ejecutar_con_quality_gate(
             arg = texto_resp
         return (arg, modelo_real or modelo)
 
-    return await ejecutar_quality_gate(
+    inicio = time.monotonic()
+    resultado = await ejecutar_quality_gate(
         eps=eps,
         codigo_glosa=codigo_glosa,
         valor_objetado=valor_objetado,
@@ -237,6 +264,143 @@ async def ejecutar_con_quality_gate(
         # que se hayan podido leer. Con esto, el check de cantidades solo
         # acusa lo que nadie le entregó.
         fuentes_adicionales=[user_prompt],
+    )
+    _guardar_la_corrida(
+        resultado,
+        eps=eps,
+        codigo_glosa=codigo_glosa,
+        origen=origen,
+        tiempo_ms=int((time.monotonic() - inicio) * 1000),
+    )
+    return resultado
+
+
+def _guardar_la_corrida(
+    resultado: QualityGateResult,
+    *,
+    eps: str,
+    codigo_glosa: str,
+    origen: str,
+    tiempo_ms: int,
+) -> None:
+    """F6: cada corrida del quality gate queda en la tabla `quality_gate_runs`.
+
+    Hasta el 02-12-2026 nadie la guardaba: `quality_gate_recorder.registrar_run`
+    existía y ninguna parte la llamaba. Por eso la consulta E de la línea base y el
+    tablero de estadísticas del gate daban cero, aunque en las glosas de varios códigos
+    el gate corre siempre. Sin estos números, la semana de prueba de F6 no tendría con
+    qué medirse.
+
+    No se guardan las repeticiones de glosas grabadas (sin IA de verdad), y si la base
+    no responde, el análisis sigue igual.
+    """
+    try:
+        from app.services.grabadora_glosas import repitiendo_una_grabada
+
+        if repitiendo_una_grabada():
+            return
+        from app.database import SessionLocal
+        from app.services.quality_gate_recorder import registrar_run
+
+        db = SessionLocal()
+        try:
+            registrar_run(
+                db,
+                resultado,
+                eps=str(eps or ""),
+                codigo_glosa=str(codigo_glosa or ""),
+                # Quién la pidió: el análisis de la glosa o una sección de varios códigos.
+                creado_por=str(origen or ""),
+                tiempo_ms=tiempo_ms,
+            )
+        finally:
+            db.close()
+    except Exception as e:  # noqa: BLE001 — la corrida sin guardar no tumba el análisis
+        logger.warning(f"[QG] no se pudo guardar la corrida: {type(e).__name__}: {e}")
+
+
+# ─── F6: el escrito que el gate no aprobó sale NO LISTO, con el motivo ──────────
+
+# El papel que se radica quita los recuadros del motor, salvo los que traen el escrito
+# (`html_a_texto._SENALES_DEL_ESCRITO`). Lo que diga el gate se escribe sin esas palabras.
+_SENALES_DEL_ESCRITO = (
+    (re.compile(r"argumentaci[oó]n", re.IGNORECASE), "escrito"),
+    (re.compile(r"c[oó]digo\s+glosa", re.IGNORECASE), "código de la glosa"),
+)
+
+
+def _sin_senales_del_escrito(texto: str) -> str:
+    for patron, cambio in _SENALES_DEL_ESCRITO:
+        texto = patron.sub(cambio, texto)
+    return texto
+
+
+def errores_del_escrito_entregado(resultado: QualityGateResult) -> list[str]:
+    """Las revisiones del gate que no pasó el escrito que entregó (el mejor intento).
+
+    Son las de severidad ERROR, que son las que impiden aprobarlo, en las palabras del
+    propio gate. Sin intento revisado, la lista sale vacía.
+    """
+    intentos = [i for i in resultado.intentos if i.post_validation is not None]
+    entregado = next((i for i in intentos if i.texto == resultado.dictamen_final), None)
+    if entregado is None and intentos:
+        entregado = intentos[-1]
+    if entregado is None:
+        return []
+    errores = [
+        str(r.razon or "").strip()
+        for r in entregado.post_validation.checks.values()
+        if not r.ok and r.severidad == "ERROR"
+    ]
+    return [_sin_senales_del_escrito(e) for e in errores if e]
+
+
+def recuadro_no_aprobado(resultado: QualityGateResult) -> str:
+    """El recuadro rojo del freno cuando el gate no aprobó el escrito principal.
+
+    Lleva en el título la marca de `marcas_de_bloqueo`: el escrito queda NO LISTO con
+    su motivo, y el papel que se radica no lo lleva. No toca el escrito.
+    """
+    from html import escape
+
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    n = len(resultado.intentos)
+    errores = errores_del_escrito_entregado(resultado)[:3]
+    lo_que = "".join(f"<br/>• {escape(e)}" for e in errores) or (
+        "<br/>• El gate no dijo qué revisión falló."
+    )
+    return (
+        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+        'padding:16px;margin:15px 0;border-radius:8px;">'
+        f'<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ {MARCA_QUALITY_GATE_NO_APROBO}</h4>'
+        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+        f"La IA lo escribió {n} {'vez' if n == 1 else 'veces'} y ninguna versión pasó las "
+        f"revisiones del quality gate. Este es el mejor intento, con "
+        f"{resultado.score_final} de 100 puntos. Lo que no pasó:{lo_que}"
+        "<br/><b>Revíselo antes de radicar, o vuelva a analizar.</b></p></div>"
+    )
+
+
+def nota_de_seccion_no_aprobada(codigo: str, resultado: QualityGateResult) -> str:
+    """El aviso de una sección de varios códigos que el gate no aprobó, con la bandera.
+
+    Lleva la marca de `marcas_de_bloqueo`: todo el escrito queda NO LISTO. Sin la
+    bandera, la sección sigue con el aviso de siempre («REVISAR ESTE BLOQUE»), que no
+    frena.
+    """
+    from html import escape
+
+    from app.services.marcas_de_bloqueo import MARCA_QUALITY_GATE_NO_APROBO
+
+    errores = errores_del_escrito_entregado(resultado)[:2]
+    lo_que = (" Lo que no pasó: " + "; ".join(escape(e) for e in errores) + ".") if errores else ""
+    return (
+        '<div style="margin-bottom:10px;padding:8px 10px;background:#fef2f2;'
+        "border:1px solid #dc2626;border-radius:6px;font-size:11px;"
+        'color:#991b1b;font-weight:700;">'
+        f"⚠ {MARCA_QUALITY_GATE_NO_APROBO} — sección del {escape(codigo)}, "
+        f"{resultado.score_final} de 100 puntos.{lo_que} Revísela antes de radicar.</div>"
     )
 
 
@@ -259,7 +423,7 @@ def registrar_estadistica_qg(resultado: QualityGateResult) -> None:
             },
         )
     except Exception:
-        pass  # PostHog opcional
+        pass  # adorno: PostHog es opcional
 
     logger.info(
         f"[QG] {resultado.estado} | score={resultado.score_final} | "

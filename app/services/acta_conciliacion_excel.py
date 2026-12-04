@@ -148,6 +148,9 @@ class Acta:
     numero_acta: str = ""
     fecha_conciliacion: Optional[date] = None
     cantidad_facturas_declarada: Optional[int] = None
+    #: Lo que dice «CANTIDAD FACTURAS» cuando no es un número (28-11-2026): así el
+    #: cuadre contra las líneas lo dice, en vez de no correr callado.
+    cantidad_facturas_ilegible: str = ""
     valor_a_conciliar_declarado: Optional[float] = None
     lineas: list[LineaActa] = field(default_factory=list)
     total_excel: dict[str, float] = field(default_factory=dict)
@@ -327,7 +330,7 @@ def _fecha_de(valor: Any) -> Optional[date]:
         try:
             return datetime.strptime(texto[:10], formato).date()
         except ValueError:
-            continue
+            continue  # adorno: se prueba el formato siguiente; si ninguno sirve, no hay fecha
     return None
 
 
@@ -467,8 +470,12 @@ def leer_acta(contenido: bytes) -> Acta:
                 v = _vecino_derecha(ws, r, c)
                 try:
                     acta.cantidad_facturas_declarada = int(_dinero(v))
-                except Exception:
-                    pass
+                except Exception:  # noqa: BLE001
+                    acta.cantidad_facturas_ilegible = _texto(v) or repr(v)
+                # `_dinero` devuelve 0 con un texto sin cifras («CUARENTA»), y con 0 el
+                # cuadre no corría: también se dice (28-11-2026).
+                if not acta.cantidad_facturas_declarada and not re.search(r"\d", _texto(v)):
+                    acta.cantidad_facturas_ilegible = _texto(v)
             elif et.startswith("VALOR A CONCILIAR") and acta.valor_a_conciliar_declarado is None:
                 acta.valor_a_conciliar_declarado = _dinero(_vecino_derecha(ws, r, c))
 
@@ -702,6 +709,13 @@ def revisar(acta: Acta) -> dict[str, Any]:
     tot["valor_factura"] = sum(valor_por_factura.values())
 
     # Cuadre contra lo que el acta declara de sí misma
+    if acta.cantidad_facturas_ilegible:
+        h(
+            None,
+            "la cantidad de facturas no se dejó leer",
+            f"el encabezado dice «{acta.cantidad_facturas_ilegible}», que no es un número: no se "
+            f"pudo comparar con las {len(facturas)} facturas distintas de las líneas",
+        )
     if acta.cantidad_facturas_declarada and acta.cantidad_facturas_declarada != len(facturas):
         h(
             None,

@@ -48,8 +48,11 @@ from tests.test_services.test_la_quinta_corrida_de_la_bateria_al_limite import (
     _LOS_QUINCE,
     _MOTIVO_CANTIDADES,
     _MOTIVO_COBRO_DOBLE,
+    _MOTIVO_SIN_LA_FORMULA,
     _MOTIVO_SOPORTES,
     _correr,
+    _oracion,
+    _sin_el_ofrecimiento,
 )
 from tests.test_services.test_la_segunda_corrida_de_la_bateria_al_limite import _secciones
 
@@ -99,7 +102,8 @@ class TestElArticulo177YaNoSale:
 class TestLaCargaYLaReclamacionSinFundamento:
     def test_l003_corresponde_a_la_entidad_la_prueba(self):
         escrito = ESCRITOS["L003"]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # Traía la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_duplicidad(escrito)
         assert m and m.group(0) == "CORRESPONDE A LA ENTIDAD PAGADORA PRUEBA"
 
@@ -113,7 +117,8 @@ class TestLaCargaYLaReclamacionSinFundamento:
     )
     def test_niegan_la_diferencia(self, caso, frase):
         escrito = ESCRITOS[caso]
-        assert gs.trae_la_formula_del_auditor(escrito)
+        # Traían la fórmula de antes, que desde el 26-11-2026 ofrece reconocer (MG-25).
+        assert gs.ofrece_reconocer_el_valor(escrito)
         m = gs.donde_niega_la_diferencia(escrito)
         assert m and m.group(0) == frase
 
@@ -278,15 +283,31 @@ class TestLoQueDejaLaOctavaCorrida:
         cantidades adentro. Ni la nombra; salió NO LISTO por otra cosa (el contrato sin
         la fecha del servicio). Que falte la fórmula se le pide a la IA una vez, pero no
         frena: lo que decidió Yesid que frena es negar sin el registro (MG-01)."""
+        # Desde el 26-11-2026 (P-251, MG-25) la de antes ofrece reconocer el valor y la
+        # nueva no la trae ninguno. Que la falte o la ofrezca ahora sí frena (P-186).
+        assert not any(gs.trae_la_formula_del_auditor(_de_cantidades(c)) for c in _LOS_QUINCE)
         sin_la_formula = [
-            c for c in _LOS_QUINCE if not gs.trae_la_formula_del_auditor(_de_cantidades(c))
+            c for c in _LOS_QUINCE if not gs.ofrece_reconocer_el_valor(_de_cantidades(c))
         ]
         assert sin_la_formula == ["L011"]
 
     @pytest.mark.parametrize("caso", ["L001", "L004", "L007", "L086"])
-    def test_los_que_salieron_bien_o_dudosos_siguen_sin_freno(self, monkeypatch, caso):
+    def test_los_que_salieron_bien_o_dudosos_ahora_quedan_no_listo_por_el_ofrecimiento(
+        self, monkeypatch, caso
+    ):
+        """Salieron bien con la fórmula de antes; desde el 26-11-2026 la frena MG-25."""
         r, _recibido = _de_punta_a_punta(monkeypatch, caso)
-        assert not r.bloqueado_para_radicar
+        assert r.bloqueado_para_radicar
+        assert _MOTIVO_SIN_LA_FORMULA in (r.motivos_bloqueo or [])
+        assert r.accion_ia == "REVISAR"
+
+    # El L004 no: su oración de antes era la única que decía el valor objetado, y sin
+    # ella lo frena otra cosa («El valor que dice el escrito no es el valor objetado»).
+    @pytest.mark.parametrize("caso", ["L001", "L007"])
+    def test_con_la_oracion_nueva_siguen_sin_freno(self, monkeypatch, caso):
+        escrito = _sin_el_ofrecimiento(ESCRITOS[caso], _oracion(caso))
+        r, _recibido = _correr(monkeypatch, caso, [escrito])
+        assert not r.bloqueado_para_radicar, r.motivos_bloqueo
         assert r.accion_ia == "REVISAR"
 
     def test_lo_que_sigue_sin_freno_l086_la_causal_solo_vale_si_se_comprueba(self):

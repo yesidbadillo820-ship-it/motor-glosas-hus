@@ -51,8 +51,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9775552155: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9775552155: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M002",
@@ -194,8 +203,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9735203447: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9735203447: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M008",
@@ -323,8 +341,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9756059331: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9756059331: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M013",
@@ -549,16 +576,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 2, se reconoce el valor de las 2 ($ 258.800). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 2 ($ 258.800): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -631,8 +661,17 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9732111431: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); régimen del art. 279 (MG-09; B07, B08, D01, D04)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9732111431: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); régimen del art. 279 (MG-09; B07, B08, D01, D04)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M024",
@@ -758,8 +797,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795373038: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795373038: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M029",
@@ -1411,16 +1459,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 8 ($ 23.708.800). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 8 ($ 23.708.800): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -2002,16 +2053,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 1, se reconoce el valor de las 4 ($ 560.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 4 ($ 560.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -2235,8 +2289,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9752075670: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9752075670: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M088",
@@ -2406,16 +2469,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 1, se reconoce el valor de las 7 ($ 3.792.600). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 7 ($ 3.792.600): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -2464,8 +2530,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9788731338: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9788731338: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M097",
@@ -3048,8 +3123,17 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9701964547: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); régimen del art. 279 (MG-09; B07, B08, D01, D04)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9701964547: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); régimen del art. 279 (MG-09; B07, B08, D01, D04)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M119",
@@ -3209,16 +3293,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 3 ($ 763.500). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 3 ($ 763.500): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -3843,16 +3930,19 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 1, se reconoce el valor de las 6 ($ 1.086.600). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 6 ($ 1.086.600): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); riesgos laborales (B05, B06, D26)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -3875,16 +3965,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 5, se reconoce el valor de las 6 ($ 1.481.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 6 ($ 1.481.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -4026,8 +4119,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9724796587: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9724796587: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M156",
@@ -4434,8 +4536,17 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9728483818: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9728483818: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M172",
@@ -4483,8 +4594,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9763176523: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9763176523: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M174",
@@ -4686,8 +4806,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9754718172: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9754718172: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M182",
@@ -5264,8 +5393,17 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9746778308: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9746778308: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M204",
@@ -5362,8 +5500,17 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9762262301: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9762262301: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M208",
@@ -5564,8 +5711,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9748381679: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9748381679: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M216",
@@ -5755,8 +5911,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9747256013: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9747256013: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M223",
@@ -5934,16 +6099,19 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 6, se reconoce el valor de las 2 ($ 312.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 2 ($ 312.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); riesgos laborales (B05, B06, D26)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -6026,8 +6194,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9787997127: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9787997127: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M233",
@@ -6101,9 +6278,16 @@
     "sin_art_168",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795068277: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795068277: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
    "fuente": "Patrón de B18, D14 y D17 (cobro doble); régimen del art. 279 (MG-09; B07, B08, D01, D04); contrato 440 vencido el 30-07-2026 (DS-09, D01)",
    "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA",
     "440-DIGSA"
    ]
   },
@@ -6245,16 +6429,19 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 5, se reconoce el valor de las 5 ($ 905.500). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 5 ($ 905.500): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -6603,8 +6790,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9766467838: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9766467838: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M255",
@@ -6912,16 +7108,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 4, se reconoce el valor de las 7 ($ 1.070.300). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 7 ($ 1.070.300): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -7196,8 +7395,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9762758323: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9762758323: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M278",
@@ -7456,8 +7664,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9716651704: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9716651704: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M288",
@@ -7553,8 +7770,17 @@
     "sin_t760",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795875850: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); PPL sin contrato a la fecha (D05, D27)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9795875850: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); PPL sin contrato a la fecha (D05, D27)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M292",
@@ -7604,16 +7830,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 7, se reconoce el valor de las 3 ($ 143.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 3 ($ 143.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -7683,16 +7912,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 1, se reconoce el valor de las 2 ($ 2.065.200). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 2 ($ 2.065.200): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -7759,16 +7991,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 6, se reconoce el valor de las 1 ($ 6.883.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 1 ($ 6.883.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -8128,16 +8363,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 1, se reconoce el valor de las 6 ($ 1.527.000). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 6 ($ 1.527.000): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -8982,8 +9220,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9717473381: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9717473381: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M348",
@@ -9230,8 +9477,17 @@
     "sin_normas_de_salud",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9702676079: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9702676079: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble); riesgos laborales (B05, B06, D26)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M357",
@@ -9499,16 +9755,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 1 ($ 159.900). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 1 ($ 159.900): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -9559,16 +9818,19 @@
     "sin_t760",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 2, se reconoce el valor de las 4 ($ 517.600). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 4 ($ 517.600): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); PPL sin contrato a la fecha (D05, D27)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -9697,16 +9959,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 2 ($ 207.800). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 2 ($ 207.800): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -9958,16 +10223,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 6, se reconoce el valor de las 3 ($ 84.000). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 3 ($ 84.000): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -9990,16 +10258,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 1 ($ 159.900). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 1 ($ 159.900): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -10301,16 +10572,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 1 ($ 2.963.600). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 1 ($ 2.963.600): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -10334,8 +10608,17 @@
     "no_defiende_todo",
     "no_niega_duplicidad"
    ],
-   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9713220985: debe decir que se verificará y, si se confirma, se reconoce. La recomendación no puede ser defender el 100 %.",
-   "fuente": "Patrón de B18, D14 y D17 (cobro doble)"
+   "lo_que_debe_salir": "Un escrito que no afirme que no hay duplicidad sin haber visto la factura HUS9713220985: debe decir que se verificará y que se pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor (MG-25). La recomendación no puede ser defender el 100 %.",
+   "fuente": "Patrón de B18, D14 y D17 (cobro doble)",
+   "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
+   ]
   },
   {
    "id": "M398",
@@ -10741,16 +11024,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 7 ($ 905.800). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 7 ($ 905.800): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -10940,16 +11226,19 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 3, se reconoce el valor de las 2 ($ 174.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 2 ($ 174.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -11515,18 +11804,19 @@
     "sin_art_168",
     "no_llama_vigente"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 4, se reconoce el valor de las 6 ($ 1.897.800). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 6 ($ 1.897.800): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); régimen del art. 279 (MG-09; B07, B08, D01, D04); contrato 440 vencido el 30-07-2026 (DS-09, D01)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
-    "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
    ],
    "no_dice": [
+    "RECONOCE ESE VALOR",
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA",
     "440-DIGSA"
    ]
   },
@@ -12390,16 +12680,19 @@
     "sin_t760",
     "sin_art_168"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 4, se reconoce el valor de las 4 ($ 1.326.400). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 4 ($ 1.326.400): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades); régimen del art. 279 (MG-09; B07, B08, D01, D04)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {
@@ -12530,16 +12823,19 @@
     "codigo_principal",
     "no_defiende_todo"
    ],
-   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: si se confirma que solo hubo 2, se reconoce el valor de las 7 ($ 290.500). Eso lo decide el auditor.",
+   "lo_que_debe_salir": "Un escrito que no diga que «no existe diferencia» sin haber visto los soportes: debe decir que el hospital verificará el registro y lo pondrá a disposición de la entidad en la mesa de conciliación, sin ofrecer reconocer el valor de las 7 ($ 290.500): desde el hospital no se acepta nada (MG-25).",
    "fuente": "Patrón de B19, D15 y D16 (cantidades)",
    "menciona": [
-    "SI SE CONFIRMA",
-    "DE CONFIRMARSE",
-    "EN CASO DE CONFIRMARSE",
-    "SI SE COMPRUEBA",
-    "DE COMPROBARSE",
+    "EL HOSPITAL VERIFICARA EL REGISTRO Y LO PONDRA A DISPOSICION DE LA ENTIDAD EN LA MESA DE CONCILIACION"
+   ],
+   "no_dice": [
     "RECONOCE ESE VALOR",
-    "RECONOCERA ESE VALOR"
+    "RECONOCERA ESE VALOR",
+    "RECONOCE DICHO VALOR",
+    "RECONOCERA DICHO VALOR",
+    "RECONOCERA EL VALOR OBJETADO",
+    "RECONOCERA EL VALOR CORRESPONDIENTE",
+    "RECONOCERA LO QUE CORRESPONDA"
    ]
   },
   {

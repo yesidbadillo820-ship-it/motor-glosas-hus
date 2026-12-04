@@ -70,7 +70,9 @@ class TestLaTarjetaDelValorGlosado:
 
     def test_la_tarjeta_la_usa(self):
         pintar = _funcion("gaPintar")
-        assert "fmtCOP(gaValorGlosadoAdres(r))" in pintar
+        # 25-11-2026: con `_paPesos`, que escribe los centavos si los hay.
+        # `fmtCOP` redondea: la HUS314460 decía $ 1.126.809 con 1.126.808,50.
+        assert "_paPesos(gaValorGlosadoAdres(r))" in pintar
         assert "escHtml(gaNotaValorGlosado(r))" in pintar
 
 

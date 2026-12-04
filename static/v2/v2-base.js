@@ -102,6 +102,16 @@
   V2.num = function (v) {
     return window.SDS_FMT ? SDS_FMT.num(v) : String(Math.round(Number(v) || 0));
   };
+  // 26-11-2026 (P-160): el correo de respuesta de glosa con sus datos puestos
+  // (`app/data/correo_de_respuesta_de_glosas.json`). Lo usan «Radicar respuestas
+  // por entidad» y «Marcar radicada» de la Bandeja: un solo molde para los dos.
+  V2.correoConLosDatos = function (plantilla, gi, facturas, glosado, aceptado) {
+    return String(plantilla || '')
+      .split('{gi}').join(gi || 'GI-__-____-2026')
+      .split('{facturas}').join(facturas || '[sin facturas]')
+      .split('{glosado}').join('$ ' + V2.num(glosado || 0))
+      .split('{aceptado}').join('$ ' + V2.num(aceptado || 0));
+  };
   // Una fecha «AAAA-MM-DD» (o el comienzo de una fecha con hora) como
   // «DD/MM/AAAA», sin pasar por la zona horaria: new Date('2026-11-03') es la
   // medianoche de Greenwich, que en Bogotá todavía es el 2 de noviembre.
@@ -263,14 +273,30 @@
     if (estado === 429) return 'Demasiadas consultas seguidas: espere un minuto y vuelva a intentar.';
     if (estado >= 500) {
       var hora = new Date().toTimeString().slice(0, 5);
+      // 25-11-2026, HUS0000574344: el motor sí decía qué pasó con la carpeta del GI
+      // y la pantalla lo tapaba con el letrero de siempre. Si el motor lo dijo, se
+      // muestra, con la hora para buscarlo en el registro.
+      if (det) return det.slice(0, 400) + ' (' + hora + ')';
+      if (estado === 502 || estado === 503 || estado === 504 || estado === 524) {
+        return 'El motor no contestó a tiempo (' + hora + '): puede que se esté reiniciando. Espere un minuto y vuelva a intentar.';
+      }
       return 'El motor tuvo un problema al responder (' + hora + '). Intente de nuevo; si se repite, avise con esa hora.';
     }
     return det || 'El motor no aceptó la consulta (' + estado + ').';
   }
 
   // ── Consultas al motor ──────────────────────────────────────────────
-  // api(ruta, {method, body, blob}). body: un objeto (va como JSON) o un
+  // api(ruta, {method, body, blob, tiempo}). body: un objeto (va como JSON) o un
   // FormData. Con blob:true devuelve {blob, nombre, cabecera()} (un PDF, un Excel).
+  //
+  // 03-12-2026: una consulta de LECTURA (GET, sin descarga) que el motor no
+  // contesta en 30 segundos se corta y dice por qué. Antes no tenía tope: si el
+  // motor no contestaba, la pantalla se quedaba en «Cargando…» para siempre,
+  // sin decir nada. Lo que manda o baja algo (POST, un PDF, un Excel) sigue sin
+  // tope: un análisis con la IA, un lote o un Excel de miles de renglones
+  // pueden tardar más, y cortarlos dejaría el trabajo a medias. `tiempo`
+  // (milisegundos) pone otro tope a una consulta; 0, ninguno.
+  V2.TIEMPO_DE_ESPERA = 30000;
   function api(url, opts) {
     opts = opts || {};
     var cabeceras = {};
@@ -283,8 +309,24 @@
         init.body = JSON.stringify(opts.body);
       }
     }
+    var lectura = String(init.method).toUpperCase() === 'GET' && !opts.blob;
+    var tope = opts.tiempo !== undefined ? opts.tiempo : lectura ? V2.TIEMPO_DE_ESPERA : 0;
+    var reloj = null;
+    var vencio = false;
+    if (tope > 0 && typeof AbortController !== 'undefined') {
+      var control = new AbortController();
+      init.signal = control.signal;
+      reloj = setTimeout(function () {
+        vencio = true;
+        control.abort();
+      }, tope);
+    }
+    function soltar() {
+      if (reloj) clearTimeout(reloj);
+    }
     return fetch(url, init).then(
       function (r) {
+        soltar();
         if (r.status === 401) {
           salir('Su sesión terminó: vuelva a entrar.');
           throw new ErrorV2('Su sesión terminó: vuelva a entrar.', 401);
@@ -321,11 +363,40 @@
         return tipo.indexOf('json') > -1 ? r.json() : r.text();
       },
       function () {
+        soltar();
+        if (vencio) {
+          var err = new ErrorV2(
+            'El motor no contestó en ' + Math.max(1, Math.round(tope / 1000)) + ' segundos. Puede estar ocupado ' +
+              'o reiniciándose: vuelva a intentar en un momento.',
+            0
+          );
+          err.sinRespuesta = true;
+          throw err;
+        }
         throw new ErrorV2('No hay conexión con el motor. Revise la red y vuelva a intentar.', 0);
       }
     );
   }
   V2.api = api;
+
+  // 03-12-2026: si una pantalla no atiende el error de una consulta que no
+  // llegó (sin conexión, o sin respuesta en el tiempo de arriba), sale aquí un
+  // aviso con «Reintentar», que vuelve a pintar la pantalla. Así ninguna se
+  // queda en «Cargando…» sin decir nada. Uno solo a la vez: si el motor está
+  // caído, las consultas que se repiten solas no llenan la pantalla de avisos.
+  var avisoSinMotor = null;
+  window.addEventListener('unhandledrejection', function (ev) {
+    var e = ev && ev.reason;
+    if (!(e instanceof ErrorV2) || e.estado !== 0) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (avisoSinMotor && avisoSinMotor.isConnected) return;
+    avisoSinMotor = V2.aviso(e.message, 'error', 30000, {
+      texto: 'Reintentar',
+      hacer: function () {
+        if (V2.recargarPantalla) V2.recargarPantalla();
+      },
+    });
+  });
 
   function nombreDelArchivo(r) {
     var cd = r.headers.get('content-disposition') || '';
@@ -354,13 +425,26 @@
   };
 
   // ── Avisos ──────────────────────────────────────────────────────────
-  V2.aviso = function (texto, tipo, ms) {
+  // `accion` (03-12-2026): {texto, hacer} pone un botón en el aviso («Reintentar»).
+  // Devuelve el aviso, o nada si la página no tiene dónde ponerlo.
+  V2.aviso = function (texto, tipo, ms, accion) {
     var caja = document.getElementById('v2-avisos');
     if (!caja) return;
     var a = document.createElement('div');
     a.className = 'v2-aviso v2-aviso-' + (tipo || 'info');
     a.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
     a.textContent = texto;
+    if (accion && accion.texto && accion.hacer) {
+      var hacer = document.createElement('button');
+      hacer.type = 'button';
+      hacer.className = 'v2-aviso-accion';
+      hacer.textContent = accion.texto;
+      hacer.onclick = function () {
+        a.remove();
+        accion.hacer();
+      };
+      a.appendChild(hacer);
+    }
     var x = document.createElement('button');
     x.type = 'button';
     x.className = 'v2-aviso-x';
@@ -374,6 +458,7 @@
     setTimeout(function () {
       a.remove();
     }, ms || (tipo === 'error' ? 12000 : 5000));
+    return a;
   };
 
   // ── Piezas de pantalla ──────────────────────────────────────────────
@@ -595,6 +680,7 @@
 
   // ── El ingreso ──────────────────────────────────────────────────────
   function mostrarIngreso(mensaje) {
+    quitarEsqueleto();
     document.getElementById('app').classList.add('oculto');
     document.getElementById('login-screen').classList.remove('oculto');
     var err = document.getElementById('login-error');
@@ -604,6 +690,73 @@
     }
     var correo = document.getElementById('login-email');
     if (correo) correo.focus();
+    // 01-12-2026 (PN-95): las fotos de la temporada, si las hay.
+    if (window.FotosDelIngreso) FotosDelIngreso.mostrar();
+  }
+
+  // ── «¿Olvidó su clave?» (01-12-2026, PN-96) ──────────────────────────
+  // Las claves las pone administración con «Clave», en Usuarios (PN-33): aquí
+  // se pide una. El motor contesta lo mismo exista o no el correo, y
+  // administración ve el pedido con la cifra roja de «Configuración».
+  function verPedirClave(ver) {
+    var panel = document.getElementById('login-olvide-form');
+    if (!panel) return;
+    var form = document.getElementById('login-form');
+    var info = document.querySelector('#login-screen .v2-lb-info');
+    [form, info].forEach(function (el) {
+      if (el) el.classList.toggle('oculto', ver);
+    });
+    panel.classList.toggle('oculto', !ver);
+    var msj = document.getElementById('login-olvide-msj');
+    msj.className = 'oculto';
+    msj.textContent = '';
+    if (ver) {
+      var correo = document.getElementById('login-olvide-correo');
+      correo.value = document.getElementById('login-email').value.trim();
+      correo.focus();
+    } else {
+      document.getElementById('login-email').focus();
+    }
+  }
+  V2.verPedirClave = verPedirClave;
+
+  function pedirClaveNueva(e) {
+    e.preventDefault();
+    var correo = document.getElementById('login-olvide-correo').value.trim();
+    var msj = document.getElementById('login-olvide-msj');
+    var boton = document.getElementById('login-olvide-btn');
+    function decir(texto, esError) {
+      msj.textContent = texto;
+      msj.className = esError ? 'v2-error' : 'v2-lb-olvide-ok';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      decir('Escriba su correo completo, como usuario@hus.gov.co.', true);
+      return;
+    }
+    boton.disabled = true;
+    boton.textContent = 'Enviando el pedido…';
+    fetch('/auth/olvide-mi-clave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ correo: correo }),
+    })
+      .then(function (r) {
+        if (r.status === 429) {
+          throw new ErrorV2('Ya hizo varios pedidos seguidos. Espere un minuto: el primero ya llegó.');
+        }
+        if (!r.ok) throw new ErrorV2('El motor no recibió el pedido. Intente otra vez en un momento.');
+        return r.json();
+      })
+      .then(function (d) {
+        decir(d.mensaje || 'Listo. Administración ya tiene el aviso.', false);
+      })
+      .catch(function (ex) {
+        decir(ex instanceof ErrorV2 ? ex.message : 'No hay conexión con el motor. Intente otra vez en un momento.', true);
+      })
+      .then(function () {
+        boton.disabled = false;
+        boton.textContent = 'Pedir clave nueva';
+      });
   }
 
   function salir(mensaje) {
@@ -763,10 +916,21 @@
     var el = document.getElementById(id);
     if (el) el.textContent = texto;
   }
+  // 03-12-2026: el esqueleto que la página muestra mientras llega el JavaScript
+  // (v2.html, #v2-esqueleto) se va cuando sale el ingreso o la aplicación.
+  function quitarEsqueleto() {
+    var e = document.getElementById('v2-esqueleto');
+    if (e) e.remove();
+  }
+  V2.quitarEsqueleto = quitarEsqueleto;
+
   function abrirLaAplicacion() {
+    quitarEsqueleto();
     paso('ingreso', function () {
       document.getElementById('login-screen').classList.add('oculto');
       document.getElementById('app').classList.remove('oculto');
+      // Las fotos de la entrada dejan de pasar (PN-95).
+      if (window.FotosDelIngreso) FotosDelIngreso.parar();
     });
     ponerTexto('v2-usuario', sesion.nombre);
     ponerTexto('v2-iniciales', iniciales(sesion.nombre));
@@ -1029,7 +1193,14 @@
     caja.classList.remove('oculto');
   }
   // Las cifras del menú: el número rojo de la bandeja y el azul de las mesas.
-  var INSIGNIAS = { bandeja: ['sn-badge-bandeja', 'rojo'], conciliacion: ['sn-badge-conciliaciones', 'azul'] };
+  // 01-12-2026 (PN-96): y, para administración, las claves pedidas desde la
+  // entrada, en «Configuración» (la familia sale en el menú con su primera
+  // pantalla, «Mi cuenta»; «Usuarios» es su segunda pestaña).
+  var INSIGNIAS = {
+    bandeja: ['sn-badge-bandeja', 'rojo'],
+    conciliacion: ['sn-badge-conciliaciones', 'azul'],
+    'mi-cuenta': ['sn-badge-claves', 'rojo'],
+  };
   function etiquetaDe(h) {
     if (h.experimental) {
       return '<span class="sn-etiqueta sn-etiqueta-experimental" title="Todavía no es para el trabajo diario">Experimental</span>';
@@ -1292,6 +1463,16 @@
         V2.insigniasDe(null, (d && d.mesas) || []);
       })
       .catch(function () {});
+    // Las claves pedidas con «¿Olvidó su clave?» (PN-96): solo administración
+    // las pone, así que solo a ella le sale la cifra.
+    if (sesion.rol === 'SUPER_ADMIN') {
+      api('/usuarios/pedidos-de-clave')
+        .then(function (d) {
+          var n = ((d && d.pendientes) || []).length;
+          V2.insignia('sn-badge-claves', n ? n + (n === 1 ? ' pide clave' : ' piden clave') : '');
+        })
+        .catch(function () {});
+    }
   };
 
   // ── El tema de temporada (MP-12) ────────────────────────────────────
@@ -1439,6 +1620,17 @@
         ojo.title = ojo.getAttribute('aria-label');
         clave.focus();
       });
+    }
+    // 01-12-2026 (PN-96): «¿Olvidó su clave?».
+    var olvide = document.getElementById('login-olvide');
+    if (olvide) {
+      olvide.addEventListener('click', function () {
+        verPedirClave(true);
+      });
+      document.getElementById('login-olvide-volver').addEventListener('click', function () {
+        verPedirClave(false);
+      });
+      document.getElementById('login-olvide-form').addEventListener('submit', pedirClaveNueva);
     }
     window.addEventListener('hashchange', mostrarLaDeLaDireccion);
     try {

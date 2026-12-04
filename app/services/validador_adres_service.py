@@ -190,9 +190,9 @@ def _limpiar_viejos(max_trabajos: int = MAX_TRABAJOS_VIVOS) -> None:
                 if carpeta.stat().st_mtime < limite:
                     shutil.rmtree(carpeta, ignore_errors=True)
             except OSError:
-                continue
+                continue  # adorno: limpiar trabajos viejos: si una carpeta no se deja borrar, se intenta la próxima vez
     except OSError:
-        pass
+        pass  # adorno: limpiar trabajos viejos: si no se puede, se intenta la próxima vez
 
 
 # ── Entrada de archivos ──────────────────────────────────────────────────

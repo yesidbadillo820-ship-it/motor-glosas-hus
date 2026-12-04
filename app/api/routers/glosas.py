@@ -18,7 +18,17 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.core.tz import a_utc, ahora_utc
-from app.models.schemas import GlosaExpedienteOut, GlosaHistorialItem
+from app.models.schemas import (
+    ArchivoDeSaludTotalOut,
+    ExcelDeSanitasOut,
+    GlosaExpedienteOut,
+    RespuestasGuardadasIn,
+    RespuestasGuardadasOut,
+    GlosaHistorialItem,
+    PedidoAlRobotOut,
+    RobotDeLaVentanaOut,
+    SubidaASaludTotalOut,
+)
 from app.database import get_db, SessionLocal
 from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
 from app.repositories.contrato_repository import ContratoRepository
@@ -41,6 +51,7 @@ from app.services.detector_requiere_soportes import sin_dictamen_real
 from app.services import respuesta_del_concepto as _rdc
 from app.services.glosa_ratificada import etapa_para_rehacer, radicacion_para_el_plazo
 from app.services.pagador_normalizer import nombra_otra_unidad
+from app.services.vencimiento_dinamico import dias_para_mostrar
 from app.models.db import (
     UsuarioRecord,
     GlosaRecord,
@@ -52,7 +63,11 @@ from app.models.db import (
     ROL_VIEWER,
 )
 from app.utils.moneda import parse_valor_cop
-from app.utils.html_a_texto import dictamen_a_texto_plano, quitar_cuadros_de_trabajo
+from app.utils.html_a_texto import (
+    dictamen_a_texto_plano,
+    extracto_del_dictamen,
+    quitar_cuadros_de_trabajo,
+)
 
 router = APIRouter(prefix="/glosas", tags=["glosas"])
 
@@ -241,6 +256,15 @@ class RefinarRequest(BaseModel):
     guardar: bool = False  # si True persiste el dictamen refinado en la BD
 
 
+class EscritoAManoIn(BaseModel):
+    """«Corregir a mano» (P-256, 26-11-2026): el escrito tal como lo escribe el gestor."""
+
+    texto: str = Field(..., min_length=20, max_length=40_000)
+    # 28-11-2026: las normas del recuadro «FUNDAMENTO NORMATIVO», una por renglón, como
+    # las deje el gestor. Sin el campo, el recuadro se queda como estaba.
+    normas: Optional[list[str]] = Field(default=None, max_length=30)
+
+
 class ValidarRequest(BaseModel):
     forzar: bool = False
 
@@ -408,7 +432,7 @@ def historial(
                 "etapa": g.etapa,
                 "estado": g.estado,
                 "dictamen": g.dictamen,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
             }
         )
@@ -479,7 +503,7 @@ def historial_paginado(
                 "observacion": obs_texto,
                 "etapa": g.etapa,
                 "estado": g.estado,
-                "dias_restantes": g.dias_restantes,
+                "dias_restantes": dias_para_mostrar(g),
                 "fecha_recepcion": g.fecha_recepcion.isoformat() if g.fecha_recepcion else None,
                 "fecha_entrega": g.fecha_entrega.isoformat() if g.fecha_entrega else None,
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
@@ -787,7 +811,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
                 g.estado or "",
                 g.workflow_state or "",
                 g.prioridad or "",
-                g.dias_restantes if g.dias_restantes is not None else "",
+                _dias if (_dias := dias_para_mostrar(g)) is not None else "",
                 g.fecha_recepcion.strftime("%Y-%m-%d") if g.fecha_recepcion else "",
                 g.fecha_entrega.strftime("%Y-%m-%d") if g.fecha_entrega else "",
             ]
@@ -847,7 +871,7 @@ def _exportar_xlsx_legacy_22_columnas(glosas, db, current_user):
             )
     except Exception:
         # Sin formato condicional el Excel sigue siendo válido.
-        pass
+        pass  # adorno: sin formato condicional el Excel sigue siendo válido
 
     # Registrar auditoría de la exportación
     AuditRepository(db).registrar(
@@ -1531,8 +1555,11 @@ async def generar_lote(
                             partes.append(
                                 f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", ".")
                             )
-                except Exception:
-                    pass
+                except Exception as _e_a3_conceptos:
+                    # Antes se callaba (A3 del plan, 27-11-2026).
+                    logger.warning(
+                        f"[LOTE] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+                    )
                 texto = " — ".join([p for p in partes if p]).strip()
             if not texto:
                 resumen["fallidas"] += 1
@@ -1775,27 +1802,27 @@ async def refinar_dictamen_endpoint(
             "palabras qué quiere cambiar, o edite el escrito a mano.",
         )
 
-    # Reemplazar el bloque de argumento dentro del HTML existente
-    import re as _re
+    # Reemplazar el escrito dentro del HTML existente: el mismo bloque que
+    # recibió la IA (26-11-2026, `app/services/escrito_del_dictamen.py`).
+    from app.services.escrito_del_dictamen import cambiar_el_escrito
 
-    nuevo_html = glosa.dictamen
-    patron = _re.compile(
-        r'(<div style="font-size:12px;line-height:1\.9;[^"]*">)(.*?)(</div>)',
-        _re.DOTALL,
-    )
-    argumento_html = nuevo_argumento.replace("\n", "<br/>")
-    nuevo_html, n = patron.subn(
-        lambda m: m.group(1) + argumento_html + m.group(3),
-        nuevo_html,
-        count=1,
-    )
-    if n == 0:
+    nuevo_html, encontrado = cambiar_el_escrito(glosa.dictamen, nuevo_argumento)
+    if not encontrado:
         # Si no encontramos el bloque esperado, adjuntamos al final como fallback
+        argumento_html = nuevo_argumento.replace("\n", "<br/>")
         nuevo_html = glosa.dictamen + (
             "<div style='margin-top:12px;padding:12px;background:#ecfeff;"
             "border-left:4px solid #0891b2;border-radius:8px;font-size:12px;line-height:1.8;'>"
             "<b>REFINADO:</b><br/>" + argumento_html + "</div>"
         )
+
+    # P-256 (26-11-2026; Yesid: «haga las dos»): lo que devuelve la IA pasa por los
+    # frenos antes de quedar LISTO. Antes el escrito refinado se guardaba con el
+    # veredicto del de antes.
+    from app.services import escrito_cambiado as _ec
+
+    revision = _ec.revisar(glosa, nuevo_html, dictamen_anterior=glosa.dictamen)
+    nuevo_html = revision.dictamen
 
     gemelos = 0
     if data.guardar:
@@ -1804,6 +1831,7 @@ async def refinar_dictamen_endpoint(
         antes = glosa.dictamen
         glosa.dictamen = nuevo_html
         glosa.dictamen_generado_en = datetime.now(_tz.utc)
+        _ec.guardar_el_veredicto(glosa, revision, _ec.ORIGEN_REFINAR)
         db.commit()
         # MG-24 (24-11-2026): la glosa analizada por todo su grupo pasa el escrito
         # refinado a los renglones que tenían su mismo escrito.
@@ -1838,15 +1866,156 @@ async def refinar_dictamen_endpoint(
                 autor_email=current_user.email,
                 mensaje_refinar=data.mensaje[:500],
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_version:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REFINAR] no se pudo guardar la versión del escrito refinado: {_e_a3_version}"
+            )
 
     return {
         "argumento_refinado": nuevo_argumento,
         "dictamen_html": nuevo_html,
         "guardado": data.guardar,
         "gemelos": gemelos,  # renglones del mismo grupo que recibieron el refinado
+        # 28-11-2026: la pantalla dice que «Por qué este veredicto» es del análisis.
+        "veredicto_origen": _ec.ORIGEN_REFINAR,
+        **_ec.lo_que_dice(revision),
     }
+
+
+@router.get("/{glosa_id}/escrito-a-mano")
+def leer_el_escrito_a_mano(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El escrito de la glosa como texto, para corregirlo a mano (P-256).
+
+    `escritos`: cuántos trae el dictamen (uno por código en los de varios códigos).
+    Se corrige el primero, el mismo que cambia «Refinar».
+    `normas` (28-11-2026): las del recuadro «FUNDAMENTO NORMATIVO», una por renglón, o
+    None si el dictamen no lo trae."""
+    from app.services.escrito_del_dictamen import (
+        cuantos_escritos,
+        escrito_del_dictamen,
+        normas_del_fundamento,
+    )
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    texto = None if sin_dictamen_real(glosa.dictamen) else escrito_del_dictamen(glosa.dictamen)
+    return {
+        "glosa_id": glosa_id,
+        "texto": texto or "",
+        "se_puede_corregir": bool(texto),
+        "escritos": cuantos_escritos(glosa.dictamen) if texto else 0,
+        "normas": normas_del_fundamento(glosa.dictamen) if texto else None,
+    }
+
+
+def _normas_del_gestor(normas: list[str]) -> list[str]:
+    """Las normas que escribió el gestor para el FUNDAMENTO NORMATIVO, una por renglón.
+
+    Sin renglones vacíos. Un renglón que no es una norma que se pueda ir a buscar
+    (ley, decreto, resolución, artículo…) no se guarda: se dice cuál es (422). Es la
+    misma regla del análisis (`_solo_normas_citables`), que el 24-08 sacó de ese
+    recuadro «LA NORMATIVA DE CONTINUIDAD Y COBERTURA…»: aquí no se quita en silencio
+    lo que escribió una persona."""
+    from app.services.glosa_service import _ES_NORMA_CITABLE
+
+    limpias = [re.sub(r"\s+", " ", n or "").strip() for n in normas]
+    limpias = [n for n in limpias if n]
+    for n in limpias:
+        if len(n) > 500:
+            raise HTTPException(422, f"Una norma del fundamento pasa de 500 letras: «{n[:80]}…».")
+        if not _ES_NORMA_CITABLE.search(n):
+            raise HTTPException(
+                422,
+                f"«{n[:120]}» no es una norma que la entidad pueda ir a buscar. En el "
+                "fundamento va una norma por renglón (ley, decreto, resolución, circular, "
+                "sentencia o artículo, con su número). Quítela o escríbala completa.",
+            )
+    return limpias
+
+
+@router.post("/{glosa_id}/escrito-a-mano")
+def guardar_el_escrito_a_mano(
+    glosa_id: int,
+    data: EscritoAManoIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«Corregir a mano» (P-256, 26-11-2026; Yesid: «haga las dos»).
+
+    Guarda el escrito tal como lo escribió el gestor, sin IA, en el mismo lugar del
+    dictamen que cambia «Refinar». Queda su versión («A_MANO») y su renglón en
+    Auditoría, y pasa por los mismos frenos que lo que devuelve «Refinar»
+    (`escrito_cambiado`): si el texto trae un defecto, queda NO LISTO con el motivo.
+    Los renglones del mismo grupo con el escrito de antes reciben el nuevo (MG-24).
+    """
+    # 30-11-2026: lo que se guarda vive en `escrito_a_mano`, que usa también la herramienta
+    # `tools/pegar_escritos_en_el_motor.py` (Yesid: «LO PUEDES COLOCAR DIRECTAMENTE EN EL
+    # MOTOR CON UN CODIGO DE UNA VEZ»). Aquí solo se recibe, se valida y se responde.
+    from app.services import escrito_a_mano as _eam
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if sin_dictamen_real(glosa.dictamen):
+        raise HTTPException(
+            400,
+            "La glosa no tiene un escrito todavía: use «Analizar» antes de corregirlo a mano.",
+        )
+    normas = _normas_del_gestor(data.normas) if data.normas is not None else None
+    try:
+        nuevo_html, que_cambio = _eam.dictamen_con_el_escrito(glosa.dictamen, data.texto, normas)
+    except _eam.NoSeGuardo as e:
+        raise HTTPException(e.codigo, e.mensaje) from e
+    guardado = _eam.guardar(
+        db, glosa, nuevo_html, que_cambio=que_cambio, quien=current_user.email, rol=current_user.rol
+    )
+    return {"glosa_id": glosa_id, **guardado}
+
+
+#: El export del trámite de DGH de una factura pesa unos pocos KB; esto es un tope.
+_TOPE_TRAMITE_DGH = 5 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/respuesta-dgh")
+async def traer_la_respuesta_de_dgh(
+    glosa_id: int,
+    tramite: UploadFile = File(...),
+    aplicar: bool = Form(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«📋 Respuesta de DGH» (01-12-2026, Yesid: «colocaque reescribir ditamen con
+    soporte de DGH o algo asi no crees? y quita refinar mejor»).
+
+    Recibe el export del trámite de DGH de la factura y pone el texto de la médica en
+    el escrito de cada renglón (MG-26), como «Corregir a mano». Sin `aplicar` solo
+    dice lo que haría. La lógica vive en `app/services/respuesta_de_dgh.py`."""
+    from app.services import respuesta_de_dgh as _dgh
+
+    contenido = await tramite.read(_TOPE_TRAMITE_DGH + 1)
+    if not contenido:
+        raise HTTPException(400, "El archivo llegó vacío.")
+    if len(contenido) > _TOPE_TRAMITE_DGH:
+        raise HTTPException(413, "El archivo pasa de 5 MB: no parece el trámite de una factura.")
+    try:
+        return _dgh.traer(
+            db,
+            glosa_id,
+            contenido,
+            aplicar=aplicar,
+            quien=current_user.email,
+            rol=current_user.rol,
+        )
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+    except _dgh.TramiteInvalido as e:
+        raise HTTPException(422, str(e)) from e
 
 
 class ValidarNormasInput(BaseModel):
@@ -1897,11 +2066,20 @@ async def validar_pre_radicacion(
         gemini_model=cfg.gemini_model,
     )
 
-    # Calcular días hábiles si hay fechas
-    dias = glosa.dias_restantes if glosa.dias_restantes is not None else 0
-    # dias_restantes es lo que queda; para el validador queremos días transcurridos
-    # cuando no es extemporánea. Si es 0 o negativo asumimos vencida.
-    dias_transcurridos = max(0, 20 - dias) if dias > 0 else 25
+    # Los días que tardó la ENTIDAD en glosar (la extemporaneidad), con la regla del
+    # motor. 03-12-2026: se sacaban de la columna guardada `dias_restantes` (20 menos ese
+    # número, o 25 si estaba en cero). Una glosa importada con el VENCE del libro ya
+    # pasado, o una analizada justo el día 20, salía «extemporánea» habiendo llegado a
+    # tiempo. Sin el dato va 0, que es «no se sabe»: no se avisa lo que no se puede probar.
+    # Tampoco se le pide ese argumento a la que la entidad ratificó (MC-24), a la de una
+    # aseguradora o ARL ni a la que el técnico marcó (MG-30), como el revisor del dictamen.
+    from app.services.glosa_ratificada import es_ratificada
+    from app.services.texto_fijo_detector import no_se_le_alega_extemporaneidad
+    from app.services.vencimiento_dinamico import dias_de_la_entidad
+
+    dias_entidad = dias_de_la_entidad(glosa)
+    se_le_alega = not es_ratificada(glosa) and not no_se_le_alega_extemporaneidad(glosa)
+    dias_transcurridos = dias_entidad if (dias_entidad is not None and se_le_alega) else 0
 
     resultado = await service.validar_pre_radicacion(
         dictamen_html=glosa.dictamen,
@@ -1938,7 +2116,8 @@ def alertas(
             "paciente": a.paciente,
             "codigo_glosa": a.codigo_glosa,
             "valor_objetado": a.valor_objetado,
-            "dias_restantes": a.dias_restantes,
+            # 03-12-2026: los días de hoy, los mismos con que se escogió la glosa.
+            "dias_restantes": dias_para_mostrar(a),
             "estado": a.estado,
         }
         for a in alertas
@@ -2527,6 +2706,20 @@ def glosas_por_factura(
     }
 
 
+@router.post("/respuestas-guardadas", response_model=RespuestasGuardadasOut)
+def respuestas_guardadas_de_los_conceptos(
+    pedido: RespuestasGuardadasIn,
+    db: Session = Depends(get_db),
+    # El mismo permiso de «/analizar/copiar-al-grupo», el otro paso de «Analizar todos».
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Lo que ya tienen contestado los conceptos de la factura (01-12-2026). «Analizar
+    todos» lo trae como está, sin volver a pasarlo por la IA."""
+    from app.services.respuesta_del_concepto import respuestas_guardadas
+
+    return {"respuestas": respuestas_guardadas(db, pedido.conceptos)}
+
+
 @router.get("/facturas-pendientes")
 def facturas_pendientes_agrupadas(
     limite: int = Query(30, ge=1, le=100),
@@ -2657,6 +2850,7 @@ def mis_asignaciones(
     # abiertas de la lista entran al deduplicado aunque hayan quedado por fuera
     # del tope; si no, una glosa ya contestada salía en Pendientes.
     glosas = glosas + repo.gemelas_cerradas_de(glosas, de_quien)
+    from app.repositories.glosa_repository import ESTADOS_YA_NO_PENDIENTES, le_falta_contestar
 
     # R-UI 27-abr-2026: deduplicar por (factura, código, cups, etapa)
     # quedándonos con la versión MÁS RECIENTE. Si una glosa antigua
@@ -2675,15 +2869,10 @@ def mis_asignaciones(
         if prev is None:
             visto[clave] = g
             continue
-        # Si una versión está cerrada (RESPONDIDA/CONCILIADA/LEVANTADA),
-        # esa gana sobre la abierta. Caso contrario gana la más reciente.
-        prev_estado = (prev.estado or "").upper()
-        prev_wf = (getattr(prev, "workflow_state", None) or "").upper()
-        cur_estado = (g.estado or "").upper()
-        cur_wf = (getattr(g, "workflow_state", None) or "").upper()
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-        prev_es_terminal = (prev_estado in terminales) or (prev_wf in terminales)
-        cur_es_terminal = (cur_estado in terminales) or (cur_wf in terminales)
+        # Si una versión ya no está pendiente (respondida, radicada en la entidad,
+        # conciliada…), esa gana sobre la abierta. Caso contrario gana la más reciente.
+        prev_es_terminal = not le_falta_contestar(prev)
+        cur_es_terminal = not le_falta_contestar(g)
         if cur_es_terminal and not prev_es_terminal:
             visto[clave] = g
         elif (cur_es_terminal == prev_es_terminal) and (
@@ -2710,7 +2899,9 @@ def mis_asignaciones(
         wf = (getattr(g, "workflow_state", None) or "").upper()
         valor = float(g.valor_objetado or 0)
         dias = int(999 if dias_de.get(g.id) is None else dias_de[g.id])
-        terminales = {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+        # 03-12-2026: también lo que ya no compite contra el reloj. Una glosa ya
+        # radicada en la entidad salía de primera, con «VENCIDA».
+        terminales = set(ESTADOS_YA_NO_PENDIENTES)
 
         # Aprobada pero no radicada → prioridad alta
         if wf == "APROBADA":
@@ -2773,7 +2964,7 @@ def mis_asignaciones(
                     if _es_stale(g, db):
                         ids_obsoletos.add(g.id)
                 except Exception:
-                    continue
+                    continue  # adorno: si no se puede saber, no se lista como obsoleta
 
         def _matches(g) -> bool:
             score, _ = score_por_id.get(g.id, (0, ""))
@@ -2801,9 +2992,9 @@ def mis_asignaciones(
             if vista_norm == "ta_sin_contrato":
                 return cod.startswith("TA") and eps_norm not in contratos_db
             if vista_norm == "alta_cuantia":
-                return valor >= 5_000_000 and estado not in terminales
+                return valor >= 5_000_000 and estado not in terminales and esta_en_juego(g)
             if vista_norm == "respondidas":
-                return estado in terminales or wf in terminales
+                return estado in terminales or wf in terminales or not le_falta_contestar(g)
             if vista_norm == "dictamen_obsoleto":
                 return g.id in ids_obsoletos
             return True
@@ -2862,12 +3053,12 @@ def mis_asignaciones(
                 # importar, el plazo guardado se topa en 0.
                 "prioridad": (
                     ("ROJO" if dias_de[g.id] == 0 else _semaforo(dias_de[g.id]))
-                    if dias_de.get(g.id) is not None
-                    and (g.estado or "").upper() not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
-                    and (getattr(g, "workflow_state", None) or "").upper()
-                    not in {"RESPONDIDA", "CONCILIADA", "LEVANTADA"}
+                    if dias_de.get(g.id) is not None and le_falta_contestar(g)
                     else g.prioridad
                 ),
+                # 03-12-2026: lo que va en la pestaña «Pendientes». Lo dice el motor,
+                # con la regla del reloj, y la página no hace la cuenta por su lado.
+                "pendiente": le_falta_contestar(g),
                 "dias_restantes": dias_de.get(g.id),
                 "dias_radicacion_dgh": getattr(g, "dias_radicacion_dgh", None),
                 "fecha_vencimiento": g.fecha_vencimiento.isoformat()
@@ -3150,9 +3341,15 @@ def exportar_paquete_multi_zip(
     )
 
 
+# MG-27 (25-11-2026): el tope era 50 y una factura de SALUD TOTAL contributivo trae
+# 1.328 renglones. Cada hoja tarda unas 0,03 s, así que 1.500 son unos 45 s,
+# dentro de los 100 s que espera el túnel.
+TOPE_DEL_CONSOLIDADO = 1500
+
+
 @router.get("/lote/consolidado.pdf")
 def descargar_consolidado_de_la_factura(
-    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 50)"),
+    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 1.500)"),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -3188,8 +3385,12 @@ def descargar_consolidado_de_la_factura(
         raise HTTPException(400, "ids debe ser CSV de enteros")
     if not ids_list:
         raise HTTPException(400, "ids no puede estar vacío")
-    if len(ids_list) > 50:
-        raise HTTPException(400, "máximo 50 conceptos por consolidado")
+    if len(ids_list) > TOPE_DEL_CONSOLIDADO:
+        son = f"{len(ids_list):,}".replace(",", ".")
+        tope = f"{TOPE_DEL_CONSOLIDADO:,}".replace(",", ".")
+        raise HTTPException(
+            400, f"Son {son} conceptos y el consolidado se arma con máximo {tope} por vez."
+        )
 
     encontradas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids_list))}
     # Se respeta el orden en que el auditor los pidió.
@@ -3270,8 +3471,6 @@ def exportar_pdfs_radicables_zip(
 
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     try:
         ids_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
     except ValueError:
@@ -3292,19 +3491,26 @@ def exportar_pdfs_radicables_zip(
     con_pdf: list[str] = []
 
     buf = io.BytesIO()
+    elaborado = current_user.nombre or current_user.email or ""
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for g in glosas:
-            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
-            if sin_dictamen_real(g.dictamen):
-                sin_dictamen.append(g.id)
-                continue
+            # 25-11-2026 (HUS0000577566): el mismo PDF de la Bandeja. Con la glosa
+            # del libro, el de sus conceptos; antes, su dictamen viejo.
             try:
-                fname = nombre_archivo_pdf(g)
-                zf.writestr(fname, generar_pdf_dictamen(g))
-                con_pdf.append(fname)
+                hecho = _pdf_radicable(db, g, elaborado=elaborado)
             except Exception as e:
                 logger.warning(f"[pdf-zip] glosa {g.id}: PDF falló: {e}")
+                hecho = None
+            # 14-10-2026: el letrero del importador cuenta como sin dictamen.
+            if hecho is None:
                 sin_dictamen.append(g.id)
+                continue
+            pdf_bytes, fname = hecho
+            # Dos glosas de la misma factura no se pisan en el paquete.
+            if fname in con_pdf:
+                fname = fname[: -len(".pdf")] + f"_{g.id}.pdf"
+            zf.writestr(fname, pdf_bytes)
+            con_pdf.append(fname)
         indice = (
             f"PDFs RADICABLES — RESPUESTA A GLOSA / OBJECIÓN\n"
             f"Generado: {ahora_utc().isoformat()}\n"
@@ -3763,6 +3969,12 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
+    from app.services.bandeja_glosas import escrito_de_la_ficha
+    from app.services.mando_ejecutivo import nombre_del_estado
+    from app.services.workflow_service import WorkflowService
+
+    escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
+    estado_del_flujo = WorkflowService.estado_actual(glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3774,13 +3986,23 @@ def obtener_glosa(
         # Con cuál la rehace «Re-analizar» (P-221): la pantalla muestra esa.
         "etapa_al_reanalizar": etapa_para_rehacer(glosa),
         "estado": glosa.estado,
+        # Lo mismo que contestaría «Marcar factura como RESPONDIDA» (/workflow/…/
+        # transicionar): la pantalla no ofrece el botón cuando el motor lo va a rechazar.
+        "puede_marcarse_respondida": WorkflowService.puede_transicionar(
+            estado_del_flujo, "RESPONDIDA"
+        ),
+        "estado_del_flujo": nombre_del_estado(estado_del_flujo),
         "dictamen": glosa.dictamen,
         "dictamen_generado_en": glosa.dictamen_generado_en.isoformat()
         if getattr(glosa, "dictamen_generado_en", None)
         else None,
         "dictamen_stale": bool(aviso_stale),
         "dictamen_stale_motivo": aviso_stale,
-        "dias_restantes": glosa.dias_restantes,
+        # Lo mismo que muestra la Bandeja, cuando no es el escrito de la glosa misma.
+        "escrito_guardado": escrito if fuente_del_escrito else None,
+        "escrito_fuente": fuente_del_escrito,
+        # 03-12-2026: los días de hoy, como en la Bandeja (antes, los guardados).
+        "dias_restantes": dias_para_mostrar(glosa),
         "factura": glosa.factura,
         "numero_radicado": glosa.numero_radicado,
         "consecutivo_dgh": glosa.consecutivo_dgh,
@@ -3865,7 +4087,7 @@ def autopiloto_niveles_batch(
             n["glosa_id"] = g.id
             items.append(n)
         except Exception:
-            continue
+            continue  # adorno: si falla, esa glosa sale sin nivel
     return {"total": len(items), "items": items}
 
 
@@ -3909,8 +4131,11 @@ def auditar_glosa(
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
     from app.services.auditor_dictamen import auditar_dictamen
+    from app.services.respuesta_del_concepto import para_auditar
 
-    return auditar_dictamen(glosa, db)
+    # 02-12-2026 (HUS0000577354): en la glosa del libro se audita el escrito de sus
+    # conceptos, con su código de respuesta, no el escrito propio vacío.
+    return auditar_dictamen(para_auditar(db, glosa), db)
 
 
 class AntesDeEliminar(BaseModel):
@@ -4121,7 +4346,8 @@ def marcar_radicada(
     evidencia auditable.
 
     Extiende el botón "Marcar radicada" (que solo movía workflow_state
-    vía PATCH /workflow): además de pasar la glosa a RADICADA, persiste
+    vía PATCH /workflow): además de pasar la glosa a RADICADA_EN_EPS (desde
+    el 25-11-2026; antes la dejaba en RADICADA, el estado de recibida), persiste
     el número de radicado que asignó la EPS, la fecha, quién dejó la
     constancia y una observación opcional — y escribe la entrada
     MARCAR_RADICADA en el audit log (visible en /glosas/{id}/timeline).
@@ -4163,48 +4389,15 @@ def marcar_radicada(
             "ejemplo, «se respondió por fuera del motor»). Queda en la auditoría.",
         )
     sin_respuesta = f"Sin respuesta en el motor. Motivo: {motivo}" if not con_respuesta else ""
-
-    radicado_anterior = glosa.numero_radicado
-    workflow_anterior = glosa.workflow_state or "BORRADOR"
-
-    if data.fecha_radicacion:
-        radicado_en = datetime(
-            data.fecha_radicacion.year,
-            data.fecha_radicacion.month,
-            data.fecha_radicacion.day,
-            12,  # mediodía UTC: el .date() es estable en Bogotá (UTC-5)
-            tzinfo=timezone.utc,
-        )
-    else:
-        radicado_en = ahora_utc()
-
-    glosa.numero_radicado = numero[:50]
-    glosa.radicado_en = radicado_en
-    glosa.radicado_por = current_user.email
     observacion = " | ".join(t for t in (sin_respuesta, (data.observacion or "").strip()) if t)
-    if observacion:
-        glosa.radicado_observacion = observacion[:2000]
-    glosa.workflow_state = "RADICADA"
-    db.commit()
-    db.refresh(glosa)
 
-    detalle = f"Radicado N° {numero} ante {glosa.eps or 'entidad'}"
-    if data.fecha_radicacion:
-        detalle += f" el {data.fecha_radicacion.isoformat()}"
-    if observacion:
-        detalle += f" | {observacion}"
-    AuditRepository(db).registrar(
-        usuario_email=current_user.email,
-        usuario_rol=current_user.rol,
-        accion="MARCAR_RADICADA",
-        tabla="historial",
-        registro_id=glosa_id,
-        campo="numero_radicado",
-        valor_anterior=radicado_anterior,
-        valor_nuevo=numero,
-        detalle=detalle,
+    # 26-11-2026: lo que escribe vive en `radicacion_eps.dejar_radicada`, que también
+    # usa el envío del correo desde el buzón (P-258).
+    from app.services.radicacion_eps import dejar_radicada
+
+    workflow_anterior = dejar_radicada(
+        db, glosa, current_user, numero, observacion, fecha=data.fecha_radicacion
     )
-    logger.info(f"Glosa {glosa_id} marcada RADICADA (N° {numero}) por {current_user.email}")
 
     return {
         "message": "Radicación registrada",
@@ -4217,6 +4410,426 @@ def marcar_radicada(
         "workflow_state": glosa.workflow_state,
         "con_respuesta": con_respuesta,
         "motivo_sin_respuesta": motivo if not con_respuesta else None,
+    }
+
+
+@router.post("/{glosa_id}/carpeta-gi")
+def carpeta_del_gi(
+    glosa_id: int,
+    consecutivo: str = Form(...),
+    archivos: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """La carpeta del GI de una respuesta ya radicada, como la del Dispensario.
+
+    Yesid, 24-11-2026: «LA IDEA ES QUE EL MOTOR PIDA ESE DATO CUANDO YA RADIQUE LA
+    RESPUESTA ANTE LA ENTIDAD Y TENGA LA CARPETA CON LOS SOPORTE DE EVIDENCIA TAL
+    CUAL SE LOS PASAMOS EN EL FORMATO QUE SACO LO DE LOS DISPENSARIO».
+
+    Recibe el consecutivo que dio el gestor y lo que se subió a la entidad (el
+    pantallazo, el PDF…). Lo guarda en `<GI>\\SOPORTES`, vuelve a armar `<GI>.pdf`
+    con carátula y pie (G-53) y devuelve la carpeta en un ZIP. La lógica vive en
+    `app/services/carpeta_del_gi.py`.
+    """
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    from app.services.radicacion_eps import esta_radicada_ante_la_entidad
+
+    # 25-11-2026 (tarea 50): miraba «RADICADA», el estado con que nace toda glosa, y
+    # dejaba armar el GI de una que nadie había radicado.
+    if not esta_radicada_ante_la_entidad(glosa):
+        raise HTTPException(
+            409,
+            "Primero márquela radicada ante la entidad, con el número de radicado: el "
+            "GI es la evidencia de una respuesta que ya se radicó.",
+        )
+    sin_resumen = ""
+    try:
+        gi = cg.consecutivo_valido(consecutivo)
+        recibidos = [(a.filename or "archivo", a.file.read()) for a in archivos or []]
+        # MG-27: la carátula del PDF del GI lleva sus facturas con lo aceptado y lo
+        # no aceptado. Si eso falla, la carpeta igual se arma, y se dice.
+        try:
+            filas = cg.filas_del_gi(db, gi, glosa)
+        except Exception as e:  # noqa: BLE001 — la evidencia vale más que el resumen
+            logger.exception(f"Glosa {glosa_id}: el resumen de la carátula de {gi} no se armó")
+            db.rollback()
+            filas = None
+            sin_resumen = (
+                f"El PDF del GI salió sin el resumen de valores en la carátula "
+                f"({type(e).__name__}). Avise con la hora."
+            )
+        hecho = cg.agregar_a_la_carpeta(gi, glosa.factura or "", recibidos, resumen=filas)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except OSError as e:
+        # 25-11-2026: el error del disco se dice en una frase y con qué hacer (PRI-06).
+        logger.warning(f"Glosa {glosa_id}: la carpeta del GI no se pudo escribir: {e!r}")
+        raise HTTPException(500, cg.explicar_error_de_disco(e))
+    except cg.NoSeArmoElPDF as e:
+        logger.exception(f"Glosa {glosa_id}: el PDF del GI no se armó")
+        n = len(e.guardados) + len(e.ya_estaban)
+        raise HTTPException(
+            500,
+            f"Los {n} archivo(s) quedaron en SOPORTES de {gi}, pero el PDF del GI no se "
+            f"armó ({e.causa}). Avise con la hora: volver a intentarlo no repite los "
+            "archivos.",
+        )
+
+    observacion = glosa.radicado_observacion or ""
+    if gi not in observacion:
+        glosa.radicado_observacion = " | ".join(t for t in (observacion, gi) if t)[:2000]
+        db.commit()
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="CARPETA_GI",
+        tabla="historial",
+        registro_id=glosa_id,
+        campo="consecutivo_gi",
+        valor_anterior=None,
+        valor_nuevo=gi,
+        detalle=(
+            f"{gi}: {len(hecho.guardados)} archivo(s) de {glosa.factura} en "
+            f"{hecho.carpeta}; {gi}.pdf con {hecho.hojas} hoja(s)"
+        ),
+    )
+    logger.info(f"Glosa {glosa_id}: carpeta {gi} en {hecho.carpeta} ({hecho.hojas} hojas)")
+    return Response(
+        content=cg.zip_de_la_carpeta(hecho.carpeta),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{gi}.zip"',
+            "X-Carpeta-GI": quote(str(hecho.carpeta)),
+            "X-Hojas-GI": str(hecho.hojas),
+            "X-Fuera-Del-PDF": quote("; ".join(hecho.fuera_del_pdf)),
+            "X-Danados-GI": quote("; ".join(hecho.danados)),
+            "X-Ya-Estaban-GI": quote("; ".join(hecho.ya_estaban)),
+            "X-Sin-Resumen-GI": quote(sin_resumen),
+        },
+    )
+
+
+class EnviarCorreoInput(BaseModel):
+    """P-258: el GI que dio el gestor, si es la prueba al mismo buzón y si se
+    confirmó el reenvío de algo que ya salió.
+
+    27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
+
+    consecutivo: str = Field(..., min_length=1, max_length=40)
+    prueba: bool = False
+    reenviar: bool = False
+    para: Optional[list[str]] = Field(default=None, max_length=30)
+    confirmo_direcciones: bool = False
+    # PN-92 (30-11-2026): el Excel que mandó la entidad (SANITAS), en base64, si su
+    # plantilla lo pide. El motor lo llena otra vez con la Bandeja y lo pega al correo.
+    excel_b64: Optional[str] = Field(default=None, max_length=28_000_000)
+
+
+@router.post("/{glosa_id}/enviar-correo")
+def enviar_correo_de_la_respuesta(
+    glosa_id: int,
+    data: EnviarCorreoInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El motor envía la respuesta desde el buzón del hospital (P-258, 26-11-2026).
+
+    Yesid: «que se conecte a una cuenta de gmail en este caso la del hus
+    glosasydevoluciones@hus.gov.co y que desde hay prepare el correo lo envie y saque
+    ella misma la evidencia de que se envio». La lógica vive en
+    `app/services/envio_de_la_respuesta.py`; aquí se recibe, se valida y se responde.
+
+    Devuelve la constancia en PDF (la prueba) o la carpeta del GI en un ZIP (el envío
+    de verdad; la constancia si la carpeta no se armó). Lo que pasó va en las
+    cabeceras `X-Correo-*`.
+    """
+    from fastapi.responses import Response
+
+    from app.services import carpeta_del_gi as cg
+    from app.services import envio_de_la_respuesta as er
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if (
+        current_user.rol == "AUDITOR"
+        and glosa.auditor_email
+        and (glosa.auditor_email != current_user.email)
+    ):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    excel: Optional[bytes] = None
+    if data.excel_b64:
+        import base64
+        import binascii
+
+        try:
+            excel = base64.b64decode(data.excel_b64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(400, "El Excel no llegó bien: vuelva a escogerlo en la ventana.")
+        if len(excel) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese Excel pesa más de 20 MB: no es el de la entidad.")
+    try:
+        r = er.enviar_la_respuesta(
+            db,
+            glosa,
+            current_user,
+            data.consecutivo,
+            prueba=data.prueba,
+            reenviar=data.reenviar,
+            para=data.para,
+            confirmo_direcciones=data.confirmo_direcciones,
+            excel=excel,
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except er.NoSeEnvia as e:
+        raise HTTPException(e.codigo_http, {"mensaje": e.mensaje, "motivo": e.motivo})
+
+    contenido, _, tipo, cabeceras = er.lo_que_baja(r)
+    return Response(content=contenido, media_type=tipo, headers=cabeceras)
+
+
+class RadicarConElRobotInput(BaseModel):
+    """27-11-2026: el GI que dio el gestor (el ensayo no lo necesita) y si es el ensayo
+    sin guardar."""
+
+    consecutivo: Optional[str] = Field(default=None, max_length=40)
+    ensayo: bool = False
+
+
+def _glosa_de_quien_la_tiene(db: Session, glosa_id: int, usuario: UsuarioRecord):
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    if usuario.rol == "AUDITOR" and glosa.auditor_email and (glosa.auditor_email != usuario.email):
+        raise HTTPException(403, "Esta glosa está asignada a otro gestor")
+    return glosa
+
+
+@router.post("/{glosa_id}/radicar-con-el-robot", response_model=PedidoAlRobotOut)
+def radicar_con_el_robot(
+    glosa_id: int,
+    data: RadicarConElRobotInput,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«🤖 Radicar en el portal» desde la ventana de «Marcar radicada» (27-11-2026).
+
+    Yesid: «la idea es que todas queden como hicimos proteger que desde hay mismo el
+    boton de marcar radicada se envie la respuesta sin entrar a otros lados». Le pide al
+    PC el robot del portal para ESTA glosa (o el ensayo sin guardar). La lógica vive en
+    `app/services/robot_desde_la_ventana.py`."""
+    from app.services import bots_hus
+    from app.services import carpeta_del_gi as cg
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    try:
+        return rv.pedir_al_robot(db, glosa, current_user, data.consecutivo, ensayo=data.ensayo)
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except rv.NoSePuede as e:
+        raise HTTPException(409, {"mensaje": e.mensaje, "motivo": e.motivo})
+    except bots_hus.ParametrosInvalidos as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/{glosa_id}/robot", response_model=RobotDeLaVentanaOut)
+def como_va_el_robot(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Cómo va el robot que pidió la ventana para esta glosa: la corrida, el libro de
+    radicación, si hay un PC escuchando y si ya quedó radicada con su carpeta."""
+    from app.services import robot_desde_la_ventana as rv
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    robot = rv.robot_de_la_glosa(db, glosa)
+    if robot is None:
+        raise HTTPException(404, "Esta glosa no tiene un robot que la radique desde la ventana.")
+    return robot
+
+
+#: Una notificación de Salud Total trae unos cientos de registros (la del 30-11-2026,
+#: 450 en 340 KB). Más de esto no es una notificación.
+_PESO_MAXIMO_DE_LA_NOTIFICACION = 20 * 1024 * 1024
+
+
+@router.post("/{glosa_id}/salud-total/archivo", response_model=ArchivoDeSaludTotalOut)
+async def archivo_de_salud_total(
+    glosa_id: int,
+    notificacion: UploadFile = File(...),
+    facturas: Optional[str] = Form(None),
+    descargar: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El archivo de respuesta de Salud Total con lo contestado en la Bandeja (PN-90).
+
+    Yesid, 30-11-2026: «la idea es que todo quede y que lo puedan hacer desde la
+    bandeja». Recibe la notificación de Salud Total (el «…Detalle.txt») y dice, factura
+    por factura, qué respuesta lleva cada registro y qué falta. Con `descargar`, baja el
+    RTAGLOSA de las facturas completas (o de las escogidas en `facturas`, separadas por
+    coma). No escribe nada en la base. La lógica vive en
+    `app/services/salud_total_desde_la_bandeja.py`."""
+    from app.services import salud_total_desde_la_bandeja as st
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not st.es_de_salud_total(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de Salud Total.")
+    contenido = await notificacion.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+    if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+        raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es una notificación.")
+    escogidas = [x.strip() for x in (facturas or "").split(",") if x.strip()] or None
+    salida = st.armar(db, contenido, facturas=escogidas, usuario=current_user)
+    nombre = st.nombre_del_archivo(st.es_ratificada(glosa))
+    if descargar:
+        if not salida["respuestas"]:
+            raise HTTPException(
+                409,
+                "Ninguna factura de la notificación está completa: mire en «Revisar» qué falta.",
+            )
+        return Response(
+            content=st.el_archivo(salida["respuestas"]),
+            media_type="text/plain; charset=windows-1252",
+            headers={
+                "Content-Disposition": f'attachment; filename="{nombre}"',
+                "X-Registros": str(len(salida["respuestas"])),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Registros",
+            },
+        )
+    numero = st.numero_de_factura(glosa.factura)
+    return {
+        "nombre": nombre,
+        "registros": len(salida["respuestas"]),
+        "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "facturas": salida["facturas"],
+        "avisos": salida["avisos"],
+    }
+
+
+@router.post("/{glosa_id}/salud-total/subir", response_model=SubidaASaludTotalOut)
+async def subir_a_salud_total(
+    glosa_id: int,
+    notificacion: Optional[UploadFile] = File(None),
+    consecutivo: Optional[str] = Form(None),
+    ensayo: bool = Form(False),
+    facturas: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """«⬆ Subir a Salud Total» desde «Marcar radicada» (PN-90, 30-11-2026).
+
+    Yesid: «pero la idea es que el motor la suba de una vez a filezilla y tome
+    pantallazo». Arma el RTAGLOSA con la notificación y lo contestado en la Bandeja, lo
+    sube a RESPUESTA_GLOSA por FTP con TLS, comprueba con SIZE que quedó, deja radicadas
+    con el GI las facturas del archivo y guarda el pantallazo y el TXT en la carpeta del
+    GI. Con `ensayo` («🔌 Probar la conexión») solo entra y lee la carpeta: no sube nada
+    ni toca la base. La lógica vive en `app/services/salud_total_ftps.py`."""
+    from app.services import carpeta_del_gi as cg
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import salud_total_ftps as ftps
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not st.es_de_salud_total(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de Salud Total.")
+    contenido: Optional[bytes] = None
+    if notificacion is not None:
+        contenido = await notificacion.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+        if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+            raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es una notificación.")
+    if not ensayo and not contenido:
+        raise HTTPException(
+            400,
+            "Suba la notificación de Salud Total (el «…Detalle.txt»): de ella sale el archivo.",
+        )
+    escogidas = [x.strip() for x in (facturas or "").split(",") if x.strip()] or None
+    try:
+        r = ftps.subir_y_radicar(
+            db, glosa, current_user, contenido, consecutivo, ensayo=ensayo, facturas=escogidas
+        )
+    except cg.DatoMalo as e:
+        raise HTTPException(400, str(e))
+    except ftps.NoSeSubio as e:
+        raise HTTPException(
+            e.codigo_http,
+            {"mensaje": e.mensaje, "motivo": e.motivo, "pantallazo_png": e.pantallazo_b64},
+        )
+    return r.para_la_ventana()
+
+
+@router.post("/{glosa_id}/sanitas/excel", response_model=ExcelDeSanitasOut)
+async def excel_de_sanitas(
+    glosa_id: int,
+    excel: UploadFile = File(...),
+    descargar: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El Excel de SANITAS lleno con lo contestado en la Bandeja (PN-91).
+
+    Yesid, 30-11-2026: «este mismo sistema se podria implementar con sanitas que es por
+    correo y toca reponder el excel que ellos envian». Recibe el 900006037.xlsx que mandó
+    SANITAS y llena solo ACEPTA, NO_ACEPTA y OBSERVACIONES_RESPUESTA_GLOSA, como el
+    respondido de la HUS557819. Sin `descargar`, dice qué llenaría y qué falta; con él,
+    baja el Excel lleno. No escribe nada en la base. La lógica vive en
+    `app/services/sanitas_desde_la_bandeja.py`."""
+    from app.services import salud_total_desde_la_bandeja as st
+    from app.services import sanitas_desde_la_bandeja as sn
+
+    glosa = _glosa_de_quien_la_tiene(db, glosa_id, current_user)
+    if not sn.es_de_sanitas(glosa.eps):
+        raise HTTPException(400, "Esta glosa no es de SANITAS.")
+    contenido = await excel.read(_PESO_MAXIMO_DE_LA_NOTIFICACION + 1)
+    if len(contenido) > _PESO_MAXIMO_DE_LA_NOTIFICACION:
+        raise HTTPException(413, "Ese archivo pesa más de 20 MB: no es el Excel de SANITAS.")
+    try:
+        salida = sn.armar(db, contenido, usuario=current_user)
+    except sn.ExcelMalo as e:
+        raise HTTPException(400, str(e))
+    if descargar:
+        if salida["excel"] is None:
+            raise HTTPException(
+                409,
+                "El Excel no se llenó: hay renglones sin una respuesta segura. Mire en "
+                "«Revisar» cuáles faltan.",
+            )
+        return Response(
+            content=salida["excel"],
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{sn.NOMBRE_DEL_EXCEL}"',
+                "X-Registros": str(salida["llenados"]),
+                "Access-Control-Expose-Headers": "Content-Disposition, X-Registros",
+            },
+        )
+    numero = st.numero_de_factura(glosa.factura)
+    return {
+        "nombre": sn.NOMBRE_DEL_EXCEL,
+        "registros": salida["llenados"] if salida["excel"] is not None else 0,
+        "trae_esta_factura": any(f["numero"] == numero for f in salida["facturas"]),
+        "renglones": salida["renglones"],
+        "llenados": salida["llenados"],
+        "ya_traian_respuesta": salida["ya_traian_respuesta"],
+        "facturas": salida["facturas"],
+        "avisos": salida["avisos"],
     }
 
 
@@ -4613,8 +5226,11 @@ def bulk_asignar(
                 valor_nuevo=destino_real,
                 detalle=("redirigido_vacaciones" if redirigido else None),
             )
-        except Exception:
-            pass
+        except Exception as _e_a3_auditoria:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[BULK-ASIGNAR] no se pudo anotar la asignación en Auditoría: {_e_a3_auditoria}"
+            )
     db.commit()
     return {
         "ok": True,
@@ -5842,7 +6458,7 @@ async def retry_fila_lote(
             errores = [e for e in errores if e.get("fila") != fila_payload.get("fila")]
             l.errores = _json.dumps(errores, ensure_ascii=False) if errores else None
         except Exception:
-            pass
+            pass  # adorno: si la lista de errores está dañada, se deja como estaba
     db.commit()
 
     logger.info(f"[RETRY] lote_id={lote_id} fila={fila_payload.get('fila')} re-procesando")
@@ -6115,7 +6731,7 @@ async def _procesar_recepcion_bg(
                 },
             )
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (solo es el aviso del resumen)
     except Exception as e:
         logger.error(
             f"[{req_id}] Importación recepción (bg) falló: {type(e).__name__}: {e}",
@@ -6130,8 +6746,11 @@ async def _procesar_recepcion_bg(
             if rec and rec.estado == "PROCESANDO":
                 rec.estado = "ERROR"
                 db.commit()
-        except Exception:
-            pass
+        except Exception as _e_a3_estado:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[RECEPCION] no se pudo marcar ERROR la importación (puede quedar PROCESANDO): {_e_a3_estado}"
+            )
         _guardar_resumen_json(
             rec_id,
             {"estado": "ERROR", "error": str(e)[:300], "total": 0},
@@ -6217,7 +6836,7 @@ async def importar_recepcion(
                     v.ruta_original = None
                     v.estado = "SIN_ARCHIVO"
                 except OSError:
-                    pass
+                    pass  # adorno: si falla, no pasa nada (limpiar archivos viejos)
         if viejas:
             db.commit()
     except Exception as e:
@@ -6765,12 +7384,20 @@ def _pesos_para_el_input(valor: float) -> str:
     return str(int(v)) if v == int(v) else f"{v:.2f}"
 
 
-def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
+def _estado_tras_reanalizar(
+    glosa, estado_de_la_plata: str, codigo_nuevo: Optional[str] = None
+) -> str:
     """El estado que queda después de re-analizar (MP-08).
 
     Igual que /analizar: ACEPTADA o PARCIALMENTE_ACEPTADA si se acepta, y una
     defensa queda RESPONDIDA. Lo que ya tiene veredicto de la EPS o está
     cerrado no se pisa.
+
+    30-11-2026 (MG-30): la glosa que la importación marcó EXTEMPORANEA y que
+    el re-análisis ya no contesta como extemporánea —la de una aseguradora—
+    queda RESPONDIDA, como cualquier defensa. Antes seguía EXTEMPORANEA con un
+    escrito normal y RE9901. Si sale otra vez con el texto de extemporánea
+    (RE9502, o RE9501 en los escritos viejos), sigue EXTEMPORANEA.
     """
     actual = (glosa.estado or "").upper()
     if _veredicto_de_la_eps(glosa):
@@ -6778,6 +7405,9 @@ def _estado_tras_reanalizar(glosa, estado_de_la_plata: str) -> str:
     if estado_de_la_plata in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
         return estado_de_la_plata
     if actual in ("ACEPTADA", "PARCIALMENTE_ACEPTADA", "RADICADA", ""):
+        return "RESPONDIDA"
+    codigo = (codigo_nuevo or "").strip().upper()
+    if actual == "EXTEMPORANEA" and codigo and codigo not in ("RE9502", "RE9501"):
         return "RESPONDIDA"
     return glosa.estado
 
@@ -7003,6 +7633,9 @@ async def _soportes_para_rehacer(
     )
 
     await indice_caliente_sin_congelar(al_esperar=al_esperar_el_indice)
+    from app.services import tiempos_del_analisis
+
+    tiempos_del_analisis.tramo("indice")
     try:
         en_el_indice: Optional[int] = len(get_indexer().lookup(factura, auto_rebuild=False) or [])
     except Exception:  # noqa: BLE001 — sin la cuenta, la pantalla dice lo general
@@ -7183,7 +7816,7 @@ async def _correr_reanalisis_en_fondo(
         try:
             cerrar()
         except Exception:  # noqa: BLE001
-            pass
+            pass  # adorno: si falla, no pasa nada (cerrar al final)
 
 
 @router.post("/{glosa_id}/reanalizar")
@@ -7234,6 +7867,13 @@ async def _reanalizar_impl(
     quien espera lo pueda decir. `al_leer_los_soportes()`: justo antes de leer
     los soportes de la factura, que con los folios tarda 1 o 2 minutos.
     """
+    # 04-12-2026: «Re-analizar» también deja en el registro cuánto tardó cada parte,
+    # como «Analizar» (`[TIEMPOS]`), con su propio número de pedido. Antes no se podía
+    # medir: `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` no lo veía.
+    from app.services import tiempos_del_analisis
+
+    req_id = set_request_id()
+    _cronometro = tiempos_del_analisis.empezar()
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
@@ -7282,8 +7922,11 @@ async def _reanalizar_impl(
                     partes.append(c.observacion_eps)
                 if c.valor_objetado and float(c.valor_objetado) > 0:
                     partes.append(f"Valor objetado: ${int(c.valor_objetado):,}".replace(",", "."))
-        except Exception:
-            pass
+        except Exception as _e_a3_conceptos:
+            # Antes se callaba (A3 del plan, 27-11-2026).
+            logger.warning(
+                f"[REANALIZAR] no se pudo armar el texto con los conceptos de la glosa: {_e_a3_conceptos}"
+            )
         texto_para_ia = " - ".join(p for p in partes if p and str(p).strip())
         # Salvaguarda final
         if len(texto_para_ia) < 30:
@@ -7411,6 +8054,7 @@ async def _reanalizar_impl(
     contrato_repo = ContratoRepository(db)
     contratos = contrato_repo.como_dict()
 
+    tiempos_del_analisis.tramo("revisar")
     (
         contexto_soportes,
         avisos_de_los_soportes,
@@ -7448,7 +8092,8 @@ async def _reanalizar_impl(
         )
         hint_gestor = patron.get("hint_para_prompt", "") or ""
     except Exception:
-        pass
+        pass  # adorno: si falla, no pasa nada (sin el estilo del gestor, se analiza igual)
+    tiempos_del_analisis.tramo("tarifa")
     resultado = await service.analizar(
         glosa_input,
         contexto_soportes,
@@ -7456,6 +8101,7 @@ async def _reanalizar_impl(
         info_tarifa=info_tarifa_pre,
         hint_gestor=hint_gestor,
     )
+    tiempos_del_analisis.tramo("ia")
     # Lo que no se pudo leer de los soportes y lo que pasó con el mapa de
     # folios va en la respuesta (`avisos`), y la pantalla lo pinta en la
     # tarjeta «Los soportes de este re-análisis» (`paNotaDeSoportes`). El
@@ -7509,10 +8155,11 @@ async def _reanalizar_impl(
             glosa.valor_objetado = plata["val_obj_leido"]
         glosa.valor_aceptado = plata["val_ac"]
         _cod = re.search(r"\bRE\d{4}\b", plata["tipo_final"] or "")
+        _codigo_nuevo = _cod.group(0) if _cod else plata["cod_resp_acept"]
         cambiar_lo_que_no_es_el_papel(
             glosa,
-            estado=_estado_tras_reanalizar(glosa, plata["estado"]),
-            codigo=_cod.group(0) if _cod else plata["cod_resp_acept"],
+            estado=_estado_tras_reanalizar(glosa, plata["estado"], _codigo_nuevo),
+            codigo=_codigo_nuevo,
         )
     glosa.dictamen_generado_en = datetime.now(_tz.utc)
     glosa.tipo_analisis = resultado.tipo if hasattr(glosa, "tipo_analisis") else None
@@ -7556,6 +8203,8 @@ async def _reanalizar_impl(
         ),
     )
 
+    tiempos_del_analisis.tramo("guardar")
+    logger.info(f"[{req_id}] Re-análisis {_cronometro.renglon()}")
     return {
         "message": "Glosa reanalizada",
         "glosa_id": glosa.id,
@@ -7912,47 +8561,35 @@ def descargar_dictamen_pdf_radicable(
     """
     from fastapi.responses import StreamingResponse
 
-    from app.services.dictamen_pdf import generar_pdf_dictamen, nombre_archivo_pdf
-
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
     if not glosa:
         raise HTTPException(404, "Glosa no encontrada")
-    # 23-11-2026 (PN-82): la glosa del libro cuyos conceptos se contestaron en
-    # «Analizar» sale con un PDF de todos sus conceptos, como el consolidado del
-    # lote, con lo último que se respondió en cada uno.
-    papel = _rdc.papel_de_la_glosa_del_libro(db, glosa)
-    if papel is not None and papel[0]:
-        from app.services.dictamen_pdf import generar_pdf_consolidado, nombre_archivo_consolidado
-
-        hojas, faltan = papel
-        pdf_bytes = generar_pdf_consolidado(
-            hojas, faltan, elaborado=(current_user.nombre or current_user.email or "")
-        )
-        return StreamingResponse(
-            iter([pdf_bytes]),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{nombre_archivo_consolidado(glosa.factura or "")}"'
-                )
-            },
-        )
+    hecho = _pdf_radicable(db, glosa, elaborado=(current_user.nombre or current_user.email or ""))
     # 14-10-2026: el letrero «Pendiente de análisis» del importador no es un
     # dictamen: se trata igual que el campo vacío (`sin_dictamen_real`).
-    if sin_dictamen_real(glosa.dictamen):
+    if hecho is None:
         raise HTTPException(
             404,
             "La glosa no tiene dictamen generado (el campo está vacío o tiene el aviso "
             "«Pendiente de análisis») — genera la respuesta antes de descargar el PDF radicable",
         )
-
-    pdf_bytes = generar_pdf_dictamen(glosa)
-    fname = nombre_archivo_pdf(glosa)
+    pdf_bytes, fname = hecho
     return StreamingResponse(
         iter([pdf_bytes]),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+def _pdf_radicable(db: Session, glosa, elaborado: str = "") -> Optional[tuple[bytes, str]]:
+    """(el PDF radicable de la glosa, su nombre), o None si no tiene dictamen.
+
+    El mismo para el botón «PDF radicable» de la Bandeja, el paquete de «Radicar
+    respuestas por entidad» (`/lote/pdf-zip`) y el correo que envía el motor (P-258).
+    Vive en `app/services/pdf_radicable.py` desde el 26-11-2026."""
+    from app.services.pdf_radicable import pdf_radicable
+
+    return pdf_radicable(db, glosa, elaborado=elaborado)
 
 
 @router.get("/stats/por-codigo-respuesta")
@@ -10733,13 +11370,20 @@ def playbook_glosa(
         tono = "neutral"
         tono_motivo = "Sin patrón claro — defensa técnico-jurídica estándar."
 
-    # Próximo paso
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
+    # Próximo paso. 03-12-2026: con los días de hoy, como en la Bandeja. A la glosa que
+    # ya no compite contra el reloj (radicada en la entidad, anulada…) no se le dice
+    # «vencida» ni «crítica» por su número guardado.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
     estado_actual = (glosa.estado or "").upper()
     if estado_actual in ("LEVANTADA", "ACEPTADA", "RATIFICADA", "ARCHIVADA", "CONCILIADA"):
         proximo = "Glosa cerrada — solo lectura"
     elif estado_actual == "RESPONDIDA":
         proximo = "Esperando decisión de EPS — monitorear fecha_decision_eps"
+    elif not corre_el_plazo:
+        proximo = "El plazo del hospital ya no corre para esta glosa."
     elif dr is not None and dr < 0:
         proximo = "URGENTE: glosa vencida. Ejecutar respuesta definitiva HOY o se archiva."
     elif dr is not None and dr <= 3:
@@ -10959,7 +11603,8 @@ def asistente_ficha(
         en el par (eps, codigo_glosa)
       - alerta_dictamen: si está corto/vacío
       - factura_contexto: glosas hermanas en la factura
-      - urgencia: nivel según dias_restantes
+      - urgencia: nivel según los días que quedan HOY (los de la Bandeja);
+        CERRADA si el plazo del hospital ya no corre
       - acciones_sugeridas: lista priorizada
     """
     glosa = GlosaRepository(db).obtener_por_id(glosa_id)
@@ -11018,14 +11663,15 @@ def asistente_ficha(
         .all()
     )
     for c in casos_q:
-        d = c.dictamen or ""
         casos.append(
             {
                 "glosa_id": c.id,
                 "estado": c.estado,
                 "valor_objetado": int(float(c.valor_objetado or 0)),
                 "valor_recuperado": int(float(c.valor_recuperado or 0)),
-                "dictamen_extracto": (d[:160] + ("…" if len(d) > 160 else "")),
+                # El comienzo del TEXTO del dictamen. Antes eran los primeros 160
+                # caracteres del HTML, y en la tarjeta se leía «<div style=…».
+                "dictamen_extracto": extracto_del_dictamen(c.dictamen, 160),
             }
         )
 
@@ -11081,8 +11727,17 @@ def asistente_ficha(
         }
 
     # ─── Urgencia ─────
-    dr = glosa.dias_restantes if glosa.dias_restantes is not None else None
-    if dr is None:
+    # 03-12-2026: los días de HOY, los mismos de la Bandeja. Aquí se leía el número
+    # guardado: con la HUS0000573099 de POSITIVA decía «Vence en 10 días» mientras la
+    # Bandeja decía «2 DÍAS». Lo que guarda «Analizar» es lo que le quedaba a la
+    # entidad de sus 20 días cuando glosó, no el plazo del hospital.
+    from app.services.motor_vencimientos import esta_en_juego
+
+    corre_el_plazo = esta_en_juego(glosa)
+    dr = dias_para_mostrar(glosa) if corre_el_plazo else None
+    if not corre_el_plazo:
+        urgencia = {"nivel": "CERRADA", "mensaje": "El plazo del hospital ya no corre"}
+    elif dr is None:
         urgencia = {"nivel": "DESCONOCIDA", "mensaje": "Sin SLA registrada"}
     elif dr < 0:
         urgencia = {
@@ -11115,6 +11770,22 @@ def asistente_ficha(
                 "prioridad": 1,
                 "tipo": "INFO",
                 "mensaje": "Esta glosa ya está cerrada — solo lectura",
+            }
+        )
+    elif not corre_el_plazo:
+        radicada = "RADICADA_EN_EPS" in {
+            (glosa.estado or "").strip().upper(),
+            (glosa.workflow_state or "").strip().upper(),
+        }
+        acciones.append(
+            {
+                "prioridad": 1,
+                "tipo": "INFO",
+                "mensaje": (
+                    "La respuesta ya está radicada en la entidad: se espera su decisión"
+                    if radicada
+                    else "El plazo del hospital ya no corre para esta glosa"
+                ),
             }
         )
     else:
@@ -11231,8 +11902,7 @@ def casos_similares_resueltos(
 
     items = []
     for g in rows:
-        d = g.dictamen or ""
-        extracto = d[:200] + ("..." if len(d) > 200 else "")
+        extracto = extracto_del_dictamen(g.dictamen, 200)
         items.append(
             {
                 "glosa_id": g.id,
@@ -11470,7 +12140,7 @@ def _detalle_legible(crudo: Optional[str]) -> tuple[str, Optional[dict]]:
             if isinstance(datos, dict) and datos.get("resumen"):
                 return str(datos["resumen"]), datos
         except Exception:
-            pass
+            pass  # adorno: si falla, no pasa nada (se muestra el texto tal cual)
     return texto, None
 
 
@@ -11816,7 +12486,7 @@ def construir_expediente(glosa_id: int, db: Session, con_soportes: bool = True) 
             "estado": glosa.estado,
             "valor_objetado": float(glosa.valor_objetado or 0),
             "valor_aceptado": float(glosa.valor_aceptado or 0),
-            "dias_restantes": glosa.dias_restantes,
+            "dias_restantes": dias_para_mostrar(glosa),
             "auditor": glosa.auditor_email,
             # Como en la bandeja: el nombre del gestor antes que el correo.
             "responsable": glosa.gestor_nombre or glosa.responsable,

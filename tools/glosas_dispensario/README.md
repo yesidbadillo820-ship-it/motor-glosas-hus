@@ -19,8 +19,13 @@ Guía operativa del flujo: `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
 - **`gen_lote.py`** — genera el Excel de un lote:
 
   ```powershell
-  py tools\glosas_dispensario\gen_lote.py GLOSAS_DD_MES.xlsx respuestas_glosa_DISPENSARIO_DDMES.xlsx [dump.json] [--con-contrato]
+  py tools\glosas_dispensario\gen_lote.py GLOSAS_DD_MES.xlsx respuestas_glosa_DISPENSARIO_DDMES.xlsx [dump.json] [--con-contrato] [--todas-del-dispensario]
   ```
+
+  Si el export no trae la columna de la entidad (el DETALLE de 9 columnas del
+  DGH, 30-11-2026), el bot para: no adivina cuáles glosas son del Dispensario
+  (DS-01). Si todas lo son, se corre con `--todas-del-dispensario`, y el
+  resumen lo deja escrito.
 
   Por defecto ningún texto nombra el contrato 440, que rigió hasta el
   30-07-2026 (DS-09). `--con-contrato` es solo para lotes con servicios hasta
