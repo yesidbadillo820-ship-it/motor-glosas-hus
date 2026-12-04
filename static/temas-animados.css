@@ -1,0 +1,38 @@
+/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_animados.py (ahí está explicado).
+   El movimiento de los temas de color: el ambiente, la firma y la micro. */
+.ta-ambiente,.ta-firma{pointer-events:none;-webkit-user-select:none;user-select:none;overflow:hidden}
+.ta-ambiente{position:fixed;inset:0;z-index:-1;color:var(--ta-vivo,transparent)}
+.ta-con-firma{isolation:isolate}
+.ta-firma{position:absolute;inset:0;z-index:-1;color:var(--ta-firma,transparent)}
+.ta-ambiente svg,.ta-firma svg{display:block;width:100%;height:100%}
+.ta-ambiente path,.ta-firma path{fill:none;stroke:currentColor;stroke-linecap:round}
+html[data-skin] .ta-firma,html.embebida .ta-firma{display:none}
+html:has(#p-analizar.active) .ta-ambiente{display:none}
+html{--ta-paso:1}
+html[data-movimiento=suave]{--ta-paso:2}
+html[data-movimiento=quieto] .ta-ambiente *,html[data-movimiento=quieto] .ta-firma *,html[data-movimiento=suave] .ta-firma *{animation:none!important}
+html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.ta-ambiente *,.ta-firma *{animation:none!important}html[data-tema] .btn-primary:active{transform:none!important}}
+@media print{.ta-ambiente,.ta-firma{display:none!important}}
+.ta-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.ta-control b{font-size:.82rem}
+.ta-modo{font:inherit;font-size:.8rem;padding:6px 12px;cursor:pointer;color:var(--text,#131b2e);background:var(--bg-card,#fff);border:1px solid var(--border,#e4e6f2);border-radius:8px}
+.ta-modo:hover{border-color:var(--border-focus,#1d4ed8)}
+.ta-modo[aria-pressed=true]{outline:2px solid var(--border-focus,#1d4ed8);outline-offset:1px;font-weight:700}
+.ta-ayuda{flex-basis:100%;margin:0;font-size:.78rem;color:var(--text2,#444651)}
+
+/* azul-noche */
+html[data-tema="azul-noche"]{--ta-vivo:#b4defd;--ta-firma:#afbcfd}
+html[data-tema="azul-noche"] body.dark{--ta-vivo:#020f52;--ta-firma:#0421ae}
+.ta-figura{stroke-width:.6;opacity:.55}
+.ta-estrella{stroke-width:3;animation:ta-titilar calc(6s*var(--ta-paso)) ease-in-out infinite}
+.ta-brillante{stroke-width:5}
+.ta-firma .ta-estrella{stroke-width:2}
+.ta-despues{animation-delay:-2s}
+.ta-al-final{animation-delay:-4s}
+.ta-fugaz{stroke-width:1.2;opacity:0;animation:ta-fugaz calc(18s*var(--ta-paso)) linear infinite}
+.ta-ambiente .ta-fugaz{--ta-de:640px,40px;--ta-a:480px,105px}
+.ta-firma .ta-fugaz{--ta-de:980px,3px;--ta-a:920px,19px;stroke-width:.8;animation-delay:-9s}
+@keyframes ta-titilar{50%{opacity:.35}}
+@keyframes ta-fugaz{0%{opacity:0;transform:translate(var(--ta-de))}1.5%{opacity:1}7%,to{opacity:0;transform:translate(var(--ta-a))}}
+html[data-tema="azul-noche"][data-movimiento=festivo] .btn-primary:not(:disabled):active{transform:translateY(1px)}
