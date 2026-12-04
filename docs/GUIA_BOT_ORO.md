@@ -1354,12 +1354,32 @@ del 04-12 a las 10:58:
 - «SL Ruptura 3.756,24» tapaba «Máx. de la noche 3.754,24», que estaban a 2 USD;
   con el arreglo, la del máximo de la noche baja 1,41 USD;
 - «Máx. de ayer» (3.777,98) caía en el mismo precio que la orden de la Ruptura,
-  porque la orden va en el máximo del jueves; ahora queda unos 3 USD arriba.
+  porque la orden va en el máximo del jueves. Desde el arreglo de las 13:50 (el
+  párrafo siguiente), la etiqueta de la orden ya no va en esa columna, y la del
+  máximo de ayer se queda en su precio.
 
 Pine no sabe cuánto mide una etiqueta en la pantalla. La distancia mínima es el
 3,5 % de lo que recorrieron las velas, la EMA y el Supertrend en las últimas 120
 velas: ese día, a las 10:57, 2,82 USD. Si en otra captura todavía se montan, se
 sube ese 3,5 %.
+
+**La etiqueta de la orden de la Ruptura va encima de su línea, a la izquierda
+de la última vela.** La orden va en el máximo de las últimas 30 velas de 1 hora:
+arriba, donde está el tablero «Ahora». En la captura del 04-12 a las 13:50, de
+«Ruptura: compra si toca 3.777,98 · vale 4 velas de 1 h» solo se leía «Ruptura:
+compra si». La etiqueta mide unos 225 píxeles, y junto a la última vela solo
+quedaban 84 antes del tablero.
+
+- Mientras la orden espera, ninguna vela pasó de ese precio. A las 13:49, la más
+  alta de las últimas 120 fue 3.773,18 (a las 12:24). Encima de la línea y a la
+  izquierda de la última vela no hay velas que tapar, y el tablero queda lejos.
+- Lo mismo pasa con «Ruptura: comprada desde…», si el precio no ha vuelto a
+  pasar de la entrada.
+- Si alguna de las últimas 120 velas pasó del precio, la etiqueta va en la
+  columna, como las demás, para no tapar esas velas. A la orden le pasa cuando se
+  toca en la hora que corre, porque la compra se marca al cerrar la hora. En 5
+  semanas de Dukascopy pasó en 8 horas: 228 de 26.779 minutos con la orden en el
+  mapa.
 
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
