@@ -36,6 +36,14 @@ la IA— antes de leer el registro. Una prueba del 11-11 lo frenó: eso es la pr
 **P-185**, que está pendiente y decide Yesid. El cambio no se entregó. Quedó escrito, con
 sus pruebas, en la rama `opencode/el-primer-pedido-avisa-la-fecha-que-falta`, sin PR.
 
+**Lo que se encontró en el código.** El análisis de glosas busca el RIPS en un solo
+sitio: la carpeta de radicación. Y el RIPS de cada factura vive además en otro servidor,
+el de facturación electrónica, en la carpeta del mes de la factura. Lo dice el módulo que
+hizo el ADRES el 08-09 (`app/services/rips_localizador.py`), que sí lo busca allá. **Sin
+comprobar:** que esa sea la causa de los 154. Si lo es, el arreglo es del motor —que el
+análisis busque también allá— y no hay nada que decidir: la fecha sigue siendo la del
+RIPS (P-45).
+
 **Lo que sí se hizo: la medición dice a qué facturas les faltó la fecha, y por qué.**
 
 - En el bloque C, dos renglones nuevos:
@@ -49,16 +57,20 @@ sus pruebas, en la rama `opencode/el-primer-pedido-avisa-la-fecha-que-falta`, si
   - el archivo está y no sirve (no es un RIPS, no trae la fecha, es de otra factura);
   - el servidor tardó más de los 3 segundos que el motor espera;
   - hay dos archivos `.json` y el motor abre el que no es. Eso sería un arreglo del
-    motor, sin tener que decidir nada.
+    motor, sin tener que decidir nada;
+  - el RIPS que sirve está en el servidor de facturación electrónica. Lo busca allá
+    cuando la carpeta de radicación no da la fecha, 6 meses a cada lado de la fecha del
+    formulario. También sería un arreglo del motor.
 - Solo lee. Del paciente no saca nada. El número de la factura sale solo en esos dos
   sitios, porque hace falta para ir a buscar su RIPS.
 
 **Cómo se probó:**
 
-- 44 pruebas nuevas, con datos inventados; con las que había, 168.
-- Las grabaciones las escribe la grabadora del motor, y la lista de archivos, el
-  indexador del motor. Si el motor cambia un nombre, la prueba falla aquí y no en el PC.
-- Se deshizo cada regla nueva, de 33 maneras, y las pruebas lo notaron las 33. La primera
+- 66 pruebas nuevas, con datos inventados; con las que había, 190.
+- Las grabaciones las escribe la grabadora del motor; la lista de archivos, el indexador
+  del motor; y en el otro servidor busca el localizador del motor. Si el motor cambia un
+  nombre, la prueba falla aquí y no en el PC.
+- Se deshizo cada regla nueva, de 51 maneras, y las pruebas lo notaron las 51. La primera
   pasada dejó ver 6 que no se notaban: se escribieron sus pruebas.
 - **Sin comprobar:** en el PC, con las grabaciones y los RIPS de verdad.
 
@@ -70,20 +82,22 @@ nota: `2026-12-04_1242_siifa-los-centavos-de-la-hoja-resumen.md`.
   tres caminos están en el registro.
 - Correr en el PC, después de fusionar:
   `.\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-01 --rips`
-- Con lo que salga se sabe si es un arreglo del motor (lee mal el RIPS) o si el RIPS no
-  estaba.
+- Con lo que salga se sabe si es un arreglo del motor (el RIPS está en el otro servidor,
+  o el motor abre el archivo que no es) o si el RIPS no estaba en ninguna parte.
 - Siguen igual: varios análisis a la vez, y las glosas de tarifa sin IA.
 
 #### LO QUE SIGUE
-- Leer el bloque D del PC y arreglar lo que muestre.
+- Leer el bloque D del PC y arreglar lo que muestre. Si el RIPS está en el servidor de
+  facturación electrónica: que el análisis lo busque también allá, con tope de tiempo.
 - Si Yesid escoge un camino de P-185, sacar su PR.
 
 #### CHANGELOG
 - `tools/medir_tiempos_de_analizar.py`: lee del resultado grabado la fecha del RIPS, si
   quedó NO LISTO y si fue por afirmar el contrato sin la fecha. Bloque C con los dos
-  renglones nuevos. Opciones `--rips` e `--indice`, y el bloque D
-  (`archivos_en_el_indice`, `los_rips_que_lee_el_motor`, `leer_un_rips`,
-  `que_dice_el_rips`, `bloque_de_los_rips`).
+  renglones nuevos. Lee de lo que entró la fecha del formulario. Opciones `--rips` e
+  `--indice`, y el bloque D (`archivos_en_el_indice`, `los_rips_que_lee_el_motor`,
+  `leer_un_rips`, `que_dice_el_rips`, `_en_facturacion_electronica`,
+  `bloque_de_los_rips`).
 - `tools/MEDIR_TIEMPOS_DE_ANALIZAR.cmd` y `docs/TIEMPOS_DE_ANALIZAR.md`: cómo se pide, la
   tabla de lo que dice el bloque D y la lectura de la 1:15 p. m.
 - `docs/DECISIONES_DEL_AUDITOR.md`: P-309 y P-185 con la medición.

@@ -13901,11 +13901,16 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
          el mapa (28 análisis) y 1 min 16 s sin él (56).
        - Dos facturas analizadas al tiempo fueron a 1 min 2 s por análisis, y una sola, a
          1 min 10 s.
-       - *Sin comprobar:* por qué faltó la fecha. El comando dice ahora en qué facturas
-         faltó y cómo quedó cada escrito reescrito (LISTO o NO LISTO). Con `--rips` abre
-         el RIPS de esas facturas y dice si no está en la carpeta, si no es un RIPS, si
-         no trae la fecha o si el servidor tardó más de los 3 segundos que el motor
-         espera. Falta correrlo en el PC
+       - *Sin comprobar:* por qué faltó la fecha. Lo que se sabe del código: el análisis
+         de glosas busca el RIPS solo en la carpeta de radicación, y el RIPS de cada
+         factura vive además en el servidor de facturación electrónica
+         (`rips_localizador`, del ADRES, 08-09-2026). Si es eso, el arreglo es del motor
+         y no hay nada que decidir.
+       - El comando dice ahora en qué facturas faltó y cómo quedó cada escrito reescrito
+         (LISTO o NO LISTO). Con `--rips` abre el RIPS de esas facturas y dice si no está
+         en la carpeta, si no es un RIPS, si no trae la fecha o si el servidor tardó más
+         de los 3 segundos que el motor espera; y lo busca también en el servidor de
+         facturación electrónica. Falta correrlo en el PC
          (`bitacora/2026-12-04_1357_la-fecha-del-rips-por-que-la-ia-escribe-dos-veces.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
@@ -15668,6 +15673,9 @@ suyas. Lo de abajo está pendiente.
     que con el RIPS en el expediente no pasaba: ese día a esos análisis les faltó la
     fecha. *Sin comprobar:* por qué faltó, y cómo quedaron después del segundo escrito.
     Las dos cosas las dice ahora `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` con `--rips`.
+    **Antes de escoger, conviene ver ese resultado:** si el RIPS estaba en el servidor de
+    facturación electrónica, el motor lo puede leer de allá y esta pregunta queda solo
+    para las facturas que no tienen RIPS en ninguna parte.
     - Son tres caminos, y los tres siguen siendo de Yesid:
       1. como está: el segundo escrito, y NO LISTO si la IA insiste;
       2. sin el RIPS, el motor no le da el contrato a la IA (el de la pregunta de arriba);
@@ -15677,8 +15685,11 @@ suyas. Lo de abajo está pendiente.
          regla del 14-10 no cambia: si lo afirma, segundo escrito y NO LISTO.
     - El camino 3 está escrito y con sus pruebas en la rama
       `opencode/el-primer-pedido-avisa-la-fecha-que-falta`, **sin PR y sin fusionar**: se
-      empezó a escribir antes de leer esta pregunta, que era de Yesid. *Sin comprobar:*
-      cuánto baja el segundo escrito; eso solo se ve en el PC.
+      empezó a escribir antes de leer esta pregunta, que era de Yesid. **Está incompleto:**
+      cuando la base tiene la tarifa del servicio, el pedido sigue diciendo «Cita SIEMPRE
+      el contrato» al lado del aviso de no afirmarlo. Para que no se contradiga habría
+      que quitar también ese bloque, y eso ya es el camino 2. *Sin comprobar:* cuánto
+      baja el segundo escrito; eso solo se ve en el PC.
 
   *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
   `fecha_cierta` y el motor vuelve a frenarse solo.

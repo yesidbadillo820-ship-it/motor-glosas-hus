@@ -160,15 +160,25 @@ Lo que el bloque C no puede decir:
 
 ## El bloque D: por qué faltó la fecha del RIPS (`--rips`)
 
-Las grabaciones dicen en qué facturas faltó la fecha, y no por qué. Eso está en la
-carpeta de la factura. Con `--rips`, el comando toma las 8 facturas con más análisis sin
-la fecha y de cada una:
+Las grabaciones dicen en qué facturas faltó la fecha, y no por qué. Eso está en los
+archivos de la factura. El RIPS puede estar en dos sitios:
+
+- **La carpeta de radicación** (el servidor de soportes). Es donde lo busca hoy el
+  análisis de glosas.
+- **El servidor de facturación electrónica**, en la carpeta del mes de la factura
+  (`app/services/rips_localizador.py`, del 08-09-2026). Allá lo busca el módulo del ADRES.
+  **El análisis de glosas no busca allá.**
+
+Con `--rips`, el comando toma las 8 facturas con más análisis sin la fecha y de cada una:
 
 1. La busca en el índice de soportes que el motor guarda en el disco
    (`data\soportes_indice.json`). No recorre el servidor.
 2. Lista los archivos que el índice tiene como RIPS, en el orden en que los ve el motor.
    **El motor abre solo el primero.**
 3. Abre cada uno con el mismo lector del motor y dice qué trae.
+4. Si ninguno da la fecha, la busca en el servidor de facturación electrónica, 6 meses a
+   cada lado de la fecha del formulario (la de radicación o la de recepción, que es la
+   que quedó grabada), y abre el RIPS que encuentre.
 
 | Dice | Qué quiere decir |
 |---|---|
@@ -179,9 +189,13 @@ la fecha y de cada una:
 | es el RIPS de otra factura | El archivo tiene el número de esta factura en el nombre y el de otra por dentro |
 | se leyó en N s: el motor espera 3 s | El servidor tardó más de lo que el motor espera, y el análisis siguió sin la fecha |
 | El motor abre el primero, que no da la fecha, y el 2 sí | Es un arreglo del motor: que pruebe con los demás |
+| En el servidor de facturación electrónica: `Rips_….json` (carpeta del mes …): da la fecha | El RIPS que sirve está allá. Es un arreglo del motor: que el análisis lo busque también allá |
+| En el servidor de facturación electrónica: no está (se miró de … a …) | Tampoco está allá, en esos meses |
+| … no se buscó: este PC no lo tiene configurado | Falta `config\facturacion_electronica_root.txt` con la ruta del servidor |
 
-- Mientras abre los archivos avisa cuál va abriendo. Si el servidor no responde, espera
+- Mientras abre los archivos avisa cuál va abriendo. Si un servidor no responde, espera
   30 segundos por archivo y sigue.
+- Si la carpeta de radicación ya da la fecha, no busca en el otro servidor.
 - Usa el lector de RIPS del motor, así que corre con el Python del motor
   (`venv\Scripts\python.exe`). El lanzador ya lo escoge.
 - De un RIPS que no cumple la estructura sale solo el nombre del campo, no su valor.
@@ -240,7 +254,9 @@ En 109 de los 203 el pedido fue por una sola regla.
   PACTADA DE […] EN EL CONTRATO […] VIGENTE ENTRE…». El aviso de no afirmarlo llega solo
   en el segundo pedido. Comprobado en el código y con el detector del motor.
 - **Qué hacer con eso es la pregunta P-185**, que decide Yesid.
-- **Sin comprobar:** por qué faltó la fecha. Para eso es el bloque D.
+- **Sin comprobar:** por qué faltó la fecha. Para eso es el bloque D. Lo que se sabe: el
+  análisis de glosas busca el RIPS solo en la carpeta de radicación, y el RIPS de cada
+  factura vive además en el servidor de facturación electrónica.
 - **El mapa de folios no pesa.** En el lote de POSITIVA, lo demás tardó 1 min 14 s con el
   mapa (28 análisis) y 1 min 16 s sin él (56).
 - **Varios a la vez sí ayuda.** Dos facturas analizadas al tiempo: 34 análisis en 34 min

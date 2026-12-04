@@ -33,8 +33,9 @@ REM        Solo los ultimos 2 dias.
 REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --desde 2026-12-01 --hasta 2026-12-01 --rips
 REM        Ademas abre el RIPS de las facturas a las que les falto la
 REM        fecha del servicio y dice por que (bloque D). Lee el indice de
-REM        soportes del motor y esos RIPS del servidor; usa el lector de
-REM        RIPS del motor, asi que necesita el venv del motor.
+REM        soportes del motor y esos RIPS del servidor, y los busca
+REM        tambien en el servidor de facturacion electronica. Usa el
+REM        lector de RIPS del motor, asi que necesita el venv del motor.
 REM    .\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd --salida "D:\USUARIO CARTERA\Documents\tiempos.txt"
 REM        Lo mismo, y lo deja en ese archivo (fuera del repositorio).
 REM ====================================================================

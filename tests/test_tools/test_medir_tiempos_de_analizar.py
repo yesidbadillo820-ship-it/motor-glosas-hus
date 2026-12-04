@@ -279,12 +279,13 @@ def _grabar(
     pedido="",
     contexto="",
     resultado=None,
+    del_formulario=None,
 ):
     """Una grabación escrita por la grabadora del motor, con la hora que se le diga.
     `pedido`: lo que el motor le agrega al reintento; con una lista, lo que le agrega a
     cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA.
     `resultado`: lo demás que trae el resultado del análisis (la fecha del RIPS, si quedó
-    NO LISTO y por qué)."""
+    NO LISTO y por qué). `del_formulario`: las fechas que traía el formulario."""
     import sqlite3
 
     from app.services import grabadora_glosas as grab
@@ -295,7 +296,12 @@ def _grabar(
         agregados = list(pedido)
     numero = grab.guardar(
         {
-            "data": {"numero_factura": factura, "eps": eps, "tabla_excel": f"GLOSA DE {PACIENTE}"},
+            "data": {
+                "numero_factura": factura,
+                "eps": eps,
+                "tabla_excel": f"GLOSA DE {PACIENTE}",
+                **(del_formulario or {}),
+            },
             "contexto_pdf": contexto,
         },
         [
@@ -1624,6 +1630,9 @@ def servidor(tmp_path, monkeypatch):
     monkeypatch.setenv("SOPORTES_INDICE_RUTA", str(indice))
     sas.SoportesIndexer(raiz=str(raiz)).rebuild()
     assert indice.is_file()
+    # Sin el servidor de facturación electrónica, salvo en las pruebas que lo ponen.
+    monkeypatch.delenv("FACTURACION_ELECTRONICA_ROOT", raising=False)
+    monkeypatch.delenv("FE_ROOT", raising=False)
     return indice
 
 
@@ -1725,7 +1734,10 @@ class TestPorQueFaltoLaFechaDelRips:
 
     def test_dice_que_hay_en_la_carpeta_de_cada_factura(self, con_y_sin_fecha, servidor):
         texto = self._bloque(con_y_sin_fecha, servidor)
-        assert texto.startswith("D) POR QUÉ FALTÓ LA FECHA DEL RIPS (lo que hay hoy en la carpeta")
+        assert texto.startswith(
+            "D) POR QUÉ FALTÓ LA FECHA DEL RIPS (lo que hay hoy de cada factura, según el índice "
+            "de soportes del motor, armado el "
+        )
         assert f"{SIN_RIPS} · POSITIVA · sin la fecha en 5 de 5 análisis" in texto
         assert "RIPS en el índice: 1. El motor abre solo el primero." in texto
         assert "1. HUS990555.json (" in texto
@@ -1953,3 +1965,211 @@ class TestElComandoConRips:
         lanzador = (RAIZ / "tools" / "MEDIR_TIEMPOS_DE_ANALIZAR.cmd").read_text(encoding="utf-8")
         guia = (RAIZ / "docs" / "TIEMPOS_DE_ANALIZAR.md").read_text(encoding="utf-8")
         assert "--rips" in lanzador and "--rips" in guia
+
+
+# ── El RIPS también vive en el servidor de facturación electrónica ───────────────────────
+# `app/services/rips_localizador.py` (08-09-2026): «El RIPS de cada factura vive en un
+# servidor distinto al de los soportes de radicación», en la carpeta del mes de la factura.
+# El análisis de glosas busca el RIPS solo en la carpeta de radicación. El bloque D mira
+# los dos sitios, para saber con un caso real si la fecha que faltó estaba en el otro.
+
+RADICADA = {"fecha_radicacion": "2026-11-20", "fecha_recepcion": "2026-12-01"}
+
+
+@pytest.fixture
+def facturacion(tmp_path, monkeypatch, servidor):
+    """El servidor de facturación electrónica de juguete, con el RIPS de la factura que en
+    la carpeta de radicación no tiene uno que sirva. Está en la carpeta del mes anterior
+    al de la radicación."""
+    raiz = tmp_path / "factura_electronica"
+    carpeta = raiz / "202610" / "FACTURAS_SALUD" / SIN_RIPS / "RIPS"
+    carpeta.mkdir(parents=True)
+    (carpeta / f"Rips_{SIN_RIPS}.json").write_text(json.dumps(_un_rips(SIN_RIPS)), encoding="utf-8")
+    monkeypatch.setenv("FACTURACION_ELECTRONICA_ROOT", str(raiz))
+    return raiz
+
+
+def _una_sin_fecha(ruta, factura=SIN_RIPS, del_formulario=RADICADA, cuando=T0):
+    _grabar(
+        ruta, cuando, 9.0, [], factura=factura, resultado=SIN_FECHA, del_formulario=del_formulario
+    )
+    return ruta
+
+
+class TestElRipsEnFacturacionElectronica:
+    def _bloque(self, grabaciones, indice, **mas) -> str:
+        return "\n".join(
+            medir.bloque_de_los_rips(medir.leer_grabaciones(grabaciones), indice, **mas)
+        )
+
+    @pytest.mark.parametrize(
+        "del_formulario, fecha",
+        [
+            (RADICADA, "2026-11-20"),
+            ({"fecha_recepcion": "2026-12-01"}, "2026-12-01"),
+            ({"fecha_radicacion": None, "fecha_recepcion": "2026-12-01T00:00:00"}, "2026-12-01"),
+            (
+                {"fecha_radicacion": "no es una fecha", "fecha_recepcion": "2026-12-01"},
+                "2026-12-01",
+            ),
+            ({}, None),
+            ({"fecha_radicacion": "", "fecha_recepcion": ""}, None),
+        ],
+    )
+    def test_la_fecha_del_formulario_sale_de_la_grabacion(self, tmp_path, del_formulario, fecha):
+        """La de radicación o, sin ella, la de recepción: como la toma el motor."""
+        from datetime import date
+
+        ruta = _una_sin_fecha(tmp_path / "g.db", del_formulario=del_formulario)
+        (grabado,) = medir.leer_grabaciones(ruta)
+        assert grabado.fecha_del_formulario == (date.fromisoformat(fecha) if fecha else None)
+
+    def test_son_los_campos_del_formulario_del_motor(self):
+        from app.models.schemas import GlosaInput
+
+        assert {"fecha_radicacion", "fecha_recepcion"} <= set(GlosaInput.model_fields)
+
+    def test_el_rips_que_sirve_esta_en_facturacion_electronica(
+        self, tmp_path, servidor, facturacion
+    ):
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert (
+            f"Se busca también en el servidor de facturación electrónica ({facturacion}), 6 meses "
+            "a cada lado de la fecha del formulario. El análisis de glosas hoy no busca allá."
+            in texto
+        )
+        assert (
+            "1. HUS990555.json (" in texto and "no da la fecha: el archivo no es un RIPS" in texto
+        )
+        assert (
+            f"En el servidor de facturación electrónica: Rips_{SIN_RIPS}.json (carpeta del mes "
+            "202610): da la fecha: ingreso el 12/10/2026 (hospitalizacion)" in texto
+        )
+        assert (
+            "→ El RIPS que sirve está en el servidor de facturación electrónica, y el análisis "
+            "de glosas no lo busca allá: es un arreglo del motor." in texto
+        )
+        assert "Ninguno da la fecha" not in texto
+
+    def test_tampoco_esta_en_facturacion_electronica(self, tmp_path, servidor, facturacion):
+        ruta = tmp_path / "g.db"
+        _una_sin_fecha(ruta, factura=SOLO_PDF)
+        _una_sin_fecha(ruta, factura=CON_DOS_JSON, cuando=T0 + timedelta(hours=1))
+        texto = self._bloque(ruta, servidor)
+        assert (
+            "En el servidor de facturación electrónica: no está (se miró de 202605 a 202705)."
+            in texto
+        )
+        assert "→ No hay RIPS de esa factura: el motor no tiene de dónde sacarla." in texto
+        # La que tiene dos .json sigue diciendo lo suyo: el arreglo es otro.
+        assert "→ El motor abre el primero, que no da la fecha, y el 2 sí la da" in texto
+
+    def test_si_la_carpeta_de_radicacion_ya_da_la_fecha_no_se_busca_alla(
+        self, tmp_path, servidor, facturacion
+    ):
+        ruta = _una_sin_fecha(tmp_path / "g.db")
+        (servidor.parent / "radicacion_2026").joinpath(
+            "DICIEMBRE 2026 - SOPORTES RADICACION", "POSITIVA", "ENV-1", "HUS990555.json"
+        ).write_text(json.dumps(_un_rips(SIN_RIPS, "2026-11-03")), encoding="utf-8")
+        texto = self._bloque(ruta, servidor)
+        assert "ingreso el 03/11/2026" in texto and "→ Hoy el motor sí saca la fecha." in texto
+        assert "En el servidor de facturación electrónica:" not in texto
+
+    def test_sin_fecha_en_el_formulario_no_se_sabe_en_que_mes_buscar(
+        self, tmp_path, servidor, facturacion
+    ):
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db", del_formulario={}), servidor)
+        assert (
+            "En el servidor de facturación electrónica: no se buscó: la grabación no trae la "
+            "fecha de radicación ni la de recepción" in texto
+        )
+        assert "→ Ninguno da la fecha: el motor no tiene de dónde sacarla." in texto
+
+    @pytest.mark.parametrize("mes, esta", [("202605", True), ("202705", True), ("202604", False)])
+    def test_hasta_seis_meses_a_cada_lado(self, tmp_path, servidor, facturacion, mes, esta):
+        (facturacion / "202610").rename(facturacion / mes)
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert (f"(carpeta del mes {mes}): da la fecha" in texto) is esta
+        assert ("no está (se miró de 202605 a 202705)" in texto) is not esta
+
+    def test_el_rips_de_alla_que_no_sirve(self, tmp_path, servidor, facturacion):
+        (
+            facturacion / "202610" / "FACTURAS_SALUD" / SIN_RIPS / "RIPS" / f"Rips_{SIN_RIPS}.json"
+        ).write_text(json.dumps(_un_rips("HUS0000111222")), encoding="utf-8")
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert "(carpeta del mes 202610): es el RIPS de otra factura (HUS0000111222)" in texto
+        assert "→ Ninguno da la fecha: el motor no tiene de dónde sacarla." in texto
+
+    def test_sin_configurar_lo_dice_una_sola_vez(self, con_y_sin_fecha, servidor):
+        texto = self._bloque(con_y_sin_fecha, servidor)
+        assert (
+            texto.count(
+                "En el servidor de facturación electrónica no se buscó: este PC no lo tiene "
+                "configurado (config\\facturacion_electronica_root.txt)."
+            )
+            == 1
+        )
+        assert "En el servidor de facturación electrónica: " not in texto
+
+    def test_no_se_puede_llegar_al_servidor(self, tmp_path, servidor, monkeypatch):
+        monkeypatch.setenv("FACTURACION_ELECTRONICA_ROOT", str(tmp_path / "no_existe"))
+        texto = self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert "En el servidor de facturación electrónica: No se puede llegar al servidor" in texto
+
+    def test_el_servidor_que_no_responde_no_deja_el_comando_esperando(self, tmp_path, servidor):
+        import threading
+        from types import SimpleNamespace
+
+        suelta = threading.Event()
+
+        def colgado(_factura, _fecha):
+            suelta.wait(5)
+            return SimpleNamespace(ruta="x", problema="")
+
+        try:
+            texto = self._bloque(
+                _una_sin_fecha(tmp_path / "g.db"),
+                servidor,
+                servidor_fe=("Z:/fe", colgado),
+                espera=0.05,
+            )
+        finally:
+            suelta.set()
+        assert "En el servidor de facturación electrónica: no respondió en " in texto
+        assert "→ Ninguno da la fecha" in texto
+
+    def test_el_buscador_que_revienta_se_dice_sin_su_texto(self, tmp_path, servidor):
+        def revienta(_factura, _fecha):
+            raise RuntimeError(f"no pude con {PACIENTE}")
+
+        texto = self._bloque(
+            _una_sin_fecha(tmp_path / "g.db"), servidor, servidor_fe=("Z:/fe", revienta)
+        )
+        assert (
+            "En el servidor de facturación electrónica: no se pudo buscar (RuntimeError)." in texto
+        )
+        assert PACIENTE not in texto
+
+    def test_el_buscador_es_el_del_motor(self, monkeypatch):
+        from app.services import rips_localizador
+
+        monkeypatch.setenv("FACTURACION_ELECTRONICA_ROOT", "Z:/de_prueba")
+        raiz, localizar = medir._localizador_del_motor()
+        assert raiz == rips_localizador.raiz_facturacion_electronica() == "Z:/de_prueba"
+        assert localizar.func is rips_localizador.localizar
+        assert localizar.keywords == {"meses_alrededor": medir.MESES_ALREDEDOR}
+
+    def test_avisa_que_esta_buscando(self, tmp_path, servidor, facturacion, capsys):
+        self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert f"…buscando {SIN_RIPS} en facturación electrónica" in capsys.readouterr().err
+
+    def test_no_cambia_nada_del_servidor(self, tmp_path, servidor, facturacion):
+        import hashlib
+
+        def huella() -> dict:
+            archivos = [p for p in facturacion.rglob("*") if p.is_file()]
+            return {str(a): hashlib.sha256(a.read_bytes()).hexdigest() for a in archivos}
+
+        antes = huella()
+        self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
+        assert huella() == antes and len(antes) == 1
