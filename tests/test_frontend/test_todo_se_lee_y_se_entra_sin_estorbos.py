@@ -28,7 +28,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -81,31 +80,26 @@ def _modulos_globales_de_node() -> str | None:
     return carpeta if carpeta and Path(carpeta, "playwright").is_dir() else None
 
 
-def _puerto_libre() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 def _medir_la_pantalla(carpeta: Path) -> dict:
     modulos = _modulos_globales_de_node()
     if not modulos:
         pytest.skip("no hay node con Playwright en este equipo")
-    puerto = _puerto_libre()
     entorno = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_"))}
     motor = subprocess.Popen(
-        [sys.executable, str(NAVEGADOR / "motor_de_prueba.py"), str(carpeta), str(puerto)],
+        # Puerto 0: el sistema escoge uno libre y el motor escribe cuál fue.
+        [sys.executable, str(NAVEGADOR / "motor_de_prueba.py"), str(carpeta), "0"],
         env=entorno,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    base = f"http://127.0.0.1:{puerto}"
     try:
+        aviso = carpeta / "puerto.txt"
         limite = time.time() + 300
         while time.time() < limite:
             if motor.poll() is not None:
                 pytest.fail("el motor de prueba se cerró al arrancar")
             try:
+                base = f"http://127.0.0.1:{int(aviso.read_text(encoding='utf-8'))}"
                 urllib.request.urlopen(base + "/", timeout=5)
                 if (carpeta / "clave.txt").exists():
                     break

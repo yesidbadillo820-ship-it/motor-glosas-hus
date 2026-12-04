@@ -11,6 +11,9 @@ Lo usan las pruebas de `tests/test_frontend/` que miden la pantalla con un
 navegador. Se corre así:
 
     python tests/test_frontend/navegador/motor_de_prueba.py <carpeta> <puerto>
+
+Con el puerto 0 el sistema escoge uno libre; el que quede se escribe en
+`<carpeta>/puerto.txt` (`arranque.py`).
 """
 
 import os
@@ -111,6 +114,6 @@ for nombre, email, rol in (
 db.commit()
 db.close()
 
-import uvicorn  # noqa: E402
+from arranque import servir  # noqa: E402
 
-uvicorn.run(app, host="127.0.0.1", port=PUERTO, log_level="warning")
+servir(app, CARPETA, PUERTO)

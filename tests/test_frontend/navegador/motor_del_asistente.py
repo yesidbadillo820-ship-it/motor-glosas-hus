@@ -11,6 +11,9 @@ lo radicado en Y: son los de verdad, sobre esas carpetas: la pantalla se prueba
 contra el proceso real, no contra respuestas armadas.
 
     python tests/test_frontend/navegador/motor_del_asistente.py <carpeta> <puerto>
+
+Con el puerto 0 el sistema escoge uno libre; el que quede se escribe en
+`<carpeta>/puerto.txt` (`arranque.py`).
 """
 
 import os
@@ -128,6 +131,6 @@ rips_localizador.raiz_facturacion_electronica = lambda: str(net22)
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")
 
-import uvicorn  # noqa: E402
+from arranque import servir  # noqa: E402
 
-uvicorn.run(app, host="127.0.0.1", port=PUERTO, log_level="warning")
+servir(app, CARPETA, PUERTO)

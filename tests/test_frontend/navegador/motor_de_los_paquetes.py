@@ -12,6 +12,9 @@ el proceso real, no contra respuestas armadas. El día se deja fijo (el
 04-11-2026) para que los 22 días hábiles no dependan de cuándo corra la prueba.
 
     python tests/test_frontend/navegador/motor_de_los_paquetes.py <carpeta> <puerto>
+
+Con el puerto 0 el sistema escoge uno libre; el que quede se escribe en
+`<carpeta>/puerto.txt` (`arranque.py`).
 """
 
 import os
@@ -105,6 +108,6 @@ radicar_facturas.hoy = lambda: HOY
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")
 
-import uvicorn  # noqa: E402
+from arranque import servir  # noqa: E402
 
-uvicorn.run(app, host="127.0.0.1", port=PUERTO, log_level="warning")
+servir(app, CARPETA, PUERTO)

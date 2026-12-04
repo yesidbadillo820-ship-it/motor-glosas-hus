@@ -190,6 +190,40 @@ Comprobado: la prueba pasa 27 de 27 y `ruff` de lint y de formato, en verde. El
 CI sigue sin arrancar por la facturación de GitHub, así que allá no se ha
 corrido todavía.
 
+#### LOS DEMÁS MOTORES DE PRUEBA TAMBIÉN DEJAN SU PUERTO ESCRITO (04-12, noche)
+
+Yesid: «En las otras pruebas del navegador también se aparta un puerto y se
+suelta antes de arrancar el motor, con la misma carrera que acabo de quitar en
+la landing. Revísalas y aplícales la misma idea donde se pueda, y vuelve a
+correr la prueba de la landing».
+
+Así estaban cinco pruebas del navegador:
+`test_todo_se_lee_y_se_entra_sin_estorbos.py`, `test_la_pagina_se_recarga_sola.py`,
+`test_preparar_paquete_en_la_pantalla.py`,
+`test_radicacion_y_plazos_como_asistente.py` y
+`test_la_bandeja_recuerda_donde_estaba.py`. Todas pedían un puerto libre, lo
+soltaban y se lo pasaban al motor de prueba (`navegador/motor_*.py`), que es otro
+proceso; en ese hueco otro programa podía quedarse con el puerto y el motor no
+arrancaba.
+
+Ahora: la prueba le pasa «0» al motor y espera a que él escriba el puerto que le
+tocó en `<carpeta>/puerto.txt`. El motor lo hace desde un solo lugar nuevo,
+`navegador/arranque.py` (su función `servir`), que usan los cuatro motores de
+prueba; ahí el puerto lo escoge el sistema al abrir y se escribe el que fue.
+También se fue `_puerto_libre()` de las pruebas, que ya no hace falta.
+
+Quedan como estaban, porque ya escogen el puerto sin hueco:
+`tests/correo_falso.py` (el servidor de correo y el Google de mentira, con el
+puerto leído del propio servidor) y `puerto_cerrado()`, que a propósito aparta y
+suelta uno para probar «sin conexión».
+
+Comprobado aquí: la landing pasa 27 de 27; `test_preparar_paquete_en_la_pantalla.py`
+pasa 18 de 18 y `test_la_bandeja_recuerda_donde_estaba.py` 34 de 34 (los dos
+arrancan su motor por el camino nuevo); un `motor_de_prueba.py` arrancado a mano
+con puerto 0 dejó `puerto.txt` con 45943 y la página salió 200 `text/html`; y
+`ruff` de lint y formato, en verde. El CI sigue sin arrancar por la facturación
+de GitHub, así que allá no se ha corrido todavía.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
@@ -207,3 +241,13 @@ corrido todavía.
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: el motor arranca con
   el puerto 0 y la prueba lee el puerto real cuando ya está arriba, sin apartar
   uno antes y dejar la carrera.
+- `tests/test_frontend/navegador/arranque.py` (nuevo): los motores de prueba
+  reciben el puerto 0 y dejan el que les tocó en `puerto.txt`.
+- `tests/test_frontend/navegador/motor_de_prueba.py`,
+  `motor_de_la_bandeja.py`, `motor_del_asistente.py` y
+  `motor_de_los_paquetes.py`: arrancan con `arranque.servir`.
+- `tests/test_frontend/test_todo_se_lee_y_se_entra_sin_estorbos.py`,
+  `test_la_pagina_se_recarga_sola.py`, `test_preparar_paquete_en_la_pantalla.py`,
+  `test_radicacion_y_plazos_como_asistente.py` y
+  `test_la_bandeja_recuerda_donde_estaba.py`: leen el puerto de `puerto.txt` y se
+  fue `_puerto_libre()`.

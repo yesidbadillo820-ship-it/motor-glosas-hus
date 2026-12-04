@@ -34,7 +34,6 @@ from test_la_pagina_se_recarga_sola import (
     NAVEGADOR,
     _guion_en_el_navegador,
     _modulos_de_node,
-    _puerto_libre,
 )
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -124,22 +123,23 @@ def arrancar_el_motor_de_la_bandeja(tmp_path_factory, **extra: str):
     if not modulos:
         pytest.skip("no hay node con Playwright en este equipo")
     carpeta = tmp_path_factory.mktemp("bandeja_direccion")
-    puerto = _puerto_libre()
     entorno = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_"))}
     entorno.update(extra)
     motor = subprocess.Popen(
-        [sys.executable, str(NAVEGADOR / "motor_de_la_bandeja.py"), str(carpeta), str(puerto)],
+        # Puerto 0: el sistema escoge uno libre y el motor escribe cuál fue.
+        [sys.executable, str(NAVEGADOR / "motor_de_la_bandeja.py"), str(carpeta), "0"],
         env=entorno,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    base = f"http://127.0.0.1:{puerto}"
     try:
+        aviso = carpeta / "puerto.txt"
         limite = time.time() + 300
         while time.time() < limite:
             if motor.poll() is not None:
                 pytest.fail("el motor de prueba se cerró al arrancar")
             try:
+                base = f"http://127.0.0.1:{int(aviso.read_text(encoding='utf-8'))}"
                 urllib.request.urlopen(base + "/", timeout=5)
                 if (carpeta / "clave.txt").exists():
                     break

@@ -27,6 +27,9 @@ Levanta el motor de verdad, como `motor_de_prueba.py`, con:
 Lo usa `tests/test_frontend/test_la_bandeja_recuerda_donde_estaba.py`. Se corre así:
 
     python tests/test_frontend/navegador/motor_de_la_bandeja.py <carpeta> <puerto>
+
+Con el puerto 0 el sistema escoge uno libre; el que quede se escribe en
+`<carpeta>/puerto.txt` (`arranque.py`).
 """
 
 import os
@@ -407,6 +410,6 @@ db.close()
 # La clave se escribe al final: es la señal de que todo quedó listo.
 (CARPETA / "clave.txt").write_text(clave, encoding="utf-8")
 
-import uvicorn  # noqa: E402
+from arranque import servir  # noqa: E402
 
-uvicorn.run(app, host="127.0.0.1", port=PUERTO, log_level="warning")
+servir(app, CARPETA, PUERTO)
