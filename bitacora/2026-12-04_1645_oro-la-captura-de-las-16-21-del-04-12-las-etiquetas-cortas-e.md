@@ -72,12 +72,17 @@ quedaron en la vela de las 18:02 del domingo. Pasaba todos los días, en la últ
 - Si el tablero está apagado, la punta del cono dice «Al cierre» en vez de «En 1 h».
 
 **Cómo se comprobó.** Pasan las 24 pruebas del mapa (3 nuevas) y las 417 del oro, y el lector de Pine
-(pynescript) lee el script sin error. TradingView no se puede compilar desde aquí.
+(pynescript) lee el script sin error. Verificación completa (`bash scripts/verificar.sh`): **VERDE**,
+37.965 pruebas pasadas y 209 saltadas (15 min 12 s), sobre el commit e9281a9d.
+
+Después se encontró cómo compilar con el compilador de TradingView, el mismo del editor, sin entrar a la
+cuenta y quitando los comentarios (que llevan el nombre de Yesid). Este script compila sin errores y sin
+avisos. Con eso arranca el banco de pruebas que pidió Yesid (nota aparte).
 
 #### PENDIENTE
 
-- Yesid tiene que pegar el script nuevo y mandar una captura. Si al guardarlo sale un error, que mande el
-  mensaje. En la captura debe verse:
+- Este script no se le manda solo. Yesid pidió no recibir un script y un PR por cada foto, así que va con
+  el banco de pruebas, en un solo script (nota aparte). Cuando lo pegue, en la captura debe verse:
   - «Compra posible > …» o «Venta posible < …» completa, sin el lote;
   - el cono sin rayas verticales en la última hora de la sesión.
 - Ver en MetaTrader (demo) a qué hora y a qué precio salió la Ruptura de hoy. Con horas en punto la cuenta
