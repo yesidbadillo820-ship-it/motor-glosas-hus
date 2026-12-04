@@ -86,10 +86,9 @@ Qué se hizo:
   preparar las herramientas. Va en el flujo y no se deja a la imagen del runner,
   porque esa cambia sola.
 - `scripts/preparar_entorno_pruebas.sh`: sección nueva «Playwright con su
-  Chromium». Mira primero si el navegador abre de verdad; si falta el paquete lo
-  instala (`npm install -g`), si falta el navegador lo baja (`install chromium`) y
-  si no arranca pide las bibliotecas del sistema (`install-deps`). Es el mismo
-  script del CI y del gate local, así que también sirve en el PC.
+  Chromium». Si falta el paquete lo instala (`npm install -g`) y luego deja el
+  navegador con sus bibliotecas del sistema (`install --with-deps chromium`). Es
+  el mismo script del CI y del gate local, así que también sirve en el PC.
 - La «Comprobación» del final: en el CI (donde va
   `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1`) que falte el navegador es un FALLO; en un PC
   sin node es apenas un aviso y el gate no se pone rojo por eso.
@@ -101,6 +100,29 @@ Qué se hizo:
 Comprobado aquí: el script es sintaxis válida, la sección nueva corre y avisa sin
 romper cuando no puede instalar, `ci.yml` sigue siendo YAML válido y la prueba de
 la landing pasa 24 de 24.
+
+#### UNA SOLA VEZ SE PRUEBA EL NAVEGADOR (04-12, tarde)
+
+Yesid: «Simplifica la preparación del navegador en
+`scripts/preparar_entorno_pruebas.sh`: hoy Chromium se prueba dos veces, una para
+decidir qué instalar y otra al final. Deja una sola comprobación y vuelve a
+correr la prueba de la landing».
+
+Así estaba: `navegador_abre()` en la sección de instalación (para decidir si
+bajaba el navegador o las bibliotecas) y otra vez en la «Comprobación» del final,
+con el mismo guion escrito dos veces en dos lenguajes; si una de las dos veía algo
+distinto, el script se contradecía.
+
+Ahora: abre el navegador UNA sola vez, al final de la sección, y su resultado
+queda en `MOTIVO_NAVEGADOR`. La «Comprobación» lee ese motivo y no vuelve a abrir
+nada: en el CI sigue siendo FALLO y en un PC aviso, igual que antes. Las
+descargas se hacen antes de esa prueba y son de sí o sí (`install --with-deps
+chromium`); donde no hay permiso de administrador se baja solo el navegador.
+
+Comprobado: sintaxis válida; con las bibliotecas del sistema la sección dice «el
+navegador abre», sin ellas dice el motivo y no rompe; la «Comprobación» sale en
+rojo con `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1` y en aviso sin él; y la prueba de la
+landing pasa 24 de 24.
 
 OJO: los chequeos del PR #1418 salieron en ROJO porque GitHub no arrancó ningún
 trabajo —«recent account payments have failed or your spending limit needs to be

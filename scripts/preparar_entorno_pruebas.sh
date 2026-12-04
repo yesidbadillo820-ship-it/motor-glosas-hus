@@ -113,9 +113,14 @@ echo "== Playwright con su Chromium (las pruebas de navegador) =="
 # `actions/setup-node` (viene con el flujo, antes de este paso).
 #
 # El navegador necesita bibliotecas del sistema (libnss3, libgbm…). Si falta
-# alguna, el navegador no arranca: ahí se piden con `install-deps`, que usa
-# apt-get y pide ser administrador. Sin permiso para eso se avisa y se sigue;
-# la «Comprobación» del final es la que decide si el entorno quedó en rojo.
+# alguna, el navegador no arranca, y ese es justo el caso que deja la prueba
+# saltándose sin que nadie se entere. Por eso se bajan juntos con
+# `install --with-deps chromium`, que usa apt-get y pide ser administrador;
+# donde no hay permiso para eso se baja solo el navegador.
+#
+# Abrir el navegador se prueba UNA sola vez (ver `navegador_abre`), y el
+# resultado queda en MOTIVO_NAVEGADOR para la «Comprobación» del final. Antes
+# se probaba dos veces, aquí y allá, y las dos tenían que coincidir.
 NODE_BIN="$(command -v node || true)"
 NPM_BIN="$(command -v npm || true)"
 
@@ -124,22 +129,29 @@ modulos_de_node() {
   "$NPM_BIN" root -g 2>/dev/null
 }
 
-# ¿El navegador abre de verdad? No basta con que el paquete esté: sin las
-# bibliotecas del sistema `launch` falla, y ese es justo el caso que deja la
-# prueba saltándose sin que nadie se entere.
+# La única prueba de que el navegador abre de verdad. No basta con que el
+# paquete esté: sin las bibliotecas del sistema `launch` falla. Cuando no abre,
+# deja el motivo en MOTIVO_NAVEGADOR; vacío quiere decir que sí abre.
+MOTIVO_NAVEGADOR=""
 navegador_abre() {
-  local modulos="$1"
-  [ -n "$NODE_BIN" ] && [ -n "$modulos" ] && [ -d "$modulos/playwright" ] || return 1
-  "$NODE_BIN" -e '
+  local modulos="$1" salida
+  MOTIVO_NAVEGADOR=""
+  if [ -z "$NODE_BIN" ] || [ -z "$modulos" ] || [ ! -d "$modulos/playwright" ]; then
+    MOTIVO_NAVEGADOR="no está instalado playwright"
+    return 1
+  fi
+  if ! salida="$("$NODE_BIN" -e '
     const pw = require(process.argv[1]);
     pw.chromium.launch().then((b) => b.close()).then(() => process.exit(0))
       .catch((e) => { console.error(String(e.message).split("\n")[0]); process.exit(1); });
-  ' "$modulos/playwright" >/dev/null 2>&1
+  ' "$modulos/playwright" 2>&1 >/dev/null)"; then
+    MOTIVO_NAVEGADOR="el navegador no abre: $(printf '%s' "$salida" | head -n 1)"
+    return 1
+  fi
 }
 
-if navegador_abre "$(modulos_de_node)"; then
-  echo "   Ya está listo, no hay nada que instalar."
-elif [ -z "$NODE_BIN" ] || [ -z "$NPM_BIN" ]; then
+if [ -z "$NODE_BIN" ] || [ -z "$NPM_BIN" ]; then
+  MOTIVO_NAVEGADOR="no hay node ni npm en esta máquina"
   avisar "no hay node ni npm en esta máquina: las pruebas de navegador se van a saltar. En el CI los pone actions/setup-node."
 else
   MODULOS="$(modulos_de_node)"
@@ -152,27 +164,35 @@ else
         "$NPM_BIN" install -g --no-fund --no-audit playwright
       elif sudo -n true 2>/dev/null; then
         sudo "$NPM_BIN" install -g --no-fund --no-audit playwright
-      else
-        avisar "npm no pudo instalar playwright y aquí no se puede como administrador. Si no queda, las pruebas de navegador se saltan."
       fi
     fi
     MODULOS="$(modulos_de_node)"
   fi
-  if [ -d "$MODULOS/playwright" ] && ! navegador_abre "$MODULOS"; then
-    echo "   Bajando el navegador (Chromium)…"
-    "$NODE_BIN" "$MODULOS/playwright/cli.js" install chromium || true
-    if ! navegador_abre "$MODULOS"; then
-      echo "   El navegador no arranca: faltan bibliotecas del sistema. Instalándolas…"
-      if [ "$(id -u)" -eq 0 ]; then
-        "$NODE_BIN" "$MODULOS/playwright/cli.js" install-deps chromium || true
-      elif sudo -n true 2>/dev/null; then
-        sudo "$NODE_BIN" "$MODULOS/playwright/cli.js" install-deps chromium || true
-      else
-        avisar "faltan bibliotecas del navegador y aquí no se pueden instalar como administrador. Si no quedan, las pruebas de navegador se saltan."
-      fi
+  if [ ! -d "$MODULOS/playwright" ]; then
+    MOTIVO_NAVEGADOR="no se pudo instalar playwright"
+    avisar "npm no pudo instalar playwright y aquí no se puede como administrador. Si no queda, las pruebas de navegador se saltan."
+  else
+    # Las dos bajadas de abajo son idempotentes: si el navegador y sus
+    # bibliotecas ya están, no gastan red.
+    echo "   Asegurando el navegador (Chromium) y sus bibliotecas del sistema…"
+    if [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then
+      SUDO=""
+      [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+      $SUDO "$NODE_BIN" "$MODULOS/playwright/cli.js" install --with-deps chromium || true
+    else
+      "$NODE_BIN" "$MODULOS/playwright/cli.js" install chromium || true
+    fi
+
+    if navegador_abre "$MODULOS"; then
+      echo "   Listo: el navegador abre."
+    else
+      echo "   El navegador no abre (el motivo exacto, abajo)."
+      avisar "las pruebas de navegador se van a saltar — $MOTIVO_NAVEGADOR"
     fi
   fi
 fi
+# Para la «Comprobación» del final, que no vuelve a abrir el navegador.
+export MOTIVO_NAVEGADOR
 
 echo "== Comprobación =="
 "$PY" - <<'PY'
@@ -197,45 +217,17 @@ from nucleo import msg_tools  # noqa: E402
 if msg_tools.extract_msg is None:
     problemas.append("extract-msg no quedó instalado (msg_tools no lo encuentra)")
 
-# 04-12-2026 — PLAYWRIGHT CON CHROMIUM. Es obligatorio SOLO donde las
-# herramientas de prueba se exigen (el CI, que pone
-# EXIGIR_HERRAMIENTAS_DE_PRUEBA=1). En un PC sin node, o sin permiso para
-# instalar, la suite se salta las pruebas de navegador y el gate local no se
-# pone rojo por eso: ahí no dice nada del código.
+# 04-12-2026 — PLAYWRIGHT CON CHROMIUM. El navegador ya se abrió, una sola
+# vez, al dejarlo instalado arriba; el motivo por el que no abrió llegó aquí en
+# MOTIVO_NAVEGADOR. Aquí NO se vuelve a probar: sería la misma prueba dos
+# veces. Es obligatorio SOLO donde las herramientas de prueba se exigen (el CI,
+# que pone EXIGIR_HERRAMIENTAS_DE_PRUEBA=1). En un PC sin node, o sin permiso
+# para instalar, la suite se salta las pruebas de navegador y el gate local no
+# se pone rojo por eso: ahí no dice nada del código.
 import os  # noqa: E402
-import shutil  # noqa: E402
-import subprocess  # noqa: E402
 
 exigido = os.environ.get("EXIGIR_HERRAMIENTAS_DE_PRUEBA", "").strip() in ("1", "true", "TRUE")
-motivo_navegador = ""
-node, npm = shutil.which("node"), shutil.which("npm")
-if not node or not npm:
-    motivo_navegador = "no hay node ni npm en esta máquina"
-else:
-    try:
-        modulos = subprocess.run([npm, "root", "-g"], capture_output=True, text=True, timeout=60)
-        carpeta = modulos.stdout.strip()
-    except Exception as e:  # noqa: BLE001
-        carpeta, motivo_navegador = "", f"no se pudo preguntar por los módulos de node: {e}"
-    if not motivo_navegador and not (carpeta and os.path.isdir(os.path.join(carpeta, "playwright"))):
-        motivo_navegador = "no está instalado playwright"
-    elif not motivo_navegador:
-        abre = subprocess.run(
-            [
-                node,
-                "-e",
-                "const pw = require(process.argv[1]);"
-                "pw.chromium.launch().then((b) => b.close()).then(() => process.exit(0))"
-                '.catch((e) => { console.error(String(e.message).split("\\n")[0]); process.exit(1); });',
-                os.path.join(carpeta, "playwright"),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=180,
-        )
-        if abre.returncode != 0:
-            detalle = (abre.stderr or "").strip().splitlines()
-            motivo_navegador = "el navegador no abre: " + (detalle[0] if detalle else "sin detalle")
+motivo_navegador = os.environ.get("MOTIVO_NAVEGADOR", "").strip()
 
 if motivo_navegador:
     if exigido:
