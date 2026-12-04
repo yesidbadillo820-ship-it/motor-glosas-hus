@@ -112,7 +112,7 @@ import consolidar_certificados_nueva_eps as cons  # noqa: E402
 import responder_glosas_nueva_eps as nep  # noqa: E402
 from responder_glosas_nueva_eps import ErrorPortal, PlaywrightError  # noqa: E402
 
-VERSION = "03-12-2026-F"
+VERSION = "03-12-2026-G"
 
 PORTAL_BASE = nep.PORTAL_BASE
 RUTA_ENTRADA = "/cuentas/"
@@ -2418,6 +2418,8 @@ def escribir_leeme(salida: Path, cuenta: str, cifras: Cifras | None, excel: Path
         "  - CONSOLIDADO_CERTIFICADOS_NUEVA_EPS_<fecha>.xlsx: una fila por factura con el",
         "    lote, el número de radicado, el número de factura y el valor radicado. Su hoja",
         "    LEEME dice cómo se armó.",
+        "  - RESUMEN_CERTIFICADOS_NUEVA_EPS_<fecha>.xlsx: lo mismo en cinco hojas y con una",
+        "    tabla dinámica. Es el más fácil de leer; el consolidado es el detalle.",
         "  - _robot: el avance de cada cuenta (para seguir donde iba), el registro de cada",
         "    corrida y los pantallazos de los lotes que fallaron. No se borra mientras falte",
         "    algo por bajar. En _robot\\resumenes va lo que el robot leyó en el «Resumen» de",
@@ -2452,6 +2454,8 @@ def consolidar_al_final(salida: Path) -> Path | None:
     for linea in cons.resumen_en_texto(consolidado):
         logger.info(f"   {linea}")
     logger.info(f"   Consolidado: {ruta}")
+    # Y el resumen, de cinco hojas y con tabla dinámica (lo pidió Yesid el 03-12-2026).
+    cons.armar_el_resumen(ruta, decir=logger.info)
     return ruta
 
 

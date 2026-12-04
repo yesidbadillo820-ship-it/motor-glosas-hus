@@ -1,11 +1,12 @@
 LEEME - Certificados de radicación de NUEVA EPS (portal FACTRAMED)
-Versión del robot: 03-12-2026-F. Versión del consolidado: 03-12-2026-I.
+Versión del robot: 03-12-2026-G. Versión del consolidado: 03-12-2026-J.
+Versión del resumen: 03-12-2026-A.
 Guía armada el 03-12-2026.
 
 =====================================================================
 QUÉ ES
 =====================================================================
-Dos programas:
+Tres programas:
   - descargar_certificados_nueva_eps.py entra a FACTRAMED
     (https://neps.auditoriavco.com/cuentas/) y, lote por lote, hace lo
     mismo que una persona: Radicación → Mis Radicaciones → «Resumen» →
@@ -14,6 +15,9 @@ Dos programas:
   - consolidar_certificados_nueva_eps.py lee esos certificados y arma un
     Excel con una fila por factura: lote, número de radicado, número de
     factura y valor radicado.
+  - resumen_certificados_nueva_eps.py toma ese consolidado y arma otro
+    Excel más corto, de cinco hojas y con una tabla dinámica. Sale solo,
+    al terminar el consolidado.
 
 Lo pidió Yesid el 03-12-2026: todos los lotes de 2025 a la fecha, de las
 tres cuentas de radicación, con los PDF «por carpetas con el numero del
@@ -75,7 +79,8 @@ Paso 6. Opción 4, CONSOLIDADO. Arma el Excel con todo lo bajado. El robot
         también lo arma solo al final de cada corrida. Si cambia la forma
         de leer los certificados, la primera vez los vuelve a leer todos:
         con miles de lotes tarda varios minutos y va diciendo cuántos
-        lleva. Después solo lee los nuevos.
+        lleva. Después solo lee los nuevos. Al terminar arma también el
+        RESUMEN (abajo, «EL RESUMEN»): menos de un minuto.
 
 Paso 7. LOS LOTES CON EL CERTIFICADO VACÍO. Cuando ya estén bajados los
         certificados, con cada cuenta:
@@ -135,6 +140,9 @@ Adentro:
                          - NO RADICADAS: esas facturas, y si quedaron
                            radicadas en otro lote;
                          - REVISAR y LEEME.
+  RESUMEN_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx
+                         el resumen: lo mismo, en cinco hojas y con una
+                         tabla dinámica (abajo, «EL RESUMEN»)
   LEEME - CERTIFICADOS NUEVA EPS.txt
                          qué hay en la carpeta y cómo terminó la última
                          corrida
@@ -222,6 +230,64 @@ LO QUE SE VIO EL 03-12-2026, con las tres cuentas (43, 68 y 93 lotes):
 Si la pestaña trae menos facturas de las que dice Mis Radicaciones, el
 robot lo anota en la pantalla («Mis Radicaciones dice 12 facturas y la
 pestaña «Facturas» trae 10») y sigue.
+
+=====================================================================
+EL RESUMEN (cinco hojas y una tabla dinámica)
+=====================================================================
+El consolidado trae todo el detalle en once hojas. El resumen es el mismo
+contenido, más fácil de leer. Lo pidió Yesid el 03-12-2026: «que sea mas
+entendible y sin tantas hojas ojala con una buena tabla dinamica».
+
+Sale solo cada vez que se arma el consolidado, en la misma carpeta:
+RESUMEN_CERTIFICADOS_NUEVA_EPS_<DDMMAAAA>.xlsx. No entra al portal ni
+vuelve a leer los PDF: todo lo saca del consolidado.
+
+SUS HOJAS:
+  - RESUMEN: las cifras principales, qué pasó con cada lote, el valor
+    radicado por mes con su gráfica y lo que hay que tener en cuenta.
+    Cada cifra es una fórmula: haga clic en la celda y Excel muestra de
+    dónde sale.
+  - TABLA DINÁMICA: los lotes, las facturas y el valor por mes. Es una
+    tabla dinámica de Excel: se le mueven los campos y se filtra por el
+    estado del lote o por el usuario que radicó.
+  - LOTES: un renglón por lote, con el estado en que quedó, sus cifras,
+    cómo se sabe y el enlace al PDF.
+  - FACTURAS: lote, número de radicado, número de factura y valor
+    radicado, una fila por factura radicada.
+  - PENDIENTES: las facturas que ningún certificado trae como radicadas.
+
+EN QUÉ QUEDÓ CADA LOTE (columna «ESTADO DEL LOTE»):
+  - Radicado: el certificado trae todas sus facturas radicadas.
+  - Radicado en parte: trae unas radicadas y otras como NO RADICADAS.
+  - Notas de ajuste: certificado de notas. No suma en el valor radicado.
+  - Vacío: repetido de otro lote: certificado sin facturas, con la
+    cantidad y el total de un solo lote radicado. Es una coincidencia de
+    dos números; el portal no lo dice.
+  - Vacío: coincide con varios lotes: no se puede saber con cuál.
+  - Vacío: no coincide con ninguno: no hay cómo saber qué facturas eran.
+  - No radicado: quedó en otro lote: trae todas sus facturas como NO
+    RADICADAS y todas están radicadas en otro lote.
+  - Sin radicar: trae todas como NO RADICADAS y le quedan facturas que no
+    están radicadas en ningún lote.
+  - Para revisar: el certificado no cuadra o no se pudo leer.
+
+PARA TENER EN CUENTA:
+  - Si Excel lo abre en «Vista protegida» (pasa con lo que llega por
+    correo o se baja de internet), pulse «Habilitar edición»: la tabla
+    dinámica se actualiza sola y queda lista para moverla.
+  - El enlace al certificado abre el PDF si el Excel está en la misma
+    carpeta de los certificados.
+  - Para Power BI o Power Query: Obtener datos, Libro de Excel, ese
+    archivo. Las tablas se llaman Lotes, Facturas y Pendientes.
+  - El valor radicado es el que suman los certificados. Donde Mis
+    Radicaciones muestra otro «Total Facturado», la hoja LOTES trae la
+    diferencia.
+  - El detalle del cruce de los lotes vacíos sigue en el consolidado.
+
+A mano, si hace falta (sesión normal, sin administrador):
+    cd C:\motor-glosas\repo
+    py tools\resumen_certificados_nueva_eps.py
+Toma el consolidado más nuevo de la carpeta de los certificados.
 
 =====================================================================
 EL CRUCE DE LOS LOTES VACÍOS (lo hace el consolidado, sin el portal)

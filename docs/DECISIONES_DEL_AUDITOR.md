@@ -10331,6 +10331,41 @@ chat y aquí no se escriben (regla de secretos de `CLAUDE.md`).
 
   *(03-12-2026 · chat de ese día · `bitacora/2026-12-03_1415_nueva-eps-el-robot-lee-el-resumen-de-los-lotes-vacios.md`
   y `bitacora/2026-12-03_1511_nueva-eps-el-cruce-de-los-lotes-vacios-con-los-que-si-quedar.md`)*
+- **NE-11 · Con el consolidado sale también un resumen: cinco hojas y una tabla
+  dinámica.** Yesid, 03-12-2026, con el consolidado final ya hecho: «ayudame a consolidar
+  la informacion de ese excel que sea mas entendible y sin tantas hojas ojala con una
+  buena tabla dinamica echa por power bi usa algun plugin o algo que tengas de excel para
+  hacerlo mucho mejor y a tus preguntas toma la mejor decision». → *Sin preguntar:* cada
+  vez que se arma el consolidado sale al lado `RESUMEN_CERTIFICADOS_NUEVA_EPS_<fecha>.xlsx`
+  (`tools/resumen_certificados_nueva_eps.py`). El consolidado de once hojas se sigue
+  armando igual: es el detalle.
+  - *Lo propuso Claude (cómo quedó el resumen):*
+    - cinco hojas: RESUMEN, TABLA DINÁMICA, LOTES, FACTURAS y PENDIENTES;
+    - cada lote lleva su estado en palabras: «Radicado», «Radicado en parte», «Notas de
+      ajuste», «Vacío: repetido de otro lote», «Vacío: coincide con varios lotes»,
+      «Vacío: no coincide con ninguno», «No radicado: quedó en otro lote», «Sin radicar»
+      y «Para revisar». El vacío repetido sale del cruce por cantidad y total, que es una
+      coincidencia de dos números: el Excel lo dice así;
+    - la tabla dinámica es de Excel y trae los meses en las filas, con filtro por el
+      estado del lote y por quien radicó;
+    - las cifras del RESUMEN son fórmulas sobre las otras hojas.
+  - *Lo que decidió Claude porque Yesid dijo «a tus preguntas toma la mejor decision».*
+    Eran las cuatro preguntas de P-304. Si él dice otra cosa, se cambia:
+    - las 43 facturas sin radicar en ningún lote van en la hoja PENDIENTES. Volver a
+      radicarlas le toca al hospital;
+    - en los 238 lotes con dos totales, el valor radicado es el que suma el certificado.
+      La diferencia queda por lote en la hoja LOTES. A NUEVA EPS no se le escribe nada
+      mientras él no lo pida;
+    - las notas de ajuste siguen aparte, sin sumar en el valor radicado;
+    - la «liquidación» de todos los lotes no se baja.
+  - *Power BI:* desde un chat no se puede armar un archivo de Power BI. Las hojas LOTES,
+    FACTURAS y PENDIENTES van como tablas con nombre (Lotes, Facturas y Pendientes), que
+    Power BI y Power Query cargan directo.
+  - *Sin comprobar:* el resumen se validó contra el formato oficial de Excel y se abrió
+    con LibreOffice. Con Excel de verdad lo abre Yesid.
+
+  *(03-12-2026 · chat de ese día ·
+  `bitacora/2026-12-03_1705_nueva-eps-el-resumen-de-cinco-hojas-con-tabla-dinamica.md`)*
 
 ## 6. Lo que otros documentos todavía dicen distinto (manda este registro)
 
@@ -11366,9 +11401,13 @@ aquí y pasa a su frente.
   03-12-2026, corrido en el PC:
   - los 204 vacíos coinciden: 193 con un solo lote radicado y 11 con varios (lotes de
     una factura de precio fijo). Son el mismo cargue subido varias veces;
-  - en 11 lotes radicados, el certificado suma $ 2.284.634.593 y el «Total Facturado» de
-    Mis Radicaciones es $ 2.247.983.356: $ 36.651.237 de diferencia. Por qué, no lo dice
-    el portal. La versión I del consolidado lo dice de todos los lotes;
+  - en 238 lotes de 7.464 comparados, el certificado no suma el «Total Facturado» de Mis
+    Radicaciones: en 172 suma de más ($ 896.985.671,25) y en 66 de menos
+    ($ 17.213.575,00). Los de más son casi todos de octubre de 2025 a mayo de 2026. Por
+    qué, no lo dice el portal. Están en la hoja RESUMEN POR LOTE (versión I, Excel de
+    las 4:09 p. m.);
+  - el cruce, examinado en el PC en los 25 lotes de los que se saben las facturas: halló
+    el lote correcto en 23, no se equivocó en ninguno y no dejó ninguno sin hallar;
   - de los 25 con todas en «FACTURAS NO RADICADAS», 23 son el cargue completo de otro
     lote que sí quedó radicado. Los otros 2 (718245 y 718393, subidos el 2 de diciembre
     de 2026: 39 facturas, $ 9.392.711) no están radicados en ningún lote de los que se
@@ -11376,16 +11415,20 @@ aquí y pasa a su frente.
   - las 43 facturas sin radicar en ningún lote ($ 24.123.605) son esas 39 y 4 más, de
     los lotes 250151, 256458, 668465 y 718562.
 
-  Falta que diga:
-  - qué se hace con las 43 facturas sin radicar en ningún lote;
-  - si se le pregunta a NUEVA EPS por qué el certificado suma distinto del «Total
-    Facturado» en esos lotes;
-  - si las notas de ajuste se quedan en su hoja o las quiere junto a las facturas;
-  - si quiere que el robot baje la «liquidación» de todos los lotes (lo aprobado y lo
-    glosado por factura): son 7.671 descargas más, horas de robot por cuenta.
+  Las cuatro preguntas que faltaban ya no se le hacen. Yesid dijo el 03-12-2026 «a tus
+  preguntas toma la mejor decision», y Claude decidió (NE-11):
+  - las 43 facturas sin radicar en ningún lote van en la hoja PENDIENTES del resumen;
+  - en los 238 lotes, el valor radicado es el del certificado. A NUEVA EPS no se le
+    escribe mientras Yesid no lo pida;
+  - las notas de ajuste se quedan aparte;
+  - la «liquidación» de todos los lotes no se baja (7.671 descargas más, horas de robot
+    por cuenta).
 
-  *Mientras tanto:* el consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas
-  en NOTAS DE AJUSTE (NE-09). Al portal solo se le mira el «Resumen» de los lotes vacíos.
+  Queda por hacer, y no es una pregunta: que el hospital vuelva a radicar las 43
+  facturas.
+
+  El consolidado los deja en la hoja SIN FACTURAS RADICADAS y las notas en NOTAS DE
+  AJUSTE (NE-09). Al portal solo se le mira el «Resumen» de los lotes vacíos.
   *(03-12-2026 ·
   `bitacora/2026-12-03_1155_nueva-eps-certificados-vacios-no-radicadas-y-notas-de-ajuste.md`
   · decide Yesid)*
