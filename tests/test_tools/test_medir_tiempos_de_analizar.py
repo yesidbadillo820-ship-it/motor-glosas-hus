@@ -254,3 +254,477 @@ class TestElLanzador:
         assert "PERMISOS: sesion normal" in texto
         assert "tools\\medir_tiempos_de_analizar.py %*" in texto
         assert "SOLO LEE" in texto
+
+
+# ─── Las grabaciones (04-12-2026) ─────────────────────────────────────────
+#
+# El 04-12-2026 Yesid corrió el comando en el PC y el registro solo traía 2 análisis: el
+# de POSITIVA del 01-12 ya se había borrado. Pero el motor graba cada análisis desde el
+# 28-09-2026 (`app/services/grabadora_glosas.py`), con lo que tardó cada llamada a la IA.
+# Las grabaciones de aquí las escribe la grabadora de verdad, con datos inventados.
+
+PACIENTE = "PACIENTE FICTICIO DE PRUEBA"
+FACTURA_GRABADA = "HUS0000990123"
+
+
+def _grabar(
+    ruta,
+    cuando: datetime,
+    segundos: float,
+    llamadas,
+    *,
+    factura=FACTURA_GRABADA,
+    eps="POSITIVA",
+    codigo="SO3401",
+):
+    """Una grabación escrita por la grabadora del motor, con la hora que se le diga."""
+    import sqlite3
+
+    from app.services import grabadora_glosas as grab
+
+    numero = grab.guardar(
+        {"data": {"numero_factura": factura, "eps": eps, "tabla_excel": f"GLOSA DE {PACIENTE}"}},
+        [
+            grab.Llamada(
+                rol,
+                "texto",
+                system="ERES UN AUDITOR",
+                user=f"LA HISTORIA CLINICA DE {PACIENTE}",
+                respuesta="" if error else f"ESCRITO PARA {PACIENTE}",
+                modelo=modelo,
+                error=error,
+                segundos=seg,
+            )
+            for rol, modelo, seg, error in llamadas
+        ],
+        {
+            "codigo_glosa": codigo,
+            "modelo_ia": llamadas[-1][1] if llamadas else "texto fijo del motor",
+        },
+        segundos,
+        ruta,
+    )
+    assert numero is not None
+    con = sqlite3.connect(str(ruta))
+    con.execute(
+        "UPDATE glosa_grabada SET creado_en = ? WHERE id = ?",
+        (cuando.isoformat(timespec="seconds"), numero),
+    )
+    con.commit()
+    con.close()
+    return numero
+
+
+GROQ = "groq/openai/gpt-oss-120b"
+
+
+@pytest.fixture
+def grabaciones(tmp_path):
+    """Un lote de cinco análisis de una factura (uno cada 96 segundos), y uno suelto."""
+    ruta = tmp_path / "grabaciones_glosas.db"
+    for n in range(5):
+        llamadas = [("principal", GROQ, 40.0, "")]
+        if n in (1, 3):
+            llamadas.append(("reintento", GROQ, 18.0, ""))
+        _grabar(ruta, T0 + timedelta(seconds=96 * n), 58.0 if n in (1, 3) else 40.5, llamadas)
+    # Otra factura, de otra entidad: una glosa de tarifas escrita por el motor, sin IA.
+    _grabar(
+        ruta,
+        T0 + timedelta(hours=3),
+        0.4,
+        [],
+        factura="HUS0000990999",
+        eps="Salud Total EPS",
+        codigo="TA0801",
+    )
+    # Y una en que la IA no contestó a la primera.
+    _grabar(
+        ruta,
+        T0 + timedelta(hours=4),
+        75.0,
+        [
+            ("principal", "", 15.0, "APIConnectionError: Connection error."),
+            ("principal", GROQ, 60.0, ""),
+        ],
+        factura="HUS0000990555",
+    )
+    return ruta
+
+
+class TestLeerLasGrabaciones:
+    def test_lee_lo_que_escribe_la_grabadora_del_motor(self, grabaciones):
+        grabados = medir.leer_grabaciones(grabaciones)
+        assert len(grabados) == 7
+        primero = grabados[0]
+        assert (primero.entidad, primero.segundos, primero.cuando) == ("POSITIVA", 40.5, T0)
+        assert [(ll.rol, ll.modelo, ll.segundos, ll.fallo) for ll in grabados[1].llamadas] == [
+            ("principal", GROQ, 40.0, ""),
+            ("reintento", GROQ, 18.0, ""),
+        ]
+        assert grabados[5].llamadas == [] and grabados[5].entidad == "SALUD TOTAL EPS"
+        assert [ll.fallo for ll in grabados[6].llamadas] == ["sin conexión", ""]
+
+    def test_el_tramo_de_fechas(self, grabaciones):
+        solo_el_lote = medir.leer_grabaciones(grabaciones, T0, T0 + timedelta(hours=1))
+        assert len(solo_el_lote) == 5
+        assert medir.leer_grabaciones(grabaciones, T0 + timedelta(days=1)) == []
+
+    def test_no_escribe_nada_en_el_archivo(self, grabaciones):
+        antes = grabaciones.read_bytes()
+        medir.leer_grabaciones(grabaciones)
+        assert grabaciones.read_bytes() == antes
+
+    def test_una_grabacion_danada_cuenta_sin_sus_llamadas(self, grabaciones):
+        import sqlite3
+
+        con = sqlite3.connect(str(grabaciones))
+        con.execute("UPDATE glosa_grabada SET llamadas = ? WHERE id = 1", (b"no es zlib",))
+        con.commit()
+        con.close()
+        grabados = medir.leer_grabaciones(grabaciones)
+        assert len(grabados) == 7 and grabados[0].llamadas == [] and grabados[0].ilegible
+        assert not any(g.ilegible for g in grabados[1:])
+        texto = "\n".join(medir.bloque_de_grabaciones(grabados))
+        # La dañada no se cuenta como «escrita sin IA»: de esa no se sabe.
+        assert "Sin IA, con el texto del motor: 1." in texto
+        assert "Grabaciones que no se pudieron leer: 1 (cuentan como análisis" in texto
+
+    def test_el_codigo_de_la_glosa(self, grabaciones):
+        grabados = medir.leer_grabaciones(grabaciones)
+        assert [g.codigo for g in grabados] == ["SO3401"] * 5 + ["TA0801", "SO3401"]
+
+    @pytest.mark.parametrize(
+        "desde, hasta, cuantos",
+        [
+            (T0, T0 + timedelta(seconds=96), 1),  # el de «hasta» en punto queda por fuera
+            (T0, T0 + timedelta(seconds=96.5), 2),  # medio segundo después, ya entra
+            (T0 + timedelta(seconds=1), T0 + timedelta(seconds=96), 0),
+            (T0 + timedelta(seconds=96), None, 6),
+            (None, T0 + timedelta(seconds=1), 1),
+        ],
+    )
+    def test_los_bordes_del_tramo(self, grabaciones, desde, hasta, cuantos):
+        assert len(medir.leer_grabaciones(grabaciones, desde, hasta)) == cuantos
+
+    def test_solo_le_pide_al_archivo_los_dias_del_tramo(self, grabaciones, monkeypatch):
+        """El archivo puede pesar 2 GB: lo de otros días no se trae para descartarlo aquí."""
+        import sqlite3
+
+        pedido = []
+        abrir = sqlite3.connect
+
+        class Espia:
+            def __init__(self, con):
+                self._con = con
+
+            def execute(self, consulta, valores=()):
+                pedido.append((consulta, list(valores)))
+                return self._con.execute(consulta, valores)
+
+            def close(self):
+                self._con.close()
+
+        monkeypatch.setattr(medir.sqlite3, "connect", lambda *a, **k: Espia(abrir(*a, **k)))
+        medir.leer_grabaciones(grabaciones, T0, T0 + timedelta(hours=1))
+        ((consulta, valores),) = pedido
+        assert "creado_en >= ?" in consulta and "creado_en < ?" in consulta
+        # Con la forma en que la grabadora escribe la hora, y un segundo de holgura al final.
+        assert valores == ["2026-12-01T19:00:00+00:00", "2026-12-01T20:00:01+00:00"]
+
+    def test_la_hora_se_compara_como_la_escribe_la_grabadora(self, tmp_path):
+        """La hora que deja `grab.guardar`, sin tocarla, cae en el tramo de «ahora»."""
+        from app.services import grabadora_glosas as grab
+
+        ruta = tmp_path / "g.db"
+        assert grab.guardar({"data": {"numero_factura": "HUS1", "eps": "E"}}, [], {}, 1.0, ruta)
+        ahora = datetime.now(timezone.utc)
+        dentro = medir.leer_grabaciones(
+            ruta, ahora - timedelta(minutes=5), ahora + timedelta(minutes=5)
+        )
+        assert len(dentro) == 1
+        assert medir.leer_grabaciones(ruta, ahora + timedelta(minutes=5)) == []
+        assert medir.leer_grabaciones(ruta, None, ahora - timedelta(minutes=5)) == []
+
+    @pytest.mark.parametrize(
+        "error, motivo",
+        [
+            ("", ""),
+            ("RateLimitError: Error code: 429 - rate_limit_exceeded", "límite de uso"),
+            ("APIConnectionError: Connection error.", "sin conexión"),
+            ("ReadTimeout: timed out", "sin conexión"),
+            ("HTTP 402: credit balance is too low", "sin saldo"),
+            ("AuthenticationError: Error code: 401 - invalid api key", "clave rechazada"),
+            ("RuntimeError: Groq devolvió content vacío", "otro error"),
+        ],
+    )
+    def test_el_motivo_de_la_llamada_que_no_contesto(self, error, motivo):
+        assert medir.motivo_del_fallo(error) == motivo
+
+
+class TestLosLotes:
+    def test_los_seguidos_de_una_factura_son_un_lote(self, grabaciones):
+        lotes = medir.lotes_de(medir.leer_grabaciones(grabaciones))
+        assert [len(x) for x in lotes] == [5, 1, 1]
+
+    def test_una_pausa_larga_parte_el_lote(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for minutos in (0, 2, 4, 60, 62):
+            _grabar(ruta, T0 + timedelta(minutes=minutos), 30.0, [("principal", GROQ, 30.0, "")])
+        assert [len(x) for x in medir.lotes_de(medir.leer_grabaciones(ruta))] == [3, 2]
+
+    def test_otra_factura_es_otro_lote(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n, factura in enumerate(("HUS1", "HUS1", "HUS2", "HUS2")):
+            _grabar(ruta, T0 + timedelta(minutes=n), 30.0, [], factura=factura)
+        assert [len(x) for x in medir.lotes_de(medir.leer_grabaciones(ruta))] == [2, 2]
+
+    def test_otro_gestor_analizando_en_medio_no_parte_el_lote(self, tmp_path):
+        """En el motor trabajan varios a la vez: los análisis de dos facturas se cruzan."""
+        ruta = tmp_path / "g.db"
+        for n, factura in enumerate(("HUS1", "HUS2", "HUS1", "HUS2", "HUS1")):
+            _grabar(ruta, T0 + timedelta(minutes=n), 30.0, [], factura=factura)
+        lotes = medir.lotes_de(medir.leer_grabaciones(ruta))
+        assert [(x[0].factura, len(x)) for x in lotes] == [("1", 3), ("2", 2)]
+
+    def test_sin_numero_de_factura_cada_uno_va_solo(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n in range(3):
+            _grabar(ruta, T0 + timedelta(minutes=n), 30.0, [], factura="")
+        assert [len(x) for x in medir.lotes_de(medir.leer_grabaciones(ruta))] == [1, 1, 1]
+
+
+class TestElBloqueDeLasGrabaciones:
+    def _texto(self, grabaciones) -> str:
+        return "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(grabaciones)))
+
+    def test_las_cuentas_del_lote(self, grabaciones):
+        texto = self._texto(grabaciones)
+        assert "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS: 7 análisis" in texto
+        # 9 llamadas en 7 análisis; una grabación sin IA.
+        assert (
+            "Llamadas a la IA: 1,3 por análisis (9 en total). Sin IA, con el texto del motor: 1."
+            in texto
+        )
+        # La que no contestó (15 s) no entra en el promedio: (5 × 40 + 60) / 6 = 43,3 s.
+        assert (
+            "la principal: 7 llamadas, en 6 análisis (86 %); 43,3 s cada una, "
+            "y la más larga 1 min 0 s." in texto
+        )
+        assert (
+            "el reintento por defectos: 2 llamadas, en 2 análisis (29 %); 18,0 s cada una" in texto
+        )
+        assert "No contestaron 1 (sin conexión: 1); en esperarlas se fueron 15,0 s." in texto
+        assert f"Quién contestó cada llamada: {GROQ}: 8" in texto
+        assert f"Quién escribió: {GROQ}: 6 · texto fijo del motor: 1" in texto
+        assert "Por entidad: POSITIVA: 6 · SALUD TOTAL EPS: 1" in texto
+        assert "guardadas" not in texto
+
+    def test_por_tipo_de_glosa(self, grabaciones):
+        """Lo que hace falta para decidir si las de tarifa se escriben sin IA: cuántas son,
+        cuánto tardan y cuántas llamadas hacen. SO: (3 × 40,5 + 2 × 58 + 75) / 6 = 52,1 s."""
+        texto = self._texto(grabaciones)
+        so = "SO: 6 análisis · escribir, 52,1 s cada uno · 1,5 llamadas a la IA por análisis"
+        ta = "TA: 1 análisis · escribir, 0,4 s cada uno · 0,0 llamadas a la IA por análisis"
+        assert so in texto and ta in texto
+        assert texto.index(so) < texto.index(ta)  # primero, el que más tiempo se llevó
+
+    def test_sin_codigo_lo_dice(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 3.0, [("principal", GROQ, 3.0, "")], codigo="")
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+        assert "sin código: 1 análisis" in texto
+
+    def test_la_respuesta_que_ya_estaba_guardada_no_es_una_llamada_nueva(self, tmp_path):
+        """El motor guarda la respuesta de la IA para una glosa idéntica. Esa llamada queda
+        grabada, pero contesta al instante: no puede bajar el promedio de las de verdad."""
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 30.2, [("principal", GROQ, 30.0, "")])
+        _grabar(ruta, T0 + timedelta(minutes=1), 0.3, [("principal", GROQ, 0.02, "")])
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+        assert "la principal: 2 llamadas, en 2 análisis (100 %); 30,0 s cada una" in texto
+        assert "Respuestas que el motor ya tenía guardadas: 1 (menos de 0,5 s" in texto
+
+    def test_un_papel_en_que_ninguna_contesto_va_sin_promedio(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _grabar(
+            ruta,
+            T0,
+            50.0,
+            [
+                ("principal", GROQ, 30.0, ""),
+                ("refinamiento", "", 20.0, "RateLimitError: Error code: 429"),
+            ],
+        )
+        texto = "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+        assert "el refinamiento: 1 llamadas, en 1 análisis (100 %)." in texto
+        assert "No contestaron 1 (límite de uso: 1); en esperarlas se fueron 20,0 s." in texto
+
+    def test_el_lote_dice_cuanto_fue_escribir_y_cuanto_lo_demas(self, grabaciones):
+        """Cinco análisis, uno cada 96 s: 384 s de reloj entre el primero y el último. De
+        los cuatro que tienen uno delante, escribir fueron 58 + 40,5 + 58 + 40,5 = 197 s; lo
+        demás, 187 s."""
+        texto = self._texto(grabaciones)
+        assert (
+            "5 análisis de POSITIVA el 01/12/2026 14:00: 6 min 24 s de reloj, 1 min 36 s por análisis."
+            in texto
+        )
+        assert "escribir el escrito: 49,2 s por análisis" in texto
+        assert "lo demás (soportes, folios, guardar y la página): 46,8 s (49 %)" in texto
+        # 7 llamadas en los 5 análisis del lote; dos de ellos con reintento.
+        assert (
+            "llamadas a la IA: 1,4 por análisis · con reintento por defectos: 2 · "
+            "con refinamiento: 0" in texto
+        )
+
+    def test_no_saca_nada_del_paciente_ni_la_factura(self, grabaciones):
+        texto = self._texto(grabaciones)
+        for prohibido in (
+            PACIENTE,
+            "FICTICIO",
+            "HISTORIA CLINICA",
+            "990123",
+            "ERES UN AUDITOR",
+            "Connection error",
+        ):
+            assert prohibido not in texto, prohibido
+
+    def test_sin_grabaciones_en_el_tramo(self):
+        assert medir.bloque_de_grabaciones([]) == [
+            "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS: ninguno en esos días."
+        ]
+
+
+class TestElTramo:
+    AHORA = datetime(2026, 12, 4, 15, 0, tzinfo=timezone.utc)
+
+    def test_sin_fechas_son_los_ultimos_dias(self):
+        desde, hasta = medir.tramo(None, None, 7, self.AHORA)
+        assert (desde, hasta) == (self.AHORA - timedelta(days=7), None)
+
+    def test_un_dia_de_bogota_entero(self):
+        from datetime import date
+
+        desde, hasta = medir.tramo(date(2026, 12, 1), date(2026, 12, 1), 7, self.AHORA)
+        # El 1 de diciembre en Bogotá va de las 05:00 UTC a las 05:00 UTC del 2.
+        assert desde == datetime(2026, 12, 1, 5, 0, tzinfo=timezone.utc)
+        assert hasta == datetime(2026, 12, 2, 5, 0, tzinfo=timezone.utc)
+
+    def test_las_formas_de_escribir_el_dia(self):
+        from datetime import date
+
+        for texto in ("2026-12-01", "01-12-2026", "01/12/2026"):
+            assert medir._dia(texto) == date(2026, 12, 1)
+        with pytest.raises(Exception):
+            medir._dia("ayer")
+
+
+class TestElComandoConLasGrabaciones:
+    def test_un_dia_con_su_lote(self, grabaciones, tmp_path, capsys):
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        codigo = medir.main(
+            [
+                "--registro",
+                str(registro),
+                "--grabaciones",
+                str(grabaciones),
+                "--desde",
+                "2026-12-01",
+                "--hasta",
+                "2026-12-01",
+            ]
+        )
+        dicho = capsys.readouterr().out
+        assert codigo == 0
+        assert "A) y B) No hay ningún análisis en el registro" in dicho
+        assert "C) LO QUE GRABÓ EL MOTOR DE CADA ANÁLISIS: 7 análisis" in dicho
+        assert "5 análisis de POSITIVA" in dicho
+        assert PACIENTE not in dicho and "990123" not in dicho
+
+    def test_sin_el_archivo_de_grabaciones_lo_dice(self, tmp_path, capsys, monkeypatch):
+        registro = tmp_path / "servidor.log"
+        registro.write_text("", encoding="utf-8")
+        monkeypatch.setattr(medir, "GRABACIONES_POR_DEFECTO", tmp_path / "no_esta.db")
+        assert medir.main(["--registro", str(registro)]) == 0
+        assert "no se encontró el archivo de grabaciones" in capsys.readouterr().out
+
+    def test_unas_grabaciones_que_no_existen(self, tmp_path, capsys):
+        assert medir.main(["--grabaciones", str(tmp_path / "nada.db")]) == 2
+        assert "No existe" in capsys.readouterr().out
+
+
+class TestLeeLoQueGrabaElMotorDeVerdad:
+    def test_los_papeles_son_los_de_la_grabadora(self):
+        from app.services import grabadora_glosas as grab
+
+        assert set(medir.ROLES) == {grab.ROL_PRINCIPAL, grab.ROL_REINTENTO, grab.ROL_REFINAMIENTO}
+
+    def test_las_columnas_que_lee_existen_en_la_grabadora(self):
+        """Si la grabadora cambia de columnas, el comando del PC fallaría allá y no aquí."""
+        from app.services import grabadora_glosas as grab
+
+        for columna in (
+            "creado_en",
+            "factura_digitos",
+            "eps",
+            "modelo_ia",
+            "segundos",
+            "codigo_glosa",
+            "llamadas",
+        ):
+            assert columna in grab._ESQUEMA, columna
+        campos = set(grab.Llamada.__dataclass_fields__)
+        assert {"rol", "modelo", "segundos", "error"} <= campos
+
+
+class TestLoQueSalioEnElPcEl0412:
+    """Lo que Yesid pegó el 04-12-2026: el registro solo traía dos análisis, sin las
+    llamadas a la IA, y el informe no decía hasta dónde alcanzaba ni quién escribió."""
+
+    def _registro(self) -> list[str]:
+        ayer = datetime(2026, 12, 3, 16, 30, tzinfo=timezone.utc)
+        hoy = datetime(2026, 12, 4, 12, 39, tzinfo=timezone.utc)
+        return [
+            _renglon(ayer - timedelta(minutes=2), "Motor arriba", ""),
+            _renglon(ayer, "[a1] Análisis solicitado por: x@ejemplo.test | eps=E", "a1"),
+            _renglon(
+                ayer + timedelta(seconds=0.4),
+                "[a1] Análisis completado | modelo=texto fijo del motor | few_shots=0 | tarifa_match=True",
+                "a1",
+            ),
+            _renglon(hoy, "[b2] Análisis solicitado por: x@ejemplo.test | eps=E", "b2"),
+            _renglon(
+                hoy + timedelta(seconds=7.2),
+                "[b2] Análisis completado | modelo=groq/openai/gpt-oss-120b | few_shots=2 | tarifa_match=False",
+                "b2",
+            ),
+            _renglon(hoy + timedelta(minutes=30), "otra cosa del motor", ""),
+        ]
+
+    def test_dice_hasta_donde_alcanza_el_registro(self):
+        visto: dict = {}
+        analisis = medir.leer_registro(self._registro(), visto=visto)
+        texto = medir.informe(analisis, "data\\servidor.log", visto=visto)
+        assert (
+            "El registro va del 03/12/2026 11:28 al 04/12/2026 08:09: lo de antes ya no está ahí."
+            in texto
+        )
+
+    def test_dice_quien_escribio_aunque_no_haya_llamadas_con_duracion(self):
+        analisis = medir.leer_registro(self._registro())
+        assert [a.modelo for a in analisis] == ["texto fijo del motor", "groq/openai/gpt-oss-120b"]
+        texto = medir.informe(analisis, "data\\servidor.log")
+        assert "Quién escribió: texto fijo del motor: 1 · groq/openai/gpt-oss-120b: 1" in texto
+
+    def test_el_mas_rapido_no_lleva_un_parentesis_vacio(self):
+        texto = medir.informe(medir.leer_registro(self._registro()), "data\\servidor.log")
+        assert "()" not in texto
+        assert "(ia 7,2 s)" in texto
+
+    def test_el_tramo_no_recorta_lo_que_se_vio_del_registro(self):
+        """«visto» es del registro entero, aunque se pidan solo los últimos días."""
+        visto: dict = {}
+        medir.leer_registro(
+            self._registro(), desde=datetime(2026, 12, 4, tzinfo=timezone.utc), visto=visto
+        )
+        assert visto["primero"] == datetime(2026, 12, 3, 16, 28, tzinfo=timezone.utc)
