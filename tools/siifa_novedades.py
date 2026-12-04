@@ -31,11 +31,12 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import defaultdict
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _dinero import a_entero  # noqa: E402
+from _dinero import a_entero, a_numero  # noqa: E402
 import siifa_perfiles as perfiles  # noqa: E402
 
 # Las que el auditor necesita ver de una novedad, en el orden en que las lee.
@@ -151,17 +152,22 @@ def valor_total(filas: list[dict]) -> int:
     SIIFA. Sumar `valor_glosa` a secas está mal en cuanto haya una devolución
     de por medio, y el error no se nota: da una cifra grande y creíble. Ver la
     explicación en resumen_por_entidad().
+
+    LOS CENTAVOS. Cada renglón se suma con sus centavos, y solo el total se
+    recorta a pesos. Antes se recortaba renglón por renglón: en el informe del
+    ISABU (25-11-2026) 89 glosas traían centavos, y el resumen daba $38 menos
+    que la suma exacta. Es poco, pero esa cifra se le muestra al auditor.
     """
-    total = 0
-    facturas_devueltas: dict[str, int] = {}
+    total = Decimal(0)
+    facturas_devueltas: dict[str, Decimal] = {}
     for f in filas:
-        valor = a_entero(f.get("valor_glosa"))
+        valor = Decimal(str(a_numero(f.get("valor_glosa"))))
         if es_devolucion(f):
             factura = str(f.get("numero_factura") or "")
-            facturas_devueltas[factura] = max(facturas_devueltas.get(factura, 0), valor)
+            facturas_devueltas[factura] = max(facturas_devueltas.get(factura, Decimal(0)), valor)
         else:
             total += valor
-    return total + sum(facturas_devueltas.values())
+    return int(total + sum(facturas_devueltas.values(), Decimal(0)))
 
 
 def resumen_por_entidad(filas: list[dict]) -> list[tuple]:
