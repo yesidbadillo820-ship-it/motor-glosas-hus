@@ -1,0 +1,68 @@
+### pagina de venta en el celular y con las letras del motor (04-12)
+
+La página de venta «Glosas a tiempo» (`static/glosas-a-tiempo.html`) quedó rehecha
+para vender y para verse bien en el celular. Lo que cambió:
+
+- **El diseño.** La página pasó de una hoja de texto a una página de venta: el
+  tablero de vencimientos con el reloj del día en el inicio, la franja de cifras,
+  la banda con foto, el problema en tres puntos, el simulador de plazos (con
+  descarga del archivo de calendario), la calculadora de plata en riesgo, las tres
+  pestañas del sistema (bandeja, escrito, tablero), los planes, el caso del 17 de
+  noviembre con sus contadores, el encaje sí/no, la confianza y los límites, los
+  entregables, nueve preguntas y el contacto.
+- **Fotos propias.** `static/img/escritorio-cartera.jpg` y
+  `static/img/calendario-plazos.jpg`, guardadas en el repositorio (no se traen de
+  afuera).
+- **Las letras del motor.** Ya no se piden a Google Fonts: se usan Source Serif
+  Pro para los títulos, Inter para el texto y JetBrains Mono para las cifras, las
+  mismas de `static/fuentes/`. Es la misma razón del 03-12: la página dice que
+  trata los datos según la Ley 1581 de 2012, y Google recibía la IP de cada
+  visitante.
+- **El contacto, de un solo sitio.** El WhatsApp y el correo salen del `ld+json`
+  (`id="datos-del-servicio"`); el número y el correo están escritos una sola vez
+  en el archivo.
+- **Foco visible.** Quien navega con el teclado ve dónde está: anillo azul en lo
+  claro y blanco en lo oscuro, incluido el campo de fecha, que tiene sus tres
+  casillas adentro.
+- **La calculadora, con tres veredictos.** «Alcanza con holgura» (5 días hábiles
+  o más de margen), «Alcanza, pero justo» y «No alcanza», con el margen dicho en
+  días. El rótulo pasó a «Valor a responder por día hábil», que es lo que calcula.
+  La plata sale con el formato único del portal (`window.SDS_FMT`, de
+  `static/sinac-ux.js`).
+- **El celular.** Se midió a 320, 360, 390 y 768 px de ancho: nada se sale de la
+  pantalla. Se arreglaron el tablero del inicio, las tres pestañas (ahora en una
+  sola fila), la tabla de la bandeja, la calculadora (que se cortaba 60 px), las
+  fechas del simulador y la barra fija de WhatsApp.
+- **Limpieza.** Se quitaron las clases de CSS que ya no se usaban (`.wrap-narrow`,
+  `.small`, `.center`, `.hero h1 .tenue`, `.prob-dato`, `.reloj-caso`) y la clase
+  `barra-titulo`, que estaba en el HTML sin ninguna regla.
+
+La prueba `tests/test_frontend/test_la_landing_glosas_a_tiempo.py` se reescribió
+para la página nueva: nada de afuera, las letras del motor, el contacto, la
+calculadora, el simulador de plazos, las pestañas, el teclado y el celular.
+
+#### PENDIENTE
+
+- **P-204, sin decidir:** de quién es el programa, con qué nombre se vende y qué
+  pasa con los datos de pacientes. La página no se publica hasta resolverlo.
+- Decidir si esta página reemplaza a la anterior o si se queda como la página de
+  venta y la otra se retira.
+- Las dos fotos son generadas. Si Yesid consigue fotos reales de la oficina o del
+  equipo, se cambian por esas.
+
+#### LO QUE SIGUE
+
+- Probar en un celular de verdad: el tacto, el teclado y la descarga del archivo
+  de calendario. Aquí solo se midió con el ancho simulado en el navegador.
+- Correr el gate completo en el PC (`tools\VERIFICAR.cmd`): desde la nube no se
+  pudo. La prueba de la landing en Chromium se salta si no hay Playwright; las
+  comprobaciones de letras y de texto sí corrieron (14 pasaron).
+
+#### CHANGELOG
+
+- `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
+  desde el `ld+json`, foco visible, tres veredictos y los arreglos del celular.
+- `static/img/escritorio-cartera.jpg`, `static/img/calendario-plazos.jpg`: fotos
+  nuevas.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: prueba reescrita para
+  la página nueva.
