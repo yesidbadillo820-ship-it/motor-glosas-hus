@@ -233,9 +233,16 @@ Lo de esta semana, con su fuente:
   escribir otra vez y qué pasó con el mapa de folios.
 - 04-12: la tarjeta «Dictamen ya generado» no ofrece «Marcar factura como RESPONDIDA» en
   una glosa ya radicada en la entidad. Falta verlo en el PC.
-- Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
-  bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
-  vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+- 04-12: Yesid corrió el comando en el PC con las grabaciones del 01-12. En el lote de
+  POSITIVA, cada análisis tardó 1 min 34 s: 19 s de escribir y 1 min 15 s de lo demás (el
+  80 %). La IA escribió dos veces en el 85 % de los análisis del día. La tabla está en
+  `docs/TIEMPOS_DE_ANALIZAR.md`.
+- 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
+  del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
+  (rama `opencode/por-que-se-escribe-dos-veces`).
+- Falta volver a correrlo en el PC con las mismas fechas, y medir un lote con la versión
+  de hoy. Con eso se escoge el arreglo: lo que se le pide a la IA, varios a la vez, el
+  mapa de folios por factura o las tarifas sin IA.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,

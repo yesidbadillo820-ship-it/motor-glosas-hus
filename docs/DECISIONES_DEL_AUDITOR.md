@@ -13868,6 +13868,17 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        dice, de los análisis que estén en el registro, por qué se le pidió a la IA
        escribir otra vez (la regla del motor que no pasó el primer escrito) y qué pasó
        con el mapa de folios: quién lo hizo, si ya estaba guardado o por qué no salió.
+     - *04-12-2026, 10:44 a. m.:* Yesid corrió el comando con las grabaciones del 01-12.
+       Salieron 239 análisis. En el lote de POSITIVA, 85 análisis a 1 min 34 s cada uno:
+       19,3 s de escribir y 1 min 15 s de lo demás (el 80 %). La IA escribió dos veces
+       en el 85 % de los análisis del día, y no falló ninguna llamada. El 83 % eran
+       glosas de tarifas. Ese día el motor todavía leía enteros los soportes en cada
+       glosa, y el bloque C no separa ese 80 %.
+       - Para separarlo con lo ya grabado, el comando dice ahora por qué se pidió
+         escribir otra vez (el nombre de la regla, sacado del pedido de reintento que
+         quedó grabado), y cuánto de lo demás va con cada tipo de glosa y con el mapa de
+         folios. Falta volver a correrlo en el PC
+         (`bitacora/2026-12-04_1105_el-bloque-c-del-lote-de-positiva-y-por-que-la-ia-escribe-dos.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
       modelo siguiente de su lista, y con varios a la vez eso pasaría más;
