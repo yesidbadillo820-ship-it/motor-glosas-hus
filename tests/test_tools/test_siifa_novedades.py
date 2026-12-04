@@ -177,6 +177,33 @@ def test_el_valor_se_lee_con_el_lector_unico(tmp_path):
     assert valor == 3399053
 
 
+def test_los_centavos_se_suman_y_solo_el_total_se_recorta():
+    """El caso del ISABU (25-11-2026): 89 glosas traían centavos y el resumen daba $38
+    menos que la suma exacta, porque recortaba cada renglón antes de sumar."""
+    # Cuatro renglones de 1.000,50 son 4.002. Recortando cada uno daban 4.000.
+    assert nov.valor_total([_seg(i, valor=1000.5) for i in range(1, 5)]) == 4002
+    # Como texto del Excel, con coma decimal: 1.000,60 + 2.000,60 = 3.001,20.
+    assert nov.valor_total([_seg(1, valor="1.000,60"), _seg(2, valor="2.000,60")]) == 3001
+    # El total sí se recorta, no se redondea hacia arriba: 2.000,80 son 2.000.
+    assert nov.valor_total([_seg(1, valor=1000.4), _seg(2, valor=1000.4)]) == 2000
+    # Sumados como decimales exactos: diez veces 0,10 es 1, no 0,9999…
+    assert nov.valor_total([_seg(i, valor=0.1) for i in range(10)]) == 1
+
+
+def test_los_centavos_de_una_devolucion_se_cuentan_una_vez_por_factura():
+    filas = [
+        _seg(1, factura="HUS600001", tipo="DEVOLUCION", valor=100.5),
+        _seg(2, factura="HUS600001", tipo="DEVOLUCION", valor=100.5),
+        _seg(3, factura="HUS600002", tipo="DEVOLUCION", valor=200.5),
+        _seg(4, factura="HUS600003", tipo="GLOSA", valor=10.25),
+        _seg(5, factura="HUS600003", tipo="GLOSA", valor=10.25),
+    ]
+    total = nov.valor_total(filas)
+    # 100,50 + 200,50 de las dos facturas devueltas, y 20,50 de las glosas: 321,50.
+    assert total == 321
+    assert isinstance(total, int), "los que lo muestran esperan pesos enteros"
+
+
 def test_el_excel_de_salida_trae_las_novedades_y_el_resumen(tmp_path):
     res = {
         "modo": "comparacion",
