@@ -13767,10 +13767,6 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   3. **Salud Total, versión corta:** no deja «FACTURADA POR.» ni pierde la petición.
   4. **«Mis glosas» de la página de siempre:** lo ya radicado en la entidad no cuenta
      como pendiente, con la regla del reloj (PN-22 a PN-24).
-     - *04-12-2026:* la tarjeta «Dictamen ya generado» de «Analizar» usa la misma regla.
-       Ya no ofrece «Marcar factura como RESPONDIDA» en una glosa radicada en la
-       entidad: el motor no deja hacer ese cambio y el clic terminaba en un error
-       (`bitacora/2026-12-04_0829_lo-visto-de-paso-el-boton-en-lo-ya-radicado-y-los-tiempos-de.md`).
   5. **«Servicio objetado»:** sin el código que le cuelga la IA («código 1065» era la
      cantidad de renglones del grupo).
   - *Lo propuso Claude* (falta que lo confirme):

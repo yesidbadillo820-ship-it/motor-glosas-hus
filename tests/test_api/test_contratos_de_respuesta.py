@@ -226,10 +226,10 @@ class TestElExpedienteNoPierdeCampos:
     fecha que va al campo «F. Radicación» de «Analizar»: la de la factura, o
     nada si la glosa pasó por la hoja de ratificadas.
 
-    04-12-2026: son 42. Los nuevos son `pendiente` y `cerrada_como`: si a la glosa
-    todavía le falta contestar (la regla de «Mis glosas») y, si no, cómo quedó. La
-    tarjeta «Dictamen ya generado» los lee para no ofrecer «Marcar factura como
-    RESPONDIDA» en una glosa ya radicada en la entidad."""
+    04-12-2026: son 42. Los nuevos son `puede_marcarse_respondida` y
+    `estado_del_flujo`: si el motor deja pasar la glosa a RESPONDIDA desde donde está,
+    y dónde está. La tarjeta «Dictamen ya generado» los lee para no ofrecer «Marcar
+    factura como RESPONDIDA» en una glosa ya radicada en la entidad."""
 
     LLAVES_QUE_LEE_LA_PANTALLA = {
         "id",
@@ -260,8 +260,8 @@ class TestElExpedienteNoPierdeCampos:
         "numero_nota_credito",
         "etapa_al_reanalizar",
         "radicacion_para_el_plazo",
-        "pendiente",
-        "cerrada_como",
+        "puede_marcarse_respondida",
+        "estado_del_flujo",
     }
 
     def test_el_contrato_tiene_todo_lo_que_la_pantalla_lee(self):
@@ -275,9 +275,10 @@ class TestElExpedienteNoPierdeCampos:
 
         assert len(GlosaExpedienteOut.model_fields) == 42
 
-    def test_la_pantalla_si_lee_si_le_falta_contestar_y_como_quedo(self):
+    def test_la_pantalla_si_lee_si_se_puede_marcar_y_donde_esta(self):
         """Guardia de la guardia, como las de abajo."""
-        assert "g.pendiente !== false" in _html() and "g.cerrada_como" in _html()
+        assert "g.puede_marcarse_respondida === false" in _html()
+        assert "g.estado_del_flujo" in _html()
 
     def test_la_pantalla_si_lee_la_radicacion_que_cuenta_el_plazo(self):
         """Guardia de la guardia, como la de la etapa."""

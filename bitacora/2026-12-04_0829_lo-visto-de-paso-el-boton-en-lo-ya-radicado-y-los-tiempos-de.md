@@ -14,11 +14,16 @@ folios. Va todo en el mismo PR de la nota de las 08:15.
 - Por qué: la tarjeta decidía con cinco estados propios. Una glosa radicada sigue con el
   estado «RADICADA» (recibida); lo que la cierra está en otro campo, que la ruta ni
   mandaba.
-- Ahora: el motor dice si a la glosa todavía le falta contestar, con la misma regla de
-  «Mis glosas» del 03-12, y cómo quedó. La tarjeta dice «✓ Esta glosa ya está marcada
-  como Radicada en la entidad. No hace falta volver a marcarla».
-- Lo que no cambia: la tarjeta sigue sin ofrecer el botón en lo que ya no lo ofrecía
-  (respondida, conciliada, levantada, ratificada, aceptada).
+- Ahora: el motor le dice a la página si dejaría pasar esa glosa a «respondida», con la
+  misma regla que usa el botón. Si no, la tarjeta dice dónde está: «Esta glosa está en
+  «Radicada en la entidad». Desde ahí el motor no la pasa a RESPONDIDA».
+- Lo que no cambia: el aviso de siempre («ya está marcada como…») en lo que ya no ofrecía
+  el botón: respondida, conciliada, levantada, ratificada y aceptada.
+- **Un error mío, corregido antes de entregar.** Primero usé la regla de «Mis glosas» (la
+  del reloj). Esa da por cerrada una glosa aceptada en parte, y a esa el motor sí la deja
+  marcar: el botón se habría escondido donde hoy funciona. Lo vi al repasar el cambio. Se
+  cambió por la regla del propio botón, y una prueba compara, estado por estado, lo que
+  dice el motor con lo que contesta el botón de verdad.
 
 **2. «Re-analizar» deja en el registro cuánto tardó cada parte.**
 
@@ -63,9 +68,10 @@ y pasa en los dos equipos. El programa del resumen no se tocó.
 
 **Cómo se probó:**
 
-- 55 pruebas nuevas: 15 del comando, 34 de la tarjeta y del expediente, 5 de
+- 53 pruebas nuevas: 15 del comando, 32 de la tarjeta y del expediente, 5 de
   «Re-analizar» y 1 del contrato del expediente.
-- Se deshizo cada arreglo, de trece maneras, y las pruebas lo notaron las trece veces.
+- Se deshizo cada arreglo, de diecisiete maneras, y las pruebas lo notaron las diecisiete
+  veces.
 - Dos pruebas vecinas se pusieron al día: la del contrato del expediente (ahora son 42
   campos) y la que abre la tarjeta en la página.
 - La batería completa, al cierre.
@@ -74,8 +80,8 @@ y pasa en los dos equipos. El programa del resumen no se tocó.
 
 #### PENDIENTE
 - **En el PC, después de fusionar:**
-  - abrir desde «Mis glosas» una glosa ya radicada: la tarjeta debe decir «ya está
-    marcada como Radicada en la entidad», sin el botón verde;
+  - abrir desde «Mis glosas» una glosa ya radicada: la tarjeta debe decir «Esta glosa
+    está en «Radicada en la entidad»», sin el botón verde;
   - con la próxima factura de varias glosas, darle «⚡ Analizar todos» y correr
     `.\tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd`: el bloque A trae cada parte y por qué se
     pidió escribir otra vez.
@@ -87,12 +93,15 @@ y pasa en los dos equipos. El programa del resumen no se tocó.
 - Con el bloque C del lote de POSITIVA, escoger el arreglo de velocidad (P-309).
 
 #### CHANGELOG
-- `app/repositories/glosa_repository.py`: `por_que_ya_no_falta_contestar`.
-- `app/api/routers/glosas.py`: el expediente (`GET /glosas/{id}`) trae `pendiente` y
-  `cerrada_como`; `_reanalizar_impl` y `_soportes_para_rehacer` marcan el cronómetro y
-  dejan el renglón `Re-análisis [TIEMPOS] …`.
-- `app/models/schemas.py`: `GlosaExpedienteOut.pendiente` y `.cerrada_como`.
-- `static/index.html`: `_yaNoSeMarcaRespondida`, que usa la tarjeta «Dictamen ya
+- `app/services/workflow_service.py`: `WorkflowService.estado_actual`, que usan
+  `transicionar` y el expediente.
+- `app/api/routers/glosas.py`: el expediente (`GET /glosas/{id}`) trae
+  `puede_marcarse_respondida` y `estado_del_flujo`; `_reanalizar_impl` y
+  `_soportes_para_rehacer` marcan el cronómetro y dejan el renglón
+  `Re-análisis [TIEMPOS] …`.
+- `app/models/schemas.py`: `GlosaExpedienteOut.puede_marcarse_respondida` y
+  `.estado_del_flujo`.
+- `static/index.html`: `_avisoEnVezDeMarcarRespondida`, que usa la tarjeta «Dictamen ya
   generado».
 - `tools/medir_tiempos_de_analizar.py`: los de «Re-analizar», las reglas que pidieron
   escribir otra vez, el mapa de folios, el error de las grabaciones y el aviso de que

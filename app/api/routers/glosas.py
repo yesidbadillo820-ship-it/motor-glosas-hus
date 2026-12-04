@@ -3969,15 +3969,12 @@ def obtener_glosa(
     from app.services.dictamen_stale import motivo_stale
 
     aviso_stale = motivo_stale(glosa, db)
-    from app.repositories.glosa_repository import (
-        le_falta_contestar,
-        por_que_ya_no_falta_contestar,
-    )
     from app.services.bandeja_glosas import escrito_de_la_ficha
     from app.services.mando_ejecutivo import nombre_del_estado
+    from app.services.workflow_service import WorkflowService
 
     escrito, fuente_del_escrito = escrito_de_la_ficha(db, glosa)
-    cerrada_por = por_que_ya_no_falta_contestar(glosa)
+    estado_del_flujo = WorkflowService.estado_actual(glosa)
     return {
         "id": glosa.id,
         "eps": glosa.eps,
@@ -3989,9 +3986,12 @@ def obtener_glosa(
         # Con cuál la rehace «Re-analizar» (P-221): la pantalla muestra esa.
         "etapa_al_reanalizar": etapa_para_rehacer(glosa),
         "estado": glosa.estado,
-        # La misma regla de «Mis glosas»: mira el estado y el flujo de trabajo.
-        "pendiente": le_falta_contestar(glosa),
-        "cerrada_como": nombre_del_estado(cerrada_por) if cerrada_por else None,
+        # Lo mismo que contestaría «Marcar factura como RESPONDIDA» (/workflow/…/
+        # transicionar): la pantalla no ofrece el botón cuando el motor lo va a rechazar.
+        "puede_marcarse_respondida": WorkflowService.puede_transicionar(
+            estado_del_flujo, "RESPONDIDA"
+        ),
+        "estado_del_flujo": nombre_del_estado(estado_del_flujo),
         "dictamen": glosa.dictamen,
         "dictamen_generado_en": glosa.dictamen_generado_en.isoformat()
         if getattr(glosa, "dictamen_generado_en", None)
