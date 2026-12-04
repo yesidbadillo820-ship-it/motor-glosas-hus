@@ -21,7 +21,8 @@ registro). El plan completo, como lo escribió Yesid, está en
 hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
 
 **Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
-partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+partida; los temas animados iban en la semana 4 (el 04-12 Yesid mandó arrancarlos ya:
+G-71); el cifrado no se enciende ahora; el
 quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
 bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
@@ -128,12 +129,14 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
       de la Suite (botón 📧). Solo se busca el pago de las levantadas;
     - P-299: la misma entidad ya no sale con dos nombres.
   - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
-- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+- [ ] F11 · temas animados 1: el motor, Quieto/Suave/Festivo y cuatro temas. **Arrancan ya**
+  (G-71, Yesid, 04-12: «haz todo de una vez… sin necesidad de parar»); ya no esperan la
+  semana 4.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
   temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
-  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
-  títulos y qué se puede animar.
+  En los dos límites de P-292 se aplica lo más estricto (lo propuso Claude): títulos con
+  contraste ≥ 7:1, y solo mover y transparentar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
 - [ ] F14 · medición de cierre
@@ -240,9 +243,21 @@ Lo de esta semana, con su fuente:
 - 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
   del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
   (rama `opencode/por-que-se-escribe-dos-veces`).
-- Falta volver a correrlo en el PC con las mismas fechas, y medir un lote con la versión
-  de hoy. Con eso se escoge el arreglo: lo que se le pide a la IA, varios a la vez, el
-  mapa de folios por factura o las tarifas sin IA.
+- 04-12, 1:15 p. m.: Yesid lo corrió. De 203 análisis reescritos, 154 fueron por
+  `afirma_el_contrato_sin_fecha`: a la factura le faltó la fecha del servicio (la del
+  RIPS) y el escrito afirmó el contrato. El mapa de folios no pesa. Qué hace el motor sin
+  el RIPS es la pregunta P-185, que decide Yesid.
+- 04-12: el comando dice a qué facturas les faltó la fecha y cómo quedaron los escritos
+  reescritos. Con `--rips` abre el RIPS de esas facturas y dice por qué no dio la fecha,
+  y lo busca también en el servidor de facturación electrónica, donde el análisis de
+  glosas hoy no busca (rama `opencode/siifa-centavos-del-resumen`, con los centavos del
+  RESUMEN de SIIFA).
+- 04-12, tarde: **arreglado de raíz.** El análisis de la glosa lee el RIPS también del
+  servidor de facturación electrónica (G-10, Yesid, 03-11), y de la carpeta de radicación
+  prueba todos los `.json`. Con la fecha del RIPS ya no hay por qué pedir el segundo
+  escrito. Rama `opencode/el-analisis-lee-el-rips-de-facturacion-electronica`.
+- Falta correrlo en el PC con `--rips`, y medir un lote con la versión de hoy. Siguen por
+  escoger: varios a la vez y las tarifas sin IA.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,

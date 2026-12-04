@@ -1891,20 +1891,11 @@ def periodos_de_la_glosa(g: Any) -> list[str]:
     La factura se expide antes de radicarse, y la glosa llega después de la
     radicación: por eso se mira sobre todo hacia atrás. Sin fechas no hay
     lista, y no se recorre el servidor entero a ciegas (`rips_localizador`)."""
-    from app.services.rips_localizador import periodo_de, periodo_vecino
+    from app.services.rips_localizador import periodos_donde_buscar
 
-    salida: list[str] = []
-    for campo, saltos in (
-        ("fecha_radicacion_factura", (0, -1, -2, 1)),
-        ("fecha_recepcion", (-1, -2, -3, 0, -4)),
-    ):
-        fecha = getattr(g, campo, None)
-        base = periodo_de(fecha) if fecha else None
-        for salto in saltos if base else ():
-            periodo = periodo_vecino(base, salto)
-            if periodo and periodo not in salida:
-                salida.append(periodo)
-    return salida
+    return periodos_donde_buscar(
+        getattr(g, "fecha_radicacion_factura", None), getattr(g, "fecha_recepcion", None)
+    )
 
 
 def _del_servidor_de_facturacion(
