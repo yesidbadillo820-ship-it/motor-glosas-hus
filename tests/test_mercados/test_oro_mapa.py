@@ -431,24 +431,53 @@ def test_la_etiqueta_que_no_cabe_a_un_renglon_se_junta_con_la_mas_cercana():
     assert all(b - a >= sep - 1e-9 for a, b in zip(ys, ys[1:]))
 
 
-def _ruptura_al_cierre(hs: RUP.Horas) -> list[tuple[float | None, int, float | None]]:
+def _viernes_tarde(t: int) -> bool:
+    """La última vela del viernes (16:00 de Nueva York, contada como UTC): ahí no compra y la compra sale."""
+    return RUP._viernes_tarde(t, RUP.Parametros().hora_viernes)
+
+
+def _ruptura_al_cierre(hs: RUP.Horas) -> list[tuple]:
     """El estado de la Ruptura al cierre de cada vela de 1 hora, como rupturaH1() del script: la orden
-    pendiente (None si no hay), la vela de la compra (-1 si no hay) y la entrada. Sin los stops de la
-    compra: cambian cuándo sale, no dónde va la orden ni dónde entra."""
-    vw = RUP.vwap(hs, 11, False)
-    nivel, edad, en_curso, entrada, al_cierre = None, 0, -1, None, []
+    pendiente (None si no hay), las velas que lleva la compra (-1 si no hay), la entrada, el stop, el ATR de
+    la orden y la salida de esa hora ((precio, motivo), o None)."""
+    p = RUP.Parametros()
+    vw = RUP.vwap(hs, p.vwap_velas, False)
+    a200 = RUP.atr(hs.h, hs.lo, hs.c, p.atr_largo)
+    a50 = RUP.atr(hs.h, hs.lo, hs.c, 50)
+    nivel = atr_o = entrada = stop = None
+    edad, en_curso, al_cierre = 0, -1, []
     for k in range(len(hs.t)):
+        viernes = _viernes_tarde(hs.t[k])
+        salida = None
         if en_curso >= 0:
-            en_curso = -1 if en_curso + 1 >= 5 else en_curso + 1
+            en_curso += 1
+            if viernes:
+                salida = (hs.o[k], "el viernes a las 16:00")
+            elif en_curso >= p.velas_maximas:
+                salida = (hs.o[k], "a las 5 velas")
+            else:
+                if hs.o[k] > entrada and hs.o[k] - p.trailing_usd > stop:
+                    stop = hs.o[k] - p.trailing_usd
+                if hs.o[k] <= stop:
+                    salida = (hs.o[k], "en el stop")
+                elif hs.lo[k] <= stop:
+                    salida = (stop, "en el stop")
         elif nivel is not None:
             edad += 1
-            if hs.h[k] >= nivel:
+            if hs.h[k] >= nivel and not viernes:
                 en_curso, entrada, nivel = 0, max(nivel, hs.o[k]), None
-            elif edad >= 8:
+                stop = entrada - p.atr_mult * atr_o
+                if hs.c[k] <= stop:
+                    salida = (stop, "en el stop, en la misma hora")
+            elif edad >= p.validez_velas:
                 nivel = None
-        if en_curso < 0 and RUP.vwap_cayendo(vw, k, 2):
-            nivel, edad = max(hs.h[max(0, k - 29) : k + 1]), 0
-        al_cierre.append((nivel, en_curso, entrada))
+        if salida is not None:
+            en_curso = -1
+        con_200, con_50 = a200[k] > 0, a50[k] > 0  # sin ATR (los primeros) no hay orden
+        if en_curso < 0 and RUP.vwap_cayendo(vw, k, p.velas_cayendo) and (con_200 or con_50):
+            nivel, edad = max(hs.h[max(0, k - p.maximo_velas + 1) : k + 1]), 0
+            atr_o = a200[k] if con_200 else a50[k]
+        al_cierre.append((nivel, en_curso, entrada, stop, atr_o, salida))
     return al_cierre
 
 
@@ -456,17 +485,44 @@ def _orden_que_ve_el_mapa(
     t: list[int], o: list[float], h: list[float], lo: list[float], c: list[float]
 ):
     """La orden pendiente de la Ruptura que el mapa ve en cada minuto (None si no hay): la de la última hora
-    cerrada, si en la hora que corre ninguna vela la ha tocado (la que la toca ya marca la compra)."""
+    cerrada, si en la hora que corre ninguna vela la ha tocado (la que la toca ya marca la compra). El
+    viernes desde las 16:00 no compra: ahí la orden sigue aunque una vela la toque."""
     hs = RUP.velas_de_una_hora(t, o, h, lo, c)
     al_cierre = _ruptura_al_cierre(hs)
     ve: list[float | None] = []
     for k in range(len(hs.t)):
         nivel = al_cierre[k - 1][0] if k else None
+        viernes = _viernes_tarde(hs.t[k])
         alto_hora = -math.inf
         for i in range(hs.desde[k], hs.hasta[k]):
             alto_hora = max(alto_hora, h[i])
-            ve.append(nivel if nivel is not None and alto_hora < nivel else None)
+            ve.append(nivel if nivel is not None and (alto_hora < nivel or viernes) else None)
     return ve
+
+
+def _compra_en_la_hora(
+    hs: RUP.Horas, al_cierre: list[tuple], k: int, lo: list[float]
+) -> tuple[float, tuple[int, float, str] | None] | None:
+    """Lo que el mapa dice, minuto a minuto, de la compra que venía en la hora k (copia de la hora que corre
+    del script): el stop de la hora y, si sale, el minuto, el precio y el motivo. None si no hay compra."""
+    _, en_curso, entrada, stop, _, _ = al_cierre[k - 1]
+    if en_curso < 0:
+        return None
+    p = RUP.Parametros()
+    abre = hs.o[k]
+    sube = abre - p.trailing_usd if abre > entrada and abre - p.trailing_usd > stop else stop
+    viernes = _viernes_tarde(hs.t[k])
+    if viernes or en_curso + 1 >= p.velas_maximas or abre <= sube:
+        motivo = (
+            "el viernes a las 16:00"
+            if viernes
+            else "a las 5 velas"
+            if en_curso + 1 >= p.velas_maximas
+            else "en el stop"
+        )
+        return sube, (hs.desde[k], abre, motivo)
+    toque = next((i for i in range(hs.desde[k], hs.hasta[k]) if lo[i] <= sube), None)
+    return sube, None if toque is None else (toque, sube, "en el stop")
 
 
 def test_la_etiqueta_de_la_ruptura_no_queda_debajo_del_tablero_ahora():
@@ -479,7 +535,9 @@ def test_la_etiqueta_de_la_ruptura_no_queda_debajo_del_tablero_ahora():
     a las 12:24), así que la etiqueta va encima de la línea y a la izquierda de la última vela. Si alguna
     vela ya pasó, va en la columna, para no taparla. En 5 semanas de Dukascopy (26.779 minutos con la orden
     en el mapa) eso solo pasó cuando la orden se tocó en la hora que corre (8 horas, 228 minutos); desde la
-    captura de las 14:30, la vela que la toca ya marca la compra (la prueba siguiente).
+    captura de las 14:30, la vela que la toca ya marca la compra (la prueba siguiente). Desde la de las
+    15:22, el viernes desde las 16:00 no compra: ahí una vela puede pasar de la orden, y la etiqueta va en
+    la columna.
     """
     texto = _pine()
     antes, mapa = texto.split("7 · EL MAPA", 1)
@@ -503,13 +561,14 @@ def test_la_etiqueta_de_la_ruptura_no_queda_debajo_del_tablero_ahora():
         assert len(llevan) == len(ys), rotulo
         for renglon, y in zip(llevan, ys):
             assert renglon.startswith(f"etiquetaRuptura(xEtq, {y}, "), rotulo
-    for y in ("slR", "rupStopHora", "rupStop"):
+    for y in ("slR", "rupStopHora", "rupStopSube"):
         assert any(
             r.strip().startswith(f'nuevaEtiqueta(xEtq, {y}, "SL Ruptura "') for r in renglones
         ), y
 
     # La regla que lo permite, en un camino al azar de 20 días: mientras el mapa muestra la orden, ninguna
-    # de las últimas 120 velas pasa de ella (la que la toca ya marca la compra).
+    # de las últimas 120 velas pasa de ella (la que la toca ya marca la compra), salvo las del viernes desde
+    # las 16:00, que no compran.
     t, c = _camino(20, semilla=7)
     o = [c[0]] + c[:-1]
     h = [max(a, b) + 0.25 * abs(b - a) for a, b in zip(o, c)]
@@ -520,8 +579,9 @@ def test_la_etiqueta_de_la_ruptura_no_queda_debajo_del_tablero_ahora():
     for i, nivel in enumerate(ordenes):
         if nivel is not None:
             espera += 1
-            assert max(h[max(0, i - 119) : i + 1]) <= nivel, i
-    assert espera > 5000  # hubo órdenes (14.030 minutos)
+            pasaron = [j for j in range(max(0, i - 119), i + 1) if h[j] > nivel]
+            assert all(_viernes_tarde(t[j]) for j in pasaron), i
+    assert espera > 5000  # hubo órdenes
 
 
 def test_la_ruptura_tocada_en_la_hora_que_corre_se_marca_al_momento():
@@ -582,13 +642,129 @@ def test_la_ruptura_tocada_en_la_hora_que_corre_se_marca_al_momento():
         if nivel is None:
             continue
         toque = next((i for i in range(hs.desde[k], hs.hasta[k]) if h[i] >= nivel), None)
-        if toque is None:
-            assert al_cierre[k][1] != 0, k
+        if toque is None or _viernes_tarde(hs.t[k]):
+            assert al_cierre[k][1] != 0, k  # sin toque, o el viernes desde las 16:00: no compra
             continue
         toques += 1
         a_mitad += toque > hs.desde[k]
-        assert al_cierre[k][1] == 0 and al_cierre[k][2] == max(nivel, o[hs.desde[k]]), k
-    assert toques > 5 and a_mitad > 0  # 7 toques, todos a mitad de hora
+        # Comprada (o fuera en el stop en esa misma hora, si cerró debajo), con la entrada que marcó el mapa.
+        assert al_cierre[k][1] == 0 or al_cierre[k][5][1] == "en el stop, en la misma hora", k
+        assert al_cierre[k][2] == max(nivel, o[hs.desde[k]]), k
+    assert toques > 5 and a_mitad > 0
+
+
+def test_la_compra_de_la_ruptura_sube_el_stop_y_sale_en_la_hora_que_corre():
+    """15:22 del 04-12: el mapa decía «Ruptura: comprada desde 3.777,98» con «SL Ruptura 3.756,24», y el
+    tablero «comprada desde 3.777,98 · stop 3.756,24». En la apertura de las 15:00 (3.784,55) el stop había
+    subido a 3.783,74, como lo sube el robot (OroBot.mq5, VelaNuevaRuptura), y en ese mismo minuto el
+    precio bajó a 3.783,56 (Dukascopy): la compra salió con +0,26 R. El script lo sabía al cierre de la hora.
+    En 5 semanas de Dukascopy las 8 compras salieron en la hora siguiente a la de la entrada, y el mapa lo
+    dijo entre 55 y 60 minutos tarde (59 en promedio); en 6, el stop había subido unos 29 USD.
+
+    Además, el rupturaH1() del mapa no tenía la regla del viernes de ruptura.py y del robot: la última vela
+    del viernes (16:00 de Nueva York) no compra, y la compra que venía sale en su apertura.
+    """
+    texto = _pine()
+    antes, mapa = texto.split("7 · EL MAPA", 1)
+    p = RUP.Parametros()
+    assert p.cerrar_viernes and p.hora_viernes == 16 and p.velas_maximas == 5
+    # rupturaH1(): la regla del viernes, antes que las 5 velas y el stop, como ruptura.py.
+    renglones = [r.strip() for r in mapa.splitlines()]
+    assert (
+        f"bool viernes = dayofweek(time, NY) == dayofweek.friday and hour(time, NY) >= {p.hora_viernes}"
+        in renglones
+    )
+    i = renglones.index("if viernes")
+    assert renglones[i - 2 : i] == ["if enCurso >= 0", "enCurso += 1"]
+    assert renglones[i + 1 : i + 5] == [
+        "sale := true",
+        "precioSal := open",
+        'porQue := "el viernes a las 16:00"',
+        f"else if enCurso >= {p.velas_maximas}",
+    ]
+    assert "if high >= nivel and not viernes" in renglones
+    # La hora que corre: el mismo stop que sube y las mismas salidas que la regla le da al cierre de la hora.
+    for r in (
+        f"rupViernes = nyDia == dayofweek.friday and nyMinDia >= {p.hora_viernes} * 60",
+        "rupTocada = not na(rupNivel) and rupAtr > 0 and altoHoraRup >= rupNivel and not rupViernes",
+        "rupSigue = rupEnCurso >= 0 and not na(rupEntrada)",
+        f"rupStopSube = not rupSigue ? na : abreHoraRup > rupEntrada and abreHoraRup - {p.trailing_usd} > rupStop ? abreHoraRup - {p.trailing_usd} : rupStop",
+        f"if rupViernes or rupEnCurso + 1 >= {p.velas_maximas} or abreHoraRup <= rupStopSube",
+        "else if low <= rupStopSube",
+        f"rupRHora = rupSalioHora and rupAtr > 0 ? (rupSalHora - rupEntrada) / ({p.atr_mult} * rupAtr) : na",
+    ):
+        assert r in renglones, r
+    assert f"if open > precioEnt and open - {p.trailing_usd} > stopR" in renglones
+    # El mapa dibuja el stop de la hora, no el de la hora anterior; si ya salió, no la dibuja.
+    assert "else if rupSigue and not rupSalioHora" in renglones
+    assert not any("numero(rupStop, 2)" in r or "nuevaLinea(rupStop," in r for r in renglones)
+    # El tablero dice cómo salió y a qué hora, desde ese minuto; el viernes desde las 16:00, que no compra.
+    fila_rup = next(r for r in renglones if r.startswith("string rupTexto = "))
+    assert (
+        ': rupSalioHora ? rupSalioTexto : rupSigue ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStopSube, 2)'
+        in fila_rup
+    )
+    assert (
+        '"orden en " + numero(rupNivel, 2) + " · el viernes desde las 16:00 no compra"' in fila_rup
+    )
+    salio = next(r for r in renglones if r.startswith("string rupSalioTexto = "))
+    assert (
+        '(rupSalPor == "en el stop" ? " a las " + str.format_time(rupSalT, "HH:mm", NY) : "")'
+        in salio
+    )
+
+    # En un camino al azar de 60 días: lo que el mapa dice en la hora que corre es lo que la regla da al
+    # cierre de esa hora. Si no sale, sigue comprada con ese stop; si sale, con ese precio y ese motivo.
+    t, c = _camino(60, semilla=7)
+    o = [c[0]] + c[:-1]
+    h = [max(a, b) + 0.25 * abs(b - a) for a, b in zip(o, c)]
+    lo = [min(a, b) - 0.25 * abs(b - a) for a, b in zip(o, c)]
+    hs = RUP.velas_de_una_hora(t, o, h, lo, c)
+    al_cierre = _ruptura_al_cierre(hs)
+    horas = subio = a_mitad = 0
+    motivos: dict[str, int] = {}
+    for k in range(1, len(hs.t)):
+        en_la_hora = _compra_en_la_hora(hs, al_cierre, k, lo)
+        if en_la_hora is None:
+            continue
+        horas += 1
+        sube, salida = en_la_hora
+        subio += sube > al_cierre[k - 1][3]
+        if salida is None:
+            assert al_cierre[k][1] == al_cierre[k - 1][1] + 1 and al_cierre[k][3] == sube, k
+            continue
+        minuto, precio, motivo = salida
+        assert al_cierre[k][1] == -1 and al_cierre[k][5] == (precio, motivo), k
+        a_mitad += minuto > hs.desde[k]
+        motivos[motivo] = motivos.get(motivo, 0) + 1
+    assert (
+        horas > 10 and subio > 5 and a_mitad > 5
+    )  # 24 horas: el stop subió en 15, y 14 salieron a mitad
+    assert motivos.get("en el stop", 0) > 5
+
+    # La regla del viernes, en caminos que empiezan a las 84 y a las 87 horas: el viernes a las 16:00 hay
+    # una compra abierta en el primero, y en el segundo una orden que el precio toca y no compra.
+    viernes = {"sale": 0, "no compra": 0}
+    for empieza in (84 * 3600, 87 * 3600):
+        t, c = _camino(15, semilla=3, empieza=empieza)
+        o = [c[0]] + c[:-1]
+        h = [max(a, b) + 0.25 * abs(b - a) for a, b in zip(o, c)]
+        lo = [min(a, b) - 0.25 * abs(b - a) for a, b in zip(o, c)]
+        hs = RUP.velas_de_una_hora(t, o, h, lo, c)
+        al_cierre = _ruptura_al_cierre(hs)
+        for k in range(1, len(hs.t)):
+            if not _viernes_tarde(hs.t[k]):
+                continue
+            en_la_hora = _compra_en_la_hora(hs, al_cierre, k, lo)
+            if en_la_hora is not None:
+                assert en_la_hora[1] == (hs.desde[k], hs.o[k], "el viernes a las 16:00"), k
+                assert al_cierre[k][5] == (hs.o[k], "el viernes a las 16:00"), k
+                viernes["sale"] += 1
+            nivel = al_cierre[k - 1][0]
+            if nivel is not None and hs.h[k] >= nivel:
+                assert al_cierre[k][1] != 0, k
+                viernes["no compra"] += 1
+    assert viernes["sale"] > 0 and viernes["no compra"] > 0, viernes
 
 
 def test_tres_etiquetas_en_el_mismo_precio_quedan_separadas_y_las_lejanas_no_se_mueven():

@@ -1314,7 +1314,7 @@ líneas de lo que harían las reglas, no órdenes ni pronósticos.
 |---|---|---|
 | Oro PRO | Por fuera: dónde entraría en la próxima vuelta del Supertrend, con el stop, los tres objetivos y el lote, y qué filtro la frenaría ahora (los filtros cambian en el día: «frenada ahora» no quiere decir «todo el día»). Si dice «(EMA)», ver abajo. Con una operación abierta: solo la línea de la señal contraria | La regla no tiene ventaja medida en 17 años (sección 14) |
 | Vueltas frenadas | Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Con el mouse encima, dice qué filtro la frenó | Explica por qué no entra |
-| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si el precio la toca, la compra se marca desde esa vela, con la hora del toque, porque ahí compra el robot. Si compró, su stop hora por hora. Cómo salió y cuántos R dio lo dice el tablero «Ahora» durante 4 horas; no se dibuja, porque ya pasó | La regla con más respaldo (sección 17) |
+| Ruptura (velas de 1 hora) | La orden de compra pendiente, su stop y cuántas velas de 1 hora le quedan. Si el precio la toca, la compra se marca desde esa vela, con la hora del toque, porque ahí compra el robot. Si compró, su stop, que sube en la apertura de cada hora como lo sube el robot. Cómo salió y cuántos R dio lo dice el tablero «Ahora» desde el minuto de la salida y durante 4 horas más; no se dibuja, porque ya pasó. El viernes desde las 16:00 no compra, y la compra que venía sale en la apertura de esa hora | La regla con más respaldo (sección 17) |
 | Noche | La franja de 19:00 a 3:00, de lunes a jueves, sombreada en morado, y la línea de la próxima compra | Con compra y venta reales queda poco (sección 15) |
 | Niveles | Máximo, mínimo y cierre de ayer, apertura de hoy y el rango de la noche | Solo contexto: romper un rango no dio ventaja (sección 15) |
 | El cono | Hasta dónde suele llegar el oro en la próxima hora: 68 % (rayas) y 95 % (puntos) | Medido en 17 años (abajo). Dice cuánto, no hacia dónde |
@@ -1420,6 +1420,36 @@ toca el stop, el tablero dice «tocó … y salió en el stop …» y el mapa no
 dibuja. En 5 semanas de Dukascopy la orden se tocó a mitad de hora 8 veces: el
 mapa lo dijo entre 2 y 55 minutos tarde, y en ninguna se tocó el stop en esa
 misma hora.
+
+**La compra de la Ruptura: el stop que sube y la salida, al momento.** En la
+apertura de cada hora, el robot sube el stop a esa apertura menos 0,8 USD, si
+va ganando. Con ese stop, la compra puede salir antes de que cierre la hora. El
+script, en cambio, lo sabía al cierre. Captura del 04-12 a las 15:22:
+
+- el mapa decía «Ruptura: comprada desde 3.777,98» y «SL Ruptura 3.756,24», y el
+  tablero, «comprada desde 3.777,98 · stop 3.756,24»;
+- la hora de las 15:00 abrió en 3.784,55, y el stop subió a 3.783,74;
+- en ese mismo minuto el precio bajó a 3.783,56 (Dukascopy): la compra salió en
+  3.783,74, con +5,76 USD por onza (+0,26 R).
+
+Ahora el mapa dibuja el stop de la hora que corre. Si la compra sale, desde ese
+minuto el mapa ya no la dibuja, y el tablero dice «salió en el stop a 3.783,74
+a las 15:00 (+0,26 R)». Si sale en la apertura (a las 5 velas o el viernes),
+el tablero lo dice desde el primer minuto de la hora.
+
+En 5 semanas de Dukascopy (del 25-10 al 04-12), las 8 compras salieron en la
+hora siguiente a la de la entrada: con un stop tan pegado (0,8 USD), casi
+siempre pasa. El mapa lo dijo entre 55 y 60 minutos tarde (59 en promedio; la
+del 04-12, a las 16:00). En 6 de ellas, el stop ya había subido, en promedio 29
+USD más arriba del que mostraba el mapa (el que más, 43,51).
+
+**La regla del viernes.** El robot y la regla en Python (`ruptura.py`) no
+compran en la última vela del viernes (de 16:00 a 17:00 de Nueva York), y la
+compra que venía sale en su apertura, para no pasar el fin de semana abierta.
+El mapa no tenía esa regla: habría seguido mostrando la compra abierta durante
+el fin de semana. En esas 5 semanas no pasó ninguna vez, pero ahora el mapa la
+tiene. Ese rato, la orden pendiente dice «Ruptura: orden en … · el viernes
+desde las 16:00 no compra».
 
 **Los números del cono.** Van en el renglón «Próxima hora» del tablero
 «Ahora». Con el mouse encima, el renglón dice lo que acertó el cono en 17 años.
