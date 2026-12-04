@@ -2089,6 +2089,16 @@ class TestElRipsEnFacturacionElectronica:
         assert "ingreso el 03/11/2026" in texto and "→ Hoy el motor sí saca la fecha." in texto
         assert "En el servidor de facturación electrónica:" not in texto
 
+    def test_basta_un_analisis_de_la_factura_con_las_fechas_del_formulario(
+        self, tmp_path, servidor, facturacion
+    ):
+        """En un lote, el primer análisis de la factura puede venir sin fechas."""
+        ruta = _una_sin_fecha(tmp_path / "g.db", del_formulario={})
+        _una_sin_fecha(ruta, cuando=T0 + timedelta(minutes=1))
+        texto = self._bloque(ruta, servidor)
+        assert "(carpeta del mes 202610): da la fecha" in texto
+        assert "no se buscó" not in texto
+
     def test_sin_fecha_en_el_formulario_no_se_sabe_en_que_mes_buscar(
         self, tmp_path, servidor, facturacion
     ):

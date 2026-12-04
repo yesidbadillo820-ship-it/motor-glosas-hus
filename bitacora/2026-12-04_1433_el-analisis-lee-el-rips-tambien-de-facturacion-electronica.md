@@ -43,7 +43,7 @@ había quedado sin ese cambio. No hubo nada que preguntar: se aplicó.
 
 **Cómo se probó:**
 
-- 44 pruebas nuevas del motor y 10 más de la medición, con servidores de juguete y datos
+- 44 pruebas nuevas del motor y 11 más de la medición, con servidores de juguete y datos
   inventados.
 - Se deshizo cada regla del arreglo, de 43 maneras, y las pruebas lo notaron las 43. La
   primera pasada dejó ver 6 que no se notaban. Cuatro eran pruebas mal hechas: fallaban
