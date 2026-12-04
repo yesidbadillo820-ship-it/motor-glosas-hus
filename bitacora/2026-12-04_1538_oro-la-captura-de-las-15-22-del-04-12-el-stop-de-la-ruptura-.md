@@ -55,17 +55,25 @@ de la última vela de 1 hora cerrada, así que el stop nuevo y la salida aparec�
 (`oro_ruptura_estrategia.pine`) no compran en la última vela del viernes (16:00 de Nueva York), y la
 compra que venía sale en su apertura. El `rupturaH1()` del mapa no la tenía: habría mostrado la compra
 abierta todo el fin de semana. En las 5 semanas no pasó ninguna vez. Ahora la tiene, y ese rato la orden
-dice «Ruptura: orden en … · el viernes desde las 16:00 no compra».
+dice «Ruptura: orden en … · el viernes desde las 16:00 no compra». Hoy no se ve: a las 15:43 la VWAP de
+11 horas iba subiendo (3.695, 3.708 y 3.721 en las horas de las 13:00, 14:00 y 15:00, Dukascopy), así
+que a las 16:00 no hay orden ni compra abierta.
 
 **Cómo se comprobó.** Pasan las 21 pruebas del mapa (una nueva) y las 279 del oro, y el lector de Pine
 (pynescript) lee el script sin error. TradingView no se puede compilar desde aquí. La copia de la regla
-que usan las pruebas da, en esas 5 semanas, las mismas salidas y los mismos R que `ruptura.py`.
+que usan las pruebas da la misma salida y el mismo R que `ruptura.simular` en sus 5 compras de esas
+semanas (desde el 09-11). Las 3 de antes las da solo el mapa: usa el ATR de 50 horas mientras no tiene
+200, y `ruptura.simular` no compra sin las 200. Verificación completa (`bash scripts/verificar.sh`):
+**VERDE**, 37.781 pruebas pasadas y 209 saltadas, en 14 min 34 s, sobre el commit b627c95a.
 
 #### PENDIENTE
 
 - Yesid: pegar el script nuevo (reemplaza al de las 14:30) y mandar capturas: una con la Ruptura comprada
   después de la hora de la entrada (el SL debe subir en la apertura de la hora) y otra cuando salga
-  («salió en el stop a … a las …»). Si al guardarlo sale un error, mandar el mensaje.
+  («salió en el stop a … a las …»). Si al guardarlo sale un error, mandar el mensaje. El script se le
+  mandó a las 15:46 del 04-12: si lo pegó antes de las 16:00, el renglón «Ruptura (1 h)» debía decir
+  «salió en el stop a 3.783,7x a las 15:00 (+0,26 R)». Desde las 16:00, el script viejo y el nuevo dicen
+  lo mismo de esa compra.
 - Ver en MetaTrader (demo) a qué hora y a qué precio salió la Ruptura de hoy: la cuenta de arriba dice
   3.783,74 a las 15:00, pero el precio del bróker y el mínimo de distancia del stop pueden moverlo.
 - Si en la hora de la compra el precio toca el stop y vuelve a subir antes del cierre, el tablero dice
