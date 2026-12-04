@@ -252,6 +252,12 @@ pidió buscar también en su carpeta de gestor y en las carpetas de actas del se
 - Se probó aquí con un PDF inventado, no con el aval de verdad.
 
 #### PENDIENTE
+- **El acta de SINAC de esta conciliación ya existe.** La armó otro chat el 03-12
+  (`bitacora/2026-12-03_1223_acta-sinac-de-emssanar-del-01-12-2025.md`), cuadrada al peso
+  con el acta de EMSSANAR, y Yesid la dio por buena. Lo que le falta al acta (las cuatro
+  casillas «◄», los correos de las firmas, los códigos de glosa y el PDF para firmar)
+  está en esa nota. Lo de aquí abajo sirve si el acta vuelve, y para el cierre en DGH.
+  (Agregado el 04-12.)
 - **La salida del quinto comando:** qué dijeron los abogados de las 6 facturas.
 - **Buscar en el correo de SINAC** lo de EMSSANAR del 15-11-2025 al 31-01-2026
   (`emssanareps.co`, 32868, CUAICHAR). El acta no está en el PC ni en el servidor.

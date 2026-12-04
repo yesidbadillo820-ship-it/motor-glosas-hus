@@ -44,8 +44,13 @@ seguimiento de DGH (hoja CRRPSEGUIMIENTORECEPCIONOBJECIO). Eso se sigue en su
 propio chat.
 
 #### PENDIENTE
-- Nada de este frente. Si alguna de las 29 pagadas hace falta, sus soportes
-  hay que sacarlos de nuevo de donde se radicaron.
+- **Si el ADRES exige RIPS y CUV a todas las facturas.** De las 197 que
+  quedaron, 40 no tienen RIPS (`_RIP.json`) y 68 no tienen CUV (`_CUV.json`).
+  Se le dijo a Yesid en el chat el 19-11, cuando preguntó por qué quedaron
+  1.176 archivos, y no contestó. Si los exige, Claude saca la lista de las
+  incompletas. (Agregado el 04-12: esta nota decía «Nada de este frente».)
+- Si alguna de las 29 pagadas hace falta, sus soportes hay que sacarlos de
+  nuevo de donde se radicaron.
 
 #### LO QUE SIGUE
-- Cerrado.
+- La respuesta de Yesid sobre los RIPS y CUV.
