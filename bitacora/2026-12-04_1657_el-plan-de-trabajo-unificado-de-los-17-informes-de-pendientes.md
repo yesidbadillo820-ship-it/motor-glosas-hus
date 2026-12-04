@@ -36,12 +36,34 @@ Para tener en cuenta:
 - El script del membrete (`.claude/skills/oficios-sinac/scripts/armar_oficio.py`) no deja
   cada título pegado al párrafo que sigue, y dos títulos quedaban solos al pie de la hoja.
   En este Word se arregló a mano: a los 27 títulos se les puso «conservar con el
-  siguiente». Falta arreglarlo en el script, para que no vuelva a pasar en otros oficios.
+  siguiente». Después se vio que en GitHub ya estaba arreglado (ver abajo): la copia de
+  esta máquina era de antes del arreglo.
 - Esta nota se escribió a mano y no con `tools/juntar_bitacora.py`, porque el disco de la
   máquina de esta sesión en la nube dio errores de lectura: no se podían leer algunos
   archivos de `tests/`, de `bitacora/` y el propio `juntar_bitacora.py`. El problema es
   de esa máquina, no del repositorio en GitHub. Una sesión nueva arranca con una copia
   sana.
+
+**Los títulos del membrete (04-12, después).** Claude propuso arreglar en el script que
+los títulos no quedaran solos al pie de la hoja, y Yesid dijo: «Haz esta tarea aquí:
+“Pegar los títulos a su texto en el membrete SINAC”». No hubo que cambiar nada: otro
+chat ya lo había hecho el mismo 04-12, en el PR #1415 (rama
+`claude/invoice-audit-bot-qa2koy`, fusionado). Con ese arreglo:
+
+- los títulos (`#` y `##`) y los renglones que van enteros en negrita quedan pegados a lo
+  que sigue;
+- cada columna de una tabla mide lo que pide su contenido;
+- trae sus pruebas en `tests/test_tools/test_oficios_sinac.py`: las 27 pasan;
+- `SKILL.md` ya lo explica.
+
+Se comprobó con el caso real: el plan, armado con el script de GitHub, sale en 19 hojas
+(antes 20), sin ningún título solo al pie de la hoja y con las columnas a la medida. Esa
+versión es la que quedó entregada a Yesid. El trabajo se hizo en una copia nueva del
+repositorio, porque la de la máquina tenía el disco dañado.
+
+Ojo: la copia de la habilidad que Yesid tiene en su cuenta de claude.ai
+(«anthropic-skills:oficios-sinac») es aparte. Si es anterior al 04-12, no trae este
+arreglo: hay que volver a empacarla con `tools/EMPAQUETAR_SKILLS_CLAUDE.cmd` y subirla.
 
 #### PENDIENTE
 
@@ -49,9 +71,8 @@ Para tener en cuenta:
   - cambiar la clave de Horus y borrar el renglón GLOSAS_CORREO_CLAVE= del `.env` del PC;
   - correr las dos lecturas de P-307 y la medición de P-309;
   - mirar si quedaron radicadas las 5 facturas sin constancia.
-- Arreglar el script del membrete para que los títulos no queden solos al pie de la hoja
-  (lo propuso Claude). Se hace en una sesión con el disco sano, con su prueba y la
-  batería en VERDE.
+- Si Yesid usa la habilidad del membrete en claude.ai: volver a empacarla y subirla (ver
+  arriba).
 - Lo demás está en el plan, frente por frente.
 
 #### LO QUE SIGUE
