@@ -27,6 +27,7 @@ import subprocess
 import pytest
 
 from tests.test_frontend.test_el_tema_de_halloween_se_nota import STATIC, _modulos_de_node
+from tests.test_tools import _entorno
 
 HTML = (STATIC / "glosas-a-tiempo.html").read_text(encoding="utf-8")
 
@@ -185,11 +186,29 @@ function isoDe(d) { return d.toISOString().slice(0, 10); }
 """
 
 
+def _sin_navegador(motivo: str):
+    """Se salta en un PC sin navegador; en el CI es un FALLO, no un aviso.
+
+    04-12-2026: en el CI la instalación de Playwright se rompe cualquier día
+    (un paquete, el node, la red). Con un `skip` pelado, ese día el job daba
+    verde y la página no la había mirado nadie: justo lo que pasaba antes de
+    este cambio. La regla es la misma que ya usan LibreOffice y extract-msg
+    (`tests/test_tools/_entorno.py`), con `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1`.
+    """
+    aviso = f"navegador para probar la landing: {motivo}. {_entorno.COMO_INSTALAR}"
+    if _entorno.exigido():
+        pytest.fail(
+            aviso + " — EXIGIR_HERRAMIENTAS_DE_PRUEBA=1 está puesta (esto es el CI): "
+            "acá el navegador TIENE que estar, así que esta prueba no se puede saltar."
+        )
+    pytest.skip(aviso)
+
+
 @pytest.fixture(scope="module")
 def en_chromium(tmp_path_factory):
     modulos = _modulos_de_node()
     if not modulos:
-        pytest.skip("no hay node con Playwright en este equipo")
+        _sin_navegador("no hay node con Playwright en este equipo")
     archivo = tmp_path_factory.mktemp("landing") / "landing.js"
     archivo.write_text(_GUION, encoding="utf-8")
     r = subprocess.run(
@@ -203,7 +222,7 @@ def en_chromium(tmp_path_factory):
     assert r.returncode == 0, r.stderr[-2000:]
     datos = json.loads(r.stdout.strip().splitlines()[-1])
     if "sin" in datos:
-        pytest.skip(f"no se pudo abrir el navegador ({datos['sin']})")
+        _sin_navegador(f"no se pudo abrir ({datos['sin']})")
     return datos
 
 

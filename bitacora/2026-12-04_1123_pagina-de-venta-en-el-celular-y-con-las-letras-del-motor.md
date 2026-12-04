@@ -73,6 +73,41 @@ apuntarle `LD_LIBRARY_PATH`, `FONTCONFIG_FILE` y `XDG_DATA_DIRS`. Sin las letras
 del sistema, el campo de fecha tumbaba la página en el navegador. Eso es de este
 espacio, no del repositorio: en el PC de cartera no hace falta.
 
+#### EL CI YA INSTALA EL NAVEGADOR (04-12, tarde)
+
+Yesid: «En GitHub la prueba de la landing se va a seguir saltando porque el flujo
+de CI no instala Playwright ni Chromium. Revisa el workflow y haz que se instale».
+Tiene razón: el flujo no lo instalaba, así que allá la prueba se saltaba siempre y
+el verde del CI no decía nada de la página.
+
+Qué se hizo:
+
+- `.github/workflows/ci.yml`: un paso `actions/setup-node` (node 22) antes de
+  preparar las herramientas. Va en el flujo y no se deja a la imagen del runner,
+  porque esa cambia sola.
+- `scripts/preparar_entorno_pruebas.sh`: sección nueva «Playwright con su
+  Chromium». Mira primero si el navegador abre de verdad; si falta el paquete lo
+  instala (`npm install -g`), si falta el navegador lo baja (`install chromium`) y
+  si no arranca pide las bibliotecas del sistema (`install-deps`). Es el mismo
+  script del CI y del gate local, así que también sirve en el PC.
+- La «Comprobación» del final: en el CI (donde va
+  `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1`) que falte el navegador es un FALLO; en un PC
+  sin node es apenas un aviso y el gate no se pone rojo por eso.
+- `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: si no hay navegador,
+  la prueba se salta en un PC y FALLA en el CI, con la misma regla que ya usan
+  LibreOffice y extract-msg. Un `skip` pelado era justo lo que dejaba pasar el
+  verde sin haber mirado la página.
+
+Comprobado aquí: el script es sintaxis válida, la sección nueva corre y avisa sin
+romper cuando no puede instalar, `ci.yml` sigue siendo YAML válido y la prueba de
+la landing pasa 24 de 24.
+
+OJO: los chequeos del PR #1418 salieron en ROJO porque GitHub no arrancó ningún
+trabajo —«recent account payments have failed or your spending limit needs to be
+increased»—. Eso es facturación de la cuenta, no el código: hay que revisar
+Settings → Billing & plans. Hasta que se arregle, ningún PR de este repositorio
+corre sus pruebas.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
@@ -80,4 +115,7 @@ espacio, no del repositorio: en el PC de cartera no hace falta.
 - `static/img/escritorio-cartera.jpg`, `static/img/calendario-plazos.jpg`: fotos
   nuevas.
 - `tests/test_frontend/test_la_landing_glosas_a_tiempo.py`: prueba reescrita para
-  la página nueva; el recorrido del teclado pasa de 30 a 60 tabulaciones.
+  la página nueva; el recorrido del teclado pasa de 30 a 60 tabulaciones; sin
+  navegador se salta en un PC y falla en el CI.
+- `.github/workflows/ci.yml` y `scripts/preparar_entorno_pruebas.sh`: el CI
+  instala Playwright con su Chromium.
