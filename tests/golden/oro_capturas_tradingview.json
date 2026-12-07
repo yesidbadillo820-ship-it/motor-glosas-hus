@@ -1,0 +1,164 @@
+{
+  "que_es": "Las fotos de TradingView (TICKMILL:XAUUSD, 1 minuto, estrategia «Oro PRO» con el Probador en 7.000 USD) que mandó Yesid el 04-12-2026, pasadas a números. tests/test_mercados/test_oro_banco_script.py corre el banco (mercados/oro/tradingview/mapa.py) en el minuto de cada foto y comprueba que el tablero «Ahora» y las etiquetas digan lo mismo. Así una foto ya no trae un script nuevo: se vuelve un caso más del banco.",
+  "como_agregar": "Copie una captura y cambie: foto (la hora del título del tablero), ultima_vela (un minuto antes, hora de Nueva York), saldo (el del Probador), el tablero y las etiquetas que se leen (con frenada: true si dicen «frenada»), sin (las que no deben estar), fila_noche (si se lee el renglón «Noche») y, en se_leia, lo que se veía mal. Si la foto es de un día que no está en datos, antes: python -m mercados.oro.tradingview.bajar_velas. Guía del bot, sección 19, «Cuando llega una foto nueva».",
+  "datos": "tests/golden/oro_m1_dukascopy_bid.txt.gz",
+  "ajuste_precio": 0.03,
+  "por_que_no_es_exacto": "El banco usa velas de Dukascopy (bid + 0,03) y TradingView las de Tickmill: los precios difieren unos centavos, y el ATR de 200 velas de 1 hora y el cono, un poco más. Las tolerancias salen de comparar las 5 fotos el 04-12.",
+  "tolerancias": {
+    "precio": 0.4,
+    "distancia": 0.3,
+    "stop": 0.15,
+    "lote": 0.025,
+    "cono_relativo": 0.06,
+    "r": 0.02
+  },
+  "capturas": [
+    {
+      "foto": "10:58",
+      "ultima_vela": "2026-12-04T10:57",
+      "saldo": 7491.28,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3705.93, "la_ema": true, "a": 29.54},
+        "filtros": ["temporalidad mayor"],
+        "lote": 0.14,
+        "stop": 5.18,
+        "operacion": {"lado": "comprado", "entrada": 3728.34},
+        "ruptura": {"estado": "orden", "nivel": 3777.98, "vale": 7},
+        "media_hora": 1.65,
+        "proxima_hora": [17.31, 34.61],
+        "ayer": [3777.98, 3637.81],
+        "noche": [3630.92, 3754.24]
+      },
+      "etiquetas": [
+        {"nombre": "SL Ruptura", "precio": 3756.24},
+        {"nombre": "Máx. noche", "precio": 3754.24},
+        {"nombre": "Cierre ayer", "precio": 3733.75},
+        {"nombre": "Apertura hoy", "precio": 3730.13},
+        {"nombre": "Contraria: vende <", "precio": 3705.93, "frenada": true}
+      ],
+      "se_leia": "«SL Ruptura 3.756,24» tapaba «Máx. de la noche 3.754,24» (arreglado esa mañana: las etiquetas de la columna no se montan)."
+    },
+    {
+      "foto": "13:50",
+      "ultima_vela": "2026-12-04T13:49",
+      "saldo": 7632.82,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3750.84, "la_ema": true, "a": 14.96},
+        "filtros": ["temporalidad mayor", "horario"],
+        "lote": 0.24,
+        "stop": 3.11,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "orden", "nivel": 3777.98, "vale": 4},
+        "media_hora": 0.99,
+        "proxima_hora": [10.13, 20.27],
+        "ayer": [3777.98, 3637.81],
+        "noche": [3630.92, 3754.24]
+      },
+      "etiquetas": [
+        {"nombre": "Máx. ayer", "precio": 3777.98},
+        {"nombre": "SL Ruptura", "precio": 3756.24},
+        {"nombre": "Máx. noche", "precio": 3754.24},
+        {"nombre": "SL", "precio": 3753.96},
+        {"nombre": "Venta posible <", "precio": 3750.84, "frenada": true},
+        {"nombre": "TP1", "precio": 3747.73},
+        {"nombre": "TP2", "precio": 3744.61},
+        {"nombre": "TP3", "precio": 3741.5},
+        {"nombre": "Cierre ayer", "precio": 3733.75},
+        {"nombre": "Apertura hoy", "precio": 3730.13}
+      ],
+      "se_leia": "De «Ruptura: compra si toca 3.777,98 · vale 4 velas de 1 h» solo se leía «Ruptura: compra si»: lo demás quedaba detrás del tablero (arreglado: la orden va encima de su línea)."
+    },
+    {
+      "foto": "14:30",
+      "ultima_vela": "2026-12-04T14:29",
+      "saldo": 7632.82,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3759.82, "la_ema": true, "a": 23.56},
+        "filtros": ["temporalidad mayor", "horario"],
+        "lote": 0.23,
+        "stop": 3.27,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "compró", "entrada": 3777.98, "hora": "14:09", "stop": 3756.24},
+        "media_hora": 1.06,
+        "proxima_hora": [8.5, 17.01],
+        "ayer": [3777.98, 3637.81],
+        "noche": [3630.92, 3754.24]
+      },
+      "etiquetas": [
+        {"nombre": "Ruptura: comprada desde", "precio": 3777.98},
+        {"nombre": "SL", "precio": 3763.09},
+        {"nombre": "Venta posible <", "precio": 3759.82, "frenada": true},
+        {"nombre": "TP1", "precio": 3756.55},
+        {"nombre": "SL Ruptura", "precio": 3756.24},
+        {"nombre": "TP2", "precio": 3753.28},
+        {"nombre": "Máx. noche", "precio": 3754.24},
+        {"nombre": "TP3", "precio": 3750.01},
+        {"nombre": "Cierre ayer", "precio": 3733.75},
+        {"nombre": "Apertura hoy", "precio": 3730.13}
+      ],
+      "se_leia": "El script de ese momento decía «orden en 3.777,98 · vale 3 h» y «Ruptura: compra si toca 3.777,98», con el precio en 3.783,88: la orden se había tocado a las 14:09 (vela de Dukascopy de 3.773,72 a 3.783,40) y el robot compra en ese momento. El caso pide lo que se arregló a las 14:30: «compró 3.777,98 a las 14:09», con el stop de la etiqueta «SL Ruptura 3.756,24»."
+    },
+    {
+      "foto": "15:22",
+      "ultima_vela": "2026-12-04T15:21",
+      "saldo": 7632.82,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3769.51, "la_ema": true, "a": 17.92},
+        "filtros": ["temporalidad mayor", "horario"],
+        "lote": 0.21,
+        "stop": 3.56,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "salió", "precio": 3784.96, "hora": "15:03", "r": 0.32},
+        "media_hora": 0.89,
+        "proxima_hora": [9.14, 18.29],
+        "ayer": [3777.98, 3637.81],
+        "noche": [3630.92, 3754.24]
+      },
+      "etiquetas": [
+        {"nombre": "Máx. ayer", "precio": 3777.98},
+        {"nombre": "SL", "precio": 3773.07},
+        {"nombre": "Venta posible <", "precio": 3769.51, "frenada": true},
+        {"nombre": "TP1", "precio": 3765.94},
+        {"nombre": "TP2", "precio": 3762.38},
+        {"nombre": "TP3", "precio": 3758.82},
+        {"nombre": "Máx. noche", "precio": 3754.24},
+        {"nombre": "Cierre ayer", "precio": 3733.75},
+        {"nombre": "Apertura hoy", "precio": 3730.13}
+      ],
+      "sin": ["Ruptura: comprada desde", "SL Ruptura"],
+      "se_leia": "El script de ese momento seguía con «comprada desde 3.777,98 · stop 3.756,24»: la compra había salido en el stop que sube, a 3.784,96 a las 15:03 (+0,32 R; lo dijo la foto de las 16:21). El caso pide lo que se arregló a las 15:22: la salida al momento, y sin las líneas de una compra que ya no está."
+    },
+    {
+      "foto": "16:21",
+      "ultima_vela": "2026-12-04T16:20",
+      "saldo": 7632.82,
+      "tablero": {
+        "supertrend": "a la baja",
+        "senal": {"lado": "compra", "nivel": 3786.85, "la_ema": false, "a": 1.81},
+        "filtros": ["horario"],
+        "lote": 0.35,
+        "stop": 2.18,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "salió hace poco", "precio": 3784.96, "r": 0.32},
+        "media_hora": 0.61,
+        "proxima_hora": [7.7, 15.41],
+        "ayer": [3777.98, 3637.81],
+        "noche": [3630.92, 3754.24],
+        "fila_noche": "hoy no: solo de lunes a jueves"
+      },
+      "etiquetas": [
+        {"nombre": "TP3", "precio": 3793.39},
+        {"nombre": "TP2", "precio": 3791.21},
+        {"nombre": "TP1", "precio": 3789.03},
+        {"nombre": "Compra posible >", "precio": 3786.85, "frenada": true},
+        {"nombre": "SL", "precio": 3784.67},
+        {"nombre": "Máx. ayer", "precio": 3777.98}
+      ],
+      "se_leia": "«Compra posible > 3.786,85 · 0,35 lote · frenada ahora» (53 caracteres) se leía hasta «frenad»: entre la etiqueta y el tablero cabían unos 46 (arreglado: con el tablero a la vista, las etiquetas van cortas)."
+    }
+  ]
+}

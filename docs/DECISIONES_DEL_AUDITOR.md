@@ -1271,6 +1271,23 @@ decida (mandamiento 9 de `CLAUDE.md`).
     más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
 
   *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
+- **G-72 · Un solo script del oro, probado antes de entregarlo; no uno por foto.** Yesid,
+  04-12-2026, después de recibir ese día un script nuevo y un PR por cada captura de
+  TradingView: «si le subo mil fotos me va a abrir mil PR con mil SCRITP osea que mamada, la
+  idea es hacer algo que pase pruebas que con un solo scritp ya estemos seguros de que va a
+  funcionar porque no se que hace entregandome un script en cada foto».
+  - → *Sin preguntar:* una captura no trae un script ni un PR. El script se entrega uno solo,
+    cuando pasa las pruebas.
+  - *Lo propuso Claude (así quedó el 04-12):*
+    - las pruebas son el banco de `tests/test_mercados/test_oro_banco_script.py`: el script
+      compila sin errores ni avisos en el compilador de TradingView, y el mapa y el tablero no
+      se ven mal en ningún minuto de 5 semanas reales y de semanas armadas (guía del bot,
+      sección 19, «El banco de pruebas»);
+    - cada foto se vuelve un caso del banco (`tests/golden/oro_capturas_tradingview.json`), y
+      lo que haya que arreglar va al PR que esté abierto.
+
+  *(04-12-2026 · chat del oro ·
+  `bitacora/2026-12-04_1810_oro-el-banco-de-pruebas-del-script-un-solo-script-y-las-foto.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1285,6 +1302,8 @@ decida (mandamiento 9 de `CLAUDE.md`).
   24-09 vale G-09.
 - Esperar la semana 4 para los temas animados (PU-08, 01-12): desde el 04-12 arrancan ya
   (G-71).
+- Un script del oro y un PR por cada captura de TradingView (hasta el 04-12): desde ese día
+  las capturas son casos del banco y el script sale uno solo, probado (G-72).
 
 ---
 

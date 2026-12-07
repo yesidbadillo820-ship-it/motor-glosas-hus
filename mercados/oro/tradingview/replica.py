@@ -291,8 +291,13 @@ def simular(
     atr_stop: Sequence[float],
     en_horario: Sequence[bool],
     p: Parametros = Parametros(),
+    estado: list[tuple[int, float]] | None = None,
 ) -> list[Operacion]:
-    """Las operaciones que marcaría el script, con el mismo orden de revisión y los mismos supuestos."""
+    """Las operaciones que marcaría el script, con el mismo orden de revisión y los mismos supuestos.
+
+    Con ``estado`` (una lista vacía), deja también lo que tiene abierto al cierre de cada vela: (lado,
+    entrada), con lado 0 y entrada NaN si está por fuera. Es lo que ve el mapa del script en esa vela
+    (``mapa.py``), incluida la operación que sigue abierta en la última."""
     parte1 = min(p.partes_pct[0], 100.0) / 100
     parte2 = min(p.partes_pct[1], 100.0 - min(p.partes_pct[0], 100.0)) / 100
     r1, r2, r3 = p.r
@@ -372,6 +377,8 @@ def simular(
                 tp1, tp2, tp3 = (c[k] + lado * rr * distancia for rr in (r1, r2, r3))
                 tp1_ok = tp2_ok = False
                 abierto, resultado = 1.0, 0.0
+        if estado is not None:
+            estado.append((lado, entrada if lado != 0 else math.nan))
     return ops
 
 
