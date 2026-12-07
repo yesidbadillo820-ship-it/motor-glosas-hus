@@ -49,8 +49,9 @@ no la escoge el motor como siempre: la escoge el gate (`ia_router.enrutar`), y l
   trae dos códigos o más, si no trae código o si su texto pasa de 800 letras.
 
 Sin el gate, a Claude va solo lo que el motor llama crítico (`routing_complejidad`): desde
-$ 10 millones, tres códigos o más, un texto de más de 4.000 letras o una palabra como
-«trasplante» o «tutela».
+$ 10 millones, dos soportes o más con $ 5 millones o más, tres códigos o más, un texto de
+más de 4.000 letras o una palabra como «trasplante» o «tutela». Y lo que el administrador
+mande con «IA de pago» en «Analizar glosa».
 
 **Lo que se vio el 07-12-2026**, de 7:56 a 11:20 (`MEDIR_TIEMPOS_DE_ANALIZAR.cmd` en el
 PC): de los 35 escritos que hizo la IA, Claude escribió 22, casi todos de FAMISANAR. Cada
