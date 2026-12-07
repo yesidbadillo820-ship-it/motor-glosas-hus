@@ -124,6 +124,20 @@ def _estado(glosa: Any) -> str:
     return _texto(getattr(glosa, "estado", "")).upper()
 
 
+def tiene_escrito(glosa: Any) -> bool:
+    """¿La glosa tiene una respuesta escrita de verdad? Es EL criterio del motor para
+    todo lo que se radica (`detector_requiere_soportes.sin_dictamen_real`, 14-10-2026):
+    el letrero de «pendiente de análisis» o «requiere soportes» no es un escrito.
+
+    04-12-2026: la Radiografía miraba solo que el campo no estuviera vacío, y contaba
+    esos letreros como escritos. La glosa del libro trae aquí el escrito de sus
+    conceptos: la herramienta se la pasa vista como la lee el control de calidad
+    (`respuesta_del_concepto.vistas_para_radicar`)."""
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+
+    return not sin_dictamen_real(_texto(getattr(glosa, "dictamen", "")))
+
+
 def _flujo(glosa: Any) -> str:
     return _texto(getattr(glosa, "workflow_state", "")).upper()
 
@@ -274,7 +288,9 @@ def aligerar(glosa: Any) -> SimpleNamespace:
     datos = {campo: getattr(glosa, campo, None) for campo in _CAMPOS_QUE_SE_USAN}
     escrito = _texto(getattr(glosa, "dictamen", ""))
     datos["dictamen"] = (
-        ("EXTEMPOR" if "EXTEMPOR" in escrito.upper() else "(escrito)") if escrito else ""
+        ("EXTEMPOR" if "EXTEMPOR" in escrito.upper() else "(escrito)")
+        if tiene_escrito(glosa)
+        else ""
     )
     return SimpleNamespace(**datos)
 
@@ -326,7 +342,7 @@ def esta_por_radicar(glosa: Any) -> bool:
 
     return (
         mv.esta_en_juego(glosa)
-        and bool(_texto(getattr(glosa, "dictamen", "")))
+        and tiene_escrito(glosa)
         and getattr(glosa, "radicado_en", None) is None
         and _estado(glosa) not in _CONTESTADAS
         and _flujo(glosa) not in _CONTESTADAS
@@ -376,10 +392,10 @@ def escritos_por_radicar(lecturas: Iterable[Lectura]) -> list[EscritoPorRadicar]
 EXT_ACEPTADA = "Extemporánea, y el HUS aceptó plata"
 EXT_SIN_ALEGAR = "Extemporánea, y el escrito no lo alega"
 #: Las vencidas van en tres, porque piden cosas distintas (primera corrida en el PC,
-#: 04-12-2026: de 6.330 vencidas, 6.138 tenían el escrito hecho y les faltaba la fecha de
-#: radicación, y ninguna estaba sin escrito).
+#: 04-12-2026: de 6.330 vencidas, 192 estaban en «requiere soportes» y casi todas las
+#: demás tenían respuesta, sin la fecha en que se radicó ante la entidad).
 VENCIDA = "Plazo del HUS vencido y sin escrito"
-VENCIDA_SIN_SOPORTES = "Plazo del HUS vencido: el escrito espera soportes"
+VENCIDA_SIN_SOPORTES = "Plazo del HUS vencido: espera soportes"
 VENCIDA_SIN_RADICAR = "Plazo del HUS vencido: escrito hecho, sin fecha de radicación"
 DOBLE = "Posible doble glosa"
 POR_ENCIMA = "Glosado por encima del valor de la factura"
@@ -492,12 +508,7 @@ def _de_cada_glosa(x: Lectura) -> list[Hallazgo]:
                 _regla_extemporanea(),
             )
         )
-    elif (
-        x.extemporanea
-        and en_disputa(g)
-        and _texto(getattr(g, "dictamen", ""))
-        and not _alega_extemporaneidad(g)
-    ):
+    elif x.extemporanea and en_disputa(g) and tiene_escrito(g) and not _alega_extemporaneidad(g):
         salida.append(
             _hallazgo(
                 x,
@@ -554,22 +565,24 @@ def _vencida(x: Lectura) -> Hallazgo:
         f"El reloj de los plazos del motor: {hito.dias_habiles} días hábiles desde "
         f"{hito.desde} hasta {hito.hasta} ({hito.fuente})."
     )
-    if not _texto(getattr(g, "dictamen", "")):
-        return _hallazgo(
-            x,
-            VENCIDA,
-            x.defendido,
-            f"{x.responder.texto} No tiene escrito en el motor.",
-            "Responder ya y avisarle a jurídica: el plazo del HUS para contestar pasó.",
-            regla,
-        )
     if "REQUIERE_SOPORTES" in (_estado(g), _flujo(g)):
         return _hallazgo(
             x,
             VENCIDA_SIN_SOPORTES,
             x.defendido,
-            f"{x.responder.texto} El escrito está hecho, pero espera soportes.",
-            "Conseguir los soportes que pide el escrito y radicarlo ya: el plazo del HUS pasó.",
+            f"{x.responder.texto} El motor la dejó en «requiere soportes».",
+            "Conseguir los soportes que pide la glosa y responderla ya: el plazo del HUS pasó.",
+            regla,
+        )
+    if not tiene_escrito(g):
+        return _hallazgo(
+            x,
+            VENCIDA,
+            x.defendido,
+            f"{x.responder.texto} No tiene respuesta escrita en el motor: el campo está "
+            "vacío o tiene el letrero de «pendiente de análisis».",
+            "Analizarla y responderla ya, y avisarle a jurídica: el plazo del HUS para "
+            "contestar pasó.",
             regla,
         )
     return _hallazgo(
@@ -1104,7 +1117,7 @@ class Tiempos:
         elif r.estado == mv.VENCIDO:
             self.hus_vencidas += 1
             self.hus_plata_vencida += x.defendido
-            if not _texto(getattr(x.g, "dictamen", "")):
+            if not tiene_escrito(x.g):
                 self.hus_vencidas_sin_escrito += 1
         elif r.estado == mv.CORRIENDO:
             self.hus_corriendo += 1

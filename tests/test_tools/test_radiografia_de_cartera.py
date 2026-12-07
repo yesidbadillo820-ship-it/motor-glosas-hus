@@ -28,6 +28,7 @@ import radiografia_de_cartera as robot  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.models.db import (  # noqa: E402
     ClausulaContrato,
+    ConceptoGlosaRecord,
     ContratoRecord,
     ContratoShareConfirmadoRecord,
     GlosaRecord,
@@ -215,6 +216,91 @@ class TestElExcel:
         monkeypatch.setattr(Workbook, "save", guardar)
         excel = _correr(base, tmp_path)
         assert len(intentos) == 2 and excel == intentos[1] and excel.stem != intentos[0].stem
+
+
+ESCRITO = (
+    "<p>La E.S.E. Hospital Universitario de Santander no acepta la glosa: la tarifa "
+    "cobrada es la pactada en el contrato vigente.</p>"
+)
+LETRERO = "Glosa importada desde recepción. Pendiente de análisis."
+
+
+@pytest.fixture
+def base_con_libro(tmp_path) -> Path:
+    """Lo que mostró el diagnóstico del PC (04-12-2026): la glosa del libro, sin código
+    ni escrito propios, con la respuesta en sus conceptos; y una recién importada, con el
+    letrero del importador."""
+    ruta = tmp_path / "motor_con_libro.db"
+    motor = create_engine(f"sqlite:///{ruta.as_posix()}")
+    Base.metadata.create_all(motor)
+    s = sessionmaker(bind=motor)()
+    libro = _glosa("HUS0000920001", codigo_glosa=None, dictamen=LETRERO, estado="RESPONDIDA")
+    importada = _glosa("HUS0000920002", dictamen=LETRERO, estado="RADICADA")
+    s.add_all([libro, importada])
+    s.commit()
+    for i in range(2):
+        concepto = ConceptoGlosaRecord(
+            glosa_id=libro.id,
+            factura=libro.factura,
+            codigo_glosa="TA0801",
+            valor_objetado=50_000.0,
+            dictamen_html=ESCRITO,
+        )
+        s.add(concepto)
+        s.commit()
+        s.add(
+            _glosa(
+                libro.factura,
+                estado="DUPLICADA_OCULTA",
+                responde_concepto_id=concepto.id,
+                codigo_respuesta="RE9901",
+                dictamen=ESCRITO,
+                valor_objetado=50_000.0,
+            )
+        )
+        s.commit()
+    s.close()
+    motor.dispose()
+    return ruta
+
+
+def _filas(hoja) -> list[dict]:
+    titulos = [c.value for c in hoja[1]]
+    return [dict(zip(titulos, f, strict=True)) for f in hoja.iter_rows(min_row=2, values_only=True)]
+
+
+class TestLaGlosaDelLibroYLosLetreros:
+    def test_el_libro_se_lee_con_sus_conceptos_y_el_letrero_no_es_escrito(
+        self, base_con_libro, tmp_path
+    ):
+        libro = openpyxl.load_workbook(_correr(base_con_libro, tmp_path))
+        assert any("Glosas leídas: 2" in c for c in _celdas(libro)), "sin las copias ocultas"
+
+        # Ninguna de las dos es un escrito por radicar: una ya se contestó y la otra solo
+        # tiene el letrero.
+        assert [c.value for c in libro["1 La EPS lee primero"]["A"]][1:] == [
+            "Sin casos con los datos de hoy."
+        ]
+
+        vencidas = {
+            f["Factura"]: f["Hallazgo"]
+            for f in _filas(libro["2 Plata escondida"])
+            if str(f["Hallazgo"]).startswith("Plazo del HUS vencido")
+        }
+        assert vencidas == {
+            "HUS0000920001": rc.VENCIDA_SIN_RADICAR,
+            "HUS0000920002": rc.VENCIDA,
+        }
+
+        mesa = {f["Factura"]: f for f in _filas(libro["4b Glosas para la mesa"])}
+        assert mesa["HUS0000920001"]["Sugerencia (decide el auditor)"].startswith("No aceptar")
+        assert "(RE9901)" in mesa["HUS0000920001"]["Por qué"]
+        assert mesa["HUS0000920002"]["Sugerencia (decide el auditor)"] == "Revisar antes de decidir"
+
+    def test_la_base_no_cambia(self, base_con_libro, tmp_path):
+        antes = _huella(base_con_libro)
+        _correr(base_con_libro, tmp_path)
+        assert _huella(base_con_libro) == antes
 
 
 class TestDondeQueda:
