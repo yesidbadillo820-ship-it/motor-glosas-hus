@@ -371,9 +371,16 @@ pantalla de los tres cargues:
 - Entre las aceptadas entró la de $90.384.633 (ISFE7124701).
 - Las 2 de EPS SURA que iban con la fecha de formulación entraron: SIIFA
   recibió esa fecha.
-- **La que dio error** no se sabe todavía cuál es ni por qué: la pantalla que
-  pegó empieza después de ese renglón. Se le dio el comando del reintento,
-  que solo manda esa y muestra el motivo.
+- **La que dio error** es el seguimiento 26718769 (ISFE7178792, SANITAS,
+  FA0203, $122.300). En el reintento (11:12) SIIFA contestó: «ya tiene un
+  registro previo de respuesta y no se puede modificar».
+  - El 24-11 esa glosa no tenía respuesta, y las otras 9 de esa factura
+    entraron hoy sin problema.
+  - Lo más probable es que el primer intento sí haya entrado y SIIFA haya
+    contestado tarde. **No está comprobado:** falta ver qué quedó registrado
+    (código, texto y fecha), con la consulta de esa factura que se le dio.
+  - En cualquier caso, la glosa ya tiene respuesta en SIIFA y no hay nada más
+    que mandarle: las 2.603 del listado quedaron respondidas.
 
 #### PENDIENTE
 - El resultado de las hojas de devoluciones que faltan: PARTE_2, PARTE_3,
@@ -381,8 +388,8 @@ pantalla de los tres cargues:
   YA_DECIDIDAS_POR_LA_EPS. La PARTE_1 ya entró.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
   ISABU, para ver qué quedó sin responder.
-- La glosa de POR_APROBAR que dio error: saber cuál es y por qué, con el
-  reintento.
+- Confirmar qué respuesta quedó en SIIFA para el seguimiento 26718769
+  (ISFE7178792): la del bot o la de alguien más.
 - Los dos informes de pendientes de después del cargue, para ver si llegó
   algo nuevo después del 24-11.
 - Para el ISABU: el argumento de fondo para las 117 devoluciones que fueron
