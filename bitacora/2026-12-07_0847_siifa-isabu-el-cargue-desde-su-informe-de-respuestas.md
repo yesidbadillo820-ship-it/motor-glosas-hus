@@ -396,18 +396,40 @@ final de las tres pantallas:
 | PARTE_4 | 12.416 | 12.415 | 1 |
 | **Las cuatro** | **49.348** | **49.344** | **4** |
 
-- Corrieron tres a la vez y cada una tardó cerca de media hora.
-- De los 4 errores todavía no se sabe el motivo: la pantalla pegada solo trae
-  el final. Se le dio el reintento de cada hoja, que solo manda los que
-  fallaron y muestra por qué. Con la glosa de la mañana fue «ya tiene un
-  registro previo»: el primer intento había entrado.
+- Corrieron tres a la vez, de 10:46 a 11:28. Cada respuesta tardó 0,20
+  segundos; sola, la PARTE_1 iba a 0,15.
+- **Los 4 errores, con los reportes y el reintento de las 11:30:**
+
+  | Hoja | Seguimiento | Factura | Primer intento | Reintento |
+  |---|---|---|---|---|
+  | PARTE_2 | 16679054 | ISFE7140714 | 10:59:18, error de SIIFA: se quedó sin conexiones a su base de datos | **OK** |
+  | PARTE_3 | 16093708 | ISFE7140549 | 10:59:50, «ya tiene un registro previo» | Lo mismo |
+  | PARTE_3 | 17769641 | ISFE7140727 | 11:02:49, «ya tiene un registro previo» | Lo mismo |
+  | PARTE_4 | 14028195 | ISFE7140551 | 11:00:25, «ya tiene un registro previo» | Lo mismo |
+
+  - El primero no había entrado: SIIFA contestó «Timeout expired… obtaining a
+    connection from the pool». Con el reintento entró.
+  - Los otros tres ya tienen respuesta en SIIFA y no se pueden cambiar. Los
+    tres salieron así desde el primer intento, en los mismos cuatro minutos
+    en que SIIFA estuvo atragantado. Lo más probable es que la respuesta haya
+    entrado, SIIFA haya devuelto un error y el propio bot, al repetir, haya
+    recibido el «registro previo». **Muy probable, sin comprobar:** falta ver
+    el texto que quedó, o que no salgan en el informe de pendientes.
+- **Las cuatro partes quedan completas:** 49.345 con OK del bot y 3 que SIIFA
+  dice que ya tienen respuesta. Son los 49.348.
+- Tres ventanas a la vez son lo máximo que aguantó SIIFA sin tropezar más que
+  eso: 4 tropiezos en 36.932 respuestas.
 - Faltan REPRESENTANTES (473, sin la del piloto), TEXTO_GENERAL (1.951) y
   YA_DECIDIDAS_POR_LA_EPS (210), si no las ha corrido.
 
 #### PENDIENTE
-- Devoluciones: el reintento de los 4 errores de PARTE_2, PARTE_3 y PARTE_4,
-  y el resultado de REPRESENTANTES, TEXTO_GENERAL y, de últimas,
+- Devoluciones: el resultado de REPRESENTANTES, TEXTO_GENERAL y, de últimas,
   YA_DECIDIDAS_POR_LA_EPS.
+- Comprobar las 4 que SIIFA dice que ya tenían respuesta (1 glosa y 3
+  devoluciones): que no salgan en el informe de pendientes, o ver su texto.
+- El bot anota como ERROR lo que SIIFA rechaza con «ya tiene un registro
+  previo», y en cada reintento vuelve a salir como error aunque ya esté
+  respondido. Hoy pasó 4 veces. Queda propuesto como tarea aparte.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
   ISABU, para ver qué quedó sin responder.
 - Confirmar qué respuesta quedó en SIIFA para el seguimiento 26718769
