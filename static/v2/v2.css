@@ -734,7 +734,10 @@ body:has(#banner-festivo-global) #app { height: calc(100vh - 34px); }
 .v2-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
 .v2-filtros .v2-control { height: 34px; padding: 0 10px; font-size: calc(.93rem * var(--letra, 1)); }
 .bj-filtros .bj-buscar { flex: 1 1 220px; }
-.bj-pestanas { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 12px; border-bottom: 1px solid var(--border); }
+/* P-292 (07-12-2026): el fondo de la página como fondo propio. Las pestañas van con el
+   color del tema, y el fondo que se mueve de los temas animados no lo cuenta: al bajar
+   por la lista, la fila pasaba por encima del dibujo. Sin tema animado no cambia nada. */
+.bj-pestanas { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
 .bj-pestana {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px 9px; border: none; background: none; cursor: pointer;
   font-size: calc(.93rem * var(--letra, 1)); color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;

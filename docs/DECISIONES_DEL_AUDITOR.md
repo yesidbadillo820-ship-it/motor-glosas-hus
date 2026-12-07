@@ -10280,6 +10280,8 @@ mensaje de Yesid del 01-12-2026.
       Pizarra 14. Antes de aplicarla habría que medir en el navegador, pantalla por
       pantalla, que ningún rótulo de ese color quede encima del dibujo. *Mientras tanto:*
       la estricta, con las capas en `TENUES`.
+      → *07-12-2026:* Yesid la aprobó: «sí, aplica la propuesta de P-292». Cómo quedó, en
+      P-292.
     `bitacora/2026-12-04_1806_temas-animados-orquidea-rosa-cafe-arena-pizarra-y-acero-la-p.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
@@ -15409,6 +15411,33 @@ Claude; nada está aprobado.
     fondo de Café, Arena y Acero (se distinguen 4; «se ve» pide 12), y tenues los de
     Grafito, Pino, Cielo y Pizarra. Los números de cada opción y una propuesta para
     decidir están en PU-31 (nota «F13 hecho»). *(lo midió Claude · decide Yesid)*
+    → **07-12-2026 — Resuelta: «sí, aplica la propuesta de P-292».** *(07-12-2026 ·
+    Yesid)* Es la propuesta del 04-12: el fondo que se mueve ya no cuenta la letra del
+    color del tema (`--st-azul` y `--st-azul-boton`), porque esa letra va en las pestañas
+    y en los botones, cada uno en su caja. En la barra de arriba sí se sigue contando.
+    - *Lo que se miró antes de aplicarla (Claude, en el navegador):* 17 pantallas de la
+      página nueva y 15 de la de siempre, en claro y en oscuro, con cada tema cuyo tono
+      cambiaba. Dos rótulos de ese color quedaban sobre el fondo de la página: las
+      pestañas de la Bandeja y el mes de «Resumen del mes». Desde ese día llevan el fondo
+      de la página como fondo propio. La pantalla de Tarifas no abrió en el motor de
+      prueba y no se pudo mirar.
+    - *Cómo quedó:* en claro ya no queda ningún fondo tenue: Café 22, Arena 24, Acero 14,
+      Grafito 14, Pino 40, Cielo 30 y Pizarra 14. Océano y Turquesa quedan muy vivos (49
+      y 69), con el mismo tono que ya tenía su barra de arriba.
+    - *Lo interpretó Claude:* se aplicó también en oscuro, porque la propuesta hablaba del
+      color del tema sin distinguir el modo. Ahí se ven más Azul noche, Índigo, Cobalto,
+      Lavanda, Uva, Orquídea y Rosa; Pizarra y Acero siguen tenues (11,7 y 11,4), porque
+      ahí manda la letra tenue del modo oscuro. Si Yesid lo quiere solo en claro, se
+      devuelve el oscuro sin tocar lo demás.
+    - *Lo propuso Claude al aplicarla:* el borde del foco (`--st-azul-vivo`) se sigue
+      contando, a 3 a 1, porque se dibuja por fuera de su caja, encima del fondo. No
+      cambia ningún tono (medido en los 16, en claro y en oscuro).
+    - La prueba del navegador mira que en Inicio, en la Bandeja y en «Resumen del mes»
+      ningún texto del color del tema quede sin su caja, en claro y en oscuro.
+    - Lo de los títulos a 7:1 y animar solo `transform` y `opacity` (la propuesta del
+      02-12) no lo nombró: sigue aplicado y sigue siendo de Claude.
+
+    `bitacora/2026-12-07_0900_temas-animados-p-292-el-fondo-ya-no-cuenta-la-letra-del-colo.md`.
 - **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
   (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
   corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
