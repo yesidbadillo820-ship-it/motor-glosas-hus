@@ -26,7 +26,10 @@ PASO A PASO RECOMENDADO:
            --solo-id <id>
     5. Cargue completo, con reporte para poder reintentar solo lo que falle:
            --reporte "D:\\...\\reporte_siifa.csv"
-    6. Si el cargue se corta, relanzar con --saltar-csv <reporte anterior>.
+    6. Si el cargue se corta, se lanza otra vez EL MISMO comando: el bot guarda
+       aparte el reporte que ya había (nunca lo pisa) y sigue donde quedó, sin
+       mandar otra vez lo que ya subió. Con otro nombre de reporte, o en una
+       subsanación, se le dice qué saltar con --saltar-csv <reporte anterior>.
 
 CREDENCIALES (variables de entorno, NUNCA en el código):
     setx SIIFA_USER <usuario_sispro>
@@ -63,6 +66,7 @@ from __future__ import annotations
 import argparse
 import csv
 import logging
+import os
 import re
 import sys
 import unicodedata
@@ -81,7 +85,24 @@ import siifa_perfiles as perfiles  # noqa: E402
 
 logger = logging.getLogger("responder_glosas_siifa")
 
-ESTADOS_TERMINALES = {"OK"}
+# Lo que ya está en SIIFA y no se manda otra vez. YA_OK_PREVIO es lo que una
+# corrida saltó porque venía cargado de otra anterior: sigue cargado. Cuando
+# solo contaba el OK, relanzar con el reporte de la corrida que lo había saltado
+# lo mandaba de nuevo. Comprobado con el reporte real del ISABU del 07-12-2026
+# (1.532 renglones): el bot habría saltado 1.531 y mandado otra vez la del
+# piloto. Es lo que explica lo de Socorro del 18-09-2026, cuando en el reintento
+# la glosa del piloto salió con «ya tiene un registro previo».
+ESTADOS_TERMINALES = {"OK", "YA_OK_PREVIO"}
+
+COLUMNAS_REPORTE = [
+    "id_seguimiento_factura_glosa",
+    "numero_factura",
+    "estado",
+    "detalle",
+    "fecha_hora",
+]
+# Sin estas dos no se sabe qué quedó cargado: el archivo no es un reporte del bot.
+COLUMNAS_DE_UN_REPORTE = {"id_seguimiento_factura_glosa", "estado"}
 
 COLUMNAS = {
     "id": {"ID_SEGUIMIENTO_FACTURA_GLOSA", "ID SEGUIMIENTO FACTURA GLOSA", "ID_GLOSA", "ID GLOSA"},
@@ -208,26 +229,205 @@ def _fecha_iso(valor) -> str | None:
     return None
 
 
+class NoEsReporte(ValueError):
+    """El archivo no es un reporte de este bot, o no se deja leer como tal."""
+
+
+def renglones_del_reporte(ruta: str | Path):
+    """Los renglones de un reporte de cargue, uno por uno.
+
+    Si el archivo no es un reporte, lo dice (NoEsReporte) en vez de devolver
+    nada. Un reporte abierto y guardado en Excel puede quedar separado por punto
+    y coma y en otra codificación: el bot no encontraba la columna «estado», no
+    saltaba ninguna respuesta y las mandaba todas otra vez, sin avisar.
+
+    Un archivo de cero bytes tampoco es un reporte: quien llama lo mira antes.
+    """
+    try:
+        with open(ruta, newline="", encoding="utf-8-sig") as f:
+            lector = csv.DictReader(f)
+            if not COLUMNAS_DE_UN_REPORTE <= set(lector.fieldnames or []):
+                raise NoEsReporte(
+                    f"{Path(ruta).name} no trae las columnas «estado» e "
+                    "«id_seguimiento_factura_glosa», que son las que dicen qué quedó cargado"
+                )
+            yield from lector
+    except (UnicodeDecodeError, csv.Error) as exc:
+        raise NoEsReporte(f"{Path(ruta).name} no se deja leer como un reporte ({exc})") from exc
+
+
+def ids_cargados(renglones, nombre: str) -> set[int]:
+    """Los ids que un reporte da por cargados en SIIFA."""
+    vistos: set[int] = set()
+    for fila in renglones:
+        if fila.get("estado") in ESTADOS_TERMINALES:
+            try:
+                vistos.add(int(fila["id_seguimiento_factura_glosa"]))
+            except (KeyError, TypeError, ValueError):
+                # Sin el id no se sabe cuál glosa fue: no se puede saltar, y
+                # podría mandarse otra vez. Antes no se decía (28-11-2026).
+                logger.warning(
+                    "Un renglón %s de %s no trae un id_seguimiento_factura_glosa"
+                    " legible (%r): no se sabe cuál glosa es. Revise que no se"
+                    " responda dos veces.",
+                    fila.get("estado"),
+                    nombre,
+                    fila.get("id_seguimiento_factura_glosa"),
+                )
+    return vistos
+
+
 def ids_ya_procesados(rutas_csv: list[str]) -> set[int]:
+    """Lo que los reportes de corridas anteriores dan por cargado."""
     vistos: set[int] = set()
     for ruta in rutas_csv:
-        with open(ruta, newline="", encoding="utf-8-sig") as f:
-            for fila in csv.DictReader(f):
-                if fila.get("estado") in ESTADOS_TERMINALES:
-                    try:
-                        vistos.add(int(fila["id_seguimiento_factura_glosa"]))
-                    except (KeyError, ValueError):
-                        # Sin el id no se sabe cuál glosa fue: no se puede saltar, y
-                        # podría mandarse otra vez. Antes no se decía (28-11-2026).
-                        logger.warning(
-                            "Un renglón %s de %s no trae un id_seguimiento_factura_glosa"
-                            " legible (%r): no se sabe cuál glosa es. Revise que no se"
-                            " responda dos veces.",
-                            fila.get("estado"),
-                            Path(ruta).name,
-                            fila.get("id_seguimiento_factura_glosa"),
-                        )
+        if Path(ruta).stat().st_size == 0:
+            # El reporte de una corrida que murió antes de anotar nada.
+            logger.warning(
+                "El reporte %s está vacío: de ahí no hay nada que saltar.", Path(ruta).name
+            )
+            continue
+        vistos |= ids_cargados(renglones_del_reporte(ruta), Path(ruta).name)
     return vistos
+
+
+def _nombre_para_guardar(ruta: Path) -> Path:
+    """Dónde guardar el reporte que ya había: su nombre, con «_anterior_» y la
+    fecha y la hora en que se escribió por última vez."""
+    cuando = datetime.fromtimestamp(ruta.stat().st_mtime).strftime("%Y%m%d_%H%M%S")
+    destino = ruta.with_name(f"{ruta.stem}_anterior_{cuando}{ruta.suffix}")
+    n = 1
+    while destino.exists():  # dos corridas en el mismo segundo
+        n += 1
+        destino = ruta.with_name(f"{ruta.stem}_anterior_{cuando}_{n}{ruta.suffix}")
+    return destino
+
+
+def _mismo_archivo(una: str | Path, otra: Path) -> bool:
+    try:
+        return os.path.samefile(una, otra)
+    except OSError:
+        return False  # una de las dos no existe: no son el mismo archivo
+
+
+def _es_este_mismo_cargue(renglones: list[dict], ids_de_hoy: list[int]) -> bool:
+    """Si el reporte que había es de este mismo cargue, que se cortó.
+
+    El bot anota una fila por cada una del Excel, en su orden. El reporte de una
+    corrida cortada trae entonces las primeras filas de este mismo archivo, tal
+    cual. Un reporte de otro lote, de otra hoja o de un archivo que se reordenó
+    no calza, y con ese no se adivina.
+
+    El último renglón puede venir cortado a media línea: así quedaba el reporte
+    cuando la ventana se cerraba y el bot todavía escribía por bloques. Ese
+    renglón no se compara, porque su número puede estar incompleto.
+    """
+    if renglones and any(v is None for v in renglones[-1].values()):
+        renglones = renglones[:-1]
+    try:
+        del_reporte = [int(r["id_seguimiento_factura_glosa"]) for r in renglones]
+    except (KeyError, TypeError, ValueError):
+        return False  # un renglón sin id legible: no se puede comparar
+    n = min(len(del_reporte), len(ids_de_hoy))
+    return del_reporte[:n] == ids_de_hoy[:n]
+
+
+def retomar_reporte(
+    ruta: Path, accion: str, ya_pedidos: list[str], ids_de_hoy: list[int]
+) -> set[int]:
+    """Qué se hace cuando ya hay un archivo con el nombre del reporte.
+
+    NUNCA SE PISA. El bot abría el reporte borrando lo que hubiera. En el
+    cargue de 48.766 respuestas de Socorro (18 y 19-08-2026), «una corrida
+    interrumpida pisó el reporte del cargue grande y el informe solo veía 1.271
+    filas». Ahora el reporte que había se guarda con otro nombre.
+
+    SIGUE DONDE QUEDÓ, pero solo si es seguro. Lo que ese reporte traía cargado
+    no se manda otra vez cuando se cumplen las dos cosas:
+
+    - es un cargue de respuestas. Una subsanación responde las mismas glosas
+      que ya tienen respuesta: si el reporte de las respuestas se llamaba igual,
+      saltarlas dejaría la subsanación sin mandar y anotada como cargada, con
+      el plazo de 7 días hábiles corriendo;
+    - el reporte es de este mismo cargue: trae las filas de este archivo, en su
+      orden.
+
+    Si no, no se adivina: se guarda, se avisa y se dice cómo saltarlas.
+
+    Devuelve los ids que esta corrida ya no tiene que mandar. Si el archivo que
+    hay no es un reporte del bot, o no se deja mover, se detiene antes de
+    mandar nada.
+    """
+    if not ruta.exists() or ruta.stat().st_size == 0:
+        return set()
+    try:
+        renglones = list(renglones_del_reporte(ruta))
+    except NoEsReporte as exc:
+        raise SystemExit(
+            f"\nYa existe un archivo con el nombre del reporte, y no es un reporte de este bot:\n"
+            f"  {ruta}\n  ({exc})\n\n"
+            "No se toca ese archivo y no se mandó nada.\n"
+            "Escriba en --reporte otro nombre, uno que no exista.\n"
+        )
+    if not renglones:
+        return set()  # solo el encabezado: no hay nada que guardar
+
+    cargadas = ids_cargados(renglones, ruta.name)
+    de_este_cargue = _es_este_mismo_cargue(renglones, ids_de_hoy)
+    ya_venia = any(_mismo_archivo(p, ruta) for p in ya_pedidos)
+    guardado = _nombre_para_guardar(ruta)
+    try:
+        ruta.rename(guardado)
+    except OSError as exc:
+        raise SystemExit(
+            f"\nYa hay un reporte con ese nombre y no se deja guardar aparte:\n"
+            f"  {ruta}\n  ({exc})\n\n"
+            "Si está abierto en Excel, o lo está escribiendo otra ventana del bot, "
+            "ciérrelo y lance otra vez el mismo comando.\nNo se mandó nada.\n"
+        )
+    aviso = (
+        f"Ya había un reporte con ese nombre. No se borra: quedó guardado como «{guardado.name}»."
+    )
+
+    if accion == "respuesta" and de_este_cargue:
+        if cargadas:
+            logger.warning(
+                "%s Es de este mismo cargue: trae %d respuesta(s) que ya están en SIIFA y "
+                "no se mandan otra vez. Sigue donde quedó.",
+                aviso,
+                len(cargadas),
+            )
+        else:
+            logger.warning("%s No traía ninguna respuesta cargada.", aviso)
+        return cargadas
+
+    # No se salta solo. Solo importa si ese reporte trae cargadas glosas de las
+    # que se van a mandar ahora, y si el auditor no lo pidió ya con --saltar-csv.
+    repetidas = cargadas & set(ids_de_hoy)
+    if ya_venia or not repetidas:
+        logger.warning("%s", aviso)
+    elif accion != "respuesta":
+        logger.warning(
+            "%s OJO: trae %d de las glosas de este archivo, y en la subsanación no se "
+            "saltan solas, porque ese reporte puede ser el de las RESPUESTAS de esas "
+            "mismas glosas. Si era esta misma subsanación, que se cortó, pare con Ctrl+C "
+            'y relance con --saltar-csv "%s".',
+            aviso,
+            len(repetidas),
+            guardado,
+        )
+    else:
+        logger.warning(
+            "%s OJO: trae cargadas %d de las respuestas de este archivo, pero no es de "
+            "este mismo cargue (no trae las mismas filas en el mismo orden), así que no "
+            "se saltan solas. Las que ya estén en SIIFA van a salir con el error «ya "
+            "tiene un registro previo», sin daño. Para no mandarlas, pare con Ctrl+C y "
+            'relance con --saltar-csv "%s".',
+            aviso,
+            len(repetidas),
+            guardado,
+        )
+    return set()
 
 
 # Nombres de grupo que puede estar usando SIIFA. Con «RESPUESTA» a secas el
@@ -319,7 +519,7 @@ def procesar(
                     "id_seguimiento_factura_glosa": id_seg,
                     "numero_factura": fila["factura"],
                     "estado": "YA_OK_PREVIO",
-                    "detalle": "saltada por --saltar-csv",
+                    "detalle": "ya estaba cargada en una corrida anterior",
                     "fecha_hora": datetime.now().isoformat(timespec="seconds"),
                 }
             )
@@ -424,9 +624,17 @@ def main() -> None:
     ap.add_argument(
         "--piloto", type=int, metavar="N", help="Procesa solo las primeras N filas del Excel."
     )
-    ap.add_argument("--reporte", help="CSV de salida con el resultado de cada fila.")
     ap.add_argument(
-        "--saltar-csv", action="append", default=[], help="Reporte(s) previos: se saltan los ya OK."
+        "--reporte",
+        help="CSV de salida con el resultado de cada fila. Si ya existe uno con ese "
+        "nombre no se borra: se guarda aparte y el cargue sigue donde quedó.",
+    )
+    ap.add_argument(
+        "--saltar-csv",
+        action="append",
+        default=[],
+        help="Reporte de una corrida anterior: lo que ahí quedó cargado no se manda "
+        "otra vez. Se puede repetir.",
     )
     ap.add_argument(
         "--listar-catalogo",
@@ -486,7 +694,23 @@ def main() -> None:
             logger.warning("No hay filas para procesar con esos filtros.")
             return
 
-        ya_ok = ids_ya_procesados(args.saltar_csv)
+        try:
+            ya_ok = ids_ya_procesados(args.saltar_csv)
+        except FileNotFoundError as exc:
+            raise SystemExit(
+                f"\nNo encuentro el reporte de --saltar-csv:\n  {exc.filename}\n\n"
+                "Revise la ruta. No se mandó nada.\n"
+            )
+        except NoEsReporte as exc:
+            raise SystemExit(
+                f"\nNo entiendo uno de los reportes de --saltar-csv:\n  {exc}\n\n"
+                "Si lo abrió y lo guardó en Excel, quedó en otro formato: use el archivo "
+                "original.\nNo se mandó nada.\n"
+            )
+        ruta_reporte = Path(args.reporte)
+        ya_ok |= retomar_reporte(
+            ruta_reporte, args.accion, args.saltar_csv, [f["id"] for f in filas]
+        )
         logger.info(
             "%d fila(s) a procesar (acción: %s, %d ya OK en corridas previas).",
             len(filas),
@@ -494,19 +718,17 @@ def main() -> None:
             len(ya_ok),
         )
 
-        ruta_reporte = Path(args.reporte)
         ruta_reporte.parent.mkdir(parents=True, exist_ok=True)
-        with open(ruta_reporte, "w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(
-                f,
-                fieldnames=[
-                    "id_seguimiento_factura_glosa",
-                    "numero_factura",
-                    "estado",
-                    "detalle",
-                    "fecha_hora",
-                ],
-            )
+        # buffering=1: cada renglón baja al archivo apenas se escribe. El reporte
+        # le dice a la corrida siguiente qué ya está en SIIFA. Antes, los
+        # renglones se quedaban en la memoria del programa hasta juntar varios
+        # miles de letras: con cerrar la ventana, lo último que había subido no
+        # quedaba escrito, y al relanzar se mandaba otra vez. (En un apagón
+        # todavía pueden faltar los de los últimos segundos, que Windows no
+        # alcanzó a pasar al disco. Esos se mandan otra vez y SIIFA los rechaza
+        # con «ya tiene un registro previo», sin daño.)
+        with open(ruta_reporte, "w", newline="", encoding="utf-8", buffering=1) as f:
+            writer = csv.DictWriter(f, fieldnames=COLUMNAS_REPORTE)
             writer.writeheader()
             ok, err = procesar(cliente, filas, args.accion, ya_ok, writer)
 

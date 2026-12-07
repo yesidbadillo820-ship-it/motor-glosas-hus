@@ -126,7 +126,8 @@ py tools\responder_glosas_siifa.py `
 ```
 
 `--saltar-csv` evita repetir la del piloto. El reporte deja una línea por
-glosa con OK o ERROR.
+glosa con `OK` o `ERROR`; la del piloto sale como `YA_OK_PREVIO`, que quiere
+decir «no se mandó porque ya estaba cargada».
 
 ## 5) Cargue de todas las devoluciones
 
@@ -138,9 +139,36 @@ py tools\responder_glosas_siifa.py `
 
 ---
 
-## 6) Si algo quedó con error
+## 6) Si el cargue se cortó, o algo quedó con error
 
-Se reintenta solo lo que falló, sin volver a subir lo que ya quedó bien:
+**Si se cortó** (se cayó el internet, se cerró la ventana, se fue la luz): se
+lanza otra vez **el mismo comando**, tal cual. El bot:
+
+- **no borra el reporte que ya había.** Lo guarda al lado, con el mismo nombre
+  más `_anterior_` y la fecha y la hora (por ejemplo
+  `reporte_GLOSAS_anterior_20261207_101253.csv`);
+- **no manda otra vez lo que ese reporte traía cargado:** sigue donde quedó.
+  En el reporte nuevo, eso sale como `YA_OK_PREVIO`.
+
+Cada respuesta queda anotada en el reporte apenas sube, así que lo último que
+alcanzó a entrar antes de cerrarse la ventana también está. Si lo que se fue
+fue la luz, pueden faltar las de los últimos segundos: al relanzar se mandan
+otra vez y SIIFA las rechaza con «ya tiene un registro previo», sin daño.
+
+El bot solo sigue donde quedó cuando está seguro de que es el mismo cargue:
+
+- **tiene que ser el mismo archivo, con las filas en el mismo orden.** Si el
+  reporte que había es de otro lote, lo guarda y sigue normal. Si trae
+  respuestas de este archivo pero las filas ya no van igual, no adivina:
+  avisa cuántas se repiten y dice con qué `--saltar-csv` relanzar;
+- **en la subsanación (`--accion reiteracion-respuesta`) no se salta solo.**
+  Una subsanación responde las mismas glosas que ya tienen respuesta, y el
+  reporte que había puede ser el de esas respuestas: saltarlas dejaría la
+  subsanación sin mandar. Ahí también guarda el reporte, avisa y dice con qué
+  `--saltar-csv` relanzar.
+
+**Si quedaron errores**, se reintenta solo lo que falló, sin volver a subir lo
+que ya quedó bien:
 
 ```powershell
 py tools\responder_glosas_siifa.py `
@@ -149,9 +177,14 @@ py tools\responder_glosas_siifa.py `
   --saltar-csv "D:\USUARIO CARTERA\Documents\SIIFA\reporte_GLOSAS.csv"
 ```
 
-Si el cargue se corta a la mitad (se cayó el internet, se cerró la ventana),
-es exactamente lo mismo: se relanza con `--saltar-csv` apuntando al reporte
-de la corrida anterior.
+Los reintentos se pueden encadenar: un reporte que trae una glosa como
+`YA_OK_PREVIO` también hace que la corrida siguiente la salte. Antes no: el
+reintento volvía a mandar la del piloto, y SIIFA la rechazaba con «ya tiene un
+registro previo».
+
+**El reporte no se guarda desde Excel.** Se puede abrir para mirarlo, pero se
+cierra sin guardar: Excel lo puede dejar separado por punto y coma, y con eso
+el bot se detiene y dice que no lo entiende, en vez de mandar todo otra vez.
 
 ---
 

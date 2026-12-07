@@ -171,6 +171,24 @@ def test_con_el_reporte_del_cargue_solo_se_verifica_lo_que_dio_ok(tmp_path):
     assert ver.ids_del_reporte(reporte) == {15110544}
 
 
+def test_lo_que_venia_cargado_de_una_corrida_anterior_tambien_se_verifica(tmp_path):
+    """El caso real: el reporte del cargue del ISABU del 07-12-2026.
+
+    La glosa del piloto quedó como YA_OK_PREVIO, porque el cargue completo la
+    saltó. Está en SIIFA igual que las demás, y sin esto quedaba sin comprobar y
+    sin su constancia.
+    """
+    reporte = tmp_path / "glosas_cargue.csv"
+    reporte.write_text(
+        "id_seguimiento_factura_glosa,numero_factura,estado,detalle,fecha_hora\n"
+        "25891143,ISFE7127226,YA_OK_PREVIO,saltada por --saltar-csv,2026-12-07T10:09:08\n"
+        "32914366,ISFE7186289,OK,,2026-12-07T10:09:08\n",
+        encoding="utf-8",
+    )
+
+    assert ver.ids_del_reporte(reporte) == {25891143, 32914366}
+
+
 def test_la_hoja_pinta_de_rojo_lo_que_no_quedo(tmp_path):
     """El auditor tiene que ver de un vistazo qué falta por volver a subir."""
     filas = [

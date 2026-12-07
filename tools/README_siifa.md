@@ -453,9 +453,17 @@ py tools\responder_glosas_siifa.py `
   --reporte "D:\USUARIO CARTERA\Documents\SIIFA\reporte_siifa.csv"
 ```
 
-### Paso 5 — si algo quedó en ERROR, reintentar solo eso
+### Paso 5 — si el cargue se cortó, o algo quedó en ERROR
 
-El bot **no duplica** lo que ya quedó OK:
+**Si se cortó**, se lanza otra vez el mismo comando. El bot guarda aparte el
+reporte que ya había (`..._anterior_<fecha>_<hora>.csv`, nunca lo pisa) y no
+manda otra vez lo que ese reporte traía cargado, siempre que sea el mismo
+archivo con las filas en el mismo orden. Si no lo es, o si es una subsanación
+(`--accion reiteracion-respuesta`), lo guarda pero no lo salta solo: avisa y
+dice con qué `--saltar-csv` relanzar. El detalle está en
+`docs/CARGUE_SIIFA_PASO_A_PASO.md`, paso 6.
+
+**Si quedó algo en ERROR**, el bot **no duplica** lo que ya quedó cargado:
 
 ```powershell
 py tools\responder_glosas_siifa.py `
@@ -508,4 +516,4 @@ herramientas no lo hacen.
 |---|---|
 | `OK` | Respuesta registrada en SIIFA. |
 | `ERROR` | La API rechazó la respuesta — ver columna `detalle` (código HTTP y mensaje). |
-| `YA_OK_PREVIO` | Saltada porque ya estaba `OK` en un `--saltar-csv` anterior. |
+| `YA_OK_PREVIO` | No se mandó porque ya estaba cargada: venía como `OK` o `YA_OK_PREVIO` en un reporte de `--saltar-csv`, o en el reporte que ya había con ese mismo nombre. Cuenta como cargada para el reintento, la verificación y el informe. |
