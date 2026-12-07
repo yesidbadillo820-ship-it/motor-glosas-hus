@@ -14152,6 +14152,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
   `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 
+- **P-311 · La auditoría del motor de Yesid (07-12-2026): dónde entra su plan y lo que
+  queda por decidir.** Yesid auditó el motor y mandó diez hallazgos y un plan en seis fases:
+  «bueno aparte de lo pendiente le hice una auditoria a el motor y estos son los hallazgos
+  que encontre». *(07-12-2026 · Yesid)* El texto completo y lo que comprobó Claude,
+  hallazgo por hallazgo, están en `docs/AUDITORIA_DEL_MOTOR_07122026.md`; el plan, con sus
+  casillas, en `PROYECTO.md` («La auditoría del motor»).
+  - *Lo hizo Claude de una vez, por G-71:* la Fase 0 («esta semana: tapar y medir», sin
+    riesgo), en la rama `opencode/auditoria-fase-0`.
+  - *Decide Yesid:*
+    1. Si el plan va antes de F14 (la medición de cierre del plan único), después o a la
+       par. *Mientras tanto (lo propuso Claude):* la Fase 0 va sola, en su PR, y la Fase 1
+       arranca cuando él diga dónde entra el plan.
+    2. Qué dice el chequeo «profundo» de los programadores cuando están apagados a
+       propósito (`DISABLE_SCHEDULERS=1`). Hoy nunca mira el del pre-análisis: pide un
+       nombre que ese módulo no tiene, y siempre dice «ok». Si se arregla sin más, en un
+       equipo con los programadores apagados diría «degradado» siempre.
+    3. La vida del token (Fase 3): los 480 minutos se pusieron el 10-06-2026 porque con 60
+       los gestores quedaban sin sesión a mitad de turno. Acortarla obliga a renovarlo sin
+       que el gestor lo note.
+    4. SQLite o PostgreSQL: el mismo plan dice que se decide con los números de la Fase 4.
+
+  *(07-12-2026 · este chat ·
+  `bitacora/2026-12-07_0942_auditoria-del-motor-de-yesid-lo-que-se-comprobo-y-la-fase-0.md`)*
+
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**

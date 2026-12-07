@@ -201,6 +201,33 @@ entra en esa fila, y en qué puesto, lo decide Yesid.
 
 ---
 
+## LA AUDITORÍA DEL MOTOR (Yesid, 07-12-2026)
+
+Yesid auditó el motor y mandó los hallazgos el 07-12: «bueno aparte de lo pendiente le
+hice una auditoria a el motor y estos son los hallazgos que encontre». Diez hallazgos y un
+plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por hallazgo,
+está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
+antes de F14, después o a la par, lo decide Yesid (P-311).
+
+- [ ] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71), en la rama
+  `opencode/auditoria-fase-0`: las dos rutas públicas ya no cuentan de más, la migración de
+  emergencia responde 409 en SQLite, los tres documentos de mayo dicen que son históricos,
+  y hay línea base de cobertura: las pruebas recorren el 89,5 % de `app/`
+  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los
+  `except: pass` y los `open()` sin codificación ya estaba resuelto en `app/`. Se marca
+  cuando se fusione.
+- [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
+  347 papeles reales en cada batería. Faltan 1.2 (congelar lo que entra y lo que sale de
+  `analizar`) y 1.3 (un umbral de cobertura que no baje).
+- [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+- [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
+  cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+- [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
+  o PostgreSQL con esos números (lo decide Yesid).
+- [ ] Fase 5 · orden, sin fecha de cierre.
+
+---
+
 ## QUÉ FALTA Y QUÉ ESTÁ BLOQUEADO (27-11-2026)
 
 **La lista completa** sale de dos sitios:
