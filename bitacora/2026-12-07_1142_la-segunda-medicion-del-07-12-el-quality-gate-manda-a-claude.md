@@ -60,10 +60,29 @@ la fila del DGH, la primera celda, la comparación con la ruta y con el motor, y
 motor manda a Claude). Se deshizo cada parte a propósito, y las pruebas lo notaron (14 de
 14). Se miró el informe con datos armados como los del 07-12. **Sin comprobar:** en el PC.
 
+**Después, el mismo día: la medición de la semana del gate.** Yesid corrió
+`MEDIR_QUALITY_GATE.cmd --desde 2026-12-02 --hasta 2026-12-07`:
+
+- 336 análisis, 267 con la bandera. NO LISTO de 37,2 % a 40,8 %, y 99 los puso el gate.
+- Claude: 59 llamadas y US$ 5,82, unos 10 centavos cada una. Antes, ninguna.
+- De 16,3 a 25,9 segundos por análisis.
+- El gate corrió 312 veces, aprobó 186. Lo que más falló: citas (169), citas truncadas
+  (105), referencias colgantes (100), contratos inventados (59) y valores inventados (42).
+
+Esa herramienta decía «Llamadas a la IA (todas)», y la tabla de costos solo anota a Claude
+(Groq es gratis y no queda ahí). Se corrigió: dice «Llamadas a Claude» y lo explica.
+Además nombra las citas que el gate dio por inválidas. Solo sale lo que tiene forma de
+norma, nada del escrito ni del paciente. Con eso se puede ver si los 99 NO LISTO tenían
+razón, que es lo primero que pide P-295. Pruebas en `tests/test_tools/test_medir_quality_gate.py`
+(18; se deshizo cada parte y lo notaron, 6 de 6).
+
+*Cuenta gruesa de Claude, no medida:* a unos US$ 0,22 por análisis que escribe Claude, un
+día como el 01-12 del Dispensario (149 análisis) costaría unos US$ 30 con el gate.
+
 #### PENDIENTE
-- Que Yesid decida P-295 con los dólares: seguir la semana del gate hasta el 09-12, o
-  apagarlo antes con el archivo de la reversa. Antes puede correr `MEDIR_QUALITY_GATE.cmd`
-  del 02-12 al 07-12, que solo lee.
+- Que Yesid decida P-295 con los números: seguir la semana del gate hasta el 09-12, o
+  apagarlo antes con el archivo de la reversa. Antes de decidir conviene correr otra vez
+  `MEDIR_QUALITY_GATE.cmd`, ya con la versión que nombra las citas inválidas.
 - Que Yesid corra la medición nueva (07-12 y 01-12) para saber por dónde llegaron sin
   factura los 34 de FAMISANAR y los 148 del Dispensario.
 - Lo de antes sigue: el RIPS de la HUS0000573099 (la fecha de 2024) y lo vencido de
@@ -86,5 +105,10 @@ motor manda a Claude). Se deshizo cada parte a propósito, y las pruebas lo nota
   `_sin_numero(..., etapa=)`, `TestPorDondeLlego` (con la fila del DGH comparada con la
   del motor, y que el motor mira el concepto solo al guardar), `TestConElGate`, la
   comparación con `_facturas_candidatas` y las frases nuevas.
+- `tools/medir_quality_gate.py`: «Llamadas a Claude (la IA de pago)» y «Dólares de
+  Claude», la nota de Groq, `citas_del_motivo` y `Medicion.citas_invalidas`.
+- `tests/test_tools/test_medir_quality_gate.py`: las citas del motivo, el renglón de las
+  citas sin datos personales, los rótulos de Claude y que la tabla de costos solo la
+  llena Claude.
 - `docs/QUALITY_GATE_F6.md`, `docs/TIEMPOS_DE_ANALIZAR.md`, `docs/DECISIONES_DEL_AUDITOR.md`
   (P-295) y `PROYECTO.md`.

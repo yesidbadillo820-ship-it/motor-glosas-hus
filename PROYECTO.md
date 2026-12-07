@@ -98,6 +98,10 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     La guía no lo decía; ya lo dice. Ese día, de 7:56 a 11:20, Claude escribió 22 de 35
     escritos, con 35,5 s por llamada. Cuánto va en dólares lo dice
     `MEDIR_QUALITY_GATE.cmd`, que se puede correr antes del 09-12.
+  - 07-12, la medición de la semana (02-12 a 07-12): 99 NO LISTO puestos por el gate,
+    NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
+    análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
+    el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas

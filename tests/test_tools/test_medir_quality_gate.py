@@ -252,3 +252,123 @@ def test_una_grabacion_sin_fecha_legible_se_cuenta_y_se_dice(base, grabaciones):
     assert durante.analisis == 4  # la de la fecha ilegible no entra en ningún tramo
     assert durante.grabaciones_sin_fecha == 1
     assert "1 grabación del archivo no tiene una fecha legible" in mqg.en_pantalla(antes, durante)
+
+
+# ── Lo que dice la semana del 02-12 al 07-12 (segunda corrida en el PC, 07-12-2026) ──
+
+
+@pytest.mark.parametrize(
+    "motivo, citas",
+    [
+        (
+            "[citas] 2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art. 999 LEY 1438/2011",
+            ["Ley 9999 de 2030", "Art. 999 LEY 1438/2011"],
+        ),
+        (
+            "[citas] 1 cita(s) con problemas medios: Resolución 77777 de 2031",
+            ["Resolución 77777 de 2031"],
+        ),
+        ("[citas] 1 cita(s) GRAVE(s) inválida(s): PACIENTE DE PRUEBA HUS0000990801", []),
+        ("[citas_truncadas] 1 cita(s) literal(es) truncadas: '«… DECRETO 1 …»'", []),
+        ("[citas] Todas las citas verificadas", []),
+        ("[citas] 1 cita(s) GRAVE(s) inválida(s): Decreto " + "1" * 90, []),
+        ("", []),
+    ],
+    ids=["dos", "media", "no-es-una-norma", "otra-falla", "sin-lista", "muy-larga", "vacio"],
+)
+def test_las_citas_que_nombra_el_motivo(motivo, citas):
+    assert mqg.citas_del_motivo(motivo) == citas
+
+
+@pytest.fixture
+def con_citas(base) -> Path:
+    """La base con dos corridas más, del 05-12, que no aprobaron por citas."""
+    motor = create_engine(f"sqlite:///{base.as_posix()}")
+    s = sessionmaker(bind=motor)()
+    s.add_all(
+        [
+            QualityGateRunRecord(
+                creado_en=_utc(2026, 12, 5, 15),
+                estado="ESCALAR_HUMANO",
+                creado_por="analizar",
+                score_final=50,
+                n_intentos=3,
+                razones_rechazo=json.dumps(
+                    [
+                        "[citas] 2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, "
+                        "Art. 999 LEY 1438/2011",
+                        "[citas_truncadas] 1 cita(s) literal(es) truncadas con elipsis: "
+                        "'«… PACIENTE DE PRUEBA …»'",
+                    ],
+                    ensure_ascii=False,
+                ),
+            ),
+            QualityGateRunRecord(
+                creado_en=_utc(2026, 12, 5, 16),
+                estado="ESCALAR_HUMANO",
+                creado_por="analizar",
+                score_final=55,
+                n_intentos=3,
+                razones_rechazo=json.dumps(
+                    [
+                        "[citas] 1 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030",
+                        "[citas] 1 cita(s) GRAVE(s) inválida(s): PACIENTE DE PRUEBA HUS0000990801",
+                    ],
+                    ensure_ascii=False,
+                ),
+            ),
+        ]
+    )
+    s.commit()
+    s.close()
+    motor.dispose()
+    return base
+
+
+def test_dice_que_citas_dio_por_invalidas_sin_datos_personales(con_citas, grabaciones, capsys):
+    durante = _medir(con_citas, grabaciones, DURANTE)
+    assert durante.citas_invalidas == [("Ley 9999 de 2030", 2), ("Art. 999 LEY 1438/2011", 1)]
+    codigo = mqg.main(
+        ["--desde", DURANTE[0], "--hasta", DURANTE[1]],
+        url=f"sqlite:///{con_citas.as_posix()}",
+        grabaciones=grabaciones,
+    )
+    assert codigo == mqg.lb.SALE_BIEN
+    salida = capsys.readouterr().out
+    assert (
+        "Las citas que el gate dio por inválidas (durante), de la que más sale: "
+        "Ley 9999 de 2030 (2) · Art. 999 LEY 1438/2011 (1)." in salida
+    )
+    for dato in PERSONALES:
+        assert dato not in salida
+
+
+def test_las_llamadas_y_los_dolares_son_los_de_claude(base, grabaciones, capsys):
+    """El 07-12 decía «Llamadas a la IA (todas)», y la tabla de costos solo tiene a Claude."""
+    mqg.main(
+        ["--desde", DURANTE[0], "--hasta", DURANTE[1]],
+        url=f"sqlite:///{base.as_posix()}",
+        grabaciones=grabaciones,
+    )
+    salida = capsys.readouterr().out
+    assert "Llamadas a Claude (la IA de pago)" in salida and "Dólares de Claude" in salida
+    assert "(todas)" not in salida
+    assert "Groq es gratis y no se anota ahí" in salida
+
+
+def test_la_tabla_de_costos_solo_la_llena_claude():
+    """Si el motor empieza a anotar otra IA en la tabla de costos, los renglones de Claude
+    ya no dirían la verdad: esta prueba avisa."""
+    import re as _re
+
+    escrituras = []
+    for archivo in (RAIZ / "app").rglob("*.py"):
+        fuente = archivo.read_text(encoding="utf-8")
+        for m in _re.finditer(r"AICallRecord\(\s*proveedor=([^,\n]+)", fuente):
+            escrituras.append((archivo.name, m.group(1).strip()))
+        assert (
+            len(_re.findall(r"AICallRecord\(", fuente))
+            == len(_re.findall(r"AICallRecord\(\s*proveedor=", fuente))
+            or archivo.name == "db.py"
+        ), archivo
+    assert escrituras == [("glosa_service.py", '"anthropic"')]

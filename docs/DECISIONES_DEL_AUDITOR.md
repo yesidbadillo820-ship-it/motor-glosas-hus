@@ -15606,6 +15606,20 @@ Claude; nada está aprobado.
   `MEDIR_QUALITY_GATE.cmd`, que solo lee y se puede correr antes del 09-12. *Decide Yesid:*
   seguir la semana hasta el 09-12, o apagar el gate antes con el archivo de la reversa
   (`docs/QUALITY_GATE_F6.md`). *Mientras tanto:* la bandera sigue como él la dejó.
+  → *07-12-2026, la medición que corrió Yesid* (`MEDIR_QUALITY_GATE.cmd`, del 02-12 al
+  07-12 frente al 26-11 a 01-12; no es una decisión):
+  - 336 análisis, 267 con la bandera. NO LISTO: 40,8 % (antes 37,2 %), y 99 los puso el
+    gate.
+  - Claude: 59 llamadas y US$ 5,82, unos 10 centavos cada una. Antes, ninguna.
+  - Segundos por análisis: 25,9 (antes 16,3). Llamadas a la IA por análisis: 2,09 (antes
+    1,81).
+  - El gate corrió 312 veces: aprobó 186 y no aprobó 126. Lo que más falló: citas (169),
+    citas truncadas (105), referencias colgantes (100), contratos inventados (59) y valores
+    inventados (42).
+  - El primer criterio de arriba (los NO LISTO del gate, revisados, tenían razón) todavía
+    no se puede juzgar con esos números. Desde ese día la medición nombra las citas que el
+    gate dio por inválidas, para ver si son normas inventadas o normas de verdad que le
+    faltan al corpus.
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía

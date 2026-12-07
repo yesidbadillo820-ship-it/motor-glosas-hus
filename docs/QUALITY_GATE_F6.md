@@ -64,6 +64,30 @@ encendida, cuántos escribió Claude.
 - **Para parar el gasto ya,** el archivo de la reversa apaga el gate sin reiniciar (abajo).
 - **Lo decide Yesid** (P-295 y G-24). Mientras tanto la bandera sigue como él la dejó.
 
+**La medición de la semana, corrida por Yesid el 07-12-2026** (`MEDIR_QUALITY_GATE.cmd
+--desde 2026-12-02 --hasta 2026-12-07`, frente al 26-11 a 01-12):
+
+| | Antes (sin el gate) | Durante (con el gate) |
+|---|---|---|
+| Análisis grabados | 747 | 336 (267 con la bandera) |
+| NO LISTO | 278 (37,2 %) | 137 (40,8 %) |
+| NO LISTO puestos por el gate | 0 | 99 |
+| Llamadas a la IA por análisis | 1,81 | 2,09 |
+| Llamadas a Claude y sus dólares | 0 | 59, US$ 5,82 (unos 10 centavos cada una) |
+| Segundos por análisis | 16,3 | 25,9 |
+| Corridas del gate | 0 | 312: 186 aprobadas y 126 no |
+
+- Lo que más falló en el gate: citas (169), citas truncadas (105), referencias colgantes
+  (100), contratos inventados (59) y valores inventados (42).
+- La medición decía «Llamadas a la IA (todas)» y eran solo las de Claude: la tabla de
+  costos no anota a Groq, que es gratis. Desde ese día dice «Llamadas a Claude», y además
+  qué citas dio el gate por inválidas. Con esas citas se ve si los NO LISTO del gate
+  tenían razón (normas o artículos inventados) o si al corpus le falta una norma de
+  verdad: es lo primero que pide P-295.
+- *Cuenta gruesa de Claude, no medida:* a unos US$ 0,22 por análisis que escribe Claude
+  (50 llamadas para 22 escritos el 07-12, a unos 10 centavos cada una), un día como el
+  01-12 del Dispensario, con 149 análisis, costaría unos US$ 30 con el gate encendido.
+
 Una prueba (`tests/test_tools/test_medir_tiempos_de_analizar.py`, `TestConElGate`)
 comprueba que el motor siga mandando esas entidades y esos casos a Claude: si alguien lo
 cambia, la prueba avisa para cambiar esta guía.
@@ -117,8 +141,9 @@ además el CSV y el JSON. Solo lee, y no saca nombres ni facturas.
 |---|---|
 | Análisis, cuántos con la bandera, cuántos NO LISTO y cuántos NO LISTO por el gate | Las grabaciones de los análisis (`data\grabaciones_glosas.db`) |
 | Llamadas a la IA por análisis y segundos por análisis | Las mismas grabaciones |
-| Llamadas a la IA y dólares, en total y divididos por los análisis | La tabla de costos de la IA (`ai_calls`) |
+| Llamadas a Claude y sus dólares, en total y divididos por los análisis | La tabla de costos de la IA (`ai_calls`), que solo anota a Claude: Groq es gratis y no queda ahí |
 | Corridas del gate: aprobadas, no aprobadas, puntaje, intentos, quién las pidió y lo que más falla | La tabla `quality_gate_runs` |
+| Las citas que el gate dio por inválidas, de la que más sale (desde el 07-12-2026) | Los motivos guardados de esas corridas. Solo lo que tiene forma de norma, hasta tres por motivo |
 
 **«Ningún dictamen puede quedar peor».** Un escrito NO LISTO por el gate no queda peor:
 antes habría salido LISTO sin pasar las revisiones del gate, y ahora se detiene con su
