@@ -517,3 +517,6 @@ herramientas no lo hacen.
 | `OK` | Respuesta registrada en SIIFA. |
 | `ERROR` | La API rechazó la respuesta — ver columna `detalle` (código HTTP y mensaje). |
 | `YA_OK_PREVIO` | No se mandó porque ya estaba cargada: venía como `OK` o `YA_OK_PREVIO` en un reporte de `--saltar-csv`, o en el reporte que ya había con ese mismo nombre. Cuenta como cargada para el reintento, la verificación y el informe. |
+| `YA_TENIA_RESPUESTA` | SIIFA la rechazó porque ese seguimiento ya tiene una respuesta, y no deja cambiarla («ya tiene un registro previo de respuesta y no se puede modificar»). **No es un error y no se reintenta.** No se sabe si la que quedó es la de este archivo —lo más común es que sí: entró, SIIFA se demoró en confirmar y al mandarla de nuevo contestó que ya la tenía— o la de alguien más. Se comprueba con `siifa_verificar_cargue.py --solo-ya-tenian`, que compara el código y la fecha y muestra el texto que quedó; el bot deja escrito el comando. Hasta el 07-12-2026 el bot la anotaba como `ERROR`; esos renglones viejos se reconocen por el mensaje. |
+
+Qué quiere decir cada estado está escrito una sola vez, en `tools/siifa_estados.py`, y de ahí lo leen el bot, el verificador, el corrector y el informe del cargue.

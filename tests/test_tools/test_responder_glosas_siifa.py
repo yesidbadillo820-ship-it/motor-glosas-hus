@@ -311,6 +311,20 @@ def test_el_bot_manda_la_fecha_de_hoy_del_excel_a_la_medianoche_de_colombia(tmp_
 
 NIT_HUS = "900006037"
 
+# Lo que SIIFA contesta cuando el seguimiento ya tiene respuesta, tal como
+# quedó en la pantalla del auditor el 07-12-2026 (cargue del ISABU): el de la
+# glosa 26718769 y el de las devoluciones 16093708, 17769641 y 14028195.
+YA_TIENE_GLOSA = (
+    "Errores de validación — [{'field': 'IdSeguimientoFacturaGlosa', 'error': 'El seguimiento "
+    "de factura con glosa especificado ya tiene un registro previo de respuesta y no se puede "
+    "modificar.'}]"
+)
+YA_TIENE_DEVOLUCION = (
+    "Se produjeron uno o más errores de validación. — {'IdSeguimientoFacturaDevolucion': "
+    "['El seguimiento de factura con devolución especificado ya tiene un registro previo de "
+    "respuesta y no se puede modificar.']}"
+)
+
 
 class SiifaDeMentira:
     """Hace de SIIFA durante una corrida completa del bot.
@@ -325,6 +339,10 @@ class SiifaDeMentira:
         self.subsanadas: set[int] = set()
         self.sin_red: set[int] = set()  # ids en los que la conexión se cae
         self.antes_de_recibir = None  # para mirar el disco a mitad del cargue
+        # Para cuando después se le pregunta qué quedó (la verificación):
+        self.guardado: dict[int, dict] = {}  # la respuesta que tiene cada seguimiento
+        self.factura_de: dict[int, str] = {}  # de qué factura es cada seguimiento
+        self.consultadas: list[str] = []  # las facturas por las que le preguntaron
 
     def __enter__(self):
         return self
@@ -338,25 +356,55 @@ class SiifaDeMentira:
     def nit_entidad(self):
         return NIT_HUS
 
-    def _recibir(self, ident, ya_tiene: set[int]) -> dict:
+    def _recibir(
+        self, ident, ya_tiene: set[int], rechazo: str = YA_TIENE_GLOSA, respuesta=None
+    ) -> dict:
         if self.antes_de_recibir:
             self.antes_de_recibir(ident)
         self.recibidas.append(ident)
         if ident in self.sin_red:
             raise bot.SiifaApiError(0, "No hubo respuesta de SIIFA tras 3 intentos.")
         if ident in ya_tiene:
-            raise bot.SiifaApiError(400, "La glosa ya tiene un registro previo.")
+            raise bot.SiifaApiError(400, rechazo)
         ya_tiene.add(ident)
+        if respuesta:
+            self.guardado[ident] = respuesta
         return {}
 
     def responder_glosa(self, ident, codigo, observacion=None, fecha=None):
-        return self._recibir(ident, self.respondidas)
+        lo_que_llega = {"codigo": codigo, "texto": observacion, "fecha": fecha}
+        return self._recibir(ident, self.respondidas, respuesta=lo_que_llega)
 
     def responder_devolucion(self, ident, codigo, observacion=None, fecha=None):
-        return self._recibir(ident, self.respondidas)
+        lo_que_llega = {"codigo": codigo, "texto": observacion, "fecha": fecha}
+        return self._recibir(ident, self.respondidas, YA_TIENE_DEVOLUCION, lo_que_llega)
 
     def responder_reiteracion_glosa(self, ident, codigo, observacion=None, fecha=None):
         return self._recibir(ident, self.subsanadas)
+
+    def listar_seguimientos(
+        self,
+        tipo_seguimiento=None,
+        tiene_respuesta=None,
+        numero_factura=None,
+        fecha_creacion_inicio=None,
+        fecha_creacion_final=None,
+        registros_por_pagina=None,
+    ):
+        """Lo que SIIFA tiene de una factura, con los nombres que trae la API."""
+        self.consultadas.append(numero_factura)
+        for ident, factura in self.factura_de.items():
+            if factura != numero_factura:
+                continue
+            tiene = self.guardado.get(ident, {})
+            yield {
+                "idSeguimientoFactura": ident,
+                "tipoSeguimiento": "GLOSA",
+                "factura": {"numeroFactura": factura},
+                "idSeguimientoTipoCodigoRespuesta": tiene.get("codigo"),
+                "observacionRespuesta": tiene.get("texto"),
+                "fechaRespuesta": tiene.get("fecha"),
+            }
 
 
 def _leer(reporte: Path) -> list[dict]:
@@ -394,6 +442,7 @@ def test_el_siifa_de_mentira_calza_con_el_cliente_real():
         "responder_glosa",
         "responder_devolucion",
         "responder_reiteracion_glosa",
+        "listar_seguimientos",
     ):
         real = getattr(SiifaClient, metodo, None)
         assert real is not None, f"el cliente real ya no tiene {metodo}()"
@@ -668,7 +717,11 @@ def test_si_el_archivo_cambio_de_orden_no_se_adivina_y_se_dice_como_saltar(
             monkeypatch, siifa, _excel(tmp_path, [_fila(103), _fila(101), _fila(102)]), reporte
         )
 
-    assert _estados(filas) == [("103", "OK"), ("101", "ERROR"), ("102", "ERROR")]
+    assert _estados(filas) == [
+        ("103", "OK"),
+        ("101", "YA_TENIA_RESPUESTA"),
+        ("102", "YA_TENIA_RESPUESTA"),
+    ]
     assert "registro previo" in filas[1]["detalle"], "SIIFA la rechaza: no se cargó dos veces"
     (guardado,) = _guardados(tmp_path)
     assert "OJO" in caplog.text and f'--saltar-csv "{guardado}"' in caplog.text
@@ -767,7 +820,11 @@ def test_un_reporte_cortado_a_media_linea_tambien_sirve_para_seguir(tmp_path, mo
     filas = _correr(monkeypatch, siifa, excel, reporte)
 
     assert siifa.recibidas == [102, 103], "la 101 no se manda otra vez"
-    assert _estados(filas) == [("101", "YA_OK_PREVIO"), ("102", "ERROR"), ("103", "OK")]
+    assert _estados(filas) == [
+        ("101", "YA_OK_PREVIO"),
+        ("102", "YA_TENIA_RESPUESTA"),
+        ("103", "OK"),
+    ]
     assert "registro previo" in filas[1]["detalle"], "la del renglón cortado sí había entrado"
     assert len(_guardados(tmp_path)) == 1
 
@@ -902,3 +959,319 @@ def test_lo_saltado_dice_en_el_reporte_que_ya_estaba_cargado(tmp_path, monkeypat
     assert filas[0]["estado"] == "YA_OK_PREVIO"
     assert "ya estaba cargada" in filas[0]["detalle"]
     assert "saltar-csv" not in filas[0]["detalle"]
+
+
+# ── Lo que SIIFA ya tenía respondido no es un error (07-12-2026) ────────────
+# SIIFA no deja cambiar una respuesta. Si el seguimiento ya tiene una, rechaza
+# la nueva con «ya tiene un registro previo de respuesta y no se puede
+# modificar». El bot lo anotaba como ERROR, y como reintentar no sirve, volvía
+# a salir como error cada vez.
+#
+# En el cargue del ISABU de ese día pasó cuatro veces en 54.000 respuestas: una
+# glosa y tres devoluciones, las tres entre las 10:59 y las 11:03, cuando SIIFA
+# se quedó sin conexiones a su base de datos. El 24-11 ninguna tenía respuesta.
+# Lo más probable es que la respuesta haya entrado y SIIFA haya devuelto un
+# error. Pero «ya tiene un registro previo» solo dice que hay UNA respuesta, no
+# que sea la de este archivo: por eso no se anota como OK, y hay que verificar.
+
+
+def _mensajes(caplog) -> str:
+    return "\n".join(r.getMessage() for r in caplog.records)
+
+
+def test_una_glosa_que_siifa_ya_tenia_respondida_no_queda_como_error(tmp_path, monkeypatch, caplog):
+    siifa = SiifaDeMentira()
+    siifa.respondidas = {102}
+    excel = _excel(tmp_path, [_fila(101), _fila(102), _fila(103)])
+
+    with caplog.at_level(logging.INFO):
+        filas = _correr(monkeypatch, siifa, excel, tmp_path / "reporte.csv")
+
+    assert _estados(filas) == [("101", "OK"), ("102", "YA_TENIA_RESPUESTA"), ("103", "OK")]
+    assert YA_TIENE_GLOSA in filas[1]["detalle"], "queda lo que dijo SIIFA, tal cual"
+    pantalla = _mensajes(caplog)
+    assert "2 OK, 0 con error" in pantalla
+    assert "Hubo errores" not in pantalla, "no hay nada que reintentar"
+
+
+def test_una_devolucion_que_siifa_ya_tenia_respondida_tampoco(tmp_path, monkeypatch):
+    siifa = SiifaDeMentira()
+    siifa.respondidas = {202}
+    excel = _excel(
+        tmp_path,
+        [
+            _fila(201, tipo="DEVOLUCION", codigo="RE9601"),
+            _fila(202, tipo="DEVOLUCION", codigo="RE9601"),
+        ],
+    )
+
+    filas = _correr(monkeypatch, siifa, excel, tmp_path / "reporte.csv")
+
+    assert _estados(filas) == [("201", "OK"), ("202", "YA_TENIA_RESPUESTA")]
+    assert YA_TIENE_DEVOLUCION in filas[1]["detalle"]
+
+
+def test_la_pantalla_dice_cuantas_ya_tenia_siifa_y_como_comprobarlas(tmp_path, monkeypatch, caplog):
+    """No se anota como OK porque no se sabe si la respuesta que quedó es la de
+    este archivo. El bot dice con qué comando se comprueba."""
+    siifa = SiifaDeMentira()
+    siifa.respondidas = {101, 103}
+    excel = _excel(tmp_path, [_fila(101), _fila(102), _fila(103)])
+    reporte = tmp_path / "reporte.csv"
+
+    with caplog.at_level(logging.INFO):
+        _correr(monkeypatch, siifa, excel, reporte)
+
+    pantalla = _mensajes(caplog)
+    assert "1 OK, 0 con error" in pantalla
+    assert "2 que SIIFA ya tenía respondidas" in pantalla
+    assert "siifa_verificar_cargue.py" in pantalla and "--solo-ya-tenian" in pantalla
+    assert str(excel) in pantalla and str(reporte) in pantalla
+
+
+def _comando_de_verificar(pantalla: str) -> list[str]:
+    """El comando que el bot deja escrito, partido como lo parte la consola."""
+    import re
+
+    (linea,) = [r for r in pantalla.splitlines() if "siifa_verificar_cargue.py" in r and "py " in r]
+    piezas = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', linea.strip())]
+    assert piezas[:2] == ["py", "tools\\siifa_verificar_cargue.py"]
+    return piezas[2:]
+
+
+def test_el_comando_que_deja_el_bot_comprueba_solo_las_que_siifa_ya_tenia(
+    tmp_path, monkeypatch, caplog, capsys
+):
+    """Se corre el comando tal cual lo deja escrito el bot. Pregunta solo por
+    las facturas de las que SIIFA rechazó, y la hoja dice de cada una si la
+    respuesta que quedó es la de este archivo.
+
+    La 102 es el caso común: la respuesta entró y SIIFA contestó tarde. La 103
+    la respondió alguien más, con otro código y otro día.
+    """
+    import siifa_verificar_cargue as verificador
+    from openpyxl import load_workbook
+
+    siifa = SiifaDeMentira()
+    siifa.factura_de = {101: "ISFE1", 102: "ISFE2", 103: "ISFE3"}
+    siifa.respondidas = {102, 103}
+    siifa.guardado = {
+        102: {"codigo": "RE9901", "texto": "ESE HUS NO ACEPTA.", "fecha": "2026-05-11T12:00:00Z"},
+        103: {"codigo": "RE9702", "texto": "SE ACEPTA LA GLOSA.", "fecha": "2026-12-01T12:00:00Z"},
+    }
+    filas = [dict(_fila(i), NUMERO_FACTURA=siifa.factura_de[i]) for i in (101, 102, 103)]
+    excel = _excel(tmp_path, filas)
+    reporte = tmp_path / "reporte.csv"
+
+    with caplog.at_level(logging.INFO):
+        _correr(monkeypatch, siifa, excel, reporte, "--hoja", "RESPUESTAS")
+    orden = _comando_de_verificar(_mensajes(caplog))
+    assert orden[orden.index("--hoja") + 1] == "RESPUESTAS", "la misma hoja que se cargó"
+
+    monkeypatch.setattr(verificador, "SiifaClient", lambda: siifa)
+    monkeypatch.setattr(sys, "argv", ["siifa_verificar_cargue.py", *orden])
+    verificador.main()
+
+    assert siifa.consultadas == ["ISFE2", "ISFE3"], "no vuelve a consultar todo el cargue"
+    salida = Path(orden[orden.index("--salida") + 1])
+    assert salida.parent == tmp_path and salida.name == "ya_tenian_respuesta_reporte.xlsx"
+    hoja = load_workbook(salida).active
+    titulos = [c.value for c in hoja[1]]
+    quedo = {
+        f[titulos.index("ID_SEGUIMIENTO_FACTURA_GLOSA")]: dict(zip(titulos, f))
+        for f in hoja.iter_rows(min_row=2, values_only=True)
+    }
+    assert sorted(quedo) == [102, 103]
+    assert quedo[102]["RESULTADO"] == verificador.REGISTRADA
+    assert quedo[103]["RESULTADO"] == verificador.CON_DIFERENCIAS
+    assert "RE9702" in quedo[103]["DIFERENCIAS"] and "2026-12-01" in quedo[103]["DIFERENCIAS"]
+    assert quedo[103]["OBSERVACION_EN_SIIFA"] == "SE ACEPTA LA GLOSA.", "el texto queda a la vista"
+    assert "OBSERVACION_EN_SIIFA" in capsys.readouterr().out, "y dice dónde leerlo"
+
+
+def test_el_comando_de_comprobar_lleva_la_ips_del_cargue(tmp_path, monkeypatch, caplog):
+    """El auditor trabaja varias IPS a la vez. Si el comando no dijera cuál, la
+    verificación entraría a SIIFA como el HUS, que es la de por defecto."""
+    isabu = bot.perfiles.buscar("ISABU")
+    siifa = SiifaDeMentira()
+    siifa.nit_entidad = lambda: isabu.nit
+    siifa.respondidas = {101}
+    excel = _excel(tmp_path, [_fila(101)])
+    monkeypatch.setattr(bot, "SiifaClient", lambda: siifa)
+    monkeypatch.setenv(isabu.var_usuario, "usuario-de-prueba")
+    monkeypatch.setenv(isabu.var_password, "clave-de-prueba")
+    orden = ["responder_glosas_siifa.py", "--ips", "ISABU", "--excel", str(excel)]
+    monkeypatch.setattr(sys, "argv", [*orden, "--reporte", str(tmp_path / "reporte.csv")])
+
+    with caplog.at_level(logging.INFO):
+        bot.main()
+
+    comando = _comando_de_verificar(_mensajes(caplog))
+    assert comando[comando.index("--ips") + 1] == "ISABU"
+    assert "--hoja" not in comando, "sin --hoja en el cargue, tampoco en la comprobación"
+
+
+def test_un_error_de_verdad_sigue_siendo_error_y_se_reintenta(tmp_path, monkeypatch, caplog):
+    """El otro caso del 07-12: SIIFA se quedó sin conexiones, la respuesta no
+    entró y al relanzar entró."""
+    siifa = SiifaDeMentira()
+    siifa.sin_red = {102}
+    excel = _excel(tmp_path, [_fila(101), _fila(102)])
+    reporte = tmp_path / "reporte.csv"
+
+    with caplog.at_level(logging.INFO):
+        primera = _correr(monkeypatch, siifa, excel, reporte)
+    assert _estados(primera) == [("101", "OK"), ("102", "ERROR")]
+    assert "1 OK, 1 con error" in _mensajes(caplog)
+    assert "Hubo errores" in _mensajes(caplog)
+
+    siifa.sin_red = set()
+    segunda = _correr(monkeypatch, siifa, excel, reporte)
+
+    assert siifa.recibidas == [101, 102, 102]
+    assert _estados(segunda) == [("101", "YA_OK_PREVIO"), ("102", "OK")]
+
+
+def test_lo_que_siifa_ya_tenia_no_se_manda_otra_vez_al_relanzar(tmp_path, monkeypatch, caplog):
+    """Ni con el mismo comando ni con --saltar-csv. Y en el reporte nuevo sigue
+    diciendo lo que es: no pasa a contarse como cargada por el bot."""
+    siifa = SiifaDeMentira()
+    siifa.respondidas = {102}
+    excel = _excel(tmp_path, [_fila(101), _fila(102), _fila(103)])
+    reporte = tmp_path / "reporte.csv"
+    _correr(monkeypatch, siifa, excel, reporte)
+    assert siifa.recibidas == [101, 102, 103]
+
+    with caplog.at_level(logging.INFO):
+        mismo_comando = _correr(monkeypatch, siifa, excel, reporte)
+    otro_reporte = _correr(
+        monkeypatch, siifa, excel, tmp_path / "reporte_2.csv", "--saltar-csv", reporte
+    )
+
+    assert siifa.recibidas == [101, 102, 103], "ninguna se volvió a mandar"
+    esperado = [("101", "YA_OK_PREVIO"), ("102", "YA_TENIA_RESPUESTA"), ("103", "YA_OK_PREVIO")]
+    assert _estados(mismo_comando) == esperado
+    assert _estados(otro_reporte) == esperado
+    assert "0 OK, 0 con error" in _mensajes(caplog)
+    assert "Hubo errores" not in _mensajes(caplog)
+
+
+# Dos renglones del reporte real de la PARTE_3 de devoluciones del ISABU del
+# 07-12-2026, tal cual: así lo anotaba el bot hasta ese día, como ERROR.
+REPORTE_VIEJO = (
+    "id_seguimiento_factura_glosa,numero_factura,estado,detalle,fecha_hora\r\n"
+    "16093707,ISFE7140549,OK,,2026-12-07T10:59:50\r\n"
+    '16093708,ISFE7140549,ERROR,"HTTP 400: Se produjeron uno o más errores de validación. — '
+    "{'IdSeguimientoFacturaDevolucion': ['El seguimiento de factura con devolución especificado "
+    "ya tiene un registro previo de respuesta y no se puede modificar.']}\","
+    "2026-12-07T10:59:50\r\n"
+    '16679054,ISFE7140714,ERROR,"HTTP 500: Timeout expired.  The timeout period elapsed prior '
+    "to obtaining a connection from the pool.  This may have occurred because all pooled "
+    'connections were in use and max pool size was reached.",2026-12-07T10:59:18\r\n'
+)
+
+
+def test_los_reportes_de_antes_tambien_se_entienden(tmp_path, monkeypatch):
+    """El auditor tiene reportes de hoy con esos renglones en ERROR. Al relanzar
+    con ellos, lo que SIIFA ya tenía no se manda; lo que de verdad falló, sí."""
+    siifa = SiifaDeMentira()
+    siifa.respondidas = {16093707, 16093708}
+    filas = [_fila(i, tipo="DEVOLUCION", codigo="RE9601") for i in (16093707, 16093708, 16679054)]
+    excel = _excel(tmp_path, filas)
+    viejo = tmp_path / "dev_PARTE_3.csv"
+    viejo.write_text(REPORTE_VIEJO, encoding="utf-8", newline="")
+
+    nuevo = _correr(
+        monkeypatch, siifa, excel, tmp_path / "dev_PARTE_3_b.csv", "--saltar-csv", viejo
+    )
+
+    assert siifa.recibidas == [16679054], "solo la que no había entrado"
+    assert _estados(nuevo) == [
+        ("16093707", "YA_OK_PREVIO"),
+        ("16093708", "YA_TENIA_RESPUESTA"),
+        ("16679054", "OK"),
+    ]
+
+
+def test_si_un_reporte_la_trae_cargada_por_el_bot_eso_es_lo_que_vale(tmp_path, monkeypatch):
+    """Cargada en la primera corrida y mandada otra vez por error en la segunda:
+    SIIFA la rechaza, pero se sabe que es la del bot."""
+    siifa = SiifaDeMentira()
+    excel = _excel(tmp_path, [_fila(101), _fila(102)])
+    _correr(monkeypatch, siifa, excel, tmp_path / "primera.csv")
+    de_mas = tmp_path / "otra_carpeta"
+    de_mas.mkdir()
+    repetida = _correr(monkeypatch, siifa, _excel(de_mas, [_fila(102)]), tmp_path / "segunda.csv")
+    assert _estados(repetida) == [("102", "YA_TENIA_RESPUESTA")]
+
+    filas = _correr(
+        monkeypatch,
+        siifa,
+        excel,
+        tmp_path / "tercera.csv",
+        "--saltar-csv",
+        tmp_path / "primera.csv",
+        "--saltar-csv",
+        tmp_path / "segunda.csv",
+    )
+
+    assert _estados(filas) == [("101", "YA_OK_PREVIO"), ("102", "YA_OK_PREVIO")]
+    los_dos = [str(tmp_path / "primera.csv"), str(tmp_path / "segunda.csv")]
+    assert bot.leer_previos(los_dos) == ({101, 102}, set())
+    assert bot.leer_previos(los_dos[::-1]) == ({101, 102}, set()), "sin importar el orden"
+
+
+def test_un_seguimiento_repetido_en_el_archivo_queda_como_cargado_por_el_bot(tmp_path, monkeypatch):
+    """El bot no quita los repetidos del Excel: el primero entra y al segundo
+    SIIFA le contesta «ya tiene un registro previo». Los dos renglones quedan en
+    el mismo reporte, y al leerlo vale el primero: esa respuesta la puso el bot.
+    """
+    siifa = SiifaDeMentira()
+    excel = _excel(tmp_path, [_fila(101), _fila(101), _fila(102)])
+    reporte = tmp_path / "reporte.csv"
+
+    primera = _correr(monkeypatch, siifa, excel, reporte)
+
+    assert _estados(primera) == [("101", "OK"), ("101", "YA_TENIA_RESPUESTA"), ("102", "OK")]
+    assert bot.ids_que_no_se_mandan(primera, reporte.name) == ({101, 102}, set())
+
+    otra_vez = _correr(monkeypatch, siifa, excel, reporte)
+
+    assert siifa.recibidas == [101, 101, 102], "al relanzar no se manda nada"
+    assert _estados(otra_vez) == [
+        ("101", "YA_OK_PREVIO"),
+        ("101", "YA_OK_PREVIO"),
+        ("102", "YA_OK_PREVIO"),
+    ]
+
+
+def test_los_cuatro_lectores_tratan_igual_lo_que_siifa_ya_tenia(tmp_path):
+    """Ninguno la manda, la corrige ni la da por perdida; el verificador la
+    comprueba, y el informe la cuenta según lo que SIIFA tenga."""
+    import siifa_corregir_rechazadas as corrector
+    import siifa_informe_del_cargue as informe
+    import siifa_verificar_cargue as verificador
+
+    nuevo = tmp_path / "nuevo.csv"
+    nuevo.write_text(
+        "id_seguimiento_factura_glosa,numero_factura,estado,detalle,fecha_hora\r\n"
+        "1,ISFE1,OK,,2026-12-07T10:00:00\r\n"
+        f'2,ISFE1,YA_TENIA_RESPUESTA,"HTTP 400: {YA_TIENE_GLOSA}",2026-12-07T10:00:01\r\n'
+        "3,ISFE1,ERROR,HTTP 0: No hubo respuesta de SIIFA tras 3 intentos.,2026-12-07T10:00:02\r\n",
+        encoding="utf-8",
+        newline="",
+    )
+    viejo = tmp_path / "viejo.csv"
+    viejo.write_text(REPORTE_VIEJO, encoding="utf-8", newline="")
+
+    for reporte, cargadas, ya_tenia in ((nuevo, {1}, {2}), (viejo, {16093707}, {16093708})):
+        assert bot.ids_ya_procesados([str(reporte)]) == cargadas
+        assert bot.leer_previos([str(reporte)]) == (cargadas, ya_tenia)
+        assert verificador.ids_del_reporte(reporte) == cargadas | ya_tenia
+        assert corrector.ids_subidos([str(reporte)]) == cargadas | ya_tenia
+        del_informe = informe.leer_reportes([reporte])
+        assert {i for i, r in del_informe.items() if r["ok"]} == cargadas
+        segs = [{"id_seguimiento_factura_glosa": i, "tiene_respuesta": "SI"} for i in del_informe]
+        cruzadas = {c["id_seguimiento_factura_glosa"]: c for c in informe.cruzar(del_informe, segs)}
+        for ident in ya_tenia:
+            assert cruzadas[ident]["estado"] == informe.REGISTRADA

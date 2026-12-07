@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _dinero import a_entero  # noqa: E402
 import siifa_perfiles as perfiles  # noqa: E402
+from siifa_estados import cargada  # noqa: E402
 from siifa_novedades import leer_informe, valor_total  # noqa: E402
 
 # Los estados en que puede quedar una respuesta mandada.
@@ -85,11 +86,12 @@ def leer_reportes(rutas: list[Path]) -> dict[int, dict]:
                 except (TypeError, ValueError):
                     sin_id += 1
                     continue
-                estado = str(fila.get("estado", "")).strip().upper()
                 # YA_OK_PREVIO es una fila saltada por --saltar-csv: se cargó
-                # en una corrida anterior, así que cuenta como buena.
+                # en una corrida anterior, así que cuenta como buena. Lo que el
+                # bot anota como YA_TENIA_RESPUESTA no cuenta como cargada por
+                # él: abajo, en cruzar(), decide lo que SIIFA tenga.
                 por_id[ident] = {
-                    "ok": estado in ("OK", "YA_OK_PREVIO"),
+                    "ok": cargada(fila.get("estado")),
                     "detalle": str(fila.get("detalle", "") or "").strip(),
                     "cuando": str(fila.get("fecha_hora", "") or "").strip(),
                 }

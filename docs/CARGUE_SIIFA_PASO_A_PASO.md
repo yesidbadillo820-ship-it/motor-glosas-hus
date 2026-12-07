@@ -182,6 +182,34 @@ Los reintentos se pueden encadenar: un reporte que trae una glosa como
 reintento volvía a mandar la del piloto, y SIIFA la rechazaba con «ya tiene un
 registro previo».
 
+**Si el bot dice «N que SIIFA ya tenía respondidas»**, no son errores y no
+hay nada que reintentar. Son respuestas que SIIFA rechazó porque ese
+seguimiento ya tiene una, y no deja cambiarla. En el reporte salen como
+`YA_TENIA_RESPUESTA`, y al relanzar el bot ya no las manda.
+
+- Lo más común es que la respuesta sí haya entrado: SIIFA se demoró en
+  confirmar, el bot la mandó de nuevo y ahí SIIFA contestó que ya la tenía.
+  Así pasó en Socorro el 18 y 19-08-2026 con 756, y al verificar SIIFA las
+  tenía todas. En el cargue del ISABU del 07-12-2026 pasó cuatro veces, en
+  los minutos en que SIIFA se quedó sin conexiones a su base de datos.
+- También puede ser la respuesta de alguien que la puso a mano.
+
+Para saber cuál de las dos, el bot deja escrito al terminar el comando que
+las comprueba. Es la verificación del paso 7 con `--solo-ya-tenian`, que
+consulta nada más las facturas de esas respuestas:
+
+```powershell
+py tools\siifa_verificar_cargue.py `
+  --excel    "D:\USUARIO CARTERA\Documents\SIIFA\respuestas_GLOSAS.xlsx" `
+  --reporte  "D:\USUARIO CARTERA\Documents\SIIFA\reporte_GLOSAS.csv" `
+  --solo-ya-tenian `
+  --salida   "D:\USUARIO CARTERA\Documents\SIIFA\ya_tenian_respuesta_reporte_GLOSAS.xlsx"
+```
+
+Si la hoja dice `REGISTRADA`, el código y la fecha que quedaron en SIIFA son
+los de ese archivo. El texto no se compara solo: el que quedó está en la
+columna `OBSERVACION_EN_SIIFA`, para leerlo.
+
 **El reporte no se guarda desde Excel.** Se puede abrir para mirarlo, pero se
 cierra sin guardar: Excel lo puede dejar separado por punto y coma, y con eso
 el bot se detiene y dice que no lo entiende, en vez de mandar todo otra vez.
