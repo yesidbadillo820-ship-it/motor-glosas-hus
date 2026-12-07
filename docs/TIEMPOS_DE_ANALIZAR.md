@@ -121,6 +121,10 @@ Lo que dice:
   - Sin esa fecha el escrito no puede afirmar el contrato ni su tarifa. Si la IA lo
     afirma, el motor le pide escribir otra vez (`afirma_el_contrato_sin_fecha`).
   - Las grabaciones de antes del 25-09-2026 no traen ese dato, y no se cuentan.
+  - **Los que llegaron sin número de factura** (desde el 07-12-2026): sin el número, el
+    motor no busca el RIPS. El renglón dice de qué entidad son y si el texto de la glosa
+    nombraba la factura: una sola, varias o ninguna. Una factura escrita sin un solo
+    número («HUS») cuenta como sin número. Del texto no sale nada más.
 - **Las respuestas que el motor ya tenía guardadas.** El motor guarda la respuesta de la
   IA para una glosa idéntica, una hora en memoria y 30 días en la base. Esa llamada queda
   grabada igual, pero contesta al instante. El comando las reconoce porque tardaron menos
@@ -196,6 +200,17 @@ Con `--rips`, el comando toma las 8 facturas con más análisis sin la fecha y d
 | … en un mes donde el análisis no busca (busca en …) | El RIPS está allá, pero en un mes que el análisis no mira: hay que ampliar esos meses. Es un arreglo del motor |
 | En el servidor de facturación electrónica: no está (se miró de … a …) | Tampoco está allá, en esos meses |
 | … no se buscó: este PC no lo tiene configurado | Falta `config\facturacion_electronica_root.txt` con la ruta del servidor |
+
+**Los análisis que llegaron sin número de factura** (desde el 07-12-2026). Van aparte,
+por la factura que nombraba el texto de la glosa (solo los que nombraban una), con lo
+mismo de arriba: qué hay de ella en la carpeta de radicación y en facturación
+electrónica. Y dicen por qué el motor no la tomó del texto:
+
+| Dice | Qué quiere decir |
+|---|---|
+| El servidor de radicación no la tiene, y por eso el motor no la tomó del texto | Con el campo vacío, el motor toma la factura del texto solo si ese servidor tiene archivos de ella (`_factura_que_reconoce_el_servidor`, en `app/api/routers/analizar.py`) |
+| … Su RIPS sí está en facturación electrónica: con el número, el motor sacaría la fecha | El RIPS existe, en el otro servidor: si el motor tomara la factura del texto, tendría la fecha |
+| Hoy el servidor de radicación sí la tiene … | El día del análisis no la tomó: o el texto no la daba como la de la fila (al comienzo, en su celda o rotulada), o los archivos llegaron después |
 
 - Mientras abre los archivos avisa cuál va abriendo. Si un servidor no responde, espera
   30 segundos por archivo y sigue.
@@ -292,6 +307,26 @@ RIPS de allá desde ese día. El análisis de la glosa, no.
   hace el motor en ese caso es la pregunta P-185.
 - **Sin comprobar:** en el PC. Se comprueba con el bloque D y analizando una glosa de una
   factura de esas.
+
+## Lo que mostró el PC el 07-12-2026 (el bloque D con las grabaciones del 01-12)
+
+Yesid corrió `--rips` con el 01-12. De los 239 análisis, a 235 les faltó la fecha:
+
+- **POSITIVA, HUS0000573099 (85 análisis), y SALUD MÍA, HUS0000577180 (1):** el RIPS
+  está en el servidor de facturación electrónica. El arreglo del 04-12 ya lo busca allá:
+  un análisis nuevo de esas facturas tendría la fecha.
+- **148 del Dispensario llegaron sin número de factura.** Sin él, el motor no busca el
+  RIPS. Desde el 07-12 la medición dice si el texto de la glosa nombraba la factura y, con
+  `--rips`, si esa factura tiene RIPS y dónde (arriba, en el bloque D).
+- **Uno de FAMISANAR llegó con «HUS» en el campo.** El motor la tomó por factura y buscó
+  el RIPS de «HUS». **Arreglado el 07-12:** una factura sin un solo número va como vacía,
+  y el motor la toma del texto de la glosa (`GlosaInput.factura_sin_numero_es_vacia` y
+  `_analizar_impl`; prueba: `tests/test_api/test_factura_sin_numero.py`).
+- **Por mirar, la HUS0000573099:** su RIPS dice que la primera atención fue el
+  17/10/2024, y está en la carpeta de octubre de 2026. En una cuenta ambulatoria, la
+  fecha del servicio es la primera fecha de atención del RIPS: o la factura junta
+  servicios de dos años, o una fecha está mal escrita. Con esa fecha el motor escoge el
+  contrato de 2024.
 
 ## Lo que ya se arregló (03-12-2026)
 
