@@ -1,5 +1,25 @@
 # Checklist accionable — Motor Glosas HUS
 
+> **HISTÓRICO: es la lista de la auditoría del 20-05-2026 (`AUDITORIA.md`).** Varias
+> casillas siguen sin marcar aunque ya se hicieron, y mucho de lo que pide es de cuando
+> el motor corría en Fly.io. No se usa para trabajar: lo pendiente vive en `PROYECTO.md`
+> (allí está también la auditoría de Yesid del 07-12-2026).
+>
+> **Cómo están, al 07-12-2026, los pendientes que esa auditoría revisó** (lo miró Claude
+> en el código, salvo donde dice otra cosa):
+>
+> | Pendiente | Cómo está | Dónde se ve |
+> |---|---|---|
+> | Límite de peticiones en el login | Hecho: 5 por minuto | `app/api/routers/auth_router.py:28` |
+> | Cambiar la clave pidiendo la actual | Hecho en `/auth/cambiar-password` (10 por minuto) | `auth_router.py:100` y `:130` |
+> | El dedup que borraba filas | Ya no borra: deja las copias en `DUPLICADA_OCULTA` | `app/api/routers/admin.py:77` |
+> | SQL armado con texto en `migracion_emergencia` | El SQL sigue, pero solo corre en PostgreSQL: en SQLite la ruta responde 409 sin tocar nada (07-12-2026) | `admin.py` y `tests/test_api/test_migracion_emergencia_solo_postgres.py` |
+> | Aviso cuando la IA no saca cláusulas de un contrato | Sin verificar | — |
+> | `response_model` en `/glosas` | Sigue abierto: 10 de las 147 rutas lo tienen | `app/api/routers/glosas.py` |
+> | Minificar `index.html` | Sigue abierto: pesa 2,36 MB (41.501 renglones) | `static/index.html` |
+>
+> Lo demás de la lista no se revisó uno por uno.
+
 > Lista de TODOs priorizada para ir tachando.
 > Ver `AUDITORIA.md` para contexto completo.
 

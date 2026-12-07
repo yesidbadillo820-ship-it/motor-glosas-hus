@@ -1,5 +1,15 @@
 # Auditoría Motor Glosas SINAC SC HUS — 20 Mayo 2026
 
+> **HISTÓRICO: es la auditoría del 20-05-2026, y sus cifras quedaron viejas.**
+> Hablaba de 472 rutas y 2.673 pruebas, y de un motor en Fly.io. El 07-12-2026 el
+> motor arrancado montaba 1.039 rutas, y la batería completa corrió 38.111 pruebas más
+> los 347 casos del juego dorado. No se borra porque hay código y documentos que la
+> citan. Lo vigente:
+> - la auditoría de Yesid del 07-12-2026 y su plan, en `PROYECTO.md` («Auditoría del
+>   07-12-2026»);
+> - el tablero del proyecto, `PROYECTO.md`, y las decisiones, `docs/DECISIONES_DEL_AUDITOR.md`;
+> - el estado de cada pendiente de esta lista, al comienzo de `AUDIT_CHECKLIST.md`.
+
 **Cliente:** ESE Hospital Universitario de Santander (NIT 900.006.037-4)
 **Sistema:** Motor Glosas HUS (FastAPI + frontend HTML/JS)
 **Producción:** https://motor-glosas-hus.fly.dev

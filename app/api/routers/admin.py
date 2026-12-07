@@ -110,8 +110,24 @@ def migracion_emergencia(
     ya tiene ese tipo o uno mayor.
 
     Devuelve diagnóstico antes/después para verificar.
+
+    Solo sirve en PostgreSQL: lee `information_schema` y usa `ALTER COLUMN ...
+    TYPE`, que SQLite no tiene. En SQLite, que es la base del motor en el PC,
+    no puede hacer nada, y desde el 07-12-2026 lo dice con un 409 antes de
+    tocar la base (auditoría de Yesid, hallazgo 4.5: «código muerto que parece
+    vivo»).
     """
     from sqlalchemy import text
+
+    motor = db.get_bind().dialect.name
+    if motor != "postgresql":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"La migración de emergencia solo sirve en PostgreSQL, y esta base es "
+                f"{motor}. No se cambió nada."
+            ),
+        )
 
     diag_query = text(
         "SELECT column_name, data_type, character_maximum_length "
