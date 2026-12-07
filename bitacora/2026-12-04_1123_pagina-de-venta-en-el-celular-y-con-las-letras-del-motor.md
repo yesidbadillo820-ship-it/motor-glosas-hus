@@ -224,6 +224,13 @@ con puerto 0 dejó `puerto.txt` con 45943 y la página salió 200 `text/html`; y
 `ruff` de lint y formato, en verde. El CI sigue sin arrancar por la facturación
 de GitHub, así que allá no se ha corrido todavía.
 
+Después se corrieron completas las tres que habían quedado sin correr, para
+confirmar que también arrancan con el puerto 0 y `puerto.txt`:
+`test_la_pagina_se_recarga_sola.py` pasa 74 de 74 (3 minutos),
+`test_todo_se_lee_y_se_entra_sin_estorbos.py` 33 de 33 (2 minutos y medio) y
+`test_radicacion_y_plazos_como_asistente.py` 25 de 25 (17 segundos). Ninguna se
+saltó por falta de navegador: corrieron con node y el Chromium de Playwright.
+
 #### CHANGELOG
 
 - `static/glosas-a-tiempo.html`: página reescrita, letras del motor, contacto
