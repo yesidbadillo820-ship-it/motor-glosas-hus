@@ -358,14 +358,31 @@ habían quedado aparte y se le dio todo para cargarlas:
   El revisor del repositorio no dejó ninguna por fuera, y el lector del bot
   las lee todas como glosas.
 
+**Las 1.071 glosas, cargadas menos una (07-12, 11:09).** El auditor pegó la
+pantalla de los tres cargues:
+
+| Cargue | Resultado |
+|---|---|
+| POR_APROBAR (953) | 952 OK y 1 con error |
+| Las 62 | 62 OK, 0 errores |
+| Aceptadas por el ISABU (56) | 56 OK: 1 en el piloto y 55 en el resto |
+
+- Con las 1.532 de la mañana, van **2.602 de las 2.603 glosas** en SIIFA.
+- Entre las aceptadas entró la de $90.384.633 (ISFE7124701).
+- Las 2 de EPS SURA que iban con la fecha de formulación entraron: SIIFA
+  recibió esa fecha.
+- **La que dio error** no se sabe todavía cuál es ni por qué: la pantalla que
+  pegó empieza después de ese renglón. Se le dio el comando del reintento,
+  que solo manda esa y muestra el motivo.
+
 #### PENDIENTE
 - El resultado de las hojas de devoluciones que faltan: PARTE_2, PARTE_3,
   PARTE_4, REPRESENTANTES, TEXTO_GENERAL y, de últimas,
   YA_DECIDIDAS_POR_LA_EPS. La PARTE_1 ya entró.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
   ISABU, para ver qué quedó sin responder.
-- Los reportes de lo que falta por cargar de las glosas: las 953, las 62 y
-  las 56 aceptadas.
+- La glosa de POR_APROBAR que dio error: saber cuál es y por qué, con el
+  reintento.
 - Los dos informes de pendientes de después del cargue, para ver si llegó
   algo nuevo después del 24-11.
 - Para el ISABU: el argumento de fondo para las 117 devoluciones que fueron
