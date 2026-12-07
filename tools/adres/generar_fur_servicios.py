@@ -5,9 +5,15 @@ de 13 campos, Resolución 2284/2023), pre-rellenando las columnas que salen
 del RIPS y dejando en blanco (resaltadas) las que diligencia el prestador.
 
 Columnas auto-rellenadas desde el RIPS:
-    NUM_FACTURA, NIT_PRESTADOR, Codificacion_CUPS, Descripción,
-    Cantidad_de_servicios, Valor_unitario_facturado, Valor_total_facturado,
+    NUM_FACTURA, NIT_PRESTADOR, Codificacion_CUPS,
+    Descripcion_del_servicio_o_elemento_reclamado, Cantidad_de_servicios,
+    Valor_unitario_facturado, Valor_total_facturado,
     Codigo_del_servicio (medicamentos/otros), y Tipo_de_servicio (best-effort).
+
+Los nombres de las columnas son los de la plantilla del prevalidador
+(`Plantilla_SER.xlsx`). El de la descripción va SIN tilde: el robot lo
+escribía «Descripción_…» y Yesid confirmó el de la plantilla el 07-12-2026
+(AD-28 de `docs/DECISIONES_DEL_AUDITOR.md`).
 
 Columnas que quedan para el prestador (resaltadas en naranja):
     Codigo_general_del_procedimiento_quirurgico, Consecutivo_procedimiento_quirurgico,
@@ -46,7 +52,8 @@ from rips_lectura import (  # noqa: E402
 
 logger = logging.getLogger("gen_fur_servicios")
 
-# (encabezado JSON, ¿auto?) en el orden exacto del Diccionario FUR SERVICIOS
+# (encabezado JSON, ¿auto?) en el orden exacto del Diccionario FUR SERVICIOS, con
+# los nombres de la plantilla del prevalidador (AD-28: la descripción, sin tilde).
 COLUMNAS = [
     ("NUM_FACTURA", True),
     ("NIT_PRESTADOR", True),
@@ -55,7 +62,7 @@ COLUMNAS = [
     ("Consecutivo_procedimiento_quirurgico", False),
     ("Codigo_del_servicio", True),
     ("Codificacion_CUPS", True),
-    ("Descripción_del_servicio_o_elemento_reclamado", True),
+    ("Descripcion_del_servicio_o_elemento_reclamado", True),
     ("Cantidad_de_servicios", True),
     ("Valor_unitario_facturado", True),
     ("Valor_unitario_reclamado", False),
@@ -135,7 +142,7 @@ def fila_desde_linea(ln: dict) -> dict:
         "Consecutivo_procedimiento_quirurgico": "",
         "Codigo_del_servicio": ln["cod_servicio"],
         "Codificacion_CUPS": ln["cups"],
-        "Descripción_del_servicio_o_elemento_reclamado": ln["descripcion"],
+        "Descripcion_del_servicio_o_elemento_reclamado": ln["descripcion"],
         "Cantidad_de_servicios": ln["cantidad"],
         "Valor_unitario_facturado": ln["vr_unitario"],
         # Punto de partida: reclamado = facturado (el prestador lo puede bajar)

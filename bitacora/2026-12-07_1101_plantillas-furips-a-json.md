@@ -29,11 +29,26 @@ sin tilde: «Descripcion_…». Los otros 12 campos son iguales, y en el mismo o
 ADRES exige el nombre exacto, el archivo del robot no le serviría con ese campo. No está
 comprobado cuál es el oficial.
 
+**Lo decidió Yesid, y se arregló el robot (07-12).** Yesid: «si es el de la plantilla,
+arregle el robot» (AD-28 de `docs/DECISIONES_DEL_AUDITOR.md`). El robot ya escribe
+«Descripcion_del_servicio_o_elemento_reclamado» sin tilde, en el encabezado y en cada
+fila. Una prueba compara los 13 encabezados con los de la plantilla, en su orden. Otra
+mira que la descripción quede en su columna del Excel: si el nombre cambiara en un lado y
+no en el otro, esa columna saldría vacía sin que nadie lo notara. Con el código de
+antes, las 3 pruebas fallan.
+
 #### PENDIENTE
 
-- Confirmar cuál nombre exige ADRES, con o sin tilde, y dejar el robot igual. La
-  plantilla de Yesid es la única prueba que hay: el diccionario oficial no está en el
-  repositorio. Se le dijo a Yesid; no está pedido.
+- El Excel del robot se diferencia de la plantilla en otras tres cosas, que no se
+  tocaron:
+  - la hoja se llama «FUR_SERVICIOS»; en la plantilla, «Hoja»;
+  - la fila 2 es una leyenda («AUTO (RIPS)» / «← completar») y los servicios empiezan en
+    la fila 3;
+  - trae una hoja «INFO».
+
+  Si ese Excel se sube tal cual al prevalidador, la fila 2 saldría como un servicio. Falta
+  saber si se sube tal cual o si sus datos se pasan a la plantilla. Se le preguntó a
+  Yesid.
 
 #### LO QUE SIGUE
 
@@ -42,4 +57,9 @@ comprobado cuál es el oficial.
 
 #### CHANGELOG
 
-- Sin cambios de código. Solo esta nota de bitácora.
+- `tools/adres/generar_fur_servicios.py`: «Descripcion_del_servicio_o_elemento_reclamado»
+  sin tilde, en `COLUMNAS` y en `fila_desde_linea`; el encabezado del archivo lo explica.
+- `tests/test_tools/test_generar_fur_servicios.py` (nuevo, 3 pruebas): los encabezados
+  son los de la plantilla, la fila trae los mismos campos y la descripción queda en su
+  columna.
+- `docs/DECISIONES_DEL_AUDITOR.md`: AD-28.

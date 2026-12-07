@@ -3029,6 +3029,16 @@ fue precisando. Lo propio de cada entidad está en su frente.
     paquete sí son los de sin lo aceptado. El CUADRE no está en esa carpeta:
     se le da al bot con `--cuadre
     "D:\USUARIO CARTERA\Documents\ADRES 17-11-2026\CUADRE_SIN_ACEPTADO_31112.xlsx"`.
+- **AD-28 · FUR de servicios: el campo de la descripción va sin tilde, como en la
+  plantilla del prevalidador.** Al pasar a JSON la `Plantilla_SER.xlsx` que subió,
+  se le mostró que el robot del motor (`tools/adres/generar_fur_servicios.py`)
+  escribía «Descripción_del_servicio_o_elemento_reclamado» con tilde, y la
+  plantilla lo trae sin tilde. Los otros 12 campos son iguales y en el mismo
+  orden. Yesid, 07-12-2026: «si es el de la plantilla, arregle el robot». → *Sin
+  preguntar:* el campo se llama «Descripcion_del_servicio_o_elemento_reclamado».
+  *(07-12-2026 · `tools/adres/generar_fur_servicios.py` ·
+  `tests/test_tools/test_generar_fur_servicios.py` ·
+  `bitacora/2026-12-07_1101_plantillas-furips-a-json.md`)*
 
 ### 5.5 Otras entidades
 
