@@ -773,6 +773,9 @@ def facturas_que_nombra(texto: str) -> tuple[str, ...]:
 #: La página «Analizar glosa» manda una de estas etapas (sus botones).
 ETAPAS_DE_LA_PAGINA = frozenset({"INICIAL", "RATIFICACION", "RESPUESTA"})
 POR_LA_LISTA = "«Analizar glosa», con el texto que arma la lista de conceptos de la factura"
+POR_UNA_FILA_DEL_DGH = (
+    "«Analizar glosa», con una fila del DGH pegada (el código de glosa y el número del concepto)"
+)
 POR_UNA_FILA = "«Analizar glosa», con una fila de Excel pegada"
 POR_UN_TEXTO = "«Analizar glosa», con un texto pegado o escrito"
 POR_EL_LIBRO = "una glosa guardada en el motor («Responder en Analizar», «Re-analizar» o «Rehacer»)"
@@ -781,6 +784,14 @@ POR_SALUD_TOTAL = "el robot de Salud Total"
 #: De dónde debía salir la factura en cada camino.
 DE_DONDE_SALE_LA_FACTURA: dict[str, str] = {
     POR_LA_LISTA: "del campo «N° Factura», que se llena al buscar la factura",
+    # El número del concepto también da la factura (PN-61), pero el motor lo mira al
+    # guardar el escrito (`respuesta_del_concepto.concepto_que_nombra_el_texto`, en
+    # `_persistir_y_responder`), no antes de buscar los soportes y el RIPS.
+    POR_UNA_FILA_DEL_DGH: (
+        "del campo «N° Factura». El número del concepto también la da, si el concepto "
+        "está guardado en el motor, pero el motor lo mira solo al guardar el escrito, "
+        "después de escribirlo"
+    ),
     POR_UNA_FILA: "del campo «N° Factura» o de la fila pegada",
     POR_UN_TEXTO: "del campo «N° Factura» o del texto pegado",
     POR_EL_LIBRO: "de la glosa guardada en el motor",
@@ -791,6 +802,19 @@ _IMPORTACION_MASIVA = re.compile(r"\s*\S+\s+VALOR GLOSADO\s")
 # El texto que arma la página con la lista de conceptos (`cargarConceptoDeFactura` y
 # `_textoDelGrupo` en static/index.html): sus partes van unidas con « - ».
 _DE_LA_LISTA = re.compile(r" - (?:Valor objetado: \$|LA MISMA GLOSA EN \d+ RENGLONES)")
+
+
+def es_una_fila_del_dgh(texto: str) -> bool:
+    """La fila del DGH pegada: el código de glosa en la primera columna y el número del
+    concepto (5 a 12 cifras) en la segunda. Es la forma que reconoce el motor
+    (`factura_del_concepto_dgh.numero_del_concepto` y `codigo_de_la_fila`); una prueba
+    compara las dos."""
+    celdas = [c.strip() for c in (texto or "").split("\t")]
+    return (
+        len(celdas) >= 2
+        and bool(re.fullmatch(r"\d{5,12}", celdas[1]))
+        and bool(re.sub(r"[^A-Z0-9]", "", celdas[0].upper()))
+    )
 
 
 def por_donde_llego(etapa: str, texto: str) -> str:
@@ -807,6 +831,8 @@ def por_donde_llego(etapa: str, texto: str) -> str:
         return POR_EL_LIBRO
     if _DE_LA_LISTA.search(texto or ""):
         return POR_LA_LISTA
+    if es_una_fila_del_dgh(texto):
+        return POR_UNA_FILA_DEL_DGH
     if "\t" in (texto or ""):
         return POR_UNA_FILA
     return POR_UN_TEXTO

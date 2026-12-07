@@ -2318,6 +2318,9 @@ class TestLasFacturasQueNombraElTexto:
             "890201\tCUPS 890201 CONSULTA",
             "TA0201 SIN FACTURA EN EL TEXTO",
             "TA0801 - TARIFAS - CUPS 890201 - CONSULTA - Valor objetado: $ 54.000",
+            # La fila del DGH: el código y el número del concepto, sin la factura. Ni la
+            # ruta ni la medición ven una factura ahí.
+            "TA0201\t1234567\tTARIFAS\tCONSULTA",
         ],
     )
     def test_dice_lo_mismo_que_el_rescate_de_la_ruta(self, texto):
@@ -2398,10 +2401,17 @@ class TestElRenglonDeLosSinNumero:
             cuando=T0 + timedelta(minutes=3),
             etapa="RESPUESTA A GLOSA",
         )
+        _sin_numero(ruta, "CO0701\t7654321\tCOBERTURA", cuando=T0 + timedelta(minutes=4))
         texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
         assert (
             "Por dónde llegaron (se deduce de la etapa y de la forma del texto: la grabación "
             "no guarda el camino):" in texto
+        )
+        assert (
+            f"       1 por {medir.POR_UNA_FILA_DEL_DGH}: ahí la factura sale del campo «N° "
+            "Factura». El número del concepto también la da, si el concepto está guardado en "
+            "el motor, pero el motor lo mira solo al guardar el escrito, después de "
+            "escribirlo." in texto
         )
         assert (
             f"       2 por {medir.POR_LA_LISTA}: ahí la factura sale del campo «N° Factura», "
@@ -2540,6 +2550,8 @@ class TestPorDondeLlego:
                 medir.POR_LA_LISTA,
             ),
             ("INICIAL", "HUS0000582761\tTA0201\tTARIFA", medir.POR_UNA_FILA),
+            ("INICIAL", "TA0201\t1234567\tTARIFAS\tCONSULTA", medir.POR_UNA_FILA_DEL_DGH),
+            ("RESPUESTA", "CO0701 \t 000123456 \tCOBERTURA", medir.POR_UNA_FILA_DEL_DGH),
             ("RATIFICACION", "LA ENTIDAD RATIFICA LA GLOSA", medir.POR_UN_TEXTO),
             ("inicial", "texto escrito a mano", medir.POR_UN_TEXTO),
         ],
@@ -2551,6 +2563,8 @@ class TestPorDondeLlego:
             "lista",
             "lista-gemelos",
             "fila-pegada",
+            "fila-del-dgh",
+            "fila-del-dgh-con-espacios",
             "texto-pegado",
             "minusculas",
         ],
@@ -2558,9 +2572,46 @@ class TestPorDondeLlego:
     def test_el_camino(self, etapa, texto, camino):
         assert medir.por_donde_llego(etapa, texto) == camino
 
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "TA0201\t1234567\tTARIFAS",
+            "CO0701 \t 000123456 \tCOBERTURA",
+            "HUS0000582761\tTA0201\tTARIFA",
+            "TA0201\t1234\tTARIFAS",
+            "TA0201\t1234567890123\tTARIFAS",
+            "\t1234567\tTARIFAS",
+            "TA0201 1234567 TARIFAS",
+            "",
+        ],
+    )
+    def test_la_fila_del_dgh_es_la_que_reconoce_el_motor(self, texto):
+        """La forma de la fila del DGH es la misma con que el motor busca el concepto
+        (PN-61): si una cambia y la otra no, la medición contaría otra cosa."""
+        from app.services.factura_del_concepto_dgh import codigo_de_la_fila, numero_del_concepto
+
+        del_motor = bool(numero_del_concepto(texto)) and bool(codigo_de_la_fila(texto))
+        assert medir.es_una_fila_del_dgh(texto) == del_motor
+
+    def test_el_motor_mira_el_concepto_al_guardar(self):
+        """Lo que dice el informe de la fila del DGH: el número del concepto lo mira la
+        ruta al guardar (`_persistir_y_responder`), no el rescate de la factura de antes de
+        buscar los soportes. Si eso cambia, la frase del informe tiene que cambiar."""
+        import inspect
+
+        from app.api.routers import analizar
+
+        guardar = inspect.getsource(analizar._persistir_y_responder)
+        assert "concepto_que_nombra_el_texto" in guardar
+        assert "concepto_que_nombra_el_texto" not in inspect.getsource(
+            analizar._factura_que_reconoce_el_servidor
+        )
+        assert "concepto_que_nombra_el_texto" not in inspect.getsource(analizar._analizar_impl)
+
     def test_cada_camino_dice_de_donde_sale_la_factura(self):
         caminos = {
             medir.POR_LA_LISTA,
+            medir.POR_UNA_FILA_DEL_DGH,
             medir.POR_UNA_FILA,
             medir.POR_UN_TEXTO,
             medir.POR_EL_LIBRO,

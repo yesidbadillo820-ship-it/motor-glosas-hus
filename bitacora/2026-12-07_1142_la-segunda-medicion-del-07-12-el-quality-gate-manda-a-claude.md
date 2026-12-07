@@ -36,11 +36,17 @@ lee, y las guías; el motor no se tocó):
   escribió Claude, y qué glosas manda el gate a Claude. Una prueba comprueba que el motor
   lo siga haciendo así: si alguien lo cambia, avisa para cambiar la frase y la guía.
 - De los que llegaron sin número de factura, dice **por dónde llegaron** y de dónde debía
-  salir la factura en ese camino: la lista de conceptos de «Analizar glosa», una fila de
-  Excel pegada, un texto pegado o escrito, una glosa guardada en el motor («Responder en
-  Analizar», «Re-analizar» o «Rehacer»), la importación masiva o el robot de Salud Total.
-  La grabación no guarda el camino: se deduce de la etapa y de la forma del texto, y el
-  informe lo dice así.
+  salir la factura en ese camino: la lista de conceptos de «Analizar glosa», una fila del
+  DGH pegada, otra fila de Excel pegada, un texto pegado o escrito, una glosa guardada en
+  el motor («Responder en Analizar», «Re-analizar» o «Rehacer»), la importación masiva o
+  el robot de Salud Total. La grabación no guarda el camino: se deduce de la etapa y de la
+  forma del texto, y el informe lo dice así.
+- **La causa más probable, sin comprobar en el PC:** la fila del DGH pegada (el código de
+  glosa y el número del concepto, sin la factura). El 19-11 había 2.896 glosas sin
+  factura hechas así (PN-61). El motor sabe la factura por el número del concepto, pero
+  solo la usa al guardar el escrito (`concepto_que_nombra_el_texto`, en
+  `_persistir_y_responder`), no antes de buscar los soportes y el RIPS. Una prueba fija
+  que hoy es así, para que la frase del informe no quede vieja.
 - Cuenta como factura nombrada también el número que va solo en la primera celda de una
   fila pegada («576726<tab>CO0701…»), como lo hace el rescate de la ruta. Antes la medición
   podía decir «ninguna» donde el motor sí buscaba. Una prueba compara las dos.
@@ -49,10 +55,10 @@ lee, y las guías; el motor no se tocó):
 - Guías: `docs/QUALITY_GATE_F6.md` (qué manda el gate a Claude y lo del 07-12) y
   `docs/TIEMPOS_DE_ANALIZAR.md`. Registro: nota en P-295. Tablero: F6 y P-309.
 
-**Cómo se probó:** 266 pruebas de la medición, con las nuevas (el gate, por dónde llegó,
-la primera celda, la comparación con la ruta y lo que el motor manda a Claude). Se
-deshizo cada parte a propósito, y las pruebas lo notaron (11 de 11). Se miró el informe
-con datos armados como los del 07-12. **Sin comprobar:** en el PC.
+**Cómo se probó:** 278 pruebas de la medición, con las nuevas (el gate, por dónde llegó,
+la fila del DGH, la primera celda, la comparación con la ruta y con el motor, y lo que el
+motor manda a Claude). Se deshizo cada parte a propósito, y las pruebas lo notaron (14 de
+14). Se miró el informe con datos armados como los del 07-12. **Sin comprobar:** en el PC.
 
 #### PENDIENTE
 - Que Yesid decida P-295 con los dólares: seguir la semana del gate hasta el 09-12, o
@@ -65,17 +71,20 @@ con datos armados como los del 07-12. **Sin comprobar:** en el PC.
 
 #### LO QUE SIGUE
 - Con «por dónde llegaron», arreglar ese camino para que el análisis lleve la factura. Si
-  es una glosa guardada sin factura, el arreglo va en la importación que la guardó; si es
-  «Analizar glosa», en la página. *Lo propone Claude*; no se hace sin los números.
+  sale «una fila del DGH pegada», que la ruta use la factura del concepto (las reglas de
+  PN-61: concepto guardado, de una sola factura y con el mismo código) **antes** de buscar
+  los soportes y el RIPS, y no solo al guardar. Si es una glosa guardada sin factura, el
+  arreglo va en lo que la guardó. *Lo propone Claude*; no se hace sin los números.
 
 #### CHANGELOG
 - `tools/medir_tiempos_de_analizar.py`: `LoQueEntro` (lo que se mira de lo que entró),
   `Grabado.con_gate` y `Grabado.por_donde`, `por_donde_llego` y sus caminos,
-  `DE_DONDE_SALE_LA_FACTURA`, `facturas_que_nombra` con la primera celda (sin CUPS ni
-  plata), `_los_sin_numero` (frases y caminos), `_con_el_gate` y el bloque D sin factura
-  que buscar.
+  `es_una_fila_del_dgh`, `DE_DONDE_SALE_LA_FACTURA`, `facturas_que_nombra` con la primera
+  celda (sin CUPS ni plata), `_los_sin_numero` (frases y caminos), `_con_el_gate` y el
+  bloque D sin factura que buscar.
 - `tests/test_tools/test_medir_tiempos_de_analizar.py`: `_grabar(..., banderas=)`,
-  `_sin_numero(..., etapa=)`, `TestPorDondeLlego`, `TestConElGate`, la comparación con
-  `_facturas_candidatas` y las frases nuevas.
+  `_sin_numero(..., etapa=)`, `TestPorDondeLlego` (con la fila del DGH comparada con la
+  del motor, y que el motor mira el concepto solo al guardar), `TestConElGate`, la
+  comparación con `_facturas_candidatas` y las frases nuevas.
 - `docs/QUALITY_GATE_F6.md`, `docs/TIEMPOS_DE_ANALIZAR.md`, `docs/DECISIONES_DEL_AUDITOR.md`
   (P-295) y `PROYECTO.md`.
