@@ -108,6 +108,12 @@ TENUES: dict[tuple[str, str, str], str] = {
     ("grafito", "claro", "ambiente"): (
         "un gris no puede ser más oscuro sin que la letra secundaria del tema baje de 4,5 a 1"
     ),
+    ("pino", "claro", "ambiente"): (
+        "un verde más marcado haría bajar de 7 a 1 el verde oscuro de los rótulos del tema"
+    ),
+    ("cielo", "claro", "ambiente"): (
+        "un celeste más marcado haría bajar de 4,5 a 1 el azul de los botones del tema"
+    ),
 }
 
 
@@ -486,6 +492,221 @@ _GRAFITO_CSS = """
 @keyframes ta-recorrer{0%,40%{opacity:0;transform:translate(var(--ta-1))}44%{opacity:1}60%{transform:translate(var(--ta-2))}78%{opacity:1;transform:translate(var(--ta-3))}82%,to{opacity:0;transform:translate(var(--ta-3))}}
 """
 
+
+def _elipse(x: int, y: int, rx: int, ry: int) -> str:
+    """Una elipse (centro y radios) en un solo trazo: dos medias vueltas."""
+    return f"M{x - rx} {y}a{rx} {ry} 0 1 0 {2 * rx} 0a{rx} {ry} 0 1 0-{2 * rx} 0"
+
+
+def _poligono(puntos: list[tuple[int, int]]) -> str:
+    """Una figura cerrada que une los puntos, con el trazo más corto: `h` y `v` cuando la
+    raya es derecha, y `l` cuando va en diagonal."""
+    (x0, y0), trazo = puntos[0], f"M{puntos[0][0]} {puntos[0][1]}"
+    for x, y in puntos[1:]:
+        dx, dy = x - x0, y - y0
+        trazo += f"h{dx}" if dy == 0 else f"v{dy}" if dx == 0 else f"l{dx} {dy}"
+        x0, y0 = x, y
+    return (trazo + "z").replace(" -", "-")
+
+
+# TURQUESA. Agua de cenote vista desde arriba y un poco de lado: cae una gota y abre
+# tres anillos que se ensanchan y se borran, uno detrás del otro, como pasa de verdad
+# (cada uno sale medio segundo después del anterior). Son elipses y no círculos, porque
+# el agua se ve en perspectiva. En «Quieto» quedan los tres, uno dentro del otro.
+_ANILLO_DEL_CENOTE = _elipse(640, 100, 120, 40)
+_TURQUESA_AMBIENTE = (
+    f'<path class="ta-onda" d="{_ANILLO_DEL_CENOTE}"/>'
+    f'<path class="ta-onda ta-onda-segunda" d="{_ANILLO_DEL_CENOTE}"/>'
+    f'<path class="ta-onda ta-onda-tercera" d="{_ANILLO_DEL_CENOTE}"/>'
+    '<path class="ta-gota" d="M640 91v7"/>'
+)
+
+# La cabecera tiene los botones y el buscador en el medio: lo que se ve de la firma es la
+# franja de arriba y la de abajo. Aquí el borde de abajo es el agua: caen dos gotas, una a
+# cada lado, y cada una abre su anillo, a destiempo. Donde cayó queda un punto quieto.
+_TURQUESA_FIRMA = (
+    f'<path class="ta-gota-quieta" d="{_puntos([(572, 28), (1004, 28)])}"/>'
+    f'<path class="ta-onda" d="{_elipse(572, 28, 30, 3)}"/>'
+    f'<path class="ta-onda ta-onda-lejana" d="{_elipse(1004, 28, 30, 3)}"/>'
+)
+
+_TURQUESA_CSS = """
+.ta-onda{stroke-width:1.1;opacity:.5;transform-box:fill-box;transform-origin:center;animation:ta-ondear calc(8s*var(--ta-paso)) ease-out infinite}
+.ta-onda-segunda{transform:scale(.62);animation-delay:calc(-7.5s*var(--ta-paso))}
+.ta-onda-tercera{transform:scale(.28);animation-delay:calc(-7s*var(--ta-paso))}
+.ta-onda-lejana{animation-delay:calc(-4s*var(--ta-paso))}
+.ta-gota,.ta-gota-quieta{stroke-width:2.4}
+.ta-gota{opacity:0;animation:ta-gotear calc(8s*var(--ta-paso)) ease-in infinite}
+@keyframes ta-ondear{0%,9%{opacity:0;transform:scale(.04)}13%{opacity:1}to{opacity:0;transform:none}}
+@keyframes ta-gotear{0%{transform:translateY(-60px)}9%{opacity:1;transform:none}10%,to{opacity:0}}
+"""
+
+# PINO. Un bosque en la loma, a plumilla: tres pinos de distinto alto, cada uno con tres
+# pisos de ramas y su tronco; la bruma pasa por delante en dos bandas que se cruzan, y
+# caen tres pares de agujas, girando, una detrás de otra. Los pinos no se mueven.
+_FORMA_DEL_PINO = [(0, 0), (-6, 11), (-2, 11), (-10, 22), (-5, 22), (-15, 35), (15, 35),
+                   (5, 22), (10, 22), (2, 11), (6, 11)]  # fmt: skip
+#: El de la barra: dos pisos, para que quepa en la franja de abajo.
+_FORMA_DEL_PINO_CHICO = [(0, 0), (-3, 5), (-1, 5), (-5, 10), (5, 10), (1, 5), (3, 5)]
+
+
+def _pino(x: int, y: int, tamano: float = 1.0, forma: list | None = None) -> str:
+    """Un pino desde la punta (x, y): sus ramas, cerradas, y el tronco."""
+    forma = forma or _FORMA_DEL_PINO
+    alto = max(b for _a, b in forma)
+    ramas = _poligono([(x + round(a * tamano), y + round(b * tamano)) for a, b in forma])
+    return ramas + f"m0 {round(alto * tamano)}v{max(3, round(alto * tamano / 5))}"
+
+
+_PINO_AMBIENTE = (
+    '<path class="ta-pinos" d="' + _pino(540, 82, 1.2) + _pino(598, 66, 1.5) + _pino(652, 90, 1.05) + '"/>'
+    '<path class="ta-bruma" d="M440 112h330"/>'
+    '<path class="ta-bruma ta-bruma-baja" d="M470 126h300"/>'
+    '<path class="ta-aguja" d="M560 66l4 8m-4-8l-4 8"/>'
+    '<path class="ta-aguja ta-aguja-media" d="M614 64l4 8m-4-8l-4 8"/>'
+    '<path class="ta-aguja ta-aguja-tarde" d="M668 72l4 8m-4-8l-4 8"/>'
+)  # fmt: skip
+
+# En la barra, dos pinos chicos a cada lado, en el borde de abajo, y la bruma que pasa
+# por encima.
+_PINO_FIRMA = (
+    '<path class="ta-pinos" d="'
+    + "".join(_pino(x, y, 1, _FORMA_DEL_PINO_CHICO) for x, y in ((552, 19), (564, 21), (998, 21), (1010, 19)))
+    + '"/>'
+    '<path class="ta-bruma" d="M520 27h580"/>'
+)  # fmt: skip
+
+_PINO_CSS = """
+.ta-bruma{stroke-width:5;stroke-dasharray:60 18 110 30 40 60;opacity:.12;animation:ta-brumar calc(18s*var(--ta-paso)) ease-in-out infinite alternate}
+.ta-bruma-baja{animation-direction:alternate-reverse;animation-delay:-9s}
+.ta-firma .ta-bruma{stroke-width:3}
+.ta-aguja{stroke-width:.9;opacity:0;transform-box:fill-box;transform-origin:center;animation:ta-caer calc(15s*var(--ta-paso)) ease-in-out infinite}
+.ta-aguja-media{animation-delay:-5s}
+.ta-aguja-tarde{animation-delay:-10s}
+@keyframes ta-brumar{0%{transform:translateX(-30px)}50%{opacity:.4}to{transform:translateX(30px)}}
+@keyframes ta-caer{8%,85%{opacity:1}50%{transform:translate(9px,34px) rotate(160deg)}to{opacity:0;transform:translate(-5px,72px) rotate(340deg)}}
+"""
+
+# CIELO. Un día claro: el sol arriba a la derecha, con su halo de rayos (un anillo
+# punteado) que respira y gira un poco; dos nubes de borde redondo derivan de un lado a
+# otro, cada una a su paso. Las nubes van con arcos, como se dibujan a mano.
+_CIELO_AMBIENTE = (
+    f'<path class="ta-sol" d="{_elipse(712, 86, 13, 13)}"/>'
+    f'<path class="ta-halo" d="{_elipse(712, 86, 24, 24)}"/>'
+    '<path class="ta-nube" d="M468 96h86a12 12 0 0 0-8-21a18 18 0 0 0-32-9a14 14 0 0 0-26 8a15 15 0 0 0-20 22z"/>'
+    '<path class="ta-nube ta-nube-lenta" d="M598 132h62a10 10 0 0 0-6-17a14 14 0 0 0-26-6a11 11 0 0 0-20 7a10 10 0 0 0-10 16z"/>'
+)  # fmt: skip
+
+# En la barra, el sol asoma por el borde de arriba con su halo, y dos nubecitas planas
+# derivan por el borde de abajo.
+_CIELO_FIRMA = (
+    '<path class="ta-sol" d="M794 0a6 6 0 0 0 12 0"/>'
+    f'<path class="ta-halo" d="{_elipse(800, 0, 11, 11)}"/>'
+    '<path class="ta-nube" d="M600 31h30a4 4 0 0 0-4-6a6 6 0 0 0-11-2a5 5 0 0 0-9 2a4 4 0 0 0-6 6z"/>'
+    '<path class="ta-nube ta-nube-lenta" d="M960 31h26a4 4 0 0 0-4-5a5 5 0 0 0-9-2a4 4 0 0 0-8 2a4 4 0 0 0-5 5z"/>'
+)  # fmt: skip
+
+_CIELO_CSS = """
+.ta-halo{stroke-width:1.6;stroke-dasharray:2 5.5;transform-box:fill-box;transform-origin:center;animation:ta-respirar calc(7s*var(--ta-paso)) ease-in-out infinite}
+.ta-firma .ta-halo{stroke-dasharray:1.5 3}
+.ta-nube{stroke-width:1.1;animation:ta-derivar calc(28s*var(--ta-paso)) ease-in-out infinite alternate}
+.ta-nube-lenta{animation-duration:calc(37s*var(--ta-paso));animation-delay:-11s}
+@keyframes ta-respirar{50%{opacity:.35;transform:scale(1.15) rotate(20deg)}}
+@keyframes ta-derivar{to{transform:translateX(36px)}}
+"""
+
+# COBALTO. Una tarjeta de circuito: el chip a la izquierda, con sus patas, y tres pistas
+# que salen derecho, doblan a 45 grados y terminan en su anillo de soldadura. Se
+# encienden en orden, una detrás de otra, como una señal que pasa; el chip no se mueve.
+_COBALTO_AMBIENTE = (
+    '<path class="ta-chip" d="M452 74h24v46h-24zM476 82h6m-6 10h6m-6 10h6m-6 10h6"/>'
+    f'<path class="ta-pista" d="M482 82h36l14-14h86l10 10h46{_elipse(677, 78, 3, 3)}"/>'
+    f'<path class="ta-pista ta-pista-media" d="M482 92h110l12 12h62{_elipse(669, 104, 3, 3)}"/>'
+    f'<path class="ta-pista ta-pista-tarde" d="M482 102h24l22 22h120l8-8h24{_elipse(683, 116, 3, 3)}"/>'
+)  # fmt: skip
+
+# En la barra, una pista por la franja de arriba a la izquierda y otra por la de abajo a
+# la derecha, con sus anillos: se encienden por turnos.
+_COBALTO_FIRMA = (
+    f'<path class="ta-pista" d="M520 3h44l4 4h64l4-4h36{_elipse(675, 3, 3, 3)}"/>'
+    f'<path class="ta-pista ta-pista-media" d="M950 29h50l4-4h70l4 4h40{_elipse(1121, 29, 3, 3)}"/>'
+)
+
+_COBALTO_CSS = """
+.ta-chip{stroke-width:1.1}
+.ta-pista{stroke-width:1.4;opacity:.35;animation:ta-encender calc(6s*var(--ta-paso)) ease-in-out infinite}
+.ta-pista-media{animation-delay:calc(-4s*var(--ta-paso))}
+.ta-pista-tarde{animation-delay:calc(-2s*var(--ta-paso))}
+@keyframes ta-encender{0%,45%,to{opacity:.35}12%,30%{opacity:1}}
+"""
+
+# LAVANDA. Un manojo de tres espigas de lavanda, a plumilla: el tallo curvo y los
+# botones en la punta, uno a cada lado. Las espigas se mecen desde abajo, y tres pétalos
+# sueltos flotan con el viento y giran, uno detrás de otro.
+_BOTONES = [(686, 92), (691, 87), (686, 81), (692, 76), (688, 70),
+            (707, 93), (713, 88), (709, 82), (715, 77), (713, 71),
+            (666, 103), (661, 98), (665, 92), (660, 87), (662, 82)]  # fmt: skip
+_PETALO = "q4-5 8 0q-4 5-8 0"
+_LAVANDA_AMBIENTE = (
+    '<path class="ta-espigas" d="M690 158q-6-46 2-92M700 158q2-50 18-86M682 158q-14-40-22-74"/>'
+    f'<path class="ta-espigas ta-botones" d="{_puntos(_BOTONES)}"/>'
+    f'<path class="ta-petalo" d="M612 60{_PETALO}"/>'
+    f'<path class="ta-petalo ta-petalo-segundo" d="M640 104{_PETALO}"/>'
+    f'<path class="ta-petalo ta-petalo-tercero" d="M588 86{_PETALO}"/>'
+)  # fmt: skip
+
+# En la barra, una espiga chica a cada lado, en el borde de abajo, y un pétalo que pasa.
+_LAVANDA_FIRMA = (
+    '<path class="ta-tallos" d="M566 32q-1-6 2-12M1004 32q-1-6 2-12"/>'
+    f'<path class="ta-botones" d="{_puntos([(565, 24), (569, 22), (566, 20), (1003, 24), (1007, 22), (1004, 20)])}"/>'
+    f'<path class="ta-petalo" d="M640 26{_PETALO}"/>'
+)  # fmt: skip
+
+_LAVANDA_CSS = """
+.ta-espigas{transform-origin:690px 158px;animation:ta-ladear calc(9s*var(--ta-paso)) ease-in-out infinite}
+.ta-botones{stroke-width:3}
+.ta-firma .ta-botones{stroke-width:2.2}
+.ta-petalo{stroke-width:.9;opacity:0;--ta-va:-70px,26px;transform-box:fill-box;transform-origin:center;animation:ta-flotar calc(12s*var(--ta-paso)) ease-in-out infinite}
+.ta-firma .ta-petalo{--ta-va:-60px,2px}
+.ta-petalo-segundo{animation-delay:-4s}
+.ta-petalo-tercero{animation-delay:-8s}
+@keyframes ta-ladear{50%{transform:rotate(2.5deg)}}
+@keyframes ta-flotar{15%,85%{opacity:1}to{opacity:0;transform:translate(var(--ta-va)) rotate(1.5turn)}}
+"""
+
+# UVA. Un racimo de uvas en tinta, con su tallo, su hoja y un zarcillo: el brillo de los
+# granos se enciende por turnos, como el de un líquido; debajo está el mosto, y en su
+# borde revientan burbujas chicas, primero una y luego la otra.
+_GRANOS = [(604, 96), (617, 96), (630, 96), (610, 107), (623, 107), (617, 118)]
+_UVA_AMBIENTE = (
+    '<path class="ta-racimo" d="'
+    + _anillos([(x, y, 6) for x, y in _GRANOS])
+    + 'M617 90q0-8 7-12q4-16 22-14q-2 16-22 14m8-4q8-6 13-1t-2 7M560 140q30-6 60 0t60 0"/>'
+    '<path class="ta-brillo" d="M600 94a4 4 0 0 1 3-3M619 105a4 4 0 0 1 3-3"/>'
+    '<path class="ta-brillo ta-brillo-otro" d="M626 94a4 4 0 0 1 3-3M606 105a4 4 0 0 1 3-3"/>'
+    '<path class="ta-hervor" d="M594 137h0"/>'
+    '<path class="ta-hervor ta-hervor-luego" d="M646 138h0"/>'
+)  # fmt: skip
+
+# En la barra, la parra corre por el borde de arriba, con un racimo chico de tres granos
+# colgando a cada lado; el brillo de los granos se enciende y se apaga.
+_UVA_FIRMA = (
+    '<path class="ta-racimo" d="M520 2q25 5 50 0t50 0M960 2q25 5 50 0t50 0'
+    + _anillos([(586, 7, 2), (591, 7, 2), (588, 11, 2), (1023, 7, 2), (1028, 7, 2), (1025, 11, 2)])
+    + '"/>'
+    '<path class="ta-brillo" d="M585 6h0M1022 6h0"/>'
+)  # fmt: skip
+
+_UVA_CSS = """
+.ta-brillo{stroke-width:1.2;opacity:.2;animation:ta-brillar calc(5s*var(--ta-paso)) ease-in-out infinite}
+.ta-brillo-otro{animation-delay:-2.5s}
+.ta-hervor{stroke-width:2.4;opacity:0;transform-box:fill-box;transform-origin:center;animation:ta-reventar calc(6s*var(--ta-paso)) ease-out infinite}
+.ta-hervor-luego{animation-delay:-3s}
+@keyframes ta-brillar{50%{opacity:1}}
+@keyframes ta-reventar{0%{transform:scale(.3)}30%{opacity:1;transform:none}45%,to{opacity:0;transform:scale(1.6)}}
+"""
+
+
 ANIMADOS: dict[str, Animado] = {
     "azul-noche": Animado(
         brief=(
@@ -552,23 +773,118 @@ ANIMADOS: dict[str, Animado] = {
             "la pestaña sube un punto al pasar el ratón",
         ),
     ),
+    "turquesa": Animado(
+        brief=(
+            "Agua de cenote en perspectiva: cae una gota y abre tres anillos que se "
+            "ensanchan y se borran; elipses concéntricas."
+        ),
+        firma_nombre="Dos gotas que abren sus anillos",
+        ambiente=_TURQUESA_AMBIENTE,
+        firma=_TURQUESA_FIRMA,
+        css=_TURQUESA_CSS,
+        micro=".hdr-btn:active{transform:scale(.92)}",
+        se_mueve=(
+            "cae la gota y abre tres anillos, uno detrás del otro",
+            "las dos gotas abren su anillo a destiempo",
+            "el botón de la barra se encoge un punto al oprimirlo, como una gota",
+        ),
+    ),
+    "pino": Animado(
+        brief=(
+            "Plumilla de un bosque en la loma: la bruma cruza en dos bandas y caen tres "
+            "pares de agujas; pinos de tres pisos."
+        ),
+        firma_nombre="Dos bosquecitos de pinos con la bruma",
+        ambiente=_PINO_AMBIENTE,
+        firma=_PINO_FIRMA,
+        css=_PINO_CSS,
+        micro=".v2-btn-fila:hover{transform:translateX(2px)}",
+        se_mueve=(
+            "la bruma cruza en dos bandas que van en sentido contrario, y caen tres pares de agujas",
+            "la bruma pasa por delante de los pinos",
+            "el botón del renglón se corre un punto al pasar el ratón",
+        ),
+    ),
+    "cielo": Animado(
+        brief=(
+            "Un día claro a lápiz: el halo de rayos del sol respira y gira un poco, y dos "
+            "nubes derivan; arcos redondos."
+        ),
+        firma_nombre="El sol chico y dos nubecitas",
+        ambiente=_CIELO_AMBIENTE,
+        firma=_CIELO_FIRMA,
+        css=_CIELO_CSS,
+        micro=".v2-tarjeta-enlace:hover{transform:translateX(2px)}",
+        se_mueve=(
+            "el halo de rayos del sol respira y gira un poco, y dos nubes derivan, cada una a "
+            "su paso",
+            "el halo del sol que asoma respira, y las dos nubecitas derivan",
+            "el enlace de la tarjeta se corre un punto al pasar el ratón",
+        ),
+    ),
+    "cobalto": Animado(
+        brief=(
+            "Tarjeta de circuito: las pistas se encienden en orden, como una señal que "
+            "pasa; rectas a 45 grados con su anillo."
+        ),
+        firma_nombre="Dos pistas de circuito con sus anillos",
+        ambiente=_COBALTO_AMBIENTE,
+        firma=_COBALTO_FIRMA,
+        css=_COBALTO_CSS,
+        micro=".btn-secondary:not(:disabled):active{transform:translateY(1px)}",
+        se_mueve=(
+            "las tres pistas se encienden en orden, una detrás de otra",
+            "las dos pistas se encienden por turnos",
+            "el botón secundario se hunde un punto al oprimirlo",
+        ),
+    ),
+    "lavanda": Animado(
+        brief=(
+            "Plumilla de un manojo de lavanda: las espigas se mecen y tres pétalos flotan "
+            "y giran; tallos curvos y botones."
+        ),
+        firma_nombre="Espigas de lavanda en el borde",
+        ambiente=_LAVANDA_AMBIENTE,
+        firma=_LAVANDA_FIRMA,
+        css=_LAVANDA_CSS,
+        micro=".sn-item:active{transform:scale(.98)}",
+        se_mueve=(
+            "las espigas se mecen desde abajo y tres pétalos flotan y giran",
+            "un pétalo flota y gira por encima de las espigas",
+            "el renglón del menú se encoge un punto al oprimirlo",
+        ),
+    ),
+    "uva": Animado(
+        brief=(
+            "Un racimo en tinta sobre el mosto: el brillo de los granos se enciende por "
+            "turnos y revientan burbujas; anillos y una hoja."
+        ),
+        firma_nombre="La parra con dos racimos colgando",
+        ambiente=_UVA_AMBIENTE,
+        firma=_UVA_FIRMA,
+        css=_UVA_CSS,
+        micro=".btn-primary:not(:disabled):hover{transform:translateY(-1px)}",
+        se_mueve=(
+            "el brillo de los granos se enciende por turnos y en el mosto revientan burbujas",
+            "el brillo de los granos se enciende y se apaga",
+            "el botón principal sube un punto al pasar el ratón",
+        ),
+    ),
 }
 
-#: Los que faltan, en el orden del plan: F12 y F13.
-POR_HACER = (
-    "turquesa", "pino", "cielo", "cobalto", "lavanda", "uva",
-    "orquidea", "rosa", "cafe", "arena", "pizarra", "acero",
-)  # fmt: skip
+#: Los que faltan, en el orden del plan: F13.
+POR_HACER = ("orquidea", "rosa", "cafe", "arena", "pizarra", "acero")
 
 
 # ── Los archivos ────────────────────────────────────────────────────────────
 
-CABECERA_CSS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_animados.py (ahí está explicado).
-   El movimiento de los temas de color: el ambiente, la firma y la micro. */
+CABECERA_CSS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_animados.py (ahí está explicado). */
 .ta-ambiente,.ta-firma{pointer-events:none;-webkit-user-select:none;user-select:none;overflow:hidden}
 .ta-ambiente{position:fixed;inset:0;z-index:-1;color:var(--ta-vivo,transparent)}
 .ta-con-firma{isolation:isolate}
 .ta-firma{position:absolute;inset:0;z-index:-1;color:var(--ta-firma,transparent)}
+body.dark .ta-ambiente{color:var(--ta-vivo-oscuro,transparent)}
+body.dark .ta-firma{color:var(--ta-firma-oscura,transparent)}
 .ta-ambiente svg,.ta-firma svg{display:block;width:100%;height:100%}
 .ta-ambiente path,.ta-firma path{fill:none;stroke:currentColor;stroke-linecap:round}
 html[data-skin] .ta-firma,html.embebida .ta-firma{display:none}
@@ -591,6 +907,8 @@ html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animati
 # - las capas no reciben clics ni se seleccionan, y lo que se salga de ellas no se ve;
 # - el ambiente va fijo y detrás de todo (`z-index: -1`): el fondo del cuerpo queda
 #   debajo y el contenido encima. La firma va igual, dentro de la cabecera;
+# - el color de cada capa lo pone el tema, con su tono en claro y en oscuro en un solo
+#   renglón; con la página en oscuro (`body.dark`) se usa el oscuro;
 # - con un disfraz de temporada puesto, la cabecera es del disfraz: la firma no sale.
 #   Tampoco dentro de la página de siempre cuando se abre en la nueva, que ahí no trae
 #   cabecera propia;
@@ -611,8 +929,8 @@ def _css_del_tema(tema_id: str, animado: Animado, t: dict) -> str:
     raiz = f'html[data-tema="{tema_id}"]'
     return (
         f"/* {tema_id} */\n"
-        f"{raiz}{{--ta-vivo:{t['claro']['vivo']};--ta-firma:{t['claro']['firma']}}}\n"
-        f"{raiz} body.dark{{--ta-vivo:{t['oscuro']['vivo']};--ta-firma:{t['oscuro']['firma']}}}"
+        f"{raiz}{{--ta-vivo:{t['claro']['vivo']};--ta-firma:{t['claro']['firma']};"
+        f"--ta-vivo-oscuro:{t['oscuro']['vivo']};--ta-firma-oscura:{t['oscuro']['firma']}}}"
         + animado.css.replace("TEMA", raiz).rstrip()
     )
 
@@ -633,15 +951,14 @@ def armar_css(temas: list[dict] | None = None) -> str:
     return "\n".join(partes) + "\n"
 
 
-PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_animados.py (ahí está explicado).
-   Engancha las capas del tema de color puesto y el control de «Mi cuenta». Aquí no se
-   mueve nada: el movimiento es CSS (static/temas-animados.css). */
+PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_animados.py (ahí está explicado). Aquí no se mueve nada: el movimiento es CSS. */
 (function () {
   'use strict';
   var CLAVE = '__CLAVE__';
   var MODOS = __MODOS__;
   var DE_ENTRADA = '__ENTRADA__';
   var AYUDA = __AYUDA__;
+  // Cada tema: [el dibujo del ambiente, el de la firma].
   var TEMAS = __TEMAS__;
   var raiz = document.documentElement;
 
@@ -667,12 +984,12 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
     var conPapel = document.getElementById('p-analizar');
     var entiende = window.CSS && CSS.supports && CSS.supports('selector(:has(a))');
     if (!conPapel || entiende) {
-      document.body.insertBefore(capa('ta-ambiente', '__LIENZO_AMBIENTE__', tema.ambiente), document.body.firstChild);
+      document.body.insertBefore(capa('ta-ambiente', '__LIENZO_AMBIENTE__', tema[0]), document.body.firstChild);
     }
     var cabecera = document.querySelector('#app > header');
     if (cabecera) {
       cabecera.classList.add('ta-con-firma');
-      cabecera.appendChild(capa('ta-firma', '__LIENZO_FIRMA__', tema.firma));
+      cabecera.appendChild(capa('ta-firma', '__LIENZO_FIRMA__', tema[1]));
     }
   }
   function pintarControl() {
@@ -736,12 +1053,14 @@ def _sin_escapar(dibujo: str) -> str:
 
 
 def armar_js() -> str:
-    temas = {
-        tid: {"ambiente": _sin_escapar(a.ambiente), "firma": _sin_escapar(a.firma)}
-        for tid, a in ANIMADOS.items()
-    }
-    # Sin las sangrías: el archivo tiene tope de peso, y el programa queda aquí, legible.
-    plantilla = "\n".join(renglon.strip() for renglon in PLANTILLA_JS.splitlines())
+    temas = {tid: [_sin_escapar(a.ambiente), _sin_escapar(a.firma)] for tid, a in ANIMADOS.items()}
+    # Sin las sangrías ni los comentarios: el archivo tiene tope de peso, y el programa
+    # queda aquí, legible y comentado.
+    plantilla = "\n".join(
+        renglon.strip()
+        for renglon in PLANTILLA_JS.splitlines()
+        if not renglon.strip().startswith("//")
+    )
     return (
         plantilla.replace("__CLAVE__", CLAVE)
         .replace("__MODOS__", json.dumps(list(MODOS)))

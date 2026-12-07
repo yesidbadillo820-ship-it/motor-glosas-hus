@@ -132,6 +132,15 @@ def test_los_puntos_y_las_rayas_del_dibujo():
         "M7 20a3 3 0 1 0 6 0a3 3 0 1 0-6 0m21 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
     )
     assert ta._rayos([(10, 20, 5), (14, 22, 6), (12, 30, 2)]) == "M10 20v5m4-3v6m-2 2v2"
+    # Las elipses, las figuras cerradas y los pinos (F12).
+    assert ta._elipse(10, 20, 6, 2) == "M4 20a6 2 0 1 0 12 0a6 2 0 1 0-12 0"
+    assert ta._poligono([(0, 0), (-3, 5), (-1, 5), (2, 8), (2, 3)]) == "M0 0l-3 5h2l3 3v-5z"
+    assert ta._pino(100, 10, 1, ta._FORMA_DEL_PINO_CHICO) == (
+        "M100 10l-3 5h2l-4 5h10l-4-5h2zm0 10v3"
+    )
+    # Un pino es igual a los dos lados.
+    for forma in (ta._FORMA_DEL_PINO, ta._FORMA_DEL_PINO_CHICO):
+        assert sorted((-a, b) for a, b in forma) == sorted(forma)
     # Y un punto con la punta redonda se dibuja como un círculo: lo dice la hoja común.
     assert (
         ".ta-ambiente path,.ta-firma path{fill:none;stroke:currentColor;stroke-linecap:round}"
@@ -195,6 +204,12 @@ def test_los_dibujos_van_sin_escapar_en_el_javascript():
         animado = ta.ANIMADOS[tema_id]
         for dibujo in (animado.ambiente, animado.firma):
             assert dibujo.replace('"', "'") in JS, tema_id
+
+
+def test_el_javascript_sale_sin_comentarios_de_renglon():
+    """Los comentarios se quedan en el programa que lo arma; el archivo tiene tope de peso."""
+    assert not re.search(r"^//", JS, re.M)
+    assert "// " in ta.PLANTILLA_JS, "el programa sí los tiene"
 
 
 def test_cero_javascript_por_cuadro():
@@ -426,11 +441,13 @@ def test_los_dos_archivos_caben_en_30_kb_con_los_que_faltan():
 def test_cada_tema_tiene_sus_tonos_en_claro_y_en_oscuro(tema_id):
     t = ta.tonos(DE_COLOR[tema_id])
     raiz = f'html[data-tema="{tema_id}"]'
-    assert f"{raiz}{{--ta-vivo:{t['claro']['vivo']};--ta-firma:{t['claro']['firma']}}}" in CSS
     assert (
-        f"{raiz} body.dark{{--ta-vivo:{t['oscuro']['vivo']};--ta-firma:{t['oscuro']['firma']}}}"
-        in CSS
+        f"{raiz}{{--ta-vivo:{t['claro']['vivo']};--ta-firma:{t['claro']['firma']};"
+        f"--ta-vivo-oscuro:{t['oscuro']['vivo']};--ta-firma-oscura:{t['oscuro']['firma']}}}" in CSS
     )
+    # Con la página en oscuro, cada capa toma el tono oscuro del tema.
+    assert "body.dark .ta-ambiente{color:var(--ta-vivo-oscuro,transparent)}" in CSS
+    assert "body.dark .ta-firma{color:var(--ta-firma-oscura,transparent)}" in CSS
     assert t["claro"]["vivo"] != t["oscuro"]["vivo"] and t["claro"]["firma"] != t["oscuro"]["firma"]
 
 
@@ -483,6 +500,17 @@ def test_el_control_cambia_las_capas_en_movimiento(tema_id):
         if pieza and pieza.group(1) in _de_la_firma(tema_id):
             continue  # la firma solo se mueve en festivo: va a su paso
         assert "*var(--ta-paso))" in animacion, f"{nombre} no va al paso del modo"
+
+
+def test_en_turquesa_los_anillos_salen_detras_de_la_gota_en_los_dos_pasos():
+    """La gota y sus anillos tienen la misma vuelta: el retraso de cada anillo va al paso
+    del modo, o en «Suave» saldrían antes de que caiga la gota."""
+    del_tema = _del_tema("turquesa")
+    for anillo in ("ta-onda-segunda", "ta-onda-tercera"):
+        regla = re.search(rf"\.{anillo}\{{([^}}]*)\}}", del_tema).group(1)
+        assert re.search(r"animation-delay:calc\(-[\d.]+s\*var\(--ta-paso\)\)", regla), anillo
+    assert "ta-gotear calc(8s*var(--ta-paso))" in del_tema
+    assert "ta-ondear calc(8s*var(--ta-paso))" in del_tema
 
 
 def test_los_modos_el_de_entrada_y_donde_se_guarda():
@@ -579,6 +607,23 @@ const salida = { errores: [] };
       salida[modo] = await medir();
       salida[modo].guardado = await page.evaluate(() => localStorage.getItem('hus_movimiento'));
     }
+    // 2b. Cada tema hecho, en festivo: lo que se mueve en cada capa, y su color en claro y
+    // en oscuro.
+    salida.cada_tema = {};
+    for (const tema of await page.evaluate(() => window.TemasAnimados.temas)) {
+      salida.cada_tema[tema] = await page.evaluate(async (t) => {
+        window.TemasColor.poner(t);
+        await new Promise((listo) => setTimeout(listo, 300));
+        const corriendo = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest('.ta-ambiente, .ta-firma'));
+        const color = (sel) => getComputedStyle(document.querySelector(sel)).color;
+        const claro = [color('.ta-ambiente'), color('.ta-firma')];
+        document.body.classList.add('dark');
+        const oscuro = [color('.ta-ambiente'), color('.ta-firma')];
+        document.body.classList.remove('dark');
+        return { ambiente: corriendo.filter((a) => a.effect.target.closest('.ta-ambiente')).length, firma: corriendo.filter((a) => a.effect.target.closest('.ta-firma')).length, claro, oscuro };
+      }, tema);
+    }
+    await page.evaluate(() => window.TemasColor.poner('azul-noche'));
     // 3. Con «menos movimiento» del sistema, nada se mueve aunque esté en festivo.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(300);
@@ -650,6 +695,23 @@ def test_en_el_navegador_las_capas_estan_donde_van(salida):
         "oculta": "true", "clics": "none", "posicion": "absolute", "z": "-1",
         "color": rgb(t["firma"]), "padre": "HEADER",
     }  # fmt: skip
+
+
+def _rgb(color: str) -> str:
+    color = color.lstrip("#")
+    return "rgb(%d, %d, %d)" % tuple(int(color[i : i + 2], 16) for i in (0, 2, 4))
+
+
+def test_en_el_navegador_cada_tema_se_mueve_y_se_pinta(salida):
+    """Cada tema hecho, en festivo: se mueven sus dos capas, sin pasar de 24 piezas, y cada
+    capa lleva el tono del tema, en claro y en oscuro (un solo renglón de tonos por tema)."""
+    assert sorted(salida["cada_tema"]) == HECHOS
+    for tema_id, visto in salida["cada_tema"].items():
+        t = ta.tonos(DE_COLOR[tema_id])
+        assert visto["ambiente"] > 0 and visto["firma"] > 0, tema_id
+        assert visto["ambiente"] + visto["firma"] <= 24, tema_id
+        assert visto["claro"] == [_rgb(t["claro"]["vivo"]), _rgb(t["claro"]["firma"])], tema_id
+        assert visto["oscuro"] == [_rgb(t["oscuro"]["vivo"]), _rgb(t["oscuro"]["firma"])], tema_id
 
 
 def test_en_el_navegador_sin_escoger_queda_en_suave(salida):
