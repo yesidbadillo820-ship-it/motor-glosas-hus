@@ -1,11 +1,11 @@
 {
-  "que_es": "Las fotos de TradingView (TICKMILL:XAUUSD, 1 minuto, estrategia «Oro PRO» con el Probador en 7.000 USD) que mandó Yesid el 04-12-2026, pasadas a números. tests/test_mercados/test_oro_banco_script.py corre el banco (mercados/oro/tradingview/mapa.py) en el minuto de cada foto y comprueba que el tablero «Ahora» y las etiquetas digan lo mismo. Así una foto ya no trae un script nuevo: se vuelve un caso más del banco.",
+  "que_es": "Las fotos de TradingView (TICKMILL:XAUUSD, 1 minuto, estrategia «Oro PRO» con el Probador en 7.000 USD) que mandó Yesid desde el 04-12-2026, pasadas a números. tests/test_mercados/test_oro_banco_script.py corre el banco (mercados/oro/tradingview/mapa.py) en el minuto de cada foto y comprueba que el tablero «Ahora» y las etiquetas digan lo mismo. Así una foto ya no trae un script nuevo: se vuelve un caso más del banco.",
   "como_agregar": "Copie una captura y cambie: foto (la hora del título del tablero), ultima_vela (un minuto antes, hora de Nueva York), saldo (el del Probador), el tablero y las etiquetas que se leen (con frenada: true si dicen «frenada»), sin (las que no deben estar), fila_noche (si se lee el renglón «Noche») y, en se_leia, lo que se veía mal. Si la foto es de un día que no está en datos, antes: python -m mercados.oro.tradingview.bajar_velas. Guía del bot, sección 19, «Cuando llega una foto nueva».",
   "datos": "tests/golden/oro_m1_dukascopy_bid.txt.gz",
   "ajuste_precio": 0.03,
-  "por_que_no_es_exacto": "El banco usa velas de Dukascopy (bid + 0,03) y TradingView las de Tickmill: los precios difieren unos centavos, y el ATR de 200 velas de 1 hora y el cono, un poco más. Las tolerancias salen de comparar las 5 fotos el 04-12.",
+  "por_que_no_es_exacto": "El banco usa velas de Dukascopy (bid + 0,03) y TradingView las de Tickmill: los precios difieren unos centavos (de 0,03 a 0,20 USD según el día), y el ATR de 200 velas de 1 hora y el cono, un poco más. Las tolerancias salen de comparar las fotos. Con las 5 del 04-12, el precio se pasaba hasta 0,40 USD. La del 07-12 llegó a 0,56 en el máximo del viernes (un pico de Dukascopy en el último minuto antes del fin de semana, que Tickmill no tuvo) y a 0,52 en el SL de la Ruptura (va a 1,1 ATR de 1 hora, y el del banco salió 1,5 % más alto: el ATR de 200 horas cambia con los datos y con el día desde el que se cuenta): por eso el precio va con 0,60.",
   "tolerancias": {
-    "precio": 0.4,
+    "precio": 0.6,
     "distancia": 0.3,
     "stop": 0.15,
     "lote": 0.025,
@@ -159,6 +159,36 @@
         {"nombre": "Máx. ayer", "precio": 3777.98}
       ],
       "se_leia": "«Compra posible > 3.786,85 · 0,35 lote · frenada ahora» (53 caracteres) se leía hasta «frenad»: entre la etiqueta y el tablero cabían unos 46 (arreglado: con el tablero a la vista, las etiquetas van cortas)."
+    },
+    {
+      "foto": "08:47",
+      "ultima_vela": "2026-12-07T08:46",
+      "saldo": 7655.62,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3755.80, "la_ema": false, "a": 9.78},
+        "filtros": [],
+        "lote": 0.17,
+        "stop": 4.27,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "orden", "nivel": 3823.16, "vale": 8},
+        "media_hora": 1.92,
+        "proxima_hora": [20.04, 40.07],
+        "ayer": [3796.01, 3630.76],
+        "noche": [3753.24, 3823.16],
+        "fila_noche": "compra a las 19:00 (en 10 h 13 min)"
+      },
+      "etiquetas": [
+        {"nombre": "SL Ruptura", "precio": 3801.27},
+        {"nombre": "Máx. ayer", "precio": 3796.01},
+        {"nombre": "Cierre ayer", "precio": 3793.48},
+        {"nombre": "Apertura hoy", "precio": 3786.18},
+        {"nombre": "SL", "precio": 3760.07},
+        {"nombre": "Venta posible <", "precio": 3755.80},
+        {"nombre": "Mín. noche", "precio": 3753.24},
+        {"nombre": "TP1", "precio": 3751.54}
+      ],
+      "se_leia": "Nada se veía mal: es la primera captura con el script del banco (el del 04-12), un lunes, con los filtros en «pasan» y la etiqueta de la venta sin «frenada». Los precios difieren hasta 0,56 USD por los datos: el máximo del viernes (Dukascopy tuvo un pico de 3.796,57 a las 16:55, en el último minuto antes del fin de semana, que Tickmill no tuvo; su máximo, 3.796,01, es el de la vela de las 16:56) y el SL de la Ruptura (1,1 ATR de 1 hora, que en el banco sale 1,5 % más alto). La venta de 0,18 lote de las 08:30 (en el Probador, 3 partes: el TP1 y dos en la entrada, +22,80) la réplica la hace a las 08:31: con Dukascopy, el cierre de las 08:30 quedó 0,05 encima del Supertrend. A las 08:46 los dos están por fuera."
     }
   ]
 }
