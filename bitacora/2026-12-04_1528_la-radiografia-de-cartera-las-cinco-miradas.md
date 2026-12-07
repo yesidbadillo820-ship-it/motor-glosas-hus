@@ -206,10 +206,15 @@ cualquier cosa en el campo, también el letrero. En la hoja 1 había 204 glosas 
 mismo criterio del motor. Por eso las vencidas quedan en este orden: espera soportes,
 sin escrito (vacío o letrero) y escrito hecho sin fecha de radicación.
 
+**Fusionado el 07-12 en el PR #1432.** La batería había quedado en VERDE: 37.730
+pruebas, en 13 minutos y 9 segundos. Las revisiones de GitHub no arrancaron por el cobro
+de la cuenta; se dejó dicho en un solo comentario del PR.
+
 #### PENDIENTE
 
-- Fusionar este arreglo y correr la Radiografía en el PC (`autodeploy_motor_local.cmd YA`
-  primero). Lo que se espera, con el diagnóstico:
+- Correr la Radiografía en el PC con el #1432: primero `autodeploy_motor_local.cmd YA`,
+  sin bots corriendo. Si el resumen todavía dice «Se venció el plazo del HUS para
+  responder», corrió el código viejo. Lo que se espera, con el diagnóstico:
   - en la hoja 4, «por revisar» baja a cerca de $1.635 millones, lo de REQUIERE_SOPORTES y
     RADICADA;
   - si el escrito de las glosas del libro está en sus conceptos, pasan a «no aceptar» o a
