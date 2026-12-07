@@ -92,15 +92,17 @@ siguen donde quedaron en vez de pisar el reporte.
   a anotar lo ya cargado, parte se puede mandar otra vez. SIIFA lo rechaza, y
   el primer reporte sigue guardado.
 
-**Para el cargue de hoy del ISABU no cambia nada todavía.** El arreglo llega
-al PC cuando se fusione el PR. Mientras tanto vale lo que se le indicó: si una
-hoja se corta, se relanza con un nombre de reporte nuevo y un `--saltar-csv`
-por cada reporte anterior de esa hoja.
+**El PR #1439 lo fusionó Yesid el mismo 07-12, a las 11:06.** El PC de
+cartera se actualiza solo. Los cargues que ya estaban corriendo siguen con el
+bot de antes hasta terminar; lo que se lance después usa el nuevo. Lo que se
+le había indicado para una hoja que se corte sigue sirviendo con los dos:
+relanzar con un nombre de reporte nuevo y un `--saltar-csv` por cada reporte
+anterior de esa hoja.
 
 #### PENDIENTE
-- Fusionar el PR #1439. Después, probarlo de verdad en el PC: cortar un cargue con
-  Ctrl+C, lanzar otra vez el mismo comando y ver que sigue donde quedó y que
-  aparece el `_anterior_`.
+- Probarlo de verdad en el PC, ya fusionado: cortar un cargue con Ctrl+C,
+  lanzar otra vez el mismo comando y ver que sigue donde quedó y que aparece
+  el `_anterior_`.
 - La opción 9 del doble clic verifica las glosas solo con
   `reporte_GLOSAS.csv`. Lo que se arregló en un reintento
   (`reporte_GLOSAS_2.csv`) no entra en esa verificación. Ya era así.
