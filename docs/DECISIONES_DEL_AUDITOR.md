@@ -7730,6 +7730,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
   `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
+  → *07-12-2026, lo hizo Claude (Yesid: «siga con lo pendiente»):* la misma regla vale al
+  analizar. Si el campo «N° Factura» llega vacío y el texto no da la factura, la ruta usa
+  la del concepto antes de buscar los soportes y el RIPS:
+  - el concepto escogido en la lista, o el de la fila del DGH pegada, con las tres reglas
+    de arriba;
+  - antes solo la usaba al guardar el escrito en su glosa del libro (PN-82).
+
+  Ese día 35 análisis (34 de FAMISANAR) llegaron sin factura, y el 01-12 otros 148 del
+  Dispensario. La medición dirá cuántos venían por ese camino. No es una decisión de
+  Yesid: si quiere que se quite, se quita.
+  *(07-12-2026 · `_factura_del_concepto_del_libro` en `app/api/routers/analizar.py` ·
+  `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py`)*
 - **PN-62 · Cuenta la glosa del libro; la del concepto le entrega su respuesta a
   su concepto.** El 20-11-2026 se le mostró a Yesid que 2.214 glosas contestadas
   concepto por concepto en «Analizar glosa» ($ 451.451.758) seguían en juego
@@ -15641,6 +15653,10 @@ Claude; nada está aprobado.
     no se puede juzgar con esos números. Desde ese día la medición nombra las citas que el
     gate dio por inválidas, para ver si son normas inventadas o normas de verdad que le
     faltan al corpus.
+  → *07-12-2026, Yesid, con esos números a la vista:* «dejelo hasta el 09-12, siga con lo
+  pendiente». La bandera sigue encendida hasta el 09-12, como estaba previsto. Al cerrar
+  la semana se corre otra vez `MEDIR_QUALITY_GATE.cmd`, ya con las citas inválidas, y él
+  decide con eso si se queda. *(07-12-2026 · este chat)*
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía

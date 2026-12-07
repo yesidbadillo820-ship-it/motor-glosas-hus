@@ -2409,9 +2409,9 @@ class TestElRenglonDeLosSinNumero:
         )
         assert (
             f"       1 por {medir.POR_UNA_FILA_DEL_DGH}: ahí la factura sale del campo «N° "
-            "Factura». El número del concepto también la da, si el concepto está guardado en "
-            "el motor, pero el motor lo mira solo al guardar el escrito, después de "
-            "escribirlo." in texto
+            "Factura» o del concepto guardado con ese número. Hasta el 07-12-2026 el motor "
+            "miraba ese número solo al guardar el escrito; desde la versión de ese día, "
+            "también antes de buscar los soportes y el RIPS." in texto
         )
         assert (
             f"       2 por {medir.POR_LA_LISTA}: ahí la factura sale del campo «N° Factura», "
@@ -2593,20 +2593,23 @@ class TestPorDondeLlego:
         del_motor = bool(numero_del_concepto(texto)) and bool(codigo_de_la_fila(texto))
         assert medir.es_una_fila_del_dgh(texto) == del_motor
 
-    def test_el_motor_mira_el_concepto_al_guardar(self):
-        """Lo que dice el informe de la fila del DGH: el número del concepto lo mira la
-        ruta al guardar (`_persistir_y_responder`), no el rescate de la factura de antes de
-        buscar los soportes. Si eso cambia, la frase del informe tiene que cambiar."""
+    def test_el_motor_mira_el_concepto_al_guardar_y_antes_de_los_soportes(self):
+        """Lo que dice el informe de la fila del DGH: el número del concepto lo mira la ruta
+        al guardar (`_persistir_y_responder`) y, desde el 07-12-2026, también antes de
+        buscar los soportes (`_factura_del_concepto_del_libro`, en `_analizar_impl`). Si eso
+        cambia, la frase del informe tiene que cambiar."""
         import inspect
 
         from app.api.routers import analizar
 
-        guardar = inspect.getsource(analizar._persistir_y_responder)
-        assert "concepto_que_nombra_el_texto" in guardar
-        assert "concepto_que_nombra_el_texto" not in inspect.getsource(
-            analizar._factura_que_reconoce_el_servidor
+        assert "concepto_que_nombra_el_texto" in inspect.getsource(analizar._persistir_y_responder)
+        assert "concepto_que_nombra_el_texto" in inspect.getsource(
+            analizar._factura_del_concepto_del_libro
         )
-        assert "concepto_que_nombra_el_texto" not in inspect.getsource(analizar._analizar_impl)
+        impl = inspect.getsource(analizar._analizar_impl)
+        assert impl.index("_factura_del_concepto_del_libro(") < impl.index(
+            "_sumar_los_soportes_del_servidor("
+        )
 
     def test_cada_camino_dice_de_donde_sale_la_factura(self):
         caminos = {

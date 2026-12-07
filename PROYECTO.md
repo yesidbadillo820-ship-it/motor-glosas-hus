@@ -91,7 +91,8 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
     el #1392 con `autodeploy_motor_local.cmd YA`.
   - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
-    P-295.
+    P-295. El 07-12, con los números de la semana a la vista, Yesid dijo «dejelo hasta el
+    09-12, siga con lo pendiente».
   - 07-12 (lo vio Claude en la medición de tiempos del PC): con la bandera, el gate manda
     primero a Claude, la IA de pago, toda glosa de FAMISANAR, POSITIVA, FOMAG,
     SUMIMEDICAL, la PPL, la Policía y el Dispensario, y la de las demás desde $ 1 millón.
@@ -332,9 +333,13 @@ Lo de esta semana, con su fuente:
   factura (FAMISANAR 34). La medición dice ahora por dónde llegaron los que no traían
   factura y de dónde debía salir, cuenta la factura que va sola en la primera celda y
   dice cuántos pasaron por el quality gate (rama `opencode/medicion-gate-y-sin-factura`).
+- 07-12, en la misma rama: **la fila del DGH trae su factura.** Con el campo vacío, la
+  ruta usa la factura del concepto (el escogido en la lista o el de la fila del DGH
+  pegada, con las reglas de PN-61) antes de buscar los soportes y el RIPS; antes solo al
+  guardar el escrito. Sin comprobar en el PC que sea la causa de los 34 y los 148.
 - Falta medir un lote con la versión de hoy (y volver a correr `--rips` con un día de
   después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA. Y, con la
-  medición nueva, arreglar el camino por donde llegan los análisis sin factura.
+  medición nueva, ver si quedan análisis sin factura por otro camino.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,

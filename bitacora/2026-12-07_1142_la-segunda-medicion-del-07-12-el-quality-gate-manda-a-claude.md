@@ -1,4 +1,4 @@
-### La segunda medición del 07-12: el quality gate manda a Claude, y por dónde llegan los análisis sin factura (07-12)
+### La segunda medición del 07-12: el quality gate manda a Claude, por dónde llegan los análisis sin factura y la fila del DGH trae su factura (07-12)
 
 **07-12-2026.** Es del frente del Motor de Glosas (P-309, la medición de «Analizar», y
 P-295, la semana del quality gate). Con el #1440 desplegado a las 11:15, Yesid corrió
@@ -79,21 +79,42 @@ razón, que es lo primero que pide P-295. Pruebas en `tests/test_tools/test_medi
 *Cuenta gruesa de Claude, no medida:* a unos US$ 0,22 por análisis que escribe Claude, un
 día como el 01-12 del Dispensario (149 análisis) costaría unos US$ 30 con el gate.
 
+**Yesid decidió, con esos números:** «dejelo hasta el 09-12, siga con lo pendiente». El
+gate sigue encendido hasta el 09-12, y queda anotado en P-295.
+
+**La fila del DGH trae su factura** (lo hizo Claude, con ese «siga con lo pendiente»).
+Cuando se pega la fila del DGH (el código de glosa y el número del concepto) o se escoge
+el concepto en la lista, el motor sí sabe la factura: la del concepto guardado (PN-61).
+Pero solo la usaba al guardar el escrito en su glosa del libro (PN-82), cuando ya estaba
+escrito sin los soportes y sin la fecha del RIPS. Ahora la ruta la averigua antes de
+calentar el índice y la usa si el campo llegó vacío y el texto no da otra.
+
+- Si el número es de dos facturas, de otro código o de un concepto que no está, no se
+  adivina: se analiza como antes.
+- La factura del texto y la del campo siguen mandando.
+- Con esa factura los frenos del motor actúan igual que cuando el gestor la escribe a
+  mano.
+- Pruebas en `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py`: 10, estables en
+  paralelo. Se deshizo cada parte y lo notaron (5 de 5).
+- Pasaron también las 149 pruebas vecinas de la ruta de «Analizar».
+
+La medición de tiempos lo dice: hasta la versión del 07-12 el motor miraba el número del
+concepto solo al guardar; desde esa versión, también antes de los soportes. **Sin
+comprobar:** que esa sea la causa de los 34 y los 148. Lo dirá la medición en el PC.
+
 #### PENDIENTE
-- Que Yesid decida P-295 con los números: seguir la semana del gate hasta el 09-12, o
-  apagarlo antes con el archivo de la reversa. Antes de decidir conviene correr otra vez
-  `MEDIR_QUALITY_GATE.cmd`, ya con la versión que nombra las citas inválidas.
+- Al cerrar la semana del gate (09-12): correr otra vez `MEDIR_QUALITY_GATE.cmd`, ya con
+  las citas inválidas, para que Yesid decida P-295.
 - Que Yesid corra la medición nueva (07-12 y 01-12) para saber por dónde llegaron sin
-  factura los 34 de FAMISANAR y los 148 del Dispensario.
+  factura los 34 de FAMISANAR y los 148 del Dispensario, y después de desplegar, un día de
+  análisis para ver si dejan de llegar sin factura.
 - Lo de antes sigue: el RIPS de la HUS0000573099 (la fecha de 2024) y lo vencido de
   POR_VENCER.
 
 #### LO QUE SIGUE
-- Con «por dónde llegaron», arreglar ese camino para que el análisis lleve la factura. Si
-  sale «una fila del DGH pegada», que la ruta use la factura del concepto (las reglas de
-  PN-61: concepto guardado, de una sola factura y con el mismo código) **antes** de buscar
-  los soportes y el RIPS, y no solo al guardar. Si es una glosa guardada sin factura, el
-  arreglo va en lo que la guardó. *Lo propone Claude*; no se hace sin los números.
+- Si la medición dice que llegaron por otro camino (una glosa guardada sin factura, la
+  importación masiva), arreglar ese camino. *Lo propone Claude*; no se hace sin los
+  números.
 
 #### CHANGELOG
 - `tools/medir_tiempos_de_analizar.py`: `LoQueEntro` (lo que se mira de lo que entró),
@@ -103,8 +124,11 @@ día como el 01-12 del Dispensario (149 análisis) costaría unos US$ 30 con el 
   bloque D sin factura que buscar.
 - `tests/test_tools/test_medir_tiempos_de_analizar.py`: `_grabar(..., banderas=)`,
   `_sin_numero(..., etapa=)`, `TestPorDondeLlego` (con la fila del DGH comparada con la
-  del motor, y que el motor mira el concepto solo al guardar), `TestConElGate`, la
-  comparación con `_facturas_candidatas` y las frases nuevas.
+  del motor, y que el motor mira el concepto al guardar y antes de los soportes),
+  `TestConElGate`, la comparación con `_facturas_candidatas` y las frases nuevas.
+- `app/api/routers/analizar.py`: `_factura_del_concepto_del_libro`, y `_analizar_impl` la
+  averigua antes de calentar el índice y la usa si el texto no da otra.
+- `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py` (nueva).
 - `tools/medir_quality_gate.py`: «Llamadas a Claude (la IA de pago)» y «Dólares de
   Claude», la nota de Groq, `citas_del_motivo` y `Medicion.citas_invalidas`.
 - `tests/test_tools/test_medir_quality_gate.py`: las citas del motivo, el renglón de las

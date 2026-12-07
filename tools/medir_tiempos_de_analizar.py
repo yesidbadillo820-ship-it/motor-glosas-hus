@@ -784,13 +784,15 @@ POR_SALUD_TOTAL = "el robot de Salud Total"
 #: De dónde debía salir la factura en cada camino.
 DE_DONDE_SALE_LA_FACTURA: dict[str, str] = {
     POR_LA_LISTA: "del campo «N° Factura», que se llena al buscar la factura",
-    # El número del concepto también da la factura (PN-61), pero el motor lo mira al
-    # guardar el escrito (`respuesta_del_concepto.concepto_que_nombra_el_texto`, en
-    # `_persistir_y_responder`), no antes de buscar los soportes y el RIPS.
+    # El número del concepto también da la factura (PN-61). Hasta el 07-12-2026 el motor
+    # lo miraba solo al guardar el escrito (`_persistir_y_responder`); desde esa versión,
+    # también antes de buscar los soportes y el RIPS (`_factura_del_concepto_del_libro`).
     POR_UNA_FILA_DEL_DGH: (
-        "del campo «N° Factura». El número del concepto también la da, si el concepto "
-        "está guardado en el motor, pero el motor lo mira solo al guardar el escrito, "
-        "después de escribirlo"
+        "del campo «N° Factura» o del concepto guardado con ese número. Hasta el "
+        "07-12-2026 el motor miraba ese número solo al guardar el escrito; desde la "
+        "versión de ese día, también antes de buscar los soportes y el RIPS. Si uno de "
+        "después llegó sin factura, el concepto no estaba en el motor, era de varias "
+        "facturas o de otro código"
     ),
     POR_UNA_FILA: "del campo «N° Factura» o de la fila pegada",
     POR_UN_TEXTO: "del campo «N° Factura» o del texto pegado",

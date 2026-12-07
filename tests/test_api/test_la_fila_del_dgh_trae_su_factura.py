@@ -38,9 +38,11 @@ DE_LA_LISTA = "TA0201 - TARIFAS - CUPS 890301 - CONSULTA DE CONTROL - Valor obje
 
 
 @pytest.fixture
-def libro():
+def libro(client):
     """Guarda glosas del libro con sus conceptos del DGH y las borra al final, con lo
-    que hayan dejado los análisis."""
+    que hayan dejado los análisis. Pide el `client` de las pruebas de la API, que es el
+    que deja listas las tablas de la base: sin él, una prueba que corre sola en su
+    proceso no las encuentra."""
     from app.database import SessionLocal
     from app.models.db import ConceptoGlosaRecord, GlosaRecord
 
