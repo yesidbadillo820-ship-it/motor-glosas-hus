@@ -278,22 +278,98 @@ el cargue, y subió el reporte (`glosas_cargue.csv`):
   sola ventana, y cada PARTE, unos 30 minutos. Se le avisó.
 - Este es el caso real que confirma el cruce: lo que armó entró completo.
 
+**La PARTE_1 de devoluciones entró completa (07-12, 10:41).** El auditor
+subió el reporte (`dev_PARTE_1.csv`):
+
+- **12.416 de 12.416, sin errores**, en 31 minutos: 0,15 segundos por
+  respuesta, el mismo ritmo de las glosas. Son las copias de 75 facturas.
+- **Cada copia se responde por aparte.** Las otras 167 copias de la factura
+  del piloto (ISFE7150450) estaban en esa hoja, y entraron todas: ninguna
+  salió con «ya tiene un registro previo». Queda resuelta la duda: hay que
+  cargar todas las hojas.
+- Se le dieron los comandos de PARTE_2, PARTE_3 y PARTE_4, uno por ventana y
+  con la hoja ya escrita, como los pidió. También los de REPRESENTANTES,
+  TEXTO_GENERAL y YA_DECIDIDAS_POR_LA_EPS.
+
+**Lo que haya llegado después del 24-11.** El auditor pidió los comandos
+«para saber que queda pendiente por si despues del 24 subieron algunas glosas
+o devoluciones». Se le dieron los dos del informe de pendientes
+(`siifa_reporte_seguimientos.py --sin-respuesta`), uno por tipo:
+- el de glosas, para correr ya. Antes de cargar lo que faltaba, lo esperado
+  eran 1.071; si salen más, la diferencia es lo nuevo;
+- el de devoluciones, para cuando terminen todas las hojas. Si no queda
+  ninguna, el bot dice que SIIFA no devolvió registros y no guarda archivo.
+
+**«Arma las respuestas para que se suban de una vez» (07-12).** El auditor
+preguntó por las 1.071 glosas que quedaban: «porque esas 1071 no se subieron
+arma las respuestas para que se suban deuna vez». Se le explicó por qué
+habían quedado aparte y se le dio todo para cargarlas:
+
+| Grupo | Glosas | Valor glosado | Qué se le entregó |
+|---|---|---|---|
+| POR_APROBAR | 953 | $53.559.820 | El comando: ya estaban en una hoja cargable |
+| Las 62 | 62 | $3.816.427 | Archivo nuevo, con su comando |
+| Aceptadas por el ISABU | 56 | $91.142.013 | Los comandos, con piloto de una pequeña |
+
+- **Las 62** van en `CARGAR_ISABU_GLOSAS_07DIC_LAS_62.xlsx`, fuera del
+  repositorio. Todas son «no acepta» (RE9901), con palabras del ISABU:
+  - **29 ($1.651.819):** el ISABU sí había respondido esas facturas. El cruce
+    las había apartado porque el valor no cuadraba peso a peso: diferencias
+    de 1 a 4 pesos, registros que suman la mitad, o la misma glosa con otra
+    causal. Van con la respuesta que el ISABU dio en esa misma factura a lo
+    que alega la EPS (10 por la misma causal y 19 por otra), y con su fecha
+    de envío.
+  - **2 de esas 29 van con la fecha de formulación.** Son de EPS SURA
+    (ISFE7135653 e ISFE7136771, $20.682). El ISABU respondió el 24-03-2026 y
+    SURA puso en SIIFA que formuló el 30-03. SIIFA no recibe una respuesta
+    anterior a la formulación. Lo propuso Claude; se le avisó al auditor.
+  - **33 ($2.164.608):** son 5 facturas de SANITAS que el informe del ISABU no
+    trae. Llevan lo que el ISABU le responde a SANITAS cuando alega eso
+    mismo. Van sin fecha: el bot pone la del cargue, y SIIFA las va a mostrar
+    fuera de término, porque son glosas de junio y agosto.
+
+    | Lo que alega SANITAS | Glosas | Respuesta del ISABU que se tomó | Veces que la usó |
+    |---|---|---|---|
+    | Contratada en un modelo diferente a evento | 11 | «No acepta glosa por facturación…» | 10 de 20 |
+    | No está vigente en el modelo del prestador | 6 | La del contrato IBUGCU-1713 | 3 de 3 |
+    | La prestación no se encuentra contratada | 6 | La del contrato IBUGCU-1713 | 14 de 19 |
+    | Nebulización no facturable | 3 | La de paciente activo en ADRES | 5 de 5 |
+    | Falta de volante de autorización | 2 | La de la Circular 019 de 2025 | 53 de 69 |
+    | El procedimiento no existe en prestaciones por plan | 2 | La de paciente activo en ADRES | 2 de 2 |
+    | El procedimiento no está vigente para el producto | 2 | La de la «Glosa Calculada» en general | Sin respuesta exacta |
+    | Interconsulta: valoración inicial intrahospitalaria | 1 | «No acepta glosa por pertinencia médica…» | 1 de 2 |
+
+    Qué respuesta tomar cuando el ISABU usó dos lo propuso Claude. Cada
+    renglón del archivo dice de dónde salió la suya (columna DE_DONDE_SALE).
+- **Las 56 aceptadas.** Son 16 aceptadas del todo (RE9702) y 40 en parte
+  (RE9801): $90.861.147 aceptados. La primera de la hoja es la de
+  $90.384.633 (ISFE7124701, «acepta glosa bajo acta AUD912025»). Por eso el
+  piloto se le dio con una de $73.800 (seguimiento 15124999). Se le repitió
+  que cargarlas es reconocerle esa plata a la EPS y que no se deshace.
+- **Cómo se comprobó el archivo de las 62.** Un script aparte, que no usa el
+  que lo armó, revisó:
+  - que sean exactamente las 29 y las 33, una vez cada una, y que con las
+    otras hojas den las 2.603;
+  - que cada texto esté tal cual en el informe del ISABU: en esa misma
+    factura para las 29, y entre sus respuestas a SANITAS para las 33;
+  - que en ninguna de esas respuestas el ISABU haya aceptado algo;
+  - que las fechas no sean anteriores a la formulación ni futuras.
+
+  El revisor del repositorio no dejó ninguna por fuera, y el lector del bot
+  las lee todas como glosas.
+
 #### PENDIENTE
-- El resultado del cargue de devoluciones del ISABU, que corre el auditor en
-  el PC:
-  - el piloto, y ver en la factura ISFE7150450 si las otras 167 copias
-    quedaron respondidas o siguen abiertas;
-  - las hojas de devoluciones: REPRESENTANTES, PARTE_1 a PARTE_4,
-    TEXTO_GENERAL y, de últimas, YA_DECIDIDAS_POR_LA_EPS.
+- El resultado de las hojas de devoluciones que faltan: PARTE_2, PARTE_3,
+  PARTE_4, REPRESENTANTES, TEXTO_GENERAL y, de últimas,
+  YA_DECIDIDAS_POR_LA_EPS. La PARTE_1 ya entró.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
   ISABU, para ver qué quedó sin responder.
-- Que el auditor decida dos cosas de las glosas:
-  - si se suben las 953 de confianza media (hoja POR_APROBAR);
-  - si se suben como aceptadas las 56 que el ISABU aceptó, por $90.861.147.
-- Para el ISABU:
-  - las 33 de 5 facturas que su informe no trae, y las 29 que no cuadran;
-  - el argumento de fondo para las 117 devoluciones que fueron con la frase
-    general, si lo tiene.
+- Los reportes de lo que falta por cargar de las glosas: las 953, las 62 y
+  las 56 aceptadas.
+- Los dos informes de pendientes de después del cargue, para ver si llegó
+  algo nuevo después del 24-11.
+- Para el ISABU: el argumento de fondo para las 117 devoluciones que fueron
+  con la frase general, si lo tiene.
 - Arreglos del bot de cargue (`tools/responder_glosas_siifa.py`), con su
   prueba:
   - que `--saltar-csv` también salte los renglones «YA_OK_PREVIO»;
@@ -307,7 +383,7 @@ el cargue, y subió el reporte (`glosas_cargue.csv`):
   en la carpeta de trabajo del chat y se pierden si la máquina se reinicia.
 
 #### LO QUE SIGUE
-- Con el resultado del piloto de devoluciones se sabe si hay que cargar todas
-  las copias o basta una por devolución.
-- Si los cargues salen bien, armar el segundo cargue de glosas con lo que el
-  auditor apruebe (las 953 y las 56).
+- Confirmar cada reporte que mande el auditor, y armar el cargue de lo que
+  haya llegado nuevo después del 24-11.
+- La cuenta de cobro de diciembre va a necesitar lo cargado del ISABU: hasta
+  ahora, 1.532 glosas y 12.416 devoluciones confirmadas con reporte.

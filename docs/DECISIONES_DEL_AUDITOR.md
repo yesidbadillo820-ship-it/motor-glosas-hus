@@ -3333,7 +3333,23 @@ fue precisando. Lo propio de cada entidad está en su frente.
     - **Glosas:** van como las respondió el ISABU, con su texto y su fecha de
       envío. El código lo propuso Claude según lo que el ISABU aceptó: RE9901
       si no acepta nada, RE9702 si acepta todo y RE9801 si acepta una parte.
-      Lo aceptado no se carga hasta que Yesid lo confirme.
+      Lo aceptado quedó aparte hasta que Yesid lo ordenó (ver «Las 1.071»).
+    - **Las 1.071 que el cruce había dejado aparte también se cargan.** Eran
+      953 que cruzaban por factura y valor con otra causal, 56 que el ISABU
+      aceptó ($90.861.147), 29 que no cuadraban peso a peso y 33 de 5
+      facturas que su informe no trae. Yesid: «porque esas 1071 no se
+      subieron arma las respuestas para que se suban deuna vez». → *Sin
+      preguntar:* estas 1.071 se cargan así. *(07-12-2026 · chat)*
+      - *Lo propuso Claude:* una tanda nueva del ISABU se arma igual, y lo
+        que sea aceptar plata se le muestra antes con su valor. Yesid no lo
+        ha fijado como regla.
+      - *Lo propuso Claude:* a las 33 que el informe no trae les va lo que el
+        ISABU le responde a la misma EPS cuando alega eso mismo, sin fecha.
+      - *Lo propuso Claude:* si el ISABU respondió antes de la fecha de
+        formulación que tiene SIIFA, va la fecha de formulación (2 de EPS
+        SURA).
+      - *Lo propuso Claude:* el piloto de las aceptadas va con una pequeña, y
+        no con la primera de la hoja.
     - **Devoluciones:** Yesid pidió «acorde a estas respuestas arma tu las
       respuestas de las devoluciones para todas». Claude las arma por motivo,
       con las palabras que el ISABU ya usó con la misma EPS, y solo cambia

@@ -72,6 +72,14 @@ siguen donde quedaron en vez de pisar el reporte.
   - al lanzar otra vez el mismo comando no se mandó ninguna de las 1.532, y el
     reporte anterior quedó guardado, idéntico al original;
   - la hoja POR_APROBAR, que trae otros números, mandó las 953.
+- **El control completo (`bash scripts/verificar.sh`) dio VERDE** sobre el
+  commit `2f11d343`, que ya trae la rama principal de hoy: 38.005 pruebas
+  pasaron y 222 se saltaron, en 21 minutos.
+- **En GitHub, las 8 comprobaciones del PR #1439 salieron en rojo sin correr.**
+  Cada una dura 3 segundos y trae la nota «The job was not started because
+  recent account payments have failed or your spending limit needs to be
+  increased». La rama principal está igual en su último commit. Se dejó dicho
+  una vez en el PR.
 
 **Lo que no se probó, o no cubre:**
 - **No se ha probado en el PC de cartera, con SIIFA de verdad.** Las pruebas
@@ -90,7 +98,7 @@ hoja se corta, se relanza con un nombre de reporte nuevo y un `--saltar-csv`
 por cada reporte anterior de esa hoja.
 
 #### PENDIENTE
-- Fusionar el PR. Después, probarlo de verdad en el PC: cortar un cargue con
+- Fusionar el PR #1439. Después, probarlo de verdad en el PC: cortar un cargue con
   Ctrl+C, lanzar otra vez el mismo comando y ver que sigue donde quedó y que
   aparece el `_anterior_`.
 - La opción 9 del doble clic verifica las glosas solo con
