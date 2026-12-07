@@ -4020,6 +4020,12 @@ async def _analizar_impl(
     # 03-12-2026: cuánto tarda cada parte, en un renglón del registro al terminar
     # (`tiempos_del_analisis`). Antes nadie podía decir en qué se iba el tiempo.
     _cronometro = tiempos_del_analisis.empezar()
+    # 07-12-2026: una factura sin un solo número no es factura, y va como el campo
+    # vacío («»), para que la rescate el texto de la glosa, más abajo. El 01-12 un
+    # análisis llegó con «HUS» en el campo y el motor buscó el RIPS de la factura
+    # «HUS». La regla gemela está en `GlosaInput.factura_sin_numero_es_vacia`.
+    if (numero_factura or "").strip() and not any(c.isdigit() for c in numero_factura):
+        numero_factura = ""
 
     req_id = set_request_id()
     # R56 P1: trazar el call IA al usuario via ContextVar.

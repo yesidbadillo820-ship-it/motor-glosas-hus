@@ -312,8 +312,13 @@ Lo de esta semana, con su fuente:
   servidor de facturación electrónica (G-10, Yesid, 03-11), y de la carpeta de radicación
   prueba todos los `.json`. Con la fecha del RIPS ya no hay por qué pedir el segundo
   escrito. Rama `opencode/el-analisis-lee-el-rips-de-facturacion-electronica`.
-- Falta correrlo en el PC con `--rips`, y medir un lote con la versión de hoy. Siguen por
-  escoger: varios a la vez y las tarifas sin IA.
+- 07-12: Yesid lo corrió con `--rips` (el 01-12). POSITIVA y SALUD MÍA: su RIPS está en
+  facturación electrónica, y el arreglo del 04-12 ya lo busca allá. El Dispensario: 148
+  análisis llegaron sin número de factura, y sin él el motor no busca el RIPS; la
+  medición dice ahora si el texto de la glosa la traía. Una factura escrita «HUS», sin
+  número, ya cuenta como vacía (rama `opencode/medicion-sin-factura`).
+- Falta medir un lote con la versión de hoy (y volver a correr `--rips` con un día de
+  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
