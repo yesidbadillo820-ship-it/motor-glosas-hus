@@ -3328,6 +3328,23 @@ fue precisando. Lo propio de cada entidad está en su frente.
     En el HUS van como en Dinámica, porque así lo decía esa opción. La otra
     opción era RE9501 para las 91 tardías. → *Sin preguntar:* estas 349 se
     cargan así. *(23-11-2026 · chat, pregunta con opciones)*
+  - **07-12-2026, ISABU.** El ISABU mandó su registro propio de respuestas
+    (`2026_INFORME_RTA.xlsx`), que solo trae glosas.
+    - **Glosas:** van como las respondió el ISABU, con su texto y su fecha de
+      envío. El código lo propuso Claude según lo que el ISABU aceptó: RE9901
+      si no acepta nada, RE9702 si acepta todo y RE9801 si acepta una parte.
+      Lo aceptado no se carga hasta que Yesid lo confirme.
+    - **Devoluciones:** Yesid pidió «acorde a estas respuestas arma tu las
+      respuestas de las devoluciones para todas». Claude las arma por motivo,
+      con las palabras que el ISABU ya usó con la misma EPS, y solo cambia
+      «GLOSA» por «DEVOLUCIÓN».
+      - *Lo propuso Claude:* si el ISABU nunca respondió un motivo, queda sin
+        propuesta, porque no se inventa un argumento.
+      - *Lo propuso Claude:* van con RE9601, y son propuestas hasta que Yesid
+        o el ISABU las confirmen.
+
+    *(07-12-2026 · chat ·
+    `bitacora/2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite

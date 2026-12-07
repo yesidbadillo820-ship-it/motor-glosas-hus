@@ -134,6 +134,55 @@ el de cargar: el definitivo sale con el pendiente de hoy.
 **La bajada de hoy** se cortó en la página 5 y pasó a mes por mes, la falla
 ya conocida. Con 2.603 glosas va a tardar unos 30 minutos en vez de 10.
 
+**Las devoluciones (07-12).** El auditor pidió seguir con las devoluciones
+mientras se cargan las glosas. El informe de SIIFA del 24-11 trae 51.983
+registros, que son 597 devoluciones distintas de 560 facturas, por
+$115.025.039 contando cada factura una vez. Casi todas son de SANITAS, que
+reportó cada una hasta 170 veces.
+
+| Causal | Lo que alega la EPS | Devoluciones | Registros | Valor |
+|---|---|---|---|---|
+| DE4401 | El prestador no está vigente en la red | 401 | 43.276 | $78.531.005 |
+| DE5601 | Radicación fuera de plazo, o el XML | 94 | 2.095 | $27.129.480 |
+| DE1601 | El usuario no estaba activo o afiliado | 76 | 6.586 | $10.733.608 |
+| DE5001 | La factura ya fue pagada (EPS SURA) | 26 | 26 | $734.084 |
+
+- **El informe del ISABU no las responde.** Solo trae 61 de las 560 facturas,
+  y como glosas.
+- SANITAS ya marcó 163 como levantadas y 46 como reiteradas.
+- Son 23 motivos distintos, y uno solo cubre 395 devoluciones.
+
+**Las respuestas las armó Claude, por orden del auditor:** «vamos hacer una
+cosas acorde a estas respuestas arma tu las respuestas de las devoluciones
+para todas». Se buscó en el informe del ISABU qué respondió cuando una EPS le
+alegó lo mismo, y se tomaron sus palabras. Solo se cambió «GLOSA» por
+«DEVOLUCIÓN».
+- **Afiliación (DE1601, SANITAS):** la respuesta que el ISABU usó 670 veces
+  con SANITAS: que el paciente estaba activo en ADRES y en la plataforma de la
+  EPS en la fecha de prestación, y que se enviaron los anexos técnicos.
+- **Red (DE4401, SANITAS):** lo que respondió cuando SANITAS alegó que la
+  prestación no estaba contratada: que está facturado y contratado según el
+  contrato IBUGCU-1713. Ese contrato lo cita 108 veces, de febrero a
+  noviembre, en facturas del mismo período de las devueltas.
+- **Sin propuesta:** la radicación fuera de plazo, el XML y la factura ya
+  pagada. El ISABU nunca respondió esos motivos en su informe, y no se inventó
+  un argumento.
+
+| | Motivos | Devoluciones | Registros | Valor de las facturas |
+|---|---|---|---|---|
+| Con propuesta (RE9601) | 13 | 480 | 50.032 | $89.097.981 |
+| Sin propuesta | 10 | 117 | 1.951 | $27.806.624 |
+
+Se entregó `DEVOLUCIONES_ISABU_RESPUESTAS_PROPUESTAS_24NOV.xlsx`, fuera del
+repositorio, con las hojas LEEME, POR_MOTIVO y POR_FACTURA. Un script aparte
+comprobó los conteos contra el informe de SIIFA, y que cada frase de las
+propuestas está tal cual en las respuestas del ISABU a SANITAS.
+
+**Se le avisó al auditor:** cada texto afirma un hecho de cada factura (que
+el usuario estaba activo, que el contrato estaba vigente) que nadie revisó
+factura por factura. Son propuestas hasta que él o el ISABU las confirmen,
+porque SIIFA no deja cambiar una respuesta enviada.
+
 **Lo propuso Claude; no es decisión del auditor:**
 - **El código sale de lo que el ISABU aceptó:** no acepta nada, RE9901; acepta
   todo, RE9702; acepta una parte, RE9801. El valor aceptado va en el texto del
@@ -151,8 +200,15 @@ ya conocida. Con 2.603 glosas va a tardar unos 30 minutos en vez de 10.
 - Que el auditor decida dos cosas:
   - si se suben las 953 de confianza media (hoja POR_APROBAR);
   - si se suben como aceptadas las 56 que el ISABU aceptó, por $90.861.147.
-- Las devoluciones del ISABU: el informe no las trae. Hay que pedirle al ISABU
-  sus respuestas a las devoluciones de SANITAS.
+- Las devoluciones del ISABU:
+  - que el auditor o el ISABU confirmen las 13 propuestas (480 devoluciones);
+  - la respuesta del ISABU a los 10 motivos sin propuesta (117 devoluciones,
+    $27.806.624);
+  - bajar otra vez las devoluciones antes de cargar, porque los números de
+    seguimiento son del 24-11. Tarda unas 2 horas y media;
+  - un piloto de 1, y ver si al responder un registro se cierran sus
+    repetidos. Si no se cierran, son 50.032 respuestas: unas 17 horas, al
+    ritmo del cargue de Socorro del 17-11.
 - Para el ISABU: las 33 de 5 facturas que su informe no trae, y las 29 que no
   cuadran.
 - Pasar el cruce a una herramienta del repositorio, con sus pruebas, cuando el
