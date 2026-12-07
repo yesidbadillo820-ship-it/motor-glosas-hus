@@ -219,7 +219,10 @@ por el mecanismo único de validación FEV-RIPS — no se responde en SIIFA como
   auditor (mismo criterio de columnas que el bot COOSALUD) y llama a la API
   para registrar la respuesta de cada glosa. Genera un CSV de reporte
   (OK/ERROR por fila) para poder reintentar solo lo que falló, igual que el
-  bot COOSALUD.
+  bot COOSALUD. Si el cargue se corta, se lanza otra vez el mismo comando: el
+  reporte que había no se pisa (queda como `..._anterior_...csv`) y, si es el
+  mismo cargue de respuestas, lo ya cargado no se manda otra vez (07-12-2026;
+  detalle en `docs/CARGUE_SIIFA_PASO_A_PASO.md`, paso 6).
 - **`tools/siifa_novedades.py`** — compara el informe recién bajado contra el
   de la revisión pasada y dice **qué llegó nuevo**: entidad, factura, si es
   glosa o devolución, valor y causal. El portal muestra el total («2.620

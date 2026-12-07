@@ -31,6 +31,20 @@ class GlosaInput(BaseModel):
     numero_factura: Optional[str] = Field(
         default=None, max_length=50, description="Número de factura objetada"
     )
+
+    @field_validator("numero_factura", mode="before")
+    @classmethod
+    def factura_sin_numero_es_vacia(cls, v):
+        """Una factura sin un solo número no es factura: va como vacía («»), igual que
+        el campo sin llenar. El campo en blanco se deja como venía.
+
+        07-12-2026. El 01-12 un análisis de FAMISANAR llegó con «HUS» en el campo, y
+        el motor buscó el RIPS de la factura «HUS» (`MEDIR_TIEMPOS_DE_ANALIZAR --rips`
+        en el PC). Vacía, la ruta la rescata del texto de la glosa."""
+        if isinstance(v, str) and v.strip() and not any(c.isdigit() for c in v):
+            return ""
+        return v
+
     numero_radicado: Optional[str] = Field(
         default=None, max_length=50, description="Número de radicado de la glosa"
     )

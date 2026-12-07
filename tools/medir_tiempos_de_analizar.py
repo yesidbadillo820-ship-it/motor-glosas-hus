@@ -301,6 +301,9 @@ class Grabado:
     #: electrónica.
     fecha_de_radicacion: Optional[date] = None
     fecha_de_recepcion: Optional[date] = None
+    #: Si el análisis llegó sin número de factura: las facturas que nombra el texto de
+    #: la glosa (07-12-2026). Vacío si el texto no nombra ninguna, o si llegó con número.
+    facturas_del_texto: tuple[str, ...] = ()
 
     @property
     def fecha_del_formulario(self) -> Optional[date]:
@@ -612,7 +615,7 @@ def leer_grabaciones(
                 ll for ll in (crudas if isinstance(crudas, list) else []) if isinstance(ll, dict)
             ]
             con_fecha, no_listo, por_el_contrato = _del_resultado(resultado)
-            con_mapa, de_radicacion, de_recepcion = _de_las_entradas(entradas)
+            con_mapa, de_radicacion, de_recepcion, del_texto = _de_las_entradas(entradas)
             grabados.append(
                 Grabado(
                     numero=int(numero),
@@ -640,6 +643,7 @@ def leer_grabaciones(
                     por_el_contrato=por_el_contrato,
                     fecha_de_radicacion=de_radicacion,
                     fecha_de_recepcion=de_recepcion,
+                    facturas_del_texto=del_texto,
                 )
             )
     finally:
@@ -662,14 +666,15 @@ def _reglas_del_primer_reintento(llamadas: list[dict]) -> tuple[str, ...]:
 
 def _de_las_entradas(
     entradas: Optional[bytes],
-) -> tuple[Optional[bool], Optional[date], Optional[date]]:
+) -> tuple[Optional[bool], Optional[date], Optional[date], tuple[str, ...]]:
     """(si lo que recibió la IA traía el mapa de folios, la fecha de radicación de la
-    factura, la de recepción de la glosa). Lo que no se puede leer va en None."""
+    factura, la de recepción de la glosa, y si llegó sin número de factura, las que
+    nombra el texto de la glosa). Lo que no se puede leer va en None."""
     try:
         leido = json.loads(zlib.decompress(entradas).decode("utf-8"))
         contexto = leido.get("contexto_pdf")
     except (ValueError, zlib.error, TypeError, AttributeError):
-        return None, None, None  # adorno: una grabación dañada queda sin esos datos
+        return None, None, None, ()  # adorno: una grabación dañada queda sin esos datos
     data = leido.get("data")
     data = data if isinstance(data, dict) else {}
     fechas: list[Optional[date]] = []
@@ -678,7 +683,33 @@ def _de_las_entradas(
             fechas.append(date.fromisoformat(str(data.get(campo) or "")[:10]))
         except ValueError:
             fechas.append(None)  # adorno: el formulario no traía esa fecha
-    return MARCA_DEL_MAPA in str(contexto or ""), fechas[0], fechas[1]
+    con_numero = any(c.isdigit() for c in str(data.get("numero_factura") or ""))
+    del_texto = () if con_numero else facturas_que_nombra(str(data.get("tabla_excel") or ""))
+    return MARCA_DEL_MAPA in str(contexto or ""), fechas[0], fechas[1], del_texto
+
+
+# 07-12-2026. El 01-12, 148 análisis del Dispensario llegaron sin número de factura, y
+# sin él el motor no busca el RIPS. Para saber si el texto de la glosa la traía: las
+# HUS que nombra, y si no nombra ninguna, los números rotulados como factura. Es la
+# misma idea del rescate de la ruta (`_facturas_candidatas` en
+# app/api/routers/analizar.py), no su regla exacta: aquí solo se cuenta qué traía el
+# texto. Del texto no sale nada más: ni nombres ni observaciones.
+_HUS_EN_EL_TEXTO = re.compile(r"\bHUS[\s-]?0*(\d{4,12})\b", re.IGNORECASE)
+_ROTULADA_EN_EL_TEXTO = re.compile(
+    r"\b(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
+    r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*0*(\d{5,9})\b",
+    re.IGNORECASE,
+)
+
+
+def facturas_que_nombra(texto: str) -> tuple[str, ...]:
+    """Las facturas que nombra el texto de una glosa, sin repetir y como las escribe el
+    HUS (HUS0000582761): las HUS, y si no hay ninguna, los números rotulados como
+    factura («FACTURA 582761», «FV: 582761»)."""
+    numeros = [m.group(1) for m in _HUS_EN_EL_TEXTO.finditer(texto or "")]
+    if not numeros:
+        numeros = [m.group(1) for m in _ROTULADA_EN_EL_TEXTO.finditer(texto or "")]
+    return tuple(dict.fromkeys(f"HUS{int(n):010d}" for n in numeros))
 
 
 def _llevo_el_mapa(entradas: Optional[bytes]) -> Optional[bool]:
@@ -899,6 +930,35 @@ def _nombradas(filas: list[tuple], como) -> str:
     return dichas + (f" · y {resto} más" if resto > 0 else "")
 
 
+def _los_sin_numero(sin_fecha: list[Grabado]) -> str:
+    """El renglón de los análisis que llegaron sin número de factura: de qué entidad, y
+    si el texto de la glosa nombraba la factura (07-12-2026)."""
+    sueltos = [g for g in sin_fecha if not g.factura]
+    entidades = Counter(g.entidad for g in sueltos)
+    una = [g for g in sueltos if len(g.facturas_del_texto) == 1]
+    varias = sum(1 for g in sueltos if len(g.facturas_del_texto) > 1)
+    ninguna = len(sueltos) - len(una) - varias
+    nombradas = {g.facturas_del_texto[0] for g in una}
+    partes = []
+    if una:
+        partes.append(
+            f"una sola factura en {len(una)} (de {len(nombradas)} "
+            + ("factura" if len(nombradas) == 1 else "facturas")
+            + ")"
+        )
+    if varias:
+        partes.append(f"varias en {varias}")
+    if ninguna:
+        partes.append(f"ninguna en {ninguna}")
+    return (
+        f"     De los {len(sueltos)} sin número de factura ("
+        + ", ".join(f"{e}: {n}" for e, n in entidades.most_common(4))
+        + "): sin el número, el motor no busca el RIPS. El texto de la glosa nombraba "
+        + ", ".join(partes)
+        + "."
+    )
+
+
 def _la_fecha_del_servicio(grabados: list[Grabado]) -> list[str]:
     """A cuántos análisis les faltó la fecha del servicio (la del RIPS), y de qué facturas."""
     sabidos = [g for g in grabados if g.con_fecha_del_rips is not None]
@@ -915,10 +975,17 @@ def _la_fecha_del_servicio(grabados: list[Grabado]) -> list[str]:
     sueltos = sum(1 for g in sin_fecha if not g.factura)
     salida = [
         renglon
-        + f" · les faltó a {len(sin_fecha)}, de {len(filas)} facturas"
-        + (f" (y {sueltos} sin número de factura)" if sueltos else "")
+        + f" · les faltó a {len(sin_fecha)}"
+        + (f", de {len(filas)} facturas" if filas else "")
+        + (
+            (f" (y {sueltos} sin número de factura)" if filas else ", todos sin número de factura")
+            if sueltos
+            else ""
+        )
         + "."
     ]
+    if sueltos:
+        salida.append(_los_sin_numero(sin_fecha))
     en_ninguno = [f for f in filas if f[2] == f[3]]
     en_algunos = [f for f in filas if f[2] != f[3]]
     if en_ninguno:
@@ -1366,6 +1433,68 @@ def _de_una_factura(
     return salida
 
 
+def sueltas_por_factura(grabados: list[Grabado]) -> list[tuple]:
+    """Los análisis sin la fecha que llegaron sin número de factura y cuyo texto nombraba
+    UNA, juntados por esa factura: (factura, entidad, cuántos, (radicación, recepción)),
+    de la que más tiene a la que menos (07-12-2026)."""
+    por_factura: dict[str, list[Grabado]] = {}
+    for g in grabados:
+        if g.con_fecha_del_rips is False and not g.factura and len(g.facturas_del_texto) == 1:
+            por_factura.setdefault(g.facturas_del_texto[0], []).append(g)
+    filas = []
+    for factura, suyos in por_factura.items():
+        con_fechas = next((g for g in suyos if g.fecha_del_formulario), suyos[0])
+        del_formulario = (con_fechas.fecha_de_radicacion, con_fechas.fecha_de_recepcion)
+        filas.append((factura, suyos[0].entidad, len(suyos), del_formulario))
+    return sorted(filas, key=lambda f: (-f[2], f[0]))
+
+
+def _de_una_factura_sin_numero(
+    factura: str,
+    archivos: Optional[list[dict]],
+    lector,
+    espera: float,
+    del_formulario: tuple[Optional[date], Optional[date]],
+    localizar=None,
+) -> list[str]:
+    """Lo que hay hoy de la factura que nombraba el texto de un análisis sin número, y si
+    con ese número el motor habría sacado la fecha (07-12-2026)."""
+    salida, da_en_radicacion, _cuantos = _en_la_carpeta_de_radicacion(
+        factura, archivos, lector, espera
+    )
+    da_en_facturacion = False
+    if localizar is not None and da_en_radicacion != 0:
+        dicho, da_en_facturacion, _mes = _en_facturacion_electronica(
+            factura, del_formulario[0] or del_formulario[1], localizar, lector, espera
+        )
+        salida.append(dicho)
+    if archivos is None:
+        salida.append(
+            "      → El servidor de radicación no la tiene, y por eso el motor no la tomó del "
+            "texto: solo la toma si ese servidor tiene archivos de ella."
+            + (
+                " Su RIPS sí está en facturación electrónica: con el número, el motor "
+                "sacaría la fecha."
+                if da_en_facturacion
+                else ""
+            )
+        )
+        return salida
+    if da_en_radicacion is not None:
+        con_el_numero = "con el número, el motor sacaría la fecha de ese RIPS"
+    elif da_en_facturacion:
+        con_el_numero = "con el número, el motor sacaría la fecha de facturación electrónica"
+    else:
+        con_el_numero = "ni ahí ni en facturación electrónica hay un RIPS que dé la fecha"
+    salida.append(
+        "      → Hoy el servidor de radicación sí la tiene, y "
+        + con_el_numero
+        + ". El día del análisis el motor no la tomó del texto: o el texto no la daba como "
+        "la de la fila, o los archivos llegaron después."
+    )
+    return salida
+
+
 def bloque_de_los_rips(
     grabados: list[Grabado],
     indice: Path,
@@ -1381,7 +1510,8 @@ def bloque_de_los_rips(
     un RIPS, en qué meses lo busca el análisis); si no se da, los del motor."""
     titulo = "D) POR QUÉ FALTÓ LA FECHA DEL RIPS"
     filas = facturas_sin_la_fecha(grabados)
-    if not filas:
+    sueltas = sueltas_por_factura(grabados)
+    if not filas and not sueltas:
         return [f"{titulo}: en esos días no le faltó a ninguna factura."]
     if not indice.exists():
         return [
@@ -1389,8 +1519,11 @@ def bloque_de_los_rips(
             '   Si está en otra parte:  --indice "D:\\...\\soportes_indice.json"',
         ]
     miradas = filas[:FACTURAS_QUE_SE_NOMBRAN]
+    sueltas_miradas = sueltas[:FACTURAS_QUE_SE_NOMBRAN]
     try:
-        archivos, armado = archivos_en_el_indice(indice, [f[0] for f in miradas])
+        archivos, armado = archivos_en_el_indice(
+            indice, [f[0] for f in miradas] + [s[0] for s in sueltas_miradas]
+        )
     except (OSError, ValueError) as e:
         return [f"{titulo}: el índice de soportes no se dejó leer ({type(e).__name__}: {e})."]
     try:
@@ -1419,11 +1552,12 @@ def bloque_de_los_rips(
             "   En el servidor de facturación electrónica no se buscó: este PC no lo tiene "
             "configurado (config\\facturacion_electronica_root.txt)."
         )
-    salida.append(
-        f"   Las {len(miradas)} facturas con más análisis sin la fecha"
-        + (f", de {len(filas)}" if len(filas) > len(miradas) else "")
-        + ":"
-    )
+    if miradas:
+        salida.append(
+            f"   Las {len(miradas)} facturas con más análisis sin la fecha"
+            + (f", de {len(filas)}" if len(filas) > len(miradas) else "")
+            + ":"
+        )
     for factura, entidad, sin_fecha, total, del_formulario in miradas:
         salida.append(f"   {factura} · {entidad} · sin la fecha en {sin_fecha} de {total} análisis")
         salida += _de_una_factura(
@@ -1434,6 +1568,24 @@ def bloque_de_los_rips(
             del_formulario,
             localizar,
             meses_del_motor,
+        )
+    if sueltas_miradas:
+        salida.append(
+            "   Los análisis que llegaron SIN número de factura, por la factura que nombraba "
+            "el texto de la glosa"
+            + (
+                f" (las {len(sueltas_miradas)} con más, de {len(sueltas)})"
+                if len(sueltas) > len(sueltas_miradas)
+                else ""
+            )
+            + ":"
+        )
+    for factura, entidad, cuantos, del_formulario in sueltas_miradas:
+        salida.append(
+            f"   {factura} · {entidad} · la nombraba el texto de {cuantos} análisis sin número"
+        )
+        salida += _de_una_factura_sin_numero(
+            factura, archivos.get(factura), lector, espera, del_formulario, localizar
         )
     return salida
 

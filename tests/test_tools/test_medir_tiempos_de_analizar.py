@@ -280,12 +280,14 @@ def _grabar(
     contexto="",
     resultado=None,
     del_formulario=None,
+    texto=None,
 ):
     """Una grabación escrita por la grabadora del motor, con la hora que se le diga.
     `pedido`: lo que el motor le agrega al reintento; con una lista, lo que le agrega a
     cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA.
     `resultado`: lo demás que trae el resultado del análisis (la fecha del RIPS, si quedó
-    NO LISTO y por qué). `del_formulario`: las fechas que traía el formulario."""
+    NO LISTO y por qué). `del_formulario`: las fechas que traía el formulario. `texto`:
+    el de la glosa (si no se da, uno con el nombre del paciente de mentiras)."""
     import sqlite3
 
     from app.services import grabadora_glosas as grab
@@ -299,7 +301,7 @@ def _grabar(
             "data": {
                 "numero_factura": factura,
                 "eps": eps,
-                "tabla_excel": f"GLOSA DE {PACIENTE}",
+                "tabla_excel": f"GLOSA DE {PACIENTE}" if texto is None else texto,
                 **(del_formulario or {}),
             },
             "contexto_pdf": contexto,
@@ -2229,3 +2231,179 @@ class TestElRipsEnFacturacionElectronica:
         antes = huella()
         self._bloque(_una_sin_fecha(tmp_path / "g.db"), servidor)
         assert huella() == antes and len(antes) == 1
+
+
+# ── Los análisis que llegaron sin número de factura (07-12-2026) ─────────────
+#
+# El 01-12, en el PC, 148 análisis del Dispensario llegaron sin número de factura, y sin
+# él el motor no busca el RIPS. La medición dice ahora si el texto de la glosa nombraba
+# la factura y, con --rips, si esa factura tiene RIPS y dónde.
+
+DISPENSARIO = "DISPENSARIO MEDICO"
+
+
+def _sin_numero(ruta, texto, cuando=T0, eps=DISPENSARIO):
+    _grabar(
+        ruta,
+        cuando,
+        9.0,
+        [],
+        factura="",
+        eps=eps,
+        resultado=SIN_FECHA,
+        del_formulario=RADICADA,
+        texto=texto,
+    )
+    return ruta
+
+
+class TestLasFacturasQueNombraElTexto:
+    @pytest.mark.parametrize(
+        "texto, facturas",
+        [
+            ("HUS0000582761\tTA0201 TARIFA", ("HUS0000582761",)),
+            ("FACTURA HUS582761 - TA0201 TARIFA", ("HUS0000582761",)),
+            ("HUS 582761 TA0201", ("HUS0000582761",)),
+            ("TA0201 FACTURA: 582761 - VALOR $ 100.000", ("HUS0000582761",)),
+            ("FV N° 582761 SO0101", ("HUS0000582761",)),
+            ("HUS0000582761 Y HUS0000582762", ("HUS0000582761", "HUS0000582762")),
+            ("HUS582761 HUS0000582761", ("HUS0000582761",)),
+            ("TA0201 SIN FACTURA EN EL TEXTO", ()),
+            ("CUPS 890201 CONSULTA - VALOR $ 54.000", ()),
+            ("", ()),
+        ],
+        ids=[
+            "fila",
+            "rotulada-hus",
+            "con-espacio",
+            "rotulada-sin-hus",
+            "fv",
+            "dos",
+            "la-misma-dos-veces",
+            "ninguna",
+            "un-cups-no",
+            "vacio",
+        ],
+    )
+    def test_que_facturas_nombra(self, texto, facturas):
+        assert medir.facturas_que_nombra(texto) == facturas
+
+    def test_solo_se_mira_el_texto_si_llego_sin_numero(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _sin_numero(ruta, f"{SIN_RIPS}\tTA0201 TARIFA")
+        _grabar(
+            ruta,
+            T0 + timedelta(minutes=5),
+            9.0,
+            [],
+            factura=SIN_RIPS,
+            resultado=SIN_FECHA,
+            texto=f"{SIN_RIPS}\tTA0201 TARIFA",
+        )
+        sin, con = medir.leer_grabaciones(ruta)
+        assert sin.facturas_del_texto == (SIN_RIPS,)
+        assert con.facturas_del_texto == ()
+
+    def test_la_factura_que_no_trae_numeros_cuenta_como_sin_numero(self, tmp_path):
+        """El caso del 01-12: un análisis de FAMISANAR con «HUS» en el campo."""
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], factura="HUS", resultado=SIN_FECHA, texto=f"{SIN_RIPS}\tTA0201")
+        (grabado,) = medir.leer_grabaciones(ruta)
+        assert grabado.facturas_del_texto == (SIN_RIPS,)
+
+
+class TestElRenglonDeLosSinNumero:
+    def test_dice_de_que_entidad_y_que_nombraba_el_texto(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _sin_numero(ruta, f"{SIN_RIPS}\tTA0201 TARIFA")
+        _sin_numero(ruta, f"{SIN_RIPS}\tTA0201 OTRA", cuando=T0 + timedelta(minutes=1))
+        _sin_numero(ruta, f"{NO_ESTA} Y {SOLO_PDF}", cuando=T0 + timedelta(minutes=2))
+        _sin_numero(ruta, "TA0201 SIN FACTURA", cuando=T0 + timedelta(minutes=3))
+        texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
+        assert "les faltó a 4, todos sin número de factura." in texto
+        assert (
+            "De los 4 sin número de factura (DISPENSARIO MEDICO: 4): sin el número, el motor "
+            "no busca el RIPS. El texto de la glosa nombraba una sola factura en 2 (de 1 "
+            "factura), varias en 1, ninguna en 1." in texto
+        )
+
+    def test_no_saca_el_texto_de_la_glosa(self, tmp_path):
+        ruta = _sin_numero(tmp_path / "g.db", f"{SIN_RIPS}\tTA0201 GLOSA DE {PACIENTE}")
+        texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
+        assert PACIENTE not in texto and SIN_RIPS not in texto
+
+    def test_sin_los_sueltos_no_sale(self, tmp_path):
+        texto = "\n".join(
+            medir._la_fecha_del_servicio(medir.leer_grabaciones(_una_sin_fecha(tmp_path / "g.db")))
+        )
+        assert "sin número de factura" not in texto
+
+
+class TestElRipsDeLosSinNumero:
+    def _bloque(self, ruta, indice) -> str:
+        return "\n".join(medir.bloque_de_los_rips(medir.leer_grabaciones(ruta), indice))
+
+    def test_el_servidor_de_radicacion_no_la_tiene_y_facturacion_si(
+        self, tmp_path, servidor, facturacion
+    ):
+        """Lo que mostraría el Dispensario si su RIPS solo está en facturación electrónica:
+        el motor no la tomó del texto porque el servidor de radicación no la tiene."""
+        carpeta = facturacion / "202610" / "FACTURAS_SALUD" / NO_ESTA / "RIPS"
+        carpeta.mkdir(parents=True)
+        (carpeta / f"Rips_{NO_ESTA}.json").write_text(
+            json.dumps(_un_rips(NO_ESTA)), encoding="utf-8"
+        )
+        ruta = tmp_path / "g.db"
+        for n in range(3):
+            _sin_numero(ruta, f"{NO_ESTA}\tTA0201 TARIFA {n}", cuando=T0 + timedelta(minutes=n))
+        texto = self._bloque(ruta, servidor)
+        assert "facturas con más análisis sin la fecha" not in texto
+        assert (
+            "Los análisis que llegaron SIN número de factura, por la factura que nombraba el "
+            "texto de la glosa:" in texto
+        )
+        assert (
+            f"{NO_ESTA} · DISPENSARIO MEDICO · la nombraba el texto de 3 análisis sin número"
+            in (texto)
+        )
+        assert "El índice del motor no tiene ningún archivo de esa factura." in texto
+        assert f"Rips_{NO_ESTA}.json (carpeta del mes 202610): da la fecha" in texto
+        assert (
+            "→ El servidor de radicación no la tiene, y por eso el motor no la tomó del texto: "
+            "solo la toma si ese servidor tiene archivos de ella. Su RIPS sí está en "
+            "facturación electrónica: con el número, el motor sacaría la fecha." in texto
+        )
+
+    def test_el_servidor_de_radicacion_si_la_tiene(self, tmp_path, servidor, facturacion):
+        ruta = tmp_path / "g.db"
+        _sin_numero(ruta, f"{SIN_RIPS}\tTA0201 TARIFA")
+        _sin_numero(ruta, f"{CON_DOS_JSON}\tTA0201 TARIFA", cuando=T0 + timedelta(minutes=1))
+        texto = self._bloque(ruta, servidor)
+        assert (
+            "→ Hoy el servidor de radicación sí la tiene, y con el número, el motor sacaría la "
+            "fecha de facturación electrónica. El día del análisis el motor no la tomó del "
+            "texto: o el texto no la daba como la de la fila, o los archivos llegaron "
+            "después." in texto
+        )
+        assert (
+            "→ Hoy el servidor de radicación sí la tiene, y con el número, el motor sacaría la "
+            "fecha de ese RIPS." in texto
+        )
+
+    def test_ni_radicacion_ni_facturacion(self, tmp_path, servidor):
+        ruta = _sin_numero(tmp_path / "g.db", f"{NO_ESTA}\tTA0201 TARIFA")
+        texto = self._bloque(ruta, servidor)
+        assert (
+            "→ El servidor de radicación no la tiene, y por eso el motor no la tomó del texto: "
+            "solo la toma si ese servidor tiene archivos de ella." in texto
+        )
+        assert "Su RIPS sí está" not in texto
+
+    def test_los_que_nombran_varias_o_ninguna_no_entran(self, tmp_path, servidor):
+        ruta = tmp_path / "g.db"
+        _sin_numero(ruta, f"{NO_ESTA} Y {SOLO_PDF}")
+        _sin_numero(ruta, "TA0201 SIN FACTURA", cuando=T0 + timedelta(minutes=1))
+        assert medir.sueltas_por_factura(medir.leer_grabaciones(ruta)) == []
+        assert self._bloque(ruta, servidor) == (
+            "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: en esos días no le faltó a ninguna factura."
+        )
