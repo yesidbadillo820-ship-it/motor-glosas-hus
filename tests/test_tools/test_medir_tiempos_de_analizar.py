@@ -8,6 +8,7 @@ renglones que el motor escribe de verdad (`app/core/logging_utils.StructuredForm
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -281,13 +282,16 @@ def _grabar(
     resultado=None,
     del_formulario=None,
     texto=None,
+    banderas=None,
 ):
     """Una grabación escrita por la grabadora del motor, con la hora que se le diga.
     `pedido`: lo que el motor le agrega al reintento; con una lista, lo que le agrega a
     cada llamada, en orden y del papel que sea. `contexto`: lo que recibió la IA.
     `resultado`: lo demás que trae el resultado del análisis (la fecha del RIPS, si quedó
-    NO LISTO y por qué). `del_formulario`: las fechas que traía el formulario. `texto`:
-    el de la glosa (si no se da, uno con el nombre del paciente de mentiras)."""
+    NO LISTO y por qué). `del_formulario`: las fechas (y la etapa) que traía el
+    formulario. `texto`: el de la glosa (si no se da, uno con el nombre del paciente de
+    mentiras). `banderas`: las del entorno, como las guarda la grabadora (si no se dan,
+    la grabación no las trae, como las de antes)."""
     import sqlite3
 
     from app.services import grabadora_glosas as grab
@@ -305,6 +309,7 @@ def _grabar(
                 **(del_formulario or {}),
             },
             "contexto_pdf": contexto,
+            **({"banderas": banderas} if banderas is not None else {}),
         },
         [
             grab.Llamada(
@@ -2242,7 +2247,7 @@ class TestElRipsEnFacturacionElectronica:
 DISPENSARIO = "DISPENSARIO MEDICO"
 
 
-def _sin_numero(ruta, texto, cuando=T0, eps=DISPENSARIO):
+def _sin_numero(ruta, texto, cuando=T0, eps=DISPENSARIO, etapa="INICIAL"):
     _grabar(
         ruta,
         cuando,
@@ -2251,7 +2256,7 @@ def _sin_numero(ruta, texto, cuando=T0, eps=DISPENSARIO):
         factura="",
         eps=eps,
         resultado=SIN_FECHA,
-        del_formulario=RADICADA,
+        del_formulario={**RADICADA, "etapa": etapa},
         texto=texto,
     )
     return ruta
@@ -2271,6 +2276,14 @@ class TestLasFacturasQueNombraElTexto:
             ("TA0201 SIN FACTURA EN EL TEXTO", ()),
             ("CUPS 890201 CONSULTA - VALOR $ 54.000", ()),
             ("", ()),
+            # La segunda corrida del 07-12: la fila de un Excel cuya primera columna es la
+            # factura sin «HUS». El rescate de la ruta la cuenta.
+            ("582761\tTA0201 TARIFA", ("HUS0000582761",)),
+            ("582761", ("HUS0000582761",)),
+            ("890201\tCUPS 890201 CONSULTA", ()),
+            ("54000\tTA0201 VALOR $ 54.000", ()),
+            ("TA0201\t582761\tTARIFA", ()),
+            ("582761 TA0201 TARIFA", ()),
         ],
         ids=[
             "fila",
@@ -2283,10 +2296,39 @@ class TestLasFacturasQueNombraElTexto:
             "ninguna",
             "un-cups-no",
             "vacio",
+            "primera-celda",
+            "solo-el-numero",
+            "primera-celda-que-es-un-cups",
+            "primera-celda-que-es-plata",
+            "en-otra-celda-no",
+            "sin-separador-no",
         ],
     )
     def test_que_facturas_nombra(self, texto, facturas):
         assert medir.facturas_que_nombra(texto) == facturas
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "582761\tTA0201 TARIFA",
+            "HUS0000582761\tTA0201 TARIFA",
+            "FACTURA HUS582761 - TA0201 TARIFA",
+            "TA0201 FACTURA: 582761 - VALOR $ 100.000",
+            "FV N° 582761 SO0101",
+            "890201\tCUPS 890201 CONSULTA",
+            "TA0201 SIN FACTURA EN EL TEXTO",
+            "TA0801 - TARIFAS - CUPS 890201 - CONSULTA - Valor objetado: $ 54.000",
+        ],
+    )
+    def test_dice_lo_mismo_que_el_rescate_de_la_ruta(self, texto):
+        """La medición y el rescate de `analizar.py` cuentan las mismas facturas: si una
+        cambia y la otra no, la medición diría «ninguna» donde el motor sí la busca."""
+        from app.api.routers.analizar import _facturas_candidatas
+
+        de_la_ruta, _ = _facturas_candidatas(texto)
+        assert {int(f[3:]) for f in medir.facturas_que_nombra(texto)} == {
+            int(re.sub(r"\D", "", f)) for f in de_la_ruta
+        }
 
     def test_solo_se_mira_el_texto_si_llego_sin_numero(self, tmp_path):
         ruta = tmp_path / "g.db"
@@ -2322,9 +2364,53 @@ class TestElRenglonDeLosSinNumero:
         texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
         assert "les faltó a 4, todos sin número de factura." in texto
         assert (
-            "De los 4 sin número de factura (DISPENSARIO MEDICO: 4): sin el número, el motor "
-            "no busca el RIPS. El texto de la glosa nombraba una sola factura en 2 (de 1 "
-            "factura), varias en 1, ninguna en 1." in texto
+            "Sin número de factura llegaron 4 (DISPENSARIO MEDICO: 4): sin el número, el "
+            "motor no busca el RIPS. El texto de la glosa nombraba una sola factura en 2 (de "
+            "1 factura) y varias en 1; en 1, ninguna." in texto
+        )
+
+    def test_ninguno_nombraba_la_factura(self, tmp_path):
+        """Lo que salió en el PC el 07-12 («El texto de la glosa nombraba ninguna en 148»)."""
+        ruta = tmp_path / "g.db"
+        for n in range(3):
+            _sin_numero(ruta, f"TA0201 SIN FACTURA {n}", cuando=T0 + timedelta(minutes=n))
+        texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
+        assert "En ninguno de los 3 el texto de la glosa nombraba la factura." in texto
+        assert "nombraba ninguna" not in texto
+
+    def test_uno_solo(self, tmp_path):
+        ruta = _sin_numero(tmp_path / "g.db", "TA0201 SIN FACTURA")
+        texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
+        assert (
+            "Sin número de factura llegó 1 (DISPENSARIO MEDICO: 1): sin el número, el motor "
+            "no busca el RIPS. El texto de la glosa no nombraba la factura." in texto
+        )
+
+    def test_dice_por_donde_llegaron_y_de_donde_debia_salir_la_factura(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        lista = "CO0701 - COBERTURA - CUPS 890201 - CONSULTA - Valor objetado: $ 54.000 - NO PBS"
+        _sin_numero(ruta, lista)
+        _sin_numero(ruta, lista, cuando=T0 + timedelta(minutes=1))
+        _sin_numero(ruta, "CO0701\tCOBERTURA\tNO PBS", cuando=T0 + timedelta(minutes=2))
+        _sin_numero(
+            ruta,
+            "TA0201 GLOSA GUARDADA",
+            cuando=T0 + timedelta(minutes=3),
+            etapa="RESPUESTA A GLOSA",
+        )
+        texto = "\n".join(medir._la_fecha_del_servicio(medir.leer_grabaciones(ruta)))
+        assert (
+            "Por dónde llegaron (se deduce de la etapa y de la forma del texto: la grabación "
+            "no guarda el camino):" in texto
+        )
+        assert (
+            f"       2 por {medir.POR_LA_LISTA}: ahí la factura sale del campo «N° Factura», "
+            "que se llena al buscar la factura." in texto
+        )
+        assert f"       1 por {medir.POR_UNA_FILA}: ahí la factura sale del campo" in texto
+        assert (
+            f"       1 por {medir.POR_EL_LIBRO}: ahí la factura sale de la glosa guardada en "
+            "el motor." in texto
         )
 
     def test_no_saca_el_texto_de_la_glosa(self, tmp_path):
@@ -2404,6 +2490,208 @@ class TestElRipsDeLosSinNumero:
         _sin_numero(ruta, f"{NO_ESTA} Y {SOLO_PDF}")
         _sin_numero(ruta, "TA0201 SIN FACTURA", cuando=T0 + timedelta(minutes=1))
         assert medir.sueltas_por_factura(medir.leer_grabaciones(ruta)) == []
+        # 07-12-2026: aquí decía «en esos días no le faltó a ninguna factura», con 35
+        # análisis sin la fecha.
+        assert self._bloque(ruta, servidor) == (
+            "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: les faltó a 2 análisis, que llegaron sin "
+            "número de factura y con un texto que no nombraba una sola factura: no hay "
+            "factura que buscar. Por dónde llegaron está en el bloque C."
+        )
+
+    def test_uno_solo_sin_que_buscar(self, tmp_path, servidor):
+        ruta = _sin_numero(tmp_path / "g.db", "TA0201 SIN FACTURA")
+        assert self._bloque(ruta, servidor) == (
+            "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: le faltó a 1 análisis, que llegó sin número "
+            "de factura y con un texto que no nombraba una sola factura: no hay factura que "
+            "buscar. Por dónde llegó está en el bloque C."
+        )
+
+    def test_sin_faltas_lo_dice_como_antes(self, tmp_path, servidor):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [], resultado={"fecha_servicio_rips": "2026-10-01"})
         assert self._bloque(ruta, servidor) == (
             "D) POR QUÉ FALTÓ LA FECHA DEL RIPS: en esos días no le faltó a ninguna factura."
         )
+
+
+# ── Por dónde llegó cada análisis (07-12-2026) ───────────────────────────────
+
+
+class TestPorDondeLlego:
+    @pytest.mark.parametrize(
+        "etapa, texto, camino",
+        [
+            ("RESPUESTA GLOSA", "TA0201 GLOSA DE SALUD TOTAL", medir.POR_SALUD_TOTAL),
+            (
+                "RESPUESTA A GLOSA",
+                "TA0201 VALOR GLOSADO 54000 CONSULTA 890201 MOTIVO",
+                medir.POR_LA_IMPORTACION,
+            ),
+            ("RESPUESTA A GLOSA", "TA0201 GLOSA GUARDADA", medir.POR_EL_LIBRO),
+            ("RATIFICACIÓN", "TA0201 GLOSA RATIFICADA", medir.POR_EL_LIBRO),
+            (
+                "INICIAL",
+                "TA0201 - TARIFAS - CUPS 890201 - CONSULTA - Valor objetado: $ 54.000",
+                medir.POR_LA_LISTA,
+            ),
+            (
+                "RESPUESTA",
+                "SO3401 - SOPORTES - LA MISMA GLOSA EN 3 RENGLONES DE LA FACTURA: CUPS 1",
+                medir.POR_LA_LISTA,
+            ),
+            ("INICIAL", "HUS0000582761\tTA0201\tTARIFA", medir.POR_UNA_FILA),
+            ("RATIFICACION", "LA ENTIDAD RATIFICA LA GLOSA", medir.POR_UN_TEXTO),
+            ("inicial", "texto escrito a mano", medir.POR_UN_TEXTO),
+        ],
+        ids=[
+            "salud-total",
+            "importacion-masiva",
+            "libro",
+            "libro-ratificada-con-tilde",
+            "lista",
+            "lista-gemelos",
+            "fila-pegada",
+            "texto-pegado",
+            "minusculas",
+        ],
+    )
+    def test_el_camino(self, etapa, texto, camino):
+        assert medir.por_donde_llego(etapa, texto) == camino
+
+    def test_cada_camino_dice_de_donde_sale_la_factura(self):
+        caminos = {
+            medir.POR_LA_LISTA,
+            medir.POR_UNA_FILA,
+            medir.POR_UN_TEXTO,
+            medir.POR_EL_LIBRO,
+            medir.POR_LA_IMPORTACION,
+            medir.POR_SALUD_TOTAL,
+        }
+        assert set(medir.DE_DONDE_SALE_LA_FACTURA) == caminos
+
+    def test_las_etapas_de_la_pagina_son_las_de_sus_botones(self):
+        """Si la página cambia sus botones de etapa, la medición tiene que saberlo."""
+        pagina = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        botones = set(
+            re.findall(r'class="etapa-btn[^"]*" data-v="([A-Z]+)"[^>]*onclick="setEtapa', pagina)
+        )
+        assert botones == medir.ETAPAS_DE_LA_PAGINA
+
+    def test_la_importacion_masiva_arma_ese_texto(self):
+        """La forma «<código> VALOR GLOSADO <valor>» es la que arma la importación masiva."""
+        fuente = (
+            Path(__file__).resolve().parents[2] / "app" / "api" / "routers" / "glosas.py"
+        ).read_text(encoding="utf-8")
+        assert "f\"{fila_data['codigo']} VALOR GLOSADO {fila_data['valor']} \"" in fuente
+        assert 'etapa="RESPUESTA GLOSA"' in (
+            Path(__file__).resolve().parents[2] / "app" / "services" / "salud_total_ia.py"
+        ).read_text(encoding="utf-8")
+
+
+# ── El quality gate (07-12-2026) ─────────────────────────────────────────────
+
+CLAUDE = "anthropic/claude-sonnet-5"
+CON_EL_GATE = {"QUALITY_GATE_ENABLED": "1"}
+SIN_EL_GATE = {"QUALITY_GATE_ENABLED": ""}
+
+
+class TestConElGate:
+    def _bloque(self, ruta) -> str:
+        return "\n".join(medir.bloque_de_grabaciones(medir.leer_grabaciones(ruta)))
+
+    def test_dice_cuantos_y_quien_los_escribio(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        for n, modelo in enumerate([CLAUDE, CLAUDE, GROQ]):
+            _grabar(
+                ruta,
+                T0 + timedelta(minutes=n),
+                30.0,
+                [("principal", modelo, 30.0, "")],
+                banderas=CON_EL_GATE,
+            )
+        _grabar(ruta, T0 + timedelta(minutes=5), 0.5, [], banderas=CON_EL_GATE)
+        texto = self._bloque(ruta)
+        assert (
+            "   Con la bandera del quality gate encendida (QUALITY_GATE_ENABLED): 4 de 4 "
+            "análisis. De los que escribió la IA con ella, Claude (la IA de pago) escribió 2 "
+            "de 3." in texto
+        )
+        assert medir.ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE in texto
+        assert "MEDIR_QUALITY_GATE.cmd" in texto
+
+    def test_con_y_sin_el_gate(self, tmp_path):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [("principal", GROQ, 9.0, "")], banderas=SIN_EL_GATE)
+        _grabar(
+            ruta,
+            T0 + timedelta(minutes=1),
+            30.0,
+            [("principal", CLAUDE, 30.0, "")],
+            banderas=CON_EL_GATE,
+        )
+        texto = self._bloque(ruta)
+        assert (
+            "1 de 2 análisis. De los que escribió la IA con ella, Claude (la IA de pago) "
+            "escribió 1 de 1; sin ella, 0 de 1." in texto
+        )
+
+    @pytest.mark.parametrize("banderas", [None, SIN_EL_GATE], ids=["sin-banderas", "apagada"])
+    def test_sin_el_gate_no_sale(self, tmp_path, banderas):
+        ruta = tmp_path / "g.db"
+        _grabar(ruta, T0, 9.0, [("principal", GROQ, 9.0, "")], banderas=banderas)
+        assert "quality gate" not in self._bloque(ruta)
+
+    @pytest.mark.parametrize(
+        "eps",
+        [
+            "FAMISANAR EPS",
+            "POSITIVA",
+            "FOMAG",
+            "SUMIMEDICAL",
+            "FIDEICOMISOS PATRIMONIOS AUTONOMOS FIDUCIARIA LA PREVISORA S.A. PPL 2024",
+            "POLICIA NACIONAL",
+            "DISPENSARIO MEDICO",
+            "DIRECCION DE SANIDAD EJERCITO",
+            "ARMADA NACIONAL",
+            "FUERZA AEREA",
+        ],
+    )
+    def test_el_motor_manda_esas_entidades_a_claude(self, eps):
+        """Lo que dice el informe del gate es lo que hace el motor: si el motor cambia
+        las entidades, esta prueba avisa para cambiar la frase."""
+        from app.services.ia_router import enrutar
+
+        decision = enrutar(
+            eps=eps,
+            valor=50_000,
+            texto_glosa="TA0201 TARIFA",
+            codigo_glosa="TA0201",
+            proveedores_disponibles={"groq", "anthropic"},
+        )
+        assert (decision.complejidad, decision.modelo_recomendado) == ("COMPLEJA", "anthropic")
+
+    def test_y_las_demas_por_el_valor_el_texto_y_los_codigos(self):
+        from app.services.ia_router import enrutar
+
+        def a_claude(**cambios) -> bool:
+            pedido = {
+                "eps": "SALUD TOTAL",
+                "valor": 50_000,
+                "texto_glosa": "TA0201 TARIFA",
+                "codigo_glosa": "TA0201",
+                "proveedores_disponibles": {"groq", "anthropic"},
+                **cambios,
+            }
+            return enrutar(**pedido).modelo_recomendado == "anthropic"
+
+        assert not a_claude()
+        assert not a_claude(valor=999_999)
+        assert a_claude(valor=1_000_000)
+        assert a_claude(es_ratificacion=True)
+        assert a_claude(es_extemporanea=True)
+        assert a_claude(texto_glosa="TA0201 Y SO3401 TARIFA")
+        assert a_claude(texto_glosa="GLOSA SIN CODIGO", codigo_glosa="")
+        assert not a_claude(texto_glosa="TA0201 " + "X" * 793)
+        assert a_claude(texto_glosa="TA0201 " + "X" * 794)

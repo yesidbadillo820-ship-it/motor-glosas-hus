@@ -304,6 +304,12 @@ class Grabado:
     #: Si el análisis llegó sin número de factura: las facturas que nombra el texto de
     #: la glosa (07-12-2026). Vacío si el texto no nombra ninguna, o si llegó con número.
     facturas_del_texto: tuple[str, ...] = ()
+    #: Con la bandera del quality gate encendida (`QUALITY_GATE_ENABLED`, F6). None: la
+    #: grabación no lo dice.
+    con_gate: Optional[bool] = None
+    #: Por dónde llegó, por la etapa y la forma del texto (`por_donde_llego`). Vacío: la
+    #: grabación no se dejó leer.
+    por_donde: str = ""
 
     @property
     def fecha_del_formulario(self) -> Optional[date]:
@@ -615,7 +621,7 @@ def leer_grabaciones(
                 ll for ll in (crudas if isinstance(crudas, list) else []) if isinstance(ll, dict)
             ]
             con_fecha, no_listo, por_el_contrato = _del_resultado(resultado)
-            con_mapa, de_radicacion, de_recepcion, del_texto = _de_las_entradas(entradas)
+            entro = _de_las_entradas(entradas)
             grabados.append(
                 Grabado(
                     numero=int(numero),
@@ -636,14 +642,16 @@ def leer_grabaciones(
                     codigo=str(codigo or "").strip().upper(),
                     ilegible=ilegible,
                     reglas=_reglas_del_primer_reintento(crudas),
-                    con_mapa=con_mapa,
+                    con_mapa=entro.con_mapa,
                     como_se_escribio=str(escrita or "").strip().upper(),
                     con_fecha_del_rips=con_fecha,
                     no_listo=no_listo,
                     por_el_contrato=por_el_contrato,
-                    fecha_de_radicacion=de_radicacion,
-                    fecha_de_recepcion=de_recepcion,
-                    facturas_del_texto=del_texto,
+                    fecha_de_radicacion=entro.de_radicacion,
+                    fecha_de_recepcion=entro.de_recepcion,
+                    facturas_del_texto=entro.del_texto,
+                    con_gate=entro.con_gate,
+                    por_donde=entro.por_donde,
                 )
             )
     finally:
@@ -664,17 +672,32 @@ def _reglas_del_primer_reintento(llamadas: list[dict]) -> tuple[str, ...]:
     return ()
 
 
-def _de_las_entradas(
-    entradas: Optional[bytes],
-) -> tuple[Optional[bool], Optional[date], Optional[date], tuple[str, ...]]:
-    """(si lo que recibió la IA traía el mapa de folios, la fecha de radicación de la
-    factura, la de recepción de la glosa, y si llegó sin número de factura, las que
-    nombra el texto de la glosa). Lo que no se puede leer va en None."""
+@dataclass(frozen=True)
+class LoQueEntro:
+    """Lo que se mira de lo que entró a un análisis grabado. Lo que no se puede leer va
+    en None (o vacío)."""
+
+    #: Lo que recibió la IA traía el mapa de folios.
+    con_mapa: Optional[bool] = None
+    #: La fecha de radicación de la factura y la de recepción de la glosa del formulario.
+    de_radicacion: Optional[date] = None
+    de_recepcion: Optional[date] = None
+    #: Si llegó sin número de factura, las que nombra el texto de la glosa.
+    del_texto: tuple[str, ...] = ()
+    #: Con la bandera del quality gate encendida.
+    con_gate: Optional[bool] = None
+    #: Por dónde llegó (`por_donde_llego`).
+    por_donde: str = ""
+
+
+def _de_las_entradas(entradas: Optional[bytes]) -> LoQueEntro:
+    """Lo que se mira de lo que entró al análisis (`LoQueEntro`). Del texto de la glosa
+    solo salen las facturas que nombra y su forma: ni nombres ni observaciones."""
     try:
         leido = json.loads(zlib.decompress(entradas).decode("utf-8"))
         contexto = leido.get("contexto_pdf")
     except (ValueError, zlib.error, TypeError, AttributeError):
-        return None, None, None, ()  # adorno: una grabación dañada queda sin esos datos
+        return LoQueEntro()  # adorno: una grabación dañada queda sin esos datos
     data = leido.get("data")
     data = data if isinstance(data, dict) else {}
     fechas: list[Optional[date]] = []
@@ -683,38 +706,115 @@ def _de_las_entradas(
             fechas.append(date.fromisoformat(str(data.get(campo) or "")[:10]))
         except ValueError:
             fechas.append(None)  # adorno: el formulario no traía esa fecha
+    texto = str(data.get("tabla_excel") or "")
     con_numero = any(c.isdigit() for c in str(data.get("numero_factura") or ""))
-    del_texto = () if con_numero else facturas_que_nombra(str(data.get("tabla_excel") or ""))
-    return MARCA_DEL_MAPA in str(contexto or ""), fechas[0], fechas[1], del_texto
+    banderas = leido.get("banderas")
+    con_gate = None
+    if isinstance(banderas, dict) and "QUALITY_GATE_ENABLED" in banderas:
+        con_gate = str(banderas.get("QUALITY_GATE_ENABLED") or "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+    return LoQueEntro(
+        con_mapa=MARCA_DEL_MAPA in str(contexto or ""),
+        de_radicacion=fechas[0],
+        de_recepcion=fechas[1],
+        del_texto=() if con_numero else facturas_que_nombra(texto),
+        con_gate=con_gate,
+        por_donde=por_donde_llego(str(data.get("etapa") or ""), texto),
+    )
 
 
 # 07-12-2026. El 01-12, 148 análisis del Dispensario llegaron sin número de factura, y
 # sin él el motor no busca el RIPS. Para saber si el texto de la glosa la traía: las
-# HUS que nombra, y si no nombra ninguna, los números rotulados como factura. Es la
-# misma idea del rescate de la ruta (`_facturas_candidatas` en
-# app/api/routers/analizar.py), no su regla exacta: aquí solo se cuenta qué traía el
-# texto. Del texto no sale nada más: ni nombres ni observaciones.
+# HUS que nombra y, si no nombra ninguna, el número rotulado como factura o el que va
+# solo en la primera celda. Son las formas que reconoce el rescate de la ruta
+# (`_facturas_candidatas` en app/api/routers/analizar.py), menos su lector de CUPS:
+# aquí solo se descarta el número que el texto rotula como CUPS o escribe como plata.
+# Una prueba compara las dos con los mismos textos. Del texto no sale nada más: ni
+# nombres ni observaciones.
 _HUS_EN_EL_TEXTO = re.compile(r"\bHUS[\s-]?0*(\d{4,12})\b", re.IGNORECASE)
 _ROTULADA_EN_EL_TEXTO = re.compile(
     r"\b(?:FACTURA|FACT|FV)(?![A-ZÁÉÍÓÚÑ])\.?\s*"
     r"(?:(?:N[°ºO]|NRO|NUM(?:ERO)?)\.?\s*|[#:\-]\s*)*0*(\d{5,9})\b",
     re.IGNORECASE,
 )
+# 07-12-2026 (segunda corrida en el PC). La fila pegada de un Excel cuya primera columna
+# es la factura sin «HUS» («576726<tab>CO0701…»): el rescate de la ruta la cuenta, y
+# esta medición decía que el texto no nombraba ninguna.
+_SOLA_EN_LA_PRIMERA_CELDA = re.compile(r"\s*0*(\d{5,9})[ ]*(?:[\t\r\n]|$)")
+_CUPS_ROTULADO = re.compile(r"\bCUPS\b\W{0,3}0*(\d{4,9})\b", re.IGNORECASE)
+_EN_PESOS = re.compile(r"\$\s*(\d[\d.,]*)")
 
 
 def facturas_que_nombra(texto: str) -> tuple[str, ...]:
     """Las facturas que nombra el texto de una glosa, sin repetir y como las escribe el
-    HUS (HUS0000582761): las HUS, y si no hay ninguna, los números rotulados como
-    factura («FACTURA 582761», «FV: 582761»)."""
-    numeros = [m.group(1) for m in _HUS_EN_EL_TEXTO.finditer(texto or "")]
+    HUS (HUS0000582761): las HUS y, si no hay ninguna, los números rotulados como
+    factura («FACTURA 582761», «FV: 582761») y el que va solo en la primera celda
+    («582761<tab>TA0201…»). No cuenta el número que el texto da como CUPS o como plata."""
+    texto = texto or ""
+    numeros = [m.group(1) for m in _HUS_EN_EL_TEXTO.finditer(texto)]
     if not numeros:
-        numeros = [m.group(1) for m in _ROTULADA_EN_EL_TEXTO.finditer(texto or "")]
+        otra_cosa = {int(m.group(1)) for m in _CUPS_ROTULADO.finditer(texto)}
+        otra_cosa |= {int(re.sub(r"\D", "", m.group(1)) or 0) for m in _EN_PESOS.finditer(texto)}
+        primera = _SOLA_EN_LA_PRIMERA_CELDA.match(texto)
+        candidatos = ([primera.group(1)] if primera else []) + [
+            m.group(1) for m in _ROTULADA_EN_EL_TEXTO.finditer(texto)
+        ]
+        numeros = [n for n in candidatos if int(n) not in otra_cosa]
     return tuple(dict.fromkeys(f"HUS{int(n):010d}" for n in numeros))
+
+
+# 07-12-2026. Por dónde llegó un análisis, por la etapa con que llegó y la forma de su
+# texto. Sirve para saber de dónde debía salir la factura de los que llegaron sin ella.
+# La grabación no guarda la ruta: esto se deduce, y el informe lo dice así.
+#: La página «Analizar glosa» manda una de estas etapas (sus botones).
+ETAPAS_DE_LA_PAGINA = frozenset({"INICIAL", "RATIFICACION", "RESPUESTA"})
+POR_LA_LISTA = "«Analizar glosa», con el texto que arma la lista de conceptos de la factura"
+POR_UNA_FILA = "«Analizar glosa», con una fila de Excel pegada"
+POR_UN_TEXTO = "«Analizar glosa», con un texto pegado o escrito"
+POR_EL_LIBRO = "una glosa guardada en el motor («Responder en Analizar», «Re-analizar» o «Rehacer»)"
+POR_LA_IMPORTACION = "la importación masiva de un Excel"
+POR_SALUD_TOTAL = "el robot de Salud Total"
+#: De dónde debía salir la factura en cada camino.
+DE_DONDE_SALE_LA_FACTURA: dict[str, str] = {
+    POR_LA_LISTA: "del campo «N° Factura», que se llena al buscar la factura",
+    POR_UNA_FILA: "del campo «N° Factura» o de la fila pegada",
+    POR_UN_TEXTO: "del campo «N° Factura» o del texto pegado",
+    POR_EL_LIBRO: "de la glosa guardada en el motor",
+    POR_LA_IMPORTACION: "de la segunda columna del Excel",
+    POR_SALUD_TOTAL: "del archivo de Salud Total",
+}
+_IMPORTACION_MASIVA = re.compile(r"\s*\S+\s+VALOR GLOSADO\s")
+# El texto que arma la página con la lista de conceptos (`cargarConceptoDeFactura` y
+# `_textoDelGrupo` en static/index.html): sus partes van unidas con « - ».
+_DE_LA_LISTA = re.compile(r" - (?:Valor objetado: \$|LA MISMA GLOSA EN \d+ RENGLONES)")
+
+
+def por_donde_llego(etapa: str, texto: str) -> str:
+    """Por dónde llegó el análisis, por la etapa y la forma del texto. La importación
+    masiva arma «<código> VALOR GLOSADO <valor> …», y el robot de Salud Total manda la
+    etapa «RESPUESTA GLOSA». La página manda una de sus tres etapas; lo que se rehace de
+    una glosa guardada va con la etapa guardada («RESPUESTA A GLOSA» en lo importado)."""
+    etapa = " ".join((etapa or "").upper().split())
+    if etapa == "RESPUESTA GLOSA":
+        return POR_SALUD_TOTAL
+    if _IMPORTACION_MASIVA.match(texto or ""):
+        return POR_LA_IMPORTACION
+    if etapa not in ETAPAS_DE_LA_PAGINA:
+        return POR_EL_LIBRO
+    if _DE_LA_LISTA.search(texto or ""):
+        return POR_LA_LISTA
+    if "\t" in (texto or ""):
+        return POR_UNA_FILA
+    return POR_UN_TEXTO
 
 
 def _llevo_el_mapa(entradas: Optional[bytes]) -> Optional[bool]:
     """Si lo que recibió la IA traía el mapa de folios. None si no se puede leer."""
-    return _de_las_entradas(entradas)[0]
+    return _de_las_entradas(entradas).con_mapa
 
 
 def _del_resultado(resultado: Optional[bytes]) -> tuple[Optional[bool], Optional[bool], bool]:
@@ -930,33 +1030,98 @@ def _nombradas(filas: list[tuple], como) -> str:
     return dichas + (f" · y {resto} más" if resto > 0 else "")
 
 
-def _los_sin_numero(sin_fecha: list[Grabado]) -> str:
-    """El renglón de los análisis que llegaron sin número de factura: de qué entidad, y
-    si el texto de la glosa nombraba la factura (07-12-2026)."""
+def _los_sin_numero(sin_fecha: list[Grabado]) -> list[str]:
+    """Los renglones de los análisis que llegaron sin número de factura: de qué entidad,
+    si el texto de la glosa nombraba la factura y por dónde llegaron (07-12-2026)."""
     sueltos = [g for g in sin_fecha if not g.factura]
     entidades = Counter(g.entidad for g in sueltos)
     una = [g for g in sueltos if len(g.facturas_del_texto) == 1]
     varias = sum(1 for g in sueltos if len(g.facturas_del_texto) > 1)
     ninguna = len(sueltos) - len(una) - varias
     nombradas = {g.facturas_del_texto[0] for g in una}
-    partes = []
-    if una:
-        partes.append(
-            f"una sola factura en {len(una)} (de {len(nombradas)} "
-            + ("factura" if len(nombradas) == 1 else "facturas")
-            + ")"
+    if not una and not varias:
+        que_nombraba = (
+            "El texto de la glosa no nombraba la factura."
+            if len(sueltos) == 1
+            else f"En ninguno de los {len(sueltos)} el texto de la glosa nombraba la factura."
         )
-    if varias:
-        partes.append(f"varias en {varias}")
-    if ninguna:
-        partes.append(f"ninguna en {ninguna}")
-    return (
-        f"     De los {len(sueltos)} sin número de factura ("
+    else:
+        partes = []
+        if una:
+            partes.append(
+                f"una sola factura en {len(una)} (de {len(nombradas)} "
+                + ("factura" if len(nombradas) == 1 else "facturas")
+                + ")"
+            )
+        if varias:
+            partes.append(f"varias en {varias}")
+        que_nombraba = (
+            "El texto de la glosa nombraba "
+            + " y ".join(partes)
+            + (f"; en {ninguna}, ninguna." if ninguna else ".")
+        )
+    salida = [
+        f"     Sin número de factura {'llegó' if len(sueltos) == 1 else 'llegaron'} "
+        f"{len(sueltos)} ("
         + ", ".join(f"{e}: {n}" for e, n in entidades.most_common(4))
-        + "): sin el número, el motor no busca el RIPS. El texto de la glosa nombraba "
-        + ", ".join(partes)
-        + "."
+        + "): sin el número, el motor no busca el RIPS. "
+        + que_nombraba,
+        "     Por dónde llegaron (se deduce de la etapa y de la forma del texto: la grabación "
+        "no guarda el camino):",
+    ]
+    caminos = Counter(g.por_donde or "no se sabe (la grabación no se dejó leer)" for g in sueltos)
+    for camino, n in caminos.most_common():
+        donde = DE_DONDE_SALE_LA_FACTURA.get(camino)
+        salida.append(
+            f"       {n} por {camino}" + (f": ahí la factura sale {donde}." if donde else ".")
+        )
+    return salida
+
+
+#: Las entidades que el quality gate manda siempre a Claude, por ser de una «familia
+#: crítica» (`ia_router.enrutar`). Una prueba comprueba que el motor lo siga haciendo.
+ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE = (
+    "FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las "
+    "demás de las Fuerzas Militares"
+)
+
+
+def _escribio_claude(g: Grabado) -> bool:
+    modelo = (g.modelo or "").lower()
+    return modelo.startswith("anthropic/") or "claude" in modelo
+
+
+def _con_el_gate(grabados: list[Grabado]) -> list[str]:
+    """Cuántos análisis pasaron con la bandera del quality gate encendida y quién los
+    escribió (07-12-2026). Con el gate, la glosa «compleja» va primero a Claude, que es
+    la IA de pago, y eso lo mide `MEDIR_QUALITY_GATE.cmd`."""
+    con = [g for g in grabados if g.con_gate]
+    if not con:
+        return []
+
+    def de_claude(lista: list[Grabado]) -> tuple[int, int]:
+        con_ia = [g for g in lista if g.llamadas]
+        return sum(1 for g in con_ia if _escribio_claude(g)), len(con_ia)
+
+    claude, con_ia = de_claude(con)
+    renglon = (
+        "   Con la bandera del quality gate encendida (QUALITY_GATE_ENABLED): "
+        f"{len(con)} de {len(grabados)} análisis."
     )
+    if con_ia:
+        renglon += (
+            f" De los que escribió la IA con ella, Claude (la IA de pago) escribió {claude} "
+            f"de {con_ia}"
+        )
+        sin_claude, sin_con_ia = de_claude([g for g in grabados if g.con_gate is False])
+        renglon += f"; sin ella, {sin_claude} de {sin_con_ia}." if sin_con_ia else "."
+    return [
+        renglon,
+        "     Con el gate, la glosa «compleja» va primero a Claude: toda la de "
+        f"{ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE}, y la de las demás desde $ 1 millón, "
+        "ratificada o extemporánea, con dos códigos o más, sin código o de más de 800 "
+        "letras. Cuánto cuesta lo dice MEDIR_QUALITY_GATE.cmd.",
+    ]
 
 
 def _la_fecha_del_servicio(grabados: list[Grabado]) -> list[str]:
@@ -985,7 +1150,7 @@ def _la_fecha_del_servicio(grabados: list[Grabado]) -> list[str]:
         + "."
     ]
     if sueltos:
-        salida.append(_los_sin_numero(sin_fecha))
+        salida += _los_sin_numero(sin_fecha)
     en_ninguno = [f for f in filas if f[2] == f[3]]
     en_algunos = [f for f in filas if f[2] != f[3]]
     if en_ninguno:
@@ -1097,6 +1262,7 @@ def bloque_de_grabaciones(grabados: list[Grabado]) -> list[str]:
     salida.append(
         "   Quién escribió: " + " · ".join(f"{m}: {n}" for m, n in modelos.most_common(6))
     )
+    salida += _con_el_gate(grabados)
     por_entidad = Counter(g.entidad for g in grabados)
     salida.append(
         "   Por entidad: " + " · ".join(f"{e}: {n}" for e, n in por_entidad.most_common(8))
@@ -1512,6 +1678,21 @@ def bloque_de_los_rips(
     filas = facturas_sin_la_fecha(grabados)
     sueltas = sueltas_por_factura(grabados)
     if not filas and not sueltas:
+        # 07-12-2026: el 07-12 a 35 análisis les faltó la fecha, todos sin número de
+        # factura y sin una factura en el texto, y aquí decía «no le faltó a ninguna».
+        sin_que_buscar = sum(1 for g in grabados if g.con_fecha_del_rips is False and not g.factura)
+        if sin_que_buscar == 1:
+            return [
+                f"{titulo}: le faltó a 1 análisis, que llegó sin número de factura y con un "
+                "texto que no nombraba una sola factura: no hay factura que buscar. Por "
+                "dónde llegó está en el bloque C."
+            ]
+        if sin_que_buscar:
+            return [
+                f"{titulo}: les faltó a {sin_que_buscar} análisis, que llegaron sin número "
+                "de factura y con un texto que no nombraba una sola factura: no hay factura "
+                "que buscar. Por dónde llegaron está en el bloque C."
+            ]
         return [f"{titulo}: en esos días no le faltó a ninguna factura."]
     if not indice.exists():
         return [

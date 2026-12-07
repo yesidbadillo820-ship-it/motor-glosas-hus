@@ -15593,6 +15593,19 @@ Claude; nada está aprobado.
   cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
   → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
   la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+  → *07-12-2026, lo vio Claude* (no es una decisión). La medición de tiempos del PC, de
+  7:56 a 11:20: de 35 escritos que hizo la IA, Claude escribió 22, con 35,5 s por
+  llamada (Groq tardaba 8,8 s el 01-12, sin el gate). No se cambió la IA principal: con la
+  bandera, el gate manda primero a Claude, que es la IA de pago, toda glosa de FAMISANAR,
+  POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las demás de las
+  Fuerzas Militares, y la de las demás entidades desde $ 1 millón, ratificada o
+  extemporánea, con dos códigos o más, sin código o de más de 800 letras
+  (`ia_router.enrutar`). La guía de F6 no lo decía cuando Yesid encendió la bandera; ya lo
+  dice. Va contra G-24 («no le mete un peso más … a Anthropic hasta que el motor funcione
+  al 100 %») si la semana gasta más de lo que él quiera pagar: cuánto va lo dice
+  `MEDIR_QUALITY_GATE.cmd`, que solo lee y se puede correr antes del 09-12. *Decide Yesid:*
+  seguir la semana hasta el 09-12, o apagar el gate antes con el archivo de la reversa
+  (`docs/QUALITY_GATE_F6.md`). *Mientras tanto:* la bandera sigue como él la dejó.
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía

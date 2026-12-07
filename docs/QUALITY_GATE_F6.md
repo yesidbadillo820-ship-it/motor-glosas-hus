@@ -37,6 +37,36 @@ sin motivo, se apaga y se anota.»
 3. **La reversa a mano:** un archivo que apaga el gate sin reiniciar el motor (abajo).
 4. **La medición de la semana:** `tools\MEDIR_QUALITY_GATE.cmd` (abajo).
 
+## Qué glosas manda el gate a Claude, la IA de pago (lo vio Claude el 07-12-2026)
+
+Esta guía no lo decía cuando se encendió la bandera, el 02-12. Con el gate encendido, la IA
+no la escoge el motor como siempre: la escoge el gate (`ia_router.enrutar`), y la glosa que
+él llama «compleja» va primero a Claude, que es la IA de pago:
+
+- **toda** la glosa de FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el
+  Dispensario y las demás de las Fuerzas Militares, valga lo que valga;
+- la de las demás entidades si vale $ 1 millón o más, si es ratificada o extemporánea, si
+  trae dos códigos o más, si no trae código o si su texto pasa de 800 letras.
+
+Sin el gate, a Claude va solo lo que el motor llama crítico (`routing_complejidad`): desde
+$ 10 millones, tres códigos o más, un texto de más de 4.000 letras o una palabra como
+«trasplante» o «tutela».
+
+**Lo que se vio el 07-12-2026**, de 7:56 a 11:20 (`MEDIR_TIEMPOS_DE_ANALIZAR.cmd` en el
+PC): de los 35 escritos que hizo la IA, Claude escribió 22, casi todos de FAMISANAR. Cada
+llamada tardó 35,5 s en promedio, y cada análisis 1 min 27 s. El 01-12, sin el gate, Groq
+tardaba 8,8 s por llamada. Desde ese día la medición de tiempos dice, con la bandera
+encendida, cuántos escribió Claude.
+
+- **Cuánta plata va en la semana** lo dice `tools\MEDIR_QUALITY_GATE.cmd` (abajo). Se puede
+  correr antes de cerrarla, porque solo lee.
+- **Para parar el gasto ya,** el archivo de la reversa apaga el gate sin reiniciar (abajo).
+- **Lo decide Yesid** (P-295 y G-24). Mientras tanto la bandera sigue como él la dejó.
+
+Una prueba (`tests/test_tools/test_medir_tiempos_de_analizar.py`, `TestConElGate`)
+comprueba que el motor siga mandando esas entidades y esos casos a Claude: si alguien lo
+cambia, la prueba avisa para cambiar esta guía.
+
 ## Cómo se enciende
 
 En el PC del motor, en PowerShell normal y sin administrador, **antes de fusionar el PR**.
@@ -92,7 +122,8 @@ además el CSV y el JSON. Solo lee, y no saca nombres ni facturas.
 **«Ningún dictamen puede quedar peor».** Un escrito NO LISTO por el gate no queda peor:
 antes habría salido LISTO sin pasar las revisiones del gate, y ahora se detiene con su
 motivo. Los demás frenos del motor siguen iguales con la bandera o sin ella. Lo que sí
-cuesta más es la plata: cada versión que el gate vuelve a pedir es otra llamada a la IA.
+cuesta más es la plata: cada versión que el gate vuelve a pedir es otra llamada a la IA,
+y el gate manda a Claude las glosas que dice arriba («Qué glosas manda el gate a Claude»).
 Eso es lo que mide la semana.
 
 **Si la bandera se queda** lo decide Yesid con estos números (P-295).
