@@ -263,11 +263,26 @@ codigos para ir cargando glosas».
     los renglones que dicen OK, y en el reporte siguiente los ya cargados
     quedan como «YA_OK_PREVIO».
 
+**Las glosas ya están en SIIFA (07-12, 10:12).** El auditor corrió el piloto y
+el cargue, y subió el reporte (`glosas_cargue.csv`):
+
+- **1.532 respuestas cargadas y 0 errores:** 1.531 en la corrida completa y la
+  del piloto, que el bot saltó. Son $316.031.524 en 381 facturas: SANITAS
+  1.339, Salud Mía 107, EMSSANAR 50, EPS SURA 16, FAMISANAR 16 y Seguros de
+  Vida Sura 4.
+- El reporte trae los mismos 1.532 números del archivo de cargue, en el mismo
+  orden. Los números de seguimiento del 24-11 servían todos.
+- **Tardó 3 minutos 45 segundos:** 0,15 segundos por respuesta, unas 7 por
+  segundo. Se le habían calculado 30 minutos con el ritmo de Socorro del
+  17-11. Con el ritmo de hoy, las 51.983 devoluciones son unas 2 horas en una
+  sola ventana, y cada PARTE, unos 30 minutos. Se le avisó.
+- Este es el caso real que confirma el cruce: lo que armó entró completo.
+
 #### PENDIENTE
-- El resultado de los cargues del ISABU, que corre el auditor en el PC:
-  - el piloto de glosas y las 1.532;
-  - el piloto de devoluciones, y ver en la factura ISFE7150450 si las otras
-    167 copias quedaron respondidas o siguen abiertas;
+- El resultado del cargue de devoluciones del ISABU, que corre el auditor en
+  el PC:
+  - el piloto, y ver en la factura ISFE7150450 si las otras 167 copias
+    quedaron respondidas o siguen abiertas;
   - las hojas de devoluciones: REPRESENTANTES, PARTE_1 a PARTE_4,
     TEXTO_GENERAL y, de últimas, YA_DECIDIDAS_POR_LA_EPS.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
