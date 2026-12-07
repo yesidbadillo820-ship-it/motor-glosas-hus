@@ -3328,6 +3328,47 @@ fue precisando. Lo propio de cada entidad está en su frente.
     En el HUS van como en Dinámica, porque así lo decía esa opción. La otra
     opción era RE9501 para las 91 tardías. → *Sin preguntar:* estas 349 se
     cargan así. *(23-11-2026 · chat, pregunta con opciones)*
+  - **07-12-2026, ISABU.** El ISABU mandó su registro propio de respuestas
+    (`2026_INFORME_RTA.xlsx`), que solo trae glosas.
+    - **Glosas:** van como las respondió el ISABU, con su texto y su fecha de
+      envío. El código lo propuso Claude según lo que el ISABU aceptó: RE9901
+      si no acepta nada, RE9702 si acepta todo y RE9801 si acepta una parte.
+      Lo aceptado quedó aparte hasta que Yesid lo ordenó (ver «Las 1.071»).
+    - **Las 1.071 que el cruce había dejado aparte también se cargan.** Eran
+      953 que cruzaban por factura y valor con otra causal, 56 que el ISABU
+      aceptó ($90.861.147), 29 que no cuadraban peso a peso y 33 de 5
+      facturas que su informe no trae. Yesid: «porque esas 1071 no se
+      subieron arma las respuestas para que se suban deuna vez». → *Sin
+      preguntar:* estas 1.071 se cargan así. *(07-12-2026 · chat)*
+      - *Lo propuso Claude:* una tanda nueva del ISABU se arma igual, y lo
+        que sea aceptar plata se le muestra antes con su valor. Yesid no lo
+        ha fijado como regla.
+      - *Lo propuso Claude:* a las 33 que el informe no trae les va lo que el
+        ISABU le responde a la misma EPS cuando alega eso mismo, sin fecha.
+      - *Lo propuso Claude:* si el ISABU respondió antes de la fecha de
+        formulación que tiene SIIFA, va la fecha de formulación (2 de EPS
+        SURA).
+      - *Lo propuso Claude:* el piloto de las aceptadas va con una pequeña, y
+        no con la primera de la hoja.
+    - **Devoluciones:** Yesid pidió «acorde a estas respuestas arma tu las
+      respuestas de las devoluciones para todas». Claude las arma por motivo,
+      con las palabras que el ISABU ya usó con la misma EPS, y solo cambia
+      «GLOSA» por «DEVOLUCIÓN».
+      - **Se responden todas.** Claude había dejado sin propuesta los motivos
+        que el ISABU nunca respondió, y Yesid ordenó: «tenemos como 52.000
+        items por contestar de devoluciones porque me das dan poco dale a
+        todo». → *Sin preguntar:* en el ISABU no se deja una devolución sin
+        respuesta por falta de argumento.
+      - *Lo propuso Claude:* las que el ISABU nunca respondió llevan su frase
+        general, «ESE ISABU NO ACEPTA DEVOLUCIÓN DEBIDO A QUE SE PRESTARON
+        LOS SERVICIOS», que no contesta lo que alega la EPS.
+      - *Lo propuso Claude:* todas van con RE9601 y con la fecha del día del
+        cargue, porque el ISABU no las había respondido antes.
+      - *Lo propuso Claude:* las copias que la EPS ya decidió (levantadas,
+        reiteradas) van en hoja aparte y se cargan de últimas.
+
+    *(07-12-2026 · chat ·
+    `bitacora/2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`)*
 
 - **OT-09 · CLINICA CHICAMOCHA: MASIVO de trámites con una sola respuesta.**
   Yesid: «trabajemos este excel como se han trabajado los archivos de tramite
@@ -3735,6 +3776,54 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   *(01-12-2026 · chat, preguntas con opciones ·
   `bitacora/2026-12-01_1451_la-previsora-10463056-objeciones-con-la-causal-vieja-homolog.md`)*
+- **OT-16 · SIIFA: la cuenta de cobro del cargue de las clínicas (Socorro,
+  Girón y Guane).**
+  - **El modelo es el Word del auditor.** El 02-12-2026 subió la cuenta de
+    octubre y pidió: «ASI EN ESTE MODELO».
+    - Es la cuenta de una persona natural a ADMINISTRATIVO ELITE, en Calibri de
+      14 puntos y sin tabla. El concepto dice cuántos ítems son y de qué
+      clínica.
+    - No lleva el membrete de SINAC: G-36 no aplica.
+
+    → *Sin preguntar:* la cuenta nueva se arma sobre la última que él mandó.
+    Solo cambian la suma, el concepto y la fecha. Los datos de quien cobra no
+    se copian a este registro ni a la bitácora.
+  - **Cada ítem cargado se cobra a $20:** «sabiendo que el item se cobra a 20
+    pesos» (03-11-2026, `bitacora/2026-11-03_1129_siifa-socorro-cargue-03-11.md`).
+  - **La firma dice ORTEGA, como el encabezado.** El modelo traía «ORTERA», y
+    Yesid pidió el 02-12-2026: «si es ORTEGA corrígela». → *Sin preguntar:* si
+    un modelo vuelve a traer «ORTERA», se corrige.
+  - **Octubre son los 6.960 ítems.** El 02-12-2026 dijo: «la de octubre se
+    cargaron 6.960 items pero esa cuenta de cobro me habia quedado mal solo
+    era el ejemplo de como tenia que salir». Antes había dicho que de octubre
+    solo cobró la cuenta del 23-10 (3.475 ítems, $69.500): «Si de octubre solo
+    cobró la del 23-10, NO MAS».
+    - Octubre se cuenta como en su cuenta de 6.960: los seis archivos de
+      octubre, archivo por archivo. Son 6.960 revisados, de los cuales 3.852
+      se cargaron en SIIFA.
+    - Se le avisó que cargados son 3.852 y no 6.960. El cobro va por los
+      6.960, como él lo pidió.
+  - **La cuenta que vale es la de octubre y noviembre:** 7.989 ítems y
+    $159.780, del 02-12-2026. Reemplaza la del 23-10.
+    - Son los 6.960 de octubre y 1.029 de los archivos de noviembre, que se
+      cargaron el 17 y el 23-11.
+    - Lo subido el 27-10 y el 03-11 (343 ítems) no se repite: viene de los
+      archivos de octubre.
+    - Si la del 23-10 ya se pagó, se cobra la diferencia: $90.280.
+    - El 04-12-2026 pidió «generame un word con esta informacion de lo que
+      hace falta». Se armó la cuenta por el saldo: 4.514 ítems y $90.280,
+      que descuenta la del 23-10 y no la reemplaza.
+      - Lo leyó así Claude: no dijo si la del 23-10 ya se pagó.
+      - Se presenta una sola, la del saldo o la completa.
+    - *Ya no valen*, porque contaban octubre con 3.475 ítems: la de noviembre
+      sola (1.372 ítems, $27.440) y la de octubre y noviembre de 4.847 ítems
+      ($96.940). Las dos son del mismo 02-12.
+    - *Lo propuso Claude:* cada cuenta cobra los ítems de los archivos que
+      llegaron ese mes, contados archivo por archivo, y no repite los de un
+      archivo ya cobrado.
+
+  *(02-12-2026 · chat de ese día ·
+  `bitacora/2026-12-02_1005_siifa-cuenta-de-cobro-de-noviembre.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.

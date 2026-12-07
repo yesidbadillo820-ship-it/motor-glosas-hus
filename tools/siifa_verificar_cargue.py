@@ -21,7 +21,7 @@ USO:
         --excel  "D:\\...\\SIIFA\\respuestas_GLOSAS.xlsx" ^
         --salida "D:\\...\\SIIFA\\verificacion_GLOSAS.xlsx"
 
-    REM Verificar solo lo que el cargue dio por bueno, y sacar constancias
+    REM Verificar solo lo que el cargue dio por cargado, y sacar constancias
     py siifa_verificar_cargue.py ^
         --excel   "D:\\...\\SIIFA\\respuestas_GLOSAS.xlsx" ^
         --reporte "D:\\...\\SIIFA\\reporte_GLOSAS.csv" ^
@@ -133,11 +133,18 @@ def leer_cargado(ruta: Path, hoja: str | None = None) -> list[dict]:
 
 
 def ids_del_reporte(ruta: Path) -> set[int]:
-    """Los ids que el cargue dio por buenos (estado OK en el CSV)."""
+    """Los ids que el cargue dio por cargados: OK, o YA_OK_PREVIO.
+
+    YA_OK_PREVIO es lo que esa corrida saltó porque venía cargado de una
+    anterior —la glosa del piloto, o todo lo que había subido antes de un
+    corte—. Está en SIIFA igual que lo demás. Cuando solo se miraba el OK, eso
+    quedaba sin comprobar y sin su constancia: del reporte real del ISABU del
+    07-12-2026 salían 1.531 de las 1.532, y faltaba la del piloto.
+    """
     ids: set[int] = set()
     with open(ruta, newline="", encoding="utf-8-sig") as f:
         for fila in csv.DictReader(f):
-            if _texto(fila.get("estado")).upper() != "OK":
+            if _texto(fila.get("estado")).upper() not in ("OK", "YA_OK_PREVIO"):
                 continue
             try:
                 ids.add(int(fila["id_seguimiento_factura_glosa"]))
@@ -381,7 +388,11 @@ def main() -> None:
     )
     ap.add_argument("--excel", required=True, help="El mismo Excel que se usó para cargar.")
     ap.add_argument("--hoja", help="Nombre de la hoja (default: la primera).")
-    ap.add_argument("--reporte", help="CSV del cargue: verifica solo las filas que dieron OK.")
+    ap.add_argument(
+        "--reporte",
+        help="CSV del cargue: verifica solo lo que quedó cargado (OK, o saltado "
+        "porque venía cargado de una corrida anterior).",
+    )
     ap.add_argument("--salida", required=True, help="Excel de verificación que se va a escribir.")
     ap.add_argument("--constancias", help="Carpeta donde dejar una constancia PDF por factura.")
     ap.add_argument("--verbose", action="store_true")
@@ -402,7 +413,7 @@ def main() -> None:
     if args.reporte:
         buenos = ids_del_reporte(Path(args.reporte))
         cargado = [c for c in cargado if c["id"] in buenos]
-        logger.info("Del reporte de cargue salieron %d glosas con estado OK.", len(buenos))
+        logger.info("Del reporte de cargue salieron %d glosas cargadas.", len(buenos))
     if not cargado:
         raise SystemExit("\nNo hay glosas que verificar con esos archivos.\n")
 
