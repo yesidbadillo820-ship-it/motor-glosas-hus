@@ -10258,6 +10258,31 @@ mensaje de Yesid del 01-12-2026.
       bajaría de 4,5 a 1 el azul de los botones de Cielo. Están en `TENUES`. *Mientras
       tanto:* tenues (P-292).
     `bitacora/2026-12-04_1658_temas-animados-turquesa-pino-cielo-cobalto-lavanda-y-uva-f12.md`.
+  - **04-12-2026 — F13 hecho: están los 16** (*lo aplicó Claude*, con G-71; rama
+    `opencode/temas-animados-3`): **Orquídea** (la flor que respira), **Rosa** (late como
+    un corazón, con destellos y un pétalo que cae), **Café de Santander** (el vapor del
+    tinto y los granos que ruedan), **Arena** (dunas que se corren y arena que sopla),
+    **Pizarra** (tiza que aparece y se borra, y el polvo) y **Acero** (un brillo en
+    diagonal cada 12 segundos). Con el botón «Pausar el movimiento» junto al de claro y
+    oscuro, y la página de prueba del equipo (`/static/temas-animados.html`).
+    - *Lo propuso Claude al programarlos:* la pausa no se guarda (dura hasta volver a
+      oprimirla o cerrar la página); el botón no sale en «Quieto», con «menos
+      movimiento», al imprimir, ni en la página de siempre abierta dentro de la nueva.
+    - *Las dieciséis cabeceras, seguidas:* en la primera pasada se parecían Orquídea y
+      Uva, y Acero y Azul noche; se rehicieron las barras de Orquídea y de Acero. Después,
+      Claude no encontró dos que se confundan. Falta el ojo de Yesid.
+    - *Lo que mostró, y decide Yesid (P-292):* con la regla estricta, en claro, **Café,
+      Arena y Acero casi no se ven** (se distinguen 4); Grafito, Pino, Cielo y Pizarra
+      quedan tenues (7 a 9). Lo que manda es una letra del propio tema: el color de sus
+      botones o de sus rótulos. *Propuesta de Claude, con números:* no contar ese color al
+      medir el fondo que se mueve, porque va en las pestañas y en los botones, arriba del
+      dibujo; así se verían Café 22, Arena 24, Acero 14, Grafito 14, Pino 40, Cielo 30 y
+      Pizarra 14. Antes de aplicarla habría que medir en el navegador, pantalla por
+      pantalla, que ningún rótulo de ese color quede encima del dibujo. *Mientras tanto:*
+      la estricta, con las capas en `TENUES`.
+      → *07-12-2026:* Yesid la aprobó: «sí, aplica la propuesta de P-292». Cómo quedó, en
+      P-292.
+    `bitacora/2026-12-04_1806_temas-animados-orquidea-rosa-cafe-arena-pizarra-y-acero-la-p.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
@@ -14127,6 +14152,30 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
   `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 
+- **P-311 · La auditoría del motor de Yesid (07-12-2026): dónde entra su plan y lo que
+  queda por decidir.** Yesid auditó el motor y mandó diez hallazgos y un plan en seis fases:
+  «bueno aparte de lo pendiente le hice una auditoria a el motor y estos son los hallazgos
+  que encontre». *(07-12-2026 · Yesid)* El texto completo y lo que comprobó Claude,
+  hallazgo por hallazgo, están en `docs/AUDITORIA_DEL_MOTOR_07122026.md`; el plan, con sus
+  casillas, en `PROYECTO.md` («La auditoría del motor»).
+  - *Lo hizo Claude de una vez, por G-71:* la Fase 0 («esta semana: tapar y medir», sin
+    riesgo), en la rama `opencode/auditoria-fase-0`.
+  - *Decide Yesid:*
+    1. Si el plan va antes de F14 (la medición de cierre del plan único), después o a la
+       par. *Mientras tanto (lo propuso Claude):* la Fase 0 va sola, en su PR, y la Fase 1
+       arranca cuando él diga dónde entra el plan.
+    2. Qué dice el chequeo «profundo» de los programadores cuando están apagados a
+       propósito (`DISABLE_SCHEDULERS=1`). Hoy nunca mira el del pre-análisis: pide un
+       nombre que ese módulo no tiene, y siempre dice «ok». Si se arregla sin más, en un
+       equipo con los programadores apagados diría «degradado» siempre.
+    3. La vida del token (Fase 3): los 480 minutos se pusieron el 10-06-2026 porque con 60
+       los gestores quedaban sin sesión a mitad de turno. Acortarla obliga a renovarlo sin
+       que el gestor lo note.
+    4. SQLite o PostgreSQL: el mismo plan dice que se decide con los números de la Fase 4.
+
+  *(07-12-2026 · este chat ·
+  `bitacora/2026-12-07_0942_auditoria-del-motor-de-yesid-lo-que-se-comprobo-y-la-fase-0.md`)*
+
 ### Consulta Normativa y Liquidador de tarifas
 
 - **P-119 · La lista de 132 normas sin verificar de la biblioteca.**
@@ -15382,6 +15431,37 @@ Claude; nada está aprobado.
     → *04-12-2026:* Yesid mandó arrancar los temas sin parar (G-71), y ya había aprobado de
     antemano lo que Claude proponga para construir (G-68). Se aplica esta propuesta. Sigue
     siendo de Claude: si Yesid quiere 3:1 o animar el fondo, se cambia.
+    → *04-12-2026, con los 16 hechos:* lo más estricto deja casi sin verse, en claro, el
+    fondo de Café, Arena y Acero (se distinguen 4; «se ve» pide 12), y tenues los de
+    Grafito, Pino, Cielo y Pizarra. Los números de cada opción y una propuesta para
+    decidir están en PU-31 (nota «F13 hecho»). *(lo midió Claude · decide Yesid)*
+    → **07-12-2026 — Resuelta: «sí, aplica la propuesta de P-292».** *(07-12-2026 ·
+    Yesid)* Es la propuesta del 04-12: el fondo que se mueve ya no cuenta la letra del
+    color del tema (`--st-azul` y `--st-azul-boton`), porque esa letra va en las pestañas
+    y en los botones, cada uno en su caja. En la barra de arriba sí se sigue contando.
+    - *Lo que se miró antes de aplicarla (Claude, en el navegador):* 17 pantallas de la
+      página nueva y 15 de la de siempre, en claro y en oscuro, con cada tema cuyo tono
+      cambiaba. Dos rótulos de ese color quedaban sobre el fondo de la página: las
+      pestañas de la Bandeja y el mes de «Resumen del mes». Desde ese día llevan el fondo
+      de la página como fondo propio. La pantalla de Tarifas no abrió en el motor de
+      prueba y no se pudo mirar.
+    - *Cómo quedó:* en claro ya no queda ningún fondo tenue: Café 22, Arena 24, Acero 14,
+      Grafito 14, Pino 40, Cielo 30 y Pizarra 14. Océano y Turquesa quedan muy vivos (49
+      y 69), con el mismo tono que ya tenía su barra de arriba.
+    - *Lo interpretó Claude:* se aplicó también en oscuro, porque la propuesta hablaba del
+      color del tema sin distinguir el modo. Ahí se ven más Azul noche, Índigo, Cobalto,
+      Lavanda, Uva, Orquídea y Rosa; Pizarra y Acero siguen tenues (11,7 y 11,4), porque
+      ahí manda la letra tenue del modo oscuro. Si Yesid lo quiere solo en claro, se
+      devuelve el oscuro sin tocar lo demás.
+    - *Lo propuso Claude al aplicarla:* el borde del foco (`--st-azul-vivo`) se sigue
+      contando, a 3 a 1, porque se dibuja por fuera de su caja, encima del fondo. No
+      cambia ningún tono (medido en los 16, en claro y en oscuro).
+    - La prueba del navegador mira que en Inicio, en la Bandeja y en «Resumen del mes»
+      ningún texto del color del tema quede sin su caja, en claro y en oscuro.
+    - Lo de los títulos a 7:1 y animar solo `transform` y `opacity` (la propuesta del
+      02-12) no lo nombró: sigue aplicado y sigue siendo de Claude.
+
+    `bitacora/2026-12-07_0900_temas-animados-p-292-el-fondo-ya-no-cuenta-la-letra-del-colo.md`.
 - **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
   (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
   corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este

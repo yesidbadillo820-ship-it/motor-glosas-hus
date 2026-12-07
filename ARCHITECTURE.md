@@ -1,5 +1,13 @@
 # Arquitectura — Motor de Glosas HUS
 
+> **HISTÓRICO: describe el motor de mayo de 2026** (el de `AUDITORIA.md`, del
+> 20-05-2026), y sus cifras quedaron viejas. Desde entonces el motor dejó Fly.io y
+> corre en el PC de cartera, con SQLite; la página nueva (`static/v2.html`) es la
+> principal y la de siempre se abre dentro de ella (PN-17, PN-20). Lo vigente está en
+> `PROYECTO.md` y en `docs/DECISIONES_DEL_AUDITOR.md`; la auditoría de Yesid del
+> 07-12-2026, en `PROYECTO.md`. No se borra porque hay código y documentos que lo
+> citan.
+
 ## Visión general
 
 Sistema FastAPI de defensa automatizada de glosas médicas para la ESE Hospital Universitario de Santander (HUS). Genera dictámenes técnico-jurídicos usando IA (Claude/Gemini/Groq) conforme al marco normativo colombiano.

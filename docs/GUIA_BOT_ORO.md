@@ -1623,22 +1623,33 @@ entregarlo, y una foto se vuelve un caso del banco, no un script.
 | Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
 | Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
 | Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica y las mismas constantes del script |
-| Que nada se vea mal en ningún minuto | 5 semanas de velas reales de Dukascopy (37.971 minutos, del 25-10 al 04-12) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (38.856 minutos, del 25-10 al 07-12; con cada foto nueva se agregan las de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
 | Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
-| Las fotos | Los números de las 5 capturas del 04-12 (10:58, 13:50, 14:30, 15:22 y 16:21) salen en el banco: el tablero, las etiquetas y su precio |
+| Las fotos | Los números de las 6 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, y la del 07-12 a las 08:47) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
 
-Las semanas armadas están para lo que en 5 semanas reales no pasó: compras de la
+Las semanas armadas están para lo que en las semanas reales no pasó: compras de la
 Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
 con una orden pendiente, y una compra que llega a las 5 velas (en las semanas
 reales todas salieron antes, en el stop).
 
 Las fotos no dan exacto: el banco usa velas de Dukascopy (el bid más 0,03) y
-TradingView, las de Tickmill. Los precios difieren unos centavos, y el ATR de
-200 velas de 1 hora y el cono, un poco más. Las tolerancias (0,40 USD en los
-precios, 0,15 en el stop, 0,025 en el lote, 0,02 R y el 6 % en el cono) salen de
-comparar las 5 fotos. Se probó que con lo que decía el script viejo a las 14:30
-y a las 15:22, con un precio corrido 1 USD o con un filtro de menos, el banco
-falla.
+TradingView, las de Tickmill. Los precios difieren unos centavos (de 0,03 a 0,20
+USD, según el día), y el ATR de 200 velas de 1 hora y el cono, un poco más. Las
+tolerancias (0,60 USD en los precios, 0,15 en el stop, 0,025 en el lote, 0,02 R
+y el 6 % en el cono) salen de comparar las fotos. Con las 5 del 04-12, los
+precios se pasaban hasta 0,40. En la del 07-12 llegaron a 0,56, por dos cosas:
+
+- **El máximo del viernes.** Dukascopy tuvo un pico de 3.796,57 en la vela de
+  las 16:55, el último minuto antes del fin de semana, y Tickmill no. Su máximo,
+  3.796,01, es el de la vela de las 16:56.
+- **El SL de la Ruptura,** que va a 1,1 ATR de 1 hora: el del banco salió 1,5 %
+  más alto. Ese ATR cambia con los datos y con el día desde el que se empieza a
+  contar. Si las velas del banco empezaran de 1 a 9 días después, el del 07-12
+  subiría entre 0,2 % y 0,65 %. No se sabe desde qué día lo cuenta TradingView.
+
+Se probó que el banco falla con lo que decía el script viejo a las 14:30 y a las
+15:22, con un precio corrido 1 USD, con un filtro de menos y con un «frenada»
+que la foto no decía.
 
 Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
 
@@ -1695,6 +1706,23 @@ banco usa la misma distancia mínima del script (el 3,5 % de la vista) y los 46
 caracteres medidos en la captura de las 16:21. Tampoco ve el Probador: el saldo
 de la estrategia sale de toda la historia del gráfico, y el banco usa el de la
 foto. Por eso las fotos siguen sirviendo, como casos.
+
+**La venta de las 08:30 del 07-12 (la foto de las 08:47).** En el Probador, la
+estrategia vendió 0,18 lote al cierre de la vela de las 08:30 y ganó 22,80 USD.
+El saldo pasó de 7.632,82 a 7.655,62, con 3 operaciones cerradas más y una
+ganadora más. Muy probablemente fueron el TP1 y dos partes en la entrada: con
+las velas del banco, vendiendo a las 08:30, el TP1 se toca a las 08:31 y el
+precio vuelve a la entrada a las 08:35.
+
+La réplica no vende a las 08:30, porque con esas velas el cierre quedó 0,05 USD
+encima de la línea del Supertrend. Vende un minuto después, en 3.753,78, y sale
+en el stop a las 08:39 (−1,02 R).
+
+Cuando el cierre pasa a centavos de la línea, la vuelta puede caer en otro minuto
+según de dónde salgan los precios. Con eso, el resultado puede ser otro, como en
+la venta del 01-12 a las 10:00 (sección 16). El banco no lo revisa, porque no ve
+el Probador. El tablero de las 08:47 cuadra igual: a esa hora, los dos ya
+estaban por fuera.
 
 **Cómo se pone.** Igual que en la sección 14:
 

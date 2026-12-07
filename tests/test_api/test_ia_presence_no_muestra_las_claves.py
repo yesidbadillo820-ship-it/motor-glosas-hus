@@ -33,6 +33,23 @@ def test_no_sale_ningun_pedazo_de_las_claves(monkeypatch):
         assert "prefijo" not in d[proveedor]
 
 
+def test_no_dice_el_largo_de_las_claves_ni_nada_mas(monkeypatch):
+    """Auditoría de Yesid, 07-12-2026 (hallazgo 4.4): saber cuántos caracteres tiene
+    una clave ayuda a adivinarla. La ruta solo dice si cada una llegó, y cuál es el
+    proveedor primario: lo que mira el indicador de la pantalla."""
+    from app.main import app
+
+    for nombre, valor in CLAVES.items():
+        monkeypatch.setenv(nombre, valor)
+    with TestClient(app) as c:
+        d = c.get("/sistema/ia-presence").json()
+    assert set(d) == {"primary_ai", "anthropic", "gemini", "groq"}
+    for proveedor in ("groq", "anthropic", "gemini"):
+        assert d[proveedor] == {"cargada": True, "estado": "OK"}
+    for valor in CLAVES.values():
+        assert str(len(valor)) not in str(d), "sale el largo de una clave"
+
+
 def test_lo_que_mira_la_pantalla_sigue_ahi(monkeypatch):
     """El indicador de la IA usa `primary_ai`, `cargada` y `estado`."""
     from app.main import app
