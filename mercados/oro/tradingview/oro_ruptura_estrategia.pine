@@ -93,7 +93,10 @@ numero(float x, int decimales) =>
 tipico = hlc3
 vwapSimple = ta.sma(tipico, vwapVelas)
 volumenTotal = math.sum(nz(volume), vwapVelas)
-vw = vwapConVolumen and volumenTotal > 0 ? math.sum(tipico * nz(volume), vwapVelas) / volumenTotal : vwapSimple
+// La suma va fuera de la condición: math.sum tiene que calcularse en todas las velas (el compilador de TradingView
+// lo avisaba, 04-12-2026). El resultado es el mismo.
+sumaPonderada = math.sum(tipico * nz(volume), vwapVelas)
+vw = vwapConVolumen and volumenTotal > 0 ? sumaPonderada / volumenTotal : vwapSimple
 atrStop = ta.atr(atrLargo)
 maximo = ta.highest(high, maximoVelas)   // incluye la vela que acaba de cerrar
 

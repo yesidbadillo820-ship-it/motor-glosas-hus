@@ -27,7 +27,7 @@ carpeta de soportes de cada factura en el share de facturacion electronica
     Factura | Régimen | RIPS_Atencion | RIPS_Egreso | Factura_Ingreso |
     Factura_Egreso | Alerta_Diferencia (SI/NO) + columnas de apoyo.
 
-USO tipico (PowerShell, desde C:\\temp-notas):
+USO tipico (PowerShell, desde C:\\motor-glosas\\repo):
 
     py tools\\clasificar_regimen_coosalud.py `
         --excel "D:\\USUARIO CARTERA\\Downloads\\COOSALUD PARA BRAYAN.xlsx" `

@@ -13,7 +13,7 @@ Este bot los mete **cada uno en la carpeta de su factura**, y **crea la carpeta
 si no existe**. El número de factura se toma del comienzo del nombre del
 archivo (`HUS` seguido de dígitos), que es como los nombra el equipo.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     REM 1) PRIMERO en simulación: muestra qué haría y no toca nada.
     py tools\\organizar_soportes_por_factura.py --carpeta "Z:\\...\\CAROLINA"

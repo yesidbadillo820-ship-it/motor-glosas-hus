@@ -32,10 +32,11 @@
 
 ## 3) Repositorio
 
-- **Path local en Windows:** `C:\temp-notas`
-- **Repo:** `motor-glosas-hus`
-- **Branch:** `claude/excel-reconciliation-data-9Bnpj`
-- Antes de cada corrida: `cd C:\temp-notas; git pull`
+- **Path local en Windows:** `C:\motor-glosas\repo` (desde el 15-09-2026; la
+  vieja `C:\temp-notas` ya no se usa).
+- **Repo:** `motor-glosas-hus`, rama principal `motor-glosas`.
+- Para actualizar el PC: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+  (sesión normal, con ningún bot corriendo). Nunca `git pull` a mano.
 
 ## 4) Credenciales (env vars)
 
@@ -572,8 +573,7 @@ $lista3 = "$d\notas_3_pendientes.csv"
   [PSCustomObject]@{"NOTA CREDITO"="311147"; "FACTURA HUS"="HUS411234"}
 ) | Export-Csv $lista3 -NoTypeInformation -Encoding UTF8
 
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 py tools\cargar_soportes_simed.py `
   --destino "$d\NOTAS" `

@@ -468,6 +468,23 @@ def test_el_resumen_cuenta_cada_devolucion_una_vez():
     assert glosa[2:] == (2, 1, 1, 500)
 
 
+def test_la_hoja_resumen_no_pierde_los_centavos_de_cada_renglon(tmp_path):
+    """La hoja RESUMEN daba $38 menos en las glosas del ISABU (25-11-2026): recortaba cada
+    renglón. Tres glosas de 1.000,40 son 3.001,20: el grupo y el TOTAL dicen 3.001."""
+    filas = [_fila("ISFE1", "GLOSA", 1000.4, "NO") for _ in range(3)]
+    for f in filas:
+        f.setdefault("id_seguimiento_factura_glosa", id(f))
+    assert rep._resumen(filas)[0][2:] == (3, 1, 3, 3001)
+    ruta = tmp_path / "informe.xlsx"
+
+    rep.escribir_xlsx(filas, ruta)
+
+    from openpyxl import load_workbook
+
+    valores = [[c.value for c in fila] for fila in load_workbook(ruta)["RESUMEN"].iter_rows()]
+    assert next(v for v in valores if v[0] == "TOTAL")[5] == 3001
+
+
 def test_la_hoja_resumen_trae_el_total_y_explica_el_valor(tmp_path):
     filas = [_fila("DHMB1", "DEVOLUCION", 1_000_000) for _ in range(3)]
     filas.append(_fila("DHMB2", "GLOSA", 500, "NO"))

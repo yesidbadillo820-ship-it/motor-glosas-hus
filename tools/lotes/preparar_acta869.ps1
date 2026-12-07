@@ -17,7 +17,7 @@
 # NO carga nada al SIMED: eso se decide viendo el reporte (piloto primero).
 #
 # Uso:
-#   cd C:\temp-notas
+#   cd C:\motor-glosas\repo
 #   powershell -ExecutionPolicy Bypass -File tools\lotes\preparar_acta869.ps1
 #   (opcional: -Zip "C:\ruta\al\archivo.zip" si no esta en Downloads)
 

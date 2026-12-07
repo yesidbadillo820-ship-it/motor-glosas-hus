@@ -30,7 +30,9 @@ solo agregan razones:
      - sin código de respuesta, pero con su escrito, sin nada aceptado y
        RESPONDIDA o RATIFICADA → no aceptar: el hospital ya la defendió. Así
        quedan las que el motor contesta solo: su escrito no guarda el código
-       (PN-54, 19-11-2026). A la glosa no se le escribe ningún código.
+       (PN-54, 19-11-2026). A la glosa no se le escribe ningún código. Desde el
+       04-12-2026 el escrito se reconoce por su texto, no por su fecha: el
+       letrero de «pendiente» no cuenta, y el escrito sin fecha sí.
 2. **Si no hay trámite, la posición del motor según el tipo de glosa**:
      - pertinencia (CL) → la decide el médico auditor;
      - cobertura (CO) → no aceptar, que es lo que el motor responde por
@@ -148,14 +150,30 @@ def _desde_el_tramite(glosa: dict, objetado: float) -> Optional[Sugerencia]:
     # PN-54 (Yesid, 19-11-2026): «La sugerencia de la mesa también mira lo que el
     # motor contestó solo. No se le pone a la glosa un código que nadie
     # escribió». El contestado automático solo defiende y no guarda el código.
+    #
+    # 04-12-2026 (Radiografía de cartera, primera corrida en el PC; lo propuso
+    # Claude): la regla sabía que había escrito solo por su FECHA, y 5.314 glosas
+    # en disputa tenían el escrito sin ella (lo escrito antes de P-194, el
+    # 11-11-2026, y los caminos que no la anotan). Salían por el tipo de glosa:
+    # $15.131 millones en «Revisar antes de decidir». Ahora manda el texto: hay
+    # escrito si no es el letrero de «pendiente» (`con_escrito`, con
+    # `detector_requiere_soportes.sin_dictamen_real`). La fecha queda en la razón.
     escrito_del = str(glosa.get("escrito_en") or "")[:10]
-    if not codigo and escrito_del and estado in _CONTESTADA and aceptado <= _TOL:
+    con_escrito = glosa.get("con_escrito")
+    if con_escrito is None:  # quien no lo dice: como antes, por la fecha
+        con_escrito = bool(escrito_del)
+    if not codigo and con_escrito and estado in _CONTESTADA and aceptado <= _TOL:
+        cuando = (
+            f"escrito del {escrito_del}"
+            if escrito_del
+            else "el motor no guardó la fecha del escrito"
+        )
         return Sugerencia(
             NO_ACEPTAR,
             TITULOS[NO_ACEPTAR],
             [
-                f"En el trámite, el hospital contestó esta glosa sin aceptar nada (escrito "
-                f"del {escrito_del}), {gl}: la defendió por escrito. El escrito no quedó con "
+                f"En el trámite, el hospital contestó esta glosa sin aceptar nada "
+                f"({cuando}), {gl}: la defendió por escrito. El escrito no quedó con "
                 "código de respuesta, como pasa cuando el motor la contesta solo. En la mesa "
                 "se sostiene esa respuesta."
             ],
@@ -340,6 +358,20 @@ def _historial(db: Any, mesa: Any, codigos: set[str]) -> dict[str, dict]:
     return salida
 
 
+def historial_de_la_entidad(
+    db: Any, nit: str, razon_social: str, codigos: set[str]
+) -> dict[str, dict]:
+    """El mismo historial, sin una mesa abierta: lo pide la Radiografía de cartera
+    (04-12-2026) para preparar la próxima mesa con cada entidad. La entidad es la de
+    las mesas cerradas con ese NIT o con ese nombre."""
+    from types import SimpleNamespace
+
+    entidad = SimpleNamespace(
+        id=0, nit=(nit or "").strip(), razon_social=(razon_social or "").strip()
+    )
+    return _historial(db, entidad, codigos)
+
+
 def _dia_del_escrito(momento: Any) -> str:
     """El día en Bogotá en que se hizo el escrito (AAAA-MM-DD), o vacío."""
     from app.services.inicio_del_mes import dia_bogota
@@ -360,22 +392,39 @@ def _glosas_del_tramite(db: Any, lineas: list) -> dict[int, dict]:
     ids = {x.glosa_id for x in lineas if x.glosa_id}
     if not ids:
         return {}
-    salida = {}
-    for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all():
-        salida[g.id] = {
-            "id": g.id,
-            "factura": g.factura or "",
-            "codigo_glosa": g.codigo_glosa or "",
-            "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
-            "estado": g.estado or "",
-            "valor_objetado": g.valor_objetado or 0.0,
-            "valor_aceptado": g.valor_aceptado or 0.0,
-            "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
-            # PN-54: de qué día es el escrito de la respuesta. La regla solo
-            # necesita saber que existe; el texto no viaja en la sugerencia.
-            "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
-        }
-    return salida
+    return {
+        g.id: datos_de_la_glosa(g)
+        for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(sorted(ids))).all()
+    }
+
+
+def datos_de_la_glosa(g: Any) -> dict:
+    """Lo que la regla 1 lee de una glosa del motor. Lo usan la mesa y la Radiografía
+    de cartera (04-12-2026), para que las dos sugieran con los mismos datos."""
+    return {
+        "id": g.id,
+        "factura": g.factura or "",
+        "codigo_glosa": g.codigo_glosa or "",
+        "codigo_respuesta": getattr(g, "codigo_respuesta", "") or "",
+        "estado": g.estado or "",
+        "valor_objetado": g.valor_objetado or 0.0,
+        "valor_aceptado": g.valor_aceptado or 0.0,
+        "numero_nota_credito": getattr(g, "numero_nota_credito", "") or "",
+        # PN-54: de qué día es el escrito de la respuesta. La regla solo
+        # necesita saber que existe; el texto no viaja en la sugerencia.
+        "escrito_en": _dia_del_escrito(getattr(g, "dictamen_generado_en", None)),
+        # Si existe lo dice el texto, no la fecha (04-12-2026): el letrero de
+        # «pendiente de análisis» o «requiere soportes» no es un escrito.
+        "con_escrito": _hay_escrito(getattr(g, "dictamen", None)),
+    }
+
+
+def _hay_escrito(dictamen: Any) -> bool:
+    """El criterio del motor para todo lo que se radica (14-10-2026): vacío o con el
+    letrero, la glosa sigue sin respuesta."""
+    from app.services.detector_requiere_soportes import sin_dictamen_real
+
+    return not sin_dictamen_real(str(dictamen or ""))
 
 
 def _sugerir_linea(x: Any, glosas: dict, historial: dict, soportes: dict) -> dict:

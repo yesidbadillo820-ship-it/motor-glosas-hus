@@ -14,8 +14,7 @@ se colgaba).
 ## Flujo recomendado (2 pasos)
 
 ```powershell
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 
 # PASO 1 — Indexar una vez (podés pasar varias carpetas de meses distintos).
 #          El lote actual se radicó entre nov-2025 y mar-2026, así que incluí

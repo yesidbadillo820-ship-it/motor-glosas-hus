@@ -141,12 +141,26 @@ jobs:
           # runner. Medido en la suite completa: de 13 min a 3 min 38 s.
           pip install pytest-xdist
 
+      # 04-12-2026 — NODE, PARA LAS PRUEBAS DE NAVEGADOR. La prueba de la
+      # landing (static/glosas-a-tiempo.html) corre la página en un Chromium
+      # de verdad y se SALTA si no encuentra `playwright` en los módulos
+      # globales de node. El flujo no lo instalaba, así que en el CI esa
+      # prueba nunca corrió y su verde no decía nada de la página.
+      #
+      # El node lo pone este paso y no la imagen del runner: así la versión no
+      # cambia sola el día que GitHub actualice la imagen. El paquete y el
+      # navegador los instala el paso siguiente, que es el mismo que usa el
+      # gate local (`scripts/preparar_entorno_pruebas.sh`).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       # LibreOffice completo (Writer/Calc/Draw/Impress) y extract-msg. El
       # mismo script sirve en un contenedor de desarrollo, para que la suite
       # dé el mismo resultado en el PC del que trabaja y en el CI. Antes esta
       # instalación vivía solo acá y en local fallaban doce pruebas por
       # razones que no tenían nada que ver con el código.
-      - name: Preparar herramientas de prueba (LibreOffice, extract-msg)
+      - name: Preparar herramientas de prueba (LibreOffice, extract-msg, Playwright)
         # 04-11-2026 — TOPE DE TIEMPO. Casi siempre este paso tarda menos de un
         # minuto (medido ese día: de 21 a 48 segundos por máquina). Pero en la
         # corrida 41900358187, la de la fusión del PR #1069, una máquina tardó

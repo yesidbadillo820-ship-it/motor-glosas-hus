@@ -993,24 +993,75 @@ def para_auditar(db: Session, glosa: GlosaRecord) -> Any:
     conceptos = _conceptos_de(db, glosa.id)
     if not conceptos or not manda_lo_de_los_conceptos(glosa, conceptos):
         return glosa
+    return vista_para_radicar(glosa, conceptos, copias_de(db, conceptos))
+
+
+class VistaParaRadicar:
+    """La glosa del libro con el escrito de sus conceptos y el código de quien los
+    contesta. Lo demás se le pregunta a la glosa."""
+
+    def __init__(self, base: Any, dictamen: str, codigo_respuesta: str) -> None:
+        self._base = base
+        self.dictamen = dictamen
+        self.codigo_respuesta = codigo_respuesta
+
+    def __getattr__(self, nombre: str) -> Any:
+        return getattr(self._base, nombre)
+
+
+def vista_para_radicar(glosa: Any, conceptos: list, copias: dict) -> Any:
+    """Lo de `para_auditar`, con los conceptos y sus copias ya leídos (`copias_de`).
+    Así lo usan también los que leen muchas glosas (`vistas_para_radicar`)."""
+    if not conceptos or not manda_lo_de_los_conceptos(glosa, conceptos):
+        return glosa
     contestados = [c for c in conceptos if _es_escrito(c.dictamen_html)]
-    copias = copias_de(db, conceptos)
     codigos = [
         str(getattr(copias.get(c.id), "codigo_respuesta", "") or "").strip().upper()
         for c in conceptos
     ]
     codigo = max(sorted(set(codigos)), key=codigos.count) if all(codigos) else ""
+    return VistaParaRadicar(glosa, "\n".join(c.dictamen_html for c in contestados), codigo)
 
-    class _Vista:
-        def __init__(self, base: GlosaRecord) -> None:
-            self._base = base
-            self.dictamen = "\n".join(c.dictamen_html for c in contestados)
-            self.codigo_respuesta = codigo
 
-        def __getattr__(self, nombre: str) -> Any:
-            return getattr(self._base, nombre)
+#: Cuántas glosas se leen de una vez en `vistas_para_radicar`.
+TANDA_DE_VISTAS = 500
 
-    return _Vista(glosa)
+
+def vistas_para_radicar(
+    db: Session, glosas: Iterable[Any], *, tanda: int = TANDA_DE_VISTAS
+) -> Iterable[Any]:
+    """`para_auditar` para muchas glosas, en el mismo orden: dos consultas por tanda y no
+    dos por glosa. Lo pidió la Radiografía de cartera (04-12-2026): en el PC, 2.830 de
+    las glosas que la mesa mandaba a revisar no tenían código propio, como la glosa del
+    libro, que tiene su escrito en sus conceptos."""
+    lote: list[Any] = []
+    for g in glosas:
+        lote.append(g)
+        if len(lote) >= max(1, tanda):
+            yield from _vistas_de_la_tanda(db, lote)
+            lote = []
+    if lote:
+        yield from _vistas_de_la_tanda(db, lote)
+
+
+def _vistas_de_la_tanda(db: Session, glosas: list[Any]) -> Iterable[Any]:
+    ids = sorted({g.id for g in glosas if getattr(g, "id", None)})
+    conceptos: dict[int, list[ConceptoGlosaRecord]] = {}
+    if ids:
+        for c in (
+            db.query(ConceptoGlosaRecord)
+            .filter(ConceptoGlosaRecord.glosa_id.in_(ids))
+            .order_by(ConceptoGlosaRecord.id)
+        ):
+            conceptos.setdefault(c.glosa_id, []).append(c)
+    mandan = {
+        g.id
+        for g in glosas
+        if conceptos.get(g.id) and manda_lo_de_los_conceptos(g, conceptos[g.id])
+    }
+    copias = copias_de(db, [c for gid in sorted(mandan) for c in conceptos[gid]])
+    for g in glosas:
+        yield vista_para_radicar(g, conceptos[g.id], copias) if g.id in mandan else g
 
 
 # ── El papel de la glosa del libro ───────────────────────────────────────────

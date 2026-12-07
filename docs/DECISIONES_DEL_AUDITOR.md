@@ -243,6 +243,14 @@ decida (mandamiento 9 de `CLAUDE.md`).
     `\\Prime\radicacion_2026` dejarla y quitar la de Y:, de esta ruta si nos
     sirve para saber el soporte que se radico». *(03-11-2026, chat, al ver la
     bandeja con casi todos los pacientes en «Sin dato»)*
+    - *04-12-2026 (lo aplicó Claude; no es decisión nueva):* la ficha de la Bandeja leía
+      el RIPS de net22 desde el 03-11, pero el **análisis de la glosa** seguía buscándolo
+      solo en `\\Prime\radicacion_2026`. Sin RIPS no hay fecha del servicio (P-45), y el
+      01-12 eso hizo que la IA escribiera dos veces en 154 de 239 análisis (P-309). Ahora
+      el análisis busca primero en radicación y, si ahí no hay un RIPS que dé la fecha, en
+      net22, en la carpeta de la factura. *Cómo se aplica lo propuso Claude:* radicación
+      primero; los meses donde se busca son los de la ficha de la Bandeja; 3 segundos de
+      espera por servidor (`bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`).
 
   → *Sin preguntar:* usarlas tal cual. La carpeta de Y: de un mes nuevo se
   confirma con un listado. *(07-10 y 09-10-2026 · chat L1573, L1684, L2840 y
@@ -1242,6 +1250,44 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
   *(04-12-2026 · este chat ·
   `bitacora/2026-12-04_0915_la-hus0000568991-y-como-vamos-de-radicacion-desde-el-motor.md`)*
+- **G-71 · Todos los pendientes, de una vez y sin parar.** Yesid, 04-12-2026. Preguntó
+  «en que va lo de los temas animados?». Se le contestó que no habían empezado porque él
+  los dejó para la semana 4 (PU-08), y dijo: «no haz todo de una vez todo el trabajo todos
+  los pendientes irlos desarrollando de una vez sin necesidad de parar».
+  - → *Sin preguntar:* los pendientes se desarrollan uno tras otro, sin esperar su visto
+    bueno entre uno y otro.
+  - → Los temas animados (F11 a F13) arrancan ya: **ya no esperan la semana 4**. Cambia
+    PU-08.
+  - *Lo que entiende Claude que no cambia (no lo dictó así Yesid):*
+    - lo clínico, lo legal y la plata que compromete al hospital siguen siendo suyos
+      (mandamiento 9). Por ejemplo, P-185;
+    - los robots de portal y de DGH, solo con su piloto y su orden (G-31);
+    - un PR por lote, con la batería en VERDE (PU-33, G-68), y sin fusionarlo;
+    - la regla con que se aceptan los temas (PU-31).
+  - *Lo propone Claude:* el piloto Azul noche sale primero, en su PR, para que lo vea. Los
+    demás temas se siguen programando sin esperar. Si el piloto no le gusta, se corrige ahí
+    y en los que ya estén.
+  - *Lo propone Claude (P-292):* en los dos límites que estaban sin decidir se aplica lo
+    más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
+
+  *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
+- **G-72 · Un solo script del oro, probado antes de entregarlo; no uno por foto.** Yesid,
+  04-12-2026, después de recibir ese día un script nuevo y un PR por cada captura de
+  TradingView: «si le subo mil fotos me va a abrir mil PR con mil SCRITP osea que mamada, la
+  idea es hacer algo que pase pruebas que con un solo scritp ya estemos seguros de que va a
+  funcionar porque no se que hace entregandome un script en cada foto».
+  - → *Sin preguntar:* una captura no trae un script ni un PR. El script se entrega uno solo,
+    cuando pasa las pruebas.
+  - *Lo propuso Claude (así quedó el 04-12):*
+    - las pruebas son el banco de `tests/test_mercados/test_oro_banco_script.py`: el script
+      compila sin errores ni avisos en el compilador de TradingView, y el mapa y el tablero no
+      se ven mal en ningún minuto de 5 semanas reales y de semanas armadas (guía del bot,
+      sección 19, «El banco de pruebas»);
+    - cada foto se vuelve un caso del banco (`tests/golden/oro_capturas_tradingview.json`), y
+      lo que haya que arreglar va al PR que esté abierto.
+
+  *(04-12-2026 · chat del oro ·
+  `bitacora/2026-12-04_1810_oro-el-banco-de-pruebas-del-script-un-solo-script-y-las-foto.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1254,6 +1300,10 @@ decida (mandamiento 9 de `CLAUDE.md`).
   avisa y se aplica (G-19).
 - Traer un arreglo al PC con `git reset --hard` a la rama (16-09): desde el
   24-09 vale G-09.
+- Esperar la semana 4 para los temas animados (PU-08, 01-12): desde el 04-12 arrancan ya
+  (G-71).
+- Un script del oro y un PR por cada captura de TradingView (hasta el 04-12): desde ese día
+  las capturas son casos del banco y el script sale uno solo, probado (G-72).
 
 ---
 
@@ -7470,6 +7520,14 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
     - La glosa no se toca: no se le escribe ningún código.
     - La que pide soportes (sin escrito de verdad) sigue saliendo por el tipo
       de glosa, como antes.
+    - *04-12-2026 (lo propuso Claude, con el diagnóstico de la Radiografía de
+      cartera en el PC):* el escrito se reconoce por su texto, no por su fecha.
+      Las 5.314 glosas en disputa que la mesa mandaba a «Revisar antes de
+      decidir» ($15.131 millones) no tenían la fecha del escrito. Ahora cuenta
+      el escrito sin fecha, y la razón lo dice. El letrero de «pendiente de
+      análisis» o «requiere soportes» no cuenta, aunque tenga fecha
+      (`detector_requiere_soportes.sin_dictamen_real`). No es una decisión
+      nueva: es lo que ya dice la de arriba, «contestada por escrito».
 
   *(19-11-2026 · chat de ese día · `app/services/sugerencia_mesa.py` · `bitacora/2026-11-19_1219_recorrido-la-fecha-real-de-recepcion-la-importacion-masiva-y.md`)*
 - **PN-55 · La «Importación masiva» tampoco guarda glosas sin fecha de
@@ -9827,6 +9885,9 @@ mensaje de Yesid del 01-12-2026.
 - **PU-08 · Pregunta b: los temas animados van en la semana 4.** «Temas
   animados: van en la semana 4, en el orden del plan (F11, F12, F13). No se adelantan a la
   semana 1: primero el reloj y la ficha, que es donde está el dinero.» *(01-12-2026 · ídem)*
+  → *Cambiada por Yesid el 04-12-2026 (G-71):* «haz todo de una vez… sin necesidad de
+  parar». Arrancan ya, en el mismo orden: F11, F12, F13. El reloj y la ficha (F1 y F3) ya
+  estaban entregados.
 - **PU-09 · Pregunta c: el cifrado no se enciende ahora.** «Cifrado (F7): no
   se enciende ahora. CAMPOS_CIFRADOS se queda como está hasta que haya acompañamiento de
   Sistemas y respaldo verificado, porque toca datos de pacientes en la base viva. F7 en
@@ -10185,6 +10246,89 @@ mensaje de Yesid del 01-12-2026.
   - *Aviso de Claude:* en dos límites más, la regla y el plan no ponen lo mismo, y el
     bloque del 02-12 no los nombra: el contraste de los títulos (h) y qué se puede animar
     (d). Están en P-292, sin decidir.
+  - **04-12-2026 — el piloto está hecho** (*lo aplicó Claude*; Yesid mandó arrancar: «haz
+    todo de una vez… sin necesidad de parar»). El motor de los temas, el control «Quieto /
+    Suave / Festivo» y Azul noche, en la rama `opencode/temas-animados-1`
+    (`docs/TEMAS_ANIMADOS.md`,
+    `bitacora/2026-12-04_1528_temas-animados-el-motor-y-el-piloto-azul-noche.md`). Falta el
+    paso 2: que Yesid lo mire en el PC.
+    - Se aplicó lo más estricto de los dos límites: títulos a 7:1, y solo `transform` y
+      `opacity`.
+    - *Lo propuso Claude al programarlo, y falta que Yesid lo confirme:*
+      - sin escoger nada, queda en «Suave»;
+      - con el disfraz de temporada puesto no sale el adorno de la cabecera; el fondo sí;
+      - qué letra se mide encima de cada capa. Se midió en el navegador, en cinco
+        pantallas: sobre el fondo de la página van el título de la pantalla (7:1) y la
+        letra (4,5:1); en la cabecera no hay títulos, todo es letra (4,5:1);
+      - en «Analizar» el fondo que se mueve se quita, en vez de taparlo con un color: así
+        el papel no cambia ni un tono.
+    - *Lo que mostró el piloto, y decide Yesid:* con los títulos a 7:1, **en oscuro el
+      fondo queda tenue** (el azul de las estrellas no puede ser más claro). Medido: el
+      tono más vivo que cumple se distingue 42 del fondo; con ese azul medido como letra
+      (4,5:1), 54; sin contar la letra tenue, 85. *Mientras tanto:* el estricto.
+    - *Para los temas que faltan* (cuenta de `tools/temas_animados.py`, 04-12): con 7:1,
+      en claro casi no se distinguen el fondo de Cielo y el de Café (8 y 10; se ve desde
+      12). Los demás pasan. *Corrección de Claude:* primero había anotado «los verdes y
+      las arenas», con una cuenta más burda que solo probaba tonos grises; la cuenta
+      exacta lo desmintió.
+  - **04-12-2026 — F11 completo** (*lo aplicó Claude*, con G-71; después del piloto,
+    que Yesid fusionó ese día en el #1429; rama `opencode/temas-animados-1-resto`): **Océano** (el grabado de una
+    ola que rompe y burbujas), **Índigo** (tres cortinas de aurora) y **Grafito** (papel
+    milimetrado que se traza y la punta del lápiz que lo recorre). Cada uno con su micro:
+    la tarjeta que sube, el renglón del menú que se corre y la pestaña que sube.
+    - *Lo propuso Claude al programarlos:*
+      - las micros van todas dentro de «sin menos movimiento» del sistema;
+      - el tono de las capas no se satura más que una vez y media el color del tema: los
+        temas grises se quedan grises. Con eso cambian las cuentas de Cielo y Café que
+        se anotaron arriba, y se miden otra vez cuando se hagan.
+    - *Lo que mostró, y decide Yesid:* **la rejilla de Grafito queda tenue en claro**: se
+      distingue 7 de su fondo, y «se ve» pide 12. Un gris no puede ser más oscuro sin que
+      la letra secundaria del tema baje de 4,5 a 1. Queda anotada en el programa
+      (`TENUES`) y la prueba no la deja callada. *Mientras tanto:* tenue.
+    `bitacora/2026-12-04_1551_temas-animados-oceano-indigo-y-grafito-f11-completo.md`.
+  - **04-12-2026 — F12 hecho** (*lo aplicó Claude*, con G-71; rama
+    `opencode/temas-animados-2`): **Turquesa** (la gota que abre anillos en el agua),
+    **Pino** (el bosque con la bruma y las agujas que caen), **Cielo** (el sol con su halo
+    y dos nubes), **Cobalto** (las pistas de circuito que se encienden en orden),
+    **Lavanda** (las espigas que se mecen y los pétalos que flotan) y **Uva** (el racimo
+    con su brillo y el mosto que hierve). Cada uno sale de su línea del punto 6 del plan.
+    - *Lo propuso Claude al programarlos:*
+      - cada tema escribe sus tonos en un solo renglón, el claro y el oscuro juntos, para
+        que los 16 quepan en 30 KB;
+      - la firma va en la franja de arriba y en la de abajo de la barra, que es lo que no
+        tapan el buscador y los botones.
+    - *Las diez cabeceras, seguidas* (el plan pide rehacer una si dos se confunden): Claude
+      las miró en claro y en oscuro y no encontró dos que se confundan. Falta el ojo de
+      Yesid.
+    - *Lo que mostró, y decide Yesid:* **Pino y Cielo quedan tenues en claro**, como
+      Grafito: se distinguen 9 y 8 de su fondo, y «se ve» pide 12. Un verde más marcado
+      bajaría de 7 a 1 el verde oscuro de los rótulos de Pino; un celeste más marcado
+      bajaría de 4,5 a 1 el azul de los botones de Cielo. Están en `TENUES`. *Mientras
+      tanto:* tenues (P-292).
+    `bitacora/2026-12-04_1658_temas-animados-turquesa-pino-cielo-cobalto-lavanda-y-uva-f12.md`.
+  - **04-12-2026 — F13 hecho: están los 16** (*lo aplicó Claude*, con G-71; rama
+    `opencode/temas-animados-3`): **Orquídea** (la flor que respira), **Rosa** (late como
+    un corazón, con destellos y un pétalo que cae), **Café de Santander** (el vapor del
+    tinto y los granos que ruedan), **Arena** (dunas que se corren y arena que sopla),
+    **Pizarra** (tiza que aparece y se borra, y el polvo) y **Acero** (un brillo en
+    diagonal cada 12 segundos). Con el botón «Pausar el movimiento» junto al de claro y
+    oscuro, y la página de prueba del equipo (`/static/temas-animados.html`).
+    - *Lo propuso Claude al programarlos:* la pausa no se guarda (dura hasta volver a
+      oprimirla o cerrar la página); el botón no sale en «Quieto», con «menos
+      movimiento», al imprimir, ni en la página de siempre abierta dentro de la nueva.
+    - *Las dieciséis cabeceras, seguidas:* en la primera pasada se parecían Orquídea y
+      Uva, y Acero y Azul noche; se rehicieron las barras de Orquídea y de Acero. Después,
+      Claude no encontró dos que se confundan. Falta el ojo de Yesid.
+    - *Lo que mostró, y decide Yesid (P-292):* con la regla estricta, en claro, **Café,
+      Arena y Acero casi no se ven** (se distinguen 4); Grafito, Pino, Cielo y Pizarra
+      quedan tenues (7 a 9). Lo que manda es una letra del propio tema: el color de sus
+      botones o de sus rótulos. *Propuesta de Claude, con números:* no contar ese color al
+      medir el fondo que se mueve, porque va en las pestañas y en los botones, arriba del
+      dibujo; así se verían Café 22, Arena 24, Acero 14, Grafito 14, Pino 40, Cielo 30 y
+      Pizarra 14. Antes de aplicarla habría que medir en el navegador, pantalla por
+      pantalla, que ningún rótulo de ese color quede encima del dibujo. *Mientras tanto:*
+      la estricta, con las capas en `TENUES`.
+    `bitacora/2026-12-04_1806_temas-animados-orquidea-rosa-cafe-arena-pizarra-y-acero-la-p.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
@@ -10631,6 +10775,14 @@ aquí y pasa a su frente.
     La copia local está en `D:\USUARIO CARTERA\Documents\GI-33-5595-2026\`.
     O sea: en el mes del cierre, dentro de COOSALUD y de «RESPUESTA GLOSA
     INICIAL», con la subcarpeta SOPORTES.
+    *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
+  - *Lo vio Claude en el PC el 26-11-2026:* escrita como
+    `\\Prime\servidor_cartera_glosas\…`, la ruta de un pantallazo dentro de
+    SOPORTES de un GI de octubre llega a 261 letras. Windows no pasa de 259, así
+    que el bot no lo ve ni lo puede copiar (`WinError 3`). La carpeta, de 240,
+    sí se ve, y por eso parece vacía. Con la letra Z: son 232.
+    *Lo propuso Claude:* un bot que escribe o mira archivos dentro de esas
+    carpetas entra por `Z:\…`, o por `\\?\UNC\Prime\…` si la letra no está.
     *(`bitacora/2026-11-26_0841_gi-y-carpeta-de-9-facturas-…`)*
 - **P-13 · El código real del catéter de la HUS362378.** DGH rechazó 9 renglones
   del LOTE 01 del 09-10:
@@ -13916,11 +14068,55 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        dice, de los análisis que estén en el registro, por qué se le pidió a la IA
        escribir otra vez (la regla del motor que no pasó el primer escrito) y qué pasó
        con el mapa de folios: quién lo hizo, si ya estaba guardado o por qué no salió.
+     - *04-12-2026, 10:44 a. m.:* Yesid corrió el comando con las grabaciones del 01-12.
+       Salieron 239 análisis. En el lote de POSITIVA, 85 análisis a 1 min 34 s cada uno:
+       19,3 s de escribir y 1 min 15 s de lo demás (el 80 %). La IA escribió dos veces
+       en el 85 % de los análisis del día, y no falló ninguna llamada. El 83 % eran
+       glosas de tarifas. Ese día el motor todavía leía enteros los soportes en cada
+       glosa, y el bloque C no separa ese 80 %.
+       - Para separarlo con lo ya grabado, el comando dice ahora por qué se pidió
+         escribir otra vez (el nombre de la regla, sacado del pedido de reintento que
+         quedó grabado), y cuánto de lo demás va con cada tipo de glosa y con el mapa de
+         folios. Falta volver a correrlo en el PC
+         (`bitacora/2026-12-04_1105_el-bloque-c-del-lote-de-positiva-y-por-que-la-ia-escribe-dos.md`).
+     - *04-12-2026, 1:15 p. m.:* Yesid lo corrió con esa versión. De los 203 análisis en
+       que se pidió escribir otra vez, en 154 fue por `afirma_el_contrato_sin_fecha` (en
+       79, por esa sola regla). Siguen las de la revisión de citas (68; solas, 23) y
+       `tarifa_sin_cifra` (28; sola, 3).
+       - Esa regla solo salta cuando a la factura le falta la fecha del servicio, que es
+         la del RIPS de su carpeta (P-45), y el escrito afirma el contrato o su tarifa.
+       - La IA lo afirma porque el primer pedido le sigue dando la ficha del contrato y el
+         molde del escrito trae esa frase. El aviso de no afirmarlo va solo en el segundo
+         pedido. Comprobado en el código y con el detector del motor. **Qué hacer con eso
+         es P-185**, que decide Yesid.
+       - El mapa de folios no pesa: en el lote de POSITIVA, lo demás tardó 1 min 14 s con
+         el mapa (28 análisis) y 1 min 16 s sin él (56).
+       - Dos facturas analizadas al tiempo fueron a 1 min 2 s por análisis, y una sola, a
+         1 min 10 s.
+       - *Sin comprobar:* por qué faltó la fecha. Lo que se sabe del código: el análisis
+         de glosas busca el RIPS solo en la carpeta de radicación, y el RIPS de cada
+         factura vive además en el servidor de facturación electrónica
+         (`rips_localizador`, del ADRES, 08-09-2026). Si es eso, el arreglo es del motor
+         y no hay nada que decidir.
+       - El comando dice ahora en qué facturas faltó y cómo quedó cada escrito reescrito
+         (LISTO o NO LISTO). Con `--rips` abre el RIPS de esas facturas y dice si no está
+         en la carpeta, si no es un RIPS, si no trae la fecha o si el servidor tardó más
+         de los 3 segundos que el motor espera; y lo busca también en el servidor de
+         facturación electrónica. Falta correrlo en el PC
+         (`bitacora/2026-12-04_1357_la-fecha-del-rips-por-que-la-ia-escribe-dos-veces.md`).
+     - *04-12-2026, tarde — arreglado de raíz (lo aplicó Claude con G-10 y P-45):* el
+       análisis de la glosa lee ahora el RIPS también del servidor de facturación
+       electrónica, y de la carpeta de radicación prueba todos los `.json`. Con la fecha
+       del RIPS, el contrato y la tarifa se afirman con la fecha del servicio y la regla
+       `afirma_el_contrato_sin_fecha` no tiene por qué saltar. *Sin comprobar:* en el PC, y
+       cuánto baja el segundo escrito (`bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`).
   - **Siguen esperando, con los números del PC:**
     - varios análisis a la vez: si Groq contesta «límite de uso», el motor pasa al
-      modelo siguiente de su lista, y con varios a la vez eso pasaría más;
-    - pedir el mapa de folios una sola vez por factura: cambia lo que recibe la IA;
-    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid.
+      modelo siguiente de su lista, y con varios a la vez eso pasaría más. El 01-12, dos
+      facturas al tiempo no trajeron ese problema;
+    - ~~pedir el mapa de folios una sola vez por factura~~: el mapa no pesa (04-12);
+    - las glosas de tarifa sin IA: el texto que va para la entidad lo decide Yesid;
+    - el segundo escrito por afirmar el contrato sin la fecha: es P-185.
   - *Lo propuso Claude* (falta que lo confirme):
     - lo leído se recuerda en la memoria del motor, hasta 256 archivos, y se borra al
       reiniciarlo;
@@ -13934,6 +14130,73 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   `bitacora/2026-12-03_1736_analizar-todos-mas-rapido-los-soportes-se-leen-una-sola-vez.md`
   · `tests/test_services/test_los_soportes_se_leen_una_sola_vez.py` ·
   `tests/test_tools/test_medir_tiempos_de_analizar.py`)*
+- **P-310 · Lo que está por vencer, sacado del motor (04-12-2026).** Yesid preguntó
+  «digame como estamos de facturas a proximas a vencer y como esta en el motor para
+  radicarlas desde alla», y cuando se le contestó con el libro entero: «PERO SOLO LAS MIAS
+  LAS DE YESID» (G-70). Desde la nube no se ve el motor del PC.
+
+  → *Resuelta por Claude el 04-12-2026 (PU-35):* `tools\POR_VENCER.cmd`, de solo lectura
+  (`docs/POR_VENCER.md`). Lista lo vencido y lo que vence en los próximos días, con el
+  escrito de cada factura y por dónde se radica desde «Marcar radicada».
+  - *Lo propuso Claude* (falta que lo confirme):
+    - **cuáles salen:** las que siguen contra el reloj, con la regla de Vencimientos y de
+      Inicio. La respondida que falta radicar sale; la vista «abiertas» de la Bandeja no
+      la muestra;
+    - **los días:** manda la cuenta del motor, y el VENCE del libro de Cartera sale
+      como margen. No es una propuesta: es P-293 («Manda el DGH. El 9/12 queda como
+      margen»). La primera versión decía «manda el que venza primero», propuesto por
+      Claude sin mirar P-293, y el caso real lo destapó (ver abajo);
+    - **«solo las mías»:** lo escrito en `--gestor` se busca en el GESTOR del libro, en
+      el nombre del usuario del motor y en su correo, sin mayúsculas ni tildes. El dueño
+      de cada factura es el de la regla del motor (PN-65): el correo asignado y, sin
+      correo, el GESTOR. El informe dice a quiénes incluyó y avisa si coincide con dos;
+    - por defecto va a 10 días hábiles hacia adelante. De lo ya vencido salen en detalle
+      las de los últimos 10 días hábiles, y la entidad que tiene más de 6 va en un
+      renglón; todo lo vencido se cuenta, por entidad.
+  - **La ventana de «Marcar radicada».** Yesid, con la captura de la HUS0000568991: «me
+    salio asi pero no me sale para adjuntarle los archivos». Los campos estaban dentro
+    del renglón «¿La radicó usted a mano en el portal?», que venía cerrado. Ahora se abre
+    solo cuando el robot deja la factura para una persona, y cuando falta el número o la
+    evidencia.
+    - *Lo propuso Claude* (falta que lo confirme): el letrero «Si el portal no dio
+      número, puede escribir el mismo GI».
+  - **El primer caso real** (04-12-2026, 11:15 a. m., en el PC). Yesid corrió
+    `.\tools\POR_VENCER.cmd --gestor YESID`: «Entran las de: YESID PEREZ (4401)».
+    - Tiene 4.401 glosas contra el reloj a su nombre, casi todas de COOSALUD, que se
+      contesta en VCO y en el motor nunca se cierra (P-300). De las 388 vencidas que el
+      comando alcanzó a leer, 381 eran de COOSALUD y taparon a las demás.
+    - Sus 12 por vencer no están contestadas: 10 sin escrito y 2 con un escrito LISTO
+      y ningún renglón con respuesta.
+    - *Un error de Claude:* el comando llamó «ya vencida hace 2 días» a la FAMISANAR
+      HUS0000576726, a la que el motor le daba plazo hasta ese día, porque ordenaba por
+      la fecha de Cartera. Se corrigió con P-293.
+    - Se corrigió además: lo vencido se cuenta todo y sale por entidad; el aviso cuando
+      las dos fechas se llevan más de 3 días hábiles (MUTUAL SER HUS0000572027: 03/12 y
+      16/12); y el resumen, solo de lo que está por vencer.
+  - **Cómo está una factura (`--factura`).** El 04-12-2026 Yesid subió el plan de trabajo
+    que junta los informes de pendientes de los chats, y dijo: «quiero que sigas con todo
+    y de paso ejecuta todo lo del plan de trabajo». El plan nombra facturas «sin
+    constancia de radicación», y el informe solo trae las que siguen contra el reloj.
+    - *Lo propuso Claude* (falta que lo confirme): `.\tools\POR_VENCER.cmd --factura …`
+      dice de cada factura si sigue contra el reloj, si ya está radicada (la fecha, el
+      GI, por dónde salió y si el PDF del GI está en el disco, con la cuenta del control
+      de envíos), si quedó cerrada de otra manera o si no está en el motor. No filtra
+      por gestor. Si la factura tiene algo radicado y una glosa que sigue corriendo, lo
+      avisa con «OJO».
+    - De la parte 7 del plan, este chat tomó lo del motor y las guías que mandaban a
+      `C:\temp-notas` (G-09). Lo del ADRES no se tocó: ese día Yesid le dijo «no» al
+      chat del ADRES. Lo de COOSALUD y lo del bot de SIIFA quedó con sus chats, que
+      tienen los datos. El detalle está en la bitácora.
+  - Sin comprobar: la versión corregida y `--factura`, en el PC.
+
+  *(04-12-2026 ·
+  `bitacora/2026-12-04_1027_lo-que-esta-por-vencer-sacado-del-motor-y-el-informe-de-pend.md`
+  ·
+  `bitacora/2026-12-04_1151_por-vencer-con-el-caso-real-del-pc-lo-que-mostro-y-lo-que-se.md`
+  ·
+  `bitacora/2026-12-04_1223_plan-de-trabajo-del-04-12-lo-que-tomo-este-chat-y-la-consult.md`
+  · `tests/test_services/test_por_vencer.py` · `tests/test_tools/test_por_vencer.py` ·
+  `tests/test_frontend/test_marcar_radicada_por_su_canal.py`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -15187,6 +15450,13 @@ Claude; nada está aprobado.
     *Lo propone Claude:* cumplir los dos a la vez, lo que deja lo más estricto de cada
     uno: títulos ≥ 7:1, y solo `transform` y `opacity`. Lo decide Yesid antes de la semana
     4 (PU-14). *(02-12-2026 · lo vio Claude · decide Yesid)*
+    → *04-12-2026:* Yesid mandó arrancar los temas sin parar (G-71), y ya había aprobado de
+    antemano lo que Claude proponga para construir (G-68). Se aplica esta propuesta. Sigue
+    siendo de Claude: si Yesid quiere 3:1 o animar el fondo, se cambia.
+    → *04-12-2026, con los 16 hechos:* lo más estricto deja casi sin verse, en claro, el
+    fondo de Café, Arena y Acero (se distinguen 4; «se ve» pide 12), y tenues los de
+    Grafito, Pino, Cielo y Pizarra. Los números de cada opción y una propuesta para
+    decidir están en PU-31 (nota «F13 hecho»). *(lo midió Claude · decide Yesid)*
 - **P-294 · El área que debe corregir cada causa de glosa (F4).** El informe de causa raíz
   (`tools/causa_raiz_glosas.py`) pone junto a cada causa el área del HUS que debe
   corregirla. El plan pide el área («top 3 con área responsable»), pero ni el plan ni este
@@ -15602,6 +15872,31 @@ suyas. Lo de abajo está pendiente.
     LISTO, sin contrato ni tarifa, con el aviso de poner el RIPS), o se queda
     así (NO LISTO hasta que el RIPS esté en el expediente)? *Mientras tanto:*
     así.
+  - 04-12-2026 (lo anotó Claude; medición del PC, P-309): **en facturas de verdad sí
+    pasa.** El 01-12, de 239 análisis, a 154 se les pidió escribir otra vez por afirmar
+    el contrato sin la fecha del servicio; en 79, solo por eso. La nota de arriba decía
+    que con el RIPS en el expediente no pasaba: ese día a esos análisis les faltó la
+    fecha. *Sin comprobar:* por qué faltó, y cómo quedaron después del segundo escrito.
+    Las dos cosas las dice ahora `tools\MEDIR_TIEMPOS_DE_ANALIZAR.cmd` con `--rips`.
+    **Antes de escoger, conviene ver ese resultado:** si el RIPS estaba en el servidor de
+    facturación electrónica, el motor lo puede leer de allá y esta pregunta queda solo
+    para las facturas que no tienen RIPS en ninguna parte.
+    - *04-12-2026, tarde:* el análisis ya lee el RIPS también de ese servidor (G-10). Esta
+      pregunta sigue abierta para la factura que no tiene RIPS en ninguno de los dos.
+    - Son tres caminos, y los tres siguen siendo de Yesid:
+      1. como está: el segundo escrito, y NO LISTO si la IA insiste;
+      2. sin el RIPS, el motor no le da el contrato a la IA (el de la pregunta de arriba);
+      3. *lo propuso Claude el 04-12:* la IA sigue recibiendo el contrato, y el **primer**
+         pedido ya le dice lo mismo que hoy le dice el segundo («no digas que un contrato
+         está vigente… ni cuál es su tarifa»), con el molde sin la frase del contrato. La
+         regla del 14-10 no cambia: si lo afirma, segundo escrito y NO LISTO.
+    - El camino 3 está escrito y con sus pruebas en la rama
+      `opencode/el-primer-pedido-avisa-la-fecha-que-falta`, **sin PR y sin fusionar**: se
+      empezó a escribir antes de leer esta pregunta, que era de Yesid. **Está incompleto:**
+      cuando la base tiene la tarifa del servicio, el pedido sigue diciendo «Cita SIEMPRE
+      el contrato» al lado del aviso de no afirmarlo. Para que no se contradiga habría
+      que quitar también ese bloque, y eso ya es el camino 2. *Sin comprobar:* cuánto
+      baja el segundo escrito; eso solo se ve en el PC.
 
   *Mientras tanto:* así. Si Yesid dice que no, se quita el parámetro
   `fecha_cierta` y el motor vuelve a frenarse solo.

@@ -5,7 +5,7 @@
 > `PLAN_MOTOR_OCTUBRE_2026.md`) están en `docs/historico/`, solo para consulta.
 
 **Última actualización:** 02-12-2026, la sección «El plan único». La de «Qué falta y
-qué está bloqueado» es del 30-11-2026. Los módulos y las secciones de más abajo son del
+qué está bloqueado» es del 04-12-2026. Los módulos y las secciones de más abajo son del
 13-08-2026 y no se han puesto al día.
 **Uso:** este archivo es el centro de control. Se actualiza cuando cambia el
 estado de un módulo, el objetivo actual o las próximas tareas. No es
@@ -21,7 +21,8 @@ registro). El plan completo, como lo escribió Yesid, está en
 hecho **y probado**: batería VERDE, PR, y lo que se ve en pantalla visto.
 
 **Decidido el 01-12 (PU-07 a PU-16):** la meta del indicador 1 se fija con la cifra de
-partida; los temas animados van en la semana 4; el cifrado no se enciende ahora; el
+partida; los temas animados iban en la semana 4 (el 04-12 Yesid mandó arrancarlos ya:
+G-71); el cifrado no se enciende ahora; el
 quality gate va primero una semana solo en el PC; los 480 pendientes no se tocan en
 bloque; las siete cifras y los tres cuadres son los del plan (Parte V, sección 17).
 Después de cada PR, el siguiente frente espera a que Yesid despliegue y confirme que el
@@ -128,15 +129,42 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
       de la Suite (botón 📧). Solo se busca el pago de las levantadas;
     - P-299: la misma entidad ya no sale con dos nombres.
   - Falta correr `--pagos` en el PC con una relación de pagos de verdad.
-- [ ] F11 · temas animados 1, en la semana 4 (PU-08): el motor, Quieto/Suave/Festivo y cuatro temas.
+- [ ] F11 · temas animados 1: el motor, Quieto/Suave/Festivo y cuatro temas. **Arrancan ya**
+  (G-71, Yesid, 04-12: «haz todo de una vez… sin necesidad de parar»); ya no esperan la
+  semana 4.
   Los tres frentes de temas se aceptan con la regla del 02-12 (PU-31), corregida ese día
   con el punto 6 del plan (P-292: manda el plan). Son la capa de movimiento de los 16
   temas de color. Primero el piloto, Azul noche, y nada más hasta que Yesid lo apruebe.
-  Antes de la semana 4 quedan dos límites por decidir en P-292: el contraste de los
-  títulos y qué se puede animar.
+  En los dos límites de P-292 se aplica lo más estricto (lo propuso Claude): títulos con
+  contraste ≥ 7:1, y solo mover y transparentar.
 - [ ] F12 · temas animados 2: seis temas
 - [ ] F13 · temas animados 3: seis temas, la pausa y la página de prueba
+  - 04-12: **el piloto de F11 está hecho y fusionado** (#1429): el motor de los temas,
+    «Quieto / Suave / Festivo» en «Mi cuenta» y Azul noche, en claro y en oscuro. Guía:
+    `docs/TEMAS_ANIMADOS.md`. Falta mirarlo en el PC. En diciembre hay que abrir con
+    `?festivo=off`, porque la Navidad va encima.
+  - 04-12: **Océano, Índigo y Grafito hechos** (rama
+    `opencode/temas-animados-1-resto`). La rejilla de Grafito queda tenue en claro (se
+    distingue 7, y «se ve» pide 12): lo decide Yesid (P-292).
+  - 04-12: **F12 hecho** (rama `opencode/temas-animados-2`): Turquesa, Pino, Cielo,
+    Cobalto, Lavanda y Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan
+    tenues en claro, como Grafito: lo decide Yesid (P-292).
+  - 04-12: **F13 hecho: están los 16** (rama `opencode/temas-animados-3`): Orquídea, Rosa,
+    Café, Arena, Pizarra y Acero, el botón «Pausar el movimiento» y la página de prueba
+    del equipo. En claro, Café, Arena y Acero casi no se ven con la regla estricta: hay una
+    propuesta con números para que Yesid decida (P-292).
 - [ ] F14 · medición de cierre
+
+**Fuera del plan, pedido por Yesid:**
+- [ ] Radiografía de cartera (04-12-2026, `claude/bot-multifunctional-improvements-zhj4nw`).
+  - Cinco miradas a todas las glosas en un Excel: los escritos por radicar con su riesgo,
+    la plata escondida, los contratos, la mesa por entidad y los tiempos. Cada una usa una
+    regla que el motor ya tiene. Solo lee la base.
+  - Yesid, 04-12: «arranca de una vez con todas estas 5 y para mañana ya entregame todo
+    listo».
+  - Se corre con `tools\RADIOGRAFIA_DE_CARTERA.cmd` o con la ficha del Centro de robots.
+  - Probada con datos de ensayo. Falta correrla en el PC con la base de verdad; con eso
+    se marca.
 
 ---
 
@@ -233,9 +261,47 @@ Lo de esta semana, con su fuente:
   escribir otra vez y qué pasó con el mapa de folios.
 - 04-12: la tarjeta «Dictamen ya generado» no ofrece «Marcar factura como RESPONDIDA» en
   una glosa ya radicada en la entidad. Falta verlo en el PC.
-- Falta correr el comando en el PC con `--desde 2026-12-01 --hasta 2026-12-01`: con el
-  bloque C del lote de POSITIVA se escoge el siguiente arreglo de velocidad (varios a la
-  vez, el mapa de folios por factura, las tarifas sin IA o menos reintentos).
+- 04-12: Yesid corrió el comando en el PC con las grabaciones del 01-12. En el lote de
+  POSITIVA, cada análisis tardó 1 min 34 s: 19 s de escribir y 1 min 15 s de lo demás (el
+  80 %). La IA escribió dos veces en el 85 % de los análisis del día. La tabla está en
+  `docs/TIEMPOS_DE_ANALIZAR.md`.
+- 04-12: el comando dice ahora por qué se pidió escribir otra vez (el nombre de la regla
+  del motor), y cuánto de lo demás va con cada tipo de glosa y con el mapa de folios
+  (rama `opencode/por-que-se-escribe-dos-veces`).
+- 04-12, 1:15 p. m.: Yesid lo corrió. De 203 análisis reescritos, 154 fueron por
+  `afirma_el_contrato_sin_fecha`: a la factura le faltó la fecha del servicio (la del
+  RIPS) y el escrito afirmó el contrato. El mapa de folios no pesa. Qué hace el motor sin
+  el RIPS es la pregunta P-185, que decide Yesid.
+- 04-12: el comando dice a qué facturas les faltó la fecha y cómo quedaron los escritos
+  reescritos. Con `--rips` abre el RIPS de esas facturas y dice por qué no dio la fecha,
+  y lo busca también en el servidor de facturación electrónica, donde el análisis de
+  glosas hoy no busca (rama `opencode/siifa-centavos-del-resumen`, con los centavos del
+  RESUMEN de SIIFA).
+- 04-12, tarde: **arreglado de raíz.** El análisis de la glosa lee el RIPS también del
+  servidor de facturación electrónica (G-10, Yesid, 03-11), y de la carpeta de radicación
+  prueba todos los `.json`. Con la fecha del RIPS ya no hay por qué pedir el segundo
+  escrito. Rama `opencode/el-analisis-lee-el-rips-de-facturacion-electronica`.
+- Falta correrlo en el PC con `--rips`, y medir un lote con la versión de hoy. Siguen por
+  escoger: varios a la vez y las tarifas sin IA.
+
+**Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
+- `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
+  solo lo del gestor que se le pida, con el escrito de cada factura (sin escrito, LISTO,
+  NO LISTO) y por dónde se radica desde «Marcar radicada». Guía: `docs/POR_VENCER.md`.
+- Cuenta lo mismo que Inicio y Vencimientos, y la respondida que falta radicar sale.
+- La ventana de «Marcar radicada» abre sola el renglón donde se deja lo radicado a mano
+  (la captura de la HUS0000568991).
+- El mismo día se entregó el informe de pendientes, en Word con el membrete.
+- 04-12, 11:15 a. m.: Yesid lo corrió en el PC. Tiene 4.401 glosas contra el reloj a su
+  nombre, casi todas de COOSALUD (P-300), y sus 12 por vencer están sin contestar.
+- 04-12: corregido con ese caso real (rama `opencode/plan-de-trabajo-04-12`): manda
+  la fecha del motor y la de Cartera sale como margen (P-293); lo vencido se cuenta todo y
+  sale por entidad; avisa cuando las dos fechas se llevan más de 3 días hábiles.
+- 04-12, en la misma rama: `--factura`, que dice cómo está en el motor cada
+  factura que se le escriba, aunque ya no corra. Sirve para las «sin constancia de
+  radicación» del plan de trabajo del 04-12. En la misma rama, 25 guías dejaron de mandar
+  a `C:\temp-notas`.
+- Falta correr la versión corregida y `--factura` en el PC.
 
 **Bloqueado: espera una decisión de Yesid**
 - P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en

@@ -66,6 +66,7 @@ pantalla; aquí va el resumen.
 | **Radicar respuestas a glosas** | Desde el 20-11-2026 empieza por la pestaña «Qué hacer»: el estado del robot en palabras y lo pendiente, en el orden en que conviene hacerlo. Cada gestor ve solo las facturas que le asignó el libro de recepción y puede mandar al libro las suyas. «✔ La radiqué a mano» y «Volver a enviar» una que falló ya funcionan. | 4.25, 4.13 y 4.14 |
 | **Importar recepción (asignaciones)** | Desde el 20-11-2026 el resumen dice qué renglones no traen gestor, qué gestor se parece a varios usuarios y qué factura llega con dos gestores. Ninguna glosa se asigna a ciegas, y cada cambio de gestor queda en «Auditoría». | 3.10 |
 | **Importar recepción (conceptos aparte)** | Desde el 02-12-2026, la exportación del DGH de una sola factura le pone sus conceptos a la glosa que ya está, y subirla otra vez no los repite. El resultado dice «conceptos del DGH», con la factura, en vez de «0 glosas detectadas». | 3.10 |
+| **Centro de robots** | Desde el 04-12-2026, la ficha **Radiografía de cartera**: un Excel con cinco miradas a todas las glosas (los escritos por radicar con su riesgo, la plata escondida, los contratos, la mesa por entidad y los tiempos). Solo lee la base. | 4.12 |
 
 **Las imágenes.** Las de Inicio, el menú, Informes, el Mando, el Validador RIPS y
 Configuración ya son de noviembre. En las demás, el menú de la izquierda se ve como era
@@ -1143,7 +1144,9 @@ Desde el 19-11-2026:
   contestó solo.** Esa respuesta no guarda el código de respuesta. Ahora, si la glosa
   tiene su escrito, no aceptó nada y está respondida o ratificada, la mesa sugiere
   «No aceptar» y dice de qué día es el escrito (PN-54). A la glosa no se le escribe
-  ningún código.
+  ningún código. Desde el 04-12-2026 el escrito se reconoce por su texto: si el motor
+  no guardó su fecha, la razón lo dice, y el letrero de «pendiente de análisis» o
+  «requiere soportes» no cuenta como escrito.
 
 **El acta de la mesa (Excel):**
 
@@ -1902,6 +1905,49 @@ administración.
 
 **Las claves de los portales nunca viajan en la cola.** Primero se corre un piloto de
 una factura.
+
+**La Radiografía de cartera (desde el 04-12-2026).** Es la ficha «Radiografía de
+cartera», en el grupo «Informes». Mira todas las glosas del motor a la vez, con las mismas
+reglas que el motor usa glosa por glosa, y deja un Excel en Documentos, con la fecha y la
+hora en el nombre. Las hojas:
+
+1. **La EPS lee primero.** Los escritos hechos que todavía no han salido, con su estado
+   en el motor, el riesgo de que la entidad ratifique y por dónde la tumbaría. Si el
+   veredicto es NO LISTO, el riesgo sube a ALTO, como en «Analizar glosa».
+2. **Plata escondida.** Nueve hallazgos, cada uno con la regla de donde sale. El
+   letrero de «pendiente de análisis» o «requiere soportes» no cuenta como escrito, y
+   la glosa del libro se lee con el escrito de sus conceptos, como en el control de
+   calidad:
+   - extemporáneas que el HUS aceptó, o que contestó sin alegarlo;
+   - plazos del HUS vencidos, en tres: sin escrito; el escrito espera soportes; y el
+     escrito hecho sin fecha de radicación en el motor. El plazo solo se da por cumplido
+     con la fecha en que la respuesta se radicó ante la entidad. Si ya se radicó por
+     fuera del motor, se anota con su fecha («Marcar radicada», o «Radicar respuestas por
+     entidad» para varias con el mismo GI) y sale de la lista;
+   - la misma glosa en dos documentos;
+   - lo glosado por encima del valor de la factura;
+   - notas crédito que no están o no cuadran con lo aceptado.
+3. **Contratos.** Por entidad: qué dice la malla, qué tiene cargado el motor (el PDF, las
+   cláusulas, las tarifas pactadas) y qué falta. La hoja 3b trae los contratos que se
+   acaban pronto.
+4. **La mesa, por entidad.** La sugerencia de la mesa para cada glosa en disputa:
+   defender, ya aceptada, la decide el médico o revisar. Trae también lo que pasó en las
+   mesas cerradas con esa entidad. La hoja 4b va glosa por glosa.
+5. **Los tiempos.** Los plazos del HUS y de la entidad, por entidad y por gestor (hoja
+   5b). «Glosó después de los 20 días» sale del reloj de los plazos; al lado va cuántas de
+   esas son extemporáneas también por los días de Cartera, que es la regla con que el
+   motor contesta.
+
+Solo lee la base: no cambia nada. No cuenta las anuladas ni las copias ocultas, igual que
+«Informes». No lleva nombres de pacientes, pero sí números de factura y nombres de
+gestores: es para el área. Lo que sugiere no decide nada: lo decide el auditor. Las cifras
+estimadas lo dicen en su columna. También se corre en el PC, en PowerShell, en sesión
+normal y sin administrador:
+
+```
+cd C:\motor-glosas\repo
+.\tools\RADIOGRAFIA_DE_CARTERA.cmd
+```
 
 ### 4.13 Radicar respuestas por entidad
 

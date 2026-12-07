@@ -10,7 +10,7 @@ Cada archivo sale con el número de la factura como nombre (`HUS352890.xlsx`) y
 listo para imprimir: se le fija el área de impresión y el ajuste a lo ancho de
 la página, para que el PDF no salga partido en dos.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     REM Un archivo por factura, todos en la misma carpeta:
     py tools\\dividir_detallado_por_factura.py ^

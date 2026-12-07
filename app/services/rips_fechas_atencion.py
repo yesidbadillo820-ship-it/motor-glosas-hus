@@ -68,6 +68,10 @@ class FechasAtencion:
     # y la atención empezó en 2025. Para saber el año de la tarifa SOAT vale
     # esta (lo mostró la revisión de la cuenta SOAT).
     primera_fecha: Optional[datetime] = None
+    # De qué servidor se leyó el RIPS (04-12-2026): "" es el expediente de
+    # radicación, que es donde se buscó siempre; `DE_FACTURACION_ELECTRONICA`,
+    # el servidor de facturación electrónica. Lo dice la nota de «Revisado».
+    origen: str = ""
 
     @property
     def completas(self) -> bool:
@@ -84,6 +88,10 @@ class FechasAtencion:
             "completas": self.completas,
             "egreso_deducido": self.egreso_deducido,
         }
+
+
+#: El RIPS se leyó del servidor de facturación electrónica (`FechasAtencion.origen`).
+DE_FACTURACION_ELECTRONICA = "facturacion_electronica"
 
 
 def cargar_json(ruta: str | Path) -> tuple[Optional[dict], str]:
@@ -214,10 +222,28 @@ def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:
 # mismo rato por ninguna factura: sin ese corte, cada factura nueva volvía a
 # esperar el tope entero (la revisión midió 9 s con tres facturas).
 
+#
+# 04-12-2026 — EL RIPS TAMBIÉN SE BUSCA EN EL SERVIDOR DE FACTURACIÓN ELECTRÓNICA.
+# Yesid lo dijo el 03-11-2026 (G-10 de docs/DECISIONES_DEL_AUDITOR.md): «serian
+# que escaneara los rips de esta ruta», la de \\172.16.32.83\factura_electronica_net22,
+# y la de radicación «si nos sirve para saber el soporte que se radico». La ficha
+# de la Bandeja ya lo leía de allá (`bandeja_glosas.documento_del_paciente`); el
+# análisis de la glosa seguía buscándolo solo en el expediente de radicación.
+# El 01-12-2026, a 154 de 239 análisis les faltó la fecha del servicio: el
+# escrito afirmó el contrato, el motor le pidió a la IA escribir otra vez
+# (MG-12) y «⚡ Analizar todos» no alcanzó a terminar (P-309).
+#
+# El orden: primero el expediente de radicación, como siempre, probando cada
+# RIPS que tenga y no solo el primero. Si ninguno da la fecha, el servidor de
+# facturación electrónica, yendo directo a la carpeta de la factura en los
+# meses que dicen las fechas del formulario. Cada servidor tiene su tope y su
+# corte: que uno no responda no deja sin fecha a las facturas del otro.
+
 ESPERA_MAXIMA_S = 3.0
 VIGENCIA_S = 120.0
 _recientes: dict[str, tuple[float, Optional[FechasAtencion]]] = {}
 _sin_respuesta_desde: list[float] = []  # cuándo dejó de responder el share
+_fe_sin_respuesta_desde: list[float] = []  # y el servidor de facturación electrónica
 
 
 @lru_cache(maxsize=64)
@@ -235,15 +261,15 @@ def _leer(ruta: str) -> FechasAtencion:
     return _fechas_en_memoria(ruta, st.st_mtime, st.st_size)
 
 
-def _leer_con_tope(ruta: str) -> Optional[FechasAtencion]:
-    """Lo leído, o None si el share no respondió a tiempo."""
+def _con_tope(buscar, que: str) -> Optional[FechasAtencion]:
+    """Lo que devuelva `buscar`, o None si el servidor no respondió a tiempo."""
     leido: list[FechasAtencion] = []
 
     def _en_el_hilo() -> None:
         try:
-            leido.append(_leer(ruta))
+            leido.append(buscar())
         except Exception as e:  # noqa: BLE001 - lo que falle queda sin fecha, sin caída
-            leido.append(FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo leer: {e}"))
+            leido.append(FechasAtencion(archivo=que, problema=f"no se pudo leer: {e}"))
 
     # Hilo «daemon»: si el share no contesta nunca, no impide cerrar el motor.
     hilo = threading.Thread(target=_en_el_hilo, name="rips-fecha", daemon=True)
@@ -252,13 +278,63 @@ def _leer_con_tope(ruta: str) -> Optional[FechasAtencion]:
     return leido[0] if leido else None
 
 
-def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
-    """Las fechas del RIPS que obra en el expediente de la factura, o None.
+def _leer_con_tope(ruta: str) -> Optional[FechasAtencion]:
+    """Lo leído, o None si el share no respondió a tiempo."""
+    return _con_tope(lambda: _leer(ruta), Path(ruta).name)
 
-    Usa el índice de soportes que ya arma la lista del expediente, sin
-    reconstruirlo: si está frío, no hay fecha y todo sigue como antes. Espera
-    el archivo a lo sumo ESPERA_MAXIMA_S y recuerda lo leído VIGENCIA_S por
-    factura. No lanza excepciones.
+
+def _el_que_da_la_fecha(rutas: list[str], factura: str) -> FechasAtencion:
+    """De los RIPS de la factura, el primero que da la fecha de ingreso. Si ninguno
+    la da, lo que dijo el primero.
+
+    04-12-2026. Se abría solo el primero. El índice toma por RIPS cualquier
+    `.json` de la carpeta que no sea el CUV: si el primero por nombre no era
+    el RIPS, la factura quedaba sin fecha con el RIPS al lado."""
+    primero: Optional[FechasAtencion] = None
+    for ruta in rutas:
+        fechas = _de_esta_factura(_leer(ruta), factura)
+        if fechas.fecha_ingreso is not None:
+            return fechas
+        primero = primero or fechas
+    return primero or FechasAtencion()
+
+
+def _en_facturacion_electronica(factura: str, periodos: list[str]) -> FechasAtencion:
+    """El RIPS de la factura en el servidor de facturación electrónica. Si no
+    está, o no se puede llegar, unas fechas vacías con el motivo y sin archivo."""
+    from dataclasses import replace
+
+    from app.services.rips_localizador import localizar_en
+
+    try:
+        ubicado = localizar_en(factura, periodos)
+    except Exception as e:  # noqa: BLE001 - la red: por ahí no hay fecha, y se dice
+        logger.warning(
+            "No se pudo buscar el RIPS de %s en el servidor de facturación electrónica: %s",
+            factura,
+            e,
+        )
+        return FechasAtencion(problema=f"no se pudo buscar: {e}")
+    if not ubicado.encontrado:
+        return FechasAtencion(problema=ubicado.problema)
+    return replace(
+        _de_esta_factura(_leer(str(ubicado.ruta)), factura), origen=DE_FACTURACION_ELECTRONICA
+    )
+
+
+def fechas_del_expediente(
+    factura: str, periodos: Optional[list[str]] = None
+) -> Optional[FechasAtencion]:
+    """Las fechas del RIPS de la factura, o None.
+
+    Primero el RIPS que obra en el expediente de radicación. Usa el índice de
+    soportes que ya arma la lista del expediente, sin reconstruirlo: si está
+    frío, por ahí no hay fecha. Si el expediente no da la fecha y llegan
+    `periodos` (los meses donde buscar: `rips_localizador.periodos_donde_buscar`),
+    el RIPS del servidor de facturación electrónica (G-10, Yesid, 03-11-2026).
+
+    Espera a cada servidor a lo sumo ESPERA_MAXIMA_S y recuerda lo leído
+    VIGENCIA_S por factura. No lanza excepciones.
 
     14-10-2026: en el análisis de una glosa ya no llega frío. `GlosaService.
     analizar` lo calienta antes (`indice_caliente_sin_congelar`), así que un
@@ -273,31 +349,73 @@ def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
     guardado = _recientes.get(factura)
     if guardado is not None and ahora - guardado[0] < VIGENCIA_S:
         return guardado[1]
+    con_indice = True
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
         soportes = get_indexer().lookup(factura, auto_rebuild=False) or []
-    except Exception as e:  # noqa: BLE001 - sin índice no hay fecha, y se sigue
+    except Exception as e:  # noqa: BLE001 - sin índice no hay fecha por ahí, y se sigue
         logger.debug("Sin índice de soportes para el RIPS de %s: %s", factura, e)
-        return None
-    ruta = next(
-        (str(s["ruta"]) for s in soportes if s.get("tipo") == "rips" and s.get("ruta")),
-        None,
-    )
+        soportes, con_indice = [], False
+    rutas = [str(s["ruta"]) for s in soportes if s.get("tipo") == "rips" and s.get("ruta")]
     fechas = None
-    if ruta:
+    guardar = con_indice
+    if rutas:
         if _sin_respuesta_desde and ahora - _sin_respuesta_desde[-1] < VIGENCIA_S:
-            return None  # el share acaba de no responder: no se espera otra vez
-        fechas = _leer_con_tope(ruta)
-        if fechas is None:
-            logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, ruta)
-            _sin_respuesta_desde[:] = [ahora]
-            return None
-        fechas = _de_esta_factura(fechas, factura)
+            guardar = False  # el share acaba de no responder: no se espera otra vez
+        else:
+            fechas = _con_tope(lambda: _el_que_da_la_fecha(rutas, factura), Path(rutas[0]).name)
+            if fechas is None:
+                logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, rutas[0])
+                _sin_respuesta_desde[:] = [ahora]
+                guardar = False
+    if (fechas is None or fechas.fecha_ingreso is None) and periodos:
+        de_alla, respondio = _de_facturacion_electronica(factura, list(periodos), ahora)
+        if de_alla is not None and (de_alla.fecha_ingreso is not None or fechas is None):
+            fechas = de_alla
+            # Con la fecha en la mano se recuerda, aunque el otro servidor no haya
+            # contestado: es la del RIPS de la factura.
+            guardar = guardar or de_alla.fecha_ingreso is not None
+        elif not respondio:
+            # Ese servidor no contestó: cuando vuelva, se le pregunta otra vez.
+            guardar = False
+    if not guardar:
+        return fechas
     if len(_recientes) > 500:
         _recientes.clear()
     _recientes[factura] = (ahora, fechas)
     return fechas
+
+
+def _de_facturacion_electronica(
+    factura: str, periodos: list[str], ahora: float
+) -> tuple[Optional[FechasAtencion], bool]:
+    """(el RIPS del servidor de facturación electrónica, si el servidor respondió).
+
+    El primero va en None cuando allá no hay un RIPS de esa factura. Sin el
+    servidor configurado no se pregunta, y cuenta como respondido."""
+    try:
+        from app.services.rips_localizador import raiz_facturacion_electronica
+
+        if not raiz_facturacion_electronica():
+            return None, True
+    except Exception as e:  # noqa: BLE001 - sin saber dónde está, por ahí no hay fecha
+        logger.debug("Sin el servidor de facturación electrónica para %s: %s", factura, e)
+        return None, True
+    if _fe_sin_respuesta_desde and ahora - _fe_sin_respuesta_desde[-1] < VIGENCIA_S:
+        return None, False  # acaba de no responder: no se espera otra vez
+    # Sin nombre de archivo: si algo falla ahí dentro, no hay RIPS que mostrar.
+    fechas = _con_tope(lambda: _en_facturacion_electronica(factura, periodos), "")
+    if fechas is None:
+        logger.warning(
+            "El servidor de facturación electrónica no respondió en %s s: %s",
+            ESPERA_MAXIMA_S,
+            factura,
+        )
+        _fe_sin_respuesta_desde[:] = [ahora]
+        return None, False
+    # Sin archivo: allá no hay un RIPS de esa factura (o no se pudo llegar).
+    return (fechas if fechas.archivo else None), True
 
 
 def _de_esta_factura(fechas: FechasAtencion, factura: str) -> FechasAtencion:
@@ -319,4 +437,5 @@ def _olvidar_lo_leido() -> None:
     """Para las pruebas: que la próxima consulta vuelva al índice y al archivo."""
     _recientes.clear()
     _sin_respuesta_desde.clear()
+    _fe_sin_respuesta_desde.clear()
     _fechas_en_memoria.cache_clear()

@@ -15,7 +15,7 @@ Comprueba, factura por factura:
     sigue glosado, descontando lo que la bitácora ya declara como excepción;
  5. que el total en letras corresponda al número.
 
-USO (Windows, desde C:\\temp-notas):
+USO (Windows, desde C:\\motor-glosas\\repo):
 
     py tools\\verificar_detallado_ajustado.py ^
         --ajustado  "D:\\...\\DETALLADOS_31068_AJUSTADO.xlsx" ^
