@@ -8,13 +8,14 @@ pruebas que con un solo scritp ya estemos seguros de que va a funcionar». Esto 
    alguien cambia el código y no lo vuelve a compilar, esta prueba sale en rojo.
 2. **La copia dice lo mismo que el script.** ``mapa.py`` copia en Python el mapa y el tablero «Ahora»: los mismos
    textos, los mismos ajustes de fábrica y las mismas constantes.
-3. **Nada se ve mal en ningún minuto.** En cada minuto de 5 semanas de velas reales (Dukascopy, del 25-10 al
-   04-12-2026) y de semanas armadas a propósito (con saltos de precio, compras de la Ruptura que salen en el stop
-   en la hora del toque, el viernes y a las 5 velas): ninguna etiqueta montada en otra ni lejos de su línea, ningún
-   texto más largo de lo que cabe, ningún «NaN», el cono no pasa del cierre y la Ruptura dice lo mismo que su regla.
+3. **Nada se ve mal en ningún minuto.** En cada minuto de las semanas de velas reales (Dukascopy, desde el
+   25-10-2026; con cada foto nueva se agregan las de su día) y de semanas armadas a propósito (con saltos de precio,
+   compras de la Ruptura que salen en el stop en la hora del toque, el viernes y a las 5 velas): ninguna etiqueta
+   montada en otra ni lejos de su línea, ningún texto más largo de lo que cabe, ningún «NaN», el cono no pasa del
+   cierre y la Ruptura dice lo mismo que su regla.
 4. **El banco sí ve los errores.** Con los dos que encontró el 04-12 puestos de nuevo (y uno más, inventado, en la
    salida a las 5 velas), las mismas semanas salen con problemas.
-5. **Las fotos son casos.** Los números de las capturas de TradingView del 04-12 salen en el banco
+5. **Las fotos son casos.** Los números de las capturas de TradingView (desde el 04-12) salen en el banco
    (``tests/golden/oro_capturas_tradingview.json``), con los centavos de diferencia entre Dukascopy y Tickmill.
 
 No es una recomendación (G-47).
@@ -296,7 +297,7 @@ def _sin_problemas(res: M.Resultado) -> list[str]:
     ],
     ids=["de fabrica", "con ADX", "sin tablero"],
 )
-def test_en_5_semanas_reales_nada_se_ve_mal(velas_reales, aj: M.Ajustes):
+def test_en_las_semanas_reales_nada_se_ve_mal(velas_reales, aj: M.Ajustes):
     g = M.preparar(*velas_reales, aj)
     res = M.correr(g, DESDE)
     assert res.minutos > 37_000
@@ -338,7 +339,7 @@ def _semanas(n_semanas: int, semilla: int, base: float = 2.5e-4, saltos: float =
 #: (las encontró el banco el 04-12, buscando entre 70).
 SEMILLAS_VIERNES = (14, 40, 60)
 #: Semanas tranquilas donde una compra de la Ruptura llega a las 5 velas de 1 hora: la única de 24 semillas probadas
-#: el 04-12. En las 5 semanas reales y en las demás armadas, todas las compras salieron antes, en el stop.
+#: el 04-12. En las semanas reales (hasta el 07-12) y en las demás armadas, todas salieron antes, en el stop.
 CINCO_VELAS = {"n_semanas": 4, "semilla": 7, "base": 6e-5}
 
 
@@ -542,21 +543,27 @@ def _comparar_con_la_foto(grafico: M.Grafico, foto: dict) -> None:
     for de_banco, de_foto in zip(ayer_y_noche, esperado["ayer"] + esperado["noche"], strict=True):
         assert de_banco == pytest.approx(de_foto, abs=tol["precio"])
 
-    # Las etiquetas: cada una con su precio (sola o junto a otra) y, si estaba frenada, que lo diga.
+    # Las etiquetas: cada una con su precio (sola o junto a otra), y «frenada» solo si en la foto lo decía (la del
+    # 07-12 fue la primera con los filtros en «pasan»: la venta posible iba sin «frenada»).
     for etiqueta in foto["etiquetas"]:
         precio, e = _precio_en(m.etiquetas, etiqueta["nombre"])
         assert precio is not None, f"falta «{etiqueta['nombre']}»"
         assert precio == pytest.approx(etiqueta["precio"], abs=tol["precio"]), etiqueta["nombre"]
-        if etiqueta.get("frenada"):
-            assert " · frenada" in e.texto
+        frenada = re.search(re.escape(etiqueta["nombre"]) + r" −?[\d.]+,\d{2} · frenada", e.texto)
+        assert bool(frenada) == bool(etiqueta.get("frenada")), etiqueta["nombre"]
     for nombre in foto.get("sin", []):
         assert _precio_en(m.etiquetas, nombre) == (None, None), f"sobra «{nombre}»"
     # Y nada se ve mal en ese minuto.
     assert M.revisar(g, m) == []
 
 
-@pytest.mark.parametrize("foto", CAPTURAS["capturas"], ids=lambda f: f["foto"])
-def test_las_fotos_del_04_12_salen_en_el_banco(grafico_real, foto: dict):
+def _dia_y_hora(foto: dict) -> str:
+    """«07-12 08:47»: la foto por su día y la hora del título del tablero."""
+    return f"{foto['ultima_vela'][8:10]}-{foto['ultima_vela'][5:7]} {foto['foto']}"
+
+
+@pytest.mark.parametrize("foto", CAPTURAS["capturas"], ids=_dia_y_hora)
+def test_las_fotos_salen_en_el_banco(grafico_real, foto: dict):
     _comparar_con_la_foto(grafico_real, foto)
 
 
@@ -575,6 +582,11 @@ def _como_a_las_15_22(foto: dict) -> None:  # la compra todavía dibujada, ya sa
     foto["etiquetas"].append({"nombre": "Ruptura: comprada desde", "precio": 3777.98})
 
 
+def _con_la_venta_frenada(foto: dict) -> None:
+    """A las 08:47 del 07-12 los filtros pasaban: la etiqueta de la venta no decía «frenada»."""
+    next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"] = True
+
+
 @pytest.mark.parametrize(
     "foto",
     [
@@ -583,6 +595,7 @@ def _como_a_las_15_22(foto: dict) -> None:  # la compra todavía dibujada, ya sa
         _alterada("16:21", lambda f: f["tablero"]["senal"].update(nivel=3787.85)),
         _alterada("13:50", lambda f: f["tablero"].update(filtros=["temporalidad mayor"])),
         _alterada("10:58", lambda f: f["etiquetas"].append({"nombre": "TP1", "precio": 3700.0})),
+        _alterada("08:47", _con_la_venta_frenada),
     ],
     ids=[
         "14:30 como el script viejo",
@@ -590,10 +603,11 @@ def _como_a_las_15_22(foto: dict) -> None:  # la compra todavía dibujada, ya sa
         "16:21 con la entrada 1 USD más arriba",
         "13:50 sin el horario",
         "10:58 con un TP1 que no hay",
+        "07-12 08:47 con la venta frenada",
     ],
 )
 def test_con_lo_que_mostraba_el_script_viejo_las_fotos_fallan(grafico_real, foto: dict):
     """La prueba de las fotos no pasa «por pasar»: con lo que mostraban los scripts viejos a las 14:30 y a las
-    15:22, o con un número, un filtro o una etiqueta que la foto no tenía, falla."""
+    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que no decía), falla."""
     with pytest.raises(AssertionError):
         _comparar_con_la_foto(grafico_real, foto)
