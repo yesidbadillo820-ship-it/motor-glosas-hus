@@ -385,10 +385,29 @@ pantalla de los tres cargues:
     sus 10 glosas y ninguna sin respuesta. La pantalla no muestra el texto;
     para saber si es el del bot falta el archivo `ISFE7178792.xlsx`.
 
+**Las otras tres partes de devoluciones (07-12, 11:28).** El auditor pegó el
+final de las tres pantallas:
+
+| Hoja | Registros | OK | Con error |
+|---|---|---|---|
+| PARTE_1 | 12.416 | 12.416 | 0 |
+| PARTE_2 | 12.258 | 12.257 | 1 |
+| PARTE_3 | 12.258 | 12.256 | 2 |
+| PARTE_4 | 12.416 | 12.415 | 1 |
+| **Las cuatro** | **49.348** | **49.344** | **4** |
+
+- Corrieron tres a la vez y cada una tardó cerca de media hora.
+- De los 4 errores todavía no se sabe el motivo: la pantalla pegada solo trae
+  el final. Se le dio el reintento de cada hoja, que solo manda los que
+  fallaron y muestra por qué. Con la glosa de la mañana fue «ya tiene un
+  registro previo»: el primer intento había entrado.
+- Faltan REPRESENTANTES (473, sin la del piloto), TEXTO_GENERAL (1.951) y
+  YA_DECIDIDAS_POR_LA_EPS (210), si no las ha corrido.
+
 #### PENDIENTE
-- El resultado de las hojas de devoluciones que faltan: PARTE_2, PARTE_3,
-  PARTE_4, REPRESENTANTES, TEXTO_GENERAL y, de últimas,
-  YA_DECIDIDAS_POR_LA_EPS. La PARTE_1 ya entró.
+- Devoluciones: el reintento de los 4 errores de PARTE_2, PARTE_3 y PARTE_4,
+  y el resultado de REPRESENTANTES, TEXTO_GENERAL y, de últimas,
+  YA_DECIDIDAS_POR_LA_EPS.
 - Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
   ISABU, para ver qué quedó sin responder.
 - Confirmar qué respuesta quedó en SIIFA para el seguimiento 26718769
