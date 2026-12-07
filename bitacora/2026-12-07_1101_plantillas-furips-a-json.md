@@ -64,11 +64,50 @@ pasaron de 3 a 6; con el robot de antes fallan 4.
 en 17 minutos y 11 segundos. Las revisiones de GitHub no arrancaron por el cobro de la
 cuenta; se dejó dicho en un solo comentario del PR.
 
+**El piloto con la factura de verdad (07-12, tarde).** Se corrió el robot en el PC con
+la HUS593343:
+
+- No estaba en `\\Prime\radicacion_2026`: todavía no se ha radicado.
+- Estaba en el servidor de facturación electrónica (G-10):
+  `\\172.16.32.83\factura_electronica_net22\202611\FACTURAS_SALUD\HUS593343`, con
+  `RIPS\Rips_HUS593343.json` y la factura `fv09000060370002600625120.xml`.
+
+El robot no conocía esa carpeta. Se copiaron los dos archivos a
+`D:\USUARIO CARTERA\Documents\FUR_SERVICIOS\HUS593343` con los nombres que él busca.
+
+Leyó bien las 20 sesiones, pero **dejó vacías la descripción y el código del servicio
+en las 20**. Un diagnóstico de la factura mostró la causa:
+
+- la factura tiene una sola línea, «TERAPIA FÍSICA INTEGRAL», 20 × $35.100 = $702.000;
+- el robot emparejaba línea por línea por valor ($35.100 contra $702.000), y no
+  emparejó ninguna;
+- el código de esa línea es 85000000, el propio del HUS, y no el 29112 de la plantilla.
+
+**De dónde sale el 29112.** La tabla oficial CUPS→SOAT del motor, sacada del Excel
+oficial del HUS, da para el CUPS 931001 un solo código: 29112, «TERAPIA FISICA -
+SESION». Es el de la plantilla de Yesid.
+
+**El arreglo (lo propuso Claude; G-68):**
+
+- la línea de la factura que junta varias del RIPS les da su descripción a todas. Pasa
+  solo si las del RIPS, del mismo CUPS y el mismo valor unitario, suman exactamente su
+  cantidad (`agrupar_con_factura`);
+- el código del servicio de consultas y procedimientos es el SOAT de la tabla oficial,
+  solo si da uno (`codigo_soat`). El código de la factura ya no se usa;
+- `--factura HUS593343` busca la carpeta en el servidor con el buscador del motor
+  (`rips_localizador`), sin copiar nada. También sirve `--carpeta` con la carpeta del
+  servidor, porque el robot ya mira la subcarpeta `RIPS` y la factura `fv…xml`.
+
+Una prueba arma una carpeta igual a la del servidor, con la misma factura, y exige que
+las 20 filas salgan iguales a la de la plantilla de Yesid. Con el robot de antes, 7 de
+las 13 pruebas fallan.
+
 #### PENDIENTE
 
-- Correr el robot en el PC con una factura de verdad y subir ese único Excel al
-  prevalidador, como piloto de 1 (mandamiento 12). Hasta ahora se probó con la plantilla
-  y con datos de ensayo, no con un RIPS real.
+- Volver a correr el robot en el PC con la HUS593343, ya con `--factura`, y subir ese
+  único Excel al prevalidador como piloto de 1 (mandamiento 12).
+- Que Yesid confirme que el código del servicio sale de la tabla oficial CUPS→SOAT
+  (nota bajo AD-29).
 
 #### LO QUE SIGUE
 
@@ -88,3 +127,15 @@ cuenta; se dejó dicho en un solo comentario del PR.
 - `tests/test_tools/test_generar_fur_servicios.py` (nuevo, 6 pruebas).
 - `tools/adres/README.md`: el Excel igual a la plantilla.
 - `docs/DECISIONES_DEL_AUDITOR.md`: AD-28 y AD-29.
+- **El piloto (07-12, tarde):**
+  - `tools/adres/generar_fur_servicios.py`:
+    - `agrupar_con_factura`;
+    - `codigo_soat` y `con_codigo_soat`, con `app/services/cups_soat_service.py`;
+    - `enriquecer_con_factura` ya no copia el código de la factura;
+    - `hallar_rips` mira la subcarpeta `RIPS` y deja el «Envio…» y el «Resultados…»;
+    - `--factura`, `--mes` y `periodos_recientes` / `carpeta_en_net22`, con
+      `app/services/rips_localizador.py`.
+  - `tools/adres/factura_lectura.py`: `hallar_factura_xml` reconoce el `fv…xml` del
+    servidor.
+  - Pruebas: de 6 a 13.
+  - `tools/adres/README.md` y una nota bajo AD-29, «lo propuso Claude».
