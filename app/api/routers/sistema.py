@@ -12,6 +12,7 @@ Endpoints:
 
 from __future__ import annotations
 
+import logging
 import time
 
 from typing import Optional
@@ -39,6 +40,7 @@ from app.services.estado_ia_modelos import EstadoIAModelos, armar_estado
 from app.services.health_monitor import checar_salud
 
 router = APIRouter(prefix="/sistema", tags=["sistema"])
+logger = logging.getLogger(__name__)
 
 
 @router.get("/ocupacion")
@@ -740,7 +742,11 @@ def healthcheck_profundo(
         latency_ms = int((time.monotonic() - t0) * 1000)
         componentes["bd"] = {"ok": True, "latency_ms": latency_ms}
     except Exception as e:
-        componentes["bd"] = {"ok": False, "error": str(e)[:200]}
+        # Auditoría de Yesid, 07-12-2026 (hallazgo 4.4): esta ruta es pública, y el
+        # error de la base puede traer la ruta del archivo o el nombre del servidor.
+        # El error va al registro del servidor; la respuesta solo dice que no respondió.
+        logger.warning("healthcheck-profundo: la base no respondió: %s", e)
+        componentes["bd"] = {"ok": False}
         todo_ok = False
 
     # Check scheduler pre-análisis
@@ -912,10 +918,13 @@ def resumen_mensual_ejecutivo(
 def ia_presence_publica():
     """Diagnostico PUBLICO de carga de API keys de los 3 proveedores IA.
 
-    NO expone las keys: solo si estan presentes y cuantos caracteres tienen.
-    Hasta el 05-10-2026 mostraba ademas sus 10 primeros caracteres, a
-    cualquiera y sin sesion, por el tunel publico. La pantalla nunca los usaba
-    (solo mira `cargada` y `estado`), asi que se quitaron.
+    Solo dice si cada clave llego al proceso (`cargada`, `estado`) y cual es el
+    proveedor primario: es lo que mira el indicador de la IA de la pantalla
+    (static/index.html). Nada mas, porque responde a cualquiera, sin sesion:
+    - hasta el 05-10-2026 mostraba los 10 primeros caracteres de cada clave;
+    - hasta el 07-12-2026, cuantos caracteres tenia y una nota con como se
+      reparte el trabajo entre los proveedores. La auditoria de Yesid de ese
+      dia (hallazgo 4.4): saber el largo de una clave ayuda a adivinarla.
 
     Util cuando el usuario reporta "Anthropic se agoto sin gastar credito":
     abre esta URL en navegador y ve si la env var realmente llego al proceso.
@@ -923,24 +932,15 @@ def ia_presence_publica():
     import os
 
     def _info(env_key: str) -> dict:
-        v = os.getenv(env_key, "")
-        if not v:
+        if not os.getenv(env_key, ""):
             return {"cargada": False, "estado": "AUSENTE"}
-        return {"cargada": True, "estado": "OK", "longitud": len(v)}
+        return {"cargada": True, "estado": "OK"}
 
     return {
         "primary_ai": os.getenv("PRIMARY_AI", "groq"),
         "anthropic": _info("ANTHROPIC_API_KEY"),
-        "gemini": {**_info("GEMINI_API_KEY"), "rol": "solo OCR de PDFs escaneados"},
+        "gemini": _info("GEMINI_API_KEY"),
         "groq": _info("GROQ_API_KEY"),
-        "nota": (
-            "Dictamenes: groq (primario) + anthropic (calidad/fallback). "
-            "Gemini quedo SOLO como OCR de PDFs escaneados (jun-2026). "
-            "Si un proveedor muestra estado=AUSENTE, la API key NO llego al "
-            "proceso (revisa 'fly secrets list'). Si muestra estado=OK pero "
-            "los dictamenes siguen cayendo a Llama, mandame logs de un POST "
-            "/analizar para diagnosticar mas profundo."
-        ),
     }
 
 

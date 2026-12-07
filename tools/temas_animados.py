@@ -87,6 +87,18 @@ CLAVE = "hus_movimiento"
 # (`--text2`), la fecha y lo tenue (`--text3`, `--text4`) y el rótulo de las pestañas
 # (`--st-azul`, `--st-azul-boton`). Sobre la cabecera: la marca y el rol (`--st-azul`), el
 # nombre (`--text`) y «Rol:» y «Salir» (`--text2`). En la cabecera no hay títulos.
+#
+# P-292, Yesid, 07-12-2026: «sí, aplica la propuesta de P-292». El fondo que se mueve no
+# cuenta la letra del color del tema (`--st-azul`, `--st-azul-boton`): esa letra va en las
+# pestañas y en los botones, cada uno en su caja, y el dibujo va debajo. Antes de aplicarlo
+# se miró en el navegador, pantalla por pantalla, qué rótulo de ese color quedaba sobre el
+# fondo: dos (las pestañas de la Bandeja y el mes de «Resumen del mes»), y desde ese día
+# llevan el fondo de la página como fondo propio. La prueba del navegador vigila que
+# ningún texto de ese color vuelva a quedar sobre el fondo que se mueve. En la cabecera sí
+# se cuenta: ahí la marca y el rol van encima de la firma.
+# Lo que sí se sigue contando, a 3 a 1, es el borde del foco y de lo escogido
+# (`--st-azul-vivo`), que se dibuja por fuera de su caja, encima del fondo. Lo propuso
+# Claude al aplicarla: no cambia ningún tono (medido en los 16 temas, en claro y en oscuro).
 
 #: La letra tenue de la página nueva (`static/v2/v2.css`): no cambia con el tema.
 TENUE_CLARO = "#5b5d6b"
@@ -104,39 +116,20 @@ SE_VE = 12.0
 #: Las capas que no llegan a `SE_VE` por la regla del contraste, con el porqué. No se
 #: arreglan solas: bajar el contraste es una decisión de Yesid (P-292). La prueba exige
 #: que la lista diga exactamente cuáles son, ni una de más ni una de menos.
+#: Desde P-292 (07-12-2026) quedan dos, en oscuro: lo que manda ahí es la letra tenue del
+#: modo oscuro, que no es el color del tema. En claro ya no queda ninguna.
 TENUES: dict[tuple[str, str, str], str] = {
-    ("grafito", "claro", "ambiente"): (
-        "un gris no puede ser más oscuro sin que la letra secundaria del tema baje de 4,5 a 1"
-    ),
-    ("pino", "claro", "ambiente"): (
-        "un verde más marcado haría bajar de 7 a 1 el verde oscuro de los rótulos del tema"
-    ),
-    ("cielo", "claro", "ambiente"): (
-        "un celeste más marcado haría bajar de 4,5 a 1 el azul de los botones del tema"
-    ),
-    ("cafe", "claro", "ambiente"): (
-        "un café más marcado haría bajar de 4,5 a 1 el café de los botones del tema"
-    ),
-    ("arena", "claro", "ambiente"): (
-        "una arena más marcada haría bajar de 7 a 1 el café oscuro de los rótulos del tema"
-    ),
-    ("pizarra", "claro", "ambiente"): (
-        "un gris azul más marcado haría bajar de 4,5 a 1 el azul de los botones del tema"
-    ),
     ("pizarra", "oscuro", "ambiente"): (
         "un gris más claro haría bajar de 4,5 a 1 la letra tenue del modo oscuro"
-    ),
-    ("acero", "claro", "ambiente"): (
-        "un gris más marcado haría bajar de 4,5 a 1 el azul acero de los botones del tema"
     ),
     ("acero", "oscuro", "ambiente"): (
         "un gris más claro haría bajar de 4,5 a 1 la letra tenue del modo oscuro"
     ),
 }
-#: Lo menos que se distingue una capa tenue. Con la regla estricta, Café, Arena y Acero
-#: no pasan de 4 en claro (las letras de su propio color no dejan más): «casi no se ve».
-#: Por debajo de 3 sería igual al fondo, y eso ya no es una capa tenue, es una que sobra.
-TENUE_MINIMO = 3.0
+#: Lo menos que se distingue una capa tenue: por debajo, ya no es tenue, es una capa que
+#: no se ve. (Del 04 al 07-12, con la regla estricta, fue 3: Café, Arena y Acero no pasaban
+#: de 4 en claro.)
+TENUE_MINIMO = 5.0
 
 
 def mezcla(encima: str, debajo: str, cuanto: float) -> str:
@@ -218,19 +211,18 @@ def tonos(tema: dict) -> dict[str, dict[str, str]]:
     fondo_c, fondo_o = c["--st-fondo"], tc.FONDO_OSCURO
     cabecera_c = mezcla(c["--st-papel"], fondo_c, 0.92)
     cabecera_o = mezcla(tc.TARJETA_OSCURA, fondo_o, 0.92)
+    # Sin la letra del color del tema, y con el borde del foco (P-292): ver arriba, en «Las
+    # letras que quedan encima».
     sobre_la_pagina_c = [
         (c["--st-tinta"], TITULOS),
         (c["--st-tinta-2"], LETRA),
         (TENUE_CLARO, LETRA),
-        (c["--st-azul"], TITULOS),
-        (c["--st-azul-boton"], LETRA),
         (c["--st-azul-vivo"], NO_ES_LETRA),
     ]
     sobre_la_pagina_o = [
         (TEXTO_OSCURO, TITULOS),
         (TEXTO2_OSCURO, LETRA),
         *((tenue, LETRA) for tenue in TENUES_OSCURO),
-        (o["--st-azul"], TITULOS),
         (o["--st-azul-vivo"], NO_ES_LETRA),
     ]
     sobre_la_cabecera_c = [
