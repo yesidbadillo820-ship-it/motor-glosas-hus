@@ -381,6 +381,9 @@ pantalla de los tres cargues:
     (código, texto y fecha), con la consulta de esa factura que se le dio.
   - En cualquier caso, la glosa ya tiene respuesta en SIIFA y no hay nada más
     que mandarle: las 2.603 del listado quedaron respondidas.
+  - **Confirmado a las 11:21** con la consulta de esa factura: SIIFA devolvió
+    sus 10 glosas y ninguna sin respuesta. La pantalla no muestra el texto;
+    para saber si es el del bot falta el archivo `ISFE7178792.xlsx`.
 
 #### PENDIENTE
 - El resultado de las hojas de devoluciones que faltan: PARTE_2, PARTE_3,
