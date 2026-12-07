@@ -29,8 +29,9 @@ pegó lo que salió.
   dijo a Yesid, y queda anotado en P-295: va contra G-24 si la semana gasta más de lo que
   él quiera pagar.
 
-**Qué se hizo** (rama `opencode/medicion-gate-y-sin-factura`; solo la medición, que solo
-lee, y las guías; el motor no se tocó):
+**Qué se hizo primero** (rama `opencode/medicion-gate-y-sin-factura`; en esta parte, solo
+la medición, que solo lee, y las guías; el cambio del motor va más abajo, en «La fila del
+DGH trae su factura»):
 
 - La medición dice, con la bandera del gate encendida, en cuántos análisis y cuántos
   escribió Claude, y qué glosas manda el gate a Claude. Una prueba comprueba que el motor
@@ -43,10 +44,11 @@ lee, y las guías; el motor no se tocó):
   forma del texto, y el informe lo dice así.
 - **La causa más probable, sin comprobar en el PC:** la fila del DGH pegada (el código de
   glosa y el número del concepto, sin la factura). El 19-11 había 2.896 glosas sin
-  factura hechas así (PN-61). El motor sabe la factura por el número del concepto, pero
-  solo la usa al guardar el escrito (`concepto_que_nombra_el_texto`, en
-  `_persistir_y_responder`), no antes de buscar los soportes y el RIPS. Una prueba fija
-  que hoy es así, para que la frase del informe no quede vieja.
+  factura hechas así (PN-61). El motor sabía la factura por el número del concepto, pero
+  solo la usaba al guardar el escrito (`concepto_que_nombra_el_texto`, en
+  `_persistir_y_responder`), no antes de buscar los soportes y el RIPS. Eso se arregló el
+  mismo día (más abajo), y la prueba que fijaba lo de antes ahora fija lo nuevo, para que
+  la frase del informe no quede vieja.
 - Cuenta como factura nombrada también el número que va solo en la primera celda de una
   fila pegada («576726<tab>CO0701…»), como lo hace el rescate de la ruta. Antes la medición
   podía decir «ninguna» donde el motor sí buscaba. Una prueba compara las dos.
