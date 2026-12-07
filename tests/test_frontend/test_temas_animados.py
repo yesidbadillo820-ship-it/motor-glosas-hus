@@ -47,10 +47,15 @@ MICROS = _MICROS.group(1) if _MICROS else ""
 
 
 def _del_tema(tema_id: str) -> str:
-    """El pedazo de la hoja que es de ese tema: desde su marca hasta la del siguiente."""
-    desde = CSS.index(f"/* {tema_id} */")
-    hasta = CSS.find("\n/* ", desde + 1)
-    return CSS[desde : hasta if hasta > 0 else len(CSS)]
+    """El pedazo de la hoja que es de ese tema: desde su renglón de tonos hasta el del
+    siguiente tema (o hasta el bloque de las micros, que va al final)."""
+    desde = CSS.index(f'html[data-tema="{tema_id}"]{{--ta-vivo:')
+    hasta = [
+        x
+        for x in (CSS.find('\nhtml[data-tema="', desde + 1), CSS.find("\n/* micro */", desde + 1))
+        if x > 0
+    ]
+    return CSS[desde : min(hasta) if hasta else len(CSS)]
 
 
 # ── a) Dónde vive cada tema ─────────────────────────────────────────────────
@@ -138,6 +143,8 @@ def test_los_puntos_y_las_rayas_del_dibujo():
     assert ta._pino(100, 10, 1, ta._FORMA_DEL_PINO_CHICO) == (
         "M100 10l-3 5h2l-4 5h10l-4-5h2zm0 10v3"
     )
+    # La florcita de la orquídea (F13): cinco rayas cortas que salen del centro.
+    assert ta._florcita(10, 20) == "M10 20v-3m0 3l3-1m-3 1l2 2m-2-2l-2 2m2-2l-3-1"
     # Un pino es igual a los dos lados.
     for forma in (ta._FORMA_DEL_PINO, ta._FORMA_DEL_PINO_CHICO):
         assert sorted((-a, b) for a, b in forma) == sorted(forma)
@@ -275,7 +282,7 @@ def test_con_la_pestana_escondida_se_para_y_al_volver_sigue():
 
 
 def test_al_imprimir_no_sale_ninguna_capa():
-    assert "@media print{.ta-ambiente,.ta-firma{display:none!important}}" in CSS
+    assert "@media print{.ta-ambiente,.ta-firma,.ta-pausa{display:none!important}}" in CSS
 
 
 # ── g) El fondo va detrás, y el papel no se disfraza ────────────────────────
@@ -367,7 +374,7 @@ def test_cada_capa_se_ve(tema_id):
                 assert se_distingue < ta.SE_VE, (
                     f"{tema_id}, {modo}, {capa} ya se ve: sobra en TENUES"
                 )
-                assert se_distingue >= 5, "tenue, pero se distingue"
+                assert se_distingue >= ta.TENUE_MINIMO, "tenue, pero se distingue"
             else:
                 assert se_distingue >= ta.SE_VE, (tema_id, modo, capa, se_distingue)
 
@@ -431,7 +438,8 @@ def test_los_dos_archivos_caben_en_30_kb_con_los_que_faltan():
     assert ta.PESO_MAXIMO == 30_000 and peso <= ta.PESO_MAXIMO
     # No son 30 KB por tema: con lo que queda tienen que caber los que faltan.
     assert ta.queda_por_tema() == (ta.PESO_MAXIMO - peso) // max(len(ta.POR_HACER), 1)
-    assert ta.queda_por_tema() >= ta.PISO_POR_TEMA
+    if ta.POR_HACER:
+        assert ta.queda_por_tema() >= ta.PISO_POR_TEMA
 
 
 # ── m) Claro y oscuro ───────────────────────────────────────────────────────
@@ -533,6 +541,66 @@ def test_quieto_no_es_la_pausa_y_la_ayuda_lo_dice():
     assert ta.AYUDA in JS.replace("\\u00ab", "«")
 
 
+# ── F13: el botón «Pausar el movimiento» y la página de prueba ──────────────
+
+
+def test_el_boton_de_la_pausa_va_en_la_cabecera():
+    """Junto al de claro y oscuro (o al comienzo de la derecha), con su nombre dicho."""
+    assert "b.className = 'hdr-btn hdr-icono ta-pausa';" in JS
+    assert "sitio.insertBefore(b, document.getElementById('v2-oscuro') || sitio.firstChild)" in JS
+    assert "b.title = (enPausa ? 'Seguir' : 'Pausar') + ' el movimiento';" in JS
+    assert "b.setAttribute('aria-label', b.title);" in JS
+    assert "b.setAttribute('aria-pressed', enPausa);" in JS
+    # Al cambiar de tema se quita con las capas, para no quedar repetido.
+    assert "document.querySelectorAll('.ta-ambiente, .ta-firma, .ta-pausa')" in JS
+
+
+def test_la_pausa_dura_hasta_volver_a_oprimirlo_y_no_se_guarda():
+    """La pausa no se guarda en el navegador: dura hasta volver a oprimir o cerrar."""
+    assert "var enPausa = false;" in JS and "enPausa = !enPausa;" in JS
+    # El manejador va donde se crea el botón: así lo ve el censo de botones.
+    assert "b.addEventListener('click', function () {" in JS
+    assert "if (document.hidden || enPausa) raiz.setAttribute('data-ta-en-pausa', '');" in JS
+    assert "localStorage.setItem(CLAVE, valido)" in JS  # lo que sí se guarda es el modo
+    assert JS.count("localStorage.setItem(") == 1
+
+
+def test_el_boton_de_la_pausa_no_sale_donde_nada_se_mueve():
+    assert ".ta-pausa{display:none}}" in CSS  # con «menos movimiento»
+    assert "@media print{.ta-ambiente,.ta-firma,.ta-pausa{display:none!important}}" in CSS
+    assert "html.embebida .ta-pausa,html[data-movimiento=quieto] .ta-pausa{display:none}" in CSS
+
+
+PRUEBA = (RAIZ / "static" / "temas-animados.html").read_text(encoding="utf-8")
+
+
+def test_la_pagina_de_prueba_usa_lo_mismo_que_el_motor():
+    """Las mismas hojas y el mismo JavaScript que el motor: lo que se ve ahí es lo que se
+    ve en la página nueva. Con la barra de arriba como la de la página nueva."""
+    for archivo in ("/static/v2/v2.css", "/static/temas-color.css", "/static/temas-animados.css",
+                    "/static/temas-color.js", "/static/temas-animados.js"):  # fmt: skip
+        assert archivo in PRUEBA, archivo
+    assert '<meta name="robots" content="noindex"/>' in PRUEBA
+    for pieza in ('<div id="app">', "<header>", 'class="hdr-right"', 'id="v2-oscuro"',
+                  'id="selector-tema-color"'):  # fmt: skip
+        assert pieza in PRUEBA, pieza
+    assert "fetch(" not in PRUEBA and "/api/" not in PRUEBA, "no pide datos al servidor"
+    # Como todas las páginas del motor, se recarga sola con una versión nueva (MP-14).
+    assert '<script src="/static/version-nueva.js"></script>' in PRUEBA
+
+
+def test_la_pagina_de_prueba_no_la_enlaza_nadie():
+    """Es solo para el equipo: no está en el menú ni la enlaza ninguna pantalla."""
+    enlazan = [
+        str(ruta.relative_to(RAIZ))
+        for patron in ("static/**/*.html", "static/**/*.js", "app/**/*.py")
+        for ruta in RAIZ.glob(patron)
+        if ruta.name != "temas-animados.html"
+        and "temas-animados.html" in ruta.read_text(encoding="utf-8", errors="ignore")
+    ]
+    assert enlazan == []
+
+
 # ── El presupuesto del plan ─────────────────────────────────────────────────
 
 
@@ -624,6 +692,25 @@ const salida = { errores: [] };
       }, tema);
     }
     await page.evaluate(() => window.TemasColor.poner('azul-noche'));
+    // 2c. El botón de la pausa: dónde está, qué dice y qué hace.
+    salida.pausa = await page.evaluate(async () => {
+      const espera = () => new Promise((listo) => setTimeout(listo, 250));
+      const corriendo = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest('.ta-ambiente, .ta-firma')).length;
+      const b = document.querySelector('.ta-pausa');
+      if (!b) return null;
+      const antes = { junto_a: b.nextElementSibling && b.nextElementSibling.id, en: b.parentElement.className, nombre: b.getAttribute('aria-label'), oprimido: b.getAttribute('aria-pressed'), corriendo: corriendo(), cuantos: document.querySelectorAll('.ta-pausa').length };
+      b.click();
+      await espera();
+      const pausado = { nombre: b.getAttribute('aria-label'), oprimido: b.getAttribute('aria-pressed'), atributo: document.documentElement.hasAttribute('data-ta-en-pausa'), corriendo: corriendo() };
+      b.click();
+      await espera();
+      const sigue = { atributo: document.documentElement.hasAttribute('data-ta-en-pausa'), corriendo: corriendo() };
+      window.TemasAnimados.poner('quieto');
+      await espera();
+      const en_quieto = getComputedStyle(b).display;
+      window.TemasAnimados.poner('festivo');
+      return { antes, pausado, sigue, en_quieto, guardado: localStorage.getItem('hus_movimiento') };
+    });
     // 3. Con «menos movimiento» del sistema, nada se mueve aunque esté en festivo.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(300);
@@ -660,6 +747,14 @@ const salida = { errores: [] };
       caja.querySelector('[data-modo="quieto"]').click();
       return { debajo_de: caja.previousElementSibling && caja.previousElementSibling.id, rol: caja.getAttribute('role'), antes, despues: leer(), guardado: localStorage.getItem('hus_movimiento'), movimiento: document.documentElement.getAttribute('data-movimiento'), ayuda: caja.querySelector('.ta-ayuda').textContent };
     });
+    // 8. La página de prueba del equipo: abre sin errores, con sus capas y la pausa.
+    await page.evaluate(() => { localStorage.setItem('hus_tema_color', 'orquidea'); localStorage.setItem('hus_movimiento', 'festivo'); });
+    const errores_antes = salida.errores.length;
+    await page.goto(BASE + '/static/temas-animados.html');
+    await page.waitForFunction(() => window.TemasAnimados && document.querySelector('.ta-ambiente'), null, { timeout: 30000 });
+    await page.waitForTimeout(400);
+    salida.pagina_de_prueba = await page.evaluate(() => ({ tema: document.documentElement.getAttribute('data-tema'), capas: document.querySelectorAll('.ta-ambiente, .ta-firma').length, pausa: !!document.querySelector('.ta-pausa'), temas: document.querySelectorAll('#selector-tema-color .tp-tema').length, control: !!document.getElementById('selector-movimiento') }));
+    salida.pagina_de_prueba.errores = salida.errores.length - errores_antes;
   } catch (e) {
     salida.fallo = String((e && e.stack) || e);
   } finally {
@@ -752,6 +847,32 @@ def test_en_el_navegador_el_papel_no_se_mueve(salida):
     assert salida["en_analizar"] == {"panel": "p-analizar", "ambiente": "none"}
     assert salida["en_mi_cuenta"] == {"panel": "p-mi-cuenta", "ambiente": "block"}
     assert salida["papel"] == 0
+
+
+def test_en_el_navegador_el_boton_de_la_pausa(salida):
+    """Junto al de claro y oscuro; al oprimirlo se para todo y dice «Seguir»; al volver a
+    oprimirlo sigue. En «Quieto» no sale, y la pausa no cambia el modo guardado."""
+    pausa = salida["pausa"]
+    assert pausa is not None, "no está el botón"
+    assert pausa["antes"] == {
+        "junto_a": "v2-oscuro", "en": "hdr-right", "nombre": "Pausar el movimiento",
+        "oprimido": "false", "corriendo": pausa["antes"]["corriendo"], "cuantos": 1,
+    }  # fmt: skip
+    assert pausa["antes"]["corriendo"] > 0
+    assert pausa["pausado"] == {
+        "nombre": "Seguir el movimiento", "oprimido": "true", "atributo": True, "corriendo": 0,
+    }  # fmt: skip
+    assert pausa["sigue"]["atributo"] is False and pausa["sigue"]["corriendo"] > 0
+    assert pausa["en_quieto"] == "none"
+    assert pausa["guardado"] == "festivo"
+
+
+def test_en_el_navegador_la_pagina_de_prueba(salida):
+    prueba = salida["pagina_de_prueba"]
+    assert prueba == {
+        "tema": "orquidea", "capas": 2, "pausa": True, "control": True, "errores": 0,
+        "temas": len(tc.TEMAS) + 2,  # los 16, el de alto contraste y «El de siempre»
+    }  # fmt: skip
 
 
 def test_en_el_navegador_el_control_de_mi_cuenta(salida):

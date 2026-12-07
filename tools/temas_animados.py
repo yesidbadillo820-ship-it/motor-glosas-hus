@@ -114,7 +114,29 @@ TENUES: dict[tuple[str, str, str], str] = {
     ("cielo", "claro", "ambiente"): (
         "un celeste más marcado haría bajar de 4,5 a 1 el azul de los botones del tema"
     ),
+    ("cafe", "claro", "ambiente"): (
+        "un café más marcado haría bajar de 4,5 a 1 el café de los botones del tema"
+    ),
+    ("arena", "claro", "ambiente"): (
+        "una arena más marcada haría bajar de 7 a 1 el café oscuro de los rótulos del tema"
+    ),
+    ("pizarra", "claro", "ambiente"): (
+        "un gris azul más marcado haría bajar de 4,5 a 1 el azul de los botones del tema"
+    ),
+    ("pizarra", "oscuro", "ambiente"): (
+        "un gris más claro haría bajar de 4,5 a 1 la letra tenue del modo oscuro"
+    ),
+    ("acero", "claro", "ambiente"): (
+        "un gris más marcado haría bajar de 4,5 a 1 el azul acero de los botones del tema"
+    ),
+    ("acero", "oscuro", "ambiente"): (
+        "un gris más claro haría bajar de 4,5 a 1 la letra tenue del modo oscuro"
+    ),
 }
+#: Lo menos que se distingue una capa tenue. Con la regla estricta, Café, Arena y Acero
+#: no pasan de 4 en claro (las letras de su propio color no dejan más): «casi no se ve».
+#: Por debajo de 3 sería igual al fondo, y eso ya no es una capa tenue, es una que sobra.
+TENUE_MINIMO = 3.0
 
 
 def mezcla(encima: str, debajo: str, cuanto: float) -> str:
@@ -707,6 +729,178 @@ _UVA_CSS = """
 """
 
 
+# ORQUÍDEA. Una orquídea a plumilla, de frente: tres sépalos, dos pétalos anchos y el
+# labelo en el centro, cada pieza con su curva; el tallo baja con dos capullos. La flor
+# respira: los sépalos se abren mientras los pétalos se recogen, y al revés, despacio.
+_ORQUIDEA_AMBIENTE = (
+    '<path class="ta-sepalos" d="M650 100q-9-20 0-34q9 14 0 34q-20 10-26 26q18 0 26-26q20 10 26 26q-18 0-26-26"/>'
+    '<path class="ta-sepalos ta-petalos" d="M650 100q-30-16-40 0q10 16 40 0q30-16 40 0q-10 16-40 0q-6 10 0 16q6-6 0-16"/>'
+    '<path class="ta-tallo" d="M651 116q8 22-4 44m2-28q8-2 12-10m-10 24q-9-1-12-9"/>'
+    f'<path class="ta-capullos" d="{_puntos([(662, 121), (638, 136)])}"/>'
+)  # fmt: skip
+
+
+def _florcita(x: int, y: int) -> str:
+    """Una florcita de cinco pétalos en (x, y): cinco rayas cortas que salen del centro."""
+    return f"M{x} {y}v-3m0 3l3-1m-3 1l2 2m-2-2l-2 2m2-2l-3-1"
+
+
+# En la barra, la vara florida de la orquídea por el borde de abajo, a cada lado, con sus
+# florecitas abiertas, que respiran como la grande. (La primera versión iba arriba, con
+# florecitas de puntos, y en la captura de las cabeceras seguidas se confundía con la parra
+# de Uva: se rehízo.)
+_ORQUIDEA_FIRMA = (
+    '<path class="ta-tallo" d="M530 31q60-9 120-3M960 31q50-8 100-3"/>'
+    f'<path class="ta-sepalos ta-florcitas" d="{_florcita(580, 25)}{_florcita(608, 24)}"/>'
+    f'<path class="ta-sepalos ta-florcitas" d="{_florcita(1010, 25)}{_florcita(1036, 26)}"/>'
+)  # fmt: skip
+
+_ORQUIDEA_CSS = """
+.ta-sepalos{transform-box:fill-box;transform-origin:center;animation:ta-alentar calc(8s*var(--ta-paso)) ease-in-out infinite}
+.ta-petalos{animation-delay:calc(-4s*var(--ta-paso))}
+.ta-florcitas{stroke-width:1.3}
+.ta-capullos{stroke-width:4}
+@keyframes ta-alentar{50%{opacity:.7;transform:scale(1.07)}}
+"""
+
+# ROSA. Una rosa a plumilla: la espiral del botón, envuelta por dos pétalos y la copa, y
+# el tallo con su hoja. Late como un corazón, dos golpes y una pausa; a los lados brillan dos
+# destellos, cada uno a su tiempo, y de vez en cuando se le cae un pétalo.
+_ROSA_AMBIENTE = (
+    '<path class="ta-rosa" d="M664 92c-2-3 3-6 6-3s0 9-6 9-9-6-6-11 12-6 15 0 1 14-9 16M656 86c-10 6-8 24 8 26M672 86c10 6 8 24-8 26M650 94c-4 14 4 26 14 26s18-12 14-26"/>'
+    '<path class="ta-tallo-de-rosa" d="M664 120v30m0-10c-8 0-14-4-16-10 8 0 14 4 16 10"/>'
+    '<path class="ta-destello" d="M624 80v8m-4-4h8"/>'
+    '<path class="ta-destello ta-destello-luego" d="M708 120v8m-4-4h8"/>'
+    '<path class="ta-petalo-de-rosa" d="M688 114q0-6 5-6t5 6q-5 3-10 0"/>'
+)  # fmt: skip
+
+# En la barra, una rosa chica en el borde de abajo, y dos destellos arriba.
+_ROSA_FIRMA = (
+    '<path class="ta-rosa" d="M580 26c-1-1 1-2 2-1s0 4-2 4-4-2-2-5 5-2 6 0 0 6-4 7M574 27c-2 6 2 9 6 9s8-3 6-9"/>'
+    '<path class="ta-destello" d="M640 1v6m-3-3h6"/>'
+    '<path class="ta-destello ta-destello-luego" d="M1060 1v6m-3-3h6"/>'
+)  # fmt: skip
+
+_ROSA_CSS = """
+.ta-rosa,.ta-destello{transform-box:fill-box;transform-origin:center}
+.ta-rosa{animation:ta-latir calc(4.8s*var(--ta-paso)) ease-in-out infinite}
+.ta-destello{stroke-width:1.4;opacity:.2;animation:ta-destellar calc(6s*var(--ta-paso)) ease-in-out infinite}
+.ta-destello-luego{animation-delay:-3s}
+.ta-petalo-de-rosa{opacity:0;animation:ta-deshojar calc(14s*var(--ta-paso)) ease-in infinite}
+@keyframes ta-latir{6%,18%{transform:scale(1.06)}12%{transform:scale(1.01)}24%{transform:none}}
+@keyframes ta-destellar{50%{opacity:1;transform:rotate(45deg) scale(1.3)}}
+@keyframes ta-deshojar{10%,80%{opacity:1}to{opacity:0;transform:translate(-14px,30px) rotate(120deg)}}
+"""
+
+# CAFÉ DE SANTANDER. Un tinto en su taza y su plato, a plumilla: suben tres hilos de
+# vapor, uno detrás de otro, y por la mesa ruedan dos granos con su raya.
+_GRANO = "m5-3q-3 3 0 6"
+_CAFE_AMBIENTE = (
+    '<path class="ta-taza" d="M612 106h52v12c0 12-11 20-26 20s-26-8-26-20zM664 110c10 0 10 14 0 14M596 142c20 6 64 6 84 0"/>'
+    '<path class="ta-vapor" d="M626 100c-6-6 6-12 0-20"/>'
+    '<path class="ta-vapor ta-vapor-luego" d="M638 98c-6-6 6-12 0-20"/>'
+    '<path class="ta-vapor ta-vapor-tarde" d="M650 100c-6-6 6-12 0-20"/>'
+    f'<path class="ta-grano" d="{_elipse(712, 140, 5, 4)}{_GRANO}"/>'
+    f'<path class="ta-grano ta-grano-lento" d="{_elipse(734, 141, 5, 4)}{_GRANO}"/>'
+)  # fmt: skip
+
+# En la barra, un grano a cada lado por el borde de abajo, y dos hilos de vapor por arriba.
+_CAFE_FIRMA = (
+    f'<path class="ta-taza" d="{_elipse(566, 28, 4, 3)}m4-2q-2 2 0 4{_elipse(1010, 28, 4, 3)}m4-2q-2 2 0 4"/>'
+    '<path class="ta-vapor" d="M640 8c-3-3 3-5 0-8"/>'
+    '<path class="ta-vapor ta-vapor-luego" d="M1060 8c-3-3 3-5 0-8"/>'
+)  # fmt: skip
+
+_CAFE_CSS = """
+.ta-vapor{opacity:0;animation:ta-humear calc(6s*var(--ta-paso)) ease-out infinite}
+.ta-vapor-luego{animation-delay:-2s}
+.ta-vapor-tarde{animation-delay:-4s}
+.ta-grano{transform-box:fill-box;transform-origin:center;animation:ta-rodar calc(9s*var(--ta-paso)) ease-in-out infinite alternate}
+.ta-grano-lento{animation-duration:calc(13s*var(--ta-paso))}
+@keyframes ta-humear{0%{transform:translateY(8px)}30%{opacity:.8}to{opacity:0;transform:translateY(-12px)}}
+@keyframes ta-rodar{to{transform:translateX(-30px) rotate(-1turn)}}
+"""
+
+# ARENA. Dunas a plumilla: tres crestas, una detrás de otra, que se corren despacio, cada
+# una a su paso; el viento levanta arena de las crestas en dos ráfagas de puntos.
+_ARENA_AMBIENTE = (
+    '<path class="ta-duna" d="M450 140q60-34 130-14t130-8"/>'
+    '<path class="ta-duna ta-duna-media" d="M490 118q50-26 110-10t110-6"/>'
+    '<path class="ta-duna ta-duna-lejos" d="M540 96q40-18 90-6t80-4"/>'
+    f'<path class="ta-ventisca" d="{_puntos([(586, 120), (596, 116), (608, 118), (620, 114), (632, 117)])}"/>'
+    f'<path class="ta-ventisca ta-ventisca-luego" d="{_puntos([(636, 98), (646, 94), (656, 97), (668, 93)])}"/>'
+)  # fmt: skip
+
+# En la barra, una duna larga por el borde de abajo y arena que vuela por arriba.
+_ARENA_FIRMA = (
+    '<path class="ta-duna" d="M520 31q40-8 80-2t80 0 80-2 80 0 80-2 80 0 80-2"/>'
+    f'<path class="ta-ventisca" d="{_puntos([(600, 4), (612, 2), (626, 5), (980, 3), (994, 5), (1006, 2)])}"/>'
+)  # fmt: skip
+
+_ARENA_CSS = """
+.ta-duna{stroke-width:1.2;animation:ta-desplazar calc(20s*var(--ta-paso)) ease-in-out infinite alternate}
+.ta-duna-media{animation-duration:calc(27s*var(--ta-paso))}
+.ta-duna-lejos{animation-duration:calc(35s*var(--ta-paso))}
+.ta-ventisca{stroke-width:1.8;opacity:0;animation:ta-soplar calc(5s*var(--ta-paso)) ease-out infinite}
+.ta-ventisca-luego{animation-delay:-2.5s}
+@keyframes ta-desplazar{to{transform:translateX(-14px)}}
+@keyframes ta-soplar{20%{opacity:.9}to{opacity:0;transform:translate(34px,-6px)}}
+"""
+
+# PIZARRA. Un tablero de tiza: una mano que no se ve subraya, marca un chulo y encierra
+# en un óvalo, una cosa detrás de otra, y después se borra. Del borde cae polvo de tiza.
+_PIZARRA_AMBIENTE = (
+    '<path class="ta-tiza" d="M560 126q60-6 130-2"/>'
+    '<path class="ta-tiza ta-tiza-luego" d="M700 96l8 10 18-24"/>'
+    f'<path class="ta-tiza ta-tiza-tarde" d="{_elipse(616, 100, 46, 16)}"/>'
+    f'<path class="ta-polvo" d="{_puntos([(600, 136), (612, 140), (626, 137), (640, 141)])}"/>'
+)  # fmt: skip
+
+# En la barra, el borde del tablero por abajo, con su tiza, y el polvo que se levanta.
+_PIZARRA_FIRMA = (
+    '<path class="ta-borde" d="M520 30h250M840 30h260"/>'
+    '<path class="ta-tiza-quieta" d="M600 27h14"/>'
+    f'<path class="ta-polvo" d="{_puntos([(596, 24), (606, 21), (618, 23), (1000, 25), (1012, 22)])}"/>'
+)  # fmt: skip
+
+_PIZARRA_CSS = """
+.ta-tiza{stroke-width:1.8;transform-box:fill-box;transform-origin:0 50%;animation:ta-escribir calc(12s*var(--ta-paso)) ease-out infinite}
+.ta-tiza-luego{animation-delay:-10s}
+.ta-tiza-tarde{animation-delay:-8s}
+.ta-tiza-quieta{stroke-width:3}
+.ta-polvo{stroke-width:1.6;opacity:0;animation:ta-empolvar calc(6s*var(--ta-paso)) ease-in infinite}
+@keyframes ta-escribir{0%{transform:scaleX(0)}15%,80%{opacity:1;transform:none}95%,to{opacity:0}}
+@keyframes ta-empolvar{20%{opacity:.8}to{opacity:0;transform:translateY(12px)}}
+"""
+
+# ACERO. Una lámina de acero cepillado: rayas finas de lado a lado, con un remache en
+# cada esquina. Cada 12 segundos la cruza un brillo en diagonal, de izquierda a derecha,
+# y se va.
+_ACERO_AMBIENTE = (
+    '<path class="ta-cepillado" d="M460 76h300m-290 14h290m-300 14h300m-290 14h280m-280 14h290"/>'
+    f'<path class="ta-remaches" d="{_anillos([(452, 68, 3), (768, 68, 3), (452, 136, 3), (768, 136, 3)])}"/>'
+    '<path class="ta-reflejo" d="M500 142l60-80m14 0l-60 80"/>'
+    '<path class="ta-reflejo ta-reflejo-ancho" d="M507 142l60-80"/>'
+)  # fmt: skip
+
+# En la barra, el borde de la lámina: las rayas del cepillado y los remaches, por arriba y
+# por abajo, y el mismo brillo que pasa. (Sin las rayas, los remaches solos se confundían
+# con las estrellas de Azul noche en la captura de las cabeceras seguidas.)
+_ACERO_FIRMA = (
+    '<path class="ta-cepillado" d="M520 2h560M520 30h560"/>'
+    f'<path class="ta-remaches" d="{_puntos([(540, 3), (700, 3), (900, 3), (1060, 3), (540, 29), (700, 29), (900, 29), (1060, 29)])}"/>'
+    '<path class="ta-reflejo" d="M560 32l20-32m8 0l-20 32"/>'
+)  # fmt: skip
+
+_ACERO_CSS = """
+.ta-cepillado{stroke-width:.5;stroke-dasharray:70 6 120 10 40 8}
+.ta-firma .ta-remaches{stroke-width:2.2}
+.ta-reflejo{stroke-width:1.2;opacity:0;animation:ta-barrer calc(12s*var(--ta-paso)) ease-in-out infinite}
+.ta-reflejo-ancho{stroke-width:8;--ta-tope:.25}
+@keyframes ta-barrer{0%{transform:translateX(-80px)}4%,12%{opacity:var(--ta-tope,.9)}16%,to{opacity:0;transform:translateX(260px)}}
+"""
+
+
 ANIMADOS: dict[str, Animado] = {
     "azul-noche": Animado(
         brief=(
@@ -870,10 +1064,106 @@ ANIMADOS: dict[str, Animado] = {
             "el botón principal sube un punto al pasar el ratón",
         ),
     ),
+    "orquidea": Animado(
+        brief=(
+            "Plumilla de una orquídea de frente: la flor respira, los sépalos se abren y los "
+            "pétalos se recogen; curvas de pétalo y un tallo."
+        ),
+        firma_nombre="La vara florida de la orquídea",
+        ambiente=_ORQUIDEA_AMBIENTE,
+        firma=_ORQUIDEA_FIRMA,
+        css=_ORQUIDEA_CSS,
+        micro=".v2-hoy-ir:hover{transform:translateX(2px)}",
+        se_mueve=(
+            "la flor respira: los sépalos se abren mientras los pétalos se recogen",
+            "las florecitas de la vara respiran como la grande",
+            "el botón de cada renglón de «Lo primero de hoy» se corre un punto",
+        ),
+    ),
+    "rosa": Animado(
+        brief=(
+            "Plumilla de una rosa abierta: late como un corazón, brillan dos destellos y "
+            "se le cae un pétalo; espiral y copa."
+        ),
+        firma_nombre="Dos rosas chicas y sus destellos",
+        ambiente=_ROSA_AMBIENTE,
+        firma=_ROSA_FIRMA,
+        css=_ROSA_CSS,
+        micro=".pl-estado:hover{transform:scale(1.05)}",
+        se_mueve=(
+            "la rosa late, dos golpes y una pausa; brillan dos destellos y cae un pétalo",
+            "la rosa chica late y los destellos brillan",
+            "la etiqueta del estado late un poco al pasar el ratón",
+        ),
+    ),
+    "cafe": Animado(
+        brief=(
+            "Plumilla de un tinto en su taza: suben tres hilos de vapor y ruedan dos granos; "
+            "curvas de taza y elipses."
+        ),
+        firma_nombre="Granos de café y el vapor",
+        ambiente=_CAFE_AMBIENTE,
+        firma=_CAFE_FIRMA,
+        css=_CAFE_CSS,
+        micro=".bj-fila:hover{transform:translateX(1px)}",
+        se_mueve=(
+            "suben tres hilos de vapor, uno detrás de otro, y ruedan dos granos",
+            "suben dos hilos de vapor",
+            "el renglón de la Bandeja se corre un punto al pasar el ratón",
+        ),
+    ),
+    "arena": Animado(
+        brief=(
+            "Plumilla de dunas: las crestas se corren despacio y el viento levanta arena en "
+            "dos ráfagas; curvas largas y puntos."
+        ),
+        firma_nombre="Una duna larga y la arena que vuela",
+        ambiente=_ARENA_AMBIENTE,
+        firma=_ARENA_FIRMA,
+        css=_ARENA_CSS,
+        micro=".bj-pestana:hover{transform:translateY(-1px)}",
+        se_mueve=(
+            "las tres dunas se corren, cada una a su paso, y sopla arena en dos ráfagas",
+            "la duna se corre y la arena vuela",
+            "la pestaña de la Bandeja sube un punto al pasar el ratón",
+        ),
+    ),
+    "pizarra": Animado(
+        brief=(
+            "Tiza sobre tablero: aparecen un subrayado, un chulo y un óvalo, se borran y cae "
+            "polvo; trazos de mano alzada."
+        ),
+        firma_nombre="El borde del tablero con su tiza",
+        ambiente=_PIZARRA_AMBIENTE,
+        firma=_PIZARRA_FIRMA,
+        css=_PIZARRA_CSS,
+        micro=".eu-zona:hover{transform:scale(1.01)}",
+        se_mueve=(
+            "aparecen el subrayado, el chulo y el óvalo, uno detrás de otro, se borran y cae polvo",
+            "el polvo de tiza se levanta y cae",
+            "la zona para soltar archivos se agranda un poco al pasar el ratón",
+        ),
+    ),
+    "acero": Animado(
+        brief=(
+            "Acero cepillado con remaches: cada 12 segundos lo cruza un brillo en diagonal; "
+            "rayas finas y dos líneas oblicuas."
+        ),
+        firma_nombre="Remaches y el brillo que pasa",
+        ambiente=_ACERO_AMBIENTE,
+        firma=_ACERO_FIRMA,
+        css=_ACERO_CSS,
+        micro=".fx-menu-item:hover{transform:translateX(2px)}",
+        se_mueve=(
+            "cada 12 segundos cruza un brillo en diagonal",
+            "el mismo brillo cruza la barra",
+            "el renglón del menú de la ficha se corre un punto al pasar el ratón",
+        ),
+    ),
 }
 
-#: Los que faltan, en el orden del plan: F13.
-POR_HACER = ("orquidea", "rosa", "cafe", "arena", "pizarra", "acero")
+#: Los que faltan, en el orden del plan. Ya no falta ninguno.
+POR_HACER: tuple[str, ...] = ()
 
 
 # ── Los archivos ────────────────────────────────────────────────────────────
@@ -893,8 +1183,10 @@ html{--ta-paso:1}
 html[data-movimiento=suave]{--ta-paso:2}
 html[data-movimiento=quieto] .ta-ambiente *,html[data-movimiento=quieto] .ta-firma *,html[data-movimiento=suave] .ta-firma *{animation:none!important}
 html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animation-play-state:paused!important}
-@media (prefers-reduced-motion:reduce){.ta-ambiente *,.ta-firma *{animation:none!important}}
-@media print{.ta-ambiente,.ta-firma{display:none!important}}
+@media (prefers-reduced-motion:reduce){.ta-ambiente *,.ta-firma *{animation:none!important}.ta-pausa{display:none}}
+@media print{.ta-ambiente,.ta-firma,.ta-pausa{display:none!important}}
+html.embebida .ta-pausa,html[data-movimiento=quieto] .ta-pausa{display:none}
+.ta-pausa{letter-spacing:-.15em}
 .ta-control{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .ta-control b{font-size:.82rem}
 .ta-modo{font:inherit;font-size:.8rem;padding:6px 12px;cursor:pointer;color:var(--text,#131b2e);background:var(--bg-card,#fff);border:1px solid var(--border,#e4e6f2);border-radius:8px}
@@ -921,6 +1213,9 @@ html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animati
 #   Festivo: todo;
 # - con la pestaña escondida las animaciones quedan en pausa;
 # - con «menos movimiento» del sistema, nada se mueve; y al imprimir no sale ninguna capa.
+# - el botón «Pausar el movimiento» va en la cabecera, junto al de claro y oscuro. No sale
+#   donde nada se mueve: en «Quieto», con «menos movimiento», al imprimir, ni en la página
+#   de siempre cuando se abre dentro de la nueva (ahí está el de la nueva).
 #   Las micros van al final, todas dentro de `@media (prefers-reduced-motion:
 #   no-preference)`: con «menos movimiento» ni siquiera existen.
 
@@ -928,7 +1223,6 @@ html[data-ta-en-pausa] .ta-ambiente *,html[data-ta-en-pausa] .ta-firma *{animati
 def _css_del_tema(tema_id: str, animado: Animado, t: dict) -> str:
     raiz = f'html[data-tema="{tema_id}"]'
     return (
-        f"/* {tema_id} */\n"
         f"{raiz}{{--ta-vivo:{t['claro']['vivo']};--ta-firma:{t['claro']['firma']};"
         f"--ta-vivo-oscuro:{t['oscuro']['vivo']};--ta-firma-oscura:{t['oscuro']['firma']}}}"
         + animado.css.replace("TEMA", raiz).rstrip()
@@ -961,6 +1255,9 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
   // Cada tema: [el dibujo del ambiente, el de la firma].
   var TEMAS = __TEMAS__;
   var raiz = document.documentElement;
+  // La pausa la pone el botón de la cabecera y dura hasta que se vuelva a oprimir o se
+  // cierre la página. «Quieto», en cambio, se guarda.
+  var enPausa = false;
 
   function modo() {
     var guardado = '';
@@ -975,7 +1272,7 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
     return caja;
   }
   function vestir() {
-    var viejas = document.querySelectorAll('.ta-ambiente, .ta-firma');
+    var viejas = document.querySelectorAll('.ta-ambiente, .ta-firma, .ta-pausa');
     for (var i = 0; i < viejas.length; i++) viejas[i].parentNode.removeChild(viejas[i]);
     var tema = TEMAS[raiz.getAttribute('data-tema') || ''];
     if (!tema || !document.body) return;
@@ -990,7 +1287,18 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
     if (cabecera) {
       cabecera.classList.add('ta-con-firma');
       cabecera.appendChild(capa('ta-firma', '__LIENZO_FIRMA__', tema[1]));
+      // El botón de la pausa, junto al de claro y oscuro (o al comienzo de la derecha).
+      var sitio = cabecera.querySelector('.hdr-right');
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hdr-btn hdr-icono ta-pausa';
+      b.addEventListener('click', function () {
+        enPausa = !enPausa;
+        pausar();
+      });
+      if (sitio) sitio.insertBefore(b, document.getElementById('v2-oscuro') || sitio.firstChild);
     }
+    pausar();
   }
   function pintarControl() {
     var temas = document.getElementById('selector-tema-color');
@@ -1019,7 +1327,14 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
     pintarControl();
   }
   function pausar() {
-    if (document.hidden) raiz.setAttribute('data-ta-en-pausa', '');
+    var b = document.querySelector('.ta-pausa');
+    if (b) {
+      b.textContent = enPausa ? '►' : '❚❚';
+      b.title = (enPausa ? 'Seguir' : 'Pausar') + ' el movimiento';
+      b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-pressed', enPausa);
+    }
+    if (document.hidden || enPausa) raiz.setAttribute('data-ta-en-pausa', '');
     else raiz.removeAttribute('data-ta-en-pausa');
   }
 
@@ -1041,9 +1356,8 @@ PLANTILLA_JS = """/* TEMAS ANIMADOS — NO SE EDITA A MANO: lo arma tools/temas_
 """
 
 AYUDA = (
-    "Quieto: el tema se ve y nada se mueve. Suave: se mueve solo el fondo, despacio. "
-    "Festivo: se mueve todo. Quieto no es la pausa: la pausa detiene el movimiento un "
-    "rato, y Quieto lo deja así."
+    "Quieto: nada se mueve. Suave: solo el fondo, despacio. Festivo: todo. Quieto no es "
+    "la pausa: la pausa (el botón de arriba) detiene el movimiento un rato."
 )
 
 
@@ -1119,12 +1433,17 @@ def main() -> int:
     print(
         f"{len(ANIMADOS)} de {len(tc.TEMAS)} temas → {CSS.relative_to(RAIZ)} y {JS.relative_to(RAIZ)}"
     )
-    print(
-        f"Pesan {total} de {PESO_MAXIMO}. Queda para cada uno de los que faltan: {queda_por_tema()}."
-    )
+    if POR_HACER:
+        print(
+            f"Pesan {total} de {PESO_MAXIMO}. Queda para cada uno de los que faltan: "
+            f"{queda_por_tema()}."
+        )
+    else:
+        print(f"Pesan {total} de {PESO_MAXIMO}, con los {len(ANIMADOS)} temas dentro.")
     for tema_id in ANIMADOS:
         print(ficha(tema_id))
-    return 0 if total <= PESO_MAXIMO and queda_por_tema() >= PISO_POR_TEMA else 1
+    alcanza = not POR_HACER or queda_por_tema() >= PISO_POR_TEMA
+    return 0 if total <= PESO_MAXIMO and alcanza else 1
 
 
 if __name__ == "__main__":

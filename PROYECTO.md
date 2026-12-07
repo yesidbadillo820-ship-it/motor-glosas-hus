@@ -149,6 +149,10 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - 04-12: **F12 hecho** (rama `opencode/temas-animados-2`): Turquesa, Pino, Cielo,
     Cobalto, Lavanda y Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan
     tenues en claro, como Grafito: lo decide Yesid (P-292).
+  - 04-12: **F13 hecho: están los 16** (rama `opencode/temas-animados-3`): Orquídea, Rosa,
+    Café, Arena, Pizarra y Acero, el botón «Pausar el movimiento» y la página de prueba
+    del equipo. En claro, Café, Arena y Acero casi no se ven con la regla estricta: hay una
+    propuesta con números para que Yesid decida (P-292).
 - [ ] F14 · medición de cierre
 
 **Fuera del plan, pedido por Yesid:**
