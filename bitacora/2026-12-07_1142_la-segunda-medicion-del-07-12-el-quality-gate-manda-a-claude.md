@@ -129,6 +129,14 @@ comprobar:** que esa sea la causa de los 34 y los 148. Lo dirá la medición en 
 - `app/api/routers/analizar.py`: `_factura_del_concepto_del_libro`, y `_analizar_impl` la
   averigua antes de calentar el índice y la usa si el texto no da otra.
 - `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py` (nueva).
+- La primera batería salió ROJA por una prueba que lee el código
+  (`test_el_lote_entrego_17_de_22.py`): busca la primera pregunta por el renglón
+  escogido y encontraba la de la función nueva. La función la escribe distinto; la
+  prueba no se tocó.
+- `tests/test_api/test_revision_d_factura.py`: una ayuda borraba filas antes de que el
+  proceso creara las tablas («no such table: historial») cuando le tocaba ser la primera
+  prueba de su proceso. Ya pasaba sin este cambio (1 de cada 6 corridas del grupo en
+  paralelo). Ahora pide el `client`: 10 de 10.
 - `tools/medir_quality_gate.py`: «Llamadas a Claude (la IA de pago)» y «Dólares de
   Claude», la nota de Groq, `citas_del_motivo` y `Medicion.citas_invalidas`.
 - `tests/test_tools/test_medir_quality_gate.py`: las citas del motivo, el renglón de las

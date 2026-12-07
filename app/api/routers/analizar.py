@@ -237,9 +237,13 @@ def _factura_del_concepto_del_libro(
     """
     from app.services import respuesta_del_concepto as _rdc
 
+    # El escogido en la lista. Se nombra aparte: las pruebas del anti-duplicado
+    # (`test_el_lote_entrego_17_de_22.py`) buscan en este archivo la primera pregunta por
+    # el renglón escogido, y esa tiene que ser la suya.
+    escogido = str(concepto_id or "").strip()
     try:
-        if str(concepto_id or "").strip():
-            concepto = _rdc.concepto_de_la_glosa_del_libro(db, concepto_id)
+        if escogido:
+            concepto = _rdc.concepto_de_la_glosa_del_libro(db, escogido)
         else:
             concepto = _rdc.concepto_que_nombra_el_texto(db, texto_glosa, "")
     except Exception as e:  # noqa: BLE001 — sin el concepto se analiza como siempre

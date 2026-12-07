@@ -426,9 +426,13 @@ class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
         return SessionLocal()
 
     @pytest.fixture(autouse=True)
-    def _base_limpia(self):
+    def _base_limpia(self, client):
         """Sin filas de otras pruebas con la 547913 (la búsqueda por factura no
-        mira el texto), y sin dejarle las de acá a las que siguen."""
+        mira el texto), y sin dejarle las de acá a las que siguen.
+
+        07-12-2026: pide el `client`, que deja listas las tablas. Corridas en paralelo,
+        si una de estas pruebas era la primera de su proceso, borraba antes de que
+        existiera la tabla («no such table: historial»)."""
         self._limpiar()
         yield
         self._limpiar()
