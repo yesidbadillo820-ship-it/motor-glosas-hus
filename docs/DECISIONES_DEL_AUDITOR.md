@@ -10223,6 +10223,21 @@ mensaje de Yesid del 01-12-2026.
       12). Los demás pasan. *Corrección de Claude:* primero había anotado «los verdes y
       las arenas», con una cuenta más burda que solo probaba tonos grises; la cuenta
       exacta lo desmintió.
+  - **04-12-2026 — F11 completo** (*lo aplicó Claude*, con G-71; después del piloto,
+    que Yesid fusionó ese día en el #1429; rama `opencode/temas-animados-1-resto`): **Océano** (el grabado de una
+    ola que rompe y burbujas), **Índigo** (tres cortinas de aurora) y **Grafito** (papel
+    milimetrado que se traza y la punta del lápiz que lo recorre). Cada uno con su micro:
+    la tarjeta que sube, el renglón del menú que se corre y la pestaña que sube.
+    - *Lo propuso Claude al programarlos:*
+      - las micros van todas dentro de «sin menos movimiento» del sistema;
+      - el tono de las capas no se satura más que una vez y media el color del tema: los
+        temas grises se quedan grises. Con eso cambian las cuentas de Cielo y Café que
+        se anotaron arriba, y se miden otra vez cuando se hagan.
+    - *Lo que mostró, y decide Yesid:* **la rejilla de Grafito queda tenue en claro**: se
+      distingue 7 de su fondo, y «se ve» pide 12. Un gris no puede ser más oscuro sin que
+      la letra secundaria del tema baje de 4,5 a 1. Queda anotada en el programa
+      (`TENUES`) y la prueba no la deja callada. *Mientras tanto:* tenue.
+    `bitacora/2026-12-04_1551_temas-animados-oceano-indigo-y-grafito-f11-completo.md`.
 
 - **PU-32 · F2: las seis respuestas de la evidencia por ítem.** Antes de arrancar F2,
   Claude le mandó a Yesid seis propuestas juntas (PU-14). Yesid contestó: «sí a las seis,
