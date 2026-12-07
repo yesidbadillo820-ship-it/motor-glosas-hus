@@ -22,9 +22,13 @@ correr **desde cualquier PC**: rutas por parámetro, sin nada hardcodeado.
 **FUR SERVICIOS** (13 campos): **~70% automático** desde el RIPS.
 - AUTO: factura, NIT, CUPS, descripción, cantidad, valores facturados, tipo de
   servicio (best-effort), código de tecnología (medicamentos/insumos).
-- MANUAL (resaltado naranja): código general quirúrgico, consecutivo
+- MANUAL (el programa lo dice al terminar): código general quirúrgico, consecutivo
   quirúrgico, valores *reclamados* (vienen = facturado como punto de partida),
   y el código **SOAT** de procedimientos (el RIPS trae CUPS, no SOAT).
+- El Excel sale **igual a la plantilla del prevalidador** (`Plantilla_SER.xlsx`),
+  porque se sube tal cual (AD-29, 07-12-2026): una sola hoja, «Hoja»; los títulos
+  en la fila 1 y los servicios desde la fila 2; todo como texto; sin colores de
+  más. El campo de la descripción va sin tilde (AD-28).
 
 **FUR** (62 campos, accidente de tránsito):
 - AUTO desde RIPS: NIT, factura, tipo/número doc víctima, fecha nac., municipio.
