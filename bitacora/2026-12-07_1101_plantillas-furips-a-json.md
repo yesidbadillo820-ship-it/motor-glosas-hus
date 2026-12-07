@@ -60,6 +60,10 @@ de Yesid, el robot armó un Excel. Se comparó con la plantilla celda por celda:
 celdas, con sus valores, tipos, letra, fondo, anchos y filtro. Son iguales. Las pruebas
 pasaron de 3 a 6; con el robot de antes fallan 4.
 
+**Fusionado el 07-12 en el PR #1441.** La batería había quedado en VERDE: 38.041 pruebas,
+en 17 minutos y 11 segundos. Las revisiones de GitHub no arrancaron por el cobro de la
+cuenta; se dejó dicho en un solo comentario del PR.
+
 #### PENDIENTE
 
 - Correr el robot en el PC con una factura de verdad y subir ese único Excel al
