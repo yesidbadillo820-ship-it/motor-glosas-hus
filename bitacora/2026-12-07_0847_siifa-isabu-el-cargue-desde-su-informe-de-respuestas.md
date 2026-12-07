@@ -422,27 +422,91 @@ final de las tres pantallas:
 - Faltan REPRESENTANTES (473, sin la del piloto), TEXTO_GENERAL (1.951) y
   YA_DECIDIDAS_POR_LA_EPS (210), si no las ha corrido.
 
+**Lo que SIIFA muestra pendiente después del cargue (07-12, 11:56).** El auditor
+corrió los dos informes de pendientes y subió el de devoluciones
+(`PENDIENTES_DEV_07DIC_DESPUES.xlsx`).
+- **Glosas: ninguna pendiente.** La consulta completa se cortó y pasó a mes por
+  mes; los 24 meses (enero de 2025 a diciembre de 2026) vinieron vacíos. Las
+  2.603 se subieron a SIIFA entre el 15-04 y el 06-11-2026, dentro de ese
+  período.
+- **Devoluciones: 3.014 pendientes,** y el informe salió completo («SIIFA dice
+  que hay 3014 seguimientos; el informe trae 3014»).
+  - **De las cuatro partes (49.348) no queda ninguna pendiente.** Tampoco el
+    piloto. Eso incluye las 3 devoluciones que SIIFA rechazó con «registro
+    previo»: tienen respuesta. Sigue sin confirmarse que el texto sea el del
+    archivo.
+  - 2.634 son las tres hojas pequeñas, que no se habían cargado:
+    REPRESENTANTES (473), TEXTO_GENERAL (1.951) y YA_DECIDIDAS_POR_LA_EPS
+    (210).
+  - **380 son nuevas:** las EPS las subieron después del 24-11 (253 en
+    noviembre y 127 en diciembre).
+
+**Las 380 nuevas (07-12).** El auditor: «de una vez armar las respuestas para
+estas 3014». Son 182 devoluciones de 182 facturas, por $121.449.209 (cada
+factura una vez):
+
+| EPS | Lo que alega | Devoluciones | Registros | Valor |
+|---|---|---|---|---|
+| MUTUAL SER | Quien ordenó el servicio no es de su red (DE4401) | 108 | 253 | $107.709.523 |
+| MUTUAL SER | La factura ya estaba radicada y en trámite (DE5002) | 38 | 71 | $5.106.453 |
+| MUTUAL SER | El usuario era de otro pagador (DE1601) | 33 | 53 | $8.559.866 |
+| EPS SURA | La factura ya fue pagada completa (DE5001) | 3 | 3 | $73.367 |
+
+- Se entregó `CARGAR_ISABU_DEVOLUCIONES_07DIC_NUEVAS_380.xlsx` (hojas NUEVAS,
+  POR_MOTIVO y LEEME) y los comandos: piloto de 1 y las otras 379.
+- **Todas llevan RE9601 y la frase general del ISABU.** Es la misma regla de
+  la mañana (OT-08: en el ISABU no se deja una devolución sin respuesta). El
+  ISABU nunca le respondió esos motivos a MUTUAL SER ni a EPS SURA: de las 182
+  facturas, su informe solo trae 1, y sus respuestas a MUTUAL SER son de
+  tarifas y de autorización. Se le avisó al auditor que la frase no contesta
+  lo que alega la EPS.
+- Se comprobó leyendo el archivo con el lector del bot de cargue: 380 filas,
+  todas DEVOLUCION y RE9601, sin números repetidos. Las 380 y las 2.634 dan
+  las 3.014, sin repetir ninguna y sin dejar ninguna por fuera.
+- El auditor no veía los comandos que se le escribían mientras el chat seguía
+  trabajando: los pidió tres veces. Solo le llegaron al cerrar el mensaje.
+
+**El informe en Word, sin membrete (07-12).** El auditor: «mientras vaya
+armando el informe de word sin menbrete de todo lo cargado». Se entregó
+`INFORME_CARGUE_SIIFA_07DIC_ISABU.docx`, de 4 páginas, en hoja carta y en
+Bookman Old Style, con corte a las 11:56:
+- glosas: 2.603 respondidas, de 675 facturas, por $464.549.784. No aceptadas
+  2.547; aceptadas 56 (16 completas y 40 en parte), por $90.861.147;
+- devoluciones: 49.349 registros respondidos de los 51.983 del 24-11 (597
+  devoluciones de 560 facturas, $115.025.039), y las 3.014 en cargue;
+- cómo se comprobó, lo que hay que tener en cuenta y de qué archivo sale cada
+  cifra.
+
+El valor aceptado se cuenta una vez por renglón del informe del ISABU. Sumado
+glosa por glosa daba $91.331.653, que es más que lo glosado en esas 56
+($91.142.013): 6 renglones del ISABU quedaron repartidos en varias glosas de
+SIIFA.
+
+**«Que en el informe salga que ya respondimos todas» (07-12).** Lo pidió el
+auditor después de recibir los comandos de las 3.014. Se le entregó el Word
+otra vez, con el mismo nombre: dice que quedaron respondidas las 2.603 glosas
+y los 52.363 registros de devoluciones (51.983 del 24-11 y 380 nuevos).
+- **Va por lo que dijo el auditor.** Claude no vio el resultado de las cinco
+  líneas de las últimas 3.014, y se le avisó: si alguna terminó con error, el
+  Word se corrige. La que puede traer errores es la de
+  YA_DECIDIDAS_POR_LA_EPS (210).
+- Lo que sí está comprobado contra SIIFA es lo de las 11:56: las glosas y los
+  49.349 registros de las tandas grandes.
+
 #### PENDIENTE
-- Devoluciones: el resultado de REPRESENTANTES, TEXTO_GENERAL y, de últimas,
-  YA_DECIDIDAS_POR_LA_EPS.
-- Comprobar las 4 que SIIFA dice que ya tenían respuesta (1 glosa y 3
-  devoluciones): que no salgan en el informe de pendientes, o ver su texto.
-- El bot anota como ERROR lo que SIIFA rechaza con «ya tiene un registro
-  previo», y en cada reintento vuelve a salir como error aunque ya esté
-  respondido. Hoy pasó 4 veces. Queda propuesto como tarea aparte.
-- Al terminar, bajar otra vez los pendientes de glosas y de devoluciones del
-  ISABU, para ver qué quedó sin responder.
-- Confirmar qué respuesta quedó en SIIFA para el seguimiento 26718769
-  (ISFE7178792): la del bot o la de alguien más.
-- Los dos informes de pendientes de después del cargue, para ver si llegó
-  algo nuevo después del 24-11.
-- Para el ISABU: el argumento de fondo para las 117 devoluciones que fueron
-  con la frase general, si lo tiene.
-- Arreglos del bot de cargue (`tools/responder_glosas_siifa.py`), con su
-  prueba:
-  - que `--saltar-csv` también salte los renglones «YA_OK_PREVIO»;
-  - que el reporte se guarde renglón por renglón, para no perder los últimos
-    si se cierra la ventana.
+- El final de las cinco líneas de las últimas 3.014 («Terminado: … OK, … con
+  error»): REPRESENTANTES, TEXTO_GENERAL, YA_DECIDIDAS_POR_LA_EPS y las dos
+  de NUEVAS. Con eso se confirma el Word, o se corrige.
+- Bajar otra vez el informe de pendientes de devoluciones, para dejar la
+  constancia de que no queda ninguna.
+- Las 4 que SIIFA rechazó con «registro previo» (la glosa 26718769 y las
+  devoluciones 16093708, 17769641 y 14028195): ya no figuran como pendientes,
+  pero falta ver que el texto que quedó sea el del archivo. Cuando el arreglo
+  del bot esté fusionado se hace con `siifa_verificar_cargue.py
+  --solo-ya-tenian`.
+- Para el ISABU: el argumento de fondo de las devoluciones que fueron con la
+  frase general (las 117 del 24-11 y las 182 nuevas de MUTUAL SER y EPS
+  SURA), si lo tiene.
 - Arreglos del bot del informe (`tools/siifa_reporte_seguimientos.py`): el
   último renglón dice «sin respuesta del HUS» aunque la IPS sea otra, y la
   caída a mes por mes.
@@ -451,7 +515,8 @@ final de las tres pantallas:
   en la carpeta de trabajo del chat y se pierden si la máquina se reinicia.
 
 #### LO QUE SIGUE
-- Confirmar cada reporte que mande el auditor, y armar el cargue de lo que
-  haya llegado nuevo después del 24-11.
-- La cuenta de cobro de diciembre va a necesitar lo cargado del ISABU: hasta
-  ahora, 1.532 glosas y 12.416 devoluciones confirmadas con reporte.
+- Confirmar el resultado de las cinco líneas cuando el auditor lo mande, y
+  dejar el Word en firme.
+- La cuenta de cobro de diciembre va a necesitar lo cargado del ISABU: 2.603
+  glosas y 49.349 registros de devoluciones comprobados en SIIFA, más los
+  3.014 de las últimas tandas cuando se confirmen.

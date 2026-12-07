@@ -58,6 +58,8 @@ Qué quiere decir cada estado quedó escrito una sola vez, en
   contra un SIIFA de mentira: en la PARTE_3 lee 12.256 cargadas y 2 que SIIFA
   ya tenía, al relanzar no manda ninguna y termina con «0 OK, 0 con error»;
   en la PARTE_2 manda solo la que de verdad faltaba.
+- Control de calidad completo (`bash scripts/verificar.sh`): VERDE, 38.070
+  pruebas, sobre el mismo commit que se subió.
 
 **Lo que no está comprobado.**
 - No se ha corrido contra SIIFA de verdad: eso solo se puede hacer desde el
@@ -66,7 +68,8 @@ Qué quiere decir cada estado quedó escrito una sola vez, en
   respondió a mano el mismo día y con el mismo código, hay que leer el texto
   en la columna `OBSERVACION_EN_SIIFA`.
 - De las 4 del ISABU, sigue sin confirmarse que la respuesta que quedó sea la
-  del archivo.
+  del archivo. Lo que sí se vio: en el informe de pendientes de SIIFA de las
+  11:56 ya no figura ninguna de las cuatro.
 
 #### PENDIENTE
 - Correr en el PC, cuando el arreglo esté fusionado, la comprobación de las 4
