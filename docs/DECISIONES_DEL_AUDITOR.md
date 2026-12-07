@@ -3039,6 +3039,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   *(07-12-2026 · `tools/adres/generar_fur_servicios.py` ·
   `tests/test_tools/test_generar_fur_servicios.py` ·
   `bitacora/2026-12-07_1101_plantillas-furips-a-json.md`)*
+- **AD-29 · El Excel del FUR de servicios se sube tal cual al prevalidador: va
+  igual a la plantilla.** Se le preguntó si ese Excel se sube tal cual o si sus
+  datos se pasan a la plantilla, porque el robot le ponía una fila 2 de leyenda
+  («AUTO (RIPS)» / «← completar»), colores y una hoja INFO. Yesid, 07-12-2026:
+  «se sube tal cual, déjelo igual a la plantilla». → *Sin preguntar:* una sola
+  hoja, «Hoja»; los títulos en la fila 1 y los servicios desde la fila 2; todo
+  como texto; la celda sin dato, vacía; y la letra, el fondo de los títulos, el
+  ancho y el filtro de la `Plantilla_SER.xlsx`. Lo que decían los colores y la
+  hoja INFO lo dice el programa al terminar (lo propuso Claude). *(07-12-2026 ·
+  `tools/adres/generar_fur_servicios.py` ·
+  `tests/test_tools/test_generar_fur_servicios.py`)*
 
 ### 5.5 Otras entidades
 

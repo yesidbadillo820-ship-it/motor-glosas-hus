@@ -1,5 +1,5 @@
-"""El FUR de servicios del robot lleva los nombres de la plantilla del prevalidador
-(07-12-2026, AD-28).
+"""El FUR de servicios del robot es igual a la plantilla del prevalidador (07-12-2026,
+AD-28 y AD-29).
 
 LO QUE PASÓ. Yesid subió la `Plantilla_SER.xlsx` del prevalidador para pasarla a JSON. Al
 compararla con el robot del motor (`tools/adres/generar_fur_servicios.py`) salió que el
@@ -7,11 +7,18 @@ robot escribía «Descripción_del_servicio_o_elemento_reclamado» con tilde, y 
 lo trae sin tilde. Los otros 12 campos eran iguales y en el mismo orden. Yesid: «si es el
 de la plantilla, arregle el robot».
 
+Después, Yesid dijo que ese Excel se sube tal cual al prevalidador: «se sube tal cual,
+déjelo igual a la plantilla» (AD-29). El robot le ponía una fila 2 de leyenda, colores y
+una hoja INFO; subido tal cual, la leyenda habría salido como un servicio.
+
 Lo que se cuida aquí:
 - los 13 encabezados son los de la plantilla, en su orden;
 - la fila que arma el robot trae exactamente esos campos: si un nombre cambia en un lado y
   no en el otro, la columna saldría vacía en el Excel sin que nadie lo note;
-- en el Excel, la descripción queda en su columna.
+- el Excel es como la plantilla: una sola hoja, «Hoja»; los servicios desde la fila 2;
+  todo como texto; la celda sin dato, vacía; la letra, el fondo de los títulos, el ancho
+  y el filtro;
+- lo que antes decían los colores lo dice el programa al terminar.
 
 La factura y el servicio son inventados.
 """
@@ -67,13 +74,59 @@ def test_la_fila_trae_los_mismos_campos_en_el_mismo_orden():
     assert list(gfs.fila_desde_linea(LINEA)) == PLANTILLA_SER
 
 
-def test_en_el_excel_la_descripcion_queda_en_su_columna(tmp_path):
+def _excel(tmp_path, filas) -> Path:
     ruta = tmp_path / "HUS999001_FURSERVICIOS.xlsx"
-    gfs.escribir_excel([gfs.fila_desde_linea(LINEA)], ruta, {"num_factura": "HUS999001"})
+    gfs.escribir_excel(filas, ruta)
+    return ruta
 
-    hoja = openpyxl.load_workbook(ruta)["FUR_SERVICIOS"]
+
+def test_en_el_excel_la_descripcion_queda_en_su_columna(tmp_path):
+    hoja = openpyxl.load_workbook(_excel(tmp_path, [gfs.fila_desde_linea(LINEA)]))["Hoja"]
     encabezados = [c.value for c in hoja[1]]
     assert encabezados == PLANTILLA_SER
-    # Fila 2: la leyenda de qué se llenó solo; fila 3: el primer servicio.
     columna = encabezados.index("Descripcion_del_servicio_o_elemento_reclamado") + 1
-    assert hoja.cell(row=3, column=columna).value == "TERAPIA FÍSICA INTEGRAL"
+    assert hoja.cell(row=2, column=columna).value == "TERAPIA FÍSICA INTEGRAL"
+
+
+def test_el_excel_es_igual_a_la_plantilla(tmp_path):
+    otra = dict(LINEA, cod_servicio="FMO123", tipo_servicio_fur="", cantidad="2")
+    libro = openpyxl.load_workbook(
+        _excel(tmp_path, [gfs.fila_desde_linea(LINEA), gfs.fila_desde_linea(otra)])
+    )
+
+    # Una sola hoja, como la plantilla: nada de hoja INFO.
+    assert libro.sheetnames == ["Hoja"]
+    hoja = libro["Hoja"]
+    # Los títulos y, desde la fila 2, un servicio por fila: nada de fila de leyenda.
+    assert hoja.max_row == 3 and hoja.max_column == 13
+    assert [c.value for c in hoja[2]][:3] == ["HUS999001", "900006037", "2"]
+
+    # Todo como texto; la celda sin dato, vacía (sin un texto vacío adentro).
+    for fila in hoja.iter_rows(min_row=2):
+        for c in fila:
+            assert c.value is None or c.data_type == "s", c.coordinate
+    vacias = {c.column_letter for c in hoja[2] if c.value is None}
+    assert vacias == {"D", "E"}  # los dos del procedimiento quirúrgico
+
+    titulo, dato = hoja["A1"], hoja["A2"]
+    assert (titulo.font.name, titulo.font.sz, titulo.font.b) == ("Century Gothic", 11, True)
+    assert (titulo.fill.fill_type, titulo.fill.fgColor.rgb) == ("solid", "FFBDD7EE")
+    assert (dato.font.name, dato.font.sz, dato.font.b) == ("Century Gothic", 11, False)
+    assert dato.fill.fill_type is None
+    assert hoja.freeze_panes is None
+    assert hoja.auto_filter.ref == "A1:M3"
+    assert {hoja.column_dimensions[c].width for c in "ABCDEFGHIJKLM"} == {21.43}
+
+
+def test_sin_servicios_quedan_solo_los_titulos(tmp_path):
+    hoja = openpyxl.load_workbook(_excel(tmp_path, []))["Hoja"]
+    assert [c.value for c in hoja[1]] == PLANTILLA_SER and hoja.max_row == 1
+
+
+def test_lo_que_decian_los_colores_lo_dice_el_programa():
+    """Cada columna que no se llena del RIPS sale nombrada en el mensaje final."""
+    mensaje = "\n".join(gfs.QUE_COMPLETAR)
+    for nombre, auto in gfs.COLUMNAS:
+        if not auto:
+            assert nombre in mensaje, nombre
+    assert "SOAT" in mensaje and "Tipo_de_servicio" in mensaje

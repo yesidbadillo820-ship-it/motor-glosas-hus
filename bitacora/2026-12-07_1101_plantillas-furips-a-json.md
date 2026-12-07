@@ -37,18 +37,34 @@ mira que la descripción quede en su columna del Excel: si el nombre cambiara en
 no en el otro, esa columna saldría vacía sin que nadie lo notara. Con el código de
 antes, las 3 pruebas fallan.
 
+**El Excel del robot, igual a la plantilla (07-12).** Además del nombre, el Excel del
+robot se diferenciaba de la plantilla en tres cosas: la hoja se llamaba «FUR_SERVICIOS»;
+la fila 2 era una leyenda («AUTO (RIPS)» / «← completar»), con los servicios desde la
+fila 3; y traía una hoja «INFO». Subido tal cual, el prevalidador habría leído la fila 2
+como un servicio. Se le preguntó a Yesid si se sube tal cual. Contestó: «se sube tal
+cual, déjelo igual a la plantilla» (AD-29).
+
+Ahora sale como la plantilla:
+
+- una sola hoja, «Hoja»;
+- los títulos en la fila 1 y un servicio por fila desde la 2;
+- todo como texto, y la celda sin dato, vacía;
+- la letra Century Gothic 11, el fondo azul claro de los títulos, el ancho 21,43 y el
+  filtro.
+
+Lo que decían los colores y la hoja INFO lo dice ahora el programa al terminar: qué
+completar y qué revisar (lo propuso Claude).
+
+**Probado contra la plantilla de verdad.** Con los mismos datos de la `Plantilla_SER.xlsx`
+de Yesid, el robot armó un Excel. Se comparó con la plantilla celda por celda: 273
+celdas, con sus valores, tipos, letra, fondo, anchos y filtro. Son iguales. Las pruebas
+pasaron de 3 a 6; con el robot de antes fallan 4.
+
 #### PENDIENTE
 
-- El Excel del robot se diferencia de la plantilla en otras tres cosas, que no se
-  tocaron:
-  - la hoja se llama «FUR_SERVICIOS»; en la plantilla, «Hoja»;
-  - la fila 2 es una leyenda («AUTO (RIPS)» / «← completar») y los servicios empiezan en
-    la fila 3;
-  - trae una hoja «INFO».
-
-  Si ese Excel se sube tal cual al prevalidador, la fila 2 saldría como un servicio. Falta
-  saber si se sube tal cual o si sus datos se pasan a la plantilla. Se le preguntó a
-  Yesid.
+- Correr el robot en el PC con una factura de verdad y subir ese único Excel al
+  prevalidador, como piloto de 1 (mandamiento 12). Hasta ahora se probó con la plantilla
+  y con datos de ensayo, no con un RIPS real.
 
 #### LO QUE SIGUE
 
@@ -57,9 +73,14 @@ antes, las 3 pruebas fallan.
 
 #### CHANGELOG
 
-- `tools/adres/generar_fur_servicios.py`: «Descripcion_del_servicio_o_elemento_reclamado»
-  sin tilde, en `COLUMNAS` y en `fila_desde_linea`; el encabezado del archivo lo explica.
-- `tests/test_tools/test_generar_fur_servicios.py` (nuevo, 3 pruebas): los encabezados
-  son los de la plantilla, la fila trae los mismos campos y la descripción queda en su
-  columna.
-- `docs/DECISIONES_DEL_AUDITOR.md`: AD-28.
+- `tools/adres/generar_fur_servicios.py`:
+  - «Descripcion_del_servicio_o_elemento_reclamado» sin tilde, en `COLUMNAS` y en
+    `fila_desde_linea` (AD-28);
+  - `escribir_excel(filas, ruta)` arma el Excel igual a la plantilla, sin la leyenda,
+    los colores de auto/manual ni la hoja INFO (AD-29); ya no recibe `meta`;
+  - `HOJA`, `LETRA`, `TAMANO_LETRA`, `FONDO_TITULOS` y `ANCHO_COLUMNA`: la forma de la
+    plantilla;
+  - `QUE_COMPLETAR`: lo que el programa dice al terminar.
+- `tests/test_tools/test_generar_fur_servicios.py` (nuevo, 6 pruebas).
+- `tools/adres/README.md`: el Excel igual a la plantilla.
+- `docs/DECISIONES_DEL_AUDITOR.md`: AD-28 y AD-29.

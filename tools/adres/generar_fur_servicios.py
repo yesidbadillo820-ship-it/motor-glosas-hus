@@ -2,7 +2,15 @@
 
 Lee el RIPS de una factura y arma el Excel del **FUR SERVICIOS** (Diccionario
 de 13 campos, Resolución 2284/2023), pre-rellenando las columnas que salen
-del RIPS y dejando en blanco (resaltadas) las que diligencia el prestador.
+del RIPS y dejando en blanco las que diligencia el prestador. Al terminar, el
+programa dice qué hay que completar o revisar (`QUE_COMPLETAR`).
+
+El Excel sale IGUAL a la plantilla del prevalidador (`Plantilla_SER.xlsx`),
+porque se sube tal cual (Yesid, 07-12-2026: «se sube tal cual, déjelo igual a la
+plantilla», AD-29): una sola hoja, «Hoja»; los títulos en la fila 1 y los
+servicios desde la fila 2; todo como texto; la celda sin dato, vacía. Antes
+llevaba una fila 2 de leyenda, colores y una hoja INFO: subido tal cual, el
+prevalidador habría leído la leyenda como un servicio.
 
 Columnas auto-rellenadas desde el RIPS:
     NUM_FACTURA, NIT_PRESTADOR, Codificacion_CUPS,
@@ -15,7 +23,7 @@ Los nombres de las columnas son los de la plantilla del prevalidador
 escribía «Descripción_…» y Yesid confirmó el de la plantilla el 07-12-2026
 (AD-28 de `docs/DECISIONES_DEL_AUDITOR.md`).
 
-Columnas que quedan para el prestador (resaltadas en naranja):
+Columnas que quedan para el prestador:
     Codigo_general_del_procedimiento_quirurgico, Consecutivo_procedimiento_quirurgico,
     Valor_unitario_reclamado, Valor_total_reclamado (se pre-cargan = facturado
     como punto de partida; el prestador los puede bajar).
@@ -69,6 +77,29 @@ COLUMNAS = [
     ("Valor_total_facturado", True),
     ("Valor_total_reclamado", False),
 ]
+
+
+#: Cómo viene la plantilla del prevalidador (`Plantilla_SER.xlsx`, AD-29): una sola
+#: hoja, «Hoja»; los títulos en negrilla, Century Gothic 11, con fondo azul claro; los
+#: datos en Century Gothic 11 y como texto; ancho 21,43 y el filtro en toda la tabla.
+HOJA = "Hoja"
+LETRA = "Century Gothic"
+TAMANO_LETRA = 11
+FONDO_TITULOS = "FFBDD7EE"
+ANCHO_COLUMNA = 21.43
+
+#: Lo que antes decían los colores y la hoja INFO. Ahora lo dice el programa al
+#: terminar, para que el Excel quede igual a la plantilla.
+QUE_COMPLETAR = (
+    "Antes de subirlo, el prestador completa o revisa:",
+    "  - Codigo_general_del_procedimiento_quirurgico y Consecutivo_procedimiento_quirurgico:"
+    " quedan vacíos.",
+    "  - Valor_unitario_reclamado y Valor_total_reclamado: vienen iguales a lo facturado;"
+    " se bajan si se reclama menos.",
+    "  - Tipo_de_servicio: sale por aproximación (consultas, procedimientos y urgencias = 2;"
+    " medicamentos = 1; los otros servicios quedan vacíos).",
+    "  - Codigo_del_servicio de los procedimientos: va el código SOAT (el RIPS trae CUPS).",
+)
 
 
 def setup_logging() -> None:
@@ -152,10 +183,21 @@ def fila_desde_linea(ln: dict) -> dict:
     }
 
 
-def escribir_excel(filas: list[dict], ruta: Path, meta: dict) -> None:
+def _como_texto(valor) -> str | None:
+    """Como en la plantilla: todo es texto, y la celda sin dato queda vacía."""
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, float) and valor.is_integer():
+        return str(int(valor))
+    return str(valor)
+
+
+def escribir_excel(filas: list[dict], ruta: Path) -> None:
+    """El Excel del FUR SERVICIOS, igual a la plantilla del prevalidador, para subirlo
+    tal cual (AD-29): sin leyenda, sin colores de más y sin hojas de más."""
     try:
         from openpyxl import Workbook
-        from openpyxl.styles import Alignment, Font, PatternFill
+        from openpyxl.styles import Font, PatternFill
         from openpyxl.utils import get_column_letter
     except ImportError:
         sys.stderr.write("ERROR: falta openpyxl.\n  Instalalo con:  py -m pip install openpyxl\n")
@@ -163,66 +205,25 @@ def escribir_excel(filas: list[dict], ruta: Path, meta: dict) -> None:
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "FUR_SERVICIOS"
+    ws.title = HOJA
+    letra_titulo = Font(name=LETRA, size=TAMANO_LETRA, bold=True)
+    fondo_titulo = PatternFill("solid", fgColor=FONDO_TITULOS)
+    letra_dato = Font(name=LETRA, size=TAMANO_LETRA)
 
-    fill_auto = PatternFill("solid", fgColor="DCFCE7")  # verde claro: auto
-    fill_manual = PatternFill("solid", fgColor="FFE8CC")  # naranja claro: manual
-    header_font = Font(bold=True, size=9, color="FFFFFF")
-    header_fill = PatternFill("solid", fgColor="1E40AF")
-    wrap = Alignment(wrap_text=True, vertical="center", horizontal="center")
-
-    # Fila 1: encabezados
+    # Fila 1: los títulos
     for col_idx, (nombre, _auto) in enumerate(COLUMNAS, 1):
         c = ws.cell(row=1, column=col_idx, value=nombre)
-        c.font = header_font
-        c.fill = header_fill
-        c.alignment = wrap
-        ws.column_dimensions[get_column_letter(col_idx)].width = 22
+        c.font = letra_titulo
+        c.fill = fondo_titulo
+        ws.column_dimensions[get_column_letter(col_idx)].width = ANCHO_COLUMNA
 
-    # Fila 2: leyenda auto/manual
-    for col_idx, (_nombre, auto) in enumerate(COLUMNAS, 1):
-        etiqueta = "AUTO (RIPS)" if auto else "← completar"
-        c = ws.cell(row=2, column=col_idx, value=etiqueta)
-        c.fill = fill_auto if auto else fill_manual
-        c.font = Font(italic=True, size=8)
-        c.alignment = wrap
+    # Desde la fila 2: un servicio por fila
+    for i, fila in enumerate(filas, start=2):
+        for col_idx, (nombre, _auto) in enumerate(COLUMNAS, 1):
+            c = ws.cell(row=i, column=col_idx, value=_como_texto(fila.get(nombre)))
+            c.font = letra_dato
 
-    # Filas de datos
-    for i, fila in enumerate(filas, start=3):
-        for col_idx, (nombre, auto) in enumerate(COLUMNAS, 1):
-            c = ws.cell(row=i, column=col_idx, value=fila.get(nombre, ""))
-            if not auto:
-                c.fill = fill_manual
-
-    ws.freeze_panes = "A3"
-
-    # Hoja de resumen / metadatos
-    ws2 = wb.create_sheet("INFO")
-    ws2["A1"] = "FUR SERVICIOS — generado automáticamente desde el RIPS"
-    ws2["A1"].font = Font(bold=True)
-    info_rows = [
-        ("Número de factura", meta.get("num_factura", "")),
-        ("NIT prestador", meta.get("nit_prestador", "")),
-        ("Usuarios en RIPS", meta.get("num_usuarios", "")),
-        ("Total líneas de servicio", len(filas)),
-        ("", ""),
-        ("Verde = autollenado desde el RIPS", ""),
-        ("Naranja = lo completa el prestador", ""),
-        ("", ""),
-        ("OJO: 'Tipo_de_servicio' es best-effort:", ""),
-        ("  consultas/procedim./urgencias → 2", ""),
-        ("  medicamentos → 1", ""),
-        ("  otrosServicios → vacío (insumo/dispositivo/osteo: completar)", ""),
-        ("'Valor_*_reclamado' viene = facturado; bajalo si reclamás menos.", ""),
-        ("'Codigo_del_servicio' para procedimientos requiere código SOAT", ""),
-        ("  (el RIPS trae CUPS, no SOAT): revisar esa columna.", ""),
-    ]
-    for r, (k, v) in enumerate(info_rows, start=3):
-        ws2.cell(row=r, column=1, value=k)
-        ws2.cell(row=r, column=2, value=v)
-    ws2.column_dimensions["A"].width = 55
-    ws2.column_dimensions["B"].width = 20
-
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(COLUMNAS))}{len(filas) + 1}"
     ruta.parent.mkdir(parents=True, exist_ok=True)
     wb.save(ruta)
 
@@ -292,12 +293,14 @@ def main() -> int:
         logger.info(f"  Líneas con descripción tras enriquecer: {enriquecidas}/{len(lineas)}")
 
     filas = [fila_desde_linea(ln) for ln in lineas]
-    escribir_excel(filas, args.salida, meta)
+    escribir_excel(filas, args.salida)
 
     logger.info(f"  Factura: {meta['num_factura']}   NIT: {meta['nit_prestador']}")
     logger.info(f"  Líneas de servicio: {len(filas)}")
     logger.info(f"  ✓ Excel generado: {args.salida}")
-    logger.info("  Verde=autollenado / Naranja=completar el prestador (ver hoja INFO).")
+    logger.info("  Es igual a la plantilla del prevalidador: se sube tal cual.")
+    for renglon in QUE_COMPLETAR:
+        logger.info(f"  {renglon}")
     return 0
 
 
