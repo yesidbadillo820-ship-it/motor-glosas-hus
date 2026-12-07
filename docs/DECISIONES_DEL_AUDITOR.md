@@ -3338,10 +3338,18 @@ fue precisando. Lo propio de cada entidad está en su frente.
       respuestas de las devoluciones para todas». Claude las arma por motivo,
       con las palabras que el ISABU ya usó con la misma EPS, y solo cambia
       «GLOSA» por «DEVOLUCIÓN».
-      - *Lo propuso Claude:* si el ISABU nunca respondió un motivo, queda sin
-        propuesta, porque no se inventa un argumento.
-      - *Lo propuso Claude:* van con RE9601, y son propuestas hasta que Yesid
-        o el ISABU las confirmen.
+      - **Se responden todas.** Claude había dejado sin propuesta los motivos
+        que el ISABU nunca respondió, y Yesid ordenó: «tenemos como 52.000
+        items por contestar de devoluciones porque me das dan poco dale a
+        todo». → *Sin preguntar:* en el ISABU no se deja una devolución sin
+        respuesta por falta de argumento.
+      - *Lo propuso Claude:* las que el ISABU nunca respondió llevan su frase
+        general, «ESE ISABU NO ACEPTA DEVOLUCIÓN DEBIDO A QUE SE PRESTARON
+        LOS SERVICIOS», que no contesta lo que alega la EPS.
+      - *Lo propuso Claude:* todas van con RE9601 y con la fecha del día del
+        cargue, porque el ISABU no las había respondido antes.
+      - *Lo propuso Claude:* las copias que la EPS ya decidió (levantadas,
+        reiteradas) van en hoja aparte y se cargan de últimas.
 
     *(07-12-2026 · chat ·
     `bitacora/2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`)*
