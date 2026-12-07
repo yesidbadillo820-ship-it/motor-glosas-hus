@@ -143,16 +143,20 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
     «Quieto / Suave / Festivo» en «Mi cuenta» y Azul noche, en claro y en oscuro. Guía:
     `docs/TEMAS_ANIMADOS.md`. Falta mirarlo en el PC. En diciembre hay que abrir con
     `?festivo=off`, porque la Navidad va encima.
-  - 04-12: **Océano, Índigo y Grafito hechos** (rama
-    `opencode/temas-animados-1-resto`). La rejilla de Grafito queda tenue en claro (se
-    distingue 7, y «se ve» pide 12): lo decide Yesid (P-292).
-  - 04-12: **F12 hecho** (rama `opencode/temas-animados-2`): Turquesa, Pino, Cielo,
-    Cobalto, Lavanda y Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan
-    tenues en claro, como Grafito: lo decide Yesid (P-292).
-  - 04-12: **F13 hecho: están los 16** (rama `opencode/temas-animados-3`): Orquídea, Rosa,
-    Café, Arena, Pizarra y Acero, el botón «Pausar el movimiento» y la página de prueba
-    del equipo. En claro, Café, Arena y Acero casi no se ven con la regla estricta: hay una
-    propuesta con números para que Yesid decida (P-292).
+  - 04-12: **Océano, Índigo y Grafito hechos** (fusionado, #1433). La rejilla de Grafito
+    queda tenue en claro (se distingue 7, y «se ve» pide 12): lo decide Yesid (P-292).
+  - 04-12: **F12 hecho** (fusionado, #1434): Turquesa, Pino, Cielo, Cobalto, Lavanda y
+    Uva, y las diez cabeceras miradas seguidas. Pino y Cielo quedan tenues en claro, como
+    Grafito: lo decide Yesid (P-292).
+  - 04-12: **F13 hecho: están los 16** (fusionado, #1435): Orquídea, Rosa, Café, Arena,
+    Pizarra y Acero, el botón «Pausar el movimiento» y la página de prueba del equipo. En
+    claro, Café, Arena y Acero casi no se ven con la regla estricta: hay una propuesta con
+    números para que Yesid decida (P-292).
+  - 07-12: **P-292 decidida** (Yesid: «sí, aplica la propuesta de P-292»; rama
+    `opencode/temas-animados-p292`): el fondo que se mueve ya no cuenta la letra del color
+    del tema. En claro se ven los siete que quedaban tenues (Café 22, Arena 24, Acero 14,
+    Grafito 14, Pino 40, Cielo 30 y Pizarra 14), y las pestañas de la Bandeja y el mes de
+    «Resumen del mes» llevan su fondo. Falta mirar los 16 en el PC.
 - [ ] F14 · medición de cierre
 
 **Fuera del plan, pedido por Yesid:**
