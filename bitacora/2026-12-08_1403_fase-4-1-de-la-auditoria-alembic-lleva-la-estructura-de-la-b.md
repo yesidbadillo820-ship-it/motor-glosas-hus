@@ -51,7 +51,15 @@
   `tests/test_tools/test_comparar_la_base_con_el_modelo.py` (7) y
   `tests/test_api/test_los_listados_no_preguntan_por_cada_glosa.py` (11).
 - Se dañó el código a propósito de 12 maneras, y la prueba lo notó las 12.
-- Batería completa: @@BATERIA@@
+- Batería completa: **VERDE** en `c64518b0b` (la punta, con la regla de `CLAUDE.md`):
+  38.327 pruebas y los 347 casos del juego dorado; la cobertura de `glosa_service.py`
+  quedó en 87,70 % (el piso es 87,30 %). Tardó 34 minutos.
+- La primera corrida, en `bf36899ae`, salió ROJO por dos pruebas que miden tiempo, no
+  por el código. La de los botones se pasó de su tope de 20 s (26,7 s). La del lote no
+  alcanzó a hacer la tercera llamada en las 20 milésimas que espera. Las dos fallaron
+  porque al lado corrían otras pruebas pesadas. Solas pasan (20 de 20), y la segunda
+  corrida, sin nada al lado, salió VERDE. Desde ahí, mientras corre la batería no se
+  corre nada más.
 
 #### PENDIENTE
 - El caso real: correr `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después de que el motor
@@ -78,3 +86,5 @@
 - `tools/comparar_la_base_con_el_modelo.py` y `tools/COMPARAR_LA_BASE.cmd` (nuevos).
 - `tests/golden/alter_del_arranque.json` (las 155 columnas congeladas).
 - `tests/test_api/test_los_listados_no_preguntan_por_cada_glosa.py` (nueva, 4.3).
+- `CLAUDE.md`, «Notas técnicas útiles»: la estructura de la base la lleva Alembic; no se
+  agrega un `ALTER TABLE` al arranque.
