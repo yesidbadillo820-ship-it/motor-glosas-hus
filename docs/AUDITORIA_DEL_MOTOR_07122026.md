@@ -19,6 +19,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-5`: sección 3e.
 - La Fase 2 (partir `analizar`), su primera etapa, el 08-12, en la rama
   `opencode/auditoria-fase-2`: sección 3f.
+- La Fase 2, su segunda etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2-etapa-2`: sección 3g.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -327,6 +329,58 @@ del plan: en el código, la tarifa del contrato que no regía y la base SOAT van
 la fecha, antes de la entidad. Después, el final de `analizar` (el armado del escrito), y por
 último el bloque gigante del medio, por partes.
 
+## 3g. La Fase 2, segunda etapa (08-12-2026, rama `opencode/auditoria-fase-2-etapa-2`)
+
+Sale de la rama de la etapa 1. Los 116 renglones que siguen a la etapa 1 en `analizar` se
+mudaron tal cual a `GlosaService._preparar_tarifa_y_fechas`, con sus comentarios, en el
+mismo orden y en el mismo punto (todavía antes de escribir nada en `self`). Hace esto:
+
+- la fila del anexo de un contrato que no regía no es «lo pactado»;
+- la base SOAT de los contratos «SOAT menos X %»;
+- la fecha del servicio para el anexo de la factura de compra;
+- el año del servicio para el plan de beneficios;
+- las páginas de los PDF radicados de la factura.
+
+`analizar` recibe de vuelta nueve valores con los mismos nombres. Dos de ellos
+(`_primera_soat` y `_rips_del_plan_leido`) los lee más abajo por su nombre, con
+`locals().get(...)`: la trampa anotada en la sección 3f. Por eso vuelven aunque no se usen
+de otra forma, y `_primera_soat` vuelve en None cuando la etapa no la escribió, que es lo
+mismo que `locals().get` leía cuando no existía.
+
+Esta vez sí se miraron antes las pruebas que leen el texto de `analizar` (la otra traba de la
+sección 3f): ninguna buscaba una frase que se mudara. Las seis que nombran las funciones de
+apoyo de la etapa están en la red de la etapa, y pasan.
+
+**Comprobado.**
+
+- Los 116 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa: el juego dorado, el contrato de `analizar`, los 112 archivos que
+  lo llaman, los 43 que leen su texto y los 77 que tocan los temas de la etapa (la tarifa
+  del contrato, la base SOAT, la factura de compra, el plan de beneficios, las páginas
+  radicadas): 10.038 pruebas, pasan.
+- Se dañó a propósito, uno por uno, cada uno de los nueve valores que devuelve la etapa.
+  La red notó seis. La primera fecha SOAT no cambia nada si se pierde: más abajo
+  `analizar` la lee junto con el primer día del RIPS (`_primera_soat or _primera_del_rips`), y
+  ese ya trae la misma fecha desde la etapa. Los otros dos no tenían una prueba que los cuidara
+  a través de `analizar`, y ahora la tienen
+  (`tests/test_services/test_la_etapa_2_de_analizar_entrega_sus_fechas.py`):
+  - sin RIPS, la radicación del formulario es la fecha límite del anexo: radicada el
+    10-03-2026, el anexo de la 1885 no regía y escribe la IA;
+  - el RIPS del plan de beneficios se lee una sola vez.
+
+  Con las dos, la red nota 8 de 9; el noveno no cambia nada.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,73 % a 87,82 %,
+  y el piso subió de 87,40 % a 87,50 %.
+
+**Una lección para las siguientes etapas.** La primera vez, esta etapa se dañó con la red
+de la etapa 1, que se había armado buscando las palabras de esa etapa. No notó que se
+perdiera la fecha del anexo: las pruebas de la factura de compra no estaban en esa red.
+Desde aquí, cada etapa lleva su propia red: los 112 archivos que llaman a `analizar`, los
+que leen su texto y los de sus propios temas.
+
+`analizar` queda en 9.160 renglones: eran 9.328 antes de la etapa 1 y 9.259 después.
+
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -345,9 +399,9 @@ la fecha, antes de la entidad. Después, el final de `analizar` (el armado del e
    también lo mide. Hoy solo el gate del contenedor.
 6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
    otra (sección 3e).
-7. **Fase 2, si sigue:** se hizo la etapa 1 (sección 3f). *Lo entendió Claude:* su orden
-   del 07-12 en la noche la incluye. Si prefiere que espere, ese PR se queda en borrador
-   y no se sigue con la etapa 2.
+7. **Fase 2, si sigue:** se hicieron las etapas 1 y 2 (secciones 3f y 3g). *Lo entendió
+   Claude:* su orden del 07-12 en la noche la incluye. Si prefiere que espere, esos dos PR
+   se quedan en borrador y no se sigue con la etapa 3.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

@@ -14333,6 +14333,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     `analizar`, mudados tal cual. Si Yesid prefiere que la Fase 2 espere, ese PR se
     queda en borrador y no se sigue.
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1415_fase-2-de-la-auditoria-etapa-1-la-entrada-de-analizar.md`)*
+  - *08-12-2026, la Fase 2, etapa 2.* Con esa misma orden, la etapa 2 (rama
+    `opencode/auditoria-fase-2-etapa-2`, sección 3g): la tarifa del contrato, la base
+    SOAT, las fechas y las páginas radicadas, 116 renglones de `analizar` mudados tal
+    cual, en su propio PR. Si Yesid prefiere que la Fase 2 espere, los dos PR se quedan
+    en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-2-de-la-auditoria-etapa-2-la-tarifa-y-las-fechas-de-ana.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
