@@ -17,6 +17,14 @@ REM  CUANTO TARDA (F9, medido el 02-12-2026): la bateria se reparte entre
 REM  los nucleos del equipo. Con 4 nucleos, unos 16 minutos. Cada nucleo
 REM  que corre pruebas usa cerca de 1,6 GB de memoria.
 REM
+REM  LA COBERTURA (07-12-2026, Fase 1.3 de la auditoria del motor): el gate
+REM  del contenedor (scripts/verificar.sh) mide la cobertura de
+REM  app/services/glosa_service.py y la compara con su piso
+REM  (tools/piso_de_cobertura.py). Este gate del PC NO la mide: OpenCode
+REM  le da 20 minutos y medir alarga la bateria, y en Windows se saltan
+REM  otras pruebas, asi que el numero no seria el mismo. Si se quiere
+REM  tambien aqui, lo decide Yesid (P-311).
+REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
 REM  USO: doble clic sobre este archivo.
 REM ====================================================================
