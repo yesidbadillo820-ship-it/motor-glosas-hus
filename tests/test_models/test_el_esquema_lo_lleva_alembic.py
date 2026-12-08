@@ -350,6 +350,31 @@ def test_poner_la_base_al_dia_dos_veces_no_hace_nada_la_segunda(tmp_path):
     }
 
 
+def test_una_base_que_se_quedo_en_la_migracion_de_mayo_se_sella_sin_recrear(tmp_path):
+    """Si alguien corrió `alembic upgrade` a mano cuando solo existía la migración de
+    mayo, la base dice estar en ella aunque tenga todas las tablas. Correrle la
+    migración base encima intentaría crearlas otra vez y fallaría: se sella."""
+    from alembic import command
+
+    from app.arranque.esquema_alembic import (
+        REVISION_BASE,
+        poner_la_base_al_dia,
+        revisiones_antes_de_la_base,
+    )
+
+    assert revisiones_antes_de_la_base() == {"ca03329c3e5b"}
+    motor = _motor(tmp_path)
+    _modelo().create_all(motor)
+    with motor.begin() as conexion:
+        command.stamp(_config(conexion), "ca03329c3e5b")
+    resultado = poner_la_base_al_dia(motor)
+    assert resultado["antes"] == "ca03329c3e5b"
+    assert resultado["sellada"] is True
+    with motor.connect() as conexion:
+        assert _revisiones(conexion)[0] == REVISION_BASE
+        assert not _diferencias(conexion)
+
+
 def test_la_migracion_base_no_se_deshace(tmp_path):
     from alembic import command
 

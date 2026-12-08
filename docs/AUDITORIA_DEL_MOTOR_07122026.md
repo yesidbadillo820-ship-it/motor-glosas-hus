@@ -188,6 +188,10 @@ La estructura de la base (tablas, columnas, índices) la lleva Alembic desde hoy
   apagaría los del motor.
 - **El «deshacer» de la base borraba las 65 tablas**, tal como lo generó Alembic. Ahora se
   niega: un `alembic downgrade` dado por error en el PC no deja al hospital sin base.
+- **Una base que se quedó en la migración de mayo.** Si alguien corrió `alembic upgrade` a
+  mano cuando solo existía esa migración, la base dice estar en ella aunque tenga todas
+  las tablas. Correrle la base encima intentaría crearlas otra vez y fallaría («table
+  agenda_conciliaciones already exists»). Esa base se sella igual que una sin Alembic.
 - **«Alertas críticas» no la muestra ninguna pantalla.** Se iba a avisar ahí y no se hizo:
   el aviso quedó en «Diagnóstico», que sí se ve.
 - `POST /admin/migracion-emergencia` (hallazgo 4.5) ya respondía 409 en SQLite desde la
@@ -196,7 +200,7 @@ La estructura de la base (tablas, columnas, índices) la lleva Alembic desde hoy
   con el mismo método, y ninguna con parámetro (`/{id}`) registrada antes de una fija que
   se tragaría. Va con su prueba en la Fase 5.
 
-**Comprobado.** Se averió el código a propósito de 11 maneras y la prueba notó las 11:
+**Comprobado.** Se averió el código a propósito de 12 maneras y la prueba notó las 12:
 
 - el ALTER viejo de `usuarios.workload` de vuelta;
 - una columna nueva en el modelo sin su migración;
@@ -208,7 +212,8 @@ La estructura de la base (tablas, columnas, índices) la lleva Alembic desde hoy
 - el arranque que no llama a Alembic;
 - un ALTER nuevo en el arranque;
 - `alembic.ini` con la base relativa;
-- el arranque leyendo los registros de `alembic.ini`.
+- el arranque leyendo los registros de `alembic.ini`;
+- la base que se quedó en la migración de mayo, sin sellar.
 
 **Lo que falta: el caso real (mandamiento 12).** La base del PC no se ha visto desde aquí.
 `tools\COMPARAR_LA_BASE.cmd` la compara con el modelo, en solo lectura, antes y después de

@@ -76,6 +76,17 @@ def revision_mas_nueva() -> str:
     return puntas[0]
 
 
+@lru_cache(maxsize=1)
+def revisiones_antes_de_la_base() -> frozenset[str]:
+    """Las migraciones anteriores a la base (hoy, solo la de mayo, `ca03329c3e5b`)."""
+    from alembic.script import ScriptDirectory
+
+    guion = ScriptDirectory.from_config(_configuracion())
+    return frozenset(r.revision for r in guion.iterate_revisions(REVISION_BASE, "base")) - {
+        REVISION_BASE
+    }
+
+
 def revision_de_la_base(conexion) -> str | None:
     """En qué migración está la base, o None si nunca la ha tocado Alembic."""
     from alembic.runtime.migration import MigrationContext
@@ -99,7 +110,12 @@ def poner_la_base_al_dia(engine) -> dict[str, Any]:
         if antes == punta:
             return {"antes": antes, "ahora": antes, "sellada": False, "migro": False}
         cfg = _configuracion(conexion)
-        sellada = antes is None
+        # Una base que nunca tuvo Alembic, o que se quedó en una migración anterior a
+        # la base (alguien corrió `alembic upgrade` a mano cuando solo existía la de
+        # mayo), ya tiene todo lo de la base: lo pusieron create_all y los ALTER de
+        # arriba. Se sella en la base. Correrle la base encima intentaría crear otra
+        # vez las 65 tablas y fallaría.
+        sellada = antes is None or antes in revisiones_antes_de_la_base()
         if sellada:
             command.stamp(cfg, REVISION_BASE)
         command.upgrade(cfg, "head")

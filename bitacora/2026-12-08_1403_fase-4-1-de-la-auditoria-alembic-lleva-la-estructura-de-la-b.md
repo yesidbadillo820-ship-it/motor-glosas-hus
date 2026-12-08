@@ -27,6 +27,8 @@
   - `alembic.ini` apuntaba a una base relativa a la carpeta desde la que se corriera el
     comando (el error de las dos bases del 20-08-2026); ahora Alembic usa la base del motor;
   - el «deshacer» de la migración base borraba las 65 tablas; ahora se niega.
+  - una base que se quedó en la migración de mayo (si alguien corrió Alembic a mano)
+    tiene todas las tablas: se sella igual, en vez de intentar crearlas otra vez.
 - **Los N+1 de los listados (4.3), lo que se mide sin el PC.** Un N+1 es un listado que
   le pregunta a la base una vez por cada fila. Se contaron las consultas de los diez
   listados que más llama la página, con 10 glosas inventadas y con 40: ninguno crece.
@@ -45,10 +47,10 @@
 
 **Cómo se probó.**
 
-- `tests/test_models/test_el_esquema_lo_lleva_alembic.py` (17 pruebas),
+- `tests/test_models/test_el_esquema_lo_lleva_alembic.py` (18 pruebas),
   `tests/test_tools/test_comparar_la_base_con_el_modelo.py` (7) y
   `tests/test_api/test_los_listados_no_preguntan_por_cada_glosa.py` (11).
-- Se dañó el código a propósito de 11 maneras, y la prueba lo notó las 11.
+- Se dañó el código a propósito de 12 maneras, y la prueba lo notó las 12.
 - Batería completa: @@BATERIA@@
 
 #### PENDIENTE
