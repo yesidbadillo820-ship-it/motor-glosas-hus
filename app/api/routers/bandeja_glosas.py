@@ -20,11 +20,11 @@ de esa glosa, y queda en la auditoría, igual que listar sus soportes. Desde el
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
@@ -334,6 +334,37 @@ class DocumentoOut(BaseModel):
     documento: Optional[str] = None
     problema: Optional[str] = None
     fuente: Optional[str] = None
+
+
+# 08-12-2026 (Fase 5 de la auditoría, «response_model en las rutas de glosas más usadas»):
+# la última respuesta de datos de la Bandeja que no tenía contrato. `extra="allow"`: si el
+# servicio agrega una llave, la pantalla la sigue recibiendo; lo declarado se valida.
+class ArchivoEnviadoOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    nombre: str
+    kb: Union[int, float] = 0
+    mes: Union[int, str] = ""
+    anio: Union[int, str] = ""
+    entidad: str = ""
+    consecutivo: Optional[str] = ""
+    por: str = Field(
+        ...,
+        description="«factura»: trae el número en el nombre; «consecutivo»: es de todo el envío",
+    )
+
+
+class RespuestasEnviadasOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    estado: str
+    cuantos: int = 0
+    propios: Optional[int] = None
+    archivos: list[ArchivoEnviadoOut] = []
+    consecutivos: list[str] = []
+    indice_de: Optional[Union[int, float]] = None
+    detalle: str = ""
 
 
 def _auditar(
@@ -711,7 +742,11 @@ def paciente(
     return salida
 
 
-@router.get("/{glosa_id:int}/respuestas-enviadas")
+@router.get(
+    "/{glosa_id:int}/respuestas-enviadas",
+    response_model=RespuestasEnviadasOut,
+    response_model_exclude_unset=True,
+)
 def respuestas_enviadas(
     glosa_id: int,
     db: Session = Depends(get_db),
