@@ -14318,6 +14318,13 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     del sellado. El punto 4 (SQLite o PostgreSQL) sigue siendo de él, con los números de
     4.2, que necesitan el PC.
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-4-1-de-la-auditoria-alembic-lleva-la-estructura-de-la-b.md`)*
+  - *08-12-2026, la Fase 5.* Contratos de respuesta en «respuestas enviadas» de la Bandeja,
+    «Refinar», «Corregir a mano» y la nota crédito; ninguna ruta tapa a otra (los
+    prefijos `/asistente` y `/sistema` se revisaron, y no había nada que mover); y las
+    213 marcas de pendientes eran, casi todas, la palabra «TODO» del español: en `app/`
+    no queda ninguna de programador (rama `opencode/auditoria-fase-5`, sección 3e).
+    Retirar las pantallas viejas, una por una, sigue siendo de él.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-5-de-la-auditoria-contratos-de-respuesta-rutas-y-marcas.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

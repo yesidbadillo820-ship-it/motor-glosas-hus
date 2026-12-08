@@ -15,6 +15,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-3`: sección 3c.
 - La Fase 4.1 (Alembic como única vía del esquema), el 08-12, en la rama
   `opencode/auditoria-fase-4`: sección 3d.
+- La Fase 5 (orden), en lo que no necesita el PC, el 08-12, en la rama
+  `opencode/auditoria-fase-5`: sección 3e.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -237,6 +239,29 @@ verdad: se arregla con una migración antes de escribir la siguiente.
   listado con los datos de verdad (4.2).
 - **4.4, SQLite o PostgreSQL** con esos números (P-311, punto 4).
 
+## 3e. La Fase 5, lo que se podía hacer sin el PC (08-12-2026, rama `opencode/auditoria-fase-5`)
+
+La Fase 5 es «orden, sin fecha de cierre». Esta rama sale de la de la Fase 4.
+
+| Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|
+| «Añadir response_model a las rutas de glosas más usadas» | La Bandeja ya tenía contrato en sus once rutas de datos, menos «respuestas enviadas», que ahora lo tiene. También lo tienen las tres rutas por glosa que más llama la página de siempre y que no lo tenían: «Refinar», «Corregir a mano» (leer el escrito) y la nota crédito. Cada una contesta exactamente lo mismo que antes, llave por llave | `tests/test_api/test_las_rutas_de_glosas_tienen_contrato.py`: con datos de cada caso, la respuesta es la misma, sin una llave de más ni de menos |
+| «Resolver los prefijos repetidos /asistente y /sistema» | Se revisaron las 1.041 rutas. Ninguna está repetida con el mismo método, y ninguna con parámetro (`/{id}`) se traga a una fija registrada después. Los dos prefijos los comparten varios routers sin taparse. No había nada que mover | `tests/test_api/test_ninguna_ruta_pisa_a_otra.py`, que ya miraba las repetidas, ahora también mira la ruta con parámetro que se traga a otra |
+| «Convertir los 213 TODO en tareas con dueño o borrarlos» | Revisados uno por uno: casi todos son la palabra «TODO» del español en mayúscula («devuelve TODO lo que…», `acepta == "TODO"`). En `app/` no queda ninguna marca de programador: 0 FIXME, 0 HACK y ningún `# TODO:`. Los «XXX» son ejemplos de formato («CTR-XXXX-XXX-HUS») | `tests/test_tools/test_no_quedan_marcas_de_trabajo_pendiente.py` no deja entrar una en `app/` |
+| «Retirar el frontend viejo por pantallas» | No se tocó: qué pantalla queda oficial lo decide Yesid, una por una | — |
+
+**El riesgo de un contrato de respuesta, y cómo se cuidó.** Si el contrato declara menos
+llaves de las que manda el servicio, FastAPI bota las demás sin avisar, y la pantalla deja de
+recibirlas. Por eso:
+
+- «Respuestas enviadas» y «Refinar» admiten llaves de más, porque el veredicto nuevo de
+  «Refinar» las trae de otro servicio;
+- «Respuestas enviadas» no le agrega a la pantalla las llaves que el servicio no mandó.
+
+Se dañó a propósito cada cosa: dos llaves quitadas de un contrato, uno que no admitía las de
+más, uno que agregaba las que no vinieron y una ruta sin contrato. Las pruebas lo notaron las
+cinco veces.
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -253,6 +278,8 @@ verdad: se arregla con una migración antes de escribir la siguiente.
    sirve igual con las dos.
 5. **El piso de cobertura en el PC** (sección 3b): si `tools\VERIFICAR.cmd`
    también lo mide. Hoy solo el gate del contenedor.
+6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
+   otra (sección 3e).
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 
