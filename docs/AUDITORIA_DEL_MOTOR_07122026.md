@@ -21,6 +21,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2`: sección 3f.
 - La Fase 2, su segunda etapa, el 08-12, en la rama
   `opencode/auditoria-fase-2-etapa-2`: sección 3g.
+- La Fase 4.3, segunda parte (conciliación, agenda y radicación), el 08-12, en la rama
+  `opencode/auditoria-fase-4-3`: sección 3h.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -379,6 +381,59 @@ Desde aquí, cada etapa lleva su propia red: los 112 archivos que llaman a `anal
 que leen su texto y los de sus propios temas.
 
 `analizar` queda en 9.160 renglones: eran 9.328 antes de la etapa 1 y 9.259 después.
+
+
+## 3h. La Fase 4.3, segunda parte: conciliación, agenda y radicación (08-12-2026, rama `opencode/auditoria-fase-4-3`)
+
+La primera parte (sección 3d) contó los diez listados de glosas que más llama la página, y
+ninguno crecía. Quedaron pendientes los de los otros módulos. Se contaron igual, con 10 y
+con 40 filas inventadas de cada cosa (glosas, conciliaciones, mesas con tres renglones cada
+una, citas de la agenda y renglones del libro de radicación):
+
+| Listado | Consultas con 10 | Con 40 |
+|---|---|---|
+| `GET /conciliaciones/` | 3 | 3 |
+| `GET /conciliaciones/estadisticas` | 2 | 2 |
+| `GET /conciliaciones/mesa` (la lista de mesas), antes | **12** | **42** |
+| `GET /conciliaciones/mesa`, ahora | 3 | 3 |
+| `GET /agenda-conciliaciones` | 2 | 2 |
+| `GET /agenda-conciliaciones/entidades` | 3 | 3 |
+| `GET /radicacion/cola` | 2 | 2 |
+| `GET /radicacion/listas` | 4 | 4 |
+| `GET /radicacion/asistente` | 9 | 9 |
+
+**El que crecía: la lista de mesas.** Para sacar las cifras de cada mesa (renglones,
+facturas, glosado, pendiente…) pedía los renglones de esa mesa por aparte: una consulta más
+por mesa. La pantalla de conciliación pide 50 mesas (51 consultas), el calendario 100 (101) y
+la lista de las eliminadas 200 (201). Ahora `mesa_conciliacion.resumenes` trae los renglones
+de todas las mesas de la lista con una sola consulta, y saca las cifras de cada una con la
+misma cuenta de antes: `_cifras_de`, la que también usa `resumen` para la pantalla de una
+mesa. La lista contesta lo mismo. Trae solo las columnas que usan las cifras: los textos
+largos de cada renglón (la descripción, los datos de la consulta, el texto de la
+conciliación) no hacen falta, y con 50 o 200 mesas juntas pesarían en memoria.
+
+**Comprobado.**
+
+- `tests/test_api/test_los_listados_de_conciliacion_no_preguntan_por_cada_fila.py`
+  (12 pruebas):
+  - los 8 listados hacen las mismas consultas con 10 que con 40 filas;
+  - los 5 que traen filas, las traen;
+  - las cifras de la lista son las mismas de cada mesa: con una mesa sin renglones, una
+    repartida de más, con aviso, sin cuenta contable, con nota crédito y con el orden
+    repetido;
+  - la lista no trae los textos largos de los renglones.
+- Se dañó el arreglo de 6 maneras, y la prueba lo notó las 6:
+  - volver a pedir los renglones por mesa;
+  - dejar a una mesa sin sus renglones;
+  - traer los de mesas que no se pidieron;
+  - quitar la mesa vacía;
+  - traer los textos largos;
+  - dejar por fuera una columna que usan las cifras (el aviso): la lista la pediría
+    renglón por renglón.
+- Las 852 pruebas de la mesa que ya existían: pasan.
+
+**De la 4.3 no queda nada que se pueda hacer sin el PC.** Cuánto tarda cada listado con los
+datos de verdad es la medición 4.2.
 
 
 ## 4. Lo que decide Yesid (P-311)
