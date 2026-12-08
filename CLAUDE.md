@@ -299,6 +299,9 @@ bash scripts/verificar.sh    (contenedor o Linux)
 
 Corre formato, errores, el juego dorado y las más de 36.000 pruebas, y termina
 diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
+Desde el 07-12-2026 el del contenedor mide además la cobertura de
+`app/services/glosa_service.py`, y sale ROJO si baja de su piso
+(`tools/piso_de_cobertura.py`, Fase 1.3 de la auditoría de Yesid). El del PC no la mide.
 
 **No se espera al CI de GitHub.** Está caído y sin minutos. La batería se reparte
 entre los núcleos: con 4 núcleos tarda unos 15 minutos (medido el 02-12-2026,

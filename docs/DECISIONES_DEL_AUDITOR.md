@@ -14282,9 +14282,22 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        los gestores quedaban sin sesión a mitad de turno. Acortarla obliga a renovarlo sin
        que el gestor lo note.
     4. SQLite o PostgreSQL: el mismo plan dice que se decide con los números de la Fase 4.
+    5. *(07-12-2026, en la noche)* Si el gate del PC (`tools\VERIFICAR.cmd`) también
+       mide la cobertura. *Mientras tanto (lo propuso Claude):* solo la mide el del
+       contenedor (`scripts/verificar.sh`). OpenCode le da 20 minutos al del PC y medir
+       alarga la batería; además, en Windows se saltan otras pruebas y el número no sería
+       el mismo.
 
   *(07-12-2026 · este chat ·
   `bitacora/2026-12-07_0942_auditoria-del-motor-de-yesid-lo-que-se-comprobo-y-la-fase-0.md`)*
+  - *07-12-2026, en la noche.* Después del informe de esa tarde, que terminaba en «La
+    Fase 1 arranca cuando usted diga dónde entra el plan», Yesid escribió: «Sigue». *Lo
+    entendió Claude* como seguir con lo pendiente, sin parar (G-71), e hizo la Fase 1
+    (1.2 y 1.3) en la rama `opencode/auditoria-fase-1`. El punto 1 (antes de F14,
+    después o a la par) sigue siendo de él: F14 necesita el PC, y la Fase 1 no la
+    estorba. La Fase 2 (partir `analizar`) no arranca sin su orden.
+    *(07-12-2026 · chat de la medición del gate ·
+    `bitacora/2026-12-07_2033_fase-1-de-la-auditoria-el-contrato-de-analizar-y-el-piso-de-.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

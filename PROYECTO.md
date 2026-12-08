@@ -209,16 +209,23 @@ plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por 
 está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
 antes de F14, después o a la par, lo decide Yesid (P-311).
 
-- [ ] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71), en la rama
-  `opencode/auditoria-fase-0`: las dos rutas públicas ya no cuentan de más, la migración de
-  emergencia responde 409 en SQLite, los tres documentos de mayo dicen que son históricos,
-  y hay línea base de cobertura: las pruebas recorren el 89,5 % de `app/`
-  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los
-  `except: pass` y los `open()` sin codificación ya estaba resuelto en `app/`. Se marca
-  cuando se fusione.
+- [x] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71) y fusionada ese día (#1438): las
+  dos rutas públicas ya no cuentan de más, la migración de emergencia responde 409 en
+  SQLite, los tres documentos de mayo dicen que son históricos, y hay línea base de
+  cobertura: las pruebas recorren el 89,5 % de `app/`
+  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los `except: pass` y los `open()` sin
+  codificación ya estaba resuelto en `app/`.
 - [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
-  347 papeles reales en cada batería. Faltan 1.2 (congelar lo que entra y lo que sale de
-  `analizar`) y 1.3 (un umbral de cobertura que no baje).
+  347 papeles reales en cada batería.
+  - 07-12, en la noche: **1.2 y 1.3 hechos** (con el «Sigue» de Yesid y G-71), en la rama
+    `opencode/auditoria-fase-1`:
+    - 1.2: el contrato de `analizar` (lo que entra y lo que sale) queda guardado en
+      `tests/golden/contrato_de_analizar.json`, y una prueba falla si cambia. Comprueba
+      también que cada campo que manda la pantalla lo reciba la ruta.
+    - 1.3: el gate del contenedor mide la cobertura de `glosa_service.py` y sale ROJO si
+      baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
+      lo decide Yesid (P-311).
+  - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
 - [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
