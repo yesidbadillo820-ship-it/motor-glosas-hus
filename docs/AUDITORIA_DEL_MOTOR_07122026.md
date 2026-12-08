@@ -220,7 +220,16 @@ verdad: se arregla con una migración antes de escribir la siguiente.
 
 - **4.2, medir con datos reales.** La bandeja ya tiene su medidor
   (`tools/medir_bandeja.py --copiar-de`, sobre una copia). Faltan el tablero y la búsqueda.
-- **4.3, los N+1 de los listados más pesados**, con medición antes y después.
+- **4.3, los N+1 de los listados más pesados.** Lo que se puede medir sin el PC ya está
+  medido: un N+1 es un listado que hace una consulta más por cada fila, y eso se ve
+  contando consultas con 10 glosas inventadas y con 40. Se contaron los diez listados que
+  más llama la página: la Bandeja y su resumen, las alertas, los dos historiales, vencen en
+  24 horas, los dos tableros de estadísticas y los dos informes. **Ninguno crece**: hacen las
+  mismas consultas con 10 que con 40. `tests/test_api/test_los_listados_no_preguntan_por_cada_glosa.py`
+  lo deja así; con una consulta metida a propósito en el bucle de la Bandeja, dijo «hace 20
+  consultas de más con 40 glosas que con 10». Falta lo de otros módulos (las mesas de
+  conciliación, la radicación), que necesitan sus propios datos, y cuánto tarda cada
+  listado con los datos de verdad (4.2).
 - **4.4, SQLite o PostgreSQL** con esos números (P-311, punto 4).
 
 ## 4. Lo que decide Yesid (P-311)

@@ -247,7 +247,9 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     arranque quedan congelados y el arranque sella la base del PC sin tocarla.
     - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
       sellado.
-    - Faltan 4.2 a 4.4: necesitan el PC, y la última la decide Yesid.
+    - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
+      consultas con 10 glosas que con 40), y una prueba lo deja así.
+    - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
     - Se marca cuando se fusione y se compare la base del PC
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
