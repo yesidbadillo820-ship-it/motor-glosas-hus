@@ -18,7 +18,7 @@ Aquí se usan tokens de verdad: se entra por `/token`, sin reemplazar al usuario
 
 from __future__ import annotations
 
-import re
+import ast
 from pathlib import Path
 
 import pytest
@@ -237,16 +237,23 @@ class TestLaBaseVieja:
         """Una base de antes, sin la columna: la misma orden que corre el arranque la
         agrega, y las cuentas que ya estaban quedan en la vuelta 0 (sus sesiones
         abiertas siguen sirviendo)."""
+        # Se lee con el árbol de Python, no con el texto: el formateador puede partir la
+        # cadena en dos o juntarla, y la orden es la misma (así se cayó esta prueba el
+        # 08-12, cuando `ruff format` la juntó).
         fuente = (RAIZ / "app" / "arranque" / "ciclo.py").read_text(encoding="utf-8")
-        orden = re.search(
-            r'"(ALTER TABLE usuarios ADD COLUMN version_de_sesion )"\s*"([^"]+)"', fuente
-        )
-        assert orden, "el arranque ya no agrega la columna version_de_sesion"
+        ordenes = [
+            n.value
+            for n in ast.walk(ast.parse(fuente))
+            if isinstance(n, ast.Constant)
+            and isinstance(n.value, str)
+            and n.value.startswith("ALTER TABLE usuarios ADD COLUMN version_de_sesion")
+        ]
+        assert ordenes, "el arranque ya no agrega la columna version_de_sesion"
         engine = create_engine("sqlite:///:memory:")
         with engine.begin() as c:
             c.execute(text("CREATE TABLE usuarios (id INTEGER PRIMARY KEY, email TEXT)"))
             c.execute(text("INSERT INTO usuarios (id, email) VALUES (1, 'viejo@hus.gov.co')"))
-            c.execute(text(orden.group(1) + orden.group(2)))
+            c.execute(text(ordenes[0]))
             assert c.execute(text("SELECT version_de_sesion FROM usuarios")).scalar() == 0
 
 

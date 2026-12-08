@@ -7,7 +7,8 @@ lleve la sesión. Plan, punto 3.2: «CSP por nonce o hash, primero en modo “so
 - Apagada por defecto: la página de siempre trae casi mil manejadores en el HTML y,
   encendida, mandaría cientos de avisos en cada uso. Se enciende con `CSP_SOLO_AVISAR=1`.
 - Encendida, va solo en las páginas, sin `unsafe-inline`, y avisa a `/csp-reporte`.
-- El buzón cuenta los avisos sin guardar direcciones completas ni datos, con tope.
+- El buzón cuenta los avisos sin guardar direcciones completas ni datos, con tope, y solo
+  mientras la CSP está encendida: apagada, la puerta sin sesión no anota nada.
 """
 
 from __future__ import annotations
@@ -75,6 +76,18 @@ class TestLaCabecera:
 
 
 class TestElBuzon:
+    @pytest.fixture(autouse=True)
+    def _encendida(self, monkeypatch):
+        monkeypatch.setenv("CSP_SOLO_AVISAR", "1")
+
+    def test_apagada_no_anota_nada(self, client, monkeypatch):
+        """08-12-2026: el buzón no pide sesión (así funciona la CSP). Con la CSP apagada,
+        que es lo normal, ningún navegador tiene por qué avisar: contesta y no anota."""
+        monkeypatch.delenv("CSP_SOLO_AVISAR", raising=False)
+        r = client.post("/csp-reporte", content=_aviso_viejo())
+        assert r.status_code == 204
+        assert csp_reportes.resumen()["total"] == 0
+
     def test_cuenta_el_aviso_sin_la_direccion_completa(self, client):
         r = client.post(
             "/csp-reporte",
