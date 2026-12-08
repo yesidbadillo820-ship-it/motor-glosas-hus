@@ -232,10 +232,13 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
   - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
     la base SOAT, las fechas y las páginas radicadas (116 renglones) mudadas tal cual a
     `_preparar_tarifa_y_fechas`.
-    - Siguen: lo que falta antes de escribir en `self` (la entidad efectiva), el final y
-      el bloque gigante del medio, una por PR.
+  - 08-12: **etapa 3 hecha**, en la rama `opencode/auditoria-fase-2-etapa-3`: los días
+    hábiles, la extemporaneidad y lo aceptado en el texto (97 renglones) mudados tal cual
+    a `_contar_los_dias`.
+    - Siguen: la entidad, los códigos y el valor (entre la 2 y la 3), el final y el
+      bloque gigante del medio, una por PR.
     - Se marca cuando `analizar` quede como coordinador
-      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f y 3g).
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g y 3i).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
   - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`

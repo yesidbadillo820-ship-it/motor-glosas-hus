@@ -14344,6 +14344,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     vez por cada mesa; ahora lo hace con una sola consulta, con las mismas cifras (rama
     `opencode/auditoria-fase-4-3`, sección 3h).
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-4-3-de-la-auditoria-segunda-parte-la-lista-de-mesas-de-.md`)*
+  - *08-12-2026, la Fase 2, etapa 3.* Con esa misma orden, la etapa 3 (rama
+    `opencode/auditoria-fase-2-etapa-3`, sección 3i): los días hábiles y la
+    extemporaneidad, 97 renglones de `analizar` mudados tal cual, en su propio PR. Si
+    Yesid prefiere que la Fase 2 espere, los tres PR se quedan en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1750_fase-2-de-la-auditoria-etapa-3-los-dias-habiles-y-la-extempo.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
