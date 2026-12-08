@@ -1271,6 +1271,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
     más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
 
   *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
+  - **Lo repitió el 07-12-2026, en la noche:** «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares».
+    → *Sin preguntar:* se sigue con lo pendiente sin esperar a que fusione los PR; él
+    los revisa después. *Lo que entiende Claude que no cambia:* cada lote va en su PR
+    en borrador con la batería VERDE, y lo que es de él (lo clínico, lo legal, la plata,
+    los robots de portal y las decisiones abiertas del registro) sigue siendo de él.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
 - **G-72 · Un solo script del oro, probado antes de entregarlo; no uno por foto.** Yesid,
   04-12-2026, después de recibir ese día un script nuevo y un PR por cada captura de
   TradingView: «si le subo mil fotos me va a abrir mil PR con mil SCRITP osea que mamada, la
@@ -14298,6 +14304,12 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     estorba. La Fase 2 (partir `analizar`) no arranca sin su orden.
     *(07-12-2026 · chat de la medición del gate ·
     `bitacora/2026-12-07_2033_fase-1-de-la-auditoria-el-contrato-de-analizar-y-el-piso-de-.md`)*
+  - *07-12-2026, en la noche, después de la Fase 1.* Yesid: «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares». Claude siguió
+    con la Fase 3 (rama `opencode/auditoria-fase-3`, sección 3c de la guía), sin tocar lo
+    que es de él: la duración de la sesión (punto 3) y SQLite o PostgreSQL (punto 4).
+    Para el punto 2, *mientras tanto (lo propuso Claude):* el programador apagado a
+    propósito dice «apagado a propósito» y no cuenta como falla.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

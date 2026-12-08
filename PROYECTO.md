@@ -229,6 +229,17 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
 - [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+  - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
+    (sale de la de la Fase 1):
+    - 3.3: cerrar sesión y cambiar la clave anulan los tokens de verdad, en todos los
+      equipos (sin tocar los 480 minutos ni las llaves de integración);
+    - 3.4: tope por minuto en las 13 rutas que llaman a la IA;
+    - 3.1: el inventario de lo que las páginas traen en línea;
+    - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
+    - Falta: encender la CSP de verdad (mover los manejadores de `index.html`, semanas)
+      y la renovación del token, que solo hace falta si se acortan los 480 minutos.
+    - Se marca cuando se fusione y se encienda la CSP
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
   o PostgreSQL con esos números (lo decide Yesid).
 - [ ] Fase 5 · orden, sin fecha de cierre.
