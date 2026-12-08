@@ -19,12 +19,16 @@ explica, qué significa) → responde sin modificar la BD.
 La conversación no persiste (efímera, solo en la UI) para no inflar BD.
 """
 
-from __future__ import annotations
+# NOTA (07-12-2026, Fase 3.4 de la auditoría): este módulo ya NO usa
+# `from __future__ import annotations`. Con las anotaciones como texto, FastAPI 0.115
+# no las resuelve a través del tope por minuto (@limiter.limit) y el motor no
+# arranca («ForwardRef('UploadFile')»). Es lo mismo que ya dice credenciales.py.
 
 import re
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from app.core.rate_limit import limiter
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -152,7 +156,11 @@ def _respuesta_rapida(texto: str, glosa: GlosaRecord) -> str:
 
 
 @router.post("/{glosa_id}/mensaje")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("30/minute")
 async def enviar_mensaje(
+    request: Request,
     glosa_id: int,
     data: ChatMensajeIn,
     db: Session = Depends(get_db),

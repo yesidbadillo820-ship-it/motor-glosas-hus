@@ -659,11 +659,13 @@ def alertas_criticas_consolidadas(
             }
         )
 
-    # 5. Schedulers caídos
-    try:
-        from app.services.ia_auditora_proactiva import _task as _t_pa
+    # 5. Schedulers caídos. 07-12-2026 (P-311, punto 2): el del pre-análisis se pedía
+    # con un nombre que no tiene (`_task`) y nunca avisaba; y el apagado a propósito
+    # (DISABLE_SCHEDULERS) no es una caída (`app/services/estado_programadores.py`).
+    from app.services import estado_programadores as _ep
 
-        if _t_pa is None or _t_pa.done():
+    try:
+        if _ep.estado(_ep.tarea_del_preanalisis()) == _ep.DETENIDO:
             items.append(
                 {
                     "nivel": "ALTO",
@@ -677,7 +679,7 @@ def alertas_criticas_consolidadas(
     try:
         from app.services.mantenimiento_scheduler import _task as _t_mant
 
-        if _t_mant is None or _t_mant.done():
+        if _ep.estado(_t_mant) == _ep.DETENIDO:
             items.append(
                 {
                     "nivel": "MEDIO",
@@ -749,25 +751,26 @@ def healthcheck_profundo(
         componentes["bd"] = {"ok": False}
         todo_ok = False
 
-    # Check scheduler pre-análisis
-    try:
-        from app.services.ia_auditora_proactiva import _task as _t_pa
+    # Los programadores. 07-12-2026 (P-311, punto 2): el del pre-análisis se pedía con un
+    # nombre que no tiene (`_task`), la pregunta fallaba y decía «ok» siempre. Ahora dice
+    # su estado: corriendo, apagado a propósito (DISABLE_SCHEDULERS, que no es una falla)
+    # o detenido, que sí degrada (`app/services/estado_programadores.py`).
+    from app.services import estado_programadores as _ep
 
-        ok = (_t_pa is not None) and not _t_pa.done()
-        componentes["scheduler_pre_analisis"] = {"ok": bool(ok)}
-        if not ok:
+    try:
+        _est = _ep.estado(_ep.tarea_del_preanalisis())
+        componentes["scheduler_pre_analisis"] = {"ok": _est != _ep.DETENIDO, "estado": _est}
+        if _est == _ep.DETENIDO:
             todo_ok = False
     except Exception:
-        # Si el módulo no expone _task no es un fallo bloqueante
         componentes["scheduler_pre_analisis"] = {"ok": True, "info": "estado no verificable"}
 
-    # Check scheduler mantenimiento
     try:
         from app.services.mantenimiento_scheduler import _task as _t_mant
 
-        ok = (_t_mant is not None) and not _t_mant.done()
-        componentes["scheduler_mantenimiento"] = {"ok": bool(ok)}
-        if not ok:
+        _est = _ep.estado(_t_mant)
+        componentes["scheduler_mantenimiento"] = {"ok": _est != _ep.DETENIDO, "estado": _est}
+        if _est == _ep.DETENIDO:
             todo_ok = False
     except Exception:
         componentes["scheduler_mantenimiento"] = {"ok": True, "info": "estado no verificable"}
@@ -2072,7 +2075,7 @@ def info_health_completo(
     # 3. Schedulers
     sched_ok = 0
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         if t1 and not t1.done():
             sched_ok += 1
@@ -2176,7 +2179,7 @@ def info_health_score(
     # 2) Schedulers corriendo
     schedulers_ok = 0
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         if t1 and not t1.done():
             schedulers_ok += 1
@@ -2662,7 +2665,7 @@ def info_jobs_programados(
     # Pre-análisis IA
     pre_activo = None
     try:
-        from app.services.ia_auditora_proactiva import _task as _t
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as _t
 
         pre_activo = _t is not None and not _t.done()
     except Exception:
@@ -2810,7 +2813,7 @@ def info_observabilidad_completa(
 
     schedulers = {}
     try:
-        from app.services.ia_auditora_proactiva import _task as t1
+        from app.services.ia_auditora_proactiva import _SCHEDULER_TASK as t1
 
         schedulers["pre_analisis"] = bool(t1 and not t1.done())
     except Exception:
