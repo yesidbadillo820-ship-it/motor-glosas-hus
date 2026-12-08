@@ -16828,6 +16828,23 @@ class _LaEntrada:
     nota_fecha_rips: str
 
 
+@dataclass(frozen=True)
+class _TarifaYFechas:
+    """Lo que sale de la etapa 2 de `GlosaService.analizar` (`_preparar_tarifa_y_fechas`):
+    nueve valores que el resto de `analizar` usa, con sus mismos nombres (sin el `_` del
+    principio). `primera_soat` es None cuando la etapa no la escribió."""
+
+    aviso_fila_apartada: str
+    info_tarifa: Optional[dict]
+    primera_soat: object
+    fecha_del_anexo: object
+    fecha_limite: object
+    primera_del_rips: object
+    rips_del_plan_leido: bool
+    anio_del_plan: Optional[int]
+    radicados: object
+
+
 class GlosaService:
     def __init__(
         self,
@@ -17051,29 +17068,34 @@ class GlosaService:
             nota_fecha_rips=_nota_fecha_rips,
         )
 
-    @_grab.grabar_analisis
-    async def analizar(
+    async def _preparar_tarifa_y_fechas(
         self,
         data: GlosaInput,
-        contexto_pdf: str = "",
-        contratos_db: dict = None,
-        few_shots: list[str] = None,
-        info_tarifa: dict = None,
-        hint_gestor: str = "",
-        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
-    ) -> GlosaResult:
-        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
-        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
-        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
-        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
-        few_shots = _entrada.few_shots
-        _pidio_la_cifra = _entrada.pidio_la_cifra
-        texto_base = _entrada.texto_base
-        _evidencia_leida = _entrada.evidencia_leida
-        _fecha_servicio = _entrada.fecha_servicio
-        _rips_servicio = _entrada.rips_servicio
-        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
-        _nota_fecha_rips = _entrada.nota_fecha_rips
+        info_tarifa: dict | None,
+        texto_base: str,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _rips_servicio,
+    ) -> "_TarifaYFechas":
+        """Etapa 2 de `analizar`: la tarifa del contrato, la base SOAT, las fechas y las
+        páginas radicadas.
+
+        08-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que siguen a la etapa 1, movidos tal cual, con sus comentarios, en el
+        mismo orden y en el mismo punto (todavía antes de escribir nada en `self`):
+
+        - la fila del anexo de un contrato que no regía no es «lo pactado»;
+        - la base SOAT de los contratos «SOAT menos X %»;
+        - la fecha del servicio para el anexo de la factura de compra;
+        - el año del servicio para el plan de beneficios;
+        - las páginas de los PDF radicados de la factura.
+
+        `analizar` recibe de vuelta nueve valores con los mismos nombres. Dos de ellos
+        (`_primera_soat` y `_rips_del_plan_leido`) los lee más abajo por su nombre, con
+        `locals().get(...)`: por eso vuelven aunque no se usen de otra forma. `_primera_soat`
+        vuelve en None cuando la etapa no la escribió, que es lo mismo que leía
+        `locals().get` cuando no existía.
+        """
         # 11-11-2026 (batería masiva, tanda 3: M227, M269 y M300) — LA FILA DEL
         # ANEXO DE UN CONTRATO QUE NO REGÍA NO ES «LO PACTADO». La base de tarifas
         # no mira la vigencia, y el motor le decía a la IA «SIN CONTRATO PACTADO»
@@ -17190,6 +17212,58 @@ class GlosaService:
                     f"({type(_e_rad).__name__})"
                 )
                 _radicados = _ubic.sin_leer()
+        return _TarifaYFechas(
+            aviso_fila_apartada=_aviso_fila_apartada,
+            info_tarifa=info_tarifa,
+            primera_soat=locals().get("_primera_soat"),
+            fecha_del_anexo=_fecha_del_anexo,
+            fecha_limite=_fecha_limite,
+            primera_del_rips=_primera_del_rips,
+            rips_del_plan_leido=_rips_del_plan_leido,
+            anio_del_plan=_anio_del_plan,
+            radicados=_radicados,
+        )
+
+    @_grab.grabar_analisis
+    async def analizar(
+        self,
+        data: GlosaInput,
+        contexto_pdf: str = "",
+        contratos_db: dict = None,
+        few_shots: list[str] = None,
+        info_tarifa: dict = None,
+        hint_gestor: str = "",
+        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
+    ) -> GlosaResult:
+        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
+        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
+        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
+        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
+        few_shots = _entrada.few_shots
+        _pidio_la_cifra = _entrada.pidio_la_cifra
+        texto_base = _entrada.texto_base
+        _evidencia_leida = _entrada.evidencia_leida
+        _fecha_servicio = _entrada.fecha_servicio
+        _rips_servicio = _entrada.rips_servicio
+        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
+        _nota_fecha_rips = _entrada.nota_fecha_rips
+        # ── Etapa 2 (Fase 2 de la auditoría, 08-12-2026): la tarifa del contrato, la base
+        # SOAT, las fechas y las páginas radicadas. Movida tal cual a
+        # `_preparar_tarifa_y_fechas`, sin cambiar una regla ni el orden.
+        _etapa2 = await self._preparar_tarifa_y_fechas(
+            data, info_tarifa, texto_base, _fecha_servicio, _fecha_servicio_cierta, _rips_servicio
+        )
+        _aviso_fila_apartada = _etapa2.aviso_fila_apartada
+        info_tarifa = _etapa2.info_tarifa
+        # Se lee más abajo con `locals().get("_primera_soat")`: vuelve aunque sea None.
+        _primera_soat = _etapa2.primera_soat
+        _fecha_del_anexo = _etapa2.fecha_del_anexo
+        _fecha_limite = _etapa2.fecha_limite
+        _primera_del_rips = _etapa2.primera_del_rips
+        # Se lee más abajo con `locals().get("_rips_del_plan_leido")`.
+        _rips_del_plan_leido = _etapa2.rips_del_plan_leido
+        _anio_del_plan = _etapa2.anio_del_plan
+        _radicados = _etapa2.radicados
 
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
