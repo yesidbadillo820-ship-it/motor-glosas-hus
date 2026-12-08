@@ -242,6 +242,14 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
   o PostgreSQL con esos números (lo decide Yesid).
+  - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
+    reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
+    arranque quedan congelados y el arranque sella la base del PC sin tocarla.
+    - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
+      sellado.
+    - Faltan 4.2 a 4.4: necesitan el PC, y la última la decide Yesid.
+    - Se marca cuando se fusione y se compare la base del PC
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
 
 ---

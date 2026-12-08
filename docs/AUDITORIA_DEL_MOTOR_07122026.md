@@ -13,6 +13,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-1`: sección 3b.
 - La Fase 3 (la sesión y el navegador), en parte, entre esa noche y el 08-12, en la rama
   `opencode/auditoria-fase-3`: sección 3c.
+- La Fase 4.1 (Alembic como única vía del esquema), el 08-12, en la rama
+  `opencode/auditoria-fase-4`: sección 3d.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -159,6 +161,68 @@ manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, 
 pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
 silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
 
+## 3d. La Fase 4.1, hecha (08-12-2026, rama `opencode/auditoria-fase-4`)
+
+Sigue la orden de Yesid del 07-12 en la noche («Sigue implementaciones hasta corregir todo
+lo solicitado…»). Esta rama sale de la de la Fase 3, para que no choquen en los documentos.
+La estructura de la base (tablas, columnas, índices) la lleva Alembic desde hoy.
+
+| Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|
+| «Una migración reproduce la base desde cero» | `alembic/versions/base_08122026_…py`: la foto del modelo del 08-12-2026, 65 tablas y 271 índices. La generó Alembic contra una base vacía. Lo único puesto a mano son los dos índices armados sobre una expresión (`ix_historial_factura_norm`, `ix_glosa_orden_bandeja`), que Alembic no sabe generar en SQLite: la prueba los encontró faltando. La migración de mayo (`ca03329c3e5b`) reventaba en una base vacía; ahora mira antes de quitar | `tests/test_models/test_el_esquema_lo_lleva_alembic.py` |
+| «Una prueba compara esquemas» | Dos comparaciones. La de Alembic mira tabla, columna, tipo e índice. La otra compara, sentencia por sentencia, con la base que arma `create_all`: también ve los índices de expresión. Salen 336 objetos iguales; solo cambiaba el orden de dos llaves foráneas en una tabla, y se ordenan antes de comparar | la misma prueba: base vacía → `alembic upgrade head` → igual al modelo |
+| «Adoptar Alembic como única vía» | Al arrancar, después de los ALTER de siempre, `app/arranque/esquema_alembic.py` **sella** en `base_08122026` la base que nunca tuvo Alembic. Sellar es anotar el punto en la tabla `alembic_version`: no toca tablas ni datos. Después aplica las migraciones nuevas. Si algo falla, el motor arranca igual, queda `[ESQUEMA]` en el registro y la tarjeta «Estructura de la base (Alembic)» de «Diagnóstico» se pone en rojo. Cómo se hace un cambio desde hoy: `alembic/README` | el arranque de verdad deja una base nueva igual al modelo y sellada |
+| «Congelar los ALTER del arranque» | Los ALTER de `app/arranque/ciclo.py` quedan en una lista cerrada de 155 columnas (`tests/golden/alter_del_arranque.json`). Se sacó corriendo el arranque de verdad sobre una base con solo las llaves | la prueba falla si aparece un ALTER nuevo o si uno agrega una columna que el modelo no tiene |
+
+**De paso.**
+
+- **Dos columnas que volvían solas.** El arranque le volvía a poner a `usuarios` dos
+  columnas que el modelo quitó (`workload` y `nota_workflow`) y que la migración de mayo
+  borra. Cada base nueva quedaba distinta del modelo. Se quitaron esos dos ALTER. Las
+  bases que ya tienen las columnas las conservan vacías, y nada las lee (la
+  `nota_workflow` que se usa es la de `historial`).
+- **`alembic.ini` apuntaba a una base relativa** (`sqlite:///./glosas.db`), que dependía de
+  la carpeta desde la que se corriera el comando. Es el mismo error de las dos bases del
+  20-08-2026. Ahora `alembic/env.py` usa la conexión del motor (`app/database.py`). El
+  arranque llama a Alembic sin `alembic.ini`, porque la sección de registros de ese archivo
+  apagaría los del motor.
+- **El «deshacer» de la base borraba las 65 tablas**, tal como lo generó Alembic. Ahora se
+  niega: un `alembic downgrade` dado por error en el PC no deja al hospital sin base.
+- **«Alertas críticas» no la muestra ninguna pantalla.** Se iba a avisar ahí y no se hizo:
+  el aviso quedó en «Diagnóstico», que sí se ve.
+- `POST /admin/migracion-emergencia` (hallazgo 4.5) ya respondía 409 en SQLite desde la
+  Fase 0 (0.5).
+- **Ninguna ruta tapa a otra.** Las 1.041 rutas del motor se revisaron: ninguna repetida
+  con el mismo método, y ninguna con parámetro (`/{id}`) registrada antes de una fija que
+  se tragaría. Va con su prueba en la Fase 5.
+
+**Comprobado.** Se averió el código a propósito de 11 maneras y la prueba notó las 11:
+
+- el ALTER viejo de `usuarios.workload` de vuelta;
+- una columna nueva en el modelo sin su migración;
+- la base sin los índices de expresión;
+- `env.py` sin la conexión prestada;
+- la migración de mayo sin mirar antes de quitar;
+- la base que se deja deshacer;
+- el arranque que se cae si Alembic falla;
+- el arranque que no llama a Alembic;
+- un ALTER nuevo en el arranque;
+- `alembic.ini` con la base relativa;
+- el arranque leyendo los registros de `alembic.ini`.
+
+**Lo que falta: el caso real (mandamiento 12).** La base del PC no se ha visto desde aquí.
+`tools\COMPARAR_LA_BASE.cmd` la compara con el modelo, en solo lectura, antes y después de
+que el motor la selle. Se espera «IGUAL AL MODELO», con `usuarios.workload` y
+`usuarios.nota_workflow` entre lo que sobra. Si dice que falta algo, el sello no dice la
+verdad: se arregla con una migración antes de escribir la siguiente.
+
+**Lo que sigue de la Fase 4** necesita el PC y lo decide Yesid:
+
+- **4.2, medir con datos reales.** La bandeja ya tiene su medidor
+  (`tools/medir_bandeja.py --copiar-de`, sobre una copia). Faltan el tablero y la búsqueda.
+- **4.3, los N+1 de los listados más pesados**, con medición antes y después.
+- **4.4, SQLite o PostgreSQL** con esos números (P-311, punto 4).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -170,7 +234,9 @@ silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minuto
    gestor lo note. Los 480 se pusieron porque con 60 los gestores quedaban «zombis» a mitad
    de turno (10-06-2026, `app/core/config.py:89`). La revocación sí quedó hecha, sin
    tocar los 480 minutos (sección 3c).
-4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2.
+4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2,
+   que necesitan el PC (sección 3d). La 4.1 quedó hecha sin tocar esa decisión: Alembic
+   sirve igual con las dos.
 5. **El piso de cobertura en el PC** (sección 3b): si `tools\VERIFICAR.cmd`
    también lo mide. Hoy solo el gate del contenedor.
 
