@@ -14325,6 +14325,14 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     no queda ninguna de programador (rama `opencode/auditoria-fase-5`, sección 3e).
     Retirar las pantallas viejas, una por una, sigue siendo de él.
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-5-de-la-auditoria-contratos-de-respuesta-rutas-y-marcas.md`)*
+  - *08-12-2026, la Fase 2.* Arriba quedó escrito que la Fase 2 «no arranca sin su
+    orden»: lo había entendido así Claude, con el «Sigue» del 07-12. *Lo entendió Claude*
+    después: la orden siguiente («Sigue implementaciones hasta corregir todo lo
+    solicitado…») incluye la Fase 2. Se hizo la primera etapa, una por PR como pide el
+    plan (rama `opencode/auditoria-fase-2`, sección 3f): los primeros 82 renglones de
+    `analizar`, mudados tal cual. Si Yesid prefiere que la Fase 2 espere, ese PR se
+    queda en borrador y no se sigue.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1415_fase-2-de-la-auditoria-etapa-1-la-entrada-de-analizar.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 

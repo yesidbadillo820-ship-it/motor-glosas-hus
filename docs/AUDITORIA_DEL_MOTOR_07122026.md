@@ -17,6 +17,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-4`: sección 3d.
 - La Fase 5 (orden), en lo que no necesita el PC, el 08-12, en la rama
   `opencode/auditoria-fase-5`: sección 3e.
+- La Fase 2 (partir `analizar`), su primera etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2`: sección 3f.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -262,6 +264,69 @@ Se dañó a propósito cada cosa: dos llaves quitadas de un contrato, uno que no
 más, uno que agregaba las que no vinieron y una ruta sin contrato. Las pruebas lo notaron las
 cinco veces.
 
+## 3f. La Fase 2, primera etapa (08-12-2026, rama `opencode/auditoria-fase-2`)
+
+El plan dice: «Se extrae por etapas, una por PR, sin tocar reglas… No se reescribe: se muda».
+Esta rama sale de la de la Fase 5 y trae la primera etapa. *Lo entendió Claude:* la orden de
+Yesid del 07-12 en la noche («Sigue implementaciones hasta corregir todo lo solicitado…»)
+incluye la Fase 2, que antes se había dejado esperando su orden (P-311). Va en borrador, como
+todo, y él la revisa antes de fusionar.
+
+**Cómo es `analizar` por dentro (medido el 08-12 con el árbol de Python).**
+
+- 9.328 renglones, 184 sentencias de primer nivel, 15 `return` y 13 funciones dentro de la
+  función.
+- Hay tres bloques gigantes: `if argumento_fijo:` (4.211 renglones, con 11 de los 15
+  `return`), un `try` de 1.886 y un `if es_ratificacion` de 178.
+- En cada punto entre dos sentencias se contó cuántas variables cruzan el corte. Al principio
+  cruzan pocas (1 a 25 en las primeras 32 sentencias). En el medio, alrededor del bloque
+  gigante, cruzan entre 60 y 94. Al final vuelven a bajar: 11 en las últimas cuatro. Por eso
+  las etapas que salen más limpias son las del principio y las del final, y el bloque del
+  medio hay que partirlo por dentro.
+- **Una traba para las siguientes etapas:** unas 30 pruebas leen el texto de `analizar` y
+  buscan una frase («`_contradice_la_ficha_contractual(`», «`DOBLE-GLOSA-MISMO-ITEM`»…). Si
+  esa frase se muda a otra función, la prueba falla aunque el motor haga lo mismo. Antes de
+  mudar cada etapa hay que mirar cuáles la nombran y hacer que busquen en `analizar` y sus
+  etapas.
+- **Otra traba, más peligrosa:** `analizar` lee unas 30 variables por su nombre con
+  `locals().get("…")`. Si una etapa no devuelve una de esas variables, la lectura de más
+  abajo la encuentra vacía y no da ningún error. En la etapa 1 no hay ninguna: sus dos
+  nombres internos (`_e_fs` y el `import` del índice) no se leen después. En la etapa 2 sí
+  hay dos (`_primera_soat` y `_rips_del_plan_leido`), y esa etapa tiene que devolverlas.
+
+**La etapa 1: la entrada y la fecha del servicio.** Los primeros 82 renglones de `analizar`
+(10 sentencias) se mudaron tal cual a `GlosaService._leer_la_entrada`, con sus comentarios,
+en el mismo orden y en el mismo punto: antes de escribir nada en `self`, como pide la nota de
+la fecha del servicio para los lotes que analizan varias glosas a la vez. Hace esto:
+
+- lo que no se pudo revisar del análisis (la lista empieza vacía);
+- el estilo del gestor, que se suma a los ejemplos;
+- el texto de la glosa, limpio del ruido;
+- lo que la IA tiene a la vista para los folios;
+- el índice de soportes, caliente antes de preguntarle;
+- la fecha del servicio, del RIPS o del formulario, y la nota de esa fecha.
+
+`analizar` recibe de vuelta las mismas nueve variables, con los mismos nombres, y lo demás
+sigue igual. Ninguna de las 30 pruebas que leen el texto nombraba algo de esta etapa.
+
+**Comprobado.**
+
+- El contrato de `analizar` (Fase 1) y los 347 casos del juego dorado pasan igual.
+- Pasan las 4.178 pruebas de los 112 archivos que llaman a `analizar`.
+- Se dañó a propósito lo que devuelve la etapa de cinco maneras: los ejemplos sin el estilo
+  del gestor, el texto sin limpiar, la fecha cierta sin RIPS, la nota de la fecha vacía y la
+  evidencia sin los PDF. La red notó los cinco (5 de 5): cada daño hizo fallar al menos una
+  prueba que ya existía, y después el archivo volvió a quedar como estaba.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,70 % a 87,73 %
+  (los 24 renglones nuevos de la etapa los recorre la batería), y el piso de la Fase 1.3
+  subió de 87,30 % a 87,40 %.
+
+**Lo que sigue de la Fase 2:** la etapa 2 (la tarifa del contrato, la base SOAT, las fechas y
+las páginas radicadas), en su propio PR. Sigue el orden del código, que no es exactamente el
+del plan: en el código, la tarifa del contrato que no regía y la base SOAT van apenas se sabe
+la fecha, antes de la entidad. Después, el final de `analizar` (el armado del escrito), y por
+último el bloque gigante del medio, por partes.
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -280,6 +345,9 @@ cinco veces.
    también lo mide. Hoy solo el gate del contenedor.
 6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
    otra (sección 3e).
+7. **Fase 2, si sigue:** se hizo la etapa 1 (sección 3f). *Lo entendió Claude:* su orden
+   del 07-12 en la noche la incluye. Si prefiere que espere, ese PR se queda en borrador
+   y no se sigue con la etapa 2.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

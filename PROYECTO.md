@@ -227,6 +227,12 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       lo decide Yesid (P-311).
   - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
 - [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+  - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
+    fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
+    - Siguen: la etapa 2 (la tarifa, la base SOAT y las fechas), el final y el bloque
+      gigante del medio, una por PR.
+    - Se marca cuando `analizar` quede como coordinador
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3f).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
   - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
