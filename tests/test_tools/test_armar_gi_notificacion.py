@@ -261,6 +261,150 @@ class TestElPaquete:
         assert len(list((docs / GI_COO / "SOPORTES").iterdir())) == 5
 
 
+class TestElNombreCortoEnSoportes:
+    """P-242 (Yesid, 23-11-2026, con el GI-33-5738-2026; para todos los GI desde el
+    09-12, G-73): «necesito de estas quitarles el numero al final que solo quede el
+    prefijo y numero de factura». HUS570247.png, no HUS570247_20261123_102904.png."""
+
+    def test_los_pantallazos_van_con_el_prefijo_y_el_numero(self, caso):
+        _, _, docs = _correr(caso)
+        assert {p.name for p in (docs / GI_DISP / "SOPORTES").iterdir()} == {
+            "HUS549217.png",
+            "HUS548922.png",
+        }
+        assert {p.name for p in (docs / GI_COO / "SOPORTES").iterdir()} == {
+            "HUS531113.png",
+            "HUS534420.png",
+            "HUS547282.png",
+            "HUS500004.png",
+            "HUS500005.png",
+        }
+
+    def test_el_puesto_a_mano_en_soportes_cambia_de_nombre_y_no_se_duplica(self, caso):
+        _, salida, docs = _correr(caso)
+        soportes = docs / GI_COO / "SOPORTES"
+        assert not (soportes / "HUS500005_cierre.png").exists()
+        assert (soportes / "HUS500005.png").is_file()
+        control = openpyxl.load_workbook(salida.with_name("09_SEPTIEMBRE_GI_CONTROL.xlsx"))
+        fila = next(
+            r for r in control[GI_COO].iter_rows(values_only=True) if r[1] == "HUS0000500005"
+        )
+        assert fila[9] == str(soportes / "HUS500005.png"), "el control dice dónde quedó"
+
+    def test_el_original_del_robot_no_se_toca(self, caso):
+        _, _, docs = _correr(caso)
+        assert (docs / "GI-33-5486-2026" / "HUS549217_20260917_110000.png").is_file()
+
+    def test_otra_vez_sigue_hallando_el_pantallazo_que_solo_estaba_en_soportes(self, caso):
+        excel, docs, args = caso
+        assert bot.main(args) == 0
+        assert bot.main(args) == 0
+        ws = openpyxl.load_workbook(excel.with_name("09_SEPTIEMBRE_GI.xlsx"))["INICIAL"]
+        assert ws.cell(FILA["manual"], C_FNO).value == d(8)
+        assert _paginas(docs / GI_COO / f"{GI_COO}.pdf") == 5 + 1
+
+    def test_dos_pantallazos_distintos_de_la_misma_factura_no_se_pisan(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(bot, "EVIDENCIAS_ROBOT", [])
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "INICIAL"
+        ws.append(ENCABEZADOS)
+        for glosa in (d(7), d(20)):  # dos glosas de la misma factura, dos respuestas
+            ws.append(["YESID", d(1), glosa, COO, "HUS0000531113", 1, 10, None, None, None, ""])
+        excel = tmp_path / "09_SEPTIEMBRE.xlsx"
+        wb.save(excel)
+        docs = tmp_path / "Documents"
+        _png(docs / "A" / "HUS531113_cierre.png", d(8))
+        _png(docs / "B" / "HUS531113_cierre (1).png", d(21))
+        assert bot.main(["--excel", str(excel), "--gi-coosalud", GI_COO, "--raiz", str(docs)]) == 0
+        nombres = {p.name for p in (docs / GI_COO / "SOPORTES").iterdir()}
+        assert nombres == {"HUS531113.png", "HUS531113 (2).png"}
+
+
+class TestNoPisaElPaqueteDeOtraEntidad:
+    """P-11 (G-73, «Sí, se arregla»): el 07-10, con el GI-33-5531-2026 para las de
+    COOSALUD, el bot casi reemplaza el GI-33-5531-2026.pdf del Dispensario."""
+
+    def _paquete_del_dispensario(self, docs: Path) -> tuple[Path, str]:
+        carpeta = docs / GI_COO
+        for viejo in carpeta.rglob("*"):
+            if viejo.is_file():
+                viejo.unlink()
+        _png(carpeta / "SOPORTES" / "HUS551596_20261001_090000.png")
+        pdf = carpeta / f"{GI_COO}.pdf"
+        pdf.write_bytes(b"%PDF-1.4 el del Dispensario")
+        return pdf, _md5(pdf)
+
+    def test_no_se_arma_y_no_se_cambia_nada(self, caso, capsys):
+        excel, docs, args = caso
+        pdf, antes = self._paquete_del_dispensario(docs)
+        assert bot.main(args) == 2
+        assert _md5(pdf) == antes
+        assert {p.name for p in (docs / GI_COO / "SOPORTES").iterdir()} == {
+            "HUS551596_20261001_090000.png"
+        }
+        assert not (docs / GI_DISP).exists(), "tampoco arma el otro GI a medias"
+        assert not excel.with_name("09_SEPTIEMBRE_GI.xlsx").exists()
+        salida = capsys.readouterr().out
+        assert f"NO SE ARMA {GI_COO} (COOSALUD)" in salida
+        assert "del Dispensario" in salida and "HUS551596" in salida
+        assert "--buscar-tambien" in salida
+        assert "No se creo ni se cambio nada." in salida
+
+    def test_con_otra_raiz_se_arma_aparte_y_el_del_dispensario_queda(self, caso):
+        excel, docs, args = caso
+        pdf, antes = self._paquete_del_dispensario(docs)
+        otra = docs / "GI COOSALUD 07-10-2026"
+        i = args.index("--raiz")
+        nuevos = args[:i] + ["--raiz", str(otra), "--buscar-tambien", str(docs)] + args[i + 2 :]
+        nuevos = [a for a in nuevos]
+        j = nuevos.index("--gi-dispensario")
+        del nuevos[j : j + 2]
+        assert bot.main(nuevos) == 0
+        assert _md5(pdf) == antes
+        assert (otra / GI_COO / f"{GI_COO}.pdf").is_file()
+        assert (otra / GI_COO / "SOPORTES" / "HUS531113.png").is_file()
+
+    def test_un_pdf_del_gi_sin_pantallazos_no_se_sabe_de_quien_es(self, caso, capsys):
+        excel, docs, args = caso
+        (docs / GI_COO / "SOPORTES" / "HUS500005_cierre.png").unlink()
+        assert bot.main(args) == 2
+        assert b"el viejo" in (docs / GI_COO / f"{GI_COO}.pdf").read_bytes()
+        assert "no se sabe de quién es" in capsys.readouterr().out
+
+    def test_el_mismo_gi_para_las_dos_entidades_no_corre(self, caso):
+        excel, docs, args = caso
+        i = args.index("--gi-coosalud")
+        args = args[: i + 1] + [GI_DISP] + args[i + 2 :]
+        with pytest.raises(SystemExit) as e:
+            bot.main(args)
+        assert e.value.code == 2
+        assert not (docs / GI_DISP).exists()
+
+
+class TestLaRedSeLeeLarga:
+    """P-12 (G-73): escrita \\\\Prime\\..., la ruta de un pantallazo dentro de SOPORTES
+    de un GI de octubre llega a 261 letras; Windows no pasa de 259 y el bot no lo ve."""
+
+    def test_la_red_va_con_su_forma_larga(self):
+        assert str(bot.forma_larga("\\\\Prime\\x\\GI", es_windows=True)) == (
+            "\\\\?\\UNC\\Prime\\x\\GI"
+        )
+
+    def test_la_z_y_lo_que_ya_es_largo_quedan_igual(self):
+        for ruta in ("Z:\\SERVIDOR GLOSAS", "\\\\?\\UNC\\Prime\\x", "D:\\USUARIO CARTERA"):
+            assert str(bot.forma_larga(ruta, es_windows=True)) == ruta
+
+    def test_fuera_de_windows_no_cambia(self):
+        assert str(bot.forma_larga("\\\\Prime\\x", es_windows=False)) == "\\\\Prime\\x"
+
+    def test_dice_lo_mismo_que_el_motor_para_la_red(self):
+        from app.services.respuestas_glosa_enviadas import ruta_larga
+
+        for ruta in ("\\\\Prime\\servidor_cartera_glosas\\A B", "\\\\?\\UNC\\Prime\\y"):
+            assert str(bot.forma_larga(ruta, es_windows=True)) == ruta_larga(ruta, es_windows=True)
+
+
 class TestNoSeCambiaNiUnDigito:
     def test_los_valores_quedan_con_todas_sus_cifras(self, caso):
         _, salida, _ = _correr(caso)
@@ -456,7 +600,8 @@ def test_con_proceso_baja_el_excel_del_motor_arma_la_carpeta_y_le_avisa(tmp_path
     assert recibido["tipo"].startswith("multipart/form-data; boundary=")
     # En el PC queda lo de siempre: la carpeta del GI, con el soporte y el PDF.
     carpeta = raiz / GI_PAQ
-    assert (carpeta / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    # P-242: en SOPORTES va con el prefijo y el número de la factura, nada más.
+    assert (carpeta / "SOPORTES" / "HUS560001.png").is_file()
     assert (carpeta / f"{GI_PAQ}.pdf").is_file()
     local = tmp_path / "LOCAL" / "MotorGlosas" / "paquetes" / "proceso 7"
     con_gi = local / "FACTURAS DEL PROCESO 7_GI.xlsx"
@@ -488,7 +633,7 @@ def test_con_proceso_si_el_motor_no_recibe_la_carpeta_queda_y_lo_dice(
     finally:
         servidor.shutdown()
     assert codigo == 3
-    assert (raiz / GI_PAQ / "SOPORTES" / "HUS0000560001_cierre.png").is_file()
+    assert (raiz / GI_PAQ / "SOPORTES" / "HUS560001.png").is_file()
     assert "pero no pude avisarle al motor" in capsys.readouterr().out
 
 

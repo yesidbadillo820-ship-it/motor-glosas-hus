@@ -66,6 +66,15 @@ se guardaron. Se le pidió a Yesid cambiar la clave, guardarla solo en el PC y b
 grabación. Además, el escrito de la HUS0000566059 que pegó dice «35 días hábiles», y el
 control de Cartera (fila 1722) dice 34: es la misma diferencia de un día que la de ASMET.
 
+**El primer ensayo en el PC, el mismo 09-12.** Se fusionó el PR #1463. El primer intento
+paró porque faltaba guardar la clave de SIE; en el segundo, el usuario quedó vacío, y la guía
+ahora no deja que quede así. Con los dos guardados, el robot entró a SIE y paró antes de
+llenar nada: los 13 renglones del motor no traían el mismo escrito. Yesid había contestado
+los conceptos en «Analizar» (el párrafo ya dice 34 días), y cada concepto trae el cuadro de
+su renglón además del párrafo. Él: «que sea solo con la observacion de la extemporanedad».
+Con el PDF radicable que mandó se comprobó que los 5 conceptos traen el mismo párrafo. Desde
+ahí el robot escribe solo ese párrafo en los 13 campos, y si los días no coinciden, no envía.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -78,12 +87,12 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - **La HUS0000566059 por el robot de DUSAKAWI.** Primero:
   - que Yesid cambie la clave de SIE y la guarde en el PC (el comando está en
     `tools/README_radicar_glosas_dusakawi.md`);
-  - que corrija el escrito de 35 a 34 días («Abrir en Analizar», «✍ Corregir a mano»);
   - fusionar el PR del robot y actualizar el motor del PC (`autodeploy_motor_local.cmd YA`).
 
   Después, desde «Marcar radicada»: «Marcar respondida» si hace falta, el «🧪 Ensayo sin
   guardar» y el «🤖 Radicar en SIE (DUSAKAWI)». El primer envío dirá el aviso real de SIE
-  y si la observación cabe entera (P-313).
+  y si la observación cabe entera (P-313). La clave ya está guardada en el PC, y el escrito
+  ya dice 34 días; falta fusionar el arreglo del párrafo y repetir el ensayo.
 - De dónde sale la diferencia de un día en los escritos de extemporánea: ASMET dice 32 y
   Cartera 31; Cabildos dice 35 y Cartera 34.
 - CAPRESOCA 580908 tampoco tiene robot: va igual.
@@ -169,3 +178,10 @@ entidad»).
   - `tests/test_api/test_bots_corren_de_verdad.py`: 43 robots de cola;
   - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2), `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`
     y `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y P-313).
+- **El párrafo de la extemporánea (después del primer ensayo):**
+  - `tools/radicar_glosas_dusakawi.py`: `parrafo_de_la_extemporanea`. La observación de
+    SIE es solo el párrafo, el mismo en todos los renglones; si los días no coinciden, el
+    robot no envía y lo dice;
+  - `static/v2/v2-bandeja.js`: el error del robot ya no sale con «..»;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: 38 pruebas, con el párrafo que
+    escribe el motor y el cuadro de cada concepto.

@@ -216,7 +216,8 @@ class TestElLote:
         libro = load_workbook(r["lista"], read_only=True)
         assert libro.sheetnames == ["LISTA", "ARCHIVOS", "LEAME"]
         filas = [list(f) for f in libro["LISTA"].iter_rows(values_only=True)]
-        assert filas[2][:3] == ["N°", "Factura", "Estado"]
+        # P-184 (G-73): la lista dice de qué envío es cada factura.
+        assert filas[2][:4] == ["N°", "Factura", "Envío", "Estado"]
         assert [f[1] for f in filas[3:]] == ["HUS571114", "HUS571117"]
         assert Path(r["lista"]).name == "LISTA_PARA_RADICAR_COOSALUD_2026-11-04.xlsx"
         # Se puede retomar: la segunda vez no vuelve a armar nada.

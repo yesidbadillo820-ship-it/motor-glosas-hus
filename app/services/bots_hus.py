@@ -1525,9 +1525,10 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "carpeta",
                 "--raiz-z",
                 ayuda=(
-                    "Casi nunca hace falta: si se deja vacío, el bot la busca por el nombre de "
-                    "red (\\\\Prime\\servidor_cartera_glosas), que sirve en cualquier PC, y si "
-                    "no, por la Z:."
+                    "Casi nunca hace falta: si se deja vacío, el bot la busca por la Z:, y si "
+                    "este PC no la tiene, por el nombre de red "
+                    "(\\\\Prime\\servidor_cartera_glosas) en su forma larga, que no se corta "
+                    "en las 259 letras de Windows."
                 ),
             ),
             _c("copiar", "Dejarla en Z:", "casilla", "--copiar"),

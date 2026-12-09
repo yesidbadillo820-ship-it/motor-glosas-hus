@@ -1516,7 +1516,7 @@
   function liberarBorrador(cont, f) {
     formulario(
       'Liberar el borrador',
-      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Registro de actividad».</p>',
       'Liberar',
       function () {
         return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
@@ -2097,7 +2097,8 @@
       if (l && l.estado === 'EN_PORTAL_SIN_CONFIRMAR') return '🤖 El robot ya oprimió guardar en el portal: esperando que confirme…';
       return '🤖 El robot está en el portal' + (c.progreso ? ': ' + c.progreso : '…');
     }
-    if (c.estado === 'ERROR') return '❌ El robot falló: ' + (c.error || 'sin detalle') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
+    // 09-12-2026: el motivo del robot ya trae su punto final; se quita para no dejar «..».
+    if (c.estado === 'ERROR') return '❌ El robot falló: ' + String(c.error || 'sin detalle').replace(/\.+\s*$/, '') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
     if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';
@@ -2877,7 +2878,7 @@
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
-              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
+              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».');
             }
             if (!esElMismoNumero(form.confirmar.value, numero)) {
               throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');
