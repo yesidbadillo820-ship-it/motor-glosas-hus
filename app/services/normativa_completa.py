@@ -4803,6 +4803,29 @@ RESOLUCIONES = {
     # lee para redactar el aviso y para callarse cuando el dictamen ya nombra a
     # la sucesora. Vacío, el aviso salía sin decir por cuál hay que cambiarla,
     # que es justo lo que el gestor necesita saber.
+    # 09-12-2026 (P-189, G-73): la cita la plantilla CO-G08 del banco, y el mapa de
+    # defensa decía «no está en el catálogo: hay que comprobar si rige». No rige.
+    "RESOLUCION 1043 DE 2006": {
+        "nombre": "Resolución 1043 de 2006 (Ministerio de la Protección Social)",
+        "titulo": (
+            "Condiciones que deben cumplir los prestadores de servicios de salud para "
+            "habilitar sus servicios e implementar el componente de auditoría para el "
+            "mejoramiento de la calidad de la atención"
+        ),
+        "ambito": "Habilitación de servicios de salud (derogada desde 2013)",
+        "vigente": False,
+        "derogada_por": (
+            "el artículo 19 de la Resolución 1441 de 2013 (Diario Oficial 48.787 del "
+            "11-05-2013), que a su vez derogó el artículo 21 de la Resolución 2003 de 2014; "
+            "hoy rige la Resolución 3100 de 2019"
+        ),
+        "derogada_desde": "2013-05-11",
+        "verificada": (
+            "09-12-2026 fuente oficial (normograma Supersalud, nota de vigencia literal de "
+            "las Res. 1043 de 2006 y 1441 de 2013)"
+        ),
+        "keywords": ["Res. 1043", "habilitación 2006", "derogada"],
+    },
     "RESOLUCION 2003 DE 2014": {
         "nombre": "Resolución 2003 de 2014 (MinSalud)",
         "titulo": "Procedimientos y condiciones de inscripción de prestadores y habilitación",
@@ -6910,6 +6933,76 @@ CIRCULARES = {
 # ═══════════════════════════════════════════════════════════════════
 
 CODIGOS = {
+    # 09-12-2026 (P-189, G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto era
+    # «Claude verifica y carga las normas que hagan falta». De la lista retirada el
+    # 11-11, hacían falta las que el motor le pide citar a la IA y la biblioteca no
+    # tenía: el art. 29 de la Constitución (debido proceso: SYSTEM_TA, la tarjeta de
+    # objeción y el mapa de defensa) y el art. 617 del Estatuto Tributario (requisitos
+    # de la factura: SYSTEM_FA y el banco de ejemplos). Texto copiado de la Secretaría
+    # del Senado, sin las notas editoriales de la página.
+    "CONSTITUCION POLITICA - ARTICULO 29": {
+        "nombre": "Constitución Política de Colombia, Art. 29",
+        "titulo": "Debido proceso",
+        "ambito": "Derecho fundamental al debido proceso en toda actuación judicial y administrativa",
+        "vigente": True,
+        "texto": (
+            "El debido proceso se aplicará a toda clase de actuaciones judiciales y "
+            "administrativas. Nadie podrá ser juzgado sino conforme a leyes preexistentes al "
+            "acto que se le imputa, ante juez o tribunal competente y con observancia de la "
+            "plenitud de las formas propias de cada juicio. En materia penal, la ley permisiva "
+            "o favorable, aun cuando sea posterior, se aplicará de preferencia a la restrictiva "
+            "o desfavorable. Toda persona se presume inocente mientras no se la haya declarado "
+            "judicialmente culpable. Quien sea sindicado tiene derecho a la defensa y a la "
+            "asistencia de un abogado escogido por él, o de oficio, durante la investigación y "
+            "el juzgamiento; a un debido proceso público sin dilaciones injustificadas; a "
+            "presentar pruebas y a controvertir las que se alleguen en su contra; a impugnar la "
+            "sentencia condenatoria, y a no ser juzgado dos veces por el mismo hecho. Es nula, "
+            "de pleno derecho, la prueba obtenida con violación del debido proceso."
+        ),
+        "aplicacion": (
+            "Debido proceso en la glosa: la entidad debe motivar la objeción y dejar "
+            "controvertirla."
+        ),
+        "verificada": (
+            "09-12-2026 contra la Secretaría del Senado "
+            "(secretariasenado.gov.co, constitucion_politica_1991)"
+        ),
+        "keywords": ["debido proceso", "Art. 29", "C.P.", "Constitución", "contradicción"],
+    },
+    "ESTATUTO TRIBUTARIO - ARTICULO 617": {
+        "nombre": "Estatuto Tributario (Decreto 624 de 1989), Art. 617",
+        "titulo": "Requisitos de la factura de venta",
+        "ambito": "Requisitos tributarios de la factura de venta",
+        "vigente": True,
+        "texto": (
+            "<Artículo modificado por el artículo 40 de la Ley 223 de 1995.> Para efectos "
+            "tributarios, la expedición de factura a que se refiere el artículo 615 consiste en "
+            "entregar el original de la misma, con el lleno de los siguientes requisitos: "
+            "a. Estar denominada expresamente como factura de venta. b. Apellidos y nombre o "
+            "razón y NIT del vendedor o de quien presta el servicio. c. <Literal modificado por "
+            "el artículo 64 de la Ley 788 de 2002.> Apellidos y nombre o razón social y NIT del "
+            "adquirente de los bienes o servicios, junto con la discriminación del IVA pagado. "
+            "d. Llevar un número que corresponda a un sistema de numeración consecutiva de "
+            "facturas de venta. e. Fecha de su expedición. f. Descripción específica o genérica "
+            "de los artículos vendidos o servicios prestados. g. Valor total de la operación. "
+            "h. El nombre o razón social y el NIT del impresor de la factura. i. Indicar la "
+            "calidad de retenedor del impuesto sobre las ventas. j. <Literal INEXEQUIBLE>"
+        ),
+        "notas": (
+            "Siguen dos incisos sobre la impresión previa y la numeración consecutiva, y dos "
+            "parágrafos (tiquetes de transporte; máquinas registradoras, adicionado por el "
+            "art. 45 de la Ley 962 de 2005)."
+        ),
+        "aplicacion": (
+            "Requisitos formales de la factura: sirve en las glosas de facturación (FA) que "
+            "alegan un defecto de la factura."
+        ),
+        "verificada": (
+            "09-12-2026 contra la Secretaría del Senado "
+            "(secretariasenado.gov.co, estatuto_tributario_pr025)"
+        ),
+        "keywords": ["factura de venta", "Art. 617", "Estatuto Tributario", "requisitos"],
+    },
     "CODIGO DE COMERCIO - ARTICULO 871": {
         "nombre": "Código de Comercio Art. 871",
         "titulo": "Principio de buena fe contractual",
@@ -7163,7 +7256,7 @@ JURISPRUDENCIA = {
     # ─── R52 B: ampliación catálogo de jurisprudencia ──────────────────────
     "SENTENCIA T-024 DE 2009": {
         "nombre": "Sentencia T-024 de 2009",
-        "ambito": "Glosas y mora en pago a IPS — derecho fundamental afectado",
+        "ambito": "Custodia de un menor y restitución por vía de tutela — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Custodia de menor y restitucion por via de tutela",
         "ratio": (
@@ -7178,7 +7271,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-744 DE 2009": {
         "nombre": "Sentencia T-744 de 2009",
-        "ambito": "Pertinencia médica vs. negativa de la EPS",
+        "ambito": "Salud de una persona privada de la libertad con enfermedad mental",
         "vigente": True,
         "titulo": "Salud de una persona privada de la libertad con enfermedad mental",
         "ratio": (
@@ -7193,7 +7286,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-940 DE 2009": {
         "nombre": "Sentencia T-940 de 2009",
-        "ambito": "Glosa parcial — proporcionalidad",
+        "ambito": "Hemodiálisis sin contrato vigente con la IPS — acceso del paciente aunque no haya contrato",
         "vigente": True,
         "titulo": "Hemodialisis sin contrato vigente con la IPS (insuficiencia renal terminal)",
         "ratio": (
@@ -7209,7 +7302,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-117 DE 2013": {
         "nombre": "Sentencia T-117 de 2013",
-        "ambito": "Cobertura — interrupción de tratamiento por glosa",
+        "ambito": "Tutela contra providencia judicial por defecto fáctico (materia penal) — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Tutela contra providencia judicial por defecto factico (materia penal)",
         "ratio": (
@@ -7224,7 +7317,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-307 DE 2017": {
         "nombre": "Sentencia T-307 de 2017",
-        "ambito": "MIPRES y recobros — barreras administrativas",
+        "ambito": "Pensión de sobrevivientes de la compañera permanente (Policía Nacional) — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Pension de sobrevivientes de la companera permanente (Policia Nacional)",
         "ratio": (
@@ -7238,7 +7331,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-126 DE 2018": {
         "nombre": "Sentencia T-126 de 2018",
-        "ambito": "Soportes de glosa — valor probatorio de la HC",
+        "ambito": "Tutela contra providencia judicial (violencia sexual en el conflicto armado) — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Tutela contra providencia judicial — violencia sexual en el conflicto armado",
         "ratio": (
@@ -7285,7 +7378,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-401 DE 1994": {
         "nombre": "Sentencia T-401 de 1994",
-        "ambito": "Salud mental — uso proporcional de contención mecánica",
+        "ambito": "Consentimiento idóneo del paciente frente al cambio de tratamiento",
         "vigente": True,
         "titulo": "Consentimiento idoneo del paciente frente al cambio de tratamiento",
         "ratio": (
@@ -7300,7 +7393,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-1198 DE 2003": {
         "nombre": "Sentencia T-1198 de 2003",
-        "ambito": "Glosas dilatorias y bloqueo de cartera",
+        "ambito": "Continuidad del servicio de salud e improcedencia de una nueva tutela",
         "vigente": True,
         "titulo": "Continuidad del servicio e improcedencia de una nueva tutela",
         "ratio": (
@@ -7315,7 +7408,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA T-076 DE 2008": {
         "nombre": "Sentencia T-076 de 2008",
-        "ambito": "Cobertura — afiliación posterior al nacimiento",
+        "ambito": "Derecho al diagnóstico (complicaciones de un procedimiento estético)",
         "vigente": True,
         "titulo": "Derecho al diagnostico (complicaciones de un procedimiento estetico)",
         "ratio": (
@@ -7330,7 +7423,7 @@ JURISPRUDENCIA = {
     },
     "SENTENCIA SU-1023 DE 2001": {
         "nombre": "Sentencia SU-1023 de 2001",
-        "ambito": "Estructura del SGSSS — UPC y compensación",
+        "ambito": "Mesadas pensionales de una empresa en liquidación obligatoria — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Mesadas pensionales de una empresa en liquidacion obligatoria",
         "ratio": (
@@ -7349,7 +7442,7 @@ JURISPRUDENCIA = {
     #     reconozca y el dictamen pueda responder por nombre.
     "SENTENCIA T-385 DE 2023": {
         "nombre": "Sentencia T-385 de 2023 (Corte Constitucional)",
-        "ambito": "Defensa de prestadores frente a EPS — obligaciones bilaterales y continuidad",
+        "ambito": "Nacionalidad y personalidad jurídica de una niña en riesgo de apatridia — materia ajena a las glosas",
         "vigente": True,
         "titulo": "Nacionalidad y personalidad juridica de una nina en riesgo de apatridia",
         "ratio": (

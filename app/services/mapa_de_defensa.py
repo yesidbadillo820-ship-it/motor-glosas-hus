@@ -1172,11 +1172,13 @@ MAPAS: dict[str, dict] = {
             _lo_que_dice(
                 {"plantilla": "CO-G08"},
                 "Y A LA RESOLUCIÓN 1043 DE 2006",
-                "SIN_TEXTO",
-                "—",
-                "La Res. 1043 de 2006 no está en el catálogo: hay que comprobar si rige. De la "
-                "Ley 1562 de 2012 (riesgos laborales), que se cita para el traslado, solo está "
-                "cargado el art. 1.",
+                "DEROGADA",
+                "Res. 1441 de 2013, art. 19",
+                # 09-12-2026 (P-189): comprobado en el normograma de la Supersalud.
+                "La Res. 1043 de 2006 quedó derogada el 11-05-2013 (art. 19 de la Res. 1441 "
+                "de 2013, derogada a su vez por la 2003 de 2014; hoy rige la 3100 de 2019). "
+                "Qué citar en su lugar lo decide el auditor. De la Ley 1562 de 2012 (riesgos "
+                "laborales), que se cita para el traslado, solo está cargado el art. 1.",
             ),
             _lo_que_dice(
                 {"plantilla": "CO-G06"},
@@ -1191,8 +1193,8 @@ MAPAS: dict[str, dict] = {
             "un servicio)",
             "Ley 100 de 1993, art. 164",
             "Res. 2765 de 2025: el listado de procedimientos y el art. 109, que nombra su art. 33",
-            "Ley 1392 de 2010; Ley 1562 de 2012, art. 11; la norma del traslado asistencial (la "
-            "Res. 1043 de 2006 no está en el catálogo)",
+            "Ley 1392 de 2010; Ley 1562 de 2012, art. 11; la norma vigente del traslado "
+            "asistencial (la Res. 1043 de 2006 que cita la plantilla está derogada desde 2013)",
             "Sentencias T-760 de 2008 y C-313 de 2014: el pasaje que se cita, con su texto",
         ],
     },
