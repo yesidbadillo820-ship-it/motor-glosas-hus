@@ -14,4 +14,7 @@ movió tal cual, y `app/main.py` sigue entregando los nombres de siempre
 - `capas.py`: los manejadores de errores y las capas (middlewares) por las que pasa
   cada petición, en el orden de siempre.
 - `rutas.py`: las rutas que monta el motor, en el orden de siempre.
+- `esquema_alembic.py` (08-12-2026, Fase 4.1 de la auditoría): Alembic sella la base que
+  nunca lo tuvo y le aplica las migraciones nuevas, después de los ALTER congelados de
+  `ciclo.py`.
 """

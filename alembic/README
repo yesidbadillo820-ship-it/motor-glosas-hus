@@ -1,1 +1,100 @@
-Generic single-database configuration.
+LA ESTRUCTURA DE LA BASE LA LLEVA ALEMBIC (desde el 08-12-2026)
+=================================================================
+
+Fase 4.1 de la auditoría del motor (docs/AUDITORIA_DEL_MOTOR_07122026.md,
+hallazgo 4.5). Antes, la estructura de la base (tablas, columnas, índices) se
+armaba a mano en cada arranque: create_all y una retahíla de ALTER TABLE en
+app/arranque/ciclo.py. Dos bases podían quedar distintas sin que nada lo
+notara. Desde el 08-12-2026, el único camino para cambiarla es una migración
+de esta carpeta.
+
+
+QUÉ HAY AQUÍ
+------------
+
+versions/ca03329c3e5b_estado_inicial_esquema.py
+    La de mayo de 2026. Quita dos columnas viejas de usuarios, y solo si
+    están (antes reventaba en una base vacía).
+
+versions/base_08122026_esquema_base_08_12_2026.py
+    La foto de la base del 08-12-2026: las 65 tablas y sus 271 índices,
+    tal como los define app/models/db.py. La generó Alembic; lo único
+    puesto a mano son los dos índices armados sobre una expresión, que
+    Alembic no sabe generar en SQLite. NO SE EDITA y NO SE DESHACE (su
+    downgrade se niega: borraría todas las tablas).
+
+env.py
+    Usa la conexión del motor (app/database.py): la misma base, con la
+    misma regla para encontrarla, y nunca un glosas.db suelto en la carpeta
+    desde la que se corra el comando.
+
+
+CÓMO LLEGA UN CAMBIO A LA BASE DEL PC
+-------------------------------------
+
+Solo. Cada vez que el motor arranca, app/arranque/esquema_alembic.py:
+
+1. Si la base nunca tuvo Alembic (así estaba la del PC el 08-12-2026), la
+   SELLA en base_08122026: anota en la tabla alembic_version en qué punto
+   está. No toca ninguna tabla ni ningún dato. Los ALTER viejos del arranque,
+   que corren antes, ya la dejaron en ese punto.
+2. Aplica las migraciones que estén encima de la que tiene la base.
+
+Si algo falla, el motor arranca igual, el error queda en el registro del
+servidor con la marca [ESQUEMA], y la tarjeta «Estructura de la base
+(Alembic)» de la pantalla «Diagnóstico» se pone en rojo. En verde dice en
+qué migración está la base.
+
+
+CÓMO SE HACE UN CAMBIO DE ESTRUCTURA (una columna, una tabla, un índice)
+------------------------------------------------------------------------
+
+1. Se cambia el modelo en app/models/db.py.
+
+2. Se genera la migración contra una base VACÍA y al día (nunca contra la
+   base del motor, que puede tener restos viejos). En el contenedor:
+
+       export DATABASE_URL=sqlite:////tmp/vacia.db
+       alembic upgrade head
+       alembic revision --autogenerate -m "lo que cambia, en pocas palabras"
+       rm /tmp/vacia.db
+
+3. Se lee la migración que salió y se le pone el «mirar antes de crear».
+   El arranque corre create_all ANTES que Alembic, y create_all ya crea en
+   la base las tablas nuevas del modelo: la migración las puede encontrar
+   hechas. Toda migración nueva tiene que aguantar eso. Por ejemplo:
+
+       def upgrade() -> None:
+           inspector = sa.inspect(op.get_bind())
+           if not inspector.has_table("tabla_nueva"):
+               op.create_table("tabla_nueva", ...)
+           columnas = {c["name"] for c in inspector.get_columns("historial")}
+           if "columna_nueva" not in columnas:
+               with op.batch_alter_table("historial") as batch_op:
+                   batch_op.add_column(sa.Column("columna_nueva", sa.String(50)))
+
+   Una columna NOT NULL en una tabla que ya tiene filas necesita su
+   server_default, o la base no la deja agregar.
+
+4. Se corre la prueba:
+
+       pytest tests/test_models/test_el_esquema_lo_lleva_alembic.py
+
+   Compara la base que arman las migraciones con el modelo, columna por
+   columna e índice por índice, y prueba la migración sobre una base que ya
+   tiene el cambio. Si se cambió el modelo y falta la migración, falla y
+   dice qué falta.
+
+
+LO QUE NO SE HACE
+-----------------
+
+- Agregar un ALTER TABLE en app/arranque/ciclo.py. Los que hay quedan
+  congelados (tests/golden/alter_del_arranque.json, 155 columnas el
+  08-12-2026): sirven para poner al día una base vieja hasta la migración
+  base, y nada más. La prueba falla si aparece uno nuevo.
+- Editar base_08122026 o una migración que ya llegó al PC. Un arreglo va en
+  una migración nueva.
+- Dejar dos «puntas»: dos migraciones que salen de la misma. El arranque no
+  sabría cuál aplicar. Se unen con «alembic merge heads» antes de subir.
+- Correr Alembic a mano en el PC de cartera. El arranque lo hace solo.

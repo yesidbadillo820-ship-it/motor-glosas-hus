@@ -220,6 +220,14 @@ def diagnostico_completo(
             "data": {},
         }
 
+    # ─── La estructura de la base (Alembic) ───────────────────────
+    # 08-12-2026 (Fase 4.1 de la auditoría): al arrancar, Alembic sella la base y le
+    # aplica los cambios de estructura nuevos (`app/arranque/esquema_alembic.py`). Si
+    # eso falla, el motor arranca igual y esta tarjeta se pone en rojo.
+    from app.arranque.esquema_alembic import estado_para_el_diagnostico
+
+    out["secciones"]["esquema_de_la_base"] = estado_para_el_diagnostico(db)
+
     # ─── Indexer de soportes ───────────────────────────────────────
     try:
         from app.services.soportes_autodiscovery_service import get_indexer

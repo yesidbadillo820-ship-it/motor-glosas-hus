@@ -14343,6 +14343,14 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     Para el punto 2, *mientras tanto (lo propuso Claude):* el programador apagado a
     propósito dice «apagado a propósito» y no cuenta como falla.
     *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
+  - *08-12-2026, la Fase 4.1.* Claude dejó la estructura de la base en manos de Alembic
+    (rama `opencode/auditoria-fase-4`, sección 3d de la guía): la migración base
+    reproduce las 65 tablas desde cero, una prueba compara las dos bases y los ALTER del
+    arranque quedan congelados. El arranque sella la base del PC sin tocar tablas.
+    Falta el caso real: correr `tools\COMPARAR_LA_BASE.cmd` en el PC antes y después
+    del sellado. El punto 4 (SQLite o PostgreSQL) sigue siendo de él, con los números de
+    4.2, que necesitan el PC.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-4-1-de-la-auditoria-alembic-lleva-la-estructura-de-la-b.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
