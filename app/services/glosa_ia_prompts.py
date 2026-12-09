@@ -1819,6 +1819,12 @@ PROHIBICIONES DURAS:
 """
 )
 
+# 09-12-2026 — P-173 (G-73; Yesid: «R: de acuerdo con las 54»). La regla del art. 57 decía
+# «NO menciones el Art. 57» en toda glosa a tiempo, y la 8.septies pide rebatir por su nombre
+# la norma que cite la entidad. En D24 la entidad le atribuía al art. 57 «cinco días
+# calendario» para amenazar con la aceptación tácita. Quedó: «Corregir el plazo (quince días
+# hábiles), que es lo que dice el artículo». La frase entre comillas es la del texto del
+# artículo en `normativa_completa` (verificado contra el normograma de la Supersalud).
 SYSTEM_SO = (
     SYSTEM_BASE
     + """
@@ -1827,7 +1833,10 @@ ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, 
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
-• Si la glosa está dentro de términos, NO menciones el Art. 57 Ley 1438/2011.
+• Si la glosa está dentro de términos, NO menciones el Art. 57 Ley 1438/2011, salvo que la
+  propia glosa lo cite con otro plazo para responder. Entonces corrige el plazo con lo que
+  dice el artículo: el prestador responde «dentro de los quince (15) días hábiles siguientes a su recepción».
+  No le atribuyas nada más.
 • Cita Res. 2284/2023 (Manual Único, causales taxativas) y Res. 1995/1999.
 
 ESQUELETO (no copiar literal — apóyate en los soportes reales del PDF):
@@ -4829,7 +4838,10 @@ _RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI", re.IGNORECASE)
 
 
 def dato_del_art_168(
-    codigo: Optional[str], texto_glosa: Optional[str], regimen: Optional[str] = None
+    codigo: Optional[str],
+    texto_glosa: Optional[str],
+    regimen: Optional[str] = None,
+    es_arl: bool = False,
 ) -> str:
     """El renglón que le dice a la IA si el art. 168 de la Ley 100 viene al caso.
 
@@ -4868,6 +4880,27 @@ def dato_del_art_168(
             "de esa ley. No cites el art. 168 de la Ley 100 ni copies su texto, aunque el "
             "system prompt lo ofrezca para las urgencias (decisiones del auditor del 13-10 y "
             "del 14-10-2026).\n"
+        )
+    # 09-12-2026 — P-141 (G-73). Yesid: «No se cita en ARL: manda MG-09, que es la regla de
+    # esas entidades». Antes, a una ARL con una urgencia se le decía «VIENE AL CASO… puedes
+    # citarlo», y su propio bloque de régimen le prohíbe el art. 168 (caso B06, POSITIVA).
+    if es_arl:
+        if la_urgencia_viene_al_caso(texto_glosa):
+            return (
+                "\n[URGENCIA DE UNA ARL — EL ART. 168 NO SE CITA]\n"
+                "El pagador es una ARL: en riesgos laborales no cites el art. 168 de la Ley 100 "
+                "ni copies su texto. Si defiendes que la urgencia no requería autorización, el "
+                "fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015, que rige para "
+                "todos: la atención de urgencia no requiere autorización. Nómbralo por su número "
+                "y di eso con tus palabras, sin comillas: el motor no tiene su texto literal "
+                "(decisiones del auditor del 14-10 y del 09-12-2026).\n"
+            )
+        return (
+            "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — NO VIENE AL CASO EN ESTA GLOSA]\n"
+            "Según lo que escribe la entidad, esta glosa no es de una urgencia, y además el "
+            "pagador es una ARL, donde el art. 168 de la Ley 100 no se cita. No lo cites ni "
+            "copies su texto, aunque el system prompt lo ofrezca para las urgencias "
+            "(decisiones del auditor del 13-10 y del 09-12-2026).\n"
         )
     if el_art_168_viene_al_caso(texto_glosa):
         if not es_au:
@@ -5965,7 +5998,9 @@ def build_user_prompt(
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
     # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
     try:
-        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa, _regimen_279)
+        bloque_taxativo_str += dato_del_art_168(
+            codigo, texto_glosa, _regimen_279, es_arl=_es_arl_del_bloque
+        )
     except Exception:  # noqa: BLE001 — sin el dato, como antes
         logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
 

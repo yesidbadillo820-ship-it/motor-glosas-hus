@@ -2715,7 +2715,8 @@ def _neutralizar_art_168_fuera_de_contexto(
     """
     if not dictamen:
         return dictamen
-    regimen_279 = regimen_del_art_279(eps, texto_glosa) if eps else ""
+    # 09-12-2026 (P-141): la ARL, como los regímenes del art. 279 (`_regimen_sin_el_168`).
+    regimen_279 = _regimen_sin_el_168(eps, texto_glosa) if eps else ""
     if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
@@ -8303,6 +8304,31 @@ _RE_DOSIS_FACTURADAS = re.compile(
 from app.services.dosis_del_escrito import leer_dosis as _leer_dosis  # noqa: E402
 
 
+# 09-12-2026 — P-101 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Solo cuando la glosa
+# habla de falta de registro de la administración; las CL las contestan las médicas (MG-26)».
+# En una glosa de pertinencia (PE) o clínica (CL) que solo dice «POR 14 DOSIS», el párrafo de
+# la partición le atribuía a la entidad «LA AUSENCIA TOTAL DE REGISTRO DE ADMINISTRACIÓN», que
+# esa glosa no dice. Se lee sin tildes y en mayúscula.
+_RE_HABLA_DEL_REGISTRO_DE_ADMINISTRACION = re.compile(
+    r"\bREGISTROS?\s+(?:\w+\s+){0,2}(?:ADMINISTRACION|APLICACION)"
+    r"|\bNO\s+(?:SE\s+)?(?:EVIDENCIA|REGISTRA|CONSTA|APARECE|ENCUENTRA)N?\s+(?:\w+\s+){0,3}"
+    r"(?:ADMINISTRACION|APLICACION)"
+    r"|\bSIN\s+(?:EL\s+)?REGISTRO\b"
+    r"|\bKARDEX\b"
+    r"|\bHOJA\s+DE\s+(?:ADMINISTRACION|MEDICAMENTOS)\b"
+)
+
+
+def _la_glosa_habla_del_registro_de_administracion(texto_glosa: str) -> bool:
+    """¿La glosa reclama la falta de registro de la administración? (P-101)"""
+    import unicodedata
+
+    t = "".join(
+        c for c in unicodedata.normalize("NFKD", texto_glosa or "") if not unicodedata.combining(c)
+    ).upper()
+    return bool(_RE_HABLA_DEL_REGISTRO_DE_ADMINISTRACION.search(t))
+
+
 def _dosis_facturadas(texto_glosa: str) -> "Optional[int]":
     """Las dosis que dice la glosa que se facturaron («FACTURADO POR 18 DOSIS»)."""
     m_fact = _RE_DOSIS_FACTURADAS.search(texto_glosa or "")
@@ -8327,6 +8353,9 @@ def _dosis_en_duda(texto_glosa: str, argumento: str) -> "Optional[dict]":
     cuando la lectura parte, o cuando no hay nada que partir.
     """
     if not texto_glosa or not argumento:
+        return None
+    # P-101 (09-12-2026): sin partición posible, tampoco hay duda que frenar.
+    if not _la_glosa_habla_del_registro_de_administracion(texto_glosa):
         return None
     facturadas = _dosis_facturadas(texto_glosa)
     if not facturadas:
@@ -8360,6 +8389,9 @@ def _particion_por_dosis(
     conciliación, como la fórmula del cobro doble, y no pone plata.
     """
     if not texto_glosa or not argumento or valor_objetado <= 0:
+        return None
+    # P-101 (09-12-2026): solo si la glosa reclama la falta de registro de la administración.
+    if not _la_glosa_habla_del_registro_de_administracion(texto_glosa):
         return None
     facturadas = _dosis_facturadas(texto_glosa)
     if not facturadas:
@@ -16366,6 +16398,34 @@ def _oracion_que_usa_el_168(texto: str) -> str:
     return ""
 
 
+# 09-12-2026 — P-141 (G-73; Yesid: «No se cita en ARL: manda MG-09, que es la regla de esas
+# entidades»). La ARL entra en la regla del art. 168 de los regímenes del art. 279: el prompt no
+# se lo ofrece, la red no reescribe el escrito y, si la IA lo cita, hay segundo intento y, si
+# insiste, NO LISTO. Su bloque de régimen ya le prohibía el art. 168 (caso B06, POSITIVA).
+REGIMEN_ARL_SIN_EL_168 = "RIESGOS LABORALES (ARL)"
+
+
+def _regimen_sin_el_168(eps: str | None, texto_glosa: str | None) -> str:
+    """El régimen del pagador en el que el art. 168 de la Ley 100 no se cita: el del art.
+    279 (MG-09) o, desde P-141, el de riesgos laborales. "" si se puede citar."""
+    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
+    if regimen:
+        return regimen
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    return REGIMEN_ARL_SIN_EL_168 if regimen_es_arl(eps or "", texto_glosa or "") else ""
+
+
+def _por_que_no_se_cita_el_168(regimen: str) -> str:
+    """La razón, dicha para el auditor y para el segundo intento."""
+    if regimen == REGIMEN_ARL_SIN_EL_168:
+        return (
+            "es una ARL: en riesgos laborales el art. 168 de la Ley 100 no se cita (decisión "
+            "del auditor del 09-12-2026)"
+        )
+    return f"es del régimen {regimen}, que el art. 279 de la Ley 100 deja por fuera de esa ley"
+
+
 def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
     """(régimen del art. 279 del pagador, primera oración de `texto` que usa el art.
     168 de la Ley 100), o ("", "") si no hay nada que marcar.
@@ -16378,15 +16438,18 @@ def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tupl
     los textos comunes del system prompt dicen que en esos regímenes no se cita.
     Si la IA lo cita de todos modos, es la misma prueba para el segundo intento,
     la guarda de la autocrítica y el freno del final, como
-    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL y las ARL no
-    son del art. 279: no entran. Qué cuenta como usarlo lo dice
-    `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y R279-02).
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL no es del art.
+    279: no entra. Las ARL sí, desde P-141 (`_regimen_sin_el_168`). Qué cuenta como
+    usarlo lo dice `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y
+    R279-02).
     """
-    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
-    if not regimen or not texto:
+    if not texto:
         return "", ""
     oracion = _oracion_que_usa_el_168(texto)
-    return (regimen, oracion) if oracion else ("", "")
+    if not oracion:
+        return "", ""
+    regimen = _regimen_sin_el_168(eps, texto_glosa)
+    return (regimen, oracion) if regimen else ("", "")
 
 
 def _lo_que_incluye_el_plan_sin_su_texto(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
@@ -16589,8 +16652,13 @@ def _avisos_de_descarte_de_la_reescritura(
     regimen_279, frase_168 = _el_168_a_un_regimen_del_279(eps, texto_glosa, despues)
     if frase_168 and not _el_168_a_un_regimen_del_279(eps, texto_glosa, antes)[1]:
         avisos.append(
-            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 a un régimen "
-            f"del art. 279 ({regimen_279}): se queda el escrito anterior"
+            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 "
+            + (
+                "a una ARL"
+                if regimen_279 == REGIMEN_ARL_SIN_EL_168
+                else f"a un régimen del art. 279 ({regimen_279})"
+            )
+            + ": se queda el escrito anterior"
         )
     # 14-10-2026 (batería b5dd0fd1, N10-A; decisión de Yesid del 14-10): tampoco se
     # queda la reescritura que dice qué incluye el plan de sanidad, si el escrito
@@ -20634,9 +20702,8 @@ class GlosaService:
                                 {
                                     "regla": "art_168_en_regimen_del_279",
                                     "mensaje": (
-                                        f"El pagador es del régimen {_regimen_279}, que el "
-                                        "art. 279 de la Ley 100 deja por fuera de esa ley, y "
-                                        "el escrito cita su art. 168: "
+                                        f"El pagador {_por_que_no_se_cita_el_168(_regimen_279)}, "
+                                        "y el escrito cita el art. 168 de la Ley 100: "
                                         f"«{_frase_168[:260]}»."
                                     ),
                                     # Sin comillas para el art. 14: el motor no
@@ -25629,14 +25696,19 @@ class GlosaService:
             if _frase_168:
                 from html import escape as html_escape
 
+                _a_quien_168 = (
+                    "A UNA ARL"
+                    if _reg_279 == REGIMEN_ARL_SIN_EL_168
+                    else "A UN RÉGIMEN DEL ART. 279"
+                )
                 dictamen = dictamen + (
                     '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                     'padding:16px;margin:15px 0;border-radius:8px;">'
                     '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ CITA EL ART. 168 DE LA '
-                    "LEY 100 A UN RÉGIMEN DEL ART. 279</h4>"
+                    f"LEY 100 {_a_quien_168}</h4>"
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                    f"El pagador es del régimen {html_escape(_reg_279)}, que el art. 279 de "
-                    "la Ley 100 deja por fuera de esa ley, y el escrito cita su art. 168: «"
+                    f"El pagador {html_escape(_por_que_no_se_cita_el_168(_reg_279))}, y el "
+                    "escrito cita el art. 168 de la Ley 100: «"
                     f"{html_escape(_frase_168[:260])}». En una urgencia sin autorización, "
                     "el fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015 "
                     "(decisión del auditor del 14-10-2026). Corrija esa parte antes de "
