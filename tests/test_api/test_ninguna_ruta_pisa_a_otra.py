@@ -8,10 +8,18 @@ error, no hay aviso, la pantalla simplemente empieza a recibir otra cosa.
 
 Es exactamente la forma en que «Salud Total» estuvo tres meses devolviendo
 «Not Found». Esta prueba lo convierte en algo que se ve antes de subirlo.
+
+08-12-2026 (Fase 5 de la auditoría del 07-12, hallazgo 4.9: «prefijos de router
+repetidos, /asistente y /sistema: verificar que no se tapa una ruta con otra»). Hay
+una segunda manera de tapar una ruta: una con parámetro (`/glosas/{glosa_id}`)
+registrada antes de una fija (`/glosas/bandeja`) se queda con la petición, y la fija
+nunca contesta (FastAPI no prueba la siguiente). Ese día se revisaron las 1.041 rutas:
+ninguna tapada de ninguna de las dos maneras.
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from app.main import app
@@ -55,3 +63,30 @@ class TestNingunaRutaPisaAOtra:
     def test_hay_rutas_que_revisar(self):
         """Si el conteo se cae a cero, la prueba estaría pasando por vacía."""
         assert len(_rutas_por_metodo()) > 100
+
+    def test_ninguna_ruta_con_parametro_se_traga_a_una_que_viene_despues(self):
+        from fastapi.routing import APIRoute
+
+        rutas = [r for r in app.routes if isinstance(r, APIRoute)]
+        tapadas = []
+        for i, despues in enumerate(rutas):
+            concreta = re.sub(r"\{[^}]+\}", "x123", despues.path)
+            metodos = set(despues.methods) - _IGNORAR
+            for antes in rutas[:i]:
+                if antes.path == despues.path or not (set(antes.methods) & metodos):
+                    continue
+                if antes.path_regex.match(concreta):
+                    tapadas.append(f"  {despues.path} la tapa {antes.path} ({antes.name})")
+                    break
+        assert not tapadas, "Estas rutas nunca contestan:\n" + "\n".join(tapadas)
+
+    def test_los_prefijos_repetidos_de_la_auditoria_siguen_en_varios_routers(self):
+        """`/asistente` y `/sistema` los registran varios routers: es legal mientras las
+        dos pruebas de arriba pasen. Esta deja escrito que siguen repartidos."""
+        for prefijo in ("/asistente/", "/sistema/"):
+            modulos = {
+                getattr(r, "endpoint", None).__module__
+                for r in app.routes
+                if getattr(r, "path", "").startswith(prefijo) and getattr(r, "endpoint", None)
+            }
+            assert len(modulos) >= 2, (prefijo, modulos)

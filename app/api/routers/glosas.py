@@ -1,6 +1,6 @@
 import re
 import uuid
-from typing import Optional
+from typing import Any, Optional
 from datetime import date, datetime, timedelta, timezone
 from fastapi import (
     APIRouter,
@@ -16,7 +16,7 @@ from fastapi import (
 )
 from app.core.rate_limit import limiter
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import (
@@ -255,6 +255,41 @@ class GenerarLoteRequest(BaseModel):
 class RefinarRequest(BaseModel):
     mensaje: str
     guardar: bool = False  # si True persiste el dictamen refinado en la BD
+
+
+# 08-12-2026 (Fase 5 de la auditoría, «response_model en las rutas de glosas más usadas»):
+# los contratos de lo que contestan «Refinar», «Corregir a mano» y la nota crédito, las rutas
+# por glosa que más llama la página de siempre. Las de «Refinar» admiten llaves de más
+# (`extra="allow"`): el veredicto nuevo las trae de `escrito_cambiado.lo_que_dice`.
+class RefinarOut(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    argumento_refinado: str
+    dictamen_html: str
+    guardado: bool
+    gemelos: int = Field(0, description="renglones del mismo grupo que recibieron el refinado")
+    veredicto_origen: str
+    bloqueado_para_radicar: bool
+    motivos_bloqueo: list[Any] = []
+    faltan_datos: list[Any] = []
+    sin_revisar: list[Any] = []
+    verificacion_citas: dict[str, Any] = {}
+
+
+class EscritoAManoOut(BaseModel):
+    glosa_id: int
+    texto: str
+    se_puede_corregir: bool
+    escritos: int
+    normas: Optional[list[str]] = None
+
+
+class NotaCreditoOut(BaseModel):
+    glosa_id: int
+    numero_nota_credito: Optional[str] = None
+    fecha_nota_credito: Optional[str] = None
+    valor_nota_credito: float
+    observacion: Optional[str] = None
 
 
 class EscritoAManoIn(BaseModel):
@@ -1735,7 +1770,7 @@ def _mismo_texto(argumento: str, dictamen_html: str) -> bool:
     return bool(nuevo) and nuevo in plano(dictamen_html)
 
 
-@router.post("/{glosa_id}/refinar")
+@router.post("/{glosa_id}/refinar", response_model=RefinarOut)
 # 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
 # a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
 @limiter.limit("30/minute")
@@ -1892,7 +1927,7 @@ async def refinar_dictamen_endpoint(
     }
 
 
-@router.get("/{glosa_id}/escrito-a-mano")
+@router.get("/{glosa_id}/escrito-a-mano", response_model=EscritoAManoOut)
 def leer_el_escrito_a_mano(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -4898,7 +4933,7 @@ def registrar_decision_eps(
     return {"message": "Decisión registrada", "glosa_id": glosa_id, "decision_eps": decision}
 
 
-@router.get("/{glosa_id}/nota-credito")
+@router.get("/{glosa_id}/nota-credito", response_model=NotaCreditoOut)
 def obtener_nota_credito(
     glosa_id: int,
     db: Session = Depends(get_db),

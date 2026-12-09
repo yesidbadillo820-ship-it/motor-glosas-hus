@@ -264,6 +264,12 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
     - Se marca cuando se fusione y se compare la base del PC
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
+  - 08-12: en la rama `opencode/auditoria-fase-5`, lo que no necesita el PC: contrato de
+    respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
+    repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
+    - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
+    - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
+      3e).
 
 ---
 
