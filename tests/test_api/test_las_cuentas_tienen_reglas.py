@@ -485,10 +485,20 @@ class TestMenores:
         r = entrar(mundo["coord"]).get("/usuarios/stats")
         assert r.status_code == 200 and r.json()["con_2fa"] == 1
 
-    def test_el_numero_de_escritorio_remoto_con_espacios(self, entrar, mundo):
-        r = entrar(mundo["ana"]).post("/usuarios/yo/rustdesk", json={"rustdesk_id": "123 456 789"})
-        assert r.status_code == 200 and r.json()["rustdesk_id"] == "123456789"
-
-    def test_el_que_no_sirve_se_dice_en_claro(self, entrar, mundo):
-        r = entrar(mundo["ana"]).post("/usuarios/yo/rustdesk", json={"rustdesk_id": "¿cuál?"})
-        assert r.status_code == 400 and "Cópielo como aparece en RustDesk" in r.json()["detail"]
+    def test_el_escritorio_remoto_ya_no_esta(self, entrar, mundo, db):
+        """09-12-2026 (P-199, punto 4; G-73). Yesid: «quite el escritorio remoto y la
+        llave de larga duración». Antes cada quien anotaba aquí el número de su PC y
+        coordinación pedía el enlace para entrar a él."""
+        r = entrar(mundo["ana"]).post("/usuarios/yo/rustdesk", json={"rustdesk_id": "123456789"})
+        assert r.status_code in (404, 405), r.text
+        db.refresh(mundo["ana"])
+        assert mundo["ana"].rustdesk_id is None, "no se guardó nada"
+        mundo["ana"].rustdesk_id = "123456789"  # uno que hubiera quedado de antes
+        db.commit()
+        r = entrar(mundo["coord"]).get(f"/usuarios/{mundo['ana'].id}/rustdesk-link")
+        assert "rustdesk://" not in r.text and "123456789" not in r.text
+        assert db.query(AuditLogRecord).filter_by(accion="RUSTDESK_CONNECT").count() == 0
+        for quien in ("ana", "coord"):
+            assert "rustdesk_id" not in entrar(mundo[quien]).get("/usuarios/yo").json()
+        for u in entrar(mundo["coord"]).get("/usuarios/").json():
+            assert "rustdesk_id" not in u and "rustdesk_etiqueta" not in u

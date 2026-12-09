@@ -1,5 +1,12 @@
 # Conectar el servidor de soportes del HUS al motor de glosas
 
+> **09-12-2026 · La llave de larga duración ya no existe** (P-199, punto 4; G-73). Yesid:
+> «quite el escritorio remoto y la llave de larga duración». El motor ya no la genera, y
+> una que se haya generado antes ya no entra. Con el token normal (8 horas) el programa
+> de esta guía se cae solo. Esta guía es de cuando el motor corría en la nube (Fly.io); hoy
+> corre en el PC de cartera. Si algún día hace falta otra vez un programa así, se decide
+> de nuevo con Yesid.
+
 **Estado actual (17-jun-2026):** `iaglosassinac.help` corre en Fly.io (cloud). El servidor de archivos del HUS `\\Prime\radicacion_2026` está en la red local del hospital. El panel **Soportes** muestra `Facturas indexadas: 0` porque no hay puente entre ambos. Mientras eso no se conecte, el **Auditor Forense IA** siempre dirá `N/A` en cada glosa.
 
 Esta guía es **paso a paso** para que un técnico del HUS (no de SINAC) lo levante. Hay dos planes — elige el que mejor encaje con la infraestructura del HUS.

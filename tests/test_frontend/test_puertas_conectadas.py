@@ -25,7 +25,8 @@ Aquí van las dos que faltaban:
    *Lo propuso Claude:* contar la llave del agente como «pide quién es». El plan nombra
    tres excepciones (/token, /auth/token-integracion y /pre-auditoria/evaluar); las 15
    rutas de los robots usan la llave del agente, que es una identificación, no una
-   puerta abierta. /auth/token-integracion ya pide usuario.
+   puerta abierta. /auth/token-integracion pedía usuario, y desde el 09-12-2026 ya no
+   existe (P-199, punto 4; G-73).
 """
 
 from __future__ import annotations
