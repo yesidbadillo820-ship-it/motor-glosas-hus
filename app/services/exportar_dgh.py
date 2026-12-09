@@ -546,6 +546,18 @@ def respondidas_entre(desde: date, hasta: date):
     )
 
 
+def motivos_de_no_listo(glosa) -> list[str]:
+    """Por qué el motor dejó NO LISTO el escrito de hoy de la glosa, o [] si no lo
+    está (P-98). Va en `fuera`, como las instrucciones del motor."""
+    from app.services import veredicto_guardado
+
+    leido = veredicto_guardado.leer(glosa)
+    if leido.get("estado") != veredicto_guardado.NO_LISTO:
+        return []
+    motivos = [str(m).strip() for m in (leido.get("motivos") or []) if str(m).strip()]
+    return [f"El motor la dejó NO LISTO: {m}" for m in motivos] or ["El motor la dejó NO LISTO."]
+
+
 def generar_filas_dgh(
     db: Session,
     glosas: list[GlosaRecord],
@@ -661,6 +673,13 @@ def generar_filas_dgh(
             for m in instrucciones_del_motor(obs, textos_del_caso):
                 if m not in marcas:
                     marcas.append(m)
+        # P-98 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»): la glosa que el
+        # motor dejó NO LISTO tampoco va, con el motivo que sea, como en el radicable
+        # (PN-74). Antes salía con su código y su plata tal como estaba, por ejemplo
+        # una partición por dosis sin confirmar. El veredicto de un escrito que cambió
+        # después de calificarlo no cuenta: ese ya no es el escrito de hoy.
+        if not marcas:
+            marcas = motivos_de_no_listo(g)
         if marcas:
             logger.warning(
                 f"[DGH] {factura or g.id}: el escrito trae instrucciones del motor "

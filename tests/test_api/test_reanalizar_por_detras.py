@@ -150,6 +150,8 @@ def test_el_resultado_es_el_mismo_de_la_ruta_de_siempre(
         "soportes_leidos",
         "soportes_en_el_indice",
         "avisos",
+        # P-89 (09-12-2026): si el texto dice otra cifra que lo guardado, se avisa.
+        "aviso_objetado",
     }
     # Desde el 19-11 (PN-47) los busca también en «Automático»: el índice no
     # tiene ninguno de esta factura, y eso se dice con 0, no con None.

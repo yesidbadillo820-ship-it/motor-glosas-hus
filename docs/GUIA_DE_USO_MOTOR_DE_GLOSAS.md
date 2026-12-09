@@ -615,7 +615,7 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 
 - **Por correo** (FAMISANAR, SANITAS, ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS): el GI, el correo listo y «Enviar a …» desde el buzón del hospital. Las direcciones que salen de la ficha de Cartera van con su casilla, y con ellas solo sale la prueba al buzón: el envío de verdad queda apagado hasta que Cartera las revise y pasen a la plantilla del correo, como las de FAMISANAR (P-264, G-73: «No se manda nada "como está"»). Hoy son COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS. FAMISANAR, SANITAS y ASMET SALUD (desde el 09-12-2026, PN-98) van sin casillas y sí salen de verdad: sus direcciones las confirmó un correo que Cartera ya había enviado. Con el envío, la glosa queda radicada con el GI y se arma su carpeta.
 - **FOMAG (Horus)**: el GI y «🤖 Radicar en Horus». El robot corre en el PC del HUS que tenga abierto el agente de bots (`tools\AGENTE_BOTS.cmd`, sesión normal); si Horus pide «No soy un robot», hay que marcarlo en la ventana que abre el robot en ese PC. La ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el pantallazo y el PDF. Si es la primera vez, primero «🧪 Ensayo sin guardar». **Si el robot la deja en duda** (envió y Horus no confirmó), la misma ventana lo dice, con lo que vio el robot, y trae **«✔ Sí quedó»** y **«✖ No quedó»** (desde el 28-11-2026, G-63): usted mira el portal y lo dice ahí mismo, sin ir a «Radicar respuestas». «Sí quedó» pide el número de radicado que muestra el portal (si no lo tiene a la vista, queda «verificado a mano», con su nombre y la hora) y la deja radicada con el GI y su carpeta; «No quedó» la devuelve a la cola para que el robot la intente otra vez. Hasta que alguien lo diga, nadie la vuelve a mandar: así no se radica dos veces.
-- **DUSAKAWI (SIE)**, desde el 09-12-2026: el GI y «🤖 Radicar en SIE (DUSAKAWI)», con «🧪 Ensayo sin guardar» la primera vez, como en Horus. Yesid: «no, la idea es que se radique todo desde el motor como ya se habia quedado claro en la bitacora» (G-63). El robot abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y, como observación, solo el párrafo de la extemporaneidad, el mismo en todos; sube el PDF en «Soportes Adicionales» con el tipo «Detalles de cargos» y oprime «Enviar». Hoy solo radica la extemporánea (RE9502), con la misma observación en todos los renglones: otra respuesta, plata aceptada o renglones que no cuadran con SIE quedan para una persona. La clave de SIE se guarda en el PC (`tools/README_radicar_glosas_dusakawi.md`). Si SIE no confirma, la ventana trae «✔ Sí quedó» y «✖ No quedó», como en Horus. El SIMED (Dispensario) también tiene su robot en esta ventana desde el 03-12-2026.
+- **DUSAKAWI (SIE)**, desde el 09-12-2026: el GI y «🤖 Radicar en SIE (DUSAKAWI)», con «🧪 Ensayo sin guardar» la primera vez, como en Horus. Yesid: «no, la idea es que se radique todo desde el motor como ya se habia quedado claro en la bitacora» (G-63). El robot abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y, como observación, solo el párrafo de la extemporaneidad, el mismo en todos; sube el PDF en «Soportes Adicionales» con el tipo «Detalles de cargos» y oprime «Enviar». Antes de escribir mira la pestaña «Trazabilidad» de SIE: si ya trae la fecha de respuesta de la Glosa 1, no envía otra vez. Después de «Enviar», esa fecha es la que dice que quedó. Hoy solo radica la extemporánea (RE9502), con la misma observación en todos los renglones: otra respuesta, plata aceptada o renglones que no cuadran con SIE quedan para una persona. La clave de SIE se guarda en el PC (`tools/README_radicar_glosas_dusakawi.md`), y el robot entra siempre con ella por la entrada de prestadores de SIE: sin la clave, SIE muestra «Respuesta Glosa 1» pero no encuentra ninguna factura («Error no manejado»). Si SIE no confirma, la ventana trae «✔ Sí quedó» y «✖ No quedó», como en Horus. El SIMED (Dispensario) también tiene su robot en esta ventana desde el 03-12-2026.
 - **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: PROTEGER (GENESIS, su robot todavía corre desde el PC), SALUD TOTAL (envío por FileZilla), COOSALUD y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
 
 ![Figura 6. «Más acciones» de la ficha, como lo ve coordinación.](guia/img/06-bandeja-mas.png)
@@ -1244,7 +1244,7 @@ todos; la usa el equipo de pre-auditoría.
 | **Las pestañas** | **Fuentes**, **Oficios y envíos**, **Consolidado**, **Oficios de devolución** y **Estadísticas**. |
 | **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
 | **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
-| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. Desde el 09-12-2026 (P-270) el consolidado sale ordenado, como el del 27-11; ver abajo. |
 | **Cargar un envío** | En **Oficios y envíos**, se escribe el número del envío y se oprime **Ver antes** para saber qué va a pasar, y luego **Cargar envío**. El resultado (cuántas entraron y las alertas) queda a la vista en la misma ventana. |
 | **Volver a cargar un envío** | Cuando la entidad devuelve un envío, se carga en el oficio nuevo con el mismo número. Un mismo envío entra en **máximo 3 oficios**, más los que coordinación autorice como excepción. **El envío del ADRES no tiene ese tope**: el ADRES devuelve el paquete completo y se vuelve a cargar cada vez, y sus facturas ya radicadas vuelven a entrar para auditarse. Si un envío trae facturas del ADRES y de otra entidad, conserva el tope, y el aviso dice cuáles son de la otra entidad. |
 | **El tope de devoluciones** | Una factura se devuelve **máximo 3 veces**, también en el ADRES. La cuarta solo con la excepción que autoriza coordinación. |
@@ -1252,6 +1252,31 @@ todos; la usa el equipo de pre-auditoría.
 | **Factura pendiente en otro oficio** | Si el envío trae una factura que sigue sin auditar en otro oficio, aquí no entra. Se resuelve allá (radicar o devolver) y después coordinación quita el envío de este oficio con la ✕ y se vuelve a cargar. |
 | **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
+
+**El Excel del consolidado** (desde el 09-12-2026, P-270). La primera hoja, **CÓMO
+LEER**, explica todo el libro. Lo principal:
+
+- **FACTURAS** va en seis bloques de colores: la factura, el resultado, de dónde viene,
+  quién la trabajó, los plazos y lo que escribió el gestor.
+  - La factura, la entidad y el valor quedan fijos a la izquierda.
+  - Arriba dice cuántas facturas y cuánta plata se ven con el filtro puesto.
+  - «Lo que escribió el gestor» y «Observaciones» son ahora una sola columna. Si dicen
+    cosas distintas, van las dos.
+  - Cada plazo trae su estado (VENCIDA, VIGENTE, A TIEMPO, TARDÍA…) y sus días en
+    columnas aparte, para filtrar con un clic.
+  - La entidad sale con la razón social sin la forma legal. La razón social completa y
+    el NIT van al lado.
+- **RESUMEN** trae además los plazos y las facturas devueltas al menos una vez. Las
+  tardías de Facturación también se cuentan solo desde el 23-09-2026, el día del
+  acuerdo. La tasa de devolución cuenta solo las revisadas.
+- **POR GESTOR** y **POR ENTIDAD** traen las pendientes y la fila de total, que cuadra
+  con el RESUMEN.
+- **CÓMO LEER** avisa lo que no cuadra en los datos: facturas sin gestor o sin entidad,
+  y un NIT con dos nombres. Se avisa y no se corrige.
+
+Las columnas de FACTURAS cambiaron de puesto, que no se movían desde el 22-09 «para no
+descuadrar a nadie». Lo decidió Yesid con el P-270. Si alguien tiene un Excel que lee
+esa hoja por la letra de la columna, hay que revisarlo.
 
 **Si en Fuentes sale un aviso amarillo** de facturas «con factura electrónica» que
 entraron sin CUFE y sin fecha de correo (solo lo ven coordinación y administración):

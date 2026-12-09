@@ -39,6 +39,9 @@ from app.services.preauditoria_service import MARCA_IMPORTACION_HISTORICA
 from tests.test_api import test_preauditoria as _base
 
 db_session = _base.db_session
+# Las columnas de FACTURAS por su título: desde el P-270 (09-12-2026) la hoja va en
+# bloques, y nadie cuenta columnas.
+COL = excel.columna
 
 RESULTADOS = (
     ("RADICAR", "RADICADA"),
@@ -184,7 +187,7 @@ class TestElLibroSaleIgual:
         hoja = _hoja_facturas(db_session)
         primera: dict[str, int] = {}
         for fila in range(5, hoja.max_row + 1):
-            resultado = hoja.cell(fila, 11).value
+            resultado = hoja.cell(fila, COL("Resultado")).value
             if resultado not in primera:
                 primera[resultado] = fila
                 continue
@@ -200,18 +203,34 @@ class TestElLibroSaleIgual:
         ultima = hoja.max_row
         assert ultima == 4 + 36
         assert hoja.cell(ultima, 1).font.name == "Arial" and hoja.cell(ultima, 1).font.sz == 9
-        assert hoja.cell(ultima, 8).number_format == '"$"#,##0'
-        for col in (4, 5, 19):
-            assert hoja.cell(ultima, col).number_format == "DD/MM/YYYY", col
-        for col in (6, 12, 13, 14, 24, 25):
-            assert hoja.cell(ultima, col).alignment.wrap_text, col
-        for col in (15, 16, 17, 22, 26):
-            assert hoja.cell(ultima, col).alignment.horizontal == "center", col
-        assert hoja.cell(ultima, 11).font.b and not hoja.cell(ultima, 10).font.b
+        assert hoja.cell(ultima, COL("Valor")).number_format == '"$"#,##0'
+        for titulo in ("Recibido", "Fecha factura", "Fecha en que se escribió"):
+            assert hoja.cell(ultima, COL(titulo)).number_format == "DD/MM/YYYY", titulo
+        for titulo in (
+            "Entidad",
+            "Razón social",
+            "Por qué se devolvió (causa)",
+            excel.OBSERVACION,
+            "Meses desde el egreso (RIPS)",
+            "El envío ya venía en otro oficio",
+        ):
+            assert hoja.cell(ultima, COL(titulo)).alignment.wrap_text, titulo
+        for titulo in (
+            "Ronda",
+            "Subsanaciones",
+            "Devoluciones",
+            "Días hábiles desde la factura",
+            "Días hábiles que tardó Facturación en enviarla",
+            excel.PLAZO_RAD,
+            excel.PLAZO_FAC,
+        ):
+            assert hoja.cell(ultima, COL(titulo)).alignment.horizontal == "center", titulo
+        assert hoja.cell(ultima, COL("Resultado")).font.b
+        assert not hoja.cell(ultima, COL("Estado")).font.b
         # El color del resultado, fila por fila.
         colores = {"DEVUELTA": excel.ROJO, "RADICAR": excel.VERDE, "PENDIENTE": excel.AMBAR}
         for fila in range(5, ultima + 1):
-            c = hoja.cell(fila, 11)
+            c = hoja.cell(fila, COL("Resultado"))
             assert c.fill.fgColor.rgb == "00" + colores[c.value], (fila, c.value)
 
     def test_la_vencida_para_radicar_sale_en_rojo_y_la_otra_no(self, db_session):
@@ -229,11 +248,12 @@ class TestElLibroSaleIgual:
             _evento(db_session, f)
         db_session.commit()
         hoja = _hoja_facturas(db_session)
-        por_factura = {hoja.cell(f, 3).value: f for f in range(5, hoja.max_row + 1)}
+        por_factura = {hoja.cell(f, COL("Factura")).value: f for f in range(5, hoja.max_row + 1)}
         for f in (vieja, otra_vieja):
-            celda = hoja.cell(por_factura[f.factura], 23)
+            celda = hoja.cell(por_factura[f.factura], COL(excel.PLAZO_RAD))
+            assert celda.value == "VENCIDA"
             assert celda.fill.fgColor.rgb == "00" + excel.ROJO and celda.font.b, f.factura
-        celda = hoja.cell(por_factura[nueva.factura], 23)
+        celda = hoja.cell(por_factura[nueva.factura], COL(excel.PLAZO_RAD))
         assert celda.fill.fill_type is None and not celda.font.b
 
     def test_las_devueltas_al_detalle_tambien(self, db_session):
@@ -256,8 +276,8 @@ class TestLaHoraDeLoQueGuardaLaPagina:
         _evento(db_session, f, cuando=datetime(2026, 11, 11, 0, 40))
         db_session.commit()
         hoja = _hoja_facturas(db_session)
-        assert hoja.cell(5, 4).value == datetime(2026, 11, 10, 19, 30)
-        assert hoja.cell(5, 19).value == datetime(2026, 11, 10, 19, 40)
+        assert hoja.cell(5, COL("Recibido")).value == datetime(2026, 11, 10, 19, 30)
+        assert hoja.cell(5, COL("Fecha en que se escribió")).value == datetime(2026, 11, 10, 19, 40)
 
     def test_lo_del_consolidado_historico_no_se_corre_un_dia(self, db_session):
         """La importación guardó la fecha del Excel tal cual, sin zona."""
@@ -273,14 +293,14 @@ class TestLaHoraDeLoQueGuardaLaPagina:
         )
         db_session.commit()
         hoja = _hoja_facturas(db_session)
-        assert hoja.cell(5, 4).value == datetime(2026, 6, 1, 0, 0)
-        assert hoja.cell(5, 19).value == datetime(2026, 6, 1, 0, 0)
+        assert hoja.cell(5, COL("Recibido")).value == datetime(2026, 6, 1, 0, 0)
+        assert hoja.cell(5, COL("Fecha en que se escribió")).value == datetime(2026, 6, 1, 0, 0)
 
     def test_la_que_no_esta_en_ningun_oficio_se_deja_como_viene(self, db_session):
         f = _factura(db_session, 1, None, "PENDIENTE", "NUEVA", f_recibido=datetime(2026, 6, 1))
         _evento(db_session, f)
         db_session.commit()
-        assert _hoja_facturas(db_session).cell(5, 4).value == datetime(2026, 6, 1, 0, 0)
+        assert _hoja_facturas(db_session).cell(5, COL("Recibido")).value == datetime(2026, 6, 1)
 
     def test_las_dos_ayudas(self):
         utc = datetime(2026, 11, 11, 0, 30)
