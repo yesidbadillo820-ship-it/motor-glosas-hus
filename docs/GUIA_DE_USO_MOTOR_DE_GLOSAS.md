@@ -604,7 +604,7 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 |---|---|---|
 | **Responder en Analizar** | Abre la glosa en «Analizar glosa» para escribir la respuesta. | Gestor, coordinación y administración |
 | **Abrir en Analizar** | Igual, cuando la glosa ya tiene escrito o ya está respondida. | Gestor, coordinación y administración |
-| **PDF radicable** | Baja el escrito en PDF, listo para radicar. | Todos, si hay escrito |
+| **PDF radicable** | Baja el escrito en PDF, listo para radicar. Desde el 09-12-2026 (P-158), quien no ve al paciente (consulta, o el gestor de una glosa que no es suya) lo baja con las iniciales del paciente, y cada descarga queda en el registro de actividad. Lo que el motor envía a la entidad sigue con el nombre completo. | Todos, si hay escrito |
 | **Liberar: queda respondida** | Solo en los borradores del piloto automático (pestaña «Para aprobar»): la glosa pasa a respondidas, a nombre de quien hizo el clic. En esos borradores reemplaza a «Marcar respondida». | El gestor de la glosa, coordinación y administración, si hay escrito |
 | **Devolver a revisión** | Solo en los borradores del piloto automático: la glosa sale de «Para aprobar» sin quedar respondida, con el porqué si se escribe uno. | El gestor de la glosa, coordinación y administración |
 | **Marcar respondida** | Pasa la glosa a respondidas. | Gestor, coordinación y administración, si hay escrito y no está respondida (y no es un borrador del piloto) |
@@ -1109,6 +1109,12 @@ ve:** todos los roles.
 
 En una mesa cerrada, **Ratificado** dice lo mismo que el acta: incluye lo que quedó
 sin decidir, que el acta firma como ratificado.
+
+Desde el 09-12-2026 (P-260), **la sugerencia de la mesa ya no dice «Aceptar» ni
+«Aceptar solo $ …»**, como la respuesta a la glosa (MG-25). Si en el trámite el hospital
+ya aceptó la glosa, o una parte, dice **«Revisar (ya se aceptó)»**, y la razón cuenta
+cuánto se aceptó y con qué código. Lo que se acepte en la mesa, y por cuánto, lo escribe
+usted.
 
 Desde el 17-11-2026:
 - El filtro de **Entidad** del calendario encuentra la mesa aunque se haya agendado
@@ -1713,7 +1719,7 @@ los roles.
 | **Buscar** | Busca por paciente, entidad, código o CUPS. |
 | **Las entidades** y **los estados** | Filtran la lista. Los estados son sin responder, requiere soportes, ratificada, conciliada y otros. |
 | **Filtros avanzados ▾** | Más filtros. |
-| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. Desde el 01-12-2026, **sin fechas baja lo que se respondió hoy**, por el día en que se respondió cada glosa o su concepto; para otro rango se ponen «Desde» y «Hasta» en «Filtros avanzados» (esas son las del día en que la glosa entró al motor). El aviso dice cuántas glosas trae el archivo. También desde el 01-12-2026, **cada concepto contestado en «Analizar» lleva su código y lo aceptado**, como en el PDF: antes llevaba los de la glosa entera, y un concepto que aceptaba plata salía con RE9901 y $ 0. Y si una glosa va con renglones sin el Oid de DGH (las que se crearon en «Analizar glosa» sin quedar unidas a un concepto del libro), un aviso dice de qué facturas: DGH no los puede cargar, así que se quitan antes de subirlo. Para el Ing., el archivo es el de «⬇ MASIVO para el Ing.», en «Subir Excel». |
+| **📥 Formato DGH** | Baja el Excel con la estructura exacta que exige el DGH para cargar: 26 columnas y el dictamen limpio en OBSERVACIÓN. Desde el 09-12-2026 (P-83), las glosas ACEPTADAS y PARCIALMENTE ACEPTADAS, con su código (RE9702, RE9801) y su valor aceptado, van en una hoja aparte, «ACEPTADAS», con las mismas columnas y los mismos filtros: así no se pierden y no se mezclan con lo defendido. Si se escoge un estado en el filtro, esa hoja no sale. Desde el 19-11-2026 no lleva la glosa cuyo escrito trae instrucciones del motor (la que está NO LISTO con «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR»): al bajarlo, un aviso dice cuántas quedaron por fuera y de qué facturas. Se corrigen y se vuelve a bajar. Desde el 01-12-2026, **sin fechas baja lo que se respondió hoy**, por el día en que se respondió cada glosa o su concepto; para otro rango se ponen «Desde» y «Hasta» en «Filtros avanzados» (esas son las del día en que la glosa entró al motor). El aviso dice cuántas glosas trae el archivo. También desde el 01-12-2026, **cada concepto contestado en «Analizar» lleva su código y lo aceptado**, como en el PDF: antes llevaba los de la glosa entera, y un concepto que aceptaba plata salía con RE9901 y $ 0. Y si una glosa va con renglones sin el Oid de DGH (las que se crearon en «Analizar glosa» sin quedar unidas a un concepto del libro), un aviso dice de qué facturas: DGH no los puede cargar, así que se quitan antes de subirlo. Para el Ing., el archivo es el de «⬇ MASIVO para el Ing.», en «Subir Excel». |
 | **Exportar XLSX** | Baja el Excel radicable para la entidad, con los filtros puestos. No lleva las glosas que siguen sin respuesta, ni, desde el 23-11-2026, las que traen instrucciones del motor (como el Formato DGH): un aviso dice cuántas quedaron por fuera y de qué facturas. Desde el 01-12-2026 tampoco lleva las copias que «Analizar» deja ocultas (PN-82), que antes salían sin factura; en «Historial» tampoco salen. |
 | **CSV** | La lista en CSV. |
 

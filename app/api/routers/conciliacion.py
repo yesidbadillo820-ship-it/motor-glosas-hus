@@ -1524,10 +1524,12 @@ def mesa_archivo_de_la_respuesta(
 class SugerenciaOut(BaseModel):
     """Lo que el motor sugiere para un renglón. Sugiere, no decide."""
 
-    accion: str  # NO_ACEPTAR, ACEPTAR, ACEPTAR_PARCIAL, DECIDE_EL_MEDICO, REVISAR
+    accion: str  # NO_ACEPTAR, DECIDE_EL_MEDICO o REVISAR (ACEPTAR y ACEPTAR_PARCIAL: hasta P-260)
     titulo: str
     razones: list[str]
     valor_aceptado: float = 0.0
+    # P-260: lo que el hospital ya aceptó en el trámite (un dato, no una cifra sugerida).
+    aceptado_en_el_tramite: float = 0.0
 
 
 @router.get("/mesa/{mesa_id}/sugerencias", response_model=dict[int, SugerenciaOut])
