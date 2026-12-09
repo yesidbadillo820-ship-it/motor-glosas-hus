@@ -34,7 +34,10 @@ _oficio, _factura = _base._oficio, _base._factura
 MOTIVO_HEV = (
     "1- NO SE EVIDENCIA HEV\n\n2- LA TIPIFICACION FEV NO ES VALIDA PARA DOCUMENTOS PDF, SOLO XML"
 )
-COL_MOTIVOS, COL_CONCEPTOS = 28, 29
+# Por su título: desde el P-270 (09-12-2026) la hoja FACTURAS va en bloques. Las dos
+# siguen siendo las últimas, en el bloque «Lo que escribió el gestor».
+COL_MOTIVOS = excel.columna("Motivos de las devoluciones que tuvo")
+COL_CONCEPTOS = excel.columna("Concepto (causa) de esas devoluciones")
 
 
 def _ev(db, f, tipo, cuando, ronda=1, auditor="ELIAS CARVAJAL", motivo=None, obs=None, **extra):
@@ -109,7 +112,7 @@ def _libro(db):
 
 def _fila(hoja, factura):
     for r in range(5, hoja.max_row + 1):
-        if hoja.cell(r, 3).value == factura:
+        if hoja.cell(r, excel.columna("Factura")).value == factura:
             return r
     raise AssertionError(f"{factura} no está en FACTURAS")
 
@@ -131,9 +134,9 @@ class TestLaSubsanadaYaNoPierdeSuDevolucion:
         assert "NO SE EVIDENCIA HEV" in motivos and "SOLO XML" in motivos
         assert hoja.cell(fila, COL_CONCEPTOS).value == "R1: " + excel.OTROS
         # Lo de siempre no cambia: la causa de hoy sigue vacía y la observación,
-        # la de hoy.
-        assert hoja.cell(fila, 12).value in (None, "")
-        assert hoja.cell(fila, 14).value == "SOPORTES OK"
+        # la de hoy (una sola columna desde el P-270).
+        assert hoja.cell(fila, excel.columna("Por qué se devolvió (causa)")).value in (None, "")
+        assert hoja.cell(fila, excel.columna(excel.OBSERVACION)).value == "SOPORTES OK"
 
     def test_la_radicacion_que_se_revirtio_no_es_una_devolucion(self, db_session):
         """RADICADA → REVERTIDA → DEVUELTA, como en la captura: cuenta una sola."""
@@ -273,11 +276,11 @@ class TestLoQueTraeCadaDevolucion:
 
 
 class TestElLibro:
-    def test_las_columnas_nuevas_van_al_final_y_el_filtro_las_cubre(self, db_session):
+    def test_las_de_las_devoluciones_van_al_final_y_el_filtro_las_cubre(self, db_session):
         _subsanada(db_session)
         db_session.commit()
         hoja = _libro(db_session)["FACTURAS"]
-        assert hoja.cell(4, 27).value == "¿A tiempo el envío de Facturación? (12 háb.)"
+        assert (COL_MOTIVOS, COL_CONCEPTOS) == (28, 29)
         assert hoja.cell(4, COL_MOTIVOS).value == "Motivos de las devoluciones que tuvo"
         assert hoja.cell(4, COL_CONCEPTOS).value == "Concepto (causa) de esas devoluciones"
         assert hoja.auto_filter.ref.startswith("A4:AC")
