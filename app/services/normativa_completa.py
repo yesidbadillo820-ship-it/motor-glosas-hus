@@ -4118,7 +4118,7 @@ RESOLUCIONES = {
     "RESOLUCION 124 DE 2026": {
         "nombre": "Resolución 124 de marzo 25 de 2026 (ESE HUS)",
         "titulo": "Nuevas tarifas institucionales HUS + modificaciones Res. 054",
-        "ambito": "Laboratorio clínico, quirúrgicos, electrofisiología, patología, gineco-oncológicos. Fórmula: FACTOR × SMDLV 2026 (≈ $58.375)",
+        "ambito": "Laboratorio clínico, quirúrgicos, electrofisiología, patología, gineco-oncológicos. Cada código trae su valor en pesos: el escrito cita la resolución, sin la multiplicación por el SMDLV (P-104)",
         "vigente": True,
         "keywords": [
             "tarifas propias",

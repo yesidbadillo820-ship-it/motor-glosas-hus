@@ -2311,25 +2311,24 @@ _DIGITOS_CONSTANTES_LEGITIMOS: frozenset[str] = frozenset(
         "11552",  # UVB 2025 — Circ. 026/2024
         "11078",  # UVB 2024
         "10500",  # UVB 2023
-        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV)
-        # OJO (20-10-2026): las etiquetas «2026» de este SMLV y del SMDLV 47.450
-        # no cuadran con uvb.py, que da el SMDLV 2026 en $58.375 (sacado de los
-        # ejemplos de la Res. 124/2026 de la ESE HUS). 1.423.500 / 30 = 47.450,
-        # mientras que 58.375 × 30 da otra cifra (1.751.250). No se cambian:
-        # cuál es el SMLMV 2026 lo confirma Yesid con el área, no se inventa.
-        # Esta lista no pone cifras en el papel: solo hace que la red no cambie
-        # una de estas si la IA la escribe. Ningún prompt del motor enseña el
-        # 47.450 ni el 1.423.500 (solo están aquí).
-        "1423500",  # SMLV 2026 (etiqueta sin confirmar, ver la nota de arriba)
-        "1300000",  # SMLV 2025
-        "1160000",  # SMLV 2024
+        # Salario mínimo mensual legal vigente (referencia tarifaria SMLV).
+        # 09-12-2026 (P-100, G-73): el de 2025 ($1.423.500) y el de 2026 ($1.750.905)
+        # salen de `uvb.SMLMV_POR_VIGENCIA`, con su decreto. Antes el 1.423.500 y su
+        # diario 47.450 estaban aquí con la etiqueta «2026», y son de 2025.
+        "1300000",  # SMLV 2024 (Decreto 2292 de 2023)
+        "1160000",  # SMLV 2023 (Decreto 2613 de 2022)
         # SMDLV (salario mínimo diario)
-        "47450",  # 2026 (etiqueta sin confirmar: uvb.py dice 58.375, ver arriba)
-        "43333",  # 2025
-        # Auxilio de transporte 2026
+        "43333",  # 2024 (1.300.000 / 30)
+        # Auxilio de transporte: 2025, Decreto 1573 de 2024; 2026, Decreto 1470 de 2025.
         "200000",
+        "249095",
     }
     | {str(v) for v in _uvb.UVB_POR_VIGENCIA.values()}
+    | {str(v) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    # El diario de cada año, al peso, y el de 2026 también con sus centavos
+    # (1.750.905 / 30 = 58.363,50), por si la IA lo escribe así.
+    | {str(_uvb._smdlv_del_mensual(v)) for v in _uvb.SMLMV_POR_VIGENCIA.values()}
+    | {f"{v / 30:.2f}".replace(".", "") for v in _uvb.SMLMV_POR_VIGENCIA.values()}
     | {str(v) for v in _uvb.SMDLV_POR_VIGENCIA.values()}
 )
 

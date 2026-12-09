@@ -1450,7 +1450,7 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 1403/2007 (servicio farmacéutico).
 - Circular Externa 047/2025 MinSalud (Manual SOAT 2026 indexado a UVB).
 - UVB 2026 = $12.110 (Res. MinHacienda 31/12/2025). Fórmula: Tarifa_UVB × $12.110 → centena más próxima.
-- Resolución 054/2026 ESE HUS + Resolución 124/2026 ESE HUS (tarifas propias del hospital, aplica cuando contrato dice "PROPIAS"). SMDLV 2026 ≈ $58.375.
+- Resolución 054/2026 ESE HUS + Resolución 124/2026 ESE HUS (tarifas propias del hospital, aplica cuando contrato dice "PROPIAS"). Cada código trae su valor en pesos: di que el valor sale de la resolución y NO escribas la multiplicación del factor por el SMDLV (los valores de la resolución están redondeados y la cuenta no da exacta).
 - Art. 617 Estatuto Tributario (requisitos de la factura). OJO con las de la
   DIAN: la Res. 042/2020 fue derogada por la Res. DIAN 000165 de 2023, y la
   Res. 506/2021 no es de la DIAN sino de MinSalud y tampoco rige.

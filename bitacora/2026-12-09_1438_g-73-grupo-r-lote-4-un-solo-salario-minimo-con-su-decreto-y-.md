@@ -1,0 +1,77 @@
+### G-73 grupo R lote 4: un solo salario mínimo con su decreto y el escrito sin la multiplicación (09-12)
+
+Cuarto lote del grupo R del informe. Yesid escribió el 09-12-2026: «R: de acuerdo con las
+54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100 y P-104. Rama
+`opencode/g73-grupo-r-lote-4`, PR en borrador contra `motor-glosas`.
+
+**P-100 · Un solo salario mínimo en el motor, con su decreto.** Lo que quedó: «Claude coteja
+el SMLV 2026 con el decreto que lo fijó y deja una sola cifra en todo el motor, con su
+fuente; las de $47.450 y $1.423.500 quedan como de 2025».
+
+Se cotejó el 09-12-2026 en el normograma oficial de la Supersalud:
+- **2025:** $1.423.500, Decreto 1572 de 2024. El diario, 1.423.500 / 30 = $47.450 exacto.
+- **2026:** $1.750.905, Decreto 1469 de 2025. El Consejo de Estado suspendió sus efectos, y
+  el Decreto 0159 de 2026 lo fijó transitoriamente en el mismo valor mientras se decide la
+  demanda.
+- **El diario:** el decreto no lo fija; es el mensual entre 30. 1.750.905 / 30 =
+  58.363,50, que al peso es **$58.364**.
+
+El motor tenía dos cifras «2026» que no cuadraban:
+- en `uvb.py`, un diario de $58.375, sacado de los ejemplos de la Res. 124 de 2026 del
+  HUS, que están redondeados. Ese se le enseñaba a la IA y lo usaba el liquidador;
+- en la lista de cifras que la red no cambia (`glosa_service`), $1.423.500 y $47.450 con
+  la etiqueta «2026», que son de 2025.
+
+Ahora la cifra vive en un solo sitio, `uvb.SMLMV_POR_VIGENCIA`, con su decreto, y el
+diario se saca de ahí. La tabla de la Unidad de Quemados (`soat_pleno_reconocido`) y la
+lista de cifras leen de ahí. La lista ya no dice «2026» para lo de 2025, y corrige otras
+etiquetas viejas:
+- $1.300.000 es de 2024 y $1.160.000 de 2023;
+- el auxilio de transporte de $200.000 es de 2025; el de 2026 es $249.095 (Decreto 1470 de
+  2025), y se agregó.
+
+**En el liquidador cambian unos pesos.** Con el factor de las tarifas propias, la cuenta
+da un poco distinto. Por ejemplo, 14,32 × 58.364 = $835.800, y antes salía $835.900. El
+oficial de la Res. 124 es $836.200: ninguna de las dos cuentas daba exacto, porque los
+valores de la resolución están redondeados. Por eso manda el valor en pesos de la
+resolución, como ya hacía el liquidador cuando lo tiene.
+
+**P-104 · El escrito dice que el valor sale de la Res. 124, sin la multiplicación.** Lo que
+quedó: «Que el escrito diga que el valor sale de la Res. 124/2026, sin mostrar la
+multiplicación». En el Holter, «8,56 SMDLV × $58.375 = $500.000» no da exacto (da
+$499.690). Lo que ve la IA ahora:
+- el prompt (`SYSTEM_BASE`) le dice que cada código trae su valor en pesos y que no escriba
+  la multiplicación;
+- el bloque del agente tarifario y el marco de las tarifas propias dicen lo mismo, y ya no
+  le dan el SMDLV para multiplicar;
+- si igual escribe el SMDLV del motor, la red no lo cambia, porque está en la lista.
+
+#### PENDIENTE
+- **En el PC:** abrir el liquidador con una tarifa propia de 2026 y mirar que diga SMDLV
+  $58.364.
+- **Si el Consejo de Estado anula el Decreto 1469** y la cifra cambia, se cambia en un solo
+  sitio: `uvb.SMLMV_POR_VIGENCIA`.
+
+#### LO QUE SIGUE
+- Los demás del grupo R: los del texto del dictamen bajo la regla de las redes (P-49,
+  P-54, P-56, P-59, P-61, P-63, P-66, P-67, P-70, P-71, P-173, P-141, P-101, P-121,
+  P-211, P-189, P-55, P-86, P-120).
+
+#### CHANGELOG
+- `app/services/uvb.py`:
+  - `SMLMV_POR_VIGENCIA` y `FUENTE_SMLMV_POR_VIGENCIA`, con los decretos;
+  - `SMDLV_2025` y `SMDLV_2026`, que salen de `_smdlv_del_mensual` (al peso, con el medio
+    hacia arriba);
+  - el texto de `MARCO_TARIFAS_PROPIAS_HUS` (P-104).
+- `app/services/glosa_service.py`: la lista `_DIGITOS_CONSTANTES_LEGITIMOS` toma el
+  mensual y el diario de cada año de `uvb.py`, y sus etiquetas quedan con el año correcto.
+- `app/services/soat_pleno_reconocido.py`: `SMLMV` es el de `uvb.py`.
+- `app/services/glosa_ia_prompts.py` (`SYSTEM_BASE`), `app/services/multi_agente.py` (el
+  agente tarifario) y `app/services/normativa_completa.py`: el escrito cita la resolución
+  sin la multiplicación (P-104).
+- **Guía:** un párrafo en el liquidador.
+- **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (10).
+- **Pruebas ajustadas a la cifra del decreto:** `test_uvb.py`, `test_tarifa_liquidador.py`,
+  `test_la_ficha_del_liquidador.py` (la del API y la de la pantalla),
+  `test_liquidador_puente_cups.py` y `test_revision_j_smdlv.py`, que ahora pide la
+  instrucción de P-104 en el prompt.
