@@ -12,8 +12,9 @@ darle enviar».
   1. Entra a SIE con el NIT del hospital y el usuario y la clave guardados en el PC
      (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT es DUSAKAWI_NIT, o el del hospital si no
      se guardó otro). **El motor nunca los ve.**
-  2. «Respuesta Glosa 1» → la factura sin los ceros (HUS0000566059 → HUS566059), con el
-     filtro en «No» → «Buscar» → «Haga [clic] para editar».
+  2. «Respuesta Glosa 1» → «Limpiar» → la factura sin los ceros (HUS0000566059 →
+     HUS566059) → «Buscar» → «Haga [clic] para editar». El filtro no se toca: con «No»,
+     SIE no mostró la factura en el primer ensayo.
   3. En cada renglón escoge la respuesta y escribe la observación: el escrito del motor,
      en un solo renglón. Hoy sabe una sola respuesta, la de la extemporánea, que fue la
      que escogió Yesid: RE9502 → «Glosa 996 (GI = 0)». Si el motor trae otro código,
@@ -82,7 +83,6 @@ CAMPO_NIT = 'input[name="j_idt19:j_idt23"]'
 CAMPO_USUARIO = 'input[name="j_idt19:j_idt28"]'
 CAMPO_CLAVE = 'input[name="j_idt19:j_idt32"]'
 CAMPO_FACTURA = "#j_idt80"
-FILTRO = "#j_idt85"
 #: La observación de cada renglón: «tabInvoice:j_idt192:<i>:j_idt302:<j>:j_idt333».
 OBSERVACIONES = 'input[name^="tabInvoice:"][name$=":j_idt333"]'
 MENU_RESPUESTA = "Respuesta Glosa 1"
@@ -287,11 +287,14 @@ def abrir_sesion(pw, args):
     return page, navegador.close
 
 
-def _opcion_visible(page, nombre: str):
-    return page.get_by_role("option", name=nombre, exact=True)
+def _opcion_visible(page, nombre):
+    """La opción del desplegable abierto: por su nombre exacto, o por una expresión."""
+    if isinstance(nombre, str):
+        return page.get_by_role("option", name=nombre, exact=True)
+    return page.get_by_role("option", name=nombre)
 
 
-def _escoger(page, menu, nombre: str) -> bool:
+def _escoger(page, menu, nombre) -> bool:
     """Abre un menú desplegable de SIE y escoge la opción. False si no la trae."""
     disparador = menu.locator(".ui-selectonemenu-trigger, .ui-selectonemenu-label").first
     (disparador if disparador.count() else menu).click()
@@ -305,32 +308,66 @@ def _escoger(page, menu, nombre: str) -> bool:
     return True
 
 
-def abrir_la_factura(page, corta: str) -> None:
-    """«Respuesta Glosa 1» → la factura con el filtro en «No» → «Buscar» → editar.
+#: El filtro «Respondida» de la búsqueda (#j_idt85 en la grabación del 09-12-2026).
+FILTRO_RESPONDIDA = "#j_idt85"
+_SI = re.compile(r"^\s*s[ií]\s*$", re.IGNORECASE)
 
-    Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona."""
-    _menu(page).first.click()
-    campo = page.locator(CAMPO_FACTURA)
-    campo.wait_for(state="visible", timeout=ESPERA_MS)
-    campo.fill(corta)
-    filtro = page.locator(FILTRO)
-    if filtro.count() and not _escoger(page, filtro, "No"):
-        logger.warning("  (el filtro de la búsqueda no trae «No»: se busca sin él)")
+
+def _buscar(page, corta: str, respondida=None) -> int:
+    """Una búsqueda en «Respuesta Glosa 1»: «Limpiar», el filtro si se pide, la factura y
+    «Buscar». Devuelve cuántos resultados para editar mostró SIE."""
+    limpiar = page.get_by_role("button", name=re.compile(r"Limpiar"))
+    if limpiar.count():
+        limpiar.first.click()
+        page.wait_for_timeout(800)  # SIE vuelve a pintar el formulario de búsqueda
+    if respondida is not None:
+        filtro = page.locator(FILTRO_RESPONDIDA)
+        if not filtro.count() or not _escoger(page, filtro, respondida):
+            return 0
+    page.locator(CAMPO_FACTURA).fill(corta)
     page.get_by_role("button", name=re.compile(r"Buscar")).click()
     editar = page.get_by_role("button", name=re.compile(r"para editar"))
     try:
         editar.first.wait_for(state="visible", timeout=ESPERA_MS)
-    except Exception as e:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 — no la mostró
+        return 0
+    return editar.count()
+
+
+def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str:
+    """«Respuesta Glosa 1» → «Limpiar» → la factura → «Buscar» → editar. Devuelve "" si
+    SIE la tiene pendiente, o «respondida» si solo salió con el filtro «Respondida = Sí».
+
+    09-12-2026, los ensayos en el PC:
+    - con el filtro en «No», SIE no mostró la HUS566059. En la grabación de Yesid, la
+      búsqueda que la encontró fue la de después de «Limpiar», sin tocar el filtro;
+    - después ya no salía así, y solo salía con «Respondida = Sí», sin haberse enviado: sus
+      renglones mostraban «Glosa 996» y «Trazabilidad» estaba vacía. Puede que SIE guardara
+      la opción que se escogió en la grabación; no está comprobado. Si no sale pendiente, el
+      robot la busca así. Que no se haya enviado lo dice «Trazabilidad»
+      (`respuesta_en_trazabilidad` y `por_que_no_se_envia`).
+
+    Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona, con el
+    pantallazo de la búsqueda."""
+    _menu(page).first.click()
+    page.locator(CAMPO_FACTURA).wait_for(state="visible", timeout=ESPERA_MS)
+    como = ""
+    hay = _buscar(page, corta)
+    if not hay:
+        hay = _buscar(page, corta, _SI)
+        como = "respondida" if hay else ""
+    if not hay:
+        ruta = pantallazo(page, corta, evidencias, "BUSQUEDA") if evidencias else ""
         raise RequierePersona(
-            f"SIE no muestra la factura {corta} en «{MENU_RESPUESTA}» con el filtro en «No». "
-            "Puede que ya esté respondida: mírela en SIE."
-        ) from e
-    if editar.count() != 1:
-        raise RequierePersona(
-            f"SIE muestra {editar.count()} resultados para la factura {corta}: no se sabe cuál "
-            "editar."
+            f"SIE no muestra la factura {corta} en «{MENU_RESPUESTA}», ni pendiente ni con "
+            "«Respondida = Sí». Mírela en SIE."
+            + (f" Pantallazo de la búsqueda: {ruta}" if ruta else "")
         )
-    editar.first.click()
+    if hay != 1:
+        raise RequierePersona(
+            f"SIE muestra {hay} resultados para la factura {corta}: no se sabe cuál editar."
+        )
+    page.get_by_role("button", name=re.compile(r"para editar")).first.click()
     try:
         page.locator(OBSERVACIONES).first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001
@@ -338,6 +375,7 @@ def abrir_la_factura(page, corta: str) -> None:
             f"Al editar la factura {corta}, SIE no mostró las casillas de observación de "
             "la grabación. Puede que SIE haya cambiado la pantalla: hay que volver a grabarla."
         ) from e
+    return como
 
 
 def campos_de_los_renglones(page, cuantos: int):
@@ -513,20 +551,106 @@ def pantallazo(page, corta: str, evidencias: Path, etapa: str) -> str:
     return str(ruta)
 
 
+#: «Trazabilidad» dice cuándo respondió el hospital la Glosa 1. Vacía, no se ha enviado:
+#: así estaba la HUS566059 el 09-12-2026, que solo salía con «Respondida = Sí». En lo que
+#: pegó Yesid ese día, a la fecha la sigue «Fecha Máxima para responder EPS Glosa 1:». Sin
+#: esa etiqueta no se sabe dónde termina la fecha, y no se lee: con todo lo que sigue, los
+#: «0,00» y la versión de SIE pasarían por una fecha.
+ETIQUETA_FECHA_RESPUESTA = "Fecha Respuesta IPS Glosa 1"
+_RE_FECHA_RESPUESTA = re.compile(
+    r"Fecha Respuesta IPS Glosa 1:(.*?)Fecha M[áa]xima para responder EPS Glosa 1:", re.DOTALL
+)
+
+
+def fecha_de_respuesta(texto: str) -> Optional[str]:
+    """La «Fecha Respuesta IPS Glosa 1» del texto de «Trazabilidad»: "" si está vacía, o
+    None si el texto no la trae como en la pantalla del 09-12-2026."""
+    m = _RE_FECHA_RESPUESTA.search(texto or "")
+    if m is None:
+        return None
+    valor = en_un_renglon(m.group(1))
+    return valor if re.search(r"\d", valor) else ""
+
+
+def respuesta_en_trazabilidad(
+    page, corta: str = "", evidencias: Optional[Path] = None
+) -> Optional[str]:
+    """La «Fecha Respuesta IPS Glosa 1» de la pestaña «Trazabilidad» (`fecha_de_respuesta`),
+    o None si la factura abierta no trae esa pestaña o no se pudo leer. Con `evidencias`,
+    deja el pantallazo de la pestaña. Vuelve a «Cuentas Médica»."""
+    pestana = page.get_by_role("link", name="Trazabilidad")
+    if not pestana.count():
+        return None
+    pestana.first.click()
+    try:  # SIE puede traer la pestaña después del clic
+        page.get_by_text(ETIQUETA_FECHA_RESPUESTA).first.wait_for(
+            state="visible", timeout=ESPERA_MS
+        )
+    except Exception as e:  # noqa: BLE001 — sin la etiqueta, fecha_de_respuesta dice None
+        logger.warning(f"  («Trazabilidad» no mostró «{ETIQUETA_FECHA_RESPUESTA}»: {e})")
+    fecha = fecha_de_respuesta(page.locator("body").inner_text())
+    if evidencias is not None and corta:
+        respuesta_en_trazabilidad.pantallazo = pantallazo(page, corta, evidencias, "TRAZABILIDAD")
+    page.get_by_role("link", name="Cuentas Médica").first.click()
+    return fecha
+
+
+respuesta_en_trazabilidad.pantallazo = ""
+
+
+def por_que_no_se_envia(corta: str, como: str, previa: Optional[str]) -> str:
+    """Por qué el robot no envía la factura abierta, o "" si puede seguir.
+
+    Manda «Trazabilidad»: con la fecha de respuesta de la Glosa 1, el hospital ya respondió.
+    Si la factura solo salió con «Respondida = Sí» y no se pudo leer «Trazabilidad», no se
+    sabe si ya se envió, y no se adivina."""
+    if previa:
+        return (
+            f"«Trazabilidad» de SIE dice que el hospital ya respondió la Glosa 1 de {corta} "
+            f"({previa}): no se envía otra vez. Mírela en SIE."
+        )
+    if como and previa is None:
+        return (
+            f"SIE muestra la factura {corta} como «Respondida = Sí» y no se pudo leer "
+            "«Trazabilidad» para saber si ya se envió: no se envía. Mírela en SIE."
+        )
+    return ""
+
+
+_RESPONDIDA_SIN_ENVIAR = (
+    "  SIE la muestra como «Respondida = Sí», y «Trazabilidad» dice que no se ha enviado: se sigue."
+)
+
+
 def enviar(page, corta: str, evidencias: Path) -> tuple[str, str]:
-    """«Enviar», el aviso de SIE y el pantallazo. Si SIE no dice que quedó, levanta: la
-    glosa queda dudosa y la mira una persona."""
+    """«Enviar», el aviso de SIE, «Trazabilidad» y el pantallazo.
+
+    Lo que manda es «Trazabilidad»: si después de «Enviar» trae la fecha de respuesta de la
+    Glosa 1, quedó, y el pantallazo de esa pestaña es el comprobante. Si la trae vacía, no
+    quedó, diga lo que diga el aviso. Solo si no se puede leer, manda el aviso. Si nada dice
+    que quedó, levanta: la glosa queda dudosa y la mira una persona."""
     antes = avisos_de_sie(page)
     page.get_by_role("button", name=re.compile(r"Enviar")).first.click()
     _si_pregunta_se_confirma(page)
     mensaje = _aviso_nuevo(page, antes)
     ruta = pantallazo(page, corta, evidencias, "ENVIO")
-    if not dice_que_quedo(mensaje):
-        raise RuntimeError(
-            f"SIE no confirmó el envío ({mensaje or 'no mostró ningún aviso'}). Mírela en SIE "
-            f"y diga en la ventana si quedó. Pantallazo: {ruta}"
-        )
-    return radicado_de(mensaje, corta), ruta
+    try:
+        if not page.get_by_role("link", name="Trazabilidad").count():
+            abrir_la_factura(page, corta)  # SIE volvió a la lista: se abre otra vez
+        fecha = respuesta_en_trazabilidad(page, corta, evidencias)
+    except Exception as e:  # noqa: BLE001 — sin «Trazabilidad», manda el aviso
+        logger.warning(f"  (no se pudo leer «Trazabilidad» después de enviar: {e})")
+        fecha = None
+    if fecha:
+        logger.info(f"  «Trazabilidad» dice que respondió el hospital: {fecha}")
+        return radicado_de(mensaje, corta), respuesta_en_trazabilidad.pantallazo or ruta
+    if fecha is None and dice_que_quedo(mensaje):
+        return radicado_de(mensaje, corta), ruta
+    raise RuntimeError(
+        f"SIE no confirmó el envío: «Trazabilidad» no trae la fecha de respuesta "
+        f"(aviso: {mensaje or 'ninguno'}). Mírela en SIE y diga en la ventana si quedó. "
+        f"Pantallazo: {ruta}"
+    )
 
 
 # ─── Radicar una glosa (desde la cola) ──────────────────────────────────
@@ -554,7 +678,12 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     finally:
         cola.cerrar()
 
-    abrir_la_factura(page, corta)
+    como = abrir_la_factura(page, corta, evidencias)
+    motivo = por_que_no_se_envia(corta, como, respuesta_en_trazabilidad(page))
+    if motivo:
+        raise RequierePersona(motivo)
+    if como:
+        logger.info(_RESPONDIDA_SIN_ENVIAR)
     campos = campos_de_los_renglones(page, cuantos)
     for n, campo in enumerate(campos, start=1):
         llenar_renglon(page, campo, escrito, n)
@@ -583,8 +712,15 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     corta = factura_corta(factura)
     escrito = revisar_renglones(datos.get("renglones"))
     cuantos = len(datos["renglones"])
-    abrir_la_factura(page, corta)
+    como = abrir_la_factura(page, corta, evidencias)
+    motivo = por_que_no_se_envia(corta, como, respuesta_en_trazabilidad(page))
+    if motivo:
+        logger.warning(f"\n  ✋ {motivo}")
+        return 1
+    if como:
+        logger.info(_RESPONDIDA_SIN_ENVIAR)
     campos = campos_de_los_renglones(page, cuantos)
+    antes = en_un_renglon(campos[0].input_value())
     llenar_renglon(page, campos[0], escrito, 1)
     lleno = pantallazo(page, corta, evidencias, "ENSAYO")
     soportes = hay_donde_subir_el_soporte(page)
@@ -604,7 +740,7 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
         encoding="utf-8",
     )
 
-    abrir_la_factura(page, corta)  # salir sin «Enviar» y volver a abrirla
+    abrir_la_factura(page, corta, evidencias)  # salir sin «Enviar» y volver a abrirla
     queda = en_un_renglon(page.locator(OBSERVACIONES).first.input_value())
 
     logger.info("\n── ENSAYO TERMINADO (no se envió nada) ──")
@@ -617,10 +753,10 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
             "«Importar» de la grabación. Avísele a Claude antes del piloto."
         )
         return 1
-    if queda:
+    if queda != antes:
         logger.warning(
-            "  ⚠ OJO: al volver a abrirla, SIE muestra la observación escrita sin haber "
-            "oprimido «Enviar». Avísele a Claude antes del piloto."
+            "  ⚠ OJO: al volver a abrirla, SIE muestra la observación que escribió el ensayo, "
+            "sin haber oprimido «Enviar». Avísele a Claude antes del piloto."
         )
         return 1
     logger.info("  Al volver a abrirla, SIE no tenía nada guardado. Listo para el piloto.")
