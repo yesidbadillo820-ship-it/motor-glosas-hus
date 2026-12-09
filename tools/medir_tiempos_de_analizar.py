@@ -1110,9 +1110,10 @@ def _los_sin_numero(sin_fecha: list[Grabado]) -> list[str]:
     return salida
 
 
-#: Las entidades que el quality gate manda siempre a Claude, por ser de una «familia
-#: crítica» (`ia_router.enrutar`). Una prueba comprueba que el motor lo siga haciendo.
-ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE = (
+#: Las entidades que el quality gate mandaba siempre a Claude, por ser de una «familia
+#: crítica» (`ia_router.enrutar`), hasta el arreglo de P-295 (09-12-2026). Una prueba
+#: comprueba que el gate ya no las manda.
+ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE = (
     "FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las "
     "demás de las Fuerzas Militares"
 )
@@ -1125,8 +1126,8 @@ def _escribio_claude(g: Grabado) -> bool:
 
 def _con_el_gate(grabados: list[Grabado]) -> list[str]:
     """Cuántos análisis pasaron con la bandera del quality gate encendida y quién los
-    escribió (07-12-2026). Con el gate, la glosa «compleja» va primero a Claude, que es
-    la IA de pago, y eso lo mide `MEDIR_QUALITY_GATE.cmd`."""
+    escribió (07-12-2026). Hasta el arreglo de P-295 (09-12-2026), con el gate la glosa
+    «compleja» iba primero a Claude, que es la IA de pago; lo mide `MEDIR_QUALITY_GATE.cmd`."""
     con = [g for g in grabados if g.con_gate]
     if not con:
         return []
@@ -1149,10 +1150,12 @@ def _con_el_gate(grabados: list[Grabado]) -> list[str]:
         renglon += f"; sin ella, {sin_claude} de {sin_con_ia}." if sin_con_ia else "."
     return [
         renglon,
-        "     Con el gate, la glosa «compleja» va primero a Claude: toda la de "
-        f"{ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE}, y la de las demás desde $ 1 millón, "
-        "ratificada o extemporánea, con dos códigos o más, sin código o de más de 800 "
-        "letras. Cuánto cuesta lo dice MEDIR_QUALITY_GATE.cmd.",
+        "     Hasta el arreglo de P-295 (09-12-2026), con el gate la glosa «compleja» iba "
+        f"primero a Claude: toda la de {ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE}, y la de "
+        "las demás desde $ 1 millón, ratificada o extemporánea, con dos códigos o más, sin "
+        "código o de más de 800 letras. Desde ese arreglo, a Claude va solo lo que iba sin "
+        "el gate: el caso que el análisis marca como difícil y lo que el administrador pide "
+        "con «IA de pago». Cuánto cuesta lo dice MEDIR_QUALITY_GATE.cmd.",
     ]
 
 

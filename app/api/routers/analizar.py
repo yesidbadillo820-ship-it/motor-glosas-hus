@@ -2763,6 +2763,18 @@ def _fijar_preferencia_ia(
             "El motor no tiene configurada la IA de pago (falta la clave de Anthropic). "
             "El análisis no se lanzó: escoja «Automático» o configure la clave.",
         )
+    # 09-12-2026 (P-295, G-73): «tope de gasto de Anthropic en US$ 50 al mes». Con el tope
+    # alcanzado, Claude no contesta, y la IA de pago no se lanza callada con la gratis.
+    if pidio_pago and admin:
+        from app.services import gasto_de_claude
+
+        tope = gasto_de_claude.tope_alcanzado()
+        if tope:
+            raise HTTPException(
+                409,
+                f"{gasto_de_claude.mensaje_del_tope(tope)} El análisis con la IA de pago no se "
+                "lanzó y no se gastó nada. Con «Automático» sale como siempre, con la IA gratis.",
+            )
     # 18-11-2026 (PN-44, respuesta de Yesid a P-225): «solo se debe aplicar el
     # concepto de pago cuando sea un caso super complicado o dicifil de analizar
     # y se necesita que vea el soporte y saque un buen concepto». Si el motor no
