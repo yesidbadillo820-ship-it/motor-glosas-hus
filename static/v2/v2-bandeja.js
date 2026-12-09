@@ -2097,7 +2097,8 @@
       if (l && l.estado === 'EN_PORTAL_SIN_CONFIRMAR') return '🤖 El robot ya oprimió guardar en el portal: esperando que confirme…';
       return '🤖 El robot está en el portal' + (c.progreso ? ': ' + c.progreso : '…');
     }
-    if (c.estado === 'ERROR') return '❌ El robot falló: ' + (c.error || 'sin detalle') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
+    // 09-12-2026: el motivo del robot ya trae su punto final; se quita para no dejar «..».
+    if (c.estado === 'ERROR') return '❌ El robot falló: ' + String(c.error || 'sin detalle').replace(/\.+\s*$/, '') + '. Lo que ya se envió, si algo, lo dice el libro de radicación.';
     if (c.estado === 'CANCELADO') return 'La corrida se canceló.';
     if (c.ensayo) return '✅ Ensayo terminado, sin guardar: el pantallazo y el texto de cada renglón quedaron en el PC del robot.' + (c.progreso ? ' ' + c.progreso : '');
     if (l && l.estado === 'FALLIDA') return '❌ No se envió nada: ' + (l.ultimo_error || 'sin detalle') + '. Puede volver a intentarlo.';

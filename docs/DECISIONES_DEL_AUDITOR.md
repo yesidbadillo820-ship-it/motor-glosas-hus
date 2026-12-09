@@ -1197,6 +1197,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
         - el envío se da por bueno si SIE dice que se guardó, se envió, se registró o se
           radicó, o «con éxito». Si no, la glosa queda dudosa, y se resuelve en la misma
           ventana con «Sí quedó» o «No quedó».
+    - *El mismo 09-12, el primer ensayo.* El robot entró a SIE y paró sin tocar nada: los
+      13 renglones del motor no traían el mismo escrito. Cada concepto contestado en
+      «Analizar» trae el cuadro de su renglón (código, concepto y valor) además del
+      párrafo. Yesid: «que sea solo con la observacion de la extemporanedad no entiendo
+      porque sale diferente si deberia ser lo mismo para todos los 13 escritos», y con el
+      PDF radicable: «yo veo en el pdf la misma respuesta». En el PDF, los 5 conceptos
+      traen el mismo párrafo, con 34 días hábiles.
+      - → *Sin preguntar:* en SIE la observación de cada renglón es solo el párrafo de la
+        extemporaneidad («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
+        HUS.GOV.CO.»), el mismo en todos. El cuadro de cada concepto no va. Si los párrafos
+        dicen días distintos, el robot no envía y lo dice.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
