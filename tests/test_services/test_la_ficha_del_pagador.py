@@ -317,12 +317,14 @@ class TestElCanal:
         assert primero["texto"] == "En el portal COOSALUD, con el robot del motor."
         assert primero["archivo"] == pp.ARCHIVO_PORTALES
 
-    def test_proteger_se_contesta_en_genesis_aunque_la_ficha_diga_correo(self):
+    def test_proteger_se_contesta_en_genesis_y_la_ficha_ya_lo_dice(self):
+        """Desde el 09-12-2026 (P-252, G-73) la ficha dice «PLATAFORMA»: el renglón sale
+        de la ficha y no hay aviso de que diga otra cosa."""
         f = _ficha("PROTEGER EPS", "901543211", [])
         primero = _campo(f, "canal")["renglones"][0]
         assert "GENESIS" in primero["texto"]
-        assert primero["archivo"] == pp.ARCHIVO_CANAL and "P-252" in primero["detalle"]
-        assert any("P-252" in a for a in f["avisos"])
+        assert primero["archivo"] == pp.ARCHIVO_FICHA_DE_ENTIDADES
+        assert not any("P-252" in a for a in f["avisos"])
 
 
 class TestElFormato:

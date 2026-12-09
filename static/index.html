@@ -30015,16 +30015,22 @@ function objLoQueFaltaDelServicio(d){
 // bajaban sin marcar «Ya los aclaré con la entidad». Ese día Yesid pidió
 // «quitale la prohibicion y que si se pueda descargar ese archivo» (DGH-20):
 // la lista queda como aviso y los botones, siempre encendidos.
+// 09-12-2026 (P-266, G-73): el renglón cuyo valor no es un número también va, con su
+// texto tal cual (`valor` en null y `valor_texto`).
 function objPorAclarar(d){
   var filas = (d && d.por_aclarar) || [];
   if(!filas.length) return '';
+  function sinNumero(f){ return f.valor === null || f.valor === undefined; }
+  var conTexto = filas.some(sinNumero);
   var cuerpo = filas.slice(0, 200).map(function(f){
+    var valor = sinNumero(f) ? objEsc(f.valor_texto || '') + ' (no es un número)' : fmtCOP(f.valor);
     return '<tr><td>' + objEsc(f.factura || 'sin número') + '</td><td>' + objEsc(f.codigo_glosa) + '</td>'
-      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + fmtCOP(f.valor) + '</td></tr>';
+      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + valor + '</td></tr>';
   }).join('');
   return '<div class="obj-por-aclarar" role="alert">'
     + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
-    + ' con valor negativo o en cero. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
+    + (conTexto ? ' con valor negativo, en cero o que no es un número' : ' con valor negativo o en cero')
+    + '. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
     + 'Si la entidad ' + (filas.length === 1 ? 'lo corrige' : 'los corrige') + ', arme el archivo otra vez con el corregido.'
     + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
     + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'

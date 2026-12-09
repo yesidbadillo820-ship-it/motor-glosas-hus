@@ -200,6 +200,13 @@ def _ficha() -> tuple[dict[str, Any], ...]:
 
 #: El NIT de la ficha que cambió de nombre → cómo se llama hoy la entidad.
 _SE_LLAMA_HOY = {"901543211": "PROTEGER"}
+
+#: Una palabra con que llega la entidad → la palabra con que la nombra su ficha.
+#: 09-12-2026 (P-160, G-73: «Así, y se completa la ficha»). La ficha de UISALUD se llama
+#: «UIS», y sus glosas llegan como «UNIVERSIDAD INDUSTRIAL DE SANTANDER UISALUD»: por el
+#: nombre no se encontraba, y quedaba por confirmar entre la Cruz Roja, Foscal y el IDS
+#: de Norte de Santander, por la palabra «SANTANDER».
+_TAMBIEN_SE_LLAMA = {"UISALUD": "UIS"}
 _RE_PPL = re.compile(r"\bPPL\b")
 
 
@@ -252,6 +259,7 @@ def _las_de_un_nombre(nombre: str) -> list[dict[str, Any]]:
     ESTADO S.A.» y no «SEGUROS DE VIDA DEL ESTADO S.A.»)."""
     limpio = _del_nombre_de_dgh(nombre)
     suyas = _propias(limpio)
+    suyas |= {_TAMBIEN_SE_LLAMA[p] for p in suyas if p in _TAMBIEN_SE_LLAMA}
     del_plan = _palabras(limpio) & _DEL_PLAN
     puntos: dict[int, tuple[int, int]] = {}
     for n, fila in enumerate(_ficha()):
@@ -424,14 +432,17 @@ def canal_de(
     elif portal in PORTALES_HUMANO_REQUERIDO:
         modo = "PERSONA"
     elif en_el_portal:
-        # P-252: PROTEGER se contesta en GENESIS, aunque la ficha diga «por correo».
+        # P-252: PROTEGER se contesta en GENESIS. Desde el 09-12-2026 (G-73: «B: confirmo
+        # todas») la ficha ya lo dice («PLATAFORMA»); el aviso queda para una ficha que
+        # diga otro medio.
         modo = "PORTAL"
         portal = en_el_portal["portal"]
         direccion = en_el_portal["link"]
-        aviso = (
-            f"La ficha dice «{medio}», pero se contesta en {portal} ({direccion}): lo "
-            "muestran las fotos del 24-11-2026 (P-252)."
-        )
+        if "PLATAFORMA" not in medio:
+            aviso = (
+                f"La ficha dice «{medio}», pero se contesta en {portal} ({direccion}): lo "
+                "muestran las fotos del 24-11-2026 (P-252)."
+            )
     elif "CORREO" in medio and se_envia_por_ftp(fila):
         modo = "CORREO"
         aviso = (

@@ -113,9 +113,11 @@ class TestElCorreoDeRespuesta:
         # PN-92 (SANITAS): el nombre del PDF y el Excel que va pegado; tampoco son claves.
         # 30-11-2026 (SALUD MIA): la plataforma donde se contesta cuando el correo es solo
         # para cuando no deja; tampoco es una clave.
+        # 09-12-2026 (P-269): el texto en singular, para cuando va una sola factura.
         permitidos = {
             "entidad", "nombres", "nit", "etapa", "desde", "para", "asunto", "texto",
             "adjuntos", "fuente", "nombre_del_pdf", "excel", "solo_si_la_plataforma_no_deja",
+            "texto_una_factura",
         }  # fmt: skip
         for e in datos["entidades"]:
             assert set(e) <= permitidos, set(e) - permitidos
