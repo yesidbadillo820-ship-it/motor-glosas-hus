@@ -58,6 +58,23 @@
       "adjuntos": "El PDF de la respuesta de cada factura, con la factura y «_RTA GLOSA» por nombre (HUS0000577180_RTA GLOSA.pdf), como en el correo del 30-01-2026, que llevaba GI-33-4385-2026.pdf y HUS448508_RTA GLOSA.pdf.",
       "nombre_del_pdf": "{factura}_RTA GLOSA.pdf",
       "fuente": "el correo del 30-01-2026 (GI-33-4385-2026) que mostró Yesid el 30-11-2026: «ENVIAR CORREO PORQUE NO DEJA RESPONDER POR LA ENTIDAD COLOCAR LA OPCION EN EL MOTOR DE GLOSAS DE ENVIO POR CORREO». Se contesta en su plataforma: este correo es para cuando no deja"
+    },
+    {
+      "entidad": "ASMET SALUD",
+      "nombres": ["ASMET"],
+      "nit": "900935126",
+      "etapa": "Glosa inicial",
+      "desde": "Su buzón de gestor. El del 05-10-2026 (GI-19-5557-2026) salió de radicadevoluciones@sinacsc.com.",
+      "para": [
+        "notificacionglosasydevoluciones@asmetsalud.com",
+        "enfermero20@caresolutions.com.co",
+        "popayan@asmetsalud.com",
+        "bogota@asmetsalud.com"
+      ],
+      "asunto": "NOTIFICACION RESPUESTA GLOSA INICIAL {gi} ASMET SALUD EPS SAS",
+      "texto": "Buen dia,\n\nSeñores\nASMET SALUD EPS S.A.S\nCiudad\n\nDe acuerdo al asunto se emite trámite de respuesta a GLOSA INICIAL, adjunto archivo para su respectiva validación y pertinencia, así mismo se informa que dicha respuesta se envían bajo el consecutivo:\n\n{gi}\n.\nCordialmente",
+      "adjuntos": "Un PDF por factura, con el número de la factura por nombre (HUS0000568718.pdf): el PDF radicable de la Bandeja. En el pantallazo del correo del 05-10-2026 no se ve el adjunto.",
+      "fuente": "PN-98: el correo del 05-10-2026 (GI-19-5557-2026) que mostró Yesid el 09-12-2026, «estos son los correos que tengo revisar si son los mismo que tiene la plataforma». La ficha de Cartera trae dos de esas cuatro direcciones partidas con espacios, y el motor no las tomaba. Del texto se quitó «objetada en el mes de SEPTIEMBRE/2026»: el mes cambia con cada glosa y el motor no lo pone (lo propuso Claude)"
     }
   ]
 }

@@ -613,7 +613,7 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 
 **La ventana de «Marcar radicada», según la entidad (27-11-2026).** Yesid: «la idea es que todas queden como hicimos proteger que desde hay mismo el boton de marcar radicada se envie la respuesta sin entrar a otros lados».
 
-- **Por correo** (FAMISANAR, SANITAS, ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS): el GI, el correo listo y «Enviar a …» desde el buzón del hospital. Las direcciones que salen de la ficha de Cartera van con su casilla: desmarque las que no sean de respuesta de glosas. El motor solo les escribe a las marcadas y, antes de enviar, pregunta si se revisaron. Con el envío, la glosa queda radicada con el GI y se arma su carpeta.
+- **Por correo** (FAMISANAR, SANITAS, ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS): el GI, el correo listo y «Enviar a …» desde el buzón del hospital. Las direcciones que salen de la ficha de Cartera van con su casilla, y con ellas solo sale la prueba al buzón: el envío de verdad queda apagado hasta que Cartera las revise y pasen a la plantilla del correo, como las de FAMISANAR (P-264, G-73: «No se manda nada "como está"»). Hoy son COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS. FAMISANAR, SANITAS y ASMET SALUD (desde el 09-12-2026, PN-98) van sin casillas y sí salen de verdad: sus direcciones las confirmó un correo que Cartera ya había enviado. Con el envío, la glosa queda radicada con el GI y se arma su carpeta.
 - **FOMAG (Horus)**: el GI y «🤖 Radicar en Horus». El robot corre en el PC del HUS que tenga abierto el agente de bots (`tools\AGENTE_BOTS.cmd`, sesión normal); si Horus pide «No soy un robot», hay que marcarlo en la ventana que abre el robot en ese PC. La ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el pantallazo y el PDF. Si es la primera vez, primero «🧪 Ensayo sin guardar». **Si el robot la deja en duda** (envió y Horus no confirmó), la misma ventana lo dice, con lo que vio el robot, y trae **«✔ Sí quedó»** y **«✖ No quedó»** (desde el 28-11-2026, G-63): usted mira el portal y lo dice ahí mismo, sin ir a «Radicar respuestas». «Sí quedó» pide el número de radicado que muestra el portal (si no lo tiene a la vista, queda «verificado a mano», con su nombre y la hora) y la deja radicada con el GI y su carpeta; «No quedó» la devuelve a la cola para que el robot la intente otra vez. Hasta que alguien lo diga, nadie la vuelve a mandar: así no se radica dos veces.
 - **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: PROTEGER (GENESIS, su robot todavía corre desde el PC), SALUD TOTAL (envío por FileZilla), COOSALUD, SIMED y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
 
@@ -2419,13 +2419,18 @@ tarjeta por pieza, en verde, amarillo o rojo:
 | **📬 Correos enviados** | Los últimos envíos: cuántos aceptó el servidor de correo y cuáles fallaron, con la fecha. No dice si llegaron al buzón. |
 | **Ver detalles técnicos** | El detalle de cada tarjeta. |
 
-Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración»:
+Al final de la pantalla hay dos tarjetas que antes estaban en «Configuración»:
 
 | Tarjeta | Qué hace |
 |---|---|
 | **Por qué la confianza no sube** | Explica, con los números de la base, por qué el motor califica con poca confianza. Solo lee. |
 | **Cuánto hay guardado** | **Ver los conteos**: cuántas cuentas, glosas, conciliaciones y renglones del registro de actividad hay. Solo lee. |
-| **Llave para el programa de soportes** | Genera una llave de larga duración (hasta 730 días) para el programa que sube los soportes. Entra al motor como la cuenta que se escoja y sin clave: se usa con una cuenta de gestor creada para eso, nunca con una de administración. Queda anotado en el registro de actividad quién la generó. Para anularla, se desactiva esa cuenta. |
+
+Había una tercera, **Llave para el programa de soportes**, que generaba una llave de
+hasta 730 días que entraba al motor sin clave. Se quitó el 09-12-2026 por decisión de
+Yesid (P-199): «quite el escritorio remoto y la llave de larga duración». Una llave que
+se haya generado antes ya no entra. Ese mismo día se fue el botón **🖥️ Conectar** de la
+lista de cuentas y **Configurar RustDesk** de la búsqueda rápida (el escritorio remoto).
 
 ---
 

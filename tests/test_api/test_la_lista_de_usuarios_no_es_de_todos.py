@@ -240,8 +240,8 @@ class TestNoSeFiltroNadaDeMas:
             assert "totp_secret" not in u
 
     def test_no_manda_el_id_de_escritorio_remoto(self, cliente, db_session):
-        """`rustdesk_id` deja entrar al PC de esa persona. La lista completa ya
-        lo reservaba para la coordinación; esta no lo manda a nadie."""
+        """`rustdesk_id` dejaba entrar al PC de esa persona. Esta lista nunca lo
+        mandó; desde el 09-12-2026 (P-199, punto 4) ninguna lo manda."""
         _sembrar(db_session)
         for u in cliente.get("/usuarios/asignables").json():
             assert "rustdesk_id" not in u
