@@ -1244,7 +1244,7 @@ todos; la usa el equipo de pre-auditoría.
 | **Las pestañas** | **Fuentes**, **Oficios y envíos**, **Consolidado**, **Oficios de devolución** y **Estadísticas**. |
 | **Alimentar las fuentes** | Se suben los dos reportes de Dinámica Gerencial: **Radicación de Cuentas** (**Subir Radicación**) y **Formato Facturación Electrónica** (**Subir Formato F.E.**). Si se vuelve a subir un archivo corregido, los datos se actualizan solos, sin duplicarse. Cada caja recibe solo su reporte: si se sube el otro, lo dice y no cambia nada. |
 | **Facturas que Facturación aún no ha enviado** | Las que ya se generaron y no han llegado a ningún oficio. En rojo, las que pasaron los 12 días hábiles. |
-| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. |
+| **Exportar Excel** e **Informe de gestión** | Descargan el consolidado y el informe, cada uno con su nombre y la fecha. Con muchas facturas tardan cerca de medio minuto: el botón dice «Armando el Excel…» mientras tanto. Desde el 09-12-2026 (P-270) el consolidado sale ordenado, como el del 27-11; ver abajo. |
 | **Cargar un envío** | En **Oficios y envíos**, se escribe el número del envío y se oprime **Ver antes** para saber qué va a pasar, y luego **Cargar envío**. El resultado (cuántas entraron y las alertas) queda a la vista en la misma ventana. |
 | **Volver a cargar un envío** | Cuando la entidad devuelve un envío, se carga en el oficio nuevo con el mismo número. Un mismo envío entra en **máximo 3 oficios**, más los que coordinación autorice como excepción. **El envío del ADRES no tiene ese tope**: el ADRES devuelve el paquete completo y se vuelve a cargar cada vez, y sus facturas ya radicadas vuelven a entrar para auditarse. Si un envío trae facturas del ADRES y de otra entidad, conserva el tope, y el aviso dice cuáles son de la otra entidad. |
 | **El tope de devoluciones** | Una factura se devuelve **máximo 3 veces**, también en el ADRES. La cuarta solo con la excepción que autoriza coordinación. |
@@ -1252,6 +1252,31 @@ todos; la usa el equipo de pre-auditoría.
 | **Factura pendiente en otro oficio** | Si el envío trae una factura que sigue sin auditar en otro oficio, aquí no entra. Se resuelve allá (radicar o devolver) y después coordinación quita el envío de este oficio con la ✕ y se vuelve a cargar. |
 | **Dejar pendiente** | Deshace una auditoría. Si la factura ya salió en un oficio de devolución, coordinación o administración elimina primero ese oficio en la pestaña **Oficios de devolución**. |
 | **Cerrar sesión** | Sale de la cuenta. |
+
+**El Excel del consolidado** (desde el 09-12-2026, P-270). La primera hoja, **CÓMO
+LEER**, explica todo el libro. Lo principal:
+
+- **FACTURAS** va en seis bloques de colores: la factura, el resultado, de dónde viene,
+  quién la trabajó, los plazos y lo que escribió el gestor.
+  - La factura, la entidad y el valor quedan fijos a la izquierda.
+  - Arriba dice cuántas facturas y cuánta plata se ven con el filtro puesto.
+  - «Lo que escribió el gestor» y «Observaciones» son ahora una sola columna. Si dicen
+    cosas distintas, van las dos.
+  - Cada plazo trae su estado (VENCIDA, VIGENTE, A TIEMPO, TARDÍA…) y sus días en
+    columnas aparte, para filtrar con un clic.
+  - La entidad sale con la razón social sin la forma legal. La razón social completa y
+    el NIT van al lado.
+- **RESUMEN** trae además los plazos y las facturas devueltas al menos una vez. Las
+  tardías de Facturación también se cuentan solo desde el 23-09-2026, el día del
+  acuerdo. La tasa de devolución cuenta solo las revisadas.
+- **POR GESTOR** y **POR ENTIDAD** traen las pendientes y la fila de total, que cuadra
+  con el RESUMEN.
+- **CÓMO LEER** avisa lo que no cuadra en los datos: facturas sin gestor o sin entidad,
+  y un NIT con dos nombres. Se avisa y no se corrige.
+
+Las columnas de FACTURAS cambiaron de puesto, que no se movían desde el 22-09 «para no
+descuadrar a nadie». Lo decidió Yesid con el P-270. Si alguien tiene un Excel que lee
+esa hoja por la letra de la columna, hay que revisarlo.
 
 **Si en Fuentes sale un aviso amarillo** de facturas «con factura electrónica» que
 entraron sin CUFE y sin fecha de correo (solo lo ven coordinación y administración):
