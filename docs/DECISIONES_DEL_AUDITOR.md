@@ -2120,9 +2120,37 @@ fue precisando. Lo propio de cada entidad está en su frente.
     $454.300 (los CRIOPRECIPITADOS y los GLOBULOS ROJOS que FAMISANAR mandó
     dos veces, aunque su texto dice «F3 G3» y «F2 G2», y siete soluciones
     salinas). *Lo propuso Claude, como lectura de «por servicio».*
+- **DGH-20 · El archivo de OBJECIONES se baja aunque traiga renglones
+  negativos o en $0.** Yesid, el 09-12-2026, con la pantalla del lote de SALUD
+  TOTAL del 01-12 (138 objeciones, 3 facturas, $19.617.784), que listaba 5
+  renglones en $0 de la HUS0000581273 con TA0601 y tenía apagados el botón del
+  archivo y el del ZIP: «quitale la prohibicion y que si se pueda descargar ese
+  archivo». Cambia PN-59.
+  → *Sin preguntar:* el archivo para DGH y el ZIP se bajan siempre, sin marcar
+  nada.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - la pantalla sigue listando esos renglones en «Por aclarar con la
+      entidad» (factura, glosa, servicio y valor), como aviso y sin casilla;
+    - el motor ya no contesta «no se entrega todavía», y una pantalla vieja que
+      todavía mande `?aclarado=1` también baja el archivo;
+    - ya no se anota en «Auditoría» quién lo bajó, porque nadie declara nada;
+      las notas del 19-11 al 09-12 se siguen leyendo en claro;
+    - el aviso del lote («aclárelos con la entidad antes de subir el archivo a
+      DGH») no cambió;
+    - el archivo sigue sin tocarse: lleva todos sus renglones con sus valores
+      (regla 5).
+
+  *(09-12-2026 · chat de ese día, con la captura de la pantalla ·
+  `app/api/routers/objeciones_dgh.py`, `static/index.html` (`objPorAclarar`),
+  `tests/test_api/test_objeciones_negativas_no_frenan_la_descarga.py` ·
+  `bitacora/2026-12-09_0853_objeciones-dgh-el-archivo-se-baja-aunque-traiga-renglones-en.md`)*
 
 ### Ya no se hace (cambiado después)
 
+- Frenar la descarga del archivo de OBJECIONES y del ZIP mientras trajera
+  renglones negativos o en $0, hasta marcar «Ya los aclaré con la entidad: van
+  así» (PN-59, del 19-11 al 09-12-2026): desde el 09-12 vale DGH-20. La lista
+  de esos renglones sigue.
 - Dejar las dos glosas de códigos distintos de un servicio cuando entre las dos
   pasan lo facturado (del 23 al 25-11-2026): DGH suma los códigos de un
   servicio, y vale DGH-19 («Una, con la nota»).
@@ -7727,6 +7755,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       (regla 5). Si la entidad los corrige, se sube el archivo corregido.
   - *Lo que no se tocó:* los bots de consola (`tools/organizar_objeciones_*.py`)
     arman el archivo sin pasar por la pantalla, y no lo frenan.
+  → *Cambió el 09-12-2026 (DGH-20):* Yesid pidió «quitale la prohibicion y que
+  si se pueda descargar ese archivo». El archivo y el ZIP se bajan sin marcar
+  nada; la lista de esos renglones sigue, como aviso.
 
   *(19-11-2026 · chat de ese día · `app/services/objeciones_dgh_service.py`
   (`renglones_por_aclarar`), `app/api/routers/objeciones_dgh.py`,
@@ -11364,7 +11395,7 @@ aquí y pasa a su frente.
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
   → *Resuelta el 19-11-2026.* Yesid escogió «Aclararlos antes de subir»
-  (PN-59).
+  (PN-59). Desde el 09-12-2026 la lista ya no frena la descarga (DGH-20).
 
 - **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
   MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro

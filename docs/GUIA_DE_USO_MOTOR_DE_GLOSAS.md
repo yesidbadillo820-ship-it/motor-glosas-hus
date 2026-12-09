@@ -1185,13 +1185,13 @@ todos los roles.
    cuántos se completaron con un servicio de la misma factura. Los dos están en
    «Para revisar». Los que van sin código hay que completarlos antes de subir el
    archivo.
-8. **Renglones con valor negativo o en cero** (desde el 19-11-2026). Si el archivo
-   trae alguno, la pantalla los lista en **Por aclarar con la entidad** (factura,
-   glosa, servicio y valor), y el archivo de OBJECIONES y el ZIP salen apagados.
-   Aclárelos con la entidad: si los corrige, suba el archivo corregido; si confirma
-   que van así, marque **Ya los aclaré con la entidad: van así** y bájelo. Queda en
-   «Auditoría» quién lo marcó. El respaldo (CRUCE) se baja siempre. El archivo no se
-   cambia: lleva todos sus renglones con sus valores.
+8. **Renglones con valor negativo o en cero.** Si el archivo trae alguno, la
+   pantalla los lista en **Por aclarar con la entidad** (factura, glosa, servicio y
+   valor). Los tres botones se bajan igual, sin marcar nada (desde el 09-12-2026;
+   antes, el archivo de OBJECIONES y el ZIP salían apagados hasta marcar una
+   casilla). Aclárelos con la entidad antes de subir el archivo a DGH: si los
+   corrige, arme el archivo otra vez con el corregido. El archivo no se cambia:
+   lleva todos sus renglones con sus valores.
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 

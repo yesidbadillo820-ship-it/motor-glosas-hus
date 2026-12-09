@@ -33,14 +33,13 @@ import uuid
 import zipfile
 
 from cachetools import TTLCache
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.deps import get_auditor_o_superior
 from app.core.logging_utils import logger
-from app.database import get_db
-from app.models.db import AuditLogRecord, UsuarioRecord
+from app.models.db import UsuarioRecord
 from app.services import objeciones_dgh_service as svc
 
 router = APIRouter(prefix="/objeciones-dgh", tags=["Objeciones DGH"])
@@ -90,7 +89,8 @@ class RespuestaProceso(BaseModel):
     reglas_ok: bool
     fallas_reglas: list[str]
     avisos: list[str]
-    # PN-59: los renglones negativos o en cero, para aclararlos con la entidad.
+    # Los renglones negativos o en cero, para aclararlos con la entidad (PN-59).
+    # Solo se listan: desde el 09-12-2026 no frenan la descarga (DGH-20).
     por_aclarar: list[dict] = []
     nombre_objeciones: str
     nombre_cruce: str
@@ -211,59 +211,19 @@ def _descarga(contenido: bytes, nombre: str, tipo: str) -> StreamingResponse:
     )
 
 
-#: Lo que queda en «Auditoría» cuando se baja el archivo con renglones aclarados.
-ACCION_ACLARADAS = "OBJECIONES_ACLARADAS"
-
-
-def _solo_si_esta_aclarado(r, aclarado: bool, usuario: UsuarioRecord, db) -> None:
-    """19-11-2026 (PN-59). Yesid, sobre P-111: «El archivo no se sube hasta
-    aclararlos con la entidad; la pantalla los lista para eso». Con renglones
-    negativos o en cero, el archivo para DGH solo sale con «Ya los aclaré con
-    la entidad», y queda anotado quién lo dijo. El archivo no se cambia."""
-    if not r.por_aclarar:
-        return
-    if not aclarado:
-        raise HTTPException(409, svc.sin_aclarar(r.por_aclarar))
-    facturas = sorted({x["factura"] for x in r.por_aclarar if x["factura"]})
-    try:
-        db.add(
-            AuditLogRecord(
-                usuario_email=(usuario.email or "")[:200] or None,
-                accion=ACCION_ACLARADAS,
-                tabla="objeciones_dgh",
-                campo="renglones_por_aclarar",
-                valor_nuevo=str(len(r.por_aclarar)),
-                detalle=(
-                    f"Bajó {r.nombre_objeciones} con {len(r.por_aclarar)} renglón(es) con valor "
-                    "negativo o en cero, que dijo haber aclarado con la entidad. Facturas: "
-                    + (", ".join(facturas[:20]) or "sin número")
-                    + (f" y {len(facturas) - 20} más" if len(facturas) > 20 else "")
-                    + " (PN-59)."
-                )[:2000],
-            )
-        )
-        db.commit()
-    except Exception:  # noqa: BLE001 — la nota no frena la descarga ya confirmada
-        db.rollback()
-        logger.exception("Objeciones DGH: no se anotó la descarga con renglones aclarados")
-    logger.info(
-        "Objeciones DGH: %s bajó %s con %s renglones aclarados",
-        usuario.email,
-        r.nombre_objeciones,
-        len(r.por_aclarar),
-    )
-
-
 @router.get("/{identificador}/objeciones.xlsx")
 def descargar_objeciones(
-    identificador: str,
-    aclarado: bool = Query(False, description="«Ya los aclaré con la entidad» (PN-59)"),
-    db=Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    identificador: str, current_user: UsuarioRecord = Depends(get_auditor_o_superior)
 ):
-    """El archivo que se sube al DGH."""
+    """El archivo que se sube al DGH.
+
+    Se baja siempre, aunque lleve renglones negativos o en cero: la pantalla
+    los lista para aclararlos con la entidad, pero no frenan la descarga. Del
+    19-11 al 09-12-2026 sí la frenaban hasta marcar «Ya los aclaré con la
+    entidad» (PN-59). Yesid, el 09-12-2026: «quitale la prohibicion y que si
+    se pueda descargar ese archivo» (DGH-20).
+    """
     r = _recuperar(identificador, current_user)
-    _solo_si_esta_aclarado(r, aclarado, current_user, db)
     return _descarga(r.objeciones_xlsx, r.nombre_objeciones, XLSX)
 
 
@@ -278,14 +238,10 @@ def descargar_cruce(
 
 @router.get("/{identificador}/paquete.zip")
 def descargar_paquete(
-    identificador: str,
-    aclarado: bool = Query(False, description="«Ya los aclaré con la entidad» (PN-59)"),
-    db=Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+    identificador: str, current_user: UsuarioRecord = Depends(get_auditor_o_superior)
 ):
-    """Los dos archivos juntos, para guardarlos de una."""
+    """Los dos archivos juntos, para guardarlos de una. También sale siempre (DGH-20)."""
     r = _recuperar(identificador, current_user)
-    _solo_si_esta_aclarado(r, aclarado, current_user, db)
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(r.nombre_objeciones, r.objeciones_xlsx)
