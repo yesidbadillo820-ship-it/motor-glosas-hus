@@ -53,6 +53,7 @@ _AQUI = Path(__file__).resolve().parent
 if str(_AQUI) not in sys.path:
     sys.path.insert(0, str(_AQUI))
 
+from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
 from radicador_comun import (  # noqa: E402
     ColaMotor,
     RequierePersona,
@@ -137,11 +138,19 @@ def _sin_tildes(texto: str) -> str:
 # ─── Los renglones del motor ────────────────────────────────────────────
 
 
-def _plata(valor: Any) -> str:
+def pesos(valor: Any) -> Optional[int]:
+    """El valor en pesos enteros, o None si no se puede leer (como el robot del SIMED)."""
+    if valor is None or valor == "":
+        return None
     try:
-        n = int(round(float(valor or 0)))
+        return int(round(float(valor)))
     except (TypeError, ValueError):
-        n = 0
+        numero = a_numero(str(valor))
+        return int(round(numero)) if numero is not None else None
+
+
+def _plata(valor: Any) -> str:
+    n = pesos(valor) or 0
     return "$ " + f"{n:,}".replace(",", ".")
 
 
@@ -180,10 +189,7 @@ def revisar_renglones(renglones: Optional[list[dict]]) -> Escrito:
         texto = en_un_renglon(r.get("texto") or "")
         if not texto:
             raise RequierePersona(f"El renglón {_que_renglon(r)} no tiene escrito en el motor.")
-        try:
-            aceptado = float(r.get("valor_aceptado") or 0)
-        except (TypeError, ValueError):
-            aceptado = 0.0
+        aceptado = pesos(r.get("valor_aceptado")) or 0
         if aceptado > 0:
             raise RequierePersona(
                 f"El renglón {_que_renglon(r)} acepta {_plata(aceptado)}. El robot de "
