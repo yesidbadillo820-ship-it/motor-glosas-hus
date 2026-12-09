@@ -514,8 +514,8 @@ class Resultado:
     reglas_ok: bool = True
     fallas_reglas: list[str] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
-    # PN-59: los renglones negativos o en cero; mientras haya, el archivo para
-    # DGH solo se entrega con «Ya los aclaré con la entidad».
+    # PN-59: los renglones negativos o en cero, para aclararlos con la entidad.
+    # Solo se listan: desde el 09-12-2026 no frenan la descarga (DGH-20).
     por_aclarar: list[dict[str, Any]] = field(default_factory=list)
     nombre_objeciones: str = ""
     nombre_cruce: str = ""
@@ -1001,6 +1001,10 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
     subir»: «El archivo no se sube hasta aclararlos con la entidad; la
     pantalla los lista para eso». Esta es la lista.
+
+    09-12-2026 (DGH-20). La lista frenaba la descarga hasta marcar «Ya los
+    aclaré con la entidad», y Yesid pidió «quitale la prohibicion y que si se
+    pueda descargar ese archivo». Desde entonces solo informa.
     """
     salida: list[dict] = []
     for r in revision:
@@ -1025,17 +1029,6 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
             }
         )
     return salida
-
-
-def sin_aclarar(por_aclarar: list[dict]) -> str:
-    """Por qué no se entrega el archivo para DGH todavía (PN-59)."""
-    cuantos = "1 renglón" if len(por_aclarar) == 1 else f"{len(por_aclarar)} renglones"
-    return (
-        f"El archivo de OBJECIONES no se entrega todavía: lleva {cuantos} con valor negativo o "
-        "en cero. Aclárelos con la entidad antes de subirlo a DGH. Si la entidad los corrige, "
-        "suba el archivo corregido; si confirma que van así, marque «Ya los aclaré con la "
-        "entidad» y vuelva a bajarlo. El archivo no se cambió: lleva todos sus renglones."
-    )
 
 
 def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:

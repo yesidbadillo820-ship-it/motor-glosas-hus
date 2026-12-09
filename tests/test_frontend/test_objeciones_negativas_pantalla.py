@@ -1,16 +1,18 @@
 """Objeciones DGH: la pantalla lista los renglones por aclarar (19-11-2026, PN-59).
 
 Yesid, sobre P-111, escogió «Aclararlos antes de subir»: «El archivo no se sube
-hasta aclararlos con la entidad; la pantalla los lista para eso».
+hasta aclararlos con la entidad; la pantalla los lista para eso». Hasta el
+09-12-2026 los botones del archivo para DGH y del ZIP salían apagados mientras
+no se marcara «Ya los aclaré con la entidad». Ese día, con un lote de SALUD
+TOTAL que traía 5 renglones en $0, Yesid pidió: «quitale la prohibicion y que
+si se pueda descargar ese archivo» (DGH-20).
 
-- La lista dice factura, glosa, servicio y valor de cada renglón negativo o en
-  cero, escapado.
-- Los botones del archivo para DGH y del ZIP salen apagados hasta marcar «Ya
-  los aclaré con la entidad»; el respaldo (CRUCE) siempre se puede bajar.
-- Marcada la casilla, la descarga lo dice al motor (`?aclarado=1`).
-- Cada archivo nuevo se aclara otra vez.
+- La lista sigue: factura, glosa, servicio y valor de cada renglón negativo o
+  en cero, escapado, y dice que el archivo los lleva tal cual y se baja igual.
+- Ya no hay casilla, y los tres botones salen siempre encendidos.
+- La descarga ya no le manda nada de eso al motor.
 
-El freno del motor: `tests/test_api/test_objeciones_negativas_se_aclaran_antes.py`.
+El motor: `tests/test_api/test_objeciones_negativas_no_frenan_la_descarga.py`.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ def _funcion(nombre: str) -> str:
 
 
 _BASE = (
-    "var OBJ = { resultado: null, entidades: [], aclarado: false };\n"
+    "var OBJ = { resultado: null, entidades: [] };\n"
     "var _caja = {innerHTML: ''};\n"
     "var document = {getElementById: function(){ return _caja; }};\n"
     "function fmtCOP(v){ return '$ ' + String(Math.round(Number(v)||0)); }\n"
@@ -89,26 +91,39 @@ def _resultado(**campos) -> dict:
     return base
 
 
-def _pintado(resultado: dict, aclarado: bool = False) -> str:
+def _pintado(resultado: dict) -> str:
     return _correr(
-        f"OBJ.aclarado = {json.dumps(aclarado)};\n"
         f"objPintar({json.dumps(resultado)});\n"
         "process.stdout.write(JSON.stringify(_caja.innerHTML));"
     )
 
 
 class TestLaLista:
-    def test_dice_cada_renglon_escapado_y_trae_la_casilla(self):
+    def test_dice_cada_renglon_escapado_y_que_se_baja_igual(self):
         html = _pintado(_resultado())
         assert '<div class="obj-por-aclarar" role="alert">' in html
         assert (
-            "<b>Por aclarar con la entidad (1):</b> un renglón con valor negativo o en cero."
-            in html
+            "<b>Por aclarar con la entidad (1):</b> un renglón con valor negativo o en cero. "
+            "El archivo lo lleva tal cual, con su valor, y se baja igual. "
+            "Si la entidad lo corrige, arme el archivo otra vez con el corregido." in html
         )
         assert "<td>HUS0000548556</td><td>CO0601</td><td>&lt;b&gt;FMQ0113&lt;/b&gt;</td>" in html
         assert "$ -5800" in html
-        assert 'id="obj-aclarado" onchange="objMarcarAclarado(this.checked)"' in html
-        assert "Ya los aclaré con la entidad: van así" in html
+
+    def test_con_varios_habla_en_plural(self):
+        otro = {"factura": "HUS0000581273", "codigo_glosa": "TA0601", "servicio": "", "valor": 0}
+        html = _pintado(_resultado(por_aclarar=[otro] * 5))
+        assert (
+            "<b>Por aclarar con la entidad (5):</b> renglones con valor negativo o en cero. "
+            "El archivo los lleva tal cual, con su valor, y se baja igual. "
+            "Si la entidad los corrige, arme el archivo otra vez con el corregido." in html
+        )
+
+    def test_ya_no_trae_la_casilla(self):
+        html = _pintado(_resultado())
+        assert "obj-aclarado" not in html
+        assert "Ya los aclaré" not in html
+        assert "checkbox" not in html
 
     def test_sin_renglones_por_aclarar_no_aparece(self):
         html = _pintado(_resultado(por_aclarar=[]))
@@ -117,28 +132,26 @@ class TestLaLista:
 
 
 class TestLosBotones:
-    def test_el_archivo_para_dgh_y_el_zip_salen_apagados(self):
+    def test_los_tres_salen_encendidos_aunque_haya_renglones_por_aclarar(self):
         html = _pintado(_resultado())
-        assert html.count('data-necesita-aclarar="1" disabled') == 2
-        assert "objDescargar(this,'objeciones.xlsx')" in html
-        i = html.index("objDescargar(this,'cruce.xlsx')")
-        assert "disabled" not in html[html.rfind("<button", 0, i) : i]
-
-    def test_aclarado_salen_encendidos_y_la_casilla_marcada(self):
-        html = _pintado(_resultado(), aclarado=True)
-        assert "disabled" not in html
-        assert 'onchange="objMarcarAclarado(this.checked)" checked>' in html
+        for cual in ("objeciones.xlsx", "cruce.xlsx", "paquete.zip"):
+            i = html.index(f"objDescargar(this,'{cual}')")
+            boton = html[html.rfind("<button", 0, i) : i]
+            assert "disabled" not in boton, cual
+        assert "data-necesita-aclarar" not in html
 
 
 class TestLaDescarga:
-    def test_lleva_el_aclarado_salvo_el_respaldo(self):
+    def test_ya_no_le_manda_el_aclarado_al_motor(self):
         descargar = _funcion("objDescargar")
-        assert "(OBJ.aclarado && cual !== 'cruce.xlsx' ? '?aclarado=1' : '')" in descargar
+        assert "aclarado" not in descargar
+        assert (
+            "var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;"
+            in descargar
+        )
 
-    def test_la_casilla_enciende_y_apaga_los_dos_botones(self):
-        marcar = _funcion("objMarcarAclarado")
-        assert "OBJ.aclarado = !!si;" in marcar
-        assert "document.querySelectorAll('[data-necesita-aclarar]')" in marcar
-
-    def test_cada_archivo_nuevo_se_aclara_otra_vez(self):
-        assert "OBJ.resultado = d;\n    OBJ.aclarado = false;" in HTML
+    def test_no_queda_rastro_de_la_casilla_en_la_pagina(self):
+        assert "function objMarcarAclarado(" not in HTML
+        assert "OBJ.aclarado" not in HTML
+        assert "data-necesita-aclarar" not in HTML
+        assert ".obj-aclarado{" not in HTML
