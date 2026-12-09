@@ -784,15 +784,19 @@ POR_SALUD_TOTAL = "el robot de Salud Total"
 #: De dónde debía salir la factura en cada camino.
 DE_DONDE_SALE_LA_FACTURA: dict[str, str] = {
     POR_LA_LISTA: "del campo «N° Factura», que se llena al buscar la factura",
-    # El número del concepto también da la factura (PN-61). Hasta el 07-12-2026 el motor
-    # lo miraba solo al guardar el escrito (`_persistir_y_responder`); desde esa versión,
-    # también antes de buscar los soportes y el RIPS (`_factura_del_concepto_del_libro`).
+    # El número del concepto también da la factura (PN-61). Antes del arreglo del
+    # 07-12-2026 el motor lo miraba solo al guardar el escrito (`_persistir_y_responder`);
+    # con él, también antes de buscar los soportes y el RIPS
+    # (`_factura_del_concepto_del_libro`). El arreglo se fusionó el 09-12-2026 (#1444):
+    # lo analizado antes de que el motor del PC se reiniciara con esa versión va sin él
+    # (09-12-2026, el informe decía «desde el 07-12» y los 52 de ese día no lo tenían).
     POR_UNA_FILA_DEL_DGH: (
-        "del campo «N° Factura» o del concepto guardado con ese número. Hasta el "
-        "07-12-2026 el motor miraba ese número solo al guardar el escrito; desde la "
-        "versión de ese día, también antes de buscar los soportes y el RIPS. Si uno de "
-        "después llegó sin factura, el concepto no estaba en el motor, era de varias "
-        "facturas o de otro código"
+        "del campo «N° Factura» o del concepto guardado con ese número. Antes del "
+        "arreglo del 07-12-2026, que se fusionó el 09-12-2026 (#1444), el motor miraba "
+        "ese número solo al guardar el escrito; con él, también antes de buscar los "
+        "soportes y el RIPS. Lo analizado antes de que el motor se reiniciara con esa "
+        "versión va sin el arreglo. Si uno de después llegó sin factura, el concepto no "
+        "estaba en el motor, era de varias facturas o de otro código"
     ),
     POR_UNA_FILA: "del campo «N° Factura» o de la fila pegada",
     POR_UN_TEXTO: "del campo «N° Factura» o del texto pegado",
