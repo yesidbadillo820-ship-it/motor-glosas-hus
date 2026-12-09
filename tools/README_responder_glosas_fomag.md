@@ -12,6 +12,11 @@ Reemplaza la operación manual de:
 
 por una corrida con CSV de seguimiento y un pantallazo de evidencia por factura.
 
+> **Las facturas de PENDIENTES, cruzadas con el motor** (P-262, 09-12-2026): el robot
+> pasa la pestaña a un CSV con `--tab PENDIENTES --listar`, y
+> `tools\CRUZAR_PENDIENTES_HORUS.cmd` dice cuáles están en el motor y qué falta. Los dos
+> solo leen. Guía: `docs/CRUZAR_PENDIENTES_HORUS.md`.
+
 ---
 
 ## 1) La gran diferencia con COOSALUD/SIMED: el reCAPTCHA

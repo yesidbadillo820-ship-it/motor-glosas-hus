@@ -403,11 +403,7 @@ def test_el_agente_dice_cuando_no_pudo_avisar_que_el_lote_fallo(tmp_path, monkey
     assert "No se pudo avisarle al motor que el lote falló: el motor no contesta" in salida
 
 
-def test_las_notas_dicen_cuando_no_pueden_comparar_con_el_pdf_del_destino(
-    tmp_path, monkeypatch, caplog
-):
-    """Sin poder comparar, la nota sigue como si fuera otro PDF: ahora se dice."""
-    rn = _modulo("renombrar_y_organizar_notas")
+def _notas_de_juguete(rn, monkeypatch):
     datos = {
         "nota_electronica": "NE100",
         "nota_credito": "NC1",
@@ -417,6 +413,15 @@ def test_las_notas_dicen_cuando_no_pueden_comparar_con_el_pdf_del_destino(
     monkeypatch.setattr(rn, "extraer_texto_pdf", lambda _pdf: "texto de la nota")
     monkeypatch.setattr(rn, "extraer_datos", lambda _texto: datos)
     monkeypatch.setattr(rn, "nombre_destino", lambda _d, formato_corto=False: "NE100.pdf")
+
+
+def test_las_notas_dicen_cuando_no_pueden_comparar_con_el_pdf_del_destino(
+    tmp_path, monkeypatch, caplog
+):
+    """Sin poder comparar, el 28-11 la nota seguía como si fuera otro PDF y se decía.
+    Desde el 09-12-2026 (P-268) queda en CONFLICTO y no se reemplaza nada."""
+    rn = _modulo("renombrar_y_organizar_notas")
+    _notas_de_juguete(rn, monkeypatch)
     destino = tmp_path / "NOTAS"
     (destino / "NE100").mkdir(parents=True)
     (destino / "NE100" / "NE100.pdf").write_bytes(b"%PDF-otro")
@@ -424,8 +429,42 @@ def test_las_notas_dicen_cuando_no_pueden_comparar_con_el_pdf_del_destino(
     pdf = tmp_path / "entrada" / "nota.pdf"
     with caplog.at_level(logging.WARNING, logger="renombrar_notas"):
         r = rn.procesar_pdf(pdf, destino, mover=False, crear_carpetas=False, dry_run=True)
-    assert r["estado"] == "DRY_RUN"
-    assert "nota.pdf: no se pudo comparar con el PDF que ya está en el destino" in caplog.text
+    assert r["estado"] == "CONFLICTO"
+    assert r["detalle"].startswith("No se pudo comparar con el PDF que ya está en el destino")
+    assert "nota.pdf: CONFLICTO en NE100/" in caplog.text
+
+
+@pytest.mark.parametrize("mover", [False, True], ids=["copiar", "mover"])
+def test_la_nota_con_otro_tamano_queda_en_conflicto_sin_reemplazar(tmp_path, monkeypatch, mover):
+    """09-12-2026 (P-268, G-73: «B: confirmo todas»). Antes se reemplazaba: el PDF de
+    antes se perdía y el reporte decía «OK». Ahora, como su hermano
+    (`reorganizar_pdfs_renombrados.py`): «CONFLICTO» y no se toca ninguno de los dos."""
+    rn = _modulo("renombrar_y_organizar_notas")
+    _notas_de_juguete(rn, monkeypatch)
+    destino = tmp_path / "NOTAS"
+    (destino / "NE100").mkdir(parents=True)
+    (destino / "NE100" / "NE100.pdf").write_bytes(b"%PDF-el-que-ya-estaba")
+    pdf = tmp_path / "entrada" / "nota.pdf"
+    pdf.parent.mkdir()
+    pdf.write_bytes(b"%PDF-otro-de-otro-tamano")
+    r = rn.procesar_pdf(pdf, destino, mover=mover, crear_carpetas=False, dry_run=False)
+    assert r["estado"] == "CONFLICTO"
+    assert r["detalle"] == "Destino existe con tamaño distinto; no se reemplazó"
+    assert (destino / "NE100" / "NE100.pdf").read_bytes() == b"%PDF-el-que-ya-estaba"
+    assert pdf.read_bytes() == b"%PDF-otro-de-otro-tamano", "el de origen sigue donde estaba"
+
+
+def test_la_nota_identica_sigue_como_ya_existe(tmp_path, monkeypatch):
+    rn = _modulo("renombrar_y_organizar_notas")
+    _notas_de_juguete(rn, monkeypatch)
+    destino = tmp_path / "NOTAS"
+    (destino / "NE100").mkdir(parents=True)
+    (destino / "NE100" / "NE100.pdf").write_bytes(b"%PDF-igual")
+    pdf = tmp_path / "entrada" / "nota.pdf"
+    pdf.parent.mkdir()
+    pdf.write_bytes(b"%PDF-igual")
+    r = rn.procesar_pdf(pdf, destino, mover=False, crear_carpetas=False, dry_run=False)
+    assert r["estado"] == "YA_EXISTE"
 
 
 # ── La auditoría documental ─────────────────────────────────────────────────

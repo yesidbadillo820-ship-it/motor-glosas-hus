@@ -245,6 +245,47 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         ),
     ),
     _b(
+        # 09-12-2026 (G-63): «no, la idea es que se radique todo desde el motor como ya se
+        # habia quedado claro en la bitacora». Lo que hace sale de la grabación de Yesid.
+        id="dusakawi-radicar",
+        nombre="Radicar respuestas en DUSAKAWI (SIE)",
+        sistema="DUSAKAWI",
+        que_hace=(
+            "Contesta en SIE, la plataforma de DUSAKAWI EPS-I, las glosas que ya están listas "
+            "en el motor: en «Respuesta Glosa 1» abre la factura, pone en cada renglón la "
+            "respuesta y la observación del motor, sube el PDF radicable en «Soportes "
+            "Adicionales» y oprime «Enviar»; toma el pantallazo y deja la glosa radicada en "
+            "el motor."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/radicar_glosas_dusakawi.py",
+        comando_pc="py tools/radicar_glosas_dusakawi.py",
+        campos=_radicador(
+            _c(
+                "ensayo",
+                "Ensayo: llenar el primer renglón SIN enviar (una factura)",
+                "casilla",
+                "--ensayo",
+                ayuda="Deja un pantallazo de cómo quedaría y sale sin subir el PDF ni oprimir "
+                "«Enviar». No toca el libro de radicación. Va con la factura de abajo.",
+            ),
+            _c(
+                "factura",
+                "Factura del ensayo",
+                bandera="--factura",
+                ayuda="Ej. HUS0000566059. Solo para el ensayo.",
+            ),
+        ),
+        riesgo=(
+            "Usa el usuario y la clave de SIE guardados en el PC (DUSAKAWI_USER y "
+            "DUSAKAWI_PASSWORD). Hoy solo radica la extemporánea (RE9502, «Glosa 996 (GI = "
+            "0)»), con la misma observación en todos los renglones; si el motor trae otra "
+            "respuesta, plata aceptada o renglones que no cuadran con SIE, queda para una "
+            "persona. PRIMERO el ensayo, después el PILOTO de 1 factura."
+        ),
+    ),
+    _b(
         id="mutualser-radicar",
         nombre="Radicar respuestas en Mutual Ser (autónomo)",
         sistema="MUTUAL SER",

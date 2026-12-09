@@ -25,6 +25,15 @@ from app.services.quality_gate import QualityGateResult
 logger = logging.getLogger("motor_glosas.qg_recorder")
 
 
+def razones_del_resultado(resultado: QualityGateResult) -> list[str]:
+    """Los motivos de rechazo de todos los intentos, sin repetir y como mucho diez."""
+    razones: list[str] = []
+    for i in resultado.intentos or []:
+        if i.post_validation and i.post_validation.razones_rechazo:
+            razones.extend(i.post_validation.razones_rechazo[:3])
+    return list(dict.fromkeys(razones))[:10]
+
+
 def registrar_run(
     db: Session,
     resultado: QualityGateResult,
@@ -47,12 +56,7 @@ def registrar_run(
         return None
 
     try:
-        razones = []
-        if resultado.intentos:
-            for i in resultado.intentos:
-                if i.post_validation and i.post_validation.razones_rechazo:
-                    razones.extend(i.post_validation.razones_rechazo[:3])
-            razones = list(set(razones))[:10]  # dedup + cap
+        razones = razones_del_resultado(resultado)
 
         rec = QualityGateRunRecord(
             glosa_id=glosa_id,
