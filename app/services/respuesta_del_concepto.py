@@ -1268,7 +1268,8 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
 
     Si el escrito de la glosa del libro es el suyo y no el de sus conceptos, ese escrito
     va a todos sus conceptos, pero solo si todos son del mismo código y no acepta plata.
-    Si junta varios códigos, no se parte a ojo. Y si acepta plata, no se sabe de qué
+    Si junta varios códigos, no se parte a ojo, salvo la extemporánea (RE9502), que por
+    CO-04 va igual a todas las glosas de la factura. Y si acepta plata, no se sabe de qué
     renglón. En esos casos los renglones salen sin texto y con su `motivo`, y el robot
     no radica esa factura (`motivo_de_los_renglones`). Una glosa sin conceptos sale como
     un solo renglón con su propio escrito.
@@ -1287,7 +1288,15 @@ def renglones_para_el_portal(db: Session, libro: GlosaRecord) -> list[dict]:
         solo["concepto_id"] = None  # es la glosa misma, no un concepto
         return [solo]
     motivo = ""
-    if len({_codigo_de_glosa(c.codigo_glosa) for c in conceptos}) > 1:
+    # 09-12-2026, la HUS0000566059 de DUSAKAWI (13 conceptos de tres códigos). La
+    # extemporánea no se parte: CO-04 (Yesid, 13-10-2026) dice que si pasan de 20 días
+    # hábiles, TODAS las glosas de la factura van con RE9502 y la plantilla de
+    # extemporaneidad. Yesid, ese día: «la idea es ir colocando la observacion en todos
+    # los campos luego darle enviar».
+    from app.services.codigo_de_respuesta import EXTEMPORANEA
+
+    extemporanea = codigo.strip().upper() == EXTEMPORANEA
+    if len({_codigo_de_glosa(c.codigo_glosa) for c in conceptos}) > 1 and not extemporanea:
         motivo = (
             "el escrito de la factura junta varios códigos y el robot no lo parte: "
             "analice cada concepto en «Analizar»"

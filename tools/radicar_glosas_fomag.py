@@ -88,6 +88,7 @@ from radicador_comun import (  # noqa: E402
     correr,
     limite_efectivo,  # noqa: F401
     parser_comun,
+    variable_de_windows,
 )
 
 PORTAL = "FOMAG"
@@ -104,22 +105,9 @@ logger = logging.getLogger("radicador.fomag")
 # ─── La clave de FOMAG ──────────────────────────────────────────────────
 
 
-def _variable_de_windows(nombre: str) -> str:
-    """La variable del usuario de Windows, leída del registro.
-
-    El agente de bots pudo abrirse antes de que se guardara la clave: entonces
-    no la trae en su entorno, pero Windows sí la tiene. Así no hay que cerrar el
-    agente para que el robot la vea."""
-    if os.name != "nt":
-        return ""
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as llave:
-            valor, _ = winreg.QueryValueEx(llave, nombre)
-        return str(valor or "").strip()
-    except OSError:
-        return ""
+#: El lector de la variable de Windows vive en `radicador_comun` desde el 09-12-2026
+#: (lo usa también DUSAKAWI). Se conserva el nombre: las pruebas lo cambian aquí.
+_variable_de_windows = variable_de_windows
 
 
 def credenciales() -> tuple[str, str]:

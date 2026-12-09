@@ -1,0 +1,540 @@
+"""DUSAKAWI (SIE) desde «Marcar radicada» de la Bandeja (09-12-2026, G-63).
+
+Yesid, 09-12-2026, con la HUS0000566059 de la Asociación de Cabildos Indígenas del Cesar y
+Guajira (DUSAKAWI EPS-I): «no, la idea es que se radique todo desde el motor como ya se
+habia quedado claro en la bitacora». Y con la grabación de SIE: «la idea es ir colocando la
+observacion en todos los campos luego darle enviar».
+
+Tres clases de pruebas:
+- el motor: DUSAKAWI escribe la respuesta, la ventana trae su robot, el robot recibe los
+  renglones y la extemporánea va a todos ellos aunque sean de varios códigos (CO-04);
+- lo que el robot (`tools/radicar_glosas_dusakawi.py`) revisa antes de tocar SIE;
+- el robot en un navegador de verdad contra un SIE imitado con los campos de la grabación:
+  que llena cada renglón, que avisa al motor antes de subir el PDF, que no envía si SIE
+  corta el texto o los renglones no cuadran, y que el ensayo no envía nada.
+
+Mandamiento 12: esto prueba la lógica. Que encaja con el SIE de verdad lo dicen el ensayo
+y el piloto de una factura en el PC.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base
+from app.services import bots_hus
+from app.services import radicacion_eps as svc
+from app.services import respuesta_del_concepto as rdc
+from app.services import robot_desde_la_ventana as rv
+from app.services.recepcion_service import _dictamen_extemporanea
+from tests.test_api.test_robot_de_fomag_en_el_motor import _concepto, _libro
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import radicador_comun as rc  # noqa: E402
+import radicar_glosas_dusakawi as rad  # noqa: E402
+
+EPS = "ASOCIACION DE CABILDOS INDIGENAS DEL CESAR Y GUAJIRA DUSAKAWI EPS-I"
+FACTURA = "HUS0000566059"
+
+
+@pytest.fixture
+def db():
+    eng = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(eng)
+    s = sessionmaker(bind=eng)()
+    try:
+        yield s
+    finally:
+        s.close()
+        eng.dispose()
+
+
+def _cabildos(db, **kw):
+    """La glosa del libro de la HUS0000566059: extemporánea, con tres conceptos de tres
+    códigos distintos, como en la Bandeja del 09-12-2026 (los valores son inventados)."""
+    kw.setdefault("eps", EPS)
+    kw.setdefault("factura", FACTURA)
+    kw.setdefault("codigo_glosa", "FA0601")
+    kw.setdefault("dictamen", _dictamen_extemporanea(EPS, FACTURA, 34))
+    libro = _libro(db, **kw)
+    _concepto(db, libro, codigo="FA0601", cups="FMQ0197", desc="SONDA", valor=2900.0)
+    _concepto(db, libro, codigo="TA0201", cups="890602", desc="CUIDADO", valor=99000.0)
+    _concepto(db, libro, codigo="TA5701", cups="931001", desc="TERAPIA FISICA", valor=3000.0)
+    return libro
+
+
+# ─── El motor ───────────────────────────────────────────────────────────────
+
+
+def test_dusakawi_escribe_la_respuesta_con_su_robot():
+    assert "DUSAKAWI" in svc.PORTALES_QUE_ESCRIBEN_LA_RESPUESTA
+    assert "DUSAKAWI" in svc.PORTALES_AUTOMATIZABLES
+    assert svc.BOT_DEL_PORTAL["DUSAKAWI"] == "dusakawi-radicar"
+    assert svc.portal_de(EPS) == "DUSAKAWI"
+    assert svc.portal_de("DUSAKAWI EPS-I") == "DUSAKAWI"
+
+
+def test_la_ventana_trae_el_robot_de_sie(db):
+    r = rv.robot_de_la_glosa(db, _cabildos(db))
+    assert r["portal"] == "DUSAKAWI" and r["bot_id"] == "dusakawi-radicar"
+    assert r["nombre"] == "SIE (DUSAKAWI)" and r["ensayo"] is True
+    assert "DUSAKAWI_USER" in r["persona"] and "Glosa 996" in r["persona"]
+
+
+def test_la_extemporanea_va_a_todos_los_renglones_aunque_sean_de_varios_codigos(db):
+    """CO-04: si pasan de 20 días hábiles, TODAS las glosas de la factura van con RE9502 y
+    la plantilla de extemporaneidad. Antes, tres códigos distintos frenaban al robot."""
+    datos = svc.lo_que_lleva_el_robot(db, _cabildos(db), "DUSAKAWI")
+    renglones = datos["renglones"]
+    assert [r["codigo_glosa"] for r in renglones] == ["FA0601", "TA0201", "TA5701"]
+    assert all(r["codigo_respuesta"] == "RE9502" and r["motivo"] == "" for r in renglones)
+    assert all("(HAN TRANSCURRIDO 34 DÍAS HÁBILES)" in r["texto"] for r in renglones)
+    assert rdc.motivo_de_los_renglones(renglones) is None
+
+
+def test_otro_escrito_de_varios_codigos_sigue_sin_partirse(db):
+    from tests.test_api.test_robot_de_fomag_en_el_motor import ESCRITO_TA
+
+    libro = _cabildos(db, dictamen=ESCRITO_TA, codigo_respuesta="RE9901")
+    motivo = rdc.motivo_de_los_renglones(rdc.renglones_para_el_portal(db, libro))
+    assert "junta varios códigos" in motivo
+
+
+@pytest.fixture
+def gestor(db):
+    from app.models.db import UsuarioRecord
+
+    u = UsuarioRecord(email="gestor@prueba.local", nombre="GESTOR", rol="AUDITOR", activo=1)
+    db.add(u)
+    db.commit()
+    return u
+
+
+def test_la_ventana_le_pide_al_robot_de_sie_esa_glosa(db, gestor):
+    from app.models.db import RadicacionEpsRecord, TrabajoBotRecord
+
+    libro = _cabildos(db, auditor_email=gestor.email)
+    r = rv.pedir_al_robot(db, libro, gestor, "GI-33-5900-2026")
+    assert r["portal"] == "DUSAKAWI" and r["gi"] == "GI-33-5900-2026"
+    assert db.query(RadicacionEpsRecord).filter_by(glosa_id=libro.id).one().portal == "DUSAKAWI"
+    t = db.get(TrabajoBotRecord, r["trabajo_id"])
+    assert t.bot_id == "dusakawi-radicar"
+    bot = bots_hus.obtener("dusakawi-radicar")
+    assert bots_hus.armar_argumentos(bot, json.loads(t.parametros)) == ["--limite", "1"]
+
+
+def test_el_ensayo_de_sie_va_con_su_factura(db, gestor):
+    from app.models.db import RadicacionEpsRecord, TrabajoBotRecord
+
+    libro = _cabildos(db, auditor_email=gestor.email)
+    r = rv.pedir_al_robot(db, libro, gestor, None, ensayo=True)
+    assert db.query(RadicacionEpsRecord).count() == 0
+    datos = json.loads(db.get(TrabajoBotRecord, r["trabajo_id"]).parametros)
+    assert bots_hus.armar_argumentos(bots_hus.obtener("dusakawi-radicar"), datos) == [
+        "--ensayo",
+        "--factura",
+        FACTURA,
+    ]
+
+
+def test_el_catalogo_trae_el_robot_de_sie():
+    bot = bots_hus.obtener("dusakawi-radicar")
+    assert bot.archivo == "tools/radicar_glosas_dusakawi.py"
+    assert (RAIZ / bot.archivo).is_file()
+    assert {"--ensayo", "--factura"} <= {c.bandera for c in bot.campos}
+    assert "ensayo" in bot.riesgo.lower() and "PILOTO" in bot.riesgo
+
+
+# ─── El robot: lo que revisa antes de tocar SIE ─────────────────────────────
+
+TEXTO = (
+    "GLOSA EXTEMPORÁNEA (34 DÍAS HÁBILES)\n\nEPS: DUSAKAWI | Factura: HUS0000566059\n\n"
+    "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE 20 DÍAS "
+    "HÁBILES ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011."
+)
+EN_UN_RENGLON = (
+    "GLOSA EXTEMPORÁNEA (34 DÍAS HÁBILES) EPS: DUSAKAWI | Factura: HUS0000566059 ESE HUS NO "
+    "ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE 20 DÍAS HÁBILES "
+    "ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011."
+)
+
+
+def _renglon(**kw) -> dict:
+    base = {
+        "concepto_id": 1,
+        "codigo_glosa": "FA0601",
+        "valor_objetado": 2900.0,
+        "valor_aceptado": 0.0,
+        "codigo_respuesta": "RE9502",
+        "texto": TEXTO,
+        "motivo": "",
+    }
+    base.update(kw)
+    return base
+
+
+def test_la_factura_va_sin_los_ceros():
+    assert rad.factura_corta("HUS0000566059") == "HUS566059"
+    assert rad.factura_corta("hus566059") == "HUS566059"
+    assert rad.factura_corta(" HUS0000580849 ") == "HUS580849"
+
+
+class TestRevisarRenglones:
+    def test_la_extemporanea_va_con_996_y_el_escrito_en_un_renglon(self):
+        e = rad.revisar_renglones([_renglon(), _renglon(codigo_glosa="TA0201")])
+        assert e.opcion == "Glosa 996 (GI = 0)"
+        assert e.observacion == EN_UN_RENGLON
+
+    @pytest.mark.parametrize(
+        ("renglones", "dice"),
+        [
+            (None, "de antes del 09-12-2026"),
+            ([], "ningún renglón"),
+            ([_renglon(motivo="no tiene respuesta en el motor")], "no tiene respuesta"),
+            ([_renglon(texto="  ")], "no tiene escrito"),
+            ([_renglon(valor_aceptado=2900.0)], "acepta \\$ 2.900"),
+            ([_renglon(codigo_respuesta="RE9901")], "RE9901.*no se adivina"),
+            ([_renglon(codigo_respuesta="")], "un código que el motor no tiene"),
+            ([_renglon(), _renglon(texto="OTRO ESCRITO")], "no las reparte a ojo"),
+        ],
+    )
+    def test_lo_que_no_deja_radicar_solo(self, renglones, dice):
+        with pytest.raises(rc.RequierePersona, match=dice):
+            rad.revisar_renglones(renglones)
+
+
+class TestLoQueContestaSie:
+    @pytest.mark.parametrize(
+        "mensaje",
+        [
+            "Respuesta enviada con éxito",
+            "La glosa fue radicada correctamente. Radicado No. 7788",
+            "Registro guardado",
+        ],
+    )
+    def test_lo_que_dice_que_quedo(self, mensaje):
+        assert rad.dice_que_quedo(mensaje)
+
+    @pytest.mark.parametrize(
+        "mensaje",
+        ["", "Error: debe diligenciar los datos obligatorios", "No se pudo guardar", "Hola"],
+    )
+    def test_lo_que_no_dice_que_quedo(self, mensaje):
+        assert not rad.dice_que_quedo(mensaje)
+
+    def test_el_radicado_es_el_numero_que_da_sie(self):
+        assert rad.radicado_de("Radicado No. 7788 guardado", "HUS566059") == "7788"
+        assert rad.radicado_de("Glosa radicada correctamente", "HUS566059") == (
+            "DUSAKAWI-HUS566059"
+        )
+
+
+class TestLaClave:
+    def test_sin_la_clave_en_el_pc_no_entra(self, monkeypatch):
+        monkeypatch.delenv("DUSAKAWI_USER", raising=False)
+        monkeypatch.delenv("DUSAKAWI_PASSWORD", raising=False)
+        monkeypatch.setattr(rad, "variable_de_windows", lambda n: "")
+        with pytest.raises(rc.SesionNoDisponible, match="DUSAKAWI_PASSWORD"):
+            rad.credenciales()
+
+    def test_el_nit_es_el_del_hospital_si_no_se_guardo_otro(self, monkeypatch):
+        monkeypatch.setenv("DUSAKAWI_USER", "usuario-de-prueba")
+        monkeypatch.setenv("DUSAKAWI_PASSWORD", "clave-de-prueba")
+        monkeypatch.delenv("DUSAKAWI_NIT", raising=False)
+        monkeypatch.setattr(rad, "variable_de_windows", lambda n: "")
+        assert rad.credenciales() == ("900006037", "usuario-de-prueba", "clave-de-prueba")
+
+
+# ─── El robot en un navegador, contra un SIE imitado ────────────────────────
+#
+# Los campos son los de la grabación del 09-12-2026: la entrada con j_idt19:…, el
+# menú «Respuesta Glosa 1», la factura en #j_idt80 y el filtro #j_idt85, el botón
+# «Haga [clic] para editar», las observaciones tabInvoice:j_idt192:<i>:j_idt302:<j>:
+# j_idt333 con su desplegable de respuesta, «Soportes Adicionales» con «Importar», el
+# tipo «Detalles de cargos» y «Enviar». Lo que hace SIE al enviar es inventado.
+
+SIE_IMITADO = r"""<!doctype html>
+<html><head><meta charset="utf-8"><title>SIE imitado</title>
+<style>.oculto{display:none}.ui-selectonemenu-panel{border:1px solid #888;background:#fff}
+.ui-radiobutton-icon{display:inline-block;width:14px;height:14px;border:1px solid #444}</style>
+</head><body>
+<div id="login">
+  <input name="j_idt19:j_idt23" type="text">
+  <input name="j_idt19:j_idt28" type="text">
+  <input name="j_idt19:j_idt32" type="password">
+  <button type="button" id="ingresar"><span class="ui-icon"></span> Ingresar</button>
+  <div class="ui-messages" id="msg-login"></div>
+</div>
+<div id="app" class="oculto">
+  <a href="#" id="menu-rg1">Respuesta Glosa 1</a>
+  <div id="busqueda" class="oculto">
+    <input id="j_idt80" type="text">
+    <div id="j_idt85" class="ui-selectonemenu" data-opciones="Sí|No">
+      <label id="j_idt85_label" class="ui-selectonemenu-label">Seleccione</label>
+      <div class="ui-selectonemenu-trigger"><span class="ui-icon ui-icon-triangle-1-s"></span></div>
+    </div>
+    <button type="button" id="buscar"><span class="ui-icon"></span> Buscar</button>
+    <button type="button" id="limpiar"><span class="ui-icon"></span> Limpiar</button>
+    <table id="resultados"></table>
+  </div>
+  <div id="edicion" class="oculto">
+    <a href="#" id="tab-cm">Cuentas Médica</a> <a href="#" id="tab-sa">Soportes Adicionales</a>
+    <div id="cuentas"><table id="renglones"></table></div>
+    <div id="soportes" class="oculto">
+      <span class="ui-fileupload-choose" role="button">Seleccione<input type="file" id="archivo"></span>
+      <button type="button" id="importar"><span class="ui-icon"></span> Importar</button>
+      <div id="importados"></div>
+    </div>
+    <button type="button" id="enviar"><span class="ui-icon"></span> Enviar</button>
+  </div>
+  <div class="ui-growl"><div class="ui-growl-message" id="growl" style="display:none"></div></div>
+</div>
+<script>
+const C = Object.assign({usuario: 'u', clave: 'c', nit: '900006037', facturas: {},
+  maxlength: 0, respuesta: 'Respuesta enviada con éxito. Radicado No. 7788',
+  guarda_sin_enviar: false}, window.SIE_CONF || {});
+const S = window.__sie = {eventos: [], importado: null, tipo: null, enviado: null,
+  guardado: {}, factura: null};
+const $ = (id) => document.getElementById(id);
+const ver = (id, si) => $(id).classList.toggle('oculto', !si);
+function cerrarPaneles() { document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => p.remove()); }
+function menu(div, alEscoger) {
+  const abrir = (ev) => {
+    ev.preventDefault(); cerrarPaneles();
+    const ul = document.createElement('ul'); ul.className = 'ui-selectonemenu-panel';
+    div.dataset.opciones.split('|').forEach(o => {
+      const li = document.createElement('li'); li.setAttribute('role', 'option');
+      li.textContent = o;
+      li.onclick = () => { div.querySelector('label').textContent = o; div.dataset.valor = o;
+        cerrarPaneles(); if (alEscoger) alEscoger(o); };
+      ul.appendChild(li);
+    });
+    div.parentNode.appendChild(ul);
+  };
+  div.querySelector('label').onclick = abrir;
+  div.querySelector('.ui-selectonemenu-trigger').onclick = abrir;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPaneles(); });
+$('ingresar').onclick = () => {
+  const v = n => document.querySelector(`input[name="j_idt19:${n}"]`).value;
+  if (v('j_idt23') === C.nit && v('j_idt28') === C.usuario && v('j_idt32') === C.clave) {
+    ver('login', false); ver('app', true); S.eventos.push('entro');
+  } else { $('msg-login').textContent = 'Usuario o clave inválidos'; }
+};
+$('menu-rg1').onclick = (e) => { e.preventDefault(); ver('busqueda', true); ver('edicion', false);
+  $('resultados').innerHTML = ''; $('j_idt80').value = ''; cerrarPaneles(); };
+menu($('j_idt85'));
+$('buscar').onclick = () => {
+  const f = $('j_idt80').value.trim(); $('resultados').innerHTML = '';
+  if ($('j_idt85').dataset.valor !== 'No') return;
+  if (C.facturas[f]) {
+    $('resultados').innerHTML = '<tr><td>' + f + '</td><td><button type="button" id="editar">' +
+      'Haga [clic] para editar el registro</button></td></tr>';
+    $('editar').onclick = () => abrir(f);
+  }
+};
+function abrir(f) {
+  S.factura = f; ver('busqueda', false); ver('edicion', true); ver('cuentas', true);
+  ver('soportes', false);
+  const n = C.facturas[f], t = $('renglones'); t.innerHTML = '';
+  for (let k = 0; k < n; k++) {
+    const nombre = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:j_idt333`;
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td><div class="ui-selectonemenu" data-opciones="Glosa 996 (GI = 0)|' +
+      'Glosa 998 (GI = 0)"><label class="ui-selectonemenu-label">Seleccione</label>' +
+      '<div class="ui-selectonemenu-trigger"><span class="ui-icon ui-icon-triangle-1-s">' +
+      '</span></div></div></td><td><input type="text" name="' + nombre + '"' +
+      (C.maxlength ? ' maxlength="' + C.maxlength + '"' : '') + '></td>';
+    t.appendChild(tr);
+    const g = S.guardado[nombre];
+    if (C.guarda_sin_enviar && g) tr.querySelector('input').value = g;
+    tr.querySelector('input').addEventListener('input', (e) => {
+      if (C.maxlength) e.target.value = e.target.value.slice(0, C.maxlength);
+      if (C.guarda_sin_enviar) S.guardado[nombre] = e.target.value;
+    });
+    menu(tr.querySelector('.ui-selectonemenu'));
+  }
+  $('importados').innerHTML = ''; S.importado = null; S.tipo = null;
+}
+$('tab-cm').onclick = (e) => { e.preventDefault(); ver('cuentas', true); ver('soportes', false); };
+$('tab-sa').onclick = (e) => { e.preventDefault(); ver('cuentas', false); ver('soportes', true); };
+$('importar').onclick = () => {
+  const a = $('archivo').files[0]; if (!a) return;
+  S.importado = a.name; S.eventos.push('importo');
+  $('importados').innerHTML = '<div class="ui-radiobutton"><span class="ui-radiobutton-icon">' +
+    '</span></div>' + a.name + ' <input type="text" id="tipo"><ul id="tipos"></ul>';
+  $('tipo').oninput = () => {
+    const ul = $('tipos'); ul.innerHTML = '';
+    if ($('tipo').value.toLowerCase().startsWith('det')) {
+      ['Detalles de cargos. En el caso de los servicios', 'Epicrisis'].forEach(o => {
+        const li = document.createElement('li'); li.setAttribute('role', 'option');
+        li.textContent = o; li.onclick = () => { S.tipo = o; ul.innerHTML = ''; };
+        ul.appendChild(li);
+      });
+    }
+  };
+};
+$('enviar').onclick = () => {
+  const filas = [...document.querySelectorAll('#renglones tr')].map(tr => ({
+    opcion: tr.querySelector('.ui-selectonemenu').dataset.valor || '',
+    observacion: tr.querySelector('input').value}));
+  const g = $('growl'); g.style.display = 'block';
+  if (!filas.length || filas.some(f => !f.opcion || !f.observacion) || !S.importado || !S.tipo) {
+    g.textContent = 'Error: debe diligenciar los datos obligatorios'; return;
+  }
+  S.enviado = {factura: S.factura, filas: filas, archivo: S.importado, tipo: S.tipo};
+  S.eventos.push('envio'); g.textContent = C.respuesta;
+};
+</script></body></html>
+"""
+
+
+@pytest.fixture
+def sie(tmp_path, monkeypatch):
+    """Un navegador de verdad abierto en el SIE imitado. `sie(**conf)` lo arma."""
+    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
+    html = tmp_path / "sie.html"
+    html.write_text(SIE_IMITADO, encoding="utf-8")
+    monkeypatch.setattr(rad, "URL_SIE", html.as_uri())
+    monkeypatch.setattr(rad, "ESPERA_MS", 4_000)
+    monkeypatch.setattr(rad, "ESPERA_PREGUNTA_MS", 300)
+    monkeypatch.setattr(rad, "ESPERA_OPCIONES_MS", 1_500)
+    pw = sync_playwright().start()
+    try:
+        navegador = pw.chromium.launch()
+    except Exception as e:  # noqa: BLE001
+        pw.stop()
+        pytest.skip(f"no arrancó el navegador: {e}")
+    paginas = []
+
+    def abrir(**conf):
+        conf.setdefault("facturas", {"HUS566059": 3})
+        page = navegador.new_page()
+        page.add_init_script(f"window.SIE_CONF = {json.dumps(conf)};")
+        paginas.append(page)
+        rad.entrar(page, "900006037", "u", "c")
+        return page
+
+    yield abrir
+    for p in paginas:
+        p.close()
+    navegador.close()
+    pw.stop()
+
+
+@pytest.fixture
+def cola_y_pdf(monkeypatch, tmp_path):
+    pdf = tmp_path / "HUS0000566059.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%prueba\n")
+
+    class _Cola:
+        def cerrar(self):
+            pass
+
+    monkeypatch.setattr(rad, "_la_cola", lambda: _Cola())
+    monkeypatch.setattr(rad, "bajar_pdf_radicable", lambda cola, gid, factura, carpeta: pdf)
+    monkeypatch.setattr(rad.radicar, "evidencias", str(tmp_path / "evidencias"))
+    return pdf
+
+
+def _fila(n=3, **kw) -> dict:
+    return {
+        "radicacion_id": 1,
+        "glosa_id": 10117,
+        "factura": FACTURA,
+        "renglones": [_renglon(**kw) for _ in range(n)],
+    }
+
+
+def _estado(page) -> dict:
+    return page.evaluate("window.__sie")
+
+
+def test_con_clave_mala_no_entra(sie):
+    with pytest.raises(rc.SesionNoDisponible, match="DUSAKAWI_USER y DUSAKAWI_PASSWORD"):
+        sie(clave="otra")
+
+
+def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf):
+    page = sie()
+    importado_al_avisar = []
+
+    def avisar():
+        importado_al_avisar.append(_estado(page)["importado"])
+
+    radicado, pantallazo = rad.radicar(page, _fila(), avisar)
+    assert radicado == "7788" and Path(pantallazo).is_file()
+    assert importado_al_avisar == [None]  # el aviso va antes de «Importar»
+    enviado = _estado(page)["enviado"]
+    assert enviado["factura"] == "HUS566059"
+    assert enviado["archivo"] == "HUS0000566059.pdf"
+    assert enviado["tipo"].startswith("Detalles de cargos")
+    assert len(enviado["filas"]) == 3
+    assert all(
+        f == {"opcion": "Glosa 996 (GI = 0)", "observacion": EN_UN_RENGLON}
+        for f in enviado["filas"]
+    )
+
+
+def test_si_los_renglones_no_cuadran_no_toca_nada(sie, cola_y_pdf):
+    page = sie(facturas={"HUS566059": 2})
+    avisos = []
+    with pytest.raises(rc.RequierePersona, match="SIE muestra 2 renglón.*el motor tiene 3"):
+        rad.radicar(page, _fila(3), lambda: avisos.append(1))
+    assert avisos == [] and _estado(page)["enviado"] is None
+
+
+def test_si_sie_corta_la_observacion_no_envia(sie, cola_y_pdf):
+    page = sie(maxlength=60)
+    avisos = []
+    with pytest.raises(rc.RequierePersona, match="SIE cortó la observación del renglón 1"):
+        rad.radicar(page, _fila(), lambda: avisos.append(1))
+    assert avisos == [] and _estado(page)["enviado"] is None
+
+
+def test_la_factura_que_sie_no_muestra_la_mira_una_persona(sie, cola_y_pdf):
+    page = sie(facturas={"HUS999999": 3})
+    with pytest.raises(rc.RequierePersona, match="SIE no muestra la factura HUS566059"):
+        rad.radicar(page, _fila(), lambda: None)
+
+
+def test_si_sie_no_dice_que_quedo_queda_dudosa(sie, cola_y_pdf):
+    page = sie(respuesta="Se presentó una novedad, intente más tarde")
+    with pytest.raises(RuntimeError, match="SIE no confirmó el envío"):
+        rad.radicar(page, _fila(), lambda: None)
+
+
+def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):
+    page = sie()
+    evidencias = tmp_path / "ensayo"
+    evidencias.mkdir()
+    assert rad.ensayar(page, _fila(), evidencias) == 0
+    estado = _estado(page)
+    assert estado["enviado"] is None and estado["importado"] is None
+    assert "importo" not in estado["eventos"] and "envio" not in estado["eventos"]
+    (texto,) = evidencias.glob("ENSAYO_DUSAKAWI_HUS566059_lo_que_va.txt")
+    contenido = texto.read_text(encoding="utf-8")
+    assert "3 renglones" in contenido and "Glosa 996 (GI = 0)" in contenido
+    assert EN_UN_RENGLON in contenido
+    assert list(evidencias.glob("DUSAKAWI_HUS566059_ENSAYO_*.png"))
+
+
+def test_el_ensayo_avisa_si_sie_guardo_sin_enviar(sie, tmp_path):
+    page = sie(guarda_sin_enviar=True)
+    assert rad.ensayar(page, _fila(), tmp_path) == 1
+
+
+def test_el_ensayo_necesita_la_factura(capsys):
+    assert rad.main(["--ensayo"]) == 2
+    assert "--factura HUS0000566059" in capsys.readouterr().err
