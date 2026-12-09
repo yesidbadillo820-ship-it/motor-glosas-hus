@@ -18,16 +18,19 @@ chat ni por el repositorio. En PowerShell, con sesión normal, sin administrador
 
 ```powershell
 cd C:\motor-glosas\repo
-$u = Read-Host "Usuario de DUSAKAWI (el de SIE)"
+do { $u = (Read-Host "Usuario de DUSAKAWI (el de SIE)").Trim() } while (-not $u)
 [Environment]::SetEnvironmentVariable("DUSAKAWI_USER", $u, "User")
 $s = Read-Host "Clave de DUSAKAWI (no se ve al escribirla)" -AsSecureString
 $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
 [Environment]::SetEnvironmentVariable("DUSAKAWI_PASSWORD", [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b), "User")
 [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); Remove-Variable s, b, u
+if ([Environment]::GetEnvironmentVariable("DUSAKAWI_USER", "User")) { "Usuario guardado" } else { "Falta el usuario" }
 if ([Environment]::GetEnvironmentVariable("DUSAKAWI_PASSWORD", "User")) { "Clave guardada" } else { "No quedo guardada" }
 ```
 
-Si la clave cambia, se repite. El robot la lee del registro de Windows: la encuentra
+Las líneas se pegan una por una. En la pregunta del usuario se escribe el usuario con que
+se entra a SIE: si se oprime Enter sin escribirlo, la vuelve a hacer. El 09-12-2026 quedó
+vacío así, y el robot paró con «no está guardada la clave». Si la clave cambia, se repite. El robot la lee del registro de Windows: la encuentra
 aunque el agente de bots se haya abierto antes. Si DUSAKAWI le diera al hospital otro
 NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 
