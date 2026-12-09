@@ -250,6 +250,10 @@ class TestElCableadoNoSeSuelta:
             for n in ast.walk(arbol)
             if isinstance(n, ast.Assign)
             and any(isinstance(t, ast.Name) and t.id == "_evidencia_leida" for t in n.targets)
+            # 08-12-2026 (Fase 2 de la auditoría): la evidencia se arma en la etapa 1
+            # (`_leer_la_entrada`) y `analizar` la recibe de vuelta. Recibirla no es
+            # armarla otra vez.
+            and ast.unparse(n.value) != "_entrada.evidencia_leida"
         ]
         # 27-10-2026 (MP-13): la única suma permitida después es la página que
         # ubicó el MOTOR en los PDF radicados (`paginas_como_evidencia`), que la

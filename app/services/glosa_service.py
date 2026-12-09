@@ -7,6 +7,7 @@ import json
 import hashlib
 import asyncio
 import time
+from dataclasses import dataclass
 from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
@@ -16809,6 +16810,24 @@ def _olvidar_anthropic_sin_red() -> None:
     _anthropic_sin_red["motivo"] = ""
 
 
+@dataclass(frozen=True)
+class _LaEntrada:
+    """Lo que sale de la etapa 1 de `GlosaService.analizar` (`_leer_la_entrada`): las
+    nueve variables que el resto de `analizar` usa, con sus mismos nombres (sin el `_`
+    del principio). La lista de revisiones fallidas es la misma lista: `analizar` le
+    sigue agregando lo que se cae más abajo."""
+
+    revisiones_fallidas: list
+    few_shots: Optional[list]
+    pidio_la_cifra: bool
+    texto_base: str
+    evidencia_leida: str
+    fecha_servicio: object
+    rips_servicio: object
+    fecha_servicio_cierta: object
+    nota_fecha_rips: str
+
+
 class GlosaService:
     def __init__(
         self,
@@ -16921,17 +16940,23 @@ class GlosaService:
         else:
             self.gemini_dictamen = self.gemini
 
-    @_grab.grabar_analisis
-    async def analizar(
+    async def _leer_la_entrada(
         self,
         data: GlosaInput,
-        contexto_pdf: str = "",
-        contratos_db: dict = None,
-        few_shots: list[str] = None,
-        info_tarifa: dict = None,
-        hint_gestor: str = "",
-        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
-    ) -> GlosaResult:
+        contexto_pdf: str,
+        few_shots: list[str] | None,
+        hint_gestor: str,
+    ) -> "_LaEntrada":
+        """Etapa 1 de `analizar`: la entrada y la fecha del servicio.
+
+        08-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`):
+        «partir analizar sin cambiar comportamiento… No se reescribe: se muda». Esto son
+        los primeros renglones de `analizar`, movidos tal cual, con sus comentarios, en el
+        mismo orden y en el mismo punto (antes de escribir nada en `self`, por lo que
+        explica la nota de la fecha del servicio). `analizar` recibe de vuelta las mismas
+        nueve variables, con los mismos nombres, y sigue igual. Lo cuidan el contrato de
+        `analizar` (Fase 1) y el juego dorado.
+        """
         # 27-11-2026 (A3 del plan del fin de semana): las revisiones del motor que se
         # cayeron en este análisis. Con alguna, el escrito sale NO LISTO con su motivo
         # (`marcas_de_bloqueo.motivo_revision_fallida`). Antes quedaban en un
@@ -17014,6 +17039,41 @@ class GlosaService:
         # afirma la vigencia ni la tarifa del contrato (MG-12), igual que sin fecha.
         _fecha_servicio_cierta = _fecha_servicio if _rips_servicio is not None else None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        return _LaEntrada(
+            revisiones_fallidas=_revisiones_fallidas,
+            few_shots=few_shots,
+            pidio_la_cifra=_pidio_la_cifra,
+            texto_base=texto_base,
+            evidencia_leida=_evidencia_leida,
+            fecha_servicio=_fecha_servicio,
+            rips_servicio=_rips_servicio,
+            fecha_servicio_cierta=_fecha_servicio_cierta,
+            nota_fecha_rips=_nota_fecha_rips,
+        )
+
+    @_grab.grabar_analisis
+    async def analizar(
+        self,
+        data: GlosaInput,
+        contexto_pdf: str = "",
+        contratos_db: dict = None,
+        few_shots: list[str] = None,
+        info_tarifa: dict = None,
+        hint_gestor: str = "",
+        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
+    ) -> GlosaResult:
+        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
+        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
+        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
+        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
+        few_shots = _entrada.few_shots
+        _pidio_la_cifra = _entrada.pidio_la_cifra
+        texto_base = _entrada.texto_base
+        _evidencia_leida = _entrada.evidencia_leida
+        _fecha_servicio = _entrada.fecha_servicio
+        _rips_servicio = _entrada.rips_servicio
+        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
+        _nota_fecha_rips = _entrada.nota_fecha_rips
         # 11-11-2026 (batería masiva, tanda 3: M227, M269 y M300) — LA FILA DEL
         # ANEXO DE UN CONTRATO QUE NO REGÍA NO ES «LO PACTADO». La base de tarifas
         # no mira la vigencia, y el motor le decía a la IA «SIN CONTRATO PACTADO»
