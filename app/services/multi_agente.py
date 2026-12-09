@@ -621,10 +621,11 @@ def agente_conciliador(tono: str, etapa: str) -> dict:
         resultado["lineamientos"].append(
             "Incluir cita explícita al Art. 57 Ley 1438/2011 (plazo conciliación)."
         )
+        # 09-12-2026 (P-48, G-73): la frase de MG-07, la misma del prompt.
         resultado["lineamientos"].append(
-            "Cierre obligatorio: 'De persistir la ratificación sin acuerdo, la ESE HUS "
-            "se reserva el derecho de acudir ante las autoridades competentes para "
-            "resolver el conflicto en los términos de ley.'"
+            "Cierre obligatorio: 'Se solicita el levantamiento de la glosa ratificada; "
+            "de no hacerlo, se acudirá a la conciliación y, de ser necesario, a la "
+            "Superintendencia Nacional de Salud.'"
         )
     elif tono == "firme":
         resultado["lineamientos"].append(

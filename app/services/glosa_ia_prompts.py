@@ -6626,9 +6626,12 @@ def build_user_prompt(
             "    'CONFIGURA UN DESCONOCIMIENTO DEL MARCO CONTRACTUAL', 'SE INSTA AL PRONUNCIAMIENTO\n"
             "    DEFINITIVO'.\n"
             "  • Invoca explícitamente Art. 57 Ley 1438/2011: plazo para conciliación.\n"
-            "  • Cierre OBLIGATORIO con: 'De persistir la ratificación sin acuerdo en mesa de\n"
-            "    conciliación, la ESE HUS se reserva el derecho de acudir ante las autoridades\n"
-            "    competentes para resolver el conflicto en los términos de ley.'\n"
+            # 09-12-2026 (P-48, G-73): el cierre decía «la ESE HUS se reserva el
+            # derecho de acudir ante las autoridades competentes». Yesid aprobó
+            # cambiarlo por la frase de MG-07, la misma de los textos fijos.
+            "  • Cierre OBLIGATORIO con: 'Se solicita el levantamiento de la glosa ratificada;\n"
+            "    de no hacerlo, se acudirá a la conciliación y, de ser necesario, a la\n"
+            "    Superintendencia Nacional de Salud.'\n"
             "  • NO cruces la línea de lo hostil: sigue sin 'SE EXIGE', 'ACTO ABUSIVO', 'OBLIGA A'.\n"
         )
     elif tono_norm == "neutral":
@@ -6704,7 +6707,9 @@ def build_user_prompt(
     # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,
     # «como referencia»): con la tarifa del catálogo y no del contrato, este
     # bloque también la llamaba «Pactado», al lado del BLOQUE 1 que dice «no
-    # pactada». La acción que sugiere sigue igual: es la pregunta P-43.
+    # pactada». Desde MG-25 (26-11-2026) la acción es REVISAR. P-43 se resolvió el
+    # 09-12-2026 (G-73): el escrito que reconoce el excedente y aun así pide todo
+    # queda NO LISTO (`frenos_del_escrito.reconoce_el_excedente_y_pide_todo`).
     _rotulo_pactado = "Referencia " if referencia_no_pactada else "Pactado    "
     _vf = _parsear_valor_cop(valor_facturado)
     _vp = _parsear_valor_cop(valor_pactado)
