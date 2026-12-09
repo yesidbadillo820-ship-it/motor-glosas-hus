@@ -465,6 +465,11 @@ $('enviar').onclick = () => {
 };
 // Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
 if (C.sin_trazabilidad) $('tab-tz').remove();
+// Como en SIE el 09-12-2026: «Importar» sale después de escoger el archivo.
+if (C.importar_tras_escoger) {
+  ver('importar', false);
+  $('archivo').addEventListener('change', () => ver('importar', true));
+}
 // 09-12-2026: homeIps.xhtml abría «Respuesta Glosa 1» sin pedir la clave y sin sesión
 // (`directo`). «Salir» lleva a «Sesión Cerrada», con el botón que abre la entrada.
 $('volver').onclick = () => { ver('salida', false); ver('login', true); };
@@ -793,6 +798,15 @@ def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
     assert radicado == "7788" and "_ENVIO_" in pantallazo
     assert _estado(page)["enviado"]["factura"] == "HUS566059"
+
+
+def test_importar_sale_despues_de_escoger_el_pdf(sie, cola_y_pdf, tmp_path):
+    """09-12-2026: «Soportes Adicionales» solo traía «Seleccione» y «Ningún archivo
+    seleccionado»; «Importar» sale después de escoger el archivo. El ensayo no lo exige."""
+    assert rad.ensayar(sie(importar_tras_escoger=True), _fila(), tmp_path) == 0
+    page = sie(importar_tras_escoger=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and _estado(page)["enviado"]["archivo"] == "HUS0000566059.pdf"
 
 
 def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):

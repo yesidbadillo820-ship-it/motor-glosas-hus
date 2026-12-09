@@ -1262,6 +1262,11 @@ decida (mandamiento 9 de `CLAUDE.md`).
         la página de «Respuesta Glosa 1», la del enlace que mostró Yesid, que con la sesión
         abierta muestra la búsqueda. Cuando algo falla, el aviso dice en qué elemento y por
         qué, y deja el pantallazo «FALLO». La ventana muestra cada paso.
+      - → *Lo aplicó Claude, con lo que Yesid ya había mandado:* el ensayo no exige ver
+        «Importar» en «Soportes Adicionales». En su pegado de esa pestaña solo estaban
+        «Seleccione» y «Ningún archivo seleccionado», y en la grabación «Importar» salió
+        después de escoger el archivo. Yesid, ese día: «no me haga esperar mucho por un
+        error que es suyo porque yo le envie todo antes».
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los

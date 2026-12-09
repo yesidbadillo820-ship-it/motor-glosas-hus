@@ -126,6 +126,9 @@ no decía cuál ni dejó pantallazo. Por el tiempo, lo más probable es que fuer
 - si algo falla, el aviso dice en qué elemento y por qué, y deja el pantallazo «FALLO»;
 - la ventana muestra cada paso: entró, abrió la página, cuántos resultados dio la búsqueda
   y si abrió la factura.
+- el ensayo ya no exige ver «Importar» en «Soportes Adicionales». En lo que pegó Yesid esa
+  pestaña solo traía «Seleccione» y «Ningún archivo seleccionado», y en su grabación
+  «Importar» salió después de escoger el archivo: el ensayo habría parado ahí.
 
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
@@ -278,6 +281,8 @@ entidad»).
     la ventana;
   - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado guarda la sesión
     entre páginas, trae la página de «Respuesta Glosa 1» y puede taparse después de entrar.
-    Hay 62 pruebas (23 en el navegador);
-  - `tools/README_radicar_glosas_dusakawi.md` (paso 2 y el ensayo) y
+    «Importar» puede salir después de escoger el archivo. Hay 63 pruebas (24 en el navegador);
+  - `hay_donde_subir_el_soporte` (el ensayo) ya no exige «Importar», que en SIE sale
+    después de escoger el archivo;
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 2 y 7, y el ensayo) y
     `docs/DECISIONES_DEL_AUDITOR.md` (G-63).

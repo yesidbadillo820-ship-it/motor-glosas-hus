@@ -550,12 +550,14 @@ def subir_el_soporte(page, pdf: Path) -> None:
 
 
 def hay_donde_subir_el_soporte(page) -> bool:
-    """Para el ensayo: «Soportes Adicionales» tiene dónde escoger el PDF y el «Importar».
-    No escoge nada ni importa: vuelve a «Cuentas Médica»."""
+    """Para el ensayo: «Soportes Adicionales» tiene dónde escoger el PDF («Seleccione»). No
+    escoge nada: vuelve a «Cuentas Médica».
+
+    «Importar» no se busca aquí: en SIE sale después de escoger el archivo. El 09-12-2026 la
+    pestaña solo traía «Seleccione» y «Ningún archivo seleccionado» (lo que pegó Yesid), y en
+    su grabación oprimió «Importar» después de escogerlo. `subir_el_soporte` lo espera."""
     page.get_by_role("link", name="Soportes Adicionales").first.click()
-    hay = bool(page.locator("input[type=file]").count()) and bool(
-        page.get_by_role("button", name=re.compile(r"Importar")).count()
-    )
+    hay = bool(page.locator("input[type=file]").count())
     page.get_by_role("link", name="Cuentas Médica").first.click()
     return hay
 
@@ -857,8 +859,8 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     logger.info(f"  Lo que va en cada renglón, con la observación entera: {textos}")
     if not soportes:
         logger.warning(
-            "  ⚠ OJO: en «Soportes Adicionales» no encontré dónde escoger el PDF y el botón "
-            "«Importar» de la grabación. Avísele a Claude antes del piloto."
+            "  ⚠ OJO: en «Soportes Adicionales» no encontré dónde escoger el PDF («Seleccione» "
+            "en la grabación). Avísele a Claude antes del piloto."
         )
         return 1
     if queda != antes:

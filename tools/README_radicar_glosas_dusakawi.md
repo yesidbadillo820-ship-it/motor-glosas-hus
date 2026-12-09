@@ -63,8 +63,9 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
    quedó escrito: si SIE lo cortó, no sigue.
 6. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
-7. En **«Soportes Adicionales»** escoge el PDF radicable, oprime **«Importar»**, marca
-   el archivo y le pone el tipo **«Detalles de cargos»**.
+7. En **«Soportes Adicionales»** escoge el PDF radicable («Seleccione»), oprime
+   **«Importar»**, que sale después de escoger el archivo, marca el archivo y le pone el
+   tipo **«Detalles de cargos»**.
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
    **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
 9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
@@ -101,8 +102,8 @@ Desde la ventana de «Marcar radicada»: **«🧪 Ensayo sin guardar»** y, desp
 (`tools\AGENTE_BOTS.cmd`, sesión normal).
 
 El ensayo hace los pasos 1 a 5 en el **primer** renglón, mira que en «Soportes
-Adicionales» estén el campo del PDF y el «Importar», y sale sin subir nada ni oprimir
-«Enviar». Deja un pantallazo y un archivo con la observación entera. Después vuelve a
+Adicionales» esté dónde escoger el PDF («Seleccione»), y sale sin escoger ni subir nada y
+sin oprimir «Enviar». No busca «Importar», porque sale después de escoger el archivo. Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
 «Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
 
