@@ -1177,6 +1177,44 @@ preliminar.
   la descarga de la acreencia. Que no lo haya no prueba que no se envió: puede tener
   otro nombre o haber ido en papel (GC-06). Lo aclara la P-230, la copia del CD.
 
+## El libro CONCILIACION_GUANE.xlsx y el ZIP de facturación (09-12)
+
+Yesid subió `CONCILIACION_GUANE.xlsx`. Tiene además
+`D:\USUARIO CARTERA\Downloads\CONSOLIDADO FACTURACION.zip` (117 MB), que no subió. Lo
+de abajo dice lo que dicen las hojas del libro, no lo que muestran los documentos
+(GC-06).
+
+| Hoja | Qué trae |
+|---|---|
+| ACREENCIA | Las 4.395 facturas de la RCG2964 y una columna COINCIDENCIA contra las otras dos hojas. |
+| RECURSO REPOSICION | 64 facturas de cápita, con anticipo, facturado, glosa inicial, pendiente por legalizar y legalizado. |
+| EXPEDIENTE EJECUTIVO | 54 facturas con las mismas columnas. Todas están también en el recurso. |
+| ESCANER | 4.248 renglones: factura, paciente, valor, emisión, radicación, si tiene anexos y la observación. Parece el índice de lo escaneado, quizá del ZIP; está sin comprobar. |
+
+- **Las mismas facturas no dicen lo mismo en el recurso y en el expediente:** 36
+  diferencias en las 54. Son fechas de servicio corridas un mes, el contrato con «ICS01»,
+  valores con un dígito cambiado o con los dígitos en otro orden, y otros valores.
+- **36 facturas del expediente no están en la lista de la acreencia**, por $1.283.921.657
+  facturados y $186.108.608 de anticipo pendiente por legalizar. Hay que confirmar si se
+  reclamaron en otra acreencia: no lo decide Claude.
+- **La COINCIDENCIA falla en 4 facturas,** porque en el recurso tienen «CGU» delante.
+- **El ESCANER tiene 121 cosas para corregir** antes de usarlo como prueba, entre ellas 88
+  números repetidos y la 169742 por $386.608.015, cuando el recurso y el expediente dicen
+  $38.608.015.
+- **Solo 183 renglones del ESCANER están marcados con anexos.** Son los primeros que hay
+  que abrir en el ZIP.
+
+El detalle, con la fila de origen de cada dato y sin nombres de pacientes, está en
+`REVISION_CONCILIACION_GUANE_09122026.xlsx`. Va a `09_HALLAZGOS_E_INCONSISTENCIAS`. No
+está en el repositorio.
+
+**El ZIP se lee como origen 4,** solo para leer, como se dijo el 20-11:
+- se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
+- va de cuarto `--origen`, para que los otros tres conserven su número en la base;
+- el reconocimiento no repite lo que ya está en la base;
+- si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
+  GLOSADAS_SOPORTES. Con eso se rehacen las 1.344 por buscar.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR

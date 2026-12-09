@@ -1,0 +1,76 @@
+### auditoria guane comparta: el libro de conciliacion y el zip de facturacion (09-12)
+
+**09-12-2026.** Yesid subió `CONCILIACION_GUANE.xlsx`. También tiene
+`D:\USUARIO CARTERA\Downloads\CONSOLIDADO FACTURACION.zip`, de 117 MB, que no subió.
+Pidió: «ravisalo y ayudame a mirar que podemos sacar y como podemos trabajarlo».
+
+**Lo que trae el libro** (lo leyó Claude; las cifras son de sus hojas, no de los
+documentos):
+
+- **ACREENCIA:** 4.395 facturas, las mismas de la RCG2964, con una columna COINCIDENCIA
+  contra las otras dos hojas.
+- **RECURSO REPOSICION** (64 facturas) y **EXPEDIENTE EJECUTIVO** (54): las facturas de
+  cápita con sus anticipos (contratos 16827601191CS01, 16827601201CS01 y
+  16827601211CS01). Traen el anticipo, lo facturado, la glosa inicial, lo pendiente por
+  legalizar y lo legalizado.
+- **ESCANER:** 4.248 renglones con la factura, el paciente, el valor, las fechas de emisión
+  y de radicación, si tiene anexos y la observación. Parece el índice de lo escaneado,
+  quizá del ZIP: 4.248 PDF de unos 28 KB darían esos 117 MB. Está sin comprobar.
+
+**Lo que no cuadra:**
+
+- **Recurso contra expediente:** 36 diferencias en las mismas 54 facturas.
+  - 11 fechas de servicio corridas un mes y 3 que faltan en el recurso.
+  - 12 contratos escritos con «ICS01» en vez de «CS01».
+  - 4 valores con un dígito cambiado, por ejemplo $38.608.015 contra $36.608.015, y 2 con
+    los dígitos en otro orden, como $23.865.941 contra $23.685.941.
+  - 4 valores distintos.
+- **36 facturas del expediente ejecutivo no están en la lista de la acreencia.** Son
+  $1.283.921.657 facturados y $186.108.608 de anticipo pendiente por legalizar. Hay que
+  confirmar si se reclamaron en otra acreencia.
+- **10 facturas están solo en el recurso**, por $348.502.974 facturados.
+- **La COINCIDENCIA de la hoja falla en 4 facturas** (CGU181905, CGU181906, CGU183132 y
+  CGU183133). Están en el recurso con «CGU» delante, y la fórmula no las encontró.
+- **ESCANER**, con 121 cosas para corregir:
+  - 88 números repetidos, 16 de ellos con valores distintos;
+  - un número que no se lee («1}2149»);
+  - 18 fechas de radicación mal escritas («10-03-202»);
+  - 2 fechas de emisión fuera de 2019 a 2021;
+  - 4 valores con formato de fecha;
+  - la 169742 por $386.608.015, cuando el recurso y el expediente dicen $38.608.015.
+  - Además, 624 dicen «NO REPORTA» en la fecha de radicación.
+- **ESCANER contra ACREENCIA:** 270 facturas de la acreencia no tienen renglón en el
+  escáner, y 34 del escáner no están en la acreencia.
+- **Solo 183 están marcadas con anexos** (182 «SI» y una «S»). Son las primeras que hay
+  que abrir en el ZIP para la causal 8.1.
+
+Se le entregó `REVISION_CONCILIACION_GUANE_09122026.xlsx`, sin nombres de pacientes y
+con la fila de origen de cada dato. Va a
+`D:\AUDITORIA_GUANE_COMPARTA_2026\09_HALLAZGOS_E_INCONSISTENCIAS`. No está en el
+repositorio, porque trae los datos del caso.
+
+#### PENDIENTE
+
+- **Leer el ZIP como origen 4** (lo que ya decía «LO QUE SIGUE» del 20-11):
+  - se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
+  - se corre el reconocimiento con los cuatro orígenes, que no repite lo ya
+    inventariado;
+  - Yesid sube el `RESUMEN_PARA_EL_CHAT` nuevo, que solo trae cifras.
+  - Si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
+    GLOSADAS_SOPORTES, para rehacer las 1.344 por buscar.
+- **Para el apoderado** (no lo decide Claude, GC-06):
+  - si las 36 facturas del expediente fuera de la lista de la acreencia se reclamaron en
+    otra parte;
+  - cuál cifra vale donde el recurso y el expediente no dicen lo mismo.
+- Lo de antes: el CD (P-230), la búsqueda por paciente, el Anexo Técnico 5 y la revisión a
+  mano.
+
+#### LO QUE SIGUE
+
+- El resumen del reconocimiento del ZIP.
+
+#### CHANGELOG
+
+- Sin cambios de código.
+- `docs/AUDITORIA_GUANE_COMPARTA.md`: la sección del libro de conciliación y del ZIP.
+- El Excel se armó con un guion de una sola vez, fuera del repositorio.
