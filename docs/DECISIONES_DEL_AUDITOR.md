@@ -14724,9 +14724,6 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Se construye, como el de Horus. Falta hacerlo (lo hace Claude, con su prueba y
   en PR en borrador).*
-  → *Hecho en el código el 09-12-2026 (G-73, grupo E, lote 5:
-  `tools/radicar_glosas_genesis.py`). Falta el ensayo y el piloto de 1 factura en el PC,
-  con la orden de Yesid.*
 - **P-264 · Las direcciones de la ficha de Cartera para el correo de la respuesta
   (G-63).** Ocho entidades se contestan por correo con las direcciones de su ficha:
   ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SANITAS, SOS y SSS.

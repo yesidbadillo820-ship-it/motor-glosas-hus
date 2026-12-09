@@ -79,8 +79,8 @@ el nombre. Esa no la toma el robot, y la ventana lo dice con el nombre que trae.
 - `static/index.html`: PROTEGER (GENESIS) en «Radicar respuestas» y lo que hace el piloto.
 - `tests/test_tools/genesis_de_prueba.html`: la variante `?paginado=1`.
 - Docs: `tools/README_radicar_glosas_genesis.md` (nuevo), la guía (3.2, «Marcar radicada»),
-  la exposición, `docs/POR_VENCER.md`, `docs/ARQUITECTURA_V3_PILAR1_RPA.md` y el estado de
-  P-263 en `docs/DECISIONES_DEL_AUDITOR.md`.
+  la exposición, `docs/POR_VENCER.md` y `docs/ARQUITECTURA_V3_PILAR1_RPA.md`. El registro
+  no se toca: P-263 sigue diciendo «Falta hacerlo» hasta que se fusione, como los demás.
 - Pruebas nuevas:
   - `tests/test_tools/test_radicar_glosas_genesis.py` (31, con la copia de GENESIS);
   - `tests/test_services/test_cuv_y_rips.py` (29);
