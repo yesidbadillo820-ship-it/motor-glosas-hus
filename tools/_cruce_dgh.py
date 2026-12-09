@@ -154,11 +154,35 @@ def con_codigo_slnserpro(encabezados: list) -> list:
     return salida
 
 
+# ─── Nombres equivalentes (P-16) ─────────────────────────────────────────────
+#
+# El mismo servicio con dos nombres: la entidad escribe uno y el DGH el otro, y el
+# cruce los dejaba en MEDIA o en REVISAR. Yesid, 09-12-2026 (G-73, P-16): «Se crea
+# la lista con esas cuatro y las que usted agregue, solo con las parejas que usted
+# apruebe». Cada pareja es (el nombre que se deja, el que se cambia por él), ya sin
+# tildes. Una pareja nueva entra SOLO con la aprobación de Yesid, con su fecha: un
+# sinónimo equivocado cruza un servicio con otro, y eso es plata.
+NOMBRES_EQUIVALENTES: tuple[tuple[str, str], ...] = (
+    ("SODIO CLORURO", "SOLUCION SALINA"),
+    ("PARACETAMOL", "ACETAMINOFEN"),
+    ("METAMIZOL", "DIPIRONA"),
+    ("COLECALCIFEROL", "VITAMINA D3"),
+)
+_EQUIVALENTES = tuple(
+    (re.compile(r"\b" + re.escape(otro) + r"\b"), queda) for queda, otro in NOMBRES_EQUIVALENTES
+)
+
+
 def norm_desc(texto: object) -> str:
-    """MAYÚSCULAS, sin tildes, sin puntuación, espacios colapsados."""
+    """MAYÚSCULAS, sin tildes, sin puntuación, espacios colapsados, y con el nombre
+    de la lista de equivalentes (P-16): «ACETAMINOFEN 500 MG» queda «PARACETAMOL 500
+    MG», del lado de la entidad y del lado del DGH."""
     if texto is None:
         return ""
-    return " ".join(_RE_NO_ALFA.sub(" ", norm_header(texto)).split())
+    plano = " ".join(_RE_NO_ALFA.sub(" ", norm_header(texto)).split())
+    for patron, queda in _EQUIVALENTES:
+        plano = patron.sub(queda, plano)
+    return plano
 
 
 def palabras_desc(desc: str) -> set[str]:
@@ -347,6 +371,29 @@ def parecido_propio(ta: set[str], linea: "LineaDgh", peso: dict[str, float]) -> 
             continue
         mejor = max(mejor, 2 * ca * cb / (ca + cb))
     return mejor
+
+
+# ─── El código de glosa de 4 caracteres (P-22 SAVIA, P-81 SALUD TOTAL) ──────
+
+#: El consecutivo con que se completa un código de glosa de 4 caracteres.
+SUFIJO_DEL_CODIGO_DE_GLOSA = "01"
+_RE_CODIGO_DE_CUATRO = re.compile(r"[A-Z]{2}\d{2}")
+
+
+def completar_codigo_de_cuatro(codigo: object, sufijo: str = SUFIJO_DEL_CODIGO_DE_GLOSA) -> str:
+    """TA02 → TA0201: el código de glosa de 4 caracteres se completa con «01».
+
+    DGH pide el código de 6 (grupo, concepto y consecutivo). SAVIA lo manda de 4
+    desde siempre (P-22), y SALUD TOTAL lo mandó así en el lote del 13-10-2026
+    (TA02, SO34, CO07). Yesid los había completado a mano con «01» y DGH los
+    aceptó; el 09-12-2026 (G-73, P-81) dijo que el bot lo haga, como SAVIA. El
+    código que ya viene de 6 o más, o que no tiene la forma de dos letras y dos
+    números, se deja tal cual: no se adivina.
+    """
+    cod = str(codigo or "").strip().upper()
+    if _RE_CODIGO_DE_CUATRO.fullmatch(cod):
+        return cod + sufijo
+    return cod
 
 
 def variantes_codigo(cod: object) -> set[str]:
@@ -865,6 +912,7 @@ def resolver_servicio(
             ctx["codigo_preferido"] = orden[0][0]
 
     mejor, mejor_pts, mejor_motivos = None, 0.0, []
+    puntos: dict[int, float] = {}
     for linea in lineas:
         propio = propio_por_linea.get(id(linea), 0.0)
         pts, motivos = _puntuar(
@@ -881,8 +929,40 @@ def resolver_servicio(
         # A igualdad de puntaje, preferir una línea todavía no usada: la entidad
         # manda una objeción por unidad y el DGH tiene un renglón por unidad.
         pts_desempate = pts - min(linea.usos, 3) * 0.15
+        puntos[id(linea)] = pts
         if pts_desempate > mejor_pts:
             mejor, mejor_pts, mejor_motivos = linea, pts_desempate, motivos
+
+    # Regla 6 (09-12-2026, al hacer P-16): varios servicios DISTINTOS dan el valor y
+    # el nombre no desempata, porque se parece igual a los dos (para «SOLUCION
+    # SALINA», la bolsa de 100 ml y la de 500 ml al mismo precio). Ganaba el primero
+    # de la lista, en MEDIA y sin aviso. No se adivina: queda sin cruce, con la pista
+    # de entre cuáles, y el bot lo completa y lo marca en REVISAR (regla 3). El mismo
+    # servicio bajo dos códigos (mismo nombre en el DGH) no es un empate: se reparte.
+    if (
+        mejor is not None
+        and mejor_pts >= PUNTAJE_MINIMO
+        and ctx["codigos_con_ese_valor"] > 1
+        and formas
+        and not ctx["codigo_preferido"]
+        and any(x is mejor for x in con_ese_valor)
+    ):
+        rivales = [
+            x
+            for x in con_ese_valor
+            if x.codigo != mejor.codigo
+            and x.descripciones != mejor.descripciones
+            and abs(puntos.get(id(x), 0.0) - puntos.get(id(mejor), 0.0)) < 1e-9
+        ]
+        if rivales:
+            empatan = [mejor] + rivales
+            return Cruce(
+                motivos=", ".join(mejor_motivos),
+                puntaje=round(mejor_pts, 2),
+                aviso=AVISO_SIN_CRUCE,
+                candidato="empatan "
+                + " y ".join(f"{x.codigo} ({x.descripcion[:40]})" for x in empatan[:3]),
+            )
 
     if mejor is None or mejor_pts < PUNTAJE_MINIMO:
         return Cruce(
@@ -1195,6 +1275,98 @@ def avisos_de_omitidos(omitidos: list[dict], suma_objeciones: object) -> list[st
             f"{a_texto(sum(o['valor'] for o in sin_factura))}). Revíselos en el archivo "
             "de la entidad: puede ser una celda de FACTURA combinada con la de arriba."
         )
+    return avisos
+
+
+# ─── El total del archivo contra el de la entidad (P-04) ─────────────────────
+
+
+def aviso_del_total(lo_de_la_entidad: object, al_dgh: object, fuera: object = 0) -> list[str]:
+    """Si el archivo para el DGH no suma lo que trae la entidad, se dice (P-04).
+
+    Yesid, 09-12-2026 (G-73): «Sí, cada bot avisa si su total no cuadra (no cambia el
+    archivo)». El 24-09 al archivo de MUTUAL le faltaron $357.700 y solo se supo
+    sumando a mano: el total de la pantalla era la suma de lo que salió, así que un
+    renglón perdido no se notaba.
+
+    `lo_de_la_entidad` es la suma de lo que el bot leyó como objeción, antes de juntar
+    dobles glosas o poner topes; `al_dgh`, la del archivo terminado; `fuera`, lo que
+    quedó a la vista en «Para revisar» y no va en el archivo (los dobles de FAMISANAR,
+    las ratificaciones de MUNDIAL). Solo avisa: no cambia ningún valor (regla 5).
+    """
+    entidad = a_entero(lo_de_la_entidad)
+    va = a_entero(al_dgh)
+    afuera = a_entero(fuera)
+    diferencia = entidad - va - afuera
+    if diferencia == 0:
+        return []
+    cuenta = f"el archivo para el DGH suma {a_texto(va)}"
+    if afuera:
+        cuenta += f" y {a_texto(afuera)} quedaron fuera, en «Para revisar»"
+    return [
+        f"El total NO CUADRA: lo que trae la entidad suma {a_texto(entidad)}, {cuenta}. "
+        f"{'Faltan' if diferencia > 0 else 'Sobran'} {a_texto(abs(diferencia))} en el archivo. "
+        "Si un aviso de arriba no lo explica (una doble glosa juntada, el tope del copago), "
+        "falta o sobra un renglón: revíselo antes de subir."
+    ]
+
+
+# ─── Las hojas y las celdas combinadas del Excel de la entidad (P-19) ─────────
+
+#: Cuántas celdas combinadas se nombran en el aviso.
+_COMBINADAS_EN_EL_AVISO = 10
+
+
+def avisos_del_libro(ruta: Path) -> list[str]:
+    """Lo que el Excel de la entidad trae y el bot puede no ver (P-19).
+
+    Yesid, 09-12-2026 (G-73): «Que el bot lea todas las hojas y avise las celdas
+    combinadas, solo avisando: no cambia lo que entra sin que usted lo vea». El bot
+    toma las glosas de una sola hoja; si la entidad dejó glosas en otra pestaña, se
+    perdían sin aviso. Y una factura en una celda combinada hacia abajo solo vale en
+    su primera fila: las demás filas del grupo quedan sin factura (06-10-2026).
+
+    Lee todas las hojas solo para contar y avisar. No cambia nada de lo que entra.
+    Las celdas combinadas de una sola fila (un título) no se avisan.
+    """
+    try:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(str(ruta), data_only=True)
+    except Exception:  # noqa: BLE001 — si no abre, el bot lo dirá al leerlo
+        return []
+    avisos: list[str] = []
+    try:
+        con_datos: list[tuple[str, int]] = []
+        for ws in wb.worksheets:
+            n = sum(
+                1
+                for fila in ws.iter_rows(values_only=True)
+                if any(v is not None and str(v).strip() for v in fila)
+            )
+            if n:
+                con_datos.append((ws.title, n))
+        if len(con_datos) > 1:
+            hojas = ", ".join(f"«{t}» ({n} renglones)" for t, n in con_datos)
+            avisos.append(
+                f"El Excel de la entidad trae {len(con_datos)} hojas con datos: {hojas}. "
+                "El bot toma las glosas de una sola: revise que las otras no traigan "
+                "glosas de este lote."
+            )
+        for ws in wb.worksheets:
+            combinadas = [str(r) for r in ws.merged_cells.ranges if r.max_row > r.min_row]
+            if not combinadas:
+                continue
+            lista = ", ".join(combinadas[:_COMBINADAS_EN_EL_AVISO])
+            if len(combinadas) > _COMBINADAS_EN_EL_AVISO:
+                lista += f" y {len(combinadas) - _COMBINADAS_EN_EL_AVISO} más"
+            avisos.append(
+                f"La hoja «{ws.title}» tiene celdas combinadas hacia abajo ({lista}). Si una "
+                "es de FACTURA, solo vale en su primera fila: las demás filas del grupo "
+                "quedan sin factura y se avisan aparte. Revíselas en el archivo de la entidad."
+            )
+    finally:
+        wb.close()
     return avisos
 
 

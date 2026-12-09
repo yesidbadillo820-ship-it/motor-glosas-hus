@@ -149,14 +149,19 @@ def revisar_zip(contenido: bytes) -> Counter:
 
 
 def radicacion(
-    fuentes: Iterable[Fuente], ultima_glosa: dict[str, date]
+    fuentes: Iterable[Fuente],
+    ultima_glosa: dict[str, date],
+    recepciones: Optional[dict[str, object]] = None,
 ) -> tuple[dict[str, tuple[object, Optional[int]]], dict[str, str]]:
     """`control` para `generar_respuestas_glosas` y de qué fuente salió cada factura.
 
     Solo entran las facturas del paquete (`ultima_glosa`). De cada fuente, el renglón
     de la factura con la FECHA RECEPCION más nueva que no sea anterior a su última
     glosa; uno sin FECHA RECEPCION (la hoja de la BD de radicación) también sirve.
-    La primera fuente que la trae, manda."""
+    La primera fuente que la trae, manda.
+
+    `recepciones`, si se da, recibe la FECHA RECEPCION del renglón escogido de cada
+    factura: de ahí sale la recepción del paquete (P-172)."""
     coo = _importar("consolidar_coosalud")
     control: dict[str, tuple[object, Optional[int]]] = {}
     origen: dict[str, str] = {}
@@ -173,9 +178,11 @@ def radicacion(
                 recepcion is not None and (antes[2] is None or recepcion > antes[2])
             ):
                 candidatos[factura] = (rad, dias, recepcion)
-        for factura, (rad, dias, _rec) in candidatos.items():
+        for factura, (rad, dias, rec) in candidatos.items():
             control[factura] = (rad, dias)
             origen[factura] = fuente.etiqueta
+            if recepciones is not None and rec is not None:
+                recepciones[factura] = rec
     return control, origen
 
 
@@ -400,13 +407,28 @@ def armar(
 
         # 3. La radicación del hospital (CO-04) y la planilla única (CO-06).
         avisar("Buscando la radicación de cada factura en los libros de Cartera…")
-        control, origen = radicacion(fuentes, {f: (d or date.min) for f, d in ultima_glosa.items()})
+        recepciones: dict[str, object] = {}
+        control, origen = radicacion(
+            fuentes, {f: (d or date.min) for f, d in ultima_glosa.items()}, recepciones
+        )
         _guardar_control(salida.parent / ARCHIVO_RADICACION, control)
         sin_rad = [f for f in facturas if f not in control]
         avisar("Armando la planilla de VCO…")
+        # P-172: las que no tienen los días de Cartera (la hoja de la BD) se cuentan hasta
+        # la recepción del paquete, la que traen los libros para las demás facturas.
         h_rta, f_rta, res_rta = coo.generar_respuestas_glosas(
-            h_glo, f_glo, h_fac, f_fac, datetime.combine(fecha_cargue, datetime.min.time()), control
+            h_glo,
+            f_glo,
+            h_fac,
+            f_fac,
+            datetime.combine(fecha_cargue, datetime.min.time()),
+            control,
+            recepciones=recepciones,
         )
+        # Las que no tienen radicación de Cartera van sin respuesta (abajo): no cuentan
+        # entre las que se contaron hasta el paquete.
+        for clave in ("facturas_hasta_el_paquete", "facturas_sin_la_cuenta_de_cartera"):
+            res_rta[clave] = [f for f in res_rta.get(clave) or [] if f in control]
         pos = {h: i for i, h in enumerate(h_rta)}
         p_fact = pos["numero_factura"]
         sin_rad_set = set(sin_rad)
@@ -654,6 +676,17 @@ def armar(
                 "hallazgos": len(sin_rad),
             },
         }
+        rec_paquete = res_rta.get("recepcion_paquete")
+        resumen["radicacion"]["recepcion_paquete"] = (
+            rec_paquete.isoformat() if rec_paquete else None
+        )
+        resumen["radicacion"]["hasta_el_paquete"] = len(
+            res_rta.get("facturas_hasta_el_paquete") or []
+        )
+        for linea in coo.lineas_de_la_recepcion_del_paquete(
+            res_rta, "súbala con el ZIP en la hoja de radicación de Cartera de este paquete"
+        ):
+            resumen["avisos"].insert(0, linea)
         if res_rta.get("fecha_glosa_ilegible"):
             resumen["avisos"].insert(
                 0,

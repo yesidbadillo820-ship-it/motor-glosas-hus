@@ -1212,6 +1212,23 @@ todos los roles.
    casilla). Aclárelos con la entidad antes de subir el archivo a DGH: si los
    corrige, arme el archivo otra vez con el corregido. El archivo no se cambia:
    lleva todos sus renglones con sus valores.
+9. **Avisos de la tarjeta del resultado** (desde el 09-12-2026). Ninguno cambia el archivo:
+   - **«El total NO CUADRA»** (P-04): lo que trae la entidad suma una cosa y el archivo
+     para el DGH otra. Dice cuánto faltan o sobran. Si un aviso de arriba lo explica
+     (una doble glosa juntada, el tope del copago), está bien; si no, falta o sobra un
+     renglón.
+   - **Otras hojas con datos** (P-19): el Excel de la entidad trae más de una hoja con
+     datos, y el bot toma las glosas de una sola. Revise las otras.
+   - **Celdas combinadas hacia abajo** (P-19): una factura combinada solo vale en su
+     primera fila.
+   - En **EMSSANAR**, el PDF cuyos renglones no suman lo que dice su encabezado («NO
+     CUADRA») y el PDF repetido de la misma factura, que no se toma dos veces.
+   - Los nombres equivalentes (P-16): el cruce sabe que SODIO CLORURO = SOLUCIÓN SALINA,
+     PARACETAMOL = ACETAMINOFÉN, METAMIZOL = DIPIRONA y COLECALCIFEROL = VITAMINA D3. Una
+     pareja nueva entra solo con la aprobación de Yesid.
+   - Cuando dos servicios distintos de la factura valen lo mismo y el nombre se parece
+     igual a los dos (la bolsa de 100 ml y la de 500 ml), el cruce ya no escoge el
+     primero: lo completa y lo deja en «Para revisar» (regla 6).
 
 **Las reglas fijas del área, que el motor aplica y comprueba en cada archivo:**
 
