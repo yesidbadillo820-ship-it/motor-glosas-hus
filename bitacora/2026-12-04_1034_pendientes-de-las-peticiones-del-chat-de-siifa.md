@@ -58,6 +58,37 @@ Otro script contó los puntos de cada sección contra la tabla: suman 25.
 pidió. Queda como una de las dos opciones de la cuenta de cobro, en la nota
 `2026-12-02_1005_siifa-cuenta-de-cobro-de-noviembre.md`.
 
+**Revisión del 09-12: qué sigue pendiente de Socorro, Girón, Guane y el
+ISABU.** El auditor: «REVISAR QUE QUEDO PENDIENTE DE SOCORRO, GIRON, GUANE Y
+ISABU». Se cruzó la lista del 04-12 con lo que pasó después: el cargue del
+ISABU del 07-12 y sus cuentas del 09-12. En la bitácora de las otras sesiones
+no hay nada de estas IPS después del 04-12.
+- **Lo que se cerró:** el ISABU dejó de tener las 2.374 sin responder (se
+  cargaron 54.966 respuestas el 07-12) y ya tiene su cuenta de cobro
+  ($824.950, a Socicontrol CTA). Detalle en
+  `2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`.
+- **Lo que sigue igual en las tres clínicas,** porque no ha llegado ningún
+  archivo a este chat:
+  - las 351 devoluciones de SANITAS ($220.850.784): Socorro 308
+    ($216.757.697), Guane 40 ($3.906.869) y Girón 3 ($186.218). Vencieron el
+    27-11, contando desde el 22-11;
+  - los pendientes que se pidió bajar el 30-11;
+  - las ratificadas: la última revisión es del 24-11, y lo formulado de
+    enero a mayo nunca se revisó;
+  - Socorro: las 104 glosas ($4.830.741) que la clínica ahora acepta;
+  - Girón: el código de las devoluciones FE108237 y FE96275;
+  - Guane: las 4 de Salud Mía del 03-11;
+  - la cuenta de cobro de las clínicas: escoger el saldo ($90.280) o la
+    completa ($159.780).
+- **Lo que quedó abierto del ISABU:** el final de las cinco líneas de las
+  últimas 3.014, otro informe de pendientes, el texto de las 4 de «registro
+  previo», sus ratificadas y el argumento de las que fueron con la frase
+  general.
+- **Lo que no se sabe desde el chat:** cómo está SIIFA hoy. De las tres
+  clínicas no se ve nada desde el 25-11, y del ISABU desde el 07-12. Se le
+  dieron otra vez los comandos de pendientes y de ratificadas para las
+  cuatro, con el nombre de la IPS en cada archivo.
+
 #### PENDIENTE
 - Los 25 pendientes del Word. Los cuatro urgentes son:
   - las 351 devoluciones de las clínicas;
