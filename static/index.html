@@ -23158,7 +23158,7 @@ function paRespuestaSoportesHTML(d, op){
       notas.push('También nombran lo que preguntó y la inteligencia artificial no las vio: ' + _paPaginasDe(d.paginas_por_fuera) + '.');
     }
     // Las que no usan las palabras de la pregunta y pueden decirlo con otras
-    // («vacuna» → «toxoide», P-86; revisión del 19-10).
+    // que la lista de sinónimos médicos no tiene (P-86; revisión del 19-10).
     if((d.paginas_sin_ver_otras_palabras || []).length){
       notas.push('No usan las palabras de la pregunta y la inteligencia artificial no las vio (pueden decirlo con otras): ' + _paPaginasDe(d.paginas_sin_ver_otras_palabras) + '.');
     }
