@@ -12551,7 +12551,14 @@ def _es_dispensario_medico(eps: str) -> bool:
     """
     if not eps:
         return False
-    e = eps.upper().strip()
+    # 09-12-2026 (visto con P-48): se compara sin tildes. «DISPENSARIO MÉDICO»
+    # no contiene «DISPENSARIO MEDICO», y la glosa con tilde se contestaba como
+    # de una entidad sin contrato, con «A FALTA DE CONTRATO». El normalizador
+    # de pagadores ya lo trata como el mismo nombre (`mismos_nombres`).
+    import unicodedata as _ud
+
+    e = "".join(c for c in _ud.normalize("NFKD", str(eps)) if not _ud.combining(c))
+    e = e.upper().strip()
     # P-116: a otro dispensario (Bogotá, Bahía Málaga, naval, aéreo) no le cae
     # el texto fijo del de Bucaramanga.
     if _nombra_otra_unidad(e):

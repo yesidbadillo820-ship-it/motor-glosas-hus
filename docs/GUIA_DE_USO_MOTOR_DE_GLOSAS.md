@@ -1057,7 +1057,8 @@ Yesid pidió quitarlo por la tarde.
   caracteres que acepta el archivo.
 - **Dispensario:** el texto fijo de tarifa dice «EL MANUAL TARIFARIO SOAT RIGE
   SUPLETORIAMENTE», sin «A FALTA DE CONTRATO» (DS-09). En las demás entidades sin
-  contrato la frase sigue completa (MG-06).
+  contrato la frase sigue completa (MG-06). Y «DISPENSARIO MÉDICO», escrito con tilde,
+  ya se reconoce como el Dispensario: antes se contestaba como una entidad sin contrato.
 
 ### 3.6 Glosas ADRES
 

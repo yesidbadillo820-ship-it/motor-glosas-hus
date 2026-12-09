@@ -44,6 +44,15 @@ desde MG-25 (26-11): solo se le corrigió la nota que decía que P-43 seguía ab
 La pregunta de P-48 sobre la glosa inmotivada (¿art. 57 de la Ley 1438, o solo el
 Decreto 4747 y el CPACA?) no tenía propuesta. Por eso no se tocó.
 
+**De paso: el Dispensario escrito con tilde.** Buscando por dónde le salía al
+Dispensario el «A FALTA DE CONTRATO», salió la causa. En «Analizar», el Dispensario no
+pasa por ese texto fijo: tiene el suyo. Pero el motor no reconocía «DISPENSARIO
+MÉDICO», con tilde, como el Dispensario (sí reconocía «DISPENSARIO MEDICO»). Esa glosa
+se contestaba como la de una entidad sin contrato, con «A FALTA DE CONTRATO» y sin las
+reglas del Dispensario (DS-09). El normalizador de pagadores ya trataba los dos nombres
+como el mismo (`mismos_nombres`). Ahora el motor compara sin tildes. Otro dispensario
+(Bogotá, naval, aéreo) sigue sin ser el de Bucaramanga (P-116).
+
 **Lo que se vio de paso (no se tocó, sin orden):** los textos del área para COOSALUD
 (`tools/consolidar_coosalud.py`, seis textos) y el bot de FOMAG
 (`tools/responder_glosas_fomag.py`) también traen «SE DARÁ POR LEVANTADA LA…
@@ -81,10 +90,14 @@ de Yesid (NE-02).
   - `app/services/glosa_ia_prompts.py`: el cierre del tono firme;
   - `app/services/multi_agente.py`: el lineamiento del agente conciliador;
   - `app/services/salud_total_service.py`: la NOTA de TARIFA y de SOPORTE.
+- **El Dispensario con tilde.** `glosa_service._es_dispensario_medico` compara sin
+  tildes. Lo usan las ramas de tarifa de «Analizar» y `few_shot_gold`. Las 321 pruebas
+  de los archivos del Dispensario pasan.
 - **Guía:** un párrafo al final de 3.5 con lo que cambió en los escritos.
 - **Pruebas nuevas:**
   - `tests/test_services/test_el_escrito_que_reconoce_el_excedente.py` (13);
-  - `tests/test_services/test_los_textos_fijos_de_la_p48.py` (12).
+  - `tests/test_services/test_los_textos_fijos_de_la_p48.py` (13, una del Dispensario
+    con tilde).
 - **Prueba ajustada:** en `test_el_dictamen_no_amenaza_al_pagador.py`, la nota de una
   prueba que decía que los textos de Salud Total traen el levantamiento.
 - **Pruebas relacionadas:** 6.574 pasan y 9 se saltan, en 195 archivos más el juego

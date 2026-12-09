@@ -125,6 +125,16 @@ class TestElDispensario:
         t = self._texto("SANITAS")
         assert "RIGE SUPLETORIAMENTE A FALTA DE CONTRATO." in t
 
+    def test_con_tilde_tambien_es_el_dispensario(self):
+        # Visto con P-48: «DISPENSARIO MÉDICO» no se reconocía, y se contestaba como
+        # una entidad sin contrato.
+        from app.services.glosa_service import _es_dispensario_medico
+
+        assert _es_dispensario_medico("DISPENSARIO MÉDICO BUCARAMANGA")
+        assert _es_dispensario_medico("Dispensario Médico")
+        assert not _es_dispensario_medico("DISPENSARIO MÉDICO NIVEL II BOGOTÁ")
+        assert "A FALTA DE CONTRATO" not in self._texto("DISPENSARIO MÉDICO BUCARAMANGA")
+
     def test_otro_dispensario_no_es_el_de_bucaramanga(self):
         # P-116: a otro dispensario no le cae lo del de Bucaramanga.
         t = self._texto("DISPENSARIO MEDICO BOGOTA")
