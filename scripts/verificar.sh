@@ -48,7 +48,7 @@ echo
 # ── 1. El entorno ──────────────────────────────────────────────────────────
 # El 21-09 un contenedor nuevo amaneció sin NINGUNA dependencia y no corría ni
 # una prueba. Media hora de cavar. No vuelve a pasar: se comprueba y se instala.
-if ! python3 -c "import fastapi, sqlalchemy, pytest, pdfplumber" >/dev/null 2>&1; then
+if ! python3 -c "import fastapi, sqlalchemy, pytest, pdfplumber, pytest_cov" >/dev/null 2>&1; then
   azul "── Instalando lo que falta (una sola vez)"
   # feedparser y pywebpush no compilan con el setuptools de Debian y no los
   # necesita la batería: se instalan aparte si alguna vez hacen falta.
@@ -148,9 +148,19 @@ paso "Errores (ruff check F,W6)" $RUFF check . --select F,W6
 paso "Juego dorado (papeles reales, sin costo)" \
   python3 -m pytest tests/test_golden_set.py -q --no-header
 
-# ── 4. La batería completa ─────────────────────────────────────────────────
+# ── 4. La batería completa, midiendo la cobertura de glosa_service.py ──────
+# 07-12-2026, Fase 1.3 de la auditoría del motor de Yesid (del mismo día): «Medir
+# cobertura real de glosa_service.py y fijar un umbral que no baje. El CI falla
+# si la cobertura del módulo baja». Se mide solo ese archivo, donde vive
+# «analizar»: medir todo `app/` alarga la batería una cuarta parte (19 → 24 min
+# el 07-12). Después, tools/piso_de_cobertura.py compara con el piso guardado en
+# tests/golden/piso_de_cobertura.json: si bajó, el gate sale ROJO.
+# tools\VERIFICAR.cmd, el gate del PC, no la mide; allá dice por qué.
 if [ "$RAPIDO" -eq 0 ]; then
-  paso "Batería completa" python3 -m pytest -q -n auto --dist worksteal --no-header
+  paso "Batería completa (midiendo la cobertura de glosa_service.py)" \
+    python3 -m pytest -q -n auto --dist worksteal --no-header \
+    --cov=app.services.glosa_service --cov-report=
+  paso "La cobertura de glosa_service.py no bajó del piso" python3 tools/piso_de_cobertura.py
 else
   echo
   azul "── Batería completa: SALTADA (--rapido)"

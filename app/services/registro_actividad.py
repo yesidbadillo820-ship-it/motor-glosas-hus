@@ -187,6 +187,8 @@ NOMBRE_DE_LA_ACCION: dict[str, str] = {
     "ASEGURADORA_GUARDADA_COMO_EPS_DESHECHO": (
         "Deshizo el nombre de la aseguradora: vuelve a «SURA EPS»"
     ),
+    # Solo las del 19-11 al 09-12-2026: desde entonces el archivo se baja sin
+    # marcar nada (DGH-20), y esta nota ya no se escribe.
     "OBJECIONES_ACLARADAS": (
         "Bajó OBJECIONES con renglones negativos o en cero que dijo haber aclarado con la entidad"
     ),

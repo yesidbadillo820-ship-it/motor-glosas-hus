@@ -73,9 +73,9 @@ def _cabecera(scope: dict, nombre: bytes) -> Optional[bytes]:
     return None
 
 
-def dueno_del_token(scope: dict) -> Optional[str]:
-    """El correo que dice el token de la petición, o None si no trae uno
-    válido. Solo la firma: el usuario lo revisa `usuario_que_puede`."""
+def _datos_del_token(scope: dict) -> Optional[dict]:
+    """Lo que dice el token de la petición, o None si no trae uno con firma
+    válida."""
     from jose import JWTError, jwt
 
     from app.core.config import get_settings
@@ -85,10 +85,16 @@ def dueno_del_token(scope: dict) -> Optional[str]:
         return None
     cfg = get_settings()
     try:
-        datos = jwt.decode(valor[7:].strip(), cfg.secret_key, algorithms=[cfg.algorithm])
+        return jwt.decode(valor[7:].strip(), cfg.secret_key, algorithms=[cfg.algorithm])
     except JWTError:
         return None
-    sub = datos.get("sub")
+
+
+def dueno_del_token(scope: dict) -> Optional[str]:
+    """El correo que dice el token de la petición, o None si no trae uno
+    válido. Solo la firma: el usuario lo revisa `usuario_que_puede`."""
+    datos = _datos_del_token(scope)
+    sub = (datos or {}).get("sub")
     return str(sub) if sub else None
 
 
@@ -109,8 +115,11 @@ def usuario_que_puede(scope: dict) -> Optional[str]:
     from app.database import get_db
     from app.models.db import ROL_AUDITOR, ROL_COORDINADOR, ROL_SUPER_ADMIN, UsuarioRecord
 
-    correo = dueno_del_token(scope)
-    if correo is None:
+    from app.auth import token_sigue_vigente
+
+    datos = _datos_del_token(scope)
+    correo = str(datos.get("sub") or "") if datos else ""
+    if not correo:
         return None
     app = scope.get("app")
     fabrica = (getattr(app, "dependency_overrides", None) or {}).get(get_db, get_db)
@@ -122,10 +131,13 @@ def usuario_que_puede(scope: dict) -> Optional[str]:
             .filter(UsuarioRecord.email == correo, UsuarioRecord.activo == 1)
             .first()
         )
+        # 07-12-2026 (Fase 3.3): y que el token no se haya anulado al cerrar sesión o
+        # al cambiar la clave, igual que en la ruta (`get_usuario_actual`).
         puede = (
             usuario is not None
             and not getattr(usuario, "must_change_password", 0)
             and usuario.rol in (ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR)
+            and token_sigue_vigente(datos, usuario)
         )
     finally:
         if inspect.isgenerator(hecho):

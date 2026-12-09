@@ -572,6 +572,12 @@ class UsuarioRecord(Base):
     must_change_password = Column(Integer, default=0, nullable=False, server_default="0")
     # Timestamp del último cambio de password (para auditoría)
     password_changed_at = Column(DateTime(timezone=True))
+    # 07-12-2026 (Fase 3.3 de la auditoría de Yesid): la «vuelta» de las sesiones de la
+    # cuenta. Cada token de entrada lleva la vuelta con que se emitió (`ses`); cerrar
+    # sesión o cambiar la clave la sube, y todos los tokens anteriores dejan de servir
+    # (`app/auth.py`, `token_sigue_vigente`). Antes, cerrar sesión solo borraba el token
+    # del navegador, y cambiar la clave no botaba las sesiones abiertas.
+    version_de_sesion = Column(Integer, default=0, nullable=False, server_default="0")
     # 01-12-2026 (PN-96): cuándo pidió una clave nueva con «¿Olvidó su clave?»
     # de la entrada. Lo ve administración en Usuarios; se borra al ponerle o
     # cambiar la clave (app/services/clave_olvidada.py).

@@ -161,7 +161,7 @@
   <div class="cabecera-titulo"><h1>Pre-auditoría — el consolidado como base de datos</h1></div>
   <span class="hd-user" id="hd-user"></span>
   <a class="volver" href="/">← Motor de Glosas</a>
-  <button onclick="salir()">Cerrar sesión</button>
+  <button onclick="cerrarSesion()">Cerrar sesión</button>
 </header>
 
 <section class="pa-resumen" id="pa-resumen" aria-label="Cómo va la pre-auditoría"></section>
@@ -420,7 +420,7 @@ function avisoFirma(){
   var quien = (localStorage.getItem('hus_user') || '').trim();
   return '<div class="aviso aviso-info" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
     '<span>✍️ Quedará firmado por: <b>'+esc(quien || '(sin sesión)')+'</b></span>'+
-    '<a href="javascript:salir()" style="font-weight:700;text-decoration:underline">No soy yo — cambiar de usuario</a>'+
+    '<a href="javascript:cerrarSesion()" style="font-weight:700;text-decoration:underline">No soy yo — cambiar de usuario</a>'+
     '</div>';
 }
 function puedeRevertir(f){
@@ -448,6 +448,9 @@ document.addEventListener('DOMContentLoaded', function(){
   var c=document.getElementById('gd-consec');
   if(c) c.addEventListener('keydown', function(ev){ if(ev.key==='Enter') confirmarGenerarDev(); });
 });
+// 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
+// Solo cuando la persona lo pide. Cuando la sesión ya se cayó (un 401), la página llama a salir(), que solo limpia este navegador: no hay nada que anular, y una prueba del navegador vuelve a usar el mismo token.
+function cerrarSesion(){ try{ var _t = localStorage.getItem('hus_token'); if(_t) fetch('/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+_t},keepalive:true}).catch(function(){}); }catch(e){} salir(); }
 function salir(){ localStorage.removeItem('hus_token'); localStorage.removeItem('hus_user'); location.href='/'; }
 function authH(extra){ return Object.assign({'Authorization':'Bearer '+TOKEN}, extra||{}); }
 // El servidor no siempre manda el motivo como texto: cuando rechaza un dato lo

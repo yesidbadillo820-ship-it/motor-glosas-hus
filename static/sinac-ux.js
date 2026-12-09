@@ -68,8 +68,25 @@
     { id: 'action-focus', label: 'Activar Modo Enfocado', icon: '🎯', action: activarModoEnfocado },
     { id: 'action-blur', label: 'Salir de Modo Enfocado', icon: '🔓', action: desactivarModoEnfocado },
     { id: 'action-help', label: 'Mostrar atajos de teclado', icon: '⌨️', shortcut: '?', action: mostrarAtajos },
-    { id: 'action-logout', label: 'Cerrar sesión', icon: '🚪', action: () => { window.location.href = '/auth/logout'; } },
+    { id: 'action-logout', label: 'Cerrar sesión', icon: '🚪', action: cerrarSesionDesdeLaPaleta },
   ];
+
+  // 07-12-2026 (Fase 3.3 de la auditoría): «Cerrar sesión» de la paleta abría
+  // GET /auth/logout, que el motor no tiene (respondía 405) y no cerraba nada. Ahora usa
+  // el cierre de la página, que le avisa al motor y borra el token.
+  function cerrarSesionDesdeLaPaleta() {
+    if (window.V2 && typeof window.V2.cerrarSesion === 'function') return window.V2.cerrarSesion();
+    if (typeof window.cerrarSesion === 'function') return window.cerrarSesion();
+    try {
+      const t = localStorage.getItem('hus_token');
+      if (t) {
+        fetch('/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, keepalive: true })
+          .catch(() => {});
+      }
+      localStorage.removeItem('hus_token');
+    } catch (e) { /* sin almacenamiento: igual se va a la entrada */ }
+    window.location.href = '/';
+  }
 
   // 20-11-2026 (PN-63), Yesid: «Opciones que deben ocultarse al Gestor: Subir
   // Excel. Informes.» Lo que el menú ya no le muestra al gestor tampoco se le

@@ -1107,6 +1107,9 @@ def mesa_listar(
         # Las eliminadas no salen en la lista: se piden con estado=ELIMINADA.
         q = q.filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
     filas = q.order_by(MesaConciliacionRecord.id.desc()).limit(limite).all()
+    # Las cifras de todas las mesas con una sola consulta, no una por mesa (Fase 4.3 de la
+    # auditoría, 08-12-2026).
+    cifras = svc_mesa.resumenes(db, [m.id for m in filas])
     return [
         {
             "id": m.id,
@@ -1123,7 +1126,7 @@ def mesa_listar(
                 else None
             ),
             "eliminada_por": m.eliminada_por or "",
-            "resumen": svc_mesa.resumen(db, m.id),
+            "resumen": cifras[m.id],
         }
         for m in filas
     ]

@@ -299,6 +299,9 @@ bash scripts/verificar.sh    (contenedor o Linux)
 
 Corre formato, errores, el juego dorado y las más de 36.000 pruebas, y termina
 diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
+Desde el 07-12-2026 el del contenedor mide además la cobertura de
+`app/services/glosa_service.py`, y sale ROJO si baja de su piso
+(`tools/piso_de_cobertura.py`, Fase 1.3 de la auditoría de Yesid). El del PC no la mide.
 
 **No se espera al CI de GitHub.** Está caído y sin minutos. La batería se reparte
 entre los núcleos: con 4 núcleos tarda unos 15 minutos (medido el 02-12-2026,
@@ -406,6 +409,13 @@ Contexto adicional por flujo de trabajo (léelos cuando el tema aplique):
 - **Pruebas:** `pytest` (config en `pytest.ini`, tests en `tests/`). CI corre
   `ruff check . --select F,W6` + `ruff format --check .` + `pytest`. Antes de
   hacer commit, deja el código formateado con `ruff format` y sin errores F/W6.
+- **La estructura de la base la lleva Alembic (desde el 08-12-2026, Fase 4.1 de la
+  auditoría).** Una columna, una tabla o un índice nuevo va en una migración de
+  `alembic/versions/` (cómo se hace: `alembic/README`), y el arranque la aplica sola. No
+  se agrega un `ALTER TABLE` en `app/arranque/ciclo.py`: los que hay están congelados
+  (`tests/golden/alter_del_arranque.json`), y
+  `tests/test_models/test_el_esquema_lo_lleva_alembic.py` falla si el modelo cambia sin
+  su migración.
 - **Secretos:** nunca subir contraseñas ni claves. Las claves de los portales
   de la Suite Cartera HUS van en `config/entidades.credenciales.json` (local,
   no versionado).

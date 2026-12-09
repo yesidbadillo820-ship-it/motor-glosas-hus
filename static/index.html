@@ -748,7 +748,7 @@ header::after{
 html.embebida header{background:var(--bg-card);height:46px;padding:0 1rem;box-shadow:none;border-bottom:1px solid var(--border);justify-content:flex-end}
 html.embebida header::after{display:none}
 html.embebida .hdr-left,html.embebida #hdr-user,html.embebida #btn-install-pwa,
-html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="logout()"],
+html.embebida header .hdr-btn[onclick="toggleDark()"],html.embebida header .hdr-btn[onclick="cerrarSesion()"],
 html.embebida .sidebar-nav,html.embebida .sidebar-overlay,html.embebida .btn-menu-mobile,
 html.embebida #banner-festivo-global{display:none!important}
 html.embebida header .hdr-right{gap:.5rem}
@@ -1237,7 +1237,6 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .obj-por-aclarar{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-top:.8rem;font-size:.82rem;line-height:1.5}
 .obj-por-aclarar-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
 .obj-por-aclarar-tabla th,.obj-por-aclarar-tabla td{padding:.25rem .5rem;text-align:left;border-top:1px solid var(--border)}
-.obj-aclarado{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
 .im-fecha-ayuda{display:block;margin-top:.25rem;font-size:.75rem;color:var(--sds-text-muted,#64748b)}
 .im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
@@ -3646,7 +3645,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
       <button class="hdr-btn" id="btn-install-pwa" onclick="instalarPWA()" title="Instalar app" style="display:none"><svg class="i i-md" viewBox="0 0 24 24"><path d="M21 15V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V15"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
       <button class="hdr-btn" onclick="toggleFocusMode()" title="Modo focus (Esc para salir)" aria-label="Modo focus"><svg class="i i-md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg></button>
       <button class="hdr-btn" onclick="toggleDark()" title="Modo oscuro" aria-label="Cambiar modo"><svg class="i i-md" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
-      <button class="hdr-btn" onclick="logout()" title="Cerrar sesión" style="font-size:11px;font-weight:600">Salir</button>
+      <button class="hdr-btn" onclick="cerrarSesion()" title="Cerrar sesión" style="font-size:11px;font-weight:600">Salir</button>
     </div>
   </header>
 
@@ -9342,6 +9341,14 @@ async function doLogin(){
     }
   } catch(e){err.textContent='Error de conexión con el servidor';err.style.display='block';}
   btn.disabled=false;btn.textContent='Ingresar';
+}
+
+// Cerrar sesión porque la persona lo pidió: el botón «Salir» y las paletas.
+// 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
+// Solo cuando la persona lo pide. Cuando la sesión ya se cayó (un 401), la página llama a logout(), que solo limpia este navegador: no hay nada que anular, y una prueba del navegador vuelve a usar el mismo token.
+function cerrarSesion(){
+  try{ if(TOKEN) fetch('/auth/logout',{method:'POST',headers:authH(),keepalive:true}).catch(function(){}); }catch(e){}
+  logout();
 }
 
 function logout(){
@@ -16145,6 +16152,9 @@ async function enviarCambioPassword(){
       btn.disabled = false; btn.textContent = 'Cambiar contraseña';
       return;
     }
+    // 07-12-2026 (Fase 3.3): la clave nueva cierra las sesiones abiertas con la vieja.
+    // Esta pantalla sigue con el token nuevo que manda el motor.
+    if(d && d.access_token){ TOKEN = d.access_token; try{ localStorage.setItem('hus_token', TOKEN); }catch(e){} }
     document.getElementById('chpw-backdrop').style.display = 'none';
     CHPW_OBLIGATORIO = false;
     toast('✓ Contraseña actualizada','Use su nueva contraseña la próxima vez que ingrese','success');
@@ -16344,7 +16354,7 @@ var CP_ACCIONES = [
   {seccion:"Acciones", icono:"🎯", titulo:"Modo Focus", hint:"Ocultar UI para análisis profundo (Esc para salir)", accion:function(){cerrarCommandPalette();toggleModoFocus(true)}},
   {seccion:"Acciones", icono:"🧭", titulo:"Recorrido guiado", hint:"Un minuto por las funciones principales", accion:function(){cerrarCommandPalette();iniciarOnboarding()}},
   {seccion:"Acciones", icono:"🎉", titulo:"Qué hay de nuevo", hint:"Las últimas mejoras del motor", accion:function(){cerrarCommandPalette();abrirQueHayDeNuevo()}},
-  {seccion:"Acciones", icono:"🚪", titulo:"Cerrar sesión", hint:"Salir", accion:function(){cerrarCommandPalette();logout()}},
+  {seccion:"Acciones", icono:"🚪", titulo:"Cerrar sesión", hint:"Salir", accion:function(){cerrarCommandPalette();cerrarSesion()}},
   {seccion:"Acciones", icono:"🖥️", titulo:"Configurar RustDesk", hint:"Acceso remoto a su PC desde un coordinador", accion:function(){cerrarCommandPalette();configurarMiRustdesk()}},
   // Acciones admin (solo SUPER_ADMIN)
   {seccion:"Admin", icono:"🧪", titulo:"Test Sentry", hint:"Dispara error intencional", soloAdmin:true, accion:function(){cerrarCommandPalette();dispararSentryTest()}},
@@ -25397,6 +25407,7 @@ async function cargarDiagnostico(){
         'configuracion': 'Archivo de configuración',
         'volumen_fly': 'Carpeta de los soportes',
         'base_de_datos': 'Base de datos',
+        'esquema_de_la_base': 'Estructura de la base (Alembic)',
         'soportes_indexer': 'Índice de soportes',
         'anthropic': 'Anthropic (Claude)',
         'groq': 'Groq',
@@ -29864,7 +29875,7 @@ async function loadDashCobranza(){
 // El cruce lo hace el servidor
 // con los mismos bots de tools/, así que lo que se descarga acá es idéntico a
 // lo que sale por consola.
-var OBJ = { resultado: null, entidades: [], aclarado: false };
+var OBJ = { resultado: null, entidades: [] };
 
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
@@ -29929,7 +29940,6 @@ async function objProcesar(){
       ? 'la respuesta del motor llegó incompleta: vuelva a pulsar «Armar el archivo»'
       : _respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
-    OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
     objPintar(d);
     toast('Archivo armado', d.objeciones+' objeciones de '+d.entidad, 'success');
@@ -29946,8 +29956,7 @@ async function objDescargar(btn, cual){
   var previo = btn.textContent;
   btn.disabled = true; btn.textContent = 'Bajando…';
   try{
-    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual
-      + (OBJ.aclarado && cual !== 'cruce.xlsx' ? '?aclarado=1' : '');
+    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
@@ -30011,8 +30020,10 @@ function objLoQueFaltaDelServicio(d){
 
 // 19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
 // subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
-// los lista para eso». Mientras no se marque «Ya los aclaré con la entidad»,
-// el archivo para DGH (y el ZIP que lo lleva) no se baja; el respaldo sí.
+// los lista para eso». Hasta el 09-12-2026 el archivo para DGH y el ZIP no se
+// bajaban sin marcar «Ya los aclaré con la entidad». Ese día Yesid pidió
+// «quitale la prohibicion y que si se pueda descargar ese archivo» (DGH-20):
+// la lista queda como aviso y los botones, siempre encendidos.
 function objPorAclarar(d){
   var filas = (d && d.por_aclarar) || [];
   if(!filas.length) return '';
@@ -30022,26 +30033,17 @@ function objPorAclarar(d){
   }).join('');
   return '<div class="obj-por-aclarar" role="alert">'
     + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
-    + ' con valor negativo o en cero. El archivo de OBJECIONES no se baja hasta aclararlos. '
-    + 'Si la entidad los corrige, suba el archivo corregido. El archivo no se cambió: lleva todos sus renglones.'
+    + ' con valor negativo o en cero. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
+    + 'Si la entidad ' + (filas.length === 1 ? 'lo corrige' : 'los corrige') + ', arme el archivo otra vez con el corregido.'
     + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
     + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'
     + '<tbody>' + cuerpo + '</tbody></table></div>'
     + (filas.length > 200 ? '<div>Se muestran los primeros 200.</div>' : '')
-    + '<label class="obj-aclarado"><input type="checkbox" id="obj-aclarado" onchange="objMarcarAclarado(this.checked)"'
-    + (OBJ.aclarado ? ' checked' : '') + '> Ya los aclaré con la entidad: van así</label>'
     + '</div>';
-}
-
-function objMarcarAclarado(si){
-  OBJ.aclarado = !!si;
-  document.querySelectorAll('[data-necesita-aclarar]').forEach(function(b){ b.disabled = !OBJ.aclarado; });
 }
 
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
-  var falta = !!((d.por_aclarar || []).length) && !OBJ.aclarado;
-  var apagado = falta ? ' data-necesita-aclarar="1" disabled' : ' data-necesita-aclarar="1"';
 
   var reglas = d.reglas_ok
     ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
@@ -30074,9 +30076,9 @@ function objPintar(d){
     + avisos
     + objPorAclarar(d)
     + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
-    +   '<button class="btn btn-primary"' + apagado + ' onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
+    +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
-    +   '<button class="btn btn-ghost"' + apagado + ' onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
+    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
     + objLoQueFaltaDelServicio(d)
     + '</div>';
@@ -39754,7 +39756,8 @@ function _spotComandos(query){
       icon:'🚪', label:'Cerrar sesión',
       sub:'Borra el token y vuelve al login',
       run:function(){
-        if(typeof logout === 'function') logout();
+        if(typeof cerrarSesion === 'function') cerrarSesion();
+        else if(typeof logout === 'function') logout();
         else { try{ localStorage.removeItem('hus_token'); }catch(e){} window.location.reload(); }
       }
     });

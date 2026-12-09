@@ -1278,6 +1278,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
     más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
 
   *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
+  - **Lo repitió el 07-12-2026, en la noche:** «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares».
+    → *Sin preguntar:* se sigue con lo pendiente sin esperar a que fusione los PR; él
+    los revisa después. *Lo que entiende Claude que no cambia:* cada lote va en su PR
+    en borrador con la batería VERDE, y lo que es de él (lo clínico, lo legal, la plata,
+    los robots de portal y las decisiones abiertas del registro) sigue siendo de él.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
 - **G-72 · Un solo script del oro, probado antes de entregarlo; no uno por foto.** Yesid,
   04-12-2026, después de recibir ese día un script nuevo y un PR por cada captura de
   TradingView: «si le subo mil fotos me va a abrir mil PR con mil SCRITP osea que mamada, la
@@ -2114,9 +2120,37 @@ fue precisando. Lo propio de cada entidad está en su frente.
     $454.300 (los CRIOPRECIPITADOS y los GLOBULOS ROJOS que FAMISANAR mandó
     dos veces, aunque su texto dice «F3 G3» y «F2 G2», y siete soluciones
     salinas). *Lo propuso Claude, como lectura de «por servicio».*
+- **DGH-20 · El archivo de OBJECIONES se baja aunque traiga renglones
+  negativos o en $0.** Yesid, el 09-12-2026, con la pantalla del lote de SALUD
+  TOTAL del 01-12 (138 objeciones, 3 facturas, $19.617.784), que listaba 5
+  renglones en $0 de la HUS0000581273 con TA0601 y tenía apagados el botón del
+  archivo y el del ZIP: «quitale la prohibicion y que si se pueda descargar ese
+  archivo». Cambia PN-59.
+  → *Sin preguntar:* el archivo para DGH y el ZIP se bajan siempre, sin marcar
+  nada.
+  - *Cómo quedó (lo propuso Claude, a partir de esa frase):*
+    - la pantalla sigue listando esos renglones en «Por aclarar con la
+      entidad» (factura, glosa, servicio y valor), como aviso y sin casilla;
+    - el motor ya no contesta «no se entrega todavía», y una pantalla vieja que
+      todavía mande `?aclarado=1` también baja el archivo;
+    - ya no se anota en «Auditoría» quién lo bajó, porque nadie declara nada;
+      las notas del 19-11 al 09-12 se siguen leyendo en claro;
+    - el aviso del lote («aclárelos con la entidad antes de subir el archivo a
+      DGH») no cambió;
+    - el archivo sigue sin tocarse: lleva todos sus renglones con sus valores
+      (regla 5).
+
+  *(09-12-2026 · chat de ese día, con la captura de la pantalla ·
+  `app/api/routers/objeciones_dgh.py`, `static/index.html` (`objPorAclarar`),
+  `tests/test_api/test_objeciones_negativas_no_frenan_la_descarga.py` ·
+  `bitacora/2026-12-09_0853_objeciones-dgh-el-archivo-se-baja-aunque-traiga-renglones-en.md`)*
 
 ### Ya no se hace (cambiado después)
 
+- Frenar la descarga del archivo de OBJECIONES y del ZIP mientras trajera
+  renglones negativos o en $0, hasta marcar «Ya los aclaré con la entidad: van
+  así» (PN-59, del 19-11 al 09-12-2026): desde el 09-12 vale DGH-20. La lista
+  de esos renglones sigue.
 - Dejar las dos glosas de códigos distintos de un servicio cuando entre las dos
   pasan lo facturado (del 23 al 25-11-2026): DGH suma los códigos de un
   servicio, y vale DGH-19 («Una, con la nota»).
@@ -7699,6 +7733,9 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
       (regla 5). Si la entidad los corrige, se sube el archivo corregido.
   - *Lo que no se tocó:* los bots de consola (`tools/organizar_objeciones_*.py`)
     arman el archivo sin pasar por la pantalla, y no lo frenan.
+  → *Cambió el 09-12-2026 (DGH-20):* Yesid pidió «quitale la prohibicion y que
+  si se pueda descargar ese archivo». El archivo y el ZIP se bajan sin marcar
+  nada; la lista de esos renglones sigue, como aviso.
 
   *(19-11-2026 · chat de ese día · `app/services/objeciones_dgh_service.py`
   (`renglones_por_aclarar`), `app/api/routers/objeciones_dgh.py`,
@@ -11336,7 +11373,7 @@ aquí y pasa a su frente.
   *Mientras tanto:* solo se avisa; no se saca ni se cambia ningún renglón.
   *(24-10-2026 · `bitacora/2026-10-24_1230_inventario-del-24-10-arreglos-en-todo-el-motor.md` · lo propuso Claude · decide Yesid)*
   → *Resuelta el 19-11-2026.* Yesid escogió «Aclararlos antes de subir»
-  (PN-59).
+  (PN-59). Desde el 09-12-2026 la lista ya no frena la descarga (DGH-20).
 
 - **P-124 · SEGUROS MUNDIAL: el código de glosa, el SOAT y el «MED».**
   MUNDIAL manda la causal con el código viejo de la Res. 3047, de cuatro
@@ -14315,9 +14352,67 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        los gestores quedaban sin sesión a mitad de turno. Acortarla obliga a renovarlo sin
        que el gestor lo note.
     4. SQLite o PostgreSQL: el mismo plan dice que se decide con los números de la Fase 4.
+    5. *(07-12-2026, en la noche)* Si el gate del PC (`tools\VERIFICAR.cmd`) también
+       mide la cobertura. *Mientras tanto (lo propuso Claude):* solo la mide el del
+       contenedor (`scripts/verificar.sh`). OpenCode le da 20 minutos al del PC y medir
+       alarga la batería; además, en Windows se saltan otras pruebas y el número no sería
+       el mismo.
 
   *(07-12-2026 · este chat ·
   `bitacora/2026-12-07_0942_auditoria-del-motor-de-yesid-lo-que-se-comprobo-y-la-fase-0.md`)*
+  - *07-12-2026, en la noche.* Después del informe de esa tarde, que terminaba en «La
+    Fase 1 arranca cuando usted diga dónde entra el plan», Yesid escribió: «Sigue». *Lo
+    entendió Claude* como seguir con lo pendiente, sin parar (G-71), e hizo la Fase 1
+    (1.2 y 1.3) en la rama `opencode/auditoria-fase-1`. El punto 1 (antes de F14,
+    después o a la par) sigue siendo de él: F14 necesita el PC, y la Fase 1 no la
+    estorba. La Fase 2 (partir `analizar`) no arranca sin su orden.
+    *(07-12-2026 · chat de la medición del gate ·
+    `bitacora/2026-12-07_2033_fase-1-de-la-auditoria-el-contrato-de-analizar-y-el-piso-de-.md`)*
+  - *07-12-2026, en la noche, después de la Fase 1.* Yesid: «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares». Claude siguió
+    con la Fase 3 (rama `opencode/auditoria-fase-3`, sección 3c de la guía), sin tocar lo
+    que es de él: la duración de la sesión (punto 3) y SQLite o PostgreSQL (punto 4).
+    Para el punto 2, *mientras tanto (lo propuso Claude):* el programador apagado a
+    propósito dice «apagado a propósito» y no cuenta como falla.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
+  - *08-12-2026, la Fase 4.1.* Claude dejó la estructura de la base en manos de Alembic
+    (rama `opencode/auditoria-fase-4`, sección 3d de la guía): la migración base
+    reproduce las 65 tablas desde cero, una prueba compara las dos bases y los ALTER del
+    arranque quedan congelados. El arranque sella la base del PC sin tocar tablas.
+    Falta el caso real: correr `tools\COMPARAR_LA_BASE.cmd` en el PC antes y después
+    del sellado. El punto 4 (SQLite o PostgreSQL) sigue siendo de él, con los números de
+    4.2, que necesitan el PC.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-4-1-de-la-auditoria-alembic-lleva-la-estructura-de-la-b.md`)*
+  - *08-12-2026, la Fase 5.* Contratos de respuesta en «respuestas enviadas» de la Bandeja,
+    «Refinar», «Corregir a mano» y la nota crédito; ninguna ruta tapa a otra (los
+    prefijos `/asistente` y `/sistema` se revisaron, y no había nada que mover); y las
+    213 marcas de pendientes eran, casi todas, la palabra «TODO» del español: en `app/`
+    no queda ninguna de programador (rama `opencode/auditoria-fase-5`, sección 3e).
+    Retirar las pantallas viejas, una por una, sigue siendo de él.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-5-de-la-auditoria-contratos-de-respuesta-rutas-y-marcas.md`)*
+  - *08-12-2026, la Fase 2.* Arriba quedó escrito que la Fase 2 «no arranca sin su
+    orden»: lo había entendido así Claude, con el «Sigue» del 07-12. *Lo entendió Claude*
+    después: la orden siguiente («Sigue implementaciones hasta corregir todo lo
+    solicitado…») incluye la Fase 2. Se hizo la primera etapa, una por PR como pide el
+    plan (rama `opencode/auditoria-fase-2`, sección 3f): los primeros 82 renglones de
+    `analizar`, mudados tal cual. Si Yesid prefiere que la Fase 2 espere, ese PR se
+    queda en borrador y no se sigue.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1415_fase-2-de-la-auditoria-etapa-1-la-entrada-de-analizar.md`)*
+  - *08-12-2026, la Fase 2, etapa 2.* Con esa misma orden, la etapa 2 (rama
+    `opencode/auditoria-fase-2-etapa-2`, sección 3g): la tarifa del contrato, la base
+    SOAT, las fechas y las páginas radicadas, 116 renglones de `analizar` mudados tal
+    cual, en su propio PR. Si Yesid prefiere que la Fase 2 espere, los dos PR se quedan
+    en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-2-de-la-auditoria-etapa-2-la-tarifa-y-las-fechas-de-ana.md`)*
+  - *08-12-2026, la Fase 4.3, segunda parte.* Los listados de conciliación, agenda y
+    radicación se contaron como los de glosas. La lista de mesas preguntaba a la base una
+    vez por cada mesa; ahora lo hace con una sola consulta, con las mismas cifras (rama
+    `opencode/auditoria-fase-4-3`, sección 3h).
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-4-3-de-la-auditoria-segunda-parte-la-lista-de-mesas-de-.md`)*
+  - *08-12-2026, la Fase 2, etapa 3.* Con esa misma orden, la etapa 3 (rama
+    `opencode/auditoria-fase-2-etapa-3`, sección 3i): los días hábiles y la
+    extemporaneidad, 97 renglones de `analizar` mudados tal cual, en su propio PR. Si
+    Yesid prefiere que la Fase 2 espere, los tres PR se quedan en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1750_fase-2-de-la-auditoria-etapa-3-los-dias-habiles-y-la-extempo.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
