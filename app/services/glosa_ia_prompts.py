@@ -3638,6 +3638,37 @@ def como_ofrecer_el_soporte(
     return sin_precisar
 
 
+# 09-12-2026 — P-61 (G-73). En la glosa de soportes que pide la orden médica o el resultado
+# («Ninguna norma, solo el ofrecimiento del soporte: no se cita lo que no aplica»), el módulo
+# SO no le manda a la IA citar la Res. 2284 y la Res. 1995 ni le describe la historia clínica.
+# Lo decide `la_glosa_pide_la_orden_o_el_resultado`, la misma función del user prompt.
+_SO_LA_HISTORIA_CLINICA = (
+    " La historia clínica es, para el hospital, la prueba documental idónea de la atención; "
+    "la Res. 1995/1999 (art. 1) la define como documento privado, obligatorio y sometido a "
+    "reserva, y no dice más que eso."
+)
+_SO_CITA_LAS_NORMAS = "• Cita Res. 2284/2023 (Manual Único, causales taxativas) y Res. 1995/1999."
+_SO_SIN_NORMA = (
+    "• No cites norma: la glosa pide la orden médica o el resultado, y la respuesta es el "
+    "ofrecimiento del soporte que se pide."
+)
+_SO_P3_CON_NORMAS = (
+    "P3 cita Resolución 1995/1999 (art. 1: define la historia clínica) + Art. 177 Ley\n"
+    "100/1993. Que la historia clínica\n"
+    "es la prueba documental idónea lo sostiene el hospital, no la resolución.\n"
+)
+_SO_P3_SIN_NORMA = "P3 ofrece el soporte que se pide, sin citar norma.\n"
+
+
+def _so_sin_norma(base: str) -> str:
+    """El módulo SO sin la orden de citar normas (P-61)."""
+    return (
+        base.replace(_SO_LA_HISTORIA_CLINICA, "")
+        .replace(_SO_CITA_LAS_NORMAS, _SO_SIN_NORMA)
+        .replace(_SO_P3_CON_NORMAS, _SO_P3_SIN_NORMA)
+    )
+
+
 def _ya_lo_preciso_la_entidad(
     base: str, regla_del_caso: bool, documento_que_precisa: str = ""
 ) -> str:
@@ -3664,6 +3695,7 @@ def get_system_prompt(
     fecha_hecho=None,
     regla_del_caso: bool = False,
     documento_que_precisa: str = "",
+    texto_glosa: str | None = None,
 ) -> str:
     """Retorna el system prompt especializado + régimen especial.
 
@@ -3687,6 +3719,9 @@ def get_system_prompt(
     base = SYSTEM_MAP.get(prefijo.upper(), SYSTEM_FA)
     if regla_del_caso or documento_que_precisa:
         base = _ya_lo_preciso_la_entidad(base, regla_del_caso, documento_que_precisa)
+    # P-61 (09-12-2026): `texto_glosa` es el mismo que recibe el user prompt.
+    if la_glosa_pide_la_orden_o_el_resultado(prefijo, texto_glosa):
+        base = _so_sin_norma(base)
     # La fecha del hecho decide QUÉ contrato aplica (la malla resuelve por
     # vigencia). Sin fecha se asume hoy, que era el comportamiento anterior.
     contrato = get_contrato(eps, fecha_hecho)

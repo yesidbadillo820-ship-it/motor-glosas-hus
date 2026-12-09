@@ -79,7 +79,10 @@ resultado:
 - a la IA no le llega ninguna norma: ni el bloque de normas con su texto (Res. 1995, 866 y
   2284), ni las dos del agente jurídico;
 - el prompt le dice que no cite norma y que la respuesta es el ofrecimiento del soporte;
-- los renglones que pedían «2 normas clave» o «fundamenta en la normativa» dicen lo mismo.
+- los renglones que pedían «2 normas clave» o «fundamenta en la normativa» dicen lo mismo;
+- el módulo de soportes del prompt del sistema, que en toda glosa SO mandaba «Cita Res.
+  2284/2023 … y Res. 1995/1999» y le describía la historia clínica, en este caso dice que
+  no se cita norma y que el párrafo 3 ofrece el soporte.
 
 Si la glosa también pide la historia clínica, la epicrisis o el RIPS, esas normas sí
 vienen al caso, y todo queda como antes. Sin el texto de la glosa, también.
@@ -132,14 +135,21 @@ de tres normas. Es un aviso amarillo, no frena la radicación, y no se tocó.
 - `app/services/glosa_ia_prompts.py` (P-61): `la_glosa_pide_la_orden_o_el_resultado`;
   `_sin_normas_de_otro_tema` devuelve la lista vacía en ese caso; el bloque
   `[FUNDAMENTO DE ESTA GLOSA]`; la regla 2 del aviso de expediente, la complejidad alta sin
-  PDF y el P2 de la complejidad baja dicen lo mismo. En `app/services/multi_agente.py`, el
-  agente jurídico de SO no pone las dos normas en ese caso.
+  PDF y el P2 de la complejidad baja dicen lo mismo; `get_system_prompt` recibe el texto de
+  la glosa (`texto_glosa`) y cambia tres frases del módulo SO (`_so_sin_norma`), con el
+  mismo texto que el user prompt en `glosa_service` y en `multi_codigo`. En
+  `app/services/multi_agente.py`, el agente jurídico de SO no pone las dos normas en ese
+  caso.
 - **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (12, dos de
   P-49), `tests/test_services/test_la_glosa_que_trae_su_liquidacion.py` (8, P-59) y
-  `tests/test_services/test_la_glosa_que_pide_la_orden_y_el_resultado.py` (25, P-61).
+  `tests/test_services/test_la_glosa_que_pide_la_orden_y_el_resultado.py` (31, P-61).
 - **Pruebas ajustadas por P-61:** dos controles de `test_bateria_9c39ebc3_normas.py` que
   usaban la N08 para mirar que la Res. 1995 seguía; ahora usan una glosa de soportes donde
   sí aplica.
+- **Pruebas ajustadas por P-59:** cuatro de `test_lo_que_mostro_la_bateria_b5dd_contrato.py`
+  y `..._contrato_revision.py` fijaban el párrafo de FAMISANAR «mientras Yesid decide» (R-01,
+  N06-F). Ya decidió: ahora piden que esas dos frases no salgan y que la de pacta sunt
+  servanda se quede.
 - **Pruebas ajustadas a la cifra del decreto:** `test_uvb.py`, `test_tarifa_liquidador.py`,
   `test_la_ficha_del_liquidador.py` (la del API y la de la pantalla),
   `test_liquidador_puente_cups.py` y `test_revision_j_smdlv.py`, que ahora pide la

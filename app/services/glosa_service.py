@@ -18687,6 +18687,8 @@ class GlosaService:
                     fecha_hecho=_fecha_hecho,
                     regla_del_caso=bool(_regla_auditor),
                     documento_que_precisa=_documento_precisado,
+                    # P-61 (09-12-2026): el mismo texto que recibe el user prompt.
+                    texto_glosa=texto_ia,
                 )
             # Fase 3: inyectar contexto de tarifa oficial si es TA con CUPS
             # conocido. Le da a la IA el valor EXACTO publicado (Res. 124/2026

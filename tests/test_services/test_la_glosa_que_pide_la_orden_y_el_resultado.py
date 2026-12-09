@@ -16,8 +16,13 @@ from __future__ import annotations
 import pytest
 
 from app.services.glosa_ia_prompts import (
+    _SO_CITA_LAS_NORMAS,
+    _SO_LA_HISTORIA_CLINICA,
+    _SO_P3_CON_NORMAS,
+    SYSTEM_SO,
     _sin_normas_de_otro_tema,
     build_user_prompt,
+    get_system_prompt,
     la_glosa_pide_la_orden_o_el_resultado,
 )
 from app.services.multi_agente import agente_juridico, orquestar_dictamen
@@ -107,6 +112,40 @@ class TestElMaterialDelPrompt:
         assert "[FUNDAMENTO DE ESTA GLOSA]" not in p
 
 
+class TestElModuloDeSoportes:
+    """El prompt del sistema de SO mandaba «Cita Res. 2284/2023 … y Res. 1995/1999»."""
+
+    def test_las_frases_que_se_cambian_estan_en_el_modulo(self):
+        # Si alguien reescribe el módulo SO, el cambio de P-61 dejaría de pegar.
+        for frase in (_SO_LA_HISTORIA_CLINICA, _SO_CITA_LAS_NORMAS, _SO_P3_CON_NORMAS):
+            assert frase in SYSTEM_SO
+
+    def test_la_glosa_de_la_bateria_no_recibe_la_orden_de_citar(self):
+        s = get_system_prompt("SO", "NUEVA EPS", texto_glosa=GLOSA_N08)
+        for frase in (_SO_LA_HISTORIA_CLINICA, _SO_CITA_LAS_NORMAS, _SO_P3_CON_NORMAS):
+            assert frase not in s
+        assert "No cites norma" in s and "P3 ofrece el soporte que se pide" in s
+
+    def test_con_el_documento_que_ya_preciso_la_entidad_tambien(self):
+        s = get_system_prompt(
+            "SO",
+            "NUEVA EPS",
+            documento_que_precisa="ORDEN MEDICA NI RESULTADO DEL HEMOGRAMA",
+            texto_glosa=GLOSA_N08,
+        )
+        assert _SO_CITA_LAS_NORMAS not in s and "No cites norma" in s
+
+    @pytest.mark.parametrize("texto", [None, GLOSA_CON_HISTORIA])
+    def test_sin_texto_o_con_la_historia_queda_como_antes(self, texto):
+        s = get_system_prompt("SO", "NUEVA EPS", texto_glosa=texto)
+        assert _SO_CITA_LAS_NORMAS in s and "No cites norma" not in s
+
+    def test_otra_familia_no_cambia(self):
+        assert get_system_prompt("FA", "NUEVA EPS", texto_glosa=GLOSA_N08) == get_system_prompt(
+            "FA", "NUEVA EPS"
+        )
+
+
 class TestElAgenteJuridico:
     def test_la_glosa_de_la_bateria_no_recibe_normas_primarias(self):
         jur = agente_juridico("SO0801", "NUEVA EPS", "INICIAL", GLOSA_N08)
@@ -133,7 +172,8 @@ class TestElAgenteJuridico:
 # ── De punta a punta: el prompt que recibe la IA en el motor ─────────────
 @pytest.mark.asyncio
 async def test_el_prompt_del_motor_no_le_da_normas(monkeypatch, banco_hus):
-    _, user = await _prompts_del_motor(monkeypatch, banco_hus, "NUEVA EPS", GLOSA_N08)
+    sistema, user = await _prompts_del_motor(monkeypatch, banco_hus, "NUEVA EPS", GLOSA_N08)
+    assert _SO_CITA_LAS_NORMAS not in sistema and "No cites norma" in sistema
     assert "[NORMATIVA CON TEXTO LITERAL" not in user
     assert "[FUNDAMENTO DE ESTA GLOSA]" in user
     jur = _bloque_del_agente_juridico(user)
@@ -143,7 +183,10 @@ async def test_el_prompt_del_motor_no_le_da_normas(monkeypatch, banco_hus):
 
 @pytest.mark.asyncio
 async def test_con_la_historia_clinica_el_motor_queda_como_antes(monkeypatch, banco_hus):
-    _, user = await _prompts_del_motor(monkeypatch, banco_hus, "NUEVA EPS", GLOSA_CON_HISTORIA)
+    sistema, user = await _prompts_del_motor(
+        monkeypatch, banco_hus, "NUEVA EPS", GLOSA_CON_HISTORIA
+    )
+    assert _SO_CITA_LAS_NORMAS in sistema
     assert "[FUNDAMENTO DE ESTA GLOSA]" not in user
     jur = _bloque_del_agente_juridico(user)
     assert "1995" in jur, jur
