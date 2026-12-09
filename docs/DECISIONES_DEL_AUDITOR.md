@@ -1165,6 +1165,15 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - **la grabadora** queda en la guía del robot como el paso a paso para cuando un
       portal cambie, con el aviso de borrar el renglón de la clave.
     *(`bitacora/2026-11-27_1607_auditoria-del-codigo-del-27-11-y-de-las-glosas-respondidas.md`)*
+  - **09-12-2026, DUSAKAWI (HUS0000566059).** La entidad no tiene robot y Claude le dijo
+    que subiera la respuesta en su portal (SIE). Yesid: «no, la idea es que se radique todo
+    desde el motor como ya se habia quedado claro en la bitacora».
+    - → *Sin preguntar:* a la entidad sin robot no se le dice al gestor «súbala en el
+      portal». Se le hace su robot, como el de Horus y el de SIMED, y sale desde «Marcar
+      radicada». Para hacerlo se pide lo que el robot necesita ver del portal: la
+      grabadora hasta el formulario, sin llenar, sin adjuntar y sin guardar, y los
+      pantallazos. Nunca se pide la radicación a mano para enseñarle.
+    *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
   pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin

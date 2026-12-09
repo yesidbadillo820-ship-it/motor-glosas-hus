@@ -49,6 +49,14 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
   «Analizar glosa».
 
 #### PENDIENTE
+- **El robot de DUSAKAWI (SIE) para la HUS0000566059** (Cabildos, $ 140.500, extemporánea:
+  34 días hábiles según el control de Cartera). Yesid: «no, la idea es que se radique todo
+  desde el motor» (G-63). El portal (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml)
+  no se alcanza desde la nube. Se le pidió la grabadora hasta el formulario, sin llenar,
+  sin adjuntar y sin guardar, con la grabación pausada mientras escribe la clave, y los
+  pantallazos de cada pantalla. Después: el robot, su portal de mentira para las pruebas,
+  el ensayo sin guardar y la de verdad desde «Marcar radicada».
+- CAPRESOCA 580908 tampoco tiene robot: va igual.
 - Anotar el GI-33-5826-2026 de la HUS0000565486 en el control de Cartera y en el registro
   de GI de Yesid.
 - El escrito de la HUS0000565486, ya enviado, dice «32 días hábiles». El control de Cartera
