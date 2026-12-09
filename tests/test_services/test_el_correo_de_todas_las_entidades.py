@@ -207,16 +207,24 @@ class TestElEnvio:
         db.refresh(g)
         assert g.workflow_state == "RESPONDIDA"
 
-    def test_confirmadas_sale_solo_a_las_marcadas_y_queda_radicada(self, client, db, correo):
+    def test_ni_confirmadas_por_el_gestor_salen_hasta_que_cartera_las_revise(
+        self, client, db, correo
+    ):
+        """P-264 (G-73, 09-12-2026). Yesid: «Cartera revisa las ocho direcciones antes del
+        primer envío real. No se manda nada "como está".» Antes, con la casilla del gestor
+        («confirmo_direcciones») el correo salía y la glosa quedaba radicada."""
         g = _de_la_ficha(db)
         r = _enviar(client, g.id, para=[FICHA[1]], confirmo_direcciones=True)
-        assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[FICHA[1]]]
-        m, texto, nombre, _ = _partes(correo.recibidos[0]["datos"])
-        assert m["Subject"] == f"RESPUESTA GLOSA {ASMET} " + GI
-        assert f"Señores {ASMET}," in texto and nombre == f"{g.factura}.pdf"
+        assert r.status_code == 409, r.text
+        detalle = r.json()["detail"]
+        assert detalle["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        assert "Cartera todavía no las ha revisado" in detalle["mensaje"]
+        assert (
+            "P-264" in detalle["mensaje"] and "La prueba al buzón sí se puede" in detalle["mensaje"]
+        )
+        assert correo.recibidos == []
         db.refresh(g)
-        assert g.workflow_state == "RADICADA_EN_EPS" and g.numero_radicado == GI
+        assert g.workflow_state == "RESPONDIDA" and not g.numero_radicado
 
     def test_la_prueba_no_pide_confirmar_y_nombra_solo_las_marcadas(self, client, db, correo):
         g = _de_la_ficha(db)
@@ -237,7 +245,10 @@ class TestElEnvio:
         assert _enviar(client, g.id).status_code == 200
         assert len(correo.recibidos) == 1
 
-    def test_el_paquete_tambien_pide_confirmar_y_respeta_las_marcadas(self, client, db, correo):
+    def test_el_paquete_tampoco_sale_con_las_de_la_ficha(self, client, db, correo):
+        """P-264: el paquete de «Radicar respuestas por entidad» tampoco sale con las
+        direcciones de la ficha, ni con la casilla del gestor; la prueba sí, y solo nombra
+        las marcadas."""
         a = _de_la_ficha(db, factura="HUS0000999911")
         b = _de_la_ficha(db, factura="HUS0000999912")
         cuerpo = {"glosa_ids": [a.id, b.id], "consecutivo": GI}
@@ -247,8 +258,16 @@ class TestElEnvio:
             "/radicacion/entidades/enviar-correo",
             json={**cuerpo, "para": [FICHA[0]], "confirmo_direcciones": True},
         )
+        assert r.status_code == 409 and r.json()["detail"]["motivo"] == "DIRECCIONES_POR_CONFIRMAR"
+        assert correo.recibidos == []
+        r = client.post(
+            "/radicacion/entidades/enviar-correo",
+            json={**cuerpo, "prueba": True, "para": [FICHA[0]]},
+        )
         assert r.status_code == 200, r.text
-        assert [x["para"] for x in correo.recibidos] == [[FICHA[0]]]
+        assert [x["para"] for x in correo.recibidos] == [[USUARIO]]
+        _, texto, _, _ = _partes(correo.recibidos[0]["datos"])
+        assert FICHA[0] in texto and FICHA[1] not in texto
 
 
 # ═══════════════════════════════════════════════════════════════════════
