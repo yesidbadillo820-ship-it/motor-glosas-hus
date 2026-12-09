@@ -20668,7 +20668,7 @@ function paNotaDeSoportes(glosaId, data){
   var renglones = paLoQueLeyoElMotor(data);
   var area = document.getElementById('result-area');
   if(!renglones.length || !area || !document.createElement) return;
-  var vieja = area.querySelector('.res-nota[data-glosa]');
+  var vieja = area.querySelector('.res-nota[data-glosa]:not([data-objetado])');
   if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
   var tarjeta = document.createElement('div');
   tarjeta.className = 'res-nota';
@@ -20676,6 +20676,24 @@ function paNotaDeSoportes(glosaId, data){
   tarjeta.setAttribute('data-glosa', String(glosaId));
   tarjeta.innerHTML = '<div class="res-nota-titulo">Los soportes de este re-análisis</div><ul>'
     + renglones.map(function(t){ return '<li>' + escHtml(t) + '</li>'; }).join('') + '</ul>';
+  area.insertBefore(tarjeta, area.firstChild);
+}
+
+// P-89 (Yesid, 09-12-2026, G-73): lo objetado guardado manda, y si el texto de la
+// glosa dice otra cifra, el re-análisis lo avisa en su propia tarjeta, arriba del
+// resultado. Es de esa glosa: al abrir otra se quita, como la de los soportes.
+function paNotaDeLoObjetado(glosaId, data){
+  var aviso = String((data || {}).aviso_objetado || '').trim();
+  var area = document.getElementById('result-area');
+  if(!aviso || !area || !document.createElement) return;
+  var vieja = area.querySelector('.res-nota[data-objetado]');
+  if(vieja && vieja.parentNode) vieja.parentNode.removeChild(vieja);
+  var tarjeta = document.createElement('div');
+  tarjeta.className = 'res-nota';
+  tarjeta.setAttribute('role', 'status');
+  tarjeta.setAttribute('data-glosa', String(glosaId));
+  tarjeta.setAttribute('data-objetado', '1');
+  tarjeta.innerHTML = '<div class="res-nota-titulo">Lo objetado</div><ul><li>' + escHtml(aviso) + '</li></ul>';
   area.insertBefore(tarjeta, area.firstChild);
 }
 
@@ -20750,7 +20768,7 @@ async function reanalizarConIA(glosaId, yaConfirmado, plata){
       if(String(window._glosa_id_actual || '') === String(glosaId)){
         // Cuando la glosa ya se volvió a pintar, lo que el motor leyó de los
         // soportes para este escrito (18-11-2026).
-        Promise.resolve(responderGlosa(glosaId)).then(function(){ paNotaDeSoportes(glosaId, data); });
+        Promise.resolve(responderGlosa(glosaId)).then(function(){ paNotaDeSoportes(glosaId, data); if(typeof paNotaDeLoObjetado === 'function') paNotaDeLoObjetado(glosaId, data); });
       }
       else paDictamenRehechoFuera(glosaId);
     }, 400);
@@ -21833,9 +21851,10 @@ function paOlvidarLaGlosaAnterior(){
   // «Volver a intentar» rehacía esa glosa encima de la nueva (revisión b, 19-10).
   var errViejo = document.querySelector ? document.querySelector('#result-area .res-error[data-glosa]') : null;
   if(errViejo && errViejo.parentNode) errViejo.parentNode.removeChild(errViejo);
-  // Y la nota de lo que el motor leyó de los soportes de esa glosa (18-11-2026).
-  var notaVieja = document.querySelector ? document.querySelector('#result-area .res-nota[data-glosa]') : null;
-  if(notaVieja && notaVieja.parentNode) notaVieja.parentNode.removeChild(notaVieja);
+  // Y las notas de esa glosa: lo que el motor leyó de los soportes (18-11-2026) y lo
+  // objetado (P-89, 09-12-2026).
+  var notasViejas = document.querySelectorAll ? document.querySelectorAll('#result-area .res-nota[data-glosa]') : [];
+  Array.prototype.forEach.call(notasViejas, function(n){ if(n.parentNode) n.parentNode.removeChild(n); });
   try{ buscarConceptosFactura(''); }catch(e){}
   var ficha = document.getElementById('ficha-asistente-ia');
   if(ficha){ ficha.style.display = 'none'; ficha.innerHTML = ''; }
@@ -32669,6 +32688,7 @@ async function exportarFormatoDGH(){
     hideLoading();
     // 19-11-2026: las glosas cuyo escrito trae instrucciones del motor (NO LISTO,
     // recuadro «⛔ EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR») no van en el archivo.
+    // Desde el 09-12-2026 (P-98) tampoco las que el motor dejó NO LISTO por otro motivo.
     var conInstr = parseInt(r.headers.get('X-Glosas-Con-Instrucciones')||'0',10)||0;
     if(conInstr>0){
       var facts = [];
@@ -32676,7 +32696,7 @@ async function exportarFormatoDGH(){
       var lista = facts.slice(0,6).join(', ') + (facts.length>6 ? ' y ' + (facts.length-6) + ' más' : '');
       toast('Formato DGH listo, pero incompleto',
         (conInstr===1 ? '1 glosa no va en este archivo' : conInstr+' glosas no van en este archivo') +
-        ': su escrito trae instrucciones del motor (está NO LISTO). Corríjalo y vuelva a descargar' +
+        ': el motor las dejó NO LISTO (su escrito trae instrucciones del motor o le falta algo). Corríjalas y vuelva a descargar' +
         (lista ? ': ' + lista + '.' : '.'),
         'warning',{duracion:20000});
     } else {

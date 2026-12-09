@@ -2034,8 +2034,13 @@ def _plata_del_escrito(
     # Si el motor leyó otra cifra, su plantilla de «Aceptar 100 %» la nombra, y
     # ese papel no se queda (abajo).
     _el_motor_leyo_otra = False
+    aviso_objetado = ""
     if objetado_guardado and float(objetado_guardado) > 0:
         _el_motor_leyo_otra = val_obj > 0 and abs(val_obj - float(objetado_guardado)) > 0.5
+        # P-89 (Yesid, 09-12-2026, G-73): manda lo guardado, y se avisa cuando el
+        # texto dice otra cifra. Lo guardado es lo que va al Excel del DGH.
+        if _el_motor_leyo_otra:
+            aviso_objetado = aviso_de_otra_cifra_en_el_texto(float(objetado_guardado), val_obj)
         val_obj = float(objetado_guardado)
         val_obj_codigo = val_obj_codigo if val_obj_codigo > 0 else val_obj
     # Lo que no se adivina (MP-08), con la misma regla de re-analizar: acepta
@@ -2129,7 +2134,19 @@ def _plata_del_escrito(
         "desc_resp_acept": desc_resp_acept,
         "dictamen_final": dictamen_final,
         "tipo_final": tipo_final,
+        "aviso_objetado": aviso_objetado,
     }
+
+
+def aviso_de_otra_cifra_en_el_texto(guardado: float, del_texto: float) -> str:
+    """P-89: el aviso cuando lo objetado guardado y el del texto de la glosa no son
+    la misma cifra. Manda lo guardado; el gestor decide si lo corrige."""
+    return (
+        f"La glosa tiene guardados {_pesos_col(guardado)} objetados, y el texto dice "
+        f"{_pesos_col(del_texto)}. El escrito y la plata se hicieron con lo guardado, que "
+        "es lo que va al Excel del DGH: si la cifra guardada está mal, corríjala en la "
+        "ficha de la glosa y vuelva a analizar."
+    )
 
 
 def aviso_de_choque_de_radicacion(guardada, del_formulario) -> str:
@@ -4640,7 +4657,10 @@ async def preview_glosa(
     # 28-10-2026 (prueba a mano de Yesid, caso 2): «$ 640.00» para una resonancia
     # se lee $ 640. La cifra no se cambia; si parece que le faltan los miles para
     # ese CUPS (o frente a lo facturado), la pantalla lo avisa. No va al papel.
-    from app.services.tarifas_oficiales import aviso_valor_objetado_bajo
+    from app.services.tarifas_oficiales import (
+        aviso_valor_objetado_bajo,
+        aviso_valor_objetado_negativo,
+    )
 
     # P-133 (MG-16: Yesid delegó en Claude las preguntas abiertas del motor, 28-10-2026): en una glosa de tarifa (TA) lo objetado suele ser la
     # diferencia, y un valor bajo no es señal de que falten los miles: ahí no avisa.
@@ -4655,6 +4675,11 @@ async def preview_glosa(
         )
     except Exception:  # noqa: BLE001 — un aviso nunca tumba la vista previa
         aviso_valor = ""
+    # P-143 (G-73): lo objetado en negativo se avisa primero, como en la importación.
+    try:
+        aviso_valor = aviso_valor_objetado_negativo(texto) or aviso_valor
+    except Exception as _e_neg:  # noqa: BLE001 — un aviso nunca tumba la vista previa
+        logger.warning(f"[PREVIEW] no se pudo mirar si lo objetado es negativo: {_e_neg}")
 
     contrato_info = None
     eps_para_contrato = eps_form or eps_detectada
