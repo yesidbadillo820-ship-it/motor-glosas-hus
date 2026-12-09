@@ -78,10 +78,8 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 #
 # Lo que NO toca, a propósito:
 # - la duración de la sesión (480 minutos): la decide Yesid (P-311, punto 3);
-# - las llaves de integración de los programas (`/auth/token-integracion`), que no
-#   llevan `ses`: se anulan desactivando la cuenta, como dice su ayuda. Si no, un
-#   programa como el que sincroniza los soportes se caería cuando alguien cerrara
-#   sesión con esa cuenta;
+# - las llaves de integración de los programas: desde el 09-12-2026 (P-199) ya no se
+#   emiten ni sirven (`token_sigue_vigente`);
 # - los tokens de antes de este cambio, que tampoco llevan `ses`: siguen sirviendo hasta
 #   que venzan (8 horas como mucho), para que nadie quede por fuera el día que se
 #   despliega.
@@ -109,8 +107,14 @@ def datos_del_token_de_sesion(usuario) -> dict:
 def token_sigue_vigente(datos: dict, usuario) -> bool:
     """Si el token no se anuló al cerrar sesión o cambiar la clave.
 
-    Un token sin `ses` (una llave de integración, o uno de antes del 07-12-2026) no se
-    mira aquí: lo cuidan su vencimiento y que la cuenta siga activa."""
+    Un token sin `ses` (uno de antes del 07-12-2026) no se mira aquí: lo cuidan su
+    vencimiento y que la cuenta siga activa.
+
+    09-12-2026 (P-199, punto 4; G-73): una llave de integración (`tipo` «integracion», de
+    hasta 730 días y sin clave) ya no entra. Yesid: «quite el escritorio remoto y la llave
+    de larga duración». Ya no se emiten, y las que se hayan dado dejan de servir."""
+    if (datos or {}).get("tipo") == TIPO_INTEGRACION:
+        return False
     ses = (datos or {}).get(LLAVE_DE_LA_SESION)
     if ses is None:
         return True

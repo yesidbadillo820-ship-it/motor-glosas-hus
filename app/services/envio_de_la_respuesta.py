@@ -931,7 +931,9 @@ def enviar_la_respuesta(
     la evidencia y, si es de verdad, la deja radicada con el GI y arma su carpeta.
 
     `para`: las direcciones que el gestor dejó marcadas (`a_quienes`); sin ellas, todas.
-    `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha.
+    `confirmo_direcciones`: el gestor revisó las de un correo armado con la ficha. Desde
+    el 09-12-2026 (P-264) ya no destraba el envío real: esas no salen hasta que Cartera
+    las confirme y pasen a la plantilla del correo.
     `excel`: el Excel que mandó la entidad, si su plantilla lo pide (SANITAS, PN-92):
     el motor lo llena con lo de la Bandeja y lo pega al correo.
 
@@ -1285,14 +1287,20 @@ def _enviar(
                 f"{'contesta' if len(de_otra) == 1 else 'contestan'} por correo. No salió nada.",
                 motivo="ENTIDADES",
             )
-    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas; y las de la ficha
-    # de Cartera, que ningún correo ha confirmado, solo si dijo que las revisó.
+    # 27-11-2026: solo a las direcciones que el gestor dejó marcadas.
+    # 09-12-2026 (P-264, G-73). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    # envío real. No se manda nada "como está".» Las de la ficha de Cartera, que ningún
+    # correo ha confirmado, ya no salen aunque el gestor diga que las revisó
+    # (`confirmo_direcciones` ya no destraba nada): primero Cartera las confirma y se pasan
+    # a la plantilla del correo (app/data/correo_de_respuesta_de_glosas.json), como las de
+    # FAMISANAR. La prueba al buzón sí se puede.
     cr = {**cr, "para": a_quienes(cr, para)}
-    if not prueba and cr.get("por_confirmar") and not confirmo_direcciones:
+    if not prueba and cr.get("por_confirmar"):
         raise NoSeEnvia(
-            f"Las direcciones de {entidad} salen de la ficha de Cartera, y ningún correo las "
-            "ha confirmado. Revíselas en la ventana (desmarque las que no sean de respuesta de "
-            "glosas) y confirme el envío. No salió nada. La prueba al buzón sí se puede.",
+            f"Las direcciones de {entidad} salen de la ficha de Cartera, y Cartera todavía no "
+            "las ha revisado. No se manda nada como está (P-264): cuando Cartera las confirme, "
+            "se pasan a la plantilla del correo y ahí sí sale. No salió nada. La prueba al "
+            "buzón sí se puede.",
             motivo="DIRECCIONES_POR_CONFIRMAR",
         )
     b = _el_buzon_listo(buzon, prueba)
