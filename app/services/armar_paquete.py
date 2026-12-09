@@ -692,6 +692,8 @@ def armar_factura(
         "mes": fila.get("mes", ""),
         "valor": fila.get("valor"),
         "f_factura": fila.get("f_factura"),
+        # P-184: de qué envío es (en Y: y en el DGH el trabajo va por envío).
+        "envio": fila.get("envio", ""),
         "carpeta": str(final),
     }
     if fila.get("piloto"):
@@ -952,6 +954,7 @@ def escribir_lista(
     cab = [
         "N°",
         "Factura",
+        "Envío",
         "Estado",
         "Valor",
         "Fecha de la factura",
@@ -983,6 +986,7 @@ def escribir_lista(
             [
                 i,
                 r.get("factura"),
+                r.get("envio") or None,
                 estado,
                 r.get("valor"),
                 r.get("f_factura"),
@@ -996,13 +1000,13 @@ def escribir_lista(
             ]
         )
         if estado == REVISAR:
-            hoja.cell(row=hoja.max_row, column=3).fill = PatternFill("solid", fgColor="FDE9D9")
+            hoja.cell(row=hoja.max_row, column=4).fill = PatternFill("solid", fgColor="FDE9D9")
         elif falsa:
-            hoja.cell(row=hoja.max_row, column=3).fill = PatternFill("solid", fgColor="FEE2E2")
-    for col, ancho in zip("ABCDEFGHIJKL", (5, 16, 12, 14, 14, 9, 10, 13, 70, 18, 18, 16)):
+            hoja.cell(row=hoja.max_row, column=4).fill = PatternFill("solid", fgColor="FEE2E2")
+    for col, ancho in zip("ABCDEFGHIJKLM", (5, 16, 12, 12, 14, 14, 9, 10, 13, 70, 18, 18, 16)):
         hoja.column_dimensions[col].width = ancho
     for fila in hoja.iter_rows(min_row=4):
-        fila[8].alignment = Alignment(wrap_text=True, vertical="top")
+        fila[9].alignment = Alignment(wrap_text=True, vertical="top")
     detalle = libro.create_sheet("ARCHIVOS")
     detalle.append(["Factura", "Archivo", "De dónde salió", "Tamaño (bytes)", "Qué pasó"])
     for r in resultados:

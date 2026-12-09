@@ -104,6 +104,23 @@
     );
   }
 
+  // ── De quién es «Lo que vence» (P-182, 09-12-2026) ───────────────────
+  // Yesid, G-73: «Las mías / Todas», como en la Bandeja. El motor aplica la regla
+  // de la Bandeja (bandeja_glosas._de_quien): al gestor le da lo suyo y lo de su
+  // equipo; coordinación escoge, y por defecto ve todo el hospital.
+  function deQuienEsLoQueVence(v) {
+    return v.alcance === 'mias'
+      ? 'Cuenta sus glosas y las de su equipo.'
+      : 'Cuenta las glosas de todo el hospital.';
+  }
+  function botonesDeQuien(v) {
+    if (!v.puede_ver_todas) return '';
+    return (
+      '<button type="button" data-alcance="mias" aria-pressed="' + (v.alcance === 'mias') + '">Las mías</button>' +
+      '<button type="button" data-alcance="todas" aria-pressed="' + (v.alcance === 'todas') + '">Todas</button>'
+    );
+  }
+
   // 17-11-2026 (RF-16), Yesid: «El sistema informa lo que está mal, pero no
   // ayuda suficientemente a solucionarlo». Arriba va el asistente: lo que hay
   // que resolver, con sus facturas y el detalle de cada una
@@ -120,7 +137,9 @@
       '<section class="v2-caja ar" id="ar" aria-labelledby="ar-t">' + V2.cargando('Leyendo lo que encontró el último informe…') + '</section>' +
       '<details class="v2-caja rd-plegado" id="rd-plegado"><summary>Las cifras del informe <small>lo radicado en Y: y en qué se convirtió, la evidencia, el recorrido y lo pendiente, por entidad</small></summary>' +
       '<section class="rd" id="rd" aria-labelledby="rd-t">' + V2.cargando('Leyendo el último informe de lo radicado…') + '</section></details>' +
-      '<h2 class="v2-seccion-titulo">Lo que vence</h2>' +
+      '<div class="pl-de-quien"><h2 class="v2-seccion-titulo">Lo que vence</h2>' +
+      '<span class="v2-cal-vistas oculto" id="pl-alcance" role="group" aria-label="De quién"></span></div>' +
+      '<p class="v2-tenue pl-de-quien-dice" id="pl-de-quien-dice"></p>' +
       '<div class="stat-grid" id="pl-tarjetas">' + V2.cargando() + '</div>' +
       '<div class="pl-cuenta" id="pl-cuenta"></div>' +
       '<h2 class="v2-seccion-titulo">Glosas en riesgo</h2><div class="v2-filtros" id="pl-filtro"></div><div id="pl-tabla">' + V2.cargando() + '</div>' +
@@ -136,13 +155,29 @@
         if (caja) radicado(caja);
       },
     });
-    seguro(api('/alertas/vencimientos')).then(function (v) {
+    function loQueVence(alcance) {
+      seguro(api('/alertas/vencimientos' + (alcance ? '?alcance=' + encodeURIComponent(alcance) : ''))).then(pintarLoQueVence);
+    }
+    loQueVence('');
+    function pintarLoQueVence(v) {
       var t = cont.querySelector('#pl-tarjetas');
       if (v._error) {
         V2.error(t, v._error);
         cont.querySelector('#pl-tabla').innerHTML = '';
         return;
       }
+      // P-182: de quién son las que se cuentan, y «Las mías / Todas» si puede escoger.
+      cont.querySelector('#pl-de-quien-dice').textContent = deQuienEsLoQueVence(v);
+      var deQuien = cont.querySelector('#pl-alcance');
+      deQuien.innerHTML = botonesDeQuien(v);
+      deQuien.classList.toggle('oculto', !deQuien.innerHTML);
+      deQuien.querySelectorAll('[data-alcance]').forEach(function (b) {
+        b.onclick = function () {
+          t.innerHTML = V2.cargando();
+          cont.querySelector('#pl-tabla').innerHTML = V2.cargando();
+          loQueVence(b.getAttribute('data-alcance'));
+        };
+      });
       var umb = v.umbrales || {};
       t.innerHTML =
         NIVELES.map(function (n) {
@@ -215,7 +250,7 @@
       filtro.querySelector('#pl-q').oninput = pintar;
       pintarCuenta();
       pintar();
-    });
+    }
     seguro(api('/radicacion/cola?limite=50')).then(function (c) {
       var caja = cont.querySelector('#pl-cola');
       if (c._error) {
