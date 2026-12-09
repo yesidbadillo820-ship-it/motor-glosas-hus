@@ -3626,6 +3626,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
       INICIAL y en la L de RATIFICADA. Una celda que ya trae algo no se cambia
       (P-197).
     *(`bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
+  - *09-12-2026 (Yesid, chat y preguntas con opciones):* el control de noviembre se
+    llenó con su registro `GI - GR - DEV.xlsx`. Él dijo a qué entidad fue cada GI: «si
+    coloque 5780 para mundial, 5781 bolivar, 5782 ppl, 5783 salud mia, 5784 salud total,
+    5785 sanitas, 5808 dispensario, 5803 famisanar, 5794 positiva, 5795 seguros, 5796
+    dispensario». En las preguntas con opciones escogió:
+    - para Salud Total, «PLATAFORMA». Su RTAGLOSA se sube al servidor de la entidad.
+      Los demás gestores escriben CORREO;
+    - para la HUS0000577180 (SALUD MIA, GI-33-5783), «Dejar la de Karen así». En el
+      control está a nombre de KAREN ORTIZ, con el GI-19-5757-2026.
+
+    → *Sin preguntar:*
+    - en el control, el medio de notificación de Salud Total es PLATAFORMA;
+    - la fila de otro gestor que ya trae su GI no se cambia, aunque Yesid haya sacado
+      otro GI para esa factura (como en P-197).
+
+    *(`bitacora/2026-12-09_0939_los-gi-de-yesid-en-el-control-de-noviembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
   renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
@@ -8861,6 +8877,40 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
+- **PN-98 · El correo de ASMET SALUD es el del 05-10-2026, a sus cuatro direcciones.**
+  Yesid, el 09-12-2026, con el pantallazo del correo que salió el 05-10-2026
+  (GI-19-5557-2026): «estos son los correos que tengo revisar si son los mismo que tiene
+  la plataforma». El correo dice (lo mostró Yesid; no es una frase suya):
+  - asunto: «NOTIFICACION RESPUESTA GLOSA INICIAL GI-19-5557-2026 ASMET SALUD EPS SAS»;
+  - para: notificacionglosasydevoluciones@asmetsalud.com,
+    enfermero20@caresolutions.com.co, popayan@asmetsalud.com y bogota@asmetsalud.com;
+  - texto: «Buen dia, / Señores / ASMET SALUD EPS S.A.S / Ciudad / De acuerdo al asunto
+    se emite trámite de respuesta a GLOSA INICIAL, objetada en el mes de
+    SEPTIEMBRE/2026, adjunto archivo para su respectiva validación y pertinencia, así
+    mismo se informa que dicha respuesta se envían bajo el consecutivo: /
+    GI-19-5557-2026 / . / Cordialmente»;
+  - desde: el buzón del gestor (radicadevoluciones@sinacsc.com). En el pantallazo no se
+    ve el adjunto.
+  - → *Sin preguntar:* el correo de ASMET va a esas cuatro direcciones, sin casillas, y
+    con ese asunto y ese texto, en la plantilla
+    (`app/data/correo_de_respuesta_de_glosas.json`), como los de SANITAS y SALUD MIA
+    (PN-92, PN-93). Hasta ese día el motor lo armaba con la ficha de Cartera: dos
+    direcciones, «por confirmar». Las otras dos están en la ficha partidas con espacios
+    («POPAYAN@ASM ETSALU D.COM», «BOGOTA@ASM ETSALU D.COM»), y el motor no las tomaba.
+    La de caresolutions.com.co, que P-264 tenía en duda, queda confirmada con ese correo.
+    Desde G-73, las direcciones de la ficha no salen de verdad hasta que Cartera las revise
+    y pasen a la plantilla: las de ASMET pasan con ese correo de Cartera.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - del texto se quitó «objetada en el mes de SEPTIEMBRE/2026»: el mes cambia con cada
+      glosa y el motor no lo pone. Si debe ir, el motor lo llena con el mes de la glosa;
+    - el adjunto sigue como lo tenía el motor: un PDF por factura, con el número de la
+      factura por nombre;
+    - las dos direcciones partidas se corrigen en la ficha de Cartera (RADICAR FACTURAS
+      ENTIDADES.xlsx): el motor no adivina una dirección.
+
+  *(09-12-2026 · chat de ese día · `app/data/correo_de_respuesta_de_glosas.json` ·
+  `tests/test_services/test_el_correo_de_asmet.py` ·
+  `bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -12396,6 +12446,9 @@ aquí y pasa a su frente.
 
   *(11-11-2026 · lo vio Claude al llenar el control · decide Yesid ·
   `bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
+  - *09-12-2026, control de noviembre:* la HUS0000577180 (SALUD MIA) está a nombre de
+    KAREN ORTIZ y ya trae el GI-19-5757-2026, y Yesid había sacado el GI-33-5783 para ella.
+    Escogió «Dejar la de Karen así» (OT-10).
   → *Resuelta el 09-12-2026 (G-73). Yesid: «E: de acuerdo con la propuesta de cada una».
   Queda: Se quedan con el GI-19-5650-2026. No se sobrescribe lo que otro ya llenó. Falta
   hacerlo (lo hace Claude, con su prueba y en PR en borrador).*
@@ -14546,6 +14599,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *(27-11-2026 · lo vio Claude en la ficha · decide Yesid)*
   → *Resuelta el 09-12-2026 (G-73). Yesid: «a). Cartera revisa las ocho direcciones
   antes del primer envío real. No se manda nada "como está".»*
+  - *09-12-2026, más tarde:* ASMET SALUD pasó a la plantilla del correo con el que
+    Cartera le contestó a ASMET el 05-10-2026 (GI-19-5557-2026), que mostró Yesid: cuatro
+    direcciones, la del contratista incluida (PN-98). Siguen esperando a Cartera
+    COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS.
 - **P-267 · Las copias viejas de la caja de conceptos, ¿se ocultan sin volver a
   analizar?** Antes del 23-11, cada «Analizar» con un concepto escogido en la caja
   «Conceptos vinculados a esta factura» creaba una glosa aparte de la glosa del libro
