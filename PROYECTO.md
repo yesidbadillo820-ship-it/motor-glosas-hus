@@ -269,6 +269,9 @@ antes de F14, después o a la par, lo decide Yesid (P-311).
       sellado.
     - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
       consultas con 10 glosas que con 40), y una prueba lo deja así.
+    - 4.3, segunda parte (rama `opencode/auditoria-fase-4-3`, sección 3h): de 8 listados de
+      conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
+      consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
     - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
     - Se marca cuando se fusione y se compare la base del PC
       (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).

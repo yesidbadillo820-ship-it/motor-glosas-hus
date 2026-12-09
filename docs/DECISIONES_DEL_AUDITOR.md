@@ -14372,6 +14372,11 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
     cual, en su propio PR. Si Yesid prefiere que la Fase 2 espere, los dos PR se quedan
     en borrador.
     *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-2-de-la-auditoria-etapa-2-la-tarifa-y-las-fechas-de-ana.md`)*
+  - *08-12-2026, la Fase 4.3, segunda parte.* Los listados de conciliación, agenda y
+    radicación se contaron como los de glosas. La lista de mesas preguntaba a la base una
+    vez por cada mesa; ahora lo hace con una sola consulta, con las mismas cifras (rama
+    `opencode/auditoria-fase-4-3`, sección 3h).
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-4-3-de-la-auditoria-segunda-parte-la-lista-de-mesas-de-.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
