@@ -130,6 +130,15 @@ no decía cuál ni dejó pantallazo. Por el tiempo, lo más probable es que fuer
   pestaña solo traía «Seleccione» y «Ningún archivo seleccionado», y en su grabación
   «Importar» salió después de escoger el archivo: el ensayo habría parado ahí.
 
+**El quinto ensayo, a las 4:41 p. m.: «Listo para el piloto».** Con el PR #1475 en el PC, el
+agente mostró: «Entró a SIE con el usuario y la clave guardados en el PC», «Abrió «Respuesta
+Glosa 1»», «Búsqueda de HUS566059: 1 resultado(s)», «Abrió la factura HUS566059 para
+editarla», 13 renglones con su casilla y «Al volver a abrirla, SIE no tenía nada guardado».
+El mismo registro dice cuál era el clic de las 3:55 p. m.: al volver a abrir la factura, el
+menú «Respuesta Glosa 1» no está en el formulario de edición («waiting for
+get_by_role("link", name="Respuesta Glosa 1")»). Ahora el robot va directo a la página. Se le
+dijo a Yesid que ya puede oprimir «🤖 Radicar en SIE (DUSAKAWI)».
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -140,11 +149,10 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 
 #### PENDIENTE
 - **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
-  guardada en el PC y el escrito ya dice 34 días. Falta fusionar el PR de la entrada por
-  `loginIps.xhtml`, actualizar el motor del PC (`autodeploy_motor_local.cmd YA`) y, desde
-  «Marcar radicada», repetir el «🧪 Ensayo sin guardar» y después «🤖 Radicar en SIE
-  (DUSAKAWI)». El primer envío dirá el aviso real de SIE y si la observación cabe entera
-  (P-313). SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
+  guardada en el PC, el escrito ya dice 34 días y el ensayo de las 4:41 p. m. quedó «Listo
+  para el piloto». Falta oprimir «🤖 Radicar en SIE (DUSAKAWI)» en «Marcar radicada». El
+  primer envío dirá el aviso real de SIE (P-313); la observación entera ya cupo en el
+  ensayo. SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
 - Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
   guardar en el PC (el comando está en `tools/README_radicar_glosas_dusakawi.md`).
 - Que Cartera cambie en la ficha la dirección de DUSAKAWI: `homeIps.xhtml` abre sin sesión;

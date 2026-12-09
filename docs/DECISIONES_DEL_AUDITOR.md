@@ -1267,6 +1267,11 @@ decida (mandamiento 9 de `CLAUDE.md`).
         «Seleccione» y «Ningún archivo seleccionado», y en la grabación «Importar» salió
         después de escoger el archivo. Yesid, ese día: «no me haga esperar mucho por un
         error que es suyo porque yo le envie todo antes».
+    - *El quinto ensayo, a las 4:41 p. m.: «Listo para el piloto».* Entró con la clave,
+      encontró la HUS566059 con el filtro en blanco, contó 13 renglones con su casilla y, al
+      volver a abrirla, SIE no tenía nada guardado. El registro confirmó el clic de las 3:55:
+      al volver a abrir la factura, el menú «Respuesta Glosa 1» no está en el formulario de
+      edición, y ahora el robot va directo a la página.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
