@@ -6021,16 +6021,20 @@ def build_user_prompt(
         # 13-10-2026 (batería 9c39ebc3; decisión de Yesid: «Quitar el empuje»):
         # si lo que pide la entidad está en la lista del anexo de ese servicio
         # —la misma que ve la IA—, sin el argumento del soporte adicional.
-        _pide_lo_exigible = False
+        # 09-12-2026 — P-54 (G-73): «Darlo solo cuando el motor sabe que el documento no
+        # está». Sin el documento, sin el servicio o sin reconocerlo, ya no va
+        # (`se_sabe_que_no_esta_en_la_lista`). Solo la familia SO tiene ese argumento.
+        _sabe_que_no_esta = False
         if (codigo or "").upper().startswith("SO") and documento_que_precisa:
             try:
-                from app.services.anexos_soportes import lo_que_pide_es_exigible
+                from app.services.anexos_soportes import se_sabe_que_no_esta_en_la_lista
 
-                _pide_lo_exigible = lo_que_pide_es_exigible(
+                _sabe_que_no_esta = se_sabe_que_no_esta_en_la_lista(
                     texto_glosa or "", documento_que_precisa
                 )
-            except Exception:  # noqa: BLE001 — sin el anexo, como antes
+            except Exception:  # noqa: BLE001 — sin el anexo no se sabe: sin el argumento
                 logger.debug("[ANEXO-SOPORTES] exigibilidad no calculada", exc_info=True)
+        _pide_lo_exigible = not _sabe_que_no_esta
         cls = (
             []
             if _es_arl_prompt
