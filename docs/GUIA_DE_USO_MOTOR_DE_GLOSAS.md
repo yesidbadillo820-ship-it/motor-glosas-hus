@@ -2419,13 +2419,18 @@ tarjeta por pieza, en verde, amarillo o rojo:
 | **📬 Correos enviados** | Los últimos envíos: cuántos aceptó el servidor de correo y cuáles fallaron, con la fecha. No dice si llegaron al buzón. |
 | **Ver detalles técnicos** | El detalle de cada tarjeta. |
 
-Al final de la pantalla hay tres tarjetas que antes estaban en «Configuración»:
+Al final de la pantalla hay dos tarjetas que antes estaban en «Configuración»:
 
 | Tarjeta | Qué hace |
 |---|---|
 | **Por qué la confianza no sube** | Explica, con los números de la base, por qué el motor califica con poca confianza. Solo lee. |
 | **Cuánto hay guardado** | **Ver los conteos**: cuántas cuentas, glosas, conciliaciones y renglones del registro de actividad hay. Solo lee. |
-| **Llave para el programa de soportes** | Genera una llave de larga duración (hasta 730 días) para el programa que sube los soportes. Entra al motor como la cuenta que se escoja y sin clave: se usa con una cuenta de gestor creada para eso, nunca con una de administración. Queda anotado en el registro de actividad quién la generó. Para anularla, se desactiva esa cuenta. |
+
+Había una tercera, **Llave para el programa de soportes**, que generaba una llave de
+hasta 730 días que entraba al motor sin clave. Se quitó el 09-12-2026 por decisión de
+Yesid (P-199): «quite el escritorio remoto y la llave de larga duración». Una llave que
+se haya generado antes ya no entra. Ese mismo día se fue el botón **🖥️ Conectar** de la
+lista de cuentas y **Configurar RustDesk** de la búsqueda rápida (el escritorio remoto).
 
 ---
 

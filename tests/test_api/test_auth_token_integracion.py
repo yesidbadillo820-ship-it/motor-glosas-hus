@@ -1,12 +1,24 @@
-"""Tests del endpoint POST /auth/token-integracion (jump-box soportes).
+"""La llave de larga duración ya no existe (09-12-2026, P-199 punto 4; G-73).
 
-Contexto: el token de login normal expira en 8h, lo que rompe un agente
-24/7 como tools/jumpbox_sync.py. Este endpoint emite un token de larga
-duración (hasta 730 días) para una cuenta de servicio con rol AUDITOR+.
-Solo SUPER_ADMIN puede emitirlo.
+Yesid, 09-12-2026: «quite el escritorio remoto y la llave de larga duración».
+
+`POST /auth/token-integracion` daba, a quien fuera de administración, una llave de
+hasta 730 días que entraba al motor como otra cuenta y sin clave. Era para
+`tools/jumpbox_sync.py`, el programa que subía los soportes al motor de la nube.
+Ahora:
+
+- la ruta ya no está, y la pantalla de Diagnóstico ya no tiene la tarjeta;
+- una llave que se haya dado antes ya no entra, aunque no haya vencido ni se haya
+  desactivado su cuenta: la rechazan las dos puertas que leen el token
+  (`app/api/deps.py` y `app/core/por_detras.py`, con `token_sigue_vigente`).
+
+Aquí se usan tokens de verdad, sin reemplazar al usuario: la prueba es que el motor
+los rechace él solo.
 """
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,20 +26,49 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.auth import get_password_hash
+from app.auth import (
+    TIPO_INTEGRACION,
+    create_access_token,
+    datos_del_token_de_sesion,
+    get_password_hash,
+    token_sigue_vigente,
+)
 from app.database import Base, get_db
-from app.models.db import UsuarioRecord
+from app.models.db import AuditLogRecord, UsuarioRecord
+
+CLAVE_ADMIN = "Admin2026a"
 
 
 @pytest.fixture
 def db_session():
     engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(engine)
     s = sessionmaker(bind=engine)()
+    s.add_all(
+        [
+            UsuarioRecord(
+                id=1,
+                email="admin@ejemplo.test",
+                nombre="Administración",
+                rol="SUPER_ADMIN",
+                activo=1,
+                must_change_password=0,
+                password_hash=get_password_hash(CLAVE_ADMIN),
+            ),
+            UsuarioRecord(
+                id=2,
+                email="programa.soportes@ejemplo.test",
+                nombre="Programa de soportes",
+                rol="AUDITOR",
+                activo=1,
+                must_change_password=0,
+                password_hash=get_password_hash("Programa2026a"),
+            ),
+        ]
+    )
+    s.commit()
     try:
         yield s
     finally:
@@ -35,120 +76,67 @@ def db_session():
         engine.dispose()
 
 
-def _client(db_session, admin_rol="SUPER_ADMIN"):
-    """Cliente autenticado como `admin_rol`, con un usuario de servicio
-    jumpbox (AUDITOR, activo) ya sembrado en la BD."""
-    from app.api.deps import get_usuario_actual
+@pytest.fixture
+def client(db_session):
     from app.main import app
 
-    admin = UsuarioRecord(
-        id=1,
-        email="admin@hus.com",
-        nombre="Admin",
-        rol=admin_rol,
-        activo=1,
-        password_hash=get_password_hash("xxxx"),
-    )
-    jumpbox = UsuarioRecord(
-        id=2,
-        email="jumpbox.hus@sinacsc.com",
-        nombre="Jump-box Soportes",
-        rol="AUDITOR",
-        activo=1,
-        password_hash=get_password_hash("yyyy"),
-    )
-    db_session.add_all([admin, jumpbox])
-    db_session.commit()
-
-    app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
-    app.dependency_overrides[get_usuario_actual] = lambda: admin
-    return TestClient(app)
-
-
-class TestTokenIntegracion:
-    def test_super_admin_emite_token(self, db_session):
-        with _client(db_session) as c:
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "jumpbox.hus@sinacsc.com", "dias": 365},
-            )
-            assert r.status_code == 200, r.text
-            d = r.json()
-            assert d["access_token"]
-            assert d["token_type"] == "bearer"
-            assert d["email"] == "jumpbox.hus@sinacsc.com"
-            assert d["rol"] == "AUDITOR"
-            assert d["expira_en_dias"] == 365
-
-    def test_dias_se_topa_en_730(self, db_session):
-        with _client(db_session) as c:
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "jumpbox.hus@sinacsc.com", "dias": 99999},
-            )
-            assert r.status_code == 200, r.text
-            assert r.json()["expira_en_dias"] == 730
-
-    def test_email_inexistente_404(self, db_session):
-        with _client(db_session) as c:
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "noexiste@hus.com", "dias": 30},
-            )
-            assert r.status_code == 404
-
-    def test_cuenta_desactivada_400(self, db_session):
-        # _client siembra admin (id=1) + jumpbox (id=2) y configura overrides.
-        with _client(db_session) as c:
-            # Desactivar el jumpbox antes de pedir token
-            jb = db_session.query(UsuarioRecord).filter_by(id=2).first()
-            jb.activo = 0
-            db_session.commit()
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "jumpbox.hus@sinacsc.com", "dias": 30},
-            )
-            assert r.status_code == 400
-
-    def test_rol_viewer_rechazado(self, db_session):
-        """Una cuenta VIEWER no puede subir soportes → token denegado."""
-        from app.api.deps import get_usuario_actual
-        from app.main import app
-
-        viewer = UsuarioRecord(
-            id=3,
-            email="viewer@hus.com",
-            nombre="Viewer",
-            rol="VIEWER",
-            activo=1,
-            password_hash=get_password_hash("zzzz"),
-        )
-        admin = UsuarioRecord(
-            id=1,
-            email="admin@hus.com",
-            nombre="Admin",
-            rol="SUPER_ADMIN",
-            activo=1,
-            password_hash=get_password_hash("xxxx"),
-        )
-        db_session.add_all([admin, viewer])
-        db_session.commit()
-        app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
-        app.dependency_overrides[get_usuario_actual] = lambda: admin
+    app.dependency_overrides[get_db] = lambda: db_session
+    try:
         with TestClient(app) as c:
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "viewer@hus.com", "dias": 30},
-            )
-            assert r.status_code == 400
-            assert "AUDITOR" in r.json()["detail"]
-            app.dependency_overrides.clear()
+            yield c
+    finally:
+        app.dependency_overrides.clear()
 
-    def test_no_admin_rechazado(self, db_session):
-        """Un AUDITOR no puede emitir tokens de integración (solo SUPER_ADMIN)."""
-        with _client(db_session, admin_rol="AUDITOR") as c:
-            r = c.post(
-                "/auth/token-integracion",
-                data={"email": "jumpbox.hus@sinacsc.com", "dias": 30},
-            )
-            assert r.status_code == 403
+
+def _admin(client) -> str:
+    r = client.post("/token", data={"username": "admin@ejemplo.test", "password": CLAVE_ADMIN})
+    assert r.status_code == 200, r.text
+    return r.json()["access_token"]
+
+
+def _llave_de_antes(correo: str = "programa.soportes@ejemplo.test", dias: int = 365) -> str:
+    """Una llave como las que daba la ruta: `tipo` «integracion», sin `ses`."""
+    return create_access_token(
+        data={"sub": correo, "tipo": TIPO_INTEGRACION}, expires_delta=timedelta(days=dias)
+    )
+
+
+class TestYaNoSeGenera:
+    def test_la_ruta_ya_no_esta(self, client, db_session):
+        r = client.post(
+            "/auth/token-integracion",
+            data={"email": "programa.soportes@ejemplo.test", "dias": "365"},
+            headers={"Authorization": f"Bearer {_admin(client)}"},
+        )
+        assert r.status_code in (404, 405), r.text
+        assert "access_token" not in r.text
+        assert (
+            db_session.query(AuditLogRecord).filter_by(accion="LLAVE_DE_INTEGRACION").count() == 0
+        )
+
+    def test_el_motor_no_la_publica(self, client):
+        rutas = {getattr(r, "path", "") for r in client.app.routes}
+        assert "/auth/token-integracion" not in rutas
+
+
+class TestLaQueSeDioAntesYaNoEntra:
+    def test_no_entra_aunque_no_haya_vencido(self, client):
+        r = client.get("/usuarios/yo", headers={"Authorization": f"Bearer {_llave_de_antes()}"})
+        assert r.status_code == 401, r.text
+
+    def test_tampoco_con_la_cuenta_de_administracion(self, client):
+        llave = _llave_de_antes("admin@ejemplo.test", dias=730)
+        r = client.get("/usuarios/", headers={"Authorization": f"Bearer {llave}"})
+        assert r.status_code == 401, r.text
+
+    def test_la_de_una_persona_si_entra(self, client):
+        """El cambio es solo para la llave: la sesión de siempre sigue igual."""
+        r = client.get("/usuarios/yo", headers={"Authorization": f"Bearer {_admin(client)}"})
+        assert r.status_code == 200, r.text
+
+    def test_la_regla_esta_en_el_control_comun(self, db_session):
+        """Las dos puertas que leen el token (`app/api/deps.py` y
+        `app/core/por_detras.py`) preguntan a `token_sigue_vigente`."""
+        admin = db_session.get(UsuarioRecord, 1)
+        assert token_sigue_vigente({"sub": admin.email, "tipo": TIPO_INTEGRACION}, admin) is False
+        assert token_sigue_vigente({"sub": admin.email, **datos_del_token_de_sesion(admin)}, admin)
