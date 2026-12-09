@@ -40,6 +40,32 @@ La carpeta del GI que mandó Yesid trae la constancia, el .eml y el PDF. Claude 
 el PDF del GI trae la carátula y los dos folios: $ 166.600 objetado, $ 0 aceptado. El zip no
 se sube al repo, porque trae el nombre del paciente.
 
+**El robot de DUSAKAWI (SIE), el mismo 09-12.** La siguiente era la HUS0000566059 de la
+Asociación de Cabildos (DUSAKAWI EPS-I, $ 140.500, extemporánea), que se contesta en su
+plataforma SIE. Claude le dijo a Yesid que la subiera allá, y él contestó: «no, la idea es
+que se radique todo desde el motor como ya se habia quedado claro en la bitacora» (G-63).
+SIE no se alcanza desde la nube, así que Yesid grabó en el PC el camino hasta el
+formulario y pegó la grabación: «la idea es ir colocando la observacion en todos los campos
+luego darle enviar». Con eso se hizo el robot (`tools/radicar_glosas_dusakawi.py`), que se
+lanza desde «Marcar radicada», con su «🧪 Ensayo sin guardar»:
+- entra con el NIT del hospital y el usuario y la clave guardados en el PC
+  (`DUSAKAWI_USER`, `DUSAKAWI_PASSWORD`);
+- abre «Respuesta Glosa 1», busca la factura sin los ceros (HUS566059) con el filtro en «No»
+  y la edita;
+- en cada renglón pone «Glosa 996 (GI = 0)» y la observación, que es el escrito en un solo
+  renglón;
+- avisa al motor, sube el PDF en «Soportes Adicionales» con el tipo «Detalles de cargos» y
+  oprime «Enviar».
+- Hoy solo radica la extemporánea (RE9502), con el mismo escrito en todos los renglones. Lo
+  demás queda para una persona (P-313).
+- El motor ya le da a un robot la extemporánea en todos los renglones aunque sean de varios
+  códigos (CO-04). La de Cabildos trae FA0601, TA0201 y TA5701, y antes eso la frenaba.
+
+**Lo que no cuadró:** la grabación traía el usuario y la clave de SIE. No se repitieron ni
+se guardaron. Se le pidió a Yesid cambiar la clave, guardarla solo en el PC y borrar la
+grabación. Además, el escrito de la HUS0000566059 que pegó dice «35 días hábiles», y el
+control de Cartera (fila 1722) dice 34: es la misma diferencia de un día que la de ASMET.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -49,13 +75,17 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
   «Analizar glosa».
 
 #### PENDIENTE
-- **El robot de DUSAKAWI (SIE) para la HUS0000566059** (Cabildos, $ 140.500, extemporánea:
-  34 días hábiles según el control de Cartera). Yesid: «no, la idea es que se radique todo
-  desde el motor» (G-63). El portal (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml)
-  no se alcanza desde la nube. Se le pidió la grabadora hasta el formulario, sin llenar,
-  sin adjuntar y sin guardar, con la grabación pausada mientras escribe la clave, y los
-  pantallazos de cada pantalla. Después: el robot, su portal de mentira para las pruebas,
-  el ensayo sin guardar y la de verdad desde «Marcar radicada».
+- **La HUS0000566059 por el robot de DUSAKAWI.** Primero:
+  - que Yesid cambie la clave de SIE y la guarde en el PC (el comando está en
+    `tools/README_radicar_glosas_dusakawi.md`);
+  - que corrija el escrito de 35 a 34 días («Abrir en Analizar», «✍ Corregir a mano»);
+  - fusionar el PR del robot y actualizar el motor del PC (`autodeploy_motor_local.cmd YA`).
+
+  Después, desde «Marcar radicada»: «Marcar respondida» si hace falta, el «🧪 Ensayo sin
+  guardar» y el «🤖 Radicar en SIE (DUSAKAWI)». El primer envío dirá el aviso real de SIE
+  y si la observación cabe entera (P-313).
+- De dónde sale la diferencia de un día en los escritos de extemporánea: ASMET dice 32 y
+  Cartera 31; Cabildos dice 35 y Cartera 34.
 - CAPRESOCA 580908 tampoco tiene robot: va igual.
 - Anotar el GI-33-5826-2026 de la HUS0000565486 en el control de Cartera y en el registro
   de GI de Yesid.
@@ -121,3 +151,21 @@ entidad»).
 - Merge de `origin/motor-glosas` (#1457). Con lo de G-73, el envío de verdad con
   `origen` «FICHA» da 409 aunque el gestor confirme. Las pruebas de la ficha (CAPITAL
   SALUD) siguen esperando ese 409, y las de ASMET (plantilla) esperan el 200.
+- **El robot de DUSAKAWI (SIE):**
+  - `tools/radicar_glosas_dusakawi.py` (nuevo) y `tools/README_radicar_glosas_dusakawi.md`;
+  - `tools/radicador_comun.py`: `variable_de_windows`, que era de FOMAG
+    (`tools/radicar_glosas_fomag.py` la usa con el nombre de antes);
+  - `app/services/radicacion_eps.py`: DUSAKAWI en `PORTALES_AUTOMATIZABLES`,
+    `PORTALES_QUE_ESCRIBEN_LA_RESPUESTA`, `_PISTAS_PORTAL` y `BOT_DEL_PORTAL`;
+  - `app/services/robot_desde_la_ventana.py`: «SIE (DUSAKAWI)» y lo que hace la persona;
+  - `app/services/bots_hus.py`: `dusakawi-radicar`, con el ensayo;
+  - `app/services/respuesta_del_concepto.py`: la extemporánea (RE9502) va a todos los
+    conceptos aunque sean de varios códigos (CO-04);
+  - `static/index.html`: DUSAKAWI en «Radicar en portales»;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py` (nuevo, 36 pruebas). Ocho de ellas
+    corren el robot en un navegador contra un SIE imitado con los campos de la grabación.
+    Necesitan Playwright para Python: en el PC sí lo hay; en el contenedor se saltan, y aquí
+    se corrieron aparte, con Playwright 1.63.0 instalado en el scratchpad;
+  - `tests/test_api/test_bots_corren_de_verdad.py`: 43 robots de cola;
+  - `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2), `docs/EXPOSICION_INTEGRAL_MOTOR_DE_GLOSAS.md`
+    y `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y P-313).
