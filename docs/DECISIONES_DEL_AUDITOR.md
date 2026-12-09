@@ -3900,6 +3900,24 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   *(02-12-2026 · chat de ese día ·
   `bitacora/2026-12-02_1005_siifa-cuenta-de-cobro-de-noviembre.md`)*
+  - **09-12-2026, ISABU.** Yesid: «sacame la cuenta de cobro de estas 54 mil
+    de isabu y sacame un excel de lo que se subio pero muy corto y resumido».
+    - Se armó la cuenta por 54.966 ítems y $1.099.320: las 2.603 glosas y los
+      52.363 registros de devoluciones cargados el 07-12-2026.
+    - *Lo aplicó Claude, como en las clínicas; falta que lo confirme para el
+      ISABU:* el mismo modelo, dirigida a ADMINISTRATIVO ELITE y a $20 el
+      ítem.
+    - *Lo propuso Claude:* el concepto («Revisión y elaboración de las
+      respuestas a glosas y devoluciones, y cargue en la plataforma SIIFA»),
+      porque las respuestas de las devoluciones no venían de la clínica.
+    - Los 54.966 cuentan como cargados los 3.014 de las últimas tandas, por
+      lo que dijo Yesid el 07-12 («ya respondimos todas»). Comprobados en
+      SIIFA hay 51.952.
+    - El Excel resumido va en una sola hoja, con los totales y los cuadros
+      por EPS.
+
+    *(09-12-2026 · chat ·
+    `bitacora/2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`)*
 ### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
 
 Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.

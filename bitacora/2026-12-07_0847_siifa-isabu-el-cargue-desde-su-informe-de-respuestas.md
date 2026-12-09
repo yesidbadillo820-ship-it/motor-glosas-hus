@@ -493,6 +493,40 @@ y los 52.363 registros de devoluciones (51.983 del 24-11 y 380 nuevos).
 - Lo que sí está comprobado contra SIIFA es lo de las 11:56: las glosas y los
   49.349 registros de las tandas grandes.
 
+**La cuenta de cobro y el Excel resumido (09-12).** El auditor: «sacame la
+cuenta de cobro de estas 54 mil de isabu y sacame un excel de lo que se subio
+pero muy corto y resumido».
+- **La cuenta:** `CUENTA_DE_COBRO_DICIEMBRE_2026_ISABU_54966.docx`, en su
+  modelo (OT-16), de una hoja y con fecha 9 de diciembre de 2026.
+  - 54.966 ítems a $20: $1.099.320 («UN MILLÓN NOVENTA Y NUEVE MIL
+    TRESCIENTOS VEINTE PESOS»). Son las 2.603 glosas y los 52.363 registros
+    de devoluciones.
+  - Se editó la última cuenta armada en su modelo, y solo cambiaron tres
+    párrafos: la suma, el concepto y la fecha. Los datos de quien cobra no se
+    tocaron, y no van al repositorio ni a esta nota.
+  - Va dirigida al mismo de las cuentas de las clínicas y a $20 el ítem. Eso
+    lo aplicó Claude por OT-16; se le dijo al auditor, por si el ISABU va a
+    otro nombre o a otra tarifa.
+  - Los 54.966 incluyen los 3.014 de las últimas tandas, por lo que dijo el
+    auditor el 07-12. Comprobados en SIIFA hay 51.952. También se le dijo.
+- **El Excel:** `RESUMEN_CARGUE_SIIFA_07DIC_ISABU.xlsx`, de una sola hoja y
+  una página: el total, las glosas por EPS, las devoluciones por EPS, los
+  códigos de respuesta y la cuenta de cobro. Los totales van con fórmula.
+  - Devoluciones juntas (las del 24-11 y las nuevas): 52.363 registros, 779
+    devoluciones de 742 facturas, por $236.474.248.
+  - Ninguna factura tiene glosa y devolución a la vez: son 1.417 facturas
+    distintas.
+- **Se comprobó con otro script:**
+  - de las 12 partes del Word, 11 son idénticas a las del modelo del auditor,
+    byte por byte;
+  - de los 27 párrafos solo cambian esos 3, además de la firma que él mandó
+    corregir;
+  - la suma en letras sale igual por otro camino, que también reproduce la
+    de su modelo;
+  - las cifras del Excel son las mismas del Word del informe y de la cuenta.
+
+Los dos archivos quedaron en la carpeta de trabajo del chat y se le mandaron.
+
 #### PENDIENTE
 - El final de las cinco líneas de las últimas 3.014 («Terminado: … OK, … con
   error»): REPRESENTANTES, TEXTO_GENERAL, YA_DECIDIDAS_POR_LA_EPS y las dos
@@ -516,7 +550,7 @@ y los 52.363 registros de devoluciones (51.983 del 24-11 y 380 nuevos).
 
 #### LO QUE SIGUE
 - Confirmar el resultado de las cinco líneas cuando el auditor lo mande, y
-  dejar el Word en firme.
-- La cuenta de cobro de diciembre va a necesitar lo cargado del ISABU: 2.603
-  glosas y 49.349 registros de devoluciones comprobados en SIIFA, más los
-  3.014 de las últimas tandas cuando se confirmen.
+  dejar en firme el Word, el Excel y la cuenta de cobro. Si alguna tanda
+  tuvo errores, las tres cosas se corrigen con el número que entró.
+- Que el auditor confirme a nombre de quién va la cuenta del ISABU y la
+  tarifa por ítem: se armó como las de las clínicas.
