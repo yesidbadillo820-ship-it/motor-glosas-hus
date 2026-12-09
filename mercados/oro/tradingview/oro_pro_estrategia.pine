@@ -41,7 +41,11 @@
 //  · El cono: hasta dónde suele llegar el oro en la próxima hora (68 % y 95 %). Sale de cuánto se
 //    mueve en cada media hora del día (17 años); en esos 17 años acertó el 70 % y el 93 % de las
 //    veces. Dice cuánto, no hacia dónde.
-//  · El tablero «Ahora», arriba a la derecha. Nada del mapa cambia las operaciones de la estrategia.
+//  · Las noticias (09-12-2026): una línea en la hora de la Fed y de los datos de EE. UU. (IPC y
+//    empleo) de hoy, con las fechas oficiales hasta el 10-12-2027.
+//  · El tablero «Ahora», arriba a la derecha. Arriba dice en una frase qué está abierto, la noticia
+//    que viene y la Noche; un renglón dice la próxima noticia y cuánto falta. Nada del mapa cambia
+//    las operaciones de la estrategia: tampoco deja de entrar antes de una noticia.
 //
 //  QUÉ NO HACE
 //  · No predice el precio ni da órdenes: lo que muestra el Probador es lo que habría
@@ -114,6 +118,7 @@ G6 = "6 · El mapa: lo que viene (líneas de las reglas, no órdenes)"
 verPlanPro = input.bool(true, "Oro PRO: la próxima entrada posible, con su stop y sus objetivos", group = G6, display = display.none, tooltip = "Dónde daría la vuelta el Supertrend y qué pasaría si la diera ahí: el stop y los tres objetivos con el mismo cálculo de la estrategia, el lote y qué filtro la frenaría hoy.")
 verPlanRup = input.bool(true, "Ruptura (velas de 1 hora): la orden pendiente y su stop", group = G6, display = display.none, tooltip = "La regla del video 1 (guía del bot, sección 17), calculada en velas de 1 hora aunque el gráfico sea de 1 minuto.")
 verNoche = input.bool(true, "Noche: la compra de 19:00 a 3:00 (lunes a jueves)", group = G6, display = display.none)
+verNoticias = input.bool(true, "Noticias: la hora de la Fed y de los datos de EE. UU. (IPC y empleo) de hoy", group = G6, display = display.none, tooltip = "Una línea ámbar en la hora en que sale cada noticia de hoy. Las fechas son las oficiales de la Reserva Federal y de la Oficina de Estadísticas Laborales de EE. UU. (BLS), cargadas el 09-12-2026, hasta el 10-12-2027. El tablero «Ahora» dice la próxima y cuánto falta. La estrategia no deja de entrar por una noticia.")
 verDia = input.bool(true, "Niveles: ayer (máximo, mínimo y cierre), la noche y la apertura de hoy", group = G6, display = display.none)
 verCono = input.bool(true, "Cono: hasta dónde suele llegar el oro en la próxima hora", group = G6, display = display.none, tooltip = "No dice hacia dónde. Sale de cuánto se mueve el oro en cada media hora del día (17 años; guía del bot, secciones 18 y 19) y de lo que se movió en las últimas 2 horas. Va en gráficos de 1 a 5 minutos.")
 verFrenadas = input.bool(true, "Marcar las vueltas que frenaron los filtros", group = G6, display = display.none, tooltip = "Una cruz gris donde el Supertrend dio la vuelta y la estrategia no entró. Pase el mouse por la cruz para ver qué filtro la frenó.")
@@ -748,6 +753,180 @@ horasYMinutos(int minutos) =>
     int m = minutos - h * 60
     (h > 0 ? str.tostring(h) + " h " : "") + str.tostring(m) + " min"
 
+// 7.8 Las noticias (09-12-2026): la Fed y los datos de EE. UU. que más mueven el oro. Yesid, 09-12: «si agregue el
+// renglon de noticias y la frase». Las fechas son las oficiales, bajadas el 09-12-2026:
+// · la Reserva Federal (federalreserve.gov/monetarypolicy/fomccalendars.htm): la decisión sobre las tasas sale a las
+//   14:00 del segundo día de cada reunión. Las de 2027 son tentativas hasta la reunión anterior, y a la de octubre de
+//   2027 la Fed la llama «reunión de estrategia de política monetaria»;
+// · la Oficina de Estadísticas Laborales (bls.gov/schedule/news_release/cpi.htm y empsit.htm): el IPC y el informe
+//   de empleo salen a las 8:30.
+// Empiezan con la Fed del 28-10-2026: antes, el tablero dice que no hay fechas cargadas, porque no se sabe si antes
+// hubo otra. Después del 10-12-2027 hay que cargar las nuevas (guía del bot, sección 19). La copia del banco de
+// pruebas (mapa.py, NOTICIAS) tiene la misma lista. Nada de esto cambia las operaciones: la estrategia no deja de
+// entrar antes de una noticia (eso lo decide Yesid, y antes se mide en 17 años).
+FED = 1
+IPC = 2
+EMPLEO = 3
+// Los minutos que el tablero sigue hablando de una noticia que ya salió («Fed salió hace 7 min»).
+VENTANA_NOTICIA = 60
+// Los caracteres de cada renglón de la frase «Ahora: …», que va arriba del tablero en una celda del ancho de las dos
+// columnas: lo angosto que el tablero ya tiene seguro en cualquier minuto, «Esta media hora» (15) más el valor de ese
+// renglón, que siempre mide 39 («se mueve 0,59 veces el promedio del día»). Más larga, ensancharía el tablero y le
+// quitaría espacio a las etiquetas (LARGO_ETIQUETA). Lo que no cabe en un renglón va en otro, debajo.
+ANCHO_FRASE = 54
+var array<string> DIAS_CORTOS = array.from("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
+var array<int> noticiasT = array.new<int>()
+var array<int> noticiasQ = array.new<int>()
+noticia(int q, int y, int mes, int d, int h, int mi) =>
+    noticiasT.push(timestamp(NY, y, mes, d, h, mi))
+    noticiasQ.push(q)
+if barstate.isfirst
+    noticia(FED, 2026, 10, 28, 14, 0)
+    noticia(EMPLEO, 2026, 11, 6, 8, 30)
+    noticia(IPC, 2026, 11, 10, 8, 30)
+    noticia(EMPLEO, 2026, 12, 4, 8, 30)
+    noticia(FED, 2026, 12, 9, 14, 0)
+    noticia(IPC, 2026, 12, 10, 8, 30)
+    noticia(EMPLEO, 2027, 1, 8, 8, 30)
+    noticia(IPC, 2027, 1, 13, 8, 30)
+    noticia(FED, 2027, 1, 27, 14, 0)
+    noticia(EMPLEO, 2027, 2, 5, 8, 30)
+    noticia(IPC, 2027, 2, 11, 8, 30)
+    noticia(EMPLEO, 2027, 3, 5, 8, 30)
+    noticia(IPC, 2027, 3, 10, 8, 30)
+    noticia(FED, 2027, 3, 17, 14, 0)
+    noticia(EMPLEO, 2027, 4, 2, 8, 30)
+    noticia(IPC, 2027, 4, 13, 8, 30)
+    noticia(FED, 2027, 4, 28, 14, 0)
+    noticia(EMPLEO, 2027, 5, 7, 8, 30)
+    noticia(IPC, 2027, 5, 12, 8, 30)
+    noticia(EMPLEO, 2027, 6, 4, 8, 30)
+    noticia(FED, 2027, 6, 9, 14, 0)
+    noticia(IPC, 2027, 6, 10, 8, 30)
+    noticia(EMPLEO, 2027, 7, 2, 8, 30)
+    noticia(IPC, 2027, 7, 14, 8, 30)
+    noticia(FED, 2027, 7, 28, 14, 0)
+    noticia(EMPLEO, 2027, 8, 6, 8, 30)
+    noticia(IPC, 2027, 8, 11, 8, 30)
+    noticia(EMPLEO, 2027, 9, 3, 8, 30)
+    noticia(IPC, 2027, 9, 14, 8, 30)
+    noticia(FED, 2027, 9, 15, 14, 0)
+    noticia(EMPLEO, 2027, 10, 8, 8, 30)
+    noticia(IPC, 2027, 10, 14, 8, 30)
+    noticia(FED, 2027, 10, 27, 14, 0)
+    noticia(EMPLEO, 2027, 11, 5, 8, 30)
+    noticia(IPC, 2027, 11, 10, 8, 30)
+    noticia(FED, 2027, 11, 17, 14, 0)
+    noticia(EMPLEO, 2027, 12, 3, 8, 30)
+    noticia(IPC, 2027, 12, 10, 8, 30)
+
+nombreNoticia(int q) =>
+    q == FED ? "Fed (tasas)" : q == IPC ? "IPC (inflación)" : "Empleo de EE. UU."
+// El nombre corto, el de la frase «Ahora: …».
+cortoNoticia(int q) =>
+    q == FED ? "Fed" : q == IPC ? "IPC" : "Empleo"
+// Lo que sale al pasar el mouse por el renglón de la noticia y por su línea.
+tipNoticia(int q) =>
+    string t = q == FED ? "La Reserva Federal publica su decisión sobre las tasas a las 14:00 de Nueva York. Las fechas de 2027 son tentativas hasta la reunión anterior." : q == IPC ? "La Oficina de Estadísticas Laborales de EE. UU. (BLS) publica el IPC, la inflación del mes anterior, a las 8:30 de Nueva York." : "La Oficina de Estadísticas Laborales de EE. UU. (BLS) publica el informe de empleo a las 8:30 de Nueva York. En 17 años, de 8:29 a 8:44 de los primeros viernes del mes, el oro se movió 2,7 veces lo de otros viernes."
+    t + "\nFechas oficiales (federalreserve.gov y bls.gov), cargadas el 09-12-2026, hasta el 10-12-2027. Se sabe cuándo sale, no hacia dónde se mueve el oro."
+// De qué noticia habla el tablero (su lugar en noticiasT): la que salió hace menos de VENTANA_NOTICIA minutos, contados
+// desde el cierre de la vela (el «ahora» del título del tablero), o si no, la próxima. -1 si no se sabe: antes de la
+// primera fecha cargada (no se sabe si antes hubo otra) o después de la última.
+noticiaAhora() =>
+    int r = -1
+    if time_close > noticiasT.first()
+        for [k, tn] in noticiasT
+            if tn - time_close >= -VENTANA_NOTICIA * 60000
+                r := k
+                break
+    r
+// Los minutos del cierre de la vela a la noticia k (negativos si ya salió).
+minutosA(int k) =>
+    int r = 0
+    if k >= 0
+        r := int(math.round((noticiasT.get(k) - time_close) / 60000.0))
+    r
+// Los días de calendario de Nueva York del cierre de la vela a t (0 hoy, 1 mañana). Se redondea por el cambio de hora.
+diasHasta(int t) =>
+    int d0 = timestamp(NY, year(time_close, NY), month(time_close, NY), dayofmonth(time_close, NY), 0, 0)
+    int d1 = timestamp(NY, year(t, NY), month(t, NY), dayofmonth(t, NY), 0, 0)
+    int(math.round((d1 - d0) / 1000.0 / 86400.0))
+// El renglón de la noticia del tablero «Ahora»: «Próxima noticia · IPC (inflación) mañana 08:30 · en 17 h 29 min»; a
+// más de un día, «… vie 04-12 08:30 · en 4 días». Durante la hora siguiente a la noticia: «Última noticia · Fed
+// (tasas) salió 14:00 · hace 7 min». Ninguno pasa de 48 caracteres (banco de pruebas: a lo sumo 47).
+filaNoticia(int k) =>
+    string nombre = "Próxima noticia"
+    string valor = ""
+    if k < 0
+        valor := "no hay fechas cargadas " + (time_close <= noticiasT.first() ? "antes del " + str.format_time(noticiasT.first(), "dd-MM-yyyy", NY) : "después del " + str.format_time(noticiasT.last(), "dd-MM-yyyy", NY))
+    else
+        int tn = noticiasT.get(k)
+        int mins = minutosA(k)
+        string n = nombreNoticia(noticiasQ.get(k))
+        string hm = str.format_time(tn, "HH:mm", NY)
+        if mins < 0
+            nombre := "Última noticia"
+            valor := n + " salió " + hm + " · hace " + horasYMinutos(-mins)
+        else
+            int dias = diasHasta(tn)
+            string cuando = dias == 0 ? "hoy" : dias == 1 ? "mañana" : DIAS_CORTOS.get(dayofweek(tn, NY) - 1) + " " + str.format_time(tn, "dd-MM", NY)
+            valor := n + " " + cuando + " " + hm + " · en " + (dias <= 1 ? horasYMinutos(mins) : str.tostring(dias) + " días")
+    [nombre, valor]
+// La noticia en la frase «Ahora: …», si sale en la próxima hora, hoy o mañana, o si salió hace menos de una hora
+// («Fed salió hace 7 min», «IPC en 25 min», «Empleo mañana 08:30»). Si no, nada.
+noticiaEnFrase(int k) =>
+    string s = ""
+    if k >= 0
+        int tn = noticiasT.get(k)
+        int mins = minutosA(k)
+        int dias = diasHasta(tn)
+        string c = cortoNoticia(noticiasQ.get(k))
+        if mins < 0
+            s := c + " salió hace " + horasYMinutos(-mins)
+        else if mins <= VENTANA_NOTICIA
+            s := c + " en " + horasYMinutos(mins)
+        else if dias == 0
+            s := c + " hoy " + str.format_time(tn, "HH:mm", NY)
+        else if dias == 1
+            s := c + " mañana " + str.format_time(tn, "HH:mm", NY)
+    s
+// Lo que la frase dice de la Noche que viene (de lunes a jueves, de las 3:00 a las 19:00).
+proximaNoche() =>
+    nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday and nyMinDia >= 3 * 60 and nyMinDia < 19 * 60 ? "Noche a las 19:00" : ""
+// La frase de arriba del tablero «Ahora». Primero lo que está abierto: Oro PRO, la Ruptura (comprada o con la orden
+// puesta) y la Noche, o «nada». Después la noticia y la Noche que viene: «Ahora: nada · IPC mañana 08:30 · Noche a las
+// 19:00». Lo que no cabe en los ANCHO_FRASE caracteres de un renglón va en otro, debajo: nada se queda por fuera.
+fraseAhora(int k) =>
+    array<string> partes = array.new<string>()
+    if lado == 1
+        partes.push("Oro PRO comprado")
+    else if lado == -1
+        partes.push("Oro PRO vendido")
+    if (rupTocada and not rupFueraHora) or (rupSigue and not rupSalioHora)
+        partes.push("Ruptura comprada")
+    else if not rupTocada and not na(rupNivel) and rupAtr > 0 and not rupViernes
+        partes.push("orden de la Ruptura")
+    if enNocheRegla
+        partes.push("Noche comprada")
+    string estado = ""
+    for [j, x] in partes
+        estado := estado + (j == 0 ? "" : j == partes.size() - 1 ? " y " : ", ") + x
+    // Las tres a la vez solo pasa si se cambia el horario de Oro PRO (de fábrica, de 8:00 a 12:00, no llega a la
+    // noche): «Ahora: Oro PRO comprado, orden de la Ruptura y Noche comprada» no cabe, y la Noche va sin «comprada».
+    if str.length("Ahora: " + estado) > ANCHO_FRASE
+        estado := str.replace(estado, "Noche comprada", "Noche")
+    string f = "Ahora: " + (estado == "" ? "nada" : estado)
+    int largo = str.length(f)
+    for p in array.from(noticiaEnFrase(k), proximaNoche())
+        if p != ""
+            if largo + 3 + str.length(p) <= ANCHO_FRASE
+                f := f + " · " + p
+                largo += 3 + str.length(p)
+            else
+                f := f + "\n" + p
+                largo := str.length(p)
+    f
+
 if barstate.islast
     for l in lineasMapa
         line.delete(l)
@@ -844,11 +1023,15 @@ if barstate.islast
         array.push(lineasMapa, line.new(t19, close, t19, close * 1.0001, xloc = xloc.bar_time, extend = extend.both, color = color.new(#a78bfa, 30), style = line.style_dotted))
         array.push(etiquetasMapa, label.new(t19, close, "Noche: compra 19:00 · vende 3:00", xloc = xloc.bar_time, style = label.style_label_left, color = color.new(#6d28d9, 10), textcolor = color.white, size = size.tiny, tooltip = "La regla Noche del robot (lunes a jueves). Si el spread pasa de 0,30, espera 30 minutos; si no baja, ese día no entra. Stop de emergencia a 30 USD."))
 
-    // El dato de empleo de EE. UU.: primer viernes del mes, 8:30 de Nueva York (casi siempre)
-    if nyDia == dayofweek.friday and dayofmonth(time, NY) <= 7 and nyMinDia < 12 * 60
-        int t830 = timestamp(NY, year(time, NY), month(time, NY), dayofmonth(time, NY), 8, 30)
-        array.push(lineasMapa, line.new(t830, close, t830, close * 1.0001, xloc = xloc.bar_time, extend = extend.both, color = color.new(C_AMBAR, 20), style = line.style_dashed))
-        array.push(etiquetasMapa, label.new(t830, close, "8:30 · empleo de EE. UU. (probable)", xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 10), textcolor = color.black, size = size.tiny, tooltip = "En 17 años, de 8:29 a 8:44 de esos viernes el oro se movió 2,7 veces lo de otros viernes. Se sabe cuándo se mueve, no hacia dónde."))
+    // Las noticias de hoy (7.8): una línea ámbar en su hora, con su nombre. Hasta el 09-12 iba solo la del dato de
+    // empleo, el primer viernes del mes a las 8:30, con «(probable)»: casi siempre es ese día, pero no siempre. Ahora
+    // van las fechas oficiales.
+    if verNoticias
+        for [k, tn] in noticiasT
+            if diasHasta(tn) == 0
+                int q = noticiasQ.get(k)
+                array.push(lineasMapa, line.new(tn, close, tn, close * 1.0001, xloc = xloc.bar_time, extend = extend.both, color = color.new(C_AMBAR, 20), style = line.style_dashed))
+                array.push(etiquetasMapa, label.new(tn, close, str.format_time(tn, "HH:mm", NY) + " · " + nombreNoticia(q), xloc = xloc.bar_time, style = label.style_label_right, color = color.new(C_AMBAR, 10), textcolor = color.black, size = size.tiny, tooltip = tipNoticia(q)))
 
     // El cono de la próxima hora, hasta la última vela de la sesión (finSesion, en 7.5). En la última vela
     // de la sesión, y con el mercado cerrado, no se dibuja: no queda ningún minuto.
@@ -896,7 +1079,8 @@ if barstate.islast
 
 // 7.7 El tablero «Ahora». Ningún valor pasa de 48 caracteres, los del más largo de la captura de las 16:21 del
 // 04-12: más ancho, el tablero le quita a las etiquetas de la derecha lo que crece (banco de pruebas, mapa.py).
-// Lo que no cabe va en la ayuda del renglón, la que sale al pasar el mouse.
+// Lo que no cabe va en la ayuda del renglón, la que sale al pasar el mouse. Desde el 09-12, arriba va la frase
+// «Ahora: …» (renglón 1) y, después de la Noche, la noticia (renglón 9), las dos de la sección 7.8.
 
 // El resultado en R como lo escribe el tablero: « (+0,32 R)».
 enR(float rr) =>
@@ -906,53 +1090,65 @@ posAhora = switch dondeAhora
     "Arriba a la izquierda" => position.top_left
     "Abajo a la izquierda" => position.bottom_left
     => position.top_right
-var table ahora = table.new(posAhora, 2, 13, bgcolor = color.new(C_FONDO, 8), frame_color = C_BORDE, frame_width = 1, border_color = color.new(C_BORDE, 40), border_width = 1)
+var table ahora = table.new(posAhora, 2, 15, bgcolor = color.new(C_FONDO, 8), frame_color = C_BORDE, frame_width = 1, border_color = color.new(C_BORDE, 40), border_width = 1)
 
 if verAhora and barstate.islast
     table.cell(ahora, 0, 0, "AHORA · " + syminfo.ticker + " · " + str.format_time(time_close, "HH:mm", NY) + " de Nueva York", text_color = C_TINTA, bgcolor = color.new(#1e293b, 0), text_size = size.small)
     table.merge_cells(ahora, 0, 0, 1, 0)
-    fila(ahora, 1, "Oro PRO", stSube ? "Supertrend al alza (verde)" : "Supertrend a la baja (rojo)", stSube ? C_VERDE : C_ROJO)
+    // La frase (7.8), en ámbar si hay una noticia en la próxima hora o si salió hace menos de una.
+    int kN = noticiaAhora()
+    bool cercaN = kN >= 0 and math.abs(minutosA(kN)) <= VENTANA_NOTICIA
+    table.cell(ahora, 0, 1, fraseAhora(kN), text_color = cercaN ? C_AMBAR : C_TINTA, text_size = size.small, text_halign = text.align_left, tooltip = "Qué está abierto ahora: Oro PRO, la Ruptura (comprada o con la orden puesta) y la Noche, o «nada». Después, la noticia de la próxima hora, de hoy o de mañana (o la que salió hace menos de una hora) y, de lunes a jueves, la Noche de las 19:00. Dice qué pasa, no qué hacer: las decisiones con plata las toma usted.")
+    table.merge_cells(ahora, 0, 1, 1, 1)
+    fila(ahora, 2, "Oro PRO", stSube ? "Supertrend al alza (verde)" : "Supertrend a la baja (rojo)", stSube ? C_VERDE : C_ROJO)
     if disparador == "Supertrend" and not na(nivelPlan)
         string frA = frenosPlan(true)
         // Con la EMA más allá del Supertrend, la señal pide cerrar del otro lado de la EMA (sección 7.2).
-        fila(ahora, 2, "Próxima señal", (ladoPlan == 1 ? "Compra si cierra > " : "Venta si cierra < ") + numero(nivelEnt, 2) + (emaPide ? " (la EMA; a " : " (a ") + numero(math.abs(close - nivelEnt), 2) + ")", C_TINTA)
-        table.cell_set_tooltip(ahora, 1, 2, notaEma() + "El número del paréntesis: cuántos USD le faltan al precio para llegar a esa línea.")
+        fila(ahora, 3, "Próxima señal", (ladoPlan == 1 ? "Compra si cierra > " : "Venta si cierra < ") + numero(nivelEnt, 2) + (emaPide ? " (la EMA; a " : " (a ") + numero(math.abs(close - nivelEnt), 2) + ")", C_TINTA)
+        table.cell_set_tooltip(ahora, 1, 3, notaEma() + "El número del paréntesis: cuántos USD le faltan al precio para llegar a esa línea.")
         // Con los cuatro filtros que pueden frenarla (la EMA no: ver frenosPlan), «no pasan: temporalidad mayor, RSI,
         // ADX y horario» llega justo a 48.
-        fila(ahora, 3, "Filtros ahora", frA == "" ? "pasan" : "no pasan: " + frA, frA == "" ? C_VERDE : C_AMBAR)
+        fila(ahora, 4, "Filtros ahora", frA == "" ? "pasan" : "no pasan: " + frA, frA == "" ? C_VERDE : C_AMBAR)
         if frA != ""
-            table.cell_set_tooltip(ahora, 1, 3, "Ahora la frenaría: " + frenosPlan(false) + ". Los filtros cambian en el día.")
+            table.cell_set_tooltip(ahora, 1, 4, "Ahora la frenaría: " + frenosPlan(false) + ". Los filtros cambian en el día.")
         float onzasA = math.max(pasoOnzas, math.floor(strategy.equity * riesgoPct / 100 / distPlan / pasoOnzas) * pasoOnzas)
-        fila(ahora, 4, "Lote al " + numero(riesgoPct, 1) + " %", numero(onzasA / onzasPorLote, 2) + " lote · stop a " + numero(distPlan, 2) + " USD", C_TINTA)
+        fila(ahora, 5, "Lote al " + numero(riesgoPct, 1) + " %", numero(onzasA / onzasPorLote, 2) + " lote · stop a " + numero(distPlan, 2) + " USD", C_TINTA)
     else
-        fila(ahora, 2, "Próxima señal", "el mapa se dibuja con el disparador Supertrend", C_GRIS)
-        fila(ahora, 3, "Filtros ahora", "—", C_GRIS)
-        fila(ahora, 4, "Lote", "—", C_GRIS)
-    fila(ahora, 5, "Operación", lado == 1 ? "Comprado desde " + numero(entrada, 2) : lado == -1 ? "Vendido desde " + numero(entrada, 2) : "Por fuera", lado == 0 ? C_GRIS : lado == 1 ? C_VERDE : C_ROJO)
+        fila(ahora, 3, "Próxima señal", "el mapa se dibuja con el disparador Supertrend", C_GRIS)
+        fila(ahora, 4, "Filtros ahora", "—", C_GRIS)
+        fila(ahora, 5, "Lote", "—", C_GRIS)
+    fila(ahora, 6, "Operación", lado == 1 ? "Comprado desde " + numero(entrada, 2) : lado == -1 ? "Vendido desde " + numero(entrada, 2) : "Por fuera", lado == 0 ? C_GRIS : lado == 1 ? C_VERDE : C_ROJO)
     // La Ruptura: la compra de la hora que corre (con el stop, o «y salió en el stop»), la orden, la compra que se vio
     // salir en el stop en la hora del toque (rupYaSalio), la que salió en esta hora (en el stop y a qué hora, a las 5
     // velas o el viernes), la que sigue comprada y la que salió hace poco.
     string rupHoraToque = rupTocada ? str.format_time(rupToque, "HH:mm", NY) : ""
     string rupSalioTexto = rupSalioHora ? (rupSalPor == "en el stop" ? "salió en el stop " + numero(rupSalHora, 2) + " a las " + str.format_time(rupSalT, "HH:mm", NY) : "salió " + rupSalPor + " a " + numero(rupSalHora, 2)) + enR(rupRHora) : ""
     string rupTexto = rupTocada ? "compró " + numero(rupEntHora, 2) + " a las " + rupHoraToque + (rupFueraHora ? " y salió en el stop" : " · stop " + numero(rupStopHora, 2)) : not na(rupNivel) ? "orden en " + numero(rupNivel, 2) + (rupViernes ? " · el viernes ya no compra" : " · vale " + str.tostring(8 - rupEdad) + " h") : rupYaSalio ? "salió en el stop " + numero(rupVistaStop, 2) + " a las " + str.format_time(rupVistaT, "HH:mm", NY) + enR(rupVistaR) : rupSalioHora ? rupSalioTexto : rupSigue ? "comprada desde " + numero(rupEntrada, 2) + " · stop " + numero(rupStopSube, 2) : rupReciente ? "salió " + rupMotivo + " a " + numero(rupSalida, 2) + enR(rupR) : "espera que la VWAP caiga 2 velas"
-    fila(ahora, 6, "Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)
+    fila(ahora, 7, "Ruptura (1 h)", rupTexto, not na(rupNivel) and not rupTocada ? #38bdf8 : C_GRIS)
     // Las horas de TradingView no son las del robot (captura de las 16:21 del 04-12; guía, sección 19).
-    table.cell_set_tooltip(ahora, 1, 6, "La regla Ruptura con las velas de 1 hora de TradingView. En Tickmill van del minuto 2 de una hora al minuto 2 de la siguiente, porque la sesión abre a las 18:02 de Nueva York; las del robot de MetaTrader van en punto. Por eso la orden, el stop que sube y la salida pueden salir algo distintos de los del robot. El 04-12, aquí salió a 3.784,96 a las 15:03; con horas en punto, la cuenta da 3.783,74 a las 15:00. Lo que vale es lo que haga el robot.")
+    table.cell_set_tooltip(ahora, 1, 7,"La regla Ruptura con las velas de 1 hora de TradingView. En Tickmill van del minuto 2 de una hora al minuto 2 de la siguiente, porque la sesión abre a las 18:02 de Nueva York; las del robot de MetaTrader van en punto. Por eso la orden, el stop que sube y la salida pueden salir algo distintos de los del robot. El 04-12, aquí salió a 3.784,96 a las 15:03; con horas en punto, la cuenta da 3.783,74 a las 15:00. Lo que vale es lo que haga el robot.")
     bool diaNoche = nyDia >= dayofweek.monday and nyDia <= dayofweek.thursday
     string nocheTexto = enNocheRegla ? "comprada hasta las 3:00" : diaNoche and nyMinDia < 19 * 60 ? "compra a las 19:00 (en " + horasYMinutos(math.max(0, 19 * 60 - nyMinCierre)) + ")" : "hoy no: solo de lunes a jueves"
-    fila(ahora, 7, "Noche", nocheTexto, enNocheRegla ? #a78bfa : C_GRIS)
-    fila(ahora, 8, "Esta media hora", "se mueve " + numero(fac(nyMinDia), 2) + " veces el promedio del día", fac(nyMinDia) >= 1.5 ? C_AMBAR : C_TINTA)
+    fila(ahora, 8, "Noche", nocheTexto, enNocheRegla ? #a78bfa : C_GRIS)
+    // La noticia (7.8): la próxima, o la que salió hace menos de una hora.
+    [nomN, valN] = filaNoticia(kN)
+    fila(ahora, 9, nomN, valN, kN < 0 ? C_GRIS : cercaN ? C_AMBAR : C_TINTA)
+    if kN >= 0
+        table.cell_set_tooltip(ahora, 1, 9, tipNoticia(noticiasQ.get(kN)))
+    else
+        table.cell_set_tooltip(ahora, 1, 9, "Las fechas de la Fed y del BLS van cargadas en el script (sección 7.8), del 28-10-2026 al 10-12-2027. Para después, hay que cargar las nuevas (guía del bot, sección 19).")
+    fila(ahora, 10, "Esta media hora", "se mueve " + numero(fac(nyMinDia), 2) + " veces el promedio del día", fac(nyMinDia) >= 1.5 ? C_AMBAR : C_TINTA)
     if conoValido and not na(baseCono)
         float sumaA = 0.0
         for h = 1 to 60
             float sA = baseCono * fac(nyMinDia + int(minutosVela) - 1 + h) * RAIZ_PI_2
             sumaA += sA * sA
         float dA = math.sqrt(sumaA)
-        fila(ahora, 9, "Próxima hora", "±" + numero(close * dA, 2) + " USD (68 %) · ±" + numero(close * 2 * dA, 2) + " (95 %)", C_AMBAR)
-        table.cell_set_tooltip(ahora, 1, 9, "Los dos bordes del cono, en 1 hora. En 17 años, el precio terminó dentro del de 68 % el 70 % de las veces, y dentro del de 95 %, el 93 %. Dice cuánto suele moverse, no hacia dónde.")
+        fila(ahora, 11, "Próxima hora", "±" + numero(close * dA, 2) + " USD (68 %) · ±" + numero(close * 2 * dA, 2) + " (95 %)", C_AMBAR)
+        table.cell_set_tooltip(ahora, 1, 11, "Los dos bordes del cono, en 1 hora. En 17 años, el precio terminó dentro del de 68 % el 70 % de las veces, y dentro del de 95 %, el 93 %. Dice cuánto suele moverse, no hacia dónde.")
     else
-        fila(ahora, 9, "Próxima hora", "el cono va en gráficos de 1 a 5 minutos", C_GRIS)
-    fila(ahora, 10, "Ayer", na(ayerMax) ? "—" : "máx " + numero(ayerMax, 2) + " · mín " + numero(ayerMin, 2), C_TINTA)
-    fila(ahora, 11, "La noche", na(nocheMax) ? "—" : numero(nocheMin, 2) + " a " + numero(nocheMax, 2), C_TINTA)
-    table.cell(ahora, 0, 12, "Líneas de las reglas, no órdenes ni pronósticos · no es una recomendación", text_color = C_GRIS, text_size = size.tiny, text_halign = text.align_left, tooltip = "El cono dice cuánto suele moverse el oro, no hacia dónde (guía del bot, sección 19). Las decisiones con plata las toma usted.")
-    table.merge_cells(ahora, 0, 12, 1, 12)
+        fila(ahora, 11, "Próxima hora", "el cono va en gráficos de 1 a 5 minutos", C_GRIS)
+    fila(ahora, 12, "Ayer", na(ayerMax) ? "—" : "máx " + numero(ayerMax, 2) + " · mín " + numero(ayerMin, 2), C_TINTA)
+    fila(ahora, 13, "La noche", na(nocheMax) ? "—" : numero(nocheMin, 2) + " a " + numero(nocheMax, 2), C_TINTA)
+    table.cell(ahora, 0, 14, "Líneas de las reglas, no órdenes ni pronósticos · no es una recomendación", text_color = C_GRIS, text_size = size.tiny, text_halign = text.align_left, tooltip = "El cono dice cuánto suele moverse el oro, no hacia dónde (guía del bot, sección 19). Las decisiones con plata las toma usted.")
+    table.merge_cells(ahora, 0, 14, 1, 14)
