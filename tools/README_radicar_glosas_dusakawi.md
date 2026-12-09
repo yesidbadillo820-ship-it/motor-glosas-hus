@@ -44,7 +44,9 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    Yesid lo explicó así: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO
    LAS CREDENCIALES QUE SON». Si la entrada no pide la clave, el robot oprime «Salir»
    («Sesión Cerrada») y vuelve a la entrada; si tampoco la pide, no sigue.
-2. Abre **«Respuesta Glosa 1»**, oprime **«Limpiar»**, escribe la factura **sin los
+2. Abre **«Respuesta Glosa 1»** desde el menú; si el menú no se deja oprimir, va directo
+   a su página, que con la sesión abierta muestra la búsqueda. Oprime **«Limpiar»**,
+   escribe la factura **sin los
    ceros** (HUS0000566059 → HUS566059), oprime **«Buscar»** y después **«Haga [clic] para
    editar»** (el lápiz de la fila). Primero la busca sin tocar el filtro: con la sesión
    abierta, la HUS566059 salió así el 09-12-2026. Si no sale, la busca otra vez con
@@ -103,6 +105,12 @@ Adicionales» estén el campo del PDF y el «Importar», y sale sin subir nada n
 «Enviar». Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
 «Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
+
+En la ventana del agente se ve cada paso: «Entró a SIE…», «Abrió «Respuesta Glosa 1»»,
+«Búsqueda de HUS566059: 1 resultado(s)», «Abrió la factura…». Si algo falla, el aviso dice
+en qué elemento se quedó y por qué (lo que contesta el navegador, por ejemplo «element is
+outside of the viewport»), y deja el pantallazo `DUSAKAWI_<factura>_FALLO_….png` en
+`C:\motor-glosas\repo\data\evidencias_radicacion`.
 
 Desde la consola del PC, lo mismo:
 

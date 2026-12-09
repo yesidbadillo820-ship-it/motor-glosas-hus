@@ -78,6 +78,12 @@ URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml"
 #: «Salir»: cierra la sesión que haya y muestra «Sesión Cerrada», con un botón que lleva a
 #: la entrada. Es lo que hizo Yesid en la grabación antes de escribir la clave.
 URL_SALIR = "http://141.148.22.87:8080/sie_dusakawi/pages/logout.xhtml?entryIps=1"
+#: La página de «Respuesta Glosa 1» (la dirección de los pantallazos de Yesid del 09-12-2026).
+#: Con la sesión abierta muestra la búsqueda; sin ella, «Error no manejado».
+URL_RESPUESTA = (
+    "http://141.148.22.87:8080/sie_dusakawi/pages/ips/account_medical_conciliacion/"
+    "account_medical_conciliacion.xhtml"
+)
 #: El NIT con que entra el hospital, si en el PC no se guardó otro (DUSAKAWI_NIT).
 NIT_DEL_HOSPITAL = "900006037"
 
@@ -105,6 +111,8 @@ ESPERA_PREGUNTA_MS = 3_000
 ESPERA_OPCIONES_MS = 5_000
 #: Lo que se espera a ver dónde escribir la clave antes de probar con «Salir».
 ESPERA_ENTRADA_MS = 10_000
+#: Lo que se espera a que el menú «Respuesta Glosa 1» se deje oprimir antes de ir directo.
+ESPERA_MENU_MS = 10_000
 
 logger = logging.getLogger("radicador.dusakawi")
 
@@ -313,6 +321,48 @@ def entrar(page, nit: str, usuario: str, clave: str) -> None:
     logger.info("  Entró a SIE con el usuario y la clave guardados en el PC.")
 
 
+def ir_a_respuesta_glosa_1(page) -> None:
+    """Abre «Respuesta Glosa 1» desde el menú. Si el menú no se deja oprimir, va directo a
+    su página (`URL_RESPUESTA`), que con la sesión abierta muestra la búsqueda.
+
+    09-12-2026, 3:55 p. m.: ya adentro con la clave, un clic se quedó esperando 30 s. Lo
+    más probable, por el tiempo, es que fuera el del menú; desde ese día el fallo dice qué
+    elemento era y por qué (`_que_paso`) y deja el pantallazo."""
+    try:
+        _menu(page).first.click(timeout=ESPERA_MENU_MS)
+    except Exception as e:  # noqa: BLE001 — se dice y se va directo a la página
+        logger.info(f"  (el menú «{MENU_RESPUESTA}» no se dejó oprimir: {_que_paso(e)})")
+        page.goto(URL_RESPUESTA, wait_until="domcontentloaded", timeout=ESPERA_MS)
+    page.locator(CAMPO_FACTURA).wait_for(state="visible", timeout=ESPERA_MS)
+    logger.info(f"  Abrió «{MENU_RESPUESTA}».")
+
+
+def _que_paso(e: BaseException) -> str:
+    """El error en un renglón: su clase, su primera línea y, si es de Playwright, a qué
+    elemento le estaba haciendo y lo último que esperaba (del «Call log»): eso dice por qué
+    no pudo («element is outside of the viewport», «… intercepts pointer events»…)."""
+    renglones = [r.strip().lstrip("-").strip() for r in str(e).splitlines() if r.strip()]
+    if not renglones:
+        return type(e).__name__
+    dice = renglones[0][:200]
+    if "Call log:" in renglones:
+        log = renglones[renglones.index("Call log:") + 1 :]
+        cual = next((r for r in log if r.startswith("locator resolved to")), "")
+        extra = [x[:160] for x in (cual, log[-1] if log else "") if x]
+        if extra:
+            dice += " — " + " · ".join(dict.fromkeys(extra))
+    return f"{type(e).__name__}: {dice}"
+
+
+def _pantallazo_del_fallo(page, corta: str, evidencias: Path) -> str:
+    """«. Pantallazo: <ruta>» con lo que mostraba SIE cuando falló, o "" si no se pudo."""
+    try:
+        return f". Pantallazo: {pantallazo(page, corta, evidencias, 'FALLO')}"
+    except Exception as e:  # noqa: BLE001 — sin pantallazo, el motivo sale igual
+        logger.warning(f"  (no se pudo tomar el pantallazo del fallo: {type(e).__name__})")
+        return ""
+
+
 def abrir_sesion(pw, args):
     nit, usuario, clave = credenciales()
     navegador = pw.chromium.launch(headless=not args.con_cabeza, slow_mo=300 if args.lento else 0)
@@ -395,12 +445,13 @@ def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str
 
     Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona, con el
     pantallazo de la búsqueda."""
-    _menu(page).first.click()
-    page.locator(CAMPO_FACTURA).wait_for(state="visible", timeout=ESPERA_MS)
+    ir_a_respuesta_glosa_1(page)
     como = ""
     hay = _buscar(page, corta)
+    logger.info(f"  Búsqueda de {corta}: {hay} resultado(s).")
     if not hay:
         hay = _buscar(page, corta, _SI)
+        logger.info(f"  Búsqueda de {corta} con «Respondida = Sí»: {hay} resultado(s).")
         como = "respondida" if hay else ""
     if not hay:
         ruta = pantallazo(page, corta, evidencias, "BUSQUEDA") if evidencias else ""
@@ -414,6 +465,7 @@ def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str
             f"SIE muestra {hay} resultados para la factura {corta}: no se sabe cuál editar."
         )
     page.get_by_role("button", name=re.compile(r"para editar")).first.click()
+    logger.info(f"  Abrió la factura {corta} para editarla.")
     try:
         page.locator(OBSERVACIONES).first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001
@@ -724,6 +776,16 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     finally:
         cola.cerrar()
 
+    try:
+        return _radicar_en_sie(page, corta, escrito, cuantos, pdf, evidencias, avisar)
+    except RuntimeError:
+        raise  # los del robot ya dicen qué pasó (RequierePersona, SesionNoDisponible…)
+    except Exception as e:  # noqa: BLE001 — Playwright: en qué elemento y por qué, y el pantallazo
+        raise RuntimeError(f"{_que_paso(e)}{_pantallazo_del_fallo(page, corta, evidencias)}") from e
+
+
+def _radicar_en_sie(page, corta, escrito, cuantos, pdf, evidencias, avisar) -> tuple[str, str]:
+    """En SIE: abre la factura, mira «Trazabilidad», llena, avisa, sube el PDF y envía."""
     como = abrir_la_factura(page, corta, evidencias)
     motivo = por_que_no_se_envia(corta, como, respuesta_en_trazabilidad(page))
     if motivo:
@@ -845,10 +907,10 @@ def correr_el_ensayo(args) -> int:
             logger.warning(f"\n  ✋ El robot no la radicaría solo: {e}")
             return 1
         except Exception as e:  # noqa: BLE001 — el último renglón es lo que ve la ventana
-            primera = next((r.strip() for r in str(e).splitlines() if r.strip()), "")
+            ruta = _pantallazo_del_fallo(page, factura_corta(args.factura), evidencias)
             logger.warning(
-                f"\n  ✋ El ensayo no terminó ({type(e).__name__}: {primera[:240]}). SIE no "
-                "guardó nada: el ensayo nunca sube el PDF ni oprime «Enviar»."
+                f"\n  ✋ El ensayo no terminó ({_que_paso(e)}){ruta}. SIE no guardó nada: el "
+                "ensayo nunca sube el PDF ni oprime «Enviar»."
             )
             return 1
         finally:
