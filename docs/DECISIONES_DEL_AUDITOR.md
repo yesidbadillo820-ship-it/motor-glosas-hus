@@ -7751,6 +7751,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
   `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
+  → *07-12-2026, lo hizo Claude (Yesid: «siga con lo pendiente»):* la misma regla vale al
+  analizar. Si el campo «N° Factura» llega vacío y el texto no da la factura, la ruta usa
+  la del concepto antes de buscar los soportes y el RIPS:
+  - el concepto escogido en la lista, o el de la fila del DGH pegada, con las tres reglas
+    de arriba;
+  - antes solo la usaba al guardar el escrito en su glosa del libro (PN-82).
+
+  Ese día 35 análisis (34 de FAMISANAR) llegaron sin factura, y el 01-12 otros 148 del
+  Dispensario. La medición dirá cuántos venían por ese camino. No es una decisión de
+  Yesid: si quiere que se quite, se quita.
+  *(07-12-2026 · `_factura_del_concepto_del_libro` en `app/api/routers/analizar.py` ·
+  `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py`)*
 - **PN-62 · Cuenta la glosa del libro; la del concepto le entrega su respuesta a
   su concepto.** El 20-11-2026 se le mostró a Yesid que 2.214 glosas contestadas
   concepto por concepto en «Analizar glosa» ($ 451.451.758) seguían en juego
@@ -15635,6 +15647,37 @@ Claude; nada está aprobado.
   cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
   → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
   la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+  → *07-12-2026, lo vio Claude* (no es una decisión). La medición de tiempos del PC, de
+  7:56 a 11:20: de 35 escritos que hizo la IA, Claude escribió 22, con 35,5 s por
+  llamada (Groq tardaba 8,8 s el 01-12, sin el gate). No se cambió la IA principal: con la
+  bandera, el gate manda primero a Claude, que es la IA de pago, toda glosa de FAMISANAR,
+  POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las demás de las
+  Fuerzas Militares, y la de las demás entidades desde $ 1 millón, ratificada o
+  extemporánea, con dos códigos o más, sin código o de más de 800 letras
+  (`ia_router.enrutar`). La guía de F6 no lo decía cuando Yesid encendió la bandera; ya lo
+  dice. Va contra G-24 («no le mete un peso más … a Anthropic hasta que el motor funcione
+  al 100 %») si la semana gasta más de lo que él quiera pagar: cuánto va lo dice
+  `MEDIR_QUALITY_GATE.cmd`, que solo lee y se puede correr antes del 09-12. *Decide Yesid:*
+  seguir la semana hasta el 09-12, o apagar el gate antes con el archivo de la reversa
+  (`docs/QUALITY_GATE_F6.md`). *Mientras tanto:* la bandera sigue como él la dejó.
+  → *07-12-2026, la medición que corrió Yesid* (`MEDIR_QUALITY_GATE.cmd`, del 02-12 al
+  07-12 frente al 26-11 a 01-12; no es una decisión):
+  - 336 análisis, 267 con la bandera. NO LISTO: 40,8 % (antes 37,2 %), y 99 los puso el
+    gate.
+  - Claude: 59 llamadas y US$ 5,82, unos 10 centavos cada una. Antes, ninguna.
+  - Segundos por análisis: 25,9 (antes 16,3). Llamadas a la IA por análisis: 2,09 (antes
+    1,81).
+  - El gate corrió 312 veces: aprobó 186 y no aprobó 126. Lo que más falló: citas (169),
+    citas truncadas (105), referencias colgantes (100), contratos inventados (59) y valores
+    inventados (42).
+  - El primer criterio de arriba (los NO LISTO del gate, revisados, tenían razón) todavía
+    no se puede juzgar con esos números. Desde ese día la medición nombra las citas que el
+    gate dio por inválidas, para ver si son normas inventadas o normas de verdad que le
+    faltan al corpus.
+  → *07-12-2026, Yesid, con esos números a la vista:* «dejelo hasta el 09-12, siga con lo
+  pendiente». La bandera sigue encendida hasta el 09-12, como estaba previsto. Al cerrar
+  la semana se corre otra vez `MEDIR_QUALITY_GATE.cmd`, ya con las citas inválidas, y él
+  decide con eso si se queda. *(07-12-2026 · este chat)*
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía

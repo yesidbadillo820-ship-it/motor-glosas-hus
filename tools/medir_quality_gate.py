@@ -49,6 +49,29 @@ DIAS_POR_DEFECTO = 7
 CARPETA_POR_DEFECTO = RAIZ / "data" / "medicion_quality_gate"
 _ENCENDIDA = ("1", "true", "yes", "on")
 _CHECK = re.compile(r"^\[([^\]]+)\]")
+# 07-12-2026. Para saber si los NO LISTO que pone el gate tenían razón (P-295), hay que
+# ver qué citas dio por inválidas: una norma o un artículo inventado (el gate acierta) o
+# una norma de verdad que le falta al corpus (frena un escrito bueno). El motivo de la
+# falla «citas» las nombra («[citas] 2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art.
+# 999 LEY 1438/2011»; `post_validator.check_citas_verificadas`, hasta tres por motivo). De
+# ahí sale solo lo que tiene forma de norma: nada del escrito ni del paciente.
+_ES_UNA_NORMA = re.compile(
+    r"^(?:(?:Ley|Decreto|Resoluci[oó]n|Circular|Acuerdo|Sentencia|C[oó]digo|Art[ií]culo)\b"
+    r"|Art\.)",
+    re.IGNORECASE,
+)
+_LARGO_MAXIMO_DE_UNA_CITA = 80
+CITAS_QUE_SE_NOMBRAN = 8
+
+
+def citas_del_motivo(razon: str) -> list[str]:
+    """Las citas que nombra el motivo de una falla «citas» del gate. Solo las que tienen
+    forma de norma (Ley, Decreto, Resolución, Art. …) y no pasan de 80 letras."""
+    hallado = _CHECK.match(str(razon or ""))
+    if not hallado or hallado.group(1) != "citas" or ": " not in razon:
+        return []
+    citas = [c.strip() for c in razon.split(": ", 1)[1].split(", ")]
+    return [c for c in citas if _ES_UNA_NORMA.match(c) and len(c) <= _LARGO_MAXIMO_DE_UNA_CITA]
 
 
 @dataclass
@@ -86,6 +109,8 @@ class Medicion:
     puntaje_promedio: Optional[float] = None
     intentos_promedio: Optional[float] = None
     lo_que_mas_falla: list = field(default_factory=list)
+    #: Las citas que el gate dio por inválidas, de la que más sale: [(cita, veces)].
+    citas_invalidas: list = field(default_factory=list)
     analisis: int = 0
     analisis_con_bandera: int = 0
     no_listo: int = 0
@@ -143,6 +168,7 @@ def corridas_del_gate(db, tramo: Tramo, m: Medicion) -> None:
         m.puntaje_promedio = round(sum(int(f[2] or 0) for f in filas) / len(filas), 1)
         m.intentos_promedio = round(sum(int(f[3] or 0) for f in filas) / len(filas), 2)
     fallas: collections.Counter = collections.Counter()
+    citas: collections.Counter = collections.Counter()
     for f in filas:
         try:
             razones = json.loads(f[4]) if f[4] else []
@@ -151,7 +177,9 @@ def corridas_del_gate(db, tramo: Tramo, m: Medicion) -> None:
         for r in razones:
             hallado = _CHECK.match(str(r))
             fallas[hallado.group(1) if hallado else "otra"] += 1
+            citas.update(citas_del_motivo(str(r)))
     m.lo_que_mas_falla = fallas.most_common(5)
+    m.citas_invalidas = citas.most_common(CITAS_QUE_SE_NOMBRAN)
 
 
 def _grabadas_del_tramo(ruta: Path, tramo: Tramo) -> list[tuple[int, float]]:
@@ -256,8 +284,10 @@ def renglones(antes: Medicion, durante: Medicion) -> list[tuple[str, str, str, s
         fila("  NO LISTO (% de los análisis)", "pct_no_listo", 1, " %"),
         fila("  NO LISTO por el quality gate", "no_listo_por_el_gate"),
         fila("  llamadas a la IA por análisis", "llamadas_por_analisis", 2),
-        fila("Llamadas a la IA (todas)", "llamadas_ia"),
-        fila("Dólares de la IA (todos)", "dolares", 2, " US$"),
+        # 07-12-2026: decía «Llamadas a la IA (todas)», y la tabla de costos (`ai_calls`)
+        # solo anota a Claude: Groq es gratis y no queda ahí (`_log_metricas_anthropic`).
+        fila("Llamadas a Claude (la IA de pago)", "llamadas_ia"),
+        fila("Dólares de Claude", "dolares", 2, " US$"),
         fila("  divididos por los análisis", "dolares_por_analisis", 4, " US$"),
         fila("Corridas del quality gate", "corridas_gate"),
         (
@@ -283,6 +313,11 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
         f"{'':<{ancho}}{'antes':>14}{'durante':>14}{'diferencia':>14}",
     ]
     lineas += [f"{n:<{ancho}}{a:>14}{b:>14}{d:>14}" for n, a, b, d in filas]
+    lineas.append(
+        "\nLas llamadas a Claude y sus dólares salen de la tabla de costos del motor, donde "
+        "solo queda Claude: Groq es gratis y no se anota ahí. Las llamadas de todas las IA "
+        "salen arriba, por análisis, de las grabaciones."
+    )
     for titulo, m in (("antes", antes), ("durante", durante)):
         if m.gate_por_origen:
             quien = ", ".join(f"{k}: {v}" for k, v in sorted(m.gate_por_origen.items()))
@@ -290,6 +325,13 @@ def en_pantalla(antes: Medicion, durante: Medicion) -> str:
         if m.lo_que_mas_falla:
             falla = ", ".join(f"{k} ({v})" for k, v in m.lo_que_mas_falla)
             lineas.append(f"Lo que más falla en el gate ({titulo}): {falla}.")
+        if m.citas_invalidas:
+            citas = " · ".join(f"{c} ({n})" for c, n in m.citas_invalidas)
+            lineas.append(
+                f"Las citas que el gate dio por inválidas ({titulo}), de la que más sale: "
+                f"{citas}. El gate nombra hasta tres por motivo; ver si son normas de verdad "
+                "que le faltan al corpus o normas inventadas."
+            )
         if not m.grabaciones:
             lineas.append(
                 f"\nSin grabaciones de los análisis ({titulo}): no se puede contar el NO LISTO "

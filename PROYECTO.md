@@ -91,7 +91,18 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
     el #1392 con `autodeploy_motor_local.cmd YA`.
   - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
-    P-295.
+    P-295. El 07-12, con los números de la semana a la vista, Yesid dijo «dejelo hasta el
+    09-12, siga con lo pendiente».
+  - 07-12 (lo vio Claude en la medición de tiempos del PC): con la bandera, el gate manda
+    primero a Claude, la IA de pago, toda glosa de FAMISANAR, POSITIVA, FOMAG,
+    SUMIMEDICAL, la PPL, la Policía y el Dispensario, y la de las demás desde $ 1 millón.
+    La guía no lo decía; ya lo dice. Ese día, de 7:56 a 11:20, Claude escribió 22 de 35
+    escritos, con 35,5 s por llamada. Cuánto va en dólares lo dice
+    `MEDIR_QUALITY_GATE.cmd`, que se puede correr antes del 09-12.
+  - 07-12, la medición de la semana (02-12 a 07-12): 99 NO LISTO puestos por el gate,
+    NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
+    análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
+    el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -317,8 +328,18 @@ Lo de esta semana, con su fuente:
   análisis llegaron sin número de factura, y sin él el motor no busca el RIPS; la
   medición dice ahora si el texto de la glosa la traía. Una factura escrita «HUS», sin
   número, ya cuenta como vacía (rama `opencode/medicion-sin-factura`).
+- 07-12, segunda corrida (con el #1440): en ninguno de los 148 del Dispensario el texto
+  nombraba la factura. El 07-12, a 35 análisis les faltó la fecha, todos sin número de
+  factura (FAMISANAR 34). La medición dice ahora por dónde llegaron los que no traían
+  factura y de dónde debía salir, cuenta la factura que va sola en la primera celda y
+  dice cuántos pasaron por el quality gate (rama `opencode/medicion-gate-y-sin-factura`).
+- 07-12, en la misma rama: **la fila del DGH trae su factura.** Con el campo vacío, la
+  ruta usa la factura del concepto (el escogido en la lista o el de la fila del DGH
+  pegada, con las reglas de PN-61) antes de buscar los soportes y el RIPS; antes solo al
+  guardar el escrito. Sin comprobar en el PC que sea la causa de los 34 y los 148.
 - Falta medir un lote con la versión de hoy (y volver a correr `--rips` con un día de
-  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA.
+  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA. Y, con la
+  medición nueva, ver si quedan análisis sin factura por otro camino.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,
