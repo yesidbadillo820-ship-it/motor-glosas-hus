@@ -32,6 +32,9 @@ from app.services.festivos_colombia import dias_habiles_entre
 # Regla del área (Yesid, 23-09-2026, acuerdo con Facturación): días hábiles
 # desde que se genera la factura hasta que le llega a Pre-auditoría.
 PLAZO_DIAS_HABILES_FACTURACION = 12
+# El día de ese acuerdo. Lo que llegó antes no tenía este plazo: el RESUMEN del
+# consolidado cuenta las tardías también solo desde ese día (P-270).
+ACUERDO_CON_FACTURACION = date(2026, 9, 23)
 
 
 def _como_fecha(v) -> Optional[date]:

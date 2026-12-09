@@ -483,7 +483,10 @@ def grafico_real(velas_reales):
 
 def _comparar_con_la_foto(grafico: M.Grafico, foto: dict) -> None:
     """El tablero «Ahora» y las etiquetas del banco en el minuto de la foto, contra lo que se leía en ella."""
-    tol = CAPTURAS["tolerancias"]
+    # Una foto tomada en plena noticia trae sus propias tolerancias, con el porqué en «se_leia».
+    propias = foto.get("tolerancias", {})
+    assert set(propias) <= set(CAPTURAS["tolerancias"]), "tolerancia que no existe"
+    tol = {**CAPTURAS["tolerancias"], **propias}
     g = copy.copy(grafico)
     g.aj = M.Ajustes(saldo=foto["saldo"])  # el saldo solo cambia el lote
     hora = datetime.fromisoformat(foto["ultima_vela"]).replace(tzinfo=UTC)
@@ -592,6 +595,11 @@ def _con_la_venta_sin_frenar(foto: dict) -> None:
     del next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"]
 
 
+def _con_la_ruptura_como_a_las_13_55(foto: dict) -> None:
+    """A las 14:07 la salida de las 13:05 ya era de una hora anterior: el renglón ya no decía la hora."""
+    foto["tablero"]["ruptura"] = {"estado": "salió", "precio": 3780.08, "hora": "13:05", "r": -1.00}
+
+
 @pytest.mark.parametrize(
     "foto",
     [
@@ -602,6 +610,8 @@ def _con_la_venta_sin_frenar(foto: dict) -> None:
         _alterada("10:58", lambda f: f["etiquetas"].append({"nombre": "TP1", "precio": 3700.0})),
         _alterada("08:47", _con_la_venta_frenada),
         _alterada("08:36", _con_la_venta_sin_frenar),
+        _alterada("13:55", lambda f: f["tablero"]["ruptura"].update(hora="13:06")),
+        _alterada("14:07", _con_la_ruptura_como_a_las_13_55),
     ],
     ids=[
         "14:30 como el script viejo",
@@ -611,11 +621,13 @@ def _con_la_venta_sin_frenar(foto: dict) -> None:
         "10:58 con un TP1 que no hay",
         "07-12 08:47 con la venta frenada",
         "09-12 08:36 con la venta sin frenar",
+        "09-12 13:55 con la salida de la Ruptura un minuto después",
+        "09-12 14:07 con la Ruptura como a las 13:55",
     ],
 )
 def test_con_lo_que_mostraba_el_script_viejo_las_fotos_fallan(grafico_real, foto: dict):
     """La prueba de las fotos no pasa «por pasar»: con lo que mostraban los scripts viejos a las 14:30 y a las
-    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía),
-    falla."""
+    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía, o
+    la salida de la Ruptura en otro minuto), falla."""
     with pytest.raises(AssertionError):
         _comparar_con_la_foto(grafico_real, foto)

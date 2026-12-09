@@ -27,6 +27,7 @@ from app.models.db import (
     RadicacionCuentaRecord,
     UsuarioRecord,
 )
+from app.services import preauditoria_excel as consolidado
 from app.services import preauditoria_service as svc
 
 
@@ -3334,9 +3335,10 @@ class TestExcelDelConsolidado:
         self._con_datos(client, db_session)
         fa = self._libro(client)["FACTURAS"]
         filas = [[c.value for c in r] for r in fa.iter_rows(min_row=5)]
-        devuelta = [f for f in filas if f[2] == F2][0]
-        assert devuelta[10] == "DEVUELTA"
-        assert "Furips" in (devuelta[12] or ""), "no salió la observación del gestor"
+        devuelta = [f for f in filas if f[consolidado.columna("Factura") - 1] == F2][0]
+        assert devuelta[consolidado.columna("Resultado") - 1] == "DEVUELTA"
+        observacion = devuelta[consolidado.columna(consolidado.OBSERVACION) - 1]
+        assert "Furips" in (observacion or ""), "no salió la observación del gestor"
 
     def test_agrupa_las_devoluciones_por_causa(self, client, db_session):
         """La pregunta que de verdad importa: por qué se están devolviendo."""
@@ -3464,10 +3466,15 @@ class TestPlazoYMesesEnElConsolidado:
     del envío ya venía asociado a otro oficio — y que todo eso también se
     valide en la vista previa, ANTES de ingresar el envío."""
 
-    # Columnas nuevas de la hoja FACTURAS (V, W, X, Y → índices 21-24).
-    COL_DIAS, COL_VENCIDA, COL_MESES, COL_OTRO_OFICIO = 21, 22, 23, 24
-    # Z, AA (23-09-2026: plazo de 12 días hábiles de Facturación).
-    COL_FACT_DIAS, COL_FACT_TEXTO = 25, 26
+    # Las columnas de la hoja FACTURAS, por su título (P-270, 09-12-2026: desde que
+    # la hoja va en bloques, nadie cuenta columnas). Índices desde 0, como en la fila.
+    COL_DIAS = consolidado.columna("Días hábiles desde la factura") - 1
+    COL_VENCIDA = consolidado.columna(consolidado.PLAZO_RAD) - 1
+    COL_MESES = consolidado.columna("Meses desde el egreso (RIPS)") - 1
+    COL_OTRO_OFICIO = consolidado.columna("El envío ya venía en otro oficio") - 1
+    # 23-09-2026: el plazo de 12 días hábiles de Facturación.
+    COL_FACT_DIAS = consolidado.columna("Días hábiles que tardó Facturación en enviarla") - 1
+    COL_FACT_TEXTO = consolidado.columna(consolidado.PLAZO_FAC) - 1
 
     def _filas_facturas(self, client):
         from openpyxl import load_workbook
@@ -3475,7 +3482,8 @@ class TestPlazoYMesesEnElConsolidado:
         r = client.get("/preauditoria/consolidado/export.xlsx")
         assert r.status_code == 200, r.text
         fa = load_workbook(BytesIO(r.content))["FACTURAS"]
-        return fa, {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}
+        col = consolidado.columna("Factura") - 1
+        return fa, {f[col].value: f for f in fa.iter_rows(min_row=5) if f[col].value}
 
     def test_la_devuelta_con_fecha_vieja_sale_vencida_y_en_rojo(self, client, db_session):
         # CxC.Fecha de la fuente de prueba: 20-05-2026 → hoy ya pasó de sobra.
@@ -3498,7 +3506,7 @@ class TestPlazoYMesesEnElConsolidado:
         _escribir(client, o["id"], ENV)
         _radicar(client, _factura_id(client, F1))
         _, filas = self._filas_facturas(client)
-        assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
+        assert filas[F1][self.COL_VENCIDA].value == "YA RADICADA"
 
     def test_la_radicada_tras_subsanar_tampoco(self, client, db_session):
         """SUBSANADA también está radicada: el Excel le ponía VENCIDA
@@ -3512,7 +3520,7 @@ class TestPlazoYMesesEnElConsolidado:
         _escribir(client, b["id"], ENV)
         _radicar(client, _factura_id(client, F1))
         _, filas = self._filas_facturas(client)
-        assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
+        assert filas[F1][self.COL_VENCIDA].value == "YA RADICADA"
 
     def test_sin_ruta_del_servidor_los_meses_lo_dicen(self, client, db_session):
         # En el entorno de prueba no hay config/facturacion_electronica_root.txt:
@@ -3571,16 +3579,20 @@ class TestPlazoYMesesEnElConsolidado:
         o = _crear_oficio(client)
         _escribir(client, o["id"], ENV)
         fa, _ = self._filas_facturas(client)
-        encabezados = [fa.cell(4, c).value for c in range(22, 26)]
+        # P-270 (09-12-2026): los plazos van juntos en su bloque, cada uno con su
+        # estado y sus días, y el del envío en otro oficio, en «De dónde viene».
+        desde = consolidado.columna(consolidado.PLAZO_RAD)
+        encabezados = [fa.cell(4, c).value for c in range(desde, desde + 5)]
         assert encabezados == [
+            "Radicación: estado del plazo (22 háb.)",
             "Días hábiles desde la factura",
-            "¿Vencida para radicar? (22 háb.)",
+            "Facturación: estado del envío (12 háb.)",
+            "Días hábiles que tardó Facturación en enviarla",
             "Meses desde el egreso (RIPS)",
-            "El envío ya venía en otro oficio",
         ]
-        # …y el filtro del encabezado las cubre (más las dos del plazo de
-        # Facturación, columnas Z y AA, del 23-09-2026, y las dos del historial
-        # de devoluciones, AB y AC, del 30-11-2026).
+        assert fa.cell(3, desde).value == "LOS PLAZOS"
+        assert fa.cell(4, self.COL_OTRO_OFICIO + 1).value == "El envío ya venía en otro oficio"
+        # …y el filtro del encabezado cubre las 29 columnas, de la A a la AC.
         assert fa.auto_filter.ref.startswith("A4:AC")
 
 
@@ -3643,9 +3655,11 @@ class TestElExportNoSeMuerePorLaMemoria:
         r = client.get("/preauditoria/consolidado/export.xlsx")
         assert r.status_code == 200, r.text
         fa = load_workbook(BytesIO(r.content))["FACTURAS"]
-        fila = {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}[F1]
+        col = consolidado.columna("Factura") - 1
+        fila = {f[col].value: f for f in fa.iter_rows(min_row=5) if f[col].value}[F1]
         # La tabla se creó sola y la celda explica lo que falta de verdad.
-        assert fila[23].value == "ruta del servidor sin configurar"
+        meses = consolidado.columna("Meses desde el egreso (RIPS)") - 1
+        assert fila[meses].value == "ruta del servidor sin configurar"
         assert db_session.execute(
             text("SELECT name FROM sqlite_master WHERE name='preaud_egresos_rips'")
         ).fetchone()
