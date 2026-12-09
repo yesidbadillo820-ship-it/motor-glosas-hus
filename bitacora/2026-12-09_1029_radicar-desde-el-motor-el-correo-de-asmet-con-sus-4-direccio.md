@@ -51,10 +51,13 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 #### PENDIENTE
 - Anotar el GI-33-5826-2026 de la HUS0000565486 en el control de Cartera y en el registro
   de GI de Yesid.
-- El escrito de la HUS0000565486 dice «32 días hábiles» y la tarjeta de plazos de la
-  Bandeja dice 31. Con el calendario del motor, del 06-10 al 24-11 son 32 y al 23-11 son
-  31: el escrito contó hasta un día después de la fecha de la objeción. Las dos cuentas
-  pasan de 20, así que no cambia la defensa. Falta ver de dónde sale el 24-11.
+- El escrito de la HUS0000565486, ya enviado, dice «32 días hábiles». El control de Cartera
+  (11_NOVIEMBRE.xlsx, hoja INICIAL, fila 1723) dice 31 en «DIAS RADICACION VS RECEPCION»:
+  radicada el 06-10 y notificada el 23-11. La tarjeta de plazos de la Bandeja también dice
+  31. Es la cuenta que manda, según CO-04. Las dos cuentas del motor dan 31 entre el 06-10
+  y el 23-11 (`festivos_colombia` y la lista de `extemporaneidad_texto`), así que el
+  escrito contó hasta el 24-11. Falta ver de dónde sacó esa fecha. No cambia la defensa,
+  porque las dos cuentas pasan de 20.
 - Las otras 10 de la lista A (ver LO QUE SIGUE), y las de las listas B y C:
   - **B, ya radicadas por fuera del motor y sin marcar:**
     - POSITIVA 573099 (GI 5794, NO LISTO: va por «Marcar radicada» con motivo);
