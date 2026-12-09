@@ -915,6 +915,18 @@ motor. Con las aseguradoras, el motor analiza el motivo de la ratificación, com
 siempre. El modo «Auditoría previa» del panel «Reanalizar» no cambia: sigue dando el
 diagnóstico interno de la glosa, que no es una respuesta.
 
+**La ratificada de una aseguradora o una ARL** (desde el 09-12-2026, P-254 y P-275):
+- **La contesta el motor.** La importación del libro y «⚡ Preparar el día» ya no le
+  escriben la plantilla de ratificada: entra como RATIFICADA, sin escrito, y va al
+  análisis como las iniciales. Antes se la ponían sin mirar la entidad.
+- **Si la ratificación no trae motivo**, va la plantilla de ratificada, sin la IA. Es el
+  caso de POSITIVA, que ratifica solo con la fórmula «…ha sido ratificado… entra al
+  PROCESO DE CONCILIACIÓN». En «Revisado» queda dicho.
+- **Si la observación dice algo más**, o llegó recortada, la IA analiza el motivo, como
+  antes.
+- Las que ya tenían la plantilla de antes quedan como están. Para rehacer una, se usa
+  «Re-analizar».
+
 **La glosa que llegó ratificada conserva lo de su primera etapa** (desde el
 18-11-2026; así lo pidió Cartera: «todo porque es lo que se va a llevar a conciliar»).
 La fecha en que se radicó la factura, el número de radicado, el tipo de glosa y el
