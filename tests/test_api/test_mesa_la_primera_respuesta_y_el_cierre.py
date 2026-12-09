@@ -269,5 +269,11 @@ class TestElRenglonSeEnlazaPorLosConceptosDeLaGlosa:
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
 
         s = cliente.get(f"/conciliaciones/mesa/{m['id']}/sugerencias").json()
+        sugerencia = s[str(m["lineas"][0]["id"])]
 
-        assert s[str(m["lineas"][0]["id"])]["accion"] == "ACEPTAR"
+        # Cambió a propósito el 09-12-2026 (P-260, G-73: «de acuerdo con la propuesta»):
+        # la mesa ya no sugiere «Aceptar»; dice «Revisar», y lo aceptado en el trámite
+        # va como dato aparte. Lo que esta prueba cuida sigue igual: con el código en la
+        # glosa, la sugerencia sale «desde el trámite» (al revés del caso de arriba).
+        assert sugerencia["accion"] == "REVISAR"
+        assert any("YA ACEPTÓ" in r for r in sugerencia["razones"])
