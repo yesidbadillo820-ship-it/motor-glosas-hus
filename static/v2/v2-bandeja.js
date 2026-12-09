@@ -1516,7 +1516,7 @@
   function liberarBorrador(cont, f) {
     formulario(
       'Liberar el borrador',
-      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Auditoría».</p>',
+      '<p>La glosa de la factura <b>' + esc(f.caso.factura || f.id) + '</b> queda <b>respondida</b>, a su nombre, con el escrito que dejó el piloto automático. Queda en la bitácora del piloto y en «Registro de actividad».</p>',
       'Liberar',
       function () {
         return api('/autopilot/liberar/' + f.id, { method: 'POST' }).then(function () {
@@ -2877,7 +2877,7 @@
           function (form) {
             var motivo = form.motivo.value.replace(/\s+/g, ' ').trim();
             if (motivo.length < minimo) {
-              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».');
+              throw new Error('Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».');
             }
             if (!esElMismoNumero(form.confirmar.value, numero)) {
               throw new Error('El número no coincide: para eliminar esta glosa escriba ' + numero + '. No se borró nada.');

@@ -364,6 +364,7 @@ class TestLoQueHay:
         assert {c["valor"]: c["renglones"] for c in d["clases"]} == {
             "cambios": 2,
             "consultas": 1,
+            "entradas": 0,
             "constancias": 1,
             "robots": 0,
             "todo": 4,

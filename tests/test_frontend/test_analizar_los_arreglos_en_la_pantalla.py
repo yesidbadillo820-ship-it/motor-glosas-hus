@@ -330,8 +330,11 @@ class TestLosLogrosYLasCuentas:
 
     def test_la_linea_de_arriba_dice_que_es_la_del_hospital_y_no_baja_la_lista(self):
         linea = _funcion("paVencimientosHTML")
-        assert linea.count("En el hospital: ") == 3
+        # P-182 (G-73): dice de quién es la cuenta; al gestor, las suyas.
+        assert "var donde = mias ? 'En sus glosas: ' : 'En el hospital: ';" in linea
+        assert linea.count("donde + n(") == 3
         assert "'✓ Ninguna glosa por vencer en el hospital'" in linea
+        assert "'✓ Ninguna de sus glosas está por vencer'" in linea
         assert "fetch('/alertas/vencimientos?solo_cifras=true'" in _funcion("paVencimientos")
 
 

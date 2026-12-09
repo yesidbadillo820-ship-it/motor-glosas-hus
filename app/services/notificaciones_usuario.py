@@ -20,14 +20,20 @@ Diseñada para ser barata: cada sub-query está indexada.
 única de la Bandeja y de Vencimientos (PN-22 a PN-24). Antes miraban la columna
 guardada, que se escribe al analizar o al importar y no se vuelve a contar: la campana
 decía «Vencidas 0» con glosas vencidas hace semanas, y una glosa en su último día (0)
-no salía ni en críticas ni en vencidas. De quién es cada glosa se decide igual que antes.
+no salía ni en críticas ni en vencidas.
+
+09-12-2026 (P-305, Yesid en G-73: «Así, y la campana con "Las mías"»). «Mías» era el
+correo del gestor y el estado PENDIENTE, que casi ninguna glosa tiene ya: nacen
+RADICADA. Ahora son «Las mías» de la Bandeja (P-237): las del gestor y las de su
+equipo, mientras sigan en juego (`bandeja_glosas._filtro_de_quien` y `en_juego`). Así
+la campana dice lo mismo que la Bandeja en «Vencidas» y «Vencen pronto».
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func
+from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
 from app.models.db import (
@@ -38,7 +44,15 @@ from app.models.db import (
 )
 
 
-def _glosas_criticas(db: Session, email: str) -> int:
+def _de_quien(db: Session, usuario: UsuarioRecord):
+    """«Las mías» de la Bandeja (P-237, con el equipo), sin las copias ocultas."""
+    from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
+    from app.services import bandeja_glosas
+
+    return and_(bandeja_glosas._filtro_de_quien(db, usuario), _NO_OCULTA_POR_DUPLICADA)
+
+
+def _glosas_criticas(db: Session, quien) -> int:
     """Mis glosas a las que hoy les quedan de 0 (vence hoy) al umbral del área en días
     hábiles (`vencimiento_dinamico.umbral_critico`, 3 por PN-24). Las ya vencidas van
     aparte. Es la misma condición de «por vencer» de la Bandeja."""
@@ -46,34 +60,32 @@ def _glosas_criticas(db: Session, email: str) -> int:
 
     return (
         db.query(func.count(GlosaRecord.id))
-        .filter(GlosaRecord.auditor_email == email)
-        .filter(GlosaRecord.estado == "PENDIENTE")
+        .filter(quien)
         .filter(bandeja_glosas._por_vencer())
         .scalar()
         or 0
     )
 
 
-def _glosas_vencidas(db: Session, email: str) -> int:
+def _glosas_vencidas(db: Session, quien) -> int:
     """Mis glosas con el plazo ya cumplido: por debajo de 0 días hábiles, hoy (PN-23).
     Es la misma condición de «Vencidas» de la Bandeja."""
     from app.services import bandeja_glosas
 
     return (
         db.query(func.count(GlosaRecord.id))
-        .filter(GlosaRecord.auditor_email == email)
-        .filter(GlosaRecord.estado == "PENDIENTE")
+        .filter(quien)
         .filter(bandeja_glosas._vencidas())
         .scalar()
         or 0
     )
 
 
-def _glosas_texto_fijo_listas(db: Session, email: str) -> list[GlosaRecord]:
+def _glosas_texto_fijo_listas(db: Session, quien) -> list[GlosaRecord]:
     """Mis glosas con dictamen texto fijo ya aplicado pero aún sin enviar."""
     q = (
         db.query(GlosaRecord)
-        .filter(GlosaRecord.auditor_email == email)
+        .filter(quien)
         .filter(GlosaRecord.estado.in_(["PENDIENTE", "RATIFICADA", "EXTEMPORANEA"]))
         .filter(GlosaRecord.modelo_ia.ilike("%texto_fijo%"))
         .order_by(GlosaRecord.dias_restantes.asc())
@@ -133,9 +145,10 @@ def notificaciones_de(db: Session, usuario: UsuarioRecord) -> dict:
 
     from app.services.vencimiento_dinamico import dias_para_mostrar, umbral_critico
 
-    criticas = _glosas_criticas(db, email)
-    vencidas = _glosas_vencidas(db, email)
-    listas = _glosas_texto_fijo_listas(db, email)
+    quien = _de_quien(db, usuario)
+    criticas = _glosas_criticas(db, quien)
+    vencidas = _glosas_vencidas(db, quien)
+    listas = _glosas_texto_fijo_listas(db, quien)
     menciones = _menciones_pendientes(db, email)
     gold = _gold_nuevas_de_mis_eps(db, email)
 

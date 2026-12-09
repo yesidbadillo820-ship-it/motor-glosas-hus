@@ -116,6 +116,10 @@ def obtener_config_alertas(
 def tablero_vencimientos(
     incluir_cerradas: bool = Query(False, description="Incluir glosas ya resueltas"),
     solo_cifras: bool = Query(False, description="Sin la lista de glosas: solo las cuentas"),
+    alcance: str = Query(
+        "todas",
+        description="«mias» o «todas», como en la Bandeja: el gestor ve siempre las suyas",
+    ),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -131,6 +135,10 @@ def tablero_vencimientos(
     Tablero: pinta cuatro números y bajaba la lista completa (1,4 megas con
     7.910 glosas). Con él no viaja la lista, y de cada glosa solo se lee lo que
     hace falta para clasificarla.
+
+    `alcance` (P-182, Yesid el 09-12-2026, G-73: «Las mías / Todas», como en la
+    Bandeja): la misma regla de la Bandeja (`bandeja_glosas._de_quien`). El gestor ve
+    lo suyo y lo de su equipo; coordinación escoge, y por defecto ve todo el hospital.
     """
     import os
 
@@ -138,7 +146,7 @@ def tablero_vencimientos(
     from app.services.motor_vencimientos import Destinatarios, Umbrales, evaluar
 
     from app.repositories.glosa_repository import _NO_OCULTA_POR_DUPLICADA
-    from app.services.bandeja_glosas import en_juego
+    from app.services.bandeja_glosas import _de_quien, en_juego, es_coordinacion
     from app.services.vencimiento_dinamico import DIAS_HABILES_PARA_CONTESTAR
 
     # 30-10-2026, una sola regla con la bandeja y el Inicio (Yesid: «deben
@@ -150,6 +158,7 @@ def tablero_vencimientos(
     q = db.query(GlosaRecord).filter(_NO_OCULTA_POR_DUPLICADA)
     if not incluir_cerradas:
         q = q.filter(en_juego())
+    q, alcance = _de_quien(db, current_user, q, "todas" if alcance == "todas" else "mias")
     if solo_cifras:
         from sqlalchemy.orm import load_only
 
@@ -185,6 +194,9 @@ def tablero_vencimientos(
         # área creyendo que los avisos salen.
         "smtp_configurado": smtp_ok,
         "puede_notificar": current_user.rol in (ROL_SUPER_ADMIN, ROL_COORDINADOR),
+        # De quién son las que se cuentan, y si puede escoger (P-182).
+        "alcance": alcance,
+        "puede_ver_todas": es_coordinacion(current_user),
     }
 
 

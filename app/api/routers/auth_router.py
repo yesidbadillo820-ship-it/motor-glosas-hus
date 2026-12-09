@@ -15,7 +15,9 @@ from app.models.schemas import (
     TokenResponse,
 )
 from app.services import clave_olvidada
+from app.services.registro_actividad import ACCION_ENTRADA_FALLIDA, ACCION_ENTRO
 from app.auth import (
+    _usuario_por_correo,
     authenticate_user,
     cerrar_las_sesiones,
     create_access_token,
@@ -29,6 +31,31 @@ from app.api.deps import get_usuario_actual
 from datetime import datetime as _dt
 
 router = APIRouter(tags=["auth"])
+
+
+def _anotar_la_entrada(
+    db: Session, accion: str, cuenta: Optional[UsuarioRecord], detalle: str, ip: Optional[str]
+) -> None:
+    """P-198 (Yesid, 09-12-2026, G-73): «se anotan las entradas».
+
+    Cada entrada al motor y cada intento que falla queda en el registro de actividad.
+    Del intento con un correo que no es de ninguna cuenta no se guarda lo escrito:
+    puede ser una clave puesta en la casilla del correo. Anotar nunca tumba la
+    entrada: si no se pudo, se dice en el registro del motor y se sigue."""
+    try:
+        from app.repositories.audit_repository import AuditRepository
+
+        AuditRepository(db).registrar(
+            usuario_email=cuenta.email if cuenta else "(correo que no es de ninguna cuenta)",
+            usuario_rol=(cuenta.rol or "") if cuenta else "",
+            accion=accion,
+            tabla="usuarios",
+            registro_id=cuenta.id if cuenta else None,
+            detalle=detalle or ("Intento fallido" if accion == ACCION_ENTRADA_FALLIDA else ""),
+            ip=ip,
+        )
+    except Exception as e:  # noqa: BLE001 — entrar al motor no depende de anotarlo
+        logger.warning(f"[AUTH] no se pudo anotar {accion} en el registro de actividad: {e}")
 
 
 @router.post("/token", response_model=TokenResponse)
@@ -51,6 +78,14 @@ async def login_for_access_token(
         logger.warning(
             f"[AUTH-FAIL] Intento de login con credenciales inválidas | "
             f"email={email_intento!r} | ip={ip_cliente}"
+        )
+        cuenta = _usuario_por_correo(db, form_data.username) if email_intento else None
+        _anotar_la_entrada(
+            db,
+            ACCION_ENTRADA_FALLIDA,
+            cuenta,
+            "La clave no es la de la cuenta" if cuenta else "El correo no es de ninguna cuenta",
+            ip_cliente,
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -75,6 +110,13 @@ async def login_for_access_token(
             logger.warning(
                 f"[AUTH-2FA-FAIL] Código 2FA inválido | email={user.email} | ip={ip_cliente}"
             )
+            _anotar_la_entrada(
+                db,
+                ACCION_ENTRADA_FALLIDA,
+                user,
+                "El código de la doble clave no sirvió",
+                ip_cliente,
+            )
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Código 2FA inválido. Verifica la hora de tu dispositivo.",
@@ -85,6 +127,7 @@ async def login_for_access_token(
         data=datos_del_token_de_sesion(user), expires_delta=access_token_expires
     )
     logger.info(f"[AUTH-OK] Login exitoso | email={user.email} | rol={user.rol} | ip={ip_cliente}")
+    _anotar_la_entrada(db, ACCION_ENTRO, user, "", ip_cliente)
     return {
         "access_token": access_token,
         "token_type": "bearer",
