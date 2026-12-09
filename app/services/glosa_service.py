@@ -15911,8 +15911,8 @@ def generar_texto_injustificada(
     codigo: str = "",
     valor: str = "",
     texto_contextual: str = "",
-    fecha_hecho=None,
     fecha_cierta: bool = True,
+    fecha_hecho=None,
 ) -> str:
     """Argumento fijo para glosas de tarifas SIN contrato pactado.
 
@@ -18115,9 +18115,9 @@ class GlosaService:
                 codigo_det,
                 valor_raw,
                 texto_contextual=texto_base,
-                fecha_hecho=_fecha_servicio,
                 # P-71 (09-12-2026): sin la fecha del RIPS, no se dice que no regía.
                 fecha_cierta=_fecha_servicio_cierta is not None,
+                fecha_hecho=_fecha_servicio,
             )
             tipo_glosa = "TA_TARIFA"
 
