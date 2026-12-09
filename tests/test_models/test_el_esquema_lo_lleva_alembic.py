@@ -357,8 +357,8 @@ def test_una_base_que_se_quedo_en_la_migracion_de_mayo_se_sella_sin_recrear(tmp_
     from alembic import command
 
     from app.arranque.esquema_alembic import (
-        REVISION_BASE,
         poner_la_base_al_dia,
+        revision_mas_nueva,
         revisiones_antes_de_la_base,
     )
 
@@ -371,6 +371,87 @@ def test_una_base_que_se_quedo_en_la_migracion_de_mayo_se_sella_sin_recrear(tmp_
     assert resultado["antes"] == "ca03329c3e5b"
     assert resultado["sellada"] is True
     with motor.connect() as conexion:
+        # Sellada en la base y llevada por las migraciones de encima hasta la más nueva
+        # (desde el 09-12-2026 hay una: indices_pc_09122026).
+        assert _revisiones(conexion)[0] == revision_mas_nueva()
+        assert not _diferencias(conexion)
+
+
+#: Los cuatro índices que la base del PC nunca tuvo (COMPARAR_LA_BASE.cmd, 09-12-2026).
+_LOS_QUE_LE_FALTABAN_AL_PC = (
+    "ix_glosas_adres_cuenta_valor",
+    "ix_glosas_adres_glosa_total",
+    "ix_glosas_adres_requiere_asignacion",
+    "ix_mesa_conciliacion_lineas_glosa_id",
+)
+
+
+def _indices(conexion) -> set[str]:
+    from sqlalchemy import text
+
+    return {
+        f[0] for f in conexion.execute(text("SELECT name FROM sqlite_master WHERE type='index'"))
+    }
+
+
+def test_la_base_del_pc_recibe_al_arrancar_los_indices_que_nunca_tuvo(monkeypatch, tmp_path):
+    """09-12-2026, en el PC: COMPARAR_LA_BASE.cmd dio «FALTAN» cuatro índices del
+    modelo. create_all no le agrega un índice a una tabla que ya existe, ningún ALTER
+    los creaba, y el sello en base_08122026 los daba por hechos: después del sello
+    habrían seguido faltando. La migración indices_pc_09122026 los crea. Aquí corre
+    el arranque de verdad sobre una base como la del PC (con todo, menos esos cuatro
+    y sin Alembic), y se mira con la misma herramienta que se corre allá."""
+    import importlib.util
+    import sys
+
+    from sqlalchemy import text
+
+    motor = _motor(tmp_path)
+    _modelo().create_all(motor)
+    with motor.begin() as conexion:
+        for nombre in _LOS_QUE_LE_FALTABAN_AL_PC:
+            conexion.execute(text(f"DROP INDEX {nombre}"))
+    with motor.connect() as conexion:
+        assert not set(_LOS_QUE_LE_FALTABAN_AL_PC) & _indices(conexion)
+        assert _revisiones(conexion)[0] is None
+
+    visto = _arrancar_hasta_el_esquema(monkeypatch, motor, dejar_alembic=True)
+
+    resultado = visto["resultado"]
+    assert resultado["sellada"] is True and resultado["antes"] is None, resultado
+    assert resultado["migro"] is True, resultado
+    with motor.connect() as conexion:
+        assert set(_LOS_QUE_LE_FALTABAN_AL_PC) <= _indices(conexion)
+        diferencias = _diferencias(conexion)
+        antes, punta = _revisiones(conexion)
+    assert not diferencias, _legible(diferencias)
+    assert antes == punta
+
+    ruta = RAIZ / "tools" / "comparar_la_base_con_el_modelo.py"
+    spec = importlib.util.spec_from_file_location("comparar_la_base_con_el_modelo", ruta)
+    herramienta = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = herramienta
+    spec.loader.exec_module(herramienta)
+    assert herramienta.comparar(motor)["faltan"] == []
+
+
+def test_los_indices_del_pc_no_se_duplican_en_una_base_que_ya_los_tiene(tmp_path):
+    """En una base nueva los cuatro ya los creó base_08122026: la migración no hace
+    nada, y bajar de ella no los quita (son parte de la base)."""
+    from alembic import command
+
+    from app.arranque.esquema_alembic import REVISION_BASE
+
+    motor = _motor(tmp_path)
+    with motor.begin() as conexion:
+        command.upgrade(_config(conexion), "head")
+    with motor.connect() as conexion:
+        assert set(_LOS_QUE_LE_FALTABAN_AL_PC) <= _indices(conexion)
+        assert not _diferencias(conexion)
+    with motor.begin() as conexion:
+        command.downgrade(_config(conexion), REVISION_BASE)
+    with motor.connect() as conexion:
+        assert set(_LOS_QUE_LE_FALTABAN_AL_PC) <= _indices(conexion)
         assert _revisiones(conexion)[0] == REVISION_BASE
         assert not _diferencias(conexion)
 
