@@ -9,12 +9,14 @@ Lo que hace sale de la grabación que hizo Yesid ese día en SIE (`playwright co
 lo que dijo con ella: «la idea es ir colocando la observacion en todos los campos luego
 darle enviar».
 
-  1. Entra a SIE con el NIT del hospital y el usuario y la clave guardados en el PC
-     (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT es DUSAKAWI_NIT, o el del hospital si no
-     se guardó otro). **El motor nunca los ve.**
+  1. Entra por la entrada de prestadores de SIE (`loginIps.xhtml`) con el NIT del hospital
+     y el usuario y la clave guardados en el PC (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT
+     es DUSAKAWI_NIT, o el del hospital si no se guardó otro). **El motor nunca los ve.**
+     Siempre con la clave: `homeIps.xhtml` abre «Respuesta Glosa 1» sin pedirla y sin
+     sesión, y ahí no sale ninguna factura (09-12-2026).
   2. «Respuesta Glosa 1» → «Limpiar» → la factura sin los ceros (HUS0000566059 →
-     HUS566059) → «Buscar» → «Haga [clic] para editar». El filtro no se toca: con «No»,
-     SIE no mostró la factura en el primer ensayo.
+     HUS566059) → «Buscar» → «Haga [clic] para editar». Si no sale, la busca otra vez con
+     «Respondida = Sí». Antes de escribir mira «Trazabilidad»: si ya se respondió, para.
   3. En cada renglón escoge la respuesta y escribe la observación: el escrito del motor,
      en un solo renglón. Hoy sabe una sola respuesta, la de la extemporánea, que fue la
      que escogió Yesid: RE9502 → «Glosa 996 (GI = 0)». Si el motor trae otro código,
@@ -23,8 +25,9 @@ darle enviar».
   4. Avisa al motor y, en «Soportes Adicionales», sube el PDF radicable («Importar») con
      el tipo «Detalles de cargos», como en la grabación.
   5. Vuelve a «Cuentas Médica», revisa que cada observación siga escrita, oprime
-     «Enviar» y toma el pantallazo. Si SIE no dice que quedó, la glosa queda dudosa y la
-     mira una persona: «Sí quedó» o «No quedó» en la misma ventana.
+     «Enviar» y toma el pantallazo. Lo que dice si quedó es la fecha de respuesta de
+     «Trazabilidad». Si no la trae, la glosa queda dudosa y la mira una persona: «Sí
+     quedó» o «No quedó» en la misma ventana.
 
 EL PILOTO ES OBLIGATORIO. Primero el ensayo, que llena el primer renglón, no sube el PDF y
 no oprime «Enviar»; después una factura:
@@ -66,8 +69,15 @@ from radicador_comun import (  # noqa: E402
 )
 
 PORTAL = "DUSAKAWI"
-#: La entrada de SIE, la de la ficha de Cartera (RADICAR FACTURAS ENTIDADES.xlsx).
-URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+#: La entrada de prestadores de SIE: NIT, usuario y clave (pantallazos de Yesid del
+#: 09-12-2026, 3:14 p. m.). La dirección de la ficha de Cartera, `homeIps.xhtml`, abre
+#: «Respuesta Glosa 1» sin pedir la clave y sin sesión: ahí toda búsqueda da «No existen
+#: datos para mostrar» y «Error no manejado». Por eso los ensayos de ese día no encontraron
+#: la HUS566059.
+URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml"
+#: «Salir»: cierra la sesión que haya y muestra «Sesión Cerrada», con un botón que lleva a
+#: la entrada. Es lo que hizo Yesid en la grabación antes de escribir la clave.
+URL_SALIR = "http://141.148.22.87:8080/sie_dusakawi/pages/logout.xhtml?entryIps=1"
 #: El NIT con que entra el hospital, si en el PC no se guardó otro (DUSAKAWI_NIT).
 NIT_DEL_HOSPITAL = "900006037"
 
@@ -93,6 +103,8 @@ ESPERA_MS = 30_000
 ESPERA_PREGUNTA_MS = 3_000
 #: Lo que se espera a que un desplegable muestre sus opciones.
 ESPERA_OPCIONES_MS = 5_000
+#: Lo que se espera a ver dónde escribir la clave antes de probar con «Salir».
+ESPERA_ENTRADA_MS = 10_000
 
 logger = logging.getLogger("radicador.dusakawi")
 
@@ -257,14 +269,39 @@ def _menu(page):
     return page.get_by_role("link", name=MENU_RESPUESTA)
 
 
+def _hay_donde_poner_la_clave(page, espera_ms: int) -> bool:
+    try:
+        page.locator(CAMPO_CLAVE).first.wait_for(state="visible", timeout=espera_ms)
+    except Exception as e:  # noqa: BLE001 — se dice, y se prueba con «Salir»
+        logger.info(f"  (SIE no mostró dónde escribir la clave: {type(e).__name__})")
+        return False
+    return True
+
+
 def entrar(page, nit: str, usuario: str, clave: str) -> None:
-    """La entrada de SIE: el NIT, el usuario, la clave e «Ingresar»."""
+    """La entrada de prestadores de SIE: el NIT, el usuario, la clave e «Ingresar».
+
+    Siempre con la clave. Si la entrada no muestra dónde escribirla, se cierra la sesión que
+    haya con «Salir» y se vuelve a la entrada, como hizo Yesid en la grabación. Si tampoco,
+    no se sigue: sin la clave, SIE muestra «Respuesta Glosa 1» y no encuentra nada."""
     page.goto(URL_SIE, wait_until="domcontentloaded", timeout=ESPERA_MS)
-    if page.locator(CAMPO_CLAVE).count():
-        page.locator(CAMPO_NIT).fill(nit)
-        page.locator(CAMPO_USUARIO).fill(usuario)
-        page.locator(CAMPO_CLAVE).fill(clave)
-        page.get_by_role("button", name=re.compile(r"Ingresar")).click()
+    if not _hay_donde_poner_la_clave(page, ESPERA_ENTRADA_MS):
+        page.goto(URL_SALIR, wait_until="domcontentloaded", timeout=ESPERA_MS)
+        volver = page.get_by_role("button", name=re.compile(r"ui-button"))
+        try:  # el botón de la persona, en «Sesión Cerrada»
+            volver.first.click(timeout=ESPERA_ENTRADA_MS)
+        except Exception as e:  # noqa: BLE001 — sin el botón, se vuelve a la entrada
+            logger.info(f"  («Sesión Cerrada» sin su botón: {type(e).__name__})")
+            page.goto(URL_SIE, wait_until="domcontentloaded", timeout=ESPERA_MS)
+        if not _hay_donde_poner_la_clave(page, ESPERA_MS):
+            raise SesionNoDisponible(
+                "SIE no mostró dónde escribir el usuario y la clave, ni después de «Salir», y "
+                f"el robot no sigue sin ellos. Pruebe a entrar a mano por {URL_SIE}."
+            )
+    page.locator(CAMPO_NIT).fill(nit)
+    page.locator(CAMPO_USUARIO).fill(usuario)
+    page.locator(CAMPO_CLAVE).fill(clave)
+    page.get_by_role("button", name=re.compile(r"Ingresar")).click()
     try:
         _menu(page).first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001 — el porqué va en el mensaje
@@ -273,6 +310,7 @@ def entrar(page, nit: str, usuario: str, clave: str) -> None:
             f"«{MENU_RESPUESTA}»). Revise DUSAKAWI_USER y DUSAKAWI_PASSWORD, o si cambió la "
             "clave."
         ) from e
+    logger.info("  Entró a SIE con el usuario y la clave guardados en el PC.")
 
 
 def abrir_sesion(pw, args):
@@ -310,6 +348,8 @@ def _escoger(page, menu, nombre) -> bool:
 
 #: El filtro «Respondida» de la búsqueda (#j_idt85 en la grabación del 09-12-2026).
 FILTRO_RESPONDIDA = "#j_idt85"
+#: Un error de SIE al buscar, como el «Error no manejado» que da sin sesión.
+_RE_ERROR = re.compile(r"\berror\b", re.IGNORECASE)
 _SI = re.compile(r"^\s*s[ií]\s*$", re.IGNORECASE)
 
 
@@ -325,27 +365,33 @@ def _buscar(page, corta: str, respondida=None) -> int:
         if not filtro.count() or not _escoger(page, filtro, respondida):
             return 0
     page.locator(CAMPO_FACTURA).fill(corta)
+    antes = avisos_de_sie(page)
     page.get_by_role("button", name=re.compile(r"Buscar")).click()
     editar = page.get_by_role("button", name=re.compile(r"para editar"))
-    try:
-        editar.first.wait_for(state="visible", timeout=ESPERA_MS)
-    except Exception:  # noqa: BLE001 — no la mostró
-        return 0
-    return editar.count()
+    hasta = datetime.now().timestamp() + ESPERA_MS / 1000
+    while datetime.now().timestamp() < hasta:
+        if editar.count() and editar.first.is_visible():
+            return editar.count()
+        error = next((a for a in avisos_de_sie(page) if a not in antes and _RE_ERROR.search(a)), "")
+        if error:
+            raise RuntimeError(
+                f"SIE contestó «{error}» al buscar la factura {corta}: no buscó. Sin la sesión "
+                "del hospital, SIE contesta así (09-12-2026). No se envió nada; se puede "
+                "volver a mandar."
+            )
+        page.wait_for_timeout(500)
+    return 0
 
 
 def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> str:
     """«Respuesta Glosa 1» → «Limpiar» → la factura → «Buscar» → editar. Devuelve "" si
     SIE la tiene pendiente, o «respondida» si solo salió con el filtro «Respondida = Sí».
 
-    09-12-2026, los ensayos en el PC:
-    - con el filtro en «No», SIE no mostró la HUS566059. En la grabación de Yesid, la
-      búsqueda que la encontró fue la de después de «Limpiar», sin tocar el filtro;
-    - después ya no salía así, y solo salía con «Respondida = Sí», sin haberse enviado: sus
-      renglones mostraban «Glosa 996» y «Trazabilidad» estaba vacía. Puede que SIE guardara
-      la opción que se escogió en la grabación; no está comprobado. Si no sale pendiente, el
-      robot la busca así. Que no se haya enviado lo dice «Trazabilidad»
-      (`respuesta_en_trazabilidad` y `por_que_no_se_envia`).
+    09-12-2026: en los ensayos del PC el robot no la encontraba porque entraba sin la clave
+    (ver `URL_SIE`). Con la sesión abierta, Yesid la encontró con el filtro en blanco. Por la
+    tarde también la vio solo con «Respondida = Sí», y no se sabe si esa vez tenía la sesión
+    abierta: por eso, si no sale pendiente, el robot la busca así. Que no se haya enviado lo
+    dice «Trazabilidad» (`respuesta_en_trazabilidad` y `por_que_no_se_envia`).
 
     Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona, con el
     pantallazo de la búsqueda."""
@@ -552,10 +598,10 @@ def pantallazo(page, corta: str, evidencias: Path, etapa: str) -> str:
 
 
 #: «Trazabilidad» dice cuándo respondió el hospital la Glosa 1. Vacía, no se ha enviado:
-#: así estaba la HUS566059 el 09-12-2026, que solo salía con «Respondida = Sí». En lo que
-#: pegó Yesid ese día, a la fecha la sigue «Fecha Máxima para responder EPS Glosa 1:». Sin
-#: esa etiqueta no se sabe dónde termina la fecha, y no se lee: con todo lo que sigue, los
-#: «0,00» y la versión de SIE pasarían por una fecha.
+#: así estaba la HUS566059 el 09-12-2026, con «Envio Respuesta» vacío en la búsqueda. En
+#: lo que pegó Yesid ese día, a la fecha la sigue «Fecha Máxima para responder EPS Glosa
+#: 1:». Sin esa etiqueta no se sabe dónde termina la fecha, y no se lee: con todo lo que
+#: sigue, los «0,00» y la versión de SIE pasarían por una fecha.
 ETIQUETA_FECHA_RESPUESTA = "Fecha Respuesta IPS Glosa 1"
 _RE_FECHA_RESPUESTA = re.compile(
     r"Fecha Respuesta IPS Glosa 1:(.*?)Fecha M[áa]xima para responder EPS Glosa 1:", re.DOTALL

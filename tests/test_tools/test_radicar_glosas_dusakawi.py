@@ -305,6 +305,10 @@ SIE_IMITADO = r"""<!doctype html>
   <button type="button" id="ingresar"><span class="ui-icon"></span> Ingresar</button>
   <div class="ui-messages" id="msg-login"></div>
 </div>
+<div id="salida" class="oculto">
+  <p>La sesión se ha cerrado correctamente. Será redirigido al inicio.</p>
+  <button type="button" id="volver"><span class="ui-icon"></span><span>ui-button</span></button>
+</div>
 <div id="app" class="oculto">
   <a href="#" id="menu-rg1">Respuesta Glosa 1</a>
   <div id="busqueda" class="oculto">
@@ -340,7 +344,7 @@ const C = Object.assign({usuario: 'u', clave: 'c', nit: '900006037', facturas: {
   maxlength: 0, respuesta: 'Respuesta enviada con éxito. Radicado No. 7788',
   guarda_sin_enviar: false}, window.SIE_CONF || {});
 const S = window.__sie = {eventos: [], importado: null, tipo: null, enviado: null,
-  guardado: {}, factura: null, respondida: !!C.respondida};
+  guardado: {}, factura: null, respondida: !!C.respondida, sesion: null};
 // La observación del primer renglón que quedó guardada antes (la grabación del 09-12).
 if (C.observacion_previa) S.guardado['tabInvoice:j_idt192:0:j_idt302:0:j_idt333'] = C.observacion_previa;
 const $ = (id) => document.getElementById(id);
@@ -366,7 +370,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPanele
 $('ingresar').onclick = () => {
   const v = n => document.querySelector(`input[name="j_idt19:${n}"]`).value;
   if (v('j_idt23') === C.nit && v('j_idt28') === C.usuario && v('j_idt32') === C.clave) {
-    ver('login', false); ver('app', true); S.eventos.push('entro');
+    ver('login', false); ver('app', true); S.eventos.push('entro'); S.sesion = 'hus';
   } else { $('msg-login').textContent = 'Usuario o clave inválidos'; }
 };
 $('menu-rg1').onclick = (e) => { e.preventDefault(); ver('busqueda', true); ver('edicion', false);
@@ -381,6 +385,10 @@ $('limpiar').onclick = () => { $('j_idt80').value = ''; $('resultados').innerHTM
 $('buscar').onclick = () => {
   const f = $('j_idt80').value.trim(); $('resultados').innerHTML = '';
   S.eventos.push('busco');
+  if (S.sesion !== 'hus' || C.sesion_cae) {  // sin la sesión del hospital, como el 09-12
+    const g = $('growl'); g.style.display = 'block';
+    g.textContent = 'Error no manejado: Error no manejado:'; return;
+  }
   const quiere = $('j_idt85').dataset.valor === 'Sí';
   if (quiere !== S.respondida) return;
   if (C.facturas[f]) {
@@ -451,6 +459,15 @@ $('enviar').onclick = () => {
 };
 // Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
 if (C.sin_trazabilidad) $('tab-tz').remove();
+// 09-12-2026: homeIps.xhtml abría «Respuesta Glosa 1» sin pedir la clave y sin sesión
+// (`directo`). «Salir» lleva a «Sesión Cerrada», con el botón que abre la entrada.
+$('volver').onclick = () => { ver('salida', false); ver('login', true); };
+if (location.search.indexOf('salir') >= 0) {
+  ver('login', false); ver('salida', true); S.eventos.push('salio');
+  if (C.salida_sin_entrada) $('volver').remove();
+} else if (C.directo) {  // homeIps no trae el formulario de la clave
+  $('login').remove(); ver('app', true); S.sesion = 'anonima';
+}
 </script></body></html>
 """
 
@@ -462,7 +479,9 @@ def sie(tmp_path, monkeypatch):
     html = tmp_path / "sie.html"
     html.write_text(SIE_IMITADO, encoding="utf-8")
     monkeypatch.setattr(rad, "URL_SIE", html.as_uri())
+    monkeypatch.setattr(rad, "URL_SALIR", html.as_uri() + "?salir=1")
     monkeypatch.setattr(rad, "ESPERA_MS", 4_000)
+    monkeypatch.setattr(rad, "ESPERA_ENTRADA_MS", 1_000)
     monkeypatch.setattr(rad, "ESPERA_PREGUNTA_MS", 300)
     monkeypatch.setattr(rad, "ESPERA_OPCIONES_MS", 1_500)
     pw = sync_playwright().start()
@@ -519,6 +538,42 @@ def _estado(page) -> dict:
 def test_con_clave_mala_no_entra(sie):
     with pytest.raises(rc.SesionNoDisponible, match="DUSAKAWI_USER y DUSAKAWI_PASSWORD"):
         sie(clave="otra")
+
+
+# ─── La entrada, siempre con la clave (09-12-2026) ──────────────────────────
+#
+# Los ensayos de ese día no encontraron la HUS566059: el robot entraba por homeIps.xhtml,
+# que abre «Respuesta Glosa 1» sin pedir la clave y sin sesión, y SIE contestaba «Error no
+# manejado» y «No existen datos para mostrar». Yesid: «ES EL ERROR QUE SALE CUANDO ENTRA
+# DIRECTO SIN COLOCAR PRIMERO LAS CREDENCIALES QUE SON».
+
+
+def test_la_entrada_es_la_de_prestadores():
+    assert rad.URL_SIE.endswith("/sie_dusakawi/loginIps.xhtml")
+    assert rad.URL_SALIR.endswith("/sie_dusakawi/pages/logout.xhtml?entryIps=1")
+
+
+def test_si_sie_abre_sin_pedir_la_clave_sale_y_entra_con_ella(sie, cola_y_pdf):
+    page = sie(directo=True)
+    assert _estado(page)["eventos"][:2] == ["salio", "entro"]
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+
+
+def test_si_ni_con_salir_pide_la_clave_no_sigue(sie):
+    with pytest.raises(rc.SesionNoDisponible, match="ni después de «Salir»"):
+        sie(directo=True, salida_sin_entrada=True)
+
+
+def test_el_error_de_sie_al_buscar_no_pasa_por_factura_que_no_esta(sie, cola_y_pdf):
+    """No queda para una persona como «no está»: no se envió nada y se puede volver a mandar."""
+    page = sie(sesion_cae=True)
+    avisos = []
+    with pytest.raises(RuntimeError, match="Error no manejado") as e:
+        rad.radicar(page, _fila(), lambda: avisos.append(1))
+    assert not isinstance(e.value, rc.RequierePersona)
+    assert avisos == [] and _estado(page)["enviado"] is None
+    assert _estado(page)["eventos"].count("busco") == 1  # no sigue con «Respondida = Sí»
 
 
 def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf):
