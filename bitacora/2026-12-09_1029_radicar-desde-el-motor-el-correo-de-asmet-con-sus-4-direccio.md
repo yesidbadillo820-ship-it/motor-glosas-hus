@@ -117,6 +117,19 @@ clave. Si no se la pide, oprime «Salir» y vuelve a la entrada; si tampoco, no 
 contesta «Error no manejado» al buscar, lo dice así. Lo de «solo sale con Respondida = Sí»
 de más arriba no se confirmó: con la sesión abierta, sale con el filtro en blanco.
 
+**El cuarto ensayo, a las 3:55 p. m.** Con el PR #1472 en el PC, el robot ya entró con la
+clave («Entró a SIE con el usuario y la clave guardados en el PC»). Después, un clic se quedó
+esperando 30 segundos («TimeoutError: Locator.click: Timeout 30000ms exceeded»), y el aviso
+no decía cuál ni dejó pantallazo. Por el tiempo, lo más probable es que fuera el del menú
+«Respuesta Glosa 1» (sin comprobar). Ahora:
+- si el menú no se deja oprimir, el robot va directo a la página de «Respuesta Glosa 1»;
+- si algo falla, el aviso dice en qué elemento y por qué, y deja el pantallazo «FALLO»;
+- la ventana muestra cada paso: entró, abrió la página, cuántos resultados dio la búsqueda
+  y si abrió la factura.
+- el ensayo ya no exige ver «Importar» en «Soportes Adicionales». En lo que pegó Yesid esa
+  pestaña solo traía «Seleccione» y «Ningún archivo seleccionado», y en su grabación
+  «Importar» salió después de escoger el archivo: el ensayo habría parado ahí.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -260,3 +273,16 @@ entidad»).
   - `tools/README_radicar_glosas_dusakawi.md` (pasos 1 y 2, la grabadora),
     `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md` (G-63,
     P-313 y P-314).
+- **El menú y los fallos (después del cuarto ensayo):**
+  - `tools/radicar_glosas_dusakawi.py`: `ir_a_respuesta_glosa_1` (si el menú no se deja
+    oprimir, `URL_RESPUESTA`), `_que_paso` (el elemento y el motivo del «Call log» de
+    Playwright, en un renglón) y `_pantallazo_del_fallo`. `radicar` pasa los errores del
+    navegador por ahí (`_radicar_en_sie`), y el ensayo también. Más renglones de avance en
+    la ventana;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado guarda la sesión
+    entre páginas, trae la página de «Respuesta Glosa 1» y puede taparse después de entrar.
+    «Importar» puede salir después de escoger el archivo. Hay 63 pruebas (24 en el navegador);
+  - `hay_donde_subir_el_soporte` (el ensayo) ya no exige «Importar», que en SIE sale
+    después de escoger el archivo;
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 2 y 7, y el ensayo) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (G-63).
