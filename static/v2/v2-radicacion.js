@@ -75,6 +75,13 @@
     return f.length < 2 ? f.join('') : f.slice(0, -1).join(', ') + ' y ' + f[f.length - 1];
   }
 
+  // 09-12-2026 (P-269): cuántas facturas distintas van, para el texto en singular.
+  function cuantasFacturas(listas) {
+    var f = [];
+    listas.forEach(function (g) { if (g.factura && f.indexOf(g.factura) < 0) f.push(g.factura); });
+    return f.length;
+  }
+
   function conLosDatos(plantilla, gi, listas) {
     var glosado = 0;
     var aceptado = 0;
@@ -257,7 +264,7 @@
     var pintar = function () {
       var v = (gi.value || '').trim().toUpperCase();
       div.querySelector('#rd-correo-asunto').textContent = conLosDatos(cr.asunto, v, listas);
-      div.querySelector('#rd-correo-texto').textContent = conLosDatos(cr.texto, v, listas);
+      div.querySelector('#rd-correo-texto').textContent = conLosDatos(V2.textoDelCorreo(cr, cuantasFacturas(listas)), v, listas);
       // «Copiar» copia solo las direcciones marcadas.
       div.querySelector('#rd-correo-para').textContent = losMarcados(div, cr).join('; ');
     };

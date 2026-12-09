@@ -247,11 +247,19 @@ def procesar_pdf(
                 resultado["detalle"] = "Destino ya tiene un PDF idéntico"
                 logger.info(f"{pdf.name}: YA_EXISTE — omitido")
                 return resultado
+            motivo = "Destino existe con tamaño distinto; no se reemplazó"
         except OSError as e:
-            # Se dice (28-11-2026): sin poder comparar, sigue como si fuera otro PDF.
-            logger.warning(
-                f"{pdf.name}: no se pudo comparar con el PDF que ya está en el destino ({e})"
+            motivo = (
+                f"No se pudo comparar con el PDF que ya está en el destino ({e}); no se reemplazó"
             )
+        # 09-12-2026 (P-268, G-73: «B: confirmo todas»). Antes se reemplazaba, el PDF de
+        # antes se perdía y el reporte decía «OK». Ahora hace como su hermano
+        # (`reorganizar_pdfs_renombrados.py`): «CONFLICTO» y no toca ninguno de los dos,
+        # para que el auditor mire cuál es el bueno.
+        resultado["estado"] = "CONFLICTO"
+        resultado["detalle"] = motivo
+        logger.warning(f"{pdf.name}: CONFLICTO en {carpeta_destino.name}/ — {motivo}")
+        return resultado
 
     if dry_run:
         resultado["estado"] = "DRY_RUN"

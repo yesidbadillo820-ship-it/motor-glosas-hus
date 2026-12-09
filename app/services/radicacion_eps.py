@@ -196,7 +196,7 @@ MAX_INTENTOS_RESCATE = 3
 # sesión guardada en su perfil y, si Horus pide el «No soy un robot», abre la
 # ventana con el usuario y la clave puestos y espera a que una persona lo marque.
 # Si nadie lo marca, la fila pasa a HUMANO_REQUERIDO con el motivo.
-PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER", "FOMAG"}
+PORTALES_AUTOMATIZABLES = {"COOSALUD", "SIMED", "MUTUAL_SER", "FOMAG", "DUSAKAWI"}
 # Captcha o token dinámico: NO son automatizables. Sus filas nacen en
 # HUMANO_REQUERIDO — no se promete autonomía donde técnicamente no la hay.
 PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
@@ -207,7 +207,11 @@ PORTALES_HUMANO_REQUERIDO = {"DGH", "NUEVA_EPS"}
 # «no me mande a subir nada a mano o desde otra parte que no sea en la bandeja del
 # motor». En el SIMED el robot escribe cada objeción (el escrito, aceptado 0 y el PDF)
 # y oprime el botón verde (`tools/radicar_glosas_simed.py`).
-PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG", "SIMED"}
+# 09-12-2026 (G-63, DUSAKAWI): Yesid, con la HUS0000566059: «no, la idea es que se radique
+# todo desde el motor como ya se habia quedado claro en la bitacora». En SIE el robot pone
+# en cada renglón la respuesta y la observación, sube el PDF y oprime «Enviar»
+# (`tools/radicar_glosas_dusakawi.py`).
+PORTALES_QUE_ESCRIBEN_LA_RESPUESTA = {"FOMAG", "SIMED", "DUSAKAWI"}
 
 # Cómo se reconoce el portal en el nombre que trae la glosa.
 _PISTAS_PORTAL = (
@@ -225,6 +229,9 @@ _PISTAS_PORTAL = (
     # radica una persona, como antes. Lo que cambia es que el motor la nombra:
     # antes caía en «DESCONOCIDO», como si no la conociera.
     ("SALUD TOTAL", "SALUD_TOTAL"),
+    # 09-12-2026 (G-63): la Asociación de Cabildos Indígenas del Cesar y Guajira, que DGH
+    # trae como «… DUSAKAWI EPS-I». Su plataforma es SIE.
+    ("DUSAKAWI", "DUSAKAWI"),
 )
 
 
@@ -531,6 +538,7 @@ BOT_DEL_PORTAL = {
     "SIMED": "simed-radicar",
     "MUTUAL_SER": "mutualser-radicar",
     "FOMAG": "fomag-radicar",
+    "DUSAKAWI": "dusakawi-radicar",
 }
 
 

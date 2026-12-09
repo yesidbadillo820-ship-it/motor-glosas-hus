@@ -100,18 +100,28 @@ def test_el_total_de_la_factura_que_no_es_numero_avisa(tmp_path, caplog):
     assert "[NET22] HUS0000123456.xml: el total «1.234.567» no es un número" in caplog.text
 
 
-def test_el_renglon_con_valor_que_no_es_numero_avisa(caplog):
-    from app.services.objeciones_dgh_service import renglones_por_aclarar
-
-    caplog.set_level("WARNING")
-    por_aclarar = renglones_por_aclarar(
-        [
-            {"factura": "HUS0000000001", "valor": "abc", "codigo_glosa": "TA0201"},
-            {"factura": "HUS0000000002", "valor": -5800, "codigo_glosa": "TA0201"},
-        ]
+def test_el_renglon_con_valor_que_no_es_numero_entra_por_aclarar():
+    """28-11-2026: se callaba. 09-12-2026 (P-266, G-73: «B: confirmo todas»): entra en la
+    lista «por aclarar», como los de $0, con su texto tal cual."""
+    from app.services.objeciones_dgh_service import (
+        _avisos_de_valor_no_positivo,
+        renglones_por_aclarar,
     )
-    assert [r["factura"] for r in por_aclarar] == ["HUS0000000002"], "lo de antes no cambia"
-    assert "[OBJECIONES] Factura HUS0000000001: el valor «abc» no es un número" in caplog.text
+
+    revision = [
+        {"factura": "HUS0000000001", "valor": "abc", "codigo_glosa": "TA0201"},
+        {"factura": "HUS0000000002", "valor": -5800, "codigo_glosa": "TA0201"},
+        {"factura": "HUS0000000003", "valor": 1000, "codigo_glosa": "TA0201"},
+    ]
+    por_aclarar = renglones_por_aclarar(revision)
+    assert [r["factura"] for r in por_aclarar] == ["HUS0000000001", "HUS0000000002"]
+    assert por_aclarar[0]["valor"] is None and por_aclarar[0]["valor_texto"] == "abc"
+    assert por_aclarar[1]["valor"] == -5800
+    assert _avisos_de_valor_no_positivo(revision) == [
+        "2 renglones con valor negativo, en cero o que no es un número (facturas "
+        "HUS0000000001, HUS0000000002): aclárelos con la entidad antes de subir el archivo "
+        "a DGH."
+    ]
 
 
 def test_la_pista_del_predictor_dice_si_no_pudo_consultar(monkeypatch, caplog):
