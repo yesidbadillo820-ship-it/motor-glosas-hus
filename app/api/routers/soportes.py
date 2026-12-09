@@ -43,11 +43,30 @@ from app.api.deps import get_usuario_actual, get_auditor_o_superior
 from app.core import carpetas_del_servidor
 from app.core.errores_para_el_auditor import CODIGO_SIN_SERVIDOR
 from app.database import get_db
-from app.models.db import UsuarioRecord
+from app.models.db import ROL_AUDITOR, ROL_COORDINADOR, ROL_SUPER_ADMIN, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.services.soportes_autodiscovery_service import get_indexer
 
 router = APIRouter(prefix="/soportes-auto", tags=["soportes-auto"])
+
+#: 09-12-2026 (P-159, G-73: «B: confirmo todas»). Los soportes de la factura (la historia
+#: clínica, la epicrisis) los abre quien trabaja la glosa: el gestor, coordinación y
+#: administración. El usuario de consulta no. Cada apertura sigue quedando en «Auditoría»
+#: (VER_SOPORTE_FACTURA).
+NO_LOS_ABRE_CONSULTA = (
+    "Los soportes de la factura (la historia clínica, la epicrisis) no los abre el usuario "
+    "de consulta (P-159). Los abren el gestor, coordinación y administración."
+)
+
+
+def quien_abre_soportes(
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+) -> UsuarioRecord:
+    """El gestor, coordinación y administración; el usuario de consulta no (P-159)."""
+    if (current_user.rol or "").upper() not in (ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR):
+        raise HTTPException(status_code=403, detail=NO_LOS_ABRE_CONSULTA)
+    return current_user
+
 
 # Si el último build fue hace más de este umbral, el healthz reporta degradado.
 _UMBRAL_BUILD_OBSOLETO_SEG = 25 * 3600  # 25 horas (1 ciclo + margen)
@@ -104,7 +123,7 @@ def soportes_de_factura(
     numero: str,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(quien_abre_soportes),
 ):
     """Devuelve los soportes detectados en disco para una factura.
 
@@ -162,7 +181,7 @@ def descargar_soporte(
     env: Optional[str] = None,
     mes: Optional[str] = None,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(quien_abre_soportes),
 ):
     """Sirve UN soporte para el visor de la pantalla dividida (03-09-2026).
 

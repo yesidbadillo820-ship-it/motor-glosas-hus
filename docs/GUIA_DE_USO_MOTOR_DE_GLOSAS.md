@@ -1185,9 +1185,10 @@ todos los roles.
    cuántos se completaron con un servicio de la misma factura. Los dos están en
    «Para revisar». Los que van sin código hay que completarlos antes de subir el
    archivo.
-8. **Renglones con valor negativo o en cero.** Si el archivo trae alguno, la
-   pantalla los lista en **Por aclarar con la entidad** (factura, glosa, servicio y
-   valor). Los tres botones se bajan igual, sin marcar nada (desde el 09-12-2026;
+8. **Renglones con valor negativo, en cero o que no es un número.** Si el archivo
+   trae alguno, la pantalla los lista en **Por aclarar con la entidad** (factura, glosa,
+   servicio y valor). El que no es un número («abc», un texto pegado) sale con su texto
+   tal cual, desde el 09-12-2026 (P-266); antes se quedaba por fuera, callado. Los tres botones se bajan igual, sin marcar nada (desde el 09-12-2026;
    antes, el archivo de OBJECIONES y el ZIP salían apagados hasta marcar una
    casilla). Aclárelos con la entidad antes de subir el archivo a DGH: si los
    corrige, arme el archivo otra vez con el corregido. El archivo no se cambia:
@@ -2191,8 +2192,10 @@ Circular 022 de 2023 y cruzar cada una con sus soportes.
 
 **Para qué sirve:** buscar y abrir los PDF y los archivos que se radicaron con cada
 factura. El motor los lee del servidor de radicación y **no cambia nada en ese
-servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta busca y abre,
-pero no ve «Volver a armar el índice» ni «Subir un .zip».
+servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta no ve «Volver a
+armar el índice» ni «Subir un .zip», y desde el 09-12-2026 (P-159) tampoco abre los
+soportes ni los lista por factura: son la historia clínica y la epicrisis del paciente.
+Los abren el gestor, coordinación y administración, y cada apertura queda en «Auditoría».
 
 | Parte | Botones | Qué hace |
 |---|---|---|

@@ -2560,7 +2560,7 @@
     var factura = f.caso.factura || '';
     return {
       asunto: V2.correoConLosDatos(cr.asunto, gi, factura, v.glosado, v.aceptado),
-      texto: V2.correoConLosDatos(cr.texto, gi, factura, v.glosado, v.aceptado),
+      texto: V2.correoConLosDatos(V2.textoDelCorreo(cr, 1), gi, factura, v.glosado, v.aceptado),
     };
   }
 
