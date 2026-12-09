@@ -349,13 +349,24 @@ const S = window.__sie = {eventos: [], importado: null, tipo: null, enviado: nul
 if (C.observacion_previa) S.guardado['tabInvoice:j_idt192:0:j_idt302:0:j_idt333'] = C.observacion_previa;
 const $ = (id) => document.getElementById(id);
 const ver = (id, si) => $(id).classList.toggle('oculto', !si);
-function cerrarPaneles() { document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => p.remove()); }
+// Como PrimeFaces: el panel de cada desplegable es «<id>_panel» y sus opciones «<id>_0»,
+// «<id>_1»… Con `paneles_quedan`, el panel que se cierra se queda en la página, sin dejarse
+// oprimir (así estaba SIE en el piloto del 09-12-2026).
+function cerrarPaneles() {
+  document.querySelectorAll('.ui-selectonemenu-panel').forEach(p => {
+    if (!C.paneles_quedan) { p.remove(); return; }
+    p.style.opacity = '0'; p.style.pointerEvents = 'none';
+  });
+}
 function menu(div, alEscoger) {
   const abrir = (ev) => {
     ev.preventDefault(); cerrarPaneles();
+    if (div.id && document.getElementById(div.id + '_panel')) document.getElementById(div.id + '_panel').remove();
     const ul = document.createElement('ul'); ul.className = 'ui-selectonemenu-panel';
-    div.dataset.opciones.split('|').forEach(o => {
+    if (div.id) ul.id = div.id + '_panel';
+    div.dataset.opciones.split('|').forEach((o, i) => {
       const li = document.createElement('li'); li.setAttribute('role', 'option');
+      if (div.id) li.id = div.id + '_' + i;
       li.textContent = o;
       li.onclick = () => { div.querySelector('label').textContent = o; div.dataset.valor = o;
         cerrarPaneles(); if (alEscoger) alEscoger(o); };
@@ -410,7 +421,8 @@ function abrir(f) {
   for (let k = 0; k < n; k++) {
     const nombre = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:j_idt333`;
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td><div class="ui-selectonemenu" data-opciones="Glosa 996 (GI = 0)|' +
+    const idMenu = `tabInvoice:j_idt192:${Math.floor(k / 2)}:j_idt302:${k % 2}:cmbTipoContrato`;
+    tr.innerHTML = '<td><div class="ui-selectonemenu" id="' + idMenu + '" data-opciones="Glosa 996 (GI = 0)|' +
       'Glosa 998 (GI = 0)"><label class="ui-selectonemenu-label">Seleccione</label>' +
       '<div class="ui-selectonemenu-trigger"><span class="ui-icon ui-icon-triangle-1-s">' +
       '</span></div></div></td><td><input type="text" name="' + nombre + '"' +
@@ -606,6 +618,17 @@ def test_que_paso_dice_que_elemento_y_por_que():
     assert "Respuesta Glosa 1</a>" in dice and dice.endswith("element is outside of the viewport")
     assert "\n" not in dice
     assert rad._que_paso(ValueError("")) == "ValueError"
+    # El piloto del 09-12-2026: el último renglón era «waiting 500ms», no el motivo.
+    e = TimeoutError(
+        "Locator.click: Timeout 30000ms exceeded.\nCall log:\n"
+        '    - locator resolved to <li role="option" id="x_0">Glosa 996 (GI = 0)</li>\n'
+        "  - attempting click action\n"
+        "    58 × waiting for element to be visible, enabled and stable\n"
+        "       - <td>…</td> intercepts pointer events\n"
+        "     - retrying click action\n"
+        "       - waiting 500ms\n"
+    )
+    assert rad._que_paso(e).endswith("<td>…</td> intercepts pointer events")
 
 
 def test_el_fallo_de_la_pagina_dice_que_paso_y_deja_el_pantallazo(sie, cola_y_pdf, monkeypatch):
@@ -652,6 +675,16 @@ def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf)
     assert all(
         f == {"opcion": "Glosa 996 (GI = 0)", "observacion": PARRAFO} for f in enviado["filas"]
     )
+
+
+def test_cada_renglon_escoge_en_su_propio_desplegable(sie, cola_y_pdf):
+    """09-12-2026, 4:43 p. m., el piloto: SIE deja en la página el panel de cada desplegable
+    que se abrió, y el robot, llenando el renglón 2, se quedó esperando la «Glosa 996» del
+    renglón 1 («cmbTipoContrato_0» del renglón 0). Cada renglón escoge en su propio panel."""
+    page = sie(paneles_quedan=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    assert [f["opcion"] for f in _estado(page)["enviado"]["filas"]] == ["Glosa 996 (GI = 0)"] * 3
 
 
 def test_si_los_renglones_no_cuadran_no_toca_nada(sie, cola_y_pdf):
