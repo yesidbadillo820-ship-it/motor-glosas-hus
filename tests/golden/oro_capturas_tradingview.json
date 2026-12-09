@@ -3,7 +3,7 @@
   "como_agregar": "Copie una captura y cambie: foto (la hora del título del tablero), ultima_vela (un minuto antes, hora de Nueva York), saldo (el del Probador), el tablero y las etiquetas que se leen (con frenada: true si dicen «frenada»), sin (las que no deben estar), fila_noche (si se lee el renglón «Noche») y, en se_leia, lo que se veía mal. Si la foto es de un día que no está en datos, antes: python -m mercados.oro.tradingview.bajar_velas. Guía del bot, sección 19, «Cuando llega una foto nueva».",
   "datos": "tests/golden/oro_m1_dukascopy_bid.txt.gz",
   "ajuste_precio": 0.03,
-  "por_que_no_es_exacto": "El banco usa velas de Dukascopy (bid + 0,03) y TradingView las de Tickmill: los precios difieren unos centavos (de 0,03 a 0,20 USD según el día), y el ATR de 200 velas de 1 hora y el cono, un poco más. Las tolerancias salen de comparar las fotos. Con las 5 del 04-12, el precio se pasaba hasta 0,40 USD. La del 07-12 llegó a 0,56 en el máximo del viernes (un pico de Dukascopy en el último minuto antes del fin de semana, que Tickmill no tuvo) y a 0,52 en el SL de la Ruptura (va a 1,1 ATR de 1 hora, y el del banco salió 1,5 % más alto: el ATR de 200 horas cambia con los datos y con el día desde el que se cuenta): por eso el precio va con 0,60.",
+  "por_que_no_es_exacto": "El banco usa velas de Dukascopy (bid + 0,03) y TradingView las de Tickmill: los precios difieren unos centavos (de 0,03 a 0,20 USD según el día), y el ATR de 200 velas de 1 hora y el cono, un poco más. Las tolerancias salen de comparar las fotos. Con las 5 del 04-12, el precio se pasaba hasta 0,40 USD. La del 07-12 llegó a 0,56 en el máximo del viernes (un pico de Dukascopy en el último minuto antes del fin de semana, que Tickmill no tuvo) y a 0,52 en el SL de la Ruptura (va a 1,1 ATR de 1 hora, y el del banco salió 1,5 % más alto: el ATR de 200 horas cambia con los datos y con el día desde el que se cuenta): por eso el precio va con 0,60. La del 09-12 llegó a 0,44, en el TP3 y en el SL de la Ruptura (los dos dependen del ATR).",
   "tolerancias": {
     "precio": 0.6,
     "distancia": 0.3,
@@ -189,6 +189,38 @@
         {"nombre": "TP1", "precio": 3751.54}
       ],
       "se_leia": "Nada se veía mal: es la primera captura con el script del banco (el del 04-12), un lunes, con los filtros en «pasan» y la etiqueta de la venta sin «frenada». Los precios difieren hasta 0,56 USD por los datos: el máximo del viernes (Dukascopy tuvo un pico de 3.796,57 a las 16:55, en el último minuto antes del fin de semana, que Tickmill no tuvo; su máximo, 3.796,01, es el de la vela de las 16:56) y el SL de la Ruptura (1,1 ATR de 1 hora, que en el banco sale 1,5 % más alto). La venta de 0,18 lote de las 08:30 (en el Probador, 3 partes: el TP1 y dos en la entrada, +22,80) la réplica la hace a las 08:31: con Dukascopy, el cierre de las 08:30 quedó 0,05 encima del Supertrend. A las 08:46 los dos están por fuera."
+    },
+    {
+      "foto": "08:36",
+      "ultima_vela": "2026-12-09T08:35",
+      "saldo": 7875.12,
+      "tablero": {
+        "supertrend": "al alza",
+        "senal": {"lado": "venta", "nivel": 3773.04, "la_ema": false, "a": 8.47},
+        "filtros": ["temporalidad mayor"],
+        "lote": 0.19,
+        "stop": 3.98,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "orden", "nivel": 3801.34, "vale": 3},
+        "media_hora": 1.92,
+        "proxima_hora": [13.15, 26.31],
+        "ayer": [3801.34, 3754.90],
+        "noche": [3736.56, 3784.42],
+        "fila_noche": "compra a las 19:00 (en 10 h 24 min)"
+      },
+      "etiquetas": [
+        {"nombre": "Máx. noche", "precio": 3784.42},
+        {"nombre": "SL Ruptura", "precio": 3780.08},
+        {"nombre": "SL", "precio": 3777.02},
+        {"nombre": "Venta posible <", "precio": 3773.04, "frenada": true},
+        {"nombre": "TP1", "precio": 3769.06},
+        {"nombre": "TP2", "precio": 3765.08},
+        {"nombre": "TP3", "precio": 3761.10},
+        {"nombre": "Cierre ayer", "precio": 3758.76},
+        {"nombre": "Apertura hoy", "precio": 3756.20},
+        {"nombre": "Mín. ayer", "precio": 3754.90}
+      ],
+      "se_leia": "Nada se veía mal, y el banco dio lo mismo sin tocar el script: la segunda captura con el script del 04-12, un miércoles. La venta posible decía «frenada» (la temporalidad mayor no dejaba), al revés de la del 07-12. Lo más lejos: el TP3, a 0,44 USD (va a 3 stops de la entrada; en el banco, la entrada salió 0,19 más abajo y el stop, 0,08 más largo, porque el ATR de 14 velas de 1 minuto le dio 2 % más alto), y el SL de la Ruptura, a 0,43 (1,1 ATR de 1 hora, 1,4 % más alto en el banco). La compra de 0,23 lote de las 08:12 (el TP1 a las 08:14 y dos partes en la entrada a las 08:16) la réplica la hace igual, con 0,22 lote. Entre las dos fotos, el Probador sumó 12 cerradas, 6 ganadoras y 219,50 USD, y la réplica tiene las mismas 4 operaciones: la venta del 07-12 a las 08:50, la del 08-12 a las 08:20 (llegó al TP3), la compra del 08-12 a las 09:52 y la de hoy. Con sus distancias, darían 222,14 USD."
     }
   ]
 }
