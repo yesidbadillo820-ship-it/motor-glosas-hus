@@ -32,6 +32,12 @@ memoria:
      (IPC), según el calendario oficial del BLS, dentro del horario de Oro PRO;
   3. medir el bot que él conoce, con su nombre o su enlace.
 
+**Después preguntó** si el robot se puede poner en el MetaTrader del celular. Se le contestó que no: la
+app del celular no corre robots. Desde el celular recibe los avisos, ve la cuenta y cierra a mano. Para
+que el robot siga con el PC apagado se alquila un servidor: el de MetaQuotes, desde unos 15 USD al mes,
+u otro servidor Windows. Quedó escrito en la guía (sección 16), con sus fuentes y con lo que no se pudo
+comprobar: si el de MetaQuotes acepta cuentas demo y si manda los avisos al celular.
+
 #### PENDIENTE
 
 - Que Yesid diga cuál es el bot que conoce (nombre o enlace).
@@ -54,4 +60,5 @@ memoria:
 
 #### CHANGELOG
 
-- Solo esta nota. No cambió código.
+- Esta nota y un párrafo de la guía (`docs/GUIA_BOT_ORO.md`, sección 16: el robot no corre en el
+  celular, y qué servidor sirve). No cambió código.
