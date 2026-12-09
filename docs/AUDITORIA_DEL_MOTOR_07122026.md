@@ -23,6 +23,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-2-etapa-2`: sección 3g.
 - La Fase 4.3, segunda parte (conciliación, agenda y radicación), el 08-12, en la rama
   `opencode/auditoria-fase-4-3`: sección 3h.
+- La Fase 2, su tercera etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2-etapa-3`: sección 3i.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -436,6 +438,51 @@ conciliación) no hacen falta, y con 50 o 200 mesas juntas pesarían en memoria.
 datos de verdad es la medición 4.2.
 
 
+## 3i. La Fase 2, tercera etapa (08-12-2026, rama `opencode/auditoria-fase-2-etapa-3`)
+
+Sale de la rama de la Fase 4.3, segunda parte. Los 97 renglones que cuentan los días y la
+extemporaneidad se mudaron tal cual a `GlosaService._contar_los_dias`, con sus comentarios y
+en el mismo orden. Van después de leer el código y el valor de la glosa, y no siguen a la
+etapa 2: entre las dos quedan, en `analizar`, la entidad efectiva, los ejemplos, los
+códigos, los subconceptos y el valor. Esos escriben en `self` y uno trae un `import` que se
+usa más abajo; se dejan para otra etapa. Esta se escogió porque es la más limpia que sigue:
+
+- entran cuatro cosas (`data`, `self`, el texto y el valor de la glosa) y salen siete;
+- no escribe nada en `self`, no espera nada (no lleva `await`) y no termina el análisis;
+- ninguna de las siete se lee más abajo con `locals()`;
+- ninguna prueba busca en el texto de `analizar` una frase de esta etapa.
+
+Hace esto:
+
+- los días hábiles entre la radicación y la recepción, y el letrero del semáforo;
+- lo que va a la IA: solo los días contados con las fechas del formulario (GL-6845);
+- a una aseguradora o ARL nunca se le alega extemporaneidad (MG-30);
+- sin fechas en el formulario, la extemporaneidad que se lee en el texto (Ronda 32);
+- lo que el hospital declara aceptar dentro del propio texto.
+
+`es_extemporanea` no vuelve: `analizar` la calcula otra vez dos renglones más abajo, como
+antes de la mudanza, y nada la lee en medio.
+
+**Comprobado.**
+
+- Los 97 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa: el juego dorado, el contrato de `analizar`, los 112 archivos que lo
+  llaman, los 43 que leen su texto y los que tocan sus temas (los días hábiles, la
+  extemporaneidad, las aseguradoras, la aceptación en el texto): 11.215 pruebas, pasan.
+- Se dañó a propósito, uno por uno, cada uno de los siete valores que devuelve la etapa. La
+  red notó cinco. Los otros dos son avisos que `analizar` pone al final del escrito de la IA,
+  y ninguna prueba los cuidaba a través de `analizar`; ahora la tienen
+  (`tests/test_services/test_la_etapa_3_de_analizar_entrega_sus_avisos.py`):
+  - la extemporaneidad leída en el texto, sin fechas en el formulario;
+  - lo que el hospital acepta en el propio texto.
+
+  Con las dos, la red nota 7 de 7.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,82 % a 88,03 %,
+  y el piso subió de 87,50 % a 87,70 %.
+
+`analizar` queda en 9.074 renglones.
+
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -454,9 +501,9 @@ datos de verdad es la medición 4.2.
    también lo mide. Hoy solo el gate del contenedor.
 6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
    otra (sección 3e).
-7. **Fase 2, si sigue:** se hicieron las etapas 1 y 2 (secciones 3f y 3g). *Lo entendió
-   Claude:* su orden del 07-12 en la noche la incluye. Si prefiere que espere, esos dos PR
-   se quedan en borrador y no se sigue con la etapa 3.
+7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i). *Lo
+   entendió Claude:* su orden del 07-12 en la noche la incluye. Si prefiere que espere,
+   esos tres PR se quedan en borrador y no se sigue con la siguiente.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 
