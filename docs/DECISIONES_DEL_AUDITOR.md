@@ -1280,6 +1280,17 @@ decida (mandamiento 9 de `CLAUDE.md`).
       - → *Lo aplicó Claude:* cada renglón escoge en el panel de su propio desplegable (las
         opciones cuyo id empieza por el del desplegable). El aviso de un fallo trae el
         motivo de verdad («… intercepts pointer events»), no el «waiting 500ms» del final.
+    - *El segundo piloto, a las 5:17 p. m.* Llenó los renglones, avisó al motor y en
+      «Soportes Adicionales» se quedó esperando «Importar», que nunca salió. No oprimió
+      «Enviar»: la glosa quedó dudosa en el motor sin que se hubiera enviado nada. El
+      pantallazo del fallo, que mandó Yesid, mostró el cuadro de «Seleccione» vacío: el
+      robot había puesto el PDF en la primera entrada de archivo de la página, no en esa. Al
+      fondo de la página se veían los paneles de los desplegables que SIE deja abiertos
+      («Glosa 996 (GI = 0)», «Glosa 997 (GTA = 100)», «Glosa 998 (GPA > 0 < 100)», «Glosa 999
+      (GNA = 0)»).
+      - → *Lo aplicó Claude:* el PDF se escoge en el «Seleccione» que se ve, el de la
+        grabación, como una persona: lo oprime y escoge el archivo en el cuadro que se abre.
+        El ensayo mira que se vea ese «Seleccione».
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
@@ -12605,7 +12616,10 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   salió de la grabación del 09-12-2026 (G-63), que llegó hasta el formulario sin
   «Enviar». Faltan cuatro cosas, y las dice el ensayo o el primer envío de verdad:
   - las opciones de respuesta de SIE para los demás códigos. Hoy sabe una, RE9502 →
-    «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona;
+    «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona. El pantallazo
+    del 09-12-2026 (5:18 p. m.) mostró las cuatro del desplegable: «Glosa 996 (GI = 0)»,
+    «Glosa 997 (GTA = 100)», «Glosa 998 (GPA > 0 < 100)» y «Glosa 999 (GNA = 0)». Cuál va
+    con cada código del motor lo decide Yesid;
   - el aviso de SIE al enviar. Hasta verlo, manda «Trazabilidad» (la fecha de respuesta
     de la Glosa 1), y el aviso solo cuenta si esa pestaña no se puede leer. Entonces el
     robot lo lee por sus palabras («con éxito», «guardado», «radicado»…);

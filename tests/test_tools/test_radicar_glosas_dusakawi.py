@@ -324,14 +324,15 @@ SIE_IMITADO = r"""<!doctype html>
   <div id="edicion" class="oculto">
     <a href="#" id="tab-cm">Cuentas Médica</a> <a href="#" id="tab-sa">Soportes Adicionales</a>
     <a href="#" id="tab-tz">Trazabilidad</a>
-    <div id="cuentas"><table id="renglones"></table></div>
+    <div id="cuentas"><table id="renglones"></table>
+      <span class="ui-fileupload-choose oculto" id="otra-entrada"><input type="file" aria-label="Adjuntar"></span></div>
     <div id="trazabilidad" class="oculto">
       <div>Usuario IPS Respuesta Glosa 1:</div>
       <div>Fecha Respuesta IPS Glosa 1:</div><div id="fecha-rta"></div>
       <div>Fecha Máxima para responder EPS Glosa 1:</div>
     </div>
     <div id="soportes" class="oculto">
-      <span class="ui-fileupload-choose" role="button">Seleccione<input type="file" id="archivo"></span>
+      <span class="ui-fileupload-choose">Seleccione<input type="file" id="archivo" aria-label="Seleccione"></span>
       <button type="button" id="importar"><span class="ui-icon"></span> Importar</button>
       <div id="importados"></div>
     </div>
@@ -475,6 +476,9 @@ $('enviar').onclick = () => {
     S.respondida = true;
   }
 };
+// Otra entrada de archivo antes que la de «Soportes Adicionales», en otra pestaña (el
+// piloto del 09-12-2026 escogió el PDF en la primera de la página y «Importar» no salió).
+if (!C.otras_entradas_de_archivo) $('otra-entrada').remove();
 // Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
 if (C.sin_trazabilidad) $('tab-tz').remove();
 // Como en SIE el 09-12-2026: «Importar» sale después de escoger el archivo.
@@ -831,6 +835,14 @@ def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
     assert radicado == "7788" and "_ENVIO_" in pantallazo
     assert _estado(page)["enviado"]["factura"] == "HUS566059"
+
+
+def test_escoge_el_pdf_en_el_seleccione_que_se_ve(sie, cola_y_pdf):
+    """09-12-2026, 5:17 p. m., el piloto: escogió el PDF en la primera entrada de archivo de
+    la página, no en el «Seleccione» de «Soportes Adicionales», e «Importar» nunca salió."""
+    page = sie(otras_entradas_de_archivo=True, importar_tras_escoger=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and _estado(page)["enviado"]["archivo"] == "HUS0000566059.pdf"
 
 
 def test_importar_sale_despues_de_escoger_el_pdf(sie, cola_y_pdf, tmp_path):
