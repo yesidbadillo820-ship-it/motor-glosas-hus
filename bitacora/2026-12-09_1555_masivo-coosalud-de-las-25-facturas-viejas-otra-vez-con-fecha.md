@@ -38,10 +38,31 @@ que puedas».
   - al correrlo otra vez dio lo mismo;
   - con un archivo que no era el de las 25, no armó nada y dijo por qué.
 
+**Lo que dio en el PC (09-12).** Yesid corrió el bloque y dio **VERDE**.
+- El MASIVO del 19-11 ya no estaba en `Documents\MASIVO COOSALUD 25 FACTURAS
+  19-11-2026`. La búsqueda recorrió más de 65.000 carpetas de
+  `D:\USUARIO CARTERA` y lo encontró en
+  `D:\USUARIO CARTERA\Documents\_AGRUPADO\02_COOSALUD\MASIVO COOSALUD 25 FACTURAS
+  19-11-2026\`. Había una sola copia.
+- Ahí quedaron:
+  - `MASIVO COOSALUD 09122026.xlsx`: 25 facturas y 90 ítems, todos con RE9502,
+    valor aceptado 0, $7.448.707,70 y fecha de cargue 09/12/2026. Comparado
+    con el del 19-11, tiene 0 celdas distintas fuera de la fecha;
+  - `CORREO PARA EL ING. NELSON 09-12-2026.txt`.
+- **Ojo con las rutas.** Documentos se reorganizó en `_AGRUPADO`, y lo de
+  COOSALUD está en `_AGRUPADO\02_COOSALUD`. Los bloques del informe del 04-12
+  usan las rutas viejas:
+  - el del GI-33-5595-2026 (`GI-33-5595-2026`, `CIERRES VCO 09-10-2026`);
+  - los comandos de la HUS559276 y la HUS570220 (`CONSOLIDADOS COOSALUD
+    09-11-2026`, `CIERRES VCO 09-11-2026`).
+
+  Si esas carpetas también se movieron, esos bloques dicen que no ven la
+  carpeta y no hacen nada. Hay que darles la ruta nueva.
+
 #### PENDIENTE
 
-- Que Yesid corra el bloque y le mande al Ing. Nelson `MASIVO COOSALUD
-  09122026.xlsx` con el correo.
+- Que Yesid le mande al Ing. Nelson `MASIVO COOSALUD 09122026.xlsx` con el
+  correo: los dos ya están en la carpeta de `_AGRUPADO\02_COOSALUD`.
 - Si el Ing. dice que alguna ya tenía trámite, o DGH da error: el archivo o el
   pantallazo, y se rehace el MASIVO COMPLETO sin esas (DGH-01).
 
