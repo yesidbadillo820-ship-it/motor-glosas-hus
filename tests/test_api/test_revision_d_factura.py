@@ -478,10 +478,15 @@ class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
             glosas = (
                 s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == self.TEXTO).all()
             )
-            return [
+            # P-98 (09-12-2026): la glosa que el motor dejó NO LISTO no va en el Excel
+            # del DGH; queda en `fuera`, y la descarga lo dice. Se cuenta igual: lo que
+            # se prueba aquí es que sea UN renglón y no dos.
+            fuera: list[dict] = []
+            filas = [
                 (f["FacturaCartera.Factura"], f["CODIGO RESPUESTA"])
-                for f in generar_filas_dgh(s, glosas)
+                for f in generar_filas_dgh(s, glosas, fuera=fuera)
             ]
+            return filas + [(x["factura"], "POR FUERA (NO LISTO)") for x in fuera]
         finally:
             s.close()
 
@@ -500,7 +505,9 @@ class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
         assert tres["glosa_id"] == uno["glosa_id"]
         filas = self._filas()
         assert [(i, f) for i, f, *_ in filas] == [(uno["glosa_id"], LA_DE_LA_FILA)]
-        assert self._dgh() == [(LA_DE_LA_FILA, "RE9901")]
+        # Un solo renglón, con su factura; el escrito está NO LISTO, así que desde
+        # P-98 (09-12-2026) queda por fuera del Excel del DGH y se avisa.
+        assert self._dgh() == [(LA_DE_LA_FILA, "POR FUERA (NO LISTO)")]
 
     def test_vacio_con_factura_vacio_es_una_sola_fila(self, client, monkeypatch, tmp_path):
         """Antes: el tercero (campo vacío otra vez) creaba otra fila sin
@@ -512,7 +519,9 @@ class TestLaPorConfirmarEncuentraLaFilaConSuFactura:
         assert uno["glosa_id"] == dos["glosa_id"] == tres["glosa_id"]
         # La fila conserva la factura confirmada: el campo vacío no se la borra.
         assert [(i, f) for i, f, *_ in self._filas()] == [(uno["glosa_id"], LA_DE_LA_FILA)]
-        assert self._dgh() == [(LA_DE_LA_FILA, "RE9901")]
+        # Un solo renglón, con su factura; el escrito está NO LISTO, así que desde
+        # P-98 (09-12-2026) queda por fuera del Excel del DGH y se avisa.
+        assert self._dgh() == [(LA_DE_LA_FILA, "POR FUERA (NO LISTO)")]
 
 
 # ── 4. Segunda vuelta de la sexta revisión (20-10) ─────────────────────────
@@ -556,10 +565,13 @@ def _dgh_del_texto(texto):
     s = SessionLocal()
     try:
         glosas = s.query(GlosaRecord).filter(GlosaRecord.texto_glosa_original == texto).all()
-        return [
+        # P-98 (09-12-2026): la que el motor dejó NO LISTO queda en `fuera` y se cuenta.
+        fuera: list[dict] = []
+        filas = [
             (f["FacturaCartera.Factura"], f["CODIGO RESPUESTA"])
-            for f in generar_filas_dgh(s, glosas)
+            for f in generar_filas_dgh(s, glosas, fuera=fuera)
         ]
+        return filas + [(x["factura"], "POR FUERA (NO LISTO)") for x in fuera]
     finally:
         s.close()
 
@@ -596,7 +608,8 @@ class TestSinElServidorLaFacturaDelTextoTambienJunta:
         assert dos["glosa_id"] == uno["glosa_id"]
         filas = _filas_del_texto(texto)
         assert filas == [(uno["glosa_id"], "", "RESPONDIDA", 1_840_000, "RE9901")]
-        assert _dgh_del_texto(texto) == [("", "RE9901")]
+        # Un solo renglón; NO LISTO, así que desde P-98 queda por fuera y se avisa.
+        assert _dgh_del_texto(texto) == [("", "POR FUERA (NO LISTO)")]
 
     @pytest.mark.parametrize("texto", SIN_SERVIDOR[:1], ids=["fila-hus"])
     def test_sin_indice_tampoco_duplica(self, client, monkeypatch, tmp_path, texto):

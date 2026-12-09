@@ -36,14 +36,23 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 
 ## 2. Lo que hace en cada factura
 
-1. Entra a SIE (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml, la dirección de
-   la ficha de Cartera).
-2. Abre **«Respuesta Glosa 1»**, oprime **«Limpiar»**, escribe la factura **sin los
+1. Entra por la entrada de **PRESTADORES** de SIE
+   (http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml) con el NIT, el usuario y la
+   clave. **Siempre con la clave.** La dirección de la ficha de Cartera, `homeIps.xhtml`,
+   abre «Respuesta Glosa 1» sin pedirla y sin sesión: ahí toda búsqueda da «No existen
+   datos para mostrar» y «Error no manejado». Por eso fallaron los ensayos del 09-12-2026.
+   Yesid lo explicó así: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO
+   LAS CREDENCIALES QUE SON». Si la entrada no pide la clave, el robot oprime «Salir»
+   («Sesión Cerrada») y vuelve a la entrada; si tampoco la pide, no sigue.
+2. Abre **«Respuesta Glosa 1»** desde el menú; si el menú no se deja oprimir, va directo
+   a su página, que con la sesión abierta muestra la búsqueda. Oprime **«Limpiar»**,
+   escribe la factura **sin los
    ceros** (HUS0000566059 → HUS566059), oprime **«Buscar»** y después **«Haga [clic] para
-   editar»**. Primero la busca sin tocar el filtro, como en la grabación. Si así no sale,
-   la busca otra vez con **«Respondida = Sí»**: así salió la HUS566059 el 09-12-2026,
-   después de la grabación y sin haberse enviado. Si SIE no la muestra de ninguna de las
-   dos formas, o muestra más de una, no sigue, y deja el pantallazo de la búsqueda.
+   editar»** (el lápiz de la fila). Primero la busca sin tocar el filtro: con la sesión
+   abierta, la HUS566059 salió así el 09-12-2026. Si no sale, la busca otra vez con
+   **«Respondida = Sí»**. Si SIE no la muestra de ninguna de las dos formas, o muestra más
+   de una, no sigue, y deja el pantallazo de la búsqueda. Si SIE contesta con un error
+   («Error no manejado»), para ahí y lo dice: no se envió nada y se puede volver a mandar.
 3. Abre la pestaña **«Trazabilidad»**. Si la «Fecha Respuesta IPS Glosa 1» tiene fecha, el
    hospital ya respondió: no envía otra vez, y la glosa queda para una persona. Tampoco
    sigue si la factura salió con «Respondida = Sí» y no pudo leer esa pestaña.
@@ -54,8 +63,9 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
    quedó escrito: si SIE lo cortó, no sigue.
 6. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
-7. En **«Soportes Adicionales»** escoge el PDF radicable, oprime **«Importar»**, marca
-   el archivo y le pone el tipo **«Detalles de cargos»**.
+7. En **«Soportes Adicionales»** escoge el PDF radicable («Seleccione»), oprime
+   **«Importar»**, que sale después de escoger el archivo, marca el archivo y le pone el
+   tipo **«Detalles de cargos»**.
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
    **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
 9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
@@ -80,10 +90,10 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
   envió, se registró o se radicó, o «con éxito». El primer envío de verdad dirá cuál es
   el aviso real.
 - **Si SIE guarda la respuesta apenas se escoge.** Después de la grabación, la HUS566059
-  mostraba «Glosa 996 (GI = 0)» en los 13 renglones y solo salía con «Respondida = Sí»,
-  sin haberse enviado. No se sabe si fue por la opción que se escogió en la grabación o
-  si SIE la muestra así de entrada. El ensayo también escoge la del primer renglón; si
-  la factura sale después como «Respondida = Sí», el robot la encuentra igual.
+  mostraba «Glosa 996 (GI = 0)» en los 13 renglones, sin haberse enviado. No se sabe si
+  fue por la opción que se escogió en la grabación o si SIE la muestra así de entrada. El
+  ensayo también escoge la del primer renglón; si la factura sale después como
+  «Respondida = Sí», el robot la encuentra igual.
 
 ## 4. Primero el ensayo, después el piloto
 
@@ -92,10 +102,16 @@ Desde la ventana de «Marcar radicada»: **«🧪 Ensayo sin guardar»** y, desp
 (`tools\AGENTE_BOTS.cmd`, sesión normal).
 
 El ensayo hace los pasos 1 a 5 en el **primer** renglón, mira que en «Soportes
-Adicionales» estén el campo del PDF y el «Importar», y sale sin subir nada ni oprimir
-«Enviar». Deja un pantallazo y un archivo con la observación entera. Después vuelve a
+Adicionales» esté dónde escoger el PDF («Seleccione»), y sale sin escoger ni subir nada y
+sin oprimir «Enviar». No busca «Importar», porque sale después de escoger el archivo. Deja un pantallazo y un archivo con la observación entera. Después vuelve a
 abrir la factura para comprobar que SIE no guardó la observación que escribió. Si
 «Trazabilidad» dice que la factura ya se respondió, el ensayo para ahí y lo dice.
+
+En la ventana del agente se ve cada paso: «Entró a SIE…», «Abrió «Respuesta Glosa 1»»,
+«Búsqueda de HUS566059: 1 resultado(s)», «Abrió la factura…». Si algo falla, el aviso dice
+en qué elemento se quedó y por qué (lo que contesta el navegador, por ejemplo «element is
+outside of the viewport»), y deja el pantallazo `DUSAKAWI_<factura>_FALLO_….png` en
+`C:\motor-glosas\repo\data\evidencias_radicacion`.
 
 Desde la consola del PC, lo mismo:
 
@@ -115,7 +131,7 @@ con sesión normal, sin administrador y sin robots corriendo:
 ```powershell
 cd C:\motor-glosas\repo
 New-Item -ItemType Directory -Force "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI" | Out-Null
-py -m playwright codegen --target python -o "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI\grabacion_dusakawi.py" "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+py -m playwright codegen --target python -o "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI\grabacion_dusakawi.py" "http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml"
 ```
 
 - En la ventana de la grabadora («Playwright Inspector») se oprime el botón rojo

@@ -97,6 +97,39 @@ como «Respondida = Sí», pero no está comprobado. Con eso, el robot:
 - después de «Enviar», da la glosa por radicada solo si «Trazabilidad» trae la fecha, con
   el pantallazo de esa pestaña. El aviso de SIE solo cuenta si la pestaña no se puede leer.
 
+**El tercer ensayo y la entrada, a las 3:10 p. m.** Con el PR #1469 en el PC, el ensayo
+tampoco encontró la factura, ni con «Respondida = Sí». Yesid: «TOCA REVISAR QUE EL ROBOT SI
+ESTE ENTRANDO A LA PAGINA CON LA CREDENCIALES QUE SON PORQUE CUANDO UNO ENTRA DIRECTO Y
+QUIERE CARGAR ASI LA FACTURA NO SALE». Mandó el pantallazo del robot y los suyos:
+- el del robot tenía «Respondida = Si», «No existen datos para mostrar» y «Error no
+  manejado». Yesid: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO LAS
+  CREDENCIALES QUE SON»;
+- con el enlace directo de «Respuesta Glosa 1» sale lo mismo, y en el menú ☰ el renglón
+  del usuario está vacío;
+- «Salir» lleva a «Sesión Cerrada», y su botón a la entrada de PRESTADORES
+  (`loginIps.xhtml`: NIT, usuario y clave);
+- ya adentro, la HUS566059 sale con el filtro en blanco: radicado 460794, notificada el
+  23-11 a las 16:33, glosa $ 140.500 y «Envio Respuesta» vacío.
+
+El robot entraba por `homeIps.xhtml`, la dirección de la ficha de Cartera, que abre sin
+pedir la clave, y por eso nunca la escribía. Ahora entra siempre por `loginIps.xhtml` con la
+clave. Si no se la pide, oprime «Salir» y vuelve a la entrada; si tampoco, no sigue. Si SIE
+contesta «Error no manejado» al buscar, lo dice así. Lo de «solo sale con Respondida = Sí»
+de más arriba no se confirmó: con la sesión abierta, sale con el filtro en blanco.
+
+**El cuarto ensayo, a las 3:55 p. m.** Con el PR #1472 en el PC, el robot ya entró con la
+clave («Entró a SIE con el usuario y la clave guardados en el PC»). Después, un clic se quedó
+esperando 30 segundos («TimeoutError: Locator.click: Timeout 30000ms exceeded»), y el aviso
+no decía cuál ni dejó pantallazo. Por el tiempo, lo más probable es que fuera el del menú
+«Respuesta Glosa 1» (sin comprobar). Ahora:
+- si el menú no se deja oprimir, el robot va directo a la página de «Respuesta Glosa 1»;
+- si algo falla, el aviso dice en qué elemento y por qué, y deja el pantallazo «FALLO»;
+- la ventana muestra cada paso: entró, abrió la página, cuántos resultados dio la búsqueda
+  y si abrió la factura.
+- el ensayo ya no exige ver «Importar» en «Soportes Adicionales». En lo que pegó Yesid esa
+  pestaña solo traía «Seleccione» y «Ningún archivo seleccionado», y en su grabación
+  «Importar» salió después de escoger el archivo: el ensayo habría parado ahí.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -107,13 +140,15 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 
 #### PENDIENTE
 - **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
-  guardada en el PC y el escrito ya dice 34 días. Falta fusionar el PR de «Respondida = Sí»
-  y «Trazabilidad», actualizar el motor del PC (`autodeploy_motor_local.cmd YA`) y, desde
+  guardada en el PC y el escrito ya dice 34 días. Falta fusionar el PR de la entrada por
+  `loginIps.xhtml`, actualizar el motor del PC (`autodeploy_motor_local.cmd YA`) y, desde
   «Marcar radicada», repetir el «🧪 Ensayo sin guardar» y después «🤖 Radicar en SIE
   (DUSAKAWI)». El primer envío dirá el aviso real de SIE y si la observación cabe entera
   (P-313). SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
 - Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
   guardar en el PC (el comando está en `tools/README_radicar_glosas_dusakawi.md`).
+- Que Cartera cambie en la ficha la dirección de DUSAKAWI: `homeIps.xhtml` abre sin sesión;
+  la entrada es `…/sie_dusakawi/loginIps.xhtml` (P-314).
 - De dónde sale la diferencia de un día en los escritos de extemporánea: ASMET dice 32 y
   Cartera 31; Cabildos dice 35 y Cartera 34.
 - CAPRESOCA 580908 tampoco tiene robot: va igual.
@@ -147,7 +182,9 @@ La lista A, por margen de Cartera (el plazo del motor va entre paréntesis):
 - **11-12 (15-12):**
   - ASMET 565486, por correo;
   - Cabildos 566059, con el robot de SIE (DUSAKAWI), y CAPRESOCA 580908, con el suyo,
-    que falta hacer (G-63);
+    que falta hacer (G-63). Según la ficha, CAPRESOCA también es SIE
+    (`prestadores.capresoca.gov.co/app_sie/loginIps.xhtml`): puede que le sirva el mismo
+    robot con su dirección (sin comprobar);
   - FAMISANAR 580254, por correo;
   - FOMAG 585876, con el robot de Horus. Es el piloto: primero «🧪 Ensayo sin guardar».
 - **14-12 (16-12):**
@@ -224,3 +261,28 @@ entidad»).
   - `tools/README_radicar_glosas_dusakawi.md` (pasos 2, 3 y 9, y lo que todavía no hace),
     `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y
     P-313).
+- **La entrada (después del tercer ensayo):**
+  - `tools/radicar_glosas_dusakawi.py`: `URL_SIE` es la entrada de prestadores
+    (`loginIps.xhtml`), no `homeIps.xhtml`. `entrar` siempre escribe la clave: si la
+    entrada no la pide, va a «Salir» (`URL_SALIR`) y al botón de «Sesión Cerrada», y si
+    tampoco, para con `SesionNoDisponible`. `_buscar` deja de esperar si SIE contesta un
+    error («Error no manejado») y lo dice, sin pasarla por factura que no está;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado abre sin pedir la
+    clave (`directo`), trae «Sesión Cerrada» y contesta «Error no manejado» sin sesión.
+    Hay 59 pruebas (21 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 1 y 2, la grabadora),
+    `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md` (G-63,
+    P-313 y P-314).
+- **El menú y los fallos (después del cuarto ensayo):**
+  - `tools/radicar_glosas_dusakawi.py`: `ir_a_respuesta_glosa_1` (si el menú no se deja
+    oprimir, `URL_RESPUESTA`), `_que_paso` (el elemento y el motivo del «Call log» de
+    Playwright, en un renglón) y `_pantallazo_del_fallo`. `radicar` pasa los errores del
+    navegador por ahí (`_radicar_en_sie`), y el ensayo también. Más renglones de avance en
+    la ventana;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado guarda la sesión
+    entre páginas, trae la página de «Respuesta Glosa 1» y puede taparse después de entrar.
+    «Importar» puede salir después de escoger el archivo. Hay 63 pruebas (24 en el navegador);
+  - `hay_donde_subir_el_soporte` (el ensayo) ya no exige «Importar», que en SIE sale
+    después de escoger el archivo;
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 2 y 7, y el ensayo) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (G-63).

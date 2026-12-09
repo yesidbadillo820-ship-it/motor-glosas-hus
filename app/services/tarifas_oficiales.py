@@ -1562,3 +1562,34 @@ def aviso_valor_objetado_bajo(
         f"{nombre or 'este servicio'} (CUPS {cups}), cuya {de_donde} es "
         f"{_pesos_con_espacio(valor_ref)}. {cierre}"
     )
+
+
+# P-143 (Yesid, 09-12-2026, G-73: «R: de acuerdo con las 54»; avisar, como la
+# importación, PN-59). «Valor objetado: -$ 45.000» se analizaba como $ 45.000 y
+# nada lo decía. El rótulo de lo objetado y, pegado a la cifra, el signo menos. El
+# paréntesis no cuenta: en un texto libre, «valor objetado ($ 45.000)» casi siempre es
+# solo un paréntesis. El motor no cambia la cifra: el valor es de la entidad.
+_RE_OBJETADO_NEGATIVO = re.compile(
+    r"\bVALOR\s+(?:OBJETADO|GLOSADO|GLOSA|DE\s+LA\s+GLOSA)\s*[:=]?\s*(?:COP\s*)?"
+    r"(?:\$\s*)?(?:-|\u2212)\s*(?:\$\s*)?(\d[\d.,']*)"
+)
+
+
+def aviso_valor_objetado_negativo(texto: str) -> str:
+    """El aviso de la pantalla cuando la glosa trae lo objetado en negativo.
+
+    Cadena vacía si no. Como en la importación de la recepción (PN-59), solo se
+    avisa: el motor analiza la cifra sin el signo y no la cambia."""
+    from app.utils.moneda import parse_valor_cop
+
+    m = _RE_OBJETADO_NEGATIVO.search(str(texto or "").upper())
+    if not m:
+        return ""
+    valor = abs(parse_valor_cop(m.group(1)) or 0)
+    if valor <= 0:
+        return ""
+    return (
+        f"Revise el valor objetado: la glosa lo trae negativo (-{_pesos_con_espacio(valor)}). "
+        f"El motor lo analiza como {_pesos_con_espacio(valor)} y no cambia la cifra: si es un "
+        "error de la entidad, corríjalo en la glosa antes de analizar."
+    )
