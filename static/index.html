@@ -27738,6 +27738,17 @@ async function iaHealthCheck(){
 function _usd(n, decimales){
   return 'US$ ' + Number(n || 0).toFixed(decimales === undefined ? 2 : decimales).replace('.', ',');
 }
+// 09-12-2026 (P-295, G-73): «tope de gasto de Anthropic en US$ 50 al mes». Lo que va del
+// mes en Claude y si ya se llegó: entonces Claude no se usa y el motor sigue con la IA gratis.
+function topeDelMesHtml(t){
+  if(!t) return '';
+  var alcanzado = !!t.alcanzado;
+  return '<div style="font-size:.78rem;line-height:1.5;margin:0 0 .85rem;padding:.55rem .8rem;border-radius:8px;'+
+    'background:'+(alcanzado ? 'rgba(220,38,38,.08)' : 'var(--bg-subtle)')+';border-left:3px solid '+(alcanzado ? '#dc2626' : '#16a34a')+'">'+
+    '<b>Claude este mes</b> (desde el '+escHtml(fmtFecha(t.desde))+'): '+_usd(t.gastado_usd, 2)+' de '+_usd(t.tope_usd, 2)+', el tope de Yesid (P-295).'+
+    (alcanzado ? ' <b style="color:#dc2626">Se llegó al tope:</b> Claude no se usa hasta el primer día del mes que viene, y los análisis siguen con la IA gratis.' : '')+
+  '</div>';
+}
 function gastoDeIaHtml(d){
   var totalCost = d.total_cost_usd || 0;
   var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
@@ -27763,7 +27774,8 @@ function gastoDeIaHtml(d){
   }).join('');
 
   if(!d.total_calls){
-    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0 0 .6rem">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+      topeDelMesHtml(d.tope_del_mes)+
       '<div style="font-size:.82rem;color:var(--text3);margin-top:.5rem">En estos días el motor no anotó ninguna llamada a la IA.</div></div>';
   }
   return '<div class="form-card" style="border:1px solid var(--border)">'+
@@ -27774,6 +27786,7 @@ function gastoDeIaHtml(d){
       '</div>'+
       '<a href="'+escHtml(d.anthropic_console_url||'#')+'" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="font-size:.7rem">Ver en la página de Anthropic →</a>'+
     '</div>'+
+    topeDelMesHtml(d.tope_del_mes)+
     '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">'+_usd(d.cost_en_glosas, 2)+' ('+pctGlosas+'%)</div></div>'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Sin glosa asociada</div><div style="font-weight:700">'+_usd(d.cost_en_sistema, 2)+' ('+pctSistema+'%)</div></div>'+
