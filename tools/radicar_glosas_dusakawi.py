@@ -586,8 +586,8 @@ def respuesta_en_trazabilidad(
         page.get_by_text(ETIQUETA_FECHA_RESPUESTA).first.wait_for(
             state="visible", timeout=ESPERA_MS
         )
-    except Exception:  # noqa: BLE001 — sin la etiqueta, fecha_de_respuesta dice None
-        pass
+    except Exception as e:  # noqa: BLE001 — sin la etiqueta, fecha_de_respuesta dice None
+        logger.warning(f"  («Trazabilidad» no mostró «{ETIQUETA_FECHA_RESPUESTA}»: {e})")
     fecha = fecha_de_respuesta(page.locator("body").inner_text())
     if evidencias is not None and corta:
         respuesta_en_trazabilidad.pantallazo = pantallazo(page, corta, evidencias, "TRAZABILIDAD")
