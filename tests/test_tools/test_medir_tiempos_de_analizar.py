@@ -2409,9 +2409,11 @@ class TestElRenglonDeLosSinNumero:
         )
         assert (
             f"       1 por {medir.POR_UNA_FILA_DEL_DGH}: ahí la factura sale del campo «N° "
-            "Factura» o del concepto guardado con ese número. Hasta el 07-12-2026 el motor "
-            "miraba ese número solo al guardar el escrito; desde la versión de ese día, "
-            "también antes de buscar los soportes y el RIPS." in texto
+            "Factura» o del concepto guardado con ese número. Antes del arreglo del "
+            "07-12-2026, que se fusionó el 09-12-2026 (#1444), el motor miraba ese número "
+            "solo al guardar el escrito; con él, también antes de buscar los soportes y el "
+            "RIPS. Lo analizado antes de que el motor se reiniciara con esa versión va sin "
+            "el arreglo." in texto
         )
         assert (
             f"       2 por {medir.POR_LA_LISTA}: ahí la factura sale del campo «N° Factura», "

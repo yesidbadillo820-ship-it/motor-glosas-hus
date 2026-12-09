@@ -126,15 +126,21 @@
     var n = listas.length;
     var muchas = n > TOPE_CORREO;
     var apagado = !n || muchas ? ' disabled' : '';
+    // P-264 (G-73, 09-12-2026): las direcciones de la ficha de Cartera no salen de verdad
+    // hasta que Cartera las confirme y pasen a la plantilla del correo; el motor lo frena igual.
+    var sinRevisar = cr.origen === 'FICHA';
     return '<div class="fx-envio-motor rd-envio-motor">' +
       '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>: un solo correo con ' +
       V2.num(n) + ' PDF, uno por factura, y la constancia del envío.</p>' +
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba"' + apagado + '>Enviar una prueba al buzón</button>' +
       (real
-        ? '<button type="button" class="btn-primary" data-enviar="real"' + apagado + '>Enviar a ' + esc(cr.entidad) + ' (' + V2.num(n) + (n === 1 ? ' factura' : ' facturas') + ')</button>'
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (sinRevisar ? ' disabled' : apagado) + '>Enviar a ' + esc(cr.entidad) + ' (' + V2.num(n) + (n === 1 ? ' factura' : ' facturas') + ')</button>'
         : '') +
       '</div>' +
+      (sinRevisar && real
+        ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>'
+        : '') +
       (muchas
         ? '<p class="fx-aviso-motivo">Son ' + V2.num(n) + ' facturas y un correo lleva hasta ' + TOPE_CORREO + ': cópielo y envíelo usted, en dos correos con el mismo GI.</p>'
         : '') +

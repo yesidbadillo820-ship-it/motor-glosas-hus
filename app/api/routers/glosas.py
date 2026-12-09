@@ -4573,7 +4573,9 @@ class EnviarCorreoInput(BaseModel):
     confirmó el reenvío de algo que ya salió.
 
     27-11-2026: `para`, las direcciones que el gestor dejó marcadas (sin ellas, todas),
-    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha."""
+    y `confirmo_direcciones`, que revisó las de un correo armado con la ficha (desde el
+    09-12-2026, P-264, ya no destraba el envío real: esas no salen hasta que Cartera
+    las confirme)."""
 
     consecutivo: str = Field(..., min_length=1, max_length=40)
     prueba: bool = False
