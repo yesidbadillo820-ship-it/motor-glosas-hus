@@ -11,6 +11,8 @@ saltar desde afuera.
 
 from __future__ import annotations
 
+import os
+
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
@@ -38,6 +40,32 @@ _CABECERAS = {
 # romper el desarrollo local ni las pruebas.
 _HSTS = "max-age=31536000; includeSubDomains"
 
+# 07-12-2026, Fase 3.2 de la auditoría de Yesid: la CSP en modo «solo avisar». El
+# navegador no bloquea nada: le cuenta al motor qué habría bloqueado
+# (`app/services/csp_reportes.py`). Sin `unsafe-inline`: lo que avise es justo lo que
+# hay que mover antes de encenderla de verdad (`tools/inventario_en_linea.py`).
+# Apagada por defecto: la página de siempre trae casi mil manejadores en el HTML, y
+# encendida mandaría cientos de avisos en cada uso. Se enciende con CSP_SOLO_AVISAR=1.
+CSP_SOLO_AVISAR = (
+    "default-src 'self'; "
+    "script-src 'self' https://cdn.tailwindcss.com; "
+    "style-src 'self'; "
+    "img-src 'self' data: blob:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-src 'self'; "
+    "frame-ancestors 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "report-uri /csp-reporte"
+)
+
+
+def csp_solo_avisar_encendida() -> bool:
+    """Si se pidió la CSP en modo «solo avisar» (CSP_SOLO_AVISAR en 1, true o yes)."""
+    return os.environ.get("CSP_SOLO_AVISAR", "").strip().lower() in ("1", "true", "yes")
+
 
 class CabecerasDeSeguridad(BaseHTTPMiddleware):
     """Agrega las cabeceras a toda respuesta, sin excepción.
@@ -47,6 +75,8 @@ class CabecerasDeSeguridad(BaseHTTPMiddleware):
     directamente en el HTML: una CSP puesta a ojo dejaría el portal en
     blanco, y una CSP con `unsafe-inline` no protege de nada mientras da la
     impresión de que sí. Merece su propio trabajo, con la pantalla delante.
+    Desde el 07-12-2026 está el primer paso: la CSP en modo «solo avisar»,
+    apagada por defecto (`CSP_SOLO_AVISAR`).
     """
 
     async def dispatch(self, request: Request, call_next):
@@ -55,4 +85,7 @@ class CabecerasDeSeguridad(BaseHTTPMiddleware):
             respuesta.headers.setdefault(nombre, valor)
         if request.url.scheme == "https":
             respuesta.headers.setdefault("Strict-Transport-Security", _HSTS)
+        # Solo en las páginas: en una respuesta de datos no hay nada que avisar.
+        if csp_solo_avisar_encendida() and "text/html" in respuesta.headers.get("content-type", ""):
+            respuesta.headers.setdefault("Content-Security-Policy-Report-Only", CSP_SOLO_AVISAR)
         return respuesta

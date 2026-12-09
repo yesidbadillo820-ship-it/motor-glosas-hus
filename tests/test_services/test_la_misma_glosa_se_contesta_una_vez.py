@@ -358,8 +358,23 @@ class TestElRefinarDeLaPantalla:
             return "ESE HUS NO ACEPTA LA GLOSA. ARGUMENTO REFINADO PARA TODO EL GRUPO."
 
         monkeypatch.setattr(GlosaService, "refinar_dictamen", _refinado)
+        # 08-12-2026 (Fase 3.4 de la auditoría): «Refinar» tiene tope por minuto, y el
+        # tope (slowapi) exige una petición de verdad, como `test_auth_audit.py`.
+        from starlette.requests import Request
+
+        peticion = Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": f"/glosas/{grupo.origen.id}/refinar",
+                "headers": [],
+                "client": ("127.0.0.1", 0),
+                "query_string": b"",
+            }
+        )
         r = asyncio.run(
             glosas_router.refinar_dictamen_endpoint(
+                request=peticion,
                 glosa_id=grupo.origen.id,
                 data=glosas_router.RefinarRequest(mensaje="más corto", guardar=True),
                 db=db,

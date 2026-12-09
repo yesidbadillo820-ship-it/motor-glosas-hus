@@ -15,7 +15,15 @@ from app.models.schemas import (
     TokenResponse,
 )
 from app.services import clave_olvidada
-from app.auth import authenticate_user, create_access_token, get_password_hash, verify_password
+from app.auth import (
+    TIPO_INTEGRACION,
+    authenticate_user,
+    cerrar_las_sesiones,
+    create_access_token,
+    datos_del_token_de_sesion,
+    get_password_hash,
+    verify_password,
+)
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
 from app.api.deps import get_usuario_actual, get_admin
@@ -74,7 +82,9 @@ async def login_for_access_token(
             )
 
     access_token_expires = timedelta(minutes=cfg.access_token_expire_minutes)
-    access_token = create_access_token(data={"sub": user.email}, expires_delta=access_token_expires)
+    access_token = create_access_token(
+        data=datos_del_token_de_sesion(user), expires_delta=access_token_expires
+    )
     logger.info(f"[AUTH-OK] Login exitoso | email={user.email} | rol={user.rol} | ip={ip_cliente}")
     return {
         "access_token": access_token,
@@ -143,10 +153,21 @@ async def cambiar_password(
     current_user.password_changed_at = _dt.utcnow()
     # Si había pedido una clave nueva desde la entrada (PN-96), ya no hace falta.
     clave_olvidada.atendido(current_user)
+    # 07-12-2026 (Fase 3.3 de la auditoría): la clave nueva bota las sesiones
+    # abiertas con la vieja, en cualquier equipo. Esta pantalla sigue con el token
+    # nuevo que va en la respuesta.
+    cerrar_las_sesiones(current_user)
     db.commit()
+    cfg = get_settings()
+    nuevo = create_access_token(
+        data=datos_del_token_de_sesion(current_user),
+        expires_delta=timedelta(minutes=cfg.access_token_expire_minutes),
+    )
     return {
         "ok": True,
         "mensaje": "Contraseña actualizada correctamente",
+        "access_token": nuevo,
+        "token_type": "bearer",
     }
 
 
@@ -175,24 +196,27 @@ async def olvide_mi_clave(
 def logout(
     request: Request,
     current_user: UsuarioRecord = Depends(get_usuario_actual),
+    db: Session = Depends(get_db),
 ):
-    """R82 P2: marca el cierre de sesión del usuario en el audit log.
+    """Cierra la sesión de verdad y lo anota en el registro.
 
-    Como los JWT son stateless, el endpoint no invalida el token
-    activamente (eso requeriría un blocklist en Redis). El frontend
-    debe DESCARTAR el token tras llamar /logout — esto solo registra
-    la intención del usuario para auditoría regulatoria.
-
-    Útil para:
-      - Trazabilidad: "¿quién cerró sesión y a qué hora?"
-      - Forense: si hay duda sobre actividad post-logout
-      - Cumplimiento Habeas Data (Ley 1581/2012)
+    R82 P2: el cierre queda en el registro, para saber quién cerró sesión y a qué
+    hora (Ley 1581 de 2012). Hasta el 07-12-2026 solo eso: el token seguía
+    sirviendo hasta vencer, y la pantalla apenas lo borraba del navegador. Desde
+    ese día (Fase 3.3 de la auditoría de Yesid) sube la vuelta de sesiones de la
+    cuenta: este token y los demás que la cuenta tenga abiertos dejan de servir, en
+    cualquier equipo. Las llaves de integración de los programas no se tocan
+    (`app/auth.py`).
     """
     ip = get_client_ip(request)
+    cerrar_las_sesiones(current_user)
+    db.commit()
     logger.info(f"[AUTH-LOGOUT] Cierre de sesión | email={current_user.email} | ip={ip}")
     return {
         "ok": True,
-        "mensaje": "Sesión cerrada. Descarte el token en el cliente.",
+        "mensaje": (
+            "Sesión cerrada. Las demás sesiones abiertas con esta cuenta también se cerraron."
+        ),
     }
 
 
@@ -260,8 +284,10 @@ def emitir_token_integracion(
         raise HTTPException(400, f"Los días de validez van de 1 a {DIAS_MAXIMOS_DE_LA_LLAVE}.")
     # Límite duro de 2 años para no emitir tokens eternos; si se pidió más, se dice.
     dias = min(pedidos, DIAS_MAXIMOS_DE_LA_LLAVE)
+    # Sin la vuelta de sesiones (`ses`): cerrar sesión con esa cuenta no la anula.
+    # Se anula desactivando la cuenta (07-12-2026, `app/auth.py`).
     token = create_access_token(
-        data={"sub": destino.email},
+        data={"sub": destino.email, "tipo": TIPO_INTEGRACION},
         expires_delta=timedelta(days=dias),
     )
     logger.warning(
@@ -326,7 +352,7 @@ def refresh_token(
     ip = get_client_ip(request)
     expires = timedelta(minutes=cfg.access_token_expire_minutes)
     new_token = create_access_token(
-        data={"sub": current_user.email},
+        data=datos_del_token_de_sesion(current_user),
         expires_delta=expires,
     )
     logger.info(f"[AUTH-REFRESH] Token renovado | email={current_user.email} | ip={ip}")

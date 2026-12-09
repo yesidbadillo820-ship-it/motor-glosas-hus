@@ -7,6 +7,7 @@ import json
 import hashlib
 import asyncio
 import time
+from dataclasses import dataclass
 from datetime import datetime
 
 from app.services import reglas_casos_fno as _rcf
@@ -16809,6 +16810,56 @@ def _olvidar_anthropic_sin_red() -> None:
     _anthropic_sin_red["motivo"] = ""
 
 
+@dataclass(frozen=True)
+class _LaEntrada:
+    """Lo que sale de la etapa 1 de `GlosaService.analizar` (`_leer_la_entrada`): las
+    nueve variables que el resto de `analizar` usa, con sus mismos nombres (sin el `_`
+    del principio). La lista de revisiones fallidas es la misma lista: `analizar` le
+    sigue agregando lo que se cae más abajo."""
+
+    revisiones_fallidas: list
+    few_shots: Optional[list]
+    pidio_la_cifra: bool
+    texto_base: str
+    evidencia_leida: str
+    fecha_servicio: object
+    rips_servicio: object
+    fecha_servicio_cierta: object
+    nota_fecha_rips: str
+
+
+@dataclass(frozen=True)
+class _TarifaYFechas:
+    """Lo que sale de la etapa 2 de `GlosaService.analizar` (`_preparar_tarifa_y_fechas`):
+    nueve valores que el resto de `analizar` usa, con sus mismos nombres (sin el `_` del
+    principio). `primera_soat` es None cuando la etapa no la escribió."""
+
+    aviso_fila_apartada: str
+    info_tarifa: Optional[dict]
+    primera_soat: object
+    fecha_del_anexo: object
+    fecha_limite: object
+    primera_del_rips: object
+    rips_del_plan_leido: bool
+    anio_del_plan: Optional[int]
+    radicados: object
+
+
+@dataclass(frozen=True)
+class _LosDias:
+    """Lo que sale de la etapa 3 de `GlosaService.analizar` (`_contar_los_dias`): siete
+    valores que el resto de `analizar` usa, con sus mismos nombres (sin el `_` del
+    principio)."""
+
+    msg_tiempo: str
+    color_tiempo: str
+    dias: int
+    dias_para_la_ia: Optional[int]
+    ext_texto_det: Optional[dict]
+    sin_extemporaneidad: bool
+    acept_ips_det: float
+
+
 class GlosaService:
     def __init__(
         self,
@@ -16921,17 +16972,23 @@ class GlosaService:
         else:
             self.gemini_dictamen = self.gemini
 
-    @_grab.grabar_analisis
-    async def analizar(
+    async def _leer_la_entrada(
         self,
         data: GlosaInput,
-        contexto_pdf: str = "",
-        contratos_db: dict = None,
-        few_shots: list[str] = None,
-        info_tarifa: dict = None,
-        hint_gestor: str = "",
-        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
-    ) -> GlosaResult:
+        contexto_pdf: str,
+        few_shots: list[str] | None,
+        hint_gestor: str,
+    ) -> "_LaEntrada":
+        """Etapa 1 de `analizar`: la entrada y la fecha del servicio.
+
+        08-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`):
+        «partir analizar sin cambiar comportamiento… No se reescribe: se muda». Esto son
+        los primeros renglones de `analizar`, movidos tal cual, con sus comentarios, en el
+        mismo orden y en el mismo punto (antes de escribir nada en `self`, por lo que
+        explica la nota de la fecha del servicio). `analizar` recibe de vuelta las mismas
+        nueve variables, con los mismos nombres, y sigue igual. Lo cuidan el contrato de
+        `analizar` (Fase 1) y el juego dorado.
+        """
         # 27-11-2026 (A3 del plan del fin de semana): las revisiones del motor que se
         # cayeron en este análisis. Con alguna, el escrito sale NO LISTO con su motivo
         # (`marcas_de_bloqueo.motivo_revision_fallida`). Antes quedaban en un
@@ -17014,6 +17071,46 @@ class GlosaService:
         # afirma la vigencia ni la tarifa del contrato (MG-12), igual que sin fecha.
         _fecha_servicio_cierta = _fecha_servicio if _rips_servicio is not None else None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        return _LaEntrada(
+            revisiones_fallidas=_revisiones_fallidas,
+            few_shots=few_shots,
+            pidio_la_cifra=_pidio_la_cifra,
+            texto_base=texto_base,
+            evidencia_leida=_evidencia_leida,
+            fecha_servicio=_fecha_servicio,
+            rips_servicio=_rips_servicio,
+            fecha_servicio_cierta=_fecha_servicio_cierta,
+            nota_fecha_rips=_nota_fecha_rips,
+        )
+
+    async def _preparar_tarifa_y_fechas(
+        self,
+        data: GlosaInput,
+        info_tarifa: dict | None,
+        texto_base: str,
+        _fecha_servicio,
+        _fecha_servicio_cierta,
+        _rips_servicio,
+    ) -> "_TarifaYFechas":
+        """Etapa 2 de `analizar`: la tarifa del contrato, la base SOAT, las fechas y las
+        páginas radicadas.
+
+        08-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que siguen a la etapa 1, movidos tal cual, con sus comentarios, en el
+        mismo orden y en el mismo punto (todavía antes de escribir nada en `self`):
+
+        - la fila del anexo de un contrato que no regía no es «lo pactado»;
+        - la base SOAT de los contratos «SOAT menos X %»;
+        - la fecha del servicio para el anexo de la factura de compra;
+        - el año del servicio para el plan de beneficios;
+        - las páginas de los PDF radicados de la factura.
+
+        `analizar` recibe de vuelta nueve valores con los mismos nombres. Dos de ellos
+        (`_primera_soat` y `_rips_del_plan_leido`) los lee más abajo por su nombre, con
+        `locals().get(...)`: por eso vuelven aunque no se usen de otra forma. `_primera_soat`
+        vuelve en None cuando la etapa no la escribió, que es lo mismo que leía
+        `locals().get` cuando no existía.
+        """
         # 11-11-2026 (batería masiva, tanda 3: M227, M269 y M300) — LA FILA DEL
         # ANEXO DE UN CONTRATO QUE NO REGÍA NO ES «LO PACTADO». La base de tarifas
         # no mira la vigencia, y el motor le decía a la IA «SIN CONTRATO PACTADO»
@@ -17130,6 +17227,183 @@ class GlosaService:
                     f"({type(_e_rad).__name__})"
                 )
                 _radicados = _ubic.sin_leer()
+        return _TarifaYFechas(
+            aviso_fila_apartada=_aviso_fila_apartada,
+            info_tarifa=info_tarifa,
+            primera_soat=locals().get("_primera_soat"),
+            fecha_del_anexo=_fecha_del_anexo,
+            fecha_limite=_fecha_limite,
+            primera_del_rips=_primera_del_rips,
+            rips_del_plan_leido=_rips_del_plan_leido,
+            anio_del_plan=_anio_del_plan,
+            radicados=_radicados,
+        )
+
+    def _contar_los_dias(self, data: GlosaInput, texto_base: str, valor_raw) -> "_LosDias":
+        """Etapa 3 de `analizar`: los días hábiles, la extemporaneidad y lo que el hospital
+        acepta en el propio texto de la glosa.
+
+        08-12-2026 (Fase 2 de la auditoría del motor, `docs/AUDITORIA_DEL_MOTOR_07122026.md`).
+        Los renglones que van después de leer el código y el valor de la glosa, movidos tal
+        cual, con sus comentarios y en el mismo orden:
+
+        - los días hábiles entre la radicación y la recepción, y el letrero del semáforo;
+        - lo que va a la IA: solo los días contados con las fechas del formulario;
+        - a una aseguradora o ARL nunca se le alega extemporaneidad (MG-30);
+        - sin fechas en el formulario, la extemporaneidad que se lee en el texto;
+        - lo que el hospital declara aceptar dentro del propio texto.
+
+        `analizar` recibe de vuelta siete valores con los mismos nombres. `es_extemporanea`
+        no vuelve: `analizar` la calcula otra vez dos renglones más abajo, como antes de la
+        mudanza. Ninguno de los siete se lee con `locals()`.
+        """
+        msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
+        # 28-10-2026 (prueba a mano de Yesid, caso 6, GL-6845): sin las dos fechas,
+        # `dias` se queda en 0 para el semáforo, y ese 0 llegaba a la IA como «0 días
+        # hábiles (DENTRO DE TÉRMINOS)»: el escrito dijo «EL TRÁMITE SE REALIZÓ EN 0
+        # DÍAS HÁBILES DENTRO DEL PLAZO». A la IA solo van los días contados con las
+        # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
+        _dias_para_la_ia: Optional[int] = None
+        _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
+        # 30-11-2026 (MG-30): a una aseguradora o ARL nunca se le alega
+        # extemporaneidad; su glosa sale como texto normal. La #9445 de Seguros
+        # Comerciales Bolívar (SOAT) salió con el texto fijo de extemporánea
+        # (724 días hábiles) y RE9502. Ya con la entidad corregida por el texto
+        # (`resolver_eps_efectiva`, más arriba).
+        _sin_extemporaneidad = es_aseguradora_o_arl(str(getattr(data, "eps", "") or ""))
+        # Aceptación parcial declarada por el propio hospital en el texto
+        # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
+        _acept_ips_det = 0.0
+        if data.fecha_radicacion and data.fecha_recepcion:
+            try:
+                dias_calc = self._calcular_dias_habiles(
+                    str(data.fecha_radicacion), str(data.fecha_recepcion)
+                )
+                if dias_calc is None:
+                    # Fechas presentes pero imparseables: NO clasificar como
+                    # "DENTRO DE TÉRMINOS" (antes dias=0 silencioso perdía la
+                    # defensa RE9502 por extemporaneidad). El gestor debe
+                    # verificar las fechas. Auditoría jun-2026, P1 #5.
+                    msg_tiempo = "FECHAS NO VÁLIDAS — VERIFICAR RADICACIÓN/RECEPCIÓN"
+                    color_tiempo = "bg-amber-500"
+                elif _sin_extemporaneidad:
+                    # Los días se muestran, pero no van a la IA: con ellos
+                    # hablaría de plazos («Sin datos de fechas», como sin las
+                    # dos fechas).
+                    dias = dias_calc
+                    msg_tiempo = (
+                        f"ASEGURADORA: NO SE LE ALEGA EXTEMPORANEIDAD ({dias} DÍAS HÁBILES)"
+                    )
+                    color_tiempo = "bg-slate-500"
+                else:
+                    dias = dias_calc
+                    _dias_para_la_ia = dias_calc
+                    # PLAZO LEGAL: 20 días hábiles para que la EPS formule glosa (Art. 57 Ley 1438/2011 + Dec. 4747/2007)
+                    es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
+                    msg_tiempo = (
+                        f"EXTEMPORÁNEA ({dias} DÍAS HÁBILES - LÍMITE: {DIAS_HABILES_LIMITE_EXTEMPORANEA})"
+                        if es_extemporanea
+                        else f"DENTRO DE TÉRMINOS ({dias} DÍAS HÁBILES)"
+                    )
+                    color_tiempo = "bg-red-600" if es_extemporanea else "bg-emerald-500"
+            except Exception as e:
+                logger.error(f"Error fechas: {e}")
+        elif not _sin_extemporaneidad:
+            # Ronda 32 (22-jul-2026, caso 3 de las pruebas): el formulario
+            # venía sin fechas pero el TEXTO de la glosa las traía (factura
+            # 02/04/2026, glosa 28/05/2026 ≈ 38 hábiles) y el motor perdió
+            # el argumento de extemporaneidad. Fallback conservador: leer
+            # SOLO fechas etiquetadas del texto. La señal es INFERIDA → NO
+            # reemplaza el dictamen de fondo (eso queda reservado a fechas
+            # confirmadas del formulario, `dias` sigue en 0): badge ámbar +
+            # sección adicional de extemporaneidad al final del dictamen.
+            try:
+                from app.services.extemporaneidad_texto import (
+                    detectar_extemporaneidad_en_texto,
+                )
+
+                _ext_texto_det = detectar_extemporaneidad_en_texto(texto_base)
+            except Exception as _e_ext_txt:
+                logger.debug(f"[EXT-TEXTO] detección no aplicada: {_e_ext_txt}")
+            if _ext_texto_det and _ext_texto_det["es_extemporanea"]:
+                msg_tiempo = (
+                    f"POSIBLE EXTEMPORÁNEA ({_ext_texto_det['dias_habiles']} DÍAS "
+                    "HÁBILES SEGÚN FECHAS DEL TEXTO — VERIFICAR)"
+                )
+                color_tiempo = "bg-amber-500"
+                logger.info(
+                    "[EXT-TEXTO] posible extemporaneidad inferida del texto: "
+                    f"{_ext_texto_det['fecha_inicio']} → {_ext_texto_det['fecha_glosa']} "
+                    f"= {_ext_texto_det['dias_habiles']} hábiles "
+                    f"({_ext_texto_det['etiqueta_inicio']} / {_ext_texto_det['etiqueta_glosa']})"
+                )
+            else:
+                _ext_texto_det = None  # dentro de términos o sin señal → nada
+
+        # Lo que el hospital declara aceptar dentro del propio texto de la
+        # glosa. Se lee SIEMPRE (no solo en el camino de la extemporaneidad).
+        try:
+            from app.utils.moneda import parse_valor_cop as _pvc_det
+            from app.utils.parsers_glosa import extraer_aceptacion_ips
+
+            _vobj_det = 0.0
+            try:
+                _vobj_det = _pvc_det(valor_raw)
+            except Exception:
+                _vobj_det = 0.0
+            _acept_ips_det = extraer_aceptacion_ips(texto_base, _vobj_det)
+        except Exception as _e_ap_det:
+            logger.debug(f"[ACEPTACION-TEXTO] detección no aplicada: {_e_ap_det}")
+        return _LosDias(
+            msg_tiempo=msg_tiempo,
+            color_tiempo=color_tiempo,
+            dias=dias,
+            dias_para_la_ia=_dias_para_la_ia,
+            ext_texto_det=_ext_texto_det,
+            sin_extemporaneidad=_sin_extemporaneidad,
+            acept_ips_det=_acept_ips_det,
+        )
+
+    @_grab.grabar_analisis
+    async def analizar(
+        self,
+        data: GlosaInput,
+        contexto_pdf: str = "",
+        contratos_db: dict = None,
+        few_shots: list[str] = None,
+        info_tarifa: dict = None,
+        hint_gestor: str = "",
+        pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
+    ) -> GlosaResult:
+        # ── Etapa 1 (Fase 2 de la auditoría, 08-12-2026): la entrada y la fecha del
+        # servicio. Movida tal cual a `_leer_la_entrada`, sin cambiar una regla ni el orden.
+        _entrada = await self._leer_la_entrada(data, contexto_pdf, few_shots, hint_gestor)
+        _revisiones_fallidas: list[str] = _entrada.revisiones_fallidas
+        few_shots = _entrada.few_shots
+        _pidio_la_cifra = _entrada.pidio_la_cifra
+        texto_base = _entrada.texto_base
+        _evidencia_leida = _entrada.evidencia_leida
+        _fecha_servicio = _entrada.fecha_servicio
+        _rips_servicio = _entrada.rips_servicio
+        _fecha_servicio_cierta = _entrada.fecha_servicio_cierta
+        _nota_fecha_rips = _entrada.nota_fecha_rips
+        # ── Etapa 2 (Fase 2 de la auditoría, 08-12-2026): la tarifa del contrato, la base
+        # SOAT, las fechas y las páginas radicadas. Movida tal cual a
+        # `_preparar_tarifa_y_fechas`, sin cambiar una regla ni el orden.
+        _etapa2 = await self._preparar_tarifa_y_fechas(
+            data, info_tarifa, texto_base, _fecha_servicio, _fecha_servicio_cierta, _rips_servicio
+        )
+        _aviso_fila_apartada = _etapa2.aviso_fila_apartada
+        info_tarifa = _etapa2.info_tarifa
+        # Se lee más abajo con `locals().get("_primera_soat")`: vuelve aunque sea None.
+        _primera_soat = _etapa2.primera_soat
+        _fecha_del_anexo = _etapa2.fecha_del_anexo
+        _fecha_limite = _etapa2.fecha_limite
+        _primera_del_rips = _etapa2.primera_del_rips
+        # Se lee más abajo con `locals().get("_rips_del_plan_leido")`.
+        _rips_del_plan_leido = _etapa2.rips_del_plan_leido
+        _anio_del_plan = _etapa2.anio_del_plan
+        _radicados = _etapa2.radicados
 
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
@@ -17347,103 +17621,17 @@ class GlosaService:
             )
             raise GlosaSinDatosError(MENSAJE_CONCEPTO_SIN_GLOSA)
 
-        msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
-        # 28-10-2026 (prueba a mano de Yesid, caso 6, GL-6845): sin las dos fechas,
-        # `dias` se queda en 0 para el semáforo, y ese 0 llegaba a la IA como «0 días
-        # hábiles (DENTRO DE TÉRMINOS)»: el escrito dijo «EL TRÁMITE SE REALIZÓ EN 0
-        # DÍAS HÁBILES DENTRO DEL PLAZO». A la IA solo van los días contados con las
-        # fechas del formulario; sin ellas, «Sin datos de fechas» (`build_user_prompt`).
-        _dias_para_la_ia: Optional[int] = None
-        _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
-        # 30-11-2026 (MG-30): a una aseguradora o ARL nunca se le alega
-        # extemporaneidad; su glosa sale como texto normal. La #9445 de Seguros
-        # Comerciales Bolívar (SOAT) salió con el texto fijo de extemporánea
-        # (724 días hábiles) y RE9502. Ya con la entidad corregida por el texto
-        # (`resolver_eps_efectiva`, más arriba).
-        _sin_extemporaneidad = es_aseguradora_o_arl(str(getattr(data, "eps", "") or ""))
-        # Aceptación parcial declarada por el propio hospital en el texto
-        # pegado (05-08-2026). Señal para avisar, nunca para mover plata.
-        _acept_ips_det = 0.0
-        if data.fecha_radicacion and data.fecha_recepcion:
-            try:
-                dias_calc = self._calcular_dias_habiles(
-                    str(data.fecha_radicacion), str(data.fecha_recepcion)
-                )
-                if dias_calc is None:
-                    # Fechas presentes pero imparseables: NO clasificar como
-                    # "DENTRO DE TÉRMINOS" (antes dias=0 silencioso perdía la
-                    # defensa RE9502 por extemporaneidad). El gestor debe
-                    # verificar las fechas. Auditoría jun-2026, P1 #5.
-                    msg_tiempo = "FECHAS NO VÁLIDAS — VERIFICAR RADICACIÓN/RECEPCIÓN"
-                    color_tiempo = "bg-amber-500"
-                elif _sin_extemporaneidad:
-                    # Los días se muestran, pero no van a la IA: con ellos
-                    # hablaría de plazos («Sin datos de fechas», como sin las
-                    # dos fechas).
-                    dias = dias_calc
-                    msg_tiempo = (
-                        f"ASEGURADORA: NO SE LE ALEGA EXTEMPORANEIDAD ({dias} DÍAS HÁBILES)"
-                    )
-                    color_tiempo = "bg-slate-500"
-                else:
-                    dias = dias_calc
-                    _dias_para_la_ia = dias_calc
-                    # PLAZO LEGAL: 20 días hábiles para que la EPS formule glosa (Art. 57 Ley 1438/2011 + Dec. 4747/2007)
-                    es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
-                    msg_tiempo = (
-                        f"EXTEMPORÁNEA ({dias} DÍAS HÁBILES - LÍMITE: {DIAS_HABILES_LIMITE_EXTEMPORANEA})"
-                        if es_extemporanea
-                        else f"DENTRO DE TÉRMINOS ({dias} DÍAS HÁBILES)"
-                    )
-                    color_tiempo = "bg-red-600" if es_extemporanea else "bg-emerald-500"
-            except Exception as e:
-                logger.error(f"Error fechas: {e}")
-        elif not _sin_extemporaneidad:
-            # Ronda 32 (22-jul-2026, caso 3 de las pruebas): el formulario
-            # venía sin fechas pero el TEXTO de la glosa las traía (factura
-            # 02/04/2026, glosa 28/05/2026 ≈ 38 hábiles) y el motor perdió
-            # el argumento de extemporaneidad. Fallback conservador: leer
-            # SOLO fechas etiquetadas del texto. La señal es INFERIDA → NO
-            # reemplaza el dictamen de fondo (eso queda reservado a fechas
-            # confirmadas del formulario, `dias` sigue en 0): badge ámbar +
-            # sección adicional de extemporaneidad al final del dictamen.
-            try:
-                from app.services.extemporaneidad_texto import (
-                    detectar_extemporaneidad_en_texto,
-                )
-
-                _ext_texto_det = detectar_extemporaneidad_en_texto(texto_base)
-            except Exception as _e_ext_txt:
-                logger.debug(f"[EXT-TEXTO] detección no aplicada: {_e_ext_txt}")
-            if _ext_texto_det and _ext_texto_det["es_extemporanea"]:
-                msg_tiempo = (
-                    f"POSIBLE EXTEMPORÁNEA ({_ext_texto_det['dias_habiles']} DÍAS "
-                    "HÁBILES SEGÚN FECHAS DEL TEXTO — VERIFICAR)"
-                )
-                color_tiempo = "bg-amber-500"
-                logger.info(
-                    "[EXT-TEXTO] posible extemporaneidad inferida del texto: "
-                    f"{_ext_texto_det['fecha_inicio']} → {_ext_texto_det['fecha_glosa']} "
-                    f"= {_ext_texto_det['dias_habiles']} hábiles "
-                    f"({_ext_texto_det['etiqueta_inicio']} / {_ext_texto_det['etiqueta_glosa']})"
-                )
-            else:
-                _ext_texto_det = None  # dentro de términos o sin señal → nada
-
-        # Lo que el hospital declara aceptar dentro del propio texto de la
-        # glosa. Se lee SIEMPRE (no solo en el camino de la extemporaneidad).
-        try:
-            from app.utils.moneda import parse_valor_cop as _pvc_det
-            from app.utils.parsers_glosa import extraer_aceptacion_ips
-
-            _vobj_det = 0.0
-            try:
-                _vobj_det = _pvc_det(valor_raw)
-            except Exception:
-                _vobj_det = 0.0
-            _acept_ips_det = extraer_aceptacion_ips(texto_base, _vobj_det)
-        except Exception as _e_ap_det:
-            logger.debug(f"[ACEPTACION-TEXTO] detección no aplicada: {_e_ap_det}")
+        # ── Etapa 3 (Fase 2 de la auditoría, 08-12-2026): los días hábiles, la
+        # extemporaneidad y lo que el hospital acepta en el texto. Movida tal cual a
+        # `_contar_los_dias`, sin cambiar una regla ni el orden.
+        _etapa3 = self._contar_los_dias(data, texto_base, valor_raw)
+        msg_tiempo = _etapa3.msg_tiempo
+        color_tiempo = _etapa3.color_tiempo
+        dias = _etapa3.dias
+        _dias_para_la_ia = _etapa3.dias_para_la_ia
+        _ext_texto_det = _etapa3.ext_texto_det
+        _sin_extemporaneidad = _etapa3.sin_extemporaneidad
+        _acept_ips_det = _etapa3.acept_ips_det
 
         # CORRECCIÓN: inicializar tipo_glosa antes de usarlo para evitar UnboundLocalError
         tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)

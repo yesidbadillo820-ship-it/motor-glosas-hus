@@ -22,7 +22,7 @@ from app.arranque.indices import (
     SQL_INDICE_ORDEN_BANDEJA,
 )
 from app.arranque.semillas import _MARCAS_NORMA_VIGENTE, _sembrar_contratos_default
-from app.auth import get_password_hash
+from app.auth import cerrar_las_sesiones, get_password_hash
 from app.core.config import check_security_config, get_settings
 from app.core.logging_utils import clave_para_log, logger
 from app.database import Base, SessionLocal, engine
@@ -147,29 +147,12 @@ async def lifespan(app: FastAPI):
             pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN rol: {e}")
 
-    try:
-        if _tiene_tabla("usuarios") and not _tiene_columna("usuarios", "workload"):
-            logger.warning("MIGRACIÓN: Agregando columna 'workload' a tabla usuarios")
-            db.execute(text("ALTER TABLE usuarios ADD COLUMN workload INTEGER DEFAULT 100"))
-            db.commit()
-    except Exception as e:
-        try:
-            db.rollback()
-        except Exception:
-            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
-        logger.warning(f"MIGRACIÓN workload: {e}")
-
-    try:
-        if _tiene_tabla("usuarios") and not _tiene_columna("usuarios", "nota_workflow"):
-            logger.warning("MIGRACIÓN: Agregando columna 'nota_workflow' a tabla usuarios")
-            db.execute(text("ALTER TABLE usuarios ADD COLUMN nota_workflow TEXT"))
-            db.commit()
-    except Exception as e:
-        try:
-            db.rollback()
-        except Exception:
-            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
-        logger.warning(f"MIGRACIÓN nota_workflow: {e}")
+    # 08-12-2026 (Fase 4.1 de la auditoría): aquí había dos ALTER que le agregaban
+    # a `usuarios` las columnas `workload` y `nota_workflow`. El modelo las quitó y
+    # la migración de mayo (alembic/versions/ca03329c3e5b) las borra: el arranque
+    # las volvía a poner en cada base nueva, y esa base quedaba distinta del modelo.
+    # Nada las lee (la `nota_workflow` que se usa es la de `historial`). Las bases
+    # que ya las tienen las conservan, vacías y sin estorbar.
 
     # Campo must_change_password (forzar cambio en primer login)
     try:
@@ -200,6 +183,22 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN password_changed_at: {e}")
+
+    # 07-12-2026 (Fase 3.3 de la auditoría): la vuelta de las sesiones de la cuenta.
+    # Arranca en 0 para todas: los tokens que ya están abiertos siguen sirviendo.
+    try:
+        if _tiene_tabla("usuarios") and not _tiene_columna("usuarios", "version_de_sesion"):
+            logger.warning("MIGRACIÓN: Agregando columna 'version_de_sesion' a tabla usuarios")
+            db.execute(
+                text("ALTER TABLE usuarios ADD COLUMN version_de_sesion INTEGER NOT NULL DEFAULT 0")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
+        logger.warning(f"MIGRACIÓN version_de_sesion: {e}")
 
     # Campo equipo (agrupación de usuarios que comparten bandeja)
     try:
@@ -1146,6 +1145,17 @@ async def lifespan(app: FastAPI):
                 pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
             logger.warning(f"MIGRACIÓN usuarios {col_name}: {e}")
 
+    # ── 08-12-2026 (Fase 4.1 de la auditoría): DESDE AQUÍ, EL ESQUEMA LO LLEVA ALEMBIC.
+    # Los ALTER de arriba quedan congelados: ponen al día una base vieja hasta la
+    # migración base, y no se les agrega ninguno más (lo vigila
+    # tests/test_models/test_el_esquema_lo_lleva_alembic.py). Una columna o tabla
+    # nueva va en una migración de alembic/versions/ (ver alembic/README) y llega a
+    # la base aquí, sola. La base que nunca tuvo Alembic queda sellada en la
+    # migración base, sin tocar ninguna tabla (app/arranque/esquema_alembic.py).
+    from app.arranque.esquema_alembic import poner_al_dia_al_arrancar
+
+    poner_al_dia_al_arrancar(engine, logger)
+
     # 10-11-2026, P-177 (Yesid: «dale, saque los avisos de plazo del Buzón»):
     # lo abierto de esas reglas se cierra una vez, con su nota, para que el
     # buzón del PC quede limpio sin esperar a que se suba otro libro.
@@ -1246,6 +1256,7 @@ async def lifespan(app: FastAPI):
                 else:
                     admin.password_hash = get_password_hash(nuevo_pass)
                     admin.must_change_password = 1  # forzar cambio en primer login
+                    cerrar_las_sesiones(admin)  # 07-12-2026: la clave vieja ya no entra
                     logger.warning(
                         "[FORCE_RESET_ADMIN_PASSWORD] Password de admin@hus.gov.co "
                         f"actualizado al valor de ADMIN_PASSWORD ({len(nuevo_pass)} chars) "
@@ -1346,6 +1357,7 @@ async def lifespan(app: FastAPI):
                 if force_reset_pwd:
                     existente.password_hash = get_password_hash(_cuentas.clave_al_azar())
                     existente.must_change_password = 1
+                    cerrar_las_sesiones(existente)  # 07-12-2026: ni sus sesiones
                     cambios.append("clave al azar + must_change=1")
                 if cambios:
                     logger.warning(f"[FORCE_RESEED] {email}: {', '.join(cambios)}")

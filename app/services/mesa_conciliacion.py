@@ -1151,7 +1151,61 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
 
 def resumen(db: Any, mesa_id: int) -> dict:
     """Las cifras de la mesa, para el encabezado de la pantalla."""
-    lineas = lineas_de(db, mesa_id)
+    return _cifras_de(lineas_de(db, mesa_id))
+
+
+def resumenes(db: Any, mesa_ids: list[int]) -> dict[int, dict]:
+    """Las cifras de varias mesas, con una sola consulta (la lista de mesas).
+
+    08-12-2026 (Fase 4.3 de la auditoría, `docs/AUDITORIA_DEL_MOTOR_07122026.md`): la
+    lista de mesas pedía los renglones de cada mesa por aparte, una consulta más por mesa
+    (12 con 10 mesas, 42 con 40). Aquí van todos de una vez, cada mesa con sus renglones
+    en el mismo orden que `lineas_de`, y cada una sale con las mismas cifras que
+    `resumen`. Una mesa sin renglones sale en cero, como en `resumen`.
+
+    Solo se traen las columnas que usan las cifras (`_COLUMNAS_DE_LAS_CIFRAS`). Los textos
+    largos de cada renglón (la descripción, los datos de la consulta, el texto de la
+    conciliación) no hacen falta, y con 50 o 200 mesas juntas pesarían en memoria.
+    """
+    from sqlalchemy.orm import load_only
+
+    por_mesa: dict[int, list[MesaLineaRecord]] = {m: [] for m in mesa_ids}
+    if por_mesa:
+        filas = (
+            db.query(MesaLineaRecord)
+            .options(load_only(*_COLUMNAS_DE_LAS_CIFRAS))
+            .filter(MesaLineaRecord.mesa_id.in_(list(por_mesa)))
+            .order_by(MesaLineaRecord.mesa_id.asc(), MesaLineaRecord.orden.asc())
+            .all()
+        )
+        for x in filas:
+            por_mesa[x.mesa_id].append(x)
+    return {m: _cifras_de(lineas) for m, lineas in por_mesa.items()}
+
+
+_COLUMNAS_DE_LAS_CIFRAS = (
+    MesaLineaRecord.mesa_id,
+    MesaLineaRecord.orden,
+    MesaLineaRecord.factura_clave,
+    MesaLineaRecord.glosa_inicial,
+    MesaLineaRecord.valor_aceptado_tramite,
+    MesaLineaRecord.valor_refacturar,
+    MesaLineaRecord.acepta_ips,
+    MesaLineaRecord.levanta_entidad,
+    MesaLineaRecord.ratificado,
+    MesaLineaRecord.aviso,
+    MesaLineaRecord.cuenta_contable,
+    MesaLineaRecord.nota_credito_previa,
+)
+
+
+def _cifras_de(lineas: list[MesaLineaRecord]) -> dict:
+    """Las cifras de los renglones de una mesa (las usan `resumen` y `resumenes`).
+
+    Si se agrega una cifra que lea otra columna del renglón, esa columna va también en
+    `_COLUMNAS_DE_LAS_CIFRAS`: si no, la lista de mesas la pediría a la base renglón por
+    renglón, y la prueba de los listados lo nota.
+    """
     suma = lambda campo: round(sum(getattr(x, campo) or 0.0 for x in lineas), 2)  # noqa: E731
     return {
         "lineas": len(lineas),

@@ -51,6 +51,10 @@ tmp/
 # Test artifacts
 junit.xml
 .coverage
+# Los pedazos de cada proceso de la batería (07-12-2026: el gate mide la cobertura
+# de glosa_service.py). Se juntan en .coverage al terminar; si la corrida se corta,
+# quedan sueltos.
+.coverage.*
 htmlcov/
 
 # Pre-commit cache

@@ -9,6 +9,22 @@ está al final (sección 5), para que no se pierda con el chat.
 - Lo que vio de paso, que la auditoría no trae: sección 2.
 - La Fase 0 («esta semana: tapar y medir») se hizo de una vez, por G-71, en la rama
   `opencode/auditoria-fase-0`: sección 3.
+- La Fase 1 (la red del dictamen) se hizo esa misma noche, en la rama
+  `opencode/auditoria-fase-1`: sección 3b.
+- La Fase 3 (la sesión y el navegador), en parte, entre esa noche y el 08-12, en la rama
+  `opencode/auditoria-fase-3`: sección 3c.
+- La Fase 4.1 (Alembic como única vía del esquema), el 08-12, en la rama
+  `opencode/auditoria-fase-4`: sección 3d.
+- La Fase 5 (orden), en lo que no necesita el PC, el 08-12, en la rama
+  `opencode/auditoria-fase-5`: sección 3e.
+- La Fase 2 (partir `analizar`), su primera etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2`: sección 3f.
+- La Fase 2, su segunda etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2-etapa-2`: sección 3g.
+- La Fase 4.3, segunda parte (conciliación, agenda y radicación), el 08-12, en la rama
+  `opencode/auditoria-fase-4-3`: sección 3h.
+- La Fase 2, su tercera etapa, el 08-12, en la rama
+  `opencode/auditoria-fase-2-etapa-3`: sección 3i.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -51,10 +67,13 @@ pueden correrse unos pocos con los cambios que vengan.
    y `docs/CONTRATO_CONSTRUCCION_SINAC_OS.md`. **No se tocó:** cuando los programadores
    están apagados a propósito (`DISABLE_SCHEDULERS=1`), el chequeo diría «degradado»
    siempre, y qué debe decir entonces lo decide Yesid (P-311).
+   **Arreglado después (sección 3c):** los seis lugares piden el nombre de verdad, y el
+   apagado a propósito tiene su propio estado, que no es una falla.
 2. **El «1.1 casos de oro» del plan ya existe.** El juego dorado
    (`tests/golden/casos_glosas.json`) tiene 347 papeles reales y corre gratis en cada
    batería (`scripts/verificar.sh`, paso «Juego dorado»), desde el 21-09-2026 (CLAUDE.md,
-   «Cada caso real se graba»). Lo que sí falta de la Fase 1 es 1.2 y 1.3.
+   «Cada caso real se graba»). Lo que sí faltaba de la Fase 1 era 1.2 y 1.3 (hechos esa
+   misma noche, sección 3b).
 3. **«No se ejecutó la suite completa: tardaría más de lo que permite este espacio».**
    Aquí corre entera en 19 minutos, y en el PC, con `tools\VERIFICAR.cmd`.
 
@@ -70,16 +89,421 @@ pueden correrse unos pocos con los cambios que vengan.
 
 Cada arreglo se deshizo una vez a propósito, y las pruebas lo notaron (4 de 4).
 
+## 3b. La Fase 1, hecha (07-12-2026 en la noche, rama `opencode/auditoria-fase-1`)
+
+Yesid escribió «Sigue» después del informe de esa tarde. Claude lo entendió como seguir con
+lo pendiente, sin parar (G-71). Dónde entra el plan frente a F14 sigue siendo de él (P-311,
+punto 1): F14 necesita el PC, y esta fase no la estorba.
+
+| # | Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|---|
+| 1.1 | 10 a 15 casos reales guardados como «casos de oro» | Ya existía: el juego dorado, con 347 papeles reales (sección 2, punto 2) | `tests/test_golden_set.py`, paso «Juego dorado» del gate |
+| 1.2 | Congelar lo que entra y lo que sale de `analizar` | `tools/contrato_de_analizar.py` saca el contrato del código (el formulario de `/analizar` y `/analizar/async`, `GlosaInput`, la firma de `GlosaService.analizar`, `GlosaResult`) y de siete análisis de ensayo con la IA fingida (la forma de la respuesta real, con las llaves de cada recuadro y sin valores). Lo guarda `tests/golden/contrato_de_analizar.json` | `tests/test_api/test_el_contrato_de_analizar.py`: si cambia un campo, dice cuál y cómo regrabar. Comprueba también que cada campo que manda la pantalla lo reciba la ruta |
+| 1.3 | Medir la cobertura de `glosa_service.py` y un umbral que no baje | El gate del contenedor (`scripts/verificar.sh`) corre la batería midiendo ese archivo, y `tools/piso_de_cobertura.py` la compara con el piso de `tests/golden/piso_de_cobertura.json` | Si baja del piso, el gate sale ROJO. Medido el 07-12 en la batería de este cambio: 87,70 % (7.129 de 8.129 renglones), igual que la línea base. Piso: 87,3 % |
+
+**Lo que cubre el contrato, y lo que no.**
+
+- Cubre los nombres, los tipos, si son obligatorios, los valores por defecto, los límites
+  (como los 50.000 caracteres del texto de la glosa) y las reglas que limpian lo que entra.
+  De lo que sale, cubre las llaves de cada recuadro (`confianza`, `auto_pilot`,
+  `evidencia_soportes`…), que el código declara como un diccionario suelto.
+- No cubre los valores: lo que dice el escrito lo cuida el juego dorado (1.1).
+- No entran «Re-analizar» (`/glosas/{id}/reanalizar`) ni el CSV de `/analizar/masivo`.
+  Las dos llegan al mismo `GlosaService.analizar`, cuya firma sí está; si se quieren,
+  se agregan igual.
+- Los análisis de ensayo no tocan nada del equipo: la carpeta de soportes del hospital se
+  cambia por una vacía, y el quality gate y los campos estructurados van apagados. Así la
+  forma sale igual en el contenedor y en el PC.
+
+**Lo que cuesta el piso.** Medir alarga la batería. En los 313 archivos de pruebas de
+servicios que más usan `glosa_service.py` (9.983 pruebas), de 155 s a 191 s (07-12). En la batería completa del gate,
+en el mismo contenedor y el mismo commit, de 20 min 46 s sin medir a 24 min 5 s midiendo: 3 min 19 s más (16 %). Por eso el gate del PC no la mide (P-311, punto 5).
+
+**Cómo se probó.** Se dañó a propósito el contrato de cinco maneras: un campo de
+`GlosaResult` con otro nombre, el tope del texto de la glosa en 5.000, la ruta asíncrona
+sin `concepto_id`, una llave del recuadro de riesgo con otro nombre y una regla de
+`GlosaInput` quitada. La prueba lo notó las cinco veces. Con el piso, otras cinco: el gate
+sin medir, el gate sin comparar, una baja que no frena, un `--subir` que baja el piso y el
+gate del PC sin su nota. También las notaron las pruebas (`tests/test_tools/test_piso_de_cobertura.py`
+y `tests/test_tools/test_verificar_prepara_herramientas.py`).
+
+## 3c. La Fase 3, hecha en parte (07-12-2026 en la noche y 08-12-2026, rama `opencode/auditoria-fase-3`)
+
+Después de la Fase 1, Yesid escribió: «Sigue implementaciones hasta corregir todo lo
+solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal
+pues lo corregimos pero por el momento sigue trabajando y no pares». Esta rama sale de la
+de la Fase 1, para que las dos no choquen en los documentos.
+
+| # | Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|---|
+| 3.1 | Inventario de los scripts y estilos en línea | `tools/inventario_en_linea.py` los cuenta archivo por archivo (solo lee). El 08-12: 14 scripts sin archivo, 987 manejadores (`onclick`…; 811 en `index.html`), 2.833 `style="…"`, 19 bloques `<style>`, 5 enlaces `javascript:`, ningún `eval`. Los únicos orígenes de afuera: el CDN de Tailwind y la página de venta | `tests/test_tools/test_inventario_en_linea.py` |
+| 3.2 | CSP por nonce o hash, primero en modo «solo avisar» | La CSP en modo «solo avisar», sin `unsafe-inline`, con su buzón (`POST /csp-reporte`, público, con tope por minuto) y lo contado para administración (`GET /sistema/csp-reportes`). **Apagada por defecto**: con lo del inventario, cada uso de la página mandaría cientos de avisos al motor, que corre en un solo proceso. Se enciende con `CSP_SOLO_AVISAR=1` para una sesión de prueba | `tests/test_api/test_la_csp_solo_avisa.py`: apagada por defecto, solo en las páginas, sin `unsafe-inline`, el buzón guarda el origen y no la dirección (que puede traer un número de factura), y tiene tope |
+| 3.3 | Revocación: «Cerrar sesión invalida el token de verdad; un cambio de clave bota las sesiones viejas» | El token de entrada lleva la vuelta de sesiones de la cuenta (`ses`, `app/auth.py`). Cerrar sesión, cambiar la clave o que administración la cambie suben la vuelta, y los tokens anteriores dejan de servir en todos los equipos. Al cambiar la clave, la pantalla sigue con el token nuevo que manda el motor. **No cambia la duración** (480 minutos, lo decide Yesid) **ni las llaves de integración** de los programas, que se anulan desactivando la cuenta | `tests/test_api/test_la_sesion_se_cierra_de_verdad.py`, con tokens de verdad: 17 pruebas |
+| 3.4 | Topes por costo en las rutas de IA | Tope por minuto, por persona, en las 13 rutas que llaman a la IA. «Refinar», el chat, el asistente y la búsqueda: 30; «Re-analizar» y la fila del lote: 60, como «Analizar»; generar un lote, probar los proveedores y su revisión: 6; el texto de una imagen: 20 | `tests/test_api/test_las_rutas_de_ia_tienen_tope.py`: cada una con su tope, una guardia que no deja entrar una ruta nueva de IA sin tope, y la séptima prueba de proveedores en un minuto responde 429 |
+
+**De paso.**
+
+- **El chequeo de los programadores (P-311, punto 2):** los seis lugares de
+  `app/api/routers/sistema.py` piden el nombre de verdad (`_SCHEDULER_TASK`). El chequeo
+  profundo y las alertas dicen el estado: corriendo, apagado a propósito
+  (`DISABLE_SCHEDULERS`, que no es una falla) o detenido, que sí degrada
+  (`app/services/estado_programadores.py`). *Lo propuso Claude*; si Yesid quiere otra cosa
+  para el apagado, se cambia ahí.
+- **«Cerrar sesión» de la paleta de comandos** abría `GET /auth/logout`, que el motor no
+  tiene (405), y no cerraba nada. Ahora usa el cierre de la página.
+- **En el primer intento se cayeron cuatro pruebas del navegador.** La página de siempre
+  usaba `logout()` para dos cosas: cuando la persona pulsa «Salir» y cuando la sesión ya se
+  cayó (cada 401). Anular la sesión en el segundo caso botaba también la página que la
+  tenía abierta afuera. Quedaron separadas: `cerrarSesion()` (la persona lo pide: anula) y
+  `logout()` (la sesión ya se cayó: solo limpia el navegador). Lo mismo en la página nueva
+  (`V2.cerrarSesion` y `V2.salir`).
+- **La primera batería completa salió ROJA** (3 pruebas de 38.289), y ninguna era un daño
+  del motor. Una prueba llamaba «Refinar» sin la petición que exige el tope. La guardia de
+  las puertas no aceptaba el buzón de la CSP sin sesión: entró como cuarta excepción, y el
+  buzón ahora solo cuenta con la CSP encendida. Y una prueba buscaba la orden de la columna
+  nueva con un texto que el formateador había juntado.
+- **Cinco archivos dejaron `from __future__ import annotations`**: con las anotaciones como
+  texto, FastAPI no las resuelve a través del tope por minuto y el motor no arrancaba. Es lo
+  mismo que ya decía `app/api/routers/credenciales.py`.
+
+**Lo que falta de la Fase 3.** Encender la CSP de verdad. Antes hay que mover los
+manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, pantalla por
+pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
+silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
+
+## 3d. La Fase 4.1, hecha (08-12-2026, rama `opencode/auditoria-fase-4`)
+
+Sigue la orden de Yesid del 07-12 en la noche («Sigue implementaciones hasta corregir todo
+lo solicitado…»). Esta rama sale de la de la Fase 3, para que no choquen en los documentos.
+La estructura de la base (tablas, columnas, índices) la lleva Alembic desde hoy.
+
+| Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|
+| «Una migración reproduce la base desde cero» | `alembic/versions/base_08122026_…py`: la foto del modelo del 08-12-2026, 65 tablas y 271 índices. La generó Alembic contra una base vacía. Lo único puesto a mano son los dos índices armados sobre una expresión (`ix_historial_factura_norm`, `ix_glosa_orden_bandeja`), que Alembic no sabe generar en SQLite: la prueba los encontró faltando. La migración de mayo (`ca03329c3e5b`) reventaba en una base vacía; ahora mira antes de quitar | `tests/test_models/test_el_esquema_lo_lleva_alembic.py` |
+| «Una prueba compara esquemas» | Dos comparaciones. La de Alembic mira tabla, columna, tipo e índice. La otra compara, sentencia por sentencia, con la base que arma `create_all`: también ve los índices de expresión. Salen 336 objetos iguales; solo cambiaba el orden de dos llaves foráneas en una tabla, y se ordenan antes de comparar | la misma prueba: base vacía → `alembic upgrade head` → igual al modelo |
+| «Adoptar Alembic como única vía» | Al arrancar, después de los ALTER de siempre, `app/arranque/esquema_alembic.py` **sella** en `base_08122026` la base que nunca tuvo Alembic. Sellar es anotar el punto en la tabla `alembic_version`: no toca tablas ni datos. Después aplica las migraciones nuevas. Si algo falla, el motor arranca igual, queda `[ESQUEMA]` en el registro y la tarjeta «Estructura de la base (Alembic)» de «Diagnóstico» se pone en rojo. Cómo se hace un cambio desde hoy: `alembic/README` | el arranque de verdad deja una base nueva igual al modelo y sellada |
+| «Congelar los ALTER del arranque» | Los ALTER de `app/arranque/ciclo.py` quedan en una lista cerrada de 155 columnas (`tests/golden/alter_del_arranque.json`). Se sacó corriendo el arranque de verdad sobre una base con solo las llaves | la prueba falla si aparece un ALTER nuevo o si uno agrega una columna que el modelo no tiene |
+
+**De paso.**
+
+- **Dos columnas que volvían solas.** El arranque le volvía a poner a `usuarios` dos
+  columnas que el modelo quitó (`workload` y `nota_workflow`) y que la migración de mayo
+  borra. Cada base nueva quedaba distinta del modelo. Se quitaron esos dos ALTER. Las
+  bases que ya tienen las columnas las conservan vacías, y nada las lee (la
+  `nota_workflow` que se usa es la de `historial`).
+- **`alembic.ini` apuntaba a una base relativa** (`sqlite:///./glosas.db`), que dependía de
+  la carpeta desde la que se corriera el comando. Es el mismo error de las dos bases del
+  20-08-2026. Ahora `alembic/env.py` usa la conexión del motor (`app/database.py`). El
+  arranque llama a Alembic sin `alembic.ini`, porque la sección de registros de ese archivo
+  apagaría los del motor.
+- **El «deshacer» de la base borraba las 65 tablas**, tal como lo generó Alembic. Ahora se
+  niega: un `alembic downgrade` dado por error en el PC no deja al hospital sin base.
+- **Una base que se quedó en la migración de mayo.** Si alguien corrió `alembic upgrade` a
+  mano cuando solo existía esa migración, la base dice estar en ella aunque tenga todas
+  las tablas. Correrle la base encima intentaría crearlas otra vez y fallaría («table
+  agenda_conciliaciones already exists»). Esa base se sella igual que una sin Alembic.
+- **«Alertas críticas» no la muestra ninguna pantalla.** Se iba a avisar ahí y no se hizo:
+  el aviso quedó en «Diagnóstico», que sí se ve.
+- `POST /admin/migracion-emergencia` (hallazgo 4.5) ya respondía 409 en SQLite desde la
+  Fase 0 (0.5).
+- **Ninguna ruta tapa a otra.** Las 1.041 rutas del motor se revisaron: ninguna repetida
+  con el mismo método, y ninguna con parámetro (`/{id}`) registrada antes de una fija que
+  se tragaría. Va con su prueba en la Fase 5.
+
+**Comprobado.** Se averió el código a propósito de 12 maneras y la prueba notó las 12:
+
+- el ALTER viejo de `usuarios.workload` de vuelta;
+- una columna nueva en el modelo sin su migración;
+- la base sin los índices de expresión;
+- `env.py` sin la conexión prestada;
+- la migración de mayo sin mirar antes de quitar;
+- la base que se deja deshacer;
+- el arranque que se cae si Alembic falla;
+- el arranque que no llama a Alembic;
+- un ALTER nuevo en el arranque;
+- `alembic.ini` con la base relativa;
+- el arranque leyendo los registros de `alembic.ini`;
+- la base que se quedó en la migración de mayo, sin sellar.
+
+**Lo que falta: el caso real (mandamiento 12).** La base del PC no se ha visto desde aquí.
+`tools\COMPARAR_LA_BASE.cmd` la compara con el modelo, en solo lectura, antes y después de
+que el motor la selle. Se espera «IGUAL AL MODELO», con `usuarios.workload` y
+`usuarios.nota_workflow` entre lo que sobra. Si dice que falta algo, el sello no dice la
+verdad: se arregla con una migración antes de escribir la siguiente.
+
+**Lo que sigue de la Fase 4** necesita el PC y lo decide Yesid:
+
+- **4.2, medir con datos reales.** La bandeja ya tiene su medidor
+  (`tools/medir_bandeja.py --copiar-de`, sobre una copia). Faltan el tablero y la búsqueda.
+- **4.3, los N+1 de los listados más pesados.** Lo que se puede medir sin el PC ya está
+  medido: un N+1 es un listado que hace una consulta más por cada fila, y eso se ve
+  contando consultas con 10 glosas inventadas y con 40. Se contaron los diez listados que
+  más llama la página: la Bandeja y su resumen, las alertas, los dos historiales, vencen en
+  24 horas, los dos tableros de estadísticas y los dos informes. **Ninguno crece**: hacen las
+  mismas consultas con 10 que con 40. `tests/test_api/test_los_listados_no_preguntan_por_cada_glosa.py`
+  lo deja así; con una consulta metida a propósito en el bucle de la Bandeja, dijo «hace 20
+  consultas de más con 40 glosas que con 10». Falta lo de otros módulos (las mesas de
+  conciliación, la radicación), que necesitan sus propios datos, y cuánto tarda cada
+  listado con los datos de verdad (4.2).
+- **4.4, SQLite o PostgreSQL** con esos números (P-311, punto 4).
+
+## 3e. La Fase 5, lo que se podía hacer sin el PC (08-12-2026, rama `opencode/auditoria-fase-5`)
+
+La Fase 5 es «orden, sin fecha de cierre». Esta rama sale de la de la Fase 4.
+
+| Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|
+| «Añadir response_model a las rutas de glosas más usadas» | La Bandeja ya tenía contrato en sus once rutas de datos, menos «respuestas enviadas», que ahora lo tiene. También lo tienen las tres rutas por glosa que más llama la página de siempre y que no lo tenían: «Refinar», «Corregir a mano» (leer el escrito) y la nota crédito. Cada una contesta exactamente lo mismo que antes, llave por llave | `tests/test_api/test_las_rutas_de_glosas_tienen_contrato.py`: con datos de cada caso, la respuesta es la misma, sin una llave de más ni de menos |
+| «Resolver los prefijos repetidos /asistente y /sistema» | Se revisaron las 1.041 rutas. Ninguna está repetida con el mismo método, y ninguna con parámetro (`/{id}`) se traga a una fija registrada después. Los dos prefijos los comparten varios routers sin taparse. No había nada que mover | `tests/test_api/test_ninguna_ruta_pisa_a_otra.py`, que ya miraba las repetidas, ahora también mira la ruta con parámetro que se traga a otra |
+| «Convertir los 213 TODO en tareas con dueño o borrarlos» | Revisados uno por uno: casi todos son la palabra «TODO» del español en mayúscula («devuelve TODO lo que…», `acepta == "TODO"`). En `app/` no queda ninguna marca de programador: 0 FIXME, 0 HACK y ningún `# TODO:`. Los «XXX» son ejemplos de formato («CTR-XXXX-XXX-HUS») | `tests/test_tools/test_no_quedan_marcas_de_trabajo_pendiente.py` no deja entrar una en `app/` |
+| «Retirar el frontend viejo por pantallas» | No se tocó: qué pantalla queda oficial lo decide Yesid, una por una | — |
+
+**El riesgo de un contrato de respuesta, y cómo se cuidó.** Si el contrato declara menos
+llaves de las que manda el servicio, FastAPI bota las demás sin avisar, y la pantalla deja de
+recibirlas. Por eso:
+
+- «Respuestas enviadas» y «Refinar» admiten llaves de más, porque el veredicto nuevo de
+  «Refinar» las trae de otro servicio;
+- «Respuestas enviadas» no le agrega a la pantalla las llaves que el servicio no mandó.
+
+Se dañó a propósito cada cosa: dos llaves quitadas de un contrato, uno que no admitía las de
+más, uno que agregaba las que no vinieron y una ruta sin contrato. Las pruebas lo notaron las
+cinco veces.
+
+## 3f. La Fase 2, primera etapa (08-12-2026, rama `opencode/auditoria-fase-2`)
+
+El plan dice: «Se extrae por etapas, una por PR, sin tocar reglas… No se reescribe: se muda».
+Esta rama sale de la de la Fase 5 y trae la primera etapa. *Lo entendió Claude:* la orden de
+Yesid del 07-12 en la noche («Sigue implementaciones hasta corregir todo lo solicitado…»)
+incluye la Fase 2, que antes se había dejado esperando su orden (P-311). Va en borrador, como
+todo, y él la revisa antes de fusionar.
+
+**Cómo es `analizar` por dentro (medido el 08-12 con el árbol de Python).**
+
+- 9.328 renglones, 184 sentencias de primer nivel, 15 `return` y 13 funciones dentro de la
+  función.
+- Hay tres bloques gigantes: `if argumento_fijo:` (4.211 renglones, con 11 de los 15
+  `return`), un `try` de 1.886 y un `if es_ratificacion` de 178.
+- En cada punto entre dos sentencias se contó cuántas variables cruzan el corte. Al principio
+  cruzan pocas (1 a 25 en las primeras 32 sentencias). En el medio, alrededor del bloque
+  gigante, cruzan entre 60 y 94. Al final vuelven a bajar: 11 en las últimas cuatro. Por eso
+  las etapas que salen más limpias son las del principio y las del final, y el bloque del
+  medio hay que partirlo por dentro.
+- **Una traba para las siguientes etapas:** unas 30 pruebas leen el texto de `analizar` y
+  buscan una frase («`_contradice_la_ficha_contractual(`», «`DOBLE-GLOSA-MISMO-ITEM`»…). Si
+  esa frase se muda a otra función, la prueba falla aunque el motor haga lo mismo. Antes de
+  mudar cada etapa hay que mirar cuáles la nombran y hacer que busquen en `analizar` y sus
+  etapas.
+- **Otra traba, más peligrosa:** `analizar` lee unas 30 variables por su nombre con
+  `locals().get("…")`. Si una etapa no devuelve una de esas variables, la lectura de más
+  abajo la encuentra vacía y no da ningún error. En la etapa 1 no hay ninguna: sus dos
+  nombres internos (`_e_fs` y el `import` del índice) no se leen después. En la etapa 2 sí
+  hay dos (`_primera_soat` y `_rips_del_plan_leido`), y esa etapa tiene que devolverlas.
+
+**La etapa 1: la entrada y la fecha del servicio.** Los primeros 82 renglones de `analizar`
+(10 sentencias) se mudaron tal cual a `GlosaService._leer_la_entrada`, con sus comentarios,
+en el mismo orden y en el mismo punto: antes de escribir nada en `self`, como pide la nota de
+la fecha del servicio para los lotes que analizan varias glosas a la vez. Hace esto:
+
+- lo que no se pudo revisar del análisis (la lista empieza vacía);
+- el estilo del gestor, que se suma a los ejemplos;
+- el texto de la glosa, limpio del ruido;
+- lo que la IA tiene a la vista para los folios;
+- el índice de soportes, caliente antes de preguntarle;
+- la fecha del servicio, del RIPS o del formulario, y la nota de esa fecha.
+
+`analizar` recibe de vuelta las mismas nueve variables, con los mismos nombres, y lo demás
+sigue igual. Ninguna de las 30 pruebas que leen el texto nombraba algo de esta etapa.
+
+**Comprobado.**
+
+- El contrato de `analizar` (Fase 1) y los 347 casos del juego dorado pasan igual.
+- Pasan las 4.178 pruebas de los 112 archivos que llaman a `analizar`.
+- Se dañó a propósito lo que devuelve la etapa de cinco maneras: los ejemplos sin el estilo
+  del gestor, el texto sin limpiar, la fecha cierta sin RIPS, la nota de la fecha vacía y la
+  evidencia sin los PDF. La red notó los cinco (5 de 5): cada daño hizo fallar al menos una
+  prueba que ya existía, y después el archivo volvió a quedar como estaba.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,70 % a 87,73 %
+  (los 24 renglones nuevos de la etapa los recorre la batería), y el piso de la Fase 1.3
+  subió de 87,30 % a 87,40 %.
+
+**Lo que sigue de la Fase 2:** la etapa 2 (la tarifa del contrato, la base SOAT, las fechas y
+las páginas radicadas), en su propio PR. Sigue el orden del código, que no es exactamente el
+del plan: en el código, la tarifa del contrato que no regía y la base SOAT van apenas se sabe
+la fecha, antes de la entidad. Después, el final de `analizar` (el armado del escrito), y por
+último el bloque gigante del medio, por partes.
+
+## 3g. La Fase 2, segunda etapa (08-12-2026, rama `opencode/auditoria-fase-2-etapa-2`)
+
+Sale de la rama de la etapa 1. Los 116 renglones que siguen a la etapa 1 en `analizar` se
+mudaron tal cual a `GlosaService._preparar_tarifa_y_fechas`, con sus comentarios, en el
+mismo orden y en el mismo punto (todavía antes de escribir nada en `self`). Hace esto:
+
+- la fila del anexo de un contrato que no regía no es «lo pactado»;
+- la base SOAT de los contratos «SOAT menos X %»;
+- la fecha del servicio para el anexo de la factura de compra;
+- el año del servicio para el plan de beneficios;
+- las páginas de los PDF radicados de la factura.
+
+`analizar` recibe de vuelta nueve valores con los mismos nombres. Dos de ellos
+(`_primera_soat` y `_rips_del_plan_leido`) los lee más abajo por su nombre, con
+`locals().get(...)`: la trampa anotada en la sección 3f. Por eso vuelven aunque no se usen
+de otra forma, y `_primera_soat` vuelve en None cuando la etapa no la escribió, que es lo
+mismo que `locals().get` leía cuando no existía.
+
+Esta vez sí se miraron antes las pruebas que leen el texto de `analizar` (la otra traba de la
+sección 3f): ninguna buscaba una frase que se mudara. Las seis que nombran las funciones de
+apoyo de la etapa están en la red de la etapa, y pasan.
+
+**Comprobado.**
+
+- Los 116 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa: el juego dorado, el contrato de `analizar`, los 112 archivos que
+  lo llaman, los 43 que leen su texto y los 77 que tocan los temas de la etapa (la tarifa
+  del contrato, la base SOAT, la factura de compra, el plan de beneficios, las páginas
+  radicadas): 10.038 pruebas, pasan.
+- Se dañó a propósito, uno por uno, cada uno de los nueve valores que devuelve la etapa.
+  La red notó seis. La primera fecha SOAT no cambia nada si se pierde: más abajo
+  `analizar` la lee junto con el primer día del RIPS (`_primera_soat or _primera_del_rips`), y
+  ese ya trae la misma fecha desde la etapa. Los otros dos no tenían una prueba que los cuidara
+  a través de `analizar`, y ahora la tienen
+  (`tests/test_services/test_la_etapa_2_de_analizar_entrega_sus_fechas.py`):
+  - sin RIPS, la radicación del formulario es la fecha límite del anexo: radicada el
+    10-03-2026, el anexo de la 1885 no regía y escribe la IA;
+  - el RIPS del plan de beneficios se lee una sola vez.
+
+  Con las dos, la red nota 8 de 9; el noveno no cambia nada.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,73 % a 87,82 %,
+  y el piso subió de 87,40 % a 87,50 %.
+
+**Una lección para las siguientes etapas.** La primera vez, esta etapa se dañó con la red
+de la etapa 1, que se había armado buscando las palabras de esa etapa. No notó que se
+perdiera la fecha del anexo: las pruebas de la factura de compra no estaban en esa red.
+Desde aquí, cada etapa lleva su propia red: los 112 archivos que llaman a `analizar`, los
+que leen su texto y los de sus propios temas.
+
+`analizar` queda en 9.160 renglones: eran 9.328 antes de la etapa 1 y 9.259 después.
+
+
+## 3h. La Fase 4.3, segunda parte: conciliación, agenda y radicación (08-12-2026, rama `opencode/auditoria-fase-4-3`)
+
+La primera parte (sección 3d) contó los diez listados de glosas que más llama la página, y
+ninguno crecía. Quedaron pendientes los de los otros módulos. Se contaron igual, con 10 y
+con 40 filas inventadas de cada cosa (glosas, conciliaciones, mesas con tres renglones cada
+una, citas de la agenda y renglones del libro de radicación):
+
+| Listado | Consultas con 10 | Con 40 |
+|---|---|---|
+| `GET /conciliaciones/` | 3 | 3 |
+| `GET /conciliaciones/estadisticas` | 2 | 2 |
+| `GET /conciliaciones/mesa` (la lista de mesas), antes | **12** | **42** |
+| `GET /conciliaciones/mesa`, ahora | 3 | 3 |
+| `GET /agenda-conciliaciones` | 2 | 2 |
+| `GET /agenda-conciliaciones/entidades` | 3 | 3 |
+| `GET /radicacion/cola` | 2 | 2 |
+| `GET /radicacion/listas` | 4 | 4 |
+| `GET /radicacion/asistente` | 9 | 9 |
+
+**El que crecía: la lista de mesas.** Para sacar las cifras de cada mesa (renglones,
+facturas, glosado, pendiente…) pedía los renglones de esa mesa por aparte: una consulta más
+por mesa. La pantalla de conciliación pide 50 mesas (51 consultas), el calendario 100 (101) y
+la lista de las eliminadas 200 (201). Ahora `mesa_conciliacion.resumenes` trae los renglones
+de todas las mesas de la lista con una sola consulta, y saca las cifras de cada una con la
+misma cuenta de antes: `_cifras_de`, la que también usa `resumen` para la pantalla de una
+mesa. La lista contesta lo mismo. Trae solo las columnas que usan las cifras: los textos
+largos de cada renglón (la descripción, los datos de la consulta, el texto de la
+conciliación) no hacen falta, y con 50 o 200 mesas juntas pesarían en memoria.
+
+**Comprobado.**
+
+- `tests/test_api/test_los_listados_de_conciliacion_no_preguntan_por_cada_fila.py`
+  (12 pruebas):
+  - los 8 listados hacen las mismas consultas con 10 que con 40 filas;
+  - los 5 que traen filas, las traen;
+  - las cifras de la lista son las mismas de cada mesa: con una mesa sin renglones, una
+    repartida de más, con aviso, sin cuenta contable, con nota crédito y con el orden
+    repetido;
+  - la lista no trae los textos largos de los renglones.
+- Se dañó el arreglo de 6 maneras, y la prueba lo notó las 6:
+  - volver a pedir los renglones por mesa;
+  - dejar a una mesa sin sus renglones;
+  - traer los de mesas que no se pidieron;
+  - quitar la mesa vacía;
+  - traer los textos largos;
+  - dejar por fuera una columna que usan las cifras (el aviso): la lista la pediría
+    renglón por renglón.
+- Las 852 pruebas de la mesa que ya existían: pasan.
+
+**De la 4.3 no queda nada que se pueda hacer sin el PC.** Cuánto tarda cada listado con los
+datos de verdad es la medición 4.2.
+
+
+## 3i. La Fase 2, tercera etapa (08-12-2026, rama `opencode/auditoria-fase-2-etapa-3`)
+
+Sale de la rama de la Fase 4.3, segunda parte. Los 97 renglones que cuentan los días y la
+extemporaneidad se mudaron tal cual a `GlosaService._contar_los_dias`, con sus comentarios y
+en el mismo orden. Van después de leer el código y el valor de la glosa, y no siguen a la
+etapa 2: entre las dos quedan, en `analizar`, la entidad efectiva, los ejemplos, los
+códigos, los subconceptos y el valor. Esos escriben en `self` y uno trae un `import` que se
+usa más abajo; se dejan para otra etapa. Esta se escogió porque es la más limpia que sigue:
+
+- entran cuatro cosas (`data`, `self`, el texto y el valor de la glosa) y salen siete;
+- no escribe nada en `self`, no espera nada (no lleva `await`) y no termina el análisis;
+- ninguna de las siete se lee más abajo con `locals()`;
+- ninguna prueba busca en el texto de `analizar` una frase de esta etapa.
+
+Hace esto:
+
+- los días hábiles entre la radicación y la recepción, y el letrero del semáforo;
+- lo que va a la IA: solo los días contados con las fechas del formulario (GL-6845);
+- a una aseguradora o ARL nunca se le alega extemporaneidad (MG-30);
+- sin fechas en el formulario, la extemporaneidad que se lee en el texto (Ronda 32);
+- lo que el hospital declara aceptar dentro del propio texto.
+
+`es_extemporanea` no vuelve: `analizar` la calcula otra vez dos renglones más abajo, como
+antes de la mudanza, y nada la lee en medio.
+
+**Comprobado.**
+
+- Los 97 renglones se compararon con el original, renglón por renglón: idénticos.
+- La red de esta etapa: el juego dorado, el contrato de `analizar`, los 112 archivos que lo
+  llaman, los 43 que leen su texto y los que tocan sus temas (los días hábiles, la
+  extemporaneidad, las aseguradoras, la aceptación en el texto): 11.215 pruebas, pasan.
+- Se dañó a propósito, uno por uno, cada uno de los siete valores que devuelve la etapa. La
+  red notó cinco. Los otros dos son avisos que `analizar` pone al final del escrito de la IA,
+  y ninguna prueba los cuidaba a través de `analizar`; ahora la tienen
+  (`tests/test_services/test_la_etapa_3_de_analizar_entrega_sus_avisos.py`):
+  - la extemporaneidad leída en el texto, sin fechas en el formulario;
+  - lo que el hospital acepta en el propio texto.
+
+  Con las dos, la red nota 7 de 7.
+- La batería completa, VERDE. La cobertura de `glosa_service.py` subió de 87,82 % a 88,03 %,
+  y el piso subió de 87,50 % a 87,70 %.
+
+`analizar` queda en 9.074 renglones.
+
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
    o a la par. El plan de normativa (MG-36) quedó igual: aparte, hasta que él diga.
 2. **El chequeo de los programadores** (sección 2, punto 1): qué dice cuando están
-   apagados a propósito.
+   apagados a propósito. *Mientras tanto (lo propuso Claude, sección 3c):* «apagado a
+   propósito», sin contarlo como falla.
 3. **Fase 3, la sesión:** acortar los 480 minutos obliga a renovar el token sin que el
    gestor lo note. Los 480 se pusieron porque con 60 los gestores quedaban «zombis» a mitad
-   de turno (10-06-2026, `app/core/config.py:89`).
-4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2.
+   de turno (10-06-2026, `app/core/config.py:89`). La revocación sí quedó hecha, sin
+   tocar los 480 minutos (sección 3c).
+4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2,
+   que necesitan el PC (sección 3d). La 4.1 quedó hecha sin tocar esa decisión: Alembic
+   sirve igual con las dos.
+5. **El piso de cobertura en el PC** (sección 3b): si `tools\VERIFICAR.cmd`
+   también lo mide. Hoy solo el gate del contenedor.
+6. **Fase 5, la página vieja:** qué pantalla queda oficial, una por una, para retirar la
+   otra (sección 3e).
+7. **Fase 2, si sigue:** se hicieron las etapas 1, 2 y 3 (secciones 3f, 3g y 3i). *Lo
+   entendió Claude:* su orden del 07-12 en la noche la incluye. Si prefiere que espere,
+   esos tres PR se quedan en borrador y no se sigue con la siguiente.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 

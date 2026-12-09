@@ -218,6 +218,47 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
     return con_archivos[0]
 
 
+def _factura_del_concepto_del_libro(
+    db: Session, concepto_id: Optional[str], texto_glosa: str, req_id: str
+) -> str:
+    """La factura del concepto de la glosa del libro que contesta este análisis.
+
+    07-12-2026. El concepto es el que escogió el gestor en la lista de conceptos
+    (`concepto_id`) o el de la fila del DGH pegada, por el número del concepto de su
+    segunda columna, con las reglas de PN-61: un concepto guardado con ese número, de
+    una sola factura y con el mismo código de glosa. Si no se puede probar, no hay
+    factura (no se adivina).
+
+    La ruta ya usaba ese concepto para guardar el escrito en su glosa del libro
+    (PN-82, `_persistir_y_responder`), pero solo al final: el escrito se escribía sin
+    la factura, sin sus soportes y sin la fecha del RIPS. El 07-12, en el PC, 35
+    análisis (34 de FAMISANAR) llegaron así, y el 01-12 otros 148 del Dispensario
+    (`MEDIR_TIEMPOS_DE_ANALIZAR`).
+    """
+    from app.services import respuesta_del_concepto as _rdc
+
+    # El escogido en la lista. Se nombra aparte: las pruebas del anti-duplicado
+    # (`test_el_lote_entrego_17_de_22.py`) buscan en este archivo la primera pregunta por
+    # el renglón escogido, y esa tiene que ser la suya.
+    escogido = str(concepto_id or "").strip()
+    try:
+        if escogido:
+            concepto = _rdc.concepto_de_la_glosa_del_libro(db, escogido)
+        else:
+            concepto = _rdc.concepto_que_nombra_el_texto(db, texto_glosa, "")
+    except Exception as e:  # noqa: BLE001 — sin el concepto se analiza como siempre
+        logger.warning(f"[{req_id}] No se pudo ver el concepto del libro: {e}")
+        return ""
+    factura = str(getattr(concepto, "factura", "") or "").strip() if concepto else ""
+    if not any(c.isdigit() for c in factura):
+        return ""
+    logger.info(
+        f"[{req_id}] Factura del concepto {concepto.id} de la glosa GL-{concepto.glosa_id} "
+        f"del libro: {factura} (el campo venía vacío y el texto no la daba)."
+    )
+    return factura
+
+
 # Lo que ve el auditor cuando el análisis se cae por dentro. 24-10-2026: decía
 # «Error procesando análisis: <el error de Python>», y el auditor no sabía si
 # el problema era lo que había escrito. El error de verdad queda en el
@@ -4216,7 +4257,20 @@ async def _analizar_impl(
         # en vivo se cierra solo tras 60 s mudo). Ahora se narra mientras dura.
         # Con la misma regla del rescate (p75, 20-10): un CUPS o una cifra del
         # texto ya no hacen esperar el índice.
-        if (numero_factura or "").strip() or _facturas_candidatas(str(tabla_excel or ""))[0]:
+        # 07-12-2026: la factura del concepto del libro (la fila del DGH pegada o el
+        # concepto escogido en la lista) se averigua aquí, para que el índice también
+        # esté caliente cuando sea ella la que se va a buscar. Se usa más abajo, solo
+        # si el texto de la glosa no da otra.
+        _factura_del_concepto = (
+            ""
+            if (numero_factura or "").strip()
+            else _factura_del_concepto_del_libro(db, concepto_id, str(tabla_excel or ""), req_id)
+        )
+        if (
+            (numero_factura or "").strip()
+            or _facturas_candidatas(str(tabla_excel or ""))[0]
+            or _factura_del_concepto
+        ):
             from app.services.soportes_autodiscovery_service import indice_caliente_sin_congelar
 
             def _narrar_la_espera_del_indice(segundos: int) -> None:
@@ -4250,6 +4304,15 @@ async def _analizar_impl(
                         ),
                     }
                 )
+        # 07-12-2026: si el texto no da la factura, la del concepto del libro que este
+        # análisis contesta (`_factura_del_concepto_del_libro`). Es la misma glosa donde
+        # se guarda el escrito (PN-82), y con ella el motor lee sus soportes y la fecha
+        # del RIPS. No queda por confirmar: sale del concepto guardado, no del texto.
+        if not (numero_factura or "").strip() and _factura_del_concepto:
+            numero_factura = _factura_del_concepto
+            data = data.model_copy(
+                update={"numero_factura": numero_factura, "factura_por_confirmar": False}
+            )
 
         # PN-60: sin fecha de recepción, la del libro, antes de armar el escrito.
         # Aquí, y no antes: la factura ya es la del campo o la que se rescató de

@@ -125,6 +125,38 @@ Lo que dice:
     motor no busca el RIPS. El renglón dice de qué entidad son y si el texto de la glosa
     nombraba la factura: una sola, varias o ninguna. Una factura escrita sin un solo
     número («HUS») cuenta como sin número. Del texto no sale nada más.
+    - Cuenta como nombrada la HUS que esté en el texto, el número rotulado como factura
+      («FACTURA 582761», «FV: 582761») y, desde la segunda corrida del 07-12, el número
+      que va solo en la primera celda de una fila pegada («582761<tab>CO0701…»). No cuenta
+      el número que el texto rotula como CUPS ni el que escribe como plata. Son las formas
+      que reconoce el rescate de la ruta (`_facturas_candidatas`), y una prueba compara las
+      dos con los mismos textos.
+    - **Por dónde llegaron** (desde la segunda corrida del 07-12). La grabación no guarda
+      el camino: se deduce de la etapa con que llegó el análisis y de la forma del texto.
+      Cada camino dice de dónde debía salir la factura:
+
+      | Camino | Cómo se reconoce | De dónde sale la factura |
+      |---|---|---|
+      | «Analizar glosa», con el texto que arma la lista de conceptos de la factura | Una etapa de los botones de la página (Inicial, Ratificación, Respuesta) y el texto «… - Valor objetado: $ …» | Del campo «N° Factura», que se llena al buscar la factura |
+      | «Analizar glosa», con una fila del DGH pegada (el código de glosa y el número del concepto) | Etapa de la página, el código en la primera columna y un número de 5 a 12 cifras en la segunda | Del campo «N° Factura» o del concepto guardado con ese número (PN-61). Hasta el 07-12-2026 el motor miraba ese número solo al guardar el escrito; desde la versión de ese día, también antes de buscar los soportes y el RIPS. Si uno de después llegó sin factura, el concepto no estaba en el motor, era de varias facturas o de otro código |
+      | «Analizar glosa», con una fila de Excel pegada | Etapa de la página y un texto con tabuladores | Del campo «N° Factura» o de la fila pegada |
+      | «Analizar glosa», con un texto pegado o escrito | Etapa de la página y cualquier otro texto | Del campo «N° Factura» o del texto pegado |
+      | Una glosa guardada en el motor («Responder en Analizar», «Re-analizar» o «Rehacer») | Otra etapa: la guardada («RESPUESTA A GLOSA» en lo importado) | De la glosa guardada: si llega vacía, la glosa se guardó sin factura |
+      | La importación masiva de un Excel | El texto «<código> VALOR GLOSADO <valor> …» | De la segunda columna del Excel |
+      | El robot de Salud Total | La etapa «RESPUESTA GLOSA» | Del archivo de Salud Total |
+
+      Una glosa analizada desde la página y después rehecha con «Re-analizar» lleva la
+      etapa que se guardó con ella (Inicial, por ejemplo), y sale como de la página: en los
+      dos casos, la factura es la que tenía el campo ese día.
+- **El quality gate** (desde la segunda corrida del 07-12-2026). Si la grabación dice que
+  la bandera `QUALITY_GATE_ENABLED` estaba encendida, un renglón dice en cuántos análisis,
+  y cuántos de los que escribió la IA los escribió Claude, que es la IA de pago. Con el
+  gate, la glosa «compleja» va primero a Claude: toda la de FAMISANAR, POSITIVA, FOMAG,
+  SUMIMEDICAL, la PPL, la Policía, el Dispensario y las demás de las Fuerzas Militares, y
+  la de las demás entidades desde $ 1 millón, ratificada o extemporánea, con dos códigos o
+  más, sin código o de más de 800 letras (`ia_router.enrutar`). Una prueba comprueba que el
+  motor lo siga haciendo así. Cuánto cuesta lo dice `tools\MEDIR_QUALITY_GATE.cmd` (guía:
+  `docs/QUALITY_GATE_F6.md`).
 - **Las respuestas que el motor ya tenía guardadas.** El motor guarda la respuesta de la
   IA para una glosa idéntica, una hora en memoria y 30 días en la base. Esa llamada queda
   grabada igual, pero contesta al instante. El comando las reconoce porque tardaron menos
@@ -211,6 +243,11 @@ electrónica. Y dicen por qué el motor no la tomó del texto:
 | El servidor de radicación no la tiene, y por eso el motor no la tomó del texto | Con el campo vacío, el motor toma la factura del texto solo si ese servidor tiene archivos de ella (`_factura_que_reconoce_el_servidor`, en `app/api/routers/analizar.py`) |
 | … Su RIPS sí está en facturación electrónica: con el número, el motor sacaría la fecha | El RIPS existe, en el otro servidor: si el motor tomara la factura del texto, tendría la fecha |
 | Hoy el servidor de radicación sí la tiene … | El día del análisis no la tomó: o el texto no la daba como la de la fila (al comienzo, en su celda o rotulada), o los archivos llegaron después |
+
+Si a todos los que les faltó la fecha llegaron sin número de factura y con un texto que
+no nombraba una sola, el bloque D lo dice así: no hay factura que buscar, y por dónde
+llegaron está en el bloque C. Hasta la segunda corrida del 07-12 decía «en esos días no le
+faltó a ninguna factura», con 35 análisis sin la fecha.
 
 - Mientras abre los archivos avisa cuál va abriendo. Si un servidor no responde, espera
   30 segundos por archivo y sigue.
@@ -327,6 +364,25 @@ Yesid corrió `--rips` con el 01-12. De los 239 análisis, a 235 les faltó la f
   fecha del servicio es la primera fecha de atención del RIPS: o la factura junta
   servicios de dos años, o una fecha está mal escrita. Con esa fecha el motor escoge el
   contrato de 2024.
+
+### La segunda corrida del 07-12-2026 (con el #1440 desplegado a las 11:15)
+
+Yesid volvió a correr el 01-12 y corrió del 05-12 al 07-12, los dos con `--rips`:
+
+- **El 01-12:** en ninguno de los 148 del Dispensario el texto de la glosa nombraba la
+  factura (la medición lo decía mal escrito: «nombraba ninguna en 148»).
+- **El 07-12, hasta las 11:20:** 50 análisis. A 35 les faltó la fecha, todos sin número de
+  factura (FAMISANAR 34 y el Dispensario 1), y el texto de ninguno nombraba la factura. El
+  bloque D decía «en esos días no le faltó a ninguna factura». Los 15 de SALUD TOTAL, con
+  el texto del motor, sí tuvieron la fecha.
+- **Claude escribió 22 de los 35** que escribió la IA, con 35,5 s por llamada (Groq tardaba
+  8,8 s el 01-12), y ninguno tuvo «reintento por defectos». No se cambió la IA principal:
+  es la semana del quality gate (P-295, encendido el 02-12). El gate manda primero a Claude
+  toda glosa de FAMISANAR, y hace él mismo los reintentos, que quedan grabados como
+  llamadas principales. La guía de F6 no decía lo de las entidades: ya lo dice.
+- **Lo que no se sabía, y ahora sí lo dice la medición:** por dónde llegaron los que no
+  traían factura y si la bandera del gate estaba encendida. Con eso se sabe de dónde
+  debía salir la factura de esos 34 de FAMISANAR.
 
 ## Lo que ya se arregló (03-12-2026)
 

@@ -67,3 +67,60 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     )
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, cfg.secret_key, algorithm=cfg.algorithm)
+
+
+# ── Cerrar sesión de verdad (07-12-2026, Fase 3.3 de la auditoría de Yesid) ────
+#
+# La auditoría: «no hay logout del lado del servidor: el token sigue sirviendo hasta que
+# vence», y al cambiar la clave «nada lo mira al validar el token». El token de entrada
+# lleva la vuelta de sesiones de la cuenta (`ses`); cerrar sesión o cambiar la clave la
+# sube, y desde ese momento los tokens anteriores ya no sirven, en ningún equipo.
+#
+# Lo que NO toca, a propósito:
+# - la duración de la sesión (480 minutos): la decide Yesid (P-311, punto 3);
+# - las llaves de integración de los programas (`/auth/token-integracion`), que no
+#   llevan `ses`: se anulan desactivando la cuenta, como dice su ayuda. Si no, un
+#   programa como el que sincroniza los soportes se caería cuando alguien cerrara
+#   sesión con esa cuenta;
+# - los tokens de antes de este cambio, que tampoco llevan `ses`: siguen sirviendo hasta
+#   que venzan (8 horas como mucho), para que nadie quede por fuera el día que se
+#   despliega.
+
+#: La llave del token con la vuelta de sesiones de la cuenta.
+LLAVE_DE_LA_SESION = "ses"
+#: La que marca una llave de integración (un programa, no una persona).
+TIPO_INTEGRACION = "integracion"
+
+
+def vuelta_de_sesion(usuario) -> int:
+    """La vuelta de sesiones de la cuenta (0 si nunca ha cerrado sesión)."""
+    try:
+        return int(getattr(usuario, "version_de_sesion", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def datos_del_token_de_sesion(usuario) -> dict:
+    """Lo que lleva el token de una persona que entra: su correo y la vuelta de sus
+    sesiones."""
+    return {"sub": usuario.email, LLAVE_DE_LA_SESION: vuelta_de_sesion(usuario)}
+
+
+def token_sigue_vigente(datos: dict, usuario) -> bool:
+    """Si el token no se anuló al cerrar sesión o cambiar la clave.
+
+    Un token sin `ses` (una llave de integración, o uno de antes del 07-12-2026) no se
+    mira aquí: lo cuidan su vencimiento y que la cuenta siga activa."""
+    ses = (datos or {}).get(LLAVE_DE_LA_SESION)
+    if ses is None:
+        return True
+    try:
+        return int(ses) == vuelta_de_sesion(usuario)
+    except (TypeError, ValueError):
+        return False
+
+
+def cerrar_las_sesiones(usuario) -> None:
+    """Anula todos los tokens de entrada de la cuenta: sube la vuelta. Quien llama
+    guarda el cambio en la base."""
+    usuario.version_de_sesion = vuelta_de_sesion(usuario) + 1

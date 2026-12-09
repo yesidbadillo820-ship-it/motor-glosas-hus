@@ -91,7 +91,18 @@ huella. Las cifras 1 y 2 se leen con la nota de P-289, que ya está resuelta (PU
   - La semana empezó el 02-12: Yesid agregó `QUALITY_GATE_ENABLED=1` al `.env` y desplegó
     el #1392 con `autodeploy_motor_local.cmd YA`.
   - Falta cerrar la semana (hasta el 09-12), correr la medición y que Yesid decida
-    P-295.
+    P-295. El 07-12, con los números de la semana a la vista, Yesid dijo «dejelo hasta el
+    09-12, siga con lo pendiente».
+  - 07-12 (lo vio Claude en la medición de tiempos del PC): con la bandera, el gate manda
+    primero a Claude, la IA de pago, toda glosa de FAMISANAR, POSITIVA, FOMAG,
+    SUMIMEDICAL, la PPL, la Policía y el Dispensario, y la de las demás desde $ 1 millón.
+    La guía no lo decía; ya lo dice. Ese día, de 7:56 a 11:20, Claude escribió 22 de 35
+    escritos, con 35,5 s por llamada. Cuánto va en dólares lo dice
+    `MEDIR_QUALITY_GATE.cmd`, que se puede correr antes del 09-12.
+  - 07-12, la medición de la semana (02-12 a 07-12): 99 NO LISTO puestos por el gate,
+    NO LISTO de 37,2 % a 40,8 %, Claude con 59 llamadas y US$ 5,82, y de 16,3 a 25,9 s por
+    análisis. La medición dice ahora «llamadas a Claude» (decía «todas») y qué citas dio
+    el gate por inválidas, para revisar si sus NO LISTO tenían razón (P-295).
 - [ ] F7 · datos cifrados: cierra preparado y documentado, sin ejecutar, hasta que acompañe Sistemas (PU-09)
   - Preparado el 02-12 (paquete F7 a F10, `opencode/paquete-f7-a-f10`). La guía es
     `docs/DATOS_CIFRADOS_F7.md`: lo que hay hoy, el orden de los campos, las 8 consultas
@@ -209,22 +220,71 @@ plan en seis fases. El texto completo, con lo que comprobó Claude hallazgo por 
 está en `docs/AUDITORIA_DEL_MOTOR_07122026.md`. No está en la fila del plan único: si va
 antes de F14, después o a la par, lo decide Yesid (P-311).
 
-- [ ] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71), en la rama
-  `opencode/auditoria-fase-0`: las dos rutas públicas ya no cuentan de más, la migración de
-  emergencia responde 409 en SQLite, los tres documentos de mayo dicen que son históricos,
-  y hay línea base de cobertura: las pruebas recorren el 89,5 % de `app/`
-  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los
-  `except: pass` y los `open()` sin codificación ya estaba resuelto en `app/`. Se marca
-  cuando se fusione.
+- [x] Fase 0 · tapar y medir. Hecha el 07-12 (por G-71) y fusionada ese día (#1438): las
+  dos rutas públicas ya no cuentan de más, la migración de emergencia responde 409 en
+  SQLite, los tres documentos de mayo dicen que son históricos, y hay línea base de
+  cobertura: las pruebas recorren el 89,5 % de `app/`
+  (`docs/COBERTURA_LINEA_BASE_07122026.md`). Lo de los `except: pass` y los `open()` sin
+  codificación ya estaba resuelto en `app/`.
 - [ ] Fase 1 · la red del dictamen. El «1.1 casos de oro» ya existe: el juego dorado, con
-  347 papeles reales en cada batería. Faltan 1.2 (congelar lo que entra y lo que sale de
-  `analizar`) y 1.3 (un umbral de cobertura que no baje).
+  347 papeles reales en cada batería.
+  - 07-12, en la noche: **1.2 y 1.3 hechos** (con el «Sigue» de Yesid y G-71), en la rama
+    `opencode/auditoria-fase-1`:
+    - 1.2: el contrato de `analizar` (lo que entra y lo que sale) queda guardado en
+      `tests/golden/contrato_de_analizar.json`, y una prueba falla si cambia. Comprueba
+      también que cada campo que manda la pantalla lo reciba la ruta.
+    - 1.3: el gate del contenedor mide la cobertura de `glosa_service.py` y sale ROJO si
+      baja de su piso (87,3 %; medido el 07-12: 87,70 %, igual que la línea base). El del PC no la mide:
+      lo decide Yesid (P-311).
+  - Se marca cuando se fusione (docs/AUDITORIA_DEL_MOTOR_07122026.md, sección 3b).
 - [ ] Fase 2 · partir `analizar` sin cambiar lo que hace. Solo después de la Fase 1.
+  - 08-12: **etapa 1 hecha**, en la rama `opencode/auditoria-fase-2`: la entrada y la
+    fecha del servicio (82 renglones) mudadas tal cual a `_leer_la_entrada`.
+  - 08-12: **etapa 2 hecha**, en la rama `opencode/auditoria-fase-2-etapa-2`: la tarifa,
+    la base SOAT, las fechas y las páginas radicadas (116 renglones) mudadas tal cual a
+    `_preparar_tarifa_y_fechas`.
+  - 08-12: **etapa 3 hecha**, en la rama `opencode/auditoria-fase-2-etapa-3`: los días
+    hábiles, la extemporaneidad y lo aceptado en el texto (97 renglones) mudados tal cual
+    a `_contar_los_dias`.
+    - Siguen: la entidad, los códigos y el valor (entre la 2 y la 3), el final y el
+      bloque gigante del medio, una por PR.
+    - Se marca cuando `analizar` quede como coordinador
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, secciones 3f, 3g y 3i).
 - [ ] Fase 3 · la sesión y el navegador: CSP, vida del token y renovación, revocación al
   cambiar la clave, topes por costo. Lo de la vida del token lo decide Yesid (P-311).
+  - 07-12 en la noche y 08-12: **hecha en parte**, en la rama `opencode/auditoria-fase-3`
+    (sale de la de la Fase 1):
+    - 3.3: cerrar sesión y cambiar la clave anulan los tokens de verdad, en todos los
+      equipos (sin tocar los 480 minutos ni las llaves de integración);
+    - 3.4: tope por minuto en las 13 rutas que llaman a la IA;
+    - 3.1: el inventario de lo que las páginas traen en línea;
+    - 3.2: la CSP en modo «solo avisar», apagada por defecto (`CSP_SOLO_AVISAR=1`).
+    - Falta: encender la CSP de verdad (mover los manejadores de `index.html`, semanas)
+      y la renovación del token, que solo hace falta si se acortan los 480 minutos.
+    - Se marca cuando se fusione y se encienda la CSP
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3c).
 - [ ] Fase 4 · los datos: Alembic como única vía, medir con datos reales, los N+1, y SQLite
   o PostgreSQL con esos números (lo decide Yesid).
+  - 08-12: **4.1 hecha**, en la rama `opencode/auditoria-fase-4`: la migración base
+    reproduce la base desde cero, una prueba compara las dos bases, los ALTER del
+    arranque quedan congelados y el arranque sella la base del PC sin tocarla.
+    - Falta el caso real: `tools\COMPARAR_LA_BASE.cmd` en el PC, antes y después del
+      sellado.
+    - 4.3, sin el PC: los diez listados que más llama la página no tienen N+1 (las mismas
+      consultas con 10 glosas que con 40), y una prueba lo deja así.
+    - 4.3, segunda parte (rama `opencode/auditoria-fase-4-3`, sección 3h): de 8 listados de
+      conciliación, agenda y radicación, la lista de mesas preguntaba por cada mesa (42
+      consultas con 40 mesas); ahora hace 3, con las mismas cifras. Los demás no crecían.
+    - Faltan 4.2 y 4.4: necesitan el PC, y la última la decide Yesid.
+    - Se marca cuando se fusione y se compare la base del PC
+      (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3d).
 - [ ] Fase 5 · orden, sin fecha de cierre.
+  - 08-12: en la rama `opencode/auditoria-fase-5`, lo que no necesita el PC: contrato de
+    respuesta en cuatro rutas de glosas, ninguna ruta tapa a otra (los prefijos
+    repetidos no tapaban nada) y las «213 marcas» eran la palabra «TODO» del español.
+    - Falta retirar la página vieja, pantalla por pantalla: lo decide Yesid.
+    - Sin fecha de cierre: no se marca (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección
+      3e).
 
 ---
 
@@ -317,8 +377,18 @@ Lo de esta semana, con su fuente:
   análisis llegaron sin número de factura, y sin él el motor no busca el RIPS; la
   medición dice ahora si el texto de la glosa la traía. Una factura escrita «HUS», sin
   número, ya cuenta como vacía (rama `opencode/medicion-sin-factura`).
+- 07-12, segunda corrida (con el #1440): en ninguno de los 148 del Dispensario el texto
+  nombraba la factura. El 07-12, a 35 análisis les faltó la fecha, todos sin número de
+  factura (FAMISANAR 34). La medición dice ahora por dónde llegaron los que no traían
+  factura y de dónde debía salir, cuenta la factura que va sola en la primera celda y
+  dice cuántos pasaron por el quality gate (rama `opencode/medicion-gate-y-sin-factura`).
+- 07-12, en la misma rama: **la fila del DGH trae su factura.** Con el campo vacío, la
+  ruta usa la factura del concepto (el escogido en la lista o el de la fila del DGH
+  pegada, con las reglas de PN-61) antes de buscar los soportes y el RIPS; antes solo al
+  guardar el escrito. Sin comprobar en el PC que sea la causa de los 34 y los 148.
 - Falta medir un lote con la versión de hoy (y volver a correr `--rips` con un día de
-  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA.
+  después del 04-12). Siguen por escoger: varios a la vez y las tarifas sin IA. Y, con la
+  medición nueva, ver si quedan análisis sin factura por otro camino.
 
 **Hecho el 04-12, en la rama `opencode/por-vencer-desde-el-motor`** (P-310)
 - `tools\POR_VENCER.cmd`, de solo lectura: lo vencido y lo que vence en los próximos días,

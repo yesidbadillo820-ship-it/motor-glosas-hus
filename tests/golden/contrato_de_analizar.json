@@ -1,0 +1,1500 @@
+{
+  "_que_es": "El contrato de «analizar»: lo que entra y lo que sale. Fase 1.2 de la auditoría del motor de Yesid (07-12-2026). «declarado» sale del código: los campos del formulario, GlosaInput, la firma del servicio y GlosaResult. «respuestas» es la forma de la respuesta real de unos análisis de ensayo, con la IA reemplazada por un texto fijo: solo las llaves y su clase, nunca los valores. Lo compara tests/test_api/test_el_contrato_de_analizar.py en cada batería. Explicación completa en tools/contrato_de_analizar.py.",
+  "_como_se_regraba": "python tools/contrato_de_analizar.py --grabar",
+  "declarado": {
+    "rutas": {
+      "POST /analizar": {
+        "funcion": "analizar",
+        "codigo_si_sale_bien": 200,
+        "devuelve": "GlosaResult",
+        "formulario": {
+          "eps": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "etapa": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "fecha_radicacion": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "fecha_recepcion": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_aceptado": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": "0"
+          },
+          "tabla_excel": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "numero_factura": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "numero_radicado": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "tono": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "conciliador"
+          },
+          "modo_respuesta": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "defender"
+          },
+          "valor_aceptado_parcial": {
+            "clase": "campo",
+            "tipo": "Optional[float]",
+            "obligatorio": false,
+            "por_defecto": 0.0
+          },
+          "usar_pdf_nativo_soportes": {
+            "clase": "campo",
+            "tipo": "Optional[bool]",
+            "obligatorio": false,
+            "por_defecto": false
+          },
+          "trace_id": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "modo_ia": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "modelo_groq": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "archivos": {
+            "clase": "archivo",
+            "tipo": "Optional[list[UploadFile]]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        }
+      },
+      "POST /analizar/async": {
+        "funcion": "analizar_async",
+        "codigo_si_sale_bien": 202,
+        "devuelve": "(sin declarar)",
+        "formulario": {
+          "eps": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "etapa": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "fecha_radicacion": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "fecha_recepcion": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_aceptado": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": "0"
+          },
+          "tabla_excel": {
+            "clase": "campo",
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "numero_factura": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "numero_radicado": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "tono": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "conciliador"
+          },
+          "modo_respuesta": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "defender"
+          },
+          "valor_aceptado_parcial": {
+            "clase": "campo",
+            "tipo": "Optional[float]",
+            "obligatorio": false,
+            "por_defecto": 0.0
+          },
+          "usar_pdf_nativo_soportes": {
+            "clase": "campo",
+            "tipo": "Optional[bool]",
+            "obligatorio": false,
+            "por_defecto": false
+          },
+          "trace_id": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "modo_ia": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "modelo_groq": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "concepto_id": {
+            "clase": "campo",
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "archivos": {
+            "clase": "archivo",
+            "tipo": "Optional[list[UploadFile]]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        }
+      }
+    },
+    "servicio": {
+      "GlosaService.analizar": {
+        "recibe": {
+          "data": {
+            "tipo": "GlosaInput",
+            "obligatorio": true
+          },
+          "contexto_pdf": {
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": ""
+          },
+          "contratos_db": {
+            "tipo": "dict",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "few_shots": {
+            "tipo": "list[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "info_tarifa": {
+            "tipo": "dict",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "hint_gestor": {
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": ""
+          },
+          "pdfs_raw_para_multimodal": {
+            "tipo": "list[tuple[str, bytes]]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        },
+        "devuelve": "GlosaResult"
+      }
+    },
+    "modelos": {
+      "GlosaInput": {
+        "campos": {
+          "eps": {
+            "tipo": "str",
+            "obligatorio": true,
+            "limites": {
+              "min_length": 2,
+              "max_length": 100
+            }
+          },
+          "etapa": {
+            "tipo": "str",
+            "obligatorio": true,
+            "limites": {
+              "min_length": 3
+            }
+          },
+          "fecha_radicacion": {
+            "tipo": "Optional[date]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "fecha_recepcion": {
+            "tipo": "Optional[date]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_aceptado": {
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": "0"
+          },
+          "tabla_excel": {
+            "tipo": "str",
+            "obligatorio": true,
+            "limites": {
+              "min_length": 3,
+              "max_length": 50000
+            }
+          },
+          "numero_factura": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null,
+            "limites": {
+              "max_length": 50
+            }
+          },
+          "numero_radicado": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null,
+            "limites": {
+              "max_length": 50
+            }
+          },
+          "factura_por_confirmar": {
+            "tipo": "bool",
+            "obligatorio": false,
+            "por_defecto": false
+          },
+          "tono": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "conciliador",
+            "limites": {
+              "max_length": 20
+            }
+          },
+          "modo_respuesta": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "defender",
+            "limites": {
+              "max_length": 30
+            }
+          },
+          "valor_aceptado_parcial": {
+            "tipo": "Optional[float]",
+            "obligatorio": false,
+            "por_defecto": 0.0,
+            "limites": {
+              "ge": 0
+            }
+          },
+          "usar_pdf_nativo_soportes": {
+            "tipo": "Optional[bool]",
+            "obligatorio": false,
+            "por_defecto": false
+          }
+        },
+        "campos_que_no_conoce": "ignore",
+        "reglas": [
+          "eps_uppercase: eps (after)",
+          "etapa_uppercase: etapa (after)",
+          "factura_sin_numero_es_vacia: numero_factura (before)",
+          "modo_valido: modo_respuesta (before)",
+          "parse_fecha_vacia: fecha_radicacion, fecha_recepcion (before)",
+          "tono_valido: tono (before)",
+          "valor_solo_numeros: valor_aceptado (after)",
+          "fechas_coherentes: el modelo entero (after)"
+        ]
+      },
+      "GlosaResult": {
+        "campos": {
+          "tipo": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "resumen": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "dictamen": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "codigo_glosa": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "valor_objetado": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "valor_objetado_glosa": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "paciente": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "mensaje_tiempo": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "color_tiempo": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "etapa_procesal": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "INICIAL"
+          },
+          "factura": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "N/A"
+          },
+          "autorizacion": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": "N/A"
+          },
+          "score": {
+            "tipo": "float",
+            "obligatorio": false,
+            "por_defecto": 0.0,
+            "limites": {
+              "ge": 0.0,
+              "le": 100.0
+            }
+          },
+          "dias_restantes": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0,
+            "limites": {
+              "ge": 0
+            }
+          },
+          "modelo_ia": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "riesgo_ratificacion": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "glosa_id": {
+            "tipo": "Optional[int]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "accion_ia": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_aceptar_ia": {
+            "tipo": "Optional[float]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_defender_ia": {
+            "tipo": "Optional[float]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "verificacion_citas": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "correcciones": {
+            "tipo": "Optional[list[str]]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "confianza": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "auto_pilot": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "campos_estructurados": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "evidencia_tarifa": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "evidencia_soportes": {
+            "tipo": "Optional[dict]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "soportes_citados": {
+            "tipo": "Optional[SoportesCitados]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "bloqueado_para_radicar": {
+            "tipo": "Optional[bool]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "motivos_bloqueo": {
+            "tipo": "Optional[list[str]]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "faltan_datos": {
+            "tipo": "Optional[list[str]]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "fecha_servicio_rips": {
+            "tipo": "Optional[date]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "no_exigibles_contestados": {
+            "tipo": "Optional[list[str]]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "glosa_sin_factura_del_mismo_texto": {
+            "tipo": "Optional[GlosaGuardadaSinFactura]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "glosa_del_libro": {
+            "tipo": "Optional[GlosaDelLibro]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "paciente_de_la_ficha": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      },
+      "SoportesCitados": {
+        "campos": {
+          "pdf_en_el_servidor": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "pdf_leidos": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "pdf_sin_texto": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "motivo": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "citas": {
+            "tipo": "list[SoporteCitado]",
+            "obligatorio": false,
+            "por_defecto": "(lo arma list)"
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      },
+      "GlosaGuardadaSinFactura": {
+        "campos": {
+          "id": {
+            "tipo": "int",
+            "obligatorio": true
+          },
+          "estado": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "valor_objetado": {
+            "tipo": "float",
+            "obligatorio": false,
+            "por_defecto": 0.0
+          },
+          "valor_aceptado": {
+            "tipo": "float",
+            "obligatorio": false,
+            "por_defecto": 0.0
+          },
+          "codigo_respuesta": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      },
+      "GlosaDelLibro": {
+        "campos": {
+          "id": {
+            "tipo": "int",
+            "obligatorio": true
+          },
+          "factura": {
+            "tipo": "str",
+            "obligatorio": false,
+            "por_defecto": ""
+          },
+          "concepto": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "de": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "contestados": {
+            "tipo": "int",
+            "obligatorio": false,
+            "por_defecto": 0
+          },
+          "ocultas": {
+            "tipo": "list[int]",
+            "obligatorio": false,
+            "por_defecto": []
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      },
+      "SoporteCitado": {
+        "campos": {
+          "documento": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "tipo": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "hallado": {
+            "tipo": "bool",
+            "obligatorio": true
+          },
+          "archivo": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "pagina": {
+            "tipo": "Optional[int]",
+            "obligatorio": false,
+            "por_defecto": null,
+            "limites": {
+              "ge": 1
+            }
+          },
+          "como_se_hallo": {
+            "tipo": "Optional[str]",
+            "obligatorio": false,
+            "por_defecto": null
+          },
+          "oracion": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "pista": {
+            "tipo": "Optional[PistaDelSoporte]",
+            "obligatorio": false,
+            "por_defecto": null
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      },
+      "PistaDelSoporte": {
+        "campos": {
+          "archivo": {
+            "tipo": "str",
+            "obligatorio": true
+          },
+          "paginas": {
+            "tipo": "list[int]",
+            "obligatorio": false,
+            "por_defecto": "(lo arma list)"
+          }
+        },
+        "campos_que_no_conoce": "ignore"
+      }
+    }
+  },
+  "respuestas": {
+    "una tarifa que se defiende": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "etiqueta": "texto",
+          "icon": "texto",
+          "factores": {
+            "[cada uno]": "texto"
+          }
+        },
+        "glosa_id": "número",
+        "accion_ia": "nulo",
+        "valor_aceptar_ia": "nulo",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "recomendacion": "texto",
+          "breakdown": {
+            "[cada uno]": {
+              "factor": "texto",
+              "puntos_max": "número",
+              "puntos_obtenidos": "número",
+              "ok": "sí/no",
+              "explicacion": "texto"
+            }
+          },
+          "faltantes": {
+            "[cada uno]": "texto"
+          }
+        },
+        "auto_pilot": {
+          "auto_enviable": "sí/no",
+          "estado": "texto",
+          "umbral_aplicado": "número",
+          "es_caso_dificil": "sí/no",
+          "diagnostico_caso_dificil": {
+            "es_caso_dificil": "sí/no",
+            "razones": {
+              "[cada uno]": "texto"
+            },
+            "valor_cop": "número",
+            "conceptos_detectados": {
+              "[cada uno]": "texto"
+            }
+          },
+          "razones_pro_envio_auto": "lista vacía",
+          "razones_contra_envio_auto": {
+            "[cada uno]": "texto"
+          },
+          "color": "texto",
+          "label": "texto"
+        },
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": {
+          "factura": "texto",
+          "codigo_glosa": "texto",
+          "pide_la_causal": {
+            "[cada uno]": {
+              "tipo": "texto",
+              "nombre": "texto"
+            }
+          },
+          "hay_en_el_expediente": "lista vacía",
+          "se_adjunto_en_este_analisis": "lista vacía",
+          "faltan": {
+            "[cada uno]": "texto"
+          },
+          "pide_y_no_lo_veo": "lista vacía",
+          "no_exigibles_contestados": "lista vacía",
+          "no_se_pudo_consultar": "sí/no"
+        },
+        "soportes_citados": "nulo",
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": {
+          "[cada uno]": "texto"
+        },
+        "faltan_datos": {
+          "[cada uno]": "texto"
+        },
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "un soporte que se defiende": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "etiqueta": "texto",
+          "icon": "texto",
+          "factores": {
+            "[cada uno]": "texto"
+          }
+        },
+        "glosa_id": "número",
+        "accion_ia": "nulo",
+        "valor_aceptar_ia": "nulo",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "recomendacion": "texto",
+          "breakdown": {
+            "[cada uno]": {
+              "factor": "texto",
+              "puntos_max": "número",
+              "puntos_obtenidos": "número",
+              "ok": "sí/no",
+              "explicacion": "texto"
+            }
+          },
+          "faltantes": {
+            "[cada uno]": "texto"
+          }
+        },
+        "auto_pilot": {
+          "auto_enviable": "sí/no",
+          "estado": "texto",
+          "umbral_aplicado": "número",
+          "es_caso_dificil": "sí/no",
+          "diagnostico_caso_dificil": {
+            "es_caso_dificil": "sí/no",
+            "razones": {
+              "[cada uno]": "texto"
+            },
+            "valor_cop": "número",
+            "conceptos_detectados": {
+              "[cada uno]": "texto"
+            }
+          },
+          "razones_pro_envio_auto": "lista vacía",
+          "razones_contra_envio_auto": {
+            "[cada uno]": "texto"
+          },
+          "color": "texto",
+          "label": "texto"
+        },
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": {
+          "factura": "texto",
+          "codigo_glosa": "texto",
+          "pide_la_causal": {
+            "[cada uno]": {
+              "tipo": "texto",
+              "nombre": "texto"
+            }
+          },
+          "hay_en_el_expediente": "lista vacía",
+          "se_adjunto_en_este_analisis": "lista vacía",
+          "faltan": {
+            "[cada uno]": "texto"
+          },
+          "pide_y_no_lo_veo": "lista vacía",
+          "no_exigibles_contestados": "lista vacía",
+          "no_se_pudo_consultar": "sí/no"
+        },
+        "soportes_citados": {
+          "pdf_en_el_servidor": "número",
+          "pdf_leidos": "número",
+          "pdf_sin_texto": "número",
+          "motivo": "nulo",
+          "citas": {
+            "[cada uno]": {
+              "documento": "texto",
+              "tipo": "texto",
+              "hallado": "sí/no",
+              "archivo": "nulo",
+              "pagina": "nulo",
+              "como_se_hallo": "nulo",
+              "oracion": "texto",
+              "pista": "nulo"
+            }
+          }
+        },
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": {
+          "[cada uno]": "texto"
+        },
+        "faltan_datos": {
+          "[cada uno]": "texto"
+        },
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "una tarifa que se acepta entera": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "etiqueta": "texto",
+          "icon": "texto",
+          "factores": {
+            "[cada uno]": "texto"
+          }
+        },
+        "glosa_id": "número",
+        "accion_ia": "texto",
+        "valor_aceptar_ia": "número",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "recomendacion": "texto",
+          "breakdown": {
+            "[cada uno]": {
+              "factor": "texto",
+              "puntos_max": "número",
+              "puntos_obtenidos": "número",
+              "ok": "sí/no",
+              "explicacion": "texto"
+            }
+          },
+          "faltantes": {
+            "[cada uno]": "texto"
+          }
+        },
+        "auto_pilot": {
+          "auto_enviable": "sí/no",
+          "estado": "texto",
+          "umbral_aplicado": "número",
+          "es_caso_dificil": "sí/no",
+          "diagnostico_caso_dificil": {
+            "es_caso_dificil": "sí/no",
+            "razones": {
+              "[cada uno]": "texto"
+            },
+            "valor_cop": "número",
+            "conceptos_detectados": {
+              "[cada uno]": "texto"
+            }
+          },
+          "razones_pro_envio_auto": "lista vacía",
+          "razones_contra_envio_auto": {
+            "[cada uno]": "texto"
+          },
+          "color": "texto",
+          "label": "texto"
+        },
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": {
+          "factura": "texto",
+          "codigo_glosa": "texto",
+          "pide_la_causal": {
+            "[cada uno]": {
+              "tipo": "texto",
+              "nombre": "texto"
+            }
+          },
+          "hay_en_el_expediente": "lista vacía",
+          "se_adjunto_en_este_analisis": "lista vacía",
+          "faltan": {
+            "[cada uno]": "texto"
+          },
+          "pide_y_no_lo_veo": "lista vacía",
+          "no_exigibles_contestados": "lista vacía",
+          "no_se_pudo_consultar": "sí/no"
+        },
+        "soportes_citados": "nulo",
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": "nulo",
+        "faltan_datos": {
+          "[cada uno]": "texto"
+        },
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "una tarifa que se acepta en parte": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": "nulo",
+        "glosa_id": "número",
+        "accion_ia": "nulo",
+        "valor_aceptar_ia": "nulo",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": "nulo",
+        "auto_pilot": "nulo",
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": {
+          "factura": "texto",
+          "codigo_glosa": "texto",
+          "pide_la_causal": {
+            "[cada uno]": {
+              "tipo": "texto",
+              "nombre": "texto"
+            }
+          },
+          "hay_en_el_expediente": "lista vacía",
+          "se_adjunto_en_este_analisis": "lista vacía",
+          "faltan": {
+            "[cada uno]": "texto"
+          },
+          "pide_y_no_lo_veo": "lista vacía",
+          "no_exigibles_contestados": "lista vacía",
+          "no_se_pudo_consultar": "sí/no"
+        },
+        "soportes_citados": "nulo",
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": {
+          "[cada uno]": "texto"
+        },
+        "faltan_datos": "nulo",
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "una auditoría previa": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "etiqueta": "texto",
+          "icon": "texto",
+          "factores": {
+            "[cada uno]": "texto"
+          }
+        },
+        "glosa_id": "número",
+        "accion_ia": "nulo",
+        "valor_aceptar_ia": "nulo",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "recomendacion": "texto",
+          "breakdown": {
+            "[cada uno]": {
+              "factor": "texto",
+              "puntos_max": "número",
+              "puntos_obtenidos": "número",
+              "ok": "sí/no",
+              "explicacion": "texto"
+            }
+          },
+          "faltantes": {
+            "[cada uno]": "texto"
+          }
+        },
+        "auto_pilot": {
+          "auto_enviable": "sí/no",
+          "estado": "texto",
+          "umbral_aplicado": "número",
+          "es_caso_dificil": "sí/no",
+          "diagnostico_caso_dificil": {
+            "es_caso_dificil": "sí/no",
+            "razones": {
+              "[cada uno]": "texto"
+            },
+            "valor_cop": "número",
+            "conceptos_detectados": {
+              "[cada uno]": "texto"
+            }
+          },
+          "razones_pro_envio_auto": "lista vacía",
+          "razones_contra_envio_auto": {
+            "[cada uno]": "texto"
+          },
+          "color": "texto",
+          "label": "texto"
+        },
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": {
+          "factura": "texto",
+          "codigo_glosa": "texto",
+          "pide_la_causal": {
+            "[cada uno]": {
+              "tipo": "texto",
+              "nombre": "texto"
+            }
+          },
+          "hay_en_el_expediente": "lista vacía",
+          "se_adjunto_en_este_analisis": "lista vacía",
+          "faltan": {
+            "[cada uno]": "texto"
+          },
+          "pide_y_no_lo_veo": "lista vacía",
+          "no_exigibles_contestados": "lista vacía",
+          "no_se_pudo_consultar": "sí/no"
+        },
+        "soportes_citados": "nulo",
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": {
+          "[cada uno]": "texto"
+        },
+        "faltan_datos": {
+          "[cada uno]": "texto"
+        },
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "una glosa sin número de factura": {
+      "POST /analizar": {
+        "tipo": "texto",
+        "resumen": "texto",
+        "dictamen": "texto",
+        "codigo_glosa": "texto",
+        "valor_objetado": "texto",
+        "valor_objetado_glosa": "nulo",
+        "paciente": "texto",
+        "mensaje_tiempo": "texto",
+        "color_tiempo": "texto",
+        "etapa_procesal": "texto",
+        "factura": "texto",
+        "autorizacion": "texto",
+        "score": "número",
+        "dias_restantes": "número",
+        "modelo_ia": "texto",
+        "riesgo_ratificacion": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "etiqueta": "texto",
+          "icon": "texto",
+          "factores": {
+            "[cada uno]": "texto"
+          }
+        },
+        "glosa_id": "número",
+        "accion_ia": "nulo",
+        "valor_aceptar_ia": "nulo",
+        "valor_defender_ia": "nulo",
+        "verificacion_citas": {
+          "total_citas": "número",
+          "ok": "número",
+          "issues": "lista vacía",
+          "tiene_problemas_graves": "sí/no",
+          "verificado": "sí/no",
+          "corpus": {
+            "normas_verificadas": "número",
+            "normas_sin_verificar": "número",
+            "leyenda": "texto"
+          }
+        },
+        "correcciones": {
+          "[cada uno]": "texto"
+        },
+        "confianza": {
+          "score": "número",
+          "nivel": "texto",
+          "color": "texto",
+          "recomendacion": "texto",
+          "breakdown": {
+            "[cada uno]": {
+              "factor": "texto",
+              "puntos_max": "número",
+              "puntos_obtenidos": "número",
+              "ok": "sí/no",
+              "explicacion": "texto"
+            }
+          },
+          "faltantes": {
+            "[cada uno]": "texto"
+          }
+        },
+        "auto_pilot": {
+          "auto_enviable": "sí/no",
+          "estado": "texto",
+          "umbral_aplicado": "número",
+          "es_caso_dificil": "sí/no",
+          "diagnostico_caso_dificil": {
+            "es_caso_dificil": "sí/no",
+            "razones": {
+              "[cada uno]": "texto"
+            },
+            "valor_cop": "número",
+            "conceptos_detectados": {
+              "[cada uno]": "texto"
+            }
+          },
+          "razones_pro_envio_auto": "lista vacía",
+          "razones_contra_envio_auto": {
+            "[cada uno]": "texto"
+          },
+          "color": "texto",
+          "label": "texto"
+        },
+        "campos_estructurados": "nulo",
+        "evidencia_tarifa": "nulo",
+        "evidencia_soportes": "nulo",
+        "soportes_citados": "nulo",
+        "bloqueado_para_radicar": "sí/no",
+        "motivos_bloqueo": {
+          "[cada uno]": "texto"
+        },
+        "faltan_datos": "nulo",
+        "fecha_servicio_rips": "nulo",
+        "no_exigibles_contestados": "nulo",
+        "glosa_sin_factura_del_mismo_texto": "nulo",
+        "glosa_del_libro": "nulo",
+        "paciente_de_la_ficha": "nulo"
+      }
+    },
+    "por el camino de la pantalla (asíncrono)": {
+      "POST /analizar/async": {
+        "trace_id": "texto",
+        "estado": "texto"
+      },
+      "GET /analizar/resultado/{trace_id}": {
+        "estado": "texto",
+        "glosa_id": "nulo",
+        "resultado": {
+          "tipo": "texto",
+          "resumen": "texto",
+          "dictamen": "texto",
+          "codigo_glosa": "texto",
+          "valor_objetado": "texto",
+          "valor_objetado_glosa": "nulo",
+          "paciente": "texto",
+          "mensaje_tiempo": "texto",
+          "color_tiempo": "texto",
+          "etapa_procesal": "texto",
+          "factura": "texto",
+          "autorizacion": "texto",
+          "score": "número",
+          "dias_restantes": "número",
+          "modelo_ia": "texto",
+          "riesgo_ratificacion": {
+            "score": "número",
+            "nivel": "texto",
+            "color": "texto",
+            "etiqueta": "texto",
+            "icon": "texto",
+            "factores": {
+              "[cada uno]": "texto"
+            }
+          },
+          "glosa_id": "número",
+          "accion_ia": "nulo",
+          "valor_aceptar_ia": "nulo",
+          "valor_defender_ia": "nulo",
+          "verificacion_citas": {
+            "total_citas": "número",
+            "ok": "número",
+            "issues": "lista vacía",
+            "tiene_problemas_graves": "sí/no",
+            "verificado": "sí/no",
+            "corpus": {
+              "normas_verificadas": "número",
+              "normas_sin_verificar": "número",
+              "leyenda": "texto"
+            }
+          },
+          "correcciones": {
+            "[cada uno]": "texto"
+          },
+          "confianza": {
+            "score": "número",
+            "nivel": "texto",
+            "color": "texto",
+            "recomendacion": "texto",
+            "breakdown": {
+              "[cada uno]": {
+                "factor": "texto",
+                "puntos_max": "número",
+                "puntos_obtenidos": "número",
+                "ok": "sí/no",
+                "explicacion": "texto"
+              }
+            },
+            "faltantes": {
+              "[cada uno]": "texto"
+            }
+          },
+          "auto_pilot": {
+            "auto_enviable": "sí/no",
+            "estado": "texto",
+            "umbral_aplicado": "número",
+            "es_caso_dificil": "sí/no",
+            "diagnostico_caso_dificil": {
+              "es_caso_dificil": "sí/no",
+              "razones": {
+                "[cada uno]": "texto"
+              },
+              "valor_cop": "número",
+              "conceptos_detectados": {
+                "[cada uno]": "texto"
+              }
+            },
+            "razones_pro_envio_auto": "lista vacía",
+            "razones_contra_envio_auto": {
+              "[cada uno]": "texto"
+            },
+            "color": "texto",
+            "label": "texto"
+          },
+          "campos_estructurados": "nulo",
+          "evidencia_tarifa": "nulo",
+          "evidencia_soportes": {
+            "factura": "texto",
+            "codigo_glosa": "texto",
+            "pide_la_causal": {
+              "[cada uno]": {
+                "tipo": "texto",
+                "nombre": "texto"
+              }
+            },
+            "hay_en_el_expediente": "lista vacía",
+            "se_adjunto_en_este_analisis": "lista vacía",
+            "faltan": {
+              "[cada uno]": "texto"
+            },
+            "pide_y_no_lo_veo": "lista vacía",
+            "no_exigibles_contestados": "lista vacía",
+            "no_se_pudo_consultar": "sí/no"
+          },
+          "soportes_citados": "nulo",
+          "bloqueado_para_radicar": "sí/no",
+          "motivos_bloqueo": {
+            "[cada uno]": "texto"
+          },
+          "faltan_datos": {
+            "[cada uno]": "texto"
+          },
+          "fecha_servicio_rips": "nulo",
+          "no_exigibles_contestados": "nulo",
+          "glosa_sin_factura_del_mismo_texto": "nulo",
+          "glosa_del_libro": "nulo",
+          "paciente_de_la_ficha": "nulo"
+        }
+      }
+    }
+  }
+}

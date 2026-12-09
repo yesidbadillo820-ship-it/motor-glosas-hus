@@ -1278,6 +1278,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
     más estricto: títulos con contraste ≥ 7:1, y solo `transform` y `opacity`.
 
   *(04-12-2026 · este chat · `bitacora/2026-12-04_1433_el-analisis-lee-el-rips-tambien-de-facturacion-electronica.md`)*
+  - **Lo repitió el 07-12-2026, en la noche:** «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares».
+    → *Sin preguntar:* se sigue con lo pendiente sin esperar a que fusione los PR; él
+    los revisa después. *Lo que entiende Claude que no cambia:* cada lote va en su PR
+    en borrador con la batería VERDE, y lo que es de él (lo clínico, lo legal, la plata,
+    los robots de portal y las decisiones abiertas del registro) sigue siendo de él.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
 - **G-72 · Un solo script del oro, probado antes de entregarlo; no uno por foto.** Yesid,
   04-12-2026, después de recibir ese día un script nuevo y un PR por cada captura de
   TradingView: «si le subo mil fotos me va a abrir mil PR con mil SCRITP osea que mamada, la
@@ -7757,6 +7763,18 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(19-11-2026 · chat de ese día · `app/services/factura_del_concepto_dgh.py`,
   `tools/factura_del_concepto_dgh.py` · `bitacora/2026-11-19_1646_la-factura-del-concepto-del-dgh-p-233.md`)*
+  → *07-12-2026, lo hizo Claude (Yesid: «siga con lo pendiente»):* la misma regla vale al
+  analizar. Si el campo «N° Factura» llega vacío y el texto no da la factura, la ruta usa
+  la del concepto antes de buscar los soportes y el RIPS:
+  - el concepto escogido en la lista, o el de la fila del DGH pegada, con las tres reglas
+    de arriba;
+  - antes solo la usaba al guardar el escrito en su glosa del libro (PN-82).
+
+  Ese día 35 análisis (34 de FAMISANAR) llegaron sin factura, y el 01-12 otros 148 del
+  Dispensario. La medición dirá cuántos venían por ese camino. No es una decisión de
+  Yesid: si quiere que se quite, se quita.
+  *(07-12-2026 · `_factura_del_concepto_del_libro` en `app/api/routers/analizar.py` ·
+  `tests/test_api/test_la_fila_del_dgh_trae_su_factura.py`)*
 - **PN-62 · Cuenta la glosa del libro; la del concepto le entrega su respuesta a
   su concepto.** El 20-11-2026 se le mostró a Yesid que 2.214 glosas contestadas
   concepto por concepto en «Analizar glosa» ($ 451.451.758) seguían en juego
@@ -14309,9 +14327,67 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
        los gestores quedaban sin sesión a mitad de turno. Acortarla obliga a renovarlo sin
        que el gestor lo note.
     4. SQLite o PostgreSQL: el mismo plan dice que se decide con los números de la Fase 4.
+    5. *(07-12-2026, en la noche)* Si el gate del PC (`tools\VERIFICAR.cmd`) también
+       mide la cobertura. *Mientras tanto (lo propuso Claude):* solo la mide el del
+       contenedor (`scripts/verificar.sh`). OpenCode le da 20 minutos al del PC y medir
+       alarga la batería; además, en Windows se saltan otras pruebas y el número no sería
+       el mismo.
 
   *(07-12-2026 · este chat ·
   `bitacora/2026-12-07_0942_auditoria-del-motor-de-yesid-lo-que-se-comprobo-y-la-fase-0.md`)*
+  - *07-12-2026, en la noche.* Después del informe de esa tarde, que terminaba en «La
+    Fase 1 arranca cuando usted diga dónde entra el plan», Yesid escribió: «Sigue». *Lo
+    entendió Claude* como seguir con lo pendiente, sin parar (G-71), e hizo la Fase 1
+    (1.2 y 1.3) en la rama `opencode/auditoria-fase-1`. El punto 1 (antes de F14,
+    después o a la par) sigue siendo de él: F14 necesita el PC, y la Fase 1 no la
+    estorba. La Fase 2 (partir `analizar`) no arranca sin su orden.
+    *(07-12-2026 · chat de la medición del gate ·
+    `bitacora/2026-12-07_2033_fase-1-de-la-auditoria-el-contrato-de-analizar-y-el-piso-de-.md`)*
+  - *07-12-2026, en la noche, después de la Fase 1.* Yesid: «Sigue implementaciones hasta corregir todo lo solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal pues lo corregimos pero por el momento sigue trabajando y no pares». Claude siguió
+    con la Fase 3 (rama `opencode/auditoria-fase-3`, sección 3c de la guía), sin tocar lo
+    que es de él: la duración de la sesión (punto 3) y SQLite o PostgreSQL (punto 4).
+    Para el punto 2, *mientras tanto (lo propuso Claude):* el programador apagado a
+    propósito dice «apagado a propósito» y no cuenta como falla.
+    *(07-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1236_fase-3-de-la-auditoria-la-sesion-los-topes-y-la-csp.md`)*
+  - *08-12-2026, la Fase 4.1.* Claude dejó la estructura de la base en manos de Alembic
+    (rama `opencode/auditoria-fase-4`, sección 3d de la guía): la migración base
+    reproduce las 65 tablas desde cero, una prueba compara las dos bases y los ALTER del
+    arranque quedan congelados. El arranque sella la base del PC sin tocar tablas.
+    Falta el caso real: correr `tools\COMPARAR_LA_BASE.cmd` en el PC antes y después
+    del sellado. El punto 4 (SQLite o PostgreSQL) sigue siendo de él, con los números de
+    4.2, que necesitan el PC.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-4-1-de-la-auditoria-alembic-lleva-la-estructura-de-la-b.md`)*
+  - *08-12-2026, la Fase 5.* Contratos de respuesta en «respuestas enviadas» de la Bandeja,
+    «Refinar», «Corregir a mano» y la nota crédito; ninguna ruta tapa a otra (los
+    prefijos `/asistente` y `/sistema` se revisaron, y no había nada que mover); y las
+    213 marcas de pendientes eran, casi todas, la palabra «TODO» del español: en `app/`
+    no queda ninguna de programador (rama `opencode/auditoria-fase-5`, sección 3e).
+    Retirar las pantallas viejas, una por una, sigue siendo de él.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1403_fase-5-de-la-auditoria-contratos-de-respuesta-rutas-y-marcas.md`)*
+  - *08-12-2026, la Fase 2.* Arriba quedó escrito que la Fase 2 «no arranca sin su
+    orden»: lo había entendido así Claude, con el «Sigue» del 07-12. *Lo entendió Claude*
+    después: la orden siguiente («Sigue implementaciones hasta corregir todo lo
+    solicitado…») incluye la Fase 2. Se hizo la primera etapa, una por PR como pide el
+    plan (rama `opencode/auditoria-fase-2`, sección 3f): los primeros 82 renglones de
+    `analizar`, mudados tal cual. Si Yesid prefiere que la Fase 2 espere, ese PR se
+    queda en borrador y no se sigue.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1415_fase-2-de-la-auditoria-etapa-1-la-entrada-de-analizar.md`)*
+  - *08-12-2026, la Fase 2, etapa 2.* Con esa misma orden, la etapa 2 (rama
+    `opencode/auditoria-fase-2-etapa-2`, sección 3g): la tarifa del contrato, la base
+    SOAT, las fechas y las páginas radicadas, 116 renglones de `analizar` mudados tal
+    cual, en su propio PR. Si Yesid prefiere que la Fase 2 espere, los dos PR se quedan
+    en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-2-de-la-auditoria-etapa-2-la-tarifa-y-las-fechas-de-ana.md`)*
+  - *08-12-2026, la Fase 4.3, segunda parte.* Los listados de conciliación, agenda y
+    radicación se contaron como los de glosas. La lista de mesas preguntaba a la base una
+    vez por cada mesa; ahora lo hace con una sola consulta, con las mismas cifras (rama
+    `opencode/auditoria-fase-4-3`, sección 3h).
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1724_fase-4-3-de-la-auditoria-segunda-parte-la-lista-de-mesas-de-.md`)*
+  - *08-12-2026, la Fase 2, etapa 3.* Con esa misma orden, la etapa 3 (rama
+    `opencode/auditoria-fase-2-etapa-3`, sección 3i): los días hábiles y la
+    extemporaneidad, 97 renglones de `analizar` mudados tal cual, en su propio PR. Si
+    Yesid prefiere que la Fase 2 espere, los tres PR se quedan en borrador.
+    *(08-12-2026 · chat de la medición del gate · `bitacora/2026-12-08_1750_fase-2-de-la-auditoria-etapa-3-los-dias-habiles-y-la-extempo.md`)*
 
 ### Consulta Normativa y Liquidador de tarifas
 
@@ -15641,6 +15717,37 @@ Claude; nada está aprobado.
   cerrarla se corre la medición. *(02-12-2026 · lo propuso Claude · decide Yesid)*
   → *El 02-12 Yesid encendió la bandera (`QUALITY_GATE_ENABLED=1`) y desplegó el #1392:
   la semana va del 02-12 al 09-12. Los números se deciden al cerrarla.*
+  → *07-12-2026, lo vio Claude* (no es una decisión). La medición de tiempos del PC, de
+  7:56 a 11:20: de 35 escritos que hizo la IA, Claude escribió 22, con 35,5 s por
+  llamada (Groq tardaba 8,8 s el 01-12, sin el gate). No se cambió la IA principal: con la
+  bandera, el gate manda primero a Claude, que es la IA de pago, toda glosa de FAMISANAR,
+  POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las demás de las
+  Fuerzas Militares, y la de las demás entidades desde $ 1 millón, ratificada o
+  extemporánea, con dos códigos o más, sin código o de más de 800 letras
+  (`ia_router.enrutar`). La guía de F6 no lo decía cuando Yesid encendió la bandera; ya lo
+  dice. Va contra G-24 («no le mete un peso más … a Anthropic hasta que el motor funcione
+  al 100 %») si la semana gasta más de lo que él quiera pagar: cuánto va lo dice
+  `MEDIR_QUALITY_GATE.cmd`, que solo lee y se puede correr antes del 09-12. *Decide Yesid:*
+  seguir la semana hasta el 09-12, o apagar el gate antes con el archivo de la reversa
+  (`docs/QUALITY_GATE_F6.md`). *Mientras tanto:* la bandera sigue como él la dejó.
+  → *07-12-2026, la medición que corrió Yesid* (`MEDIR_QUALITY_GATE.cmd`, del 02-12 al
+  07-12 frente al 26-11 a 01-12; no es una decisión):
+  - 336 análisis, 267 con la bandera. NO LISTO: 40,8 % (antes 37,2 %), y 99 los puso el
+    gate.
+  - Claude: 59 llamadas y US$ 5,82, unos 10 centavos cada una. Antes, ninguna.
+  - Segundos por análisis: 25,9 (antes 16,3). Llamadas a la IA por análisis: 2,09 (antes
+    1,81).
+  - El gate corrió 312 veces: aprobó 186 y no aprobó 126. Lo que más falló: citas (169),
+    citas truncadas (105), referencias colgantes (100), contratos inventados (59) y valores
+    inventados (42).
+  - El primer criterio de arriba (los NO LISTO del gate, revisados, tenían razón) todavía
+    no se puede juzgar con esos números. Desde ese día la medición nombra las citas que el
+    gate dio por inválidas, para ver si son normas inventadas o normas de verdad que le
+    faltan al corpus.
+  → *07-12-2026, Yesid, con esos números a la vista:* «dejelo hasta el 09-12, siga con lo
+  pendiente». La bandera sigue encendida hasta el 09-12, como estaba previsto. Al cerrar
+  la semana se corre otra vez `MEDIR_QUALITY_GATE.cmd`, ya con las citas inválidas, y él
+  decide con eso si se queda. *(07-12-2026 · este chat)*
 - **P-296 · El aging por pagador (F10): qué cuenta como pendiente de pago y de dónde sale
   la fecha de pago.** El plan pide «el promedio de días hasta el pago», pero el motor no
   guarda la fecha de pago (PU-30.4). `tools\AGING_POR_PAGADOR.cmd` (guía

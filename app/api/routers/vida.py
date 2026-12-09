@@ -8,11 +8,15 @@ tocar la generación de dictámenes ni ningún endpoint previo.
   GET /vida/celebraciones → victorias recientes del gestor para festejar
 """
 
-from __future__ import annotations
+# NOTA (07-12-2026, Fase 3.4 de la auditoría): este módulo ya NO usa
+# `from __future__ import annotations`. Con las anotaciones como texto, FastAPI 0.115
+# no las resuelve a través del tope por minuto (@limiter.limit) y el motor no
+# arranca («ForwardRef('UploadFile')»). Es lo mismo que ya dice credenciales.py.
 
 from datetime import timedelta, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, Request
+from app.core.rate_limit import limiter
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
@@ -202,7 +206,11 @@ _PROMPT_OCR = (
 
 
 @router.post("/ocr-imagen")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("20/minute")
 async def ocr_imagen(
+    request: Request,
     archivo: UploadFile = File(...),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
