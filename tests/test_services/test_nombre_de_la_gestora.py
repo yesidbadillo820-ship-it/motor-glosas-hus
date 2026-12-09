@@ -7,8 +7,8 @@ Lo que se cuida:
   · sin opciones, la herramienta solo lee;
   · el piloto cambia UN registro, el más viejo; «--arreglar», todos;
   · solo cambia el nombre de quien auditó: lo demás del registro queda igual;
-  · cada cambio queda en «Auditoría», y «--deshacer» lo devuelve, salvo lo que alguien
-    haya cambiado después;
+  · cada cambio queda en «Registro de actividad», y «--deshacer» lo devuelve, salvo lo que
+    alguien haya cambiado después;
   · la importación del consolidado ya no vuelve a escribir «VANESSA OSPINA».
 
 Las facturas son de juguete.

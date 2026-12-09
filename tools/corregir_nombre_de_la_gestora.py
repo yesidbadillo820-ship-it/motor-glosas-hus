@@ -7,7 +7,7 @@ herramienta con piloto».
 
 Cambia solo el nombre de quien auditó (columna `auditor`) en las facturas y en los
 eventos de la pre-auditoría. No toca la plata, ni el estado, ni nada más. Las reglas
-están en app/services/nombre_de_la_gestora.py, y cada cambio queda en «Auditoría».
+están en app/services/nombre_de_la_gestora.py, y cada cambio queda en «Registro de actividad».
 
 Corre en el PC del motor. SOLO LEE, salvo que se le pase --piloto, --arreglar o
 --deshacer.

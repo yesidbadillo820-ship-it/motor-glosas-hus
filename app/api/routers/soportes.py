@@ -51,8 +51,8 @@ router = APIRouter(prefix="/soportes-auto", tags=["soportes-auto"])
 
 #: 09-12-2026 (P-159, G-73: «B: confirmo todas»). Los soportes de la factura (la historia
 #: clínica, la epicrisis) los abre quien trabaja la glosa: el gestor, coordinación y
-#: administración. El usuario de consulta no. Cada apertura sigue quedando en «Auditoría»
-#: (VER_SOPORTE_FACTURA).
+#: administración. El usuario de consulta no. Cada apertura sigue quedando en el «Registro de
+#: actividad» (VER_SOPORTE_FACTURA).
 NO_LOS_ABRE_CONSULTA = (
     "Los soportes de la factura (la historia clínica, la epicrisis) no los abre el usuario "
     "de consulta (P-159). Los abren el gestor, coordinación y administración."

@@ -10,7 +10,7 @@ Yesid, 09-12-2026 (G-73: «B: confirmo todas»): «Corregir con una herramienta 
 piloto». Aquí están las reglas; la herramienta es `tools/corregir_nombre_de_la_gestora.py`.
 
 Se cambia solo la columna `auditor` de `preaud_facturas` y de `preaud_factura_eventos`.
-Cada cambio queda en «Auditoría» (CORREGIR_NOMBRE_GESTORA), con el nombre de antes, y
+Cada cambio queda en «Registro de actividad» (CORREGIR_NOMBRE_GESTORA), con el nombre de antes, y
 `deshacer` lo devuelve, salvo que alguien lo haya cambiado después.
 """
 
@@ -26,7 +26,7 @@ NOMBRES_QUE_SE_CORRIGEN = {"VANESSA OSPINA": "VANESA OSPINA"}
 ACCION = "CORREGIR_NOMBRE_GESTORA"
 ACCION_DESHECHA = "CORREGIR_NOMBRE_GESTORA_DESHECHO"
 
-#: Las dos tablas, con el nombre que va en la nota de «Auditoría».
+#: Las dos tablas, con el nombre que va en la nota de «Registro de actividad».
 TABLAS = (
     (FacturaPreauditoriaRecord, "preaud_facturas"),
     (FacturaEventoRecord, "preaud_factura_eventos"),

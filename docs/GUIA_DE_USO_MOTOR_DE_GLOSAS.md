@@ -2241,7 +2241,8 @@ factura. El motor los lee del servidor de radicación y **no cambia nada en ese
 servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta no ve «Volver a
 armar el índice» ni «Subir un .zip», y desde el 09-12-2026 (P-159) tampoco abre los
 soportes ni los lista por factura: son la historia clínica y la epicrisis del paciente.
-Los abren el gestor, coordinación y administración, y cada apertura queda en «Auditoría».
+Los abren el gestor, coordinación y administración, y cada apertura queda en el «Registro
+de actividad».
 
 | Parte | Botones | Qué hace |
 |---|---|---|
