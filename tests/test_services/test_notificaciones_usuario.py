@@ -16,6 +16,7 @@ from app.models.db import (
     PlantillaGoldRecord,
 )
 from app.services.notificaciones_usuario import (
+    _de_quien,
     _glosas_criticas,
     _glosas_texto_fijo_listas,
     _glosas_vencidas,
@@ -38,6 +39,12 @@ def db_session():
 
 
 EMAIL = "ana@hus.com"
+#: P-305 (G-73): la campana usa «Las mías» de la Bandeja, que se arma con el usuario.
+ANA = SimpleNamespace(email=EMAIL, nombre="Ana", equipo=None, rol="AUDITOR")
+
+
+def _mias(db):
+    return _de_quien(db, ANA)
 
 
 def _g(db, **kw):
@@ -63,36 +70,74 @@ def _g(db, **kw):
 class TestCriticas:
     def test_sin_criticas(self, db_session):
         _g(db_session, dias_restantes=10)
-        assert _glosas_criticas(db_session, EMAIL) == 0
+        assert _glosas_criticas(db_session, _mias(db_session)) == 0
 
     def test_detecta_glosa_a_2d(self, db_session):
         _g(db_session, dias_restantes=2)
-        assert _glosas_criticas(db_session, EMAIL) == 1
+        assert _glosas_criticas(db_session, _mias(db_session)) == 1
 
     def test_solo_cuenta_mis_glosas(self, db_session):
         _g(db_session, dias_restantes=2, auditor_email="otro@hus.com")
-        assert _glosas_criticas(db_session, EMAIL) == 0
+        assert _glosas_criticas(db_session, _mias(db_session)) == 0
 
 
 class TestVencidas:
     def test_detecta_vencida(self, db_session):
         _g(db_session, dias_restantes=-3)
-        assert _glosas_vencidas(db_session, EMAIL) == 1
+        assert _glosas_vencidas(db_session, _mias(db_session)) == 1
 
     def test_pendiente_no_vencida(self, db_session):
         _g(db_session, dias_restantes=5)
-        assert _glosas_vencidas(db_session, EMAIL) == 0
+        assert _glosas_vencidas(db_session, _mias(db_session)) == 0
 
 
 class TestTextoFijoListas:
     def test_detecta_con_modelo_texto_fijo(self, db_session):
         _g(db_session, modelo_ia="pre-analisis/texto_fijo/RATIFICADA")
-        items = _glosas_texto_fijo_listas(db_session, EMAIL)
+        items = _glosas_texto_fijo_listas(db_session, _mias(db_session))
         assert len(items) == 1
 
     def test_ignora_IA_normal(self, db_session):
         _g(db_session, modelo_ia="anthropic/claude-sonnet")
-        assert _glosas_texto_fijo_listas(db_session, EMAIL) == []
+        assert _glosas_texto_fijo_listas(db_session, _mias(db_session)) == []
+
+
+class TestLaCampanaConLasMias:
+    """P-305 (Yesid, 09-12-2026): «Así, y la campana con "Las mías"». Antes contaba
+    solo las del correo del gestor con estado PENDIENTE, y las glosas nacen RADICADA."""
+
+    def test_la_radicada_en_juego_cuenta(self, db_session):
+        _g(db_session, estado="RADICADA", dias_restantes=2)
+        assert _glosas_criticas(db_session, _mias(db_session)) == 1
+
+    def test_la_de_un_companero_del_equipo_cuenta(self, db_session):
+        from app.models.db import UsuarioRecord
+
+        db_session.add_all(
+            [
+                UsuarioRecord(email=EMAIL, nombre="Ana", rol="AUDITOR", activo=1, equipo="EPS"),
+                UsuarioRecord(
+                    email="beto@hus.com", nombre="Beto", rol="AUDITOR", activo=1, equipo="EPS"
+                ),
+            ]
+        )
+        db_session.commit()
+        _g(db_session, auditor_email="beto@hus.com", dias_restantes=-2)
+        ana = SimpleNamespace(email=EMAIL, nombre="Ana", equipo="EPS", rol="AUDITOR")
+        assert _glosas_vencidas(db_session, _de_quien(db_session, ana)) == 1
+
+    def test_la_ya_radicada_en_la_entidad_no_cuenta(self, db_session):
+        _g(
+            db_session,
+            estado="RADICADA_EN_EPS",
+            workflow_state="RADICADA_EN_EPS",
+            dias_restantes=-2,
+        )
+        assert _glosas_vencidas(db_session, _mias(db_session)) == 0
+
+    def test_la_copia_oculta_por_repetida_no_cuenta(self, db_session):
+        _g(db_session, estado="DUPLICADA_OCULTA", dias_restantes=-2)
+        assert _glosas_vencidas(db_session, _mias(db_session)) == 0
 
 
 class TestMenciones:

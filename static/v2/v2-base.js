@@ -1086,7 +1086,7 @@
     // 12-11-2026 (PN-34): solo coordinación y administración, que son los que
     // el motor deja leer el registro. A consulta le salía en el menú y adentro
     // solo había errores.
-    { id: 'audit', g: 'admin', t: 'Auditoría', ico: 'ojo', quien: 'coord' },
+    { id: 'audit', g: 'admin', t: 'Registro de actividad', ico: 'ojo', quien: 'coord' },
     // 12-11-2026 (PN-35): el gestor la mira (31-08: «que los gestores tengan
     // permisos para mirar»). Consulta no: el motor no lo deja, y adentro solo
     // le salía «no tiene permiso».

@@ -30,6 +30,7 @@ from app.database import Base, get_db
 from app.models.db import (
     ROL_AUDITOR,
     ROL_COORDINADOR,
+    ROL_SUPER_ADMIN,
     AdjuntoConciliacionRecord,
     AuditLogRecord,
     ComentarioGlosaRecord,
@@ -511,7 +512,21 @@ class TestLaListaSigueLiviana:
 # ─── Sacar de la papelera para siempre ─────────────────────────────────────
 
 
+ADMINISTRACION = UsuarioRecord(
+    id=3, email="admin@ejemplo.test", rol=ROL_SUPER_ADMIN, activo=1, nombre="Administración"
+)
+
+
 class TestPurgar:
+    """«Borrar para siempre» es de administración (P-201, G-73); borra coordinación."""
+
+    @staticmethod
+    def _como_administracion():
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        app.dependency_overrides[get_usuario_actual] = lambda: ADMINISTRACION
+
     def test_a_mano_queda_anotado_con_la_factura_y_quien_la_habia_borrado(
         self, db_session, cliente
     ):
@@ -520,6 +535,7 @@ class TestPurgar:
         pid = cliente.delete(f"/glosas/{g.id}", params={"motivo": "duplicada"}).json()[
             "papelera_id"
         ]
+        self._como_administracion()
         assert cliente.delete(f"/papelera/{pid}").status_code == 200
         (rastro,) = _rastro(db_session, "PURGAR_PAPELERA")
         for parte in (
@@ -532,6 +548,7 @@ class TestPurgar:
         assert db_session.query(GlosaEliminadaRecord).count() == 0
 
     def test_purgar_lo_que_no_esta(self, cliente):
+        self._como_administracion()
         assert cliente.delete("/papelera/12345").status_code == 404
 
 

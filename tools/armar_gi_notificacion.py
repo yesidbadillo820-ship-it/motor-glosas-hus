@@ -20,11 +20,20 @@ Sobre la hoja INICIAL del consolidado de glosas (por ejemplo 09_SEPTIEMBRE.xlsx)
      no se inventa una fecha. Si la fecha o el medio ya estaban escritos, se
      dejan como estan.
   4. Arma el paquete de cada GI, como el GI-33-5487-2026:
-       <raiz>\\<GI>\\SOPORTES\\   los pantallazos de esas facturas
+       <raiz>\\<GI>\\SOPORTES\\   los pantallazos de esas facturas, con el
+                                 nombre corto: HUS570247.png (P-242)
        <raiz>\\<GI>\\<GI>.pdf     la evidencia en un solo PDF
+     Si esa carpeta ya es el paquete de otras facturas (de otra entidad, como
+     el GI-33-5531-2026 del Dispensario el 07-10), no la toca: lo dice y no
+     crea ni cambia nada (P-11).
   5. Guarda el Excel como <nombre>_GI.xlsx junto al original (el original no
      se toca) y, al lado, <nombre>_GI_CONTROL.xlsx: factura por factura, con y
      sin evidencia, una hoja por GI.
+
+Una carpeta de la red (\\\\Prime\\...) se lee en su forma larga, \\\\?\\UNC\\...:
+escrita corta, un pantallazo dentro de SOPORTES de un GI de octubre llega a 261
+letras, Windows no pasa de 259 y el bot no lo ve (P-12). Con la letra Z: no hace
+falta.
 
 USO (PowerShell, sesion normal, sin administrador):
     cd C:\\motor-glosas\\repo
@@ -79,6 +88,37 @@ SALTAR = {".git", "node_modules", "node", "__pycache__", "debug_screenshots", ".
 RE_VCO = re.compile(r"^HUS0*(\d+)_cierre(?: \(\d+\))?\.png$", re.IGNORECASE)
 RE_SIMED = re.compile(r"^HUS0*(\d+)_(\d{8})_\d{6}(?:_[^.]*)?\.png$", re.IGNORECASE)
 IMAGENES = {".png", ".jpg", ".jpeg"}
+RE_GI = re.compile(r"^G[IR]-\d+-\d+-\d{4}$", re.IGNORECASE)
+# P-242 (Yesid, 23-11-2026, confirmado el 09-12 en G-73): en <GI>\SOPORTES el
+# pantallazo lleva solo el prefijo y el número de la factura, «HUS570247.png», y no
+# el nombre con que lo guarda el robot del SIMED (HUS570247_20261123_102904.png).
+# Si una factura trae dos pantallazos distintos en el mismo GI, el segundo es
+# «HUS570247 (2).png».
+RE_SOPORTE_GI = re.compile(r"^HUS0*(\d+)(?: \(\d+\))?\.(?:png|jpe?g)$", re.IGNORECASE)
+
+
+def forma_larga(ruta: Path | str, es_windows: bool | None = None) -> Path:
+    """P-12 (G-73): una carpeta de la red se lee como «\\\\?\\UNC\\Prime\\...», que no
+    tiene el tope de 259 letras de Windows. Lo demás (la Z:, Documentos) queda igual.
+
+    Es la regla de `ruta_larga` del motor (app/services/respuestas_glosa_enviadas.py)
+    para las rutas de red; una prueba cuida que digan lo mismo."""
+    texto = str(ruta)
+    if not (os.name == "nt" if es_windows is None else es_windows):
+        return Path(texto)
+    if texto.startswith("\\\\") and not texto.startswith("\\\\?\\"):
+        return Path("\\\\?\\UNC\\" + texto[2:])
+    return Path(texto)
+
+
+def nombre_en_soportes(num: str, origen: Path, vez: int = 1) -> str:
+    """El nombre del pantallazo dentro de <GI>\\SOPORTES (P-242): HUS570247.png."""
+    otra = f" ({vez})" if vez > 1 else ""
+    return f"HUS{num}{otra}{origen.suffix.lower()}"
+
+
+def es_soportes_de_un_gi(carpeta: Path) -> bool:
+    return carpeta.name.upper() == "SOPORTES" and bool(RE_GI.match(carpeta.parent.name))
 
 
 @contextmanager
@@ -198,7 +238,60 @@ def indexar(raices: list[Path]) -> dict[str, dict[str, list[Evidencia]]]:
                 except ValueError:
                     continue  # adorno: un nombre con una fecha que no existe no es evidencia
                 idx["DISPENSARIO"].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
+                continue
+            # La copia con el nombre corto (P-242) solo cuenta dentro del SOPORTES de un
+            # GI: así, correr el bot otra vez no pierde el pantallazo. Su fecha es la del
+            # archivo, que la copia trae del original. El nombre no dice la entidad,
+            # pero la factura sí: entra en las dos y la busca solo su fila.
+            m = RE_SOPORTE_GI.match(e.name)
+            if m and es_soportes_de_un_gi(carpeta):
+                try:
+                    f = datetime.fromtimestamp(e.stat().st_mtime).date()
+                except OSError:
+                    continue  # adorno: un archivo que no se deja mirar no es evidencia
+                for ent in idx:
+                    idx[ent].setdefault(m.group(1), []).append(Evidencia(Path(e.path), f))
     return idx
+
+
+def _de_quien(nombres: list[str]) -> str:
+    """Por el nombre que les pone cada robot, de qué entidad son unos pantallazos."""
+    if any(RE_SIMED.match(n) for n in nombres):
+        return " (por el nombre, del Dispensario)"
+    if any(RE_VCO.match(n) for n in nombres):
+        return " (por el nombre, de COOSALUD)"
+    return ""
+
+
+def paquete_ajeno(carpeta_gi: Path, gi: str, propias: set[str]) -> str | None:
+    """P-11 (G-73): ¿armar aquí el paquete reemplazaría o revolvería el de otras facturas?
+
+    El 07-10 casi se pisa el GI-33-5531-2026.pdf del Dispensario al armar con ese
+    mismo número las de COOSALUD. Una carpeta es de otro paquete si su SOPORTES trae
+    pantallazos de facturas que no son de estas filas, o si ya tiene el <GI>.pdf y
+    SOPORTES no tiene pantallazos (no se sabe de qué facturas es ese PDF).
+    Devuelve el motivo, o None si se puede armar."""
+    soportes = carpeta_gi / "SOPORTES"
+    try:
+        imagenes = (
+            [p.name for p in soportes.iterdir() if p.suffix.lower() in IMAGENES]
+            if soportes.is_dir()
+            else []
+        )
+    except OSError as err:
+        return f"no se deja mirar ({err})"
+    ajenas = sorted({n for nombre in imagenes if (n := numero(nombre)) and n not in propias})
+    if ajenas:
+        de_ellas = [nombre for nombre in imagenes if numero(nombre) in ajenas]
+        lista = ", ".join(f"HUS{n}" for n in ajenas[:5]) + (" ..." if len(ajenas) > 5 else "")
+        return (
+            f"ya es el paquete de otras facturas{_de_quien(de_ellas)}: su SOPORTES trae "
+            f"pantallazos de {len(ajenas)} que no son de estas filas ({lista})"
+        )
+    pdf = carpeta_gi / f"{gi}.pdf"
+    if pdf.is_file() and not imagenes:
+        return f"ya tiene {pdf.name} y su SOPORTES no tiene pantallazos: no se sabe de quién es"
+    return None
 
 
 def elegir(
@@ -239,6 +332,14 @@ def buscar_excel() -> list[Path]:
                 if not p.stem.upper().endswith(("_GI", "_CONTROL")):
                     hallados.setdefault(p.resolve(), p)
     return sorted(hallados.values(), key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def _en(ruta: Path, carpeta: Path) -> bool:
+    """¿El archivo esta directamente en esa carpeta?"""
+    try:
+        return ruta.parent.resolve() == carpeta.resolve()
+    except OSError:
+        return False
 
 
 def copiar(origen: Path, destino: Path) -> None:
@@ -318,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
         "control vuelve al motor (va con --gi-coosalud; lo pone la pagina del paquete)",
     )
     a = ap.parse_args(argv)
+    a.raiz = forma_larga(a.raiz)
+    a.buscar_tambien = [forma_larga(p) for p in a.buscar_tambien]
 
     if a.proceso is not None:
         if not a.gi_coosalud or a.excel or a.gi_dispensario:
@@ -327,6 +430,15 @@ def main(argv: list[str] | None = None) -> int:
     gis = {"DISPENSARIO": a.gi_dispensario, "COOSALUD": a.gi_coosalud}
     if not any(gis.values()):
         ap.error("falta --gi-dispensario y/o --gi-coosalud")
+    if (
+        a.gi_dispensario
+        and a.gi_coosalud
+        and a.gi_dispensario.strip().upper() == a.gi_coosalud.strip().upper()
+    ):
+        ap.error(
+            f"el mismo GI ({a.gi_coosalud}) no puede ser del Dispensario y de COOSALUD: "
+            "las dos irian a la misma carpeta y un paquete pisaria al otro (P-11)"
+        )
     if a.excel:
         excel = a.excel
     else:
@@ -405,6 +517,27 @@ def main(argv: list[str] | None = None) -> int:
         print("\nNo hay filas vacias que llenar: no se creo ni se cambio nada.")
         return 0
 
+    # P-11 (G-73): antes de escribir nada, que ninguna carpeta de GI sea el paquete de
+    # otras facturas. El bot no reemplaza ni revuelve el paquete de otra entidad.
+    choques = []
+    for ent, gi in gis.items():
+        if gi and filas[ent]:
+            propias = {n for r in filas[ent] if (n := numero(ws.cell(r, c_fac).value))}
+            motivo = paquete_ajeno(a.raiz / gi, gi, propias)
+            if motivo:
+                choques.append((gi, ent, motivo))
+    if choques:
+        print()
+        for gi, ent, motivo in choques:
+            print(f"NO SE ARMA {gi} ({ent}): la carpeta {a.raiz / gi} {motivo}.")
+        print("Este bot no reemplaza ni revuelve el paquete de otra entidad (P-11).")
+        print("Para armar el GI aparte, en otra carpeta, sin dejar de buscar los pantallazos:")
+        for gi, ent, _ in choques:
+            otra = a.raiz / f"GI {ent} {date.today():%d-%m-%Y}"
+            print(f'  --raiz "{otra}" --buscar-tambien "{a.raiz}"')
+        print("No se creo ni se cambio nada.")
+        return 2
+
     raices: list[Path] = []
     for p in [a.raiz, *a.buscar_tambien, *(e for e in EVIDENCIAS_ROBOT if e.is_dir())]:
         if p.resolve() not in {q.resolve() for q in raices}:
@@ -426,6 +559,9 @@ def main(argv: list[str] | None = None) -> int:
         soportes.mkdir(parents=True, exist_ok=True)
         control = []
         paginas: dict[str, Path] = {}
+        hecho: dict[Path, Path] = {}  # el pantallazo -> su copia con el nombre corto
+        usados: set[str] = set()
+        renombrados: set[Path] = set()
         con = sin = alertas = 0
         for r in filas[ent]:
             fac = ws.cell(r, c_fac).value
@@ -434,6 +570,7 @@ def main(argv: list[str] | None = None) -> int:
             cands = idx[ent].get(num, []) if num else []
             ev, nota = elegir(cands, glosa, como_fecha(ws.cell(r, c_rad).value))
             ws.cell(r, c_gi).value = gi
+            fuente = ev.ruta if ev else None
             if ev:
                 if vacia(ws.cell(r, c_fno).value) and vacia(ws.cell(r, c_med).value):
                     ws.cell(r, c_fno).value = datetime(ev.fecha.year, ev.fecha.month, ev.fecha.day)
@@ -442,8 +579,26 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     # Lo que el auditor ya escribio no se toca.
                     nota = ("YA TENIA FECHA O MEDIO: se dejo lo que habia. " + nota).strip()
-                destino = soportes / ev.ruta.name
-                copiar(ev.ruta, destino)
+                if ev.ruta in hecho:
+                    destino = hecho[ev.ruta]  # la misma factura en otra fila: ya esta
+                else:
+                    vez = 1
+                    nombre = nombre_en_soportes(num, ev.ruta)
+                    while nombre in usados:
+                        vez += 1
+                        nombre = nombre_en_soportes(num, ev.ruta, vez)
+                    usados.add(nombre)
+                    destino = soportes / nombre
+                    if _en(ev.ruta, soportes) and ev.ruta != destino and not destino.exists():
+                        # El que el auditor puso a mano en SOPORTES toma el nombre corto:
+                        # es el mismo pantallazo, con el nombre que pidio (P-242).
+                        ev.ruta.rename(destino)
+                        renombrados.add(ev.ruta)
+                    else:
+                        copiar(ev.ruta, destino)
+                    hecho[ev.ruta] = destino
+                if ev.ruta in renombrados:
+                    fuente = destino
                 paginas[destino.name] = destino
                 con += 1
                 alertas += bool(nota)
@@ -461,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
                     ev.fecha if ev else None,
                     ", ".join(f.strftime("%d/%m/%Y") for f in otras_fechas) or None,
                     nota or None,
-                    str(ev.ruta) if ev else None,
+                    str(fuente) if fuente else None,
                 ]
             )
 

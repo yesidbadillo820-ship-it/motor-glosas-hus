@@ -2,6 +2,10 @@
 al cerebro IA. Las RATIFICADA ya traen TEXTO FIJO → NO deben gastar
 tokens/tiempo en la IA, pero SÍ deben salir en el Excel-respuesta.
 Headers tomados del archivo real del DGH del usuario.
+
+Salvo la de una aseguradora o una ARL: su ratificada la contesta el motor, que
+analiza el motivo (DS-13, 25-08-2026). P-275, Yesid el 09-12-2026 (G-73): la
+importación ya no le escribe la plantilla.
 """
 
 from io import BytesIO
@@ -69,12 +73,14 @@ _HDR_RAT = [
     "OBSERVACION RECEPCION",
     "TECNICO QUE RECEPCIONO",
 ]
+MUNDIAL = "U220154 - COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT"
+COOSALUD = "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD S.A. SUBSIDIADO"
 _ROW_RAT = [
     "EQUIPO ASEGURADORAS",
     "04/05/2026",
     "29/04/2026",
     "29/04/2026",
-    "U220154 - COMPAÑIA MUNDIAL DE SEGUROS S.A. SOAT",
+    COOSALUD,
     "HUS0000469342",
     "174697",
     " 4.081.405 ",
@@ -100,7 +106,7 @@ def db_session():
         eng.dispose()
 
 
-def _excel() -> bytes:
+def _excel(entidad_ratificada: str = COOSALUD) -> bytes:
     wb = Workbook()
     wi = wb.active
     wi.title = "INICIAL"
@@ -110,7 +116,7 @@ def _excel() -> bytes:
     wr = wb.create_sheet("RATIFICADA")
     wr.append(["ENTREGA GLOSA RATIFICADA"])
     wr.append(_HDR_RAT)
-    wr.append(_ROW_RAT)
+    wr.append([entidad_ratificada if v == COOSALUD else v for v in _ROW_RAT])
     out = BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -138,3 +144,16 @@ def test_ratificada_no_va_a_ia_pero_si_al_excel(db_session):
     assert r.glosas_ids_para_auto_responder == [rad.id]
     assert rat.id in r.glosas_ids_todas
     assert rat.id not in r.glosas_ids_para_auto_responder
+
+
+def test_la_ratificada_de_una_aseguradora_la_contesta_el_motor(db_session):
+    """P-275: entra RATIFICADA, sin la plantilla, y va al motor como las iniciales."""
+    r = RecepcionService(db_session).procesar_excel(_excel(MUNDIAL))
+
+    assert r.ratificadas == 1
+    rat = db_session.query(GlosaRecord).filter(GlosaRecord.factura == "HUS0000469342").first()
+    assert rat.estado == "RATIFICADA"
+    assert rat.etapa_recepcion == "RATIFICADA", "el motor la rehace como ratificación"
+    assert "RESPUESTA A GLOSA RATIFICADA" not in (rat.dictamen or "").upper()
+    assert rat.id in r.glosas_ids_para_auto_responder
+    assert rat.id in r.glosas_ids_todas

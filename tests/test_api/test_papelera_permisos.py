@@ -27,6 +27,7 @@ from app.database import Base, get_db
 from app.models.db import (
     ROL_AUDITOR,
     ROL_COORDINADOR,
+    ROL_SUPER_ADMIN,
     ROL_VIEWER,
     GlosaEliminadaRecord,
     UsuarioRecord,
@@ -95,7 +96,8 @@ class TestElGestorPuedeMirar:
 
 
 class TestMirarNoEsTocar:
-    """Restaurar y purgar reviven o destruyen registros: siguen de coordinación."""
+    """Restaurar revive un registro: sigue de coordinación. Borrar para siempre lo
+    destruye: desde el 09-12-2026 es solo de administración (P-201, G-73)."""
 
     def test_auditor_no_puede_restaurar(self, db_session, limpiar_overrides):
         r = _cliente(db_session, ROL_AUDITOR).post("/papelera/1/restaurar")
@@ -105,13 +107,20 @@ class TestMirarNoEsTocar:
     def test_auditor_no_puede_purgar(self, db_session, limpiar_overrides):
         assert _cliente(db_session, ROL_AUDITOR).delete("/papelera/1").status_code == 403
 
-    def test_coordinacion_conserva_todo(self, db_session, limpiar_overrides):
+    def test_coordinacion_mira_y_restaura(self, db_session, limpiar_overrides):
         c = _cliente(db_session, ROL_COORDINADOR)
         assert c.get("/papelera/").status_code == 200
         assert c.post("/papelera/1/restaurar").status_code == 200
-        # Restaurada: purgar esa entrada ya no aplica, pero el permiso sí pasa
-        # el chequeo de rol (404 = no existe, no 403 = prohibido).
-        assert c.delete("/papelera/1").status_code in (200, 404)
+
+    def test_coordinacion_no_borra_para_siempre(self, db_session, limpiar_overrides):
+        """P-201 (Yesid, 09-12-2026): «Borrar para siempre» solo de administración."""
+        r = _cliente(db_session, ROL_COORDINADOR).delete("/papelera/1")
+        assert r.status_code == 403
+        assert db_session.query(GlosaEliminadaRecord).count() == 1, "sigue en la papelera"
+
+    def test_administracion_borra_para_siempre(self, db_session, limpiar_overrides):
+        assert _cliente(db_session, ROL_SUPER_ADMIN).delete("/papelera/1").status_code == 200
+        assert db_session.query(GlosaEliminadaRecord).count() == 0
 
 
 class TestElViewerSigueAfuera:
