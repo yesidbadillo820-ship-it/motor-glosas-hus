@@ -1026,7 +1026,7 @@ Yesid pidió quitarlo por la tarde.
 | **Lo que el motor leyó en la glosa** | El código, el concepto y el valor objetado. |
 | **Contrato y tarifa** | El contrato que rige y la tarifa pactada, o por qué no se puede afirmar. Desde el 01-12-2026 dice «Contrato vigente» solo si hay uno que rige; si terminó o no hay contrato, dice «Contrato». |
 | **Patrón** | Si la glosa tiene un texto fijo, por ejemplo una ratificación o una extemporánea. |
-| **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. |
+| **Defensa técnica** | El resumen: código, etapa, términos, valor y paciente. Si el texto de la glosa dice que es ratificación («RATIFICA», «MANTIENE LA GLOSA») y se marcó «Inicial», manda el texto, y desde el 09-12-2026 (P-105) el letrero lo dice: «⚠️ ETAPA: RATIFICACIÓN DETECTADA · se tomó como ratificación, aunque se marcó «Inicial»». Si no lo es, corrija el texto y vuelva a analizar. |
 | **El veredicto** | LISTO, «LISTO — antes de radicar, complete» o NO LISTO, con lo que falta. Si la glosa trae varios códigos y alguno quedó sin contestar, es NO LISTO y la glosa queda «en revisión», no «respondida». |
 | **El dictamen** | El escrito completo, con su fecha. Debajo, **«Antes de radicar, léalo como el auditor de la entidad»**: los puntos por los que la entidad lo tumbaría. Y los recuadros amarillos **«… LO DECIDE EL AUDITOR»** (un cobro doble, una diferencia de cantidades, una tarifa que le da la razón a la entidad, la aseguradora del SOAT que dice que ya agotó la póliza): son para usted. Se ven en pantalla, pero no salen en el PDF, ni en el Excel, ni en el Formato DGH, ni en lo que se copia. |
 | **Revise** | Avisos: por ejemplo, cuando ya hay otra glosa guardada con el mismo texto, o los PDF que usted subió y no se leyeron. |
@@ -1789,8 +1789,16 @@ Cada tarjeta (vencidas, críticas, alerta alta, preventivas) dice su umbral en d
 hábiles. Lo toma del motor, el mismo que sale arriba: «3 días o menos» para las
 críticas desde el 04-11-2026 (PN-24).
 
-**Las glosas sin fecha de recepción no tienen plazo** (no salen vencidas ni por
-vencer). El 13-11-2026 eran 3.082, contestadas en «Analizar glosa» cuando la fecha era
+**La glosa que no tiene fecha de recepción pero sí la de radicación de la factura** se
+cuenta desde la radicación, del lado prudente: puede salir crítica antes de tiempo, nunca
+tarde. Desde el 09-12-2026 (P-95) su fecha en la tabla lleva debajo el rótulo **«sin fecha
+de recepción»**, y al pasar el mouse dice de dónde se contó. Al ponerle la fecha de
+recepción, el plazo cuenta desde ahí y el rótulo se quita. Lo mismo en «Lo que vence» de la
+página nueva.
+
+**Las glosas sin fecha de recepción ni de radicación, y sin el plazo que guardó el
+análisis, no tienen plazo** (no salen vencidas ni por vencer). Si el análisis dejó su
+plazo guardado, se cuentan con ese y también llevan el rótulo. El 13-11-2026 eran 3.082, contestadas en «Analizar glosa» cuando la fecha era
 opcional. Para ponerles la de su libro de recepción, sin inventar ninguna (PN-53),
 está la herramienta `tools\fecha_de_recepcion_del_libro.py`, que corre en el PC del
 motor en PowerShell, con la sesión normal y sin administrador:
