@@ -93,6 +93,8 @@ def _analizar(client, monkeypatch, evidencia: dict) -> dict:
 
 
 def test_sin_mapa_de_folios_se_dice_y_por_que(client, monkeypatch):
+    # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+    monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
     datos = _analizar(client, monkeypatch, {"evidencia": "", "error": ERROR_SEXTA_CORRIDA})
     primera = datos["correcciones"][0]
     assert primera.startswith("El auditor forense no pudo leer los folios de los soportes")
@@ -103,6 +105,8 @@ def test_sin_mapa_de_folios_se_dice_y_por_que(client, monkeypatch):
 
 
 def test_con_el_mapa_de_groq_se_dice_que_no_incluye_escaneados(client, monkeypatch):
+    # P-87: la lectura de pago del servidor es del caso difícil; esta prueba mira ese camino.
+    monkeypatch.setattr("app.api.routers.analizar._se_ve_dificil", lambda *a, **k: True)
     evidencia = {
         "evidencia": "• EPI, PÁG 1: mamoplastia de reducción bilateral con drenes.",
         "error": ERROR_SEXTA_CORRIDA,

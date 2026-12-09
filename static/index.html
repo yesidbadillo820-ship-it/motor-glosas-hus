@@ -5977,7 +5977,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
                 <label title="Como va la entidad en el nombre del archivo, según la gestión documental de SINAC">Entidad en el nombre del archivo<input type="text" id="mesa-d-corto" maxlength="80" onchange="mesaGuardarDatosActa()"></label>
                 <!-- EPS o aseguradora (Yesid, 19-10-2026, MC-15): la palabra de
                      la frase del acta, «EN CONCILIACION EPS…» o «… ASEGURADORA…».
-                     El motor la sugiere por la razón social; el gestor la cambia. -->
+                     El motor la sugiere por el NIT en la ficha de entidades y, si
+                     no está, por la razón social (P-73, 09-12-2026), con las ARL y
+                     las aseguradoras; el gestor la cambia. -->
                 <label title="La palabra de la frase del acta: EN CONCILIACION EPS (o ASEGURADORA) ACEPTA / LEVANTA GLOSA">Tipo de entidad<select id="mesa-d-tipo" onchange="mesaGuardarDatosActa()">
                   <option value="">Según la razón social</option>
                   <option value="EPS">EPS</option>
@@ -38121,8 +38123,10 @@ function mesaPintarDatosActa(){
   });
   mesaPintarNombreDelArchivo();
   var tipo = document.getElementById('mesa-d-tipo');
+  // P-73: la sugerencia sale del NIT en la ficha de entidades; si no está, de la razón social.
   if(tipo && tipo.options.length) tipo.options[0].textContent =
-    'Según la razón social (' + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
+    (MESA.tipo_entidad_sugerido_por === 'ficha' ? 'Según la ficha de entidades (' : 'Según la razón social (')
+    + (MESA.tipo_entidad_sugerido || 'EPS') + ')';
   // Una mesa cerrada ya se firmó: su tipo de entidad (y sus frases) no cambian.
   if(tipo){
     tipo.disabled = MESA.estado === 'CERRADA';
