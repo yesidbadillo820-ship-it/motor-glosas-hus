@@ -515,8 +515,18 @@ pero muy corto y resumido».
       la dirección. Lo demás quedó igual, y sigue en una hoja.
     - Del texto que mandó se arreglaron dos cosas de ortografía: «Cúcuta»
       con tilde y «Santander» con mayúscula. Se le dijo.
-  - Los $20 por ítem los aplicó Claude por OT-16; falta que lo confirme
-    para el ISABU.
+  - **El valor lo fijó el auditor: $824.950.** Claude la había armado a $20
+    el ítem ($1.099.320), y él pidió: «y que el valor a cobrar sea 824950».
+    - La que vale es
+      `CUENTA_DE_COBRO_DICIEMBRE_2026_ISABU_SOCICONTROL_824950.docx`:
+      «OCHOCIENTOS VEINTICUATRO MIL NOVECIENTOS CINCUENTA PESOS». Las dos
+      anteriores quedan descartadas.
+    - Solo cambió el párrafo de la suma. El concepto sigue diciendo 54.966
+      ítem.
+    - No dijo cómo sale la cifra. Da $15,01 por ítem; a $15 exactos serían
+      $824.490. Se le avisó.
+    - El Excel resumido se volvió a sacar con el total a cobrar en $824.950
+      y sin el valor por ítem.
   - Los 54.966 incluyen los 3.014 de las últimas tandas, por lo que dijo el
     auditor el 07-12. Comprobados en SIIFA hay 51.952. También se le dijo.
 - **El Excel:** `RESUMEN_CARGUE_SIIFA_07DIC_ISABU.xlsx`, de una sola hoja y
@@ -562,5 +572,5 @@ Los dos archivos quedaron en la carpeta de trabajo del chat y se le mandaron.
 - Confirmar el resultado de las cinco líneas cuando el auditor lo mande, y
   dejar en firme el Word, el Excel y la cuenta de cobro. Si alguna tanda
   tuvo errores, las tres cosas se corrigen con el número que entró.
-- Que el auditor confirme la tarifa por ítem de la cuenta del ISABU: va a
-  $20, como las de las clínicas.
+- Para la próxima cuenta del ISABU: preguntar la tarifa por ítem. Esta fue
+  por un valor que dio el auditor ($824.950), no por una tarifa.

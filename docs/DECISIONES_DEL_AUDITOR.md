@@ -3913,8 +3913,14 @@ fue precisando. Lo propio de cada entidad está en su frente.
       dirección.
       - *Lo propone Claude, sin confirmar:* que las próximas cuentas del
         ISABU vayan también a Socicontrol CTA.
-    - *Lo aplicó Claude, como en las clínicas; falta que lo confirme para el
-      ISABU:* el mismo modelo y a $20 el ítem.
+    - **El valor a cobrar es $824.950.** Claude la había armado a $20 el
+      ítem ($1.099.320), como las de las clínicas. Yesid pidió: «y que el
+      valor a cobrar sea 824950». → *Sin preguntar:* esta cuenta va por
+      $824.950, y el concepto sigue diciendo 54.966 ítem.
+      - No dijo cómo sale esa cifra. Repartida en los 54.966 ítems da $15,01
+        por ítem; a $15 exactos serían $824.490. Se le avisó.
+      - *Sin confirmar:* la tarifa por ítem de una próxima cuenta del ISABU.
+        Se le pregunta cuando llegue.
     - *Lo propuso Claude:* el concepto («Revisión y elaboración de las
       respuestas a glosas y devoluciones, y cargue en la plataforma SIIFA»),
       porque las respuestas de las devoluciones no venían de la clínica.
