@@ -1215,6 +1215,17 @@ está en el repositorio.
 - si trae PDF, siguen PROCESAR, BUSCAR_PENDIENTES, LEER_SOPORTES con `--todas` y
   GLOSADAS_SOPORTES. Con eso se rehacen las 1.344 por buscar.
 
+**Lo que mostró el reconocimiento (09-12, 17:25, en 1:19):**
+- el ZIP trae unos 4.194 PDF y un Excel: los archivos de adentro de los ZIP pasaron de
+  26.401 a 30.596;
+- 4.188 PDF llevan por nombre el número de la factura: 2.456 «999999.pdf» y 1.732 con
+  «CGU» delante. Por las cifras, la hoja ESCANER parece ser su índice (2.521 y 1.726);
+- el origen 2 cuenta ahora 3.051 archivos, por las copias descomprimidas el 20-11.
+
+`relacionar.py` solo reconoce como PDF de factura la forma `D07_<NIT>_número.pdf`. Por eso
+el ZIP de la Clínica todavía no entra en los grupos A a C. Para el grupo D,
+`GLOSADAS_SOPORTES` ya lo busca por el nombre en todos los orígenes.
+
 ## Qué sale del PC y qué no (GC-03)
 
 - **Los programas corren en el PC y no mandan nada a ninguna parte.** No usan OCR

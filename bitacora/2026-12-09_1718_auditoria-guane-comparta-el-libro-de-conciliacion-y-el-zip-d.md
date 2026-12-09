@@ -49,8 +49,29 @@ con la fila de origen de cada dato. Va a
 `D:\AUDITORIA_GUANE_COMPARTA_2026\09_HALLAZGOS_E_INCONSISTENCIAS`. No está en el
 repositorio, porque trae los datos del caso.
 
+**El reconocimiento del ZIP** lo corrió Yesid a las 17:25 y tardó 1:19. Fuente:
+`RESUMEN_PARA_EL_CHAT_20261209_172502.txt`.
+
+- **El origen 4 es un ZIP de 0,17 GB.** Los archivos de adentro de los ZIP pasaron de
+  26.401 a 30.596, así que el ZIP nuevo trae unos 4.194 PDF y un Excel.
+- **Casi todos llevan el número de la factura por nombre.** Hay 2.456 con la forma
+  «999999.pdf» y 1.732 con la forma «AAA999999.pdf», que es la «CGU»: 4.188 en total. La
+  hoja ESCANER tiene 2.521 facturas con número solo y 1.726 con «CGU»: casi seguro es su
+  índice (lo dedujo Claude por las cifras; falta verlo factura por factura).
+- **El origen 2 ahora cuenta 3.051 archivos (0,73 GB), y el 19-11 tenía 23.** Son las
+  copias que se descomprimieron dentro de la descarga original el 20-11. Ya se sabía que
+  el próximo reconocimiento las iba a contar.
+- La muestra de los PDF de adentro de los ZIP salió toda escaneada, sin texto. Casi toda
+  es del origen 1.
+
 #### PENDIENTE
 
+- **Lo que sigue con el ZIP, sin cambiar código:** PROCESAR (las huellas y las páginas de
+  lo nuevo) y GLOSADAS_SOPORTES. Esta última ya busca por el nombre, en todos los
+  orígenes, las glosadas del grupo D, las que no tienen PDF en la descarga de la
+  acreencia. Para las de los grupos B y C, y para pasar por el OCR los PDF de la Clínica,
+  hay que enseñarle a `relacionar.py` los nombres del ZIP. Hay que hacerlo sin mezclar
+  «está en el archivo de la Clínica» con «se envió con la acreencia» (GC-07).
 - **Leer el ZIP como origen 4** (lo que ya decía «LO QUE SIGUE» del 20-11):
   - se copia, sin moverlo, a `D:\download_2026-12-09_CONSOLIDADO_FACTURACION`;
   - se corre el reconocimiento con los cuatro orígenes, que no repite lo ya
