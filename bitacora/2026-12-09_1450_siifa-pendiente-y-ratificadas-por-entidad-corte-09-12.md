@@ -76,10 +76,34 @@ Los plazos y las etapas salen de `tools/siifa_estado_tramite.py`, el valor de
 `siifa_novedades.valor_total` y el grupo de cada respuesta de
 `tools/siifa_preparar_respuestas.py`.
 
+**Se rehicieron con la presentación del bot (09-12).** El auditor mostró la
+hoja RESUMEN de su `RATIFICADAS_SOCORRO_09DIC.xlsx` y la de su
+`PENDIENTES_SOCORRO_09DIC.xlsx`, y pidió: «pero que salgan asi con estos
+datos porque asi no se ven bien». Los cuatro Excel se volvieron a sacar, con
+el mismo nombre:
+- **La hoja RESUMEN son esas dos tablas, tal cual:** por etapa (Etapa, Le toca
+  a, Ítems, Facturas, Valor, Con plazo vencido) y por EPS (EPS, Tipo,
+  Renglones, Facturas, Sin respuesta, Valor). Con el encabezado azul del bot,
+  sin bordes ni celdas combinadas.
+- Las cifras salen de las mismas funciones del bot. Se compararon celda por
+  celda con sus archivos: la tabla por EPS es idéntica en las cuatro, y la
+  tabla por etapa es idéntica en Girón y Guane.
+- **POR_RESPONDER ahora lleva un renglón por registro de SIIFA,** con su
+  número de seguimiento, como las hojas del bot. Si una devolución está
+  varias veces, basta llenar una copia.
+- Las instrucciones pasaron a una hoja aparte, COMO_RESPONDER. Ya no va la
+  hoja REGISTROS_SIIFA: los números están en POR_RESPONDER.
+- **Socorro tiene 4 devoluciones reiteradas, por $5.386.612.** El dato sale de
+  la pantalla del auditor: 215 ítems, 212 facturas y $102.211.536 en total. El
+  detalle de esas 4 no está en el Excel, porque su `RATIFICADAS_SOCORRO` no
+  ha llegado al chat. Se le pidió.
+
 #### PENDIENTE
 - ISABU: cargar las 379 que no entraron el 07-12, y responder las 5 nuevas.
 - El HUS: sus pendientes y sus ratificadas, para armar su Excel.
-- Las ratificadas de Socorro y del ISABU, para completar sus Excel.
+- Socorro: el archivo `RATIFICADAS_SOCORRO_09DIC.xlsx`, para poner el detalle
+  de sus 4 devoluciones reiteradas.
+- ISABU: el informe de sus glosas, para confirmar las ratificadas.
 - Guane: la subsanación de las 4 glosas de GUAN29664.
 - Que las entidades devuelvan su Excel lleno, y armar el cargue de cada una.
 - Pasar a una herramienta del repositorio, con sus pruebas, el armado de este

@@ -3831,9 +3831,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
   - → *Sin preguntar:* un Excel por entidad, `SIIFA_PENDIENTE_<ENTIDAD>_<fecha>.xlsx`,
     con lo que está sin responder y lo ratificado. Cada renglón trae el motivo
     que escribió la EPS.
-  - *Lo aplicó Claude:* las hojas RESUMEN, POR_RESPONDER, RATIFICADAS y
-    REGISTROS_SIIFA; un renglón por devolución distinta, con tres columnas
-    amarillas para el código, el texto y la fecha.
+  - **La hoja RESUMEN lleva las dos tablas del bot, con su presentación.** El
+    09-12-2026 mostró la hoja RESUMEN de `RATIFICADAS_SOCORRO` (Etapa, Le toca
+    a, Ítems, Facturas, Valor) y la de `PENDIENTES_SOCORRO` (EPS, Tipo,
+    Renglones, Facturas, Sin respuesta, Valor), y pidió: «pero que salgan asi
+    con estos datos porque asi no se ven bien». La primera versión traía otro
+    resumen, con cuadros, bordes y notas en celdas combinadas.
+    → *Sin preguntar:* el resumen son esas dos tablas, con el encabezado azul
+    del bot.
+  - *Lo aplicó Claude:* las hojas POR_RESPONDER (un renglón por registro de
+    SIIFA, con tres columnas amarillas para el código, el texto y la fecha),
+    RATIFICADAS y COMO_RESPONDER.
 
   *(24-11 y 09-12-2026 · chat ·
   `bitacora/2026-12-09_1450_siifa-pendiente-y-ratificadas-por-entidad-corte-09-12.md`)*
