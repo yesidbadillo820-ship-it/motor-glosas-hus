@@ -43,7 +43,14 @@ frase». Contestaba a lo que se le propuso (nota de las 15:09):
   - el banco ve el error puesto a propósito: la frase sin el segundo renglón;
   - con el código anterior, las pruebas nuevas fallan (G-68);
   - el script compila en TradingView sin errores ni avisos, y sin mandar datos personales;
-  - la verificación completa (`bash scripts/verificar.sh`) salió en [resultado].
+  - la verificación completa (`bash scripts/verificar.sh`) salió en ROJO la primera vez:
+    - 4 pruebas de `tests/test_mercados/test_oro_mapa.py` buscaban las filas del tablero por su número;
+    - con la frase y la noticia, «Lote» pasó a la fila 5, «Ruptura (1 h)» a la 7 y «Próxima hora» a la
+      11;
+    - ahora buscan la fila por su nombre y revisan que su ayuda vaya en esa misma fila;
+  - la segunda vez salió VERDE: 38.921 pruebas, en 20 minutos.
+- De paso se corrigió la ayuda de la frase. Decía «la que salió hace menos de una hora», y en el minuto 60
+  todavía la muestra («hace 1 h 0 min»). Ahora dice «una hora o menos».
 - Quedó en la guía (`docs/GUIA_BOT_ORO.md`):
   - en la sección 19, «Las noticias y la frase «Ahora»», con cómo se cargan las fechas nuevas;
   - y en la sección 13.
@@ -90,6 +97,8 @@ frase». Contestaba a lo que se le propuso (nota de las 15:09):
   - los 5 minutos reales;
   - el error puesto a propósito;
   - las fotos, con los renglones corridos.
+- `tests/test_mercados/test_oro_mapa.py`: `_fila_del_tablero` busca la fila del tablero por su nombre, y
+  las 4 pruebas que tenían el número de fila escrito revisan que la ayuda vaya en la misma fila.
 - `docs/GUIA_BOT_ORO.md`: secciones 13 y 19.
 - Rama nueva `claude/oro-noticias-179685026216224`: la del PR #1471 ya estaba fusionada, y el servidor no
   deja forzar el push.
