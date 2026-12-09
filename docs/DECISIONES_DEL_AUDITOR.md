@@ -1208,6 +1208,51 @@ decida (mandamiento 9 de `CLAUDE.md`).
         extemporaneidad («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
         HUS.GOV.CO.»), el mismo en todos. El cuadro de cada concepto no va. Si los párrafos
         dicen días distintos, el robot no envía y lo dice.
+    - *El segundo ensayo, 13:45.* Con el arreglo del párrafo, el robot entró a SIE y no
+      encontró la factura: «SIE no muestra la factura HUS566059 en "Respuesta Glosa 1" con
+      el filtro en "No"». En la grabación, Yesid puso el filtro en «No», pero después
+      oprimió «Limpiar», volvió a escribir la factura y buscó: esa búsqueda fue la que la
+      encontró. *Lo aplicó Claude, siguiendo la grabación:* el robot oprime «Limpiar»,
+      busca solo la factura y no toca el filtro. Si no la encuentra, deja el pantallazo de
+      la búsqueda.
+    - *Las pantallas de SIE, la misma tarde.* SIE tampoco mostró la factura con el filtro
+      en blanco: «No existen datos para mostrar». Claude le pidió buscarla con «Respondida =
+      Sí», y así salió. Lo que pegó Yesid de esa factura: los dos estados en «Notificado»,
+      el botón «Enviar», «Fecha máxima para responder: 2026/12/16», los 13 renglones con
+      «Glosa 996 (GI = 0)» y la observación vacía, «Soportes Adicionales» sin archivos y,
+      en «Trazabilidad», la «Fecha Respuesta IPS Glosa 1» vacía: no se había enviado nada.
+      - *Lo dedujo Claude, sin comprobar:* algo de la grabación (escoger «Glosa 996» en el
+        primer renglón) dejó la factura como «Respondida = Sí» sin enviarla. También puede
+        ser que SIE muestre esa opción en todos los renglones de entrada (P-313).
+      - *Lo aplicó Claude, siguiendo esas pantallas:*
+        - el robot busca primero como en la grabación y, si no sale, con «Respondida = Sí»;
+        - antes de escribir, mira «Trazabilidad». Si ya trae la fecha de respuesta, no
+          envía otra vez. Tampoco envía si la factura salió como respondida y no pudo leer
+          esa pestaña;
+        - después de «Enviar», manda «Trazabilidad»: con la fecha, la glosa queda radicada
+          con el pantallazo de esa pestaña; vacía, queda dudosa aunque el aviso diga que
+          quedó. El aviso solo cuenta si la pestaña no se puede leer.
+    - *La entrada, a las 3:14 p. m.* El tercer ensayo tampoco encontró la factura, ni con
+      «Respondida = Sí». Yesid: «TOCA REVISAR QUE EL ROBOT SI ESTE ENTRANDO A LA PAGINA CON
+      LA CREDENCIALES QUE SON PORQUE CUANDO UNO ENTRA DIRECTO Y QUIERE CARGAR ASI LA
+      FACTURA NO SALE», y con el pantallazo del robot: «ES EL ERROR QUE SALE CUANDO ENTRA
+      DIRECTO SIN COLOCAR PRIMERO LAS CREDENCIALES QUE SON». Sus pantallazos mostraron:
+      - el del robot: «Respondida = Si», «No existen datos para mostrar» y «Error no
+        manejado»;
+      - por el enlace directo de «Respuesta Glosa 1», lo mismo, y en el menú ☰ el renglón
+        del usuario vacío;
+      - «Salir» lleva a «Sesión Cerrada» (`pages/logout.xhtml?entryIps=1`), y su botón a la
+        entrada de PRESTADORES (`loginIps.xhtml`: NIT, usuario y clave);
+      - ya adentro, la HUS566059 sale con el filtro en blanco: radicado 460794, notificada
+        el 23-11-2026 a las 16:33, glosa $ 140.500 y «Envio Respuesta» vacío.
+      - → *Lo aplicó Claude, con esos pantallazos:* el robot entraba por `homeIps.xhtml`,
+        la dirección de la ficha de Cartera, que abre sin pedir la clave, y por eso nunca
+        la escribía. Ahora entra siempre por `loginIps.xhtml` con la clave. Si no se la
+        pide, oprime «Salir» y vuelve a la entrada; si tampoco, no sigue. Si SIE contesta
+        «Error no manejado» al buscar, lo dice así y no como factura que no está (P-314).
+      - *Corrige lo de arriba:* no se confirmó que la factura «solo salía con Respondida =
+        Sí». Con la sesión abierta sale con el filtro en blanco; puede que la búsqueda en
+        blanco de esa tarde se hiciera sin sesión.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
@@ -12531,16 +12576,30 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
 - **P-313 · El robot de DUSAKAWI (SIE): lo que todavía no se ha visto.** El robot
   salió de la grabación del 09-12-2026 (G-63), que llegó hasta el formulario sin
-  «Enviar». Faltan tres cosas, y las dice el ensayo o el primer envío de verdad:
+  «Enviar». Faltan cuatro cosas, y las dice el ensayo o el primer envío de verdad:
   - las opciones de respuesta de SIE para los demás códigos. Hoy sabe una, RE9502 →
     «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona;
-  - el aviso de SIE al enviar. Hasta verlo, el robot lo lee por sus palabras («con
-    éxito», «guardado», «radicado»…);
+  - el aviso de SIE al enviar. Hasta verlo, manda «Trazabilidad» (la fecha de respuesta
+    de la Glosa 1), y el aviso solo cuenta si esa pestaña no se puede leer. Entonces el
+    robot lo lee por sus palabras («con éxito», «guardado», «radicado»…);
   - cuántas letras admite la observación. El escrito de la extemporánea tiene unas
-    770; si SIE lo corta, el robot para antes de enviar.
+    770; si SIE lo corta, el robot para antes de enviar;
+  - si SIE guarda la respuesta apenas se escoge en un renglón, sin «Enviar». Después de
+    la grabación, la HUS566059 mostraba «Glosa 996» en los 13 renglones. El ensayo también
+    escoge la del primer renglón.
 
   *Mientras tanto:* primero el ensayo, después el piloto de una factura (la
   HUS0000566059). *(09-12-2026 · lo vio Claude al hacer el robot · lo dice el piloto)*
+
+- **P-314 · La dirección de DUSAKAWI en la ficha de Cartera.** La ficha (RADICAR FACTURAS
+  ENTIDADES.xlsx) dice `http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml`, y esa
+  página abre «Respuesta Glosa 1» sin pedir la clave y sin sesión: ahí no sale ninguna
+  factura y SIE contesta «Error no manejado» (pantallazos de Yesid, 09-12-2026). La entrada
+  de prestadores es `…/sie_dusakawi/loginIps.xhtml`. La Suite y el motor leen la dirección
+  de la ficha (`tools/suite_cartera_hus/config/entidades.json`, en glosas y devoluciones),
+  así que quien entre por ahí cae en lo mismo. *Mientras tanto:* el robot ya entra por
+  `loginIps.xhtml`. *(09-12-2026 · lo vio Claude con los pantallazos · lo corrige Cartera
+  en la ficha)*
 
 - **P-42 · Art. 168 cuando la glosa no nombra la urgencia.** (a) Una glosa que
   solo dice «sin autorización»: ¿el escrito puede citar el art. 168? (b) El aviso

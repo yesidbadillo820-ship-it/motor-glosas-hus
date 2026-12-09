@@ -8285,6 +8285,8 @@ async def _reanalizar_impl(
         "soportes_leidos": soportes_leidos,
         "soportes_en_el_indice": soportes_en_el_indice,
         "avisos": avisos_de_los_soportes,
+        # P-89 (G-73): lo objetado guardado manda; si el texto dice otra cifra, se avisa.
+        "aviso_objetado": plata.get("aviso_objetado", ""),
     }
 
 

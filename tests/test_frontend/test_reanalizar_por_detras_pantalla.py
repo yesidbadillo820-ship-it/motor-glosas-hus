@@ -337,9 +337,11 @@ class TestLoQueLeyoElMotor:
 
     def test_al_terminar_se_pinta_y_va_escapado(self):
         rehacer = _funcion("reanalizarConIA")
+        # P-89 (09-12-2026): después de la de los soportes va la de lo objetado.
         assert (
             "Promise.resolve(responderGlosa(glosaId)).then(function(){ "
-            "paNotaDeSoportes(glosaId, data); });" in rehacer
+            "paNotaDeSoportes(glosaId, data); if(typeof paNotaDeLoObjetado === 'function') "
+            "paNotaDeLoObjetado(glosaId, data); });" in rehacer
         )
         nota = _funcion("paNotaDeSoportes")
         assert "renglones.map(function(t){ return '<li>' + escHtml(t) + '</li>'; })" in nota
@@ -347,7 +349,8 @@ class TestLoQueLeyoElMotor:
 
     def test_al_abrir_otra_glosa_la_nota_se_quita(self):
         olvidar = _funcion("paOlvidarLaGlosaAnterior")
-        assert "document.querySelector('#result-area .res-nota[data-glosa]')" in olvidar
+        # P-89 (09-12-2026): se quitan todas las notas de la glosa, también la de lo objetado.
+        assert "document.querySelectorAll('#result-area .res-nota[data-glosa]')" in olvidar
 
     def test_la_nota_usa_los_colores_del_sistema_de_diseno(self):
         i = HTML.index(".res-nota{")

@@ -75,6 +75,48 @@ su renglón además del párrafo. Él: «que sea solo con la observacion de la e
 Con el PDF radicable que mandó se comprobó que los 5 conceptos traen el mismo párrafo. Desde
 ahí el robot escribe solo ese párrafo en los 13 campos, y si los días no coinciden, no envía.
 
+**El segundo ensayo, a las 13:45.** Con el PR #1466 en el PC, el robot entró a SIE y no
+encontró la factura con el filtro en «No». En la grabación, Yesid había puesto ese filtro,
+pero después oprimió «Limpiar» y buscó solo la factura, y así la encontró. Ahora el robot
+hace eso mismo, y si no la encuentra deja el pantallazo de la búsqueda.
+
+**Las pantallas de SIE, la misma tarde.** SIE tampoco mostraba la factura con el filtro
+en blanco. Buscándola con «Respondida = Sí» sí salió, y Yesid pegó lo que se ve al abrirla:
+- los dos estados dicen «Notificado», está el botón «Enviar» y SIE da plazo hasta el
+  16-12-2026;
+- los 13 renglones muestran «Glosa 996 (GI = 0)», con la observación vacía;
+- «Soportes Adicionales» no tiene archivos, así que el PDF de la grabación (que decía 35
+  días) no quedó;
+- en «Trazabilidad», la «Fecha Respuesta IPS Glosa 1» está vacía: no se ha enviado nada.
+
+Claude cree que algo de la grabación (escoger «Glosa 996» en el primer renglón) la dejó
+como «Respondida = Sí», pero no está comprobado. Con eso, el robot:
+- si no la encuentra pendiente, la busca con «Respondida = Sí»;
+- antes de escribir, mira «Trazabilidad»: si ya hay fecha de respuesta, no envía otra vez,
+  y tampoco si la factura salió como respondida y no pudo leer esa pestaña;
+- después de «Enviar», da la glosa por radicada solo si «Trazabilidad» trae la fecha, con
+  el pantallazo de esa pestaña. El aviso de SIE solo cuenta si la pestaña no se puede leer.
+
+**El tercer ensayo y la entrada, a las 3:10 p. m.** Con el PR #1469 en el PC, el ensayo
+tampoco encontró la factura, ni con «Respondida = Sí». Yesid: «TOCA REVISAR QUE EL ROBOT SI
+ESTE ENTRANDO A LA PAGINA CON LA CREDENCIALES QUE SON PORQUE CUANDO UNO ENTRA DIRECTO Y
+QUIERE CARGAR ASI LA FACTURA NO SALE». Mandó el pantallazo del robot y los suyos:
+- el del robot tenía «Respondida = Si», «No existen datos para mostrar» y «Error no
+  manejado». Yesid: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO LAS
+  CREDENCIALES QUE SON»;
+- con el enlace directo de «Respuesta Glosa 1» sale lo mismo, y en el menú ☰ el renglón
+  del usuario está vacío;
+- «Salir» lleva a «Sesión Cerrada», y su botón a la entrada de PRESTADORES
+  (`loginIps.xhtml`: NIT, usuario y clave);
+- ya adentro, la HUS566059 sale con el filtro en blanco: radicado 460794, notificada el
+  23-11 a las 16:33, glosa $ 140.500 y «Envio Respuesta» vacío.
+
+El robot entraba por `homeIps.xhtml`, la dirección de la ficha de Cartera, que abre sin
+pedir la clave, y por eso nunca la escribía. Ahora entra siempre por `loginIps.xhtml` con la
+clave. Si no se la pide, oprime «Salir» y vuelve a la entrada; si tampoco, no sigue. Si SIE
+contesta «Error no manejado» al buscar, lo dice así. Lo de «solo sale con Respondida = Sí»
+de más arriba no se confirmó: con la sesión abierta, sale con el filtro en blanco.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -84,15 +126,16 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
   «Analizar glosa».
 
 #### PENDIENTE
-- **La HUS0000566059 por el robot de DUSAKAWI.** Primero:
-  - que Yesid cambie la clave de SIE y la guarde en el PC (el comando está en
-    `tools/README_radicar_glosas_dusakawi.md`);
-  - fusionar el PR del robot y actualizar el motor del PC (`autodeploy_motor_local.cmd YA`).
-
-  Después, desde «Marcar radicada»: «Marcar respondida» si hace falta, el «🧪 Ensayo sin
-  guardar» y el «🤖 Radicar en SIE (DUSAKAWI)». El primer envío dirá el aviso real de SIE
-  y si la observación cabe entera (P-313). La clave ya está guardada en el PC, y el escrito
-  ya dice 34 días; falta fusionar el arreglo del párrafo y repetir el ensayo.
+- **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
+  guardada en el PC y el escrito ya dice 34 días. Falta fusionar el PR de la entrada por
+  `loginIps.xhtml`, actualizar el motor del PC (`autodeploy_motor_local.cmd YA`) y, desde
+  «Marcar radicada», repetir el «🧪 Ensayo sin guardar» y después «🤖 Radicar en SIE
+  (DUSAKAWI)». El primer envío dirá el aviso real de SIE y si la observación cabe entera
+  (P-313). SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
+- Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
+  guardar en el PC (el comando está en `tools/README_radicar_glosas_dusakawi.md`).
+- Que Cartera cambie en la ficha la dirección de DUSAKAWI: `homeIps.xhtml` abre sin sesión;
+  la entrada es `…/sie_dusakawi/loginIps.xhtml` (P-314).
 - De dónde sale la diferencia de un día en los escritos de extemporánea: ASMET dice 32 y
   Cartera 31; Cabildos dice 35 y Cartera 34.
 - CAPRESOCA 580908 tampoco tiene robot: va igual.
@@ -125,7 +168,10 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 La lista A, por margen de Cartera (el plazo del motor va entre paréntesis):
 - **11-12 (15-12):**
   - ASMET 565486, por correo;
-  - Cabildos 566059 y CAPRESOCA 580908, a mano en su portal y luego «Marcar radicada»;
+  - Cabildos 566059, con el robot de SIE (DUSAKAWI), y CAPRESOCA 580908, con el suyo,
+    que falta hacer (G-63). Según la ficha, CAPRESOCA también es SIE
+    (`prestadores.capresoca.gov.co/app_sie/loginIps.xhtml`): puede que le sirva el mismo
+    robot con su dirección (sin comprobar);
   - FAMISANAR 580254, por correo;
   - FOMAG 585876, con el robot de Horus. Es el piloto: primero «🧪 Ensayo sin guardar».
 - **14-12 (16-12):**
@@ -185,3 +231,32 @@ entidad»).
   - `static/v2/v2-bandeja.js`: el error del robot ya no sale con «..»;
   - `tests/test_tools/test_radicar_glosas_dusakawi.py`: 38 pruebas, con el párrafo que
     escribe el motor y el cuadro de cada concepto.
+- **La búsqueda de SIE (después del segundo ensayo):** `tools/radicar_glosas_dusakawi.py`
+  oprime «Limpiar» y busca solo la factura, sin tocar el filtro (se quitó `FILTRO`). Si no
+  la encuentra, deja el pantallazo «BUSQUEDA». En el SIE imitado, el filtro en «No» esconde
+  la factura, como en el PC. Hay 39 pruebas.
+- **«Respondida = Sí» y «Trazabilidad» (después de ver las pantallas de SIE):**
+  - `tools/radicar_glosas_dusakawi.py`: si la factura no sale pendiente, la busca con
+    «Respondida = Sí» (`FILTRO_RESPONDIDA`). Lee la fecha de respuesta de «Trazabilidad»
+    (`fecha_de_respuesta`, `respuesta_en_trazabilidad`) antes de escribir y después de
+    «Enviar», y `por_que_no_se_envia` dice si para. Con la fecha después de enviar, el
+    comprobante es el pantallazo «TRAZABILIDAD»;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado trae el filtro
+    «Respondida» y la pestaña «Trazabilidad». Hay 55 pruebas (18 en el navegador); las de
+    `fecha_de_respuesta` y `por_que_no_se_envia` corren también en el contenedor, sin
+    navegador;
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 2, 3 y 9, y lo que todavía no hace),
+    `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y
+    P-313).
+- **La entrada (después del tercer ensayo):**
+  - `tools/radicar_glosas_dusakawi.py`: `URL_SIE` es la entrada de prestadores
+    (`loginIps.xhtml`), no `homeIps.xhtml`. `entrar` siempre escribe la clave: si la
+    entrada no la pide, va a «Salir» (`URL_SALIR`) y al botón de «Sesión Cerrada», y si
+    tampoco, para con `SesionNoDisponible`. `_buscar` deja de esperar si SIE contesta un
+    error («Error no manejado») y lo dice, sin pasarla por factura que no está;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado abre sin pedir la
+    clave (`directo`), trae «Sesión Cerrada» y contesta «Error no manejado» sin sesión.
+    Hay 59 pruebas (21 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 1 y 2, la grabadora),
+    `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2) y `docs/DECISIONES_DEL_AUDITOR.md` (G-63,
+    P-313 y P-314).
