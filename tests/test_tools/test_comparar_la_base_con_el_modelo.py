@@ -60,6 +60,8 @@ def test_una_base_igual_al_modelo_sale_igual_y_sin_tocarla(tmp_path, capsys):
     assert "VEREDICTO: IGUAL AL MODELO" in salida
     assert "No falta nada" in salida
     assert "todavía NO está sellada" in salida
+    # 09-12-2026: si el motor no se reinició, el comparador dice con qué se reinicia.
+    assert "tools\\ACTUALIZAR_PAGINA.cmd" in salida
     assert _huella(ruta) == antes, "la base se abre en solo lectura"
     assert "alembic_version" not in inspect(create_engine(f"sqlite:///{ruta}")).get_table_names()
 

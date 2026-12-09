@@ -809,12 +809,13 @@ def test_el_router_solo_recibe_y_responde():
 
 
 def test_la_pantalla_apaga_el_boton_de_la_entidad_cuando_el_motor_no_lo_envia():
-    """Lo NO LISTO y el borrador del piloto: el motor contesta 409, y la pantalla lo
-    dice antes del clic, con el botón apagado y la prueba al buzón disponible."""
+    """Lo NO LISTO, el borrador del piloto y, desde el 09-12-2026 (P-264), las direcciones
+    de la ficha de Cartera: el motor contesta 409, y la pantalla lo dice antes del clic, con
+    el botón apagado y la prueba al buzón disponible."""
     bandeja = (RAIZ / "static" / "v2" / "v2-bandeja.js").read_text(encoding="utf-8")
     i = bandeja.index("function envioDelMotor(")
     f = bandeja[i : bandeja.index("\n  }\n", i)]
-    assert "(noListo || borrador ? ' disabled' : '')" in f
+    assert "(noListo || borrador || sinRevisar ? ' disabled' : '')" in f
     assert "=== BORRADOR_DEL_PILOTO" in f
     assert 'data-enviar="prueba"' in f and 'data-enviar="real"' in f
 

@@ -355,7 +355,9 @@ def correr_validacion(
                 estado="ERROR",
                 mensaje=(
                     "No se encontró ningún archivo FURIPS1*.txt / FURIPS2*.txt en lo "
-                    "subido. Suba los TXT o inclúyalos dentro del ZIP."
+                    "subido. Suba los TXT o inclúyalos dentro del ZIP. Si lo que tiene es "
+                    "el Excel del FUR o del FUR de servicios, revíselo en el cuadro «Revisar "
+                    "el FUR y el FUR de servicios», más abajo."
                 ),
             )
             return

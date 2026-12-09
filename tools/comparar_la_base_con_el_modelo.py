@@ -131,8 +131,25 @@ def informe(resultado: dict[str, Any], donde: str) -> str:
     ]
     if resultado["revision"] is None:
         renglones.append(
-            "Alembic: la base todavía NO está sellada. El motor la sella solo en el "
-            f"próximo arranque, en {resultado['la_mas_nueva']}."
+            "Alembic: la base todavía NO está sellada. El motor la sella solo al arrancar "
+            "(en base_08122026) y le aplica lo que haya encima, hasta "
+            f"{resultado['la_mas_nueva']}."
+        )
+        # 09-12-2026, en el PC: corrida justo después de «autodeploy_motor_local.cmd YA»,
+        # la base salió sin sellar; unos minutos después, sellada. El «YA» sí reinició el
+        # motor (8:20, data\autodeploy.log), pero el autodespliegue lo da por arriba apenas
+        # ve el proceso, y el motor nuevo todavía estaba arrancando: el sello lo pone el
+        # arranque. Si de verdad no se reinició (el «YA» no lo reinicia cuando el código
+        # del disco ya estaba al día, la trampa del 16-09-2026, G-09),
+        # ACTUALIZAR_PAGINA.cmd le pregunta al motor desde cuándo corre.
+        renglones.append(
+            "   Si se acaba de actualizar, espere a que la página vuelva a abrir (el motor "
+            "tarda en arrancar) y corra esto otra vez. Si sigue igual y el motor ya se "
+            "reinició con la versión del 09-12-2026 o una más nueva, mire la tarjeta "
+            "«Estructura de la base (Alembic)» de «Diagnóstico». Si no se ha reiniciado (el "
+            "«YA» del autodespliegue no lo reinicia cuando el código del disco ya estaba al "
+            "día), corra tools\\ACTUALIZAR_PAGINA.cmd: le pregunta al motor desde cuándo "
+            "corre y lo reinicia si es más viejo que el código."
         )
     elif resultado["revision"] == resultado["la_mas_nueva"]:
         renglones.append(f"Alembic: sellada y al día ({resultado['revision']}).")

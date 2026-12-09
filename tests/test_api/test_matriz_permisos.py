@@ -64,7 +64,6 @@ SERVICIO_PROPIO = {
     ("POST", "/2fa/setup"),
     ("POST", "/2fa/activar"),
     ("POST", "/2fa/desactivar"),
-    ("POST", "/usuarios/yo/rustdesk"),
     ("POST", "/usuarios/yo/vacaciones"),
     ("POST", "/usuarios/yo/tareas"),
     ("PATCH", "/usuarios/yo/tareas/{tarea_id}"),

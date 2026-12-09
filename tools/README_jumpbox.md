@@ -1,5 +1,12 @@
 # Jump-box agent — instalación y uso
 
+> **09-12-2026 · La llave de larga duración ya no existe** (P-199, punto 4; G-73). Yesid:
+> «quite el escritorio remoto y la llave de larga duración». El motor ya no la genera, y
+> una que se haya generado antes ya no entra. Con el token normal (8 horas) el programa
+> de esta guía se cae solo. Esta guía es de cuando el motor corría en la nube (Fly.io); hoy
+> corre en el PC de cartera. Si algún día hace falta otra vez un programa así, se decide
+> de nuevo con Yesid.
+
 Plan B cuando Infra **no puede** montar el share `\\Prime\radicacion_2026`
 en el server Linux del motor. Una PC Windows que ya ve `Y:\` corre este
 agente y empuja los archivos vía HTTP al motor.
