@@ -150,13 +150,15 @@ Lo que dice:
       dos casos, la factura es la que tenía el campo ese día.
 - **El quality gate** (desde la segunda corrida del 07-12-2026). Si la grabación dice que
   la bandera `QUALITY_GATE_ENABLED` estaba encendida, un renglón dice en cuántos análisis,
-  y cuántos de los que escribió la IA los escribió Claude, que es la IA de pago. Con el
-  gate, la glosa «compleja» va primero a Claude: toda la de FAMISANAR, POSITIVA, FOMAG,
-  SUMIMEDICAL, la PPL, la Policía, el Dispensario y las demás de las Fuerzas Militares, y
-  la de las demás entidades desde $ 1 millón, ratificada o extemporánea, con dos códigos o
-  más, sin código o de más de 800 letras (`ia_router.enrutar`). Una prueba comprueba que el
-  motor lo siga haciendo así. Cuánto cuesta lo dice `tools\MEDIR_QUALITY_GATE.cmd` (guía:
-  `docs/QUALITY_GATE_F6.md`).
+  y cuántos de los que escribió la IA los escribió Claude, que es la IA de pago. Hasta el
+  arreglo de P-295 (09-12-2026), con el gate la glosa «compleja» iba primero a Claude: toda
+  la de FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el Dispensario y las
+  demás de las Fuerzas Militares, y la de las demás entidades desde $ 1 millón, ratificada
+  o extemporánea, con dos códigos o más, sin código o de más de 800 letras
+  (`ia_router.enrutar`). Desde ese arreglo va a Claude solo lo que iba sin el gate: el caso
+  que el análisis marca como difícil y lo que el administrador pide con «IA de pago». Una
+  prueba comprueba que el gate ya no manda esas entidades. Cuánto cuesta lo dice
+  `tools\MEDIR_QUALITY_GATE.cmd` (guía: `docs/QUALITY_GATE_F6.md`).
 - **Las respuestas que el motor ya tenía guardadas.** El motor guarda la respuesta de la
   IA para una glosa idéntica, una hora en memoria y 30 días en la base. Esa llamada queda
   grabada igual, pero contesta al instante. El comando las reconoce porque tardaron menos

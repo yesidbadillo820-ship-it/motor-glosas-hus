@@ -64,7 +64,7 @@ class TestElPanel:
         sub = re.search(r'<p class="page-sub">([^<]+)</p>', _panel()).group(1)
         assert "restaurar durante 30 días" in sub
         assert "las borra para siempre, cada noche" in sub
-        assert "«Auditoría»" in sub
+        assert "«Registro de actividad»" in sub
 
     def test_las_columnas_dicen_por_que_quien_y_cuando(self):
         columnas = re.findall(r"<th[^>]*>([^<]+)</th>", _panel())
@@ -127,7 +127,7 @@ class TestLasPreguntasDicenCualGlosa:
         guion = _guion()
         f = _funcion(guion, "purgarGlosa")
         assert "'BORRAR PARA SIEMPRE ' + _papCual(p)" in f
-        assert "ya no se podrá restaurar" in f and "«Auditoría»" in f
+        assert "ya no se podrá restaurar" in f and "«Registro de actividad»" in f
         assert ">Borrar para siempre</button>" in guion
         assert ">Purgar</button>" not in HTML
         assert "PURGAR" not in f and "jamás" not in f  # la pregunta de antes
@@ -261,10 +261,11 @@ const ini = html.indexOf('// ─── PAPELERA ───');
 const guion = html.slice(ini, html.indexOf('// ─── TARIFAS CONTRATADAS (admin)', ini));
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cop = (v) => '$ ' + String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const esCoord = JSON.parse(process.argv[3]);
-const f = new Function('escHtml', 'fmtCOP', 'fmtNum', 'esDeCoordinacion', 'document',
+const rol = JSON.parse(process.argv[3]);
+const esCoord = rol === 'COORDINADOR' || rol === 'SUPER_ADMIN';
+const f = new Function('escHtml', 'fmtCOP', 'fmtNum', 'esDeCoordinacion', 'esDeAdministracion', 'document',
   guion + '; return { fila: _papFila, resumen: _papResumen, cual: _papCual, porQueNo: _papPorQueNo };');
-const api = f(escHtml, cop, (v) => String(v), () => esCoord, { getElementById: () => null });
+const api = f(escHtml, cop, (v) => String(v), () => esCoord, () => rol === 'SUPER_ADMIN', { getElementById: () => null });
 const p = JSON.parse(process.argv[2]);
 console.log(JSON.stringify({
   fila: api.fila(p),
@@ -276,7 +277,7 @@ console.log(JSON.stringify({
 """
 
 
-def _correr(renglon: dict, es_de_coordinacion: bool = True) -> dict:
+def _correr(renglon: dict, rol: str = "SUPER_ADMIN") -> dict:
     r = subprocess.run(
         [
             "node",
@@ -284,7 +285,7 @@ def _correr(renglon: dict, es_de_coordinacion: bool = True) -> dict:
             _NODO,
             str(RAIZ / "static" / "index.html"),
             json.dumps(renglon),
-            json.dumps(es_de_coordinacion),
+            json.dumps(rol),
         ],
         capture_output=True,
         text=True,
@@ -329,13 +330,19 @@ class TestElRenglonPintado:
         fila = _correr(RENGLON)["fila"]
         assert "7913" not in fila
 
-    def test_coordinacion_tiene_los_dos_botones(self):
+    def test_administracion_tiene_los_dos_botones(self):
         fila = _correr(RENGLON)["fila"]
         assert 'onclick="restaurarGlosa(302)">Restaurar</button>' in fila
         assert 'onclick="purgarGlosa(302)"' in fila and ">Borrar para siempre</button>" in fila
 
+    def test_coordinacion_restaura_pero_no_borra_para_siempre(self):
+        """P-201 (Yesid, 09-12-2026, G-73): «Borrar para siempre» solo de administración."""
+        fila = _correr(RENGLON, rol="COORDINADOR")["fila"]
+        assert 'onclick="restaurarGlosa(302)">Restaurar</button>' in fila
+        assert "purgarGlosa" not in fila and "Borrar para siempre" not in fila
+
     def test_el_gestor_solo_mira(self):
-        fila = _correr(RENGLON, es_de_coordinacion=False)["fila"]
+        fila = _correr(RENGLON, rol="AUDITOR")["fila"]
         assert "<button" not in fila and "solo lectura" in fila
 
     def test_avisa_si_la_factura_ya_tiene_otra_glosa(self):

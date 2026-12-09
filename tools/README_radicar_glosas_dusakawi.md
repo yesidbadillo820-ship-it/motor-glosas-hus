@@ -1,0 +1,110 @@
+# Robot de DUSAKAWI EPS-I (plataforma SIE)
+
+`tools/radicar_glosas_dusakawi.py` radica en SIE, la plataforma de DUSAKAWI EPS-I
+(Asociación de Cabildos Indígenas del Cesar y Guajira), la respuesta de una glosa que
+ya está lista en el motor. Se lanza desde la ventana de **«Marcar radicada»** de la
+Bandeja, como el de Horus (FOMAG) y el del SIMED.
+
+Lo pidió Yesid el 09-12-2026, con la HUS0000566059: «no, la idea es que se radique todo
+desde el motor como ya se habia quedado claro en la bitacora» (G-63). Los pasos salen
+de la grabación que hizo ese día en SIE, y de lo que dijo con ella: «la idea es ir
+colocando la observacion en todos los campos luego darle enviar».
+
+## 1. La clave de SIE, en el PC
+
+El robot entra con el NIT del hospital (900006037) y el usuario y la clave de SIE. Se
+guardan una sola vez en el PC del motor, en el usuario de Windows. Nunca pasan por el
+chat ni por el repositorio. En PowerShell, con sesión normal, sin administrador:
+
+```powershell
+cd C:\motor-glosas\repo
+do { $u = (Read-Host "Usuario de DUSAKAWI (el de SIE)").Trim() } while (-not $u)
+[Environment]::SetEnvironmentVariable("DUSAKAWI_USER", $u, "User")
+$s = Read-Host "Clave de DUSAKAWI (no se ve al escribirla)" -AsSecureString
+$b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+[Environment]::SetEnvironmentVariable("DUSAKAWI_PASSWORD", [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b), "User")
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b); Remove-Variable s, b, u
+if ([Environment]::GetEnvironmentVariable("DUSAKAWI_USER", "User")) { "Usuario guardado" } else { "Falta el usuario" }
+if ([Environment]::GetEnvironmentVariable("DUSAKAWI_PASSWORD", "User")) { "Clave guardada" } else { "No quedo guardada" }
+```
+
+Las líneas se pegan una por una. En la pregunta del usuario se escribe el usuario con que
+se entra a SIE: si se oprime Enter sin escribirlo, la vuelve a hacer. El 09-12-2026 quedó
+vacío así, y el robot paró con «no está guardada la clave». Si la clave cambia, se repite. El robot la lee del registro de Windows: la encuentra
+aunque el agente de bots se haya abierto antes. Si DUSAKAWI le diera al hospital otro
+NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
+
+## 2. Lo que hace en cada factura
+
+1. Entra a SIE (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml, la dirección de
+   la ficha de Cartera).
+2. Abre **«Respuesta Glosa 1»**, escribe la factura **sin los ceros** (HUS0000566059 →
+   HUS566059), pone el filtro en **«No»**, oprime **«Buscar»** y después **«Haga [clic]
+   para editar»**. Si SIE no la muestra, o muestra más de una, no sigue.
+3. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
+4. En **cada renglón** escoge la respuesta y escribe la observación: **solo el párrafo
+   de la extemporaneidad** («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
+   HUS.GOV.CO.»), el mismo en todos, sin el cuadro de cada concepto. Lo pidió Yesid el
+   09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
+   quedó escrito: si SIE lo cortó, no sigue.
+5. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
+6. En **«Soportes Adicionales»** escoge el PDF radicable, oprime **«Importar»**, marca
+   el archivo y le pone el tipo **«Detalles de cargos»**.
+7. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
+   **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
+8. Toma el pantallazo. Si SIE dice que quedó, la glosa queda radicada con el GI y su
+   carpeta. Si no lo dice, queda dudosa, y en la misma ventana se resuelve con
+   **«✔ Sí quedó»** o **«✖ No quedó»**.
+
+## 3. Lo que todavía no hace
+
+- **Otra respuesta que no sea la extemporánea.** Hoy sabe una: RE9502 → «Glosa 996
+  (GI = 0)», la que escogió Yesid en la grabación. Con otro código no adivina la opción
+  de SIE: la glosa queda para una persona, con el motivo.
+- **Plata aceptada.** «Glosa 996 (GI = 0)» no acepta nada.
+- **Párrafos distintos por renglón.** En SIE va la misma observación en todos los
+  renglones (CO-04: la extemporánea va igual a todas las glosas de la factura). Si los
+  conceptos del motor dicen días distintos, o alguno no trae el párrafo, el robot no
+  envía y dice cuál.
+- **El aviso de SIE al enviar** no se ha visto todavía. El robot lo da por bueno si
+  dice que se guardó, se envió, se registró o se radicó, o «con éxito». Si dice otra
+  cosa, deja la glosa dudosa. El primer envío de verdad dirá cuál es el aviso real.
+
+## 4. Primero el ensayo, después el piloto
+
+Desde la ventana de «Marcar radicada»: **«🧪 Ensayo sin guardar»** y, después,
+**«🤖 Radicar en SIE (DUSAKAWI)»**. El agente de bots tiene que estar abierto en el PC
+(`tools\AGENTE_BOTS.cmd`, sesión normal).
+
+El ensayo hace los pasos 1 a 4 en el **primer** renglón, mira que en «Soportes
+Adicionales» estén el campo del PDF y el «Importar», y sale sin subir nada ni oprimir
+«Enviar». Deja un pantallazo y un archivo con la observación entera. Después vuelve a
+abrir la factura para comprobar que SIE no guardó nada.
+
+Desde la consola del PC, lo mismo:
+
+```powershell
+cd C:\motor-glosas\repo
+py tools\radicar_glosas_dusakawi.py --ensayo --factura HUS0000566059
+```
+
+## 5. Si SIE cambia: la grabadora
+
+Los campos de SIE tienen nombres que JSF numera por su lugar en la pantalla
+(`j_idt80`, `tabInvoice:j_idt192:…:j_idt333`). Si SIE cambia la pantalla, cambian, y el
+ensayo lo dice antes de radicar nada. Para volver a enseñarle, se graba otra vez el
+camino hasta el formulario, **sin llenar, sin adjuntar y sin guardar**. En PowerShell,
+con sesión normal, sin administrador y sin robots corriendo:
+
+```powershell
+cd C:\motor-glosas\repo
+New-Item -ItemType Directory -Force "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI" | Out-Null
+py -m playwright codegen --target python -o "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI\grabacion_dusakawi.py" "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+```
+
+- En la ventana de la grabadora («Playwright Inspector») se oprime el botón rojo
+  **Record** para pausarla **antes** de escribir el usuario y la clave, y se vuelve a
+  oprimir después de entrar.
+- **Si la clave quedó grabada**, el archivo la trae en un renglón `.fill("…")`. Se
+  borra ese renglón antes de mandarlo, y después se borra el archivo. El 09-12-2026 la
+  clave llegó al chat así, y se recomendó cambiarla.

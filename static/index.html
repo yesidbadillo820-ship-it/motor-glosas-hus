@@ -2345,6 +2345,9 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .venc-title{margin:0;font-size:1.25rem;font-weight:700;color:var(--text);letter-spacing:-.01em}
 .venc-sub{margin:.2rem 0 0;font-size:.82rem;color:var(--text3)}
 .venc-acciones{display:flex;gap:.5rem;flex-wrap:wrap}
+.venc-alcance{display:inline-flex;gap:0;border:1px solid var(--border2);border-radius:8px;overflow:hidden}
+.venc-alcance button{border-radius:0}
+.venc-alcance button[aria-pressed="true"]{background:var(--sinac-blue-700);color:#fff}
 
 .venc-aviso{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem .9rem;border-radius:var(--r);
   border:1px solid #fde68a;background:#fefce8;color:#854d0e;font-size:.8rem;line-height:1.5}
@@ -3658,7 +3661,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
     <button class="nb" onclick="tab(this,'contratos')" style="display:none">Contratos</button>
     <button class="nb" onclick="tab(this,'usuarios')" style="display:none">Usuarios</button>
     <button class="nb" onclick="tab(this,'conciliacion')" style="display:none">Conciliación</button>
-    <button class="nb" onclick="tab(this,'audit')" style="display:none">Auditoría</button>
+    <button class="nb" onclick="tab(this,'audit')" style="display:none">Registro de actividad</button>
     <button class="nb" onclick="tab(this,'salud-total')" style="display:none">Salud Total</button>
   </div>
 
@@ -3818,9 +3821,9 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
           <svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="sn-item-label">Resumen del mes</span>
         </button>
-        <button class="sn-item" data-solo-coordinacion="1" data-tip="Auditoría" onclick="sidebarTab(this,'audit')">
+        <button class="sn-item" data-solo-coordinacion="1" data-tip="Registro de actividad" onclick="sidebarTab(this,'audit')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M9 12L11 14L15 10"/></svg>
-          <span class="sn-item-label">Auditoría</span>
+          <span class="sn-item-label">Registro de actividad</span>
         </button>
         <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible. -->
         <button class="sn-item" data-tip="Gobierno de IA (coordinación)" onclick="sidebarTab(this,'gobierno-ia')" id="sn-gobierno-ia" style="display:none">
@@ -5346,6 +5349,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
             <p class="venc-sub" id="venc-sub">Glosas que compiten contra el reloj, de la más urgente a la menos.</p>
           </div>
           <div class="venc-acciones">
+            <span class="venc-alcance" id="venc-alcance" role="group" aria-label="De quién" hidden></span>
             <button class="btn btn-ghost btn-sm" onclick="vencCargar()" title="Volver a consultar">
               <svg class="i i-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15A9 9 0 1 1 18.36 5.64L23 10"/></svg>
               Actualizar
@@ -6172,7 +6176,7 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
         <div class="page-head">
           <div>
             <h2 class="page-title">🗑️ Papelera</h2>
-            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Auditoría» cuál era y quién la había eliminado.</p>
+            <p class="page-sub">Las glosas que se eliminaron. Se pueden restaurar durante 30 días. Después el motor las borra para siempre, cada noche, y deja anotado en «Registro de actividad» cuál era y quién la había eliminado. Borrar para siempre antes de tiempo es solo de administración.</p>
           </div>
         </div>
         <div class="pap-barra">
@@ -6200,8 +6204,8 @@ span.pa-pastilla.pa-fija:hover{border-color:var(--border2);background:var(--bg-c
            Las listas salen de lo que de verdad hay anotado (GET /audit/filtros),
            la lista y la descarga filtran con la misma regla
            (app/services/registro_actividad.py) y la hora ya viene en la de Bogotá.
-           El botón del menú se sigue llamando «Auditoría»: cambiarle el nombre lo
-           decide Yesid (P-198). -->
+           Desde el 09-12-2026 el botón del menú se llama «Registro de actividad»
+           (P-198, G-73: «el botón se llama "Registro de actividad"»). -->
       <div class="audit-area">
         <div class="audit-cabeza">
           <h2>Registro de actividad</h2>
@@ -11021,7 +11025,7 @@ function _papAviso(texto, esError){
 // Por qué el motor dijo que no, en palabras.
 function _papPorQueNo(estado, detalle){
   if(estado === 401) return 'La sesión se venció. Vuelva a entrar.';
-  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar y borrar para siempre es de coordinación y administración.';
+  if(estado === 403) return 'Su cuenta no tiene permiso para esto. La papelera la miran los gestores, coordinación y administración; restaurar es de coordinación y administración, y borrar para siempre, solo de administración.';
   if(typeof detalle === 'string' && detalle) return detalle;
   return 'El motor no pudo contestar (error ' + estado + '). Vuelva a intentarlo; si sigue, avise a quien administra el motor.';
 }
@@ -11065,8 +11069,10 @@ function _papFila(p){
     '<td class="cell-center">' +
       (esDeCoordinacion()
         ? '<div class="pap-acciones"><button class="btn-sm" onclick="restaurarGlosa(' + p.id + ')">Restaurar</button>' +
-          '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button></div>'
-        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar o borrar para siempre es de coordinación y administración">solo lectura</span>') +
+          (esDeAdministracion()
+            ? '<button class="btn-sm ghost pap-para-siempre" onclick="purgarGlosa(' + p.id + ')" title="La saca de la papelera: ya no se podrá restaurar">Borrar para siempre</button>'
+            : '') + '</div>'
+        : '<span style="font-size:.72rem;color:var(--text3)" title="Restaurar es de coordinación y administración; borrar para siempre, solo de administración">solo lectura</span>') +
     '</td></tr>';
 }
 
@@ -11150,7 +11156,7 @@ async function _papRestaurar(papelera_id, aunAsi){
 // Antes «Purgar». El nombre de la función se deja: la llaman los botones.
 async function purgarGlosa(papelera_id){
   var p = PAP.filas[papelera_id] || {};
-  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Auditoría» quién la borró.\n\n¿Seguro?')) return;
+  if(!confirm('BORRAR PARA SIEMPRE ' + _papCual(p) + '.\n\nSale de la papelera y ya no se podrá restaurar. Queda anotado en «Registro de actividad» quién la borró.\n\n¿Seguro?')) return;
   try{
     var r = await fetch('/papelera/'+papelera_id, {method:'DELETE', headers: authH()});
     if(r.ok){ toast('Borrada para siempre', 'La glosa de la factura ' + (p.factura || 'sin número') + ' ya no está en la papelera.', 'success'); cargarPapelera(); }
@@ -17877,6 +17883,12 @@ function esDeCoordinacion(){
   return rol === 'SUPER_ADMIN' || rol === 'COORDINADOR';
 }
 
+// P-201 (Yesid, 09-12-2026, G-73): «Borrar para siempre» es solo de administración.
+function esDeAdministracion(){
+  var rol = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase();
+  return rol === 'SUPER_ADMIN';
+}
+
 function aplicarPermisosDelMenu(){
   if(typeof document === 'undefined' || !document.querySelectorAll) return;
   var puede = esDeCoordinacion();
@@ -20025,7 +20037,7 @@ async function pedirEliminarGlosa(glosaId, alTerminar){
   si.onclick = async function(){
     var motivo = campo.value.replace(/\s+/g, ' ').trim();
     if(motivo.length < minimo){
-      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Auditoría».';
+      error.textContent = 'Escriba por qué se elimina (al menos ' + minimo + ' letras). Queda anotado en la papelera y en «Registro de actividad».';
       campo.focus();
       return;
     }
@@ -22536,20 +22548,23 @@ function paVencimientosHTML(d){
   var ver = ' · <button type="button" onclick="paVerVencimientos()">Ver</button>';
   // Con punto de miles («3.600», no «3600»), como el saludo.
   function n(k, uno, varios){ return '<b>' + (typeof fmtNum === 'function' ? fmtNum(k) : k) + '</b> ' + (k === 1 ? uno : varios); }
-  // 12-11-2026: es la cuenta de todo el hospital (la de la pantalla
-  // «Vencimientos», a la que lleva «Ver»), y lo dice: el saludo cuenta solo
-  // las de quien entra y las dos cifras parecían contradecirse.
+  // 12-11-2026: dice de quién es la cuenta (la de la pantalla «Vencimientos», a
+  // la que lleva «Ver»): el saludo cuenta solo las de quien entra y las dos cifras
+  // parecían contradecirse. Desde P-182 (09-12-2026) al gestor le cuenta las suyas,
+  // como la Bandeja, y coordinación ve todo el hospital.
+  var mias = d.alcance === 'mias';
+  var donde = mias ? 'En sus glosas: ' : 'En el hospital: ';
   if(vencidas > 0){
-    return { clase:'pa-vence-rojo', html:'🔴 En el hospital: ' + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
+    return { clase:'pa-vence-rojo', html:'🔴 ' + donde + n(vencidas, 'glosa con el plazo ya vencido', 'glosas con el plazo ya vencido')
       + (criticas > 0 ? ' · ' + n(criticas, 'vence', 'vencen') + ' en ' + (u.critica || 2) + ' días o menos' : '') + ver };
   }
   if(criticas > 0){
-    return { clase:'pa-vence-rojo', html:'⏰ En el hospital: ' + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
+    return { clase:'pa-vence-rojo', html:'⏰ ' + donde + n(criticas, 'glosa vence', 'glosas vencen') + ' en ' + (u.critica || 2) + ' días o menos' + ver };
   }
   if(pronto > 0){
-    return { clase:'pa-vence-ambar', html:'⏰ En el hospital: ' + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
+    return { clase:'pa-vence-ambar', html:'⏰ ' + donde + n(pronto, 'glosa vence', 'glosas vencen') + ' en los próximos ' + (u.preventivo || 10) + ' días' + ver };
   }
-  return { clase:'pa-vence-bien', html:'✓ Ninguna glosa por vencer en el hospital' };
+  return { clase:'pa-vence-bien', html: mias ? '✓ Ninguna de sus glosas está por vencer' : '✓ Ninguna glosa por vencer en el hospital' };
 }
 
 async function paVencimientos(){
@@ -27746,6 +27761,17 @@ async function iaHealthCheck(){
 function _usd(n, decimales){
   return 'US$ ' + Number(n || 0).toFixed(decimales === undefined ? 2 : decimales).replace('.', ',');
 }
+// 09-12-2026 (P-295, G-73): «tope de gasto de Anthropic en US$ 50 al mes». Lo que va del
+// mes en Claude y si ya se llegó: entonces Claude no se usa y el motor sigue con la IA gratis.
+function topeDelMesHtml(t){
+  if(!t) return '';
+  var alcanzado = !!t.alcanzado;
+  return '<div style="font-size:.78rem;line-height:1.5;margin:0 0 .85rem;padding:.55rem .8rem;border-radius:8px;'+
+    'background:'+(alcanzado ? 'rgba(220,38,38,.08)' : 'var(--bg-subtle)')+';border-left:3px solid '+(alcanzado ? '#dc2626' : '#16a34a')+'">'+
+    '<b>Claude este mes</b> (desde el '+escHtml(fmtFecha(t.desde))+'): '+_usd(t.gastado_usd, 2)+' de '+_usd(t.tope_usd, 2)+', el tope de Yesid (P-295).'+
+    (alcanzado ? ' <b style="color:#dc2626">Se llegó al tope:</b> Claude no se usa hasta el primer día del mes que viene, y los análisis siguen con la IA gratis.' : '')+
+  '</div>';
+}
 function gastoDeIaHtml(d){
   var totalCost = d.total_cost_usd || 0;
   var pctGlosas = totalCost ? Math.round(100 * d.cost_en_glosas / totalCost) : 0;
@@ -27771,7 +27797,8 @@ function gastoDeIaHtml(d){
   }).join('');
 
   if(!d.total_calls){
-    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+    return '<div class="form-card" style="border:1px solid var(--border)"><h3 style="margin:0 0 .6rem">Gasto de la IA · últimos '+Number(d.ventana_dias||30)+' días</h3>'+
+      topeDelMesHtml(d.tope_del_mes)+
       '<div style="font-size:.82rem;color:var(--text3);margin-top:.5rem">En estos días el motor no anotó ninguna llamada a la IA.</div></div>';
   }
   return '<div class="form-card" style="border:1px solid var(--border)">'+
@@ -27782,6 +27809,7 @@ function gastoDeIaHtml(d){
       '</div>'+
       '<a href="'+escHtml(d.anthropic_console_url||'#')+'" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="font-size:.7rem">Ver en la página de Anthropic →</a>'+
     '</div>'+
+    topeDelMesHtml(d.tope_del_mes)+
     '<div style="background:var(--bg-subtle);padding:.85rem;border-radius:8px;margin-bottom:.85rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem">'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">En glosas</div><div style="font-weight:700">'+_usd(d.cost_en_glosas, 2)+' ('+pctGlosas+'%)</div></div>'+
       '<div><div style="font-size:.65rem;color:var(--text3);text-transform:uppercase;letter-spacing:.4px">Sin glosa asociada</div><div style="font-weight:700">'+_usd(d.cost_en_sistema, 2)+' ('+pctSistema+'%)</div></div>'+
@@ -30032,16 +30060,22 @@ function objLoQueFaltaDelServicio(d){
 // bajaban sin marcar «Ya los aclaré con la entidad». Ese día Yesid pidió
 // «quitale la prohibicion y que si se pueda descargar ese archivo» (DGH-20):
 // la lista queda como aviso y los botones, siempre encendidos.
+// 09-12-2026 (P-266, G-73): el renglón cuyo valor no es un número también va, con su
+// texto tal cual (`valor` en null y `valor_texto`).
 function objPorAclarar(d){
   var filas = (d && d.por_aclarar) || [];
   if(!filas.length) return '';
+  function sinNumero(f){ return f.valor === null || f.valor === undefined; }
+  var conTexto = filas.some(sinNumero);
   var cuerpo = filas.slice(0, 200).map(function(f){
+    var valor = sinNumero(f) ? objEsc(f.valor_texto || '') + ' (no es un número)' : fmtCOP(f.valor);
     return '<tr><td>' + objEsc(f.factura || 'sin número') + '</td><td>' + objEsc(f.codigo_glosa) + '</td>'
-      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + fmtCOP(f.valor) + '</td></tr>';
+      + '<td>' + objEsc(f.servicio) + '</td><td style="text-align:right">' + valor + '</td></tr>';
   }).join('');
   return '<div class="obj-por-aclarar" role="alert">'
     + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
-    + ' con valor negativo o en cero. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
+    + (conTexto ? ' con valor negativo, en cero o que no es un número' : ' con valor negativo o en cero')
+    + '. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
     + 'Si la entidad ' + (filas.length === 1 ? 'lo corrige' : 'los corrige') + ', arme el archivo otra vez con el corregido.'
     + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
     + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'
@@ -32887,7 +32921,7 @@ async function loadAlertas(){
 // endpoint: la funcionalidad estaba viva y era invisible. El caso que la
 // justifica: tres facturas de junio por $20.054.751 que nadie vio hasta 45
 // días después del plazo.
-var VENC = {datos:null, glosas:[]};
+var VENC = {datos:null, glosas:[], alcance:'todas'};
 
 // La nota de cada nivel sale del umbral que manda el motor (`umbrales` de
 // /alertas/vencimientos). 10-11-2026: decía «2 días o menos» fijo, y desde el
@@ -34356,11 +34390,15 @@ var RAD_PORTALES = [
   {id: 'MUTUAL_SER', nombre: 'MUTUAL SER', color: '#7c3aed'},
   // 27-11-2026 (G-59): «desde el motor hacer todo». En Horus el robot ESCRIBE la
   // respuesta (código, escrito, valores y PDF) y la guarda; antes se hacía a mano.
-  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'}
+  {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'},
+  // 09-12-2026 (G-63): «se radique todo desde el motor». En SIE el robot pone en cada
+  // renglón la respuesta y la observación, sube el PDF y oprime «Enviar».
+  {id: 'DUSAKAWI', nombre: 'DUSAKAWI (SIE)', color: '#a16207'}
 ];
 // Lo que hace el piloto en cada portal, para la pregunta de antes de lanzarlo.
 var RAD_QUE_HACE_EL_PILOTO = {
-  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.'
+  FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.',
+  DUSAKAWI: 'El robot entra a SIE con la clave guardada en el PC, abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y la observación del motor, sube el PDF en «Soportes Adicionales», oprime «Enviar» y se detiene.'
 };
 
 // 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
@@ -35178,7 +35216,7 @@ async function vencCargar(){
   var tb=document.getElementById('venc-tbody');
   if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">Consultando…</td></tr>';
   try{
-    var r=await fetch('/alertas/vencimientos',{headers:authH()});
+    var r=await fetch('/alertas/vencimientos?alcance='+encodeURIComponent(VENC.alcance||'todas'),{headers:authH()});
     if(r.status===403){
       if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">Su perfil no tiene acceso a este tablero.</td></tr>';
       return;
@@ -35186,6 +35224,7 @@ async function vencCargar(){
     if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     VENC.datos=await r.json();
     VENC.glosas=VENC.datos.glosas||[];
+    vencPintarAlcance();
     vencPintarCards();
     vencLlenarFiltros();
     vencPintarTabla();
@@ -35200,6 +35239,23 @@ async function vencCargar(){
   }catch(e){
     if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">No se pudo consultar el tablero. Intente de nuevo.</td></tr>';
   }
+}
+
+// P-182 (Yesid, 09-12-2026, G-73): «Las mías / Todas», como en la Bandeja. El gestor
+// ve lo suyo y lo de su equipo (el motor no le deja escoger); coordinación escoge.
+function vencPintarAlcance(){
+  var caja=document.getElementById('venc-alcance');
+  if(!caja||!VENC.datos) return;
+  VENC.alcance = VENC.datos.alcance || VENC.alcance;
+  if(!VENC.datos.puede_ver_todas){ caja.hidden=true; return; }
+  caja.hidden=false;
+  caja.innerHTML=['mias','todas'].map(function(a){
+    return '<button type="button" class="btn btn-ghost btn-sm" data-alcance="'+a+'" aria-pressed="'+(VENC.alcance===a)+'">'
+      +(a==='mias'?'Las mías':'Todas')+'</button>';
+  }).join('');
+  caja.querySelectorAll('button').forEach(function(b){
+    b.onclick=function(){ VENC.alcance=b.getAttribute('data-alcance'); vencCargar(); };
+  });
 }
 
 function vencPintarCards(){
@@ -38524,7 +38580,7 @@ async function actaxPdf(){
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
-// ─── REGISTRO DE ACTIVIDAD («Auditoría») ──────────────────────────────────
+// ─── REGISTRO DE ACTIVIDAD (el botón se llamó «Auditoría» hasta el 09-12-2026) ──
 // 12-11-2026 (PN-34), después de la prueba y error. Lo que se vio:
 //   · con la lista de acciones de antes se encontraban 62 de los 5.553
 //     renglones del PC; la de tablas dejaba por fuera lo guardado como

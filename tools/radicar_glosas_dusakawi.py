@@ -1,0 +1,699 @@
+"""Radicador de DUSAKAWI EPS-I, en su plataforma SIE (09-12-2026, G-63).
+
+Yesid, 09-12-2026, con la HUS0000566059 de la Asociación de Cabildos Indígenas del Cesar y
+Guajira (DUSAKAWI EPS-I): «no, la idea es que se radique todo desde el motor como ya se
+habia quedado claro en la bitacora». DUSAKAWI no tenía robot: la ventana de «Marcar
+radicada» mandaba a subir la respuesta en su plataforma, y eso es lo que G-63 no deja.
+
+Lo que hace sale de la grabación que hizo Yesid ese día en SIE (`playwright codegen`) y de
+lo que dijo con ella: «la idea es ir colocando la observacion en todos los campos luego
+darle enviar».
+
+  1. Entra a SIE con el NIT del hospital y el usuario y la clave guardados en el PC
+     (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT es DUSAKAWI_NIT, o el del hospital si no
+     se guardó otro). **El motor nunca los ve.**
+  2. «Respuesta Glosa 1» → la factura sin los ceros (HUS0000566059 → HUS566059), con el
+     filtro en «No» → «Buscar» → «Haga [clic] para editar».
+  3. En cada renglón escoge la respuesta y escribe la observación: el escrito del motor,
+     en un solo renglón. Hoy sabe una sola respuesta, la de la extemporánea, que fue la
+     que escogió Yesid: RE9502 → «Glosa 996 (GI = 0)». Si el motor trae otro código,
+     plata aceptada, escritos distintos por renglón o un número de renglones que no es el
+     de SIE, no la radica: queda para una persona, con el motivo. Nada de eso se adivina.
+  4. Avisa al motor y, en «Soportes Adicionales», sube el PDF radicable («Importar») con
+     el tipo «Detalles de cargos», como en la grabación.
+  5. Vuelve a «Cuentas Médica», revisa que cada observación siga escrita, oprime
+     «Enviar» y toma el pantallazo. Si SIE no dice que quedó, la glosa queda dudosa y la
+     mira una persona: «Sí quedó» o «No quedó» en la misma ventana.
+
+EL PILOTO ES OBLIGATORIO. Primero el ensayo, que llena el primer renglón, no sube el PDF y
+no oprime «Enviar»; después una factura:
+
+    py tools/radicar_glosas_dusakawi.py --ensayo --factura HUS0000566059
+    py tools/radicar_glosas_dusakawi.py                      (piloto de 1)
+
+Los nombres de los campos (`j_idt…`) son los de la grabación. JSF los numera por su
+lugar en la página: si SIE cambia la pantalla, cambian, y el ensayo lo dice antes de
+radicar nada.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import socket
+import sys
+import unicodedata
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+_AQUI = Path(__file__).resolve().parent
+if str(_AQUI) not in sys.path:
+    sys.path.insert(0, str(_AQUI))
+
+from _dinero import a_numero  # noqa: E402  (el lector único de pesos)
+from radicador_comun import (  # noqa: E402
+    ColaMotor,
+    RequierePersona,
+    SesionNoDisponible,
+    bajar_pdf_radicable,
+    correr,
+    parser_comun,
+    variable_de_windows,
+)
+
+PORTAL = "DUSAKAWI"
+#: La entrada de SIE, la de la ficha de Cartera (RADICAR FACTURAS ENTIDADES.xlsx).
+URL_SIE = "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+#: El NIT con que entra el hospital, si en el PC no se guardó otro (DUSAKAWI_NIT).
+NIT_DEL_HOSPITAL = "900006037"
+
+#: La respuesta de SIE para cada código del motor. Solo la que escogió Yesid en su
+#: grabación del 09-12-2026, para la extemporánea (CO-04). Las demás no se adivinan.
+OPCION_DEL_CODIGO = {"RE9502": "Glosa 996 (GI = 0)"}
+#: El tipo del soporte que se sube, como en la grabación (escribió «det»).
+TIPO_DEL_SOPORTE_BUSCA = "det"
+TIPO_DEL_SOPORTE = "Detalles de cargos"
+
+# Los campos de la grabación del 09-12-2026.
+CAMPO_NIT = 'input[name="j_idt19:j_idt23"]'
+CAMPO_USUARIO = 'input[name="j_idt19:j_idt28"]'
+CAMPO_CLAVE = 'input[name="j_idt19:j_idt32"]'
+CAMPO_FACTURA = "#j_idt80"
+FILTRO = "#j_idt85"
+#: La observación de cada renglón: «tabInvoice:j_idt192:<i>:j_idt302:<j>:j_idt333».
+OBSERVACIONES = 'input[name^="tabInvoice:"][name$=":j_idt333"]'
+MENU_RESPUESTA = "Respuesta Glosa 1"
+
+#: Lo que se espera a que SIE responda (es una IP en http, a veces lenta).
+ESPERA_MS = 30_000
+#: Lo que se espera a ver si SIE pregunta «¿Está seguro…?» después de «Enviar».
+ESPERA_PREGUNTA_MS = 3_000
+#: Lo que se espera a que un desplegable muestre sus opciones.
+ESPERA_OPCIONES_MS = 5_000
+
+logger = logging.getLogger("radicador.dusakawi")
+
+
+# ─── La clave, en el PC ─────────────────────────────────────────────────
+
+
+def credenciales() -> tuple[str, str, str]:
+    """(NIT, usuario, clave) de SIE. Nunca salen de este PC."""
+
+    def _de(nombre: str) -> str:
+        return os.environ.get(nombre, "").strip() or variable_de_windows(nombre)
+
+    usuario, clave = _de("DUSAKAWI_USER"), _de("DUSAKAWI_PASSWORD")
+    if not usuario or not clave:
+        raise SesionNoDisponible(
+            "En este PC no está guardada la clave de DUSAKAWI (DUSAKAWI_USER y "
+            "DUSAKAWI_PASSWORD). Se guarda con el comando de "
+            "tools/README_radicar_glosas_dusakawi.md."
+        )
+    return _de("DUSAKAWI_NIT") or NIT_DEL_HOSPITAL, usuario, clave
+
+
+def factura_corta(factura: str) -> str:
+    """«HUS0000566059» → «HUS566059»: SIE escribe la factura sin los ceros."""
+    m = re.match(r"\s*([A-Za-z]*)0*(\d+)\s*$", str(factura or ""))
+    if not m:
+        return str(factura or "").strip().upper()
+    return f"{m.group(1).upper()}{m.group(2)}"
+
+
+def en_un_renglon(texto: str) -> str:
+    """El escrito en un solo renglón: la observación de SIE es una casilla de una
+    línea, y el navegador borra los saltos sin poner nada en su lugar."""
+    return re.sub(r"\s+", " ", str(texto or "")).strip()
+
+
+#: El párrafo de la extemporánea, tal como lo escribe el motor (`generar_texto_extemporanea`).
+#: Es lo que Yesid pegó en SIE en su grabación del 09-12-2026, sin el título ni el cuadro
+#: del renglón. Ese día pidió: «que sea solo con la observacion de la extemporanedad».
+_RE_PARRAFO_EXTEMPORANEA = re.compile(
+    r"ESE HUS NO ACEPTA GLOSA EXTEMPOR[ÁA]NEA\..*?GLOSASYDEVOLUCIONES@HUS\.GOV\.CO\.",
+    re.DOTALL | re.IGNORECASE,
+)
+_RE_DIAS = re.compile(r"HAN TRANSCURRIDO (\d+) D[ÍI]AS H[ÁA]BILES", re.IGNORECASE)
+
+
+def parrafo_de_la_extemporanea(texto: str) -> str:
+    """Solo el párrafo de la extemporánea, en un renglón; "" si el escrito no lo trae."""
+    m = _RE_PARRAFO_EXTEMPORANEA.search(str(texto or ""))
+    return en_un_renglon(m.group(0)) if m else ""
+
+
+def _sin_tildes(texto: str) -> str:
+    t = unicodedata.normalize("NFD", str(texto or ""))
+    return "".join(c for c in t if unicodedata.category(c) != "Mn").lower()
+
+
+# ─── Los renglones del motor ────────────────────────────────────────────
+
+
+def pesos(valor: Any) -> Optional[int]:
+    """El valor en pesos enteros, o None si no se puede leer (como el robot del SIMED)."""
+    if valor is None or valor == "":
+        return None
+    try:
+        return int(round(float(valor)))
+    except (TypeError, ValueError):
+        numero = a_numero(str(valor))
+        return int(round(numero)) if numero is not None else None
+
+
+def _plata(valor: Any) -> str:
+    n = pesos(valor) or 0
+    return "$ " + f"{n:,}".replace(",", ".")
+
+
+def _que_renglon(r: dict) -> str:
+    return f"{r.get('codigo_glosa') or 'sin código'} de {_plata(r.get('valor_objetado'))}"
+
+
+@dataclass
+class Escrito:
+    """Lo que va en cada renglón de SIE: la respuesta y la observación."""
+
+    opcion: str
+    observacion: str
+
+
+def revisar_renglones(renglones: Optional[list[dict]]) -> Escrito:
+    """Todo lo que impide radicar solo, ANTES de tocar SIE. Si algo falla, la glosa
+    pasa a una persona con el motivo, y en SIE no se escribió nada.
+
+    Devuelve la respuesta y la observación que llevan TODOS los renglones. Hoy el robot
+    solo radica la extemporánea (CO-04), y la observación es solo su párrafo, el mismo en
+    todos los renglones. Yesid, 09-12-2026: «que sea solo con la observacion de la
+    extemporanedad»."""
+    if renglones is None:
+        raise RequierePersona(
+            "El motor no mandó los renglones de la respuesta: el motor del PC es de antes "
+            "del 09-12-2026. Actualícelo y vuelva a mandarla."
+        )
+    if not renglones:
+        raise RequierePersona("El motor no tiene ningún renglón para contestar en esta glosa.")
+    escritos: set[tuple[str, str]] = set()
+    for r in renglones:
+        if r.get("motivo"):
+            raise RequierePersona(
+                f"El renglón {_que_renglon(r)} no se puede radicar: {r['motivo']}."
+            )
+        texto = en_un_renglon(r.get("texto") or "")
+        if not texto:
+            raise RequierePersona(f"El renglón {_que_renglon(r)} no tiene escrito en el motor.")
+        aceptado = pesos(r.get("valor_aceptado")) or 0
+        if aceptado > 0:
+            raise RequierePersona(
+                f"El renglón {_que_renglon(r)} acepta {_plata(aceptado)}. El robot de "
+                "DUSAKAWI todavía solo responde «Glosa 996 (GI = 0)», sin plata aceptada: la "
+                "radica una persona."
+            )
+        codigo = str(r.get("codigo_respuesta") or "").strip().upper()
+        opcion = OPCION_DEL_CODIGO.get(codigo)
+        if not opcion:
+            cual = codigo or "un código que el motor no tiene"
+            raise RequierePersona(
+                f"El renglón {_que_renglon(r)} va con {cual}, y el robot de DUSAKAWI todavía "
+                "solo sabe la respuesta de la extemporánea (RE9502 → «Glosa 996 (GI = 0)»). "
+                "Falta ver en SIE cuál opción es la de ese código: no se adivina."
+            )
+        # 09-12-2026, la HUS0000566059: cada concepto contestado en «Analizar» trae el
+        # cuadro de su renglón (código, concepto y valor) además del párrafo, y por eso los
+        # 13 escritos salían distintos aunque la respuesta era la misma en el PDF.
+        parrafo = parrafo_de_la_extemporanea(texto)
+        if not parrafo:
+            raise RequierePersona(
+                f"El renglón {_que_renglon(r)} va con RE9502, pero su escrito no trae el "
+                "párrafo de la extemporánea del motor («ESE HUS NO ACEPTA GLOSA "
+                "EXTEMPORÁNEA…»). Revise el escrito en «Analizar»."
+            )
+        escritos.add((opcion, parrafo))
+    if len(escritos) > 1:
+        dias = sorted({d for _, t in escritos for d in _RE_DIAS.findall(t)}, key=int)
+        if len(dias) > 1:
+            raise RequierePersona(
+                "Los renglones del motor dicen días distintos de extemporaneidad "
+                f"({' y '.join(dias)} días hábiles), y tienen que decir los del control de "
+                "Cartera (CO-04). Corrija los escritos en «Analizar»."
+            )
+        raise RequierePersona(
+            f"Los {len(renglones)} renglones del motor no traen el mismo párrafo de la "
+            "extemporánea, y en SIE va la misma observación en todos: el robot no escoge uno "
+            "a ojo. Revise los escritos en «Analizar»."
+        )
+    opcion, texto = escritos.pop()
+    return Escrito(opcion=opcion, observacion=texto)
+
+
+# ─── SIE ────────────────────────────────────────────────────────────────
+
+
+def _menu(page):
+    return page.get_by_role("link", name=MENU_RESPUESTA)
+
+
+def entrar(page, nit: str, usuario: str, clave: str) -> None:
+    """La entrada de SIE: el NIT, el usuario, la clave e «Ingresar»."""
+    page.goto(URL_SIE, wait_until="domcontentloaded", timeout=ESPERA_MS)
+    if page.locator(CAMPO_CLAVE).count():
+        page.locator(CAMPO_NIT).fill(nit)
+        page.locator(CAMPO_USUARIO).fill(usuario)
+        page.locator(CAMPO_CLAVE).fill(clave)
+        page.get_by_role("button", name=re.compile(r"Ingresar")).click()
+    try:
+        _menu(page).first.wait_for(state="visible", timeout=ESPERA_MS)
+    except Exception as e:  # noqa: BLE001 — el porqué va en el mensaje
+        raise SesionNoDisponible(
+            "SIE no dejó entrar con el usuario y la clave guardados en el PC (no apareció "
+            f"«{MENU_RESPUESTA}»). Revise DUSAKAWI_USER y DUSAKAWI_PASSWORD, o si cambió la "
+            "clave."
+        ) from e
+
+
+def abrir_sesion(pw, args):
+    nit, usuario, clave = credenciales()
+    navegador = pw.chromium.launch(headless=not args.con_cabeza, slow_mo=300 if args.lento else 0)
+    page = navegador.new_page()
+    try:
+        entrar(page, nit, usuario, clave)
+    except Exception:
+        navegador.close()
+        raise
+    return page, navegador.close
+
+
+def _opcion_visible(page, nombre: str):
+    return page.get_by_role("option", name=nombre, exact=True)
+
+
+def _escoger(page, menu, nombre: str) -> bool:
+    """Abre un menú desplegable de SIE y escoge la opción. False si no la trae."""
+    disparador = menu.locator(".ui-selectonemenu-trigger, .ui-selectonemenu-label").first
+    (disparador if disparador.count() else menu).click()
+    opcion = _opcion_visible(page, nombre)
+    try:
+        opcion.first.wait_for(state="visible", timeout=ESPERA_OPCIONES_MS)
+    except Exception:  # noqa: BLE001 — no la trae: se cierra y se dice
+        page.keyboard.press("Escape")
+        return False
+    opcion.first.click()
+    return True
+
+
+def abrir_la_factura(page, corta: str) -> None:
+    """«Respuesta Glosa 1» → la factura con el filtro en «No» → «Buscar» → editar.
+
+    Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona."""
+    _menu(page).first.click()
+    campo = page.locator(CAMPO_FACTURA)
+    campo.wait_for(state="visible", timeout=ESPERA_MS)
+    campo.fill(corta)
+    filtro = page.locator(FILTRO)
+    if filtro.count() and not _escoger(page, filtro, "No"):
+        logger.warning("  (el filtro de la búsqueda no trae «No»: se busca sin él)")
+    page.get_by_role("button", name=re.compile(r"Buscar")).click()
+    editar = page.get_by_role("button", name=re.compile(r"para editar"))
+    try:
+        editar.first.wait_for(state="visible", timeout=ESPERA_MS)
+    except Exception as e:  # noqa: BLE001
+        raise RequierePersona(
+            f"SIE no muestra la factura {corta} en «{MENU_RESPUESTA}» con el filtro en «No». "
+            "Puede que ya esté respondida: mírela en SIE."
+        ) from e
+    if editar.count() != 1:
+        raise RequierePersona(
+            f"SIE muestra {editar.count()} resultados para la factura {corta}: no se sabe cuál "
+            "editar."
+        )
+    editar.first.click()
+    try:
+        page.locator(OBSERVACIONES).first.wait_for(state="visible", timeout=ESPERA_MS)
+    except Exception as e:  # noqa: BLE001
+        raise RequierePersona(
+            f"Al editar la factura {corta}, SIE no mostró las casillas de observación de "
+            "la grabación. Puede que SIE haya cambiado la pantalla: hay que volver a grabarla."
+        ) from e
+
+
+def campos_de_los_renglones(page, cuantos: int):
+    """Las casillas de observación de la factura abierta. Tienen que ser tantas como los
+    renglones del motor: si no, no se sabe qué renglón es cuál."""
+    campos = page.locator(OBSERVACIONES)
+    hay = campos.count()
+    if hay != cuantos:
+        raise RequierePersona(
+            f"SIE muestra {hay} renglón(es) para contestar y el motor tiene {cuantos}: no "
+            "cuadran. Puede que DUSAKAWI juntara renglones, o que la factura tenga otra glosa "
+            "en el motor."
+        )
+    return [campos.nth(i) for i in range(hay)]
+
+
+def _menus_del_renglon(campo) -> list:
+    """Los desplegables de la fila de una observación, de la más cercana hacia afuera."""
+    for nivel in (1, 2, 3):
+        menus = campo.locator(
+            f"xpath=ancestor::tr[{nivel}]//div[contains(concat(' ', normalize-space(@class), "
+            "' '), ' ui-selectonemenu ')]"
+        )
+        if menus.count():
+            return [menus.nth(i) for i in range(menus.count())]
+    return []
+
+
+def llenar_renglon(page, campo, escrito: Escrito, n: int) -> None:
+    """Escoge la respuesta en el desplegable de la fila y escribe la observación. Si SIE
+    corta el texto o no trae la opción, para: todavía no se ha guardado nada."""
+    menus = _menus_del_renglon(campo)
+    if not any(_escoger(page, m, escrito.opcion) for m in menus):
+        raise RequierePersona(
+            f"En el renglón {n} de SIE no encontré la respuesta «{escrito.opcion}». Puede "
+            "que SIE haya cambiado la pantalla: hay que volver a grabarla."
+        )
+    campo.fill(escrito.observacion)
+    revisar_observacion(campo, escrito, n)
+
+
+def revisar_observacion(campo, escrito: Escrito, n: int) -> None:
+    quedo = en_un_renglon(campo.input_value())
+    if quedo != escrito.observacion:
+        if quedo and escrito.observacion.startswith(quedo):
+            raise RequierePersona(
+                f"SIE cortó la observación del renglón {n}: el escrito tiene "
+                f"{len(escrito.observacion)} letras y quedaron {len(quedo)}. Hay que "
+                "acortarlo en el motor."
+            )
+        raise RequierePersona(
+            f"La observación del renglón {n} no quedó como el escrito del motor: SIE la "
+            "cambió o la borró."
+        )
+
+
+def subir_el_soporte(page, pdf: Path) -> None:
+    """«Soportes Adicionales»: el PDF radicable, «Importar» y el tipo «Detalles de cargos»."""
+    page.get_by_role("link", name="Soportes Adicionales").first.click()
+    entrada = page.locator(".ui-fileupload-choose input[type=file]")
+    if not entrada.count():
+        entrada = page.locator("input[type=file]")
+    entrada.first.set_input_files(str(pdf))
+    page.get_by_role("button", name=re.compile(r"Importar")).first.click()
+    radio = page.locator(".ui-radiobutton-icon")
+    radio.first.wait_for(state="visible", timeout=ESPERA_MS)
+    radio.first.click()
+    tipo = page.get_by_role("textbox").first
+    tipo.click()
+    tipo.fill(TIPO_DEL_SOPORTE_BUSCA)
+    opcion = page.get_by_role("option", name=re.compile(rf"^{re.escape(TIPO_DEL_SOPORTE)}"))
+    opcion.first.wait_for(state="visible", timeout=ESPERA_MS)
+    opcion.first.click()
+
+
+def hay_donde_subir_el_soporte(page) -> bool:
+    """Para el ensayo: «Soportes Adicionales» tiene dónde escoger el PDF y el «Importar».
+    No escoge nada ni importa: vuelve a «Cuentas Médica»."""
+    page.get_by_role("link", name="Soportes Adicionales").first.click()
+    hay = bool(page.locator("input[type=file]").count()) and bool(
+        page.get_by_role("button", name=re.compile(r"Importar")).count()
+    )
+    page.get_by_role("link", name="Cuentas Médica").first.click()
+    return hay
+
+
+def volver_y_revisar(page, campos: list, escrito: Escrito) -> None:
+    """De vuelta en «Cuentas Médica», cada observación tiene que seguir escrita. Si al
+    cambiar de pestaña se borró alguna, se vuelve a escribir (escribir no guarda nada);
+    si tampoco queda, no se envía."""
+    page.get_by_role("link", name="Cuentas Médica").first.click()
+    for n, campo in enumerate(campos, start=1):
+        if en_un_renglon(campo.input_value()) != escrito.observacion:
+            campo.fill(escrito.observacion)
+            revisar_observacion(campo, escrito, n)
+
+
+_RE_QUEDO = re.compile(
+    r"\b(exito|exitos[ao]|correctamente|guardad[ao]s?|enviad[ao]s?|registrad[ao]s?|"
+    r"radicad[ao]s?)\b"
+)
+_RE_NO_QUEDO = re.compile(
+    r"\b(error|debe|deben|obligatori[ao]s?|no se pudo|fallo|invalid[ao]s?|no fue posible)\b"
+)
+#: El número que SIE da al radicar, si lo dice («Radicado No. 12345»): lleva un dígito.
+_RE_RADICADO = re.compile(
+    r"(?:radicad[oa]|n[uú]mero|consecutivo)\s*(?:n[o°º]\.?)?\s*[:#]?\s*"
+    r"((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{2,})",
+    re.IGNORECASE,
+)
+
+
+def dice_que_quedo(mensaje: str) -> bool:
+    """Lo que SIE contestó al «Enviar» dice que quedó. Lo que no se entienda deja la glosa
+    dudosa: la mira una persona (A2, 27-11-2026)."""
+    t = _sin_tildes(mensaje)
+    return bool(_RE_QUEDO.search(t)) and not _RE_NO_QUEDO.search(t)
+
+
+def radicado_de(mensaje: str, corta: str) -> str:
+    m = _RE_RADICADO.search(mensaje or "")
+    return m.group(1) if m else f"DUSAKAWI-{corta}"
+
+
+#: Donde SIE pinta lo que contesta: el globo, los mensajes y la pregunta de confirmar.
+AVISOS = ".ui-growl-message, .ui-messages, .ui-message, .ui-confirm-dialog-message"
+
+
+def avisos_de_sie(page) -> list[str]:
+    """Los avisos que SIE tiene a la vista ahora."""
+    avisos = page.locator(AVISOS)
+    textos = []
+    for i in range(avisos.count()):
+        a = avisos.nth(i)
+        if a.is_visible():
+            t = re.sub(r"\s+", " ", a.inner_text() or "").strip()
+            if t:
+                textos.append(t)
+    return textos
+
+
+def _aviso_nuevo(page, antes: list[str]) -> str:
+    """El aviso que SIE pinta después del clic: el que no estaba antes."""
+    hasta = datetime.now().timestamp() + ESPERA_MS / 1000
+    while datetime.now().timestamp() < hasta:
+        nuevos = [t for t in avisos_de_sie(page) if t not in antes]
+        if nuevos:
+            return " · ".join(nuevos)
+        page.wait_for_timeout(500)
+    return ""
+
+
+def _si_pregunta_se_confirma(page) -> None:
+    """Si SIE pregunta «¿Está seguro…?» después de «Enviar», se dice que sí. Solo en su
+    cuadro de confirmar: nunca en otro cuadro de la pantalla."""
+    dialogo = page.locator(".ui-confirm-dialog")
+    try:
+        dialogo.first.wait_for(state="visible", timeout=ESPERA_PREGUNTA_MS)
+    except Exception:  # noqa: BLE001 — no preguntó
+        return
+    si = dialogo.first.get_by_role(
+        "button", name=re.compile(r"^\s*(s[ií]|aceptar|confirmar)\s*$", re.IGNORECASE)
+    )
+    if si.count():
+        logger.info("  SIE preguntó si enviar: se dijo que sí.")
+        si.first.click()
+
+
+def pantallazo(page, corta: str, evidencias: Path, etapa: str) -> str:
+    evidencias.mkdir(parents=True, exist_ok=True)
+    ruta = evidencias / f"DUSAKAWI_{corta}_{etapa}_{datetime.now():%Y%m%d_%H%M%S}.png"
+    page.screenshot(path=str(ruta), full_page=True)
+    return str(ruta)
+
+
+def enviar(page, corta: str, evidencias: Path) -> tuple[str, str]:
+    """«Enviar», el aviso de SIE y el pantallazo. Si SIE no dice que quedó, levanta: la
+    glosa queda dudosa y la mira una persona."""
+    antes = avisos_de_sie(page)
+    page.get_by_role("button", name=re.compile(r"Enviar")).first.click()
+    _si_pregunta_se_confirma(page)
+    mensaje = _aviso_nuevo(page, antes)
+    ruta = pantallazo(page, corta, evidencias, "ENVIO")
+    if not dice_que_quedo(mensaje):
+        raise RuntimeError(
+            f"SIE no confirmó el envío ({mensaje or 'no mostró ningún aviso'}). Mírela en SIE "
+            f"y diga en la ventana si quedó. Pantallazo: {ruta}"
+        )
+    return radicado_de(mensaje, corta), ruta
+
+
+# ─── Radicar una glosa (desde la cola) ──────────────────────────────────
+
+
+def _la_cola() -> ColaMotor:
+    token = os.environ.get("AGENTE_LOTES_TOKEN", "").strip()
+    return ColaMotor(radicar.motor, token, portal=PORTAL, equipo=socket.gethostname())
+
+
+def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tuple[str, str]:
+    """Escribe y envía la respuesta de UNA glosa en SIE. Devuelve (radicado, pantallazo).
+    Lo que puede fallar por los datos pasa antes de `avisar()`."""
+    avisar = avisar or (lambda: None)
+    factura = str(fila.get("factura") or "")
+    corta = factura_corta(factura)
+    evidencias = Path(radicar.evidencias)
+    evidencias.mkdir(parents=True, exist_ok=True)
+
+    escrito = revisar_renglones(fila.get("renglones"))
+    cuantos = len(fila["renglones"])
+    cola = _la_cola()
+    try:
+        pdf = bajar_pdf_radicable(cola, int(fila["glosa_id"]), factura, evidencias)
+    finally:
+        cola.cerrar()
+
+    abrir_la_factura(page, corta)
+    campos = campos_de_los_renglones(page, cuantos)
+    for n, campo in enumerate(campos, start=1):
+        llenar_renglon(page, campo, escrito, n)
+    logger.info(f"  {len(campos)} renglón(es) de SIE con «{escrito.opcion}» y su observación.")
+
+    avisar()  # ← lo que sigue ya puede quedar en SIE
+    subir_el_soporte(page, pdf)
+    volver_y_revisar(page, campos, escrito)
+    return enviar(page, corta, evidencias)
+
+
+radicar.evidencias = "data/evidencias_radicacion"
+radicar.motor = os.environ.get("MOTOR_URL", "http://127.0.0.1:8080")
+
+
+# ─── El ensayo: llena y NO envía ────────────────────────────────────────
+
+
+def ensayar(page, datos: dict, evidencias: Path) -> int:
+    """Hace lo mismo que el robot hasta antes de subir el PDF, y sale sin «Enviar».
+
+    Revisa los renglones, abre la factura, cuenta las casillas y llena la primera. Toma el
+    pantallazo, deja escrito lo que iría en cada renglón y vuelve a abrir la factura para
+    comprobar que SIE no guardó nada."""
+    factura = str(datos.get("factura") or "")
+    corta = factura_corta(factura)
+    escrito = revisar_renglones(datos.get("renglones"))
+    cuantos = len(datos["renglones"])
+    abrir_la_factura(page, corta)
+    campos = campos_de_los_renglones(page, cuantos)
+    llenar_renglon(page, campos[0], escrito, 1)
+    lleno = pantallazo(page, corta, evidencias, "ENSAYO")
+    soportes = hay_donde_subir_el_soporte(page)
+    textos = evidencias / f"ENSAYO_DUSAKAWI_{corta}_lo_que_va.txt"
+    textos.write_text(
+        "\n".join(
+            [
+                f"ENSAYO del robot de DUSAKAWI (SIE) · factura {factura} ({corta})",
+                f"En cada uno de los {cuantos} renglones iría la respuesta «{escrito.opcion}» y "
+                f"esta observación ({len(escrito.observacion)} letras), y en «Soportes "
+                f"Adicionales» el PDF radicable con el tipo «{TIPO_DEL_SOPORTE}». No se subió "
+                "nada ni se oprimió «Enviar».",
+                "",
+                escrito.observacion,
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    abrir_la_factura(page, corta)  # salir sin «Enviar» y volver a abrirla
+    queda = en_un_renglon(page.locator(OBSERVACIONES).first.input_value())
+
+    logger.info("\n── ENSAYO TERMINADO (no se envió nada) ──")
+    logger.info(f"  Factura {factura}: {cuantos} renglón(es), todos con su casilla en SIE.")
+    logger.info(f"  Así quedaría el primero: {lleno}")
+    logger.info(f"  Lo que va en cada renglón, con la observación entera: {textos}")
+    if not soportes:
+        logger.warning(
+            "  ⚠ OJO: en «Soportes Adicionales» no encontré dónde escoger el PDF y el botón "
+            "«Importar» de la grabación. Avísele a Claude antes del piloto."
+        )
+        return 1
+    if queda:
+        logger.warning(
+            "  ⚠ OJO: al volver a abrirla, SIE muestra la observación escrita sin haber "
+            "oprimido «Enviar». Avísele a Claude antes del piloto."
+        )
+        return 1
+    logger.info("  Al volver a abrirla, SIE no tenía nada guardado. Listo para el piloto.")
+    return 0
+
+
+def correr_el_ensayo(args) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    token = os.environ.get("AGENTE_LOTES_TOKEN", "").strip()
+    if not token:
+        sys.stderr.write(
+            "\n  [!] Falta AGENTE_LOTES_TOKEN: es la llave con la que este bot\n"
+            "      habla con el motor. Es la MISMA del .env del servidor.\n\n"
+        )
+        return 2
+    evidencias = Path(args.evidencias)
+    evidencias.mkdir(parents=True, exist_ok=True)
+    cola = ColaMotor(args.motor, token, portal=PORTAL, equipo=socket.gethostname())
+    try:
+        datos = cola.ensayo(args.factura)
+        if datos is None:
+            logger.error(f"El motor no tiene una glosa de DUSAKAWI con la factura {args.factura}.")
+            return 1
+        if datos.get("motivo"):
+            logger.warning(f"  ⚠ Hoy el motor no la mandaría a radicar: {datos['motivo']}")
+    finally:
+        cola.cerrar()
+
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as pw:
+        try:
+            page, cerrar = abrir_sesion(pw, args)
+        except SesionNoDisponible as e:
+            sys.stderr.write(f"\n  [!] {e}\n\n")
+            return 3
+        try:
+            return ensayar(page, datos, evidencias)
+        except RequierePersona as e:
+            logger.warning(f"\n  ✋ El robot no la radicaría solo: {e}")
+            return 1
+        except Exception as e:  # noqa: BLE001 — el último renglón es lo que ve la ventana
+            primera = next((r.strip() for r in str(e).splitlines() if r.strip()), "")
+            logger.warning(
+                f"\n  ✋ El ensayo no terminó ({type(e).__name__}: {primera[:240]}). SIE no "
+                "guardó nada: el ensayo nunca sube el PDF ni oprime «Enviar»."
+            )
+            return 1
+        finally:
+            cerrar()
+
+
+def main(argv=None) -> int:
+    p = parser_comun(
+        "Radicador de DUSAKAWI (SIE): escribe la respuesta y la envía (piloto de 1)",
+        "data/evidencias_radicacion",
+    )
+    p.add_argument(
+        "--ensayo",
+        action="store_true",
+        help="Llena el primer renglón de UNA factura SIN enviar, toma el pantallazo y sale.",
+    )
+    p.add_argument("--factura", default="", help="La factura del ensayo (ej. HUS0000566059).")
+    args = p.parse_args(argv)
+    radicar.evidencias = args.evidencias
+    radicar.motor = args.motor
+    if args.ensayo:
+        if not args.factura.strip():
+            sys.stderr.write("\n  [!] El ensayo necesita la factura: --factura HUS0000566059\n\n")
+            return 2
+        return correr_el_ensayo(args)
+    return correr(PORTAL, args, abrir_sesion, radicar, avisa_el_bot=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

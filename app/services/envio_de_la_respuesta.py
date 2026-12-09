@@ -264,6 +264,16 @@ def con_los_datos(plantilla: str, gi: str, facturas: str, glosado: Any, aceptado
     )
 
 
+def el_texto(cr: dict, cuantas: int) -> str:
+    """El texto de la plantilla. Con una sola factura, el que la nombra en singular, si
+    la plantilla lo trae (`texto_una_factura`): «de la factura HUS…» y no «de las
+    facturas HUS…». Lo pidió Yesid el 09-12-2026 (P-269, G-73). Es el mismo de
+    `V2.textoDelCorreo` (static/v2/v2-base.js): lo que ve el gestor es lo que sale."""
+    if cuantas == 1 and cr.get("texto_una_factura"):
+        return str(cr["texto_una_factura"])
+    return str(cr.get("texto", "") or "")
+
+
 def nombre_del_adjunto(glosa: Any, plantilla: str = "", gi: str = "") -> str:
     """El PDF va con el número de la factura por nombre (P-160), como en la ventana
     (`adjuntoDelCorreo`). Si la plantilla de la entidad dice otro nombre
@@ -350,6 +360,7 @@ def armar_el_correo(
         glosado=glosado,
         aceptado=aceptado,
         otros=otros,
+        cuantas=1,
     )
 
 
@@ -387,6 +398,7 @@ def armar_el_correo_del_paquete(
         ahora=ahora,
         glosado=glosado,
         aceptado=aceptado,
+        cuantas=len(cuantas),
     )
 
 
@@ -402,10 +414,11 @@ def _armar(
     glosado: Any,
     aceptado: Any,
     otros: Optional[list[tuple[str, bytes, str]]] = None,
+    cuantas: int = 0,
 ) -> Correo:
     otros = list(otros or [])
     asunto = con_los_datos(cr.get("asunto", ""), gi, facturas, glosado, aceptado)
-    texto = con_los_datos(cr.get("texto", ""), gi, facturas, glosado, aceptado)
+    texto = con_los_datos(el_texto(cr, cuantas), gi, facturas, glosado, aceptado)
     de_la_entidad = [p.strip() for p in (cr.get("para") or []) if p and str(p).strip()]
     if not de_la_entidad:
         raise NoSeEnvia(

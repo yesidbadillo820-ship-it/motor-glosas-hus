@@ -6,7 +6,10 @@ Gate, permitiendo activarlo via feature flag QUALITY_GATE_ENABLED.
 Filosofía:
   - El flujo legacy sigue funcionando sin cambios cuando el flag está OFF
   - Cuando QUALITY_GATE_ENABLED=1, el dictamen pasa por:
-      pre-val → IA (con modelo del router) → post-val → regenerar si falla
+      pre-val → IA → post-val → regenerar si falla
+  - 09-12-2026 (P-295 c): la IA es la de siempre (Groq). A Claude, la IA de pago, solo va
+    lo que ya iba sin la bandera: lo que el análisis marcó como caso difícil o lo que el
+    administrador pidió con «IA de pago» (`modelo_override_forzado`). Ver `modelos_del_gate`.
   - Adopt incremental: probar con 10% del tráfico, luego 50%, luego 100%
 
 Uso desde glosa_service.py (ejemplo, NO requerido aún):
@@ -48,6 +51,34 @@ from app.services.quality_gate import (
 from app.utils.moneda import parse_valor_cop
 
 logger = logging.getLogger("motor_glosas.quality_gate_adapter")
+
+#: El nombre con que el gate pide «la cadena de siempre»: el generador no fuerza ningún
+#: modelo y `_llamar_ia` usa la IA principal del motor con su respaldo, como sin la bandera.
+CADENA_DE_SIEMPRE = "groq"
+
+
+def modelos_del_gate(modelo_override_forzado: str | None, router: list[str]) -> list[str]:
+    """El orden de las IA que prueba el gate en sus intentos (P-295 c, 09-12-2026).
+
+    Yesid: «El gate sigue revisando y solo el caso de verdad difícil va a Claude (PN-44)».
+    Hasta ese día el gate seguía a su propio enrutador (`ia_router.enrutar`), que mandaba a
+    Claude primero toda glosa de FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la
+    Policía y las Fuerzas Militares, y la de las demás desde $ 1 millón, ratificada o
+    extemporánea, con dos códigos o más, sin código o larga. Y en el segundo intento
+    también iba a Claude lo que el primero no pasó. En la semana de prueba fueron 73
+    llamadas y US$ 7, donde antes no había ninguna.
+
+    Ahora va a Claude solo lo que ya iba sin la bandera: lo que el análisis marcó como caso
+    difícil (`routing_complejidad`) o lo que el administrador pidió con «IA de pago». Eso
+    llega como `modelo_override_forzado`. Todo lo demás lo escribe la cadena de siempre en
+    los tres intentos, y el gate lo revisa igual.
+    """
+    if not modelo_override_forzado:
+        return [CADENA_DE_SIEMPRE]
+    orden = ["anthropic"] + [m for m in router if m != "anthropic"]
+    seen: set[str] = set()
+    return [m for m in orden if not (m in seen or seen.add(m))]
+
 
 #: F6 (02-12-2026, PU-10: «con la bandera y su reversa a mano»). Si este archivo existe,
 #: el quality gate queda apagado desde el siguiente análisis, sin reiniciar el motor ni
@@ -176,23 +207,21 @@ async def ejecutar_con_quality_gate(
         codigo_glosa=codigo_glosa or "",
         contexto_pdf=contexto_pdf,
     )
-    modelos_orden = [decision.modelo_recomendado] + decision.modelos_fallback
-    # Ronda 17 — si el caller forzó Anthropic, anteponer al orden para que
-    # sea el primer intento. Garantiza que la señal de complejidad de
-    # R-CEREBRO #5 (o de multi_codigo / refinar_dictamen / auto-crítica)
-    # llegue al QG y no se pierda en la decisión interna del router.
-    if modelo_override_forzado:
-        modelos_orden = ["anthropic"] + [m for m in modelos_orden if m != "anthropic"]
-    # Dedup preservando orden
-    seen: set[str] = set()
-    modelos_orden = [m for m in modelos_orden if not (m in seen or seen.add(m))]
+    # Ronda 17 — si el caller forzó Anthropic, va primero: la señal de complejidad de
+    # R-CEREBRO #5 (o de multi_codigo / refinar_dictamen / auto-crítica) no se pierde.
+    # 09-12-2026 (P-295 c): si nadie lo forzó, el enrutador ya no manda a Claude.
+    modelos_orden = modelos_del_gate(
+        modelo_override_forzado, [decision.modelo_recomendado] + decision.modelos_fallback
+    )
 
-    razon_log = decision.razon
-    if modelo_override_forzado:
-        razon_log = (
+    razon_log = (
+        f"sin Claude: nadie lo pidió (router={decision.complejidad}; P-295)"
+        if not modelo_override_forzado
+        else (
             f"FORZADO POR CALLER (modelo={modelo_override_forzado}) sobre "
             f"router={decision.complejidad}"
         )
+    )
 
     logger.info(
         f"[QG-Adapter] glosa_id={glosa_id} → router: {decision.complejidad} → "
@@ -295,12 +324,15 @@ def _guardar_la_corrida(
     no responde, el análisis sigue igual.
     """
     try:
-        from app.services.grabadora_glosas import repitiendo_una_grabada
+        from app.services.grabadora_glosas import anotar_corrida_del_gate, repitiendo_una_grabada
 
         if repitiendo_una_grabada():
             return
         from app.database import SessionLocal
-        from app.services.quality_gate_recorder import registrar_run
+        from app.services.quality_gate_recorder import razones_del_resultado, registrar_run
+
+        # 09-12-2026 (P-295): también en la grabación del análisis, que sí tiene la factura.
+        anotar_corrida_del_gate(resultado.estado, razones_del_resultado(resultado))
 
         db = SessionLocal()
         try:

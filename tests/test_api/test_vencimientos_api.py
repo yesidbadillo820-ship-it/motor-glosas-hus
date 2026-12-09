@@ -114,6 +114,45 @@ class TestTablero:
         assert "Carlos" not in str(d)
 
 
+class TestLasMiasOTodas:
+    """P-182 (Yesid, 09-12-2026, G-73): «Las mías / Todas», como en la Bandeja.
+
+    «Lo que vence», «Glosas en riesgo» y «Vencimientos» le mostraban al gestor todo el
+    hospital. Ahora siguen la regla de la Bandeja: el gestor ve lo suyo y lo de su
+    equipo; coordinación escoge, y por defecto ve todo el hospital."""
+
+    def _dos(self, db):
+        _glosa(db, 1, factura="DE-ANA", auditor_email="ana@hus.com")
+        _glosa(db, 1, factura="DE-LUIS", auditor_email="luis@hus.com")
+
+    def _facturas(self, d):
+        return {g["factura"] for g in d["glosas"]}
+
+    def test_coordinacion_ve_todo_el_hospital_y_puede_escoger(self, cliente, db_session):
+        self._dos(db_session)
+        d = cliente.get("/alertas/vencimientos").json()
+        assert d["alcance"] == "todas" and d["puede_ver_todas"] is True
+        assert self._facturas(d) == {"DE-ANA", "DE-LUIS"}
+        d = cliente.get("/alertas/vencimientos?alcance=mias").json()
+        assert d["alcance"] == "mias" and self._facturas(d) == {"DE-ANA"}
+        assert d["total_en_riesgo"] == 1
+
+    def test_el_gestor_ve_lo_suyo_aunque_pida_todas(self, cliente, db_session):
+        self._dos(db_session)
+        _con_rol(cliente, "AUDITOR")
+        for ruta in ("/alertas/vencimientos", "/alertas/vencimientos?alcance=todas"):
+            d = cliente.get(ruta).json()
+            assert d["alcance"] == "mias" and d["puede_ver_todas"] is False
+            assert self._facturas(d) == {"DE-ANA"}
+            assert d["total_en_riesgo"] == 1
+
+    def test_solo_las_cifras_tambien_son_las_suyas(self, cliente, db_session):
+        self._dos(db_session)
+        _con_rol(cliente, "AUDITOR")
+        d = cliente.get("/alertas/vencimientos?solo_cifras=true").json()
+        assert d["total_en_riesgo"] == 1 and d["alcance"] == "mias"
+
+
 class TestNotificar:
     def test_simula_por_defecto(self, cliente, db_session, monkeypatch):
         monkeypatch.setenv("VENCIMIENTOS_CORREO_VENCIDA", "direccion@hus.com")

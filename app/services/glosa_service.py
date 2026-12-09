@@ -239,6 +239,7 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
     )
 
 
+from app.services.glosa_ratificada import ratificacion_sin_motivo
 from app.services.glosa_ia_prompts import (
     _CITA_EL_168,
     build_user_prompt,
@@ -330,36 +331,10 @@ def _log_metricas_anthropic(usage: dict, modelo: str, latencia_ms: int) -> None:
         f"in={inp}t cache_w={cwrite}t cache_r={cread}t out={out}t "
         f"cost_usd=${costo:.6f} cache_hit_pct={cache_hit_pct:.1f}"
     )
-    # R55 P2 + R56 P1: persistir en ai_calls + atribución a usuario/glosa
-    # vía ContextVars (sin acoplar firma del helper a la cadena de llamadas).
-    # Try/except defensivo: un fallo de BD jamás debe romper la respuesta
-    # IA — la métrica es secundaria al producto.
-    try:
-        from app.core.logging_utils import glosa_id_var, user_email_var
-        from app.database import SessionLocal
-        from app.models.db import AICallRecord
-
-        db = SessionLocal()
-        try:
-            db.add(
-                AICallRecord(
-                    proveedor="anthropic",
-                    modelo=modelo,
-                    latency_ms=int(latencia_ms or 0),
-                    input_tokens=inp,
-                    cache_creation_input_tokens=cwrite,
-                    cache_read_input_tokens=cread,
-                    output_tokens=out,
-                    cost_usd=costo,
-                    user_email=(user_email_var.get() or None),
-                    glosa_id=glosa_id_var.get(),
-                )
-            )
-            db.commit()
-        finally:
-            db.close()
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[ANTHROPIC-CALL] no se pudo persistir métrica: {e}")
+    # 09-12-2026 (P-295): la fila de `ai_calls` ya no se escribe aquí. La escribe el
+    # punto único por donde el motor habla con Claude (`anthropic_endpoint`, con
+    # `gasto_de_claude.anotar`), para TODAS las llamadas: aquí solo quedaba la
+    # principal del análisis, y el tope del mes necesita la suma de verdad.
 
 
 _CACHE_TTL = 3600
@@ -17915,7 +17890,16 @@ class GlosaService:
                 _fomag_fijo = None
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
+        # P-254 (G-73): si la aseguradora ratifica solo con su fórmula, sin motivo
+        # (POSITIVA), no hay qué refutar y va la plantilla.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
+        if _rat_al_analisis and ratificacion_sin_motivo(texto_base):
+            _rat_al_analisis = False
+            _correcciones_previas.append(
+                "La ratificación de la entidad no trae un motivo que refutar (solo su "
+                "fórmula): va el texto fijo de ratificada, sin la IA (P-254)."
+            )
+            logger.info(f"[RATIFICADA-SIN-MOTIVO] {data.eps}: texto fijo de ratificada (P-254)")
         if es_ratificacion and not _rat_al_analisis:
             # 07-10-2026 (decisión de Yesid): en una glosa de tarifa, con la
             # cuenta del motor cuando la tiene comprobada.

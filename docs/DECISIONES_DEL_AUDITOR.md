@@ -1165,6 +1165,50 @@ decida (mandamiento 9 de `CLAUDE.md`).
     - **la grabadora** queda en la guía del robot como el paso a paso para cuando un
       portal cambie, con el aviso de borrar el renglón de la clave.
     *(`bitacora/2026-11-27_1607_auditoria-del-codigo-del-27-11-y-de-las-glosas-respondidas.md`)*
+  - **09-12-2026, DUSAKAWI (HUS0000566059).** La entidad no tiene robot y Claude le dijo
+    que subiera la respuesta en su portal (SIE). Yesid: «no, la idea es que se radique todo
+    desde el motor como ya se habia quedado claro en la bitacora».
+    - → *Sin preguntar:* a la entidad sin robot no se le dice al gestor «súbala en el
+      portal». Se le hace su robot, como el de Horus y el de SIMED, y sale desde «Marcar
+      radicada». Para hacerlo se pide lo que el robot necesita ver del portal: la
+      grabadora hasta el formulario, sin llenar, sin adjuntar y sin guardar, y los
+      pantallazos. Nunca se pide la radicación a mano para enseñarle.
+    - *El mismo 09-12, con la grabación de SIE.* Yesid la hizo y la pegó en el chat:
+      llegó hasta el formulario de la HUS566059, escogió «Glosa 996 (GI = 0)», pegó la
+      observación en el primer renglón y subió el PDF en «Soportes Adicionales» con el
+      tipo «Detalles de cargos», sin «Enviar». Dijo: «la idea es ir colocando la
+      observacion en todos los campos luego darle enviar».
+      - → *Sin preguntar:* el robot de DUSAKAWI hace eso, desde «Marcar radicada»
+        (`tools/radicar_glosas_dusakawi.py`): la factura sin los ceros y el filtro en
+        «No», en cada renglón «Glosa 996 (GI = 0)» y la observación, el PDF con el tipo
+        «Detalles de cargos» y «Enviar». La opción y el tipo son los que él escogió.
+      - → *Sin preguntar:* la extemporánea va a todos los renglones aunque sean de varios
+        códigos. Lo dice CO-04 («TODAS las glosas de la factura van con RE9502»). Antes,
+        el motor no le daba al robot un escrito de la factura con varios códigos
+        (`respuesta_del_concepto.renglones_para_el_portal`).
+      - *Lo que no cuadró: la grabación traía el usuario y la clave de SIE.* Claude no
+        los repitió ni los guardó, y le recomendó cambiar la clave, guardarla solo en el
+        PC (`DUSAKAWI_USER` y `DUSAKAWI_PASSWORD`) y borrar la grabación. La guía del
+        robot dice cómo pausar la grabadora mientras se escribe la clave.
+      - *Lo propuso Claude (falta que lo confirme):*
+        - la observación va en un solo renglón, porque la casilla de SIE es de una línea;
+        - hoy el robot solo radica cuando todos los renglones llevan el mismo escrito y
+          el código es RE9502. Lo demás queda para una persona (P-313);
+        - el envío se da por bueno si SIE dice que se guardó, se envió, se registró o se
+          radicó, o «con éxito». Si no, la glosa queda dudosa, y se resuelve en la misma
+          ventana con «Sí quedó» o «No quedó».
+    - *El mismo 09-12, el primer ensayo.* El robot entró a SIE y paró sin tocar nada: los
+      13 renglones del motor no traían el mismo escrito. Cada concepto contestado en
+      «Analizar» trae el cuadro de su renglón (código, concepto y valor) además del
+      párrafo. Yesid: «que sea solo con la observacion de la extemporanedad no entiendo
+      porque sale diferente si deberia ser lo mismo para todos los 13 escritos», y con el
+      PDF radicable: «yo veo en el pdf la misma respuesta». En el PDF, los 5 conceptos
+      traen el mismo párrafo, con 34 días hábiles.
+      - → *Sin preguntar:* en SIE la observación de cada renglón es solo el párrafo de la
+        extemporaneidad («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
+        HUS.GOV.CO.»), el mismo en todos. El cuadro de cada concepto no va. Si los párrafos
+        dicen días distintos, el robot no envía y lo dice.
+    *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
   pasos que puso: «mover los tres planes viejos a docs/historico/ (con git mv, sin
@@ -12484,6 +12528,19 @@ aquí y pasa a su frente.
 Salieron de la batería 9c39ebc3 (13-10-2026); el detalle está en
 `bitacora/2026-10-13_1519_bateria-9c39ebc3-…`. Las cuatro respuestas de Yesid de
 ese día ya están en MG-01, MG-03, MG-04 y MG-05.
+
+- **P-313 · El robot de DUSAKAWI (SIE): lo que todavía no se ha visto.** El robot
+  salió de la grabación del 09-12-2026 (G-63), que llegó hasta el formulario sin
+  «Enviar». Faltan tres cosas, y las dice el ensayo o el primer envío de verdad:
+  - las opciones de respuesta de SIE para los demás códigos. Hoy sabe una, RE9502 →
+    «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona;
+  - el aviso de SIE al enviar. Hasta verlo, el robot lo lee por sus palabras («con
+    éxito», «guardado», «radicado»…);
+  - cuántas letras admite la observación. El escrito de la extemporánea tiene unas
+    770; si SIE lo corta, el robot para antes de enviar.
+
+  *Mientras tanto:* primero el ensayo, después el piloto de una factura (la
+  HUS0000566059). *(09-12-2026 · lo vio Claude al hacer el robot · lo dice el piloto)*
 
 - **P-42 · Art. 168 cuando la glosa no nombra la urgencia.** (a) Una glosa que
   solo dice «sin autorización»: ¿el escrito puede citar el art. 168? (b) El aviso

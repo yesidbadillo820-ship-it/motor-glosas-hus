@@ -1224,6 +1224,16 @@ def dictamen_pendiente(nota_observacion: str = "") -> str:
     )
 
 
+def _nota_del_tecnico(observacion_tecnico: str) -> str:
+    """La observación del técnico, en el aviso del escrito pendiente."""
+    if not observacion_tecnico:
+        return ""
+    return (
+        f'<div style="margin-top:10px;padding:10px;background:#fef3c7;border-left:3px solid #eab308;border-radius:6px;font-size:12px">'
+        f"<b>⚠ Observación técnico:</b> {observacion_tecnico}</div>"
+    )
+
+
 def _dictamen_ratificada(eps: str, factura: str, radicado_info: str) -> str:
     return f"""
     <div style="background:#ede9fe;border-left:4px solid #7c3aed;padding:20px;margin:15px 0;border-radius:8px;">
@@ -2348,11 +2358,20 @@ class RecepcionService:
                 # quema tokens y tiempo (directiva Yesid 2026-05-19). Igual
                 # se incluyen en glosas_ids_todas para que salgan en el
                 # Excel-respuesta con su texto fijo.
-                if ratificada:
+                # P-275 (Yesid, 09-12-2026, G-73): la ratificada de una aseguradora o
+                # una ARL no lleva la plantilla: entra RATIFICADA y la contesta el
+                # motor, que analiza el motivo (DS-13), como la extemporánea (MG-30).
+                ratificada_al_motor = ratificada and es_aseguradora_o_arl(entidad, eps_canonica)
+                con_texto_fijo = (ratificada and not ratificada_al_motor) or es_extemporanea
+                if ratificada and not ratificada_al_motor:
                     estado = "RATIFICADA"
                     texto_ref = radicado_info or referencia
                     dictamen = _dictamen_ratificada(eps_canonica, factura, texto_ref)
                     requiere_ia = False
+                elif ratificada_al_motor:
+                    estado = "RATIFICADA"
+                    requiere_ia = True
+                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
                 elif es_extemporanea:
                     estado = "EXTEMPORANEA"
                     dictamen = _dictamen_extemporanea(eps_canonica, factura, dias_transcurridos)
@@ -2360,16 +2379,7 @@ class RecepcionService:
                 else:
                     estado = "RADICADA"
                     requiere_ia = True
-                    nota_obs = (
-                        (
-                            f'<div style="margin-top:10px;padding:10px;background:#fef3c7;border-left:3px solid #eab308;border-radius:6px;font-size:12px">'
-                            f"<b>⚠ Observación técnico:</b> {observacion_tecnico}</div>"
-                        )
-                        if observacion_tecnico
-                        else ""
-                    )
-
-                    dictamen = dictamen_pendiente(nota_obs)
+                    dictamen = dictamen_pendiente(_nota_del_tecnico(observacion_tecnico))
 
                 # 24-10-2026: sin la columna del valor la IA respondería una glosa
                 # de $0 que no es de $0. No se manda; entra igual, con su letrero.
@@ -2544,9 +2554,9 @@ class RecepcionService:
                             setattr(existente, k, v)
                         if sin_valor:
                             valor = float(existente.valor_objetado or 0)
-                        if respuesta_guardada:
+                        if respuesta_guardada and not ratificada_al_motor:
                             _guardar_el_texto_de_ratificada(self.db, existente)
-                        if ratificada or es_extemporanea:
+                        if con_texto_fijo:
                             _calificar_el_texto_fijo(existente)
                     resumen.actualizadas += 1
                     self._anotar_asignacion(
@@ -2558,7 +2568,7 @@ class RecepcionService:
                         resumen.glosas_ids_todas.append(existente.id)
                 else:
                     nueva = GlosaRecord(**campos)
-                    if ratificada or es_extemporanea:
+                    if con_texto_fijo:
                         _calificar_el_texto_fijo(nueva)
                     self.db.add(nueva)
                     self.db.flush()  # asignar nueva.id antes del commit final

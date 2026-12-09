@@ -37,11 +37,36 @@ sin motivo, se apaga y se anota.»
 3. **La reversa a mano:** un archivo que apaga el gate sin reiniciar el motor (abajo).
 4. **La medición de la semana:** `tools\MEDIR_QUALITY_GATE.cmd` (abajo).
 
-## Qué glosas manda el gate a Claude, la IA de pago (lo vio Claude el 07-12-2026)
+## Lo que decidió Yesid el 09-12-2026 (P-295 c, G-73)
+
+> «P-295: c). El gate sigue revisando y solo el caso de verdad difícil va a Claude (PN-44).
+> Mientras se construye, la bandera se queda encendida, con tope de gasto de Anthropic en
+> US$ 50 al mes. Que la medición diga en qué glosa salió cada cita frenada.»
+
+Cómo quedó en el motor:
+
+1. **El gate sigue revisando todo, pero ya no escoge la IA.** Escribe la de siempre (Groq),
+   en los tres intentos. A Claude va solo lo que iba sin la bandera: lo que el análisis
+   marca como caso difícil (`routing_complejidad`: desde $ 10 millones, dos soportes o más
+   con $ 5 millones o más, tres códigos o más, un texto de más de 4.000 letras o una
+   palabra como «trasplante» o «tutela») y lo que el administrador pide con «IA de pago»
+   (`quality_gate_adapter.modelos_del_gate`).
+2. **Tope de US$ 50 al mes para Claude** (`app/services/gasto_de_claude.py`). Antes de cada
+   llamada se suma lo gastado desde el primer día del mes, en hora de Bogotá. Con el tope
+   alcanzado, la llamada no sale: el análisis sigue con la IA gratis, y «IA de pago» no se
+   lanza y lo dice. Diagnóstico → «Gasto de la IA» muestra cuánto va del mes. El tope se
+   cambia con `TOPE_CLAUDE_USD_MES` en el `.env` (con 0 no sale ninguna llamada).
+   Desde ese día queda anotada **toda** llamada a Claude con lo que costó, no solo la
+   principal del análisis: la suma del mes es la de verdad.
+3. **En qué glosa salió cada cita frenada.** `MEDIR_QUALITY_GATE.cmd` lo dice debajo de la
+   lista de citas inválidas: factura, código, entidad y número de grabación. Las
+   grabaciones de antes del 09-12 solo traen las citas que dejaron el escrito NO LISTO.
+
+## Qué glosas mandaba el gate a Claude hasta el 09-12-2026 (lo vio Claude el 07-12-2026)
 
 Esta guía no lo decía cuando se encendió la bandera, el 02-12. Con el gate encendido, la IA
-no la escoge el motor como siempre: la escoge el gate (`ia_router.enrutar`), y la glosa que
-él llama «compleja» va primero a Claude, que es la IA de pago:
+no la escogía el motor como siempre: la escogía el gate (`ia_router.enrutar`), y la glosa
+que él llama «compleja» iba primero a Claude, que es la IA de pago:
 
 - **toda** la glosa de FAMISANAR, POSITIVA, FOMAG, SUMIMEDICAL, la PPL, la Policía, el
   Dispensario y las demás de las Fuerzas Militares, valga lo que valga;
@@ -89,8 +114,8 @@ encendida, cuántos escribió Claude.
   01-12 del Dispensario, con 149 análisis, costaría unos US$ 30 con el gate encendido.
 
 Una prueba (`tests/test_tools/test_medir_tiempos_de_analizar.py`, `TestConElGate`)
-comprueba que el motor siga mandando esas entidades y esos casos a Claude: si alguien lo
-cambia, la prueba avisa para cambiar esta guía.
+comprueba que el gate ya no manda esas entidades a Claude (P-295): si alguien lo cambia, la
+prueba avisa para cambiar esta guía.
 
 ## Cómo se enciende
 
@@ -135,30 +160,33 @@ cd C:\motor-glosas\repo
 
 `--desde` y `--hasta` son el primer y el último día con la bandera. El programa los pone
 al lado de los mismos días de antes. Con `--guardar --salida "D:\...\QUALITY GATE"` deja
-además el CSV y el JSON. Solo lee, y no saca nombres ni facturas.
+además el CSV y el JSON. Solo lee, y no saca nombres. Desde el 09-12-2026 (P-295) nombra la
+factura, el código y la entidad de las glosas donde salió cada cita frenada.
 
 | Lo que muestra | De dónde sale |
 |---|---|
 | Análisis, cuántos con la bandera, cuántos NO LISTO y cuántos NO LISTO por el gate | Las grabaciones de los análisis (`data\grabaciones_glosas.db`) |
 | Llamadas a la IA por análisis y segundos por análisis | Las mismas grabaciones |
-| Llamadas a Claude y sus dólares, en total y divididos por los análisis | La tabla de costos de la IA (`ai_calls`), que solo anota a Claude: Groq es gratis y no queda ahí |
+| Llamadas a Claude y sus dólares, en total y divididos por los análisis | La tabla de costos de la IA (`ai_calls`), que solo anota a Claude: Groq es gratis y no queda ahí. Desde el 09-12-2026 anota toda llamada a Claude; antes, solo la principal del análisis |
 | Corridas del gate: aprobadas, no aprobadas, puntaje, intentos, quién las pidió y lo que más falla | La tabla `quality_gate_runs` |
 | Las citas que el gate dio por inválidas, de la que más sale (desde el 07-12-2026) | Los motivos guardados de esas corridas. Solo lo que tiene forma de norma, hasta tres por motivo |
+| En qué glosa salió cada cita frenada (desde el 09-12-2026) | Las grabaciones de los análisis: factura, código, entidad y número de grabación |
 
 **«Ningún dictamen puede quedar peor».** Un escrito NO LISTO por el gate no queda peor:
 antes habría salido LISTO sin pasar las revisiones del gate, y ahora se detiene con su
 motivo. Los demás frenos del motor siguen iguales con la bandera o sin ella. Lo que sí
 cuesta más es la plata: cada versión que el gate vuelve a pedir es otra llamada a la IA,
-y el gate manda a Claude las glosas que dice arriba («Qué glosas manda el gate a Claude»).
-Eso es lo que mide la semana.
+y hasta el 09-12-2026 el gate mandaba a Claude las glosas que dice arriba. Desde ese día va
+a Claude solo el caso difícil, con el tope de US$ 50 al mes (P-295).
 
-**Si la bandera se queda** lo decide Yesid con estos números (P-295).
+**La bandera se queda:** lo decidió Yesid el 09-12-2026 con estos números (P-295 c), con el
+tope de US$ 50 al mes para Claude.
 
 ## Lo que no hace
 
 - No cambia ningún escrito: solo frena y dice por qué.
 - No toca los textos fijos del motor ni las glosas en $0, que no van a la IA.
-- No decide si la bandera se queda.
+- No decide si la bandera se queda: eso lo decide Yesid (P-295).
 
 ## La prueba que lo cuida
 

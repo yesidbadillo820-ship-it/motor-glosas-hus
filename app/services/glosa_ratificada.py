@@ -31,6 +31,9 @@ motor. Así vale también para las glosas ratificadas de antes de este arreglo.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 #: El valor del botón «Ratificación» de «Analizar glosa».
 RATIFICACION = "RATIFICACION"
 
@@ -98,3 +101,68 @@ def etapa_para_rehacer(
     if es_ratificada(glosa):
         return RATIFICACION
     return guardada or por_defecto
+
+
+# ── P-254: la ratificación que no trae motivo ────────────────────────────────
+#
+# La regla del área (DS-13, 25-08-2026): la ratificada lleva su texto fijo, salvo
+# con las aseguradoras y las ARL, donde se analiza el motivo para refutarlo. Pero
+# POSITIVA ratifica con una fórmula que no dice ningún motivo; en el libro del
+# 17-11 fueron 12 grupos ($ 4.687.471) que iban a la IA sin nada que refutar.
+# Yesid, 09-12-2026 (G-73): «B: confirmo todas» — texto fijo de ratificada cuando
+# no trae motivo.
+#
+# Se reconoce solo la fórmula, escrita completa: si la observación dice algo más,
+# o llega recortada, hay motivo que mirar y va al análisis, como antes.
+
+#: Las fórmulas de ratificación sin motivo, ya en mayúsculas y sin tildes.
+FORMULAS_SIN_MOTIVO = (
+    # POSITIVA, libro del 17-11-2026.
+    re.compile(
+        r"DE MANERA ATENTA SE INFORMA QUE EL VALOR GLOSADO DE LA FACTURA DEL ASUNTO HA SIDO "
+        r"RATIFICAD[OA] ?[,.;]? ?SI REQUIERE INFORMACION ADICIONAL POR FAVOR COMUNIQUESE "
+        r"DIRECTAMENTE CON EL AUDITOR MEDICO YA QUE ESTA FACTURA ENTRA AL PROCESO DE "
+        r"CONCILIACION"
+    ),
+)
+
+#: Lo que puede quedar al quitar la fórmula sin que sea un motivo: la puntuación, un
+#: saludo o una despedida, y el código de la glosa y sus cifras («TA0201 $1.500.000»,
+#: como se pega en «Analizar»).
+_SOBRA_SIN_MOTIVO = re.compile(
+    r"\b(?:GRACIAS|CORDIALMENTE|ATENTAMENTE|SALUDOS?)\b|\b[A-Z]{2}\d{2,4}\b|\b\d[\d.,]*\b"
+)
+
+#: La línea de la observación de la entidad en el texto que arma la importación.
+_OBSERVACION = re.compile(r"^\s*OBSERVACION(?: DE LA)? EPS\s*:\s*(.*)$")
+
+
+def _mayusculas_sin_tildes(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", str(texto or ""))
+    return "".join(c for c in t if not unicodedata.combining(c)).upper()
+
+
+def _solo_la_formula(texto: str) -> bool:
+    """¿El texto es la fórmula y nada más (fuera de puntuación y saludos)?"""
+    t = " ".join(re.sub(r"[^A-Z0-9,.;]+", " ", texto).split())
+    quedo, cuantas = t, 0
+    for formula in FORMULAS_SIN_MOTIVO:
+        quedo, n = formula.subn(" ", quedo)
+        cuantas += n
+    if not cuantas:
+        return False
+    quedo = _SOBRA_SIN_MOTIVO.sub(" ", quedo)
+    return not re.search(r"[A-Z0-9]", quedo)
+
+
+def ratificacion_sin_motivo(texto: str) -> bool:
+    """P-254: ¿la ratificación solo trae la fórmula, sin un motivo que refutar?
+
+    Con el texto que arma la importación («CONCEPTO 1: … / Observación EPS: …»)
+    se mira cada observación de la entidad: todas tienen que ser la fórmula. Con
+    otro texto, el texto entero. Ante la duda, hay motivo (va al análisis)."""
+    lineas = _mayusculas_sin_tildes(texto).splitlines()
+    observaciones = [m.group(1) for linea in lineas if (m := _OBSERVACION.match(linea))]
+    if observaciones:
+        return all(_solo_la_formula(o) for o in observaciones)
+    return _solo_la_formula(" ".join(lineas))
