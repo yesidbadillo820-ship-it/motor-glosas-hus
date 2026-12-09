@@ -89,7 +89,10 @@ AUDITORES = {
     "CAMILO": "CAMILO CASTILLO",
     "ELIAS": "ELIAS CARVAJAL",
     "EDGAR": "EDGAR SILVA",
-    "VANESSA": "VANESSA OSPINA",
+    # PA-03 y P-271 (09-12-2026): VANESA OSPINA es el nombre de su usuario en el motor. El
+    # Excel trae «VANESSA», con dos eses; con «VANESSA OSPINA» salía como otra gestora.
+    "VANESSA": "VANESA OSPINA",
+    "VANESA": "VANESA OSPINA",
     "DI": "DIANEYDA QUINTERO",
     "EC": "ELIAS CARVAJAL",
     "ES": "EDGAR SILVA",

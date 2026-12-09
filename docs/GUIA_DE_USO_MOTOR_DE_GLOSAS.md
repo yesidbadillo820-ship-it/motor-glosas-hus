@@ -615,7 +615,8 @@ revisión, no para decidir si se radica**. Eso lo dice la banda.
 
 - **Por correo** (FAMISANAR, SANITAS, ASMET SALUD, COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS): el GI, el correo listo y «Enviar a …» desde el buzón del hospital. Las direcciones que salen de la ficha de Cartera van con su casilla, y con ellas solo sale la prueba al buzón: el envío de verdad queda apagado hasta que Cartera las revise y pasen a la plantilla del correo, como las de FAMISANAR (P-264, G-73: «No se manda nada "como está"»). Hoy son COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL, SOS y SSS. FAMISANAR, SANITAS y ASMET SALUD (desde el 09-12-2026, PN-98) van sin casillas y sí salen de verdad: sus direcciones las confirmó un correo que Cartera ya había enviado. Con el envío, la glosa queda radicada con el GI y se arma su carpeta.
 - **FOMAG (Horus)**: el GI y «🤖 Radicar en Horus». El robot corre en el PC del HUS que tenga abierto el agente de bots (`tools\AGENTE_BOTS.cmd`, sesión normal); si Horus pide «No soy un robot», hay que marcarlo en la ventana que abre el robot en ese PC. La ventana dice cómo va. Cuando Horus confirma, la glosa queda radicada con el GI y la carpeta lleva el pantallazo y el PDF. Si es la primera vez, primero «🧪 Ensayo sin guardar». **Si el robot la deja en duda** (envió y Horus no confirmó), la misma ventana lo dice, con lo que vio el robot, y trae **«✔ Sí quedó»** y **«✖ No quedó»** (desde el 28-11-2026, G-63): usted mira el portal y lo dice ahí mismo, sin ir a «Radicar respuestas». «Sí quedó» pide el número de radicado que muestra el portal (si no lo tiene a la vista, queda «verificado a mano», con su nombre y la hora) y la deja radicada con el GI y su carpeta; «No quedó» la devuelve a la cola para que el robot la intente otra vez. Hasta que alguien lo diga, nadie la vuelve a mandar: así no se radica dos veces.
-- **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: PROTEGER (GENESIS, su robot todavía corre desde el PC), SALUD TOTAL (envío por FileZilla), COOSALUD, SIMED y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
+- **DUSAKAWI (SIE)**, desde el 09-12-2026: el GI y «🤖 Radicar en SIE (DUSAKAWI)», con «🧪 Ensayo sin guardar» la primera vez, como en Horus. Yesid: «no, la idea es que se radique todo desde el motor como ya se habia quedado claro en la bitacora» (G-63). El robot abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y la observación del motor, sube el PDF en «Soportes Adicionales» con el tipo «Detalles de cargos» y oprime «Enviar». Hoy solo radica la extemporánea (RE9502), con la misma observación en todos los renglones: otra respuesta, plata aceptada o renglones que no cuadran con SIE quedan para una persona. La clave de SIE se guarda en el PC (`tools/README_radicar_glosas_dusakawi.md`). Si SIE no confirma, la ventana trae «✔ Sí quedó» y «✖ No quedó», como en Horus. El SIMED (Dispensario) también tiene su robot en esta ventana desde el 03-12-2026.
+- **Donde el motor todavía no la envía solo**, la ventana dice por dónde se radica y por qué, y pide el número y la evidencia como siempre: PROTEGER (GENESIS, su robot todavía corre desde el PC), SALUD TOTAL (envío por FileZilla), COOSALUD y Mutual Ser (su robot cierra lo que cargó el paquete), NUEVA EPS y DGH (las radica una persona) y los portales que todavía no tienen robot.
 
 ![Figura 6. «Más acciones» de la ficha, como lo ve coordinación.](guia/img/06-bandeja-mas.png)
 
@@ -1185,9 +1186,10 @@ todos los roles.
    cuántos se completaron con un servicio de la misma factura. Los dos están en
    «Para revisar». Los que van sin código hay que completarlos antes de subir el
    archivo.
-8. **Renglones con valor negativo o en cero.** Si el archivo trae alguno, la
-   pantalla los lista en **Por aclarar con la entidad** (factura, glosa, servicio y
-   valor). Los tres botones se bajan igual, sin marcar nada (desde el 09-12-2026;
+8. **Renglones con valor negativo, en cero o que no es un número.** Si el archivo
+   trae alguno, la pantalla los lista en **Por aclarar con la entidad** (factura, glosa,
+   servicio y valor). El que no es un número («abc», un texto pegado) sale con su texto
+   tal cual, desde el 09-12-2026 (P-266); antes se quedaba por fuera, callado. Los tres botones se bajan igual, sin marcar nada (desde el 09-12-2026;
    antes, el archivo de OBJECIONES y el ZIP salían apagados hasta marcar una
    casilla). Aclárelos con la entidad antes de subir el archivo a DGH: si los
    corrige, arme el archivo otra vez con el corregido. El archivo no se cambia:
@@ -2262,8 +2264,11 @@ diccionario oficial del FUR; cuando lo tenga, se agregan.
 
 **Para qué sirve:** buscar y abrir los PDF y los archivos que se radicaron con cada
 factura. El motor los lee del servidor de radicación y **no cambia nada en ese
-servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta busca y abre,
-pero no ve «Volver a armar el índice» ni «Subir un .zip».
+servidor**. **Quién la ve:** todos los roles. El usuario de solo consulta no ve «Volver a
+armar el índice» ni «Subir un .zip», y desde el 09-12-2026 (P-159) tampoco abre los
+soportes ni los lista por factura: son la historia clínica y la epicrisis del paciente.
+Los abren el gestor, coordinación y administración, y cada apertura queda en el «Registro
+de actividad».
 
 | Parte | Botones | Qué hace |
 |---|---|---|

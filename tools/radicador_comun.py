@@ -36,6 +36,28 @@ MOTOR_POR_DEFECTO = "http://127.0.0.1:8080"
 UA_AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RadicadorHUS/1.0"
 
 
+# ─── Las claves del portal, en el PC ────────────────────────────────────
+
+
+def variable_de_windows(nombre: str) -> str:
+    """La variable del usuario de Windows, leída del registro.
+
+    El agente de bots pudo abrirse antes de que se guardara la clave: entonces
+    no la trae en su entorno, pero Windows sí la tiene. Así no hay que cerrar el
+    agente para que el robot la vea. (Era de FOMAG, 27-11-2026; desde el
+    09-12-2026 la usa también DUSAKAWI.)"""
+    if os.name != "nt":
+        return ""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as llave:
+            valor, _ = winreg.QueryValueEx(llave, nombre)
+        return str(valor or "").strip()
+    except OSError:
+        return ""
+
+
 # ─── La regla del piloto ────────────────────────────────────────────────
 
 

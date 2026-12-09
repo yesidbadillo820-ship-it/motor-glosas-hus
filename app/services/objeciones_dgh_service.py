@@ -49,7 +49,6 @@ y las aplica y comprueba el propio bot: acá solo se recoge el veredicto.
 
 from __future__ import annotations
 
-import logging
 import importlib
 import sys
 import tempfile
@@ -1005,17 +1004,24 @@ def renglones_por_aclarar(revision: list[dict]) -> list[dict]:
     09-12-2026 (DGH-20). La lista frenaba la descarga hasta marcar «Ya los
     aclaré con la entidad», y Yesid pidió «quitale la prohibicion y que si se
     pueda descargar ese archivo». Desde entonces solo informa.
+
+    09-12-2026 (P-266, G-73: «B: confirmo todas»). El renglón cuyo valor no es un
+    número («abc», un texto pegado) también entra: tampoco se puede subir sin saber
+    qué es. Va con `valor` en `None` y su texto tal cual en `valor_texto`.
     """
     salida: list[dict] = []
     for r in revision:
         try:
             valor = float(r["valor"] or 0)
         except (TypeError, ValueError):
-            # Antes se callaba (28-11-2026). Si también se aclara antes de subir (PN-59),
-            # lo decide Yesid: mientras tanto, se dice.
-            logging.getLogger("motor_glosas.objeciones_dgh").warning(
-                f"[OBJECIONES] Factura {r.get('factura')}: el valor «{r.get('valor')}» no es "
-                "un número; no entra en la lista «por aclarar»."
+            salida.append(
+                {
+                    "factura": str(r["factura"] or ""),
+                    "codigo_glosa": str(r.get("codigo_glosa") or ""),
+                    "servicio": str(r.get("slnserpro") or ""),
+                    "valor": None,
+                    "valor_texto": str(r["valor"])[:60],
+                }
             )
             continue
         if valor > 0:
@@ -1045,13 +1051,19 @@ def _avisos_de_valor_no_positivo(revision: list[dict]) -> list[str]:
     if len(facturas) > _FACTURAS_EN_EL_AVISO:
         nombradas += f" y {len(facturas) - _FACTURAS_EN_EL_AVISO} más"
     cuales = "factura" if len(facturas) == 1 else "facturas"
+    # P-266: lo dice solo si hay alguno cuyo valor no es un número.
+    como = (
+        "con valor negativo, en cero o que no es un número"
+        if any(r["valor"] is None for r in por_aclarar)
+        else "con valor negativo o en cero"
+    )
     if renglones == 1:
         return [
-            f"1 renglón con valor negativo o en cero ({cuales} {nombradas}): "
+            f"1 renglón {como} ({cuales} {nombradas}): "
             "aclárelo con la entidad antes de subir el archivo a DGH."
         ]
     return [
-        f"{renglones} renglones con valor negativo o en cero ({cuales} {nombradas}): "
+        f"{renglones} renglones {como} ({cuales} {nombradas}): "
         "aclárelos con la entidad antes de subir el archivo a DGH."
     ]
 

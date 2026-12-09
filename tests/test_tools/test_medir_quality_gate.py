@@ -358,7 +358,11 @@ def test_las_llamadas_y_los_dolares_son_los_de_claude(base, grabaciones, capsys)
 
 def test_la_tabla_de_costos_solo_la_llena_claude():
     """Si el motor empieza a anotar otra IA en la tabla de costos, los renglones de Claude
-    ya no dirían la verdad: esta prueba avisa."""
+    ya no dirían la verdad: esta prueba avisa.
+
+    09-12-2026 (P-295): la escribe un solo sitio, el que cuida la plata de Claude
+    (`gasto_de_claude.anotar`, llamado desde el punto único `anthropic_endpoint`). Antes la
+    escribía `glosa_service`, y solo para la llamada principal del análisis."""
     import re as _re
 
     escrituras = []
@@ -371,4 +375,170 @@ def test_la_tabla_de_costos_solo_la_llena_claude():
             == len(_re.findall(r"AICallRecord\(\s*proveedor=", fuente))
             or archivo.name == "db.py"
         ), archivo
-    assert escrituras == [("glosa_service.py", '"anthropic"')]
+    assert escrituras == [("gasto_de_claude.py", '"anthropic"')]
+
+
+# ── En qué glosa salió cada cita frenada (P-295, 09-12-2026) ──
+#
+# Yesid, 09-12-2026: «Que la medición diga en qué glosa salió cada cita frenada». La base
+# del motor guarda las corridas del gate sin la factura; la grabación de cada análisis sí
+# la tiene. Desde ese día la grabación trae lo que el gate frenó en cada intento; las de
+# antes solo traen el recuadro del freno, que nombra las citas del escrito NO LISTO.
+
+
+def _no_aprobado_por_citas() -> str:
+    """El recuadro del freno de verdad, con un motivo de citas."""
+    from app.services.quality_gate import QualityGateResult
+    from app.services.quality_gate.orchestrator import IntentoGeneracion
+    from app.services.quality_gate.post_validator import PostCheckResult, PostValidationResult
+    from app.services.quality_gate_adapter import recuadro_no_aprobado
+
+    revision = PostValidationResult(
+        aprobado=False,
+        checks={
+            "citas": PostCheckResult(
+                ok=False,
+                severidad="ERROR",
+                razon="2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030, Art. 999 LEY 1438/2011",
+            )
+        },
+    )
+    intento = IntentoGeneracion(
+        numero=1, modelo_solicitado="groq", modelo_usado="groq", texto="x", post_validation=revision
+    )
+    resultado = QualityGateResult(estado="ESCALAR_HUMANO", dictamen_final="x", intentos=[intento])
+    return '<div style="white-space:pre-wrap">LA ESE HUS NO ACEPTA.</div>' + recuadro_no_aprobado(
+        resultado
+    )
+
+
+def _grabar_glosa(ruta, cuando, *, factura, codigo, eps, dictamen, corridas=None) -> int:
+    entradas = {
+        "data": {"numero_factura": factura, "eps": eps},
+        "banderas": {"QUALITY_GATE_ENABLED": "1"},
+    }
+    if corridas is not None:
+        entradas["quality_gate"] = corridas
+    resultado = {
+        "dictamen": dictamen,
+        "codigo_glosa": codigo,
+        "modelo_ia": "stub",
+        "paciente": "PACIENTE DE PRUEBA",
+    }
+    llamada = grab.Llamada(rol="principal", tipo="texto", system="s", user="u")
+    gid = grab.guardar(entradas, [llamada], resultado, segundos=5.0, ruta=ruta)
+    con = sqlite3.connect(str(ruta))
+    con.execute(
+        "UPDATE glosa_grabada SET creado_en = ? WHERE id = ?",
+        (cuando.isoformat(timespec="seconds"), gid),
+    )
+    con.commit()
+    con.close()
+    return gid
+
+
+def test_el_recuadro_del_freno_nombra_las_citas():
+    assert mqg.citas_del_recuadro(_no_aprobado_por_citas()) == [
+        "Ley 9999 de 2030",
+        "Art. 999 LEY 1438/2011",
+    ]
+    # Sin el freno del gate, la misma frase no cuenta (no la escribió el gate).
+    assert mqg.citas_del_recuadro("<p>2 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030</p>") == []
+    assert mqg.citas_del_recuadro("") == []
+
+
+@pytest.fixture
+def glosas_con_citas(tmp_path) -> Path:
+    ruta = tmp_path / "grabaciones.db"
+    # Desde el 09-12: la grabación trae las corridas del gate. La IA quitó la cita al
+    # reescribir, así que el escrito quedó LISTO, pero la cita sí se frenó.
+    _grabar_glosa(
+        ruta,
+        _utc(2026, 12, 2, 15),
+        factura="HUS0000990811",
+        codigo="TA0201",
+        eps="EPS UNO",
+        dictamen="<p>LA ESE HUS NO ACEPTA.</p>",
+        corridas=[
+            {
+                "estado": "APROBADO",
+                "razones": ["[citas] 1 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030"],
+            }
+        ],
+    )
+    # De antes del 09-12: sin corridas, con el recuadro del freno.
+    _grabar_glosa(
+        ruta,
+        _utc(2026, 12, 3, 15),
+        factura="HUS0000990822",
+        codigo="SO3401",
+        eps="EPS DOS",
+        dictamen=_no_aprobado_por_citas(),
+    )
+    # Una glosa sin citas frenadas no sale.
+    _grabar_glosa(
+        ruta,
+        _utc(2026, 12, 4, 15),
+        factura="HUS0000990833",
+        codigo="FA0101",
+        eps="EPS TRES",
+        dictamen="<p>LA ESE HUS NO ACEPTA.</p>",
+        corridas=[{"estado": "APROBADO", "razones": []}],
+    )
+    return ruta
+
+
+def test_dice_en_que_glosa_salio_cada_cita_frenada(base, glosas_con_citas):
+    durante = _medir(base, glosas_con_citas, DURANTE)
+    assert durante.glosas_por_cita == {
+        "Ley 9999 de 2030": [
+            "HUS0000990811 (TA0201, EPS UNO), grabación 1",
+            "HUS0000990822 (SO3401, EPS DOS), grabación 2",
+        ],
+        "Art. 999 LEY 1438/2011": ["HUS0000990822 (SO3401, EPS DOS), grabación 2"],
+    }
+    texto = mqg.en_pantalla(durante, durante)
+    assert "En qué glosa salió cada cita frenada (durante)" in texto
+    assert (
+        "  · Ley 9999 de 2030 (2): HUS0000990811 (TA0201, EPS UNO), grabación 1; "
+        "HUS0000990822 (SO3401, EPS DOS), grabación 2." in texto
+    )
+    assert "HUS0000990833" not in texto
+    assert "PACIENTE DE PRUEBA" not in texto  # el paciente nunca sale
+
+
+def test_con_guardar_el_json_trae_todas_las_glosas(base, glosas_con_citas, tmp_path, capsys):
+    salida = tmp_path / "salida"
+    codigo = mqg.main(
+        ["--desde", DURANTE[0], "--hasta", DURANTE[1], "--guardar", "--salida", str(salida)],
+        url=f"sqlite:///{base.as_posix()}",
+        grabaciones=glosas_con_citas,
+    )
+    assert codigo == mqg.lb.SALE_BIEN
+    capsys.readouterr()
+    datos = json.loads(next(salida.glob("*.json")).read_text(encoding="utf-8"))
+    assert len(datos["durante"]["glosas_por_cita"]["Ley 9999 de 2030"]) == 2
+
+
+def test_en_pantalla_nombra_diez_por_cita_y_dice_cuantas_mas(base, tmp_path):
+    ruta = tmp_path / "grabaciones.db"
+    for n in range(12):
+        _grabar_glosa(
+            ruta,
+            _utc(2026, 12, 2, 15, n),
+            factura=f"HUS00009909{n:02d}",
+            codigo="TA0201",
+            eps="EPS UNO",
+            dictamen="<p>x</p>",
+            corridas=[
+                {
+                    "estado": "APROBADO",
+                    "razones": ["[citas] 1 cita(s) GRAVE(s) inválida(s): Ley 9999 de 2030"],
+                }
+            ],
+        )
+    durante = _medir(base, ruta, DURANTE)
+    assert len(durante.glosas_por_cita["Ley 9999 de 2030"]) == 12
+    texto = mqg.en_pantalla(durante, durante)
+    assert "y 2 más (todas en el JSON, con --guardar)" in texto
+    assert "HUS0000990911" not in texto and "HUS0000990909" in texto
