@@ -1,7 +1,7 @@
 ### G-73 grupo R lote 4: un solo salario mínimo con su decreto, el escrito sin la multiplicación y la frase sin verificar (09-12)
 
 Cuarto lote del grupo R del informe. Yesid escribió el 09-12-2026: «R: de acuerdo con las
-54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100, P-104 y P-49. Rama
+54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100, P-104, P-49 y P-59. Rama
 `opencode/g73-grupo-r-lote-4`, PR en borrador contra `motor-glosas`.
 
 **P-100 · Un solo salario mínimo en el motor, con su decreto.** Lo que quedó: «Claude coteja
@@ -58,6 +58,17 @@ literal. Las dos se pueden seguir nombrando, sin comillas.
 el LEVANTAMIENTO TÁCITO», y eso es lo que MG-07 prohíbe escribir. P-49 no lo nombró, y
 no se tocó. Va como pregunta para Yesid.
 
+**P-59 · El párrafo de tarifa cuando la glosa trae su liquidación.** Lo que quedó:
+«Quitar esas dos frases cuando la glosa trae su liquidación: dicen algo que no es
+cierto. La de pacta sunt servanda se queda». En N06, FAMISANAR escribe el valor unitario
+que reconoce ($ 279.900), las unidades y la tarifa que aplicó. Aun así el párrafo del
+motor decía «LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO» y pedía «EL DESGLOSE
+ARITMÉTICO». Ahora, cuando la glosa trae el valor unitario que reconoce con su cifra, esas
+dos frases no salen. Queda la de pacta sunt servanda y el acuerdo modificatorio. Pasa en
+el párrafo de tarifa (que usa también la ratificación) y en el escrito sin IA de lo
+facturado por debajo de lo pactado. La nota para el auditor dice lo que de verdad se
+puso.
+
 #### PENDIENTE
 - **En el PC:** abrir el liquidador con una tarifa propia de 2026 y mirar que diga SMDLV
   $58.364.
@@ -86,8 +97,11 @@ no se tocó. Va como pregunta para Yesid.
 - **Guía:** un párrafo en el liquidador.
 - `app/services/normativa_completa.py`: la entrada `CONSEJO_ESTADO_2018_00154` sin
   `ratio_literal` y con `verificada: False` (P-49).
+- `app/services/glosa_service.py` (P-59): `_la_glosa_trae_su_liquidacion`; el párrafo
+  `_parrafo_tarifario_determinista`, `generar_texto_tarifa_por_debajo` y la nota
+  `_nota_del_parrafo_tarifario`.
 - **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (12, dos de
-  P-49).
+  P-49) y `tests/test_services/test_la_glosa_que_trae_su_liquidacion.py` (8, P-59).
 - **Pruebas ajustadas a la cifra del decreto:** `test_uvb.py`, `test_tarifa_liquidador.py`,
   `test_la_ficha_del_liquidador.py` (la del API y la de la pantalla),
   `test_liquidador_puente_cups.py` y `test_revision_j_smdlv.py`, que ahora pide la
