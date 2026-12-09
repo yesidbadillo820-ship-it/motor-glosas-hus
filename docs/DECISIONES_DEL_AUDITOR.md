@@ -1215,6 +1215,23 @@ decida (mandamiento 9 de `CLAUDE.md`).
       encontró. *Lo aplicó Claude, siguiendo la grabación:* el robot oprime «Limpiar»,
       busca solo la factura y no toca el filtro. Si no la encuentra, deja el pantallazo de
       la búsqueda.
+    - *Las pantallas de SIE, la misma tarde.* SIE tampoco mostró la factura con el filtro
+      en blanco: «No existen datos para mostrar». Claude le pidió buscarla con «Respondida =
+      Sí», y así salió. Lo que pegó Yesid de esa factura: los dos estados en «Notificado»,
+      el botón «Enviar», «Fecha máxima para responder: 2026/12/16», los 13 renglones con
+      «Glosa 996 (GI = 0)» y la observación vacía, «Soportes Adicionales» sin archivos y,
+      en «Trazabilidad», la «Fecha Respuesta IPS Glosa 1» vacía: no se había enviado nada.
+      - *Lo dedujo Claude, sin comprobar:* algo de la grabación (escoger «Glosa 996» en el
+        primer renglón) dejó la factura como «Respondida = Sí» sin enviarla. También puede
+        ser que SIE muestre esa opción en todos los renglones de entrada (P-313).
+      - *Lo aplicó Claude, siguiendo esas pantallas:*
+        - el robot busca primero como en la grabación y, si no sale, con «Respondida = Sí»;
+        - antes de escribir, mira «Trazabilidad». Si ya trae la fecha de respuesta, no
+          envía otra vez. Tampoco envía si la factura salió como respondida y no pudo leer
+          esa pestaña;
+        - después de «Enviar», manda «Trazabilidad»: con la fecha, la glosa queda radicada
+          con el pantallazo de esa pestaña; vacía, queda dudosa aunque el aviso diga que
+          quedó. El aviso solo cuenta si la pestaña no se puede leer.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los
@@ -12538,13 +12555,17 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 
 - **P-313 · El robot de DUSAKAWI (SIE): lo que todavía no se ha visto.** El robot
   salió de la grabación del 09-12-2026 (G-63), que llegó hasta el formulario sin
-  «Enviar». Faltan tres cosas, y las dice el ensayo o el primer envío de verdad:
+  «Enviar». Faltan cuatro cosas, y las dice el ensayo o el primer envío de verdad:
   - las opciones de respuesta de SIE para los demás códigos. Hoy sabe una, RE9502 →
     «Glosa 996 (GI = 0)»; con otro código la glosa queda para una persona;
-  - el aviso de SIE al enviar. Hasta verlo, el robot lo lee por sus palabras («con
-    éxito», «guardado», «radicado»…);
+  - el aviso de SIE al enviar. Hasta verlo, manda «Trazabilidad» (la fecha de respuesta
+    de la Glosa 1), y el aviso solo cuenta si esa pestaña no se puede leer. Entonces el
+    robot lo lee por sus palabras («con éxito», «guardado», «radicado»…);
   - cuántas letras admite la observación. El escrito de la extemporánea tiene unas
-    770; si SIE lo corta, el robot para antes de enviar.
+    770; si SIE lo corta, el robot para antes de enviar;
+  - si SIE guarda la respuesta apenas se escoge en un renglón, sin «Enviar». Después de
+    la grabación, la HUS566059 mostraba «Glosa 996» en los 13 renglones y solo salía con
+    «Respondida = Sí». El ensayo también escoge la del primer renglón.
 
   *Mientras tanto:* primero el ensayo, después el piloto de una factura (la
   HUS0000566059). *(09-12-2026 · lo vio Claude al hacer el robot · lo dice el piloto)*

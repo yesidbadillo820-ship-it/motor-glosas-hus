@@ -449,6 +449,8 @@ $('enviar').onclick = () => {
     S.respondida = true;
   }
 };
+// Un SIE sin la pestaña «Trazabilidad», por si la quitan o no la deja ver.
+if (C.sin_trazabilidad) $('tab-tz').remove();
 </script></body></html>
 """
 
@@ -581,9 +583,46 @@ def test_si_sie_no_dice_que_quedo_queda_dudosa(sie, cola_y_pdf):
 
 # ─── Lo que se vio en SIE el 09-12-2026, después de la grabación ────────────
 #
-# La HUS566059 ya no salía en la búsqueda: SIE le había guardado «Glosa 996» a sus
-# renglones en la grabación, sin enviarla, y solo salía con «Respondida = Sí». Su
-# «Trazabilidad» tenía vacía la «Fecha Respuesta IPS Glosa 1»: no se había enviado.
+# La HUS566059 ya no salía en la búsqueda pendiente: solo salía con «Respondida = Sí», sin
+# haberse enviado. Sus renglones mostraban «Glosa 996» y la observación vacía, y su
+# «Trazabilidad» tenía vacía la «Fecha Respuesta IPS Glosa 1». Algunas pruebas ponen además
+# una observación guardada, por si SIE guardara también lo escrito: el robot la reemplaza.
+
+
+def _trazabilidad(fecha: str = "") -> str:
+    """El texto de «Trazabilidad» como lo pegó Yesid el 09-12-2026 (solo las etiquetas)."""
+    return (
+        "Glosa 1\nUsuario IPS Respuesta Glosa 1:\n"
+        f"Fecha Respuesta IPS Glosa 1:\n{fecha}\n"
+        "Fecha Máxima para responder EPS Glosa 1:\nAuditor EPS Glosa 1:\n"
+        "Valor Aceptado IPS Glosa 1\n0,00\nVersión Desarrollo - 3.6.10.260422\n"
+    )
+
+
+def test_la_fecha_de_respuesta_de_trazabilidad():
+    assert rad.fecha_de_respuesta(_trazabilidad()) == ""
+    assert rad.fecha_de_respuesta(_trazabilidad("2026-12-10 09:15:02")) == "2026-12-10 09:15:02"
+    # Sin la etiqueta que sigue no se sabe dónde termina la fecha: los «0,00» y la versión
+    # de SIE no se toman por una fecha.
+    sin_la_que_sigue = "Fecha Respuesta IPS Glosa 1:\n\nValor Aceptado IPS Glosa 1\n0,00\n3.6.10"
+    assert rad.fecha_de_respuesta(sin_la_que_sigue) is None
+    assert rad.fecha_de_respuesta("Otra pantalla") is None
+
+
+@pytest.mark.parametrize(
+    "como, previa, dice",
+    [
+        ("", "", ""),
+        ("", None, ""),  # pendiente y sin «Trazabilidad»: al enviar manda el aviso
+        ("respondida", "", ""),  # «Respondida = Sí» y sin enviar: se sigue
+        ("respondida", None, "no se pudo leer «Trazabilidad»"),
+        ("", "2026-12-08 10:00", "ya respondió la Glosa 1"),
+        ("respondida", "2026-12-08 10:00", "ya respondió la Glosa 1"),
+    ],
+)
+def test_por_que_no_se_envia(como, previa, dice):
+    motivo = rad.por_que_no_se_envia("HUS566059", como, previa)
+    assert (dice in motivo) if dice else motivo == ""
 
 
 def test_la_que_sie_guardo_sin_enviar_la_busca_como_respondida_y_la_envia(sie, cola_y_pdf):
@@ -625,6 +664,27 @@ def test_el_ensayo_de_la_que_sie_guardo_sin_enviar(sie, tmp_path):
 def test_el_ensayo_no_sigue_si_ya_se_respondio(sie, tmp_path):
     page = sie(respondida=True, ya_enviada="2026-12-08 10:00")
     assert rad.ensayar(page, _fila(), tmp_path) == 1
+
+
+def test_la_respondida_sin_trazabilidad_no_se_envia(sie, cola_y_pdf):
+    """Sin «Trazabilidad» no se sabe si la que sale como «Respondida = Sí» ya se envió."""
+    page = sie(respondida=True, sin_trazabilidad=True)
+    avisos = []
+    with pytest.raises(rc.RequierePersona, match=r"no se pudo leer «Trazabilidad»"):
+        rad.radicar(page, _fila(), lambda: avisos.append(1))
+    assert avisos == [] and _estado(page)["enviado"] is None
+
+
+def test_el_ensayo_no_sigue_con_la_respondida_sin_trazabilidad(sie, tmp_path):
+    page = sie(respondida=True, sin_trazabilidad=True)
+    assert rad.ensayar(page, _fila(), tmp_path) == 1
+
+
+def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf):
+    page = sie(sin_trazabilidad=True)
+    radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and "_ENVIO_" in pantallazo
+    assert _estado(page)["enviado"]["factura"] == "HUS566059"
 
 
 def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):
