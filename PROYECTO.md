@@ -409,36 +409,28 @@ Lo de esta semana, con su fuente:
   a `C:\temp-notas`.
 - Falta correr la versión corregida y `--factura` en el PC.
 
-**Bloqueado: espera una decisión de Yesid**
-- P-261 · lo que le falta al robot de FOMAG. P-262 · las facturas de PENDIENTES en
-  Horus. P-263 · GENESIS (PROTEGER) desde la ventana de «Marcar radicada». P-264 · las
-  direcciones de la ficha de Cartera para el correo de la respuesta.
-- G-62 · que confirme el renglón del código propio del HUS (bitácora del 27-11, 14:44).
-- P-266 · si el renglón de OBJECIONES con un valor que no es número también se aclara
-  antes de subir, como los de $0 (PN-59).
-- Los estados viejos «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» en la lista de éxitos del
-  motor (bitácora del plan del fin de semana, 27-11).
-- P-268 · si el bot de las notas crédito reemplaza o deja el PDF que ya está en la
-  carpeta con el mismo nombre y otro tamaño (hoy lo reemplaza; su hermano lo deja como
-  «CONFLICTO»).
-- P-269 · que confirme lo aplicado el 28-11 en «Corregir a mano», «Refinar» y el PDF
-  radicable: el tope de 400 letras, que el motor solo avise de las normas que el escrito
-  no nombra, y la nota de la carátula arriba de la tabla.
-- P-273 · el número del final del archivo de Salud Total (`_1`): dos archivos del mismo
-  día se llaman igual.
-- P-274 · la malla del 18-11-2026: la tarifa de los contratos nuevos (Policía, COLMENA,
-  EVOLUZION), las fechas de REVIVIR y del PPL, y COOSALUD sin el régimen en el nombre
-  (antes P-272: ese número quedó para la pregunta del membrete del oro).
-- PN-90 · lo que propuso Claude para el archivo de Salud Total: un archivo por
-  notificación, los registros en $ 0 con la respuesta de siempre, la factura que no va
-  entera.
-- PN-91 · lo que propuso Claude para el Excel de SANITAS: no se llena a medias (ni si
-  trae varias facturas y una sola está incompleta), el renglón en $ 0 sin grupo queda
-  sin respuesta y el archivo sale con el mismo nombre.
-- PN-92 · lo que propuso Claude para el correo de SANITAS: el Excel se llena otra vez
-  al enviar y no sale a medias, el paquete de SANITAS no sale por el motor, la prueba
-  también pide el Excel, y el escrito NO LISTO no va en el Excel ni en el archivo de
-  Salud Total.
+**Decidido por Yesid el 09-12-2026 (G-73), con el informe de decisiones pendientes**
+- Ya no hay nada bloqueado esperando su palabra en esta lista: contestó los 196 puntos
+  del informe del 09-12 (`docs/DECISIONES_DEL_AUDITOR.md`, G-73; cada punto de la
+  sección 7 lleva al pie lo que decidió).
+- Confirmados como quedaron: G-62, PN-90, PN-91 y PN-92; los estados viejos
+  «OK_SIN_DIALOGO» y «TERMINADA_SIN_CARTEL» se quedan en la lista de éxitos.
+- Lo que falta construir (cada uno con su prueba y en PR en borrador):
+  - [ ] P-295 · el gate sigue revisando y solo el caso difícil va a Claude (PN-44), con
+    tope de US$ 50 al mes de Anthropic; la medición dice en qué glosa salió cada cita
+    frenada.
+  - [x] P-264 · no se manda nada a las entidades de la ficha hasta que Cartera revise sus
+    direcciones (09-12, en el PR de G-73).
+  - [ ] P-262 · listar las 117 de PENDIENTES en Horus (solo lee) y cruzarlas con el motor.
+  - [ ] P-199 (4) · quitar el escritorio remoto y la llave de larga duración.
+  - [ ] P-39 · los datos del caso de NUEVA EPS en la prueba, por inventados.
+  - [ ] P-266, P-268, P-269 y los demás del grupo B que no estaban aplicados; los 54 del
+    grupo R y los del grupo E con obra.
+- Lo que espera a otros (grupo C, y P-44 y P-284): Contratación (FOMAG −15 % por escrito
+  con el Acta 012, y los contratos nuevos de P-274), el abogado de SINAC y después
+  Jurídica del HUS (P-285, P-288, P-290 y las demás de normas), Costos, Facturación,
+  SANITAS y el área de Cartera.
+- P-261 y P-273 · esperan su caso o la respuesta de quien sube a Salud Total.
 
 **Hecho el 30-11, ya fusionado (#1315)**
 - La malla del motor es la del 18-11-2026: COOSALUD subsidiado, COMPENSAR, NUEVA EPS,
