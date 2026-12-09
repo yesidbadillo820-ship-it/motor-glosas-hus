@@ -52,6 +52,7 @@ from app.services.ficha_liquidador import (
     armar_ficha,
     liquidar_grupo_por_anios,
     tabla_cargada,
+    valor_soat_de_la_comparativa,
     valor_soat_por_anio,
 )
 from app.services.formula_tarifa import (
@@ -65,16 +66,19 @@ from app.services.formula_tarifa import (
 from app.services.liquidador_cirugias import liquidar_cirugia
 from app.services.homologador_cups import DESCRIPCIONES_CUPS_2025
 from app.services.tarifas_oficiales import (
+    SOAT_COMPARATIVAS,
     TARIFAS_PROPIAS_HUS,
     base_soat_de_un_cups,
     circular_soat_del_anio,
     codigo_soat_unico_de_un_cups,
+    comparativa_sin_region,
     descripcion_del_catalogo_propio,
     equivalencia_soat_descartada,
     equivalencias_descartadas_de_un_cups,
     es_atencion_integral,
     nombre_de_la_resolucion,
     nota_sin_tabla_soat,
+    region_de_la_comparativa,
     resolucion_del_catalogo_propio,
     seccion_soat_2026,
     tarifas_propias_hus_completas,
@@ -290,12 +294,32 @@ def _tarifa_pactada(
         circular = circular_soat_del_anio(anio)
         codigo_soat = codigo_soat_unico_de_un_cups(fila.codigo_cups)
         base = base_soat_de_un_cups(fila.codigo_cups, anio) if codigo_soat and not fuera else None
+        # P-121 (09-12-2026): la radiografía comparativa (SOAT 21106) va sumada a su región;
+        # si el nombre del CUPS no la dice, no hay cifra y se dice por qué.
+        region = (
+            region_de_la_comparativa(fila.codigo_cups) if codigo_soat == SOAT_COMPARATIVAS else None
+        )
+        sin_region = comparativa_sin_region(fila.codigo_cups, anio)
         if fuera:
             valor = None
             detalle = (
                 f"{encabezado} El valor de cada año que cubre el contrato va en su columna."
-                if codigo_soat and not al_reves
+                if codigo_soat and not al_reves and not sin_region
                 else encabezado
+            )
+        elif base and region:
+            # La base ya trae la suma (`tarifas_oficiales._base_de_la_comparativa`); en
+            # 2025, lo impreso, y la cuenta con la UVB en `valor_formula`.
+            valor, cuenta = _cuenta_del_porcentaje(base["valor_pleno"], pct_contrato)
+            valor_formula = (
+                _cuenta_del_porcentaje(base["valor_formula"], pct_contrato)[0]
+                if base.get("valor_formula") is not None
+                else valor
+            )
+            anio_del_valor = base["anio"]
+            detalle = (
+                f"{encabezado} Tarifa SOAT plena {base['anio']} de la radiografía comparativa "
+                f"({circular['corta']}): {base['cuenta']}; {cuenta}."
             )
         elif base and base["anio"] == 2025:
             # 27-10-2026: lo impreso por la Circular 025, con el % del contrato y la
@@ -329,6 +353,13 @@ def _tarifa_pactada(
                 f"{encabezado} {nota_sin_tabla_soat(anio)} No se calcula con la tabla de 2026"
                 + (": el valor de 2026 va en su columna." if cubre_2026 else ".")
             )
+        elif sin_region:
+            valor = None
+            detalle = f"{encabezado} {sin_region}"
+            motivo_sin_cifra = (
+                "Sin cifra: el SOAT 21106 se suma al valor de la región, y el nombre de este "
+                "CUPS no dice cuál es."
+            )
         elif codigo_soat:
             valor = None
             detalle = (
@@ -346,10 +377,14 @@ def _tarifa_pactada(
                 f"{encabezado} Este CUPS no tiene una sola equivalencia SOAT: aplique el "
                 "porcentaje a la referencia SOAT que corresponda, en las filas de abajo."
             )
-        if codigo_soat:
+        if codigo_soat and not sin_region:
             por_anio = [
                 {
-                    **valor_soat_por_anio(codigo_soat, a, pct_contrato),
+                    **(
+                        valor_soat_de_la_comparativa(region, a, pct_contrato)
+                        if region
+                        else valor_soat_por_anio(codigo_soat, a, pct_contrato)
+                    ),
                     # Si el contrato cubre ese año: la pantalla pone cada cifra en su año.
                     "vigencia_del_contrato": _vigencia_en_el_anio(fila, a)[0],
                 }
@@ -724,6 +759,66 @@ def buscar_codigo(
                         }
                     )
                 # Una cirugía no lista además su código SOAT crudo.
+                continue
+            # P-121 (09-12-2026): la radiografía comparativa (su único código SOAT es el
+            # 21106, «al valor de la región agregar») va sumada a su región, con la cuenta
+            # a la vista. Si el nombre del CUPS no dice la región, no lleva cifra: se dice
+            # por qué, como los pares descartados. Antes salía el 21106 suelto ($45.200).
+            if codigo_soat_unico_de_un_cups(hallazgo["cups"]) == SOAT_COMPARATIVAS:
+                clave = f"CUPS {hallazgo['cups']}"
+                if clave in ya_listados:
+                    continue
+                ya_listados.add(clave)
+                region = region_de_la_comparativa(hallazgo["cups"])
+                if region is None:
+                    sin_base_soat.append(
+                        {
+                            "codigo": hallazgo["cups"],
+                            "descripcion": hallazgo["descripcion"],
+                            "norma": "Tabla de equivalencias CUPS → SOAT del hospital",
+                            "catalogo": "CUPS_SIN_BASE_SOAT",
+                            "modalidad": "SIN_TARIFA_LOCAL",
+                            "codigo_cups": hallazgo["cups"],
+                            "descripcion_cups": hallazgo["descripcion"],
+                            "factor_uvb": None,
+                            "factor_smdlv": None,
+                            "valor_pesos": None,
+                            "uvb_vigente": valor_uvb_vigente(anio),
+                            "porcentaje_aplicado": pct,
+                            "formula": comparativa_sin_region(hallazgo["cups"], anio),
+                        }
+                    )
+                    continue
+                por_anio = [valor_soat_de_la_comparativa(region, a, pct) for a in anios_comparados]
+                del_anio = por_anio[0]
+                desc_region = (catalogo_soat.get(region) or (0, 0, "", ""))[2]
+                desc_comparativa = (catalogo_soat.get(SOAT_COMPARATIVAS) or (0, 0, "", ""))[2]
+                if anio_sin_tabla:
+                    liquidacion = _liquidacion_del_anio(None, por_anio)
+                else:
+                    liquidacion = {
+                        "modalidad": "SOAT_PCT" if pct != 0 else "SOAT_PLENO",
+                        "factor_uvb": del_anio["uvb"],
+                        "uvb_vigente": valor_uvb_vigente(anio),
+                        "porcentaje_aplicado": float(pct),
+                        "valor_pesos": del_anio["valor_pesos"],
+                        "valor_formula": del_anio["valor_formula"],
+                        "estado": del_anio["estado"],
+                        "formula": del_anio["formula"],
+                    }
+                matches.append(
+                    {
+                        "codigo": f"{region} + {SOAT_COMPARATIVAS}",
+                        "descripcion": f"{desc_region} + {desc_comparativa}",
+                        "norma": circular["norma"],
+                        "catalogo": "CUPS_HOMOLOGADO_SOAT",
+                        "codigo_cups": hallazgo["cups"],
+                        "descripcion_cups": hallazgo["descripcion"],
+                        "seccion": seccion_soat_2026(region) or None,
+                        "por_anio": por_anio,
+                        **liquidacion,
+                    }
+                )
                 continue
             descartadas = []
             for mapeo in hallazgo["homologaciones"]:

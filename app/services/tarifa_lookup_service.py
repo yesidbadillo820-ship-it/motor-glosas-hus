@@ -50,11 +50,18 @@ def _la_tabla_soat(soat_2026: dict | None, factor_pct: float) -> str:
     from app.services.generador.tarifas import _uvb
 
     pleno = float(soat_2026["valor_pleno"])
+    if soat_2026.get("cuenta"):
+        # P-121 (09-12-2026): la radiografía comparativa, sumada a su región.
+        cual = f"la de la radiografía comparativa: {soat_2026['cuenta']}"
+    else:
+        cual = (
+            f"el código {soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
+            f"{_pesos(pleno)}, a la centena"
+        )
     return (
-        f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es el código "
-        f"{soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
-        f"{_pesos(pleno)}, a la centena; con el {_pct(factor_pct)} pactado, otra vez a la "
-        f"centena, {_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
+        f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es {cual}; con el "
+        f"{_pct(factor_pct)} pactado, otra vez a la centena, "
+        f"{_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
     )
 
 

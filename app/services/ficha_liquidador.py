@@ -39,6 +39,7 @@ from app.services.liquidador_cirugias import (
     normalizar_grupo,
 )
 from app.services.tarifas_oficiales import (
+    SOAT_COMPARATIVAS,
     TARIFAS_PROPIAS_HUS,
     circular_soat_del_anio,
     es_atencion_integral,
@@ -373,6 +374,73 @@ def valor_soat_por_anio(codigo: str, anio: int, pct: float = 0.0) -> dict:
         pagina=pagina,
         estado="difiere_de_la_circular" if liq["difiere"] else "verificado",
         nota=liq["nota"],
+    )
+    return base
+
+
+def valor_soat_de_la_comparativa(region: str, anio: int, pct: float = 0.0) -> dict:
+    """P-121 (G-73, 09-12-2026): la radiografía comparativa de un año, sumada a su región.
+
+    El SOAT 21106 dice «Comparativas de las regiones anteriores; al valor de la región
+    agregar». Se suma el valor de la región y el del 21106, cada uno como lo da la tabla
+    del año (en 2025, lo que imprime la Circular 025), y al total se le aplica el
+    porcentaje del contrato, a la centena (regla del 05-10). La cuenta va en `formula`,
+    y las UVB de los dos en `uvb_texto`. Tiene la forma de `valor_soat_por_anio`.
+    Si alguno de los dos no tiene cifra ese año, va sin cifra, con la razón de ese.
+    """
+    r = valor_soat_por_anio(region, anio)
+    c = valor_soat_por_anio(SOAT_COMPARATIVAS, anio)
+    base = {**c, "codigo": f"{region} + {SOAT_COMPARATIVAS}"}
+    for falta in (r, c):
+        if falta["valor_pesos"] is None:
+            sin_cifra = dict.fromkeys(
+                (
+                    "uvb",
+                    "uvb_texto",
+                    "valor_pesos",
+                    "valor_formula",
+                    "valor_circular",
+                    "valor_circular_con_porcentaje",
+                    "formula",
+                    "pagina",
+                )
+            )
+            return {**base, **sin_cifra, "estado": falta["estado"], "nota": falta["nota"]}
+    pleno = r["valor_pesos"] + c["valor_pesos"]
+    impreso = " impreso" if anio == 2025 else ""
+    cuenta = (
+        f"SOAT {region} ({r['uvb_texto'] or '—'} UVB){impreso}: {cop(r['valor_pesos'])} + "
+        f"SOAT {SOAT_COMPARATIVAS} ({c['uvb_texto'] or '—'} UVB){impreso}: "
+        f"{cop(c['valor_pesos'])} = {cop(pleno)}. El {SOAT_COMPARATIVAS} dice «al valor de la "
+        "región agregar»"
+    )
+    if pct:
+        valor, con_pct = cuenta_del_porcentaje(pleno, pct)
+        cuenta = f"{cuenta}; {con_pct}"
+    else:
+        valor = pleno
+    if None in (r["valor_formula"], c["valor_formula"]):
+        con_la_uvb = None
+    elif pct:
+        con_la_uvb = cuenta_del_porcentaje(r["valor_formula"] + c["valor_formula"], pct)[0]
+    else:
+        con_la_uvb = r["valor_formula"] + c["valor_formula"]
+    uvb = round(r["uvb"] + c["uvb"], 3) if None not in (r["uvb"], c["uvb"]) else None
+    difiere = anio == 2025 and con_la_uvb is not None and con_la_uvb != valor
+    notas = [
+        f"SOAT {cod}: {n}" for cod, n in ((region, r["nota"]), (SOAT_COMPARATIVAS, c["nota"])) if n
+    ]
+    base.update(
+        uvb=uvb,
+        uvb_texto=f"{r['uvb_texto'] or '—'} + {c['uvb_texto'] or '—'}",
+        valor_pesos=valor,
+        valor_formula=con_la_uvb,
+        valor_circular=pleno if anio == 2025 else None,
+        valor_circular_con_porcentaje=valor if anio == 2025 else None,
+        formula=cuenta + ".",
+        pagina=None,
+        estado="difiere_de_la_circular" if difiere else "verificado",
+        nota=" ".join(notas) if (difiere and notas) else None,
     )
     return base
 
