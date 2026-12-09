@@ -102,6 +102,10 @@ Una prueba arma una carpeta igual a la del servidor, con la misma factura, y exi
 las 20 filas salgan iguales a la de la plantilla de Yesid. Con el robot de antes, 7 de
 las 13 pruebas fallan.
 
+**Fusionado el 09-12 en el PR #1443.** La batería había quedado en VERDE: 38.048 pruebas,
+en 18 minutos. Las revisiones de GitHub no arrancaron por el cobro de la cuenta; se
+dejó dicho en un solo comentario del PR.
+
 #### PENDIENTE
 
 - Volver a correr el robot en el PC con la HUS593343, ya con `--factura`, y subir ese
