@@ -130,6 +130,22 @@ def en_un_renglon(texto: str) -> str:
     return re.sub(r"\s+", " ", str(texto or "")).strip()
 
 
+#: El párrafo de la extemporánea, tal como lo escribe el motor (`generar_texto_extemporanea`).
+#: Es lo que Yesid pegó en SIE en su grabación del 09-12-2026, sin el título ni el cuadro
+#: del renglón. Ese día pidió: «que sea solo con la observacion de la extemporanedad».
+_RE_PARRAFO_EXTEMPORANEA = re.compile(
+    r"ESE HUS NO ACEPTA GLOSA EXTEMPOR[ÁA]NEA\..*?GLOSASYDEVOLUCIONES@HUS\.GOV\.CO\.",
+    re.DOTALL | re.IGNORECASE,
+)
+_RE_DIAS = re.compile(r"HAN TRANSCURRIDO (\d+) D[ÍI]AS H[ÁA]BILES", re.IGNORECASE)
+
+
+def parrafo_de_la_extemporanea(texto: str) -> str:
+    """Solo el párrafo de la extemporánea, en un renglón; "" si el escrito no lo trae."""
+    m = _RE_PARRAFO_EXTEMPORANEA.search(str(texto or ""))
+    return en_un_renglon(m.group(0)) if m else ""
+
+
 def _sin_tildes(texto: str) -> str:
     t = unicodedata.normalize("NFD", str(texto or ""))
     return "".join(c for c in t if unicodedata.category(c) != "Mn").lower()
@@ -170,9 +186,10 @@ def revisar_renglones(renglones: Optional[list[dict]]) -> Escrito:
     """Todo lo que impide radicar solo, ANTES de tocar SIE. Si algo falla, la glosa
     pasa a una persona con el motivo, y en SIE no se escribió nada.
 
-    Devuelve la respuesta y la observación que llevan TODOS los renglones: hoy el robot
-    solo radica cuando la misma respuesta va a todos (la extemporánea, CO-04). Si los
-    escritos son distintos, haría falta saber con qué servicio de SIE va cada uno."""
+    Devuelve la respuesta y la observación que llevan TODOS los renglones. Hoy el robot
+    solo radica la extemporánea (CO-04), y la observación es solo su párrafo, el mismo en
+    todos los renglones. Yesid, 09-12-2026: «que sea solo con la observacion de la
+    extemporanedad»."""
     if renglones is None:
         raise RequierePersona(
             "El motor no mandó los renglones de la respuesta: el motor del PC es de antes "
@@ -205,12 +222,29 @@ def revisar_renglones(renglones: Optional[list[dict]]) -> Escrito:
                 "solo sabe la respuesta de la extemporánea (RE9502 → «Glosa 996 (GI = 0)»). "
                 "Falta ver en SIE cuál opción es la de ese código: no se adivina."
             )
-        escritos.add((opcion, texto))
+        # 09-12-2026, la HUS0000566059: cada concepto contestado en «Analizar» trae el
+        # cuadro de su renglón (código, concepto y valor) además del párrafo, y por eso los
+        # 13 escritos salían distintos aunque la respuesta era la misma en el PDF.
+        parrafo = parrafo_de_la_extemporanea(texto)
+        if not parrafo:
+            raise RequierePersona(
+                f"El renglón {_que_renglon(r)} va con RE9502, pero su escrito no trae el "
+                "párrafo de la extemporánea del motor («ESE HUS NO ACEPTA GLOSA "
+                "EXTEMPORÁNEA…»). Revise el escrito en «Analizar»."
+            )
+        escritos.add((opcion, parrafo))
     if len(escritos) > 1:
+        dias = sorted({d for _, t in escritos for d in _RE_DIAS.findall(t)}, key=int)
+        if len(dias) > 1:
+            raise RequierePersona(
+                "Los renglones del motor dicen días distintos de extemporaneidad "
+                f"({' y '.join(dias)} días hábiles), y tienen que decir los del control de "
+                "Cartera (CO-04). Corrija los escritos en «Analizar»."
+            )
         raise RequierePersona(
-            f"Los {len(renglones)} renglones del motor no llevan la misma respuesta, y SIE no "
-            "dice con qué servicio va cada observación: el robot no las reparte a ojo. Hoy "
-            "solo radica cuando todos llevan el mismo escrito (la extemporánea)."
+            f"Los {len(renglones)} renglones del motor no traen el mismo párrafo de la "
+            "extemporánea, y en SIE va la misma observación en todos: el robot no escoge uno "
+            "a ojo. Revise los escritos en «Analizar»."
         )
     opcion, texto = escritos.pop()
     return Escrito(opcion=opcion, observacion=texto)

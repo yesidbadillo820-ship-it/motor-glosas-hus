@@ -42,9 +42,11 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    HUS566059), pone el filtro en **«No»**, oprime **«Buscar»** y después **«Haga [clic]
    para editar»**. Si SIE no la muestra, o muestra más de una, no sigue.
 3. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
-4. En **cada renglón** escoge la respuesta y escribe la observación: el escrito del
-   motor, en un solo renglón. Después lee lo que quedó escrito: si SIE lo cortó, no
-   sigue.
+4. En **cada renglón** escoge la respuesta y escribe la observación: **solo el párrafo
+   de la extemporaneidad** («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
+   HUS.GOV.CO.»), el mismo en todos, sin el cuadro de cada concepto. Lo pidió Yesid el
+   09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
+   quedó escrito: si SIE lo cortó, no sigue.
 5. Avisa al motor. Desde aquí, lo que falle deja la glosa **dudosa**.
 6. En **«Soportes Adicionales»** escoge el PDF radicable, oprime **«Importar»**, marca
    el archivo y le pone el tipo **«Detalles de cargos»**.
@@ -60,9 +62,10 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
   (GI = 0)», la que escogió Yesid en la grabación. Con otro código no adivina la opción
   de SIE: la glosa queda para una persona, con el motivo.
 - **Plata aceptada.** «Glosa 996 (GI = 0)» no acepta nada.
-- **Escritos distintos por renglón.** SIE no dice con qué servicio va cada casilla:
-  el robot solo radica cuando todos los renglones llevan el mismo escrito, como la
-  extemporánea (CO-04: va igual a todas las glosas de la factura).
+- **Párrafos distintos por renglón.** En SIE va la misma observación en todos los
+  renglones (CO-04: la extemporánea va igual a todas las glosas de la factura). Si los
+  conceptos del motor dicen días distintos, o alguno no trae el párrafo, el robot no
+  envía y dice cuál.
 - **El aviso de SIE al enviar** no se ha visto todavía. El robot lo da por bueno si
   dice que se guardó, se envió, se registró o se radicó, o «con éxito». Si dice otra
   cosa, deja la glosa dudosa. El primer envío de verdad dirá cuál es el aviso real.
