@@ -239,6 +239,7 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
     )
 
 
+from app.services.glosa_ratificada import ratificacion_sin_motivo
 from app.services.glosa_ia_prompts import (
     _CITA_EL_168,
     build_user_prompt,
@@ -17915,7 +17916,16 @@ class GlosaService:
                 _fomag_fijo = None
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
+        # P-254 (G-73): si la aseguradora ratifica solo con su fórmula, sin motivo
+        # (POSITIVA), no hay qué refutar y va la plantilla.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
+        if _rat_al_analisis and ratificacion_sin_motivo(texto_base):
+            _rat_al_analisis = False
+            _correcciones_previas.append(
+                "La ratificación de la entidad no trae un motivo que refutar (solo su "
+                "fórmula): va el texto fijo de ratificada, sin la IA (P-254)."
+            )
+            logger.info(f"[RATIFICADA-SIN-MOTIVO] {data.eps}: texto fijo de ratificada (P-254)")
         if es_ratificacion and not _rat_al_analisis:
             # 07-10-2026 (decisión de Yesid): en una glosa de tarifa, con la
             # cuenta del motor cuando la tiene comprobada.
