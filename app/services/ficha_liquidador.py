@@ -445,6 +445,84 @@ def valor_soat_de_la_comparativa(region: str, anio: int, pct: float = 0.0) -> di
     return base
 
 
+# ─── P-120: el porcentaje del contrato lo da la malla ──────────────────────
+# 09-12-2026 (G-73). Yesid: «R: de acuerdo con las 54»; lo propuesto era «Manda la
+# malla (como MG-28), y la casilla «Entidad» llena sola el porcentaje del contrato
+# vigente; si la tabla dice otra cosa, se avisa». Lo pactado «SOAT ± %» salía solo de
+# la tabla de tarifas que se carga por Excel, sin mirar la malla.
+#
+# El liquidador pide el año del servicio, no el día: en el año en curso se mira el
+# contrato vigente hoy; en uno pasado, el del 31 de diciembre. Si ese día no regía
+# ninguno y en el año rigió uno solo, es ese. Si rigieron varios, no se escoge.
+_BASES_CON_PORCENTAJE = ("SOAT", "SOAT_UVB", "MIXTA")
+
+
+def _dia(d: date | None) -> str:
+    return d.strftime("%d-%m-%Y") if d else "sin fecha final"
+
+
+def porcentaje_del_contrato(entidad: str, anio: int, hoy: date | None = None) -> dict:
+    """El porcentaje SOAT del contrato que la malla da por vigente para la entidad en el
+    año del servicio, con su porqué. `pct` es None cuando no hay un porcentaje que usar
+    (sin contrato, tarifas propias o pactadas, o el SOAT en salarios mínimos)."""
+    from app.services.malla_contractual import contratos_de, vigente
+
+    hoy = hoy or date.today()
+    dia = hoy if anio == hoy.year else date(anio, 12, 31)
+    salida: dict = {"entidad": entidad, "anio": anio, "dia": dia.isoformat(), "pct": None}
+    contrato = vigente(entidad, dia) if entidad else None
+    if contrato is None and entidad:
+        inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
+        del_anio = [
+            c
+            for c in contratos_de(entidad)
+            if c.desde <= fin and (c.hasta is None or c.hasta >= inicio)
+        ]
+        if len(del_anio) == 1:
+            contrato = del_anio[0]
+        elif del_anio:
+            salida["nota"] = (
+                f"En {anio} rigieron {len(del_anio)} contratos de esa entidad, con porcentajes "
+                "que pueden ser distintos: escriba el del contrato del día del servicio."
+            )
+            return salida
+    if contrato is None:
+        salida["nota"] = f"La malla no tiene un contrato de esa entidad que rija en {anio}."
+        return salida
+    numero = contrato.numero or "sin número en la malla"
+    salida.update(
+        contrato=numero,
+        pagador=contrato.pagador,
+        desde=contrato.desde.isoformat(),
+        hasta=contrato.hasta.isoformat() if contrato.hasta else None,
+        tarifa_texto=contrato.tarifa_texto,
+    )
+    vigencia = f"vigente del {_dia(contrato.desde)} al {_dia(contrato.hasta)}"
+    if contrato.base == "SOAT_SMLV":
+        salida["nota"] = (
+            f"El contrato {numero} ({vigencia}) pacta el SOAT en salarios mínimos (SMLV): "
+            f"«{contrato.tarifa_texto}». El liquidador liquida con la UVB, así que no se llena "
+            "el porcentaje: esa cuenta no sería la del contrato."
+        )
+        return salida
+    if contrato.factor is None or contrato.base not in _BASES_CON_PORCENTAJE:
+        salida["nota"] = (
+            f"El contrato {numero} ({vigencia}) pacta «{contrato.tarifa_texto}»: no es un "
+            "porcentaje sobre el SOAT. El valor está en el anexo del contrato."
+        )
+        return salida
+    salida["pct"] = round((contrato.factor - 1) * 100, 2)
+    salida["nota"] = (
+        f"Contrato {numero} de {contrato.pagador}, {vigencia}: «{contrato.tarifa_texto}»."
+        + (
+            " Lo que no es SOAT va con las tarifas institucionales o propias del contrato."
+            if contrato.base == "MIXTA"
+            else ""
+        )
+    )
+    return salida
+
+
 def advertencia_del_anio(anio: int, *, busqueda: bool = True) -> str | None:
     """El aviso cuando el año pedido no tiene con qué liquidarse de verdad.
 

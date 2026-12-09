@@ -44,13 +44,14 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
 from app.database import get_db
 from app.models.db import TarifaContratadaRecord, UsuarioRecord
-from app.models.liquidador import FichaLiquidador, LiquidacionGrupo
+from app.models.liquidador import FichaLiquidador, LiquidacionGrupo, PorcentajeDelContrato
 from app.services.cups_soat_service import buscar_cups
 from app.services.ficha_liquidador import (
     ANIOS_FICHA,
     advertencia_del_anio,
     armar_ficha,
     liquidar_grupo_por_anios,
+    porcentaje_del_contrato,
     tabla_cargada,
     valor_soat_de_la_comparativa,
     valor_soat_por_anio,
@@ -284,13 +285,26 @@ def _tarifa_pactada(
     # que descartó el auditor). Sin esto, la pantalla decía «sin una sola cifra: ver la
     # fórmula», como si el CUPS tuviera varias equivalencias.
     motivo_sin_cifra = None
+    aviso_porcentaje = None
     if fila.tipo_tarifa == "SOAT_PORCENTAJE":
         # 27-10-2026, revisión en contra (alta): la base era siempre la tarifa plena
         # de 2026, y con Año = 2025 salía bajo «Valor 2025» (906223 a −5 %: $156.700
         # en vez de $149.400). La base es la del año de prestación.
         pct_contrato = float(fila.factor_ajuste or 0.0)
+        # 09-12-2026 (P-120): manda la malla, como MG-28. Si su contrato de esa entidad
+        # en ese año dice otro porcentaje, se usa el de la malla y se avisa.
+        de_la_malla = porcentaje_del_contrato(fila.eps or "", anio)
+        if de_la_malla.get("pct") is not None and abs(de_la_malla["pct"] - pct_contrato) > 0.001:
+            aviso_porcentaje = (
+                f"La tabla de tarifas cargada dice {_texto_del_porcentaje(pct_contrato)} y la "
+                f"malla, {_texto_del_porcentaje(de_la_malla['pct'])} (contrato "
+                f"{de_la_malla['contrato']}): manda la malla."
+            )
+            pct_contrato = de_la_malla["pct"]
         factor_texto = _texto_del_porcentaje(pct_contrato)
         encabezado = f"Pactado {factor_texto} en el contrato {contrato} con {entidad}."
+        if aviso_porcentaje:
+            encabezado = f"{encabezado} {aviso_porcentaje}"
         circular = circular_soat_del_anio(anio)
         codigo_soat = codigo_soat_unico_de_un_cups(fila.codigo_cups)
         base = base_soat_de_un_cups(fila.codigo_cups, anio) if codigo_soat and not fuera else None
@@ -483,6 +497,8 @@ def _tarifa_pactada(
         "vigencia_del_contrato": cubre,
         "aviso_vigencia": aviso,
         "motivo_sin_cifra": motivo_sin_cifra,
+        # P-120: la tabla cargada y la malla no dicen el mismo porcentaje (manda la malla).
+        "aviso_porcentaje": aviso_porcentaje,
         "formula": formula + vigencia,
         **({"por_anio": por_anio} if por_anio is not None else {}),
     }
@@ -1032,6 +1048,25 @@ def liquidar_manual(
     if data.modalidad.upper().startswith("PROPIA"):
         return _liquidar_propia(data.factor, data.anio)
     return _liquidar_soat(data.factor, data.pct, data.anio)
+
+
+@router.get("/entidades")
+def entidades_de_la_malla(current_user: UsuarioRecord = Depends(get_usuario_actual)):
+    """Las entidades de la malla contractual, para la casilla «Entidad» (P-120)."""
+    from app.services.malla_contractual import pagadores
+
+    return {"entidades": pagadores()}
+
+
+@router.get("/porcentaje-del-contrato", response_model=PorcentajeDelContrato)
+def porcentaje_del_contrato_de(
+    eps: str = Query(..., min_length=2, description="Entidad, como en la malla"),
+    anio: int = Query(2026, ge=2020, le=2030),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El porcentaje SOAT del contrato que la malla da por vigente para la entidad en el
+    año del servicio (P-120: la casilla «Entidad» lo llena sola)."""
+    return porcentaje_del_contrato(eps.strip(), anio)
 
 
 @router.get("/info-unidades")
