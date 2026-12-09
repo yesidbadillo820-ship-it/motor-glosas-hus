@@ -17124,6 +17124,16 @@ class GlosaService:
         # `info_tarifa`: de ahí para abajo todo el análisis ve la tarifa del
         # catálogo oficial, como referencia (MG-06). El aviso sale más abajo, con
         # las demás notas para el auditor.
+        # 09-12-2026 (P-211, G-73) — si el anexo trae un precio por resolución (una
+        # por año, cada una con su vigencia), rige la que estaba vigente el día del
+        # servicio, no solo la más nueva. Sin fecha, o si ninguna lo cubre, queda la
+        # más nueva, y la revisión de la vigencia de abajo hace lo de siempre.
+        try:
+            from app.services.tarifa_lookup_service import la_de_la_fecha_del_servicio
+
+            info_tarifa = la_de_la_fecha_del_servicio(info_tarifa, _fecha_servicio)
+        except Exception as _e_vig:  # noqa: BLE001 — sin la regla, la más nueva
+            logger.debug(f"[TARIFA-DE-LA-FECHA] no revisada: {_e_vig}")
         _aviso_fila_apartada = ""
         try:
             from app.services.generador.tarifas import (
