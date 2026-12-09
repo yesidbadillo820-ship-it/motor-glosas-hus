@@ -57,7 +57,8 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
    hospital ya respondió: no envía otra vez, y la glosa queda para una persona. Tampoco
    sigue si la factura salió con «Respondida = Sí» y no pudo leer esa pestaña.
 4. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
-5. En **cada renglón** escoge la respuesta y escribe la observación: **solo el párrafo
+5. En **cada renglón** escoge la respuesta en el desplegable de ese renglón (SIE deja en
+   la página los paneles de los que ya se usaron) y escribe la observación: **solo el párrafo
    de la extemporaneidad** («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
    HUS.GOV.CO.»), el mismo en todos, sin el cuadro de cada concepto. Lo pidió Yesid el
    09-12-2026: «que sea solo con la observacion de la extemporanedad». Después lee lo que
