@@ -3818,6 +3818,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
   `bitacora/2026-10-27_0820_verificacion-y-novedades-siifa-socorro.md`. La nota
   estaba sin subir en `D:\motor-glosas\opencode`. Se rescató y se anotó aquí el
   23-11-2026; ese día el chat precisó quién la había anotado.)*
+- **OT-17 · SIIFA: el Excel de lo pendiente y lo ratificado, uno por entidad.**
+  Lo pidió dos veces. El 24-11-2026: «EL EXCEL DE LAS TRES ENTIDADES Y UNO
+  APARTE DE HUS CON LO PENDIENTE A RESPONDER DE GLOSA Y LO PENDIENTE QUE
+  RATIFICARON CORTO Y CONSISO», después «SACAME LO PENDIENTE POR RESPONDER EN
+  EXCEL APARTE DE CADA ENTIDAD», y que salieran «con el formato que me pasas
+  que nos dice el motivo de la glosa y la devolucion para que sepan que
+  responder». El 09-12-2026: «hazme los informes en excel de lo que esta
+  pendiente por dar respuesta y las ratificadas para mandarlas a las 5
+  entidades que tenemos».
+  - Las 5 entidades son el HUS, Socorro, Girón, Guane y el ISABU.
+  - → *Sin preguntar:* un Excel por entidad, `SIIFA_PENDIENTE_<ENTIDAD>_<fecha>.xlsx`,
+    con lo que está sin responder y lo ratificado. Cada renglón trae el motivo
+    que escribió la EPS.
+  - *Lo aplicó Claude:* las hojas RESUMEN, POR_RESPONDER, RATIFICADAS y
+    REGISTROS_SIIFA; un renglón por devolución distinta, con tres columnas
+    amarillas para el código, el texto y la fecha.
+
+  *(24-11 y 09-12-2026 · chat ·
+  `bitacora/2026-12-09_1450_siifa-pendiente-y-ratificadas-por-entidad-corte-09-12.md`)*
 - **OT-15 · LA PREVISORA (SOAT): la liquidación en PDF, con la causal vieja.** El
   01-12-2026 Yesid mandó la liquidación de LA PREVISORA (egreso 10463056, factura
   HUS576819, liquidada el 16-11-2026) y el export del DGH, y pidió: «LOS CODIGOS
