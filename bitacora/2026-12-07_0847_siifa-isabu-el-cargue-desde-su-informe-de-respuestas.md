@@ -504,9 +504,19 @@ pero muy corto y resumido».
   - Se editó la última cuenta armada en su modelo, y solo cambiaron tres
     párrafos: la suma, el concepto y la fecha. Los datos de quien cobra no se
     tocaron, y no van al repositorio ni a esta nota.
-  - Va dirigida al mismo de las cuentas de las clínicas y a $20 el ítem. Eso
-    lo aplicó Claude por OT-16; se le dijo al auditor, por si el ISABU va a
-    otro nombre o a otra tarifa.
+  - Claude la dirigió primero al mismo de las cuentas de las clínicas, y se
+    le dijo al auditor. **Él la corrigió el mismo 09-12:** mandó los datos de
+    Socicontrol CTA (nombre, NIT y dirección, en Cúcuta) y pidió «arregleme
+    la cuenta de cobro con estos datos».
+    - La que vale es
+      `CUENTA_DE_COBRO_DICIEMBRE_2026_ISABU_54966_SOCICONTROL.docx`. La
+      anterior, sin ese nombre al final, queda descartada.
+    - Solo cambió el encabezado: el nombre, el NIT y un renglón nuevo con
+      la dirección. Lo demás quedó igual, y sigue en una hoja.
+    - Del texto que mandó se arreglaron dos cosas de ortografía: «Cúcuta»
+      con tilde y «Santander» con mayúscula. Se le dijo.
+  - Los $20 por ítem los aplicó Claude por OT-16; falta que lo confirme
+    para el ISABU.
   - Los 54.966 incluyen los 3.014 de las últimas tandas, por lo que dijo el
     auditor el 07-12. Comprobados en SIIFA hay 51.952. También se le dijo.
 - **El Excel:** `RESUMEN_CARGUE_SIIFA_07DIC_ISABU.xlsx`, de una sola hoja y
@@ -552,5 +562,5 @@ Los dos archivos quedaron en la carpeta de trabajo del chat y se le mandaron.
 - Confirmar el resultado de las cinco líneas cuando el auditor lo mande, y
   dejar en firme el Word, el Excel y la cuenta de cobro. Si alguna tanda
   tuvo errores, las tres cosas se corrigen con el número que entró.
-- Que el auditor confirme a nombre de quién va la cuenta del ISABU y la
-  tarifa por ítem: se armó como las de las clínicas.
+- Que el auditor confirme la tarifa por ítem de la cuenta del ISABU: va a
+  $20, como las de las clínicas.

@@ -3904,9 +3904,17 @@ fue precisando. Lo propio de cada entidad está en su frente.
     de isabu y sacame un excel de lo que se subio pero muy corto y resumido».
     - Se armó la cuenta por 54.966 ítems y $1.099.320: las 2.603 glosas y los
       52.363 registros de devoluciones cargados el 07-12-2026.
+    - **La del ISABU va a nombre de Socicontrol CTA,** no de ADMINISTRATIVO
+      ELITE. Claude la había dirigido a ADMINISTRATIVO ELITE, como las de
+      las clínicas. Yesid mandó los datos (Socicontrol CTA, NIT
+      901.148.395-9, Calle 6 # 9-39 Edificio la Popa, Cúcuta, Norte de
+      Santander) y pidió: «arregleme la cuenta de cobro con estos datos».
+      → *Sin preguntar:* esta cuenta va a ese nombre, con el NIT y la
+      dirección.
+      - *Lo propone Claude, sin confirmar:* que las próximas cuentas del
+        ISABU vayan también a Socicontrol CTA.
     - *Lo aplicó Claude, como en las clínicas; falta que lo confirme para el
-      ISABU:* el mismo modelo, dirigida a ADMINISTRATIVO ELITE y a $20 el
-      ítem.
+      ISABU:* el mismo modelo y a $20 el ítem.
     - *Lo propuso Claude:* el concepto («Revisión y elaboración de las
       respuestas a glosas y devoluciones, y cargue en la plataforma SIIFA»),
       porque las respuestas de las devoluciones no venían de la clínica.
