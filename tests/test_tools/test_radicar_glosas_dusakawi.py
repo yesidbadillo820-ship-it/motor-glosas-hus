@@ -462,6 +462,17 @@ $('importar').onclick = () => {
   };
 };
 $('enviar').onclick = () => {
+  // `pregunta`: SIE pregunta en un cuadro cualquiera, no en el de confirmar de PrimeFaces.
+  if (C.pregunta && !S.confirmo) {
+    S.eventos.push('pregunta');
+    const d = document.createElement('div'); d.className = 'ui-dialog';
+    d.innerHTML = '<div>¿Está seguro de enviar la respuesta? Después no se puede cambiar.</div>' +
+      '<button type="button" id="preg-si">Sí</button> <button type="button" id="preg-no">No</button>';
+    document.body.appendChild(d);
+    $('preg-si').onclick = () => { d.remove(); S.confirmo = true; $('enviar').onclick(); };
+    $('preg-no').onclick = () => { d.remove(); };
+    return;
+  }
   const filas = [...document.querySelectorAll('#renglones tr')].map(tr => ({
     opcion: tr.querySelector('.ui-selectonemenu').dataset.valor || '',
     observacion: tr.querySelector('input').value}));
@@ -835,6 +846,15 @@ def test_la_pendiente_sin_trazabilidad_se_envia_y_manda_el_aviso(sie, cola_y_pdf
     radicado, pantallazo = rad.radicar(page, _fila(), lambda: None)
     assert radicado == "7788" and "_ENVIO_" in pantallazo
     assert _estado(page)["enviado"]["factura"] == "HUS566059"
+
+
+def test_si_sie_pregunta_en_un_cuadro_se_dice_que_si(sie, cola_y_pdf):
+    """El envío de SIE no se ha visto: si pregunta «¿Está seguro?» en un cuadro cualquiera
+    (no el de confirmar de PrimeFaces), se contesta «Sí» y queda el pantallazo."""
+    page = sie(pregunta=True)
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788" and "pregunta" in _estado(page)["eventos"]
+    assert list(Path(rad.radicar.evidencias).glob("DUSAKAWI_HUS566059_PREGUNTA_*.png"))
 
 
 def test_escoge_el_pdf_en_el_seleccione_que_se_ve(sie, cola_y_pdf):

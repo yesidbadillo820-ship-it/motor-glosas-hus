@@ -1291,6 +1291,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
       - → *Lo aplicó Claude:* el PDF se escoge en el «Seleccione» que se ve, el de la
         grabación, como una persona: lo oprime y escoge el archivo en el cuadro que se abre.
         El ensayo mira que se vea ese «Seleccione».
+      - → *Lo aplicó Claude, revisando lo que sigue después de «Importar»:* el tipo del
+        soporte se escribe letra por letra («det»), como en la grabación, para que salga la
+        lista; y si al oprimir «Enviar» SIE pregunta en cualquier cuadro que se vea, el robot
+        contesta «Sí», «Aceptar» o «Confirmar» y deja antes el pantallazo «PREGUNTA». Antes
+        solo contestaba en el cuadro de confirmar de PrimeFaces. El envío de SIE todavía no
+        se ha visto (P-313).
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los

@@ -67,9 +67,10 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 7. En **«Soportes Adicionales»** escoge el PDF radicable en **«Seleccione»**, el de esa
    pestaña, como una persona: lo oprime y escoge el archivo en el cuadro que se abre. Oprime
    **«Importar»**, que sale después de escoger el archivo, marca el archivo y le pone el
-   tipo **«Detalles de cargos»**.
+   tipo **«Detalles de cargos»** (escribe «det» letra por letra, para que salga la lista).
 8. Vuelve a **«Cuentas Médica»**, revisa que cada observación siga escrita y oprime
-   **«Enviar»**. Si SIE pregunta si está seguro, dice que sí.
+   **«Enviar»**. Si SIE pregunta si está seguro, en cualquier cuadro que se vea, dice que
+   sí («Sí», «Aceptar» o «Confirmar») y antes deja el pantallazo `…_PREGUNTA_….png`.
 9. Toma el pantallazo y vuelve a **«Trazabilidad»** (si SIE regresó a la lista, abre otra
    vez la factura). Si ya trae la fecha de respuesta, quedó: la glosa queda radicada con el
    GI y su carpeta, y el comprobante es el pantallazo de esa pestaña. Si la trae vacía, no

@@ -156,6 +156,11 @@ en esa. Ahora lo escoge en el «Seleccione» que se ve, como una persona. El mis
 mostró las cuatro respuestas del desplegable de SIE (Glosa 996, 997, 998 y 999), y quedaron
 en P-313.
 
+Revisando lo que viene después de «Importar», se arreglaron dos cosas más antes del tercer
+piloto: el tipo del soporte se escribe letra por letra, como en la grabación, y si al
+oprimir «Enviar» SIE pregunta en cualquier cuadro, el robot contesta que sí y deja el
+pantallazo «PREGUNTA».
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -334,3 +339,13 @@ entidad»).
     el navegador);
   - `tools/README_radicar_glosas_dusakawi.md` (paso 7 y el ensayo) y
     `docs/DECISIONES_DEL_AUDITOR.md` (G-63 y P-313).
+- **El tipo del soporte y la pregunta de «Enviar» (antes del tercer piloto):**
+  - `tools/radicar_glosas_dusakawi.py`: `subir_el_soporte` escribe «det» letra por letra
+    (`press_sequentially`). `_si_pregunta_se_confirma` contesta en `.ui-confirm-dialog` o en
+    cualquier `.ui-dialog` que se vea con «Sí», «Aceptar» o «Confirmar», deja el pantallazo
+    «PREGUNTA» y devuelve lo que decía; si el envío no se confirma, el motivo lo trae.
+    `ESPERA_PREGUNTA_MS` pasa de 3 a 5 segundos;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: el SIE imitado puede preguntar en un
+    cuadro cualquiera (`pregunta`). Hay 66 pruebas (27 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (pasos 7 y 8) y
+    `docs/DECISIONES_DEL_AUDITOR.md` (G-63).
