@@ -14,6 +14,7 @@ from fastapi import (
     Request,
     Response,
 )
+from app.core.rate_limit import limiter
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -1456,7 +1457,11 @@ def buscar_por_id_o_factura(
 
 
 @router.post("/generar-lote")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("6/minute")
 async def generar_lote(
+    request: Request,
     data: GenerarLoteRequest,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
@@ -1731,7 +1736,11 @@ def _mismo_texto(argumento: str, dictamen_html: str) -> bool:
 
 
 @router.post("/{glosa_id}/refinar")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("30/minute")
 async def refinar_dictamen_endpoint(
+    request: Request,
     glosa_id: int,
     data: RefinarRequest,
     db: Session = Depends(get_db),
@@ -6400,7 +6409,11 @@ def descargar_plantilla_masiva():
 
 
 @router.post("/importar-masiva/lote/{lote_id}/retry-fila")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("60/minute")
 async def retry_fila_lote(
+    request: Request,
     lote_id: int,
     fila_payload: dict,
     background_tasks: BackgroundTasks,
@@ -7820,6 +7833,9 @@ async def _correr_reanalisis_en_fondo(
 
 
 @router.post("/{glosa_id}/reanalizar")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("60/minute")
 async def reanalizar_glosa(
     glosa_id: int,
     data: ReanalizarRequest,

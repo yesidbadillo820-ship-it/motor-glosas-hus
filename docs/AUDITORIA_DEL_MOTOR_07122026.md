@@ -11,6 +11,8 @@ está al final (sección 5), para que no se pierda con el chat.
   `opencode/auditoria-fase-0`: sección 3.
 - La Fase 1 (la red del dictamen) se hizo esa misma noche, en la rama
   `opencode/auditoria-fase-1`: sección 3b.
+- La Fase 3 (la sesión y el navegador), en parte, entre esa noche y el 08-12, en la rama
+  `opencode/auditoria-fase-3`: sección 3c.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -53,6 +55,8 @@ pueden correrse unos pocos con los cambios que vengan.
    y `docs/CONTRATO_CONSTRUCCION_SINAC_OS.md`. **No se tocó:** cuando los programadores
    están apagados a propósito (`DISABLE_SCHEDULERS=1`), el chequeo diría «degradado»
    siempre, y qué debe decir entonces lo decide Yesid (P-311).
+   **Arreglado después (sección 3c):** los seis lugares piden el nombre de verdad, y el
+   apagado a propósito tiene su propio estado, que no es una falla.
 2. **El «1.1 casos de oro» del plan ya existe.** El juego dorado
    (`tests/golden/casos_glosas.json`) tiene 347 papeles reales y corre gratis en cada
    batería (`scripts/verificar.sh`, paso «Juego dorado»), desde el 21-09-2026 (CLAUDE.md,
@@ -111,15 +115,61 @@ sin medir, el gate sin comparar, una baja que no frena, un `--subir` que baja el
 gate del PC sin su nota. También las notaron las pruebas (`tests/test_tools/test_piso_de_cobertura.py`
 y `tests/test_tools/test_verificar_prepara_herramientas.py`).
 
+## 3c. La Fase 3, hecha en parte (07-12-2026 en la noche y 08-12-2026, rama `opencode/auditoria-fase-3`)
+
+Después de la Fase 1, Yesid escribió: «Sigue implementaciones hasta corregir todo lo
+solicitado no pares por la función de los PR que eso lo hago después y si algo sale mal
+pues lo corregimos pero por el momento sigue trabajando y no pares». Esta rama sale de la
+de la Fase 1, para que las dos no choquen en los documentos.
+
+| # | Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|---|
+| 3.1 | Inventario de los scripts y estilos en línea | `tools/inventario_en_linea.py` los cuenta archivo por archivo (solo lee). El 08-12: 14 scripts sin archivo, 987 manejadores (`onclick`…; 811 en `index.html`), 2.833 `style="…"`, 19 bloques `<style>`, 5 enlaces `javascript:`, ningún `eval`. Los únicos orígenes de afuera: el CDN de Tailwind y la página de venta | `tests/test_tools/test_inventario_en_linea.py` |
+| 3.2 | CSP por nonce o hash, primero en modo «solo avisar» | La CSP en modo «solo avisar», sin `unsafe-inline`, con su buzón (`POST /csp-reporte`, público, con tope por minuto) y lo contado para administración (`GET /sistema/csp-reportes`). **Apagada por defecto**: con lo del inventario, cada uso de la página mandaría cientos de avisos al motor, que corre en un solo proceso. Se enciende con `CSP_SOLO_AVISAR=1` para una sesión de prueba | `tests/test_api/test_la_csp_solo_avisa.py`: apagada por defecto, solo en las páginas, sin `unsafe-inline`, el buzón guarda el origen y no la dirección (que puede traer un número de factura), y tiene tope |
+| 3.3 | Revocación: «Cerrar sesión invalida el token de verdad; un cambio de clave bota las sesiones viejas» | El token de entrada lleva la vuelta de sesiones de la cuenta (`ses`, `app/auth.py`). Cerrar sesión, cambiar la clave o que administración la cambie suben la vuelta, y los tokens anteriores dejan de servir en todos los equipos. Al cambiar la clave, la pantalla sigue con el token nuevo que manda el motor. **No cambia la duración** (480 minutos, lo decide Yesid) **ni las llaves de integración** de los programas, que se anulan desactivando la cuenta | `tests/test_api/test_la_sesion_se_cierra_de_verdad.py`, con tokens de verdad: 17 pruebas |
+| 3.4 | Topes por costo en las rutas de IA | Tope por minuto, por persona, en las 13 rutas que llaman a la IA. «Refinar», el chat, el asistente y la búsqueda: 30; «Re-analizar» y la fila del lote: 60, como «Analizar»; generar un lote, probar los proveedores y su revisión: 6; el texto de una imagen: 20 | `tests/test_api/test_las_rutas_de_ia_tienen_tope.py`: cada una con su tope, una guardia que no deja entrar una ruta nueva de IA sin tope, y la séptima prueba de proveedores en un minuto responde 429 |
+
+**De paso.**
+
+- **El chequeo de los programadores (P-311, punto 2):** los seis lugares de
+  `app/api/routers/sistema.py` piden el nombre de verdad (`_SCHEDULER_TASK`). El chequeo
+  profundo y las alertas dicen el estado: corriendo, apagado a propósito
+  (`DISABLE_SCHEDULERS`, que no es una falla) o detenido, que sí degrada
+  (`app/services/estado_programadores.py`). *Lo propuso Claude*; si Yesid quiere otra cosa
+  para el apagado, se cambia ahí.
+- **«Cerrar sesión» de la paleta de comandos** abría `GET /auth/logout`, que el motor no
+  tiene (405), y no cerraba nada. Ahora usa el cierre de la página.
+- **En el primer intento se cayeron cuatro pruebas del navegador.** La página de siempre
+  usaba `logout()` para dos cosas: cuando la persona pulsa «Salir» y cuando la sesión ya se
+  cayó (cada 401). Anular la sesión en el segundo caso botaba también la página que la
+  tenía abierta afuera. Quedaron separadas: `cerrarSesion()` (la persona lo pide: anula) y
+  `logout()` (la sesión ya se cayó: solo limpia el navegador). Lo mismo en la página nueva
+  (`V2.cerrarSesion` y `V2.salir`).
+- **La primera batería completa salió ROJA** (3 pruebas de 38.289), y ninguna era un daño
+  del motor. Una prueba llamaba «Refinar» sin la petición que exige el tope. La guardia de
+  las puertas no aceptaba el buzón de la CSP sin sesión: entró como cuarta excepción, y el
+  buzón ahora solo cuenta con la CSP encendida. Y una prueba buscaba la orden de la columna
+  nueva con un texto que el formateador había juntado.
+- **Cinco archivos dejaron `from __future__ import annotations`**: con las anotaciones como
+  texto, FastAPI no las resuelve a través del tope por minuto y el motor no arrancaba. Es lo
+  mismo que ya decía `app/api/routers/credenciales.py`.
+
+**Lo que falta de la Fase 3.** Encender la CSP de verdad. Antes hay que mover los
+manejadores de `index.html` a archivos (o darles nonce): es trabajo de semanas, pantalla por
+pantalla, y los avisos de una sesión de prueba dicen por dónde empezar. Y la renovación
+silenciosa del token, que solo hace falta si Yesid decide acortar los 480 minutos.
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
    o a la par. El plan de normativa (MG-36) quedó igual: aparte, hasta que él diga.
 2. **El chequeo de los programadores** (sección 2, punto 1): qué dice cuando están
-   apagados a propósito.
+   apagados a propósito. *Mientras tanto (lo propuso Claude, sección 3c):* «apagado a
+   propósito», sin contarlo como falla.
 3. **Fase 3, la sesión:** acortar los 480 minutos obliga a renovar el token sin que el
    gestor lo note. Los 480 se pusieron porque con 60 los gestores quedaban «zombis» a mitad
-   de turno (10-06-2026, `app/core/config.py:89`).
+   de turno (10-06-2026, `app/core/config.py:89`). La revocación sí quedó hecha, sin
+   tocar los 480 minutos (sección 3c).
 4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2.
 5. **El piso de cobertura en el PC** (sección 3b): si `tools\VERIFICAR.cmd`
    también lo mide. Hoy solo el gate del contenedor.

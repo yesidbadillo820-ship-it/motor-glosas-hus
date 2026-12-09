@@ -5,9 +5,13 @@ y espera {respuesta, tools_llamadas}. Delega en el servicio
 chat_con_asistente que corre el loop de tools contra Anthropic.
 """
 
-from __future__ import annotations
+# NOTA (07-12-2026, Fase 3.4 de la auditoría): este módulo ya NO usa
+# `from __future__ import annotations`. Con las anotaciones como texto, FastAPI 0.115
+# no las resuelve a través del tope por minuto (@limiter.limit) y el motor no
+# arranca («ForwardRef('UploadFile')»). Es lo mismo que ya dice credenciales.py.
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from app.core.rate_limit import limiter
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -26,7 +30,11 @@ class AsistenteChatIn(BaseModel):
 
 
 @router.post("/chat")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("30/minute")
 async def asistente_chat(
+    request: Request,
     data: AsistenteChatIn,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),

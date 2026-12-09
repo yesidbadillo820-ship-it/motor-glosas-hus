@@ -3,7 +3,8 @@ re-ranker. Útil para encontrar precedentes: 'glosas de biopsia' encuentra
 aunque el código sea distinto.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from app.core.rate_limit import limiter
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
@@ -23,7 +24,11 @@ class BusquedaInput(BaseModel):
 
 
 @router.post("/")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto, por persona. Esta ruta llama
+# a la IA, y una pestaña en bucle gastaba la cuota hasta agotar el cupo del día.
+@limiter.limit("30/minute")
 async def buscar(
+    request: Request,
     data: BusquedaInput,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),

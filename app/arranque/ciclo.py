@@ -22,7 +22,7 @@ from app.arranque.indices import (
     SQL_INDICE_ORDEN_BANDEJA,
 )
 from app.arranque.semillas import _MARCAS_NORMA_VIGENTE, _sembrar_contratos_default
-from app.auth import get_password_hash
+from app.auth import cerrar_las_sesiones, get_password_hash
 from app.core.config import check_security_config, get_settings
 from app.core.logging_utils import clave_para_log, logger
 from app.database import Base, SessionLocal, engine
@@ -200,6 +200,22 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
         logger.warning(f"MIGRACIÓN password_changed_at: {e}")
+
+    # 07-12-2026 (Fase 3.3 de la auditoría): la vuelta de las sesiones de la cuenta.
+    # Arranca en 0 para todas: los tokens que ya están abiertos siguen sirviendo.
+    try:
+        if _tiene_tabla("usuarios") and not _tiene_columna("usuarios", "version_de_sesion"):
+            logger.warning("MIGRACIÓN: Agregando columna 'version_de_sesion' a tabla usuarios")
+            db.execute(
+                text("ALTER TABLE usuarios ADD COLUMN version_de_sesion INTEGER NOT NULL DEFAULT 0")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass  # adorno: si falla, no pasa nada (deshacer lo que ya falló; el aviso va abajo)
+        logger.warning(f"MIGRACIÓN version_de_sesion: {e}")
 
     # Campo equipo (agrupación de usuarios que comparten bandeja)
     try:
@@ -1246,6 +1262,7 @@ async def lifespan(app: FastAPI):
                 else:
                     admin.password_hash = get_password_hash(nuevo_pass)
                     admin.must_change_password = 1  # forzar cambio en primer login
+                    cerrar_las_sesiones(admin)  # 07-12-2026: la clave vieja ya no entra
                     logger.warning(
                         "[FORCE_RESET_ADMIN_PASSWORD] Password de admin@hus.gov.co "
                         f"actualizado al valor de ADMIN_PASSWORD ({len(nuevo_pass)} chars) "
@@ -1346,6 +1363,7 @@ async def lifespan(app: FastAPI):
                 if force_reset_pwd:
                     existente.password_hash = get_password_hash(_cuentas.clave_al_azar())
                     existente.must_change_password = 1
+                    cerrar_las_sesiones(existente)  # 07-12-2026: ni sus sesiones
                     cambios.append("clave al azar + must_change=1")
                 if cambios:
                     logger.warning(f"[FORCE_RESEED] {email}: {', '.join(cambios)}")

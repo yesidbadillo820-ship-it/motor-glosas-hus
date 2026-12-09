@@ -5,7 +5,7 @@ from typing import Optional
 
 from app.database import get_db
 from app.models.db import UsuarioRecord, ROL_SUPER_ADMIN, ROL_COORDINADOR, ROL_AUDITOR, ROL_VIEWER
-from app.auth import get_password_hash
+from app.auth import cerrar_las_sesiones, get_password_hash
 from app.api.deps import get_usuario_actual, get_admin, get_coordinador_o_admin
 from app.repositories.audit_repository import AuditRepository
 from app.models.schemas import PedidosDeClave
@@ -3820,6 +3820,10 @@ def cambiar_password(
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
     usuario.password_hash = get_password_hash(data.nueva_password)
+    # 07-12-2026 (Fase 3.3 de la auditoría): las sesiones abiertas con la clave vieja
+    # se cierran. Administración la cambia cuando se olvidó o cuando alguien más la
+    # supo: en los dos casos, lo que estaba abierto no debe seguir sirviendo.
+    cerrar_las_sesiones(usuario)
     # Reset administrativo: forzar rotación en el próximo login del usuario
     # afectado (coherente con /auth/cambiar-password, que lo limpia).
     if hasattr(usuario, "must_change_password"):

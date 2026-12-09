@@ -759,6 +759,26 @@
       });
   }
 
+  // Cerrar sesión porque la persona lo pidió (el botón «Salir» y la paleta).
+  // 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
+  // Solo cuando la persona lo pide. Cuando la sesión ya se cayó (un 401), la página llama a salir(), que solo limpia este navegador: no hay nada que anular, y una prueba del navegador vuelve a usar el mismo token.
+  // Va con fetch y no con api(): un 401 de aquí no puede volver a llamar a salir().
+  function cerrarSesion() {
+    if (sesion.token) {
+      try {
+        fetch('/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + sesion.token },
+          keepalive: true,
+        }).catch(function () {});
+      } catch (e) {
+        /* sin red, la sesión vence sola */
+      }
+    }
+    salir();
+  }
+  V2.cerrarSesion = cerrarSesion;
+
   function salir(mensaje) {
     sesion.token = '';
     sesion.nombre = '';
@@ -874,7 +894,13 @@
           password_nueva_confirmacion: v.cuerpo.querySelector('#v2-clave-otra').value,
         },
       })
-        .then(function () {
+        .then(function (d) {
+          // 07-12-2026 (Fase 3.3): la clave nueva cierra las sesiones de la vieja; esta
+          // pantalla sigue con el token nuevo que manda el motor.
+          if (d && d.access_token) {
+            sesion.token = d.access_token;
+            guardar('hus_token', sesion.token);
+          }
           claveCambiada = true;
           v.cerrar();
           V2.aviso('Listo: la clave quedó cambiada.', 'ok');
@@ -1578,7 +1604,7 @@
       guardar('v2_menu_plegado', app.classList.contains('plegado') ? '1' : null);
     };
     document.getElementById('v2-salir').onclick = function () {
-      salir();
+      cerrarSesion();
     };
     var menu = document.getElementById('sidebar-nav');
     document.getElementById('v2-menu-btn').onclick = function (e) {

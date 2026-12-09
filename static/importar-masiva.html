@@ -338,7 +338,9 @@ ENTIDAD PROMOTORA DE SALUD SANITAS S.A.S|HUS0000489632|$ 1.693.100,00|SO0301|Aus
 ENTIDAD PROMOTORA DE SALUD SANITAS S.A.S|HUS0000489632|$ 2.556.300,00|CO0301|Los honorarios profesionales no están incluidos en la cobertura|275404|CORRECCION DE LABIO FISURADO BILATERAL|CORRECCION DE LABIO FISURADO BILATERAL - fuera de cobertura`;
         }
 
+        // 07-12-2026 (Fase 3.3 de la auditoría de Yesid): el motor anula la sesión. Antes solo se borraba el token del navegador, y seguía sirviendo hasta vencer.
         function logout() {
+            try{ var _t = localStorage.getItem('hus_token'); if(_t) fetch('/auth/logout',{method:'POST',headers:{'Authorization':'Bearer '+_t},keepalive:true}).catch(function(){}); }catch(e){}
             localStorage.removeItem('hus_token');
             localStorage.removeItem('hus_user');
             window.location.href = '/';

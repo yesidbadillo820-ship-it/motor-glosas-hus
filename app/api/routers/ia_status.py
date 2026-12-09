@@ -16,11 +16,15 @@ Las dos son solo del SUPER_ADMIN desde el 19-10-2026: el proveedor y el
 modelo de IA solo los ve el administrador (regla del 06-10).
 """
 
-from __future__ import annotations
+# NOTA (07-12-2026, Fase 3.4 de la auditoría): este módulo ya NO usa
+# `from __future__ import annotations`. Con las anotaciones como texto, FastAPI 0.115
+# no las resuelve a través del tope por minuto (@limiter.limit) y el motor no
+# arranca («ForwardRef('UploadFile')»). Es lo mismo que ya dice credenciales.py.
 import asyncio
 
 import httpx
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from app.core.rate_limit import limiter
 
 from app.api.deps import get_admin
 from app.core.logging_utils import clave_para_log
@@ -203,7 +207,11 @@ def _calcular_fallback_chain(cfg, primary: str) -> list[str]:
 
 
 @router.get("/health-check")
+# 07-12-2026 (Fase 3.4 de la auditoría de Yesid): tope por minuto. Esta revisión le pregunta a
+# cada proveedor de IA; repetida en bucle, gasta cuota.
+@limiter.limit("6/minute")
 async def health_check(
+    request: Request,
     current_user: UsuarioRecord = Depends(get_admin),
 ):
     """Ping ligero a cada proveedor (~1 token c/u) para verificar
