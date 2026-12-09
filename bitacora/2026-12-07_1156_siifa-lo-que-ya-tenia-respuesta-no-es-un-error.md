@@ -71,9 +71,30 @@ Qué quiere decir cada estado quedó escrito una sola vez, en
   del archivo. Lo que sí se vio: en el informe de pendientes de SIIFA de las
   11:56 ya no figura ninguna de las cuatro.
 
+**Fusionado (09-12).** El auditor fusionó el PR #1442. Con el código ya
+fusionado se ensayaron los comandos de comprobación, con los archivos reales
+del 07-12 y un SIIFA de mentira:
+- del reporte real de la PARTE_3 salen las 2 devoluciones (16093708 y
+  17769641) y del de la PARTE_4 sale la 14028195; solo se consultan sus
+  facturas;
+- para la glosa 26718769 se armó un reporte con la forma del real, porque el
+  de POR_APROBAR no se tiene en el chat;
+- si la respuesta que quedó fuera de otro (otro código, otra fecha), la hoja
+  dice «REGISTRADA CON DIFERENCIAS».
+
+Se le pasaron al auditor los tres comandos para el PC.
+
+**Lo que se vio en el ensayo.** El archivo de devoluciones del ISABU iba sin
+fecha de respuesta, porque el bot puso la del día. En esas, el verificador
+solo compara el código, y aun así el aviso final dice «el código y la fecha
+que quedaron son los de este archivo».
+
 #### PENDIENTE
-- Correr en el PC, cuando el arreglo esté fusionado, la comprobación de las 4
-  del ISABU con `--solo-ya-tenian` y mirar la hoja.
+- El resultado de los tres comandos de comprobación en el PC: las hojas
+  `ya_tenian_respuesta_*.xlsx` de las 4 del ISABU.
+- Corregir el aviso final de `siifa_verificar_cargue.py --solo-ya-tenian`:
+  cuando el archivo va sin fecha, que diga que solo se comparó el código. Va
+  con el próximo cambio del bot de SIIFA; no justifica un PR solo.
 
 #### LO QUE SIGUE
 - Probar en un cargue de verdad que el final diga «N que SIIFA ya tenía
