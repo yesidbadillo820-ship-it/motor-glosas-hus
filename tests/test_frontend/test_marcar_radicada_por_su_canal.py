@@ -277,8 +277,9 @@ let n = 0;
     await abrir(ids.proteger);
     salida.proteger = await leer();
 
-    // 4. ASMET SALUD: el correo con las direcciones de la ficha, cada una con su casilla.
-    //    (Hasta el 30-11 era SANITAS, que ya tiene su plantilla: PN-92.)
+    // 4. CAPITAL SALUD: el correo con las direcciones de la ficha, cada una con su casilla.
+    //    (Hasta el 30-11 era SANITAS, y hasta el 09-12 ASMET: ya tienen su plantilla,
+    //    PN-92 y PN-98.)
     await abrir(ids.ficha);
     salida.ficha = await leer();
     await page.click('.v2-ventana [data-para]');
@@ -438,11 +439,14 @@ def test_en_borrador_dice_que_falta_y_se_marca_ahi_mismo(salida):
 
 def test_el_correo_de_la_ficha_trae_casillas_y_copia_solo_las_marcadas(salida):
     s = salida["ficha"]
-    assert s["casillas"] == 2
+    assert s["casillas"] == 3
     assert s["para"] == (
-        "notificacionglosasydevoluciones@asmetsalud.com; enfermero20@caresolutions.com.co"
+        "siscog@capitalsalud.gov.co; glosasyconciliaciones@capitalsalud.gov.co; "
+        "analistaconciliacion9@capitalsalud.gov.co"
     )
-    assert salida["ficha_una_menos"]["para"] == "enfermero20@caresolutions.com.co"
+    assert salida["ficha_una_menos"]["para"] == (
+        "glosasyconciliaciones@capitalsalud.gov.co; analistaconciliacion9@capitalsalud.gov.co"
+    )
 
 
 def test_sanitas_va_con_su_plantilla_y_su_excel(salida):

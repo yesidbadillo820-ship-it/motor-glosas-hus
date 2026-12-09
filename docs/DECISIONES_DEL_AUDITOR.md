@@ -8798,6 +8798,38 @@ Lo de abajo salió de su revisión de la tarde del 29-10-2026, punto por punto
 
   *(02-12-2026 · chat de ese día · https://claude.ai/artifact/YDaFGbhwEr2HAtjxbmSDup ·
   `bitacora/2026-12-02_0931_dan-en-3d-vista-previa-con-el-codigo-de-three-js.md`)*
+- **PN-98 · El correo de ASMET SALUD es el del 05-10-2026, a sus cuatro direcciones.**
+  Yesid, el 09-12-2026, con el pantallazo del correo que salió el 05-10-2026
+  (GI-19-5557-2026): «estos son los correos que tengo revisar si son los mismo que tiene
+  la plataforma». El correo dice (lo mostró Yesid; no es una frase suya):
+  - asunto: «NOTIFICACION RESPUESTA GLOSA INICIAL GI-19-5557-2026 ASMET SALUD EPS SAS»;
+  - para: notificacionglosasydevoluciones@asmetsalud.com,
+    enfermero20@caresolutions.com.co, popayan@asmetsalud.com y bogota@asmetsalud.com;
+  - texto: «Buen dia, / Señores / ASMET SALUD EPS S.A.S / Ciudad / De acuerdo al asunto
+    se emite trámite de respuesta a GLOSA INICIAL, objetada en el mes de
+    SEPTIEMBRE/2026, adjunto archivo para su respectiva validación y pertinencia, así
+    mismo se informa que dicha respuesta se envían bajo el consecutivo: /
+    GI-19-5557-2026 / . / Cordialmente»;
+  - desde: el buzón del gestor (radicadevoluciones@sinacsc.com). En el pantallazo no se
+    ve el adjunto.
+  - → *Sin preguntar:* el correo de ASMET va a esas cuatro direcciones, sin casillas, y
+    con ese asunto y ese texto, en la plantilla
+    (`app/data/correo_de_respuesta_de_glosas.json`), como los de SANITAS y SALUD MIA
+    (PN-92, PN-93). Hasta ese día el motor lo armaba con la ficha de Cartera: dos
+    direcciones, «por confirmar». Las otras dos están en la ficha partidas con espacios
+    («POPAYAN@ASM ETSALU D.COM», «BOGOTA@ASM ETSALU D.COM»), y el motor no las tomaba.
+    La de caresolutions.com.co, que P-264 tenía en duda, queda confirmada con ese correo.
+  - *Lo propuso Claude (falta que lo confirme):*
+    - del texto se quitó «objetada en el mes de SEPTIEMBRE/2026»: el mes cambia con cada
+      glosa y el motor no lo pone. Si debe ir, el motor lo llena con el mes de la glosa;
+    - el adjunto sigue como lo tenía el motor: un PDF por factura, con el número de la
+      factura por nombre;
+    - las dos direcciones partidas se corrigen en la ficha de Cartera (RADICAR FACTURAS
+      ENTIDADES.xlsx): el motor no adivina una dirección.
+
+  *(09-12-2026 · chat de ese día · `app/data/correo_de_respuesta_de_glosas.json` ·
+  `tests/test_services/test_el_correo_de_asmet.py` ·
+  `bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -14083,6 +14115,10 @@ En cada una, el motor le da a la IA dos órdenes que no caben juntas:
   *Mientras tanto:* la ventana las muestra con su casilla, se pueden desmarcar, y el
   envío de verdad pide confirmar que se revisaron.
   *(27-11-2026 · lo vio Claude en la ficha · decide Yesid)*
+  - *09-12-2026:* ASMET SALUD salió de aquí: va con el correo del 05-10-2026
+    (GI-19-5557-2026) que mostró Yesid, a cuatro direcciones, la del contratista
+    incluida (PN-98). Siguen sin confirmar COMPENSAR, CAPITAL SALUD, COMFACHOCO, PONAL,
+    SOS y SSS.
 - **P-267 · Las copias viejas de la caja de conceptos, ¿se ocultan sin volver a
   analizar?** Antes del 23-11, cada «Analizar» con un concepto escogido en la caja
   «Conceptos vinculados a esta factura» creaba una glosa aparte de la glosa del libro
