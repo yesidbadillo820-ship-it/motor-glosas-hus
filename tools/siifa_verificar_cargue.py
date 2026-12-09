@@ -28,6 +28,14 @@ USO:
         --salida  "D:\\...\\SIIFA\\verificacion_GLOSAS.xlsx" ^
         --constancias "D:\\...\\SIIFA\\EVIDENCIAS"
 
+    REM Verificar solo las que SIIFA rechazó porque ya tenían una respuesta
+    REM (el bot de cargue deja escrito este comando cuando pasa)
+    py siifa_verificar_cargue.py ^
+        --excel   "D:\\...\\SIIFA\\respuestas_GLOSAS.xlsx" ^
+        --reporte "D:\\...\\SIIFA\\reporte_GLOSAS.csv" ^
+        --solo-ya-tenian ^
+        --salida  "D:\\...\\SIIFA\\ya_tenian_respuesta_reporte_GLOSAS.xlsx"
+
 INSTALACIÓN (una vez):
     py -m pip install httpx openpyxl
     py -m pip install reportlab     (solo si se van a sacar constancias)
@@ -50,6 +58,7 @@ from siifa_client import (  # noqa: E402
     SiifaApiError,
     SiifaClient,
 )
+from siifa_estados import tiene_respuesta_en_siifa, ya_tenia_respuesta  # noqa: E402
 from siifa_reporte_seguimientos import _fila_reporte  # noqa: E402
 import siifa_perfiles as perfiles  # noqa: E402
 
@@ -132,7 +141,7 @@ def leer_cargado(ruta: Path, hoja: str | None = None) -> list[dict]:
     return cargado
 
 
-def ids_del_reporte(ruta: Path) -> set[int]:
+def ids_del_reporte(ruta: Path, solo_ya_tenian: bool = False) -> set[int]:
     """Los ids que el cargue dio por cargados: OK, o YA_OK_PREVIO.
 
     YA_OK_PREVIO es lo que esa corrida saltó porque venía cargado de una
@@ -140,11 +149,21 @@ def ids_del_reporte(ruta: Path) -> set[int]:
     corte—. Está en SIIFA igual que lo demás. Cuando solo se miraba el OK, eso
     quedaba sin comprobar y sin su constancia: del reporte real del ISABU del
     07-12-2026 salían 1.531 de las 1.532, y faltaba la del piloto.
+
+    También entra lo que SIIFA rechazó porque el seguimiento ya tenía una
+    respuesta (YA_TENIA_RESPUESTA, o el renglón viejo: ERROR con «ya tiene un
+    registro previo»). Esa es justo la que hay que verificar: puede ser la del
+    bot, que entró sin que SIIFA alcanzara a confirmarlo, o la de alguien más.
+    La hoja lo dice, porque compara el código y la fecha con lo que se mandó.
+
+    Con `solo_ya_tenian` salen nada más esas: así no hay que consultar otra vez
+    todo el cargue para comprobar las pocas que SIIFA rechazó.
     """
+    entra = ya_tenia_respuesta if solo_ya_tenian else tiene_respuesta_en_siifa
     ids: set[int] = set()
     with open(ruta, newline="", encoding="utf-8-sig") as f:
         for fila in csv.DictReader(f):
-            if _texto(fila.get("estado")).upper() not in ("OK", "YA_OK_PREVIO"):
+            if not entra(fila.get("estado"), fila.get("detalle")):
                 continue
             try:
                 ids.add(int(fila["id_seguimiento_factura_glosa"]))
@@ -390,8 +409,15 @@ def main() -> None:
     ap.add_argument("--hoja", help="Nombre de la hoja (default: la primera).")
     ap.add_argument(
         "--reporte",
-        help="CSV del cargue: verifica solo lo que quedó cargado (OK, o saltado "
-        "porque venía cargado de una corrida anterior).",
+        help="CSV del cargue: verifica solo lo que tiene respuesta en SIIFA (lo que "
+        "el bot cargó, en esa corrida o en una anterior, y lo que SIIFA ya tenía respondido).",
+    )
+    ap.add_argument(
+        "--solo-ya-tenian",
+        action="store_true",
+        help="Con --reporte: verifica solo lo que SIIFA rechazó porque el seguimiento ya tenía "
+        "una respuesta (YA_TENIA_RESPUESTA). Es lo que falta por comprobar cuando el bot de "
+        "cargue termina diciendo «N que SIIFA ya tenía respondidas».",
     )
     ap.add_argument("--salida", required=True, help="Excel de verificación que se va a escribir.")
     ap.add_argument("--constancias", help="Carpeta donde dejar una constancia PDF por factura.")
@@ -409,11 +435,21 @@ def main() -> None:
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
 
+    if args.solo_ya_tenian and not args.reporte:
+        raise SystemExit(
+            "\n--solo-ya-tenian necesita --reporte: en el reporte del cargue está cuáles "
+            "rechazó SIIFA por tener ya una respuesta.\n"
+        )
+
     cargado = leer_cargado(Path(args.excel), args.hoja)
     if args.reporte:
-        buenos = ids_del_reporte(Path(args.reporte))
+        buenos = ids_del_reporte(Path(args.reporte), args.solo_ya_tenian)
         cargado = [c for c in cargado if c["id"] in buenos]
-        logger.info("Del reporte de cargue salieron %d glosas cargadas.", len(buenos))
+        logger.info(
+            "Del reporte de cargue salieron %d glosas por verificar%s.",
+            len(buenos),
+            " (solo las que SIIFA ya tenía respondidas)" if args.solo_ya_tenian else "",
+        )
     if not cargado:
         raise SystemExit("\nNo hay glosas que verificar con esos archivos.\n")
 
@@ -452,6 +488,12 @@ def main() -> None:
         print(
             "Revisar en la hoja las filas que NO dicen REGISTRADA (van en rojo o amarillo):\n"
             "las que siguen sin respuesta hay que volver a subirlas.\n"
+        )
+    if args.solo_ya_tenian:
+        print(
+            "Estas son las que SIIFA rechazó porque ya tenían una respuesta. Si dicen REGISTRADA,\n"
+            "el código y la fecha que quedaron son los de este archivo. El texto no se compara\n"
+            "solo: el que quedó en SIIFA está en la columna OBSERVACION_EN_SIIFA, para leerlo.\n"
         )
 
 

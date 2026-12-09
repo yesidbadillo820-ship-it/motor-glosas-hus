@@ -30,6 +30,11 @@ PASO A PASO RECOMENDADO:
        aparte el reporte que ya había (nunca lo pisa) y sigue donde quedó, sin
        mandar otra vez lo que ya subió. Con otro nombre de reporte, o en una
        subsanación, se le dice qué saltar con --saltar-csv <reporte anterior>.
+    7. Si SIIFA rechaza una respuesta porque ese seguimiento ya tiene una, no es
+       un error: queda como YA_TENIA_RESPUESTA y no se reintenta. Falta
+       comprobar que la que quedó sea la de este archivo, con
+       tools/siifa_verificar_cargue.py --solo-ya-tenian (el bot deja escrito el
+       comando completo).
 
 CREDENCIALES (variables de entorno, NUNCA en el código):
     setx SIIFA_USER <usuario_sispro>
@@ -82,17 +87,28 @@ from siifa_client import (  # noqa: E402
     fecha_respuesta_iso,
 )
 import siifa_perfiles as perfiles  # noqa: E402
+from siifa_estados import (  # noqa: E402
+    YA_TENIA_RESPUESTA,
+    cargada,
+    dice_que_ya_tenia_respuesta,
+    ya_tenia_respuesta,
+)
 
 logger = logging.getLogger("responder_glosas_siifa")
 
-# Lo que ya está en SIIFA y no se manda otra vez. YA_OK_PREVIO es lo que una
-# corrida saltó porque venía cargado de otra anterior: sigue cargado. Cuando
-# solo contaba el OK, relanzar con el reporte de la corrida que lo había saltado
-# lo mandaba de nuevo. Comprobado con el reporte real del ISABU del 07-12-2026
-# (1.532 renglones): el bot habría saltado 1.531 y mandado otra vez la del
-# piloto. Es lo que explica lo de Socorro del 18-09-2026, cuando en el reintento
-# la glosa del piloto salió con «ya tiene un registro previo».
-ESTADOS_TERMINALES = {"OK", "YA_OK_PREVIO"}
+# Lo que queda escrito cuando SIIFA rechaza la respuesta porque el seguimiento ya
+# tiene una. No es un error por reintentar, y tampoco se sabe si la que quedó es
+# la de este archivo: ver siifa_estados.py.
+DETALLE_YA_TENIA = (
+    "SIIFA rechazó este envío porque el seguimiento ya tiene una respuesta, y no deja "
+    "cambiarla. No es un error y no se reintenta. Falta comprobar que la que quedó sea la "
+    "de este archivo (siifa_verificar_cargue.py --solo-ya-tenian). Lo que dijo SIIFA: "
+)
+DETALLE_YA_TENIA_ANTES = (
+    "SIIFA ya tenía una respuesta para este seguimiento (se vio en una corrida anterior): "
+    "no se manda otra vez. Falta comprobar que sea la de este archivo "
+    "(siifa_verificar_cargue.py --solo-ya-tenian)."
+)
 
 COLUMNAS_REPORTE = [
     "id_seguimiento_factura_glosa",
@@ -256,30 +272,47 @@ def renglones_del_reporte(ruta: str | Path):
         raise NoEsReporte(f"{Path(ruta).name} no se deja leer como un reporte ({exc})") from exc
 
 
-def ids_cargados(renglones, nombre: str) -> set[int]:
-    """Los ids que un reporte da por cargados en SIIFA."""
-    vistos: set[int] = set()
+def ids_que_no_se_mandan(renglones, nombre: str) -> tuple[set[int], set[int]]:
+    """De un reporte: lo que el bot cargó, y lo que SIIFA ya tenía respondido.
+
+    Ninguna de las dos se manda otra vez. Van aparte porque no son lo mismo: de
+    la primera se sabe que la respuesta que está en SIIFA es la de este archivo.
+    """
+    cargadas: set[int] = set()
+    ya_tenian: set[int] = set()
     for fila in renglones:
-        if fila.get("estado") in ESTADOS_TERMINALES:
-            try:
-                vistos.add(int(fila["id_seguimiento_factura_glosa"]))
-            except (KeyError, TypeError, ValueError):
-                # Sin el id no se sabe cuál glosa fue: no se puede saltar, y
-                # podría mandarse otra vez. Antes no se decía (28-11-2026).
-                logger.warning(
-                    "Un renglón %s de %s no trae un id_seguimiento_factura_glosa"
-                    " legible (%r): no se sabe cuál glosa es. Revise que no se"
-                    " responda dos veces.",
-                    fila.get("estado"),
-                    nombre,
-                    fila.get("id_seguimiento_factura_glosa"),
-                )
-    return vistos
+        if cargada(fila.get("estado")):
+            destino = cargadas
+        elif ya_tenia_respuesta(fila.get("estado"), fila.get("detalle")):
+            destino = ya_tenian
+        else:
+            continue
+        try:
+            destino.add(int(fila["id_seguimiento_factura_glosa"]))
+        except (KeyError, TypeError, ValueError):
+            # Sin el id no se sabe cuál glosa fue: no se puede saltar, y
+            # podría mandarse otra vez. Antes no se decía (28-11-2026).
+            logger.warning(
+                "Un renglón %s de %s no trae un id_seguimiento_factura_glosa"
+                " legible (%r): no se sabe cuál glosa es. Revise que no se"
+                " responda dos veces.",
+                fila.get("estado"),
+                nombre,
+                fila.get("id_seguimiento_factura_glosa"),
+            )
+    return cargadas, ya_tenian - cargadas
 
 
-def ids_ya_procesados(rutas_csv: list[str]) -> set[int]:
-    """Lo que los reportes de corridas anteriores dan por cargado."""
-    vistos: set[int] = set()
+def leer_previos(rutas_csv: list[str]) -> tuple[set[int], set[int]]:
+    """Lo que dicen los reportes de corridas anteriores: lo que el bot cargó, y
+    lo que SIIFA ya tenía respondido.
+
+    Si un reporte trae un seguimiento como cargado por el bot y otro como «ya
+    tenía respuesta», vale lo primero: se mandó otra vez por error y SIIFA la
+    rechazó, pero la respuesta que quedó es la del bot.
+    """
+    cargadas: set[int] = set()
+    ya_tenian: set[int] = set()
     for ruta in rutas_csv:
         if Path(ruta).stat().st_size == 0:
             # El reporte de una corrida que murió antes de anotar nada.
@@ -287,8 +320,15 @@ def ids_ya_procesados(rutas_csv: list[str]) -> set[int]:
                 "El reporte %s está vacío: de ahí no hay nada que saltar.", Path(ruta).name
             )
             continue
-        vistos |= ids_cargados(renglones_del_reporte(ruta), Path(ruta).name)
-    return vistos
+        suyas, de_siifa = ids_que_no_se_mandan(renglones_del_reporte(ruta), Path(ruta).name)
+        cargadas |= suyas
+        ya_tenian |= de_siifa
+    return cargadas, ya_tenian - cargadas
+
+
+def ids_ya_procesados(rutas_csv: list[str]) -> set[int]:
+    """Lo que los reportes de corridas anteriores dan por cargado por el bot."""
+    return leer_previos(rutas_csv)[0]
 
 
 def _nombre_para_guardar(ruta: Path) -> Path:
@@ -334,7 +374,7 @@ def _es_este_mismo_cargue(renglones: list[dict], ids_de_hoy: list[int]) -> bool:
 
 def retomar_reporte(
     ruta: Path, accion: str, ya_pedidos: list[str], ids_de_hoy: list[int]
-) -> set[int]:
+) -> tuple[set[int], set[int]]:
     """Qué se hace cuando ya hay un archivo con el nombre del reporte.
 
     NUNCA SE PISA. El bot abría el reporte borrando lo que hubiera. En el
@@ -354,12 +394,13 @@ def retomar_reporte(
 
     Si no, no se adivina: se guarda, se avisa y se dice cómo saltarlas.
 
-    Devuelve los ids que esta corrida ya no tiene que mandar. Si el archivo que
-    hay no es un reporte del bot, o no se deja mover, se detiene antes de
-    mandar nada.
+    Devuelve lo que esta corrida ya no tiene que mandar: lo que el bot había
+    cargado, y lo que SIIFA ya tenía respondido. Si el archivo que hay no es un
+    reporte del bot, o no se deja mover, se detiene antes de mandar nada.
     """
+    nada: tuple[set[int], set[int]] = (set(), set())
     if not ruta.exists() or ruta.stat().st_size == 0:
-        return set()
+        return nada
     try:
         renglones = list(renglones_del_reporte(ruta))
     except NoEsReporte as exc:
@@ -370,9 +411,10 @@ def retomar_reporte(
             "Escriba en --reporte otro nombre, uno que no exista.\n"
         )
     if not renglones:
-        return set()  # solo el encabezado: no hay nada que guardar
+        return nada  # solo el encabezado: no hay nada que guardar
 
-    cargadas = ids_cargados(renglones, ruta.name)
+    cargadas, ya_tenian = ids_que_no_se_mandan(renglones, ruta.name)
+    en_siifa = cargadas | ya_tenian
     de_este_cargue = _es_este_mismo_cargue(renglones, ids_de_hoy)
     ya_venia = any(_mismo_archivo(p, ruta) for p in ya_pedidos)
     guardado = _nombre_para_guardar(ruta)
@@ -390,20 +432,20 @@ def retomar_reporte(
     )
 
     if accion == "respuesta" and de_este_cargue:
-        if cargadas:
+        if en_siifa:
             logger.warning(
                 "%s Es de este mismo cargue: trae %d respuesta(s) que ya están en SIIFA y "
                 "no se mandan otra vez. Sigue donde quedó.",
                 aviso,
-                len(cargadas),
+                len(en_siifa),
             )
         else:
             logger.warning("%s No traía ninguna respuesta cargada.", aviso)
-        return cargadas
+        return cargadas, ya_tenian
 
     # No se salta solo. Solo importa si ese reporte trae cargadas glosas de las
     # que se van a mandar ahora, y si el auditor no lo pidió ya con --saltar-csv.
-    repetidas = cargadas & set(ids_de_hoy)
+    repetidas = en_siifa & set(ids_de_hoy)
     if ya_venia or not repetidas:
         logger.warning("%s", aviso)
     elif accion != "respuesta":
@@ -427,7 +469,7 @@ def retomar_reporte(
             len(repetidas),
             guardado,
         )
-    return set()
+    return nada
 
 
 # Nombres de grupo que puede estar usando SIIFA. Con «RESPUESTA» a secas el
@@ -507,10 +549,23 @@ def listar_catalogo(cliente: SiifaClient, grupo: str, guardar: str | None = None
 
 
 def procesar(
-    cliente: SiifaClient, filas: list[dict], accion: str, ya_ok: set[int], reporte_writer
-) -> tuple[int, int]:
+    cliente: SiifaClient,
+    filas: list[dict],
+    accion: str,
+    ya_ok: set[int],
+    reporte_writer,
+    ya_tenian: frozenset[int] | set[int] = frozenset(),
+) -> tuple[int, int, int]:
+    """Manda las respuestas una por una y anota cada resultado en el reporte.
+
+    `ya_ok` es lo que el bot cargó en corridas anteriores, y `ya_tenian`, lo que
+    SIIFA ya tenía respondido: ninguna de las dos se manda. Devuelve cuántas
+    entraron, cuántas dieron error y cuántas rechazó SIIFA en esta corrida por
+    tener ya una respuesta.
+    """
     ok = 0
     err = 0
+    ya = 0
     for fila in filas:
         id_seg = fila["id"]
         if id_seg in ya_ok:
@@ -520,6 +575,17 @@ def procesar(
                     "numero_factura": fila["factura"],
                     "estado": "YA_OK_PREVIO",
                     "detalle": "ya estaba cargada en una corrida anterior",
+                    "fecha_hora": datetime.now().isoformat(timespec="seconds"),
+                }
+            )
+            continue
+        if id_seg in ya_tenian:
+            reporte_writer.writerow(
+                {
+                    "id_seguimiento_factura_glosa": id_seg,
+                    "numero_factura": fila["factura"],
+                    "estado": YA_TENIA_RESPUESTA,
+                    "detalle": DETALLE_YA_TENIA_ANTES,
                     "fecha_hora": datetime.now().isoformat(timespec="seconds"),
                 }
             )
@@ -582,15 +648,29 @@ def procesar(
                 fila["factura"],
             )
         except SiifaApiError as exc:
-            estado, detalle = "ERROR", str(exc)
-            err += 1
-            logger.error(
-                "%s %s (factura %s): ERROR — %s",
-                "Devolución" if es_devolucion else "Glosa",
-                id_a_mandar,
-                fila["factura"],
-                exc,
-            )
+            if dice_que_ya_tenia_respuesta(exc):
+                # SIIFA no deja cambiar una respuesta. Reintentar no sirve, así
+                # que no es un error; y no es un OK, porque no se sabe si la que
+                # quedó es la de este archivo (07-12-2026, ISABU: pasó 4 veces).
+                estado, detalle = YA_TENIA_RESPUESTA, f"{DETALLE_YA_TENIA}{exc}"
+                ya += 1
+                logger.warning(
+                    "%s %s (factura %s): SIIFA la rechazó porque YA TIENE RESPUESTA y no "
+                    "deja cambiarla. No cuenta como error y no se reintenta.",
+                    "Devolución" if es_devolucion else "Glosa",
+                    id_a_mandar,
+                    fila["factura"],
+                )
+            else:
+                estado, detalle = "ERROR", str(exc)
+                err += 1
+                logger.error(
+                    "%s %s (factura %s): ERROR — %s",
+                    "Devolución" if es_devolucion else "Glosa",
+                    id_a_mandar,
+                    fila["factura"],
+                    exc,
+                )
         reporte_writer.writerow(
             {
                 "id_seguimiento_factura_glosa": id_seg,
@@ -600,7 +680,7 @@ def procesar(
                 "fecha_hora": datetime.now().isoformat(timespec="seconds"),
             }
         )
-    return ok, err
+    return ok, err, ya
 
 
 def main() -> None:
@@ -695,7 +775,7 @@ def main() -> None:
             return
 
         try:
-            ya_ok = ids_ya_procesados(args.saltar_csv)
+            ya_ok, ya_tenian = leer_previos(args.saltar_csv)
         except FileNotFoundError as exc:
             raise SystemExit(
                 f"\nNo encuentro el reporte de --saltar-csv:\n  {exc.filename}\n\n"
@@ -708,14 +788,18 @@ def main() -> None:
                 "original.\nNo se mandó nada.\n"
             )
         ruta_reporte = Path(args.reporte)
-        ya_ok |= retomar_reporte(
+        suyas, de_siifa = retomar_reporte(
             ruta_reporte, args.accion, args.saltar_csv, [f["id"] for f in filas]
         )
+        ya_ok |= suyas
+        # Si algún reporte la trae cargada por el bot, eso es lo que vale.
+        ya_tenian = (ya_tenian | de_siifa) - ya_ok
         logger.info(
-            "%d fila(s) a procesar (acción: %s, %d ya OK en corridas previas).",
+            "%d fila(s) a procesar (acción: %s, %d ya OK en corridas previas%s).",
             len(filas),
             args.accion,
             len(ya_ok),
+            f" y {len(ya_tenian)} que SIIFA ya tenía respondidas" if ya_tenian else "",
         )
 
         ruta_reporte.parent.mkdir(parents=True, exist_ok=True)
@@ -730,12 +814,34 @@ def main() -> None:
         with open(ruta_reporte, "w", newline="", encoding="utf-8", buffering=1) as f:
             writer = csv.DictWriter(f, fieldnames=COLUMNAS_REPORTE)
             writer.writeheader()
-            ok, err = procesar(cliente, filas, args.accion, ya_ok, writer)
+            ok, err, ya = procesar(cliente, filas, args.accion, ya_ok, writer, ya_tenian)
 
-    logger.info("Terminado: %d OK, %d con error. Reporte: %s", ok, err, ruta_reporte)
+    logger.info(
+        "Terminado: %d OK, %d con error%s. Reporte: %s",
+        ok,
+        err,
+        f", {ya} que SIIFA ya tenía respondidas" if ya else "",
+        ruta_reporte,
+    )
     if err:
         logger.warning(
             "Hubo errores — revisar el CSV y reintentar con --saltar-csv %s", ruta_reporte
+        )
+    if ya:
+        logger.warning(
+            "%d ya tenía(n) respuesta en SIIFA, y SIIFA no deja cambiarla: con esas no hay "
+            "nada que reintentar. Lo más común es que la respuesta sí haya entrado: SIIFA se "
+            "demoró en confirmar, el bot la mandó de nuevo y ahí SIIFA contestó que ya la "
+            "tenía. Para comprobar que la que quedó es la de este archivo (consulta solo las "
+            "facturas de esas):\n"
+            '    py tools\\siifa_verificar_cargue.py --ips %s --excel "%s"%s --reporte "%s" '
+            '--solo-ya-tenian --salida "%s"',
+            ya,
+            ips.clave,
+            args.excel,
+            f' --hoja "{args.hoja}"' if args.hoja else "",
+            ruta_reporte,
+            ruta_reporte.with_name(f"ya_tenian_respuesta_{ruta_reporte.stem}.xlsx"),
         )
 
 

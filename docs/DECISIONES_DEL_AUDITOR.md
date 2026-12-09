@@ -531,6 +531,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
       informe en Word sin el membrete de SINAC». *(26-11-2026 · chat de ese
       día)* *Lo aplicó Claude:* la letra sigue siendo Bookman Old Style, como en
       GC-09. Si vale para todos los informes del oro, está en P-272.
+    - el informe en Word de lo cargado a SIIFA, las dos veces que lo ha pedido:
+      el 17-11-2026, de Socorro y Girón («el informe en word sin formato de
+      sinac de que ya todo se subio»), y el 07-12-2026, del ISABU («mientras
+      vaya armando el informe de word sin menbrete de todo lo cargado»).
+      *(chats de esos días)* *Lo aplicó Claude:* hoja carta y Bookman Old
+      Style. *Lo propone Claude, sin confirmar:* que el informe de un cargue
+      de SIIFA vaya siempre sin membrete.
 - **G-37 · La memoria del trabajo viaja a claude.ai.** Lo pidió así: «que cada
   vez que yo abra un chat no relea lo que ya se ha subido si no al contrario ya
   tenga clara esa información y ya sepa de qué hablar». → *Sin preguntar:* la
@@ -3387,6 +3394,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
         cargue, porque el ISABU no las había respondido antes.
       - *Lo propuso Claude:* las copias que la EPS ya decidió (levantadas,
         reiteradas) van en hoja aparte y se cargan de últimas.
+      - **Las que llegaron después del 24-11 también.** El informe de
+        pendientes del 07-12 trajo 3.014 devoluciones: 2.634 que ya tenían
+        la respuesta armada y 380 nuevas (377 de MUTUAL SER y 3 de EPS
+        SURA). Yesid: «de una vez armar las respuestas para estas 3014».
+        - *Lo propuso Claude:* las 380 nuevas llevan RE9601 y la frase
+          general, porque el ISABU nunca le respondió esos motivos a MUTUAL
+          SER ni a EPS SURA. Se le avisó que no contesta lo que alega la EPS.
 
     *(07-12-2026 · chat ·
     `bitacora/2026-12-07_0847_siifa-isabu-el-cargue-desde-su-informe-de-respuestas.md`)*

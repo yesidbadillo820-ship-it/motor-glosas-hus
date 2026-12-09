@@ -217,6 +217,28 @@ def test_un_error_de_ya_respondida_cuenta_como_registrada(tmp_path):
     assert "SIIFA la tiene registrada" in cruzadas[0]["detalle"]
 
 
+def test_lo_que_el_bot_anota_como_ya_respondida_sigue_la_misma_regla(tmp_path):
+    """Desde el 07-12-2026 el bot ya no anota ese rechazo como ERROR, sino como
+    YA_TENIA_RESPUESTA. Para el informe no cambia nada: manda la plataforma. Si
+    SIIFA la tiene, está registrada; si el informe no la trae respondida, no."""
+    reportes = inf.leer_reportes(
+        [
+            _csv(
+                tmp_path,
+                [
+                    (1, "YA_TENIA_RESPUESTA", "ya tiene un registro previo de respuesta"),
+                    (2, "YA_TENIA_RESPUESTA", "ya tiene un registro previo de respuesta"),
+                ],
+            )
+        ]
+    )
+
+    cruzadas = inf.cruzar(reportes, [_seg(1, "SI"), _seg(2, "NO")])
+
+    assert cruzadas[0]["estado"] == inf.REGISTRADA
+    assert cruzadas[1]["estado"] == inf.CON_ERROR
+
+
 def test_sin_reportes_sale_el_censo_completo():
     """Para cuando el CSV del cargue se perdió (pasó: una corrida
     interrumpida lo sobreescribió): el censo dice cuánto de lo que SIIFA
