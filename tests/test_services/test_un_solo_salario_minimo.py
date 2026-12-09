@@ -80,3 +80,29 @@ class TestElEscritoCitaLaResolucion:
     def test_el_marco_de_las_tarifas_propias(self):
         assert "FACTOR × SMDLV" not in uvb.MARCO_TARIFAS_PROPIAS_HUS
         assert "sin escribir la multiplicación" in uvb.MARCO_TARIFAS_PROPIAS_HUS
+
+
+class TestLaFraseSinVerificarDelConsejoDeEstado:
+    """P-49 (G-73, 09-12-2026). Yesid: «R: de acuerdo con las 54». Quedó: «Quitar la frase
+    literal de las dos hasta tener el texto; se puede seguir nombrando la sentencia sin
+    comillas». La del Consejo de Estado (Rad. 2018-00154) no sale en ninguna búsqueda
+    pública: la IA la recibía entre comillas y el revisor de citas la daba por buena."""
+
+    FRASE = "configura un levantamiento tácito de la glosa"
+
+    def test_el_corpus_ya_no_trae_la_frase(self):
+        from app.services.normativa_completa import JURISPRUDENCIA
+
+        ce = JURISPRUDENCIA["CONSEJO_ESTADO_2018_00154"]
+        assert "ratio_literal" not in ce
+        assert ce["verificada"] is False
+        assert ce["nombre"] == "Consejo de Estado, Sec. Tercera, Rad. 2018-00154"
+        t313 = JURISPRUDENCIA["SENTENCIA T-313 DE 2007"]
+        assert "ratio_literal" not in t313 and t313["verificada"] is False
+
+    def test_el_revisor_de_citas_ya_no_la_tiene_como_fuente(self):
+        from app.services.citation_verifier import _fuentes_del_corpus
+        from app.services.normativa_completa import JURISPRUDENCIA
+
+        fuentes = _fuentes_del_corpus(JURISPRUDENCIA, None)
+        assert not any(self.FRASE in texto for _, _, texto in fuentes)

@@ -1,7 +1,7 @@
-### G-73 grupo R lote 4: un solo salario mínimo con su decreto y el escrito sin la multiplicación (09-12)
+### G-73 grupo R lote 4: un solo salario mínimo con su decreto, el escrito sin la multiplicación y la frase sin verificar (09-12)
 
 Cuarto lote del grupo R del informe. Yesid escribió el 09-12-2026: «R: de acuerdo con las
-54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100 y P-104. Rama
+54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100, P-104 y P-49. Rama
 `opencode/g73-grupo-r-lote-4`, PR en borrador contra `motor-glosas`.
 
 **P-100 · Un solo salario mínimo en el motor, con su decreto.** Lo que quedó: «Claude coteja
@@ -46,9 +46,23 @@ $499.690). Lo que ve la IA ahora:
   le dan el SMDLV para multiplicar;
 - si igual escribe el SMDLV del motor, la red no lo cambia, porque está en la lista.
 
+**P-49 · La frase sin verificar del Consejo de Estado sale del corpus.** Lo que quedó:
+«Quitar la frase literal de las dos hasta tener el texto; se puede seguir nombrando la
+sentencia sin comillas». La del Consejo de Estado (Rad. 2018-00154), «…configura un
+levantamiento tácito de la glosa…», no sale en ninguna búsqueda pública (01-12-2026). La
+IA la recibía entre comillas, y el revisor de citas la daba por buena. Se quitó, y la
+entrada queda sin verificar. La T-313 de 2007 ya estaba sin verificar y no traía frase
+literal. Las dos se pueden seguir nombrando, sin comillas.
+
+*Lo vio Claude de paso:* el resumen de esa entrada (`ratio`) sigue diciendo que «opera
+el LEVANTAMIENTO TÁCITO», y eso es lo que MG-07 prohíbe escribir. P-49 no lo nombró, y
+no se tocó. Va como pregunta para Yesid.
+
 #### PENDIENTE
 - **En el PC:** abrir el liquidador con una tarifa propia de 2026 y mirar que diga SMDLV
   $58.364.
+- **Preguntar a Yesid:** ¿el resumen de la entrada del Consejo de Estado 2018-00154, que dice
+  «opera el LEVANTAMIENTO TÁCITO», también se cambia, por MG-07?
 - **Si el Consejo de Estado anula el Decreto 1469** y la cifra cambia, se cambia en un solo
   sitio: `uvb.SMLMV_POR_VIGENCIA`.
 
@@ -70,7 +84,10 @@ $499.690). Lo que ve la IA ahora:
   agente tarifario) y `app/services/normativa_completa.py`: el escrito cita la resolución
   sin la multiplicación (P-104).
 - **Guía:** un párrafo en el liquidador.
-- **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (10).
+- `app/services/normativa_completa.py`: la entrada `CONSEJO_ESTADO_2018_00154` sin
+  `ratio_literal` y con `verificada: False` (P-49).
+- **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (12, dos de
+  P-49).
 - **Pruebas ajustadas a la cifra del decreto:** `test_uvb.py`, `test_tarifa_liquidador.py`,
   `test_la_ficha_del_liquidador.py` (la del API y la de la pantalla),
   `test_liquidador_puente_cups.py` y `test_revision_j_smdlv.py`, que ahora pide la
