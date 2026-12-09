@@ -349,7 +349,7 @@ class TestLosPilotosDeTodasLasEntidades:
         assert hojas["LISTA"][0][0].startswith("PILOTO — FACTURA FALSA, NO SE RADICA")
         cabeza = hojas["LISTA"][2]
         fila = hojas["LISTA"][3]
-        assert fila[1] == r["ejemplo"]["factura"] and fila[2] == "PILOTO"
+        assert fila[1] == r["ejemplo"]["factura"] and fila[cabeza.index("Estado")] == "PILOTO"
         assert fila[cabeza.index("Qué mirar")].startswith("FACTURA FALSA DEL PILOTO")
         assert any("PILOTO" in str(f[0]) for f in hojas["LEAME"])
         assert dia.is_dir()
@@ -367,7 +367,11 @@ class TestLosPilotosDeTodasLasEntidades:
         hojas = _hojas(ap.lista_de("MUTUAL SER", entorno["destino"]))
         # La lista del día trae las dos, y ya no dice «PILOTO» en el título.
         assert hojas["LISTA"][0][0].startswith("Lista para radicar · MUTUAL SER")
-        assert {f[1]: f[2] for f in hojas["LISTA"][3:]} == {"HUS576678": "ARMADA", falsa: "PILOTO"}
+        estado = hojas["LISTA"][2].index("Estado")
+        assert {f[1]: f[estado] for f in hojas["LISTA"][3:]} == {
+            "HUS576678": "ARMADA",
+            falsa: "PILOTO",
+        }
         # Y al revés: armar de verdad después del piloto no lo borra ni lo esconde.
         _zip_net22(entorno["net22"] / "otra", "576679")
         ap.armar_factura(

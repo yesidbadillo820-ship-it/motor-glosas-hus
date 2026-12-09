@@ -153,6 +153,50 @@ class TestLaColumnaVence:
         assert "undefined" not in celda and "null" not in celda
 
 
+class TestDeQuienEsLoQueVence:
+    """P-182 (Yesid, 09-12-2026, G-73): «Las mías / Todas», como en la Bandeja.
+
+    «Lo que vence» y «Glosas en riesgo» le mostraban al gestor todo el hospital. Ahora
+    el motor le da lo suyo (`tests/test_api/test_vencimientos_api.py`), la pantalla
+    dice de quién cuenta y, a coordinación, le deja escoger."""
+
+    def _js(self, llamada: str):
+        guion = (
+            _BASE
+            + _funcion("deQuienEsLoQueVence")
+            + _funcion("botonesDeQuien")
+            + f"console.log(JSON.stringify({llamada}));"
+        )
+        return _node(guion)
+
+    def test_dice_de_quien_cuenta(self):
+        assert self._js("deQuienEsLoQueVence({alcance:'mias'})") == (
+            "Cuenta sus glosas y las de su equipo."
+        )
+        assert self._js("deQuienEsLoQueVence({alcance:'todas'})") == (
+            "Cuenta las glosas de todo el hospital."
+        )
+
+    def test_el_gestor_no_tiene_botones(self):
+        assert self._js("botonesDeQuien({alcance:'mias', puede_ver_todas:false})") == ""
+
+    def test_coordinacion_escoge_y_se_marca_lo_que_ve(self):
+        html = self._js("botonesDeQuien({alcance:'todas', puede_ver_todas:true})")
+        assert 'data-alcance="mias" aria-pressed="false">Las mías</button>' in html
+        assert 'data-alcance="todas" aria-pressed="true">Todas</button>' in html
+
+    def test_la_pantalla_lo_pide_y_lo_pinta(self):
+        plazos = _funcion("plazos")
+        assert 'id="pl-alcance"' in plazos and 'id="pl-de-quien-dice"' in plazos
+        assert (
+            "'/alertas/vencimientos' + (alcance ? '?alcance=' + encodeURIComponent(alcance) : '')"
+            in plazos
+        )
+        assert "loQueVence(b.getAttribute('data-alcance'))" in plazos
+        assert "deQuienEsLoQueVence(v)" in plazos and "botonesDeQuien(v)" in plazos
+        assert ".pl-de-quien" in CSS
+
+
 class TestLaPantallaLoUsa:
     def test_la_tabla_usa_la_celda_y_el_filtro_por_estado(self):
         plazos = _funcion("plazos")

@@ -33,7 +33,9 @@ from app.services import bots_hus
 from app.services import radicacion_eps as svc
 from app.services import respuesta_del_concepto as rdc
 from app.services import robot_desde_la_ventana as rv
+from app.services.glosa_service import generar_texto_extemporanea
 from app.services.recepcion_service import _dictamen_extemporanea
+from app.utils.html_a_texto import escrito_para_la_entidad
 from tests.test_api.test_robot_de_fomag_en_el_motor import _concepto, _libro
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -158,16 +160,20 @@ def test_el_catalogo_trae_el_robot_de_sie():
 
 # ─── El robot: lo que revisa antes de tocar SIE ─────────────────────────────
 
-TEXTO = (
-    "GLOSA EXTEMPORÁNEA (34 DÍAS HÁBILES)\n\nEPS: DUSAKAWI | Factura: HUS0000566059\n\n"
-    "ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE 20 DÍAS "
-    "HÁBILES ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011."
-)
-EN_UN_RENGLON = (
-    "GLOSA EXTEMPORÁNEA (34 DÍAS HÁBILES) EPS: DUSAKAWI | Factura: HUS0000566059 ESE HUS NO "
-    "ACEPTA GLOSA EXTEMPORÁNEA. AL HABERSE SUPERADO EL PLAZO LEGAL DE 20 DÍAS HÁBILES "
-    "ESTABLECIDO EN EL ARTÍCULO 57 DE LA LEY 1438 DE 2011."
-)
+#: El párrafo que escribe el motor, con los días y las fechas de la HUS0000566059: es la
+#: respuesta de los 5 conceptos del PDF radicable que mandó Yesid el 09-12-2026.
+PARRAFO = generar_texto_extemporanea(34, "2026-10-01", "2026-11-23")
+
+
+def _escrito_del_concepto(codigo="FA0601", valor="$ 14.500", parrafo=PARRAFO) -> str:
+    """El escrito de un concepto contestado en «Analizar», en texto: el cuadro de su
+    renglón (código, concepto y valor) y después el párrafo. El cuadro cambia de un
+    renglón a otro; el párrafo, no."""
+    return (
+        f"Concepto de la objeción: {codigo} — el cargo presenta diferencias.\n"
+        f"Concepto de la respuesta: RE9502 — GLOSA NO PROCEDE. Valor objetado: {valor}\n\n"
+        f"RESPUESTA DEL HOSPITAL\n{parrafo}"
+    )
 
 
 def _renglon(**kw) -> dict:
@@ -177,7 +183,7 @@ def _renglon(**kw) -> dict:
         "valor_objetado": 2900.0,
         "valor_aceptado": 0.0,
         "codigo_respuesta": "RE9502",
-        "texto": TEXTO,
+        "texto": _escrito_del_concepto(),
         "motivo": "",
     }
     base.update(kw)
@@ -191,10 +197,33 @@ def test_la_factura_va_sin_los_ceros():
 
 
 class TestRevisarRenglones:
-    def test_la_extemporanea_va_con_996_y_el_escrito_en_un_renglon(self):
-        e = rad.revisar_renglones([_renglon(), _renglon(codigo_glosa="TA0201")])
+    def test_va_con_996_y_solo_el_parrafo_de_la_extemporanea(self):
+        """Yesid, 09-12-2026: «que sea solo con la observacion de la extemporanedad». Los
+        13 escritos de la HUS0000566059 salían distintos por el cuadro de cada renglón; la
+        respuesta, en el PDF, era la misma en todos."""
+        e = rad.revisar_renglones(
+            [
+                _renglon(),
+                _renglon(codigo_glosa="TA0201", texto=_escrito_del_concepto("TA0201", "$ 99.000")),
+                _renglon(codigo_glosa="TA5701", texto=_escrito_del_concepto("TA5701", "$ 6.000")),
+            ]
+        )
         assert e.opcion == "Glosa 996 (GI = 0)"
-        assert e.observacion == EN_UN_RENGLON
+        assert e.observacion == PARRAFO
+        assert "RESPUESTA DEL HOSPITAL" not in e.observacion
+
+    def test_el_escrito_de_la_importacion_tambien_va_solo_con_el_parrafo(self):
+        """El de antes, que trae el título y la EPS: también va solo el párrafo, como el
+        que Yesid pegó en SIE en su grabación."""
+        texto = escrito_para_la_entidad(_dictamen_extemporanea(EPS, FACTURA, 34))
+        assert rad.revisar_renglones([_renglon(texto=texto)]).observacion == (
+            generar_texto_extemporanea(34)
+        )
+
+    def test_si_los_renglones_dicen_dias_distintos_no_la_radica(self):
+        otro = generar_texto_extemporanea(35, "2026-10-01", "2026-11-24")
+        with pytest.raises(rc.RequierePersona, match="días distintos.*34 y 35"):
+            rad.revisar_renglones([_renglon(), _renglon(texto=_escrito_del_concepto(parrafo=otro))])
 
     @pytest.mark.parametrize(
         ("renglones", "dice"),
@@ -206,7 +235,7 @@ class TestRevisarRenglones:
             ([_renglon(valor_aceptado=2900.0)], "acepta \\$ 2.900"),
             ([_renglon(codigo_respuesta="RE9901")], "RE9901.*no se adivina"),
             ([_renglon(codigo_respuesta="")], "un código que el motor no tiene"),
-            ([_renglon(), _renglon(texto="OTRO ESCRITO")], "no las reparte a ojo"),
+            ([_renglon(), _renglon(texto="OTRO ESCRITO")], "no trae el párrafo"),
         ],
     )
     def test_lo_que_no_deja_radicar_solo(self, renglones, dice):
@@ -482,8 +511,7 @@ def test_llena_cada_renglon_avisa_antes_de_subir_el_pdf_y_envia(sie, cola_y_pdf)
     assert enviado["tipo"].startswith("Detalles de cargos")
     assert len(enviado["filas"]) == 3
     assert all(
-        f == {"opcion": "Glosa 996 (GI = 0)", "observacion": EN_UN_RENGLON}
-        for f in enviado["filas"]
+        f == {"opcion": "Glosa 996 (GI = 0)", "observacion": PARRAFO} for f in enviado["filas"]
     )
 
 
@@ -526,7 +554,7 @@ def test_el_ensayo_llena_el_primero_y_no_envia(sie, tmp_path):
     (texto,) = evidencias.glob("ENSAYO_DUSAKAWI_HUS566059_lo_que_va.txt")
     contenido = texto.read_text(encoding="utf-8")
     assert "3 renglones" in contenido and "Glosa 996 (GI = 0)" in contenido
-    assert EN_UN_RENGLON in contenido
+    assert PARRAFO in contenido
     assert list(evidencias.glob("DUSAKAWI_HUS566059_ENSAYO_*.png"))
 
 

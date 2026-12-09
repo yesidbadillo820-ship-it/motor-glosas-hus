@@ -373,6 +373,14 @@
       });
   }
 
+  // P-184 (Yesid, 09-12-2026, G-73): las LISTAS a 2 o 3 días de pasar los 22 días
+  // hábiles van primero y en amarillo; el motor las marca (`urgente`) y las ordena.
+  var DIAS_DE_AVISO = 3;
+  function quedanTexto(n) {
+    if (n === 0) return 'Hoy es el último día hábil';
+    return 'Le ' + (n === 1 ? 'queda 1 día hábil' : 'quedan ' + V2.num(n) + ' días hábiles');
+  }
+
   // El grupo de la fila: lo dice el motor; si no viene, el de su estado.
   function grupoDe(f) {
     return f.grupo || (f.estado === 'LISTA' ? 'lista' : 'no_lista');
@@ -438,16 +446,22 @@
       }) +
       '</div>' +
       '<p class="v2-tenue rf-leyenda">' + esc(QUE_ES_LISTA) + '</p>' +
+      (t.urgentes
+        ? '<p class="rf-urgentes">' + V2.num(t.urgentes) + (t.urgentes === 1 ? ' factura LISTA está' : ' facturas LISTAS están') +
+          ' a ' + DIAS_DE_AVISO + ' días hábiles o menos de pasar los 22: van primero y en amarillo.</p>'
+        : '') +
       (filas.length
         ? '<div class="tbl-wrap" style="max-height:620px"><table class="v2-tabla v2-tabla-densa"><thead><tr>' +
-          '<th>Factura</th><th>Entidad</th><th>Fecha de la factura</th><th class="v2-num">Valor</th><th>Estado</th><th>Por qué</th><th>Dónde está</th>' +
+          '<th>Factura</th><th>Entidad</th><th>Envío</th><th>Fecha de la factura</th><th class="v2-num">Valor</th><th>Estado</th><th>Por qué</th><th>Dónde está</th>' +
           '</tr></thead><tbody>' +
           filas.map(function (f) {
             return (
-              '<tr><td class="v2-mono">' + esc(f.factura) + '</td><td>' + esc(f.entidad) + '</td><td>' + V2.fechaDia(f.f_factura) +
+              '<tr' + (f.urgente ? ' class="rf-urgente"' : '') + '><td class="v2-mono">' + esc(f.factura) + '</td><td>' + esc(f.entidad) +
+              '</td><td class="v2-mono">' + (f.envio ? esc(f.envio) : '<span class="v2-tenue">—</span>') + '</td><td>' + V2.fechaDia(f.f_factura) +
               (f.dias_desde_factura !== null && f.dias_desde_factura !== undefined
                 ? '<div class="v2-tenue">' + V2.num(f.dias_desde_factura) + ' días hábiles</div>'
                 : '') +
+              (f.urgente ? '<div class="rf-quedan">' + quedanTexto(f.quedan) + '</div>' : '') +
               '</td><td class="v2-num">' + (f.valor !== null && f.valor !== undefined ? V2.cop(f.valor) : '—') + '</td><td>' +
               estadoHtml(f) + '</td><td>' + motivosHtml(f) +
               '</td><td class="v2-tenue">' + esc(f.donde) + '</td></tr>'

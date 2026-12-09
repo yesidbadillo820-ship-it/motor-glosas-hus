@@ -144,6 +144,22 @@ def no_se_le_alega_extemporaneidad(glosa) -> bool:
     )
 
 
+def la_ratificada_la_contesta_el_motor(glosa) -> bool:
+    """¿La ratificada de esta glosa la contesta el motor, y no la plantilla de aquí?
+
+    Sí cuando el pagador es una aseguradora o una ARL (DS-13, 25-08-2026): el motor
+    analiza el motivo de la ratificación para refutarlo y, si la ratificación no trae
+    motivo, pone él la plantilla (P-254). P-275, Yesid el 09-12-2026 (G-73): la
+    importación y «⚡ Preparar el día» la dejan para el motor, como la extemporánea
+    desde MG-30. Se mira la entidad guardada y el tercero de la factura, como en
+    `no_se_le_alega_extemporaneidad`."""
+    from app.services.glosa_service import es_aseguradora_o_arl
+
+    return es_aseguradora_o_arl(
+        getattr(glosa, "eps", "") or "", getattr(glosa, "tercero_nombre", "") or ""
+    )
+
+
 def _es_extemporanea(glosa) -> tuple[bool, int]:
     """Regresa (es_extemporanea, dias). No aplica si el técnico pidió salto
     ni a una aseguradora (`no_se_le_alega_extemporaneidad`)."""
@@ -242,6 +258,10 @@ def clasificar_texto_fijo(glosa) -> Optional[dict]:
 
     # 1) RATIFICADA — prioridad absoluta
     if _es_ratificada(glosa):
+        # P-275: la de una aseguradora o una ARL la contesta el motor. Tampoco se
+        # mira la extemporaneidad: a ellas no se les alega (MG-30).
+        if la_ratificada_la_contesta_el_motor(glosa):
+            return None
         info = (
             getattr(glosa, "radicado_info", "")
             or getattr(glosa, "referencia", "")
