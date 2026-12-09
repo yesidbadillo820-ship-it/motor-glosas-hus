@@ -465,8 +465,8 @@ $('volver').onclick = () => { ver('salida', false); ver('login', true); };
 if (location.search.indexOf('salir') >= 0) {
   ver('login', false); ver('salida', true); S.eventos.push('salio');
   if (C.salida_sin_entrada) $('volver').remove();
-} else if (C.directo) {
-  ver('login', false); ver('app', true); S.sesion = 'anonima';
+} else if (C.directo) {  // homeIps no trae el formulario de la clave
+  $('login').remove(); ver('app', true); S.sesion = 'anonima';
 }
 </script></body></html>
 """
