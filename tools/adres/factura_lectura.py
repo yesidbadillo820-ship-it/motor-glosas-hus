@@ -118,14 +118,19 @@ def diagnostico(ruta: Path) -> dict:
 
 
 def hallar_factura_xml(carpeta: Path) -> Path | None:
-    """Encuentra el FEV XML en una carpeta de soportes (ignora FACOSTE)."""
-    for p in sorted(carpeta.iterdir()):
-        if not p.is_file() or p.suffix.lower() != ".xml":
-            continue
+    """Encuentra el FEV XML en una carpeta de soportes (ignora FACOSTE).
+
+    En el servidor de facturación electrónica la factura se llama «fv<NIT>….xml»
+    (07-12-2026, HUS593343); el «ad…» y el «ar…» de al lado no son la factura."""
+    xmls = [p for p in sorted(carpeta.iterdir()) if p.is_file() and p.suffix.lower() == ".xml"]
+    for p in xmls:
         nu = p.name.upper()
         if "FACOSTE" in nu:
             continue
         if "FACTURA" in nu or "FEV" in nu:
+            return p
+    for p in xmls:
+        if p.name.lower().startswith("fv"):
             return p
     return None
 

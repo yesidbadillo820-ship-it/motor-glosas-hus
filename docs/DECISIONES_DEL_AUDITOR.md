@@ -3057,6 +3057,13 @@ fue precisando. Lo propio de cada entidad está en su frente.
   hoja INFO lo dice el programa al terminar (lo propuso Claude). *(07-12-2026 ·
   `tools/adres/generar_fur_servicios.py` ·
   `tests/test_tools/test_generar_fur_servicios.py`)*
+  - *Lo propuso Claude (07-12-2026, con el piloto de la HUS593343):* el
+    `Codigo_del_servicio` de consultas y procedimientos es el SOAT de la tabla
+    oficial CUPS→SOAT del motor (`app/services/cups_soat_service.py`), solo si
+    la tabla da uno. Con varios o ninguno queda vacío. El código de la línea de
+    la factura no se usa: es el propio del HUS (85000000), no el SOAT. Coincide
+    con la `Plantilla_SER.xlsx` de Yesid: para el CUPS 931001, 29112. Falta que
+    Yesid lo confirme.
 
 ### 5.5 Otras entidades
 

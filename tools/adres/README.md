@@ -22,9 +22,14 @@ correr **desde cualquier PC**: rutas por parámetro, sin nada hardcodeado.
 **FUR SERVICIOS** (13 campos): **~70% automático** desde el RIPS.
 - AUTO: factura, NIT, CUPS, descripción, cantidad, valores facturados, tipo de
   servicio (best-effort), código de tecnología (medicamentos/insumos).
+  - La descripción de consultas y procedimientos sale de la factura, también
+    cuando una línea de la factura junta varias del RIPS (20 sesiones en una).
+  - El código **SOAT** de consultas y procedimientos sale de la tabla oficial
+    CUPS→SOAT del motor, solo si da uno. El código de la factura es el propio del
+    HUS y no se usa (07-12-2026, piloto HUS593343).
 - MANUAL (el programa lo dice al terminar): código general quirúrgico, consecutivo
   quirúrgico, valores *reclamados* (vienen = facturado como punto de partida),
-  y el código **SOAT** de procedimientos (el RIPS trae CUPS, no SOAT).
+  y el SOAT que la tabla no resuelva (varios o ninguno).
 - El Excel sale **igual a la plantilla del prevalidador** (`Plantilla_SER.xlsx`),
   porque se sube tal cual (AD-29, 07-12-2026): una sola hoja, «Hoja»; los títulos
   en la fila 1 y los servicios desde la fila 2; todo como texto; sin colores de
@@ -46,6 +51,11 @@ REM 2) Generar el FUR SERVICIOS del RIPS
 py generar_fur_servicios.py ^
     --carpeta "C:\...\FACTURAS\HUS428139" ^
     --salida  "C:\...\FACTURAS\HUS428139_FURSERVICIOS.xlsx"
+
+REM 2b) O con solo el número: la busca en el servidor de facturación electrónica
+REM     (config\facturacion_electronica_root.txt), donde solo lee
+py generar_fur_servicios.py --factura HUS593343 ^
+    --salida "D:\USUARIO CARTERA\Documents\FUR_SERVICIOS\HUS593343_FURSERVICIOS.xlsx"
 ```
 
 ## Radicación masiva multi-entidad
