@@ -139,6 +139,14 @@ menú «Respuesta Glosa 1» no está en el formulario de edición («waiting for
 get_by_role("link", name="Respuesta Glosa 1")»). Ahora el robot va directo a la página. Se le
 dijo a Yesid que ya puede oprimir «🤖 Radicar en SIE (DUSAKAWI)».
 
+**El piloto, a las 4:43 p. m.: paró sin enviar nada.** Abrió la factura y, llenando el
+renglón 2, se quedó 30 segundos esperando la «Glosa 996 (GI = 0)» del renglón 1
+(«…:0:j_idt302:0:cmbTipoContrato_0»). SIE deja en la página el panel de cada desplegable que
+se abrió, y el robot tomaba la primera opción con ese nombre; el ensayo solo llena el renglón
+1, por eso no se vio. Paró antes del aviso: no se envió nada, y la radicación quedó fallida,
+para volver a mandar. Ahora cada renglón escoge en su propio desplegable, y el aviso del
+fallo trae el motivo de verdad.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -150,7 +158,9 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 #### PENDIENTE
 - **La HUS0000566059 por el robot de DUSAKAWI, con el GI-33-5829-2026.** La clave ya está
   guardada en el PC, el escrito ya dice 34 días y el ensayo de las 4:41 p. m. quedó «Listo
-  para el piloto». Falta oprimir «🤖 Radicar en SIE (DUSAKAWI)» en «Marcar radicada». El
+  para el piloto». El piloto de las 4:43 paró sin enviar nada (el desplegable del renglón
+  2). Falta fusionar ese arreglo, actualizar el motor y volver a oprimir «🤖 Radicar en SIE
+  (DUSAKAWI)» en «Marcar radicada». El
   primer envío dirá el aviso real de SIE (P-313); la observación entera ya cupo en el
   ensayo. SIE da plazo hasta el 16-12; el margen de Cartera es el 11-12.
 - Que Yesid cambie la clave de SIE, que llegó al chat en la grabación, y la vuelva a
@@ -294,3 +304,13 @@ entidad»).
     después de escoger el archivo;
   - `tools/README_radicar_glosas_dusakawi.md` (pasos 2 y 7, y el ensayo) y
     `docs/DECISIONES_DEL_AUDITOR.md` (G-63).
+- **El desplegable de cada renglón (después del piloto):**
+  - `tools/radicar_glosas_dusakawi.py`: `_opcion_del_menu` busca la opción en el panel del
+    desplegable de ese renglón (id «<desplegable>_<n>»), no la primera de la página.
+    `_que_paso` toma el último renglón del «Call log» que no es de esperar o reintentar;
+  - `tests/test_tools/test_radicar_glosas_dusakawi.py`: los desplegables del SIE imitado
+    llevan id como los de PrimeFaces y pueden dejar su panel en la página
+    (`paneles_quedan`). Con el robot de antes, esa prueba se queda esperando la opción del
+    renglón 1, como el piloto. Hay 64 pruebas (25 en el navegador);
+  - `tools/README_radicar_glosas_dusakawi.md` (paso 5) y `docs/DECISIONES_DEL_AUDITOR.md`
+    (G-63).

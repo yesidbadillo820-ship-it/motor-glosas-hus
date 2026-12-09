@@ -337,6 +337,9 @@ def ir_a_respuesta_glosa_1(page) -> None:
     logger.info(f"  Abrió «{MENU_RESPUESTA}».")
 
 
+_RE_ESPERA = re.compile(r"^(waiting \d+\s*m?s|retrying .*|\d+ × .*)$")
+
+
 def _que_paso(e: BaseException) -> str:
     """El error en un renglón: su clase, su primera línea y, si es de Playwright, a qué
     elemento le estaba haciendo y lo último que esperaba (del «Call log»): eso dice por qué
@@ -348,7 +351,9 @@ def _que_paso(e: BaseException) -> str:
     if "Call log:" in renglones:
         log = renglones[renglones.index("Call log:") + 1 :]
         cual = next((r for r in log if r.startswith("locator resolved to")), "")
-        extra = [x[:160] for x in (cual, log[-1] if log else "") if x]
+        # El motivo es el último renglón que no es de esperar o reintentar («waiting 500ms»).
+        motivo = next((r for r in reversed(log) if not _RE_ESPERA.match(r)), "")
+        extra = [x[:160] for x in (cual, motivo) if x]
         if extra:
             dice += " — " + " · ".join(dict.fromkeys(extra))
     return f"{type(e).__name__}: {dice}"
@@ -375,8 +380,20 @@ def abrir_sesion(pw, args):
     return page, navegador.close
 
 
-def _opcion_visible(page, nombre):
-    """La opción del desplegable abierto: por su nombre exacto, o por una expresión."""
+def _opcion_del_menu(page, menu, nombre):
+    """La opción del panel de ESE desplegable, por su nombre exacto o por una expresión.
+
+    PrimeFaces deja en la página el panel de cada desplegable que se abrió («<id>_panel»,
+    con sus opciones «<id>_0», «<id>_1»…). Con 13 renglones hay 13 «Glosa 996 (GI = 0)», y
+    la primera de la página es la del renglón 1: el piloto del 09-12-2026, a las 4:43 p. m.,
+    llenando el renglón 2 se quedó 30 s esperando esa («cmbTipoContrato_0» del renglón 0).
+    Por eso se buscan las opciones cuyo id empieza por el del desplegable."""
+    menu_id = menu.get_attribute("id") or ""
+    if menu_id:
+        opciones = page.locator(f'[role="option"][id^="{menu_id}_"]')
+        if isinstance(nombre, str):
+            nombre = re.compile(rf"^\s*{re.escape(nombre)}\s*$")
+        return opciones.filter(has_text=nombre)
     if isinstance(nombre, str):
         return page.get_by_role("option", name=nombre, exact=True)
     return page.get_by_role("option", name=nombre)
@@ -386,7 +403,7 @@ def _escoger(page, menu, nombre) -> bool:
     """Abre un menú desplegable de SIE y escoge la opción. False si no la trae."""
     disparador = menu.locator(".ui-selectonemenu-trigger, .ui-selectonemenu-label").first
     (disparador if disparador.count() else menu).click()
-    opcion = _opcion_visible(page, nombre)
+    opcion = _opcion_del_menu(page, menu, nombre)
     try:
         opcion.first.wait_for(state="visible", timeout=ESPERA_OPCIONES_MS)
     except Exception:  # noqa: BLE001 — no la trae: se cierra y se dice
