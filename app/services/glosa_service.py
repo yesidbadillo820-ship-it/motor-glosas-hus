@@ -16177,7 +16177,9 @@ def _valor_sin_formato_claro(valor) -> str:
     return cifra
 
 
-def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) -> int:
+def _cuantas_citas_graves(
+    texto: str, *, eps: str, evidencia, user_prompt: str, texto_glosa: str = ""
+) -> int:
     """Cuántos hallazgos graves distintos trae el revisor de citas en `texto`,
     con la evidencia leída y los soportes que la IA recibió (08-10-2026)."""
     from app.services.validador_dictamen import defectos_de_la_revision_de_citas
@@ -16191,7 +16193,11 @@ def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) 
         logger.debug(f"[AUTO-CRITICA] soportes recibidos: {e}")
     return len(
         defectos_de_la_revision_de_citas(
-            texto, eps=eps, evidencia=evidencia, documentos_recibidos=recibidos
+            texto,
+            eps=eps,
+            evidencia=evidencia,
+            documentos_recibidos=recibidos,
+            texto_glosa=texto_glosa,
         )
     )
 
@@ -16633,7 +16639,9 @@ def _avisos_de_descarte_de_la_reescritura(
                 "que no se recibió: se queda el escrito anterior"
             )
     graves_antes, graves_despues = (
-        _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+        _cuantas_citas_graves(
+            t, eps=eps, evidencia=evidencia, user_prompt=user_prompt, texto_glosa=texto_glosa
+        )
         for t in (antes, despues)
     )
     if graves_despues > graves_antes:
@@ -20499,6 +20507,7 @@ class GlosaService:
                             documentos_recibidos=_recibidos_ia,
                             documento_que_precisa=_documento_precisado,
                             regla_del_caso=bool(_regla_auditor),
+                            texto_glosa=texto_base,
                         )
 
                     _defectos.extend(_defectos_de_citas(res_ia))
@@ -23006,6 +23015,7 @@ class GlosaService:
                 _texto_revisado,
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
+                texto_glosa=texto_base,
                 documentos_recibidos=_recibidos,
                 primer_dia_del_servicio=_primer_dia,
             )
@@ -23027,6 +23037,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=_primer_dia,
                     )
@@ -23918,6 +23929,7 @@ class GlosaService:
                             _texto_revisado,
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            texto_glosa=texto_base,
                             documentos_recibidos=_recibidos,
                             primer_dia_del_servicio=locals().get("_primer_dia"),
                         )
@@ -24102,6 +24114,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
@@ -24857,6 +24870,7 @@ class GlosaService:
                         _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        texto_glosa=texto_base,
                         documentos_recibidos=_recibidos,
                         primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
@@ -26275,6 +26289,7 @@ class GlosaService:
                     _texto_revisado,
                     eps=str(data.eps or ""),
                     evidencia=_evidencia_leida,
+                    texto_glosa=texto_base,
                     documentos_recibidos=locals().get("_recibidos"),
                     primer_dia_del_servicio=locals().get("_primer_dia"),
                 )
