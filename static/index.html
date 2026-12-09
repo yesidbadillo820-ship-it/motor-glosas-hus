@@ -1237,7 +1237,6 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .obj-por-aclarar{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-top:.8rem;font-size:.82rem;line-height:1.5}
 .obj-por-aclarar-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
 .obj-por-aclarar-tabla th,.obj-por-aclarar-tabla td{padding:.25rem .5rem;text-align:left;border-top:1px solid var(--border)}
-.obj-aclarado{display:flex;align-items:center;gap:.4rem;font-weight:700;cursor:pointer}
 .im-fecha-ayuda{display:block;margin-top:.25rem;font-size:.75rem;color:var(--sds-text-muted,#64748b)}
 .im-falta-fecha{background:var(--sds-amber-bg,#fef3c7);color:var(--sds-amber,#92400e);border-left:3px solid var(--sds-amber,#92400e);border-radius:8px;padding:.7rem .9rem;margin-bottom:1rem;font-size:.85rem;line-height:1.5}
 .mesa-agenda{background:var(--sds-blue-50);border-left:4px solid var(--sds-blue-700);border-radius:8px;padding:.45rem .8rem;margin:0 0 .6rem;color:var(--sds-blue-900);font-size:.82rem}
@@ -29876,7 +29875,7 @@ async function loadDashCobranza(){
 // El cruce lo hace el servidor
 // con los mismos bots de tools/, así que lo que se descarga acá es idéntico a
 // lo que sale por consola.
-var OBJ = { resultado: null, entidades: [], aclarado: false };
+var OBJ = { resultado: null, entidades: [] };
 
 async function objCargar(){
   var sel = document.getElementById('obj-entidad');
@@ -29941,7 +29940,6 @@ async function objProcesar(){
       ? 'la respuesta del motor llegó incompleta: vuelva a pulsar «Armar el archivo»'
       : _respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
-    OBJ.aclarado = false;  // PN-59: cada archivo nuevo se aclara otra vez
     estado.textContent = '';
     objPintar(d);
     toast('Archivo armado', d.objeciones+' objeciones de '+d.entidad, 'success');
@@ -29958,8 +29956,7 @@ async function objDescargar(btn, cual){
   var previo = btn.textContent;
   btn.disabled = true; btn.textContent = 'Bajando…';
   try{
-    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual
-      + (OBJ.aclarado && cual !== 'cruce.xlsx' ? '?aclarado=1' : '');
+    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
@@ -30023,8 +30020,10 @@ function objLoQueFaltaDelServicio(d){
 
 // 19-11-2026 (PN-59). Yesid, sobre P-111, escogió «Aclararlos antes de
 // subir»: «El archivo no se sube hasta aclararlos con la entidad; la pantalla
-// los lista para eso». Mientras no se marque «Ya los aclaré con la entidad»,
-// el archivo para DGH (y el ZIP que lo lleva) no se baja; el respaldo sí.
+// los lista para eso». Hasta el 09-12-2026 el archivo para DGH y el ZIP no se
+// bajaban sin marcar «Ya los aclaré con la entidad». Ese día Yesid pidió
+// «quitale la prohibicion y que si se pueda descargar ese archivo» (DGH-20):
+// la lista queda como aviso y los botones, siempre encendidos.
 function objPorAclarar(d){
   var filas = (d && d.por_aclarar) || [];
   if(!filas.length) return '';
@@ -30034,26 +30033,17 @@ function objPorAclarar(d){
   }).join('');
   return '<div class="obj-por-aclarar" role="alert">'
     + '<b>Por aclarar con la entidad (' + filas.length + '):</b> ' + (filas.length === 1 ? 'un renglón' : 'renglones')
-    + ' con valor negativo o en cero. El archivo de OBJECIONES no se baja hasta aclararlos. '
-    + 'Si la entidad los corrige, suba el archivo corregido. El archivo no se cambió: lleva todos sus renglones.'
+    + ' con valor negativo o en cero. El archivo ' + (filas.length === 1 ? 'lo' : 'los') + ' lleva tal cual, con su valor, y se baja igual. '
+    + 'Si la entidad ' + (filas.length === 1 ? 'lo corrige' : 'los corrige') + ', arme el archivo otra vez con el corregido.'
     + '<div style="overflow-x:auto;margin:.5rem 0"><table class="obj-por-aclarar-tabla">'
     + '<thead><tr><th>Factura</th><th>Glosa</th><th>Servicio</th><th style="text-align:right">Valor</th></tr></thead>'
     + '<tbody>' + cuerpo + '</tbody></table></div>'
     + (filas.length > 200 ? '<div>Se muestran los primeros 200.</div>' : '')
-    + '<label class="obj-aclarado"><input type="checkbox" id="obj-aclarado" onchange="objMarcarAclarado(this.checked)"'
-    + (OBJ.aclarado ? ' checked' : '') + '> Ya los aclaré con la entidad: van así</label>'
     + '</div>';
-}
-
-function objMarcarAclarado(si){
-  OBJ.aclarado = !!si;
-  document.querySelectorAll('[data-necesita-aclarar]').forEach(function(b){ b.disabled = !OBJ.aclarado; });
 }
 
 function objPintar(d){
   var caja = document.getElementById('obj-resultado');
-  var falta = !!((d.por_aclarar || []).length) && !OBJ.aclarado;
-  var apagado = falta ? ' data-necesita-aclarar="1" disabled' : ' data-necesita-aclarar="1"';
 
   var reglas = d.reglas_ok
     ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código del servicio inventado ni vacío, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
@@ -30086,9 +30076,9 @@ function objPintar(d){
     + avisos
     + objPorAclarar(d)
     + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
-    +   '<button class="btn btn-primary"' + apagado + ' onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
+    +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
-    +   '<button class="btn btn-ghost"' + apagado + ' onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
+    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
     + '</div>'
     + objLoQueFaltaDelServicio(d)
     + '</div>';
