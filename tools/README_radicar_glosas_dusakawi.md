@@ -38,9 +38,12 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 
 1. Entra a SIE (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml, la dirección de
    la ficha de Cartera).
-2. Abre **«Respuesta Glosa 1»**, escribe la factura **sin los ceros** (HUS0000566059 →
-   HUS566059), pone el filtro en **«No»**, oprime **«Buscar»** y después **«Haga [clic]
-   para editar»**. Si SIE no la muestra, o muestra más de una, no sigue.
+2. Abre **«Respuesta Glosa 1»**, oprime **«Limpiar»**, escribe la factura **sin los
+   ceros** (HUS0000566059 → HUS566059), oprime **«Buscar»** y después **«Haga [clic] para
+   editar»**. El filtro no se toca: en el primer ensayo, con el filtro en «No», SIE no
+   mostró la factura, y en la grabación la búsqueda que la encontró fue la de después de
+   «Limpiar». Si SIE no la muestra, o muestra más de una, no sigue, y deja el pantallazo
+   de la búsqueda.
 3. Cuenta los renglones de SIE. Tienen que ser tantos como los del motor.
 4. En **cada renglón** escoge la respuesta y escribe la observación: **solo el párrafo
    de la extemporaneidad** («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@

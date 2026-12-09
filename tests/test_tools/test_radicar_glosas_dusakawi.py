@@ -364,9 +364,16 @@ $('ingresar').onclick = () => {
 $('menu-rg1').onclick = (e) => { e.preventDefault(); ver('busqueda', true); ver('edicion', false);
   $('resultados').innerHTML = ''; $('j_idt80').value = ''; cerrarPaneles(); };
 menu($('j_idt85'));
+// Como en el PC el 09-12-2026: con el filtro en «No», SIE no mostró la factura.
+if (C.filtro_puesto) { $('j_idt85').dataset.valor = C.filtro_puesto;
+  $('j_idt85').querySelector('label').textContent = C.filtro_puesto; }
+$('limpiar').onclick = () => { $('j_idt80').value = ''; $('resultados').innerHTML = '';
+  delete $('j_idt85').dataset.valor; $('j_idt85').querySelector('label').textContent = 'Seleccione';
+  S.eventos.push('limpio'); };
 $('buscar').onclick = () => {
   const f = $('j_idt80').value.trim(); $('resultados').innerHTML = '';
-  if ($('j_idt85').dataset.valor !== 'No') return;
+  S.eventos.push('busco');
+  if ($('j_idt85').dataset.valor === 'No') return;
   if (C.facturas[f]) {
     $('resultados').innerHTML = '<tr><td>' + f + '</td><td><button type="button" id="editar">' +
       'Haga [clic] para editar el registro</button></td></tr>';
@@ -531,10 +538,22 @@ def test_si_sie_corta_la_observacion_no_envia(sie, cola_y_pdf):
     assert avisos == [] and _estado(page)["enviado"] is None
 
 
-def test_la_factura_que_sie_no_muestra_la_mira_una_persona(sie, cola_y_pdf):
+def test_la_factura_que_sie_no_muestra_la_mira_una_persona_con_el_pantallazo(sie, cola_y_pdf):
     page = sie(facturas={"HUS999999": 3})
-    with pytest.raises(rc.RequierePersona, match="SIE no muestra la factura HUS566059"):
+    with pytest.raises(rc.RequierePersona, match="SIE no muestra la factura HUS566059") as e:
         rad.radicar(page, _fila(), lambda: None)
+    ruta = str(e.value).split("Pantallazo de la búsqueda: ")[1]
+    assert Path(ruta).is_file() and "BUSQUEDA" in ruta
+
+
+def test_limpia_la_busqueda_y_no_pone_el_filtro_en_no(sie, cola_y_pdf):
+    """09-12-2026, el primer ensayo en el PC: con el filtro en «No», SIE no mostró la
+    HUS566059. En la grabación, la búsqueda que la encontró fue después de «Limpiar»."""
+    page = sie(filtro_puesto="No")
+    radicado, _ = rad.radicar(page, _fila(), lambda: None)
+    assert radicado == "7788"
+    eventos = _estado(page)["eventos"]
+    assert eventos.index("limpio") < eventos.index("busco")
 
 
 def test_si_sie_no_dice_que_quedo_queda_dudosa(sie, cola_y_pdf):

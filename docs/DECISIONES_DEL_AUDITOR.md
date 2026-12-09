@@ -1208,6 +1208,13 @@ decida (mandamiento 9 de `CLAUDE.md`).
         extemporaneidad («ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA… GLOSASYDEVOLUCIONES@
         HUS.GOV.CO.»), el mismo en todos. El cuadro de cada concepto no va. Si los párrafos
         dicen días distintos, el robot no envía y lo dice.
+    - *El segundo ensayo, 13:45.* Con el arreglo del párrafo, el robot entró a SIE y no
+      encontró la factura: «SIE no muestra la factura HUS566059 en "Respuesta Glosa 1" con
+      el filtro en "No"». En la grabación, Yesid puso el filtro en «No», pero después
+      oprimió «Limpiar», volvió a escribir la factura y buscó: esa búsqueda fue la que la
+      encontró. *Lo aplicó Claude, siguiendo la grabación:* el robot oprime «Limpiar»,
+      busca solo la factura y no toca el filtro. Si no la encuentra, deja el pantallazo de
+      la búsqueda.
     *(`bitacora/2026-12-09_1029_radicar-desde-el-motor-el-correo-de-asmet-con-sus-4-direccio.md`)*
 - **G-64 · Un solo tablero: `PROYECTO.md`.** Yesid, 27-11-2026, en el plan del fin de
   semana (tarea «E1 · Un solo tablero»): «PROYECTO.md (se queda como el único)». Los

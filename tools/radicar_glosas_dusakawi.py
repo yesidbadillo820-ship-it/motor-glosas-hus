@@ -12,8 +12,9 @@ darle enviar».
   1. Entra a SIE con el NIT del hospital y el usuario y la clave guardados en el PC
      (DUSAKAWI_USER y DUSAKAWI_PASSWORD; el NIT es DUSAKAWI_NIT, o el del hospital si no
      se guardó otro). **El motor nunca los ve.**
-  2. «Respuesta Glosa 1» → la factura sin los ceros (HUS0000566059 → HUS566059), con el
-     filtro en «No» → «Buscar» → «Haga [clic] para editar».
+  2. «Respuesta Glosa 1» → «Limpiar» → la factura sin los ceros (HUS0000566059 →
+     HUS566059) → «Buscar» → «Haga [clic] para editar». El filtro no se toca: con «No»,
+     SIE no mostró la factura en el primer ensayo.
   3. En cada renglón escoge la respuesta y escribe la observación: el escrito del motor,
      en un solo renglón. Hoy sabe una sola respuesta, la de la extemporánea, que fue la
      que escogió Yesid: RE9502 → «Glosa 996 (GI = 0)». Si el motor trae otro código,
@@ -82,7 +83,6 @@ CAMPO_NIT = 'input[name="j_idt19:j_idt23"]'
 CAMPO_USUARIO = 'input[name="j_idt19:j_idt28"]'
 CAMPO_CLAVE = 'input[name="j_idt19:j_idt32"]'
 CAMPO_FACTURA = "#j_idt80"
-FILTRO = "#j_idt85"
 #: La observación de cada renglón: «tabInvoice:j_idt192:<i>:j_idt302:<j>:j_idt333».
 OBSERVACIONES = 'input[name^="tabInvoice:"][name$=":j_idt333"]'
 MENU_RESPUESTA = "Respuesta Glosa 1"
@@ -305,25 +305,32 @@ def _escoger(page, menu, nombre: str) -> bool:
     return True
 
 
-def abrir_la_factura(page, corta: str) -> None:
-    """«Respuesta Glosa 1» → la factura con el filtro en «No» → «Buscar» → editar.
+def abrir_la_factura(page, corta: str, evidencias: Optional[Path] = None) -> None:
+    """«Respuesta Glosa 1» → «Limpiar» → la factura → «Buscar» → editar.
 
-    Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona."""
+    09-12-2026, el primer ensayo en el PC: con el filtro en «No», SIE no mostró la
+    HUS566059. En la grabación de Yesid, la búsqueda que la encontró fue la que hizo
+    después de «Limpiar»: solo la factura, sin tocar el filtro. Eso hace el robot.
+
+    Si SIE no la muestra, o muestra más de una, no se adivina: la mira una persona, con el
+    pantallazo de la búsqueda."""
     _menu(page).first.click()
     campo = page.locator(CAMPO_FACTURA)
     campo.wait_for(state="visible", timeout=ESPERA_MS)
+    limpiar = page.get_by_role("button", name=re.compile(r"Limpiar"))
+    if limpiar.count():
+        limpiar.first.click()
+        page.wait_for_timeout(800)  # SIE vuelve a pintar el formulario de búsqueda
     campo.fill(corta)
-    filtro = page.locator(FILTRO)
-    if filtro.count() and not _escoger(page, filtro, "No"):
-        logger.warning("  (el filtro de la búsqueda no trae «No»: se busca sin él)")
     page.get_by_role("button", name=re.compile(r"Buscar")).click()
     editar = page.get_by_role("button", name=re.compile(r"para editar"))
     try:
         editar.first.wait_for(state="visible", timeout=ESPERA_MS)
     except Exception as e:  # noqa: BLE001
+        ruta = pantallazo(page, corta, evidencias, "BUSQUEDA") if evidencias else ""
         raise RequierePersona(
-            f"SIE no muestra la factura {corta} en «{MENU_RESPUESTA}» con el filtro en «No». "
-            "Puede que ya esté respondida: mírela en SIE."
+            f"SIE no muestra la factura {corta} en «{MENU_RESPUESTA}». Puede que ya esté "
+            "respondida: mírela en SIE." + (f" Pantallazo de la búsqueda: {ruta}" if ruta else "")
         ) from e
     if editar.count() != 1:
         raise RequierePersona(
@@ -554,7 +561,7 @@ def radicar(page, fila: dict, avisar: Optional[Callable[[], None]] = None) -> tu
     finally:
         cola.cerrar()
 
-    abrir_la_factura(page, corta)
+    abrir_la_factura(page, corta, evidencias)
     campos = campos_de_los_renglones(page, cuantos)
     for n, campo in enumerate(campos, start=1):
         llenar_renglon(page, campo, escrito, n)
@@ -583,7 +590,7 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
     corta = factura_corta(factura)
     escrito = revisar_renglones(datos.get("renglones"))
     cuantos = len(datos["renglones"])
-    abrir_la_factura(page, corta)
+    abrir_la_factura(page, corta, evidencias)
     campos = campos_de_los_renglones(page, cuantos)
     llenar_renglon(page, campos[0], escrito, 1)
     lleno = pantallazo(page, corta, evidencias, "ENSAYO")
@@ -604,7 +611,7 @@ def ensayar(page, datos: dict, evidencias: Path) -> int:
         encoding="utf-8",
     )
 
-    abrir_la_factura(page, corta)  # salir sin «Enviar» y volver a abrirla
+    abrir_la_factura(page, corta, evidencias)  # salir sin «Enviar» y volver a abrirla
     queda = en_un_renglon(page.locator(OBSERVACIONES).first.input_value())
 
     logger.info("\n── ENSAYO TERMINADO (no se envió nada) ──")

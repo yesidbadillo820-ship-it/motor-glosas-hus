@@ -75,6 +75,11 @@ su renglón además del párrafo. Él: «que sea solo con la observacion de la e
 Con el PDF radicable que mandó se comprobó que los 5 conceptos traen el mismo párrafo. Desde
 ahí el robot escribe solo ese párrafo en los 13 campos, y si los días no coinciden, no envía.
 
+**El segundo ensayo, a las 13:45.** Con el PR #1466 en el PC, el robot entró a SIE y no
+encontró la factura con el filtro en «No». En la grabación, Yesid había puesto ese filtro,
+pero después oprimió «Limpiar» y buscó solo la factura, y así la encontró. Ahora el robot
+hace eso mismo, y si no la encuentra deja el pantallazo de la búsqueda.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -185,3 +190,7 @@ entidad»).
   - `static/v2/v2-bandeja.js`: el error del robot ya no sale con «..»;
   - `tests/test_tools/test_radicar_glosas_dusakawi.py`: 38 pruebas, con el párrafo que
     escribe el motor y el cuadro de cada concepto.
+- **La búsqueda de SIE (después del segundo ensayo):** `tools/radicar_glosas_dusakawi.py`
+  oprime «Limpiar» y busca solo la factura, sin tocar el filtro (se quitó `FILTRO`). Si no
+  la encuentra, deja el pantallazo «BUSQUEDA». En el SIE imitado, el filtro en «No» esconde
+  la factura, como en el PC. Hay 39 pruebas.
