@@ -322,8 +322,9 @@ class TestElCanal:
         de la ficha y no hay aviso de que diga otra cosa."""
         f = _ficha("PROTEGER EPS", "901543211", [])
         primero = _campo(f, "canal")["renglones"][0]
-        assert "GENESIS" in primero["texto"]
-        assert primero["archivo"] == pp.ARCHIVO_FICHA_DE_ENTIDADES
+        # Desde el 09-12-2026 (P-263) con el robot del motor, como FOMAG.
+        assert primero["texto"] == "En el portal GENESIS, con el robot del motor."
+        assert primero["archivo"] == pp.ARCHIVO_PORTALES
         assert not any("P-252" in a for a in f["avisos"])
 
 

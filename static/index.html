@@ -34383,12 +34383,16 @@ var RAD_PORTALES = [
   {id: 'FOMAG', nombre: 'FOMAG (Horus)', color: '#be123c'},
   // 09-12-2026 (G-63): «se radique todo desde el motor». En SIE el robot pone en cada
   // renglón la respuesta y la observación, sube el PDF y oprime «Enviar».
-  {id: 'DUSAKAWI', nombre: 'DUSAKAWI (SIE)', color: '#a16207'}
+  {id: 'DUSAKAWI', nombre: 'DUSAKAWI (SIE)', color: '#a16207'},
+  // 09-12-2026 (P-263, G-73): «Se construye, como el de Horus». En GENESIS el robot busca
+  // la NG, llena «Gestionar Glosa» (escrito, aceptado, CUV, .zip y .json) y guarda.
+  {id: 'GENESIS', nombre: 'PROTEGER (GENESIS)', color: '#0369a1'}
 ];
 // Lo que hace el piloto en cada portal, para la pregunta de antes de lanzarlo.
 var RAD_QUE_HACE_EL_PILOTO = {
   FOMAG: 'El robot entra a Horus (si pide «No soy un robot», márquelo usted en la ventana que se abre), escribe la respuesta de esa factura renglón por renglón —código, escrito, valores y el PDF—, la guarda y se detiene.',
-  DUSAKAWI: 'El robot entra a SIE con la clave guardada en el PC, abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y la observación del motor, sube el PDF en «Soportes Adicionales», oprime «Enviar» y se detiene.'
+  DUSAKAWI: 'El robot entra a SIE con la clave guardada en el PC, abre la factura en «Respuesta Glosa 1», pone en cada renglón «Glosa 996 (GI = 0)» y la observación del motor, sube el PDF en «Soportes Adicionales», oprime «Enviar» y se detiene.',
+  GENESIS: 'Antes, abra en el PC el Chrome de GENESIS (tools\\ABRIR_CHROME_GENESIS.cmd) y entre con su usuario. El robot usa esa sesión: busca la NG de la factura, llena «Gestionar Glosa» con el escrito, lo aceptado, el CUV, el PDF y el RIPS, guarda y se detiene.'
 };
 
 // 20-11-2026 (PN-65): el gestor también manda al libro las respuestas de SUS
