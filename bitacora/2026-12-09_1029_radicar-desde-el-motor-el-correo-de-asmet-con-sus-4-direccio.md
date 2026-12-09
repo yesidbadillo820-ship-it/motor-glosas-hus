@@ -29,6 +29,17 @@ Lo que se hizo:
   con el correo de Cartera. Se juntó la principal y se resolvieron los choques en la guía,
   en DECISIONES y en una prueba.
 
+**Radicada desde el motor el 09-12-2026, a las 11:06.** Se fusionó el PR #1459 y el motor
+del PC se actualizó. La HUS0000565486 salió con «Enviar a ASMET SALUD» y el GI-33-5826-2026:
+- de glosasydevoluciones@hus.gov.co a las cuatro direcciones;
+- asunto «NOTIFICACION RESPUESTA GLOSA INICIAL GI-33-5826-2026 ASMET SALUD EPS SAS»;
+- adjunto HUS0000565486.pdf;
+- Gmail contestó 200 OK (SENT).
+
+La carpeta del GI que mandó Yesid trae la constancia, el .eml y el PDF. Claude la revisó, y
+el PDF del GI trae la carátula y los dos folios: $ 166.600 objetado, $ 0 aceptado. El zip no
+se sube al repo, porque trae el nombre del paciente.
+
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
 - el motor la marca extemporánea: ASMET glosó el 23-11, 31 días hábiles después de la
@@ -38,9 +49,12 @@ Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
   «Analizar glosa».
 
 #### PENDIENTE
-- Enviar la HUS0000565486 de ASMET desde «Marcar radicada» cuando el arreglo esté en el
-  PC. Es el primer correo a ASMET desde el motor, así que primero va «Enviar una prueba
-  al buzón».
+- Anotar el GI-33-5826-2026 de la HUS0000565486 en el control de Cartera y en el registro
+  de GI de Yesid.
+- El escrito de la HUS0000565486 dice «32 días hábiles» y la tarjeta de plazos de la
+  Bandeja dice 31. Con el calendario del motor, del 06-10 al 24-11 son 32 y al 23-11 son
+  31: el escrito contó hasta un día después de la fecha de la objeción. Las dos cuentas
+  pasan de 20, así que no cambia la defensa. Falta ver de dónde sale el 24-11.
 - Las otras 10 de la lista A (ver LO QUE SIGUE), y las de las listas B y C:
   - **B, ya radicadas por fuera del motor y sin marcar:**
     - POSITIVA 573099 (GI 5794, NO LISTO: va por «Marcar radicada» con motivo);
