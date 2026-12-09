@@ -15881,14 +15881,28 @@ def _con_el_acuerdo_de_voluntades(
         return argumento, False
 
 
+def _frase_del_codigo_de_la_entidad(dato) -> str:
+    """La frase de P-60 para el texto fijo, o "" sin el dato."""
+    if dato is None:
+        return ""
+    from app.services.codigo_soat_de_la_entidad import frase_para_el_escrito
+
+    return frase_para_el_escrito(dato)
+
+
 def generar_texto_injustificada(
     eps: str,
     codigo: str = "",
     valor: str = "",
     texto_contextual: str = "",
     fecha_hecho=None,
+    codigo_de_la_entidad: str = "",
 ) -> str:
     """Argumento fijo para glosas de tarifas SIN contrato pactado.
+
+    09-12-2026 (P-60, G-73): `codigo_de_la_entidad` es la frase de
+    `codigo_soat_de_la_entidad.frase_para_el_escrito` (con qué código SOAT liquidó
+    la entidad). Va después del «EN TERCER LUGAR». Vacía, el texto queda como antes.
 
     NOTA (mayo 2026 - directiva Yesid): el nombre de la función se mantiene
     por compatibilidad pero el texto generado YA NO USA la palabra
@@ -15983,6 +15997,7 @@ def generar_texto_injustificada(
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
+        f"{(codigo_de_la_entidad.strip() + ' ') if codigo_de_la_entidad else ''}"
         # 16-09-2026 — LA TARIFA VA ANTES QUE LAS NORMAS. Del acta de
         # conciliación del 2-3 de septiembre: 146 renglones objetados, CERO
         # levantados, y el motivo más repetido del auditor de la EPS es «NO SE
@@ -17587,6 +17602,51 @@ class GlosaService:
         except Exception as _e_un:  # noqa: BLE001 — sin el dato, como antes
             logger.debug(f"[UNIDADES] no aplicado: {_e_un}")
 
+        # 09-12-2026 (P-60, G-73): con qué código SOAT liquidó la entidad, si la tabla
+        # del motor lo dice sin dudas (`codigo_soat_de_la_entidad`). La IA lo recibe
+        # como dato, y el texto fijo de tarifa lo pega tal cual. No es una red.
+        # Solo con la fecha cierta del servicio (la del RIPS): la del formulario no es
+        # la del servicio (P-45), y con ella el escrito no afirma la tarifa del
+        # contrato (MG-12). La tabla del año y el porcentaje salen de esa fecha.
+        _soat_de_la_entidad = None
+        if prefijo == "TA" and _fecha_servicio_cierta is not None:
+            try:
+                from app.main import _extraer_cups_servicio as _extcups_p60
+                from app.services.codigo_soat_de_la_entidad import para_el_analisis
+
+                _cups_p60, _ = _extcups_p60(_texto_del_cups, "")
+                # Lo reconocido sale de `info_tarifa`; si el motor no halló la fila de
+                # la tarifa, de la glosa misma, con el mismo lector y las mismas unidades.
+                _info_p60 = info_tarifa
+                if not (
+                    isinstance(_info_p60, dict)
+                    and float(_info_p60.get("valor_reconocido") or 0) > 0
+                ):
+                    from app.utils.parsers_glosa import _extraer_valores_glosa as _valores_p60
+
+                    _texto_p60 = tramo_del_principal or texto_base
+                    _vals_p60 = _valores_p60(_texto_p60, cups=_cups_p60)
+                    _info_p60 = _con_las_unidades(
+                        {
+                            "encontrada": True,
+                            "valor_facturado": _vals_p60.get("facturado", 0.0),
+                            "valor_reconocido": _vals_p60.get("reconocido", 0.0),
+                        },
+                        _texto_p60,
+                        valor_raw,
+                    )
+                _soat_de_la_entidad = para_el_analisis(
+                    _info_p60, _cups_p60, data.eps, _fecha_servicio_cierta
+                )
+                if _soat_de_la_entidad is not None:
+                    logger.info(
+                        f"[SOAT-DE-LA-ENTIDAD] {codigo_det}: liquidó con el "
+                        f"{_soat_de_la_entidad.codigo_entidad}; corresponde el "
+                        f"{_soat_de_la_entidad.codigo_hospital}"
+                    )
+            except Exception as _e_p60:  # noqa: BLE001 — sin el dato, como antes
+                logger.debug(f"[SOAT-DE-LA-ENTIDAD] no calculado: {_e_p60}")
+
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
         if concepto_sin_glosa(texto_base, codigo_det, valor_raw):
@@ -18076,6 +18136,7 @@ class GlosaService:
                 valor_raw,
                 texto_contextual=texto_base,
                 fecha_hecho=_fecha_servicio,
+                codigo_de_la_entidad=_frase_del_codigo_de_la_entidad(_soat_de_la_entidad),
             )
             tipo_glosa = "TA_TARIFA"
 
@@ -19323,6 +19384,12 @@ class GlosaService:
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
             user_prompt = user_prompt + _instruccion_principal
+            # 09-12-2026 (P-60, G-73): el código SOAT con que liquidó la entidad, como
+            # dato de la tabla del motor, con la frase que la IA copia tal cual.
+            if _soat_de_la_entidad is not None:
+                from app.services.codigo_soat_de_la_entidad import dato_para_la_ia
+
+                user_prompt = user_prompt + dato_para_la_ia(_soat_de_la_entidad)
             # 06-10-2026 (HUS0000538275; decisiones de Yesid) — dos datos que le
             # faltaban a la IA, no redes: cuánto aceptó el auditor, y qué es el
             # servicio glosado cuando es material quirúrgico.
@@ -26308,6 +26375,27 @@ class GlosaService:
                 ]
         except Exception as _e_vo:  # noqa: BLE001 — sin el aviso, como antes
             logger.debug(f"[VALOR-AUSENTE] aviso no aplicado: {_e_vo}")
+
+        # 09-12-2026 (P-60, G-73): si el motor halló con qué código SOAT liquidó la
+        # entidad y el escrito no lo dice, se avisa con la frase para pegarla. Es un
+        # aviso, no un NO LISTO: el escrito no queda mal por callarlo.
+        try:
+            if _soat_de_la_entidad is not None:
+                from app.services.codigo_soat_de_la_entidad import (
+                    el_escrito_lo_dice,
+                    frase_para_el_escrito,
+                )
+
+                _arg_p60 = _solo_texto_argumento(dictamen or "") or ""
+                if _arg_p60.strip() and not el_escrito_lo_dice(_arg_p60, _soat_de_la_entidad):
+                    _correcciones = list(locals().get("_correcciones") or []) + [
+                        "OJO: el escrito no dice con qué código SOAT liquidó la entidad. "
+                        "La tabla del motor lo halló; agréguelo con «✍ Corregir a mano»: «"
+                        + frase_para_el_escrito(_soat_de_la_entidad)
+                        + "»"
+                    ]
+        except Exception as _e_p60a:  # noqa: BLE001 — sin el aviso, como antes
+            logger.debug(f"[SOAT-DE-LA-ENTIDAD] aviso no aplicado: {_e_p60a}")
 
         # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
         # también los de salida temprana: el texto fijo y el dictamen directo
