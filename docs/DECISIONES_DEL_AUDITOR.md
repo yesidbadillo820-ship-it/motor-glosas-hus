@@ -3076,6 +3076,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
   factura no se usa. *(09-12-2026 · `tools/adres/generar_fur_servicios.py`
   (`codigo_soat`) · `tests/test_tools/test_generar_fur_servicios.py` ·
   `bitacora/2026-12-07_1101_plantillas-furips-a-json.md`)*
+- **AD-31 · El FUR y el FUR de servicios se revisan en el motor antes de subirlos.**
+  Yesid no encontró la pantalla del prevalidador del ADRES, donde se iba a subir el
+  Excel del piloto de la HUS593343. Claude propuso revisarlos en el «Validador ADRES»
+  del motor, y él dijo, el 09-12-2026: «si hagalo porque no encontre esa pantalla de
+  prevalidador». → *Sin preguntar:* la revisión está en «Validadores», pestaña
+  «ADRES (FURIPS)», cuadro «Revisar el FUR y el FUR de servicios (Excel)», y no
+  guarda nada. Qué revisa lo propuso Claude, y sale de lo que se puede mostrar:
+  - las dos plantillas que subió el 07-12-2026;
+  - las fechas y las cuentas;
+  - la tabla oficial CUPS→SOAT (AD-30);
+  - el RIPS de la factura en net22, si el motor lo alcanza.
+
+  Lo que no puede revisar (los valores permitidos de cada campo del FUR) lo dice en
+  «No se revisó», y está en P-312. *(09-12-2026 · `app/services/prevalidador_fur.py` ·
+  `static/v2/v2-validadores.js` · `tests/test_services/test_prevalidador_fur.py` ·
+  `bitacora/2026-12-09_0908_revisar-el-fur-en-el-validador-adres.md`)*
 
 ### 5.5 Otras entidades
 
@@ -12117,6 +12133,14 @@ aquí y pasa a su frente.
     - el motor no cambia ninguna cifra.
 
   *(06-11-2026 · lo vio Claude al revisar las tres · decide Yesid)*
+- **P-312 · El diccionario oficial del FUR: los valores permitidos de cada campo.**
+  El cuadro «Revisar el FUR y el FUR de servicios» del motor (AD-31) revisa la
+  forma, las fechas y las cuentas. No sabe qué códigos admite cada campo del FUR
+  (por ejemplo, `Naturaleza_del_evento` o `Condicion_victima`), porque el motor no
+  tiene ese diccionario y no se inventa. *Mientras tanto:* el cuadro lo dice en «No
+  se revisó». Con el diccionario oficial del ADRES (o el del prevalidador), se
+  agregan esas reglas. *(09-12-2026 · lo vio Claude al armar la revisión · lo
+  consigue Yesid)*
 
 ### Motor de Glosas
 

@@ -692,6 +692,34 @@ class ValidacionAdresIniciadaOut(BaseModel):
     descartados: list[str] = []
 
 
+class HallazgoFurOut(BaseModel):
+    """Un hallazgo de la revisión del FUR: dónde, qué pasa y cómo se arregla."""
+
+    donde: str
+    que: str
+    como: str = ""
+    nivel: str = "ERROR"  # ERROR o AVISO
+
+
+class RevisionFurOut(BaseModel):
+    """La revisión del Excel del FUR y del FUR de servicios (09-12-2026,
+    `app/services/prevalidador_fur.py`)."""
+
+    veredicto: str  # SIN_REPAROS, CON_ADVERTENCIAS o CON_ERRORES
+    titulo: str
+    factura: str = ""
+    nit: str = ""
+    servicios: int = 0
+    valor: float = 0.0
+    errores: int = 0
+    avisos: int = 0
+    fur: list[HallazgoFurOut] = []
+    ser: list[HallazgoFurOut] = []
+    cruce: list[HallazgoFurOut] = []
+    revisado: list[str] = []
+    no_revisado: list[str] = []
+
+
 class ContratoOut(BaseModel):
     """Un contrato del banco contractual.
 

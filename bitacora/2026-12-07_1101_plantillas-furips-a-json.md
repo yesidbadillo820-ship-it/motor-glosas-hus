@@ -123,6 +123,9 @@ lo hacía así desde el #1443; no hubo que cambiar código.
 
 - Subir ese único Excel al prevalidador, como piloto de 1, y ver qué contesta. Si lo
   acepta, el robot queda probado con un caso real (mandamiento 12).
+  - 09-12-2026: Yesid no encontró esa pantalla. Mientras tanto, el motor revisa el
+    Excel antes de subirlo (AD-31,
+    `bitacora/2026-12-09_0908_revisar-el-fur-en-el-validador-adres.md`).
 
 #### LO QUE SIGUE
 
