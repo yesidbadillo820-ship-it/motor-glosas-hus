@@ -33,7 +33,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 VERIFICAR = RAIZ / "scripts" / "verificar.sh"
 
 # Si faltaran estas, el gate se pondría a instalarlas con pip, o sea a la red.
-_DEPENDENCIAS = ("fastapi", "sqlalchemy", "pytest", "pdfplumber")
+# pytest_cov desde el 07-12-2026: la batería mide la cobertura de glosa_service.py.
+_DEPENDENCIAS = ("fastapi", "sqlalchemy", "pytest", "pdfplumber", "pytest_cov")
 
 pytestmark = pytest.mark.skipif(
     os.name == "nt"
@@ -91,6 +92,7 @@ def _gate(
     version_ruff: str = "",
     version_python_ruff: str = "",
     pip_falla: bool = False,
+    piso_falla: bool = False,
 ) -> tuple[subprocess.CompletedProcess, list[str], list[str]]:
     """Corre verificar.sh y devuelve la corrida, las llamadas a la preparación
     y las de pytest.
@@ -98,7 +100,10 @@ def _gate(
     `ruff_fijo` escribe la versión fija del CI; `version_ruff` y
     `version_python_ruff` son lo que contestan `ruff --version` y
     `python3 -m ruff --version` (vacío: el primero no dice versión y el segundo
-    no está). Las instalaciones de ruff con pip quedan en `pip.log`."""
+    no está). Las instalaciones de ruff con pip quedan en `pip.log`.
+
+    `tools/piso_de_cobertura.py` (07-12-2026) solo anota que lo llamaron, en
+    `piso.log`, y sale con error si `piso_falla`."""
     repo = tmp_path / "repo"
     (repo / "scripts").mkdir(parents=True)
     if ruff_fijo:
@@ -143,6 +148,10 @@ def _gate(
         '  echo "$*" >> "$REGISTRO_PIP"\n'
         f"  exit {1 if pip_falla else 0}\n"
         "fi\n"
+        'if [ "$1" = "tools/piso_de_cobertura.py" ]; then\n'
+        '  echo "$*" >> "$REGISTRO_PISO"\n'
+        f"  exit {1 if piso_falla else 0}\n"
+        "fi\n"
         f'exec "{sys.executable}" "$@"\n',
     )
 
@@ -155,6 +164,7 @@ def _gate(
         SALIDA_PREPARAR="1" if preparar_falla else "0",
         REGISTRO_PYTEST=str(tmp_path / "pytest.log"),
         REGISTRO_PIP=str(tmp_path / "pip.log"),
+        REGISTRO_PISO=str(tmp_path / "piso.log"),
     )
     if entorno_revienta:
         entorno["ENTORNO_REVIENTA"] = "1"
@@ -219,6 +229,32 @@ class TestCuandoNoHaceFalta:
         assert corrida.returncode == 0, _todo(corrida)
         assert preparar == [], preparar
         assert not any("-n auto" in p for p in pytest_), "con --rapido no va la batería"
+
+
+class TestElPisoDeCobertura:
+    """07-12-2026, Fase 1.3 de la auditoría de Yesid: la batería mide la cobertura de
+    glosa_service.py, y `tools/piso_de_cobertura.py` la compara con su piso."""
+
+    def test_la_bateria_mide_y_despues_compara_con_el_piso(self, tmp_path):
+        corrida, _, pytest_ = _gate(tmp_path)
+        assert corrida.returncode == 0 and "VERDE" in corrida.stdout, _todo(corrida)
+        bateria = [p for p in pytest_ if "-n auto" in p]
+        assert bateria and "--cov=app.services.glosa_service" in bateria[0], pytest_
+        assert _lineas(tmp_path / "piso.log") == ["tools/piso_de_cobertura.py"]
+        salida = corrida.stdout
+        assert salida.index("Batería completa") < salida.index(
+            "La cobertura de glosa_service.py no bajó del piso"
+        ), "el piso se mira con la medición de esta batería, no con una vieja"
+
+    def test_si_la_cobertura_bajo_sale_rojo(self, tmp_path):
+        corrida, _, _ = _gate(tmp_path, piso_falla=True)
+        assert corrida.returncode != 0, _todo(corrida)
+        assert "ROJO" in corrida.stdout and "FALLÓ" in corrida.stdout, _todo(corrida)
+
+    def test_con_rapido_no_se_mide(self, tmp_path):
+        corrida, _, _ = _gate(tmp_path, "--rapido")
+        assert corrida.returncode == 0, _todo(corrida)
+        assert _lineas(tmp_path / "piso.log") == [], "sin batería no hay medición que mirar"
 
 
 class TestSinSerAdministrador:

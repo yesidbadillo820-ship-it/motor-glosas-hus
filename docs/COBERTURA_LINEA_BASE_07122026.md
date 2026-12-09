@@ -73,8 +73,12 @@ Dos que se cruzan con la auditoría:
   pruebas solo pasen por uno de sus lados. La de caminos (`--cov-branch`) no se midió.
 - No cuenta lo que corre en otro proceso: el motor que arrancan las pruebas del navegador
   no se mide. En los archivos que solo usan esas pruebas, el número real es más alto.
-- La batería no la mide: medir la hace más lenta, y el gate (`scripts/verificar.sh`) sigue
-  igual. El umbral que no baje es la Fase 1.3 del plan de la auditoría.
+- Cuando se midió esta línea base, la batería no la medía: medir la hace más lenta. El umbral que no baje es la
+  Fase 1.3 del plan de la auditoría, hecha esa misma noche: el gate del contenedor
+  (`scripts/verificar.sh`) mide solo `glosa_service.py` en cada batería, y
+  `tools/piso_de_cobertura.py` sale ROJO si baja de su piso
+  (`tests/golden/piso_de_cobertura.json`). El piso arrancó en esta línea base, 87,7 %,
+  menos 0,3 puntos de margen (`docs/AUDITORIA_DEL_MOTOR_07122026.md`, sección 3b).
 
 ## Cómo se vuelve a medir
 

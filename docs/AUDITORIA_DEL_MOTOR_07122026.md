@@ -9,6 +9,8 @@ está al final (sección 5), para que no se pierda con el chat.
 - Lo que vio de paso, que la auditoría no trae: sección 2.
 - La Fase 0 («esta semana: tapar y medir») se hizo de una vez, por G-71, en la rama
   `opencode/auditoria-fase-0`: sección 3.
+- La Fase 1 (la red del dictamen) se hizo esa misma noche, en la rama
+  `opencode/auditoria-fase-1`: sección 3b.
 - Lo que decide Yesid quedó en P-311 de `docs/DECISIONES_DEL_AUDITOR.md`: sección 4.
 - El plan, con sus casillas, está en `PROYECTO.md`, en «La auditoría del motor».
 
@@ -54,7 +56,8 @@ pueden correrse unos pocos con los cambios que vengan.
 2. **El «1.1 casos de oro» del plan ya existe.** El juego dorado
    (`tests/golden/casos_glosas.json`) tiene 347 papeles reales y corre gratis en cada
    batería (`scripts/verificar.sh`, paso «Juego dorado»), desde el 21-09-2026 (CLAUDE.md,
-   «Cada caso real se graba»). Lo que sí falta de la Fase 1 es 1.2 y 1.3.
+   «Cada caso real se graba»). Lo que sí faltaba de la Fase 1 era 1.2 y 1.3 (hechos esa
+   misma noche, sección 3b).
 3. **«No se ejecutó la suite completa: tardaría más de lo que permite este espacio».**
    Aquí corre entera en 19 minutos, y en el PC, con `tools\VERIFICAR.cmd`.
 
@@ -70,6 +73,44 @@ pueden correrse unos pocos con los cambios que vengan.
 
 Cada arreglo se deshizo una vez a propósito, y las pruebas lo notaron (4 de 4).
 
+## 3b. La Fase 1, hecha (07-12-2026 en la noche, rama `opencode/auditoria-fase-1`)
+
+Yesid escribió «Sigue» después del informe de esa tarde. Claude lo entendió como seguir con
+lo pendiente, sin parar (G-71). Dónde entra el plan frente a F14 sigue siendo de él (P-311,
+punto 1): F14 necesita el PC, y esta fase no la estorba.
+
+| # | Qué pedía | Qué se hizo | Cómo se comprueba |
+|---|---|---|---|
+| 1.1 | 10 a 15 casos reales guardados como «casos de oro» | Ya existía: el juego dorado, con 347 papeles reales (sección 2, punto 2) | `tests/test_golden_set.py`, paso «Juego dorado» del gate |
+| 1.2 | Congelar lo que entra y lo que sale de `analizar` | `tools/contrato_de_analizar.py` saca el contrato del código (el formulario de `/analizar` y `/analizar/async`, `GlosaInput`, la firma de `GlosaService.analizar`, `GlosaResult`) y de siete análisis de ensayo con la IA fingida (la forma de la respuesta real, con las llaves de cada recuadro y sin valores). Lo guarda `tests/golden/contrato_de_analizar.json` | `tests/test_api/test_el_contrato_de_analizar.py`: si cambia un campo, dice cuál y cómo regrabar. Comprueba también que cada campo que manda la pantalla lo reciba la ruta |
+| 1.3 | Medir la cobertura de `glosa_service.py` y un umbral que no baje | El gate del contenedor (`scripts/verificar.sh`) corre la batería midiendo ese archivo, y `tools/piso_de_cobertura.py` la compara con el piso de `tests/golden/piso_de_cobertura.json` | Si baja del piso, el gate sale ROJO. Medido el 07-12 en la batería de este cambio: 87,70 % (7.129 de 8.129 renglones), igual que la línea base. Piso: 87,3 % |
+
+**Lo que cubre el contrato, y lo que no.**
+
+- Cubre los nombres, los tipos, si son obligatorios, los valores por defecto, los límites
+  (como los 50.000 caracteres del texto de la glosa) y las reglas que limpian lo que entra.
+  De lo que sale, cubre las llaves de cada recuadro (`confianza`, `auto_pilot`,
+  `evidencia_soportes`…), que el código declara como un diccionario suelto.
+- No cubre los valores: lo que dice el escrito lo cuida el juego dorado (1.1).
+- No entran «Re-analizar» (`/glosas/{id}/reanalizar`) ni el CSV de `/analizar/masivo`.
+  Las dos llegan al mismo `GlosaService.analizar`, cuya firma sí está; si se quieren,
+  se agregan igual.
+- Los análisis de ensayo no tocan nada del equipo: la carpeta de soportes del hospital se
+  cambia por una vacía, y el quality gate y los campos estructurados van apagados. Así la
+  forma sale igual en el contenedor y en el PC.
+
+**Lo que cuesta el piso.** Medir alarga la batería. En los 313 archivos de pruebas de
+servicios que más usan `glosa_service.py` (9.983 pruebas), de 155 s a 191 s (07-12). En la batería completa del gate,
+en el mismo contenedor y el mismo commit, de 20 min 46 s sin medir a 24 min 5 s midiendo: 3 min 19 s más (16 %). Por eso el gate del PC no la mide (P-311, punto 5).
+
+**Cómo se probó.** Se dañó a propósito el contrato de cinco maneras: un campo de
+`GlosaResult` con otro nombre, el tope del texto de la glosa en 5.000, la ruta asíncrona
+sin `concepto_id`, una llave del recuadro de riesgo con otro nombre y una regla de
+`GlosaInput` quitada. La prueba lo notó las cinco veces. Con el piso, otras cinco: el gate
+sin medir, el gate sin comparar, una baja que no frena, un `--subir` que baja el piso y el
+gate del PC sin su nota. También las notaron las pruebas (`tests/test_tools/test_piso_de_cobertura.py`
+y `tests/test_tools/test_verificar_prepara_herramientas.py`).
+
 ## 4. Lo que decide Yesid (P-311)
 
 1. **Dónde entra este plan**: antes de F14 (la medición de cierre del plan único), después,
@@ -80,6 +121,8 @@ Cada arreglo se deshizo una vez a propósito, y las pruebas lo notaron (4 de 4).
    gestor lo note. Los 480 se pusieron porque con 60 los gestores quedaban «zombis» a mitad
    de turno (10-06-2026, `app/core/config.py:89`).
 4. **Fase 4, SQLite o PostgreSQL**: el plan ya dice que se decide con los números de 4.2.
+5. **El piso de cobertura en el PC** (sección 3b): si `tools\VERIFICAR.cmd`
+   también lo mide. Hoy solo el gate del contenedor.
 
 ## 5. El texto de la auditoría, tal como lo mandó Yesid
 
