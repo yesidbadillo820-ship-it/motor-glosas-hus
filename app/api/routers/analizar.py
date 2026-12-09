@@ -4678,8 +4678,8 @@ async def preview_glosa(
     # P-143 (G-73): lo objetado en negativo se avisa primero, como en la importación.
     try:
         aviso_valor = aviso_valor_objetado_negativo(texto) or aviso_valor
-    except Exception:  # noqa: BLE001 — un aviso nunca tumba la vista previa
-        pass
+    except Exception as _e_neg:  # noqa: BLE001 — un aviso nunca tumba la vista previa
+        logger.warning(f"[PREVIEW] no se pudo mirar si lo objetado es negativo: {_e_neg}")
 
     contrato_info = None
     eps_para_contrato = eps_form or eps_detectada
