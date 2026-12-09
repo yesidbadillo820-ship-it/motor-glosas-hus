@@ -1,13 +1,13 @@
 {
   "_que_es": "El piso de cobertura de app/services/glosa_service.py: el porcentaje de sus renglones que recorre la batería no puede bajar de aquí. Fase 1.3 de la auditoría del motor de Yesid (07-12-2026). Lo compara tools/piso_de_cobertura.py después de la batería del gate (scripts/verificar.sh). El piso solo sube, con --subir.",
   "archivo": "app/services/glosa_service.py",
-  "piso": 87.4,
+  "piso": 87.5,
   "margen": 0.3,
   "medido": {
-    "porcentaje": 87.73,
-    "renglones": 8153,
-    "sin_recorrer": 1000,
+    "porcentaje": 87.82,
+    "renglones": 8176,
+    "sin_recorrer": 996,
     "fecha": "08-12-2026",
-    "commit": "2d0f605b4"
+    "commit": "2600e9850"
   }
 }
