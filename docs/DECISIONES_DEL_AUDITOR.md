@@ -3547,6 +3547,22 @@ fue precisando. Lo propio de cada entidad está en su frente.
       INICIAL y en la L de RATIFICADA. Una celda que ya trae algo no se cambia
       (P-197).
     *(`bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
+  - *09-12-2026 (Yesid, chat y preguntas con opciones):* el control de noviembre se
+    llenó con su registro `GI - GR - DEV.xlsx`. Él dijo a qué entidad fue cada GI: «si
+    coloque 5780 para mundial, 5781 bolivar, 5782 ppl, 5783 salud mia, 5784 salud total,
+    5785 sanitas, 5808 dispensario, 5803 famisanar, 5794 positiva, 5795 seguros, 5796
+    dispensario». En las preguntas con opciones escogió:
+    - para Salud Total, «PLATAFORMA». Su RTAGLOSA se sube al servidor de la entidad.
+      Los demás gestores escriben CORREO;
+    - para la HUS0000577180 (SALUD MIA, GI-33-5783), «Dejar la de Karen así». En el
+      control está a nombre de KAREN ORTIZ, con el GI-19-5757-2026.
+
+    → *Sin preguntar:*
+    - en el control, el medio de notificación de Salud Total es PLATAFORMA;
+    - la fila de otro gestor que ya trae su GI no se cambia, aunque Yesid haya sacado
+      otro GI para esa factura (como en P-197).
+
+    *(`bitacora/2026-12-09_0939_los-gi-de-yesid-en-el-control-de-noviembre.md`)*
 - **OT-11 · FAMISANAR: el OBJECIONES del botón se cruza otra vez completo.** El
   04-11-2026 Yesid mandó el OBJECIONES del lote del 28-10 ya armado (760
   renglones, 22 facturas, $87.466.639) con 62 SLNSERPRO vacíos, y el export de
@@ -12148,6 +12164,10 @@ aquí y pasa a su frente.
 
   *(11-11-2026 · lo vio Claude al llenar el control · decide Yesid ·
   `bitacora/2026-11-11_1437_los-gi-y-gr-de-noviembre-a-su-carpeta-de-z-y-al-control-del-.md`)*
+  - *09-12-2026, control de noviembre:* la HUS0000577180 (SALUD MIA) está a nombre de
+    KAREN ORTIZ y ya trae el GI-19-5757-2026, y Yesid había sacado el GI-33-5783 para ella.
+    Escogió «Dejar la de Karen así» (OT-10). Lo de las celdas vacías de P-197 sigue sin
+    decidir.
 - **P-176 · MUTUAL SER: DGH y el portal no tienen las mismas glosas.** En el
   portal, cada servicio de la 572027, la 572544 y la 572525 trae dos glosas: la AU,
   por el total del servicio, y la TA, por la tarifa. En DGH, Cartera registró una
