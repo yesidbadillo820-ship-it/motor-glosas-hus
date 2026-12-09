@@ -587,6 +587,11 @@ def _con_la_venta_frenada(foto: dict) -> None:
     next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"] = True
 
 
+def _con_la_venta_sin_frenar(foto: dict) -> None:
+    """A las 08:36 del 09-12 la temporalidad mayor frenaba: la etiqueta de la venta sí decía «frenada»."""
+    del next(e for e in foto["etiquetas"] if e["nombre"] == "Venta posible <")["frenada"]
+
+
 @pytest.mark.parametrize(
     "foto",
     [
@@ -596,6 +601,7 @@ def _con_la_venta_frenada(foto: dict) -> None:
         _alterada("13:50", lambda f: f["tablero"].update(filtros=["temporalidad mayor"])),
         _alterada("10:58", lambda f: f["etiquetas"].append({"nombre": "TP1", "precio": 3700.0})),
         _alterada("08:47", _con_la_venta_frenada),
+        _alterada("08:36", _con_la_venta_sin_frenar),
     ],
     ids=[
         "14:30 como el script viejo",
@@ -604,10 +610,12 @@ def _con_la_venta_frenada(foto: dict) -> None:
         "13:50 sin el horario",
         "10:58 con un TP1 que no hay",
         "07-12 08:47 con la venta frenada",
+        "09-12 08:36 con la venta sin frenar",
     ],
 )
 def test_con_lo_que_mostraba_el_script_viejo_las_fotos_fallan(grafico_real, foto: dict):
     """La prueba de las fotos no pasa «por pasar»: con lo que mostraban los scripts viejos a las 14:30 y a las
-    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que no decía), falla."""
+    15:22, o con un número, un filtro o una etiqueta que la foto no tenía (o un «frenada» que decía o no decía),
+    falla."""
     with pytest.raises(AssertionError):
         _comparar_con_la_foto(grafico_real, foto)

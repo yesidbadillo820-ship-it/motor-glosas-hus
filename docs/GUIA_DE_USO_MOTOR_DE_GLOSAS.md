@@ -52,7 +52,7 @@ pantalla; aquí va el resumen.
 | **Subir Excel** | Desde el 17-11-2026, coordinación puede quitar de la lista un proceso subido de más, y el libro repetido lo dice. Desde el 19-11-2026, la «Importación masiva» toma la fecha de recepción del libro cuando el lote no la trae, y por encima del tope de costo pide confirmarlo. Al subir un libro de recepción, las glosas sin fecha la reciben solas. Desde el 03-12-2026 recibe también el ZIP de VCO de COOSALUD y arma el paquete completo. | 2.2, 4.1, 4.21 |
 | **Buzón** | La hora de Bogotá, el seguimiento que ya no se borra, y los avisos de plazo salen del Buzón. | 4.2 |
 | **Vencimientos** | Desde el 19-11-2026, las glosas sin fecha de recepción reciben la de su libro, sin inventar ninguna: al analizarlas, al subir un libro o con una herramienta del PC. | 4.8 |
-| **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. | 4.3 y 4.19 |
+| **Validador RIPS y Validador ADRES** | Los arreglos de la prueba en vivo; el RIPS ya no da por vigente la Resolución 2275 de 2023. Desde el 09-12-2026, la pestaña del ADRES trae también el cuadro **Revisar el FUR y el FUR de servicios**, para revisar los dos Excel antes de subirlos. | 4.3 y 4.19 |
 | **Configuración** | Ahora tiene dos pestañas: «Usuarios» y «Mi cuenta». | 4.5 |
 | **Expediente** | Los diez arreglos de la prueba en vivo. | 4.10 |
 | **Radicar respuestas por entidad** | «Por entidad» trae todo lo que está LISTO; el botón se apaga cuando no hay nada que radicar. Desde el 17-11-2026, el canal sale de la ficha del NIT del pagador, y dice «Por confirmar» cuando no la distingue. | 4.13 |
@@ -2165,9 +2165,13 @@ entidad. **Quién la ve:** gestor, coordinación y administración.
 
 **En el menú:** pestaña «ADRES (FURIPS)» de «Validadores» (5 · Facturas nuevas).
 
-**Para qué sirve:** validar las reclamaciones del ADRES (FURIPS 1 y 2) contra la
-Circular 022 de 2023 y cruzar cada una con sus soportes.
+**Para qué sirve:** tiene dos cuadros. El primero valida las reclamaciones del ADRES
+(FURIPS 1 y 2) contra la Circular 022 de 2023 y cruza cada una con sus soportes. El
+segundo, desde el 09-12-2026, revisa el Excel del FUR y el del FUR de servicios antes de
+subirlos al ADRES.
 **Quién la ve:** gestor, coordinación y administración.
+
+**Validar las reclamaciones (FURIPS 1 y 2)**
 
 1. Suba los `FURIPS1*.txt` y `FURIPS2*.txt`, o el ZIP de la carpeta con los soportes
    adentro (RIPS, CUV, XML de la factura, factura y epicrisis).
@@ -2179,11 +2183,53 @@ Circular 022 de 2023 y cruzar cada una con sus soportes.
 
 **Lo que conviene saber:**
 - Si los FURIPS están vacíos, la pantalla lo dice: «no traen ninguna reclamación».
-- Si subió un archivo que no sirve (un Excel, por ejemplo), dice cuál no se tuvo en
-  cuenta.
+- Si subió un archivo que no sirve, dice cuál no se tuvo en cuenta. Si es el Excel del
+  FUR o del FUR de servicios, dice que se revisa en el cuadro de abajo.
 - Puede pasar a otra pantalla mientras valida. Al volver, el resultado sigue ahí.
 - El motor guarda las últimas validaciones. Si se reinicia, hay que volver a subir
   los archivos, y la pantalla lo dice.
+
+**Revisar el FUR y el FUR de servicios (Excel)**
+
+Yesid lo pidió el 09-12-2026 porque no encontró la pantalla del prevalidador del ADRES:
+«si hagalo porque no encontre esa pantalla de prevalidador».
+
+1. Escoja el **FUR** (la plantilla de primera vez, hoja «Prevalidador»), el **FUR de
+   servicios** (la plantilla de hoja «Hoja», la que arma el robot
+   `tools/adres/generar_fur_servicios.py`) o los dos. Solo Excel .xlsx, de hasta 5 MB
+   cada uno.
+2. Oprima **Revisar**. En unos segundos dice «Sin reparos en lo que se pudo revisar»,
+   «Con avisos» o «Con errores». Debajo va cada hallazgo: dónde está (la columna y las
+   filas), qué pasa y cómo se arregla.
+
+Lo que revisa:
+- **La forma de los dos:** el nombre de la hoja, que los títulos sean los de la plantilla
+  y estén en su orden, y que no haya renglones vacíos en medio.
+- **El FUR:** que traiga el NIT y la factura. Las fechas tienen que ser fechas
+  (AAAA-MM-DD) y no pueden ser del futuro, y la vigencia de la póliza no puede estar al
+  revés. La hora va como HH:MM.
+- **El FUR de servicios:**
+  - la cantidad es mayor que cero, y cantidad por valor unitario da el total;
+  - lo reclamado no pasa de lo facturado;
+  - el código SOAT de consultas y procedimientos es el de la tabla oficial CUPS→SOAT
+    del motor (AD-30);
+  - todo es de una sola factura y un solo NIT.
+- **Entre los dos:** que sean de la misma factura y del mismo NIT.
+- **Con el RIPS:** si el motor alcanza el servidor de facturación electrónica (net22),
+  compara lo facturado con el RIPS de la factura: que sume lo mismo y que los CUPS estén
+  en él.
+
+Lo que no revisa, y lo dice en «No se revisó»: los valores permitidos de cada campo del
+FUR (por ejemplo, qué códigos admite la naturaleza del evento). El motor no tiene el
+diccionario oficial del FUR; cuando lo tenga, se agregan.
+
+**Lo que conviene saber:**
+- No guarda nada: revisa lo que se sube y lo muestra.
+- Si el motor no alcanza el servidor de facturación electrónica, el cruce con el RIPS
+  sale en «No se revisó», con el porqué.
+- Un archivo que no abre como Excel lo dice, y pide guardarlo de nuevo como «Libro de
+  Excel».
+- Al pasar a otra pantalla y volver, el resultado sigue ahí.
 
 ### 4.20 Soportes
 

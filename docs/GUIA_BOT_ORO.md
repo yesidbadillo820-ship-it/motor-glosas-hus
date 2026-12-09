@@ -1623,9 +1623,9 @@ entregarlo, y una foto se vuelve un caso del banco, no un script.
 | Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
 | Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
 | Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica y las mismas constantes del script |
-| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (38.856 minutos, del 25-10 al 07-12; con cada foto nueva se agregan las de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.600 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
 | Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
-| Las fotos | Los números de las 6 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, y la del 07-12 a las 08:47) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
+| Las fotos | Los números de las 7 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47 y la del 09-12 a las 08:36) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
 
 Las semanas armadas están para lo que en las semanas reales no pasó: compras de la
 Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
@@ -1647,9 +1647,13 @@ precios se pasaban hasta 0,40. En la del 07-12 llegaron a 0,56, por dos cosas:
   contar. Si las velas del banco empezaran de 1 a 9 días después, el del 07-12
   subiría entre 0,2 % y 0,65 %. No se sabe desde qué día lo cuenta TradingView.
 
+En la del 09-12, lo más lejos fue 0,44: el TP3, que va a 3 stops de la entrada
+(en el banco, la entrada salió 0,19 más abajo y el stop, 2 % más largo), y el SL
+de la Ruptura, a 0,43 (su ATR de 1 hora salió 1,4 % más alto).
+
 Se probó que el banco falla con lo que decía el script viejo a las 14:30 y a las
-15:22, con un precio corrido 1 USD, con un filtro de menos y con un «frenada»
-que la foto no decía.
+15:22, con un precio corrido 1 USD, con un filtro de menos, con un «frenada»
+que la foto no decía y sin el «frenada» que sí decía.
 
 Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
 
@@ -1723,6 +1727,23 @@ según de dónde salgan los precios. Con eso, el resultado puede ser otro, como 
 la venta del 01-12 a las 10:00 (sección 16). El banco no lo revisa, porque no ve
 el Probador. El tablero de las 08:47 cuadra igual: a esa hora, los dos ya
 estaban por fuera.
+
+**La foto de las 08:36 del 09-12.** Entró al banco sin tocar el script: el
+tablero y las 10 etiquetas que se veían dieron lo mismo. Entre las dos fotos, el
+Probador sumó 12 operaciones cerradas, 6 ganadoras y 219,50 USD (el saldo pasó
+de 7.655,62 a 7.875,12). Son 4 entradas de 3 partes cada una, y la réplica tiene
+las mismas 4:
+
+| Entrada | Cómo salió |
+|---|---|
+| Venta del 07-12 a las 08:50 | El TP1 y dos partes en la entrada |
+| Venta del 08-12 a las 08:20 | Las tres partes, hasta el TP3 |
+| Compra del 08-12 a las 09:52 | El TP1 y dos partes en la entrada |
+| Compra del 09-12 a las 08:12 | El TP1 a las 08:14 y dos partes en la entrada a las 08:16 |
+
+Con las distancias de la réplica (las velas de Dukascopy), las 4 darían 222,14
+USD; la diferencia sale del ATR. Por eso la compra de hoy, que en el Probador
+fue de 0,23 lote, en la réplica es de 0,22.
 
 **Cómo se pone.** Igual que en la sección 14:
 

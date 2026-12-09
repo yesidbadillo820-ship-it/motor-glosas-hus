@@ -467,8 +467,13 @@ let validar = { trabajo_id: 't1', archivos: 2, estado: 'EN_COLA', descartados: [
 def test_en_el_navegador_la_pestana_adres_con_lo_que_salio_en_la_prueba(motor_de_prueba):  # noqa: F811
     s = _guion_en_el_navegador(motor_de_prueba, _GUION_ADRES, "validadores_adres.js")
     assert s["errores"] == []
-    # Punto 7: una sola herramienta, de esta página (sin el marco de la de siempre).
-    assert s["paneles"] == ["Validar las reclamaciones (FURIPS 1 y 2)"]
+    # Punto 7: cada herramienta una sola vez, de esta página (sin el marco de la de
+    # siempre). Desde el 09-12-2026 la pestaña tiene también el cuadro del FUR en Excel,
+    # que es del ADRES (Yesid: «si hagalo porque no encontre esa pantalla de prevalidador»).
+    assert s["paneles"] == [
+        "Validar las reclamaciones (FURIPS 1 y 2)",
+        "Revisar el FUR y el FUR de servicios (Excel)",
+    ]
     assert s["marcos"] == 1 and s["hayAutorizaciones"] is False
     assert s["sinArchivos"] == {"avisos": ["Escoja primero los archivos. ✕"], "pedidos": 0}
 
@@ -526,7 +531,7 @@ _GUION_CONSULTA = (
       r[pantalla] = {
         dice: await texto(page, '.empty-state'),
         campos: await page.$$eval('input[type=file]', (xs) => xs.length),
-        botones: await page.$$eval('#vr-revisar, #va-validar, #vu-buscar', (xs) => xs.length),
+        botones: await page.$$eval('#vr-revisar, #va-validar, #vu-buscar, #vf-revisar', (xs) => xs.length),
         pestanas: await page.$$eval('.v2-pestanas a, .v2-pestanas button, [role="tab"]', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim())),
       };
     }
@@ -560,7 +565,8 @@ def test_en_el_navegador_el_rol_de_consulta_no_tiene_validadores(motor_de_prueba
 
     assert len(gestor["enMenu"]) == 1 and gestor["enMenu"][0].startswith("Validadores")
     assert gestor["validador"]["campos"] == 3 and gestor["validador"]["botones"] == 2
-    assert gestor["validador-adres"]["campos"] == 1 and gestor["validador-adres"]["botones"] == 1
+    # Los FURIPS en TXT, y desde el 09-12-2026 el FUR y el de servicios en Excel.
+    assert gestor["validador-adres"]["campos"] == 3 and gestor["validador-adres"]["botones"] == 2
     assert [p.split(" En prueba")[0] for p in gestor["validador"]["pestanas"]] == [
         "RIPS",
         "ADRES (FURIPS)",
