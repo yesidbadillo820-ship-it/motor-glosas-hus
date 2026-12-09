@@ -35,8 +35,28 @@ Por G-72, una foto no trae un script ni un PR propio: se volvieron los casos 8 y
   las 6 velas rojas (sin contar el diferencial ni los deslizamientos de la noticia, y con 103,20 de
   comisión). Pero a las 14:02 el oro rebotó a 3.766,73: con las 30 de las 14:00 eran −14.833,71 USD,
   casi el doble del saldo (7.957,87), y la cuenta no lo aguantaba. Y a las 14:37 las 30 de las 14:00
-  quedaban en cero, y las repartidas, en −15.677. Con su regla del 1 % y el stop del tablero (10,88), el
+  quedaban en cero, y las repartidas, en −15.678. Con su regla del 1 % y el stop del tablero (10,88), el
   lote era 0,07.
+- **Las cuentas, verificadas con TradingCalc** (Yesid lo pidió con `/tradingcalc análisis`). Es una
+  calculadora de trading que da siempre el mismo resultado; su autoprueba pasó 60 de 60. Sus
+  herramientas de divisas no aceptan el oro, así que se usó la lineal (onzas por diferencia de precio),
+  con comisiones en cero, y la del Probador se probó aparte (103,20). Solo se le mandaron números.
+  - Confirmó al centavo +34.353,99, −14.833,71, +18.506,98 (precio promedio 3.742,95) y +1.145,13 de
+    una sola de 0,43. La única corrección: las repartidas, a las 14:37, daban −15.678 y no −15.677.
+  - **Las 30 juntas no se podían abrir** con el saldo del Probador (7.957,87): piden 9.688,50 USD de
+    margen con apalancamiento 1:500, y 48.442,48 con 1:100. Con 1:500 el nivel de margen queda en 82 % y
+    el margen libre en −1.730,63. Además, la cuenta llega a cero si el oro sube a 3.761,40, y a las
+    14:02 tocó 3.766,73. No se sabe con qué apalancamiento está la cuenta de Yesid.
+  - **Las repartidas** no caben con 1:100: las 5 primeras ya piden 8.073,75. Con 1:500 sí caben (las 5
+    primeras piden 1.614,75, y a las 14:07, con todo abierto, el nivel de margen era 274 %), pero había
+    que aguantar las 5 primeras en −2.472,28 a las 14:02. Si no se cerraban a las 14:07, la cuenta
+    llegaba a cero en 3.749,12, y el oro lo pasó a las 14:34 (3.751,52).
+  - Con la regla del 1 % del script y su stop al cierre de la vela de las 14:00 (6,06 USD), el lote era
+    0,13 (13,14 onzas, que bajan a 13). Ese stop (3.761,29) se tocaba a las 14:02: −78,72. Y el script
+    no vendía: la venta estaba frenada por la temporalidad mayor y el horario.
+  - En una descarga nueva de Dukascopy (19:49 UTC), a las 14:39 el oro subió hasta 3.784,32, casi lo
+    que valía al abrir la vela de las 14:00 (3.785,30). Esas velas no se agregaron al banco: entran con
+    la próxima foto.
 - En las velas del banco, desde el 25-10, solo un minuto se movió más: el del viernes 04-12 a las 08:30
   (55,59 USD). Los minutos más bruscos caen casi todos a las 08:30, la hora en que EE. UU. publica sus
   datos.
