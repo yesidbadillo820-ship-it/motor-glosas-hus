@@ -31,13 +31,20 @@ from app.database import Base, get_db
 from app.models.db import ConceptoGlosaRecord, GlosaRecord, UsuarioRecord
 from app.services import exportar_dgh
 
+# Como en el motor: al guardar un concepto contestado, la glosa del libro se pone al día
+# (estado y veredicto). Los oyentes se ponen al importar el módulo; sin esto, la prueba
+# pasaba o no según qué otra prueba lo hubiera importado antes.
+from app.services import respuesta_del_concepto  # noqa: F401,E402
+
 RAIZ = Path(__file__).resolve().parents[2]
 ESCRITO = (
     "<h4>ARGUMENTACIÓN JURÍDICA</h4><p>ESE HUS NO ACEPTA LA GLOSA. La tarifa facturada es la "
     "pactada en el contrato vigente para la fecha del servicio.</p>"
 )
-ACEPTA_TODO = "<p>ESE HUS ACEPTA LA GLOSA EN SU TOTALIDAD.</p>"
-ACEPTA_UNA_PARTE = "<p>ESE HUS ACEPTA GLOSA $ 300 DE LA FACTURA.</p>"
+# Más de 50 letras: con menos, el motor no lo cuenta como escrito y el concepto queda
+# «todavía no tiene respuesta» (`respuesta_del_concepto.MINIMO_DEL_ESCRITO`).
+ACEPTA_TODO = "<p>ESE HUS ACEPTA LA GLOSA EN SU TOTALIDAD, CONFORME A LOS SOPORTES.</p>"
+ACEPTA_UNA_PARTE = "<p>ESE HUS ACEPTA GLOSA $ 300 DE LA FACTURA, CONFORME A LOS SOPORTES.</p>"
 NO_ACEPTA = "<p>ESE HUS NO ACEPTA LA GLOSA FA0101: LA HISTORIA CLINICA SOPORTA LO FACTURADO.</p>"
 
 
