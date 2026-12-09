@@ -1140,6 +1140,36 @@ Para activarlos:
 4. Al poner el robot, el primer aviso dice «OroBot · listo en la cuenta DEMO…».
    Se apagan con el ajuste «Avisar al celular».
 
+**¿Y el robot en el MetaTrader del celular? No se puede** (lo preguntó Yesid
+el 09-12-2026). La app del celular no corre robots (asesores expertos):
+OroBot corre en el MetaTrader 5 de un computador con Windows o de un servidor
+(VPS). Desde el celular sí se puede:
+
+- recibir los avisos de arriba;
+- ver la cuenta demo y sus operaciones, entrando a la misma cuenta;
+- cerrar una operación a mano.
+
+Para que el robot siga con el PC apagado hay que alquilar un servidor:
+
+- **El de MetaQuotes** (hosting virtual). Se alquila desde el MetaTrader 5 del
+  PC: en el Navegador, clic derecho sobre la cuenta (en inglés, «Register a
+  Virtual Server»). Es por un mes como mínimo. El 09-12-2026 su página decía
+  unos 15 USD por un mes, y menos por mes en los planes largos; el precio que
+  vale es el que muestra el terminal al alquilar. OroBot sí se puede subir,
+  porque no usa DLL. Pero:
+  - allá no hay acceso a los archivos, solo a los registros, así que los CSV
+    de la demo no se podrían bajar (se deduce de sus reglas; no se probó);
+  - cuando se cambia un ajuste en el PC, hay que volver a pasarlo al servidor;
+  - no se encontró si acepta cuentas demo ni si manda los avisos al celular.
+- **Otro servidor Windows** alquilado, con MetaTrader 5 instalado como en un
+  PC. Ahí sí se ven los archivos.
+
+Fuentes: [MQL5](https://www.mql5.com/en/blogs/post/777309) y
+[Axi](https://help.axi.com/en-GB/axiv2--axicorp-prod/article/2h1Bj94Q-can-i-use-indicators-and-expert-advisors-on-the-android-mt5-app)
+(el celular no corre robots); los
+[planes](https://www.mql5.com/en/vps/forex-plans) y las
+[reglas](https://www.mql5.com/en/vps/rules) del hosting de MetaQuotes.
+
 **Lo que mide la demo:**
 
 - **El spread real de Tickmill a las 19:00** (`spread.csv`). Si pasa de 0,20,
@@ -1623,9 +1653,9 @@ entregarlo, y una foto se vuelve un caso del banco, no un script.
 | Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
 | Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
 | Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica y las mismas constantes del script |
-| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.600 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.900 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
 | Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
-| Las fotos | Los números de las 7 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47 y la del 09-12 a las 08:36) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
+| Las fotos | Los números de las 9 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47 y las del 09-12 a las 08:36, 13:55 y 14:07) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
 
 Las semanas armadas están para lo que en las semanas reales no pasó: compras de la
 Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
@@ -1647,13 +1677,20 @@ precios se pasaban hasta 0,40. En la del 07-12 llegaron a 0,56, por dos cosas:
   contar. Si las velas del banco empezaran de 1 a 9 días después, el del 07-12
   subiría entre 0,2 % y 0,65 %. No se sabe desde qué día lo cuenta TradingView.
 
-En la del 09-12, lo más lejos fue 0,44: el TP3, que va a 3 stops de la entrada
-(en el banco, la entrada salió 0,19 más abajo y el stop, 2 % más largo), y el SL
-de la Ruptura, a 0,43 (su ATR de 1 hora salió 1,4 % más alto).
+En la del 09-12 a las 08:36, lo más lejos fue 0,44: el TP3, que va a 3 stops de
+la entrada (en el banco, la entrada salió 0,19 más abajo y el stop, 2 % más
+largo), y el SL de la Ruptura, a 0,43 (su ATR de 1 hora salió 1,4 % más alto).
+En la de las 13:55, el TP3 llegó a 0,47, lo más lejos hasta hoy.
+
+La de las 14:07 se tomó 7 minutos después de la decisión de la Reserva Federal,
+y lleva sus propias tolerancias (más abajo). Un caso puede llevarlas solo si la
+foto es de un minuto de noticia, y con el porqué escrito.
 
 Se probó que el banco falla con lo que decía el script viejo a las 14:30 y a las
 15:22, con un precio corrido 1 USD, con un filtro de menos, con un «frenada»
-que la foto no decía y sin el «frenada» que sí decía.
+que la foto no decía, sin el «frenada» que sí decía, con la salida de la
+Ruptura un minuto después y con el renglón de la Ruptura de las 13:55 puesto en
+la foto de las 14:07.
 
 Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
 
@@ -1698,7 +1735,8 @@ python -m mercados.oro.tradingview.compilar mercados/oro/tradingview/oro_pro_est
    ```
 
 3. Se agrega como caso en `tests/golden/oro_capturas_tradingview.json`, con lo
-   que se leía mal en `se_leia`.
+   que se leía mal en `se_leia`. Si la foto es de un minuto de noticia, el caso
+   puede llevar sus propias tolerancias, con el porqué en `se_leia`.
 4. Se corre el banco. Si no da lo mismo que la foto, se arreglan juntos
    `mapa.py` y el script, hasta que todo pase y el script compile sin errores ni
    avisos.
@@ -1744,6 +1782,58 @@ las mismas 4:
 Con las distancias de la réplica (las velas de Dukascopy), las 4 darían 222,14
 USD; la diferencia sale del ATR. Por eso la compra de hoy, que en el Probador
 fue de 0,23 lote, en la réplica es de 0,22.
+
+**La foto de las 13:55 del 09-12.** Entró al banco sin tocar el script. Es la
+primera con la Ruptura cerrada con pérdida, en el stop del principio: «salió en
+el stop 3.780,08 a las 13:05 (−1,00 R)». El banco dice lo mismo y a la misma
+hora: compró a las 10:08 en 3.801,21 y salió en su stop, 3.779,65.
+
+El lote quedó a 0,02 de su tolerancia de 0,025. El 1 % del saldo son 79,58 USD:
+con el stop de la foto (2,08) caben 38,26 onzas, y con el del banco (2,1526),
+36,97, que bajan a 36. Con un stop así de corto, 0,07 USD de diferencia en el
+stop ya mueven el lote 2 centésimas.
+
+Entre las dos fotos del día, el Probador sumó 12 cerradas, 5 ganadoras y 82,75
+USD. La réplica tiene 4 compras:
+
+| Compra | Cómo salió |
+|---|---|
+| 09:01 | En el stop |
+| 09:48 | Las tres partes, hasta el TP3 |
+| 10:55 | El TP1 y dos partes en la entrada |
+| 11:36 | En el stop |
+
+La foto muestra la última a las 11:46, con 0,34 lote (el TP1 y dos partes en la
+entrada). A las 11:36, con las velas del banco, el cierre pasó la línea del
+Supertrend por 0,01 USD; con un cierre 0,03 más bajo, la compra sale a las
+11:46, como en la foto. Con esa compra, las cuentas dan 12 partes y 5
+ganadoras, y lo ganado cuadra (195,66 USD contra 192,10), pero lo perdido no
+(81,12 contra 109,35). Esos 28 USD no se ven en la foto, porque las operaciones
+de antes de las 11:15 quedan fuera de la pantalla. No están comprobados.
+
+**La foto de las 14:07 del 09-12, después de la Fed.** A las 14:00 la Reserva
+Federal publicó su decisión sobre las tasas. En las velas de Dukascopy, el oro
+bajó de 3.785,30 a 3.728,19 entre las 14:00 y las 14:07, y en la vela de las
+14:00 se movió 35,42 USD (en la media hora anterior, 1,56 por minuto). Desde el
+25-10, solo un minuto se había movido más: el del 04-12 a las 08:30 (55,59).
+
+El banco dio lo mismo que la foto sin tocar el script, salvo dos números que
+dependen de los últimos minutos:
+
+| Renglón | Foto | Banco | Por qué |
+|---|---|---|---|
+| Distancia a la compra posible | 45,93 | 46,55 | El cierre de las 14:06 fue 3.734,94 en Tickmill y 3.734,24 en Dukascopy; a las 13:54 se separaban 0,03 |
+| Stop | 10,88 | 11,13 | Va a 1,5 veces el promedio del rango de las últimas 14 velas, todas de la noticia |
+
+Por eso esta foto lleva sus propias tolerancias: 0,7 en la distancia y 0,3 en
+el stop. Sin cualquiera de las dos, falla en ese renglón. Lo demás cuadra con
+las de siempre; lo más lejos, el SL, a 0,33.
+
+El script hizo lo que debía: el stop pasó de 2,08 a 10,88 USD y el lote, de
+0,38 a 0,07, para arriesgar el mismo 1 %. Oro PRO estaba fuera de su horario y
+el Probador no cambió. El renglón «Esta media hora» dijo 1,06 aunque el oro se
+movía como pocas veces: no mide el día, sino el factor de esa media hora en 17
+años (el del cono, más arriba).
 
 **Cómo se pone.** Igual que en la sección 14:
 

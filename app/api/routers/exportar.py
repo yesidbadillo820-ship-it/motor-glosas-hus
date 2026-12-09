@@ -101,8 +101,9 @@ def exportar_formato_dgh(
         q = q.filter(GlosaRecord.creado_en < f_hasta.replace(hour=23, minute=59, second=59))
     glosas = q.order_by(GlosaRecord.creado_en.asc()).all()
 
-    # 19-11-2026: las glosas cuyo escrito trae instrucciones del motor no van; la
-    # pantalla dice cuántas y de qué facturas (ver `exportar_dgh`).
+    # 19-11-2026: las glosas cuyo escrito trae instrucciones del motor no van, y
+    # desde el 09-12-2026 (P-98) tampoco las que el motor dejó NO LISTO por otro
+    # motivo; la pantalla dice cuántas y de qué facturas (ver `exportar_dgh`).
     fuera: list[dict] = []
     sin_oid: list[dict] = []
     try:
@@ -123,7 +124,7 @@ def exportar_formato_dgh(
                 if (r_desde or r_hasta)
                 else ""
             )
-            + (f" · {len(fuera)} por fuera por instrucciones del motor" if fuera else "")
+            + (f" · {len(fuera)} por fuera: NO LISTO en el motor" if fuera else "")
             + (f" · {len(sin_oid)} con renglones sin el Oid de DGH" if sin_oid else "")
         ),
     )
