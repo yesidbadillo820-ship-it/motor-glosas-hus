@@ -417,7 +417,11 @@ class TestElBancoSigueAlBloque1:
         b = bloque_banco_respuestas("CO0601", sin_el_contrato=True)
         assert "CONTRATO" not in b.upper()
         assert "TARIFAS ESTIPULADAS" not in b
-        assert "BDUA" in b  # la de la BDUA se queda (ver el comentario del filtro)
+        # 09-12-2026 (P-56, G-73): la de la BDUA, con «OBLIGACIÓN CONTRACTUAL Y LEGAL DE
+        # PAGAR», también se aparta, y no se pone otra: «Apartarlo en ese caso, sin poner
+        # otro». Antes se quedaba (era la pregunta abierta).
+        assert "CONTRACTUAL" not in b.upper()
+        assert b == ""
 
     def test_pertinencia_sin_el_contrato(self):
         from app.services.banco_respuestas_hus import bloque_banco_respuestas
