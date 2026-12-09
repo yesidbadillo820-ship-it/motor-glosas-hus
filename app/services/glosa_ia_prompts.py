@@ -4636,20 +4636,41 @@ def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
     PACIENTE INGRESA POR URGENCIAS EN TRIAGE II») también se queda.
     """
     from app.services.catalogo_glosas import (
+        el_manual_nombra_la_urgencia,
         la_definicion_al_comienzo,
+        tiene_nota_en_el_manual,
         tramos_que_repiten_la_definicion,
     )
 
     texto = texto_glosa or ""
     codigos = set(re.findall(r"\b[A-Z]{2}\d{4}\b", texto.upper()))
+    # P-55 (09-12-2026): la nota que el Manual le pone al concepto («No aplica en el
+    # caso de traslado asistencial de pacientes en condición de urgencias», y su resumen
+    # «no aplica en urgencias») es del Manual: esa urgencia no la escribe la entidad.
+    if any(tiene_nota_en_el_manual(c) for c in codigos):
+        texto = _RE_LA_NOTA_DE_LAS_URGENCIAS.sub(" ", texto)
     for tramo in tramos_que_repiten_la_definicion(texto):
         for oracion in _FIN_DE_ORACION.split(tramo):
             oracion = oracion.strip(" .,;:-–—")
-            definiciones = [la_definicion_al_comienzo(c, oracion) for c in sorted(codigos)]
-            definicion = max(definiciones, key=len, default="").strip(" .,;:-–—")
+            pares = [(la_definicion_al_comienzo(c, oracion), c) for c in sorted(codigos)]
+            definicion, codigo = max(pares, key=lambda p: len(p[0]), default=("", ""))
+            definicion = definicion.strip(" .,;:-–—")
             if oracion and definicion:
-                texto = texto.replace(definicion, " ")
+                # P-55: si el nombre oficial de la causal no habla de urgencias, la
+                # urgencia que la entidad mete en él («TRASLADO ASISTENCIAL DE URGENCIA
+                # SIN AUTORIZACION») la escribió ella, y se queda.
+                quedan = (
+                    " ".join(_RE_PALABRA_DE_URGENCIA.findall(definicion))
+                    if el_manual_nombra_la_urgencia(codigo) is False
+                    else ""
+                )
+                texto = texto.replace(definicion, f" {quedan} ")
     return texto
+
+
+# P-55: la nota del Manual sobre las urgencias, completa o resumida.
+_RE_LA_NOTA_DE_LAS_URGENCIAS = re.compile(r"\bNO\s+APLICA\b[^.;\n]*?\bURGENCIAS?\b", re.IGNORECASE)
+_RE_PALABRA_DE_URGENCIA = re.compile(r"\b(?:URGENCI|EMERGENCI)\w*", re.IGNORECASE)
 
 
 # Con qué palabras encadena una entidad la segunda objeción. Sin alguna de
