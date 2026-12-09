@@ -2938,7 +2938,11 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
 # Policía. Si Yesid lo confirma para el Dispensario, se agrega "DISPENSARIO" a
 # esta tupla y se le pone la orden («No tienes el texto de ese plan…») en
 # `contexto_contractual_enriquecido._regimen_especial_texto`.
-_CLAVES_DEL_PLAN_SIN_SU_TEXTO = ("POLICIA NACIONAL",)
+# 09-12-2026 — P-70 (G-73; Yesid: «R: de acuerdo con las 54»). Quedó: «Aplicarlo también
+# al Dispensario: el plan es el mismo y el motor no tiene su texto». Con eso, los escritos
+# B07-1 y B07-2 de la batería del 05-10 («…ESTÁ INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD
+# MILITAR…») pasan a segundo intento y, si la IA insiste, a NO LISTO.
+_CLAVES_DEL_PLAN_SIN_SU_TEXTO = ("POLICIA NACIONAL", "DISPENSARIO")
 # Los regímenes, con el nombre que les da `regimen_propio`.
 REGIMENES_DEL_PLAN_SIN_SU_TEXTO = frozenset(
     REGIMEN_ESPECIAL[_clave].strip().splitlines()[0].split("—", 1)[-1].strip()
@@ -2948,7 +2952,8 @@ REGIMENES_DEL_PLAN_SIN_SU_TEXTO = frozenset(
 
 def es_regimen_del_plan_sin_su_texto(regimen: str | None) -> bool:
     """¿El régimen (el nombre que da `regimen_propio`, o su bloque entero) es uno de
-    los que no afirman qué incluye el plan de sanidad? Hoy, solo la Policía."""
+    los que no afirman qué incluye el plan de sanidad? La Policía y, desde P-70
+    (09-12-2026), el Dispensario."""
     renglones = (regimen or "").strip().splitlines()
     return (
         bool(renglones)
@@ -3762,7 +3767,15 @@ CALCULADORA TARIFARIA OBLIGATORIA:
     # incluye el servicio, porque el motor no tiene su texto.
     # Sigue siendo texto estático por régimen: no rompe la caché.
     if prefijo.upper() == "CO" and es_regimen_del_plan_sin_su_texto(bloque_regimen):
-        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA)
+        # P-70 (09-12-2026): el mismo argumento al Dispensario, con su nombre.
+        _argumento = (
+            _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA
+            if "POLIC" in _sin_tildes(bloque_regimen).upper().splitlines()[0]
+            else _CO_ARGUMENTO_CENTRAL_DE_LA_POLICIA.replace(
+                "(Policía Nacional)", "(Dispensario y Fuerzas Militares)"
+            )
+        )
+        base = base.replace(_CO_ARGUMENTO_CENTRAL_DEL_PLAN, _argumento)
     if bloque_regimen:
         bloque_regimen = (
             "\n══════════════════════════════════════════════\n"
