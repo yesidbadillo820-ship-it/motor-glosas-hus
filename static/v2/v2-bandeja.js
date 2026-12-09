@@ -2431,6 +2431,10 @@
     var noListo = !!(f.veredicto && f.veredicto.estado === 'NO_LISTO');
     // El motor tampoco lo envía (P-258): la pantalla lo dice antes del clic.
     var borrador = ((f.caso && f.caso.workflow_state) || '').toUpperCase() === BORRADOR_DEL_PILOTO;
+    // P-264 (G-73, 09-12-2026). Yesid: «Cartera revisa las ocho direcciones antes del primer
+    // envío real. No se manda nada "como está".» Las de la ficha de Cartera no salen de verdad
+    // hasta que Cartera las confirme y pasen a la plantilla del correo; el motor lo frena igual.
+    var sinRevisar = cr.origen === 'FICHA';
     return (
       '<div class="fx-envio-motor">' +
       '<p><b>El motor lo puede enviar desde ' + esc(cr.motor.desde || 'el buzón del hospital') + '</b>, con el PDF' +
@@ -2438,9 +2442,10 @@
       '<div class="fx-envio-botones">' +
       '<button type="button" class="btn-secondary" data-enviar="prueba">Enviar una prueba al buzón</button>' +
       (real
-        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
+        ? '<button type="button" class="btn-primary" data-enviar="real"' + (noListo || borrador || sinRevisar ? ' disabled' : '') + '>Enviar a ' + esc(cr.entidad) + '</button>'
         : '') +
       '</div>' +
+      (sinRevisar && real ? '<p class="fx-aviso-motivo">Las direcciones de ' + esc(cr.entidad) + ' salen de la ficha de Cartera, y Cartera todavía no las ha revisado: no se manda nada como está (P-264). La prueba al buzón sí se puede. Cuando Cartera las confirme, pasan a la plantilla del correo y ahí sí sale.</p>' : '') +
       (noListo && real ? '<p class="fx-aviso-motivo">El escrito está NO LISTO PARA RADICAR: la prueba al buzón sí se puede; a ' + esc(cr.entidad) + ', no.</p>' : '') +
       (borrador && real ? '<p class="fx-aviso-motivo">Es un borrador del piloto automático: libérelo primero («Liberar») y después envíelo. La prueba al buzón sí se puede.</p>' : '') +
       (real
@@ -2476,14 +2481,12 @@
           err.classList.remove('oculto');
           return;
         }
-        var deLaFicha = cr.origen === 'FICHA'
-          ? '\n\nEsas direcciones salen de la ficha de Cartera y ningún correo las ha confirmado. Si alguna no es de respuesta de glosas de ' + cr.entidad + ', desmárquela antes.'
-          : '';
+        // Las de la ficha de Cartera no llegan aquí de verdad: su botón está apagado (P-264).
         if (
           !prueba &&
           !window.confirm(
             'Se le va a enviar el correo a ' + cr.entidad + ' (' + para.join('; ') + ') desde ' + cr.motor.desde +
-              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' + deLaFicha +
+              ', con ' + adjuntoDelCorreo(f, cr, gi) + (cr.excel ? ' y ' + cr.excel + ' lleno' : '') + '.' +
               '\n\nUn correo enviado no se puede devolver. ¿Enviarlo?'
           )
         ) {

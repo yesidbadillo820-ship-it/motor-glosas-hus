@@ -17,7 +17,6 @@ from app.models.schemas import (
 from app.services import clave_olvidada
 from app.services.registro_actividad import ACCION_ENTRADA_FALLIDA, ACCION_ENTRO
 from app.auth import (
-    TIPO_INTEGRACION,
     _usuario_por_correo,
     authenticate_user,
     cerrar_las_sesiones,
@@ -28,7 +27,7 @@ from app.auth import (
 )
 from app.core.config import get_settings
 from app.core.rate_limit import limiter
-from app.api.deps import get_usuario_actual, get_admin
+from app.api.deps import get_usuario_actual
 from datetime import datetime as _dt
 
 router = APIRouter(tags=["auth"])
@@ -263,111 +262,10 @@ def logout(
     }
 
 
-#: Hasta cuántos días vale una llave de integración.
-DIAS_MAXIMOS_DE_LA_LLAVE = 730
-
-
-@router.post("/auth/token-integracion")
-def emitir_token_integracion(
-    request: Request,
-    email: str = Form(...),
-    dias: int = Form(365),
-    admin: UsuarioRecord = Depends(get_admin),
-    db: Session = Depends(get_db),
-):
-    """Emite un token JWT de LARGA DURACIÓN para una cuenta de servicio
-    (jump-box de soportes, integraciones externas).
-
-    Por qué existe: el token normal expira en 8h (access_token_expire_minutes
-    = 480), lo cual rompe un agente 24/7 como tools/jumpbox_sync.py — moriría
-    con 401 cada 8h y dejaría de sincronizar soportes. Este endpoint genera
-    un token de hasta 730 días (2 años) que se pega en la variable
-    MOTOR_TOKEN del jump-box.
-
-    Seguridad:
-      • Solo SUPER_ADMIN puede emitirlo.
-      • La cuenta destino debe existir, estar ACTIVA y ser de gestor o de
-        coordinación (el endpoint /soportes-auto/upload-bulk exige auditor+).
-        Desde el 12-11-2026 no se emite para una cuenta de administración.
-      • Queda en el registro de actividad (LLAVE_DE_INTEGRACION): quién la
-        generó, para qué cuenta y por cuántos días.
-      • Para revocar: desactivar la cuenta de servicio en el panel Usuarios
-        (get_usuario_actual valida `activo` en cada request).
-    """
-    ip = get_client_ip(request)
-    email_norm = (email or "").strip().lower()
-
-    destino = db.query(UsuarioRecord).filter(UsuarioRecord.email == email_norm).first()
-    if not destino:
-        raise HTTPException(404, f"No hay ninguna cuenta con el correo {email_norm}.")
-    if not destino.activo:
-        raise HTTPException(400, "Esa cuenta está inactiva: no se le genera una llave.")
-    # 12-11-2026 (prueba y error de «Configuración», punto 6). La llave entra al
-    # motor como esa cuenta, sin clave y hasta por dos años: no se genera para
-    # una cuenta de administración. En la prueba se generó una para otro
-    # administrador, y en el registro de actividad no quedó nada.
-    if destino.rol == "SUPER_ADMIN":
-        raise HTTPException(
-            400,
-            "No se genera una llave para una cuenta de administración: entraría al motor "
-            "sin clave. Use una cuenta de gestor creada solo para ese programa.",
-        )
-    if destino.rol not in ("COORDINADOR", "AUDITOR"):
-        raise HTTPException(
-            400,
-            "La cuenta debe ser de gestor o de coordinación (rol AUDITOR o COORDINADOR) "
-            f"para poder subir soportes. Hoy es {destino.rol}.",
-        )
-
-    try:
-        pedidos = int(dias)
-    except (TypeError, ValueError):
-        pedidos = 0
-    if pedidos < 1:
-        raise HTTPException(400, f"Los días de validez van de 1 a {DIAS_MAXIMOS_DE_LA_LLAVE}.")
-    # Límite duro de 2 años para no emitir tokens eternos; si se pidió más, se dice.
-    dias = min(pedidos, DIAS_MAXIMOS_DE_LA_LLAVE)
-    # Sin la vuelta de sesiones (`ses`): cerrar sesión con esa cuenta no la anula.
-    # Se anula desactivando la cuenta (07-12-2026, `app/auth.py`).
-    token = create_access_token(
-        data={"sub": destino.email, "tipo": TIPO_INTEGRACION},
-        expires_delta=timedelta(days=dias),
-    )
-    logger.warning(
-        f"[AUTH-TOKEN-INTEGRACION] Token de {dias}d emitido por {admin.email} "
-        f"para cuenta de servicio {destino.email} (rol={destino.rol}) | ip={ip}"
-    )
-    # Queda en el registro de actividad: quién la generó, para qué cuenta y por
-    # cuánto. La llave misma no se guarda en ninguna parte.
-    from app.repositories.audit_repository import AuditRepository
-
-    AuditRepository(db).registrar(
-        usuario_email=admin.email,
-        usuario_rol=admin.rol,
-        accion="LLAVE_DE_INTEGRACION",
-        tabla="usuarios",
-        registro_id=destino.id,
-        detalle=f"Llave de {dias} días para {destino.email} (rol {destino.rol})",
-    )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "email": destino.email,
-        "rol": destino.rol,
-        "expira_en_dias": dias,
-        "dias_pedidos": pedidos,
-        "aviso": (
-            f"Pidió {pedidos} días y el tope es {DIAS_MAXIMOS_DE_LA_LLAVE}: la llave quedó "
-            f"de {dias} días."
-            if pedidos > dias
-            else ""
-        ),
-        "uso": (
-            "Pegue esta llave en el programa que sincroniza los soportes (la variable "
-            "MOTOR_TOKEN de tools/jumpbox_sync.py). Para anularla, desactive esa cuenta en "
-            "Configuración → Usuarios."
-        ),
-    }
+# 09-12-2026 (P-199, punto 4; G-73). Yesid: «quite el escritorio remoto y la llave de larga
+# duración». Aquí estaba `/auth/token-integracion`, que daba una llave de hasta 730 días,
+# sin clave, para `tools/jumpbox_sync.py`. Ya no se emite, y las que existan ya no sirven
+# (`app/auth.py`, `token_sigue_vigente`).
 
 
 @router.post("/auth/refresh", response_model=TokenResponse)
