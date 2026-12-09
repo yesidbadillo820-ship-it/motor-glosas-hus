@@ -36,14 +36,21 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
 
 ## 2. Lo que hace en cada factura
 
-1. Entra a SIE (http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml, la dirección de
-   la ficha de Cartera).
+1. Entra por la entrada de **PRESTADORES** de SIE
+   (http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml) con el NIT, el usuario y la
+   clave. **Siempre con la clave.** La dirección de la ficha de Cartera, `homeIps.xhtml`,
+   abre «Respuesta Glosa 1» sin pedirla y sin sesión: ahí toda búsqueda da «No existen
+   datos para mostrar» y «Error no manejado». Por eso fallaron los ensayos del 09-12-2026.
+   Yesid lo explicó así: «ES EL ERROR QUE SALE CUANDO ENTRA DIRECTO SIN COLOCAR PRIMERO
+   LAS CREDENCIALES QUE SON». Si la entrada no pide la clave, el robot oprime «Salir»
+   («Sesión Cerrada») y vuelve a la entrada; si tampoco la pide, no sigue.
 2. Abre **«Respuesta Glosa 1»**, oprime **«Limpiar»**, escribe la factura **sin los
    ceros** (HUS0000566059 → HUS566059), oprime **«Buscar»** y después **«Haga [clic] para
-   editar»**. Primero la busca sin tocar el filtro, como en la grabación. Si así no sale,
-   la busca otra vez con **«Respondida = Sí»**: así salió la HUS566059 el 09-12-2026,
-   después de la grabación y sin haberse enviado. Si SIE no la muestra de ninguna de las
-   dos formas, o muestra más de una, no sigue, y deja el pantallazo de la búsqueda.
+   editar»** (el lápiz de la fila). Primero la busca sin tocar el filtro: con la sesión
+   abierta, la HUS566059 salió así el 09-12-2026. Si no sale, la busca otra vez con
+   **«Respondida = Sí»**. Si SIE no la muestra de ninguna de las dos formas, o muestra más
+   de una, no sigue, y deja el pantallazo de la búsqueda. Si SIE contesta con un error
+   («Error no manejado»), para ahí y lo dice: no se envió nada y se puede volver a mandar.
 3. Abre la pestaña **«Trazabilidad»**. Si la «Fecha Respuesta IPS Glosa 1» tiene fecha, el
    hospital ya respondió: no envía otra vez, y la glosa queda para una persona. Tampoco
    sigue si la factura salió con «Respondida = Sí» y no pudo leer esa pestaña.
@@ -80,10 +87,10 @@ NIT de entrada, se guarda igual en `DUSAKAWI_NIT`.
   envió, se registró o se radicó, o «con éxito». El primer envío de verdad dirá cuál es
   el aviso real.
 - **Si SIE guarda la respuesta apenas se escoge.** Después de la grabación, la HUS566059
-  mostraba «Glosa 996 (GI = 0)» en los 13 renglones y solo salía con «Respondida = Sí»,
-  sin haberse enviado. No se sabe si fue por la opción que se escogió en la grabación o
-  si SIE la muestra así de entrada. El ensayo también escoge la del primer renglón; si
-  la factura sale después como «Respondida = Sí», el robot la encuentra igual.
+  mostraba «Glosa 996 (GI = 0)» en los 13 renglones, sin haberse enviado. No se sabe si
+  fue por la opción que se escogió en la grabación o si SIE la muestra así de entrada. El
+  ensayo también escoge la del primer renglón; si la factura sale después como
+  «Respondida = Sí», el robot la encuentra igual.
 
 ## 4. Primero el ensayo, después el piloto
 
@@ -115,7 +122,7 @@ con sesión normal, sin administrador y sin robots corriendo:
 ```powershell
 cd C:\motor-glosas\repo
 New-Item -ItemType Directory -Force "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI" | Out-Null
-py -m playwright codegen --target python -o "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI\grabacion_dusakawi.py" "http://141.148.22.87:8080/sie_dusakawi/homeIps.xhtml"
+py -m playwright codegen --target python -o "D:\USUARIO CARTERA\Documents\SIIFA\DUSAKAWI\grabacion_dusakawi.py" "http://141.148.22.87:8080/sie_dusakawi/loginIps.xhtml"
 ```
 
 - En la ventana de la grabadora («Playwright Inspector») se oprime el botón rojo
