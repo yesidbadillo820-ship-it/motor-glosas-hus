@@ -49,7 +49,11 @@ from app.models.db import (
 SEGUNDOS_SIN_LATIDO = 90
 
 #: Cómo se llama el portal en la ventana.
-NOMBRE_DEL_PORTAL = {"FOMAG": "Horus (FOMAG)", "SIMED": "SIMED (Dispensario)"}
+NOMBRE_DEL_PORTAL = {
+    "FOMAG": "Horus (FOMAG)",
+    "SIMED": "SIMED (Dispensario)",
+    "DUSAKAWI": "SIE (DUSAKAWI)",
+}
 
 #: Lo que la persona tiene que hacer mientras corre el robot, por portal.
 LO_QUE_HACE_LA_PERSONA = {
@@ -61,6 +65,12 @@ LO_QUE_HACE_LA_PERSONA = {
         "El robot entra al SIMED con el usuario y la clave guardados en el PC (SIMED_USER y "
         "SIMED_PASSWORD): no hay que hacer nada en la ventana. Si una objeción acepta plata, "
         "no la radica: en el SIMED eso pide la nota crédito."
+    ),
+    "DUSAKAWI": (
+        "El robot entra a SIE con el usuario y la clave guardados en el PC (DUSAKAWI_USER y "
+        "DUSAKAWI_PASSWORD): no hay que hacer nada en la ventana. Hoy radica la extemporánea "
+        "(RE9502, «Glosa 996 (GI = 0)» en SIE), con la misma observación en todos los "
+        "renglones; otra respuesta queda para una persona."
     ),
 }
 
@@ -110,7 +120,8 @@ def portal_de_la_glosa(glosa: Any) -> str:
 def robot_de_la_glosa(db: Any, glosa: Any, *, con_como_va: bool = True) -> Optional[dict]:
     """El robot que puede radicar esta glosa desde la ventana, o None.
 
-    Solo donde el robot escribe la respuesta: FOMAG y, desde el 03-12-2026, SIMED. En
+    Solo donde el robot escribe la respuesta: FOMAG, SIMED desde el 03-12-2026 y DUSAKAWI
+    (SIE) desde el 09-12-2026. En
     COOSALUD y Mutual Ser el robot cierra la respuesta que ya cargó el bot de
     respuestas, en paquete: desde la ventana no tendría qué cerrar."""
     from app.services.radicacion_eps import BOT_DEL_PORTAL, PORTALES_QUE_ESCRIBEN_LA_RESPUESTA

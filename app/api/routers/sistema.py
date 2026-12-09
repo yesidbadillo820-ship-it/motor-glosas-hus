@@ -531,8 +531,18 @@ def metricas_ia_billing_forense(
     cost_sistema = total_cost - cost_glosas
     n_glosas_unicas = len({c.glosa_id for c in todas if c.glosa_id})
 
+    # 09-12-2026 (P-295, G-73): lo gastado en Claude este mes frente al tope de Yesid.
+    try:
+        from app.services import gasto_de_claude
+
+        tope_del_mes = gasto_de_claude.estado_del_mes(db)
+    except Exception as e:  # noqa: BLE001 — sin la suma, la pantalla sale sin esa línea
+        logger.warning(f"[CLAUDE-TOPE] Diagnóstico sin la suma del mes: {type(e).__name__}: {e}")
+        tope_del_mes = None
+
     return {
         "ventana_dias": dias,
+        "tope_del_mes": tope_del_mes,
         "total_cost_usd": round(total_cost, 4),
         "total_calls": total_calls,
         "cost_promedio_call": round(total_cost / total_calls, 6) if total_calls else 0,

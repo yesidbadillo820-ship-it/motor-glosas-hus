@@ -111,6 +111,36 @@ def test_el_molde_es_el_de_la_pantalla():
     )
 
 
+def test_el_texto_de_una_factura_es_el_mismo_en_el_navegador():
+    """P-269 (G-73, 09-12-2026): con una sola factura, el texto en singular, si la
+    plantilla lo trae. La pantalla (`V2.textoDelCorreo`) escoge el mismo que el motor."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no hay node en este equipo")
+    import json
+
+    from app.services.radicacion_entidades import correo_de_respuesta
+
+    sanitas = correo_de_respuesta(["SANITAS"], ["800251440"])
+    base = (RAIZ / "static" / "v2" / "v2-base.js").read_text(encoding="utf-8")
+    i = base.index("V2.textoDelCorreo = function")
+    funcion = base[i : base.index("};", i) + 2]
+    casos = [[FAMISANAR, 1], [FAMISANAR, 2], [FAMISANAR, 0], [sanitas, 1]]
+    guion = (
+        "var V2 = {};" + funcion + "var casos = JSON.parse(process.argv[1]);"
+        "console.log(JSON.stringify(casos.map(function (c) {"
+        " return V2.textoDelCorreo(c[0], c[1]); })));"
+    )
+    salida = subprocess.run(
+        [node, "-e", guion, json.dumps(casos)], capture_output=True, text=True, check=True
+    )
+    del_navegador = json.loads(salida.stdout)
+    assert del_navegador == [er.el_texto(cr, n) for cr, n in casos]
+    assert "de la factura {facturas}" in del_navegador[0]
+    assert "de las facturas {facturas}" in del_navegador[1] == del_navegador[2]
+    assert del_navegador[3] == sanitas["texto"], "sin texto en singular, el de siempre"
+
+
 def test_el_molde_da_lo_mismo_que_el_navegador():
     """El JavaScript de la pantalla, corrido de verdad, contra el de Python."""
     node = shutil.which("node")
@@ -164,7 +194,8 @@ def test_el_correo_de_verdad_va_a_la_entidad_con_el_pdf():
     assert m["Date"] and m["Message-ID"].endswith("@hus.gov.co>")
     assert m["Message-ID"] == c.message_id
     assert "Señores FAMISANAR EPS" in texto
-    assert f"facturas {FACTURA} ({GI})" in texto
+    # P-269 (G-73, 09-12-2026): con una sola factura, en singular.
+    assert f"de la factura {FACTURA} ({GI}), con su trámite de objeción." in texto
     assert "Valor glosado: $ 523.009. Valor aceptado: $ 0." in texto
     assert (nombre, adjunto) == (f"{FACTURA}.pdf", pdf)
 

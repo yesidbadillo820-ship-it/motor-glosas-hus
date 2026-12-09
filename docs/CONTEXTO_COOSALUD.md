@@ -52,8 +52,18 @@ consola:
    facturas, y el correo listo para copiar (CO-25 a CO-30).
 5. **El GI y su carpeta.** Se escribe el GI, que se usa tal cual (G-19), y se oprime
    «Armar la carpeta del GI en el PC». El robot arma SOPORTES y el PDF en Documentos y le
-   cuenta al motor cuáles facturas quedaron sin pantallazo (CO-31). La copia a Z: sigue a
-   mano (P-12).
+   cuenta al motor cuáles facturas quedaron sin pantallazo (CO-31). Desde el 09-12-2026
+   (G-73):
+   - **Nombre corto (P-242).** En SOPORTES cada pantallazo va con el prefijo y el número
+     de la factura, `HUS570247.png`, y no con el nombre del robot.
+   - **No pisa otro paquete (P-11).** Si la carpeta de ese GI ya es el paquete de otras
+     facturas, el robot no la toca, dice de cuáles es y da el comando para armarlo en otra
+     carpeta. Así fue el 07-10 con el GI-33-5531-2026 del Dispensario.
+   - **La copia a Z: (P-12).** Sigue a mano, en esta ruta:
+     `…\2026\RESPUESTA GLOSAS (GI-GR-DEV)\<mes del cierre en VCO>\COOSALUD\RESPUESTA GLOSA INICIAL\<GI>\SOPORTES`
+     (como el GI-33-5595-2026). Los bots que entran a esas carpetas lo hacen por la letra
+     `Z:\`, o, si no está la letra, por `\\?\UNC\Prime\…`. Escrita `\\Prime\…`, la ruta de
+     un pantallazo llega a 261 letras, Windows no pasa de 259 y no lo ve.
 6. **Guardar en el PC.** Deja todo junto en `Documents\COOSALUD <fecha del cargue>`
    (CO-02). El motor guarda solo los últimos 30 paquetes: la copia del PC es la que queda.
 6.1. **La bandeja del motor (P-300).** «Anotar en la bandeja» le pone a cada concepto del

@@ -119,6 +119,22 @@ class TestLaLista:
             "Si la entidad los corrige, arme el archivo otra vez con el corregido." in html
         )
 
+    def test_el_valor_que_no_es_numero_va_con_su_texto(self):
+        """09-12-2026 (P-266, G-73): también va, con su texto tal cual y escapado."""
+        texto = {
+            "factura": "HUS0000581274",
+            "codigo_glosa": "TA0201",
+            "servicio": "",
+            "valor": None,
+            "valor_texto": "<abc>",
+        }
+        html = _pintado(_resultado(por_aclarar=[texto]))
+        assert (
+            "<b>Por aclarar con la entidad (1):</b> un renglón con valor negativo, en cero o "
+            "que no es un número. El archivo lo lleva tal cual" in html
+        )
+        assert "&lt;abc&gt; (no es un número)" in html and "NaN" not in html
+
     def test_ya_no_trae_la_casilla(self):
         html = _pintado(_resultado())
         assert "obj-aclarado" not in html

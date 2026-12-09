@@ -2674,7 +2674,8 @@ class TestConElGate:
             "análisis. De los que escribió la IA con ella, Claude (la IA de pago) escribió 2 "
             "de 3." in texto
         )
-        assert medir.ENTIDADES_QUE_EL_GATE_MANDA_A_CLAUDE in texto
+        assert medir.ENTIDADES_QUE_EL_GATE_MANDABA_A_CLAUDE in texto
+        assert "Desde ese arreglo, a Claude va solo lo que iba sin el gate" in texto
         assert "MEDIR_QUALITY_GATE.cmd" in texto
 
     def test_con_y_sin_el_gate(self, tmp_path):
@@ -2714,10 +2715,13 @@ class TestConElGate:
             "FUERZA AEREA",
         ],
     )
-    def test_el_motor_manda_esas_entidades_a_claude(self, eps):
-        """Lo que dice el informe del gate es lo que hace el motor: si el motor cambia
-        las entidades, esta prueba avisa para cambiar la frase."""
+    def test_el_gate_ya_no_manda_esas_entidades_a_claude(self, eps):
+        """Lo que dice el informe del gate es lo que hace el motor. Hasta el 09-12-2026 el
+        enrutador mandaba esas entidades a Claude, y el gate le hacía caso; desde P-295 c
+        el enrutador sigue opinando igual, pero el gate escribe con la cadena de siempre si
+        nadie pidió a Claude. Si alguien lo cambia, esta prueba avisa para cambiar la frase."""
         from app.services.ia_router import enrutar
+        from app.services.quality_gate_adapter import CADENA_DE_SIEMPRE, modelos_del_gate
 
         decision = enrutar(
             eps=eps,
@@ -2727,6 +2731,8 @@ class TestConElGate:
             proveedores_disponibles={"groq", "anthropic"},
         )
         assert (decision.complejidad, decision.modelo_recomendado) == ("COMPLEJA", "anthropic")
+        router = [decision.modelo_recomendado] + decision.modelos_fallback
+        assert modelos_del_gate(None, router) == [CADENA_DE_SIEMPRE]
 
     def test_y_las_demas_por_el_valor_el_texto_y_los_codigos(self):
         from app.services.ia_router import enrutar

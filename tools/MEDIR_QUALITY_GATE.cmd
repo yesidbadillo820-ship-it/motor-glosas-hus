@@ -7,7 +7,9 @@ REM  Pone lado a lado dos tramos de dias: el costo de la IA, las corridas
 REM  del quality gate (aprobadas, no aprobadas, puntaje, lo que mas falla)
 REM  y los analisis grabados (cuantos con la bandera, cuantos NO LISTO y
 REM  cuantos por el quality gate). No decide nada: decide Yesid (P-295).
-REM  La base se abre en SOLO LECTURA. Sin nombres, cedulas ni facturas.
+REM  La base se abre en SOLO LECTURA. Sin nombres ni cedulas. Desde el
+REM  09-12-2026 (P-295) dice la factura, el codigo y la entidad de las
+REM  glosas donde el gate freno cada cita, para poder revisarlas.
 REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
 REM  DONDE: en la carpeta donde corre el motor (C:\motor-glosas\repo).
