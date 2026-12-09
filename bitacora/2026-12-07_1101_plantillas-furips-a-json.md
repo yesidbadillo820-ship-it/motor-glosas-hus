@@ -106,12 +106,23 @@ las 13 pruebas fallan.
 en 18 minutos. Las revisiones de GitHub no arrancaron por el cobro de la cuenta; se
 dejó dicho en un solo comentario del PR.
 
+**Lo confirmó Yesid (09-12).** El código del servicio de consultas y procedimientos sale
+de la tabla oficial CUPS→SOAT: «sí, que salga de la tabla oficial» (AD-30). El robot ya
+lo hacía así desde el #1443; no hubo que cambiar código.
+
+**El piloto en el PC, con el robot del #1443 (09-12).** Yesid lo corrió con
+`--factura HUS593343 --mes 202611`:
+
+- el robot encontró la factura solo en el servidor
+  (`…\202611\FACTURAS_SALUD\HUS593343`), con su RIPS y su factura;
+- descripción: 20/20;
+- código SOAT de la tabla oficial: 20/20;
+- dejó el Excel en `D:\USUARIO CARTERA\Documents\FUR_SERVICIOS\HUS593343_FURSERVICIOS.xlsx`.
+
 #### PENDIENTE
 
-- Volver a correr el robot en el PC con la HUS593343, ya con `--factura`, y subir ese
-  único Excel al prevalidador como piloto de 1 (mandamiento 12).
-- Que Yesid confirme que el código del servicio sale de la tabla oficial CUPS→SOAT
-  (nota bajo AD-29).
+- Subir ese único Excel al prevalidador, como piloto de 1, y ver qué contesta. Si lo
+  acepta, el robot queda probado con un caso real (mandamiento 12).
 
 #### LO QUE SIGUE
 
@@ -143,3 +154,5 @@ dejó dicho en un solo comentario del PR.
     servidor.
   - Pruebas: de 6 a 13.
   - `tools/adres/README.md` y una nota bajo AD-29, «lo propuso Claude».
+- `docs/DECISIONES_DEL_AUDITOR.md` (09-12): esa nota pasa a ser AD-30, con la frase de
+  Yesid.

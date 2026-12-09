@@ -3057,13 +3057,19 @@ fue precisando. Lo propio de cada entidad está en su frente.
   hoja INFO lo dice el programa al terminar (lo propuso Claude). *(07-12-2026 ·
   `tools/adres/generar_fur_servicios.py` ·
   `tests/test_tools/test_generar_fur_servicios.py`)*
-  - *Lo propuso Claude (07-12-2026, con el piloto de la HUS593343):* el
-    `Codigo_del_servicio` de consultas y procedimientos es el SOAT de la tabla
-    oficial CUPS→SOAT del motor (`app/services/cups_soat_service.py`), solo si
-    la tabla da uno. Con varios o ninguno queda vacío. El código de la línea de
-    la factura no se usa: es el propio del HUS (85000000), no el SOAT. Coincide
-    con la `Plantilla_SER.xlsx` de Yesid: para el CUPS 931001, 29112. Falta que
-    Yesid lo confirme.
+- **AD-30 · FUR de servicios: el código del servicio de consultas y
+  procedimientos sale de la tabla oficial CUPS→SOAT.** Con el piloto de la
+  HUS593343 (07-12-2026) se vio que la línea de la factura trae el código propio
+  del HUS (85000000), no el SOAT. Su `Plantilla_SER.xlsx` trae 29112, que es lo
+  que da la tabla oficial CUPS→SOAT del motor para el CUPS 931001. Claude lo
+  propuso así y Yesid lo confirmó el 09-12-2026: «sí, que salga de la tabla
+  oficial». → *Sin preguntar:* el `Codigo_del_servicio` de consultas,
+  procedimientos y urgencias es el SOAT de la tabla
+  (`app/services/cups_soat_service.py`), solo si la tabla da uno. Con varios o
+  ninguno queda vacío y el robot lo avisa; nunca se adivina. El código de la
+  factura no se usa. *(09-12-2026 · `tools/adres/generar_fur_servicios.py`
+  (`codigo_soat`) · `tests/test_tools/test_generar_fur_servicios.py` ·
+  `bitacora/2026-12-07_1101_plantillas-furips-a-json.md`)*
 
 ### 5.5 Otras entidades
 
