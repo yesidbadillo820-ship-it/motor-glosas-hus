@@ -193,8 +193,8 @@ let lenta = false;
   salida.tarjetas = await page.$$eval('#rf-lista .stat-card', (xs) => xs.map((x) => [x.querySelector('.stat-card-label').textContent.trim(), x.querySelector('.stat-card-value').textContent.trim()]));
   salida.pie_de_las_ya_trabajadas = limpio(await page.textContent('#rf-lista .stat-card:nth-child(3) .v2-tarjeta-pie'));
   salida.leyenda = limpio(await page.textContent('#rf-lista .rf-leyenda'));
-  salida.estados = await page.$$eval('#rf-lista tbody tr td:nth-child(5)', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
-  salida.colores = await page.$$eval('#rf-lista tbody tr td:nth-child(5) .v2-tag', (xs) => xs.map((x) => x.className.replace('v2-tag ', '')));
+  salida.estados = await page.$$eval('#rf-lista tbody tr td:nth-child(6)', (xs) => xs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+  salida.colores = await page.$$eval('#rf-lista tbody tr td:nth-child(6) .v2-tag', (xs) => xs.map((x) => x.className.replace('v2-tag ', '')));
   salida.paso2_carpeta = limpio(await page.textContent('.rf-pasos li:nth-child(2) small'));
   // El resultado que hay en el motor es de OTRA EPS: aquí no sale.
   salida.resultado_de_otra_entidad = limpio(await page.textContent('#rf-armado'));

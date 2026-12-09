@@ -369,6 +369,7 @@ class TestLoYaTrabajadoNoVuelveASalirComoLista:
             "armadas": 1,
             "marcadas": 2,
             "no_listas": 1,
+            "urgentes": 0,
             "valor": 500_000.0,
             "valor_listas": 100_000.0,
         }

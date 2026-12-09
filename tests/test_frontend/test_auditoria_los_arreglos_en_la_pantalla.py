@@ -220,7 +220,9 @@ class TestQuienVeElBoton:
         assert "quien: 'coord'" in renglon
 
     def test_en_el_menu_de_siempre_tambien(self):
-        boton = re.search(r'<button class="sn-item"[^>]*data-tip="Auditoría"[^>]*>', HTML).group(0)
+        boton = re.search(
+            r'<button class="sn-item"[^>]*data-tip="Registro de actividad"[^>]*>', HTML
+        ).group(0)
         assert 'data-solo-coordinacion="1"' in boton
 
 

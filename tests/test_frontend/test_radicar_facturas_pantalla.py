@@ -151,8 +151,8 @@ const REVISAR = {
   salida.pasos = await page.$$eval('.rf-pasos .rd-paso .rf-paso-t', (xs) => xs.map((x) => x.textContent.trim()));
   salida.paso_actual = await page.$eval('.rf-pasos [aria-current="step"] .rf-paso-t', (x) => x.textContent.trim());
   salida.opciones_entidad = await page.$$eval('#rf-entidad option', (xs) => xs.map((x) => x.textContent.trim()));
-  salida.estados = await page.$$eval('#rf-lista tbody tr td:nth-child(5)', (xs) => xs.map((x) => x.textContent.trim()));
-  salida.motivos = await page.$$eval('#rf-lista tbody tr td:nth-child(6)', (xs) => xs.map((x) => x.textContent.trim()));
+  salida.estados = await page.$$eval('#rf-lista tbody tr td:nth-child(6)', (xs) => xs.map((x) => x.textContent.trim()));
+  salida.motivos = await page.$$eval('#rf-lista tbody tr td:nth-child(7)', (xs) => xs.map((x) => x.textContent.trim()));
   salida.tarjetas = await page.$$eval('#rf-lista .stat-card-label', (xs) => xs.map((x) => x.textContent.trim()));
   await page.selectOption('#rf-ver', 'LISTA');
   await page.waitForFunction(() => document.querySelectorAll('#rf-lista tbody tr').length === 1, null, { timeout: 15000 });
