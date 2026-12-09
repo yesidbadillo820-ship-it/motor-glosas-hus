@@ -64,6 +64,20 @@ def test_las_dos_pantallas_mandan_solo_las_direcciones_marcadas():
     )
 
 
+def test_con_las_direcciones_de_la_ficha_el_envio_real_esta_apagado():
+    """P-264 (G-73, 09-12-2026): «Cartera revisa las ocho direcciones antes del primer
+    envío real. No se manda nada "como está".» En las dos pantallas el botón de verdad sale
+    apagado con el motivo a la vista; la prueba al buzón queda prendida."""
+    for js in (BANDEJA, RADICACION):
+        assert "var sinRevisar = cr.origen === 'FICHA';" in js
+        assert "no se manda nada como está (P-264)" in js
+        assert "La prueba al buzón sí se puede." in js
+    assert "(noListo || borrador || sinRevisar ? ' disabled' : '')" in BANDEJA
+    assert "data-enviar=\"real\"' + (sinRevisar ? ' disabled' : apagado)" in RADICACION
+    # El aviso de la ventana de confirmación ya no ofrece mandarlas «revisadas».
+    assert "var deLaFicha" not in BANDEJA
+
+
 def _funcion(nombre: str) -> str:
     i = BANDEJA.index(f"function {nombre}(")
     return BANDEJA[i : BANDEJA.index("\n  }\n", i) + 4]

@@ -22,6 +22,12 @@ Lo que se hizo:
   CAPITAL SALUD.
 - En `docs/DECISIONES_DEL_AUDITOR.md` quedó la decisión PN-98 y una nota en P-264. La
   guía (3.2) dice cuáles entidades van sin casillas.
+- Mientras corría la batería entró a la principal el PR #1457 (OpenCode, G-73). Ese día
+  Yesid decidió, para P-264: «Cartera revisa las ocho direcciones antes del primer envío
+  real. No se manda nada "como está"». Desde entonces las direcciones de la ficha solo
+  sirven para la prueba al buzón. ASMET sí sale de verdad, porque ya está en la plantilla
+  con el correo de Cartera. Se juntó la principal y se resolvieron los choques en la guía,
+  en DECISIONES y en una prueba.
 
 Lo que se vio en la pantalla de la HUS0000565486 (para la próxima sesión):
 - tiene un solo escrito para toda la factura; los 5 renglones no tienen respuesta propia;
@@ -87,3 +93,6 @@ entidad»).
   la ficha es CAPITAL SALUD (NIT 900298372, tres direcciones), en vez de ASMET.
 - `docs/DECISIONES_DEL_AUDITOR.md` (PN-98 y la nota en P-264) y
   `docs/GUIA_DE_USO_MOTOR_DE_GLOSAS.md` (3.2).
+- Merge de `origin/motor-glosas` (#1457). Con lo de G-73, el envío de verdad con
+  `origen` «FICHA» da 409 aunque el gestor confirme. Las pruebas de la ficha (CAPITAL
+  SALUD) siguen esperando ese 409, y las de ASMET (plantilla) esperan el 200.
