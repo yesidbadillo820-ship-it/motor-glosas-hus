@@ -1,7 +1,8 @@
-### G-73 grupo R lote 4: un solo salario mínimo con su decreto, el escrito sin la multiplicación y la frase sin verificar (09-12)
+### G-73 grupo R lote 4: un solo salario mínimo con su decreto, el escrito sin la multiplicación, la frase sin verificar y la glosa de soportes sin normas que no aplican (09-12)
 
 Cuarto lote del grupo R del informe. Yesid escribió el 09-12-2026: «R: de acuerdo con las
-54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100, P-104, P-49 y P-59. Rama
+54. Hágalas con su prueba y en PR en borrador». Este lote hace P-100, P-104, P-49, P-59 y P-61.
+Rama
 `opencode/g73-grupo-r-lote-4`, PR en borrador contra `motor-glosas`.
 
 **P-100 · Un solo salario mínimo en el motor, con su decreto.** Lo que quedó: «Claude coteja
@@ -69,18 +70,46 @@ el párrafo de tarifa (que usa también la ratificación) y en el escrito sin IA
 facturado por debajo de lo pactado. La nota para el auditor dice lo que de verdad se
 puso.
 
+**P-61 · La glosa de soportes que pide la orden médica o el resultado, sin normas.** Lo
+que quedó: «Ninguna norma, solo el ofrecimiento del soporte: no se cita lo que no
+aplica». En N08 (SO0801, «NO SE ANEXA ORDEN MEDICA NI RESULTADO DEL HEMOGRAMA»), la IA
+recibía la Res. 1995 de 1999 (historia clínica) y la Res. 948 de 2026 (RIPS), y el prompt
+le pedía «2 normas clave». Ahora, cuando una glosa de soportes pide la orden médica o el
+resultado:
+- a la IA no le llega ninguna norma: ni el bloque de normas con su texto (Res. 1995, 866 y
+  2284), ni las dos del agente jurídico;
+- el prompt le dice que no cite norma y que la respuesta es el ofrecimiento del soporte;
+- los renglones que pedían «2 normas clave» o «fundamenta en la normativa» dicen lo mismo.
+
+Si la glosa también pide la historia clínica, la epicrisis o el RIPS, esas normas sí
+vienen al caso, y todo queda como antes. Sin el texto de la glosa, también.
+
+*Lo propuso Claude* (P-61 no lo precisó):
+- lo de la historia clínica, la epicrisis o el RIPS;
+- el Manual Único (Res. 2284) se sigue nombrando para el código de la glosa, como en toda
+  glosa;
+- el recuadro «QUÉ SOPORTES EXIGE LA NORMA» (el anexo de soportes) se queda, porque es el
+  que dice qué soporte se ofrece.
+
+*Lo vio Claude de paso:* el panel de revisión del escrito (`auditor_dictamen`) todavía
+pide «reforzar la argumentación legal» cuando una glosa de $5 millones o más cita menos
+de tres normas. Es un aviso amarillo, no frena la radicación, y no se tocó.
+
 #### PENDIENTE
 - **En el PC:** abrir el liquidador con una tarifa propia de 2026 y mirar que diga SMDLV
   $58.364.
+- **En el PC (P-61):** analizar una glosa de soportes que pida la orden médica o el
+  resultado y mirar que el escrito no cite ninguna norma y ofrezca el soporte. Lo
+  comprobado aquí es lo que recibe la IA, no lo que escribe.
 - **Preguntar a Yesid:** ¿el resumen de la entrada del Consejo de Estado 2018-00154, que dice
   «opera el LEVANTAMIENTO TÁCITO», también se cambia, por MG-07?
 - **Si el Consejo de Estado anula el Decreto 1469** y la cifra cambia, se cambia en un solo
   sitio: `uvb.SMLMV_POR_VIGENCIA`.
 
 #### LO QUE SIGUE
-- Los demás del grupo R: los del texto del dictamen bajo la regla de las redes (P-49,
-  P-54, P-56, P-59, P-61, P-63, P-66, P-67, P-70, P-71, P-173, P-141, P-101, P-121,
-  P-211, P-189, P-55, P-86, P-120).
+- Los demás del grupo R: los del texto del dictamen bajo la regla de las redes (P-54,
+  P-56, P-63, P-66, P-67, P-70, P-71, P-173, P-141, P-101, P-121, P-211, P-189, P-55,
+  P-86, P-120).
 
 #### CHANGELOG
 - `app/services/uvb.py`:
@@ -100,8 +129,17 @@ puso.
 - `app/services/glosa_service.py` (P-59): `_la_glosa_trae_su_liquidacion`; el párrafo
   `_parrafo_tarifario_determinista`, `generar_texto_tarifa_por_debajo` y la nota
   `_nota_del_parrafo_tarifario`.
+- `app/services/glosa_ia_prompts.py` (P-61): `la_glosa_pide_la_orden_o_el_resultado`;
+  `_sin_normas_de_otro_tema` devuelve la lista vacía en ese caso; el bloque
+  `[FUNDAMENTO DE ESTA GLOSA]`; la regla 2 del aviso de expediente, la complejidad alta sin
+  PDF y el P2 de la complejidad baja dicen lo mismo. En `app/services/multi_agente.py`, el
+  agente jurídico de SO no pone las dos normas en ese caso.
 - **Pruebas nuevas:** `tests/test_services/test_un_solo_salario_minimo.py` (12, dos de
-  P-49) y `tests/test_services/test_la_glosa_que_trae_su_liquidacion.py` (8, P-59).
+  P-49), `tests/test_services/test_la_glosa_que_trae_su_liquidacion.py` (8, P-59) y
+  `tests/test_services/test_la_glosa_que_pide_la_orden_y_el_resultado.py` (25, P-61).
+- **Pruebas ajustadas por P-61:** dos controles de `test_bateria_9c39ebc3_normas.py` que
+  usaban la N08 para mirar que la Res. 1995 seguía; ahora usan una glosa de soportes donde
+  sí aplica.
 - **Pruebas ajustadas a la cifra del decreto:** `test_uvb.py`, `test_tarifa_liquidador.py`,
   `test_la_ficha_del_liquidador.py` (la del API y la de la pantalla),
   `test_liquidador_puente_cups.py` y `test_revision_j_smdlv.py`, que ahora pide la

@@ -140,14 +140,21 @@ def agente_juridico(
         # HISTORIA CLÍNICA COMO PRUEBA DOCUMENTAL IDÓNEA» (N08-2, N14-1). El
         # art. 1 solo la define; que sea la prueba idónea lo sostiene el
         # hospital (regla 8.quaterdecies d), no la resolución.
-        resultado["normas_primarias"].append(
-            "Resolución 1995 de 1999 Art. 1 (define la historia clínica: documento "
-            "privado, obligatorio y sometido a reserva)"
-        )
-        resultado["normas_primarias"].append(
-            "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
-            "Res. 2275/2023 si el servicio es anterior al 14-05-2026)"
-        )
+        # 09-12-2026 — P-61 (G-73, Yesid: «Ninguna norma, solo el ofrecimiento del
+        # soporte: no se cita lo que no aplica»). Si la glosa pide solo la orden
+        # médica o el resultado (N08), ni la historia clínica ni el RIPS vienen al
+        # caso: no va ninguna. Lo decide la misma función que el prompt.
+        from app.services.glosa_ia_prompts import la_glosa_pide_la_orden_o_el_resultado
+
+        if not la_glosa_pide_la_orden_o_el_resultado(codigo_glosa, texto_glosa):
+            resultado["normas_primarias"].append(
+                "Resolución 1995 de 1999 Art. 1 (define la historia clínica: documento "
+                "privado, obligatorio y sometido a reserva)"
+            )
+            resultado["normas_primarias"].append(
+                "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
+                "Res. 2275/2023 si el servicio es anterior al 14-05-2026)"
+            )
         # 28-10-2026: aquí iba «Circular 030 de 2013 MinSalud (errores formales
         # subsanables…)». Esa circular es de aclaración de cartera y no trata de
         # errores formales (texto oficial, normograma de la Supersalud).
