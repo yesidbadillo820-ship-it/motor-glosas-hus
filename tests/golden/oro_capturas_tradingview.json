@@ -283,6 +283,38 @@
       ],
       "sin": ["Ruptura: comprada desde", "SL Ruptura", "Ruptura: orden en", "Ruptura: compra si toca"],
       "se_leia": "Nada se veía mal. La foto es de 7 minutos después de la decisión de la Fed (a las 14:00): en las velas de Dukascopy, el oro bajó de 3.785,30 a 3.728,19 entre las 14:00 y las 14:07, y solo en la vela de las 14:00 se movió 35,42 USD (en la media hora anterior, 1,56 por minuto). El banco dio lo mismo sin tocar el script, salvo dos números que dependen de los últimos minutos. La distancia a la compra posible: 45,93 en la foto y 46,55 en el banco, porque el cierre de las 14:06 fue 3.734,94 en Tickmill (la apertura de la vela de las 14:07 en la foto) y 3.734,24 en Dukascopy, 0,70 de diferencia (a las 13:54 era de 0,03). Y el stop: 10,88 y 11,13, porque va a 1,5 veces el promedio del rango de las últimas 14 velas, todas de la noticia. Por eso esta foto lleva sus propias tolerancias: 0,7 en la distancia y 0,3 en el stop. Lo demás cuadra con las de siempre; lo más lejos, el SL, a 0,33. Es la primera foto con la compra posible en la EMA de 200 (las de antes eran ventas), y la primera con la Ruptura salida en una hora anterior con pérdida: «salió en el stop a 3.780,08 (−1,00 R)». El stop quedó 5 veces más largo que a las 13:55 (10,88 contra 2,08) y el lote bajó de 0,38 a 0,07. El Probador no cambió: Oro PRO estaba fuera de su horario. «Esta media hora» dice 1,06 aunque el oro se movía como nunca: ese renglón no mide el día, sino lo que se mueve normalmente esa media hora en 17 años."
+    },
+    {
+      "foto": "09:03",
+      "ultima_vela": "2026-12-10T09:02",
+      "saldo": 7957.87,
+      "tablero": {
+        "supertrend": "a la baja",
+        "senal": {"lado": "compra", "nivel": 3797.55, "la_ema": false, "a": 11.42},
+        "filtros": ["temporalidad mayor"],
+        "lote": 0.07,
+        "stop": 10.45,
+        "operacion": "por fuera",
+        "ruptura": {"estado": "orden", "nivel": 3854.05, "vale": 6},
+        "media_hora": 1.66,
+        "proxima_hora": [28.26, 56.52],
+        "ayer": [3854.05, 3717.80],
+        "noche": [3754.20, 3830.44],
+        "fila_noche": "compra a las 19:00 (en 9 h 57 min)"
+      },
+      "etiquetas": [
+        {"nombre": "Cierre ayer", "precio": 3832.61},
+        {"nombre": "SL Ruptura", "precio": 3831.75},
+        {"nombre": "Máx. noche", "precio": 3830.44},
+        {"nombre": "TP3", "precio": 3828.91},
+        {"nombre": "Apertura hoy", "precio": 3828.14},
+        {"nombre": "TP2", "precio": 3818.45},
+        {"nombre": "TP1", "precio": 3808.00},
+        {"nombre": "Compra posible >", "precio": 3797.55, "frenada": true},
+        {"nombre": "SL", "precio": 3787.10}
+      ],
+      "sin": ["Ruptura: comprada desde"],
+      "se_leia": "Nada se veía mal. La foto es de 33 minutos después del IPC (a las 08:30), y todavía con el script de antes: el tablero no tenía la frase «Ahora» ni el renglón de la noticia. En las velas de Dukascopy, la vela de las 08:30 subió de 3.802,03 (el cierre de las 08:29) a 3.831,38 y cerró en 3.797,61; a las 08:33 el oro tocó 3.767,08, 64,30 por debajo del pico, y a las 09:02 cerró en 3.786,03. De las 08:30 a las 09:02, cada vela se movió en promedio 8,85 USD; en la media hora anterior, 3,53. A las 08:31 el Supertrend se volteó a la baja, con cierre en 3.772,96, pero Oro PRO no vendió: la última vela de 15 minutos ya cerrada era de antes del dato y seguía por encima de su EMA de 50 (3.790,83 contra 3.780,18), y el filtro de la temporalidad mayor frenó la venta. Esa venta habría salido en el stop (3.784,01) a las 08:35, con −1 R. El pico no llegó a la orden de la Ruptura (3.854,13 en el banco): le faltaron 22,75. El banco dio lo mismo sin tocar el script y con las tolerancias de siempre; lo más lejos, el «Cierre ayer»: 3.832,61 en la foto y 3.833,07 en el banco (0,46). La segunda foto, de las 09:04 y más de cerca, también cuadra: el SL, 3.787,48 y 3.787,17; la próxima hora, ±27,99 y ±55,97 en la foto y ±28,07 y ±56,13 en el banco. El Probador no cambió (saldo 7.957,87): Oro PRO no operó desde la foto de las 14:07 del 09-12."
     }
   ]
 }

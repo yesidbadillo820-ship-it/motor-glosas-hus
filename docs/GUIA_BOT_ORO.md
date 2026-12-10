@@ -1655,9 +1655,9 @@ entregarlo, y una foto se vuelve un caso del banco, no un script.
 | Que compile | El script pasa por el mismo compilador del editor de TradingView (`compilar.py`) y sale sin errores ni avisos. Su huella queda anotada en `compilados.json`: si alguien cambia el código y no lo vuelve a compilar, el banco sale en rojo |
 | Que no salgan datos personales | Antes de mandarlo se le quitan los comentarios, que llevan nombres y rutas. Si en el código queda un nombre, un correo o un número de cédula, no se manda |
 | Que la copia diga lo mismo | `mapa.py` copia en Python el mapa y el tablero «Ahora». El banco revisa que tenga los mismos textos, los mismos ajustes de fábrica, las mismas constantes y las mismas fechas de las noticias del script |
-| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 41.900 minutos, del 27-10 al 09-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún renglón de la frase «Ahora» de más de 54, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
+| Que nada se vea mal en ningún minuto | Las velas reales de Dukascopy (desde el 25-10; se revisan 43.000 minutos, del 27-10 al 10-12, porque los dos primeros días calientan los promedios; con cada foto nueva se agregan las velas de su día) con 3 ajustes (de fábrica, con ADX y sin tablero), y semanas armadas a propósito. En cada minuto: ninguna etiqueta montada ni lejos de su línea, ninguna de más de 46 caracteres, ningún renglón del tablero de más de 48, ningún renglón de la frase «Ahora» de más de 54, ningún «NaN», el cono no pasa del cierre, y la Ruptura dice lo mismo que su regla |
 | Que el banco vea los errores | Con los dos errores que encontró el 04-12 puestos de nuevo (y uno inventado), las mismas semanas salen con problemas |
-| Las fotos | Los números de las 9 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47 y las del 09-12 a las 08:36, 13:55 y 14:07) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
+| Las fotos | Los números de las 10 capturas (las del 04-12 a las 10:58, 13:50, 14:30, 15:22 y 16:21, la del 07-12 a las 08:47, las del 09-12 a las 08:36, 13:55 y 14:07 y la del 10-12 a las 09:03) salen en el banco: el tablero, las etiquetas, su precio y si dicen «frenada» |
 
 Las semanas armadas están para lo que en las semanas reales no pasó: compras de la
 Ruptura que salen en el stop en la misma hora del toque, el viernes a las 16:00
@@ -1686,13 +1686,16 @@ En la de las 13:55, el TP3 llegó a 0,47, lo más lejos hasta hoy.
 
 La de las 14:07 se tomó 7 minutos después de la decisión de la Reserva Federal,
 y lleva sus propias tolerancias (más abajo). Un caso puede llevarlas solo si la
-foto es de un minuto de noticia, y con el porqué escrito.
+foto es de un minuto de noticia, y con el porqué escrito. La del 10-12 a las
+09:03, 33 minutos después del IPC, no las necesitó: lo más lejos fue el «Cierre
+ayer», a 0,46.
 
 Se probó que el banco falla con lo que decía el script viejo a las 14:30 y a las
 15:22, con un precio corrido 1 USD, con un filtro de menos, con un «frenada»
 que la foto no decía, sin el «frenada» que sí decía, con la salida de la
-Ruptura un minuto después y con el renglón de la Ruptura de las 13:55 puesto en
-la foto de las 14:07.
+Ruptura un minuto después, con el renglón de la Ruptura de las 13:55 puesto en
+la foto de las 14:07 y con la Ruptura comprada en el pico del IPC en la foto del
+10-12.
 
 Lo que el banco encontró antes de entregar el script del 04-12, ya arreglado:
 
@@ -1837,6 +1840,30 @@ el Probador no cambió. El renglón «Esta media hora» dijo 1,06 aunque el oro 
 movía como pocas veces: no mide el día, sino el factor de esa media hora en 17
 años (el del cono, más arriba).
 
+**La foto de las 09:03 del 10-12, después del IPC.** A las 08:30 salió el IPC
+(la inflación de EE. UU.). En las velas de Dukascopy, la vela de las 08:30 subió
+de 3.802,03 a 3.831,38 y cerró en 3.797,61, y a las 08:33 el oro tocó 3.767,08,
+64,30 por debajo del pico. De las 08:30 a las 09:02, cada vela se movió en
+promedio 8,85 USD; en la media hora anterior, 3,53.
+
+El banco dio lo mismo que la foto sin tocar el script y con las tolerancias de
+siempre. Lo más lejos fue el «Cierre ayer»: 3.832,61 en la foto y 3.833,07 en el
+banco. La segunda foto, de las 09:04 y más de cerca, también cuadra. En las dos
+reglas pasó esto:
+
+- **Oro PRO no entró.** A las 08:31 el Supertrend se volteó a la baja, con
+  cierre en 3.772,96. La última vela de 15 minutos ya cerrada era de antes del
+  dato y seguía por encima de su EMA de 50 (3.790,83 contra 3.780,18), así que
+  el filtro de la temporalidad mayor frenó la venta. Esa venta habría salido en
+  el stop (3.784,01) a las 08:35, con −1 R: con el lote del tablero (0,07), unos
+  77 USD, el 1 % de la cuenta.
+- **La Ruptura no se tocó.** El pico no llegó a la orden (3.854,13 en el
+  banco): le faltaron 22,75.
+
+El Probador no cambió. La foto todavía es del script de antes, sin la frase ni
+el renglón de la noticia. Lo que habría dicho el tablero nuevo está en la tabla
+de las fotos, más abajo.
+
 **Las noticias y la frase «Ahora» (09-12-2026).** Yesid, 09-12, después de la
 Fed: «si agregue el renglon de noticias y la frase». Fue lo que se le propuso:
 un renglón con la próxima noticia y cuánto falta, con las fechas oficiales de la
@@ -1860,12 +1887,14 @@ Fed y del BLS, y arriba del tablero una frase con lo que pasa ahora. El tablero
   noticia y a qué hora, y que se sabe cuándo sale, no hacia dónde se mueve el
   oro.
 
-En los minutos de las dos fotos de la tarde del 09-12, el tablero nuevo dice:
+En los minutos de las dos fotos de la tarde del 09-12 y en el de la foto del IPC
+del 10-12, el tablero nuevo dice:
 
 | Foto | Frase | Renglón de la noticia |
 |---|---|---|
 | 13:55 | Ahora: nada · Fed en 5 min · Noche a las 19:00 | Próxima noticia · Fed (tasas) hoy 14:00 · en 5 min |
 | 14:07 | Ahora: nada · Fed salió hace 7 min · Noche a las 19:00 | Última noticia · Fed (tasas) salió 14:00 · hace 7 min |
+| 09:03 del 10-12 | Ahora: orden de la Ruptura · IPC salió hace 33 min, y en el segundo renglón, Noche a las 19:00 | Última noticia · IPC (inflación) salió 08:30 · hace 33 min |
 
 **Por qué la frase tiene a lo sumo 54 caracteres por renglón.** Va en una celda
 del ancho de las dos columnas del tablero, y 54 es lo que el tablero ya mide en
@@ -1877,9 +1906,9 @@ cualquier minuto:
 
 Más larga, ensancharía el tablero y le quitaría espacio a las etiquetas de la
 derecha. Lo que no cabe baja a un segundo renglón, y no se pierde nada. En las
-semanas reales, la frase fue de dos renglones en 4.045 de los 41.930 minutos:
-en 3.752 de ellos estaba puesta la orden de la Ruptura, y en 3.815 iba una
-noticia de hoy o de mañana. La frase de la propuesta decía «la Noche entra a
+semanas reales (hasta el 10-12), la frase fue de dos renglones en 4.758 de los
+43.000 minutos: en 4.416 de ellos estaba puesta la orden de la Ruptura, y en
+4.528 iba una noticia de hoy o de mañana. La frase de la propuesta decía «la Noche entra a
 las 19:00», que no cabía junto a la noticia; por eso dice «Noche a las 19:00».
 
 **Las fechas.** Son las oficiales, bajadas el 09-12-2026:
